@@ -1,0 +1,662 @@
+//! Typed autosave graphs (D114, SPEC §6.10): save a record together with the associated
+//! records the caller attached, in one transaction.
+//!
+//! Rails keeps built children in the parent's association target and `save` walks them. Here
+//! the caller says so: `Graph::create(parent_shape).has_many(Pirate::birds, bird_shape)` is a
+//! value that holds the parent's write and every attached child, so nothing is ever loaded
+//! implicitly (only what was attached is saved). Each attachment is checked against the
+//! relation's kind: `has_many` needs a `has_many`, `belongs_to` a `belongs_to`.
+//!
+//! What a save does, in Rails' order: the `belongs_to` targets first (their key goes into the
+//! parent's write), then the parent, then the `has_one` / `has_many` children (their key is
+//! the parent's). The relation's `autosave` option says how much is saved:
+//! - none written: only new records (a created shape or a nested graph); an attached change
+//!   to a stored record, or a destroy, is ignored;
+//! - `autosave`: new records, the changes of stored records, and the destroys;
+//! - `autosave = false`: nothing.
+//!
+//! Validation (`validate`, and first thing in `save`) covers the parent's rules and, for a
+//! relation that validates (`has_many` by default, any with `autosave` or `validate`), the
+//! attached records' rules. A failure is filed on the parent under the relation: with
+//! `autosave` as `ship.name` (`birds[1].name` with `index_errors`), otherwise as the
+//! relation's own `is invalid`. A record queued for destruction is not validated.
+
+use std::future::Future;
+use std::marker::PhantomData;
+
+use super::assoc::{link_values, null_bind, one_hop, Owns, PartialRow};
+use super::{delete_record, insert_in, validate_new, Changes, OneRow, Writable, SKIP_VALIDATION};
+use crate::ast::Node;
+use crate::error::{Error, ErrorKey, ErrorKind, Result, ValidationErrors};
+use crate::exec::{Executor, MultiStatement, Suits};
+use crate::load::{Many, OptionalOne, Relation};
+use crate::model::{Column, Keyed};
+use crate::types::{Bind, SqlType};
+
+/// How a relation saves what is attached to it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Mode {
+    /// `autosave = false`.
+    Off,
+    /// No `autosave` written: new records only.
+    New,
+    /// `autosave`.
+    On,
+}
+
+fn mode<R: Relation>() -> Mode {
+    match R::AUTOSAVE {
+        Some(true) => Mode::On,
+        Some(false) => Mode::Off,
+        None => Mode::New,
+    }
+}
+
+/// Rails' `reflection.validate?`.
+fn validates<R: Relation>() -> bool {
+    R::VALIDATE.unwrap_or(R::AUTOSAVE == Some(true) || R::KIND == "has_many")
+}
+
+/// A `belongs_to` relation (emitted by `#[model]`).
+pub trait Parent: Relation {}
+
+/// Something that can be attached to a graph as a record of `T`: a create shape, a nested
+/// [`Graph`], or a [`Destroy`].
+pub trait Pending<T: Keyed + Writable>: Send {
+    /// Add what is wrong with the record to `errors`.
+    #[doc(hidden)]
+    fn __validate(&self, errors: &mut ValidationErrors);
+    /// Whether the record is queued for destruction.
+    #[doc(hidden)]
+    fn __marked(&self) -> bool {
+        false
+    }
+    /// Save it: `inject` is the key of the owner, `mode` what the relation saves. Answers the
+    /// stored row when one was written.
+    #[doc(hidden)]
+    fn __persist<E: Executor>(
+        self,
+        inject: Vec<(&'static str, Bind)>,
+        mode_: u8,
+        skip: bool,
+        db: &E,
+    ) -> impl Future<Output = Result<Option<T>>> + Send;
+}
+
+const MODE_OFF: u8 = 0;
+const MODE_NEW: u8 = 1;
+const MODE_ON: u8 = 2;
+
+const fn code(mode: Mode) -> u8 {
+    match mode {
+        Mode::Off => MODE_OFF,
+        Mode::New => MODE_NEW,
+        Mode::On => MODE_ON,
+    }
+}
+
+/// Which way a value is attached (keeps the impls apart).
+#[doc(hidden)]
+pub struct ShapeMark;
+#[doc(hidden)]
+pub struct GraphMark;
+#[doc(hidden)]
+pub struct DestroyMark;
+
+/// What can be attached: a create shape (a new record), a nested [`Graph`], or a [`Destroy`].
+pub trait IntoChild<T: Keyed + Writable, I = ()> {
+    /// The attachable form.
+    type Child: Pending<T>;
+    /// Convert.
+    #[doc(hidden)]
+    fn __into_child(self) -> Self::Child;
+}
+
+impl<T, N> IntoChild<T, ShapeMark> for N
+where
+    T: Keyed + Writable,
+    N: PartialRow<T> + Send,
+{
+    type Child = Graph<T, ()>;
+    fn __into_child(self) -> Self::Child {
+        Graph::create(self)
+    }
+}
+
+impl<T: Keyed + Writable, K: Kids<T>> IntoChild<T, GraphMark> for Graph<T, K> {
+    type Child = Self;
+    fn __into_child(self) -> Self {
+        self
+    }
+}
+
+impl<T: Keyed + Writable> IntoChild<T, DestroyMark> for Destroy<T> {
+    type Child = Self;
+    fn __into_child(self) -> Self {
+        self
+    }
+}
+
+/// A stored record queued for destruction on save (Rails `mark_for_destruction`). It is
+/// destroyed, with its callbacks and dependents, when the relation says `autosave`.
+pub struct Destroy<T>(pub T);
+
+impl<T: Keyed + Writable> Pending<T> for Destroy<T> {
+    fn __validate(&self, _errors: &mut ValidationErrors) {}
+
+    fn __marked(&self) -> bool {
+        true
+    }
+
+    async fn __persist<E: Executor>(
+        self,
+        _inject: Vec<(&'static str, Bind)>,
+        mode_: u8,
+        _skip: bool,
+        db: &E,
+    ) -> Result<Option<T>> {
+        if mode_ == MODE_ON {
+            delete_record::<T, E>(&self.0, db).await?;
+        }
+        Ok(None)
+    }
+}
+
+enum Root<M: Keyed + Writable> {
+    New(Vec<(&'static str, Bind)>),
+    Existing(Changes<M, OneRow>),
+}
+
+/// A record to save and the associated records attached to it. Build it with
+/// [`Graph::create`] (a new record) or [`Graph::update`] / [`Graph::of`] (a stored one),
+/// attach with `has_many` / `has_one` / `belongs_to`, then `save`.
+#[must_use = "a graph does nothing until `.save(db)` is awaited"]
+pub struct Graph<M: Keyed + Writable, K = ()> {
+    root: Root<M>,
+    kids: K,
+    skip: bool,
+    indexed: bool,
+}
+
+impl<M: Keyed + Writable> Graph<M, ()> {
+    /// A new record: its create shape (a `belongs_to` key or an owner key may be left unset
+    /// when the graph provides it).
+    pub fn create<N: PartialRow<M>>(shape: N) -> Self {
+        Self {
+            root: Root::New(shape.__partial()),
+            kids: (),
+            skip: false,
+            indexed: false,
+        }
+    }
+
+    /// A stored record with changes: `Graph::update(post.change().title("x"))`.
+    pub fn update(changes: impl Into<Changes<M, OneRow>>) -> Self {
+        Self {
+            root: Root::Existing(changes.into()),
+            kids: (),
+            skip: false,
+            indexed: false,
+        }
+    }
+
+    /// A stored record without changes of its own (Rails `post.save` after building children).
+    pub fn of(record: &M) -> Self {
+        Self::update(Changes::<M, OneRow>::for_record(record.clone()))
+    }
+}
+
+impl<M: Keyed + Writable, K> Graph<M, K> {
+    /// Save without the parent's validation (Rails `save(validate: false)`); attached records
+    /// are saved without theirs too.
+    pub const fn skip_validation(mut self) -> Self {
+        self.skip = true;
+        self
+    }
+
+    /// File the failures of a collection under `birds[0].name` (Rails `index_errors`).
+    pub const fn index_errors(mut self) -> Self {
+        self.indexed = true;
+        self
+    }
+
+    /// Attach a record to a `has_many`.
+    pub fn has_many<R, G, I>(self, _relation: R, child: G) -> Graph<M, (Has<R, G::Child>, K)>
+    where
+        R: Owns<Source = M, Card = Many>,
+        R::Target: Keyed + Writable,
+        G: IntoChild<R::Target, I>,
+    {
+        self.push(Has::new(child.__into_child()))
+    }
+
+    /// Attach a record to a `has_one`.
+    pub fn has_one<R, G, I>(self, _relation: R, child: G) -> Graph<M, (Has<R, G::Child>, K)>
+    where
+        R: Owns<Source = M, Card = OptionalOne>,
+        R::Target: Keyed + Writable,
+        G: IntoChild<R::Target, I>,
+    {
+        self.push(Has::new(child.__into_child()))
+    }
+
+    /// Attach the record a `belongs_to` points at: it is saved first and its key becomes the
+    /// parent's foreign key.
+    pub fn belongs_to<R, G, I>(self, _relation: R, parent: G) -> Graph<M, (Belongs<R, G::Child>, K)>
+    where
+        R: Parent<Source = M>,
+        R::Target: Keyed + Writable,
+        G: IntoChild<R::Target, I>,
+    {
+        self.push(Belongs::new(parent.__into_child()))
+    }
+
+    fn push<H>(self, kid: H) -> Graph<M, (H, K)> {
+        Graph {
+            root: self.root,
+            kids: (kid, self.kids),
+            skip: self.skip,
+            indexed: self.indexed,
+        }
+    }
+}
+
+impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
+    /// Whether the record and what is attached pass their rules (Rails `valid?`); rules that
+    /// need a query (`unique`) run when the records are written.
+    ///
+    /// # Errors
+    /// The failures, the associated ones filed under their relation.
+    pub fn validate(&self) -> Result<(), ValidationErrors> {
+        let mut errors = ValidationErrors::new();
+        if let Root::New(values) = &self.root {
+            if let Err(own) = validate_new::<M>(values) {
+                errors.nest_flat(&own);
+            }
+        } else if let Root::Existing(changes) = &self.root {
+            if let Err(own) = changes.validate() {
+                errors.nest_flat(&own);
+            }
+        }
+        self.kids.__validate(&mut errors, self.indexed, &mut Vec::new());
+        if errors.is_empty() {
+            Ok(())
+        } else {
+            Err(errors)
+        }
+    }
+
+    /// Save the record and what is attached, in one transaction (on a pool one is opened).
+    ///
+    /// # Errors
+    /// `Error::Validation` when a rule fails (nothing is written), or the first failure of a
+    /// write, which rolls everything back.
+    pub async fn save<E>(self, db: &E) -> Result<M>
+    where
+        E: Executor + Suits<MultiStatement>,
+    {
+        if !self.skip {
+            self.validate().map_err(Error::Validation)?;
+        }
+        match db.__pool() {
+            Some(pool) => {
+                let skip = self.skip;
+                pool.transaction(async move |tx| self.persist_with(Vec::new(), skip, tx).await)
+                    .await
+            }
+            None => {
+                let skip = self.skip;
+                self.persist_with(Vec::new(), skip, db).await
+            }
+        }
+    }
+
+    async fn persist_with<E: Executor>(
+        self,
+        inject: Vec<(&'static str, Bind)>,
+        skip: bool,
+        db: &E,
+    ) -> Result<M> {
+        let Self {
+            root, mut kids, skip: own, ..
+        } = self;
+        let skip = skip || own;
+        let mut extra = inject;
+        kids.__before(&mut extra, skip, db).await?;
+        let record = match root {
+            Root::New(mut values) => {
+                values.extend(extra);
+                if skip {
+                    values.push((SKIP_VALIDATION, Bind::Bool(true)));
+                }
+                insert_in::<M, E>(values, db).await?
+            }
+            Root::Existing(mut changes) => {
+                for (column, bind) in extra {
+                    changes = changes.set(column, Node::Bind(bind));
+                }
+                if skip {
+                    changes = changes.skip_validation();
+                }
+                changes.update_in(db).await?.0
+            }
+        };
+        kids.__after(&record, skip, db).await?;
+        Ok(record)
+    }
+}
+
+impl<M, K> Pending<M> for Graph<M, K>
+where
+    M: Keyed + Writable,
+    K: Kids<M>,
+{
+    fn __validate(&self, errors: &mut ValidationErrors) {
+        if let Err(own) = self.validate() {
+            errors.nest_flat(&own);
+        }
+    }
+
+    async fn __persist<E: Executor>(
+        self,
+        inject: Vec<(&'static str, Bind)>,
+        mode_: u8,
+        skip: bool,
+        db: &E,
+    ) -> Result<Option<M>> {
+        match (&self.root, mode_) {
+            (_, MODE_OFF) => return Ok(None),
+            // A stored record's changes are saved only by `autosave`.
+            (Root::Existing(_), MODE_NEW) => return Ok(None),
+            _ => {}
+        }
+        self.persist_with(inject, skip, db).await.map(Some)
+    }
+}
+
+impl ValidationErrors {
+    /// File `other`'s failures here under their own names.
+    fn nest_flat(&mut self, other: &Self) {
+        for (name, kind, message) in other.entries() {
+            self.push_entry(name.to_owned(), kind.clone(), message.to_owned());
+        }
+    }
+
+    /// The messages filed under a relation of the graph (Rails `errors["account"]`: `is
+    /// invalid`, for a relation without `autosave`).
+    pub fn on_relation<R: Relation>(&self, _relation: R) -> impl Iterator<Item = &str> {
+        self.under(R::NAME).map(|(_, message)| message)
+    }
+
+    /// The messages filed under `relation.column` (Rails `errors["ship.name"]`).
+    pub fn on_assoc<R: Relation, C: Column<Model = R::Target>>(
+        &self,
+        _relation: R,
+        column: C,
+    ) -> impl Iterator<Item = &str> {
+        let key = format!("{}.{}", R::NAME, column.error_key());
+        self.under(key).map(|(_, message)| message)
+    }
+
+    /// The messages filed under `relation[index].column` (Rails with `index_errors`).
+    pub fn on_assoc_at<R: Relation, C: Column<Model = R::Target>>(
+        &self,
+        _relation: R,
+        index: usize,
+        column: C,
+    ) -> impl Iterator<Item = &str> {
+        let key = format!("{}[{index}].{}", R::NAME, column.error_key());
+        self.under(key).map(|(_, message)| message)
+    }
+
+    /// The kinds filed under `relation.column`.
+    pub fn kinds_on_assoc<R: Relation, C: Column<Model = R::Target>>(
+        &self,
+        _relation: R,
+        column: C,
+    ) -> impl Iterator<Item = &ErrorKind> {
+        let key = format!("{}.{}", R::NAME, column.error_key());
+        self.under(key).map(|(kind, _)| kind)
+    }
+}
+
+// ---- the attached records ---------------------------------------------------------------------
+
+/// The cons list of what is attached to a graph.
+pub trait Kids<M: Keyed + Writable>: Send {
+    #[doc(hidden)]
+    fn __validate(&self, errors: &mut ValidationErrors, indexed: bool, seen: &mut Vec<(&'static str, usize)>);
+    #[doc(hidden)]
+    fn __before<E: Executor>(
+        &mut self,
+        values: &mut Vec<(&'static str, Bind)>,
+        skip: bool,
+        db: &E,
+    ) -> impl Future<Output = Result<()>> + Send;
+    #[doc(hidden)]
+    fn __after<E: Executor>(
+        &mut self,
+        record: &M,
+        skip: bool,
+        db: &E,
+    ) -> impl Future<Output = Result<()>> + Send;
+}
+
+impl<M: Keyed + Writable> Kids<M> for () {
+    fn __validate(&self, _: &mut ValidationErrors, _: bool, _: &mut Vec<(&'static str, usize)>) {}
+    async fn __before<E: Executor>(
+        &mut self,
+        _: &mut Vec<(&'static str, Bind)>,
+        _: bool,
+        _: &E,
+    ) -> Result<()> {
+        Ok(())
+    }
+    async fn __after<E: Executor>(&mut self, _: &M, _: bool, _: &E) -> Result<()> {
+        Ok(())
+    }
+}
+
+impl<M, H, T> Kids<M> for (H, T)
+where
+    M: Keyed + Writable,
+    H: Kid<M>,
+    T: Kids<M>,
+{
+    fn __validate(&self, errors: &mut ValidationErrors, indexed: bool, seen: &mut Vec<(&'static str, usize)>) {
+        // The list is built front to back by pushing in front: visit the older ones first.
+        self.1.__validate(errors, indexed, seen);
+        self.0.__validate(errors, indexed, seen);
+    }
+    async fn __before<E: Executor>(
+        &mut self,
+        values: &mut Vec<(&'static str, Bind)>,
+        skip: bool,
+        db: &E,
+    ) -> Result<()> {
+        self.1.__before(values, skip, db).await?;
+        self.0.__before(values, skip, db).await
+    }
+    async fn __after<E: Executor>(&mut self, record: &M, skip: bool, db: &E) -> Result<()> {
+        self.1.__after(record, skip, db).await?;
+        self.0.__after(record, skip, db).await
+    }
+}
+
+/// One attachment.
+pub trait Kid<M: Keyed + Writable>: Send {
+    #[doc(hidden)]
+    fn __validate(&self, errors: &mut ValidationErrors, indexed: bool, seen: &mut Vec<(&'static str, usize)>);
+    #[doc(hidden)]
+    fn __before<E: Executor>(
+        &mut self,
+        values: &mut Vec<(&'static str, Bind)>,
+        skip: bool,
+        db: &E,
+    ) -> impl Future<Output = Result<()>> + Send;
+    #[doc(hidden)]
+    fn __after<E: Executor>(
+        &mut self,
+        record: &M,
+        skip: bool,
+        db: &E,
+    ) -> impl Future<Output = Result<()>> + Send;
+}
+
+fn check_validity<R, T, G>(child: &G, errors: &mut ValidationErrors, index: Option<usize>)
+where
+    R: Relation,
+    T: Keyed + Writable,
+    G: Pending<T>,
+{
+    if !validates::<R>() || child.__marked() {
+        return;
+    }
+    let mut own = ValidationErrors::new();
+    child.__validate(&mut own);
+    if own.is_empty() {
+        return;
+    }
+    if R::AUTOSAVE == Some(true) {
+        errors.nest(R::NAME, index, &own);
+    } else {
+        errors.push_named(R::NAME, ErrorKind::Invalid);
+    }
+}
+
+/// A `has_one` / `has_many` attachment: saved after the parent, with the parent's key.
+pub struct Has<R, G> {
+    child: Option<G>,
+    _relation: PhantomData<fn() -> R>,
+}
+
+impl<R, G> Has<R, G> {
+    const fn new(child: G) -> Self {
+        Self {
+            child: Some(child),
+            _relation: PhantomData,
+        }
+    }
+}
+
+impl<M, R, G> Kid<M> for Has<R, G>
+where
+    M: Keyed + Writable,
+    R: Owns<Source = M>,
+    R::Target: Keyed + Writable,
+    G: Pending<R::Target>,
+{
+    fn __validate(&self, errors: &mut ValidationErrors, indexed: bool, seen: &mut Vec<(&'static str, usize)>) {
+        let Some(child) = &self.child else { return };
+        let at = seen.iter().position(|(name, _)| *name == R::NAME);
+        let index = match at {
+            Some(i) => {
+                seen[i].1 += 1;
+                seen[i].1 - 1
+            }
+            None => {
+                seen.push((R::NAME, 1));
+                0
+            }
+        };
+        check_validity::<R, R::Target, G>(child, errors, (indexed && R::KIND == "has_many").then_some(index));
+    }
+
+    async fn __before<E: Executor>(&mut self, _: &mut Vec<(&'static str, Bind)>, _: bool, _: &E) -> Result<()> {
+        Ok(())
+    }
+
+    async fn __after<E: Executor>(&mut self, record: &M, skip: bool, db: &E) -> Result<()> {
+        let Some(child) = self.child.take() else {
+            return Ok(());
+        };
+        let Some(key) = R::source_key(record) else {
+            return Ok(());
+        };
+        let inject = link_values::<R>(&one_hop::<R>(), &key);
+        match child.__persist(inject, code(mode::<R>()), skip, db).await {
+            // A `has_one` without `autosave` leaves an invalid new record unsaved (Rails).
+            Err(Error::Validation(_)) if R::KIND == "has_one" && mode::<R>() == Mode::New => Ok(()),
+            Err(Error::Validation(inner)) => {
+                let mut errors = ValidationErrors::new();
+                errors.nest(R::NAME, None, &inner);
+                Err(Error::Validation(errors))
+            }
+            other => other.map(|_| ()),
+        }
+    }
+}
+
+/// A `belongs_to` attachment: saved before the child, its key becomes the foreign key.
+pub struct Belongs<R, G> {
+    parent: Option<G>,
+    destroy_after: Option<G>,
+    _relation: PhantomData<fn() -> R>,
+}
+
+impl<R, G> Belongs<R, G> {
+    const fn new(parent: G) -> Self {
+        Self {
+            parent: Some(parent),
+            destroy_after: None,
+            _relation: PhantomData,
+        }
+    }
+}
+
+impl<M, R, G> Kid<M> for Belongs<R, G>
+where
+    M: Keyed + Writable,
+    R: Parent<Source = M>,
+    R::Target: Keyed + Writable,
+    G: Pending<R::Target>,
+{
+    fn __validate(&self, errors: &mut ValidationErrors, _: bool, _: &mut Vec<(&'static str, usize)>) {
+        if let Some(parent) = &self.parent {
+            check_validity::<R, R::Target, G>(parent, errors, None);
+        }
+    }
+
+    async fn __before<E: Executor>(
+        &mut self,
+        values: &mut Vec<(&'static str, Bind)>,
+        skip: bool,
+        db: &E,
+    ) -> Result<()> {
+        let Some(parent) = self.parent.take() else {
+            return Ok(());
+        };
+        let hop = one_hop::<R>();
+        if parent.__marked() {
+            // Rails nulls the key and destroys the parent in the same save.
+            if mode::<R>() == Mode::On {
+                values.push((hop.from_col, null_bind::<M>(hop.from_col)));
+            }
+            self.destroy_after = Some(parent);
+            return Ok(());
+        }
+        match parent.__persist(Vec::new(), code(mode::<R>()), skip, db).await {
+            Ok(Some(saved)) => {
+                values.push((hop.from_col, saved.key().to_bind()));
+                Ok(())
+            }
+            Ok(None) => Ok(()),
+            Err(Error::Validation(inner)) => {
+                let mut errors = ValidationErrors::new();
+                errors.nest(R::NAME, None, &inner);
+                Err(Error::Validation(errors))
+            }
+            Err(other) => Err(other),
+        }
+    }
+
+    async fn __after<E: Executor>(&mut self, _: &M, skip: bool, db: &E) -> Result<()> {
+        match self.destroy_after.take() {
+            Some(parent) => parent
+                .__persist(Vec::new(), code(mode::<R>()), skip, db)
+                .await
+                .map(|_| ()),
+            None => Ok(()),
+        }
+    }
+}

@@ -101,7 +101,7 @@ area = "querying"
 ruby = "test_or_with_incompatible_single_value_relations"
 class = "ActiveRecord::OrTest"
 kind = "def"
-status = "deferred(relation-merge)"
+status = "port"
 tags = ["t1e:was:compile-fail"]
 
 [[test]]
@@ -111,7 +111,7 @@ area = "querying"
 ruby = "test_or_with_incompatible_multi_value_relations"
 class = "ActiveRecord::OrTest"
 kind = "def"
-status = "deferred(relation-merge)"
+status = "port"
 tags = ["t1e:was:compile-fail"]
 
 [[test]]
@@ -151,7 +151,7 @@ area = "querying"
 ruby = "test_or_with_incompatible_unscope"
 class = "ActiveRecord::OrTest"
 kind = "def"
-status = "deferred(relation-merge)"
+status = "port"
 tags = ["t1e:was:compile-fail"]
 
 [[test]]
@@ -248,7 +248,7 @@ area = "querying"
 ruby = "test_structurally_incompatible_values"
 class = "ActiveRecord::OrTest"
 kind = "def"
-status = "deferred(relation-merge)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]

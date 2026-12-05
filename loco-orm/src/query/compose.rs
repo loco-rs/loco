@@ -117,6 +117,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         Query {
             ast: combined.wrapped(M::TABLE, model_columns::<M>()),
             loads: self.loads,
+            create_with: self.create_with,
             _marker: PhantomData,
         }
     }
@@ -292,6 +293,7 @@ impl Lockable for Db {}
 impl Lockable for Connection {}
 impl Lockable for Transaction<'_> {}
 impl Lockable for Savepoint<'_> {}
+impl<E: Lockable> Lockable for crate::exec::Cached<'_, E> {}
 
 /// A query with a row lock (`for_update`, `for_share`, …). Its terminals need a
 /// primary executor: on a `Replica` they are a compile error, on SQLite

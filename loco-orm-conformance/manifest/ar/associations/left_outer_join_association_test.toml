@@ -11,7 +11,7 @@ area = "associations"
 ruby = "test_merging_multiple_left_joins_from_different_associations"
 class = "LeftOuterJoinAssociationTest"
 kind = "def"
-status = "deferred(relation-merge)"
+status = "port"
 tags = ["spec-gap:11:merge"]
 
 [[test]]
@@ -49,7 +49,7 @@ area = "associations"
 ruby = "test_merging_left_joins_should_be_left_joins"
 class = "LeftOuterJoinAssociationTest"
 kind = "def"
-status = "deferred(relation-merge)"
+status = "port"
 tags = ["spec-gap:11:merge"]
 
 [[test]]

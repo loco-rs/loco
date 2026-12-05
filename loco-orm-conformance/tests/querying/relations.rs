@@ -2,6 +2,7 @@
 
 use loco_orm_conformance::ar::assoc;
 use loco_orm_conformance::models::{Post, Topic};
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :authors, :author_addresses, :topics, ... :posts, :comments` (`relations_test.rb:36`).
@@ -93,4 +94,84 @@ async fn relations__test_count_with_distinct() {
     let (n, sql) = capture(by_select.count_values(&tx)).await;
     check("L1074", &n);
     check_sql("L1074", &sql);
+}
+
+#[tokio::test]
+async fn relations__test_preloading_with_associations_and_merges() {
+    // `Comment.joins(:post).merge(Post.preload(:readers).joins(:readers))` and then
+    // `result_comment.post.readers`: a preload of the merged-in model's relation. `merge_joined`
+    // takes the other query's conditions, order and joins, not its loads (GAPS-PP).
+    if known_gap(OracleDialect::Sqlite, "merge-foreign-preload")
+        || known_gap(OracleDialect::Postgres, "merge-foreign-preload")
+    {
+        return;
+    }
+}
+
+// `skip_query_cache!` (D119): `Post.cache { .. }` is a `Cached` over the transaction.
+
+#[tokio::test]
+async fn relations__test_skip_query_cache() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let cache = Cached::new(&tx);
+    let all = || assoc::q2::Post::query().all(&cache);
+    let (_, sql) = capture(async {
+        let _ = all().await;
+        all().await
+    })
+    .await;
+    check("L2457", &sql.statements.len());
+    let skip = || assoc::q2::Post::query().skip_query_cache().all(&cache);
+    let (_, sql) = capture(async {
+        let _ = skip().await;
+        skip().await
+    })
+    .await;
+    check("L2462", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn relations__test_skip_query_cache_with_an_eager_load() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let cache = Cached::new(&tx);
+    let eager = |skip: bool| {
+        let q = assoc::q2::Post::query().left_join(assoc::q2::Post::comments);
+        let q = if skip { q.skip_query_cache() } else { q };
+        q.select(assoc::q2::Post::id)
+    };
+    let (_, sql) = capture(async {
+        let _ = eager(false).all(&cache).await;
+        eager(false).all(&cache).await
+    })
+    .await;
+    check("L2471", &sql.statements.len());
+    let (_, sql) = capture(async {
+        let _ = eager(true).all(&cache).await;
+        eager(true).all(&cache).await
+    })
+    .await;
+    check("L2476", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn relations__test_skip_query_cache_with_a_preload() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let cache = Cached::new(&tx);
+    // The preload is one more statement, and it skips the cache with its parent.
+    let preload = || assoc::q2::Post::query().with(assoc::q2::Post::comments);
+    let (_, sql) = capture(async {
+        let _ = preload().all(&cache).await;
+        preload().all(&cache).await
+    })
+    .await;
+    check("L2485", &sql.statements.len());
+    let (_, sql) = capture(async {
+        let _ = preload().skip_query_cache().all(&cache).await;
+        preload().skip_query_cache().all(&cache).await
+    })
+    .await;
+    check("L2490", &sql.statements.len());
 }

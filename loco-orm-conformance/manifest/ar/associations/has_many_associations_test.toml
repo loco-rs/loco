@@ -845,8 +845,8 @@ area = "associations"
 ruby = "test_reload_with_query_cache"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -856,8 +856,8 @@ area = "associations"
 ruby = "test_reloading_unloaded_associations_with_query_cache"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -1604,7 +1604,7 @@ area = "associations"
 ruby = "test_dependent_association_respects_optional_conditions_on_delete"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(association-scope)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -1614,7 +1614,7 @@ area = "associations"
 ruby = "test_dependent_association_respects_optional_sanitized_conditions_on_delete"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(association-scope)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -1624,7 +1624,7 @@ area = "associations"
 ruby = "test_dependent_association_respects_optional_hash_conditions_on_delete"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(association-scope)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -1644,8 +1644,8 @@ area = "associations"
 ruby = "test_creation_respects_hash_condition"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(create-with)"
-decision = "D61"
+status = "port"
+decision = "D123"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -2553,8 +2553,8 @@ area = "associations"
 ruby = "test_attributes_are_being_set_when_initialized_from_has_many_association_with_where_clause"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(create-with)"
-decision = "D61"
+status = "port"
+decision = "D123"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -2564,8 +2564,8 @@ area = "associations"
 ruby = "test_attributes_are_being_set_when_initialized_from_has_many_association_with_multiple_where_clauses"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(create-with)"
-decision = "D61"
+status = "port"
+decision = "D123"
 tags = ["was:na(R18)"]
 
 [[test]]

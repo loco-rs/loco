@@ -68,12 +68,12 @@ ol.next li{margin-bottom:8px}
   <div class="wrap">
     <div class="top">
       <div>
-        <h1>Arel is almost done, saving and querying are well under way, and associations have started</h1>
-        <p class="lede">The Rust ORM now passes 787 of Rails' ActiveRecord behaviour tests on SQLite and 804 on Postgres, more than double the count at verify 18. Every passing test is checked against Rails' own recorded results, and none of them pass when those recordings are corrupted.</p>
+        <h1>Associations are now the main front: thirteen units are building them in parallel</h1>
+        <p class="lede">The Rust ORM now passes 915 of Rails' ActiveRecord behaviour tests on SQLite and 930 on Postgres, up from 787 and 804 at verify 33. Every passing test is checked against Rails' own recorded results, and none of them pass when those recordings are corrupted.</p>
       </div>
       <div>
-        <div class="key"><b>~24%</b><span>of the whole project done. Associations (about 2,100 tests) are the largest block still ahead.</span></div>
-        <p class="asof">As of 4 December 2026, 16:40 UTC. Verify 33 (seven batch-3 units merged) passed. Branch claude/zen-cerf-rrf4oa.</p>
+        <div class="key"><b>~27%</b><span>of the whole project done. Nine more units are in review or running; associations (about 2,100 tests) remain the largest block.</span></div>
+        <p class="asof">As of 5 December 2026, 13:00 UTC. Figures are from the last full unit check on the merged tree; verify 34 is in its Postgres tier and verify 35 follows. Branch claude/zen-cerf-rrf4oa.</p>
       </div>
     </div>
     <div class="route" aria-label="Phase route"><div class="stops" id="stops"></div></div>
@@ -98,17 +98,17 @@ ol.next li{margin-bottom:8px}
 <section class="band soft">
   <div class="wrap cols">
     <div>
-      <h2>KPIs at verify 33</h2>
+      <h2>KPIs now (verify 34 pending)</h2>
       <div class="scroll"><table><thead><tr><th>#</th><th>KPI</th><th>Now</th><th></th></tr></thead><tbody id="kpis"></tbody></table></div>
     </div>
     <div>
       <h2>What happens next</h2>
       <ol class="next">
-        <li>Port join-model (57 tests) and autosave association tests.</li>
-        <li>Keep un-stubbing has_many and eager tests: re-slugged rows now name the exact missing feature (polymorphic options, STI, integer enums, through aliases).</li>
-        <li>Close the open persistence gaps that need a typed design: unsaved-return and touch on a relation.</li>
+        <li>Record verify 34, then run verify 35 over A2, R1, Q2, K1, Y1, J1, T2 and W2.</li>
+        <li>Merge batch 5 and 6 as their checks go green: S2 schema reflection, N2 nested attributes, T3 inheritance ports, A3 autosave and callbacks, C2 collection writes, X1 schema dump, L1 batches and async load, Z1 deprecations and scoping.</li>
+        <li>Fix the Postgres id-sequence recording gap (two has_one tests) in the Rails recorder.</li>
       </ol>
-      <p class="asof" style="margin-top:14px">Work runs in parallel units on Sonnet (96.2% of output tokens in the last two hours, floor 70%). Lint and formatting are deferred until late (D94).</p>
+      <p class="asof" style="margin-top:14px">Work now fans out to about ten Sonnet cloud sessions on their own machines and branches (D117), merged here; Sonnet floor 70% of output tokens. Lint and formatting are deferred until late (D94).</p>
     </div>
   </div>
 </section>
@@ -141,23 +141,23 @@ ol.next li{margin-bottom:8px}
   ];
   document.getElementById("stops").innerHTML=stops.map(s=>`<div class="stop ${s[2]||""}"><i></i><b>${s[0]}</b><span>${s[1]}</span></div>`).join("");
 
-  const hist=[[16,258,277],[17,274,302],[18,350,368],[20,400,419],[21,443,460],[22,464,481],[23,508,525],[24,532,549],[25,581,null],[27,582,599],[29,614,629],[30,673,688],[31,692,707],[32,703,718],[33,787,804]];
-  const W=560,H=240,pl=40,pr=12,pt=12,pb=28,maxY=800;
-  const x=v=>pl+(v-16)/(33-16)*(W-pl-pr), y=v=>pt+(1-v/maxY)*(H-pt-pb);
-  let g=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="KPI 2 passing tests per verify, rising from 258 at verify 16 to 787 SQLite and 804 Postgres at verify 33">`;
-  for(const t of [0,200,400,600,800]) g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(t)}" y2="${y(t)}" stroke="var(--rule)"/><text x="${pl-6}" y="${y(t)+4}" text-anchor="end">${t}</text>`;
-  for(const v of [16,18,20,22,24,26,28,30,32]) g+=`<text x="${x(v)}" y="${H-8}" text-anchor="middle">v${v}</text>`;
+  const hist=[[16,258,277],[17,274,302],[18,350,368],[20,400,419],[21,443,460],[22,464,481],[23,508,525],[24,532,549],[25,581,null],[27,582,599],[29,614,629],[30,673,688],[31,692,707],[32,703,718],[33,787,804],[34,915,930]];
+  const W=560,H=240,pl=40,pr=12,pt=12,pb=28,maxY=1000;
+  const x=v=>pl+(v-16)/(34-16)*(W-pl-pr), y=v=>pt+(1-v/maxY)*(H-pt-pb);
+  let g=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="KPI 2 passing tests per verify, rising from 258 at verify 16 to 915 SQLite and 930 Postgres now">`;
+  for(const t of [0,250,500,750,1000]) g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(t)}" y2="${y(t)}" stroke="var(--rule)"/><text x="${pl-6}" y="${y(t)+4}" text-anchor="end">${t}</text>`;
+  for(const v of [16,19,22,25,28,31,34]) g+=`<text x="${x(v)}" y="${H-8}" text-anchor="middle">v${v}</text>`;
   const line=(i,c)=>`<polyline fill="none" stroke="${c}" stroke-width="2.5" points="${hist.filter(h=>h[i]!=null).map(h=>x(h[0])+","+y(h[i])).join(" ")}"/>`;
   g+=line(1,"var(--now)")+line(2,"var(--go)");
-  g+=`<text x="${x(33)-4}" y="${y(804)-8}" text-anchor="end" style="fill:var(--ink);font-weight:700">804 / 787</text></svg>`;
+  g+=`<text x="${x(34)-4}" y="${y(930)-8}" text-anchor="end" style="fill:var(--ink);font-weight:700">930 / 915</text></svg>`;
   document.getElementById("chart").innerHTML=g;
 
   const areas=[
     ["Arel (SQL building)","Near done","146/158 SQLite, 153/162 Postgres",93],
     ["Migrations","Ported","~340 tests pass on both databases; included in KPI 2",90],
-    ["Persistence and transactions","In progress","Saving, upsert stamps, no-touch, returned keys, schema tables, uniqueness and validation contexts ported",62],
-    ["Querying (finders, calculations, relations)","In progress","Q2–Q5 ported finders, calculations and the start of relations",40],
-    ["Associations","Started","belongs_to, has_one, has_many, eager, through, nested through, habtm: ~170 of ~2,100 ported",8],
+    ["Persistence and transactions","In progress","Plus dirty tracking, create_with, autosave graphs, single-table inheritance",70],
+    ["Querying (finders, calculations, relations)","In progress","Plus relation merge, query cache, default scope and unscope",50],
+    ["Associations","In progress","Plus association scopes, collection operations, singular writers; nested attributes and collection writes in review",15],
     ["Loco switch-over (W6)","Not started","Replace Sea-ORM in Loco itself",0],
     ["Maturity rounds (G-M, G5)","Not started","Test apps, random queries, faults",0]
   ];
@@ -165,9 +165,9 @@ ol.next li{margin-bottom:8px}
 
   const kpis=[
     [1,"SQL matches Arel","SQLite 92.4%, Postgres 94.4%","not"],
-    [2,"Behaviour matches ActiveRecord","SQLite 787/2,306 (34.1%), Postgres 804/2,342 (34.3%)","not"],
+    [2,"Behaviour matches ActiveRecord","SQLite 915/2,475 (37.0%), Postgres 930/2,511 (37.0%)","not"],
     [3,"“Not applicable” is honest","7/167 disagree (4.2%), target ≤5%","met"],
-    [4,"No hollow tests","0 of 1,356 pass on corrupted recordings","met"],
+    [4,"No hollow tests","0 of 1,530 pass on corrupted recordings","met"],
     [5,"Mistakes are compile errors","137/137 rejected","met"],
     [10,"Stable and ratcheted","Ratchet ok: baseline set at verify 31, every guard change has a decision","met"],
     ["6–9, 11–16","Ruby idioms, guide, mutation, newcomer, end state, maturity","Measured at later gates","nm"]
@@ -176,6 +176,15 @@ ol.next li{margin-bottom:8px}
   document.getElementById("kpis").innerHTML=kpis.map(k=>`<tr><td class="n">${k[0]}</td><td>${k[1]}<div style="font-size:14px;color:var(--mute)">${k[2]}</div></td><td></td><td><span class="st ${k[3]}">${lab[k[3]]}</span></td></tr>`).join("");
 
   const units=[
+    ["W2 — singular writers","reload on has_one/belongs_to proxies, <code>BelongsToOf::build</code>, habtm <code>reattach</code>.","11 rows"],
+    ["T2 — single-table inheritance","Typed STI over a type column; Rails' inheritance tests brought into scope (D125).","merged"],
+    ["Y1 — dirty tracking","Per-attribute changes from <code>update</code>; <code>create_with</code> on queries.","merged"],
+    ["K1 — association scopes","Limits, joins and owner-aware scopes on relations.","27 rows"],
+    ["Q2 — query cache","<code>Cached</code> query cache with explicit scope.","merged"],
+    ["R1 — relation merge","<code>Query::merge</code> of filters, order and loads.","merged"],
+    ["A2 — autosave","<code>Graph</code>: save a record with what it owns in one transaction.","merged"],
+    ["C1 — collection operations","Reading, batching and a loaded collection on has_many proxies.","merged"],
+    ["J1 — join models","Join-model tests ported.","merged"],
     ["N1 — nested through","All 44 nested_through_associations tests ported, green on both databases.","44 rows"],
     ["V1 — uniqueness and contexts","<code>#[validate(unique)]</code> with scope, case-insensitive, allow-null; contexts <code>on = create|update|name</code>.","37 rows"],
     ["P1 — persistence gaps","Upsert stamps, <code>.no_touch()</code>, <code>returning_keys</code>, keys set in before_create, schema-qualified tables.","12 rows"],
@@ -192,6 +201,7 @@ ol.next li{margin-bottom:8px}
   document.getElementById("units").innerHTML=units.map(u=>`<div class="unit"><h3>${u[0]}</h3><span class="st met">${u[2]}</span><p>${u[1]}</p></div>`).join("");
 
   const log=[
+    ["5 Dec","Moved to cloud fan-out (D117). Merged C1, A2, R1, Q2, K1, Y1, J1, T2, W2. Launched S2, N2, T3, A3, C2, X1, L1, Z1. KPI 2: 915 / 930 (37%). KPI 4: 0 of 1,530 hollow."],
     ["verify 33","F2, V1, F3, P1, N1 merged. KPI 2: 787 / 804 (34%). KPI 4: 0 of 1,356 hollow. Ratchet ok."],
     ["verify 32","F1 and S1 merged. KPI 2: 703 / 718. Ratchet baseline set; oracle lint now checks each unit's own checkout (D106)."],
     ["verify 31","T1 merged. KPI 2: 692 / 707. KPI 4: 0 of 1,273 hollow."],

@@ -188,7 +188,7 @@ area = "querying"
 ruby = "test_merging_select_from_different_model"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "deferred(relation-merge)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]

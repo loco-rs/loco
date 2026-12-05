@@ -532,3 +532,52 @@ pub fn decode_nullable<T: SqlType>(
 ) -> Result<Option<T>> {
     T::decode(row, index).map_err(|e| e.in_column(model, column))
 }
+
+/// Read a NOT NULL field from named values (`becomes`, D116).
+#[doc(hidden)]
+pub fn named_required<T: SqlType>(
+    get: &dyn Fn(&str) -> Option<Bind>,
+    model: &'static str,
+    column: &'static str,
+) -> Result<T> {
+    match get(column) {
+        None => Err(Error::Decode {
+            model,
+            column: column.to_string(),
+            message: "the source row has no such column".to_string(),
+        }),
+        Some(bind) => match T::from_bind(&bind) {
+            Some(value) => Ok(value),
+            None => Err(Error::Decode {
+                model,
+                column: column.to_string(),
+                message: "NULL or a value of another type in the source row".to_string(),
+            }),
+        },
+    }
+}
+
+/// Read a nullable field from named values (`becomes`, D116).
+#[doc(hidden)]
+pub fn named_nullable<T: SqlType>(
+    get: &dyn Fn(&str) -> Option<Bind>,
+    model: &'static str,
+    column: &'static str,
+) -> Result<Option<T>> {
+    match get(column) {
+        None => Err(Error::Decode {
+            model,
+            column: column.to_string(),
+            message: "the source row has no such column".to_string(),
+        }),
+        Some(Bind::Null(_)) => Ok(None),
+        Some(bind) => match T::from_bind(&bind) {
+            Some(value) => Ok(Some(value)),
+            None => Err(Error::Decode {
+                model,
+                column: column.to_string(),
+                message: "a value of another type in the source row".to_string(),
+            }),
+        },
+    }
+}

@@ -1375,8 +1375,8 @@ area = "querying"
 ruby = "test_pluck_with_type_cast_does_not_corrupt_the_query_cache"
 class = "CalculationsTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -1911,8 +1911,8 @@ area = "querying"
 ruby = "test_calculation_with_query_cache"
 class = "CalculationsTest"
 kind = "def"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -2212,8 +2212,8 @@ area = "querying"
 ruby = "test_#skip_query_cache!_for_#pluck"
 class = "CalculationsTest"
 kind = "test"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -2223,8 +2223,8 @@ area = "querying"
 ruby = "test_#skip_query_cache!_for_#ids"
 class = "CalculationsTest"
 kind = "test"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -2234,8 +2234,8 @@ area = "querying"
 ruby = "test_#skip_query_cache!_for_a_simple_calculation"
 class = "CalculationsTest"
 kind = "test"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -2245,8 +2245,8 @@ area = "querying"
 ruby = "test_#skip_query_cache!_for_a_grouped_calculation"
 class = "CalculationsTest"
 kind = "test"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]

@@ -68,7 +68,7 @@ area = "querying"
 ruby = "test_null_relation_used_with_constraints"
 class = "NullRelationTest"
 kind = "def"
-status = "deferred(relation-merge)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]

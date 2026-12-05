@@ -9,7 +9,7 @@
 #[allow(clippy::single_element_loop)] // other areas append their prefix
 fn ui() {
     let cases = trybuild::TestCases::new();
-    for prefix in ["mig", "arel", "associations"] {
+    for prefix in ["mig", "arel", "associations", "relation"] {
         cases.compile_fail(format!("tests/ui/{prefix}_*.rs"));
     }
 }

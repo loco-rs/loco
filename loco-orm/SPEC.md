@@ -827,6 +827,8 @@ method at run time; a Rust associated function already is one.
 
 A default scope is typed and named on the model: `#[model(default_scope = f)]`, `f: fn(Query<M>) -> Query<M>`; `default_scope_all_queries = f` also scopes a record's own update, delete and reload (Rails `all_queries: true`). It applies to `Query::new`/`query()`, count, `update_all`, `delete_all` and association load and preload, and its equality conditions are the default values of a new row. `Model::unscoped()` and `.unscope(Clause | column | tuple)`, `unscope_joins()`, `unscope_loads()` take it off (D109). Soft delete is built in (§6.7).
 
+Single-table inheritance is typed (D116): a `#[db_enum]` of class names (`#[stored("Firm")]`), a base model with `#[model(sti(column = type_))]`, one model per subtype with `sti(column = type_, kinds = [Own, Descendants..])` and a closed `#[sti_enum(base = B, kind = Kind, column = f)]` family. A subtype's queries carry `WHERE type IN (..)` (also `unscoped()`), its create writes its own kind, `becomes::<T>()` / `becomes_as::<T>()` read a row as a sibling, and an unknown discriminator is `Error::Decode`.
+
 ### 4.6 Projections and grouping
 
 ```rust
@@ -1124,7 +1126,8 @@ marker and constant (`Post::comments`) — never a field.
 | `#[has_many(tags: Tag, through = taggings)]` | via relation `taggings` on self, then the join model's `tag` relation | many |
 | `#[has_one(account_history: AccountHistory, through = account)]` | via a `has_one`/`belongs_to` | optional one |
 | `#[has_many(courses: Course, join_table = "courses_students")]` as `#[has_and_belongs_to_many(..)]` | the join table, named by a string; columns `<this model>_id` and `<target>_id` | many |
-| `#[has_many(live: Post, scope = Post::only_live)]` | a typed scope on the rows the relation reaches (D101) | as the relation |
+| `#[has_many(live: Post, scope = Post::only_live)]` | a typed scope on the rows the relation reaches (D101); `limit`, `offset` and joins read one owner (D121) | as the relation |
+| `#[has_many(mine: Post, scope_with = |q, owner| ..)]` | a scope that reads the owner record (D121); read through `record.related` | as the relation |
 | `#[has_many(comments: Comment, as = commentable)]` | the target's `#[morph_to]` field (§5.5) | many |
 | `#[has_one(image: Picture, as = imageable)]` | same | optional one |
 
@@ -1143,7 +1146,11 @@ not the primary key), `source = relation` and `source_type = Model` (for `throug
 `scope = <fn(Query<Target>) -> Query<Target>>` (D101) is a closure or a named function:
 `filter`, `order_by` and `distinct` are kept; `limit`, `offset`, joins and the like are `Unsupported`.
 It applies to the rows the link reaches in every consumer: `join` (in the `ON`, where order is
-ignored, as Rails), `with`, `related`, `exists`/`any`/`missing` and `dependent`. On a `through`
+ignored, as Rails), `with`, `related`, `exists`/`any`/`missing` and `dependent`. A scope may also `limit`, `offset` and `join` / `left_join` (D121): those read one owner's
+rows, so they apply to `record.related(..)` only and `join`, `with` and `exists` over such a relation are
+`Unsupported`. `scope_with = |q, owner| ..` (Rails `->(owner) { .. }`) also receives the owner
+record and is read through `record.related(..)` only; scope functions may return a query over a wider
+scope (a join), which `related` hands back as the target's rows. On a `through`
 chain the scope of each named relation applies to its own link. An aliased join along a scoped
 relation is `Unsupported`. `has_and_belongs_to_many` takes `join_table = "<table>"` (the one string
 name, there is no join model), optional `foreign_key = ".."` / `association_foreign_key = ".."`;
@@ -1218,7 +1225,17 @@ pub trait Attach: Record {
 is injected into a `PartialRow`; `delete` follows `dependent`, `destroy` runs the typed
 destroy, `clear` is `delete_all`. Each call is one transaction.
 
-### 5.2.2 Collection operations (D115)
+
+`reload(db)` on `HasOneOf`, `BelongsToOf` and `ThroughOneOf` reads the current target
+again (`Option<Target>`); `BelongsToOf::build` is a create shape for the target (nothing is
+written). `Record::reattach(Rel, &[targets], db)` and `reattach_ids` make exactly those
+targets linked through a `has_and_belongs_to_many` (D122).
+
+### 5.2.2 Autosave graphs (D114)
+
+`Graph::create(shape)` / `Graph::update(changes)` / `Graph::of(&record)` plus `.has_many(rel, x)`, `.has_one(rel, x)`, `.belongs_to(rel, x)` (`x`: a create shape, a nested `Graph`, or `Destroy(record)`) and `.save(db)`: one transaction, `belongs_to` targets, the record, then children with its key. `#[has_many(.., autosave | autosave = false | validate = false)]` select what is saved and validated; failures are filed under `rel.col` (`on_assoc`) or `rel` (`on_relation`). Nothing is loaded implicitly.
+
+### 5.2.3 Collection operations (D115)
 
 The `has_many` and `has_many … through` proxies (`HasManyOf`, `ThroughManyOf`) also read:
 `query`, `load`, `unloaded`, `count`, `exists`, `is_empty`, `many`, `one`, `contains`, `ids`,
@@ -1580,6 +1597,21 @@ primary-key column, otherwise `Error::Unsupported`; so is a query that is groupe
 query is dropped from the subquery.
 
 `increment` and `decrement` are `change().col(Col + n)`; there is no separate verb.
+
+- Dirty tracking (D123): a record is a value, so "dirty" is the changeset's. On
+  `post.change().title("x")`: `changed()` (`Vec<ColumnRef>`), `changes()` (`Vec<AttributeChange>` with
+  typed `was(col)` / `now(col)`), `is_changed()`, `will_save_change_to(col)`,
+  `attribute_was(col)`, `attribute(col)`, `attribute_change(col)`, `restore(col)` and
+  `restore_all()`. `update_saved(db)` and a create shape's `create_saved(db)` return
+  `Saved<M>` (dereferences to the record): `saved_changes()`, `has_saved_changes()`,
+  `saved_change_to(col)`, `saved_change_to_attribute(col)`, `attribute_before_last_save(col)`.
+  A column is a typed constant; `ColumnRef::name()` only reports. In-place mutation,
+  `will_change!`, `clear_*_change` and unsaved records have no counterpart (R17).
+- `create_with` (D123): `Query::create_with(shape)` (later calls replace per column),
+  `without_create_with()`, `scope_for_create()` (typed `get(col)`), `create(new, db)` and
+  `first_or_create(new, db) -> (M, bool)` start a row from `new`, over `create_with`, over
+  the query's equality conditions (the later `where` of a column wins; `IN`, ranges, `OR`
+  pin nothing).
 
 ### 6.4 `excluded`
 
@@ -2075,6 +2107,44 @@ cannot be encoded is refused before it is sent and not reported. `to_sql_with_bi
 renders without running, and its pair equals what the hook sees for the same query.
 Rails: `ActiveSupport::Notifications` `sql.active_record`, which logs type-cast
 binds; Loco hands typed values to a closure and has no global subscriber.
+
+### 7.9 Query cache (D119)
+
+```rust
+pub struct Cached<'a, E> { /* &'a E, shared cache state, enabled, dirties */ }
+impl Executor { pub fn cached<F, T>(&self, f: F) -> impl Future<Output = T>
+    where F: AsyncFnOnce(&Cached<'_, Self>) -> T }
+impl<'a, E: Executor> Cached<'a, E> {
+    pub fn new(inner: &'a E) -> Self;                       // DEFAULT_CAPACITY = 100
+    pub fn with_capacity(inner: &'a E, capacity: usize) -> Self;
+    pub async fn cached / uncached / uncached_clean<F, T>(&self, f: F) -> T;
+    pub fn clear(&self); pub fn finish(self) -> CacheStats;
+    pub fn stats(&self) -> CacheStats; pub fn len(&self) -> usize; pub fn is_enabled(&self) -> bool;
+    pub fn on_hit<F: Fn(&CacheHit<'_>) + Send + Sync + 'static>(&self, hook: F);
+    pub fn inner(&self) -> &'a E;
+}
+pub struct CacheStats { pub hits: u64, pub misses: u64, pub clears: u64, pub size: usize }
+impl CacheHit<'_> { pub fn sql(&self) -> &str; pub fn binds(&self) -> Vec<Value>; pub fn in_transaction(&self) -> bool }
+impl Query { pub fn skip_query_cache(self) -> Self; pub fn skips_query_cache(&self) -> bool }
+```
+
+`Cached` is an executor over another executor (`Primary`, `InTransaction` and `Transact` when
+the inner one is). A plain read through it (`SELECT`, `WITH`, `VALUES`) is remembered by its
+rendered SQL and binds; a repeat is answered from memory, sends nothing and is reported to
+`on_hit`. Anything else that goes through it (an `INSERT .. RETURNING`, an `UPDATE`, `DELETE`,
+DDL, raw `execute`) empties the cache *before* it is sent, and so does a transaction block
+opened on it that ends in `Err`. A locking read (`FOR UPDATE`, `FOR SHARE`) is neither answered
+from the cache nor stored, and does not empty it. A failed read is not stored; a read that
+began before a clear is not stored. The oldest-unused statement goes when `capacity` is
+exceeded (Rails' LRU `Store`). `uncached` runs a block whose reads are not cached but whose
+writes still empty the cache (`uncached(dirties: true)`); `uncached_clean` leaves it alone
+(`dirties: false`); `cached` inside turns caching back on. `Query::skip_query_cache()` bypasses
+the cache for that query and for the relations it preloads. The cache lives in the `Cached`
+value and its views, never in a thread or task: a statement sent on the inner executor or
+another connection neither reads nor empties it (call `clear`). `Cached<Db>` has no
+multi-statement writes; open `cache.transaction(..)` for them. Rails: `ActiveRecord::Base.cache
+{ }`, `uncached`, `skip_query_cache!`; the middleware, thread-local and per-pool parts are
+the ambient connection (R07) and have no counterpart.
 
 ---
 
@@ -2656,7 +2726,8 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | — / `cursor` | `.stream(&db)` | |
 | `page`/`per` (kaminari) / `paginate`, `cursorPaginate` | `.paginate(page, per, &db)`, `.keyset(&ks)` | |
 | `scope`, `default_scope`, `unscoped` / scopes | functions; `.scope(f)`; `#[model(default_scope = f)]`, `unscoped()`, `unscope(..)` (D109) | |
-| `merge`, `unscope`, `only`, `rewhere`, `regroup`, `extending` | not provided | queries are values; build the one you want |
+| `merge`, `rewhere`, `only`, `and`, `or`, `unscope` | `q.merge(other)`, `q.merge_joined(other_model_query)`, `q.rewhere(cond)`, `q.only([Clause::..])`, `q.and(other)`, `q.or(other)`, `unscope(..)` (D118, D109) | a later equality on a column replaces earlier conditions on it, as Rails' `WhereClause#merge`; `and` / `or` take queries that differ only in their conditions, else `Error::Configuration` |
+| `regroup`, `extending` | not provided | queries are values; build the one you want |
 | `find_by_sql`, `select_all` / `DB::select` | `raw::query(..)` | |
 | `explain` | `.explain(&db)` | |
 | `reload` / `refresh`, `fresh` | `post.reload(&db)` | returns a new value |

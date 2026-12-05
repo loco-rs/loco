@@ -149,7 +149,8 @@ area = "querying"
 ruby = "test_merge!"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
-status = "deferred(relation-merge)"
+status = "na(R03)"
+decision = "D118"
 tags = ["spec-gap:11:merge"]
 
 [[test]]
@@ -159,7 +160,8 @@ area = "querying"
 ruby = "test_merge_with_a_proc"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
-status = "deferred(relation-merge)"
+status = "na(R03)"
+decision = "D118"
 tags = ["spec-gap:11:merge"]
 
 [[test]]
@@ -187,8 +189,8 @@ area = "querying"
 ruby = "test_skip_query_cache!"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]

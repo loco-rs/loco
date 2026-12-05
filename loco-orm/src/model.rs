@@ -180,6 +180,64 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         query
     }
 
+    /// Whether the model is a single-table-inheritance subtype (`#[model(sti(..))]`, D116).
+    #[doc(hidden)]
+    const STI: bool = false;
+
+    /// The subtype's `type IN (..)` condition on an unscoped query. Unlike a default scope
+    /// it survives `unscoped()` and `raw()`, as Rails' type condition does (D116).
+    #[doc(hidden)]
+    fn __sti_scope(query: Query<Self>) -> Query<Self> {
+        query
+    }
+
+    /// The discriminator column and this subtype's own value, written on create.
+    #[doc(hidden)]
+    fn __sti_default() -> Option<(&'static str, Bind)> {
+        None
+    }
+
+    /// Read a record from named column values, the way another model's row holds them
+    /// (`becomes`, D116). A column the row lacks is `Error::Decode`.
+    #[doc(hidden)]
+    fn __from_named(_get: &dyn Fn(&str) -> Option<Bind>) -> Result<Self> {
+        Err(Error::Configuration(
+            "`becomes` needs a target that declares `sti(..)` and has no `#[morph_to]` field"
+                .to_string(),
+        ))
+    }
+
+    /// Rails `becomes`: this row read as another model over the same table, every
+    /// attribute kept (the discriminator too). A column the target needs that this model
+    /// does not hold, or whose value the target cannot read, is `Error::Decode`.
+    fn becomes<T: Model>(&self) -> Result<T> {
+        let binds = self.__binds();
+        T::__from_named(&|name| {
+            Self::COLUMNS
+                .iter()
+                .position(|c| c.name == name)
+                .and_then(|at| binds.get(at).cloned())
+        })
+    }
+
+    /// Rails `becomes!`: as `becomes`, and the target's own discriminator value is written
+    /// into the result (`type` changes to the target's).
+    fn becomes_as<T: Model>(&self) -> Result<T> {
+        let binds = self.__binds();
+        let own = T::__sti_default();
+        T::__from_named(&|name| {
+            if let Some((column, value)) = &own
+                && *column == name
+            {
+                return Some(value.clone());
+            }
+            Self::COLUMNS
+                .iter()
+                .position(|c| c.name == name)
+                .and_then(|at| binds.get(at).cloned())
+        })
+    }
+
     /// The record together with the relations `L` loaded (SPEC §5.3).
     type Loaded<L: LoadSet<Self>>: Clone + Debug + Send + Sync + 'static;
 
@@ -760,6 +818,44 @@ pub trait Record: Keyed {
         async move { crate::write::attach_join::<R, E>(self, target, db).await }
     }
 
+    /// `developer.projects = [..]` over a `has_and_belongs_to_many`: afterwards exactly
+    /// `targets` are linked. Join rows of the targets that left go in one `DELETE`, one
+    /// `INSERT` per new target; the target rows themselves are not touched.
+    fn reattach<R, E>(
+        &self,
+        _relation: R,
+        targets: &[R::Target],
+        db: &E,
+    ) -> impl Future<Output = Result<()>> + Send
+    where
+        R: crate::load::Habtm<Source = Self>,
+        R::Target: Keyed,
+        E: Executor,
+    {
+        let keys: Vec<<R::Target as Keyed>::Key> = targets.iter().map(Keyed::key).collect();
+        async move { crate::write::reattach_join::<R, E>(self, keys, db).await }
+    }
+
+    /// `developer.project_ids = [..]`: [`reattach`](Self::reattach) by key. A key with no row
+    /// is `Error::NotFound` and nothing changes.
+    fn reattach_ids<R, E>(
+        &self,
+        relation: R,
+        ids: impl IntoIterator<Item = <R::Target as Keyed>::Key> + Send,
+        db: &E,
+    ) -> impl Future<Output = Result<()>> + Send
+    where
+        R: crate::load::Habtm<Source = Self>,
+        R::Target: Keyed,
+        E: Executor,
+    {
+        let ids: Vec<_> = ids.into_iter().collect();
+        async move {
+            let targets = <R::Target as Keyed>::find_many(ids, db).await?;
+            self.reattach(relation, &targets, db).await
+        }
+    }
+
     /// Remove the link between this record and `target` (every join row of the pair);
     /// returns how many rows went.
     fn detach<R, E>(
@@ -782,7 +878,7 @@ pub trait Record: Keyed {
         R: Relation<Source = Self>,
     {
         match R::source_key(self) {
-            Some(key) => crate::query::related_query::<R>(&key),
+            Some(key) => crate::query::related_query_of::<R>(self, &key),
             None => Query::<R::Target>::new().none(),
         }
     }

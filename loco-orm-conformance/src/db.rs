@@ -49,6 +49,10 @@ impl std::fmt::Debug for Cx {
 /// are process-wide.
 static SERIAL: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
 
+/// How long the harness waits for the test lock or a database connection before it
+/// panics with a message instead of hanging the whole run (D132).
+const ACQUIRE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
+
 pub(crate) fn test_id() -> String {
     let t = std::thread::current();
     let name = t.name().unwrap_or("");
@@ -105,9 +109,15 @@ impl Cx {
     async fn open_with(fixtures: &[&str], arel: bool, isolated: bool) -> Self {
         // The permit is handed back by `Drop for Cx` (a guard field would make every
         // test trip clippy's significant-drop lint).
-        SERIAL
-            .acquire()
+        tokio::time::timeout(ACQUIRE_TIMEOUT, SERIAL.acquire())
             .await
+            .unwrap_or_else(|_| {
+                panic!(
+                    "oracle: waited {}s for the test lock: an earlier test in this process \
+                     never handed it back (see D132)",
+                    ACQUIRE_TIMEOUT.as_secs()
+                )
+            })
             .unwrap_or_else(|_| panic!("oracle: the test lock is closed"))
             .forget();
         // Until `Self` exists, a panic while opening must still hand it back.
@@ -163,10 +173,16 @@ impl Cx {
     /// # Panics
     /// When the transaction cannot start or the fixtures cannot be loaded.
     pub async fn tx(&self) -> Transaction<'_> {
-        let tx = self
-            .db
-            .begin()
+        let tx = tokio::time::timeout(ACQUIRE_TIMEOUT, self.db.begin())
             .await
+            .unwrap_or_else(|_| {
+                panic!(
+                    "oracle: no connection for BEGIN after {}s (test {}): is another \
+                     transaction of this test still open?",
+                    ACQUIRE_TIMEOUT.as_secs(),
+                    self.id
+                )
+            })
             .unwrap_or_else(|e| panic!("oracle: BEGIN failed: {e}"));
         if self.dialect == Dialect::Postgres && !self.fixtures.is_empty() {
             run(&tx, "SET LOCAL session_replication_role = replica").await;
@@ -197,11 +213,14 @@ impl Cx {
 
 impl Drop for Cx {
     fn drop(&mut self) {
+        // `oracle::end` panics when a test made no oracle call (and `drop_private` may
+        // too); the permit must go back on that path as well, or every later test in
+        // the process waits for it forever (D132). Locals drop during unwinding.
+        let _release = Release;
         if let Some(name) = self.private.take() {
             drop_private(&name);
         }
         oracle::end();
-        SERIAL.add_permits(1);
     }
 }
 

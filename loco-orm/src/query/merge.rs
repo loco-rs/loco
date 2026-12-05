@@ -1,0 +1,261 @@
+//! Relation merging (D118): `merge`, `rewhere`, `only`, and the structural `and` / `or` of two
+//! queries, with Rails' `WhereClause` semantics.
+
+use std::marker::PhantomData;
+
+use super::{Clause, Query};
+use crate::ast::{Node, OrderAst, SelectAst};
+use crate::model::Model;
+use crate::expr::IntoCond;
+use crate::scope::Within;
+
+/// Loads of two queries, one after the other: `()` ++ `R` is `R`, `(H, T)` ++ `R` is `(H, T ++ R)`.
+#[doc(hidden)]
+pub trait LoadJoin<R> {
+    /// The loads of both.
+    type Out;
+    #[doc(hidden)]
+    fn join(self, other: R) -> Self::Out;
+}
+
+impl<R> LoadJoin<R> for () {
+    type Out = R;
+    fn join(self, other: R) -> R {
+        other
+    }
+}
+
+impl<H, T: LoadJoin<R>, R> LoadJoin<R> for (H, T) {
+    type Out = (H, T::Out);
+    fn join(self, other: R) -> Self::Out {
+        (self.0, self.1.join(other))
+    }
+}
+
+/// `left` without the terms whose subject `other` also tests, then `other`'s terms not yet
+/// there (Rails `WhereClause#merge`: `predicates | other.predicates`).
+fn merge_terms(left: Option<Node>, other: Option<Node>) -> Option<Node> {
+    let Some(other) = other else { return left };
+    let other = other.terms();
+    let subjects: Vec<Node> = other.iter().filter_map(Node::subject).collect();
+    let mut terms: Vec<Node> = left
+        .map(Node::terms)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|term| term.subject().is_none_or(|s| !subjects.contains(&s)))
+        .collect();
+    for term in other {
+        if !terms.contains(&term) {
+            terms.push(term);
+        }
+    }
+    Node::from_terms(terms)
+}
+
+/// Rails `WhereClause#or`: the terms both sides share stay, the rest are `OR`ed.
+fn or_terms(left: Option<Node>, right: Option<Node>) -> Option<Node> {
+    let (left, right) = (
+        left.map(Node::terms).unwrap_or_default(),
+        right.map(Node::terms).unwrap_or_default(),
+    );
+    let only_left: Vec<Node> = left.iter().filter(|t| !right.contains(t)).cloned().collect();
+    let only_right: Vec<Node> = right.iter().filter(|t| !left.contains(t)).cloned().collect();
+    let mut common: Vec<Node> = left.into_iter().filter(|t| !only_left.contains(t)).collect();
+    if !only_left.is_empty() && !only_right.is_empty() {
+        let join = |terms: Vec<Node>| Node::from_terms(terms);
+        if let (Some(a), Some(b)) = (join(only_left), join(only_right)) {
+            common.push(a.or(b));
+        }
+    }
+    Node::from_terms(common)
+}
+
+/// Rails `WhereClause#|`: the terms of both, each once.
+fn union_terms(left: Option<Node>, right: Option<Node>) -> Option<Node> {
+    let mut terms = left.map(Node::terms).unwrap_or_default();
+    push_new(&mut terms, right.map(Node::terms).unwrap_or_default());
+    Node::from_terms(terms)
+}
+
+fn push_new<T: PartialEq>(into: &mut Vec<T>, from: Vec<T>) {
+    for item in from {
+        if !into.contains(&item) {
+            into.push(item);
+        }
+    }
+}
+
+/// Merge `other` into `ast` (Rails `Relation::Merger#merge`).
+fn merge_ast(ast: &mut SelectAst, other: SelectAst) {
+    ast.filter = merge_terms(ast.filter.take(), other.filter);
+    ast.having = merge_terms(ast.having.take(), other.having);
+    push_new(&mut ast.joins, other.joins);
+    push_new(&mut ast.group_by, other.group_by);
+    if other.reordering {
+        ast.order = other.order;
+        ast.reordering = true;
+    } else {
+        push_new::<OrderAst>(&mut ast.order, other.order);
+    }
+    if other.limit.is_some() {
+        ast.limit = other.limit;
+    }
+    if other.offset.is_some() {
+        ast.offset = other.offset;
+    }
+    ast.distinct |= other.distinct;
+    if ast.lock.is_none() {
+        ast.lock = other.lock;
+    }
+    for cte in other.ctes {
+        if !ast.ctes.iter().any(|own| own.name == cte.name) {
+            ast.ctes.push(cte);
+        }
+    }
+    if ast.invalid.is_none() {
+        ast.invalid = other.invalid;
+    }
+}
+
+/// The names of the clauses in which two queries differ, Rails
+/// `structurally_incompatible_values_for`. A clause the left side sets and the right leaves
+/// empty is not a difference.
+fn incompatible(left: &SelectAst, right: &SelectAst) -> Vec<&'static str> {
+    let mut names = Vec::new();
+    let mut check = |name: &'static str, same: bool, relaxed: bool| {
+        if !same && !relaxed {
+            names.push(name);
+        }
+    };
+    check("joins", left.joins == right.joins, !left.joins.is_empty() && right.joins.is_empty());
+    check("order", left.order == right.order, !left.order.is_empty() && right.order.is_empty());
+    check(
+        "group",
+        left.group_by == right.group_by,
+        !left.group_by.is_empty() && right.group_by.is_empty(),
+    );
+    check("limit", left.limit == right.limit, false);
+    check("offset", left.offset == right.offset, false);
+    check("distinct", left.distinct == right.distinct, false);
+    check("lock", left.lock == right.lock, false);
+    names
+}
+
+fn combine_checked<M, S, L>(
+    mut base: Query<M, S, L>,
+    other: &SelectAst,
+    word: &'static str,
+    apply: impl FnOnce(&mut SelectAst, &SelectAst),
+) -> Query<M, S, L> {
+    let bad = incompatible(&base.ast, other);
+    if bad.is_empty() {
+        apply(&mut base.ast, other);
+    } else {
+        let list = bad.iter().map(|n| format!(":{n}")).collect::<Vec<_>>().join(", ");
+        base.ast.invalid = Some(format!(
+            "Relation passed to #{word} must be structurally compatible. Incompatible values: [{list}]"
+        ));
+    }
+    base
+}
+
+impl<M: Model, S, L> Query<M, S, L> {
+    /// Combine another query over the same model into this one (Rails `merge`). Conditions
+    /// are `AND`ed, except that a condition of `other` replaces the earlier conditions on the
+    /// same column (`where(id: 1).merge(where(id: 2))` reads `id = 2`, `rewhere` style).
+    /// Orders add up (a `reorder` in `other` replaces), `limit`/`offset` of `other` win,
+    /// joins, groups, `distinct`, row locks and loaded relations add up. `other`'s own select
+    /// list is not merged: a `Query` always reads its model's columns.
+    ///
+    /// The scope stays that of `self`: tables `other` joins are joined in the statement but
+    /// not named in the type.
+    pub fn merge<S2, L2>(mut self, other: Query<M, S2, L2>) -> Query<M, S, L::Out>
+    where
+        L: LoadJoin<L2>,
+    {
+        merge_ast(&mut self.ast, other.ast);
+        // Rails: the merged relation's `create_with` values win over the receiver's.
+        let mut create_with = self.create_with;
+        create_with.extend(other.create_with);
+        Query {
+            ast: self.ast,
+            loads: self.loads.join(other.loads),
+            create_with,
+            _marker: PhantomData,
+        }
+    }
+
+    /// Merge a query over another model whose table this query already has in scope (a
+    /// join): `Comment::query().join(Comment::post).merge_joined(Post::filter(..))`. The
+    /// other query's conditions, order and joins are added; its loaded relations are not.
+    pub fn merge_joined<N, S2, L2, I>(mut self, other: Query<N, S2, L2>) -> Self
+    where
+        N: Model + Within<S, I>,
+    {
+        merge_ast(&mut self.ast, other.ast);
+        self
+    }
+
+    /// Merge only the emptiness of a query over any model: when `other` matches nothing
+    /// (`none`), so does this one (Rails: `relation.none! if other.null_relation?`).
+    #[must_use]
+    pub fn merge_none<N, S2, L2>(mut self, other: &Query<N, S2, L2>) -> Self {
+        if other.ast.filter.as_ref().is_some_and(|f| f.clone().terms().contains(&Node::Const(false))) {
+            self = self.none();
+        }
+        self
+    }
+
+    /// Replace the conditions on the columns this condition tests, then add it: `where`
+    /// after `unscope(where: column)` (Rails `rewhere`).
+    pub fn rewhere<C, I>(mut self, condition: C) -> Self
+    where
+        C: IntoCond<S, I>,
+    {
+        let cond = Some(condition.into_cond_node());
+        self.ast.filter = merge_terms(self.ast.filter.take(), cond);
+        self
+    }
+
+    /// Keep only the given clauses, drop the others (Rails `only`):
+    /// `query.only([Clause::Where, Clause::Order])`.
+    pub fn only<const N: usize>(mut self, keep: [Clause; N]) -> Self {
+        use crate::query::Unscope;
+        for clause in [
+            Clause::Where,
+            Clause::Order,
+            Clause::Limit,
+            Clause::Offset,
+            Clause::Distinct,
+            Clause::Lock,
+            Clause::Having,
+        ] {
+            if !keep.contains(&clause) {
+                clause.apply(&mut self.ast);
+            }
+        }
+        self
+    }
+
+    /// `self` and `other` both: Rails `and`. The queries must differ only in their conditions;
+    /// otherwise the query reports `Error::Configuration` when it runs.
+    #[must_use]
+    pub fn and<S2, L2>(self, other: Query<M, S2, L2>) -> Self {
+        combine_checked(self, &other.ast, "and", |ast, other| {
+            ast.filter = union_terms(ast.filter.take(), other.filter.clone());
+            ast.having = union_terms(ast.having.take(), other.having.clone());
+        })
+    }
+
+    /// `self` or `other`: Rails `or`. Terms both share stay `AND`ed outside the `OR`. The queries
+    /// must differ only in their conditions; otherwise the query reports `Error::Configuration`
+    /// when it runs.
+    #[must_use]
+    pub fn or<S2, L2>(self, other: Query<M, S2, L2>) -> Self {
+        combine_checked(self, &other.ast, "or", |ast, other| {
+            ast.filter = or_terms(ast.filter.take(), other.filter.clone());
+            ast.having = or_terms(ast.having.take(), other.having.clone());
+        })
+    }
+}
+

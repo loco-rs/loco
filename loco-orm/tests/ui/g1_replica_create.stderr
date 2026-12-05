@@ -8,20 +8,12 @@ error[E0277]: `Replica` cannot run this write
   |
   = help: the trait `Primary` is not implemented for `Replica`
   = note: a write that sends several statements also needs a transaction or savepoint
-help: the following other types implement trait `Primary`
- --> src/exec.rs
-  |
-  | impl Primary for Db {}
-  | ^^^^^^^^^^^^^^^^^^^ `loco_orm::Db`
-...
-  | impl Primary for Connection {}
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Connection`
-...
-  | impl Primary for Transaction<'_> {}
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Transaction<'_>`
-...
-  | impl Primary for Savepoint<'_> {}
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Savepoint<'_>`
+  = help: the following other types implement trait `Primary`:
+            Cached<'_, E>
+            Connection
+            Savepoint<'_>
+            Transaction<'_>
+            loco_orm::Db
   = note: required for `Replica` to implement `loco_orm::exec::Suits<loco_orm::exec::SingleStatement>`
 note: required by a bound in `NewUser::<(S0, S1)>::create`
  --> tests/ui/support/models.rs
@@ -37,20 +29,12 @@ error[E0277]: `Replica` is a read-only executor; typed writes need the primary (
   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this executor cannot write
   |
   = help: the trait `Primary` is not implemented for `Replica`
-help: the following other types implement trait `Primary`
- --> src/exec.rs
-  |
-  | impl Primary for Db {}
-  | ^^^^^^^^^^^^^^^^^^^ `loco_orm::Db`
-...
-  | impl Primary for Connection {}
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Connection`
-...
-  | impl Primary for Transaction<'_> {}
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Transaction<'_>`
-...
-  | impl Primary for Savepoint<'_> {}
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Savepoint<'_>`
+  = help: the following other types implement trait `Primary`:
+            Cached<'_, E>
+            Connection
+            Savepoint<'_>
+            Transaction<'_>
+            loco_orm::Db
   = note: required for `Replica` to implement `loco_orm::exec::Suits<loco_orm::exec::SingleStatement>`
 note: required by a bound in `NewUser::<(S0, S1)>::create`
  --> tests/ui/support/models.rs
@@ -66,20 +50,12 @@ error[E0277]: `Replica` is a read-only executor; typed writes need the primary (
   |                                                                           ^^^^^ this executor cannot write
   |
   = help: the trait `Primary` is not implemented for `Replica`
-help: the following other types implement trait `Primary`
- --> src/exec.rs
-  |
-  | impl Primary for Db {}
-  | ^^^^^^^^^^^^^^^^^^^ `loco_orm::Db`
-...
-  | impl Primary for Connection {}
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Connection`
-...
-  | impl Primary for Transaction<'_> {}
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Transaction<'_>`
-...
-  | impl Primary for Savepoint<'_> {}
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Savepoint<'_>`
+  = help: the following other types implement trait `Primary`:
+            Cached<'_, E>
+            Connection
+            Savepoint<'_>
+            Transaction<'_>
+            loco_orm::Db
   = note: required for `Replica` to implement `loco_orm::exec::Suits<loco_orm::exec::SingleStatement>`
 note: required by a bound in `NewUser::<(S0, S1)>::create`
  --> tests/ui/support/models.rs

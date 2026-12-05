@@ -965,3 +965,111 @@ async fn scoping__default_scoping__test_default_scope_is_threadsafe() {
         return;
     }
 }
+
+// ---- create_with (D123) ----------------------------------------------------------------
+//
+// Rails builds `relation.new(..)` and reads the draft. A draft is not read back here, so the
+// row is created through the query (`Query::create`) and read as stored: the values are the
+// ones the draft held.
+
+#[tokio::test]
+async fn scoping__default_scoping__test_where_attribute() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let aaron = PoorJamis::query()
+        .filter(PoorJamis::salary.eq(20))
+        .create(PoorJamis::new().name("Aaron"), &tx)
+        .await
+        .unwrap();
+    check("L515", &aaron.salary);
+    check("L516", &aaron.name);
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_where_attribute_merge() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let aaron = PoorJamis::query()
+        .filter(PoorJamis::name.eq("foo"))
+        .create(PoorJamis::new().name("Aaron"), &tx)
+        .await
+        .unwrap();
+    check("L521", &aaron.name);
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_create_with_merge() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `create_with(name: "foo", salary: 20).merge(create_with(name: "Aaron"))`: merging two
+    // relations lets the second one's create_with values replace the first's by column,
+    // which is a second `create_with` call on one query.
+    let merged = PoorJamis::query()
+        .create_with(PoorJamis::new().name("foo").salary(20))
+        .create_with(PoorJamis::new().name("Aaron"));
+    let aaron = merged.create(PoorJamis::new(), &tx).await.unwrap();
+    check("L533", &aaron.salary);
+    check("L534", &aaron.name);
+    let aaron = PoorJamis::query()
+        .create_with(PoorJamis::new().name("foo").salary(20))
+        .create_with(PoorJamis::new().name("Aaron"))
+        .create(PoorJamis::new(), &tx)
+        .await
+        .unwrap();
+    check("L538", &aaron.salary);
+    check("L539", &aaron.name);
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_create_with_using_both_string_and_symbol() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // There is one spelling of a column: the typed one.
+    let jamis = PoorJamis::query()
+        .create_with(PoorJamis::new().name("foo"))
+        .create_with(PoorJamis::new().name("Aaron"))
+        .create(PoorJamis::new(), &tx)
+        .await
+        .unwrap();
+    check("L544", &jamis.name);
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_create_with_reset() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let jamis = PoorJamis::query()
+        .create_with(PoorJamis::new().name("Aaron"))
+        .without_create_with()
+        .create(PoorJamis::new(), &tx)
+        .await
+        .unwrap();
+    check("L549", &jamis.name);
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_create_with_takes_precedence_over_where() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let developer = Developer::query()
+        .filter(Developer::name.is_null())
+        .create_with(Developer::new().name("Aaron"))
+        .create(Developer::new(), &tx)
+        .await
+        .unwrap();
+    check("L554", &developer.name);
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_create_with_empty_hash_will_not_reset() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `create_with({})` adds nothing and keeps what was there.
+    let jamis = PoorJamis::query()
+        .create_with(PoorJamis::new().name("Aaron"))
+        .create_with(PoorJamis::new())
+        .create(PoorJamis::new(), &tx)
+        .await
+        .unwrap();
+    check("L571", &jamis.name);
+}

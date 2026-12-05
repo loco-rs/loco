@@ -15,6 +15,11 @@ help: the following other types implement trait `loco_orm::InTransaction`
 ...
   | impl InTransaction for Savepoint<'_> {}
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Savepoint<'_>`
+  |
+ ::: src/exec/cache.rs
+  |
+  | impl<E: InTransaction> InTransaction for Cached<'_, E> {}
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Cached<'_, E>`
 note: required by a bound in `InsertMany::<M>::run`
  --> src/write.rs
   |
@@ -39,6 +44,11 @@ help: the following other types implement trait `loco_orm::InTransaction`
 ...
   | impl InTransaction for Savepoint<'_> {}
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Savepoint<'_>`
+  |
+ ::: src/exec/cache.rs
+  |
+  | impl<E: InTransaction> InTransaction for Cached<'_, E> {}
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Cached<'_, E>`
 note: required by a bound in `InsertMany::<M>::run`
  --> src/write.rs
   |
@@ -63,6 +73,11 @@ help: the following other types implement trait `loco_orm::InTransaction`
 ...
   | impl InTransaction for Savepoint<'_> {}
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Savepoint<'_>`
+  |
+ ::: src/exec/cache.rs
+  |
+  | impl<E: InTransaction> InTransaction for Cached<'_, E> {}
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Cached<'_, E>`
 note: required by a bound in `InsertMany::<M>::run`
  --> src/write.rs
   |

@@ -2297,6 +2297,63 @@ primary_key, auto_increment, comment, .. }` in table order. A default is a
 `unique_constraints` (PostgreSQL) answer the `..exists?` questions. SQLite has no catalog for
 unique constraints (they are indexes) and reports a foreign key's name only when the table was
 created with one.
+## 51. Autosave: saving a record with what it owns
+
+Rails' `post.comments.build(..); post.save` has no counterpart that hides state in the
+parent. Here the caller attaches what is to be saved to a `Graph`: `has_one`, `has_many` and
+`belongs_to` are checked against the relation's kind. A save runs in one transaction (a pool
+opens it): the `belongs_to` targets first, their key going into the record's write, then the
+record, then the children with its key. Only what was attached is touched; nothing is loaded.
+
+A relation's `autosave` says how much of an attachment is saved: written without it, only new
+records (a create shape or a nested `Graph`); `autosave`, also the changes of a stored record
+(`Graph::update(..)`) and a `Destroy(record)`; `autosave = false`, nothing. `validate` /
+`validate = false` decide whether the attached records' rules count (default: a `has_many`, or
+any relation with `autosave`).
+
+`graph.validate()` (and the start of `save`) checks the rules before any statement. A failure
+is filed on the record: `errors.on_assoc(Captain::ship, Ship::name)` with `autosave`
+(`on_assoc_at(rel, i, col)` after `.index_errors()`), `errors.on_relation(rel)` (`is invalid`)
+without it. A record queued with `Destroy` is not validated. `.skip_validation()` is
+`save(validate: false)`.
+
+```rust,ignore
+let hook = Graph::create(Captain::new().name("Hook"))
+    .has_one(Captain::ship, Ship::new().name("Jolly Roger"))
+    .has_many(Captain::birds, Bird::new().name("Polly").color("green"))
+    .save(db)
+    .await?;
+Graph::of(&hook)
+    .has_one(Captain::ship, Graph::update(ship.change().name("Black Pearl")))
+    .has_many(Captain::birds, Destroy(polly))
+    .save(db)
+    .await?;
+
+## 58. Singular writers: reload, build and habtm assignment
+
+The writers of §49 are the way to change a `has_one`, a `belongs_to` or a
+`has_one … through`. Two reads and one build complete them: `reload` answers the
+current target from the database (`firm.reload_account`), and `build` on a `belongs_to`
+is a create shape for the target that writes nothing.
+
+```rust,ignore
+let captain = team.assoc(Team::captain).create(&db, Player::new().name("Cy")).await?;
+let fresh = team.assoc(Team::captain).reload(&db).await?;          // Option<Player>
+let green = player.assoc(Player::team).build(Team::new().name("Greens")).create(&db).await?;
+let player = player.assoc(Player::team).set(&db, &green).await?;   // store the key
+```
+
+`developer.projects = [..]` and `developer.project_ids = [..]` over a
+`has_and_belongs_to_many` are `reattach` and `reattach_ids` on the record: afterwards
+exactly those targets are linked. The join rows of the targets that left go in one
+`DELETE`, one `INSERT` per new target, and the target rows are not touched. A key with no
+row is `NotFound` and nothing changes.
+
+```rust,ignore
+team.reattach(Team::tags, &[a, b], &db).await?;
+team.reattach_ids(Team::tags, [a.id], &db).await?;
+```
+
 ## 52. Collection operations: reading, batching, a loaded collection
 
 `record.assoc(Rel)` is also where Rails' collection reads live (`post.comments.size`, `include?`,
@@ -2354,3 +2411,183 @@ books.delete_all(db, Dependent::Delete).await?;
 - **Not provided**: Rails' unsaved-record state (`build` on an unsaved owner, a "dirty target",
   `new_record?` owners, `assert_same` on a cached target) and per-proxy caches (`ids` memoised, a
   `has_one` that remembers `nil`). A typed draft is not an unsaved record (D93).
+
+## 54. Merging queries
+
+`merge` combines two queries over the same model the way Rails does. Conditions are
+`AND`ed, except that a condition of the other query replaces the earlier conditions on the
+same column: `where(score: 1).merge(where(score: 2))` reads `score = 2` (Rails 7+). A
+condition that mixes columns, such as an `OR` over two of them, never replaces anything.
+Orders add up (a `reorder` in the other query replaces them), `limit` and `offset` of the
+other query win, and joins, groups, `distinct`, row locks and loaded relations add up. A
+`Query` always reads its model's columns, so a select list is not merged.
+
+```rust,ignore
+// later equality wins; the order of the left query stays
+let merged = Note::filter(Note::score.in_list([1, 2]))
+    .order_by(Note::id.asc())
+    .merge(Note::filter(Note::score.eq(2)));
+
+// the same replacement, written on one query
+let again = Note::filter(Note::score.eq(1)).rewhere(Note::score.eq(9));
+
+// a scope of a joined model
+let bobs = Note::query()
+    .join(Note::writer)
+    .merge_joined(Writer::filter(Writer::name.eq("Bob")))
+    .all(db)
+    .await?;
+```
+
+`merge_joined` takes a query of a model that is already in this query's scope (a join); its
+conditions, order and joins come along, its loaded relations do not. `merge_none(&other)`
+carries only emptiness over: a `none` of any model empties this query. The scope type stays
+that of the left query: tables the merged query joins are in the statement, not in the type.
+
+`only([Clause::Where, Clause::Order])` keeps those clauses and drops the rest. `and(other)`
+and `or(other)` take another query over the model; they must differ only in their
+conditions (an empty order or group on the right is fine), else the query returns
+`Error::Configuration("Relation passed to #or must be structurally compatible. Incompatible
+values: [:order]")` when it runs. The terms both sides share stay outside the `OR`.
+
+Not provided: hash and proc arguments (`merge(where: ..)`), `merge(nil)` (does not compile),
+merging a `from` clause, annotations or raw-SQL order terms, and aliasing a table that both
+queries join (a table is joined once).
+
+## 55. The query cache
+
+`db.cached(async |db| { .. })` runs a block with a cache over the executor (Rails'
+`Model.cache { }`). A read repeated inside the block is answered from memory and sends no
+statement; any write through the same handle empties the cache first; a transaction block
+that fails empties it too. The cache is the handle the block receives, not a thread or task:
+a statement sent on `db` itself, or on another connection, is invisible to it.
+
+```rust,ignore
+db.cached(async |db| {
+    let first = Note::query().filter(Note::title.eq("a")).all(db).await?;
+    let again = Note::query().filter(Note::title.eq("a")).all(db).await?; // no statement
+    assert_eq!(db.stats(), CacheStats { hits: 1, misses: 1, clears: 0, size: 1 });
+    Note::new().title("b").create(db).await?;                             // empties it
+    Ok::<_, Error>(())
+}).await?;
+```
+
+For a cache that outlives one block (a request, a test) make it with `Cached::new(&db)` (or
+`Cached::with_capacity(&db, n)`; the default keeps 100 statements and drops the least recently
+used) and end it with `cache.finish()`. `cache.uncached(..)` reads past the cache while writes
+still empty it; `cache.uncached_clean(..)` leaves it alone; `cache.cached(..)` inside turns it
+back on. `Query::skip_query_cache()` bypasses the cache for one query and what it preloads. A
+`FOR UPDATE` read is never cached. `cache.stats()` counts hits, misses and clears, and
+`cache.on_hit(|hit| ..)` sees each read that was answered from memory. A multi-statement write
+needs a transaction: `cache.transaction(async |tx| ..)` hands the block a cached view of it.
+
+## 57. Association scopes: limits, joins and the owner
+
+A relation's `scope = |q| ..` (Rails `has_many :x, -> { .. }`) is a typed function from the
+target's query to a query. `filter`, `order_by` and `distinct` apply wherever the relation is
+read: `related`, `join`, `with`, `exists` and `dependent`. A scope may also `limit`, `offset`
+and `join` / `left_join`; those shape the rows **one owner** reaches, so they apply to
+`record.related(..)` and are refused (`Unsupported`) by `join`, `with` and `exists`, which
+read every owner at once.
+
+`scope_with = |q, owner| ..` is Rails' `->(owner) { .. }`: the function also receives the
+owner record. It is read through `record.related(..)` only.
+
+```rust
+# use loco_orm::prelude::*;
+# #[model(table = "shops")]
+# #[has_many(items: Item, foreign_key = shop_id)]
+# #[has_many(top_item: Item, foreign_key = shop_id, scope = |q| q.order_by(Item::name).limit(1))]
+# #[has_many(own_items: Item, foreign_key = shop_id,
+#     scope_with = |q, shop| q.filter(Item::name.like(format!("{}%", shop.name))))]
+# pub struct Shop { pub id: Id<Shop>, pub name: String }
+# #[model(table = "items")]
+# #[belongs_to(shop: Shop)]
+# pub struct Item { pub id: Id<Item>, pub shop_id: Id<Shop>, pub name: String }
+# async fn guide_scopes(db: &Db, shop: &Shop) -> Result<()> {
+let first: Vec<Item> = shop.related(Shop::top_item).all(db).await?;      // LIMIT 1
+let mine: i64 = shop.related(Shop::own_items).count(db).await?;           // name LIKE '<shop>%'
+# let _ = (first, mine);
+# Ok(()) }
+```
+
+## 59. Dirty tracking and `create_with`
+
+A record never changes in place, so "dirty" lives on the changeset that would change it.
+`record.change().title("x")` knows what differs from the stored row; nothing is sent until
+`update`. Columns are the typed constants; a setter that gives a column the value it
+already has is not a change.
+
+```rust,ignore
+let change = bird.clone().change().name("cock").legs(2);   // legs already 2
+change.is_changed();                          // true
+change.changed();                             // [name] (typed ColumnRef, `.is(Bird::name)`)
+change.will_save_change_to(Bird::name);       // true
+change.attribute_was(Bird::name);             // Some("hen")
+change.attribute_change(Bird::name);          // Some((Some("hen"), Some("cock")))
+let change = change.restore(Bird::name);      // take it back: nothing left to write
+
+let saved = bird.change().name("cock").color("grey").update_saved(db).await?;
+saved.has_saved_changes();                    // true
+saved.saved_change_to(Bird::color);           // Some((None, Some("grey")))
+saved.attribute_before_last_save(Bird::name); // Some("hen")
+saved.name;                                   // the record, as stored
+```
+
+`update_saved` and a create shape's `create_saved` answer a `Saved<M>`, which dereferences
+to the record. After a create the saved changes are the columns the row was given, its key
+and its managed timestamps.
+
+A query is also where a new row starts. Its equality conditions are the row's first values,
+`create_with` goes over them (a later call replaces earlier ones per column), and what
+`create` is given goes over both:
+
+```rust,ignore
+let green = Bird::query().filter(Bird::color.eq("green"));
+let parrot = green.clone().create(Bird::new().name("parrot"), db).await?;   // color green
+let scope = green.create_with(Bird::new().color("red"));
+scope.scope_for_create().get(Bird::color);                // Some("red")
+let (bird, created) = Bird::query()
+    .filter(Bird::name.eq("bob"))
+    .create_with(Bird::new().color("teal"))
+    .first_or_create(Bird::new(), db)                     // find bob, else create him teal
+    .await?;
+```
+
+`record.related(Post::comments).filter(Comment::body.eq("hi")).create(..)` creates a child
+with the owner's key and the condition's values. Run examples: `loco-orm/tests/y1_features.rs`.
+
+## 53. Single-table inheritance
+
+Several models can share one table. The class names Rails stores in `type` are a closed
+`#[db_enum]`; the base model keeps the column as an `Option` of it, and each subtype is a model
+over the same table that names its own kind and its descendants'. A subtype's every query,
+`unscoped()` and association load included, adds `WHERE kind IN (..)`; its create writes its own
+kind. `becomes` reads a row as a sibling, and a `#[sti_enum]` family says what a base row is.
+
+```rust,ignore
+#[db_enum]
+pub enum Kind { #[stored("Dog")] Dog, #[stored("Puppy")] Puppy, #[stored("Cat")] Cat }
+
+#[model(table = "animals", sti(column = kind))]
+pub struct Animal { pub id: Id<Animal>, pub kind: Option<Kind>, pub name: String }
+
+#[model(table = "animals", sti(column = kind, kinds = [Kind::Dog, Kind::Puppy]))]
+pub struct Dog { pub id: Id<Dog>, pub kind: Kind, pub name: String }
+
+#[model(table = "animals", sti(column = kind, kinds = [Kind::Cat]))]
+pub struct Cat { pub id: Id<Cat>, pub kind: Kind, pub name: String }
+
+#[sti_enum(base = Animal, kind = Kind, column = kind)]
+pub enum AnyAnimal { #[base] Animal(Animal), Dog(Dog), Puppy(Puppy), Cat(Cat) }
+
+let rex = Dog::new().name("Rex").create(db).await?;          // kind = 'Dog'
+let dogs = Dog::query().count(db).await?;                    // WHERE kind IN ('Dog', 'Puppy')
+let all = AnyAnimal::all(Animal::query(), db).await?;        // each row as its subtype
+let cat: Cat = rex.becomes()?;                               // keeps kind = 'Dog' (Rails becomes)
+let cat: Cat = rex.becomes_as()?;                            // kind = 'Cat' (becomes!)
+```
+
+A discriminator the family does not know is `Error::Decode`, not a panic; `Dog::query()` never
+selects it. The tested version is `guide_sti` in `loco-orm/tests/t2_features.rs`.
+

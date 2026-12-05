@@ -179,7 +179,7 @@ pub async fn remove_unkeyed_rows<M: Model + Writable, E: Executor>(
 
 // ---- shared helpers ---------------------------------------------------------------------------
 
-fn null_bind<M: Model>(column: &'static str) -> Bind {
+pub(super) fn null_bind<M: Model>(column: &'static str) -> Bind {
     Bind::Null(
         M::COLUMNS
             .iter()
@@ -198,7 +198,7 @@ macro_rules! in_tx {
     };
 }
 
-fn link_values<R: Relation>(hop: &Hop, key: &R::Key) -> Vec<(&'static str, Bind)> {
+pub(super) fn link_values<R: Relation>(hop: &Hop, key: &R::Key) -> Vec<(&'static str, Bind)> {
     let mut values = vec![(hop.to_col, key.to_bind())];
     if let Some((_, type_column, stored)) = hop.extra {
         values.push((type_column, Bind::Text(stored.to_owned())));
@@ -206,11 +206,11 @@ fn link_values<R: Relation>(hop: &Hop, key: &R::Key) -> Vec<(&'static str, Bind)
     values
 }
 
-fn one_hop<R: Relation>() -> Hop {
+pub(super) fn one_hop<R: Relation>() -> Hop {
     R::hops().into_iter().next().expect("a relation has a link")
 }
 
-async fn write_columns<M, E>(
+pub(super) async fn write_columns<M, E>(
     record: &M,
     sets: Vec<(&'static str, Bind)>,
     skip_validation: bool,
@@ -227,7 +227,7 @@ where
     if skip_validation {
         changes = changes.skip_validation();
     }
-    changes.update_in(db).await
+    changes.update_in(db).await.map(|(record, _)| record)
 }
 
 /// The rows of `R` that `owner` reaches, restricted to `only` keys when given.
@@ -510,6 +510,11 @@ where
         R::source_key(self.owner).expect("an owner has a key")
     }
 
+    /// `firm.reload_account`: the owner's current target, read again (`None` when it has none).
+    pub async fn reload<E: Executor>(&self, db: &E) -> Result<Option<R::Target>> {
+        crate::query::related_query::<R>(&self.key()).first(db).await
+    }
+
     /// A create shape with this owner's key set (`build_account`); nothing is written and
     /// the current target stays.
     pub fn build<N: PartialRow<R::Target>>(&self, new: N) -> Built<R::Target> {
@@ -617,6 +622,22 @@ where
     R::Source: Keyed + Writable,
     R::Target: Keyed,
 {
+    /// `comment.build_post(..)`: a create shape for the target. Nothing is written and the
+    /// owner keeps pointing where it did; `.create(db)` stores the target, and
+    /// [`set`](Self::set) then points the owner at it.
+    pub fn build<N: PartialRow<R::Target>>(&self, new: N) -> Built<R::Target> {
+        Built::new(new.__partial())
+    }
+
+    /// `comment.reload_post`: the owner's current target, read again (`None` when the key is
+    /// null or points at no row).
+    pub async fn reload<E: Executor>(&self, db: &E) -> Result<Option<R::Target>> {
+        match R::source_key(self.owner) {
+            Some(key) => crate::query::related_query::<R>(&key).first(db).await,
+            None => Ok(None),
+        }
+    }
+
     /// `comment.post = post; comment.save`: set the foreign key to `target`'s key and save the
     /// owner, with its callbacks, counter caches and `touch`. Answers the owner as stored.
     pub async fn set<E>(&self, db: &E, target: &R::Target) -> Result<R::Source>
@@ -981,6 +1002,11 @@ where
 {
     fn key(&self) -> R::Key {
         R::source_key(self.owner).expect("an owner has a key")
+    }
+
+    /// `member.reload_club`: the owner's current target through its join row, read again.
+    pub async fn reload<E: Executor>(&self, db: &E) -> Result<Option<R::Target>> {
+        crate::query::related_query::<R>(&self.key()).first(db).await
     }
 
     /// Point the owner's join row at `target` (`member.club = club`): an existing join row is

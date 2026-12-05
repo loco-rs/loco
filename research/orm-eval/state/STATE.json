@@ -2,38 +2,44 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "Batch 5 running (D117): unit verify of H1/I1/W1/D1 in progress, then verify 34. Local worktree units J1 A2 C1 T2; cloud sessions R1 Q2 S2 K1 W2 Y1 on branches claude/orm-unit-<x>. See HANDOFF.md",
+  "step": "verify 35 running at 2e02eff in /home/user/verify-wt (A2 R1 Q2 K1 Y1 J1 T2 W2 + H1 I1 W1 D1 C1); next free decision D133",
   "units": {
     "J1": {
       "where": "local worktree",
-      "decision": "D112"
+      "decision": "D112",
+      "merged": true
     },
     "A2": {
       "where": "local worktree",
       "decision": "D114",
-      "guide": 51
+      "guide": 51,
+      "merged": true
     },
     "C1": {
       "where": "local worktree",
       "decision": "D115",
-      "guide": 52
+      "guide": 52,
+      "merged": true
     },
     "T2": {
       "where": "local worktree",
       "decision": "D116",
-      "guide": 53
+      "guide": 53,
+      "merged": true
     },
     "R1": {
       "branch": "claude/orm-unit-r1",
       "session": "session_01GMTETjp2Dke3VbgcTiSxHW",
       "decision": "D118",
-      "guide": 54
+      "guide": 54,
+      "merged": true
     },
     "Q2": {
       "branch": "claude/orm-unit-q2",
       "session": "session_01GMTETiZmhPf99HneoKWPfn",
       "decision": "D119",
-      "guide": 55
+      "guide": 55,
+      "merged": true
     },
     "S2": {
       "branch": "claude/orm-unit-s2",
@@ -45,19 +51,64 @@
       "branch": "claude/orm-unit-k1",
       "session": "session_01GMTETgDnc1E5sZ6Yf3WR7y",
       "decision": "D121",
-      "guide": 57
+      "guide": 57,
+      "merged": true
     },
     "W2": {
       "branch": "claude/orm-unit-w2",
       "session": "session_01GMTETgvL9vff1THBRjrVNJ",
       "decision": "D122",
-      "guide": 58
+      "guide": 58,
+      "merged": true
     },
     "Y1": {
       "branch": "claude/orm-unit-y1",
       "session": "session_01GMTETjidH22MYdGD3BwKJb",
       "decision": "D123",
-      "guide": 59
+      "guide": 59,
+      "merged": true
+    },
+    "N2": {
+      "branch": "claude/orm-unit-n2",
+      "session": "session_01GMTEThdBYfCivdK3kQdDPY",
+      "decision": "D124",
+      "guide": 60
+    },
+    "T3": {
+      "branch": "claude/orm-unit-t3",
+      "decision": "D126",
+      "guide": 61,
+      "session": "session_01GMTETjuzduRyij1W8UFQdQ"
+    },
+    "A3": {
+      "branch": "claude/orm-unit-a3",
+      "decision": "D127",
+      "guide": 62,
+      "session": "session_01GMTETirex2Cm1wMAGg2ok6"
+    },
+    "C2": {
+      "branch": "claude/orm-unit-c2",
+      "decision": "D128",
+      "guide": 63,
+      "session": "session_01GMTETihiBksgfHraJ7dh5L"
+    },
+    "X1": {
+      "branch": "claude/orm-unit-x1",
+      "decision": "D129",
+      "guide": 64,
+      "session": "session_01GMTEThoMES2eTePq5MhFbK"
+    },
+    "L1": {
+      "branch": "claude/orm-unit-l1",
+      "decision": "D130",
+      "guide": 65,
+      "session": "session_01GMTETfVGVK6m4wn1e5gE1t"
+    },
+    "Z1": {
+      "branch": "claude/orm-unit-z1",
+      "decision": "D131",
+      "guide": 66,
+      "session": "session_01GMTEThfSURRdwetTcr5bc9"
     }
   },
   "parked": false,
@@ -107,5 +158,10 @@
       6
     ]
   },
-  "gate": "G1"
+  "gate": "G1",
+  "status_artifact": {
+    "slug": "becb228a-cc7c-44bd-b3f6-6107e2baf90c",
+    "url": "https://claude.ai/artifact/QZUpbosLoFdNLrWmRnLazw"
+  },
+  "verify_34": "failed: V4 hung 3.5h in associations (Postgres) after has_one test_create failed (pre-known_gap commit 437ef87); killed. Harness hang fix delegated as D132."
 }

@@ -2483,8 +2483,8 @@ area = "querying"
 ruby = "test_find_on_a_scope_does_not_perform_statement_caching"
 class = "FinderTest"
 kind = "test"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -2494,8 +2494,8 @@ area = "querying"
 ruby = "test_find_by_on_a_scope_does_not_perform_statement_caching"
 class = "FinderTest"
 kind = "test"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -2505,8 +2505,8 @@ area = "querying"
 ruby = "test_#skip_query_cache!_for_#exists?"
 class = "FinderTest"
 kind = "test"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -2516,8 +2516,8 @@ area = "querying"
 ruby = "test_#skip_query_cache!_for_#exists?_with_a_limited_eager_load"
 class = "FinderTest"
 kind = "test"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -2618,6 +2618,6 @@ area = "querying"
 ruby = "test_#find_by_with_composite_primary_key_and_query_caching"
 class = "FinderTest"
 kind = "test"
-status = "deferred(query-cache)"
-decision = "D61"
+status = "port"
+decision = "D119"
 tags = ["was:na(R13)"]

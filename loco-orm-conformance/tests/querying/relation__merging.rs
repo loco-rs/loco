@@ -1,0 +1,524 @@
+//! `relation/merging_test.rb` (D118).
+//!
+//! `merge` is `Query::merge` (same model) or `merge_joined` (a query of a joined model);
+//! `rewhere`, `and`, `or` are `Query` methods too. Rails reads a relation as a value; here
+//! that is the rows it loads.
+
+use loco_orm_conformance::ar::assoc::{Author, Comment, Developer, Post};
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
+use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::ser::Ser;
+
+/// `fixtures :developers, :comments, :authors, :author_addresses, :posts`
+/// (`merging_test.rb:13`).
+const FIXTURES: &[&str] = &["developers", "comments", "authors", "author_addresses", "posts"];
+
+/// A gap on both dialects.
+fn gap(slug: &str) -> bool {
+    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
+}
+
+/// A relation as the oracle records it: its class and the rows it loads.
+struct Rel<'a, M>(&'a str, &'a [M]);
+
+impl<M: Ser> Ser for Rel<'_, M> {
+    fn ser(&self) -> serde_json::Value {
+        serde_json::json!({
+            "__relation": self.0,
+            "records": self.1.iter().map(Ser::ser).collect::<Vec<_>>(),
+        })
+    }
+}
+
+/// A `Developer` as Rails records it: its `last_name` is the column loco-orm reads as
+/// `first_name` (the generated skeleton's name for it).
+struct DevRows<'a>(&'a [Developer], bool);
+
+impl Ser for DevRows<'_> {
+    fn ser(&self) -> serde_json::Value {
+        serde_json::Value::Array(
+            self.0
+                .iter()
+                .map(|d| {
+                    let mut v = loco_orm_conformance::ser::record(d);
+                    if let Some(attrs) = v["attributes"].as_object_mut() {
+                        // `select("developers.*")` reads both names; the default select reads one.
+                        let name = if self.1 { attrs.get("first_name").cloned() } else { attrs.remove("first_name") };
+                        if let Some(name) = name {
+                            attrs.insert("last_name".into(), name);
+                        }
+                    }
+                    v
+                })
+                .collect(),
+        )
+    }
+}
+
+/// `authors(:david, :mary, :bob)`.
+async fn three(tx: &impl Executor) -> [Author; 3] {
+    [
+        Author::query().find(1, tx).await.unwrap(),
+        Author::query().find(2, tx).await.unwrap(),
+        Author::query().find(3, tx).await.unwrap(),
+    ]
+}
+
+macro_rules! rel {
+    ($class:literal, $query:expr, $tx:expr) => {
+        Rel($class, &$query.all($tx).await.unwrap())
+    };
+}
+
+/// The assertions every `merge_*_clause` test shares (`merging_test.rb:22-45`): the four
+/// relations are built by the caller, `L` is the line of the first assertion.
+macro_rules! clause_checks {
+    ($tx:expr, $first:literal, $david:expr, $mary:expr, $bob:expr, $david_and_mary:expr, $mary_and_bob:expr, $lines:expr) => {{
+        let tx = $tx;
+        let (david, mary, bob) = ($david, $mary, $bob);
+        let l: [&str; 16] = $lines;
+        let dm = || $david_and_mary;
+        let mb = || $mary_and_bob;
+        check(l[0], &rel!("Author", dm(), tx));
+        check(l[1], &rel!("Author", mb(), tx));
+
+        check(l[2], &rel!("Author", dm().merge(Author::filter(Author::id.eq(mary.id))), tx));
+        check(l[3], &rel!("Author", dm().rewhere(Author::id.eq(mary.id)), tx));
+
+        check(l[4], &rel!("Author", dm().merge(Author::filter(Author::id.eq(bob.id))), tx));
+        check(l[5], &rel!("Author", dm().rewhere(Author::id.eq(bob.id)), tx));
+
+        check(
+            l[6],
+            &rel!("Author", mb().merge(Author::filter(Author::id.in_list([david.id, bob.id]))), tx),
+        );
+
+        check(l[7], &rel!("Author", dm().merge(mb()), tx));
+        check(l[8], &rel!("Author", dm().and(mb()), tx));
+        check(l[9], &rel!("Author", dm().or(mb()), tx));
+
+        check(l[10], &rel!("Author", mb().merge(dm()), tx));
+        check(l[11], &rel!("Author", dm().and(mb()), tx));
+        check(l[12], &rel!("Author", dm().or(mb()), tx));
+
+        let david_and_bob = || {
+            Author::filter(Author::id.eq(david.id)).or(Author::filter(Author::name.eq("Bob")))
+        };
+        check(l[13], &rel!("Author", dm().merge(david_and_bob()), tx));
+        check(l[14], &rel!("Author", dm().and(david_and_bob()), tx));
+        check(l[15], &rel!("Author", dm().or(david_and_bob()), tx));
+    }};
+}
+
+#[tokio::test]
+async fn relation__merging__test_merge_in_clause() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let [david, mary, bob] = three(&tx).await;
+    clause_checks!(
+        &tx,
+        22,
+        david.clone(),
+        mary.clone(),
+        bob.clone(),
+        Author::filter(Author::id.in_list([david.id, mary.id])).order_by(Author::id.asc()),
+        Author::filter(Author::id.in_list([mary.id, bob.id])).order_by(Author::id.asc()),
+        [
+            "L22", "L23", "L25", "L26", "L28", "L29", "L31", "L33", "L34", "L35", "L37", "L38",
+            "L39", "L43", "L44", "L45",
+        ]
+    );
+}
+
+#[tokio::test]
+async fn relation__merging__test_merge_between_clause() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let [david, mary, bob] = three(&tx).await;
+    clause_checks!(
+        &tx,
+        54,
+        david.clone(),
+        mary.clone(),
+        bob.clone(),
+        Author::filter(Author::id.between(david.id, mary.id)).order_by(Author::id.asc()),
+        Author::filter(Author::id.between(mary.id, bob.id)).order_by(Author::id.asc()),
+        [
+            "L54", "L55", "L57", "L58", "L60", "L61", "L63", "L65", "L66", "L67", "L69", "L70",
+            "L71", "L75", "L76", "L77",
+        ]
+    );
+}
+
+#[tokio::test]
+async fn relation__merging__test_merge_or_clause() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let [david, mary, bob] = three(&tx).await;
+    clause_checks!(
+        &tx,
+        86,
+        david.clone(),
+        mary.clone(),
+        bob.clone(),
+        Author::filter(Author::id.eq(david.id))
+            .or(Author::filter(Author::id.eq(mary.id)))
+            .order_by(Author::id.asc()),
+        Author::filter(Author::id.eq(mary.id))
+            .or(Author::filter(Author::id.eq(bob.id)))
+            .order_by(Author::id.asc()),
+        [
+            "L86", "L87", "L89", "L90", "L92", "L93", "L95", "L97", "L98", "L99", "L101", "L102",
+            "L103", "L107", "L108", "L109",
+        ]
+    );
+}
+
+#[tokio::test]
+async fn relation__merging__test_merge_not_in_clause() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let [david, mary, bob] = three(&tx).await;
+    let non_mary_and_bob = || Author::filter(Author::id.not_in_list([mary.id, bob.id]));
+    check("L117", &rel!("Author", non_mary_and_bob(), &tx));
+    check(
+        "L119",
+        &rel!("Author", Author::filter(Author::id.eq(david.id)).merge(non_mary_and_bob()), &tx),
+    );
+    check(
+        "L121",
+        &rel!("Author", Author::filter(Author::id.eq(mary.id)).merge(non_mary_and_bob()), &tx),
+    );
+}
+
+#[tokio::test]
+async fn relation__merging__test_merge_not_range_clause() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let [david, mary, bob] = three(&tx).await;
+    // `where.not(id: bob.id..Float::INFINITY)` is `NOT ("authors"."id" >= 3)`.
+    let less_than_bob = || Author::filter(!Author::id.ge(bob.id)).order_by(Author::id.asc());
+    check("L129", &rel!("Author", less_than_bob(), &tx));
+    check(
+        "L131",
+        &rel!("Author", Author::filter(Author::id.eq(david.id)).merge(less_than_bob()), &tx),
+    );
+    check(
+        "L133",
+        &rel!("Author", Author::filter(Author::id.eq(mary.id)).merge(less_than_bob()), &tx),
+    );
+}
+
+#[tokio::test]
+async fn relation__merging__test_merge_doesnt_duplicate_same_clauses() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // A clause merged with itself is there once. The window starts at `authors(:david, ..)`.
+    let (rows, sql) = capture(async {
+        let [_, mary, bob] = three(&tx).await;
+        let non_mary_and_bob = || Author::filter(Author::id.not_in_list([mary.id, bob.id]));
+        non_mary_and_bob().merge(non_mary_and_bob()).all(&tx).await
+    })
+    .await;
+    rows.unwrap();
+    check_sql("L142", &sql);
+    // `Author.where("authors.id IN (?)", david)` is a raw SQL fragment; the typed equivalent
+    // is the same condition without Rails' parentheses around the fragment.
+    let david = Author::query().find(1, &tx).await.unwrap();
+    let only_david = || Author::filter(Author::id.in_list([david.id]));
+    let (rows, sql) = capture(only_david().merge(only_david()).all(&tx)).await;
+    rows.unwrap();
+    check_sql("L160", &sql);
+}
+
+#[tokio::test]
+async fn relation__merging__test_relation_merging() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `where("salary >= 80000")`, `where("id < 3")` and `order("id ASC")` are typed.
+    let devs = Developer::filter(Developer::salary.ge(80000))
+        .merge(Developer::query().limit(2))
+        .merge(Developer::filter(Developer::id.lt(Id::new(3))).order_by(Developer::id.asc()));
+    check("L167", &DevRows(&devs.all(&tx).await.unwrap(), false));
+    // `.merge(Developer.select("developers.*"))`: a `Query` always reads its model's columns.
+    let dev_with_count = Developer::query()
+        .limit(1)
+        .merge(Developer::query().order_by(Developer::id.desc()));
+    check("L170", &DevRows(&dev_with_count.all(&tx).await.unwrap(), true));
+}
+
+#[tokio::test]
+async fn relation__merging__test_relation_merging_with_arel_equalities_keeps_last_equality() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let devs = Developer::filter(Developer::salary.eq(80000))
+        .merge(Developer::filter(Developer::salary.eq(9000)));
+    check("L183", &DevRows(&devs.all(&tx).await.unwrap(), false));
+    let devs = Developer::filter(Developer::salary.eq(80000)).rewhere(Developer::salary.eq(9000));
+    check("L186", &DevRows(&devs.all(&tx).await.unwrap(), false));
+}
+
+#[tokio::test]
+async fn relation__merging__test_relation_merging_with_arel_equalities_keeps_last_equality_with_non_attribute_left_hand()
+ {
+    // `Arel::Nodes::NamedFunction.new("abs", [salary])` as the left side: loco-orm has no
+    // typed `abs(..)` expression.
+    if gap("merge-function-expr") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn relation__merging__test_relation_merging_with_eager_load() {
+    // `Post.eager_load(:last_comment)`: `last_comment` is a has_one with a scope lambda.
+    if gap("merge-assoc-scope-eager") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn relation__merging__test_relation_merging_with_locks() {
+    // `Developer.lock.where(..).merge(Developer.limit(2))`: `for_update` returns a `Locked`
+    // wrapper, which has no `merge`.
+    if gap("merge-locked-wrapper") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn relation__merging__test_relation_merging_with_preload() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    for posts in [
+        Post::query().merge(Post::query().with(Post::author)),
+        Post::query().with(Post::author).merge(Post::query()),
+    ] {
+        let (first, sql) = capture(posts.first(&tx)).await;
+        first.unwrap().unwrap();
+        check("L218", &sql.statements.len());
+    }
+}
+
+#[tokio::test]
+async fn relation__merging__test_relation_merging_with_joins() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let comments = Comment::query()
+        .join(Comment::post)
+        .filter(Comment::body.eq("Thank you for the welcome"))
+        .merge_joined(Post::filter(Post::body.eq("Such a lovely day")));
+    check("L224", &comments.count(&tx).await.unwrap());
+}
+
+#[tokio::test]
+async fn relation__merging__test_relation_merging_with_left_outer_joins() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let comments = Comment::query()
+        .join(Comment::post)
+        .filter(Comment::body.eq("Thank you for the welcome"))
+        .merge_joined(
+            Post::query()
+                .left_join(Post::author)
+                .filter(Post::body.eq("Such a lovely day")),
+        );
+    check("L230", &comments.count(&tx).await.unwrap());
+}
+
+#[tokio::test]
+async fn relation__merging__test_relation_merging_with_association() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (n, sql) = capture(async {
+        let post = Post::filter(Post::body.eq("Such a lovely day"))
+            .order_by(Post::id.asc())
+            .first(&tx)
+            .await?
+            .unwrap();
+        // `post.comments` is the comments of the post.
+        Comment::filter(Comment::body.eq("Thank you for the welcome"))
+            .merge(Comment::filter(Comment::post_id.eq(post.id)))
+            .count(&tx)
+            .await
+    })
+    .await;
+    n.unwrap();
+    check("L238", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn relation__merging__test_merge_collapses_wheres_from_the_lhs_only() {
+    // The value is `merged.to_sql`, read by `assert_includes`.
+    if gap("scope-to-sql") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn relation__merging__test_merging_reorders_bind_params() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = Post::query().order_by(Post::id.asc()).first(&tx).await.unwrap().unwrap();
+    let merged = Post::filter(Post::title.eq(post.title.clone()))
+        .merge(Post::filter(Post::id.eq(Id::new(1))))
+        .order_by(Post::id.asc());
+    check("L262", &merged.first(&tx).await.unwrap().unwrap());
+}
+
+#[tokio::test]
+async fn relation__merging__test_merging_compares_symbols_and_strings_as_equal() {
+    // `first_or_create` on a has_many with an after_save callback that loads comments.
+    if gap("merge-first-or-create") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn relation__merging__test_merging_with_from_clause() {
+    if gap("merge-from-clause") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn relation__merging__test_merging_with_from_clause_on_different_class() {
+    if gap("merge-from-clause") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn relation__merging__test_merging_with_order_with_binds() {
+    // `order([Arel.sql("title LIKE ?"), "%suffix"])`: raw SQL order terms.
+    if gap("merge-raw-order") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn relation__merging__test_merging_with_order_without_binds() {
+    if gap("merge-raw-order") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn relation__merging__test_merging_annotations_respects_merge_order() {
+    if gap("merge-annotate") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn relation__merging__test_merging_duplicated_annotations() {
+    if gap("merge-annotate") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn relation__merging__test_relation_merging_with_skip_query_cache() {
+    if gap("merge-skip-query-cache") {
+        return;
+    }
+}
+
+// ---- MergingDifferentRelationsTest -----------------------------------------------------
+
+#[tokio::test]
+async fn relation__merging__test_merging_where_relations() {
+    let cx = Cx::new(&["posts", "authors", "author_addresses", "developers"]).await;
+    let tx = cx.tx().await;
+    let ids = Post::filter(Post::body.eq("hello"))
+        .join(Post::author)
+        .merge_joined(Author::filter(Author::name.eq("Bob")))
+        .order_by(Post::id.asc())
+        .select(Post::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L328", &ids.into_iter().map(Id::into_inner).collect::<Vec<_>>());
+}
+
+#[tokio::test]
+async fn relation__merging__test_merging_order_relations() {
+    let cx = Cx::new(&["posts", "authors", "author_addresses", "developers"]).await;
+    let tx = cx.tx().await;
+    for line in ["L337", "L343"] {
+        // `Author.order(:name)` and `Author.order("name")`.
+        let names = Post::query()
+            .limit(3)
+            .join(Post::author)
+            .filter(Author::name.ne("David"))
+            .merge_joined(Author::query().order_by(Author::name.asc()))
+            .select(Author::name)
+            .all(&tx)
+            .await
+            .unwrap();
+        check(line, &names);
+    }
+}
+
+#[tokio::test]
+async fn relation__merging__test_merging_order_relations_using_a_hash_argument() {
+    let cx = Cx::new(&["posts", "authors", "author_addresses", "developers"]).await;
+    let tx = cx.tx().await;
+    let names = Post::query()
+        .limit(4)
+        .join(Post::author)
+        .filter(Author::name.ne("David"))
+        .merge_joined(Author::query().order_by(Author::name.desc()))
+        .select(Author::name)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L351", &names);
+}
+
+#[tokio::test]
+async fn relation__merging__test_relation_merging_using_a_proc_argument() {
+    // `has_many :ratings, through: :comments, -> { merge(..) }`: an association scope lambda.
+    if gap("merge-through-proc-scope") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn relation__merging__test_merging_where_relation_having_arel_equality_with_null_relation() {
+    // The value is `relation.to_sql`, over an `ABS(..)` expression.
+    if gap("scope-to-sql") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn relation__merging__test_merging_relation_with_common_table_expression() {
+    // `Post.with(..).from("posts_with_tags AS posts")` and string joins.
+    if gap("merge-cte-raw") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn relation__merging__test_merging_multiple_relations_with_common_table_expression() {
+    if gap("merge-cte-raw") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn relation__merging__test_relation_merger_leaves_to_database_to_decide_what_to_do_when_multiple_ctes_with_same_alias_are_passed()
+ {
+    if gap("merge-cte-raw") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn relation__merging__test_relation_to_sql() {
+    // `post.comments.to_sql` is read by a regexp.
+    if gap("scope-to-sql") {
+        return;
+    }
+}
+
