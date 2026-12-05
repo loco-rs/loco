@@ -99,7 +99,7 @@ area = "associations"
 ruby = "test_natural_assignment"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R18)"]
 
@@ -110,7 +110,7 @@ area = "associations"
 ruby = "test_natural_assignment_to_nil"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R18)"]
 
@@ -121,7 +121,7 @@ area = "associations"
 ruby = "test_nullification_on_association_change"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R18)"]
 
@@ -198,7 +198,7 @@ area = "associations"
 ruby = "test_natural_assignment_to_nil_after_destroy"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R18)"]
 
@@ -231,7 +231,7 @@ area = "associations"
 ruby = "test_natural_assignment_to_already_associated_record"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R18)"]
 
@@ -477,7 +477,7 @@ area = "associations"
 ruby = "test_build"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R18)"]
 
@@ -488,7 +488,7 @@ area = "associations"
 ruby = "test_create"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R18)"]
 
@@ -499,7 +499,7 @@ area = "associations"
 ruby = "test_create_before_save"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R18)"]
 
@@ -537,7 +537,7 @@ area = "associations"
 ruby = "test_assignment_before_child_saved"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "deferred(association-writers)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R18)"]
 
