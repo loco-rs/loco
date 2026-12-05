@@ -58,7 +58,8 @@
       "branch": "claude/orm-unit-w2",
       "session": "session_01GMTETgvL9vff1THBRjrVNJ",
       "decision": "D122",
-      "guide": 58
+      "guide": 58,
+      "merged": true
     },
     "Y1": {
       "branch": "claude/orm-unit-y1",
@@ -157,5 +158,9 @@
       6
     ]
   },
-  "gate": "G1"
+  "gate": "G1",
+  "status_artifact": {
+    "slug": "becb228a-cc7c-44bd-b3f6-6107e2baf90c",
+    "url": "https://claude.ai/artifact/QZUpbosLoFdNLrWmRnLazw"
+  }
 }
