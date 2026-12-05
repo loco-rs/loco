@@ -19,7 +19,7 @@
 compile_error!("loco-orm needs at least one of the features `sqlite` and `postgres`");
 
 mod ast;
-pub use ast::{AssociationUse, UseContext};
+pub use ast::{AssociationUse, MethodKind, UseContext};
 mod driver;
 mod render;
 
@@ -44,7 +44,7 @@ pub use loco_orm_macros::{db_enum, migrations, model, sti_enum};
 pub use error::{Error, Result};
 pub use exec::{
     CacheHit, CacheStats, Cached, Clock, ConnectOptions, Connection, Db, Dialect, Executor, FixedClock, InTransaction, Primary,
-    Replica, Savepoint, StatementEvent, SystemClock, DeprecatedAssociations, DeprecationMode, TransactionEvent, TransactionKind, TransactionOutcome, ExplainPayload, ExplainRegistry, IGNORED_NAMES, Transact, Transaction,
+    Replica, Savepoint, StatementEvent, SystemClock, DeprecatedAssociations, DeprecationMode, TransactionEvent, TransactionKind, TransactionOutcome, ExplainRegistry, Transact, Transaction,
 };
 pub use expr::{
     Alias, Array, Bits, Bound, Compare, Cond, Expr, Frame, JsonDoc, LikePattern, RawKey, Sort,

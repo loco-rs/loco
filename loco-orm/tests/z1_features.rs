@@ -13,8 +13,9 @@ use std::sync::{Arc, Mutex};
 
 use loco_orm::prelude::*;
 use loco_orm::raw;
+use loco_orm::exec::ExplainPayload;
 use loco_orm::{
-    AssociationUse, DeprecatedAssociations, DeprecationMode, ExplainPayload, ExplainRegistry,
+    AssociationUse, DeprecatedAssociations, DeprecationMode, ExplainRegistry,
     TransactionEvent, TransactionKind, TransactionOutcome, UseContext,
 };
 
@@ -34,18 +35,33 @@ pub struct Item {
     pub name: String,
 }
 
-const SQLITE_DDL: [&str; 2] = [
+/// A model with a default scope, for `Scoped::unscoped`.
+#[model(table = "z1_notes", default_scope = live)]
+pub struct Note {
+    pub id: Id<Note>,
+    pub title: String,
+    pub archived: bool,
+}
+
+fn live(q: Query<Note>) -> Query<Note> {
+    q.filter(Note::archived.eq(false))
+}
+
+const SQLITE_DDL: [&str; 3] = [
     "CREATE TABLE z1_shops (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
     "CREATE TABLE z1_items (id INTEGER PRIMARY KEY AUTOINCREMENT, \
      shop_id INTEGER NOT NULL REFERENCES z1_shops(id), name TEXT NOT NULL)",
+    "CREATE TABLE z1_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, archived BOOLEAN NOT NULL)",
 ];
 
-const POSTGRES_DDL: [&str; 4] = [
+const POSTGRES_DDL: [&str; 6] = [
+    "DROP TABLE IF EXISTS z1_notes",
     "DROP TABLE IF EXISTS z1_items",
     "DROP TABLE IF EXISTS z1_shops",
     "CREATE TABLE z1_shops (id bigserial PRIMARY KEY, name text NOT NULL)",
     "CREATE TABLE z1_items (id bigserial PRIMARY KEY, \
      shop_id bigint NOT NULL REFERENCES z1_shops(id), name text NOT NULL)",
+    "CREATE TABLE z1_notes (id bigserial PRIMARY KEY, title text NOT NULL, archived boolean NOT NULL)",
 ];
 
 fn both<F>(build: F) -> [String; 2]
@@ -148,11 +164,11 @@ async fn transactions(db: &Db, north: &Shop) -> Result<()> {
 }
 
 async fn explain(db: &Db, north: &Shop) -> Result<()> {
-    let registry = ExplainRegistry::new();
+    let registry = Arc::new(ExplainRegistry::new());
     db.collect_explainable(&registry);
     Shop::find(north.id, db).await?;
     assert!(registry.queries().is_empty(), "not collecting until started");
-    registry.start();
+    registry.set_collect(true);
     Shop::find(north.id, db).await?;
     let queries = registry.queries();
     assert_eq!(queries.len(), 1);
@@ -180,7 +196,7 @@ async fn deprecations(db: &Db, north: &Shop) -> Result<()> {
     let used = std::mem::take(&mut *seen.lock().unwrap());
     assert_eq!(
         used.iter().map(|u| u.context).collect::<Vec<_>>(),
-        [UseContext::Method("old_items"), UseContext::Join, UseContext::Preload]
+        [UseContext::Method(loco_orm::MethodKind::Read), UseContext::Join, UseContext::Preload]
     );
     assert_eq!(used[0].message(), "The association Shop#old_items is deprecated, the method old_items was invoked");
 
@@ -201,6 +217,24 @@ async fn guide_section_66(db: &Db) -> Result<()> {
     // `Shop.unscoped { .. }` leaves the outer scope out; the outer value is untouched.
     assert_eq!(scope.unscoped().count(db).await?, 1);
     assert_eq!(scope.all().count(db).await?, 1);
+    // `unscoped` also drops the model's default scope, as `Model.unscoped` does.
+    Note::new().title("live").archived(false).create(db).await?;
+    Note::new().title("gone").archived(true).create(db).await?;
+    let notes = Note::query().scoping();
+    assert_eq!(notes.all().count(db).await?, 1);
+    assert_eq!(notes.unscoped().count(db).await?, 2);
+    Ok(())
+}
+
+/// A bulk write through a deprecated association reports it too.
+async fn bulk_deprecations(db: &Db, north: &Shop) -> Result<()> {
+    db.set_deprecated_associations(DeprecatedAssociations::mode(DeprecationMode::Raise));
+    let deleted = north.related(Shop::old_items).delete_all(db).await;
+    assert!(matches!(deleted, Err(Error::DeprecatedAssociation(_))));
+    let updated = north.related(Shop::old_items).change().name("x").update_all(db).await;
+    assert!(matches!(updated, Err(Error::DeprecatedAssociation(_))));
+    db.set_deprecated_associations(DeprecatedAssociations::default());
+    assert_eq!(Item::query().count(db).await?, 2, "nothing was written");
     Ok(())
 }
 
@@ -209,6 +243,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     transactions(db, &north).await?;
     explain(db, &north).await?;
     deprecations(db, &north).await?;
+    bulk_deprecations(db, &north).await?;
     guide_section_66(db).await
 }
 

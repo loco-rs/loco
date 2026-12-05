@@ -457,3 +457,38 @@ async fn transaction_instrumentation__test_transaction_instrumentation_fires_bef
     check("L363", &seen.contains(&"notified"));
     check("L364", &seen.contains(&"after_rollback"));
 }
+
+/// A `COMMIT` that fails still publishes the event (Rails stubs `commit_db_transaction` to raise;
+/// here a deferred foreign key is violated, which only the `COMMIT` reports). The outcome is
+/// `Incomplete`.
+#[tokio::test]
+async fn transaction_instrumentation__test_transaction_instrumentation_on_failed_commit() {
+    let cx = Cx::isolated(FIXTURES).await;
+    for sql in [
+        "DROP TABLE IF EXISTS z1_fc_children",
+        "DROP TABLE IF EXISTS z1_fc_parents",
+        "CREATE TABLE z1_fc_parents (id INTEGER PRIMARY KEY)",
+        "CREATE TABLE z1_fc_children (id INTEGER PRIMARY KEY, parent_id INTEGER NOT NULL \
+         REFERENCES z1_fc_parents(id) DEFERRABLE INITIALLY DEFERRED)",
+    ] {
+        loco_orm::raw::execute(sql).run(cx.db()).await.unwrap();
+    }
+    let log = subscribe(&cx);
+    let committed = cx
+        .db()
+        .transaction(async |tx| {
+            loco_orm::raw::execute("INSERT INTO z1_fc_children (id, parent_id) VALUES (1, 99)")
+                .run(tx)
+                .await?;
+            Ok(())
+        })
+        .await;
+    assert!(committed.is_err());
+    let notified = events(&log).iter().any(|e| {
+        matches!(e, Ev::Finished { outcome: Out::Incomplete, .. })
+    });
+    check("L386", &notified);
+    for sql in ["DROP TABLE z1_fc_children", "DROP TABLE z1_fc_parents"] {
+        loco_orm::raw::execute(sql).run(cx.db()).await.unwrap();
+    }
+}

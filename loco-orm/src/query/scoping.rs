@@ -47,7 +47,7 @@ impl<M: Model, S, L: Clone> Scoped<M, S, L> {
     /// `Model.unscoped { .. }`.
     #[must_use]
     pub fn unscoped(&self) -> Query<M> {
-        Query::<M>::new()
+        M::unscoped()
     }
 
     /// A nested `inner.scoping`: `inner` merged over this scope, so conditions add up and a

@@ -306,14 +306,105 @@ impl fmt::Display for ValidationErrors {
     }
 }
 
+/// Why a deprecated association was used (Rails' `context:` of
+/// `ActiveRecord::Associations::Deprecation.report`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UseContext {
+    /// The association's own method was called (`car.deprecated_tires`).
+    Method(MethodKind),
+    /// `dependent:` has a side effect through it.
+    Dependent,
+    /// `touch:` has a side effect through it.
+    Touch,
+    /// It is a hop of a `through` association: `association` is the `through` one,
+    /// declared on `model`.
+    Through {
+        /// The `through` association whose chain contains the deprecated one.
+        association: &'static str,
+        /// The model it is declared on.
+        model: &'static str,
+    },
+    /// A query preloads records through it.
+    Preload,
+    /// A query joins its table.
+    Join,
+}
+
+/// Which of an association's methods was called (the `Method` context of a report).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MethodKind {
+    /// The reader or query (`tires`).
+    Read,
+    /// The writer (`tires=`, `tire=`).
+    Assign,
+    /// The builder (`create_tire`).
+    Create,
+    /// The ids reader (`tire_ids`).
+    Ids,
+    /// The ids writer (`tire_ids=`).
+    SetIds,
+}
+
+/// One use of a deprecated association, reported to the database handle that runs
+/// the statement (or the load) that makes it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AssociationUse {
+    /// The model the association is declared on.
+    pub model: &'static str,
+    /// The association's name.
+    pub association: &'static str,
+    /// Why it was reached.
+    pub context: UseContext,
+}
+
+/// The singular of an association name, for the `..._ids` method names: `tires` is `tire`,
+/// `categories` is `category`.
+fn singular(name: &str) -> String {
+    name.strip_suffix("ies").map_or_else(
+        || name.strip_suffix('s').unwrap_or(name).to_owned(),
+        |stem| format!("{stem}y"),
+    )
+}
+
+impl AssociationUse {
+    /// Rails' report message: `The association Car#deprecated_tires is deprecated, ...`.
+    #[must_use]
+    pub fn message(&self) -> String {
+        let why = match self.context {
+            UseContext::Method(kind) => {
+                let name = self.association;
+                let method = match kind {
+                    MethodKind::Read => name.to_owned(),
+                    MethodKind::Assign => format!("{name}="),
+                    MethodKind::Create => format!("create_{name}"),
+                    MethodKind::Ids => format!("{}_ids", singular(name)),
+                    MethodKind::SetIds => format!("{}_ids=", singular(name)),
+                };
+                format!("the method {method} was invoked")
+            }
+            UseContext::Dependent => ":dependent has a side effect here".to_owned(),
+            UseContext::Touch => ":touch has a side effect here".to_owned(),
+            UseContext::Through { association, model } => {
+                format!("referenced as nested association of the through {model}#{association}")
+            }
+            UseContext::Preload => "referenced in query to preload records".to_owned(),
+            UseContext::Join => "referenced in query to join its table".to_owned(),
+        };
+        format!(
+            "The association {}#{} is deprecated, {why}",
+            self.model, self.association
+        )
+    }
+}
+
 /// Every failure loco-orm reports.
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum Error {
     /// A row that had to exist does not.
     NotFound { model: &'static str },
-    /// A deprecated association was used while the mode is `Raise` (SPEC §7.9).
-    DeprecatedAssociation(String),
+    /// A deprecated association was used while the mode is `Raise` (SPEC §7.8).
+    DeprecatedAssociation(AssociationUse),
     /// `one()` matched more than one row.
     MultipleRows { model: &'static str },
     /// Optimistic lock failure.
@@ -530,7 +621,7 @@ impl fmt::Display for Error {
             Self::StatementTimeout { by } => write!(f, "statement timeout ({by:?})"),
             Self::TransactionAborted => f.write_str("transaction is aborted"),
             Self::ReadOnly => f.write_str("connection is read-only"),
-            Self::DeprecatedAssociation(message) => f.write_str(message),
+            Self::DeprecatedAssociation(used) => f.write_str(&used.message()),
             Self::RolledBack => f.write_str("marked rollback-only: rolled back, not committed"),
             Self::ConnectionLost { phase } => write!(f, "connection lost ({phase:?})"),
             Self::PoolTimeout => f.write_str("timed out waiting for a connection"),

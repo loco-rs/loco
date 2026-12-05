@@ -7,13 +7,14 @@
 
 use std::sync::Arc;
 
-use loco_orm::{ExplainPayload, ExplainRegistry, Value, IGNORED_NAMES};
+use loco_orm::exec::{ExplainPayload, IGNORED_NAMES};
+use loco_orm::{ExplainRegistry, Value};
 use loco_orm_conformance::prelude::*;
 
 fn registry() -> Arc<ExplainRegistry> {
-    let registry = ExplainRegistry::new();
+    let registry = Arc::new(ExplainRegistry::new());
     registry.reset();
-    registry.start();
+    registry.set_collect(true);
     registry
 }
 

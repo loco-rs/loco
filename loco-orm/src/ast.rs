@@ -702,41 +702,7 @@ pub struct DeleteAst {
     pub filter: Option<Node>,
 }
 
-/// Why a deprecated association was used (Rails' `context:` of
-/// `ActiveRecord::Associations::Deprecation.report`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum UseContext {
-    /// The association's own method was called (`car.deprecated_tires`).
-    Method(&'static str),
-    /// `dependent:` has a side effect through it.
-    Dependent,
-    /// `touch:` has a side effect through it.
-    Touch,
-    /// It is a hop of a `through` association: `association` is the `through` one,
-    /// declared on `model`.
-    Through {
-        /// The `through` association whose chain contains the deprecated one.
-        association: &'static str,
-        /// The model it is declared on.
-        model: &'static str,
-    },
-    /// A query preloads records through it.
-    Preload,
-    /// A query joins its table.
-    Join,
-}
-
-/// One use of a deprecated association, reported to the database handle that runs
-/// the statement (or the load) that makes it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct AssociationUse {
-    /// The model the association is declared on.
-    pub model: &'static str,
-    /// The association's name.
-    pub association: &'static str,
-    /// Why it was reached.
-    pub context: UseContext,
-}
+pub use crate::error::{AssociationUse, MethodKind, UseContext};
 
 /// Rendered SQL and its binds.
 #[derive(Clone, Debug, PartialEq)]
@@ -747,23 +713,4 @@ pub struct Statement {
     pub reports: Vec<AssociationUse>,
     /// The query cache neither answers nor remembers this read.
     pub skip_cache: bool,
-}
-
-/// A method name built at run time (`create_deprecated_bulb`), as the `&'static str` of
-/// [`UseContext::Method`]. The set of names is bounded by the declared associations.
-#[must_use]
-pub fn intern(name: &str) -> &'static str {
-    use std::collections::HashSet;
-    use std::sync::{Mutex, OnceLock};
-    static NAMES: OnceLock<Mutex<HashSet<&'static str>>> = OnceLock::new();
-    let mut names = match NAMES.get_or_init(Mutex::default).lock() {
-        Ok(g) => g,
-        Err(p) => p.into_inner(),
-    };
-    if let Some(known) = names.get(name) {
-        return known;
-    }
-    let leaked: &'static str = Box::leak(name.to_owned().into_boxed_str());
-    names.insert(leaked);
-    leaked
 }

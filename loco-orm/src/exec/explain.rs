@@ -2,7 +2,7 @@
 //! `ExplainRegistry`). The registry is a value you create and attach to a `Db`
 //! with [`Db::collect_explainable`]; there is no ambient one.
 
-use std::sync::{Arc, Mutex};
+use std::sync::Mutex;
 
 use crate::types::Value;
 
@@ -40,8 +40,8 @@ struct State {
 impl ExplainRegistry {
     /// A registry that is not collecting yet.
     #[must_use]
-    pub fn new() -> Arc<Self> {
-        Arc::new(Self::default())
+    pub fn new() -> Self {
+        Self::default()
     }
 
     fn state(&self) -> std::sync::MutexGuard<'_, State> {
@@ -49,11 +49,6 @@ impl ExplainRegistry {
             Ok(g) => g,
             Err(p) => p.into_inner(),
         }
-    }
-
-    /// Start collecting.
-    pub fn start(&self) {
-        self.state().collect = true;
     }
 
     /// Switch collecting on or off, keeping what was collected.

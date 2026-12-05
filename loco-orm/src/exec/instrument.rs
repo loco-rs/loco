@@ -4,7 +4,7 @@
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
 
-use crate::ast::{AssociationUse, Statement, UseContext};
+use crate::ast::{AssociationUse, Statement};
 use crate::error::{Dialect, Error, Result};
 use crate::types::Value;
 
@@ -56,26 +56,6 @@ impl DeprecatedAssociations {
     }
 }
 
-impl AssociationUse {
-    /// Rails' report message: `The association Car#deprecated_tires is deprecated, ...`.
-    #[must_use]
-    pub fn message(&self) -> String {
-        let why = match self.context {
-            UseContext::Method(m) => format!("the method {m} was invoked"),
-            UseContext::Dependent => ":dependent has a side effect here".to_owned(),
-            UseContext::Touch => ":touch has a side effect here".to_owned(),
-            UseContext::Through { association, model } => {
-                format!("referenced as nested association of the through {model}#{association}")
-            }
-            UseContext::Preload => "referenced in query to preload records".to_owned(),
-            UseContext::Join => "referenced in query to join its table".to_owned(),
-        };
-        format!(
-            "The association {}#{} is deprecated, {why}",
-            self.model, self.association
-        )
-    }
-}
 
 /// The hooks of one `Db`, shared by every executor it hands out.
 #[derive(Default)]
@@ -98,6 +78,13 @@ impl Hooks {
         match self.tx_list.write() {
             Ok(mut list) => list.push(hook),
             Err(poisoned) => poisoned.into_inner().push(hook),
+        }
+    }
+
+    pub fn has_transaction_hooks(&self) -> bool {
+        match self.tx_list.read() {
+            Ok(list) => !list.is_empty(),
+            Err(poisoned) => !poisoned.into_inner().is_empty(),
         }
     }
 
@@ -135,8 +122,8 @@ impl Hooks {
         for used in uses {
             let message = used.message();
             match mode {
-                DeprecationMode::Raise => return Err(Error::DeprecatedAssociation(message)),
-                DeprecationMode::Warn if hooks.is_empty() => eprintln!("{message}"),
+                DeprecationMode::Raise => return Err(Error::DeprecatedAssociation(*used)),
+                DeprecationMode::Warn if hooks.is_empty() => tracing::warn!(target: "loco_orm::deprecation", "{message}"),
                 DeprecationMode::Warn | DeprecationMode::Notify => {
                     for hook in &hooks {
                         hook(used, &message);
@@ -443,21 +430,32 @@ struct Frames {
 }
 
 /// The event-level view of one open transaction: which blocks are materialized.
+///
+/// Tracking exists only when an `on_transaction` hook was registered as the transaction began;
+/// without one, a statement costs nothing here.
 pub struct TxEvents {
+    track: Option<Tracked>,
+}
+
+struct Tracked {
     hooks: Arc<Hooks>,
     frames: std::sync::Mutex<Frames>,
 }
 
-fn first_word(sql: &str) -> String {
-    sql.split_whitespace()
-        .next()
-        .unwrap_or("")
-        .to_ascii_uppercase()
+fn first_word(sql: &str) -> &str {
+    sql.split_whitespace().next().unwrap_or("")
+}
+
+fn is_one_of(word: &str, names: &[&str]) -> bool {
+    names.iter().any(|name| word.eq_ignore_ascii_case(name))
 }
 
 impl TxEvents {
     /// The real transaction (frame 0).
     pub fn new(hooks: Arc<Hooks>) -> Self {
+        if !hooks.has_transaction_hooks() {
+            return Self { track: None };
+        }
         let frames = Frames {
             stack: vec![Frame {
                 id: 0,
@@ -469,35 +467,41 @@ impl TxEvents {
             next: 1,
         };
         Self {
-            hooks,
-            frames: std::sync::Mutex::new(frames),
+            track: Some(Tracked {
+                hooks,
+                frames: std::sync::Mutex::new(frames),
+            }),
         }
     }
 
-    fn with<R>(&self, f: impl FnOnce(&mut Frames, &mut Vec<TransactionEvent>) -> R) -> R {
+    fn with<R: Default>(&self, f: impl FnOnce(&mut Frames, &mut Vec<TransactionEvent>) -> R) -> R {
+        let Some(track) = &self.track else {
+            return R::default();
+        };
         let mut out = Vec::new();
         let result = {
-            let mut guard = match self.frames.lock() {
+            let mut guard = match track.frames.lock() {
                 Ok(g) => g,
                 Err(p) => p.into_inner(),
             };
             f(&mut guard, &mut out)
         };
         for event in out {
-            self.hooks.emit_transaction(&event);
+            track.hooks.emit_transaction(&event);
         }
         result
     }
 
     /// A statement is about to run: materialize every open block, and note a write.
     pub fn statement(&self, sql: &str) {
-        let word = first_word(sql);
-        if ["BEGIN", "COMMIT", "ROLLBACK", "SAVEPOINT", "RELEASE", "END", "SET"]
-            .contains(&word.as_str())
-        {
+        if self.track.is_none() {
             return;
         }
-        let write = ["INSERT", "UPDATE", "DELETE", "REPLACE"].contains(&word.as_str());
+        let word = first_word(sql);
+        if is_one_of(word, &["BEGIN", "COMMIT", "ROLLBACK", "SAVEPOINT", "RELEASE", "END", "SET"]) {
+            return;
+        }
+        let write = is_one_of(word, &["INSERT", "UPDATE", "DELETE", "REPLACE"]);
         self.with(|f, out| {
             for frame in &mut f.stack {
                 if frame.restart_of.is_none() && !frame.materialized {

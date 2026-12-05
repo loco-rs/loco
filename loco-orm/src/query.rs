@@ -868,7 +868,7 @@ pub(crate) fn related_query_of<R: Relation>(owner: &R::Source, key: &R::Key) -> 
     query
         .ast
         .reports
-        .extend(crate::load::uses_of_type::<R>(crate::ast::UseContext::Method(R::NAME)));
+        .extend(crate::load::uses_of_type::<R>(crate::ast::UseContext::Method(crate::ast::MethodKind::Read)));
     R::owner_scope(query, owner)
 }
 

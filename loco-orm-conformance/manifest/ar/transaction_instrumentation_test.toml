@@ -165,7 +165,7 @@ area = "transactions"
 ruby = "test_reconnecting_after_materialized_transaction_starts_new_event"
 class = "TransactionInstrumentationTest"
 kind = "def"
-status = "na(R07)"
+status = "na(R17)"
 decision = "D131"
 tags = ["was:na(R13)"]
 
@@ -198,7 +198,7 @@ area = "transactions"
 ruby = "test_transaction_instrumentation_on_failed_commit"
 class = "TransactionInstrumentationTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D131"
 tags = ["was:na(R13)"]
 

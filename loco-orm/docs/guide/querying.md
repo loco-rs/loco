@@ -2588,9 +2588,9 @@ db.on_transaction(|e| match e {
 });
 
 // Explainable statements, collected from `start()` on.
-let registry = ExplainRegistry::new();
+let registry = Arc::new(ExplainRegistry::new());
 db.collect_explainable(&registry);
-registry.start();
+registry.set_collect(true);
 Shop::find(id, db).await?;
 for (sql, binds) in registry.queries() { /* EXPLAIN it */ }
 ```

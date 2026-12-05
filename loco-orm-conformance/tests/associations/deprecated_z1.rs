@@ -48,8 +48,20 @@ fn reported(seen: &[AssociationUse], model: &str, association: &str) -> bool {
     seen.iter().any(|u| u.association == association && u.model == model)
 }
 
+/// The Rails method name (`deprecated_tire_ids=`) as the typed kind of method.
 fn method(name: &'static str) -> UseContext {
-    UseContext::Method(name)
+    use loco_orm::MethodKind::{Assign, Create, Ids, Read, SetIds};
+    UseContext::Method(if name.ends_with("_ids=") {
+        SetIds
+    } else if name.ends_with("_ids") {
+        Ids
+    } else if name.ends_with('=') {
+        Assign
+    } else if name.starts_with("create_") {
+        Create
+    } else {
+        Read
+    })
 }
 
 fn through(association: &'static str, model: &'static str) -> UseContext {

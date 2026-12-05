@@ -298,24 +298,8 @@ where
 
 
 /// Report a deprecated association's method (`create_deprecated_bulb`, `deprecated_tire_ids=`).
-/// `ids` names the singular `..._ids` methods.
-fn report_method<R: Relation, E: Executor>(
-    db: &E,
-    prefix: &str,
-    suffix: &str,
-    ids: bool,
-) -> Result<()> {
-    let uses = crate::load::uses_of_type::<R>(crate::ast::UseContext::Method(""));
-    if uses.is_empty() {
-        return Ok(());
-    }
-    let name = if ids {
-        format!("{}_ids", R::NAME.strip_suffix('s').unwrap_or(R::NAME))
-    } else {
-        R::NAME.to_owned()
-    };
-    let method = crate::ast::intern(&format!("{prefix}{name}{suffix}"));
-    db.__report(&crate::load::uses_of_type::<R>(crate::ast::UseContext::Method(method)))
+fn report_method<R: Relation, E: Executor>(db: &E, kind: crate::ast::MethodKind) -> Result<()> {
+    db.__report(&crate::load::uses_of_type::<R>(crate::ast::UseContext::Method(kind)))
 }
 
 // ---- has_many ---------------------------------------------------------------------------------
@@ -463,7 +447,7 @@ where
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
-        report_method::<R, E>(db, "", "=", false)?;
+        report_method::<R, E>(db, crate::ast::MethodKind::Assign)?;
         async fn run<R, E>(key: &R::Key, children: &[R::Target], db: &E) -> Result<Vec<R::Target>>
         where
             R: Owns,
@@ -505,7 +489,7 @@ where
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
-        report_method::<R, E>(db, "", "=", true)?;
+        report_method::<R, E>(db, crate::ast::MethodKind::SetIds)?;
         let rows = <R::Target as Keyed>::find_many(ids, db).await?;
         self.replace(db, &rows).await
     }
@@ -554,7 +538,7 @@ where
         E: Executor + Suits<<R::Target as Model>::Write>,
         N: PartialRow<R::Target>,
     {
-        report_method::<R, E>(db, "create_", "", false)?;
+        report_method::<R, E>(db, crate::ast::MethodKind::Create)?;
         let values = self.build(new).values;
         async fn run<R, E>(
             key: &R::Key,
@@ -587,7 +571,7 @@ where
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
-        report_method::<R, E>(db, "", "=", false)?;
+        report_method::<R, E>(db, crate::ast::MethodKind::Assign)?;
         async fn run<R, E>(key: &R::Key, target: &R::Target, db: &E) -> Result<R::Target>
         where
             R: Owns,
@@ -670,7 +654,7 @@ where
     where
         E: Executor + Suits<<R::Source as Model>::Write>,
     {
-        report_method::<R, E>(db, "", "=", false)?;
+        report_method::<R, E>(db, crate::ast::MethodKind::Assign)?;
         let hop = one_hop::<R>();
         let sets = vec![(hop.from_col, target.key().to_bind())];
         match db.__pool() {
@@ -690,7 +674,7 @@ where
         E: Executor + Suits<<R::Source as Model>::Write> + Suits<<R::Target as Model>::Write>,
         N: NewRow<R::Target>,
     {
-        report_method::<R, E>(db, "create_", "", false)?;
+        report_method::<R, E>(db, crate::ast::MethodKind::Create)?;
         let hop = one_hop::<R>();
         async fn run<R, E>(
             hop: &Hop,
@@ -952,7 +936,7 @@ where
     where
         E: Executor + Suits<<R::Join as Model>::Write>,
     {
-        report_method::<R, E>(db, "", "=", false)?;
+        report_method::<R, E>(db, crate::ast::MethodKind::Assign)?;
         let (to_join, to_target) = through_hops::<R>(db.dialect())?;
         async fn run<R, E>(
             hops: &(Hop, Hop),
@@ -1007,7 +991,7 @@ where
     where
         E: Executor + Suits<<R::Join as Model>::Write>,
     {
-        report_method::<R, E>(db, "", "=", true)?;
+        report_method::<R, E>(db, crate::ast::MethodKind::SetIds)?;
         let rows = <R::Target as Keyed>::find_many(ids, db).await?;
         self.replace(db, &rows).await
     }
@@ -1046,7 +1030,7 @@ where
     where
         E: Executor + Suits<<R::Join as Model>::Write>,
     {
-        report_method::<R, E>(db, "", "=", false)?;
+        report_method::<R, E>(db, crate::ast::MethodKind::Assign)?;
         let (to_join, to_target) = through_hops::<R>(db.dialect())?;
         async fn run<R, E>(
             hops: &(Hop, Hop),
@@ -1081,7 +1065,7 @@ where
         E: Executor + Suits<<R::Target as Model>::Write> + Suits<<R::Join as Model>::Write>,
         N: NewRow<R::Target>,
     {
-        report_method::<R, E>(db, "create_", "", false)?;
+        report_method::<R, E>(db, crate::ast::MethodKind::Create)?;
         let target = super::insert::<R::Target, E>(new.__values(), db).await?;
         self.set(db, &target).await?;
         Ok(target)
@@ -1337,7 +1321,7 @@ macro_rules! collection_reads {
                 &self,
                 db: &E,
             ) -> Result<Vec<<R::Target as Keyed>::Key>> {
-                report_method::<R, E>(db, "", "", true)?;
+                report_method::<R, E>(db, crate::ast::MethodKind::Ids)?;
                 self.query().ids(db).await
             }
 
