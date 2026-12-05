@@ -176,7 +176,7 @@ run_pkg() {
   if [ ${#sel[@]} -gt 0 ]; then
     "$CARGO" test -p "$pkg" "${sel[@]}" ${cf[@]+"${cf[@]}"} ${ltsep[@]+"${ltsep[@]}"} ${lt[@]+"${lt[@]}"} >>"$out" 2>&1 || rc=1
   fi
-  if [ $doc -eq 1 ]; then
+  if [ $doc -eq 1 ] && [ "${PREBUILD:-0}" -eq 0 ]; then
     "$CARGO" test -p "$pkg" --doc ${cf[@]+"${cf[@]}"} ${ltsep[@]+"${ltsep[@]}"} ${lt[@]+"${lt[@]}"} >>"$out" 2>&1 || rc=1
   fi
   return $rc
@@ -255,29 +255,77 @@ v2() {
   return $rc
 }
 
+# D155: V3/V4 run their independent test processes concurrently (each conformance run is its own
+# process with its own in-memory / per-pid database; the ORACLE_REPORT and output files are per run).
+# cargo.sh serialises cargo with a flock held for the whole call, so every test binary is built first
+# under the lock (prebuild: `cargo test --no-run`, same selectors, so the runs are no-op builds) and
+# the runs then go through cargo.sh with ORM_CARGO_NOLOCK=1. ORM_VERIFY_JOBS=1 restores serial order.
+JOBS_MAX="${ORM_VERIFY_JOBS:-4}"
+PIDS=()
+bg() {
+  if [ "$JOBS_MAX" -le 1 ]; then "$@"; PIDS+=("$?"); return 0; fi
+  "$@" &
+  PIDS+=("p$!")
+}
+waitall() {  # 0 if every job passed
+  local rc=0 p
+  for p in ${PIDS[@]+"${PIDS[@]}"}; do
+    if [ "${p#p}" != "$p" ]; then wait "${p#p}" || rc=1; else [ "$p" -eq 0 ] || rc=1; fi
+  done
+  PIDS=()
+  return $rc
+}
+prebuild() {  # prebuild TIER: build every test binary of the tier under the cargo lock
+  local rc=0
+  PREBUILD=1
+  run_pkg loco-orm "$D/$1-build-loco-orm.log" --all-targets --no-run || rc=1
+  run_pkg loco-orm-macros "$D/$1-build-loco-orm-macros.log" --all-targets --no-run || rc=1
+  if conf_or_skip; then run_pkg loco-orm-conformance "$D/$1-build-conformance.log" "" --all-features --no-run || rc=1; fi
+  PREBUILD=0
+  [ $rc -eq 0 ] && return 0
+  echo "  test build FAILED, see $D/$1-build-*.log"
+  return 1
+}
+unit_tests() {  # unit_tests DIALECT MACROS-SUFFIX: the runtime crates' own tests
+  local rc=0
+  run_pkg loco-orm "$D/tests-loco-orm-$1.txt" --all-targets || rc=1
+  run_pkg loco-orm-macros "$D/tests-loco-orm-macros$2.txt" --all-targets || rc=1
+  return $rc
+}
+conformance_rev() { ORM_REVERSE_UNORDERED_SELECTS=1 conformance sqlite rev; }
+perturb() {  # Perturbed oracle: every check must fail; the outcome is scored by kpi.py, not here.
+  ORACLE_PERTURB=1 ORACLE_REPORT="$D/oracle-perturb.jsonl" ORM_DIALECT=sqlite \
+    run_pkg loco-orm-conformance "$D/perturb.txt" "" --all-features --no-fail-fast -- --test-threads=1 || true
+  note_timeouts "$D/perturb.txt"
+  return 0
+}
+
 v3() {  # proofs proof_pa..pg, brief and the trybuild `ui` target are all test targets of loco-orm
   local rc=0
-  run_pkg loco-orm "$D/tests-loco-orm-sqlite.txt" --all-targets || rc=1
-  run_pkg loco-orm-macros "$D/tests-loco-orm-macros.txt" --all-targets || rc=1
+  prebuild v3 || return 1
+  export ORM_CARGO_NOLOCK=1
+  bg unit_tests sqlite ""
   if conf_or_skip; then
-    conformance sqlite || rc=1
-    ORM_REVERSE_UNORDERED_SELECTS=1 conformance sqlite rev || rc=1
-    # Perturbed oracle: every check must fail; the outcome is scored by kpi.py, not here.
-    ORACLE_PERTURB=1 ORACLE_REPORT="$D/oracle-perturb.jsonl" ORM_DIALECT=sqlite \
-      run_pkg loco-orm-conformance "$D/perturb.txt" "" --all-features --no-fail-fast -- --test-threads=1 || true
-    note_timeouts "$D/perturb.txt"
+    bg conformance sqlite
+    bg conformance_rev
+    bg perturb
   fi
   [ $FAILED -eq 0 ] || rc=1
+  waitall || rc=1
+  unset ORM_CARGO_NOLOCK
   return $rc
 }
 
 v4() {  # the same tests against Postgres; `brief` switches to it when ORM_PG_URL is set
   [ -n "${ORM_PG_URL:-}" ] || { echo "  ORM_PG_URL is not set"; return 1; }
   local rc=0
-  run_pkg loco-orm "$D/tests-loco-orm-postgres.txt" --all-targets || rc=1
-  run_pkg loco-orm-macros "$D/tests-loco-orm-macros-postgres.txt" --all-targets || rc=1
-  if conf_or_skip; then conformance postgres || rc=1; fi
+  prebuild v4 || return 1
+  export ORM_CARGO_NOLOCK=1
+  bg unit_tests postgres -postgres
+  if conf_or_skip; then bg conformance postgres; fi
   [ $FAILED -eq 0 ] || rc=1
+  waitall || rc=1
+  unset ORM_CARGO_NOLOCK
   return $rc
 }
 
