@@ -202,7 +202,8 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     fn __from_named(_get: &dyn Fn(&str) -> Option<Bind>) -> Result<Self> {
         Err(Error::Configuration(
-            "`becomes` into a model with a `#[morph_to]` field".to_string(),
+            "`becomes` needs a target that declares `sti(..)` and has no `#[morph_to]` field"
+                .to_string(),
         ))
     }
 

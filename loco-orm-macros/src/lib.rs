@@ -1589,7 +1589,9 @@ impl<'a> Generator<'a> {
             .fields
             .iter()
             .any(|f| matches!(f.kind, FieldKind::Morph(_)));
-        let from_named = (!has_morph).then(|| {
+        // Only a hierarchy member is a `becomes` target: other models keep the default, which
+        // adds no further bound check to an unsupported column type.
+        let from_named = (!has_morph && self.sti.is_some()).then(|| {
             quote! {
                 fn __from_named(
                     __get: &dyn ::core::ops::Fn(&str) -> ::core::option::Option<#p::Bind>,
