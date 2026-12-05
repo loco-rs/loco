@@ -1,5 +1,5 @@
-use loco_rs::orm::Required;
 use axum::http::{HeaderName, HeaderValue};
+use loco_rs::orm::Required;
 use loco_rs::{app::AppContext, TestServer};
 use orm_saas::{models::users::User, views::auth::LoginResponse};
 
@@ -25,7 +25,7 @@ pub async fn init_user_login(request: &TestServer, ctx: &AppContext) -> LoggedIn
         .await;
     let user = User::find_by_email(USER_EMAIL, &ctx.db)
         .await
-.required()
+        .required()
         .unwrap();
 
     let verify_payload = serde_json::json!({
@@ -47,7 +47,7 @@ pub async fn init_user_login(request: &TestServer, ctx: &AppContext) -> LoggedIn
     LoggedInUser {
         user: User::find_by_email(USER_EMAIL, &ctx.db)
             .await
-.required()
+            .required()
             .unwrap(),
         token: login_response.token,
     }

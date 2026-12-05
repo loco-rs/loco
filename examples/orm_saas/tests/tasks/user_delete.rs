@@ -1,5 +1,8 @@
 use loco_rs::{task, testing::prelude::*};
-use orm_saas::{app::App, models::users::{RegisterParams, User}};
+use orm_saas::{
+    app::App,
+    models::users::{RegisterParams, User},
+};
 
 use loco_rs::boot::run_task;
 use serial_test::serial;

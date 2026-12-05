@@ -1,13 +1,13 @@
 use chrono::{offset::Local, Duration};
 use insta::assert_debug_snapshot;
 use loco_rs::orm::Required;
+use loco_rs::prelude::{orm, Authenticable, ModelError};
 use loco_rs::testing::prelude::*;
-use serial_test::serial;
-use loco_rs::prelude::ModelError;
 use orm_saas::{
     app::App,
     models::users::{self, RegisterParams, User},
 };
+use serial_test::serial;
 
 macro_rules! configure_insta {
     ($($expr:expr),*) => {
@@ -108,10 +108,11 @@ async fn can_find_by_email() {
         .await
         .required()
         .map_err(ModelError::from);
-    let non_existing_user_results = User::find_by_email("un@existing-email.com", &boot.app_context.db)
-        .await
-        .required()
-        .map_err(ModelError::from);
+    let non_existing_user_results =
+        User::find_by_email("un@existing-email.com", &boot.app_context.db)
+            .await
+            .required()
+            .map_err(ModelError::from);
 
     // Narrowed on purpose — see `can_create_with_password` above.
     assert_debug_snapshot!(existing_user.map(|user| (user.email, user.name)));
@@ -165,9 +166,7 @@ async fn can_verification_token() {
         "Expected no email verification token"
     );
 
-    let result = user
-        .set_email_verification_sent(&boot.app_context.db)
-        .await;
+    let result = user.set_email_verification_sent(&boot.app_context.db).await;
 
     assert!(result.is_ok(), "Failed to set email verification sent");
 
@@ -207,9 +206,7 @@ async fn can_set_forgot_password_sent() {
     );
     assert!(user.reset_token.is_none(), "Expected no reset token");
 
-    let result = user
-        .set_forgot_password_sent(&boot.app_context.db)
-        .await;
+    let result = user.set_forgot_password_sent(&boot.app_context.db).await;
 
     assert!(result.is_ok(), "Failed to set forgot password sent");
 
@@ -248,9 +245,7 @@ async fn can_verified() {
         "Expected email to be unverified"
     );
 
-    let result = user
-        .verified(&boot.app_context.db)
-        .await;
+    let result = user.verified(&boot.app_context.db).await;
 
     assert!(result.is_ok(), "Failed to mark email as verified");
 
@@ -321,9 +316,7 @@ async fn magic_link() {
         "Magic link expiration should be initially unset"
     );
 
-    let create_result = user
-        .create_magic_link(&boot.app_context.db)
-        .await;
+    let create_result = user.create_magic_link(&boot.app_context.db).await;
 
     assert!(
         create_result.is_ok(),
@@ -366,4 +359,52 @@ async fn magic_link() {
         actual_expiration <= should_expired_at,
         "Magic link expiration exceeds expected maximum expiration time"
     );
+}
+
+#[tokio::test]
+#[serial]
+async fn unique_email_is_validated_by_the_model() {
+    let boot = boot_test::<App>().await.unwrap();
+    seed::<App>(&boot.app_context).await.unwrap();
+
+    // `create_with_password` checks first and answers `EntityAlreadyExists`; the model's own
+    // `#[validate(unique)]` is the net under every other writer.
+    let res = User::new()
+        .pid(uuid::Uuid::new_v4())
+        .email("user1@example.com")
+        .password("x")
+        .api_key("lo-other")
+        .name("framework")
+        .create(&boot.app_context.db)
+        .await;
+
+    let errors = match res {
+        Err(orm::Error::Validation(errors)) => errors,
+        other => panic!("expected a validation error, got {other:?}"),
+    };
+    assert_eq!(
+        errors.on(User::email).collect::<Vec<_>>(),
+        ["has already been taken"]
+    );
+}
+
+#[tokio::test]
+#[serial]
+async fn can_authenticate_by_api_key_and_claims_key() {
+    let boot = boot_test::<App>().await.unwrap();
+    seed::<App>(&boot.app_context).await.unwrap();
+    let db = &boot.app_context.db;
+
+    let by_key = User::find_by_api_key("lo-95ec80d7-cb60-4b70-9b4b-9ef74cb88758", db)
+        .await
+        .unwrap();
+    assert_eq!(by_key.email, "user1@example.com");
+
+    let by_pid = User::find_by_claims_key("22222222-2222-2222-2222-222222222222", db)
+        .await
+        .unwrap();
+    assert_eq!(by_pid.email, "user2@example.com");
+
+    let missing = User::find_by_api_key("lo-nope", db).await;
+    assert!(matches!(missing, Err(ModelError::EntityNotFound)));
 }

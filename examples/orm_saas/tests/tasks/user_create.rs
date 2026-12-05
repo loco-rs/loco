@@ -11,8 +11,9 @@ async fn test_can_run_user_create() {
     let boot = boot_test::<App>().await.unwrap();
 
     let email = "test@example.com";
-    let user = User::find_by_email(email, &boot.app_context.db).await
-.required();
+    let user = User::find_by_email(email, &boot.app_context.db)
+        .await
+        .required();
     assert!(user.is_err());
 
     let vars = task::Vars::from_cli_args(vec![
@@ -29,8 +30,9 @@ async fn test_can_run_user_create() {
     let deliveries = boot.app_context.mailer.unwrap().deliveries();
     assert_eq!(deliveries.count, 1, "Exactly one email should be sent");
 
-    let user = User::find_by_email(email, &boot.app_context.db).await
-.required();
+    let user = User::find_by_email(email, &boot.app_context.db)
+        .await
+        .required();
     assert!(user.is_ok());
 }
 

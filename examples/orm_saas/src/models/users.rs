@@ -22,6 +22,8 @@ pub struct RegisterParams {
     pub name: String,
 }
 
+// `#[validate(format = f)]` wants `fn(&String) -> bool` for a `String` column (friction B5).
+#[allow(clippy::ptr_arg)]
 fn is_email(email: &String) -> bool {
     let Some((local, domain)) = email.split_once('@') else {
         return false;

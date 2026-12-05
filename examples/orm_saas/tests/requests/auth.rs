@@ -1,8 +1,8 @@
 use insta::{assert_debug_snapshot, with_settings};
 use loco_rs::orm::Required;
 use loco_rs::testing::prelude::*;
-use serial_test::serial;
 use orm_saas::{app::App, models::users::User};
+use serial_test::serial;
 
 use super::prepare_data;
 
@@ -38,7 +38,7 @@ async fn can_register() {
         );
         let saved_user = User::find_by_email(email, &ctx.db)
             .await
-.required()
+            .required()
             .expect("registration should have persisted a user");
 
         // Snapshot only the fields this test is about, never the whole
@@ -101,8 +101,10 @@ async fn can_login_with_verify(test_name: &str, password: &str) {
             "Register request should succeed"
         );
 
-        let user = User::find_by_email(email, &ctx.db).await
-.required().unwrap();
+        let user = User::find_by_email(email, &ctx.db)
+            .await
+            .required()
+            .unwrap();
         let email_verification_token = user
             .email_verification_token
             .expect("Email verification token should be generated");
@@ -122,7 +124,7 @@ async fn can_login_with_verify(test_name: &str, password: &str) {
         // Make sure email_verified_at is set
         let user = User::find_by_email(email, &ctx.db)
             .await
-.required()
+            .required()
             .expect("Failed to find user by email");
 
         assert!(
@@ -244,7 +246,7 @@ async fn can_reset_password() {
 
         let user = User::find_by_email(&login_data.user.email, &ctx.db)
             .await
-.required()
+            .required()
             .expect("Failed to find user by email");
 
         assert!(
@@ -271,7 +273,7 @@ async fn can_reset_password() {
 
         let user = User::find_by_email(&user.email, &ctx.db)
             .await
-.required()
+            .required()
             .unwrap();
 
         assert!(user.reset_token.is_none());
@@ -322,7 +324,7 @@ async fn cannot_reset_password_with_an_expired_token() {
 
         let user = User::find_by_email(&login_data.user.email, &ctx.db)
             .await
-.required()
+            .required()
             .expect("Failed to find user by email");
         assert!(user.reset_token.is_some(), "Expected reset_token to be set");
 
@@ -341,7 +343,7 @@ async fn cannot_reset_password_with_an_expired_token() {
 
         let user = User::find_by_email(&user.email, &ctx.db)
             .await
-.required()
+            .required()
             .unwrap();
         assert!(
             user.reset_token.is_some(),
@@ -414,7 +416,7 @@ async fn can_auth_with_magic_link() {
 
         let user = User::find_by_email("user1@example.com", &ctx.db)
             .await
-.required()
+            .required()
             .expect("User should be found");
 
         let magic_link_token = user
@@ -516,7 +518,7 @@ async fn can_resend_verification_email() {
 
         let user = User::find_by_email(email, &ctx.db)
             .await
-.required()
+            .required()
             .expect("User should exist");
 
         // Narrowed on purpose — see the note in `tests/models/users.rs`.
@@ -545,8 +547,10 @@ async fn cannot_resend_email_if_already_verified() {
         request.post("/api/auth/register").json(&payload).await;
 
         // Verify user
-        let user = User::find_by_email(email, &ctx.db).await
-.required().unwrap();
+        let user = User::find_by_email(email, &ctx.db)
+            .await
+            .required()
+            .unwrap();
         if let Some(token) = user.email_verification_token.clone() {
             request.get(&format!("/api/auth/verify/{token}")).await;
         }
