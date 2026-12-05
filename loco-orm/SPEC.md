@@ -1204,6 +1204,15 @@ pub trait Attach: Record {
 }
 ```
 
+### 5.2.1 Association writers (D111)
+
+`record.assoc(Rel)` (`Record::assoc`) is the writer proxy, chosen by the kind of `Rel`:
+`HasManyOf` (`build`, `create`, `push`, `delete`, `destroy`, `clear`, `destroy_all`, `replace`,
+`set_ids`), `HasOneOf` (`create`, `set`, `clear`), `BelongsToOf` (`set`, `create`, `clear`),
+`ThroughManyOf` and `ThroughOneOf` (over the join model, keyed or keyless). The owner's key
+is injected into a `PartialRow`; `delete` follows `dependent`, `destroy` runs the typed
+destroy, `clear` is `delete_all`. Each call is one transaction.
+
 ### 5.3 Preloading and typed loaded state
 
 `with(relation)` loads a relation for every row of the result with **one extra

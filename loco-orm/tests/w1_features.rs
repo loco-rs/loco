@@ -1,6 +1,6 @@
 //! Association writers (unit W1, D111): `author.assoc(Author::books).create(&db, new)` and
 //! its siblings. SQL snapshots for SQLite and Postgres; the behaviour runs against SQLite
-//! always and Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md` §41 is
+//! always and Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md` §48 is
 //! `guide_example`.
 
 // Tests fail by panicking.
@@ -281,7 +281,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     guide_example(db).await
 }
 
-/// The guide's example (`docs/guide/querying.md` §41).
+/// The guide's example (`docs/guide/querying.md` §48).
 async fn guide_example(db: &Db) -> Result<()> {
     let author = Author::new().name("Dee").create(db).await?;
     let book = author
@@ -290,6 +290,7 @@ async fn guide_example(db: &Db) -> Result<()> {
         .await?;
     let tag = book.assoc(Book::tags).create(db, Tag::new().name("new")).await?;
     assert_eq!(tag.name, "new");
+    author.assoc(Author::books).clear(db).await?;
     Ok(())
 }
 

@@ -2162,3 +2162,50 @@ let ledgers = Ledger::query().all(tx).await?;
 # let _ = (quiet, keys, ledgers);
 # Ok(()) }
 ```
+
+## 48. Association writers
+
+`record.assoc(Rel)` answers the writer proxy of a relation (Rails `post.comments.create`,
+`author.profile = ..`). It is explicit in the connection and never loads anything: each call
+is its own statement, in one transaction when it is more than one.
+
+```rust
+# #[model(table = "w1g_authors")]
+# #[has_many(books: Book, foreign_key = author_id, dependent = nullify)]
+# pub struct Author { pub id: Id<Author>, pub name: String }
+# #[model(table = "w1g_books")]
+# #[belongs_to(author: Author)]
+# #[has_many(taggings: Tagging, foreign_key = book_id)]
+# #[has_many(tags: Tag, through = taggings)]
+# pub struct Book { pub id: Id<Book>, pub author_id: Option<Id<Author>>, pub title: String }
+# #[model(table = "w1g_taggings")]
+# #[belongs_to(book: Book)]
+# #[belongs_to(tag: Tag)]
+# pub struct Tagging { pub id: Id<Tagging>, pub book_id: Id<Book>, pub tag_id: Id<Tag> }
+# #[model(table = "w1g_tags")]
+# pub struct Tag { pub id: Id<Tag>, pub name: String }
+# async fn guide_assoc(db: &Db) -> Result<()> {
+let author = Author::new().name("Dee").create(db).await?;
+// `author.books.create(title: ..)`: the key of the owner is filled in.
+let book = author.assoc(Author::books).create(db, Book::new().title("Typed")).await?;
+// `book.tags.create(..)` through the join model: the tag, then its join row.
+let tag = book.assoc(Book::tags).create(db, Tag::new().name("new")).await?;
+// `author.books.clear`: `dependent: :nullify` sets the key to NULL.
+author.assoc(Author::books).clear(db).await?;
+# let _ = tag; Ok(()) }
+```
+
+- `has_many`: `build` (no statement), `create`, `push` (`<<`), `delete`, `destroy`, `clear`,
+  `destroy_all`, `replace` (`=`), `set_ids` (`_ids=`). `delete` follows `dependent`
+  (nothing: the key is nulled; `delete`: row by row; `delete_all`: one statement);
+  `destroy` always runs each row's own delete with its hooks. `clear` is `delete_all`:
+  a `delete` or `delete_all` relation deletes, any other nulls the key.
+- `has_one`: `create` (insert, then the old row goes by `dependent`), `set` (the old row goes,
+  then the new one takes the key), `clear`.
+- `belongs_to`: `set`, `create` and, for an optional key, `clear`; each answers the updated owner.
+- `has_many … through`: `create`, `push`, `delete`, `destroy`, `clear`, `replace`, `set_ids`
+  over the join model (keyed or keyless); `delete` removes the join rows. `has_one … through`:
+  `set` updates the join row, `create`, `clear`.
+- A new child need not carry the key: the key is injected and any other required column it
+  lacks is the database's `NotNullViolation`. Counter caches and touches of the child's own
+  `belongs_to` run as for a plain write.

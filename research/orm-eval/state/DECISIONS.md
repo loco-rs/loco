@@ -698,3 +698,18 @@ Rulings (D93):
 3. Rows whose chain reaches one table twice (`members`, `member_details`, `sponsors`, `posts`, `people`, `chefs`) are `through-alias` gaps: loco-orm answers `Unsupported` and the join form is ambiguous. Rows through `memberships.type` are `sti`; string-key throughs are `relation-primary-key`; a condition on an intermediate table of a chain (`misc_post_first_blue_tags_2`, `first_blue_tags_2`) is `association-scope`.
 4. `Subscriber.id` is declared `#[column(name = "id")] legacy_id` so `nick` stays the key.
 No loco-orm change was made.
+
+## D111 — Unit W1: association writers
+
+W1 added typed association writers (`loco-orm/src/write/assoc.rs`, macro wiring, `Record::assoc`) and ported the writer rows of `has_one_associations_test` (9), `has_many_associations_test` (10 flipped, 4 more already ported) and `has_many_through_associations_test` (10). Models: `ar/assoc/w1.rs`. Tests: `loco-orm/tests/w1_features.rs` (both dialects), guide §48, SPEC §5.2.1.
+
+Rulings (D61, D66, D87, D93, D94):
+1. Entry point is `record.assoc(Post::comments)`, a GAT proxy picked by relation kind (`HasManyOf`, `HasOneOf`, `BelongsToOf`, `ThroughManyOf`, `ThroughOneOf`); this avoids the const/method name clash of `post.comments()`.
+2. A new child is a `PartialRow`: the owner's key is injected at run time; any other required column left unset is the database's `NotNullViolation`, not a type error.
+3. `clear` is Rails `delete_all`: a `delete` / `delete_all` relation deletes, any other nullifies. `delete` follows `dependent`; `destroy` always runs the typed destroy with hooks.
+4. has_one `create` inserts first, then removes the old row per `dependent`; `set` removes the old row first (SELECT, DELETE or UPDATE old, UPDATE new).
+5. has_one-through `set` updates the join row (keyed: UPDATE; keyless: delete plus insert, via the `Joined` trait); has_many-through `delete` removes the join rows per the relation's `dependent` (default delete_all).
+6. Keyed and keyless join models both work through `Joined` (emitted by `#[model]`).
+7. habtm writers belong to H1; `join_model_test` rows are left to H1.
+8. Rows needing in-memory state are not ported: `loaded?`, `build` without save on an unsaved owner, autosave, STI `type`, composite keys, `destroyed_ids` callbacks and exact query counts.
+9. Rows whose only recorded keys are `assert_difference` / `assert_queries_count` stay deferred: with no checkable key they cannot fail under ORACLE_PERTURB.
