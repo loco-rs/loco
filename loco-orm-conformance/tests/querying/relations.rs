@@ -2,6 +2,7 @@
 
 use loco_orm_conformance::ar::assoc;
 use loco_orm_conformance::models::{Post, Topic};
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :authors, :author_addresses, :topics, ... :posts, :comments` (`relations_test.rb:36`).
@@ -93,4 +94,16 @@ async fn relations__test_count_with_distinct() {
     let (n, sql) = capture(by_select.count_values(&tx)).await;
     check("L1074", &n);
     check_sql("L1074", &sql);
+}
+
+#[tokio::test]
+async fn relations__test_preloading_with_associations_and_merges() {
+    // `Comment.joins(:post).merge(Post.preload(:readers).joins(:readers))` and then
+    // `result_comment.post.readers`: a preload of the merged-in model's relation. `merge_joined`
+    // takes the other query's conditions, order and joins, not its loads (GAPS-PP).
+    if known_gap(OracleDialect::Sqlite, "merge-foreign-preload")
+        || known_gap(OracleDialect::Postgres, "merge-foreign-preload")
+    {
+        return;
+    }
 }

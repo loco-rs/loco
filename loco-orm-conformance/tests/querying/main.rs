@@ -46,11 +46,11 @@ mod relation__field_ordered_values {}
 /// `relation/load_async_test.rb`: 39 manifest rows, 0 `port`.
 mod relation__load_async {}
 /// `relation/merging_test.rb`: 34 manifest rows, 2 `port`.
-mod relation__merging {}
+mod relation__merging;
 /// `relation/mutation_test.rb`: 22 manifest rows, 0 `port`.
 mod relation__mutation {}
 /// `relation/or_test.rb`: 27 manifest rows, 16 `port`.
-mod relation__or {}
+mod relation__or;
 /// `relation/order_test.rb`: 4 manifest rows, 4 `port`.
 mod relation__order {}
 /// `relation/predicate_builder_test.rb`: 6 manifest rows, 0 `port`.
@@ -64,7 +64,7 @@ mod relation__update_all {}
 /// `relation/where_test.rb`: 64 manifest rows, 38 `port`.
 mod relation__where {}
 /// `relation/where_chain_test.rb`: 54 manifest rows, 22 `port`.
-mod relation__where_chain {}
+mod relation__where_chain;
 /// `relation/where_clause_test.rb`: 22 manifest rows, 0 `port`.
 mod relation__where_clause {}
 /// `relation/with_test.rb`: 17 manifest rows, 11 `port`.
