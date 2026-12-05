@@ -385,6 +385,8 @@ pub mod assoc {
     pub mod j1;
     /// Unit T2: the single-table-inheritance models (`src/ar/assoc/t2.rs`).
     pub mod t2;
+    /// Unit T3: the STI families of the deferred `sti` rows (`src/ar/assoc/t3.rs`).
+    pub mod t3;
 
     /// `Company` with the associations of `Firm` / `DependentFirm` (`company.rb`).
     ///

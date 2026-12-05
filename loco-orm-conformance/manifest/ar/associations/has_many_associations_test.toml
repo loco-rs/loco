@@ -263,9 +263,9 @@ area = "associations"
 ruby = "test_building_the_associated_object_with_implicit_sti_base_class"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "na(R17)"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__has_many_associations__test_building_the_associated_object_with_explicit_sti_base_class"
@@ -274,9 +274,9 @@ area = "associations"
 ruby = "test_building_the_associated_object_with_explicit_sti_base_class"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "na(R17)"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__has_many_associations__test_building_the_associated_object_with_sti_subclass"
@@ -285,9 +285,9 @@ area = "associations"
 ruby = "test_building_the_associated_object_with_sti_subclass"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "na(R17)"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__has_many_associations__test_building_the_associated_object_with_an_invalid_type"
@@ -296,9 +296,9 @@ area = "associations"
 ruby = "test_building_the_associated_object_with_an_invalid_type"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "na(R17)"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__has_many_associations__test_building_the_associated_object_with_an_unrelated_type"
@@ -307,9 +307,9 @@ area = "associations"
 ruby = "test_building_the_associated_object_with_an_unrelated_type"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "na(R17)"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__has_many_associations__test_build_the_association_with_an_array"

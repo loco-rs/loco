@@ -321,9 +321,9 @@ area = "associations"
 ruby = "test_building_the_associated_object_with_implicit_sti_base_class"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "na(R17)"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__has_one_associations__test_building_the_associated_object_with_explicit_sti_base_class"
@@ -332,9 +332,9 @@ area = "associations"
 ruby = "test_building_the_associated_object_with_explicit_sti_base_class"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "na(R17)"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__has_one_associations__test_building_the_associated_object_with_sti_subclass"
@@ -343,9 +343,9 @@ area = "associations"
 ruby = "test_building_the_associated_object_with_sti_subclass"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)"]
+status = "na(R17)"
+decision = "D126"
+tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__has_one_associations__test_building_the_associated_object_with_an_invalid_type"
@@ -354,9 +354,9 @@ area = "associations"
 ruby = "test_building_the_associated_object_with_an_invalid_type"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)", "t1e:was:deferred(association-writers)"]
+status = "na(R17)"
+decision = "D126"
+tags = ["was:na(R05)", "t1e:was:deferred(association-writers)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__has_one_associations__test_building_the_associated_object_with_an_unrelated_type"
@@ -365,9 +365,9 @@ area = "associations"
 ruby = "test_building_the_associated_object_with_an_unrelated_type"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "deferred(sti)"
-decision = "D61"
-tags = ["was:na(R05)", "t1e:was:deferred(association-writers)"]
+status = "na(R17)"
+decision = "D126"
+tags = ["was:na(R05)", "t1e:was:deferred(association-writers)", "t3:was:deferred(sti)"]
 
 [[test]]
 id = "associations__has_one_associations__test_build_and_create_should_not_happen_within_scope"
