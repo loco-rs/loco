@@ -3,6 +3,8 @@
 
 mod assoc;
 mod graph;
+mod nested;
+pub use nested::{nested_flag, nested_key, nested_nullable, IntoEntries, Nested, NestedMany, NestedModel, NestedParams, NestedRel};
 pub use graph::{Destroy, Graph, IntoChild, Kid, Kids, Parent, Pending, Has, Belongs};
 pub use assoc::{retarget_keyed_row, retarget_unkeyed_row, remove_keyed_rows, remove_unkeyed_rows, Assoc, BelongsToOf, Built, HasManyOf, Loaded, HasOneOf, Joined, Owns, PartialRow, ThroughJoin, ThroughManyOf, ThroughOneOf};
 
@@ -1017,6 +1019,14 @@ impl<M: Model, T> Changes<M, T> {
 }
 
 impl<M: Keyed + Writable> Changes<M, OneRow> {
+    /// The stored record this changeset is for.
+    pub(crate) fn __record(&self) -> Option<&M> {
+        match &self.target {
+            Target::Record(record) => Some(record),
+            Target::Query(_) => None,
+        }
+    }
+
     pub(crate) fn for_record(record: M) -> Self {
         Self {
             sets: Vec::new(),
