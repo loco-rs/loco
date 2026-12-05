@@ -70,7 +70,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | D117 | Owner-approved scale-out (2026-12-05): 4 local Sonnet worktree units plus 6 Sonnet cloud sessions on their own machines and branches (coord/remote-common.md), merged by the coordinator; >=70% Sonnet kept. Nested-attributes waits for A2 autosave, Y1 dirty-tracking+create_with takes its slot; D118-D123 reserved for R1 Q2 S2 K1 W2 Y1 | see ## D117 |
 | D109 | Unit D1: typed default scope, unscoped and unscope; na(R04) unscope-error rows and na(R08) savepoint rows | see ## D109 |
-| D122 | Unit W2: singular association writers. `reload` on `HasOneOf`/`BelongsToOf`/`ThroughOneOf`, `BelongsToOf::build`, `Record::reattach` / `reattach_ids` for habtm; 7 rows ported, 54 recorded gaps. | The has_one/belongs_to/through writers of D111 were already in place; what remained were reads, a build and the habtm list assignment. |
+| D122 | Unit W2: singular association writers. `reload` on `HasOneOf`/`BelongsToOf`/`ThroughOneOf`, `BelongsToOf::build`, `Record::reattach` / `reattach_ids` for habtm; 6 rows ported, 55 recorded gaps. | The has_one/belongs_to/through writers of D111 were already in place; what remained were reads, a build and the habtm list assignment. |
 
 ## D61 — Absent is a gap, not an exclusion (supersedes D60; reopens D47 and SPEC §11/§12 exclusions)
 
@@ -769,4 +769,4 @@ Rulings (D61, D87, D93, D94):
 2. `Project.new` in the list is stored first by the caller; a typed list holds saved records. A blank id in `project_ids` has no typed form, so the "ignoring blanks" row runs the two real ids.
 3. `reload` is the relation's `first` (Rails orders by key): `Option<Target>`, not an error for an absent one.
 4. `BelongsToOf::build` does not point the owner at the built target; `set` does, after `.create(db)`.
-5. Rows that need an unsaved record held in memory, a statement count, or an STI join row stay gaps with a slug each in GAPS-PP (`association-writers-memory`, `polymorphic-optional-morph`, `polymorphic-writer`, `polymorphic-foreign-type`, `composite-key-writer`, `attribute-writer-override`, `sti-join-row`, `association-deprecation`; `relation-primary-key` was already recorded). The 61 rows moved from `deferred(association-writers)` to `port`: 7 ported (has_one_through 2, habtm 4, belongs_to 1), 54 gaps.
+5. Rows that need an unsaved record held in memory, a statement count, or an STI join row stay gaps with a slug each in GAPS-PP (`association-writers-memory`, `polymorphic-optional-morph`, `polymorphic-writer`, `polymorphic-foreign-type`, `composite-key-writer`, `attribute-writer-override`, `sti-join-row`, `association-deprecation`, `sequence-order`; `relation-primary-key` was already recorded). The 61 rows moved from `deferred(association-writers)` to `port`: 6 ported (has_one_through 2, habtm 4), 55 gaps.
