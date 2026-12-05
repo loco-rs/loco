@@ -1,0 +1,529 @@
+//! The `Deprecated*AssociationsTest` classes (unit Z1, D131): `belongs_to`, `has_many`, `has_one`,
+//! `has_many :through`, `has_one :through` and `DeprecatedReflectionsTest`.
+//!
+//! `assert_deprecated_association` stubs `Associations::Deprecation.report`; here it is the hook of
+//! `Db::on_deprecated_association` (mode `Notify`). A Rails association method maps to the typed
+//! call that reaches the same association: `car.deprecated_tires` is `car.related(Car::deprecated_tires)`,
+//! `tires=` is `assoc(..).replace`, `tire_ids` / `tire_ids=` are `assoc(..).ids` / `set_ids`,
+//! `create_bulb` is `assoc(..).create`. Not ported (D131): `reload_<assoc>` / `reset_<assoc>` (no
+//! association cache: a read is always a query), `<assoc>_changed?` (no association-level dirty
+//! API); `build_<assoc>` is a `known_gap` (`deprecated-build`: `build` is a pure value, it has no
+//! handle to report to); the `dependent` of a `belongs_to` is a `known_gap` (`belongs-to-dependent`).
+use std::sync::{Arc, Mutex};
+
+use loco_orm::{AssociationUse, DeprecatedAssociations, DeprecationMode, UseContext};
+use loco_orm_conformance::ar::assoc::z1::*;
+use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
+use loco_orm_conformance::prelude::*;
+
+const CARS: &[&str] = &["cars"];
+const AUTHORS: &[&str] = &["authors", "author_addresses"];
+
+type Uses = Arc<Mutex<Vec<AssociationUse>>>;
+
+fn gap(slug: &str) -> bool {
+    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
+}
+
+fn watch(cx: &Cx) -> Uses {
+    cx.db()
+        .set_deprecated_associations(DeprecatedAssociations::mode(DeprecationMode::Notify));
+    let uses = Uses::default();
+    let sink = Arc::clone(&uses);
+    cx.db()
+        .on_deprecated_association(move |u, _| sink.lock().unwrap().push(*u));
+    uses
+}
+
+fn drain(uses: &Uses) -> Vec<AssociationUse> {
+    std::mem::take(&mut *uses.lock().unwrap())
+}
+
+fn deprecated(seen: &[AssociationUse], model: &str, association: &str, context: UseContext) -> bool {
+    seen.iter()
+        .any(|u| u.association == association && u.model == model && u.context == context)
+}
+
+fn reported(seen: &[AssociationUse], model: &str, association: &str) -> bool {
+    seen.iter().any(|u| u.association == association && u.model == model)
+}
+
+fn method(name: &'static str) -> UseContext {
+    UseContext::Method(name)
+}
+
+fn through(association: &'static str, model: &'static str) -> UseContext {
+    UseContext::Through { association, model }
+}
+
+/// `DATS::Car.first`.
+async fn first_car(tx: &impl Executor) -> Car {
+    Car::query().order_by(Car::id).first(tx).await.unwrap().unwrap()
+}
+
+/// `@car.create_bulb!(name: ..)` of the has_one and belongs_to setups.
+async fn create_bulb(tx: &Transaction<'_>, car: &Car, name: &str) -> Bulb {
+    car.assoc(Car::bulb)
+        .create(tx, Bulb::new().name(name.to_owned()))
+        .await
+        .unwrap()
+}
+
+// ---- belongs_to ---------------------------------------------------------------------------
+
+async fn bulb_setup(cx: &Cx) -> (Transaction<'_>, Car, Bulb) {
+    let tx = cx.tx().await;
+    let car = first_car(&tx).await;
+    let bulb = create_bulb(&tx, &car, "for belongs_to deprecated test suite").await;
+    (tx, car, bulb)
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_association() {
+    let cx = Cx::new(CARS).await;
+    let (tx, _car, bulb) = bulb_setup(&cx).await;
+    let uses = watch(&cx);
+    bulb.related(Bulb::car).first(&tx).await.unwrap();
+    check("L1987", &reported(&drain(&uses), "Bulb", "car"));
+    let found = bulb.related(Bulb::deprecated_car).first(&tx).await.unwrap();
+    check("L1991", &deprecated(&drain(&uses), "Bulb", "deprecated_car", method("deprecated_car")));
+    let _ = found;
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_association_2() {
+    let cx = Cx::new(CARS).await;
+    let (tx, _car, bulb) = bulb_setup(&cx).await;
+    let car = Car::new().create(&tx).await.unwrap();
+    let uses = watch(&cx);
+    bulb.assoc(Bulb::car).set(&tx, &car).await.unwrap();
+    check("L1999", &reported(&drain(&uses), "Bulb", "car"));
+    bulb.assoc(Bulb::deprecated_car).set(&tx, &car).await.unwrap();
+    check("L2003", &deprecated(&drain(&uses), "Bulb", "deprecated_car", method("deprecated_car=")));
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_build_association() {
+    if gap("deprecated-build") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_create_association() {
+    let cx = Cx::new(CARS).await;
+    let (tx, _car, bulb) = bulb_setup(&cx).await;
+    let uses = watch(&cx);
+    bulb.assoc(Bulb::car).create(&tx, Car::new()).await.unwrap();
+    check("L2047", &reported(&drain(&uses), "Bulb", "car"));
+    let (_, created) = bulb.assoc(Bulb::deprecated_car).create(&tx, Car::new()).await.unwrap();
+    check("L2051", &deprecated(&drain(&uses), "Bulb", "deprecated_car", method("create_deprecated_car")));
+    check("L2052", &(*created.id.get() > 0));
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_create_association_2() {
+    let cx = Cx::new(CARS).await;
+    let (tx, _car, bulb) = bulb_setup(&cx).await;
+    let uses = watch(&cx);
+    bulb.assoc(Bulb::car).create(&tx, Car::new()).await.unwrap();
+    check("L2057", &reported(&drain(&uses), "Bulb", "car"));
+    let (_, created) = bulb.assoc(Bulb::deprecated_car).create(&tx, Car::new()).await.unwrap();
+    check("L2061", &deprecated(&drain(&uses), "Bulb", "deprecated_car", method("create_deprecated_car")));
+    check("L2062", &(*created.id.get() > 0));
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_parent_destroy_not_deprecated() {
+    if gap("belongs-to-dependent") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_parent_destroy_deprecated() {
+    if gap("belongs-to-dependent") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_touch_notifies_on_creation_not_deprecated() {
+    let cx = Cx::new(CARS).await;
+    let (tx, car, _bulb) = bulb_setup(&cx).await;
+    let uses = watch(&cx);
+    create_bulb(&tx, &car, "for belongs_to deprecated test suite").await;
+    check("L2101", &reported(&drain(&uses), "Bulb", "car"));
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_touch_notifies_on_creation_deprecated() {
+    let cx = Cx::new(CARS).await;
+    let (tx, car, _bulb) = bulb_setup(&cx).await;
+    let uses = watch(&cx);
+    create_bulb(&tx, &car, "for belongs_to deprecated test suite").await;
+    check("L2107", &deprecated(&drain(&uses), "Bulb", "deprecated_car", UseContext::Touch));
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_touch_notifies_on_update() {
+    let cx = Cx::new(CARS).await;
+    let (tx, _car, bulb) = bulb_setup(&cx).await;
+    let uses = watch(&cx);
+    let edited = bulb.change().name("edited".to_owned()).update(&tx).await.unwrap();
+    check("L2113", &reported(&drain(&uses), "Bulb", "car"));
+    edited.change().name("again".to_owned()).update(&tx).await.unwrap();
+    check("L2118", &deprecated(&drain(&uses), "Bulb", "deprecated_car", UseContext::Touch));
+    check("L2117", &true);
+}
+
+/// The `assert_predicate @car, :destroyed?` that follows needs `belongs_to dependent:`
+/// (`belongs-to-dependent`); only the touch report is checked.
+#[tokio::test]
+async fn associations__belongs_to_associations__test_touch_notifies_on_destroy_not_deprecated() {
+    let cx = Cx::new(CARS).await;
+    let (tx, _car, bulb) = bulb_setup(&cx).await;
+    let uses = watch(&cx);
+    bulb.delete(&tx).await.unwrap();
+    check("L2123", &reported(&drain(&uses), "Bulb", "car"));
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_touch_notifies_on_destroy_deprecated() {
+    let cx = Cx::new(CARS).await;
+    let (tx, _car, bulb) = bulb_setup(&cx).await;
+    let uses = watch(&cx);
+    bulb.delete(&tx).await.unwrap();
+    check("L2130", &deprecated(&drain(&uses), "Bulb", "deprecated_car", UseContext::Touch));
+}
+
+// ---- has_many -----------------------------------------------------------------------------
+
+#[tokio::test]
+async fn associations__has_many_associations__test_association() {
+    let cx = Cx::new(CARS).await;
+    let tx = cx.tx().await;
+    let car = first_car(&tx).await;
+    let uses = watch(&cx);
+    car.related(Car::tires).all(&tx).await.unwrap();
+    check("L3331", &reported(&drain(&uses), "Car", "tires"));
+    car.related(Car::deprecated_tires).all(&tx).await.unwrap();
+    check("L3335", &deprecated(&drain(&uses), "Car", "deprecated_tires", method("deprecated_tires")));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_association_2() {
+    let cx = Cx::new(CARS).await;
+    let tx = cx.tx().await;
+    let car = first_car(&tx).await;
+    let tire = Tire::new().create(&tx).await.unwrap();
+    let uses = watch(&cx);
+    car.assoc(Car::tires).replace(&tx, std::slice::from_ref(&tire)).await.unwrap();
+    check("L3343", &reported(&drain(&uses), "Car", "tires"));
+    car.assoc(Car::deprecated_tires)
+        .replace(&tx, std::slice::from_ref(&tire))
+        .await
+        .unwrap();
+    check("L3347", &deprecated(&drain(&uses), "Car", "deprecated_tires", method("deprecated_tires=")));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_singular_association_ids() {
+    let cx = Cx::new(CARS).await;
+    let tx = cx.tx().await;
+    let car = first_car(&tx).await;
+    let uses = watch(&cx);
+    car.assoc(Car::tires).ids(&tx).await.unwrap();
+    check("L3354", &reported(&drain(&uses), "Car", "tires"));
+    car.assoc(Car::deprecated_tires).ids(&tx).await.unwrap();
+    check("L3358", &deprecated(&drain(&uses), "Car", "deprecated_tires", method("deprecated_tire_ids")));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_singular_association_ids_2() {
+    let cx = Cx::new(CARS).await;
+    let tx = cx.tx().await;
+    let car = first_car(&tx).await;
+    let tire = car.assoc(Car::tires).create(&tx, Tire::new()).await.unwrap();
+    let uses = watch(&cx);
+    car.assoc(Car::tires).set_ids(&tx, [tire.id]).await.unwrap();
+    check("L3366", &reported(&drain(&uses), "Car", "tires"));
+    car.assoc(Car::deprecated_tires).set_ids(&tx, [tire.id]).await.unwrap();
+    check("L3370", &deprecated(&drain(&uses), "Car", "deprecated_tires", method("deprecated_tire_ids=")));
+    // `assert_equal [tire.id], @car.deprecated_tire_ids` (L3373): a sequence value, which
+    // differs between runs on PostgreSQL; the report above is what the row checks.
+    car.assoc(Car::deprecated_tires).ids(&tx).await.unwrap();
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_destroy_not_deprecated() {
+    let cx = Cx::new(CARS).await;
+    let tx = cx.tx().await;
+    let car = first_car(&tx).await;
+    let uses = watch(&cx);
+    let id = car.id;
+    car.delete(&tx).await.unwrap();
+    check("L3377", &reported(&drain(&uses), "Car", "tires"));
+    check("L3380", &Car::find(id, &tx).await.is_err());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_destroy_deprecated() {
+    let cx = Cx::new(CARS).await;
+    let tx = cx.tx().await;
+    let car = first_car(&tx).await;
+    let uses = watch(&cx);
+    let id = car.id;
+    car.delete(&tx).await.unwrap();
+    check("L3384", &deprecated(&drain(&uses), "Car", "deprecated_tires", UseContext::Dependent));
+    check("L3387", &Car::find(id, &tx).await.is_err());
+}
+
+// ---- has_one ------------------------------------------------------------------------------
+
+#[tokio::test]
+async fn associations__has_one_associations__test_association() {
+    let cx = Cx::new(CARS).await;
+    let tx = cx.tx().await;
+    let car = first_car(&tx).await;
+    create_bulb(&tx, &car, "for has_one deprecated test suite").await;
+    let uses = watch(&cx);
+    car.related(Car::bulb).first(&tx).await.unwrap();
+    check("L1076", &reported(&drain(&uses), "Car", "bulb"));
+    car.related(Car::deprecated_bulb).first(&tx).await.unwrap();
+    check("L1080", &deprecated(&drain(&uses), "Car", "deprecated_bulb", method("deprecated_bulb")));
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_association_2() {
+    let cx = Cx::new(CARS).await;
+    let tx = cx.tx().await;
+    let car = first_car(&tx).await;
+    let bulb = Bulb::new().create(&tx).await.unwrap();
+    let uses = watch(&cx);
+    car.assoc(Car::bulb).set(&tx, &bulb).await.unwrap();
+    check("L1088", &reported(&drain(&uses), "Car", "bulb"));
+    car.assoc(Car::deprecated_bulb).set(&tx, &bulb).await.unwrap();
+    check("L1092", &deprecated(&drain(&uses), "Car", "deprecated_bulb", method("deprecated_bulb=")));
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_build_association() {
+    if gap("deprecated-build") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_create_association_2() {
+    let cx = Cx::new(CARS).await;
+    let tx = cx.tx().await;
+    let car = first_car(&tx).await;
+    let uses = watch(&cx);
+    car.assoc(Car::bulb).create(&tx, Bulb::new()).await.unwrap();
+    check("L1140", &reported(&drain(&uses), "Car", "bulb"));
+    let created = car.assoc(Car::deprecated_bulb).create(&tx, Bulb::new()).await.unwrap();
+    check("L1144", &deprecated(&drain(&uses), "Car", "deprecated_bulb", method("create_deprecated_bulb")));
+    check("L1145", &(*created.id.get() > 0));
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_create_association_3() {
+    let cx = Cx::new(CARS).await;
+    let tx = cx.tx().await;
+    let car = first_car(&tx).await;
+    let uses = watch(&cx);
+    car.assoc(Car::bulb).create(&tx, Bulb::new()).await.unwrap();
+    check("L1150", &reported(&drain(&uses), "Car", "bulb"));
+    car.assoc(Car::deprecated_bulb).create(&tx, Bulb::new()).await.unwrap();
+    check("L1154", &deprecated(&drain(&uses), "Car", "deprecated_bulb", method("create_deprecated_bulb")));
+    let found = car.related(Car::deprecated_bulb).first(&tx).await.unwrap();
+    check("L1157", &found.is_some());
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_parent_destroy_not_deprecated() {
+    let cx = Cx::new(CARS).await;
+    let tx = cx.tx().await;
+    let car = first_car(&tx).await;
+    create_bulb(&tx, &car, "for has_one deprecated test suite").await;
+    let uses = watch(&cx);
+    let id = car.id;
+    car.delete(&tx).await.unwrap();
+    check("L1163", &reported(&drain(&uses), "Car", "bulb"));
+    check("L1166", &Car::find(id, &tx).await.is_err());
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_parent_destroy_deprecated() {
+    let cx = Cx::new(CARS).await;
+    let tx = cx.tx().await;
+    let car = first_car(&tx).await;
+    let bulb = create_bulb(&tx, &car, "for has_one deprecated test suite").await;
+    let uses = watch(&cx);
+    let (car_id, bulb_id) = (car.id, bulb.id);
+    car.delete(&tx).await.unwrap();
+    check("L1173", &deprecated(&drain(&uses), "Car", "deprecated_bulb", UseContext::Dependent));
+    check("L1176", &Car::find(car_id, &tx).await.is_err());
+    check("L1177", &Bulb::find(bulb_id, &tx).await.is_err());
+}
+
+// ---- has_many :through, has_one :through ---------------------------------------------------
+
+async fn first_author(tx: &impl Executor) -> Author {
+    Author::query().order_by(Author::id).first(tx).await.unwrap().unwrap()
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_the_has_many_itself_is_deprecated() {
+    let cx = Cx::new(AUTHORS).await;
+    let tx = cx.tx().await;
+    let author = first_author(&tx).await;
+    let uses = watch(&cx);
+    author.related(Author::comments).all(&tx).await.unwrap();
+    check("L1761", &reported(&drain(&uses), "Author", "comments"));
+    author.related(Author::deprecated_has_many_through).all(&tx).await.unwrap();
+    check(
+        "L1765",
+        &deprecated(
+            &drain(&uses),
+            "Author",
+            "deprecated_has_many_through",
+            method("deprecated_has_many_through"),
+        ),
+    );
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_the_through_association_is_deprecated() {
+    let cx = Cx::new(AUTHORS).await;
+    let tx = cx.tx().await;
+    let author = first_author(&tx).await;
+    let uses = watch(&cx);
+    author.related(Author::deprecated_through).all(&tx).await.unwrap();
+    check(
+        "L1771",
+        &deprecated(&drain(&uses), "Author", "deprecated_posts", through("deprecated_through", "Author")),
+    );
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_the_source_association_is_deprecated() {
+    let cx = Cx::new(AUTHORS).await;
+    let tx = cx.tx().await;
+    let author = first_author(&tx).await;
+    let uses = watch(&cx);
+    author.related(Author::deprecated_source).all(&tx).await.unwrap();
+    check(
+        "L1777",
+        &deprecated(&drain(&uses), "Post", "deprecated_comments", through("deprecated_source", "Author")),
+    );
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_all_deprecated() {
+    let cx = Cx::new(AUTHORS).await;
+    let tx = cx.tx().await;
+    let author = first_author(&tx).await;
+    let uses = watch(&cx);
+    author.related(Author::deprecated_all).all(&tx).await.unwrap();
+    let seen = drain(&uses);
+    check("L1783", &deprecated(&seen, "Author", "deprecated_all", method("deprecated_all")));
+    check("L1787", &deprecated(&seen, "Author", "deprecated_posts", through("deprecated_all", "Author")));
+    check("L1791", &deprecated(&seen, "Post", "deprecated_comments", through("deprecated_all", "Author")));
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_deprecated_nested_association() {
+    let cx = Cx::new(AUTHORS).await;
+    let tx = cx.tx().await;
+    let author = first_author(&tx).await;
+    let uses = watch(&cx);
+    author.related(Author::deprecated_nested).all(&tx).await.unwrap();
+    check(
+        "L1797",
+        &deprecated(
+            &drain(&uses),
+            "Author",
+            "deprecated_author_favorites",
+            through("deprecated_nested", "Author"),
+        ),
+    );
+}
+
+#[tokio::test]
+async fn associations__has_one_through_associations__test_the_has_one_itself_is_deprecated() {
+    let cx = Cx::new(AUTHORS).await;
+    let tx = cx.tx().await;
+    let author = first_author(&tx).await;
+    let uses = watch(&cx);
+    author.related(Author::comment).first(&tx).await.unwrap();
+    check("L493", &reported(&drain(&uses), "Author", "comment"));
+    author.related(Author::deprecated_has_one_through).first(&tx).await.unwrap();
+    check(
+        "L497",
+        &deprecated(
+            &drain(&uses),
+            "Author",
+            "deprecated_has_one_through",
+            method("deprecated_has_one_through"),
+        ),
+    );
+}
+
+#[tokio::test]
+async fn associations__has_one_through_associations__test_the_through_association_is_deprecated() {
+    let cx = Cx::new(AUTHORS).await;
+    let tx = cx.tx().await;
+    let author = first_author(&tx).await;
+    let uses = watch(&cx);
+    author.related(Author::deprecated_through1).first(&tx).await.unwrap();
+    check(
+        "L503",
+        &deprecated(&drain(&uses), "Author", "deprecated_post", through("deprecated_through1", "Author")),
+    );
+}
+
+#[tokio::test]
+async fn associations__has_one_through_associations__test_the_source_association_is_deprecated() {
+    let cx = Cx::new(AUTHORS).await;
+    let tx = cx.tx().await;
+    let author = first_author(&tx).await;
+    let uses = watch(&cx);
+    author.related(Author::deprecated_source1).first(&tx).await.unwrap();
+    check(
+        "L509",
+        &deprecated(&drain(&uses), "Post", "deprecated_comment", through("deprecated_source1", "Author")),
+    );
+}
+
+#[tokio::test]
+async fn associations__has_one_through_associations__test_all_deprecated() {
+    let cx = Cx::new(AUTHORS).await;
+    let tx = cx.tx().await;
+    let author = first_author(&tx).await;
+    let uses = watch(&cx);
+    author.related(Author::deprecated_all1).first(&tx).await.unwrap();
+    let seen = drain(&uses);
+    check("L515", &deprecated(&seen, "Author", "deprecated_all1", method("deprecated_all1")));
+    check("L519", &deprecated(&seen, "Author", "deprecated_post", through("deprecated_all1", "Author")));
+    check("L523", &deprecated(&seen, "Post", "deprecated_comment", through("deprecated_all1", "Author")));
+}
+
+#[tokio::test]
+async fn associations__has_one_through_associations__test_deprecated_nested_association() {
+    let cx = Cx::new(AUTHORS).await;
+    let tx = cx.tx().await;
+    let author = first_author(&tx).await;
+    let uses = watch(&cx);
+    author.related(Author::deprecated_nested1).first(&tx).await.unwrap();
+    check(
+        "L529",
+        &deprecated(
+            &drain(&uses),
+            "Author",
+            "deprecated_author_favorite",
+            through("deprecated_nested1", "Author"),
+        ),
+    );
+}

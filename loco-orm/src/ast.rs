@@ -748,3 +748,22 @@ pub struct Statement {
     /// The query cache neither answers nor remembers this read.
     pub skip_cache: bool,
 }
+
+/// A method name built at run time (`create_deprecated_bulb`), as the `&'static str` of
+/// [`UseContext::Method`]. The set of names is bounded by the declared associations.
+#[must_use]
+pub fn intern(name: &str) -> &'static str {
+    use std::collections::HashSet;
+    use std::sync::{Mutex, OnceLock};
+    static NAMES: OnceLock<Mutex<HashSet<&'static str>>> = OnceLock::new();
+    let mut names = match NAMES.get_or_init(Mutex::default).lock() {
+        Ok(g) => g,
+        Err(p) => p.into_inner(),
+    };
+    if let Some(known) = names.get(name) {
+        return known;
+    }
+    let leaked: &'static str = Box::leak(name.to_owned().into_boxed_str());
+    names.insert(leaked);
+    leaked
+}

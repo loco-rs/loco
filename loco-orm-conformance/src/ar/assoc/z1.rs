@@ -8,10 +8,10 @@ use loco_orm::prelude::*;
 
 /// `DATS::Car` (`car.rb`).
 #[model(table = "cars")]
-#[has_many(tires: Tire, foreign_key = car_id)]
-#[has_many(deprecated_tires: Tire, foreign_key = car_id, deprecated)]
-#[has_one(bulb: Bulb, foreign_key = car_id)]
-#[has_one(deprecated_bulb: Bulb, foreign_key = car_id, deprecated)]
+#[has_many(tires: Tire, foreign_key = car_id, dependent = delete)]
+#[has_many(deprecated_tires: Tire, foreign_key = car_id, dependent = delete, deprecated)]
+#[has_one(bulb: Bulb, foreign_key = car_id, dependent = delete)]
+#[has_one(deprecated_bulb: Bulb, foreign_key = car_id, dependent = delete, deprecated)]
 pub struct Car {
     pub id: Id<Car>,
     pub person_id: Option<i64>,
@@ -24,9 +24,9 @@ pub struct Car {
     pub custom_tires_count: Option<i32>,
     #[column(default)]
     pub lock_version: i32,
-    #[timestamp(none)]
+    #[timestamp(created)]
     pub created_at: NaiveDateTime,
-    #[timestamp(none)]
+    #[timestamp(updated)]
     pub updated_at: NaiveDateTime,
 }
 crate::ser_model!(Car);
@@ -41,8 +41,8 @@ crate::ser_model!(Tire);
 
 /// `DATS::Bulb` (`bulb.rb`): `belongs_to :car` and `:deprecated_car` (the same foreign key).
 #[model(table = "bulbs")]
-#[belongs_to(car: Car)]
-#[belongs_to(deprecated_car: Car, foreign_key = car_id, deprecated)]
+#[belongs_to(car: Car, touch)]
+#[belongs_to(deprecated_car: Car, foreign_key = car_id, touch, deprecated)]
 pub struct Bulb {
     #[column(name = "ID")]
     pub id: Id<Bulb>,

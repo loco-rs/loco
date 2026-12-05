@@ -20,6 +20,7 @@ mod associations__callbacks {}
 mod associations__cascaded_eager_loading;
 /// `associations/deprecation_test.rb`: 21 manifest rows, 0 `port`.
 mod associations__deprecation {}
+mod deprecated_z1;
 /// `associations/eager_test.rb`: 199 manifest rows, 132 `port`.
 mod associations__eager;
 /// `associations/eager_load_includes_full_sti_class_test.rb`: 8 manifest rows, 0 `port`.

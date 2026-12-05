@@ -305,8 +305,26 @@ pub fn uses_of<R: Relation>(_relation: R, context: crate::ast::UseContext) -> Ve
 }
 
 /// [`uses_of`] with the relation named by its type.
-pub(crate) fn uses_of_type<R: Relation>(context: crate::ast::UseContext) -> Vec<crate::ast::AssociationUse> {
+#[doc(hidden)]
+pub fn uses_of_type<R: Relation>(context: crate::ast::UseContext) -> Vec<crate::ast::AssociationUse> {
     let mut uses = Vec::new();
+    own_use::<R>(&mut uses, context);
+    uses.extend(R::nested_uses(None));
+    uses
+}
+
+/// [`uses_of`] for a hop of a `through` chain: what it reports carries the context of
+/// the outermost `through` association.
+#[doc(hidden)]
+#[must_use]
+pub fn uses_inside<R: Relation>(_relation: R, outer: crate::ast::UseContext) -> Vec<crate::ast::AssociationUse> {
+    let mut uses = Vec::new();
+    own_use::<R>(&mut uses, outer);
+    uses.extend(R::nested_uses(Some(outer)));
+    uses
+}
+
+fn own_use<R: Relation>(uses: &mut Vec<crate::ast::AssociationUse>, context: crate::ast::UseContext) {
     if R::DEPRECATED {
         uses.push(crate::ast::AssociationUse {
             model: <R::Source as Model>::NAME,
@@ -314,8 +332,6 @@ pub(crate) fn uses_of_type<R: Relation>(context: crate::ast::UseContext) -> Vec<
             context,
         });
     }
-    uses.extend(R::nested_uses());
-    uses
 }
 
 pub(crate) fn push_forward_joins<R: Relation>(ast: &mut SelectAst, left: bool) {
@@ -421,7 +437,7 @@ pub trait Relation: Copy + Send + Sync + 'static {
     const DEPRECATED: bool = false;
     /// The deprecated relations a `through` chain passes over (D131).
     #[doc(hidden)]
-    fn nested_uses() -> Vec<crate::ast::AssociationUse> {
+    fn nested_uses(_outer: Option<crate::ast::UseContext>) -> Vec<crate::ast::AssociationUse> {
         Vec::new()
     }
     /// `autosave` / `autosave = false` on the declaration (D114); `None` when not written.

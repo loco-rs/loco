@@ -1687,7 +1687,9 @@ impl<'a> Generator<'a> {
                     .clone()
                     .unwrap_or_else(|| format_ident!("{}_id", relation.name));
                 let target = &relation.target;
+                let (module, rname) = (&self.module, &relation.name);
                 quote! {
+                    db.__report(&#p::uses_of_type::<#module::#rname>(#p::UseContext::Touch))?;
                     #p::touch_parent::<#target, _>(
                         #p::KeyField::<<#target as #p::Keyed>::Key>::key_option(&self.#fk),
                         __old.and_then(|old| {
@@ -1737,6 +1739,7 @@ impl<'a> Generator<'a> {
                 if relation.kind == RelationKind::Habtm {
                     let (module, name) = (&self.module, &relation.name);
                     return Some(quote! {
+                        db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
                         #p::run_dependent_habtm::<#module::#name, E>(self, db).await?;
                     });
                 }
@@ -1751,9 +1754,11 @@ impl<'a> Generator<'a> {
                 let name = &relation.name;
                 Some(match &relation.through {
                     Some(through) => quote! {
+                        db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
                         #p::run_dependent_through::<#module::#name, #module::#through, E>(#p::Dependent::#variant, self, db).await?;
                     },
                     None => quote! {
+                        db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
                         #p::run_dependent::<#module::#name, E>(#p::Dependent::#variant, self, db).await?;
                     },
                 })
@@ -2294,22 +2299,27 @@ impl<'a> Generator<'a> {
                 };
                 nested = if relation.source_type.is_some() {
                     quote! {
-                        fn nested_uses() -> ::std::vec::Vec<#p::AssociationUse> {
-                            #p::uses_of(#through, #p::UseContext::Through {
+                        fn nested_uses(
+                            __outer: ::core::option::Option<#p::UseContext>,
+                        ) -> ::std::vec::Vec<#p::AssociationUse> {
+                            let __context = __outer.unwrap_or(#p::UseContext::Through {
                                 association: #relation_name,
                                 model: <#model as #p::Model>::NAME,
-                            })
+                            });
+                            #p::uses_inside(#through, __context)
                         }
                     }
                 } else {
                     quote! {
-                        fn nested_uses() -> ::std::vec::Vec<#p::AssociationUse> {
-                            let __context = #p::UseContext::Through {
+                        fn nested_uses(
+                            __outer: ::core::option::Option<#p::UseContext>,
+                        ) -> ::std::vec::Vec<#p::AssociationUse> {
+                            let __context = __outer.unwrap_or(#p::UseContext::Through {
                                 association: #relation_name,
                                 model: <#model as #p::Model>::NAME,
-                            };
-                            let mut __uses = #p::uses_of(#through, __context);
-                            __uses.extend(#p::uses_of(#via, __context));
+                            });
+                            let mut __uses = #p::uses_inside(#through, __context);
+                            __uses.extend(#p::uses_inside(#via, __context));
                             __uses
                         }
                     }
