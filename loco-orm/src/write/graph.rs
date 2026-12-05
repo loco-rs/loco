@@ -297,6 +297,10 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         E: Executor + Suits<MultiStatement>,
     {
         self.kids.__precheck()?;
+        if !self.skip && !self.kids.__reads() {
+            // Nothing to read: a failure is known before a transaction is opened.
+            self.validate().map_err(Error::Validation)?;
+        }
         match db.__pool() {
             Some(pool) => pool.transaction(async move |tx| self.checked(tx).await).await,
             None => self.checked(db).await,
@@ -446,6 +450,11 @@ pub trait Kids<M: Keyed + Writable>: Send {
     }
     #[doc(hidden)]
     fn __validate(&self, errors: &mut ValidationErrors, indexed: bool, seen: &mut Vec<(&'static str, usize)>);
+    /// Whether `__resolve` reads the database (then validation happens inside the transaction).
+    #[doc(hidden)]
+    fn __reads(&self) -> bool {
+        false
+    }
     /// Reads what the attached records need and files their failures, before the first write.
     #[doc(hidden)]
     fn __resolve<E: Executor>(
@@ -511,6 +520,9 @@ where
         self.1.__before(current, values, skip, db).await?;
         self.0.__before(current, values, skip, db).await
     }
+    fn __reads(&self) -> bool {
+        self.0.__reads() || self.1.__reads()
+    }
     fn __precheck(&self) -> Result<()> {
         self.1.__precheck()?;
         self.0.__precheck()
@@ -539,6 +551,11 @@ pub trait Kid<M: Keyed + Writable>: Send {
     }
     #[doc(hidden)]
     fn __validate(&self, errors: &mut ValidationErrors, indexed: bool, seen: &mut Vec<(&'static str, usize)>);
+    /// Whether `__resolve` reads the database (then validation happens inside the transaction).
+    #[doc(hidden)]
+    fn __reads(&self) -> bool {
+        false
+    }
     /// Reads what the attached records need and files their failures, before the first write.
     #[doc(hidden)]
     fn __resolve<E: Executor>(

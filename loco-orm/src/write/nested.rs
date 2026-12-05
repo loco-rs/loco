@@ -518,6 +518,10 @@ where
     R: NestedRel<Source = M>,
     R::Target: NestedModel,
 {
+    fn __reads(&self) -> bool {
+        true
+    }
+
     fn __precheck(&self) -> Result<()> {
         self.check_limit()
     }
