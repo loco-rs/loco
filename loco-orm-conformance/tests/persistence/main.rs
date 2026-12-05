@@ -12,7 +12,7 @@ mod custom_locking {}
 /// `defaults_test.rb`: 25 manifest rows, 2 `port`.
 mod defaults {}
 /// `dirty_test.rb`: 62 manifest rows, 4 `port`.
-mod dirty {}
+mod dirty;
 /// `dup_test.rb`: 19 manifest rows, 0 `port`.
 mod dup {}
 /// `insert_all_test.rb`: 93 manifest rows, 38 `port`.

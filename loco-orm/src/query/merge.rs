@@ -174,9 +174,13 @@ impl<M: Model, S, L> Query<M, S, L> {
         L: LoadJoin<L2>,
     {
         merge_ast(&mut self.ast, other.ast);
+        // Rails: the merged relation's `create_with` values win over the receiver's.
+        let mut create_with = self.create_with;
+        create_with.extend(other.create_with);
         Query {
             ast: self.ast,
             loads: self.loads.join(other.loads),
+            create_with,
             _marker: PhantomData,
         }
     }

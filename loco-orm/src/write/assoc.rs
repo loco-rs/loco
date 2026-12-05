@@ -227,7 +227,7 @@ where
     if skip_validation {
         changes = changes.skip_validation();
     }
-    changes.update_in(db).await
+    changes.update_in(db).await.map(|(record, _)| record)
 }
 
 /// The rows of `R` that `owner` reaches, restricted to `only` keys when given.

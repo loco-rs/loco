@@ -1468,8 +1468,8 @@ area = "associations"
 ruby = "test_tracking_change_from_one_persisted_record_to_another"
 class = "BelongsToAssociationsTest"
 kind = "test"
-status = "deferred(dirty-tracking)"
-decision = "D61"
+status = "port"
+decision = "D123"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1490,8 +1490,8 @@ area = "associations"
 ruby = "test_tracking_change_from_persisted_record_to_nil"
 class = "BelongsToAssociationsTest"
 kind = "test"
-status = "deferred(dirty-tracking)"
-decision = "D61"
+status = "port"
+decision = "D123"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1501,8 +1501,8 @@ area = "associations"
 ruby = "test_tracking_change_from_nil_to_persisted_record"
 class = "BelongsToAssociationsTest"
 kind = "test"
-status = "deferred(dirty-tracking)"
-decision = "D61"
+status = "port"
+decision = "D123"
 tags = ["was:na(R18)"]
 
 [[test]]

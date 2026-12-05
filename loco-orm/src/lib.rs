@@ -53,11 +53,12 @@ pub use insert_select::{InsertColumns, InsertSelect};
 pub use load::{has_inverse, inverse_of, Include, Relation, RelationInfo, RelationOps};
 pub use model::{Column, Draft, Hooks, Keyed, Model, Op, Record, Required, Writable};
 pub use query::{
-    exists, not_exists, select, Clause, Correlated, Grouped, InQuery, Locked, Page, Query, Select,
+    exists, not_exists, select, Clause, Correlated, Grouped, InQuery, Locked, Page, Query, ScopeForCreate, Select,
     Unscope,
 };
 pub use types::{Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid, Value};
 pub use upsert::{excluded, Bulk, Single, Upsert, UpsertOn};
+pub use write::dirty::{AttributeChange, ColumnRef, Saved};
 pub use write::{InsertMany, ManyRows, NewRow, OneRow};
 
 /// Everything application code normally needs.
@@ -110,7 +111,7 @@ pub mod __private {
     pub use crate::upsert::{Bulk, Single, Upsert};
     pub use crate::validate::{ValidationContext, CONTEXT};
     pub use crate::write::{
-        Assoc, Belongs, BelongsToOf, Built, Destroy, Graph, Has, IntoChild, Kid, Kids, Parent, Pending, HasManyOf, HasOneOf, Joined, Owns, PartialRow, remove_keyed_rows, remove_unkeyed_rows, retarget_keyed_row, retarget_unkeyed_row, ThroughJoin, ThroughManyOf, ThroughOneOf, count_parent, insert, insert_only, run_dependent, run_dependent_habtm, run_dependent_through, touch_parent, validate_new, validate_new_with, unique_taken, SKIP_VALIDATION, Changes, Dependent, InsertMany, ManyRows, NewRow, OneRow, Set, Loaded,
+        Assoc, Belongs, BelongsToOf, Built, Destroy, Graph, Has, IntoChild, Kid, Kids, Parent, Pending, HasManyOf, HasOneOf, Joined, Owns, PartialRow, remove_keyed_rows, remove_unkeyed_rows, retarget_keyed_row, retarget_unkeyed_row, ThroughJoin, ThroughManyOf, ThroughOneOf, count_parent, insert, insert_only, run_dependent, run_dependent_habtm, run_dependent_through, touch_parent, validate_new, validate_new_with, unique_taken, SKIP_VALIDATION, Changes, Dependent, InsertMany, ManyRows, NewRow, OneRow, Set, Loaded, insert_saved,
         Unset,
     };
     pub use std::future::Future;

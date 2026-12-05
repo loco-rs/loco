@@ -1644,8 +1644,8 @@ area = "associations"
 ruby = "test_creation_respects_hash_condition"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(create-with)"
-decision = "D61"
+status = "port"
+decision = "D123"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -2553,8 +2553,8 @@ area = "associations"
 ruby = "test_attributes_are_being_set_when_initialized_from_has_many_association_with_where_clause"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(create-with)"
-decision = "D61"
+status = "port"
+decision = "D123"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -2564,8 +2564,8 @@ area = "associations"
 ruby = "test_attributes_are_being_set_when_initialized_from_has_many_association_with_multiple_where_clauses"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(create-with)"
-decision = "D61"
+status = "port"
+decision = "D123"
 tags = ["was:na(R18)"]
 
 [[test]]

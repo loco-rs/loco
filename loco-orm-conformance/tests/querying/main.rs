@@ -71,6 +71,7 @@ mod relation__where_clause {}
 mod relation__with {}
 /// `relations_test.rb`: 310 manifest rows, 111 `port`.
 mod relations;
+mod relations_y1;
 /// `result_test.rb`: 15 manifest rows, 0 `port`.
 mod result {}
 /// `sanitize_test.rb`: 22 manifest rows, 1 `port`.

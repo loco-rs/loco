@@ -1,0 +1,234 @@
+//! Dirty tracking (SPEC §6.3.1): what a changeset would change, and what a save did change.
+//!
+//! A record is a value and never mutates, so "dirty" belongs to the changeset
+//! (`record.change().title("x")`), and "saved changes" to what `update_saved` returns.
+//! Columns are named by the typed column constant, never by a string: [`ColumnRef`]
+//! identifies one without exposing its name, and `AttributeChange::was(Post::title)` reads a value
+//! at its Rust type.
+
+use std::marker::PhantomData;
+use std::ops::Deref;
+
+use crate::model::{Column, Model};
+use crate::types::{Bind, SqlType};
+
+/// One column of model `M`, as a changeset or a save reports it. Compare it with a
+/// column constant through [`ColumnRef::is`].
+pub struct ColumnRef<M> {
+    name: &'static str,
+    _model: PhantomData<fn() -> M>,
+}
+
+impl<M> Clone for ColumnRef<M> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl<M> Copy for ColumnRef<M> {}
+impl<M> PartialEq for ColumnRef<M> {
+    fn eq(&self, other: &Self) -> bool {
+        self.name == other.name
+    }
+}
+impl<M> Eq for ColumnRef<M> {}
+impl<M> std::fmt::Debug for ColumnRef<M> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.name)
+    }
+}
+
+impl<M: Model> ColumnRef<M> {
+    pub(crate) const fn named(name: &'static str) -> Self {
+        Self {
+            name,
+            _model: PhantomData,
+        }
+    }
+
+    /// The column's name in the database, for reports and logs. A column is chosen with its
+    /// typed constant ([`is`](Self::is)), never with this text.
+    #[must_use]
+    pub const fn name(&self) -> &'static str {
+        self.name
+    }
+
+    /// Whether this is the column `C`.
+    #[must_use]
+    pub fn is<C: Column<Model = M>>(&self, _column: C) -> bool {
+        self.name == C::NAME
+    }
+}
+
+/// One column that differs: the value it held and the value it holds (or will hold).
+/// `now` is unknown (`None` from [`AttributeChange::now`] with `known() == false`) when the write
+/// sets an expression such as `col + 1`.
+pub struct AttributeChange<M> {
+    column: ColumnRef<M>,
+    was: Bind,
+    now: Option<Bind>,
+}
+
+impl<M> Clone for AttributeChange<M> {
+    fn clone(&self) -> Self {
+        Self {
+            column: self.column,
+            was: self.was.clone(),
+            now: self.now.clone(),
+        }
+    }
+}
+impl<M> std::fmt::Debug for AttributeChange<M> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{:?}: {:?} -> {:?}", self.column, self.was, self.now)
+    }
+}
+
+impl<M: Model> AttributeChange<M> {
+    pub(crate) const fn new(name: &'static str, was: Bind, now: Option<Bind>) -> Self {
+        Self {
+            column: ColumnRef::named(name),
+            was,
+            now,
+        }
+    }
+
+    /// The column.
+    #[must_use]
+    pub const fn column(&self) -> ColumnRef<M> {
+        self.column
+    }
+
+    /// Whether the new value is known (it is not when an expression sets it).
+    #[must_use]
+    pub const fn known(&self) -> bool {
+        self.now.is_some()
+    }
+
+    /// The value before, when this change is of column `C`; `None` for NULL or another column.
+    #[must_use]
+    pub fn was<C: Column<Model = M>>(&self, _column: C) -> Option<C::Type> {
+        (self.column.name == C::NAME)
+            .then(|| C::Type::from_bind(&self.was))
+            .flatten()
+    }
+
+    /// The value after, when this change is of column `C`; `None` for NULL, an expression
+    /// or another column.
+    #[must_use]
+    pub fn now<C: Column<Model = M>>(&self, _column: C) -> Option<C::Type> {
+        if self.column.name != C::NAME {
+            return None;
+        }
+        self.now.as_ref().and_then(C::Type::from_bind)
+    }
+}
+
+/// The changes a set of values makes against stored values: columns whose value differs.
+pub(crate) fn diff<M: Model>(
+    stored: &[Bind],
+    pairs: impl IntoIterator<Item = (&'static str, Option<Bind>)>,
+) -> Vec<AttributeChange<M>> {
+    let mut out: Vec<AttributeChange<M>> = Vec::new();
+    for (name, now) in pairs {
+        let Some(at) = M::COLUMNS.iter().position(|c| c.name == name) else {
+            continue;
+        };
+        let Some(was) = stored.get(at) else { continue };
+        let same = match (&now, was) {
+            (Some(Bind::Null(_)), Bind::Null(_)) => true,
+            (Some(now), was) => now == was,
+            (None, _) => false,
+        };
+        if !same {
+            out.retain(|c| c.column.name != name);
+            out.push(AttributeChange::new(name, was.clone(), now));
+        }
+    }
+    out
+}
+
+/// What a column of `changes` list holds, as the typed readers of a changeset and of a
+/// save share them.
+pub(crate) fn change_to<M: Model, C: Column<Model = M>>(
+    changes: &[AttributeChange<M>],
+) -> Option<(Option<C::Type>, Option<C::Type>)> {
+    changes.iter().find(|c| c.column.name == C::NAME).map(|c| {
+        (
+            C::Type::from_bind(&c.was),
+            c.now.as_ref().and_then(C::Type::from_bind),
+        )
+    })
+}
+
+/// A record just written by [`update_saved`](crate::write::Changes::update_saved), with
+/// what that write changed (Rails `saved_changes`). It dereferences to the record.
+pub struct Saved<M: Model> {
+    record: M,
+    changes: Vec<AttributeChange<M>>,
+}
+
+impl<M: Model> Saved<M> {
+    pub(crate) const fn new(record: M, changes: Vec<AttributeChange<M>>) -> Self {
+        Self { record, changes }
+    }
+
+    /// The record as stored.
+    #[must_use]
+    pub fn into_record(self) -> M {
+        self.record
+    }
+
+    /// Whether the write changed anything (Rails `saved_changes?`).
+    #[must_use]
+    pub fn has_saved_changes(&self) -> bool {
+        !self.changes.is_empty()
+    }
+
+    /// Every column the write changed, with its old and new value (Rails `saved_changes`).
+    #[must_use]
+    pub fn saved_changes(&self) -> &[AttributeChange<M>] {
+        &self.changes
+    }
+
+    /// Whether the write changed the column (Rails `saved_change_to_attribute?`).
+    #[must_use]
+    pub fn saved_change_to_attribute<C: Column<Model = M>>(&self, _column: C) -> bool {
+        self.changes.iter().any(|c| c.column.name == C::NAME)
+    }
+
+    /// The old and new value the write gave the column (Rails `saved_change_to_attribute`):
+    /// `None` when it did not change it.
+    #[must_use]
+    pub fn saved_change_to<C: Column<Model = M>>(
+        &self,
+        _column: C,
+    ) -> Option<(Option<C::Type>, Option<C::Type>)> {
+        change_to::<M, C>(&self.changes)
+    }
+
+    /// The value the column held before the write (Rails `attribute_before_last_save`).
+    /// A column the write left alone still holds it, so this is the current value then.
+    #[must_use]
+    pub fn attribute_before_last_save<C: Column<Model = M>>(&self, column: C) -> Option<C::Type> {
+        match change_to::<M, C>(&self.changes) {
+            Some((was, _)) => was,
+            None => attribute::<M, C>(&self.record, column),
+        }
+    }
+}
+
+impl<M: Model> Deref for Saved<M> {
+    type Target = M;
+    fn deref(&self) -> &M {
+        &self.record
+    }
+}
+
+/// The value a record holds in a column, at its Rust type; `None` for NULL.
+pub(crate) fn attribute<M: Model, C: Column<Model = M>>(record: &M, _column: C) -> Option<C::Type> {
+    let at = M::COLUMNS.iter().position(|c| c.name == C::NAME)?;
+    record
+        .__binds()
+        .get(at)
+        .and_then(C::Type::from_bind)
+}

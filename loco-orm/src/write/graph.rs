@@ -338,7 +338,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
                 if skip {
                     changes = changes.skip_validation();
                 }
-                changes.update_in(db).await?
+                changes.update_in(db).await?.0
             }
         };
         kids.__after(&record, skip, db).await?;

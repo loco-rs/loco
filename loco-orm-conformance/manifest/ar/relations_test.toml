@@ -1412,7 +1412,8 @@ area = "querying"
 ruby = "test_scoped_build"
 class = "RelationTest"
 kind = "def"
-status = "deferred(create-with)"
+status = "port"
+decision = "D123"
 tags = ["spec-gap:12.7"]
 
 [[test]]
@@ -1422,7 +1423,8 @@ area = "querying"
 ruby = "test_create"
 class = "RelationTest"
 kind = "def"
-status = "deferred(create-with)"
+status = "port"
+decision = "D123"
 tags = ["spec-gap:12.7"]
 
 [[test]]
@@ -1432,7 +1434,8 @@ area = "querying"
 ruby = "test_create_bang"
 class = "RelationTest"
 kind = "def"
-status = "deferred(create-with)"
+status = "port"
+decision = "D123"
 tags = ["spec-gap:12.7"]
 
 [[test]]
@@ -1472,7 +1475,8 @@ area = "querying"
 ruby = "test_create_with_array"
 class = "RelationTest"
 kind = "def"
-status = "deferred(create-with)"
+status = "port"
+decision = "D123"
 tags = ["spec-gap:12.7"]
 
 [[test]]
@@ -1491,7 +1495,8 @@ area = "querying"
 ruby = "test_create_bang_with_array"
 class = "RelationTest"
 kind = "def"
-status = "deferred(create-with)"
+status = "port"
+decision = "D123"
 tags = ["spec-gap:12.7"]
 
 [[test]]
@@ -1648,7 +1653,8 @@ area = "querying"
 ruby = "test_find_or_create_by_with_create_with"
 class = "RelationTest"
 kind = "def"
-status = "deferred(create-with)"
+status = "port"
+decision = "D123"
 tags = ["spec-gap:12.7"]
 
 [[test]]
@@ -1834,7 +1840,8 @@ area = "querying"
 ruby = "test_explicit_create_with"
 class = "RelationTest"
 kind = "def"
-status = "deferred(create-with)"
+status = "port"
+decision = "D123"
 tags = ["spec-gap:12.7"]
 
 [[test]]

@@ -2923,6 +2923,16 @@ impl<'a> Generator<'a> {
                     #p::insert::<#model, E>(self.values, db).await
                 }
 
+                /// Like `create`, and the result also holds what the insert changed
+                /// (`saved_changes` after `create`).
+                pub async fn create_saved<E>(self, db: &E) -> #p::Result<::loco_orm::Saved<#model>>
+                where
+                    #(#bounds,)*
+                    E: #p::Executor + #p::Suits<<#model as #p::Model>::Write>,
+                {
+                    #p::insert_saved::<#model, E>(self.values, db).await
+                }
+
                 /// Whether the row passes the model's `#[validate]` rules, without
                 /// writing (Rails `valid?` on a new record).
                 pub fn validate(&self) -> ::core::result::Result<(), ::loco_orm::error::ValidationErrors> {
@@ -3094,6 +3104,74 @@ impl<'a> Generator<'a> {
                         E: #p::Executor + #p::Suits<<#model as #p::Model>::Write>,
                     {
                         self.0.update(db).await
+                    }
+
+                    /// Like `update`, and the result also holds what the write changed
+                    /// (`saved_changes`).
+                    pub async fn update_saved<E>(self, db: &E) -> #p::Result<::loco_orm::Saved<#model>>
+                    where
+                        E: #p::Executor + #p::Suits<<#model as #p::Model>::Write>,
+                    {
+                        self.0.update_saved(db).await
+                    }
+
+                    /// The columns this changeset would change (`changed`).
+                    pub fn changed(&self) -> ::std::vec::Vec<::loco_orm::ColumnRef<#model>> {
+                        self.0.changed()
+                    }
+
+                    /// Whether it would change anything (`changed?`).
+                    pub fn is_changed(&self) -> bool {
+                        self.0.is_changed()
+                    }
+
+                    /// Every change with the stored value and the one to write (`changes`).
+                    pub fn changes(&self) -> ::std::vec::Vec<::loco_orm::AttributeChange<#model>> {
+                        self.0.changes()
+                    }
+
+                    /// Whether it changes the column (`will_save_change_to_attribute?`).
+                    pub fn will_save_change_to<C: #p::Column<Model = #model>>(&self, column: C) -> bool {
+                        self.0.will_save_change_to(column)
+                    }
+
+                    /// The stored value and the one to write for a changed column.
+                    pub fn attribute_change<C: #p::Column<Model = #model>>(
+                        &self,
+                        column: C,
+                    ) -> ::core::option::Option<(
+                        ::core::option::Option<C::Type>,
+                        ::core::option::Option<C::Type>,
+                    )> {
+                        self.0.attribute_change(column)
+                    }
+
+                    /// The value the record holds now (`attribute_was`).
+                    pub fn attribute_was<C: #p::Column<Model = #model>>(
+                        &self,
+                        column: C,
+                    ) -> ::core::option::Option<C::Type> {
+                        self.0.attribute_was(column)
+                    }
+
+                    /// The value the column holds once written (the one set, else stored).
+                    pub fn attribute<C: #p::Column<Model = #model>>(
+                        &self,
+                        column: C,
+                    ) -> ::core::option::Option<C::Type> {
+                        self.0.attribute(column)
+                    }
+
+                    /// Drop the pending change of a column (`restore_attribute!`).
+                    #[must_use]
+                    pub fn restore<C: #p::Column<Model = #model>>(self, column: C) -> Self {
+                        Self(self.0.restore(column))
+                    }
+
+                    /// Drop every pending change (`restore_attributes`).
+                    #[must_use]
+                    pub fn restore_all(self) -> Self {
+                        Self(self.0.restore_all())
                     }
 
                     /// Skip the `#[validate]` rules for this update (`save(validate: false)`).
