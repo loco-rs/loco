@@ -9,7 +9,7 @@ mod common;
 
 /// `associations_test.rb`: 136 manifest rows, 32 `port`.
 mod associations {}
-/// `associations/belongs_to_associations_test.rb`: 177 manifest rows, 72 `port`.
+/// `associations/belongs_to_associations_test.rb`: 177 manifest rows, 73 `port`.
 mod associations__belongs_to_associations;
 /// `associations/bidirectional_destroy_dependencies_test.rb`: 3 manifest rows, 2 `port`.
 mod associations__bidirectional_destroy_dependencies {}
@@ -45,8 +45,8 @@ mod associations__has_one_through_associations;
 mod associations__has_one_through_disable_joins_associations {}
 /// `associations/inner_join_association_test.rb`: 31 manifest rows, 15 `port`.
 mod associations__inner_join_association {}
-/// `associations/inverse_associations_test.rb`: 93 manifest rows, 4 `port`.
-mod associations__inverse_associations {}
+/// `associations/inverse_associations_test.rb`: 93 manifest rows, 35 `port`.
+mod associations__inverse_associations;
 /// `associations/join_model_test.rb`: 102 manifest rows, 57 `port`.
 mod associations__join_model {}
 /// `associations/left_outer_join_association_test.rb`: 19 manifest rows, 9 `port`.

@@ -396,8 +396,8 @@ area = "associations"
 ruby = "test_clearing_an_association_clears_the_associations_inverse"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]

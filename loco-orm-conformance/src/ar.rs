@@ -367,6 +367,8 @@ pub mod assoc {
     pub mod f3;
     pub mod p1;
     pub mod h1;
+    /// Unit I1: the `inverse_of` models (`src/ar/assoc/i1.rs`).
+    pub mod i1;
 
     /// `Company` with the associations of `Firm` / `DependentFirm` (`company.rb`).
     ///

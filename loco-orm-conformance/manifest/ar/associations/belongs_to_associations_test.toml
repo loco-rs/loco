@@ -342,8 +342,8 @@ area = "associations"
 ruby = "test_belongs_to_with_inverse_association_for_composite_primary_key"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "port"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -1114,8 +1114,8 @@ area = "associations"
 ruby = "test_assigning_nil_on_an_association_clears_the_associations_inverse"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -1125,8 +1125,8 @@ area = "associations"
 ruby = "test_clearing_an_association_clears_the_associations_inverse"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "na(R17)"
+decision = "D110"
 tags = ["was:na(R01)"]
 
 [[test]]

@@ -29,6 +29,24 @@ pub trait Cardinality: Send + Sync + 'static {
         items: Vec<T>,
         model: &'static str,
     ) -> Result<Self::Wrap<T>>;
+    /// The wrapped form of exactly one item.
+    #[doc(hidden)]
+    fn single<T: Clone + Debug + Send + Sync + 'static>(item: T) -> Self::Wrap<T>;
+    /// The load set `N` of an `I` row's own relations, with the slot of the inverse `I`
+    /// in front when `I` reaches one row: the inverse of a `has_many` is a `belongs_to`
+    /// and is shared; a `has_many` inverse is not (Rails' `has_many_inversing`, D110).
+    #[doc(hidden)]
+    type Seed<I: Relation<Card = Self>, N: LoadSet<I::Source>>: LoadSet<I::Source>
+    where
+        Self: Sized;
+    /// The values of [`Cardinality::Seed`]: `owner` goes in the inverse slot.
+    #[doc(hidden)]
+    fn seed<I: Relation<Card = Self>, N: LoadSet<I::Source>>(
+        owner: &I::Target,
+        nested: N::Values,
+    ) -> <Self::Seed<I, N> as LoadSet<I::Source>>::Values
+    where
+        Self: Sized;
 }
 
 /// Exactly one row (`belongs_to` over a NOT NULL key).
@@ -46,6 +64,16 @@ pub struct Many;
 
 impl Cardinality for One {
     type Wrap<T: Clone + Debug + Send + Sync + 'static> = T;
+    fn single<T: Clone + Debug + Send + Sync + 'static>(item: T) -> T {
+        item
+    }
+    type Seed<I: Relation<Card = Self>, N: LoadSet<I::Source>> = (Seeded<I>, N);
+    fn seed<I: Relation<Card = Self>, N: LoadSet<I::Source>>(
+        owner: &I::Target,
+        nested: N::Values,
+    ) -> (I::Target, N::Values) {
+        (owner.clone(), nested)
+    }
     fn collect<T: Clone + Debug + Send + Sync>(items: Vec<T>, model: &'static str) -> Result<T> {
         items.into_iter().next().ok_or(Error::NotFound { model })
     }
@@ -53,6 +81,16 @@ impl Cardinality for One {
 
 impl Cardinality for OptionalOne {
     type Wrap<T: Clone + Debug + Send + Sync + 'static> = Option<T>;
+    fn single<T: Clone + Debug + Send + Sync + 'static>(item: T) -> Option<T> {
+        Some(item)
+    }
+    type Seed<I: Relation<Card = Self>, N: LoadSet<I::Source>> = (Seeded<I>, N);
+    fn seed<I: Relation<Card = Self>, N: LoadSet<I::Source>>(
+        owner: &I::Target,
+        nested: N::Values,
+    ) -> (Option<I::Target>, N::Values) {
+        (Some(owner.clone()), nested)
+    }
     fn collect<T: Clone + Debug + Send + Sync>(
         items: Vec<T>,
         _model: &'static str,
@@ -63,6 +101,16 @@ impl Cardinality for OptionalOne {
 
 impl Cardinality for Many {
     type Wrap<T: Clone + Debug + Send + Sync + 'static> = Vec<T>;
+    fn single<T: Clone + Debug + Send + Sync + 'static>(item: T) -> Vec<T> {
+        vec![item]
+    }
+    type Seed<I: Relation<Card = Self>, N: LoadSet<I::Source>> = N;
+    fn seed<I: Relation<Card = Self>, N: LoadSet<I::Source>>(
+        _owner: &I::Target,
+        nested: N::Values,
+    ) -> N::Values {
+        nested
+    }
     fn collect<T: Clone + Debug + Send + Sync>(
         items: Vec<T>,
         _model: &'static str,
@@ -285,6 +333,12 @@ pub trait Relation: Copy + Send + Sync + 'static {
     type Key: SqlType + Eq + Hash;
     /// The relation's name.
     const NAME: &'static str;
+    /// `belongs_to`, `has_one`, `has_many` or `has_and_belongs_to_many`.
+    #[doc(hidden)]
+    const KIND: &'static str;
+    /// What `inverse_of = ..` declared: [`NoInverse`] or [`InverseOf`] (D110).
+    #[doc(hidden)]
+    type Inv: Inverse<Self>;
     /// The links from the source table to the target table: one for a plain relation,
     /// one per join of a `through` chain, in order (SPEC §5.1).
     #[doc(hidden)]
@@ -292,6 +346,133 @@ pub trait Relation: Copy + Send + Sync + 'static {
     /// The source's value of the first link's column.
     #[doc(hidden)]
     fn source_key(source: &Self::Source) -> Option<Self::Key>;
+}
+
+/// The other side of a relation, as `inverse_of = other` declared it (D110). The loaders
+/// use it to fill the `other` slot of each loaded row with the row it was loaded through,
+/// without a statement.
+#[doc(hidden)]
+pub trait Inverse<R: Relation>: Send + Sync + 'static {
+    /// `N` with the inverse slot added in front when the inverse reaches one row.
+    type Set<N: LoadSet<R::Target>>: LoadSet<R::Target>;
+    /// The values of [`Inverse::Set`] for a row loaded through `owner`.
+    fn values<N: LoadSet<R::Target>>(
+        owner: &R::Source,
+        nested: N::Values,
+    ) -> <Self::Set<N> as LoadSet<R::Target>>::Values;
+    /// The inverse relation, when one was declared.
+    fn info() -> Option<RelationInfo>;
+}
+
+/// No `inverse_of`.
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug)]
+pub struct NoInverse;
+
+impl<R: Relation> Inverse<R> for NoInverse {
+    type Set<N: LoadSet<R::Target>> = N;
+    fn values<N: LoadSet<R::Target>>(_owner: &R::Source, nested: N::Values) -> N::Values {
+        nested
+    }
+    fn info() -> Option<RelationInfo> {
+        None
+    }
+}
+
+/// `inverse_of = I`: `I` is a relation from the target back to the source.
+#[doc(hidden)]
+pub struct InverseOf<I>(PhantomData<fn() -> I>);
+
+impl<R, I> Inverse<R> for InverseOf<I>
+where
+    R: Relation,
+    I: Relation<Source = R::Target, Target = R::Source>,
+{
+    type Set<N: LoadSet<R::Target>> = <I::Card as Cardinality>::Seed<I, N>;
+    fn values<N: LoadSet<R::Target>>(
+        owner: &R::Source,
+        nested: N::Values,
+    ) -> <Self::Set<N> as LoadSet<R::Target>>::Values {
+        <I::Card as Cardinality>::seed::<I, N>(owner, nested)
+    }
+    fn info() -> Option<RelationInfo> {
+        Some(RelationInfo::of::<I>())
+    }
+}
+
+/// The slot of a loaded row that holds the row it was loaded through (the inverse of the
+/// relation it was loaded by). It is filled by the loader; nothing builds it by hand.
+#[doc(hidden)]
+pub struct Seeded<I>(PhantomData<fn() -> I>);
+
+impl<I: Relation> Load<I::Source> for Seeded<I> {
+    type Value = <I::Card as Cardinality>::Wrap<I::Target>;
+    fn load<E: Executor>(
+        &self,
+        _parents: &[I::Source],
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self::Value>>> + Send {
+        let dialect = db.dialect();
+        async move {
+            Err(Error::Unsupported {
+                feature: "an inverse slot is filled by the relation that loads it",
+                dialect,
+            })
+        }
+    }
+}
+
+/// What `R::Target` rows reached through `R` carry: their own loads `N`, and the row they
+/// came from when `R` declares an `inverse_of` that reaches one row.
+#[doc(hidden)]
+pub type Reached<R, N> = <<<R as Relation>::Inv as Inverse<R>>::Set<N> as LoadSet<
+    <R as Relation>::Target,
+>>::Output;
+
+/// A relation as the introspection functions describe it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RelationInfo {
+    /// `belongs_to`, `has_one`, `has_many` or `has_and_belongs_to_many`.
+    pub kind: &'static str,
+    /// The relation's name.
+    pub name: &'static str,
+    /// The model the relation is declared on.
+    pub model: &'static str,
+}
+
+impl RelationInfo {
+    fn of<R: Relation>() -> Self {
+        Self {
+            kind: R::KIND,
+            name: R::NAME,
+            model: <R::Source as Model>::NAME,
+        }
+    }
+
+    /// The description of `relation` itself.
+    #[must_use]
+    pub fn describe<R: Relation>(_relation: R) -> Self {
+        Self::of::<R>()
+    }
+}
+
+/// Whether the relation was declared with `inverse_of` (Rails `reflection.has_inverse?`).
+pub fn has_inverse<R: Relation>(_relation: R) -> bool {
+    <R::Inv as Inverse<R>>::info().is_some()
+}
+
+/// The declared inverse of a relation (Rails `reflection.inverse_of`), or `None`.
+pub fn inverse_of<R: Relation>(_relation: R) -> Option<RelationInfo> {
+    <R::Inv as Inverse<R>>::info()
+}
+
+/// Compile-time check behind `inverse_of = other`: `I` goes from the target back to the source.
+#[doc(hidden)]
+pub fn check_inverse<R, I>()
+where
+    R: Relation,
+    I: Relation<Source = R::Target, Target = R::Source>,
+{
 }
 
 /// One thing loaded next to a list of `M` rows.
@@ -424,7 +605,7 @@ where
     R: Relation,
     N: LoadSet<R::Target>,
 {
-    type Value = <R::Card as Cardinality>::Wrap<N::Output>;
+    type Value = <R::Card as Cardinality>::Wrap<Reached<R, N>>;
 
     fn load<E: Executor>(
         &self,
@@ -477,16 +658,30 @@ where
             };
             let (targets, owners): (Vec<R::Target>, Vec<Option<R::Key>>) = rows.into_iter().unzip();
             let values = self.nested.load(&targets, db).await?;
-            let mut groups: HashMap<R::Key, Vec<N::Output>> = HashMap::new();
+            let mut groups: HashMap<R::Key, Vec<(R::Target, N::Values)>> = HashMap::new();
             for ((target, value), owner) in targets.into_iter().zip(values).zip(owners) {
                 if let Some(key) = owner {
-                    groups.entry(key).or_default().push(N::wrap(target, value));
+                    groups.entry(key).or_default().push((target, value));
                 }
             }
             let mut out = Vec::with_capacity(keys.len());
-            for key in &keys {
-                let items = match key {
-                    Some(key) => groups.get(key).cloned().unwrap_or_default(),
+            for (parent, key) in parents.iter().zip(&keys) {
+                // Each parent's rows carry a copy of that parent in the inverse slot
+                // (`inverse_of`), so reading it back needs no statement.
+                let items: Vec<Reached<R, N>> = match key {
+                    Some(key) => groups
+                        .get(key)
+                        .map(|rows| {
+                            rows.iter()
+                                .map(|(target, nested)| {
+                                    <<R::Inv as Inverse<R>>::Set<N> as LoadSet<R::Target>>::wrap(
+                                        target.clone(),
+                                        <R::Inv as Inverse<R>>::values::<N>(parent, nested.clone()),
+                                    )
+                                })
+                                .collect()
+                        })
+                        .unwrap_or_default(),
                     None => Vec::new(),
                 };
                 out.push(<R::Card as Cardinality>::collect(

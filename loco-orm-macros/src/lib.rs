@@ -56,6 +56,29 @@ mod migration_list;
 // ---------------------------------------------------------------------------
 // names
 
+/// The module `#[model]` generates for a model written as a path: `crate::post::Post`
+/// gives `crate::post::post`, `Post` gives `post`.
+fn module_of(model: &Type) -> Option<Tokens> {
+    let Type::Path(path) = model else {
+        return None;
+    };
+    let mut path = path.path.clone();
+    let last = path.segments.last_mut()?;
+    last.ident = format_ident!("{}", snake_case(&last.ident.unraw().to_string()));
+    last.arguments = syn::PathArguments::None;
+    // The model's own module has the relations as items, so a bare `profile` there would
+    // be the relation `post::profile`: reach the target module from the parent scope.
+    let rooted = path.leading_colon.is_some()
+        || path.segments.first().is_some_and(|first| {
+            matches!(first.ident.to_string().as_str(), "crate" | "super" | "self")
+        });
+    Some(if rooted {
+        quote!(#path)
+    } else {
+        quote!(super::#path)
+    })
+}
+
 fn snake_case(name: &str) -> String {
     let mut out = String::new();
     for (i, ch) in name.chars().enumerate() {
@@ -337,6 +360,8 @@ struct RelationDecl {
     source_type: Option<Type>,
     /// `as = field`: the target's `#[morph_to]` field that points back here (§5.5).
     morph_as: Option<Ident>,
+    /// `inverse_of = relation`: the target's relation that points back here (D110).
+    inverse_of: Option<Ident>,
     /// `dependent = delete | delete_all | nullify | restrict` (§6.6).
     dependent: Option<Ident>,
     /// `counter_cache = field`: the parent's count column (§6.6).
@@ -411,6 +436,7 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
         source: None,
         source_type: None,
         morph_as: None,
+        inverse_of: None,
         dependent: None,
         counter_cache: None,
         scope: None,
@@ -477,12 +503,7 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                 decl.counter_cache = Some(option_ident(&key, value)?);
             }
             "inverse_of" | "inverse" => {
-                return Err(Error::new(
-                    key.span(),
-                    "`inverse_of` has no counterpart: it saves the query a lazy `child.parent` \
-                     would send and shares one in-memory parent, and loco-orm has neither. \
-                     Load the other side with `.with(..)`; it is one statement for all rows",
-                ));
+                decl.inverse_of = Some(option_ident(&key, value)?);
             }
             "polymorphic" => {
                 return Err(Error::new(
@@ -2152,6 +2173,33 @@ impl<'a> Generator<'a> {
                 },
                 None => hops,
             };
+            let kind_name = match (relation.kind, relation.through.is_some()) {
+                (RelationKind::BelongsTo, _) => "belongs_to",
+                (RelationKind::HasOne, _) => "has_one",
+                (RelationKind::HasMany, _) => "has_many",
+                (RelationKind::Habtm, _) => "has_and_belongs_to_many",
+            };
+            let inv = if let Some(inverse) = &relation.inverse_of {
+                if relation.through.is_some() || relation.morph_as.is_some() {
+                    return Err(Error::new(
+                        inverse.span(),
+                        "`inverse_of` does not combine with `through` or `as`: a through or \
+                         polymorphic relation has no single row to hand back (D110)",
+                    ));
+                }
+                let Some(target_module) = module_of(target) else {
+                    return Err(Error::new(
+                        inverse.span(),
+                        "`inverse_of` needs the target written as a plain model path",
+                    ));
+                };
+                checks.push(quote! {
+                    #p::check_inverse::<#name, #target_module::#inverse>();
+                });
+                quote!(#p::InverseOf<#target_module::#inverse>)
+            } else {
+                quote!(#p::NoInverse)
+            };
             items.push(quote! {
                 #[derive(Clone, Copy, Debug)]
                 pub struct #name;
@@ -2160,7 +2208,9 @@ impl<'a> Generator<'a> {
                     type Target = #target;
                     type Card = #card;
                     type Key = #key;
+                    type Inv = #inv;
                     const NAME: &'static str = #relation_name;
+                    const KIND: &'static str = #kind_name;
                     fn hops() -> ::std::vec::Vec<#p::Hop> {
                         #hops
                     }
@@ -2173,9 +2223,15 @@ impl<'a> Generator<'a> {
                 name,
                 quote!(#p::Include<#name, N>),
                 quote!(N: #p::LoadSet<#target>, T: #p::LoadSet<#model>),
-                card,
-                quote!(N::Output),
+                card.clone(),
+                quote!(#p::Reached<#name, N>),
             ));
+            if matches!(relation.kind, RelationKind::BelongsTo | RelationKind::HasOne)
+                && relation.through.is_none()
+            {
+                // The slot an `inverse_of` on the other side fills.
+                items.push(self.seeded_trait(name, target, &card));
+            }
         }
 
         Ok(quote! {
@@ -2203,6 +2259,26 @@ impl<'a> Generator<'a> {
                 }
             }
         })
+    }
+
+    /// The accessor for a relation that was filled from the other side (`inverse_of`).
+    fn seeded_trait(&self, name: &Ident, target: &Type, card: &Tokens) -> Tokens {
+        let p = quote!(::loco_orm::__private);
+        let has = format_ident!("__has_{}", name.unraw());
+        let model = self.model;
+        quote! {
+            impl<T> #has<#p::Here> for (#p::Seeded<#name>, T)
+            where
+                T: #p::LoadSet<#model>,
+            {
+                type Item = #target;
+                fn __get(
+                    __values: &<Self as #p::LoadSet<#model>>::Values,
+                ) -> &<#card as #p::Cardinality>::Wrap<Self::Item> {
+                    &__values.0
+                }
+            }
+        }
     }
 
     /// The trait behind one loaded-relation accessor: implemented for load lists that

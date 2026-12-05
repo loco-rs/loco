@@ -39,7 +39,8 @@ area = "associations"
 ruby = "test_should_work_inverse_of_with_eager_load"
 class = "EagerAssociationTest"
 kind = "def"
-status = "deferred(inverse-of)"
+status = "na(R17)"
+decision = "D110"
 tags = ["t1e:was:port"]
 
 [[test]]

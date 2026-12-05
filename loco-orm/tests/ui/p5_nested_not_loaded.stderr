@@ -5,11 +5,14 @@ error[E0277]: relation `comment::post` is not loaded; add `.with(Comment::post)`
   |                             ^^^^ `post` was not asked for with `.with(..)`
   |
   = help: the trait `__has_post<loco_orm::load::There<_>>` is not implemented for `(Include<comment::author>, ())`
-help: the trait `__has_post<loco_orm::load::Here>` is implemented for `(Include<comment::post, N>, T)`
+help: the following other types implement trait `__has_post<I>`
  --> tests/ui/support/models.rs
   |
   | #[model]
   | ^^^^^^^^
+  | |
+  | `(Include<comment::post, N>, T)`
+  | `(loco_orm::load::Seeded<comment::post>, T)`
 note: required by a bound in `LoadedComment::<L>::post`
  --> tests/ui/support/models.rs
   |

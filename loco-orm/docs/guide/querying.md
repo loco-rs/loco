@@ -2162,3 +2162,34 @@ let ledgers = Ledger::query().all(tx).await?;
 # let _ = (quiet, keys, ledgers);
 # Ok(()) }
 ```
+
+## 48. Reading the other side without a query: inverse_of
+
+`inverse_of = relation` names the relation on the other model that points back. Rows loaded
+through the relation then carry the row they came from, and `comment.post()` reads it from
+memory: no statement is sent for it.
+
+```rust
+# use loco_orm::prelude::*;
+# #[model(table = "g48_posts")]
+# #[has_many(comments: Comment, inverse_of = post)]
+# pub struct Post { pub id: Id<Post>, pub title: String }
+# #[model(table = "g48_comments")]
+# #[belongs_to(post: Post, inverse_of = comments)]
+# pub struct Comment { pub id: Id<Comment>, pub post_id: Id<Post>, pub body: String }
+# async fn guide_inverse_of(db: &Db) -> Result<()> {
+let posts = Post::query().with(Post::comments).all(db).await?;
+for post in &posts {
+    for comment in post.comments() {
+        // The same title, and no third statement.
+        assert_eq!(comment.post().title, post.title);
+    }
+}
+# Ok(()) }
+```
+
+Only an inverse that reaches one row is filled: a `belongs_to` or `has_one` read back from a
+`has_many` or `has_one`. The other way round (`comment.post()` then `post.comments()`) is
+declared and introspectable (`has_inverse(Comment::post)`) but not filled, as in Rails
+without `has_many_inversing`. The slot and a `.with(..)` of the same relation on one query
+are ambiguous; ask for one of them.

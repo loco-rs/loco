@@ -1,0 +1,13 @@
+error[E0425]: cannot find type `fac` in module `super::human`
+  --> tests/ui/associations__inverse_associations__test_trying_to_use_inverses_that_dont_exist_should_have_suggestions_for_fix_2.rs:14:41
+   |
+ 7 | #[model(table = "humans")]
+   | -------------------------- similarly named struct `face` defined here
+...
+14 | #[belongs_to(human: Human, inverse_of = fac)]
+   |                                         ^^^
+   |
+help: a struct with a similar name exists
+   |
+14 | #[belongs_to(human: Human, inverse_of = face)]
+   |                                            +

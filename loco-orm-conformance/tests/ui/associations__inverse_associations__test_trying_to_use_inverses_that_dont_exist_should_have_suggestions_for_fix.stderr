@@ -1,0 +1,13 @@
+error[E0425]: cannot find type `humn` in module `super::face`
+  --> tests/ui/associations__inverse_associations__test_trying_to_use_inverses_that_dont_exist_should_have_suggestions_for_fix.rs:8:60
+   |
+ 8 | #[has_one(face: Face, foreign_key = human_id, inverse_of = humn)]
+   |                                                            ^^^^
+...
+13 | #[model(table = "faces")]
+   | ------------------------- similarly named struct `human` defined here
+   |
+help: a struct with a similar name exists
+   |
+ 8 | #[has_one(face: Face, foreign_key = human_id, inverse_of = human)]
+   |                                                               +
