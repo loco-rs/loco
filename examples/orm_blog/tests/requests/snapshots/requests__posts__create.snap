@@ -1,0 +1,31 @@
+---
+source: tests/requests/posts.rs
+expression: body.clone()
+---
+{
+  "author": {
+    "id": "[id]",
+    "name": "Ada"
+  },
+  "comments_count": 0,
+  "created_at": "[ts]",
+  "id": "[id]",
+  "published_at": "[ts]",
+  "reading_minutes": null,
+  "slug": "hello-world",
+  "status": "draft",
+  "tags": [
+    {
+      "id": "[id]",
+      "name": "Rust",
+      "slug": "rust"
+    },
+    {
+      "id": "[id]",
+      "name": "orm",
+      "slug": "orm"
+    }
+  ],
+  "title": "Hello, World!",
+  "updated_at": "[ts]"
+}
