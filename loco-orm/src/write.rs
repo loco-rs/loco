@@ -1464,6 +1464,23 @@ impl<M: Writable> Changes<M, ManyRows> {
     where
         E: Executor + Suits<M::Write>,
     {
+        self.update_all_at(None, false, db).await
+    }
+
+    /// `touch_all` (Rails `Relation#touch_all`): set the timestamp columns of every matching
+    /// row, to `time` or the clock, in one `UPDATE … WHERE`. Returns the number of rows
+    /// written; a model with no `updated_at` writes nothing.
+    pub async fn touch_all<E>(self, time: Option<Timestamp>, db: &E) -> Result<u64>
+    where
+        E: Executor + Suits<M::Write>,
+    {
+        self.update_all_at(time, true, db).await
+    }
+
+    async fn update_all_at<E>(self, time: Option<Timestamp>, touch_only: bool, db: &E) -> Result<u64>
+    where
+        E: Executor + Suits<M::Write>,
+    {
         let Self {
             mut sets,
             target,
@@ -1478,7 +1495,7 @@ impl<M: Writable> Changes<M, ManyRows> {
         };
         let never = query.filter.as_ref().and_then(Node::truth) == Some(false);
         let filter = bulk_filter::<M>(*query, "update_all", db.dialect())?;
-        if sets.is_empty() || never {
+        if (sets.is_empty() && !touch_only) || never {
             return Ok(0);
         }
         if !no_touch {
@@ -1486,10 +1503,13 @@ impl<M: Writable> Changes<M, ManyRows> {
                 if !sets.iter().any(|(name, _)| *name == updated_at) {
                     sets.push((
                         updated_at,
-                        Node::Bind(stamp_bind::<M>(updated_at, db.now())),
+                        Node::Bind(stamp_bind::<M>(updated_at, time.unwrap_or_else(|| db.now()))),
                     ));
                 }
             }
+        }
+        if sets.is_empty() {
+            return Ok(0);
         }
         if bump_lock
             && let Some(column) = M::LOCK_VERSION

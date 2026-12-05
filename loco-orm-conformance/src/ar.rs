@@ -386,6 +386,8 @@ pub mod assoc {
     pub mod j1;
     /// Unit T2: the single-table-inheritance models (`src/ar/assoc/t2.rs`).
     pub mod t2;
+    /// Unit L1: the batches, async-load and strict-loading models (`src/ar/assoc/l1.rs`).
+    pub mod l1;
 
     /// `Company` with the associations of `Firm` / `DependentFirm` (`company.rb`).
     ///

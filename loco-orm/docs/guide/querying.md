@@ -2556,3 +2556,36 @@ let cat: Cat = rex.becomes_as()?;                            // kind = 'Cat' (be
 A discriminator the family does not know is `Error::Decode`, not a panic; `Dog::query()` never
 selects it. The tested version is `guide_sti` in `loco-orm/tests/t2_features.rs`.
 
+
+## 65. Batches as relations, and queries that load in the background
+
+`in_batches(of)` walks a query in key order and hands each batch over as a *relation*, so a
+bulk write runs once per batch without loading the rows. `load_async` starts a query and
+returns a handle that is read later. Neither has an ambient connection: the executor is always
+an argument.
+
+```rust,ignore
+// One DELETE per batch; an unconstrained query batches by range (`id > 2 AND id <= 4`),
+// a constrained one by `id IN (..)`.
+let deleted = Post::filter(Post::id.gt(Id::new(2))).in_batches(1000).delete_all(db).await?;
+let written = Post::query().in_batches(1000).update_all(db, |c| c.title("archived")).await?;
+
+// Each batch is a `Batch`: its relation is a query, `load(true)` carries the rows too.
+Post::query().in_batches(2).order(BatchOrder::Desc).start(4).finish(2).load(true)
+    .each(db, async |batch| { let rows = batch.rows(); Ok(()) }).await?;
+
+// Rows already in memory are sliced with no statement (Rails: a loaded relation).
+let slices = loco_orm::loaded_batches(rows, 2, None, None, BatchOrder::Desc);
+
+// Two queries in flight together, read together; `scheduled?` is `is_scheduled()`.
+let mut posts = Post::filter(Post::author_id.eq(1)).load_async(db);
+let mut count = Post::query().count_async(db);
+let (rows, count) = tokio::join!(posts.get(), count.get());
+```
+
+On a pool that can run statements concurrently `load_async` spawns the query at once. A
+transaction holds its one connection, so there the query runs when the handle is first read;
+`load_now(db)` loads at the call, which is Rails' null executor. Strict loading needs no
+option: an association can only be read through `with(..)`, and reading one that was not asked
+for does not compile. The tested versions are `guide_in_batches` and `guide_load_async` in
+`loco-orm/tests/l1_features.rs`.

@@ -71,4 +71,4 @@ mod nested_attributes {}
 /// `reflection_test.rb`: 77 manifest rows, 3 `port`.
 mod reflection {}
 /// `strict_loading_test.rb`: 57 manifest rows, 6 `port`.
-mod strict_loading {}
+mod strict_loading;

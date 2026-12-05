@@ -13,6 +13,11 @@ mod postgres;
 #[cfg(feature = "sqlite")]
 mod sqlite;
 
+/// Whether the URL names an in-memory SQLite database (one connection only).
+pub(crate) fn is_in_memory(url: &str) -> bool {
+    sqlite::is_in_memory(url)
+}
+
 /// What the driver needs to open a pool.
 #[derive(Clone, Debug)]
 pub struct PoolConfig {

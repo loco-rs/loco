@@ -1032,6 +1032,25 @@ a compile error (the stream borrows the transaction mutably).
 Rails `find_each` and `in_batches` are both `batches`; iterate the `Vec` for the
 former.
 
+`in_batches(of)` (D130) is the walk that hands each batch over as a *relation*: a [`Batch`]
+whose `relation()` is `key IN (..)` or the range `key > previous AND key <= last`, so
+`batch.delete_all(db)` or `batch.relation().change()..update_all(db)` is one statement per
+batch. Builder: `start`, `finish`, `order(BatchOrder::Desc)`, `load(bool)`, `use_ranges(bool)`,
+`error_on_ignore(bool)`; terminals: `each`, `all`, `first`, `first_n(n, db)`, `each_record`,
+`update_all(db, |c| c.title("x"))`, `delete_all`, `destroy_all`, `touch_all(time, db)`. An
+unconstrained query batches by range (`SELECT key .. LIMIT 1 OFFSET of-1` finds each end), a
+constrained one by `IN`, as Rails does. Rows already in memory (a Rails `loaded?` relation) are
+sliced with `loaded_batches(rows, of, start, finish, order)`, no statement. The cursor is the
+model's key; a multi-column cursor and composite keys are not provided.
+
+`load_async(db)` (D130) is Rails' `load_async`: it returns a `Loading` that is read with
+`get().await` / `wait().await`, with `is_scheduled()` (`scheduled?`), `is_loaded()`,
+`is_async()`, `reset()`; `count_async` and `exists_async` are `async_count` / `async_exists?`.
+On a pool that can run statements concurrently the query is spawned at once; on a transaction,
+a savepoint, a connection, or a pool of one it runs when first read; `load_now(db)` loads at
+the call (Rails' null executor). The executor is an argument, so there is no ambient connection
+to borrow from the Ruby thread pool.
+
 ### 4.11 CTEs and derived tables
 
 Implemented (D71.7): a `#[model]` whose table does not exist is a CTE shape.
@@ -2718,7 +2737,12 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `none` | `Post::none()` | |
 | `readonly` | not provided | a model is plain data; nothing to freeze |
 | `lock`, `lock("FOR UPDATE SKIP LOCKED")` / `lockForUpdate`, `sharedLock` | `.for_update()`, `.for_share()`, `.skip_locked()`, `.nowait()` | typed |
-| `find_each`, `find_in_batches`, `in_batches` / `chunk`, `chunkById`, `lazy` | `.batches(n, &db)` | keyset on the key |
+| `find_each`, `find_in_batches`, `in_batches` / `chunk`, `chunkById`, `lazy` | `.batches(n, &db)`, `.find_each(n, &db, ..)`, `.in_batches(n)` | keyset on the key; `in_batches` yields batch relations (D130) |
+| `load_async`, `async_count`, `async_exists?` | `.load_async(&db)`, `.count_async(&db)`, `.exists_async(&db)` -> `Loading`, read with `get().await` / `wait().await` | spawned on a pool that `supports_concurrent_connections()`, else run on first read (D130) |
+| `supports_concurrent_connections?` | `db.supports_concurrent_connections()` | more than one connection, not in-memory SQLite (either spelling) (D130) |
+| `async_query_executor = nil` | `.load_now(&db).await` | loads at the call, `is_scheduled()` false (D130) |
+| `touch_all` | `.in_batches(n).touch_all(time, &db)`, `Changes::touch_all` | one `UPDATE` of the managed `updated_at` columns (D130) |
+| `in_batches` on a loaded relation | `loaded_batches(rows, of, start, finish, order)` | slices a `Vec` in memory, no statement (D130) |
 | — / `cursor` | `.stream(&db)` | |
 | `page`/`per` (kaminari) / `paginate`, `cursorPaginate` | `.paginate(page, per, &db)`, `.keyset(&ks)` | |
 | `scope`, `default_scope`, `unscoped` / scopes | functions; `.scope(f)`; `#[model(default_scope = f)]`, `unscoped()`, `unscope(..)` (D109) | |
@@ -2728,7 +2752,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `explain` | `.explain(&db)` | |
 | `reload` / `refresh`, `fresh` | `post.reload(&db)` | returns a new value |
 | `with` (CTE), `with_recursive` | `#[cte]`, `X::from`, `X::recursive`; `rel.ancestors`, `rel.descendants` | |
-| `annotate`, `optimizer_hints`, `strict_loading` | not provided | no lazy loading to be strict about |
+| `annotate`, `optimizer_hints`, `strict_loading` | not provided | no lazy loading to be strict about: an association is read through the accessor of a record loaded with `with(..)`, which exists only for the relations asked for (D130) |
 
 ### 11.2 Writing
 
