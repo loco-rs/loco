@@ -50,7 +50,7 @@ pub use expr::{
     Text, Window,
 };
 pub use insert_select::{InsertColumns, InsertSelect};
-pub use load::{Include, Relation, RelationOps};
+pub use load::{has_inverse, inverse_of, Include, Relation, RelationInfo, RelationOps};
 pub use model::{Column, Draft, Hooks, Keyed, Model, Op, Record, Required, Writable};
 pub use query::{
     exists, not_exists, select, Correlated, Grouped, InQuery, Locked, Page, Query, Select,
@@ -73,7 +73,7 @@ pub mod prelude {
         sum, sum_distinct, upper, val, Alias, Array, Bits, Bound, Compare, Cond, Expr, Frame,
         JsonDoc, LikePattern, RawKey, Text, Window,
     };
-    pub use crate::load::{Include, RelationOps};
+    pub use crate::load::{has_inverse, inverse_of, Include, RelationInfo, RelationOps};
     pub use crate::model::{Column, Draft, Hooks, Keyed, Model, Op, Record, Required, Writable};
     pub use crate::query::{exists, not_exists, select, InQuery, TableAlias};
     pub use crate::query::{Page, Query};
@@ -93,7 +93,7 @@ pub mod __private {
     };
     pub use crate::load::{
         check_single, check_through, check_through_morph, counter_column, hops_of, load_by_keys,
-        morph_hop, morph_source_hop, scope_last, Cardinality, Habtm, Here, Hop, HopScope, Include, KeyField, Load, LoadSet,
+        morph_hop, morph_source_hop, scope_last, check_inverse, Inverse, InverseOf, NoInverse, Reached, Seeded, Cardinality, Habtm, Here, Hop, HopScope, Include, KeyField, Load, LoadSet,
         Many, One, OptionalOne, Preload, Relation, SameSet, SingleCard, There, With,
     };
     pub use crate::model::{
