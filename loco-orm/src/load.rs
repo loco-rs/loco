@@ -353,6 +353,12 @@ pub trait Relation: Copy + Send + Sync + 'static {
     /// `belongs_to`, `has_one`, `has_many` or `has_and_belongs_to_many`.
     #[doc(hidden)]
     const KIND: &'static str;
+    /// `autosave` / `autosave = false` on the declaration (D114); `None` when not written.
+    #[doc(hidden)]
+    const AUTOSAVE: Option<bool> = None;
+    /// `validate` / `validate = false` on the declaration (D114); `None` when not written.
+    #[doc(hidden)]
+    const VALIDATE: Option<bool> = None;
     /// What `inverse_of = ..` declared: [`NoInverse`] or [`InverseOf`] (D110).
     #[doc(hidden)]
     type Inv: Inverse<Self>;

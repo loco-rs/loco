@@ -67,6 +67,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D106 | oracle_lint.py lints the checkout it lives in (was hard-wired to the main checkout); see ## D106 |
 | D110 | inverse_of: declared, compile-checked, fills one-row inverse slots; rows about one shared Ruby object, unsaved builds or in-memory reassignment are na(R17); see ## D110 |
 | D113 | handoff: Rails oracle path is $ORM_EXT/rails-8.1.4.1 (default /home/user/orm-ext); bootstrap.sh clones v8.1.4.1; manifest.py and guide_cov.py read it; coord assets live in research/orm-eval/coord/ |
+| D114 | Unit A2: typed autosave graphs (`Graph`, `Destroy`, relation `autosave`/`validate`); 43 autosave rows ported, 40 re-triaged | see ## D114 |
 
 | D117 | Owner-approved scale-out (2026-12-05): 4 local Sonnet worktree units plus 6 Sonnet cloud sessions on their own machines and branches (coord/remote-common.md), merged by the coordinator; >=70% Sonnet kept. Nested-attributes waits for A2 autosave, Y1 dirty-tracking+create_with takes its slot; D118-D123 reserved for R1 Q2 S2 K1 W2 Y1 | see ## D117 |
 | D109 | Unit D1: typed default scope, unscoped and unscope; na(R04) unscope-error rows and na(R08) savepoint rows | see ## D109 |
@@ -756,6 +757,19 @@ Rulings (D61, D66, D87, D93, D94):
 7. habtm writers belong to H1; `join_model_test` rows are left to H1.
 8. Rows needing in-memory state are not ported: `loaded?`, `build` without save on an unsaved owner, autosave, STI `type`, composite keys, `destroyed_ids` callbacks and exact query counts.
 9. Rows whose only recorded keys are `assert_difference` / `assert_queries_count` stay deferred: with no checkable key they cannot fail under ORACLE_PERTURB.
+
+## D114 — Unit A2: autosave
+
+Built typed autosave (`loco-orm/src/write/graph.rs`, SPEC 5.2.2, guide section 51, `tests/a2_features.rs` on both dialects with statement snapshots). Models: `ar/assoc/a2.rs`. Ported 43 rows of `autosave_association_test` (the has_one, belongs_to and has_many autosave, destroy-on-save, validation and `validate: false` groups); all fail under `ORACLE_PERTURB`.
+
+Rulings (D61, D93):
+1. The caller builds the graph: `Graph::create(shape)` / `Graph::update(changes)` / `Graph::of(&record)` plus `.has_many/.has_one/.belongs_to(Rel, x)` and `.save(db)`; `x` is a create shape, a nested `Graph` or `Destroy(record)` (Rails `mark_for_destruction`). Only attached records are saved; nothing is loaded. Kind is checked by type (`Owns` + `Card`, new `Parent` marker for `belongs_to`).
+2. Order as Rails: `belongs_to` targets first (key into the record's write), the record, then children with its key; one transaction (a pool opens it, D87). A failing child rolls the parent back.
+3. `autosave` / `autosave = false` / `validate` / `validate = false` are relation options (`Relation::AUTOSAVE`, `VALIDATE`). Without `autosave` only new records are saved; a stored record's changes and `Destroy` need `autosave`; `autosave = false` saves nothing. A `has_one` without `autosave` leaves an invalid new child unsaved and saves the parent, as Rails.
+4. Errors: with `autosave` the child's failures are filed on the parent as `rel.col` (`birds[i].col` with `.index_errors()`; identical entries are merged as Rails does); without it, `rel` is `is invalid`. Typed lookups `on_assoc`, `on_assoc_at`, `kinds_on_assoc`, `on_relation`. A `Destroy` is not validated. `.skip_validation()` is `save(validate: false)` at every depth.
+5. `ShipChanges<OneRow>` converts into `Changes<Ship, OneRow>` (macro) so a changeset can be a nested graph root.
+6. Re-triage of unported rows: `na(R09)` 17 (marked-for-destruction flag state, stubbed `save`/`destroy` that raise, generated validation-method names, cyclic in-memory graphs, reassignment of loaded objects), `deferred(nested-attributes)` 9, `deferred(composite-keys)` 5, `deferred(habtm)` 5, `deferred(sti)` 1, `deferred(callback-chain)` 3. 57 rows stay `deferred(autosave)`: portable with more models (belongs_to/has_one disabled per relationship, build/replace on new owners, polymorphic, through, uniqueness rollbacks) or query-count rows; not done in this batch.
+7. Limits: a has_one `Graph` does not remove the previous child (use the W1 `assoc(..).create`); `has_and_belongs_to_many` and `through` attachments are not graph kinds.
 
 ## D115 — Unit C1: collection operations
 

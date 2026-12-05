@@ -372,6 +372,8 @@ pub mod assoc {
     pub mod w1;
     /// Unit C1: the collection-proxy models (`src/ar/assoc/c1.rs`).
     pub mod c1;
+    /// Unit A2: the autosave models (`src/ar/assoc/a2.rs`).
+    pub mod a2;
     /// Unit D1: the default-scope models (`src/ar/assoc/d1.rs`).
     pub mod d1;
 

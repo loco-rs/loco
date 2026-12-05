@@ -179,7 +179,7 @@ pub async fn remove_unkeyed_rows<M: Model + Writable, E: Executor>(
 
 // ---- shared helpers ---------------------------------------------------------------------------
 
-fn null_bind<M: Model>(column: &'static str) -> Bind {
+pub(super) fn null_bind<M: Model>(column: &'static str) -> Bind {
     Bind::Null(
         M::COLUMNS
             .iter()
@@ -198,7 +198,7 @@ macro_rules! in_tx {
     };
 }
 
-fn link_values<R: Relation>(hop: &Hop, key: &R::Key) -> Vec<(&'static str, Bind)> {
+pub(super) fn link_values<R: Relation>(hop: &Hop, key: &R::Key) -> Vec<(&'static str, Bind)> {
     let mut values = vec![(hop.to_col, key.to_bind())];
     if let Some((_, type_column, stored)) = hop.extra {
         values.push((type_column, Bind::Text(stored.to_owned())));
@@ -206,11 +206,11 @@ fn link_values<R: Relation>(hop: &Hop, key: &R::Key) -> Vec<(&'static str, Bind)
     values
 }
 
-fn one_hop<R: Relation>() -> Hop {
+pub(super) fn one_hop<R: Relation>() -> Hop {
     R::hops().into_iter().next().expect("a relation has a link")
 }
 
-async fn write_columns<M, E>(
+pub(super) async fn write_columns<M, E>(
     record: &M,
     sets: Vec<(&'static str, Bind)>,
     skip_validation: bool,

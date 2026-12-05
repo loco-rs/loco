@@ -214,6 +214,48 @@ impl ValidationErrors {
             .collect()
     }
 
+    /// File every failure of `inner` under `relation` (`ship.name`, or `birds[1].name` with an
+    /// index), keeping its kind and message (Rails' `autosave` error merge, D114).
+    pub(crate) fn nest(&mut self, relation: &str, index: Option<usize>, inner: &Self) {
+        for (name, kind, message) in &inner.errors {
+            let key = match index {
+                Some(i) => format!("{relation}[{i}].{name}"),
+                None => format!("{relation}.{name}"),
+            };
+            let entry = (key, kind.clone(), message.clone());
+            if !self.errors.contains(&entry) {
+                self.errors.push(entry);
+            }
+        }
+    }
+
+    /// File one failure under a name.
+    pub(crate) fn push_named(&mut self, name: &str, kind: ErrorKind) {
+        let message = kind.message();
+        self.errors.push((name.to_owned(), kind, message));
+    }
+
+    /// Every failure: name, kind, message.
+    pub(crate) fn entries(&self) -> impl Iterator<Item = (&str, &ErrorKind, &str)> {
+        self.errors
+            .iter()
+            .map(|(name, kind, message)| (name.as_str(), kind, message.as_str()))
+    }
+
+    /// File a failure as is.
+    pub(crate) fn push_entry(&mut self, name: String, kind: ErrorKind, message: String) {
+        self.errors.push((name, kind, message));
+    }
+
+    /// The failures filed under exactly this name, kinds and messages.
+    pub(crate) fn under<'a>(&'a self, name: impl Into<String>) -> impl Iterator<Item = (&'a ErrorKind, &'a str)> + 'a {
+        let name: String = name.into();
+        self.errors
+            .iter()
+            .filter(move |(n, _, _)| *n == name)
+            .map(|(_, kind, message)| (kind, message.as_str()))
+    }
+
     /// How many failures are recorded (Rails `errors.count`).
     #[must_use]
     pub const fn len(&self) -> usize {
