@@ -41,7 +41,7 @@
               "sql": "DELETE FROM \"tags\" WHERE \"tags\".\"id\" = $1",
               "name": "TransactionIsolationTest::Tag Destroy",
               "binds": [
-                4
+                1
               ]
             },
             {
@@ -56,7 +56,7 @@
               "sql": "DELETE FROM \"tags\" WHERE \"tags\".\"id\" = $1",
               "name": "TransactionIsolationTest::Tag Destroy",
               "binds": [
-                5
+                2
               ]
             },
             {
@@ -107,7 +107,7 @@
               "sql": "DELETE FROM \"tags\" WHERE \"tags\".\"id\" = $1",
               "name": "TransactionIsolationTest::Tag Destroy",
               "binds": [
-                3
+                1
               ]
             },
             {
@@ -588,7 +588,7 @@
               "sql": "DELETE FROM \"tags\" WHERE \"tags\".\"id\" = $1",
               "name": "TransactionIsolationTest::Tag Destroy",
               "binds": [
-                8
+                1
               ]
             },
             {
@@ -681,7 +681,7 @@
               "sql": "DELETE FROM \"tags\" WHERE \"tags\".\"id\" = $1",
               "name": "TransactionIsolationTest::Tag Destroy",
               "binds": [
-                7
+                1
               ]
             },
             {
@@ -730,7 +730,7 @@
               "sql": "SELECT \"tags\".* FROM \"tags\" WHERE \"tags\".\"id\" = $1 LIMIT $2",
               "name": "TransactionIsolationTest::Tag Load",
               "binds": [
-                8,
+                1,
                 1
               ]
             },
@@ -738,7 +738,7 @@
               "sql": "SELECT \"tags\".* FROM \"tags\" WHERE \"tags\".\"id\" = $1 LIMIT $2",
               "name": "TransactionIsolationTest::Tag2 Load",
               "binds": [
-                8,
+                1,
                 1
               ]
             },
@@ -751,7 +751,7 @@
               "name": "TransactionIsolationTest::Tag2 Update",
               "binds": [
                 "emily",
-                8
+                1
               ]
             },
             {
@@ -762,7 +762,7 @@
               "sql": "SELECT \"tags\".* FROM \"tags\" WHERE \"tags\".\"id\" = $1 LIMIT $2",
               "name": "TransactionIsolationTest::Tag Load",
               "binds": [
-                8,
+                1,
                 1
               ]
             }
@@ -791,12 +791,11 @@
               "sql": "SELECT \"tags\".* FROM \"tags\" WHERE \"tags\".\"id\" = $1 LIMIT $2",
               "name": "TransactionIsolationTest::Tag Load",
               "binds": [
-                8,
+                1,
                 1
               ]
             }
-          ],
-          "statements_volatile": true
+          ]
         }
       ],
       "trailing_statements": 0,
@@ -851,10 +850,6 @@
               "sql": "INSERT INTO \"tags\" DEFAULT VALUES RETURNING \"id\"",
               "name": "TransactionIsolationTest::Tag Create"
             }
-          ],
-          "volatile": true,
-          "volatile_paths": [
-            "value.attributes.id"
           ]
         }
       ],
@@ -949,7 +944,7 @@
               "sql": "DELETE FROM \"tags\" WHERE \"tags\".\"id\" = $1",
               "name": "TransactionIsolationTest::Tag Destroy",
               "binds": [
-                9
+                1
               ]
             },
             {
@@ -986,7 +981,7 @@
           "value": {
             "__record": "TransactionIsolationTest::Tag",
             "attributes": {
-              "id": 5,
+              "id": 2,
               "name": null,
               "taggings_count": 0
             }
@@ -1023,10 +1018,6 @@
               "sql": "COMMIT",
               "name": "TRANSACTION"
             }
-          ],
-          "volatile": true,
-          "volatile_paths": [
-            "value.attributes.id"
           ],
           "statements_volatile": true
         }
@@ -1209,7 +1200,7 @@
               "sql": "DELETE FROM \"tags\" WHERE \"tags\".\"id\" = $1",
               "name": "TransactionIsolationTest::Tag Destroy",
               "binds": [
-                2
+                1
               ]
             },
             {
@@ -1259,7 +1250,7 @@
               "sql": "DELETE FROM \"tags\" WHERE \"tags\".\"id\" = $1",
               "name": "TransactionIsolationTest::Tag Destroy",
               "binds": [
-                6
+                1
               ]
             },
             {
@@ -1643,7 +1634,7 @@
           "value": {
             "__record": "TransactionIsolationWithTransactionalTestsTest::Tag",
             "attributes": {
-              "id": 13,
+              "id": 3,
               "name": null,
               "taggings_count": 0
             }
@@ -1782,7 +1773,7 @@
           "value": {
             "__record": "TransactionIsolationWithTransactionalTestsTest::Tag",
             "attributes": {
-              "id": 14,
+              "id": 2,
               "name": null,
               "taggings_count": 0
             }

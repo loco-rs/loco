@@ -42,8 +42,8 @@
               "name": "Pirate Create",
               "binds": [
                 "Don't call me!",
-                "2026-12-02 17:09:32.800446",
-                "2026-12-02 17:09:32.800446"
+                "2026-12-05 15:57:24.502566",
+                "2026-12-05 15:57:24.502566"
               ]
             },
             {
@@ -51,7 +51,7 @@
               "name": "Bird Create",
               "binds": [
                 "Bird1",
-                5
+                1
               ]
             },
             {
@@ -59,7 +59,7 @@
               "name": "Bird Create",
               "binds": [
                 "Bird2",
-                5
+                1
               ]
             },
             {
@@ -70,14 +70,14 @@
               "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"pirate_id\" = $1 ORDER BY birds.id ASC",
               "name": "Bird Load",
               "binds": [
-                5
+                1
               ]
             },
             {
               "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"pirate_id\" = $1",
               "name": "Bird Load",
               "binds": [
-                5
+                1
               ]
             }
           ],
@@ -95,7 +95,7 @@
                 "id": null,
                 "name": "New Bird",
                 "color": null,
-                "pirate_id": 5
+                "pirate_id": 1
               }
             }
           ],
@@ -106,7 +106,7 @@
                 "id": null,
                 "name": "New Bird",
                 "color": null,
-                "pirate_id": 5
+                "pirate_id": 1
               }
             }
           ],
@@ -119,11 +119,6 @@
           "passed": true,
           "statements": [
 
-          ],
-          "volatile": true,
-          "volatile_paths": [
-            "expected[0].attributes.pirate_id",
-            "value[0].attributes.pirate_id"
           ]
         }
       ],
@@ -176,8 +171,8 @@
               "name": "Pirate Create",
               "binds": [
                 "Don't call me!",
-                "2026-12-02 17:09:32.825427",
-                "2026-12-02 17:09:32.825427"
+                "2026-12-05 15:57:24.600573",
+                "2026-12-05 15:57:24.600573"
               ]
             },
             {
@@ -185,7 +180,7 @@
               "name": "Bird Create",
               "binds": [
                 "Bird1",
-                7
+                1
               ]
             },
             {
@@ -193,7 +188,7 @@
               "name": "Bird Create",
               "binds": [
                 "Bird2",
-                7
+                1
               ]
             },
             {
@@ -204,7 +199,7 @@
               "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"pirate_id\" = $1 ORDER BY birds.id ASC",
               "name": "Bird Load",
               "binds": [
-                7
+                1
               ]
             }
           ],
@@ -229,11 +224,10 @@
               "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"pirate_id\" = $1",
               "name": "Bird Load",
               "binds": [
-                7
+                1
               ]
             }
-          ],
-          "statements_volatile": true
+          ]
         },
         {
           "line": 79,
@@ -247,7 +241,7 @@
                 "id": null,
                 "name": "New Bird",
                 "color": null,
-                "pirate_id": 7
+                "pirate_id": 1
               }
             }
           ],
@@ -258,7 +252,7 @@
                 "id": null,
                 "name": "New Bird",
                 "color": null,
-                "pirate_id": 7
+                "pirate_id": 1
               }
             }
           ],
@@ -271,11 +265,6 @@
           "passed": true,
           "statements": [
 
-          ],
-          "volatile": true,
-          "volatile_paths": [
-            "expected[0].attributes.pirate_id",
-            "value[0].attributes.pirate_id"
           ]
         }
       ],
@@ -326,8 +315,8 @@
               "name": "Pirate Create",
               "binds": [
                 "Don't call me!",
-                "2026-12-02 17:09:32.742643",
-                "2026-12-02 17:09:32.742643"
+                "2026-12-05 15:57:24.221476",
+                "2026-12-05 15:57:24.221476"
               ]
             },
             {
@@ -440,8 +429,8 @@
               "name": "Pirate Create",
               "binds": [
                 "Don't call me!",
-                "2026-12-02 17:09:32.812241",
-                "2026-12-02 17:09:32.812241"
+                "2026-12-05 15:57:24.557252",
+                "2026-12-05 15:57:24.557252"
               ]
             },
             {
@@ -449,7 +438,7 @@
               "name": "Bird Create",
               "binds": [
                 "Bird1",
-                6
+                1
               ]
             },
             {
@@ -457,7 +446,7 @@
               "name": "Bird Create",
               "binds": [
                 "Bird2",
-                6
+                1
               ]
             },
             {
@@ -468,7 +457,7 @@
               "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"pirate_id\" = $1 ORDER BY birds.id ASC",
               "name": "Bird Load",
               "binds": [
-                6
+                1
               ]
             }
           ],
@@ -498,19 +487,18 @@
               "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"pirate_id\" = $1 AND \"birds\".\"id\" = $2",
               "name": "Bird Load",
               "binds": [
-                6,
-                12
+                1,
+                2
               ]
             },
             {
               "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"pirate_id\" = $1",
               "name": "Bird Load",
               "binds": [
-                6
+                1
               ]
             }
-          ],
-          "statements_volatile": true
+          ]
         },
         {
           "line": 108,
@@ -583,8 +571,8 @@
               "name": "Pirate Create",
               "binds": [
                 "Don't call me!",
-                "2026-12-02 17:09:32.788124",
-                "2026-12-02 17:09:32.788124"
+                "2026-12-05 15:57:24.458781",
+                "2026-12-05 15:57:24.458781"
               ]
             },
             {
@@ -592,7 +580,7 @@
               "name": "Bird Create",
               "binds": [
                 "Bird1",
-                4
+                1
               ]
             },
             {
@@ -600,7 +588,7 @@
               "name": "Bird Create",
               "binds": [
                 "Bird2",
-                4
+                1
               ]
             },
             {
@@ -611,14 +599,14 @@
               "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"pirate_id\" = $1 ORDER BY birds.id ASC",
               "name": "Bird Load",
               "binds": [
-                4
+                1
               ]
             },
             {
               "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"pirate_id\" = $1",
               "name": "Bird Load",
               "binds": [
-                4
+                1
               ]
             }
           ],
@@ -697,8 +685,8 @@
               "name": "Pirate Create",
               "binds": [
                 "Don't call me!",
-                "2026-12-02 17:09:32.865876",
-                "2026-12-02 17:09:32.865876"
+                "2026-12-05 15:57:24.743339",
+                "2026-12-05 15:57:24.743339"
               ]
             },
             {
@@ -706,7 +694,7 @@
               "name": "Bird Create",
               "binds": [
                 "Bird1",
-                10
+                1
               ]
             },
             {
@@ -714,7 +702,7 @@
               "name": "Bird Create",
               "binds": [
                 "Bird2",
-                10
+                1
               ]
             },
             {
@@ -725,7 +713,7 @@
               "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"pirate_id\" = $1 ORDER BY birds.id ASC",
               "name": "Bird Load",
               "binds": [
-                10
+                1
               ]
             }
           ],
@@ -755,20 +743,19 @@
               "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"pirate_id\" = $1 AND \"birds\".\"id\" IN ($2, $3)",
               "name": "Bird Load",
               "binds": [
-                10,
-                19,
-                20
+                1,
+                1,
+                2
               ]
             },
             {
               "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"pirate_id\" = $1",
               "name": "Bird Load",
               "binds": [
-                10
+                1
               ]
             }
-          ],
-          "statements_volatile": true
+          ]
         },
         {
           "line": 108,
@@ -840,8 +827,8 @@
               "name": "Pirate Create",
               "binds": [
                 "Don't call me!",
-                "2026-12-02 17:09:32.776089",
-                "2026-12-02 17:09:32.776089"
+                "2026-12-05 15:57:24.408432",
+                "2026-12-05 15:57:24.408432"
               ]
             },
             {
@@ -849,7 +836,7 @@
               "name": "Bird Create",
               "binds": [
                 "Bird1",
-                3
+                1
               ]
             },
             {
@@ -857,7 +844,7 @@
               "name": "Bird Create",
               "binds": [
                 "Bird2",
-                3
+                1
               ]
             },
             {
@@ -868,14 +855,14 @@
               "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"pirate_id\" = $1 ORDER BY birds.id ASC",
               "name": "Bird Load",
               "binds": [
-                3
+                1
               ]
             },
             {
               "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"pirate_id\" = $1",
               "name": "Bird Load",
               "binds": [
-                3
+                1
               ]
             }
           ],
@@ -950,8 +937,8 @@
               "name": "Pirate Create",
               "binds": [
                 "Don't call me!",
-                "2026-12-02 17:09:32.838326",
-                "2026-12-02 17:09:32.838326"
+                "2026-12-05 15:57:24.644488",
+                "2026-12-05 15:57:24.644488"
               ]
             },
             {
@@ -959,7 +946,7 @@
               "name": "Bird Create",
               "binds": [
                 "Bird1",
-                8
+                1
               ]
             },
             {
@@ -967,7 +954,7 @@
               "name": "Bird Create",
               "binds": [
                 "Bird2",
-                8
+                1
               ]
             },
             {
@@ -978,14 +965,14 @@
               "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"pirate_id\" = $1 ORDER BY birds.id ASC",
               "name": "Bird Load",
               "binds": [
-                8
+                1
               ]
             },
             {
               "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"pirate_id\" = $1",
               "name": "Bird Load",
               "binds": [
-                8
+                1
               ]
             }
           ],
@@ -1063,8 +1050,8 @@
               "name": "Pirate Create",
               "binds": [
                 "Don't call me!",
-                "2026-12-02 17:09:32.851216",
-                "2026-12-02 17:09:32.851216"
+                "2026-12-05 15:57:24.695067",
+                "2026-12-05 15:57:24.695067"
               ]
             },
             {
@@ -1072,7 +1059,7 @@
               "name": "Bird Create",
               "binds": [
                 "Bird1",
-                9
+                1
               ]
             },
             {
@@ -1080,7 +1067,7 @@
               "name": "Bird Create",
               "binds": [
                 "Bird2",
-                9
+                1
               ]
             },
             {
@@ -1091,7 +1078,7 @@
               "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"pirate_id\" = $1 ORDER BY birds.id ASC",
               "name": "Bird Load",
               "binds": [
-                9
+                1
               ]
             }
           ],
@@ -1120,20 +1107,19 @@
               "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"pirate_id\" = $1 AND \"birds\".\"id\" IN ($2, $3)",
               "name": "Bird Load",
               "binds": [
-                9,
-                17,
-                18
+                1,
+                1,
+                2
               ]
             },
             {
               "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"pirate_id\" = $1",
               "name": "Bird Load",
               "binds": [
-                9
+                1
               ]
             }
-          ],
-          "statements_volatile": true
+          ]
         },
         {
           "line": 143,
@@ -1207,8 +1193,8 @@
               "name": "Pirate Create",
               "binds": [
                 "Don't call me!",
-                "2026-12-02 17:09:32.761107",
-                "2026-12-02 17:09:32.761107"
+                "2026-12-05 15:57:24.313174",
+                "2026-12-05 15:57:24.313174"
               ]
             },
             {
@@ -1216,7 +1202,7 @@
               "name": "Bird Create",
               "binds": [
                 "Bird1",
-                2
+                1
               ]
             },
             {
@@ -1224,7 +1210,7 @@
               "name": "Bird Create",
               "binds": [
                 "Bird2",
-                2
+                1
               ]
             },
             {
@@ -1235,7 +1221,7 @@
               "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"pirate_id\" = $1 ORDER BY birds.id ASC",
               "name": "Bird Load",
               "binds": [
-                2
+                1
               ]
             }
           ],
@@ -1264,20 +1250,19 @@
               "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"pirate_id\" = $1 AND \"birds\".\"id\" IN ($2, $3)",
               "name": "Bird Load",
               "binds": [
-                2,
-                3,
-                4
+                1,
+                1,
+                2
               ]
             },
             {
               "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"pirate_id\" = $1",
               "name": "Bird Load",
               "binds": [
-                2
+                1
               ]
             }
-          ],
-          "statements_volatile": true
+          ]
         },
         {
           "line": 143,

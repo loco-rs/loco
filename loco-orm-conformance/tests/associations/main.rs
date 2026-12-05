@@ -21,7 +21,8 @@ mod associations__callbacks {}
 /// `associations/cascaded_eager_loading_test.rb`: 27 manifest rows, 20 `port`.
 mod associations__cascaded_eager_loading;
 /// `associations/deprecation_test.rb`: 21 manifest rows, 0 `port`.
-mod associations__deprecation {}
+mod associations__deprecation;
+mod deprecated_z1;
 /// `associations/eager_test.rb`: 199 manifest rows, 132 `port`.
 mod associations__eager;
 /// `associations/eager_load_includes_full_sti_class_test.rb`: 8 manifest rows, 0 `port`.
@@ -72,5 +73,7 @@ mod habtm_destroy_order {}
 mod nested_attributes {}
 /// `reflection_test.rb`: 77 manifest rows, 3 `port`.
 mod reflection;
+/// `reflection_test.rb`, the schema-reflection rows (unit S2, D120).
+mod schema_reflection;
 /// `strict_loading_test.rb`: 57 manifest rows, 6 `port`.
-mod strict_loading {}
+mod strict_loading;
