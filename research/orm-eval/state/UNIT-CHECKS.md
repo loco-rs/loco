@@ -21,3 +21,15 @@ cleanups. (`verify.sh N --strict` enforces both; the coordinator turns it on in 
 
 **Shared files:** DECISIONS.md and GAPS-PP.md are append-only; add your own `## D<n>` block.
 Do not edit `KPI.md`, `kpi-history.jsonl`, `STATE.json` or `verify/`.
+
+**Scoped check, sharding, timeout (D133):** the coordinator owns the full verify; a unit may scope its check:
+
+    scripts/orm/verify.sh unit --through V4 --only proof_pa,transactions
+
+runs V0, V1 and only those test binaries in V3/V4 (`bin` or `pkg/bin`; `lib` = a crate's unit tests,
+`doc` = conformance doctests). Quote its summary and KPI lines as above; KPIs cover only that slice.
+A full verify can be sharded: `verify.sh N --through V4 --shard i/n` (i = 1..n, each on its own
+checkout of the same commit) writes `verify/N.shard-i/`; `scripts/orm/verify_merge.sh N n` merges the
+shard dirs into `verify/N/` (a tier fails if any shard failed it) and `kpi.py --verify verify/N` then
+reads it like an unsharded run. Every conformance test aborts the process with an `ORM_TEST_TIMEOUT:
+test <id> ...` line after `ORM_TEST_TIMEOUT_SECS` (default 300, 0 = off); treat that as a failed test.

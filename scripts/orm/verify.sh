@@ -17,6 +17,17 @@
 #   verify.sh unit [--through V4]  a unit's check before handing back: not recorded, output in
 #                                  target/unit-verify/ of the checkout the script lives in
 #   verify.sh N [--through V3]     stop after the named tier (default V5)
+#   verify.sh N --through V4 --shard i/n   D133: V0-V1 as usual, but V3/V4 run only the i-th of n
+#                                  deterministic slices of the test binaries (longest-processing-
+#                                  time split on test-file count, ties by name), into verify/N.shard-i/.
+#                                  Run the n shards anywhere (separate checkouts of the same commit), copy
+#                                  the N.shard-* dirs back, then `verify_merge.sh N n` builds verify/N/.
+#                                  Needs --through V3 or V4; V5 is never sharded.
+#   verify.sh unit --through V4 --only bin1,bin2   D133: V0, V1 and only those test binaries in V3/V4
+#                                  (`bin` or `pkg/bin`; `lib` = a crate's unit tests, `doc` = conformance
+#                                  doctests; e.g. querying,proof_pa,loco-orm/ui). Works with N too.
+#   ORM_TEST_TIMEOUT_SECS=300      every conformance test aborts the process with an
+#                                  `ORM_TEST_TIMEOUT: test <id> ...` line if it runs longer (0 = off)
 #   verify.sh N --strict           rustfmt and clippy fail their tier. Without it (the default
 #                                  until hardening, D94) rustfmt is reported in fmt.log
 #                                  without failing V0, and clippy (V2) is skipped.
@@ -33,23 +44,37 @@ E="$L/research/orm-eval"
 CARGO="$HERE/cargo.sh"
 PY="python3 -I"
 
-case "${1:-}" in ''|-h|--help) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;; esac
+case "${1:-}" in ''|-h|--help) sed -n '2,34p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;; esac
 N="$1"; shift
 THROUGH=V5
 STRICT=0
+SHARD=""
+ONLY=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --through) THROUGH="${2:?--through needs a tier}"; shift 2 ;;
     --strict) STRICT=1; shift ;;
+    --shard) SHARD="${2:?--shard needs i/n}"; shift 2 ;;
+    --only) ONLY="${2:?--only needs bin1,bin2}"; shift 2 ;;
     *) echo "verify.sh: unknown argument $1" >&2; exit 2 ;;
   esac
 done
+SHARD_I=0; SHARD_N=0
+if [ -n "$SHARD" ]; then
+  [[ "$SHARD" =~ ^([0-9]+)/([0-9]+)$ ]] || { echo "verify.sh: --shard wants i/n, e.g. 1/2" >&2; exit 2; }
+  SHARD_I=${BASH_REMATCH[1]}; SHARD_N=${BASH_REMATCH[2]}
+  { [ "$SHARD_I" -ge 1 ] && [ "$SHARD_I" -le "$SHARD_N" ]; } || { echo "verify.sh: --shard i/n needs 1 <= i <= n" >&2; exit 2; }
+  [ "$N" = unit ] && { echo "verify.sh: --shard is for numbered runs; units use --only" >&2; exit 2; }
+  case "$THROUGH" in V3|V4) ;; *) echo "verify.sh: --shard needs --through V3 or V4 (V5 is not sharded)" >&2; exit 2 ;; esac
+  [ -n "$ONLY" ] && { echo "verify.sh: --shard and --only are exclusive" >&2; exit 2; }
+fi
 if [ "$N" = unit ]; then
   # A unit's pre-handback check: same tiers, unrecorded, in the worktree's own target dir.
   FINAL="$L/target/unit-verify"; rm -rf "$FINAL" "$FINAL.running"
 else
   [[ "$N" =~ ^[0-9]+$ ]] || { echo "verify.sh: N must be a number or 'unit'" >&2; exit 2; }
   FINAL="$E/state/verify/$N"
+  [ -n "$SHARD" ] && FINAL="$E/state/verify/$N.shard-$SHARD_I"
 fi
 # Written to an ignored N.running/ and moved into place on exit, so a run in
 # progress never leaves the tree dirty and a committed verify/N is always complete.
@@ -82,6 +107,84 @@ have_conf() {
 conf_or_skip() { have_conf; local r=$?; [ $r -eq 2 ] && FAILED=1; return $r; }
 FAILED=0
 
+# PLAN: the "pkg/bin" test binaries this run executes in V3/V4 (D133), or FILTER=0 for all of them.
+# Units are a crate's lib, its tests/*.rs and tests/*/main.rs, and conformance's doctests (`doc`).
+FILTER=0; PLAN=""
+if [ -n "$SHARD" ] || [ -n "$ONLY" ]; then
+  FILTER=1
+  PLAN="$($PY - "$L" "$SHARD_I" "$SHARD_N" "$ONLY" <<'PYEOF'
+import os, sys
+root, si, sn, only = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
+units = {}  # "pkg/bin" -> weight (test files; conformance runs 3x: sqlite, sqlite-rev, perturb)
+for pkg in ("loco-orm", "loco-orm-macros", "loco-orm-conformance"):
+    base, mult = os.path.join(root, pkg), (3 if pkg.endswith("conformance") else 1)
+    if os.path.exists(os.path.join(base, "src", "lib.rs")):
+        units[f"{pkg}/lib"] = mult
+    if pkg.endswith("conformance"):
+        units[f"{pkg}/doc"] = mult
+    t = os.path.join(base, "tests")
+    for e in sorted(os.listdir(t)) if os.path.isdir(t) else []:
+        p = os.path.join(t, e)
+        if e.endswith(".rs") and os.path.isfile(p):
+            units[f"{pkg}/{e[:-3]}"] = mult
+        elif os.path.isfile(os.path.join(p, "main.rs")):
+            n = sum(f.endswith(".rs") for _, _, fs in os.walk(p) for f in fs)
+            units[f"{pkg}/{e}"] = mult * max(n, 1)
+if only:
+    chosen = set()
+    for want in filter(None, only.split(",")):
+        hit = [u for u in units if u == want or u.split("/", 1)[1] == want]
+        if not hit:
+            sys.exit(f"verify.sh: --only {want}: no such test binary; known: " + " ".join(sorted(u.split('/',1)[1] for u in units)))
+        chosen.update(hit)
+else:  # longest-processing-time: heaviest unit first onto the lightest shard, ties by name
+    load = [0] * sn
+    mine = set()
+    for u in sorted(units, key=lambda u: (-units[u], u)):
+        k = min(range(sn), key=lambda j: (load[j], j))
+        load[k] += units[u]
+        if k == si - 1:
+            mine.add(u)
+    chosen = mine
+print("\n".join(sorted(chosen)))
+PYEOF
+)" || exit 2
+  [ -n "$ONLY" ] || echo "shard $SHARD_I/$SHARD_N runs: $(echo $PLAN)"
+  [ -n "$ONLY" ] && echo "only: $(echo $PLAN)"
+fi
+
+# run_pkg PKG OUT ALLSEL [CARGO FLAGS...] [-- LIBTEST ARGS...]: `cargo test -p PKG` into OUT. Unfiltered
+# it uses ALLSEL (e.g. --all-targets); under --shard/--only only the planned binaries of PKG.
+run_pkg() {
+  local pkg="$1" out="$2" allsel="$3"; shift 3
+  local cf=() lt=() ltsep=()
+  while [ $# -gt 0 ] && [ "$1" != -- ]; do cf+=("$1"); shift; done
+  if [ "${1:-}" = -- ]; then ltsep=(--); shift; lt=("$@"); fi
+  local rc=0
+  if [ $FILTER -eq 0 ]; then
+    "$CARGO" test -p "$pkg" ${allsel:+"$allsel"} ${cf[@]+"${cf[@]}"} ${ltsep[@]+"${ltsep[@]}"} ${lt[@]+"${lt[@]}"} >"$out" 2>&1 || rc=1
+    return $rc
+  fi
+  local sel=() doc=0 u b
+  for u in $PLAN; do
+    [ "${u%%/*}" = "$pkg" ] || continue
+    b="${u#*/}"
+    case "$b" in lib) sel+=(--lib) ;; doc) doc=1 ;; *) sel+=(--test "$b") ;; esac
+  done
+  [ ${#sel[@]} -eq 0 ] && [ $doc -eq 0 ] && return 0  # nothing of this crate in this slice
+  : >"$out"
+  if [ ${#sel[@]} -gt 0 ]; then
+    "$CARGO" test -p "$pkg" "${sel[@]}" ${cf[@]+"${cf[@]}"} ${ltsep[@]+"${ltsep[@]}"} ${lt[@]+"${lt[@]}"} >>"$out" 2>&1 || rc=1
+  fi
+  if [ $doc -eq 1 ]; then
+    "$CARGO" test -p "$pkg" --doc ${cf[@]+"${cf[@]}"} ${ltsep[@]+"${ltsep[@]}"} ${lt[@]+"${lt[@]}"} >>"$out" 2>&1 || rc=1
+  fi
+  return $rc
+}
+
+# timeouts: the conformance watchdog (ORM_TEST_TIMEOUT_SECS) aborts a binary with this marker line.
+note_timeouts() { grep -h '^ORM_TEST_TIMEOUT' "$@" 2>/dev/null | sort -u | sed 's/^/  /'; return 0; }
+
 step() {  # step NAME CMD...: run, log to $D/NAME.log, return its status
   local name="$1"; shift
   echo "  - $name"
@@ -95,8 +198,11 @@ conformance() {  # conformance DIALECT [VARIANT]: libtest output -> tests-confor
   local out="$D/tests-conformance-$1${2:+-$2}.txt"
   have_conf >&2; local r=$?; [ $r -eq 1 ] && return 0; [ $r -eq 2 ] && return 1
   # --no-fail-fast: one failing binary must not hide the results of the others (KPI 1/2 count them).
+  local rc=0
   ORACLE_REPORT="$D/oracle-conformance-$1${2:+-$2}.jsonl" ORM_DIALECT="$1" \
-    "$CARGO" test -p loco-orm-conformance --all-features --no-fail-fast -- --test-threads=1 >"$out" 2>&1
+    run_pkg loco-orm-conformance "$out" "" --all-features --no-fail-fast -- --test-threads=1 || rc=1
+  note_timeouts "$out"
+  return $rc
 }
 
 v0() {
@@ -151,15 +257,15 @@ v2() {
 
 v3() {  # proofs proof_pa..pg, brief and the trybuild `ui` target are all test targets of loco-orm
   local rc=0
-  "$CARGO" test -p loco-orm --all-targets >"$D/tests-loco-orm-sqlite.txt" 2>&1 || rc=1
-  "$CARGO" test -p loco-orm-macros --all-targets >"$D/tests-loco-orm-macros.txt" 2>&1 || rc=1
+  run_pkg loco-orm "$D/tests-loco-orm-sqlite.txt" --all-targets || rc=1
+  run_pkg loco-orm-macros "$D/tests-loco-orm-macros.txt" --all-targets || rc=1
   if conf_or_skip; then
     conformance sqlite || rc=1
     ORM_REVERSE_UNORDERED_SELECTS=1 conformance sqlite rev || rc=1
     # Perturbed oracle: every check must fail; the outcome is scored by kpi.py, not here.
     ORACLE_PERTURB=1 ORACLE_REPORT="$D/oracle-perturb.jsonl" ORM_DIALECT=sqlite \
-      "$CARGO" test -p loco-orm-conformance --all-features --no-fail-fast -- --test-threads=1 \
-      >"$D/perturb.txt" 2>&1 || true
+      run_pkg loco-orm-conformance "$D/perturb.txt" "" --all-features --no-fail-fast -- --test-threads=1 || true
+    note_timeouts "$D/perturb.txt"
   fi
   [ $FAILED -eq 0 ] || rc=1
   return $rc
@@ -168,8 +274,8 @@ v3() {  # proofs proof_pa..pg, brief and the trybuild `ui` target are all test t
 v4() {  # the same tests against Postgres; `brief` switches to it when ORM_PG_URL is set
   [ -n "${ORM_PG_URL:-}" ] || { echo "  ORM_PG_URL is not set"; return 1; }
   local rc=0
-  "$CARGO" test -p loco-orm --all-targets >"$D/tests-loco-orm-postgres.txt" 2>&1 || rc=1
-  "$CARGO" test -p loco-orm-macros --all-targets >"$D/tests-loco-orm-macros-postgres.txt" 2>&1 || rc=1
+  run_pkg loco-orm "$D/tests-loco-orm-postgres.txt" --all-targets || rc=1
+  run_pkg loco-orm-macros "$D/tests-loco-orm-macros-postgres.txt" --all-targets || rc=1
   if conf_or_skip; then conformance postgres || rc=1; fi
   [ $FAILED -eq 0 ] || rc=1
   return $rc

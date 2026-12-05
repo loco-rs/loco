@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "verify 35 running at 2e02eff in /home/user/verify-wt (A2 R1 Q2 K1 Y1 J1 T2 W2 + H1 I1 W1 D1 C1); next free decision D133",
+  "step": "verify 35 green; D133 tooling merged; api-audit-1 + w6-plan in coord/; W6-A cloud unit running (D140); L1 fixing Opus review; next free decision D141",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -109,11 +109,17 @@
       "decision": "D131",
       "guide": 66,
       "session": "session_01GMTEThfSURRdwetTcr5bc9"
+    },
+    "W6A": {
+      "branch": "claude/orm-unit-w6a",
+      "session": "session_01GMTETix39taDZ6jE9RGgb9",
+      "decision": "D140",
+      "merged": false
     }
   },
   "parked": false,
   "fix_rounds": {},
-  "last_green": 33,
+  "last_green": 35,
   "batch_size": 1000,
   "open_decisions": [],
   "probes": {
