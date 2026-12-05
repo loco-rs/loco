@@ -68,6 +68,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D110 | inverse_of: declared, compile-checked, fills one-row inverse slots; rows about one shared Ruby object, unsaved builds or in-memory reassignment are na(R17); see ## D110 |
 | D113 | handoff: Rails oracle path is $ORM_EXT/rails-8.1.4.1 (default /home/user/orm-ext); bootstrap.sh clones v8.1.4.1; manifest.py and guide_cov.py read it; coord assets live in research/orm-eval/coord/ |
 
+| D117 | Owner-approved scale-out (2026-12-05): 4 local Sonnet worktree units plus 6 Sonnet cloud sessions on their own machines and branches (coord/remote-common.md), merged by the coordinator; >=70% Sonnet kept. Nested-attributes waits for A2 autosave, Y1 dirty-tracking+create_with takes its slot; D118-D123 reserved for R1 Q2 S2 K1 W2 Y1 | see ## D117 |
 | D109 | Unit D1: typed default scope, unscoped and unscope; na(R04) unscope-error rows and na(R08) savepoint rows | see ## D109 |
 
 ## D61 — Absent is a gap, not an exclusion (supersedes D60; reopens D47 and SPEC §11/§12 exclusions)
@@ -754,3 +755,6 @@ Rulings (D61, D66, D87, D93, D94):
 7. habtm writers belong to H1; `join_model_test` rows are left to H1.
 8. Rows needing in-memory state are not ported: `loaded?`, `build` without save on an unsaved owner, autosave, STI `type`, composite keys, `destroyed_ids` callbacks and exact query counts.
 9. Rows whose only recorded keys are `assert_difference` / `assert_queries_count` stay deferred: with no checkable key they cannot fail under ORACLE_PERTURB.
+
+## D117 — Scale-out to cloud sessions
+The 4-CPU coordinator machine saturates at 4 units. The owner approved 6 extra Sonnet cloud sessions, each on its own machine, one unit each, pushing its own branch; the coordinator fetches and merges them as worktree units. Nested attributes builds on autosave (A2, running), so it is queued until A2 merges; dirty tracking + create_with (Y1) takes the slot. Numbers: D118 R1 relation merge, D119 Q2 query cache, D120 S2 schema reflection, D121 K1 association scopes, D122 W2 singular writers, D123 Y1 dirty tracking/create_with. Guide sections 54-59. Next free after this batch: D124.

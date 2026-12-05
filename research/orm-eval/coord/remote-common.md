@@ -1,0 +1,18 @@
+Batch-5 cloud coordination (D117). You run in your OWN cloud session/machine, one of 6 cloud units (R1 relation-merge, Q2 query-cache, S2 schema-reflection, K1 association-scope, W2 singular association writers, Y1 dirty-tracking + create-with); 4 more units (J1, A2 autosave, C1 collection ops, T2 STI) run on the coordinator's machine. A coordinator merges all of them into claude/zen-cerf-rrf4oa.
+Setup: you start on claude/zen-cerf-rrf4oa. Run `bash scripts/orm/bootstrap.sh` (toolchain, PostgreSQL, Rails oracle at /home/user/orm-ext/rails-8.1.4.1). If PostgreSQL is down: `pg_ctlcluster 16 main start`. Work and commit on the branch your session was given (your outcome branch); push it with `git push -u origin HEAD:<that branch>` after each meaningful commit and at the end. Never push to claude/zen-cerf-rrf4oa or any other branch. No PRs, no issues, never publish crates.
+- New Rails models go in your OWN file loco-orm-conformance/src/ar/assoc/<unit>.rs (e.g. r1.rs), declared by one line `pub mod <unit>;` inside the `pub mod assoc { .. }` block of src/ar.rs. Do not edit other units' models; reuse existing models in src/ar/assoc/*.rs where they fit.
+- Guide: add your section at the end of loco-orm/docs/guide/querying.md as `## NN.` with the number given in your brief.
+- Your DECISIONS number is given below; use no other. Add a `## D<n>` section and a `| D<n> | ... |` row to the table at the top of research/orm-eval/state/DECISIONS.md. DECISIONS.md and GAPS-PP.md are append-only. Do not touch scripts/orm/.
+- Verify once at the end: `ORM_PG_URL=postgres://orm:orm@localhost/orm_test scripts/orm/verify.sh unit --through V4` (long timeout); use filtered `cargo test` while working.
+- Every ported test asserts only via the oracle (scripts/orm/oracle_lint.py passes) and fails under ORACLE_PERTURB=1.
+- The owner overrides SPEC §1.1's "out of scope, permanently" list (D61): only implicit lazy loading, dynamic finders, ambient connection, dyn Any and string column names stay excluded.
+Commit trailers:
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: <your own session URL>
+
+Checks: follow research/orm-eval/state/UNIT-CHECKS.md exactly (read it first). rustfmt/clippy are NOT required: spend no tokens on lint cleanups. Before finishing, the unit verify must be green with KPI 4 at "0 of N still pass". If you cannot get it green, still push your branch and say so plainly.
+Hard rules: sea-query only under loco-orm/src/render/, sqlx only under loco-orm/src/driver/ (scripts/orm/layers.py); no sea-orm; no string column names, dyn Any, ambient connection, implicit lazy loading, dynamic finders. Typed, Rust-safe, ActiveRecord/Laravel-like ergonomics. No backwards compatibility. Rulings: DECISIONS.md D61, D66, D87, D93, D94. You decide API questions yourself (D93); do not ask anyone.
+New loco-orm features: SQL snapshot + behaviour tests on both dialects (pattern loco-orm/tests/q5_features.rs), a SPEC.md line, a guide example.
+Rails source: /home/user/orm-ext/rails-8.1.4.1/activerecord (test/cases, test/models, test/fixtures, test/schema, lib/).
+Be economical: grep, read only what you need. Stop after a complete batch rather than half of one.
+Final message (<=150 words): branch name and last commit, what was built, rows ported per Rails file, unit-verify summary + KPI 4 line, gaps recorded, rulings made.
