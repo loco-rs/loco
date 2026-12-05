@@ -17,11 +17,11 @@
           "expected": {
             "__record": "Tagging",
             "attributes": {
-              "id": 15,
+              "id": 1,
               "tag_id": null,
               "super_tag_id": null,
               "taggable_type": "Namespaced::Post",
-              "taggable_id": 15,
+              "taggable_id": 1,
               "comment": null,
               "type": null
             }
@@ -29,11 +29,11 @@
           "value": {
             "__record": "Tagging",
             "attributes": {
-              "id": 15,
+              "id": 1,
               "tag_id": null,
               "super_tag_id": null,
               "taggable_type": "Namespaced::Post",
-              "taggable_id": 15,
+              "taggable_id": 1,
               "comment": null,
               "type": null
             }
@@ -80,7 +80,7 @@
               "name": "Tagging Create",
               "binds": [
                 "Namespaced::Post",
-                15
+                1
               ]
             },
             {
@@ -88,7 +88,7 @@
               "name": "Namespaced::Post Update All",
               "binds": [
                 1,
-                15
+                1
               ]
             },
             {
@@ -99,7 +99,7 @@
               "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
               "name": "Tagging Load",
               "binds": [
-                15,
+                1,
                 "Namespaced::Post",
                 1
               ]
@@ -116,20 +116,12 @@
               "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
               "name": "Tagging Load",
               "binds": [
-                15,
+                1,
                 "Namespaced::Post",
                 1
               ]
             }
-          ],
-          "volatile": true,
-          "volatile_paths": [
-            "expected.attributes.id",
-            "expected.attributes.taggable_id",
-            "value.attributes.id",
-            "value.attributes.taggable_id"
-          ],
-          "statements_volatile": true
+          ]
         },
         {
           "line": 34,
@@ -138,11 +130,11 @@
           "expected": {
             "__record": "Tagging",
             "attributes": {
-              "id": 15,
+              "id": 1,
               "tag_id": null,
               "super_tag_id": null,
               "taggable_type": "Namespaced::Post",
-              "taggable_id": 15,
+              "taggable_id": 1,
               "comment": null,
               "type": null
             }
@@ -150,11 +142,11 @@
           "value": {
             "__record": "Tagging",
             "attributes": {
-              "id": 15,
+              "id": 1,
               "tag_id": null,
               "super_tag_id": null,
               "taggable_type": "Namespaced::Post",
-              "taggable_id": 15,
+              "taggable_id": 1,
               "comment": null,
               "type": null
             }
@@ -179,20 +171,12 @@
               "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
               "name": "Tagging Load",
               "binds": [
-                15,
+                1,
                 "Namespaced::Post",
                 1
               ]
             }
-          ],
-          "volatile": true,
-          "volatile_paths": [
-            "expected.attributes.id",
-            "expected.attributes.taggable_id",
-            "value.attributes.id",
-            "value.attributes.taggable_id"
-          ],
-          "statements_volatile": true
+          ]
         }
       ],
       "trailing_statements": 2,
@@ -212,11 +196,11 @@
           "expected": {
             "__record": "Tagging",
             "attributes": {
-              "id": 16,
+              "id": 1,
               "tag_id": null,
               "super_tag_id": null,
               "taggable_type": "Namespaced::Post",
-              "taggable_id": 16,
+              "taggable_id": 1,
               "comment": null,
               "type": null
             }
@@ -224,11 +208,11 @@
           "value": {
             "__record": "Tagging",
             "attributes": {
-              "id": 16,
+              "id": 1,
               "tag_id": null,
               "super_tag_id": null,
               "taggable_type": "Namespaced::Post",
-              "taggable_id": 16,
+              "taggable_id": 1,
               "comment": null,
               "type": null
             }
@@ -275,7 +259,7 @@
               "name": "Tagging Create",
               "binds": [
                 "Namespaced::Post",
-                16
+                1
               ]
             },
             {
@@ -283,7 +267,7 @@
               "name": "Namespaced::Post Update All",
               "binds": [
                 1,
-                16
+                1
               ]
             },
             {
@@ -294,7 +278,7 @@
               "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
               "name": "Tagging Load",
               "binds": [
-                16,
+                1,
                 "Namespaced::Post",
                 1
               ]
@@ -308,15 +292,7 @@
                 1
               ]
             }
-          ],
-          "volatile": true,
-          "volatile_paths": [
-            "expected.attributes.id",
-            "expected.attributes.taggable_id",
-            "value.attributes.id",
-            "value.attributes.taggable_id"
-          ],
-          "statements_volatile": true
+          ]
         },
         {
           "line": 54,
@@ -325,11 +301,11 @@
           "expected": {
             "__record": "Tagging",
             "attributes": {
-              "id": 16,
+              "id": 1,
               "tag_id": null,
               "super_tag_id": null,
               "taggable_type": "Namespaced::Post",
-              "taggable_id": 16,
+              "taggable_id": 1,
               "comment": null,
               "type": null
             }
@@ -337,11 +313,11 @@
           "value": {
             "__record": "Tagging",
             "attributes": {
-              "id": 16,
+              "id": 1,
               "tag_id": null,
               "super_tag_id": null,
               "taggable_type": "Namespaced::Post",
-              "taggable_id": 16,
+              "taggable_id": 1,
               "comment": null,
               "type": null
             }
@@ -363,13 +339,6 @@
                 1
               ]
             }
-          ],
-          "volatile": true,
-          "volatile_paths": [
-            "expected.attributes.id",
-            "expected.attributes.taggable_id",
-            "value.attributes.id",
-            "value.attributes.taggable_id"
           ]
         }
       ],
@@ -390,11 +359,11 @@
           "expected": {
             "__record": "Tagging",
             "attributes": {
-              "id": 14,
+              "id": 1,
               "tag_id": null,
               "super_tag_id": null,
               "taggable_type": "Namespaced::Post",
-              "taggable_id": 14,
+              "taggable_id": 1,
               "comment": null,
               "type": null
             }
@@ -402,11 +371,11 @@
           "value": {
             "__record": "Tagging",
             "attributes": {
-              "id": 14,
+              "id": 1,
               "tag_id": null,
               "super_tag_id": null,
               "taggable_type": "Namespaced::Post",
-              "taggable_id": 14,
+              "taggable_id": 1,
               "comment": null,
               "type": null
             }
@@ -453,7 +422,7 @@
               "name": "Tagging Create",
               "binds": [
                 "Namespaced::Post",
-                14
+                1
               ]
             },
             {
@@ -461,7 +430,7 @@
               "name": "Namespaced::Post Update All",
               "binds": [
                 1,
-                14
+                1
               ]
             },
             {
@@ -472,7 +441,7 @@
               "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
               "name": "Tagging Load",
               "binds": [
-                14,
+                1,
                 "Namespaced::Post",
                 1
               ]
@@ -490,19 +459,11 @@
               "name": "Tagging Load",
               "binds": [
                 "Namespaced::Post",
-                14,
+                1,
                 1
               ]
             }
-          ],
-          "volatile": true,
-          "volatile_paths": [
-            "expected.attributes.id",
-            "expected.attributes.taggable_id",
-            "value.attributes.id",
-            "value.attributes.taggable_id"
-          ],
-          "statements_volatile": true
+          ]
         },
         {
           "line": 64,
@@ -511,11 +472,11 @@
           "expected": {
             "__record": "Tagging",
             "attributes": {
-              "id": 14,
+              "id": 1,
               "tag_id": null,
               "super_tag_id": null,
               "taggable_type": "Namespaced::Post",
-              "taggable_id": 14,
+              "taggable_id": 1,
               "comment": null,
               "type": null
             }
@@ -523,11 +484,11 @@
           "value": {
             "__record": "Tagging",
             "attributes": {
-              "id": 14,
+              "id": 1,
               "tag_id": null,
               "super_tag_id": null,
               "taggable_type": "Namespaced::Post",
-              "taggable_id": 14,
+              "taggable_id": 1,
               "comment": null,
               "type": null
             }
@@ -545,19 +506,11 @@
               "name": "Tagging Load",
               "binds": [
                 "Namespaced::Post",
-                14,
+                1,
                 1
               ]
             }
-          ],
-          "volatile": true,
-          "volatile_paths": [
-            "expected.attributes.id",
-            "expected.attributes.taggable_id",
-            "value.attributes.id",
-            "value.attributes.taggable_id"
-          ],
-          "statements_volatile": true
+          ]
         }
       ],
       "trailing_statements": 2,
@@ -577,11 +530,11 @@
           "expected": {
             "__record": "Tagging",
             "attributes": {
-              "id": 13,
+              "id": 1,
               "tag_id": null,
               "super_tag_id": null,
               "taggable_type": "Namespaced::Post",
-              "taggable_id": 13,
+              "taggable_id": 1,
               "comment": null,
               "type": null
             }
@@ -589,11 +542,11 @@
           "value": {
             "__record": "Tagging",
             "attributes": {
-              "id": 13,
+              "id": 1,
               "tag_id": null,
               "super_tag_id": null,
               "taggable_type": "Namespaced::Post",
-              "taggable_id": 13,
+              "taggable_id": 1,
               "comment": null,
               "type": null
             }
@@ -640,7 +593,7 @@
               "name": "Tagging Create",
               "binds": [
                 "Namespaced::Post",
-                13
+                1
               ]
             },
             {
@@ -648,7 +601,7 @@
               "name": "Namespaced::Post Update All",
               "binds": [
                 1,
-                13
+                1
               ]
             },
             {
@@ -659,7 +612,7 @@
               "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
               "name": "Tagging Load",
               "binds": [
-                13,
+                1,
                 "Namespaced::Post",
                 1
               ]
@@ -677,18 +630,10 @@
               "name": "Tagging Load",
               "binds": [
                 "Namespaced::Post",
-                13
+                1
               ]
             }
-          ],
-          "volatile": true,
-          "volatile_paths": [
-            "expected.attributes.id",
-            "expected.attributes.taggable_id",
-            "value.attributes.id",
-            "value.attributes.taggable_id"
-          ],
-          "statements_volatile": true
+          ]
         },
         {
           "line": 44,
@@ -697,11 +642,11 @@
           "expected": {
             "__record": "Tagging",
             "attributes": {
-              "id": 13,
+              "id": 1,
               "tag_id": null,
               "super_tag_id": null,
               "taggable_type": "Namespaced::Post",
-              "taggable_id": 13,
+              "taggable_id": 1,
               "comment": null,
               "type": null
             }
@@ -709,11 +654,11 @@
           "value": {
             "__record": "Tagging",
             "attributes": {
-              "id": 13,
+              "id": 1,
               "tag_id": null,
               "super_tag_id": null,
               "taggable_type": "Namespaced::Post",
-              "taggable_id": 13,
+              "taggable_id": 1,
               "comment": null,
               "type": null
             }
@@ -739,18 +684,10 @@
               "name": "Tagging Load",
               "binds": [
                 "Namespaced::Post",
-                13
+                1
               ]
             }
-          ],
-          "volatile": true,
-          "volatile_paths": [
-            "expected.attributes.id",
-            "expected.attributes.taggable_id",
-            "value.attributes.id",
-            "value.attributes.taggable_id"
-          ],
-          "statements_volatile": true
+          ]
         }
       ],
       "trailing_statements": 2,
@@ -770,11 +707,11 @@
           "expected": {
             "__record": "Tagging",
             "attributes": {
-              "id": 11,
+              "id": 1,
               "tag_id": null,
               "super_tag_id": null,
               "taggable_type": "Namespaced::Post",
-              "taggable_id": 11,
+              "taggable_id": 1,
               "comment": null,
               "type": null
             }
@@ -782,11 +719,11 @@
           "value": {
             "__record": "Tagging",
             "attributes": {
-              "id": 11,
+              "id": 1,
               "tag_id": null,
               "super_tag_id": null,
               "taggable_type": "Namespaced::Post",
-              "taggable_id": 11,
+              "taggable_id": 1,
               "comment": null,
               "type": null
             }
@@ -833,7 +770,7 @@
               "name": "Tagging Create",
               "binds": [
                 "Namespaced::Post",
-                11
+                1
               ]
             },
             {
@@ -841,7 +778,7 @@
               "name": "Namespaced::Post Update All",
               "binds": [
                 1,
-                11
+                1
               ]
             },
             {
@@ -852,7 +789,7 @@
               "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
               "name": "Tagging Load",
               "binds": [
-                11,
+                1,
                 "Namespaced::Post",
                 1
               ]
@@ -869,20 +806,12 @@
               "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
               "name": "Tagging Load",
               "binds": [
-                11,
+                1,
                 "Namespaced::Post",
                 1
               ]
             }
-          ],
-          "volatile": true,
-          "volatile_paths": [
-            "expected.attributes.id",
-            "expected.attributes.taggable_id",
-            "value.attributes.id",
-            "value.attributes.taggable_id"
-          ],
-          "statements_volatile": true
+          ]
         },
         {
           "line": 34,
@@ -891,11 +820,11 @@
           "expected": {
             "__record": "Tagging",
             "attributes": {
-              "id": 11,
+              "id": 1,
               "tag_id": null,
               "super_tag_id": null,
               "taggable_type": "Namespaced::Post",
-              "taggable_id": 11,
+              "taggable_id": 1,
               "comment": null,
               "type": null
             }
@@ -903,11 +832,11 @@
           "value": {
             "__record": "Tagging",
             "attributes": {
-              "id": 11,
+              "id": 1,
               "tag_id": null,
               "super_tag_id": null,
               "taggable_type": "Namespaced::Post",
-              "taggable_id": 11,
+              "taggable_id": 1,
               "comment": null,
               "type": null
             }
@@ -932,20 +861,12 @@
               "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
               "name": "Tagging Load",
               "binds": [
-                11,
+                1,
                 "Namespaced::Post",
                 1
               ]
             }
-          ],
-          "volatile": true,
-          "volatile_paths": [
-            "expected.attributes.id",
-            "expected.attributes.taggable_id",
-            "value.attributes.id",
-            "value.attributes.taggable_id"
-          ],
-          "statements_volatile": true
+          ]
         }
       ],
       "trailing_statements": 2,
@@ -965,11 +886,11 @@
           "expected": {
             "__record": "Tagging",
             "attributes": {
-              "id": 12,
+              "id": 1,
               "tag_id": null,
               "super_tag_id": null,
               "taggable_type": "Namespaced::Post",
-              "taggable_id": 12,
+              "taggable_id": 1,
               "comment": null,
               "type": null
             }
@@ -977,11 +898,11 @@
           "value": {
             "__record": "Tagging",
             "attributes": {
-              "id": 12,
+              "id": 1,
               "tag_id": null,
               "super_tag_id": null,
               "taggable_type": "Namespaced::Post",
-              "taggable_id": 12,
+              "taggable_id": 1,
               "comment": null,
               "type": null
             }
@@ -1028,7 +949,7 @@
               "name": "Tagging Create",
               "binds": [
                 "Namespaced::Post",
-                12
+                1
               ]
             },
             {
@@ -1036,7 +957,7 @@
               "name": "Namespaced::Post Update All",
               "binds": [
                 1,
-                12
+                1
               ]
             },
             {
@@ -1047,7 +968,7 @@
               "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
               "name": "Tagging Load",
               "binds": [
-                12,
+                1,
                 "Namespaced::Post",
                 1
               ]
@@ -1061,15 +982,7 @@
                 1
               ]
             }
-          ],
-          "volatile": true,
-          "volatile_paths": [
-            "expected.attributes.id",
-            "expected.attributes.taggable_id",
-            "value.attributes.id",
-            "value.attributes.taggable_id"
-          ],
-          "statements_volatile": true
+          ]
         },
         {
           "line": 54,
@@ -1078,11 +991,11 @@
           "expected": {
             "__record": "Tagging",
             "attributes": {
-              "id": 12,
+              "id": 1,
               "tag_id": null,
               "super_tag_id": null,
               "taggable_type": "Namespaced::Post",
-              "taggable_id": 12,
+              "taggable_id": 1,
               "comment": null,
               "type": null
             }
@@ -1090,11 +1003,11 @@
           "value": {
             "__record": "Tagging",
             "attributes": {
-              "id": 12,
+              "id": 1,
               "tag_id": null,
               "super_tag_id": null,
               "taggable_type": "Namespaced::Post",
-              "taggable_id": 12,
+              "taggable_id": 1,
               "comment": null,
               "type": null
             }
@@ -1116,13 +1029,6 @@
                 1
               ]
             }
-          ],
-          "volatile": true,
-          "volatile_paths": [
-            "expected.attributes.id",
-            "expected.attributes.taggable_id",
-            "value.attributes.id",
-            "value.attributes.taggable_id"
           ]
         }
       ],
@@ -1143,11 +1049,11 @@
           "expected": {
             "__record": "Tagging",
             "attributes": {
-              "id": 10,
+              "id": 1,
               "tag_id": null,
               "super_tag_id": null,
               "taggable_type": "Namespaced::Post",
-              "taggable_id": 10,
+              "taggable_id": 1,
               "comment": null,
               "type": null
             }
@@ -1155,11 +1061,11 @@
           "value": {
             "__record": "Tagging",
             "attributes": {
-              "id": 10,
+              "id": 1,
               "tag_id": null,
               "super_tag_id": null,
               "taggable_type": "Namespaced::Post",
-              "taggable_id": 10,
+              "taggable_id": 1,
               "comment": null,
               "type": null
             }
@@ -1206,7 +1112,7 @@
               "name": "Tagging Create",
               "binds": [
                 "Namespaced::Post",
-                10
+                1
               ]
             },
             {
@@ -1214,7 +1120,7 @@
               "name": "Namespaced::Post Update All",
               "binds": [
                 1,
-                10
+                1
               ]
             },
             {
@@ -1225,7 +1131,7 @@
               "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
               "name": "Tagging Load",
               "binds": [
-                10,
+                1,
                 "Namespaced::Post",
                 1
               ]
@@ -1243,19 +1149,11 @@
               "name": "Tagging Load",
               "binds": [
                 "Namespaced::Post",
-                10,
+                1,
                 1
               ]
             }
-          ],
-          "volatile": true,
-          "volatile_paths": [
-            "expected.attributes.id",
-            "expected.attributes.taggable_id",
-            "value.attributes.id",
-            "value.attributes.taggable_id"
-          ],
-          "statements_volatile": true
+          ]
         },
         {
           "line": 64,
@@ -1264,11 +1162,11 @@
           "expected": {
             "__record": "Tagging",
             "attributes": {
-              "id": 10,
+              "id": 1,
               "tag_id": null,
               "super_tag_id": null,
               "taggable_type": "Namespaced::Post",
-              "taggable_id": 10,
+              "taggable_id": 1,
               "comment": null,
               "type": null
             }
@@ -1276,11 +1174,11 @@
           "value": {
             "__record": "Tagging",
             "attributes": {
-              "id": 10,
+              "id": 1,
               "tag_id": null,
               "super_tag_id": null,
               "taggable_type": "Namespaced::Post",
-              "taggable_id": 10,
+              "taggable_id": 1,
               "comment": null,
               "type": null
             }
@@ -1298,19 +1196,11 @@
               "name": "Tagging Load",
               "binds": [
                 "Namespaced::Post",
-                10,
+                1,
                 1
               ]
             }
-          ],
-          "volatile": true,
-          "volatile_paths": [
-            "expected.attributes.id",
-            "expected.attributes.taggable_id",
-            "value.attributes.id",
-            "value.attributes.taggable_id"
-          ],
-          "statements_volatile": true
+          ]
         }
       ],
       "trailing_statements": 2,
@@ -1330,11 +1220,11 @@
           "expected": {
             "__record": "Tagging",
             "attributes": {
-              "id": 9,
+              "id": 1,
               "tag_id": null,
               "super_tag_id": null,
               "taggable_type": "Namespaced::Post",
-              "taggable_id": 9,
+              "taggable_id": 1,
               "comment": null,
               "type": null
             }
@@ -1342,11 +1232,11 @@
           "value": {
             "__record": "Tagging",
             "attributes": {
-              "id": 9,
+              "id": 1,
               "tag_id": null,
               "super_tag_id": null,
               "taggable_type": "Namespaced::Post",
-              "taggable_id": 9,
+              "taggable_id": 1,
               "comment": null,
               "type": null
             }
@@ -1393,7 +1283,7 @@
               "name": "Tagging Create",
               "binds": [
                 "Namespaced::Post",
-                9
+                1
               ]
             },
             {
@@ -1401,7 +1291,7 @@
               "name": "Namespaced::Post Update All",
               "binds": [
                 1,
-                9
+                1
               ]
             },
             {
@@ -1412,7 +1302,7 @@
               "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
               "name": "Tagging Load",
               "binds": [
-                9,
+                1,
                 "Namespaced::Post",
                 1
               ]
@@ -1430,18 +1320,10 @@
               "name": "Tagging Load",
               "binds": [
                 "Namespaced::Post",
-                9
+                1
               ]
             }
-          ],
-          "volatile": true,
-          "volatile_paths": [
-            "expected.attributes.id",
-            "expected.attributes.taggable_id",
-            "value.attributes.id",
-            "value.attributes.taggable_id"
-          ],
-          "statements_volatile": true
+          ]
         },
         {
           "line": 44,
@@ -1450,11 +1332,11 @@
           "expected": {
             "__record": "Tagging",
             "attributes": {
-              "id": 9,
+              "id": 1,
               "tag_id": null,
               "super_tag_id": null,
               "taggable_type": "Namespaced::Post",
-              "taggable_id": 9,
+              "taggable_id": 1,
               "comment": null,
               "type": null
             }
@@ -1462,11 +1344,11 @@
           "value": {
             "__record": "Tagging",
             "attributes": {
-              "id": 9,
+              "id": 1,
               "tag_id": null,
               "super_tag_id": null,
               "taggable_type": "Namespaced::Post",
-              "taggable_id": 9,
+              "taggable_id": 1,
               "comment": null,
               "type": null
             }
@@ -1492,18 +1374,10 @@
               "name": "Tagging Load",
               "binds": [
                 "Namespaced::Post",
-                9
+                1
               ]
             }
-          ],
-          "volatile": true,
-          "volatile_paths": [
-            "expected.attributes.id",
-            "expected.attributes.taggable_id",
-            "value.attributes.id",
-            "value.attributes.taggable_id"
-          ],
-          "statements_volatile": true
+          ]
         }
       ],
       "trailing_statements": 2,
@@ -1563,7 +1437,7 @@
               "name": "Tagging Create",
               "binds": [
                 "Namespaced::Post",
-                3
+                1
               ]
             },
             {
@@ -1571,7 +1445,7 @@
               "name": "Namespaced::Post Update All",
               "binds": [
                 1,
-                3
+                1
               ]
             },
             {
@@ -1582,7 +1456,7 @@
               "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
               "name": "Tagging Load",
               "binds": [
-                3,
+                1,
                 "Namespaced::Post",
                 1
               ]
@@ -1599,13 +1473,12 @@
               "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
               "name": "Tagging Load",
               "binds": [
-                3,
+                1,
                 "Post",
                 1
               ]
             }
-          ],
-          "statements_volatile": true
+          ]
         },
         {
           "line": 106,
@@ -1614,11 +1487,11 @@
           "expected": {
             "__record": "Tagging",
             "attributes": {
-              "id": 3,
+              "id": 1,
               "tag_id": null,
               "super_tag_id": null,
               "taggable_type": "Namespaced::Post",
-              "taggable_id": 3,
+              "taggable_id": 1,
               "comment": null,
               "type": null
             }
@@ -1626,11 +1499,11 @@
           "value": {
             "__record": "Tagging",
             "attributes": {
-              "id": 3,
+              "id": 1,
               "tag_id": null,
               "super_tag_id": null,
               "taggable_type": "Namespaced::Post",
-              "taggable_id": 3,
+              "taggable_id": 1,
               "comment": null,
               "type": null
             }
@@ -1655,20 +1528,12 @@
               "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
               "name": "Tagging Load",
               "binds": [
-                3,
+                1,
                 "Namespaced::Post",
                 1
               ]
             }
-          ],
-          "volatile": true,
-          "volatile_paths": [
-            "expected.attributes.id",
-            "expected.attributes.taggable_id",
-            "value.attributes.id",
-            "value.attributes.taggable_id"
-          ],
-          "statements_volatile": true
+          ]
         }
       ],
       "trailing_statements": 2,
@@ -1728,7 +1593,7 @@
               "name": "Tagging Create",
               "binds": [
                 "Namespaced::Post",
-                4
+                1
               ]
             },
             {
@@ -1736,7 +1601,7 @@
               "name": "Namespaced::Post Update All",
               "binds": [
                 1,
-                4
+                1
               ]
             },
             {
@@ -1747,7 +1612,7 @@
               "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
               "name": "Tagging Load",
               "binds": [
-                4,
+                1,
                 "Namespaced::Post",
                 1
               ]
@@ -1761,8 +1626,7 @@
                 1
               ]
             }
-          ],
-          "statements_volatile": true
+          ]
         },
         {
           "line": 126,
@@ -1771,11 +1635,11 @@
           "expected": {
             "__record": "Tagging",
             "attributes": {
-              "id": 4,
+              "id": 1,
               "tag_id": null,
               "super_tag_id": null,
               "taggable_type": "Namespaced::Post",
-              "taggable_id": 4,
+              "taggable_id": 1,
               "comment": null,
               "type": null
             }
@@ -1783,11 +1647,11 @@
           "value": {
             "__record": "Tagging",
             "attributes": {
-              "id": 4,
+              "id": 1,
               "tag_id": null,
               "super_tag_id": null,
               "taggable_type": "Namespaced::Post",
-              "taggable_id": 4,
+              "taggable_id": 1,
               "comment": null,
               "type": null
             }
@@ -1809,13 +1673,6 @@
                 1
               ]
             }
-          ],
-          "volatile": true,
-          "volatile_paths": [
-            "expected.attributes.id",
-            "expected.attributes.taggable_id",
-            "value.attributes.id",
-            "value.attributes.taggable_id"
           ]
         }
       ],
@@ -1876,7 +1733,7 @@
               "name": "Tagging Create",
               "binds": [
                 "Namespaced::Post",
-                2
+                1
               ]
             },
             {
@@ -1884,7 +1741,7 @@
               "name": "Namespaced::Post Update All",
               "binds": [
                 1,
-                2
+                1
               ]
             },
             {
@@ -1895,7 +1752,7 @@
               "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
               "name": "Tagging Load",
               "binds": [
-                2,
+                1,
                 "Namespaced::Post",
                 1
               ]
@@ -1913,12 +1770,11 @@
               "name": "Tagging Load",
               "binds": [
                 "Post",
-                2,
+                1,
                 1
               ]
             }
-          ],
-          "statements_volatile": true
+          ]
         },
         {
           "line": 136,
@@ -1927,11 +1783,11 @@
           "expected": {
             "__record": "Tagging",
             "attributes": {
-              "id": 2,
+              "id": 1,
               "tag_id": null,
               "super_tag_id": null,
               "taggable_type": "Namespaced::Post",
-              "taggable_id": 2,
+              "taggable_id": 1,
               "comment": null,
               "type": null
             }
@@ -1939,11 +1795,11 @@
           "value": {
             "__record": "Tagging",
             "attributes": {
-              "id": 2,
+              "id": 1,
               "tag_id": null,
               "super_tag_id": null,
               "taggable_type": "Namespaced::Post",
-              "taggable_id": 2,
+              "taggable_id": 1,
               "comment": null,
               "type": null
             }
@@ -1961,19 +1817,11 @@
               "name": "Tagging Load",
               "binds": [
                 "Namespaced::Post",
-                2,
+                1,
                 1
               ]
             }
-          ],
-          "volatile": true,
-          "volatile_paths": [
-            "expected.attributes.id",
-            "expected.attributes.taggable_id",
-            "value.attributes.id",
-            "value.attributes.taggable_id"
-          ],
-          "statements_volatile": true
+          ]
         }
       ],
       "trailing_statements": 2,
@@ -2073,8 +1921,7 @@
                 1
               ]
             }
-          ],
-          "statements_volatile": true
+          ]
         },
         {
           "line": 116,
@@ -2128,15 +1975,7 @@
                 1
               ]
             }
-          ],
-          "volatile": true,
-          "volatile_paths": [
-            "expected.attributes.id",
-            "expected.attributes.taggable_id",
-            "value.attributes.id",
-            "value.attributes.taggable_id"
-          ],
-          "statements_volatile": true
+          ]
         }
       ],
       "trailing_statements": 2,
@@ -2196,7 +2035,7 @@
               "name": "Tagging Create",
               "binds": [
                 "Post",
-                7
+                1
               ]
             },
             {
@@ -2204,7 +2043,7 @@
               "name": "Namespaced::Post Update All",
               "binds": [
                 1,
-                7
+                1
               ]
             },
             {
@@ -2215,7 +2054,7 @@
               "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
               "name": "Tagging Load",
               "binds": [
-                7,
+                1,
                 "Post",
                 1
               ]
@@ -2232,13 +2071,12 @@
               "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
               "name": "Tagging Load",
               "binds": [
-                7,
+                1,
                 "Namespaced::Post",
                 1
               ]
             }
-          ],
-          "statements_volatile": true
+          ]
         },
         {
           "line": 106,
@@ -2247,11 +2085,11 @@
           "expected": {
             "__record": "Tagging",
             "attributes": {
-              "id": 7,
+              "id": 1,
               "tag_id": null,
               "super_tag_id": null,
               "taggable_type": "Post",
-              "taggable_id": 7,
+              "taggable_id": 1,
               "comment": null,
               "type": null
             }
@@ -2259,11 +2097,11 @@
           "value": {
             "__record": "Tagging",
             "attributes": {
-              "id": 7,
+              "id": 1,
               "tag_id": null,
               "super_tag_id": null,
               "taggable_type": "Post",
-              "taggable_id": 7,
+              "taggable_id": 1,
               "comment": null,
               "type": null
             }
@@ -2288,20 +2126,12 @@
               "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
               "name": "Tagging Load",
               "binds": [
-                7,
+                1,
                 "Post",
                 1
               ]
             }
-          ],
-          "volatile": true,
-          "volatile_paths": [
-            "expected.attributes.id",
-            "expected.attributes.taggable_id",
-            "value.attributes.id",
-            "value.attributes.taggable_id"
-          ],
-          "statements_volatile": true
+          ]
         }
       ],
       "trailing_statements": 2,
@@ -2361,7 +2191,7 @@
               "name": "Tagging Create",
               "binds": [
                 "Post",
-                8
+                1
               ]
             },
             {
@@ -2369,7 +2199,7 @@
               "name": "Namespaced::Post Update All",
               "binds": [
                 1,
-                8
+                1
               ]
             },
             {
@@ -2380,7 +2210,7 @@
               "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
               "name": "Tagging Load",
               "binds": [
-                8,
+                1,
                 "Post",
                 1
               ]
@@ -2394,8 +2224,7 @@
                 1
               ]
             }
-          ],
-          "statements_volatile": true
+          ]
         },
         {
           "line": 126,
@@ -2404,11 +2233,11 @@
           "expected": {
             "__record": "Tagging",
             "attributes": {
-              "id": 8,
+              "id": 1,
               "tag_id": null,
               "super_tag_id": null,
               "taggable_type": "Post",
-              "taggable_id": 8,
+              "taggable_id": 1,
               "comment": null,
               "type": null
             }
@@ -2416,11 +2245,11 @@
           "value": {
             "__record": "Tagging",
             "attributes": {
-              "id": 8,
+              "id": 1,
               "tag_id": null,
               "super_tag_id": null,
               "taggable_type": "Post",
-              "taggable_id": 8,
+              "taggable_id": 1,
               "comment": null,
               "type": null
             }
@@ -2442,13 +2271,6 @@
                 1
               ]
             }
-          ],
-          "volatile": true,
-          "volatile_paths": [
-            "expected.attributes.id",
-            "expected.attributes.taggable_id",
-            "value.attributes.id",
-            "value.attributes.taggable_id"
           ]
         }
       ],
@@ -2509,7 +2331,7 @@
               "name": "Tagging Create",
               "binds": [
                 "Post",
-                6
+                1
               ]
             },
             {
@@ -2517,7 +2339,7 @@
               "name": "Namespaced::Post Update All",
               "binds": [
                 1,
-                6
+                1
               ]
             },
             {
@@ -2528,7 +2350,7 @@
               "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
               "name": "Tagging Load",
               "binds": [
-                6,
+                1,
                 "Post",
                 1
               ]
@@ -2546,12 +2368,11 @@
               "name": "Tagging Load",
               "binds": [
                 "Namespaced::Post",
-                6,
+                1,
                 1
               ]
             }
-          ],
-          "statements_volatile": true
+          ]
         },
         {
           "line": 136,
@@ -2560,11 +2381,11 @@
           "expected": {
             "__record": "Tagging",
             "attributes": {
-              "id": 6,
+              "id": 1,
               "tag_id": null,
               "super_tag_id": null,
               "taggable_type": "Post",
-              "taggable_id": 6,
+              "taggable_id": 1,
               "comment": null,
               "type": null
             }
@@ -2572,11 +2393,11 @@
           "value": {
             "__record": "Tagging",
             "attributes": {
-              "id": 6,
+              "id": 1,
               "tag_id": null,
               "super_tag_id": null,
               "taggable_type": "Post",
-              "taggable_id": 6,
+              "taggable_id": 1,
               "comment": null,
               "type": null
             }
@@ -2594,19 +2415,11 @@
               "name": "Tagging Load",
               "binds": [
                 "Post",
-                6,
+                1,
                 1
               ]
             }
-          ],
-          "volatile": true,
-          "volatile_paths": [
-            "expected.attributes.id",
-            "expected.attributes.taggable_id",
-            "value.attributes.id",
-            "value.attributes.taggable_id"
-          ],
-          "statements_volatile": true
+          ]
         }
       ],
       "trailing_statements": 2,
@@ -2666,7 +2479,7 @@
               "name": "Tagging Create",
               "binds": [
                 "Post",
-                5
+                1
               ]
             },
             {
@@ -2674,7 +2487,7 @@
               "name": "Namespaced::Post Update All",
               "binds": [
                 1,
-                5
+                1
               ]
             },
             {
@@ -2685,7 +2498,7 @@
               "sql": "SELECT \"taggings\".* FROM \"taggings\" WHERE \"taggings\".\"taggable_id\" = $1 AND \"taggings\".\"taggable_type\" = $2 LIMIT $3",
               "name": "Tagging Load",
               "binds": [
-                5,
+                1,
                 "Post",
                 1
               ]
@@ -2703,11 +2516,10 @@
               "name": "Tagging Load",
               "binds": [
                 "Namespaced::Post",
-                5
+                1
               ]
             }
-          ],
-          "statements_volatile": true
+          ]
         },
         {
           "line": 116,
@@ -2716,11 +2528,11 @@
           "expected": {
             "__record": "Tagging",
             "attributes": {
-              "id": 5,
+              "id": 1,
               "tag_id": null,
               "super_tag_id": null,
               "taggable_type": "Post",
-              "taggable_id": 5,
+              "taggable_id": 1,
               "comment": null,
               "type": null
             }
@@ -2728,11 +2540,11 @@
           "value": {
             "__record": "Tagging",
             "attributes": {
-              "id": 5,
+              "id": 1,
               "tag_id": null,
               "super_tag_id": null,
               "taggable_type": "Post",
-              "taggable_id": 5,
+              "taggable_id": 1,
               "comment": null,
               "type": null
             }
@@ -2758,18 +2570,10 @@
               "name": "Tagging Load",
               "binds": [
                 "Post",
-                5
+                1
               ]
             }
-          ],
-          "volatile": true,
-          "volatile_paths": [
-            "expected.attributes.id",
-            "expected.attributes.taggable_id",
-            "value.attributes.id",
-            "value.attributes.taggable_id"
-          ],
-          "statements_volatile": true
+          ]
         }
       ],
       "trailing_statements": 2,

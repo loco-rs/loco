@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compute the 16 KPIs (research/orm-eval/KPIS.md) from recorded outputs.
+"""Compute the KPIs (research/orm-eval/KPIS.md) from recorded outputs.
 
 Joins the manifest with libtest output (pass/fail is never stored in the
 manifest, PLAN §5.2) and reads the other result files listed below. Writes
@@ -19,6 +19,8 @@ Inputs (all optional; missing ones make their KPI "not yet measured"):
   state/eval.json            {tasks, compile_first_try, pass_after_repair} (KPI 9)
   state/ratchet.json         written by ratchet.py (KPI 10)
   state/maturity/coverage.json (KPI 12, coverage.py); curve.jsonl (KPI 16, curve.py)
+  <verify>/bench.json        loco-orm-bench --out (KPI 17, D136); <verify>/compile-time.json
+                             loco-orm-bench/compile_time.py --out (KPI 17, optional)
   state/maturity/round-N/summary.json  {corpus_apps, corpus_apps_agree, corpus_unexplained,
                              qgen_unexplained, faults_total, faults_passed} (KPIs 13-15)
 
@@ -272,7 +274,33 @@ def kpi_rows(rows, vdir, state):
         out[16] = (st["text"], "met" if st["stop"] else "not met")
     else:
         out[16] = (NYM, NYM)
+    out[17] = bench_kpi(v("bench.json"), v("compile-time.json"))
     return out, stats
+
+
+BENCH_OPS = [("b1_find_by_pk", "b1"), ("b2_list_100", "b2"), ("b3_insert", "b3"),
+             ("b4_update_one_column", "b4"), ("b5_eager_100x10", "b5")]
+
+
+def bench_kpi(bench_path, compile_path):
+    """KPI 17 (D136): loco-orm's time per operation as a multiple of raw sqlx's. Measured, no target yet."""
+    b = O.read_json(bench_path) if bench_path else None
+    if not b or not b.get("results"):
+        return (NYM, NYM)
+    text = []
+    for dialect, res in sorted(b["results"].items()):
+        med = res.get("medians", {})
+        loco, base = med.get("loco-orm"), med.get("sqlx")
+        if not loco or not base:
+            continue
+        ratios = [f"{short} {loco[k] / base[k]:.2f}x" for k, short in BENCH_OPS if k in loco and base.get(k)]
+        text.append(f"{dialect} loco-orm/sqlx: " + ", ".join(ratios))
+    if not text:
+        return (NYM, NYM)
+    c = O.read_json(compile_path) if compile_path else None
+    if c and c.get("build_seconds_median") is not None:
+        text.append(f"clean build of {c.get('models')} models {c['build_seconds_median']:.1f}s")
+    return ("; ".join(text), "measured")
 
 
 def round_summaries(state):
@@ -287,7 +315,8 @@ NAMES = {1: "SQL matches Arel", 2: "Behaviour matches ActiveRecord", 3: '"Not ap
          4: "No hollow tests", 5: "Mistakes are compile errors", 6: "No Ruby idioms or runtime typing",
          7: "Features and guide", 8: "Tests catch bugs", 9: "A newcomer can use it", 10: "Stable and ratcheted",
          11: "End state", 12: "Maturity space covered", 13: "Test apps agree with ActiveRecord",
-         14: "Random queries agree", 15: "Faults and concurrency are handled", 16: "Maturity curve"}
+         14: "Random queries agree", 15: "Faults and concurrency are handled", 16: "Maturity curve",
+         17: "Performance against raw sqlx"}
 
 
 def render(kpis, stats, vdir, date, state):
@@ -332,13 +361,20 @@ def self_test():
         md1 = open(os.path.join(state, "KPI.md")).read()
         run(os.path.join(fx, "manifest"), vdir, state, "2026-12-02")
         assert md1 == open(os.path.join(state, "KPI.md")).read(), "not deterministic"
-        assert len(kpis) == 16 and len(O.read_jsonl(os.path.join(state, "kpi-history.jsonl"))) == 2
+        assert len(kpis) == 17 and len(O.read_jsonl(os.path.join(state, "kpi-history.jsonl"))) == 2
         # arel: 3 rows, 2 port (one only on postgres), 1 na; sqlite run lacks the sqlite-rev pass of a1
         assert "sqlite 0/1" in kpis[1][0] and "postgres 2/2" in kpis[1][0], kpis[1]
         assert kpis[1][1] == "not met"
         assert "sqlite 1/2 (50.0%)" in kpis[2][0] and kpis[2][1] == "not met", kpis[2]
         assert kpis[4] == ("1 of 2 still pass", "not met"), kpis[4]
-        assert kpis[3] == (NYM, NYM) and kpis[16][1] == NYM
+        assert kpis[3] == (NYM, NYM) and kpis[16][1] == NYM and kpis[17] == (NYM, NYM)
+        bench = {"results": {"sqlite": {"medians": {
+            "loco-orm": {"b1_find_by_pk": 30.0, "b2_list_100": 100.0, "b3_insert": 40.0, "b4_update_one_column": 50.0, "b5_eager_100x10": 3000.0},
+            "sqlx": {"b1_find_by_pk": 20.0, "b2_list_100": 80.0, "b3_insert": 40.0, "b4_update_one_column": 25.0, "b5_eager_100x10": 2000.0}}}}}
+        with open(os.path.join(vdir, "bench.json"), "w") as f:
+            json.dump(bench, f)
+        kpis, _ = run(os.path.join(fx, "manifest"), vdir, state, "2026-12-02", history=False)
+        assert kpis[17] == ("sqlite loco-orm/sqlx: b1 1.50x, b2 1.25x, b3 1.00x, b4 2.00x, b5 1.50x", "measured"), kpis[17]
         assert entry["pass_counts"]["arel/postgres"] == 2 and entry["triage"]["associations"]["untriaged"] == 1
         assert "| associations | 3 | 1 | 0 | 2 | 0 | 1/2 | 2/2 |" in md1, md1
     print("kpi.py self-test: ok")

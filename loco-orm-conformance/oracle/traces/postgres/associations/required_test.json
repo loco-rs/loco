@@ -43,7 +43,7 @@
             },
             {
               "sql": "INSERT INTO \"children\" DEFAULT VALUES RETURNING \"id\"",
-              "name": "#<Class:0x00007f80a0573488> Create"
+              "name": "#<Class:0x00007f7287317e40> Create"
             },
             {
               "sql": "COMMIT",
@@ -69,7 +69,7 @@
             },
             {
               "sql": "INSERT INTO \"children\" (\"parent_id\") VALUES ($1) RETURNING \"id\"",
-              "name": "#<Class:0x00007f80a0573488> Create",
+              "name": "#<Class:0x00007f7287317e40> Create",
               "binds": [
                 1
               ]
@@ -165,7 +165,7 @@
             },
             {
               "sql": "INSERT INTO \"children\" (\"parent_id\") VALUES ($1) RETURNING \"id\"",
-              "name": "#<Class:0x00007f809fe021e0> Create",
+              "name": "#<Class:0x00007f728738a148> Create",
               "binds": [
                 1
               ]
@@ -221,7 +221,7 @@
             },
             {
               "sql": "INSERT INTO \"parents\" DEFAULT VALUES RETURNING \"id\"",
-              "name": "#<Class:0x00007f809fcd1eb0> Create"
+              "name": "#<Class:0x00007f72873e1060> Create"
             },
             {
               "sql": "COMMIT",
@@ -243,7 +243,7 @@
             },
             {
               "sql": "INSERT INTO \"parents\" DEFAULT VALUES RETURNING \"id\"",
-              "name": "#<Class:0x00007f809fcd1eb0> Create"
+              "name": "#<Class:0x00007f72873e1060> Create"
             },
             {
               "sql": "INSERT INTO \"children\" (\"parent_id\") VALUES ($1) RETURNING \"id\"",
@@ -395,7 +395,7 @@
             },
             {
               "sql": "INSERT INTO \"children\" (\"parent_id\") VALUES ($1) RETURNING \"id\"",
-              "name": "#<Class:0x00007f809fcde610> Create",
+              "name": "#<Class:0x00007f728728fab8> Create",
               "binds": [
                 1
               ]
@@ -547,7 +547,7 @@
             },
             {
               "sql": "INSERT INTO \"parents\" DEFAULT VALUES RETURNING \"id\"",
-              "name": "#<Class:0x00007f809fe3ac98> Create"
+              "name": "#<Class:0x00007f7287380508> Create"
             },
             {
               "sql": "INSERT INTO \"children\" (\"parent_id\") VALUES ($1) RETURNING \"id\"",

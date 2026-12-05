@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "verify 35 running at 2e02eff in /home/user/verify-wt (A2 R1 Q2 K1 Y1 J1 T2 W2 + H1 I1 W1 D1 C1); next free decision D133",
+  "step": "verify 35 green; D145 merged; UPSTREAM U1 ready (awaiting owner); 7 cloud units green, under Opus review + re-merging base 09f1184; next: merge them, then sharded verify 36; next free decision D146",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -102,18 +102,26 @@
       "branch": "claude/orm-unit-l1",
       "decision": "D130",
       "guide": 65,
-      "session": "session_01GMTETfVGVK6m4wn1e5gE1t"
+      "session": "session_01GMTETfVGVK6m4wn1e5gE1t",
+      "merged": true
     },
     "Z1": {
       "branch": "claude/orm-unit-z1",
       "decision": "D131",
       "guide": 66,
-      "session": "session_01GMTEThfSURRdwetTcr5bc9"
+      "session": "session_01GMTEThfSURRdwetTcr5bc9",
+      "merged": true
+    },
+    "W6A": {
+      "branch": "claude/orm-unit-w6a",
+      "session": "session_01GMTETix39taDZ6jE9RGgb9",
+      "decision": "D140",
+      "merged": false
     }
   },
   "parked": false,
   "fix_rounds": {},
-  "last_green": 33,
+  "last_green": 35,
   "batch_size": 1000,
   "open_decisions": [],
   "probes": {

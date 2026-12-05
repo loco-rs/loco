@@ -1,22 +1,356 @@
-//! `scoping/relation_scoping_test.rb`: the STI row (unit T3, D126).
+//! `scoping/relation_scoping_test.rb` (unit Z1, D131).
 //!
-//! `Comment.unscoped { .. }` is a query that is not scoped; a subtype's `type IN (..)` stays on
-//! it even so (D116), so `SpecialComment.find(1)` of a plain comment is `RecordNotFound`.
-
-use loco_orm_conformance::ar::assoc::t3::{Comment, SpecialComment};
+//! `relation.scoping { .. }` makes `relation` the current scope of the model for everything
+//! called inside the block. loco-orm has no ambient scope (D61); `relation.scoping()` is a
+//! [`Scoped`] value, `Model.all` inside the block is `scoped.all()`, `Model.unscoped` is
+//! `scoped.unscoped()` and a nested `inner.scoping` is `scoped.scoping(inner)`. Leaving the block
+//! restores the outer scope because the outer value is still in hand. String conditions
+//! (`where("name = 'David'")`) are the typed `Developer::name.eq(..)`.
+//!
+//! Not ported (D131): the rows that read `Model.current_scope` or call a class method inside the
+//! block (`current_scope_does_not_pollute_sibling_subclasses`, `scoping_is_correctly_restored`,
+//! `scoping_respects_current_class`, `scoping_with_klass_method..`, `scoping_with_query_method..`)
+//! are the ambient state itself (R17); `merge_options` and `scoped_find_joins` assert the text of a
+//! string condition / join (R03).
+use loco_orm::Scoped;
+use loco_orm_conformance::ar::assoc::z1::{Category as ZCategory, Post as ZPost};
+use loco_orm_conformance::models::Developer;
+use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
 
-/// `fixtures :authors, :author_addresses, :developers, :projects, :comments, :posts,
-/// :developers_projects` (`relation_scoping_test.rb:15`).
 const FIXTURES: &[&str] = &[
-    "authors", "author_addresses", "developers", "projects", "comments", "posts",
+    "authors",
+    "author_addresses",
+    "developers",
+    "projects",
+    "comments",
+    "posts",
     "developers_projects",
 ];
 
+/// A `Developer` as Rails records it: `last_name` is the column the generated skeleton calls
+/// `first_name`.
+struct Dev<'a>(&'a Developer);
+
+impl Ser for Dev<'_> {
+    fn ser(&self) -> serde_json::Value {
+        let mut v = loco_orm_conformance::ser::record(self.0);
+        if let Some(attrs) = v["attributes"].as_object_mut() {
+            if let Some(name) = attrs.remove("first_name") {
+                attrs.insert("last_name".into(), name);
+            }
+        }
+        v
+    }
+}
+
+fn gap(slug: &str) -> bool {
+    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
+}
+
 #[tokio::test]
-async fn scoping__relation_scoping__test_scoping_respects_sti_constraint() {
+async fn scoping__relation_scoping__test_scoped_find() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    check("L333", &Comment::unscoped().find(1, &tx).await);
-    check_err("L334", &SpecialComment::unscoped().find(1, &tx).await);
+    let scope: Scoped<Developer> = Developer::filter(Developer::name.eq("David")).scoping();
+    let found = scope.all().find(1_i64, &tx).await;
+    check("L72", &found.ok().as_ref().map(Dev));
+}
+
+#[tokio::test]
+async fn scoping__relation_scoping__test_scoped_find_first() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let scope = Developer::filter(Developer::salary.eq(100_000)).scoping();
+    let first = scope.all().order_by(Developer::name).first(&tx).await.unwrap();
+    check("L79", &first.as_ref().map(Dev));
+}
+
+#[tokio::test]
+async fn scoping__relation_scoping__test_scoped_find_last() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let scope = Developer::query().order_by(Developer::salary).scoping();
+    let last = scope.all().last(&tx).await.unwrap();
+    check("L87", &last.as_ref().map(Dev));
+}
+
+#[tokio::test]
+async fn scoping__relation_scoping__test_scoped_find_last_preserves_scope() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let scope = Developer::query().order_by(Developer::salary).scoping();
+    check("L96", &scope.all().last(&tx).await.unwrap().as_ref().map(Dev));
+    check("L97", &scope.all().first(&tx).await.unwrap().as_ref().map(Dev));
+}
+
+#[tokio::test]
+async fn scoping__relation_scoping__test_scoped_find_combines_and_sanitizes_conditions() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let scope = Developer::filter(Developer::salary.eq(9_000)).scoping();
+    let found = scope
+        .all()
+        .filter(Developer::name.eq("Jamis"))
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L103", &found.as_ref().map(Dev));
+}
+
+#[tokio::test]
+async fn scoping__relation_scoping__test_scoped_find_all() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let scope = Developer::filter(Developer::name.eq("David")).scoping();
+    let all = scope.all().all(&tx).await.unwrap();
+    check(
+        "L123",
+        &serde_json::json!({
+            "__relation": "Developer",
+            "records": all.iter().map(|d| Dev(d).ser()).collect::<Vec<_>>(),
+        }),
+    );
+}
+
+#[tokio::test]
+async fn scoping__relation_scoping__test_scoped_find_select() {
+    // `Developer.select("id, name").scoping`: a partial select list (a typed record always
+    // carries every column).
+    if gap("partial-select") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn scoping__relation_scoping__test_scope_select_concatenates() {
+    if gap("partial-select") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn scoping__relation_scoping__test_scoped_count() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let scope = Developer::filter(Developer::name.eq("David")).scoping();
+    check("L147", &scope.all().count(&tx).await.unwrap());
+    let scope = Developer::filter(Developer::salary.eq(100_000)).scoping();
+    check("L151", &scope.all().count(&tx).await.unwrap());
+    let like = scope
+        .all()
+        .filter(Developer::name.like("fixture_1%"))
+        .count(&tx)
+        .await
+        .unwrap();
+    check("L152", &like);
+}
+
+#[tokio::test]
+async fn scoping__relation_scoping__test_ensure_that_method_scoping_is_correctly_restored() {
+    // The block raises; the scope it held is dropped with it, and a query made afterwards from
+    // the model does not carry the condition.
+    let cx = Cx::new(FIXTURES).await;
+    {
+        let _scope = Developer::filter(Developer::name.eq("Jamis")).scoping();
+    }
+    let sql = Developer::query().to_sql(cx.db().dialect()).unwrap();
+    check("L270", &sql.contains("Jamis"));
+}
+
+#[tokio::test]
+async fn scoping__relation_scoping__test_merge_inner_scope_has_priority() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let outer = Developer::query().limit(5).scoping();
+    let inner = outer.scoping(Developer::query().limit(10));
+    check("L464", &inner.all().all(&tx).await.unwrap().len());
+}
+
+#[tokio::test]
+async fn scoping__relation_scoping__test_replace_options() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let outer = Developer::filter(Developer::name.eq("David")).scoping();
+    // `Developer.unscoped { Developer.where(name: "Jamis").first[:name] }`
+    let jamis = outer
+        .unscoped()
+        .filter(Developer::name.eq("Jamis"))
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L472", &jamis.and_then(|d| d.name));
+    let david = outer.all().first(&tx).await.unwrap();
+    check("L475", &david.and_then(|d| d.name));
+}
+
+/// Only the two assertions that run are ported: the `Developer.unscoped.where(..) do` blocks in
+/// the Rails test are handed to `where`, which ignores them, so what is inside never executes.
+#[tokio::test]
+async fn scoping__relation_scoping__test_three_level_nested_exclusive_scoped_find() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let scope = Developer::filter(Developer::name.eq("Jamis")).scoping();
+    let first = scope.all().first(&tx).await.unwrap();
+    check("L481", &first.and_then(|d| d.name));
+    // The inner exclusive scopes were never entered; the outer scope is still the same value.
+    let again = scope.all().first(&tx).await.unwrap();
+    check("L495", &again.and_then(|d| d.name));
+}
+
+#[tokio::test]
+async fn scoping__relation_scoping__test_nested_scoped_create() {
+    use loco_orm_conformance::ar::assoc::f1::Comment;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let outer = Comment::query()
+        .create_with(Comment::new().post_id(Id::new(1)))
+        .scoping();
+    let inner = outer.scoping(Comment::query().create_with(Comment::new().post_id(Id::new(2))));
+    let comment = inner
+        .all()
+        .create(Comment::new().body("Hey guys, nested scopes are broken. Please fix!".to_owned()), &tx)
+        .await
+        .unwrap();
+    check("L506", &comment.post_id.get());
+}
+
+#[tokio::test]
+async fn scoping__relation_scoping__test_nested_exclusive_scope_for_create() {
+    use loco_orm_conformance::ar::assoc::f1::Comment;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let outer = Comment::query()
+        .create_with(Comment::new().body("Hey guys, nested scopes are broken. Please fix!".to_owned()))
+        .scoping();
+    // `Comment.unscoped.create_with(post_id: 1).scoping { .. }`
+    let exclusive = outer
+        .unscoped()
+        .create_with(Comment::new().post_id(Id::new(1)))
+        .scoping();
+    // `Comment.new.body.blank?`: the body the exclusive scope starts a row with.
+    let starts_with_body = exclusive.all().scope_for_create().has(Comment::body);
+    check("L512", &!starts_with_body);
+    let comment = exclusive
+        .all()
+        .create(Comment::new().body("Hey guys".to_owned()), &tx)
+        .await
+        .unwrap();
+    check("L517", &comment.post_id.get());
+    check("L518", &comment.body);
+}
+
+/// Rails' `@welcome.comments` ignores `Comment.where("1=0").scoping` (the association has its own
+/// scope), and so does `related`: nothing reads an ambient scope. The class method
+/// `what_are_you` of the `L542` / `L547` assertions is a Ruby singleton method with no typed
+/// counterpart; only the counts are ported.
+async fn welcome_comments_count(tx: &Transaction<'_>) -> i64 {
+    let welcome = ZPost::find(Id::new(1), tx).await.unwrap();
+    welcome.related(ZPost::comments).count(tx).await.unwrap()
+}
+
+#[tokio::test]
+async fn scoping__relation_scoping__test_nested_scope_finder() {
+    use loco_orm_conformance::ar::assoc::z1::Comment;
+    let cx = Cx::new(&["comments", "posts", "people", "references"]).await;
+    let tx = cx.tx().await;
+    let _closed = Comment::query().none().scoping();
+    check("L541", &welcome_comments_count(&tx).await);
+    let _open = Comment::query().scoping();
+    check("L546", &welcome_comments_count(&tx).await);
+}
+
+#[tokio::test]
+async fn scoping__relation_scoping__test_none_scoping() {
+    use loco_orm_conformance::ar::assoc::z1::Comment;
+    let cx = Cx::new(&["comments", "posts", "people", "references"]).await;
+    let tx = cx.tx().await;
+    let _none = Comment::query().none().scoping();
+    check("L553", &welcome_comments_count(&tx).await);
+    let _open = Comment::query().scoping();
+    check("L558", &welcome_comments_count(&tx).await);
+}
+
+async fn welcome_categories_count(tx: &Transaction<'_>) -> i64 {
+    let welcome = ZPost::find(Id::new(1), tx).await.unwrap();
+    welcome.related(ZPost::categories).count(tx).await.unwrap()
+}
+
+#[tokio::test]
+async fn scoping__relation_scoping__test_nested_scope_finder_2() {
+    let cx = Cx::new(&["posts", "categories", "categories_posts"]).await;
+    let tx = cx.tx().await;
+    let _closed = ZCategory::query().none().scoping();
+    check("L609", &welcome_categories_count(&tx).await);
+    let _open = ZCategory::query().scoping();
+    check("L614", &welcome_categories_count(&tx).await);
+}
+
+#[tokio::test]
+async fn scoping__relation_scoping__test_none_scoping_2() {
+    let cx = Cx::new(&["posts", "categories", "categories_posts"]).await;
+    let tx = cx.tx().await;
+    let _none = ZCategory::query().none().scoping();
+    check("L621", &welcome_categories_count(&tx).await);
+    let _open = ZCategory::query().scoping();
+    check("L626", &welcome_categories_count(&tx).await);
+}
+
+// ---- rows that wait for a capability (GAPS-PP) ------------------------------------------
+
+/// `Developer.annotate("scoped")`: SQL comments on a relation (`annotate-comment`).
+#[tokio::test]
+async fn scoping__relation_scoping__test_scoped_find_with_annotation() {
+    if gap("annotate-comment") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn scoping__relation_scoping__test_find_with_annotation_unscoped() {
+    if gap("annotate-comment") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn scoping__relation_scoping__test_find_with_annotation_unscope() {
+    if gap("annotate-comment") {
+        return;
+    }
+}
+
+/// `Post.joins(comments: :post)`: the second `posts` join needs an alias (`circular-join-alias`).
+#[tokio::test]
+async fn scoping__relation_scoping__test_circular_joins_with_scoping_does_not_crash() {
+    if gap("circular-join-alias") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn scoping__relation_scoping__test_circular_left_joins_with_scoping_does_not_crash() {
+    if gap("circular-join-alias") {
+        return;
+    }
+}
+
+// ---- STI row (unit T3, D126) -------------------------------------------------------------------
+mod sti {
+    use loco_orm_conformance::ar::assoc::t3::{Comment, SpecialComment};
+    use loco_orm_conformance::prelude::*;
+
+    /// `Comment.unscoped { .. }` is a query that is not scoped; a subtype's `type IN (..)` stays
+    /// on it (D116), so `SpecialComment.find(1)` of a plain comment is `RecordNotFound`.
+    #[tokio::test]
+    async fn scoping__relation_scoping__test_scoping_respects_sti_constraint() {
+        let cx = Cx::new(&[
+            "authors", "author_addresses", "developers", "projects", "comments", "posts",
+            "developers_projects",
+        ])
+        .await;
+        let tx = cx.tx().await;
+        check("L333", &Comment::unscoped().find(1, &tx).await);
+        check_err("L334", &SpecialComment::unscoped().find(1, &tx).await);
+    }
 }
