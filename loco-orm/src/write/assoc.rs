@@ -16,7 +16,7 @@ use crate::error::{Error, Result};
 use crate::exec::{Executor, Suits};
 use crate::load::{Hop, Relation};
 use crate::model::{key_filter, Keyed, Model};
-use crate::query::{fetch_models, related_query};
+use crate::query::{fetch_models, related_query, Query};
 use crate::types::{Bind, LogicalType, SqlType};
 
 /// Every create shape, finished or not: the columns it sets so far. An association writer
@@ -1051,3 +1051,359 @@ where
     }
 }
 
+
+// ---- collection reads and the loaded collection (unit C1, D115) --------------------------------
+
+/// A collection read into memory on purpose: `post.assoc(Post::comments).load(&db).await?`.
+/// It is a plain value, not a hidden proxy state: nothing loads it behind your back, and
+/// `size` answers from the rows only when they are loaded. `reset` forgets the rows;
+/// `reload` reads them again (Rails `reset`, `reload`, `loaded?`, `size`).
+pub struct Loaded<R: Relation> {
+    key: R::Key,
+    rows: Option<Vec<R::Target>>,
+}
+
+impl<R> Loaded<R>
+where
+    R: Relation,
+    R::Target: Keyed,
+{
+    fn new(key: R::Key, rows: Vec<R::Target>) -> Self {
+        Self {
+            key,
+            rows: Some(rows),
+        }
+    }
+
+    fn unloaded(key: R::Key) -> Self {
+        Self { key, rows: None }
+    }
+
+    /// Add a row you have just written to the rows in memory (Rails keeps its target in step
+    /// with `<<` and `create`). Nothing is added when the collection is not loaded.
+    pub fn append(&mut self, child: R::Target) {
+        if let Some(rows) = &mut self.rows {
+            rows.push(child);
+        }
+    }
+
+    /// Drop the row with `child`'s key from the rows in memory (after `delete`).
+    pub fn remove(&mut self, child: &R::Target) {
+        let key = child.key();
+        if let Some(rows) = &mut self.rows {
+            rows.retain(|c| c.key() != key);
+        }
+    }
+
+    /// Whether the rows are in memory (`loaded?`).
+    #[must_use]
+    pub const fn is_loaded(&self) -> bool {
+        self.rows.is_some()
+    }
+
+    /// The rows in memory; empty when not loaded.
+    #[must_use]
+    pub fn as_slice(&self) -> &[R::Target] {
+        self.rows.as_deref().unwrap_or(&[])
+    }
+
+    /// How many rows are in memory (Rails `length`); 0 when not loaded.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.as_slice().len()
+    }
+
+    /// Whether no row is in memory.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.as_slice().is_empty()
+    }
+
+    /// The rows in memory.
+    pub fn iter(&self) -> std::slice::Iter<'_, R::Target> {
+        self.as_slice().iter()
+    }
+
+    /// The first row in memory.
+    #[must_use]
+    pub fn first(&self) -> Option<&R::Target> {
+        self.as_slice().first()
+    }
+
+    /// The last row in memory.
+    #[must_use]
+    pub fn last(&self) -> Option<&R::Target> {
+        self.as_slice().last()
+    }
+
+    /// Whether the row with `child`'s key is in memory (`include?` on a loaded collection).
+    #[must_use]
+    pub fn contains(&self, child: &R::Target) -> bool {
+        let key = child.key();
+        self.as_slice().iter().any(|c| c.key() == key)
+    }
+
+    /// The keys of the rows in memory (`ids` on a loaded collection).
+    #[must_use]
+    pub fn ids(&self) -> Vec<<R::Target as Keyed>::Key> {
+        self.as_slice().iter().map(Keyed::key).collect()
+    }
+
+    /// The rows, handed over.
+    #[must_use]
+    pub fn into_vec(self) -> Vec<R::Target> {
+        self.rows.unwrap_or_default()
+    }
+
+    /// Forget the rows (Rails `reset`): the collection is not loaded until `load`.
+    pub fn reset(&mut self) {
+        self.rows = None;
+    }
+
+    /// Read the rows if they are not in memory yet (Rails `load_target`).
+    pub async fn load<E: Executor>(&mut self, db: &E) -> Result<&[R::Target]> {
+        if self.rows.is_none() {
+            self.reload(db).await?;
+        }
+        Ok(self.as_slice())
+    }
+
+    /// Read the rows again, whether loaded or not (Rails `reload`).
+    pub async fn reload<E: Executor>(&mut self, db: &E) -> Result<&[R::Target]> {
+        self.rows = Some(related_query::<R>(&self.key).all(db).await?);
+        Ok(self.as_slice())
+    }
+
+    /// How many children there are (Rails `size`): the rows in memory when loaded, else a
+    /// `COUNT`.
+    pub async fn size<E: Executor>(&self, db: &E) -> Result<usize> {
+        match &self.rows {
+            Some(rows) => Ok(rows.len()),
+            None => Ok(related_query::<R>(&self.key).count(db).await?.unsigned_abs() as usize),
+        }
+    }
+}
+
+impl<'a, R: Relation> IntoIterator for &'a Loaded<R>
+where
+    R::Target: Keyed,
+{
+    type Item = &'a R::Target;
+    type IntoIter = std::slice::Iter<'a, R::Target>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.as_slice().iter()
+    }
+}
+
+/// The read side of a collection proxy, the same for `has_many` and `has_many … through`.
+macro_rules! collection_reads {
+    ($proxy:ident) => {
+        impl<R> $proxy<'_, R>
+        where
+            R: Relation,
+            R::Target: Keyed,
+        {
+            fn owner_key(&self) -> R::Key {
+                R::source_key(self.owner).expect("an owner has a key")
+            }
+
+            /// The collection as a query (`post.comments.where(..)`): the same as
+            /// `post.related(Post::comments)`.
+            #[must_use]
+            pub fn query(&self) -> Query<R::Target> {
+                related_query::<R>(&self.owner_key())
+            }
+
+            /// Read the collection into a [`Loaded`] value (`post.comments.load`).
+            pub async fn load<E: Executor>(&self, db: &E) -> Result<Loaded<R>> {
+                let key = self.owner_key();
+                let rows = related_query::<R>(&key).all(db).await?;
+                Ok(Loaded::new(key, rows))
+            }
+
+            /// How many children there are: always a `COUNT` (use [`Loaded::size`] to answer
+            /// from memory).
+            pub async fn count<E: Executor>(&self, db: &E) -> Result<i64> {
+                self.query().count(db).await
+            }
+
+            /// Whether there is at least one child (`exists?`, `any?`).
+            pub async fn exists<E: Executor>(&self, db: &E) -> Result<bool> {
+                self.query().exists(db).await
+            }
+
+            /// Whether there are no children (`empty?`).
+            pub async fn is_empty<E: Executor>(&self, db: &E) -> Result<bool> {
+                Ok(!self.query().exists(db).await?)
+            }
+
+            /// Whether `child` is in the collection (`include?`): one `SELECT` by key within
+            /// the owner's children.
+            pub async fn contains<E: Executor>(&self, db: &E, child: &R::Target) -> Result<bool> {
+                let key = self.owner_key();
+                Ok(!members::<R, E>(&key, Some(&[child.key()]), db)
+                    .await?
+                    .is_empty())
+            }
+
+            /// A collection not read yet (`post.comments` before anything touched it): a
+            /// [`Loaded`] with no rows in memory. `size` counts, `load` reads.
+            #[must_use]
+            pub fn unloaded(&self) -> Loaded<R> {
+                Loaded::unloaded(self.owner_key())
+            }
+
+            /// Whether there is more than one child (`many?`): one `COUNT`.
+            pub async fn many<E: Executor>(&self, db: &E) -> Result<bool> {
+                Ok(self.query().count(db).await? > 1)
+            }
+
+            /// Whether there is exactly one child (`one?`): one `COUNT`.
+            pub async fn one<E: Executor>(&self, db: &E) -> Result<bool> {
+                Ok(self.query().count(db).await? == 1)
+            }
+
+            /// The first `n` children in key order (`first(n)`).
+            pub async fn first_n<E: Executor>(&self, n: u64, db: &E) -> Result<Vec<R::Target>> {
+                self.query().first_n(n, db).await
+            }
+
+            /// The last `n` children in key order (`last(n)`).
+            pub async fn last_n<E: Executor>(&self, n: u64, db: &E) -> Result<Vec<R::Target>> {
+                self.query().last_n(n, db).await
+            }
+
+            /// The keys of the children (`comment_ids`).
+            pub async fn ids<E: Executor>(
+                &self,
+                db: &E,
+            ) -> Result<Vec<<R::Target as Keyed>::Key>> {
+                self.query().ids(db).await
+            }
+
+            /// The first child in key order (`first`).
+            pub async fn first<E: Executor>(&self, db: &E) -> Result<Option<R::Target>> {
+                self.query().first(db).await
+            }
+
+            /// The last child in key order (`last`).
+            pub async fn last<E: Executor>(&self, db: &E) -> Result<Option<R::Target>> {
+                self.query().last(db).await
+            }
+
+            /// Hand every child to `each`, `size` at a time (`find_each`); see
+            /// [`Query::find_each`].
+            pub async fn find_each<E: Executor>(
+                &self,
+                size: u64,
+                db: &E,
+                each: impl AsyncFnMut(R::Target) -> Result<()>,
+            ) -> Result<u64> {
+                self.query().find_each(size, db, each).await
+            }
+
+            /// Hand the children to `each` in batches (`find_in_batches`); see
+            /// [`Query::find_in_batches`].
+            pub async fn find_in_batches<E: Executor>(
+                &self,
+                size: u64,
+                db: &E,
+                each: impl AsyncFnMut(Vec<R::Target>) -> Result<()>,
+            ) -> Result<u64> {
+                self.query().find_in_batches(size, db, each).await
+            }
+        }
+    };
+}
+
+collection_reads!(HasManyOf);
+collection_reads!(ThroughManyOf);
+
+impl<R> HasManyOf<'_, R>
+where
+    R: Owns,
+    R::Target: Keyed + Writable,
+{
+    /// The first child, or a new one made from `new` (`comments.first_or_create`).
+    pub async fn first_or_create<E, N>(&self, db: &E, new: N) -> Result<R::Target>
+    where
+        E: Executor + Suits<<R::Target as Model>::Write>,
+        N: PartialRow<R::Target>,
+    {
+        match self.query().first(db).await? {
+            Some(found) => Ok(found),
+            None => self.create(db, new).await,
+        }
+    }
+
+    /// The first child matching `condition`, or a new one made from `new`
+    /// (`comments.find_or_create_by(attrs)`; the condition is typed and the shape is
+    /// separate, because a condition is not always an assignment).
+    pub async fn find_or_create_by<E, N, C, I>(
+        &self,
+        db: &E,
+        condition: C,
+        new: N,
+    ) -> Result<R::Target>
+    where
+        E: Executor + Suits<<R::Target as Model>::Write>,
+        N: PartialRow<R::Target>,
+        C: crate::expr::IntoCond<R::Target, I>,
+    {
+        match self.query().filter(condition).first(db).await? {
+            Some(found) => Ok(found),
+            None => self.create(db, new).await,
+        }
+    }
+
+    /// Empty the collection the way `how` says (`collection.delete_all(:destroy)`):
+    /// `Delete` destroys each child through its own delete, `DeleteAll` deletes the rows,
+    /// `Nullify` (and `Restrict`) clears the key. Answers how many children there were.
+    pub async fn delete_all<E>(&self, db: &E, how: Dependent) -> Result<u64>
+    where
+        E: Executor + Suits<<R::Target as Model>::Write>,
+    {
+        async fn run<R, E>(key: &R::Key, how: Dependent, db: &E) -> Result<u64>
+        where
+            R: Relation,
+            R::Target: Keyed + Writable,
+            E: Executor,
+        {
+            let found = members::<R, E>(key, None, db).await?;
+            remove_children::<R, E>(&one_hop::<R>(), &found, Some(how), db).await?;
+            Ok(found.len() as u64)
+        }
+        let key = self.key();
+        in_tx!(db, run::<R, _>; &key, how)
+    }
+}
+
+impl<R> ThroughManyOf<'_, R>
+where
+    R: ThroughJoin,
+    R::Target: Keyed + Writable,
+{
+    /// The first target, or a new one made from `new` with its join row
+    /// (`tags.first_or_create`).
+    pub async fn first_or_create<E, N>(&self, db: &E, new: N) -> Result<R::Target>
+    where
+        E: Executor + Suits<<R::Target as Model>::Write> + Suits<<R::Join as Model>::Write>,
+        N: NewRow<R::Target>,
+    {
+        match self.query().first(db).await? {
+            Some(found) => Ok(found),
+            None => self.create(db, new).await,
+        }
+    }
+
+    /// Unlink every target the way `how` says (`collection.delete_all(:destroy)`): the join
+    /// rows are destroyed (`Delete`), deleted (`DeleteAll`) or have their target key cleared
+    /// (`Nullify`). Answers how many join rows.
+    pub async fn delete_all<E>(&self, db: &E, how: Dependent) -> Result<u64>
+    where
+        E: Executor + Suits<<R::Join as Model>::Write>,
+    {
+        self.unlink(db, None, Some(how)).await
+    }
+}

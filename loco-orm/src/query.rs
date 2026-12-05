@@ -657,6 +657,83 @@ impl<M: Writable, S, L> Query<M, S, L> {
 }
 
 impl<M: Keyed, S, L> Query<M, S, L> {
+    /// Hand the matching rows to `each` in batches of `size`, in key order
+    /// (Rails `find_in_batches`): every batch is its own `SELECT .. WHERE key > last ORDER BY
+    /// key LIMIT size`, so the query's own order is ignored (Rails warns and does the same).
+    /// A limit on the query bounds the total. Answers how many batches ran.
+    pub async fn find_in_batches<E>(
+        self,
+        size: u64,
+        db: &E,
+        mut each: impl AsyncFnMut(Vec<M>) -> Result<()>,
+    ) -> Result<u64>
+    where
+        E: Executor,
+    {
+        let size = size.max(1);
+        let mut remaining = self.ast.limit;
+        let mut base = self.ast;
+        base.limit = None;
+        base.order.clear();
+        let mut after: Option<M::Key> = None;
+        let mut batches = 0;
+        loop {
+            let take = remaining.map_or(size, |r| r.min(size));
+            if take == 0 {
+                break;
+            }
+            let mut ast = base.clone();
+            if let Some(last) = &after {
+                ast.and_filter(Node::column(M::TABLE, M::KEY_COLUMN).binary(
+                    BinOp::Gt,
+                    Node::Bind(last.to_bind()),
+                ));
+            }
+            ast.order.push(OrderAst {
+                expr: Node::column(M::TABLE, M::KEY_COLUMN),
+                desc: false,
+                nulls: None,
+            });
+            ast.limit = Some(take);
+            let rows = fetch_models::<M, E>(ast, db).await?;
+            let Some(last) = rows.last() else { break };
+            after = Some(last.key());
+            let got = rows.len() as u64;
+            each(rows).await?;
+            batches += 1;
+            if let Some(r) = &mut remaining {
+                *r -= got;
+            }
+            if got < take {
+                break;
+            }
+        }
+        Ok(batches)
+    }
+
+    /// [`find_in_batches`](Self::find_in_batches), one row at a time (Rails `find_each`).
+    /// Answers how many rows were handed over.
+    pub async fn find_each<E>(
+        self,
+        size: u64,
+        db: &E,
+        mut each: impl AsyncFnMut(M) -> Result<()>,
+    ) -> Result<u64>
+    where
+        E: Executor,
+    {
+        let mut n = 0;
+        self.find_in_batches(size, db, async |rows: Vec<M>| {
+            for row in rows {
+                each(row).await?;
+                n += 1;
+            }
+            Ok(())
+        })
+        .await?;
+        Ok(n)
+    }
+
     /// The matching row with this key, or `Error::NotFound`.
     pub async fn find<E: Executor>(mut self, key: impl Into<M::Key>, db: &E) -> Result<L::Output>
     where

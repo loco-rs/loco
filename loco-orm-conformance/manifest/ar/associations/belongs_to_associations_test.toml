@@ -310,8 +310,8 @@ area = "associations"
 ruby = "test_building_the_belonging_object"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-decision = "D61"
+status = "na(R17)"
+decision = "D115"
 tags = ["was:na(R18)", "t1e:was:deferred(autosave)"]
 
 [[test]]
@@ -438,8 +438,8 @@ area = "associations"
 ruby = "test_building_the_belonging_object_with_primary_key"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-decision = "D61"
+status = "na(R17)"
+decision = "D115"
 tags = ["was:na(R18)", "t1e:was:deferred(autosave)"]
 
 [[test]]
@@ -471,8 +471,8 @@ area = "associations"
 ruby = "test_reloading_the_belonging_object"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-decision = "D61"
+status = "na(R17)"
+decision = "D115"
 tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
@@ -493,8 +493,8 @@ area = "associations"
 ruby = "test_resetting_the_association"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-decision = "D61"
+status = "na(R17)"
+decision = "D115"
 tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
@@ -504,8 +504,8 @@ area = "associations"
 ruby = "test_natural_assignment_to_nil"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-decision = "D61"
+status = "na(R09)"
+decision = "D115"
 tags = ["was:na(R18)", "t1e:was:port"]
 
 [[test]]
@@ -515,8 +515,8 @@ area = "associations"
 ruby = "test_natural_assignment_to_nil_with_primary_key"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-decision = "D61"
+status = "na(R09)"
+decision = "D115"
 tags = ["was:na(R18)", "t1e:was:port"]
 
 [[test]]
@@ -544,7 +544,8 @@ area = "associations"
 ruby = "test_polymorphic_association_class"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(collection-proxy)"
+status = "na(R17)"
+decision = "D115"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -1167,8 +1168,8 @@ area = "associations"
 ruby = "test_reloading_association_with_key_change"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-decision = "D61"
+status = "na(R17)"
+decision = "D115"
 tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
@@ -1228,8 +1229,8 @@ area = "associations"
 ruby = "test_build_with_conditions"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-decision = "D61"
+status = "na(R17)"
+decision = "D115"
 tags = ["was:na(R18)", "t1e:was:port"]
 
 [[test]]
@@ -1261,8 +1262,8 @@ area = "associations"
 ruby = "test_build_with_block"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-decision = "D61"
+status = "na(R17)"
+decision = "D115"
 tags = ["was:na(R18)", "t1e:was:port"]
 
 [[test]]
@@ -1327,8 +1328,8 @@ area = "associations"
 ruby = "test_should_set_foreign_key_on_save"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-decision = "D61"
+status = "na(R17)"
+decision = "D115"
 tags = ["was:na(R18)", "t1e:was:deferred(autosave)"]
 
 [[test]]
@@ -1338,8 +1339,8 @@ area = "associations"
 ruby = "test_should_set_foreign_key_on_save!"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-decision = "D61"
+status = "na(R17)"
+decision = "D115"
 tags = ["was:na(R18)", "t1e:was:deferred(autosave)"]
 
 [[test]]
