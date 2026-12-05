@@ -76,8 +76,8 @@ pub fn extract_db_name(conn_str: &str) -> Result<&str> {
         .map_or(conn_str, |(_, rest)| rest);
     let without_query = after_scheme.split(['?', '#']).next().unwrap_or("");
     without_query
-        .rsplit_once('/')
-        .map(|(_, name)| name)
+        .rsplit('/')
+        .next()
         .filter(|name| !name.is_empty())
         .ok_or_else(|| Error::string("could not extract db_name"))
 }

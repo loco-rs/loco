@@ -40,7 +40,7 @@ pub mod model;
 pub use loco_orm as orm;
 #[cfg(feature = "with-db")]
 pub mod schema;
-#[cfg(all(feature = "db-sqlite", any(loco_any_db, feature = "worker")))]
+#[cfg(all(feature = "db-sqlite", any(feature = "with-db", feature = "worker")))]
 pub(crate) mod sqlite_pragmas;
 mod tera;
 

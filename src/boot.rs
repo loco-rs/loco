@@ -811,6 +811,11 @@ mod tests {
             "shutdown_flag_hooks_test"
         }
 
+        #[cfg(loco_orm_db)]
+        fn migrations() -> loco_orm::migrate::Migrations {
+            loco_orm::migrate::Migrations::new()
+        }
+
         async fn boot(
             _mode: StartMode,
             _environment: &Environment,

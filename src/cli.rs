@@ -1393,6 +1393,7 @@ mod tests {
     // controller kind flags, so `--api` (straight from the tutorials) failed
     // clap with `error: unexpected argument '--api' found`. They must still
     // PARSE so existing commands keep working.
+    #[cfg(feature = "generators")]
     #[test]
     fn generate_controller_still_accepts_legacy_kind_flags() {
         for flag in ["--api", "--html", "--htmx"] {
