@@ -76,6 +76,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D117 | Owner-approved scale-out (2026-12-05): 4 local Sonnet worktree units plus 6 Sonnet cloud sessions on their own machines and branches (coord/remote-common.md), merged by the coordinator; >=70% Sonnet kept. Nested-attributes waits for A2 autosave, Y1 dirty-tracking+create_with takes its slot; D118-D123 reserved for R1 Q2 S2 K1 W2 Y1 | see ## D117 |
 | D119 | Query cache: `Cached` is an explicit executor wrapper (block-scoped, keyed by SQL and binds, cleared by any write through it, `uncached`, `skip_query_cache`, counters and a hit hook); 95 rows triaged. | Rails' `cache { }` without the ambient connection (D61: only the ambient connection stays excluded). |
 | D109 | Unit D1: typed default scope, unscoped and unscope; na(R04) unscope-error rows and na(R08) savepoint rows | see ## D109 |
+| D122 | Unit W2: singular association writers. `reload` on `HasOneOf`/`BelongsToOf`/`ThroughOneOf`, `BelongsToOf::build`, `Record::reattach` / `reattach_ids` for habtm; 11 rows ported, 50 recorded gaps. | The has_one/belongs_to/through writers of D111 were already in place; what remained were reads, a build and the habtm list assignment. |
 | D115 | C1 collection operations: Loaded<R> value, proxy reads (count/exists/contains/ids/first_or_create/delete_all(how)), Query::find_each/find_in_batches; in-memory/unsaved/identity rows na(R17)/na(R09); see ## D115 |
 
 | D118 | Unit R1: `Query::merge`, `merge_joined`, `merge_none`, `rewhere`, `only`, structural `and`/`or`; later equality on a column replaces earlier conditions on it | see ## D118 |
@@ -85,6 +86,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D123 | Unit Y1: dirty tracking is the changeset's (`changes`, `will_save_change_to`, `restore`, `update_saved`/`create_saved` -> `Saved`), and `Query::create_with` / `create` / `first_or_create` start rows from the query's equality conditions. | A record is a value, so dirty state cannot live on it; Rails' `new` draft is R17. |
 
 | D116 | Single-table inheritance is typed: a `#[db_enum]` of class names, one model per subtype over the base table (`sti(column, kinds)`), a closed `#[sti_enum]` family, `becomes` / `becomes_as`. | Owner override of the §1.1 exclusion (D61); no strings, no `dyn Any`, an unknown discriminator is `Error::Decode`. |
+| D132 | Harness hang fix: `Cx::drop` hands the process-wide test permit back through a drop guard, so a panic in `oracle::end` (e.g. a `known_gap` test that made no check) can no longer leak it; the test-lock wait and `Cx::tx`'s BEGIN time out after 60 s with a clear panic. | A leaked `SERIAL` permit made the next test wait forever at 0% CPU (verify 34, 3.5 h); a timeout turns any future leak into a failure. Test-harness only. |
 
 ## D61 — Absent is a gap, not an exclusion (supersedes D60; reopens D47 and SPEC §11/§12 exclusions)
 
@@ -868,6 +870,19 @@ D101 gave a relation `scope = |q| ..` over `filter`, `order_by` and `distinct`. 
 6. **Ported (27 rows):** has_many 7 (the 3 `dependent_*_conditions` rows were `deferred`, now `port`; 3 limit rows moved to the declared limit); has_many_through 6; eager 12; habtm 2 (both `deferred`, now `port`). Re-slugged: the 31 stubs still gapped in those files now carry `association-scope-joins` (a scope with a join read by `with` / `join` / an aliased join), `association-scope-includes` (a default preload), `association-scope-through-column` (an order on the through table's column), `integer-enum`, `relation-to-sql-value`, `association-scope-reorder` or `preloader-spy`.
 7. Checks that only count statements (`assert_no_queries` blocks) are `check(key, &sql.statements.len())` over a read of the loaded accessor; the loaded sizes are not oracle-visible.
 
+## D122 — Unit W2: singular association writers
+
+W2 completed the singular writers on top of D111 (`create`, `set`, `clear` already existed for `has_one`, `belongs_to` and `has_one … through`) and ported the writer rows of the four singular files. Added: `reload(db)` on `HasOneOf`, `BelongsToOf` and `ThroughOneOf`; `BelongsToOf::build`; `Record::reattach(Rel, &[targets], db)` and `reattach_ids` for `has_and_belongs_to_many`. Models: `ar/assoc/w2.rs`. Tests: `loco-orm/tests/w2_features.rs` (both dialects), guide §58, SPEC §5.2.1.
+
+Rulings (D61, D87, D93, D94):
+1. habtm assignment is a `Record` method, not `assoc(..)`: a habtm has no join model, so it is not a `Joined` proxy, and C1 owns the has_many collection proxies. `reattach` is Rails' `projects = [..]`; `reattach_ids` is `project_ids = [..]` (an unknown key is `NotFound`, nothing changes). One `DELETE … IN (..)` for the targets that left, one `INSERT` per new target, none when the list is unchanged; one transaction.
+2. `Project.new` in the list is stored first by the caller; a typed list holds saved records. A blank id in `project_ids` has no typed form, so the "ignoring blanks" row runs the two real ids.
+3. `reload` is the relation's `first` (Rails orders by key): `Option<Target>`, not an error for an absent one.
+4. `BelongsToOf::build` does not point the owner at the built target; `set` does, after `.create(db)`.
+5. Rows that need an unsaved record held in memory, a statement count, or an STI join row stay gaps with a slug each in GAPS-PP (`association-writers-memory`, `polymorphic-optional-morph`, `polymorphic-writer`, `polymorphic-foreign-type`, `composite-key-writer`, `attribute-writer-override`, `sti-join-row`, `association-deprecation`, `sequence-order`; `relation-primary-key` was already recorded). The 61 rows moved from `deferred(association-writers)` to `port`: 11 ported (has_one_through 2, habtm 4, has_one 5), 50 gaps.
+6. The `color=` writer override of `Bulb` and the `Account.destroyed_account_ids` class-level hook are model hooks (`before_create` over the stored value, `before_delete`), so the three `build/create/create_bang_with_block` rows and `association_change_calls_delete` / `_destroy` are ported (`attribute-writer-override` in GAPS-PP is resolved by this). `build_with_block` stores the built row and reads it back, as a `Built` shape cannot be read.
+7. What is still a gap, and what builds it: an optional `#[morph_to]` (`polymorphic-optional-morph`, `polymorphic-writer`, `polymorphic-foreign-type`: macro work on `Option<Morph>`), composite keys (`composite-key-writer`), assigning an association on an unsaved owner and saving it with the owner (autosave, A2), the STI join row (`sti-join-row`, T2 and K1), failed-save messages over an unsaved target and statement counts (`association-writers-memory`: no key to assert), `deprecated:` associations. Not built in this unit.
+
 ## D123 — Unit Y1: dirty tracking and create_with
 
 Built in `loco-orm/src/dirty.rs`, `write.rs` (changeset methods, `update_saved`, `insert_saved`), `query.rs` (`create_with`, `scope_for_create`, `create`, `first_or_create`) and the macro (`Deref` of the changeset to the core `Changes`, `restore`, `update_saved`, `create_saved`). Tests: `loco-orm/tests/y1_features.rs` (both dialects), guide §59, SPEC §6.3 lines. Models: `ar/assoc/y1.rs`.
@@ -899,3 +914,12 @@ Rulings (D93, the unit decides):
 
 New loco-orm tests: `loco-orm/tests/t3_features.rs` (SQL snapshots on both dialects, behaviour on SQLite and, with `ORM_PG_URL`, Postgres). SPEC §6.1 line, guide §61.
 
+
+## D132 — Test-harness hang after a failed test
+Verify 34 hung for 3.5 hours: `associations` printed `test_create ... FAILED` and then `test_create_association ...` and sat at 0% CPU with no Postgres connection open.
+
+Cause: `Cx::drop` (loco-orm-conformance/src/db.rs) ran `oracle::end()` and only then `SERIAL.add_permits(1)`. `oracle::end()` panics when a test made no oracle call and is not already panicking, which is what a `known_gap` early return produces (`test_create` on Postgres). That panic skipped `add_permits`, so the one permit of the process-wide `SERIAL` semaphore was never returned and the next test waited on `SERIAL.acquire()` forever. No pool, connection, runtime or loco-orm driver was involved (hence no sockets).
+
+Fix: `Cx::drop` creates the `Release` guard first, so the permit goes back on every path, including a panic in `oracle::end` or `drop_private`. As a safety net the `SERIAL` wait in `Cx::open_with` and the BEGIN in `Cx::tx` are wrapped in a 60 s `tokio::time::timeout` that panics with a message naming the cause; tokio's `time` feature is enabled for the crate.
+
+Evidence: before, `--test associations -- --test-threads=1 has_one_associations__test_create` on Postgres hung after `test_create ... FAILED`; after, the 7 following tests pass. With a temporary assertion failure after `cx.tx().await` in `test_create`, the following 7 tests pass on SQLite and on Postgres (temporary panic removed).

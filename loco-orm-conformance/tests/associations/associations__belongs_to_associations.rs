@@ -811,3 +811,107 @@ mod tracking {
         check("L1748", &saved.saved_change_to_attribute(Node::parent_id));
     }
 }
+
+// ---- rows W2 leaves as gaps (D122, GAPS-PP): each slug names what is missing -----------------
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_natural_assignment_with_primary_key() {
+    if gap("relation-primary-key") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_should_set_composite_foreign_key_on_association_when_key_changes_on_associated_record() {
+    if gap("composite-key-writer") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_clearing_optional_cpk_belongs_to_should_preserve_shared_pk() {
+    if gap("composite-key-writer") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_assignment_before_child_saved() {
+    if gap("association-writers-memory") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_assignment_before_child_saved_with_primary_key() {
+    if gap("association-writers-memory") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_polymorphic_assignment_foreign_key_type_string() {
+    if gap("polymorphic-writer") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_polymorphic_assignment_foreign_type_field_updating() {
+    if gap("polymorphic-writer") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_polymorphic_assignment_with_primary_key_foreign_type_field_updating() {
+    if gap("polymorphic-writer") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_polymorphic_assignment_updates_foreign_id_field_for_new_and_saved_records() {
+    if gap("polymorphic-writer") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_assignment_updates_foreign_id_field_for_new_and_saved_records() {
+    if gap("association-writers-memory") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_polymorphic_assignment_with_primary_key_updates_foreign_id_field_for_new_and_saved_records() {
+    if gap("polymorphic-writer") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_polymorphic_assignment_with_nil() {
+    if gap("polymorphic-writer") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_association_with_query_constraints_assigns_id_on_replacement() {
+    if gap("composite-key-writer") {
+        return;
+    }
+}
+
+// `citibank.firm = apple` is `citibank.assoc(BAccount::firm).set(&db, &apple)` (W2, D122). The row
+// creates a firm and an account, and the key it asserts is a sequence value of the shared
+// PostgreSQL schema that depends on how many rows earlier tests inserted, so it would move the
+// recorded ids of `has_one_associations_test`: `known_gap`.
+#[tokio::test]
+async fn associations__belongs_to_associations__test_natural_assignment() {
+    if gap("sequence-order") {
+        return;
+    }
+}
