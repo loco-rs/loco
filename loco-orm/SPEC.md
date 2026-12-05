@@ -1223,6 +1223,16 @@ again (`Option<Target>`); `BelongsToOf::build` is a create shape for the target 
 written). `Record::reattach(Rel, &[targets], db)` and `reattach_ids` make exactly those
 targets linked through a `has_and_belongs_to_many` (D122).
 
+### 5.2.2 Collection operations (D115)
+
+The `has_many` and `has_many … through` proxies (`HasManyOf`, `ThroughManyOf`) also read:
+`query`, `load`, `unloaded`, `count`, `exists`, `is_empty`, `many`, `one`, `contains`, `ids`,
+`first`, `last`, `first_n`, `last_n`, `find_each`, `find_in_batches`; and write
+`first_or_create`, `delete_all(db, Dependent)` (`has_many` also `find_or_create_by(db, cond, new)`).
+`Loaded<R>` is the explicit loaded collection (`load`, `reload`, `reset`, `size`, `append`,
+`remove`); no proxy holds or fills one. `Query::find_each` / `find_in_batches` walk the key
+in batches. `Dependent` is in the prelude.
+
 ### 5.3 Preloading and typed loaded state
 
 `with(relation)` loads a relation for every row of the result with **one extra

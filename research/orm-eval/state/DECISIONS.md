@@ -71,6 +71,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D117 | Owner-approved scale-out (2026-12-05): 4 local Sonnet worktree units plus 6 Sonnet cloud sessions on their own machines and branches (coord/remote-common.md), merged by the coordinator; >=70% Sonnet kept. Nested-attributes waits for A2 autosave, Y1 dirty-tracking+create_with takes its slot; D118-D123 reserved for R1 Q2 S2 K1 W2 Y1 | see ## D117 |
 | D109 | Unit D1: typed default scope, unscoped and unscope; na(R04) unscope-error rows and na(R08) savepoint rows | see ## D109 |
 | D122 | Unit W2: singular association writers. `reload` on `HasOneOf`/`BelongsToOf`/`ThroughOneOf`, `BelongsToOf::build`, `Record::reattach` / `reattach_ids` for habtm; 6 rows ported, 55 recorded gaps. | The has_one/belongs_to/through writers of D111 were already in place; what remained were reads, a build and the habtm list assignment. |
+| D115 | C1 collection operations: Loaded<R> value, proxy reads (count/exists/contains/ids/first_or_create/delete_all(how)), Query::find_each/find_in_batches; in-memory/unsaved/identity rows na(R17)/na(R09); see ## D115 |
 
 ## D61 — Absent is a gap, not an exclusion (supersedes D60; reopens D47 and SPEC §11/§12 exclusions)
 
@@ -756,6 +757,21 @@ Rulings (D61, D66, D87, D93, D94):
 7. habtm writers belong to H1; `join_model_test` rows are left to H1.
 8. Rows needing in-memory state are not ported: `loaded?`, `build` without save on an unsaved owner, autosave, STI `type`, composite keys, `destroyed_ids` callbacks and exact query counts.
 9. Rows whose only recorded keys are `assert_difference` / `assert_queries_count` stay deferred: with no checkable key they cannot fail under ORACLE_PERTURB.
+
+## D115 — Unit C1: collection operations
+
+C1 added the reads and the missing writes of Rails' CollectionProxy as typed, explicit methods on the W1 proxies (`loco-orm/src/write/assoc.rs`), `Query::find_each` / `find_in_batches` (`query.rs`) and the `Loaded<R>` value. Tests: `loco-orm/tests/c1_features.rs` (both dialects, SQL shape of the batches), guide §52, SPEC §5.2.2. Models: `ar/assoc/c1.rs`. Ports: `tests/associations/associations.rs` (new module, `mod associations;`) and `associations__has_many_associations.rs`.
+
+Rulings (D61, D66, D93, D111):
+1. A loaded collection is an explicit value, `Loaded<R>` (`proxy.load(&db)`, `proxy.unloaded()`): `len`, `size(db)`, `reload`, `reset`, `append`, `remove`. It is a snapshot; no proxy holds one and no read fills one, so there is no implicit lazy loading and nothing to invalidate. Rails' `loaded?` is `Loaded::is_loaded`; on a collection the test never loaded it is `proxy.unloaded()`.
+2. The reads are one macro over `HasManyOf` and `ThroughManyOf` (`query`, `count`, `exists`, `is_empty`, `many`, `one`, `contains`, `ids`, `first`/`last`, `first_n`/`last_n`, `find_each`, `find_in_batches`). `count` always counts; `Loaded::size` is Rails' `size` (memory when loaded, `COUNT` otherwise). `any?`/`exists?` are `exists`, `empty?` is `is_empty`.
+3. `find_in_batches` / `find_each` are on every keyed `Query`, not only proxies: keyset batches (`key > last ORDER BY key LIMIT n`), the query's order is ignored as in Rails, a query limit bounds the total; the callback is an async closure. An exact multiple costs one empty read, as in Rails (4 statements for 3 rows at size 1).
+4. `first_or_create(db, new)` and `find_or_create_by(db, condition, new)` take the typed filter and the create shape apart; both are scoped to the owner (the key is injected). The through proxy has `first_or_create`.
+5. `delete_all(db, Dependent::..)` takes the strategy as an argument (Rails `delete_all(:destroy)`); `Dependent` is exported in the prelude (it was doc-hidden). `Restrict` is treated like the default (nullify) there. `clear` stays the relation's own default.
+6. `<<` of an unsaved `Client.new(..)` is a create then `push`: a typed draft is not an unsaved record (D93). Rows that need Rails' unsaved-record state, a dirty or built target, an unsaved owner, object identity (`assert_same`), memoised readers or association caches are `na`: 65 `na(R17)` and 17 `na(R09)`, all named D115.
+7. A has_many scope that carries STI (`type = 'Client'`) and an order is written as the relation's `scope = |q| ..`; the C1 models do so.
+
+Counts: 148 `deferred(collection-proxy)` rows at the start. 95 left the deferred status: 13 `port` (the others of the 26 ported tests were already `port` rows with a `collection-proxy` placeholder), 65 `na(R17)`, 17 `na(R09)`. 53 stay deferred: habtm proxies (8, H1), composite-key owners and ids (5), the `Bulb` replace/destroy rows (`replace`, `replace_returns_target`, `replace_failure`, `RecordNotDestroyed`; they compare `Bulb` records whose key column is `ID`), `create` with an array (2), has_one_through/belongs_to counter-cache and `reload` rows (7), and the remaining `associations_test` preload and loaded-target rows (13). Where a `known_gap("collection-proxy")` placeholder remains it keeps the existing GAPS-PP row.
 
 ## D117 — Scale-out to cloud sessions
 The 4-CPU coordinator machine saturates at 4 units. The owner approved 6 extra Sonnet cloud sessions, each on its own machine, one unit each, pushing its own branch; the coordinator fetches and merges them as worktree units. Nested attributes builds on autosave (A2, running), so it is queued until A2 merges; dirty tracking + create_with (Y1) takes the slot. Numbers: D118 R1 relation merge, D119 Q2 query cache, D120 S2 schema reflection, D121 K1 association scopes, D122 W2 singular writers, D123 Y1 dirty tracking/create_with. Guide sections 54-59. Next free after this batch: D124.
