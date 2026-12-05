@@ -126,6 +126,8 @@ impl From<loco_orm::error::ValidationErrors> for ModelValidationErrors {
     }
 }
 
+// TODO(W6, batch 7): loco-orm will expose a typed error kind per validation failure; then this
+// message-text guess goes and the `code` is the kind's label (friction A1 in coord/w6-friction.md).
 /// The Rails error type behind one of loco-orm's default messages. The ORM keeps the
 /// kind private (friction W6A-1), so it is read back from the message; a message of the
 /// app's own is `invalid`.

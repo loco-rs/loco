@@ -804,74 +804,7 @@ pub async fn playground<H: Hooks>() -> crate::Result<AppContext> {
 /// ```
 #[cfg(feature = "with-db")]
 pub async fn main<H: Hooks, M: MigratorTrait>() -> crate::Result<()> {
-    let cli: Cli = Cli::parse();
-    let environment: Environment = cli.environment.unwrap_or_else(resolve_from_env).into();
-
-    // `doctor --production` used to be a filter over which checks ran, while the
-    // config it checked stayed whatever the ambient environment resolved to —
-    // `development` unless LOCO_ENV said otherwise. On a server that had not set
-    // LOCO_ENV, it reported a clean bill of health for the development database
-    // and never opened the production config at all. Resolve it here, before
-    // anything is loaded, so the flag selects the environment it names.
-    let environment = match cli.command {
-        Commands::Doctor {
-            production: true, ..
-        } if environment != Environment::Production => {
-            eprintln!(
-                "`doctor --production` is deprecated; use `--environment production` (or set \
-                 LOCO_ENV). Checking the production environment."
-            );
-            Environment::Production
-        }
-        _ => environment,
-    };
-
-    let config = H::load_config(&environment).await?;
-    let app_context = create_context::<H>(&environment, config).await?;
-
-    if !H::init_logger(&app_context)? {
-        logger::init::<H>(&app_context.config.logger)?;
-    }
-
-    let task_span = create_root_span(&environment);
-    let _guard = task_span.enter();
-
-    match cli.command {
-        Commands::Start {
-            worker,
-            server_and_worker,
-            all,
-            scheduler,
-            binding,
-            port,
-            no_banner,
-        } => {
-            let start_mode = start_mode_from_flags(all, server_and_worker, worker, scheduler);
-
-            let boot_result = Box::pin(create_app::<H, M>(
-                start_mode,
-                &environment,
-                app_context.config,
-            ))
-            .await?;
-            let serve_params = ServeParams {
-                port: port.unwrap_or(boot_result.app_context.config.server.port),
-                binding: binding
-                    .unwrap_or_else(|| boot_result.app_context.config.server.binding.clone()),
-            };
-            start::<H>(boot_result, serve_params, no_banner).await?;
-        }
-        #[cfg(loco_any_db)]
-        Commands::Db { command } => {
-            if matches!(command, DbCommands::Create) {
-                db::create(&app_context.config.database.uri).await?;
-            } else {
-                run_db::<H, M>(&app_context, command.into()).await?;
-            }
-        }
-        command => dispatch_common::<H>(command, &environment, app_context).await?,
-    }
-    Ok(())
+    main_with::<H, SeaOrm<M>>(Cli::parse()).await
 }
 
 /// The CLI entry point under loco-orm: the same commands as the Sea-ORM `main`, with
@@ -883,7 +816,57 @@ pub async fn main<H: Hooks, M: MigratorTrait>() -> crate::Result<()> {
 /// Returns an any error indicating success or failure during the CLI execution.
 #[cfg(loco_orm_db)]
 pub async fn main<H: Hooks>() -> crate::Result<()> {
-    let cli: Cli = Cli::parse();
+    main_with::<H, LocoOrm>(Cli::parse()).await
+}
+
+/// What the two database flavours of [`main`] do differently: boot (migrations, the
+/// migrator type) and `cargo loco db ..`.
+#[cfg(loco_any_db)]
+trait DbBackend<H: Hooks> {
+    async fn create_app(
+        mode: StartMode,
+        environment: &Environment,
+        config: crate::config::Config,
+    ) -> crate::Result<crate::boot::BootResult>;
+    async fn run_db(app_context: &AppContext, command: RunDbCommand) -> crate::Result<()>;
+}
+
+#[cfg(feature = "with-db")]
+struct SeaOrm<M>(std::marker::PhantomData<M>);
+
+#[cfg(feature = "with-db")]
+impl<H: Hooks, M: MigratorTrait> DbBackend<H> for SeaOrm<M> {
+    async fn create_app(
+        mode: StartMode,
+        environment: &Environment,
+        config: crate::config::Config,
+    ) -> crate::Result<crate::boot::BootResult> {
+        create_app::<H, M>(mode, environment, config).await
+    }
+    async fn run_db(app_context: &AppContext, command: RunDbCommand) -> crate::Result<()> {
+        run_db::<H, M>(app_context, command).await
+    }
+}
+
+#[cfg(loco_orm_db)]
+struct LocoOrm;
+
+#[cfg(loco_orm_db)]
+impl<H: Hooks> DbBackend<H> for LocoOrm {
+    async fn create_app(
+        mode: StartMode,
+        environment: &Environment,
+        config: crate::config::Config,
+    ) -> crate::Result<crate::boot::BootResult> {
+        create_app::<H>(mode, environment, config).await
+    }
+    async fn run_db(app_context: &AppContext, command: RunDbCommand) -> crate::Result<()> {
+        run_db::<H>(app_context, command).await
+    }
+}
+
+#[cfg(loco_any_db)]
+async fn main_with<H: Hooks, B: DbBackend<H>>(cli: Cli) -> crate::Result<()> {
     let environment: Environment = cli.environment.unwrap_or_else(resolve_from_env).into();
 
     // `doctor --production` used to be a filter over which checks ran, while the
@@ -906,6 +889,19 @@ pub async fn main<H: Hooks>() -> crate::Result<()> {
     };
 
     let config = H::load_config(&environment).await?;
+
+    // `db create` runs before the context exists: the context connects to the database,
+    // which is the thing being created (PostgreSQL: the database is missing, so the
+    // connection goes to the maintenance database inside `db::create`).
+    if let Commands::Db {
+        command: DbCommands::Create,
+    } = &cli.command
+    {
+        logger::init::<H>(&config.logger)?;
+        db::create(&config.database.uri).await?;
+        return Ok(());
+    }
+
     let app_context = create_context::<H>(&environment, config).await?;
 
     if !H::init_logger(&app_context)? {
@@ -927,12 +923,8 @@ pub async fn main<H: Hooks>() -> crate::Result<()> {
         } => {
             let start_mode = start_mode_from_flags(all, server_and_worker, worker, scheduler);
 
-            let boot_result = Box::pin(create_app::<H>(
-                start_mode,
-                &environment,
-                app_context.config,
-            ))
-            .await?;
+            let boot_result =
+                Box::pin(B::create_app(start_mode, &environment, app_context.config)).await?;
             let serve_params = ServeParams {
                 port: port.unwrap_or(boot_result.app_context.config.server.port),
                 binding: binding
@@ -942,11 +934,7 @@ pub async fn main<H: Hooks>() -> crate::Result<()> {
         }
         #[cfg(loco_any_db)]
         Commands::Db { command } => {
-            if matches!(command, DbCommands::Create) {
-                db::create(&app_context.config.database.uri).await?;
-            } else {
-                run_db::<H>(&app_context, command.into()).await?;
-            }
+            B::run_db(&app_context, command.into()).await?;
         }
         command => dispatch_common::<H>(command, &environment, app_context).await?,
     }

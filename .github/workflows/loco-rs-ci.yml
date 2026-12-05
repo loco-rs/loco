@@ -117,6 +117,7 @@ jobs:
 
     env:
       ORM_FEATURES: orm,auth,cli,worker,mailer,db-sqlite,db-postgres,testing-core
+      ORM_LIB_FEATURES: orm,auth,cli,worker,mailer,db-sqlite,db-postgres,testing-core,cache_inmem
       ORM_PG_URL: postgres://orm:orm@localhost:5432/orm_test
 
     steps:
@@ -131,6 +132,13 @@ jobs:
         run: cargo check -p loco-rs --no-default-features --features "$ORM_FEATURES" --tests
       - name: Test the seam on SQLite and PostgreSQL
         run: cargo test -p loco-rs --no-default-features --features "$ORM_FEATURES" --test orm_seam
+      # Docker-backed tests (PostgreSQL containers) are skipped: the service above stands in.
+      - name: Test the library under loco-orm
+        run: >-
+          cargo test -p loco-rs --no-default-features --features "$ORM_LIB_FEATURES" --lib
+          -- --skip bgworker:: --skip postgres_test_support --skip redis
+      - name: Clippy the loco-orm build
+        run: cargo clippy -p loco-rs --no-deps --no-default-features --features "$ORM_LIB_FEATURES" --lib --test orm_seam -- -D warnings
       - name: Test the prelude guard
         run: cargo test -p loco-rs --no-default-features --features "$ORM_FEATURES" --doc orm_prelude_guard
 

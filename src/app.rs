@@ -794,7 +794,7 @@ pub trait Hooks: Send {
     #[cfg(loco_orm_db)]
     async fn dump(_ctx: &AppContext, _base: &Path) -> Result<()> {
         Err(crate::Error::string(
-            "`db seed --dump` needs `Hooks::dump` under loco-orm: call `loco_rs::db::dump::<M>` per model",
+            "`db seed --dump` needs G4; override Hooks::dump",
         ))
     }
 

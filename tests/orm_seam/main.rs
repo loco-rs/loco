@@ -43,6 +43,42 @@ pub struct Note {
     pub updated_at: Timestamp,
 }
 
+#[model(table = "seam_users")]
+pub struct SeamUser {
+    pub id: Id<SeamUser>,
+    pub pid: String,
+    pub api_key: String,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[async_trait]
+impl Authenticable for SeamUser {
+    async fn find_by_api_key(api_key: &str, db: &Db) -> ModelResult<Self> {
+        Ok(Self::find_by(Self::api_key.eq(api_key), db)
+            .await
+            .required()?)
+    }
+
+    async fn find_by_claims_key(claims_key: &str, db: &Db) -> ModelResult<Self> {
+        Ok(Self::find_by(Self::pid.eq(claims_key), db)
+            .await
+            .required()?)
+    }
+}
+
+pub struct CreateUsers;
+impl Change for CreateUsers {
+    fn change(&self, s: &mut Schema) {
+        s.create_table("seam_users", |t| {
+            t.id();
+            t.string("pid").unique();
+            t.string("api_key").unique();
+            t.timestamps();
+        });
+    }
+}
+
 pub struct CreateNotes;
 impl Change for CreateNotes {
     fn change(&self, s: &mut Schema) {
@@ -105,6 +141,32 @@ async fn count(State(db): State<Db>) -> Result<Response> {
     Ok(Json(serde_json::json!({ "count": n })).into_response())
 }
 
+// A loco-orm page becomes the response envelope with `.into()`.
+async fn page(State(ctx): State<AppContext>, Path(page): Path<u64>) -> Result<Response> {
+    let page = Note::query()
+        .order_by(Note::id)
+        .paginate(page, 2, &ctx.db)
+        .await?;
+    let pager: Pager<Vec<Note>> = page.into();
+    Ok(Json(Pager::new(
+        pager
+            .results
+            .into_iter()
+            .map(NoteView::from)
+            .collect::<Vec<_>>(),
+        pager.info,
+    ))
+    .into_response())
+}
+
+async fn me_jwt(auth::JWTWithUser { user, .. }: auth::JWTWithUser<SeamUser>) -> Result<Response> {
+    Ok(Json(serde_json::json!({ "pid": user.pid })).into_response())
+}
+
+async fn me_key(auth::ApiToken { user }: auth::ApiToken<SeamUser>) -> Result<Response> {
+    Ok(Json(serde_json::json!({ "pid": user.pid })).into_response())
+}
+
 pub struct SeamApp;
 
 #[async_trait]
@@ -126,14 +188,22 @@ impl Hooks for SeamApp {
     }
 
     fn routes(_ctx: &AppContext) -> AppRoutes {
-        AppRoutes::empty().add_route(
-            Routes::new()
-                .prefix("notes")
-                .add("/", post(create))
-                .add("/count", get(count))
-                .add("/{id}", get(show))
-                .add("/{id}/model", get(show_model)),
-        )
+        AppRoutes::empty()
+            .add_route(
+                Routes::new()
+                    .prefix("notes")
+                    .add("/", post(create))
+                    .add("/count", get(count))
+                    .add("/{id}", get(show))
+                    .add("/{id}/model", get(show_model))
+                    .add("/page/{page}", get(page)),
+            )
+            .add_route(
+                Routes::new()
+                    .prefix("me")
+                    .add("/jwt", get(me_jwt))
+                    .add("/key", get(me_key)),
+            )
     }
 
     async fn connect_workers(_ctx: &AppContext, _queue: &Queue) -> Result<()> {
@@ -143,7 +213,9 @@ impl Hooks for SeamApp {
     fn register_tasks(_tasks: &mut Tasks) {}
 
     fn migrations() -> loco_orm::migrate::Migrations {
-        Migrations::new().add(20240101_000001, "create_notes", CreateNotes)
+        Migrations::new()
+            .add(20_240_101_000_001, "create_notes", CreateNotes)
+            .add(20_240_101_000_002, "create_users", CreateUsers)
     }
 
     async fn truncate(ctx: &AppContext) -> Result<()> {
@@ -212,6 +284,9 @@ impl TestDb {
         config.database.max_connections = 4;
         config.database.connect_timeout = 5000;
         config.database.auto_migrate = true;
+        config.auth = Some(
+            serde_yaml::from_str("jwt:\n  secret: c2VhbS1zZWNyZXQ=\n  expiration: 3600").unwrap(),
+        );
         config.errors.validation_response = ValidationResponse::UnprocessableEntity;
         config
     }
@@ -268,7 +343,7 @@ async fn boot_migrates_and_serves_a_request() {
 
         // The boot ran `Hooks::migrations()` because `auto_migrate` is on.
         let rows = db::status::<SeamApp>(&ctx.db).await.unwrap();
-        assert_eq!(rows.len(), 1);
+        assert_eq!(rows.len(), 2);
         assert_eq!(rows[0].state, MigrationState::Applied);
         assert_eq!(rows[0].name, "create_notes");
 
@@ -292,7 +367,7 @@ async fn boot_migrates_and_serves_a_request() {
 
         // A second `up` is a no-op, `redo` replays the migration on an empty table.
         db::migrate::<SeamApp>(&ctx.db).await.unwrap();
-        db::redo::<SeamApp>(&ctx.db, 1).await.unwrap();
+        db::redo::<SeamApp>(&ctx.db, 2).await.unwrap();
         assert_eq!(Note::query().count(&ctx.db).await.unwrap(), 0);
 
         ctx.db.close().await;
@@ -402,7 +477,7 @@ async fn every_orm_error_maps_to_a_status() {
     for (err, status, code) in table {
         let label = format!("{err:?}");
         // Straight from the ORM, and wrapped in the model error type.
-        let (got, body) = status_of(loco_orm::Error::from(clone(&err))).await;
+        let (got, body) = status_of(clone(&err)).await;
         assert_eq!(
             (got, body["error"].as_str().unwrap_or("")),
             (status, code),
@@ -545,7 +620,7 @@ async fn truncate_status_and_reset() {
         // `down` drops the table, `status` says pending, `reset` brings it back.
         db::down::<SeamApp>(&ctx.db, 1).await.unwrap();
         let rows = db::status::<SeamApp>(&ctx.db).await.unwrap();
-        assert_eq!(rows[0].state, MigrationState::Pending);
+        assert_eq!(rows[1].state, MigrationState::Pending);
         assert!(db::format_status(&rows).contains("create_notes"));
         db::reset::<SeamApp>(&ctx.db).await.unwrap();
         assert_eq!(Note::query().count(&ctx.db).await.unwrap(), 0);
@@ -636,4 +711,93 @@ fn a_model_can_derive_serialize() {
     // G13: `#[model]` with `#[derive(Serialize)]` compiles; that is the assertion.
     fn assert_serialize<T: Serialize>() {}
     assert_serialize::<Serialized>();
+}
+
+// ---------------------------------------------------------------- pages and auth
+
+#[tokio::test]
+async fn an_orm_page_becomes_a_pager() {
+    on_each_dialect(|test_db| async move {
+        let (ctx, server) = boot(&test_db).await;
+        for slug in ["p1", "p2", "p3"] {
+            Note::new()
+                .slug(slug)
+                .title("Title")
+                .create(&ctx.db)
+                .await
+                .unwrap();
+        }
+        let body: serde_json::Value = server.get("/notes/page/2").await.json();
+        assert_eq!(body["results"].as_array().unwrap().len(), 1);
+        assert_eq!(body["pagination"]["page"], 2);
+        assert_eq!(body["pagination"]["page_size"], 2);
+        assert_eq!(body["pagination"]["total_items"], 3);
+        assert_eq!(body["pagination"]["total_pages"], 2);
+
+        ctx.db.close().await;
+        test_db.drop_db().await;
+    })
+    .await;
+}
+
+fn bearer(pid: &str) -> String {
+    let token = loco_rs::auth::jwt::JWT::new("c2VhbS1zZWNyZXQ=")
+        .generate_token(3600, pid.to_string(), serde_json::Map::new())
+        .unwrap();
+    format!("Bearer {token}")
+}
+
+#[tokio::test]
+async fn jwt_with_user_and_api_token_run_on_the_orm() {
+    on_each_dialect(|test_db| async move {
+        let (ctx, server) = boot(&test_db).await;
+        SeamUser::new()
+            .pid("pid-1")
+            .api_key("key-1")
+            .create(&ctx.db)
+            .await
+            .unwrap();
+
+        // 200 for a valid user.
+        let res = server
+            .get("/me/jwt")
+            .add_header("authorization", bearer("pid-1"))
+            .await;
+        assert_eq!(res.status_code(), StatusCode::OK);
+        assert_eq!(res.json::<serde_json::Value>()["pid"], "pid-1");
+        let res = server
+            .get("/me/key")
+            .add_header("authorization", "Bearer key-1")
+            .await;
+        assert_eq!(res.status_code(), StatusCode::OK);
+        assert_eq!(res.json::<serde_json::Value>()["pid"], "pid-1");
+
+        // 401 for an unknown user.
+        let res = server
+            .get("/me/jwt")
+            .add_header("authorization", bearer("nobody"))
+            .await;
+        assert_eq!(res.status_code(), StatusCode::UNAUTHORIZED);
+        let res = server
+            .get("/me/key")
+            .add_header("authorization", "Bearer nope")
+            .await;
+        assert_eq!(res.status_code(), StatusCode::UNAUTHORIZED);
+
+        // 500 when the database is gone (a closed pool).
+        ctx.db.close().await;
+        let res = server
+            .get("/me/jwt")
+            .add_header("authorization", bearer("pid-1"))
+            .await;
+        assert_eq!(res.status_code(), StatusCode::INTERNAL_SERVER_ERROR);
+        let res = server
+            .get("/me/key")
+            .add_header("authorization", "Bearer key-1")
+            .await;
+        assert_eq!(res.status_code(), StatusCode::INTERNAL_SERVER_ERROR);
+
+        test_db.drop_db().await;
+    })
+    .await;
 }
