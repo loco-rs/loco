@@ -371,6 +371,6 @@ async fn associations__has_one_associations__test_dependency_should_halt_parent_
     };
     let before = count().await;
     // `assert_not author.destroy`: the book's `before_destroy` halts, the author stays.
-    assert!(author.delete(&tx).await.is_err());
+    author.delete(&tx).await.unwrap_err();
     check("L972", &(count().await - before));
 }

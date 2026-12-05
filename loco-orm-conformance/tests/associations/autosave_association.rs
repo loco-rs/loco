@@ -722,7 +722,7 @@ async fn autosave_association__test_should_not_save_and_return_false_if_a_callba
         .has_one(CancelPirate::ship, CancelShip::new().name(CANCEL))
         .save(&tx)
         .await;
-    assert!(saved.is_err());
+    saved.unwrap_err();
     let after = (CancelPirate::query().count(&tx).await.unwrap(), CancelShip::query().count(&tx).await.unwrap());
     check("L1771", &(after.0 - before.0 + after.1 - before.1));
 }
@@ -736,7 +736,7 @@ async fn autosave_association__test_should_not_save_and_return_false_if_a_callba
         .belongs_to(CancelShip::pirate, CancelPirate::new().catchphrase(CANCEL))
         .save(&tx)
         .await;
-    assert!(saved.is_err());
+    saved.unwrap_err();
     let after = (CancelPirate::query().count(&tx).await.unwrap(), CancelShip::query().count(&tx).await.unwrap());
     check("L1973", &(after.0 - before.0 + after.1 - before.1));
 }
@@ -764,7 +764,7 @@ async fn autosave_association__test_should_not_save_and_return_false_if_a_callba
         .has_many(CancelPirate::birds, CancelBird::new().name(CANCEL))
         .save(&tx)
         .await;
-    assert!(saved.is_err());
+    saved.unwrap_err();
     let after = (CancelPirate::query().count(&tx).await.unwrap(), CancelBird::query().count(&tx).await.unwrap());
     check("L2130", &(after.0 - before.0 + after.1 - before.1));
 }
@@ -869,7 +869,7 @@ async fn saving_an_untouched_firm_sends_nothing(key: &str) {
     let tx = cx.tx().await;
     let firm = Firm::find(1, &tx).await.unwrap();
     let (saved, sql) = capture(Graph::of(&firm).save(&tx)).await;
-    assert!(saved.is_ok());
+    saved.unwrap();
     check(key, &sql.statements.len());
 }
 
