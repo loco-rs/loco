@@ -42,7 +42,7 @@ async fn guide_reflection(db: &Db) -> Result<()> {
     let schema = db.schema();
     assert!(schema.table_exists("s2_authors").await?);
     let name = schema.column("s2_authors", "name").await?.unwrap();
-    assert_eq!(name.ty, DbColumnType::String);
+    assert_eq!(name.ty, DbColumnType::Varchar);
     assert_eq!(name.limit, Some(40));
     assert!(!name.null);
     assert_eq!(name.default_text(), Some("anon"));
@@ -62,7 +62,7 @@ async fn every_check(db: &Db) -> Result<()> {
     let names: Vec<_> = cols.iter().map(|c| c.name.as_str()).collect();
     assert_eq!(names, ["id", "author_id", "title", "price", "flag", "note"]);
     let price = &cols[3];
-    assert_eq!((price.ty, price.precision, price.scale), (DbColumnType::Decimal, Some(8), Some(2)));
+    assert_eq!((price.ty, price.precision, price.scale), (DbColumnType::Numeric, Some(8), Some(2)));
     assert_eq!(price.default, Some(DbDefault::Literal("1.5".into())));
     assert_eq!(cols[4].default_bool(), Some(true));
     assert!(cols[5].null && cols[5].default.is_none());

@@ -22,21 +22,21 @@ pub enum DbColumnType {
     BigInt,
     Real,
     Double,
-    Decimal,
+    Numeric,
     /// `varchar(n)` / `character varying`.
-    String,
-    Text,
+    Varchar,
+    LongText,
     Boolean,
-    Date,
-    Time,
+    Day,
+    TimeOfDay,
     /// `timestamp` / `datetime`, without a zone.
-    DateTime,
+    Moment,
     /// `timestamptz`.
-    DateTimeTz,
-    Binary,
-    Uuid,
-    Json,
-    Jsonb,
+    MomentTz,
+    Blob,
+    Guid,
+    JsonPlain,
+    JsonBinary,
     /// Anything else; `DbColumn::sql_type` has the declared text.
     Other,
 }
@@ -731,28 +731,28 @@ fn column_of(name: String, sql_type: &str, null: bool, default: Option<&str>) ->
         "real" | "float4" | "float" if args.is_empty() => (DbColumnType::Real, None, None, None),
         "double precision" | "double" | "float8" => (DbColumnType::Double, None, None, None),
         "numeric" | "decimal" => (
-            DbColumnType::Decimal,
+            DbColumnType::Numeric,
             None,
             args.first().copied(),
             args.get(1).copied(),
         ),
         "character varying" | "varchar" | "character" | "char" | "nvarchar" | "varying character" => {
-            (DbColumnType::String, args.first().copied(), None, None)
+            (DbColumnType::Varchar, args.first().copied(), None, None)
         }
-        "text" | "clob" => (DbColumnType::Text, None, None, None),
+        "text" | "clob" => (DbColumnType::LongText, None, None, None),
         "boolean" | "bool" => (DbColumnType::Boolean, None, None, None),
-        "date" => (DbColumnType::Date, None, None, None),
-        "time" | "time without time zone" => (DbColumnType::Time, None, args.first().copied(), None),
+        "date" => (DbColumnType::Day, None, None, None),
+        "time" | "time without time zone" => (DbColumnType::TimeOfDay, None, args.first().copied(), None),
         "datetime" | "timestamp" | "timestamp without time zone" => {
-            (DbColumnType::DateTime, None, args.first().copied(), None)
+            (DbColumnType::Moment, None, args.first().copied(), None)
         }
         "timestamptz" | "timestamp with time zone" => {
-            (DbColumnType::DateTimeTz, None, args.first().copied(), None)
+            (DbColumnType::MomentTz, None, args.first().copied(), None)
         }
-        "bytea" | "blob" | "binary" | "varbinary" => (DbColumnType::Binary, args.first().copied(), None, None),
-        "uuid" => (DbColumnType::Uuid, None, None, None),
-        "json" => (DbColumnType::Json, None, None, None),
-        "jsonb" => (DbColumnType::Jsonb, None, None, None),
+        "bytea" | "blob" | "binary" | "varbinary" => (DbColumnType::Blob, args.first().copied(), None, None),
+        "uuid" => (DbColumnType::Guid, None, None, None),
+        "json" => (DbColumnType::JsonPlain, None, None, None),
+        "jsonb" => (DbColumnType::JsonBinary, None, None, None),
         _ => (DbColumnType::Other, None, None, None),
     };
     DbColumn {
