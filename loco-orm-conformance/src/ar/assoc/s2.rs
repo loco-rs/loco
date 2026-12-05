@@ -122,3 +122,18 @@ pub async fn content_columns(db: &impl Executor, table: &str) -> Vec<String> {
         })
         .collect()
 }
+
+/// `Toy` with Rails' managed timestamps (`timestamp_attributes_for_*_in_model`).
+#[loco_orm::model(table = "toys")]
+pub struct StampedToy {
+    #[key]
+    pub toy_id: i64,
+    pub name: Option<String>,
+    pub pet_id: Option<i32>,
+    pub integer: Option<i32>,
+    #[timestamp(created)]
+    pub created_at: loco_orm::NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: loco_orm::NaiveDateTime,
+}
+crate::ser_model!(StampedToy);

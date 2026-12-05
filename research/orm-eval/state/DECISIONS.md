@@ -70,6 +70,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | D117 | Owner-approved scale-out (2026-12-05): 4 local Sonnet worktree units plus 6 Sonnet cloud sessions on their own machines and branches (coord/remote-common.md), merged by the coordinator; >=70% Sonnet kept. Nested-attributes waits for A2 autosave, Y1 dirty-tracking+create_with takes its slot; D118-D123 reserved for R1 Q2 S2 K1 W2 Y1 | see ## D117 |
 | D109 | Unit D1: typed default scope, unscoped and unscope; na(R04) unscope-error rows and na(R08) savepoint rows | see ## D109 |
+| D120 | Unit S2: schema reflection. `db.schema()` returns typed `DbColumn` / `DbIndex` / `DbForeignKey` / `DbCheck` / `DbUnique` for both dialects; 109 `deferred(schema-reflection)` rows moved to `port` (about 55 real ports, the rest `known_gap`). | Rails ports ask `columns`, `indexes`, `foreign_keys`, `*_exists?`; the owner overrode the out-of-scope list (D61). Reflection is never a source of model structure. |
 
 ## D61 — Absent is a gap, not an exclusion (supersedes D60; reopens D47 and SPEC §11/§12 exclusions)
 
@@ -758,3 +759,14 @@ Rulings (D61, D66, D87, D93, D94):
 
 ## D117 — Scale-out to cloud sessions
 The 4-CPU coordinator machine saturates at 4 units. The owner approved 6 extra Sonnet cloud sessions, each on its own machine, one unit each, pushing its own branch; the coordinator fetches and merges them as worktree units. Nested attributes builds on autosave (A2, running), so it is queued until A2 merges; dirty tracking + create_with (Y1) takes the slot. Numbers: D118 R1 relation merge, D119 Q2 query cache, D120 S2 schema reflection, D121 K1 association scopes, D122 W2 singular writers, D123 Y1 dirty tracking/create_with. Guide sections 54-59. Next free after this batch: D124.
+
+## D120 — Unit S2: schema reflection
+Built `loco_orm::reflect` (`migrate/reflect.rs`; catalog SQL in `render/reflect.rs`, no driver change: rows come back through `Executor::__fetch`): `db.schema()` via the `Reflect` trait on every executor. Rulings:
+1. Names are `&str`: a reflected table is by definition not a declared model, so this is not the string-column-name smell of D61; models never read their shape from it.
+2. A default is `DbDefault::Literal` (Rails' `column.default`: no quotes, no cast) or `Expression`; `default_text()` / `default_expression()` / `default_bool()`.
+3. `DbColumn::ty` is a closed enum (`DbColumnType`); `sql_type` keeps the database's spelling; Rails' `column.type` symbols are the conformance helper `rails_type`.
+4. Blank column comments read as none (Rails stores none).
+5. SQLite: foreign-key names and check constraints come from the table's `CREATE` text; unique constraints do not exist (indexes). PostgreSQL reads `pg_catalog`.
+6. `index_exists(table, &[cols])` is exact columns in order; Rails' `name:` / `unique:` options are the conformance helper `s2::index_exists`.
+7. Ports: `view`, `comment`, `defaults`, `primary_keys`, `reflection`, `column_exists`, `index_exists`, `foreign_key_exists`, `check_constraint_exists`, `timestamp_attributes_*_in_model` (via `Model::CREATED_AT/UPDATED_AT`). A reflected default stands for `Model.new` defaults (loco-orm rows carry none). Gap slugs: change-table-exists-queries, check-constraint-validate, check-exists-option-validation, check-constraint-fixture-products, reflect-schema-qualified, unique-constraint-ddl, null-column-object, binary-default-reflection, serialized-attribute, schema-cache-queries, runtime-primary-key-reconfig, serial-integer-pk, normalize-migration-number, reflection-objects, pluck-all-columns, result-object, insert-all-unique-by-index, instantiate-unknown-attribute, runtime-column-information, lazy-schema-load, schema-cache.
+8. `layers.py` is not edited (brief): the module sits under `migrate/`, rank 6.

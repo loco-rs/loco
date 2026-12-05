@@ -5,6 +5,8 @@
 //! (`tests/migrations/<module>.rs`) when porting its first test.
 #![allow(non_snake_case)]
 
+mod s2_gaps;
+
 /// `active_record_schema_test.rb`: 15 manifest rows, 6 `port`.
 mod active_record_schema;
 /// `column_definition_test.rb`: 3 manifest rows, 0 `port`.

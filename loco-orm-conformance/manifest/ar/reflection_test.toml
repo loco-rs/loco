@@ -22,9 +22,9 @@ area = "associations"
 ruby = "test_read_attribute_names"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "reflection__test_columns"
@@ -33,9 +33,9 @@ area = "associations"
 ruby = "test_columns"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "reflection__test_columns_are_returned_in_the_order_they_were_declared"
@@ -44,9 +44,9 @@ area = "associations"
 ruby = "test_columns_are_returned_in_the_order_they_were_declared"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "reflection__test_content_columns"
@@ -55,9 +55,9 @@ area = "associations"
 ruby = "test_content_columns"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "reflection__test_content_columns_excludes_all_composite_primary_key_components"
@@ -66,9 +66,9 @@ area = "associations"
 ruby = "test_content_columns_excludes_all_composite_primary_key_components"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "reflection__test_column_string_type_and_limit"
@@ -77,9 +77,9 @@ area = "associations"
 ruby = "test_column_string_type_and_limit"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "reflection__test_column_null_not_null"
@@ -88,9 +88,9 @@ area = "associations"
 ruby = "test_column_null_not_null"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "reflection__test_human_name_for_column"
@@ -110,9 +110,9 @@ area = "associations"
 ruby = "test_integer_columns"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "reflection__test_non_existent_columns_return_null_object"
@@ -121,9 +121,9 @@ area = "associations"
 ruby = "test_non_existent_columns_return_null_object"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "reflection__test_non_existent_types_are_identity_types"
@@ -132,9 +132,9 @@ area = "associations"
 ruby = "test_non_existent_types_are_identity_types"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "reflection__test_reflection_klass_for_nested_class_name"

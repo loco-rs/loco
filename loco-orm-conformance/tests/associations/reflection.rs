@@ -133,3 +133,21 @@ async fn reflection__test_non_existent_types_are_identity_types() {
         return;
     }
 }
+
+#[tokio::test]
+async fn reflection__test_content_columns_excludes_all_composite_primary_key_components() {
+    // The generated schema keys `cpk_books` by `id`, so the table is built with Rails' key.
+    let mut m = loco_orm_conformance::mig::Mig::new().await;
+    m.apply(|s| {
+        s.create_table("cpk_books", |t| {
+            t.integer("author_id");
+            t.integer("id");
+            t.string("title").null();
+            t.integer("revision").null();
+            t.primary_key(["author_id", "id"]);
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    check("L77", &content_columns(m.db(), "cpk_books").await);
+}

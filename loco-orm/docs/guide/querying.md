@@ -2261,3 +2261,37 @@ let every = Note::unscoped().count(db).await?;                     // all rows
 let old = Note::query().unscope(Note::archived).all(db).await?;    // by title, no `archived`
 let free = Note::query().unscope(Clause::Order).all(db).await?;    // live, unordered
 ```
+
+## 56. Looking at the schema: `db.schema()`
+
+`db.schema()` (any executor: a pool, a transaction, a connection; the `Reflect` trait is in
+the prelude) reads what the database says about a table: Rails' `connection.columns`,
+`indexes`, `foreign_keys`, `table_exists?` and friends, returned as typed values. It is for
+migrations, tests and tooling that look at a table the program did not declare; a model's
+structure still comes from its `#[model]` struct, and table and column names are plain
+strings here because the table is, by definition, not in the program.
+
+```rust,ignore
+let schema = db.schema();
+if schema.table_exists("authors").await? {
+    let name = schema.column("authors", "name").await?.unwrap();
+    assert_eq!(name.ty, DbColumnType::String);      // varchar / character varying
+    assert_eq!(name.limit, Some(40));
+    assert!(!name.null);
+    assert_eq!(name.default_text(), Some("anon"));  // the literal, no quotes or cast
+    assert_eq!(schema.primary_key("authors").await?, ["id"]);
+}
+let books = schema.indexes("books").await?;        // name, columns, unique, where_clause
+let keys = schema.foreign_keys("books").await?;    // columns, primary_keys, on_delete, deferrable
+let checks = schema.check_constraints("books").await?;
+```
+
+`columns` returns `DbColumn { name, sql_type, ty, null, default, limit, precision, scale,
+primary_key, auto_increment, comment, .. }` in table order. A default is a
+`DbDefault::Literal` (`'hello'`, `7`, `true`) or a `DbDefault::Expression` (`now()`,
+`nextval(..)`). `tables`, `views`, `view_exists`, `data_source_exists`, `column_exists`,
+`index_exists(table, &[cols])`, `index_named`, `foreign_key_exists`,
+`foreign_key_exists_on(table, column)`, `foreign_key_named`, `check_constraint_named` and
+`unique_constraints` (PostgreSQL) answer the `..exists?` questions. SQLite has no catalog for
+unique constraints (they are indexes) and reports a foreign key's name only when the table was
+created with one.

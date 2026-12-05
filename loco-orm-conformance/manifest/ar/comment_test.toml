@@ -11,9 +11,9 @@ area = "migrations"
 ruby = "test_default_primary_key_comment"
 class = "CommentTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)", "t1e:was:deferred(column-comments)"]
+tags = ["was:na(R10)", "t1e:was:deferred(column-comments)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "comment__test_column_created_in_block"
@@ -22,9 +22,9 @@ area = "migrations"
 ruby = "test_column_created_in_block"
 class = "CommentTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)", "t1e:was:deferred(column-comments)"]
+tags = ["was:na(R10)", "t1e:was:deferred(column-comments)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "comment__test_blank_columns_created_in_block"
@@ -33,9 +33,9 @@ area = "migrations"
 ruby = "test_blank_columns_created_in_block"
 class = "CommentTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)", "t1e:was:deferred(column-comments)"]
+tags = ["was:na(R10)", "t1e:was:deferred(column-comments)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "comment__test_blank_indexes_created_in_block"
@@ -44,9 +44,9 @@ area = "migrations"
 ruby = "test_blank_indexes_created_in_block"
 class = "CommentTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)", "t1e:was:deferred(column-comments)"]
+tags = ["was:na(R10)", "t1e:was:deferred(column-comments)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "comment__test_add_column_with_comment_later"
@@ -55,9 +55,9 @@ area = "migrations"
 ruby = "test_add_column_with_comment_later"
 class = "CommentTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)", "t1e:was:deferred(column-comments)"]
+tags = ["was:na(R10)", "t1e:was:deferred(column-comments)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "comment__test_add_index_with_comment_later"

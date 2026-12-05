@@ -196,8 +196,8 @@ area = "persistence"
 ruby = "test_insert_all_and_upsert_all_with_index_finding_options"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(schema-reflection)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "insert_all__test_insert_all_and_upsert_all_with_expression_index"
@@ -215,8 +215,8 @@ area = "persistence"
 ruby = "test_insert_all_and_upsert_all_raises_when_index_is_missing"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(schema-reflection)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "insert_all__test_insert_all_and_upsert_all_finds_index_with_inverted_unique_by_columns"
@@ -225,9 +225,9 @@ area = "persistence"
 ruby = "test_insert_all_and_upsert_all_finds_index_with_inverted_unique_by_columns"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(schema-reflection)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R10)"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "insert_all__test_insert_all_and_upsert_all_works_with_composite_primary_keys_when_unique_by_is_provided"

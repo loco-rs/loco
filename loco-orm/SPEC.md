@@ -2594,6 +2594,10 @@ tables, since the `CHECK` lists the values. The range (`loco_range_*`) and lengt
 
 ---
 
+### 10.7 Schema reflection
+
+`db.schema()` (trait `Reflect`, implemented for every `Executor`) reads the live catalog as typed values (D120): `tables`, `views`, `table_exists`, `view_exists`, `data_source_exists`, `columns` / `column` / `column_exists` (`DbColumn`: `ty`, `sql_type`, `null`, `default` as `Literal` or `Expression`, `limit`, `precision`, `scale`, `primary_key`, `auto_increment`, `comment`), `primary_key` (key order), `indexes` / `index_named` / `index_exists`, `foreign_keys` / `foreign_key_exists*`, `check_constraints` and `unique_constraints` (PostgreSQL). The catalog SQL is `render::reflect`, the rows come back through the executor. It never defines a model; table and column names are strings.
+
 ## 11. The verb table
 
 Closed list. A public method not in this table is a bug in the implementation or in
