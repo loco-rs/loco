@@ -26,6 +26,15 @@ impl Comment {
             .await
     }
 
+    /// Moderation: only the post's author may approve. 403 for anybody else.
+    pub async fn approve_as(id: Id<Comment>, moderator: &User, db: &Db) -> Result<Comment> {
+        let comment = Comment::find(id, db).await?;
+        Post::find(comment.post_id, db)
+            .await?
+            .ensure_author(moderator)?;
+        Ok(comment.approve(db).await?)
+    }
+
     pub async fn approve(self, db: &Db) -> orm::Result<Comment> {
         self.change().approved(true).update(db).await
     }

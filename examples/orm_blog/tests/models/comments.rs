@@ -10,7 +10,7 @@ use crate::support::{published, user};
 #[tokio::test]
 #[serial]
 async fn counter_cache_and_touch_follow_the_comments() {
-    let boot = boot_test::<App>().await.unwrap();
+    let boot = crate::support::boot().await;
     let ctx = &boot.app_context;
     let db = &ctx.db;
     let ada = user(db, "Ada").await;
@@ -35,7 +35,7 @@ async fn counter_cache_and_touch_follow_the_comments() {
 #[tokio::test]
 #[serial]
 async fn approve_flips_the_flag() {
-    let boot = boot_test::<App>().await.unwrap();
+    let boot = crate::support::boot().await;
     let db = &boot.app_context.db;
     let ada = user(db, "Ada").await;
     let post = published(db, &ada, "P", &[]).await;

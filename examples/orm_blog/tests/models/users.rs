@@ -10,7 +10,7 @@ use crate::support::{draft, published, user};
 #[tokio::test]
 #[serial]
 async fn create_hashes_the_password_and_generates_keys() {
-    let boot = boot_test::<App>().await.unwrap();
+    let boot = crate::support::boot().await;
     let db = &boot.app_context.db;
     let ada = user(db, "Ada").await;
     assert_ne!(ada.password, "password");
@@ -37,7 +37,7 @@ async fn create_hashes_the_password_and_generates_keys() {
 #[tokio::test]
 #[serial]
 async fn email_is_unique_and_name_has_a_length() {
-    let boot = boot_test::<App>().await.unwrap();
+    let boot = crate::support::boot().await;
     let db = &boot.app_context.db;
     user(db, "Ada").await;
     let params = |name: &str, email: &str| RegisterParams {
@@ -58,7 +58,7 @@ async fn email_is_unique_and_name_has_a_length() {
 #[tokio::test]
 #[serial]
 async fn stats_count_posts_per_status() {
-    let boot = boot_test::<App>().await.unwrap();
+    let boot = crate::support::boot().await;
     let db = &boot.app_context.db;
     let ada = user(db, "Ada").await;
     let empty = ada.clone().stats(db).await.unwrap();

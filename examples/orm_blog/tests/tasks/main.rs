@@ -13,7 +13,7 @@ use support::{draft, user};
 #[tokio::test]
 #[serial]
 async fn prune_drafts_task() {
-    let boot = boot_test::<App>().await.unwrap();
+    let boot = support::boot().await;
     let ctx = &boot.app_context;
     let ada = user(&ctx.db, "Ada").await;
     ctx.clock.freeze();
@@ -35,7 +35,7 @@ async fn prune_drafts_task() {
 #[tokio::test]
 #[serial]
 async fn seed_task_is_idempotent() {
-    let boot = boot_test::<App>().await.unwrap();
+    let boot = support::boot().await;
     let ctx = &boot.app_context;
     SeedBlog.run(ctx, &task::Vars::default()).await.unwrap();
     SeedBlog.run(ctx, &task::Vars::default()).await.unwrap();

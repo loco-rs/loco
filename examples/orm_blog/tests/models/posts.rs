@@ -21,7 +21,7 @@ fn slugs() {
 #[tokio::test]
 #[serial]
 async fn create_draft_slugs_and_tags() {
-    let boot = boot_test::<App>().await.unwrap();
+    let boot = crate::support::boot().await;
     let db = &boot.app_context.db;
     let ada = user(db, "Ada").await;
     let one = draft(db, &ada, "Same Title", &["Rust", "rust", "ORM"]).await;
@@ -49,26 +49,48 @@ async fn create_draft_slugs_and_tags() {
 #[tokio::test]
 #[serial]
 async fn create_draft_rolls_back_as_a_whole() {
-    let boot = boot_test::<App>().await.unwrap();
+    let boot = crate::support::boot().await;
     let db = &boot.app_context.db;
     let ada = user(db, "Ada").await;
-    // A title over 200 characters fails validation before anything is written; a tag with
-    // the same slug as an existing one reuses it. Either way no half-built post is left.
-    let long = CreateParams {
-        title: "x".repeat(201),
-        body: "b".into(),
-        tags: vec!["t".into()],
-    };
-    let res = Post::create_draft(&ada, &long, db).await;
-    assert!(matches!(res, Err(ModelError::Validation(_))), "{res:?}");
-    assert_eq!(Post::query().count(db).await.unwrap(), 0);
-    assert_eq!(Tag::query().count(db).await.unwrap(), 0);
+    // "Go" slugs to "go", but a tag with the slug "go" and another name exists, so
+    // the post is inserted and then the tag insert hits the unique name... Here the tag
+    // `Go` has the slug "golang": `find_or_create_all` finds no slug "go", inserts a tag
+    // named "Go" and the unique index on `name` refuses it after the post row exists.
+    Tag::new()
+        .name("Go")
+        .slug("golang")
+        .create(db)
+        .await
+        .unwrap();
+    let res = Post::create_draft(
+        &ada,
+        &CreateParams {
+            title: "Rolled back".into(),
+            body: "b".into(),
+            tags: vec!["Go".into()],
+        },
+        db,
+    )
+    .await;
+    assert!(
+        matches!(
+            res,
+            Err(ModelError::EntityAlreadyExists | ModelError::Validation(_))
+        ),
+        "{res:?}"
+    );
+    assert_eq!(
+        Post::query().count(db).await.unwrap(),
+        0,
+        "the post insert was rolled back"
+    );
+    assert_eq!(Tag::query().count(db).await.unwrap(), 1);
 }
 
 #[tokio::test]
 #[serial]
 async fn update_with_changes_only_what_is_given() {
-    let boot = boot_test::<App>().await.unwrap();
+    let boot = crate::support::boot().await;
     let db = &boot.app_context.db;
     let ada = user(db, "Ada").await;
     let post = draft(db, &ada, "Original", &["a", "b"]).await;
@@ -105,7 +127,7 @@ async fn update_with_changes_only_what_is_given() {
 #[tokio::test]
 #[serial]
 async fn published_page_filters_and_edges() {
-    let boot = boot_test::<App>().await.unwrap();
+    let boot = crate::support::boot().await;
     let db = &boot.app_context.db;
     let ada = user(db, "Ada").await;
     let none = Post::published_page(&Listing::default(), 1, 10, db)
@@ -167,7 +189,7 @@ async fn published_page_filters_and_edges() {
 #[tokio::test]
 #[serial]
 async fn deleting_a_post_deletes_its_comments_and_join_rows() {
-    let boot = boot_test::<App>().await.unwrap();
+    let boot = crate::support::boot().await;
     let db = &boot.app_context.db;
     let ada = user(db, "Ada").await;
     let bob = user(db, "Bob").await;
@@ -178,14 +200,18 @@ async fn deleting_a_post_deletes_its_comments_and_join_rows() {
     post.delete(db).await.unwrap();
     assert_eq!(Comment::query().count(db).await.unwrap(), 0);
     assert_eq!(Post::query().count(db).await.unwrap(), 0);
-    let tag = Tag::find_by_slug("rust", db).await.unwrap().unwrap();
-    assert_eq!(tag.related(Tag::posts).count(db).await.unwrap(), 0);
+    let joins = loco_orm::raw::query::<(i64,)>("SELECT COUNT(*) FROM posts_tags")
+        .one(db)
+        .await
+        .unwrap();
+    assert_eq!(joins.0, 0, "the join rows went with the post");
+    assert_eq!(Tag::query().count(db).await.unwrap(), 1, "the tag stays");
 }
 
 #[tokio::test]
 #[serial]
 async fn published_at_follows_the_clock() {
-    let boot = boot_test::<App>().await.unwrap();
+    let boot = crate::support::boot().await;
     let ctx = &boot.app_context;
     let ada = user(&ctx.db, "Ada").await;
     let post = draft(&ctx.db, &ada, "Timed", &[]).await;
@@ -208,7 +234,7 @@ async fn published_at_follows_the_clock() {
 #[tokio::test]
 #[serial]
 async fn prune_drafts_deletes_only_old_drafts() {
-    let boot = boot_test::<App>().await.unwrap();
+    let boot = crate::support::boot().await;
     let ctx = &boot.app_context;
     let ada = user(&ctx.db, "Ada").await;
     ctx.clock.freeze();
@@ -232,7 +258,7 @@ async fn prune_drafts_deletes_only_old_drafts() {
 #[tokio::test]
 #[serial]
 async fn reading_time_rounds_up() {
-    let boot = boot_test::<App>().await.unwrap();
+    let boot = crate::support::boot().await;
     let db = &boot.app_context.db;
     let ada = user(db, "Ada").await;
     let post = draft(db, &ada, "Long", &[]).await;

@@ -8,7 +8,7 @@ use crate::support::{draft, published, user};
 #[tokio::test]
 #[serial]
 async fn tags_and_their_posts() {
-    request::<App, _, _>(|server, ctx| async move {
+    crate::support::request(|server, ctx| async move {
         let ada = user(&ctx.db, "Ada").await;
         published(&ctx.db, &ada, "One", &["rust", "orm"]).await;
         published(&ctx.db, &ada, "Two", &["rust"]).await;

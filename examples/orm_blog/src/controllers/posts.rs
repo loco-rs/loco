@@ -12,15 +12,6 @@ use crate::{
     workers::reading_time::{PostArgs, ReadingTimeWorker},
 };
 
-/// The post `id` when `user` wrote it.
-async fn own_post(id: i64, user: &User, db: &Db) -> Result<Post> {
-    let post = Post::find(Id::new(id), db).await?;
-    if post.author_id != user.id {
-        return unauthorized("only the author can change a post");
-    }
-    Ok(post)
-}
-
 #[debug_handler]
 async fn index(
     State(ctx): State<AppContext>,
@@ -32,8 +23,18 @@ async fn index(
 }
 
 #[debug_handler]
-async fn show(State(ctx): State<AppContext>, Path(slug): Path<String>) -> Result<Response> {
-    let post = Post::find_detail(&slug, &ctx.db).await.required()?;
+async fn show(
+    jwt: Option<auth::JWT>,
+    State(ctx): State<AppContext>,
+    Path(slug): Path<String>,
+) -> Result<Response> {
+    let viewer = match jwt {
+        Some(jwt) => Some(User::find_by_pid(&jwt.claims.pid, &ctx.db).await?),
+        None => None,
+    };
+    let post = Post::find_detail(&slug, viewer.as_ref(), &ctx.db)
+        .await
+        .required()?;
     format::json(PostDetailDto::from(post))
 }
 
@@ -55,7 +56,7 @@ async fn update(
     Path(id): Path<i64>,
     Json(params): Json<UpdateParams>,
 ) -> Result<Response> {
-    let post = own_post(id, &auth.user, &ctx.db).await?;
+    let post = Post::find_owned(id, &auth.user, &ctx.db).await?;
     let post = post.update_with(&params, &ctx.db).await?;
     format::json(PostDto::from(Post::find_listed(post.id, &ctx.db).await?))
 }
@@ -66,7 +67,7 @@ async fn publish(
     State(ctx): State<AppContext>,
     Path(id): Path<i64>,
 ) -> Result<Response> {
-    let post = own_post(id, &auth.user, &ctx.db).await?;
+    let post = Post::find_owned(id, &auth.user, &ctx.db).await?;
     let post = post.publish(&ctx.db).await?;
     ReadingTimeWorker::perform_later(
         &ctx,
@@ -84,7 +85,7 @@ async fn remove(
     State(ctx): State<AppContext>,
     Path(id): Path<i64>,
 ) -> Result<Response> {
-    own_post(id, &auth.user, &ctx.db)
+    Post::find_owned(id, &auth.user, &ctx.db)
         .await?
         .delete(&ctx.db)
         .await?;

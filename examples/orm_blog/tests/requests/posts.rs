@@ -20,7 +20,7 @@ macro_rules! redacted {
 #[tokio::test]
 #[serial]
 async fn index_is_published_only_newest_first_and_paginated() {
-    request::<App, _, _>(|server, ctx| async move {
+    crate::support::request(|server, ctx| async move {
         let ada = user(&ctx.db, "Ada").await;
         let grace = user(&ctx.db, "Grace").await;
         published(&ctx.db, &ada, "First", &["rust"]).await;
@@ -62,7 +62,7 @@ async fn index_is_published_only_newest_first_and_paginated() {
 #[tokio::test]
 #[serial]
 async fn show_has_author_tags_and_approved_comments_only() {
-    request::<App, _, _>(|server, ctx| async move {
+    crate::support::request(|server, ctx| async move {
         let ada = user(&ctx.db, "Ada").await;
         let bob = user(&ctx.db, "Bob").await;
         let post = published(&ctx.db, &ada, "Typed Queries", &["rust"]).await;
@@ -90,7 +90,7 @@ async fn show_has_author_tags_and_approved_comments_only() {
 #[tokio::test]
 #[serial]
 async fn create_update_publish_delete() {
-    request::<App, _, _>(|server, ctx| async move {
+    crate::support::request(|server, ctx| async move {
         let ada = user(&ctx.db, "Ada").await;
         let bob = user(&ctx.db, "Bob").await;
         let (n, v) = bearer(&token(&ctx, &ada));
@@ -143,9 +143,9 @@ async fn create_update_publish_delete() {
             .add_header(bn.clone(), bv.clone())
             .json(&json!({"title": "mine now"}))
             .await;
-        assert_eq!(res.status_code(), 401);
+        assert_eq!(res.status_code(), 403);
         let res = server.delete(&format!("/api/posts/{id}")).add_header(bn, bv).await;
-        assert_eq!(res.status_code(), 401);
+        assert_eq!(res.status_code(), 403);
 
         // Publish runs the worker (in the foreground in tests): reading time is set.
         let res = server
@@ -170,7 +170,7 @@ async fn create_update_publish_delete() {
 #[tokio::test]
 #[serial]
 async fn author_stats_group_by_status() {
-    request::<App, _, _>(|server, ctx| async move {
+    crate::support::request(|server, ctx| async move {
         let ada = user(&ctx.db, "Ada").await;
         let bob = user(&ctx.db, "Bob").await;
         let one = published(&ctx.db, &ada, "One", &[]).await;
@@ -190,6 +190,37 @@ async fn author_stats_group_by_status() {
         assert_eq!(
             server.get("/api/authors/999999/stats").await.status_code(),
             404
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial]
+async fn drafts_are_visible_to_their_author_only() {
+    crate::support::request(|server, ctx| async move {
+        let ada = user(&ctx.db, "Ada").await;
+        let bob = user(&ctx.db, "Bob").await;
+        draft(&ctx.db, &ada, "Secret", &[]).await;
+
+        assert_eq!(server.get("/api/posts/secret").await.status_code(), 404);
+        let (n, v) = bearer(&token(&ctx, &bob));
+        assert_eq!(
+            server
+                .get("/api/posts/secret")
+                .add_header(n, v)
+                .await
+                .status_code(),
+            404
+        );
+        let (n, v) = bearer(&token(&ctx, &ada));
+        let res = server.get("/api/posts/secret").add_header(n, v).await;
+        assert_eq!(res.status_code(), 200);
+        assert_eq!(res.json::<Value>()["status"], "draft");
+        // And never in the index.
+        assert_eq!(
+            server.get("/api/posts").await.json::<Value>()["total_items"],
+            0
         );
     })
     .await;

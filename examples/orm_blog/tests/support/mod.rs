@@ -1,11 +1,21 @@
 //! Shared by the test binaries: sample data through the models, a JWT per user.
 #![allow(dead_code)]
 
-use loco_rs::prelude::*;
-use orm_blog::models::{
-    posts::{CreateParams, Post},
-    users::{RegisterParams, User},
+use loco_rs::TestServer;
+use loco_rs::{
+    app::Hooks,
+    boot::{BootResult, StartMode},
+    environment::Environment,
+    prelude::*,
 };
+use orm_blog::{
+    app::App,
+    models::{
+        posts::{CreateParams, Post},
+        users::{RegisterParams, User},
+    },
+};
+use std::future::Future;
 
 pub async fn user(db: &Db, name: &str) -> User {
     User::create_with_password(
@@ -53,4 +63,29 @@ pub fn bearer(token: &str) -> (axum::http::HeaderName, axum::http::HeaderValue) 
         axum::http::header::AUTHORIZATION,
         format!("Bearer {token}").parse().expect("header value"),
     )
+}
+
+/// The test config, with a SQLite file of its own per test binary (`orm_blog_<binary>.sqlite`),
+/// so binaries never share a database. PostgreSQL (`ORM_PG_URL`) is used as given.
+pub async fn boot() -> BootResult {
+    let mut config = App::load_config(&Environment::Test).await.expect("config");
+    if config.database.uri.starts_with("sqlite:") {
+        config.database.uri = format!(
+            "sqlite://orm_blog_{}.sqlite?mode=rwc",
+            env!("CARGO_CRATE_NAME")
+        );
+    }
+    App::boot(StartMode::ServerOnly, &Environment::Test, config)
+        .await
+        .expect("boot")
+}
+
+pub async fn request<F, Fut>(callback: F)
+where
+    F: FnOnce(TestServer, AppContext) -> Fut,
+    Fut: Future<Output = ()>,
+{
+    let boot = boot().await;
+    let server = TestServer::new(boot.router.expect("router")).expect("test server");
+    callback(server, boot.app_context).await;
 }

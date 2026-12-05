@@ -31,13 +31,9 @@ async fn approve(
     State(ctx): State<AppContext>,
     Path(id): Path<i64>,
 ) -> Result<Response> {
-    let comment = Comment::find(Id::new(id), &ctx.db).await?;
-    let post = Post::find(comment.post_id, &ctx.db).await?;
-    if post.author_id != auth.user.id {
-        return unauthorized("only the post's author can approve a comment");
-    }
-    let comment = comment.approve(&ctx.db).await?;
-    format::json(CommentDto::new(&comment, AuthorDto::from(&auth.user)))
+    let comment = Comment::approve_as(Id::new(id), &auth.user, &ctx.db).await?;
+    let author = User::find(comment.author_id, &ctx.db).await?;
+    format::json(CommentDto::new(&comment, AuthorDto::from(&author)))
 }
 
 pub fn routes() -> Routes {

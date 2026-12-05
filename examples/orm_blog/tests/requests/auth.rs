@@ -8,7 +8,7 @@ use crate::support::{bearer, token, user};
 #[tokio::test]
 #[serial]
 async fn register_login_and_current() {
-    request::<App, _, _>(|server, _ctx| async move {
+    crate::support::request(|server, _ctx| async move {
         let payload = json!({"name": "Ada", "email": "ada@example.com", "password": "12341234"});
         let res = server.post("/api/auth/register").json(&payload).await;
         assert_eq!(res.status_code(), 201);
@@ -44,7 +44,7 @@ async fn register_login_and_current() {
 #[tokio::test]
 #[serial]
 async fn short_name_is_unprocessable() {
-    request::<App, _, _>(|server, _ctx| async move {
+    crate::support::request(|server, _ctx| async move {
         let res = server
             .post("/api/auth/register")
             .json(&json!({"name": "A", "email": "a@example.com", "password": "12341234"}))
@@ -58,7 +58,7 @@ async fn short_name_is_unprocessable() {
 #[tokio::test]
 #[serial]
 async fn writes_need_a_token() {
-    request::<App, _, _>(|server, ctx| async move {
+    crate::support::request(|server, ctx| async move {
         let ada = user(&ctx.db, "Ada").await;
         let res = server
             .post("/api/posts")

@@ -13,7 +13,7 @@ use support::{draft, user};
 #[tokio::test]
 #[serial]
 async fn worker_sets_the_reading_time() {
-    let boot = boot_test::<App>().await.unwrap();
+    let boot = support::boot().await;
     let ctx = &boot.app_context;
     let ada = user(&ctx.db, "Ada").await;
     let post = draft(&ctx.db, &ada, "Words", &[]).await;
@@ -34,7 +34,7 @@ async fn worker_sets_the_reading_time() {
 #[tokio::test]
 #[serial]
 async fn worker_fails_for_a_missing_post() {
-    let boot = boot_test::<App>().await.unwrap();
+    let boot = support::boot().await;
     let res = ReadingTimeWorker::build(&boot.app_context)
         .perform(PostArgs { id: 9999 })
         .await;
@@ -44,7 +44,7 @@ async fn worker_fails_for_a_missing_post() {
 #[tokio::test]
 #[serial]
 async fn perform_later_runs_in_the_foreground_in_tests() {
-    let boot = boot_test::<App>().await.unwrap();
+    let boot = support::boot().await;
     let ctx = &boot.app_context;
     let ada = user(&ctx.db, "Ada").await;
     let post = draft(&ctx.db, &ada, "Later", &[]).await;

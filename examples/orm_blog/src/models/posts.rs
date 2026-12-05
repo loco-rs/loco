@@ -83,7 +83,40 @@ pub fn slugify(text: &str) -> String {
     slug.trim_end_matches('-').to_string()
 }
 
+/// The caller is not the post's author: 403.
+#[derive(Debug)]
+pub struct NotAuthor;
+
+impl std::fmt::Display for NotAuthor {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("only the author can do that")
+    }
+}
+
+impl std::error::Error for NotAuthor {}
+
+impl loco_rs::errors::HttpError for NotAuthor {
+    fn status(&self) -> StatusCode {
+        StatusCode::FORBIDDEN
+    }
+}
+
 impl Post {
+    pub fn ensure_author(&self, user: &User) -> std::result::Result<(), NotAuthor> {
+        if self.author_id == user.id {
+            Ok(())
+        } else {
+            Err(NotAuthor)
+        }
+    }
+
+    /// The post `id`, when `user` wrote it (404 / 403 otherwise).
+    pub async fn find_owned(id: i64, user: &User, db: &Db) -> Result<Post> {
+        let post = Self::find(Id::new(id), db).await?;
+        post.ensure_author(user)?;
+        Ok(post)
+    }
+
     pub async fn find_by_slug(slug: &str, db: &Db) -> orm::Result<Option<Post>> {
         Self::find_by(Self::slug.eq(slug), db).await
     }
@@ -97,9 +130,19 @@ impl Post {
             .required()
     }
 
-    /// `GET /api/posts/{slug}`: published or not, the caller decides.
-    pub async fn find_detail(slug: &str, db: &Db) -> orm::Result<Option<Detail>> {
+    /// `GET /api/posts/{slug}`.
+    pub async fn find_detail(
+        slug: &str,
+        viewer: Option<&User>,
+        db: &Db,
+    ) -> orm::Result<Option<Detail>> {
+        // Drafts are visible to their author only.
+        let visible = match viewer {
+            Some(user) => Self::status.eq(PostStatus::Published) | Self::author_id.eq(user.id),
+            None => Self::status.eq(PostStatus::Published).into(),
+        };
         Self::filter(Self::slug.eq(slug))
+            .filter(visible)
             .with(Self::author)
             .with(Self::tags)
             .with(

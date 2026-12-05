@@ -8,7 +8,7 @@ use crate::support::{bearer, published, token, user};
 #[tokio::test]
 #[serial]
 async fn comment_then_approve() {
-    request::<App, _, _>(|server, ctx| async move {
+    crate::support::request(|server, ctx| async move {
         let ada = user(&ctx.db, "Ada").await;
         let bob = user(&ctx.db, "Bob").await;
         let post = published(&ctx.db, &ada, "Moderation", &[]).await;
@@ -35,13 +35,15 @@ async fn comment_then_approve() {
             .post(&format!("/api/comments/{cid}/approve"))
             .add_header(bn, bv)
             .await;
-        assert_eq!(res.status_code(), 401);
+        assert_eq!(res.status_code(), 403);
         let (an, av) = bearer(&token(&ctx, &ada));
         let res = server
             .post(&format!("/api/comments/{cid}/approve"))
             .add_header(an, av)
             .await;
         assert_eq!(res.status_code(), 200);
+        // The response names the comment's author (Bob), not the moderator (Ada).
+        assert_eq!(res.json::<Value>()["author"]["name"], "Bob");
         let shown: Value = server.get("/api/posts/moderation").await.json();
         assert_eq!(shown["comments"][0]["body"], "first!");
 
