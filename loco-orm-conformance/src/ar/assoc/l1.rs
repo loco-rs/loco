@@ -154,3 +154,77 @@ impl crate::ser::Ser for AnyPost {
         }
     }
 }
+
+// ---- strict loading (`strict_loading_test.rb`): developers and what they own --------------------
+
+/// `Mentor` (`mentor.rb`).
+#[model(table = "mentors")]
+pub struct Mentor {
+    pub id: Id<Mentor>,
+    pub name: Option<String>,
+}
+crate::ser_model!(Mentor);
+
+/// `Ship` (`ship.rb`), with a typed `developer_id`.
+#[model(table = "ships")]
+pub struct Ship {
+    pub id: Id<Ship>,
+    pub name: Option<String>,
+    pub pirate_id: Option<i32>,
+    pub developer_id: Option<Id<StrictDeveloper>>,
+    pub update_only_pirate_id: Option<i32>,
+    #[column(default)]
+    pub treasures_count: Option<i32>,
+    #[timestamp(none)]
+    pub created_at: Option<NaiveDateTime>,
+    pub created_on: Option<NaiveDateTime>,
+    #[timestamp(none)]
+    pub updated_at: Option<NaiveDateTime>,
+    pub updated_on: Option<NaiveDateTime>,
+}
+crate::ser_model!(Ship);
+
+/// `AuditLog` (`audit_log.rb`), with a typed `developer_id`.
+#[model(table = "audit_logs")]
+pub struct AuditLog {
+    pub id: Id<AuditLog>,
+    pub message: String,
+    pub developer_id: Id<StrictDeveloper>,
+    pub unvalidated_developer_id: Option<i32>,
+}
+crate::ser_model!(AuditLog);
+
+/// `Project` (`project.rb`), habtm `developers`.
+#[model(table = "projects")]
+pub struct Project {
+    pub id: Id<Project>,
+    pub name: Option<String>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub firm_id: Option<i64>,
+    pub mentor_id: Option<i32>,
+}
+crate::ser_model!(Project);
+
+/// `Developer` with the associations `strict_loading_test.rb` loads: `mentor`, `ship`,
+/// `audit_logs` and `projects`. Rails' `strict_loading: true` association option has no
+/// counterpart: an association that was not asked for with `with` has no accessor.
+#[model(table = "developers")]
+#[belongs_to(mentor: Mentor)]
+#[has_one(ship: Ship, foreign_key = developer_id)]
+#[has_many(audit_logs: AuditLog, foreign_key = developer_id)]
+#[has_and_belongs_to_many(projects: Project, join_table = "developers_projects", foreign_key = "developer_id")]
+pub struct StrictDeveloper {
+    pub id: Id<StrictDeveloper>,
+    pub name: Option<String>,
+    pub first_name: Option<String>,
+    #[column(default)]
+    pub salary: Option<i32>,
+    pub firm_id: Option<i64>,
+    pub mentor_id: Option<Id<Mentor>>,
+    pub legacy_created_at: Option<NaiveDateTime>,
+    pub legacy_updated_at: Option<NaiveDateTime>,
+    pub legacy_created_on: Option<NaiveDateTime>,
+    pub legacy_updated_on: Option<NaiveDateTime>,
+}
+crate::ser_model!(StrictDeveloper);
