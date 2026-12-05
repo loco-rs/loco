@@ -564,19 +564,26 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                 }
             }
             "nested" if kind != RelationKind::Habtm => {
-                let Expr::Tuple(args) = &value else {
-                    return Err(Error::new(
-                        value.span(),
-                        "write `nested(allow_destroy, limit = n, reject_if = f, update_only, index_errors)`",
-                    ));
+                let bare = matches!(&value, Expr::Lit(ExprLit { lit: Lit::Bool(flag), .. }) if flag.value);
+                let elems = match &value {
+                    Expr::Tuple(args) => args.elems.clone(),
+                    _ if bare => Punctuated::new(),
+                    other => {
+                        return Err(Error::new(
+                            other.span(),
+                            "write `nested` or `nested(allow_destroy, limit = n, reject_if = f, update_only, index_errors)`",
+                        ));
+                    }
                 };
                 let mut nested = NestedDecl::default();
-                for arg in &args.elems {
+                for arg in &elems {
                     match arg {
                         Expr::Path(path) if path.path.is_ident("allow_destroy") => nested.allow_destroy = true,
                         Expr::Path(path) if path.path.is_ident("update_only") => nested.update_only = true,
                         Expr::Path(path) if path.path.is_ident("index_errors") => nested.index_errors = true,
-                        Expr::Path(path) if path.path.is_ident("reject_all_blank") => {
+                        Expr::Path(path)
+                            if path.path.is_ident("reject_all_blank") || path.path.is_ident("reject_empty") =>
+                        {
                             nested.reject = Some(arg.clone());
                         }
                         Expr::Assign(assign) => match &*assign.left {
@@ -2408,6 +2415,9 @@ impl<'a> Generator<'a> {
                     None => quote!(::core::option::Option::None),
                     Some(Expr::Path(path)) if path.path.is_ident("reject_all_blank") => {
                         quote!(::core::option::Option::Some(<#params as #p::NestedParams>::__blank as fn(&#params) -> bool))
+                    }
+                    Some(Expr::Path(path)) if path.path.is_ident("reject_empty") => {
+                        quote!(::core::option::Option::Some(<#params as #p::NestedParams>::__empty as fn(&#params) -> bool))
                     }
                     Some(f) => quote!(::core::option::Option::Some(#f as fn(&#params) -> bool)),
                 };

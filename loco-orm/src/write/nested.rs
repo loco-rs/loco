@@ -52,6 +52,11 @@ pub trait NestedParams: Send + Sync + 'static {
     /// The columns the attributes set (never the key).
     #[doc(hidden)]
     fn __values(&self) -> Vec<(&'static str, Bind)>;
+    /// Rails' `proc(&:empty?)`: no attribute was given at all.
+    #[doc(hidden)]
+    fn __empty(&self) -> bool {
+        self.__id().is_none() && !self.__destroy() && self.__values().is_empty()
+    }
     /// Rails' `reject_all_blank`: every attribute but `_destroy` is blank.
     #[doc(hidden)]
     fn __blank(&self) -> bool {
@@ -114,8 +119,8 @@ impl<'de, P: Deserialize<'de>> Deserialize<'de> for NestedMany<P> {
         #[serde(untagged)]
         enum Shape<P> {
             List(Vec<P>),
-            One(P),
             Map(std::collections::BTreeMap<String, P>),
+            One(P),
         }
         Ok(Self(match Shape::<P>::deserialize(deserializer)? {
             Shape::List(list) => list,
@@ -505,6 +510,15 @@ where
                     },
                 }
             }
+            // A record named twice is one record: a destroy wins over its updates.
+            let doomed: Vec<Bind> = ops
+                .iter()
+                .filter_map(|(_, op)| match op {
+                    Op::Destroy(r) => Some(r.key().to_bind()),
+                    _ => None,
+                })
+                .collect();
+            ops.retain(|(_, op)| !matches!(op, Op::Update(r, _) if doomed.contains(&r.key().to_bind())));
             (ops, None)
         } else {
             let base = || Some(related_query::<R>(&key).into_ast());

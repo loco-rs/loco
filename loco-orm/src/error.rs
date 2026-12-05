@@ -481,7 +481,7 @@ impl Error {
             Self::Configuration(_) => "configuration",
             Self::UnfilteredWrite { .. } => "unfiltered_write",
             Self::TooManyRecords { .. } => "too_many_records",
-            Self::NestedNotFound { .. } => "nested_not_found",
+            Self::NestedNotFound { .. } => "not_found",
             Self::Unsupported { .. } => "unsupported",
             Self::Irreversible { .. } => "irreversible",
             Self::MigrationLocked => "migration_locked",

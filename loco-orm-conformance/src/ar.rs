@@ -359,6 +359,7 @@ pub mod assoc {
     pub mod f1;
     pub mod s1;
     pub mod n1;
+    pub mod n2;
 
     /// Unit F2: the has_many fixture models (`src/ar/assoc/f2.rs`).
     pub mod f2;
