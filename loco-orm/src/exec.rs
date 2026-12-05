@@ -17,8 +17,10 @@ pub use crate::error::Dialect;
 use crate::error::{Error, Result};
 use crate::types::{truncate_micros, Timestamp};
 
+mod cache;
 mod instrument;
 use instrument::Hooks;
+pub use cache::{CacheStats, Cached, DEFAULT_CAPACITY};
 pub use instrument::StatementEvent;
 
 type StatementHook = Arc<dyn Fn(&StatementEvent<'_>) + Send + Sync>;
@@ -175,6 +177,17 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     #[doc(hidden)]
     fn __pool(&self) -> Option<&Db> {
         None
+    }
+
+    /// Run `f` with a query cache over this executor (SPEC §7.9): repeated reads inside the
+    /// block are answered from memory, and a write through it empties the cache. The
+    /// cache lives only in the handle the block receives.
+    fn cached<F, T>(&self, f: F) -> impl Future<Output = T>
+    where
+        Self: Sized,
+        F: AsyncFnOnce(&Cached<'_, Self>) -> T,
+    {
+        async move { f(&Cached::new(self)).await }
     }
 }
 

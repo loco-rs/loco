@@ -42,7 +42,7 @@ pub use loco_orm_macros::{db_enum, migrations, model};
 
 pub use error::{Error, Result};
 pub use exec::{
-    Clock, ConnectOptions, Connection, Db, Dialect, Executor, FixedClock, InTransaction, Primary,
+    CacheStats, Cached, Clock, ConnectOptions, Connection, Db, Dialect, Executor, FixedClock, InTransaction, Primary,
     Replica, Savepoint, StatementEvent, SystemClock, Transact, Transaction,
 };
 pub use expr::{
@@ -65,7 +65,7 @@ pub mod prelude {
     pub use crate::alias;
     pub use crate::error::{Error, Result};
     pub use crate::exec::{
-        Connection, Db, Dialect, Executor, InTransaction, Primary, Replica, Savepoint, Transact,
+        CacheStats, Cached, Connection, Db, Dialect, Executor, InTransaction, Primary, Replica, Savepoint, Transact,
         Transaction,
     };
     pub use crate::expr::{

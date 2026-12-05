@@ -88,7 +88,7 @@ where
         .map_err(|e| translate(e, Dialect::Sqlite))?;
     Ok(rows
         .into_iter()
-        .map(|row| Row(RowInner::Sqlite(row)))
+        .map(|row| Row(std::sync::Arc::new(RowInner::Sqlite(row))))
         .collect())
 }
 
