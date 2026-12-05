@@ -3050,7 +3050,7 @@ impl<'a> Generator<'a> {
                 }
             }
         });
-        let validate_with_new = self.has_rules().then(|| {
+        let validate_with_new = (self.has_rules() || self.hooks).then(|| {
             quote! {
                 /// Like `validate`, and also the rules that query the database
                 /// (`unique`), on `db`.
@@ -3232,13 +3232,18 @@ impl<'a> Generator<'a> {
             }
         });
         let ctx_enum = self.context_enum_name();
-        let update_extra = self.has_rules().then(|| {
+        let context_fn = self.has_rules().then(|| {
             quote! {
                 /// Run the rules of this context as well (Rails `save(context: :name)`).
                 #[must_use]
                 pub fn context(self, context: #ctx_enum) -> Self {
                     Self(self.0.__context(#p::ValidationContext::mask(context)))
                 }
+            }
+        });
+        let update_extra = (self.has_rules() || self.hooks).then(|| {
+            quote! {
+                #context_fn
 
                 /// Like `validate`, and also the rules that query the database
                 /// (`unique`), on `db`.
