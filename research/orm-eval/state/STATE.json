@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "Verify 34 (H1 I1 W1 D1 C1 at 437ef87) running detached in /home/user/verify-wt (log /home/user/verify-wt.log); after it, merged A2 R1 Q2 K1 Y1 (unverified, compile ok) -> verify 35. Running: J1 T2 (local), S2 W2 N2 (cloud). See HANDOFF.md",
+  "step": "Verify 34 (437ef87) running detached in /home/user/verify-wt. Merged since: A2 R1 Q2 K1 Y1 J1 T2 (-> verify 35). Cloud running: S2 W2 N2 (batch 5), T3 A3 C2 X1 L1 Z1 (batch 6). See HANDOFF.md",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -76,32 +76,38 @@
     "T3": {
       "branch": "claude/orm-unit-t3",
       "decision": "D126",
-      "guide": 61
+      "guide": 61,
+      "session": "session_01GMTETjuzduRyij1W8UFQdQ"
     },
     "A3": {
       "branch": "claude/orm-unit-a3",
       "decision": "D127",
-      "guide": 62
+      "guide": 62,
+      "session": "session_01GMTETirex2Cm1wMAGg2ok6"
     },
     "C2": {
       "branch": "claude/orm-unit-c2",
       "decision": "D128",
-      "guide": 63
+      "guide": 63,
+      "session": "session_01GMTETihiBksgfHraJ7dh5L"
     },
     "X1": {
       "branch": "claude/orm-unit-x1",
       "decision": "D129",
-      "guide": 64
+      "guide": 64,
+      "session": "session_01GMTEThoMES2eTePq5MhFbK"
     },
     "L1": {
       "branch": "claude/orm-unit-l1",
       "decision": "D130",
-      "guide": 65
+      "guide": 65,
+      "session": "session_01GMTETfVGVK6m4wn1e5gE1t"
     },
     "Z1": {
       "branch": "claude/orm-unit-z1",
       "decision": "D131",
-      "guide": 66
+      "guide": 66,
+      "session": "session_01GMTEThfSURRdwetTcr5bc9"
     }
   },
   "parked": false,
