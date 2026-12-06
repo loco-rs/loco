@@ -255,8 +255,7 @@ async fn relations__test_find_all_using_where_with_relation() {
         .all(&tx),
     )
     .await;
-    // O1: `assert_equal [david], relation.to_a` inside the block is not addressable yet.
-    rows.unwrap();
+    check("L922/0:assert_equal", &rows.unwrap());
     check("L922", &block.statements.len());
     check_sql("L922", &joined(&before, &block));
     // `where("id in (?)", relation.select(:id))`: the subquery is bound as one value (here the
@@ -269,8 +268,7 @@ async fn relations__test_find_all_using_where_with_relation() {
         .all(&tx),
     )
     .await;
-    // O1: `assert_equal [david], relation.to_a`.
-    rows.unwrap();
+    check("L927/0:assert_equal", &rows.unwrap());
     check("L927", &sql.statements.len());
     // `where("id in (:author_ids)", author_ids: relation.select(:id))`: the named form takes
     // the key list the subquery selects.
@@ -281,8 +279,7 @@ async fn relations__test_find_all_using_where_with_relation() {
         .all(&tx),
     )
     .await;
-    // O1: `assert_equal [david], relation.to_a`.
-    rows.unwrap();
+    check("L932/0:assert_equal", &rows.unwrap());
     check("L932", &sql.statements.len());
 }
 
@@ -308,8 +305,7 @@ async fn relations__test_find_all_using_where_with_relation_with_bound_values() 
         .all(&tx),
     )
     .await;
-    // O1: `assert_equal davids_posts, relation.order(:id).to_a` inside the block.
-    found.unwrap();
+    check("L942/0:assert_equal", &found.unwrap());
     check("L942", &block.statements.len());
     check_sql("L942", &joined(&before, &block));
     // `where("id in (?)", david.posts.select(:id))`.
@@ -322,8 +318,7 @@ async fn relations__test_find_all_using_where_with_relation_with_bound_values() 
         .all(&tx),
     )
     .await;
-    // O1: `assert_equal davids_posts, relation.order(:id).to_a`.
-    found.unwrap();
+    check("L947/0:assert_equal", &found.unwrap());
     check("L947", &sql.statements.len());
     // `where("id in (:post_ids)", post_ids: david.posts.select(:id))`: the named form over a
     // key list.
@@ -336,8 +331,7 @@ async fn relations__test_find_all_using_where_with_relation_with_bound_values() 
             .all(&tx),
         )
         .await;
-    // O1: `assert_equal davids_posts, relation.order(:id).to_a`.
-    found.unwrap();
+    check("L952/0:assert_equal", &found.unwrap());
     check("L952", &sql.statements.len());
 }
 
@@ -357,8 +351,7 @@ async fn relations__test_find_all_using_where_with_relation_and_alternate_primar
         .all(&tx),
     )
     .await;
-    // O1: `assert_equal [cool_first], relation.to_a` inside the block.
-    rows.unwrap();
+    check("L960/0:assert_equal", &rows.unwrap());
     check("L960", &block.statements.len());
     check_sql("L960", &joined(&before, &block));
 }
@@ -375,8 +368,7 @@ async fn relations__test_find_all_using_where_with_relation_does_not_alter_selec
     let (rows, block) =
         capture(Author::filter(Author::id.in_query(subquery.clone().select(Author::id))).all(&tx))
             .await;
-    // O1: `assert_equal [david], relation.to_a` inside the block.
-    rows.unwrap();
+    check("L986/0:assert_equal", &rows.unwrap());
     check("L986", &block.statements.len());
     check_sql("L986", &joined(&before, &block));
 }
@@ -494,8 +486,8 @@ async fn relations__test_count_on_association_relation() {
     // The emptiness itself: the `SELECT 1 .. LIMIT 1` Rails sends.
     let (empty, sql) = capture(other_posts().is_empty(&tx)).await;
     check_sql("L1064#0", &sql);
-    // O1: the `assert_empty` verdict is not addressable yet (the oracle holds the relation).
-    empty.unwrap();
+    // `assert_empty` asserts `respond_to?(:empty?)` (inner 0), then the verdict (inner 1).
+    check("L1064#0/1:assert", &empty.unwrap());
 }
 
 #[tokio::test]
@@ -508,14 +500,12 @@ async fn relations__test_size_with_distinct() {
             .select((Post::author_id, Post::legacy_comments_count))
     };
     let (size, sql) = capture(posts().size(&tx)).await;
-    // O1: `assert_equal 8, posts.size` inside the block.
-    size.unwrap();
+    check("L1079/0:assert_equal", &size.unwrap());
     check("L1079", &sql.statements.len());
     check_sql("L1079", &sql);
     // `posts.load.size`: the distinct rows themselves.
     let (rows, sql) = capture(posts().all(&tx)).await;
-    // O1: `assert_equal 8, posts.load.size` inside the block.
-    rows.unwrap();
+    check("L1080/0:assert_equal", &rows.unwrap().len());
     check("L1080", &sql.statements.len());
     check_sql("L1080", &sql);
 }
@@ -720,8 +710,7 @@ async fn relations__test_preload_applies_to_all_chained_preloaded_scopes() {
             .first(&tx),
     )
     .await;
-    // O1: `assert post` inside the block.
-    post.unwrap();
+    check("L662/0:assert", &*post.unwrap().unwrap());
     check("L662", &sql.statements.len());
 }
 

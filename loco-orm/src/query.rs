@@ -822,9 +822,41 @@ impl<M: Model, S, L> Query<M, S, L> {
         }
     }
 
-    /// The number of matching rows.
-    pub async fn count<E: Executor>(self, db: &E) -> Result<i64> {
-        count_rows::<E>(self.ast, db).await
+    /// The number of matching rows. A distinct query, or one that eager-loads a `has_many`
+    /// (its join repeats each parent), counts distinct primary keys: `COUNT(DISTINCT t.id)`.
+    pub async fn count<E: Executor>(self, db: &E) -> Result<i64>
+    where
+        L: LoadSet<M>,
+    {
+        let mut ast = self.ast;
+        if self.loads.eager_many() {
+            ast.distinct = true;
+        }
+        let plain = ast.limit.is_none()
+            && ast.offset.is_none()
+            && ast.set_ops.is_empty()
+            && ast.group_by.is_empty()
+            && ast.having.is_none();
+        let mut keys = M::COLUMNS.iter().filter(|c| c.primary_key);
+        if let (true, true, Some(key), None) = (ast.distinct, plain, keys.next(), keys.next()) {
+            if ast.is_empty_set() {
+                return Ok(0);
+            }
+            ast.columns = vec![Node::Func(
+                crate::ast::Func::CountDistinct,
+                vec![Node::column(M::TABLE, key.name)],
+            )];
+            ast.distinct = false;
+            ast.order.clear();
+            let statement = crate::render::select(&ast, db.dialect())?;
+            let rows = db.__fetch(statement).await?;
+            return match rows.first() {
+                Some(row) => <i64 as SqlType>::decode(row, 0)?
+                    .ok_or_else(|| Error::decode(0, "COUNT returned NULL")),
+                None => Ok(0),
+            };
+        }
+        count_rows::<E>(ast, db).await
     }
 
     /// Whether any row matches.
@@ -1135,7 +1167,10 @@ impl<M: Keyed, S, L> Query<M, S, L> {
     /// Whether the row with this key is among the matching rows (Rails `include?` and
     /// `member?`; D169). A query with a `limit` or `offset` is a page, so the keys of the
     /// page are read and searched; any other query asks the database `exists` for that key.
-    pub async fn contains<E: Executor>(mut self, key: impl Into<M::Key>, db: &E) -> Result<bool> {
+    pub async fn contains<E: Executor>(mut self, key: impl Into<M::Key>, db: &E) -> Result<bool>
+    where
+        L: LoadSet<M>,
+    {
         let key: M::Key = key.into();
         if self.ast.limit.is_some() || self.ast.offset.is_some() {
             return Ok(self.ids(db).await?.contains(&key));
@@ -1144,19 +1179,30 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         exists_rows::<E>(self.ast, false, db).await
     }
 
-    /// The keys of the matching rows.
-    pub async fn ids<E: Executor>(self, db: &E) -> Result<Vec<M::Key>> {
+    /// The keys of the matching rows. A query that eager-loads a `has_many` (its join
+    /// repeats each parent) returns each key once.
+    pub async fn ids<E: Executor>(self, db: &E) -> Result<Vec<M::Key>>
+    where
+        L: LoadSet<M>,
+    {
         let mut ast = self.ast;
         if ast.is_empty_set() {
             return Ok(Vec::new());
         }
+        // The join repeats each parent: a key is listed once, at its first row, so an order on
+        // a joined column still holds (a `DISTINCT` key list cannot order by one on Postgres).
+        let dedupe = self.loads.eager_many();
         ast.columns = crate::model::key_select_columns::<M>();
         let statement = crate::render::select(&ast, db.dialect())?;
         let rows = db.__fetch(statement).await?;
         let mut out = Vec::with_capacity(rows.len());
         for row in &rows {
             match <M::Key as SqlType>::decode(row, 0) {
-                Ok(Some(key)) => out.push(key),
+                Ok(Some(key)) => {
+                    if !(dedupe && out.contains(&key)) {
+                        out.push(key);
+                    }
+                }
                 Ok(None) => {
                     return Err(Error::decode(0, "NULL primary key")
                         .in_column(M::NAME, M::KEY_COLUMNS[0]));

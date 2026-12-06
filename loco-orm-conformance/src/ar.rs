@@ -358,6 +358,8 @@ pub mod assoc {
 
     pub mod a3;
     pub mod a5;
+    /// Unit O1: the nested-oracle through-preload models (`src/ar/assoc/o1.rs`).
+    pub mod o1;
     /// Unit F1: the association fixture models (`src/ar/assoc/f1.rs`).
     pub mod f1;
     pub mod k1;
@@ -421,6 +423,7 @@ pub mod assoc {
     pub mod h4;
     /// Unit R2: the relation-state models (`src/ar/assoc/r2.rs`).
     pub mod r2;
+    pub mod c3;
     /// Unit R3: the scoping and relation-composition models (`src/ar/assoc/r3.rs`).
     pub mod r3;
     pub mod r5;

@@ -198,6 +198,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// Start counting in the background (Rails `async_count`).
     pub fn count_async<'a, E: Executor>(self, db: &'a E) -> Loading<'a, i64>
     where
+        L: LoadSet<M>,
         Self: Send + 'static,
     {
         spawn_or_lazy!(db, |ex| self.count(ex).await)
