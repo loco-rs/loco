@@ -2756,6 +2756,7 @@ impl<'a> Generator<'a> {
                         });
                         Some(quote!(#p::BelongsToOf))
                     }
+                    (None, RelationKind::Habtm) => Some(quote!(#p::HabtmOf)),
                     _ => None,
                 };
                 if let Some(proxy) = proxy {

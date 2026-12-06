@@ -155,18 +155,18 @@ LineItem::new().order_id(order.id).book_id(book.id).quantity(2).create(db).await
 # Ok(()) }
 ```
 
-> `through` is built (D95; a compiled example is querying.md §40). `attach` and `detach`
-> below are not yet implemented — planned (deferred: join-table-attach).
+> `through` is built (D95; a compiled example is querying.md §40). The habtm writers are
+> built too: `record.assoc(rel)` gives `push`, `delete`, `replace`, `set_ids` (querying.md §63).
 ```rust,ignore
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, order: Order, book: Book, tag: Tag) -> Result<()> {
 // Order → line_items → book
 let books: Vec<Book> = order.related(Order::books).order_by(Book::title).all(db).await?;
 
-// When the join model is nothing but the two keys, attach and detach do the insert and delete.
-let newly_attached: bool = book.attach(Book::tags, tag.id, db).await?;
-let was_attached: bool = book.detach(Book::tags, tag.id, db).await?;
-# let _ = (books, newly_attached, was_attached);
+// When the join model is nothing but the two keys, `push` and `delete` do the insert and delete.
+book.assoc(Book::tags).push(db, &tag).await?;
+let removed: u64 = book.assoc(Book::tags).delete(db, &tag).await?;
+# let _ = (books, removed);
 # Ok(()) }
 ```
 
@@ -668,5 +668,5 @@ let (book, related) = first.into_parts();     // the Book, and a tuple of what w
 | `query.join(R)`, `.left_join(R)`, `.join_as::<Alias, _, _>(condition)` | join |
 | `R.load_for(&rows, db)`, `R.count_for(&rows, db)` (planned, deferred: preload-helpers) | load for rows already in hand |
 | `Model::preload(rows, R, db)` (planned, deferred: preload-helpers) | wrap rows already in hand as loaded values |
-| `record.attach(R, key, db)`, `record.detach(R, key, db)` (planned, deferred: relation-through) | `through` over a pure join model |
+| `record.assoc(R).push(db, &target)`, `.delete(db, &target)`, `.replace(db, &targets)`, `.set_ids(db, ids)` | write a habtm or a `through` over a pure join model |
 | `R.ancestors(key)`, `R.descendants(key)` (planned, deferred: recursive-relations) | recursive queries on a self-relation |

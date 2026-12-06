@@ -122,7 +122,7 @@ pub mod __private {
     pub use crate::upsert::{Bulk, Single, Upsert};
     pub use crate::validate::{ValidationContext, CONTEXT};
     pub use crate::write::{
-        Assoc, Belongs, BelongsToOf, Built, Destroy, Graph, Has, IntoChild, Kid, Kids, Parent, Pending, HasManyOf, HasOneOf, Joined, Owns, PartialRow, remove_keyed_rows, remove_unkeyed_rows, retarget_keyed_row, retarget_unkeyed_row, ThroughJoin, ThroughManyOf, ThroughOneOf, count_parent, insert, insert_only, run_dependent, run_dependent_habtm, run_dependent_through, touch_parent, validate_new, validate_new_with, unique_taken, SKIP_VALIDATION, Changes, Dependent, InsertMany, ManyRows, NewRow, OneRow, Set, Loaded, insert_saved,
+        Assoc, Belongs, BelongsToOf, Built, Destroy, Graph, Has, IntoChild, Kid, Kids, Parent, Pending, HasManyOf, HasOneOf, Joined, Owns, PartialRow, remove_keyed_rows, remove_unkeyed_rows, retarget_keyed_row, retarget_unkeyed_row, ThroughJoin, ThroughManyOf, ThroughOneOf, HabtmOf, count_parent, insert, insert_only, run_dependent, run_dependent_habtm, run_dependent_through, touch_parent, validate_new, validate_new_with, unique_taken, SKIP_VALIDATION, Changes, Dependent, InsertMany, ManyRows, NewRow, OneRow, Set, Loaded, insert_saved,
         Unset,
     };
     pub use std::future::Future;

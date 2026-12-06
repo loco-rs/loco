@@ -2016,10 +2016,10 @@ let cooking = Author::query().join(Author::tags).filter(Tag::name.eq("cooking"))
 # #[has_and_belongs_to_many(students: Student, join_table = "g43_courses_students")]
 # pub struct Course { pub id: Id<Course>, pub title: String }
 # async fn guide_habtm(db: &Db, ann: &Student, math: &Course) -> Result<()> {
-ann.attach(Student::courses, math, db).await?;
+ann.assoc(Student::courses).push(db, math).await?;
 let courses = ann.related(Student::courses).all(db).await?;
 let taking: Vec<String> = Student::query().join(Student::courses).select(Course::title).all(db).await?;
-ann.detach(Student::courses, math, db).await?;
+ann.assoc(Student::courses).delete(db, math).await?;
 # let _ = (courses, taking);
 # Ok(()) }
 ```
@@ -2353,8 +2353,8 @@ exactly those targets are linked. The join rows of the targets that left go in o
 row is `NotFound` and nothing changes.
 
 ```rust,ignore
-team.reattach(Team::tags, &[a, b], &db).await?;
-team.reattach_ids(Team::tags, [a.id], &db).await?;
+team.assoc(Team::tags).replace(&db, &[a, b]).await?;
+team.assoc(Team::tags).set_ids(&db, [a.id]).await?;
 ```
 
 ## 52. Collection operations: reading, batching, a loaded collection
@@ -2648,6 +2648,33 @@ let cat: Cat = rex.becomes_as()?;                            // kind = 'Cat' (be
 A discriminator the family does not know is `Error::Decode`, not a panic; `Dog::query()` never
 selects it. The tested version is `guide_sti` in `loco-orm/tests/t2_features.rs`.
 
+## 63. Collection writes and many-to-many
+
+`has_and_belongs_to_many` has no join model, so its writer proxy writes the join table by column.
+`dev.assoc(Dev::projects)` is the same proxy shape as `has_many … through`:
+
+```rust,ignore
+let projects = dev.assoc(Dev::projects);
+projects.push(db, &a).await?;                         // dev.projects << a
+projects.create(db, Project::new().name("c")).await?; // the target, then its join row
+projects.replace(db, &[b.clone()]).await?;            // dev.projects = [b]
+projects.set_ids(db, [a.id, b.id]).await?;            // dev.project_ids = [..]
+projects.clear(db).await?;                            // join rows go, the projects stay
+```
+
+A through link's scope is written on the join row (`club.assoc(Club::favorites).push(db, &m)`
+inserts `favorite = true` when `favorites` goes through `-> { where(favorite: true) }`), and
+`create_with` / `push_with` take the join row's other attributes explicitly:
+
+```rust,ignore
+club.assoc(Club::members)
+    .create_with(db, Member::new().name("Cy"), Membership::new().note("founder"))
+    .await?;
+```
+
+On a `has_many … through`, `replace` links a target listed twice twice (Rails does) and adds only the missing links; on a habtm it links it once. `clear` and
+`delete_all` on a `has_many` whose child keeps a counter cache move the owner's counter. The
+tested version is `guide_example` in `loco-orm/tests/c2_features.rs`.
 ## 64. Schema dump and database tasks
 
 `Db::dump_schema` reads the database back as migration source. The same call works on SQLite

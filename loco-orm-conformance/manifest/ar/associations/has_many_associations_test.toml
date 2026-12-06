@@ -72,8 +72,8 @@ area = "associations"
 ruby = "test_has_many_assignment_with_custom_primary_key"
 class = "HasManyAssociationsTestPrimaryKeys"
 kind = "def"
-status = "deferred(collection-proxy)"
-decision = "D61"
+status = "deferred(relation-primary-key)"
+decision = "D128"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -138,7 +138,8 @@ area = "associations"
 ruby = "test_add_record_to_collection_should_change_its_updated_at"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
+status = "na(R17)"
+decision = "D128"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -148,7 +149,8 @@ area = "associations"
 ruby = "test_clear_collection_should_not_change_updated_at"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
+status = "na(R17)"
+decision = "D128"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -340,8 +342,8 @@ area = "associations"
 ruby = "test_create_the_association_with_an_array"
 class = "HasManyAssociationsTest"
 kind = "test"
-status = "deferred(collection-proxy)"
-decision = "D61"
+status = "deferred(create-many)"
+decision = "D128"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -351,8 +353,8 @@ area = "associations"
 ruby = "test_create!_the_association_with_an_array"
 class = "HasManyAssociationsTest"
 kind = "test"
-status = "deferred(collection-proxy)"
-decision = "D61"
+status = "deferred(create-many)"
+decision = "D128"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -362,8 +364,8 @@ area = "associations"
 ruby = "test_association_keys_bypass_attribute_protection"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-decision = "D61"
+status = "deferred(upper-case-key-column)"
+decision = "D128"
 tags = ["was:na(R11)"]
 
 [[test]]
@@ -373,8 +375,8 @@ area = "associations"
 ruby = "test_association_protect_foreign_key"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-decision = "D61"
+status = "port"
+decision = "D128"
 tags = ["was:na(R11)"]
 
 [[test]]
@@ -689,8 +691,8 @@ area = "associations"
 ruby = "test_update_all_on_association_accessed_before_save_with_explicit_foreign_key"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-decision = "D61"
+status = "port"
+decision = "D128"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1046,8 +1048,8 @@ area = "associations"
 ruby = "test_transactions_when_adding_to_persisted"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-decision = "D61"
+status = "deferred(callback-chain)"
+decision = "D128"
 tags = ["was:na(R08)"]
 
 [[test]]
@@ -1276,7 +1278,8 @@ area = "associations"
 ruby = "test_deleting_models_with_composite_keys"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
+status = "deferred(composite-keys)"
+decision = "D128"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -1286,7 +1289,8 @@ area = "associations"
 ruby = "test_sharded_deleting_models"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
+status = "deferred(composite-keys)"
+decision = "D128"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -1316,8 +1320,8 @@ area = "associations"
 ruby = "test_counter_cache_updates_in_memory_after_concat"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
-decision = "D61"
+status = "na(R17)"
+decision = "D128"
 tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
@@ -1360,8 +1364,8 @@ area = "associations"
 ruby = "test_counter_cache_updates_in_memory_after_create_with_overlapping_counter_cache_columns"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
-decision = "D61"
+status = "na(R17)"
+decision = "D128"
 tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
@@ -1382,7 +1386,8 @@ area = "associations"
 ruby = "test_pushing_association_updates_counter_cache"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
+status = "port"
+decision = "D128"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -1392,7 +1397,8 @@ area = "associations"
 ruby = "test_deleting_updates_counter_cache_without_dependent_option"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
+status = "deferred(counter-cache-morph)"
+decision = "D128"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -1402,7 +1408,8 @@ area = "associations"
 ruby = "test_deleting_updates_counter_cache_with_dependent_delete_all"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
+status = "deferred(counter-cache-morph)"
+decision = "D128"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -1412,7 +1419,8 @@ area = "associations"
 ruby = "test_deleting_updates_counter_cache_with_dependent_destroy"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
+status = "deferred(counter-cache-morph)"
+decision = "D128"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -1433,7 +1441,8 @@ area = "associations"
 ruby = "test_custom_named_counter_cache"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
+status = "port"
+decision = "D128"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -1535,7 +1544,8 @@ area = "associations"
 ruby = "test_clearing_updates_counter_cache"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
+status = "port"
+decision = "D128"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -1545,7 +1555,8 @@ area = "associations"
 ruby = "test_clearing_updates_counter_cache_when_inverse_counter_cache_is_a_symbol_with_dependent_destroy"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
+status = "port"
+decision = "D128"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -1676,8 +1687,8 @@ area = "associations"
 ruby = "test_deleting_by_integer_id"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
-decision = "D61"
+status = "port"
+decision = "D128"
 tags = ["was:na(R17)", "t1e:was:port"]
 
 [[test]]
@@ -1796,8 +1807,8 @@ area = "associations"
 ruby = "test_delete_on_association_clears_scope"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
-decision = "D61"
+status = "port"
+decision = "D128"
 tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
@@ -1826,7 +1837,8 @@ area = "associations"
 ruby = "test_destroy_dependent_when_deleted_from_association"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
+status = "port"
+decision = "D128"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -1936,8 +1948,8 @@ area = "associations"
 ruby = "test_collection_for_new_record_owner_with_composite_primary_key_present"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-decision = "D61"
+status = "deferred(composite-keys)"
+decision = "D128"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -1947,8 +1959,8 @@ area = "associations"
 ruby = "test_collection_for_new_record_owner_with_composite_primary_key_missing"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-decision = "D61"
+status = "deferred(composite-keys)"
+decision = "D128"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -1989,8 +2001,8 @@ area = "associations"
 ruby = "test_replace_with_less_and_dependent_nullify"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-decision = "D61"
+status = "deferred(company-self-association)"
+decision = "D128"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -2011,8 +2023,8 @@ area = "associations"
 ruby = "test_replace_failure"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-decision = "D61"
+status = "deferred(replace-failure)"
+decision = "D128"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -2022,8 +2034,8 @@ area = "associations"
 ruby = "test_replace_with_same_content"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-decision = "D61"
+status = "port"
+decision = "D128"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -2033,8 +2045,8 @@ area = "associations"
 ruby = "test_transactions_when_replacing_on_persisted"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-decision = "D61"
+status = "deferred(callback-chain)"
+decision = "D128"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -2107,8 +2119,8 @@ area = "associations"
 ruby = "test_ids_reader_cache_should_be_cleared_when_collection_is_deleted"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
-decision = "D61"
+status = "port"
+decision = "D128"
 tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
@@ -2586,8 +2598,8 @@ area = "associations"
 ruby = "test_load_target_respects_protected_attributes"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-decision = "D61"
+status = "na(R17)"
+decision = "D128"
 tags = ["was:na(R11)"]
 
 [[test]]
@@ -2606,8 +2618,8 @@ area = "associations"
 ruby = "test_merging_with_custom_attribute_writer"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-decision = "D61"
+status = "na(R17)"
+decision = "D128"
 tags = ["was:na(R11)"]
 
 [[test]]
@@ -2647,8 +2659,8 @@ area = "associations"
 ruby = "test_build_with_polymorphic_has_many_does_not_allow_to_override_type_and_id"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-decision = "D61"
+status = "deferred(morph-has-many-build)"
+decision = "D128"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -2679,8 +2691,8 @@ area = "associations"
 ruby = "test_association_attributes_are_available_to_after_initialize"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-decision = "D61"
+status = "na(R17)"
+decision = "D128"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -2712,8 +2724,8 @@ area = "associations"
 ruby = "test_replace"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-decision = "D61"
+status = "deferred(upper-case-key-column)"
+decision = "D128"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -2723,8 +2735,8 @@ area = "associations"
 ruby = "test_replace_returns_target"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
-decision = "D61"
+status = "deferred(upper-case-key-column)"
+decision = "D128"
 tags = ["was:na(R18)", "t1e:was:deferred(collection-proxy)"]
 
 [[test]]
@@ -2798,8 +2810,8 @@ area = "associations"
 ruby = "test_delete_all,_when_not_loaded,_doesn't_load_the_records"
 class = "HasManyAssociationsTest"
 kind = "test"
-status = "deferred(collection-proxy)"
-decision = "D61"
+status = "deferred(counter-cache-morph)"
+decision = "D128"
 tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
@@ -2861,7 +2873,8 @@ area = "associations"
 ruby = "test_delete_record_with_complex_joins"
 class = "HasManyAssociationsTest"
 kind = "test"
-status = "deferred(association-collection-writes)"
+status = "deferred(association-scope-joins)"
+decision = "D128"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -2924,8 +2937,8 @@ area = "associations"
 ruby = "test_raises_RecordNotDestroyed_when_replaced_child_can't_be_destroyed"
 class = "HasManyAssociationsTest"
 kind = "test"
-status = "deferred(collection-proxy)"
-decision = "D61"
+status = "deferred(replace-failure)"
+decision = "D128"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -3260,8 +3273,8 @@ area = "associations"
 ruby = "test_ids_writer_with_composite_primary_key_and_string_ids"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-decision = "D61"
+status = "deferred(composite-keys)"
+decision = "D128"
 tags = ["was:na(R18)"]
 
 [[test]]
