@@ -444,3 +444,39 @@ pub struct HScopedPost {
     pub body: String,
 }
 crate::ser_model!(HScopedPost);
+
+// ---- Author#special_categories: a default scope on the join model of a through create ---------
+
+fn special_only(query: Query<HSpCategorization>) -> Query<HSpCategorization> {
+    query.filter(HSpCategorization::special.eq(true))
+}
+
+/// `Author`: `has_many :special_categorizations`, `has_many :special_categories, through:`.
+#[model(table = "authors")]
+#[has_many(special_categorizations: HSpCategorization, foreign_key = author_id)]
+#[has_many(special_categories: HSpCategory, through = special_categorizations, source = category)]
+pub struct HSpAuthor {
+    pub id: Id<HSpAuthor>,
+    pub name: String,
+}
+crate::ser_model!(HSpAuthor);
+
+/// `SpecialCategorization`: `default_scope { where(special: true) }`.
+#[model(table = "categorizations", default_scope = special_only)]
+#[belongs_to(category: HSpCategory)]
+pub struct HSpCategorization {
+    pub id: Id<HSpCategorization>,
+    pub author_id: Option<Id<HSpAuthor>>,
+    pub category_id: Option<Id<HSpCategory>>,
+    #[column(default)]
+    pub special: Option<bool>,
+}
+crate::ser_model!(HSpCategorization);
+
+#[model(table = "categories")]
+#[has_many(categorizations: HSpCategorization, foreign_key = category_id)]
+pub struct HSpCategory {
+    pub id: Id<HSpCategory>,
+    pub name: String,
+}
+crate::ser_model!(HSpCategory);

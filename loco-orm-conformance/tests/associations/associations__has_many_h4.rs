@@ -834,3 +834,19 @@ async fn associations__has_many_through_associations__test_has_many_through_with
         .unwrap();
     check("L1389", &read().await.map(ids));
 }
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_create_has_many_through_with_default_scope_on_join_model() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = HSpAuthor::find(1, &tx).await.unwrap();
+    let category = david
+        .assoc(HSpAuthor::special_categories)
+        .create(HSpCategory::new().name("Foo"), &tx)
+        .await
+        .unwrap();
+    check(
+        "L1185",
+        &category.related(HSpCategory::categorizations).count(&tx).await.unwrap(),
+    );
+}
