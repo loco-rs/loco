@@ -196,3 +196,178 @@ async fn relation__update_all__test_update_all_with_left_outer_joins_can_referen
     check("L196", &with_toys.map(|p| p.and_then(|p| p.name)));
     let _ = count;
 }
+
+#[tokio::test]
+async fn relation__update_all__test_dynamic_update_all_with_a_through_join() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let pet = loco_orm_conformance::fixtures::pets::PARROT;
+    let diamond = loco_orm_conformance::fixtures::treasures::DIAMOND;
+    R4PetTreasure::new()
+        .pet_id(i32::try_from(pet).unwrap())
+        .treasure_id(Id::new(diamond))
+        .create(&tx)
+        .await
+        .unwrap();
+    // `pet.treasures.left_joins(:ship)`: the pet's treasures through `pets_treasures`.
+    let treasures = R4Treasure::query()
+        .join(R4Treasure::pet_treasures)
+        .left_join(R4Treasure::ship)
+        .filter(R4PetTreasure::pet_id.eq(i32::try_from(pet).unwrap()));
+    let updated = treasures.change().name("Gold").update_all(&tx).await;
+    check("L133", &updated.map(n));
+    let gold = R4Treasure::find(Id::new(diamond), &tx).await;
+    check("L134", &gold.map(|t| t.name));
+}
+
+#[tokio::test]
+async fn relation__update_all__test_dynamic_update_all_with_two_joins_on_the_target() {
+    use loco_orm_conformance::fixtures::{companies, developers};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `update_columns(firm_id:, mentor_id: Mentor.create!(name:).id)` on jamis, david and poor_jamis.
+    for (developer, firm, mentor) in [
+        (developers::JAMIS, companies::FIRST_FIRM, "John"),
+        (developers::DAVID, companies::ANOTHER_FIRM, "Goliath"),
+        (developers::POOR_JAMIS, companies::ANOTHER_FIRM, "Doe"),
+    ] {
+        let mentor = R4Mentor::new().name(mentor).create(&tx).await.unwrap();
+        R4Developer::filter(R4Developer::id.eq(Id::new(developer)))
+            .change()
+            .firm_id(Id::new(firm))
+            .mentor_id(mentor.id)
+            .update_all(&tx)
+            .await
+            .unwrap();
+    }
+    let developers = || R4Developer::query().join(R4Developer::firm).join(R4Developer::mentor).all_rows();
+    check("L175", &developers().count(&tx).await);
+    let updated = developers()
+        .change()
+        .name(joined::<R4Developer, _>(R4Mentor::name))
+        .update_all(&tx)
+        .await;
+    check("L176", &updated.map(n));
+    for developer in developers().order_by(R4Developer::id.asc()).all(&tx).await.unwrap() {
+        check("L179", &developer.name);
+    }
+}
+
+loco_orm::alias!(Parent = R4Comment as "parent");
+loco_orm::alias!(Grandparent = R4Comment as "parents_comments");
+
+#[tokio::test]
+async fn relation__update_all__test_update_all_with_self_left_joins_can_reference_joined_table() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Comment.left_joins(parent: :parent).joins(:post).where(parent: { parent: nil}).where.not(parent: nil)`.
+    let lvl2 = || {
+        R4Comment::query()
+            .left_join_alias::<Parent, _, _>(R4Comment::parent)
+            .left_join_alias_from::<Parent, Grandparent, _, _>(R4Comment::parent)
+            .join(R4Comment::post)
+            .filter(Grandparent::col(R4Comment::id).is_null())
+            .filter(R4Comment::parent_id.is_not_null())
+    };
+    check("L212", &lvl2().exists(&tx).await);
+    let expected = lvl2().count(&tx).await.unwrap();
+    // `body: Arel.sql("COALESCE(parent.body, posts.title)")`.
+    let body = joined::<R4Comment, _>(coalesce_of(Parent::col(R4Comment::body), R4Post::title));
+    let updated = lvl2().change().body(body).update_all(&tx).await;
+    check("L213", &updated.map(n));
+    let _ = expected;
+}
+
+// ---- optimistic locking and the class-level forms ---------------------------------------------
+
+use loco_orm_conformance::ar::Person;
+use loco_orm_conformance::fixtures::people;
+
+/// `travel 5.seconds { now = Time.now.utc }`: the clock stands at this instant.
+fn travelled() -> loco_orm::Timestamp {
+    loco_orm::Timestamp::from_timestamp(1_800_000_000, 0).unwrap_or_default()
+}
+
+fn ids() -> [Id<Person>; 3] {
+    [people::MICHAEL, people::DAVID, people::SUSAN].map(Id::new)
+}
+
+/// What the three locking rows read after the write: `[now] * 3` and `expected` versions.
+async fn locked_people(
+    line: [&str; 2],
+    tx: &loco_orm::Transaction<'_>,
+) {
+    let people = || Person::filter(Person::id.in_list(ids())).order_by(Person::id.asc());
+    let stamps = people().select(Person::updated_at).all(tx).await;
+    check(line[0], &stamps);
+    let versions = people().select(Person::lock_version).all(tx).await;
+    check(line[1], &versions);
+}
+
+#[tokio::test]
+async fn relation__update_all__test_update_all_cares_about_optimistic_locking() {
+    let now = travelled();
+    let cx = Cx::at(&["people"], now).await;
+    let tx = cx.tx().await;
+    let david = Person::find(Id::new(people::DAVID), &tx).await.unwrap();
+    Person::filter(Person::id.in_list(ids()))
+        .change()
+        .updated_at(now.naive_utc())
+        .update_all(&tx)
+        .await
+        .unwrap();
+    locked_people(["L393", "L394"], &tx).await;
+    // `david.touch(time: now)` on a record loaded before the bulk write.
+    check_err("L396", &david.touch(&tx).await);
+}
+
+#[tokio::test]
+async fn relation__update_all__test_update_counters_cares_about_optimistic_locking() {
+    let now = travelled();
+    let cx = Cx::at(&["people"], now).await;
+    let tx = cx.tx().await;
+    let david = Person::find(Id::new(people::DAVID), &tx).await.unwrap();
+    // `people.update_counters(touch: { time: now })`.
+    Person::counters(ids()).touch_at(now).update(&tx).await.unwrap();
+    locked_people(["L414", "L415"], &tx).await;
+    check_err("L417", &david.touch(&tx).await);
+}
+
+#[tokio::test]
+async fn relation__update_all__test_touch_all_cares_about_optimistic_locking() {
+    let now = travelled();
+    let cx = Cx::at(&["people"], now).await;
+    let tx = cx.tx().await;
+    let david = Person::find(Id::new(people::DAVID), &tx).await.unwrap();
+    Person::filter(Person::id.in_list(ids()))
+        .change()
+        .touch_all(Some(now), &tx)
+        .await
+        .unwrap();
+    locked_people(["L435", "L436"], &tx).await;
+    check_err("L438", &david.touch(&tx).await);
+}
+
+#[tokio::test]
+async fn relation__update_all__test_klass_level_update_all() {
+    let now = travelled();
+    let cx = Cx::at(&["people"], now).await;
+    let tx = cx.tx().await;
+    // `Person.update_all(updated_at: now)`.
+    Person::query().all_rows().change().updated_at(now.naive_utc()).update_all(&tx).await.unwrap();
+    for person in Person::query().order_by(Person::id.asc()).all(&tx).await.unwrap() {
+        check("L455", &person.updated_at);
+    }
+}
+
+#[tokio::test]
+async fn relation__update_all__test_klass_level_touch_all() {
+    let now = travelled();
+    let cx = Cx::at(&["people"], now).await;
+    let tx = cx.tx().await;
+    // `Person.touch_all(time: now)`.
+    Person::query().all_rows().change().touch_all(Some(now), &tx).await.unwrap();
+    for person in Person::query().order_by(Person::id.asc()).all(&tx).await.unwrap() {
+        check("L471", &person.updated_at);
+    }
+}

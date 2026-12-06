@@ -22,7 +22,7 @@ help: the trait `Value<post::votes, i32>` is not implemented for `&str`
   | | }
   | |_- in this macro invocation
   = help: for that trait implementation, expected `String`, found `i32`
-note: required by a bound in `in_list`
+note: required by a bound in `loco_orm::Compare::in_list`
  --> src/expr.rs
   |
   |     fn in_list<L>(self, values: L) -> Cond<Self::Scope>

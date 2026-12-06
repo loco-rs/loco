@@ -1773,8 +1773,9 @@ impl<M: Writable> Changes<M, ManyRows> {
         if sets.is_empty() {
             return Ok(0);
         }
-        if bump_lock
-            && let Some(column) = M::LOCK_VERSION
+        // Rails' `update_all` moves a locked model's version up by one, whatever the SET.
+        let _ = bump_lock;
+        if let Some(column) = M::LOCK_VERSION
             && !sets.iter().any(|(name, _)| *name == column)
         {
             sets.push((column, bumped::<M>(column, &Bind::I32(0))));

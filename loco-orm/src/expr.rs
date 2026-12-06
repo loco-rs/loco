@@ -1774,6 +1774,19 @@ where
     ))
 }
 
+/// `COALESCE(a, b)` of two expressions: `a` unless it is NULL, else `b` (the fallback is an
+/// expression, possibly of another table).
+pub fn coalesce_of<X, Y>(first: X, fallback: Y) -> Expr<(X::Scope, Y::Scope), X::Type, Y::Null>
+where
+    X: IntoExpr,
+    Y: IntoExpr<Type = X::Type>,
+{
+    Expr::from_node(Node::Func(
+        Func::Coalesce,
+        vec![first.into_node(), fallback.into_node()],
+    ))
+}
+
 /// A value read from a table the query joins, written as a value of the table being updated
 /// (`SET name = pets.name` in `Toy::query().join(Toy::pet).change().name(joined::<Toy, _>(Pet::name))`,
 /// Rails `update_all("name = pets.name")`). The join is the caller's: a table the query does not

@@ -59,6 +59,7 @@ crate::ser_model!(R4Post);
 
 #[model(table = "comments")]
 #[belongs_to(post: R4Post, counter_cache = legacy_comments_count)]
+#[belongs_to(parent: R4Comment, foreign_key = parent_id)]
 pub struct R4Comment {
     pub id: Id<R4Comment>,
     pub post_id: Id<R4Post>,
@@ -71,7 +72,7 @@ pub struct R4Comment {
     pub tags_count: Option<i32>,
     #[column(default)]
     pub children_count: Option<i32>,
-    pub parent_id: Option<i32>,
+    pub parent_id: Option<Id<R4Comment>>,
     pub author_type: Option<String>,
     pub author_id: Option<i64>,
     pub resource_id: Option<String>,
@@ -113,6 +114,8 @@ crate::ser_model!(R4Categorization);
 #[model(table = "treasures")]
 #[has_many(price_estimates: R4PriceEstimate, as = estimate_of)]
 #[has_many(price_estimates_of_thing: R4PriceEstimateOfThing, as = estimate_of)]
+#[has_many(pet_treasures: R4PetTreasure, foreign_key = treasure_id)]
+#[belongs_to(ship: R4Ship)]
 pub struct R4Treasure {
     pub id: Id<R4Treasure>,
     pub name: Option<String>,
@@ -120,7 +123,7 @@ pub struct R4Treasure {
     pub type_: Option<String>,
     pub looter_type: Option<String>,
     pub looter_id: Option<i32>,
-    pub ship_id: Option<i32>,
+    pub ship_id: Option<Id<R4Ship>>,
 }
 crate::ser_model!(R4Treasure);
 
@@ -216,3 +219,60 @@ pub struct R4Tagging {
     pub type_: Option<String>,
 }
 crate::ser_model!(R4Tagging);
+
+#[model(table = "ships")]
+pub struct R4Ship {
+    pub id: Id<R4Ship>,
+    pub name: Option<String>,
+    pub pirate_id: Option<i32>,
+    pub developer_id: Option<i32>,
+    pub update_only_pirate_id: Option<i32>,
+    #[column(default)]
+    pub treasures_count: Option<i32>,
+    #[timestamp(none)]
+    pub created_at: Option<NaiveDateTime>,
+    #[timestamp(none)]
+    pub created_on: Option<NaiveDateTime>,
+    #[timestamp(none)]
+    pub updated_at: Option<NaiveDateTime>,
+    #[timestamp(none)]
+    pub updated_on: Option<NaiveDateTime>,
+}
+crate::ser_model!(R4Ship);
+
+/// `pet_treasure.rb`: `self.table_name = "pets_treasures"`.
+#[model(table = "pets_treasures")]
+#[belongs_to(treasure: R4Treasure)]
+pub struct R4PetTreasure {
+    pub id: Id<R4PetTreasure>,
+    pub treasure_id: Option<Id<R4Treasure>>,
+    pub pet_id: Option<i32>,
+    pub rainbow_color: Option<String>,
+}
+crate::ser_model!(R4PetTreasure);
+
+#[model(table = "mentors")]
+pub struct R4Mentor {
+    pub id: Id<R4Mentor>,
+    pub name: Option<String>,
+}
+crate::ser_model!(R4Mentor);
+
+/// `developer.rb`: `belongs_to :firm`, `belongs_to :mentor`.
+#[model(table = "developers")]
+#[belongs_to(firm: crate::ar::assoc::Company, foreign_key = firm_id)]
+#[belongs_to(mentor: R4Mentor)]
+pub struct R4Developer {
+    pub id: Id<R4Developer>,
+    pub name: Option<String>,
+    pub first_name: Option<String>,
+    #[column(default)]
+    pub salary: Option<i32>,
+    pub firm_id: Option<Id<crate::ar::assoc::Company>>,
+    pub mentor_id: Option<Id<R4Mentor>>,
+    pub legacy_created_at: Option<NaiveDateTime>,
+    pub legacy_updated_at: Option<NaiveDateTime>,
+    pub legacy_created_on: Option<NaiveDateTime>,
+    pub legacy_updated_on: Option<NaiveDateTime>,
+}
+crate::ser_model!(R4Developer);

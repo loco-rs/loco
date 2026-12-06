@@ -47,20 +47,6 @@ async fn relation__update_all__test_update_bang_on_relation() {
 }
 
 #[tokio::test]
-async fn relation__update_all__test_touch_all_cares_about_optimistic_locking() {
-    if known_gap(OracleDialect::Sqlite, "touch-all-columns") || known_gap(OracleDialect::Postgres, "touch-all-columns") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn relation__update_all__test_klass_level_touch_all() {
-    if known_gap(OracleDialect::Sqlite, "touch-all-columns") || known_gap(OracleDialect::Postgres, "touch-all-columns") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn relation__update_all__test_update_all_composite_model_with_join_subquery() {
     if known_gap(OracleDialect::Sqlite, "persistence-composite-key") || known_gap(OracleDialect::Postgres, "persistence-composite-key") {
         return;
