@@ -1155,6 +1155,10 @@ enum Target<M> {
 #[doc(hidden)]
 pub struct Changes<M, T> {
     sets: Vec<(&'static str, Node)>,
+    /// Columns marked changed whatever their value (`will_change`).
+    forced: Vec<&'static str>,
+    /// Values `clear_change` kept in memory without a pending write.
+    accepted: Vec<(&'static str, Bind)>,
     target: Target<M>,
     bump_lock: bool,
     skip_validation: bool,
@@ -1223,6 +1227,8 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     pub(crate) fn for_record(record: M) -> Self {
         Self {
             sets: Vec::new(),
+            forced: Vec::new(),
+            accepted: Vec::new(),
             bump_lock: false,
             skip_validation: false,
             contexts: 0,
@@ -1328,8 +1334,9 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         let Target::Record(record) = &self.target else {
             return Vec::new();
         };
-        dirty::diff::<M>(
-            &record.__binds(),
+        let stored = record.__binds();
+        let mut changes = dirty::diff::<M>(
+            &stored,
             self.sets.iter().map(|(name, node)| {
                 (
                     *name,
@@ -1339,7 +1346,16 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                     },
                 )
             }),
-        )
+        );
+        for name in &self.forced {
+            if changes.iter().any(|c| c.column().name() == *name) {
+                continue;
+            }
+            if let Some(was) = M::COLUMNS.iter().position(|c| c.name == *name).and_then(|at| stored.get(at)) {
+                changes.push(AttributeChange::new(name, was.clone(), Some(was.clone())));
+            }
+        }
+        changes
     }
 
     /// Whether the changeset changes the column (Rails `will_save_change_to_attribute?`).
@@ -1376,14 +1392,58 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         match self.sets.iter().find(|(name, _)| *name == C::NAME) {
             Some((_, Node::Bind(bind))) => <C::Type as SqlType>::from_bind(bind),
             Some(_) => None,
-            None => self.attribute_was(column),
+            None => match self.accepted.iter().find(|(name, _)| *name == C::NAME) {
+                Some((_, bind)) => <C::Type as SqlType>::from_bind(bind),
+                None => self.attribute_was(column),
+            },
         }
+    }
+
+    /// Mark the column changed although its value is the stored one (Rails
+    /// `attribute_will_change!`): it is in [`changes`](Self::changes) with the same value
+    /// before and after, and the update writes it. Assigning a value afterwards changes it as usual.
+    #[must_use]
+    pub fn will_change<C: Column<Model = M>>(mut self, column: C) -> Self {
+        if let Some(stored) = self.attribute_was_bind(column) {
+            if !self.sets.iter().any(|(name, _)| *name == C::NAME) {
+                self.sets.push((C::NAME, Node::Bind(stored)));
+            }
+            if !self.forced.contains(&C::NAME) {
+                self.forced.push(C::NAME);
+            }
+        }
+        self
+    }
+
+    /// Keep the value this changeset holds for the column as the one in memory and drop the
+    /// pending write (Rails `clear_attribute_change`): the column is no longer in
+    /// [`changes`](Self::changes) and [`attribute`](Self::attribute) still reads the value.
+    #[must_use]
+    pub fn clear_change<C: Column<Model = M>>(mut self, _column: C) -> Self {
+        self.forced.retain(|name| *name != C::NAME);
+        if let Some(at) = self.sets.iter().position(|(name, _)| *name == C::NAME) {
+            if let (_, Node::Bind(bind)) = self.sets.remove(at) {
+                self.accepted.retain(|(name, _)| *name != C::NAME);
+                self.accepted.push((C::NAME, bind));
+            }
+        }
+        self
+    }
+
+    fn attribute_was_bind<C: Column<Model = M>>(&self, _column: C) -> Option<Bind> {
+        let Target::Record(record) = &self.target else {
+            return None;
+        };
+        let at = M::COLUMNS.iter().position(|c| c.name == C::NAME)?;
+        record.__binds().get(at).cloned()
     }
 
     /// Drop the pending change of a column (Rails `restore_attribute!`).
     #[must_use]
     pub fn restore<C: Column<Model = M>>(mut self, _column: C) -> Self {
         self.sets.retain(|(name, _)| *name != C::NAME);
+        self.forced.retain(|name| *name != C::NAME);
+        self.accepted.retain(|(name, _)| *name != C::NAME);
         self
     }
 
@@ -1391,6 +1451,8 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     #[must_use]
     pub fn restore_all(mut self) -> Self {
         self.sets.clear();
+        self.forced.clear();
+        self.accepted.clear();
         self
     }
 
@@ -1501,6 +1563,8 @@ impl<M: Writable> Changes<M, ManyRows> {
     pub(crate) fn for_query(ast: SelectAst) -> Self {
         Self {
             sets: Vec::new(),
+            forced: Vec::new(),
+            accepted: Vec::new(),
             bump_lock: false,
             skip_validation: false,
             contexts: 0,

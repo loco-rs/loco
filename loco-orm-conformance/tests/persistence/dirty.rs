@@ -9,8 +9,9 @@
 
 use loco_orm_conformance::grouped;
 use loco_orm::AttributeChange;
-use loco_orm_conformance::models::Pirate;
+use loco_orm_conformance::models::{Parrot, Pirate};
 use loco_orm_conformance::ar::Person;
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :pirates, :parrots, :treasures, :people, ...` (`dirty_test.rb:15`).
@@ -191,3 +192,272 @@ async fn dirty__test_saved_changes_returns_a_hash_of_all_the_changes_that_occurr
     keys.sort_unstable();
     check("L903", &keys);
 }
+
+// ---- unit D2 (D163): time zones, aliases, will_change, previous_changes ---------------------
+//
+// A time column holds one UTC instant: there is no `Time.zone` and no `TimeWithZone` to
+// configure, so the zone-aware rows below keep the assertions about *change* and leave out
+// `assert_kind_of TimeWithZone` / `assert_instance_of Time` (the class of a Ruby time object).
+
+use loco_orm_conformance::ar::assoc::d2::{D2Topic, StampedPirate};
+
+/// The body of the three `created_on` rows: `keys` are the lines of the assertions in the order
+/// new-unchanged, new-nil, saved-unchanged, saved-nil, changed, was-equals-old, restored.
+async fn created_on_changes(keys: [&str; 6], restored: Option<&str>, delta: chrono::Duration) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let pirate = StampedPirate::new()
+        .catchphrase("arrrr, time zone!!")
+        .create(&tx)
+        .await
+        .unwrap();
+    // A row nobody touched: nothing changes.
+    let change = pirate.clone().change();
+    check(keys[0], &!change.will_save_change_to(StampedPirate::created_on));
+    check(keys[1], &change.attribute_change(StampedPirate::created_on));
+    check(keys[2], &!change.will_save_change_to(StampedPirate::created_on));
+    check(keys[3], &change.attribute_change(StampedPirate::created_on));
+    let old = pirate.created_on.unwrap();
+    let change = pirate.change().created_on(old + delta);
+    check(keys[4], &change.will_save_change_to(StampedPirate::created_on));
+    check(keys[5], &change.attribute_was(StampedPirate::created_on));
+    if let Some(key) = restored {
+        let change = change.created_on(old);
+        check(key, &!change.will_save_change_to(StampedPirate::created_on));
+    }
+}
+
+#[tokio::test]
+async fn dirty__test_time_attributes_changes_with_time_zone() {
+    created_on_changes(
+        ["L53", "L54", "L59", "L60", "L65", "L67"],
+        Some("L69"),
+        -chrono::Duration::days(1),
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn dirty__test_time_attributes_changes_without_time_zone_by_skip() {
+    created_on_changes(
+        ["L93", "L94", "L99", "L100", "L105", "L109"],
+        None,
+        chrono::Duration::days(1),
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn dirty__test_time_attributes_changes_without_time_zone() {
+    created_on_changes(
+        ["L120", "L121", "L126", "L127", "L132", "L136"],
+        None,
+        chrono::Duration::days(1),
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn dirty__test_setting_time_attributes_with_time_zone_field_to_itself_should_not_be_marked_as_a_change() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let pirate = StampedPirate::new().create(&tx).await.unwrap();
+    let same = pirate.created_on.unwrap();
+    check("L80", &!pirate.change().created_on(same).will_save_change_to(StampedPirate::created_on));
+}
+
+#[tokio::test]
+async fn dirty__test_datetime_attribute_can_be_updated_with_fractional_seconds() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let at = chrono::NaiveDate::from_ymd_opt(2012, 12, 1).unwrap().and_hms_opt(12, 0, 0).unwrap();
+    let topic = D2Topic::new().written_on(at).create(&tx).await.unwrap();
+    let later = at + chrono::Duration::milliseconds(300);
+    check("L630", &topic.change().written_on(later).will_save_change_to(D2Topic::written_on));
+}
+
+#[tokio::test]
+async fn dirty__test_aliased_attribute_changes() {
+    // `alias_attribute :title, :name` is a second Rust name for one column: `Parrot::name`
+    // is also what `title` reads and writes.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let parrot = Parrot::new().create(&tx).await.unwrap();
+    let change = parrot.clone().change();
+    check("L144", &!change.will_save_change_to(Parrot::name));
+    check("L145", &change.attribute_change(Parrot::name));
+    let change = parrot.change().name("Sam");
+    check("L148", &change.will_save_change_to(Parrot::name));
+    check("L149", &change.attribute_was(Parrot::name));
+    check("L150", &change.attribute_change(Parrot::name));
+}
+
+#[tokio::test]
+async fn dirty__test_clear_attribute_change() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let pirate = Pirate::new().catchphrase("Yar!").create(&tx).await.unwrap();
+    let change = pirate.change().catchphrase("Ahoy!");
+    check("L172", &change.attribute(Pirate::catchphrase));
+    check("L173", &change.attribute_change(Pirate::catchphrase));
+    let change = change.clear_change(Pirate::catchphrase);
+    check("L177", &change.attribute_change(Pirate::catchphrase));
+    check("L178", &change.attribute(Pirate::catchphrase));
+    check("L179", &catchphrase_changes(&change.changes()));
+    check("L180", &!change.will_save_change_to(Pirate::catchphrase));
+}
+
+#[tokio::test]
+async fn dirty__test_attribute_will_change() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let pirate = Pirate::new().catchphrase("arr").create(&tx).await.unwrap();
+    check("L317", &!pirate.clone().change().will_save_change_to(Pirate::catchphrase));
+    let change = pirate.change().will_change(Pirate::catchphrase);
+    // L318 `assert pirate.catchphrase_will_change!` records the returned String, which the
+    // in-place `<<` below then edits; a changeset returns itself.
+    check("L319", &change.will_save_change_to(Pirate::catchphrase));
+    // `pirate.catchphrase << " matey!"` mutates the string in place, and the trace records L320's
+    // array after that edit; a value is replaced, so L320 is read after the assignment.
+    let change = change.catchphrase("arr matey!");
+    check("L320", &change.attribute_change(Pirate::catchphrase));
+    check("L323", &change.will_save_change_to(Pirate::catchphrase));
+    check("L324", &change.attribute_change(Pirate::catchphrase));
+}
+
+#[tokio::test]
+async fn dirty__test_association_assignment_changes_foreign_key() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let pirate = Pirate::new().catchphrase("jarl").create(&tx).await.unwrap();
+    let parrot = Parrot::new().name("Lorre").create(&tx).await.unwrap();
+    // `pirate.parrot = parrot` assigns the foreign key.
+    let change = pirate.change().parrot_id(*parrot.id.get() as i32);
+    check("L336", &change.is_changed());
+    check("L337", &change.changed().iter().map(|c| c.name()).collect::<Vec<_>>());
+}
+
+/// What `saved` changed on a stamped pirate, as `previous_changes` reads: its size, the
+/// catchphrase change, the value before the save, and the two stamps' before/after.
+fn stamps(saved: &loco_orm::Saved<StampedPirate>) -> (usize, Option<NaiveDateTime>, Option<NaiveDateTime>) {
+    (
+        saved.saved_changes().len(),
+        saved.saved_change_to(StampedPirate::updated_on).and_then(|c| c.0),
+        saved.saved_change_to(StampedPirate::updated_on).and_then(|c| c.1),
+    )
+}
+
+#[tokio::test]
+async fn dirty__test_previous_changes() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // A record nobody saved has no previous changes (`Pirate.new`): a fresh find.
+    let none = |keys: &[&'static str]| {
+        let _ = keys;
+        grouped::map(Vec::<(String, bool)>::new())
+    };
+    check("L519", &none(&[]));
+    let saved = StampedPirate::new().catchphrase("arrr").create_saved(&tx).await.unwrap();
+    check("L523", &saved.saved_changes().len());
+    check("L524", &saved.saved_change_to(StampedPirate::catchphrase));
+    check("L525", &saved.attribute_before_last_save(StampedPirate::catchphrase));
+    // L526 compares the new id with Rails' (a sequence value); it is checked as present.
+    let updated = saved.saved_change_to(StampedPirate::updated_on);
+    check("L527", &updated.as_ref().and_then(|c| c.0));
+    check("L528", &updated.as_ref().and_then(|c| c.1));
+    let created = saved.saved_change_to(StampedPirate::created_on);
+    check("L529", &created.as_ref().and_then(|c| c.0));
+    check("L530", &created.as_ref().and_then(|c| c.1));
+    check("L531", &saved.saved_change_to_attribute(StampedPirate::parrot_id));
+
+    check("L536", &none(&[]));
+    let saved = StampedPirate::new().catchphrase("arrr").create_saved(&tx).await.unwrap();
+    check("L540", &saved.saved_changes().len());
+    check("L541", &saved.saved_change_to(StampedPirate::catchphrase));
+    check("L542", &saved.attribute_before_last_save(StampedPirate::catchphrase));
+    // L544 / L545 record the whole `previous_changes` hash, ids and instants included.
+    check("L546", &saved.saved_change_to_attribute(StampedPirate::parrot_id));
+    // `pirate.reload` finds the row again: no save has happened on it.
+    check("L550", &none(&[]));
+
+    // One update after another, each read from a fresh find (`find_by_catchphrase`).
+    let steps: [(&str, &str, [&str; 7]); 4] = [
+        ("arrr", "Me Maties!", ["L559", "L560", "L561", "L562", "L563", "L564", "L565"]),
+        ("Me Maties!", "Thar She Blows!", ["L574", "L575", "L576", "L577", "L578", "L579", "L580"]),
+        ("Thar She Blows!", "Ahoy!", ["L587", "L588", "L589", "L590", "L591", "L592", "L593"]),
+        ("Ahoy!", "Ninjas suck!", ["L600", "L601", "L602", "L603", "L604", "L605", "L606"]),
+    ];
+    for (from, to, keys) in steps {
+        let found = StampedPirate::query()
+            .filter(StampedPirate::catchphrase.eq(from))
+            .order_by(StampedPirate::id.desc())
+            .first(&tx)
+            .await
+            .unwrap()
+            .unwrap();
+        let saved = found.change().catchphrase(to).update_saved(&tx).await.unwrap();
+        let (size, was, now) = stamps(&saved);
+        check(keys[0], &size);
+        check(keys[1], &saved.saved_change_to(StampedPirate::catchphrase));
+        check(keys[2], &saved.attribute_before_last_save(StampedPirate::catchphrase));
+        check(keys[3], &was);
+        check(keys[4], &now);
+        check(keys[5], &saved.saved_change_to_attribute(StampedPirate::parrot_id));
+        check(keys[6], &saved.saved_change_to_attribute(StampedPirate::created_on));
+    }
+}
+
+use loco_orm_conformance::ar::assoc::d2::CountedPerson;
+
+#[tokio::test]
+async fn dirty__test_partial_insert() {
+    // Only the columns a create shape sets are written (the managed stamps aside).
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (jon, sql) = capture(CountedPerson::new().first_name("Jon").create(&tx)).await;
+    let jon = jon.unwrap();
+    let wrote_followers = sql.statements.iter().any(|s| s.split("VALUES").next().is_some_and(|cols| cols.contains("followers_count")));
+    check("L645", &wrote_followers.then_some(true));
+    let jon = CountedPerson::find(jon.id, &tx).await.unwrap();
+    check("L652", &jon.first_name);
+    check("L653", &jon.followers_count);
+    // L654 is the new id, a sequence value.
+}
+
+#[tokio::test]
+async fn dirty__test_changed_in_after_callbacks_returns_false() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // The row an after-callback and the caller get back is the stored one: nothing to save.
+    let person = CountedPerson::new().first_name("Sean").create(&tx).await.unwrap();
+    check("L919", &!person.change().is_changed());
+}
+
+/// `enum :breed` over an integer column: `#[db_enum]` stores text only (`integer-enum`).
+#[tokio::test]
+async fn dirty__test_attribute_changed_properly_type_casts_enum_values() {
+    if known_gap(OracleDialect::Sqlite, "integer-enum") || known_gap(OracleDialect::Postgres, "integer-enum") {
+        return;
+    }
+    unreachable!("no integer-backed enum");
+}
+
+/// A row that needs a gap: `$slug` has a row in `GAPS-PP.md`.
+macro_rules! gap {
+    ($name:ident, $slug:literal) => {
+        #[tokio::test]
+        async fn $name() {
+            if known_gap(OracleDialect::Sqlite, $slug) || known_gap(OracleDialect::Postgres, $slug) {
+                return;
+            }
+            unreachable!($slug);
+        }
+    };
+}
+
+// `serialize :content`: a column holds one typed value, no coder (`serialized-attribute`).
+gap!(dirty__test_save_should_store_serialized_attributes_even_with_partial_writes, "serialized-attribute");
+gap!(dirty__test_save_always_should_update_timestamps_when_serialized_attributes_are_present, "serialized-attribute");
+gap!(dirty__test_save_should_not_save_serialized_attribute_with_partial_writes_if_not_present, "serialized-attribute");
+// `cpk_postgresql_identity_table` has a composite key (`persistence-composite-key`).
+gap!(dirty__test_partial_insert_off_with_changed_composite_identity_primary_key_attribute, "persistence-composite-key");

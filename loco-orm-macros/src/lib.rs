@@ -4115,6 +4115,19 @@ impl<'a> Generator<'a> {
                         Self(self.0.restore(column))
                     }
 
+                    /// Mark the column changed whatever its value (`attribute_will_change!`).
+                    #[must_use]
+                    pub fn will_change<C: #p::Column<Model = #model>>(self, column: C) -> Self {
+                        Self(self.0.will_change(column))
+                    }
+
+                    /// Keep the column's value in memory and drop its pending write
+                    /// (`clear_attribute_change`).
+                    #[must_use]
+                    pub fn clear_change<C: #p::Column<Model = #model>>(self, column: C) -> Self {
+                        Self(self.0.clear_change(column))
+                    }
+
                     /// Drop every pending change (`restore_attributes`).
                     #[must_use]
                     pub fn restore_all(self) -> Self {

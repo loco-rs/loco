@@ -43,6 +43,7 @@ pub struct D2Topic {
     #[column(max_len = 250)]
     pub title: Option<String>,
     pub author_name: Option<String>,
+    pub written_on: Option<NaiveDateTime>,
     #[column(default)]
     pub approved: Option<bool>,
 }
@@ -115,3 +116,35 @@ impl Callbacks for D2Destroy {
         chain.after_rollback_on(&[Op::Delete], |_, _| say("rollback_on_destroy"));
     }
 }
+
+/// `Pirate` with Rails' `created_on` / `updated_on` stamps (`pirates`).
+#[model(table = "pirates")]
+pub struct StampedPirate {
+    pub id: Id<StampedPirate>,
+    pub catchphrase: Option<String>,
+    pub parrot_id: Option<i32>,
+    pub non_validated_parrot_id: Option<i32>,
+    #[timestamp(created)]
+    pub created_on: Option<NaiveDateTime>,
+    #[timestamp(updated)]
+    pub updated_on: Option<NaiveDateTime>,
+}
+crate::ser_model!(StampedPirate);
+
+/// `Person` with `followers_count` (`people`), for the partial-insert row.
+#[model(table = "people", callbacks)]
+pub struct CountedPerson {
+    pub id: Id<CountedPerson>,
+    pub first_name: String,
+    #[column(default)]
+    pub followers_count: Option<i32>,
+    #[lock_version]
+    pub lock_version: i32,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+crate::ser_model!(CountedPerson);
+
+impl Callbacks for CountedPerson {}
