@@ -3,6 +3,7 @@
 //! `firm.create_account(..)` is the child create with the owner's key set (`SPEC` 5.2).
 //! A whole `Account` record is compared through `AsRails` (its 64-character column).
 use crate::common::gap;
+use loco_orm_conformance::ar::assoc::e3::{self, EAccount, EExclusiveFirm, EFirm, ERestrictedFirm};
 use loco_orm_conformance::ar::assoc::{Account, AsRails, Company};
 use loco_orm_conformance::ar::assoc::w1::*;
 use loco_orm_conformance::prelude::*;
@@ -94,50 +95,78 @@ async fn associations__has_one_associations__test_update_with_foreign_and_primar
 
 #[tokio::test]
 async fn associations__has_one_associations__test_dependence() {
-    // Rails L236: relation-through
-    if gap("relation-through") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let num = EAccount::query().count(&tx).await.unwrap();
+    let firm = EFirm::find(Id::new(1), &tx).await.unwrap();
+    let account = firm.related(EFirm::account).first(&tx).await.unwrap();
+    check("L240", &account.as_ref().map(AsRails));
+    check("L242", &e3::destroyed_account_ids(1));
+    firm.delete(&tx).await.unwrap();
+    check("L245", &(EAccount::query().count(&tx).await.unwrap()));
+    assert_eq!(num - 1, EAccount::query().count(&tx).await.unwrap());
+    check("L246", &e3::destroyed_account_ids(1));
 }
 
 #[tokio::test]
 async fn associations__has_one_associations__test_exclusive_dependence() {
-    // Rails L249: relation-through
-    if gap("relation-through") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let num = EAccount::query().count(&tx).await.unwrap();
+    let firm = EExclusiveFirm::find(Id::new(9), &tx).await.unwrap();
+    let account = firm.related(EExclusiveFirm::account).first(&tx).await.unwrap();
+    check("L253", &account.as_ref().map(AsRails));
+    check("L254", &e3::destroyed_account_ids(9));
+    firm.delete(&tx).await.unwrap();
+    check("L257", &(EAccount::query().count(&tx).await.unwrap()));
+    assert_eq!(num - 1, EAccount::query().count(&tx).await.unwrap());
+    check("L258", &e3::destroyed_account_ids(9));
 }
 
 #[tokio::test]
 async fn associations__has_one_associations__test_dependence_with_nil_associate() {
-    // Rails L261: relation-through
-    if gap("relation-through") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = WDependentFirm::new().type_("DependentFirm").name("nullify").create(&tx).await.unwrap();
+    let whole = Company::find(*firm.id.get(), &tx).await;
+    firm.clone().delete(&tx).await.unwrap();
+    check("L264", &whole.as_ref().ok().map(e3::AsClass));
 }
 
 #[tokio::test]
 async fn associations__has_one_associations__test_restrict_with_exception() {
-    // Rails L267: relation-through
-    if gap("relation-through") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = ERestrictedFirm::new().name("restrict").create(&tx).await.unwrap();
+    let account = firm
+        .assoc(ERestrictedFirm::account)
+        .create(EAccount::new().credit_limit(10), &tx)
+        .await
+        .unwrap();
+    check("L271", &Some(AsRails(&account)));
+    check_err("L273", &firm.clone().delete(&tx).await);
+    check("L274", &ERestrictedFirm::query().filter(ERestrictedFirm::name.eq("restrict")).exists(&tx).await.unwrap());
+    check("L275", &firm.related(ERestrictedFirm::account).exists(&tx).await.unwrap());
 }
 
 #[tokio::test]
 async fn associations__has_one_associations__test_dependence_with_missing_association() {
-    // Rails L494: relation-through
-    if gap("relation-through") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    EAccount::query().all_rows().delete_all(&tx).await.unwrap();
+    let firm = EFirm::find(Id::new(1), &tx).await.unwrap();
+    check("L497", &firm.related(EFirm::account).first(&tx).await.unwrap().map(|a| a.id.get().to_owned()));
+    firm.delete(&tx).await.unwrap();
 }
 
 #[tokio::test]
 async fn associations__has_one_associations__test_dependence_with_missing_association_and_nullify() {
-    // Rails L501: relation-through
-    if gap("relation-through") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    EAccount::query().all_rows().delete_all(&tx).await.unwrap();
+    let firm = WDependentFirm::query().order_by(WDependentFirm::id).first(&tx).await.unwrap().unwrap();
+    check("L504", &firm.related(WDependentFirm::account).first(&tx).await.unwrap().map(|a| a.id.get().to_owned()));
+    firm.delete(&tx).await.unwrap();
 }
 
 #[tokio::test]

@@ -45,3 +45,84 @@ pub struct EAuthor {
     pub published_author_id: Option<i32>,
 }
 crate::ser_model!(EAuthor);
+
+thread_local! {
+    /// `Account.destroyed_account_ids` (`account.rb`): firm id to the account ids destroyed.
+    static DESTROYED_ACCOUNTS: RefCell<Vec<(i64, i64)>> = const { RefCell::new(Vec::new()) };
+}
+
+/// `Account.destroyed_account_ids[firm_id]`.
+pub fn destroyed_account_ids(firm: i64) -> Vec<i64> {
+    DESTROYED_ACCOUNTS.with(|d| d.borrow().iter().filter(|(f, _)| *f == firm).map(|(_, a)| *a).collect())
+}
+
+/// `Account`: `after_destroy` records the id under its firm.
+#[model(table = "accounts", callbacks)]
+pub struct EAccount {
+    pub id: Id<EAccount>,
+    pub firm_id: Option<i64>,
+    pub firm_name: Option<String>,
+    pub credit_limit: Option<i32>,
+    pub status: Option<String>,
+    #[timestamp(none)]
+    pub updated_at: Option<NaiveDateTime>,
+}
+crate::ser_model!(EAccount);
+
+impl Callbacks for EAccount {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain.after_destroy(|a| {
+            if let Some(firm) = a.firm_id {
+                DESTROYED_ACCOUNTS.with(|d| d.borrow_mut().push((firm, *a.id.get())));
+            }
+            Ok(())
+        });
+    }
+}
+
+/// `Firm`: `has_one :account, dependent: :destroy`.
+#[model(table = "companies")]
+#[has_one(account: EAccount, foreign_key = firm_id, dependent = delete)]
+pub struct EFirm {
+    pub id: Id<EFirm>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub name: Option<String>,
+}
+crate::ser_model!(EFirm);
+
+/// `ExclusivelyDependentFirm`: `has_one :account, dependent: :delete`.
+#[model(table = "companies")]
+#[has_one(account: EAccount, foreign_key = firm_id, dependent = delete_all)]
+pub struct EExclusiveFirm {
+    pub id: Id<EExclusiveFirm>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub name: Option<String>,
+}
+crate::ser_model!(EExclusiveFirm);
+
+/// `RestrictedWithExceptionFirm`: `has_one :account, dependent: :restrict_with_exception`.
+#[model(table = "companies")]
+#[has_one(account: EAccount, foreign_key = firm_id, dependent = restrict)]
+pub struct ERestrictedFirm {
+    pub id: Id<ERestrictedFirm>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub name: Option<String>,
+}
+crate::ser_model!(ERestrictedFirm);
+
+/// A whole `companies` record named by its stored class (`DependentFirm`), as Rails'
+/// `assert_equal` records it (the `AsRails` columns, then the class from `type`).
+pub struct AsClass<'a, M>(pub &'a M);
+
+impl<M: loco_orm::Model> crate::ser::Ser for AsClass<'_, M> {
+    fn ser(&self) -> serde_json::Value {
+        let mut v = crate::ser::Ser::ser(&super::AsRails(self.0));
+        if let Some(class) = v["attributes"]["type"].as_str().map(str::to_owned) {
+            v["__record"] = serde_json::Value::String(class);
+        }
+        v
+    }
+}
