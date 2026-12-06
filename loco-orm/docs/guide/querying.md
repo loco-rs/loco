@@ -3658,6 +3658,8 @@ Person::query().join(Person::report_posts).filter(Post::title.eq("mid post")).al
 boss.related(Person::reports_of_reports).all(db).await?;   // the target and a link are both pk_people
 ```
 
+The statement differs from Rails' only in the alias identifier (`member_details_members_join` there, `member_details_1` here): the conformance suite treats that as an equivalence (`join-alias-name`).
+
 A column of an *intermediate* table has no typed name in the query (Rails' `where("taggings.taggable_type" => ..)`),
 a relation scope on an aliased link is refused, and a subquery (`exists`, `any`, `missing`) of a chain that
 ends in its own source table is refused: the outer row and the target would share a name.

@@ -75,6 +75,20 @@ macro_rules! joins_equal {
     }};
 }
 
+/// `joins_equal!` for a chain that reads a table twice: its statement is compared with Rails'
+/// (`join-alias-name`).
+macro_rules! joins_equal_alias {
+    ($tx:expr, $query:expr) => {{
+        let (rows, sql) = capture($query.all($tx)).await;
+        check("L665", &sql.statements.len());
+        // The join statement itself; the fixture accessors before it are setup.
+        check_sql_tail("L665", &sql);
+        let mut rows = rows.unwrap();
+        rows.dedup_by_key(|r| r.id);
+        check("L666", &rows);
+    }};
+}
+
 /// Unrecorded in the oracle (Rails records the statement, not rows): fail the port directly.
 fn same<T: PartialEq + std::fmt::Debug>(a: T, b: T) {
     if a != b {
@@ -235,7 +249,7 @@ async fn associations__nested_through_associations__test_has_many_through_has_on
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    joins_equal!(
+    joins_equal_alias!(
         &tx,
         Member::query()
             .join(Member::nested_member_types)
@@ -286,7 +300,7 @@ async fn associations__nested_through_associations__test_has_many_through_has_on
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    joins_equal!(
+    joins_equal_alias!(
         &tx,
         Member::query()
             .join(Member::nested_sponsors)
@@ -549,7 +563,7 @@ async fn associations__nested_through_associations__test_has_one_through_has_one
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    joins_equal!(
+    joins_equal_alias!(
         &tx,
         Member::query()
             .join(Member::nested_member_type)
@@ -655,10 +669,9 @@ async fn associations__nested_through_associations__test_nested_has_many_through
         .join(PkAuthor::similar_posts)
         .filter(F1Post::id.eq(Id::<F1Post>::new(posts::MISC_BY_BOB)))
         .distinct()
-        .order_by(PkAuthor::id)
-        .all(&tx)
-        .await
-        .unwrap();
+        .order_by(PkAuthor::id);
+    let authors = authors.all(&tx).await;
+    let authors = authors.unwrap();
     check("L444", &authors);
 }
 
@@ -671,10 +684,9 @@ async fn associations__nested_through_associations__test_nested_has_many_through
         .join(PkAuthor::ordered_posts)
         .filter(F1Post::id.eq(Id::<F1Post>::new(posts::MISC_BY_BOB)))
         .distinct()
-        .order_by(PkAuthor::id)
-        .all(&tx)
-        .await
-        .unwrap();
+        .order_by(PkAuthor::id);
+    let authors = authors.all(&tx).await;
+    let authors = authors.unwrap();
     check("L455", &authors);
 }
 
@@ -712,9 +724,8 @@ async fn associations__nested_through_associations__test_has_many_through_with_f
     let references = Reference::query()
         .join(Reference::agents_posts_authors)
         .filter(F1Author::id.eq(Id::<F1Author>::new(DAVID)))
-        .order_by(Reference::id)
-        .all(&tx)
-        .await;
+        .order_by(Reference::id);
+    let references = references.all(&tx).await;
     check("L463", &relation("Reference", &references));
 }
 
@@ -736,11 +747,8 @@ async fn associations__nested_through_associations__test_has_many_through_with_f
         ),
     );
     // `Job.joins(:agents)`: one row per agent, the job twice.
-    let joined = Job::query()
-        .join(Job::agents)
-        .order_by(Job::id)
-        .all(&tx)
-        .await;
+    let joined = Job::query().join(Job::agents).order_by(Job::id);
+    let joined = joined.all(&tx).await;
     check("L470", &relation("Job", &joined));
 }
 
