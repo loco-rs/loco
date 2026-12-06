@@ -284,6 +284,8 @@ struct ModelArgs {
     view: bool,
     /// `#[model(key = none)]`: a writable table without a key.
     keyless: bool,
+    /// `key = (a, b)`: the fields of a composite primary key, in key order.
+    composite: Vec<Ident>,
     /// `#[model(callbacks)]`: the application provides `impl Callbacks for Model` (SPEC §6.9).
     callbacks: bool,
     /// The path of the ORM crate (`crate = loco_rs::orm`), `::loco_orm` when not given.
@@ -410,6 +412,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
         table: None,
         view: false,
         keyless: false,
+        composite: Vec::new(),
         callbacks: false,
         krate: None,
         scopes: Vec::new(),
@@ -483,11 +486,39 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             {
                 out.keyless = true;
             }
+            ("key", Meta::NameValue(pair)) if matches!(&pair.value, Expr::Tuple(_)) => {
+                let Expr::Tuple(tuple) = &pair.value else { unreachable!() };
+                if !(2..=4).contains(&tuple.elems.len()) {
+                    return Err(Error::new(
+                        tuple.span(),
+                        "a composite key names 2 to 4 fields: `#[model(key = (shop_id, id))]`",
+                    ));
+                }
+                for item in &tuple.elems {
+                    match item {
+                        Expr::Path(path) if path.path.get_ident().is_some() => {
+                            let ident = path.path.get_ident().cloned().expect("ident");
+                            if out.composite.contains(&ident) {
+                                return Err(Error::new(
+                                    item.span(),
+                                    "a field appears twice in the composite key",
+                                ));
+                            }
+                            out.composite.push(ident);
+                        }
+                        _ => {
+                            return Err(Error::new(
+                                item.span(),
+                                "a composite key lists field names: `key = (shop_id, id)`",
+                            ))
+                        }
+                    }
+                }
+            }
             ("key", _) => {
-                // TODO(spec §2.2): composite keys.
                 return Err(Error::new(
                     meta.span(),
-                    "`#[model(key = ..)]` takes only `none`; for a key, name a field `id` or mark it `#[key]`",
+                    "`#[model(key = ..)]` takes `none` or a tuple of fields `(a, b)`; for one key, name a field `id` or mark it `#[key]`",
                 ));
             }
             ("schema" | "validate", _) => {
@@ -1640,21 +1671,58 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
             "`#[model(view)]` already has no key unless a field is marked `#[key]`; drop `key = none`",
         ));
     }
-    if args.view || args.keyless {
-        // A view or keyless table does not assume `id` is its key (Rails' views).
+    if !args.composite.is_empty() && (args.view || args.keyless) {
+        return Err(Error::new(
+            item.ident.span(),
+            "a composite `key = (..)` cannot go with `view` or `key = none`",
+        ));
+    }
+    if args.view || args.keyless || !args.composite.is_empty() {
+        // A view, keyless or composite-key table does not assume `id` is its key.
         for field in &mut fields {
             field.key = field.key_attr;
         }
     }
     let keys: Vec<&FieldInfo> = fields.iter().filter(|f| f.key).collect();
+    let mut composite: Vec<&FieldInfo> = Vec::new();
+    for name in &args.composite {
+        let Some(field) = fields.iter().find(|f| &f.ident == name) else {
+            return Err(Error::new(
+                name.span(),
+                format!("`key = (..)` names `{name}`, which is not a field of this struct"),
+            ));
+        };
+        if field.nullable
+            || field.key_attr
+            || !matches!(field.kind, FieldKind::Plain)
+            || matches!(field.ty, syn::Type::Tuple(_))
+        {
+            return Err(Error::new(
+                name.span(),
+                "a composite key field must be a plain NOT NULL column, without `#[key]` (the tuple names the key)",
+            ));
+        }
+        composite.push(field);
+    }
+    {
+        // `first`/`last` order by the key columns in column order: the tuple names them so.
+        let at = |name: &Ident| fields.iter().position(|f| &f.ident == name);
+        if args.composite.windows(2).any(|w| at(&w[0]) > at(&w[1])) {
+            return Err(Error::new(
+                item.ident.span(),
+                "name the composite key's fields in the order the struct declares them",
+            ));
+        }
+    }
     if args.keyless && !keys.is_empty() {
         return Err(Error::new(
             keys[0].ident.span(),
             "`#[key]` contradicts `#[model(key = none)]`",
         ));
     }
-    if keys.len() > 1 || (keys.is_empty() && !args.view && !args.keyless) {
-        // TODO(spec §2.2): composite keys.
+    if keys.len() > 1
+        || (keys.is_empty() && !args.view && !args.keyless && composite.is_empty())
+    {
         return Err(Error::new(
             item.ident.span(),
             "`#[model]` needs exactly one key: a field named `id` or one marked `#[key]` \
@@ -1662,6 +1730,17 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
         ));
     }
     let key = keys.first().copied();
+    if !composite.is_empty()
+        && let Some(relation) = relations
+            .iter()
+            .find(|r| !matches!(r.kind, RelationKind::BelongsTo))
+    {
+        return Err(Error::new(
+            relation.name.span(),
+            "`has_many` and `has_one` over a composite key are not built yet (D187); \
+             query the children with `filter`",
+        ));
+    }
     if let Some(key) = key
         && (key.nullable || matches!(key.kind, FieldKind::Morph(_)))
     {
@@ -1696,6 +1775,7 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
         &fields,
         &relations,
         key,
+        composite,
         args.sti.as_ref().map(|s| (&s.column, s.kinds.as_slice())),
     );
     let generated = generator.generate()?;
@@ -1719,6 +1799,8 @@ struct Generator<'a> {
     fields: &'a [FieldInfo],
     relations: &'a [RelationDecl],
     key: Option<&'a FieldInfo>,
+    /// The fields of a composite key (`key = (a, b)`), empty for any other model.
+    composite: Vec<&'a FieldInfo>,
     /// Not a view: `new`, `insert_many`, setters and bulk writes are generated.
     writable: bool,
     /// `#[model(callbacks)]`: writes run the application's `Callbacks` and need a transaction.
@@ -1740,6 +1822,7 @@ impl<'a> Generator<'a> {
         fields: &'a [FieldInfo],
         relations: &'a [RelationDecl],
         key: Option<&'a FieldInfo>,
+        composite: Vec<&'a FieldInfo>,
         sti: Option<(&'a Ident, &'a [Expr])>,
     ) -> Self {
         let model = &item.ident;
@@ -1758,6 +1841,7 @@ impl<'a> Generator<'a> {
             fields,
             relations,
             key,
+            composite,
             writable: !args.view,
             callbacks: args.callbacks,
             krate: crate_tokens(args.krate.as_ref()),
@@ -1774,6 +1858,11 @@ impl<'a> Generator<'a> {
         }
     }
 
+    /// Whether the model implements `Keyed`: one key field or a composite key.
+    fn has_key(&self) -> bool {
+        self.key.is_some() || !self.composite.is_empty()
+    }
+
     fn generate(&self) -> Result<Tokens> {
         let model_impl = self.model_impl();
         let module = self.module()?;
@@ -1784,7 +1873,7 @@ impl<'a> Generator<'a> {
         let morphs = self.morph_enums();
         let context_enum = self.context_enum();
         let params =
-            (self.params && self.writable && self.key.is_some()).then(|| self.params_struct());
+            (self.params && self.writable && self.has_key()).then(|| self.params_struct());
         let scope_key = self.scope_key();
         Ok(quote! {
             #model_impl
@@ -1943,7 +2032,7 @@ impl<'a> Generator<'a> {
             let column = &field.column;
             let nullable = field.nullable;
             let has_default = field.has_default || field.key || field.managed;
-            let is_key = field.key;
+            let is_key = field.key || self.composite.iter().any(|f| f.ident == field.ident);
             let readonly_col = field.readonly;
             match &field.kind {
                 FieldKind::Plain => {
@@ -2090,6 +2179,23 @@ impl<'a> Generator<'a> {
             },
         );
 
+        let composite_keyed = (!self.composite.is_empty()).then(|| {
+            let idents: Vec<&Ident> = self.composite.iter().map(|f| &f.ident).collect();
+            let tys: Vec<&syn::Type> = self.composite.iter().map(|f| &f.ty).collect();
+            let columns: Vec<&String> = self.composite.iter().map(|f| &f.column).collect();
+            quote! {
+                impl #p::Keyed for #model {
+                    type Key = #p::CompositeKey<(#(#tys,)*)>;
+                    const KEY_COLUMN: &'static str = ::core::panic!(
+                        "a composite-key model has no single key column: relations, batch walks and sequence resets over it are not built yet (D187)"
+                    );
+                    const KEY_COLUMNS: &'static [&'static str] = &[#(#columns),*];
+                    fn key(&self) -> Self::Key {
+                        #p::CompositeKey((#(::core::clone::Clone::clone(&self.#idents),)*))
+                    }
+                }
+            }
+        });
         let keyed = self.key.map(|key| {
             let key_ident = &key.ident;
             let key_ty = &key.ty;
@@ -2402,11 +2508,21 @@ impl<'a> Generator<'a> {
             let key_ident = &key.ident;
             let key_column = &key.column;
             quote! {
-                fn __key_bind(&self) -> ::core::option::Option<(&'static str, #p::Bind)> {
-                    ::core::option::Option::Some((#key_column, #p::SqlType::to_bind(&self.#key_ident)))
+                fn __key_bind(&self) -> ::core::option::Option<(&'static [&'static str], #p::Bind)> {
+                    ::core::option::Option::Some((&[#key_column], #p::SqlType::to_bind(&self.#key_ident)))
                 }
             }
-        });
+        }).or_else(|| (!self.composite.is_empty()).then(|| {
+            let idents: Vec<&Ident> = self.composite.iter().map(|f| &f.ident).collect();
+            quote! {
+                fn __key_bind(&self) -> ::core::option::Option<(&'static [&'static str], #p::Bind)> {
+                    ::core::option::Option::Some((
+                        <Self as #p::Keyed>::KEY_COLUMNS,
+                        #p::SqlType::to_bind(&#p::CompositeKey((#(::core::clone::Clone::clone(&self.#idents),)*))),
+                    ))
+                }
+            }
+        }));
         let unfilled: Vec<&Ident> = self
             .fields
             .iter()
@@ -2572,12 +2688,12 @@ impl<'a> Generator<'a> {
             .map(|_| quote!(#p::Unset))
             .collect::<Vec<_>>();
         let state = quote!((#(#state,)*));
-        let remove = if self.key.is_some() {
+        let remove = if self.has_key() {
             quote!(#p::remove_keyed_rows::<Self, E>(rows, column, how, db))
         } else {
             quote!(#p::remove_unkeyed_rows::<Self, E>(rows, column, how, db))
         };
-        let retarget = if self.key.is_some() {
+        let retarget = if self.has_key() {
             quote!(#p::retarget_keyed_row::<Self, E>(row, column, value, db))
         } else {
             quote!(#p::retarget_unkeyed_row::<Self, E>(row, column, value, db))
@@ -2659,6 +2775,7 @@ impl<'a> Generator<'a> {
             }
 
             #keyed
+            #composite_keyed
 
             #writable
 
@@ -4392,7 +4509,7 @@ impl<'a> Generator<'a> {
                 }
             }
         });
-        let update = (self.writable && self.key.is_some()).then(|| {
+        let update = (self.writable && self.has_key()).then(|| {
             quote! {
                 impl ::core::convert::From<#changes<#p::OneRow>> for #p::Changes<#model, #p::OneRow> {
                     fn from(changes: #changes<#p::OneRow>) -> Self {

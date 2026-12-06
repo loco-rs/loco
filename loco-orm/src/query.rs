@@ -665,11 +665,11 @@ impl<M: Model, S, L> Query<M, S, L> {
         let rows = db.__fetch(statement).await?;
         let mut parents: Vec<M> = Vec::new();
         let mut groups: Vec<Vec<usize>> = Vec::new();
-        let mut keys: Vec<(&'static str, crate::types::Bind)> = Vec::new();
+        let mut keys: Vec<crate::types::Bind> = Vec::new();
         let mut slots: Vec<usize> = Vec::new();
         for (index, row) in rows.iter().enumerate() {
             let parent = M::__found(row, 0)?;
-            let slot = match parent.__key_bind() {
+            let slot = match parent.__key_bind().map(|(_, bind)| bind) {
                 Some(key) => match keys.iter().position(|k| *k == key) {
                     Some(at) => slots[at],
                     None => {
@@ -985,15 +985,16 @@ impl<M: Keyed, S, L> Query<M, S, L> {
             let mut ast = base.clone();
             if let Some(last) = &after {
                 ast.and_filter(
-                    Node::column(M::TABLE, M::KEY_COLUMN)
-                        .binary(BinOp::Gt, Node::Bind(last.to_bind())),
+                    crate::model::key_node::<M>().binary(BinOp::Gt, Node::Bind(last.to_bind())),
                 );
             }
-            ast.order.push(OrderAst {
-                expr: Node::column(M::TABLE, M::KEY_COLUMN),
-                desc: false,
-                nulls: None,
-            });
+            for column in crate::model::key_select_columns::<M>() {
+                ast.order.push(OrderAst {
+                    expr: column,
+                    desc: false,
+                    nulls: None,
+                });
+            }
             ast.limit = Some(take);
             let rows = fetch_models::<M, E>(ast, db).await?;
             let Some(last) = rows.last() else { break };
@@ -1075,7 +1076,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         }
         let not_found = || Error::NotFound { model: M::NAME };
         let in_list = |keys: &[M::Key]| Node::In {
-            expr: Box::new(Node::column(M::TABLE, M::KEY_COLUMN)),
+            expr: Box::new(crate::model::key_node::<M>()),
             list: keys.iter().map(|k| Node::Bind(k.to_bind())).collect(),
             negated: false,
         };
@@ -1140,7 +1141,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         if ast.is_empty_set() {
             return Ok(Vec::new());
         }
-        ast.columns = vec![Node::column(M::TABLE, M::KEY_COLUMN)];
+        ast.columns = crate::model::key_select_columns::<M>();
         let statement = crate::render::select(&ast, db.dialect())?;
         let rows = db.__fetch(statement).await?;
         let mut out = Vec::with_capacity(rows.len());
@@ -1148,11 +1149,10 @@ impl<M: Keyed, S, L> Query<M, S, L> {
             match <M::Key as SqlType>::decode(row, 0) {
                 Ok(Some(key)) => out.push(key),
                 Ok(None) => {
-                    return Err(
-                        Error::decode(0, "NULL primary key").in_column(M::NAME, M::KEY_COLUMN)
-                    );
+                    return Err(Error::decode(0, "NULL primary key")
+                        .in_column(M::NAME, M::KEY_COLUMNS[0]));
                 }
-                Err(e) => return Err(e.in_column(M::NAME, M::KEY_COLUMN)),
+                Err(e) => return Err(e.in_column(M::NAME, M::KEY_COLUMNS[0])),
             }
         }
         Ok(out)

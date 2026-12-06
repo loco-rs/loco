@@ -91,7 +91,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
 
     /// The key column and this record's key, when the model has one.
     #[doc(hidden)]
-    fn __key_bind(&self) -> Option<(&'static str, Bind)> {
+    fn __key_bind(&self) -> Option<(&'static [&'static str], Bind)> {
         None
     }
 
@@ -612,6 +612,11 @@ pub trait Keyed: Model {
     /// The key column.
     #[doc(hidden)]
     const KEY_COLUMN: &'static str;
+    /// The key columns in key order: one for an ordinary model, 2–4 for a composite key
+    /// (`#[model(key = (a, b))]`, whose `Key` is the tuple of the field types and whose
+    /// `KEY_COLUMN` is a compile error when a relation or batch walk would need one column).
+    #[doc(hidden)]
+    const KEY_COLUMNS: &'static [&'static str] = &[Self::KEY_COLUMN];
 
     /// This record's key.
     fn key(&self) -> Self::Key;
@@ -654,7 +659,7 @@ pub trait Keyed: Model {
             }
             let mut ast = Query::<Self>::new().into_ast();
             ast.and_filter(Node::In {
-                expr: Box::new(Node::column(Self::TABLE, Self::KEY_COLUMN)),
+                expr: Box::new(key_node::<Self>()),
                 list: unique.iter().map(|k| Node::Bind(k.to_bind())).collect(),
                 negated: false,
             });
@@ -680,17 +685,40 @@ pub trait Keyed: Model {
     }
 
     /// The columns rows are addressed by when they are not the primary key (Rails
-    /// `query_constraints_list`): `None` for a model with a one-column key, which is every
-    /// `Keyed` model until composite keys are built.
+    /// `query_constraints_list`): `None` for a model with a one-column key; a composite-key
+    /// model returns its key columns (`query_constraints` as a separate declaration is a
+    /// later step, D187).
     #[must_use]
     fn query_constraints_list() -> Option<&'static [&'static str]> {
-        None
+        if Self::KEY_COLUMNS.len() > 1 {
+            Some(Self::KEY_COLUMNS)
+        } else {
+            None
+        }
     }
 }
 
-/// `key_column = key`.
+/// The key as an expression: the column, or `(a, b)` for a composite key.
+pub(crate) fn key_node<M: Keyed>() -> Node {
+    key_columns_node(M::TABLE, M::KEY_COLUMNS)
+}
+
+/// `columns` as one expression: the column, or the row value `(a, b)`.
+pub(crate) fn key_columns_node(table: &'static str, columns: &[&'static str]) -> Node {
+    match columns {
+        [one] => Node::column(table, one),
+        many => Node::Row(many.iter().map(|c| Node::column(table, c)).collect()),
+    }
+}
+
+/// The key columns as separate select columns.
+pub(crate) fn key_select_columns<M: Keyed>() -> Vec<Node> {
+    M::KEY_COLUMNS.iter().map(|c| Node::column(M::TABLE, c)).collect()
+}
+
+/// `key_column = key`, or `(a, b) = (?, ?)`.
 pub(crate) fn key_filter<M: Keyed>(key: &M::Key) -> Node {
-    Node::column(M::TABLE, M::KEY_COLUMN).binary(crate::ast::BinOp::Eq, Node::Bind(key.to_bind()))
+    key_node::<M>().binary(crate::ast::BinOp::Eq, Node::Bind(key.to_bind()))
 }
 
 /// A model that can be created; `New` is its create shape with nothing set.

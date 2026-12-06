@@ -160,6 +160,7 @@ pub fn literal(bind: &Bind, dialect: Dialect) -> Result<String> {
         Bind::Array(..) if sqlite => return Err(unsupported("array columns", dialect)),
         Bind::Array(_, items) => text_literal(&array_literal(items)?),
         Bind::Unencodable(message) => return Err(Error::Configuration(message.clone())),
+        Bind::Row(_) => return Err(Error::Configuration("a row value is not a column default".to_owned())),
     })
 }
 

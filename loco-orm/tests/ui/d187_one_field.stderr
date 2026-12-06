@@ -1,0 +1,5 @@
+error: `#[model(key = ..)]` takes `none` or a tuple of fields `(a, b)`; for one key, name a field `id` or mark it `#[key]`
+ --> tests/ui/d187_one_field.rs:4:9
+  |
+4 | #[model(key = (author_id))]
+  |         ^^^

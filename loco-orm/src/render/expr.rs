@@ -354,6 +354,18 @@ fn bind_owned_atom<S: Sink>(out: &mut S, bind: Bind) -> R {
 }
 
 fn bind_atom<S: Sink>(out: &mut S, bind: &Bind) -> R {
+    if let Bind::Row(items) = bind {
+        // A composite key's value: `(?, ?)`.
+        out.push_char('(');
+        for (i, item) in items.iter().enumerate() {
+            if i > 0 {
+                out.push(", ");
+            }
+            bind_atom(out, item)?;
+        }
+        out.push_char(')');
+        return Ok(());
+    }
     out.bind(bind)?;
     Ok(())
 }
