@@ -518,7 +518,26 @@ pub struct SelectAst {
     pub probe: bool,
     /// The clauses `unscope` took off (Rails `unscope_values`): a merge applies them to the
     /// query it merges into (D173).
-    pub unscoped: Vec<crate::query::Clause>,
+    pub unscoped: Vec<Clause>,
+}
+
+/// A clause of a query that [`Query::unscope`] can remove (D109).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Clause {
+    /// Every condition.
+    Where,
+    /// The ordering.
+    Order,
+    /// `LIMIT`.
+    Limit,
+    /// `OFFSET`.
+    Offset,
+    /// `SELECT DISTINCT`.
+    Distinct,
+    /// `FOR UPDATE` and its relatives.
+    Lock,
+    /// `HAVING` (of a grouped query).
+    Having,
 }
 
 /// Add an `annotate` note to `notes` unless it is there already.

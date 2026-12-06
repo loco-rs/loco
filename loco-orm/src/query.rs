@@ -186,24 +186,7 @@ impl<M, S, L: Clone> Clone for Query<M, S, L> {
     }
 }
 
-/// A clause of a query that [`Query::unscope`] can remove (D109).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Clause {
-    /// Every condition.
-    Where,
-    /// The ordering.
-    Order,
-    /// `LIMIT`.
-    Limit,
-    /// `OFFSET`.
-    Offset,
-    /// `SELECT DISTINCT`.
-    Distinct,
-    /// `FOR UPDATE` and its relatives.
-    Lock,
-    /// `HAVING` (of a grouped query).
-    Having,
-}
+pub use crate::ast::Clause;
 
 /// What [`Query::unscope`] takes: a [`Clause`], or a column (its conditions go), or a
 /// tuple of those.
