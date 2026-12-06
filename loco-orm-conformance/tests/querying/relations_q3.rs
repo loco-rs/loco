@@ -1,0 +1,172 @@
+//! `relations_test.rb`: the rows D61 had deferred (unit Q3, D162).
+//!
+//! `alias_attribute` is a second const of the same column (`ar::assoc::q3`); `only` and
+//! `except` are `Query::only([..])` and `unscope(..)`; `implicit_order_column` is
+//! `#[model(implicit_order = [..])]`.
+
+use loco_orm_conformance::ar::assoc::q3::*;
+use loco_orm_conformance::ar::assoc::{Comment, Post};
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
+use loco_orm_conformance::prelude::*;
+
+#[tokio::test]
+async fn relations__test_default_reverse_order_on_table_without_primary_key_with_implicit_order_column() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    OrderedEdge::query().all_rows().delete_all(&tx).await.unwrap();
+    OrderedEdge::new().source_id(1).sink_id(2).create(&tx).await.unwrap();
+    OrderedEdge::new().source_id(2).sink_id(3).create(&tx).await.unwrap();
+    let first = OrderedEdge::query().first(&tx).await.unwrap().map(|e| e.source_id);
+    check("L386", &first);
+    let last = OrderedEdge::query().reverse_order().first(&tx).await.unwrap().map(|e| e.source_id);
+    check("L387", &last);
+}
+
+#[tokio::test]
+async fn relations__test_finding_with_order_by_aliased_attributes() {
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    let topics = AliasedTopic::query().order_by(AliasedTopic::heading.asc());
+    let all = topics.clone().all(&tx).await.unwrap();
+    check("L436", &all.len());
+    check("L437", &topics.first(&tx).await.unwrap().and_then(|t| t.title));
+}
+
+#[tokio::test]
+async fn relations__test_finding_with_assoc_order_by_aliased_attributes() {
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    let topics = AliasedTopic::query().order_by(AliasedTopic::heading.desc());
+    let all = topics.clone().all(&tx).await.unwrap();
+    check("L442", &all.len());
+    check("L443", &topics.first(&tx).await.unwrap().and_then(|t| t.title));
+}
+
+#[tokio::test]
+async fn relations__test_finding_with_reorder_by_aliased_attributes() {
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    let topics = AliasedTopic::query()
+        .order_by(AliasedTopic::author_name.asc())
+        .reorder(AliasedTopic::heading.asc());
+    let all = topics.clone().all(&tx).await.unwrap();
+    check("L459", &all.len());
+    check("L460", &topics.first(&tx).await.unwrap().and_then(|t| t.title));
+}
+
+#[tokio::test]
+async fn relations__test_finding_with_assoc_reorder_by_aliased_attributes() {
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    let topics = AliasedTopic::query()
+        .order_by(AliasedTopic::author_name.asc())
+        .reorder(AliasedTopic::heading.desc());
+    let all = topics.clone().all(&tx).await.unwrap();
+    check("L465", &all.len());
+    check("L466", &topics.first(&tx).await.unwrap().and_then(|t| t.title));
+}
+
+#[tokio::test]
+async fn relations__test_select_takes_an_aliased_attribute() {
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    let heading = AliasedTopic::query()
+        .filter(AliasedTopic::id.eq(Id::new(1)))
+        .select(AliasedTopic::heading)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L1037", &heading.flatten());
+}
+
+#[tokio::test]
+async fn relations__test_default_scope_order_with_scope_order() {
+    let cx = Cx::new(&["cars"]).await;
+    let tx = cx.tx().await;
+    let name = |c: Option<CoolCar>| c.and_then(|c| c.name);
+    let cool = CoolCar::order_using_new_style().limit(1).first(&tx).await.unwrap();
+    check("L1812", &name(cool));
+    // `FastCar` has the same default order and scope.
+    let fast = CoolCar::order_using_new_style().limit(1).first(&tx).await.unwrap();
+    check("L1813", &name(fast));
+}
+
+#[tokio::test]
+async fn relations__test_unscoped_block_style() {
+    let cx = Cx::new(&["cars"]).await;
+    let tx = cx.tx().await;
+    let name = |c: Option<CoolCar>| c.and_then(|c| c.name);
+    // `unscoped { .. }` is the scope taken off the starting query.
+    let cool = order_by_name(CoolCar::unscoped()).limit(1).first(&tx).await.unwrap();
+    check("L1829", &name(cool));
+    let fast = order_by_name(CoolCar::unscoped()).limit(1).first(&tx).await.unwrap();
+    check("L1830", &name(fast));
+}
+
+fn order_by_name(q: Query<CoolCar>) -> Query<CoolCar> {
+    q.order_by(CoolCar::name.asc())
+}
+
+// ---- unscope ----
+
+#[tokio::test]
+async fn relations__test_unscope_specific_where_value() {
+    let cx = Cx::new(&["posts"]).await;
+    let tx = cx.tx().await;
+    let posts = || {
+        Post::query()
+            .filter(Post::title.eq("Welcome to the weblog"))
+            .filter(Post::body.eq("Such a lovely day"))
+    };
+    check("L2337", &posts().count(&tx).await);
+    check("L2338", &posts().unscope(Post::title).count(&tx).await);
+    check("L2339", &posts().unscope(Post::body).count(&tx).await);
+}
+
+#[tokio::test]
+async fn relations__test_unscope_grouped_where() {
+    let cx = Cx::new(&["posts"]).await;
+    let tx = cx.tx().await;
+    // `where(title: [a, b, nil])` is `title IN (a, b) OR title IS NULL`.
+    let posts = Post::query().filter(
+        Post::title.in_list(["Welcome to the weblog", "So I was thinking"]) | Post::title.is_null(),
+    );
+    check("L2389", &posts.clone().count(&tx).await);
+    check("L2390", &posts.unscope(Post::title).count(&tx).await);
+}
+
+#[tokio::test]
+async fn relations__test_unscope_with_double_dot_where() {
+    let cx = Cx::new(&["posts"]).await;
+    let tx = cx.tx().await;
+    let posts = Post::query().filter(Post::id.ge(Id::new(1)) & Post::id.le(Id::new(2)));
+    check("L2396", &posts.clone().count(&tx).await);
+    check("L2397", &posts.unscope(Post::id).count(&tx).await);
+}
+
+#[tokio::test]
+async fn relations__test_unscope_with_triple_dot_where() {
+    let cx = Cx::new(&["posts"]).await;
+    let tx = cx.tx().await;
+    let posts = Post::query().filter(Post::id.ge(Id::new(1)) & Post::id.lt(Id::new(3)));
+    check("L2403", &posts.clone().count(&tx).await);
+    check("L2404", &posts.unscope(Post::id).count(&tx).await);
+}
+
+#[tokio::test]
+async fn relations__test_except() {
+    let cx = Cx::new(&["posts"]).await;
+    let tx = cx.tx().await;
+    let sort = |r: loco_orm::Result<Vec<Post>>| r.map(|mut v| {
+        v.sort_by_key(|p| p.id);
+        v
+    });
+    let relation = || Post::query().filter(Post::author_id.eq(Id::new(1))).order_by(Post::id.asc()).limit(1);
+    check("L1766", &relation().all(&tx).await);
+    let author_posts = relation().unscope((Clause::Order, Clause::Limit));
+    check("L1769", &sort(Post::query().filter(Post::author_id.eq(Id::new(1))).all(&tx).await));
+    check("L1770", &sort(author_posts.all(&tx).await));
+    let all = relation().unscope((Clause::Where, Clause::Order, Clause::Limit));
+    check("L1773", &sort(Post::query().all(&tx).await));
+    check("L1774", &sort(all.all(&tx).await));
+}

@@ -198,3 +198,39 @@ impl AliasedAccount {
     /// `alias_attribute :available_credit, :credit_limit`: the same column under a second name.
     pub const available_credit: aliased_account::credit_limit = aliased_account::credit_limit;
 }
+
+/// `Topic` with `alias_attribute :heading, :title` (`topic.rb`).
+#[model(table = "topics")]
+pub struct AliasedTopic {
+    pub id: Id<AliasedTopic>,
+    pub title: Option<String>,
+    pub author_name: Option<String>,
+}
+crate::ser_model!(AliasedTopic);
+
+impl AliasedTopic {
+    /// `alias_attribute :heading, :title`.
+    pub const heading: aliased_topic::title = aliased_topic::title;
+}
+
+fn order_new_style(q: Query<CoolCar>) -> Query<CoolCar> {
+    q.order_by(CoolCar::name.asc())
+}
+fn default_name_desc(q: Query<CoolCar>) -> Query<CoolCar> {
+    q.order_by(CoolCar::name.desc())
+}
+
+/// `CoolCar < Car`: `default_scope { order("name desc") }` and `scope :order_using_new_style`.
+#[model(table = "cars", default_scope = default_name_desc)]
+pub struct CoolCar {
+    pub id: Id<CoolCar>,
+    pub name: Option<String>,
+}
+crate::ser_model!(CoolCar);
+
+impl CoolCar {
+    /// `scope :order_using_new_style, -> { order("name asc") }`.
+    pub fn order_using_new_style() -> Query<CoolCar> {
+        order_new_style(CoolCar::query())
+    }
+}
