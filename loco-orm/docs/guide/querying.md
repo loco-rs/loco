@@ -3452,14 +3452,15 @@ on SQLite and Postgres (`guide_eager_load_page`), with the statement as sent sna
 Rails' `firm.clients.destroy(client)`, `.destroy([a, b])` and `.destroy_all` are `destroy`, `destroy_many`
 and `destroy_all` on the has_many accessor. Each child is deleted through its own `DELETE` and its
 callbacks run, whatever the relation's `dependent` says; `delete` keeps following `dependent` (nothing
-set clears the key). A child that is not the owner's is left alone, and `destroy_all` answers the rows
-it destroyed.
+set clears the key). `destroy`, `destroy_many` and `destroy_all` answer the records they destroyed, by
+value (Rails' `frozen?` has no counterpart: the record has no write path left). A record that is not a
+member of the collection is skipped, and `destroy_all` reads and destroys inside one transaction.
 
 ```rust,ignore
 let clients = firm.assoc(Firm::clients);
-clients.destroy(&client, &tx).await?;                 // DELETE FROM clients WHERE id = ?
+let gone: Vec<Client> = clients.destroy(&client, &tx).await?;   // DELETE FROM clients WHERE id = ?
 clients.destroy_many(&[a, b], &tx).await?;            // one transaction, one DELETE per row
-let gone: Vec<Client> = clients.destroy_all(&tx).await?;
+let all: Vec<Client> = clients.destroy_all(&tx).await?;
 clients.delete(&client, &tx).await?;                  // dependent: clear the key (or delete)
 ```
 

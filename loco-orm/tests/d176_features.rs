@@ -87,7 +87,9 @@ async fn every_check(db: &Db, ddl: &[&str], pg: bool) -> Result<()> {
     assert_eq!(Bird::query().count(db).await?, 4, "the cleared row is still there");
 
     seen.lock().unwrap().clear();
-    assert_eq!(birds.destroy(&made[1], db).await?, 1);
+    let destroyed = birds.destroy(&made[1], db).await?;
+    assert_eq!(destroyed.len(), 1);
+    assert_eq!(destroyed[0].id, made[1].id, "the destroyed record is returned");
     let removed = deletes(&seen);
     let expect = if pg {
         r#"DELETE FROM "d176_birds" WHERE "d176_birds"."id" = $1"#
@@ -98,7 +100,7 @@ async fn every_check(db: &Db, ddl: &[&str], pg: bool) -> Result<()> {
     assert_eq!(Bird::query().count(db).await?, 3);
 
     // A child that is not this owner's is left alone.
-    assert_eq!(birds.destroy(&stray, db).await?, 0);
+    assert!(birds.destroy(&stray, db).await?.is_empty(), "a non-member is skipped");
     assert_eq!(Bird::find(stray.id, db).await?.name, "stray");
 
     // `destroy_many` and `destroy_all`: one transaction, each row through its own delete.
@@ -107,9 +109,10 @@ async fn every_check(db: &Db, ddl: &[&str], pg: bool) -> Result<()> {
         birds.create(Bird::new().name("e"), db).await?,
     ];
     seen.lock().unwrap().clear();
-    assert_eq!(birds.destroy_many(&two, db).await?, 2);
+    let destroyed = birds.destroy_many(&two, db).await?;
+    assert_eq!(destroyed.iter().map(|b| b.id).collect::<Vec<_>>(), [two[0].id, two[1].id]);
     assert_eq!(deletes(&seen).len(), 2);
-    assert_eq!(birds.destroy_many(&[], db).await?, 0);
+    assert!(birds.destroy_many(&[], db).await?.is_empty());
 
     // `destroy_all` answers the rows it destroyed, and only the owner's.
     let left = nest.related(Nest::birds).count(db).await?;

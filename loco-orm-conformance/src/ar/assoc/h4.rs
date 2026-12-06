@@ -304,3 +304,45 @@ pub struct HPkClient {
     pub name: Option<String>,
 }
 crate::ser_model!(HPkClient);
+
+// ---- Car / Bulb: a default scope on the associated model (`Bulb`'s `where(name: "defaulty")`) ---
+
+/// `Bulb.default_scope { where(name: "defaulty") }`: its equality is also the default of a new row.
+fn defaulty(query: Query<HBulb>) -> Query<HBulb> {
+    query.filter(HBulb::name.eq("defaulty"))
+}
+
+/// `Car`: `bulbs` and `awesome_bulbs` of `car.rb`.
+#[model(table = "cars")]
+#[has_many(bulbs: HBulb, foreign_key = car_id)]
+#[has_many(awesome_bulbs: HBulb, foreign_key = car_id, scope = |q| q.filter(HBulb::frickinawesome.eq(true)))]
+pub struct HCar {
+    pub id: Id<HCar>,
+    pub name: Option<String>,
+    pub engines_count: Option<i32>,
+    pub bulbs_count: Option<i32>,
+    #[column(default)]
+    pub wheels_count: i32,
+    #[column(default)]
+    pub lock_version: i32,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+crate::ser_model!(HCar);
+
+/// `Bulb`: `belongs_to :car`, with the default scope above.
+#[model(table = "bulbs", default_scope = defaulty)]
+#[belongs_to(car: HCar)]
+pub struct HBulb {
+    #[column(name = "ID")]
+    pub id: Id<HBulb>,
+    pub car_id: Option<Id<HCar>>,
+    #[column(default)]
+    pub name: Option<String>,
+    #[column(default)]
+    pub frickinawesome: Option<bool>,
+    pub color: Option<String>,
+}
+crate::ser_model!(HBulb);

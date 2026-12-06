@@ -384,59 +384,61 @@ where
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
-        self.take(db, &[child.key()], R::DEPENDENT).await
+        let taken = self.take(db, Some(&[child.key()]), R::DEPENDENT).await?;
+        Ok(taken.len() as u64)
     }
 
     /// Destroy `child` (Rails `collection.destroy(child)`): its row is deleted through its own
-    /// delete whatever `dependent` says. A child that is not this owner's is left alone.
-    /// Answers how many rows were destroyed.
-    pub async fn destroy<E>(&self, child: &R::Target, db: &E) -> Result<u64>
+    /// delete, callbacks included, whatever `dependent` says. A record that is not a member of
+    /// this owner's collection is skipped: nothing is deleted and it is not returned. Answers
+    /// the records destroyed, by value (they have no write path left; Rails' `frozen?` has no
+    /// counterpart).
+    pub async fn destroy<E>(&self, child: &R::Target, db: &E) -> Result<Vec<R::Target>>
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
-        self.take(db, &[child.key()], Some(Dependent::Delete)).await
+        self.take(db, Some(&[child.key()]), Some(Dependent::Delete)).await
     }
 
-    /// Destroy each of `children` (`collection.destroy([a, b])`), in one transaction.
-    pub async fn destroy_many<E>(&self, children: &[R::Target], db: &E) -> Result<u64>
+    /// Destroy each of `children` (`collection.destroy([a, b])`), in one transaction, and answer
+    /// the records destroyed. A record that is not a member is skipped.
+    pub async fn destroy_many<E>(&self, children: &[R::Target], db: &E) -> Result<Vec<R::Target>>
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
         let keys: Vec<_> = children.iter().map(Keyed::key).collect();
-        self.take(db, &keys, Some(Dependent::Delete)).await
+        self.take(db, Some(&keys), Some(Dependent::Delete)).await
     }
 
-    /// Destroy every child (`collection.destroy_all`) and answer the rows that were destroyed.
+    /// Destroy every child (`collection.destroy_all`) and answer the records destroyed. The
+    /// children are read and destroyed in one transaction.
     pub async fn destroy_all<E>(&self, db: &E) -> Result<Vec<R::Target>>
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
-        let key = self.key();
-        let rows = related_query::<R>(&key).all(db).await?;
-        self.destroy_many(&rows, db).await?;
-        Ok(rows)
+        self.take(db, None, Some(Dependent::Delete)).await
     }
 
     async fn take<E: Executor>(
         &self,
         db: &E,
-        keys: &[<R::Target as Keyed>::Key],
+        keys: Option<&[<R::Target as Keyed>::Key]>,
         how: Option<Dependent>,
-    ) -> Result<u64> {
+    ) -> Result<Vec<R::Target>> {
         async fn run<R, E>(
             key: &R::Key,
-            keys: &[<R::Target as Keyed>::Key],
+            keys: Option<&[<R::Target as Keyed>::Key]>,
             how: Option<Dependent>,
             db: &E,
-        ) -> Result<u64>
+        ) -> Result<Vec<R::Target>>
         where
             R: Relation,
             R::Target: Keyed + Writable,
             E: Executor,
         {
-            let found = members::<R, E>(key, Some(keys), db).await?;
+            let found = members::<R, E>(key, keys, db).await?;
             remove_children::<R, E>(&one_hop::<R>(), &found, how, db).await?;
-            Ok(found.len() as u64)
+            Ok(found)
         }
         let key = self.key();
         in_tx!(db, run::<R, _>; &key, keys, how)

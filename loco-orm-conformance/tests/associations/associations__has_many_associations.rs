@@ -772,22 +772,6 @@ async fn associations__has_many_associations__test_association_with_instance_dep
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_calling_size_on_an_association_that_has_not_been_loaded_performs_a_query() {
-    // Rails L3059: collection-proxy
-    if gap("collection-proxy") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_calling_empty_on_an_association_that_has_not_been_loaded_performs_a_query() {
-    // Rails L3091: collection-proxy
-    if gap("collection-proxy") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn associations__has_many_associations__test_create_children_could_be_rolled_back_by_after_save() {
     // Rails L3177: association-state
     if gap("association-state") {
