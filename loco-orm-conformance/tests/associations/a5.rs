@@ -1136,3 +1136,170 @@ async fn autosave_association__test_rollbacks_whole_transaction_when_association
     check("L2271", &Author::query().count(&tx).await.unwrap());
     check("L2272", &PublishedBook::query().count(&tx).await.unwrap());
 }
+
+// ---- rows that were gaps before the review ----------------------------------------------------------
+
+#[tokio::test]
+async fn autosave_association__test_foreign_key_attribute_is_not_set_unless_changed() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `Eye.create!(iris_with_read_only_foreign_key_attributes: { color: "honey" })`
+    let eye = Graph::create(Eye::new())
+        .has_one(Eye::iris, Iris::new().color("honey"))
+        .save(&tx)
+        .await
+        .unwrap();
+    let iris = eye.related(Eye::iris).first(&tx).await.unwrap().unwrap();
+    // `eye.update!(override_..: true)` sets the iris colour: the readonly key is not written.
+    let saved = Graph::of(&eye)
+        .has_one(Eye::iris, Graph::update(iris.change().color("blue")))
+        .save(&tx)
+        .await;
+    check("L380", &saved.is_ok());
+}
+
+#[tokio::test]
+async fn autosave_association__test_parent_should_not_get_saved_with_duplicate_children_records() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let before = Reply::query().count(&tx).await.unwrap() as i64;
+    let same = || {
+        SillyUniqueReply::new()
+            .type_("SillyUniqueReply")
+            .content("Best content")
+    };
+    let saved = Graph::create(Reply::new().type_("Reply"))
+        .has_many(Reply::silly_unique_replies, same())
+        .has_many(Reply::silly_unique_replies, same())
+        .save(&tx)
+        .await;
+    // The second one is taken: the parent is not saved either.
+    let failed = saved.unwrap_err();
+    check(
+        "L919",
+        &(Reply::query().count(&tx).await.unwrap() as i64 - before),
+    );
+    drop(failed);
+}
+
+#[tokio::test]
+async fn autosave_association__test_adding_unsavable_association() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let (firms_before, clients_before) = (firms(&tx).await, clients(&tx).await);
+    let graph = || {
+        Graph::create(Firm::new().type_("Firm").name("A New Firm, Inc")).has_many(
+            Firm::unsavable_clients,
+            UnsavableClient::new()
+                .type_("Client")
+                .name("Apple")
+                .description(THROW_ON_SAVE),
+        )
+    };
+    check(
+        "L847",
+        &Graph::create(UnsavableClient::new().name("Apple"))
+            .validate()
+            .is_ok(),
+    );
+    check("L848", &graph().validate().is_ok());
+    check("L849", &graph().save(&tx).await.is_ok());
+    check("L850", &(firms(&tx).await == firms_before));
+    check("L851", &(clients(&tx).await == clients_before));
+}
+
+/// A pirate's treasure with one estimate stored invalid (`estimate.update_columns(price: "not a
+/// number")`: a negative price stands for it, see `a5::is_a_number`).
+async fn treasure_with_invalid_estimate(tx: &Transaction<'_>) -> (PirateTreasure, PriceEstimate) {
+    let pirate = pirate(tx).await;
+    let treasure = pirate
+        .assoc(Pirate::treasures)
+        .create(PirateTreasure::new().name("gold"), tx)
+        .await
+        .unwrap();
+    let estimate = treasure
+        .assoc(PirateTreasure::price_estimates)
+        .create(PriceEstimate::new().price(1), tx)
+        .await
+        .unwrap();
+    let estimate = estimate
+        .change()
+        .price(-1)
+        .skip_validation()
+        .update(tx)
+        .await
+        .unwrap();
+    (treasure, estimate)
+}
+
+#[tokio::test]
+async fn autosave_association__test_should_be_invalid_on_habtm_when_any_record_in_the_association_chain_is_invalid_and_was_changed(
+) {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let (treasure, estimate) = treasure_with_invalid_estimate(&tx).await;
+    check(
+        "L1541",
+        &Graph::create(PriceEstimate::new().price(-1))
+            .validate()
+            .is_err(),
+    );
+    let graph = || {
+        Graph::create(Pirate::new().catchphrase("Arr")).has_many(
+            Pirate::treasures,
+            Graph::of(&treasure).has_many(
+                PirateTreasure::price_estimates,
+                Graph::update(estimate.clone().change().price(-2)),
+            ),
+        )
+    };
+    check_err("L1550", &graph().save(&tx).await);
+    check("L1553", &graph().validate().unwrap_err().full_messages());
+}
+
+#[tokio::test]
+async fn autosave_association__test_should_be_invalid_on_habtm_when_any_record_in_the_association_chain_is_invalid_and_was_changed_with_autosave(
+) {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let (treasure, estimate) = treasure_with_invalid_estimate(&tx).await;
+    check(
+        "L1570",
+        &Graph::create(PriceEstimate::new().price(-1))
+            .validate()
+            .is_err(),
+    );
+    let graph = || {
+        Graph::create(Pirate::new().catchphrase("Arr")).has_many(
+            Pirate::great_treasures,
+            Graph::of(&treasure).has_many(
+                PirateTreasure::price_estimates,
+                Graph::update(estimate.clone().change().price(-2)),
+            ),
+        )
+    };
+    check_err("L1579", &graph().save(&tx).await);
+    check("L1582", &graph().validate().unwrap_err().full_messages());
+}
+
+#[tokio::test]
+async fn autosave_association__test_should_be_valid_on_habtm_when_any_record_in_the_association_chain_is_invalid_but_was_not_changed(
+) {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let (treasure, estimate) = treasure_with_invalid_estimate(&tx).await;
+    check(
+        "L1590",
+        &Graph::create(PriceEstimate::new().price(-1))
+            .validate()
+            .is_err(),
+    );
+    let saved = Graph::create(Pirate::new().catchphrase("Arr"))
+        .has_many(
+            Pirate::treasures,
+            Graph::of(&treasure).has_many(PirateTreasure::price_estimates, Graph::of(&estimate)),
+        )
+        .save(&tx)
+        .await;
+    check("L1598", &saved.is_ok());
+}

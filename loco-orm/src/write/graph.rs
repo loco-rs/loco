@@ -664,6 +664,40 @@ where
     }
 }
 
+/// The position of the next attachment of relation `R` (Rails' `index_errors` counts per relation).
+fn next_index<R: Relation>(seen: &mut Vec<(&'static str, usize)>) -> usize {
+    match seen.iter().position(|(name, _)| *name == R::NAME) {
+        Some(i) => {
+            seen[i].1 += 1;
+            seen[i].1 - 1
+        }
+        None => {
+            seen.push((R::NAME, 1));
+            0
+        }
+    }
+}
+
+/// A child's validation failure, filed under its relation.
+fn nested_failure<R: Relation>(error: Error) -> Error {
+    match error {
+        Error::Validation(inner) => {
+            let mut errors = ValidationErrors::new();
+            errors.nest(R::NAME, None, &inner);
+            Error::Validation(errors)
+        }
+        other => other,
+    }
+}
+
+/// Whether an invalid new child is left unsaved (Rails: `has_one`, or a relation with
+/// `validate: false`, and no `autosave`) instead of failing the save.
+fn leaves_invalid_unsaved<R: Relation>(error: &Error) -> bool {
+    matches!(error, Error::Validation(_))
+        && mode::<R>() == Mode::New
+        && (R::KIND == "has_one" || !validates::<R>())
+}
+
 /// A `has_one` / `has_many` attachment: saved after the parent, with the parent's key.
 pub struct Has<R, G> {
     child: Option<G>,
@@ -688,17 +722,7 @@ where
 {
     fn __validate(&self, errors: &mut ValidationErrors, indexed: bool, seen: &mut Vec<(&'static str, usize)>) {
         let Some(child) = &self.child else { return };
-        let at = seen.iter().position(|(name, _)| *name == R::NAME);
-        let index = match at {
-            Some(i) => {
-                seen[i].1 += 1;
-                seen[i].1 - 1
-            }
-            None => {
-                seen.push((R::NAME, 1));
-                0
-            }
-        };
+        let index = next_index::<R>(seen);
         check_validity::<R, R::Target, G>(child, errors, (indexed && R::KIND == "has_many").then_some(index));
     }
 
@@ -721,19 +745,9 @@ where
         };
         let inject = link_values::<R>(&one_hop::<R>(), &key);
         match child.__persist(inject, owned_mode::<R>(fresh), skip, db).await {
-            // A `has_one`, or a relation with `validate: false`, and no `autosave` leaves an invalid new
-            // record unsaved (Rails).
-            Err(Error::Validation(_))
-                if mode::<R>() == Mode::New && (R::KIND == "has_one" || !validates::<R>()) =>
-            {
-                Ok(())
-            }
-            Err(Error::Validation(inner)) => {
-                let mut errors = ValidationErrors::new();
-                errors.nest(R::NAME, None, &inner);
-                Err(Error::Validation(errors))
-            }
-            other => other.map(|_| ()),
+            Err(error) if leaves_invalid_unsaved::<R>(&error) => Ok(()),
+            Err(error) => Err(nested_failure::<R>(error)),
+            Ok(_) => Ok(()),
         }
     }
 }
@@ -839,16 +853,7 @@ where
 {
     fn __validate(&self, errors: &mut ValidationErrors, indexed: bool, seen: &mut Vec<(&'static str, usize)>) {
         let Some(child) = &self.child else { return };
-        let index = match seen.iter().position(|(name, _)| *name == R::NAME) {
-            Some(i) => {
-                seen[i].1 += 1;
-                seen[i].1 - 1
-            }
-            None => {
-                seen.push((R::NAME, 1));
-                0
-            }
-        };
+        let index = next_index::<R>(seen);
         check_validity::<R, R::Target, G>(child, errors, indexed.then_some(index));
     }
 
@@ -877,19 +882,14 @@ where
                 None => Ok(()),
             };
         }
-        let saved = child
-            .__persist(Vec::new(), owned_mode::<R>(fresh), skip, db)
-            .await
-            .map_err(|e| match e {
-                Error::Validation(inner) => {
-                    let mut errors = ValidationErrors::new();
-                    errors.nest(R::NAME, None, &inner);
-                    Error::Validation(errors)
-                }
-                other => other,
-            })?;
+        let saved = match child.__persist(Vec::new(), owned_mode::<R>(fresh), skip, db).await {
+            Ok(saved) => saved,
+            // An invalid new record is left unsaved and unlinked, as for `Has`.
+            Err(error) if leaves_invalid_unsaved::<R>(&error) => return Ok(()),
+            Err(error) => return Err(nested_failure::<R>(error)),
+        };
         match saved.map(|s| s.key().to_bind()).or(stored) {
-            Some(target) => habtm_ensure::<R, E>(&owner, target, db).await,
+            Some(target) => habtm_ensure::<R, E>(&owner, target, fresh, db).await,
             None => Ok(()),
         }
     }

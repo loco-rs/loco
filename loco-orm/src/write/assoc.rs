@@ -1526,8 +1526,9 @@ pub fn habtm_keys_ast(hops: &(Hop, Hop), owner: &Bind) -> crate::ast::SelectAst 
     ast
 }
 
-/// Link `target` to `owner` unless a join row exists (a graph save).
-pub(super) async fn habtm_ensure<R, E>(owner: &R::Key, target: Bind, db: &E) -> Result<()>
+/// Link `target` to `owner` unless a join row exists (a graph save). A new owner has no join
+/// rows, so nothing is read; otherwise one statement asks for this pair only.
+pub(super) async fn habtm_ensure<R, E>(owner: &R::Key, target: Bind, fresh: bool, db: &E) -> Result<()>
 where
     R: crate::load::Habtm,
     R::Target: Keyed,
@@ -1535,9 +1536,15 @@ where
 {
     let hops = through_hops::<R>(db.dialect())?;
     let owner = owner.to_bind();
-    let linked = habtm_linked_keys::<R, E>(&hops, &owner, db).await?;
-    if linked.iter().any(|k| k.to_bind() == target) {
-        return Ok(());
+    if !fresh {
+        let mut ast = habtm_keys_ast(&hops, &owner);
+        ast.and_filter(
+            Node::column(hops.0.to_table, hops.1.from_col).binary(BinOp::Eq, Node::Bind(target.clone())),
+        );
+        ast.limit = Some(1);
+        if !db.__fetch(crate::render::select(&ast, db.dialect())?).await?.is_empty() {
+            return Ok(());
+        }
     }
     habtm_link(&hops, &owner, vec![target], db).await
 }

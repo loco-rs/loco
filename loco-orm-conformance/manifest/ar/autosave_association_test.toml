@@ -1193,7 +1193,7 @@ area = "associations"
 ruby = "test_should_be_invalid_on_habtm_when_any_record_in_the_association_chain_is_invalid_and_was_changed"
 class = "TestDestroyAsPartOfAutosaveAssociation"
 kind = "def"
-status = "na(R04)"
+status = "port"
 decision = "D164"
 
 [[test]]
@@ -1203,7 +1203,7 @@ area = "associations"
 ruby = "test_should_be_invalid_on_habtm_when_any_record_in_the_association_chain_is_invalid_and_was_changed_with_autosave"
 class = "TestDestroyAsPartOfAutosaveAssociation"
 kind = "def"
-status = "na(R04)"
+status = "port"
 decision = "D164"
 
 [[test]]
@@ -1213,7 +1213,7 @@ area = "associations"
 ruby = "test_should_be_valid_on_habtm_when_any_record_in_the_association_chain_is_invalid_but_was_not_changed"
 class = "TestDestroyAsPartOfAutosaveAssociation"
 kind = "def"
-status = "na(R04)"
+status = "port"
 decision = "D164"
 
 [[test]]

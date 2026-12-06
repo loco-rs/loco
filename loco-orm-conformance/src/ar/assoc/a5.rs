@@ -17,6 +17,7 @@ use loco_orm::prelude::*;
 #[has_many(unvalidated_clients_of_firm: Client, foreign_key = client_of, validate = false, scope = |q| q.filter(Client::type_.eq("Client")).order_by(Client::id))]
 #[has_many(clients: Client, foreign_key = firm_id, scope = |q| q.filter(Client::type_.eq("Client")).order_by(Client::id))]
 #[has_many(accounts: Account, foreign_key = firm_id)]
+#[has_many(unsavable_clients: UnsavableClient, foreign_key = firm_id)]
 #[has_many(unautosaved_accounts: Account, foreign_key = firm_id, autosave = false)]
 #[has_one(account: Account, foreign_key = firm_id, validate)]
 #[has_one(unautosaved_account: Account, foreign_key = firm_id, autosave = false)]
@@ -145,6 +146,8 @@ crate::ser_model!(Electron);
 #[belongs_to(parrot: Parrot, foreign_key = parrot_id, validate)]
 #[belongs_to(non_validated_parrot: Parrot, foreign_key = non_validated_parrot_id)]
 #[has_many(birds: Bird, foreign_key = pirate_id, autosave)]
+#[has_many(treasures: PirateTreasure, as = looter)]
+#[has_many(great_treasures: PirateTreasure, as = looter, autosave)]
 #[has_and_belongs_to_many(parrots: Parrot, join_table = "parrots_pirates", autosave)]
 #[has_and_belongs_to_many(plain_parrots: Parrot, join_table = "parrots_pirates")]
 #[has_and_belongs_to_many(non_validated_parrots: Parrot, join_table = "parrots_pirates", validate = false)]
@@ -346,3 +349,130 @@ pub struct PublishedBook {
     pub isbn: Option<String>,
 }
 crate::ser_model!(PublishedBook);
+
+// ---- eyes, irises; treasures; replies; unsavable clients; owners and pets ---------------------------
+
+/// `Eye`: `has_one :iris_with_read_only_foreign_key` with `accepts_nested_attributes_for`.
+#[model(table = "eyes", params)]
+#[has_one(iris: Iris, foreign_key = eye_id, nested)]
+pub struct Eye {
+    pub id: Id<Eye>,
+}
+crate::ser_model!(Eye);
+
+/// `IrisWithReadOnlyForeignKey`: `attr_readonly :eye_id`.
+#[model(table = "iris", params)]
+pub struct Iris {
+    pub id: Id<Iris>,
+    #[column(readonly)]
+    pub eye_id: Option<Id<Eye>>,
+    pub color: Option<String>,
+}
+crate::ser_model!(Iris);
+
+/// What `validates_numericality_of :price` rejects, as a stored sentinel: a column of numbers cannot
+/// hold `"not a number"` (the typed rule is a gap, `numericality-rule`), so a negative price
+/// stands for it and carries Rails' message.
+fn is_a_number(price: &i32) -> std::result::Result<(), String> {
+    if *price < 0 {
+        Err("is not a number".to_owned())
+    } else {
+        Ok(())
+    }
+}
+
+/// `Treasure` looted by a pirate: `has_many :price_estimates, as: :estimate_of` (autosave).
+#[model(table = "treasures")]
+#[has_many(price_estimates: PriceEstimate, as = estimate_of, autosave)]
+pub struct PirateTreasure {
+    pub id: Id<PirateTreasure>,
+    pub name: Option<String>,
+    #[morph_to(Pirate)]
+    pub looter: PirateTreasureLooter,
+}
+crate::ser_model!(PirateTreasure);
+
+#[model(table = "price_estimates")]
+pub struct PriceEstimate {
+    pub id: Id<PriceEstimate>,
+    #[morph_to(PirateTreasure)]
+    pub estimate_of: PriceEstimateOf,
+    #[validate(custom = is_a_number)]
+    pub price: Option<i32>,
+}
+crate::ser_model!(PriceEstimate);
+
+/// `Reply` (a topic): `has_many :silly_unique_replies`.
+#[model(table = "topics")]
+#[has_many(silly_unique_replies: SillyUniqueReply, foreign_key = parent_id)]
+pub struct Reply {
+    pub id: Id<Reply>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+}
+crate::ser_model!(Reply);
+
+/// `SillyUniqueReply`: `validates :content, uniqueness: true`.
+#[model(table = "topics")]
+pub struct SillyUniqueReply {
+    pub id: Id<SillyUniqueReply>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    #[validate(unique)]
+    pub content: Option<String>,
+    pub parent_id: Option<Id<Reply>>,
+}
+crate::ser_model!(SillyUniqueReply);
+
+/// Rails' `client.throw_on_save = true` is instance state; a chain callback is a function of the
+/// write, so the flag is this value in the client's `description`.
+pub const THROW_ON_SAVE: &str = "throw_on_save";
+
+/// `Client` with `before_save { throw :abort if throw_on_save }`.
+#[model(table = "companies", callbacks)]
+pub struct UnsavableClient {
+    pub id: Id<UnsavableClient>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub firm_id: Option<Id<Firm>>,
+    #[validate(presence)]
+    pub name: Option<String>,
+    #[column(default)]
+    pub description: Option<String>,
+}
+crate::ser_model!(UnsavableClient);
+
+impl Callbacks for UnsavableClient {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain.before_save(|draft| {
+            if draft.get(Self::description).as_deref() == Some(THROW_ON_SAVE) {
+                return Err(Error::aborted::<Self>(Op::Create));
+            }
+            Ok(())
+        });
+    }
+}
+
+/// `Owner`, keyed on `owner_id`: `accepts_nested_attributes_for :pets, allow_destroy: true`.
+#[model(table = "owners")]
+#[has_many(pets: OwnedPet, foreign_key = owner_id, nested(allow_destroy))]
+pub struct PetOwner {
+    #[key]
+    pub owner_id: Id<PetOwner>,
+    pub name: Option<String>,
+}
+crate::ser_model!(PetOwner);
+
+/// `Pet`, keyed on `pet_id`.
+#[model(table = "pets", params)]
+pub struct OwnedPet {
+    #[key]
+    pub pet_id: Id<OwnedPet>,
+    pub name: Option<String>,
+    pub owner_id: Option<Id<PetOwner>>,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+crate::ser_model!(OwnedPet);

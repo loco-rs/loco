@@ -138,7 +138,6 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         [
             "INSERT INTO \"d164_crews\" (\"name\") VALUES (?)",
             "INSERT INTO \"d164_tags\" (\"name\") VALUES (?)",
-            "SELECT \"d164_crews_tags\".\"tag_id\" FROM \"d164_crews_tags\" WHERE \"d164_crews_tags\".\"crew_id\" = ?",
             "INSERT INTO \"d164_crews_tags\" (\"crew_id\", \"tag_id\") VALUES (?, ?)",
         ]
     );

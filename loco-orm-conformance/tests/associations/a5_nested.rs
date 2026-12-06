@@ -288,3 +288,41 @@ async fn nested_attributes__test_nested_singular_associations_are_validated() {
     check("L1168", &errors.is_err());
     check("L1169", &errors.unwrap_err().full_messages());
 }
+
+#[tokio::test]
+async fn nested_attributes__test_should_update_existing_records_with_non_standard_primary_key() {
+    let cx = Cx::new(&["owners", "pets"]).await;
+    let tx = cx.tx().await;
+    let owner = PetOwner::query()
+        .filter(PetOwner::name.eq("ashley"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let pet = |name: &str| OwnedPet::query().filter(OwnedPet::name.eq(name)).first(&tx);
+    let (chew, mochi) = (
+        pet("chew").await.unwrap().unwrap(),
+        pet("mochi").await.unwrap().unwrap(),
+    );
+    let params: NestedMany<OwnedPetParams> = serde_json::from_str(&format!(
+        r#"{{"0": {{"id": {}, "name": "Foo"}}, "1": {{"id": {}, "name": "Bar"}}}}"#,
+        chew.pet_id.get(),
+        mochi.pet_id.get()
+    ))
+    .unwrap();
+    Graph::of(&owner)
+        .nested(PetOwner::pets, params)
+        .save(&tx)
+        .await
+        .unwrap();
+    let names: Vec<_> = owner
+        .related(PetOwner::pets)
+        .order_by(OwnedPet::pet_id)
+        .all(&tx)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|p| p.name)
+        .collect();
+    check("L1044", &names);
+}

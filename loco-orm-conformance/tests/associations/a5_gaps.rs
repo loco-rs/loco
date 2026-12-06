@@ -6,10 +6,10 @@ use crate::common::gap;
 #[tokio::test]
 async fn autosave_association__test_autosave_does_not_pass_through_non_custom_validation_contexts()
 {
-    if gap("validation-contexts") {
+    if gap("validation-contexts-associated") {
         return;
     }
-    unreachable!("known gap: validation-contexts");
+    unreachable!("known gap: validation-contexts-associated");
 }
 
 #[tokio::test]
@@ -18,14 +18,6 @@ async fn autosave_association__test_not_resaved_when_unchanged() {
         return;
     }
     unreachable!("known gap: autosave-statement-trace");
-}
-
-#[tokio::test]
-async fn autosave_association__test_foreign_key_attribute_is_not_set_unless_changed() {
-    if gap("iris-schema") {
-        return;
-    }
-    unreachable!("known gap: iris-schema");
 }
 
 #[tokio::test]
@@ -102,22 +94,6 @@ async fn autosave_association__test_indexed_errors_on_base_attribute_should_be_p
         return;
     }
     unreachable!("known gap: i18n-messages");
-}
-
-#[tokio::test]
-async fn autosave_association__test_adding_unsavable_association() {
-    if gap("throw-on-save-instance") {
-        return;
-    }
-    unreachable!("known gap: throw-on-save-instance");
-}
-
-#[tokio::test]
-async fn autosave_association__test_parent_should_not_get_saved_with_duplicate_children_records() {
-    if gap("unique-sibling-validation") {
-        return;
-    }
-    unreachable!("known gap: unique-sibling-validation");
 }
 
 #[tokio::test]
@@ -222,19 +198,19 @@ async fn autosave_association__test_should_default_invalid_error_from_i18n() {
 #[tokio::test]
 async fn autosave_association__test_validations_still_fire_on_unchanged_association_with_custom_validation_context(
 ) {
-    if gap("validation-contexts") {
+    if gap("validation-contexts-associated") {
         return;
     }
-    unreachable!("known gap: validation-contexts");
+    unreachable!("known gap: validation-contexts-associated");
 }
 
 #[tokio::test]
 async fn autosave_association__test_validations_still_fire_on_unchanged_association_with_custom_validation_context_2(
 ) {
-    if gap("validation-contexts") {
+    if gap("validation-contexts-associated") {
         return;
     }
-    unreachable!("known gap: validation-contexts");
+    unreachable!("known gap: validation-contexts-associated");
 }
 
 #[tokio::test]
@@ -333,14 +309,6 @@ async fn nested_attributes__test_limit_does_not_count_the_attributes_of_a_single
         return;
     }
     unreachable!("known gap: nested-habtm");
-}
-
-#[tokio::test]
-async fn nested_attributes__test_should_update_existing_records_with_non_standard_primary_key() {
-    if gap("non-standard-primary-key") {
-        return;
-    }
-    unreachable!("known gap: non-standard-primary-key");
 }
 
 #[tokio::test]
