@@ -4413,3 +4413,67 @@ dialect = "postgres"
 reason = "star-vs-columns"
 rails = 'SELECT "authors" . * FROM "authors" ORDER BY "authors" . "id" DESC LIMIT ?'
 loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" ORDER BY "authors" . "id" DESC LIMIT ?'
+
+[[equivalent]]
+test = "relations__test_finding_with_asc_order_with_string"
+key = "L402"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "topics" . * FROM "topics" ORDER BY "topics" . "id" ASC'
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics" ORDER BY "topics" . "id" ASC'
+
+[[equivalent]]
+test = "relations__test_finding_with_asc_order_with_string"
+key = "L402"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "topics" . * FROM "topics" ORDER BY "topics" . "id" ASC'
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics" ORDER BY "topics" . "id" ASC'
+
+[[equivalent]]
+test = "relations__test_finding_with_asc_order_with_string"
+key = "L403"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "topics" . * FROM "topics" WHERE "topics" . "id" = ? LIMIT ?'
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics" WHERE "topics" . "id" = ? LIMIT ?'
+
+[[equivalent]]
+test = "relations__test_finding_with_asc_order_with_string"
+key = "L403"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "topics" . * FROM "topics" WHERE "topics" . "id" = ? LIMIT ?'
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics" WHERE "topics" . "id" = ? LIMIT ?'
+
+[[equivalent]]
+test = "relations__test_finding_with_hash_conditions_on_joined_table"
+key = "L551"
+dialect = "sqlite"
+reason = "star-vs-columns+redundant-parentheses"
+rails = 'SELECT "companies" . * FROM "companies" INNER JOIN "accounts" ON "accounts" . "firm_id" = "companies" . "id" WHERE "companies" . "type" = ? AND "companies" . "name" = ? AND "accounts" . "credit_limit" BETWEEN ? AND ?'
+loco = 'SELECT "companies" . "id" , "companies" . "type" , "companies" . "firm_id" , "companies" . "firm_name" , "companies" . "name" , "companies" . "client_of" , "companies" . "rating" , "companies" . "account_id" , "companies" . "description" , "companies" . "status" FROM "companies" INNER JOIN "accounts" ON "accounts" . "firm_id" = "companies" . "id" WHERE "companies" . "type" = ? AND "companies" . "name" = ? AND ( "accounts" . "credit_limit" BETWEEN ? AND ? )'
+
+[[equivalent]]
+test = "relations__test_finding_with_hash_conditions_on_joined_table"
+key = "L551"
+dialect = "postgres"
+reason = "star-vs-columns+redundant-parentheses"
+rails = 'SELECT "companies" . * FROM "companies" INNER JOIN "accounts" ON "accounts" . "firm_id" = "companies" . "id" WHERE "companies" . "type" = ? AND "companies" . "name" = ? AND "accounts" . "credit_limit" BETWEEN ? AND ?'
+loco = 'SELECT "companies" . "id" , "companies" . "type" , "companies" . "firm_id" , "companies" . "firm_name" , "companies" . "name" , "companies" . "client_of" , "companies" . "rating" , "companies" . "account_id" , "companies" . "description" , "companies" . "status" FROM "companies" INNER JOIN "accounts" ON "accounts" . "firm_id" = "companies" . "id" WHERE "companies" . "type" = ? AND "companies" . "name" = ? AND ( "accounts" . "credit_limit" BETWEEN ? AND ? )'
+
+[[equivalent]]
+test = "relations__test_finding_with_hash_conditions_on_joined_table"
+key = "L552"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "companies" . * FROM "companies" WHERE "companies" . "id" = ? LIMIT ?'
+loco = 'SELECT "companies" . "id" , "companies" . "type" , "companies" . "firm_id" , "companies" . "firm_name" , "companies" . "name" , "companies" . "client_of" , "companies" . "rating" , "companies" . "account_id" , "companies" . "description" , "companies" . "status" FROM "companies" WHERE "companies" . "id" = ? LIMIT ?'
+
+[[equivalent]]
+test = "relations__test_finding_with_hash_conditions_on_joined_table"
+key = "L552"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "companies" . * FROM "companies" WHERE "companies" . "id" = ? LIMIT ?'
+loco = 'SELECT "companies" . "id" , "companies" . "type" , "companies" . "firm_id" , "companies" . "firm_name" , "companies" . "name" , "companies" . "client_of" , "companies" . "rating" , "companies" . "account_id" , "companies" . "description" , "companies" . "status" FROM "companies" WHERE "companies" . "id" = ? LIMIT ?'

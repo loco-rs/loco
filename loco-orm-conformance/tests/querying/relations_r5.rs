@@ -1,5 +1,9 @@
 //! `relations_test.rb`: the remainder of the relation rows (unit R5, D181).
 
+use loco_orm_conformance::ar::assoc::r3::RTopic;
+use loco_orm_conformance::ar::assoc::r5::{DependentFirm, RSubscriber};
+use loco_orm_conformance::ar::assoc::y1::YBird;
+use loco_orm_conformance::ar::assoc::{Account, Company};
 use loco_orm_conformance::ar::Minivan;
 use loco_orm_conformance::models::{Author, Bird, Post, Topic};
 use loco_orm_conformance::prelude::*;
@@ -349,4 +353,50 @@ async fn relations__test_find_all_using_where_with_relation_does_not_alter_selec
     .await;
     check("L986", &counted(rows.unwrap().iter().map(|a| a.id).eq([david.id]), &block));
     check_sql("L986", &joined(&before, &block));
+}
+
+#[tokio::test]
+async fn relations__test_finding_with_asc_order_with_string() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `order(id: "asc")` is the ascending sort.
+    let (topics, sql) = capture(RTopic::query().order_by(RTopic::id.asc()).all(&tx)).await;
+    let topics = topics.unwrap();
+    check("L402", &topics.len());
+    check_sql("L402", &sql);
+    // `[topics(:first), .., topics(:fifth)]`: the five fixture rows, found one by one.
+    let (fixtures, lookups) = capture(async {
+        let mut found = Vec::new();
+        for id in 1..=5 {
+            found.push(RTopic::query().find(id, &tx).await.unwrap());
+        }
+        found
+    })
+    .await;
+    check("L403", &topics);
+    check_sql("L403", &lookups);
+}
+
+#[tokio::test]
+async fn relations__test_finding_with_hash_conditions_on_joined_table() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `DependentFirm.joins(:account).where(name: "RailsCore", accounts: { credit_limit: 55..60 })`
+    // (`DependentFirm` is the STI subclass: `companies.type = 'DependentFirm'`).
+    let (firms, sql) = capture(
+        Company::query()
+            .join(Company::account)
+            .filter(Company::type_.eq("DependentFirm"))
+            .filter(Company::name.eq("RailsCore"))
+            .filter(Account::credit_limit.between(55, 60))
+            .all(&tx),
+    )
+    .await;
+    let firms = firms.unwrap();
+    check("L551", &firms.len());
+    check_sql("L551", &sql);
+    // `companies(:rails_core)`.
+    let (_, sql) = capture(Company::query().find(6, &tx)).await;
+    check("L552", &firms.into_iter().next().map(DependentFirm));
+    check_sql("L552", &sql);
 }
