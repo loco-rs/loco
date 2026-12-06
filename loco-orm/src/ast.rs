@@ -516,6 +516,28 @@ pub struct SelectAst {
     pub annotations: Vec<&'static str>,
     /// An existence probe (Rails `exists?`): an empty select list is `1 AS one` (D169).
     pub probe: bool,
+    /// The clauses `unscope` took off (Rails `unscope_values`): a merge applies them to the
+    /// query it merges into (D173).
+    pub unscoped: Vec<Clause>,
+}
+
+/// A clause of a query that [`Query::unscope`] can remove (D109).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Clause {
+    /// Every condition.
+    Where,
+    /// The ordering.
+    Order,
+    /// `LIMIT`.
+    Limit,
+    /// `OFFSET`.
+    Offset,
+    /// `SELECT DISTINCT`.
+    Distinct,
+    /// `FOR UPDATE` and its relatives.
+    Lock,
+    /// `HAVING` (of a grouped query).
+    Having,
 }
 
 /// Add an `annotate` note to `notes` unless it is there already.
@@ -546,6 +568,7 @@ impl SelectAst {
             ctes: Vec::new(),
             tableless: false,
             probe: false,
+            unscoped: Vec::new(),
             pending: None,
             reordering: false,
             invalid: None,

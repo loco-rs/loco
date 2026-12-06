@@ -98,6 +98,10 @@ fn push_new<T: PartialEq>(into: &mut Vec<T>, from: Vec<T>) {
 
 /// Merge `other` into `ast` (Rails `Relation::Merger#merge`).
 fn merge_ast(ast: &mut SelectAst, other: SelectAst) {
+    // Rails `unscope_values`: what the merged relation took off is taken off here first.
+    for clause in &other.unscoped {
+        crate::query::Unscope::apply(*clause, ast);
+    }
     ast.filter = merge_terms(ast.filter.take(), other.filter);
     ast.having = merge_terms(ast.having.take(), other.having);
     push_new(&mut ast.joins, other.joins);
@@ -115,6 +119,7 @@ fn merge_ast(ast: &mut SelectAst, other: SelectAst) {
         ast.offset = other.offset;
     }
     ast.distinct |= other.distinct;
+    ast.skip_cache |= other.skip_cache;
     if ast.lock.is_none() {
         ast.lock = other.lock;
     }
@@ -163,26 +168,48 @@ fn incompatible(left: &SelectAst, right: &SelectAst) -> Vec<&'static str> {
     names
 }
 
-fn combine_checked<M, S, L>(
-    mut base: Query<M, S, L>,
+fn combine_ast(
+    base: &mut SelectAst,
     other: &SelectAst,
     word: &'static str,
     apply: impl FnOnce(&mut SelectAst, &SelectAst),
-) -> Query<M, S, L> {
-    let bad = incompatible(&base.ast, other);
+) {
+    let bad = incompatible(base, other);
     if bad.is_empty() {
-        apply(&mut base.ast, other);
+        apply(base, other);
     } else {
         let list = bad
             .iter()
             .map(|n| format!(":{n}"))
             .collect::<Vec<_>>()
             .join(", ");
-        base.ast.invalid = Some(format!(
+        base.invalid = Some(format!(
             "Relation passed to #{word} must be structurally compatible. Incompatible values: [{list}]"
         ));
     }
+}
+
+fn combine_checked<M, S, L>(
+    mut base: Query<M, S, L>,
+    other: &SelectAst,
+    word: &'static str,
+    apply: impl FnOnce(&mut SelectAst, &SelectAst),
+) -> Query<M, S, L> {
+    combine_ast(&mut base.ast, other, word, apply);
     base
+}
+
+impl<S> super::Grouped<S> {
+    /// `self` or `other`: Rails `or` over grouped relations (`groups.having(a).or(groups.having(b))`).
+    /// Same rules as [`Query::or`]: the groups must be alike; only `WHERE` and `HAVING` differ.
+    #[must_use]
+    pub fn or(mut self, other: Self) -> Self {
+        combine_ast(&mut self.ast, &other.ast, "or", |ast, other| {
+            ast.filter = or_terms(ast.filter.take(), other.filter.clone());
+            ast.having = or_terms(ast.having.take(), other.having.clone());
+        });
+        self
+    }
 }
 
 impl<M: Model, S, L> Query<M, S, L> {

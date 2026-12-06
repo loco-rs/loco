@@ -52,6 +52,21 @@ impl Sql {
         }
     }
 
+    /// The statement `query` would send, without running it (Rails' `relation.to_sql`).
+    ///
+    /// # Panics
+    /// When the dialect cannot render the query.
+    #[must_use]
+    pub fn of<M: loco_orm::__private::Model, S, L>(
+        query: &loco_orm::Query<M, S, L>,
+        dialect: loco_orm::Dialect,
+    ) -> Self {
+        let (text, binds) = query
+            .to_sql_with_binds(dialect)
+            .unwrap_or_else(|e| panic!("oracle: cannot render the query: {e}"));
+        Self { statements: vec![text], binds: vec![binds] }
+    }
+
     /// The binds of statement `i`; empty when it had none.
     #[must_use]
     pub fn binds_of(&self, i: usize) -> &[Value] {
@@ -797,8 +812,30 @@ fn expand_stars(toks: &[Tok], schema: &Schema) -> Option<(Vec<Tok>, usize)> {
 /// and that table has a column of that name. Returns the rewritten tokens and how
 /// many names were qualified.
 fn qualify_columns(toks: &[Tok], schema: &Schema) -> (Vec<Tok>, usize) {
+    // `comments.body` written bare (D173): a table and a column of that table, as identifiers.
+    let mut owned: Vec<Tok> = Vec::with_capacity(toks.len());
+    let mut k = 0;
+    let mut bare = 0;
+    while k < toks.len() {
+        if let (Tok::Word(t), Some(Tok::Op(dot)), Some(Tok::Word(c))) = (&toks[k], toks.get(k + 1), toks.get(k + 2)) {
+            if dot == "." {
+                let hit = schema.columns(&t.to_ascii_lowercase()).and_then(|cols| {
+                    cols.iter().find(|(name, _)| name.eq_ignore_ascii_case(c)).map(|(name, _)| name.clone())
+                });
+                if let Some(col) = hit {
+                    owned.extend([Tok::Ident(t.to_ascii_lowercase()), Tok::Op(".".into()), Tok::Ident(col)]);
+                    bare += 1;
+                    k += 3;
+                    continue;
+                }
+            }
+        }
+        owned.push(toks[k].clone());
+        k += 1;
+    }
+    let toks = owned.as_slice();
     let mut out = Vec::with_capacity(toks.len());
-    let mut n = 0;
+    let mut n = bare;
     for (i, t) in toks.iter().enumerate() {
         let column = (|| {
             let Tok::Word(name) = t else { return None };
@@ -806,6 +843,13 @@ fn qualify_columns(toks: &[Tok], schema: &Schema) -> (Vec<Tok>, usize) {
             let next = toks.get(i + 1)?;
             // `ORDER BY title DESC`: a bare name after `BY` (D169), read against the `FROM` before it.
             let by = word(prev, "BY") && (word(next, "ASC") || word(next, "DESC") || word(next, "LIMIT"));
+            // `WHERE replies_count > 0` (D173): a bare name that opens a comparison, read against
+            // the `FROM` before it.
+            let cmp = matches!(next, Tok::Op(o) if ["<", ">", "=", "<=", ">=", "<>", "!="].contains(&o.as_str()))
+                || word(next, "LIKE")
+                || word(next, "IN")
+                || word(next, "IS");
+            let by = by || ((word(prev, "WHERE") || word(prev, "AND") || word(prev, "OR") || op(prev, "(")) && cmp);
             if !by && (!(word(prev, "SELECT") || op(prev, ",")) || !(word(next, "FROM") || op(next, ","))) {
                 return None;
             }

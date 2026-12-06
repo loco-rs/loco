@@ -1105,6 +1105,17 @@ pub fn check_err<T: std::fmt::Debug>(key: &str, result: &loco_orm::Result<T>) {
     reason = "one linear match ladder over the equivalence kinds"
 )]
 pub fn check_sql(key: &str, sql: &Sql) {
+    check_sql_as(key, sql, false);
+}
+
+/// Like [`check_sql`], for an assertion whose value is an unloaded relation
+/// (`{"__relation": class, "unloaded_sql": ..}`) or a `to_sql` text: the one statement the port's query sends is
+/// compared with the relation's SQL text.
+pub fn check_relation_sql(key: &str, sql: &Sql) {
+    check_sql_as(key, sql, true);
+}
+
+fn check_sql_as(key: &str, sql: &Sql, unloaded: bool) {
     let mut guard = lock(&STATE);
     let st = guard
         .as_mut()
@@ -1139,6 +1150,11 @@ pub fn check_sql(key: &str, sql: &Sql) {
             );
         }
         vec![(s.to_owned(), None)]
+    } else if unloaded {
+        let Some(text) = a["value"]["unloaded_sql"].as_str().or_else(|| a["value"].as_str()) else {
+            panic!("oracle: `{}` {key}: the recorded value is neither an unloaded relation nor its SQL", st.id);
+        };
+        vec![(text.to_owned(), None)]
     } else {
         if a["statements_volatile"] == Value::Bool(true) {
             return skip(st, key, "statements volatile");
