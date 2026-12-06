@@ -36,7 +36,7 @@ pub struct StampedShip {
 crate::ser_model!(StampedShip);
 
 /// `PostWithPrefetchedPk` (`post.rb`): `before_create` hands the row its key (123456).
-#[model(table = "posts", hooks)]
+#[model(table = "posts", callbacks)]
 pub struct PrefetchedPost {
     pub id: Id<PrefetchedPost>,
     pub title: String,
@@ -44,7 +44,7 @@ pub struct PrefetchedPost {
 }
 crate::ser_model!(PrefetchedPost);
 
-impl Hooks for PrefetchedPost {
+impl Callbacks for PrefetchedPost {
     fn before_create(new: &mut Draft<'_, Self>) -> Result<()> {
         new.set(Self::id, Id::<Self>::new(123_456));
         Ok(())

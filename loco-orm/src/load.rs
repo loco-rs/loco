@@ -304,13 +304,18 @@ fn extra_node((table, column, stored): (&'static str, &'static str, &'static str
 /// `deprecated`, with `context`, and the ones its `through` chain passes over.
 #[doc(hidden)]
 #[must_use]
-pub fn uses_of<R: Relation>(_relation: R, context: crate::ast::UseContext) -> Vec<crate::ast::AssociationUse> {
+pub fn uses_of<R: Relation>(
+    _relation: R,
+    context: crate::ast::UseContext,
+) -> Vec<crate::ast::AssociationUse> {
     uses_of_type::<R>(context)
 }
 
 /// [`uses_of`] with the relation named by its type.
 #[doc(hidden)]
-pub fn uses_of_type<R: Relation>(context: crate::ast::UseContext) -> Vec<crate::ast::AssociationUse> {
+pub fn uses_of_type<R: Relation>(
+    context: crate::ast::UseContext,
+) -> Vec<crate::ast::AssociationUse> {
     let mut uses = Vec::new();
     own_use::<R>(&mut uses, context);
     uses.extend(R::nested_uses(None));
@@ -321,14 +326,20 @@ pub fn uses_of_type<R: Relation>(context: crate::ast::UseContext) -> Vec<crate::
 /// the outermost `through` association.
 #[doc(hidden)]
 #[must_use]
-pub fn uses_inside<R: Relation>(_relation: R, outer: crate::ast::UseContext) -> Vec<crate::ast::AssociationUse> {
+pub fn uses_inside<R: Relation>(
+    _relation: R,
+    outer: crate::ast::UseContext,
+) -> Vec<crate::ast::AssociationUse> {
     let mut uses = Vec::new();
     own_use::<R>(&mut uses, outer);
     uses.extend(R::nested_uses(Some(outer)));
     uses
 }
 
-fn own_use<R: Relation>(uses: &mut Vec<crate::ast::AssociationUse>, context: crate::ast::UseContext) {
+fn own_use<R: Relation>(
+    uses: &mut Vec<crate::ast::AssociationUse>,
+    context: crate::ast::UseContext,
+) {
     if R::DEPRECATED {
         uses.push(crate::ast::AssociationUse {
             model: <R::Source as Model>::NAME,
@@ -544,9 +555,8 @@ impl<I: Relation> Load<I::Source> for Seeded<I> {
 /// What `R::Target` rows reached through `R` carry: their own loads `N`, and the row they
 /// came from when `R` declares an `inverse_of` that reaches one row.
 #[doc(hidden)]
-pub type Reached<R, N> = <<<R as Relation>::Inv as Inverse<R>>::Set<N> as LoadSet<
-    <R as Relation>::Target,
->>::Output;
+pub type Reached<R, N> =
+    <<<R as Relation>::Inv as Inverse<R>>::Set<N> as LoadSet<<R as Relation>::Target>>::Output;
 
 /// A relation as the introspection functions describe it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -854,8 +864,11 @@ where
 
 /// The row type of `M::query().with(a).with(b)`: `With<M, (a, b)>`. `#[model]` also
 /// generates the shorter `post::With<(post::author, post::comments)>`.
-#[doc(hidden)]
 pub type With<M, R> = <<R as LoadList<M>>::Set as LoadSet<M>>::Output;
+
+/// A relation loaded with relations of its own, in the flat form [`With`] takes:
+/// `post::With<(post::author, Nested<post::comments, (comment::author,)>)>`.
+pub type Nested<R, L> = Include<R, <L as LoadList<<R as Relation>::Target>>::Set>;
 
 /// Something accepted by `with`: a relation constant or a prepared [`Include`].
 #[doc(hidden)]
@@ -940,7 +953,9 @@ impl<R: Relation> RelationOps for R {}
 fn subquery<R: Relation>(filter: Option<Node>) -> SelectAst {
     // TODO(spec §4.4): a self-referential relation needs an alias here.
     let (mut ast, first) = chain_select::<R>(Vec::new());
-    let source = R::hops().first().map(|hop| Node::column(hop.from_table, hop.from_col));
+    let source = R::hops()
+        .first()
+        .map(|hop| Node::column(hop.from_table, hop.from_col));
     if let Some(source) = source {
         ast.and_filter(first.binary(BinOp::Eq, source));
     }

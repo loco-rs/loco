@@ -17,7 +17,7 @@ use std::sync::Arc;
 
 use common::{dbs, snapshot, UpDown, F};
 use loco_orm::migrate::prelude::*;
-use loco_orm::migrate::{Migrator, State};
+use loco_orm::migrate::{Migrator, MigrationState};
 use loco_orm::Error;
 
 /// Counts how often each of its methods is recorded.
@@ -197,7 +197,7 @@ async fn unknown_target_version() {
             .await
             .unwrap()
             .iter()
-            .all(|s| s.state == State::Pending));
+            .all(|s| s.state == MigrationState::Pending));
         // 0 is the empty schema: valid for up_to and down_to.
         assert!(m.up_to(0).await.unwrap().is_empty());
         assert_eq!(m.up_to(2).await.unwrap().len(), 2);
@@ -221,12 +221,12 @@ async fn run_one_migration() {
         assert_eq!(m.run(1, Direction::Up).await.unwrap().unwrap().version, 1);
         assert!(m.run(1, Direction::Up).await.unwrap().is_none());
         assert_eq!(m.run(4, Direction::Up).await.unwrap().unwrap().version, 4);
-        let states: Vec<State> = m.status().await.unwrap().iter().map(|s| s.state).collect();
-        assert_eq!(states, [State::Applied, State::Pending, State::Applied]);
+        let states: Vec<MigrationState> = m.status().await.unwrap().iter().map(|s| s.state).collect();
+        assert_eq!(states, [MigrationState::Applied, MigrationState::Pending, MigrationState::Applied]);
         assert!(m.run(2, Direction::Down).await.unwrap().is_none());
         assert_eq!(m.run(4, Direction::Down).await.unwrap().unwrap().version, 4);
-        let states: Vec<State> = m.status().await.unwrap().iter().map(|s| s.state).collect();
-        assert_eq!(states, [State::Applied, State::Pending, State::Pending]);
+        let states: Vec<MigrationState> = m.status().await.unwrap().iter().map(|s| s.state).collect();
+        assert_eq!(states, [MigrationState::Applied, MigrationState::Pending, MigrationState::Pending]);
     }
 }
 

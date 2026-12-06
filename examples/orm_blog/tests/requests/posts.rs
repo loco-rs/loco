@@ -49,10 +49,10 @@ async fn index_is_published_only_newest_first_and_paginated() {
         assert_eq!(body["items"].as_array().unwrap().len(), 0);
         assert_eq!(body["total_items"], 2);
 
-        // Page 0 and an empty table.
+        // Page 0 is page 1.
         let res = server.get("/api/posts?page=0").await;
-        assert_eq!(res.status_code(), 422);
-        assert!(res.json::<Value>()["errors"]["page"].is_array());
+        assert_eq!(res.status_code(), 200);
+        assert_eq!(res.json::<Value>()["page"], 1);
     })
     .await;
 }

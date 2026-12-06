@@ -6,7 +6,7 @@
 #[path = "w4_support/migrations/mod.rs"]
 mod migrations;
 
-use loco_orm::migrate::{Direction, Migrator, State};
+use loco_orm::migrate::{Direction, Migrator, MigrationState};
 use loco_orm::Db;
 
 #[tokio::test]
@@ -30,6 +30,6 @@ async fn the_list_runs_in_version_order() {
         .await
         .unwrap()
         .iter()
-        .all(|s| s.state == State::Applied));
+        .all(|s| s.state == MigrationState::Applied));
     m.down(2).await.unwrap();
 }

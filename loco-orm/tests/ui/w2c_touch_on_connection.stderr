@@ -2,12 +2,12 @@ error[E0277]: `loco_orm::Connection` cannot run this write
   --> tests/ui/w2c_touch_on_connection.rs:19:49
    |
 19 |     let _ = Comment::new().post_id(post).create(conn).await;
-   |                                          ------ ^^^^ writes need the primary: `Db`, `Connection`, `Transaction` or `Savepoint`
+   |                                          ------ ^^^^ writes need the primary: a `Db`, `Transaction` or `Savepoint` (a `Connection` takes only one-statement writes)
    |                                          |
    |                                          required by a bound introduced by this call
    |
    = help: the trait `loco_orm::InTransaction` is not implemented for `loco_orm::Connection`
-   = note: a write that sends several statements also needs a transaction or savepoint
+   = note: a write that sends several statements needs a pool, a transaction or a savepoint, not a `Connection`
 help: the following other types implement trait `loco_orm::InTransaction`
   --> src/exec.rs
    |

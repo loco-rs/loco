@@ -9,8 +9,10 @@
 
 use std::fmt::Write as _;
 
+use super::dialect::Sqlite;
 #[cfg(any(test, feature = "dual-render"))]
 use super::legacy::ddl as legacy;
+use super::sql::{Sink, SinkExt, SqlBuf};
 use crate::ast::ddl::{
     CheckDef, ColType, CollationDef, ColumnDef, DdlOp, DefaultDef, FkAction, ForeignKeyDef,
     IndexDef, Precision, TableDef,
@@ -26,14 +28,26 @@ const fn unsupported(feature: &'static str, dialect: Dialect) -> Error {
     Error::Unsupported { feature, dialect }
 }
 
-/// A quoted identifier.
+/// A quoted identifier (`SinkExt::ident`).
 pub fn quote(ident: &str) -> String {
-    format!("\"{}\"", ident.replace('"', "\"\""))
+    let mut out = SqlBuf::<Sqlite>::default();
+    out.ident(ident);
+    out.as_sql().to_owned()
 }
 
-/// A table name, quoted per part: `schema.t` is `"schema"."t"`.
+/// A table name, quoted per part: `schema.t` is `"schema"."t"`. Splits on the FIRST `.`
+/// only (schema, rest), as sea-query's `table_ref` did: `a.b.c` is `"a"."b.c"`.
 pub fn quote_table(name: &str) -> String {
-    name.split('.').map(quote).collect::<Vec<_>>().join(".")
+    let mut out = SqlBuf::<Sqlite>::default();
+    match name.split_once('.') {
+        Some((schema, table)) => {
+            out.ident(schema);
+            out.push_char('.');
+            out.ident(table);
+        }
+        None => out.ident(name),
+    }
+    out.as_sql().to_owned()
 }
 
 fn quote_list(idents: &[String]) -> String {
@@ -68,7 +82,6 @@ pub fn short_name(name: &str) -> String {
 
 /// PostgreSQL's text form of an array: `{1,2}`, `{"a","b \"quoted\""}`.
 fn array_literal(items: &[Bind]) -> Result<String> {
-    use std::fmt::Write as _;
     let mut out = String::from("{");
     for (n, item) in items.iter().enumerate() {
         if n > 0 {
@@ -345,8 +358,26 @@ fn push_item(out: &mut String, first: &mut bool, item: &str) {
     out.push_str(item);
 }
 
-/// `FOREIGN KEY (..) REFERENCES t (..) [ON DELETE ..] [ON UPDATE ..]`, written inside
-/// `CREATE TABLE`; PostgreSQL names it (`CONSTRAINT "n"`), SQLite does not (Q7).
+/// `FOREIGN KEY (..) REFERENCES <ref_table> (..) [ON DELETE ..] [ON UPDATE ..]`.
+fn fk_core(fk: &ForeignKeyDef, ref_table: &str) -> String {
+    let mut sql = format!(
+        "FOREIGN KEY ({}) REFERENCES {ref_table} ({})",
+        quote_list(&fk.columns),
+        quote_list(&fk.ref_columns)
+    );
+    if let Some(action) = fk.on_delete {
+        let _ = write!(sql, " ON DELETE {}", fk_action_sql(action));
+    }
+    if let Some(action) = fk.on_update {
+        let _ = write!(sql, " ON UPDATE {}", fk_action_sql(action));
+    }
+    sql
+}
+
+/// The foreign key written inside `CREATE TABLE`; PostgreSQL names it
+/// (`CONSTRAINT "n"`), SQLite does not (Q7). On SQLite a schema-qualified `ref_table`
+/// is written with its table part only (the legacy writer's `"r"`; SQLite rejects a
+/// schema there).
 fn inline_foreign_key(fk: &ForeignKeyDef, dialect: Dialect) -> Result<String> {
     // The name goes between quotes undoubled in the legacy writer (Q10).
     if fk.name.contains('"') {
@@ -355,24 +386,18 @@ fn inline_foreign_key(fk: &ForeignKeyDef, dialect: Dialect) -> Result<String> {
             dialect,
         ));
     }
-    let mut out = String::new();
     if dialect == Dialect::Postgres {
-        let _ = write!(out, "CONSTRAINT {} ", quote(&fk.name));
+        return Ok(format!(
+            "CONSTRAINT {} {}",
+            quote(&fk.name),
+            fk_core(fk, &quote_table(&fk.ref_table))
+        ));
     }
-    let _ = write!(
-        out,
-        "FOREIGN KEY ({}) REFERENCES {} ({})",
-        quote_list(&fk.columns),
-        quote_table(&fk.ref_table),
-        quote_list(&fk.ref_columns)
-    );
-    if let Some(action) = fk.on_delete {
-        let _ = write!(out, " ON DELETE {}", fk_action_sql(action));
-    }
-    if let Some(action) = fk.on_update {
-        let _ = write!(out, " ON UPDATE {}", fk_action_sql(action));
-    }
-    Ok(out)
+    let table = fk
+        .ref_table
+        .split_once('.')
+        .map_or(fk.ref_table.as_str(), |(_, table)| table);
+    Ok(fk_core(fk, &quote(table)))
 }
 
 /// `CREATE TABLE`, under `as_name` (the rebuild's `<table>__new`) when given.
@@ -513,18 +538,7 @@ fn drop_index(index: &IndexDef, dialect: Dialect) -> String {
 
 /// `FOREIGN KEY (…) REFERENCES … [ON …] [DEFERRABLE INITIALLY …] [NOT VALID]`.
 fn foreign_key_clause(fk: &ForeignKeyDef, dialect: Dialect) -> String {
-    let mut sql = format!(
-        "FOREIGN KEY ({}) REFERENCES {} ({})",
-        quote_list(&fk.columns),
-        quote_table(&fk.ref_table),
-        quote_list(&fk.ref_columns)
-    );
-    if let Some(action) = fk.on_delete {
-        let _ = write!(sql, " ON DELETE {}", fk_action_sql(action));
-    }
-    if let Some(action) = fk.on_update {
-        let _ = write!(sql, " ON UPDATE {}", fk_action_sql(action));
-    }
+    let mut sql = fk_core(fk, &quote_table(&fk.ref_table));
     if fk.deferrable {
         sql.push_str(if fk.immediate {
             " DEFERRABLE INITIALLY IMMEDIATE"
@@ -857,11 +871,10 @@ mod tests {
         }
     }
 
-    /// Every op that reaches a sea-query schema builder (`PANIC_AUDIT.md`, U4), on
-    /// both dialects: one alter option per `ALTER TABLE`, unaliased table refs,
-    /// `Custom` column types, foreign keys only inside `CREATE TABLE`.
+    /// Every op that used to reach a sea-query schema builder (`PANIC_AUDIT.md`, U4), on
+    /// both dialects, compared with legacy by the dual check.
     #[test]
-    fn sea_query_ddl_paths_render_on_both_dialects() {
+    fn ddl_ops_render_on_both_dialects() {
         let index = IndexDef {
             name: "tags_tag".to_owned(),
             table: "tags".to_owned(),
@@ -954,5 +967,128 @@ mod tests {
         );
         assert!(sqlite.contains(r#"CONSTRAINT "posts_ck" CHECK (user_id > 0)"#));
         assert!(pg.contains(r#"CONSTRAINT "posts_ck" CHECK (user_id > 0)"#));
+    }
+
+    fn show(op: &DdlOp, dialect: Dialect) -> String {
+        render(op, dialect).unwrap_or_default().join(" ; ")
+    }
+
+    fn col(name: &str) -> ColumnDef {
+        ColumnDef::new(name, ColType::Text)
+    }
+
+    fn table_def(name: &str, columns: Vec<ColumnDef>) -> TableDef {
+        TableDef {
+            name: name.to_owned(),
+            columns,
+            primary_key: Vec::new(),
+            foreign_keys: Vec::new(),
+            checks: Vec::new(),
+        }
+    }
+
+    /// The same text on both dialects; also pins the strings after `legacy/` is gone.
+    fn pin(op: &DdlOp, expected: &str) {
+        for dialect in [Dialect::Sqlite, Dialect::Postgres] {
+            assert_eq!(show(op, dialect), expected, "{dialect:?}");
+        }
+    }
+
+    #[test]
+    fn quotes_defaults_and_generated_columns_are_pinned() {
+        use crate::ast::ddl::DefaultDef;
+        let mut weird = col("we\"ird");
+        weird.default = Some(DefaultDef::Sql("lower('X')".to_owned()));
+        let mut full = col("full");
+        full.null = true;
+        full.generated = Some("a || b".to_owned());
+        let mut quoted = col("n");
+        quoted.default = Some(DefaultDef::Value(crate::types::Bind::Text(
+            "it's".to_owned(),
+        )));
+        pin(
+            &DdlOp::CreateTable {
+                def: table_def("sch.t", vec![weird, full, quoted]),
+                indexes: Vec::new(),
+            },
+            r#"CREATE TABLE "sch"."t" ( "we""ird" text NOT NULL DEFAULT (lower('X')), "full" text NULL GENERATED ALWAYS AS (a || b) STORED, "n" text NOT NULL DEFAULT 'it''s' )"#,
+        );
+    }
+
+    /// Ruling (D142.S6): a table name splits on the FIRST dot only (`a.b.c` is
+    /// `"a"."b.c"`); `RENAME TABLE` (Q9) quotes each whole name as one identifier.
+    #[test]
+    fn dotted_table_names_split_on_the_first_dot() {
+        let t = || "a.b.c".to_owned();
+        pin(
+            &DdlOp::CreateTable {
+                def: table_def("a.b.c", vec![col("x")]),
+                indexes: Vec::new(),
+            },
+            r#"CREATE TABLE "a"."b.c" ( "x" text NOT NULL )"#,
+        );
+        pin(&DdlOp::DropTable { name: t() }, r#"DROP TABLE "a"."b.c""#);
+        pin(
+            &DdlOp::RenameTable {
+                from: t(),
+                to: "s.u".to_owned(),
+            },
+            r#"ALTER TABLE "a.b.c" RENAME TO "s.u""#,
+        );
+        pin(
+            &DdlOp::AddColumn {
+                table: t(),
+                column: col("x"),
+            },
+            r#"ALTER TABLE "a"."b.c" ADD COLUMN "x" text NOT NULL"#,
+        );
+        pin(
+            &DdlOp::RemoveColumn {
+                table: t(),
+                name: "x\"y".to_owned(),
+            },
+            r#"ALTER TABLE "a"."b.c" DROP COLUMN "x""y""#,
+        );
+        pin(
+            &DdlOp::RenameColumn {
+                table: t(),
+                from: "x".to_owned(),
+                to: "y".to_owned(),
+            },
+            r#"ALTER TABLE "a"."b.c" RENAME COLUMN "x" TO "y""#,
+        );
+    }
+
+    /// Q9: the rebuild's `DROP`/`RENAME` quote `schema.t` as one identifier.
+    #[test]
+    fn rebuild_quotes_the_table_as_one_identifier() {
+        let op = DdlOp::Rebuild {
+            def: table_def("s.t", vec![col("x")]),
+            indexes: Vec::new(),
+            copy: vec!["x".to_owned()],
+        };
+        pin(
+            &op,
+            r#"CREATE TABLE "s"."t__new" ( "x" text NOT NULL ) ; INSERT INTO "s.t__new" ("x") SELECT "x" FROM "s.t" ; DROP TABLE "s.t" ; ALTER TABLE "s.t__new" RENAME TO "s.t""#,
+        );
+    }
+
+    /// A schema-qualified `ref_table` keeps its schema on PostgreSQL; SQLite writes the
+    /// table part only.
+    #[test]
+    fn inline_foreign_key_schema_qualified_target() {
+        let mut f = fk("fk1");
+        f.ref_table = "s.r".to_owned();
+        let mut t = posts("x");
+        t.foreign_keys = vec![f];
+        let op = DdlOp::CreateTable {
+            def: t,
+            indexes: Vec::new(),
+        };
+        assert!(show(&op, Dialect::Sqlite)
+            .contains(r#"FOREIGN KEY ("user_id") REFERENCES "r" ("id") ON DELETE CASCADE"#));
+        assert!(show(&op, Dialect::Postgres).contains(
+            r#"CONSTRAINT "fk1" FOREIGN KEY ("user_id") REFERENCES "s"."r" ("id") ON DELETE CASCADE"#
+        ));
     }
 }

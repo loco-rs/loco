@@ -12,8 +12,6 @@ default-run = "orm_saas-cli"
 
 [dependencies]
 loco-rs = { path = "../..", default-features = false, features = ["orm", "auth", "cli", "worker", "mailer", "db-sqlite", "db-postgres", "cache_inmem", "generators"] }
-# Direct dependency: `#[model]`, `migrations!` emit `::loco_orm::..` paths (friction B1).
-loco-orm = { path = "../../loco-orm", default-features = false, features = ["sqlite", "postgres"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1" }
 tokio = { version = "1.45", default-features = false, features = ["rt-multi-thread"] }
@@ -23,7 +21,6 @@ tracing = { version = "0.1" }
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 regex = { version = "1.11" }
 chrono = { version = "0.4", features = ["serde"] }
-uuid = { version = "1.6", features = ["v4", "serde"] }
 include_dir = { version = "0.7" }
 ts-rs = { version = "12", features = ["chrono-impl", "serde-compat"] }
 serde_yaml = { package = "serde_yaml_ng", version = "0.10" }

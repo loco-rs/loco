@@ -1,0 +1,20 @@
+error[E0277]: column `user::name` is `String`; it cannot be compared with `Option<String>`
+ --> tests/ui/b7w_set_null_on_not_null.rs:6:13
+  |
+6 |       let _ = User::upsert(User::new().email("a@x.test").name("a"))
+  |  _____________^
+7 | |         .on_conflict(User::email)
+8 | |         .set(User::name, None::<String>)
+  | |________________________________________^ expected `String` or an expression of that type
+  |
+  = help: the trait `loco_orm::expr::Operand<user::name, String>` is not implemented for `Option<String>`
+  = help: the following other types implement trait `loco_orm::expr::Operand<X, T>`:
+            `&String` implements `loco_orm::expr::Operand<X, String>`
+            `&[&str]` implements `loco_orm::expr::Operand<X, Vec<String>>`
+            `&[T]` implements `loco_orm::expr::Operand<X, Vec<T>>`
+            `&[u8]` implements `loco_orm::expr::Operand<X, Vec<u8>>`
+            `&loco_orm::Id<M, K>` implements `loco_orm::expr::Operand<X, loco_orm::Id<M, K>>`
+            `&str` implements `loco_orm::expr::Operand<X, String>`
+            `Expr<S, T, N>` implements `loco_orm::expr::Operand<X, T>`
+            `String` implements `loco_orm::expr::Operand<X, String>`
+          and $N others

@@ -129,7 +129,7 @@ async fn published_page_filters_and_edges() {
     let none = Post::published_page(&Listing::default(), 1, 10, db)
         .await
         .unwrap();
-    assert_eq!((none.items.len(), none.total, none.total_pages), (0, 0, 0));
+    assert_eq!((none.items.len(), none.total_items, none.total_pages), (0, 0, 0));
 
     for i in 0..5 {
         published(
@@ -146,7 +146,7 @@ async fn published_page_filters_and_edges() {
         .await
         .unwrap();
     assert_eq!(
-        (first.items.len(), first.total, first.total_pages),
+        (first.items.len(), first.total_items, first.total_pages),
         (2, 5, 3)
     );
     assert_eq!(first.items[0].title, "Post 4");
@@ -159,16 +159,18 @@ async fn published_page_filters_and_edges() {
         .await
         .unwrap();
     assert_eq!(past.items.len(), 0);
-    // Page 0 is a validation error from the ORM, not an empty page.
-    let zero = Post::published_page(&Listing::default(), 0, 2, db).await;
-    assert!(matches!(zero, Err(orm::Error::Validation(_))), "{zero:?}");
+    // Page 0 is page 1 (kaminari), not an error.
+    let zero = Post::published_page(&Listing::default(), 0, 2, db)
+        .await
+        .unwrap();
+    assert_eq!((zero.page, zero.items.len()), (1, 2));
 
     let even = Listing {
         tag: Some("even".into()),
         author: None,
     };
     let page = Post::published_page(&even, 1, 10, db).await.unwrap();
-    assert_eq!(page.total, 3);
+    assert_eq!(page.total_items, 3);
     let nobody = Listing {
         tag: None,
         author: Some(ada.id.into_inner() + 100),
@@ -177,7 +179,7 @@ async fn published_page_filters_and_edges() {
         Post::published_page(&nobody, 1, 10, db)
             .await
             .unwrap()
-            .total,
+            .total_items,
         0
     );
 }
@@ -196,7 +198,7 @@ async fn deleting_a_post_deletes_its_comments_and_join_rows() {
     post.delete(db).await.unwrap();
     assert_eq!(Comment::query().count(db).await.unwrap(), 0);
     assert_eq!(Post::query().count(db).await.unwrap(), 0);
-    let joins = loco_orm::raw::query::<(i64,)>("SELECT COUNT(*) FROM posts_tags")
+    let joins = loco_rs::orm::raw::query::<(i64,)>("SELECT COUNT(*) FROM posts_tags")
         .one(db)
         .await
         .unwrap();

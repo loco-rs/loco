@@ -89,7 +89,7 @@ pub struct CoolTopic {
 
 /// `TopicWithAfterCreate` (`validates_uniqueness_of :title`; `after_create` saves again,
 /// naming the author after the title).
-#[model(table = "topics", hooks)]
+#[model(table = "topics", callbacks)]
 pub struct UniqAfterCreateTopic {
     pub id: Id<UniqAfterCreateTopic>,
     #[validate(unique)]
@@ -97,7 +97,7 @@ pub struct UniqAfterCreateTopic {
     pub author_name: Option<String>,
 }
 
-impl Hooks for UniqAfterCreateTopic {
+impl Callbacks for UniqAfterCreateTopic {
     fn before_create(new: &mut Draft<'_, Self>) -> Result<()> {
         // Rails' `after_create` saves the author named after the title; the row is
         // written once here, so the stored value is the same.

@@ -115,7 +115,7 @@ async fn relation__load_async__test_load_async_from_transaction() {
     // The block reads the handle before it rolls back: Rails runs the query on the open
     // transaction as soon as it is scheduled, here it runs on first read.
     let (scheduled, loaded, posts) = tx
-        .transaction(async |sp| {
+        .transaction::<_, _, loco_orm::Error>(async |sp| {
             by_author().change().title("In Transaction").update_all(sp).await?;
             let posts = by_author().load_async(sp);
             let scheduled = posts.is_scheduled();
@@ -274,7 +274,7 @@ async fn relation__load_async__test_load_async_from_transaction_2() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (scheduled, loaded, posts) = tx
-        .transaction(async |sp| {
+        .transaction::<_, _, loco_orm::Error>(async |sp| {
             by_author().change().title("In Transaction").update_all(sp).await?;
             let posts = by_author().load_now(sp).await?;
             let scheduled = posts.is_scheduled();
@@ -388,7 +388,7 @@ async fn relation__load_async__test_load_async_from_transaction_3() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (scheduled, loaded, posts) = tx
-        .transaction(async |sp| {
+        .transaction::<_, _, loco_orm::Error>(async |sp| {
             by_author().change().title("In Transaction").update_all(sp).await?;
             let posts = by_author().load_async(sp);
             let scheduled = posts.is_scheduled();

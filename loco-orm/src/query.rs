@@ -21,7 +21,7 @@ use std::marker::PhantomData;
 
 use crate::ast::{BinOp, JoinAst, Node, OrderAst, SelectAst};
 use crate::driver::Row;
-use crate::error::{Error, Result, ValidationErrors};
+use crate::error::{Error, Result};
 use crate::exec::{Executor, Suits};
 use crate::expr::{ByExpr, Cond, IntoCond, IntoExpr, IntoOrder};
 use crate::load::{LoadSet, Preload, Relation};
@@ -245,11 +245,24 @@ pub struct Page<T> {
     /// The page number, starting at 1.
     pub page: u64,
     /// Rows per page.
-    pub per_page: u64,
+    pub page_size: u64,
     /// Rows matching the query in total.
-    pub total: i64,
+    pub total_items: u64,
     /// Pages in total.
     pub total_pages: u64,
+}
+
+impl<T> Page<T> {
+    /// The same page with each item converted (the DTO of a model page).
+    pub fn map<U>(self, f: impl FnMut(T) -> U) -> Page<U> {
+        Page {
+            items: self.items.into_iter().map(f).collect(),
+            page: self.page,
+            page_size: self.page_size,
+            total_items: self.total_items,
+            total_pages: self.total_pages,
+        }
+    }
 }
 
 impl<M: Model> Query<M, M, ()> {
@@ -452,7 +465,6 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// `INNER JOIN` the target of a relation; its columns join the scope.
-    // TODO(spec §4.4): `join_as` and aliases; a table can be joined once.
     pub fn join<R, I>(mut self, _relation: R) -> Query<M, S::Plus<R::Target>, L>
     where
         R: Relation,
@@ -694,45 +706,102 @@ impl<M: Model, S, L> Query<M, S, L> {
         exists_rows::<E>(self.ast, false, db).await
     }
 
-    /// One page of rows and the total (two statements). Pages start at 1.
+    /// One page of rows and the total (two statements). Pages start at 1: page 0 is
+    /// page 1 and a page size of 0 is 1 (kaminari), never an error.
     pub async fn paginate<E: Executor>(
         mut self,
         page: u64,
-        per_page: u64,
+        page_size: u64,
         db: &E,
     ) -> Result<Page<L::Output>>
     where
         L: LoadSet<M>,
     {
-        if page == 0 {
-            return Err(Error::Validation(ValidationErrors::for_base(
-                "page",
-                "must be at least 1",
-            )));
-        }
-        if per_page == 0 {
-            return Err(Error::Validation(ValidationErrors::for_base(
-                "per_page",
-                "must be at least 1",
-            )));
-        }
+        let page = page.max(1);
+        let page_size = page_size.max(1);
         // The page owns limit and offset; the total is of the query without them.
         let mut whole = self.ast.clone();
         whole.limit = None;
         whole.offset = None;
-        let total = count_rows::<E>(whole, db).await?;
+        let total_items = u64::try_from(count_rows::<E>(whole, db).await?).unwrap_or(0);
         default_order::<M>(&mut self.ast);
-        self.ast.limit = Some(per_page);
-        self.ast.offset = Some((page - 1).saturating_mul(per_page));
+        self.ast.limit = Some(page_size);
+        self.ast.offset = Some((page - 1).saturating_mul(page_size));
         let items = self.all(db).await?;
-        let total_pages = u64::try_from(total).unwrap_or(0).div_ceil(per_page);
         Ok(Page {
             items,
             page,
-            per_page,
-            total,
-            total_pages,
+            page_size,
+            total_items,
+            total_pages: total_items.div_ceil(page_size),
         })
+    }
+
+    /// `SUM(expr)` over the matching rows (Rails `sum(:col)`); `None` over no rows.
+    pub async fn sum<X, I, E>(
+        self,
+        expr: X,
+        db: &E,
+    ) -> Result<Option<<X::Type as crate::expr::Summable>::Sum>>
+    where
+        X: IntoExpr,
+        X::Type: crate::expr::Summable,
+        X::Scope: Within<S, I>,
+        E: Executor,
+    {
+        self.aggregate(crate::expr::sum(expr), db).await
+    }
+
+    /// `MIN(expr)` over the matching rows (Rails `minimum(:col)`); `None` over no rows.
+    pub async fn minimum<X, I, E>(self, expr: X, db: &E) -> Result<Option<X::Type>>
+    where
+        X: IntoExpr,
+        X::Scope: Within<S, I>,
+        E: Executor,
+    {
+        self.aggregate(crate::expr::min(expr), db).await
+    }
+
+    /// `MAX(expr)` over the matching rows (Rails `maximum(:col)`); `None` over no rows.
+    pub async fn maximum<X, I, E>(self, expr: X, db: &E) -> Result<Option<X::Type>>
+    where
+        X: IntoExpr,
+        X::Scope: Within<S, I>,
+        E: Executor,
+    {
+        self.aggregate(crate::expr::max(expr), db).await
+    }
+
+    /// `AVG(expr)` over the matching rows as a double (Rails `average(:col)`); `None`
+    /// over no rows.
+    pub async fn average<X, I, E>(self, expr: X, db: &E) -> Result<Option<f64>>
+    where
+        X: IntoExpr,
+        X::Type: crate::expr::Summable,
+        X::Scope: Within<S, I>,
+        E: Executor,
+    {
+        self.aggregate(crate::expr::avg(expr), db).await
+    }
+
+    /// One aggregate over the whole query: the order goes (a grouped database rejects it).
+    async fn aggregate<Sc, T, I, E>(
+        mut self,
+        agg: crate::expr::Expr<crate::scope::Agg<Sc>, T, crate::types::Nullable>,
+        db: &E,
+    ) -> Result<Option<T>>
+    where
+        Sc: Within<S, I>,
+        T: SqlType,
+        E: Executor,
+    {
+        // One aggregate over the matching rows: a limit, offset or order would change
+        // which rows (or break the statement on a grouped database).
+        self.ast.order.clear();
+        self.ast.limit = None;
+        self.ast.offset = None;
+        let row = self.select((agg,)).first(db).await?;
+        Ok(row.and_then(|(value,)| value))
     }
 }
 
@@ -789,10 +858,10 @@ impl<M: Keyed, S, L> Query<M, S, L> {
             }
             let mut ast = base.clone();
             if let Some(last) = &after {
-                ast.and_filter(Node::column(M::TABLE, M::KEY_COLUMN).binary(
-                    BinOp::Gt,
-                    Node::Bind(last.to_bind()),
-                ));
+                ast.and_filter(
+                    Node::column(M::TABLE, M::KEY_COLUMN)
+                        .binary(BinOp::Gt, Node::Bind(last.to_bind())),
+                );
             }
             ast.order.push(OrderAst {
                 expr: Node::column(M::TABLE, M::KEY_COLUMN),
@@ -905,10 +974,9 @@ pub(crate) fn related_query_of<R: Relation>(owner: &R::Source, key: &R::Key) -> 
         query.ast.pending = None;
     }
     crate::load::apply_owner_shape(&mut query.ast, &R::hops());
-    query
-        .ast
-        .reports
-        .extend(crate::load::uses_of_type::<R>(crate::ast::UseContext::Method(crate::ast::MethodKind::Read)));
+    query.ast.reports.extend(crate::load::uses_of_type::<R>(
+        crate::ast::UseContext::Method(crate::ast::MethodKind::Read),
+    ));
     R::owner_scope(query, owner)
 }
 
@@ -970,6 +1038,7 @@ macro_rules! projection_tuple {
     };
 }
 
+projection_tuple!((P1, I1));
 projection_tuple!((P1, I1), (P2, I2));
 projection_tuple!((P1, I1), (P2, I2), (P3, I3));
 projection_tuple!((P1, I1), (P2, I2), (P3, I3), (P4, I4));
@@ -1267,5 +1336,117 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
             Some(found) => Ok((found, false)),
             None => self.create(new, db).await.map(|made| (made, true)),
         }
+    }
+
+    /// The first row matching `condition`, else a row created from `new` (the scope of
+    /// the query and `condition`'s equalities fill the rest); `true` when created
+    /// (Rails `find_or_create_by`).
+    pub async fn find_or_create_by<E, N, C, I>(
+        self,
+        condition: C,
+        new: N,
+        db: &E,
+    ) -> Result<(M, bool)>
+    where
+        E: Writes<M>,
+        C: IntoCond<S, I>,
+        N: PartialRow<M>,
+    {
+        self.filter(condition).first_or_create(new, db).await
+    }
+
+    /// Rails `create_or_find_by`: insert first, and when the row exists (a unique index or
+    /// a `unique` validation says so) read the row matching `condition`. Race-safe where
+    /// [`Query::find_or_create_by`] is not. The insert runs in a savepoint when the
+    /// executor is a transaction, so the failed insert leaves it usable.
+    pub async fn create_or_find_by<E, N, C, I>(
+        self,
+        condition: C,
+        new: N,
+        db: &E,
+    ) -> Result<(M, bool)>
+    where
+        E: Writes<M>,
+        for<'s> crate::exec::Savepoint<'s>: Suits<M::Write>,
+        C: IntoCond<S, I>,
+        N: PartialRow<M>,
+    {
+        let scope = self.filter(condition);
+        // The insert runs in a savepoint of an open transaction (a refused insert would
+        // otherwise abort a PostgreSQL transaction); the guard reports its events and
+        // rolls back on drop or cancellation.
+        let outcome = match db.__savepoint().await? {
+            Some(savepoint) => {
+                let outcome = scope.clone().create(new, &savepoint).await;
+                if outcome.is_ok() {
+                    savepoint.commit().await?;
+                } else {
+                    // The insert's own error is the one to report.
+                    let _ = savepoint.rollback().await;
+                }
+                outcome
+            }
+            None => scope.clone().create(new, db).await,
+        };
+        match outcome {
+            Ok(made) => Ok((made, true)),
+            Err(error) if error.is_unique_violation() || taken(&error) => {
+                match scope.first(db).await? {
+                    Some(found) => Ok((found, false)),
+                    None => Err(error),
+                }
+            }
+            Err(error) => Err(error),
+        }
+    }
+}
+
+/// Whether a validation error is a failed `unique` rule.
+fn taken(error: &Error) -> bool {
+    error.validation().is_some_and(|errors| {
+        errors
+            .details()
+            .any(|(_, kind, _)| *kind == crate::error::ErrorKind::Taken)
+    })
+}
+
+/// An executor that may run a write of `M`: the pool (which opens a transaction when
+/// `M`'s write needs one), a connection, a transaction or a savepoint, as `M` requires.
+/// The bound a generic helper that creates, updates or deletes `M` writes.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` cannot run a write of `{M}`",
+    label = "writes need the primary: `Db`, `Connection`, `Transaction` or `Savepoint`",
+    note = "a model whose write sends several statements also needs a transaction or savepoint"
+)]
+pub trait Writes<M: Model>: Executor + Suits<<M as Model>::Write> {}
+impl<M: Model, E: Executor + Suits<<M as Model>::Write>> Writes<M> for E {}
+
+impl crate::exec::Db {
+    /// After inserting rows with explicit keys: PostgreSQL `setval` of `M`'s key sequence
+    /// to `MAX(key)` so the next default insert does not collide; SQLite does nothing
+    /// (it numbers from `MAX(rowid)`).
+    ///
+    /// # Errors
+    ///
+    /// When the statement fails.
+    pub async fn reset_key_sequence<M: Keyed>(&self) -> Result<()>
+    where
+        M::Key: crate::expr::KeyType<Raw = i64>,
+    {
+        if self.dialect() != crate::error::Dialect::Postgres {
+            return Ok(());
+        }
+        let table = crate::render::ddl::quote_table(M::TABLE);
+        let column = crate::render::ddl::quote(M::KEY_COLUMN);
+        let sql = format!(
+            "SELECT setval(pg_get_serial_sequence($1, $2), COALESCE(MAX({column}), 1), \
+             MAX({column}) IS NOT NULL) FROM {table}"
+        );
+        crate::raw::query::<(Option<i64>,)>(&sql)
+            .bind(table.clone())
+            .bind(M::KEY_COLUMN.to_string())
+            .first(self)
+            .await?;
+        Ok(())
     }
 }

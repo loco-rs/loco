@@ -16,7 +16,7 @@ use crate::ast::{BinOp, DeleteAst, Func, InsertAst, Node, SelectAst, UpdateAst};
 use dirty::{AttributeChange, ColumnRef, Saved};
 use crate::error::Dialect;
 use crate::error::{Error, Result};
-use crate::exec::{Deferred, Executor, InTransaction, Suits};
+use crate::exec::{Deferred, Executor, MultiStatement, Suits};
 use crate::expr::{AssignExpr, Operand};
 use crate::model::{key_filter, Column, Draft, Keyed, Model, Morph, Op, Writable};
 use crate::scope::Within;
@@ -239,6 +239,52 @@ pub(crate) fn equalities<M: Model>(filter: Node) -> Vec<(&'static str, Bind)> {
     out
 }
 
+/// Execute the statements of a bulk write; more than one on a pool run in a transaction of
+/// its own (D87, D157).
+pub(crate) async fn run_asts<E: Executor>(asts: Vec<InsertAst>, db: &E) -> Result<u64> {
+    async fn go<X: Executor>(asts: &[InsertAst], db: &X) -> Result<u64> {
+        let dialect = db.dialect();
+        let mut n = 0;
+        for ast in asts {
+            n += db.__execute(crate::render::insert(ast, dialect)?).await?;
+        }
+        Ok(n)
+    }
+    match db.__bulk_pool() {
+        Some(pool) if asts.len() > 1 => pool.transaction(async |tx| go(&asts, tx).await).await,
+        _ => go(&asts, db).await,
+    }
+}
+
+/// Fetch the rows of a bulk write, as [`run_asts`] does for counts.
+pub(crate) async fn fetch_asts<E, T>(
+    asts: Vec<InsertAst>,
+    db: &E,
+    decode: impl Fn(&crate::driver::Row) -> Result<T> + Copy,
+) -> Result<Vec<T>>
+where
+    E: Executor,
+{
+    async fn go<X: Executor, T>(
+        asts: &[InsertAst],
+        db: &X,
+        decode: impl Fn(&crate::driver::Row) -> Result<T>,
+    ) -> Result<Vec<T>> {
+        let dialect = db.dialect();
+        let mut out = Vec::with_capacity(asts.iter().map(|ast| ast.rows.len()).sum());
+        for ast in asts {
+            for row in db.__fetch(crate::render::insert(ast, dialect)?).await? {
+                out.push(decode(&row)?);
+            }
+        }
+        Ok(out)
+    }
+    match db.__bulk_pool() {
+        Some(pool) if asts.len() > 1 => pool.transaction(async |tx| go(&asts, tx, decode).await).await,
+        _ => go(&asts, db, decode).await,
+    }
+}
+
 /// The pool to open a transaction on: a multi-statement write on a pool (D87). A write
 /// of one statement is atomic already.
 fn pool_of<M: Model, E: Executor>(db: &E) -> Option<&crate::exec::Db> {
@@ -444,6 +490,9 @@ pub(crate) fn check_rows<M: Model>(rows: &mut [Vec<(&'static str, Bind)>]) -> Re
         if !skip {
             check_rules::<M>(&Draft::creating(row).in_contexts(contexts))?;
         }
+        if M::GENERATED {
+            M::__check_generated(&Draft::creating(row))?;
+        }
     }
     Ok(())
 }
@@ -461,6 +510,9 @@ where
         validation_phase::<M, E>(&mut Draft::creating(&mut given).in_contexts(contexts), db).await?;
     }
     let pending = begin_write::<M>(&mut given, Op::Create)?;
+    if M::GENERATED {
+        M::__check_generated(&Draft::creating(&mut given))?;
+    }
     let (columns, binds) = stored_row::<M>(given, db.now());
     let ast = InsertAst {
         table: M::TABLE,
@@ -850,6 +902,9 @@ where
     if !skip {
         check_rules::<M>(&Draft::creating(&mut given).in_contexts(contexts))?;
     }
+    if M::GENERATED {
+        M::__check_generated(&Draft::creating(&mut given))?;
+    }
     let (columns, binds) = stored_row::<M>(given, db.now());
     let ast = InsertAst {
         table: M::TABLE,
@@ -905,6 +960,21 @@ pub trait NewRow<M: Model> {
     /// The columns the shape sets, in call order.
     #[doc(hidden)]
     fn __values(self) -> Vec<(&'static str, Bind)>;
+}
+
+/// A whole record is a row to insert: every column as the record holds it, its key and
+/// timestamps included (fixtures, seeds, copies). No `generate` filling, no STI default and
+/// no validation: the record already has its values (D157).
+impl<M: Model> NewRow<M> for M {
+    fn __values(self) -> Vec<(&'static str, Bind)> {
+        let mut values: Vec<_> = M::COLUMNS
+            .iter()
+            .map(|c| c.name)
+            .zip(self.__binds())
+            .collect();
+        values.push((SKIP_VALIDATION, Bind::Bool(true)));
+        values
+    }
 }
 
 /// The most binds one statement may carry (SPEC §13).
@@ -1016,38 +1086,33 @@ impl<M: Writable> InsertMany<M> {
 
     /// Insert the rows and return how many were inserted. No rows, no statement.
     ///
+    /// On a pool, a run of more than one statement (rows beyond the bind limit) opens a
+    /// transaction of its own and is all or nothing; inside a transaction it joins it.
+    ///
     /// # Errors
-    /// Any database error; the surrounding transaction decides what is kept.
+    /// Any database error.
     pub async fn run<E>(self, db: &E) -> Result<u64>
     where
-        E: InTransaction + Suits<M::Write>,
+        E: Executor + Suits<MultiStatement>,
     {
         let dialect = db.dialect();
-        let mut inserted = 0;
-        for ast in self.statements(db.now(), bind_limit(dialect), &[])? {
-            inserted += db.__execute(crate::render::insert(&ast, dialect)?).await?;
-        }
-        Ok(inserted)
+        let asts = self.statements(db.now(), bind_limit(dialect), &[])?;
+        run_asts(asts, db).await
     }
 
     /// Insert the rows and return them as the database stored them, in input order
     /// (rows skipped by `on_conflict_ignore` are absent).
     ///
     /// # Errors
-    /// Any database error; the surrounding transaction decides what is kept.
+    /// Any database error; a chunked run on a pool is all or nothing.
     pub async fn returning<E>(self, db: &E) -> Result<Vec<M>>
     where
-        E: InTransaction + Suits<M::Write>,
+        E: Executor + Suits<MultiStatement>,
     {
         let dialect = db.dialect();
-        let mut stored = Vec::with_capacity(self.rows.len());
         let columns = column_names::<M>();
-        for ast in self.statements(db.now(), bind_limit(dialect), &columns)? {
-            for row in db.__fetch(crate::render::insert(&ast, dialect)?).await? {
-                stored.push(M::__from_row(&row, 0)?);
-            }
-        }
-        Ok(stored)
+        let asts = self.statements(db.now(), bind_limit(dialect), &columns)?;
+        fetch_asts(asts, db, |row| M::__from_row(row, 0)).await
     }
 }
 
@@ -1057,22 +1122,18 @@ impl<M: Writable + Keyed> InsertMany<M> {
     /// (Rails `insert_all` answers the primary key by default).
     ///
     /// # Errors
-    /// Any database error; the surrounding transaction decides what is kept.
+    /// Any database error; a chunked run on a pool is all or nothing.
     pub async fn returning_keys<E>(self, db: &E) -> Result<Vec<M::Key>>
     where
-        E: InTransaction + Suits<M::Write>,
+        E: Executor + Suits<MultiStatement>,
     {
         let dialect = db.dialect();
-        let mut keys = Vec::with_capacity(self.rows.len());
-        for ast in self.statements(db.now(), bind_limit(dialect), &[M::KEY_COLUMN])? {
-            for row in db.__fetch(crate::render::insert(&ast, dialect)?).await? {
-                match <M::Key as SqlType>::decode(&row, 0)? {
-                    Some(key) => keys.push(key),
-                    None => return Err(Error::NotFound { model: M::NAME }),
-                }
-            }
-        }
-        Ok(keys)
+        let asts = self.statements(db.now(), bind_limit(dialect), &[M::KEY_COLUMN])?;
+        fetch_asts(asts, db, |row| match <M::Key as SqlType>::decode(row, 0)? {
+            Some(key) => Ok(key),
+            None => Err(Error::NotFound { model: M::NAME }),
+        })
+        .await
     }
 }
 

@@ -16,7 +16,7 @@ use loco_orm::error::ErrorKind;
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-fn is_slug(value: &String) -> bool {
+fn is_slug(value: &str) -> bool {
     !value.is_empty() && value.chars().all(|c| c.is_ascii_lowercase() || c == '-')
 }
 

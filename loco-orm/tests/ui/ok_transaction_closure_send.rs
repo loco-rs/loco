@@ -1,5 +1,5 @@
 // Must compile: the async-closure form of `Db::transaction` (SPEC §7.2) gives a `Send`
-// future. If this case fails, PE falls back to `Db::transaction_boxed` (PLAN §2).
+// future.
 
 include!("support/models.rs");
 

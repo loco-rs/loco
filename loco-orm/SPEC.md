@@ -135,7 +135,8 @@ reports drift instead.
 | `#[model(key = (resource_id, slot_start))]` | composite primary key, 2–4 fields | the field named `id`, or the `#[key]` field |
 | `#[model(key = none)]` | table without a primary key: implements `Model` and `Writable`, not `Keyed`; a field named `id` is a plain column; `has_many` / `has_one` are refused | |
 | `#[model(view)]` | read-only view: implements `Model`, and `Keyed` only when a field is marked `#[key]` (a view never assumes `id`, as Rails' views); never `Writable`, so `new`, `insert_many`, setters, `change`, `update_all`, `delete_all` and `delete` do not compile | |
-| `#[model(hooks)]` | the application provides `impl Hooks for M` (§6.9) | generated empty impl |
+| `#[model(callbacks)]` | the application provides `impl Callbacks for M` (§6.9); the old spelling `hooks` is a compile error naming `callbacks` (D158) | generated empty impl |
+| `#[model(crate = loco_rs::orm)]` | the path the generated code uses for the ORM; also `#[db_enum(crate = ..)]`, `#[sti_enum(crate = ..)]` and `migrations!(crate = ..; m1, m2)` (D158) | `::loco_orm` |
 | `#[model(validate = path::to::fn)]` | model-level validation `fn(&Validator<M>) -> ()` (§6.8) | none |
 | `#[belongs_to(..)]`, `#[has_one(..)]`, `#[has_many(..)]` | relations, §5.1; must follow `#[model]` | |
 
@@ -145,6 +146,8 @@ reports drift instead.
 |---|---|
 | `#[column(name = "type")]` | exact column name (always quoted); use when the name is a Rust keyword, differs in case, or collides with a verb (§2.6) |
 | `#[column(default)]` | the database has a default; the field is optional in `M::new()` and read back after insert |
+| `#[column(generate = path)]` | `path: fn() -> T` fills the column on create (and `insert_many`, `upsert`) when the caller left it unset, before validation; a value the caller sets wins; the field is optional in `M::new()` (D158) |
+| `#[column(generate)]` | no default: a `before_validation` / `before_create` callback fills it with `Draft::set`; still unset at the INSERT is `Error::Validation` (`ErrorKind::Blank`) and no statement runs (D158) |
 | `#[column(char(8))]` | fixed-width `char(n)`; read policy §9.3 |
 | `#[column(max_len = 255)]` | declared `varchar` limit; checked before the statement is sent → `Error::ValueTooLong` |
 | `#[column(decimal(12, 2))]` | precision and scale of a `Decimal` field; checked before send → `Error::ValueOutOfRange`; required on every `Decimal` field |
@@ -282,7 +285,7 @@ pub trait Model: Sized + Clone + Send + Sync + Unpin + 'static {
     fn last<E: Executor>(db: &E) -> impl Future<Output = Result<Option<Self>>> + Send;
     fn one<E: Executor>(db: &E) -> impl Future<Output = Result<Self>> + Send;
     fn exists<E: Executor>(db: &E) -> impl Future<Output = Result<bool>> + Send;
-    fn paginate<E: Executor>(page: u64, per_page: u64, db: &E) -> impl Future<Output = Result<Page<Self>>> + Send;
+    fn paginate<E: Executor>(page: u64, page_size: u64, db: &E) -> impl Future<Output = Result<Page<Self>>> + Send;
     fn record() -> Whole<Self>;                   // "the whole row" in a projection (§4.6); `Whole`, not the `Record` trait (D68.2)
 }
 
@@ -292,8 +295,8 @@ pub trait Keyed: Model {
     fn key_is(key: impl Borrow<Self::Key>) -> Cond<Self>;
     fn find<E: Executor>(key: impl Borrow<Self::Key> + Send, db: &E)
         -> impl Future<Output = Result<Self>> + Send;                     // Err(NotFound)
-    fn find_many<E: Executor>(keys: impl IntoIterator<Item = Self::Key>, db: &E)
-        -> impl Future<Output = Result<Vec<Self>>> + Send;                // any iterator of keys (D69.7); input order; Err(NotFound) if any is missing; empty input ⇒ Ok(vec![]), no statement (D68.21)
+    fn find_many<E: Executor, K: Into<Self::Key>>(keys: impl IntoIterator<Item = K>, db: &E)
+        -> impl Future<Output = Result<Vec<Self>>> + Send;                // any iterator of keys or raw key values (`find_many([1, 2], &db)`, D69.7, D158); input order; Err(NotFound) if any is missing; empty input ⇒ Ok(vec![]), no statement (D68.21)
     fn ids<E: Executor>(db: &E) -> impl Future<Output = Result<Vec<Self::Key>>> + Send;   // D69.7
     fn reload<E: Executor>(&self, db: &E) -> impl Future<Output = Result<Self>> + Send;
 }
@@ -759,7 +762,7 @@ All take `&E where E: Executor` last and return `impl Future<Output = Result<..>
 | `count(db)` | `i64` | `COUNT(*)`; with `distinct()` counts distinct rows; ignores order and loads; honours `limit`/`offset` (`SELECT COUNT(*) FROM (… LIMIT n OFFSET m)`, D68.10); a constant-false filter returns 0 without a statement |
 | `exists(db)` | `bool` | `SELECT 1 … LIMIT 1`; a `distinct()` query with an `offset` counts whole distinct rows (keeps its columns and the offset), so `left_join(..).distinct().offset(n).exists` is true only past the nth distinct row (D92, guide §39) |
 | `ids(db)` | `Vec<M::Key>` | `M: Keyed` |
-| `paginate(page, per_page, db)` | `Page<..>` | §4.7 |
+| `paginate(page, page_size, db)` | `Page<..>` | §4.7 |
 | `keyset(&ks)` | `KeysetQuery<..>` | §4.7 |
 | `batches(size, db)` | `Batches<..>` | §4.10 |
 | `stream(db)` | `impl Stream<Item = Result<M>> + Send` | §4.10; no loads |
@@ -902,12 +905,24 @@ declared for the query), so no column name is ever a string, and the expression'
 type must equal the column's. A name no select-list entry carries is the database's
 error.
 
-### 4.7 Pagination
+### 4.7 Pagination and calculations
+
+`Query::sum(expr, db)` / `minimum` / `maximum` / `average` (Rails `sum(:col)`, `minimum`,
+`maximum`, `average`) run one aggregate over the matching rows and answer `Option<_>`
+(`None` over no rows): `sum` is the column's `Summable::Sum` (integers widen to `i64`),
+`minimum` / `maximum` the column's own type, `average` an `f64`. The query's order is
+dropped (a grouped database rejects it). `select((sum(x),))` decodes to `(Option<T>,)`:
+a one-element tuple is a projection (D159).
+
+`Query::find_or_create_by(condition, new, db) -> (M, bool)` reads first and creates on a
+miss (`bool` is "created"); `create_or_find_by` inserts first, and when the row exists (a
+unique index, or a failed `unique` rule) reads the one matching `condition`; the insert
+runs in a savepoint when the executor is a transaction, so the failed insert leaves it
+usable. Race-safe where `find_or_create_by` is not (D159).
 
 ```rust
-pub struct Page<T> { pub items: Vec<T>, pub page: u64, pub per_page: u64, pub total: u64 }
+pub struct Page<T> { pub items: Vec<T>, pub page: u64, pub page_size: u64, pub total_items: u64, pub total_pages: u64 }   // D159
 impl<T> Page<T> {
-    pub fn total_pages(&self) -> u64;
     pub fn has_next(&self) -> bool;
     pub fn map<U>(self, f: impl FnMut(T) -> U) -> Page<U>;
 }
@@ -925,7 +940,7 @@ pub struct KeysetPage<T, C> { pub items: Vec<T>, pub next: Option<C> }
 ```
 
 `paginate` runs the count and the page as two statements on the same executor; pages
-are 1-based; `page = 0` or `per_page = 0` is `Error::Validation`. A keyset is
+are 1-based; `page = 0` is page 1 and `page_size = 0` is 1 (kaminari, Loco's `PaginationQuery`; D159), never an error. A keyset is
 declared over NOT NULL columns only (bound on `Column::Null`), must end in a unique
 column for a total order (not checkable; documented), and renders as the expanded
 `a < ? OR (a = ? AND b < ?)` form, which is correct for mixed directions on both
@@ -1285,6 +1300,9 @@ owner's counter cache (`COUNTS` children go one row at a time).
 
 ### 5.3 Preloading and typed loaded state
 
+`With<M, (a, b)>` names the loaded row type (also `post::With<(post::author, ..)>`); a relation
+loaded with relations of its own is `Nested<post::comments, (comment::author,)>` inside the tuple (D159).
+
 `with(relation)` loads a relation for every row of the result with **one extra
 statement per relation** (never a join, never a statement per row), on the same
 executor, after the main statement. The result type records what was loaded:
@@ -1481,9 +1499,9 @@ a missing column at run time, from the database.
 ```rust
 impl<M: Writable> InsertMany<M> {
     pub fn on_conflict_ignore(self) -> Self;                             // ON CONFLICT DO NOTHING
-    pub async fn run<E: InTransaction>(self, db: &E) -> Result<u64>;            // rows inserted
-    pub async fn returning<E: InTransaction>(self, db: &E) -> Result<Vec<M>>;   // in input order
-    pub async fn returning_keys<E: InTransaction>(self, db: &E) -> Result<Vec<M::Key>> where M: Keyed;
+    pub async fn run<E: Executor + Suits<MultiStatement>>(self, db: &E) -> Result<u64>;            // rows inserted
+    pub async fn returning<E: Executor + Suits<MultiStatement>>(self, db: &E) -> Result<Vec<M>>;   // in input order
+    pub async fn returning_keys<E: Executor + Suits<MultiStatement>>(self, db: &E) -> Result<Vec<M::Key>> where M: Keyed;
 }
 impl<M: Writable, R> Upsert<M, R> {                     // R: Single | Bulk
     pub fn on_conflict<C: ColumnSet<M>>(self, target: C) -> UpsertOn<M, Pending, R>;  // a column or a tuple of up to 5
@@ -1493,9 +1511,9 @@ impl<M: Writable, S, R> UpsertOn<M, S, R> {
 }
 impl<M: Writable, S: CanUpdate, R> UpsertOn<M, S, R> {          // Pending | Updating
     pub fn update<C: ColumnSet<M>>(self, columns: C) -> UpsertOn<M, Updating, R>;   // col = excluded.col (Rails update_only)
-    pub fn update_all(self) -> UpsertOn<M, Updating, R>;       // every column the rows set, but not the target, key, created_at
-    pub fn set<C: Column<Model = M>, V: Operand<C, C::Type>>(self, column: C, value: V) -> UpsertOn<M, Updating, R>;
-                                                               // col = expr; may use excluded(col); set_nullable for nullable columns
+    pub fn update_all_columns(self) -> UpsertOn<M, Updating, R>;       // every column the rows set, but not the target, key, created_at
+    pub fn set<C: Column<Model = M>, V: AssignExpr<C, W>>(self, column: C, value: V) -> UpsertOn<M, Updating, R>;
+                                                               // col = expr; may use excluded(col); a value, None (NULL) or an expression
 }
 impl<M: Writable, R> UpsertOn<M, Pending, R> {
     pub fn ignore(self) -> UpsertOn<M, Ignoring, R>;           // DO NOTHING
@@ -1507,7 +1525,7 @@ impl<M: Writable, S: Ready> UpsertOn<M, S, Single> {            // Updating | Ig
     pub async fn run<E>(self, db: &E) -> Result<u64>;           // rows inserted or updated
     pub async fn returning<E>(self, db: &E) -> Result<Option<M>>;   // None when the conflict skipped the row
 }
-impl<M: Writable, S: Ready> UpsertOn<M, S, Bulk> {              // needs InTransaction
+impl<M: Writable, S: Ready> UpsertOn<M, S, Bulk> {              // E: Executor + Suits<MultiStatement>
     pub async fn run<E>(self, db: &E) -> Result<u64>;
     pub async fn returning<E>(self, db: &E) -> Result<Vec<M>>;  // skipped rows are absent
 }
@@ -1518,8 +1536,11 @@ impl<M: Writable> InsertSelect<M> {
 ```
 
 Rows are sent in as few statements as the bind limit allows (§13); because that can
-be more than one statement, the bulk forms require an `InTransaction` executor (D69.11) (a
-transaction or savepoint) — the compiler, not a comment, guarantees all-or-nothing.
+be more than one statement, a bulk form on a pool opens a transaction of its own when it needs
+more than one (D87, D157), and joins the open transaction or savepoint otherwise: all or
+nothing either way. `Replica` does not compile. A whole record is a row (`impl NewRow<M>
+for M`): `User::insert_many(users)` writes every column as the record holds it, key and
+timestamps included, with no `generate` fill, STI default or validation (D157).
 
 **Shipped (D75.8).** `Post::insert_many(rows)` takes any `IntoIterator` whose items
 are `NewRow<Post>` — a create shape with every required column set — and gives
@@ -1535,7 +1556,7 @@ Bulk forms run validations, set managed timestamps, and **skip hooks and counter
 caches** (as Rails `insert_all` does). `insert_many` and `upsert_many` validate every
 row; `insert_select` does not (its values are a query, not in hand) (D68.22). An empty
 `insert_many`/`upsert_many` sends nothing: `run` is `Ok(0)`, `returning` is
-`Ok(vec![])` (Rails `insert_all([])`, D68.21). `upsert` without `update`/`update_all`/
+`Ok(vec![])` (Rails `insert_all([])`, D68.21). `upsert` without `update`/`update_all_columns`/
 `set`/`ignore` is a compile error (the state type has no `run`).
 
 **Shipped (D82).** `Post::upsert(row)` and `Post::upsert_many(rows)` follow Rails'
@@ -1544,12 +1565,12 @@ columns of the unique index (or the primary key), in any order; a partial index 
 `.target_where(cond)`. Rails' `unique_by: :index_name` is that index's columns plus its
 predicate. There is no `ON CONSTRAINT` (Postgres only). Rows whose target values are
 equal collapse into the last, since a database refuses to touch one row twice in a
-statement. `update_all` updates every column the rows set except the target, the
+statement. `update_all_columns` updates every column the rows set except the target, the
 primary key and `created_at`; `updated_at` is set from the clock **only when a value
 the conflict writes changes** (`CASE WHEN stored IS NOT DISTINCT FROM proposed … THEN
 updated_at ELSE now END`, as Rails), unless the rows set `updated_at` themselves. An
 upsert with nothing left to update is `DO NOTHING`. `Single` runs on any executor
-`create` accepts and `returning` gives an `Option`; `Bulk` needs `InTransaction`.
+`create` accepts and `returning` gives an `Option`; `Bulk` follows `insert_many` (a pool opens its own transaction when chunked).
 
 **Shipped (D103).** A model may declare several `#[timestamp(created)]` and several
 `#[timestamp(updated)]` columns (`updated_at` and `updated_on`); each is a `Timestamp`,
@@ -1578,6 +1599,9 @@ SQLite reads `ON CONFLICT` after `SELECT` as part of a join.
 
 ### 6.3 Update
 
+PATCH (D158): every changeset `PostChanges<..>` has `set_some(Post::title, Option<V>)` (`V: Into<C::Type>`, bound on a hidden marker so the key and the lock version, which have no typed setter, are refused at compile time): `Some` writes the column, `None` leaves it out of the statement.
+Loaded wrappers (D158): `LoadedPost<L>` implements `Serialize` when the model and every loaded value do: the model's fields flattened, then one field per loaded relation by its name. Known gap: an `inverse_of` seed and a loaded polymorphic reference (`#[morph_to]`) are omitted from the JSON (the morph record enum is not generic over the load list, so it has no bound to wait on; to be built with the loader work).
+
 `record.change()` starts a changeset bound to one row; `query.change()` one bound to
 every row the query matches. Setters are the column names:
 
@@ -1592,7 +1616,6 @@ impl<M: Record> Changes<M, OneRow> {
     pub fn is_empty(&self) -> bool;
     pub fn changed<C: Column<Model = M>>(&self, column: C) -> bool;
     pub fn no_touch(self) -> Self;                                  // leave updated_at alone
-    pub fn skip_hooks(self) -> Self;                                // run no `Hooks` function (D68.7)
     pub fn validate(&self) -> Result<()>;                           // as NewPost::validate (D68.18)
     pub async fn update<E>(self, db: &E) -> Result<M> where E: Executor + Suits<M::Write>;
 }
@@ -1786,6 +1809,7 @@ every association and `unscoped` call. Loco builds in the one case and makes any
 | `#[model(validate = f)]` | the model | `fn(&Validator<M>)`; `v.error(Post::title, "…")`, `v.base("…")` |
 
 Every rule accepts `message = "…"`; the default messages are Rails' (D68.18).
+Built (D158): `email`, `url` (`http`/`https` with a host) and `uuid` on `String` columns (`ErrorKind::Invalid`); `format = f` on a `String` column takes `fn(&str) -> bool`; `message = ".."` on every rule (`length`, `range`, `email(message = ..)`, and the list forms `inclusion(list = [..], message = ..)`, `exclusion(..)`, `format(with = f, message = ..)`, `custom(with = f, message = ..)`): the text changes, the kind stays typed (`ValidationErrors::add_kind_with`).
 
 Built (D96): `presence`, `absence`, `length(min, max, is)`, `range(min, max)`, `inclusion = [..]`,
 `exclusion = [..]`, `format = pred_fn`, `custom = fn(&T) -> Result<(), String>`, each with
@@ -1844,10 +1868,10 @@ There is no regex rule: Loco does not put a regex engine in the ORM; `with = pat
 takes any function. `skip_validation()` exists on `NewPost<Ready>` and
 `PostChanges<OneRow>`.
 
-### 6.9 Hooks
+### 6.9 Callbacks
 
 ```rust
-pub trait Hooks: Record {
+pub trait Callbacks: Record {
     fn before_create(new: &mut Draft<'_, Self>) -> Result<()> { Ok(()) }
     fn before_update(changes: &mut Draft<'_, Self>) -> Result<()> { Ok(()) }
     fn before_delete(&self) -> Result<()> { Ok(()) }
@@ -1866,14 +1890,14 @@ impl<M: Model> Draft<'_, M> {
 impl Error { pub const fn aborted<M: Model>(op: Op) -> Error; }   // Error::Aborted { model, operation }, label "aborted"
 ```
 
-- Callback chain (D127): `Hooks::callbacks(chain: &mut Chain<Self>)` registers any number of
+- Callback chain (D127): `Callbacks::callbacks(chain: &mut Chain<Self>)` registers any number of
   callbacks per point (`before|around|after_save|create|update|destroy`, `before_validation`,
   `validate`, `after_validation`, `after_initialize`, `after_find`, `after_touch`,
   `before_commit`, `after_commit`, `after_rollback`; `_on(op)` / `_on(&[Op])` for the ones Rails gives
   `on:`), in Rails' order; `after_commit` / `after_rollback` in reverse registration order
   unless `commit_in_definition_order()`. A callback halts by returning `Err`; an `around_*`
   callback returns the closure that is its after half. The five functions above run first.
-- `#[model(hooks)]` requires `impl Hooks for M` (a missing impl is a compile error)
+- `#[model(callbacks)]` requires `impl Callbacks for M` (a missing impl is a compile error)
   and makes the model's `Write` `MultiStatement`: a hooked model's write runs in a
   transaction, so that an `after_write` error can take the statement back. On a
   `Transaction` or `Savepoint` it joins the caller's; on the pool (`&Db`) it opens its
@@ -1922,10 +1946,11 @@ impl Db {
     pub async fn acquire(&self) -> Result<Connection>;    // one dedicated connection
     pub async fn begin(&self) -> Result<Transaction<'_>>;
     pub async fn begin_with(&self, options: TxOptions) -> Result<Transaction<'_>>;
-    pub async fn transaction<F, T>(&self, f: F) -> Result<T>           // no turbofish: the error is loco_orm::Error
-        where F: AsyncFnOnce(&Transaction<'_>) -> Result<T>;
-    pub async fn transaction_as<F, T, Er>(&self, f: F) -> Result<T, Er> // the application's own error type
+    pub async fn transaction<F, T, Er>(&self, f: F) -> Result<T, Er>  // one verb; Er is the block's own error type (D159)
         where F: AsyncFnOnce(&Transaction<'_>) -> Result<T, Er>, Er: From<Error>;
+    pub async fn create_database(url: &str, options: Option<&str>) -> Result<bool>; // `db:create`: false when it existed (D159)
+    pub async fn drop_database(url: &str) -> Result<bool>;            // `db:drop`: false when there was none
+    pub async fn reset_key_sequence<M: Keyed>(&self) -> Result<()>;   // PostgreSQL `setval` to MAX(key); SQLite no-op
     pub async fn transaction_with<F, T, Er>(&self, options: TxOptions, f: F) -> Result<T, Er>
         where F: AsyncFn(&Transaction<'_>) -> Result<T, Er>, Er: From<Error> + AsDbError;
     pub async fn check_schema<M: Model>(&self) -> Result<Vec<Drift>>;
@@ -2025,15 +2050,16 @@ let order = db.transaction(async |tx| {
   `PoolTimeout`. Nested work uses `tx.transaction(..)`, which on a
   `Transaction` or `Savepoint` opens a savepoint and never a second connection. The
   `Transact` trait (`Db`, `Transaction`, `Savepoint`) lets one function do either.
-  The whole surface is two pairs: blocks with `transaction` / `transaction_as`,
-  guards with `begin` / `begin_savepoint`; there is no closure `savepoint(f)`
+  The whole surface is two pairs: blocks with `transaction` (generic in the block's error
+  type, `Er: From<Error>`; annotate it when nothing else fixes it:
+  `db.transaction::<_, _, loco_orm::Error>(..)` or a typed `let`), guards with
+  `begin` / `begin_savepoint`; `Writes<M>` (`Executor + Suits<M::Write>`) is the bound of a helper that
+  writes `M` on a pool or a transaction alike (D159); there is no closure `savepoint(f)`
   (D69.11). `transaction_with(options, f)` (§7.3) is planned.
 
 ```rust
 impl Transaction<'_> {
-    pub async fn transaction<F, T>(&self, f: F) -> Result<T>              // a savepoint block (D69.11)
-        where F: AsyncFnOnce(&Savepoint<'_>) -> Result<T>;
-    pub async fn transaction_as<F, T, Er>(&self, f: F) -> Result<T, Er>
+    pub async fn transaction<F, T, Er>(&self, f: F) -> Result<T, Er>     // a savepoint block (D69.11, D159)
         where F: AsyncFnOnce(&Savepoint<'_>) -> Result<T, Er>, Er: From<Error>;
     pub async fn begin_savepoint(&self) -> Result<Savepoint<'_>>;
     pub async fn savepoint(&self, name: &'static str) -> Result<Savepoint<'_>>;   // a named savepoint (D85)
@@ -2216,6 +2242,13 @@ the ambient connection (R07) and have no counterpart.
 ---
 
 ## 8. Errors
+
+`Error` is `Clone`. `is_not_found()`, `is_unique_violation()` and `validation()` answer the
+common branches. `ErrorKind::code()` is Rails' error type as a stable name (`blank`,
+`present`, `too_short`, `too_long`, `wrong_length`, `greater_than_or_equal_to`,
+`less_than_or_equal_to`, `inclusion`, `exclusion`, `invalid`, `taken`, `custom`);
+`ValidationErrors::details()` lists `(name, kind, message)` and `has_kind(column, &kind)`
+asks Rails' `errors.added?` (D159). The seam files each 422 entry's `code` from `code()`.
 
 ```rust
 pub type Result<T, E = Error> = std::result::Result<T, E>;
@@ -2646,8 +2679,9 @@ pub enum Event {
     OperationStarted { version: i64, index: u32, description: String },
     OperationFinished { version: i64, index: u32, statements: u32, elapsed: Duration },  // statements the operation sent, bookkeeping excluded (R2)
 }
-pub struct Status { pub version: i64, pub name: String, pub state: State, pub applied_at: Option<Timestamp> }
-pub enum State { Pending, Applied, Dirty, Missing }     // Missing: recorded in the database, absent from the code
+pub struct Status { pub version: i64, pub name: String, pub state: MigrationState, pub applied_at: Option<Timestamp> }
+pub enum MigrationState { Pending, Applied, Dirty, Missing }   // Missing: recorded in the database, absent from the code (D160)
+// `impl Display for Status`: one `db:migrate:status` line; `Migrator::status_table() -> Result<String>`: header, rule and one line per `Status`
 pub struct Applied { pub version: i64, pub name: String, pub direction: Direction, pub elapsed: Duration }
 ```
 
@@ -2675,7 +2709,7 @@ pub struct Applied { pub version: i64, pub name: String, pub direction: Directio
   `Error::MigrationDirty { version, completed_operations }` until `repair`. D23's
   `partial-reported` outcome is exactly this report.
 - **Order.** Pending migrations run in version order even when an older version was
-  merged late (as Rails). `State::Missing` does not block `up`. Versions need not be
+  merged late (as Rails). `MigrationState::Missing` does not block `up`. Versions need not be
   contiguous: `up_to(v)`/`down_to(v)` apply every version ≤ `v` and revert every
   version > `v` (Rails, D68.6). `v` must be `0` (the empty schema) or a version in the
   code; any other is `Error::UnknownMigrationVersion { version }` before the lock is
@@ -2741,14 +2775,16 @@ tables, since the `CHECK` lists the values. The range (`loco_range_*`) and lengt
 
 ### 10.9 The schema dump
 
-`Db::dump_schema(&DumpOptions) -> SchemaDump` reads the live database back: tables in name
+`Db::dump_schema(&DumpOptions) -> SchemaDump { dialect, extensions, enums: Vec<DbEnum>, tables: Vec<DbTable> }`
+reads the live database back through `db.schema().all_tables()` (the one catalog reader, §10.7,
+D160): the dump's tables are the `DbTable`s `db.schema().table(name)` returns. Tables in name
 order, each with its columns in table order, its indexes, checks, unique and exclusion
 constraints and foreign keys, plus PostgreSQL extensions and enum types. `SchemaDump::render()`
 writes it as one `pub fn schema(s: &mut Schema)` of migration DSL (columns NOT NULL unless
 `.null()`, `t.id()` for the `id` key, foreign keys last as `s.add_foreign_key(..)`), the same
 text on both dialects for the same schema. `Db::dump_schema_versions()` is the
 `INSERT INTO "schema_migrations" (version) VALUES ..` statement, newest first. The catalog SQL is
-in `render/reflect.rs`. `DumpOptions` has `ignore`, `ignore_where`, `only`, `without_foreign_keys`,
+in `render/reflect.rs`, one statement per kind that takes an optional table filter as its first bind. `DumpOptions` has `ignore`, `ignore_where`, `only`, `without_foreign_keys`,
 `table_name(prefix, suffix)` and `fk_ignore_where`. A column whose type the DSL cannot name (`interval`, `oid`, an array of `char` or enum) is
 never dropped: it is added after its table by `s.execute("ALTER TABLE .. ADD COLUMN ..")`, as
 unique and exclusion constraints are. `structure.sql` is not produced.
@@ -2772,6 +2808,8 @@ on a remote host alone with Rails' warning. `Migrator::verbose(true)` collects t
 ### 10.7 Schema reflection
 
 `db.schema()` (trait `Reflect`, implemented for every `Executor`) reads the live catalog as typed values (D120): `tables`, `views`, `table_exists`, `view_exists`, `data_source_exists`, `columns` / `column` / `column_exists` (`DbColumn`: `ty`, `sql_type`, `null`, `default` as `Literal` or `Expression`, `limit`, `precision`, `scale`, `primary_key`, `auto_increment`, `comment`), `primary_key` (key order), `indexes` / `index_named` / `index_exists`, `foreign_keys` / `foreign_key_exists*`, `check_constraints` (`validated`) and `unique_constraints` (PostgreSQL; `deferrable`, `initially_deferred`, `nulls_not_distinct`). `foreign_key_name_exists` and `check_constraint_name_exists` answer a name question with a `bool`; `index_named` returns the `DbIndex`. `table_exists`, `column` and `index_exists` run one targeted catalog query each. The catalog SQL is `render::reflect`, the rows come back through the executor. It never defines a model; table and column names are strings.
+
+One reader, one type family (D160): `table(name) -> Option<DbTable>` and `all_tables() -> Vec<DbTable>` return `DbTable { name, comment, columns, indexes, foreign_keys, checks, uniques, exclusions }` (`primary_key()` in column order) and `enums()` / `extensions()` the PostgreSQL types; the schema dump (§10.9) is built from the same values. `DbColumn` also has `identity` (identity, `serial`, `AUTOINCREMENT`), `generated: Option<String>` (the expression; SQLite reports `Some("")`) and `default_sql` (the catalog's text of the default); `DbIndex` has `using`, `desc` and `nulls_not_distinct`; `DbExclusion` is an exclusion constraint. `all_tables()` sends one catalog statement per kind of object, not one per table, and a per-table read sends the same statements with the table name bound.
 
 ## 11. The verb table
 
@@ -2844,7 +2882,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 |---|---|---|
 | `new` + `save`, `create` / `create` | `Post::new()….create(&db)` | required columns in the type |
 | `save`, `update(attrs)` / `update`, `save` | `post.change()….update(&db)` | changed columns only |
-| `update_column(s)` | `.change()….no_touch().skip_validation().skip_hooks().update` | no hooks, as Rails (D68.7) |
+| `update_column(s)` | `.change()….no_touch().skip_validation().update` | no hooks, as Rails (D68.7) |
 | `update_all` / query `update` | `.change()….update_all(&db)` | |
 | `increment!`, `decrement!`, `update_counters` / `increment` | `.change().col(Col + n)` | atomic in SQL |
 | `touch` / `touch` | `post.touch(&db)` | |
@@ -2862,7 +2900,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `raise ActiveRecord::Rollback` | `tx.set_rollback_only()` or return `Err` | |
 | `with_lock`, `lock!` | `Post::filter(..).for_update().one(tx)` | |
 | `validates …`, `valid?`, `errors` / — | `#[validate(..)]`, `new.validate()`, `Error::Validation` | |
-| `before_save` … `after_commit` / model events | `Hooks` (5 functions) and `Hooks::callbacks` (the chain, D127) | |
+| `before_save` … `after_commit` / model events | `Callbacks` (5 functions) and `Callbacks::callbacks` (the chain, D127) | |
 | `enum` / casts | `#[db_enum]` | closed Rust enum |
 | `discard`/paranoia gems / `SoftDeletes` | `#[soft_delete]`, `restore`, `force_delete`, `with_deleted`, `only_deleted` | built in |
 | `lock_version` / — | `#[lock_version]`, `Error::Stale` | |

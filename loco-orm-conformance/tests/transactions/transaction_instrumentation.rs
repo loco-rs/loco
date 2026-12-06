@@ -105,7 +105,7 @@ async fn transaction_instrumentation__test_start_transaction_is_triggered_when_t
     let log = subscribe(&cx);
     let first = Topic::find(Id::new(topics::FIRST), cx.db()).await.unwrap();
     cx.db()
-        .transaction(async |tx| {
+        .transaction::<_, _, loco_orm::Error>(async |tx| {
             // A transaction call, per se, does not trigger the event.
             check("L18", &started(&log));
             first.touch(tx).await?;
@@ -126,7 +126,7 @@ async fn transaction_instrumentation__test_start_transaction_is_not_triggered_fo
     let log = subscribe(&cx);
     let first = Topic::find(Id::new(topics::FIRST), cx.db()).await.unwrap();
     cx.db()
-        .transaction(async |t1| {
+        .transaction::<_, _, loco_orm::Error>(async |t1| {
             first.touch(t1).await?;
             check("L35", &started(&log));
             // `Topic.transaction do` without `requires_new` joins `t1`.
@@ -150,7 +150,7 @@ async fn transaction_instrumentation__test_start_transaction_is_triggered_for_re
         .transaction(async |t1| {
             first.touch(t1).await?;
             check("L55", &started(&log));
-            t1.transaction(async |t2| {
+            t1.transaction::<_, _, loco_orm::Error>(async |t2| {
                 first.touch(t2).await?;
                 check("L59", &started(&log));
                 Ok(())
@@ -170,7 +170,7 @@ async fn transaction_instrumentation__test_transaction_instrumentation_on_commit
     let topic = fifth(&cx).await;
     let log = subscribe(&cx);
     cx.db()
-        .transaction(async |tx| {
+        .transaction::<_, _, loco_orm::Error>(async |tx| {
             retitle(&topic, "Ruby on Rails", tx).await;
             Ok(())
         })
@@ -191,7 +191,7 @@ async fn transaction_instrumentation__test_transaction_instrumentation_on_rollba
     let topic = fifth(&cx).await;
     let log = subscribe(&cx);
     cx.db()
-        .transaction(async |tx| {
+        .transaction::<_, _, loco_orm::Error>(async |tx| {
             retitle(&topic, "Ruby on Rails", tx).await;
             tx.set_rollback_only(); // raise ActiveRecord::Rollback
             Ok(())
@@ -215,7 +215,7 @@ async fn transaction_instrumentation__test_transaction_instrumentation_with_save
     cx.db()
         .transaction(async |real| {
             retitle(&topic, "Sinatra", real).await;
-            real.transaction(async |savepoint| {
+            real.transaction::<_, _, loco_orm::Error>(async |savepoint| {
                 retitle(&topic, "Ruby on Rails", savepoint).await;
                 Ok(())
             })
@@ -257,7 +257,7 @@ async fn transaction_instrumentation__test_transaction_instrumentation_with_rest
     let log = subscribe(&cx);
     cx.db()
         .transaction(async |tx| {
-            tx.transaction(async |nested| {
+            tx.transaction::<_, _, loco_orm::Error>(async |nested| {
                 retitle(&topic, "Ruby on Rails", nested).await;
                 Ok(())
             })
@@ -275,7 +275,7 @@ async fn transaction_instrumentation__test_transaction_instrumentation_with_rest
     let topic = fifth(&cx).await;
     let log = subscribe(&cx);
     cx.db()
-        .transaction(async |tx| {
+        .transaction::<_, _, loco_orm::Error>(async |tx| {
             tx.transaction(async |nested| {
                 retitle(&topic, "Ruby on Rails", nested).await;
                 nested.set_rollback_only();
@@ -300,7 +300,7 @@ async fn transaction_instrumentation__test_transaction_instrumentation_with_unma
     let log = subscribe(&cx);
     cx.db()
         .transaction(async |tx| {
-            tx.transaction(async |nested| {
+            tx.transaction::<_, _, loco_orm::Error>(async |nested| {
                 nested.set_rollback_only();
                 Ok(())
             })
@@ -320,7 +320,7 @@ async fn transaction_instrumentation__test_transaction_instrumentation_with_mate
     cx.db()
         .transaction(async |tx| {
             retitle(&topic, "Sinatra", tx).await;
-            tx.transaction(async |nested| {
+            tx.transaction::<_, _, loco_orm::Error>(async |nested| {
                 nested.set_rollback_only();
                 Ok(())
             })
@@ -343,7 +343,7 @@ async fn transaction_instrumentation__test_transaction_instrumentation_with_rest
         .transaction(async |tx| {
             retitle(&topic, "Sinatry", tx).await;
             tx.transaction(async |t1| {
-                t1.transaction(async |t2| {
+                t1.transaction::<_, _, loco_orm::Error>(async |t2| {
                     retitle(&topic, "Ruby on Rails", t2).await;
                     t2.set_rollback_only();
                     Ok(())
@@ -370,7 +370,7 @@ async fn transaction_instrumentation__test_transaction_instrumentation_with_rest
     cx.db()
         .transaction(async |tx| {
             retitle(&topic, "Sinatra", tx).await;
-            tx.transaction(async |_empty| Ok(())).await
+            tx.transaction::<_, _, loco_orm::Error>(async |_empty| Ok(())).await
         })
         .await
         .unwrap();
@@ -384,7 +384,7 @@ async fn transaction_instrumentation__test_transaction_instrumentation_only_fire
 {
     let cx = Cx::isolated(FIXTURES).await;
     let log = subscribe(&cx);
-    cx.db().transaction(async |_tx| Ok(())).await.unwrap();
+    cx.db().transaction::<_, _, loco_orm::Error>(async |_tx| Ok(())).await.unwrap();
     check("L281", &!finished(&log).is_empty());
 }
 
@@ -394,7 +394,7 @@ async fn transaction_instrumentation__test_transaction_instrumentation_only_fire
     let cx = Cx::isolated(FIXTURES).await;
     let log = subscribe(&cx);
     cx.db()
-        .transaction(async |tx| {
+        .transaction::<_, _, loco_orm::Error>(async |tx| {
             tx.set_rollback_only();
             Ok(())
         })
@@ -417,7 +417,7 @@ async fn transaction_instrumentation__test_transaction_instrumentation_fires_bef
     });
     let after = Arc::clone(&order);
     cx.db()
-        .transaction(async |tx| {
+        .transaction::<_, _, loco_orm::Error>(async |tx| {
             tx.after_commit(move || after.lock().unwrap().push("after_commit"));
             Topic::query().all(tx).await?;
             Ok(())
@@ -444,7 +444,7 @@ async fn transaction_instrumentation__test_transaction_instrumentation_fires_bef
     });
     let after = Arc::clone(&order);
     cx.db()
-        .transaction(async |tx| {
+        .transaction::<_, _, loco_orm::Error>(async |tx| {
             tx.after_rollback(move || after.lock().unwrap().push("after_rollback"));
             Topic::query().all(tx).await?;
             tx.set_rollback_only();
@@ -476,7 +476,7 @@ async fn transaction_instrumentation__test_transaction_instrumentation_on_failed
     let log = subscribe(&cx);
     let committed = cx
         .db()
-        .transaction(async |tx| {
+        .transaction::<_, _, loco_orm::Error>(async |tx| {
             loco_orm::raw::execute("INSERT INTO z1_fc_children (id, parent_id) VALUES (1, 99)")
                 .run(tx)
                 .await?;

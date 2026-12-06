@@ -100,8 +100,8 @@ ruby = "test_default_binary_string"
 class = "DefaultBinaryTest"
 kind = "def"
 status = "na(R15)"
-decision = "D151"
-tags = ["was:na(R10)"]
+decision = "D160"
+tags = ["was:na(R10)", "b7s:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "defaults__test_default_varbinary_string_that_looks_like_hex"

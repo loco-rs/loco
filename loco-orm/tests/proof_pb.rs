@@ -219,7 +219,7 @@ async fn loaded_state_survives_the_other_terminals() -> Result<()> {
         .order_by(Post::id)
         .paginate(2, 2, &db)
         .await?;
-    assert_eq!(page.total, 3);
+    assert_eq!(page.total_items, 3);
     assert_eq!(page.items.len(), 1);
     assert_eq!(page.items[0].title, "B1");
     assert!(page.items[0].comments().is_empty());

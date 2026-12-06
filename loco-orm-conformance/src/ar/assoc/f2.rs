@@ -108,7 +108,7 @@ crate::ser_model!(Car);
 
 /// `FunkyBulb < Bulb`: `before_destroy { raise "before_destroy was called" }`. The table's key
 /// column is `ID`.
-#[model(table = "bulbs", hooks)]
+#[model(table = "bulbs", callbacks)]
 #[belongs_to(car: Car)]
 pub struct FunkyBulb {
     #[column(name = "ID")]
@@ -118,7 +118,7 @@ pub struct FunkyBulb {
 }
 crate::ser_model!(FunkyBulb);
 
-impl Hooks for FunkyBulb {
+impl Callbacks for FunkyBulb {
     fn before_delete(&self) -> Result<()> {
         Err(Error::aborted::<Self>(Op::Delete))
     }
@@ -217,7 +217,7 @@ pub struct AuthorWithErrorDestroyingAssociation {
 crate::ser_model!(AuthorWithErrorDestroyingAssociation);
 
 /// `PostWithErrorDestroying`: `before_destroy -> { throw :abort }`.
-#[model(table = "posts", hooks)]
+#[model(table = "posts", callbacks)]
 pub struct PostWithErrorDestroying {
     pub id: Id<PostWithErrorDestroying>,
     pub author_id: Option<Id<AuthorWithErrorDestroyingAssociation>>,
@@ -225,7 +225,7 @@ pub struct PostWithErrorDestroying {
 }
 crate::ser_model!(PostWithErrorDestroying);
 
-impl Hooks for PostWithErrorDestroying {
+impl Callbacks for PostWithErrorDestroying {
     fn before_delete(&self) -> Result<()> {
         Err(Error::aborted::<Self>(Op::Delete))
     }

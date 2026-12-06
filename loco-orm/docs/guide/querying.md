@@ -481,10 +481,17 @@ let five = Customer::query().order_by(Customer::id).limit(5).offset(30).all(db).
 
 // Page numbers, with a total.
 let page: Page<Book> = Book::query().order_by(Book::title).paginate(2, 25, db).await?;
-println!("{} of {} pages", page.page, page.total_pages);
-# let _ = five;
+println!("{} of {} pages, {} books", page.page, page.total_pages, page.total_items);
+
+// A page of DTOs: `map` keeps the page numbers and the total.
+let titles: Page<String> = page.map(|book| book.title);
+# let _ = (five, titles);
 # Ok(()) }
 ```
+
+Page 0 is page 1 and a page size of 0 is 1 (as kaminari, and as a `?page=0` from a
+browser expects): `paginate` never answers an error for the numbers it is given. The
+fields are `items`, `page`, `page_size`, `total_items` and `total_pages`.
 
 > Not yet implemented — planned (deferred: keyset-pagination).
 ```rust,ignore
@@ -985,19 +992,19 @@ assert_eq!(binds[1], Value::I64(5));
 
 ## 19. Find or create
 
-> Not yet implemented — planned (deferred: find-or-create).
-```rust,ignore
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 // SELECT, then INSERT if nothing matched. Fine when no one else inserts.
-let (tag, created): (Tag, bool) = Tag::filter(Tag::name.eq("rust"))
-    .first_or_create(Tag::new().name("rust"), db)
+let (tag, created): (Tag, bool) = Tag::query()
+    .find_or_create_by(Tag::name.eq("rust"), Tag::new().name("rust"), db)
     .await?;
 
 // INSERT, and SELECT if a unique index refused it. Safe under concurrency;
-// needs a unique index on `name`.
-let (tag, created): (Tag, bool) = Tag::new().name("rust")
-    .create_or_find(Tag::name.eq("rust"), db)
+// needs a unique index on `name`. Inside a transaction the insert runs in a
+// savepoint, so the refused insert leaves the transaction usable.
+let (tag, created): (Tag, bool) = Tag::query()
+    .create_or_find_by(Tag::name.eq("rust"), Tag::new().name("rust"), db)
     .await?;
 # let _ = (tag, created);
 # Ok(()) }
@@ -1097,6 +1104,20 @@ let (average, lowest, highest, revenue): (Option<f64>, Option<Decimal>, Option<D
         .select((avg(Order::total), min(Order::total), max(Order::total), sum(Order::total)))
         .one(db).await?;
 # let _ = (customers, with_title, surnames, average, lowest, highest, revenue);
+# Ok(()) }
+```
+
+When one number is all you want, the query has Rails' own names. Each answers `None`
+over no rows, and an `order_by` on the query is ignored:
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let revenue: Option<Decimal> = Order::query().sum(Order::total, db).await?;
+let cheapest: Option<Decimal> = Order::query().minimum(Order::total, db).await?;
+let priciest: Option<Decimal> = Order::query().maximum(Order::total, db).await?;
+let mean: Option<f64> = Order::query().average(Order::total, db).await?;
+# let _ = (revenue, cheapest, priciest, mean);
 # Ok(()) }
 ```
 
@@ -1443,7 +1464,7 @@ let one = Item::new()
     .flags(0)
     .insert(db)
     .await?;
-// Many rows: one statement, inside a transaction.
+// Many rows: one statement (on the pool; a long list is chunked inside its own transaction).
 let many = db
     .transaction(async |tx| {
         let rows = ["Spoon", "Fork", "Knife"].map(|name| {
@@ -2727,8 +2748,8 @@ Mutt::insert_many([Mutt::new().name("Bulk")]).run(&tx).await?;          // kind 
 version is `guide_sti_associations` in `loco-orm/tests/t3_features.rs`.
 ## 62. Callback chains
 
-`#[model(hooks)]` plus `impl Hooks for Note` is where the application joins a write. Besides
-the five single-purpose functions, `Hooks::callbacks` registers any number of callbacks per
+`#[model(callbacks)]` plus `impl Callbacks for Note` is where the application joins a write. Besides
+the five single-purpose functions, `Callbacks::callbacks` registers any number of callbacks per
 point, in Rails' order: `before_validation`, the rules and `validate`, `after_validation`,
 `before_save`, `around_save`, `before_create` / `before_update`, the statement, the after
 halves, `after_create` / `after_update`, `after_save`, and once the transaction commits
@@ -2739,7 +2760,7 @@ returns the closure that is the after half. `Graph::save` is atomic (a savepoint
 transaction), so a child that halts takes the parent back out.
 
 ```rust,ignore
-impl Hooks for Note {
+impl Callbacks for Note {
     fn callbacks(chain: &mut Chain<Self>) {
         chain
             .before_validation(|draft| { audit("validating"); Ok(()) })
@@ -2829,6 +2850,59 @@ transaction holds its one connection, so there the query runs when the handle is
 option: an association can only be read through `with(..)`, and reading one that was not asked
 for does not compile. The tested versions are `guide_in_batches` and `guide_load_async` in
 `loco-orm/tests/l1_features.rs`.
+
+## 67. Bulk writes on the pool, records as rows, one upsert `set`
+
+`insert_many`, `returning`, `returning_keys` and a bulk `upsert_many` take the pool. One
+statement is atomic by itself; a list that needs several (more rows than the bind limit
+allows, or rows that set different optional columns) opens a transaction of its own on a
+pool and joins yours inside one, so it is all or nothing either way. A `Connection` does not
+compile. The examples use this model; `guide_67` in `loco-orm/tests/b7w_features.rs` is the
+tested version, verbatim.
+
+```rust,ignore
+#[model(table = "b7w_parts")]
+pub struct Part {
+    pub id: Id<Part, i32>,
+    pub code: String,        // unique
+    pub note: Option<String>,
+    pub hits: i32,
+    #[timestamp(created)] pub created_at: Option<NaiveDateTime>,
+    #[timestamp(updated)] pub updated_at: Option<NaiveDateTime>,
+}
+```
+
+```rust,ignore
+// No `db.transaction(..)` needed: any chunking is wrapped for you.
+Part::insert_many([Part::new().code("g1").hits(0), Part::new().code("g2").hits(0)])
+    .run(db)
+    .await?;
+```
+
+A whole record is a row to insert: every column as the record holds it, key and timestamps
+included, with no `generate` fill, no STI default and no validation. That is what fixtures,
+seeds and copies need:
+
+```rust,ignore
+let snapshot: Vec<Part> = Part::filter(Part::code.like("g_")).all(db).await?;
+Part::filter(Part::code.like("g_")).delete_all(db).await?;
+Part::insert_many(snapshot).run(db).await?;   // the same ids and timestamps
+```
+
+An upsert's `update_all_columns()` writes every column the row sets (except the target, the
+key and `created_at`). `set(column, value)` is one method for every column: a value, or an
+expression over the stored and proposed row; a nullable column also takes `Some(v)` and
+`None` (NULL). `None` on a NOT NULL column does not compile.
+
+```rust,ignore
+use loco_orm::excluded;
+Part::upsert(Part::new().code("g1").hits(5))
+    .on_conflict(Part::code)
+    .set(Part::hits, Part::hits + excluded(Part::hits))
+    .set(Part::note, None::<String>)
+    .run(db)
+    .await?;
+```
 
 ## Connection and driver settings
 

@@ -186,7 +186,7 @@ async fn guide_sti_writes(pool: &Db) -> Result<()> {
     Mutt::insert_many([Mutt::new().name("Bulk")]).run(db).await?;
     Hound::upsert(Hound::new().id(Id::new(900)).name("Upserted"))
         .on_conflict(Hound::id)
-        .update_all()
+        .update_all_columns()
         .run(db)
         .await?;
     let bulk = Mutt::query().filter(Mutt::name.eq("Bulk")).one(db).await?;

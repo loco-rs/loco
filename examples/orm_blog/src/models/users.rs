@@ -21,15 +21,22 @@ pub struct RegisterParams {
     pub name: String,
 }
 
-#[model]
+/// A new user's API key: `lo-` and a random UUID.
+fn new_api_key() -> String {
+    format!("lo-{}", Uuid::new_v4())
+}
+
+#[model(crate = loco_rs::orm)]
 #[has_many(posts: Post, foreign_key = author_id)]
 #[has_many(comments: Comment, foreign_key = author_id)]
 pub struct User {
     pub id: Id<User>,
+    #[column(generate = Uuid::new_v4)]
     pub pid: Uuid,
     #[validate(unique)]
     pub email: String,
     pub password: String,
+    #[column(generate = new_api_key)]
     pub api_key: String,
     #[validate(length(min = 2))]
     pub name: String,
@@ -64,10 +71,8 @@ impl User {
     pub async fn create_with_password(params: &RegisterParams, db: &Db) -> ModelResult<User> {
         let password = hash::hash_password(&params.password).map_err(ModelError::wrap)?;
         Ok(User::new()
-            .pid(Uuid::new_v4())
             .email(&params.email)
             .password(password)
-            .api_key(format!("lo-{}", Uuid::new_v4()))
             .name(&params.name)
             .create(db)
             .await?)

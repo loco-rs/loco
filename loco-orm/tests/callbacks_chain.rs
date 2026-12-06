@@ -26,13 +26,13 @@ fn history() -> Vec<String> {
 }
 
 /// A note with a callback at every point.
-#[model(table = "a3f_notes", hooks)]
+#[model(table = "a3f_notes", callbacks)]
 pub struct Note {
     pub id: Id<Note>,
     pub title: Option<String>,
 }
 
-impl Hooks for Note {
+impl Callbacks for Note {
     fn callbacks(chain: &mut Chain<Self>) {
         chain
             .after_initialize(|row| log(if row.is_some() { "after_initialize(found)" } else { "after_initialize(new)" }))
@@ -120,13 +120,13 @@ impl Hooks for Note {
 }
 
 /// The same table, commit callbacks in definition order.
-#[model(table = "a3f_notes", hooks)]
+#[model(table = "a3f_notes", callbacks)]
 pub struct Ordered {
     pub id: Id<Ordered>,
     pub title: Option<String>,
 }
 
-impl Hooks for Ordered {
+impl Callbacks for Ordered {
     fn callbacks(chain: &mut Chain<Self>) {
         chain
             .commit_in_definition_order()
