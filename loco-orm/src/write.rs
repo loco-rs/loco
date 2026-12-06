@@ -627,7 +627,7 @@ where
 }
 
 /// What a `dependent` option does to the rows that depend on a deleted record. Also the
-/// argument of `collection.delete_all(db, how)`.
+/// argument of `collection.delete_all(how, db)`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Dependent {
     /// Delete each row through the typed delete path (hooks and their dependents run).

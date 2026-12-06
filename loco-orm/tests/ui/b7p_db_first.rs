@@ -13,9 +13,9 @@ pub struct Book {
     pub author_id: Option<Id<Author>>,
 }
 
-async fn old_argument_order(db: &Db, author: &Author, book: &Book) -> Result<()> {
+async fn old_argument_order(db: &Db, author: &Author) -> Result<()> {
     // `db` first is the order before D156: it no longer compiles.
-    author.assoc(Author::books).push(db, book).await?;
+    author.assoc(Author::books).delete_all(db, Dependent::Nullify).await?;
     Ok(())
 }
 

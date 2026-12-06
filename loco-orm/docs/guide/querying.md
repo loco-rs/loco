@@ -2245,7 +2245,8 @@ author.assoc(Author::books).clear(db).await?;
 - `has_many`: `build` (no statement), `create`, `push` (`<<`), `delete`, `clear`,
   `delete_all(how, db)`, `replace` (`=`), `set_ids` (`_ids=`). `replace` and `set_ids` answer how
   many children were added; read the collection with `related` afterwards. To destroy a child
-  with its callbacks write `child.delete(db)`. `delete` follows `dependent`
+  with its callbacks write `child.delete(db)` (unlike the old proxy `destroy`, it does not check that
+  the child is this owner's, and it runs outside the proxy's transaction). `delete` follows `dependent`
   (nothing: the key is nulled; `delete`: row by row; `delete_all`: one statement);
   `destroy` always runs each row's own delete with its hooks. `clear` is `delete_all`:
   a `delete` or `delete_all` relation deletes, any other nulls the key.

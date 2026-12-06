@@ -131,6 +131,21 @@ impl Seen {
     fn take(&self) -> Vec<String> {
         std::mem::take(&mut *self.0.lock().unwrap())
             .into_iter()
+            .map(|s| {
+                let mut out = String::new();
+                let mut chars = s.chars().peekable();
+                while let Some(c) = chars.next() {
+                    if c == '$' && chars.peek().is_some_and(char::is_ascii_digit) {
+                        while chars.peek().is_some_and(char::is_ascii_digit) {
+                            chars.next();
+                        }
+                        out.push('?');
+                    } else {
+                        out.push(c);
+                    }
+                }
+                out
+            })
             .filter(|s| {
                 !s.starts_with("BEGIN") && !s.starts_with("COMMIT") && !s.starts_with("ROLLBACK")
             })
@@ -377,17 +392,18 @@ async fn set_ids_statements(db: &Db) -> Result<()> {
     let seen = Seen::on(db);
     ann.assoc(Author::books).set_ids([b.id], db).await?;
     let statements = seen.take();
-    // Raw `i64` keys convert too (`K: Into<Key>`); the first statement is the `find_many`.
-    assert!(statements[0].starts_with("SELECT"), "{statements:?}");
-    assert!(statements[0].contains(" IN ("), "{statements:?}");
     assert_eq!(
-        statements
-            .iter()
-            .filter(|s| s.starts_with("UPDATE"))
-            .count(),
-        1
+        statements,
+        [
+            r#"SELECT "b7p_books"."id", "b7p_books"."author_id", "b7p_books"."title" FROM "b7p_books" WHERE "b7p_books"."id" IN (?)"#,
+            r#"SELECT "b7p_books"."id", "b7p_books"."author_id", "b7p_books"."title" FROM "b7p_books" WHERE "b7p_books"."author_id" = ?"#,
+            r#"UPDATE "b7p_books" SET "author_id" = ? WHERE "b7p_books"."id" = ? RETURNING "id", "author_id", "title""#,
+        ]
     );
-    ann.assoc(Author::books).set_ids([*b.id.get()], db).await?;
+    // Raw `i64` keys convert too (`K: Into<Key>`); the book already belongs to `ann`.
+    seen.take();
+    assert_eq!(ann.assoc(Author::books).set_ids([*b.id.get()], db).await?, 0);
+    assert_eq!(seen.take().len(), 2, "find_many and the current members; no write");
     Ok(())
 }
 
