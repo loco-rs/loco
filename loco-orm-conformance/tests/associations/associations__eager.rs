@@ -1187,7 +1187,7 @@ async fn associations__eager__test_include_has_one_using_primary_key() {
 
 #[tokio::test]
 async fn associations__eager__test_preloading_empty_belongs_to() {
-    // Rails L1300: sti
+    // Rails L1300: sti (the dangling key is the new client's own id; `firm` reads only `Firm` rows)
     if gap("sti") {
         return;
     }
