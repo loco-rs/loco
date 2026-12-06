@@ -31,6 +31,12 @@ You are the coordinator of the Loco ORM build. Run `/orm-resume` and follow this
 - Deferred buckets by size: autosave 202, collection-proxy 140, nested-attributes 116, schema-reflection 109, query-cache 95, STI 89.
 
 ## Next actions
+- 22:50: Verify 45 is GREEN after the CK merge (composite primary keys). KPI 2: sqlite 2573/3903 (65.9%), pg 2619/3945 (66.4%). KPI 4: 0 of 3455. KPI 5: 152/152 (9 new CK probes).
+  - IMPORTANT: run verify with CARGO_BUILD_JOBS=1. Two runs were OOM-killed (SIGKILL) while cargo built the conformance lib and lib-test together. Batch-boundary item: shrink the generated conformance schema code.
+  - G2 (D188): round 1 fixed. Told to merge the base and port its 6 cpk rows, then report.
+  - LT (D189): sent back (counter_cache decrement must also bump lock_version, as in Rails; dropped refute_equal timestamps; folded bools; vacuous touch tests). Also port its 4 cpk rows.
+  - PK (D190): sent back (D178 captures, unordered lists, no check_sql, self-join holes in load.rs). Ruling: new equivalence reason `join-alias-name`. Also port its 2 cpk rows.
+  - Next: D191, §93.
 - 22:00: Verify 44 is GREEN after the I3 and A6 merges. KPI 2: sqlite 2562/3903 (65.6%), pg 2608/3945 (66.1%). KPI 4: 0 of 3455. The status page is republished (1796594437-0759).
   - CK is ACCEPTED at ad97389c (review round 1 fixed; its sql-equivalences shrink only dropped duplicates). Merging it now.
   - Running: G2 (D188), LT (D189), PK (D190). Next: D191, §93.
