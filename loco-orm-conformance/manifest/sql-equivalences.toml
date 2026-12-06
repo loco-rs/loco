@@ -2728,6 +2728,7 @@ dialect = "all"
 reason = "star-vs-columns"
 rails = "SELECT \"essays\" . * FROM \"essays\" WHERE \"essays\" . \"writer_type\" = ? AND \"essays\" . \"writer_id\" IN ( SELECT \"authors\" . \"name\" FROM \"authors\" WHERE \"authors\" . \"id\" = ? )"
 loco = "SELECT \"essays\" . \"id\" , \"essays\" . \"type\" , \"essays\" . \"name\" , \"essays\" . \"writer_id\" , \"essays\" . \"writer_type\" , \"essays\" . \"category_id\" , \"essays\" . \"author_id\" , \"essays\" . \"book_id\" FROM \"essays\" WHERE \"essays\" . \"writer_type\" = ? AND \"essays\" . \"writer_id\" IN ( SELECT \"authors\" . \"name\" FROM \"authors\" WHERE \"authors\" . \"id\" = ? )"
+[[equivalent]]
 test = "relation__where_chain__test_associated_with_add_joins_before"
 key = "L98"
 dialect = "sqlite"
