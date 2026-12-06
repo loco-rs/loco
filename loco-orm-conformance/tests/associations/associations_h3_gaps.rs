@@ -4,13 +4,6 @@
 use crate::common::gap;
 
 #[tokio::test]
-async fn associations__has_many_associations__test_has_many_assignment_with_custom_primary_key() {
-    if gap("relation-primary-key") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn associations__has_many_associations__test_default_scope_on_relations_is_not_cached() {
     if gap("default-scope") {
         return;

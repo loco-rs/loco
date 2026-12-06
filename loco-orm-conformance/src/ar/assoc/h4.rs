@@ -91,6 +91,7 @@ crate::ser_model!(HComment);
 #[has_many(readers: HReader, foreign_key = person_id)]
 #[has_many(posts: HPost, through = readers, source = post)]
 #[has_many(references: HReference, foreign_key = person_id)]
+#[has_many(essays: crate::schema::e::Essay, foreign_key = writer_id, primary_key = first_name)]
 pub struct HPerson {
     pub id: Id<HPerson>,
     pub first_name: String,
@@ -275,3 +276,31 @@ impl Callbacks for PostWithErrorDestroying {
         Err(Error::aborted::<Self>(Op::Delete))
     }
 }
+
+// ---- Firm#clients_using_primary_key (`primary_key: "name", foreign_key: "firm_name"`) --------------
+
+/// `Firm`: `has_many :clients_using_primary_key` and the `delete_all` flavour, over the firm's
+/// `name` and the client's `firm_name`.
+#[model(table = "companies")]
+#[has_many(clients_using_primary_key: HPkClient, foreign_key = firm_name, primary_key = name)]
+#[has_many(clients_using_primary_key_with_delete_all: HPkClient, foreign_key = firm_name, primary_key = name, dependent = delete_all)]
+#[has_many(clients: HPkClient, foreign_key = firm_id, scope = |q| q.filter(HPkClient::type_.eq("Client")))]
+pub struct HPkFirm {
+    pub id: Id<HPkFirm>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub name: Option<String>,
+}
+crate::ser_model!(HPkFirm);
+
+/// A `Client` row of `HPkFirm`.
+#[model(table = "companies")]
+pub struct HPkClient {
+    pub id: Id<HPkClient>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub firm_id: Option<Id<HPkFirm>>,
+    pub firm_name: Option<String>,
+    pub name: Option<String>,
+}
+crate::ser_model!(HPkClient);

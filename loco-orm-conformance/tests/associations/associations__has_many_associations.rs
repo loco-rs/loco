@@ -463,22 +463,6 @@ async fn associations__has_many_associations__test_has_many_custom_primary_key()
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_ids_on_unloaded_association_with_custom_primary_key() {
-    // Rails L91: relation-primary-key
-    if gap("relation-primary-key") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_ids_on_loaded_association_with_custom_primary_key() {
-    // Rails L96: relation-primary-key
-    if gap("relation-primary-key") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn associations__has_many_associations__test_do_not_call_callbacks_for_delete_all() {
     // Rails L314: `delete_all` is one DELETE, so the `before_delete` hook of FunkyBulb never runs.
     let cx = Cx::new(FIXTURES_F2).await;
@@ -515,14 +499,6 @@ async fn associations__has_many_associations__test_association_enum_works_proper
 async fn associations__has_many_associations__test_find_should_append_to_association_order() {
     // Rails L673: sti
     if gap("sti") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_finding_using_primary_key() {
-    // Rails L759: raw-sql-fragment
-    if gap("raw-sql-fragment") {
         return;
     }
 }
@@ -643,14 +619,6 @@ async fn associations__has_many_associations__test_transaction_when_deleting_per
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_delete_all_association_with_primary_key_deletes_correct_records() {
-    // Rails L1732: relation-primary-key
-    if gap("relation-primary-key") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn associations__has_many_associations__test_dependence_for_associations_with_hash_condition() {
     // `has_many :thinking_posts, -> { where(title: "So I was thinking") }, dependent: :delete_all`:
     // destroying the author deletes only the rows the scope reaches.
@@ -749,14 +717,6 @@ async fn associations__has_many_associations__test_has_many_through_respects_has
     // L2253 compares whole `VerySpecialComment` rows (STI `type`, an integer enum `label`):
     // GAPS-PP `sti`, `integer-enum`; only the post half is checked.
 
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_creating_using_primary_key() {
-    // Rails L2542: relation-primary-key
-    if gap("relation-primary-key") {
-        return;
-    }
 }
 
 #[tokio::test]

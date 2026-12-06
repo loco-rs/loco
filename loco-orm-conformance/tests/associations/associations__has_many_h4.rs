@@ -9,6 +9,7 @@ use loco_orm_conformance::ar::assoc::AsRails;
 use crate::common::relation;
 use loco_orm_conformance::ar::assoc::f1::{Author, Categorization, Category, Post};
 use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::schema::e::Essay;
 
 /// `fixtures :accounts, :companies, :categories, :posts, :categorizations, :comments, :tags,
 /// :taggings, :author_addresses, :authors, :owners, :pets, :developers, :projects,
@@ -18,6 +19,10 @@ const FIXTURES: &[&str] = &[
     "taggings", "author_addresses", "authors", "developers", "projects", "developers_projects",
     "people", "readers", "references", "jobs",
 ];
+
+/// `fixtures :authors, :author_addresses, :essays, :subscribers, :subscriptions, :people`
+/// (`HasManyAssociationsTestPrimaryKeys`, `has_many_associations_test.rb:76`).
+const PK_FIXTURES: &[&str] = &["authors", "author_addresses", "essays", "subscribers", "subscriptions", "people"];
 
 const CLIENT_TYPES: [&str; 4] = ["Client", "SpecialClient", "LargeClient", "VerySpecialClient"];
 
@@ -583,4 +588,96 @@ async fn associations__has_many_associations__test_calling_one_on_loaded_associa
     let (size, statements) = loaded_size_statements(&tx).await;
     assert_ne!(size, 1);
     check("L2473", &statements);
+}
+
+/// `people(:david)`.
+async fn david(db: &impl Executor) -> HPerson {
+    HPerson::query().filter(HPerson::first_name.eq("David")).one(db).await.unwrap()
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_ids_on_unloaded_association_with_custom_primary_key() {
+    let cx = Cx::new(PK_FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = david(&tx).await;
+    check("L93", &david.assoc(HPerson::essays).ids(&tx).await.unwrap());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_ids_on_loaded_association_with_custom_primary_key() {
+    let cx = Cx::new(PK_FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = david(&tx).await;
+    let loaded = david.assoc(HPerson::essays).load(&tx).await.unwrap();
+    check("L99", &loaded.ids());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_has_many_assignment_with_custom_primary_key() {
+    let cx = Cx::new(PK_FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = david(&tx).await;
+    let names = |rows: Vec<Essay>| rows.into_iter().map(|e| e.name).collect::<Vec<_>>();
+    check(
+        "L105",
+        &names(david.related(HPerson::essays).all(&tx).await.unwrap()),
+    );
+    let remote = Essay::new().name("Remote Work").create(&tx).await.unwrap();
+    david.assoc(HPerson::essays).replace(&[remote], &tx).await.unwrap();
+    check(
+        "L107",
+        &names(david.related(HPerson::essays).all(&tx).await.unwrap()),
+    );
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_finding_using_primary_key() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = HPkFirm::query().first(&tx).await.unwrap().unwrap();
+    let client = firm.related(HPkFirm::clients_using_primary_key).first(&tx).await.unwrap().unwrap();
+    check("L760", &client.name);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_creating_using_primary_key() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = HPkFirm::query().first(&tx).await.unwrap().unwrap();
+    let client = firm
+        .assoc(HPkFirm::clients_using_primary_key)
+        .create(HPkClient::new().name("test"), &tx)
+        .await
+        .unwrap();
+    check("L2545", &client.firm_name);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_delete_all_association_with_primary_key_deletes_correct_records() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = HPkFirm::query().first(&tx).await.unwrap().unwrap();
+    check("L1735", &firm.related(HPkFirm::clients).count(&tx).await.unwrap());
+    // break the vanilla firm_id foreign key
+    let first = firm.related(HPkFirm::clients).first(&tx).await.unwrap().unwrap();
+    HPkClient::query()
+        .filter(HPkClient::id.eq(first.id))
+        .change()
+        .firm_id(None)
+        .update_all(&tx)
+        .await
+        .unwrap();
+    check("L1737", &firm.related(HPkFirm::clients).count(&tx).await.unwrap());
+    check(
+        "L1738",
+        &firm.related(HPkFirm::clients_using_primary_key_with_delete_all).count(&tx).await.unwrap(),
+    );
+    let old = firm
+        .related(HPkFirm::clients_using_primary_key_with_delete_all)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    firm.clone().delete(&tx).await.unwrap();
+    check("L1742", &HPkClient::query().filter(HPkClient::id.eq(old.id)).first(&tx).await.unwrap().map(|c| c.id));
 }
