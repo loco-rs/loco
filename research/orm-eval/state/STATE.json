@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "verify 43 green; I3 verifying, then A6; running CK, G2, LT, PK",
+  "step": "verify 44 green (I3,A6); merging CK; running G2, LT, PK",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -370,19 +370,19 @@
       "guide": 86
     },
     "A6": {
-      "status": "review done, merge after I3",
+      "status": "merged",
       "session": "session_01GMTETiNbyigdjiZCMHjVzg",
       "decision": "D185",
       "guide": 87
     },
     "I3": {
-      "status": "merged locally, verifying",
+      "status": "merged",
       "session": "session_01GMTEThvkjGARNBU1H4K2Na",
       "decision": "D186",
       "guide": 88
     },
     "CK": {
-      "status": "running",
+      "status": "accepted, merging",
       "session": "session_01GMTETgmJg3ssJ957yZwMF2",
       "decision": "D187",
       "guide": 89
@@ -408,7 +408,7 @@
   },
   "parked": false,
   "fix_rounds": {},
-  "last_green": 43,
+  "last_green": 44,
   "batch_size": 1000,
   "open_decisions": [],
   "probes": {
