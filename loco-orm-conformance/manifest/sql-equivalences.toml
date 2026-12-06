@@ -2712,3 +2712,259 @@ dialect = "postgres"
 reason = "star-vs-columns+unqualified-column"
 rails = "SELECT \"topics\" . * FROM \"topics\" ORDER BY TITLE DESC LIMIT ?"
 loco = "SELECT \"topics\" . \"id\" , \"topics\" . \"title\" , \"topics\" . \"author_name\" , \"topics\" . \"author_email_address\" , \"topics\" . \"written_on\" , \"topics\" . \"bonus_time\" , \"topics\" . \"last_read\" , \"topics\" . \"content\" , \"topics\" . \"important\" , \"topics\" . \"binary_content\" , \"topics\" . \"approved\" , \"topics\" . \"replies_count\" , \"topics\" . \"unique_replies_count\" , \"topics\" . \"parent_id\" , \"topics\" . \"parent_title\" , \"topics\" . \"type\" , \"topics\" . \"group\" , \"topics\" . \"created_at\" , \"topics\" . \"updated_at\" FROM \"topics\" ORDER BY \"topics\" . \"title\" DESC LIMIT ?"
+
+[[equivalent]]
+test = "relation__where_chain__test_associated_with_add_joins_before"
+key = "L98"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "comments" . * FROM "comments" INNER JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
+loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" INNER JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
+
+[[equivalent]]
+test = "relation__where_chain__test_associated_with_association"
+key = "L19"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "posts" . * FROM "posts" INNER JOIN "authors" ON "authors" . "id" = "posts" . "author_id" WHERE "authors" . "id" IS NOT NULL'
+loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "posts" . "body" , "posts" . "type" , "posts" . "legacy_comments_count" , "posts" . "taggings_with_delete_all_count" , "posts" . "taggings_with_destroy_count" , "posts" . "tags_count" , "posts" . "indestructible_tags_count" , "posts" . "tags_with_destroy_count" , "posts" . "tags_with_nullify_count" , "posts" . "deleted_at" FROM "posts" INNER JOIN "authors" ON "authors" . "id" = "posts" . "author_id" WHERE "authors" . "id" IS NOT NULL'
+
+[[equivalent]]
+test = "relation__where_chain__test_associated_with_add_left_outer_joins_before"
+key = "L112"
+dialect = "sqlite"
+reason = "star-vs-columns+outer-join-spelling"
+rails = 'SELECT "comments" . * FROM "comments" LEFT OUTER JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
+loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" LEFT JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
+
+[[equivalent]]
+test = "relation__where_chain__test_associated_with_add_left_joins_before"
+key = "L105"
+dialect = "sqlite"
+reason = "star-vs-columns+outer-join-spelling"
+rails = 'SELECT "comments" . * FROM "comments" LEFT OUTER JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
+loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" LEFT JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
+
+[[equivalent]]
+test = "relation__where_chain__test_associated_with_child_association"
+key = "L27"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "comments" . * FROM "comments" INNER JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
+loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" INNER JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
+
+[[equivalent]]
+test = "relation__where_chain__test_associated_with_multiple_associations"
+key = "L34"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "posts" . * FROM "posts" INNER JOIN "authors" ON "authors" . "id" = "posts" . "author_id" INNER JOIN "comments" ON "comments" . "post_id" = "posts" . "id" WHERE "authors" . "id" IS NOT NULL AND "comments" . "id" IS NOT NULL'
+loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "posts" . "body" , "posts" . "type" , "posts" . "legacy_comments_count" , "posts" . "taggings_with_delete_all_count" , "posts" . "taggings_with_destroy_count" , "posts" . "tags_count" , "posts" . "indestructible_tags_count" , "posts" . "tags_with_destroy_count" , "posts" . "tags_with_nullify_count" , "posts" . "deleted_at" FROM "posts" INNER JOIN "authors" ON "authors" . "id" = "posts" . "author_id" INNER JOIN "comments" ON "comments" . "post_id" = "posts" . "id" WHERE "authors" . "id" IS NOT NULL AND "comments" . "id" IS NOT NULL'
+
+[[equivalent]]
+test = "relation__where_chain__test_missing_with_child_association"
+key = "L131"
+dialect = "sqlite"
+reason = "star-vs-columns+outer-join-spelling"
+rails = 'SELECT "comments" . * FROM "comments" LEFT OUTER JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NULL'
+loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" LEFT JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NULL'
+
+[[equivalent]]
+test = "relation__where_chain__test_associated_with_association"
+key = "L20"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "posts" . * FROM "posts" INNER JOIN "authors" ON "authors" . "id" = "posts" . "author_id" WHERE "authors" . "id" IS NOT NULL'
+loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "posts" . "body" , "posts" . "type" , "posts" . "legacy_comments_count" , "posts" . "taggings_with_delete_all_count" , "posts" . "taggings_with_destroy_count" , "posts" . "tags_count" , "posts" . "indestructible_tags_count" , "posts" . "tags_with_destroy_count" , "posts" . "tags_with_nullify_count" , "posts" . "deleted_at" FROM "posts" INNER JOIN "authors" ON "authors" . "id" = "posts" . "author_id" WHERE "authors" . "id" IS NOT NULL'
+
+[[equivalent]]
+test = "relation__where_chain__test_associated_with_add_joins_before"
+key = "L99"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "comments" . * FROM "comments" INNER JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
+loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" INNER JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
+
+[[equivalent]]
+test = "relation__where_chain__test_associated_with_add_left_joins_before"
+key = "L106"
+dialect = "sqlite"
+reason = "star-vs-columns+outer-join-spelling"
+rails = 'SELECT "comments" . * FROM "comments" LEFT OUTER JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
+loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" LEFT JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
+
+[[equivalent]]
+test = "relation__where_chain__test_associated_with_add_left_outer_joins_before"
+key = "L113"
+dialect = "sqlite"
+reason = "star-vs-columns+outer-join-spelling"
+rails = 'SELECT "comments" . * FROM "comments" LEFT OUTER JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
+loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" LEFT JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
+
+[[equivalent]]
+test = "relation__where_chain__test_associated_with_child_association"
+key = "L28"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "comments" . * FROM "comments" INNER JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
+loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" INNER JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
+
+[[equivalent]]
+test = "relation__where_chain__test_associated_with_multiple_associations"
+key = "L35"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "posts" . * FROM "posts" INNER JOIN "authors" ON "authors" . "id" = "posts" . "author_id" INNER JOIN "comments" ON "comments" . "post_id" = "posts" . "id" WHERE "authors" . "id" IS NOT NULL AND "comments" . "id" IS NOT NULL'
+loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "posts" . "body" , "posts" . "type" , "posts" . "legacy_comments_count" , "posts" . "taggings_with_delete_all_count" , "posts" . "taggings_with_destroy_count" , "posts" . "tags_count" , "posts" . "indestructible_tags_count" , "posts" . "tags_with_destroy_count" , "posts" . "tags_with_nullify_count" , "posts" . "deleted_at" FROM "posts" INNER JOIN "authors" ON "authors" . "id" = "posts" . "author_id" INNER JOIN "comments" ON "comments" . "post_id" = "posts" . "id" WHERE "authors" . "id" IS NOT NULL AND "comments" . "id" IS NOT NULL'
+
+[[equivalent]]
+test = "relation__where_chain__test_missing_with_child_association"
+key = "L132"
+dialect = "sqlite"
+reason = "star-vs-columns+outer-join-spelling"
+rails = 'SELECT "comments" . * FROM "comments" LEFT OUTER JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NULL'
+loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" LEFT JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NULL'
+
+[[equivalent]]
+test = "relation__where_chain__test_associated_with_association"
+key = "L21"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "posts" . * FROM "posts" INNER JOIN "authors" ON "authors" . "id" = "posts" . "author_id" WHERE "authors" . "id" IS NOT NULL'
+loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "posts" . "body" , "posts" . "type" , "posts" . "legacy_comments_count" , "posts" . "taggings_with_delete_all_count" , "posts" . "taggings_with_destroy_count" , "posts" . "tags_count" , "posts" . "indestructible_tags_count" , "posts" . "tags_with_destroy_count" , "posts" . "tags_with_nullify_count" , "posts" . "deleted_at" FROM "posts" INNER JOIN "authors" ON "authors" . "id" = "posts" . "author_id" WHERE "authors" . "id" IS NOT NULL'
+
+[[equivalent]]
+test = "relation__where_chain__test_associated_with_multiple_associations"
+key = "L36"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "posts" . * FROM "posts" INNER JOIN "authors" ON "authors" . "id" = "posts" . "author_id" INNER JOIN "comments" ON "comments" . "post_id" = "posts" . "id" WHERE "authors" . "id" IS NOT NULL AND "comments" . "id" IS NOT NULL'
+loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "posts" . "body" , "posts" . "type" , "posts" . "legacy_comments_count" , "posts" . "taggings_with_delete_all_count" , "posts" . "taggings_with_destroy_count" , "posts" . "tags_count" , "posts" . "indestructible_tags_count" , "posts" . "tags_with_destroy_count" , "posts" . "tags_with_nullify_count" , "posts" . "deleted_at" FROM "posts" INNER JOIN "authors" ON "authors" . "id" = "posts" . "author_id" INNER JOIN "comments" ON "comments" . "post_id" = "posts" . "id" WHERE "authors" . "id" IS NOT NULL AND "comments" . "id" IS NOT NULL'
+
+[[equivalent]]
+test = "relation__where_chain__test_associated_with_association"
+key = "L19"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "posts" . * FROM "posts" INNER JOIN "authors" ON "authors" . "id" = "posts" . "author_id" WHERE "authors" . "id" IS NOT NULL'
+loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "posts" . "body" , "posts" . "type" , "posts" . "legacy_comments_count" , "posts" . "taggings_with_delete_all_count" , "posts" . "taggings_with_destroy_count" , "posts" . "tags_count" , "posts" . "indestructible_tags_count" , "posts" . "tags_with_destroy_count" , "posts" . "tags_with_nullify_count" , "posts" . "deleted_at" FROM "posts" INNER JOIN "authors" ON "authors" . "id" = "posts" . "author_id" WHERE "authors" . "id" IS NOT NULL'
+
+[[equivalent]]
+test = "relation__where_chain__test_associated_with_multiple_associations"
+key = "L34"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "posts" . * FROM "posts" INNER JOIN "authors" ON "authors" . "id" = "posts" . "author_id" INNER JOIN "comments" ON "comments" . "post_id" = "posts" . "id" WHERE "authors" . "id" IS NOT NULL AND "comments" . "id" IS NOT NULL'
+loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "posts" . "body" , "posts" . "type" , "posts" . "legacy_comments_count" , "posts" . "taggings_with_delete_all_count" , "posts" . "taggings_with_destroy_count" , "posts" . "tags_count" , "posts" . "indestructible_tags_count" , "posts" . "tags_with_destroy_count" , "posts" . "tags_with_nullify_count" , "posts" . "deleted_at" FROM "posts" INNER JOIN "authors" ON "authors" . "id" = "posts" . "author_id" INNER JOIN "comments" ON "comments" . "post_id" = "posts" . "id" WHERE "authors" . "id" IS NOT NULL AND "comments" . "id" IS NOT NULL'
+
+[[equivalent]]
+test = "relation__where_chain__test_associated_with_association"
+key = "L20"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "posts" . * FROM "posts" INNER JOIN "authors" ON "authors" . "id" = "posts" . "author_id" WHERE "authors" . "id" IS NOT NULL'
+loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "posts" . "body" , "posts" . "type" , "posts" . "legacy_comments_count" , "posts" . "taggings_with_delete_all_count" , "posts" . "taggings_with_destroy_count" , "posts" . "tags_count" , "posts" . "indestructible_tags_count" , "posts" . "tags_with_destroy_count" , "posts" . "tags_with_nullify_count" , "posts" . "deleted_at" FROM "posts" INNER JOIN "authors" ON "authors" . "id" = "posts" . "author_id" WHERE "authors" . "id" IS NOT NULL'
+
+[[equivalent]]
+test = "relation__where_chain__test_associated_with_multiple_associations"
+key = "L35"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "posts" . * FROM "posts" INNER JOIN "authors" ON "authors" . "id" = "posts" . "author_id" INNER JOIN "comments" ON "comments" . "post_id" = "posts" . "id" WHERE "authors" . "id" IS NOT NULL AND "comments" . "id" IS NOT NULL'
+loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "posts" . "body" , "posts" . "type" , "posts" . "legacy_comments_count" , "posts" . "taggings_with_delete_all_count" , "posts" . "taggings_with_destroy_count" , "posts" . "tags_count" , "posts" . "indestructible_tags_count" , "posts" . "tags_with_destroy_count" , "posts" . "tags_with_nullify_count" , "posts" . "deleted_at" FROM "posts" INNER JOIN "authors" ON "authors" . "id" = "posts" . "author_id" INNER JOIN "comments" ON "comments" . "post_id" = "posts" . "id" WHERE "authors" . "id" IS NOT NULL AND "comments" . "id" IS NOT NULL'
+
+[[equivalent]]
+test = "relation__where_chain__test_associated_with_association"
+key = "L21"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "posts" . * FROM "posts" INNER JOIN "authors" ON "authors" . "id" = "posts" . "author_id" WHERE "authors" . "id" IS NOT NULL'
+loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "posts" . "body" , "posts" . "type" , "posts" . "legacy_comments_count" , "posts" . "taggings_with_delete_all_count" , "posts" . "taggings_with_destroy_count" , "posts" . "tags_count" , "posts" . "indestructible_tags_count" , "posts" . "tags_with_destroy_count" , "posts" . "tags_with_nullify_count" , "posts" . "deleted_at" FROM "posts" INNER JOIN "authors" ON "authors" . "id" = "posts" . "author_id" WHERE "authors" . "id" IS NOT NULL'
+
+[[equivalent]]
+test = "relation__where_chain__test_associated_with_multiple_associations"
+key = "L36"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "posts" . * FROM "posts" INNER JOIN "authors" ON "authors" . "id" = "posts" . "author_id" INNER JOIN "comments" ON "comments" . "post_id" = "posts" . "id" WHERE "authors" . "id" IS NOT NULL AND "comments" . "id" IS NOT NULL'
+loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "posts" . "body" , "posts" . "type" , "posts" . "legacy_comments_count" , "posts" . "taggings_with_delete_all_count" , "posts" . "taggings_with_destroy_count" , "posts" . "tags_count" , "posts" . "indestructible_tags_count" , "posts" . "tags_with_destroy_count" , "posts" . "tags_with_nullify_count" , "posts" . "deleted_at" FROM "posts" INNER JOIN "authors" ON "authors" . "id" = "posts" . "author_id" INNER JOIN "comments" ON "comments" . "post_id" = "posts" . "id" WHERE "authors" . "id" IS NOT NULL AND "comments" . "id" IS NOT NULL'
+
+[[equivalent]]
+test = "relation__where_chain__test_associated_with_add_left_outer_joins_before"
+key = "L112"
+dialect = "postgres"
+reason = "star-vs-columns+outer-join-spelling+explicit-as"
+rails = 'SELECT "comments" . * FROM "comments" LEFT OUTER JOIN "comments" "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
+loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" LEFT JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
+
+[[equivalent]]
+test = "relation__where_chain__test_associated_with_add_left_joins_before"
+key = "L105"
+dialect = "postgres"
+reason = "star-vs-columns+outer-join-spelling+explicit-as"
+rails = 'SELECT "comments" . * FROM "comments" LEFT OUTER JOIN "comments" "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
+loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" LEFT JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
+
+[[equivalent]]
+test = "relation__where_chain__test_associated_with_add_joins_before"
+key = "L98"
+dialect = "postgres"
+reason = "star-vs-columns+explicit-as"
+rails = 'SELECT "comments" . * FROM "comments" INNER JOIN "comments" "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
+loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" INNER JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
+
+[[equivalent]]
+test = "relation__where_chain__test_associated_with_child_association"
+key = "L27"
+dialect = "postgres"
+reason = "star-vs-columns+explicit-as"
+rails = 'SELECT "comments" . * FROM "comments" INNER JOIN "comments" "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
+loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" INNER JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
+
+[[equivalent]]
+test = "relation__where_chain__test_missing_with_child_association"
+key = "L131"
+dialect = "postgres"
+reason = "star-vs-columns+outer-join-spelling+explicit-as"
+rails = 'SELECT "comments" . * FROM "comments" LEFT OUTER JOIN "comments" "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NULL'
+loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" LEFT JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NULL'
+
+[[equivalent]]
+test = "relation__where_chain__test_associated_with_add_left_outer_joins_before"
+key = "L113"
+dialect = "postgres"
+reason = "star-vs-columns+outer-join-spelling+explicit-as"
+rails = 'SELECT "comments" . * FROM "comments" LEFT OUTER JOIN "comments" "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
+loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" LEFT JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
+
+[[equivalent]]
+test = "relation__where_chain__test_associated_with_add_joins_before"
+key = "L99"
+dialect = "postgres"
+reason = "star-vs-columns+explicit-as"
+rails = 'SELECT "comments" . * FROM "comments" INNER JOIN "comments" "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
+loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" INNER JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
+
+[[equivalent]]
+test = "relation__where_chain__test_associated_with_add_left_joins_before"
+key = "L106"
+dialect = "postgres"
+reason = "star-vs-columns+outer-join-spelling+explicit-as"
+rails = 'SELECT "comments" . * FROM "comments" LEFT OUTER JOIN "comments" "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
+loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" LEFT JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
+
+[[equivalent]]
+test = "relation__where_chain__test_associated_with_child_association"
+key = "L28"
+dialect = "postgres"
+reason = "star-vs-columns+explicit-as"
+rails = 'SELECT "comments" . * FROM "comments" INNER JOIN "comments" "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
+loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" INNER JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
+
+[[equivalent]]
+test = "relation__where_chain__test_missing_with_child_association"
+key = "L132"
+dialect = "postgres"
+reason = "star-vs-columns+outer-join-spelling+explicit-as"
+rails = 'SELECT "comments" . * FROM "comments" LEFT OUTER JOIN "comments" "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NULL'
+loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" LEFT JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NULL'
