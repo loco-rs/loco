@@ -873,6 +873,8 @@ struct FieldInfo {
     stamp: Option<Stamp>,
     /// Marked `#[lock_version]` (SPEC §6.5).
     lock_version: bool,
+    /// `#[column(readonly)]` (Rails `attr_readonly`): the changeset has no setter for it.
+    readonly: bool,
     kind: FieldKind,
     /// The `#[validate(..)]` rules, each a statement over `__v` (the `Option<&T>` value)
     /// and `__e` (the errors).
@@ -1351,6 +1353,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
     let mut unmanaged = false;
     let mut declared: Option<Stamp> = None;
     let mut lock_version = false;
+    let mut readonly = false;
     let mut morph_attr = None;
     let mut rules: Vec<Rule> = Vec::new();
     let mut kept = Vec::new();
@@ -1365,6 +1368,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
                     .unwrap_or_default();
                 match (option.as_str(), &meta) {
                     ("default", Meta::Path(_)) => has_default = true,
+                    ("readonly", Meta::Path(_)) => readonly = true,
                     ("generate", Meta::Path(_)) => generate = Some(Generate::Callback),
                     ("generate", Meta::NameValue(pair)) => {
                         let Expr::Path(path) = &pair.value else {
@@ -1508,6 +1512,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
         managed,
         stamp,
         lock_version,
+        readonly,
         kind,
         rules,
         generate,
@@ -3888,7 +3893,7 @@ impl<'a> Generator<'a> {
         let settable = self
             .fields
             .iter()
-            .filter(|f| self.writable && !f.key && !f.lock_version);
+            .filter(|f| self.writable && !f.key && !f.lock_version && !f.readonly);
         for field in settable {
             let ident = &field.ident;
             let ty = &field.ty;
@@ -3961,7 +3966,11 @@ impl<'a> Generator<'a> {
             .fields
             .iter()
             .filter(|f| {
-                self.writable && !f.key && !f.lock_version && matches!(f.kind, FieldKind::Plain)
+                self.writable
+                    && !f.key
+                    && !f.lock_version
+                    && !f.readonly
+                    && matches!(f.kind, FieldKind::Plain)
             })
             .map(|f| {
                 let ident = &f.ident;

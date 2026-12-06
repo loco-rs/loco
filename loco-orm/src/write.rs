@@ -1463,6 +1463,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             skip_validation,
             contexts,
             no_touch,
+            forced,
             ..
         } = self;
         let Target::Record(record) = target else {
@@ -1485,7 +1486,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                 Node::Bind(bind) => {
                     let at = M::COLUMNS.iter().position(|c| c.name == *name);
                     match at.and_then(|i| current.get(i)) {
-                        Some(existing) => !same_bind(existing, bind),
+                        Some(existing) => !same_bind(existing, bind) || forced.contains(name),
                         None => true,
                     }
                 }

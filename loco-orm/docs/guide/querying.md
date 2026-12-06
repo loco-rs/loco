@@ -2904,6 +2904,46 @@ Part::upsert(Part::new().code("g1").hits(5))
     .await?;
 ```
 
+## 69. Forcing, clearing and locking a changed column
+
+`attribute_will_change!`, `clear_attribute_change` and `attr_readonly` are three small
+methods on the changeset (D163). Every `update` here goes through `change()`; nothing mutates
+the record.
+
+```rust
+// `pirate.catchphrase_will_change!`: the column is a change with the same value on both sides,
+// and the update writes it (one statement, only that column).
+let pirate = Pirate::new().catchphrase("arr").ship("Pearl").create(db).await?;
+let forced = pirate.clone().change().will_change(Pirate::catchphrase);
+assert!(forced.will_save_change_to(Pirate::catchphrase));
+forced.update(db).await?; // UPDATE "d2_pirates" SET "catchphrase" = ? WHERE ..
+
+// `pirate.clear_catchphrase_change`: keep "Ahoy!" readable, send nothing.
+let cleared = pirate
+    .clone()
+    .change()
+    .catchphrase("Ahoy!")
+    .clear_change(Pirate::catchphrase);
+assert_eq!(cleared.attribute(Pirate::catchphrase).as_deref(), Some("Ahoy!"));
+assert!(!cleared.is_changed());
+
+// `attr_readonly :ship`: the create shape sets it; the changeset has no `ship(..)` setter,
+// so `pirate.change().ship("Revenge")` is a compile error.
+#[model(table = "d2_pirates")]
+pub struct Pirate {
+    pub id: Id<Pirate>,
+    pub catchphrase: Option<String>,
+    pub parrot_id: Option<i32>,
+    #[column(readonly)]
+    pub ship: Option<String>,
+}
+```
+
+`Pirate::primary_key()` is `"id"`, and `Pirate::query_constraints_list()` is `None` (a model has one
+key column; `query_constraints` is a gap). A class-level verb inside `scoping { }` is an
+explicit query: `Topic::filter(scope).filter(Topic::id.eq(id)).first(db).await.required()`.
+Tested in `loco-orm/tests/d2_features.rs`.
+
 ## Connection and driver settings
 
 `ConnectOptions` carries the pool and driver settings. The defaults suit most apps; these

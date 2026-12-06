@@ -659,6 +659,20 @@ pub trait Keyed: Model {
     fn ids<E: Executor>(db: &E) -> impl Future<Output = Result<Vec<Self::Key>>> + Send {
         async move { Query::<Self>::new().ids(db).await }
     }
+
+    /// The key column's name (Rails `primary_key`).
+    #[must_use]
+    fn primary_key() -> &'static str {
+        Self::KEY_COLUMN
+    }
+
+    /// The columns rows are addressed by when they are not the primary key (Rails
+    /// `query_constraints_list`): `None` for a model with a one-column key, which is every
+    /// `Keyed` model until composite keys are built.
+    #[must_use]
+    fn query_constraints_list() -> Option<&'static [&'static str]> {
+        None
+    }
 }
 
 /// `key_column = key`.

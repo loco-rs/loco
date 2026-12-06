@@ -11,8 +11,9 @@ area = "callbacks"
 ruby = "test_before_commit_exception_should_pop_transaction_stack"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "deferred(transaction-callbacks)"
-tags = ["spec-gap:12.16", "t1e:was:deferred(transaction-callbacks)", "t1f:was:na(R09)"]
+status = "port"
+decision = "D163"
+tags = ["spec-gap:12.16", "t1e:was:deferred(transaction-callbacks)", "t1f:was:na(R09)", "d2:was:deferred(transaction-callbacks)"]
 
 [[test]]
 id = "transaction_callbacks__test_call_after_commit_after_transaction_commits"
@@ -121,8 +122,9 @@ area = "callbacks"
 ruby = "test_save_in_after_create_commit_wont_invoke_extra_after_create_commit"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "deferred(after-commit-writes)"
-tags = ["t1f:was:port"]
+status = "port"
+decision = "D163"
+tags = ["t1f:was:port", "d2:was:deferred(after-commit-writes)"]
 
 [[test]]
 id = "transaction_callbacks__test_only_call_after_commit_on_create_and_doesnt_leaky"
@@ -159,8 +161,9 @@ area = "callbacks"
 ruby = "test_call_after_rollback_after_transaction_rollsback"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "deferred(transaction-callbacks)"
-tags = ["spec-gap:12.16"]
+status = "port"
+decision = "D163"
+tags = ["spec-gap:12.16", "d2:was:deferred(transaction-callbacks)"]
 
 [[test]]
 id = "transaction_callbacks__test_only_call_after_rollback_on_update_after_transaction_rollsback_for_existing_record"
@@ -169,8 +172,9 @@ area = "callbacks"
 ruby = "test_only_call_after_rollback_on_update_after_transaction_rollsback_for_existing_record"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "deferred(transaction-callbacks)"
-tags = ["spec-gap:12.16"]
+status = "port"
+decision = "D163"
+tags = ["spec-gap:12.16", "d2:was:deferred(transaction-callbacks)"]
 
 [[test]]
 id = "transaction_callbacks__test_only_call_after_rollback_on_update_after_transaction_rollsback_for_existing_record_on_touch"
@@ -179,8 +183,9 @@ area = "callbacks"
 ruby = "test_only_call_after_rollback_on_update_after_transaction_rollsback_for_existing_record_on_touch"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "deferred(transaction-callbacks)"
-tags = ["spec-gap:12.16"]
+status = "port"
+decision = "D163"
+tags = ["spec-gap:12.16", "d2:was:deferred(transaction-callbacks)"]
 
 [[test]]
 id = "transaction_callbacks__test_only_call_after_rollback_on_destroy_after_transaction_rollsback_for_destroyed_record"
@@ -189,8 +194,9 @@ area = "callbacks"
 ruby = "test_only_call_after_rollback_on_destroy_after_transaction_rollsback_for_destroyed_record"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "deferred(transaction-callbacks)"
-tags = ["spec-gap:12.16"]
+status = "port"
+decision = "D163"
+tags = ["spec-gap:12.16", "d2:was:deferred(transaction-callbacks)"]
 
 [[test]]
 id = "transaction_callbacks__test_only_call_after_rollback_on_create_after_transaction_rollsback_for_new_record"
@@ -199,8 +205,9 @@ area = "callbacks"
 ruby = "test_only_call_after_rollback_on_create_after_transaction_rollsback_for_new_record"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "deferred(transaction-callbacks)"
-tags = ["spec-gap:12.16"]
+status = "port"
+decision = "D163"
+tags = ["spec-gap:12.16", "d2:was:deferred(transaction-callbacks)"]
 
 [[test]]
 id = "transaction_callbacks__test_call_after_rollback_when_commit_fails"
@@ -209,8 +216,9 @@ area = "callbacks"
 ruby = "test_call_after_rollback_when_commit_fails"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "deferred(transaction-callbacks)"
-tags = ["spec-gap:12.16", "t1e:was:deferred(transaction-callbacks)", "t1f:was:na(R09)"]
+status = "port"
+decision = "D163"
+tags = ["spec-gap:12.16", "t1e:was:deferred(transaction-callbacks)", "t1f:was:na(R09)", "d2:was:deferred(transaction-callbacks)"]
 
 [[test]]
 id = "transaction_callbacks__test_only_call_after_rollback_on_records_rolled_back_to_a_savepoint"
@@ -219,8 +227,9 @@ area = "callbacks"
 ruby = "test_only_call_after_rollback_on_records_rolled_back_to_a_savepoint"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "deferred(transaction-callbacks)"
-tags = ["spec-gap:12.16"]
+status = "port"
+decision = "D163"
+tags = ["spec-gap:12.16", "d2:was:deferred(transaction-callbacks)"]
 
 [[test]]
 id = "transaction_callbacks__test_only_call_after_rollback_on_records_rolled_back_to_a_savepoint_when_release_savepoint_fails"
@@ -229,8 +238,9 @@ area = "callbacks"
 ruby = "test_only_call_after_rollback_on_records_rolled_back_to_a_savepoint_when_release_savepoint_fails"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "deferred(transaction-callbacks)"
-tags = ["spec-gap:12.16"]
+status = "port"
+decision = "D163"
+tags = ["spec-gap:12.16", "d2:was:deferred(transaction-callbacks)"]
 
 [[test]]
 id = "transaction_callbacks__test_after_commit_callback_should_not_swallow_errors"
@@ -239,8 +249,9 @@ area = "callbacks"
 ruby = "test_after_commit_callback_should_not_swallow_errors"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "deferred(transaction-callbacks)"
-tags = ["spec-gap:12.16"]
+status = "port"
+decision = "D163"
+tags = ["spec-gap:12.16", "d2:was:deferred(transaction-callbacks)"]
 
 [[test]]
 id = "transaction_callbacks__test_after_commit_callback_when_raise_should_not_restore_state"
@@ -249,8 +260,9 @@ area = "callbacks"
 ruby = "test_after_commit_callback_when_raise_should_not_restore_state"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "deferred(transaction-callbacks)"
-tags = ["spec-gap:12.16"]
+status = "port"
+decision = "D163"
+tags = ["spec-gap:12.16", "d2:was:deferred(transaction-callbacks)"]
 
 [[test]]
 id = "transaction_callbacks__test_after_rollback_callback_should_not_swallow_errors_when_set_to_raise"
@@ -259,8 +271,9 @@ area = "callbacks"
 ruby = "test_after_rollback_callback_should_not_swallow_errors_when_set_to_raise"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "deferred(transaction-callbacks)"
-tags = ["spec-gap:12.16"]
+status = "port"
+decision = "D163"
+tags = ["spec-gap:12.16", "d2:was:deferred(transaction-callbacks)"]
 
 [[test]]
 id = "transaction_callbacks__test_after_commit_callback_should_not_rollback_state_that_already_been_succeeded"
@@ -279,8 +292,9 @@ area = "callbacks"
 ruby = "test_after_rollback_callback_when_raise_should_restore_state"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "deferred(transaction-callbacks)"
-tags = ["spec-gap:12.16"]
+status = "port"
+decision = "D163"
+tags = ["spec-gap:12.16", "d2:was:deferred(transaction-callbacks)"]
 
 [[test]]
 id = "transaction_callbacks__test_after_rollback_callbacks_should_validate_on_condition"
@@ -289,8 +303,9 @@ area = "callbacks"
 ruby = "test_after_rollback_callbacks_should_validate_on_condition"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "deferred(transaction-callbacks)"
-tags = ["spec-gap:12.16"]
+status = "port"
+decision = "D163"
+tags = ["spec-gap:12.16", "d2:was:deferred(transaction-callbacks)"]
 
 [[test]]
 id = "transaction_callbacks__test_after_commit_callbacks_should_validate_on_condition"
@@ -309,8 +324,9 @@ area = "callbacks"
 ruby = "test_after_commit_chain_not_called_on_errors"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "deferred(transaction-callbacks)"
-tags = ["spec-gap:12.16"]
+status = "port"
+decision = "D163"
+tags = ["spec-gap:12.16", "d2:was:deferred(transaction-callbacks)"]
 
 [[test]]
 id = "transaction_callbacks__test_saving_a_record_with_a_belongs_to_that_specifies_touching_the_parent_should_call_callbacks_on_the_parent_object"
@@ -338,8 +354,9 @@ area = "callbacks"
 ruby = "test_saving_two_records_that_override_object_id_should_run_after_rollback_callbacks_for_both"
 class = "TransactionCallbacksTest"
 kind = "def"
-status = "deferred(transaction-callbacks)"
-tags = ["spec-gap:12.16", "t1e:was:deferred(transaction-callbacks)", "t1f:was:na(R09)"]
+status = "port"
+decision = "D163"
+tags = ["spec-gap:12.16", "t1e:was:deferred(transaction-callbacks)", "t1f:was:na(R09)", "d2:was:deferred(transaction-callbacks)"]
 
 [[test]]
 id = "transaction_callbacks__test_after_commit_does_not_mutate_the_if_options_array"
@@ -375,8 +392,9 @@ area = "callbacks"
 ruby = "test_before_commit_actions"
 class = "CallbacksOnMultipleActionsTest"
 kind = "def"
-status = "deferred(transaction-callbacks)"
-tags = ["spec-gap:12.16"]
+status = "port"
+decision = "D163"
+tags = ["spec-gap:12.16", "d2:was:deferred(transaction-callbacks)"]
 
 [[test]]
 id = "transaction_callbacks__test_before_commit_update_in_same_transaction"
@@ -385,8 +403,9 @@ area = "callbacks"
 ruby = "test_before_commit_update_in_same_transaction"
 class = "CallbacksOnMultipleActionsTest"
 kind = "def"
-status = "deferred(transaction-callbacks)"
-tags = ["spec-gap:12.16"]
+status = "port"
+decision = "D163"
+tags = ["spec-gap:12.16", "d2:was:deferred(transaction-callbacks)"]
 
 [[test]]
 id = "transaction_callbacks__test_callbacks_run_in_order_defined_in_model_if_using_run_after_transaction_callbacks_in_order_defined"
@@ -444,8 +463,9 @@ area = "callbacks"
 ruby = "test_rollback_on_multiple_deletions"
 class = "CallbacksOnDestroyUpdateActionRaceTest"
 kind = "def"
-status = "deferred(transaction-callbacks)"
-tags = ["spec-gap:12.16"]
+status = "port"
+decision = "D163"
+tags = ["spec-gap:12.16", "d2:was:deferred(transaction-callbacks)"]
 
 [[test]]
 id = "transaction_callbacks__test_trigger_on_update_where_row_was_deleted"
@@ -472,8 +492,9 @@ area = "callbacks"
 ruby = "test_created_callback_called_on_last_to_save_of_separate_instances_in_a_transaction"
 class = "CallbacksOnMultipleInstancesInATransactionTest"
 kind = "def"
-status = "deferred(after-commit-dedupe)"
-tags = ["t1f:was:port"]
+status = "port"
+decision = "D163"
+tags = ["t1f:was:port", "d2:was:deferred(after-commit-dedupe)"]
 
 [[test]]
 id = "transaction_callbacks__test_created_callback_called_on_first_to_save_in_transaction_with_old_configuration"
@@ -491,8 +512,9 @@ area = "callbacks"
 ruby = "test_updated_callback_called_on_last_to_save_of_separate_instances_in_a_transaction"
 class = "CallbacksOnMultipleInstancesInATransactionTest"
 kind = "def"
-status = "deferred(after-commit-dedupe)"
-tags = ["t1f:was:port"]
+status = "port"
+decision = "D163"
+tags = ["t1f:was:port", "d2:was:deferred(after-commit-dedupe)"]
 
 [[test]]
 id = "transaction_callbacks__test_updated_callback_called_on_first_to_save_in_transaction_with_old_configuration"
@@ -519,8 +541,9 @@ area = "callbacks"
 ruby = "test_updated_callback_called_on_first_to_save_when_followed_in_transaction_by_destroy_from_separate_instance_with_old_configuration"
 class = "CallbacksOnMultipleInstancesInATransactionTest"
 kind = "def"
-status = "deferred(after-commit-dedupe)"
-tags = ["t1f:was:na(R16)"]
+status = "port"
+decision = "D163"
+tags = ["t1f:was:na(R16)", "d2:was:deferred(after-commit-dedupe)"]
 
 [[test]]
 id = "transaction_callbacks__test_destroyed_callbacks_called_on_destroyed_instance_even_when_followed_by_update_from_separate_instances_in_a_transaction"

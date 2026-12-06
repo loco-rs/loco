@@ -145,6 +145,7 @@ reports drift instead.
 | Attribute | Meaning |
 |---|---|
 | `#[column(name = "type")]` | exact column name (always quoted); use when the name is a Rust keyword, differs in case, or collides with a verb (§2.6) |
+| `#[column(readonly)]` | Rails `attr_readonly` (D163): the create shape sets it, the changeset has no setter and no `set_some` for it; an attempt to write it after create does not compile |
 | `#[column(default)]` | the database has a default; the field is optional in `M::new()` and read back after insert |
 | `#[column(generate = path)]` | `path: fn() -> T` fills the column on create (and `insert_many`, `upsert`) when the caller left it unset, before validation; a value the caller sets wins; the field is optional in `M::new()` (D158) |
 | `#[column(generate)]` | no default: a `before_validation` / `before_create` callback fills it with `Draft::set`; still unset at the INSERT is `Error::Validation` (`ErrorKind::Blank`) and no statement runs (D158) |
@@ -1666,8 +1667,11 @@ query is dropped from the subquery.
   `restore_all()`. `update_saved(db)` and a create shape's `create_saved(db)` return
   `Saved<M>` (dereferences to the record): `saved_changes()`, `has_saved_changes()`,
   `saved_change_to(col)`, `saved_change_to_attribute(col)`, `attribute_before_last_save(col)`.
-  A column is a typed constant; `ColumnRef::name()` only reports. In-place mutation,
-  `will_change!`, `clear_*_change` and unsaved records have no counterpart (R17).
+  A column is a typed constant; `ColumnRef::name()` only reports. In-place mutation
+  and unsaved records have no counterpart (R17). `will_change(col)` (D163, `attribute_will_change!`) lists the column
+  as changed with the stored value on both sides and `update` writes it; `clear_change(col)`
+  (`clear_attribute_change`) drops the pending write and keeps the value readable through `attribute(col)`.
+  `Keyed::primary_key()` and `query_constraints_list()` (`None` for a one-column key) are the reflection readers.
 - `create_with` (D123): `Query::create_with(shape)` (later calls replace per column),
   `without_create_with()`, `scope_for_create()` (typed `get(col)`), `create(new, db)` and
   `first_or_create(new, db) -> (M, bool)` start a row from `new`, over `create_with`, over

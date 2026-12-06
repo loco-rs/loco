@@ -460,4 +460,14 @@ gap!(dirty__test_save_should_store_serialized_attributes_even_with_partial_write
 gap!(dirty__test_save_always_should_update_timestamps_when_serialized_attributes_are_present, "serialized-attribute");
 gap!(dirty__test_save_should_not_save_serialized_attribute_with_partial_writes_if_not_present, "serialized-attribute");
 // `cpk_postgresql_identity_table` has a composite key (`persistence-composite-key`).
-gap!(dirty__test_partial_insert_off_with_changed_composite_identity_primary_key_attribute, "persistence-composite-key");
+#[tokio::test]
+async fn dirty__test_partial_insert_off_with_changed_composite_identity_primary_key_attribute() {
+    // PostgreSQL only.
+    if rails_skipped() {
+        return;
+    }
+    if known_gap(OracleDialect::Postgres, "persistence-composite-key") {
+        return;
+    }
+    unreachable!("composite key");
+}

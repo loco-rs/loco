@@ -148,3 +148,43 @@ pub struct CountedPerson {
 crate::ser_model!(CountedPerson);
 
 impl Callbacks for CountedPerson {}
+
+/// `topics` whose `before_validation` writes `author_name` (`update_attribute :author_name,
+/// "David"`) and whose `after_create` / `after_update` count what they saw.
+#[model(table = "topics", callbacks)]
+pub struct D2Named {
+    pub id: Id<D2Named>,
+    #[column(max_len = 250)]
+    pub title: Option<String>,
+    pub author_name: Option<String>,
+}
+crate::ser_model!(D2Named);
+
+impl Callbacks for D2Named {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain.before_validation(|draft| {
+            draft.set(Self::author_name, "David");
+            Ok(())
+        });
+    }
+
+    async fn after_write<E: Executor>(&self, op: Op, _db: &E) -> Result<()> {
+        // `after_create :track_create` and `after_update :call_once` (a changed author name).
+        if matches!(op, Op::Create | Op::Update) {
+            say("call_once");
+        }
+        Ok(())
+    }
+}
+
+/// `Minivan` with `attr_readonly :color` (`minivan.rb`).
+#[model(table = "minivans")]
+pub struct ReadonlyMinivan {
+    #[key]
+    pub minivan_id: String,
+    pub name: Option<String>,
+    pub speedometer_id: Option<String>,
+    #[column(readonly)]
+    pub color: Option<String>,
+}
+crate::ser_model!(ReadonlyMinivan);

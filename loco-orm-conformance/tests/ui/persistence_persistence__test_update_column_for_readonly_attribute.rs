@@ -1,0 +1,12 @@
+// persistence_test.rb:1226 `test_update_column_for_readonly_attribute`: `minivan.update_column(:color, "black")` raises `ActiveRecordError`
+// because `attr_readonly :color`. A `#[column(readonly)]` column has no setter on the changeset,
+// so the write does not compile.
+
+use loco_orm_conformance::ar::assoc::d2::ReadonlyMinivan;
+use loco_orm_conformance::prelude::*;
+
+async fn write(tx: &Transaction<'_>, minivan: ReadonlyMinivan) {
+    let _ = minivan.change().color("black").update(tx).await;
+}
+
+fn main() {}
