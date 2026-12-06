@@ -361,13 +361,9 @@ impl<M: Writable, S: Ready, R> UpsertOn<M, S, R> {
     ) -> crate::error::Result<Vec<InsertAst>> {
         let mut rows = Self::deduplicated(self.rows.clone(), &self.target);
         crate::write::check_rows::<M>(&mut rows)?;
-        Ok(plan_statements::<M>(
-            rows,
-            now,
-            limit,
-            returning,
-            &|columns, explicit| Some(self.conflict(columns, explicit, now)),
-        ))
+        Ok(plan_statements::<M>(rows, now, limit, returning, &|columns, explicit| {
+            Some(self.conflict(columns, explicit, now))
+        }))
     }
 }
 

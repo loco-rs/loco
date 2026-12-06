@@ -15,8 +15,8 @@ use loco_orm::{TransactionEvent as Ev, TransactionKind, TransactionOutcome as Ou
 use loco_orm_conformance::fixtures::topics;
 use loco_orm_conformance::mig::Sym;
 use loco_orm_conformance::models::Topic;
-use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::oracle::Dialect;
 use serde_json::{json, Value};
 
 const FIXTURES: &[&str] = &["topics"];
@@ -47,8 +47,7 @@ type Log = Arc<Mutex<Vec<Ev>>>;
 fn subscribe(cx: &Cx) -> Log {
     let log = Log::default();
     let sink = Arc::clone(&log);
-    cx.db()
-        .on_transaction(move |e| sink.lock().unwrap().push(*e));
+    cx.db().on_transaction(move |e| sink.lock().unwrap().push(*e));
     log
 }
 
@@ -232,31 +231,18 @@ async fn transaction_instrumentation__test_transaction_instrumentation_with_save
     check("L131", &ends.len());
     // `savepoint_event, real_event = events`: the savepoint ends first, each with
     // the id its own start carried (`assert_same`).
-    let [Ev::Finished {
-        id: sp,
-        kind: TransactionKind::Savepoint,
-        outcome: o1,
-    }, Ev::Finished {
-        id: rl,
-        kind: TransactionKind::Real,
-        outcome: o2,
-    }] = ends[..]
+    let [Ev::Finished { id: sp, kind: TransactionKind::Savepoint, outcome: o1 }, Ev::Finished { id: rl, kind: TransactionKind::Real, outcome: o2 }] =
+        ends[..]
     else {
         panic!("expected a savepoint then a real transaction, got {ends:?}");
     };
     // Each transaction finished with the id it started with.
-    all.contains(&Ev::Started {
-        id: *sp,
-        kind: TransactionKind::Savepoint,
-    })
-    .then_some(())
-    .expect("the savepoint started before it finished");
-    all.contains(&Ev::Started {
-        id: *rl,
-        kind: TransactionKind::Real,
-    })
-    .then_some(())
-    .expect("the transaction started before it finished");
+    all.contains(&Ev::Started { id: *sp, kind: TransactionKind::Savepoint })
+        .then_some(())
+        .expect("the savepoint started before it finished");
+    all.contains(&Ev::Started { id: *rl, kind: TransactionKind::Real })
+        .then_some(())
+        .expect("the transaction started before it finished");
     check("L134", &transaction());
     check("L135", &sym(*o1));
     check("L137", &transaction());
@@ -384,8 +370,7 @@ async fn transaction_instrumentation__test_transaction_instrumentation_with_rest
     cx.db()
         .transaction(async |tx| {
             retitle(&topic, "Sinatra", tx).await;
-            tx.transaction::<_, _, loco_orm::Error>(async |_empty| Ok(()))
-                .await
+            tx.transaction::<_, _, loco_orm::Error>(async |_empty| Ok(())).await
         })
         .await
         .unwrap();
@@ -399,10 +384,7 @@ async fn transaction_instrumentation__test_transaction_instrumentation_only_fire
 {
     let cx = Cx::isolated(FIXTURES).await;
     let log = subscribe(&cx);
-    cx.db()
-        .transaction::<_, _, loco_orm::Error>(async |_tx| Ok(()))
-        .await
-        .unwrap();
+    cx.db().transaction::<_, _, loco_orm::Error>(async |_tx| Ok(())).await.unwrap();
     check("L281", &!finished(&log).is_empty());
 }
 
@@ -501,18 +483,9 @@ async fn transaction_instrumentation__test_transaction_instrumentation_on_failed
             Ok(())
         })
         .await;
-    committed
-        .is_err()
-        .then_some(())
-        .expect("the COMMIT must fail");
+    committed.is_err().then_some(()).expect("the COMMIT must fail");
     let notified = events(&log).iter().any(|e| {
-        matches!(
-            e,
-            Ev::Finished {
-                outcome: Out::Incomplete,
-                ..
-            }
-        )
+        matches!(e, Ev::Finished { outcome: Out::Incomplete, .. })
     });
     check("L386", &notified);
     for sql in ["DROP TABLE z1_fc_children", "DROP TABLE z1_fc_parents"] {

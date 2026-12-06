@@ -129,10 +129,7 @@ async fn published_page_filters_and_edges() {
     let none = Post::published_page(&Listing::default(), 1, 10, db)
         .await
         .unwrap();
-    assert_eq!(
-        (none.items.len(), none.total_items, none.total_pages),
-        (0, 0, 0)
-    );
+    assert_eq!((none.items.len(), none.total_items, none.total_pages), (0, 0, 0));
 
     for i in 0..5 {
         published(

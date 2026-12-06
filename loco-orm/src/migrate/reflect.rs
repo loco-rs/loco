@@ -275,8 +275,7 @@ impl<E: Executor> SchemaReader<'_, E> {
                 c.comment = r.get_string(4)?.filter(|s| !s.trim().is_empty());
                 c.primary_key = r.get_bool(7)?.unwrap_or(false);
                 c.auto_increment = !identity.is_empty()
-                    || c.default_expression()
-                        .is_some_and(|e| e.starts_with("nextval("));
+                    || c.default_expression().is_some_and(|e| e.starts_with("nextval("));
                 c.generated = !r.get_string(6)?.unwrap_or_default().is_empty();
                 if !identity.is_empty() {
                     c.default = None;
@@ -376,20 +375,13 @@ impl<E: Executor> SchemaReader<'_, E> {
 
     /// One index by name.
     pub async fn index_named(&self, table: &str, name: &str) -> Result<Option<DbIndex>> {
-        Ok(self
-            .indexes(table)
-            .await?
-            .into_iter()
-            .find(|i| i.name == name))
+        Ok(self.indexes(table).await?.into_iter().find(|i| i.name == name))
     }
 
     /// Rails' `index_exists?(table, columns)`: an index on exactly these columns.
     pub async fn index_exists(&self, table: &str, columns: &[&str]) -> Result<bool> {
         let keys = columns.join(",");
-        Ok(!self
-            .rows(Read::HasIndexOn, &[table, &keys])
-            .await?
-            .is_empty())
+        Ok(!self.rows(Read::HasIndexOn, &[table, &keys]).await?.is_empty())
     }
 
     /// Rails' `index_name_exists?`.
@@ -544,8 +536,7 @@ impl<E: Executor> SchemaReader<'_, E> {
 
     /// An index on exactly this one column.
     pub async fn index_exists_of<C: Column>(&self, _column: C) -> Result<bool> {
-        self.index_exists(<C::Model as Model>::TABLE, &[C::NAME])
-            .await
+        self.index_exists(<C::Model as Model>::TABLE, &[C::NAME]).await
     }
 
     /// A foreign key on this one column.
@@ -671,17 +662,11 @@ fn sqlite_fk_meta(ddl: &str, column: &str) -> (Option<String>, bool, bool) {
     let name = constraint_name(ddl, &upper, at);
     let tail = &upper[at..];
     let end = tail.find("FOREIGN KEY (\"").map_or(tail.len(), |_| {
-        tail[1..]
-            .find("FOREIGN KEY (\"")
-            .map_or(tail.len(), |n| n + 1)
+        tail[1..].find("FOREIGN KEY (\"").map_or(tail.len(), |n| n + 1)
     });
     let tail = &tail[..end];
     let deferrable = tail.contains("DEFERRABLE") && !tail.contains("NOT DEFERRABLE");
-    (
-        name,
-        deferrable,
-        deferrable && tail.contains("INITIALLY DEFERRED"),
-    )
+    (name, deferrable, deferrable && tail.contains("INITIALLY DEFERRED"))
 }
 
 fn sqlite_checks(ddl: &str, table: &str) -> Vec<DbCheck> {
@@ -743,18 +728,7 @@ fn column_of(name: String, sql_type: &str, null: bool, default: Option<&str>) ->
                 .split(',')
                 .filter_map(|n| n.trim().parse().ok())
                 .collect();
-            (
-                format!(
-                    "{}{}",
-                    base[..open].trim(),
-                    if tail.is_empty() {
-                        String::new()
-                    } else {
-                        format!(" {tail}")
-                    }
-                ),
-                args,
-            )
+            (format!("{}{}", base[..open].trim(), if tail.is_empty() { String::new() } else { format!(" {tail}") }), args)
         }
         None => (base.trim().to_owned(), Vec::new()),
     };
@@ -770,23 +744,20 @@ fn column_of(name: String, sql_type: &str, null: bool, default: Option<&str>) ->
             args.first().copied(),
             args.get(1).copied(),
         ),
-        "character varying" | "varchar" | "character" | "char" | "nvarchar"
-        | "varying character" => (DbColumnType::Varchar, args.first().copied(), None, None),
+        "character varying" | "varchar" | "character" | "char" | "nvarchar" | "varying character" => {
+            (DbColumnType::Varchar, args.first().copied(), None, None)
+        }
         "text" | "clob" => (DbColumnType::LongText, None, None, None),
         "boolean" | "bool" => (DbColumnType::Boolean, None, None, None),
         "date" => (DbColumnType::Day, None, None, None),
-        "time" | "time without time zone" => {
-            (DbColumnType::TimeOfDay, None, args.first().copied(), None)
-        }
+        "time" | "time without time zone" => (DbColumnType::TimeOfDay, None, args.first().copied(), None),
         "datetime" | "timestamp" | "timestamp without time zone" => {
             (DbColumnType::Moment, None, args.first().copied(), None)
         }
         "timestamptz" | "timestamp with time zone" => {
             (DbColumnType::MomentTz, None, args.first().copied(), None)
         }
-        "bytea" | "blob" | "binary" | "varbinary" => {
-            (DbColumnType::Blob, args.first().copied(), None, None)
-        }
+        "bytea" | "blob" | "binary" | "varbinary" => (DbColumnType::Blob, args.first().copied(), None, None),
         "uuid" => (DbColumnType::Guid, None, None, None),
         "json" => (DbColumnType::JsonPlain, None, None, None),
         "jsonb" => (DbColumnType::JsonBinary, None, None, None),

@@ -217,13 +217,7 @@ mod tests {
     #[test]
     fn one_column_and_existence_reads_are_targeted() {
         for d in [Dialect::Sqlite, Dialect::Postgres] {
-            for r in [
-                Read::HasTable,
-                Read::HasView,
-                Read::OneColumn,
-                Read::HasIndex,
-                Read::HasIndexOn,
-            ] {
+            for r in [Read::HasTable, Read::HasView, Read::OneColumn, Read::HasIndex, Read::HasIndexOn] {
                 assert!(sql(d, r).is_some(), "{d:?} {r:?}");
             }
         }

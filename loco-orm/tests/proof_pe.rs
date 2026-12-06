@@ -5,7 +5,7 @@
 //! Primary design for the transaction block is the async-closure form
 //! (`db.transaction(async |tx| ..)`); it is exercised here, and its `Send`-ness is
 //! pinned by `tests/ui/ok_transaction_closure_send.rs`. The boxed fallback of PLAN §2
-//!
+//! 
 
 // Tests fail by panicking.
 #![allow(

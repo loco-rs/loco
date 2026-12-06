@@ -216,10 +216,7 @@ impl DumpOptions {
     /// (Rails `SchemaDumper.fk_ignore_pattern`). A name loco-orm derives
     /// (`fk_<table>_<columns>`) is never dumped.
     #[must_use]
-    pub fn fk_ignore_where(
-        mut self,
-        unnamed: impl Fn(&str) -> bool + Send + Sync + 'static,
-    ) -> Self {
+    pub fn fk_ignore_where(mut self, unnamed: impl Fn(&str) -> bool + Send + Sync + 'static) -> Self {
         self.fk_unnamed = Some(Box::new(unnamed));
         self
     }
@@ -296,10 +293,7 @@ impl Db {
     /// first; empty when nothing is applied (Rails `dump_schema_versions`).
     pub async fn dump_schema_versions(&self) -> Result<String> {
         let rows = self.fetch_text(reflect::versions(), vec![]).await?;
-        let versions: Vec<String> = rows
-            .into_iter()
-            .filter_map(|r| r.into_iter().next().flatten())
-            .collect();
+        let versions: Vec<String> = rows.into_iter().filter_map(|r| r.into_iter().next().flatten()).collect();
         if versions.is_empty() {
             return Ok(String::new());
         }
@@ -341,7 +335,7 @@ impl Db {
             sql: sql.to_owned(),
             binds: vec![],
             skip_cache: true,
-            reports: Vec::new(),
+                reports: Vec::new(),
         })
         .await
     }
@@ -432,9 +426,7 @@ async fn read_postgres(db: &Db, options: &DumpOptions) -> Result<SchemaDump> {
             default.clone()
         };
         let ty = pg_type(&type_text, &enum_names);
-        let serial = default
-            .as_deref()
-            .is_some_and(|d| d.starts_with("nextval("));
+        let serial = default.as_deref().is_some_and(|d| d.starts_with("nextval("));
         let primary_key = keys
             .get(&table)
             .is_some_and(|cols| cols.iter().any(|c| *c == name));
@@ -465,7 +457,9 @@ async fn read_postgres(db: &Db, options: &DumpOptions) -> Result<SchemaDump> {
             .filter_map(|v| v.parse().ok())
             .collect();
         let names: Vec<String> = parts.iter().map(|p| unquote(p)).collect();
-        let all_columns = names.iter().all(|n| t.columns.iter().any(|c| &c.name == n));
+        let all_columns = names
+            .iter()
+            .all(|n| t.columns.iter().any(|c| &c.name == n));
         let (columns, expression) = if all_columns {
             (names.clone(), None)
         } else {
@@ -681,7 +675,10 @@ fn literal(text: &str, quoted: Option<String>, ty: &DumpType) -> DumpDefault {
             "false" | "0" | "f" => DumpDefault::Literal("false".into()),
             _ => DumpDefault::Sql(text.to_owned()),
         },
-        (DumpType::SmallInt | DumpType::Integer(_) | DumpType::BigInt, quoted) => {
+        (
+            DumpType::SmallInt | DumpType::Integer(_) | DumpType::BigInt,
+            quoted,
+        ) => {
             let n = quoted.unwrap_or_else(|| text.to_owned());
             if n.parse::<i64>().is_ok() {
                 DumpDefault::Literal(n)
@@ -692,11 +689,7 @@ fn literal(text: &str, quoted: Option<String>, ty: &DumpType) -> DumpDefault {
         (DumpType::Float | DumpType::Double, quoted) => {
             let n = quoted.unwrap_or_else(|| text.to_owned());
             if n.parse::<f64>().is_ok() && !n.contains(['n', 'N', 'i', 'I']) {
-                let n = if n.contains(['.', 'e', 'E']) {
-                    n
-                } else {
-                    format!("{n}.0")
-                };
+                let n = if n.contains(['.', 'e', 'E']) { n } else { format!("{n}.0") };
                 DumpDefault::Literal(n)
             } else {
                 DumpDefault::Sql(text.to_owned())
@@ -744,16 +737,10 @@ fn strip_check(def: &str) -> String {
             .take_while(|c| c.is_ascii_digit() || *c == '.' || *c == '-')
             .collect();
         let cast = tail[number.len()..].strip_prefix(")::").and_then(|after| {
-            [
-                "numeric",
-                "integer",
-                "bigint",
-                "smallint",
-                "double precision",
-            ]
-            .iter()
-            .find(|ty| after.starts_with(**ty))
-            .map(|ty| after.len() - ty.len())
+            ["numeric", "integer", "bigint", "smallint", "double precision"]
+                .iter()
+                .find(|ty| after.starts_with(**ty))
+                .map(|ty| after.len() - ty.len())
         });
         match cast {
             Some(left) if !number.is_empty() => {
@@ -794,12 +781,7 @@ fn unwrap_parens(text: &str) -> Option<&str> {
 
 /// `EXCLUDE USING gist (daterange(a, b) WITH &&) WHERE ((a IS NOT NULL))` and the
 /// deferral words.
-fn parse_exclusion(
-    name: &str,
-    def: &str,
-    deferrable: bool,
-    immediate: bool,
-) -> Option<DumpExclusion> {
+fn parse_exclusion(name: &str, def: &str, deferrable: bool, immediate: bool) -> Option<DumpExclusion> {
     let rest = def.strip_prefix("EXCLUDE USING ")?;
     let (using, rest) = rest.split_once(' ')?;
     let open = rest.find('(')?;
@@ -1018,9 +1000,7 @@ fn is_type_check(expr: &str) -> bool {
     e.split_once(" BETWEEN ").is_some_and(|(col, range)| {
         col.starts_with('"')
             && range.split_once(" AND ").is_some_and(|(lo, hi)| {
-                lo.trim_start_matches('-')
-                    .chars()
-                    .all(|c| c.is_ascii_digit())
+                lo.trim_start_matches('-').chars().all(|c| c.is_ascii_digit())
                     && hi.chars().all(|c| c.is_ascii_digit())
             })
     })
@@ -1040,9 +1020,9 @@ fn sqlite_type(text: &str) -> DumpType {
         "bigint" => DumpType::BigInt,
         "float" | "real" => DumpType::Float,
         "double" | "double precision" => DumpType::Double,
-        "decimal" | "numeric" => {
-            DumpType::Decimal(first.map(|p| (p, numbers.get(1).copied().unwrap_or(0))))
-        }
+        "decimal" | "numeric" => DumpType::Decimal(
+            first.map(|p| (p, numbers.get(1).copied().unwrap_or(0))),
+        ),
         "varchar" | "character varying" | "nvarchar" => DumpType::Varchar(first),
         "char" | "character" => DumpType::Char(first.unwrap_or(1)),
         "text" | "clob" => DumpType::Text,
@@ -1148,10 +1128,7 @@ async fn read_sqlite(db: &Db, options: &DumpOptions) -> Result<SchemaDump> {
         if s(&row, 4)? == "pk" || name.starts_with("sqlite_autoindex") {
             continue;
         }
-        if found
-            .last()
-            .is_none_or(|f| f.table != table || f.name != name)
-        {
+        if found.last().is_none_or(|f| f.table != table || f.name != name) {
             found.push(Found {
                 table,
                 name,
@@ -1191,9 +1168,7 @@ async fn read_sqlite(db: &Db, options: &DumpOptions) -> Result<SchemaDump> {
         let sql = index_sql.get(&name).cloned().unwrap_or_default();
         let upper = sql.to_ascii_uppercase();
         let where_ = if partial {
-            upper
-                .rfind(" WHERE ")
-                .map(|at| sql[at + 7..].trim().to_owned())
+            upper.rfind(" WHERE ").map(|at| sql[at + 7..].trim().to_owned())
         } else {
             None
         };
@@ -1451,11 +1426,7 @@ impl DumpForeignKey {
             let _ = write!(out, ".on_delete({})", action(a));
         }
         if let Some(a) = self.on_update {
-            let _ = write!(
-                out,
-                ".on_update({})",
-                action(a).replace("OnDelete", "OnDelete")
-            );
+            let _ = write!(out, ".on_update({})", action(a).replace("OnDelete", "OnDelete"));
         }
         if self.deferrable {
             out.push_str(if self.immediate {
@@ -1498,12 +1469,7 @@ impl SchemaDump {
             out.push('\n');
         }
         for e in &self.enums {
-            let _ = writeln!(
-                out,
-                "    s.create_enum({}, {});",
-                rust_str(&e.name),
-                list_array(&e.values)
-            );
+            let _ = writeln!(out, "    s.create_enum({}, {});", rust_str(&e.name), list_array(&e.values));
         }
         if !self.enums.is_empty() {
             out.push('\n');
@@ -1576,11 +1542,7 @@ impl SchemaDump {
                 "ALTER TABLE \"{}\" ADD CONSTRAINT \"{}\" UNIQUE{} ({})",
                 table.name,
                 u.name,
-                if u.nulls_not_distinct {
-                    " NULLS NOT DISTINCT"
-                } else {
-                    ""
-                },
+                if u.nulls_not_distinct { " NULLS NOT DISTINCT" } else { "" },
                 cols.join(", ")
             );
             if u.deferrable {

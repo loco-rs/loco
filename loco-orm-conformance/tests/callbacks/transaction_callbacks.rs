@@ -373,14 +373,11 @@ callback_order!(
 // ---- touch runs the commit callbacks (unit A3, D127) ------------------------------------------
 
 #[tokio::test]
-async fn transaction_callbacks__test_only_call_after_commit_on_update_after_transaction_commits_for_existing_record_on_touch(
-) {
+async fn transaction_callbacks__test_only_call_after_commit_on_update_after_transaction_commits_for_existing_record_on_touch() {
     let cx = Cx::isolated(FIXTURES).await;
     use loco_orm_conformance::ar::assoc::a3::{take_log, TouchedTopic};
     // `add_transaction_execution_blocks @first`: the model's own `after_commit(on: ..)` callbacks.
-    let first = TouchedTopic::find(Id::new(topics::FIRST), cx.db())
-        .await
-        .unwrap();
+    let first = TouchedTopic::find(Id::new(topics::FIRST), cx.db()).await.unwrap();
     take_log();
     first.touch(cx.db()).await.unwrap();
     check("L238", &take_log());
@@ -395,11 +392,7 @@ async fn transaction_callbacks__test_saving_a_record_with_a_belongs_to_that_spec
     let db = cx.db();
     let pet = TouchingPet::query().first(db).await.unwrap().unwrap();
     OWNER_COMMITTED.store(false, Ordering::SeqCst);
-    pet.change()
-        .name("Fluffy the Third")
-        .update(db)
-        .await
-        .unwrap();
+    pet.change().name("Fluffy the Third").update(db).await.unwrap();
     check("L501", &OWNER_COMMITTED.load(Ordering::SeqCst));
 }
 

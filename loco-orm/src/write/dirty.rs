@@ -227,5 +227,8 @@ impl<M: Model> Deref for Saved<M> {
 /// The value a record holds in a column, at its Rust type; `None` for NULL.
 pub(crate) fn attribute<M: Model, C: Column<Model = M>>(record: &M, _column: C) -> Option<C::Type> {
     let at = M::COLUMNS.iter().position(|c| c.name == C::NAME)?;
-    record.__binds().get(at).and_then(C::Type::from_bind)
+    record
+        .__binds()
+        .get(at)
+        .and_then(C::Type::from_bind)
 }
