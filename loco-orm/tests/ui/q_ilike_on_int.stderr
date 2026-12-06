@@ -21,6 +21,5 @@ error[E0599]: the method `ilike` exists for struct `post::votes`, but its trait 
           `&mut post::votes: loco_orm::expr::IntoExpr`
           which is required by `&mut post::votes: loco_orm::Text`
   = help: items from traits can only be used if the trait is implemented and in scope
-  = note: the following traits define an item `ilike`, perhaps you need to implement one of them:
+  = note: the following trait defines an item `ilike`, perhaps you need to implement it:
           candidate #1: `loco_orm::Text`
-          candidate #2: `sea_query::extension::postgres::expr::PgExpr`
