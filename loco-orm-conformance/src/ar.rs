@@ -406,6 +406,8 @@ pub mod assoc {
     /// Unit T3: the STI families of the deferred `sti` rows (`src/ar/assoc/t3.rs`).
     pub mod t3;
     pub mod e3;
+    /// Unit B2: the `belongs_to_associations_test` remainder (`src/ar/assoc/b2.rs`).
+    pub mod b2;
     pub mod e4;
 
     /// Unit L1: the batches, async-load and strict-loading models (`src/ar/assoc/l1.rs`).

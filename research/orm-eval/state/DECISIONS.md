@@ -142,6 +142,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D178 | Porting Rails `assert_no_queries { record.assoc }` rows: an accessor on loaded data is sync by type in Loco, so a zero-statement capture around it proves nothing and is not a port. Such a row asserts (a) the load's own statement count and SQL where Rails recorded them, and/or (b) the accessor's value through the oracle. With neither available it is known_gap `no-queries-type-guaranteed`. | coordinator |
 | D174 | Unit E4: `Query::eager_load(rel)` reads a relation from the parent statement's LEFT JOIN (one statement; parents deduped; `has_many` + limit/offset windows the parent keys); 25 `eager_test` rows ported (13 more are `no-queries-type-guaranteed` gaps, D178) (guide §78). | see `decisions/D174.md` |
 | D180r | Coordinator ruling for Q6: a Rails finder assertion on an id outside i64 (RecordNotFound/nil) is a compile-time guarantee, because Loco keys and binds are i64. It is na(R17) under D61 with tag `spec:type-guaranteed:i64-key`, not a wide-integer gap. eager_load on a self-join without an alias is a D174 bug, not a missing feature. | coordinator |
+| D184 | Unit B2: `belongs_to_associations_test` remainder (56 rows). A delete that runs dependents inside an open transaction runs in a savepoint (a halting dependent takes the owner's `DELETE` back; guide §86, `loco-orm/tests/b2_features.rs`). Rulings: required-ness of a `belongs_to` is the key's type, so the `belongs_to_required_by_default` rows are compile-fail probes (an `Option` key is Rails' `optional: true`, `optional_relation` is na(R17)); rows whose subject is an unsaved owner or child, in-memory assignment or reassignment, or a touch Rails skips because its in-memory target is destroyed are na(R17) under D110 item 4. | see `decisions/D184.md` |
 
 ## D61 — Absent is a gap, not an exclusion (supersedes D60; reopens D47 and SPEC §11/§12 exclusions)
 
@@ -1187,3 +1188,7 @@ Ported: finder 6 (serialized converts) + 33 (`finder_q5`), calculations 7. Not d
 ## D177
 
 See `research/orm-eval/state/decisions/D177.md`.
+
+## D184
+
+See `research/orm-eval/state/decisions/D184.md`.

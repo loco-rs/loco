@@ -1,0 +1,56 @@
+error[E0277]: cannot create `Account`: required column `account::company_id` (`Id<Company>`) is not set
+  --> tests/ui/associations__belongs_to_associations__test_required_belongs_to_config.rs:21:20
+   |
+21 |     Account::new().create(db).await
+   |                    ^^^^^^ call `.company_id(..)` before `.create(..)`
+   |
+   = help: the trait `__company_id_is_set` is not implemented for `loco_orm::write::Unset`
+note: required by a bound in `NewAccount::<(S0,)>::create`
+  --> tests/ui/associations__belongs_to_associations__test_required_belongs_to_config.rs:15:12
+   |
+13 |   #[model(table = "accounts")]
+   |   ---------------------------- required by a bound in this associated function
+14 |   #[belongs_to(company: Company)]
+15 |   pub struct Account {
+   |  ____________^
+16 | |     pub id: Id<Account>,
+17 | |     pub company_id: Id<Company>,
+   | |__________________^ required by this bound in `NewAccount::<(S0,)>::create`
+
+error[E0277]: cannot create `Account`: required column `account::company_id` (`Id<Company>`) is not set
+  --> tests/ui/associations__belongs_to_associations__test_required_belongs_to_config.rs:21:5
+   |
+21 |     Account::new().create(db).await
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^ call `.company_id(..)` before `.create(..)`
+   |
+   = help: the trait `__company_id_is_set` is not implemented for `loco_orm::write::Unset`
+note: required by a bound in `NewAccount::<(S0,)>::create`
+  --> tests/ui/associations__belongs_to_associations__test_required_belongs_to_config.rs:15:12
+   |
+13 |   #[model(table = "accounts")]
+   |   ---------------------------- required by a bound in this associated function
+14 |   #[belongs_to(company: Company)]
+15 |   pub struct Account {
+   |  ____________^
+16 | |     pub id: Id<Account>,
+17 | |     pub company_id: Id<Company>,
+   | |__________________^ required by this bound in `NewAccount::<(S0,)>::create`
+
+error[E0277]: cannot create `Account`: required column `account::company_id` (`Id<Company>`) is not set
+  --> tests/ui/associations__belongs_to_associations__test_required_belongs_to_config.rs:21:31
+   |
+21 |     Account::new().create(db).await
+   |                               ^^^^^ call `.company_id(..)` before `.create(..)`
+   |
+   = help: the trait `__company_id_is_set` is not implemented for `loco_orm::write::Unset`
+note: required by a bound in `NewAccount::<(S0,)>::create`
+  --> tests/ui/associations__belongs_to_associations__test_required_belongs_to_config.rs:15:12
+   |
+13 |   #[model(table = "accounts")]
+   |   ---------------------------- required by a bound in this associated function
+14 |   #[belongs_to(company: Company)]
+15 |   pub struct Account {
+   |  ____________^
+16 | |     pub id: Id<Account>,
+17 | |     pub company_id: Id<Company>,
+   | |__________________^ required by this bound in `NewAccount::<(S0,)>::create`

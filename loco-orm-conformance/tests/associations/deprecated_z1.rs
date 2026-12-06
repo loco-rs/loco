@@ -146,20 +146,6 @@ async fn associations__belongs_to_associations__test_create_association_2() {
 }
 
 #[tokio::test]
-async fn associations__belongs_to_associations__test_parent_destroy_not_deprecated() {
-    if gap("belongs-to-dependent") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__belongs_to_associations__test_parent_destroy_deprecated() {
-    if gap("belongs-to-dependent") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn associations__belongs_to_associations__test_touch_notifies_on_creation_not_deprecated() {
     let cx = Cx::new(CARS).await;
     let (tx, car, _bulb) = bulb_setup(&cx).await;

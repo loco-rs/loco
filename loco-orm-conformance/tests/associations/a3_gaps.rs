@@ -68,30 +68,6 @@ async fn autosave_association__test_callbacks_on_child_when_polymorphic_child_wi
 }
 
 #[tokio::test]
-async fn associations__belongs_to_associations__test_belongs_to_counter_after_touch() {
-    if gap("belongs-to-touch-counter") {
-        return;
-    }
-    unreachable!("known gap: belongs-to-touch-counter");
-}
-
-#[tokio::test]
-async fn associations__belongs_to_associations__test_dependency_should_halt_parent_destruction() {
-    if gap("belongs-to-dependent") {
-        return;
-    }
-    unreachable!("known gap: belongs-to-dependent");
-}
-
-#[tokio::test]
-async fn associations__belongs_to_associations__test_dependency_should_halt_parent_destruction_with_cascaded_three_levels() {
-    if gap("belongs-to-dependent") {
-        return;
-    }
-    unreachable!("known gap: belongs-to-dependent");
-}
-
-#[tokio::test]
 async fn associations__has_one_associations__test_association_attributes_are_available_to_after_initialize() {
     if gap("after-initialize-association-attrs") {
         return;

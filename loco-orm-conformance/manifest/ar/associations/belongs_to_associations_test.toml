@@ -127,7 +127,7 @@ area = "associations"
 ruby = "test_optional_relation_can_be_set_per_model"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "port"
+status = "compile-fail"
 
 [[test]]
 id = "associations__belongs_to_associations__test_optional_relation"
@@ -136,7 +136,8 @@ area = "associations"
 ruby = "test_optional_relation"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "port"
+status = "na(R17)"
+decision = "D184"
 
 [[test]]
 id = "associations__belongs_to_associations__test_not_optional_relation"
@@ -145,7 +146,7 @@ area = "associations"
 ruby = "test_not_optional_relation"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "port"
+status = "compile-fail"
 
 [[test]]
 id = "associations__belongs_to_associations__test_required_belongs_to_config"
@@ -154,8 +155,7 @@ area = "associations"
 ruby = "test_required_belongs_to_config"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "port"
-decision = "D61"
+status = "compile-fail"
 tags = ["was:na(R14)"]
 
 [[test]]
@@ -460,8 +460,8 @@ area = "associations"
 ruby = "test_failing_create!"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "port"
-decision = "D61"
+status = "na(R17)"
+decision = "D184"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -712,7 +712,8 @@ area = "associations"
 ruby = "test_belongs_to_with_touch_option_on_touch_and_removed_parent"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "port"
+status = "na(R17)"
+decision = "D184"
 tags = ["t1e:was:port", "t1f:was:deferred(instrumentation)"]
 
 [[test]]
@@ -752,7 +753,8 @@ area = "associations"
 ruby = "test_belongs_to_with_touch_option_on_destroy_with_destroyed_parent"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "port"
+status = "na(R17)"
+decision = "D184"
 tags = ["t1e:was:port", "t1f:was:deferred(instrumentation)"]
 
 [[test]]
@@ -762,7 +764,8 @@ area = "associations"
 ruby = "test_belongs_to_with_touch_option_on_touch_and_reassigned_parent"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "port"
+status = "na(R17)"
+decision = "D184"
 tags = ["t1e:was:port", "t1f:was:deferred(instrumentation)"]
 
 [[test]]
@@ -814,7 +817,8 @@ area = "associations"
 ruby = "test_new_record_with_foreign_key_but_no_object"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "port"
+status = "na(R17)"
+decision = "D184"
 
 [[test]]
 id = "associations__belongs_to_associations__test_setting_foreign_key_after_nil_target_loaded"
@@ -956,7 +960,8 @@ area = "associations"
 ruby = "test_polymorphic_assignment_foreign_type_field_updating"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "port"
+status = "na(R17)"
+decision = "D184"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -966,7 +971,8 @@ area = "associations"
 ruby = "test_polymorphic_assignment_with_primary_key_foreign_type_field_updating"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "port"
+status = "na(R17)"
+decision = "D184"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -976,7 +982,8 @@ area = "associations"
 ruby = "test_polymorphic_assignment_updates_foreign_id_field_for_new_and_saved_records"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "port"
+status = "na(R17)"
+decision = "D184"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -986,7 +993,8 @@ area = "associations"
 ruby = "test_assignment_updates_foreign_id_field_for_new_and_saved_records"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "port"
+status = "na(R17)"
+decision = "D184"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -996,7 +1004,8 @@ area = "associations"
 ruby = "test_polymorphic_assignment_with_primary_key_updates_foreign_id_field_for_new_and_saved_records"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "port"
+status = "na(R17)"
+decision = "D184"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -1317,8 +1326,8 @@ area = "associations"
 ruby = "test_should_set_foreign_key_on_create_association_with_unpersisted_owner"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "port"
-decision = "D61"
+status = "na(R17)"
+decision = "D184"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1399,7 +1408,8 @@ area = "associations"
 ruby = "test_polymorphic_with_false"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "port"
+status = "na(R17)"
+decision = "D184"
 
 [[test]]
 id = "associations__belongs_to_associations__test_stale_tracking_doesn_t_care_about_the_type"
