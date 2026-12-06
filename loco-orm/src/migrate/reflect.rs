@@ -78,7 +78,9 @@ pub struct DbColumn {
     /// A generated column's expression (PostgreSQL). SQLite's pragmas do not report it,
     /// so a generated SQLite column is `Some("")`.
     pub generated: Option<String>,
-    /// Filled by the database: identity, `serial`, or `AUTOINCREMENT`.
+    /// The database fills the column: PostgreSQL identity or `serial`, SQLite `AUTOINCREMENT`.
+    /// The dump writes `t.id()` for it. Not `auto_increment`, which is Rails' flag and also
+    /// true for a SQLite `INTEGER PRIMARY KEY` that is only a rowid alias.
     pub identity: bool,
     /// The catalog's own text of the default, before it is read into `default`.
     pub default_sql: Option<String>,
@@ -265,14 +267,6 @@ fn flag(r: &Row, i: usize) -> Result<bool> {
     Ok(r.get_i64(i)?.unwrap_or(0) != 0)
 }
 
-/// The `CREATE` text of tables and indexes (SQLite: constraint names, checks, deferral and
-/// `AUTOINCREMENT` live only there). Empty on PostgreSQL.
-#[derive(Default)]
-struct CreateSql {
-    tables: BTreeMap<String, String>,
-    indexes: BTreeMap<String, String>,
-}
-
 impl<E: Executor> SchemaReader<'_, E> {
     fn postgres(&self) -> bool {
         self.exec.dialect() == Dialect::Postgres
@@ -399,28 +393,22 @@ impl<E: Executor> SchemaReader<'_, E> {
                 },
             );
         }
-        let create = self.create_sql(filter).await?;
-        let columns = self.load_columns(filter, None, &create).await?;
-        let mut names: BTreeMap<String, Vec<String>> = BTreeMap::new();
-        for (table, c) in &columns {
-            names.entry(table.clone()).or_default().push(c.name.clone());
-        }
-        for (table, c) in columns {
+        for (table, c) in self.load_columns(filter, None).await? {
             if let Some(t) = tables.get_mut(&table) {
                 t.columns.push(c);
             }
         }
-        for i in self.load_indexes(filter, &names, &create).await? {
+        for i in self.load_indexes(filter).await? {
             if let Some(t) = tables.get_mut(&i.table) {
                 t.indexes.push(i);
             }
         }
-        for k in self.load_foreign_keys(filter, &create).await? {
+        for k in self.load_foreign_keys(filter).await? {
             if let Some(t) = tables.get_mut(&k.from_table) {
                 t.foreign_keys.push(k);
             }
         }
-        for c in self.load_checks(filter, &create).await? {
+        for c in self.load_checks(filter).await? {
             if let Some(t) = tables.get_mut(&c.table) {
                 t.checks.push(c);
             }
@@ -438,27 +426,10 @@ impl<E: Executor> SchemaReader<'_, E> {
         Ok(tables.into_values().collect())
     }
 
-    async fn create_sql(&self, filter: Option<&str>) -> Result<CreateSql> {
-        let mut out = CreateSql::default();
-        if self.postgres() {
-            return Ok(out);
-        }
-        for r in self.rows(Read::CreateSql, &[filter]).await? {
-            let (kind, name, sql) = (st(&r, 0)?, st(&r, 1)?, st(&r, 3)?);
-            if kind == "table" {
-                out.tables.insert(name, sql);
-            } else {
-                out.indexes.insert(name, sql);
-            }
-        }
-        Ok(out)
-    }
-
     /// Rails' `connection.columns(table)`, in table order. Empty for an unknown table.
     pub async fn columns(&self, table: &str) -> Result<Vec<DbColumn>> {
-        let create = self.create_sql(Some(table)).await?;
         Ok(self
-            .load_columns(Some(table), None, &create)
+            .load_columns(Some(table), None)
             .await?
             .into_iter()
             .map(|(_, c)| c)
@@ -469,7 +440,6 @@ impl<E: Executor> SchemaReader<'_, E> {
         &self,
         table: Option<&str>,
         column: Option<&str>,
-        create: &CreateSql,
     ) -> Result<Vec<(String, DbColumn)>> {
         let rows = match column {
             Some(c) => self.rows(Read::OneColumn, &[table, Some(c)]).await?,
@@ -521,9 +491,7 @@ impl<E: Executor> SchemaReader<'_, E> {
                     && r.get_i64(7)?.unwrap_or(0) == 1
                     && c.sql_type.eq_ignore_ascii_case("integer");
                 c.identity = c.primary_key
-                    && create
-                        .tables
-                        .get(&table)
+                    && r.get_string(8)?
                         .is_some_and(|sql| sql.to_ascii_uppercase().contains("AUTOINCREMENT"));
                 if hidden >= 2 {
                     c.generated = Some(String::new());
@@ -536,9 +504,8 @@ impl<E: Executor> SchemaReader<'_, E> {
 
     /// One column of a table (one targeted query).
     pub async fn column(&self, table: &str, name: &str) -> Result<Option<DbColumn>> {
-        let create = self.create_sql(Some(table)).await?;
         Ok(self
-            .load_columns(Some(table), Some(name), &create)
+            .load_columns(Some(table), Some(name))
             .await?
             .into_iter()
             .next()
@@ -565,22 +532,10 @@ impl<E: Executor> SchemaReader<'_, E> {
 
     /// Rails' `indexes(table)`, in name order.
     pub async fn indexes(&self, table: &str) -> Result<Vec<DbIndex>> {
-        let create = self.create_sql(Some(table)).await?;
-        let mut names: BTreeMap<String, Vec<String>> = BTreeMap::new();
-        if self.postgres() {
-            for (t, c) in self.load_columns(Some(table), None, &create).await? {
-                names.entry(t).or_default().push(c.name);
-            }
-        }
-        self.load_indexes(Some(table), &names, &create).await
+        self.load_indexes(Some(table)).await
     }
 
-    async fn load_indexes(
-        &self,
-        filter: Option<&str>,
-        columns: &BTreeMap<String, Vec<String>>,
-        create: &CreateSql,
-    ) -> Result<Vec<DbIndex>> {
+    async fn load_indexes(&self, filter: Option<&str>) -> Result<Vec<DbIndex>> {
         let rows = self.rows(Read::Indexes, &[filter]).await?;
         let mut out = Vec::new();
         if self.postgres() {
@@ -592,10 +547,8 @@ impl<E: Executor> SchemaReader<'_, E> {
                     .filter_map(|v| v.parse().ok())
                     .collect();
                 let names: Vec<String> = parts.iter().map(|p| unquote(p)).collect();
-                let known = columns.get(&table);
-                let all_columns = names
-                    .iter()
-                    .all(|n| known.is_some_and(|k| k.iter().any(|c| c == n)));
+                // An expression key has `indkey = 0`; the catalog says so, no second read.
+                let all_columns = !flag(r, 9)?;
                 let descending = |i: usize| flags.get(i).is_some_and(|f| f & 1 == 1);
                 let (cols, expressions, desc) = if all_columns {
                     let desc = names
@@ -646,6 +599,7 @@ impl<E: Executor> SchemaReader<'_, E> {
             index: DbIndex,
             partial: bool,
             expression: bool,
+            sql: String,
         }
         let mut found: Vec<Found> = Vec::new();
         for r in &rows {
@@ -672,6 +626,7 @@ impl<E: Executor> SchemaReader<'_, E> {
                     },
                     partial: flag(r, 3)?,
                     expression: false,
+                    sql: st(r, 7)?,
                 });
             }
             let Some(last) = found.last_mut() else {
@@ -691,9 +646,9 @@ impl<E: Executor> SchemaReader<'_, E> {
             mut index,
             partial,
             expression,
+            sql,
         } in found
         {
-            let sql = create.indexes.get(&index.name).cloned().unwrap_or_default();
             if partial {
                 index.where_clause = sql
                     .to_ascii_uppercase()
@@ -705,13 +660,14 @@ impl<E: Executor> SchemaReader<'_, E> {
                 // that follows the table name.
                 index.columns.clear();
                 index.desc.clear();
-                index.expressions.extend(sql.find(" ON ").and_then(|on| {
+                let inner = sql.find(" ON ").and_then(|on| {
                     let after = &sql[on + 4..];
                     after
                         .find('(')
                         .and_then(|at| balanced_group(&after[at..]))
                         .map(|(inner, _)| inner.to_owned())
-                }));
+                });
+                index.expressions = inner.as_deref().map_or_else(Vec::new, split_top_level);
             }
             out.push(index);
         }
@@ -747,19 +703,14 @@ impl<E: Executor> SchemaReader<'_, E> {
     /// Rails' `foreign_keys(table)`: one entry per key, in name order (PostgreSQL) or
     /// newest first (SQLite).
     pub async fn foreign_keys(&self, table: &str) -> Result<Vec<DbForeignKey>> {
-        let create = self.create_sql(Some(table)).await?;
-        let mut keys = self.load_foreign_keys(Some(table), &create).await?;
+        let mut keys = self.load_foreign_keys(Some(table)).await?;
         if !self.postgres() {
             keys.reverse();
         }
         Ok(keys)
     }
 
-    async fn load_foreign_keys(
-        &self,
-        filter: Option<&str>,
-        create: &CreateSql,
-    ) -> Result<Vec<DbForeignKey>> {
+    async fn load_foreign_keys(&self, filter: Option<&str>) -> Result<Vec<DbForeignKey>> {
         let rows = self.rows(Read::ForeignKeys, &[filter]).await?;
         let mut out = Vec::new();
         if self.postgres() {
@@ -782,7 +733,9 @@ impl<E: Executor> SchemaReader<'_, E> {
         // One key per `(table, id)`, its columns in `seq` order.
         type Part = (String, String, String, String, String);
         let mut grouped: BTreeMap<(String, i64), Vec<Part>> = BTreeMap::new();
+        let mut table_sql: BTreeMap<String, String> = BTreeMap::new();
         for r in &rows {
+            table_sql.entry(st(r, 0)?).or_insert(st(r, 8)?);
             grouped
                 .entry((st(r, 0)?, r.get_i64(1)?.unwrap_or(0)))
                 .or_default()
@@ -798,7 +751,7 @@ impl<E: Executor> SchemaReader<'_, E> {
         for ((table, _), key) in grouped {
             if !texts.contains_key(&table) {
                 let parsed =
-                    sqlite_table_text(create.tables.get(&table).map_or("", String::as_str), &table);
+                    sqlite_table_text(table_sql.get(&table).map_or("", String::as_str), &table);
                 texts.insert(table.clone(), parsed);
             }
             let columns: Vec<String> = key.iter().map(|k| k.1.clone()).collect();
@@ -909,19 +862,19 @@ impl<E: Executor> SchemaReader<'_, E> {
 
     /// Rails' `check_constraints(table)`.
     pub async fn check_constraints(&self, table: &str) -> Result<Vec<DbCheck>> {
-        let create = self.create_sql(Some(table)).await?;
-        self.load_checks(Some(table), &create).await
+        self.load_checks(Some(table)).await
     }
 
-    async fn load_checks(&self, filter: Option<&str>, create: &CreateSql) -> Result<Vec<DbCheck>> {
+    async fn load_checks(&self, filter: Option<&str>) -> Result<Vec<DbCheck>> {
         let mut out = Vec::new();
+        let rows = self.rows(Read::Checks, &[filter]).await?;
         if !self.postgres() {
-            for (table, sql) in &create.tables {
-                out.extend(sqlite_table_text(sql, table).checks);
+            for r in &rows {
+                out.extend(sqlite_table_text(&st(r, 1)?, &st(r, 0)?).checks);
             }
             return Ok(out);
         }
-        for r in self.rows(Read::Checks, &[filter]).await? {
+        for r in rows {
             let def = st(&r, 2)?;
             let body = def.split(" NOT VALID").next().unwrap_or(&def);
             out.push(DbCheck {
@@ -987,6 +940,43 @@ impl<E: Executor> SchemaReader<'_, E> {
         }
         Ok(out)
     }
+}
+
+/// `a, f(b, c), d` as its top-level parts: `["a", "f(b, c)", "d"]`.
+fn split_top_level(text: &str) -> Vec<String> {
+    let mut parts = Vec::new();
+    let (mut depth, mut quote, mut cur) = (0i32, None::<char>, String::new());
+    for c in text.chars() {
+        if let Some(q) = quote {
+            cur.push(c);
+            if c == q {
+                quote = None;
+            }
+            continue;
+        }
+        match c {
+            '\'' | '"' => {
+                quote = Some(c);
+                cur.push(c);
+            }
+            '(' => {
+                depth += 1;
+                cur.push(c);
+            }
+            ')' => {
+                depth -= 1;
+                cur.push(c);
+            }
+            ',' if depth == 0 => parts.push(std::mem::take(&mut cur)),
+            c => cur.push(c),
+        }
+    }
+    parts.push(cur);
+    parts
+        .into_iter()
+        .map(|p| p.trim().to_owned())
+        .filter(|p| !p.is_empty())
+        .collect()
 }
 
 /// `name` without its double quotes (`"a b"` is `a b`).

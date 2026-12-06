@@ -15,27 +15,28 @@ pub enum Reflect {
     /// `(view)`, no bind.
     Views,
     /// PostgreSQL: `(table, column, type, not_null, default, identity, generated, comment,
-    /// primary_key)`. SQLite: `(table, column, type, not_null, default, pk_position, hidden, pk_columns)`.
+    /// primary_key)`. SQLite: `(table, column, type, not_null, default, pk_position, hidden, pk_columns, table_sql)`.
     /// Bind: the optional table filter. Views are listed too.
     Columns,
     /// `Columns` for one column. Binds: the table, then the column.
     OneColumn,
     /// PostgreSQL: `(table, name, unique, method, predicate, parts[], options,
-    /// nulls_not_distinct, comment)`.
-    /// SQLite: `(table, name, unique, partial, origin, column, desc)` with one row per key
-    /// column in key order; `column` is `NULL` for an expression.
+    /// nulls_not_distinct, comment, has_expression)`.
+    /// SQLite: `(table, name, unique, partial, origin, column, desc, index_sql)` with one row
+    /// per key column in key order; `column` is `NULL` for an expression.
     /// Bind: the optional table filter.
     Indexes,
     /// PostgreSQL: `(table, name, ref_table, on_update, on_delete, deferrable, deferred,
     /// validated, columns[], ref_columns[])`.
-    /// SQLite: `(table, id, seq, ref_table, from, to, on_update, on_delete)`.
+    /// SQLite: `(table, id, seq, ref_table, from, to, on_update, on_delete, table_sql)`.
     /// Bind: the optional table filter.
     ForeignKeys,
     /// PostgreSQL: `(table, columns[])` of each primary key, in key order.
     /// SQLite: `(table, column)`, one row per key column in key order.
     /// Bind: the optional table filter.
     PrimaryKeys,
-    /// PostgreSQL only: `(table, name, definition, validated)` of `CHECK` constraints.
+    /// PostgreSQL: `(table, name, definition, validated)` of `CHECK` constraints.
+    /// SQLite: `(table, sql)` of each table: the checks live in the text.
     Checks,
     /// PostgreSQL only: `(table, name, deferrable, deferred, nulls_not_distinct, columns[])`.
     Uniques,
@@ -45,9 +46,6 @@ pub enum Reflect {
     Extensions,
     /// PostgreSQL only: `(type, labels[])`.
     Enums,
-    /// SQLite only: `(type, name, table, sql)` of every table and index: constraint names,
-    /// checks and deferral live in the text. Bind: the optional table filter.
-    CreateSql,
     /// `(version)` of every applied migration, newest first.
     Versions,
     /// One row (`1`) when the named table exists. Bind: the table.
@@ -90,7 +88,7 @@ macro_rules! pg_columns {
 macro_rules! sqlite_columns {
     () => {
         "SELECT m.name, p.name, p.type, p.\"notnull\", p.dflt_value, p.pk, p.hidden, \
-            (SELECT count(*) FROM pragma_table_info(m.name) WHERE pk > 0) \
+            (SELECT count(*) FROM pragma_table_info(m.name) WHERE pk > 0), m.sql \
      FROM sqlite_master m, pragma_table_xinfo(m.name) p \
      WHERE m.type IN ('table', 'view') AND m.name NOT LIKE 'sqlite\\_%' ESCAPE '\\' \
        AND (?1 IS NULL OR m.name = ?1)"
@@ -132,7 +130,9 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
                     array(SELECT pg_get_indexdef(ix.indexrelid, k + 1, true)::text \
                           FROM generate_series(0, ix.indnkeyatts - 1) k ORDER BY k), \
                     ix.indoption::text, (to_jsonb(ix) ->> 'indnullsnotdistinct'), \
-                    obj_description(ix.indexrelid, 'pg_class')::text \
+                    obj_description(ix.indexrelid, 'pg_class')::text, \
+                    EXISTS (SELECT 1 FROM generate_series(0, ix.indnkeyatts - 1) k \
+                            WHERE ix.indkey[k] = 0)::int::int8 \
              FROM pg_index ix \
              JOIN pg_class i ON i.oid = ix.indexrelid \
              JOIN pg_class t ON t.oid = ix.indrelid \
@@ -220,19 +220,22 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
         }
         Reflect::HasIndex => {
             "SELECT 1 FROM pg_index ix JOIN pg_class i ON i.oid = ix.indexrelid \
-             WHERE ix.indrelid = to_regclass(quote_ident($1::text)) AND NOT ix.indisprimary \
-             AND i.relname = $2::text"
+             JOIN pg_class t ON t.oid = ix.indrelid \
+             JOIN pg_namespace n ON n.oid = t.relnamespace \
+             WHERE n.nspname = current_schema() AND t.relname = $1::text \
+             AND NOT ix.indisprimary AND i.relname = $2::text"
         }
         Reflect::HasIndexOn => {
             "SELECT 1 FROM pg_index ix \
-             WHERE ix.indrelid = to_regclass(quote_ident($1::text)) AND NOT ix.indisprimary \
-             AND ix.indnkeyatts > 0 \
+             JOIN pg_class t ON t.oid = ix.indrelid \
+             JOIN pg_namespace n ON n.oid = t.relnamespace \
+             WHERE n.nspname = current_schema() AND t.relname = $1::text \
+             AND NOT ix.indisprimary AND ix.indnkeyatts > 0 \
              AND (SELECT string_agg(replace(pg_get_indexdef(ix.indexrelid, k.n::int, true), '\"', ''), ',' \
                          ORDER BY k.n) FROM generate_series(1, ix.indnkeyatts::int) AS k(n)) = $2::text \
              AND NOT EXISTS (SELECT 1 FROM generate_series(1, ix.indnkeyatts::int) AS k(n) \
                          WHERE pg_get_indexdef(ix.indexrelid, k.n::int, true) ~ '[( ]')"
         }
-        Reflect::CreateSql => return None,
     })
 }
 
@@ -248,14 +251,15 @@ const fn sqlite(what: Reflect) -> Option<&'static str> {
             concat!(sqlite_columns!(), " AND p.name = ?2 ORDER BY m.name, p.cid")
         }
         Reflect::Indexes => {
-            "SELECT m.name, l.name, l.\"unique\", l.partial, l.origin, x.name, x.\"desc\" \
+            "SELECT m.name, l.name, l.\"unique\", l.partial, l.origin, x.name, x.\"desc\", \
+                    (SELECT sql FROM sqlite_master WHERE type = 'index' AND name = l.name) \
              FROM sqlite_master m, pragma_index_list(m.name) l, pragma_index_xinfo(l.name) x \
              WHERE m.type = 'table' AND m.name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND x.key = 1 \
                AND (?1 IS NULL OR m.name = ?1) \
              ORDER BY m.name, l.name, x.seqno"
         }
         Reflect::ForeignKeys => {
-            "SELECT m.name, f.id, f.seq, f.\"table\", f.\"from\", f.\"to\", f.on_update, f.on_delete \
+            "SELECT m.name, f.id, f.seq, f.\"table\", f.\"from\", f.\"to\", f.on_update, f.on_delete, m.sql \
              FROM sqlite_master m, pragma_foreign_key_list(m.name) f \
              WHERE m.type = 'table' AND m.name NOT LIKE 'sqlite\\_%' ESCAPE '\\' \
                AND (?1 IS NULL OR m.name = ?1) \
@@ -267,11 +271,9 @@ const fn sqlite(what: Reflect) -> Option<&'static str> {
                AND (?1 IS NULL OR m.name = ?1) \
              ORDER BY m.name, p.pk"
         }
-        Reflect::CreateSql => {
-            "SELECT type, name, tbl_name, sql FROM sqlite_master \
-             WHERE type IN ('table', 'index') AND sql IS NOT NULL \
-               AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND (?1 IS NULL OR tbl_name = ?1) \
-             ORDER BY type, name"
+        Reflect::Checks => {
+            "SELECT name, sql FROM sqlite_master WHERE type = 'table' \
+             AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND (?1 IS NULL OR name = ?1) ORDER BY name"
         }
         Reflect::Versions => {
             "SELECT CAST(version AS text) FROM schema_migrations ORDER BY version DESC"
@@ -293,7 +295,6 @@ const fn sqlite(what: Reflect) -> Option<&'static str> {
         }
         Reflect::Extensions
         | Reflect::Enums
-        | Reflect::Checks
         | Reflect::Uniques
         | Reflect::Exclusions => return None,
     })
@@ -328,7 +329,7 @@ mod tests {
             Reflect::Indexes,
             Reflect::ForeignKeys,
             Reflect::PrimaryKeys,
-            Reflect::CreateSql,
+            Reflect::Checks,
         ] {
             let lite = statement(Dialect::Sqlite, read).unwrap();
             assert!(lite.contains("?1 IS NULL OR"), "{read:?}: {lite}");
@@ -364,7 +365,6 @@ mod tests {
         ] {
             assert!(statement(Dialect::Sqlite, read).is_none(), "{read:?}");
         }
-        assert!(statement(Dialect::Postgres, Reflect::CreateSql).is_none());
     }
 
     #[test]

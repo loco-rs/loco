@@ -50,8 +50,7 @@ pub struct Status {
 impl MigrationState {
     /// The word `db:migrate:status` prints: `up`, `down` or `dirty` (a migration recorded
     /// but absent from the code is `up`).
-    #[must_use]
-    pub const fn word(self) -> &'static str {
+    const fn word(self) -> &'static str {
         match self {
             Self::Applied | Self::Missing => "up",
             Self::Pending => "down",

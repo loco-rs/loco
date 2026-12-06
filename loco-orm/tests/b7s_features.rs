@@ -80,6 +80,8 @@ const TABLES: [&str; 2] = ["b7s_authors", "b7s_posts"];
 
 async fn drop_all(db: &Db) -> Result<()> {
     for table in [
+        "b7s_r_items",
+        "b7s_r_owners",
         "b7s_posts",
         "b7s_authors",
         "b7s_t5",
@@ -95,6 +97,9 @@ async fn drop_all(db: &Db) -> Result<()> {
         raw::execute(&format!("DROP TABLE IF EXISTS {table}"))
             .run(db)
             .await?;
+    }
+    if db.dialect() == Dialect::Postgres {
+        raw::execute("DROP TYPE IF EXISTS b7s_mood").run(db).await?;
     }
     Ok(())
 }
@@ -184,6 +189,137 @@ async fn schema_table_equals_dump_table(db: &Db) -> Result<()> {
     guide_table(db).await
 }
 
+// -- the rich schema: what the reader must say, written by hand ---------------------------
+
+const SQLITE_RICH: [&str; 4] = [
+    "CREATE TABLE b7s_r_owners (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL, \
+     region TEXT, gen INTEGER GENERATED ALWAYS AS (length(email)) VIRTUAL)",
+    "CREATE TABLE b7s_r_items (id INTEGER PRIMARY KEY, \
+     owner_id INTEGER NOT NULL REFERENCES b7s_r_owners(id) ON DELETE CASCADE, \
+     alt_owner_id INTEGER, label TEXT NOT NULL, qty INTEGER CHECK (qty >= 0), \
+     CONSTRAINT fk_alt FOREIGN KEY (alt_owner_id) REFERENCES b7s_r_owners(id) \
+     DEFERRABLE INITIALLY DEFERRED)",
+    "CREATE INDEX b7s_r_items_lower ON b7s_r_items (lower(label), qty DESC)",
+    "CREATE UNIQUE INDEX b7s_r_items_partial ON b7s_r_items (owner_id) WHERE qty > 0",
+];
+
+const POSTGRES_RICH: [&str; 5] = [
+    "CREATE TYPE b7s_mood AS ENUM ('sad', 'ok', 'happy')",
+    "CREATE TABLE b7s_r_owners (id BIGSERIAL PRIMARY KEY, email TEXT NOT NULL, region TEXT, \
+     gen INTEGER GENERATED ALWAYS AS (length(email)) STORED, mood b7s_mood, \
+     CONSTRAINT b7s_owner_email UNIQUE (email, region))",
+    "CREATE TABLE b7s_r_items (id BIGSERIAL PRIMARY KEY, \
+     owner_id BIGINT NOT NULL REFERENCES b7s_r_owners(id) ON DELETE CASCADE, \
+     alt_owner_id BIGINT, label TEXT NOT NULL, qty INTEGER CHECK (qty >= 0), \
+     span_from DATE, span_to DATE, \
+     CONSTRAINT fk_alt FOREIGN KEY (alt_owner_id) REFERENCES b7s_r_owners(id) \
+     DEFERRABLE INITIALLY DEFERRED, \
+     CONSTRAINT b7s_no_overlap EXCLUDE USING gist (daterange(span_from, span_to) WITH &&))",
+    "CREATE INDEX b7s_r_items_lower ON b7s_r_items (lower(label), qty DESC)",
+    "CREATE UNIQUE INDEX b7s_r_items_partial ON b7s_r_items (owner_id) WHERE qty > 0",
+];
+
+async fn rich_schema(db: &Db) -> Result<()> {
+    let pg = db.dialect() == Dialect::Postgres;
+    let ddl: &[&str] = if pg { &POSTGRES_RICH } else { &SQLITE_RICH };
+    for statement in ddl {
+        raw::execute(statement).run(db).await?;
+    }
+    let schema = db.schema();
+    let owners = schema.table("b7s_r_owners").await?.unwrap();
+    let items = schema.table("b7s_r_items").await?.unwrap();
+    // The reader and the dump hold the same tables, whole.
+    let dump = db
+        .dump_schema(&DumpOptions::new().only(&["b7s_r_owners", "b7s_r_items"]))
+        .await?;
+    assert_eq!(dump.tables, [items.clone(), owners.clone()]);
+    // Columns: a database-filled key, a generated column.
+    let id = owners.columns.iter().find(|c| c.name == "id").unwrap();
+    assert!(id.identity && id.primary_key);
+    let computed = owners.columns.iter().find(|c| c.name == "gen").unwrap();
+    assert!(computed.generated.is_some());
+    assert_eq!(
+        computed.generated.as_deref().map(|g| g.contains("length")),
+        pg.then_some(true).or(Some(false))
+    );
+    assert!(owners
+        .columns
+        .iter()
+        .filter(|c| c.name != "gen")
+        .all(|c| c.generated.is_none()));
+    // Several foreign keys: one cascading and anonymous, one named and deferred.
+    assert_eq!(items.foreign_keys.len(), 2);
+    let owner = items
+        .foreign_keys
+        .iter()
+        .find(|k| k.columns == ["owner_id"])
+        .unwrap();
+    assert_eq!(
+        (owner.to_table.as_str(), owner.on_delete),
+        (
+            "b7s_r_owners",
+            loco_orm::migrate::reflect::DbAction::Cascade
+        )
+    );
+    assert!(!owner.deferrable);
+    let alt = items
+        .foreign_keys
+        .iter()
+        .find(|k| k.columns == ["alt_owner_id"])
+        .unwrap();
+    assert_eq!(alt.name.as_deref(), Some("fk_alt"));
+    assert!(alt.deferrable && alt.initially_deferred);
+    // One check, anonymous column check on SQLite.
+    assert_eq!(items.checks.len(), 1);
+    assert_eq!(items.checks[0].expression, "qty >= 0");
+    // An expression index is one entry per key part; a partial unique one has its predicate.
+    let lower = items
+        .indexes
+        .iter()
+        .find(|i| i.name == "b7s_r_items_lower")
+        .unwrap();
+    assert_eq!(lower.expressions, ["lower(label)", "qty DESC"]);
+    assert!(lower.columns.is_empty());
+    let partial = items
+        .indexes
+        .iter()
+        .find(|i| i.name == "b7s_r_items_partial")
+        .unwrap();
+    assert!(partial.unique && partial.columns == ["owner_id"]);
+    // PostgreSQL prints the predicate parenthesised, SQLite as written.
+    assert_eq!(
+        partial.where_clause.as_deref(),
+        Some(if pg { "(qty > 0)" } else { "qty > 0" })
+    );
+    if pg {
+        let unique = &owners.uniques[0];
+        assert_eq!(
+            (unique.name.as_str(), unique.columns.as_slice()),
+            (
+                "b7s_owner_email",
+                ["email".to_owned(), "region".to_owned()].as_slice()
+            )
+        );
+        let exclusion = &items.exclusions[0];
+        assert_eq!(exclusion.name, "b7s_no_overlap");
+        assert_eq!(exclusion.using, "gist");
+        assert_eq!(
+            exclusion.expression,
+            "daterange(span_from, span_to) WITH &&"
+        );
+        let mood = schema
+            .enums()
+            .await?
+            .into_iter()
+            .find(|e| e.name == "b7s_mood")
+            .unwrap();
+        assert_eq!(mood.values, ["sad", "ok", "happy"]);
+    } else {
+        assert!(owners.uniques.is_empty() && items.exclusions.is_empty());
+    }
+    Ok(())
+}
+
 // -- one statement per kind -------------------------------------------------------------
 
 async fn five_tables(db: &Db) -> Result<()> {
@@ -227,7 +363,7 @@ async fn one_statement_per_kind(db: &Db) -> Result<()> {
         // tables, columns, indexes, foreign keys, checks, unique constraints, exclusions
         7
     } else {
-        // tables, create text, columns, indexes, foreign keys
+        // tables, columns, indexes, foreign keys, checks
         5
     };
     assert_eq!(whole.len(), kinds, "{whole:#?}");
@@ -289,7 +425,6 @@ async fn status_display_and_table(db: &Db) -> Result<()> {
          \u{20}  up     20240102        ********** NO FILE **********\n\
          \u{20} down    20240103        Add notes\n"
     );
-    assert_eq!(MigrationState::Dirty.word(), "dirty");
     Ok(())
 }
 
@@ -304,6 +439,8 @@ async fn every_check(db: &Db) -> Result<()> {
     .up()
     .await?;
     schema_table_equals_dump_table(db).await?;
+    drop_all(db).await?;
+    rich_schema(db).await?;
     drop_all(db).await?;
     one_statement_per_kind(db).await?;
     drop_all(db).await?;

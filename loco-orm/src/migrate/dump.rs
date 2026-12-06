@@ -10,7 +10,7 @@
 
 use std::fmt::Write as _;
 
-use super::reflect::{DbAction, DbColumn, DbEnum, DbTable, Reflect as _};
+use super::reflect::{DbAction, DbColumn, DbEnum, DbForeignKey, DbIndex, DbTable, Reflect as _};
 use crate::ast::Statement;
 use crate::error::{Dialect, Result};
 use crate::exec::{Db, Executor};
@@ -70,90 +70,6 @@ struct DumpColumn {
     pub comment: Option<String>,
     /// A generated column's expression.
     pub generated: Option<String>,
-}
-
-/// One index.
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct DumpIndex {
-    pub name: String,
-    pub columns: Vec<String>,
-    /// An index on an expression instead of columns.
-    pub expression: Option<String>,
-    pub unique: bool,
-    pub where_: Option<String>,
-    pub using: Option<String>,
-    pub desc: Vec<String>,
-    pub nulls_not_distinct: bool,
-}
-
-/// One foreign key.
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct DumpForeignKey {
-    /// The constraint name; `None` where the database does not report one (SQLite).
-    pub name: Option<String>,
-    pub table: String,
-    pub columns: Vec<String>,
-    pub ref_table: String,
-    pub ref_columns: Vec<String>,
-    pub on_delete: Option<&'static str>,
-    pub on_update: Option<&'static str>,
-    pub deferrable: bool,
-    /// With `deferrable`: `INITIALLY IMMEDIATE`.
-    pub immediate: bool,
-    pub validate: bool,
-}
-
-/// A `CHECK` constraint.
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct DumpCheck {
-    pub name: Option<String>,
-    pub sql: String,
-}
-
-/// A table-level `UNIQUE` constraint (PostgreSQL).
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct DumpUnique {
-    pub name: String,
-    pub columns: Vec<String>,
-    pub deferrable: bool,
-    pub immediate: bool,
-    pub nulls_not_distinct: bool,
-}
-
-/// An exclusion constraint (PostgreSQL).
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct DumpExclusion {
-    pub name: String,
-    pub expression: String,
-    pub where_: Option<String>,
-    pub using: String,
-    pub deferrable: bool,
-    pub immediate: bool,
-}
-
-/// One table.
-#[derive(Clone, Debug, PartialEq)]
-struct DumpTable {
-    pub name: String,
-    pub comment: Option<String>,
-    pub columns: Vec<DumpColumn>,
-    pub indexes: Vec<DumpIndex>,
-    pub foreign_keys: Vec<DumpForeignKey>,
-    pub checks: Vec<DumpCheck>,
-    pub uniques: Vec<DumpUnique>,
-    pub exclusions: Vec<DumpExclusion>,
-}
-
-impl DumpTable {
-    /// The primary key columns, in column order.
-    #[must_use]
-    pub fn primary_key(&self) -> Vec<&str> {
-        self.columns
-            .iter()
-            .filter(|c| c.primary_key)
-            .map(|c| c.name.as_str())
-            .collect()
-    }
 }
 
 /// What to leave out of, or strip from, a dump.
@@ -530,89 +446,8 @@ fn sqlite_default(raw: &str, ty: &DumpType) -> DumpDefault {
     literal(text, quoted, ty)
 }
 
-/// A catalog table as the dump words it: the DSL's type names and defaults, the SQLite
+/// A catalog column as the dump words it: the DSL's type names and defaults, the SQLite
 /// quirks (a primary key is never null; a generated column carries no default).
-fn lower(t: &DbTable, dialect: Dialect, enums: &[String]) -> DumpTable {
-    let pg = dialect == Dialect::Postgres;
-    let act = |a: DbAction| match a {
-        DbAction::NoAction => None,
-        DbAction::Restrict => Some("Restrict"),
-        DbAction::Cascade => Some("Cascade"),
-        DbAction::SetNull => Some("SetNull"),
-        DbAction::SetDefault => Some("SetDefault"),
-    };
-    DumpTable {
-        name: t.name.clone(),
-        comment: t.comment.clone(),
-        columns: t
-            .columns
-            .iter()
-            .map(|c| lower_column(c, pg, enums))
-            .collect(),
-        indexes: t
-            .indexes
-            .iter()
-            .map(|i| DumpIndex {
-                name: i.name.clone(),
-                columns: i.columns.clone(),
-                expression: (!i.expressions.is_empty()).then(|| i.expressions.join(", ")),
-                unique: i.unique,
-                where_: i.where_clause.clone(),
-                using: i.using.clone(),
-                desc: i.desc.clone(),
-                nulls_not_distinct: i.nulls_not_distinct,
-            })
-            .collect(),
-        foreign_keys: t
-            .foreign_keys
-            .iter()
-            .map(|k| DumpForeignKey {
-                name: k.name.clone(),
-                table: k.from_table.clone(),
-                columns: k.columns.clone(),
-                ref_table: k.to_table.clone(),
-                ref_columns: k.primary_keys.clone(),
-                on_delete: act(k.on_delete),
-                on_update: act(k.on_update),
-                deferrable: k.deferrable,
-                immediate: k.deferrable && !k.initially_deferred,
-                validate: k.validated,
-            })
-            .collect(),
-        checks: t
-            .checks
-            .iter()
-            .map(|c| DumpCheck {
-                name: c.name.clone(),
-                sql: c.expression.clone(),
-            })
-            .collect(),
-        uniques: t
-            .uniques
-            .iter()
-            .map(|u| DumpUnique {
-                name: u.name.clone(),
-                columns: u.columns.clone(),
-                deferrable: u.deferrable,
-                immediate: u.deferrable && !u.initially_deferred,
-                nulls_not_distinct: u.nulls_not_distinct,
-            })
-            .collect(),
-        exclusions: t
-            .exclusions
-            .iter()
-            .map(|e| DumpExclusion {
-                name: e.name.clone(),
-                expression: e.expression.clone(),
-                where_: e.where_clause.clone(),
-                using: e.using.clone(),
-                deferrable: e.deferrable,
-                immediate: e.deferrable && !e.initially_deferred,
-            })
-            .collect(),
-    }
-}
-
 fn lower_column(c: &DbColumn, pg: bool, enums: &[String]) -> DumpColumn {
     let ty = if pg {
         pg_type(&c.sql_type, enums)
@@ -781,72 +616,87 @@ impl DumpColumn {
     }
 }
 
-impl DumpIndex {
-    fn render(&self) -> String {
-        let mut out = match &self.expression {
-            Some(e) => format!("t.index(Vec::<&str>::new()).expression({})", rust_str(e)),
-            None => format!("t.index({})", list(&self.columns)),
-        };
-        let _ = write!(out, ".name({})", rust_str(&self.name));
-        if self.unique {
-            out.push_str(".unique()");
-        }
-        if self.nulls_not_distinct {
-            out.push_str(".nulls_not_distinct()");
-        }
-        if let Some(w) = &self.where_ {
-            let _ = write!(out, ".where_({})", rust_str(w));
-        }
-        if let Some(u) = &self.using {
-            let _ = write!(out, ".using({})", rust_str(u));
-        }
-        for c in &self.desc {
-            let _ = write!(out, ".desc({})", rust_str(c));
-        }
-        out.push(';');
-        out
+fn render_index(i: &DbIndex) -> String {
+    let mut out = if i.expressions.is_empty() {
+        format!("t.index({})", list(&i.columns))
+    } else {
+        format!(
+            "t.index(Vec::<&str>::new()).expression({})",
+            rust_str(&i.expressions.join(", "))
+        )
+    };
+    let _ = write!(out, ".name({})", rust_str(&i.name));
+    if i.unique {
+        out.push_str(".unique()");
+    }
+    if i.nulls_not_distinct {
+        out.push_str(".nulls_not_distinct()");
+    }
+    if let Some(w) = &i.where_clause {
+        let _ = write!(out, ".where_({})", rust_str(w));
+    }
+    if let Some(u) = &i.using {
+        let _ = write!(out, ".using({})", rust_str(u));
+    }
+    for c in &i.desc {
+        let _ = write!(out, ".desc({})", rust_str(c));
+    }
+    out.push(';');
+    out
+}
+
+fn render_foreign_key(k: &DbForeignKey) -> String {
+    let mut out = format!(
+        "s.add_foreign_key({}, {}, {}, {})",
+        rust_str(&k.from_table),
+        list(&k.columns),
+        rust_str(&k.to_table),
+        list(&k.primary_keys)
+    );
+    let derived = format!("fk_{}_{}", k.from_table, k.columns.join("_"));
+    if let Some(n) = k
+        .name
+        .as_deref()
+        .filter(|n| !n.starts_with("fk_rails_") && **n != derived)
+    {
+        let _ = write!(out, ".name({})", rust_str(n));
+    }
+    if let Some(a) = action_name(k.on_delete) {
+        let _ = write!(out, ".on_delete({})", action(a));
+    }
+    if let Some(a) = action_name(k.on_update) {
+        let _ = write!(out, ".on_update({})", action(a));
+    }
+    if k.deferrable {
+        out.push_str(if k.initially_deferred {
+            ".deferrable()"
+        } else {
+            ".deferrable_immediate()"
+        });
+    }
+    if !k.validated {
+        out.push_str(".validate(false)");
+    }
+    out.push(';');
+    out
+}
+
+fn action_name(a: DbAction) -> Option<&'static str> {
+    match a {
+        DbAction::NoAction => None,
+        DbAction::Restrict => Some("Restrict"),
+        DbAction::Cascade => Some("Cascade"),
+        DbAction::SetNull => Some("SetNull"),
+        DbAction::SetDefault => Some("SetDefault"),
     }
 }
 
-impl DumpForeignKey {
-    fn render(&self) -> String {
-        let mut out = format!(
-            "s.add_foreign_key({}, {}, {}, {})",
-            rust_str(&self.table),
-            list(&self.columns),
-            rust_str(&self.ref_table),
-            list(&self.ref_columns)
-        );
-        let derived = format!("fk_{}_{}", self.table, self.columns.join("_"));
-        if let Some(n) = self
-            .name
-            .as_deref()
-            .filter(|n| !n.starts_with("fk_rails_") && **n != derived)
-        {
-            let _ = write!(out, ".name({})", rust_str(n));
-        }
-        if let Some(a) = self.on_delete {
-            let _ = write!(out, ".on_delete({})", action(a));
-        }
-        if let Some(a) = self.on_update {
-            let _ = write!(
-                out,
-                ".on_update({})",
-                action(a).replace("OnDelete", "OnDelete")
-            );
-        }
-        if self.deferrable {
-            out.push_str(if self.immediate {
-                ".deferrable_immediate()"
-            } else {
-                ".deferrable()"
-            });
-        }
-        if !self.validate {
-            out.push_str(".validate(false)");
-        }
-        out.push(';');
-        out
+/// `DEFERRABLE INITIALLY ..` for a constraint added by SQL.
+fn deferral(deferrable: bool, initially_deferred: bool) -> &'static str {
+    match (deferrable, initially_deferred) {
+        (false, _) => "",
+        (true, false) => " DEFERRABLE INITIALLY IMMEDIATE",
+        (true, true) => " DEFERRABLE INITIALLY DEFERRED",
     }
 }
 
@@ -887,28 +737,29 @@ impl SchemaDump {
             out.push('\n');
         }
         let enum_names: Vec<String> = self.enums.iter().map(|e| e.name.clone()).collect();
-        let tables: Vec<DumpTable> = self
-            .tables
-            .iter()
-            .map(|t| lower(t, self.dialect, &enum_names))
-            .collect();
-        for table in &tables {
-            self.render_table(table, &mut out);
+        for table in &self.tables {
+            self.render_table(table, &enum_names, &mut out);
         }
-        for table in &tables {
+        for table in &self.tables {
             for fk in &table.foreign_keys {
-                let _ = writeln!(out, "    {}", fk.render());
+                let _ = writeln!(out, "    {}", render_foreign_key(fk));
             }
         }
         out.push_str("}\n");
         out
     }
 
-    fn render_table(&self, table: &DumpTable, out: &mut String) {
+    fn render_table(&self, table: &DbTable, enums: &[String], out: &mut String) {
+        let pg = self.dialect == Dialect::Postgres;
+        let columns: Vec<DumpColumn> = table
+            .columns
+            .iter()
+            .map(|c| lower_column(c, pg, enums))
+            .collect();
         let key = table.primary_key();
         let sole = key.len() == 1;
         let _ = writeln!(out, "    s.create_table({}, |t| {{", rust_str(&table.name));
-        for column in &table.columns {
+        for column in &columns {
             let line = column.render(sole, self.dialect);
             if !line.is_empty() {
                 let _ = writeln!(out, "        {line}");
@@ -919,7 +770,7 @@ impl SchemaDump {
             let _ = writeln!(out, "        t.primary_key({});", list_array(&keys));
         }
         for index in &table.indexes {
-            let _ = writeln!(out, "        {}", index.render());
+            let _ = writeln!(out, "        {}", render_index(index));
         }
         for (i, check) in table.checks.iter().enumerate() {
             let prefix = format!("ck_{}_", table.name);
@@ -931,11 +782,11 @@ impl SchemaDump {
                 out,
                 "        t.check({}, {});",
                 rust_str(&name),
-                rust_str(&check.sql)
+                rust_str(&check.expression)
             );
         }
         out.push_str("    });\n");
-        for column in &table.columns {
+        for column in &columns {
             if let DumpType::Other(ty) = &column.ty {
                 let mut sql = format!(
                     "ALTER TABLE \"{}\" ADD COLUMN \"{}\" {ty}",
@@ -952,8 +803,8 @@ impl SchemaDump {
         }
         for u in &table.uniques {
             let cols: Vec<String> = u.columns.iter().map(|c| format!("\"{c}\"")).collect();
-            let mut sql = format!(
-                "ALTER TABLE \"{}\" ADD CONSTRAINT \"{}\" UNIQUE{} ({})",
+            let sql = format!(
+                "ALTER TABLE \"{}\" ADD CONSTRAINT \"{}\" UNIQUE{} ({}){}",
                 table.name,
                 u.name,
                 if u.nulls_not_distinct {
@@ -961,15 +812,9 @@ impl SchemaDump {
                 } else {
                     ""
                 },
-                cols.join(", ")
+                cols.join(", "),
+                deferral(u.deferrable, u.initially_deferred)
             );
-            if u.deferrable {
-                sql.push_str(if u.immediate {
-                    " DEFERRABLE INITIALLY IMMEDIATE"
-                } else {
-                    " DEFERRABLE INITIALLY DEFERRED"
-                });
-            }
             let _ = writeln!(out, "    s.execute({});", rust_str(&sql));
         }
         for e in &table.exclusions {
@@ -977,16 +822,10 @@ impl SchemaDump {
                 "ALTER TABLE \"{}\" ADD CONSTRAINT \"{}\" EXCLUDE USING {} ({})",
                 table.name, e.name, e.using, e.expression
             );
-            if let Some(w) = &e.where_ {
+            if let Some(w) = &e.where_clause {
                 let _ = write!(sql, " WHERE ({w})");
             }
-            if e.deferrable {
-                sql.push_str(if e.immediate {
-                    " DEFERRABLE INITIALLY IMMEDIATE"
-                } else {
-                    " DEFERRABLE INITIALLY DEFERRED"
-                });
-            }
+            sql.push_str(deferral(e.deferrable, e.initially_deferred));
             let _ = writeln!(out, "    s.execute({});", rust_str(&sql));
         }
         out.push('\n');
