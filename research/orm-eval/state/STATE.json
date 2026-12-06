@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "verify 40 green (P3,R4); running H4 (fixes), T4, Q6, R5",
+  "step": "verify 41 green (Q6,T4,H4); running R5 (fixes), O1, C3, B2",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -327,7 +327,7 @@
     "H4": {
       "session": "session_01GMTETi5CEP36v11rfChDEe",
       "branch": "claude/orm-unit-h4",
-      "status": "running"
+      "status": "merged"
     },
     "P3": {
       "session": "session_01GMTEThViqRYe8aLuiYPCrD",
@@ -335,27 +335,44 @@
       "status": "merged"
     },
     "T4": {
-      "status": "running",
+      "status": "merged",
       "session": "session_01GMTETfb3G38yPeonTde4u5",
       "decision": "D179",
       "guide": 82
     },
     "Q6": {
-      "status": "running",
+      "status": "merged",
       "session": "session_01GMTEThRZo7dGbZd2mDH7MZ",
       "decision": "D180",
       "guide": 83
     },
     "R5": {
-      "status": "running",
+      "status": "review round 1 sent back",
       "session": "session_01GMTETh6Fwecx9kYdesWX2q",
       "decision": "D181",
       "guide": 84
+    },
+    "O1": {
+      "status": "running",
+      "session": "session_01GMTETgeEXa5tKrcXqNkERE",
+      "decision": "D182"
+    },
+    "C3": {
+      "status": "running",
+      "session": "session_01GMTEThVg6nS5QNfoqWwB5g",
+      "decision": "D183",
+      "guide": 85
+    },
+    "B2": {
+      "status": "running",
+      "session": "session_01GMTETgjiRyLsWjgSL7VvA8",
+      "decision": "D184",
+      "guide": 86
     }
   },
   "parked": false,
   "fix_rounds": {},
-  "last_green": 40,
+  "last_green": 41,
   "batch_size": 1000,
   "open_decisions": [],
   "probes": {
@@ -406,5 +423,5 @@
     "url": "https://claude.ai/artifact/QZUpbosLoFdNLrWmRnLazw"
   },
   "verify_34": "failed: V4 hung 3.5h in associations (Postgres) after has_one test_create failed (pre-known_gap commit 437ef87); killed. Harness hang fix delegated as D132.",
-  "next_decision": "D182"
+  "next_decision": "D185"
 }
