@@ -80,7 +80,7 @@ pub use model::{
 pub use query::{Composed, Writes};
 pub use query::{
     exists, loaded_batches, not_exists, select, Batch, BatchOrder, Clause, Correlated, Grouped,
-    InQuery, Loading, Locked, Page, Query, ScopeForCreate, Scoped, Select, TableAlias, Unscope,
+    InQuery, Loaded, Loading, Locked, Page, Query, ScopeForCreate, Scoped, Select, TableAlias, Unscope,
 };
 pub use types::{Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid, Value};
 pub use upsert::{excluded, Bulk, Single, Upsert, UpsertOn};

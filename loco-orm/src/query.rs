@@ -5,6 +5,8 @@ mod alias;
 mod batches;
 mod compose;
 mod load_async;
+mod loaded;
+pub use loaded::Loaded;
 mod merge;
 mod scoping;
 pub use scoping::Scoped;
