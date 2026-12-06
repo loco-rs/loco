@@ -657,7 +657,7 @@ fn annotations_are_written_on_every_select() {
     outer.order.push(OrderAst { expr: col("posts", "id"), desc: false, nulls: None });
     assert_eq!(
         ours(&outer, Dialect::Sqlite).unwrap().sql,
-        "SELECT \"posts\".\"id\" FROM \"posts\" WHERE EXISTS (SELECT \"posts\".\"id\" FROM \"posts\" /* x */) /* y */ ORDER BY \"posts\".\"id\" ASC"
+        "SELECT \"posts\".\"id\" FROM \"posts\" WHERE EXISTS(SELECT \"posts\".\"id\" FROM \"posts\" /* x */) /* y */ ORDER BY \"posts\".\"id\" ASC"
     );
     // The comparison with legacy sees the outermost note only.
     let legacy_view = compat(|| ours(&outer, Dialect::Sqlite)).unwrap().sql;
