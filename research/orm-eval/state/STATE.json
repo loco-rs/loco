@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "verify 42 green (R5,C3); running O1 (fixes), B2, A6, I3",
+  "step": "verify 42 green; running O1, B2 (fixes), A6, I3, CK (composite keys)",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -380,6 +380,12 @@
       "session": "session_01GMTEThvkjGARNBU1H4K2Na",
       "decision": "D186",
       "guide": 88
+    },
+    "CK": {
+      "status": "running",
+      "session": "session_01GMTETgmJg3ssJ957yZwMF2",
+      "decision": "D187",
+      "guide": 89
     }
   },
   "parked": false,
@@ -435,5 +441,5 @@
     "url": "https://claude.ai/artifact/QZUpbosLoFdNLrWmRnLazw"
   },
   "verify_34": "failed: V4 hung 3.5h in associations (Postgres) after has_one test_create failed (pre-known_gap commit 437ef87); killed. Harness hang fix delegated as D132.",
-  "next_decision": "D187"
+  "next_decision": "D188"
 }
