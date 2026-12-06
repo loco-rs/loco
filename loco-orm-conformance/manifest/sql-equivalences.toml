@@ -4389,6 +4389,8 @@ dialect = "postgres"
 reason = "star-vs-columns"
 rails = "SELECT \"mixed_case_monkeys\" . * FROM \"mixed_case_monkeys\" WHERE \"mixed_case_monkeys\" . \"monkeyID\" = ? LIMIT ?"
 loco = "SELECT \"mixed_case_monkeys\" . \"monkeyID\" , \"mixed_case_monkeys\" . \"fleaCount\" FROM \"mixed_case_monkeys\" WHERE \"mixed_case_monkeys\" . \"monkeyID\" = ? LIMIT ?"
+
+[[equivalent]]
 test = "finder__test_include_on_loaded_relation_with_composite_primary_key"
 key = "L557"
 dialect = "sqlite"
