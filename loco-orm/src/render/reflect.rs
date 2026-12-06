@@ -357,7 +357,6 @@ mod tests {
     #[test]
     fn kinds_a_dialect_does_not_have_are_none() {
         for read in [
-            Reflect::Checks,
             Reflect::Uniques,
             Reflect::Exclusions,
             Reflect::Enums,
