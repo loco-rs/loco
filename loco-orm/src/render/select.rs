@@ -68,6 +68,30 @@ pub(crate) fn comment_text(note: &str) -> String {
     text.replace("*/", "* /").replace("/*", "/ *")
 }
 
+thread_local! {
+    static COMPAT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+fn compat_mode() -> bool {
+    COMPAT.with(std::cell::Cell::get)
+}
+
+/// Run `f` with annotations written the way legacy writes them: once, on the outermost
+/// statement (`annotate_statement`), and nowhere else. This is the one place the dual-render
+/// comparison (runtime and `select/tests.rs`) normalises nested notes away; the real writer
+/// notes every select as Arel does, which `annotations_are_written_on_every_select` pins
+/// directly. Goes away with legacy at S7.
+pub(crate) fn compat<T>(f: impl FnOnce() -> T) -> T {
+    struct Reset(bool);
+    impl Drop for Reset {
+        fn drop(&mut self) {
+            COMPAT.with(|c| c.set(self.0));
+        }
+    }
+    let _reset = Reset(COMPAT.with(|c| c.replace(true)));
+    f()
+}
+
 /// Write the `annotate` comments of the OUTERMOST statement (legacy's rule, kept byte for byte
 /// until S7): after the select's own clauses
 /// (`WHERE`, `GROUP BY`, `HAVING`), before `ORDER BY`, `LIMIT`, `OFFSET` and a row lock.
@@ -209,6 +233,16 @@ fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
         out.push(" HAVING ");
         expr::<D, S>(having, out)?;
     }
+    // Arel ends every select core with its comment (`to_sql.rb:163`): nested selects, compound
+    // arms and CTE bodies carry their own notes (D166.x). Compat mode leaves this to
+    // `annotate_statement`.
+    if !compat_mode() {
+        for note in &ast.annotations {
+            out.push(" /* ");
+            out.push(&comment_text(note));
+            out.push(" */");
+        }
+    }
     if !ast.order.is_empty() {
         out.push(" ORDER BY ");
         list_w(out, &ast.order, |o, order| {
@@ -247,7 +281,7 @@ fn finish<D: SqlDialect>(ast: &SelectAst) -> Out<Statement> {
     let mut statement = out.finish();
     statement.skip_cache = ast.skip_cache;
     statement.reports.clone_from(&ast.reports);
-    if !ast.annotations.is_empty() {
+    if compat_mode() && !ast.annotations.is_empty() {
         annotate_statement(&mut statement.sql, &ast.annotations);
     }
     Ok(statement)

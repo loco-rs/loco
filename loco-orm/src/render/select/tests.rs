@@ -6,6 +6,7 @@ use super::*;
 use crate::ast::{BinOp, CteAst, JoinAst, LockAst, LockStrength, LockWait, OrderAst, SetOp};
 use crate::render::expr::tests::{node, nodes, Rng, COLUMNS, TABLES};
 use crate::render::legacy;
+use crate::render::select::compat;
 use crate::types::Bind;
 
 fn col(table: &'static str, column: &'static str) -> Node {
@@ -644,16 +645,23 @@ const SHAPES: [&str; 9] = [
     " SKIP LOCKED",
 ];
 
+/// D166.x: Rails writes the comment on every select (`to_sql.rb:163`), so a subquery carries
+/// its own, as in `Post.where(id: Post.annotate("x").select(:id)).annotate("y")`.
 #[test]
-fn annotations_are_written_once_on_the_outermost_statement() {
+fn annotations_are_written_on_every_select() {
     let mut inner = posts();
-    inner.annotate("inner");
+    inner.annotate("x");
     let mut outer = posts();
-    outer.annotate("outer");
+    outer.annotate("y");
     outer.and_filter(Node::Exists { query: Box::new(inner), negated: false });
     outer.order.push(OrderAst { expr: col("posts", "id"), desc: false, nulls: None });
-    let sql = ours(&outer, Dialect::Sqlite).unwrap().sql;
-    assert!(!sql.contains("inner") && sql.ends_with("/* outer */ ORDER BY \"posts\".\"id\" ASC"), "{sql}");
+    assert_eq!(
+        ours(&outer, Dialect::Sqlite).unwrap().sql,
+        "SELECT \"posts\".\"id\" FROM \"posts\" WHERE EXISTS (SELECT \"posts\".\"id\" FROM \"posts\" /* x */) /* y */ ORDER BY \"posts\".\"id\" ASC"
+    );
+    // The comparison with legacy sees the outermost note only.
+    let legacy_view = compat(|| ours(&outer, Dialect::Sqlite)).unwrap().sql;
+    assert!(legacy_view.contains("/* y */ ORDER BY") && !legacy_view.contains("/* x */"), "{legacy_view}");
 }
 
 #[test]
@@ -674,8 +682,10 @@ fn annotations_on_compound_cte_and_derived_selects_match_legacy() {
     for ast in [compound, cte, derived] {
         for dialect in [Dialect::Sqlite, Dialect::Postgres] {
             // `both` renders with the writer and with legacy and requires the same text.
-            let sql = both(&ast, dialect);
+            let sql = compat(|| both(&ast, dialect));
             assert_eq!(sql.matches("/* note */").count(), 1, "{sql}");
+            // The real writer writes the one note in the select that owns it.
+            assert_eq!(ours(&ast, dialect).unwrap().sql.matches("/* note */").count(), 1);
         }
     }
 }
@@ -690,7 +700,7 @@ fn seeded_selects_match_legacy() {
     for i in 0..40_000 {
         let ast = random_select(&mut rng, 2);
         for dialect in [Dialect::Sqlite, Dialect::Postgres] {
-            let (a, b) = (ours(&ast, dialect), legacy::select(&ast, dialect));
+            let (a, b) = (compat(|| ours(&ast, dialect)), legacy::select(&ast, dialect));
             match (&a, &b) {
                 (Ok(a), Ok(b)) => {
                     assert_eq!(a.sql, b.sql, "select {i} {dialect:?}: {ast:?}");
@@ -748,7 +758,7 @@ fn seeded_insert_selects_match_legacy() {
         let columns: Vec<&'static str> = (0..n).map(|_| rng.pick(&COLUMNS)).collect();
         let table = rng.pick(&TABLES);
         for dialect in [Dialect::Sqlite, Dialect::Postgres] {
-            let ours = crate::render::insert_select(table, &columns, &select, dialect);
+            let ours = compat(|| crate::render::insert_select(table, &columns, &select, dialect));
             let theirs = legacy::insert_select(table, &columns, &select, dialect);
             match (&ours, &theirs) {
                 (Ok(a), Ok(b)) => {

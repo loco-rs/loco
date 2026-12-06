@@ -33,6 +33,21 @@ macro_rules! entry {
     }};
 }
 
+/// Compare the ported writer, rendered in `select::compat` mode (notes the way legacy writes
+/// them), with legacy. Goes away with legacy at S7.
+#[cfg(any(test, feature = "dual-render"))]
+macro_rules! compare {
+    ($name:literal, $dialect:expr, $ast:expr, $ported:expr, $legacy:expr) => {{
+        match select::compat(|| $ported) {
+            Ok(statement) => dual::check($name, $dialect, &$ast, &Ok(statement), || $legacy)?,
+            Err(expr::W::Fail(error)) => {
+                dual::check($name, $dialect, &$ast, &Err(error), || $legacy)?;
+            }
+            Err(expr::W::NotPorted(_)) => {}
+        }
+    }};
+}
+
 /// A ported writer with legacy as the fallback for what it does not port yet (and, with
 /// `dual-render`, as the comparison).
 macro_rules! routed {
@@ -41,13 +56,13 @@ macro_rules! routed {
             Ok(statement) => {
                 let ours = Ok(statement);
                 #[cfg(any(test, feature = "dual-render"))]
-                dual::check($name, $dialect, &$ast, &ours, || $legacy)?;
+                compare!($name, $dialect, $ast, $ported, $legacy);
                 ours
             }
             Err(expr::W::Fail(error)) => {
                 let ours = Err(error);
                 #[cfg(any(test, feature = "dual-render"))]
-                dual::check($name, $dialect, &$ast, &ours, || $legacy)?;
+                compare!($name, $dialect, $ast, $ported, $legacy);
                 ours
             }
             // Legacy is the result: it runs once, and there is nothing to compare.
