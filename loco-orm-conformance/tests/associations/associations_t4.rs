@@ -2,7 +2,7 @@
 use crate::common::{gap, relation};
 use loco_orm_conformance::ar::assoc::c2::CPost;
 use loco_orm_conformance::ar::assoc::t1::hmt::Person as HmtPerson;
-use loco_orm_conformance::ar::assoc::{t3, t4};
+use loco_orm_conformance::ar::assoc::{o1, t3, t4};
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :posts, :readers, :people, :comments, :authors, :categories, :taggings, :tags,
@@ -294,10 +294,18 @@ async fn associations__has_many_through_associations__test_through_association_w
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_preload_with_nested_association() {
-    // Only `assert_no_queries` over `posts.each(&:author_favorites_with_scope)` is recorded: a loaded accessor is sync by type (D178).
-    if gap("no-queries-type-guaranteed") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let posts = o1::Post::query()
+        .filter(o1::Post::id.in_list([Id::new(1), Id::new(2)]))
+        .with(o1::Post::author)
+        .with(o1::Post::author_favorites_with_scope)
+        .order_by(o1::Post::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    // Inside `assert_no_queries`: `assert_equal 1, posts[0].author_favorites_with_scope.length`.
+    check("L93/0", &posts[0].author_favorites_with_scope().len());
 }
 
 #[tokio::test]
@@ -310,7 +318,7 @@ async fn associations__has_many_through_associations__test_preload_sti_middle_re
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_preload_multiple_instances_of_the_same_record() {
-    // Only `assert_no_queries { preloaded_clubs.each(&:membership) }` is recorded: a loaded accessor is sync by type (D178).
+    // Only `assert_no_queries { preloaded_clubs.each(&:membership) }` is recorded and nothing is asserted inside the block (the trace's nested list holds only the capture's own): a loaded accessor is sync by type (D178, D182).
     if gap("no-queries-type-guaranteed") {
         return;
     }

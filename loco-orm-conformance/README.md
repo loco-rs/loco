@@ -16,6 +16,25 @@ recorded Rails outcomes (PLAN §1.2, §4.5, §5). This crate is not published.
 
 How to write a port: see [PORTING.md](PORTING.md).
 
+## Oracle keys
+
+`check("L703", ..)` is the Rails assertion on line 703; `"L703#1"` its second occurrence.
+Assertions Rails made *inside* an `assert_no_queries { .. }`, `assert_queries_count(n) { .. }`,
+`assert_queries_match { .. }` or `assert_difference` block are recorded in the outer record's
+`inner` list (only `kind` and `value`, no line of their own). Address one as the outer key plus
+its index in that list (D182): `"L703/2"` is the third inner assertion of the block on line 703,
+`"L703#1/0"` the first inner of its second occurrence. Notes:
+
+- Rails' own `assert_equal` calls `assert` inside, so each user `assert_equal` is followed by an
+  `assert true`; the capture helper adds three more at the end. Read the index off the trace
+  (`inner[]` of the record), not from the Ruby block's statement order.
+- A nested key does not advance the outer line's occurrence counter; without `#n` it addresses
+  occurrence 0.
+- Expected handling is the same as for outer keys: `inner[k].value..` volatile paths mask that
+  inner's value, an `__opaque` inner or a failed outer is a skip, and `ORACLE_PERTURB=1`
+  perturbs the inner value.
+- `check_sql` does not take nested keys.
+
 ## Isolation
 
 - **SQLite:** each test gets a fresh in-memory database.

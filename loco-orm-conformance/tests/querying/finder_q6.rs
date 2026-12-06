@@ -58,16 +58,7 @@ const CUSTOMERS: &[&str] = &["customers"];
 
 /// `assert_queries_match(/SELECT 1 AS one/i)`: `None` when a statement is the probe, as Rails
 /// records a passing match assertion.
-/// The statement count Rails asserts, plus one when `exists?` answered other than `want`: the recorded
-/// count only holds when the boolean Rails asserted inside the block holds too.
-fn counted(found: loco_orm::Result<bool>, want: bool, sql: &Sql) -> usize {
-    sql.statements.len() + usize::from(found.ok() != Some(want))
-}
-
-fn probe_in(found: loco_orm::Result<bool>, sql: &Sql) -> Option<String> {
-    if found.as_ref().ok() != Some(&false) {
-        return Some(format!("exists? answered {found:?}"));
-    }
+fn probe_in(sql: &Sql) -> Option<String> {
     let probes = sql
         .statements
         .iter()
@@ -153,7 +144,9 @@ async fn finder__test_exists_with_loaded_relation_having_unsaved_records() {
         post.delete(&tx).await.unwrap();
     }
     let (found, sql) = capture(david.related(Author::posts).exists(&tx)).await;
-    check("L313", &probe_in(found, &sql));
+    check("L313", &probe_in(&sql));
+    // `assert_not_predicate posts, :exists?` is the block's second inner assertion.
+    check("L313/1", &found.unwrap());
 }
 
 #[tokio::test]
@@ -169,7 +162,8 @@ async fn finder__test_exists_with_loaded_relation_having_updated_owner_record() 
     }
     let (found, sql) = capture(david.related(Author::posts).exists(&tx)).await;
     // `assert_not_predicate author.posts, :exists?` sits inside `assert_queries_count(1)`: one probe.
-    check("L327", &counted(found, false, &sql));
+    check("L327", &sql.statements.len());
+    check("L327/1", &found.unwrap());
 }
 
 #[tokio::test]
@@ -238,7 +232,8 @@ async fn finder__test_exists_with_includes_limit_and_empty_result() {
             .exists(&tx),
     )
     .await;
-    check("L408", &counted(found, false, &sql));
+    check("L408", &sql.statements.len());
+    check("L408/0", &found.unwrap());
     // `limit(1).where("0 = 1")`: one probe. A key is never NULL, so `id IS NULL` is the false filter.
     let (found, sql) = capture(
         ReplyTopic::query()
@@ -248,7 +243,8 @@ async fn finder__test_exists_with_includes_limit_and_empty_result() {
             .exists(&tx),
     )
     .await;
-    check("L409", &counted(found, false, &sql));
+    check("L409", &sql.statements.len());
+    check("L409/0", &found.unwrap());
 }
 
 #[tokio::test]
@@ -272,9 +268,11 @@ async fn finder__test_exists_with_distinct_association_includes_and_limit() {
     let posts = || author.related(j1::Author::unique_categorized_posts);
     // `limit(0)` is answered without a statement; `includes` adds no join to `exists?`.
     let (found, sql) = capture(posts().limit(0).exists(&tx)).await;
-    check("L415", &counted(found, false, &sql));
+    check("L415", &sql.statements.len());
+    check("L415/0", &found.unwrap());
     let (found, sql) = capture(posts().limit(1).exists(&tx)).await;
-    check("L416", &counted(found, true, &sql));
+    check("L416", &sql.statements.len());
+    check("L416/0", &found.unwrap());
 }
 
 #[tokio::test]
@@ -308,9 +306,11 @@ async fn finder__test_exists_with_distinct_association_includes_limit_and_order(
             .order_by(j1::Comment::tags_count.desc())
     };
     let (found, sql) = capture(posts().limit(0).exists(&tx)).await;
-    check("L422", &counted(found, false, &sql));
+    check("L422", &sql.statements.len());
+    check("L422/0", &found.unwrap());
     let (found, sql) = capture(posts().limit(1).exists(&tx)).await;
-    check("L423", &counted(found, true, &sql));
+    check("L423", &sql.statements.len());
+    check("L423/0", &found.unwrap());
 }
 
 #[tokio::test]
@@ -329,7 +329,8 @@ async fn finder__test_exists_should_reference_correct_aliases_while_joining_tabl
         .left_join_on::<DevPost, _, _>(DevPost::id.eq(CommentsRatings::col(DevComment::post_id)))
         .filter(DevPost::id.eq(Id::<DevPost>::new(1)));
     let (found, sql) = capture(ratings.limit(1).exists(&tx)).await;
-    check("L428", &counted(found, false, &sql));
+    check("L428", &sql.statements.len());
+    check("L428/1", &found.unwrap());
 }
 
 // ---- include? / member? ----

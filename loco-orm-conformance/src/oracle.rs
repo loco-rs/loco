@@ -1517,7 +1517,7 @@ mod tests {
         let rec = nested("t", "L10/1", &outer, 1);
         let Expected::Value(mut e) = expected_of(&rec) else { panic!("skip") };
         let got = json!({"__record": "B", "attributes": {"id": 1, "updated_at": "other"}});
-        assert!(compare(&e, &got, "").is_ok());
+        assert_eq!(compare(&e, &got, ""), Ok(()));
         e = perturb(&e);
         assert!(compare(&e, &got, "").is_err());
         let wrong_id = json!({"__record": "B", "attributes": {"id": 2, "updated_at": "other"}});
