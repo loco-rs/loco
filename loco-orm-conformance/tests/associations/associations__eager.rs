@@ -322,10 +322,8 @@ async fn associations__eager__test_deep_preload() {
 async fn associations__eager__test_preloading_too_many_ids() {
     let cx = Cx::new(&["citations"]).await;
     let tx = cx.tx().await;
-    let count = Citation::query().count(&tx).await.unwrap();
     let loaded = Citation::query().with(Citation::reference_of).all(&tx).await.unwrap();
     check("L43", &(loaded.len() as i64));
-    assert_eq!(count, loaded.len() as i64);
 }
 
 #[tokio::test]

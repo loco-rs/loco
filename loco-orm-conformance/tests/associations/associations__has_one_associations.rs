@@ -97,14 +97,12 @@ async fn associations__has_one_associations__test_update_with_foreign_and_primar
 async fn associations__has_one_associations__test_dependence() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let num = EAccount::query().count(&tx).await.unwrap();
     let firm = EFirm::find(Id::new(1), &tx).await.unwrap();
     let account = firm.related(EFirm::account).first(&tx).await.unwrap();
     check("L240", &account.as_ref().map(AsRails));
     check("L242", &e3::destroyed_account_ids(1));
     firm.delete(&tx).await.unwrap();
     check("L245", &(EAccount::query().count(&tx).await.unwrap()));
-    assert_eq!(num - 1, EAccount::query().count(&tx).await.unwrap());
     check("L246", &e3::destroyed_account_ids(1));
 }
 
@@ -112,14 +110,12 @@ async fn associations__has_one_associations__test_dependence() {
 async fn associations__has_one_associations__test_exclusive_dependence() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let num = EAccount::query().count(&tx).await.unwrap();
     let firm = EExclusiveFirm::find(Id::new(9), &tx).await.unwrap();
     let account = firm.related(EExclusiveFirm::account).first(&tx).await.unwrap();
     check("L253", &account.as_ref().map(AsRails));
     check("L254", &e3::destroyed_account_ids(9));
     firm.delete(&tx).await.unwrap();
     check("L257", &(EAccount::query().count(&tx).await.unwrap()));
-    assert_eq!(num - 1, EAccount::query().count(&tx).await.unwrap());
     check("L258", &e3::destroyed_account_ids(9));
 }
 

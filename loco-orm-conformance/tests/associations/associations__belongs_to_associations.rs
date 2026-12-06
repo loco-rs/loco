@@ -502,7 +502,7 @@ async fn associations__belongs_to_associations__test_belongs_to_counter_with_rea
     let topic1 = Topic::new().title("t1").create(&tx).await.unwrap();
     let topic2 = Topic::new().title("t2").create(&tx).await.unwrap();
     let reply1 = Reply::new().title("r1").parent_id(topic1.id).create(&tx).await.unwrap();
-    check("L710", &true);
+    check("L710", &reply1.parent_id.is_some());
     let size = |t: Id<Topic>| Topic::find(t, &tx);
     check("L711", &size(topic1.id).await.unwrap().related(Topic::replies).count(&tx).await.unwrap());
     check("L712", &size(topic2.id).await.unwrap().related(Topic::replies).count(&tx).await.unwrap());
@@ -510,7 +510,7 @@ async fn associations__belongs_to_associations__test_belongs_to_counter_with_rea
     let (_, none) = capture(async { Ok::<_, loco_orm::Error>(()) }).await;
     check("L716", &none.statements.len());
     let reply1 = reply1.assoc(Reply::topic).set(&topic2, &tx).await.unwrap();
-    check("L720", &true);
+    check("L720", &reply1.parent_id.is_some());
     check("L721", &topic1.related(Topic::replies).count(&tx).await.unwrap());
     check("L722", &topic2.related(Topic::replies).count(&tx).await.unwrap());
     let reply1 = reply1.assoc(Reply::topic).clear(&tx).await.unwrap();
