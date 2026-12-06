@@ -23,8 +23,7 @@ async fn calculations__test_should_get_maximum_of_field_with_include() {
         .one(&tx)
         .await;
     check("L148", &max);
-    // `assert_async_equal` records the async flag, then the value.
-    check("L149", &max.is_ok());
+    // `assert_async_equal` records the async flag, then the value; the value is the same call.
     check("L149#1", &max);
 }
 

@@ -18,18 +18,22 @@ async fn finder__test_find() {
 
 #[tokio::test]
 async fn finder__test_find_with_custom_select_excluding_id() {
-    // `select(:title)` keeps the key in the select list; the model query returns the same ids.
+    // The first form is `find` over the model; the second selects the title and keeps the key.
     let cx = Cx::new(TOPICS).await;
     let tx = cx.tx().await;
     let ids = |rows: Vec<Topic>| rows.into_iter().map(|t| *t.id.get()).collect::<Vec<_>>();
     let keys = || [4, 2, 5].map(Id::<Topic>::new);
     let rows = Topic::query().find_many(keys(), &tx).await;
     check("L64", &rows.map(ids));
-    let rows = Topic::query()
+    // `select(:title).order(:id).find([..])`: the key stays in the select list, so the selected
+    // rows still carry their ids, in the database's order.
+    let rows = Topic::filter(Topic::id.in_list(keys().to_vec()))
         .order_by(Topic::id.asc())
-        .find_many(keys(), &tx)
-        .await;
-    check("L68", &rows.map(ids));
+        .select((Topic::id, Topic::title))
+        .all(&tx)
+        .await
+        .map(|rows| rows.into_iter().map(|(id, _title)| *id.get()).collect::<Vec<_>>());
+    check("L68", &rows);
 }
 
 #[tokio::test]
@@ -62,30 +66,38 @@ async fn finder__test_exists_with_empty_hash_arg() {
     check_sql("L343", &sql);
 }
 
+/// `assert_queries_match(/SELECT 1 AS one/i, count: 1)`: exactly one statement, and it is the probe.
+/// `None` when it holds (Rails records no value for the assertion).
+fn probe_once(sql: &Sql) -> Option<String> {
+    let probes = sql
+        .statements
+        .iter()
+        .filter(|s| s.to_lowercase().contains("select 1 as one"))
+        .count();
+    (probes != 1 || sql.statements.len() != 1)
+        .then(|| format!("{} statements, {probes} probes", sql.statements.len()))
+}
+
 #[tokio::test]
 async fn finder__test_exists_with_loaded_relation() {
     // A loaded relation is a `Vec`; `exists?` on the relation asks the database again.
     let cx = Cx::new(TOPICS).await;
     let tx = cx.tx().await;
-    let (_, sql) = capture(async {
-        let _loaded = Topic::query().all(&tx).await.unwrap();
-        Topic::query().exists(&tx).await
-    })
-    .await;
-    check_sql("L294", &sql);
+    let loaded = Topic::query().all(&tx).await.unwrap();
+    assert!(!loaded.is_empty());
+    let (_, sql) = capture(Topic::query().exists(&tx)).await;
+    check("L294", &probe_once(&sql));
 }
 
 #[tokio::test]
 async fn finder__test_exists_with_empty_loaded_relation() {
     let cx = Cx::new(TOPICS).await;
     let tx = cx.tx().await;
-    let (_, sql) = capture(async {
-        Topic::query().all_rows().delete_all(&tx).await.unwrap();
-        let _loaded = Topic::query().all(&tx).await.unwrap();
-        Topic::query().exists(&tx).await
-    })
-    .await;
-    check_sql("L302", &sql);
+    Topic::query().all_rows().delete_all(&tx).await.unwrap();
+    let loaded = Topic::query().all(&tx).await.unwrap();
+    assert!(loaded.is_empty());
+    let (_, sql) = capture(Topic::query().exists(&tx)).await;
+    check("L302", &probe_once(&sql));
 }
 
 #[tokio::test]
@@ -109,6 +121,16 @@ mod nth {
     use loco_orm_conformance::prelude::*;
 
     const TOPICS: &[&str] = &["topics"];
+
+    /// `assert_queries_match(/ORDER BY ../)`: some statement ends in `tail`; `None` when it does.
+    fn ordered(sql: &Sql, tail: &str) -> Option<String> {
+        let want = tail.to_lowercase();
+        let hit = sql
+            .statements
+            .iter()
+            .any(|s| s.replace('"', "").to_lowercase().contains(&want));
+        (!hit).then(|| format!("no statement matched {tail}"))
+    }
 
     fn id(n: i64) -> Id<Topic> {
         Id::new(n)
@@ -281,7 +303,9 @@ mod nth {
         let cx = Cx::new(TOPICS).await;
         let tx = cx.tx().await;
         check("L1269", &TopicByTitle::query().first(&tx).await);
-        check("L1270", &TopicByTitle::query().last(&tx).await);
+        let (last, sql) = capture(TopicByTitle::query().last(&tx)).await;
+        check("L1270", &last);
+        check("L1272", &ordered(&sql, "ORDER BY topics.title DESC, topics.id DESC LIMIT"));
     }
 }
 
