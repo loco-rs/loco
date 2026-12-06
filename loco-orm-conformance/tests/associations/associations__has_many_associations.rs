@@ -489,10 +489,21 @@ async fn associations__has_many_associations__test_delete_all_on_association_cle
 
 #[tokio::test]
 async fn associations__has_many_associations__test_association_enum_works_properly() {
-    // Rails L494: integer-enum
-    if gap("integer-enum") {
-        return;
-    }
+    use loco_orm_conformance::ar::assoc::en::{EnAuthor, EnBook};
+    use loco_orm_conformance::int_enums::LastRead;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let author = EnAuthor::new().name("Test").create(&tx).await.unwrap();
+    let book = EnBook::new().last_read(LastRead::Reading).create(&tx).await.unwrap();
+    author.assoc(EnAuthor::books).push(&book, &tx).await.unwrap();
+    // The enum value survives the association write, and a join can filter on it.
+    check("L499", &book.last_read);
+    let reading = EnAuthor::query()
+        .join(EnAuthor::books)
+        .filter(EnBook::last_read.eq(LastRead::Reading))
+        .count(&tx)
+        .await;
+    check("L500", &reading);
 }
 
 #[tokio::test]

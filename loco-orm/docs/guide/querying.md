@@ -3734,3 +3734,46 @@ renamed.delete(db).await?;
 (`has_many`, `has_one`, `belongs_to`), `reset_pk_sequence` and Rails' `query_constraints`
 declaration are not built: they are compile errors, not silent single-column queries.
 `tests/d187_features.rs` runs this page on SQLite and Postgres (`guide_composite_keys`).
+
+## 93. Integer-backed enums (EN, D191)
+
+Rails' `enum :last_read, { unread: 0, reading: 2, read: 3 }` is `#[db_enum(int)]`: a unit enum
+whose explicit discriminants are the stored integers. Every variant names its integer; a
+missing, non-literal or repeated discriminant is a compile error.
+
+```rust,ignore
+#[db_enum(int)]
+pub enum LastRead {
+    Unread = 0,
+    Reading = 2,
+    Read = 3,
+}
+
+#[model(table = "books")]
+pub struct Book {
+    pub id: Id<Book>,
+    pub title: String,
+    pub last_read: LastRead,
+    pub before: Option<LastRead>,        // Rails' `forgotten: nil` is NULL
+}
+
+Book::new().title("A").last_read(LastRead::Reading).create(db).await?;   // INSERT .. last_read = 2
+Book::filter(Book::last_read.eq(LastRead::Reading)).count(db).await?;    // WHERE last_read = ?  [2]
+Book::filter(Book::last_read.in_list([LastRead::Unread, LastRead::Read])); // IN (?, ?)  [0, 3]
+let states: Vec<LastRead> = Book::query()
+    .select(Book::last_read)
+    .order_by(Book::last_read.desc())                                    // ORDER BY last_read DESC (by integer)
+    .all(db)
+    .await?;
+```
+
+Comparing the column to a string (`Book::last_read.eq("read")`) does not compile, and neither does
+a name Rails would have cast: the enum is the only value the column accepts. A stored integer no
+variant has is `Error::Decode` naming it (`` `7` is not a value of `LastRead` ``), on `find`, on
+`select` and on a join's `pluck`; it is never a panic and never a default. The enum's
+`DbIntEnum::VALUES`, `as_int` and `from_int` give the mapping to code that needs it.
+
+An integer enum is also an STI discriminator (`sti(column = kind)` on the base and
+`kinds = [Kind::Special]` on a subtype): the subtype's `WHERE kind = ?` binds the integer, its
+`create` writes it, and an integer outside the enum is `Error::Decode`.
+`tests/d191_features.rs` runs this page on SQLite and Postgres (`guide_int_enum`, `guide_int_sti`).

@@ -6,6 +6,7 @@
 use loco_orm_conformance::ar::assoc::i2::{
     Account, ProductType, RedCabbage, ShopProduct, SpecialSubscriber,
 };
+use loco_orm_conformance::ar::assoc::en::EnSelectedMembership;
 use loco_orm_conformance::ar::assoc::t2::{Company, Firm, WhichCompany};
 use loco_orm_conformance::oracle::{known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
@@ -152,11 +153,11 @@ async fn inheritance__test_scope_inherited_properly() {
 
 #[tokio::test]
 async fn inheritance__test_inheritance_with_default_scope() {
-    if gap("sti-integer-discriminator") {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
-    let _tx = cx.tx().await;
+    let tx = cx.tx().await;
+    // `SelectedMembership`'s default scope is `select("'1' as foo")`: `count(:all)` ignores the
+    // select list, so what is counted is the integer-discriminated subtype's rows.
+    check("L501", &EnSelectedMembership::query().count(&tx).await);
 }
 
 #[tokio::test]

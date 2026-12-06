@@ -429,6 +429,7 @@ pub mod assoc {
     /// Unit R2: the relation-state models (`src/ar/assoc/r2.rs`).
     pub mod r2;
     pub mod c3;
+    pub mod en;
     /// Unit R3: the scoping and relation-composition models (`src/ar/assoc/r3.rs`).
     pub mod r3;
     pub mod r5;

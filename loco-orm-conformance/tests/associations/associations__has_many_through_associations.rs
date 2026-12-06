@@ -872,12 +872,20 @@ mod sti {
         check("L102", &sql.statements.len());
     }
 
-    /// `Membership` stores an integer enum in `type` (`SuperMembership`, `CurrentMembership`):
-    /// a discriminator is a text `#[db_enum]` (GAPS-PP `sti-integer-discriminator`).
+    /// `Membership` stores an integer enum in `type`: `SuperClub#members <<` writes a
+    /// `SuperMembership` row, discriminator `2`.
     #[tokio::test]
     async fn associations__has_many_through_associations__test_has_many_through_add_with_sti_middle_relation() {
-        if gap("sti-integer-discriminator") {
-            return;
-        }
+        use loco_orm_conformance::ar::assoc::en::{EnMember, EnSuperMembership, SuperClub};
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let club = SuperClub::new().name("Fight Club").create(&tx).await.unwrap();
+        let member = EnMember::new().name("Tyler Durden").create(&tx).await.unwrap();
+        club.assoc(SuperClub::members).push(&member, &tx).await.unwrap();
+        let joined = EnSuperMembership::filter(EnSuperMembership::member_id.eq(member.id))
+            .filter(EnSuperMembership::club_id.eq(club.id.into_inner()))
+            .count(&tx)
+            .await;
+        check("L1459", &joined);
     }
 }

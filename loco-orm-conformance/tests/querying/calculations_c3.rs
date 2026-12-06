@@ -3,7 +3,9 @@
 use loco_orm_conformance::ar::assoc::c3::{
     AuditLog, CompanyRow, Developer, ParentTopic, ShipPart, Trinket, TrinketLooter,
 };
+use loco_orm_conformance::ar::assoc::en::{EnAuthor, EnAuthorAddress, EnBook, EnCompany, EnTopic};
 use loco_orm_conformance::ar::assoc::p3b::{Reply, Topic};
+use loco_orm_conformance::int_enums::LastRead;
 use loco_orm_conformance::ar::assoc::{Account, Comment, Company, Contract, Post};
 use loco_orm_conformance::models::TooooooooooooooooooooooooooooooooooLongTableName as TooLong;
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
@@ -781,6 +783,115 @@ async fn calculations__test_should_calculate_grouped_association_with_foreign_ke
     }
 }
 
+/// `[:unread, :reading, :read]`, the names `where("books.last_read": ..)` is given.
+const READ_STATES: [LastRead; 3] = [LastRead::Unread, LastRead::Reading, LastRead::Read];
+
+#[tokio::test]
+async fn calculations__test_pluck_without_column_names() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Company.order(:id).limit(1).pluck` reads every column, `status` (an integer enum) as
+    // its name. The typed select takes eight columns a tuple, so the ten are two nested
+    // tuples, flattened to Rails' one row.
+    let rows = EnCompany::query()
+        .order_by(EnCompany::id.asc())
+        .limit(1)
+        .select((
+            (EnCompany::id, EnCompany::type_, EnCompany::firm_id, EnCompany::firm_name, EnCompany::name),
+            (
+                EnCompany::client_of,
+                EnCompany::rating,
+                EnCompany::account_id,
+                EnCompany::description,
+                EnCompany::status,
+            ),
+        ))
+        .all(&tx)
+        .await;
+    check("L930", &rows.map(|rows| rows.iter().map(|row| flat(row.ser())).collect::<Vec<_>>()));
+}
+
+/// `[[a, b], [c, d]]` as `[a, b, c, d]`: the nested tuples of a wide select as one row.
+fn flat(nested: serde_json::Value) -> serde_json::Value {
+    match nested {
+        serde_json::Value::Array(parts) => serde_json::Value::Array(
+            parts
+                .into_iter()
+                .flat_map(|part| match part {
+                    serde_json::Value::Array(inner) => inner,
+                    other => vec![other],
+                })
+                .collect(),
+        ),
+        other => other,
+    }
+}
+
+#[tokio::test]
+async fn calculations__test_pluck_type_cast_with_conflict_column_names() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `topics.last_read` is a date and `books.last_read` an integer enum: each plucked
+    // column keeps its own type, the second reads back as the enum's name.
+    let actual = EnAuthorAddress::query()
+        .join(EnAuthorAddress::author)
+        .join(EnAuthor::topics)
+        .join(EnAuthor::books)
+        .filter(EnBook::last_read.in_list(READ_STATES))
+        .order_by(EnBook::last_read.asc())
+        .select((EnTopic::last_read, EnBook::last_read))
+        .all(&tx)
+        .await;
+    check("L955", &actual);
+}
+
+#[tokio::test]
+async fn calculations__test_pluck_type_cast_with_joins_without_table_name_qualified_column() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `AuthorAddress.joins(author: :books)`: the bare `format` and `last_read` are the books'.
+    let actual = EnAuthorAddress::query()
+        .join(EnAuthorAddress::author)
+        .join(EnAuthor::books)
+        .filter(EnBook::last_read.in_list(READ_STATES))
+        .order_by(EnBook::last_read.asc())
+        .select((EnBook::format, EnBook::last_read))
+        .all(&tx)
+        .await;
+    check("L980", &actual);
+}
+
+#[tokio::test]
+async fn calculations__test_pluck_type_cast_with_left_joins_without_table_name_qualified_column() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let actual = EnAuthorAddress::query()
+        .left_join(EnAuthorAddress::author)
+        .left_join(EnAuthor::books)
+        .filter(EnBook::last_read.in_list(READ_STATES))
+        .order_by(EnBook::last_read.asc())
+        .select((EnBook::format, EnBook::last_read))
+        .all(&tx)
+        .await;
+    check("L980", &actual);
+}
+
+#[tokio::test]
+async fn calculations__test_pluck_type_cast_with_eager_load_without_table_name_qualified_column() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `eager_load` pluck reads the same LEFT OUTER JOINs; no records are built.
+    let actual = EnAuthorAddress::query()
+        .eager_load(EnAuthorAddress::author)
+        .eager_load(EnAuthor::books)
+        .filter(EnBook::last_read.in_list(READ_STATES))
+        .order_by(EnBook::last_read.asc())
+        .select((EnBook::format, EnBook::last_read))
+        .all(&tx)
+        .await;
+    check("L980", &actual);
+}
+
 /// Rows that stop at a framework limit (GAPS-PP.md); the gap is recorded before any fixture
 /// loads.
 mod gaps {
@@ -793,8 +904,6 @@ mod gaps {
     const GROUP_BY_ASSOCIATION: &str = "group-by-association";
     /// `scope :clubs, -> { from("clubs") }`: a query reads the table of its model.
     const FROM_CLAUSE: &str = "calc-from-clause";
-    /// `enum :last_read, { unread: 0, reading: 2, read: 3 }`: enums are string-backed.
-    const INTEGER_ENUM: &str = "integer-enum";
 
     fn gapped(slug: &str) -> bool {
         rails_skipped()
@@ -827,10 +936,5 @@ mod gaps {
             calculations__test_should_group_by_association_with_non_numeric_foreign_key;
         FROM_CLAUSE:
             calculations__test_should_sum_scoped_field_with_from;
-        INTEGER_ENUM:
-            calculations__test_pluck_type_cast_with_conflict_column_names,
-            calculations__test_pluck_type_cast_with_joins_without_table_name_qualified_column,
-            calculations__test_pluck_type_cast_with_left_joins_without_table_name_qualified_column,
-            calculations__test_pluck_type_cast_with_eager_load_without_table_name_qualified_column;
     }
 }

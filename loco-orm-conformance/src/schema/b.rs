@@ -58,7 +58,7 @@ pub struct Book {
     #[column(default)]
     pub status: Option<i32>,
     #[column(default)]
-    pub last_read: Option<i32>,
+    pub last_read: Option<crate::int_enums::LastRead>,
     pub nullable_status: Option<i32>,
     #[column(default)]
     pub language: Option<i32>,

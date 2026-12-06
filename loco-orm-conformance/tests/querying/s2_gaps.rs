@@ -4,19 +4,6 @@ use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
-async fn calculations__test_pluck_without_column_names() {
-    if rails_skipped() {
-        return;
-    }
-    if known_gap(Dialect::Sqlite, "pluck-all-columns") {
-        return;
-    }
-    if known_gap(Dialect::Postgres, "pluck-all-columns") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn column_alias__test_column_alias() {
     if rails_skipped() {
         return;

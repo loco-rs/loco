@@ -93,7 +93,7 @@ books	format_record_id	integer	integer	yes		Option<i32>
 books	format_record_type	varchar	character varying	yes		Option<String>
 books	name	varchar	character varying	yes		Option<String>
 books	status	integer	integer	yes	0	Option<i32>
-books	last_read	integer	integer	yes	0	Option<i32>
+books	last_read	integer	integer	yes	0	Option<crate::int_enums::LastRead>
 books	nullable_status	integer	integer	yes		Option<i32>
 books	language	integer	integer	yes	0	Option<i32>
 books	author_visibility	integer	integer	yes	0	Option<i32>
@@ -220,7 +220,7 @@ companies	client_of	bigint	bigint	yes		Option<i64>
 companies	rating	bigint	bigint	yes	1	Option<i64>
 companies	account_id	integer	integer	yes		Option<i32>
 companies	description	varchar	character varying	yes	''::character varying	Option<String>
-companies	status	integer	integer	yes	0	Option<i32>
+companies	status	integer	integer	yes	0	Option<crate::int_enums::CompanyStatus>
 computers	id	integer	bigint	no	auto	Id<Computer>
 computers	system	varchar	character varying	yes		Option<String>
 computers	developer	integer	integer	no		i32
