@@ -31,6 +31,16 @@ You are the coordinator of the Loco ORM build. Run `/orm-resume` and follow this
 - Deferred buckets by size: autosave 202, collection-proxy 140, nested-attributes 116, schema-reflection 109, query-cache 95, STI 89.
 
 ## Next actions
+- 18:58: Verify 41 GREEN after Q6, T4 and H4 were merged under one verify. KPI 2: sqlite 2407/3922 (61.4%), pg 2453/3970 (61.9%). KPI 4: 0 of 3356. KPI 5: 143/143. Status page republished (1796583465-4b9d). The fmt sub-check fails but is not enforced; cargo fmt is due at the batch boundary.
+  - Ratchet lesson: an na row's `decision` must name a number that has a `| D<n> |` row in DECISIONS.md. D61 has no row, so Q6's na rows now cite D180, and the briefs say so.
+  - Running:
+    - R5 (session_01GMTETh6Fwecx9kYdesWX2q, D181 §84), sent back: values folded into counts via counted(), self-comparison sentinels, duplicates; from-alias is now na.
+    - O1 (session_01GMTETgeEXa5tKrcXqNkERE, D182): nested assertions become addressable, then the D178 gaps and Q6's folded exists? booleans are re-ported.
+    - C3 (session_01GMTEThVg6nS5QNfoqWwB5g, D183 §85): calculations.
+    - B2 (session_01GMTETgjiRyLsWjgSL7VvA8, D184 §86): belongs_to.
+  - Launched from bc104af5. Next: D185, §87.
+  - Next batches: associations_test 85, insert_all 41, autosave 39, batches 27, primary_keys 27.
+  - Bug: the eager_load self-join has no alias (D174).
 - 17:57: Verify 40 is GREEN after the P3 and R4 merges. KPI 2: sqlite 2307/3928 (58.7%), pg 2353/3970 (59.3%). KPI 4: 0 of 3313. KPI 5: 143/143. The status page is republished (1796579795-5736).
   - The P3 and R4 merges were fast-forwards (the units had already merged the base), so do not amend them. After each merge run the scratchpad guidesort.py, which sorts querying.md sections by number and only moves lines.
   - H4 (session_01GMTETi5CEP36v11rfChDEe) was SENT BACK:
