@@ -325,13 +325,13 @@ async fn locking(db: &Db, clock: &Tick) -> Result<()> {
     let touched = again.touch(db).await?;
     assert_eq!((touched.lock_version, touched.updated_at), (3, at(5)));
 
-    // Counter updates (`update_all`) leave the version alone unless asked.
+    // `update_all` moves the version up by one, as Rails' does (D175).
     Doc::filter(Doc::id.eq(first.id))
         .change()
         .hits(Doc::hits + 1)
         .update_all(db)
         .await?;
-    assert_eq!(Doc::find(first.id, db).await?.lock_version, 3);
+    assert_eq!(Doc::find(first.id, db).await?.lock_version, 4);
     Doc::filter(Doc::id.eq(first.id))
         .change()
         .hits(Doc::hits + 1)
@@ -339,7 +339,7 @@ async fn locking(db: &Db, clock: &Tick) -> Result<()> {
         .update_all(db)
         .await?;
     let now = Doc::find(first.id, db).await?;
-    assert_eq!((now.hits, now.lock_version), (2, 4));
+    assert_eq!((now.hits, now.lock_version), (2, 5));
 
     // Deleting the current record works; deleting it twice is stale.
     now.clone().delete(db).await?;

@@ -200,7 +200,9 @@ fn bin_op(op: BinOp) -> Op {
 /// What `legacy::expr` builds for `node` on `D`, computed without rendering.
 pub(crate) fn prec<D: SqlDialect>(node: &Node) -> Prec {
     match node {
-        Node::Column { .. } | Node::AliasRef(_) | Node::Key(_) | Node::Cast(..) => Prec::Atom,
+        Node::Column { .. } | Node::AliasRef(_) | Node::Key(_) | Node::Cast(..) | Node::Row(_) => {
+            Prec::Atom
+        }
         Node::Bind(_) => Prec::Atom,
         Node::Const(_)
         | Node::BitNot(_)
@@ -811,6 +813,12 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
         }
         Node::Star => {
             out.push_char('*');
+            Ok(())
+        }
+        Node::Row(items) => {
+            out.push_char('(');
+            list_w(out, items, |out, item| expr::<D, S>(item, out))?;
+            out.push_char(')');
             Ok(())
         }
         Node::Keyed(inner, _) | Node::Aliased(inner, _) => expr::<D, S>(inner, out),

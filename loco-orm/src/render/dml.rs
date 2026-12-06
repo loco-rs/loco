@@ -9,6 +9,7 @@ use super::select::{redundant_wrapper_with, select_into};
 use super::sql::{Sink, SinkExt, SqlBuf};
 use crate::ast::{
     ConflictAction, ConflictAst, DeleteAst, InsertAst, SelectAst, Statement, UpdateAst,
+    UpdateFromAst,
 };
 use crate::error::{Dialect, Error};
 
@@ -39,6 +40,36 @@ fn update_into<D: SqlDialect, S: Sink>(ast: &UpdateAst, out: &mut S) -> Out<()> 
     Ok(())
 }
 
+fn update_from_into<D: SqlDialect, S: Sink>(ast: &UpdateFromAst, out: &mut S) -> Out<()> {
+    out.push("UPDATE ");
+    table_ref(out, ast.table);
+    out.push(if D::DIALECT == Dialect::Sqlite { " AS " } else { " " });
+    out.ident(crate::ast::UPDATE_ALIAS);
+    out.push(" SET ");
+    list_w(out, &ast.sets, |o, (column, value)| {
+        o.ident(column);
+        o.push(" = ");
+        expr::<D, S>(value, o)
+    })?;
+    out.push(" FROM ");
+    table_ref(out, ast.table);
+    for join in &ast.select.joins {
+        out.push(if join.left { " LEFT JOIN " } else { " INNER JOIN " });
+        table_ref(out, join.table);
+        if let Some(alias) = join.alias {
+            out.push(if D::DIALECT == Dialect::Sqlite { " AS " } else { " " });
+            out.ident(alias);
+        }
+        out.push(" ON ");
+        expr::<D, S>(&join.on, out)?;
+    }
+    if let Some(filter) = &ast.select.filter {
+        out.push(" WHERE ");
+        expr::<D, S>(filter, out)?;
+    }
+    Ok(())
+}
+
 fn delete_into<D: SqlDialect, S: Sink>(ast: &DeleteAst, out: &mut S) -> Out<()> {
     out.push("DELETE FROM ");
     table_ref(out, ast.table);
@@ -63,6 +94,14 @@ pub(crate) fn update(ast: &UpdateAst, dialect: Dialect) -> Out<Statement> {
     match dialect {
         Dialect::Sqlite => finish::<Sqlite>(|o| update_into::<Sqlite, _>(ast, o)),
         Dialect::Postgres => finish::<Postgres>(|o| update_into::<Postgres, _>(ast, o)),
+    }
+}
+
+/// Render an `UPDATE .. FROM`.
+pub(crate) fn update_from(ast: &UpdateFromAst, dialect: Dialect) -> Out<Statement> {
+    match dialect {
+        Dialect::Sqlite => finish::<Sqlite>(|o| update_from_into::<Sqlite, _>(ast, o)),
+        Dialect::Postgres => finish::<Postgres>(|o| update_from_into::<Postgres, _>(ast, o)),
     }
 }
 

@@ -1774,6 +1774,27 @@ where
     ))
 }
 
+/// `COALESCE(a, b)` of two expressions: `a` unless it is NULL, else `b` (the fallback is an
+/// expression, possibly of another table).
+pub fn coalesce_of<X, Y>(first: X, fallback: Y) -> Expr<(X::Scope, Y::Scope), X::Type, Y::Null>
+where
+    X: IntoExpr,
+    Y: IntoExpr<Type = X::Type>,
+{
+    Expr::from_node(Node::Func(
+        Func::Coalesce,
+        vec![first.into_node(), fallback.into_node()],
+    ))
+}
+
+/// A value read from a table the query joins, written as a value of the table being updated
+/// (`SET name = pets.name` in `Toy::query().join(Toy::pet).change().name(joined::<Toy, _>(Pet::name))`,
+/// Rails `update_all("name = pets.name")`). The join is the caller's: a table the query does not
+/// join is reported by the database.
+pub fn joined<M, X: IntoExpr>(expr: X) -> Expr<M, X::Type, X::Null> {
+    Expr::from_node(expr.into_node())
+}
+
 /// `lower(expr)`.
 pub fn lower<X: IntoExpr<Type = String>>(expr: X) -> Expr<X::Scope, String, X::Null> {
     Expr::from_node(Node::Func(Func::Lower, vec![expr.into_node()]))
@@ -1853,10 +1874,106 @@ pub fn morph_eq<P: Morph>(stored: &str, id: Bind) -> Cond<P::Model> {
     Cond::from_node(morph_kind::<P>(stored).and(key))
 }
 
+/// The rows that refer to any of `refs` (`(stored kind, key)` pairs; Rails
+/// `where(estimate_of: [a, b])`): per kind `type = k AND id = v` (one key) or
+/// `type = k AND id IN (..)`, the kinds joined by `OR`, in the order first seen.
+#[doc(hidden)]
+#[must_use]
+pub fn morph_any<P: Morph>(refs: Vec<(&'static str, Bind)>) -> Cond<P::Model> {
+    let mut groups: Vec<(&'static str, Vec<Bind>)> = Vec::new();
+    for (stored, id) in refs {
+        match groups.iter_mut().find(|(kind, _)| *kind == stored) {
+            Some((_, ids)) => ids.push(id),
+            None => groups.push((stored, vec![id])),
+        }
+    }
+    let table = <P::Model as Model>::TABLE;
+    let mut terms = groups.into_iter().map(|(stored, mut ids)| {
+        let key = Node::column(table, P::ID_COLUMN);
+        let ids = if ids.len() == 1 {
+            key.binary(BinOp::Eq, Node::Bind(ids.remove(0)))
+        } else {
+            Node::In {
+                expr: Box::new(key),
+                list: ids.into_iter().map(Node::Bind).collect(),
+                negated: false,
+            }
+        };
+        morph_kind::<P>(stored).and(ids)
+    });
+    let Some(first) = terms.next() else {
+        return Cond::from_node(Node::Const(false));
+    };
+    Cond::from_node(terms.fold(first, |left, right| left.or(right)))
+}
+
+/// `type = stored AND id IN (select)`: the rows that refer to a row of one kind picked by a
+/// subquery.
+#[doc(hidden)]
+#[must_use]
+pub fn morph_in_query<P: Morph>(stored: &str, query: crate::ast::SelectAst) -> Cond<P::Model> {
+    let key = Node::column(<P::Model as Model>::TABLE, P::ID_COLUMN);
+    Cond::from_node(morph_kind::<P>(stored).and(Node::InQuery {
+        expr: Box::new(key),
+        query: Box::new(query),
+        negated: false,
+    }))
+}
+
 fn morph_kind<P: Morph>(stored: &str) -> Node {
     Node::column(<P::Model as Model>::TABLE, P::TYPE_COLUMN)
         .binary(BinOp::Eq, Node::Bind(Bind::Text(stored.to_string())))
 }
+
+/// Row values (Rails `where([:a, :b] => [[1, 2], [3, 4]])`): a tuple of two to four
+/// expressions is compared as one, `(a, b) IN ((1, 2), (3, 4))`. The columns may belong to
+/// different joined tables.
+pub trait RowCompare: Sized {
+    /// The tables the columns read.
+    type Scope;
+    /// One value per column, the column's non-null Rust type.
+    type Values;
+    #[doc(hidden)]
+    fn row_node(self) -> Node;
+    #[doc(hidden)]
+    fn values_node(values: Self::Values) -> Node;
+
+    /// `(a, b) IN ((1, 2), ..)`. An empty list matches nothing.
+    fn in_list<L: IntoIterator<Item = Self::Values>>(self, values: L) -> Cond<Self::Scope> {
+        Cond::from_node(Node::In {
+            expr: Box::new(self.row_node()),
+            list: values.into_iter().map(Self::values_node).collect(),
+            negated: false,
+        })
+    }
+
+    /// `(a, b) NOT IN ((1, 2), ..)`. An empty list matches every row.
+    fn not_in_list<L: IntoIterator<Item = Self::Values>>(self, values: L) -> Cond<Self::Scope> {
+        Cond::from_node(Node::In {
+            expr: Box::new(self.row_node()),
+            list: values.into_iter().map(Self::values_node).collect(),
+            negated: true,
+        })
+    }
+}
+
+macro_rules! row_compare {
+    ($(($t:ident, $v:ident, $i:tt)),+) => {
+        impl<$($t: Compare),+> RowCompare for ($($t,)+) {
+            type Scope = ($($t::Scope,)+);
+            type Values = ($($t::Type,)+);
+            fn row_node(self) -> Node {
+                Node::Row(vec![$(self.$i.into_node()),+])
+            }
+            fn values_node(values: Self::Values) -> Node {
+                Node::Row(vec![$(Node::Bind(SqlType::to_bind(&values.$i))),+])
+            }
+        }
+    };
+}
+row_compare!((A, a, 0), (B, b, 1));
+row_compare!((A, a, 0), (B, b, 1), (C, c, 2));
+row_compare!((A, a, 0), (B, b, 1), (C, c, 2), (D, d, 3));
 
 macro_rules! expr_arithmetic {
     ($($trait:ident, $method:ident, $op:ident;)+) => {

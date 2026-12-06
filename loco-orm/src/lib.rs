@@ -65,7 +65,7 @@ pub use exec::{
     TransactionKind, TransactionOutcome,
 };
 pub use expr::{
-    Alias, Array, Bits, Bound, Compare, Cond, Expr, Frame, JsonDoc, LikePattern, RawKey, Sort,
+    Alias, Array, Bits, Bound, Compare, Cond, RowCompare, Expr, Frame, JsonDoc, LikePattern, RawKey, Sort,
     Text, Window,
 };
 pub use insert_select::{InsertColumns, InsertSelect};
@@ -109,7 +109,7 @@ pub mod prelude {
     // Method carriers, imported unnamed.
     pub use crate::exec::Transact as _;
     pub use crate::expr::{
-        Alias as _, Array as _, Bits as _, Compare as _, JsonDoc as _, RawKey as _, Text as _,
+        Alias as _, Array as _, Bits as _, Compare as _, RowCompare as _, JsonDoc as _, RawKey as _, Text as _,
     };
     pub use crate::load::RelationOps as _;
     pub use crate::write::CounterCache as _;
@@ -121,8 +121,9 @@ pub mod prelude {
 /// SQL functions for select lists and subqueries: `use loco_orm::sql::*`.
 pub mod sql {
     pub use crate::expr::{
-        aliased, avg, avg_decimal, avg_distinct, case, case_of, coalesce, concat, count,
-        abs, count_distinct, count_of, dense_rank, lag, lead, length, lower, max, min, rank, row_number,
+        abs, aliased, avg, avg_decimal, avg_distinct, case, case_of, coalesce, coalesce_of, concat,
+        count, count_distinct, count_of, dense_rank, joined, lag, lead, length, lower, max, min, rank,
+        row_number,
         sum, sum_distinct, upper, val, Bound, Frame, Window,
     };
     pub use crate::query::{exists, not_exists, select};
@@ -134,10 +135,11 @@ pub mod sql {
 pub mod __private {
     pub use crate::ast::{AssociationUse, UseContext};
     pub use crate::driver::Row;
+    pub use crate::query::ValuesOf;
     pub use crate::error::{Error, Result};
     pub use crate::exec::{Executor, MultiStatement, SingleStatement, Suits};
     pub use crate::expr::{
-        arithmetic, compare, compare_ordered, morph_eq, morph_is, Arith, Assign, AssignExpr, Cmp,
+        arithmetic, compare, compare_ordered, morph_any, morph_eq, morph_in_query, morph_is, Arith, Assign, AssignExpr, Cmp,
         Comparand, Compare, Cond, Expr, Fragment, IntoExpr, Operand, Present, Value,
     };
     pub use crate::load::{

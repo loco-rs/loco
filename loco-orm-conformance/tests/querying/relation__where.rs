@@ -1,22 +1,616 @@
-//! `relation/where_test.rb`: the polymorphic STI rows (unit T3, D126).
-use loco_orm_conformance::oracle::{known_gap, Dialect};
+//! `relation/where_test.rb` (unit R4, D175). Rails compares two `to_sql` texts; the port reads
+//! the text of the typed spelling with `Query::to_sql_inline` (literals written in place).
 
-fn gap(slug: &str) -> bool {
-    known_gap(Dialect::Sqlite, slug) || known_gap(Dialect::Postgres, slug)
+use loco_orm_conformance::ar::assoc::{Author, Comment, Post};
+use loco_orm_conformance::oracle::{known_gap, rails_skipped, Dialect as OracleDialect};
+use loco_orm_conformance::prelude::*;
+use serde_json::json;
+
+const FIXTURES: &[&str] = &[
+    "authors",
+    "author_addresses",
+    "categories",
+    "categorizations",
+    "cars",
+    "treasures",
+    "price_estimates",
+    "binaries",
+    "edges",
+    "essays",
+    "posts",
+    "comments",
+    "topics",
+];
+
+fn relation<T: Ser>(class: &str, rows: &loco_orm::Result<Vec<T>>) -> serde_json::Value {
+    json!({ "__relation": class, "records": rows.ser() })
 }
 
-/// `PriceEstimate.where(estimate_of: treasure)` against the hash spelling: Rails compares the
-/// two `to_sql` texts (GAPS-PP `polymorphic-where-to-sql`).
 #[tokio::test]
-async fn relation__where__test_polymorphic_sti_shallow_where() {
-    if gap("polymorphic-where-to-sql") {
+async fn relation__where__test_belongs_to_shallow_where() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `author.id = 1; Post.where(author: author)`: the author's key on `author_id`.
+    let q = Post::filter(Post::author_id.eq(Id::new(1)));
+    check("L185", &q.to_sql_inline(tx.dialect()));
+}
+
+#[tokio::test]
+async fn relation__where__test_belongs_to_nil_where() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let q = Post::filter(Post::author_id.is_null());
+    check("L189", &q.to_sql_inline(tx.dialect()));
+}
+
+#[tokio::test]
+async fn relation__where__test_belongs_to_array_value_where() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let q = Post::filter(Post::author_id.in_list([Id::new(1), Id::new(2)]));
+    check("L193", &q.to_sql_inline(tx.dialect()));
+}
+
+#[tokio::test]
+async fn relation__where__test_belongs_to_nested_relation_where() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Post.where(author: Author.where(id: [1, 2]))`: the author keys as a subselect.
+    let authors = Author::filter(Author::id.in_list([Id::new(1), Id::new(2)])).select(Author::id);
+    let q = Post::filter(Post::author_id.in_query(authors));
+    check("L200", &q.to_sql_inline(tx.dialect()));
+}
+
+#[tokio::test]
+async fn relation__where__test_belongs_to_nested_where() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Post.where(comments: { parent: parent }).joins(:comments)`, `parent.id = 1`.
+    let q = Post::query()
+        .join(Post::comments)
+        .filter(Comment::parent_id.eq(1));
+    check("L210", &q.to_sql_inline(tx.dialect()));
+}
+
+mod poly {
+    use super::*;
+    use loco_orm_conformance::ar::assoc::r4::*;
+    use loco_orm_conformance::fixtures::{cars, treasures};
+
+    type Of = R4PriceEstimateEstimateOf;
+    type OfRecord = R4PriceEstimateEstimateOfRecord;
+
+    fn treasure(id: i64) -> Id<R4Treasure> {
+        Id::new(id)
+    }
+
+    /// What `PriceEstimate.all.sort_by(&:id).map(&:estimate_of)` yields, as records.
+    async fn of_records(q: Query<R4PriceEstimate>, db: &impl Executor) -> serde_json::Value {
+        let rows = q
+            .order_by(R4PriceEstimate::id.asc())
+            .with(R4PriceEstimate::estimate_of)
+            .all(db)
+            .await
+            .unwrap();
+        rows.iter()
+            .map(|r| match r.estimate_of() {
+                OfRecord::R4Treasure(t) => t.ser(),
+                OfRecord::R4Car(c) => c.ser(),
+            })
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn relation__where__test_polymorphic_shallow_where() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let q = R4PriceEstimate::filter(R4PriceEstimate::estimate_of.eq(treasure(1)));
+        check("L229", &q.to_sql_inline(tx.dialect()));
+    }
+
+    /// `HiddenTreasure` is the `treasures` table: its polymorphic name is `Treasure`.
+    #[tokio::test]
+    async fn relation__where__test_polymorphic_sti_shallow_where() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let q = R4PriceEstimate::filter(R4PriceEstimate::estimate_of.eq(treasure(1)));
+        check("L318", &q.to_sql_inline(tx.dialect()));
+    }
+
+    #[tokio::test]
+    async fn relation__where__test_polymorphic_nested_array_where() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let q = R4PriceEstimate::filter(
+            R4PriceEstimate::estimate_of.any_of([treasure(1), treasure(2)]),
+        );
+        check("L280", &q.to_sql_inline(tx.dialect()));
+    }
+
+    #[tokio::test]
+    async fn relation__where__test_polymorphic_nested_relation_where() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let treasures = R4Treasure::filter(R4Treasure::id.in_list([treasure(1), treasure(2)]))
+            .select(R4Treasure::id);
+        let q = R4PriceEstimate::filter(
+            R4PriceEstimate::estimate_of.in_query::<R4Treasure, _, _>(treasures),
+        );
+        check("L308", &q.to_sql_inline(tx.dialect()));
+    }
+
+    #[tokio::test]
+    async fn relation__where__test_polymorphic_nested_where() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        // `Treasure.where(price_estimates: { thing: thing }).joins(:price_estimates)`, `thing.id = 1`.
+        let q = R4Treasure::query()
+            .join(R4Treasure::price_estimates_of_thing)
+            .filter(R4PriceEstimateOfThing::thing.eq(Id::<R4Post>::new(1)));
+        check("L328", &q.to_sql_inline(tx.dialect()));
+    }
+
+    #[tokio::test]
+    async fn relation__where__test_polymorphic_sti_nested_where() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let q = R4Treasure::query()
+            .join(R4Treasure::price_estimates_of_thing)
+            .filter(R4PriceEstimateOfThing::estimate_of.eq(treasure(1)));
+        check("L338", &q.to_sql_inline(tx.dialect()));
+    }
+
+    #[tokio::test]
+    async fn relation__where__test_where_not_polymorphic_association() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let sapphire = treasure(treasures::SAPPHIRE);
+        check("L236", &of_records(R4PriceEstimate::query(), &tx).await);
+        let actual = R4PriceEstimate::filter(!R4PriceEstimate::estimate_of.eq(sapphire));
+        let only = R4PriceEstimate::filter(R4PriceEstimate::estimate_of.eq(sapphire));
+        check("L242", &of_records(actual, &tx).await);
+        check("L243", &of_records(only, &tx).await);
+    }
+
+    #[tokio::test]
+    async fn relation__where__test_where_not_polymorphic_id_and_type_as_nand() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        // The hash spelling of the same pair: both columns negated together.
+        let sapphire = treasure(treasures::SAPPHIRE);
+        check("L250", &of_records(R4PriceEstimate::query(), &tx).await);
+        let actual = R4PriceEstimate::filter(!R4PriceEstimate::estimate_of.eq(sapphire));
+        let only = R4PriceEstimate::filter(R4PriceEstimate::estimate_of.eq(sapphire));
+        check("L256", &of_records(actual, &tx).await);
+        check("L257", &of_records(only, &tx).await);
+    }
+
+    #[tokio::test]
+    async fn relation__where__test_polymorphic_nested_array_where_not() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let diamond = Of::from(treasure(treasures::DIAMOND));
+        let honda = Of::from(Id::<R4Car>::new(cars::HONDA));
+        let q = R4PriceEstimate::filter(!R4PriceEstimate::estimate_of.any_of([diamond, honda]));
+        let rows = q.order_by(R4PriceEstimate::id.asc()).all(&tx).await;
+        check("L290", &rows);
+    }
+
+    #[tokio::test]
+    async fn relation__where__test_polymorphic_array_where_multiple_types() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let refs = [
+            Of::from(treasure(treasures::DIAMOND)),
+            Of::from(treasure(treasures::SAPPHIRE)),
+            Of::from(Id::<R4Car>::new(cars::HONDA)),
+        ];
+        let q = R4PriceEstimate::filter(R4PriceEstimate::estimate_of.any_of(refs));
+        let rows = q.order_by(R4PriceEstimate::id.asc()).all(&tx).await;
+        check("L301", &rows);
+    }
+
+    #[tokio::test]
+    async fn relation__where__test_where_not_association_as_nand() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let treasure = R4Treasure::new()
+            .name("my_treasure")
+            .create(&tx)
+            .await
+            .unwrap();
+        R4PriceEstimate::new()
+            .estimate_of(treasure.id)
+            .price(2)
+            .currency("USD")
+            .create(&tx)
+            .await
+            .unwrap();
+        let actual = R4Treasure::query()
+            .join(R4Treasure::price_estimates)
+            .filter(!(R4PriceEstimate::price.eq(2) & R4PriceEstimate::currency.eq("USD")))
+            .order_by(R4Treasure::id.asc())
+            .all(&tx)
+            .await;
+        check("L268", &actual);
+    }
+}
+
+mod rows {
+    use super::*;
+    use loco_orm_conformance::ar::assoc::r4::*;
+    use loco_orm_conformance::ar::assoc::t3::Topic;
+
+    #[tokio::test]
+    async fn relation__where__test_where_with_through_association() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        // `Author.joins(:comments).where(comments: comments(:greetings))`.
+        let greetings = loco_orm_conformance::fixtures::comments::GREETINGS;
+        let by_comment = R4Author::query()
+            .join(R4Author::comments)
+            .filter(R4Comment::id.eq(Id::new(greetings)))
+            .all(&tx)
+            .await;
+        check("L33", &relation("Author", &by_comment));
+        // `Author.joins(:categories).where(categories: categories(:technology))`.
+        let technology = loco_orm_conformance::fixtures::categories::TECHNOLOGY;
+        let by_category = R4Author::query()
+            .join(R4Author::categories)
+            .filter(R4Category::id.eq(Id::new(technology)))
+            .all(&tx)
+            .await;
+        check("L34", &relation("Author", &by_category));
+    }
+
+    #[tokio::test]
+    async fn relation__where__test_where_with_tuple_syntax() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let first = Topic::find(Id::new(loco_orm_conformance::fixtures::topics::FIRST), &tx)
+            .await
+            .unwrap();
+        let third = Topic::find(Id::new(loco_orm_conformance::fixtures::topics::THIRD), &tx)
+            .await
+            .unwrap();
+        // `Topic.where([:id] => [[first.id]])`: a one-column key is the plain column.
+        let one = Topic::filter(Topic::id.in_list([first.id])).all(&tx).await;
+        check("L106", &relation("Topic", &one));
+        let key = (Topic::title, Topic::author_name);
+        let conditions = [
+            (
+                first.title.clone().unwrap(),
+                first.author_name.clone().unwrap(),
+            ),
+            (
+                third.title.clone().unwrap(),
+                third.author_name.clone().unwrap(),
+            ),
+        ];
+        let both = Topic::filter(key.in_list(conditions))
+            .order_by(Topic::id.asc())
+            .all(&tx)
+            .await;
+        check("L107", &both);
+    }
+
+    #[tokio::test]
+    async fn relation__where__test_where_copies_bind_params() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let david = loco_orm_conformance::fixtures::authors::DAVID;
+        // `author.posts.where("posts.id != 1")`, then `Post.where(id: posts)`.
+        let posts =
+            R4Post::filter(R4Post::author_id.eq(Id::new(david)) & R4Post::id.ne(Id::new(1)));
+        let joined = R4Post::filter(R4Post::id.in_query(posts.select(R4Post::id)))
+            .order_by(R4Post::id.asc())
+            .all(&tx)
+            .await
+            .unwrap();
+        check("L56", &i64::try_from(joined.len()).unwrap());
+        for post in &joined {
+            let author = R4Author::find(post.author_id.unwrap(), &tx).await.unwrap();
+            check("L59", &author);
+            check("L60", &post.id.get());
+        }
+    }
+
+    #[tokio::test]
+    async fn relation__where__test_where_copies_bind_params_in_the_right_order() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let david = loco_orm_conformance::fixtures::authors::DAVID;
+        let posts =
+            || R4Post::filter(!R4Post::id.eq(Id::new(1)) & R4Post::author_id.eq(Id::new(david)));
+        let first = posts()
+            .order_by(R4Post::id.asc())
+            .first(&tx)
+            .await
+            .unwrap()
+            .unwrap();
+        let joined = R4Post::filter(
+            R4Post::id.in_query(posts().select(R4Post::id)) & R4Post::title.eq(first.title.clone()),
+        )
+        .all(&tx)
+        .await;
+        check("L69", &joined);
+    }
+
+    #[tokio::test]
+    async fn relation__where__test_where_copies_arel_bind_params() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let designer = R4CakeDesigner::new().create(&tx).await.unwrap();
+        let chef = R4Chef::new()
+            .employable(designer.id)
+            .create(&tx)
+            .await
+            .unwrap();
+        // `CakeDesigner.joins(:chef).where(chefs: { id: chef.id })`: the designers of that chef.
+        let designers = R4CakeDesigner::query()
+            .join(R4CakeDesigner::chef)
+            .filter(R4Chef::id.eq(chef.id))
+            .select(R4CakeDesigner::id);
+        let chefs = R4Chef::filter(R4Chef::employable.in_query::<R4CakeDesigner, _, _>(designers))
+            .all(&tx)
+            .await;
+        check("L79", &chefs);
+    }
+
+    #[tokio::test]
+    async fn relation__where__test_belongs_to_nested_where_with_relation() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let david = loco_orm_conformance::fixtures::authors::DAVID;
+        // `Author.where(posts: { author_id: Author.where(id: author.id) }).joins(:posts)`.
+        let actual =
+            R4Author::query()
+                .join(R4Author::posts)
+                .filter(R4Post::author_id.in_query(
+                    R4Author::filter(R4Author::id.eq(Id::new(david))).select(R4Author::id),
+                ))
+                .all(&tx)
+                .await;
+        check("L219", &actual);
+    }
+
+    #[tokio::test]
+    async fn relation__where__test_where_with_table_name_and_empty_array() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let n = R4Post::filter(R4Post::id.in_list(Vec::<Id<R4Post>>::new()))
+            .count(&tx)
+            .await;
+        check("L389", &n);
+    }
+
+    #[tokio::test]
+    async fn relation__where__test_invert_where() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let david = loco_orm_conformance::fixtures::authors::DAVID;
+        let posts =
+            R4Post::filter(R4Post::author_id.eq(Id::new(david)) & !R4Post::id.eq(Id::new(1)));
+        let first = posts
+            .invert_where()
+            .order_by(R4Post::id.asc())
+            .first(&tx)
+            .await;
+        check("L526", &first.map(|p| p.map(|p| *p.id.get())));
+    }
+
+    #[tokio::test]
+    async fn relation__where__test_nested_conditional_on_enum() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let post = R4Post::query()
+            .order_by(R4Post::id.asc())
+            .first(&tx)
+            .await
+            .unwrap()
+            .unwrap();
+        // `enum :label, [:default, ...]`: `label: :default` is 0.
+        R4Comment::new()
+            .label(0)
+            .post_id(post.id)
+            .body("Nice weather today")
+            .create(&tx)
+            .await
+            .unwrap();
+        let rows = R4Post::query()
+            .join(R4Post::comments)
+            .filter(R4Comment::label.eq(0) & R4Comment::body.eq("Nice weather today"))
+            .all(&tx)
+            .await;
+        check("L532", &rows);
+    }
+
+    use loco_orm_conformance::models::Essay;
+
+    fn modest_proposal(rows: &loco_orm::Result<Option<Essay>>) -> serde_json::Value {
+        rows.ser()
+    }
+
+    /// `Essay.where(writer: author)`: `belongs_to :writer, polymorphic: true, primary_key: :name`.
+    fn written_by(name: &str) -> Query<Essay> {
+        Essay::filter(Essay::writer_type.eq("Author") & Essay::writer_id.eq(name))
+    }
+
+    #[tokio::test]
+    async fn relation__where__test_where_on_association_with_custom_primary_key() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let essay = written_by("David").first(&tx).await;
+        check("L447", &modest_proposal(&essay));
+    }
+
+    #[tokio::test]
+    async fn relation__where__test_where_on_association_with_custom_primary_key_with_relation() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let david = loco_orm_conformance::fixtures::authors::DAVID;
+        let names = R4Author::filter(R4Author::id.eq(Id::new(david))).select(R4Author::name);
+        let essay =
+            Essay::filter(Essay::writer_type.eq("Author") & Essay::writer_id.in_query(names))
+                .first(&tx)
+                .await;
+        check("L454", &modest_proposal(&essay));
+    }
+
+    #[tokio::test]
+    async fn relation__where__test_where_on_association_with_relation_performs_subselect_not_two_queries(
+    ) {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let david = loco_orm_conformance::fixtures::authors::DAVID;
+        let names = R4Author::filter(R4Author::id.eq(Id::new(david))).select(R4Author::name);
+        // `author = authors(:david)` is the first statement, then the one-statement block.
+        let (rows, sql) = capture(async {
+            R4Author::find(Id::new(david), &tx).await?;
+            Essay::filter(Essay::writer_type.eq("Author") & Essay::writer_id.in_query(names))
+                .all(&tx)
+                .await
+        })
+        .await;
+        rows.unwrap();
+        check_sql("L460", &sql);
+    }
+
+    #[tokio::test]
+    async fn relation__where__test_where_on_association_with_custom_primary_key_with_array_of_base()
+    {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        // `Essay.where(writer: [author])`: the writer's `name` (its primary key for the association).
+        let essay =
+            Essay::filter(Essay::writer_type.eq("Author") & Essay::writer_id.in_list(["David"]))
+                .first(&tx)
+                .await;
+        check("L469", &modest_proposal(&essay));
+    }
+
+    #[tokio::test]
+    async fn relation__where__test_where_on_association_with_custom_primary_key_with_array_of_ids()
+    {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let essay = Essay::filter(Essay::writer_id.in_list(["David"]))
+            .first(&tx)
+            .await;
+        check("L475", &modest_proposal(&essay));
+    }
+
+    #[tokio::test]
+    async fn relation__where__test_where_with_relation_on_has_many_association() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let modest = loco_orm_conformance::fixtures::essays::DAVID_MODEST_PROPOSAL;
+        // `has_many :essays, primary_key: :name, foreign_key: :writer_id`.
+        let writers = Essay::filter(Essay::id.eq(Id::new(modest))).select(Essay::writer_id);
+        let author = R4Author::filter(R4Author::name.in_query(writers))
+            .first(&tx)
+            .await;
+        check("L482", &author);
+    }
+
+    #[tokio::test]
+    async fn relation__where__test_where_with_relation_on_has_one_association() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let david = loco_orm_conformance::fixtures::authors::DAVID;
+        let addresses =
+            R4Author::filter(R4Author::id.eq(Id::new(david))).select(R4Author::author_address_id);
+        let address = R4AuthorAddress::filter(R4AuthorAddress::id.in_query(addresses))
+            .first(&tx)
+            .await;
+        check("L488", &address);
+    }
+
+    #[tokio::test]
+    async fn relation__where__test_where_on_association_with_select_relation() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        // `Essay.where(author: Author.where(name: "David").select(:name))`: `author_id` holds the name.
+        let names = R4Author::filter(R4Author::name.eq("David")).select(R4Author::name);
+        let essay = Essay::filter(Essay::author_id.in_query(names))
+            .first(&tx)
+            .await;
+        check("L493", &modest_proposal(&essay));
+    }
+
+    #[tokio::test]
+    async fn relation__where__test_where_on_association_with_collection_polymorphic_relation() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        // `Treasure.where(name: [..], price_estimates: PriceEstimate.all)`: the treasures that have an estimate.
+        let rows = R4Treasure::filter(
+            R4Treasure::name.in_list(["diamond", "emerald"]) & R4Treasure::price_estimates.exists(),
+        )
+        .order_by(R4Treasure::id.asc())
+        .all(&tx)
+        .await;
+        check("L498", &relation("Treasure", &rows));
+    }
+
+    #[tokio::test]
+    async fn relation__where__test_where_with_tuple_syntax_referencing_another_table() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let mary = loco_orm_conformance::fixtures::categorizations::MARY_THINKING_GENERAL;
+        let categorization = R4Categorization::find(Id::new(mary), &tx).await.unwrap();
+        let author = R4Author::find(categorization.author_id.unwrap(), &tx)
+            .await
+            .unwrap();
+        // `[:category_id, "authors.name"] => [[category_id, author.name]]` over `joins(:author)`.
+        let key = (R4Categorization::category_id, R4Author::name);
+        let rows = R4Categorization::query()
+            .join(R4Categorization::author)
+            .filter(key.in_list([(categorization.category_id.unwrap(), author.name.clone())]))
+            .all(&tx)
+            .await;
+        check("L169", &relation("Categorization", &rows));
+    }
+}
+
+/// `Cpk::Book` and `Cpk::Order` have composite primary keys, which a model cannot declare
+/// (GAPS-PP `persistence-composite-key`).
+fn cpk_gap() -> bool {
+    known_gap(OracleDialect::Sqlite, "persistence-composite-key")
+        || known_gap(OracleDialect::Postgres, "persistence-composite-key")
+}
+
+#[tokio::test]
+async fn relation__where__test_where_with_tuple_syntax_on_composite_models() {
+    if cpk_gap() {
         return;
     }
 }
 
 #[tokio::test]
-async fn relation__where__test_polymorphic_sti_nested_where() {
-    if gap("polymorphic-where-to-sql") {
+async fn relation__where__test_where_with_tuple_syntax_and_regular_syntax_combined() {
+    if cpk_gap() {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn relation__where__test_where_with_tuple_syntax_and_association_syntax_combined() {
+    if cpk_gap() {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn relation__where__test_with_tuple_syntax_and_large_values_list() {
+    // Rails skips it on SQLite ("Expression tree is too large"); on PostgreSQL it is a `Cpk::Book`.
+    if rails_skipped() || cpk_gap() {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn relation__where__test_where_with_nil_cpk_association() {
+    if cpk_gap() {
         return;
     }
 }

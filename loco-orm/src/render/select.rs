@@ -250,6 +250,19 @@ fn finish<D: SqlDialect>(ast: &SelectAst) -> Out<Statement> {
     Ok(statement)
 }
 
+/// Render a `SELECT` with its values written in place as literals (Rails `to_sql`).
+pub(crate) fn select_inline(ast: &SelectAst, dialect: Dialect) -> Out<String> {
+    fn go<D: SqlDialect>(ast: &SelectAst) -> Out<String> {
+        let mut out = super::sql::Inline::<D>::new();
+        select_into::<D, _>(ast, &mut out)?;
+        out.finish()
+    }
+    match dialect {
+        Dialect::Sqlite => go::<Sqlite>(ast),
+        Dialect::Postgres => go::<Postgres>(ast),
+    }
+}
+
 /// Render a `SELECT`.
 pub(crate) fn select(ast: &SelectAst, dialect: Dialect) -> Out<Statement> {
     match dialect {

@@ -206,7 +206,8 @@ where
         let bind = fit(wide::<M>(column), Some(*count), *count)?;
         sets.push((column, Node::Bind(bind)));
     }
-    if sets.is_empty() {
+    // A touch alone (`update_counters(touch: ..)`) still writes the stamps and the lock.
+    if sets.is_empty() && touch.is_none() {
         return Ok(0);
     }
     if let Some(lock) = M::LOCK_VERSION {

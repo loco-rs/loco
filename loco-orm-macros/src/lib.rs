@@ -3548,7 +3548,7 @@ impl<'a> Generator<'a> {
             let variant = &target.variant;
             let stored = &target.stored;
             quote! { #key_enum::#variant(__id) => (#stored, #p::SqlType::to_bind(&__id)) }
-        });
+        }).collect::<Vec<_>>();
         let key_lists: Vec<Ident> = (0..morph.targets.len())
             .map(|i| format_ident!("__keys_{}", i))
             .collect();
@@ -3626,6 +3626,31 @@ impl<'a> Generator<'a> {
                         #(#eq_arms,)*
                     };
                     #p::morph_eq::<Self>(__stored, __id)
+                }
+
+                /// Rows that refer to any of these records (Rails `where(field: [a, b])`).
+                pub fn any_of<__I>(self, __values: __I) -> #p::Cond<#model>
+                where
+                    __I: ::core::iter::IntoIterator,
+                    __I::Item: ::core::convert::Into<#key_enum>,
+                {
+                    let __refs = __values
+                        .into_iter()
+                        .map(|__value| match ::core::convert::Into::<#key_enum>::into(__value) {
+                            #(#eq_arms,)*
+                        })
+                        .collect();
+                    #p::morph_any::<Self>(__refs)
+                }
+
+                /// Rows that refer to a row of model `M` picked by a one-column select of its
+                /// keys (Rails `where(field: Target.where(..))`).
+                pub fn in_query<M, __Q, __I>(self, __query: __Q) -> #p::Cond<#model>
+                where
+                    M: #target_trait + #p::Keyed,
+                    __Q: #p::ValuesOf<<M as #p::Keyed>::Key, __I>,
+                {
+                    #p::morph_in_query::<Self>(<M as #target_trait>::STORED, __query.into_values())
                 }
 
                 /// Rows that refer to a record of model `M`.

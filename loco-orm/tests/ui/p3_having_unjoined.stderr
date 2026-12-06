@@ -20,11 +20,11 @@ help: the trait `loco_orm::scope::Within<S, loco_orm::scope::Both<I, J>>` is imp
   | |     Y: Within<S, J>,
   | |____________________^
   = note: required for `Cond<User>` to implement `loco_orm::expr::IntoCond<Post, _>`
-note: required by a bound in `Grouped::<S>::having`
+note: required by a bound in `Grouped::<S, M>::having`
  --> src/query.rs
   |
   |     pub fn having<C, I>(mut self, condition: C) -> Self
   |            ------ required by a bound in this associated function
   |     where
   |         C: IntoCond<S, I>,
-  |            ^^^^^^^^^^^^^^ required by this bound in `Grouped::<S>::having`
+  |            ^^^^^^^^^^^^^^ required by this bound in `Grouped::<S, M>::having`

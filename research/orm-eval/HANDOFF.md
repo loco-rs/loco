@@ -31,6 +31,19 @@ You are the coordinator of the Loco ORM build. Run `/orm-resume` and follow this
 - Deferred buckets by size: autosave 202, collection-proxy 140, nested-attributes 116, schema-reflection 109, query-cache 95, STI 89.
 
 ## Next actions
+- 17:57: Verify 40 is GREEN after the P3 and R4 merges. KPI 2: sqlite 2307/3928 (58.7%), pg 2353/3970 (59.3%). KPI 4: 0 of 3313. KPI 5: 143/143. The status page is republished (1796579795-5736).
+  - The P3 and R4 merges were fast-forwards (the units had already merged the base), so do not amend them. After each merge run the scratchpad guidesort.py, which sorts querying.md sections by number and only moves lines.
+  - H4 (session_01GMTETi5CEP36v11rfChDEe) was SENT BACK:
+    - Its is_loaded() checks were read off load()'s own result.
+    - Its many/none/one rows broke D178.
+    - destroy and destroy_many must return Vec<M>; that is the D176 ruling.
+    - It must port the default-scope rows that R3 unblocked.
+  - Running:
+    - T4: has_many :through, D179 §82, session_01GMTETfb3G38yPeonTde4u5
+    - Q6: finder, D180 §83, session_01GMTEThRZo7dGbZd2mDH7MZ
+    - R5: relations, D181 §84, session_01GMTETh6Fwecx9kYdesWX2q
+  - Next free decision: D182; guide section: 85.
+  - Next batches: associations_test 85, calculations 77, belongs_to 56, insert_all 41, autosave 39.
 - 16:45: Verify 39 is GREEN, recorded after the R3 and E4 merges. KPI 2: sqlite 2238/3935 (56.9%), pg 2284/3975 (57.5%). KPI 4: 0 of 3263. KPI 5: 143/143. The status page is republished (artifact version 1796575446-2100). The guide's querying.md sections are now sorted by number; that commit only moves lines.
   - D178: a Rails `assert_no_queries { record.assoc }` row is not ported as a zero-statement capture around a sync accessor. Count the load itself, or check the accessor's value, or gap the row as `no-queries-type-guaranteed`. E4 needed two review rounds on this and ended with 25 ported and 18 gapped.
   - P3 (session_01GMTEThViqRYe8aLuiYPCrD) was SENT BACK. Its 7 timestamp-volatile gaps must be ported with FixedClock and check_instants. The 2 hook-nested-write gaps are portable, because `after_write` gets an executor. Four touch-option tests share one duplicate helper. The R17 rows need D60 tags. The composite-key (8) and query_constraints (9) gaps are legitimate.

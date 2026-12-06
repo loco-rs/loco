@@ -291,7 +291,12 @@ impl Hop {
         let mut on = Node::column(self.to_table, self.to_col)
             .binary(BinOp::Eq, Node::column(self.from_table, self.from_col));
         if let Some(extra) = self.extra {
-            on = on.and(extra_node(extra));
+            // Rails writes the type of a polymorphic `has_many as:` first.
+            on = if extra.0 == self.to_table {
+                extra_node(extra).and(on)
+            } else {
+                on.and(extra_node(extra))
+            };
         }
         if let Some(filter) = &self.scope.filter {
             on = on.and(filter.clone());
@@ -308,7 +313,11 @@ impl Hop {
             Node::column(to, self.to_col).binary(BinOp::Eq, Node::column(from, self.from_col));
         if let Some((table, column, stored)) = self.extra {
             let holder = if table == self.to_table { to } else { from };
-            on = on.and(extra_node((holder, column, stored)));
+            on = if table == self.to_table {
+                extra_node((holder, column, stored)).and(on)
+            } else {
+                on.and(extra_node((holder, column, stored)))
+            };
         }
         on
     }

@@ -132,6 +132,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D165 | Unit I2: `Model::counters(keys)` is `update_counters` / `increment_counter` / `reset_counters` (`add`, `reset`, `touch`), `has_many(.., counter_cache = col)`; the deferred rows of `inheritance_test` (55) and `counter_cache_test` (35) are ported, gapped, compile-fail or `na`; `check_instants` for `assert_touching` | see ## D165 |
 | D167 | `scripts/orm/ui_probe_lint.py` runs in V0: each trybuild compile-fail probe must fail for its own reason (the error its `.stderr` pins), not an unrelated one; an exception is marked with a trailing `// probe-expects: EXXXX`. Keeps KPI 5 honest. | coordinator |
 | D168 | Port backlog by Rails file: `scripts/orm/port_backlog.py` lists `port` rows that do not pass on SQLite (1547 at 1afc84e). Next port units are cut from it: Q4 finder+calculations (D169, §73), E3 eager+belongs_to+has_one (D170, §74), R2 relations+where+update_all (D171, §75); none edits render/select.rs while H3 owns it. | coordinator |
+| D175 | Unit R4: `Query::to_sql_inline` (Rails `to_sql`), `update_all` over groups and over joins as Rails writes it, row values (`RowCompare`), `joined`/`coalesce_of`, morph `any_of`/`in_query`, `invert_where`; `update_all` bumps a locked model's version; 66 where/update_all rows | Rails parity for `relation/where_test` and `update_all_test`; see decisions/D175.md. |
 | D173 | Unit R3: `sql::abs`, `Grouped::or`, a merged query's `unscope` applies to the receiver, `merge` keeps `skip_query_cache`, `Locked::merge`/`is_locked`; `check_relation_sql` for unloaded-relation values; 93 rows ported across or/where_chain/merging/default_scoping/named_scoping (guide §77). | Rails parity for relation composition; see decisions/D173.md. |
 | D172 | Unit Q5 (partial): whole-`Topic` finder rows via `t3::Topic`, `exists`/`nth`/`find_by`/hash-condition finder rows and `include`-aggregate calculations ported (about 46 rows); `order(nil)` is no order; keys are not summable. | Continues D169; remaining ~150 rows listed in decisions/D172.md. |
 | D177 | Unit P3: 10 `persistence_test` rows ported on existing API (class-level destroy/delete, explicit `updated_at`, custom timestamps), 4 ruled `na(R17)`, 4 postgres-only rows get `dialects`, 27 rows stay gaps with real reasons. | The brief listed 45 rows; most were stubs behind over-wide gap slugs. |
@@ -140,6 +141,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D170 | Unit E3: `belongs_to(.., dependent = delete \| delete_all)` runs after the owner's DELETE; preloads chunk at 10 000 keys; belongs_to counter-cache, has_one dependence and eager rows ported; stale `relation-through` stubs re-slugged. | see `decisions/D170.md` |
 | D178 | Porting Rails `assert_no_queries { record.assoc }` rows: an accessor on loaded data is sync by type in Loco, so a zero-statement capture around it proves nothing and is not a port. Such a row asserts (a) the load's own statement count and SQL where Rails recorded them, and/or (b) the accessor's value through the oracle. With neither available it is known_gap `no-queries-type-guaranteed`. | coordinator |
 | D174 | Unit E4: `Query::eager_load(rel)` reads a relation from the parent statement's LEFT JOIN (one statement; parents deduped; `has_many` + limit/offset windows the parent keys); 25 `eager_test` rows ported (13 more are `no-queries-type-guaranteed` gaps, D178) (guide §78). | see `decisions/D174.md` |
+| D180r | Coordinator ruling for Q6: a Rails finder assertion on an id outside i64 (RecordNotFound/nil) is a compile-time guarantee, because Loco keys and binds are i64. It is na(R17) under D61 with tag `spec:type-guaranteed:i64-key`, not a wide-integer gap. eager_load on a self-join without an alias is a D174 bug, not a missing feature. | coordinator |
 
 ## D61 — Absent is a gap, not an exclusion (supersedes D60; reopens D47 and SPEC §11/§12 exclusions)
 
@@ -1166,6 +1168,9 @@ Full text: `research/orm-eval/state/decisions/D165.md`.
 
 Full text: `research/orm-eval/state/decisions/D171.md`.
 
+## D175 — Unit R4: `to_sql`, grouped and joined `update_all`, row values
+
+Full text: `research/orm-eval/state/decisions/D175.md`.
 ## D172 — Unit Q5: finder + calculations remainder (partial batch)
 
 No loco-orm feature was built; this unit only ported rows. Models: `loco-orm-conformance/src/ar/assoc/q5b.rs` (`TopicByTitle`, `CompanyN`/`ContractN`). Ports: `tests/querying/finder_q5.rs`, `tests/querying/calculations_q5.rs`, and six rows in `finder.rs` (and `titled()` there) that had returned early on the `serialized-attribute` gap now compare whole `ar::assoc::t3::Topic` records (D169's note).

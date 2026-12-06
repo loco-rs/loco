@@ -1254,7 +1254,6 @@ pub struct Changes<M, T> {
     /// Values `clear_change` kept in memory without a pending write.
     accepted: Vec<(&'static str, Bind)>,
     target: Target<M>,
-    bump_lock: bool,
     skip_validation: bool,
     contexts: u64,
     no_touch: bool,
@@ -1331,7 +1330,6 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             sets: Vec::new(),
             forced: Vec::new(),
             accepted: Vec::new(),
-            bump_lock: false,
             skip_validation: false,
             contexts: 0,
             no_touch: false,
@@ -1651,12 +1649,11 @@ fn same_bind(a: &Bind, b: &Bind) -> bool {
 }
 
 impl<M: Writable> Changes<M, ManyRows> {
-    /// Also move the `#[lock_version]` up by one, as Rails' counter updates do
-    /// (`update_counters`, `increment_counter`).
+    /// Kept for generated code: `update_all` always moves the `#[lock_version]` up by one,
+    /// as Rails' does.
     #[doc(hidden)]
     #[must_use]
-    pub const fn __bump_lock(mut self) -> Self {
-        self.bump_lock = true;
+    pub const fn __bump_lock(self) -> Self {
         self
     }
 
@@ -1665,7 +1662,6 @@ impl<M: Writable> Changes<M, ManyRows> {
             sets: Vec::new(),
             forced: Vec::new(),
             accepted: Vec::new(),
-            bump_lock: false,
             skip_validation: false,
             contexts: 0,
             no_touch: false,
@@ -1721,7 +1717,6 @@ impl<M: Writable> Changes<M, ManyRows> {
         let Self {
             mut sets,
             target,
-            bump_lock,
             no_touch,
             ..
         } = self;
@@ -1732,6 +1727,20 @@ impl<M: Writable> Changes<M, ManyRows> {
         };
         db.__report(&query.reports)?;
         let never = query.filter.as_ref().and_then(Node::truth) == Some(false);
+        // Joins alone (no limit, offset or grouping) are written as Rails does: `UPDATE t AS
+        // alias SET .. FROM t JOIN .. WHERE .. AND t.key = alias.key`, so a SET value can read
+        // a joined table (D175).
+        let from_join = (!query.joins.is_empty()
+            && query.limit.is_none()
+            && query.offset.is_none()
+            && query.group_by.is_empty()
+            && query.having.is_none()
+            && !query.distinct
+            && query.from.is_none()
+            && query.set_ops.is_empty()
+            && query.ctes.is_empty()
+            && M::COLUMNS.iter().any(|column| column.primary_key))
+        .then(|| (*query).clone());
         let filter = bulk_filter::<M>(*query, "update_all", db.dialect())?;
         if sets.is_empty() && !touch_only {
             // Rails: `update_all({})` is `ArgumentError`, whatever the relation holds.
@@ -1759,11 +1768,34 @@ impl<M: Writable> Changes<M, ManyRows> {
         if sets.is_empty() {
             return Ok(0);
         }
-        if bump_lock
-            && let Some(column) = M::LOCK_VERSION
+        // Rails' `update_all` moves a locked model's version up by one, whatever the SET.
+        if let Some(column) = M::LOCK_VERSION
             && !sets.iter().any(|(name, _)| *name == column)
         {
             sets.push((column, bumped::<M>(column, &Bind::I32(0))));
+        }
+        if let Some(mut select) = from_join {
+            // The aliased target row is the `FROM` copy that matched the filter.
+            let tie = M::COLUMNS
+                .iter()
+                .filter(|column| column.primary_key)
+                .map(|column| {
+                    Node::column(M::TABLE, column.name)
+                        .binary(BinOp::Eq, Node::column(crate::ast::UPDATE_ALIAS, column.name))
+                })
+                .reduce(Node::and);
+            select.filter = match (select.filter.take(), tie) {
+                (Some(filter), Some(tie)) => Some(filter.and(tie)),
+                (None, tie) => tie,
+                (filter, None) => filter,
+            };
+            let ast = crate::ast::UpdateFromAst {
+                table: M::TABLE,
+                sets,
+                select,
+            };
+            let statement = crate::render::update_from(&ast, db.dialect())?;
+            return db.__execute(statement).await;
         }
         let ast = UpdateAst {
             table: M::TABLE,
@@ -1788,17 +1820,16 @@ fn bulk_filter<M: Model>(
     let update = operation == "update_all";
     // D71.6: grouping, a set operation, a CTE or a derived table select rows that
     // are not rows of the table.
-    let rows_of_the_table = query.group_by.is_empty()
-        && query.having.is_none()
-        && !query.distinct
+    let grouped = !query.group_by.is_empty() || query.having.is_some();
+    let rows_of_the_table = !query.distinct
         && query.from.is_none()
         && query.set_ops.is_empty()
         && query.ctes.is_empty();
     if !rows_of_the_table {
         let feature = if update {
-            "update_all on a query with grouping, DISTINCT, a set operation or a CTE"
+            "update_all on a query with DISTINCT, a set operation or a CTE"
         } else {
-            "delete_all on a query with grouping, DISTINCT, a set operation or a CTE"
+            "delete_all on a query with DISTINCT, a set operation or a CTE"
         };
         return Err(Error::Unsupported { feature, dialect });
     }
@@ -1807,7 +1838,7 @@ fn bulk_filter<M: Model>(
     if !limited {
         filtered(&query, operation)?;
     }
-    if !limited && query.joins.is_empty() {
+    if !limited && !grouped && query.joins.is_empty() {
         return Ok(query.filter);
     }
     let mut keys = M::COLUMNS.iter().filter(|column| column.primary_key);
@@ -1832,10 +1863,12 @@ fn bulk_filter<M: Model>(
 /// A bulk write needs a filter, or `.all_rows()` to say that every row is meant. An
 /// `Option` condition that turned out `None` is no filter.
 const fn filtered(query: &SelectAst, operation: &'static str) -> Result<()> {
-    let unfiltered = match &query.filter {
-        None => true,
-        Some(node) => matches!(node.truth(), Some(true)),
-    };
+    // A `HAVING` is a condition over the groups: it says which rows are meant.
+    let unfiltered = query.having.is_none()
+        && match &query.filter {
+            None => true,
+            Some(node) => matches!(node.truth(), Some(true)),
+        };
     if unfiltered && !query.all_rows {
         return Err(Error::UnfilteredWrite { operation });
     }
