@@ -436,8 +436,8 @@ async fn associations__eager__test_eager_loaded_has_one_association_without_prim
         .unwrap();
     // `assert_equal attacker_matey.attributes, eager_loaded.attacker_matey.attributes`: both
     // attribute hashes are the recorded one (inner assertion 0 of the block at L214).
-    check("L214/0", &record(eager_loaded.attacker_matey().unwrap())["attributes"]);
-    check("L214/0", &record(&attacker_matey)["attributes"]);
+    check("L214/0:assert_equal", &record(eager_loaded.attacker_matey().unwrap())["attributes"]);
+    check("L214/0:assert_equal", &record(&attacker_matey)["attributes"]);
 }
 
 #[tokio::test]
@@ -760,7 +760,7 @@ async fn associations__eager__test_eager_load_belongs_to_quotes_table_and_column
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let job = Job::query().with(Job::ideal_reference).find(Id::new(jobs::UNICYCLIST), &tx).await.unwrap();
-    check("L546/0", job.ideal_reference().unwrap());
+    check("L546/0:assert_equal", job.ideal_reference().unwrap());
 }
 
 #[tokio::test]
@@ -768,7 +768,7 @@ async fn associations__eager__test_eager_load_has_one_quotes_table_and_column_na
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let michael = E4Person::query().with(E4Person::favorite_reference).find(Id::new(people::MICHAEL), &tx).await.unwrap();
-    check("L552/0", michael.favorite_reference().unwrap());
+    check("L552/0:assert_equal", michael.favorite_reference().unwrap());
 }
 
 #[tokio::test]
@@ -778,7 +778,7 @@ async fn associations__eager__test_eager_load_has_many_quotes_table_and_column_n
     let michael = E4Person::query().with(E4Person::references).find(Id::new(people::MICHAEL), &tx).await.unwrap();
     let mut references = michael.references().to_vec();
     references.sort_by_key(|r| *r.id.get());
-    check("L558/0", &references);
+    check("L558/0:assert_equal", &references);
 }
 
 #[tokio::test]
@@ -788,7 +788,7 @@ async fn associations__eager__test_eager_load_has_many_through_quotes_table_and_
     let michael = E4Person::query().with(E4Person::jobs).find(Id::new(people::MICHAEL), &tx).await.unwrap();
     let mut jobs = michael.jobs().to_vec();
     jobs.sort_by_key(|j| *j.id.get());
-    check("L564/0", &jobs);
+    check("L564/0:assert_equal", &jobs);
 }
 
 #[tokio::test]
@@ -1121,7 +1121,7 @@ async fn associations__eager__test_preconfigured_includes_with_belongs_to() {
     let tx = cx.tx().await;
     // `belongs_to :author_with_posts, -> { includes(:posts) }`: the include is explicit.
     let post = j1::Post::query().with(j1::Post::author.with(j1::Author::posts)).find(Id::new(posts::WELCOME), &tx).await.unwrap();
-    check("L1101/0", &post.author().unwrap().posts().len());
+    check("L1101/0:assert_equal", &post.author().unwrap().posts().len());
 }
 
 #[tokio::test]
@@ -1137,7 +1137,7 @@ async fn associations__eager__test_preconfigured_includes_with_has_one() {
         .await
         .unwrap()
         .unwrap();
-    check("L1106/0", comment.post());
+    check("L1106/0:assert_equal", comment.post());
 }
 
 #[tokio::test]
@@ -1156,8 +1156,8 @@ async fn associations__eager__test_preconfigured_includes_with_has_many() {
     let david = t3::Author::query().find(Id::new(authors::DAVID), &tx).await.unwrap();
     let posts = david.related(t3::Author::posts).with(t3::Post::comments).all(&tx).await.unwrap();
     let one = posts.iter().find(|p| *p.id.get() == 1).unwrap();
-    check("L1118/0", &posts.len());
-    check("L1118/2", &one.comments().len());
+    check("L1118/0:assert_equal", &posts.len());
+    check("L1118/2:assert_equal", &one.comments().len());
 }
 
 #[tokio::test]
@@ -1419,8 +1419,8 @@ async fn associations__eager__test_preloading_does_not_cache_has_many_associatio
         .await
         .unwrap()
         .unwrap();
-    check("L1436/0", &author.comments_with_order_and_conditions().len());
-    check("L1437/0", &author.posts().len());
+    check("L1436/0:assert_equal", &author.comments_with_order_and_conditions().len());
+    check("L1437/0:assert_equal", &author.posts().len());
 }
 
 #[tokio::test]
@@ -1434,7 +1434,7 @@ async fn associations__eager__test_preloading_a_through_association_twice_does_n
         .await
         .unwrap();
     let clubs: Vec<_> = members.iter().map(|m| m.current_membership().unwrap().club().unwrap()).collect();
-    check("L1442/0", &clubs.len());
+    check("L1442/0:assert_equal", &clubs.len());
 }
 
 #[tokio::test]
@@ -1473,7 +1473,7 @@ async fn associations__eager__test_preloading_the_same_association_twice_works()
             clubs.push(membership.club().unwrap());
         }
     }
-    check("L1466/0", &clubs.len());
+    check("L1466/0:assert_equal", &clubs.len());
 }
 
 #[tokio::test]
@@ -1674,7 +1674,7 @@ mod sti {
         let authors = Author::query().with(Author::very_special_comments).order_by(Author::id).all(&tx).await.unwrap();
         let special_comment_authors: Vec<(String, usize)> =
             authors.iter().map(|a| (a.name.clone(), a.very_special_comments().len())).collect();
-        check("L642/0", &special_comment_authors);
+        check("L642/0:assert_equal", &special_comment_authors);
     }
 
     #[tokio::test]

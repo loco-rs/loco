@@ -657,7 +657,7 @@ async fn associations__has_many_associations__test_calling_many_on_loaded_associ
     let firm = first_firm(&tx).await;
     // `firm.clients.load`: the answer is read from the loaded rows, inside `assert_no_queries`.
     let clients = firm.related(CFirm::clients).load(&tx).await.unwrap();
-    check("L2389/0", &clients.many());
+    check("L2389/0:assert", &clients.many());
 }
 
 #[tokio::test]
@@ -667,7 +667,7 @@ async fn associations__has_many_associations__test_calling_none_on_loaded_associ
     let firm = first_firm(&tx).await;
     // `firm.clients.load`: the answer is read from the loaded rows, inside `assert_no_queries`.
     let clients = firm.related(CFirm::clients).load(&tx).await.unwrap();
-    check("L2437/0", &clients.has_none());
+    check("L2437/0:refute", &clients.has_none());
 }
 
 #[tokio::test]
@@ -677,7 +677,7 @@ async fn associations__has_many_associations__test_calling_one_on_loaded_associa
     let firm = first_firm(&tx).await;
     // `firm.clients.load`: the answer is read from the loaded rows, inside `assert_no_queries`.
     let clients = firm.related(CFirm::clients).load(&tx).await.unwrap();
-    check("L2473/0", &clients.exactly_one());
+    check("L2473/0:refute", &clients.exactly_one());
 }
 
 // ---- Car / Bulb: the default scope of the associated model -------------------------------------

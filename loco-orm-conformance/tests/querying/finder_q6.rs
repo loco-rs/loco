@@ -146,7 +146,7 @@ async fn finder__test_exists_with_loaded_relation_having_unsaved_records() {
     let (found, sql) = capture(david.related(Author::posts).exists(&tx)).await;
     check("L313", &probe_in(&sql));
     // `assert_not_predicate posts, :exists?` is the block's second inner assertion.
-    check("L313/1", &found.unwrap());
+    check("L313/1:refute", &found.unwrap());
 }
 
 #[tokio::test]
@@ -163,7 +163,7 @@ async fn finder__test_exists_with_loaded_relation_having_updated_owner_record() 
     let (found, sql) = capture(david.related(Author::posts).exists(&tx)).await;
     // `assert_not_predicate author.posts, :exists?` sits inside `assert_queries_count(1)`: one probe.
     check("L327", &sql.statements.len());
-    check("L327/1", &found.unwrap());
+    check("L327/1:refute", &found.unwrap());
 }
 
 #[tokio::test]
@@ -233,7 +233,7 @@ async fn finder__test_exists_with_includes_limit_and_empty_result() {
     )
     .await;
     check("L408", &sql.statements.len());
-    check("L408/0", &found.unwrap());
+    check("L408/0:assert_equal", &found.unwrap());
     // `limit(1).where("0 = 1")`: one probe. A key is never NULL, so `id IS NULL` is the false filter.
     let (found, sql) = capture(
         ReplyTopic::query()
@@ -244,7 +244,7 @@ async fn finder__test_exists_with_includes_limit_and_empty_result() {
     )
     .await;
     check("L409", &sql.statements.len());
-    check("L409/0", &found.unwrap());
+    check("L409/0:assert_equal", &found.unwrap());
 }
 
 #[tokio::test]
@@ -269,10 +269,10 @@ async fn finder__test_exists_with_distinct_association_includes_and_limit() {
     // `limit(0)` is answered without a statement; `includes` adds no join to `exists?`.
     let (found, sql) = capture(posts().limit(0).exists(&tx)).await;
     check("L415", &sql.statements.len());
-    check("L415/0", &found.unwrap());
+    check("L415/0:assert_equal", &found.unwrap());
     let (found, sql) = capture(posts().limit(1).exists(&tx)).await;
     check("L416", &sql.statements.len());
-    check("L416/0", &found.unwrap());
+    check("L416/0:assert_equal", &found.unwrap());
 }
 
 #[tokio::test]
@@ -307,10 +307,10 @@ async fn finder__test_exists_with_distinct_association_includes_limit_and_order(
     };
     let (found, sql) = capture(posts().limit(0).exists(&tx)).await;
     check("L422", &sql.statements.len());
-    check("L422/0", &found.unwrap());
+    check("L422/0:assert_equal", &found.unwrap());
     let (found, sql) = capture(posts().limit(1).exists(&tx)).await;
     check("L423", &sql.statements.len());
-    check("L423/0", &found.unwrap());
+    check("L423/0:assert_equal", &found.unwrap());
 }
 
 #[tokio::test]
@@ -330,7 +330,7 @@ async fn finder__test_exists_should_reference_correct_aliases_while_joining_tabl
         .filter(DevPost::id.eq(Id::<DevPost>::new(1)));
     let (found, sql) = capture(ratings.limit(1).exists(&tx)).await;
     check("L428", &sql.statements.len());
-    check("L428/1", &found.unwrap());
+    check("L428/1:refute", &found.unwrap());
 }
 
 // ---- include? / member? ----

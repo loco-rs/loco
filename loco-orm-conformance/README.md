@@ -22,8 +22,10 @@ How to write a port: see [PORTING.md](PORTING.md).
 Assertions Rails made *inside* an `assert_no_queries { .. }`, `assert_queries_count(n) { .. }`,
 `assert_queries_match { .. }` or `assert_difference` block are recorded in the outer record's
 `inner` list (only `kind` and `value`, no line of their own). Address one as the outer key plus
-its index in that list (D182): `"L703/2"` is the third inner assertion of the block on line 703,
-`"L703#1/0"` the first inner of its second occurrence. Notes:
+its index in that list and the kind recorded there (D182): `"L703/2:assert_equal"` is the third
+inner assertion of the block on line 703 and must be an `assert_equal`; `"L703#1/0:assert"` is the
+first inner of its second occurrence. `assert_not_x` names `refute_x`. A kind that differs from the
+recorded one panics, and a nested key without `:kind` is rejected. Notes:
 
 - Rails' own `assert_equal` calls `assert` inside, so each user `assert_equal` is followed by an
   `assert true`; the capture helper adds three more at the end. Read the index off the trace

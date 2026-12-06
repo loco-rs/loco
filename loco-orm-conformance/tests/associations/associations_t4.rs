@@ -305,7 +305,7 @@ async fn associations__has_many_through_associations__test_preload_with_nested_a
         .await
         .unwrap();
     // Inside `assert_no_queries`: `assert_equal 1, posts[0].author_favorites_with_scope.length`.
-    check("L93/0", &posts[0].author_favorites_with_scope().len());
+    check("L93/0:assert_equal", &posts[0].author_favorites_with_scope().len());
 }
 
 #[tokio::test]
