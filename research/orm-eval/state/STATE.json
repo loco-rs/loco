@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "batch 7: C2c, SW0, B7-W/M/E/S merged (17a9f9e); B7-P, SW2, SW6 running; then S3,S4,S5,S7,S8; B7-V last; verify 37 after B7-P/SW2/SW6",
+  "step": "batch 7: all B7 API units except B7-V merged; SW0-2+SW6 merged; SW3, SW5, B7-V, D2 running; Q3 in review; then S4 (after S3), S7 (after verify 37), S8; batch boundary after B7-V",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -219,27 +219,42 @@
     "B7-P": {
       "session": "session_01GMTETfYu2fjkCXE4B6qQB9",
       "branch": "claude/orm-unit-b7p",
-      "status": "done 87bfd7d; Opus review running; merging new base"
+      "status": "merged cf02cc2"
     },
     "SW2": {
       "session": "session_01GMTEThqyF7kqH59HQWMv5Y",
       "branch": "claude/orm-unit-sw2",
-      "status": "working (from 2b00d7c)"
+      "status": "merged (unit verify green; fallbacks logged V3 33 / V4 27)"
     },
     "SW6": {
       "session": "session_01GMTETiVhsXBsJr416GnceP",
       "branch": "claude/orm-unit-sw6",
-      "status": "working (from 2b00d7c)"
+      "status": "merged cf02cc2"
     },
     "Q3": {
       "session": "session_01GMTETjPYp5kbLRZSnKzqHP",
       "branch": "claude/orm-unit-q3",
-      "status": "working (D162, guide 68)"
+      "status": "done cd909ca; Opus review running"
     },
     "D2": {
       "session": "session_01GMTETfceW6NDvhw5drVG9B",
       "branch": "claude/orm-unit-d2",
       "status": "working (D163, guide 69)"
+    },
+    "SW3": {
+      "session": "session_01GMTETgGEhcegaTyNNHJMdJ",
+      "branch": "claude/orm-unit-sw3",
+      "status": "working (from cf02cc2)"
+    },
+    "SW5": {
+      "session": "session_01GMTETiYw6gxzFEJGe99rAC",
+      "branch": "claude/orm-unit-sw5",
+      "status": "working (from cf02cc2)"
+    },
+    "B7-V": {
+      "session": "session_01GMTETfXjpctV8Cwftg86T5",
+      "branch": "claude/orm-unit-b7v",
+      "status": "working (from cf02cc2)"
     }
   },
   "parked": false,
