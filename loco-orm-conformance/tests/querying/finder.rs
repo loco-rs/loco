@@ -1,6 +1,7 @@
 //! `finder_test.rb`.
 
 use loco_orm_conformance::ar::assoc;
+use loco_orm_conformance::ar::assoc::t3::Topic as ST;
 use loco_orm_conformance::models::Topic;
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
@@ -9,19 +10,12 @@ use loco_orm_conformance::prelude::*;
 const FIXTURES: &[&str] = &["topics"];
 
 /// `Topic.where("title = '<title>'")`: the raw string is the typed condition.
-fn titled(title: &str) -> Query<Topic> {
-    Topic::filter(Topic::title.eq(title))
+fn titled(title: &str) -> Query<ST> {
+    ST::filter(ST::title.eq(title))
 }
 
 #[tokio::test]
 async fn finder__test_take() {
-    // The recorded row is a whole `Topic`: its `content` is a YAML-serialized column
-    // (and `Reply` rows are STI), which the skeleton reads as the raw column text.
-    if known_gap(OracleDialect::Sqlite, "serialized-attribute")
-        || known_gap(OracleDialect::Postgres, "serialized-attribute")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `take` is an unordered `first`: loco-orm has the one verb (`limit(1).all`).
@@ -61,21 +55,14 @@ async fn finder__test_take_bang_missing() {
 
 #[tokio::test]
 async fn finder__test_sole() {
-    // The recorded row is a whole `Topic`: its `content` is a YAML-serialized column
-    // (and `Reply` rows are STI), which the skeleton reads as the raw column text.
-    if known_gap(OracleDialect::Sqlite, "serialized-attribute")
-        || known_gap(OracleDialect::Postgres, "serialized-attribute")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `find_sole_by(cond)` is `filter(cond).one`.
     check(
         "L811",
-        &titled("The First Topic").one(&tx).await.map(|t| t.id),
+        &titled("The First Topic").one(&tx).await,
     );
-    let by = Topic::filter(Topic::title.eq("The First Topic"))
+    let by = ST::filter(ST::title.eq("The First Topic"))
         .one(&tx)
         .await;
     check("L812", &by);
@@ -149,16 +136,9 @@ async fn finder__test_second() {
 
 #[tokio::test]
 async fn finder__test_second_with_offset() {
-    // The recorded row is a whole `Topic`: its `content` is a YAML-serialized column
-    // (and `Reply` rows are STI), which the skeleton reads as the raw column text.
-    if known_gap(OracleDialect::Sqlite, "serialized-attribute")
-        || known_gap(OracleDialect::Postgres, "serialized-attribute")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let second = Topic::query().offset(3).nth(1, &tx).await;
+    let second = ST::query().offset(3).nth(1, &tx).await;
     check("L893", &second);
 }
 
@@ -188,41 +168,27 @@ async fn finder__test_fifth() {
 
 #[tokio::test]
 async fn finder__test_second_to_last() {
-    // The recorded row is a whole `Topic`: its `content` is a YAML-serialized column
-    // (and `Reply` rows are STI), which the skeleton reads as the raw column text.
-    if known_gap(OracleDialect::Sqlite, "serialized-attribute")
-        || known_gap(OracleDialect::Postgres, "serialized-attribute")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let title = Topic::query().nth_last(1, &tx).await;
+    let title = ST::query().nth_last(1, &tx).await;
     check("L985", &title.map(|t| t.map(|t| t.title)));
     for (line, offset) in [("L988", 1), ("L989", 2), ("L990", 3)] {
-        let row = Topic::query().offset(offset).nth_last(1, &tx).await;
+        let row = ST::query().offset(offset).nth_last(1, &tx).await;
         check(line, &row);
     }
     for (line, offset) in [("L991", 4), ("L992", 5)] {
-        let row = Topic::query().offset(offset).nth_last(1, &tx).await;
+        let row = ST::query().offset(offset).nth_last(1, &tx).await;
         check(line, &row);
     }
-    check("L995", &Topic::query().limit(1).nth(1, &tx).await);
-    check("L996", &Topic::query().limit(1).nth_last(1, &tx).await);
+    check("L995", &ST::query().limit(1).nth(1, &tx).await);
+    check("L996", &ST::query().limit(1).nth_last(1, &tx).await);
 }
 
 #[tokio::test]
 async fn finder__test_third_to_last() {
-    // The recorded row is a whole `Topic`: its `content` is a YAML-serialized column
-    // (and `Reply` rows are STI), which the skeleton reads as the raw column text.
-    if known_gap(OracleDialect::Sqlite, "serialized-attribute")
-        || known_gap(OracleDialect::Postgres, "serialized-attribute")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let title = Topic::query().nth_last(2, &tx).await;
+    let title = ST::query().nth_last(2, &tx).await;
     check("L1014", &title.map(|t| t.map(|t| t.title)));
     for (line, offset) in [
         ("L1017", 1),
@@ -231,13 +197,13 @@ async fn finder__test_third_to_last() {
         ("L1020", 4),
         ("L1021", 5),
     ] {
-        let row = Topic::query().offset(offset).nth_last(2, &tx).await;
+        let row = ST::query().offset(offset).nth_last(2, &tx).await;
         check(line, &row);
     }
-    check("L1024", &Topic::query().limit(1).nth(2, &tx).await);
-    check("L1025", &Topic::query().limit(1).nth_last(2, &tx).await);
-    check("L1026", &Topic::query().limit(2).nth(2, &tx).await);
-    check("L1027", &Topic::query().limit(2).nth_last(2, &tx).await);
+    check("L1024", &ST::query().limit(1).nth(2, &tx).await);
+    check("L1025", &ST::query().limit(1).nth_last(2, &tx).await);
+    check("L1026", &ST::query().limit(2).nth(2, &tx).await);
+    check("L1027", &ST::query().limit(2).nth_last(2, &tx).await);
 }
 
 #[tokio::test]
@@ -264,17 +230,10 @@ async fn finder__test_last_bang_missing() {
 
 #[tokio::test]
 async fn finder__test_last_with_integer_and_order_should_keep_the_order() {
-    // The recorded row is a whole `Topic`: its `content` is a YAML-serialized column
-    // (and `Reply` rows are STI), which the skeleton reads as the raw column text.
-    if known_gap(OracleDialect::Sqlite, "serialized-attribute")
-        || known_gap(OracleDialect::Postgres, "serialized-attribute")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let last_two = Topic::query()
-        .order_by(Topic::title.asc())
+    let last_two = ST::query()
+        .order_by(ST::title.asc())
         .last_n(2, &tx)
         .await;
     check("L1081", &last_two);
