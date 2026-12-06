@@ -8,7 +8,7 @@ use serial_test::serial;
 #[tokio::test]
 #[serial]
 async fn test_can_run_user_create() {
-    let boot = boot_test::<App>().await.unwrap();
+    let boot = crate::support::boot_test().await.unwrap();
 
     let email = "test@example.com";
     let user = User::find_by_email(email, &boot.app_context.db)
@@ -27,7 +27,7 @@ async fn test_can_run_user_create() {
             .is_ok()
     );
 
-    let deliveries = boot.app_context.mailer.unwrap().deliveries();
+    let deliveries = boot.app_context.mailer.as_ref().unwrap().deliveries();
     assert_eq!(deliveries.count, 1, "Exactly one email should be sent");
 
     let user = User::find_by_email(email, &boot.app_context.db)
@@ -39,7 +39,7 @@ async fn test_can_run_user_create() {
 #[tokio::test]
 #[serial]
 async fn test_user_email_already_exists() {
-    let boot = boot_test::<App>().await.unwrap();
+    let boot = crate::support::boot_test().await.unwrap();
     seed::<App>(&boot.app_context).await.unwrap();
 
     let email = "user1@example.com";
@@ -58,7 +58,7 @@ async fn test_user_email_already_exists() {
         "Failed to create user. err: Entity already exists"
     );
 
-    let deliveries = boot.app_context.mailer.unwrap().deliveries();
+    let deliveries = boot.app_context.mailer.as_ref().unwrap().deliveries();
     assert_eq!(deliveries.count, 0, "No email should be sent");
 }
 
@@ -69,8 +69,10 @@ async fn test_user_email_already_exists() {
 #[serial]
 async fn test_user_create_from_a_task_context() {
     // Migrates and resets the test database; the task gets its own context.
-    let _boot = boot_test::<App>().await.unwrap();
-    let config = App::load_config(&Environment::Test).await.unwrap();
+    let boot = crate::support::boot_test().await.unwrap();
+    // The same database the boot made.
+    let mut config = App::load_config(&Environment::Test).await.unwrap();
+    config.database.uri = boot.app_context.config.database.uri.clone();
     let ctx = create_context::<App>(&Environment::Test, config)
         .await
         .unwrap();

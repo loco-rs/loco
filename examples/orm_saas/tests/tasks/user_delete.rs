@@ -10,7 +10,7 @@ use serial_test::serial;
 #[tokio::test]
 #[serial]
 async fn can_run_user_delete_by_pid() {
-    let boot = boot_test::<App>().await.unwrap();
+    let boot = crate::support::boot_test().await.unwrap();
 
     let user = User::create_with_password(
         &RegisterParams {

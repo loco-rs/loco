@@ -1106,3 +1106,6 @@ Opus review of S2 (D120): merge after fixes. These are the fixes.
 ## D157 — B7-W: bulk writes on the pool, records as rows, upsert names
 
 Full text: `research/orm-eval/state/decisions/D157.md`.
+
+## D151 amendment (H2, 6 Dec)
+D151.8 and D120.10 kept `primary_keys__test_schema_typed_primary_key_column` and `defaults__test_default_binary_string` as `deferred(schema-reflection)`. Rails runs both on MySQL only, so they are `na(R15)` (MySQL-only), citing D151. The example apps' test databases are per-boot on Postgres (unique name, dropped on drop) and the SQLite file is per binary.

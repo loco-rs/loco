@@ -415,8 +415,8 @@ area = "persistence"
 ruby = "test_schema_typed_primary_key_column"
 class = "PrimaryKeyAnyTypeTest"
 kind = "test"
-status = "deferred(schema-reflection)"
-decision = "D61"
+status = "na(R15)"
+decision = "D151"
 tags = ["was:na(R10)"]
 
 [[test]]
