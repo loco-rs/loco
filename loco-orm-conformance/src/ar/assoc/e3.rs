@@ -132,3 +132,78 @@ impl<M: loco_orm::Model> crate::ser::Ser for AsClass<'_, M> {
         v
     }
 }
+
+// ---- `primary_key:` on a relation (D170) ------------------------------------------------------
+
+/// `Client`: `belongs_to :firm_with_primary_key, class_name: "Firm", primary_key: "name",
+/// foreign_key: "firm_name"`.
+#[model(table = "companies")]
+#[belongs_to(firm_with_primary_key: crate::ar::assoc::Company, foreign_key = firm_name, primary_key = name)]
+pub struct PkClient {
+    pub id: Id<PkClient>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub firm_id: Option<i64>,
+    pub firm_name: Option<String>,
+    pub name: Option<String>,
+    pub client_of: Option<i64>,
+    #[column(default)]
+    pub rating: Option<i64>,
+    pub account_id: Option<i32>,
+    #[column(default)]
+    pub description: Option<String>,
+    #[column(default)]
+    pub status: Option<i32>,
+}
+crate::ser_model!(PkClient);
+
+/// `Firm`: `has_one :account_using_primary_key, primary_key: "firm_id"` and
+/// `has_one :account_using_foreign_and_primary_keys, foreign_key: "firm_name", primary_key: "name"`.
+#[model(table = "companies")]
+#[has_one(account: crate::ar::assoc::Account, foreign_key = firm_id)]
+#[has_one(account_using_primary_key: crate::ar::assoc::Account, foreign_key = firm_id, primary_key = firm_id)]
+#[has_one(account_using_foreign_and_primary_keys: crate::ar::assoc::Account, foreign_key = firm_name, primary_key = name)]
+pub struct PkFirm {
+    pub id: Id<PkFirm>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub firm_id: Option<i64>,
+    pub firm_name: Option<String>,
+    pub name: Option<String>,
+    pub client_of: Option<i64>,
+    #[column(default)]
+    pub rating: Option<i64>,
+    pub account_id: Option<i32>,
+    #[column(default)]
+    pub description: Option<String>,
+    #[column(default)]
+    pub status: Option<i32>,
+}
+crate::ser_model!(PkFirm);
+
+/// `Author`: `belongs_to :owned_essay, primary_key: :name, class_name: "Essay"`.
+#[model(table = "authors")]
+#[belongs_to(owned_essay: crate::schema::e::Essay, foreign_key = owned_essay_id, primary_key = name)]
+pub struct PkAuthor {
+    pub id: Id<PkAuthor>,
+    pub name: String,
+    pub author_address_id: Option<i64>,
+    pub author_address_extra_id: Option<i64>,
+    pub organization_id: Option<String>,
+    pub owned_essay_id: Option<String>,
+    pub published_author_id: Option<i32>,
+}
+crate::ser_model!(PkAuthor);
+
+/// `Reply`: `belongs_to :topic_with_primary_key, class_name: "Topic", primary_key: "title",
+/// foreign_key: "parent_title", counter_cache: "replies_count"`.
+#[model(table = "topics")]
+#[belongs_to(topic_with_primary_key: crate::ar::assoc::i2::Topic, foreign_key = parent_title, primary_key = title, counter_cache = replies_count)]
+pub struct PkReply {
+    pub id: Id<PkReply>,
+    pub title: Option<String>,
+    pub parent_title: Option<String>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+}
+crate::ser_model!(PkReply);

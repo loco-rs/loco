@@ -602,6 +602,36 @@ where
     let Some(key) = key else {
         return Ok(());
     };
+    count_where::<P, E>(column, key_filter::<P>(&key), delta, db).await
+}
+
+/// [`count_parent`] for a `belongs_to` with `primary_key = col`: the parent is the row whose
+/// `key_col` holds `key` (D170).
+#[doc(hidden)]
+pub async fn count_parent_on<P, K, E>(
+    column: &'static str,
+    key_col: &'static str,
+    key: Option<K>,
+    delta: i64,
+    db: &E,
+) -> Result<()>
+where
+    P: Model,
+    K: crate::types::SqlType,
+    E: Executor,
+{
+    let Some(key) = key else {
+        return Ok(());
+    };
+    let filter = Node::column(P::TABLE, key_col).binary(BinOp::Eq, Node::Bind(key.to_bind()));
+    count_where::<P, E>(column, filter, delta, db).await
+}
+
+async fn count_where<P, E>(column: &'static str, filter: Node, delta: i64, db: &E) -> Result<()>
+where
+    P: Model,
+    E: Executor,
+{
     let info = P::COLUMNS.iter().find(|c| c.name == column);
     let wide = info.is_some_and(|c| c.logical == LogicalType::BigInt);
     let amount = if wide {
@@ -620,7 +650,7 @@ where
     let ast = UpdateAst {
         table: P::TABLE,
         sets: vec![(column, base.binary(op, Node::Bind(amount)))],
-        filter: Some(key_filter::<P>(&key)),
+        filter: Some(filter),
         returning: Vec::new(),
     };
     db.__execute(crate::render::update(&ast, db.dialect())?)

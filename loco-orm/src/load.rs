@@ -950,6 +950,20 @@ pub trait RelationOps: Relation {
         })
     }
 
+    /// Source rows whose link points at `target` (Rails `where(author: record)`): the source's
+    /// link column equals the target's `primary_key` column. One link only.
+    fn is(self, target: &Self::Target) -> Cond<Self::Source> {
+        let hops = Self::hops();
+        let [hop] = hops.as_slice() else {
+            return Cond::from_node(Node::Const(false));
+        };
+        let value = crate::model::bind_of(target, hop.to_col);
+        Cond::from_node(match value {
+            Some(bind) => Node::column(hop.from_table, hop.from_col).binary(BinOp::Eq, Node::Bind(bind)),
+            None => Node::Const(false),
+        })
+    }
+
     /// Source rows that have no related row (`NOT EXISTS`).
     fn missing(self) -> Cond<Self::Source> {
         Cond::from_node(Node::Exists {
@@ -1056,6 +1070,12 @@ pub trait Counted: Relation {
 /// The column a `counter_cache` names, checked to be a column of `T`.
 #[doc(hidden)]
 pub fn counter_column<T: Model, C: crate::model::Column<Model = T>>(_column: C) -> &'static str {
+    C::NAME
+}
+
+/// The name of a column (`primary_key = Target::col` on a relation, D170).
+#[doc(hidden)]
+pub fn column_name<C: crate::model::Column>(_column: C) -> &'static str {
     C::NAME
 }
 

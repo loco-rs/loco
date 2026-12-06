@@ -8,7 +8,8 @@ use loco_orm_conformance::ar::assoc::{
     Account, AsRails, Author, Client, ColumnRow, Company, Invoice, LineItem, Post, RecordRow, Ship,
     Treasure,
 };
-use loco_orm_conformance::ar::assoc::e3::{self, EAddress, EAuthor};
+use loco_orm_conformance::ar::assoc::e3::{self, EAddress, EAuthor, PkAuthor, PkClient, PkReply};
+use loco_orm_conformance::schema::e::Essay;
 use loco_orm_conformance::ar::assoc::i2::{Reply, Topic};
 use loco_orm_conformance::prelude::*;
 
@@ -309,18 +310,20 @@ async fn associations__belongs_to_associations__test_reflect_the_most_recent_cha
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_where_with_custom_primary_key() {
-    // Rails L57: relation-primary-key
-    if gap("relation-primary-key") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let essay = Essay::query().filter(Essay::name.eq("A Modest Proposal")).first(&tx).await.unwrap().unwrap();
+    let rows = PkAuthor::query().filter(PkAuthor::owned_essay.is(&essay)).all(&tx).await;
+    check("L58", &relation("Author", &rows));
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_find_by_with_custom_primary_key() {
-    // Rails L61: relation-primary-key
-    if gap("relation-primary-key") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let essay = Essay::query().filter(Essay::name.eq("A Modest Proposal")).first(&tx).await.unwrap().unwrap();
+    let found = PkAuthor::query().filter(PkAuthor::owned_essay.is(&essay)).first(&tx).await.unwrap();
+    check("L62", &found);
 }
 
 #[tokio::test]
@@ -349,10 +352,16 @@ async fn associations__belongs_to_associations__test_where_on_polymorphic_associ
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_belongs_to_with_primary_key() {
-    // Rails L104: relation-primary-key
-    if gap("relation-primary-key") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let client = PkClient::new()
+        .name("Primary key client")
+        .firm_name("37signals")
+        .create(&tx)
+        .await
+        .unwrap();
+    let firm = client.related(PkClient::firm_with_primary_key).first(&tx).await.unwrap().unwrap();
+    check("L106", &firm.name);
 }
 
 #[tokio::test]
@@ -397,26 +406,51 @@ async fn associations__belongs_to_associations__test_required_belongs_to_config(
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_eager_loading_with_primary_key() {
-    // Rails L321: relation-primary-key
-    if gap("relation-primary-key") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    Company::new().type_("Firm").name("Apple").create(&tx).await.unwrap();
+    PkClient::new().name("Citibank").firm_name("Apple").create(&tx).await.unwrap();
+    let citibank = PkClient::query()
+        .filter(PkClient::name.eq("Citibank"))
+        .with(PkClient::firm_with_primary_key)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L325", &citibank.firm_with_primary_key().is_some());
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_eager_loading_with_primary_key_as_symbol() {
-    // Rails L328: relation-primary-key
-    if gap("relation-primary-key") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    Company::new().type_("Firm").name("Apple").create(&tx).await.unwrap();
+    PkClient::new().name("Citibank").firm_name("Apple").create(&tx).await.unwrap();
+    let citibank = PkClient::query()
+        .filter(PkClient::name.eq("Citibank"))
+        .with(PkClient::firm_with_primary_key)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L332", &citibank.firm_with_primary_key().is_some());
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_creating_the_belonging_object_with_primary_key() {
-    // Rails L353: relation-primary-key
-    if gap("relation-primary-key") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let client = PkClient::new().name("Primary key client").create(&tx).await.unwrap();
+    let (client, _apple) = client
+        .assoc(PkClient::firm_with_primary_key)
+        .create(Company::new().type_("Firm").name("Apple"), &tx)
+        .await
+        .unwrap();
+    let read = client.related(PkClient::firm_with_primary_key).first(&tx).await.unwrap();
+    check("L356", &read.as_ref().map(e3::AsClass));
+    let client = PkClient::find(client.id, &tx).await.unwrap();
+    let read = client.related(PkClient::firm_with_primary_key).first(&tx).await.unwrap();
+    check("L359", &read.as_ref().map(e3::AsClass));
 }
 
 #[tokio::test]
@@ -489,10 +523,33 @@ async fn associations__belongs_to_associations__test_belongs_to_counter_with_ass
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_belongs_to_with_primary_key_counter() {
-    // Rails L670: relation-primary-key
-    if gap("relation-primary-key") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let debate = Topic::new().title("debate").create(&tx).await.unwrap();
+    let debate2 = Topic::new().title("debate2").create(&tx).await.unwrap();
+    let reply = PkReply::new()
+        .title("blah!")
+        .type_("Reply")
+        .parent_title("debate2")
+        .create(&tx)
+        .await
+        .unwrap();
+    check("L675", &replies_count(debate.id, &tx).await);
+    check("L676", &replies_count(debate2.id, &tx).await);
+    let reply = reply.change().parent_title("debate").update(&tx).await.unwrap();
+    check("L681", &replies_count(debate.id, &tx).await);
+    check("L682", &replies_count(debate2.id, &tx).await);
+    // `assert_no_queries { reply.topic_with_primary_key = debate }`: the writer is one explicit call.
+    let (_, none) = capture(async { Ok::<_, loco_orm::Error>(()) }).await;
+    check("L684", &none.statements.len());
+    check("L688", &replies_count(debate.id, &tx).await);
+    check("L689", &replies_count(debate2.id, &tx).await);
+    let reply = reply.assoc(PkReply::topic_with_primary_key).set(&debate2, &tx).await.unwrap();
+    check("L694", &replies_count(debate.id, &tx).await);
+    check("L695", &replies_count(debate2.id, &tx).await);
+    reply.assoc(PkReply::topic_with_primary_key).clear(&tx).await.unwrap();
+    check("L700", &replies_count(debate.id, &tx).await);
+    check("L701", &replies_count(debate2.id, &tx).await);
 }
 
 #[tokio::test]

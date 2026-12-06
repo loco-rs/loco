@@ -522,6 +522,9 @@ struct RelationDecl {
     name: Ident,
     target: Type,
     foreign_key: Option<Ident>,
+    /// `primary_key = col`: the column the link compares on the other side (D170): a target
+    /// column of a `belongs_to`, an own column of a `has_one`/`has_many`.
+    primary_key: Option<Ident>,
     /// `touch`: the parent's `updated_at` moves when this record is written (SPEC §6.6).
     touch: bool,
     /// `deprecated`: using the association is reported (D131).
@@ -640,6 +643,7 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
         name: body.name,
         target: body.target,
         foreign_key: None,
+        primary_key: None,
         touch: false,
         deprecated: false,
         through: None,
@@ -702,6 +706,12 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                 other => {
                     return Err(Error::new(other.span(), "expected a field name"));
                 }
+            },
+            "primary_key" if kind != RelationKind::Habtm => match value {
+                Expr::Path(path) if path.path.get_ident().is_some() => {
+                    decl.primary_key = path.path.get_ident().cloned();
+                }
+                other => return Err(Error::new(other.span(), "expected a field name")),
             },
             "scope" => decl.scope = Some(value),
             "scope_with" => decl.scope_with = Some(value),
@@ -2125,6 +2135,29 @@ impl<'a> Generator<'a> {
                     .clone()
                     .unwrap_or_else(|| format_ident!("{}_id", relation.name));
                 let target = &relation.target;
+                if let Some(pk) = &relation.primary_key {
+                    let fty = self.fields.iter().find(|f| f.ident == fk).map(|f| f.ty.clone())?;
+                    return Some(quote! {
+                        {
+                            let __column = #p::counter_column::<#target, _>(<#target>::#column);
+                            let __key = #p::column_name(<#target>::#pk);
+                            let __new = #p::KeyField::<#fty>::key_option(&self.#fk);
+                            match (__delta, __old) {
+                                (0, ::core::option::Option::Some(__old)) => {
+                                    let __was = #p::KeyField::<#fty>::key_option(&__old.#fk);
+                                    if __was != __new {
+                                        #p::count_parent_on::<#target, #fty, _>(__column, __key, __was, -1, db).await?;
+                                        #p::count_parent_on::<#target, #fty, _>(__column, __key, __new, 1, db).await?;
+                                    }
+                                }
+                                (0, ::core::option::Option::None) => {}
+                                (__sign, _) => {
+                                    #p::count_parent_on::<#target, #fty, _>(__column, __key, __new, i64::from(__sign), db).await?;
+                                }
+                            }
+                        }
+                    });
+                }
                 Some(quote! {
                     {
                         let __column = #p::counter_column::<#target, _>(<#target>::#column);
@@ -2885,15 +2918,25 @@ impl<'a> Generator<'a> {
                         } else {
                             quote!(#p::One)
                         };
+                        let (key_ty, to_col) = match &relation.primary_key {
+                            Some(pk) => {
+                                let fty = &field.ty;
+                                (quote!(#fty), quote!(#p::column_name(<#target>::#pk)))
+                            }
+                            None => (
+                                quote!(<#target as #p::Keyed>::Key),
+                                quote!(<#target as #p::Keyed>::KEY_COLUMN),
+                            ),
+                        };
                         (
                             card,
-                            quote!(<#target as #p::Keyed>::Key),
+                            key_ty,
                             quote! {
                                 ::std::vec![#p::Hop {
                                     from_table: <#model as #p::Model>::TABLE,
                                     from_col: #column,
                                     to_table: <#target as #p::Model>::TABLE,
-                                    to_col: <#target as #p::Keyed>::KEY_COLUMN,
+                                    to_col: #to_col,
                                     extra: ::core::option::Option::None,
                                     scope: #p::default_hop_scope::<#target>(),
                                 }]
@@ -2978,12 +3021,39 @@ impl<'a> Generator<'a> {
                                 }]
                             }
                         };
-                        (
-                            card,
-                            quote!(<#model as #p::Keyed>::Key),
-                            hops,
-                            quote!(::core::option::Option::Some(#p::Keyed::key(__source))),
-                        )
+                        if let Some(pk) = &relation.primary_key {
+                            if relation.morph_as.is_some() {
+                                return Err(Error::new(
+                                    pk.span(),
+                                    "`primary_key` does not combine with `as` yet",
+                                ));
+                            }
+                            let Some(field) = self.fields.iter().find(|f| &f.ident == pk) else {
+                                return Err(Error::new(
+                                    pk.span(),
+                                    format!("`primary_key = {pk}` needs a field `{pk}` on this model"),
+                                ));
+                            };
+                            let (fty, col) = (&field.ty, &field.column);
+                            let hops = quote! {{
+                                let mut __hops: ::std::vec::Vec<#p::Hop> = { #hops };
+                                __hops[0].from_col = #col;
+                                __hops
+                            }};
+                            (
+                                card,
+                                quote!(#fty),
+                                hops,
+                                quote!(#p::KeyField::<Self::Key>::key_option(&__source.#pk)),
+                            )
+                        } else {
+                            (
+                                card,
+                                quote!(<#model as #p::Keyed>::Key),
+                                hops,
+                                quote!(::core::option::Option::Some(#p::Keyed::key(__source))),
+                            )
+                        }
                     }
                 }
             };
