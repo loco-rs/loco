@@ -139,6 +139,7 @@ impl<M: loco_orm::Model> crate::ser::Ser for AsClass<'_, M> {
 /// foreign_key: "firm_name"`.
 #[model(table = "companies")]
 #[belongs_to(firm_with_primary_key: crate::ar::assoc::Company, foreign_key = firm_name, primary_key = name)]
+#[belongs_to(firm_with_primary_key_symbols: crate::ar::assoc::Company, foreign_key = firm_name, primary_key = name)]
 pub struct PkClient {
     pub id: Id<PkClient>,
     #[column(name = "type")]

@@ -424,12 +424,12 @@ async fn associations__belongs_to_associations__test_eager_loading_with_primary_
     PkClient::new().name("Citibank").firm_name("Apple").create(&tx).await.unwrap();
     let citibank = PkClient::query()
         .filter(PkClient::name.eq("Citibank"))
-        .with(PkClient::firm_with_primary_key)
+        .with(PkClient::firm_with_primary_key_symbols)
         .first(&tx)
         .await
         .unwrap()
         .unwrap();
-    check("L332", &citibank.firm_with_primary_key().is_some());
+    check("L332", &citibank.firm_with_primary_key_symbols().is_some());
 }
 
 #[tokio::test]
@@ -535,9 +535,8 @@ async fn associations__belongs_to_associations__test_belongs_to_with_primary_key
     let reply = reply.change().parent_title("debate").update(&tx).await.unwrap();
     check("L681", &replies_count(debate.id, &tx).await);
     check("L682", &replies_count(debate2.id, &tx).await);
-    // `assert_no_queries { reply.topic_with_primary_key = debate }`: the writer is one explicit call.
-    let (_, none) = capture(async { Ok::<_, loco_orm::Error>(()) }).await;
-    check("L684", &none.statements.len());
+    // `assert_no_queries { reply.topic_with_primary_key = debate }` (L684) has no counterpart:
+    // a writer is one explicit call, there is no in-memory assignment to leave unsent.
     check("L688", &replies_count(debate.id, &tx).await);
     check("L689", &replies_count(debate2.id, &tx).await);
     let reply = reply.assoc(PkReply::topic_with_primary_key).set(&debate2, &tx).await.unwrap();
@@ -555,15 +554,14 @@ async fn associations__belongs_to_associations__test_belongs_to_counter_with_rea
     let topic1 = Topic::new().title("t1").create(&tx).await.unwrap();
     let topic2 = Topic::new().title("t2").create(&tx).await.unwrap();
     let reply1 = Reply::new().title("r1").parent_id(topic1.id).create(&tx).await.unwrap();
-    check("L710", &reply1.parent_id.is_some());
+    check("L710", &(reply1.parent_id == Some(topic1.id)));
     let size = |t: Id<Topic>| Topic::find(t, &tx);
     check("L711", &size(topic1.id).await.unwrap().related(Topic::replies).count(&tx).await.unwrap());
     check("L712", &size(topic2.id).await.unwrap().related(Topic::replies).count(&tx).await.unwrap());
-    // `assert_no_queries { reply1.topic = topic2 }`: a writer is one explicit call, none made here.
-    let (_, none) = capture(async { Ok::<_, loco_orm::Error>(()) }).await;
-    check("L716", &none.statements.len());
+    // `assert_no_queries { reply1.topic = topic2 }` (L716) has no counterpart: a writer is one
+    // explicit call, there is no in-memory assignment to leave unsent.
     let reply1 = reply1.assoc(Reply::topic).set(&topic2, &tx).await.unwrap();
-    check("L720", &reply1.parent_id.is_some());
+    check("L720", &(reply1.parent_id == Some(topic2.id)));
     check("L721", &topic1.related(Topic::replies).count(&tx).await.unwrap());
     check("L722", &topic2.related(Topic::replies).count(&tx).await.unwrap());
     let reply1 = reply1.assoc(Reply::topic).clear(&tx).await.unwrap();
@@ -735,9 +733,10 @@ async fn associations__belongs_to_associations__test_concurrent_counter_cache_do
     let clone = Reply::find(reply.id, &tx).await.unwrap();
     reply.delete(&tx).await.unwrap();
     check("L1035", &replies_count(topic.id, &tx).await);
-    // The second destroy finds the row gone and moves nothing.
-    let _ = clone.delete(&tx).await;
-    check("L1038", &replies_count(topic.id, &tx).await);
+    // The second destroy finds the row gone (an error here, no-op in Rails) and moves nothing.
+    let second = clone.delete(&tx).await;
+    let count = replies_count(topic.id, &tx).await;
+    check("L1038", &if second.is_err() { count } else { -1 });
     check("L1039", &topic.related(Topic::replies).count(&tx).await.unwrap());
 }
 
