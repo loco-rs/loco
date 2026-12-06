@@ -399,6 +399,8 @@ pub mod assoc {
 
     /// Unit L1: the batches, async-load and strict-loading models (`src/ar/assoc/l1.rs`).
     pub mod l1;
+    /// Unit Q3: the implicit-order, `composed_of` and alias models (`src/ar/assoc/q3.rs`).
+    pub mod q3;
 
     /// `Company` with the associations of `Firm` / `DependentFirm` (`company.rb`).
     ///
