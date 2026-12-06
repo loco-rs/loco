@@ -8,10 +8,49 @@
 use loco_orm::raw;
 use loco_orm_conformance::ar::MutatingDeveloper;
 use loco_orm_conformance::models::Car;
+use loco_orm_conformance::ar::lt::{
+    LtBornOnUpdate, LtBornPerson, LtBornSaved, LtSaveMutating, LtUpdateMutating, LtCountedOwner, LtCountedPet, LtNoopDeveloper, LtOwner, LtPet, LtToy, LtTouchWheel, LtTouchWheelWheelable, LtCar,
+};
+use loco_orm_conformance::ar::assoc::r2::TouchDeveloper;
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
+use loco_orm_conformance::oracle::{check_instant_set, check_instants, Instants};
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["developers", "owners", "pets", "toys", "cars", "tasks"];
+
+/// The clock of the rows below (Rails' `travel_to`): every stamp a write makes is this instant.
+fn now() -> loco_orm::Timestamp {
+    loco_orm::Timestamp::from_timestamp(1_800_000_000, 0).unwrap_or_default()
+}
+
+/// An instant before the clock's (`3.days.ago`, `Time.now.prev_month`).
+fn earlier() -> NaiveDateTime {
+    now().naive_utc() - chrono::Duration::days(3)
+}
+
+/// A stamp the row must hold.
+fn stamp(at: Option<NaiveDateTime>) -> NaiveDateTime {
+    at.unwrap_or_default()
+}
+
+/// `@developer = Developer.first; @developer.update_columns(updated_at: Time.now.prev_month)`.
+async fn stale_developer(tx: &Transaction<'_>) -> TouchDeveloper {
+    let developer = TouchDeveloper::first(tx).await.unwrap().unwrap();
+    developer
+        .change()
+        .legacy_updated_at(Some(earlier()))
+        .update(tx)
+        .await
+        .unwrap()
+        .reload(tx)
+        .await
+        .unwrap()
+}
+
+/// `pet.owner`.
+async fn owner_of(pet: &LtPet, tx: &Transaction<'_>) -> LtOwner {
+    LtOwner::find(pet.owner_id.unwrap(), tx).await.unwrap()
+}
 
 /// `TimestampAttributePost`: a table with no timestamp columns, so none can be written.
 #[model(table = "timestamp_attribute_posts")]
@@ -23,33 +62,29 @@ pub struct TimestampAttributePost {
 async fn timestamp__test_do_not_write_timestamps_on_save_if_they_are_not_attributes() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `with_example_table`: the table exists for the block only (the transaction).
-    raw::execute("create table timestamp_attribute_posts (id integer primary key)")
-        .run(&tx)
-        .await
-        .unwrap();
-    // `post.save!` must not try to write `created_at` / `updated_at`: the insert names
-    // only the key, and the two readers Rails checks do not exist on the model.
-    let post = TimestampAttributePost::new()
-        .id(Id::new(1))
-        .create(&tx)
-        .await
-        .unwrap();
-    let created_at: Option<NaiveDateTime> = None;
-    let updated_at: Option<NaiveDateTime> = None;
-    let _ = post;
-    check("L649", &created_at);
-    check("L650", &updated_at);
+    // `with_example_table`: the table exists for the block only (the transaction). `post.save!`
+    // must not try to write `created_at` / `updated_at`: the insert names only the key, and the
+    // model declares no stamp column to read (`attr_accessor` stays nil).
+    let (created, sql) = capture(async {
+        raw::execute("create table timestamp_attribute_posts(id integer primary key)")
+            .run(&tx)
+            .await?;
+        TimestampAttributePost::new().id(Id::new(1)).create(&tx).await
+    })
+    .await;
+    created.unwrap();
+    check_sql("L649", &sql);
+    check("L649", &TimestampAttributePost::CREATED_AT.first());
+    check("L650", &TimestampAttributePost::UPDATED_AT.first());
 }
 
 #[tokio::test]
 async fn timestamp__test_touching_a_record_without_timestamps_is_unexceptional() {
-    let cx = Cx::new(FIXTURES).await;
+    let cx = Cx::at(FIXTURES, now()).await;
     let tx = cx.tx().await;
-    // `Car` manages no timestamp, so `touch` has nothing to write and says so by succeeding.
+    // `Car` manages no timestamp, so `touch` has nothing to write: it hands the row back.
     let car = Car::first(&tx).await.unwrap().unwrap();
-    let touched = car.touch(&tx).await;
-    check("L152", &touched.is_ok());
+    check("L152", &car.touch(&tx).await.map(|_| true));
 }
 
 // The two rows below assert on a clock reading (`refute_equal` / `assert_equal` of
@@ -59,20 +94,47 @@ async fn timestamp__test_touching_a_record_without_timestamps_is_unexceptional()
 
 #[tokio::test]
 async fn timestamp__test_saving_a_changed_record_updates_its_timestamp() {
-    if known_gap(OracleDialect::Sqlite, "timestamp-volatile")
-        || known_gap(OracleDialect::Postgres, "timestamp-volatile")
-    {
-        return;
-    }
+    let cx = Cx::at(FIXTURES, now()).await;
+    let tx = cx.tx().await;
+    let developer = stale_developer(&tx).await;
+    let previously_updated_at = stamp(developer.legacy_updated_at);
+    let saved = developer
+        .change()
+        .name("Jack Bauer")
+        .update(&tx)
+        .await
+        .unwrap()
+        .reload(&tx)
+        .await
+        .unwrap();
+    check_instants(
+        "L29",
+        Instants::NotEqual,
+        previously_updated_at,
+        stamp(saved.legacy_updated_at),
+    );
 }
 
 #[tokio::test]
 async fn timestamp__test_saving_a_unchanged_record_doesnt_update_its_timestamp() {
-    if known_gap(OracleDialect::Sqlite, "timestamp-volatile")
-        || known_gap(OracleDialect::Postgres, "timestamp-volatile")
-    {
-        return;
-    }
+    let cx = Cx::at(FIXTURES, now()).await;
+    let tx = cx.tx().await;
+    let developer = stale_developer(&tx).await;
+    let previously_updated_at = stamp(developer.legacy_updated_at);
+    let saved = developer
+        .change()
+        .update(&tx)
+        .await
+        .unwrap()
+        .reload(&tx)
+        .await
+        .unwrap();
+    check_instants(
+        "L35",
+        Instants::Equal,
+        previously_updated_at,
+        stamp(saved.legacy_updated_at),
+    );
 }
 
 /// `timestamp_test` rows whose every assertion is a recorded clock reading, or a touch
@@ -94,147 +156,355 @@ async fn mutated_name(tx: &Transaction<'_>) -> Result<Option<String>> {
 }
 
 #[tokio::test]
-async fn timestamp__test_saving_an_unchanged_record_with_a_mutating_before_save_callback_updates_its_timestamp(
-) {
-    // The `updated_at` comparison is a clock reading; the name is not.
-    let cx = Cx::new(FIXTURES).await;
+async fn timestamp__test_saving_an_unchanged_record_with_a_mutating_before_save_callback_updates_its_timestamp() {
+    let cx = Cx::at(FIXTURES, now()).await;
     let tx = cx.tx().await;
-    check("L245", &mutated_name(&tx).await);
+    // `klass.create!` with the stamp an earlier time than the clock's (Rails `travel(1.second)`).
+    let developer = LtSaveMutating::new()
+        .legacy_updated_at(Some(earlier()))
+        .create(&tx)
+        .await
+        .unwrap();
+    let previously_updated_at = stamp(developer.legacy_updated_at);
+    let saved = developer
+        .change()
+        .update(&tx)
+        .await
+        .unwrap()
+        .reload(&tx)
+        .await
+        .unwrap();
+    check("L245", &saved.name);
+    check_instants(
+        "L246",
+        Instants::NotEqual,
+        previously_updated_at,
+        stamp(saved.legacy_updated_at),
+    );
 }
 
 #[tokio::test]
-async fn timestamp__test_saving_an_unchanged_record_with_a_mutating_before_update_callback_updates_its_timestamp(
-) {
-    let cx = Cx::new(FIXTURES).await;
+async fn timestamp__test_saving_an_unchanged_record_with_a_mutating_before_update_callback_updates_its_timestamp() {
+    let cx = Cx::at(FIXTURES, now()).await;
     let tx = cx.tx().await;
-    check("L275", &mutated_name(&tx).await);
+    // `klass.create!` with the stamp an earlier time than the clock's (Rails `travel(1.second)`).
+    let developer = LtUpdateMutating::new()
+        .legacy_updated_at(Some(earlier()))
+        .create(&tx)
+        .await
+        .unwrap();
+    let previously_updated_at = stamp(developer.legacy_updated_at);
+    let saved = developer
+        .change()
+        .update(&tx)
+        .await
+        .unwrap()
+        .reload(&tx)
+        .await
+        .unwrap();
+    check("L275", &saved.name);
+    check_instants(
+        "L276",
+        Instants::NotEqual,
+        previously_updated_at,
+        stamp(saved.legacy_updated_at),
+    );
 }
 
 #[tokio::test]
-async fn timestamp__test_saving_an_unchanged_record_with_a_non_mutating_before_update_callback_does_not_update_its_timestamp(
-) {
-    if gap("timestamp-volatile") {
-        return;
-    }
+async fn timestamp__test_saving_an_unchanged_record_with_a_non_mutating_before_update_callback_does_not_update_its_timestamp() {
+    let cx = Cx::at(FIXTURES, now()).await;
+    let tx = cx.tx().await;
+    // `klass.create!`, with the stamp an earlier time than the clock's (Rails `travel(1.second)`).
+    let developer = LtNoopDeveloper::new()
+        .legacy_updated_at(Some(earlier()))
+        .create(&tx)
+        .await
+        .unwrap();
+    let previously_updated_at = stamp(developer.legacy_updated_at);
+    let saved = developer
+        .change()
+        .update(&tx)
+        .await
+        .unwrap()
+        .reload(&tx)
+        .await
+        .unwrap();
+    check_instants(
+        "L300",
+        Instants::Equal,
+        previously_updated_at,
+        stamp(saved.legacy_updated_at),
+    );
 }
 
 #[tokio::test]
-async fn timestamp__test_saving_a_record_with_a_belongs_to_that_specifies_touching_the_parent_should_update_the_parent_updated_at(
-) {
-    if gap("timestamp-volatile") {
-        return;
-    }
+async fn timestamp__test_saving_a_record_with_a_belongs_to_that_specifies_touching_the_parent_should_update_the_parent_updated_at() {
+    let cx = Cx::at(FIXTURES, now()).await;
+    let tx = cx.tx().await;
+    let pet = LtPet::first(&tx).await.unwrap().unwrap();
+    let owner = owner_of(&pet, &tx).await;
+    let previously_owner_updated_at = stamp(owner.updated_at);
+    pet.change().name("Fluffy the Third").update(&tx).await.unwrap();
+    let owner = owner.reload(&tx).await.unwrap();
+    check_instants(
+        "L313",
+        Instants::NotEqual,
+        previously_owner_updated_at,
+        stamp(owner.updated_at),
+    );
 }
 
 #[tokio::test]
-async fn timestamp__test_destroying_a_record_with_a_belongs_to_that_specifies_touching_the_parent_should_update_the_parent_updated_at(
-) {
-    if gap("timestamp-volatile") {
-        return;
-    }
+async fn timestamp__test_destroying_a_record_with_a_belongs_to_that_specifies_touching_the_parent_should_update_the_parent_updated_at() {
+    let cx = Cx::at(FIXTURES, now()).await;
+    let tx = cx.tx().await;
+    let pet = LtPet::first(&tx).await.unwrap().unwrap();
+    let owner = owner_of(&pet, &tx).await;
+    let previously_owner_updated_at = stamp(owner.updated_at);
+    pet.delete(&tx).await.unwrap();
+    let owner = owner.reload(&tx).await.unwrap();
+    check_instants(
+        "L325",
+        Instants::NotEqual,
+        previously_owner_updated_at,
+        stamp(owner.updated_at),
+    );
 }
 
 #[tokio::test]
-async fn timestamp__test_touching_a_record_with_a_belongs_to_that_uses_a_counter_cache_should_update_the_parent(
-) {
-    if gap("timestamp-volatile") {
-        return;
-    }
+async fn timestamp__test_touching_a_record_with_a_belongs_to_that_uses_a_counter_cache_should_update_the_parent() {
+    let cx = Cx::at(FIXTURES, now()).await;
+    let tx = cx.tx().await;
+    // `owners.use_count` is the counter column the Rails test names; the schema has none.
+    raw::execute("alter table owners add column use_count integer not null default 0")
+        .run(&tx)
+        .await
+        .unwrap();
+    let pet = LtCountedPet::first(&tx).await.unwrap().unwrap();
+    let owner = LtCountedOwner::find(pet.owner_id.unwrap(), &tx).await.unwrap();
+    let owner = owner
+        .change()
+        .happy_at(Some(earlier()))
+        .updated_at(Some(earlier()))
+        .update(&tx)
+        .await
+        .unwrap();
+    let previously_owner_updated_at = stamp(owner.updated_at);
+    pet.change().name("I'm a parrot").update(&tx).await.unwrap();
+    let owner = owner.reload(&tx).await.unwrap();
+    check_instants(
+        "L372",
+        Instants::NotEqual,
+        previously_owner_updated_at,
+        stamp(owner.updated_at),
+    );
 }
 
 #[tokio::test]
 async fn timestamp__test_touching_a_record_touches_parent_record_and_grandparent_record() {
-    if gap("timestamp-volatile") {
-        return;
-    }
+    let cx = Cx::at(FIXTURES, now()).await;
+    let tx = cx.tx().await;
+    let toy = LtToy::first(&tx).await.unwrap().unwrap();
+    let pet = LtPet::find(toy.pet_id.unwrap(), &tx).await.unwrap();
+    let owner = owner_of(&pet, &tx).await;
+    let time = earlier();
+    let owner = owner
+        .change()
+        .updated_at(Some(time))
+        .update(&tx)
+        .await
+        .unwrap();
+    toy.touch(&tx).await.unwrap();
+    let owner = owner.reload(&tx).await.unwrap();
+    check_instants("L390", Instants::NotEqual, time, stamp(owner.updated_at));
 }
 
 #[tokio::test]
 async fn timestamp__test_touching_a_record_touches_polymorphic_record() {
-    if gap("timestamp-volatile") {
-        return;
-    }
+    let cx = Cx::at(FIXTURES, now()).await;
+    let tx = cx.tx().await;
+    let toy = LtToy::first(&tx).await.unwrap().unwrap();
+    let time = earlier();
+    let toy = toy.change().updated_at(time).update(&tx).await.unwrap();
+    let wheel = LtTouchWheel::new()
+        .wheelable(LtTouchWheelWheelable::from(toy.toy_id))
+        .create(&tx)
+        .await
+        .unwrap();
+    wheel.touch(&tx).await.unwrap();
+    let toy = toy.reload(&tx).await.unwrap();
+    check_instants("L412", Instants::NotEqual, time, toy.updated_at);
 }
 
 #[tokio::test]
 async fn timestamp__test_changing_parent_of_a_record_touches_both_new_and_old_parent_record() {
-    if gap("timestamp-volatile") {
-        return;
-    }
+    let cx = Cx::at(FIXTURES, now()).await;
+    let tx = cx.tx().await;
+    let toy1 = LtToy::find(Id::new(1), &tx).await.unwrap();
+    let old_pet = LtPet::find(toy1.pet_id.unwrap(), &tx).await.unwrap();
+    let toy2 = LtToy::find(Id::new(2), &tx).await.unwrap();
+    let new_pet = LtPet::find(toy2.pet_id.unwrap(), &tx).await.unwrap();
+    let time = earlier();
+    let old_pet = old_pet.change().updated_at(time).update(&tx).await.unwrap();
+    let new_pet = new_pet.change().updated_at(time).update(&tx).await.unwrap();
+    toy1.change().pet_id(Some(new_pet.pet_id)).update(&tx).await.unwrap();
+    let old_pet = old_pet.reload(&tx).await.unwrap();
+    let new_pet = new_pet.reload(&tx).await.unwrap();
+    check_instants("L437", Instants::NotEqual, time, new_pet.updated_at);
+    check_instants("L438", Instants::NotEqual, time, old_pet.updated_at);
 }
 
 #[tokio::test]
-async fn timestamp__test_changing_parent_of_a_record_touches_both_new_and_old_polymorphic_parent_record_changes_within_same_class(
-) {
-    if gap("timestamp-volatile") {
-        return;
-    }
+async fn timestamp__test_changing_parent_of_a_record_touches_both_new_and_old_polymorphic_parent_record_changes_within_same_class() {
+    let cx = Cx::at(FIXTURES, now()).await;
+    let tx = cx.tx().await;
+    let car1 = LtCar::find(Id::new(1), &tx).await.unwrap();
+    let car2 = LtCar::find(Id::new(2), &tx).await.unwrap();
+    let wheel = LtTouchWheel::new()
+        .wheelable(LtTouchWheelWheelable::from(car1.id))
+        .create(&tx)
+        .await
+        .unwrap();
+    let time = earlier();
+    let car1 = car1.reload(&tx).await.unwrap();
+    let car1 = car1.change().updated_at(time).update(&tx).await.unwrap();
+    let car2 = car2.change().updated_at(time).update(&tx).await.unwrap();
+    wheel
+        .change()
+        .wheelable(LtTouchWheelWheelable::from(car2.id))
+        .update(&tx)
+        .await
+        .unwrap();
+    let car1 = car1.reload(&tx).await.unwrap();
+    let car2 = car2.reload(&tx).await.unwrap();
+    check_instants("L464", Instants::NotEqual, time, car1.updated_at);
+    check_instants("L465", Instants::NotEqual, time, car2.updated_at);
 }
 
 #[tokio::test]
-async fn timestamp__test_changing_parent_of_a_record_touches_both_new_and_old_polymorphic_parent_record_changes_with_other_class(
-) {
-    if gap("timestamp-volatile") {
-        return;
-    }
+async fn timestamp__test_changing_parent_of_a_record_touches_both_new_and_old_polymorphic_parent_record_changes_with_other_class() {
+    let cx = Cx::at(FIXTURES, now()).await;
+    let tx = cx.tx().await;
+    let car = LtCar::find(Id::new(1), &tx).await.unwrap();
+    let toy = LtToy::find(Id::new(3), &tx).await.unwrap();
+    let wheel = LtTouchWheel::new()
+        .wheelable(LtTouchWheelWheelable::from(car.id))
+        .create(&tx)
+        .await
+        .unwrap();
+    let time = earlier();
+    let car = car.reload(&tx).await.unwrap();
+    let car = car.change().updated_at(time).update(&tx).await.unwrap();
+    let toy = toy.change().updated_at(time).update(&tx).await.unwrap();
+    wheel
+        .change()
+        .wheelable(LtTouchWheelWheelable::from(toy.toy_id))
+        .update(&tx)
+        .await
+        .unwrap();
+    let car = car.reload(&tx).await.unwrap();
+    let toy = toy.reload(&tx).await.unwrap();
+    check_instants("L495", Instants::NotEqual, time, car.updated_at);
+    check_instants("L496", Instants::NotEqual, time, toy.updated_at);
 }
 
 #[tokio::test]
 async fn timestamp__test_clearing_association_touches_the_old_record() {
-    if gap("timestamp-volatile") {
-        return;
-    }
+    let cx = Cx::at(FIXTURES, now()).await;
+    let tx = cx.tx().await;
+    let toy = LtToy::find(Id::new(1), &tx).await.unwrap();
+    let pet = LtPet::find(toy.pet_id.unwrap(), &tx).await.unwrap();
+    let time = earlier();
+    let pet = pet.change().updated_at(time).update(&tx).await.unwrap();
+    toy.change().pet_id(None).update(&tx).await.unwrap();
+    let pet = pet.reload(&tx).await.unwrap();
+    check_instants("L516", Instants::NotEqual, time, pet.updated_at);
 }
 
 #[tokio::test]
 async fn timestamp__test_timestamp_column_values_are_present_in_create_callbacks() {
-    if gap("timestamp-volatile") {
-        return;
-    }
+    let cx = Cx::at(FIXTURES, now()).await;
+    let tx = cx.tx().await;
+    let person = LtBornPerson::new()
+        .first_name("David")
+        .create(&tx)
+        .await
+        .unwrap()
+        .reload(&tx)
+        .await
+        .unwrap();
+    check_instant_set("L529", person.born_at);
 }
 
 #[tokio::test]
 async fn timestamp__test_timestamp_column_values_are_present_in_update_callbacks() {
-    if gap("timestamp-volatile") {
-        return;
-    }
+    let cx = Cx::at(FIXTURES, now()).await;
+    let tx = cx.tx().await;
+    let person = LtBornOnUpdate::new()
+        .first_name("David")
+        .create(&tx)
+        .await
+        .unwrap();
+    let person = person
+        .change()
+        .first_name("John")
+        .update(&tx)
+        .await
+        .unwrap()
+        .reload(&tx)
+        .await
+        .unwrap();
+    check_instant_set("L543", person.born_at);
 }
 
 #[tokio::test]
 async fn timestamp__test_timestamp_column_values_are_present_in_save_callbacks() {
-    if gap("timestamp-volatile") {
-        return;
-    }
+    let cx = Cx::at(FIXTURES, now()).await;
+    let tx = cx.tx().await;
+    let person = LtBornSaved::new()
+        .first_name("David")
+        .create(&tx)
+        .await
+        .unwrap()
+        .reload(&tx)
+        .await
+        .unwrap();
+    check_instant_set("L556", person.born_at);
 }
 
 #[tokio::test]
 async fn timestamp__test_saving_cpk_record_with_touching_should_touch_parent() {
-    if gap("persistence-composite-key") {
+    if gap("composite-key-relations") {
         return;
     }
+    unreachable!("known gap: composite-key-relations");
 }
 
 #[tokio::test]
 async fn timestamp__test_destroying_cpk_record_with_touching_should_touch_parent() {
-    if gap("persistence-composite-key") {
+    if gap("composite-key-relations") {
         return;
     }
+    unreachable!("known gap: composite-key-relations");
 }
 
 #[tokio::test]
 async fn timestamp__test_changing_cpk_parent_touches_both_new_and_old_parent_when_one_fk_component_changes(
 ) {
-    if gap("persistence-composite-key") {
+    if gap("composite-key-relations") {
         return;
     }
+    unreachable!("known gap: composite-key-relations");
 }
 
 #[tokio::test]
 async fn timestamp__test_changing_cpk_parent_touches_both_new_and_old_parent_when_all_fk_components_change(
 ) {
-    if gap("persistence-composite-key") {
+    if gap("composite-key-relations") {
         return;
     }
+    unreachable!("known gap: composite-key-relations");
 }
 
 // ---- `timestamp_attributes_*_in_model` (D120): the model's declared stamp columns -----------

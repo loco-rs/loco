@@ -945,6 +945,9 @@ struct MorphInfo {
     key_enum: Ident,
     record_enum: Ident,
     targets: Vec<MorphTarget>,
+    /// `touch`: the target row's `updated_at` moves when this record is written (Rails
+    /// `belongs_to :x, polymorphic: true, touch: true`).
+    touch: bool,
 }
 
 enum FieldKind {
@@ -1390,8 +1393,14 @@ fn context_variant(name: &Ident) -> Ident {
 fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
     let metas = attr.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
     let mut targets = Vec::new();
+    let mut touch = false;
     for meta in metas {
         let (path, stored) = match &meta {
+            // The lower-case flag `touch` is not a model: models are CamelCase.
+            Meta::Path(path) if path.is_ident("touch") => {
+                touch = true;
+                continue;
+            }
             Meta::Path(path) => (path.clone(), None),
             Meta::NameValue(pair) => (pair.path.clone(), Some(string_value(&pair.value)?)),
             Meta::List(list) => {
@@ -1431,6 +1440,7 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
         key_enum,
         record_enum,
         targets,
+        touch,
     })
 }
 
@@ -2271,6 +2281,59 @@ impl<'a> Generator<'a> {
                     .await?;
                 }
             })
+            .chain(self.fields.iter().filter_map(|field| {
+                let FieldKind::Morph(morph) = &field.kind else {
+                    return None;
+                };
+                if !morph.touch {
+                    return None;
+                }
+                let ident = &field.ident;
+                let key_enum = &morph.key_enum;
+                let touched = morph.targets.iter().map(|target| {
+                    let (variant, ty) = (&target.variant, &target.ty);
+                    quote! {
+                        #key_enum::#variant(__id) => {
+                            let __was = match __old.map(|old| &old.#ident) {
+                                ::core::option::Option::Some(#key_enum::#variant(__was)) => {
+                                    ::core::option::Option::Some(::core::clone::Clone::clone(__was))
+                                }
+                                _ => ::core::option::Option::None,
+                            };
+                            #p::touch_parent::<#ty, _>(
+                                ::core::option::Option::Some(::core::clone::Clone::clone(__id)),
+                                __was,
+                                db,
+                            )
+                            .await?;
+                        }
+                    }
+                });
+                let moved = morph.targets.iter().map(|target| {
+                    let (variant, ty) = (&target.variant, &target.ty);
+                    quote! {
+                        ::core::option::Option::Some(#key_enum::#variant(__was))
+                            if !::core::matches!(&self.#ident, #key_enum::#variant(_)) =>
+                        {
+                            #p::touch_parent::<#ty, _>(
+                                ::core::option::Option::None,
+                                ::core::option::Option::Some(::core::clone::Clone::clone(__was)),
+                                db,
+                            )
+                            .await?;
+                        }
+                    }
+                });
+                Some(quote! {
+                    match &self.#ident {
+                        #(#touched)*
+                    }
+                    match __old.map(|old| &old.#ident) {
+                        #(#moved)*
+                        _ => {}
+                    }
+                })
+            }))
             .collect::<Vec<_>>();
         let counting = self
             .relations
@@ -4491,6 +4554,24 @@ impl<'a> Generator<'a> {
                 }
             }
         });
+        let expect_lock = self
+            .fields
+            .iter()
+            .find(|f| f.lock_version)
+            .filter(|_| self.writable)
+            .map(|_| {
+                quote! {
+                    impl #changes<#p::OneRow> {
+                        /// Expect the row to hold this lock version, not the one the record was
+                        /// read with (Rails `record.lock_version = n; record.save`): the write is
+                        /// `Error::Stale` unless the row holds `n`.
+                        #[must_use]
+                        pub fn expect_lock_version(self, version: i64) -> Self {
+                            Self(self.0.__expect_lock(version))
+                        }
+                    }
+                }
+            });
         let ctx_enum = self.context_enum_name();
         let context_fn = self.has_rules().then(|| {
             quote! {
@@ -4534,6 +4615,8 @@ impl<'a> Generator<'a> {
                         changes.0
                     }
                 }
+
+                #expect_lock
 
                 impl #changes<#p::OneRow> {
                     /// Write the columns whose value differs and return the stored row.

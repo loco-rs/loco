@@ -3642,7 +3642,6 @@ db.transaction(async |tx| {
 
 `tests/b2_features.rs` runs this page on SQLite and Postgres (`guide_halting_dependent_page`).
 
-
 ## 87. Preloading rows you already hold (A6, D185)
 
 `Query::preload(rows, db)` is Rails' `Preloader.new(records: rows, associations: ..).call`: the
@@ -3734,3 +3733,37 @@ renamed.delete(db).await?;
 (`has_many`, `has_one`, `belongs_to`), `reset_pk_sequence` and Rails' `query_constraints`
 declaration are not built: they are compile errors, not silent single-column queries.
 `tests/d187_features.rs` runs this page on SQLite and Postgres (`guide_composite_keys`).
+## 91. An explicit lock version, `touch` on a polymorphic reference, stamps before hooks (LT, D189)
+
+Rails lets a record say which lock version the row must hold (`car.lock_version = 42; car.save`):
+here the changeset of a `#[lock_version]` model takes `expect_lock_version`, and a row holding
+another version is `Error::Stale`. A `#[morph_to(A, B, touch)]` field touches its target the way
+`belongs_to(.., touch)` does, and a move to another target (or another class) touches both. And
+a model with hooks gets `created_at` and `updated_at` set before `before_create` runs, so a hook
+can read them (`self.born_at = created_at`).
+
+```rust,ignore
+// `car.lock_version = 42; car.save`
+let stale = car.change().name("zyke").expect_lock_version(42).update(tx).await.unwrap_err();
+assert_eq!(stale.label(), "stale");
+
+// `belongs_to :wheelable, polymorphic: true, touch: true`
+#[model(table = "wheels")]
+pub struct Wheel {
+    pub id: Id<Wheel>,
+    #[morph_to(Car, Toy, touch)]
+    pub wheelable: WheelWheelable,
+}
+wheel.change().wheelable(WheelWheelable::from(toy.id)).update(tx).await?; // old car and new toy touched
+
+// `before_create { self.born_at = created_at }`
+fn before_create(new: &mut Draft<'_, Self>) -> Result<()> {
+    if let Some(created_at) = new.get(Self::created_at) {
+        new.set(Self::born_at, created_at);
+    }
+    Ok(())
+}
+```
+
+A `counter_cache` count (up or down) also moves the parent's lock version, and a parent deleted with its `dependent` children checks its own version first. `tests/lt_features.rs` runs this page on SQLite and Postgres (`guide_lt_page`).
+
