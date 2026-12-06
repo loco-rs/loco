@@ -465,7 +465,12 @@ fn create_index(index: &IndexDef, dialect: Dialect) -> Result<String> {
     if index.concurrently && pg {
         sql.push_str("CONCURRENTLY ");
     }
-    let _ = write!(sql, "{} ON {}", quote(&index.name), quote_table(&index.table));
+    let _ = write!(
+        sql,
+        "{} ON {}",
+        quote(&index.name),
+        quote_table(&index.table)
+    );
     if let (Some(method), true) = (&index.using, pg) {
         let _ = write!(sql, " USING {method}");
     }
