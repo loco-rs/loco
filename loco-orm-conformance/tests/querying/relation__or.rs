@@ -278,10 +278,13 @@ async fn relation__or__test_or_with_references_inequality() {
 
 #[tokio::test]
 async fn relation__or__test_or_with_scope_on_association() {
-    // Value is the unloaded relation `author.top_posts.or(author.other_top_posts)`: its SQL.
-    if known_gap(OracleDialect::Sqlite, "scope-to-sql") || known_gap(OracleDialect::Postgres, "scope-to-sql") {
-        return;
-    }
+    let cx = Cx::new(&["posts", "authors", "author_addresses"]).await;
+    let tx = cx.tx().await;
+    use loco_orm_conformance::ar::assoc::r3::RAuthor;
+    // `Author.first`, then `author.top_posts.or(author.other_top_posts)`: the SQL of the relation.
+    let author = RAuthor::query().first(&tx).await.unwrap().unwrap();
+    let both = author.related(RAuthor::top_posts).or(author.related(RAuthor::other_top_posts));
+    check_relation_sql("L154", &Sql::of(&both, cx.db().dialect()));
 }
 
 #[tokio::test]

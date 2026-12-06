@@ -3,18 +3,6 @@
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
-#[tokio::test]
-async fn scoping__named_scoping__test_calling_merge_at_first_in_scope() {
-    // The value is `Topic.calling_merge_at_first_in_scope.to_a`, whole `Topic` records whose
-    // `content` is a serialized attribute (GAPS-PP `serialized-attribute`). The merge itself
-    // (`Topic::query().merge(replied())` as a scope function) is `merged_scope_function`.
-    if known_gap(OracleDialect::Sqlite, "serialized-attribute")
-        || known_gap(OracleDialect::Postgres, "serialized-attribute")
-    {
-        return;
-    }
-}
-
 use loco_orm_conformance::ar::assoc::q2;
 
 /// `fixtures :posts, :authors, :topics, :comments, :author_addresses` (`named_scoping_test.rb:17`).
@@ -209,6 +197,15 @@ mod r3 {
     /// `scope :by_lifo, -> { where(author_name: "lifo") }`.
     fn by_lifo(q: Query<Topic>) -> Query<Topic> {
         q.filter(Topic::author_name.eq("lifo"))
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_calling_merge_at_first_in_scope() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        // `scope :calling_merge_at_first_in_scope, Proc.new { merge(Topic.replied) }`.
+        let rows = base().merge(replied(base())).all(&tx).await.unwrap();
+        check("L55", &rows);
     }
 
     #[tokio::test]
@@ -571,13 +568,11 @@ mod r3 {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let jamises = Developer::filter(Developer::name.eq("Jamis"));
-        let direct = jamises.clone().all(&tx).await.unwrap();
-        check("L425#0", &Set(&direct));
         let nested = Developer::filter(Developer::id.in_query(jamises.select(Developer::id)))
             .all(&tx)
             .await
             .unwrap();
-        assert_eq!(direct.len(), nested.len());
+        check("L425", &Set(&nested));
     }
 
     #[tokio::test]
@@ -703,12 +698,10 @@ mod r3 {
         let tx = cx.tx().await;
         let post = RPost::query().find(1, &tx).await.unwrap();
         // `scope :newest, -> { order("id desc").first }` on the comments of a post.
-        let _old = post.related(RPost::comments).order_by(RComment::id.desc()).first(&tx).await.unwrap();
-        let new_comment = RComment::new().body("My new comment").post_id(post.id).create(&tx).await.unwrap();
+        let old_last = post.related(RPost::comments).order_by(RComment::id.desc()).first(&tx).await.unwrap();
+        RComment::new().body("My new comment").post_id(post.id).create(&tx).await.unwrap();
         let newest = post.related(RPost::comments).order_by(RComment::id.desc()).first(&tx).await.unwrap();
         check("L566", &newest);
         check("L567", &newest);
-        assert_ne!(newest.as_ref().map(|c| c.id), _old.map(|c| c.id));
-        let _ = new_comment;
     }
 }

@@ -3383,3 +3383,28 @@ loaded.reset();                                // loaded.is_loaded() == false
 `update_all` with no `set` is `Error::Configuration("Empty list of attributes to change")`, as
 Rails' `ArgumentError`, whatever the relation holds. `tests/r2_features.rs` runs this page on SQLite
 and Postgres (`guide_relation_state`).
+
+## 77. Composing relations: `or`, `merge`, `unscope`, `abs` (R3, D173)
+
+`or` takes two queries that differ only in their conditions; over grouped queries it ORs the
+`HAVING`s (`Grouped::or`). A query that took a clause off with `unscope` takes it off the query it
+is merged into, as Rails' `merge` does with `unscope_values`; `merge` keeps `skip_query_cache` and a
+row lock (`Locked::merge`, `is_locked`). `sql::abs(expr)` is Arel's `NamedFunction("abs", [col])`.
+
+```rust,ignore
+use loco_orm::sql::{abs, count};
+
+let magnitude = Item::filter(abs(Item::delta).eq(5)).all(db).await?;      // ABS("items"."delta") = ?
+let everything = Item::filter(Item::name.eq("a")).merge(Item::query().unscope(Clause::Where));
+let groups = || Item::query().group_by(Item::name);
+let names = groups()
+    .having(count().gt(1))
+    .or(groups().having(Item::name.starts_with("b")))
+    .select((Item::name, count()))
+    .all(db)
+    .await?;
+let locked = Item::query().for_update().merge(Item::query().limit(2));
+assert!(locked.is_locked());
+```
+
+`tests/r3_features.rs` runs this page on SQLite and Postgres (`guide_composition`).

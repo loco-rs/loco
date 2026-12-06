@@ -290,12 +290,13 @@ async fn relation__merging__test_relation_merging_with_eager_load() {
 #[tokio::test]
 async fn relation__merging__test_relation_merging_with_locks() {
     // `lock` is `for_update`; the lock survives the merge of a plain query.
-    let _cx = Cx::new(FIXTURES).await;
+    let cx = Cx::new(FIXTURES).await;
     let devs = Developer::filter(Developer::salary.ge(80000))
         .order_by(Developer::id.desc())
         .for_update()
         .merge(Developer::query().limit(2));
     check("L213", &devs.is_locked());
+    drop(cx);
 }
 
 #[tokio::test]
@@ -460,9 +461,10 @@ async fn relation__merging__test_merging_duplicated_annotations() {
 
 #[tokio::test]
 async fn relation__merging__test_relation_merging_with_skip_query_cache() {
-    let _cx = Cx::new(FIXTURES).await;
+    let cx = Cx::new(FIXTURES).await;
     let merged = Post::query().merge(Post::query().skip_query_cache());
     check("L234", &merged.skips_query_cache());
+    drop(cx);
 }
 
 // ---- MergingDifferentRelationsTest -----------------------------------------------------

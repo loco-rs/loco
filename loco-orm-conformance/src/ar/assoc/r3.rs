@@ -55,6 +55,8 @@ loco_orm::alias!(
 #[has_one(reading_listing: RBook, foreign_key = last_read, scope = |q| q.filter(RBook::last_read.eq(Id::new(2))))]
 #[has_one(unread_listing: RBook, foreign_key = last_read, scope = |q| q.filter(RBook::last_read.eq(Id::new(0))))]
 #[has_many(posts: RPost, foreign_key = author_id)]
+#[has_many(top_posts: RPost, foreign_key = author_id, scope = |q| q.order_by(RPost::id.asc()))]
+#[has_many(other_top_posts: RPost, foreign_key = author_id, scope = |q| q.order_by(RPost::id.asc()))]
 #[has_many(comments: RComment, through = posts, source = comments)]
 pub struct RAuthor {
     pub id: Id<RAuthor>,
