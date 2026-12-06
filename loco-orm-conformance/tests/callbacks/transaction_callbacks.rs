@@ -397,7 +397,7 @@ async fn transaction_callbacks__test_saving_a_record_with_a_belongs_to_that_spec
 }
 
 /// `skip_callback` / `set_callback` at run time rewrite the class's callback list; a chain is
-/// built once from `Hooks::callbacks` and never changes (`callback-chain-mutation`).
+/// built once from `Callbacks::callbacks` and never changes (`callback-chain-mutation`).
 #[tokio::test]
 async fn transaction_callbacks__test_set_callback_with_on() {
     if known_gap(OracleDialect::Sqlite, "callback-chain-mutation")

@@ -673,12 +673,12 @@ handle `Error::UniqueViolation`.
 ## 7. Hooks
 
 Rails callbacks become six functions on one trait, opted into with
-`#[model(hooks)]`:
+`#[model(callbacks)]`:
 
 ```rust
 use loco_orm::prelude::*;
 
-#[model(table = "guide_subscribers", hooks)]
+#[model(table = "guide_subscribers", callbacks)]
 pub struct Subscriber {
     pub id: Id<Subscriber>,
     pub email: String,
@@ -686,7 +686,7 @@ pub struct Subscriber {
     pub updated_at: Timestamp,
 }
 
-impl Hooks for Subscriber {
+impl Callbacks for Subscriber {
     // Normalise or reject; `Err` halts the write (Rails `throw :abort`).
     fn before_create(new: &mut Draft<'_, Self>) -> Result<()> {
         let Some(email) = new.get(Subscriber::email) else {

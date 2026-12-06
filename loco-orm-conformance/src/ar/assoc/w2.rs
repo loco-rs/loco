@@ -62,7 +62,7 @@ crate::ser_model!(WCar);
 
 /// `Bulb` (`bulb.rb`): `def color=(color); self[:color] = color.upcase + "!"; end`. The writer
 /// override is a `before_create` hook over the value being stored. The table's key column is `ID`.
-#[model(table = "bulbs", hooks)]
+#[model(table = "bulbs", callbacks)]
 #[belongs_to(car: WCar)]
 pub struct Bulb {
     #[column(name = "ID")]
@@ -73,7 +73,7 @@ pub struct Bulb {
 }
 crate::ser_model!(Bulb);
 
-impl Hooks for Bulb {
+impl Callbacks for Bulb {
     fn before_create(new: &mut Draft<'_, Self>) -> Result<()> {
         if let Some(color) = new.get(Self::color) {
             new.set(Self::color, format!("{}!", color.to_uppercase()));
@@ -100,7 +100,7 @@ pub struct HFirm {
 crate::ser_model!(HFirm);
 
 /// `Account` with `before_destroy { destroyed_account_ids[firm.id] << id }`.
-#[model(table = "accounts", hooks)]
+#[model(table = "accounts", callbacks)]
 pub struct HAccount {
     pub id: Id<HAccount>,
     pub firm_id: Option<i64>,
@@ -108,7 +108,7 @@ pub struct HAccount {
 }
 crate::ser_model!(HAccount);
 
-impl Hooks for HAccount {
+impl Callbacks for HAccount {
     fn before_delete(&self) -> Result<()> {
         if let Some(firm) = self.firm_id {
             DESTROYED_ACCOUNT_IDS.lock().unwrap().push((firm, *self.id.get()));

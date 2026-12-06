@@ -69,7 +69,7 @@ pub static HALTED_AFTER_CALLED: std::sync::atomic::AtomicBool =
 /// hook is a function of the row, so the flag is the value `"cancel"` in `first_name`: a
 /// write that sets it (or a stored row that has it, for a delete) is halted. The
 /// `after_*_called` readers are [`HALTED_AFTER_CALLED`].
-#[model(table = "developers", hooks)]
+#[model(table = "developers", callbacks)]
 pub struct HaltedDeveloper {
     pub id: Id<HaltedDeveloper>,
     pub name: Option<String>,
@@ -85,7 +85,7 @@ pub struct HaltedDeveloper {
 }
 crate::ser_model!(HaltedDeveloper);
 
-impl Hooks for HaltedDeveloper {
+impl Callbacks for HaltedDeveloper {
     fn before_create(new: &mut Draft<'_, Self>) -> Result<()> {
         if new.get(Self::first_name).as_deref() == Some("cancel") {
             return Err(Error::aborted::<Self>(Op::Create));
@@ -116,7 +116,7 @@ impl Hooks for HaltedDeveloper {
 
 /// `DeveloperWithCanceledCallbacks` (`callbacks_test.rb:72`): `before_save` and
 /// `before_destroy` always `throw(:abort)`.
-#[model(table = "developers", hooks)]
+#[model(table = "developers", callbacks)]
 pub struct CanceledDeveloper {
     pub id: Id<CanceledDeveloper>,
     pub name: Option<String>,
@@ -132,7 +132,7 @@ pub struct CanceledDeveloper {
 }
 crate::ser_model!(CanceledDeveloper);
 
-impl Hooks for CanceledDeveloper {
+impl Callbacks for CanceledDeveloper {
     fn before_create(_new: &mut Draft<'_, Self>) -> Result<()> {
         Err(Error::aborted::<Self>(Op::Create))
     }
@@ -181,7 +181,7 @@ const HALT: &str = "abort";
 macro_rules! topic_with_callbacks {
     ($(#[$doc:meta])* $name:ident) => {
         $(#[$doc])*
-        #[model(table = "topics", hooks)]
+        #[model(table = "topics", callbacks)]
         pub struct $name {
             pub id: Id<$name>,
             #[column(max_len = 250)]
@@ -204,7 +204,7 @@ topic_with_callbacks! {
     TopicWithCallbacks
 }
 
-impl Hooks for TopicWithCallbacks {
+impl Callbacks for TopicWithCallbacks {
     fn before_update(changes: &mut Draft<'_, Self>) -> Result<()> {
         if changes.get(Self::content).as_deref() == Some(HALT) {
             return Err(Error::aborted::<Self>(Op::Update));
@@ -237,7 +237,7 @@ topic_with_callbacks! {
     TopicOnMultipleActions
 }
 
-impl Hooks for TopicOnMultipleActions {
+impl Callbacks for TopicOnMultipleActions {
     fn after_commit(&self, op: Op) {
         let events: &[&str] = match op {
             Op::Create => &["create_and_update", "create_and_destroy"],
@@ -259,7 +259,7 @@ topic_with_callbacks! {
     TopicOnDestroyOrUpdate
 }
 
-impl Hooks for TopicOnDestroyOrUpdate {
+impl Callbacks for TopicOnDestroyOrUpdate {
     fn after_commit(&self, op: Op) {
         record_event("commit", op);
     }
@@ -273,7 +273,7 @@ topic_with_callbacks! {
     TopicOnActionAndCondition
 }
 
-impl Hooks for TopicOnActionAndCondition {
+impl Callbacks for TopicOnActionAndCondition {
     fn after_commit(&self, op: Op) {
         if matches!(op, Op::Create | Op::Update) {
             let mut log = CALLBACK_EVENTS
@@ -286,7 +286,7 @@ impl Hooks for TopicOnActionAndCondition {
 }
 
 /// `PersonWithCallbacks` (`transaction_callbacks_test.rb:569`): `people` with the lock.
-#[model(table = "people", hooks)]
+#[model(table = "people", callbacks)]
 pub struct PersonWithCallbacks {
     pub id: Id<PersonWithCallbacks>,
     pub first_name: String,
@@ -299,7 +299,7 @@ pub struct PersonWithCallbacks {
 }
 crate::ser_model!(PersonWithCallbacks);
 
-impl Hooks for PersonWithCallbacks {
+impl Callbacks for PersonWithCallbacks {
     fn after_commit(&self, op: Op) {
         record_event("commit", op);
     }
@@ -1099,7 +1099,7 @@ crate::ser_model!(ValidDeveloper);
 /// (`important = "abort"`).
 ///
 /// The sentinel is a value in `important`, because a hook sees only the write.
-#[model(table = "topics", hooks)]
+#[model(table = "topics", callbacks)]
 pub struct HookedTopic {
     pub id: Id<HookedTopic>,
     #[column(max_len = 250)]
@@ -1113,7 +1113,7 @@ pub struct HookedTopic {
 }
 crate::ser_model!(HookedTopic);
 
-impl Hooks for HookedTopic {
+impl Callbacks for HookedTopic {
     fn before_update(changes: &mut Draft<'_, Self>) -> Result<()> {
         match changes.get(Self::important).as_deref() {
             Some("approve") => changes.set(Self::approved, true),
@@ -1141,7 +1141,7 @@ crate::ser_model!(TouchTopic);
 
 /// `developers` with `before_save :change_name` / `before_update :change_name`
 /// (`timestamp_test`): an existing row's name becomes "Jack Bauer" on every write.
-#[model(table = "developers", hooks)]
+#[model(table = "developers", callbacks)]
 pub struct MutatingDeveloper {
     pub id: Id<MutatingDeveloper>,
     pub name: Option<String>,
@@ -1156,7 +1156,7 @@ pub struct MutatingDeveloper {
 }
 crate::ser_model!(MutatingDeveloper);
 
-impl Hooks for MutatingDeveloper {
+impl Callbacks for MutatingDeveloper {
     fn before_update(changes: &mut Draft<'_, Self>) -> Result<()> {
         changes.set(Self::name, "Jack Bauer");
         Ok(())

@@ -121,6 +121,58 @@ pub fn format<T>(value: Option<&T>, ok: fn(&T) -> bool) -> Option<ErrorKind> {
     value.is_some_and(|v| !ok(v)).then_some(ErrorKind::Invalid)
 }
 
+/// `format(predicate)` on text: the predicate takes `&str` (no `&String`).
+#[must_use]
+pub fn format_str(value: Option<&str>, ok: fn(&str) -> bool) -> Option<ErrorKind> {
+    value.is_some_and(|v| !ok(v)).then_some(ErrorKind::Invalid)
+}
+
+/// `email`: one `@`, a non-empty local part without spaces, and a dotted domain whose
+/// labels are not empty. A NULL value passes (Rails' `allow_nil`); `presence` is its own rule.
+#[must_use]
+pub fn email(value: Option<&str>) -> Option<ErrorKind> {
+    value.filter(|v| !is_email(v)).map(|_| ErrorKind::Invalid)
+}
+
+fn is_email(value: &str) -> bool {
+    let Some((local, domain)) = value.split_once('@') else {
+        return false;
+    };
+    !local.is_empty()
+        && !local.chars().any(|c| c.is_whitespace() || c == '@')
+        && domain.contains('.')
+        && domain
+            .split('.')
+            .all(|label| !label.is_empty() && !label.chars().any(|c| c.is_whitespace() || c == '@'))
+}
+
+/// `url`: an `http` or `https` URL with a host. A NULL value passes.
+#[must_use]
+pub fn url(value: Option<&str>) -> Option<ErrorKind> {
+    value.filter(|v| !is_url(v)).map(|_| ErrorKind::Invalid)
+}
+
+fn is_url(value: &str) -> bool {
+    let Some(rest) = value
+        .strip_prefix("https://")
+        .or_else(|| value.strip_prefix("http://"))
+    else {
+        return false;
+    };
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let host = authority.rsplit('@').next().unwrap_or("");
+    let host = host.split(':').next().unwrap_or("");
+    !host.is_empty() && !value.chars().any(char::is_whitespace)
+}
+
+/// `uuid`: the canonical 8-4-4-4-12 hexadecimal text. A NULL value passes.
+#[must_use]
+pub fn uuid(value: Option<&str>) -> Option<ErrorKind> {
+    value
+        .filter(|v| ::uuid::Uuid::try_parse(v).is_err() || v.len() != 36)
+        .map(|_| ErrorKind::Invalid)
+}
+
 /// What `inclusion` and `exclusion` take: a list or a range of the value's type.
 pub trait Members<T> {
     /// Whether the value is one of them.

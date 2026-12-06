@@ -135,7 +135,7 @@ reports drift instead.
 | `#[model(key = (resource_id, slot_start))]` | composite primary key, 2–4 fields | the field named `id`, or the `#[key]` field |
 | `#[model(key = none)]` | table without a primary key: implements `Model` and `Writable`, not `Keyed`; a field named `id` is a plain column; `has_many` / `has_one` are refused | |
 | `#[model(view)]` | read-only view: implements `Model`, and `Keyed` only when a field is marked `#[key]` (a view never assumes `id`, as Rails' views); never `Writable`, so `new`, `insert_many`, setters, `change`, `update_all`, `delete_all` and `delete` do not compile | |
-| `#[model(hooks)]` | the application provides `impl Hooks for M` (§6.9) | generated empty impl |
+| `#[model(callbacks)]` | the application provides `impl Callbacks for M` (§6.9) | generated empty impl |
 | `#[model(validate = path::to::fn)]` | model-level validation `fn(&Validator<M>) -> ()` (§6.8) | none |
 | `#[belongs_to(..)]`, `#[has_one(..)]`, `#[has_many(..)]` | relations, §5.1; must follow `#[model]` | |
 
@@ -1578,7 +1578,7 @@ impl<M: Record> Changes<M, OneRow> {
     pub fn is_empty(&self) -> bool;
     pub fn changed<C: Column<Model = M>>(&self, column: C) -> bool;
     pub fn no_touch(self) -> Self;                                  // leave updated_at alone
-    pub fn skip_hooks(self) -> Self;                                // run no `Hooks` function (D68.7)
+    pub fn skip_hooks(self) -> Self;                                // run no `Callbacks` function (D68.7)
     pub fn validate(&self) -> Result<()>;                           // as NewPost::validate (D68.18)
     pub async fn update<E>(self, db: &E) -> Result<M> where E: Executor + Suits<M::Write>;
 }
@@ -1830,10 +1830,10 @@ There is no regex rule: Loco does not put a regex engine in the ORM; `with = pat
 takes any function. `skip_validation()` exists on `NewPost<Ready>` and
 `PostChanges<OneRow>`.
 
-### 6.9 Hooks
+### 6.9 Callbacks
 
 ```rust
-pub trait Hooks: Record {
+pub trait Callbacks: Record {
     fn before_create(new: &mut Draft<'_, Self>) -> Result<()> { Ok(()) }
     fn before_update(changes: &mut Draft<'_, Self>) -> Result<()> { Ok(()) }
     fn before_delete(&self) -> Result<()> { Ok(()) }
@@ -1852,14 +1852,14 @@ impl<M: Model> Draft<'_, M> {
 impl Error { pub const fn aborted<M: Model>(op: Op) -> Error; }   // Error::Aborted { model, operation }, label "aborted"
 ```
 
-- Callback chain (D127): `Hooks::callbacks(chain: &mut Chain<Self>)` registers any number of
+- Callback chain (D127): `Callbacks::callbacks(chain: &mut Chain<Self>)` registers any number of
   callbacks per point (`before|around|after_save|create|update|destroy`, `before_validation`,
   `validate`, `after_validation`, `after_initialize`, `after_find`, `after_touch`,
   `before_commit`, `after_commit`, `after_rollback`; `_on(op)` / `_on(&[Op])` for the ones Rails gives
   `on:`), in Rails' order; `after_commit` / `after_rollback` in reverse registration order
   unless `commit_in_definition_order()`. A callback halts by returning `Err`; an `around_*`
   callback returns the closure that is its after half. The five functions above run first.
-- `#[model(hooks)]` requires `impl Hooks for M` (a missing impl is a compile error)
+- `#[model(callbacks)]` requires `impl Callbacks for M` (a missing impl is a compile error)
   and makes the model's `Write` `MultiStatement`: a hooked model's write runs in a
   transaction, so that an `after_write` error can take the statement back. On a
   `Transaction` or `Savepoint` it joins the caller's; on the pool (`&Db`) it opens its
@@ -2848,7 +2848,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `raise ActiveRecord::Rollback` | `tx.set_rollback_only()` or return `Err` | |
 | `with_lock`, `lock!` | `Post::filter(..).for_update().one(tx)` | |
 | `validates …`, `valid?`, `errors` / — | `#[validate(..)]`, `new.validate()`, `Error::Validation` | |
-| `before_save` … `after_commit` / model events | `Hooks` (5 functions) and `Hooks::callbacks` (the chain, D127) | |
+| `before_save` … `after_commit` / model events | `Callbacks` (5 functions) and `Callbacks::callbacks` (the chain, D127) | |
 | `enum` / casts | `#[db_enum]` | closed Rust enum |
 | `discard`/paranoia gems / `SoftDeletes` | `#[soft_delete]`, `restore`, `force_delete`, `with_deleted`, `only_deleted` | built in |
 | `lock_version` / — | `#[lock_version]`, `Error::Stale` | |

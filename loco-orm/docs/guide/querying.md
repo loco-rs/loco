@@ -2700,8 +2700,8 @@ Mutt::insert_many([Mutt::new().name("Bulk")]).run(&tx).await?;          // kind 
 version is `guide_sti_associations` in `loco-orm/tests/t3_features.rs`.
 ## 62. Callback chains
 
-`#[model(hooks)]` plus `impl Hooks for Note` is where the application joins a write. Besides
-the five single-purpose functions, `Hooks::callbacks` registers any number of callbacks per
+`#[model(callbacks)]` plus `impl Callbacks for Note` is where the application joins a write. Besides
+the five single-purpose functions, `Callbacks::callbacks` registers any number of callbacks per
 point, in Rails' order: `before_validation`, the rules and `validate`, `after_validation`,
 `before_save`, `around_save`, `before_create` / `before_update`, the statement, the after
 halves, `after_create` / `after_update`, `after_save`, and once the transaction commits
@@ -2712,7 +2712,7 @@ returns the closure that is the after half. `Graph::save` is atomic (a savepoint
 transaction), so a child that halts takes the parent back out.
 
 ```rust,ignore
-impl Hooks for Note {
+impl Callbacks for Note {
     fn callbacks(chain: &mut Chain<Self>) {
         chain
             .before_validation(|draft| { audit("validating"); Ok(()) })

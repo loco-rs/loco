@@ -37,7 +37,7 @@ fn special(q: Query<SpecialPostWithDefaultScope>) -> Query<SpecialPostWithDefaul
 }
 
 /// `PostWithDestroyCallback`: `before_destroy { throw :abort if id == 1 }` (`post.rb:357`).
-#[model(table = "posts", hooks)]
+#[model(table = "posts", callbacks)]
 pub struct PostWithDestroyCallback {
     pub id: Id<PostWithDestroyCallback>,
     pub author_id: Option<i64>,
@@ -46,7 +46,7 @@ pub struct PostWithDestroyCallback {
 }
 crate::ser_model!(PostWithDestroyCallback);
 
-impl Hooks for PostWithDestroyCallback {
+impl Callbacks for PostWithDestroyCallback {
     fn before_delete(&self) -> Result<()> {
         if *self.id.get() == 1 {
             return Err(Error::aborted::<Self>(Op::Delete));

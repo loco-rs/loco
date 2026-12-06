@@ -70,7 +70,7 @@ fn register_all<M: Model>(chain: &mut Chain<M>) {
 }
 
 /// `CallbackDeveloper` (`callbacks_test.rb:7`).
-#[model(table = "developers", hooks)]
+#[model(table = "developers", callbacks)]
 pub struct CallbackDeveloper {
     pub id: Id<CallbackDeveloper>,
     pub name: Option<String>,
@@ -85,14 +85,14 @@ pub struct CallbackDeveloper {
 }
 crate::ser_model!(CallbackDeveloper);
 
-impl Hooks for CallbackDeveloper {
+impl Callbacks for CallbackDeveloper {
     fn callbacks(chain: &mut Chain<Self>) {
         register_all(chain);
     }
 }
 
 /// `CallbackDeveloperWithHaltedValidation`: the same, then a `before_validation` that aborts.
-#[model(table = "developers", hooks)]
+#[model(table = "developers", callbacks)]
 pub struct HaltedValidationDeveloper {
     pub id: Id<HaltedValidationDeveloper>,
     pub name: Option<String>,
@@ -107,7 +107,7 @@ pub struct HaltedValidationDeveloper {
 }
 crate::ser_model!(HaltedValidationDeveloper);
 
-impl Hooks for HaltedValidationDeveloper {
+impl Callbacks for HaltedValidationDeveloper {
     fn callbacks(chain: &mut Chain<Self>) {
         register_all(chain);
         chain.before_validation(|_| {
@@ -122,7 +122,7 @@ impl Hooks for HaltedValidationDeveloper {
 }
 
 /// `OnCallbacksDeveloper`: validation callbacks with `on: :create` / `on: :update`.
-#[model(table = "developers", hooks)]
+#[model(table = "developers", callbacks)]
 pub struct OnCallbacksDeveloper {
     pub id: Id<OnCallbacksDeveloper>,
     pub name: Option<String>,
@@ -137,7 +137,7 @@ pub struct OnCallbacksDeveloper {
 }
 crate::ser_model!(OnCallbacksDeveloper);
 
-impl Hooks for OnCallbacksDeveloper {
+impl Callbacks for OnCallbacksDeveloper {
     fn callbacks(chain: &mut Chain<Self>) {
         chain
             .before_validation(|_| {
@@ -169,7 +169,7 @@ impl Hooks for OnCallbacksDeveloper {
 }
 
 /// `ContextualCallbacksDeveloper`: `on: [:create, :update]` naming the context it ran in.
-#[model(table = "developers", hooks)]
+#[model(table = "developers", callbacks)]
 pub struct ContextualDeveloper {
     pub id: Id<ContextualDeveloper>,
     pub name: Option<String>,
@@ -184,7 +184,7 @@ pub struct ContextualDeveloper {
 }
 crate::ser_model!(ContextualDeveloper);
 
-impl Hooks for ContextualDeveloper {
+impl Callbacks for ContextualDeveloper {
     fn callbacks(chain: &mut Chain<Self>) {
         chain.before_validation(|_| {
             log("before_validation");
@@ -221,7 +221,7 @@ fn parent_callbacks<M: Model>(chain: &mut Chain<M>) {
 }
 
 /// `ParentDeveloper`: `before_validation { |record| record.after_save_called = true }`.
-#[model(table = "developers", hooks)]
+#[model(table = "developers", callbacks)]
 pub struct ParentDeveloper {
     pub id: Id<ParentDeveloper>,
     pub name: Option<String>,
@@ -230,14 +230,14 @@ pub struct ParentDeveloper {
 }
 crate::ser_model!(ParentDeveloper);
 
-impl Hooks for ParentDeveloper {
+impl Callbacks for ParentDeveloper {
     fn callbacks(chain: &mut Chain<Self>) {
         parent_callbacks(chain);
     }
 }
 
 /// `ChildDeveloper < ParentDeveloper`: the same callbacks, inherited.
-#[model(table = "developers", hooks)]
+#[model(table = "developers", callbacks)]
 pub struct ChildDeveloper {
     pub id: Id<ChildDeveloper>,
     pub name: Option<String>,
@@ -246,7 +246,7 @@ pub struct ChildDeveloper {
 }
 crate::ser_model!(ChildDeveloper);
 
-impl Hooks for ChildDeveloper {
+impl Callbacks for ChildDeveloper {
     fn callbacks(chain: &mut Chain<Self>) {
         parent_callbacks(chain);
     }
@@ -287,7 +287,7 @@ fn order_callbacks<M: Model>(chain: &mut Chain<M>, in_order: bool) {
 
 macro_rules! ordered_topic {
     ($name:ident, $in_order:literal) => {
-        #[model(table = "topics", hooks)]
+        #[model(table = "topics", callbacks)]
         pub struct $name {
             pub id: Id<$name>,
             #[column(max_len = 250)]
@@ -297,7 +297,7 @@ macro_rules! ordered_topic {
         }
         crate::ser_model!($name);
 
-        impl Hooks for $name {
+        impl Callbacks for $name {
             fn callbacks(chain: &mut Chain<Self>) {
                 order_callbacks(chain, $in_order);
             }
@@ -312,7 +312,7 @@ ordered_topic!(ReversedTopic, false);
 pub static OWNER_COMMITTED: AtomicBool = AtomicBool::new(false);
 
 /// `Owner` with an `after_commit` callback.
-#[model(table = "owners", hooks)]
+#[model(table = "owners", callbacks)]
 pub struct TouchedOwner {
     #[key]
     pub owner_id: Id<TouchedOwner>,
@@ -322,7 +322,7 @@ pub struct TouchedOwner {
 }
 crate::ser_model!(TouchedOwner);
 
-impl Hooks for TouchedOwner {
+impl Callbacks for TouchedOwner {
     fn callbacks(chain: &mut Chain<Self>) {
         chain.after_commit(|_, _| OWNER_COMMITTED.store(true, Ordering::SeqCst));
     }
@@ -345,7 +345,7 @@ crate::ser_model!(TouchingPet);
 
 /// `topics` with `updated_at` managed, so `touch` writes, and the commit callbacks of
 /// `add_transaction_execution_blocks` registered by action.
-#[model(table = "topics", hooks)]
+#[model(table = "topics", callbacks)]
 pub struct TouchedTopic {
     pub id: Id<TouchedTopic>,
     #[column(max_len = 250)]
@@ -355,7 +355,7 @@ pub struct TouchedTopic {
 }
 crate::ser_model!(TouchedTopic);
 
-impl Hooks for TouchedTopic {
+impl Callbacks for TouchedTopic {
     fn callbacks(chain: &mut Chain<Self>) {
         chain.after_commit_on(&[Op::Create], |_, _| log("commit_on_create"));
         chain.after_commit_on(&[Op::Update], |_, _| log("commit_on_update"));
@@ -371,7 +371,7 @@ impl Hooks for TouchedTopic {
 pub const CANCEL: &str = "cancel";
 
 /// `Pirate`: `has_one :ship` and `has_many :birds` (autosave), `before_save` cancelled by a flag.
-#[model(table = "pirates", hooks)]
+#[model(table = "pirates", callbacks)]
 #[has_one(ship: CancelShip, foreign_key = pirate_id, autosave)]
 #[has_many(birds: CancelBird, foreign_key = pirate_id, autosave)]
 pub struct CancelPirate {
@@ -381,7 +381,7 @@ pub struct CancelPirate {
 }
 crate::ser_model!(CancelPirate);
 
-impl Hooks for CancelPirate {
+impl Callbacks for CancelPirate {
     fn callbacks(chain: &mut Chain<Self>) {
         chain.before_save(|draft| {
             if draft.get(Self::catchphrase).as_deref() == Some(CANCEL) {
@@ -393,7 +393,7 @@ impl Hooks for CancelPirate {
 }
 
 /// `Ship`: `belongs_to :pirate` (autosave).
-#[model(table = "ships", hooks)]
+#[model(table = "ships", callbacks)]
 #[belongs_to(pirate: CancelPirate, foreign_key = pirate_id, autosave)]
 pub struct CancelShip {
     pub id: Id<CancelShip>,
@@ -403,7 +403,7 @@ pub struct CancelShip {
 }
 crate::ser_model!(CancelShip);
 
-impl Hooks for CancelShip {
+impl Callbacks for CancelShip {
     fn callbacks(chain: &mut Chain<Self>) {
         chain.before_save(|draft| {
             if draft.get(Self::name).as_deref() == Some(CANCEL) {
@@ -415,7 +415,7 @@ impl Hooks for CancelShip {
 }
 
 /// `Bird`: `belongs_to :pirate`.
-#[model(table = "birds", hooks)]
+#[model(table = "birds", callbacks)]
 pub struct CancelBird {
     pub id: Id<CancelBird>,
     #[validate(presence)]
@@ -424,7 +424,7 @@ pub struct CancelBird {
 }
 crate::ser_model!(CancelBird);
 
-impl Hooks for CancelBird {
+impl Callbacks for CancelBird {
     fn callbacks(chain: &mut Chain<Self>) {
         chain.before_save(|draft| {
             if draft.get(Self::name).as_deref() == Some(CANCEL) {
@@ -466,7 +466,7 @@ pub struct Eye {
 crate::ser_model!(Eye);
 
 /// `Iris`: `belongs_to :eye` (autosave), with a counter for every callback.
-#[model(table = "iris", hooks)]
+#[model(table = "iris", callbacks)]
 #[belongs_to(eye: Eye, foreign_key = eye_id, autosave)]
 pub struct Iris {
     pub id: Id<Iris>,
@@ -475,7 +475,7 @@ pub struct Iris {
 }
 crate::ser_model!(Iris);
 
-impl Hooks for Iris {
+impl Callbacks for Iris {
     fn callbacks(chain: &mut Chain<Self>) {
         chain
             .before_validation(|_| {
@@ -517,7 +517,7 @@ pub struct CountedPost {
 }
 crate::ser_model!(CountedPost);
 
-#[model(table = "comments", hooks)]
+#[model(table = "comments", callbacks)]
 pub struct CountedComment {
     pub id: Id<CountedComment>,
     pub post_id: Id<CountedPost>,
@@ -525,7 +525,7 @@ pub struct CountedComment {
 }
 crate::ser_model!(CountedComment);
 
-impl Hooks for CountedComment {
+impl Callbacks for CountedComment {
     async fn after_write<E: Executor>(&self, _op: Op, db: &E) -> Result<()> {
         // `after_save { self.post_comments_count = post.comments.count }`
         let count = CountedComment::filter(CountedComment::post_id.eq(self.post_id))
@@ -546,14 +546,14 @@ pub struct DestroyableAuthor {
 crate::ser_model!(DestroyableAuthor);
 
 /// `UndestroyableBook`: `before_destroy :dont` (`throw :abort`).
-#[model(table = "books", hooks)]
+#[model(table = "books", callbacks)]
 pub struct UndestroyableBook {
     pub id: Id<UndestroyableBook, i32>,
     pub author_id: Option<Id<DestroyableAuthor>>,
 }
 crate::ser_model!(UndestroyableBook);
 
-impl Hooks for UndestroyableBook {
+impl Callbacks for UndestroyableBook {
     fn callbacks(chain: &mut Chain<Self>) {
         chain.before_destroy(|_| Err(Error::aborted::<Self>(Op::Delete)));
     }
@@ -561,7 +561,7 @@ impl Hooks for UndestroyableBook {
 
 /// `people` with `around_create :check_around`: after the yield the row is the stored one
 /// (`changed?` is false, `id_in_database` is set).
-#[model(table = "people", hooks)]
+#[model(table = "people", callbacks)]
 pub struct AroundPerson {
     pub id: Id<AroundPerson>,
     pub first_name: String,
@@ -574,7 +574,7 @@ pub struct AroundPerson {
 }
 crate::ser_model!(AroundPerson);
 
-impl Hooks for AroundPerson {
+impl Callbacks for AroundPerson {
     fn callbacks(chain: &mut Chain<Self>) {
         chain.around_create(|_| {
             Ok(Box::new(|stored: &AroundPerson| {

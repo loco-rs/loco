@@ -1,7 +1,7 @@
 //! Callback chains (SPEC §6.9, D127): several callbacks per point, in Rails' order.
 //!
-//! A model that declares `#[model(hooks)]` may also register a chain from
-//! [`Hooks::callbacks`](crate::model::Hooks::callbacks). Every point takes any number of
+//! A model that declares `#[model(callbacks)]` may also register a chain from
+//! [`Callbacks::callbacks`](crate::model::Callbacks::callbacks). Every point takes any number of
 //! callbacks; they run in the order they were registered, except `after_commit` /
 //! `after_rollback`, which run in reverse (Rails' default; [`Chain::commit_in_definition_order`]
 //! turns that off). A callback halts the write by returning `Err` (`Error::aborted` is
@@ -42,7 +42,7 @@ pub type AroundDestroy<M> = Box<dyn Fn(&M) -> Result<Finish<M>> + Send + Sync>;
 /// An `after_commit` / `after_rollback` callback.
 pub type Settled<M> = Box<dyn Fn(&M, Op) + Send + Sync>;
 
-/// The callbacks of one model, built once by [`Hooks::callbacks`](crate::model::Hooks::callbacks).
+/// The callbacks of one model, built once by [`Callbacks::callbacks`](crate::model::Callbacks::callbacks).
 pub struct Chain<M: Model> {
     after_initialize: Vec<Initialized<M>>,
     after_find: Vec<Fetched<M>>,
@@ -463,5 +463,18 @@ impl<M: Model> Chain<M> {
         } else {
             list.iter().rev().for_each(run);
         }
+    }
+}
+
+impl<M: Model, T> super::Changes<M, T> {
+    /// Set the column to a bound value (`set_some`): the PATCH setter's single write
+    /// path. A later call for the same column replaces the earlier one.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn __set_bind<C: crate::model::Column<Model = M>>(mut self, bind: crate::types::Bind) -> Self {
+        self.sets.retain(|(name, _)| *name != C::NAME);
+        self.sets
+            .push((C::NAME, crate::ast::Node::Bind(bind)));
+        self
     }
 }
