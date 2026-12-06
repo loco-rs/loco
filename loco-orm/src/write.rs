@@ -1621,7 +1621,11 @@ impl<M: Writable> Changes<M, ManyRows> {
         db.__report(&query.reports)?;
         let never = query.filter.as_ref().and_then(Node::truth) == Some(false);
         let filter = bulk_filter::<M>(*query, "update_all", db.dialect())?;
-        if (sets.is_empty() && !touch_only) || never {
+        if sets.is_empty() && !touch_only {
+            // Rails: `update_all({})` is `ArgumentError`, whatever the relation holds.
+            return Err(Error::Configuration("Empty list of attributes to change".to_owned()));
+        }
+        if never {
             return Ok(0);
         }
         if !no_touch {

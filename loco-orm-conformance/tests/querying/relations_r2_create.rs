@@ -1,0 +1,129 @@
+//! `relations_test.rb`: `first_or_create`, `first_or_create!` (unit R2, D171).
+//!
+//! `first_or_create` is `Query::first_or_create`, which returns the row and whether it was
+//! created. Rails' `first_or_create` hands back an unsaved record when the validation fails and
+//! `first_or_create!` raises; a typed `create` is the error in both, so `persisted?` is
+//! `is_ok()`. `assert_kind_of` has no counterpart (the type says it). A block that sets
+//! attributes is the `new` argument; `enable_count` / `total_count` (an `after_create` counter
+//! on `Bird`) is not part of the typed model, so the block rows are ported without it.
+
+use loco_orm_conformance::ar::assoc::y1::YBird;
+use loco_orm_conformance::prelude::*;
+
+const FIXTURES: &[&str] = &["authors", "author_addresses", "topics", "posts", "comments"];
+
+fn green() -> Query<YBird> {
+    YBird::query().filter(YBird::color.eq("green"))
+}
+
+#[tokio::test]
+async fn relations__test_first_or_create() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let parrot = green().first_or_create(YBird::new().name("parrot"), &tx).await;
+    check("L1389", &parrot.is_ok());
+    let (parrot, _) = parrot.unwrap();
+    check("L1390", &parrot.name);
+    check("L1391", &parrot.color);
+    let same = green().first_or_create(YBird::new().name("parakeet"), &tx).await;
+    check("L1395", &same.is_ok());
+    check("L1396", &same.map(|(b, _)| b).ok());
+    let canary = YBird::query()
+        .filter(YBird::color.is_distinct_from("green"))
+        .first_or_create(YBird::new().name("canary"), &tx)
+        .await
+        .unwrap()
+        .0;
+    check("L1399", &canary.name);
+    check("L1400", &canary.color);
+}
+
+#[tokio::test]
+async fn relations__test_first_or_create_with_no_parameters() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // The name is required, so nothing is stored: not `persisted?`.
+    let parrot = green().first_or_create(YBird::new(), &tx).await;
+    check("L1406", &parrot.is_err());
+    check("L1407", &green().scope_for_create().get(YBird::color));
+}
+
+#[tokio::test]
+async fn relations__test_first_or_create_with_array() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `first_or_create([{..}, {..}])` creates both when none match; the next call finds the first.
+    let mut made = Vec::new();
+    for name in ["parrot", "parakeet"] {
+        made.push(green().create(YBird::new().name(name), &tx).await);
+    }
+    for r in &made {
+        check("L1430", &r.is_ok());
+    }
+    let same = green().first_or_create(YBird::new().name("hummingbird"), &tx).await;
+    check("L1434", &same.map(|(b, _)| b).ok());
+}
+
+#[tokio::test]
+async fn relations__test_first_or_create_bang_with_valid_options() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let parrot = green().first_or_create(YBird::new().name("parrot"), &tx).await;
+    check("L1440", &parrot.is_ok());
+    let (parrot, _) = parrot.unwrap();
+    check("L1441", &parrot.name);
+    check("L1442", &parrot.color);
+    let same = green().first_or_create(YBird::new().name("parakeet"), &tx).await;
+    check("L1446", &same.is_ok());
+    check("L1447", &same.map(|(b, _)| b).ok());
+}
+
+#[tokio::test]
+async fn relations__test_first_or_create_bang_with_invalid_options() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let r = green().first_or_create(YBird::new().pirate_id(1), &tx).await;
+    check_err("L1451", &r);
+}
+
+#[tokio::test]
+async fn relations__test_first_or_create_bang_with_no_parameters() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let r = green().first_or_create(YBird::new(), &tx).await;
+    check_err("L1455", &r);
+}
+
+#[tokio::test]
+async fn relations__test_first_or_create_bang_with_invalid_block() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let r = green().first_or_create(YBird::new().pirate_id(1), &tx).await;
+    check_err("L1476", &r);
+}
+
+#[tokio::test]
+async fn relations__test_first_or_create_bang_with_valid_array() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut made = Vec::new();
+    for name in ["parrot", "parakeet"] {
+        made.push(green().create(YBird::new().name(name), &tx).await);
+    }
+    for r in &made {
+        check("L1484", &r.is_ok());
+    }
+    let same = green().first_or_create(YBird::new().name("hummingbird"), &tx).await;
+    check("L1488", &same.map(|(b, _)| b).ok());
+}
+
+#[tokio::test]
+async fn relations__test_first_or_create_bang_with_invalid_array() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // The second element has no name.
+    let first = green().create(YBird::new().name("parrot"), &tx).await;
+    let second = green().create(YBird::new().pirate_id(1), &tx).await;
+    let _ = first;
+    check_err("L1492", &second);
+}
