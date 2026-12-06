@@ -1,0 +1,147 @@
+//! Unit H4 (D176): the has_many remainder models (`has_many_associations_test.rb`): the
+//! `Author` / `Post` / `Person` family with the associations the rows read (`thinking_posts`,
+//! `readers_with_person`, `references`) and `Reference`. Each is a whole row so a record can be
+//! compared with Rails' (`AsRails`).
+#![allow(missing_docs)]
+
+use loco_orm::prelude::*;
+
+/// `HAuthor` (`author.rb`): `posts`, `comments through posts`, `categorizations`,
+/// `categories through categorizations`, `author_favorites`.
+#[model(table = "authors")]
+#[has_many(posts: HPost, foreign_key = author_id)]
+#[has_many(thinking_posts: HPost, foreign_key = author_id, dependent = delete_all, scope = |q| q.filter(HPost::title.eq("So I was thinking")))]
+#[has_many(comments: HComment, through = posts, source = comments)]
+pub struct HAuthor {
+    pub id: Id<HAuthor>,
+    pub name: String,
+    pub author_address_id: Option<i64>,
+    pub author_address_extra_id: Option<i64>,
+    pub organization_id: Option<String>,
+    pub owned_essay_id: Option<String>,
+    pub published_author_id: Option<i32>,
+}
+crate::ser_model!(HAuthor);
+
+/// `HPost` (`post.rb`): `belongs_to :author`, `has_many :comments`, `:categorizations`,
+/// `:readers`, `:people through readers`, `:taggings, as: :taggable`, `:tags through taggings`.
+#[model(table = "posts")]
+#[belongs_to(author: HAuthor)]
+#[has_many(comments: HComment, foreign_key = post_id)]
+#[has_many(readers: HReader, foreign_key = post_id)]
+#[has_many(people: HPerson, through = readers, source = person)]
+pub struct HPost {
+    pub id: Id<HPost>,
+    pub author_id: Option<Id<HAuthor>>,
+    pub title: String,
+    pub body: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    #[column(default)]
+    pub legacy_comments_count: Option<i32>,
+    #[column(default)]
+    pub taggings_with_delete_all_count: Option<i32>,
+    #[column(default)]
+    pub taggings_with_destroy_count: Option<i32>,
+    #[column(default)]
+    pub tags_count: Option<i32>,
+    #[column(default)]
+    pub indestructible_tags_count: Option<i32>,
+    #[column(default)]
+    pub tags_with_destroy_count: Option<i32>,
+    #[column(default)]
+    pub tags_with_nullify_count: Option<i32>,
+    pub deleted_at: Option<NaiveDateTime>,
+}
+crate::ser_model!(HPost);
+
+/// `HComment` (`comment.rb`): `belongs_to :post`.
+#[model(table = "comments")]
+#[belongs_to(post: HPost)]
+pub struct HComment {
+    pub id: Id<HComment>,
+    pub post_id: Id<HPost>,
+    pub body: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    #[column(default)]
+    pub label: Option<i32>,
+    #[column(default)]
+    pub tags_count: Option<i32>,
+    #[column(default)]
+    pub children_count: Option<i32>,
+    pub parent_id: Option<i32>,
+    pub author_type: Option<String>,
+    pub author_id: Option<i64>,
+    pub resource_id: Option<String>,
+    pub resource_type: Option<String>,
+    pub origin_id: Option<i32>,
+    pub origin_type: Option<String>,
+    pub developer_id: Option<i32>,
+    #[timestamp(none)]
+    pub updated_at: Option<NaiveDateTime>,
+    pub deleted_at: Option<NaiveDateTime>,
+    pub comments: Option<i32>,
+    pub company: Option<i32>,
+}
+crate::ser_model!(HComment);
+
+/// `HPerson` (`person.rb`): `readers`, `posts through readers`.
+#[model(table = "people")]
+#[has_many(readers: HReader, foreign_key = person_id)]
+#[has_many(posts: HPost, through = readers, source = post)]
+#[has_many(references: HReference, foreign_key = person_id)]
+pub struct HPerson {
+    pub id: Id<HPerson>,
+    pub first_name: String,
+    pub primary_contact_id: Option<i64>,
+    #[column(max_len = 1)]
+    pub gender: Option<String>,
+    pub number1_fan_id: Option<i64>,
+    #[column(default)]
+    pub lock_version: i32,
+    pub comments: Option<String>,
+    #[column(default)]
+    pub followers_count: Option<i32>,
+    #[column(default)]
+    pub friends_too_count: Option<i32>,
+    pub best_friend_id: Option<i64>,
+    pub best_friend_of_id: Option<i64>,
+    #[column(default)]
+    pub insures: i32,
+    pub born_at: Option<NaiveDateTime>,
+    #[column(default)]
+    pub cars_count: Option<i32>,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+crate::ser_model!(HPerson);
+
+/// `HReader` (`reader.rb`): `belongs_to :post`, `belongs_to :person`.
+#[model(table = "readers")]
+#[belongs_to(post: HPost)]
+#[belongs_to(person: HPerson)]
+pub struct HReader {
+    pub id: Id<HReader>,
+    pub post_id: Id<HPost>,
+    pub person_id: Id<HPerson>,
+    #[column(default)]
+    pub skimmer: Option<bool>,
+    pub first_post_id: Option<i32>,
+}
+crate::ser_model!(HReader);
+
+/// `Reference` (`reference.rb`): `belongs_to :person`.
+#[model(table = "references")]
+#[belongs_to(person: HPerson)]
+pub struct HReference {
+    pub id: Id<HReference>,
+    pub person_id: Option<Id<HPerson>>,
+    pub job_id: Option<i64>,
+    pub favorite: Option<bool>,
+    #[column(default)]
+    pub lock_version: Option<i32>,
+}
+crate::ser_model!(HReference);

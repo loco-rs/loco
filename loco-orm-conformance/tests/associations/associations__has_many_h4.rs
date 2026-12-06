@@ -4,7 +4,9 @@
 //! the collection's destroy deletes the row through its own delete whatever `dependent` says.
 //! A loaded target is the explicit `Collection` value (`load`, `reload`, `size`).
 use loco_orm_conformance::ar::assoc::c1::*;
+use loco_orm_conformance::ar::assoc::h4::*;
 use loco_orm_conformance::ar::assoc::AsRails;
+use crate::common::relation;
 use loco_orm_conformance::ar::assoc::f1::{Author, Categorization, Category, Post};
 use loco_orm_conformance::prelude::*;
 
@@ -165,4 +167,210 @@ async fn associations__has_many_associations__test_destroy_all_on_desynced_count
         .unwrap();
     check("L1886", &rows.count(&tx).await.unwrap());
     let _ = Categorization::query();
+}
+
+/// `Person.create!(first_name: ..)` with a `Reference` in `references`.
+async fn person_with_reference(name: &str, db: &Transaction<'_>) -> HPerson {
+    let person = HPerson::new().first_name(name).create(db).await.unwrap();
+    person
+        .assoc(HPerson::references)
+        .create(HReference::new(), db)
+        .await
+        .unwrap();
+    person
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_update_all_respects_association_scope() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let person = person_with_reference("Naruto", &tx).await;
+    let updated = person
+        .related(HPerson::references)
+        .change()
+        .favorite(true)
+        .update_all(&tx)
+        .await
+        .unwrap();
+    check("L626", &updated);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_exists_respects_association_scope() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let person = person_with_reference("Sasuke", &tx).await;
+    check(
+        "L634",
+        &person.related(HPerson::references).exists(&tx).await.unwrap(),
+    );
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_create_resets_cached_counters() {
+    // Rails loaded only `posts` here: the first person created gets id 1.
+    let cx = Cx::new(&["posts"]).await;
+    let tx = cx.tx().await;
+    HReader::query().all_rows().delete_all(&tx).await.unwrap();
+    let person = HPerson::new().first_name("tenderlove").create(&tx).await.unwrap();
+    let post = HPost::query().first(&tx).await.unwrap().unwrap();
+    let readers = person.related(HPerson::readers);
+    let none = readers.clone().all(&tx).await.unwrap();
+    check("L610", &relation("Reader", &Ok(none)));
+    check(
+        "L611",
+        &readers
+            .clone()
+            .filter(HReader::post_id.eq(post.id))
+            .first(&tx)
+            .await
+            .unwrap()
+            .as_ref()
+            .map(AsRails),
+    );
+    person
+        .assoc(HPerson::readers)
+        .create(HReader::new().post_id(post.id), &tx)
+        .await
+        .unwrap();
+    check("L615", &readers.clone().count(&tx).await.unwrap());
+    let all = readers.clone().all(&tx).await.unwrap();
+    check("L616", &all.len());
+    let first = readers.first(&tx).await.unwrap().unwrap();
+    check(
+        "L617",
+        &first.related(HReader::post).one(&tx).await.map(|p| p.ser()).unwrap(),
+    );
+    check(
+        "L618",
+        &first.related(HReader::person).one(&tx).await.map(|p| p.ser()).unwrap(),
+    );
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_taking() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let other = HPost::find(10, &tx).await.unwrap();
+    other.delete(&tx).await.unwrap();
+    let bob = HAuthor::find(3, &tx).await.unwrap();
+    let take = || bob.related(HAuthor::posts).take(&tx);
+    check("L685", &take().await.unwrap().as_ref());
+    check(
+        "L686",
+        &bob.related(HAuthor::posts).take(&tx).await.unwrap().as_ref(),
+    );
+    // `authors(:bob).posts.to_a` loads the target; `take` then reads it back
+    let loaded = bob.related(HAuthor::posts).load(&tx).await.unwrap();
+    check("L688", &loaded.records().first().cloned());
+    check("L689", &loaded.records().first().cloned());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_get_ids_for_through() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mary = HAuthor::find(2, &tx).await.unwrap();
+    check(
+        "L2225",
+        &mary.assoc(HAuthor::comments).ids(&tx).await.unwrap(),
+    );
+}
+
+/// `Firm.create! name: "omg"`: a firm with no clients.
+async fn omg_firm(db: &Transaction<'_>) -> CFirm {
+    CFirm::new().type_("Firm").name("omg").create(db).await.unwrap()
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_first_or_create_adds_the_record_to_the_association() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = omg_firm(&tx).await;
+    let count = client_count(&tx).await;
+    let (client, created) = firm
+        .related(CFirm::dependent_clients_of_firm)
+        .filter(CClient::name.eq("lol"))
+        .first_or_create(CClient::new().type_("Client"), &tx)
+        .await
+        .unwrap();
+    // the block ran before the insert: `assert_equal 5, Client.count`
+    check("L2754", &count);
+    assert!(created);
+    check("L2756", &client.name);
+    check("L2757", &relation("Client", &Ok(vec![AsRails(&client)])));
+    let reloaded = firm.related(CFirm::dependent_clients_of_firm).all(&tx).await.unwrap();
+    check("L2758", &relation("Client", &Ok(reloaded.iter().map(AsRails).collect::<Vec<_>>())));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_first_or_create_adds_the_record_to_the_association_2() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = omg_firm(&tx).await;
+    let count = client_count(&tx).await;
+    let (client, created) = firm
+        .related(CFirm::dependent_clients_of_firm)
+        .filter(CClient::name.eq("lol"))
+        .first_or_create(CClient::new().type_("Client"), &tx)
+        .await
+        .unwrap();
+    check("L2765", &count);
+    assert!(created);
+    check("L2767", &client.name);
+    check("L2768", &relation("Client", &Ok(vec![AsRails(&client)])));
+    let reloaded = firm.related(CFirm::dependent_clients_of_firm).all(&tx).await.unwrap();
+    check("L2769", &relation("Client", &Ok(reloaded.iter().map(AsRails).collect::<Vec<_>>())));
+}
+
+/// `author.thinking_posts` is `posts` with `where(title: "So I was thinking")`
+/// (`dependent: :delete_all`): its `delete_all` is one `DELETE` over the scope, loaded or not.
+fn thinking_posts(david: &HAuthor) -> Query<HPost> {
+    david
+        .related(HAuthor::posts)
+        .filter(HPost::title.eq("So I was thinking"))
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_delete_all_on_association_is_the_same_as_not_loaded() {
+    let cx = Cx::new(&["authors"]).await;
+    let tx = cx.tx().await;
+    let david = HAuthor::find(1, &tx).await.unwrap();
+    thinking_posts(&david).create(HPost::new().body("test"), &tx).await.unwrap();
+    let (first, expected) = capture(thinking_posts(&david).delete_all(&tx)).await;
+    first.unwrap();
+    thinking_posts(&david).create(HPost::new().body("test"), &tx).await.unwrap();
+    let loaded = thinking_posts(&david).load(&tx).await.unwrap();
+    assert_eq!(loaded.size(), 1);
+    let (second, loaded_sql) = capture(thinking_posts(&david).delete_all(&tx)).await;
+    second.unwrap();
+    assert_eq!(expected, loaded_sql);
+    check("L332", &loaded_sql.statements);
+}
+
+/// A nil `dependent` nullifies: `author.posts.delete_all` is one `UPDATE .. SET author_id = NULL`.
+#[tokio::test]
+async fn associations__has_many_associations__test_delete_all_on_association_with_nil_dependency_is_the_same_as_not_loaded() {
+    let cx = Cx::new(&["authors"]).await;
+    let tx = cx.tx().await;
+    let david = HAuthor::find(1, &tx).await.unwrap();
+    let nullify = || david.related(HAuthor::posts).change().author_id(None).update_all(&tx);
+    david
+        .related(HAuthor::posts)
+        .create(HPost::new().title("test").body("body"), &tx)
+        .await
+        .unwrap();
+    let (first, expected) = capture(nullify()).await;
+    first.unwrap();
+    david
+        .related(HAuthor::posts)
+        .create(HPost::new().title("test").body("body"), &tx)
+        .await
+        .unwrap();
+    let loaded = david.related(HAuthor::posts).load(&tx).await.unwrap();
+    assert_eq!(loaded.size(), 1);
+    let (second, loaded_sql) = capture(nullify()).await;
+    second.unwrap();
+    assert_eq!(expected, loaded_sql);
+    check("L345", &loaded_sql.statements);
 }

@@ -413,6 +413,7 @@ pub mod assoc {
     pub mod q5b;
     /// Unit H3: the annotated-association and string-keyed has_many models (`src/ar/assoc/h3.rs`).
     pub mod h3;
+    pub mod h4;
 
     /// `Company` with the associations of `Firm` / `DependentFirm` (`company.rb`).
     ///
