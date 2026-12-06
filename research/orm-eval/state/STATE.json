@@ -239,7 +239,7 @@
     "D2": {
       "session": "session_01GMTETfceW6NDvhw5drVG9B",
       "branch": "claude/orm-unit-d2",
-      "status": "working (D163, guide 69)"
+      "status": "merged (unit verify green: sqlite 1835/3591, pg 1880/3631)"
     },
     "SW3": {
       "session": "session_01GMTETgGEhcegaTyNNHJMdJ",
@@ -249,12 +249,12 @@
     "SW5": {
       "session": "session_01GMTETiYw6gxzFEJGe99rAC",
       "branch": "claude/orm-unit-sw5",
-      "status": "working (from cf02cc2)"
+      "status": "done 9af344f; Opus review running"
     },
     "B7-V": {
       "session": "session_01GMTETfXjpctV8Cwftg86T5",
       "branch": "claude/orm-unit-b7v",
-      "status": "working (from cf02cc2)"
+      "status": "done; Opus review running"
     },
     "Forge": {
       "status": "done: no speed-up (forge-trial.md); not adopted"
