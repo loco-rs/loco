@@ -339,7 +339,7 @@ async fn associations__eager__test_preloading_too_many_ids() {
 #[tokio::test]
 async fn associations__eager__test_eager_loading_too_many_ids() {
     // Rails L46: eager-load-join
-    if gap("eager-load-join") {
+    if gap("eager-load-self-join") {
         return;
     }
 }
@@ -1034,10 +1034,13 @@ async fn associations__eager__test_eager_with_has_many_and_limit_and_scoped_cond
 
 #[tokio::test]
 async fn associations__eager__test_eager_with_has_one_dependent_does_not_destroy_dependent() {
-    // Rails L850: assoc-account-wide-column
-    if gap("assoc-account-wide-column") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let first_firm = Company::query().order_by(Company::id).first(&tx).await.unwrap().unwrap();
+    check("L851", &first_firm.related(Company::account).first(&tx).await.unwrap().as_ref().map(e4::WideAccount));
+    let f = Company::query().eager_load(Company::account).filter(Company::name.eq("37signals")).first(&tx).await.unwrap().unwrap();
+    check("L854", &f.account().map(e4::WideAccount));
+    check("L855", &f.account().map(e4::WideAccount));
 }
 
 #[tokio::test]
@@ -1217,7 +1220,7 @@ async fn associations__eager__test_conditions_on_join_table_with_include_and_lim
 #[tokio::test]
 async fn associations__eager__test_order_on_join_table_with_include_and_limit() {
     // Rails L1179: eager-load-join
-    if gap("eager-load-join") {
+    if gap("eager-load-order-limit") {
         return;
     }
 }
@@ -1238,7 +1241,7 @@ async fn associations__eager__test_eager_loading_with_order_on_joined_table_prel
 #[tokio::test]
 async fn associations__eager__test_eager_loading_with_conditions_on_joined_table_preloads() {
     // Rails L1191: eager-load-join
-    if gap("eager-load-join") {
+    if gap("through-alias") {
         return;
     }
 }
@@ -1439,7 +1442,7 @@ async fn associations__eager__test_preloading_polymorphic_with_custom_foreign_ty
 #[tokio::test]
 async fn associations__eager__test_eager_load_multiple_associations_with_references() {
     // Rails L1382: eager-load-join
-    if gap("eager-load-join") {
+    if gap("eager-load-nested") {
         return;
     }
 }

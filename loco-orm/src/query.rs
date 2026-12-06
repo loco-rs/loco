@@ -627,11 +627,7 @@ impl<M: Model, S, L> Query<M, S, L> {
 
     /// `all` for a query with `eager_load`s: one statement whose rows carry the parent and
     /// the joined targets; a parent that appears on several rows is one record.
-    async fn all_joined<E: Executor>(
-        mut self,
-        extra: Vec<Node>,
-        db: &E,
-    ) -> Result<Vec<L::Output>>
+    async fn all_joined<E: Executor>(mut self, extra: Vec<Node>, db: &E) -> Result<Vec<L::Output>>
     where
         L: LoadSet<M>,
     {

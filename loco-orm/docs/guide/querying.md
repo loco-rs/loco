@@ -3383,3 +3383,30 @@ loaded.reset();                                // loaded.is_loaded() == false
 `update_all` with no `set` is `Error::Configuration("Empty list of attributes to change")`, as
 Rails' `ArgumentError`, whatever the relation holds. `tests/r2_features.rs` runs this page on SQLite
 and Postgres (`guide_relation_state`).
+
+## 78. `eager_load`: one JOINed statement (E4, D174)
+
+`with(rel)` loads a relation with one extra statement. `eager_load(rel)` is Rails' `eager_load`:
+the target is `LEFT JOIN`ed into the parent statement and read from the same rows, so the result
+carries the accessor with no further statement. The target's columns are in scope (nullable), so a
+condition or an order on them reads the same statement. A parent the join repeats is one record,
+and a parent with no match has an empty (or absent) relation.
+
+```rust,ignore
+let shops = Shop::query()
+    .eager_load(Shop::items)                 // LEFT JOIN items, one statement
+    .filter(Item::name.eq("Tea"))            // a condition on the joined table
+    .order_by(Shop::id)
+    .all(db)
+    .await?;
+let tea_shops: Vec<usize> = shops.iter().map(|s| s.items().len()).collect();
+
+// `first` (or `limit`/`offset`) over a `has_many` windows the shops, not the joined rows:
+// the shops' keys are picked in a `GROUP BY` subquery first.
+let first = Shop::query().eager_load(Shop::items).first(db).await?;
+```
+
+Limits: `eager_load` does not nest (`.with(..)` on the loaded rows is a preload), a table joined
+to itself needs an alias (`eager_load` has none), and an order on a joined column under a
+`limit` over a `has_many` is refused by Postgres (use `with`). `tests/e4_features.rs` runs this page
+on SQLite and Postgres (`guide_eager_load_page`), with the statement as sent snapshotted.

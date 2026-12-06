@@ -142,3 +142,19 @@ pub struct ReaderPerson {
     pub first_name: String,
 }
 crate::ser_model!(ReaderPerson);
+
+/// An `Account` as Rails reads it: the table also has the one column named `"a" * max_identifier_length`
+/// (64 on SQLite, 63 on PostgreSQL) that `Account` does not list, always NULL.
+pub struct WideAccount<'a>(pub &'a super::Account);
+
+impl crate::ser::Ser for WideAccount<'_> {
+    fn ser(&self) -> serde_json::Value {
+        let mut v = crate::ser::Ser::ser(self.0);
+        let width = match crate::oracle::Dialect::current() {
+            crate::oracle::Dialect::Sqlite => 64,
+            crate::oracle::Dialect::Postgres => 63,
+        };
+        v["attributes"][&"a".repeat(width)] = serde_json::Value::Null;
+        v
+    }
+}
