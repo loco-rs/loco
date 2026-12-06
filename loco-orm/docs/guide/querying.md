@@ -3255,3 +3255,26 @@ Topic::counters([id]).reset((Topic::replies, Topic::unique_replies)).touch().upd
 `reset_counters(id, :undefined_count)` is a compile error (the relation is not an item of the
 model); a string name or a string id is not a form here. `increment_counter`/`decrement_counter`
 are `add(col, n)` with the sign of `n`. Composite-key counters wait for composite keys.
+
+## 75. Relation state: `size`, `many`, `load` (R2, D171)
+
+A `Query` is a description, not a collection: it holds no rows, so it is never `loaded?` and each
+predicate is one statement. `size` is `COUNT(*)` (a `limit` is respected), `is_empty` and `has_none`
+are one `SELECT 1 .. LIMIT 1` (and none at all after `limit(0)`), `many` and `exactly_one` count at
+most two rows. `take` is `LIMIT 1` without the primary-key order `first` adds.
+
+`load(db)` is Rails' `load`: it returns a `Loaded` handle holding the rows. Its predicates read
+them and send nothing; `reset()` forgets them.
+
+```rust,ignore
+let posts = || Post::query();
+let n = posts().size(db).await?;               // SELECT COUNT(*) FROM posts
+let many = posts().limit(1).many(db).await?;   // false: a limit of 1 is never many
+let mut loaded = posts().load(db).await?;      // one statement
+let (size, any) = (loaded.size(), loaded.any()); // no statement
+loaded.reset();                                // loaded.is_loaded() == false
+```
+
+`update_all` with no `set` is `Error::Configuration("Empty list of attributes to change")`, as
+Rails' `ArgumentError`, whatever the relation holds. `tests/r2_features.rs` runs this page on SQLite
+and Postgres (`guide_relation_state`).

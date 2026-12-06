@@ -127,3 +127,52 @@ async fn relations__test_first_or_create_bang_with_invalid_array() {
     let _ = first;
     check_err("L1492", &second);
 }
+
+#[tokio::test]
+async fn relations__test_find_or_create_by() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let none = YBird::query().filter(YBird::name.eq("bob")).first(&tx).await.unwrap();
+    check("L1535", &none);
+    let bird = YBird::query().find_or_create_by(YBird::name.eq("bob"), YBird::new(), &tx).await;
+    check("L1538", &bird.is_ok());
+    let again = YBird::query().find_or_create_by(YBird::name.eq("bob"), YBird::new(), &tx).await;
+    check("L1540", &again.map(|(b, _)| b).ok());
+}
+
+#[tokio::test]
+async fn relations__test_find_or_create_by_with_block() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let none = YBird::query().filter(YBird::name.eq("bob")).first(&tx).await.unwrap();
+    check("L1575", &none);
+    // The block sets `color`: it is the `new` argument.
+    let bird = YBird::query()
+        .find_or_create_by(YBird::name.eq("bob"), YBird::new().color("blue"), &tx)
+        .await;
+    check("L1580", &bird.is_ok());
+    let (bird, _) = bird.unwrap();
+    check("L1581", &bird.name);
+    check("L1582", &bird.color);
+    let again = YBird::query()
+        .filter(YBird::color.eq("blue"))
+        .find_or_create_by(YBird::name.eq("bob"), YBird::new(), &tx)
+        .await;
+    check("L1584", &again.map(|(b, _)| b).ok());
+}
+
+#[tokio::test]
+async fn relations__test_create_or_find_by_should_not_raise_due_to_validation_errors() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let r = YBird::query().create_or_find_by(YBird::color.eq("green"), YBird::new(), &tx).await;
+    check("L1657", &matches!(r, Ok(_) | Err(loco_orm::Error::Validation(_))));
+}
+
+#[tokio::test]
+async fn relations__test_create_or_find_by_with_bang_should_raise_due_to_validation_errors() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let r = YBird::query().create_or_find_by(YBird::color.eq("green"), YBird::new(), &tx).await;
+    check_err("L1692", &r);
+}

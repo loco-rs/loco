@@ -765,6 +765,7 @@ All take `&E where E: Executor` last and return `impl Future<Output = Result<..>
 | `ids(db)` | `Vec<M::Key>` | `M: Keyed` |
 | `paginate(page, page_size, db)` | `Page<..>` | §4.7 |
 | `keyset(&ks)` | `KeysetQuery<..>` | §4.7 |
+| `size(db)`, `is_empty(db)`, `many(db)`, `has_none(db)`, `exactly_one(db)`, `take(db)`, `load(db)` | `usize`, `bool`, `Option<..>`, `Loaded<..>` | relation state (D171): `size` is `COUNT` (a limit applies); `is_empty`/`has_none` one `SELECT 1 .. LIMIT 1`; `many`/`exactly_one` count at most two; `take` is `LIMIT 1` with no added order; `load` returns the `Loaded` rows, whose `size`/`any`/`many`/`reset` send nothing. `update_all` with nothing to set is `Error::Configuration` |
 | `batches(size, db)` | `Batches<..>` | §4.10 |
 | `stream(db)` | `impl Stream<Item = Result<M>> + Send` | §4.10; no loads |
 | `change()` | `PostChanges<ManyRows>` | bulk update, §6.3; scope must be `M` alone or correlated |
