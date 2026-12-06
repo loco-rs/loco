@@ -1168,16 +1168,20 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         if ast.is_empty_set() {
             return Ok(Vec::new());
         }
-        if self.loads.eager_many() {
-            ast.distinct = true;
-        }
+        // The join repeats each parent: a key is listed once, at its first row, so an order on
+        // a joined column still holds (a `DISTINCT` key list cannot order by one on Postgres).
+        let dedupe = self.loads.eager_many();
         ast.columns = vec![Node::column(M::TABLE, M::KEY_COLUMN)];
         let statement = crate::render::select(&ast, db.dialect())?;
         let rows = db.__fetch(statement).await?;
         let mut out = Vec::with_capacity(rows.len());
         for row in &rows {
             match <M::Key as SqlType>::decode(row, 0) {
-                Ok(Some(key)) => out.push(key),
+                Ok(Some(key)) => {
+                    if !(dedupe && out.contains(&key)) {
+                        out.push(key);
+                    }
+                }
                 Ok(None) => {
                     return Err(
                         Error::decode(0, "NULL primary key").in_column(M::NAME, M::KEY_COLUMN)

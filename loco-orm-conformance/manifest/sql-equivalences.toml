@@ -3452,3 +3452,69 @@ dialect = "postgres"
 reason = "star-vs-columns+bind-vs-literal+redundant-parentheses+unqualified-column"
 rails = "SELECT \"topics\" . * FROM \"topics\" WHERE ( WRITTEN_ON < '2004-07-15 14:28:00.009900' )"
 loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics" WHERE "topics" . "written_on" < ?'
+
+# C3 (D183): `count` over an `eager_load` of a `has_many`.
+
+[[equivalent]]
+test = "calculations__test_count_with_eager_loading_and_custom_order"
+key = "L386#0"
+dialect = "sqlite"
+reason = "outer-join-spelling"
+rails = "SELECT COUNT ( DISTINCT \"posts\" . \"id\" ) FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
+loco = "SELECT COUNT ( DISTINCT \"posts\" . \"id\" ) FROM \"posts\" LEFT JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
+
+[[equivalent]]
+test = "calculations__test_count_with_eager_loading_and_custom_order"
+key = "L386#0"
+dialect = "postgres"
+reason = "outer-join-spelling"
+rails = "SELECT COUNT ( DISTINCT \"posts\" . \"id\" ) FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
+loco = "SELECT COUNT ( DISTINCT \"posts\" . \"id\" ) FROM \"posts\" LEFT JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
+
+[[equivalent]]
+test = "calculations__test_count_with_eager_loading_and_custom_select_and_order"
+key = "L392#0"
+dialect = "sqlite"
+reason = "outer-join-spelling"
+rails = "SELECT COUNT ( DISTINCT \"posts\" . \"id\" ) FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
+loco = "SELECT COUNT ( DISTINCT \"posts\" . \"id\" ) FROM \"posts\" LEFT JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
+
+[[equivalent]]
+test = "calculations__test_count_with_eager_loading_and_custom_select_and_order"
+key = "L392#0"
+dialect = "postgres"
+reason = "outer-join-spelling"
+rails = "SELECT COUNT ( DISTINCT \"posts\" . \"id\" ) FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
+loco = "SELECT COUNT ( DISTINCT \"posts\" . \"id\" ) FROM \"posts\" LEFT JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
+
+[[equivalent]]
+test = "calculations__test_count_with_eager_loading_and_custom_order_and_distinct"
+key = "L398#0"
+dialect = "sqlite"
+reason = "outer-join-spelling"
+rails = "SELECT COUNT ( DISTINCT \"posts\" . \"id\" ) FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
+loco = "SELECT COUNT ( DISTINCT \"posts\" . \"id\" ) FROM \"posts\" LEFT JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
+
+[[equivalent]]
+test = "calculations__test_count_with_eager_loading_and_custom_order_and_distinct"
+key = "L398#0"
+dialect = "postgres"
+reason = "outer-join-spelling"
+rails = "SELECT COUNT ( DISTINCT \"posts\" . \"id\" ) FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
+loco = "SELECT COUNT ( DISTINCT \"posts\" . \"id\" ) FROM \"posts\" LEFT JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
+
+[[equivalent]]
+test = "calculations__test_count_with_eager_loading_and_custom_order_and_distinct"
+key = "L399#0"
+dialect = "sqlite"
+reason = "outer-join-spelling"
+rails = "SELECT COUNT ( DISTINCT \"posts\" . \"id\" ) FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
+loco = "SELECT COUNT ( DISTINCT \"posts\" . \"id\" ) FROM \"posts\" LEFT JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
+
+[[equivalent]]
+test = "calculations__test_count_with_eager_loading_and_custom_order_and_distinct"
+key = "L399#0"
+dialect = "postgres"
+reason = "outer-join-spelling"
+rails = "SELECT COUNT ( DISTINCT \"posts\" . \"id\" ) FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
+loco = "SELECT COUNT ( DISTINCT \"posts\" . \"id\" ) FROM \"posts\" LEFT JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""

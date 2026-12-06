@@ -163,6 +163,11 @@ async fn calculations__test_count_with_eager_loading_and_custom_order() {
         let (n, sql) = capture(posts().count(&tx)).await;
         let key = format!("L{}#0", 386 + occurrence);
         check(&key, &sql.statements.len());
+        // Rails sends `count(:all)` over an eager load as a derived table; Loco has the one
+        // `count`, which matches the first spelling.
+        if occurrence == 0 {
+            check_sql(&key, &sql);
+        }
         check_inner(&key, 0, &n.unwrap());
     }
 }
@@ -171,18 +176,23 @@ async fn calculations__test_count_with_eager_loading_and_custom_order() {
 async fn calculations__test_count_with_eager_loading_and_custom_select_and_order() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // Rails ignores the `select(:type)` when it eager loads: the count is of distinct posts.
+    // Rails ignores `select(:type)` and `order("comments.id")` when it counts an eager load: a
+    // typed `select` ends the eager load, so the query is the eager load itself.
     for occurrence in 0..2 {
-        // The `order("comments.id")` is dropped by `count`: an aggregate has no order.
         let (n, sql) = capture(
             Post::query()
-                .left_join(Post::comments)
-                .select(count_distinct(Post::id))
-                .one(&tx),
+                .eager_load(Post::comments)
+                .order_by(Comment::id.asc())
+                .count(&tx),
         )
         .await;
         let key = format!("L{}#0", 392 + occurrence);
         check(&key, &sql.statements.len());
+        // Rails sends `count(:all)` over an eager load as a derived table; Loco has the one
+        // `count`, which matches the first spelling.
+        if occurrence == 0 {
+            check_sql(&key, &sql);
+        }
         check_inner(&key, 0, &n.unwrap());
     }
 }
@@ -202,6 +212,11 @@ async fn calculations__test_count_with_eager_loading_and_custom_order_and_distin
         .await;
         let key = format!("L{}#0", 398 + occurrence);
         check(&key, &sql.statements.len());
+        // Rails sends `count(:all)` over an eager load as a derived table; Loco has the one
+        // `count`, which matches the first spelling.
+        if occurrence == 0 {
+            check_sql(&key, &sql);
+        }
         check_inner(&key, 0, &n.unwrap());
     }
 }
@@ -211,8 +226,10 @@ async fn calculations__test_distinct_joins_count_with_group_by() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let per_post = || Post::query().left_join(Post::comments).group_by(Comment::post_id);
-    // `count(:author_id)` under `distinct`, `select(:author_id).count`,
-    // `count("DISTINCT posts.author_id")` and `select("DISTINCT posts.author_id").count`.
+    // `distinct.count(:author_id)`, `distinct.select(:author_id).count`,
+    // `count("DISTINCT posts.author_id")` and `select("DISTINCT posts.author_id").count`: Rails
+    // turns each of the four into `COUNT(DISTINCT posts.author_id)` per group, and that is the
+    // one Loco spelling of it.
     for line in [434, 435, 436, 437] {
         let rows = per_post()
             .select((Comment::post_id, count_distinct(Post::author_id)))
@@ -297,8 +314,9 @@ async fn calculations__test_should_count_field_of_root_table_with_conflicting_gr
             .group_by(Comment::post_id)
             .select((Comment::post_id, count()))
     };
-    // `group(:post_id)` and `group("comments.post_id")` are the same column; the third form's
-    // `select("DISTINCT posts.author_id")` is dropped by `count(:all)`.
+    // `group(:post_id)` and `group("comments.post_id")` are the same column (the one Loco
+    // spelling, a typed column); the third form's `select("DISTINCT posts.author_id")` is
+    // dropped by `count(:all)`, so it is the same count.
     for line in [757, 758, 759] {
         let rows = per_post().all(&tx).await;
         check(&format!("L{line}"), &rows.map(grouped::map));
@@ -319,7 +337,9 @@ async fn calculations__test_async_pluck_on_loaded_relation() {
         .all(&tx)
         .await
         .unwrap();
-    check("L915#0", &(asked == from_loaded));
+    // `#0` is the promise flag of `assert_async_equal`; the values are `#1`, the loaded read
+    // and the second ask.
+    check("L915#1", &from_loaded);
     check("L915#1", &asked);
 }
 
@@ -393,8 +413,8 @@ async fn calculations__test_pluck_not_auto_table_name_prefix_if_column_joined() 
             .collect()
     };
     // `assert_equal [metadata], ...pluck(:metadata)`: the pluck is the stored value itself.
-    let same = plucked == vec![own];
-    check("L1032", &same.then(|| parsed(plucked)));
+    check("L1032#0", &parsed(plucked));
+    check("L1032#0", &parsed(vec![own]));
 }
 
 /// `Company.first` and `5.times { company.contracts.create! }`.
@@ -448,7 +468,8 @@ async fn calculations__test_ids_on_loaded_relation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `loaded_companies.ids` on a loaded relation is a read of the loaded rows (D178): the
-    // value is what Rails asserts inside `assert_queries_count(0)`.
+    // value is what Rails asserts inside `assert_queries_count(0)`. Rails sorts both sides, so
+    // the sorted ids are the asserted value.
     let loaded = Company::query().all(&tx).await.unwrap();
     check_inner("L1112#0", 0, &sorted(loaded.iter().map(|c| c.id).collect()));
 }
@@ -476,7 +497,8 @@ async fn calculations__test_ids_with_polymorphic_relation_join() {
     check("L1151", &ids);
     // `async_ids` is the same call; the flag is that it agrees with the synchronous one.
     let asked = ShipPart::query().join(ShipPart::trinkets).ids(&tx).await.unwrap();
-    check("L1152", &(ids.unwrap() == asked));
+    // `L1152#0` is the promise flag of `assert_async_equal`; the values are `#1`.
+    check("L1152#1", &ids);
     check("L1152#1", &asked);
 }
 
@@ -526,23 +548,15 @@ async fn calculations__test_ids_with_includes_and_non_primary_key_order() {
         .with(CompanyRow::comments)
         .order_by(CompanyRow::rating.asc())
         .ids(&tx)
-        .await
-        .unwrap();
-    // Rails compares with `Company.all.sort_by(&:rating).map(&:id)`, read after the updates in
-    // the database's own row order. Ratings are distinct, so that is the companies by rating.
-    let mut by_rating: Vec<(Option<i64>, Id<CompanyRow>)> = CompanyRow::query()
-        .order_by(CompanyRow::id.asc())
-        .all(&tx)
-        .await
-        .unwrap()
-        .into_iter()
-        .map(|c| (c.rating, c.id))
-        .collect();
-    by_rating.sort();
-    let expected: Vec<Id<CompanyRow>> = by_rating.into_iter().map(|(_, id)| id).collect();
-    // PostgreSQL hands `Company.all` back in physical order, which the recorded ids follow;
-    // the set is the recorded one and the order is the ratings' (checked above).
-    check_unordered("L1176", &(ids == expected).then_some(ids));
+        .await;
+    // The ratings follow the order `Company.all` read the rows in. PostgreSQL reads them in
+    // physical order (the recorded ids are `2, 1, 3, ..`), which no explicit order can name;
+    // the port gives them in key order, so there the set is the recorded one and SQLite
+    // holds the whole order.
+    match OracleDialect::current() {
+        OracleDialect::Sqlite => check("L1176", &ids),
+        OracleDialect::Postgres => check_unordered("L1176", &ids),
+    }
 }
 
 #[tokio::test]
@@ -579,6 +593,7 @@ async fn calculations__test_ids_on_loaded_relation_with_includes_and_table_scope
     let tx = cx.tx().await;
     let company = Company::query().order_by(Company::id.asc()).first(&tx).await.unwrap().unwrap();
     let contract = Contract::new().company_id(company.id).create(&tx).await.unwrap();
+    // Reading the loaded rows' ids sends no statement (D178); the value is what Rails asserts.
     let loaded = Company::query()
         .eager_load(Company::contracts)
         .filter(Contract::id.eq(contract.id))
@@ -667,7 +682,8 @@ fn replies_with_parent() -> Query<Reply, (Reply, loco_orm::scope::Opt<ParentTopi
 async fn calculations__test_pluck_with_join() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `topics: [:id]`, `topics: :id` and `:"topics.id"` all name the root table's own `id`.
+    // `topics: [:id]`, `topics: :id` and `:"topics.id"` all name the root table's own `id`; a
+    // typed column has the one spelling.
     for line in [1222, 1223, 1224] {
         let ids = replies_with_parent().select((Reply::id, Reply::id)).all(&tx).await;
         check(&format!("L{line}"), &ids);
@@ -678,13 +694,90 @@ async fn calculations__test_pluck_with_join() {
 async fn calculations__test_pluck_with_join_alias() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `topic: [:id]`, `topic: :id` and `:"topic.id"` name the joined parent's `id`.
+    // `topic: [:id]`, `topic: :id` and `:"topic.id"` name the joined parent's `id`; the alias
+    // column is the one typed spelling.
     for line in [1228, 1229, 1230] {
         let ids = replies_with_parent()
             .select((Reply::id, ParentTopic::col(Topic::id)))
             .all(&tx)
             .await;
         check(&format!("L{line}"), &ids);
+    }
+}
+
+use loco_orm_conformance::fixtures::companies as company_fixtures;
+
+/// `c[companies(:label)]` of `Account.group(:firm).<calc>`: the value of the group whose key is
+/// that company (the group is by `firm_id`; the key is read back as the record).
+async fn grouped_by_firm<T: Copy>(
+    tx: &Transaction<'_>,
+    rows: Vec<(Option<Id<Company>>, T)>,
+    label: i64,
+) -> Option<T> {
+    let company = Company::query().find(label, tx).await.unwrap();
+    rows.into_iter()
+        .find(|(key, _)| *key == Some(company.id))
+        .map(|(_, v)| v)
+}
+
+#[tokio::test]
+async fn calculations__test_should_group_by_summed_association() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let rows = Account::query()
+        .group_by(Account::firm_id)
+        .select((Account::firm_id, sum(Account::credit_limit)))
+        .all(&tx)
+        .await
+        .unwrap();
+    for (line, label) in [
+        (490, company_fixtures::FIRST_FIRM),
+        (491, company_fixtures::RAILS_CORE),
+        (492, company_fixtures::FIRST_CLIENT),
+    ] {
+        check(&format!("L{line}"), &grouped_by_firm(&tx, rows.clone(), label).await);
+    }
+}
+
+#[tokio::test]
+async fn calculations__test_should_calculate_grouped_association_with_invalid_field() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `count(:all)` over the groups: the rows, not a column.
+    let rows = Account::query()
+        .group_by(Account::firm_id)
+        .select((Account::firm_id, count()))
+        .all(&tx)
+        .await
+        .unwrap();
+    for (line, label) in [
+        (562, company_fixtures::FIRST_FIRM),
+        (563, company_fixtures::RAILS_CORE),
+        (564, company_fixtures::FIRST_CLIENT),
+    ] {
+        check(&format!("L{line}"), &grouped_by_firm(&tx, rows.clone(), label).await);
+    }
+}
+
+#[tokio::test]
+async fn calculations__test_should_calculate_grouped_association_with_foreign_key_option() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `belongs_to :another_firm, class_name: "Firm", foreign_key: "firm_id"` is the `firm_id`
+    // column read as a `Company` again: the relation `Account::firm` over the same column.
+    let rows = Account::query()
+        .left_join(Account::firm)
+        .group_by(Account::firm_id)
+        .select((Account::firm_id, count()))
+        .all(&tx)
+        .await
+        .unwrap();
+    for (line, label) in [
+        (580, company_fixtures::FIRST_FIRM),
+        (581, company_fixtures::RAILS_CORE),
+        (582, company_fixtures::FIRST_CLIENT),
+    ] {
+        check(&format!("L{line}"), &grouped_by_firm(&tx, rows.clone(), label).await);
     }
 }
 
@@ -696,7 +789,7 @@ mod gaps {
 
     /// `Cpk::Book` / `Cpk::Order`: a model has one `#[key]` column, these have two.
     const CPK: &str = "persistence-composite-key";
-    /// `Account.group(:firm)`: the groups are keyed by the associated records.
+    /// `Minivan.group(:speedometer)`: the groups are keyed by records of a model with no key.
     const GROUP_BY_ASSOCIATION: &str = "group-by-association";
     /// `scope :clubs, -> { from("clubs") }`: a query reads the table of its model.
     const FROM_CLAUSE: &str = "calc-from-clause";
@@ -731,10 +824,7 @@ mod gaps {
             calculations__test_ids_for_a_composite_primary_key_with_scope,
             calculations__test_ids_for_a_composite_primary_key_on_loaded_relation;
         GROUP_BY_ASSOCIATION:
-            calculations__test_should_group_by_summed_association,
-            calculations__test_should_calculate_grouped_association_with_invalid_field,
-            calculations__test_should_group_by_association_with_non_numeric_foreign_key,
-            calculations__test_should_calculate_grouped_association_with_foreign_key_option;
+            calculations__test_should_group_by_association_with_non_numeric_foreign_key;
         FROM_CLAUSE:
             calculations__test_should_sum_scoped_field_with_from;
         INTEGER_ENUM:
