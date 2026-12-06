@@ -31,6 +31,9 @@ You are the coordinator of the Loco ORM build. Run `/orm-resume` and follow this
 - Deferred buckets by size: autosave 202, collection-proxy 140, nested-attributes 116, schema-reflection 109, query-cache 95, STI 89.
 
 ## Next actions
+- 22:00: Verify 44 is GREEN after the I3 and A6 merges. KPI 2: sqlite 2562/3903 (65.6%), pg 2608/3945 (66.1%). KPI 4: 0 of 3455. The status page is republished (1796594437-0759).
+  - CK is ACCEPTED at ad97389c (review round 1 fixed; its sql-equivalences shrink only dropped duplicates). Merging it now.
+  - Running: G2 (D188), LT (D189), PK (D190). Next: D191, §93.
 - 21:25: Verify 43 is GREEN after the O1 and B2 merges. KPI 2: sqlite 2518/3918 (64.3%), pg 2564/3960 (64.7%). KPI 4: 0 of 3439. KPI 5: 143/143. The status page is republished (1796591445-bdf5), and its chart is rescaled (x to v44, y to 3000).
   - I3 is merged locally (d9140970). Its only code conflict, in a3_gaps.rs, was resolved by dropping both sides' stubs, since each side had ported its own. Its full verify is running (scratchpad v-i3.txt). When green: push, then merge A6.
   - A6 (session_01GMTETiNbyigdjiZCMHjVzg, D185 §87) is DONE: 73dd222, 15 ported / 2 na / 33 gap. It has already merged the base, and its verify is green. Merge it after I3, then run the full verify.
