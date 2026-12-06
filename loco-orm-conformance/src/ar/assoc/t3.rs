@@ -66,12 +66,14 @@ macro_rules! topic {
 
 /// A YAML document holding one plain scalar, as `serialize :content` writes it; any other text
 /// is returned as it is.
-fn yaml_scalar(text: &str) -> String {
+pub(crate) fn yaml_scalar(text: &str) -> String {
     text.strip_prefix("--- ")
         .map(|rest| rest.strip_suffix("\n...\n").or_else(|| rest.strip_suffix('\n')).unwrap_or(rest))
         .unwrap_or(text)
         .to_owned()
 }
+
+pub(crate) use topic as topic_row;
 
 topic! {
     /// `Topic`: the base class; `has_many :replies, foreign_key: "parent_id"`.
@@ -105,7 +107,7 @@ impl Ser for AnyTopic {
 
 /// A record of a hierarchy, named by its stored class (`SpecialPost`), as Rails' `assert_equal`
 /// records it.
-fn as_class<M: Model>(m: &M) -> Value {
+pub(crate) fn as_class<M: Model>(m: &M) -> Value {
     let mut v = crate::ser::record(m);
     if let Some(class) = v["attributes"]["type"].as_str().map(str::to_owned) {
         v["__record"] = Value::String(class);
