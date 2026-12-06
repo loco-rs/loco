@@ -3490,3 +3490,37 @@ let none = Topic::filter(Topic::id.is_null()).filter(Topic::id.eq(Id::new(1))).f
 let topic = topic.change().updated_at(at).title("super_title").update(db).await?;
 ```
 
+
+## 83. Finder recipes: self-joins, raw finders, membership (Q6, D180)
+
+Recipes for `finder_test.rb` rows; no new API.
+
+```rust,ignore
+// `Topic.joins(:replies).where(replies_topics: { approved: true })`: the replies are the table
+// read a second time. A relation with an STI filter cannot `join_alias`, so join the alias on the
+// key and filter its `type` in the WHERE.
+alias!(pub RepliesTopics = Reply as "replies_topics");
+let any = Topic::query()
+    .join_as::<RepliesTopics, _, _>(Topic::id.eq(RepliesTopics::col(Reply::parent_id)))
+    .filter(RepliesTopics::col(Reply::type_).eq(WhichTopic::Reply))
+    .filter(RepliesTopics::col(Reply::approved).eq(true))
+    .exists(db)
+    .await?;
+
+// `find_by_sql` / `count_by_sql` are `raw::query`; the placeholder is the dialect's (`?` or `$1`).
+let mary = raw::query::<Topic>("SELECT * FROM topics WHERE author_name = ?")
+    .bind("Mary".to_owned())
+    .all(db)
+    .await?;
+let (n,) = raw::query::<(i64,)>("SELECT COUNT(*) FROM entrants WHERE id > ?")
+    .bind(2_i64)
+    .one(db)
+    .await?;
+
+// `Customer.offset(1).order(:name).include?(mary)`: a page's keys are read, then searched.
+let there = Customer::query().offset(1).order_by(Customer::name.asc()).contains(mary_id, db).await?;
+```
+
+A string primary key is `#[key]` on the field (`Subscriber::query().contains("foo".to_owned(), db)`). A
+composite key is not declared yet (`#[model]` takes one key). A value outside `i64` cannot be bound,
+so Rails' behaviour for it is guaranteed by the type.
