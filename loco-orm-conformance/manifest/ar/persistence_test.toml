@@ -1601,7 +1601,6 @@ class = "PersistenceTest"
 kind = "def"
 status = "port"
 dialects = ["postgres"]
-dialects = ["postgres"]
 
 [[test]]
 id = "persistence__test_primary_key_stays_the_same"
