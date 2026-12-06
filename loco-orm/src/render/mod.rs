@@ -106,11 +106,21 @@ pub fn insert_select(
     select: &SelectAst,
     dialect: Dialect,
 ) -> Result<Statement> {
-    insert_select_logged(table, columns, select, dialect, true)
+    insert_select_with(table, columns, select, dialect, true)
 }
 
-/// [`insert_select`]; `log` off keeps a differential test from filling the fallback log.
-pub(crate) fn insert_select_logged(
+/// [`insert_select`] without the fallback log, so a differential test does not fill it.
+#[cfg(test)]
+pub(crate) fn insert_select_quiet(
+    table: &'static str,
+    columns: &[&'static str],
+    select: &SelectAst,
+    dialect: Dialect,
+) -> Result<Statement> {
+    insert_select_with(table, columns, select, dialect, false)
+}
+
+fn insert_select_with(
     table: &'static str,
     columns: &[&'static str],
     select: &SelectAst,

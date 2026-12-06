@@ -778,7 +778,7 @@ fn insert_shapes_match_legacy() {
         for dialect in [Dialect::Sqlite, Dialect::Postgres] {
             let ours = dml::insert(&ast, dialect).map_err(|w| match w {
                 W::Fail(e) => e,
-                W::NotPorted(what) => Error::Configuration(format!("not ported: {what}")),
+                W::NotPorted(what) => panic!("insert {i}: not ported: {what}\n{ast:?}"),
             });
             let theirs = legacy::insert(&ast, dialect);
             match (&ours, &theirs) {
@@ -856,7 +856,7 @@ fn plain_select(rng: &mut Rng, columns: usize) -> crate::ast::SelectAst {
 #[test]
 fn insert_select_matches_legacy() {
     let mut rng = Rng(0xAB1E_5E1E_C700_0003);
-    let (mut ok, mut err) = (0, 0);
+    let (mut ok, mut err, mut spliced) = (0, 0, 0);
     for i in 0..3_000 {
         let columns: Vec<&'static str> = (0..rng.below(4)).map(|_| rng.pick(&COLUMNS)).collect();
         // Right count usually; a mismatch is legacy's error.
@@ -866,16 +866,18 @@ fn insert_select_matches_legacy() {
             rng.below(5)
         };
         let select = plain_select(&mut rng, n);
+        let plain = columns.len() == select.columns.len().max(1);
         let table = rng.pick(&TABLES);
         for dialect in [Dialect::Sqlite, Dialect::Postgres] {
             let ours =
-                crate::render::insert_select_logged(table, &columns, &select, dialect, false);
+                crate::render::insert_select_quiet(table, &columns, &select, dialect);
             let theirs = legacy::insert_select(table, &columns, &select, dialect);
             match (&ours, &theirs) {
                 (Ok(a), Ok(b)) => {
                     assert_eq!(a.sql, b.sql, "insert_select {i} {dialect:?}");
                     assert_eq!(format!("{:?}", a.binds), format!("{:?}", b.binds));
                     ok += 1;
+                    spliced += usize::from(plain);
                 }
                 (Err(a), Err(b)) => {
                     assert_eq!(a.label(), b.label(), "insert_select {i}");
@@ -886,4 +888,36 @@ fn insert_select_matches_legacy() {
         }
     }
     assert!(ok > 1_500 && err > 100, "{ok} ok, {err} errors");
+    assert!(spliced > 1_500, "only {spliced} cases took the spliced path");
+}
+
+#[test]
+fn insert_subqueries_fall_back() {
+    use crate::ast::SelectAst;
+    let sub = SelectAst::new(
+        "posts",
+        vec![Node::Column {
+            table: "posts",
+            column: "id",
+        }],
+    );
+    let ast = InsertAst {
+        table: "posts",
+        columns: vec!["title"],
+        rows: vec![vec![Bind::Text("a".into())]],
+        conflict: Some(ConflictAst {
+            target: vec!["title"],
+            target_where: None,
+            action: ConflictAction::Update {
+                sets: vec![("n", Node::Scalar(Box::new(sub)))],
+                filter: None,
+            },
+        }),
+        returning: vec![],
+    };
+    for dialect in [Dialect::Sqlite, Dialect::Postgres] {
+        assert!(matches!(dml::insert(&ast, dialect), Err(W::NotPorted(_))));
+        // The public entry still renders it, through legacy.
+        assert!(crate::render::insert(&ast, dialect).is_ok());
+    }
 }

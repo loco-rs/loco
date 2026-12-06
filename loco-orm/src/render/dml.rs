@@ -7,8 +7,7 @@ use super::dialect::{Postgres, SqlDialect, Sqlite};
 use super::expr::{expr, list_w, table_ref, W};
 use super::sql::{Sink, SinkExt, SqlBuf};
 use crate::ast::{ConflictAction, ConflictAst, DeleteAst, InsertAst, Statement, UpdateAst};
-use crate::error::Dialect;
-use crate::error::Error;
+use crate::error::{Dialect, Error};
 
 type Out<T> = std::result::Result<T, W>;
 
@@ -148,10 +147,14 @@ pub(crate) fn insert(ast: &InsertAst, dialect: Dialect) -> Out<Statement> {
     }
 }
 
-fn insert_select_head<D: SqlDialect>(table: &str, columns: &[&'static str]) -> Statement {
-    let mut out = SqlBuf::<D>::with_capacity(64, 0);
+fn insert_select_head<D: SqlDialect>(
+    table: &str,
+    columns: &[&'static str],
+    select_len: usize,
+) -> Statement {
+    let mut out = SqlBuf::<D>::with_capacity(64 + select_len, 0);
     out.push("INSERT INTO ");
-    out.ident(table); // Q9: `schema.t` is ONE identifier here
+    out.table_one(table); // Q9: `schema.t` is ONE identifier here
     out.push(" (");
     out.idents(columns);
     out.push(") ");
@@ -167,8 +170,8 @@ pub(crate) fn insert_select(
     dialect: Dialect,
 ) -> Statement {
     let mut head = match dialect {
-        Dialect::Sqlite => insert_select_head::<Sqlite>(table, columns),
-        Dialect::Postgres => insert_select_head::<Postgres>(table, columns),
+        Dialect::Sqlite => insert_select_head::<Sqlite>(table, columns, select.sql.len()),
+        Dialect::Postgres => insert_select_head::<Postgres>(table, columns, select.sql.len()),
     };
     head.sql.push_str(&select.sql);
     head.binds = select.binds;
