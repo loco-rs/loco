@@ -3293,3 +3293,11 @@ dialect = "sqlite"
 reason = "star-vs-columns+bind-vs-literal"
 rails = 'SELECT "posts" . * FROM "posts" WHERE "posts" . "author_id" = 1 ORDER BY "posts" . "id" ASC'
 loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "posts" . "body" , "posts" . "type" , "posts" . "legacy_comments_count" , "posts" . "taggings_with_delete_all_count" , "posts" . "taggings_with_destroy_count" , "posts" . "tags_count" , "posts" . "indestructible_tags_count" , "posts" . "tags_with_destroy_count" , "posts" . "tags_with_nullify_count" , "posts" . "deleted_at" FROM "posts" WHERE "posts" . "author_id" = ? ORDER BY "posts" . "id" ASC'
+
+[[equivalent]]
+test = "relation__or__test_or_with_scope_on_association"
+key = "L154"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "posts" . * FROM "posts" WHERE "posts" . "author_id" = 1 ORDER BY "posts" . "id" ASC'
+loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "posts" . "body" , "posts" . "type" , "posts" . "legacy_comments_count" , "posts" . "taggings_with_delete_all_count" , "posts" . "taggings_with_destroy_count" , "posts" . "tags_count" , "posts" . "indestructible_tags_count" , "posts" . "tags_with_destroy_count" , "posts" . "tags_with_nullify_count" , "posts" . "deleted_at" FROM "posts" WHERE "posts" . "author_id" = ? ORDER BY "posts" . "id" ASC'
