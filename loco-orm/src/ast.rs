@@ -721,6 +721,18 @@ pub struct UpdateAst {
     pub returning: Vec<&'static str>,
 }
 
+/// `UPDATE table AS alias SET .. FROM table <joins> WHERE <filter> AND table.key = alias.key`
+/// (Rails' write of `update_all` over joins; a SET value may read a joined table).
+#[derive(Clone, Debug)]
+pub struct UpdateFromAst {
+    pub table: &'static str,
+    pub sets: Vec<(&'static str, Node)>,
+    /// The query: its joins and filter.
+    pub select: SelectAst,
+    /// The primary-key columns that tie the aliased target to the `FROM` copy.
+    pub keys: Vec<&'static str>,
+}
+
 /// `DELETE FROM table WHERE filter`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DeleteAst {

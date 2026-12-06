@@ -17,7 +17,7 @@ use std::fmt::Write as _;
 use std::path::Path;
 use std::sync::{Mutex, OnceLock, PoisonError};
 
-use loco_orm::{raw, ConnectOptions, Db, Transaction};
+use loco_orm::{raw, ConnectOptions, Db, FixedClock, Timestamp, Transaction};
 use serde_json::Value;
 use sqlx::{Connection as _, Executor as _};
 
@@ -131,7 +131,16 @@ impl Cx {
     /// # Panics
     /// When the database cannot be set up or the test has no recorded trace.
     pub async fn new(fixtures: &[&str]) -> Self {
-        Self::open(fixtures, false).await
+        Self::open_with(fixtures, false, false, None).await
+    }
+
+    /// An ActiveRecord-area test whose clock stands at `now` (Rails `travel_to`): every
+    /// `updated_at` a write stamps is `now`.
+    ///
+    /// # Panics
+    /// When the database cannot be set up or the test has no recorded trace.
+    pub async fn at(fixtures: &[&str], now: Timestamp) -> Self {
+        Self::open_with(fixtures, false, false, Some(now)).await
     }
 
     /// An Arel-area test: the `FakeRecord` schema, no fixtures.
@@ -139,7 +148,7 @@ impl Cx {
     /// # Panics
     /// When the database cannot be set up or the test has no recorded trace.
     pub async fn arel() -> Self {
-        Self::open(&[], true).await
+        Self::open_with(&[], true, false, None).await
     }
 
     /// An ActiveRecord-area test that commits for real: its own database, so what it
@@ -151,7 +160,7 @@ impl Cx {
     /// # Panics
     /// When the database cannot be set up or the test has no recorded trace.
     pub async fn isolated(fixtures: &[&str]) -> Self {
-        let mut cx = Self::open_with(fixtures, false, true).await;
+        let mut cx = Self::open_with(fixtures, false, true, None).await;
         if cx.private.is_some() && !cx.fixtures.is_empty() {
             let tx = cx.tx().await;
             tx.commit()
@@ -162,11 +171,12 @@ impl Cx {
         cx
     }
 
-    async fn open(fixtures: &[&str], arel: bool) -> Self {
-        Self::open_with(fixtures, arel, false).await
-    }
-
-    async fn open_with(fixtures: &[&str], arel: bool, isolated: bool) -> Self {
+    async fn open_with(
+        fixtures: &[&str],
+        arel: bool,
+        isolated: bool,
+        clock: Option<Timestamp>,
+    ) -> Self {
         // The permit is handed back by `Drop for Cx` (a guard field would make every
         // test trip clippy's significant-drop lint).
         tokio::time::timeout(ACQUIRE_TIMEOUT, SERIAL.acquire())
@@ -189,13 +199,13 @@ impl Cx {
         let fixtures: Vec<Fixture> = fixtures.iter().filter_map(|s| load_fixture(s)).collect();
         let mut private = None;
         let db = match dialect {
-            Dialect::Sqlite => sqlite(arel, &fixtures).await,
+            Dialect::Sqlite => sqlite(arel, &fixtures, clock).await,
             Dialect::Postgres if isolated => {
                 let (db, name) = postgres_private(&id).await;
                 private = Some(name);
                 db
             }
-            Dialect::Postgres => postgres(arel).await,
+            Dialect::Postgres => postgres(arel, clock).await,
         };
         db.on_statement(crate::sql::record);
         std::mem::forget(opening);
@@ -319,8 +329,12 @@ fn statements(script: &str) -> impl Iterator<Item = &str> {
 
 // ---- SQLite -----------------------------------------------------------------------
 
-async fn sqlite(arel: bool, fixtures: &[Fixture]) -> Db {
-    let db = Db::connect_with(ConnectOptions::new("sqlite::memory:"))
+async fn sqlite(arel: bool, fixtures: &[Fixture], clock: Option<Timestamp>) -> Db {
+    let options = ConnectOptions::new("sqlite::memory:");
+    let db = Db::connect_with(match clock {
+        Some(at) => options.clock(FixedClock(at)),
+        None => options,
+    })
         .await
         .unwrap_or_else(|e| panic!("oracle: cannot open SQLite: {e}"));
     let schema: &str = if arel { AREL_SCHEMA } else { sqlite_schema() };
@@ -406,7 +420,7 @@ fn fnv(parts: &[&str]) -> u64 {
 /// The per-process clone, built on first use.
 static PG_DB: Mutex<Option<String>> = Mutex::new(None);
 
-async fn postgres(arel: bool) -> Db {
+async fn postgres(arel: bool, clock: Option<Timestamp>) -> Db {
     let existing = PG_DB.lock().unwrap_or_else(PoisonError::into_inner).clone();
     let name = if let Some(n) = existing {
         n
@@ -422,9 +436,13 @@ async fn postgres(arel: bool) -> Db {
     } else {
         ""
     };
-    Db::connect_with(ConnectOptions::new(pg_url(&name, extra)).max_connections(2))
-        .await
-        .unwrap_or_else(|e| panic!("oracle: cannot connect to {name}: {e}"))
+    let options = ConnectOptions::new(pg_url(&name, extra)).max_connections(2);
+    Db::connect_with(match clock {
+        Some(at) => options.clock(FixedClock(at)),
+        None => options,
+    })
+    .await
+    .unwrap_or_else(|e| panic!("oracle: cannot connect to {name}: {e}"))
 }
 
 /// The schema template of this process, once `build_pg` has made sure it exists.
@@ -433,7 +451,7 @@ static PG_TEMPLATE: Mutex<Option<String>> = Mutex::new(None);
 /// A database of its own, cloned from the template (see [`Cx::isolated`]).
 async fn postgres_private(id: &str) -> (Db, String) {
     // Builds the template (and the per-process clone) on first use.
-    drop(postgres(false).await);
+    drop(postgres(false, None).await);
     let tpl = PG_TEMPLATE
         .lock()
         .unwrap_or_else(PoisonError::into_inner)

@@ -1732,6 +1732,20 @@ impl<M: Writable> Changes<M, ManyRows> {
         };
         db.__report(&query.reports)?;
         let never = query.filter.as_ref().and_then(Node::truth) == Some(false);
+        // Joins alone (no limit, offset or grouping) are written as Rails does: `UPDATE t AS
+        // alias SET .. FROM t JOIN .. WHERE .. AND t.key = alias.key`, so a SET value can read
+        // a joined table (D175).
+        let from_join = (!query.joins.is_empty()
+            && query.limit.is_none()
+            && query.offset.is_none()
+            && query.group_by.is_empty()
+            && query.having.is_none()
+            && !query.distinct
+            && query.from.is_none()
+            && query.set_ops.is_empty()
+            && query.ctes.is_empty()
+            && M::COLUMNS.iter().any(|column| column.primary_key))
+        .then(|| (*query).clone());
         let filter = bulk_filter::<M>(*query, "update_all", db.dialect())?;
         if sets.is_empty() && !touch_only {
             // Rails: `update_all({})` is `ArgumentError`, whatever the relation holds.
@@ -1764,6 +1778,21 @@ impl<M: Writable> Changes<M, ManyRows> {
             && !sets.iter().any(|(name, _)| *name == column)
         {
             sets.push((column, bumped::<M>(column, &Bind::I32(0))));
+        }
+        if let Some(select) = from_join {
+            let keys: Vec<&'static str> = M::COLUMNS
+                .iter()
+                .filter(|column| column.primary_key)
+                .map(|column| column.name)
+                .collect();
+            let ast = crate::ast::UpdateFromAst {
+                table: M::TABLE,
+                sets,
+                select,
+                keys,
+            };
+            let statement = crate::render::update_from(&ast, db.dialect())?;
+            return db.__execute(statement).await;
         }
         let ast = UpdateAst {
             table: M::TABLE,

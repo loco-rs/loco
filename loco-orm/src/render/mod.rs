@@ -12,7 +12,7 @@ mod select;
 mod snap;
 pub(crate) mod sql;
 
-use crate::ast::{DeleteAst, InsertAst, SelectAst, Statement, UpdateAst};
+use crate::ast::{DeleteAst, InsertAst, SelectAst, Statement, UpdateAst, UpdateFromAst};
 use crate::error::{Dialect, Result};
 
 /// Render a `SELECT`.
@@ -33,6 +33,11 @@ pub fn insert(ast: &InsertAst, dialect: Dialect) -> Result<Statement> {
 /// Render an `UPDATE`.
 pub fn update(ast: &UpdateAst, dialect: Dialect) -> Result<Statement> {
     dml::update(ast, dialect)
+}
+
+/// Render an `UPDATE .. FROM` over joins.
+pub fn update_from(ast: &UpdateFromAst, dialect: Dialect) -> Result<Statement> {
+    dml::update_from(ast, dialect)
 }
 
 /// Render a `DELETE`.

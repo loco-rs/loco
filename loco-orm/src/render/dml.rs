@@ -9,6 +9,7 @@ use super::select::{redundant_wrapper_with, select_into};
 use super::sql::{Sink, SinkExt, SqlBuf};
 use crate::ast::{
     ConflictAction, ConflictAst, DeleteAst, InsertAst, SelectAst, Statement, UpdateAst,
+    UpdateFromAst,
 };
 use crate::error::{Dialect, Error};
 
@@ -39,6 +40,52 @@ fn update_into<D: SqlDialect, S: Sink>(ast: &UpdateAst, out: &mut S) -> Out<()> 
     Ok(())
 }
 
+/// The alias Rails gives the row being updated (`__active_record_update_alias`).
+const UPDATE_ALIAS: &str = "__active_record_update_alias";
+
+fn update_from_into<D: SqlDialect, S: Sink>(ast: &UpdateFromAst, out: &mut S) -> Out<()> {
+    out.push("UPDATE ");
+    table_ref(out, ast.table);
+    out.push(if D::DIALECT == Dialect::Sqlite { " AS " } else { " " });
+    out.ident(UPDATE_ALIAS);
+    out.push(" SET ");
+    list_w(out, &ast.sets, |o, (column, value)| {
+        o.ident(column);
+        o.push(" = ");
+        expr::<D, S>(value, o)
+    })?;
+    out.push(" FROM ");
+    table_ref(out, ast.table);
+    for join in &ast.select.joins {
+        out.push(if join.left { " LEFT JOIN " } else { " INNER JOIN " });
+        table_ref(out, join.table);
+        if let Some(alias) = join.alias {
+            out.push(if D::DIALECT == Dialect::Sqlite { " AS " } else { " " });
+            out.ident(alias);
+        }
+        out.push(" ON ");
+        expr::<D, S>(&join.on, out)?;
+    }
+    out.push(" WHERE ");
+    if let Some(filter) = &ast.select.filter {
+        expr::<D, S>(filter, out)?;
+        out.push(" AND ");
+    }
+    for (i, key) in ast.keys.iter().enumerate() {
+        if i > 0 {
+            out.push(" AND ");
+        }
+        table_ref(out, ast.table);
+        out.push_char('.');
+        out.ident(key);
+        out.push(" = ");
+        out.ident(UPDATE_ALIAS);
+        out.push_char('.');
+        out.ident(key);
+    }
+    Ok(())
+}
+
 fn delete_into<D: SqlDialect, S: Sink>(ast: &DeleteAst, out: &mut S) -> Out<()> {
     out.push("DELETE FROM ");
     table_ref(out, ast.table);
@@ -63,6 +110,14 @@ pub(crate) fn update(ast: &UpdateAst, dialect: Dialect) -> Out<Statement> {
     match dialect {
         Dialect::Sqlite => finish::<Sqlite>(|o| update_into::<Sqlite, _>(ast, o)),
         Dialect::Postgres => finish::<Postgres>(|o| update_into::<Postgres, _>(ast, o)),
+    }
+}
+
+/// Render an `UPDATE .. FROM`.
+pub(crate) fn update_from(ast: &UpdateFromAst, dialect: Dialect) -> Out<Statement> {
+    match dialect {
+        Dialect::Sqlite => finish::<Sqlite>(|o| update_from_into::<Sqlite, _>(ast, o)),
+        Dialect::Postgres => finish::<Postgres>(|o| update_from_into::<Postgres, _>(ast, o)),
     }
 }
 
