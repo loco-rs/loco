@@ -1,42 +1,64 @@
-//! The catalog queries behind the schema dump (SPEC §10.9): one statement per kind of
-//! object, each ordered so the dump is deterministic. The text is plain SQL; the rows
-//! are read by position in `migrate::dump`.
+//! The catalog queries behind `db.schema()` and the schema dump (SPEC §10.7, §10.9, D160):
+//! one statement per (dialect, kind of object). Every whole-schema read takes an optional
+//! table filter as its first bind (`$1 IS NULL OR table = $1`), so the dump (`NULL`) and
+//! `db.schema().table(t)` (the name) send the same text. Each is ordered so the result is
+//! deterministic. The text is plain SQL; the rows are read by position in
+//! `migrate::reflect`.
 
 use crate::error::Dialect;
 
 /// Which catalog object a statement reads.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reflect {
-    /// `(table, comment)`.
+    /// `(table, comment)`. Bind: the optional table filter.
     Tables,
-    /// PostgreSQL: `(table, column, type, not_null, default, identity, generated, comment)`.
-    /// SQLite: `(table, column, type, not_null, default, pk_position, hidden)`.
+    /// `(view)`, no bind.
+    Views,
+    /// PostgreSQL: `(table, column, type, not_null, default, identity, generated, comment,
+    /// primary_key)`. SQLite: `(table, column, type, not_null, default, pk_position, hidden, pk_columns)`.
+    /// Bind: the optional table filter. Views are listed too.
     Columns,
-    /// PostgreSQL only: `(extension)`.
-    Extensions,
-    /// PostgreSQL only: `(type, labels[])`.
-    Enums,
-    /// PostgreSQL: `(table, name, unique, method, predicate, parts[], options, nulls_not_distinct)`.
+    /// `Columns` for one column. Binds: the table, then the column.
+    OneColumn,
+    /// PostgreSQL: `(table, name, unique, method, predicate, parts[], options,
+    /// nulls_not_distinct, comment)`.
     /// SQLite: `(table, name, unique, partial, origin, column, desc)` with one row per key
     /// column in key order; `column` is `NULL` for an expression.
+    /// Bind: the optional table filter.
     Indexes,
     /// PostgreSQL: `(table, name, ref_table, on_update, on_delete, deferrable, deferred,
     /// validated, columns[], ref_columns[])`.
     /// SQLite: `(table, id, seq, ref_table, from, to, on_update, on_delete)`.
+    /// Bind: the optional table filter.
     ForeignKeys,
-    /// PostgreSQL only: `(table, columns[])` of each primary key.
+    /// PostgreSQL: `(table, columns[])` of each primary key, in key order.
+    /// SQLite: `(table, column)`, one row per key column in key order.
+    /// Bind: the optional table filter.
     PrimaryKeys,
-    /// PostgreSQL only: `(table, name, definition)` of `CHECK` constraints.
+    /// PostgreSQL only: `(table, name, definition, validated)` of `CHECK` constraints.
     Checks,
     /// PostgreSQL only: `(table, name, deferrable, deferred, nulls_not_distinct, columns[])`.
-    UniqueConstraints,
+    Uniques,
     /// PostgreSQL only: `(table, name, definition, deferrable, deferred)`.
     Exclusions,
-    /// `(sql)` of every table, SQLite only: constraint names, checks and deferral live
-    /// in the text.
-    TableSql,
-    /// SQLite only, one per index: `(sql)`.
-    IndexSql,
+    /// PostgreSQL only: `(extension)`.
+    Extensions,
+    /// PostgreSQL only: `(type, labels[])`.
+    Enums,
+    /// SQLite only: `(type, name, table, sql)` of every table and index: constraint names,
+    /// checks and deferral live in the text. Bind: the optional table filter.
+    CreateSql,
+    /// `(version)` of every applied migration, newest first.
+    Versions,
+    /// One row (`1`) when the named table exists. Bind: the table.
+    HasTable,
+    /// One row when the named view exists. Bind: the view.
+    HasView,
+    /// One row when the table has an index of this name. Binds: the table, then the index.
+    HasIndex,
+    /// One row when the table has an index on exactly these plain columns, in order.
+    /// Binds: the table, then the column names joined with `,`.
+    HasIndexOn,
 }
 
 /// The statement for `what`; `None` when the dialect has no such object.
@@ -48,25 +70,51 @@ pub const fn statement(dialect: Dialect, what: Reflect) -> Option<&'static str> 
     }
 }
 
+macro_rules! pg_columns {
+    () => {
+        "SELECT c.relname::text, a.attname::text, format_type(a.atttypid, a.atttypmod)::text, \
+            a.attnotnull::int::int8, pg_get_expr(d.adbin, d.adrelid)::text, a.attidentity::text, \
+            a.attgenerated::text, col_description(c.oid, a.attnum)::text, \
+            EXISTS (SELECT 1 FROM pg_index ix WHERE ix.indrelid = a.attrelid \
+                    AND ix.indisprimary AND a.attnum = ANY (ix.indkey)) \
+     FROM pg_attribute a \
+     JOIN pg_class c ON c.oid = a.attrelid \
+     JOIN pg_namespace n ON n.oid = c.relnamespace \
+     LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum \
+     WHERE n.nspname = current_schema() AND c.relkind IN ('r', 'p', 'v', 'm', 'f') \
+       AND a.attnum > 0 AND NOT a.attisdropped \
+       AND ($1::text IS NULL OR c.relname = $1::text)"
+    };
+}
+
+macro_rules! sqlite_columns {
+    () => {
+        "SELECT m.name, p.name, p.type, p.\"notnull\", p.dflt_value, p.pk, p.hidden, \
+            (SELECT count(*) FROM pragma_table_info(m.name) WHERE pk > 0) \
+     FROM sqlite_master m, pragma_table_xinfo(m.name) p \
+     WHERE m.type IN ('table', 'view') AND m.name NOT LIKE 'sqlite\\_%' ESCAPE '\\' \
+       AND (?1 IS NULL OR m.name = ?1)"
+    };
+}
+
 const fn postgres(what: Reflect) -> Option<&'static str> {
     Some(match what {
         Reflect::Tables => {
             "SELECT c.relname::text, obj_description(c.oid, 'pg_class')::text \
              FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace \
              WHERE n.nspname = current_schema() AND c.relkind IN ('r', 'p') \
+               AND ($1::text IS NULL OR c.relname = $1::text) \
              ORDER BY c.relname"
         }
+        Reflect::Views => {
+            "SELECT table_name::text FROM information_schema.views \
+             WHERE table_schema = current_schema() ORDER BY 1"
+        }
         Reflect::Columns => {
-            "SELECT c.relname::text, a.attname::text, format_type(a.atttypid, a.atttypmod)::text, \
-                    a.attnotnull::int::int8, pg_get_expr(d.adbin, d.adrelid)::text, a.attidentity::text, \
-                    a.attgenerated::text, col_description(c.oid, a.attnum)::text \
-             FROM pg_attribute a \
-             JOIN pg_class c ON c.oid = a.attrelid \
-             JOIN pg_namespace n ON n.oid = c.relnamespace \
-             LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum \
-             WHERE n.nspname = current_schema() AND c.relkind IN ('r', 'p') \
-               AND a.attnum > 0 AND NOT a.attisdropped \
-             ORDER BY c.relname, a.attnum"
+            concat!(pg_columns!(), " ORDER BY c.relname, a.attnum")
+        }
+        Reflect::OneColumn => {
+            concat!(pg_columns!(), " AND a.attname = $2::text ORDER BY c.relname, a.attnum")
         }
         Reflect::Extensions => {
             "SELECT extname::text FROM pg_extension WHERE extname <> 'plpgsql' ORDER BY extname"
@@ -83,13 +131,15 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
                     pg_get_expr(ix.indpred, ix.indrelid)::text, \
                     array(SELECT pg_get_indexdef(ix.indexrelid, k + 1, true)::text \
                           FROM generate_series(0, ix.indnkeyatts - 1) k ORDER BY k), \
-                    ix.indoption::text, (to_jsonb(ix) ->> 'indnullsnotdistinct') \
+                    ix.indoption::text, (to_jsonb(ix) ->> 'indnullsnotdistinct'), \
+                    obj_description(ix.indexrelid, 'pg_class')::text \
              FROM pg_index ix \
              JOIN pg_class i ON i.oid = ix.indexrelid \
              JOIN pg_class t ON t.oid = ix.indrelid \
              JOIN pg_namespace n ON n.oid = t.relnamespace \
              JOIN pg_am am ON am.oid = i.relam \
              WHERE n.nspname = current_schema() AND NOT ix.indisprimary AND t.relkind IN ('r', 'p') \
+               AND ($1::text IS NULL OR t.relname = $1::text) \
                AND NOT EXISTS (SELECT 1 FROM pg_constraint con \
                                WHERE con.conindid = ix.indexrelid AND con.contype IN ('u', 'x')) \
              ORDER BY t.relname, i.relname"
@@ -109,17 +159,20 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
              JOIN pg_class rt ON rt.oid = con.confrelid \
              JOIN pg_namespace n ON n.oid = t.relnamespace \
              WHERE con.contype = 'f' AND n.nspname = current_schema() \
+               AND ($1::text IS NULL OR t.relname = $1::text) \
              ORDER BY t.relname, con.conname"
         }
         Reflect::Checks => {
-            "SELECT t.relname::text, con.conname::text, pg_get_constraintdef(con.oid)::text \
+            "SELECT t.relname::text, con.conname::text, pg_get_constraintdef(con.oid)::text, \
+                    con.convalidated::int::int8 \
              FROM pg_constraint con \
              JOIN pg_class t ON t.oid = con.conrelid \
              JOIN pg_namespace n ON n.oid = t.relnamespace \
              WHERE con.contype = 'c' AND n.nspname = current_schema() \
+               AND ($1::text IS NULL OR t.relname = $1::text) \
              ORDER BY t.relname, con.conname"
         }
-        Reflect::UniqueConstraints => {
+        Reflect::Uniques => {
             "SELECT t.relname::text, con.conname::text, con.condeferrable::int::int8, con.condeferred::int::int8, \
                     (to_jsonb(ix) ->> 'indnullsnotdistinct'), \
                     array(SELECT a.attname::text FROM unnest(con.conkey) WITH ORDINALITY k(attnum, ord) \
@@ -130,6 +183,7 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
              JOIN pg_namespace n ON n.oid = t.relnamespace \
              JOIN pg_index ix ON ix.indexrelid = con.conindid \
              WHERE con.contype = 'u' AND n.nspname = current_schema() \
+               AND ($1::text IS NULL OR t.relname = $1::text) \
              ORDER BY t.relname, con.conname"
         }
         Reflect::Exclusions => {
@@ -139,6 +193,7 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
              JOIN pg_class t ON t.oid = con.conrelid \
              JOIN pg_namespace n ON n.oid = t.relnamespace \
              WHERE con.contype = 'x' AND n.nspname = current_schema() \
+               AND ($1::text IS NULL OR t.relname = $1::text) \
              ORDER BY t.relname, con.conname"
         }
         Reflect::PrimaryKeys => {
@@ -148,9 +203,36 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
                           ORDER BY k.ord) \
              FROM pg_constraint con JOIN pg_class t ON t.oid = con.conrelid \
              JOIN pg_namespace n ON n.oid = t.relnamespace \
-             WHERE con.contype = 'p' AND n.nspname = current_schema()"
+             WHERE con.contype = 'p' AND n.nspname = current_schema() \
+               AND ($1::text IS NULL OR t.relname = $1::text) \
+             ORDER BY t.relname"
         }
-        Reflect::TableSql | Reflect::IndexSql => return None,
+        Reflect::Versions => {
+            "SELECT CAST(version AS text) FROM schema_migrations ORDER BY version DESC"
+        }
+        Reflect::HasTable => {
+            "SELECT 1 FROM information_schema.tables WHERE table_schema = current_schema() \
+             AND table_type = 'BASE TABLE' AND table_name = $1::text"
+        }
+        Reflect::HasView => {
+            "SELECT 1 FROM information_schema.views WHERE table_schema = current_schema() \
+             AND table_name = $1::text"
+        }
+        Reflect::HasIndex => {
+            "SELECT 1 FROM pg_index ix JOIN pg_class i ON i.oid = ix.indexrelid \
+             WHERE ix.indrelid = to_regclass(quote_ident($1::text)) AND NOT ix.indisprimary \
+             AND i.relname = $2::text"
+        }
+        Reflect::HasIndexOn => {
+            "SELECT 1 FROM pg_index ix \
+             WHERE ix.indrelid = to_regclass(quote_ident($1::text)) AND NOT ix.indisprimary \
+             AND ix.indnkeyatts > 0 \
+             AND (SELECT string_agg(replace(pg_get_indexdef(ix.indexrelid, k.n::int, true), '\"', ''), ',' \
+                         ORDER BY k.n) FROM generate_series(1, ix.indnkeyatts::int) AS k(n)) = $2::text \
+             AND NOT EXISTS (SELECT 1 FROM generate_series(1, ix.indnkeyatts::int) AS k(n) \
+                         WHERE pg_get_indexdef(ix.indexrelid, k.n::int, true) ~ '[( ]')"
+        }
+        Reflect::CreateSql => return None,
     })
 }
 
@@ -158,45 +240,139 @@ const fn sqlite(what: Reflect) -> Option<&'static str> {
     Some(match what {
         Reflect::Tables => {
             "SELECT name, NULL FROM sqlite_master WHERE type = 'table' \
-             AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' ORDER BY name"
+             AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND (?1 IS NULL OR name = ?1) ORDER BY name"
         }
-        Reflect::Columns => {
-            "SELECT m.name, p.name, p.type, p.\"notnull\", p.dflt_value, p.pk, p.hidden \
-             FROM sqlite_master m, pragma_table_xinfo(m.name) p \
-             WHERE m.type = 'table' AND m.name NOT LIKE 'sqlite\\_%' ESCAPE '\\' \
-             ORDER BY m.name, p.cid"
+        Reflect::Views => "SELECT name FROM sqlite_master WHERE type = 'view' ORDER BY name",
+        Reflect::Columns => concat!(sqlite_columns!(), " ORDER BY m.name, p.cid"),
+        Reflect::OneColumn => {
+            concat!(sqlite_columns!(), " AND p.name = ?2 ORDER BY m.name, p.cid")
         }
         Reflect::Indexes => {
             "SELECT m.name, l.name, l.\"unique\", l.partial, l.origin, x.name, x.\"desc\" \
              FROM sqlite_master m, pragma_index_list(m.name) l, pragma_index_xinfo(l.name) x \
              WHERE m.type = 'table' AND m.name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND x.key = 1 \
+               AND (?1 IS NULL OR m.name = ?1) \
              ORDER BY m.name, l.name, x.seqno"
         }
         Reflect::ForeignKeys => {
             "SELECT m.name, f.id, f.seq, f.\"table\", f.\"from\", f.\"to\", f.on_update, f.on_delete \
              FROM sqlite_master m, pragma_foreign_key_list(m.name) f \
              WHERE m.type = 'table' AND m.name NOT LIKE 'sqlite\\_%' ESCAPE '\\' \
+               AND (?1 IS NULL OR m.name = ?1) \
              ORDER BY m.name, f.id, f.seq"
         }
-        Reflect::TableSql => {
-            "SELECT name, sql FROM sqlite_master WHERE type = 'table' \
-             AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' ORDER BY name"
+        Reflect::PrimaryKeys => {
+            "SELECT m.name, p.name FROM sqlite_master m, pragma_table_info(m.name) p \
+             WHERE m.type = 'table' AND m.name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND p.pk > 0 \
+               AND (?1 IS NULL OR m.name = ?1) \
+             ORDER BY m.name, p.pk"
         }
-        Reflect::IndexSql => {
-            "SELECT name, sql FROM sqlite_master WHERE type = 'index' AND sql IS NOT NULL \
-             ORDER BY name"
+        Reflect::CreateSql => {
+            "SELECT type, name, tbl_name, sql FROM sqlite_master \
+             WHERE type IN ('table', 'index') AND sql IS NOT NULL \
+               AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND (?1 IS NULL OR tbl_name = ?1) \
+             ORDER BY type, name"
         }
-        Reflect::PrimaryKeys
-        | Reflect::Extensions
+        Reflect::Versions => {
+            "SELECT CAST(version AS text) FROM schema_migrations ORDER BY version DESC"
+        }
+        Reflect::HasTable => {
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1 \
+             AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'"
+        }
+        Reflect::HasView => "SELECT 1 FROM sqlite_master WHERE type = 'view' AND name = ?1",
+        Reflect::HasIndex => {
+            "SELECT 1 FROM pragma_index_list(?1) WHERE name = ?2 AND origin = 'c'"
+        }
+        // an index whose keys are all plain columns and read, in order, as the second bind
+        Reflect::HasIndexOn => {
+            "SELECT 1 FROM pragma_index_list(?1) il WHERE il.origin = 'c' \
+             AND NOT EXISTS (SELECT 1 FROM pragma_index_info(il.name) WHERE name IS NULL) \
+             AND (SELECT group_concat(name, ',') FROM \
+                  (SELECT name FROM pragma_index_info(il.name) ORDER BY seqno)) = ?2"
+        }
+        Reflect::Extensions
         | Reflect::Enums
         | Reflect::Checks
-        | Reflect::UniqueConstraints
+        | Reflect::Uniques
         | Reflect::Exclusions => return None,
     })
 }
 
-/// The statement behind a dump's version list.
-#[must_use]
-pub const fn versions() -> &'static str {
-    "SELECT CAST(version AS text) FROM schema_migrations ORDER BY version DESC"
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const WHOLE: [Reflect; 8] = [
+        Reflect::Tables,
+        Reflect::Columns,
+        Reflect::Indexes,
+        Reflect::ForeignKeys,
+        Reflect::PrimaryKeys,
+        Reflect::Checks,
+        Reflect::Uniques,
+        Reflect::Exclusions,
+    ];
+
+    /// SQL snapshot: every whole-schema read filters on its first bind, the same text for the
+    /// dump (`NULL`) and for one table.
+    #[test]
+    fn whole_schema_reads_take_an_optional_table_filter() {
+        for read in WHOLE {
+            let pg = statement(Dialect::Postgres, read).unwrap();
+            assert!(pg.contains("$1::text IS NULL OR"), "{read:?}: {pg}");
+        }
+        for read in [
+            Reflect::Tables,
+            Reflect::Columns,
+            Reflect::Indexes,
+            Reflect::ForeignKeys,
+            Reflect::PrimaryKeys,
+            Reflect::CreateSql,
+        ] {
+            let lite = statement(Dialect::Sqlite, read).unwrap();
+            assert!(lite.contains("?1 IS NULL OR"), "{read:?}: {lite}");
+        }
+    }
+
+    #[test]
+    fn catalog_sql_snapshot() {
+        let s = statement(Dialect::Sqlite, Reflect::Columns).unwrap();
+        assert!(s.starts_with(
+            "SELECT m.name, p.name, p.type, p.\"notnull\", p.dflt_value, p.pk, p.hidden, "
+        ));
+        assert!(s.ends_with("AND (?1 IS NULL OR m.name = ?1) ORDER BY m.name, p.cid"));
+        let one = statement(Dialect::Sqlite, Reflect::OneColumn).unwrap();
+        assert!(one.contains("AND p.name = ?2 ORDER BY m.name, p.cid"));
+        let p = statement(Dialect::Postgres, Reflect::Columns).unwrap();
+        assert!(p.contains("format_type(a.atttypid, a.atttypmod)"));
+        assert!(p.ends_with("ORDER BY c.relname, a.attnum"));
+        assert_eq!(
+            statement(Dialect::Postgres, Reflect::Versions),
+            statement(Dialect::Sqlite, Reflect::Versions)
+        );
+    }
+
+    #[test]
+    fn kinds_a_dialect_does_not_have_are_none() {
+        for read in [Reflect::Checks, Reflect::Uniques, Reflect::Exclusions, Reflect::Enums, Reflect::Extensions] {
+            assert!(statement(Dialect::Sqlite, read).is_none(), "{read:?}");
+        }
+        assert!(statement(Dialect::Postgres, Reflect::CreateSql).is_none());
+    }
+
+    #[test]
+    fn existence_probes_are_targeted() {
+        for d in [Dialect::Sqlite, Dialect::Postgres] {
+            for r in [
+                Reflect::HasTable,
+                Reflect::HasView,
+                Reflect::OneColumn,
+                Reflect::HasIndex,
+                Reflect::HasIndexOn,
+            ] {
+                assert!(statement(d, r).is_some(), "{d:?} {r:?}");
+            }
+        }
+    }
 }

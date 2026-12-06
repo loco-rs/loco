@@ -5,14 +5,18 @@
 //! declare. It is never the source of a model's structure (that is the `#[model]`
 //! struct); table and column names are therefore plain strings here, the one place
 //! they are. The catalog SQL lives in `render::reflect`, the rows come back through
-//! the executor like any other statement.
+//! the executor like any other statement. The schema dump (`migrate::dump`) reads through
+//! the same statements and the same types (D160).
+
+use std::collections::BTreeMap;
 
 use crate::ast::Statement;
+use crate::driver::Row;
 use crate::error::{Dialect, Error, Result};
 use crate::exec::Executor;
 use crate::model::{Column, Model};
-use crate::render::reflect_table::{sql, Read};
-use crate::types::Bind;
+use crate::render::reflect::{statement, Reflect as Read};
+use crate::types::{Bind, LogicalType};
 
 /// A column's type, as the database reports it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -71,8 +75,13 @@ pub struct DbColumn {
     /// An identity / serial / rowid-alias column.
     pub auto_increment: bool,
     pub comment: Option<String>,
-    /// A generated (computed) column.
-    pub generated: bool,
+    /// A generated column's expression (PostgreSQL). SQLite's pragmas do not report it,
+    /// so a generated SQLite column is `Some("")`.
+    pub generated: Option<String>,
+    /// Filled by the database: identity, `serial`, or `AUTOINCREMENT`.
+    pub identity: bool,
+    /// The catalog's own text of the default, before it is read into `default`.
+    pub default_sql: Option<String>,
 }
 
 impl DbColumn {
@@ -116,6 +125,12 @@ pub struct DbIndex {
     /// The predicate of a partial index.
     pub where_clause: Option<String>,
     pub comment: Option<String>,
+    /// The access method when it is not `btree` (PostgreSQL).
+    pub using: Option<String>,
+    /// The plain columns that sort descending.
+    pub desc: Vec<String>,
+    /// `UNIQUE NULLS NOT DISTINCT` (PostgreSQL 15+).
+    pub nulls_not_distinct: bool,
 }
 
 /// What a foreign key does when the referenced row changes.
@@ -175,6 +190,54 @@ pub struct DbUnique {
     pub nulls_not_distinct: bool,
 }
 
+/// One exclusion constraint (PostgreSQL).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DbExclusion {
+    pub name: String,
+    pub table: String,
+    /// `daterange(a, b) WITH &&`.
+    pub expression: String,
+    pub where_clause: Option<String>,
+    /// The access method (`gist`).
+    pub using: String,
+    pub deferrable: bool,
+    pub initially_deferred: bool,
+}
+
+/// A PostgreSQL enum type.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DbEnum {
+    pub name: String,
+    pub values: Vec<String>,
+}
+
+/// One table with everything the catalog says about it: what `db.schema().table(name)`
+/// returns and what the schema dump is made of.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DbTable {
+    pub name: String,
+    pub comment: Option<String>,
+    pub columns: Vec<DbColumn>,
+    pub indexes: Vec<DbIndex>,
+    /// In constraint order (SQLite: oldest first, as the dump lists them).
+    pub foreign_keys: Vec<DbForeignKey>,
+    pub checks: Vec<DbCheck>,
+    pub uniques: Vec<DbUnique>,
+    pub exclusions: Vec<DbExclusion>,
+}
+
+impl DbTable {
+    /// The primary key columns, in column order.
+    #[must_use]
+    pub fn primary_key(&self) -> Vec<&str> {
+        self.columns
+            .iter()
+            .filter(|c| c.primary_key)
+            .map(|c| c.name.as_str())
+            .collect()
+    }
+}
+
 /// The reader behind `db.schema()`.
 pub struct SchemaReader<'e, E: Executor> {
     exec: &'e E,
@@ -194,10 +257,31 @@ fn text(s: &str) -> Bind {
     Bind::Text(s.to_owned())
 }
 
+fn st(r: &Row, i: usize) -> Result<String> {
+    Ok(r.get_string(i)?.unwrap_or_default())
+}
+
+fn flag(r: &Row, i: usize) -> Result<bool> {
+    Ok(r.get_i64(i)?.unwrap_or(0) != 0)
+}
+
+/// The `CREATE` text of tables and indexes (SQLite: constraint names, checks, deferral and
+/// `AUTOINCREMENT` live only there). Empty on PostgreSQL.
+#[derive(Default)]
+struct CreateSql {
+    tables: BTreeMap<String, String>,
+    indexes: BTreeMap<String, String>,
+}
+
 impl<E: Executor> SchemaReader<'_, E> {
-    async fn rows(&self, read: Read, binds: &[&str]) -> Result<Vec<crate::driver::Row>> {
+    fn postgres(&self) -> bool {
+        self.exec.dialect() == Dialect::Postgres
+    }
+
+    /// One catalog statement. A `None` bind is SQL `NULL` (no filter).
+    async fn rows(&self, read: Read, binds: &[Option<&str>]) -> Result<Vec<Row>> {
         let dialect = self.exec.dialect();
-        let Some(text_sql) = sql(dialect, read) else {
+        let Some(text_sql) = statement(dialect, read) else {
             return Err(Error::Unsupported {
                 feature: "schema reflection of this kind",
                 dialect,
@@ -206,7 +290,10 @@ impl<E: Executor> SchemaReader<'_, E> {
         self.exec
             .__fetch(Statement {
                 sql: text_sql.to_owned(),
-                binds: binds.iter().map(|b| text(b)).collect(),
+                binds: binds
+                    .iter()
+                    .map(|b| b.map_or(Bind::Null(LogicalType::Text), text))
+                    .collect(),
                 // The catalog is read live: a cached answer would hide a migration.
                 skip_cache: true,
                 reports: Vec::new(),
@@ -216,30 +303,30 @@ impl<E: Executor> SchemaReader<'_, E> {
 
     /// Every table, by name.
     pub async fn tables(&self) -> Result<Vec<String>> {
-        self.names(Read::Tables).await
+        self.rows(Read::Tables, &[None])
+            .await?
+            .iter()
+            .map(|r| st(r, 0))
+            .collect()
     }
 
     /// Every view, by name.
     pub async fn views(&self) -> Result<Vec<String>> {
-        self.names(Read::Views).await
-    }
-
-    async fn names(&self, read: Read) -> Result<Vec<String>> {
-        self.rows(read, &[])
+        self.rows(Read::Views, &[])
             .await?
             .iter()
-            .map(|r| Ok(r.get_string(0)?.unwrap_or_default()))
+            .map(|r| st(r, 0))
             .collect()
     }
 
     /// Rails' `table_exists?`.
     pub async fn table_exists(&self, table: &str) -> Result<bool> {
-        Ok(!self.rows(Read::HasTable, &[table]).await?.is_empty())
+        Ok(!self.rows(Read::HasTable, &[Some(table)]).await?.is_empty())
     }
 
     /// Rails' `view_exists?`.
     pub async fn view_exists(&self, view: &str) -> Result<bool> {
-        Ok(!self.rows(Read::HasView, &[view]).await?.is_empty())
+        Ok(!self.rows(Read::HasView, &[Some(view)]).await?.is_empty())
     }
 
     /// Rails' `data_source_exists?`: a table or a view.
@@ -254,51 +341,191 @@ impl<E: Executor> SchemaReader<'_, E> {
         Ok(all)
     }
 
-    /// Rails' `connection.columns(table)`, in table order. Empty for an unknown table.
-    pub async fn columns(&self, table: &str) -> Result<Vec<DbColumn>> {
-        let rows = self.rows(Read::Columns, &[table]).await?;
-        self.decode_columns(&rows)
+    /// One table with its columns, indexes, keys and constraints; `None` when there is no
+    /// such table. The same value the schema dump holds for it.
+    pub async fn table(&self, name: &str) -> Result<Option<DbTable>> {
+        Ok(self.assemble(Some(name)).await?.into_iter().next())
     }
 
-    fn decode_columns(&self, rows: &[crate::driver::Row]) -> Result<Vec<DbColumn>> {
+    /// Every table, in name order: one statement per kind of object, not one per table.
+    pub async fn all_tables(&self) -> Result<Vec<DbTable>> {
+        self.assemble(None).await
+    }
+
+    /// The enum types (PostgreSQL; empty elsewhere).
+    pub async fn enums(&self) -> Result<Vec<DbEnum>> {
+        if !self.postgres() {
+            return Ok(Vec::new());
+        }
+        self.rows(Read::Enums, &[])
+            .await?
+            .iter()
+            .map(|r| {
+                Ok(DbEnum {
+                    name: st(r, 0)?,
+                    values: r.get_array_string(1)?.unwrap_or_default(),
+                })
+            })
+            .collect()
+    }
+
+    /// The installed extensions other than `plpgsql` (PostgreSQL; empty elsewhere).
+    pub async fn extensions(&self) -> Result<Vec<String>> {
+        if !self.postgres() {
+            return Ok(Vec::new());
+        }
+        self.rows(Read::Extensions, &[])
+            .await?
+            .iter()
+            .map(|r| st(r, 0))
+            .collect()
+    }
+
+    async fn assemble(&self, filter: Option<&str>) -> Result<Vec<DbTable>> {
+        let mut tables: BTreeMap<String, DbTable> = BTreeMap::new();
+        for r in self.rows(Read::Tables, &[filter]).await? {
+            let name = st(&r, 0)?;
+            tables.insert(
+                name.clone(),
+                DbTable {
+                    name,
+                    comment: r.get_string(1)?,
+                    columns: Vec::new(),
+                    indexes: Vec::new(),
+                    foreign_keys: Vec::new(),
+                    checks: Vec::new(),
+                    uniques: Vec::new(),
+                    exclusions: Vec::new(),
+                },
+            );
+        }
+        let create = self.create_sql(filter).await?;
+        let columns = self.load_columns(filter, None, &create).await?;
+        let mut names: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        for (table, c) in &columns {
+            names.entry(table.clone()).or_default().push(c.name.clone());
+        }
+        for (table, c) in columns {
+            if let Some(t) = tables.get_mut(&table) {
+                t.columns.push(c);
+            }
+        }
+        for i in self.load_indexes(filter, &names, &create).await? {
+            if let Some(t) = tables.get_mut(&i.table) {
+                t.indexes.push(i);
+            }
+        }
+        for k in self.load_foreign_keys(filter, &create).await? {
+            if let Some(t) = tables.get_mut(&k.from_table) {
+                t.foreign_keys.push(k);
+            }
+        }
+        for c in self.load_checks(filter, &create).await? {
+            if let Some(t) = tables.get_mut(&c.table) {
+                t.checks.push(c);
+            }
+        }
+        for u in self.load_uniques(filter).await? {
+            if let Some(t) = tables.get_mut(&u.table) {
+                t.uniques.push(u);
+            }
+        }
+        for e in self.load_exclusions(filter).await? {
+            if let Some(t) = tables.get_mut(&e.table) {
+                t.exclusions.push(e);
+            }
+        }
+        Ok(tables.into_values().collect())
+    }
+
+    async fn create_sql(&self, filter: Option<&str>) -> Result<CreateSql> {
+        let mut out = CreateSql::default();
+        if self.postgres() {
+            return Ok(out);
+        }
+        for r in self.rows(Read::CreateSql, &[filter]).await? {
+            let (kind, name, sql) = (st(&r, 0)?, st(&r, 1)?, st(&r, 3)?);
+            if kind == "table" {
+                out.tables.insert(name, sql);
+            } else {
+                out.indexes.insert(name, sql);
+            }
+        }
+        Ok(out)
+    }
+
+    /// Rails' `connection.columns(table)`, in table order. Empty for an unknown table.
+    pub async fn columns(&self, table: &str) -> Result<Vec<DbColumn>> {
+        let create = self.create_sql(Some(table)).await?;
+        Ok(self
+            .load_columns(Some(table), None, &create)
+            .await?
+            .into_iter()
+            .map(|(_, c)| c)
+            .collect())
+    }
+
+    async fn load_columns(
+        &self,
+        table: Option<&str>,
+        column: Option<&str>,
+        create: &CreateSql,
+    ) -> Result<Vec<(String, DbColumn)>> {
+        let rows = match column {
+            Some(c) => self.rows(Read::OneColumn, &[table, Some(c)]).await?,
+            None => self.rows(Read::Columns, &[table]).await?,
+        };
         let mut out = Vec::with_capacity(rows.len());
-        if self.exec.dialect() == Dialect::Postgres {
-            for r in rows {
-                let identity = r.get_string(5)?.unwrap_or_default();
-                let default = r.get_string(3)?;
+        for r in &rows {
+            let table = st(r, 0)?;
+            if self.postgres() {
+                let identity = st(r, 5)?;
+                let default = r.get_string(4)?;
+                let serial = default.as_deref().is_some_and(|d| d.starts_with("nextval("));
                 let mut c = column_of(
-                    r.get_string(0)?.unwrap_or_default(),
-                    &r.get_string(1)?.unwrap_or_default(),
-                    r.get_i64(2)?.unwrap_or(0) == 0,
+                    st(r, 1)?,
+                    &st(r, 2)?,
+                    r.get_i64(3)?.unwrap_or(0) == 0,
                     default.as_deref(),
                 );
-                c.comment = r.get_string(4)?.filter(|s| !s.trim().is_empty());
-                c.primary_key = r.get_bool(7)?.unwrap_or(false);
+                c.default_sql = default.clone();
+                c.comment = r.get_string(7)?.filter(|s| !s.trim().is_empty());
+                c.primary_key = r.get_bool(8)?.unwrap_or(false);
                 c.auto_increment = !identity.is_empty()
                     || c.default_expression().is_some_and(|e| e.starts_with("nextval("));
-                c.generated = !r.get_string(6)?.unwrap_or_default().is_empty();
+                c.identity = !identity.is_empty() || serial;
+                if !st(r, 6)?.is_empty() {
+                    c.generated = Some(default.unwrap_or_default());
+                }
                 if !identity.is_empty() {
                     c.default = None;
                 }
-                out.push(c);
-            }
-        } else {
-            for r in rows {
-                if r.get_i64(5)?.unwrap_or(0) == 1 {
+                out.push((table, c));
+            } else {
+                let hidden = r.get_i64(6)?.unwrap_or(0);
+                if hidden == 1 {
                     continue; // a hidden column of a virtual table
                 }
                 let mut c = column_of(
-                    r.get_string(0)?.unwrap_or_default(),
-                    &r.get_string(1)?.unwrap_or_default(),
-                    r.get_i64(2)?.unwrap_or(0) == 0,
-                    r.get_string(3)?.as_deref(),
+                    st(r, 1)?,
+                    &st(r, 2)?,
+                    r.get_i64(3)?.unwrap_or(0) == 0,
+                    r.get_string(4)?.as_deref(),
                 );
-                c.primary_key = r.get_i64(4)?.unwrap_or(0) > 0;
+                c.default_sql = r.get_string(4)?;
+                c.primary_key = r.get_i64(5)?.unwrap_or(0) > 0;
                 c.auto_increment = c.primary_key
-                    && r.get_i64(6)?.unwrap_or(0) == 1
+                    && r.get_i64(7)?.unwrap_or(0) == 1
                     && c.sql_type.eq_ignore_ascii_case("integer");
-                c.generated = r.get_i64(5)?.unwrap_or(0) >= 2;
-                out.push(c);
+                c.identity = c.primary_key
+                    && create
+                        .tables
+                        .get(&table)
+                        .is_some_and(|sql| sql.to_ascii_uppercase().contains("AUTOINCREMENT"));
+                if hidden >= 2 {
+                    c.generated = Some(String::new());
+                }
+                out.push((table, c));
             }
         }
         Ok(out)
@@ -306,8 +533,13 @@ impl<E: Executor> SchemaReader<'_, E> {
 
     /// One column of a table (one targeted query).
     pub async fn column(&self, table: &str, name: &str) -> Result<Option<DbColumn>> {
-        let rows = self.rows(Read::OneColumn, &[table, name]).await?;
-        Ok(self.decode_columns(&rows)?.into_iter().next())
+        let create = self.create_sql(Some(table)).await?;
+        Ok(self
+            .load_columns(Some(table), Some(name), &create)
+            .await?
+            .into_iter()
+            .next()
+            .map(|(_, c)| c))
     }
 
     /// Rails' `column_exists?(table, column)`.
@@ -317,58 +549,168 @@ impl<E: Executor> SchemaReader<'_, E> {
 
     /// The primary key's columns in key order; empty for a table or view without one.
     pub async fn primary_key(&self, table: &str) -> Result<Vec<String>> {
-        self.names_for(Read::PrimaryKey, table).await
-    }
-
-    async fn names_for(&self, read: Read, table: &str) -> Result<Vec<String>> {
-        self.rows(read, &[table])
-            .await?
-            .iter()
-            .map(|r| Ok(r.get_string(0)?.unwrap_or_default()))
-            .collect()
+        let mut out = Vec::new();
+        for r in self.rows(Read::PrimaryKeys, &[Some(table)]).await? {
+            if self.postgres() {
+                out.extend(r.get_array_string(1)?.unwrap_or_default());
+            } else {
+                out.push(st(&r, 1)?);
+            }
+        }
+        Ok(out)
     }
 
     /// Rails' `indexes(table)`, in name order.
     pub async fn indexes(&self, table: &str) -> Result<Vec<DbIndex>> {
-        let postgres = self.exec.dialect() == Dialect::Postgres;
-        let mut out: Vec<DbIndex> = Vec::new();
-        for r in self.rows(Read::Indexes, &[table]).await? {
-            let name = r.get_string(0)?.unwrap_or_default();
-            if out.last().is_none_or(|i| i.name != name) {
-                let (unique, where_clause, comment) = if postgres {
-                    (
-                        r.get_bool(1)?.unwrap_or(false),
-                        r.get_string(2)?,
-                        r.get_string(4)?,
-                    )
+        let create = self.create_sql(Some(table)).await?;
+        let mut names: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        if self.postgres() {
+            for (t, c) in self.load_columns(Some(table), None, &create).await? {
+                names.entry(t).or_default().push(c.name);
+            }
+        }
+        self.load_indexes(Some(table), &names, &create).await
+    }
+
+    async fn load_indexes(
+        &self,
+        filter: Option<&str>,
+        columns: &BTreeMap<String, Vec<String>>,
+        create: &CreateSql,
+    ) -> Result<Vec<DbIndex>> {
+        let rows = self.rows(Read::Indexes, &[filter]).await?;
+        let mut out = Vec::new();
+        if self.postgres() {
+            for r in &rows {
+                let table = st(r, 0)?;
+                let parts = r.get_array_string(5)?.unwrap_or_default();
+                let flags: Vec<i32> = st(r, 6)?
+                    .split_whitespace()
+                    .filter_map(|v| v.parse().ok())
+                    .collect();
+                let names: Vec<String> = parts.iter().map(|p| unquote(p)).collect();
+                let known = columns.get(&table);
+                let all_columns = names
+                    .iter()
+                    .all(|n| known.is_some_and(|k| k.iter().any(|c| c == n)));
+                let descending = |i: usize| flags.get(i).is_some_and(|f| f & 1 == 1);
+                let (cols, expressions, desc) = if all_columns {
+                    let desc = names
+                        .iter()
+                        .enumerate()
+                        .filter(|(i, _)| descending(*i))
+                        .map(|(_, n)| n.clone())
+                        .collect();
+                    (names, Vec::new(), desc)
                 } else {
-                    let ddl = r.get_string(4)?.unwrap_or_default();
-                    (
-                        r.get_i64(1)?.unwrap_or(0) == 1,
-                        ddl.to_ascii_uppercase()
-                            .rfind(" WHERE ")
-                            .map(|at| ddl[at + 7..].trim().to_owned()),
-                        None,
-                    )
+                    let texts = parts
+                        .iter()
+                        .enumerate()
+                        .map(|(i, p)| {
+                            let p = p
+                                .split_whitespace()
+                                .collect::<Vec<_>>()
+                                .join(" ")
+                                .replace("( ", "(")
+                                .replace(" )", ")");
+                            if descending(i) {
+                                format!("{p} DESC")
+                            } else {
+                                p
+                            }
+                        })
+                        .collect();
+                    (Vec::new(), texts, Vec::new())
                 };
+                let method = st(r, 3)?;
                 out.push(DbIndex {
-                    name: name.clone(),
-                    table: table.to_owned(),
-                    columns: Vec::new(),
-                    expressions: Vec::new(),
-                    unique,
-                    where_clause,
-                    comment,
+                    name: st(r, 1)?,
+                    table,
+                    columns: cols,
+                    expressions,
+                    unique: flag(r, 2)?,
+                    where_clause: r.get_string(4)?,
+                    comment: r.get_string(8)?,
+                    using: (method != "btree").then_some(method),
+                    desc,
+                    nulls_not_distinct: r.get_string(7)?.as_deref() == Some("true"),
                 });
             }
-            // SQLite names no column for an expression key, so there is nothing to list.
-            if let (Some(key), Some(last)) = (r.get_string(3)?, out.last_mut()) {
-                if key.contains(['(', ' ']) {
-                    last.expressions.push(key);
-                } else {
-                    last.columns.push(key.trim_matches('"').to_owned());
-                }
+            return Ok(out);
+        }
+        // SQLite: one row per key column; group them by index, keeping the key order.
+        struct Found {
+            index: DbIndex,
+            partial: bool,
+            expression: bool,
+        }
+        let mut found: Vec<Found> = Vec::new();
+        for r in &rows {
+            let (table, name) = (st(r, 0)?, st(r, 1)?);
+            if st(r, 4)? == "pk" || name.starts_with("sqlite_autoindex") {
+                continue;
             }
+            if found
+                .last()
+                .is_none_or(|f| f.index.table != table || f.index.name != name)
+            {
+                found.push(Found {
+                    index: DbIndex {
+                        name,
+                        table,
+                        columns: Vec::new(),
+                        expressions: Vec::new(),
+                        unique: flag(r, 2)?,
+                        where_clause: None,
+                        comment: None,
+                        using: None,
+                        desc: Vec::new(),
+                        nulls_not_distinct: false,
+                    },
+                    partial: flag(r, 3)?,
+                    expression: false,
+                });
+            }
+            let Some(last) = found.last_mut() else {
+                continue;
+            };
+            match r.get_string(5)? {
+                Some(c) => {
+                    if r.get_i64(6)?.unwrap_or(0) == 1 {
+                        last.index.desc.push(c.clone());
+                    }
+                    last.index.columns.push(c);
+                }
+                None => last.expression = true,
+            }
+        }
+        for Found {
+            mut index,
+            partial,
+            expression,
+        } in found
+        {
+            let sql = create.indexes.get(&index.name).cloned().unwrap_or_default();
+            if partial {
+                index.where_clause = sql
+                    .to_ascii_uppercase()
+                    .rfind(" WHERE ")
+                    .map(|at| sql[at + 7..].trim().to_owned());
+            }
+            if expression {
+                // `CREATE INDEX n ON t (expr, …) WHERE …`: what is inside the first group
+                // that follows the table name.
+                index.columns.clear();
+                index.desc.clear();
+                index.expressions.extend(sql.find(" ON ").and_then(|on| {
+                    let after = &sql[on + 4..];
+                    after
+                        .find('(')
+                        .and_then(|at| balanced_group(&after[at..]))
+                        .map(|(inner, _)| inner.to_owned())
+                }));
+            }
+            out.push(index);
         }
         Ok(out)
     }
@@ -381,83 +723,94 @@ impl<E: Executor> SchemaReader<'_, E> {
     /// Rails' `index_exists?(table, columns)`: an index on exactly these columns.
     pub async fn index_exists(&self, table: &str, columns: &[&str]) -> Result<bool> {
         let keys = columns.join(",");
-        Ok(!self.rows(Read::HasIndexOn, &[table, &keys]).await?.is_empty())
+        Ok(!self
+            .rows(Read::HasIndexOn, &[Some(table), Some(&keys)])
+            .await?
+            .is_empty())
     }
 
     /// Rails' `index_name_exists?`.
     pub async fn index_name_exists(&self, table: &str, name: &str) -> Result<bool> {
-        Ok(!self.rows(Read::HasIndex, &[table, name]).await?.is_empty())
+        Ok(!self
+            .rows(Read::HasIndex, &[Some(table), Some(name)])
+            .await?
+            .is_empty())
     }
 
     /// Rails' `foreign_keys(table)`: one entry per key, in name order (PostgreSQL) or
     /// newest first (SQLite).
     pub async fn foreign_keys(&self, table: &str) -> Result<Vec<DbForeignKey>> {
-        let postgres = self.exec.dialect() == Dialect::Postgres;
-        let mut out: Vec<DbForeignKey> = Vec::new();
-        let ddl = if postgres {
-            String::new()
-        } else {
-            self.rows(Read::TableSql, &[table])
-                .await?
-                .first()
-                .map(|r| r.get_string(0))
-                .transpose()?
-                .flatten()
-                .unwrap_or_default()
-        };
-        let mut last_id = None;
-        for r in self.rows(Read::ForeignKeys, &[table]).await? {
-            if postgres {
-                let name = r.get_string(0)?.unwrap_or_default();
-                let (from, to) = (
-                    r.get_string(2)?.unwrap_or_default(),
-                    r.get_string(3)?.unwrap_or_default(),
-                );
-                if let Some(k) = out.last_mut().filter(|k| k.name.as_deref() == Some(&name)) {
-                    k.columns.push(from);
-                    k.primary_keys.push(to);
-                    continue;
-                }
+        let create = self.create_sql(Some(table)).await?;
+        let mut keys = self.load_foreign_keys(Some(table), &create).await?;
+        if !self.postgres() {
+            keys.reverse();
+        }
+        Ok(keys)
+    }
+
+    async fn load_foreign_keys(
+        &self,
+        filter: Option<&str>,
+        create: &CreateSql,
+    ) -> Result<Vec<DbForeignKey>> {
+        let rows = self.rows(Read::ForeignKeys, &[filter]).await?;
+        let mut out = Vec::new();
+        if self.postgres() {
+            for r in &rows {
                 out.push(DbForeignKey {
-                    name: Some(name),
-                    from_table: table.to_owned(),
-                    to_table: r.get_string(1)?.unwrap_or_default(),
-                    columns: vec![from],
-                    primary_keys: vec![to],
-                    on_update: pg_action(&r.get_string(4)?.unwrap_or_default()),
-                    on_delete: pg_action(&r.get_string(5)?.unwrap_or_default()),
-                    deferrable: r.get_bool(6)?.unwrap_or(false),
-                    initially_deferred: r.get_bool(7)?.unwrap_or(false),
-                    validated: r.get_bool(8)?.unwrap_or(true),
-                });
-            } else {
-                let id = r.get_i64(0)?.unwrap_or(0);
-                let (from, to) = (
-                    r.get_string(2)?.unwrap_or_default(),
-                    r.get_string(3)?.unwrap_or_default(),
-                );
-                if last_id == Some(id) {
-                    if let Some(k) = out.last_mut() {
-                        k.columns.push(from);
-                        k.primary_keys.push(to);
-                    }
-                    continue;
-                }
-                last_id = Some(id);
-                let (name, deferrable, deferred) = sqlite_fk_meta(&ddl, &from);
-                out.push(DbForeignKey {
-                    name,
-                    from_table: table.to_owned(),
-                    to_table: r.get_string(1)?.unwrap_or_default(),
-                    columns: vec![from],
-                    primary_keys: vec![to],
-                    on_update: sqlite_action(&r.get_string(4)?.unwrap_or_default()),
-                    on_delete: sqlite_action(&r.get_string(5)?.unwrap_or_default()),
-                    deferrable,
-                    initially_deferred: deferred,
-                    validated: true,
+                    name: Some(st(r, 1)?),
+                    from_table: st(r, 0)?,
+                    to_table: st(r, 2)?,
+                    columns: r.get_array_string(8)?.unwrap_or_default(),
+                    primary_keys: r.get_array_string(9)?.unwrap_or_default(),
+                    on_update: pg_action(&st(r, 3)?),
+                    on_delete: pg_action(&st(r, 4)?),
+                    deferrable: flag(r, 5)?,
+                    initially_deferred: flag(r, 6)?,
+                    validated: flag(r, 7)?,
                 });
             }
+            return Ok(out);
+        }
+        // One key per `(table, id)`, its columns in `seq` order.
+        type Part = (String, String, String, String, String);
+        let mut grouped: BTreeMap<(String, i64), Vec<Part>> = BTreeMap::new();
+        for r in &rows {
+            grouped
+                .entry((st(r, 0)?, r.get_i64(1)?.unwrap_or(0)))
+                .or_default()
+                .push((
+                    st(r, 3)?,
+                    st(r, 4)?,
+                    r.get_string(5)?.unwrap_or_else(|| "id".to_owned()),
+                    st(r, 6)?,
+                    st(r, 7)?,
+                ));
+        }
+        let mut texts: BTreeMap<String, SqliteTableText> = BTreeMap::new();
+        for ((table, _), key) in grouped {
+            if !texts.contains_key(&table) {
+                let parsed = sqlite_table_text(create.tables.get(&table).map_or("", String::as_str), &table);
+                texts.insert(table.clone(), parsed);
+            }
+            let columns: Vec<String> = key.iter().map(|k| k.1.clone()).collect();
+            let text = texts
+                .get(&table)
+                .and_then(|x| x.foreign.iter().find(|f| f.0 == columns));
+            let deferrable = text.is_some_and(|f| f.2);
+            out.push(DbForeignKey {
+                name: text.and_then(|f| f.1.clone()),
+                from_table: table,
+                to_table: key[0].0.clone(),
+                primary_keys: key.iter().map(|k| k.2.clone()).collect(),
+                on_update: sqlite_action(&key[0].3),
+                on_delete: sqlite_action(&key[0].4),
+                deferrable,
+                // `f.3` is "immediate": deferrable and not `INITIALLY DEFERRED`.
+                initially_deferred: deferrable && text.is_some_and(|f| !f.3),
+                validated: true,
+                columns,
+            });
         }
         Ok(out)
     }
@@ -547,27 +900,26 @@ impl<E: Executor> SchemaReader<'_, E> {
 
     /// Rails' `check_constraints(table)`.
     pub async fn check_constraints(&self, table: &str) -> Result<Vec<DbCheck>> {
-        if self.exec.dialect() != Dialect::Postgres {
-            let ddl = self
-                .rows(Read::TableSql, &[table])
-                .await?
-                .first()
-                .map(|r| r.get_string(0))
-                .transpose()?
-                .flatten()
-                .unwrap_or_default();
-            return Ok(sqlite_checks(&ddl, table));
-        }
+        let create = self.create_sql(Some(table)).await?;
+        self.load_checks(Some(table), &create).await
+    }
+
+    async fn load_checks(&self, filter: Option<&str>, create: &CreateSql) -> Result<Vec<DbCheck>> {
         let mut out = Vec::new();
-        for r in self.rows(Read::Checks, &[table]).await? {
-            let def = r.get_string(1)?.unwrap_or_default();
-            let body = def.strip_prefix("CHECK ").unwrap_or(&def);
-            let body = body.split(" NOT VALID").next().unwrap_or(body);
+        if !self.postgres() {
+            for (table, sql) in &create.tables {
+                out.extend(sqlite_table_text(sql, table).checks);
+            }
+            return Ok(out);
+        }
+        for r in self.rows(Read::Checks, &[filter]).await? {
+            let def = st(&r, 2)?;
+            let body = def.split(" NOT VALID").next().unwrap_or(&def);
             out.push(DbCheck {
-                name: r.get_string(0)?,
-                table: table.to_owned(),
-                expression: strip_parens(body).to_owned(),
-                validated: r.get_bool(2)?.unwrap_or(true),
+                name: Some(st(&r, 1)?),
+                table: st(&r, 0)?,
+                expression: strip_check(body),
+                validated: flag(&r, 3)?,
             });
         }
         Ok(out)
@@ -584,34 +936,351 @@ impl<E: Executor> SchemaReader<'_, E> {
 
     /// Rails' `unique_constraints(table)` (PostgreSQL).
     pub async fn unique_constraints(&self, table: &str) -> Result<Vec<DbUnique>> {
-        let mut out: Vec<DbUnique> = Vec::new();
-        for r in self.rows(Read::Uniques, &[table]).await? {
-            let name = r.get_string(0)?.unwrap_or_default();
-            let column = r.get_string(1)?.unwrap_or_default();
-            if let Some(u) = out.last_mut().filter(|u| u.name == name) {
-                u.columns.push(column);
-                continue;
-            }
-            out.push(DbUnique {
-                name,
-                table: table.to_owned(),
-                columns: vec![column],
-                deferrable: r.get_bool(2)?.unwrap_or(false),
-                initially_deferred: r.get_bool(3)?.unwrap_or(false),
-                nulls_not_distinct: r.get_bool(4)?.unwrap_or(false),
+        if !self.postgres() {
+            return Err(Error::Unsupported {
+                feature: "schema reflection of this kind",
+                dialect: self.exec.dialect(),
             });
+        }
+        self.load_uniques(Some(table)).await
+    }
+
+    async fn load_uniques(&self, filter: Option<&str>) -> Result<Vec<DbUnique>> {
+        if !self.postgres() {
+            return Ok(Vec::new());
+        }
+        let mut out = Vec::new();
+        for r in self.rows(Read::Uniques, &[filter]).await? {
+            out.push(DbUnique {
+                name: st(&r, 1)?,
+                table: st(&r, 0)?,
+                columns: r.get_array_string(5)?.unwrap_or_default(),
+                deferrable: flag(&r, 2)?,
+                initially_deferred: flag(&r, 3)?,
+                nulls_not_distinct: r.get_string(4)?.as_deref() == Some("true"),
+            });
+        }
+        Ok(out)
+    }
+
+    async fn load_exclusions(&self, filter: Option<&str>) -> Result<Vec<DbExclusion>> {
+        if !self.postgres() {
+            return Ok(Vec::new());
+        }
+        let mut out = Vec::new();
+        for r in self.rows(Read::Exclusions, &[filter]).await? {
+            let (deferrable, deferred) = (flag(&r, 3)?, flag(&r, 4)?);
+            if let Some(e) =
+                parse_exclusion(&st(&r, 0)?, &st(&r, 1)?, &st(&r, 2)?, deferrable, deferred)
+            {
+                out.push(e);
+            }
         }
         Ok(out)
     }
 }
 
-fn strip_parens(mut s: &str) -> &str {
-    s = s.trim();
-    while s.starts_with('(') && s.ends_with(')') && balanced(&s[1..s.len() - 1]) {
-        s = s[1..s.len() - 1].trim();
-    }
-    s
+/// `name` without its double quotes (`"a b"` is `a b`).
+fn unquote(name: &str) -> String {
+    name.strip_prefix('"')
+        .and_then(|n| n.strip_suffix('"'))
+        .map_or_else(|| name.to_owned(), |n| n.replace("\"\"", "\""))
 }
+
+/// A CHECK definition as PostgreSQL prints it, without `CHECK`, the outer parentheses and
+/// the casts it adds to numbers.
+fn strip_check(def: &str) -> String {
+    let mut text = def.trim();
+    if let Some(rest) = text.strip_prefix("CHECK") {
+        text = rest.trim();
+    }
+    while let Some(inner) = unwrap_parens(text) {
+        text = inner;
+    }
+    // `(0)::numeric` is how PostgreSQL spells a number it cast; it is `0` to the reader.
+    let mut out = String::new();
+    let mut rest = text.trim();
+    while let Some(at) = rest.find('(') {
+        let tail = &rest[at + 1..];
+        let number: String = tail
+            .chars()
+            .take_while(|c| c.is_ascii_digit() || *c == '.' || *c == '-')
+            .collect();
+        let cast = tail[number.len()..].strip_prefix(")::").and_then(|after| {
+            ["numeric", "integer", "bigint", "smallint", "double precision"]
+                .iter()
+                .find(|ty| after.starts_with(**ty))
+                .map(|ty| after.len() - ty.len())
+        });
+        match cast {
+            Some(left) if !number.is_empty() => {
+                out.push_str(&rest[..at]);
+                out.push_str(&number);
+                rest = &tail[tail.len() - left..];
+            }
+            _ => {
+                out.push_str(&rest[..=at]);
+                rest = tail;
+            }
+        }
+    }
+    out.push_str(rest);
+    out.trim().to_owned()
+}
+
+/// `(a)` -> `a` when the first `(` closes at the end.
+fn unwrap_parens(text: &str) -> Option<&str> {
+    let inner = text.strip_prefix('(')?.strip_suffix(')')?;
+    let mut depth = 0i32;
+    let mut quote = false;
+    for c in inner.chars() {
+        match c {
+            '\'' => quote = !quote,
+            '(' if !quote => depth += 1,
+            ')' if !quote => {
+                depth -= 1;
+                if depth < 0 {
+                    return None;
+                }
+            }
+            _ => {}
+        }
+    }
+    (depth == 0).then_some(inner.trim())
+}
+
+/// `EXCLUDE USING gist (daterange(a, b) WITH &&) WHERE ((a IS NOT NULL))` and the
+/// deferral words.
+fn parse_exclusion(
+    table: &str,
+    name: &str,
+    def: &str,
+    deferrable: bool,
+    deferred: bool,
+) -> Option<DbExclusion> {
+    let rest = def.strip_prefix("EXCLUDE USING ")?;
+    let (using, rest) = rest.split_once(' ')?;
+    let open = rest.find('(')?;
+    let mut depth = 0i32;
+    let mut close = None;
+    for (i, c) in rest.char_indices().skip(open) {
+        match c {
+            '(' => depth += 1,
+            ')' => {
+                depth -= 1;
+                if depth == 0 {
+                    close = Some(i);
+                    break;
+                }
+            }
+            _ => {}
+        }
+    }
+    let close = close?;
+    let expression = rest[open + 1..close].to_owned();
+    let tail = &rest[close + 1..];
+    let where_clause = tail.find("WHERE ").map(|at| {
+        let clause = &tail[at + 6..];
+        let end = clause.find(" DEFERRABLE").unwrap_or(clause.len());
+        let mut w = clause[..end].trim();
+        while let Some(inner) = unwrap_parens(w) {
+            w = inner;
+        }
+        w.to_owned()
+    });
+    Some(DbExclusion {
+        name: name.to_owned(),
+        table: table.to_owned(),
+        expression,
+        where_clause,
+        using: using.to_owned(),
+        deferrable,
+        initially_deferred: deferrable && deferred,
+    })
+}
+
+// ---- SQLite: what the pragmas do not say lives in the `CREATE TABLE` text ---------------
+
+/// The SQL words of a `CREATE TABLE`, split into top-level comma separated parts.
+fn table_parts(sql: &str) -> Vec<String> {
+    let Some(open) = sql.find('(') else {
+        return Vec::new();
+    };
+    let mut parts = Vec::new();
+    let mut depth = 0i32;
+    let mut quote: Option<char> = None;
+    let mut cur = String::new();
+    for c in sql[open..].chars() {
+        if let Some(q) = quote {
+            cur.push(c);
+            if c == q {
+                quote = None;
+            }
+            continue;
+        }
+        match c {
+            '\'' | '"' | '`' => {
+                quote = Some(c);
+                cur.push(c);
+            }
+            '(' => {
+                depth += 1;
+                if depth > 1 {
+                    cur.push(c);
+                }
+            }
+            ')' => {
+                depth -= 1;
+                if depth == 0 {
+                    break;
+                }
+                cur.push(c);
+            }
+            ',' if depth == 1 => {
+                parts.push(std::mem::take(&mut cur));
+            }
+            c => cur.push(c),
+        }
+    }
+    if !cur.trim().is_empty() {
+        parts.push(cur);
+    }
+    parts.into_iter().map(|p| p.trim().to_owned()).collect()
+}
+
+fn first_word(text: &str) -> (&str, &str) {
+    let text = text.trim_start();
+    let end = match text.chars().next() {
+        Some(q @ ('"' | '`' | '[')) => {
+            let close = if q == '[' { ']' } else { q };
+            text[1..].find(close).map_or(text.len(), |i| i + 2)
+        }
+        _ => text.find(char::is_whitespace).unwrap_or(text.len()),
+    };
+    (&text[..end], &text[end..])
+}
+
+fn bare(name: &str) -> String {
+    name.trim_matches(['"', '`', '[', ']']).to_owned()
+}
+
+/// A balanced `( … )` at the start of `text`: the inside and what follows.
+fn balanced_group(text: &str) -> Option<(&str, &str)> {
+    let text = text.trim_start();
+    if !text.starts_with('(') {
+        return None;
+    }
+    let mut depth = 0i32;
+    let mut quote: Option<char> = None;
+    for (i, c) in text.char_indices() {
+        if let Some(q) = quote {
+            if c == q {
+                quote = None;
+            }
+            continue;
+        }
+        match c {
+            '\'' | '"' => quote = Some(c),
+            '(' => depth += 1,
+            ')' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some((text[1..i].trim(), &text[i + 1..]));
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+struct SqliteTableText {
+    checks: Vec<DbCheck>,
+    /// `(columns, name, deferrable, immediate)` per foreign key clause, by its column list.
+    foreign: Vec<(Vec<String>, Option<String>, bool, bool)>,
+}
+
+fn sqlite_table_text(sql: &str, table: &str) -> SqliteTableText {
+    let mut out = SqliteTableText {
+        checks: Vec::new(),
+        foreign: Vec::new(),
+    };
+    let check = |name: Option<String>, expr: &str| DbCheck {
+        name,
+        table: table.to_owned(),
+        expression: expr.to_owned(),
+        validated: true,
+    };
+    for part in table_parts(sql) {
+        let upper = part.to_ascii_uppercase();
+        let mut name = None;
+        let mut body = part.as_str();
+        if upper.starts_with("CONSTRAINT") {
+            let (_, rest) = first_word(body);
+            let (n, rest) = first_word(rest);
+            name = Some(bare(n));
+            body = rest.trim_start();
+        }
+        let upper_body = body.to_ascii_uppercase();
+        if upper_body.starts_with("CHECK") {
+            if let Some((expr, _)) = balanced_group(&body[5..]) {
+                out.checks.push(check(name, expr));
+            }
+        } else if upper_body.starts_with("FOREIGN KEY") {
+            if let Some((cols, rest)) = balanced_group(&body[11..]) {
+                let cols: Vec<String> = cols.split(',').map(|c| bare(c.trim())).collect();
+                let rest = rest.to_ascii_uppercase();
+                let deferrable = rest.contains("DEFERRABLE") && !rest.contains("NOT DEFERRABLE");
+                let immediate = deferrable && !rest.contains("INITIALLY DEFERRED");
+                out.foreign.push((cols, name, deferrable, immediate));
+            }
+        } else {
+            // A column definition: an inline `CHECK (…)` or `REFERENCES`.
+            let (col, rest) = first_word(body);
+            let rest_upper = rest.to_ascii_uppercase();
+            // A column may carry several `CHECK (…)` clauses; the ones loco-orm writes for a
+            // `varchar(n)` length or an integer's range are the type, not a constraint.
+            let mut from = 0;
+            while let Some(at) = rest_upper[from..].find("CHECK") {
+                let start = from + at + 5;
+                let Some((expr, after)) = balanced_group(&rest[start..]) else {
+                    break;
+                };
+                if !is_type_check(expr) {
+                    out.checks.push(check(None, expr));
+                }
+                from = rest.len() - after.len();
+            }
+            if rest_upper.contains("REFERENCES") {
+                let deferrable =
+                    rest_upper.contains("DEFERRABLE") && !rest_upper.contains("NOT DEFERRABLE");
+                let immediate = deferrable && !rest_upper.contains("INITIALLY DEFERRED");
+                out.foreign
+                    .push((vec![bare(col)], None, deferrable, immediate));
+            }
+        }
+    }
+    out
+}
+
+/// `length("name") <= 40`, `"score" BETWEEN -2147483648 AND 2147483647`: the checks that
+/// give a SQLite column the range of its declared type.
+fn is_type_check(expr: &str) -> bool {
+    let e = expr.trim();
+    if let Some(rest) = e.strip_prefix("length(") {
+        return rest
+            .split_once(") <= ")
+            .is_some_and(|(_, n)| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()));
+    }
+    e.split_once(" BETWEEN ").is_some_and(|(col, range)| {
+        col.starts_with('"')
+            && range.split_once(" AND ").is_some_and(|(lo, hi)| {
+                lo.trim_start_matches('-').chars().all(|c| c.is_ascii_digit())
+                    && hi.chars().all(|c| c.is_ascii_digit())
+            })
+    })
+}
+
 
 fn balanced(s: &str) -> bool {
     let mut depth = 0i32;
@@ -650,70 +1319,6 @@ fn sqlite_action(raw: &str) -> DbAction {
         "SET DEFAULT" => DbAction::SetDefault,
         _ => DbAction::NoAction,
     }
-}
-
-/// The name and deferrability of the foreign key on `column`, from the table's DDL.
-fn sqlite_fk_meta(ddl: &str, column: &str) -> (Option<String>, bool, bool) {
-    let upper = ddl.to_ascii_uppercase();
-    let marker = format!("FOREIGN KEY (\"{}\"", column.to_ascii_uppercase());
-    let Some(at) = upper.find(&marker) else {
-        return (None, false, false);
-    };
-    let name = constraint_name(ddl, &upper, at);
-    let tail = &upper[at..];
-    let end = tail.find("FOREIGN KEY (\"").map_or(tail.len(), |_| {
-        tail[1..].find("FOREIGN KEY (\"").map_or(tail.len(), |n| n + 1)
-    });
-    let tail = &tail[..end];
-    let deferrable = tail.contains("DEFERRABLE") && !tail.contains("NOT DEFERRABLE");
-    (name, deferrable, deferrable && tail.contains("INITIALLY DEFERRED"))
-}
-
-fn sqlite_checks(ddl: &str, table: &str) -> Vec<DbCheck> {
-    let upper = ddl.to_ascii_uppercase();
-    let mut out = Vec::new();
-    let mut from = 0;
-    while let Some(rel) = upper[from..].find("CHECK") {
-        let at = from + rel;
-        let after = &upper[at + 5..];
-        let gap = after.len() - after.trim_start().len();
-        let word_start = upper[..at]
-            .chars()
-            .next_back()
-            .is_none_or(|c| !(c.is_ascii_alphanumeric() || c == '_'));
-        if !word_start || !after[gap..].starts_with('(') {
-            from = at + 5;
-            continue; // `CHECK` inside a name or a string, not a constraint
-        }
-        let open = at + 5 + gap;
-        let mut depth = 0i32;
-        let mut quoted = false;
-        let mut close = None;
-        for (i, c) in ddl[open..].char_indices() {
-            match c {
-                '\'' => quoted = !quoted,
-                '(' if !quoted => depth += 1,
-                ')' if !quoted => {
-                    depth -= 1;
-                    if depth == 0 {
-                        close = Some(open + i);
-                        break;
-                    }
-                }
-                _ => {}
-            }
-        }
-        let Some(close) = close else { break };
-        let name = constraint_name(ddl, &upper, at);
-        out.push(DbCheck {
-            name,
-            table: table.to_owned(),
-            expression: strip_parens(&ddl[open + 1..close]).to_owned(),
-            validated: true,
-        });
-        from = close;
-    }
-    out
 }
 
 fn column_of(name: String, sql_type: &str, null: bool, default: Option<&str>) -> DbColumn {
@@ -776,7 +1381,9 @@ fn column_of(name: String, sql_type: &str, null: bool, default: Option<&str>) ->
         primary_key: false,
         auto_increment: false,
         comment: None,
-        generated: false,
+        generated: None,
+        identity: false,
+        default_sql: None,
     }
 }
 
@@ -837,14 +1444,4 @@ fn parse_default(raw: &str, binary: bool) -> Option<DbDefault> {
     } else {
         DbDefault::Expression(s.to_owned())
     })
-}
-
-/// The name in `CONSTRAINT <name>` directly before `at`, quoted or bare.
-fn constraint_name(ddl: &str, upper: &str, at: usize) -> Option<String> {
-    let c = upper[..at].rfind("CONSTRAINT ")?;
-    let rest = ddl[c + 11..at].trim();
-    if rest.is_empty() || rest.contains(',') {
-        return None;
-    }
-    Some(rest.trim_matches(|ch| ch == '"' || ch == '`').to_owned())
 }

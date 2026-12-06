@@ -2300,6 +2300,20 @@ created with one. `unique_constraints` also reports `nulls_not_distinct` (Postgr
 check's `validated`; a check added with `add_check_not_valid` is validated later by
 `validate_check` (PostgreSQL). A binary column's default reads back as the bytes' text.
 
+`table(name)` reads everything about one table in one value, a `DbTable { name, comment,
+columns, indexes, foreign_keys, checks, uniques, exclusions }`, and `all_tables()` reads every
+table with one statement per kind of object. The schema dump (§64) is made of the same
+`DbTable`s, so what `db.schema().table("books")` returns is what the dump writes for `books`.
+`enums()` and `extensions()` list the PostgreSQL enum types and extensions.
+
+```rust,ignore
+let books: DbTable = db.schema().table("books").await?.expect("books exists");
+assert_eq!(books.primary_key(), ["id"]);
+assert!(books.indexes.iter().any(|i| i.columns == ["author_id", "title"] && i.desc == ["title"]));
+let dump = db.dump_schema(&DumpOptions::new()).await?;
+assert_eq!(dump.tables.iter().find(|t| t.name == "books"), Some(&books));
+```
+
 ## 51. Autosave: saving a record with what it owns
 
 Rails' `post.comments.build(..); post.save` has no counterpart that hides state in the

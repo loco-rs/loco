@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-use loco_orm::migrate::{Change, Migrations, Migrator, Schema, State};
+use loco_orm::migrate::{Change, Migrations, Migrator, Schema, MigrationState};
 use loco_orm::raw;
 use loco_orm_conformance::mig::{Mig, Step};
 use loco_orm_conformance::oracle::Dialect;
@@ -45,7 +45,7 @@ async fn needs_migration(migrator: &Migrator<'_>) -> bool {
         .await
         .unwrap_or_else(|e| panic!("status: {e}"))
         .iter()
-        .any(|s| s.state == State::Pending)
+        .any(|s| s.state == MigrationState::Pending)
 }
 
 /// `migrator.current_version`: 0 when nothing is applied.
