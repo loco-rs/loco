@@ -3,8 +3,9 @@
 //!
 //! Rails' `find_in_batches(start:, finish:)` is `in_batches(load: true)` yielding `to_a`, so
 //! the rows that pass a bound walk `in_batches(..).load(true)`. The composite-key rows are
-//! gapped (`persistence-composite-key`).
+//! gapped (`composite-key-batch-order`).
 
+use loco_orm_conformance::ar::assoc::ck::CkOrder;
 use loco_orm_conformance::ar::assoc::g2::PostSlice;
 use loco_orm_conformance::ar::assoc::l1::StampedDeveloper;
 use loco_orm_conformance::ar::assoc::q6::Subscriber;
@@ -270,11 +271,11 @@ async fn batches__test_in_batches_delete_all_returns_zero_when_no_batches() {
 
 #[tokio::test]
 async fn batches__test_in_batches_when_loaded_runs_no_queries_when_batching_over_cpk_model() {
-    // `Cpk::Order` has a composite primary key; `#[model(key = (a, b))]` is not built.
-    if gap("persistence-composite-key") {
+    // `order: [:desc, :asc]` gives each key column its own direction; `BatchOrder` is one direction.
+    if gap("composite-key-batch-order") {
         return;
     }
-    unreachable!("known gap: persistence-composite-key");
+    unreachable!("known gap: composite-key-batch-order");
 }
 
 #[tokio::test]
@@ -401,20 +402,54 @@ async fn batches__test_in_batches_should_return_all_if_the_limit_is_greater_than
     }
 }
 
+/// A `Cpk::Order` as Rails records it (the class name is Rails' own).
+struct AsCpk<'a>(&'a CkOrder);
+
+impl Ser for AsCpk<'_> {
+    fn ser(&self) -> serde_json::Value {
+        let mut v = loco_orm_conformance::ser::record(self.0);
+        v["__record"] = serde_json::json!("Cpk::Order");
+        v
+    }
+}
+
+/// `Cpk::Order.order(*Cpk::Order.primary_key)`.
+fn by_key() -> Query<CkOrder> {
+    CkOrder::query()
+        .order_by(CkOrder::shop_id)
+        .order_by(CkOrder::id)
+}
+
 #[tokio::test]
 async fn batches__test_find_each_iterates_over_composite_primary_key() {
-    // `Cpk::Order`: a composite primary key.
-    if gap("persistence-composite-key") {
-        return;
+    let cx = Cx::new(&["cpk_orders"]).await;
+    let tx = cx.tx().await;
+    let mut seen: Vec<CkOrder> = Vec::new();
+    CkOrder::query()
+        .find_each(1, &tx, async |order| {
+            seen.push(order);
+            Ok(())
+        })
+        .await
+        .unwrap();
+    for (i, order) in seen.iter().enumerate() {
+        check(&format!("L1058#{i}"), &AsCpk(order));
     }
-    unreachable!("known gap: persistence-composite-key");
+    check("L1061", &seen.len());
 }
 
 #[tokio::test]
 async fn batches__test_in_batches_with_scope_and_using_composite_primary_key() {
-    // `Cpk::Order`: a composite primary key.
-    if gap("persistence-composite-key") {
-        return;
-    }
-    unreachable!("known gap: persistence-composite-key");
+    let cx = Cx::new(&["cpk_orders"]).await;
+    let tx = cx.tx().await;
+    let firsts = by_key().limit(2).all(&tx).await.unwrap();
+    let first = &firsts[0];
+    // `where("shop_id > ? OR shop_id = ? AND id > ?", shop_id, shop_id, id)`
+    let after = CkOrder::filter(Cond::any_of([
+        CkOrder::shop_id.gt(first.shop_id),
+        Cond::all_of([CkOrder::shop_id.eq(first.shop_id), CkOrder::id.gt(first.id)]),
+    ]));
+    let batch = after.in_batches(1).first(&tx).await.unwrap().unwrap();
+    let relation = batch.relation().first(&tx).await.unwrap().unwrap();
+    check("L1080", &AsCpk(&relation));
 }

@@ -83,7 +83,7 @@ pub use query::{
     Unscope,
 };
 pub use query::{Composed, Writes};
-pub use types::{Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid, Value};
+pub use types::{CompositeKey, Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid, Value};
 pub use upsert::{excluded, Bulk, Single, Upsert, UpsertOn};
 pub use write::callbacks::Chain;
 pub use write::dirty::{AttributeChange, ColumnRef, Saved};
@@ -103,7 +103,7 @@ pub mod prelude {
     pub use crate::load::Nested;
     pub use crate::model::{Callbacks, Draft, Op};
     pub use crate::query::{Page, Query, Writes};
-    pub use crate::types::{Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid};
+    pub use crate::types::{CompositeKey, Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid};
     pub use crate::write::callbacks::Chain;
     pub use crate::write::Dependent;
     pub use crate::{alias, db_enum, model, sti_enum};
@@ -124,7 +124,7 @@ pub mod prelude {
 /// SQL functions for select lists and subqueries: `use loco_orm::sql::*`.
 pub mod sql {
     pub use crate::expr::{
-        abs, aliased, avg, avg_decimal, avg_distinct, case, case_of, coalesce, coalesce_of, concat,
+        abs, aliased, avg, avg_decimal, avg_distinct, case, case_of, coalesce, coalesce_of, concat, greatest, least,
         count, count_distinct, count_of, dense_rank, joined, lag, lead, length, lower, max, min,
         rank, row_number, sum, sum_distinct, upper, val, Bound, Frame, Window,
     };
@@ -161,7 +161,7 @@ pub mod __private {
     pub use crate::scope::{End, ScopeKey, Within, H, Q0, Q1, Q2, Q3};
     pub use crate::types::Timestamp;
     pub use crate::types::{
-        decode_nullable, decode_required, named_nullable, named_required, Bind, DbEnum,
+        CompositeKey, decode_nullable, decode_required, named_nullable, named_required, Bind, DbEnum,
         LogicalType, NotNull, Nullability, Nullable, SqlType,
     };
     pub use crate::upsert::{Bulk, Single, Upsert};
@@ -172,7 +172,7 @@ pub mod __private {
         count_parent, count_parent_on, insert, insert_only, insert_saved, remove_keyed_rows,
         remove_unkeyed_rows, retarget_keyed_row, retarget_unkeyed_row, run_dependent,
         run_dependent_habtm, run_dependent_through, touch_children, touch_parent, touch_parent_on,
-        unique_taken, validate_new, validate_new_with, Assoc, Belongs, BelongsToOf, Built, Changes,
+        unique_taken, validate_new, validate_new_with, Assoc, Belongs, BelongsBoth, BelongsMorph, BelongsToOf, Built, Changes,
         Collection, Dependent, Destroy, Graph, HabtmKid, HabtmOf, Has, HasManyOf, HasOneOf,
         InsertMany, IntoChild, Joined, Kid, Kids, ManyRows, NewRow, OneRow, Owns, Parent,
         PartialRow, Pending, Set, ThroughJoin, ThroughManyOf, ThroughOneOf, Unset, SKIP_VALIDATION,

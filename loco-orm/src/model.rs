@@ -50,6 +50,10 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// The columns Loco sets on create and on every update (`updated_at`, `updated_on`:
     /// every field marked `#[timestamp(updated)]`).
     const UPDATED_AT: &'static [&'static str];
+    /// `#[model(record_timestamps = false)]`: the managed timestamps are not set on create
+    /// or by a bulk write unless that write says `.record_timestamps(true)` (Rails'
+    /// `Model.record_timestamps = false`).
+    const RECORD_TIMESTAMPS: bool = true;
     /// `#[model(implicit_order = [..])]` (D162): the columns `first`, `last`, `nth` and
     /// `paginate` order by when the query has no order, before the key's columns.
     #[doc(hidden)]
@@ -91,7 +95,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
 
     /// The key column and this record's key, when the model has one.
     #[doc(hidden)]
-    fn __key_bind(&self) -> Option<(&'static str, Bind)> {
+    fn __key_bind(&self) -> Option<(&'static [&'static str], Bind)> {
         None
     }
 
@@ -612,6 +616,11 @@ pub trait Keyed: Model {
     /// The key column.
     #[doc(hidden)]
     const KEY_COLUMN: &'static str;
+    /// The key columns in key order: one for an ordinary model, 2–4 for a composite key
+    /// (`#[model(key = (a, b))]`, whose `Key` is the tuple of the field types and whose
+    /// `KEY_COLUMN` is a compile error when a relation or batch walk would need one column).
+    #[doc(hidden)]
+    const KEY_COLUMNS: &'static [&'static str] = &[Self::KEY_COLUMN];
 
     /// This record's key.
     fn key(&self) -> Self::Key;
@@ -653,11 +662,7 @@ pub trait Keyed: Model {
                 }
             }
             let mut ast = Query::<Self>::new().into_ast();
-            ast.and_filter(Node::In {
-                expr: Box::new(Node::column(Self::TABLE, Self::KEY_COLUMN)),
-                list: unique.iter().map(|k| Node::Bind(k.to_bind())).collect(),
-                negated: false,
-            });
+            ast.and_filter(keys_filter::<Self>(&unique));
             let rows = crate::query::fetch_models::<Self, E>(ast, db).await?;
             let mut by_key = std::collections::HashMap::new();
             for row in rows {
@@ -680,17 +685,68 @@ pub trait Keyed: Model {
     }
 
     /// The columns rows are addressed by when they are not the primary key (Rails
-    /// `query_constraints_list`): `None` for a model with a one-column key, which is every
-    /// `Keyed` model until composite keys are built.
+    /// `query_constraints_list`): `None` for a model with a one-column key; a composite-key
+    /// model returns its key columns (`query_constraints` as a separate declaration is a
+    /// later step, D187).
     #[must_use]
     fn query_constraints_list() -> Option<&'static [&'static str]> {
-        None
+        if Self::KEY_COLUMNS.len() > 1 {
+            Some(Self::KEY_COLUMNS)
+        } else {
+            None
+        }
     }
 }
 
-/// `key_column = key`.
+/// The key as an expression: the column, or `(a, b)` for a composite key.
+pub(crate) fn key_node<M: Keyed>() -> Node {
+    key_columns_node(M::TABLE, M::KEY_COLUMNS)
+}
+
+/// `columns` as one expression: the column, or the row value `(a, b)`.
+pub(crate) fn key_columns_node(table: &'static str, columns: &[&'static str]) -> Node {
+    match columns {
+        [one] => Node::column(table, one),
+        many => Node::Row(many.iter().map(|c| Node::column(table, c)).collect()),
+    }
+}
+
+/// The key columns as separate select columns.
+pub(crate) fn key_select_columns<M: Keyed>() -> Vec<Node> {
+    M::KEY_COLUMNS.iter().map(|c| Node::column(M::TABLE, c)).collect()
+}
+
+/// The rows with any of these keys: `key IN (..)`; for a composite key
+/// `(a = ? AND b = ?) OR (..)`, the text Rails writes (a row-value `IN` is `in_list` on a tuple of
+/// columns).
+pub(crate) fn keys_filter<'k, M: Keyed>(keys: impl IntoIterator<Item = &'k M::Key>) -> Node {
+    let keys: Vec<&M::Key> = keys.into_iter().collect();
+    if M::KEY_COLUMNS.len() == 1 {
+        return Node::In {
+            expr: Box::new(key_node::<M>()),
+            list: keys.iter().map(|k| Node::Bind(k.to_bind())).collect(),
+            negated: false,
+        };
+    }
+    keys.into_iter()
+        .map(|k| key_filter::<M>(k))
+        .reduce(|any, next| any.binary(crate::ast::BinOp::Or, next))
+        .unwrap_or(Node::Bind(Bind::Bool(false)))
+}
+
+/// `key_column = key`; for a composite key `a = ? AND b = ?` (the text Rails writes, and the
+/// same rows as `(a, b) = (?, ?)`), so a condition on one key column still reads as one.
 pub(crate) fn key_filter<M: Keyed>(key: &M::Key) -> Node {
-    Node::column(M::TABLE, M::KEY_COLUMN).binary(crate::ast::BinOp::Eq, Node::Bind(key.to_bind()))
+    use crate::ast::BinOp;
+    match key.to_bind() {
+        Bind::Row(items) => M::KEY_COLUMNS
+            .iter()
+            .zip(items)
+            .map(|(column, bind)| Node::column(M::TABLE, column).binary(BinOp::Eq, Node::Bind(bind)))
+            .reduce(|all, next| all.binary(BinOp::And, next))
+            .unwrap_or_else(|| Node::Bind(Bind::Bool(true))),
+        bind => Node::column(M::TABLE, M::KEY_COLUMNS[0]).binary(BinOp::Eq, Node::Bind(bind)),
+    }
 }
 
 /// A model that can be created; `New` is its create shape with nothing set.

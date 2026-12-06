@@ -1,0 +1,26 @@
+error[E0277]: the trait bound `i64: loco_orm::load::KeyField<CompositeKey<(i64, i64)>>` is not satisfied
+  --> tests/ui/d187_belongs_to.rs:10:1
+   |
+10 | #[model]
+   | ^^^^^^^^ the trait `loco_orm::load::KeyField<CompositeKey<(i64, i64)>>` is not implemented for `i64`
+   |
+help: the trait `loco_orm::load::KeyField<K>` is implemented for `Option<K>`
+  --> src/load.rs
+   |
+   | impl<K: Clone> KeyField<K> for Option<K> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0080]: evaluation panicked: a composite-key model has no single key column: relations, batch walks and sequence resets over it are not built yet (D187)
+ --> tests/ui/d187_belongs_to.rs:3:1
+  |
+3 | #[model(table = "ui_books", key = (author_id, id))]
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `<Book as loco_orm::Keyed>::KEY_COLUMN` failed here
+
+note: erroneous constant encountered
+  --> tests/ui/d187_belongs_to.rs:10:1
+   |
+10 | #[model]
+   | ^^^^^^^^
+   |
+   = note: this note originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

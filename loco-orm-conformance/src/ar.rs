@@ -365,6 +365,7 @@ pub mod assoc {
     pub mod k1;
     pub mod n1;
     pub mod n2;
+    pub mod a6;
     /// Unit R4: the `where_test` and `update_all_test` models (`src/ar/assoc/r4.rs`).
     pub mod r4;
     pub mod s1;
@@ -390,6 +391,8 @@ pub mod assoc {
     pub mod i1;
     /// Unit I2: the counter-cache models (`src/ar/assoc/i2.rs`).
     pub mod i2;
+    /// Unit I3: the `insert_all` remainder and autosave models (`src/ar/assoc/i3.rs`).
+    pub mod i3;
     pub mod j1;
     pub mod p1;
     /// Unit R1: the relation-merge models (`src/ar/assoc/r1.rs`).
@@ -411,6 +414,8 @@ pub mod assoc {
     pub mod y1;
     /// Unit Z1: the deprecated-association (`DATS`) models (`src/ar/assoc/z1.rs`).
     pub mod z1;
+    /// Unit B2: the `belongs_to_associations_test` remainder (`src/ar/assoc/b2.rs`).
+    pub mod b2;
 
     /// Unit H3: the annotated-association and string-keyed has_many models (`src/ar/assoc/h3.rs`).
     pub mod h3;
@@ -428,6 +433,7 @@ pub mod assoc {
     pub mod r3;
     pub mod r5;
     pub mod g2;
+    pub mod ck;
 
     /// `Company` with the associations of `Firm` / `DependentFirm` (`company.rb`).
     ///

@@ -86,6 +86,9 @@ pub enum Bind {
     /// A value that could not be encoded; executing a statement that carries it fails
     /// with `Error::Configuration` before anything is sent.
     Unencodable(String),
+    /// A row value `(a, b)`: the value of a composite key (§2.2). The renderer writes one
+    /// placeholder per component inside parentheses, so a driver never sees it.
+    Row(Vec<Self>),
 }
 
 /// A value bound to a statement, as the database receives it: what
@@ -179,7 +182,7 @@ impl Bind {
             Self::Array(_, items) => {
                 Value::Array(items.iter().map(Self::to_value).collect::<Option<_>>()?)
             }
-            Self::Unencodable(_) => return None,
+            Self::Unencodable(_) | Self::Row(_) => return None,
         })
     }
 }
@@ -409,6 +412,44 @@ impl<'de, M, K: Deserialize<'de>> Deserialize<'de> for Id<M, K> {
         K::deserialize(deserializer).map(Self::new)
     }
 }
+
+/// The key of a composite-key model (`#[model(key = (a, b))]`, §2.2): the tuple of the key
+/// fields' types. It is a `SqlType` only for 2–4 components and only as a key (bound as the row
+/// value `(?, ?)`, read from that many consecutive columns), so a bare tuple is still not a
+/// column type or a `scalar`. Anything that takes a key takes the plain tuple: `Book::find((1, 2), db)`.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct CompositeKey<T>(pub T);
+
+impl<T> From<T> for CompositeKey<T> {
+    fn from(parts: T) -> Self {
+        Self(parts)
+    }
+}
+
+macro_rules! composite_key_sql_type {
+    ($(($($t:ident $i:tt),+)),+) => {$(
+        impl<A: SqlType, $($t: SqlType),+> SqlType for CompositeKey<(A, $($t,)+)> {
+            const LOGICAL: LogicalType = A::LOGICAL;
+            fn to_bind(&self) -> Bind {
+                Bind::Row(vec![self.0.0.to_bind(), $(self.0.$i.to_bind()),+])
+            }
+            fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+                // A key is NOT NULL: a NULL component means the row is absent, not a partial key.
+                let Some(first) = A::decode(row, index)? else { return Ok(None) };
+                Ok(Some(Self((first, $(match $t::decode(row, index + $i)? {
+                    Some(v) => v,
+                    None => return Ok(None),
+                }),+))))
+            }
+            fn from_bind(bind: &Bind) -> Option<Self> {
+                let Bind::Row(items) = bind else { return None };
+                let mut it = items.iter();
+                Some(Self((A::from_bind(it.next()?)?, $($t::from_bind(it.next()?)?),+)))
+            }
+        }
+    )+};
+}
+composite_key_sql_type!((B 1), (B 1, C 2), (B 1, C 2, D 3));
 
 impl<M: 'static, K: SqlType> SqlType for Id<M, K> {
     const LOGICAL: LogicalType = K::LOGICAL;

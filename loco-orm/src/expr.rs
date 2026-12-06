@@ -1774,6 +1774,32 @@ where
     ))
 }
 
+/// The larger of an expression and a value, row by row (`GREATEST(x, v)`; SQLite's scalar
+/// `MAX(x, v)`). Both must be non-NULL: the databases disagree on what a NULL does here.
+pub fn greatest<X, V>(expr: X, other: V) -> Expr<X::Scope, X::Type, NotNull>
+where
+    X: IntoExpr,
+    V: Value<X, X::Type>,
+{
+    Expr::from_node(Node::Func(
+        Func::Greatest,
+        vec![expr.into_node(), Node::Bind(other.into_bind())],
+    ))
+}
+
+/// The smaller of an expression and a value, row by row (`LEAST(x, v)`; SQLite's scalar
+/// `MIN(x, v)`). Both must be non-NULL.
+pub fn least<X, V>(expr: X, other: V) -> Expr<X::Scope, X::Type, NotNull>
+where
+    X: IntoExpr,
+    V: Value<X, X::Type>,
+{
+    Expr::from_node(Node::Func(
+        Func::Least,
+        vec![expr.into_node(), Node::Bind(other.into_bind())],
+    ))
+}
+
 /// `COALESCE(a, b)` of two expressions: `a` unless it is NULL, else `b` (the fallback is an
 /// expression, possibly of another table).
 pub fn coalesce_of<X, Y>(first: X, fallback: Y) -> Expr<(X::Scope, Y::Scope), X::Type, Y::Null>

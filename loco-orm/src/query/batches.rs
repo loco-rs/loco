@@ -184,7 +184,7 @@ impl<M: Keyed, S, L> InBatches<M, S, L> {
     }
 
     fn key_node() -> Node {
-        Node::column(M::TABLE, M::KEY_COLUMN)
+        crate::model::key_node::<M>()
     }
 
     /// `key <op> value` where the operator follows the walk direction.
@@ -224,11 +224,15 @@ impl<M: Keyed, S, L> InBatches<M, S, L> {
         let mut relation = original.clone();
         relation.offset = None;
         relation.limit = Some(batch_limit);
-        relation.order = vec![OrderAst {
-            expr: Self::key_node(),
-            desc: self.order == BatchOrder::Desc,
-            nulls: None,
-        }];
+        // Every key column in turn: SQLite has no row value in `ORDER BY`.
+        relation.order = M::KEY_COLUMNS
+            .iter()
+            .map(|column| OrderAst {
+                expr: Node::column(M::TABLE, column),
+                desc: self.order == BatchOrder::Desc,
+                nulls: None,
+            })
+            .collect();
         relation.skip_cache = true;
         if let Some(start) = &self.start {
             relation.and_filter(self.cursor(BinOp::Ge, BinOp::Le, start));
@@ -328,16 +332,17 @@ impl<M: Keyed, S, L> InBatches<M, S, L> {
     fn in_relation(&self, original: &SelectAst, keys: &[M::Key]) -> Query<M> {
         let mut ast = original.clone();
         if let Some(filter) = ast.filter.take() {
-            ast.filter = filter.without_conditions_on(M::TABLE, M::KEY_COLUMN);
+            let mut kept = Some(filter);
+            for column in M::KEY_COLUMNS {
+                kept = kept.and_then(|f| f.without_conditions_on(M::TABLE, column));
+            }
+            ast.filter = kept;
         }
         // One key reads `key = ?`, as Rails writes a one-element `IN`.
+        // (A composite key reads `(a = ? AND b = ?) OR ..`: SQLite has no row-value `IN` list.)
         ast.and_filter(match keys {
-            [only] => Self::key_node().binary(BinOp::Eq, Node::Bind(only.to_bind())),
-            _ => Node::In {
-                expr: Box::new(Self::key_node()),
-                list: keys.iter().map(|k| Node::Bind(k.to_bind())).collect(),
-                negated: false,
-            },
+            [only] => crate::model::key_filter::<M>(only),
+            _ => crate::model::keys_filter::<M>(keys.iter()),
         });
         ast.order.clear();
         ast.limit = None;
@@ -493,7 +498,7 @@ async fn pluck_keys<M: Keyed, E: Executor>(mut ast: SelectAst, db: &E) -> Result
     if ast.is_empty_set() {
         return Ok(Vec::new());
     }
-    ast.columns = vec![Node::column(M::TABLE, M::KEY_COLUMN)];
+    ast.columns = crate::model::key_select_columns::<M>();
     let statement = crate::render::select(&ast, db.dialect())?;
     let rows = db.__fetch(statement).await?;
     let mut out = Vec::with_capacity(rows.len());
@@ -501,9 +506,11 @@ async fn pluck_keys<M: Keyed, E: Executor>(mut ast: SelectAst, db: &E) -> Result
         match <M::Key as SqlType>::decode(row, 0) {
             Ok(Some(key)) => out.push(key),
             Ok(None) => {
-                return Err(Error::decode(0, "NULL primary key").in_column(M::NAME, M::KEY_COLUMN));
+                return Err(
+                    Error::decode(0, "NULL primary key").in_column(M::NAME, M::KEY_COLUMNS[0])
+                );
             }
-            Err(e) => return Err(e.in_column(M::NAME, M::KEY_COLUMN)),
+            Err(e) => return Err(e.in_column(M::NAME, M::KEY_COLUMNS[0])),
         }
     }
     Ok(out)

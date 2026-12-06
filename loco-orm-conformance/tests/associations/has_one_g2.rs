@@ -225,28 +225,28 @@ async fn associations__has_one_associations__test_replacing_a_polymorphic_has_on
 
 #[tokio::test]
 async fn associations__has_one_associations__test_nullification_on_cpk_association() {
-    if gap("persistence-composite-key") {
+    if gap("composite-key-relations") {
         return;
     }
-    unreachable!("known gap: persistence-composite-key");
+    unreachable!("known gap: composite-key-relations");
 }
 
 #[tokio::test]
 async fn associations__has_one_associations__test_has_one_for_new_record_owner_with_composite_primary_key_present(
 ) {
-    if gap("persistence-composite-key") {
+    if gap("composite-key-relations") {
         return;
     }
-    unreachable!("known gap: persistence-composite-key");
+    unreachable!("known gap: composite-key-relations");
 }
 
 #[tokio::test]
 async fn associations__has_one_associations__test_has_one_for_new_record_owner_with_composite_primary_key_missing(
 ) {
-    if gap("persistence-composite-key") {
+    if gap("composite-key-relations") {
         return;
     }
-    unreachable!("known gap: persistence-composite-key");
+    unreachable!("known gap: composite-key-relations");
 }
 
 #[tokio::test]

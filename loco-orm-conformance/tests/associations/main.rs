@@ -11,6 +11,8 @@ mod common;
 mod associations;
 /// `associations/belongs_to_associations_test.rb`: 177 manifest rows, 73 `port`.
 mod associations__belongs_to_associations;
+mod associations_a6;
+mod associations_a6_gaps;
 mod associations__has_many_h3;
 mod associations_h3;
 mod associations_h3_gaps;
@@ -66,8 +68,10 @@ mod associations__nested_through_associations;
 /// `associations/required_test.rb`: 7 manifest rows, 2 `port`.
 mod associations__required {}
 mod a3_gaps;
+mod b2;
 mod a5;
 mod a5_gaps;
+mod autosave_i3;
 mod a5_nested;
 /// `autosave_association_test.rb`: 183 manifest rows, 2 `port`.
 mod autosave_association;

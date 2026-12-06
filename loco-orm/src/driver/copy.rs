@@ -54,7 +54,7 @@ pub(super) fn accepts(bind: &Bind, ty: &str) -> bool {
         Bind::Time(_) => ty == "time without time zone",
         Bind::Uuid(_) => ty == "uuid",
         Bind::Decimal(_) => ty == "numeric",
-        Bind::Json(_) | Bind::Unencodable(_) => false,
+        Bind::Json(_) | Bind::Unencodable(_) | Bind::Row(_) => false,
         Bind::Array(element, _) => {
             ty == match element {
                 Element::Bool => "boolean[]",
@@ -216,7 +216,7 @@ fn field(out: &mut String, bind: &Bind) -> Option<()> {
             literal.push('}');
             escape(out, &literal);
         }
-        Bind::Unencodable(_) => return None,
+        Bind::Unencodable(_) | Bind::Row(_) => return None,
     }
     Some(())
 }

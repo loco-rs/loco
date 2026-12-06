@@ -66,7 +66,16 @@ pub struct Twin {
     pub other_id: Option<Id<Twin>>,
 }
 
-const SQLITE_DDL: [&str; 4] = [
+/// A composite-key model walked in batches (`in_batches` / `find_each` over `(a, b)`).
+#[model(table = "g2_pairs", key = (a, b))]
+pub struct Pair {
+    pub a: i32,
+    pub b: i64,
+    pub label: String,
+}
+
+const SQLITE_DDL: [&str; 5] = [
+    "CREATE TABLE g2_pairs (a INTEGER NOT NULL, b INTEGER NOT NULL, label TEXT NOT NULL, PRIMARY KEY (a, b))",
     "CREATE TABLE g2_users (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
     "CREATE TABLE g2_rooms (id INTEGER PRIMARY KEY AUTOINCREMENT, landlord_id INTEGER NOT NULL)",
     "CREATE TABLE g2_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, \
@@ -74,7 +83,9 @@ const SQLITE_DDL: [&str; 4] = [
     "CREATE TABLE g2_twins (id INTEGER PRIMARY KEY AUTOINCREMENT, other_id INTEGER)",
 ];
 
-const POSTGRES_DDL: [&str; 8] = [
+const POSTGRES_DDL: [&str; 10] = [
+    "DROP TABLE IF EXISTS g2_pairs",
+    "CREATE TABLE g2_pairs (a integer NOT NULL, b bigint NOT NULL, label text NOT NULL, PRIMARY KEY (a, b))",
     "DROP TABLE IF EXISTS g2_notes",
     "DROP TABLE IF EXISTS g2_rooms",
     "DROP TABLE IF EXISTS g2_users",
@@ -154,6 +165,32 @@ async fn twins_check(db: &Db) -> Result<()> {
     Ok(())
 }
 
+/// `in_batches` over a composite key: the walk orders by every key column, and a batch's relation
+/// reads its keys as `(a = ? AND b = ?) OR ..` (no row-value `IN` list on SQLite).
+async fn batches_check(db: &Db) -> Result<()> {
+    for (a, b) in [(1, 2), (1, 1), (2, 1)] {
+        Pair::new().a(a).b(b).label("x").create(db).await?;
+    }
+    let mut seen = Vec::new();
+    Pair::query()
+        .in_batches(2)
+        .each(db, async |batch| {
+            for pair in batch
+                .relation()
+                .order_by(Pair::a)
+                .order_by(Pair::b)
+                .all(db)
+                .await?
+            {
+                seen.push((pair.a, pair.b));
+            }
+            Ok(())
+        })
+        .await?;
+    assert_eq!(seen, [(1, 1), (1, 2), (2, 1)]);
+    Ok(())
+}
+
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let _one = ONE_AT_A_TIME.lock().await;
     for statement in ddl {
@@ -161,7 +198,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     }
     guide_cascade_page(db).await?;
     rollback_check(db).await?;
-    twins_check(db).await
+    twins_check(db).await?;
+    batches_check(db).await
 }
 
 #[tokio::test]
@@ -183,6 +221,7 @@ async fn postgres() -> Result<()> {
         "DROP TABLE g2_rooms",
         "DROP TABLE g2_users",
         "DROP TABLE g2_twins",
+        "DROP TABLE g2_pairs",
     ] {
         raw::execute(statement).run(&db).await?;
     }

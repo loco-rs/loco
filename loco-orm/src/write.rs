@@ -11,7 +11,7 @@ pub use assoc::{
     BelongsToOf, Built, Collection, HabtmOf, HasManyOf, HasOneOf, Joined, Owns, PartialRow,
     ThroughJoin, ThroughManyOf, ThroughOneOf,
 };
-pub use graph::{Belongs, Destroy, Graph, HabtmKid, Has, IntoChild, Kid, Kids, Parent, Pending};
+pub use graph::{Belongs, BelongsBoth, BelongsMorph, Destroy, Graph, HabtmKid, Has, IntoChild, Kid, Kids, Parent, Pending};
 pub use nested::{
     nested_flag, nested_key, nested_nullable, IntoEntries, Nested, NestedMany, NestedModel,
     NestedParams, NestedRel,
@@ -511,7 +511,9 @@ pub async fn unique_taken<M: Model, E: Executor>(
     let mut ast = SelectAst::new(M::TABLE, Vec::new());
     ast.and_filter(same(spec.column, value, spec.case_insensitive));
     if let Some((key, bind)) = draft.record().and_then(Model::__key_bind) {
-        ast.and_filter(Node::column(M::TABLE, key).binary(BinOp::Ne, Node::Bind(bind)));
+        ast.and_filter(
+            crate::model::key_columns_node(M::TABLE, key).binary(BinOp::Ne, Node::Bind(bind)),
+        );
     }
     for name in spec.scope {
         let Some(value) = draft.__effective(name) else {
@@ -554,7 +556,7 @@ where
     if M::GENERATED {
         M::__check_generated(&Draft::creating(&mut given))?;
     }
-    let (columns, binds) = stored_row::<M>(given, db.now());
+    let (columns, binds) = stored_row::<M>(given, db.now(), M::RECORD_TIMESTAMPS);
     let ast = InsertAst {
         table: M::TABLE,
         columns,
@@ -1047,7 +1049,7 @@ where
     if M::GENERATED {
         M::__check_generated(&Draft::creating(&mut given))?;
     }
-    let (columns, binds) = stored_row::<M>(given, db.now());
+    let (columns, binds) = stored_row::<M>(given, db.now(), M::RECORD_TIMESTAMPS);
     let ast = InsertAst {
         table: M::TABLE,
         columns,
@@ -1065,6 +1067,7 @@ where
 pub(crate) fn stored_row<M: Model>(
     given: Vec<(&'static str, Bind)>,
     now: Timestamp,
+    record: bool,
 ) -> (Vec<&'static str>, Vec<Bind>) {
     let mut values: Vec<(&'static str, Bind)> = Vec::with_capacity(given.len());
     for (name, bind) in given {
@@ -1073,7 +1076,8 @@ pub(crate) fn stored_row<M: Model>(
             None => values.push((name, bind)),
         }
     }
-    for managed in M::CREATED_AT.iter().chain(M::UPDATED_AT).copied() {
+    let stamps: &[&str] = if record { M::CREATED_AT } else { &[] };
+    for managed in stamps.iter().chain(if record { M::UPDATED_AT } else { &[] }).copied() {
         if !values.iter().any(|(name, _)| *name == managed) {
             values.push((managed, stamp_bind::<M>(managed, now)));
         }
@@ -1136,6 +1140,7 @@ pub(crate) fn plan_statements<M: Model>(
     now: Timestamp,
     limit: usize,
     returning: &[&'static str],
+    record: bool,
     conflict: &dyn Fn(&[&'static str], &[&'static str]) -> Option<crate::ast::ConflictAst>,
 ) -> Vec<InsertAst> {
     let mut out: Vec<(InsertAst, Vec<&'static str>)> = Vec::new();
@@ -1145,7 +1150,7 @@ pub(crate) fn plan_statements<M: Model>(
             .copied()
             .filter(|c| given.iter().any(|(name, _)| name == c))
             .collect();
-        let (columns, binds) = stored_row::<M>(given, now);
+        let (columns, binds) = stored_row::<M>(given, now, record);
         // A row of defaults only is `DEFAULT VALUES`, which inserts one row.
         let room = if columns.is_empty() {
             1
@@ -1180,6 +1185,7 @@ pub(crate) fn plan_statements<M: Model>(
 pub struct InsertMany<M> {
     rows: Vec<Vec<(&'static str, Bind)>>,
     ignore_conflicts: bool,
+    record_timestamps: Option<bool>,
     _model: PhantomData<fn() -> M>,
 }
 
@@ -1201,8 +1207,16 @@ impl<M: Writable> InsertMany<M> {
                 })
                 .collect(),
             ignore_conflicts: false,
+            record_timestamps: None,
             _model: PhantomData,
         }
+    }
+
+    /// Rails' `record_timestamps:` option: stamp (or do not stamp) the managed timestamps
+    /// of these rows whatever the model's `#[model(record_timestamps = ..)]` says.
+    pub const fn record_timestamps(mut self, record: bool) -> Self {
+        self.record_timestamps = Some(record);
+        self
     }
 
     /// Skip the rows that would break a unique constraint (`ON CONFLICT DO NOTHING`)
@@ -1220,6 +1234,7 @@ impl<M: Writable> InsertMany<M> {
         returning: &[&'static str],
     ) -> Result<Vec<InsertAst>> {
         let conflict = self.ignore_conflicts;
+        let record = self.record_timestamps.unwrap_or(M::RECORD_TIMESTAMPS);
         let mut rows = self.rows;
         check_rows::<M>(&mut rows)?;
         Ok(plan_statements::<M>(
@@ -1227,6 +1242,7 @@ impl<M: Writable> InsertMany<M> {
             now,
             limit,
             returning,
+            record,
             &|_, _| conflict.then(crate::ast::ConflictAst::ignore),
         ))
     }
@@ -1275,7 +1291,7 @@ impl<M: Writable + Keyed> InsertMany<M> {
         E: Executor + Suits<MultiStatement>,
     {
         let dialect = db.dialect();
-        let asts = self.statements(db.now(), bind_limit(dialect), &[M::KEY_COLUMN])?;
+        let asts = self.statements(db.now(), bind_limit(dialect), M::KEY_COLUMNS)?;
         fetch_asts(asts, db, |row| match <M::Key as SqlType>::decode(row, 0)? {
             Some(key) => Ok(key),
             None => Err(Error::NotFound { model: M::NAME }),
@@ -1663,7 +1679,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             settle::<M, E>(&record, Op::Update, db, pending).await?;
             return Ok((record, Vec::new()));
         }
-        if !no_touch {
+        if !no_touch && M::RECORD_TIMESTAMPS {
             for updated_at in M::UPDATED_AT.iter().copied() {
                 if !sets.iter().any(|(name, _)| *name == updated_at) {
                     sets.push((
@@ -1824,7 +1840,7 @@ impl<M: Writable> Changes<M, ManyRows> {
                 sets.push((column, Node::Bind(stamp_bind::<M>(column, moment))));
             }
         }
-        if !no_touch {
+        if !no_touch && M::RECORD_TIMESTAMPS {
             for updated_at in M::UPDATED_AT.iter().copied() {
                 if !sets.iter().any(|(name, _)| *name == updated_at) {
                     sets.push((
@@ -1955,6 +1971,22 @@ pub(crate) async fn delete_record<M: Keyed, E: Executor>(record: &M, db: &E) -> 
             pool.transaction(async |tx| delete_in::<M, _>(record, tx).await)
                 .await
         }
+        // A delete that runs dependents is several statements: inside an open transaction it
+        // runs in a savepoint, so a dependent that halts or fails takes the owner's row back
+        // (Rails' `destroy` returns false and leaves every row as it was).
+        None if M::DEPENDENTS || M::DEPENDENTS_AFTER => match db.__savepoint().await? {
+            Some(savepoint) => {
+                let outcome = delete_in::<M, _>(record, &savepoint).await;
+                if outcome.is_ok() {
+                    savepoint.commit().await?;
+                } else {
+                    // The delete's own error is the one to report.
+                    savepoint.rollback().await.ok();
+                }
+                outcome
+            }
+            None => delete_in::<M, E>(record, db).await,
+        },
         None => delete_in::<M, E>(record, db).await,
     }
 }

@@ -146,9 +146,13 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D182 | Unit O1: nested oracle keys `L<line>[#n]/<k>:<kind>` address the assertions recorded inside an `assert_no_queries` / `assert_queries_count` / `assert_queries_match` block (same masking, skip and `ORACLE_PERTURB` handling as outer keys); 16 gapped rows ported, Q6's folded `exists?` booleans unfolded | see `decisions/D182.md` |
 | D180r | Coordinator ruling for Q6: a Rails finder assertion on an id outside i64 (RecordNotFound/nil) is a compile-time guarantee, because Loco keys and binds are i64. It is na(R17) under D61 with tag `spec:type-guaranteed:i64-key`, not a wide-integer gap. eager_load on a self-join without an alias is a D174 bug, not a missing feature. | coordinator |
 | D180 | Unit Q6: `finder_test` remainder, 50 rows in file order: 38 ported, 2 na (`spec:type-guaranteed:i64-key`), 6 known_gap (`composite-key-finder`, `eager-load-self-join`, `raw-sql-fragment`); no loco-orm change (guide §83) | see `decisions/D180.md` |
+| D185 | Unit A6: `Query::preload(rows, db)` loads `with(..)` relations for rows already held (Rails `Preloader#call`); 15 `associations_test` rows ported on it and on existing API, 28 composite-key rows (35 gaps in all) are `persistence-composite-key` gaps (guide §87). | see `decisions/D185.md` |
 | D179 | Unit T4: has_many_through remainder (50 rows: 16 ported, 4 `na`, 30 recorded gaps). Through writers store and find the join row by the source `belongs_to`'s `primary_key` column; a relation scope replaces the target's default-scope condition on the same column. | see `decisions/D179.md` |
 | D183 | Unit C3: 49 `calculations_test` rows (32 ported, 16 gapped in `calculations_c3.rs`, one kept S2 gap); `Query::count` / `Query::ids` count and list each parent once over an `eager_load` of a `has_many`, a distinct count is `COUNT(DISTINCT key)`; new oracle `check_inner` reads an `assert_equal` inside a block assertion. | see `decisions/D183.md` |
-| D188 | Unit G2: `batches_test` (27) and `has_one_associations_test` (23) remainders: 31 ported, 5 na(R17) under D60 (`spec:12.7/12.8`), 14 known_gap (6 slugs); a `dependent` cycle compiles (boxed cascade) and the walk's in-flight `(table, key)` set ends it, a missing row is still `NotFound` | see `decisions/D188.md` |
+| D184 | Unit B2: `belongs_to_associations_test` remainder (56 rows). A delete that runs dependents inside an open transaction runs in a savepoint (a halting dependent takes the owner's `DELETE` back; guide §86, `loco-orm/tests/b2_features.rs`). Rulings: required-ness of a `belongs_to` is the key's type, so the `belongs_to_required_by_default` rows are compile-fail probes and an `Option` key is Rails' `optional: true` (ported); 24 ported, 3 na(R17) (in-memory association changes before a touch, a no-op option), 3 compile-fail, 26 known_gap. | see `decisions/D184.md` |
+| D186 | Unit I3: `record_timestamps` (`#[model(record_timestamps = false)]`, `.record_timestamps(bool)` on bulk writes), `sql::greatest` / `least`, `insert_many` / `upsert_many` on a has_many proxy and on `Query` (`create_with`), `Graph::belongs_to_both` and `belongs_to_morph`; 24 `insert_all_test` and 6 `autosave_association_test` rows ported, 13 `na` (3 MySQL-only R15; 10 R17: through bulk insert with ui probes, instrumentation names, unique-by columns, in-memory state), the rest `known_gap` | see `decisions/D186.md` |
+| D187 | Composite primary keys: `#[model(key = (a, b))]` with `Key = CompositeKey<(A, B)>` (tuple newtype, `Bind::Row`, `Keyed::KEY_COLUMNS`); relations over a composite key and `query_constraints` stay unbuilt. | SPEC §2.2 specified it, the macro refused it; many Rails rows address `Cpk::Book` / `Cpk::Order`. See `decisions/D187.md`. |
+| D188 | Unit G2: `batches_test` (27) and `has_one_associations_test` (23) remainders: 33 ported, 5 na(R17) under D60 (`spec:12.7/12.8`), 12 known_gap; a `dependent` cycle compiles (boxed cascade) and the walk's in-flight `(table, key)` set ends it, a missing row is still `NotFound`; `in_batches` over a composite key (order per column, OR-of-AND relation) | see `decisions/D188.md` |
 
 ## D61 — Absent is a gap, not an exclusion (supersedes D60; reopens D47 and SPEC §11/§12 exclusions)
 
@@ -1198,6 +1202,10 @@ Scope: the first rows of `has_many_associations_test` not passing at the baselin
 
 See `research/orm-eval/state/decisions/D177.md`.
 
+## D185 — Unit A6: associations_test remainder
+
+See `research/orm-eval/state/decisions/D185.md`.
+
 ## D182
 
 See `research/orm-eval/state/decisions/D182.md`.
@@ -1205,3 +1213,13 @@ See `research/orm-eval/state/decisions/D182.md`.
 ## D183
 
 See `research/orm-eval/state/decisions/D183.md`.
+## D184
+
+See `research/orm-eval/state/decisions/D184.md`.
+## D186
+
+See `research/orm-eval/state/decisions/D186.md`.
+
+## D187
+
+See `research/orm-eval/state/decisions/D187.md`.

@@ -472,34 +472,6 @@ fn gap(slug: &str) -> bool {
 }
 
 #[tokio::test]
-async fn insert_all__test_upsert_all_implicitly_sets_primary_keys_when_nil() {
-    if gap("upsert-index-name") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn insert_all__test_upsert_all_updates_using_provided_sql() {
-    if gap("upsert-index-name") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn insert_all__test_upsert_all_updates_using_values_function_on_duplicate_raw_sql() {
-    if gap("upsert-index-name") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn insert_all__test_upsert_all_updates_using_provided_sql_and_unique_by() {
-    if gap("upsert-index-name") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn insert_all__test_insert_all_and_upsert_all_works_with_composite_primary_keys_when_unique_by_is_provided(
 ) {
     if gap("persistence-composite-key") {

@@ -6,7 +6,6 @@
 #![allow(non_snake_case)]
 
 mod p3b;
-mod s2_gaps;
 
 /// `clone_test.rb`: 4 manifest rows, 0 `port`.
 mod clone {}
@@ -24,6 +23,7 @@ mod inheritance;
 mod inheritance_i2;
 /// `insert_all_test.rb`: 93 manifest rows, 38 `port`.
 mod insert_all;
+mod insert_all_i3;
 mod insert_all_q3;
 /// `locking_test.rb`: 69 manifest rows, 40 `port`.
 mod locking;

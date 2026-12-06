@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "O1 merged (sqlite 2494, pg 2540); merging B2; A6 finishing; I3, CK running",
+  "step": "verify 45 green (CK); G2/LT/PK porting cpk rows + fixes",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -364,33 +364,51 @@
       "guide": 85
     },
     "B2": {
-      "status": "running",
+      "status": "merged",
       "session": "session_01GMTETgjiRyLsWjgSL7VvA8",
       "decision": "D184",
       "guide": 86
     },
     "A6": {
-      "status": "running",
+      "status": "merged",
       "session": "session_01GMTETiNbyigdjiZCMHjVzg",
       "decision": "D185",
       "guide": 87
     },
     "I3": {
-      "status": "running",
+      "status": "merged",
       "session": "session_01GMTEThvkjGARNBU1H4K2Na",
       "decision": "D186",
       "guide": 88
     },
     "CK": {
-      "status": "running",
+      "status": "merged",
       "session": "session_01GMTETgmJg3ssJ957yZwMF2",
       "decision": "D187",
       "guide": 89
+    },
+    "G2": {
+      "status": "review round 1 fixed; waiting to port cpk rows",
+      "session": "session_01GMTETjhKe65Z2Va8gLEH6S",
+      "decision": "D188",
+      "guide": 90
+    },
+    "LT": {
+      "status": "review round 1 sent back",
+      "session": "session_01GMTETjDUpxuYtK37tkg2iU",
+      "decision": "D189",
+      "guide": 91
+    },
+    "PK": {
+      "status": "review round 1 sent back",
+      "session": "session_01GMTETgjtM6UPXdPweqRdGj",
+      "decision": "D190",
+      "guide": 92
     }
   },
   "parked": false,
   "fix_rounds": {},
-  "last_green": 42,
+  "last_green": 45,
   "batch_size": 1000,
   "open_decisions": [],
   "probes": {
@@ -441,5 +459,6 @@
     "url": "https://claude.ai/artifact/QZUpbosLoFdNLrWmRnLazw"
   },
   "verify_34": "failed: V4 hung 3.5h in associations (Postgres) after has_one test_create failed (pre-known_gap commit 437ef87); killed. Harness hang fix delegated as D132.",
-  "next_decision": "D188"
+  "next_decision": "D191",
+  "verify_note": "Verify needs CARGO_BUILD_JOBS=1 since CK: conformance lib + lib-test compiled concurrently exceed 15GB (SIGKILL). Shrinking the conformance crate is a batch-boundary item."
 }

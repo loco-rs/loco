@@ -354,6 +354,18 @@ fn bind_owned_atom<S: Sink>(out: &mut S, bind: Bind) -> R {
 }
 
 fn bind_atom<S: Sink>(out: &mut S, bind: &Bind) -> R {
+    if let Bind::Row(items) = bind {
+        // A composite key's value: `(?, ?)`.
+        out.push_char('(');
+        for (i, item) in items.iter().enumerate() {
+            if i > 0 {
+                out.push(", ");
+            }
+            bind_atom(out, item)?;
+        }
+        out.push_char(')');
+        return Ok(());
+    }
     out.bind(bind)?;
     Ok(())
 }
@@ -905,6 +917,15 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
         Func::Lag => ("LAG", false, 1),
         Func::Lead => ("LEAD", false, 1),
         Func::Coalesce => ("COALESCE", false, usize::MAX),
+        // SQLite's scalar `MAX(a, b)` / `MIN(a, b)` are PostgreSQL's `GREATEST` / `LEAST`.
+        Func::Greatest => match D::DIALECT {
+            Dialect::Sqlite => ("MAX", false, usize::MAX),
+            Dialect::Postgres => ("GREATEST", false, usize::MAX),
+        },
+        Func::Least => match D::DIALECT {
+            Dialect::Sqlite => ("MIN", false, usize::MAX),
+            Dialect::Postgres => ("LEAST", false, usize::MAX),
+        },
     };
     let used = used.min(args.len());
     if used == 0 && !matches!(func, Func::RowNumber | Func::Rank | Func::DenseRank) {

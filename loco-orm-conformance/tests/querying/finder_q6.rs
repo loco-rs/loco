@@ -10,7 +10,7 @@ use loco_orm_conformance::ar::assoc::r1::{Author, Post};
 use loco_orm_conformance::ar::assoc::t3::{Reply, Topic as ReplyTopic, WhichTopic};
 use loco_orm_conformance::ar::assoc::{j1, t3, Account, AsRails, Client, Company};
 use loco_orm_conformance::fixtures;
-use loco_orm_conformance::models::{Customer, Developer, Topic};
+use loco_orm_conformance::models::{Customer, CpkBook, Developer, Topic};
 use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
@@ -413,33 +413,65 @@ async fn finder__test_member_on_loaded_relation_without_match() {
     check_sql("L612", &david_load(&tx, fixtures::customers::MARY).await);
 }
 
+/// `cpk_books(:cpk_great_author_first_book)`: the `(author_id, id)` of the fixture row.
+const GREAT_AUTHOR_FIRST_BOOK: (i32, i32) = (550_090_038, 342_015_473);
+const CPK_BOOKS: &[&str] = &["cpk_books"];
+
+/// `Cpk::Book.where(title: "The first book").include?(book)` on an unloaded relation: the fixture
+/// read, then one `SELECT 1 AS one .. LIMIT` probe whose key is the composite `(author_id, id)`.
+async fn composite_probe(key: &str) {
+    let cx = Cx::new(CPK_BOOKS).await;
+    let tx = cx.tx().await;
+    let (found, sql) = capture(async {
+        let book = CpkBook::find(GREAT_AUTHOR_FIRST_BOOK, &tx).await?;
+        CpkBook::filter(CpkBook::title.eq("The first book"))
+            .contains(book.key(), &tx)
+            .await
+    })
+    .await;
+    // `assert Cpk::Book.where(..).include?(book)` is the block's first assertion; the window's
+    // statements (fixture read, then the `SELECT 1 AS one .. LIMIT` probe) are compared as SQL.
+    check(&format!("{key}/0:assert"), &found.as_ref().ok().copied());
+    check_sql(key, &sql);
+}
+
+/// The relation loaded first, then `include?` / `member?` on the rows: the statements are the
+/// relation's read and the fixture read (the membership test itself sends nothing, D178).
+async fn composite_loaded(key: &str) {
+    let cx = Cx::new(CPK_BOOKS).await;
+    let tx = cx.tx().await;
+    let (rows, sql) = capture(async {
+        let books = CpkBook::filter(CpkBook::title.eq("The first book"))
+            .all(&tx)
+            .await?;
+        let book = CpkBook::find(GREAT_AUTHOR_FIRST_BOOK, &tx).await?;
+        Ok::<_, loco_orm::Error>((books, book))
+    })
+    .await;
+    let (books, book) = rows.unwrap();
+    check(&format!("{key}/0:assert"), &books.contains(&book));
+    check_sql(key, &sql);
+}
+
 #[tokio::test]
 async fn finder__test_include_on_unloaded_relation_with_composite_primary_key() {
-    // `Cpk::Book` is keyed by `(author_id, id)`; the `#[model]` macro takes exactly one key.
-    if gap("composite-key-finder") {
-        return;
-    }
+    composite_probe("L547").await;
 }
 
 #[tokio::test]
 async fn finder__test_include_on_loaded_relation_with_composite_primary_key() {
-    if gap("composite-key-finder") {
-        return;
-    }
+    composite_loaded("L557").await;
 }
 
 #[tokio::test]
 async fn finder__test_member_on_unloaded_relation_with_composite_primary_key() {
-    if gap("composite-key-finder") {
-        return;
-    }
+    // `member?` is `include?` (an alias); the one verb is `contains`.
+    composite_probe("L618").await;
 }
 
 #[tokio::test]
 async fn finder__test_member_on_loaded_relation_with_composite_primary_key() {
-    if gap("composite-key-finder") {
-        return;
-    }
+    composite_loaded("L628").await;
 }
 
 // ---- find with limit / offset, large numbers ----
