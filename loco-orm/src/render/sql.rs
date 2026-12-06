@@ -33,12 +33,6 @@ pub(crate) trait Sink {
     fn bind_u64_deferred(&mut self, n: u64) -> Result<()> {
         self.bind_u64(n)
     }
-    /// Write `annotate` notes the way legacy does (D166.x): never inside a select; the
-    /// outermost statement's are added afterwards by `select::annotate_statement`. Goes away
-    /// with legacy at S7.
-    fn legacy_notes(&self) -> bool {
-        false
-    }
 }
 
 /// SQL text plus binds. `D` fixes the placeholder style at compile time.
@@ -47,8 +41,6 @@ pub(crate) struct SqlBuf<D: SqlDialect> {
     binds: Vec<Bind>,
     /// The first out-of-range `LIMIT`/`OFFSET` ([`Sink::bind_u64_deferred`]).
     deferred: Option<Error>,
-    /// See [`Sink::legacy_notes`].
-    legacy_notes: bool,
     _d: PhantomData<D>,
 }
 
@@ -65,14 +57,8 @@ impl<D: SqlDialect> SqlBuf<D> {
             sql: String::with_capacity(sql),
             binds: Vec::with_capacity(binds),
             deferred: None,
-            legacy_notes: false,
             _d: PhantomData,
         }
-    }
-
-    /// Write notes the way legacy does ([`Sink::legacy_notes`]).
-    pub fn set_legacy_notes(&mut self) {
-        self.legacy_notes = true;
     }
 
     /// The statement; `reports` and `skip_cache` are set by the caller.
@@ -97,9 +83,6 @@ impl<D: SqlDialect> SqlBuf<D> {
 
 impl<D: SqlDialect> Sink for SqlBuf<D> {
     const WRITES_SQL: bool = true;
-    fn legacy_notes(&self) -> bool {
-        self.legacy_notes
-    }
     fn push(&mut self, s: &str) {
         self.sql.push_str(s);
     }
@@ -472,7 +455,7 @@ mod tests {
     }
 
     /// Every non-array kind is what `value_to_bind(bind_to_value(b))` gives: the same
-    /// bind. (The legacy pair is checked in S0's dual render; this pins the identity.)
+    /// bind. (sea-query's pair was checked in S0-S6; this pins the identity.)
     #[test]
     fn scalar_binds_normalise_to_the_round_trip() {
         let nulls = [
@@ -513,12 +496,6 @@ mod tests {
         for b in binds {
             for d in [Dialect::Sqlite, Dialect::Postgres] {
                 let (n, cast) = normalise(&b, d).unwrap();
-                let legacy = super::super::legacy::value_to_bind(
-                    super::super::legacy::bind_to_value(&b).unwrap(),
-                    d,
-                )
-                .unwrap();
-                assert_eq!(n, legacy, "{b:?}");
                 assert_eq!(n, b, "{b:?}");
                 assert!(cast.is_none());
             }
@@ -588,15 +565,6 @@ mod tests {
             let mut only = BindsOnly(Vec::new());
             only.bind(&b).unwrap();
             assert_eq!(only.0, vec![Bind::Text(text.into())]);
-            let legacy = |b: &Bind| {
-                super::super::legacy::value_to_bind(
-                    super::super::legacy::bind_to_value(b).unwrap(),
-                    Dialect::Postgres,
-                )
-                .unwrap()
-            };
-            assert_eq!(legacy(&b), Bind::Text(text.into()));
-            assert_eq!(legacy(&null), Bind::Null(LogicalType::Text));
         }
     }
 
@@ -621,14 +589,13 @@ mod tests {
     }
 
     #[test]
-    fn array_error_order_matches_legacy_on_sqlite() {
+    fn array_error_order_on_sqlite() {
         // A bad element is a configuration error before the dialect check.
         let b = Bind::Array(Element::Integer, vec![Bind::Bytes(vec![])]);
         assert!(matches!(
             normalise(&b, Dialect::Sqlite),
             Err(Error::Configuration(_))
         ));
-        assert!(super::super::legacy::bind_to_value(&b).is_err());
     }
 
     #[test]

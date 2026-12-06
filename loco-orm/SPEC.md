@@ -28,7 +28,7 @@ target; rule 8 of §1.3 keeps a third dialect addable). The application
 writes one `#[model]` struct per table and gets typed columns, typed conditions,
 typed relations, typed loaded state, typed projections, a create shape that cannot
 omit a required column, a changeset update, transactions with savepoints, a migration
-DSL and a migration runner. `sea-query` renders SQL and `sqlx` talks to the database;
+DSL and a migration runner. Loco's own SQL writer (`render`, D142) renders SQL and `sqlx` talks to the database;
 neither appears in any public signature.
 
 In scope: everything in axis F of `loco-orm-corpus/maturity/taxonomy.toml`
@@ -44,10 +44,10 @@ source of model structure, a connection found through a task-local or a global.
 | `loco-orm` | the library; Cargo features `sqlite`, `postgres` (at least one), `maturity-trace` (off by default, adds no public item) |
 | `loco-orm-macros` | `#[model]`, `#[db_enum]`, `#[derive(Row)]`, `#[projection]`, `migrations!` (`alias!` is a declarative macro of `loco-orm` itself, D79; `loaded!` is struck: the loaded row is named `post::With<(..)>`, D69.2); re-exported by `loco-orm`, never named by applications |
 
-Pinned: `sea-query` 1.0.2, `sea-query-sqlx` 0.9.1, `sqlx` 0.9.1, edition 2024,
+Pinned: `sqlx` 0.9.1 (no SQL-builder crate: D142 S7 removed `sea-query`), edition 2024,
 toolchain 1.98. Public type re-exports from other crates are exactly: `chrono`
 (`DateTime<Utc>`, `NaiveDate`, `NaiveTime`, `NaiveDateTime`), `rust_decimal::Decimal`,
-`uuid::Uuid`, `serde_json::Value`. Nothing from `sea-query` or `sqlx` is re-exported.
+`uuid::Uuid`, `serde_json::Value`. Nothing from `sqlx` is re-exported.
 
 ### 1.3 Layering rules (enforced by a lint in CI, PLAN §1.3)
 
@@ -56,7 +56,7 @@ toolchain 1.98. Public type re-exports from other crates are exactly: `chrono`
 | `error` | none | `Error`, `Result`, `Dialect`, violation and validation types |
 | `types` | `error`; `driver::Row` only | `Bind`, `SqlType`, `Id`, `Timestamp` and the other column value types |
 | `ast` | `types` | Loco's own statement representation: `Node`, `SelectAst`, `Statement` |
-| `render` | `ast`, `types`, `error`; `sea_query` | **the only module that names `sea_query`**; turns the AST into `(String, Vec<Bind>)` |
+| `render` | `ast`, `types`, `error` | Loco's own SQL writer; turns the AST into `(String, Vec<Bind>)`; names no SQL-builder crate (`sea_query` is banned everywhere, `layers.py`, `banned.sh`) |
 | `driver` | `ast`, `types`, `error`; `sqlx` | **the only module that names `sqlx`**; pools, connections, statement execution, `Row`, error translation |
 | `exec` | `driver`, `ast`, `types`, `error` | `Executor`, transactions, savepoints, `Suits` |
 | `expr` | `model`, `scope`, `ast`, `types` | typed columns, conditions, ordering, aggregates |
@@ -73,14 +73,12 @@ toolchain 1.98. Public type re-exports from other crates are exactly: `chrono`
    (peers among `model`, `load`, `write`, `expr`, `scope` and `raw` may call each
    other). No upward import.
 2. `loco-orm` never depends on `loco-rs`, `axum`, or a tokio task-local.
-3. No public signature contains a `sea_query` or `sqlx` type. `Error` carries codes
+3. No public signature contains a `sqlx` type. `Error` carries codes
    and messages as strings, never a driver error value.
 4. A dialect difference is resolved in `render` (same Loco AST, different SQL) or
-   reported as `Error::Unsupported` **before** anything is sent. No reachable
-   `sea-query` panic: `render` checks capability first (for example
-   `backend/sqlite/query.rs:16-18` panics on `ANY`/`SOME`/`ALL` subquery operators,
-   which Loco's AST cannot express; `backend/sqlite/foreign_key.rs:26` panics on adding a foreign key to an
-   existing table, which `migrate` handles by a table rebuild, §10.6).
+   reported as `Error::Unsupported` **before** anything is sent. `render` has no panics
+   (the V2 lints deny `panic!`/`unwrap`/`expect` in runtime crates); adding a foreign key to an
+   existing table on SQLite is a table rebuild in `migrate` (§10.6).
 5. No `dyn Any`, no `TypeId` map, no column or relation named by a string outside
    `raw`, `schema` and `#[model]` attributes.
 6. Every public `async fn` returns a `Send` future. Proof PE compiles
@@ -528,7 +526,7 @@ pub trait Array: IntoExpr where Self::Type: ArrayType {     // ArrayType: Vec<T>
 
 An array value is `Vec<T>`, `&[T]` or `[T; N]` (and the same of `&str` for
 `Vec<String>`). The typed API binds it as PostgreSQL's text form under a cast,
-`CAST($1 AS integer[])` — `render` never builds a sea-query array value — while a
+`CAST($1 AS integer[])` — `render` writes the cast itself — while a
 raw statement binds it natively. On SQLite the model compiles and every use is
 `Error::Unsupported` (`"array columns"` for a bind, a decode or `check_schema`;
 `"array operators"` for the three operators), decided at run time because one
@@ -1441,7 +1439,7 @@ impl<M: Model> TreeQuery<M> {
 }
 ```
 
-Both render one `WITH RECURSIVE` statement (`sea-query` `query/with.rs:457`).
+Both render one `WITH RECURSIVE` statement (Arel `visitors/to_sql.rb`).
 
 ---
 
@@ -1697,7 +1695,7 @@ Inside `UpsertOn::set` and `UpsertOn::filter`, `excluded(Counter::value)` is the
 value the insert proposed and the bare column is the stored one:
 `.set(Counter::value, Counter::value + excluded(Counter::value))`,
 `.set(Stat::peak, greatest(Stat::peak, excluded(Stat::peak)))`
-(`sea-query` `query/on_conflict.rs:456`, `backend/query_builder.rs:1577`).
+(`render/dml.rs`).
 
 ### 6.5 Optimistic locking
 
@@ -2610,8 +2608,7 @@ SQLite; D76.4). `desc`/`length` naming a column outside the index is
 `Error::Configuration`.
 
 Reference/foreign-key builder: `on_delete(OnDelete)`, `on_update(OnDelete)` with
-`Restrict | Cascade | SetNull | NoAction | SetDefault` (`sea-query`
-`foreign_key/common.rs:18-24`), `deferrable()` (`DEFERRABLE INITIALLY DEFERRED`),
+`Restrict | Cascade | SetNull | NoAction | SetDefault`, `deferrable()` (`DEFERRABLE INITIALLY DEFERRED`),
 `deferrable_immediate()` (`DEFERRABLE INITIALLY IMMEDIATE`), both on both dialects
 (SQLite writes them in the table's foreign key clause), `name(n)`, `null()`,
 `index(false)`, `foreign_key(false)` (references only: the column and its index, no
@@ -2644,9 +2641,7 @@ column names another table's rows (D76.3).
 `Collation`: `Binary` (PostgreSQL `"C"`, SQLite `BINARY`), `NoCase` (SQLite
 `NOCASE`; PostgreSQL `Unsupported` — use an expression index on `lower(col)`),
 `Named(String)` (passed through, quoted; D72.1). Collation is per column; equality, ordering
-and unique keys follow it (D25). `sea-query` exposes only a table-level collate
-(`table/create.rs:273`); the column form is emitted through `ColumnDef::extra`
-(`table/column.rs:873`).
+and unique keys follow it (D25). The writer emits the column form directly (`render/ddl.rs`).
 
 Enums (D25, cms §8): `enum_text` is `varchar` + `CHECK (col IN (…))` on both;
 `enum_int` is `smallint` + `CHECK`; `enum_native` is a PostgreSQL `CREATE TYPE … AS
@@ -2752,17 +2747,15 @@ pub struct Applied { pub version: i64, pub name: String, pub direction: Directio
 
 ### 10.5 What SQL is produced
 
-DDL goes through `render` and `sea-query`'s table, index and foreign-key builders
-(`check` `table/create.rs:168`, `rename_column` `table/alter.rs:204`, `modify_column`
-`table/alter.rs:175`, `TableRenameStatement` `table/rename.rs:26`, partial index
-`index/create.rs:159`, `nulls_not_distinct` `index/create.rs:301`). Views, check
-changes, expression indexes and enum changes are rendered by `render` directly.
+DDL is written as text by `render/ddl.rs` (D142 S6): tables, indexes, foreign keys, views, check
+changes, expression indexes and enum changes. Each statement is literal SQL with no binds.
+Quirks kept: Q7 (SQLite drops `CONSTRAINT "name"` before an inline foreign key), Q8 (`CREATE TABLE`
+ends with ` )`), Q9, Q10.
 
 ### 10.6 SQLite table rebuilds
 
 SQLite cannot add or drop a constraint, change a column's type or nullability, or
-add a foreign key in place (`sea-query` panics there, `backend/sqlite/
-foreign_key.rs:26`, and `render` never calls it). For these operations `migrate`
+add a foreign key in place (`render` never writes it). For these operations `migrate`
 performs the documented rebuild inside the migration's transaction: create
 `<table>__new` with the new definition, copy rows, drop the old table, rename, and
 recreate indexes and every view whose SQL names the table. Foreign keys are switched
@@ -3045,7 +3038,7 @@ The methods of the types above that no row of §§11.1–11.3 spells out, groupe
 
 | Feature | PostgreSQL | SQLite | On the dialect without it |
 |---|---|---|---|
-| `for_update`, `for_no_key_update`, `for_share`, `for_key_share`, `skip_locked`, `nowait` (D71.5) | yes | no | `Unsupported` (sea-query would drop it silently); use `TxOptions::immediate()` |
+| `for_update`, `for_no_key_update`, `for_share`, `for_key_share`, `skip_locked`, `nowait` (D71.5) | yes | no | `Unsupported`; use `TxOptions::immediate()` |
 | `union`, `union_all`, `intersect`, `except` (D71.6) | yes; a right arm in parentheses | yes; an ordered or limited arm becomes `SELECT * FROM (…)` | — |
 | `INTERSECT` after `UNION`/`EXCEPT` (D71.6) | binds tighter | left to right | the left part is wrapped in `SELECT * FROM (…)`, so both read left to right |
 | `in_query`, `exists`, correlated subqueries, CTEs (D71.3, D71.4, D71.7) | yes | yes | — |
@@ -3073,13 +3066,12 @@ inserts are split into statements of at most `floor(limit / columns)` rows.
 **Long lists.** When an `in_list` would push a statement over the limit, the whole
 list is sent as one bind: PostgreSQL `col = ANY($1)` with an array, SQLite
 `col IN (SELECT value FROM json_each(?))` with a JSON array. Shorter lists use plain
-placeholders. Both are rendered by `render` as custom expressions
-(`sea-query` `expr/enum.rs:445`).
+placeholders. Both are written by `render`.
 
 A feature a dialect lacks is never silently approximated except where this table
 says "emulated"; `Unsupported` is returned by `render` before any statement is sent.
-Every sea-query `panic!`/`unimplemented!` site is listed in `src/render/PANIC_AUDIT.md`
-as unreachable or guarded by one of these checks, with a test (G2 exit, D71.9).
+The writer has no third-party panic sites (sea-query and `PANIC_AUDIT.md` are gone, D142 S7);
+the V2 lints cover ours.
 Adding a dialect adds a column here and nothing to the API (§1.3 rule 8).
 
 ---
@@ -3145,12 +3137,8 @@ what follows is what no test covers. Each risk is owned by a proof or cell.
    120-column model (legacy `CUSTMAST`) is unmeasured.
 6. **`std::ops` on column markers** emitted by the macro in the application crate
    (§3.1): orphan-rule reasoning only.
-7. **sea-query rendering** was checked only for the items cited with `path:line`.
-   Not checked: `ESCAPE` clause output (`types/mod.rs:201` exists), `NULLS
-   FIRST/LAST` on SQLite (`query/select.rs:2887` exists), row-value `IN`
-   (`expr/enum.rs:185` `tuple` exists), per-column collation through `extra`,
-   expression indexes, `CREATE VIEW`, check-constraint alteration, window frame
-   clauses. Anything sea-query cannot render is rendered by `render` directly.
+7. **SQL rendering** is Loco's own writer (D142); its text is pinned by golden and seeded
+   snapshot tests (`render/testdata`, `render/snap.rs`) and by the conformance oracle.
 8. **Database behaviour**: every SQLSTATE and SQLite code in §8; SQLite NUMERIC
    affinity conversions in §9.2; `json_each` long-list form and its plan; advisory-
    lock migration locking; `PRAGMA query_only` for read-only transactions; SQLite

@@ -1,10 +1,12 @@
-//! S2 tests: the `prec` table against what legacy writes, and the seeded differential
-//! test of `expr` against `legacy::expr` (through `DELETE .. WHERE <e>`).
+//! S2 tests: the `prec` table against what the writer writes, and the seeded snapshot tests of
+//! `expr` (through `DELETE .. WHERE <e>`), INSERT and UPDATE. They were differential tests against
+//! sea-query until D142 S7; see `snap.rs`.
 
 use super::*;
 use crate::ast::{ConflictAction, ConflictAst, DeleteAst, InsertAst, OrderAst, UpdateAst};
 use crate::render::dialect::{Postgres, Sqlite};
-use crate::render::{dml, legacy};
+use crate::render::dml;
+use crate::render::snap::Snap;
 use crate::types::Element;
 
 // ---- a small seeded generator ------------------------------------------------------
@@ -276,60 +278,36 @@ fn delete_of(table: &'static str, filter: Node) -> DeleteAst {
 }
 
 fn render_ours(ast: &DeleteAst, dialect: Dialect) -> Result<crate::ast::Statement> {
-    dml::delete(ast, dialect).map_err(|w| match w {
-        W::Fail(e) => e,
-        W::NotPorted(what) => Error::Configuration(format!("not ported: {what}")),
-    })
-}
-
-/// `None`: identical (text, binds, or the same error code).
-fn compare(ast: &DeleteAst, dialect: Dialect) -> Option<String> {
-    let ours = render_ours(ast, dialect);
-    let theirs = legacy::delete(ast, dialect);
-    match (&ours, &theirs) {
-        (Ok(a), Ok(b)) => {
-            if a.sql != b.sql {
-                return Some(format!("sql:\n  ours:   {}\n  legacy: {}", a.sql, b.sql));
-            }
-            if (&a.reports, a.skip_cache) != (&b.reports, b.skip_cache) {
-                return Some("reports/skip_cache".to_string());
-            }
-            let (x, y) = (format!("{:?}", a.binds), format!("{:?}", b.binds));
-            (x != y).then(|| format!("binds:\n  ours:   {x}\n  legacy: {y}\n  sql: {}", a.sql))
-        }
-        (Err(a), Err(b)) => {
-            (a.label() != b.label()).then(|| format!("error codes: ours {a} / legacy {b}"))
-        }
-        (Ok(a), Err(b)) => Some(format!("ours ok `{}`, legacy error {b}", a.sql)),
-        (Err(a), Ok(b)) => Some(format!("ours error {a}, legacy ok `{}`", b.sql)),
-    }
+    dml::delete(ast, dialect)
 }
 
 #[test]
-fn twenty_thousand_seeded_trees_match_legacy() {
+fn twenty_thousand_seeded_trees_snapshot() {
     let mut rng = Rng(0x9E37_79B9_7F4A_7C15);
+    let mut snap = Snap::new("expr_delete_trees");
     let (mut rendered, mut errors) = (0usize, 0usize);
     for i in 0..20_000 {
         let tree = node(&mut rng, 5);
         let ast = delete_of(rng.pick(&TABLES), tree);
         for dialect in [Dialect::Sqlite, Dialect::Postgres] {
-            if let Some(diff) = compare(&ast, dialect) {
-                panic!("tree {i} on {dialect:?} differs: {diff}\nast: {ast:?}");
-            }
-            match legacy::delete(&ast, dialect) {
+            let result = render_ours(&ast, dialect);
+            match result {
                 Ok(_) => rendered += 1,
                 Err(_) => errors += 1,
             }
+            snap.statement(i, dialect, &result);
         }
     }
     // The generator must reach both outcomes in volume, or the test proves little.
     assert!(rendered > 10_000, "only {rendered} trees rendered");
     assert!(errors > 1_000, "only {errors} trees errored");
+    snap.finish(DIGEST_DELETE);
 }
 
 #[test]
-fn update_sets_and_returning_match_legacy() {
+fn update_sets_and_returning_snapshot() {
     let mut rng = Rng(0xD1B5_4A32_D192_ED03);
+    let mut snap = Snap::new("expr_update");
     for i in 0..2_000 {
         let ast = UpdateAst {
             table: rng.pick(&TABLES),
@@ -340,23 +318,18 @@ fn update_sets_and_returning_match_legacy() {
             returning: (0..rng.below(3)).map(|_| rng.pick(&COLUMNS)).collect(),
         };
         for dialect in [Dialect::Sqlite, Dialect::Postgres] {
-            let ours = dml::update(&ast, dialect).map_err(|w| match w {
-                W::Fail(e) => e,
-                W::NotPorted(what) => Error::Configuration(what.to_string()),
-            });
-            let theirs = legacy::update(&ast, dialect);
-            match (&ours, &theirs) {
-                (Ok(a), Ok(b)) => {
-                    assert_eq!(a.sql, b.sql, "update {i} {dialect:?}: {ast:?}");
-                    assert_eq!(format!("{:?}", a.binds), format!("{:?}", b.binds));
-                    assert_eq!((&a.reports, a.skip_cache), (&b.reports, b.skip_cache));
-                }
-                (Err(a), Err(b)) => assert_eq!(a.label(), b.label(), "update {i}: {ast:?}"),
-                _ => panic!("update {i} {dialect:?}: {ours:?} vs {theirs:?}\n{ast:?}"),
-            }
+            snap.statement(i, dialect, &dml::update(&ast, dialect));
         }
     }
+    snap.finish(DIGEST_UPDATE);
 }
+
+// Transcript digests (`snap.rs`). Pinned from the writer after it matched sea-query on these
+// seeds (D142 S2-S6, 20,000 trees; the strict-fallback verify before S7).
+const DIGEST_DELETE: u64 = 0xe577_a912_21e4_5e18;
+const DIGEST_UPDATE: u64 = 0x856d_27a9_02e0_657c;
+const DIGEST_INSERT: u64 = 0x0eab_e3bd_3789_e996;
+const DIGEST_INSERT_SELECT: u64 = 0x47c8_8313_8587_41ce;
 
 // ---- the prec table ----------------------------------------------------------------
 
@@ -461,7 +434,7 @@ fn one_of_each() -> Vec<Node> {
 /// (they renumber under an operator; the differential covers numbering).
 fn where_of(dialect: Dialect, filter: Node) -> Option<String> {
     let ast = delete_of("t", filter);
-    let sql = legacy::delete(&ast, dialect).ok()?.sql;
+    let sql = dml::delete(&ast, dialect).ok()?.sql;
     let sql = sql.strip_prefix("DELETE FROM \"t\" WHERE ")?;
     let mut out = String::new();
     let mut chars = sql.chars().peekable();
@@ -610,9 +583,9 @@ fn outers() -> Vec<Outer> {
 }
 
 /// Pins `prec` independently of the suite: for every node and every outer operator, the
-/// text legacy writes wraps the node exactly when `needs_parens(prec(node), ..)` says so.
+/// text the writer writes wraps the node exactly when `needs_parens(prec(node), ..)` says so.
 #[test]
-fn prec_table_matches_legacy_parenthesisation() {
+fn prec_table_matches_written_parenthesisation() {
     let mut checked = 0;
     for dialect in [Dialect::Sqlite, Dialect::Postgres] {
         for node in one_of_each() {
@@ -653,7 +626,7 @@ fn prec_table_matches_legacy_parenthesisation() {
                     let expect = needs_parens(class, outer.op, side);
                     assert!(
                         (has || bare) && has == expect,
-                        "{dialect:?} {node:?} {:?} {side:?}: legacy `{got}`, class {class:?}, expected parens {expect}",
+                        "{dialect:?} {node:?} {:?} {side:?}: written `{got}`, class {class:?}, expected parens {expect}",
                         outer.op
                     );
                     checked += 1;
@@ -739,37 +712,23 @@ fn insert_ast(rng: &mut Rng) -> InsertAst {
 }
 
 #[test]
-fn insert_shapes_match_legacy() {
+fn insert_shapes_snapshot() {
     let mut rng = Rng(0x51D3_7A11_C0FF_EE01);
+    let mut snap = Snap::new("expr_insert");
     let (mut rendered, mut errors, mut upserts, mut multi, mut empty) = (0, 0, 0, 0, 0);
     for i in 0..20_000 {
         let ast = insert_ast(&mut rng);
         for dialect in [Dialect::Sqlite, Dialect::Postgres] {
-            let ours = dml::insert(&ast, dialect).map_err(|w| match w {
-                W::Fail(e) => e,
-                W::NotPorted(what) => panic!("insert {i}: not ported: {what}\n{ast:?}"),
-            });
-            let theirs = legacy::insert(&ast, dialect);
-            match (&ours, &theirs) {
-                (Ok(a), Ok(b)) => {
-                    assert_eq!(a.sql, b.sql, "insert {i} {dialect:?}: {ast:?}");
-                    assert_eq!(
-                        format!("{:?}", a.binds),
-                        format!("{:?}", b.binds),
-                        "insert {i} {dialect:?}: {ast:?}"
-                    );
-                    assert_eq!((&a.reports, a.skip_cache), (&b.reports, b.skip_cache));
-                    rendered += 1;
-                    upserts += usize::from(ast.conflict.is_some());
-                    multi += usize::from(ast.rows.len() > 1 && !ast.columns.is_empty());
-                    empty += usize::from(ast.columns.is_empty());
-                }
-                (Err(a), Err(b)) => {
-                    assert_eq!(a.label(), b.label(), "insert {i} {dialect:?}: {ast:?}");
-                    errors += 1;
-                }
-                _ => panic!("insert {i} {dialect:?}: {ours:?} vs {theirs:?}\n{ast:?}"),
+            let result = dml::insert(&ast, dialect);
+            if result.is_ok() {
+                rendered += 1;
+                upserts += usize::from(ast.conflict.is_some());
+                multi += usize::from(ast.rows.len() > 1 && !ast.columns.is_empty());
+                empty += usize::from(ast.columns.is_empty());
+            } else {
+                errors += 1;
             }
+            snap.statement(i, dialect, &result);
         }
     }
     assert!(
@@ -777,6 +736,7 @@ fn insert_shapes_match_legacy() {
         "{rendered} ok, {errors} errors"
     );
     assert!(upserts > 3_000 && multi > 3_000 && empty > 1_000);
+    snap.finish(DIGEST_INSERT);
 }
 
 #[test]
@@ -823,12 +783,13 @@ fn plain_select(rng: &mut Rng, columns: usize) -> crate::ast::SelectAst {
 }
 
 #[test]
-fn insert_select_matches_legacy() {
+fn insert_select_snapshot() {
     let mut rng = Rng(0xAB1E_5E1E_C700_0003);
+    let mut snap = Snap::new("expr_insert_select");
     let (mut ok, mut err, mut spliced) = (0, 0, 0);
     for i in 0..3_000 {
         let columns: Vec<&'static str> = (0..rng.below(4)).map(|_| rng.pick(&COLUMNS)).collect();
-        // Right count usually; a mismatch is legacy's error.
+        // Right count usually; a mismatch is a configuration error.
         let n = if rng.chance(90) {
             columns.len().max(1)
         } else {
@@ -838,26 +799,19 @@ fn insert_select_matches_legacy() {
         let plain = columns.len() == select.columns.len().max(1);
         let table = rng.pick(&TABLES);
         for dialect in [Dialect::Sqlite, Dialect::Postgres] {
-            let ours =
-                crate::render::insert_select(table, &columns, &select, dialect);
-            let theirs = legacy::insert_select(table, &columns, &select, dialect);
-            match (&ours, &theirs) {
-                (Ok(a), Ok(b)) => {
-                    assert_eq!(a.sql, b.sql, "insert_select {i} {dialect:?}");
-                    assert_eq!(format!("{:?}", a.binds), format!("{:?}", b.binds));
-                    ok += 1;
-                    spliced += usize::from(plain);
-                }
-                (Err(a), Err(b)) => {
-                    assert_eq!(a.label(), b.label(), "insert_select {i}");
-                    err += 1;
-                }
-                _ => panic!("insert_select {i} {dialect:?}: {ours:?} vs {theirs:?}"),
+            let result = crate::render::insert_select(table, &columns, &select, dialect);
+            if result.is_ok() {
+                ok += 1;
+                spliced += usize::from(plain);
+            } else {
+                err += 1;
             }
+            snap.statement(i, dialect, &result);
         }
     }
     assert!(ok > 1_500 && err > 100, "{ok} ok, {err} errors");
     assert!(spliced > 1_500, "only {spliced} cases took the spliced path");
+    snap.finish(DIGEST_INSERT_SELECT);
 }
 
 #[test]

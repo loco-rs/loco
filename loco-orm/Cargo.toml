@@ -8,10 +8,7 @@ license = "Apache-2.0"
 publish = false
 
 [features]
-default = ["sqlite", "postgres", "legacy-render"]
-legacy-render = ["dep:sea-query"]
-# D142: also render every statement with the legacy renderer and compare (verification only).
-dual-render = ["legacy-render"]
+default = ["sqlite", "postgres"]
 # The guide's bookstore models and its doctests (`cargo test -p loco-orm --doc --features guide`).
 guide = []
 sqlite = ["sqlx/sqlite"]
@@ -20,14 +17,6 @@ postgres = ["sqlx/postgres"]
 [dependencies]
 tracing = { workspace = true }
 loco-orm-macros = { path = "../loco-orm-macros", version = "0.1.0" }
-sea-query = { optional = true, version = "1.0.2", default-features = false, features = [
-    "backend-sqlite",
-    "backend-postgres",
-    "with-chrono",
-    "with-json",
-    "with-uuid",
-    "with-rust_decimal",
-] }
 sqlx = { version = "0.9.1", default-features = false, features = [
     "runtime-tokio",
     "chrono",
