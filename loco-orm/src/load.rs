@@ -25,6 +25,8 @@ const BIND_CHUNK: usize = 10_000;
 /// How many target rows a relation reaches from one source row.
 #[doc(hidden)]
 pub trait Cardinality: Send + Sync + 'static {
+    /// Whether the relation reaches at most one row from a source row.
+    const SINGLE: bool;
     /// `T`, `Option<T>` or `Vec<T>`.
     type Wrap<T: Clone + Debug + Send + Sync + 'static>: Clone + Debug + Send + Sync + 'static;
     #[doc(hidden)]
@@ -66,6 +68,7 @@ pub struct OptionalOne;
 pub struct Many;
 
 impl Cardinality for One {
+    const SINGLE: bool = true;
     type Wrap<T: Clone + Debug + Send + Sync + 'static> = T;
     fn single<T: Clone + Debug + Send + Sync + 'static>(item: T) -> T {
         item
@@ -83,6 +86,7 @@ impl Cardinality for One {
 }
 
 impl Cardinality for OptionalOne {
+    const SINGLE: bool = true;
     type Wrap<T: Clone + Debug + Send + Sync + 'static> = Option<T>;
     fn single<T: Clone + Debug + Send + Sync + 'static>(item: T) -> Option<T> {
         Some(item)
@@ -103,6 +107,7 @@ impl Cardinality for OptionalOne {
 }
 
 impl Cardinality for Many {
+    const SINGLE: bool = false;
     type Wrap<T: Clone + Debug + Send + Sync + 'static> = Vec<T>;
     fn single<T: Clone + Debug + Send + Sync + 'static>(item: T) -> Vec<T> {
         vec![item]
@@ -642,6 +647,31 @@ pub trait Load<M: Model>: Send + Sync + 'static {
         parents: &[M],
         db: &E,
     ) -> impl Future<Output = Result<Vec<Self::Value>>> + Send;
+    /// The columns this load adds to the parent statement (`eager_load`, D174): none for a
+    /// preload.
+    #[doc(hidden)]
+    fn eager_columns(&self) -> Vec<Node> {
+        Vec::new()
+    }
+    /// Whether this load reads several target rows per parent from the parent statement.
+    #[doc(hidden)]
+    fn eager_many(&self) -> bool {
+        false
+    }
+    /// As [`Load::load`], when the parent statement carried [`Load::eager_columns`]: `rows`
+    /// are the statement's rows, `groups[i]` the rows of parent `i`, and this load's columns
+    /// start at `offset`.
+    #[doc(hidden)]
+    fn load_rows<E: Executor>(
+        &self,
+        parents: &[M],
+        _groups: &[Vec<usize>],
+        _rows: &[crate::driver::Row],
+        _offset: usize,
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self::Value>>> + Send {
+        self.load(parents, db)
+    }
 }
 
 /// Everything loaded next to a list of `M` rows: `()` or `(first, rest)`.
@@ -659,6 +689,19 @@ pub trait LoadSet<M: Model>: Send + Sync + Sized + 'static {
         parents: &[M],
         db: &E,
     ) -> impl Future<Output = Result<Vec<Self::Values>>> + Send;
+    #[doc(hidden)]
+    fn eager_columns(&self) -> Vec<Node>;
+    #[doc(hidden)]
+    fn eager_many(&self) -> bool;
+    #[doc(hidden)]
+    fn load_rows<E: Executor>(
+        &self,
+        parents: &[M],
+        groups: &[Vec<usize>],
+        rows: &[crate::driver::Row],
+        offset: usize,
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self::Values>>> + Send;
 }
 
 impl<M: Model> LoadSet<M> for () {
@@ -670,6 +713,23 @@ impl<M: Model> LoadSet<M> for () {
     fn load<E: Executor>(
         &self,
         parents: &[M],
+        _db: &E,
+    ) -> impl Future<Output = Result<Vec<()>>> + Send {
+        let n = parents.len();
+        async move { Ok(vec![(); n]) }
+    }
+    fn eager_columns(&self) -> Vec<Node> {
+        Vec::new()
+    }
+    fn eager_many(&self) -> bool {
+        false
+    }
+    fn load_rows<E: Executor>(
+        &self,
+        parents: &[M],
+        _groups: &[Vec<usize>],
+        _rows: &[crate::driver::Row],
+        _offset: usize,
         _db: &E,
     ) -> impl Future<Output = Result<Vec<()>>> + Send {
         let n = parents.len();
@@ -699,6 +759,32 @@ where
             Ok(heads.into_iter().zip(tails).collect())
         }
     }
+    fn eager_columns(&self) -> Vec<Node> {
+        let mut columns = self.0.eager_columns();
+        columns.extend(self.1.eager_columns());
+        columns
+    }
+    fn eager_many(&self) -> bool {
+        self.0.eager_many() || self.1.eager_many()
+    }
+    fn load_rows<E: Executor>(
+        &self,
+        parents: &[M],
+        groups: &[Vec<usize>],
+        rows: &[crate::driver::Row],
+        offset: usize,
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self::Values>>> + Send {
+        async move {
+            let skip = self.0.eager_columns().len();
+            let heads = self.0.load_rows(parents, groups, rows, offset, db).await?;
+            let tails = self
+                .1
+                .load_rows(parents, groups, rows, offset + skip, db)
+                .await?;
+            Ok(heads.into_iter().zip(tails).collect())
+        }
+    }
 }
 
 /// A relation prepared for loading: optionally filtered, ordered and with relations
@@ -707,6 +793,8 @@ pub struct Include<R, N = ()> {
     nested: N,
     filter: Option<Node>,
     order: Vec<OrderAst>,
+    /// Read from the parent statement's own JOIN (`Query::eager_load`, D174).
+    joined: bool,
     _relation: PhantomData<fn() -> R>,
 }
 
@@ -716,7 +804,16 @@ impl<R: Relation> Include<R, ()> {
             nested: (),
             filter: None,
             order: Vec::new(),
+            joined: false,
             _relation: PhantomData,
+        }
+    }
+
+    /// An include read from the parent statement's JOIN.
+    pub(crate) fn joined() -> Self {
+        Self {
+            joined: true,
+            ..Self::new()
         }
     }
 }
@@ -728,6 +825,7 @@ impl<R: Relation, N> Include<R, N> {
             nested: (preload.into_load(), self.nested),
             filter: self.filter,
             order: self.order,
+            joined: self.joined,
             _relation: PhantomData,
         }
     }
@@ -845,6 +943,83 @@ where
             Ok(out)
         }
     }
+
+    fn eager_columns(&self) -> Vec<Node> {
+        if !self.joined {
+            return Vec::new();
+        }
+        let mut columns = model_columns::<R::Target>();
+        columns.push(Node::IsNotNull(Box::new(joined_marker::<R>())));
+        columns
+    }
+
+    fn eager_many(&self) -> bool {
+        self.joined && !<R::Card as Cardinality>::SINGLE
+    }
+
+    fn load_rows<E: Executor>(
+        &self,
+        parents: &[R::Source],
+        groups: &[Vec<usize>],
+        rows: &[crate::driver::Row],
+        offset: usize,
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self::Value>>> + Send {
+        async move {
+            if !self.joined {
+                return self.load(parents, db).await;
+            }
+            let width = <R::Target as Model>::COLUMNS.len();
+            let mut flat: Vec<R::Target> = Vec::new();
+            let mut spans = Vec::with_capacity(groups.len());
+            for group in groups {
+                let start = flat.len();
+                let mut seen = Vec::new();
+                for &index in group {
+                    let row = &rows[index];
+                    if <bool as SqlType>::decode(row, offset + width)? != Some(true) {
+                        continue;
+                    }
+                    let target = <R::Target as Model>::__found(row, offset)?;
+                    if let Some(key) = target.__key_bind() {
+                        if seen.contains(&key) {
+                            continue;
+                        }
+                        seen.push(key);
+                    }
+                    flat.push(target);
+                }
+                spans.push(start..flat.len());
+            }
+            let values = self.nested.load(&flat, db).await?;
+            let mut out = Vec::with_capacity(parents.len());
+            for (parent, span) in parents.iter().zip(spans) {
+                let items: Vec<Reached<R, N>> = span
+                    .map(|i| {
+                        <<R::Inv as Inverse<R>>::Set<N> as LoadSet<R::Target>>::wrap(
+                            flat[i].clone(),
+                            <R::Inv as Inverse<R>>::values::<N>(parent, values[i].clone()),
+                        )
+                    })
+                    .collect();
+                out.push(<R::Card as Cardinality>::collect(
+                    items,
+                    <R::Target as Model>::NAME,
+                )?);
+            }
+            Ok(out)
+        }
+    }
+}
+
+/// The column of the last link's target that is non-null exactly when the `LEFT JOIN`
+/// matched a row (the marker `eager_load` reads, D174).
+fn joined_marker<R: Relation>() -> Node {
+    let hops = R::hops();
+    hops.last().map_or_else(
+        || Node::column(<R::Target as Model>::TABLE, "id"),
+        |hop| Node::column(hop.to_table, hop.to_col),
+    )
 }
 
 /// A list of relations as a type: `()`, `(a,)`, `(a, b)`, … in the order of the
