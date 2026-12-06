@@ -144,7 +144,7 @@ pub mod __private {
         check_inverse, check_single, check_through, check_through_morph, counter_column, Counted,
         default_hop_scope, hops_of, load_by_keys, morph_hop, morph_source_hop, owner_only_last,
         scope_last, uses_inside, uses_of_type, Cardinality, Habtm, Here, Hop, HopScope, Include,
-        Inverse, InverseOf, KeyField, column_name, Load, LoadSet, Many, NoInverse, One, OptionalOne, Preload,
+        Inverse, InverseOf, KeyField, MorphView, column_name, Load, LoadSet, Many, NoInverse, One, OptionalOne, Preload,
         Reached, Relation, SameSet, Seeded, SingleCard, There, With,
     };
     pub use crate::model::StiWithin;

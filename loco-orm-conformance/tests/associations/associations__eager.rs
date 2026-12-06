@@ -1195,10 +1195,25 @@ async fn associations__eager__test_preloading_empty_belongs_to() {
 
 #[tokio::test]
 async fn associations__eager__test_preloading_empty_belongs_to_polymorphic() {
-    // Rails L1308: morph-to-optional
-    if gap("morph-to-optional") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let tag = k::OrderedTag::new().name("General").create(&tx).await.unwrap();
+    let max = k::Post::query().order_by(k::Post::id.desc()).first(&tx).await.unwrap().unwrap().id;
+    let dangling = Id::<k::Post>::new(*max.get() + 1);
+    let t = k::PostTagging::new().tag_id(tag.id).taggable(k::PostTaggable::Post(dangling)).create(&tx).await.unwrap();
+    let (loaded, sql) = capture(
+        k::PostTagging::query()
+            .with(k::PostTagging::taggable.optional())
+            .filter(k::PostTagging::id.eq(t.id))
+            .first(&tx),
+    )
+    .await;
+    check("L1311", &sql.statements.len());
+    let tagging = loaded.unwrap().unwrap();
+    let (gone, after) = capture(async { Ok::<_, loco_orm::Error>(tagging.taggable().is_none()) }).await;
+    check("L1312", &after.statements.len());
+    let k::PostTaggable::Post(kept) = tagging.taggable;
+    check("L1313", &gone.unwrap().then(|| *kept.get()));
 }
 
 #[tokio::test]

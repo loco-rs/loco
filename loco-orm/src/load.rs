@@ -1073,6 +1073,28 @@ pub fn counter_column<T: Model, C: crate::model::Column<Model = T>>(_column: C) 
     C::NAME
 }
 
+/// What a loaded polymorphic reference reads as: the record enum (`&Record`) or, for a
+/// `.optional()` preload, `Option<&Record>` (D170).
+#[doc(hidden)]
+pub trait MorphView {
+    /// The accessor's answer.
+    type View<'a>
+    where
+        Self: 'a;
+    /// Borrow the loaded value.
+    fn view(&self) -> Self::View<'_>;
+}
+
+impl<T> MorphView for Option<T> {
+    type View<'a>
+        = Option<&'a T>
+    where
+        T: 'a;
+    fn view(&self) -> Option<&T> {
+        self.as_ref()
+    }
+}
+
 /// The name of a column (`primary_key = Target::col` on a relation, D170).
 #[doc(hidden)]
 pub fn column_name<C: crate::model::Column>(_column: C) -> &'static str {

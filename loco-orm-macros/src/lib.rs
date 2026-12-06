@@ -2810,6 +2810,24 @@ impl<'a> Generator<'a> {
                             quote!(#record)
                         },
                     ));
+                    {
+                        let has = format_ident!("__has_{}", ident.unraw());
+                        let optional_ident = format_ident!("{}_optional", ident.unraw());
+                        let record = &morph.record_enum;
+                        items.push(quote! {
+                            impl<T> #has<#p::Here> for (#optional_ident, T)
+                            where
+                                T: #p::LoadSet<#model>,
+                            {
+                                type Item = ::core::option::Option<#record>;
+                                fn __get(
+                                    __values: &<Self as #p::LoadSet<#model>>::Values,
+                                ) -> &<#p::One as #p::Cardinality>::Wrap<Self::Item> {
+                                    &__values.0
+                                }
+                            }
+                        });
+                    }
                 }
             }
         }
@@ -3509,17 +3527,17 @@ impl<'a> Generator<'a> {
         let maps: Vec<Ident> = (0..morph.targets.len())
             .map(|i| format_ident!("__rows_{}", i))
             .collect();
-        let declare = morph.targets.iter().zip(&key_lists).map(|(target, list)| {
+        let declare: Vec<Tokens> = morph.targets.iter().zip(&key_lists).map(|(target, list)| {
             let ty = &target.ty;
             quote! {
                 let mut #list: ::std::vec::Vec<<#ty as #p::Keyed>::Key> = ::std::vec::Vec::new();
             }
-        });
-        let collect = morph.targets.iter().zip(&key_lists).map(|(target, list)| {
+        }).collect();
+        let collect: Vec<Tokens> = morph.targets.iter().zip(&key_lists).map(|(target, list)| {
             let variant = &target.variant;
             quote! { #key_enum::#variant(__id) => #list.push(::core::clone::Clone::clone(__id)) }
-        });
-        let fetch =
+        }).collect();
+        let fetch: Vec<Tokens> =
             morph
                 .targets
                 .iter()
@@ -3527,7 +3545,7 @@ impl<'a> Generator<'a> {
                 .map(|(target, (list, map))| {
                     let ty = &target.ty;
                     quote! { let #map = #p::load_by_keys::<#ty, E>(#list, __db).await?; }
-                });
+                }).collect();
         let attach = morph.targets.iter().zip(&maps).map(|(target, map)| {
             let variant = &target.variant;
             let ty = &target.ty;
@@ -3542,6 +3560,16 @@ impl<'a> Generator<'a> {
                         });
                     }
                 }
+            }
+        });
+
+        let optional_ident = format_ident!("{}_optional", ident.unraw());
+        let attach_optional = morph.targets.iter().zip(&maps).map(|(target, map)| {
+            let variant = &target.variant;
+            quote! {
+                #key_enum::#variant(__id) => #map
+                    .get(__id)
+                    .map(|__row| #record_enum::#variant(::core::clone::Clone::clone(__row)))
             }
         });
 
@@ -3582,6 +3610,55 @@ impl<'a> Generator<'a> {
                 type Spec = #ident;
                 fn into_load(self) -> #ident {
                     self
+                }
+            }
+
+            /// The preload of the same reference that tolerates a target that is gone:
+            /// the accessor answers `None` for it (D170).
+            #[derive(Clone, Copy, Debug)]
+            pub struct #optional_ident;
+
+            impl #ident {
+                /// Preload the reference, a missing target being `None` instead of
+                /// `Error::NotFound`.
+                #[must_use]
+                pub const fn optional(self) -> #optional_ident {
+                    #optional_ident
+                }
+            }
+
+            impl #p::Preload<#model> for #optional_ident {
+                type Spec = #optional_ident;
+                fn into_load(self) -> #optional_ident {
+                    self
+                }
+            }
+
+            impl #p::Load<#model> for #optional_ident {
+                type Value = ::core::option::Option<#record_enum>;
+
+                fn load<E: #p::Executor>(
+                    &self,
+                    __parents: &[#model],
+                    __db: &E,
+                ) -> impl #p::Future<Output = #p::Result<::std::vec::Vec<::core::option::Option<#record_enum>>>> + ::core::marker::Send
+                {
+                    async move {
+                        #(#declare)*
+                        for __parent in __parents {
+                            match &__parent.#ident {
+                                #(#collect,)*
+                            }
+                        }
+                        #(#fetch)*
+                        let mut __out = ::std::vec::Vec::with_capacity(__parents.len());
+                        for __parent in __parents {
+                            __out.push(match &__parent.#ident {
+                                #(#attach_optional,)*
+                            });
+                        }
+                        ::core::result::Result::Ok(__out)
+                    }
                 }
             }
 
@@ -4435,13 +4512,15 @@ impl<'a> Generator<'a> {
                 let name = &field.ident;
                 let has = format_ident!("__has_{}", name.unraw());
                 let record = &morph.record_enum;
+                let _ = record;
                 accessors.push(quote! {
-                    pub fn #name<I, W>(&self) -> &#record
+                    pub fn #name<I, W>(&self) -> <<W as #module::#has<I>>::Item as #p::MorphView>::View<'_>
                     where
                         L: #p::SameSet<#model, Me = W>,
-                        W: #module::#has<I, Item = #record>,
+                        W: #module::#has<I>,
+                        <W as #module::#has<I>>::Item: #p::MorphView,
                     {
-                        <W as #module::#has<I>>::__get(<L as #p::SameSet<#model>>::same(&self.values))
+                        #p::MorphView::view(<W as #module::#has<I>>::__get(<L as #p::SameSet<#model>>::same(&self.values)))
                     }
                 });
             }
@@ -4584,6 +4663,13 @@ impl<'a> Generator<'a> {
                 }
 
                 #(#conversions)*
+
+                impl #p::MorphView for #record_enum {
+                    type View<'a> = &'a #record_enum;
+                    fn view(&self) -> &#record_enum {
+                        self
+                    }
+                }
             });
         }
         quote! { #(#out)* }
