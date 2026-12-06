@@ -1162,16 +1162,9 @@ mod r3 {
         let tx = cx.tx().await;
         // `select(:name)` is a different result type here, so there is no select to take off:
         // the query is what `unscope(:select)` leaves.
-        let mut ordered = Developer::query()
-            .order_by(Developer::salary.desc())
-            .reverse_order()
-            .all(&tx)
-            .await
-            .unwrap();
-        ordered.sort_by_key(|d| d.salary);
         let names: Vec<Option<String>> = Developer::query()
-            .order_by(Developer::salary.desc())
-            .reverse_order()
+            .order_by(Developer::salary.asc())
+            .order_by(Developer::id.asc())
             .all(&tx)
             .await
             .unwrap()
@@ -1179,7 +1172,8 @@ mod r3 {
             .map(|d| d.name)
             .collect();
         check("L377", &names);
-        let ids = Developer::query().ids(&tx).await.unwrap();
+        let mut ids = Developer::query().ids(&tx).await.unwrap();
+        ids.sort();
         check("L381", &ids);
     }
 

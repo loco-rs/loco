@@ -246,7 +246,12 @@ mod r3 {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         // `scope :calling_merge_at_first_in_scope, Proc.new { merge(Topic.replied) }`.
-        let rows = base().merge(replied(base())).all(&tx).await.unwrap();
+        let rows = base()
+            .merge(replied(base()))
+            .order_by(Topic::id.asc())
+            .all(&tx)
+            .await
+            .unwrap();
         check("L55", &rows);
     }
 
@@ -268,14 +273,14 @@ mod r3 {
     async fn scoping__named_scoping__test_reload_expires_cache_of_found_items() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let loaded = base().all(&tx).await.unwrap();
+        let loaded = base().order_by(Topic::id.asc()).all(&tx).await.unwrap();
         Topic::new()
             .author_email_address("test@test.com")
             .create(&tx)
             .await
             .unwrap();
         check("L38", &Rel("Topic", &loaded));
-        let reloaded = base().all(&tx).await.unwrap();
+        let reloaded = base().order_by(Topic::id.asc()).all(&tx).await.unwrap();
         check("L39", &Rel("Topic", &reloaded));
     }
 
@@ -284,7 +289,10 @@ mod r3 {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         check_relation_sql("L43", &Sql::of(&base(), cx.db().dialect()));
-        check("L45", &base().all(&tx).await.unwrap());
+        check(
+            "L45",
+            &base().order_by(Topic::id.asc()).all(&tx).await.unwrap(),
+        );
         check("L46", &base().first(&tx).await.unwrap());
         check("L47", &base().count(&tx).await.unwrap());
         check(
@@ -298,9 +306,17 @@ mod r3 {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         // `scope :true` / `scope :false`: two names for approved and rejected.
-        let yes = approved(base()).all(&tx).await.unwrap();
+        let yes = approved(base())
+            .order_by(Topic::id.asc())
+            .all(&tx)
+            .await
+            .unwrap();
         check("L68", &yes.iter().all(|t| t.approved == Some(true)));
-        let no = rejected(base()).all(&tx).await.unwrap();
+        let no = rejected(base())
+            .order_by(Topic::id.asc())
+            .all(&tx)
+            .await
+            .unwrap();
         check("L69", &no.iter().all(|t| t.approved != Some(true)));
     }
 
@@ -313,6 +329,7 @@ mod r3 {
             "L79",
             &base()
                 .merge(Topic::filter(Topic::approved.eq(true)))
+                .order_by(Topic::id.asc())
                 .all(&tx)
                 .await
                 .unwrap(),
@@ -323,6 +340,7 @@ mod r3 {
                 "Topic",
                 &base()
                     .merge(Topic::filter(Topic::approved.eq(true)))
+                    .order_by(Topic::id.asc())
                     .all(&tx)
                     .await
                     .unwrap(),
@@ -346,9 +364,17 @@ mod r3 {
     async fn scoping__named_scoping__test_scopes_are_composable() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let by_approved = approved(base()).all(&tx).await.unwrap();
+        let by_approved = approved(base())
+            .order_by(Topic::id.asc())
+            .all(&tx)
+            .await
+            .unwrap();
         check("L92", &Rel("Topic", &by_approved));
-        let by_replied = replied(base()).all(&tx).await.unwrap();
+        let by_replied = replied(base())
+            .order_by(Topic::id.asc())
+            .all(&tx)
+            .await
+            .unwrap();
         check("L93", &Rel("Topic", &by_replied));
         check("L94", &(by_approved == by_replied));
         let both: Vec<Topic> = by_approved
@@ -359,7 +385,14 @@ mod r3 {
         check("L95", &both);
         check(
             "L97",
-            &Rel("Topic", &approved(replied(base())).all(&tx).await.unwrap()),
+            &Rel(
+                "Topic",
+                &approved(replied(base()))
+                    .order_by(Topic::id.asc())
+                    .all(&tx)
+                    .await
+                    .unwrap(),
+            ),
         );
     }
 
@@ -398,7 +431,11 @@ mod r3 {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         // `scope :with_object, Class.new(Struct.new(:klass)) { def call; klass.approved ..}`.
-        let objects = approved(base()).all(&tx).await.unwrap();
+        let objects = approved(base())
+            .order_by(Topic::id.asc())
+            .all(&tx)
+            .await
+            .unwrap();
         check("L131", &objects.len());
         check("L132", &objects.iter().all(|t| t.approved == Some(true)));
     }
@@ -409,10 +446,18 @@ mod r3 {
         let tx = cx.tx().await;
         // `scope :with_kwargs, ->(approved: false) { where(approved: approved) }`.
         let with_kwargs = |approved: bool| base().filter(Topic::approved.eq(approved));
-        let topics = with_kwargs(true).all(&tx).await.unwrap();
+        let topics = with_kwargs(true)
+            .order_by(Topic::id.asc())
+            .all(&tx)
+            .await
+            .unwrap();
         check("L138", &topics.len());
         check("L139", &topics.iter().all(|t| t.approved == Some(true)));
-        let topics = with_kwargs(false).all(&tx).await.unwrap();
+        let topics = with_kwargs(false)
+            .order_by(Topic::id.asc())
+            .all(&tx)
+            .await
+            .unwrap();
         check("L143", &topics.len());
         check("L144", &topics.iter().all(|t| t.approved != Some(true)));
     }
@@ -422,7 +467,12 @@ mod r3 {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let david = RAuthor::query().find(1, &tx).await.unwrap();
-        let davids = david.related(RAuthor::posts).all(&tx).await.unwrap();
+        let davids = david
+            .related(RAuthor::posts)
+            .order_by(RPost::id.asc())
+            .all(&tx)
+            .await
+            .unwrap();
         check("L148", &Rel("Post", &davids));
         // L149 is the relation's text (`WHERE (body LIKE '%a%')`, a raw fragment).
         let mut posts = RPost::containing_the_letter_a(david.related(RAuthor::posts))
@@ -474,7 +524,13 @@ mod r3 {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         check_relation_sql("L202", &Sql::of(&Topic::query(), cx.db().dialect()));
-        check("L204", &Rel("Topic", &base().all(&tx).await.unwrap()));
+        check(
+            "L204",
+            &Rel(
+                "Topic",
+                &base().order_by(Topic::id.asc()).all(&tx).await.unwrap(),
+            ),
+        );
     }
 
     #[tokio::test]
@@ -677,8 +733,22 @@ mod r3 {
     async fn scoping__named_scoping__test_chaining_combines_conditions_when_searching() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        check("L470", &approved(rejected(base())).all(&tx).await.unwrap());
-        check("L471", &rejected(approved(base())).all(&tx).await.unwrap());
+        check(
+            "L470",
+            &approved(rejected(base()))
+                .order_by(Topic::id.asc())
+                .all(&tx)
+                .await
+                .unwrap(),
+        );
+        check(
+            "L471",
+            &rejected(approved(base()))
+                .order_by(Topic::id.asc())
+                .all(&tx)
+                .await
+                .unwrap(),
+        );
     }
 
     #[tokio::test]
@@ -724,6 +794,7 @@ mod r3 {
         let tx = cx.tx().await;
         // `Topic.rejected.nested_scoping(Reply.approved)`: the argument's relation, not the receiver's.
         let expected = approved(base().filter(Topic::type_.eq("Reply")))
+            .order_by(Topic::id.asc())
             .all(&tx)
             .await
             .unwrap();
@@ -763,6 +834,7 @@ mod r3 {
             .filter(RComment::post_id.eq(Id::new(1)))
             .join(RComment::post)
             .filter(RPost::author_id.eq(Id::new(1)))
+            .order_by(RComment::id.asc())
             .all(&tx)
             .await
             .unwrap();

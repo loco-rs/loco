@@ -110,11 +110,12 @@ fn typographically_interesting() -> Query<Post> {
 async fn relation__or__test_or_with_relation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let rows = Post::filter(Post::id.eq(id_of(1)))
+    let mut rows = Post::filter(Post::id.eq(id_of(1)))
         .or(Post::filter(Post::id.eq(id_of(2))))
         .all(&tx)
         .await
         .unwrap();
+    rows.sort_by_key(|p| p.id.into_inner());
     check("L16", &rows);
 }
 
@@ -122,11 +123,12 @@ async fn relation__or__test_or_with_relation() {
 async fn relation__or__test_or_identity() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let rows = Post::filter(Post::id.eq(id_of(1)))
+    let mut rows = Post::filter(Post::id.eq(id_of(1)))
         .or(Post::filter(Post::id.eq(id_of(1))))
         .all(&tx)
         .await
         .unwrap();
+    rows.sort_by_key(|p| p.id.into_inner());
     check("L21", &rows);
 }
 
@@ -134,12 +136,13 @@ async fn relation__or__test_or_identity() {
 async fn relation__or__test_or_with_null_left() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let rows = Post::query()
+    let mut rows = Post::query()
         .none()
         .or(Post::filter(Post::id.eq(id_of(1))))
         .all(&tx)
         .await
         .unwrap();
+    rows.sort_by_key(|p| p.id.into_inner());
     check("L26", &rows);
 }
 
@@ -147,11 +150,12 @@ async fn relation__or__test_or_with_null_left() {
 async fn relation__or__test_or_with_null_right() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let rows = Post::filter(Post::id.eq(id_of(1)))
+    let mut rows = Post::filter(Post::id.eq(id_of(1)))
         .or(Post::query().none())
         .all(&tx)
         .await
         .unwrap();
+    rows.sort_by_key(|p| p.id.into_inner());
     check("L31", &rows);
 }
 
@@ -172,12 +176,13 @@ async fn relation__or__test_or_with_bind_params() {
 async fn relation__or__test_or_with_null_both() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let rows = Post::query()
+    let mut rows = Post::query()
         .none()
         .or(Post::query().none())
         .all(&tx)
         .await
         .unwrap();
+    rows.sort_by_key(|p| p.id.into_inner());
     check("L45", &rows);
 }
 
@@ -185,11 +190,12 @@ async fn relation__or__test_or_with_null_both() {
 async fn relation__or__test_or_without_left_where() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let rows = Post::query()
+    let mut rows = Post::query()
         .or(Post::filter(Post::id.eq(id_of(1))))
         .all(&tx)
         .await
         .unwrap();
+    rows.sort_by_key(|p| p.id.into_inner());
     check("L50", &rows);
 }
 
@@ -197,11 +203,12 @@ async fn relation__or__test_or_without_left_where() {
 async fn relation__or__test_or_without_right_where() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let rows = Post::filter(Post::id.eq(id_of(1)))
+    let mut rows = Post::filter(Post::id.eq(id_of(1)))
         .or(Post::query())
         .all(&tx)
         .await
         .unwrap();
+    rows.sort_by_key(|p| p.id.into_inner());
     check("L55", &rows);
 }
 
@@ -245,11 +252,12 @@ async fn relation__or__test_or_when_grouping() {
 async fn relation__or__test_or_with_named_scope() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let rows = Post::filter(Post::id.eq(id_of(1)))
+    let mut rows = Post::filter(Post::id.eq(id_of(1)))
         .or(containing_the_letter_a())
         .all(&tx)
         .await
         .unwrap();
+    rows.sort_by_key(|p| p.id.into_inner());
     check("L115", &Rel("Post", &rows));
 }
 
@@ -272,11 +280,12 @@ async fn relation__or__test_or_on_loaded_relation() {
     // `p.load` then `p.or(..)`: a loaded relation is a value here; `or` builds a new query.
     let loaded = Post::filter(Post::id.eq(id_of(1))).all(&tx).await.unwrap();
     check("L132", &!loaded.is_empty());
-    let rows = Post::filter(Post::id.eq(id_of(1)))
+    let mut rows = Post::filter(Post::id.eq(id_of(1)))
         .or(Post::filter(Post::id.eq(id_of(2))))
         .all(&tx)
         .await
         .unwrap();
+    rows.sort_by_key(|p| p.id.into_inner());
     check("L133", &rows);
 }
 
