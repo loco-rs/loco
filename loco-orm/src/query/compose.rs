@@ -228,6 +228,13 @@ pub trait Shaped {
 }
 
 impl<S, T> Select<S, T> {
+    /// Add a comment to the statement (see [`Query::annotate`]).
+    #[must_use]
+    pub fn annotate(mut self, note: &'static str) -> Self {
+        self.ast.annotate(note);
+        self
+    }
+
     /// Reverse every ordering term. With no order, rendering returns
     /// `Error::Unsupported`.
     #[must_use]

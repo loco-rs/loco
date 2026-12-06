@@ -1677,6 +1677,10 @@ query is dropped from the subquery.
   `first_or_create(new, db) -> (M, bool)` start a row from `new`, over `create_with`, over
   the query's equality conditions (the later `where` of a column wins; `IN`, ranges, `OR`
   pin nothing).
+- `annotate` and `create_many` (D166): `Query::annotate("note")` (and on `Select`) writes `/* note */` after the
+  select's clauses, before `ORDER BY` / `LIMIT` / a lock; repeats are dropped, `merge` appends, `/*` and `*/`
+  inside a note are spaced apart. A relation `scope = |q| q.annotate(..)` annotates `related` and preloads
+  (not joins). `Query::create_many(shapes, db) -> Vec<M>` is one `create` per shape (guide §72).
 
 - `Composed` and `implicit_order` (D162): `impl Composed<M> for Value` (`matches`, `blank`, `compose`) is Rails'
   `composed_of`; `filter(v.matches())`, `filter(V::blank())` and `filter(Cond::any_of(values.iter().map(Composed::matches)))` are

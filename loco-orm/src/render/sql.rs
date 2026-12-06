@@ -33,6 +33,12 @@ pub(crate) trait Sink {
     fn bind_u64_deferred(&mut self, n: u64) -> Result<()> {
         self.bind_u64(n)
     }
+    /// Write `annotate` notes the way legacy does (D166.x): never inside a select; the
+    /// outermost statement's are added afterwards by `select::annotate_statement`. Goes away
+    /// with legacy at S7.
+    fn legacy_notes(&self) -> bool {
+        false
+    }
 }
 
 /// SQL text plus binds. `D` fixes the placeholder style at compile time.
@@ -41,6 +47,8 @@ pub(crate) struct SqlBuf<D: SqlDialect> {
     binds: Vec<Bind>,
     /// The first out-of-range `LIMIT`/`OFFSET` ([`Sink::bind_u64_deferred`]).
     deferred: Option<Error>,
+    /// See [`Sink::legacy_notes`].
+    legacy_notes: bool,
     _d: PhantomData<D>,
 }
 
@@ -57,8 +65,14 @@ impl<D: SqlDialect> SqlBuf<D> {
             sql: String::with_capacity(sql),
             binds: Vec::with_capacity(binds),
             deferred: None,
+            legacy_notes: false,
             _d: PhantomData,
         }
+    }
+
+    /// Write notes the way legacy does ([`Sink::legacy_notes`]).
+    pub fn set_legacy_notes(&mut self) {
+        self.legacy_notes = true;
     }
 
     /// The statement; `reports` and `skip_cache` are set by the caller.
@@ -83,6 +97,9 @@ impl<D: SqlDialect> SqlBuf<D> {
 
 impl<D: SqlDialect> Sink for SqlBuf<D> {
     const WRITES_SQL: bool = true;
+    fn legacy_notes(&self) -> bool {
+        self.legacy_notes
+    }
     fn push(&mut self, s: &str) {
         self.sql.push_str(s);
     }

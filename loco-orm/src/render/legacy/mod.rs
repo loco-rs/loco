@@ -922,6 +922,9 @@ pub fn select(ast: &SelectAst, dialect: Dialect) -> Result<Statement> {
     let mut statement = build!(st, dialect)?;
     statement.skip_cache = ast.skip_cache;
     statement.reports.clone_from(&ast.reports);
+    if !ast.annotations.is_empty() {
+        crate::render::select::annotate_statement(&mut statement.sql, &ast.annotations);
+    }
     Ok(statement)
 }
 

@@ -2,7 +2,7 @@
  "phase": "2",
  "wave": null,
  "cycle": 0,
- "step": "10:10 SW4/A5/I2 merged green; H3 rework; Q4/E3/R2 running; then verify 37, S7, S8",
+ "step": "11:10 verify 37 green at d6c12813 (H3 merged); E3 continuing; Q4/R2 running; next S7 then S8",
  "units": {
   "J1": {
    "where": "local worktree",
@@ -272,7 +272,7 @@
   "H3": {
    "session": "session_01GMTETgRPbqq8L4ofNGoebL",
    "branch": "claude/orm-unit-h3",
-   "status": "sent back 08:40: only 8/167 rows; continue + fixes"
+   "status": "merged"
   },
   "SW4": {
    "session": "session_01GMTEThdcqUZepv6LRNb5pX",
@@ -287,7 +287,7 @@
   "E3": {
    "session": "session_01GMTETk5SvEPyetTKrnQU77",
    "branch": "claude/orm-unit-e3",
-   "status": "running"
+   "status": "running (sent back to continue)"
   },
   "R2": {
    "session": "session_01GMTETgqxUdidFcbdeq9yLq",
@@ -297,7 +297,7 @@
  },
  "parked": false,
  "fix_rounds": {},
- "last_green": 36,
+ "last_green": 37,
  "batch_size": 1000,
  "open_decisions": [],
  "probes": {

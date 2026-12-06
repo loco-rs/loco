@@ -118,6 +118,9 @@ fn merge_ast(ast: &mut SelectAst, other: SelectAst) {
     if ast.lock.is_none() {
         ast.lock = other.lock;
     }
+    for note in other.annotations {
+        ast.annotate(note);
+    }
     for cte in other.ctes {
         if !ast.ctes.iter().any(|own| own.name == cte.name) {
             ast.ctes.push(cte);
