@@ -5,12 +5,17 @@
 //! the guide example for these.
 
 // Tests fail by panicking.
-#![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used, clippy::too_many_lines)]
+#![allow(
+    clippy::panic,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::too_many_lines
+)]
 
 use std::sync::{Arc, Mutex};
 
-use loco_orm::prelude::*;
 use chrono::NaiveDate;
+use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::write::Set;
 
@@ -46,7 +51,11 @@ type Log = Arc<Mutex<Vec<(String, bool)>>>;
 fn record(db: &Db) -> Log {
     let log: Log = Arc::default();
     let sink = log.clone();
-    db.on_statement(move |e| sink.lock().unwrap().push((e.sql().to_owned(), e.is_transaction_control())));
+    db.on_statement(move |e| {
+        sink.lock()
+            .unwrap()
+            .push((e.sql().to_owned(), e.is_transaction_control()))
+    });
     log
 }
 
@@ -55,11 +64,16 @@ fn take(log: &Log) -> Vec<(String, bool)> {
 }
 
 fn controls(seen: &[(String, bool)]) -> Vec<String> {
-    seen.iter().filter(|(_, c)| *c).map(|(s, _)| s.to_uppercase()).collect()
+    seen.iter()
+        .filter(|(_, c)| *c)
+        .map(|(s, _)| s.to_uppercase())
+        .collect()
 }
 
 fn writes(seen: &[(String, bool)]) -> usize {
-    seen.iter().filter(|(s, c)| !c && s.starts_with("INSERT")).count()
+    seen.iter()
+        .filter(|(s, c)| !c && s.starts_with("INSERT"))
+        .count()
 }
 
 /// Three rows set different columns, so they go out as three statements.
@@ -71,11 +85,7 @@ fn row(code: &str) -> Row {
 }
 
 fn three_chunks() -> [Row; 3] {
-    [
-        row("a"),
-        row("b").note("n"),
-        row("c"),
-    ]
+    [row("a"), row("b").note("n"), row("c")]
 }
 
 /// One chunk is one statement and no `BEGIN`; three chunks are `BEGIN … COMMIT`; a failing
@@ -92,14 +102,23 @@ async fn insert_many_runs_on_the_pool(db: &Db, log: &Log) -> Result<()> {
     let seen = take(log);
     let marks = controls(&seen);
     assert_eq!(writes(&seen), 3, "{seen:?}");
-    assert!(marks.first().is_some_and(|m| m.starts_with("BEGIN")), "{marks:?}");
-    assert!(marks.last().is_some_and(|m| m.starts_with("COMMIT")), "{marks:?}");
+    assert!(
+        marks.first().is_some_and(|m| m.starts_with("BEGIN")),
+        "{marks:?}"
+    );
+    assert!(
+        marks.last().is_some_and(|m| m.starts_with("COMMIT")),
+        "{marks:?}"
+    );
 
     // `returning` and `returning_keys` take the pool as well.
     let rows = Part::insert_many([row("r1"), row("r2").note("x")])
         .returning(db)
         .await?;
-    assert_eq!(rows.iter().map(|p| p.code.as_str()).collect::<Vec<_>>(), ["r1", "r2"]);
+    assert_eq!(
+        rows.iter().map(|p| p.code.as_str()).collect::<Vec<_>>(),
+        ["r1", "r2"]
+    );
     let keys = Part::insert_many([row("k1"), row("k2").note("x")])
         .returning_keys(db)
         .await?;
@@ -107,21 +126,22 @@ async fn insert_many_runs_on_the_pool(db: &Db, log: &Log) -> Result<()> {
 
     // The third chunk breaks the unique index on `code`: the first two are rolled back.
     let before = Part::query().count(db).await?;
-    let failed = Part::insert_many([
-        row("x1"),
-        row("x2").note("n"),
-        row("one"),
-    ])
-    .run(db)
-    .await;
+    let failed = Part::insert_many([row("x1"), row("x2").note("n"), row("one")])
+        .run(db)
+        .await;
     assert!(failed.is_err());
     assert_eq!(Part::query().count(db).await?, before);
     assert!(!Part::filter(Part::code.eq("x1")).exists(db).await?);
 
     // Inside a transaction the run joins it: no `BEGIN` of its own.
     take(log);
-    db.transaction(async |tx| Part::insert_many(three_chunks()).on_conflict_ignore().run(tx).await)
-        .await?;
+    db.transaction(async |tx| {
+        Part::insert_many(three_chunks())
+            .on_conflict_ignore()
+            .run(tx)
+            .await
+    })
+    .await?;
     let seen = take(log);
     assert_eq!(controls(&seen).len(), 2, "{seen:?}");
     Ok(())
@@ -129,7 +149,10 @@ async fn insert_many_runs_on_the_pool(db: &Db, log: &Log) -> Result<()> {
 
 /// A record is a row: key, timestamps and nullable values as they are held.
 async fn insert_many_of_records_keeps_keys_and_timestamps(db: &Db) -> Result<()> {
-    let stamp = NaiveDate::from_ymd_opt(2016, 1, 2).unwrap().and_hms_opt(3, 4, 5).unwrap();
+    let stamp = NaiveDate::from_ymd_opt(2016, 1, 2)
+        .unwrap()
+        .and_hms_opt(3, 4, 5)
+        .unwrap();
     let records = vec![
         Part {
             id: Id::new(900),
@@ -150,7 +173,10 @@ async fn insert_many_of_records_keeps_keys_and_timestamps(db: &Db) -> Result<()>
     ];
     let n = Part::insert_many(records.clone()).run(db).await?;
     assert_eq!(n, 2);
-    let stored = Part::filter(Part::id.ge(Id::<Part, i32>::new(900))).order_by(Part::id).all(db).await?;
+    let stored = Part::filter(Part::id.ge(Id::<Part, i32>::new(900)))
+        .order_by(Part::id)
+        .all(db)
+        .await?;
     assert_eq!(stored, records);
     Ok(())
 }
@@ -158,11 +184,14 @@ async fn insert_many_of_records_keeps_keys_and_timestamps(db: &Db) -> Result<()>
 /// Bulk upsert on the pool: one statement without `BEGIN`, chunked ones in a transaction.
 async fn upsert_runs_on_the_pool(db: &Db, log: &Log) -> Result<()> {
     take(log);
-    let n = Part::upsert_many([Part::new().code("u1").hits(1), Part::new().code("u2").hits(1)])
-        .on_conflict(Part::code)
-        .update_all_columns()
-        .run(db)
-        .await?;
+    let n = Part::upsert_many([
+        Part::new().code("u1").hits(1),
+        Part::new().code("u2").hits(1),
+    ])
+    .on_conflict(Part::code)
+    .update_all_columns()
+    .run(db)
+    .await?;
     assert_eq!(n, 2);
     let seen = take(log);
     assert_eq!((writes(&seen), controls(&seen).len()), (1, 0), "{seen:?}");
@@ -182,12 +211,21 @@ async fn upsert_runs_on_the_pool(db: &Db, log: &Log) -> Result<()> {
 
 /// One `set` takes a value, an expression or NULL.
 async fn upsert_set_takes_null(db: &Db) -> Result<()> {
-    Part::new().code("n1").note("old").hits(1).create(db).await?;
+    Part::new()
+        .code("n1")
+        .note("old")
+        .hits(1)
+        .create(db)
+        .await?;
     let upsert = || Part::upsert(Part::new().code("n1").hits(10)).on_conflict(Part::code);
     upsert().set(Part::note, None::<String>).run(db).await?;
     let part = Part::filter(Part::code.eq("n1")).one(db).await?;
     assert_eq!((part.note.as_deref(), part.hits), (None, 1));
-    upsert().set(Part::note, Some("fresh".to_owned())).set(Part::hits, Part::hits + 1).run(db).await?;
+    upsert()
+        .set(Part::note, Some("fresh".to_owned()))
+        .set(Part::hits, Part::hits + 1)
+        .run(db)
+        .await?;
     let part = Part::filter(Part::code.eq("n1")).one(db).await?;
     assert_eq!((part.note.as_deref(), part.hits), (Some("fresh"), 2));
     Ok(())
@@ -203,15 +241,26 @@ async fn update_all_columns_sql(db: &Db, log: &Log) -> Result<()> {
         .run(db)
         .await?;
     let seen = take(log);
-    let sql = &seen.iter().find(|(s, _)| s.starts_with("INSERT")).expect("an insert").0;
+    let sql = &seen
+        .iter()
+        .find(|(s, _)| s.starts_with("INSERT"))
+        .expect("an insert")
+        .0;
     let (_, update) = sql.split_once("DO UPDATE SET").expect("DO UPDATE");
     for column in ["note", "hits"] {
-        assert!(update.contains(&format!(r#""{column}" = "excluded"."{column}""#)), "{sql}");
+        assert!(
+            update.contains(&format!(r#""{column}" = "excluded"."{column}""#)),
+            "{sql}"
+        );
     }
-    assert!(!update.contains(r#""created_at" ="#) && !update.contains(r#""code" = "excluded""#), "{sql}");
-    let expected = match db.dialect() {
-        Dialect::Sqlite => SQLITE_UPSERT,
-        Dialect::Postgres => POSTGRES_UPSERT,
+    assert!(
+        !update.contains(r#""created_at" ="#) && !update.contains(r#""code" = "excluded""#),
+        "{sql}"
+    );
+    let expected = if db.dialect() == Dialect::Sqlite {
+        SQLITE_UPSERT
+    } else {
+        POSTGRES_UPSERT
     };
     assert_eq!(sql, expected);
     Ok(())
