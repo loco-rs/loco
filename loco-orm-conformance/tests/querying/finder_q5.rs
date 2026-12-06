@@ -262,3 +262,138 @@ mod nth {
         check("L1270", &TopicByTitle::query().last(&tx).await);
     }
 }
+
+// ---- find_by / hash conditions -----------------------------------------------------------
+
+mod conditions {
+    use loco_orm_conformance::ar::assoc::{Author, Comment, Post};
+    use loco_orm_conformance::fixtures::posts;
+    use loco_orm_conformance::ar::assoc::t3::Topic;
+    use loco_orm_conformance::prelude::*;
+
+    const POSTS: &[&str] = &["posts", "comments", "authors", "author_addresses"];
+    const TOPICS: &[&str] = &["topics"];
+
+    #[tokio::test]
+    async fn finder__test_find_by_with_hash_conditions_returns_the_first_matching_record() {
+        let cx = Cx::new(POSTS).await;
+        let tx = cx.tx().await;
+        let found = Post::query()
+            .find_by(Post::id.eq(Id::new(posts::EAGER_OTHER)), &tx)
+            .await;
+        check("L1946", &found);
+    }
+
+    #[tokio::test]
+    async fn finder__test_find_by_with_range_conditions_returns_the_first_matching_record() {
+        let cx = Cx::new(POSTS).await;
+        let tx = cx.tx().await;
+        // `id: a...b`: the half-open range.
+        let found = Post::filter(Post::id.ge(Id::new(posts::EAGER_OTHER)))
+            .filter(Post::id.lt(Id::new(posts::MISC_BY_BOB)))
+            .first(&tx)
+            .await;
+        check("L1958", &found);
+    }
+
+    #[tokio::test]
+    async fn finder__test_find_by_returns_nil_if_the_record_is_missing() {
+        let cx = Cx::new(POSTS).await;
+        let tx = cx.tx().await;
+        // `find_by("1 = 0")`: a condition that matches nothing.
+        let found = Post::query()
+            .find_by(Post::id.in_list(Vec::<Id<Post>>::new()), &tx)
+            .await;
+        check("L1962", &found);
+    }
+
+    #[tokio::test]
+    async fn finder__test_find_by_with_associations() {
+        let cx = Cx::new(POSTS).await;
+        let tx = cx.tx().await;
+        for (line, id) in [("L1966", 1), ("L1967", 2)] {
+            let author = Author::find(Id::new(id), &tx).await.unwrap();
+            let post = Post::filter(Post::author_id.eq(author.id)).first(&tx).await;
+            let owner = match post.unwrap() {
+                Some(p) => Some(Author::find(p.author_id.unwrap(), &tx).await.unwrap()),
+                None => None,
+            };
+            check(line, &owner);
+        }
+    }
+
+    #[tokio::test]
+    async fn finder__test_find_on_hash_conditions() {
+        let cx = Cx::new(TOPICS).await;
+        let tx = cx.tx().await;
+        let one = Id::<Topic>::new(1);
+        check(
+            "L1380",
+            &Topic::filter(Topic::approved.eq(false)).find(one, &tx).await,
+        );
+        check_err(
+            "L1381",
+            &Topic::filter(Topic::approved.eq(true)).find(one, &tx).await,
+        );
+    }
+
+    #[tokio::test]
+    async fn finder__test_find_on_multiple_hash_conditions() {
+        let cx = Cx::new(TOPICS).await;
+        let tx = cx.tx().await;
+        let one = Id::<Topic>::new(1);
+        let by = |title: &str, approved: bool| {
+            Topic::filter(Topic::author_name.eq("David"))
+                .filter(Topic::title.eq(title))
+                .filter(Topic::replies_count.eq(1))
+                .filter(Topic::approved.eq(approved))
+        };
+        check("L1463", &by("The First Topic", false).find(one, &tx).await);
+        check_err("L1464", &by("The First Topic", true).find(one, &tx).await);
+        check_err("L1465", &by("HHC", false).find(one, &tx).await);
+    }
+
+    #[tokio::test]
+    async fn finder__test_hash_condition_find_with_nil() {
+        let cx = Cx::new(TOPICS).await;
+        let tx = cx.tx().await;
+        let topic = Topic::filter(Topic::last_read.is_null()).first(&tx).await;
+        check("L1507", &topic);
+        check("L1508", &topic.unwrap().map(|t| t.last_read));
+    }
+
+    #[tokio::test]
+    async fn finder__test_hash_condition_find_with_array() {
+        let cx = Cx::new(POSTS).await;
+        let tx = cx.tx().await;
+        let two = Post::query()
+            .order_by(Post::id.asc())
+            .limit(2)
+            .all(&tx)
+            .await
+            .unwrap();
+        let ids = || two.iter().map(|p| p.id).collect::<Vec<_>>();
+        for line in ["L1501", "L1502"] {
+            let found = Post::filter(Post::id.in_list(ids()))
+                .order_by(Post::id.asc())
+                .all(&tx)
+                .await;
+            check(line, &found);
+        }
+    }
+
+    #[tokio::test]
+    async fn finder__test_find_on_hash_conditions_with_multiple_ranges() {
+        let cx = Cx::new(POSTS).await;
+        let tx = cx.tx().await;
+        let ids = |lo: i64, hi: i64, plo: i64, phi: i64| {
+            Comment::filter(Comment::id.between(Id::new(lo), Id::new(hi)))
+                .filter(Comment::post_id.between(Id::new(plo), Id::new(phi)))
+                .order_by(Comment::id.asc())
+        };
+        let rows = ids(1, 3, 1, 2).all(&tx).await;
+        check("L1441", &rows.map(|r| r.iter().map(|c| *c.id.get()).collect::<Vec<_>>()));
+        let rows = ids(1, 1, 1, 10).all(&tx).await;
+        check("L1442", &rows.map(|r| r.iter().map(|c| *c.id.get()).collect::<Vec<_>>()));
+    }
+}
