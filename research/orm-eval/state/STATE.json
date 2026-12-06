@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "verify 36 green; reviewing C2b + build-speed; Opus architects writing coord/arch-sql-writer.md (D142) and coord/arch-batch7-api.md (D156+); H2 running; self check-in every 30 min (send_later); Forge trial blocked on owner; next free decision D156",
+  "step": "batch 7 running: C2c H2 SW0 SW1 B7-W B7-M B7-E B7-S; B7-P (D156) after C2c merges, B7-V (D161) last; SW2+ per coord/arch-sql-writer.md \u00a74.2 order; next free decision D162; check-in every 30 min",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -141,7 +141,7 @@
       "session": "session_01GMTETgfdrV1MKVug6Us3XU",
       "branch": "claude/orm-unit-buildspeed",
       "decision": "D155",
-      "status": "done 4193a3e, Opus review running"
+      "status": "merged 29680e2 (+lock/nproc review fixes; unit verify 286s vs ~17 min)"
     },
     "FORGE": {
       "session": "session_01GMTETinPUGm3b8eQfdoJMY",
@@ -152,12 +152,54 @@
       "session": "session_01GMTETfvzp72KQwrVXL5mwL",
       "branch": "claude/orm-unit-c2b",
       "decision": "D146",
-      "status": "done, Opus review running"
+      "status": "superseded by C2c"
     },
     "H2": {
       "session": "session_01GMTETiV89NsA7GJB6dr81p",
       "branch": "claude/orm-unit-h2",
       "status": "running: example PG isolation, MySQL rows na"
+    },
+    "C2C": {
+      "session": "session_01GMTETk7frbDpns8e9zGJ5j",
+      "branch": "claude/orm-unit-c2c",
+      "decision": "D146",
+      "status": "running"
+    },
+    "SW1": {
+      "session": "session_01GMTEThhGNJsQHwtMaewShc",
+      "branch": "claude/orm-unit-sw1",
+      "decision": "D142.S1",
+      "status": "running"
+    },
+    "SW0": {
+      "session": "session_01GMTETjGVf6HpnZBDnL5j5C",
+      "branch": "claude/orm-unit-sw0",
+      "decision": "D142.S0",
+      "status": "running"
+    },
+    "B7W": {
+      "session": "session_01GMTETgjntWBA5hHAPLEhuP",
+      "branch": "claude/orm-unit-b7w",
+      "decision": "D157",
+      "status": "running"
+    },
+    "B7M": {
+      "session": "session_01GMTETkCXKWStWXMFnh1fua",
+      "branch": "claude/orm-unit-b7m",
+      "decision": "D158",
+      "status": "running"
+    },
+    "B7E": {
+      "session": "session_01GMTETh1JJ1VZxyqjbPHQCx",
+      "branch": "claude/orm-unit-b7e",
+      "decision": "D159",
+      "status": "running"
+    },
+    "B7S": {
+      "session": "session_01GMTETkHxz5NbQkDD4dc9mb",
+      "branch": "claude/orm-unit-b7s",
+      "decision": "D160",
+      "status": "running"
     }
   },
   "parked": false,
