@@ -72,7 +72,7 @@ impl Hooks for App {
         Ok(())
     }
 
-    async fn seed(ctx: &AppContext, _base: &Path) -> Result<()> {
-        tasks::seed_blog::seed(ctx).await
+    async fn seed(ctx: &AppContext, base: &Path) -> Result<()> {
+        tasks::seed_blog::seed(ctx, base).await
     }
 }

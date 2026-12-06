@@ -8,12 +8,15 @@ use super::{
 };
 
 #[db_enum(text, crate = loco_rs::orm)]
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum PostStatus {
     Draft,
     Published,
 }
 
 #[model(crate = loco_rs::orm)]
+#[derive(serde::Deserialize)]
 #[belongs_to(author: User)]
 #[has_many(comments: Comment, dependent = delete)]
 #[has_and_belongs_to_many(tags: Tag, join_table = "posts_tags")]

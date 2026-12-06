@@ -184,23 +184,13 @@ pub async fn status<H: Hooks>(db: &Db) -> Result<Vec<Status>> {
     Ok(migrator::<H>(db).status().await?)
 }
 
-/// `status` as the table `cargo loco db status` prints.
-#[must_use]
-pub fn format_status(rows: &[Status]) -> String {
-    use std::fmt::Write;
-    let mut out = String::new();
-    for row in rows {
-        let _ = writeln!(
-            out,
-            "{:<16} {:<8} {}{}",
-            row.version,
-            format!("{:?}", row.state),
-            row.name,
-            row.applied_at
-                .map_or_else(String::new, |at| format!("  ({})", at.to_rfc3339())),
-        );
-    }
-    out
+/// The table `cargo loco db status` prints: `Migrator::status_table`.
+///
+/// # Errors
+///
+/// When the migration table cannot be read.
+pub async fn status_table<H: Hooks>(db: &Db) -> Result<String> {
+    Ok(migrator::<H>(db).status_table().await?)
 }
 
 /// Boot-time convergence, with the config switches Loco has always had:
@@ -241,20 +231,26 @@ where
     Ok(M::query().all_rows().delete_all(db).await?)
 }
 
-/// Load a YAML fixture (a list of rows) into `M`, then move the key sequence past the
-/// largest key on PostgreSQL.
-///
-/// Not available yet: it needs loco-orm gap G4 (insert whole records, keys and timestamps
-/// as given; `Db::reset_key_sequence`). Seed in `Hooks::seed` with `M::new()....create(db)`.
+/// Load a YAML fixture (a list of rows) into `M`: the rows are read through `M`'s own
+/// `Deserialize`, inserted whole (keys and timestamps as written) with one
+/// `M::insert_many(rows).run(db)`, then the key sequence moves past the largest key on
+/// PostgreSQL (`Db::reset_key_sequence`), so a later default insert does not collide.
 ///
 /// # Errors
 ///
-/// Always, until G4 lands.
-pub async fn seed<M>(_db: &Db, _path: &Path) -> Result<()>
+/// When the file cannot be read or parsed, or the insert fails.
+pub async fn seed<M>(db: &Db, path: &Path) -> Result<()>
 where
-    M: Writable + loco_orm::Keyed + serde::de::DeserializeOwned,
+    M: Writable + loco_orm::Keyed + serde::de::DeserializeOwned + loco_orm::write::NewRow<M>,
+    M::Key: loco_orm::expr::KeyType<Raw = i64>,
+    Db: loco_orm::Writes<M>,
 {
-    Err(Error::string(
-        "db::seed needs loco-orm gap G4 (insert whole records from data); seed in `Hooks::seed` with `M::new()…create(db)`",
-    ))
+    let text = std::fs::read_to_string(path)?;
+    let rows: Vec<M> = serde_yaml::from_str(&text)?;
+    if rows.is_empty() {
+        return Ok(());
+    }
+    loco_orm::InsertMany::<M>::__new(rows).run(db).await?;
+    db.reset_key_sequence::<M>().await?;
+    Ok(())
 }

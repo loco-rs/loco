@@ -61,36 +61,51 @@ pub use model::{Callbacks, Column, Draft, Keyed, Model, Op, Record, Required, St
 pub use write::callbacks::Chain;
 pub use query::{
     exists, not_exists, select, loaded_batches, Batch, BatchOrder, Clause, Correlated, Loading, Grouped, InQuery, Locked, Page, Query, ScopeForCreate, Scoped, Select,
-    Unscope,
+    Unscope, TableAlias,
 };
 pub use types::{Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid, Value};
 pub use upsert::{excluded, Bulk, Single, Upsert, UpsertOn};
 pub use write::dirty::{AttributeChange, ColumnRef, Saved};
-pub use write::{InsertMany, ManyRows, NewRow, OneRow};
+pub use write::{
+    Collection, Dependent, Destroy, Graph, InsertMany, ManyRows, NestedMany, NewRow, OneRow,
+};
 
-/// Everything application code normally needs.
+/// The names application code uses without thinking about them: the model macros, the
+/// handle and error types, the expression and query types, and (unnamed, as `_`) the
+/// traits whose methods the builders are made of. SQL functions are in [`sql`]
+/// (`use loco_orm::sql::*`); everything else is at the crate root (`loco_orm::Savepoint`).
 pub mod prelude {
-    pub use crate::alias;
-    pub use crate::migrate::reflect::Reflect;
     pub use crate::error::{Error, Result};
-    pub use crate::exec::{
-        CacheHit, CacheStats, Cached, Connection, Db, Dialect, Executor, InTransaction, Primary, Replica, Savepoint, Transact,
-        Transaction,
+    pub use crate::exec::{Db, Executor, Transaction};
+    pub use crate::expr::{Cond, Expr};
+    pub use crate::load::Nested;
+    pub use crate::model::{Callbacks, Draft, Op};
+    pub use crate::query::{Page, Query, Writes};
+    pub use crate::types::{Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid};
+    pub use crate::write::callbacks::Chain;
+    pub use crate::write::Dependent;
+    pub use crate::{alias, db_enum, model, sti_enum};
+
+    // Method carriers, imported unnamed.
+    pub use crate::exec::Transact as _;
+    pub use crate::expr::{
+        Alias as _, Array as _, Bits as _, Compare as _, JsonDoc as _, RawKey as _, Text as _,
     };
+    pub use crate::load::RelationOps as _;
+    pub use crate::migrate::reflect::Reflect as _;
+    pub use crate::model::{Keyed as _, Model as _, Record as _, Required as _, Writable as _};
+    pub use crate::query::InQuery as _;
+}
+
+/// SQL functions for select lists and subqueries: `use loco_orm::sql::*`.
+pub mod sql {
     pub use crate::expr::{
         aliased, avg, avg_decimal, avg_distinct, case, case_of, coalesce, concat, count,
-        count_distinct, count_of, dense_rank, lag, lead, length, lower, max, min, rank, row_number,
-        sum, sum_distinct, upper, val, Alias, Array, Bits, Bound, Compare, Cond, Expr, Frame,
-        JsonDoc, LikePattern, RawKey, Text, Window,
+        count_distinct, count_of, dense_rank, lag, lead, length, lower, max, min, rank,
+        row_number, sum, sum_distinct, upper, val, Bound, Frame, Window,
     };
-    pub use crate::load::{has_inverse, inverse_of, Include, RelationInfo, RelationOps};
-    pub use crate::model::{Column, Draft, Callbacks, Keyed, Model, Op, Record, Required, StiWithin, Writable};
-    pub use crate::write::callbacks::Chain;
-    pub use crate::query::{exists, not_exists, select, InQuery, TableAlias};
-    pub use crate::query::{Batch, BatchOrder, Clause, Loading, Page, Query};
-    pub use crate::write::{Dependent, Collection, Destroy, Graph, NestedMany};
-    pub use crate::types::{Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid};
-    pub use loco_orm_macros::{db_enum, model, sti_enum};
+    pub use crate::query::{exists, not_exists, select};
+    pub use crate::upsert::excluded;
 }
 
 /// Support for the code `#[model]` and `#[db_enum]` generate. Not a public API.

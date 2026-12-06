@@ -27,6 +27,7 @@ fn new_api_key() -> String {
 }
 
 #[model(crate = loco_rs::orm)]
+#[derive(serde::Deserialize)]
 #[has_many(posts: Post, foreign_key = author_id)]
 #[has_many(comments: Comment, foreign_key = author_id)]
 pub struct User {

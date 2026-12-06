@@ -3,6 +3,7 @@ use loco_rs::prelude::*;
 use super::posts::{slugify, Post};
 
 #[model(crate = loco_rs::orm)]
+#[derive(serde::Deserialize)]
 #[has_and_belongs_to_many(posts: Post, join_table = "posts_tags")]
 pub struct Tag {
     pub id: Id<Tag>,
