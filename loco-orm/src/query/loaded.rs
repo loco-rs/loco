@@ -42,6 +42,16 @@ impl<M: Model, S, L> Query<M, S, L> {
         Ok(count_rows::<E>(self.ast, db).await? == 1)
     }
 
+    /// Any one row, with no ordering added (Rails `take`): `LIMIT 1`, where `first` adds
+    /// `ORDER BY` the primary key.
+    pub async fn take<E: Executor>(mut self, db: &E) -> Result<Option<L::Output>>
+    where
+        L: LoadSet<M>,
+    {
+        self.ast.cap(1);
+        Ok(self.all(db).await?.into_iter().next())
+    }
+
     /// Load the rows and keep them (Rails `load`): the handle answers `size`, `is_empty`,
     /// `many` and the rest from the rows.
     pub async fn load<E: Executor>(self, db: &E) -> Result<Loaded<L::Output>>
