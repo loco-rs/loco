@@ -5,6 +5,7 @@
 //! (`tests/persistence/<module>.rs`) when porting its first test.
 #![allow(non_snake_case)]
 
+mod p3b;
 mod s2_gaps;
 
 /// `clone_test.rb`: 4 manifest rows, 0 `port`.

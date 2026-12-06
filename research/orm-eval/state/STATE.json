@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "verify 39 green (R3,E4); running R4,H4,P3(round1 fixes),T4",
+  "step": "P3 merged (sqlite 2254/3928, pg 2300/3970); R4 porting clock rows; H4 in review; T4, Q6 running",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -332,13 +332,19 @@
     "P3": {
       "session": "session_01GMTEThViqRYe8aLuiYPCrD",
       "branch": "claude/orm-unit-p3",
-      "status": "running"
+      "status": "merged"
     },
     "T4": {
       "status": "running",
       "session": "session_01GMTETfb3G38yPeonTde4u5",
       "decision": "D179",
       "guide": 82
+    },
+    "Q6": {
+      "status": "running",
+      "session": "session_01GMTEThRZo7dGbZd2mDH7MZ",
+      "decision": "D180",
+      "guide": 83
     }
   },
   "parked": false,
@@ -394,5 +400,5 @@
     "url": "https://claude.ai/artifact/QZUpbosLoFdNLrWmRnLazw"
   },
   "verify_34": "failed: V4 hung 3.5h in associations (Postgres) after has_one test_create failed (pre-known_gap commit 437ef87); killed. Harness hang fix delegated as D132.",
-  "next_decision": "D180"
+  "next_decision": "D181"
 }
