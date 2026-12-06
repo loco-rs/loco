@@ -49,6 +49,8 @@ You are the coordinator of the Loco ORM build. Run `/orm-resume` and follow this
 
 Batch 7 (6 Dec 04:50): architect docs coord/arch-sql-writer.md (D142 steps S0-S8; S1 first, S2 before S3-S5, S3 before S4, S6 after S1, S7 needs all + a clean numbered verify) and coord/arch-batch7-api.md (B7-P D156 after C2c, B7-W D157, B7-M D158, B7-E D159, B7-S D160, B7-V D161 last). Running: C2c, H2, SW0, SW1, B7-W/M/E/S. Build-speed D155 merged: unit verify ~5 min. Local agents that commit in /home/user/loco push the coordinator's unpushed commits too: run local writers in a worktree or keep the tree clean first.
 
+Environment (6 Dec): this container is suspended and restored between turns, which stops PostgreSQL every time. Run `pg_ctlcluster 16 main start` before any local Postgres test (verify.sh now does it itself).
+
 Lesson (6 Dec): cloud units often finish without messaging back, and the coordinator only acts on notifications, so the pipeline sat idle overnight. Keep a send_later check-in armed every 30 min that lists sessions, merges finished units and launches the next ones; never end a turn with no unit and no architect running.
 
 ## The loop
