@@ -384,29 +384,61 @@ where
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
-        self.take(db, &[child.key()], R::DEPENDENT).await
+        let taken = self.take(db, Some(&[child.key()]), R::DEPENDENT).await?;
+        Ok(taken.len() as u64)
+    }
+
+    /// Destroy `child` (Rails `collection.destroy(child)`): its row is deleted through its own
+    /// delete, callbacks included, whatever `dependent` says. A record that is not a member of
+    /// this owner's collection is skipped: nothing is deleted and it is not returned. Answers
+    /// the records destroyed, by value (they have no write path left; Rails' `frozen?` has no
+    /// counterpart).
+    pub async fn destroy<E>(&self, child: &R::Target, db: &E) -> Result<Vec<R::Target>>
+    where
+        E: Executor + Suits<<R::Target as Model>::Write>,
+    {
+        self.take(db, Some(&[child.key()]), Some(Dependent::Delete)).await
+    }
+
+    /// Destroy each of `children` (`collection.destroy([a, b])`), in one transaction, and answer
+    /// the records destroyed. A record that is not a member is skipped.
+    pub async fn destroy_many<E>(&self, children: &[R::Target], db: &E) -> Result<Vec<R::Target>>
+    where
+        E: Executor + Suits<<R::Target as Model>::Write>,
+    {
+        let keys: Vec<_> = children.iter().map(Keyed::key).collect();
+        self.take(db, Some(&keys), Some(Dependent::Delete)).await
+    }
+
+    /// Destroy every child (`collection.destroy_all`) and answer the records destroyed. The
+    /// children are read and destroyed in one transaction.
+    pub async fn destroy_all<E>(&self, db: &E) -> Result<Vec<R::Target>>
+    where
+        E: Executor + Suits<<R::Target as Model>::Write>,
+    {
+        self.take(db, None, Some(Dependent::Delete)).await
     }
 
     async fn take<E: Executor>(
         &self,
         db: &E,
-        keys: &[<R::Target as Keyed>::Key],
+        keys: Option<&[<R::Target as Keyed>::Key]>,
         how: Option<Dependent>,
-    ) -> Result<u64> {
+    ) -> Result<Vec<R::Target>> {
         async fn run<R, E>(
             key: &R::Key,
-            keys: &[<R::Target as Keyed>::Key],
+            keys: Option<&[<R::Target as Keyed>::Key]>,
             how: Option<Dependent>,
             db: &E,
-        ) -> Result<u64>
+        ) -> Result<Vec<R::Target>>
         where
             R: Relation,
             R::Target: Keyed + Writable,
             E: Executor,
         {
-            let found = members::<R, E>(key, Some(keys), db).await?;
+            let found = members::<R, E>(key, keys, db).await?;
             remove_children::<R, E>(&one_hop::<R>(), &found, how, db).await?;
-            Ok(found.len() as u64)
+            Ok(found)
         }
         let key = self.key();
         in_tx!(db, run::<R, _>; &key, keys, how)
@@ -434,14 +466,32 @@ where
     }
 
     /// Make the collection exactly `children` (`post.comments = [..]`): the current ones that
-    /// are not in the list leave as `dependent` says, the others join. Answers how many
-    /// children were added (read the collection with `related` afterwards).
-    pub async fn replace<E>(&self, children: &[R::Target], db: &E) -> Result<u64>
+    /// are not in the list leave as `dependent` says, the others join. Answers the collection
+    /// as it now is (Rails returns the target), in the order of `children`.
+    pub async fn replace<E>(&self, children: &[R::Target], db: &E) -> Result<Vec<R::Target>>
+    where
+        E: Executor + Suits<<R::Target as Model>::Write>,
+    {
+        Ok(self.replace_counting(children, true, db).await?.1)
+    }
+
+    /// [`replace`](Self::replace) with the number of children that were added; `read_back` reads the collection again.
+    async fn replace_counting<E>(
+        &self,
+        children: &[R::Target],
+        read_back: bool,
+        db: &E,
+    ) -> Result<(u64, Vec<R::Target>)>
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
         report_method::<R, E>(db, crate::ast::MethodKind::Assign)?;
-        async fn run<R, E>(key: &R::Key, children: &[R::Target], db: &E) -> Result<u64>
+        async fn run<R, E>(
+            key: &R::Key,
+            children: &[R::Target],
+            read_back: bool,
+            db: &E,
+        ) -> Result<(u64, Vec<R::Target>)>
         where
             R: Owns,
             R::Target: Keyed + Writable,
@@ -464,10 +514,15 @@ where
                     added += 1;
                 }
             }
-            Ok(added)
+            if !read_back {
+                return Ok((added, Vec::new()));
+            }
+            let mut now = members::<R, E>(key, Some(&wanted), db).await?;
+            now.sort_by_key(|c| wanted.iter().position(|w| *w == c.key()));
+            Ok((added, now))
         }
         let key = self.key();
-        in_tx!(db, run::<R, _>; &key, children)
+        in_tx!(db, run::<R, _>; &key, children, read_back)
     }
 
     /// `post.comment_ids = [..]`: find the rows (`NotFound` when one is missing) and
@@ -483,7 +538,7 @@ where
     {
         report_method::<R, E>(db, crate::ast::MethodKind::SetIds)?;
         let rows = <R::Target as Keyed>::find_many(ids.into_iter().map(Into::into), db).await?;
-        self.replace(&rows, db).await
+        Ok(self.replace_counting(&rows, false, db).await?.0)
     }
 }
 

@@ -4,15 +4,8 @@
 use crate::common::gap;
 
 #[tokio::test]
-async fn associations__has_many_associations__test_has_many_assignment_with_custom_primary_key() {
-    if gap("relation-primary-key") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn associations__has_many_associations__test_default_scope_on_relations_is_not_cached() {
-    if gap("default-scope") {
+    if gap("default-scope-closure-state") {
         return;
     }
 }
@@ -25,25 +18,9 @@ async fn associations__has_many_associations__test_has_many_build_with_options()
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_create_from_association_should_respect_default_scope(
-) {
-    if gap("default-scope") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn associations__has_many_associations__test_build_and_create_from_association_should_respect_passed_attributes_over_default_scope(
 ) {
-    if gap("default-scope") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_build_and_create_from_association_should_respect_unscope_over_default_scope(
-) {
-    if gap("unscope") {
+    if gap("association-state") {
         return;
     }
 }
@@ -51,21 +28,6 @@ async fn associations__has_many_associations__test_build_and_create_from_associa
 #[tokio::test]
 async fn associations__has_many_associations__test_build_from_association_should_respect_scope() {
     if gap("create-with") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_create_from_association_with_nil_values_should_work(
-) {
-    if gap("default-scope") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_association_keys_bypass_attribute_protection() {
-    if gap("upper-case-key-column") {
         return;
     }
 }
@@ -177,13 +139,6 @@ async fn associations__has_many_associations__test_collection_for_new_record_own
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_replace_with_less_and_dependent_nullify() {
-    if gap("company-self-association") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn associations__has_many_associations__test_replace_failure() {
     if gap("replace-failure") {
         return;
@@ -222,20 +177,6 @@ async fn associations__has_many_associations__test_attributes_are_set_when_initi
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_replace() {
-    if gap("upper-case-key-column") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_replace_returns_target() {
-    if gap("upper-case-key-column") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn associations__has_many_associations__test_first_or_initialize_adds_the_record_to_the_association(
 ) {
     if gap("create-with") {
@@ -247,13 +188,6 @@ async fn associations__has_many_associations__test_first_or_initialize_adds_the_
 async fn associations__has_many_associations__test_delete_all_when_not_loaded_doesn_t_load_the_records(
 ) {
     if gap("counter-cache-morph") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_collection_proxy_respects_default_scope() {
-    if gap("default-scope") {
         return;
     }
 }
@@ -290,7 +224,7 @@ async fn associations__has_many_associations__test_delete_record_with_complex_jo
 #[tokio::test]
 async fn associations__has_many_associations__test_can_unscope_the_default_scope_of_the_associated_model(
 ) {
-    if gap("unscope") {
+    if gap("scope-unscope-default") {
         return;
     }
 }
@@ -298,7 +232,7 @@ async fn associations__has_many_associations__test_can_unscope_the_default_scope
 #[tokio::test]
 async fn associations__has_many_associations__test_can_unscope_and_where_the_default_scope_of_the_associated_model(
 ) {
-    if gap("unscope") {
+    if gap("scope-unscope-default") {
         return;
     }
 }
@@ -306,7 +240,7 @@ async fn associations__has_many_associations__test_can_unscope_and_where_the_def
 #[tokio::test]
 async fn associations__has_many_associations__test_can_rewhere_the_default_scope_of_the_associated_model(
 ) {
-    if gap("unscope") {
+    if gap("scope-unscope-default") {
         return;
     }
 }
@@ -314,7 +248,7 @@ async fn associations__has_many_associations__test_can_rewhere_the_default_scope
 #[tokio::test]
 async fn associations__has_many_associations__test_unscopes_the_default_scope_of_associated_model_when_used_with_include(
 ) {
-    if gap("unscope") {
+    if gap("scope-unscope-default") {
         return;
     }
 }
@@ -330,7 +264,7 @@ async fn associations__has_many_associations__test_raises_recordnotdestroyed_whe
 #[tokio::test]
 async fn associations__has_many_associations__test_updates_counter_cache_when_default_scope_is_given(
 ) {
-    if gap("default-scope") {
+    if gap("has-many-counter-live") {
         return;
     }
 }
@@ -354,7 +288,7 @@ async fn associations__has_many_associations__test_associations_autosaves_when_o
 #[tokio::test]
 async fn associations__has_many_associations__test_association_size_calculation_works_with_default_scoped_selects_when_not_previously_fetched(
 ) {
-    if gap("default-scope") {
+    if gap("scope-select") {
         return;
     }
 }
@@ -417,7 +351,7 @@ async fn associations__has_many_through_associations__test_has_many_through_with
 #[tokio::test]
 async fn associations__has_many_through_associations__test_create_has_many_through_with_default_scope_on_join_model(
 ) {
-    if gap("default-scope") {
+    if gap("default-scope-through-writer") {
         return;
     }
 }
@@ -521,7 +455,7 @@ async fn associations__has_many_through_associations__test_has_many_through_with
 #[tokio::test]
 async fn associations__has_many_through_associations__test_has_many_through_do_not_cache_association_reader_if_the_though_method_has_default_scopes(
 ) {
-    if gap("default-scope") {
+    if gap("scope-thread") {
         return;
     }
 }

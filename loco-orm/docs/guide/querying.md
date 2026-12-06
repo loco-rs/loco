@@ -3476,6 +3476,27 @@ PriceEstimate::filter(PriceEstimate::estimate_of.any_of([treasure.id.into(), car
 ```
 
 `tests/r4_features.rs` runs this page on SQLite and Postgres (`guide_inline_and_grouped`).
+## 80. `destroy` on a has_many collection (H4, D176)
+
+Rails' `firm.clients.destroy(client)`, `.destroy([a, b])` and `.destroy_all` are `destroy`, `destroy_many`
+and `destroy_all` on the has_many accessor. Each child is deleted through its own `DELETE` and its
+callbacks run, whatever the relation's `dependent` says; `delete` keeps following `dependent` (nothing
+set clears the key). `destroy`, `destroy_many` and `destroy_all` answer the records they destroyed, by
+value (Rails' `frozen?` has no counterpart: the record has no write path left). A record that is not a
+member of the collection is skipped, and `destroy_all` reads and destroys inside one transaction.
+`replace(&[..], db)` (Rails `collection = [..]`) answers the collection as it now is, in the order given: `let now: Vec<Client> = clients.replace(&[a, b], &tx).await?;`.
+
+```rust,ignore
+let clients = firm.assoc(Firm::clients);
+let gone: Vec<Client> = clients.destroy(&client, &tx).await?;   // DELETE FROM clients WHERE id = ?
+clients.destroy_many(&[a, b], &tx).await?;            // one transaction, one DELETE per row
+let all: Vec<Client> = clients.destroy_all(&tx).await?;
+clients.delete(&client, &tx).await?;                  // dependent: clear the key (or delete)
+```
+
+A `before_delete` that returns `Error::aborted` stops the destroy: the call is an `Err`, the row stays.
+`tests/d176_features.rs` runs this page on SQLite and Postgres.
+
 ## 81. Persistence recipes (P3, D177)
 
 Rails' `Topic.destroy(1)` is a find and a `delete` of the record (its `dependent = delete` replies go
