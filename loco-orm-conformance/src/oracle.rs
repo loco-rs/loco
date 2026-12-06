@@ -854,6 +854,35 @@ fn sorted_array(v: &Value) -> Value {
 }
 
 fn verify_as(key: &str, actual: &Value, what: &str, unordered: bool) {
+    verify_with(key, actual, what, unordered, None);
+}
+
+/// The `n`th `assert_equal` made inside the block of a block assertion
+/// (`assert_queries_count(1) { assert_equal 11, posts.count }`), as an assertion of its own.
+fn inner_assertion(a: &Value, n: usize) -> Value {
+    let inner = a["inner"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|i| i["kind"] == "assert_equal")
+        .nth(n)
+        .unwrap_or_else(|| {
+            panic!("oracle: no assert_equal #{n} inside the block of {}", a["kind"])
+        });
+    // The inner entry carries its own outcome; an outer volatile or failed assertion makes
+    // the block's values unreliable, so those are skipped.
+    let outer_unreliable = a["volatile"] == Value::Bool(true) || a["passed"] == Value::Bool(false);
+    json!({
+        "kind": "assert_equal (inside block)",
+        "passed": inner.get("passed").cloned().unwrap_or(Value::Bool(true)),
+        "opaque": outer_unreliable || inner["opaque"] == Value::Bool(true),
+        "volatile": inner["volatile"],
+        "volatile_paths": inner["volatile_paths"],
+        "value": inner["value"],
+    })
+}
+
+fn verify_with(key: &str, actual: &Value, what: &str, unordered: bool, inner: Option<usize>) {
     let mut guard = lock(&STATE);
     let st = guard
         .as_mut()
@@ -864,6 +893,7 @@ fn verify_as(key: &str, actual: &Value, what: &str, unordered: bool) {
         st.id
     );
     let a = lookup(st, key, false);
+    let a = inner.map_or_else(|| a.clone(), |n| inner_assertion(&a, n));
     let expected = match expected_of(&a) {
         Expected::Skip(why) => return skip(st, key, &why),
         Expected::Value(v) => v,
@@ -1073,6 +1103,18 @@ pub fn check_match(key: &str, text: &str, pattern: &str) {
 #[track_caller]
 pub fn check<T: Ser + ?Sized>(key: &str, value: &T) {
     verify(key, &value.ser(), "value");
+}
+
+/// Like [`check`] for the `n`th `assert_equal` inside the block of a block assertion
+/// (`assert_queries_count(1) { assert_equal 11, posts.count }`): `key` is the line of the
+/// block assertion (give its occurrence, `"L386#0"`), whose own value is the statement
+/// count (`check(key, &statements)`).
+///
+/// # Panics
+/// On a mismatch, or when the block holds fewer than `n + 1` `assert_equal`s.
+#[track_caller]
+pub fn check_inner<T: Ser + ?Sized>(key: &str, n: usize, value: &T) {
+    verify_with(key, &value.ser(), "value", false, Some(n));
 }
 
 /// Like [`check`] for a collection the database returns in no particular order (the
@@ -1395,5 +1437,55 @@ mod tests {
         )
         .is_ok());
         assert!(compare(&json!(5), &json!(5.0), "").is_ok());
+    }
+
+    fn block(inner: Value) -> Value {
+        json!({"kind": "assert_queries_count", "passed": true, "inner": inner})
+    }
+
+    #[test]
+    fn inner_picks_the_nth_assert_equal() {
+        let a = block(json!([
+            {"kind": "assert_equal", "value": 11},
+            {"kind": "assert", "value": true},
+            {"kind": "assert_equal", "value": 7},
+        ]));
+        for (n, want) in [(0, 11), (1, 7)] {
+            let i = inner_assertion(&a, n);
+            match expected_of(&i) {
+                Expected::Value(v) => assert_eq!(v, json!(want)),
+                Expected::Skip(why) => panic!("skipped: {why}"),
+            }
+        }
+    }
+
+    #[test]
+    #[should_panic(expected = "no assert_equal #2")]
+    fn inner_missing_entry_panics() {
+        let a = block(json!([{"kind": "assert_equal", "value": 1}, {"kind": "assert_equal", "value": 2}]));
+        inner_assertion(&a, 2);
+    }
+
+    #[test]
+    fn inner_opaque_volatile_and_outer_volatile_skip_or_mask() {
+        let opaque = block(json!([{"kind": "assert_equal", "value": 1, "opaque": true}]));
+        assert!(matches!(expected_of(&inner_assertion(&opaque, 0)), Expected::Skip(_)));
+        let volatile = block(json!([
+            {"kind": "assert_equal", "value": 1, "volatile": true, "volatile_paths": ["value"]}
+        ]));
+        assert!(matches!(expected_of(&inner_assertion(&volatile, 0)), Expected::Skip(_)));
+        let mut outer = block(json!([{"kind": "assert_equal", "value": 1}]));
+        outer["volatile"] = json!(true);
+        assert!(matches!(expected_of(&inner_assertion(&outer, 0)), Expected::Skip(_)));
+    }
+
+    #[test]
+    fn inner_value_is_perturbed_under_perturb() {
+        let a = block(json!([{"kind": "assert_equal", "value": 11}]));
+        let Expected::Value(v) = expected_of(&inner_assertion(&a, 0)) else {
+            panic!("skipped")
+        };
+        assert!(compare(&v, &json!(11), "").is_ok());
+        assert!(compare(&perturb(&v), &json!(11), "").is_err());
     }
 }
