@@ -130,7 +130,7 @@ reports drift instead.
 | `#[model]` | generate everything in §2.5 | |
 | `#[model(table = "CUSTMAST")]` | exact table name, always quoted | snake_case plural |
 | `#[model(schema = "audit")]` | schema-qualified table (PostgreSQL schema); SQLite: `Unsupported` | none |
-| `#[model(key = (resource_id, slot_start))]` | composite primary key, 2–4 fields | the field named `id`, or the `#[key]` field |
+| `#[model(key = (resource_id, slot_start))]` | composite primary key, 2–4 plain NOT NULL fields named in struct order. `Keyed::Key` is `CompositeKey<(A, B)>` (a tuple newtype; every key-taking method also takes the plain tuple: `Slot::find((resource, start), &db)`); `a = ? AND b = ?` (Rails' text) for one key, `(a = ? AND b = ?) OR (..)` for a list (`filter_keys`, `find_many`; a row-value `IN` is `(A::a, A::b).in_list([..])`); `first`/`last` and batches order by every key column. `has_many`/`has_one`/`belongs_to` over such a model, `reset_pk_sequence` and `query_constraints` as a separate declaration are not built (D187; a compile error, never a wrong answer) | the field named `id`, or the `#[key]` field |
 | `#[model(key = none)]` | table without a primary key: implements `Model` and `Writable`, not `Keyed`; a field named `id` is a plain column; `has_many` / `has_one` are refused | |
 | `#[model(view)]` | read-only view: implements `Model`, and `Keyed` only when a field is marked `#[key]` (a view never assumes `id`, as Rails' views); never `Writable`, so `new`, `insert_many`, setters, `change`, `update_all`, `delete_all` and `delete` do not compile | |
 | `#[model(callbacks)]` | the application provides `impl Callbacks for M` (§6.9); the old spelling `hooks` is a compile error naming `callbacks` (D158) | generated empty impl |
@@ -1271,6 +1271,8 @@ through a `has_and_belongs_to_many` (D122, D146).
 
 `Graph::create(shape)` / `Graph::update(changes)` / `Graph::of(&record)` plus `.has_many(rel, x)`, `.has_one(rel, x)`, `.belongs_to(rel, x)` (`x`: a create shape, a nested `Graph`, or `Destroy(record)`) and `.save(db)`: one transaction, `belongs_to` targets, the record, then children with its key. `#[has_many(.., autosave | autosave = false | validate = false)]` select what is saved and validated; failures are filed under `rel.col` (`on_assoc`) or `rel` (`on_relation`). Nothing is loaded implicitly.
 
+`Graph::belongs_to_both(R1, R2, x)` attaches one new parent to two `belongs_to` of the same model (saved once, its key in both foreign keys); `Graph::belongs_to_morph(field, x)` attaches the parent of a `#[morph_to]` field (saved first, kind and key written) (D186).
+
 ### 5.2.4 Nested attributes (D124)
 
 `#[has_many(.., nested(allow_destroy, limit = n, reject_if = path | reject_all_blank | reject_empty, update_only, index_errors))]` (also `has_one`, `belongs_to`; a bare `nested` is the defaults) turns `autosave` on and makes the relation take `<Target>Params`, the serde shape `#[model(.., params)]` generates (`id`, `_destroy`, one optional field per column; unknown keys are an error). `Graph::..nested(Rel, params)` takes one record, a list, or `NestedMany<P>` (a list, Rails' position hash in the order written, or one record) and applies Rails' rules at `save`, in the graph's transaction; `Error::NestedNotFound` and `Error::TooManyRecords` are the typed failures. Failures are filed on the owner as `rel.col` (`rel[i].col` with `index_errors`).
@@ -1585,6 +1587,8 @@ upsert with nothing left to update is `DO NOTHING`. `Single` runs on any executo
 in `DO UPDATE`. `.no_touch()` on a changeset (`update`, `update_all`) leaves every
 `updated` column and every `belongs_to(.., touch)` parent alone (Rails `save(touch:
 false)`); there is no `no_touching` block (ambient state). `insert_many(..).returning_keys(tx)`
+
+**Bulk-write options (D186).** `#[model(record_timestamps = false)]` (`Model::RECORD_TIMESTAMPS`) leaves the managed stamps out of a create, a bulk write and the `updated_at` of an update; `.record_timestamps(bool)` on `insert_many`, `upsert` and `upsert_many` overrides it for that call and decides whether an upsert's conflict moves `updated_at`. `author.assoc(Author::books).insert_many(rows)` / `.upsert_many(rows)` carry the owner's key (it wins over a row's); `Query::create_with(..).insert_many(rows)` / `.upsert_many(rows)` start every row with the query's scope. `sql::greatest(x, v)` / `sql::least(x, v)` are scalar `GREATEST` / `LEAST` (SQLite `MAX(a, b)` / `MIN(a, b)`).
 is `INSERT … RETURNING "id"` and answers the keys in input order. A `before_create` hook may
 `set` the key column, and the row is stored under it. `#[model(table = "schema.t")]` quotes
 each part (`"schema"."t"`, `"schema"."t"."col"`); migrations take a `schema.t` table name
@@ -1687,6 +1691,7 @@ query is dropped from the subquery.
   inside a note are spaced apart. A relation `scope = |q| q.annotate(..)` annotates `related` and preloads
   (not joins). `Query::create_many(shapes, db) -> Vec<M>` is one `create` per shape (guide §72).
 - `destroy` on a has_many (D176): `rec.assoc(R).destroy(&child, db)`, `destroy_many(&[..], db)` and `destroy_all(db)` (Rails `collection.destroy`) each answer the destroyed records (`Vec<Child>`, by value; Rails' `frozen?` has no counterpart) and delete each child through its own `DELETE` and callbacks whatever `dependent` says, in one transaction; `delete` still honours `dependent` (no `dependent` clears the key). A record that is not a member is skipped; `destroy_all` reads and destroys inside one transaction (guide §80). `HasManyOf::replace(&[..], db)` answers the collection as it now is (`Vec<Child>`, Rails returns the target; `set_ids` still answers how many were added).
+- Preload rows in hand (D185): `Model::query().with(rel)..preload(rows, db)` loads the query's `with(..)` relations for rows already held (Rails `Preloader.new(records:, associations:).call`): one statement per relation, the query's own conditions are not run, rows come back wrapped in the order given; an `Include` filter is the preload's scope (guide §87).
 
 - `Composed` and `implicit_order` (D162): `impl Composed<M> for Value` (`matches`, `blank`, `compose`) is Rails'
   `composed_of`; `filter(v.matches())`, `filter(V::blank())` and `filter(Cond::any_of(values.iter().map(Composed::matches)))` are
@@ -2841,6 +2846,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 |---|---|---|---|
 | `find(id)` / `find`, `findOrFail` | `Post::find(id, &db)` | shipped | `Err(NotFound)` |
 | `find([ids])` / `findMany` | `Post::find_many(ids, &db)` | shipped | input order; any missing ⇒ `NotFound` |
+| `find([a, b])` on a composite primary key | `Slot::find((a, b), &db)`, `find_many`, `Query::contains`, `ids` | shipped (D187) | `#[model(key = (a, b))]`; key type `CompositeKey<(A, B)>` |
 | `find_by(..)` / `firstWhere` | `Post::find_by(cond, &db)` | shipped | `Option` |
 | `find_by!` / `firstOrFail` | `Post::find_by(cond, &db).await.required()` — `.required()` works on any `Result<Option<_>>` and is the one bang spelling (D69.7) | shipped | `Error::NotFound` names the model |
 | `find_by_title` (dynamic) | not provided | not provided — dynamic finders are strings in disguise | |
@@ -2928,6 +2934,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `find_or_initialize_by`, `first_or_initialize` / `firstOrNew` | not provided | not provided — there is no unsaved-record state to initialise | |
 | `insert_all` / `insert` | `Post::insert_many(rows).run(&tx)` | shipped | chunked under the bind limit |
 | `upsert`, `upsert_all` / `upsert` | `Post::upsert(row).on_conflict(..).update(..)` | shipped |  |
+| `insert_all` / `upsert_all` on a has-many-through association | not provided | not provided — a through proxy has no `insert_many` / `upsert_many`, so Rails' `ArgumentError` does not compile (D186) | |
 | `insert_all` from a relation / `insertUsing` | `Post::insert_select(cols, select).run(db)` | shipped |  |
 | `transaction` / `DB::transaction` | `db.transaction(async \|tx\| …)` | shipped | explicit executor |
 | `transaction(requires_new: true)` / nested | `tx.transaction(async \|sp\| …)` (D69.11) | shipped |  |

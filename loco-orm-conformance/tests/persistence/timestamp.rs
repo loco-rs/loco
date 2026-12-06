@@ -475,36 +475,36 @@ async fn timestamp__test_timestamp_column_values_are_present_in_save_callbacks()
 
 #[tokio::test]
 async fn timestamp__test_saving_cpk_record_with_touching_should_touch_parent() {
-    if gap("persistence-composite-key") {
+    if gap("composite-key-relations") {
         return;
     }
-    unreachable!("known gap: persistence-composite-key");
+    unreachable!("known gap: composite-key-relations");
 }
 
 #[tokio::test]
 async fn timestamp__test_destroying_cpk_record_with_touching_should_touch_parent() {
-    if gap("persistence-composite-key") {
+    if gap("composite-key-relations") {
         return;
     }
-    unreachable!("known gap: persistence-composite-key");
+    unreachable!("known gap: composite-key-relations");
 }
 
 #[tokio::test]
 async fn timestamp__test_changing_cpk_parent_touches_both_new_and_old_parent_when_one_fk_component_changes(
 ) {
-    if gap("persistence-composite-key") {
+    if gap("composite-key-relations") {
         return;
     }
-    unreachable!("known gap: persistence-composite-key");
+    unreachable!("known gap: composite-key-relations");
 }
 
 #[tokio::test]
 async fn timestamp__test_changing_cpk_parent_touches_both_new_and_old_parent_when_all_fk_components_change(
 ) {
-    if gap("persistence-composite-key") {
+    if gap("composite-key-relations") {
         return;
     }
-    unreachable!("known gap: persistence-composite-key");
+    unreachable!("known gap: composite-key-relations");
 }
 
 // ---- `timestamp_attributes_*_in_model` (D120): the model's declared stamp columns -----------

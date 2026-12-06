@@ -542,29 +542,21 @@ async fn associations__has_many_through_associations__test_cpk_association_build
 #[tokio::test]
 async fn associations__test_loading_the_association_target_should_keep_child_records_marked_for_destruction(
 ) {
-    if gap("autosave") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__test_loading_the_association_target_should_load_most_recent_attributes_for_child_records_marked_for_destruction(
-) {
-    if gap("autosave") {
+    if gap("marked-for-destruction-flag") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__test_loading_cpk_association_when_persisted_and_in_memory_differ() {
-    if gap("collection-proxy") {
+    if gap("persistence-composite-key") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__test_belongs_to_a_model_with_composite_primary_key_sets_inverse_of() {
-    if gap("inverse-of") {
+    if gap("persistence-composite-key") {
         return;
     }
 }
@@ -572,7 +564,7 @@ async fn associations__test_belongs_to_a_model_with_composite_primary_key_sets_i
 #[tokio::test]
 async fn associations__test_belongs_to_a_model_with_composite_association_primary_key_sets_inverse_of(
 ) {
-    if gap("inverse-of") {
+    if gap("persistence-composite-key") {
         return;
     }
 }
@@ -580,170 +572,112 @@ async fn associations__test_belongs_to_a_model_with_composite_association_primar
 #[tokio::test]
 async fn associations__test_belongs_to_association_does_not_use_parent_query_constraints_if_not_configured_to(
 ) {
-    if gap("association-writers") {
+    if gap("persistence-composite-key") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__test_append_composite_foreign_key_has_many_association() {
-    if gap("collection-proxy") {
+    if gap("persistence-composite-key") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__test_nullify_composite_foreign_key_has_many_association() {
-    if gap("collection-proxy") {
+    if gap("persistence-composite-key") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__test_assign_persisted_composite_foreign_key_belongs_to_association() {
-    if gap("association-writers") {
+    if gap("persistence-composite-key") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__test_nullify_composite_foreign_key_belongs_to_association() {
-    if gap("association-writers") {
+    if gap("persistence-composite-key") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__test_assign_composite_foreign_key_belongs_to_association() {
-    if gap("association-writers") {
+    if gap("persistence-composite-key") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__test_assign_belongs_to_cpk_model_by_id_attribute() {
-    if gap("association-writers") {
+    if gap("persistence-composite-key") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__test_append_composite_foreign_key_has_many_association_with_autosave() {
-    if gap("autosave") {
+    if gap("persistence-composite-key") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__test_assign_composite_foreign_key_belongs_to_association_with_autosave() {
-    if gap("autosave") {
+    if gap("persistence-composite-key") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__test_append_composite_has_many_through_association() {
-    if gap("collection-proxy") {
+    if gap("persistence-composite-key") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__test_append_composite_has_many_through_association_with_autosave() {
-    if gap("autosave") {
+    if gap("persistence-composite-key") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__test_nullify_composite_has_many_through_association() {
-    if gap("collection-proxy") {
+    if gap("persistence-composite-key") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__test_save_on_parent_saves_children() {
-    if gap("autosave") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__test_inverses_get_set_of_subsets_of_the_association() {
-    if gap("inverse-of") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__test_first_works_on_loaded_associations() {
-    if gap("collection-proxy") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__test_pluck_uses_loaded_target() {
-    if gap("collection-proxy") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__test_pick_uses_loaded_target() {
-    if gap("collection-proxy") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__test_habtm_association_redefinition_callbacks_should_differ_and_not_inherited(
-) {
-    if gap("habtm") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__test_habtm_association_redefinition_reflections_should_differ_and_not_inherited(
-) {
-    if gap("habtm") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__test_preload_with_scope() {
-    if gap("collection-proxy") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__test_preload_does_not_concatenate_duplicate_records() {
-    if gap("collection-proxy") {
+    if gap("callback-built-children") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__test_preload_groups_queries_with_same_scope() {
-    if gap("instrumentation") {
+    if gap("preload-grouped-statements") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__test_preload_grouped_queries_with_already_loaded_records() {
-    if gap("preload-available-records") {
+    if gap("no-queries-type-guaranteed") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__test_preload_grouped_queries_of_through_records() {
-    if gap("instrumentation") {
+    if gap("preload-grouped-statements") {
         return;
     }
 }

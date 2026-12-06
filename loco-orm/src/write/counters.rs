@@ -158,11 +158,7 @@ impl<M: Keyed + Writable, Rs: CounterReset<M>> Counters<M, Rs> {
             let filter = if let [key] = keys.as_slice() {
                 key_filter::<M>(key)
             } else {
-                Node::In {
-                    expr: Box::new(Node::column(M::TABLE, M::KEY_COLUMN)),
-                    list: keys.iter().map(|k| Node::Bind(k.to_bind())).collect(),
-                    negated: false,
-                }
+                crate::model::keys_filter::<M>(keys.iter())
             };
             return write::<M, E>(&deltas, &[], touch.as_deref(), now, Some(filter), db).await;
         }

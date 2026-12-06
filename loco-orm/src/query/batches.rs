@@ -184,7 +184,7 @@ impl<M: Keyed, S, L> InBatches<M, S, L> {
     }
 
     fn key_node() -> Node {
-        Node::column(M::TABLE, M::KEY_COLUMN)
+        crate::model::key_node::<M>()
     }
 
     /// `key <op> value` where the operator follows the walk direction.
@@ -328,7 +328,11 @@ impl<M: Keyed, S, L> InBatches<M, S, L> {
     fn in_relation(&self, original: &SelectAst, keys: &[M::Key]) -> Query<M> {
         let mut ast = original.clone();
         if let Some(filter) = ast.filter.take() {
-            ast.filter = filter.without_conditions_on(M::TABLE, M::KEY_COLUMN);
+            let mut kept = Some(filter);
+            for column in M::KEY_COLUMNS {
+                kept = kept.and_then(|f| f.without_conditions_on(M::TABLE, column));
+            }
+            ast.filter = kept;
         }
         // One key reads `key = ?`, as Rails writes a one-element `IN`.
         ast.and_filter(match keys {
@@ -493,7 +497,7 @@ async fn pluck_keys<M: Keyed, E: Executor>(mut ast: SelectAst, db: &E) -> Result
     if ast.is_empty_set() {
         return Ok(Vec::new());
     }
-    ast.columns = vec![Node::column(M::TABLE, M::KEY_COLUMN)];
+    ast.columns = crate::model::key_select_columns::<M>();
     let statement = crate::render::select(&ast, db.dialect())?;
     let rows = db.__fetch(statement).await?;
     let mut out = Vec::with_capacity(rows.len());
@@ -501,9 +505,11 @@ async fn pluck_keys<M: Keyed, E: Executor>(mut ast: SelectAst, db: &E) -> Result
         match <M::Key as SqlType>::decode(row, 0) {
             Ok(Some(key)) => out.push(key),
             Ok(None) => {
-                return Err(Error::decode(0, "NULL primary key").in_column(M::NAME, M::KEY_COLUMN));
+                return Err(
+                    Error::decode(0, "NULL primary key").in_column(M::NAME, M::KEY_COLUMNS[0])
+                );
             }
-            Err(e) => return Err(e.in_column(M::NAME, M::KEY_COLUMN)),
+            Err(e) => return Err(e.in_column(M::NAME, M::KEY_COLUMNS[0])),
         }
     }
     Ok(out)
