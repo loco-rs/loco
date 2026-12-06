@@ -1,7 +1,7 @@
 //! `relation/update_all_test.rb` (unit R2, D171).
 
 use loco_orm_conformance::models::{Comment, Post, WarehouseThing};
-use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
+use loco_orm_conformance::oracle::{check_instants, known_gap, Dialect as OracleDialect, Instants};
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -92,32 +92,87 @@ async fn relation__update_all__test_touch_all_with_given_time() {
     check("L320", &after.legacy_updated_at);
 }
 
-// The three rows below compare `Time.now` stamps (`refute_equal previously_updated_at, ..`):
-// Rails records them as volatile, `check` skips them even under `ORACLE_PERTURB`, so a port would
-// pass hollow. `touch_all_columns` itself is covered by `test_touch_all_with_given_time`.
+// The clock stands at `now` (`Cx::at`), so the stamps a touch writes are known; Rails records the
+// compared values as volatile, so the relation they hold is what `check_instants` asserts.
+fn now() -> loco_orm::Timestamp {
+    loco_orm::Timestamp::from_timestamp(1_800_000_000, 0).unwrap_or_default()
+}
+
+fn jamis() -> Query<TouchDeveloper> {
+    TouchDeveloper::filter(TouchDeveloper::name.eq("Jamis"))
+}
+
 #[tokio::test]
 async fn relation__update_all__test_touch_all_updates_records_timestamps() {
-    if known_gap(OracleDialect::Sqlite, "touch-all-volatile-clock")
-        || known_gap(OracleDialect::Postgres, "touch-all-volatile-clock")
-    {
-        return;
-    }
+    let cx = Cx::at(DEVELOPERS, now()).await;
+    let tx = cx.tx().await;
+    let david_before = david().first(&tx).await.unwrap().unwrap();
+    let jamis_before = jamis().first(&tx).await.unwrap().unwrap();
+    david().change().touch_all(None, &tx).await.unwrap();
+    let david_after = david().first(&tx).await.unwrap().unwrap();
+    let jamis_after = jamis().first(&tx).await.unwrap().unwrap();
+    check_instants(
+        "L281",
+        Instants::NotEqual,
+        david_before.legacy_updated_at.unwrap(),
+        david_after.legacy_updated_at.unwrap(),
+    );
+    check_instants(
+        "L282",
+        Instants::Equal,
+        jamis_before.legacy_updated_at.unwrap(),
+        jamis_after.legacy_updated_at.unwrap(),
+    );
 }
 
 #[tokio::test]
 async fn relation__update_all__test_touch_all_with_custom_timestamp() {
-    if known_gap(OracleDialect::Sqlite, "touch-all-volatile-clock")
-        || known_gap(OracleDialect::Postgres, "touch-all-volatile-clock")
-    {
-        return;
-    }
+    let cx = Cx::at(DEVELOPERS, now()).await;
+    let tx = cx.tx().await;
+    let before = david().first(&tx).await.unwrap().unwrap();
+    david()
+        .change()
+        .touch_all_columns(TouchDeveloper::legacy_created_at, None, &tx)
+        .await
+        .unwrap();
+    let after = david().first(&tx).await.unwrap().unwrap();
+    check_instants(
+        "L292",
+        Instants::NotEqual,
+        before.legacy_created_at.unwrap(),
+        after.legacy_created_at.unwrap(),
+    );
+    check_instants(
+        "L293",
+        Instants::NotEqual,
+        before.legacy_updated_at.unwrap(),
+        after.legacy_updated_at.unwrap(),
+    );
 }
 
+/// `Developer.attribute_aliases.key?("updated_at")` (L297) is Rails reflection; the alias is
+/// the managed `legacy_updated_at` column, which `touch_all` writes.
 #[tokio::test]
 async fn relation__update_all__test_touch_all_with_aliased_for_update_timestamp() {
-    if known_gap(OracleDialect::Sqlite, "touch-all-volatile-clock")
-        || known_gap(OracleDialect::Postgres, "touch-all-volatile-clock")
-    {
-        return;
-    }
+    let cx = Cx::at(DEVELOPERS, now()).await;
+    let tx = cx.tx().await;
+    let before = david().first(&tx).await.unwrap().unwrap();
+    david()
+        .change()
+        .touch_all_columns(TouchDeveloper::legacy_updated_at, None, &tx)
+        .await
+        .unwrap();
+    let after = david().first(&tx).await.unwrap().unwrap();
+    check_instants(
+        "L305",
+        Instants::Equal,
+        before.legacy_created_at.unwrap(),
+        after.legacy_created_at.unwrap(),
+    );
+    check_instants(
+        "L306",
+        Instants::NotEqual,
+        before.legacy_updated_at.unwrap(),
+        after.legacy_updated_at.unwrap(),
+    );
 }

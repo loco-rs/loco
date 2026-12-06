@@ -3,7 +3,7 @@
 
 use loco_orm_conformance::ar::assoc::r4::*;
 use loco_orm_conformance::ar::assoc::t1::hmt::{Owner, Pet, Toy};
-use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
+use loco_orm_conformance::oracle::{check_instants, known_gap, Dialect as OracleDialect, Instants};
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &[
@@ -169,14 +169,18 @@ async fn relation__update_all__test_update_all_ignores_order_without_limit_from_
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `author.posts_with_comments_and_categories`: the author's posts, ordered (the `includes` adds no join).
-    let posts = || {
-        R4Post::filter(R4Post::author_id.eq(Id::new(1))).order_by(R4Post::id.asc())
-    };
-    let length = R4Post::filter(R4Post::author_id.eq(Id::new(1))).count(&tx).await;
+    let posts = || R4Post::filter(R4Post::author_id.eq(Id::new(1))).order_by(R4Post::id.asc());
+    let length = R4Post::filter(R4Post::author_id.eq(Id::new(1)))
+        .count(&tx)
+        .await;
     let updated = posts().change().body("bulk update!").update_all(&tx).await;
     // `assert_equal author.posts_with_comments_and_categories.length, update_all(..)` inside the
     // `assert_nothing_raised` block: the write succeeded and counted each post once.
-    check("L484", &(updated.as_ref().ok().map(|n| i64::try_from(*n).unwrap()) == length.as_ref().ok().copied()));
+    check(
+        "L484",
+        &(updated.as_ref().ok().map(|n| i64::try_from(*n).unwrap())
+            == length.as_ref().ok().copied()),
+    );
 }
 
 // ---- SET values that read a joined table ---------------------------------------------------
@@ -408,7 +412,11 @@ async fn relation__update_all__test_klass_level_update_all() {
     let now = travelled();
     let cx = Cx::at(&["people"], now).await;
     let tx = cx.tx().await;
-    // `Person.update_all(updated_at: now)`.
+    let before = Person::query()
+        .order_by(Person::id.asc())
+        .all(&tx)
+        .await
+        .unwrap();
     Person::query()
         .all_rows()
         .change()
@@ -416,13 +424,19 @@ async fn relation__update_all__test_klass_level_update_all() {
         .update_all(&tx)
         .await
         .unwrap();
-    for person in Person::query()
+    let after = Person::query()
         .order_by(Person::id.asc())
         .all(&tx)
         .await
-        .unwrap()
-    {
-        check("L455", &person.updated_at);
+        .unwrap();
+    for (person, before) in after.iter().zip(&before) {
+        check_instants(
+            "L449",
+            Instants::NotEqual,
+            now.naive_utc(),
+            before.updated_at,
+        );
+        check_instants("L455", Instants::Equal, now.naive_utc(), person.updated_at);
     }
 }
 
@@ -431,20 +445,30 @@ async fn relation__update_all__test_klass_level_touch_all() {
     let now = travelled();
     let cx = Cx::at(&["people"], now).await;
     let tx = cx.tx().await;
-    // `Person.touch_all(time: now)`.
+    let before = Person::query()
+        .order_by(Person::id.asc())
+        .all(&tx)
+        .await
+        .unwrap();
     Person::query()
         .all_rows()
         .change()
         .touch_all(Some(now), &tx)
         .await
         .unwrap();
-    for person in Person::query()
+    let after = Person::query()
         .order_by(Person::id.asc())
         .all(&tx)
         .await
-        .unwrap()
-    {
-        check("L471", &person.updated_at);
+        .unwrap();
+    for (person, before) in after.iter().zip(&before) {
+        check_instants(
+            "L465",
+            Instants::NotEqual,
+            now.naive_utc(),
+            before.updated_at,
+        );
+        check_instants("L471", Instants::Equal, now.naive_utc(), person.updated_at);
     }
 }
 
