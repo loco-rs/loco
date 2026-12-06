@@ -133,6 +133,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D167 | `scripts/orm/ui_probe_lint.py` runs in V0: each trybuild compile-fail probe must fail for its own reason (the error its `.stderr` pins), not an unrelated one; an exception is marked with a trailing `// probe-expects: EXXXX`. Keeps KPI 5 honest. | coordinator |
 | D168 | Port backlog by Rails file: `scripts/orm/port_backlog.py` lists `port` rows that do not pass on SQLite (1547 at 1afc84e). Next port units are cut from it: Q4 finder+calculations (D169, §73), E3 eager+belongs_to+has_one (D170, §74), R2 relations+where+update_all (D171, §75); none edits render/select.rs while H3 owns it. | coordinator |
 | D175 | Unit R4: `Query::to_sql_inline` (Rails `to_sql`), `update_all` over groups and over joins as Rails writes it, row values (`RowCompare`), `joined`/`coalesce_of`, morph `any_of`/`in_query`, `invert_where`; `update_all` bumps a locked model's version; 66 where/update_all rows | Rails parity for `relation/where_test` and `update_all_test`; see decisions/D175.md. |
+| D176 | Unit H4: `HasManyOf::destroy` / `destroy_many` / `destroy_all` (Rails `collection.destroy`); 37 `has_many_associations_test` rows ported (destroy, first_or_create, dependent nullify/restrict/delete, primary_key, find_ids, `delete_all` SQL) over `src/ar/assoc/h4.rs`; guide §80 |
 | D173 | Unit R3: `sql::abs`, `Grouped::or`, a merged query's `unscope` applies to the receiver, `merge` keeps `skip_query_cache`, `Locked::merge`/`is_locked`; `check_relation_sql` for unloaded-relation values; 93 rows ported across or/where_chain/merging/default_scoping/named_scoping (guide §77). | Rails parity for relation composition; see decisions/D173.md. |
 | D172 | Unit Q5 (partial): whole-`Topic` finder rows via `t3::Topic`, `exists`/`nth`/`find_by`/hash-condition finder rows and `include`-aggregate calculations ported (about 46 rows); `order(nil)` is no order; keys are not summable. | Continues D169; remaining ~150 rows listed in decisions/D172.md. |
 | D177 | Unit P3: 10 `persistence_test` rows ported on existing API (class-level destroy/delete, explicit `updated_at`, custom timestamps), 4 ruled `na(R17)`, 4 postgres-only rows get `dialects`, 27 rows stay gaps with real reasons. | The brief listed 45 rows; most were stubs behind over-wide gap slugs. |
@@ -142,6 +143,8 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D178 | Porting Rails `assert_no_queries { record.assoc }` rows: an accessor on loaded data is sync by type in Loco, so a zero-statement capture around it proves nothing and is not a port. Such a row asserts (a) the load's own statement count and SQL where Rails recorded them, and/or (b) the accessor's value through the oracle. With neither available it is known_gap `no-queries-type-guaranteed`. | coordinator |
 | D174 | Unit E4: `Query::eager_load(rel)` reads a relation from the parent statement's LEFT JOIN (one statement; parents deduped; `has_many` + limit/offset windows the parent keys); 25 `eager_test` rows ported (13 more are `no-queries-type-guaranteed` gaps, D178) (guide §78). | see `decisions/D174.md` |
 | D180r | Coordinator ruling for Q6: a Rails finder assertion on an id outside i64 (RecordNotFound/nil) is a compile-time guarantee, because Loco keys and binds are i64. It is na(R17) under D61 with tag `spec:type-guaranteed:i64-key`, not a wide-integer gap. eager_load on a self-join without an alias is a D174 bug, not a missing feature. | coordinator |
+| D180 | Unit Q6: `finder_test` remainder, 50 rows in file order: 38 ported, 2 na (`spec:type-guaranteed:i64-key`), 6 known_gap (`composite-key-finder`, `eager-load-self-join`, `raw-sql-fragment`); no loco-orm change (guide §83) | see `decisions/D180.md` |
+| D179 | Unit T4: has_many_through remainder (50 rows: 16 ported, 4 `na`, 30 recorded gaps). Through writers store and find the join row by the source `belongs_to`'s `primary_key` column; a relation scope replaces the target's default-scope condition on the same column. | see `decisions/D179.md` |
 
 ## D61 — Absent is a gap, not an exclusion (supersedes D60; reopens D47 and SPEC §11/§12 exclusions)
 
@@ -1184,6 +1187,9 @@ Rulings (D93):
 
 Ported: finder 6 (serialized converts) + 33 (`finder_q5`), calculations 7. Not done (still in `port_backlog.py`, about 150 rows): composite-key finders and calculations, `count_by_sql`/`select_value(s)`/`select_rows`, `find_by_sql` rows, eager-load/`includes` count and `ids` rows, polymorphic and enum/custom-type calculations, `pluck` type-cast rows, query-cache rows, `Hash`-condition rows over aggregates. None is recorded as a gap: they were not built for lack of budget, not because of a framework limit. Writer needs for `render/`: none found.
 
+## D176 — Unit H4: has_many remainder
+
+Scope: the first rows of `has_many_associations_test` not passing at the baseline (114). Models `loco-orm-conformance/src/ar/assoc/h4.rs`, tests `tests/associations/associations__has_many_h4.rs`, feature test `loco-orm/tests/d176_features.rs`, guide §80. Full text: `decisions/D176.md`.
 ## D177
 
 See `research/orm-eval/state/decisions/D177.md`.

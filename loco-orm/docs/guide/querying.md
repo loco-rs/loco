@@ -3420,6 +3420,7 @@ assert!(locked.is_locked());
 ```
 
 `tests/r3_features.rs` runs this page on SQLite and Postgres (`guide_composition`).
+
 ## 78. `eager_load`: one JOINed statement (E4, D174)
 
 `with(rel)` loads a relation with one extra statement. `eager_load(rel)` is Rails' `eager_load`:
@@ -3475,6 +3476,27 @@ PriceEstimate::filter(PriceEstimate::estimate_of.any_of([treasure.id.into(), car
 ```
 
 `tests/r4_features.rs` runs this page on SQLite and Postgres (`guide_inline_and_grouped`).
+## 80. `destroy` on a has_many collection (H4, D176)
+
+Rails' `firm.clients.destroy(client)`, `.destroy([a, b])` and `.destroy_all` are `destroy`, `destroy_many`
+and `destroy_all` on the has_many accessor. Each child is deleted through its own `DELETE` and its
+callbacks run, whatever the relation's `dependent` says; `delete` keeps following `dependent` (nothing
+set clears the key). `destroy`, `destroy_many` and `destroy_all` answer the records they destroyed, by
+value (Rails' `frozen?` has no counterpart: the record has no write path left). A record that is not a
+member of the collection is skipped, and `destroy_all` reads and destroys inside one transaction.
+`replace(&[..], db)` (Rails `collection = [..]`) answers the collection as it now is, in the order given: `let now: Vec<Client> = clients.replace(&[a, b], &tx).await?;`.
+
+```rust,ignore
+let clients = firm.assoc(Firm::clients);
+let gone: Vec<Client> = clients.destroy(&client, &tx).await?;   // DELETE FROM clients WHERE id = ?
+clients.destroy_many(&[a, b], &tx).await?;            // one transaction, one DELETE per row
+let all: Vec<Client> = clients.destroy_all(&tx).await?;
+clients.delete(&client, &tx).await?;                  // dependent: clear the key (or delete)
+```
+
+A `before_delete` that returns `Error::aborted` stops the destroy: the call is an `Err`, the row stays.
+`tests/d176_features.rs` runs this page on SQLite and Postgres.
+
 ## 81. Persistence recipes (P3, D177)
 
 Rails' `Topic.destroy(1)` is a find and a `delete` of the record (its `dependent = delete` replies go
@@ -3490,3 +3512,63 @@ let none = Topic::filter(Topic::id.is_null()).filter(Topic::id.eq(Id::new(1))).f
 let topic = topic.change().updated_at(at).title("super_title").update(db).await?;
 ```
 
+
+## 82. Through collections: the key a join row stores, and a scope over a default scope (T4, D179)
+
+A `has_many … through` whose source is a `belongs_to` with `primary_key = column`
+(`belongs_to :named_category, primary_key: :name`) links by that column: `create`, `push`,
+`push_with`, `create_with`, `delete`, `destroy` and `replace` write and look up the join row by the
+target's `name`, not its id. A relation's own scope replaces a condition of the target's default
+scope on the same column (Rails `scope.merge!`), so `-> { where(skimmer: [true, false]) }` reads past
+`default_scope { where(skimmer: true) }`; a column the default scope does not test is added as before.
+
+```rust,ignore
+#[model(table = "marks")]
+#[belongs_to(topic: Topic, foreign_key = topic_name, primary_key = name)]
+pub struct Mark { /* .. */ }
+
+// writer.topics.create(name: "Primary"): the mark stores topic_name = "Primary"
+writer.assoc(Writer::topics).create(Topic::new().name("Primary"), db).await?;
+writer.assoc(Writer::topics).delete(&topic, db).await?;
+
+#[has_many(all_entries: Entry, foreign_key = board_id, scope = |q| q.rewhere(Entry::skimmer.in_list([true, false])))]
+let both = board.related(Board::all_entries).all(db).await?; // default_scope skimmer = true is replaced
+```
+
+`set_ids_by(Category::name, [..])` is Rails' `essay_category_ids =` over such a source: the ids are values of that
+column, one statement finds them, `NotFound` when one has no row. `related` writes the owner's key first and the links' scopes after it, as Rails does.
+
+`tests/t4_features.rs` runs this page on SQLite and Postgres (`guide_through_keys`).
+## 83. Finder recipes: self-joins, raw finders, membership (Q6, D180)
+
+Recipes for `finder_test.rb` rows; no new API.
+
+```rust,ignore
+// `Topic.joins(:replies).where(replies_topics: { approved: true })`: the replies are the table
+// read a second time. A relation with an STI filter cannot `join_alias`, so join the alias on the
+// key and filter its `type` in the WHERE.
+alias!(pub RepliesTopics = Reply as "replies_topics");
+let any = Topic::query()
+    .join_as::<RepliesTopics, _, _>(Topic::id.eq(RepliesTopics::col(Reply::parent_id)))
+    .filter(RepliesTopics::col(Reply::type_).eq(WhichTopic::Reply))
+    .filter(RepliesTopics::col(Reply::approved).eq(true))
+    .exists(db)
+    .await?;
+
+// `find_by_sql` / `count_by_sql` are `raw::query`; the placeholder is the dialect's (`?` or `$1`).
+let mary = raw::query::<Topic>("SELECT * FROM topics WHERE author_name = ?")
+    .bind("Mary".to_owned())
+    .all(db)
+    .await?;
+let (n,) = raw::query::<(i64,)>("SELECT COUNT(*) FROM entrants WHERE id > ?")
+    .bind(2_i64)
+    .one(db)
+    .await?;
+
+// `Customer.offset(1).order(:name).include?(mary)`: a page's keys are read, then searched.
+let there = Customer::query().offset(1).order_by(Customer::name.asc()).contains(mary_id, db).await?;
+```
+
+A string primary key is `#[key]` on the field (`Subscriber::query().contains("foo".to_owned(), db)`). A
+composite key is not declared yet (`#[model]` takes one key). A value outside `i64` cannot be bound,
+so Rails' behaviour for it is guaranteed by the type.

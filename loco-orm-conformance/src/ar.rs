@@ -405,6 +405,8 @@ pub mod assoc {
     pub mod c2;
     /// Unit T3: the STI families of the deferred `sti` rows (`src/ar/assoc/t3.rs`).
     pub mod t3;
+    /// Unit T4: the has_many :through remainder (`src/ar/assoc/t4.rs`).
+    pub mod t4;
     pub mod e3;
     pub mod e4;
 
@@ -415,8 +417,10 @@ pub mod assoc {
     /// Unit Q3: the implicit-order, `composed_of` and alias models (`src/ar/assoc/q3.rs`).
     pub mod q3;
     pub mod q5b;
+    pub mod q6;
     /// Unit H3: the annotated-association and string-keyed has_many models (`src/ar/assoc/h3.rs`).
     pub mod h3;
+    pub mod h4;
     /// Unit R3: the scoping and relation-composition models (`src/ar/assoc/r3.rs`).
     pub mod r3;
 

@@ -784,8 +784,9 @@ area = "querying"
 ruby = "test_find_on_relation_with_large_number"
 class = "FinderTest"
 kind = "def"
-status = "port"
-tags = ["spec-ambiguous:§1"]
+status = "na(R17)"
+decision = "D180"
+tags = ["spec:type-guaranteed:i64-key"]
 
 [[test]]
 id = "finder__test_find_by_on_relation_with_large_number"
@@ -804,8 +805,9 @@ area = "querying"
 ruby = "test_find_by_bang_on_relation_with_large_number"
 class = "FinderTest"
 kind = "def"
-status = "port"
-tags = ["spec-ambiguous:§1"]
+status = "na(R17)"
+decision = "D180"
+tags = ["spec:type-guaranteed:i64-key"]
 
 [[test]]
 id = "finder__test_find_an_empty_array"

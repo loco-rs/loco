@@ -384,29 +384,61 @@ where
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
-        self.take(db, &[child.key()], R::DEPENDENT).await
+        let taken = self.take(db, Some(&[child.key()]), R::DEPENDENT).await?;
+        Ok(taken.len() as u64)
+    }
+
+    /// Destroy `child` (Rails `collection.destroy(child)`): its row is deleted through its own
+    /// delete, callbacks included, whatever `dependent` says. A record that is not a member of
+    /// this owner's collection is skipped: nothing is deleted and it is not returned. Answers
+    /// the records destroyed, by value (they have no write path left; Rails' `frozen?` has no
+    /// counterpart).
+    pub async fn destroy<E>(&self, child: &R::Target, db: &E) -> Result<Vec<R::Target>>
+    where
+        E: Executor + Suits<<R::Target as Model>::Write>,
+    {
+        self.take(db, Some(&[child.key()]), Some(Dependent::Delete)).await
+    }
+
+    /// Destroy each of `children` (`collection.destroy([a, b])`), in one transaction, and answer
+    /// the records destroyed. A record that is not a member is skipped.
+    pub async fn destroy_many<E>(&self, children: &[R::Target], db: &E) -> Result<Vec<R::Target>>
+    where
+        E: Executor + Suits<<R::Target as Model>::Write>,
+    {
+        let keys: Vec<_> = children.iter().map(Keyed::key).collect();
+        self.take(db, Some(&keys), Some(Dependent::Delete)).await
+    }
+
+    /// Destroy every child (`collection.destroy_all`) and answer the records destroyed. The
+    /// children are read and destroyed in one transaction.
+    pub async fn destroy_all<E>(&self, db: &E) -> Result<Vec<R::Target>>
+    where
+        E: Executor + Suits<<R::Target as Model>::Write>,
+    {
+        self.take(db, None, Some(Dependent::Delete)).await
     }
 
     async fn take<E: Executor>(
         &self,
         db: &E,
-        keys: &[<R::Target as Keyed>::Key],
+        keys: Option<&[<R::Target as Keyed>::Key]>,
         how: Option<Dependent>,
-    ) -> Result<u64> {
+    ) -> Result<Vec<R::Target>> {
         async fn run<R, E>(
             key: &R::Key,
-            keys: &[<R::Target as Keyed>::Key],
+            keys: Option<&[<R::Target as Keyed>::Key]>,
             how: Option<Dependent>,
             db: &E,
-        ) -> Result<u64>
+        ) -> Result<Vec<R::Target>>
         where
             R: Relation,
             R::Target: Keyed + Writable,
             E: Executor,
         {
-            let found = members::<R, E>(key, Some(keys), db).await?;
+            let found = members::<R, E>(key, keys, db).await?;
             remove_children::<R, E>(&one_hop::<R>(), &found, how, db).await?;
-            Ok(found.len() as u64)
+            Ok(found)
         }
         let key = self.key();
         in_tx!(db, run::<R, _>; &key, keys, how)
@@ -434,14 +466,32 @@ where
     }
 
     /// Make the collection exactly `children` (`post.comments = [..]`): the current ones that
-    /// are not in the list leave as `dependent` says, the others join. Answers how many
-    /// children were added (read the collection with `related` afterwards).
-    pub async fn replace<E>(&self, children: &[R::Target], db: &E) -> Result<u64>
+    /// are not in the list leave as `dependent` says, the others join. Answers the collection
+    /// as it now is (Rails returns the target), in the order of `children`.
+    pub async fn replace<E>(&self, children: &[R::Target], db: &E) -> Result<Vec<R::Target>>
+    where
+        E: Executor + Suits<<R::Target as Model>::Write>,
+    {
+        Ok(self.replace_counting(children, true, db).await?.1)
+    }
+
+    /// [`replace`](Self::replace) with the number of children that were added; `read_back` reads the collection again.
+    async fn replace_counting<E>(
+        &self,
+        children: &[R::Target],
+        read_back: bool,
+        db: &E,
+    ) -> Result<(u64, Vec<R::Target>)>
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
         report_method::<R, E>(db, crate::ast::MethodKind::Assign)?;
-        async fn run<R, E>(key: &R::Key, children: &[R::Target], db: &E) -> Result<u64>
+        async fn run<R, E>(
+            key: &R::Key,
+            children: &[R::Target],
+            read_back: bool,
+            db: &E,
+        ) -> Result<(u64, Vec<R::Target>)>
         where
             R: Owns,
             R::Target: Keyed + Writable,
@@ -464,10 +514,15 @@ where
                     added += 1;
                 }
             }
-            Ok(added)
+            if !read_back {
+                return Ok((added, Vec::new()));
+            }
+            let mut now = members::<R, E>(key, Some(&wanted), db).await?;
+            now.sort_by_key(|c| wanted.iter().position(|w| *w == c.key()));
+            Ok((added, now))
         }
         let key = self.key();
-        in_tx!(db, run::<R, _>; &key, children)
+        in_tx!(db, run::<R, _>; &key, children, read_back)
     }
 
     /// `post.comment_ids = [..]`: find the rows (`NotFound` when one is missing) and
@@ -483,7 +538,7 @@ where
     {
         report_method::<R, E>(db, crate::ast::MethodKind::SetIds)?;
         let rows = <R::Target as Keyed>::find_many(ids.into_iter().map(Into::into), db).await?;
-        self.replace(&rows, db).await
+        Ok(self.replace_counting(&rows, false, db).await?.0)
     }
 }
 
@@ -613,6 +668,16 @@ where
     R::Target: Keyed,
 {
     crate::model::bind_of(target, to_col).unwrap_or_else(|| target.key().to_bind())
+}
+
+/// The value a join row stores for `target`: the column the through link's source hop
+/// references (the target's key, or its `primary_key` column: `belongs_to :named_category,
+/// primary_key: :name`).
+fn join_target_bind<R: Relation>(to_target: &Hop, target: &R::Target) -> Bind
+where
+    R::Target: Keyed,
+{
+    linked_bind::<R>(to_target.to_col, target)
 }
 
 /// What `record.assoc(Rel)` answers for a `belongs_to`.
@@ -864,7 +929,7 @@ where
             E: Executor,
         {
             let target = insert_in::<R::Target, E>(values, db).await?;
-            let join = join_values::<R>(&hops.0, &hops.1, owner, target.key().to_bind());
+            let join = join_values::<R>(&hops.0, &hops.1, owner, join_target_bind::<R>(&hops.1, &target));
             insert_in::<R::Join, E>(join, db).await?;
             Ok(target)
         }
@@ -881,7 +946,7 @@ where
         E: Executor + Suits<<R::Join as Model>::Write>,
     {
         let (to_join, to_target) = through_hops::<R>(db.dialect())?;
-        let join = join_values::<R>(&to_join, &to_target, &self.key(), target.key().to_bind());
+        let join = join_values::<R>(&to_join, &to_target, &self.key(), join_target_bind::<R>(&to_target, target));
         super::insert::<R::Join, E>(join, db).await
     }
 
@@ -895,7 +960,7 @@ where
     {
         let (to_join, to_target) = through_hops::<R>(db.dialect())?;
         let mut values = join.__partial();
-        extend_missing(&mut values, join_values::<R>(&to_join, &to_target, &self.key(), target.key().to_bind()));
+        extend_missing(&mut values, join_values::<R>(&to_join, &to_target, &self.key(), join_target_bind::<R>(&to_target, target)));
         super::insert::<R::Join, E>(values, db).await
     }
 
@@ -920,7 +985,7 @@ where
             E: Executor,
         {
             let target = insert_in::<R::Target, E>(values, db).await?;
-            extend_missing(&mut join, join_values::<R>(&hops.0, &hops.1, owner, target.key().to_bind()));
+            extend_missing(&mut join, join_values::<R>(&hops.0, &hops.1, owner, join_target_bind::<R>(&hops.1, &target)));
             insert_in::<R::Join, E>(join, db).await?;
             Ok(target)
         }
@@ -983,9 +1048,9 @@ where
             remove_join_rows::<R::Join, E>(&rows, hops.1.from_col, how, db).await?;
             Ok(rows.len() as u64)
         }
+        let target = target.map(|t| join_target_bind::<R>(&to_target, t));
         let hops = (to_join, to_target);
         let key = self.key();
-        let target = target.map(|t| t.key().to_bind());
         in_tx!(db, run::<R, _>; &hops, &key, target, how)
     }
 
@@ -1010,7 +1075,8 @@ where
             E: Executor,
         {
             let current = join_rows::<R, E>(&hops.0, &hops.1, owner, None, db).await?;
-            let wanted: Vec<Bind> = targets.iter().map(|t| t.key().to_bind()).collect();
+            let wanted: Vec<Bind> =
+                targets.iter().map(|t| join_target_bind::<R>(&hops.1, t)).collect();
             // A target listed twice is linked twice (Rails' `post.people = [a, a]`): only the
             // missing links are added, the existing ones stay.
             let mut have: Vec<(Bind, usize)> = Vec::new();
@@ -1054,6 +1120,44 @@ where
         let hops = (to_join, to_target);
         let key = self.key();
         in_tx!(db, run::<R, _>; &hops, &key, targets)
+    }
+
+    /// `author.essay_category_ids = [..]` over a source `belongs_to(.., primary_key = column)`: the
+    /// ids are values of that `column` (Rails reads the source's association primary key), found
+    /// in one statement, `NotFound` when one has no row, then [`replace`](Self::replace)d in.
+    pub async fn set_ids_by<E, C, V>(
+        &self,
+        column: C,
+        ids: impl IntoIterator<Item = V> + Send,
+        db: &E,
+    ) -> Result<u64>
+    where
+        E: Executor + Suits<<R::Join as Model>::Write>,
+        C: crate::model::Column<Model = R::Target> + crate::expr::IntoExpr,
+        V: crate::expr::Value<C, <C as crate::expr::IntoExpr>::Type>,
+    {
+        report_method::<R, E>(db, crate::ast::MethodKind::SetIds)?;
+        let mut binds: Vec<Bind> = Vec::new();
+        for id in ids {
+            let bind = id.into_bind();
+            if !binds.contains(&bind) {
+                binds.push(bind);
+            }
+        }
+        if binds.is_empty() {
+            return self.replace(&[], db).await;
+        }
+        let mut ast = crate::query::Query::<R::Target>::new().into_ast();
+        ast.and_filter(Node::In {
+            expr: Box::new(crate::expr::IntoExpr::into_node(column)),
+            list: binds.iter().cloned().map(Node::Bind).collect(),
+            negated: false,
+        });
+        let rows = fetch_models::<R::Target, E>(ast, db).await?;
+        if rows.len() != binds.len() {
+            return Err(Error::NotFound { model: <R::Target as Model>::NAME });
+        }
+        self.replace(&rows, db).await
     }
 
     /// `post.tag_ids = [..]`: find the rows (`NotFound` when one is missing) and
@@ -1129,9 +1233,9 @@ where
                 }
             }
         }
+        let target = join_target_bind::<R>(&to_target, target);
         let hops = (to_join, to_target);
         let key = self.key();
-        let target = target.key().to_bind();
         in_tx!(db, run::<R, _>; &hops, &key, target)
     }
 

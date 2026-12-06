@@ -192,10 +192,27 @@ impl HopScope {
     }
 
     fn merge(&mut self, other: Self) {
-        self.filter = match (self.filter.take(), other.filter) {
+        self.merge_filter(other.filter.clone(), false);
+        self.merge_rest(other);
+    }
+
+    /// The relation's own scope over the target's default scope (Rails `scope.merge!`): a
+    /// condition on a column the default scope also tests replaces it, so
+    /// `-> { where(skimmer: [true, false]) }` reads past `default_scope { where(skimmer: true) }`.
+    fn merge_over(&mut self, other: Self) {
+        self.merge_filter(other.filter.clone(), true);
+        self.merge_rest(other);
+    }
+
+    fn merge_filter(&mut self, other: Option<Node>, replace: bool) {
+        self.filter = match (self.filter.take(), other) {
+            (a, b) if replace => crate::query::merge_terms(a, b),
             (Some(a), Some(b)) => Some(a.and(b)),
             (a, b) => a.or(b),
         };
+    }
+
+    fn merge_rest(&mut self, other: Self) {
         self.order.extend(other.order);
         self.distinct |= other.distinct;
         self.pending = self.pending.or(other.pending);
@@ -232,7 +249,7 @@ pub fn scope_last<M: Model, S>(hops: &mut [Hop], f: fn(Query<M>) -> Query<M, S>)
     // The default scope is already on the link (`default_hop_scope`).
     let scope = hop_scope_of(f(Query::<M>::raw()).into_ast());
     if let Some(last) = hops.last_mut() {
-        last.scope.merge(scope);
+        last.scope.merge_over(scope);
     }
 }
 

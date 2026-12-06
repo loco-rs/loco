@@ -31,6 +31,16 @@ You are the coordinator of the Loco ORM build. Run `/orm-resume` and follow this
 - Deferred buckets by size: autosave 202, collection-proxy 140, nested-attributes 116, schema-reflection 109, query-cache 95, STI 89.
 
 ## Next actions
+- 18:58: Verify 41 GREEN after Q6, T4 and H4 were merged under one verify. KPI 2: sqlite 2407/3922 (61.4%), pg 2453/3970 (61.9%). KPI 4: 0 of 3356. KPI 5: 143/143. Status page republished (1796583465-4b9d). The fmt sub-check fails but is not enforced; cargo fmt is due at the batch boundary.
+  - Ratchet lesson: an na row's `decision` must name a number that has a `| D<n> |` row in DECISIONS.md. D61 has no row, so Q6's na rows now cite D180, and the briefs say so.
+  - Running:
+    - R5 (session_01GMTETh6Fwecx9kYdesWX2q, D181 §84), sent back: values folded into counts via counted(), self-comparison sentinels, duplicates; from-alias is now na.
+    - O1 (session_01GMTETgeEXa5tKrcXqNkERE, D182): nested assertions become addressable, then the D178 gaps and Q6's folded exists? booleans are re-ported.
+    - C3 (session_01GMTEThVg6nS5QNfoqWwB5g, D183 §85): calculations.
+    - B2 (session_01GMTETgjiRyLsWjgSL7VvA8, D184 §86): belongs_to.
+  - Launched from bc104af5. Next: D185, §87.
+  - Next batches: associations_test 85, insert_all 41, autosave 39, batches 27, primary_keys 27.
+  - Bug: the eager_load self-join has no alias (D174).
 - 17:57: Verify 40 is GREEN after the P3 and R4 merges. KPI 2: sqlite 2307/3928 (58.7%), pg 2353/3970 (59.3%). KPI 4: 0 of 3313. KPI 5: 143/143. The status page is republished (1796579795-5736).
   - The P3 and R4 merges were fast-forwards (the units had already merged the base), so do not amend them. After each merge run the scratchpad guidesort.py, which sorts querying.md sections by number and only moves lines.
   - H4 (session_01GMTETi5CEP36v11rfChDEe) was SENT BACK:
@@ -42,6 +52,8 @@ You are the coordinator of the Loco ORM build. Run `/orm-resume` and follow this
     - T4: has_many :through, D179 §82, session_01GMTETfb3G38yPeonTde4u5
     - Q6: finder, D180 §83, session_01GMTEThRZo7dGbZd2mDH7MZ
     - R5: relations, D181 §84, session_01GMTETh6Fwecx9kYdesWX2q
+  - CANDIDATE UNIT (harness): the oracle cannot address assertions nested inside an assert_queries_count / assert_no_queries block. Q6 had to fold exists? booleans into the checked count, and the D178 `no-queries-type-guaranteed` gaps in E4, H4 and T4 exist only because of this. Making nested entries addressable (key like L123#inner0) would turn many of those gaps into value ports. Cut it as a harness unit after the current batch.
+  - D174 bug: eager_load on a self-join has no table alias (push_forward_joins alias: None). The fix needs filter, order and decode to follow the alias. Assign it to a follow-up eager unit.
   - Next free decision: D182; guide section: 85.
   - Next batches: associations_test 85, calculations 77, belongs_to 56, insert_all 41, autosave 39.
 - 16:45: Verify 39 is GREEN, recorded after the R3 and E4 merges. KPI 2: sqlite 2238/3935 (56.9%), pg 2284/3975 (57.5%). KPI 4: 0 of 3263. KPI 5: 143/143. The status page is republished (artifact version 1796575446-2100). The guide's querying.md sections are now sorted by number; that commit only moves lines.

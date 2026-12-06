@@ -1683,6 +1683,7 @@ query is dropped from the subquery.
   select's clauses, before `ORDER BY` / `LIMIT` / a lock; repeats are dropped, `merge` appends, `/*` and `*/`
   inside a note are spaced apart. A relation `scope = |q| q.annotate(..)` annotates `related` and preloads
   (not joins). `Query::create_many(shapes, db) -> Vec<M>` is one `create` per shape (guide §72).
+- `destroy` on a has_many (D176): `rec.assoc(R).destroy(&child, db)`, `destroy_many(&[..], db)` and `destroy_all(db)` (Rails `collection.destroy`) each answer the destroyed records (`Vec<Child>`, by value; Rails' `frozen?` has no counterpart) and delete each child through its own `DELETE` and callbacks whatever `dependent` says, in one transaction; `delete` still honours `dependent` (no `dependent` clears the key). A record that is not a member is skipped; `destroy_all` reads and destroys inside one transaction (guide §80). `HasManyOf::replace(&[..], db)` answers the collection as it now is (`Vec<Child>`, Rails returns the target; `set_ids` still answers how many were added).
 
 - `Composed` and `implicit_order` (D162): `impl Composed<M> for Value` (`matches`, `blank`, `compose`) is Rails'
   `composed_of`; `filter(v.matches())`, `filter(V::blank())` and `filter(Cond::any_of(values.iter().map(Composed::matches)))` are
@@ -2892,6 +2893,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `to_sql` | `.to_sql(dialect)` | shipped | the statement and its binds, not run |
 | `NamedFunction("abs", [col])`, `Arel::Nodes::NamedFunction` | `sql::abs(expr)` (D173) | shipped | type and nullability of the argument; `abs(Item::delta).eq(5)` is `ABS("items"."delta") = ?` |
 | `groups.having(a).or(groups.having(b))`, `unscope` inside a merged relation, `skip_query_cache!` / `lock` across `merge` | `Grouped::or`, `q.merge(other.unscope(Clause::Where))` (the unscope applies to the receiver), `Query::skips_query_cache`, `Locked::merge` / `Locked::is_locked` (D173) | shipped | Rails `unscope_values`, `skip_query_cache_value` and `locked?` survive a merge |
+| `has_many :named_categories, through: :categorizations` over `belongs_to :named_category, primary_key: :name`; `has_many :x, -> { where(col: [..]) }` over a `default_scope { where(col: v) }` | a through writer stores and finds the join row by the source hop's referenced column; `HopScope::merge_over` lets a relation scope replace the default scope's condition on the same column (D179) | shipped | Rails `scope.merge!`: same-column terms of the older scope are replaced, as `Query::rewhere` does |
 | `merge` of a query that may be absent | `q.merge_none(&other)` | shipped | the other query's conditions only (D118) |
 | `reload` / `refresh`, `fresh` | `post.reload(&db)` | shipped | returns a new value |
 | `with` (CTE), `with_recursive` | `#[cte]`, `X::from`, `X::recursive`; `rel.ancestors`, `rel.descendants` | shipped |  |
