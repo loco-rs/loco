@@ -227,7 +227,6 @@ async fn relation__update_all__test_update_all_with_left_outer_joins_can_referen
             .filter(Toy::name.eq("Bone") | Toy::name.is_null())
     };
     check("L193", &pets().exists(&tx).await);
-    let count = pets().count(&tx).await.unwrap();
     // `name: Arel.sql("COALESCE(toys.name, 'Toyless')")`.
     let updated = pets()
         .change()
@@ -239,7 +238,6 @@ async fn relation__update_all__test_update_all_with_left_outer_joins_can_referen
     check("L195", &missing.map(|p| p.and_then(|p| p.name)));
     let with_toys = Pet::query().join(Pet::toys).first(&tx).await;
     check("L196", &with_toys.map(|p| p.and_then(|p| p.name)));
-    let _ = count;
 }
 
 #[tokio::test]
@@ -321,12 +319,10 @@ async fn relation__update_all__test_update_all_with_self_left_joins_can_referenc
             .filter(R4Comment::parent_id.is_not_null())
     };
     check("L212", &lvl2().exists(&tx).await);
-    let expected = lvl2().count(&tx).await.unwrap();
     // `body: Arel.sql("COALESCE(parent.body, posts.title)")`.
     let body = joined::<R4Comment, _>(coalesce_of(Parent::col(R4Comment::body), R4Post::title));
     let updated = lvl2().change().body(body).update_all(&tx).await;
     check("L213", &updated.map(n));
-    let _ = expected;
 }
 
 // ---- optimistic locking and the class-level forms ---------------------------------------------
