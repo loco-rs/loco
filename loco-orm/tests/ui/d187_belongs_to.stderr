@@ -1,8 +1,8 @@
-error[E0277]: the trait bound `i64: loco_orm::load::KeyField<(i64, i64)>` is not satisfied
+error[E0277]: the trait bound `i64: loco_orm::load::KeyField<CompositeKey<(i64, i64)>>` is not satisfied
   --> tests/ui/d187_belongs_to.rs:10:1
    |
 10 | #[model]
-   | ^^^^^^^^ the trait `loco_orm::load::KeyField<(i64, i64)>` is not implemented for `i64`
+   | ^^^^^^^^ the trait `loco_orm::load::KeyField<CompositeKey<(i64, i64)>>` is not implemented for `i64`
    |
 help: the trait `loco_orm::load::KeyField<K>` is implemented for `Option<K>`
   --> src/load.rs

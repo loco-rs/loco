@@ -1,22 +1,18 @@
-error[E0277]: the trait bound `(i64, i64): From<({integer},)>` is not satisfied
+error[E0277]: the trait bound `CompositeKey<(i64, i64)>: From<({integer},)>` is not satisfied
   --> tests/ui/d187_wrong_arity.rs:12:24
    |
 12 |     let _ = Book::find((1,), db).await?;
-   |             ---------- ^^^^ the trait `From<({integer},)>` is not implemented for `(i64, i64)`
+   |             ---------- ^^^^ the trait `From<({integer},)>` is not implemented for `CompositeKey<(i64, i64)>`
    |             |
    |             required by a bound introduced by this call
    |
-   = help: the following other types implement trait `From<T>`:
-             `(T, T)` implements `From<[T; 2]>`
-             `(T, T, T)` implements `From<[T; 3]>`
-             `(T, T, T, T)` implements `From<[T; 4]>`
-             `(T, T, T, T, T)` implements `From<[T; 5]>`
-             `(T, T, T, T, T, T)` implements `From<[T; 6]>`
-             `(T, T, T, T, T, T, T)` implements `From<[T; 7]>`
-             `(T, T, T, T, T, T, T, T)` implements `From<[T; 8]>`
-             `(T, T, T, T, T, T, T, T, T)` implements `From<[T; 9]>`
-           and $N others
-   = note: required for `({integer},)` to implement `Into<(i64, i64)>`
+help: the trait `From<({integer},)>` is not implemented for `CompositeKey<(i64, i64)>`
+      but trait `From<(i64, i64)>` is implemented for it
+  --> src/types.rs
+   |
+   | impl<T> From<T> for CompositeKey<T> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: required for `({integer},)` to implement `Into<CompositeKey<(i64, i64)>>`
 note: required by a bound in `loco_orm::Keyed::find`
   --> src/model.rs
    |
@@ -25,23 +21,19 @@ note: required by a bound in `loco_orm::Keyed::find`
    |         key: impl Into<Self::Key> + Send,
    |                   ^^^^^^^^^^^^^^^ required by this bound in `Keyed::find`
 
-error[E0277]: the trait bound `(i64, i64): From<({integer},)>` is not satisfied
+error[E0277]: the trait bound `CompositeKey<(i64, i64)>: From<({integer},)>` is not satisfied
   --> tests/ui/d187_wrong_arity.rs:12:13
    |
 12 |     let _ = Book::find((1,), db).await?;
-   |             ^^^^^^^^^^^^^^^^^^^^ the trait `From<({integer},)>` is not implemented for `(i64, i64)`
+   |             ^^^^^^^^^^^^^^^^^^^^ the trait `From<({integer},)>` is not implemented for `CompositeKey<(i64, i64)>`
    |
-   = help: the following other types implement trait `From<T>`:
-             `(T, T)` implements `From<[T; 2]>`
-             `(T, T, T)` implements `From<[T; 3]>`
-             `(T, T, T, T)` implements `From<[T; 4]>`
-             `(T, T, T, T, T)` implements `From<[T; 5]>`
-             `(T, T, T, T, T, T)` implements `From<[T; 6]>`
-             `(T, T, T, T, T, T, T)` implements `From<[T; 7]>`
-             `(T, T, T, T, T, T, T, T)` implements `From<[T; 8]>`
-             `(T, T, T, T, T, T, T, T, T)` implements `From<[T; 9]>`
-           and $N others
-   = note: required for `({integer},)` to implement `Into<(i64, i64)>`
+help: the trait `From<({integer},)>` is not implemented for `CompositeKey<(i64, i64)>`
+      but trait `From<(i64, i64)>` is implemented for it
+  --> src/types.rs
+   |
+   | impl<T> From<T> for CompositeKey<T> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: required for `({integer},)` to implement `Into<CompositeKey<(i64, i64)>>`
 note: required by a bound in `loco_orm::Keyed::find`
   --> src/model.rs
    |
@@ -50,23 +42,19 @@ note: required by a bound in `loco_orm::Keyed::find`
    |         key: impl Into<Self::Key> + Send,
    |                   ^^^^^^^^^^^^^^^ required by this bound in `Keyed::find`
 
-error[E0277]: the trait bound `(i64, i64): From<({integer},)>` is not satisfied
+error[E0277]: the trait bound `CompositeKey<(i64, i64)>: From<({integer},)>` is not satisfied
   --> tests/ui/d187_wrong_arity.rs:12:34
    |
 12 |     let _ = Book::find((1,), db).await?;
-   |                                  ^^^^^ the trait `From<({integer},)>` is not implemented for `(i64, i64)`
+   |                                  ^^^^^ the trait `From<({integer},)>` is not implemented for `CompositeKey<(i64, i64)>`
    |
-   = help: the following other types implement trait `From<T>`:
-             `(T, T)` implements `From<[T; 2]>`
-             `(T, T, T)` implements `From<[T; 3]>`
-             `(T, T, T, T)` implements `From<[T; 4]>`
-             `(T, T, T, T, T)` implements `From<[T; 5]>`
-             `(T, T, T, T, T, T)` implements `From<[T; 6]>`
-             `(T, T, T, T, T, T, T)` implements `From<[T; 7]>`
-             `(T, T, T, T, T, T, T, T)` implements `From<[T; 8]>`
-             `(T, T, T, T, T, T, T, T, T)` implements `From<[T; 9]>`
-           and $N others
-   = note: required for `({integer},)` to implement `Into<(i64, i64)>`
+help: the trait `From<({integer},)>` is not implemented for `CompositeKey<(i64, i64)>`
+      but trait `From<(i64, i64)>` is implemented for it
+  --> src/types.rs
+   |
+   | impl<T> From<T> for CompositeKey<T> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: required for `({integer},)` to implement `Into<CompositeKey<(i64, i64)>>`
 note: required by a bound in `loco_orm::Keyed::find`
   --> src/model.rs
    |
