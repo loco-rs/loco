@@ -75,34 +75,6 @@ async fn relation__update_all__test_update_all_with_self_left_joins_can_referenc
 }
 
 #[tokio::test]
-async fn relation__update_all__test_touch_all_updates_records_timestamps() {
-    if known_gap(OracleDialect::Sqlite, "touch-all-columns") || known_gap(OracleDialect::Postgres, "touch-all-columns") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn relation__update_all__test_touch_all_with_custom_timestamp() {
-    if known_gap(OracleDialect::Sqlite, "touch-all-columns") || known_gap(OracleDialect::Postgres, "touch-all-columns") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn relation__update_all__test_touch_all_with_aliased_for_update_timestamp() {
-    if known_gap(OracleDialect::Sqlite, "touch-all-columns") || known_gap(OracleDialect::Postgres, "touch-all-columns") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn relation__update_all__test_touch_all_with_given_time() {
-    if known_gap(OracleDialect::Sqlite, "touch-all-columns") || known_gap(OracleDialect::Postgres, "touch-all-columns") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn relation__update_all__test_update_on_relation() {
     if known_gap(OracleDialect::Sqlite, "relation-update-callbacks") || known_gap(OracleDialect::Postgres, "relation-update-callbacks") {
         return;

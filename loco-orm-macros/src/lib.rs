@@ -4069,6 +4069,33 @@ impl<'a> Generator<'a> {
                     {
                         self.0.update_all(db).await
                     }
+
+                    /// `touch_all`: the managed `updated_at` columns to `time` or the clock,
+                    /// in one `UPDATE … WHERE`.
+                    pub async fn touch_all<E>(
+                        self,
+                        time: ::core::option::Option<#p::Timestamp>,
+                        db: &E,
+                    ) -> #p::Result<u64>
+                    where
+                        E: #p::Executor + #p::Suits<<#model as #p::Model>::Write>,
+                    {
+                        self.0.touch_all(time, db).await
+                    }
+
+                    /// `touch_all(:created_at, time:)`: the named timestamp columns too.
+                    pub async fn touch_all_columns<E, C>(
+                        self,
+                        columns: C,
+                        time: ::core::option::Option<#p::Timestamp>,
+                        db: &E,
+                    ) -> #p::Result<u64>
+                    where
+                        E: #p::Executor + #p::Suits<<#model as #p::Model>::Write>,
+                        C: #p::StampColumns<#model>,
+                    {
+                        self.0.touch_all_columns(columns, time, db).await
+                    }
                 }
             }
         });

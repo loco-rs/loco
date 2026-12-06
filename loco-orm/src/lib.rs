@@ -148,6 +148,8 @@ pub mod __private {
         Reached, Relation, SameSet, Seeded, SingleCard, There, With,
     };
     pub use crate::model::StiWithin;
+    pub use crate::write::StampColumns;
+    pub use crate::types::Timestamp;
     pub use crate::model::{
         Callbacks, Column, ColumnInfo, Draft, FoundRow, Keyed, Model, Morph, MorphTo, Op, Writable,
     };

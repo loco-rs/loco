@@ -1589,7 +1589,7 @@ impl<M: Writable> Changes<M, ManyRows> {
     where
         E: Executor + Suits<M::Write>,
     {
-        self.update_all_at(None, false, db).await
+        self.update_all_at(None, false, &[], db).await
     }
 
     /// `touch_all` (Rails `Relation#touch_all`): set the timestamp columns of every matching
@@ -1599,10 +1599,31 @@ impl<M: Writable> Changes<M, ManyRows> {
     where
         E: Executor + Suits<M::Write>,
     {
-        self.update_all_at(time, true, db).await
+        self.update_all_at(time, true, &[], db).await
     }
 
-    async fn update_all_at<E>(self, time: Option<Timestamp>, touch_only: bool, db: &E) -> Result<u64>
+    /// `touch_all(:created_at, time:)`: the named timestamp columns and the managed
+    /// `updated_at` columns are set to `time` or the clock in one `UPDATE … WHERE`.
+    pub async fn touch_all_columns<E, C>(
+        self,
+        columns: C,
+        time: Option<Timestamp>,
+        db: &E,
+    ) -> Result<u64>
+    where
+        E: Executor + Suits<M::Write>,
+        C: StampColumns<M>,
+    {
+        self.update_all_at(time, true, &columns.__names(), db).await
+    }
+
+    async fn update_all_at<E>(
+        self,
+        time: Option<Timestamp>,
+        touch_only: bool,
+        extra: &[&'static str],
+        db: &E,
+    ) -> Result<u64>
     where
         E: Executor + Suits<M::Write>,
     {
@@ -1627,6 +1648,12 @@ impl<M: Writable> Changes<M, ManyRows> {
         }
         if never {
             return Ok(0);
+        }
+        let moment = time.unwrap_or_else(|| db.now());
+        for column in extra.iter().copied() {
+            if !sets.iter().any(|(name, _)| *name == column) {
+                sets.push((column, Node::Bind(stamp_bind::<M>(column, moment))));
+            }
         }
         if !no_touch {
             for updated_at in M::UPDATED_AT.iter().copied() {

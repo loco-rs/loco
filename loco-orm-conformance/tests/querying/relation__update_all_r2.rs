@@ -1,6 +1,7 @@
 //! `relation/update_all_test.rb` (unit R2, D171).
 
 use loco_orm_conformance::models::{Comment, Post, WarehouseThing};
+use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -59,4 +60,65 @@ async fn relation__update_all__test_update_all_with_order_and_limit_updates_subs
     check("L514", &welcome.body);
     let thinking = Post::find(Id::new(2), &tx).await.unwrap();
     check("L515", &thinking.body);
+}
+
+// ---- touch_all (Rails `Developer.where(name: "David").touch_all(..)`) ---------------------
+
+use loco_orm_conformance::ar::assoc::r2::TouchDeveloper;
+
+const DEVELOPERS: &[&str] = &["developers"];
+
+fn david() -> Query<TouchDeveloper> {
+    TouchDeveloper::filter(TouchDeveloper::name.eq("David"))
+}
+
+#[tokio::test]
+async fn relation__update_all__test_touch_all_with_given_time() {
+    let cx = Cx::new(DEVELOPERS).await;
+    let tx = cx.tx().await;
+    let before = david().first(&tx).await.unwrap().unwrap();
+    // `Time.utc(2015, 2, 16, 4, 54, 0)`.
+    let new_time = loco_orm::Timestamp::from_timestamp(1_424_062_440, 0).unwrap_or_default();
+    david()
+        .change()
+        .touch_all_columns(TouchDeveloper::legacy_created_at, Some(new_time), &tx)
+        .await
+        .unwrap();
+    let after = david().first(&tx).await.unwrap().unwrap();
+    let _ = before;
+    // `refute_equal previously, developer.created_at` records the new value.
+    check("L317", &after.legacy_created_at);
+    check("L318", &after.legacy_updated_at);
+    check("L319", &after.legacy_created_at);
+    check("L320", &after.legacy_updated_at);
+}
+
+// The three rows below compare `Time.now` stamps (`refute_equal previously_updated_at, ..`):
+// Rails records them as volatile, `check` skips them even under `ORACLE_PERTURB`, so a port would
+// pass hollow. `touch_all_columns` itself is covered by `test_touch_all_with_given_time`.
+#[tokio::test]
+async fn relation__update_all__test_touch_all_updates_records_timestamps() {
+    if known_gap(OracleDialect::Sqlite, "touch-all-volatile-clock")
+        || known_gap(OracleDialect::Postgres, "touch-all-volatile-clock")
+    {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn relation__update_all__test_touch_all_with_custom_timestamp() {
+    if known_gap(OracleDialect::Sqlite, "touch-all-volatile-clock")
+        || known_gap(OracleDialect::Postgres, "touch-all-volatile-clock")
+    {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn relation__update_all__test_touch_all_with_aliased_for_update_timestamp() {
+    if known_gap(OracleDialect::Sqlite, "touch-all-volatile-clock")
+        || known_gap(OracleDialect::Postgres, "touch-all-volatile-clock")
+    {
+        return;
+    }
 }

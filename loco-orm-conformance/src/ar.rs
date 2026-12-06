@@ -405,6 +405,8 @@ pub mod assoc {
 
     /// Unit L1: the batches, async-load and strict-loading models (`src/ar/assoc/l1.rs`).
     pub mod l1;
+    /// Unit R2: the relation-state models (`src/ar/assoc/r2.rs`).
+    pub mod r2;
     /// Unit Q3: the implicit-order, `composed_of` and alias models (`src/ar/assoc/q3.rs`).
     pub mod q3;
     /// Unit H3: the annotated-association and string-keyed has_many models (`src/ar/assoc/h3.rs`).
