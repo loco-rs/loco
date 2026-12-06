@@ -507,7 +507,6 @@ impl Suits<MultiStatement> for Db {}
 /// So does a query cache over a pool.
 impl Suits<MultiStatement> for Cached<'_, Db> {}
 
-
 /// `%40` is `@`: a database name in a URL path.
 fn percent_decode(text: &str) -> String {
     let bytes = text.as_bytes();

@@ -2,16 +2,25 @@
 //! Not public API; the guide's doctests import it as `loco_orm::guide::bookstore::*`.
 #![allow(missing_docs)]
 
-use crate::prelude::*;
 use crate::expr::*;
+use crate::prelude::*;
 use crate::query::{exists, not_exists, select};
 
 #[db_enum(text)]
-pub enum OrderStatus { BeingPackaged, Shipped, Complete, Cancelled }
+pub enum OrderStatus {
+    BeingPackaged,
+    Shipped,
+    Complete,
+    Cancelled,
+}
 
 // `#[db_enum(int)]` is planned (deferred: db-enum-int); the guide's text form stands in.
 #[db_enum(text)]
-pub enum ReviewState { NotReviewed, Published, Hidden }
+pub enum ReviewState {
+    NotReviewed,
+    Published,
+    Hidden,
+}
 
 #[model]
 #[has_one(account: Account)]

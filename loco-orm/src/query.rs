@@ -1611,7 +1611,9 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
     /// Rails `create_or_find_by`: insert first, and when the row exists (a unique index or
     /// a `unique` validation says so) read the row matching `condition`. Race-safe where
     /// [`Query::find_or_create_by`] is not. The insert runs in a savepoint when the
-    /// executor is a transaction, so the failed insert leaves it usable.
+    /// executor is a transaction, so the failed insert leaves it usable. The read back is
+    /// `rewhere(condition)` and `take` (no implicit order); it takes no row lock, where Rails'
+    /// `take!` locks the row inside a transaction. A missing row is `Error::NotFound`.
     pub async fn create_or_find_by<E, N, C, I>(
         self,
         condition: C,
@@ -1650,9 +1652,11 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
         match outcome {
             Ok(made) => Ok((made, true)),
             Err(error) if error.is_unique_violation() || taken(&error) => {
-                match reread.first(db).await? {
+                // `take!`: no implicit order, and no row lock is taken (Rails locks the row when
+                // a transaction is open).
+                match reread.take(db).await? {
                     Some(found) => Ok((found, false)),
-                    None => Err(error),
+                    None => Err(Error::NotFound { model: M::NAME }),
                 }
             }
             Err(error) => Err(error),

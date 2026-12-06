@@ -19,8 +19,8 @@ use loco_orm::migrate::{
     Change, DumpOptions, MigrationState, Migrations, Migrator, OnDelete, Schema,
 };
 use loco_orm::prelude::*;
-use loco_orm::Dialect;
 use loco_orm::raw;
+use loco_orm::Dialect;
 
 struct Shop;
 

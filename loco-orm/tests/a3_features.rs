@@ -13,9 +13,9 @@
 )]
 
 use loco_orm::prelude::*;
+use loco_orm::raw;
 use loco_orm::sql::*;
 use loco_orm::Dialect;
-use loco_orm::raw;
 
 #[model(table = "a3_items")]
 pub struct Item {

@@ -14,9 +14,9 @@
 
 use loco_orm::alias;
 use loco_orm::prelude::*;
+use loco_orm::raw;
 use loco_orm::sql::*;
 use loco_orm::Dialect;
-use loco_orm::raw;
 
 #[model(table = "a1_authors")]
 #[has_many(posts: Post, dependent = delete)]
@@ -145,8 +145,8 @@ fn ddl(dialect: Dialect) -> Vec<String> {
 /// docs/guide/querying.md §40, with its hidden models.
 mod guide40 {
     use loco_orm::prelude::*;
-    use loco_orm::sql::*;
     use loco_orm::raw;
+    use loco_orm::sql::*;
 
     #[model(table = "g40_shops")]
     #[has_many(items: Item, dependent = delete_all)]
@@ -247,13 +247,17 @@ where
     );
 }
 
-
 #[test]
 fn snapshots() {
     let cases: Vec<(&str, Box<dyn Fn(Dialect) -> Result<String>>, &str, &str)> = vec![
         (
             "through join",
-            Box::new(|d| Author::query().join(Author::comments).select(Author::name).to_sql(d)),
+            Box::new(|d| {
+                Author::query()
+                    .join(Author::comments)
+                    .select(Author::name)
+                    .to_sql(d)
+            }),
             r#"SELECT "a1_authors"."name" FROM "a1_authors" INNER JOIN "a1_posts" ON "a1_posts"."author_id" = "a1_authors"."id" INNER JOIN "a1_comments" ON "a1_comments"."commentable_type" = ? AND "a1_comments"."commentable_id" = "a1_posts"."id""#,
             r#"SELECT "a1_authors"."name" FROM "a1_authors" INNER JOIN "a1_posts" ON "a1_posts"."author_id" = "a1_authors"."id" INNER JOIN "a1_comments" ON "a1_comments"."commentable_type" = $1 AND "a1_comments"."commentable_id" = "a1_posts"."id""#,
         ),
@@ -271,7 +275,12 @@ fn snapshots() {
         ),
         (
             "has_one through left join",
-            Box::new(|d| Author::query().left_join(Author::badge).select(Author::name).to_sql(d)),
+            Box::new(|d| {
+                Author::query()
+                    .left_join(Author::badge)
+                    .select(Author::name)
+                    .to_sql(d)
+            }),
             r#"SELECT "a1_authors"."name" FROM "a1_authors" LEFT JOIN "a1_profiles" ON "a1_profiles"."author_id" = "a1_authors"."id" LEFT JOIN "a1_badges" ON "a1_badges"."profile_id" = "a1_profiles"."id""#,
             r#"SELECT "a1_authors"."name" FROM "a1_authors" LEFT JOIN "a1_profiles" ON "a1_profiles"."author_id" = "a1_authors"."id" LEFT JOIN "a1_badges" ON "a1_badges"."profile_id" = "a1_profiles"."id""#,
         ),
@@ -288,7 +297,12 @@ fn snapshots() {
         ),
         (
             "as join",
-            Box::new(|d| Photo::query().join(Photo::comments).select(Photo::url).to_sql(d)),
+            Box::new(|d| {
+                Photo::query()
+                    .join(Photo::comments)
+                    .select(Photo::url)
+                    .to_sql(d)
+            }),
             r#"SELECT "a1_photos"."url" FROM "a1_photos" INNER JOIN "a1_comments" ON "a1_comments"."commentable_type" = ? AND "a1_comments"."commentable_id" = "a1_photos"."id""#,
             r#"SELECT "a1_photos"."url" FROM "a1_photos" INNER JOIN "a1_comments" ON "a1_comments"."commentable_type" = $1 AND "a1_comments"."commentable_id" = "a1_photos"."id""#,
         ),
@@ -375,7 +389,11 @@ async fn seed(db: &Db, dialect: Dialect) -> Result<Seed> {
     let rust = Tag::new().name("rust").create(db).await?;
     let orm = Tag::new().name("orm").create(db).await?;
     for (post, tag) in [(&p1, &rust), (&p1, &orm), (&p2, &rust), (&p3, &orm)] {
-        Tagging::new().post_id(post.id).tag_id(tag.id).create(db).await?;
+        Tagging::new()
+            .post_id(post.id)
+            .tag_id(tag.id)
+            .create(db)
+            .await?;
     }
     let photo = Photo::new().url("/1.jpg").create(db).await?;
     for (author, body, on) in [
@@ -396,7 +414,11 @@ async fn seed(db: &Db, dialect: Dialect) -> Result<Seed> {
         .bio("hi")
         .create(db)
         .await?;
-    Badge::new().profile_id(profile.id).label("gold").create(db).await?;
+    Badge::new()
+        .profile_id(profile.id)
+        .label("gold")
+        .create(db)
+        .await?;
     // The counter cache followed the three inserts.
     let ann = Author::find(ann.id, db).await?;
     Ok(Seed {
@@ -433,7 +455,12 @@ async fn through_reads(db: &Db, s: &Seed) -> Result<()> {
     // `source_type`: what a polymorphic source reaches, per target model.
     let photos = s.ann.related(Author::commented_photos).all(db).await?;
     assert_eq!(names(&photos, |p| &p.url), ["/1.jpg"]);
-    assert!(s.bob.related(Author::commented_photos).all(db).await?.is_empty());
+    assert!(s
+        .bob
+        .related(Author::commented_photos)
+        .all(db)
+        .await?
+        .is_empty());
     let posts = s.bob.related(Author::commented_posts).all(db).await?;
     assert_eq!(names(&posts, |p| &p.title), ["P1", "P2"]);
     let posts = s.ann.related(Author::commented_posts).all(db).await?;
@@ -456,7 +483,9 @@ async fn through_scopes(db: &Db) -> Result<()> {
     let by = |cond| Author::query().filter(cond).order_by(Author::id);
     let who = |authors: Vec<Author>| authors.into_iter().map(|a| a.name).collect::<Vec<_>>();
     assert_eq!(
-        who(by(Author::comments.any(Comment::body.eq("c3"))).all(db).await?),
+        who(by(Author::comments.any(Comment::body.eq("c3")))
+            .all(db)
+            .await?),
         ["ann"]
     );
     assert_eq!(who(by(Author::comments.missing()).all(db).await?), ["bob"]);
@@ -548,7 +577,10 @@ async fn through_preload(db: &Db, s: &Seed) -> Result<()> {
         .order_by(Author::id)
         .all(db)
         .await?;
-    assert_eq!(names(authors[0].comments(), |c| &c.body), ["c1", "c2", "c3"]);
+    assert_eq!(
+        names(authors[0].comments(), |c| &c.body),
+        ["c1", "c2", "c3"]
+    );
     assert!(authors[1].comments().is_empty());
     assert_eq!(authors[0].tags().len(), 4);
     assert_eq!(authors[0].badge().map(|b| b.label.as_str()), Some("gold"));
@@ -562,7 +594,11 @@ async fn through_preload(db: &Db, s: &Seed) -> Result<()> {
         .all(db)
         .await?;
     assert_eq!(
-        posts[0].tags().iter().map(|t| t.name.as_str()).collect::<Vec<_>>(),
+        posts[0]
+            .tags()
+            .iter()
+            .map(|t| t.name.as_str())
+            .collect::<Vec<_>>(),
         ["orm", "rust"]
     );
     assert_eq!(posts[0].comments().len(), 2);
@@ -655,17 +691,20 @@ async fn counters_and_dependents(db: &Db, s: &Seed) -> Result<()> {
 
     // delete: each comment is destroyed on its own.
     s.photo.clone().delete(db).await?;
-    assert_eq!(
-        names(&Comment::query().all(db).await?, |c| &c.body),
-        ["c3"]
-    );
+    assert_eq!(names(&Comment::query().all(db).await?, |c| &c.body), ["c3"]);
 
     // delete cascades through delete, which runs the post's own dependents; nullify clears
     // the profile's key without deleting it.
     Author::find(s.ann.id, db).await?.delete(db).await?;
-    assert_eq!(Post::filter(Post::author_id.eq(s.ann.id)).count(db).await?, 0);
+    assert_eq!(
+        Post::filter(Post::author_id.eq(s.ann.id)).count(db).await?,
+        0
+    );
     assert_eq!(Comment::query().count(db).await?, 0);
-    let profile = Profile::query().first(db).await?.expect("the profile stays");
+    let profile = Profile::query()
+        .first(db)
+        .await?
+        .expect("the profile stays");
     assert_eq!(profile.author_id, None);
     // The posts' taggings went with them, so nothing restricts the tag any more.
     let tag = Tag::query().first(db).await?.expect("a tag");
@@ -675,8 +714,16 @@ async fn counters_and_dependents(db: &Db, s: &Seed) -> Result<()> {
 
 async fn aliases(db: &Db) -> Result<()> {
     let ceo = Employee::new().name("ceo").create(db).await?;
-    let lead = Employee::new().name("lead").manager_id(Some(ceo.id)).create(db).await?;
-    Employee::new().name("dev").manager_id(Some(lead.id)).create(db).await?;
+    let lead = Employee::new()
+        .name("lead")
+        .manager_id(Some(ceo.id))
+        .create(db)
+        .await?;
+    Employee::new()
+        .name("dev")
+        .manager_id(Some(lead.id))
+        .create(db)
+        .await?;
 
     let rows: Vec<(String, String)> = Employee::query()
         .join_alias::<Manager, _, _>(Employee::manager)
@@ -686,7 +733,10 @@ async fn aliases(db: &Db) -> Result<()> {
         .await?;
     assert_eq!(
         rows,
-        [("lead".to_owned(), "ceo".to_owned()), ("dev".to_owned(), "lead".to_owned())]
+        [
+            ("lead".to_owned(), "ceo".to_owned()),
+            ("dev".to_owned(), "lead".to_owned())
+        ]
     );
     // The aliased side filters like any column.
     let under_ceo: Vec<String> = Employee::query()
@@ -756,7 +806,9 @@ async fn postgres() -> Result<()> {
     let db = Db::connect(&url).await?;
     every_check(&db, Dialect::Postgres).await?;
     for table in TABLES {
-        raw::execute(&format!("DROP TABLE {table}")).run(&db).await?;
+        raw::execute(&format!("DROP TABLE {table}"))
+            .run(&db)
+            .await?;
     }
     Ok(())
 }

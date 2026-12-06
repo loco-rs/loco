@@ -14,9 +14,9 @@
 )]
 
 use loco_orm::prelude::*;
-use loco_orm::Dialect;
 use loco_orm::raw;
 use loco_orm::Clause;
+use loco_orm::Dialect;
 
 /// A shelf of notes; a note belongs to a shelf.
 #[model(table = "d1_shelves")]
@@ -155,7 +155,13 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .update_all(db)
         .await?;
     assert_eq!(changed, 2);
-    assert_eq!(Note::unscoped().filter(Note::title.eq("Old")).count(db).await?, 1);
+    assert_eq!(
+        Note::unscoped()
+            .filter(Note::title.eq("Old"))
+            .count(db)
+            .await?,
+        1
+    );
     assert_eq!(Note::query().delete_all(db).await?, 2);
     assert_eq!(Note::unscoped().count(db).await?, 1);
     Ok(())

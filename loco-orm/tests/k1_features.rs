@@ -6,11 +6,16 @@
 //! when `ORM_PG_URL` is set. `docs/guide/querying.md` §57 is `guide_scopes`.
 
 // Tests fail by panicking.
-#![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used, clippy::too_many_lines)]
+#![allow(
+    clippy::panic,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::too_many_lines
+)]
 
 use loco_orm::prelude::*;
-use loco_orm::Dialect;
 use loco_orm::raw;
+use loco_orm::Dialect;
 
 #[model(table = "k1_shops")]
 #[has_many(items: Item, foreign_key = shop_id)]
@@ -47,7 +52,10 @@ const POSTGRES_DDL: [&str; 4] = [
 ];
 
 fn shop(id: i64) -> Shop {
-    Shop { id: Id::new(id), name: "North".to_owned() }
+    Shop {
+        id: Id::new(id),
+        name: "North".to_owned(),
+    }
 }
 
 #[track_caller]
@@ -56,7 +64,10 @@ fn snap(name: &str, build: impl Fn(Dialect) -> Result<String>, sqlite: &str, pos
         Ok(text) => text,
         Err(other) => format!("error: {other}"),
     });
-    assert!(s == sqlite && p == postgres, "{name}\n  sqlite:   {s}\n  postgres: {p}");
+    assert!(
+        s == sqlite && p == postgres,
+        "{name}\n  sqlite:   {s}\n  postgres: {p}"
+    );
 }
 
 #[test]
@@ -96,10 +107,22 @@ fn join_scope_sql() {
 fn owner_only_relations_refuse_join_and_exists() {
     for d in [Dialect::Sqlite, Dialect::Postgres] {
         for text in [
-            Shop::query().join(Shop::north_items).select(Shop::id).to_sql(d),
-            Shop::query().join(Shop::top_item).select(Shop::id).to_sql(d),
-            Shop::query().join(Shop::own_items).select(Shop::id).to_sql(d),
-            Shop::query().filter(Shop::own_items.exists()).select(Shop::id).to_sql(d),
+            Shop::query()
+                .join(Shop::north_items)
+                .select(Shop::id)
+                .to_sql(d),
+            Shop::query()
+                .join(Shop::top_item)
+                .select(Shop::id)
+                .to_sql(d),
+            Shop::query()
+                .join(Shop::own_items)
+                .select(Shop::id)
+                .to_sql(d),
+            Shop::query()
+                .filter(Shop::own_items.exists())
+                .select(Shop::id)
+                .to_sql(d),
         ] {
             assert!(text.is_err(), "{text:?}");
         }
@@ -112,7 +135,12 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
     }
     let north = Shop::new().name("North").create(db).await?;
     let south = Shop::new().name("South").create(db).await?;
-    for (shop, name) in [(north.id, "North Tea"), (north.id, "Coffee"), (north.id, "Biscuit"), (south.id, "South Mug")] {
+    for (shop, name) in [
+        (north.id, "North Tea"),
+        (north.id, "Coffee"),
+        (north.id, "Biscuit"),
+        (south.id, "South Mug"),
+    ] {
         Item::new().shop_id(shop).name(name).create(db).await?;
     }
     Ok(())
@@ -122,17 +150,30 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
 async fn guide_scopes(db: &Db) -> Result<()> {
     let north = Shop::query().order_by(Shop::id).first(db).await?.unwrap();
     let top = north.related(Shop::top_item).all(db).await?;
-    assert_eq!(top.iter().map(|i| i.name.as_str()).collect::<Vec<_>>(), ["Biscuit"]);
+    assert_eq!(
+        top.iter().map(|i| i.name.as_str()).collect::<Vec<_>>(),
+        ["Biscuit"]
+    );
     assert_eq!(north.related(Shop::top_item).count(db).await?, 1);
     let second = north.related(Shop::second_item).all(db).await?;
-    assert_eq!(second.iter().map(|i| i.name.as_str()).collect::<Vec<_>>(), ["Coffee"]);
+    assert_eq!(
+        second.iter().map(|i| i.name.as_str()).collect::<Vec<_>>(),
+        ["Coffee"]
+    );
     // The limit is the relation's; the call site may replace it, as `limit(nil)`.
     assert_eq!(north.related(Shop::items).count(db).await?, 3);
     let own = north.related(Shop::own_items).all(db).await?;
-    assert_eq!(own.iter().map(|i| i.name.as_str()).collect::<Vec<_>>(), ["North Tea"]);
+    assert_eq!(
+        own.iter().map(|i| i.name.as_str()).collect::<Vec<_>>(),
+        ["North Tea"]
+    );
     // A scope that joins (Rails `-> { joins(:shop).where(..) }`) is read the same way.
     assert_eq!(north.related(Shop::north_items).count(db).await?, 3);
-    let south = Shop::query().filter(Shop::name.eq("South")).first(db).await?.unwrap();
+    let south = Shop::query()
+        .filter(Shop::name.eq("South"))
+        .first(db)
+        .await?
+        .unwrap();
     assert_eq!(south.related(Shop::own_items).count(db).await?, 1);
     assert_eq!(south.related(Shop::north_items).count(db).await?, 0);
     Ok(())

@@ -15,8 +15,8 @@
 )]
 
 use loco_orm::prelude::*;
-use loco_orm::sql::*;
 use loco_orm::raw;
+use loco_orm::sql::*;
 
 #[model]
 #[has_many(posts: Post)]

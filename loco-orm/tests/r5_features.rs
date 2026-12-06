@@ -59,15 +59,30 @@ async fn guide_select_state(db: &Db) -> Result<()> {
     assert!(!names().is_empty(db).await?);
     assert!(names().many(db).await?);
     // A distinct select counts the distinct rows.
-    assert_eq!(Thing::query().distinct().select(Thing::kind).size(db).await?, 2);
+    assert_eq!(
+        Thing::query()
+            .distinct()
+            .select(Thing::kind)
+            .size(db)
+            .await?,
+        2
+    );
     assert!(!Thing::query().limit(1).select(Thing::name).many(db).await?);
-    assert!(Thing::query().limit(0).select(Thing::name).is_empty(db).await?);
+    assert!(
+        Thing::query()
+            .limit(0)
+            .select(Thing::name)
+            .is_empty(db)
+            .await?
+    );
     Ok(())
 }
 
 /// Rails `Thing.from(Thing.all.distinct, Thing.quoted_table_name).select(:name).order(:name)`.
 async fn guide_from_query(db: &Db) -> Result<()> {
-    let direct = Thing::query().select(Thing::name).order_by(Thing::name.asc());
+    let direct = Thing::query()
+        .select(Thing::name)
+        .order_by(Thing::name.asc());
     let derived = Thing::query()
         .from_query(Thing::query().distinct())
         .select(Thing::name)

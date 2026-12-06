@@ -356,8 +356,6 @@ pub mod assoc {
     use loco_orm::prelude::*;
     use loco_orm::Model;
 
-    /// Unit R4: the `where_test` and `update_all_test` models (`src/ar/assoc/r4.rs`).
-    pub mod r4;
     pub mod a3;
     pub mod a5;
     /// Unit F1: the association fixture models (`src/ar/assoc/f1.rs`).
@@ -365,6 +363,8 @@ pub mod assoc {
     pub mod k1;
     pub mod n1;
     pub mod n2;
+    /// Unit R4: the `where_test` and `update_all_test` models (`src/ar/assoc/r4.rs`).
+    pub mod r4;
     pub mod s1;
 
     /// Unit A2: the autosave models (`src/ar/assoc/a2.rs`).

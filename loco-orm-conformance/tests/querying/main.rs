@@ -78,6 +78,7 @@ mod relation__where_clause {}
 /// `relation/with_test.rb`: 17 manifest rows, 11 `port`.
 mod relation__with {}
 mod relation__update_all_r2;
+mod relation__update_all_r4;
 /// `relations_test.rb`: 310 manifest rows, 111 `port`.
 mod relations;
 mod relations_q3;
@@ -85,7 +86,6 @@ mod relations_r2;
 mod relations_r2_create;
 mod relations_r2_find;
 mod relations_r5;
-mod relation__update_all_r4;
 mod relations_y1;
 mod relations_z1;
 /// `result_test.rb`: 15 manifest rows, 0 `port`.

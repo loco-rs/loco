@@ -17,7 +17,7 @@ use std::time::Duration;
 
 use common::{dbs, snapshot, NoTx, UpDown, UpOnly, F};
 use loco_orm::migrate::prelude::*;
-use loco_orm::migrate::{Event, Mark, Migrator, MigrationState};
+use loco_orm::migrate::{Event, Mark, MigrationState, Migrator};
 use loco_orm::{raw, Db, Error};
 
 fn authors(s: &mut Schema) {
@@ -144,7 +144,8 @@ async fn missing_and_late_merged_versions() {
             );
         let m = Migrator::new(&db, fewer);
         let status = m.status().await.unwrap();
-        let found: Vec<(i64, MigrationState)> = status.iter().map(|s| (s.version, s.state)).collect();
+        let found: Vec<(i64, MigrationState)> =
+            status.iter().map(|s| (s.version, s.state)).collect();
         assert_eq!(
             found,
             [

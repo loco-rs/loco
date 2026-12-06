@@ -71,12 +71,21 @@ fn update_of(seen: &[String]) -> String {
 
 /// `pirate.catchphrase_will_change!` and `pirate.clear_catchphrase_change`, then a save.
 async fn guide_dirty(db: &Db, log: &Log, sql_of_update: [&str; 2], dialect: usize) -> Result<()> {
-    let pirate = Pirate::new().catchphrase("arr").ship("Pearl").create(db).await?;
+    let pirate = Pirate::new()
+        .catchphrase("arr")
+        .ship("Pearl")
+        .create(db)
+        .await?;
     // The create shape sets the readonly column.
-    assert!(take(log).iter().any(|s| s.starts_with("INSERT") && s.contains(r#""ship""#)));
+    assert!(take(log)
+        .iter()
+        .any(|s| s.starts_with("INSERT") && s.contains(r#""ship""#)));
 
     // `will_change`: not changed; then changed with the same value on both sides.
-    assert!(!pirate.clone().change().will_save_change_to(Pirate::catchphrase));
+    assert!(!pirate
+        .clone()
+        .change()
+        .will_save_change_to(Pirate::catchphrase));
     let change = pirate.clone().change().will_change(Pirate::catchphrase);
     assert!(change.will_save_change_to(Pirate::catchphrase));
     assert_eq!(
@@ -90,18 +99,34 @@ async fn guide_dirty(db: &Db, log: &Log, sql_of_update: [&str; 2], dialect: usiz
         Some((Some("arr".to_owned()), Some("arr matey!".to_owned())))
     );
     // `restore` drops a forced column too.
-    assert!(!pirate.clone().change().will_change(Pirate::catchphrase).restore(Pirate::catchphrase).is_changed());
+    assert!(!pirate
+        .clone()
+        .change()
+        .will_change(Pirate::catchphrase)
+        .restore(Pirate::catchphrase)
+        .is_changed());
     // Only the forced column is written, with its stored value.
-    let written = pirate.clone().change().will_change(Pirate::catchphrase).update(db).await?;
+    let written = pirate
+        .clone()
+        .change()
+        .will_change(Pirate::catchphrase)
+        .update(db)
+        .await?;
     assert_eq!(written.catchphrase.as_deref(), Some("arr"));
     assert_eq!(update_of(&take(log)), sql_of_update[dialect]);
 
     // `clear_change`: the value is still read, the write is gone.
     let change = pirate.clone().change().catchphrase("Ahoy!");
-    assert_eq!(change.attribute_change(Pirate::catchphrase), Some((Some("arr".to_owned()), Some("Ahoy!".to_owned()))));
+    assert_eq!(
+        change.attribute_change(Pirate::catchphrase),
+        Some((Some("arr".to_owned()), Some("Ahoy!".to_owned())))
+    );
     let change = change.clear_change(Pirate::catchphrase);
     assert_eq!(change.attribute_change(Pirate::catchphrase), None);
-    assert_eq!(change.attribute(Pirate::catchphrase).as_deref(), Some("Ahoy!"));
+    assert_eq!(
+        change.attribute(Pirate::catchphrase).as_deref(),
+        Some("Ahoy!")
+    );
     assert!(change.changes().is_empty() && !change.will_save_change_to(Pirate::catchphrase));
     let stored = change.update(db).await?;
     assert_eq!(stored.catchphrase.as_deref(), Some("arr"));
