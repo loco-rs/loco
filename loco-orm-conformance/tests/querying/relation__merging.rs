@@ -4,9 +4,11 @@
 //! `rewhere`, `and`, `or` are `Query` methods too. Rails reads a relation as a value; here
 //! that is the rows it loads.
 
+use loco_orm_conformance::ar::assoc::r3::RPost;
 use loco_orm_conformance::ar::assoc::{Author, Comment, Developer, Post};
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
+use loco_orm::sql::abs;
 use loco_orm_conformance::ser::Ser;
 
 /// `fixtures :developers, :comments, :authors, :author_addresses, :posts`
@@ -259,30 +261,41 @@ async fn relation__merging__test_relation_merging_with_arel_equalities_keeps_las
 }
 
 #[tokio::test]
-async fn relation__merging__test_relation_merging_with_arel_equalities_keeps_last_equality_with_non_attribute_left_hand()
- {
-    // `Arel::Nodes::NamedFunction.new("abs", [salary])` as the left side: loco-orm has no
-    // typed `abs(..)` expression.
-    if gap("merge-function-expr") {
-        return;
-    }
+async fn relation__merging__test_relation_merging_with_arel_equalities_keeps_last_equality_with_non_attribute_left_hand() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let devs = Developer::filter(abs(Developer::salary).eq(80000))
+        .merge(Developer::filter(abs(Developer::salary).eq(9000)));
+    check("L194", &DevRows(&devs.all(&tx).await.unwrap(), false));
+    let devs = Developer::filter(abs(Developer::salary).eq(80000)).rewhere(abs(Developer::salary).eq(9000));
+    check("L197", &DevRows(&devs.all(&tx).await.unwrap(), false));
 }
 
 #[tokio::test]
 async fn relation__merging__test_relation_merging_with_eager_load() {
-    // `Post.eager_load(:last_comment)`: `last_comment` is a has_one with a scope lambda.
-    if gap("merge-assoc-scope-eager") {
-        return;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `eager_load(:last_comment)` is a typed preload here; the order on `comments.id` Rails adds
+    // to the joined statement is the has_one's own order.
+    for posts in [
+        RPost::query().merge(RPost::query().with(RPost::last_comment)).merge(RPost::query()),
+        RPost::query().with(RPost::last_comment).merge(RPost::query()).merge(RPost::query()),
+    ] {
+        let loaded = posts.all(&tx).await.unwrap();
+        let post = loaded.into_iter().find(|p| p.id.into_inner() == 1).unwrap();
+        check("L207", &post.last_comment());
     }
 }
 
 #[tokio::test]
 async fn relation__merging__test_relation_merging_with_locks() {
-    // `Developer.lock.where(..).merge(Developer.limit(2))`: `for_update` returns a `Locked`
-    // wrapper, which has no `merge`.
-    if gap("merge-locked-wrapper") {
-        return;
-    }
+    // `lock` is `for_update`; the lock survives the merge of a plain query.
+    let _cx = Cx::new(FIXTURES).await;
+    let devs = Developer::filter(Developer::salary.ge(80000))
+        .order_by(Developer::id.desc())
+        .for_update()
+        .merge(Developer::query().limit(2));
+    check("L213", &devs.is_locked());
 }
 
 #[tokio::test]
@@ -348,10 +361,13 @@ async fn relation__merging__test_relation_merging_with_association() {
 
 #[tokio::test]
 async fn relation__merging__test_merge_collapses_wheres_from_the_lhs_only() {
-    // The value is `merged.to_sql`, read by `assert_includes`.
-    if gap("scope-to-sql") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let left = Post::filter(Post::title.eq("omg")).filter(Post::legacy_comments_count.eq(1));
+    let right = Post::filter(Post::title.eq("wtf")).filter(Post::title.eq("bbq"));
+    let sql = Sql::of(&left.merge(right), cx.db().dialect());
+    check_relation_sql("L251", &sql);
+    check_relation_sql("L252", &sql);
+    check_relation_sql("L253", &sql);
 }
 
 #[tokio::test]
@@ -367,10 +383,16 @@ async fn relation__merging__test_merging_reorders_bind_params() {
 
 #[tokio::test]
 async fn relation__merging__test_merging_compares_symbols_and_strings_as_equal() {
-    // `first_or_create` on a has_many with an after_save callback that loads comments.
-    if gap("merge-first-or-create") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = Post::new().title("First Post").body("Blah blah blah.").create(&tx).await.unwrap();
+    let (comment, _) = post
+        .related(Post::comments)
+        .filter(Comment::body.eq("First comment!"))
+        .first_or_create(Comment::new().body("First comment!"), &tx)
+        .await
+        .unwrap();
+    check("L267", &comment.body);
 }
 
 #[tokio::test]
@@ -404,23 +426,43 @@ async fn relation__merging__test_merging_with_order_without_binds() {
 
 #[tokio::test]
 async fn relation__merging__test_merging_annotations_respects_merge_order() {
-    if gap("merge-annotate") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (_, sql) = capture(Post::query().annotate("foo").merge(Post::query().annotate("bar")).first(&tx)).await;
+    check_sql("L292", &sql);
+    let (_, sql) = capture(Post::query().annotate("bar").merge(Post::query().annotate("foo")).first(&tx)).await;
+    check_sql("L295", &sql);
+    let (_, sql) = capture(
+        Post::query()
+            .annotate("foo")
+            .annotate("bar")
+            .merge(Post::query().annotate("baz").annotate("qux"))
+            .first(&tx),
+    )
+    .await;
+    check_sql("L298", &sql);
 }
 
 #[tokio::test]
 async fn relation__merging__test_merging_duplicated_annotations() {
-    if gap("merge-annotate") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let posts = || Post::query().annotate("foo");
+    let (_, sql) = capture(posts().merge(posts()).all(&tx)).await;
+    check_sql("L305", &sql);
+    let (_, sql) = capture(posts().merge(posts()).all(&tx)).await;
+    check_sql("L309", &sql);
+    let (_, sql) = capture(Post::query().annotate("foo").merge(Post::query().annotate("bar")).merge(posts()).all(&tx)).await;
+    check_sql("L312", &sql);
+    let (_, sql) = capture(Post::query().annotate("bar").merge(Post::query().annotate("foo")).merge(posts()).all(&tx)).await;
+    check_sql("L315", &sql);
 }
 
 #[tokio::test]
 async fn relation__merging__test_relation_merging_with_skip_query_cache() {
-    if gap("merge-skip-query-cache") {
-        return;
-    }
+    let _cx = Cx::new(FIXTURES).await;
+    let merged = Post::query().merge(Post::query().skip_query_cache());
+    check("L234", &merged.skips_query_cache());
 }
 
 // ---- MergingDifferentRelationsTest -----------------------------------------------------
@@ -485,8 +527,9 @@ async fn relation__merging__test_relation_merging_using_a_proc_argument() {
 
 #[tokio::test]
 async fn relation__merging__test_merging_where_relation_having_arel_equality_with_null_relation() {
-    // The value is `relation.to_sql`, over an `ABS(..)` expression.
-    if gap("scope-to-sql") {
+    // Rails' `to_sql` of a null relation merged over a condition keeps both: `WHERE (1=0) AND
+    // ABS(..) = 0`. A `none()` query here renders `WHERE FALSE` and drops the other conditions.
+    if gap("none-to-sql") {
         return;
     }
 }
@@ -516,9 +559,10 @@ async fn relation__merging__test_relation_merger_leaves_to_database_to_decide_wh
 
 #[tokio::test]
 async fn relation__merging__test_relation_to_sql() {
-    // `post.comments.to_sql` is read by a regexp.
-    if gap("scope-to-sql") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = Post::query().first(&tx).await.unwrap().unwrap();
+    let sql = Sql::of(&post.related(Post::comments), cx.db().dialect());
+    check_relation_sql("L176", &sql);
 }
 

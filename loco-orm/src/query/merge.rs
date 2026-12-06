@@ -115,6 +115,7 @@ fn merge_ast(ast: &mut SelectAst, other: SelectAst) {
         ast.offset = other.offset;
     }
     ast.distinct |= other.distinct;
+    ast.skip_cache |= other.skip_cache;
     if ast.lock.is_none() {
         ast.lock = other.lock;
     }

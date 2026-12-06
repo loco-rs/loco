@@ -2968,3 +2968,184 @@ dialect = "postgres"
 reason = "star-vs-columns+outer-join-spelling+explicit-as"
 rails = 'SELECT "comments" . * FROM "comments" LEFT OUTER JOIN "comments" "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NULL'
 loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" LEFT JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NULL'
+
+[[equivalent]]
+test = "relation__merging__test_merge_collapses_wheres_from_the_lhs_only"
+key = "L251"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal"
+rails = "SELECT \"posts\" . * FROM \"posts\" WHERE \"posts\" . \"legacy_comments_count\" = 1 AND \"posts\" . \"title\" = 'wtf' AND \"posts\" . \"title\" = 'bbq'"
+loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "posts" . "body" , "posts" . "type" , "posts" . "legacy_comments_count" , "posts" . "taggings_with_delete_all_count" , "posts" . "taggings_with_destroy_count" , "posts" . "tags_count" , "posts" . "indestructible_tags_count" , "posts" . "tags_with_destroy_count" , "posts" . "tags_with_nullify_count" , "posts" . "deleted_at" FROM "posts" WHERE "posts" . "legacy_comments_count" = ? AND "posts" . "title" = ? AND "posts" . "title" = ?'
+
+[[equivalent]]
+test = "relation__merging__test_merging_duplicated_annotations"
+key = "L305"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "posts" . * FROM "posts" / * FOO * /'
+loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "posts" . "body" , "posts" . "type" , "posts" . "legacy_comments_count" , "posts" . "taggings_with_delete_all_count" , "posts" . "taggings_with_destroy_count" , "posts" . "tags_count" , "posts" . "indestructible_tags_count" , "posts" . "tags_with_destroy_count" , "posts" . "tags_with_nullify_count" , "posts" . "deleted_at" FROM "posts" / * FOO * /'
+
+[[equivalent]]
+test = "relation__merging__test_relation_to_sql"
+key = "L176"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "comments" . * FROM "comments" WHERE "comments" . "post_id" = 1'
+loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" WHERE "comments" . "post_id" = ?'
+
+[[equivalent]]
+test = "relation__merging__test_merge_collapses_wheres_from_the_lhs_only"
+key = "L252"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal"
+rails = "SELECT \"posts\" . * FROM \"posts\" WHERE \"posts\" . \"legacy_comments_count\" = 1 AND \"posts\" . \"title\" = 'wtf' AND \"posts\" . \"title\" = 'bbq'"
+loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "posts" . "body" , "posts" . "type" , "posts" . "legacy_comments_count" , "posts" . "taggings_with_delete_all_count" , "posts" . "taggings_with_destroy_count" , "posts" . "tags_count" , "posts" . "indestructible_tags_count" , "posts" . "tags_with_destroy_count" , "posts" . "tags_with_nullify_count" , "posts" . "deleted_at" FROM "posts" WHERE "posts" . "legacy_comments_count" = ? AND "posts" . "title" = ? AND "posts" . "title" = ?'
+
+[[equivalent]]
+test = "relation__merging__test_merging_duplicated_annotations"
+key = "L309"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "posts" . * FROM "posts" / * FOO * /'
+loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "posts" . "body" , "posts" . "type" , "posts" . "legacy_comments_count" , "posts" . "taggings_with_delete_all_count" , "posts" . "taggings_with_destroy_count" , "posts" . "tags_count" , "posts" . "indestructible_tags_count" , "posts" . "tags_with_destroy_count" , "posts" . "tags_with_nullify_count" , "posts" . "deleted_at" FROM "posts" / * FOO * /'
+
+[[equivalent]]
+test = "relation__merging__test_merge_collapses_wheres_from_the_lhs_only"
+key = "L253"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal"
+rails = "SELECT \"posts\" . * FROM \"posts\" WHERE \"posts\" . \"legacy_comments_count\" = 1 AND \"posts\" . \"title\" = 'wtf' AND \"posts\" . \"title\" = 'bbq'"
+loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "posts" . "body" , "posts" . "type" , "posts" . "legacy_comments_count" , "posts" . "taggings_with_delete_all_count" , "posts" . "taggings_with_destroy_count" , "posts" . "tags_count" , "posts" . "indestructible_tags_count" , "posts" . "tags_with_destroy_count" , "posts" . "tags_with_nullify_count" , "posts" . "deleted_at" FROM "posts" WHERE "posts" . "legacy_comments_count" = ? AND "posts" . "title" = ? AND "posts" . "title" = ?'
+
+[[equivalent]]
+test = "relation__merging__test_merging_duplicated_annotations"
+key = "L312"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "posts" . * FROM "posts" / * FOO * / / * BAR * /'
+loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "posts" . "body" , "posts" . "type" , "posts" . "legacy_comments_count" , "posts" . "taggings_with_delete_all_count" , "posts" . "taggings_with_destroy_count" , "posts" . "tags_count" , "posts" . "indestructible_tags_count" , "posts" . "tags_with_destroy_count" , "posts" . "tags_with_nullify_count" , "posts" . "deleted_at" FROM "posts" / * FOO * / / * BAR * /'
+
+[[equivalent]]
+test = "relation__merging__test_merging_duplicated_annotations"
+key = "L315"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "posts" . * FROM "posts" / * BAR * / / * FOO * /'
+loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "posts" . "body" , "posts" . "type" , "posts" . "legacy_comments_count" , "posts" . "taggings_with_delete_all_count" , "posts" . "taggings_with_destroy_count" , "posts" . "tags_count" , "posts" . "indestructible_tags_count" , "posts" . "tags_with_destroy_count" , "posts" . "tags_with_nullify_count" , "posts" . "deleted_at" FROM "posts" / * BAR * / / * FOO * /'
+
+[[equivalent]]
+test = "relation__merging__test_merge_collapses_wheres_from_the_lhs_only"
+key = "L251"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal"
+rails = "SELECT \"posts\" . * FROM \"posts\" WHERE \"posts\" . \"legacy_comments_count\" = 1 AND \"posts\" . \"title\" = 'wtf' AND \"posts\" . \"title\" = 'bbq'"
+loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "posts" . "body" , "posts" . "type" , "posts" . "legacy_comments_count" , "posts" . "taggings_with_delete_all_count" , "posts" . "taggings_with_destroy_count" , "posts" . "tags_count" , "posts" . "indestructible_tags_count" , "posts" . "tags_with_destroy_count" , "posts" . "tags_with_nullify_count" , "posts" . "deleted_at" FROM "posts" WHERE "posts" . "legacy_comments_count" = ? AND "posts" . "title" = ? AND "posts" . "title" = ?'
+
+[[equivalent]]
+test = "relation__merging__test_merging_duplicated_annotations"
+key = "L305"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "posts" . * FROM "posts" / * FOO * /'
+loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "posts" . "body" , "posts" . "type" , "posts" . "legacy_comments_count" , "posts" . "taggings_with_delete_all_count" , "posts" . "taggings_with_destroy_count" , "posts" . "tags_count" , "posts" . "indestructible_tags_count" , "posts" . "tags_with_destroy_count" , "posts" . "tags_with_nullify_count" , "posts" . "deleted_at" FROM "posts" / * FOO * /'
+
+[[equivalent]]
+test = "relation__merging__test_relation_to_sql"
+key = "L176"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "comments" . * FROM "comments" WHERE "comments" . "post_id" = 1'
+loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" WHERE "comments" . "post_id" = ?'
+
+[[equivalent]]
+test = "relation__merging__test_merge_collapses_wheres_from_the_lhs_only"
+key = "L252"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal"
+rails = "SELECT \"posts\" . * FROM \"posts\" WHERE \"posts\" . \"legacy_comments_count\" = 1 AND \"posts\" . \"title\" = 'wtf' AND \"posts\" . \"title\" = 'bbq'"
+loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "posts" . "body" , "posts" . "type" , "posts" . "legacy_comments_count" , "posts" . "taggings_with_delete_all_count" , "posts" . "taggings_with_destroy_count" , "posts" . "tags_count" , "posts" . "indestructible_tags_count" , "posts" . "tags_with_destroy_count" , "posts" . "tags_with_nullify_count" , "posts" . "deleted_at" FROM "posts" WHERE "posts" . "legacy_comments_count" = ? AND "posts" . "title" = ? AND "posts" . "title" = ?'
+
+[[equivalent]]
+test = "relation__merging__test_merging_duplicated_annotations"
+key = "L309"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "posts" . * FROM "posts" / * FOO * /'
+loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "posts" . "body" , "posts" . "type" , "posts" . "legacy_comments_count" , "posts" . "taggings_with_delete_all_count" , "posts" . "taggings_with_destroy_count" , "posts" . "tags_count" , "posts" . "indestructible_tags_count" , "posts" . "tags_with_destroy_count" , "posts" . "tags_with_nullify_count" , "posts" . "deleted_at" FROM "posts" / * FOO * /'
+
+[[equivalent]]
+test = "relation__merging__test_merge_collapses_wheres_from_the_lhs_only"
+key = "L253"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal"
+rails = "SELECT \"posts\" . * FROM \"posts\" WHERE \"posts\" . \"legacy_comments_count\" = 1 AND \"posts\" . \"title\" = 'wtf' AND \"posts\" . \"title\" = 'bbq'"
+loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "posts" . "body" , "posts" . "type" , "posts" . "legacy_comments_count" , "posts" . "taggings_with_delete_all_count" , "posts" . "taggings_with_destroy_count" , "posts" . "tags_count" , "posts" . "indestructible_tags_count" , "posts" . "tags_with_destroy_count" , "posts" . "tags_with_nullify_count" , "posts" . "deleted_at" FROM "posts" WHERE "posts" . "legacy_comments_count" = ? AND "posts" . "title" = ? AND "posts" . "title" = ?'
+
+[[equivalent]]
+test = "relation__merging__test_merging_duplicated_annotations"
+key = "L312"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "posts" . * FROM "posts" / * FOO * / / * BAR * /'
+loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "posts" . "body" , "posts" . "type" , "posts" . "legacy_comments_count" , "posts" . "taggings_with_delete_all_count" , "posts" . "taggings_with_destroy_count" , "posts" . "tags_count" , "posts" . "indestructible_tags_count" , "posts" . "tags_with_destroy_count" , "posts" . "tags_with_nullify_count" , "posts" . "deleted_at" FROM "posts" / * FOO * / / * BAR * /'
+
+[[equivalent]]
+test = "relation__merging__test_merging_duplicated_annotations"
+key = "L315"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "posts" . * FROM "posts" / * BAR * / / * FOO * /'
+loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "posts" . "body" , "posts" . "type" , "posts" . "legacy_comments_count" , "posts" . "taggings_with_delete_all_count" , "posts" . "taggings_with_destroy_count" , "posts" . "tags_count" , "posts" . "indestructible_tags_count" , "posts" . "tags_with_destroy_count" , "posts" . "tags_with_nullify_count" , "posts" . "deleted_at" FROM "posts" / * BAR * / / * FOO * /'
+
+
+
+
+
+
+[[equivalent]]
+test = "relation__merging__test_merging_annotations_respects_merge_order"
+key = "L292"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "posts" . * FROM "posts" / * FOO * / / * BAR * / ORDER BY "posts" . "id" ASC LIMIT ?'
+loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "posts" . "body" , "posts" . "type" , "posts" . "legacy_comments_count" , "posts" . "taggings_with_delete_all_count" , "posts" . "taggings_with_destroy_count" , "posts" . "tags_count" , "posts" . "indestructible_tags_count" , "posts" . "tags_with_destroy_count" , "posts" . "tags_with_nullify_count" , "posts" . "deleted_at" FROM "posts" / * FOO * / / * BAR * / ORDER BY "posts" . "id" ASC LIMIT ?'
+
+[[equivalent]]
+test = "relation__merging__test_merging_annotations_respects_merge_order"
+key = "L295"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "posts" . * FROM "posts" / * BAR * / / * FOO * / ORDER BY "posts" . "id" ASC LIMIT ?'
+loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "posts" . "body" , "posts" . "type" , "posts" . "legacy_comments_count" , "posts" . "taggings_with_delete_all_count" , "posts" . "taggings_with_destroy_count" , "posts" . "tags_count" , "posts" . "indestructible_tags_count" , "posts" . "tags_with_destroy_count" , "posts" . "tags_with_nullify_count" , "posts" . "deleted_at" FROM "posts" / * BAR * / / * FOO * / ORDER BY "posts" . "id" ASC LIMIT ?'
+
+[[equivalent]]
+test = "relation__merging__test_merging_annotations_respects_merge_order"
+key = "L298"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "posts" . * FROM "posts" / * FOO * / / * BAR * / / * BAZ * / / * QUX * / ORDER BY "posts" . "id" ASC LIMIT ?'
+loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "posts" . "body" , "posts" . "type" , "posts" . "legacy_comments_count" , "posts" . "taggings_with_delete_all_count" , "posts" . "taggings_with_destroy_count" , "posts" . "tags_count" , "posts" . "indestructible_tags_count" , "posts" . "tags_with_destroy_count" , "posts" . "tags_with_nullify_count" , "posts" . "deleted_at" FROM "posts" / * FOO * / / * BAR * / / * BAZ * / / * QUX * / ORDER BY "posts" . "id" ASC LIMIT ?'
+
+[[equivalent]]
+test = "relation__merging__test_merging_annotations_respects_merge_order"
+key = "L292"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "posts" . * FROM "posts" / * FOO * / / * BAR * / ORDER BY "posts" . "id" ASC LIMIT ?'
+loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "posts" . "body" , "posts" . "type" , "posts" . "legacy_comments_count" , "posts" . "taggings_with_delete_all_count" , "posts" . "taggings_with_destroy_count" , "posts" . "tags_count" , "posts" . "indestructible_tags_count" , "posts" . "tags_with_destroy_count" , "posts" . "tags_with_nullify_count" , "posts" . "deleted_at" FROM "posts" / * FOO * / / * BAR * / ORDER BY "posts" . "id" ASC LIMIT ?'
+
+[[equivalent]]
+test = "relation__merging__test_merging_annotations_respects_merge_order"
+key = "L295"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "posts" . * FROM "posts" / * BAR * / / * FOO * / ORDER BY "posts" . "id" ASC LIMIT ?'
+loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "posts" . "body" , "posts" . "type" , "posts" . "legacy_comments_count" , "posts" . "taggings_with_delete_all_count" , "posts" . "taggings_with_destroy_count" , "posts" . "tags_count" , "posts" . "indestructible_tags_count" , "posts" . "tags_with_destroy_count" , "posts" . "tags_with_nullify_count" , "posts" . "deleted_at" FROM "posts" / * BAR * / / * FOO * / ORDER BY "posts" . "id" ASC LIMIT ?'
+
+[[equivalent]]
+test = "relation__merging__test_merging_annotations_respects_merge_order"
+key = "L298"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "posts" . * FROM "posts" / * FOO * / / * BAR * / / * BAZ * / / * QUX * / ORDER BY "posts" . "id" ASC LIMIT ?'
+loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "posts" . "body" , "posts" . "type" , "posts" . "legacy_comments_count" , "posts" . "taggings_with_delete_all_count" , "posts" . "taggings_with_destroy_count" , "posts" . "tags_count" , "posts" . "indestructible_tags_count" , "posts" . "tags_with_destroy_count" , "posts" . "tags_with_nullify_count" , "posts" . "deleted_at" FROM "posts" / * FOO * / / * BAR * / / * BAZ * / / * QUX * / ORDER BY "posts" . "id" ASC LIMIT ?'

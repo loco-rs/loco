@@ -8,7 +8,7 @@ use loco_orm::prelude::*;
 #[has_many(children: RComment, foreign_key = parent_id)]
 pub struct RComment {
     pub id: Id<RComment>,
-    pub post_id: Option<i64>,
+    pub post_id: Option<Id<RPost>>,
     pub body: String,
     #[column(name = "type")]
     pub type_: Option<String>,
@@ -32,7 +32,16 @@ pub struct RComment {
     pub comments: Option<i32>,
     pub company: Option<i32>,
 }
-crate::ser_model!(RComment);
+impl crate::ser::Ser for RComment {
+    /// `enum :label, [:default, :child]`: Rails records the name, the column holds the index.
+    fn ser(&self) -> serde_json::Value {
+        let mut v = crate::ser::record(self);
+        if let Some(label) = v["attributes"]["label"].as_i64() {
+            v["attributes"]["label"] = serde_json::json!(["default", "child"][label as usize]);
+        }
+        v
+    }
+}
 
 loco_orm::alias!(
     /// Rails' `children`: the comments table read as the children of a comment.
@@ -65,3 +74,14 @@ pub struct RBook {
     #[column(default)]
     pub last_read: Option<Id<RAuthor>>,
 }
+
+/// `Post` with `has_one :last_comment, -> { order("id desc") }, class_name: "Comment"`.
+#[model(table = "posts")]
+#[has_one(last_comment: RComment, foreign_key = post_id, scope = |q| q.order_by(RComment::id.desc()))]
+pub struct RPost {
+    pub id: Id<RPost>,
+    pub author_id: Option<i64>,
+    pub title: String,
+    pub body: String,
+}
+crate::ser_model!(RPost);

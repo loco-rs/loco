@@ -327,6 +327,22 @@ impl<M: Model, S, L> Locked<M, S, L> {
         self.wait(LockWait::Nowait)
     }
 
+    /// Merge another query into this locked one; the lock stays (Rails `lock.merge(..)`).
+    pub fn merge<S2, L2>(self, other: Query<M, S2, L2>) -> Locked<M, S, L::Out>
+    where
+        L: super::merge::LoadJoin<L2>,
+    {
+        Locked {
+            query: self.query.merge(other),
+        }
+    }
+
+    /// Whether the query carries a row lock (Rails `locked?`).
+    #[must_use]
+    pub const fn is_locked(&self) -> bool {
+        self.query.ast.lock.is_some()
+    }
+
     /// The SQL this locked query sends.
     pub fn to_sql(&self, dialect: Dialect) -> Result<String> {
         self.query.to_sql(dialect)

@@ -52,6 +52,21 @@ impl Sql {
         }
     }
 
+    /// The statement `query` would send, without running it (Rails' `relation.to_sql`).
+    ///
+    /// # Panics
+    /// When the dialect cannot render the query.
+    #[must_use]
+    pub fn of<M: loco_orm::__private::Model, S, L>(
+        query: &loco_orm::Query<M, S, L>,
+        dialect: loco_orm::Dialect,
+    ) -> Self {
+        let (text, binds) = query
+            .to_sql_with_binds(dialect)
+            .unwrap_or_else(|e| panic!("oracle: cannot render the query: {e}"));
+        Self { statements: vec![text], binds: vec![binds] }
+    }
+
     /// The binds of statement `i`; empty when it had none.
     #[must_use]
     pub fn binds_of(&self, i: usize) -> &[Value] {

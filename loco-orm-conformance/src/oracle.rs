@@ -1089,7 +1089,7 @@ pub fn check_sql(key: &str, sql: &Sql) {
 }
 
 /// Like [`check_sql`], for an assertion whose value is an unloaded relation
-/// (`{"__relation": class, "unloaded_sql": ..}`): the one statement the port's query sends is
+/// (`{"__relation": class, "unloaded_sql": ..}`) or a `to_sql` text: the one statement the port's query sends is
 /// compared with the relation's SQL text.
 pub fn check_relation_sql(key: &str, sql: &Sql) {
     check_sql_as(key, sql, true);
@@ -1131,8 +1131,8 @@ fn check_sql_as(key: &str, sql: &Sql, unloaded: bool) {
         }
         vec![(s.to_owned(), None)]
     } else if unloaded {
-        let Some(text) = a["value"]["unloaded_sql"].as_str() else {
-            panic!("oracle: `{}` {key}: the recorded value is not an unloaded relation", st.id);
+        let Some(text) = a["value"]["unloaded_sql"].as_str().or_else(|| a["value"].as_str()) else {
+            panic!("oracle: `{}` {key}: the recorded value is neither an unloaded relation nor its SQL", st.id);
         };
         vec![(text.to_owned(), None)]
     } else {
