@@ -526,3 +526,61 @@ async fn associations__has_many_associations__test_select_without_foreign_key() 
     assert_eq!(Some(whole.credit_limit), selected);
     check("L1020", &selected.flatten());
 }
+
+#[tokio::test]
+async fn associations__has_many_associations__test_find_grouped() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let all = CClient::query()
+        .filter(CClient::type_.in_list(CLIENT_TYPES))
+        .filter(CClient::firm_id.eq(Id::<CFirm>::new(1)))
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L985", &all.len());
+    let grouped = CClient::query()
+        .filter(CClient::type_.in_list(CLIENT_TYPES))
+        .filter(CClient::firm_id.eq(Id::<CFirm>::new(1)))
+        .group_by(CClient::firm_id)
+        .select((CClient::firm_id, count_of(CClient::id)))
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L986", &grouped.len());
+}
+
+/// `firm.clients.load; assert_no_queries { .. }`: a loaded collection answers its size without a
+/// statement, and `many?` / `none?` / `one?` are questions about that size.
+async fn loaded_size_statements(db: &Transaction<'_>) -> (usize, usize) {
+    let firm = first_firm(db).await;
+    let loaded = firm.assoc(CFirm::clients).load(db).await.unwrap();
+    let (size, sql) = capture(loaded.size(db)).await;
+    (size.unwrap(), sql.statements.len())
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_calling_many_on_loaded_association_should_not_use_query() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (size, statements) = loaded_size_statements(&tx).await;
+    assert!(size > 1, "the first firm has several clients");
+    check("L2389", &statements);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_calling_none_on_loaded_association_should_not_use_query() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (size, statements) = loaded_size_statements(&tx).await;
+    assert_ne!(size, 0);
+    check("L2437", &statements);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_calling_one_on_loaded_association_should_not_use_query() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (size, statements) = loaded_size_statements(&tx).await;
+    assert_ne!(size, 1);
+    check("L2473", &statements);
+}

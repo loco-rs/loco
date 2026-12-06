@@ -536,14 +536,6 @@ async fn associations__has_many_associations__test_find_all_with_include_and_con
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_find_grouped() {
-    // Rails L982: raw-sql-fragment
-    if gap("raw-sql-fragment") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn associations__has_many_associations__test_find_scoped_grouped() {
     // Rails L989: raw-sql-fragment
     if gap("raw-sql-fragment") {
@@ -757,30 +749,6 @@ async fn associations__has_many_associations__test_has_many_through_respects_has
     // L2253 compares whole `VerySpecialComment` rows (STI `type`, an integer enum `label`):
     // GAPS-PP `sti`, `integer-enum`; only the post half is checked.
 
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_calling_many_on_loaded_association_should_not_use_query() {
-    // Rails L2386: collection-proxy
-    if gap("collection-proxy") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_calling_none_on_loaded_association_should_not_use_query() {
-    // Rails L2434: collection-proxy
-    if gap("collection-proxy") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_calling_one_on_loaded_association_should_not_use_query() {
-    // Rails L2470: collection-proxy
-    if gap("collection-proxy") {
-        return;
-    }
 }
 
 #[tokio::test]
