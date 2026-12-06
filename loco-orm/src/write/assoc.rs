@@ -1526,6 +1526,32 @@ pub fn habtm_keys_ast(hops: &(Hop, Hop), owner: &Bind) -> crate::ast::SelectAst 
     ast
 }
 
+/// Link `target` to `owner` unless a join row exists (a graph save).
+pub(super) async fn habtm_ensure<R, E>(owner: &R::Key, target: Bind, db: &E) -> Result<()>
+where
+    R: crate::load::Habtm,
+    R::Target: Keyed,
+    E: Executor,
+{
+    let hops = through_hops::<R>(db.dialect())?;
+    let owner = owner.to_bind();
+    let linked = habtm_linked_keys::<R, E>(&hops, &owner, db).await?;
+    if linked.iter().any(|k| k.to_bind() == target) {
+        return Ok(());
+    }
+    habtm_link(&hops, &owner, vec![target], db).await
+}
+
+/// Remove the join row of `owner` and `target` (a graph save).
+pub(super) async fn habtm_remove<R, E>(owner: &R::Key, target: Bind, db: &E) -> Result<()>
+where
+    R: crate::load::Habtm,
+    E: Executor,
+{
+    let hops = through_hops::<R>(db.dialect())?;
+    habtm_unlink(&hops, &owner.to_bind(), Some(vec![target]), db).await.map(|_| ())
+}
+
 /// Delete the join rows of `owner`, only those of `targets` when given.
 async fn habtm_unlink<E: Executor>(
     hops: &(Hop, Hop),

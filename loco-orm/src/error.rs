@@ -219,7 +219,7 @@ impl ValidationErrors {
         self.errors
             .iter()
             .map(|(field, _, message)| {
-                let mut words = field.replace('_', " ");
+                let mut words = field.replace(['_', '.'], " ");
                 if let Some(first) = words.get_mut(..1) {
                     first.make_ascii_uppercase();
                 }

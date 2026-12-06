@@ -3058,3 +3058,31 @@ Topic::query().order_by(Topic::heading.asc());
 
 Also in this unit: `unscope(column)` now removes an `OR` group whose every branch tests that column
 (`where(title: ["a", nil])`), as Rails does.
+
+## 70. Autosave graphs: collections, stored children, unsaved parents (A5, D164)
+
+`Graph::habtm` attaches a record to a `has_and_belongs_to_many`. The record is saved as the
+relation's `autosave` says (new records always; a stored record's changes with `autosave`; a
+`Destroy(record)` removes the join row and keeps the record, as Rails does for a habtm), then
+linked through the join table once. A collection validates by default.
+
+```rust,ignore
+// crew.tags.build(name: "salty"); crew.save
+Graph::create(Crew::new().name("Hook"))
+    .habtm(Crew::tags, Tag::new().name("salty"))
+    .save(db)
+    .await?;
+// tags autosave: the stored tag's change is written, and it is linked once
+Graph::of(&crew).habtm(Crew::tags, Graph::update(tag.change().name("briny"))).save(db).await?;
+```
+
+Rails' other rules this unit made typed:
+
+- **A new owner saves the stored records attached to it.** `firm.clients = [stored, Client.new]` on a
+  new firm links and saves the stored client even without `autosave`; under a stored owner a
+  stored child is left alone unless the relation says `autosave`.
+- **An invalid new record the relation does not validate is left unsaved**, not an error: a
+  `belongs_to` parent without `autosave`, a `has_many` with `validate = false`.
+- **`full_messages` humanizes a nested key**: `ship.name` reads `Ship name can't be blank`.
+- **Several levels** are one graph per level: `Graph::of(&pirate).has_one(Pirate::ship,
+  Graph::of(&ship).has_many(Ship::parts, Graph::of(&part).nested(ShipPart::trinkets, params)))`.

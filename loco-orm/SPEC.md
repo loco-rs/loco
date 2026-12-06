@@ -1279,6 +1279,8 @@ targets linked through a `has_and_belongs_to_many` (D122).
 
 `#[has_many(.., nested(allow_destroy, limit = n, reject_if = path | reject_all_blank | reject_empty, update_only, index_errors))]` (also `has_one`, `belongs_to`; a bare `nested` is the defaults) turns `autosave` on and makes the relation take `<Target>Params`, the serde shape `#[model(.., params)]` generates (`id`, `_destroy`, one optional field per column; unknown keys are an error). `Graph::..nested(Rel, params)` takes one record, a list, or `NestedMany<P>` (a list, Rails' position hash in the order written, or one record) and applies Rails' rules at `save`, in the graph's transaction; `Error::NestedNotFound` and `Error::TooManyRecords` are the typed failures. Failures are filed on the owner as `rel.col` (`rel[i].col` with `index_errors`).
 
+`Graph::habtm(rel, x)` attaches a record to a `has_and_belongs_to_many` (saved as the relation's `autosave` says, then linked once; `Destroy` unlinks and keeps the row). A new owner also saves the stored records attached to it; a relation without `autosave` leaves an invalid new `belongs_to` parent, or an invalid child of a `validate = false` collection, unsaved (D164).
+
 ### 5.2.3 Collection operations (D115)
 
 The `has_many`, `has_many … through` and habtm proxies (`HasManyOf`, `ThroughManyOf`, `HabtmOf`)

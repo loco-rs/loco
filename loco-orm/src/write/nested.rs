@@ -621,7 +621,7 @@ where
         Ok(())
     }
 
-    async fn __after<E: Executor>(&mut self, record: &M, skip: bool, db: &E) -> Result<()> {
+    async fn __after<E: Executor>(&mut self, record: &M, _fresh: bool, skip: bool, db: &E) -> Result<()> {
         if R::KIND == "belongs_to" {
             if let Some(doomed) = self.doomed.take() {
                 delete_record::<R::Target, E>(&doomed, db).await?;
