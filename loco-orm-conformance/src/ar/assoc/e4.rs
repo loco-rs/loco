@@ -1,0 +1,78 @@
+//! Unit E4 models (D174): the eager-loading remainder (`eager_test.rb`).
+//!
+//! Each struct is the Rails model restricted to what a port reads, over the same table as the
+//! generated skeleton.
+use super::{f1, t3};
+use loco_orm::prelude::*;
+
+/// `Post` with `has_one :last_comment, -> { order("id desc") }, class_name: "Comment"`.
+#[model(table = "posts")]
+#[has_one(last_comment: t3::Comment, foreign_key = post_id, scope = |q| q.order_by(t3::Comment::id.desc()))]
+pub struct LastPost {
+    pub id: Id<LastPost>,
+    pub title: String,
+}
+crate::ser_model!(LastPost);
+
+/// `Author` with `has_one :post`.
+#[model(table = "authors")]
+#[has_one(post: f1::Post, foreign_key = author_id)]
+pub struct PostAuthor {
+    pub id: Id<PostAuthor>,
+    pub name: String,
+}
+crate::ser_model!(PostAuthor);
+
+/// `Pirate`: `has_many :mateys, foreign_key: :pirate_id`, `has_one :attacker_matey,
+/// foreign_key: :target_id, class_name: "Matey"`.
+#[model(table = "pirates")]
+#[has_many(mateys: Matey, foreign_key = pirate_id)]
+#[has_one(attacker_matey: Matey, foreign_key = target_id)]
+pub struct Pirate {
+    pub id: Id<Pirate>,
+}
+crate::ser_model!(Pirate);
+
+/// `Matey`: a table with no primary key.
+#[model(table = "mateys", key = none)]
+pub struct Matey {
+    pub pirate_id: Option<i64>,
+    pub target_id: Option<i64>,
+    pub weight: Option<i32>,
+}
+crate::ser_model!(Matey);
+
+/// `Person`: `has_many :references`, `has_one :favorite_reference, -> { where favorite: true }`,
+/// `has_many :jobs, through: :references`.
+#[model(table = "people")]
+#[has_many(references: Reference, foreign_key = person_id)]
+#[has_one(favorite_reference: Reference, foreign_key = person_id, scope = |q| q.filter(Reference::favorite.eq(true)))]
+#[has_many(jobs: Job, through = references, source = job)]
+pub struct Person {
+    pub id: Id<Person>,
+    pub first_name: String,
+}
+crate::ser_model!(Person);
+
+/// `Job`: `belongs_to :ideal_reference, class_name: "Reference"`.
+#[model(table = "jobs")]
+#[belongs_to(ideal_reference: Reference, foreign_key = ideal_reference_id)]
+pub struct Job {
+    pub id: Id<Job>,
+    pub ideal_reference_id: Option<Id<Reference>>,
+}
+crate::ser_model!(Job);
+
+/// `Reference`: `belongs_to :person`, `belongs_to :job`.
+#[model(table = "references")]
+#[belongs_to(person: Person, foreign_key = person_id)]
+#[belongs_to(job: Job, foreign_key = job_id)]
+pub struct Reference {
+    pub id: Id<Reference>,
+    pub person_id: Option<Id<Person>>,
+    pub job_id: Option<Id<Job>>,
+    pub favorite: Option<bool>,
+    #[column(default)]
+    pub lock_version: Option<i32>,
+}
+crate::ser_model!(Reference);

@@ -11,6 +11,9 @@ use loco_orm_conformance::ar::assoc::f3::{
     AddressedAuthor, AuthorAddress, AuthorFavorite, Citation, Client as F3Client, AddressedPost, Person as F3Person,
 };
 use loco_orm_conformance::ar::assoc::e3;
+use loco_orm_conformance::ar::assoc::e4;
+use loco_orm_conformance::ar::assoc::t3;
+use loco_orm_conformance::fixtures::pirates;
 use loco_orm_conformance::ar::assoc::f1;
 use loco_orm_conformance::ar::assoc::i2::{Subscriber, Subscription};
 use loco_orm_conformance::ar::assoc::h1 as h;
@@ -352,18 +355,27 @@ async fn associations__eager__test_eager_with_has_one_through_join_model_with_co
 
 #[tokio::test]
 async fn associations__eager__test_loading_with_one_association_with_non_preload() {
-    // Rails L85: eager-load-join
-    if gap("eager-load-join") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `includes(:last_comment)` with `order("comments.id DESC")` is an `eager_load`: one joined statement, ordered by the joined table.
+    let posts = e4::LastPost::query().eager_load(e4::LastPost::last_comment).order_by(t3::Comment::id.desc()).all(&tx).await.unwrap();
+    let post = posts.iter().find(|p| *p.id.get() == 1).unwrap();
+    check("L88", &post.last_comment().cloned());
 }
 
 #[tokio::test]
 async fn associations__eager__test_loading_conditions_with_or() {
-    // Rails L91: raw-sql-fragment
-    if gap("raw-sql-fragment") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = f1::Author::query().order_by(f1::Author::id).first(&tx).await.unwrap().unwrap();
+    let posts = david
+        .related(f1::Author::posts)
+        .eager_load(f1::Post::comments)
+        .filter(f1::Comment::body.like("Normal%") | f1::Comment::type_.eq("SpecialComment"))
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L96", &posts.iter().find(|p| p.author_id != Some(david.id)).map(|p| p.id));
 }
 
 #[tokio::test]
@@ -418,26 +430,44 @@ async fn associations__eager__test_has_many_through_with_order() {
 
 #[tokio::test]
 async fn associations__eager__test_eager_loaded_has_one_association_with_references_does_not_run_additional_queries() {
-    // Rails L202: eager-load-join
-    if gap("eager-load-join") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    f1::Post::query().all_rows().change().author_id(None).update_all(&tx).await.unwrap();
+    let authors = e4::PostAuthor::query().eager_load(e4::PostAuthor::post).all(&tx).await.unwrap();
+    check("L205", &(authors.len() > 0));
+    let (_, sql) = capture(async { Ok::<_, loco_orm::Error>(authors.iter().map(|a| a.post().cloned()).collect::<Vec<_>>()) }).await;
+    check("L206", &sql.statements.len());
 }
 
 #[tokio::test]
 async fn associations__eager__test_eager_loaded_has_one_association_without_primary_key() {
-    // Rails L209: eager-load-join
-    if gap("eager-load-join") {
-        return;
-    }
+    let cx = Cx::new(&["pirates", "mateys"]).await;
+    let tx = cx.tx().await;
+    let eager_loaded = e4::Pirate::query()
+        .eager_load(e4::Pirate::attacker_matey)
+        .filter(e4::Pirate::id.eq(Id::new(pirates::REDBEARD)))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let (_matey, sql) = capture(async { Ok::<_, loco_orm::Error>(eager_loaded.attacker_matey().cloned()) }).await;
+    check("L214", &sql.statements.len());
 }
 
 #[tokio::test]
 async fn associations__eager__test_eager_loaded_has_many_association_without_primary_key() {
-    // Rails L219: eager-load-join
-    if gap("eager-load-join") {
-        return;
-    }
+    let cx = Cx::new(&["pirates", "mateys"]).await;
+    let tx = cx.tx().await;
+    let eager_loaded = e4::Pirate::query()
+        .eager_load(e4::Pirate::mateys)
+        .filter(e4::Pirate::id.eq(Id::new(pirates::BLACKBEARD)))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L224", &eager_loaded.mateys().to_vec());
+    let (_mateys, sql) = capture(async { Ok::<_, loco_orm::Error>(eager_loaded.mateys().to_vec()) }).await;
+    check("L225", &sql.statements.len());
 }
 
 #[tokio::test]

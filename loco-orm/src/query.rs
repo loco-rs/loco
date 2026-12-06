@@ -607,6 +607,10 @@ impl<M: Model, S, L> Query<M, S, L> {
     where
         L: LoadSet<M>,
     {
+        let extra = self.loads.eager_columns();
+        if !extra.is_empty() {
+            return self.all_joined(extra, db).await;
+        }
         let skip = self.ast.skip_cache;
         let models = fetch_models::<M, E>(self.ast, db).await?;
         let values = if skip {
@@ -619,6 +623,111 @@ impl<M: Model, S, L> Query<M, S, L> {
             .zip(values)
             .map(|(m, v)| L::wrap(m, v))
             .collect())
+    }
+
+    /// `all` for a query with `eager_load`s: one statement whose rows carry the parent and
+    /// the joined targets; a parent that appears on several rows is one record.
+    async fn all_joined<E: Executor>(
+        mut self,
+        extra: Vec<Node>,
+        db: &E,
+    ) -> Result<Vec<L::Output>>
+    where
+        L: LoadSet<M>,
+    {
+        if self.ast.is_empty_set() {
+            return Ok(Vec::new());
+        }
+        if (self.ast.limit.is_some() || self.ast.offset.is_some()) && self.loads.eager_many() {
+            // A window over joined rows would cut rows, not parents: pick the parents' keys
+            // in a subquery (grouped, in the query's order) and read the joined rows of those.
+            let keys: Vec<&str> = M::COLUMNS
+                .iter()
+                .filter(|c| c.primary_key)
+                .map(|c| c.name)
+                .collect();
+            if let [name] = keys[..] {
+                let key = Node::column(M::TABLE, name);
+                let mut inner = self.ast.clone();
+                inner.columns = vec![key.clone()];
+                inner.group_by = vec![key.clone()];
+                inner.distinct = false;
+                self.ast.limit = None;
+                self.ast.offset = None;
+                self.ast.and_filter(Node::InQuery {
+                    expr: Box::new(key),
+                    query: Box::new(inner),
+                    negated: false,
+                });
+            } else {
+                self.ast.pending = Some(
+                    "`eager_load` of a `has_many` under limit or offset needs a one-column key",
+                );
+            }
+        }
+        let mut columns = model_columns::<M>();
+        columns.extend(extra);
+        self.ast.columns = columns;
+        let statement = crate::render::select(&self.ast, db.dialect())?;
+        let rows = db.__fetch(statement).await?;
+        let mut parents: Vec<M> = Vec::new();
+        let mut groups: Vec<Vec<usize>> = Vec::new();
+        let mut keys: Vec<(&'static str, crate::types::Bind)> = Vec::new();
+        let mut slots: Vec<usize> = Vec::new();
+        for (index, row) in rows.iter().enumerate() {
+            let parent = M::__found(row, 0)?;
+            let slot = match parent.__key_bind() {
+                Some(key) => match keys.iter().position(|k| *k == key) {
+                    Some(at) => slots[at],
+                    None => {
+                        keys.push(key);
+                        slots.push(parents.len());
+                        parents.push(parent);
+                        groups.push(Vec::new());
+                        parents.len() - 1
+                    }
+                },
+                None => {
+                    parents.push(parent);
+                    groups.push(Vec::new());
+                    parents.len() - 1
+                }
+            };
+            groups[slot].push(index);
+        }
+        let values = self
+            .loads
+            .load_rows(&parents, &groups, &rows, M::COLUMNS.len(), db)
+            .await?;
+        Ok(parents
+            .into_iter()
+            .zip(values)
+            .map(|(m, v)| L::wrap(m, v))
+            .collect())
+    }
+
+    /// `LEFT JOIN` the target of a relation and read it from the same statement, so the
+    /// result carries the accessor with no further statement (Rails' `eager_load`). The
+    /// target's columns join the scope, nullable, for conditions and order. A parent that
+    /// the join repeats is one record. A limit or offset over a `has_many` would cut the
+    /// joined rows rather than the parents, so the parents' keys are picked in a subquery first
+    /// (grouped by key, in the query's order: an order on a joined column needs `with`).
+    pub fn eager_load<R, I>(
+        mut self,
+        _relation: R,
+    ) -> Query<M, S::Plus<Opt<R::Target>>, (crate::load::Include<R, ()>, L)>
+    where
+        R: Relation,
+        R::Source: Within<S, I>,
+        S: Scope,
+    {
+        crate::load::push_forward_joins::<R>(&mut self.ast, true);
+        Query {
+            ast: self.ast,
+            loads: (crate::load::Include::joined(), self.loads),
+            create_with: self.create_with,
+            _marker: PhantomData,
+        }
     }
 
     /// The first row; in primary-key order when the query has no order.
