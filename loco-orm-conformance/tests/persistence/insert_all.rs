@@ -193,7 +193,7 @@ async fn insert_all__test_upsert_all_updates_existing_records() {
     let row = Book::new().id(Id::new(1)).name(new_name);
     Book::upsert(row)
         .on_conflict(Book::id)
-        .update_all()
+        .update_all_columns()
         .run(&tx)
         .await
         .unwrap();
@@ -208,7 +208,7 @@ async fn insert_all__test_upsert_all_updates_existing_record_by_primary_key() {
     let row = Book::new().id(Id::new(1)).name("New edition");
     Book::upsert(row)
         .on_conflict(Book::id)
-        .update_all()
+        .update_all_columns()
         .run(&tx)
         .await
         .unwrap();
@@ -235,7 +235,7 @@ async fn insert_all__test_upsert_all_only_applies_last_value_when_given_duplicat
     tx.transaction(async |sp| {
         Book::upsert_many(rows)
             .on_conflict(Book::id)
-            .update_all()
+            .update_all_columns()
             .run(sp)
             .await
     })
@@ -252,7 +252,7 @@ async fn insert_all__test_upsert_all_does_not_update_primary_keys() {
     let first = Book::new().id(Id::new(101)).name("Perelandra").author_id(7);
     Book::upsert(first)
         .on_conflict(Book::id)
-        .update_all()
+        .update_all_columns()
         .run(&tx)
         .await
         .unwrap();
@@ -264,7 +264,7 @@ async fn insert_all__test_upsert_all_does_not_update_primary_keys() {
         .isbn("1974522598");
     Book::upsert(second)
         .on_conflict((Book::author_id, Book::name))
-        .update_all()
+        .update_all_columns()
         .run(&tx)
         .await
         .unwrap();
@@ -288,7 +288,7 @@ async fn insert_all__test_upsert_all_only_updates_the_column_provided_via_update
         .isbn("1974522598");
     Book::upsert(first)
         .on_conflict(Book::id)
-        .update_all()
+        .update_all_columns()
         .run(&tx)
         .await
         .unwrap();
@@ -319,7 +319,7 @@ async fn insert_all__test_upsert_all_only_updates_the_list_of_columns_provided_v
         .isbn("1974522598");
     Book::upsert(first)
         .on_conflict(Book::id)
-        .update_all()
+        .update_all_columns()
         .run(&tx)
         .await
         .unwrap();
@@ -369,7 +369,7 @@ async fn insert_all__test_insert() {
     let row = Book::new().id(id).name("Remote").author_id(1);
     Book::upsert(row)
         .on_conflict(Book::id)
-        .update_all()
+        .update_all_columns()
         .run(&tx)
         .await
         .unwrap();
@@ -548,7 +548,7 @@ async fn upsert_book(
 ) -> Result<u64> {
     StampedBook::upsert(row)
         .on_conflict(StampedBook::id)
-        .update_all()
+        .update_all_columns()
         .run(tx)
         .await
 }
@@ -658,7 +658,7 @@ async fn insert_all__test_upsert_all_uses_given_updated_on_over_implicit_updated
 async fn upsert_ship(name: &str, tx: &Transaction<'_>) -> Result<u64> {
     StampedShip::upsert(StampedShip::new().id(Id::new(101)).name(name))
         .on_conflict(StampedShip::id)
-        .update_all()
+        .update_all_columns()
         .run(tx)
         .await
 }
@@ -753,13 +753,13 @@ mod sti {
 
         SpecialCategory::upsert(SpecialCategory::new().id(Id::new(103)).name("First"))
             .on_conflict(SpecialCategory::id)
-            .update_all()
+            .update_all_columns()
             .run(&tx)
             .await
             .unwrap();
         Category::upsert(Category::new().id(Id::new(104)).name("Second").type_(None))
             .on_conflict(Category::id)
-            .update_all()
+            .update_all_columns()
             .run(&tx)
             .await
             .unwrap();

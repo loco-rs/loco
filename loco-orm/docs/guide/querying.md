@@ -2803,6 +2803,55 @@ option: an association can only be read through `with(..)`, and reading one that
 for does not compile. The tested versions are `guide_in_batches` and `guide_load_async` in
 `loco-orm/tests/l1_features.rs`.
 
+## 67. Bulk writes on the pool, records as rows, one upsert `set`
+
+`insert_many`, `returning`, `returning_keys` and a bulk `upsert_many` take the pool. One
+statement is atomic by itself; a list that needs several (more rows than the bind limit
+allows, or rows that set different optional columns) opens a transaction of its own on a
+pool and joins yours inside one, so it is all or nothing either way. `Replica` does not
+compile.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db, author: Id<Author>, supplier: Id<Supplier>) -> Result<()> {
+let book = |isbn: &str| Book::new().author_id(author).supplier_id(supplier)
+    .title("Dune").year_published(1965).isbn(isbn).price(Decimal::new(999, 2));
+
+// No `db.transaction(..)` needed: any chunking is wrapped for you.
+Book::insert_many([book("9780441013593"), book("9780441172719")]).run(db).await?;
+# Ok(()) }
+```
+
+A whole record is a row to insert: every column as the record holds it, key and timestamps
+included, with no `generate` fill, no STI default and no validation. That is what fixtures,
+seeds and copies need:
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db, snapshot: Vec<Book>) -> Result<()> {
+Book::insert_many(snapshot).run(db).await?;
+# Ok(()) }
+```
+
+An upsert's `update_all_columns()` writes every column the row sets (except the target, the
+key and `created_at`). `set(column, value)` is one method for every column: a value, an
+expression over the stored and proposed row, or `None` for NULL.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db, author: Id<Author>, supplier: Id<Supplier>) -> Result<()> {
+use loco_orm::excluded;
+Book::upsert(Book::new().author_id(author).supplier_id(supplier).title("Dune")
+        .year_published(1965).isbn("9780441013593").price(Decimal::new(999, 2)))
+    .on_conflict(Book::isbn)
+    .set(Book::views, Book::views + excluded(Book::views))
+    .run(db)
+    .await?;
+# Ok(()) }
+```
+
+The tested versions are in `loco-orm/tests/b7w_features.rs`.
+
 ## Connection and driver settings
 
 `ConnectOptions` carries the pool and driver settings. The defaults suit most apps; these

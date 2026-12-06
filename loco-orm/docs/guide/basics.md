@@ -530,7 +530,7 @@ plain `update_all` when the parent must stay as it is.
 
 `upsert` inserts a row, or does something else when it collides with a unique key.
 Name the unique columns with `on_conflict`, then say what a conflict does:
-`update_all()` (every column the row sets, except the key and `created_at`),
+`update_all_columns()` (every column the row sets, except the key and `created_at`),
 `update(cols)`, `set(col, expr)` with `excluded(col)` for the proposed value, or
 `ignore()`:
 
@@ -545,7 +545,7 @@ let new_book = || Book::new().author_id(author).supplier_id(supplier)
 // Insert, or overwrite the stored row with the same isbn.
 let book: Option<Book> = Book::upsert(new_book())
     .on_conflict(Book::isbn)
-    .update_all()
+    .update_all_columns()
     .returning(db)
     .await?;
 

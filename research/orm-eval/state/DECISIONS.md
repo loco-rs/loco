@@ -115,6 +115,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D151 | Unit S2 review follow-ups: 11 reflection rows move from `known_gap` to `na` (the typed API removes them); `check_constraint_name_exists` / `foreign_key_name_exists`; targeted reflection queries; `add_check_not_valid` / `validate_check`; `DbUnique.nulls_not_distinct`; binary defaults decode. | Review findings after D120. | see ## D151 |
 | D148 | Unit A3 review fixes: one decode path for loaded rows (`Model::__found`: query, eager load, raw) runs `after_find` / `after_initialize`; the sync `validate()` of shapes and changesets runs the chain's validation callbacks, so `valid?` has one meaning; a touched `belongs_to` parent gets `after_touch`; commit deferral shares one row copy and boxes `before_commit` only when the chain has one. | Review of D127. |
 | D155 | Unit BS (build speed): `verify.sh` builds every test binary once under the cargo lock (`--no-run`), then runs V3's four test processes (loco-orm and macros tests, conformance sqlite, sqlite-rev, perturb) and V4's (loco-orm and macros tests, Postgres conformance split into 3 processes by test binary) concurrently; `cargo.sh` skips its flock when `ORM_CARGO_NOLOCK=1`. `ORM_VERIFY_JOBS=1` restores the serial order, `ORM_VERIFY_PG_SPLIT=n` sets the split. mold, line-tables-only debug, a shared target dir and merging test binaries were measured or reviewed and not kept. | Test execution was 850 of 1127 s in a cold unit verify; compile and link was about 120 s. Same 2241 conformance tests and 313 loco-orm tests with the same results, same oracle jsonl, KPI 4 `0 of 2221 still pass`. Table in `decisions/D155.md`. |
+| D157 | B7-W: bulk `insert_many` / `upsert_many` take the pool (`Executor + Suits<MultiStatement>`; a chunked run opens its own transaction there, joins an open one), a whole record is a `NewRow` (`impl NewRow<M> for M`), `UpsertOn::update_all` is `update_all_columns`, `set_nullable` is gone and `set` takes a value, an expression or NULL |
 
 ## D61 — Absent is a gap, not an exclusion (supersedes D60; reopens D47 and SPEC §11/§12 exclusions)
 
@@ -1101,3 +1102,7 @@ Opus review of S2 (D120): merge after fixes. These are the fixes.
 - **`after_touch` on a touched parent**, and its commit callbacks, as for `touch`.
 - **Cost.** `defer_settled` shares one `Arc` copy of the row between the commit and rollback closures and boxes `before_commit` only when the chain registered one.
 - `callbacks::Loaded` / `Pending` are `Fetched` / `Staged`. `dirty_test` L922 is ported (the after half of an around callback receives the stored row), so `around-callback-dirty` is not a gap. The callback tests moved to `loco-orm/tests/callbacks_chain.rs`; `a3_features.rs` is D81's again.
+
+## D157 — B7-W: bulk writes on the pool, records as rows, upsert names
+
+Full text: `research/orm-eval/state/decisions/D157.md`.
