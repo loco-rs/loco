@@ -2,6 +2,7 @@
 //! `Post::new()...create()`, `post.change()...update()`, `with(User::posts)`.
 
 use loco_orm::prelude::*;
+use loco_orm::ConnectOptions;
 
 use crate::common::{Target, POSTS_PER_USER, SEEDED_POSTS, USERS};
 use crate::timed;

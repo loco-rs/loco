@@ -16,6 +16,7 @@ use std::sync::{Arc, Mutex};
 
 use chrono::NaiveDate;
 use loco_orm::prelude::*;
+use loco_orm::Dialect;
 use loco_orm::raw;
 use loco_orm::write::Set;
 

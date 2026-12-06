@@ -15,6 +15,7 @@
 use std::sync::{Arc, Mutex};
 
 use loco_orm::prelude::*;
+use loco_orm::Dialect;
 use loco_orm::{has_inverse, inverse_of, raw, RelationInfo, StatementEvent};
 
 #[model(table = "i1_posts")]

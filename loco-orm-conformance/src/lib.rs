@@ -48,4 +48,13 @@ pub mod prelude {
     pub use crate::ser::Ser;
     pub use crate::sql::{capture, Sql};
     pub use loco_orm::prelude::*;
+    pub use loco_orm::sql::*;
+    // The names that left loco-orm's prelude (they are still at the crate root); the
+    // ported files use them freely.
+    pub use loco_orm::{
+        has_inverse, inverse_of, Batch, BatchOrder, CacheHit, CacheStats, Cached, Clause,
+        Collection, Column, Connection, Destroy, Dialect, Graph, Include, Keyed, LikePattern,
+        Loading, Model, NestedMany, Primary, RelationInfo, Replica, Savepoint, StiWithin,
+        TableAlias, Writable,
+    };
 }

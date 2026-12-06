@@ -1237,19 +1237,9 @@ Creating a child is an ordinary create with the key set:
 `Comment::new().post_id(post.id).body("…").create(&db)`. Rails: `post.comments.create`
 — a second way to write the same insert, with the parent mutated behind the call.
 
-For `has_many … through` where the join model's required columns are exactly the two
-keys (`PureJoin`, derived by the macro):
-
-```rust
-pub trait Attach: Record {
-    fn attach<R, E>(&self, relation: R, target: <R::Target as Keyed>::Key, db: &E)
-        -> impl Future<Output = Result<bool>> + Send        // false: already attached (unique key on the pair required)
-        where R: Through<Source = Self>, R::Join: PureJoin, E: Executor;
-    fn detach<R, E>(&self, relation: R, target: <R::Target as Keyed>::Key, db: &E)
-        -> impl Future<Output = Result<bool>> + Send
-        where R: Through<Source = Self>, E: Executor;
-}
-```
+Linking and unlinking rows of a `has_many … through` or `has_and_belongs_to_many` is the
+writer proxy of §5.2.1 (`post.assoc(Post::tags).push(&tag, db)`); there is no separate
+`attach` / `detach` trait (D146).
 
 ### 5.2.1 Association writers (D111)
 
@@ -1267,8 +1257,8 @@ argument of every writer (D156); `replace` and `set_ids` answer how many links t
 
 `reload(db)` on `HasOneOf`, `BelongsToOf` and `ThroughOneOf` reads the current target
 again (`Option<Target>`); `BelongsToOf::build` is a create shape for the target (nothing is
-written). `Record::reattach(Rel, &[targets], db)` and `reattach_ids` make exactly those
-targets linked through a `has_and_belongs_to_many` (D122).
+written). `HabtmOf::replace(targets, db)` and `set_ids` make exactly those targets linked
+through a `has_and_belongs_to_many` (D122, D146).
 
 ### 5.2.2 Autosave graphs (D114)
 
@@ -3074,12 +3064,15 @@ marker as a trait parameter so the message can print it.
 
 ## 16. Unverified
 
-Nothing here was compiled or run. Specific risks, each owned by a proof or cell:
+Most of this document is built and run (the suites named in `research/orm-eval/state/KPI.md`);
+what follows is what no test covers. Each risk is owned by a proof or cell.
 
-1. **Async closures and `Send`** (§7.2, PE). `F: AsyncFnOnce(&Transaction<'_>) -> …`
-   must yield a `Send` future from `transaction`. Whether the closure's future can be
-   bounded `Send` on toolchain 1.98 is unverified. Fallback, same semantics:
-   `F: for<'t> FnOnce(&'t Transaction<'t>) -> BoxFuture<'t, Result<T, Er>>`.
+1. **Async closures and `Send`** (§7.2). Settled by the build: `transaction` takes
+   `F: AsyncFnOnce(&Transaction<'_>) -> Result<T, Er>` with `Er: From<Error>` (D159), and its
+   future is `Send` for a concrete `Db`, `Transaction` or `Savepoint`. Through a generic
+   `E: Transact` it is not known to be `Send`; generic code that must be `Send` takes
+   `&(impl InTransaction + Primary)`. There is no boxed fallback: `transaction_boxed`,
+   `transaction_as` and the `BoxFuture` alias were removed.
 2. **Diagnostics text** (§15, PG). That `on_unimplemented` fires on the listed trait
    (and not on an inner obligation) for p1, p3, p4, p5, p6, p7, and that marker types
    print as `post::votes`, is unverified.

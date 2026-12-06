@@ -14,6 +14,8 @@
 
 use loco_orm::alias;
 use loco_orm::prelude::*;
+use loco_orm::sql::*;
+use loco_orm::Dialect;
 use loco_orm::raw;
 
 #[model(table = "a1_authors")]
@@ -143,6 +145,7 @@ fn ddl(dialect: Dialect) -> Vec<String> {
 /// docs/guide/querying.md §40, with its hidden models.
 mod guide40 {
     use loco_orm::prelude::*;
+    use loco_orm::sql::*;
     use loco_orm::raw;
 
     #[model(table = "g40_shops")]

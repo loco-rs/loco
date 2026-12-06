@@ -18,6 +18,9 @@
 #[cfg(not(any(feature = "sqlite", feature = "postgres")))]
 compile_error!("loco-orm needs at least one of the features `sqlite` and `postgres`");
 
+// The model macros name the crate `::loco_orm`; the guide module below uses them in-crate.
+extern crate self as loco_orm;
+
 mod ast;
 pub use ast::{AssociationUse, MethodKind, UseContext};
 mod driver;
@@ -32,6 +35,9 @@ pub mod migrate;
 pub mod model;
 pub mod query;
 pub mod raw;
+
+#[doc(hidden)]
+pub mod guide;
 
 #[doc(hidden)]
 pub mod scope;
@@ -94,7 +100,7 @@ pub mod prelude {
     pub use crate::load::RelationOps as _;
     pub use crate::migrate::reflect::Reflect as _;
     pub use crate::model::{Keyed as _, Model as _, Record as _, Required as _, Writable as _};
-    pub use crate::query::InQuery as _;
+    pub use crate::query::{InQuery as _, TableAlias as _};
 }
 
 /// SQL functions for select lists and subqueries: `use loco_orm::sql::*`.
@@ -145,3 +151,17 @@ pub mod __private {
     pub use serde;
     pub use crate::write::{nested_flag, nested_key, nested_nullable, NestedModel, NestedParams, NestedRel};
 }
+
+// The guide pages are doctests: every `rust` block compiles against `guide::bookstore`.
+#[cfg(doctest)]
+#[doc = include_str!("../docs/guide/basics.md")]
+pub mod guide_basics {}
+#[cfg(doctest)]
+#[doc = include_str!("../docs/guide/querying.md")]
+pub mod guide_querying {}
+#[cfg(doctest)]
+#[doc = include_str!("../docs/guide/associations.md")]
+pub mod guide_associations {}
+#[cfg(doctest)]
+#[doc = include_str!("../docs/guide/migrations.md")]
+pub mod guide_migrations {}

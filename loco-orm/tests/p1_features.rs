@@ -17,6 +17,7 @@ use std::sync::{Arc, Mutex};
 
 use chrono::NaiveDate;
 use loco_orm::prelude::*;
+use loco_orm::Dialect;
 use loco_orm::raw;
 
 /// Two `updated` stamps (a datetime and a date) and one `created`.
