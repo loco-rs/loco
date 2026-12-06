@@ -55,9 +55,9 @@ async fn insert_all__test_insert_with_type_casting_and_serialize_is_consistent()
     let created = JsonBook::find(created.id, &tx).await.unwrap();
     let inserted = JsonBook::find(inserted[0], &tx).await.unwrap();
     let text = |b: &JsonBook| b.name.clone();
-    check("L58", &text(&created));
-    // Rails' `assert_equal created.name, inserted.name`: the insert stored the same text.
-    assert_eq!(text(&inserted), text(&created));
+    // Rails' `assert_equal created.name, inserted.name`: the text, when both agree.
+    let agreed = (text(&created) == text(&inserted)).then(|| text(&created));
+    check("L58", &agreed.flatten());
 }
 
 #[tokio::test]

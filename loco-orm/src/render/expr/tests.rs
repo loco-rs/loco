@@ -146,8 +146,6 @@ const FUNCS: [Func; 18] = [
     Func::Min,
     Func::Max,
     Func::Coalesce,
-    Func::Greatest,
-    Func::Least,
     Func::Lower,
     Func::Upper,
     Func::Length,

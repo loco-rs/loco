@@ -1565,7 +1565,7 @@ impl<M: Writable, S> Query<M, S, ()> {
     }
 
     /// The rows `rows` as [`Query::create`] would start them: each over the query's scope.
-    fn scoped_rows<N, I>(&self, rows: I) -> Vec<crate::__private::Built<M>>
+    fn scoped_rows<N, I>(&self, rows: I) -> Vec<crate::write::Built<M>>
     where
         N: PartialRow<M>,
         I: IntoIterator<Item = N>,
@@ -1579,28 +1579,28 @@ impl<M: Writable, S> Query<M, S, ()> {
                         given.push((column, bind.clone()));
                     }
                 }
-                crate::__private::Built::new(given)
+                crate::write::Built::new(given)
             })
             .collect()
     }
 
     /// Rails `Book.create_with(format: "X").insert_all!(rows)`: a bulk insert whose rows
     /// start with the query's scope (given values win).
-    pub fn insert_many<N, I>(self, rows: I) -> crate::InsertMany<M>
+    pub fn insert_many<N, I>(self, rows: I) -> crate::write::InsertMany<M>
     where
         N: PartialRow<M>,
         I: IntoIterator<Item = N>,
     {
-        crate::InsertMany::new(self.scoped_rows(rows))
+        crate::write::InsertMany::new(self.scoped_rows(rows))
     }
 
     /// Rails `Book.create_with(..).upsert_all(rows)`.
-    pub fn upsert_many<N, I>(self, rows: I) -> crate::Upsert<M, crate::Bulk>
+    pub fn upsert_many<N, I>(self, rows: I) -> crate::upsert::Upsert<M, crate::upsert::Bulk>
     where
         N: PartialRow<M>,
         I: IntoIterator<Item = N>,
     {
-        crate::Upsert::__new(self.scoped_rows(rows))
+        crate::upsert::Upsert::__new(self.scoped_rows(rows))
     }
 
     /// One [`Query::create`] per shape, in order (Rails `relation.create([{..}, {..}])`);
