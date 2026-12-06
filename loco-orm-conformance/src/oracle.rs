@@ -941,6 +941,54 @@ pub fn check_in_delta(
     }
 }
 
+/// How two instants the clock produced are compared by [`check_instants`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Instants {
+    /// Rails' `assert_equal a, b`.
+    Equal,
+    /// Rails' `assert_operator a, :<, b`.
+    Before,
+}
+
+/// Rails' `assert_equal` / `assert_operator .., :<, ..` on instants the clock produced (D165,
+/// `assert_touching`). Rails records them as volatile, so `check` would skip them and a port
+/// would pass under `ORACLE_PERTURB`. Here both instants come from the port, the recorded
+/// row must be that assertion, and the port's instants must relate as Rails' did; perturbed,
+/// the relation is reversed (`Before` needs `b < a`, `Equal` needs `a != b`) and the check fails.
+///
+/// # Panics
+/// When the recorded assertion is not the named one, or the instants do not relate.
+#[track_caller]
+pub fn check_instants(key: &str, how: Instants, a: chrono::NaiveDateTime, b: chrono::NaiveDateTime) {
+    let mut guard = lock(&STATE);
+    let st = guard
+        .as_mut()
+        .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
+    let rec = lookup(st, key, false);
+    let want = match how {
+        Instants::Equal => "assert_equal",
+        Instants::Before => "assert_operator",
+    };
+    assert!(
+        rec["kind"].as_str() == Some(want),
+        "oracle: `{}`: {key} is a {} in Rails, not an {want}",
+        st.id,
+        rec["kind"]
+    );
+    let held = match how {
+        Instants::Equal => a == b,
+        Instants::Before => a < b,
+    };
+    let held = if perturb_on() { !held } else { held };
+    if held {
+        st.tally.checks += 1;
+    } else {
+        let id = st.id.clone();
+        drop(guard);
+        panic!("oracle: instants do not relate as in Rails ({how:?}) in `{id}` at {key}: {a} / {b}");
+    }
+}
+
 /// A text assertion (`assert_match` / `assert_no_match`): Rails' own text is in Rails'
 /// dialect (`t.string "x", default: "y"`), loco-orm's dump is in the migration DSL, so
 /// the port states what the Rails regexp means for loco-orm's text as `pattern` (a

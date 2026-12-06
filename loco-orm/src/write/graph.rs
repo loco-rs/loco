@@ -24,7 +24,7 @@
 use std::future::Future;
 use std::marker::PhantomData;
 
-use super::assoc::{link_values, null_bind, one_hop, Owns, PartialRow};
+use super::assoc::{habtm_ensure, habtm_remove, link_values, null_bind, one_hop, Owns, PartialRow};
 use super::{delete_record, insert_in, validate_new_rules, Changes, OneRow, Writable, SKIP_VALIDATION};
 use crate::ast::Node;
 use crate::error::{Error, ErrorKey, ErrorKind, Result, ValidationErrors};
@@ -52,9 +52,14 @@ fn mode<R: Relation>() -> Mode {
     }
 }
 
+/// Rails' `reflection.collection?`: `has_many` and `has_and_belongs_to_many`.
+fn is_collection<R: Relation>() -> bool {
+    R::KIND == "has_many" || R::KIND == "has_and_belongs_to_many"
+}
+
 /// Rails' `reflection.validate?`.
 fn validates<R: Relation>() -> bool {
-    R::VALIDATE.unwrap_or(R::AUTOSAVE == Some(true) || R::KIND == "has_many")
+    R::VALIDATE.unwrap_or(R::AUTOSAVE == Some(true) || is_collection::<R>())
 }
 
 /// A `belongs_to` relation (emitted by `#[model]`).
@@ -71,6 +76,11 @@ pub trait Pending<T: Keyed + Writable>: Send {
     fn __marked(&self) -> bool {
         false
     }
+    /// The key of the stored record this is (a destroy, or a graph over a stored record).
+    #[doc(hidden)]
+    fn __key(&self) -> Option<Bind> {
+        None
+    }
     /// Save it: `inject` is the key of the owner, `mode` what the relation saves. Answers the
     /// stored row when one was written.
     #[doc(hidden)]
@@ -86,12 +96,24 @@ pub trait Pending<T: Keyed + Writable>: Send {
 const MODE_OFF: u8 = 0;
 const MODE_NEW: u8 = 1;
 const MODE_ON: u8 = 2;
+/// `MODE_NEW` under an owner that is itself new: a stored record attached to it is saved too
+/// (Rails links and saves the existing records of a collection assigned to a new owner).
+const MODE_FRESH: u8 = 3;
 
 const fn code(mode: Mode) -> u8 {
     match mode {
         Mode::Off => MODE_OFF,
         Mode::New => MODE_NEW,
         Mode::On => MODE_ON,
+    }
+}
+
+/// The mode a child of an owning relation is saved with: a new owner also saves the stored
+/// records attached to it.
+fn owned_mode<R: Relation>(fresh: bool) -> u8 {
+    match mode::<R>() {
+        Mode::New if fresh => MODE_FRESH,
+        other => code(other),
     }
 }
 
@@ -146,6 +168,10 @@ impl<T: Keyed + Writable> Pending<T> for Destroy<T> {
 
     fn __marked(&self) -> bool {
         true
+    }
+
+    fn __key(&self) -> Option<Bind> {
+        Some(self.0.key().to_bind())
     }
 
     async fn __persist<E: Executor>(
@@ -238,6 +264,17 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
         G: IntoChild<R::Target, I>,
     {
         self.__push(Has::new(child.__into_child()))
+    }
+
+    /// Attach a record to a `has_and_belongs_to_many`: it is saved as the relation's `autosave`
+    /// says, then linked through the join table (a [`Destroy`] unlinks it and keeps the row).
+    pub fn habtm<R, G, I>(self, _relation: R, child: G) -> Graph<M, (HabtmKid<R, G::Child>, K)>
+    where
+        R: crate::load::Habtm + Relation<Source = M>,
+        R::Target: Keyed + Writable,
+        G: IntoChild<R::Target, I>,
+    {
+        self.__push(HabtmKid::new(child.__into_child()))
     }
 
     /// Attach the record a `belongs_to` points at: it is saved first and its key becomes the
@@ -338,6 +375,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         } = self;
         let skip = skip || own;
         let mut extra = inject;
+        let fresh = matches!(root, Root::New(_));
         let current = match &root {
             Root::Existing(changes) => changes.__record(),
             Root::New(_) => None,
@@ -361,7 +399,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
                 changes.update_in(db).await?.0
             }
         };
-        kids.__after(&record, skip, db).await?;
+        kids.__after(&record, fresh, skip, db).await?;
         Ok(record)
     }
 }
@@ -374,6 +412,13 @@ where
     fn __validate(&self, errors: &mut ValidationErrors) {
         if let Err(own) = self.validate() {
             errors.nest_flat(&own);
+        }
+    }
+
+    fn __key(&self) -> Option<Bind> {
+        match &self.root {
+            Root::Existing(changes) => changes.__record().map(|r| r.key().to_bind()),
+            Root::New(_) => None,
         }
     }
 
@@ -429,6 +474,17 @@ impl ValidationErrors {
         self.under(key).map(|(_, message)| message)
     }
 
+    /// The kinds filed under `relation[index].column`.
+    pub fn kinds_on_assoc_at<R: Relation, C: Column<Model = R::Target>>(
+        &self,
+        _relation: R,
+        index: usize,
+        column: C,
+    ) -> impl Iterator<Item = &ErrorKind> {
+        let key = format!("{}[{index}].{}", R::NAME, column.error_key());
+        self.under(key).map(|(kind, _)| kind)
+    }
+
     /// The kinds filed under `relation.column`.
     pub fn kinds_on_assoc<R: Relation, C: Column<Model = R::Target>>(
         &self,
@@ -479,6 +535,7 @@ pub trait Kids<M: Keyed + Writable>: Send {
     fn __after<E: Executor>(
         &mut self,
         record: &M,
+        fresh: bool,
         skip: bool,
         db: &E,
     ) -> impl Future<Output = Result<()>> + Send;
@@ -495,7 +552,7 @@ impl<M: Keyed + Writable> Kids<M> for () {
     ) -> Result<()> {
         Ok(())
     }
-    async fn __after<E: Executor>(&mut self, _: &M, _: bool, _: &E) -> Result<()> {
+    async fn __after<E: Executor>(&mut self, _: &M, _: bool, _: bool, _: &E) -> Result<()> {
         Ok(())
     }
 }
@@ -538,9 +595,9 @@ where
         self.1.__resolve(current, fresh, errors, db).await?;
         self.0.__resolve(current, fresh, errors, db).await
     }
-    async fn __after<E: Executor>(&mut self, record: &M, skip: bool, db: &E) -> Result<()> {
-        self.1.__after(record, skip, db).await?;
-        self.0.__after(record, skip, db).await
+    async fn __after<E: Executor>(&mut self, record: &M, fresh: bool, skip: bool, db: &E) -> Result<()> {
+        self.1.__after(record, fresh, skip, db).await?;
+        self.0.__after(record, fresh, skip, db).await
     }
 }
 
@@ -580,6 +637,7 @@ pub trait Kid<M: Keyed + Writable>: Send {
     fn __after<E: Executor>(
         &mut self,
         record: &M,
+        fresh: bool,
         skip: bool,
         db: &E,
     ) -> impl Future<Output = Result<()>> + Send;
@@ -606,6 +664,40 @@ where
     }
 }
 
+/// The position of the next attachment of relation `R` (Rails' `index_errors` counts per relation).
+fn next_index<R: Relation>(seen: &mut Vec<(&'static str, usize)>) -> usize {
+    match seen.iter().position(|(name, _)| *name == R::NAME) {
+        Some(i) => {
+            seen[i].1 += 1;
+            seen[i].1 - 1
+        }
+        None => {
+            seen.push((R::NAME, 1));
+            0
+        }
+    }
+}
+
+/// A child's validation failure, filed under its relation.
+fn nested_failure<R: Relation>(error: Error) -> Error {
+    match error {
+        Error::Validation(inner) => {
+            let mut errors = ValidationErrors::new();
+            errors.nest(R::NAME, None, &inner);
+            Error::Validation(errors)
+        }
+        other => other,
+    }
+}
+
+/// Whether an invalid new child is left unsaved (Rails: `has_one`, or a relation with
+/// `validate: false`, and no `autosave`) instead of failing the save.
+fn leaves_invalid_unsaved<R: Relation>(error: &Error) -> bool {
+    matches!(error, Error::Validation(_))
+        && mode::<R>() == Mode::New
+        && (R::KIND == "has_one" || !validates::<R>())
+}
+
 /// A `has_one` / `has_many` attachment: saved after the parent, with the parent's key.
 pub struct Has<R, G> {
     child: Option<G>,
@@ -630,17 +722,7 @@ where
 {
     fn __validate(&self, errors: &mut ValidationErrors, indexed: bool, seen: &mut Vec<(&'static str, usize)>) {
         let Some(child) = &self.child else { return };
-        let at = seen.iter().position(|(name, _)| *name == R::NAME);
-        let index = match at {
-            Some(i) => {
-                seen[i].1 += 1;
-                seen[i].1 - 1
-            }
-            None => {
-                seen.push((R::NAME, 1));
-                0
-            }
-        };
+        let index = next_index::<R>(seen);
         check_validity::<R, R::Target, G>(child, errors, (indexed && R::KIND == "has_many").then_some(index));
     }
 
@@ -654,7 +736,7 @@ where
         Ok(())
     }
 
-    async fn __after<E: Executor>(&mut self, record: &M, skip: bool, db: &E) -> Result<()> {
+    async fn __after<E: Executor>(&mut self, record: &M, fresh: bool, skip: bool, db: &E) -> Result<()> {
         let Some(child) = self.child.take() else {
             return Ok(());
         };
@@ -662,15 +744,10 @@ where
             return Ok(());
         };
         let inject = link_values::<R>(&one_hop::<R>(), &key);
-        match child.__persist(inject, code(mode::<R>()), skip, db).await {
-            // A `has_one` without `autosave` leaves an invalid new record unsaved (Rails).
-            Err(Error::Validation(_)) if R::KIND == "has_one" && mode::<R>() == Mode::New => Ok(()),
-            Err(Error::Validation(inner)) => {
-                let mut errors = ValidationErrors::new();
-                errors.nest(R::NAME, None, &inner);
-                Err(Error::Validation(errors))
-            }
-            other => other.map(|_| ()),
+        match child.__persist(inject, owned_mode::<R>(fresh), skip, db).await {
+            Err(error) if leaves_invalid_unsaved::<R>(&error) => Ok(()),
+            Err(error) => Err(nested_failure::<R>(error)),
+            Ok(_) => Ok(()),
         }
     }
 }
@@ -730,6 +807,8 @@ where
                 Ok(())
             }
             Ok(None) => Ok(()),
+            // A `belongs_to` without `autosave` leaves an invalid new parent unsaved (Rails).
+            Err(Error::Validation(_)) if mode::<R>() == Mode::New => Ok(()),
             Err(Error::Validation(inner)) => {
                 let mut errors = ValidationErrors::new();
                 errors.nest(R::NAME, None, &inner);
@@ -739,12 +818,78 @@ where
         }
     }
 
-    async fn __after<E: Executor>(&mut self, _: &M, skip: bool, db: &E) -> Result<()> {
+    async fn __after<E: Executor>(&mut self, _: &M, _: bool, skip: bool, db: &E) -> Result<()> {
         match self.destroy_after.take() {
             Some(parent) => parent
                 .__persist(Vec::new(), code(mode::<R>()), skip, db)
                 .await
                 .map(|_| ()),
+            None => Ok(()),
+        }
+    }
+}
+
+/// A `has_and_belongs_to_many` attachment: saved after the parent, then linked by a join row.
+pub struct HabtmKid<R, G> {
+    child: Option<G>,
+    _relation: PhantomData<fn() -> R>,
+}
+
+impl<R, G> HabtmKid<R, G> {
+    const fn new(child: G) -> Self {
+        Self {
+            child: Some(child),
+            _relation: PhantomData,
+        }
+    }
+}
+
+impl<M, R, G> Kid<M> for HabtmKid<R, G>
+where
+    M: Keyed + Writable,
+    R: crate::load::Habtm + Relation<Source = M>,
+    R::Target: Keyed + Writable,
+    G: Pending<R::Target>,
+{
+    fn __validate(&self, errors: &mut ValidationErrors, indexed: bool, seen: &mut Vec<(&'static str, usize)>) {
+        let Some(child) = &self.child else { return };
+        let index = next_index::<R>(seen);
+        check_validity::<R, R::Target, G>(child, errors, indexed.then_some(index));
+    }
+
+    async fn __before<E: Executor>(
+        &mut self,
+        _: Option<&M>,
+        _: &mut Vec<(&'static str, Bind)>,
+        _: bool,
+        _: &E,
+    ) -> Result<()> {
+        Ok(())
+    }
+
+    async fn __after<E: Executor>(&mut self, record: &M, fresh: bool, skip: bool, db: &E) -> Result<()> {
+        let Some(child) = self.child.take() else {
+            return Ok(());
+        };
+        let Some(owner) = R::source_key(record) else {
+            return Ok(());
+        };
+        let stored = child.__key();
+        if child.__marked() {
+            // A habtm destroys the join row only.
+            return match stored {
+                Some(target) => habtm_remove::<R, E>(&owner, target, db).await,
+                None => Ok(()),
+            };
+        }
+        let saved = match child.__persist(Vec::new(), owned_mode::<R>(fresh), skip, db).await {
+            Ok(saved) => saved,
+            // An invalid new record is left unsaved and unlinked, as for `Has`.
+            Err(error) if leaves_invalid_unsaved::<R>(&error) => return Ok(()),
+            Err(error) => return Err(nested_failure::<R>(error)),
+        };
+        match saved.map(|s| s.key().to_bind()).or(stored) {
+            Some(target) => habtm_ensure::<R, E>(&owner, target, fresh, db).await,
             None => Ok(()),
         }
     }

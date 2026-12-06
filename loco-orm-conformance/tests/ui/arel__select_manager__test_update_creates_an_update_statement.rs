@@ -8,3 +8,4 @@ use loco_orm_conformance::arel::User;
 fn main() {
     let _ = User::query().all_rows().change().id(Id::<User>::new(1));
 }
+// probe-expects: E0599

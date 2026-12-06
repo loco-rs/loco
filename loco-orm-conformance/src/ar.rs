@@ -363,6 +363,7 @@ pub mod assoc {
     pub mod n1;
     pub mod n2;
     pub mod a3;
+    pub mod a5;
 
     /// Unit F2: the has_many fixture models (`src/ar/assoc/f2.rs`).
     pub mod f2;
@@ -375,6 +376,8 @@ pub mod assoc {
     pub mod h1;
     /// Unit I1: the `inverse_of` models (`src/ar/assoc/i1.rs`).
     pub mod i1;
+    /// Unit I2: the counter-cache models (`src/ar/assoc/i2.rs`).
+    pub mod i2;
     pub mod w1;
     pub mod w2;
     /// Unit C1: the collection-proxy models (`src/ar/assoc/c1.rs`).

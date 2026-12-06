@@ -14,3 +14,4 @@ mod posts {
 fn main() {
     let _ = path(posts::show, 1);
 }
+// probe-expects: E0425

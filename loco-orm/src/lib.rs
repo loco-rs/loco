@@ -70,7 +70,7 @@ pub use expr::{
 };
 pub use insert_select::{InsertColumns, InsertSelect};
 pub use load::{
-    has_inverse, inverse_of, Include, Nested, Relation, RelationInfo, RelationOps, With,
+    Counted, has_inverse, inverse_of, Include, Nested, Relation, RelationInfo, RelationOps, With,
 };
 pub use migrate::reflect;
 pub use migrate::reflect::Reflect;
@@ -87,7 +87,7 @@ pub use upsert::{excluded, Bulk, Single, Upsert, UpsertOn};
 pub use write::callbacks::Chain;
 pub use write::dirty::{AttributeChange, ColumnRef, Saved};
 pub use write::{
-    Collection, Dependent, Destroy, Graph, InsertMany, ManyRows, NestedMany, NewRow, OneRow,
+    Collection, CounterCache, Counters, Dependent, Destroy, Graph, InsertMany, ManyRows, NestedMany, NewRow, OneRow,
 };
 
 /// The names application code uses without thinking about them: the model macros, the
@@ -112,6 +112,7 @@ pub mod prelude {
         Alias as _, Array as _, Bits as _, Compare as _, JsonDoc as _, RawKey as _, Text as _,
     };
     pub use crate::load::RelationOps as _;
+    pub use crate::write::CounterCache as _;
     pub use crate::migrate::reflect::Reflect as _;
     pub use crate::model::{Keyed as _, Model as _, Record as _, Required as _, Writable as _};
     pub use crate::query::{Composed as _, InQuery as _, TableAlias as _};
@@ -140,7 +141,7 @@ pub mod __private {
         Comparand, Compare, Cond, Expr, Fragment, IntoExpr, Operand, Present, Value,
     };
     pub use crate::load::{
-        check_inverse, check_single, check_through, check_through_morph, counter_column,
+        check_inverse, check_single, check_through, check_through_morph, counter_column, Counted,
         default_hop_scope, hops_of, load_by_keys, morph_hop, morph_source_hop, owner_only_last,
         scope_last, uses_inside, uses_of_type, Cardinality, Habtm, Here, Hop, HopScope, Include,
         Inverse, InverseOf, KeyField, Load, LoadSet, Many, NoInverse, One, OptionalOne, Preload,
@@ -163,7 +164,7 @@ pub mod __private {
         count_parent, insert, insert_only, insert_saved, remove_keyed_rows, remove_unkeyed_rows,
         retarget_keyed_row, retarget_unkeyed_row, run_dependent, run_dependent_habtm,
         run_dependent_through, touch_parent, unique_taken, validate_new, validate_new_with, Assoc,
-        Belongs, BelongsToOf, Built, Changes, Collection, Dependent, Destroy, Graph, HabtmOf, Has,
+        Belongs, BelongsToOf, Built, Changes, Collection, Dependent, Destroy, Graph, HabtmKid, HabtmOf, Has,
         HasManyOf, HasOneOf, InsertMany, IntoChild, Joined, Kid, Kids, ManyRows, NewRow, OneRow,
         Owns, Parent, PartialRow, Pending, Set, ThroughJoin, ThroughManyOf, ThroughOneOf, Unset,
         SKIP_VALIDATION,

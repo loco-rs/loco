@@ -10,3 +10,4 @@ fn main() {
         .change()
         .id(Id::<User>::new(1));
 }
+// probe-expects: E0599

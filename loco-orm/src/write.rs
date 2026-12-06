@@ -2,10 +2,12 @@
 //! model's metadata; values are always binds.
 
 mod assoc;
+mod counters;
+pub use counters::{CounterCache, CounterReset, Counters};
 mod graph;
 mod nested;
 pub use nested::{nested_flag, nested_key, nested_nullable, IntoEntries, Nested, NestedMany, NestedModel, NestedParams, NestedRel};
-pub use graph::{Destroy, Graph, IntoChild, Kid, Kids, Parent, Pending, Has, Belongs};
+pub use graph::{Destroy, Graph, IntoChild, Kid, Kids, Parent, Pending, Has, HabtmKid, Belongs};
 pub use assoc::{HabtmOf, retarget_keyed_row, retarget_unkeyed_row, remove_keyed_rows, remove_unkeyed_rows, Assoc, BelongsToOf, Built, HasManyOf, Collection, HasOneOf, Joined, Owns, PartialRow, ThroughJoin, ThroughManyOf, ThroughOneOf};
 pub mod callbacks;
 pub mod dirty;

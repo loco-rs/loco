@@ -264,8 +264,8 @@ area = "associations"
 ruby = "test_should_not_create_duplicates_with_create_with"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "deferred(create-with)"
-decision = "D124"
+status = "port"
+decision = "D164"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -275,8 +275,8 @@ area = "associations"
 ruby = "test_updating_models_with_cpk_provided_as_strings"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "deferred(composite-keys)"
-decision = "D124"
+status = "port"
+decision = "D164"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -484,8 +484,8 @@ area = "associations"
 ruby = "test_should_automatically_enable_autosave_on_the_association"
 class = "TestNestedAttributesOnAHasOneAssociation"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
+status = "port"
+decision = "D164"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -737,8 +737,8 @@ area = "associations"
 ruby = "test_should_automatically_enable_autosave_on_the_association"
 class = "TestNestedAttributesOnABelongsToAssociation"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
+status = "port"
+decision = "D164"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1089,8 +1089,8 @@ area = "associations"
 ruby = "test_should_automatically_enable_autosave_on_the_association"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
+status = "port"
+decision = "D164"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1100,8 +1100,8 @@ area = "associations"
 ruby = "test_validate_presence_of_parent_works_with_inverse_of"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
+status = "port"
+decision = "D164"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1111,8 +1111,8 @@ area = "associations"
 ruby = "test_can_use_symbols_as_object_identifier"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "deferred(habtm)"
-decision = "D124"
+status = "port"
+decision = "D164"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1122,8 +1122,8 @@ area = "associations"
 ruby = "test_numeric_column_changes_from_zero_to_no_empty_string"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "deferred(nested-validate)"
-decision = "D124"
+status = "port"
+decision = "D164"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1155,8 +1155,8 @@ area = "associations"
 ruby = "test_limit_with_less_records"
 class = "NestedAttributesLimitTests"
 kind = "def"
-status = "deferred(habtm)"
-decision = "D124"
+status = "port"
+decision = "D164"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1166,8 +1166,8 @@ area = "associations"
 ruby = "test_limit_with_number_exact_records"
 class = "NestedAttributesLimitTests"
 kind = "def"
-status = "deferred(habtm)"
-decision = "D124"
+status = "port"
+decision = "D164"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1177,8 +1177,8 @@ area = "associations"
 ruby = "test_limit_with_exceeding_records"
 class = "NestedAttributesLimitTests"
 kind = "def"
-status = "deferred(habtm)"
-decision = "D124"
+status = "port"
+decision = "D164"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1188,8 +1188,8 @@ area = "associations"
 ruby = "test_limit_does_not_count_the_attributes_of_a_single_record_hash"
 class = "NestedAttributesLimitTests"
 kind = "def"
-status = "deferred(habtm)"
-decision = "D124"
+status = "port"
+decision = "D164"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1199,8 +1199,8 @@ area = "associations"
 ruby = "test_should_update_existing_records_with_non_standard_primary_key"
 class = "TestNestedAttributesWithNonStandardPrimaryKeys"
 kind = "def"
-status = "deferred(non-standard-key)"
-decision = "D124"
+status = "port"
+decision = "D164"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1221,8 +1221,8 @@ area = "associations"
 ruby = "test_when_great-grandchild_changed_in_memory,_saving_parent_should_save_great-grandchild"
 class = "TestHasOneAutosaveAssociationWhichItselfHasAutosaveAssociations"
 kind = "test"
-status = "deferred(autosave)"
-decision = "D61"
+status = "port"
+decision = "D164"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1232,8 +1232,8 @@ area = "associations"
 ruby = "test_when_great-grandchild_changed_via_attributes,_saving_parent_should_save_great-grandchild"
 class = "TestHasOneAutosaveAssociationWhichItselfHasAutosaveAssociations"
 kind = "test"
-status = "deferred(autosave)"
-decision = "D61"
+status = "port"
+decision = "D164"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1243,8 +1243,8 @@ area = "associations"
 ruby = "test_when_great-grandchild_marked_for_destruction_via_attributes,_saving_parent_should_destroy_great-grandchild"
 class = "TestHasOneAutosaveAssociationWhichItselfHasAutosaveAssociations"
 kind = "test"
-status = "deferred(autosave)"
-decision = "D61"
+status = "port"
+decision = "D164"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1254,8 +1254,8 @@ area = "associations"
 ruby = "test_when_great-grandchild_added_via_attributes,_saving_parent_should_create_great-grandchild"
 class = "TestHasOneAutosaveAssociationWhichItselfHasAutosaveAssociations"
 kind = "test"
-status = "deferred(autosave)"
-decision = "D61"
+status = "port"
+decision = "D164"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1265,8 +1265,8 @@ area = "associations"
 ruby = "test_when_extra_records_exist_for_associations,_validate_(which_calls_nested_records_changed_for_autosave?)_should_not_load_them_up"
 class = "TestHasOneAutosaveAssociationWhichItselfHasAutosaveAssociations"
 kind = "test"
-status = "deferred(autosave)"
-decision = "D61"
+status = "na(R01)"
+decision = "D164"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1276,8 +1276,8 @@ area = "associations"
 ruby = "test_if_association_is_not_loaded_and_association_record_is_saved_and_then_in_memory_record_attributes_should_be_saved"
 class = "TestHasManyAutosaveAssociationWhichItselfHasAutosaveAssociations"
 kind = "test"
-status = "deferred(autosave)"
-decision = "D61"
+status = "na(R01)"
+decision = "D164"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1287,8 +1287,8 @@ area = "associations"
 ruby = "test_if_association_is_not_loaded_and_child_doesn't_change_and_I_am_saving_a_grandchild_then_in_memory_record_should_be_used"
 class = "TestHasManyAutosaveAssociationWhichItselfHasAutosaveAssociations"
 kind = "test"
-status = "deferred(autosave)"
-decision = "D61"
+status = "na(R01)"
+decision = "D164"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1298,8 +1298,8 @@ area = "associations"
 ruby = "test_when_grandchild_changed_in_memory,_saving_parent_should_save_grandchild"
 class = "TestHasManyAutosaveAssociationWhichItselfHasAutosaveAssociations"
 kind = "test"
-status = "deferred(autosave)"
-decision = "D61"
+status = "port"
+decision = "D164"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1309,8 +1309,8 @@ area = "associations"
 ruby = "test_when_grandchild_changed_via_attributes,_saving_parent_should_save_grandchild"
 class = "TestHasManyAutosaveAssociationWhichItselfHasAutosaveAssociations"
 kind = "test"
-status = "deferred(autosave)"
-decision = "D61"
+status = "port"
+decision = "D164"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1320,8 +1320,8 @@ area = "associations"
 ruby = "test_when_grandchild_marked_for_destruction_via_attributes,_saving_parent_should_destroy_grandchild"
 class = "TestHasManyAutosaveAssociationWhichItselfHasAutosaveAssociations"
 kind = "test"
-status = "deferred(autosave)"
-decision = "D61"
+status = "port"
+decision = "D164"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1331,8 +1331,8 @@ area = "associations"
 ruby = "test_when_grandchild_added_via_attributes,_saving_parent_should_create_grandchild"
 class = "TestHasManyAutosaveAssociationWhichItselfHasAutosaveAssociations"
 kind = "test"
-status = "deferred(autosave)"
-decision = "D61"
+status = "port"
+decision = "D164"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1342,8 +1342,8 @@ area = "associations"
 ruby = "test_when_extra_records_exist_for_associations,_validate_(which_calls_nested_records_changed_for_autosave?)_should_not_load_them_up"
 class = "TestHasManyAutosaveAssociationWhichItselfHasAutosaveAssociations"
 kind = "test"
-status = "deferred(autosave)"
-decision = "D61"
+status = "na(R01)"
+decision = "D164"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1353,8 +1353,8 @@ area = "associations"
 ruby = "test_circular_references_do_not_perform_unnecessary_queries"
 class = "TestHasManyAutosaveAssociationWhichItselfHasAutosaveAssociations"
 kind = "test"
-status = "deferred(autosave)"
-decision = "D61"
+status = "port"
+decision = "D164"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1364,8 +1364,8 @@ area = "associations"
 ruby = "test_nested_singular_associations_are_validated"
 class = "TestHasManyAutosaveAssociationWhichItselfHasAutosaveAssociations"
 kind = "test"
-status = "deferred(nested-validate)"
-decision = "D124"
+status = "port"
+decision = "D164"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1375,8 +1375,8 @@ area = "associations"
 ruby = "test_index_in_nested_attributes_order_order"
 class = "TestIndexErrorsWithNestedAttributesOnlyMode"
 kind = "test"
-status = "deferred(nested-index-errors)"
-decision = "D124"
+status = "port"
+decision = "D164"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1386,8 +1386,8 @@ area = "associations"
 ruby = "test_index_unaffected_by_reject_if"
 class = "TestIndexErrorsWithNestedAttributesOnlyMode"
 kind = "test"
-status = "deferred(nested-index-errors)"
-decision = "D124"
+status = "port"
+decision = "D164"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1397,8 +1397,8 @@ area = "associations"
 ruby = "test_extend_affects_nested_attributes"
 class = "TestNestedAttributesWithExtend"
 kind = "def"
-status = "deferred(relation-extending)"
-decision = "D61"
+status = "port"
+decision = "D164"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1408,8 +1408,8 @@ area = "associations"
 ruby = "test_should_build_a_new_record_based_on_the_delegated_type"
 class = "TestNestedAttributesForDelegatedType"
 kind = "def"
-status = "deferred(delegated-type)"
-decision = "D61"
+status = "port"
+decision = "D164"
 tags = ["was:na(R05)"]
 
 [[test]]

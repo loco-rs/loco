@@ -64,10 +64,13 @@ mod associations__nested_through_associations;
 /// `associations/required_test.rb`: 7 manifest rows, 2 `port`.
 mod associations__required {}
 mod a3_gaps;
+mod a5;
+mod a5_nested;
+mod a5_gaps;
 /// `autosave_association_test.rb`: 183 manifest rows, 2 `port`.
 mod autosave_association;
 /// `counter_cache_test.rb`: 58 manifest rows, 22 `port`.
-mod counter_cache {}
+mod counter_cache;
 /// `delegated_type_test.rb`: 13 manifest rows, 0 `port`.
 mod delegated_type {}
 /// `habtm_destroy_order_test.rb`: 4 manifest rows, 0 `port`.

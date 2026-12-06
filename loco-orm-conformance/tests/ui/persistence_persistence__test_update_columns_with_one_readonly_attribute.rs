@@ -10,3 +10,4 @@ async fn write(tx: &Transaction<'_>, minivan: ReadonlyMinivan) {
 }
 
 fn main() {}
+// probe-expects: E0599

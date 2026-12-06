@@ -11,3 +11,4 @@ fn main() {
         t.bar("foo");
     });
 }
+// probe-expects: E0599

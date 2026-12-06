@@ -12,3 +12,4 @@ fn main() {
         .id(Id::<User>::new(1))
         .name(Some("hello".to_owned()));
 }
+// probe-expects: E0599

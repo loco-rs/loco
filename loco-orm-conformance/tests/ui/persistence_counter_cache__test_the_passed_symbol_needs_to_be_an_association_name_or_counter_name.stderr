@@ -1,0 +1,48 @@
+error[E0277]: the trait bound `topic::replies_count: CounterReset<Topic>` is not satisfied
+  --> tests/ui/persistence_counter_cache__test_the_passed_symbol_needs_to_be_an_association_name_or_counter_name.rs:15:50
+   |
+15 |     Topic::counters([Id::<Topic>::new(1)]).reset(Topic::replies_count).update(db).await
+   |                                            ----- ^^^^^^^^^^^^^^^^^^^^ unsatisfied trait bound
+   |                                            |
+   |                                            required by a bound introduced by this call
+   |
+help: the trait `Counted` is not implemented for `topic::replies_count`
+  --> tests/ui/persistence_counter_cache__test_the_passed_symbol_needs_to_be_an_association_name_or_counter_name.rs:7:1
+   |
+ 7 | #[model(table = "topics")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+help: the trait `Counted` is implemented for `topic::replies`
+  --> tests/ui/persistence_counter_cache__test_the_passed_symbol_needs_to_be_an_association_name_or_counter_name.rs:7:1
+   |
+ 7 | #[model(table = "topics")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: required for `topic::replies_count` to implement `CounterReset<Topic>`
+note: required by a bound in `Counters::<M, Rs>::reset`
+  --> $WORKSPACE/loco-orm/src/write/counters.rs
+   |
+   |     pub fn reset<R: CounterReset<M>>(self, relations: R) -> Counters<M, R> {
+   |                     ^^^^^^^^^^^^^^^ required by this bound in `Counters::<M, Rs>::reset`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0599]: the method `update` exists for struct `Counters<Topic, topic::replies_count>`, but its trait bounds were not satisfied
+  --> tests/ui/persistence_counter_cache__test_the_passed_symbol_needs_to_be_an_association_name_or_counter_name.rs:15:72
+   |
+ 7 | #[model(table = "topics")]
+   | -------------------------- doesn't satisfy `topic::replies_count: Counted`, `topic::replies_count: CounterReset<Topic>` or `topic::replies_count: Relation`
+...
+15 |     Topic::counters([Id::<Topic>::new(1)]).reset(Topic::replies_count).update(db).await
+   |                                                                        ^^^^^^ method cannot be called on `Counters<Topic, topic::replies_count>` due to unsatisfied trait bounds
+   |
+   = note: the following trait bounds were not satisfied:
+           `topic::replies_count: Counted`
+           which is required by `topic::replies_count: CounterReset<Topic>`
+           `topic::replies_count: Relation`
+           which is required by `topic::replies_count: CounterReset<Topic>`
+note: the traits `Counted` and `Relation` must be implemented
+  --> $WORKSPACE/loco-orm/src/load.rs
+   |
+   | pub trait Relation: Copy + Send + Sync + 'static {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+   | pub trait Counted: Relation {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
