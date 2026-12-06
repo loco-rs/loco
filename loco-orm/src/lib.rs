@@ -46,8 +46,9 @@ pub use driver::{JournalMode, Synchronous};
 pub use error::{Error, Result};
 pub use exec::{
     CacheHit, CacheStats, Cached, Clock, ConnectOptions, Connection, Db, Dialect, Executor, FixedClock, InTransaction, Primary,
-    Replica, Savepoint, StatementEvent, SystemClock, DeprecatedAssociations, DeprecationMode, TransactionEvent, TransactionKind, TransactionOutcome, ExplainRegistry, Transact, Transaction, Writes,
+    Replica, Savepoint, StatementEvent, SystemClock, DeprecatedAssociations, DeprecationMode, TransactionEvent, TransactionKind, TransactionOutcome, ExplainRegistry, Transact, Transaction,
 };
+pub use query::Writes;
 pub use expr::{
     Alias, Array, Bits, Bound, Compare, Cond, Expr, Frame, JsonDoc, LikePattern, RawKey, Sort,
     Text, Window,

@@ -1339,7 +1339,7 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
         db: &E,
     ) -> Result<(M, bool)>
     where
-        E: crate::exec::Writes<M>,
+        E: Writes<M>,
         C: IntoCond<S, I>,
         N: PartialRow<M>,
     {
@@ -1357,7 +1357,7 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
         db: &E,
     ) -> Result<(M, bool)>
     where
-        E: crate::exec::Writes<M>,
+        E: Writes<M>,
         C: IntoCond<S, I>,
         N: PartialRow<M>,
     {
@@ -1402,4 +1402,42 @@ fn taken(error: &Error) -> bool {
             .details()
             .any(|(_, kind, _)| *kind == crate::error::ErrorKind::Taken)
     })
+}
+
+/// An executor that may run a write of `M`: the pool (which opens a transaction when
+/// `M`'s write needs one), a connection, a transaction or a savepoint, as `M` requires.
+/// The bound a generic helper that creates, updates or deletes `M` writes.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` cannot run a write of `{M}`",
+    label = "writes need the primary: `Db`, `Connection`, `Transaction` or `Savepoint`",
+    note = "a model whose write sends several statements also needs a transaction or savepoint"
+)]
+pub trait Writes<M: Model>: Executor + Suits<<M as Model>::Write> {}
+impl<M: Model, E: Executor + Suits<<M as Model>::Write>> Writes<M> for E {}
+
+impl crate::exec::Db {
+    /// After inserting rows with explicit keys: PostgreSQL `setval` of `M`'s key sequence
+    /// to `MAX(key)` so the next default insert does not collide; SQLite does nothing
+    /// (it numbers from `MAX(rowid)`).
+    ///
+    /// # Errors
+    ///
+    /// When the statement fails.
+    pub async fn reset_key_sequence<M: Keyed>(&self) -> Result<()> {
+        if self.dialect() != crate::error::Dialect::Postgres {
+            return Ok(());
+        }
+        let table = crate::render::ddl::quote_table(M::TABLE);
+        let column = crate::render::ddl::quote(M::KEY_COLUMN);
+        let sql = format!(
+            "SELECT setval(pg_get_serial_sequence($1, $2), COALESCE(MAX({column}), 1), \
+             MAX({column}) IS NOT NULL) FROM {table}"
+        );
+        crate::raw::query::<(Option<i64>,)>(&sql)
+            .bind(table.clone())
+            .bind(M::KEY_COLUMN.to_string())
+            .first(self)
+            .await?;
+        Ok(())
+    }
 }

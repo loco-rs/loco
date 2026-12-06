@@ -491,20 +491,26 @@ impl<E: InTransaction + Primary> Suits<MultiStatement> for E {}
 /// A pool runs a multi-statement write in a transaction of its own (D87).
 impl Suits<MultiStatement> for Db {}
 
-/// An executor that may run a write of `M`: the pool (which opens a transaction when
-/// `M`'s write needs one), a connection, a transaction or a savepoint, as `M` requires.
-/// The bound a generic helper that creates, updates or deletes `M` writes.
-#[diagnostic::on_unimplemented(
-    message = "`{Self}` cannot run a write of `{M}`",
-    label = "writes need the primary: `Db`, `Connection`, `Transaction` or `Savepoint`",
-    note = "a model whose write sends several statements also needs a transaction or savepoint"
-)]
-pub trait Writes<M: crate::Model>: Executor + Suits<<M as crate::Model>::Write> {}
-impl<M: crate::Model, E: Executor + Suits<<M as crate::Model>::Write>> Writes<M> for E {}
 
-/// The table argument of `pg_get_serial_sequence`: quoted per part, as it parses a name.
-fn table_for_sequence(table: &str) -> String {
-    crate::render::ddl::quote_table(table)
+fn plain(sql: String) -> Statement {
+    Statement {
+        reports: Vec::new(),
+        skip_cache: false,
+        sql,
+        binds: Vec::new(),
+    }
+}
+
+async fn database_exists(admin: &Db, name: &str) -> Result<bool> {
+    let mut statement = plain("SELECT COUNT(*) FROM pg_database WHERE datname = $1".to_owned());
+    statement.binds.push(crate::types::Bind::Text(name.to_owned()));
+    let rows = admin.__fetch(statement).await?;
+    let count = rows
+        .first()
+        .map(|row| <i64 as crate::types::SqlType>::decode(row, 0))
+        .transpose()?
+        .flatten();
+    Ok(count.unwrap_or(0) > 0)
 }
 
 fn lock<T>(mutex: &StdMutex<T>) -> MutexGuard<'_, T> {
@@ -617,21 +623,16 @@ impl Db {
             Dialect::Postgres => {
                 let (admin, name) = postgres_admin(url)?;
                 let admin = Self::connect(&admin).await?;
-                let exists = crate::raw::query::<(i64,)>(
-                    "SELECT COUNT(*) FROM pg_database WHERE datname = $1",
-                )
-                .bind(name.clone())
-                .one(&admin)
-                .await;
+                let exists = database_exists(&admin, &name).await;
                 let outcome = match exists {
-                    Ok((0,)) => crate::raw::execute(&format!(
-                        "CREATE DATABASE {} WITH ENCODING='UTF8'",
-                        crate::render::ddl::quote(&name)
-                    ))
-                    .run(&admin)
-                    .await
-                    .map(|_| true),
-                    Ok(_) => Ok(false),
+                    Ok(false) => admin
+                        .__execute(plain(format!(
+                            "CREATE DATABASE {} WITH ENCODING='UTF8'",
+                            crate::render::ddl::quote(&name)
+                        )))
+                        .await
+                        .map(|_| true),
+                    Ok(true) => Ok(false),
                     Err(error) => Err(error),
                 };
                 admin.close().await;
@@ -666,21 +667,15 @@ impl Db {
                 let (admin, name) = postgres_admin(url)?;
                 let admin = Self::connect(&admin).await?;
                 let outcome = async {
-                    let (count,) = crate::raw::query::<(i64,)>(
-                        "SELECT COUNT(*) FROM pg_database WHERE datname = $1",
-                    )
-                    .bind(name.clone())
-                    .one(&admin)
-                    .await?;
-                    if count == 0 {
+                    if !database_exists(&admin, &name).await? {
                         return Ok(false);
                     }
-                    crate::raw::execute(&format!(
-                        "DROP DATABASE {}",
-                        crate::render::ddl::quote(&name)
-                    ))
-                    .run(&admin)
-                    .await?;
+                    admin
+                        .__execute(plain(format!(
+                            "DROP DATABASE {}",
+                            crate::render::ddl::quote(&name)
+                        )))
+                        .await?;
                     Ok(true)
                 }
                 .await;
@@ -688,31 +683,6 @@ impl Db {
                 outcome
             }
         }
-    }
-
-    /// After inserting rows with explicit keys: PostgreSQL `setval` of `M`'s key sequence
-    /// to `MAX(key)` so the next default insert does not collide; SQLite does nothing
-    /// (it numbers from `MAX(rowid)`).
-    ///
-    /// # Errors
-    ///
-    /// When the statement fails.
-    pub async fn reset_key_sequence<M: crate::Keyed>(&self) -> Result<()> {
-        if self.inner.dialect != Dialect::Postgres {
-            return Ok(());
-        }
-        let table = crate::render::ddl::quote_table(M::TABLE);
-        let column = crate::render::ddl::quote(M::KEY_COLUMN);
-        let sql = format!(
-            "SELECT setval(pg_get_serial_sequence($1, $2), COALESCE(MAX({column}), 1), \
-             MAX({column}) IS NOT NULL) FROM {table}"
-        );
-        crate::raw::query::<(Option<i64>,)>(&sql)
-            .bind(table_for_sequence(M::TABLE))
-            .bind(M::KEY_COLUMN.to_string())
-            .first(self)
-            .await?;
-        Ok(())
     }
 
     /// Open a pool with default options.
