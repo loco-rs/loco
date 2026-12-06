@@ -31,6 +31,23 @@ You are the coordinator of the Loco ORM build. Run `/orm-resume` and follow this
 - Deferred buckets by size: autosave 202, collection-proxy 140, nested-attributes 116, schema-reflection 109, query-cache 95, STI 89.
 
 ## Next actions
+- 20:00: Verify 42 is GREEN after the R5 and C3 merges. KPI 2: sqlite 2478/3921 (63.2%), pg 2524/3963 (63.7%). KPI 4: 0 of 3444. KPI 5: 143/143. The status page is republished (1796587178-e302).
+  - Merge procedure:
+    - Resolve conflicts in code files by hand.
+    - Use union.py ONLY for notes and lists (DECISIONS, GAPS-PP, guide, sql-equivalences, then fix any `[[equivalent]]` headers).
+    - Dedupe the `pub mod` lines in conformance src/ar.rs and the `mod` lines in tests/associations/main.rs.
+    - Run guidesort.py.
+    - Units are told not to run crate-wide cargo fmt.
+  - O1 (session_01GMTETgeEXa5tKrcXqNkERE, D182) has been told that C3 is on the base. Its job is to unify check_inner with the nested keys `L<line>[#occ]/<k>:<kind>`, add the kind check, and migrate the C3 and R5 sites.
+  - Running:
+    - B2: belongs_to, D184 §86, session_01GMTETgjiRyLsWjgSL7VvA8
+    - A6: associations_test, D185 §87, session_01GMTETiNbyigdjiZCMHjVzg
+    - I3: insert_all and autosave, D186 §88, session_01GMTEThvkjGARNBU1H4K2Na
+  - Next free decision: D187. Next guide section: §89.
+  - Candidate build units, for gaps that keep recurring:
+    - composite primary keys (macro TODO at lib.rs:487); dozens of rows across files
+    - integer-backed db_enum
+    - eager_load self-join alias
 - 18:58: Verify 41 GREEN after Q6, T4 and H4 were merged under one verify. KPI 2: sqlite 2407/3922 (61.4%), pg 2453/3970 (61.9%). KPI 4: 0 of 3356. KPI 5: 143/143. Status page republished (1796583465-4b9d). The fmt sub-check fails but is not enforced; cargo fmt is due at the batch boundary.
   - Ratchet lesson: an na row's `decision` must name a number that has a `| D<n> |` row in DECISIONS.md. D61 has no row, so Q6's na rows now cite D180, and the briefs say so.
   - Running:
