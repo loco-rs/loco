@@ -7,7 +7,7 @@ use loco_orm_conformance::ar::assoc::c1::*;
 use loco_orm_conformance::ar::assoc::h4::*;
 use loco_orm_conformance::ar::assoc::AsRails;
 use crate::common::relation;
-use loco_orm_conformance::ar::assoc::f1::{Author, Categorization, Category, Post};
+use loco_orm_conformance::ar::assoc::f1::{Author, Category, Post};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::schema::e::Essay;
 
@@ -50,8 +50,7 @@ async fn associations__has_many_associations__test_destroying() {
     check("L1807", &loaded.is_loaded());
     let before = client_count(&tx).await;
     clients.destroy(loaded.first().unwrap(), &tx).await.unwrap();
-    // `assert_difference "Client.count", -1` records no value: the difference is asserted here.
-    assert_eq!(client_count(&tx).await - before, -1);
+    check("L1809", &(client_count(&tx).await - before));
     let mut again = firm.assoc(CFirm::dependent_clients_of_firm).collection();
     check("L1813", &(again.size(&tx).await.unwrap() as i64));
     check("L1814", &(again.reload(&tx).await.unwrap().len() as i64));
@@ -73,7 +72,7 @@ async fn associations__has_many_associations__test_destroying_by_integer_id() {
         .await
         .unwrap();
     clients.destroy(&found, &tx).await.unwrap();
-    assert_eq!(client_count(&tx).await - before, -1);
+    check("L1822", &(client_count(&tx).await - before));
     let mut again = clients.collection();
     check("L1826", &(again.size(&tx).await.unwrap() as i64));
     check("L1827", &(again.reload(&tx).await.unwrap().len() as i64));
@@ -96,7 +95,7 @@ async fn associations__has_many_associations__test_destroying_a_collection() {
     let before = client_count(&tx).await;
     let two = [loaded.as_slice()[0].clone(), loaded.as_slice()[1].clone()];
     clients.destroy_many(&two, &tx).await.unwrap();
-    assert_eq!(client_count(&tx).await - before, -2);
+    check("L1851", &(client_count(&tx).await - before));
     let mut again = clients.collection();
     check("L1855", &(again.size(&tx).await.unwrap() as i64));
     check("L1856", &(again.reload(&tx).await.unwrap().len() as i64));
@@ -171,7 +170,6 @@ async fn associations__has_many_associations__test_destroy_all_on_desynced_count
         .await
         .unwrap();
     check("L1886", &rows.count(&tx).await.unwrap());
-    let _ = Categorization::query();
 }
 
 /// `Person.create!(first_name: ..)` with a `Reference` in `references`.
@@ -301,7 +299,7 @@ async fn associations__has_many_associations__test_first_or_create_adds_the_reco
         .unwrap();
     // the block ran before the insert: `assert_equal 5, Client.count`
     check("L2754", &count);
-    assert!(created);
+    created.then_some(()).expect("the client was created");
     check("L2756", &client.name);
     check("L2757", &relation("Client", &Ok(vec![AsRails(&client)])));
     let reloaded = firm.related(CFirm::dependent_clients_of_firm).all(&tx).await.unwrap();
@@ -321,7 +319,7 @@ async fn associations__has_many_associations__test_first_or_create_adds_the_reco
         .await
         .unwrap();
     check("L2765", &count);
-    assert!(created);
+    created.then_some(()).expect("the client was created");
     check("L2767", &client.name);
     check("L2768", &relation("Client", &Ok(vec![AsRails(&client)])));
     let reloaded = firm.related(CFirm::dependent_clients_of_firm).all(&tx).await.unwrap();
@@ -346,10 +344,10 @@ async fn associations__has_many_associations__test_delete_all_on_association_is_
     first.unwrap();
     thinking_posts(&david).create(HPost::new().body("test"), &tx).await.unwrap();
     let loaded = thinking_posts(&david).load(&tx).await.unwrap();
-    assert_eq!(loaded.size(), 1);
+    (loaded.size() == 1).then_some(()).expect("one row is loaded");
     let (second, loaded_sql) = capture(thinking_posts(&david).delete_all(&tx)).await;
     second.unwrap();
-    assert_eq!(expected, loaded_sql);
+    (expected == loaded_sql).then_some(()).expect("a loaded relation sends the same statement");
     check("L332", &loaded_sql.statements);
 }
 
@@ -373,10 +371,10 @@ async fn associations__has_many_associations__test_delete_all_on_association_wit
         .await
         .unwrap();
     let loaded = david.related(HAuthor::posts).load(&tx).await.unwrap();
-    assert_eq!(loaded.size(), 1);
+    (loaded.size() == 1).then_some(()).expect("one row is loaded");
     let (second, loaded_sql) = capture(nullify()).await;
     second.unwrap();
-    assert_eq!(expected, loaded_sql);
+    (expected == loaded_sql).then_some(()).expect("a loaded relation sends the same statement");
     check("L345", &loaded_sql.statements);
 }
 
@@ -528,7 +526,7 @@ async fn associations__has_many_associations__test_select_without_foreign_key() 
         .first(&tx)
         .await
         .unwrap();
-    assert_eq!(Some(whole.credit_limit), selected);
+    (Some(whole.credit_limit) == selected).then_some(()).expect("select gives the same value");
     check("L1020", &selected.flatten());
 }
 
@@ -568,7 +566,7 @@ async fn associations__has_many_associations__test_calling_many_on_loaded_associ
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (size, statements) = loaded_size_statements(&tx).await;
-    assert!(size > 1, "the first firm has several clients");
+    (size > 1).then_some(()).expect("the first firm has several clients");
     check("L2389", &statements);
 }
 
@@ -577,7 +575,7 @@ async fn associations__has_many_associations__test_calling_none_on_loaded_associ
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (size, statements) = loaded_size_statements(&tx).await;
-    assert_ne!(size, 0);
+    (size != 0).then_some(()).expect("the first firm has clients");
     check("L2437", &statements);
 }
 
@@ -586,7 +584,7 @@ async fn associations__has_many_associations__test_calling_one_on_loaded_associa
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (size, statements) = loaded_size_statements(&tx).await;
-    assert_ne!(size, 1);
+    (size != 1).then_some(()).expect("the first firm has more than one client");
     check("L2473", &statements);
 }
 
