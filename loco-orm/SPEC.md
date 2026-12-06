@@ -3161,3 +3161,5 @@ what follows is what no test covers. Each risk is owned by a proof or cell.
     and their index behaviour were not run.
 13. **Corpus expressibility** (`docs/corpus-expressibility.md`) was classified by
     reading each step's text against this document; no step was implemented.
+
+`#[belongs_to(.., dependent = delete | delete_all)]` (D170, guide §74) deletes the target after the owner's own `DELETE` (`delete`: through the target's delete and callbacks; `delete_all`: one statement). A preload binds at most 10 000 keys per statement and runs one statement per chunk.

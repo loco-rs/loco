@@ -3255,3 +3255,30 @@ Topic::counters([id]).reset((Topic::replies, Topic::unique_replies)).touch().upd
 `reset_counters(id, :undefined_count)` is a compile error (the relation is not an item of the
 model); a string name or a string id is not a form here. `increment_counter`/`decrement_counter`
 are `add(col, n)` with the sign of `n`. Composite-key counters wait for composite keys.
+
+## 74. `belongs_to` with `dependent`, and preloads over many keys (E3, D170)
+
+A `belongs_to` may name `dependent = delete` (Rails `dependent: :destroy`: the target goes
+through its own delete, callbacks included) or `dependent = delete_all` (Rails `dependent:
+:delete`: one `DELETE`, no callbacks). It runs **after** the owner's own `DELETE`, so a foreign key
+from the owner to the target is already gone. `nullify` and `restrict` are not forms here: the
+owner is the one that holds the key.
+
+```rust,ignore
+#[model(table = "authors")]
+#[belongs_to(author_address: AuthorAddress, dependent = delete)]
+#[belongs_to(author_address_extra: AuthorAddress, foreign_key = author_address_extra_id, dependent = delete_all)]
+pub struct Author { /* .. */ }
+
+// david.destroy: the author row, then both addresses
+author.delete(db).await?;
+```
+
+A preload (`.with(Post::comments)`) binds the parents' keys in an `IN (..)` list. Past 10 000
+distinct keys it sends one statement per 10 000 (a statement binds at most 32 766 values on SQLite),
+and a parent's rows are the rows of its own key's statement.
+
+```rust,ignore
+// Citation.preload(:reference_of) over 65 536 rows: seven statements, one result
+let citations = Citation::query().with(Citation::reference_of).all(db).await?;
+```

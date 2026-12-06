@@ -309,56 +309,56 @@ async fn associations__belongs_to_associations__test_reflect_the_most_recent_cha
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_where_with_custom_primary_key() {
-    // Rails L57: relation-through
-    if gap("relation-through") {
+    // Rails L57: relation-primary-key
+    if gap("relation-primary-key") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_find_by_with_custom_primary_key() {
-    // Rails L61: relation-through
-    if gap("relation-through") {
+    // Rails L61: relation-primary-key
+    if gap("relation-primary-key") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_where_on_polymorphic_association_with_nil() {
-    // Rails L65: relation-through
-    if gap("relation-through") {
+    // Rails L65: assoc-fixture-models
+    if gap("assoc-fixture-models") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_where_on_polymorphic_association_with_empty_array() {
-    // Rails L70: relation-through
-    if gap("relation-through") {
+    // Rails L70: assoc-fixture-models
+    if gap("assoc-fixture-models") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_where_on_polymorphic_association_with_cpk() {
-    // Rails L74: relation-through
-    if gap("relation-through") {
+    // Rails L74: assoc-fixture-models
+    if gap("assoc-fixture-models") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_belongs_to_with_primary_key() {
-    // Rails L104: relation-through
-    if gap("relation-through") {
+    // Rails L104: relation-primary-key
+    if gap("relation-primary-key") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_belongs_to_with_primary_key_joins_on_correct_column() {
-    // Rails L109: relation-through
-    if gap("relation-through") {
+    // Rails L109: relation-primary-key
+    if gap("relation-primary-key") {
         return;
     }
 }
@@ -397,24 +397,24 @@ async fn associations__belongs_to_associations__test_required_belongs_to_config(
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_eager_loading_with_primary_key() {
-    // Rails L321: relation-through
-    if gap("relation-through") {
+    // Rails L321: relation-primary-key
+    if gap("relation-primary-key") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_eager_loading_with_primary_key_as_symbol() {
-    // Rails L328: relation-through
-    if gap("relation-through") {
+    // Rails L328: relation-primary-key
+    if gap("relation-primary-key") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_creating_the_belonging_object_with_primary_key() {
-    // Rails L353: relation-through
-    if gap("relation-through") {
+    // Rails L353: relation-primary-key
+    if gap("relation-primary-key") {
         return;
     }
 }
@@ -429,8 +429,8 @@ async fn associations__belongs_to_associations__test_failing_create() {
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_with_polymorphic_and_condition() {
-    // Rails L581: relation-through
-    if gap("relation-through") {
+    // Rails L581: assoc-fixture-models
+    if gap("assoc-fixture-models") {
         return;
     }
 }
@@ -489,8 +489,8 @@ async fn associations__belongs_to_associations__test_belongs_to_counter_with_ass
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_belongs_to_with_primary_key_counter() {
-    // Rails L670: relation-through
-    if gap("relation-through") {
+    // Rails L670: relation-primary-key
+    if gap("relation-primary-key") {
         return;
     }
 }
@@ -526,8 +526,8 @@ async fn associations__belongs_to_associations__test_belongs_to_counter_with_rea
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_belongs_to_reassign_with_namespaced_models_and_counters() {
-    // Rails L742: relation-through
-    if gap("relation-through") {
+    // Rails L742: assoc-fixture-models
+    if gap("assoc-fixture-models") {
         return;
     }
 }
@@ -662,8 +662,8 @@ async fn associations__belongs_to_associations__test_field_name_same_as_foreign_
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_counter_cache() {
-    // Rails L986: relation-through
-    if gap("relation-through") {
+    // Rails L986: counter-cache-size
+    if gap("counter-cache-size") {
         return;
     }
 }
@@ -690,8 +690,8 @@ async fn associations__belongs_to_associations__test_concurrent_counter_cache_do
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_custom_counter_cache() {
-    // Rails L1042: relation-through
-    if gap("relation-through") {
+    // Rails L1042: counter-cache-size
+    if gap("counter-cache-size") {
         return;
     }
 }
@@ -732,16 +732,16 @@ async fn associations__belongs_to_associations__test_destroying_child_with_unloa
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_polymorphic_counter_cache() {
-    // Rails L1388: relation-through
-    if gap("relation-through") {
+    // Rails L1388: counter-cache-morph
+    if gap("counter-cache-morph") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_polymorphic_with_custom_name_counter_cache() {
-    // Rails L1449: relation-through
-    if gap("relation-through") {
+    // Rails L1449: counter-cache-morph
+    if gap("counter-cache-morph") {
         return;
     }
 }
@@ -756,8 +756,8 @@ async fn associations__belongs_to_associations__test_should_set_foreign_key_on_c
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_self_referential_belongs_to_with_counter_cache_assigning_nil() {
-    // Rails L1566: relation-through
-    if gap("relation-through") {
+    // Rails L1566: assoc-fixture-models
+    if gap("assoc-fixture-models") {
         return;
     }
 }
@@ -772,32 +772,32 @@ async fn associations__belongs_to_associations__test_belongs_to_with_id_assignin
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_polymorphic_with_custom_primary_key() {
-    // Rails L1600: relation-through
-    if gap("relation-through") {
+    // Rails L1600: relation-primary-key
+    if gap("relation-primary-key") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_destroying_polymorphic_child_with_unloaded_parent_and_touch_is_possible_with_has_many_inversing() {
-    // Rails L1611: relation-through
-    if gap("relation-through") {
+    // Rails L1611: assoc-fixture-models
+    if gap("assoc-fixture-models") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_polymorphic_with_false() {
-    // Rails L1622: relation-through
-    if gap("relation-through") {
+    // Rails L1622: assoc-fixture-models
+    if gap("assoc-fixture-models") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_multiple_counter_cache_with_after_create_update() {
-    // Rails L1670: relation-through
-    if gap("relation-through") {
+    // Rails L1670: assoc-fixture-models
+    if gap("assoc-fixture-models") {
         return;
     }
 }

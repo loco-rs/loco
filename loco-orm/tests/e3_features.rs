@@ -1,9 +1,14 @@
 //! Unit E3 (D170): a `belongs_to` with `dependent` (the target goes after the owner's own
 //! `DELETE`), and a preload over more keys than one statement binds (chunked). Behaviour runs
-//! on SQLite always and on Postgres when `ORM_PG_URL` is set. `docs/guide/associations.md`
+//! on SQLite always and on Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md`
 //! §74 is `guide_dependent_page`.
 
-#![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used, clippy::too_many_lines)]
+#![allow(
+    clippy::panic,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::too_many_lines
+)]
 
 use loco_orm::prelude::*;
 use loco_orm::raw;
@@ -62,11 +67,17 @@ async fn guide_dependent_page(db: &Db) -> Result<()> {
     assert_eq!(Owner::query().count(db).await?, 1);
 
     let (_, part) = make("destroyed").await?;
-    DestroyingPart::find(Id::new(*part.id.get()), db).await?.delete(db).await?;
+    DestroyingPart::find(Id::new(*part.id.get()), db)
+        .await?
+        .delete(db)
+        .await?;
     assert_eq!(Owner::query().count(db).await?, 1);
 
     let (_, part) = make("deleted").await?;
-    DeletingPart::find(Id::new(*part.id.get()), db).await?.delete(db).await?;
+    DeletingPart::find(Id::new(*part.id.get()), db)
+        .await?
+        .delete(db)
+        .await?;
     assert_eq!(Owner::query().count(db).await?, 1);
     Ok(())
 }
@@ -109,8 +120,11 @@ async fn postgres() -> Result<()> {
         raw::execute(statement).run(&db).await?;
     }
     guide_dependent_page(&db).await?;
-    chunked_preload(&db, "INSERT INTO e3_owners (name) SELECT 'many' FROM generate_series(1, 10050)")
-        .await?;
+    chunked_preload(
+        &db,
+        "INSERT INTO e3_owners (name) SELECT 'many' FROM generate_series(1, 10050)",
+    )
+    .await?;
     for statement in ["DROP TABLE e3_parts", "DROP TABLE e3_owners"] {
         raw::execute(statement).run(&db).await?;
     }

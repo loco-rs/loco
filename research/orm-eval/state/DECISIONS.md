@@ -129,6 +129,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D165 | Unit I2: `Model::counters(keys)` is `update_counters` / `increment_counter` / `reset_counters` (`add`, `reset`, `touch`), `has_many(.., counter_cache = col)`; the deferred rows of `inheritance_test` (55) and `counter_cache_test` (35) are ported, gapped, compile-fail or `na`; `check_instants` for `assert_touching` | see ## D165 |
 | D167 | `scripts/orm/ui_probe_lint.py` runs in V0: each trybuild compile-fail probe must fail for its own reason (the error its `.stderr` pins), not an unrelated one; an exception is marked with a trailing `// probe-expects: EXXXX`. Keeps KPI 5 honest. | coordinator |
 | D168 | Port backlog by Rails file: `scripts/orm/port_backlog.py` lists `port` rows that do not pass on SQLite (1547 at 1afc84e). Next port units are cut from it: Q4 finder+calculations (D169, §73), E3 eager+belongs_to+has_one (D170, §74), R2 relations+where+update_all (D171, §75); none edits render/select.rs while H3 owns it. | coordinator |
+| D170 | Unit E3: `belongs_to(.., dependent = delete \| delete_all)` runs after the owner's DELETE; preloads chunk at 10 000 keys; belongs_to counter-cache, has_one dependence and eager rows ported; stale `relation-through` stubs re-slugged. | see `decisions/D170.md` |
 
 ## D61 — Absent is a gap, not an exclusion (supersedes D60; reopens D47 and SPEC §11/§12 exclusions)
 

@@ -53,7 +53,13 @@ thread_local! {
 
 /// `Account.destroyed_account_ids[firm_id]`.
 pub fn destroyed_account_ids(firm: i64) -> Vec<i64> {
-    DESTROYED_ACCOUNTS.with(|d| d.borrow().iter().filter(|(f, _)| *f == firm).map(|(_, a)| *a).collect())
+    DESTROYED_ACCOUNTS.with(|d| {
+        d.borrow()
+            .iter()
+            .filter(|(f, _)| *f == firm)
+            .map(|(_, a)| *a)
+            .collect()
+    })
 }
 
 /// `Account`: `after_destroy` records the id under its firm.
