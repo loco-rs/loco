@@ -9,13 +9,6 @@ use std::io::Write as _;
 use crate::ast::Statement;
 use crate::error::{Dialect, Error, Result};
 
-/// Render-internal outcome of a ported writer: `NotPorted` falls back to legacy.
-#[allow(dead_code)]
-pub(crate) enum W {
-    Fail(Error),
-    NotPorted(&'static str),
-}
-
 /// Equality of two renderings; `None` means identical.
 pub(crate) trait Dual {
     fn same(&self, other: &Self) -> Option<String>;
@@ -56,6 +49,35 @@ fn describe<T: Debug>(r: &Result<T>) -> String {
     match r {
         Ok(v) => format!("{v:?}"),
         Err(e) => format!("error[{}]: {e}", e.label()),
+    }
+}
+
+/// Record that `entry` fell back to legacy because a node is not ported yet: one JSON line
+/// in `dual-fallback-<tier>.jsonl`, beside `$LOCO_ORM_DUAL_LOG` (`dual-<tier>.jsonl`).
+pub(crate) fn fallback(entry: &'static str, dialect: Dialect, what: &'static str) {
+    let Some(log) = std::env::var_os("LOCO_ORM_DUAL_LOG") else {
+        return;
+    };
+    let log = std::path::PathBuf::from(log);
+    let name = log
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("dual.jsonl");
+    let name = match name.strip_prefix("dual-") {
+        Some(rest) => format!("dual-fallback-{rest}"),
+        None => format!("{name}.fallback"),
+    };
+    let line = serde_json::json!({
+        "entry": entry,
+        "dialect": format!("{dialect:?}"),
+        "node": what,
+    });
+    if let Ok(mut f) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(log.with_file_name(name))
+    {
+        let _ = f.write_all(format!("{line}\n").as_bytes());
     }
 }
 
@@ -123,17 +145,21 @@ mod tests {
         }
     }
 
-    fn run(
-        ours: Result<Statement>,
-        legacy: Result<Statement>,
-    ) -> (Result<()>, usize) {
+    fn run(ours: Result<Statement>, legacy: Result<Statement>) -> (Result<()>, usize) {
         let path = std::env::temp_dir().join(format!(
             "dual-test-{}-{:?}.jsonl",
             std::process::id(),
             std::thread::current().id()
         ));
         let _ = std::fs::remove_file(&path);
-        let r = check_to(Some(path.as_os_str()), "t", Dialect::Sqlite, &"ast", &ours, || legacy);
+        let r = check_to(
+            Some(path.as_os_str()),
+            "t",
+            Dialect::Sqlite,
+            &"ast",
+            &ours,
+            || legacy,
+        );
         let text = std::fs::read_to_string(&path).unwrap_or_default();
         let _ = std::fs::remove_file(&path);
         if let Some(line) = text.lines().next() {

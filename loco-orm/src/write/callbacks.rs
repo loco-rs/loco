@@ -490,18 +490,3 @@ impl<M: Model> Chain<M> {
         }
     }
 }
-
-impl<M: Model, T> super::Changes<M, T> {
-    /// Set the column to a bound value (`set_some`): the PATCH setter's single write
-    /// path. A later call for the same column replaces the earlier one.
-    #[doc(hidden)]
-    #[must_use]
-    pub fn __set_bind<C: crate::model::Column<Model = M>>(
-        mut self,
-        bind: crate::types::Bind,
-    ) -> Self {
-        self.sets.retain(|(name, _)| *name != C::NAME);
-        self.sets.push((C::NAME, crate::ast::Node::Bind(bind)));
-        self
-    }
-}

@@ -134,7 +134,7 @@ and by both drivers before any builder runs.
 | `backend/postgres/query.rs:86` | `panic!` | U5 | `Value::Array(ArrayType::Enum)`; render never constructs `Value::Array` or `Value::Enum` (guard test) |
 | `backend/postgres/query.rs:395` | `panic!` | U5 | `Value::Array(ArrayType::Enum)`; render never constructs `Value::Array` or `Value::Enum` (guard test) |
 | `backend/postgres/table.rs:116` | `unimplemented!` | U4 | `ColumnType::Year`; ddl.rs builds only `ColumnType::custom(..)` with the type text from `type_sql` (guard test (`ddl.rs` section): every `ColumnType::` is `custom(`) |
-| `backend/postgres/table.rs:128` | `panic!` | U4 | `ALTER TABLE` with no option; each of ddl.rs's three `alter(table)` calls chains exactly one of `add_column`/`drop_column`/`rename_column` (guard test checks; `render::ddl::tests::sea_query_ddl_paths_render_on_both_dialects` renders all three) |
+| `backend/postgres/table.rs:128` | `panic!` | U4 | `ALTER TABLE` with no option; each of ddl.rs's three `alter(table)` calls chains exactly one of `add_column`/`drop_column`/`rename_column` (guard test checks; `render::legacy::ddl::tests::sea_query_ddl_paths_render_on_both_dialects` renders all three) |
 | `backend/postgres/table.rs:249` | `panic!` | U4 | `PartitionBy::Key`; ddl.rs never partitions (guard test (`ddl.rs` section) forbids `partition`) |
 | `backend/postgres/table.rs:272` | `panic!` | U4 | `PartitionValues::LessThan`; same as `postgres/table.rs:249` |
 | `backend/postgres/table.rs:311` | `unimplemented!` | U4 | `auto_increment` on a non-integer type; ddl.rs never sets sea-query's `auto_increment` — identity is text in `ColumnDef::extra` (guard test (`ddl.rs` section) forbids `auto_increment`) |

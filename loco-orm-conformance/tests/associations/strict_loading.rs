@@ -143,7 +143,7 @@ use loco_orm_conformance::ar::assoc::l1::Project;
 async fn joined(tx: &Transaction<'_>) {
     let dev = first_developer(tx).await;
     let project = Project::query().order_by(Project::id).first(tx).await.unwrap().unwrap();
-    dev.assoc(StrictDeveloper::projects).push(tx, &project).await.unwrap();
+    dev.assoc(StrictDeveloper::projects).push(&project, tx).await.unwrap();
 }
 
 async fn with_projects(tx: &Transaction<'_>) -> Option<Project> {

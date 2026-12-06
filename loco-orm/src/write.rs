@@ -6,7 +6,7 @@ mod graph;
 mod nested;
 pub use nested::{nested_flag, nested_key, nested_nullable, IntoEntries, Nested, NestedMany, NestedModel, NestedParams, NestedRel};
 pub use graph::{Destroy, Graph, IntoChild, Kid, Kids, Parent, Pending, Has, Belongs};
-pub use assoc::{HabtmOf, retarget_keyed_row, retarget_unkeyed_row, remove_keyed_rows, remove_unkeyed_rows, Assoc, BelongsToOf, Built, HasManyOf, Loaded, HasOneOf, Joined, Owns, PartialRow, ThroughJoin, ThroughManyOf, ThroughOneOf};
+pub use assoc::{HabtmOf, retarget_keyed_row, retarget_unkeyed_row, remove_keyed_rows, remove_unkeyed_rows, Assoc, BelongsToOf, Built, HasManyOf, Collection, HasOneOf, Joined, Owns, PartialRow, ThroughJoin, ThroughManyOf, ThroughOneOf};
 pub mod callbacks;
 pub mod dirty;
 
@@ -627,7 +627,7 @@ where
 }
 
 /// What a `dependent` option does to the rows that depend on a deleted record. Also the
-/// argument of `collection.delete_all(db, how)`.
+/// argument of `collection.delete_all(how, db)`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Dependent {
     /// Delete each row through the typed delete path (hooks and their dependents run).
@@ -1182,6 +1182,14 @@ impl<M: Model, T> Changes<M, T> {
         self.sets.retain(|(name, _)| *name != column);
         self.sets.push((column, node));
         self
+    }
+
+    /// Set the column to a bound value (`set_some`): the PATCH setter's single write
+    /// path. A later call for the same column replaces the earlier one.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn __set_bind<C: Column<Model = M>>(self, bind: crate::types::Bind) -> Self {
+        self.set(C::NAME, Node::Bind(bind))
     }
 
     /// Set a NOT NULL column of this model to a value or an expression that cannot

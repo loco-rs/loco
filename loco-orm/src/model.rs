@@ -762,7 +762,7 @@ impl<M: FoundRow> Required<M> for Result<Option<M>> {
 
 /// Operations on one stored record.
 pub trait Record: Keyed {
-    /// The writer proxy of an association (`post.assoc(Post::comments).create(&db, new)`).
+    /// The writer proxy of an association (`post.assoc(Post::comments).create(new, &db)`).
     fn assoc<R: crate::write::Assoc<Source = Self>>(&self, _relation: R) -> R::Proxy<'_>
     where
         Self: Sized,
