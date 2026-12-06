@@ -5,6 +5,7 @@
 
 use crate::oracle::Dialect;
 use loco_orm::prelude::*;
+use loco_orm::LikePattern;
 
 /// Arel's `users`.
 #[model(table = "users")]

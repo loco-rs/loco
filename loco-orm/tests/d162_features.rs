@@ -10,6 +10,7 @@
 
 use loco_orm::prelude::*;
 use loco_orm::raw;
+use loco_orm::{Composed, Dialect};
 
 /// `implicit_order_column = ["title", "author"]`: `first` and `last` order by them, then the key.
 #[model(table = "q3_notes", implicit_order = [title, author])]

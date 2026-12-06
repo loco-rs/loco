@@ -74,7 +74,7 @@ impl Hooks for App {
         Ok(())
     }
     async fn seed(ctx: &AppContext, base: &Path) -> Result<()> {
-        User::seed(&base.join("users.yaml"), &ctx.db).await?;
+        db::seed::<User>(&ctx.db, &base.join("users.yaml")).await?;
         Ok(())
     }
 }

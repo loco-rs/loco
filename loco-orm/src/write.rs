@@ -1042,8 +1042,9 @@ pub struct InsertMany<M> {
 }
 
 impl<M: Writable> InsertMany<M> {
-    #[doc(hidden)]
-    pub fn __new<R>(rows: R) -> Self
+    /// A bulk insert of `rows` (anything that is a [`NewRow`] of `M`: create shapes or
+    /// whole records). `Post::insert_many` is this with the model fixed.
+    pub fn new<R>(rows: R) -> Self
     where
         R: IntoIterator,
         R::Item: NewRow<M>,

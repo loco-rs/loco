@@ -301,6 +301,8 @@ unit_tests() {  # unit_tests DIALECT MACROS-SUFFIX: the runtime crates' own test
   local rc=0
   run_pkg loco-orm "$D/tests-loco-orm-$1.txt" --all-targets || rc=1
   run_pkg loco-orm-macros "$D/tests-loco-orm-macros$2.txt" --all-targets || rc=1
+  # D161: the guide pages compile and run as doctests against guide::bookstore (feature `guide`).
+  [ "$1" = sqlite ] && { run_pkg loco-orm "$D/tests-loco-orm-guide.txt" --doc --features guide || rc=1; }
   return $rc
 }
 conformance_rev() { ORM_REVERSE_UNORDERED_SELECTS=1 conformance sqlite rev; }

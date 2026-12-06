@@ -13,7 +13,7 @@ error[E0599]: `Locked<Post>` is not an iterator
   | ----------------------------------- doesn't satisfy `Locked<Post>: Iterator`
   |
   = note: found the following associated functions; to be used as methods, functions must have a `self` parameter
-note: the candidate is defined in the trait `loco_orm::Model`
+note: the candidate is defined in the trait `Model`
  --> src/model.rs
   |
   |     fn count<E: Executor>(db: &E) -> impl Future<Output = Result<i64>> + Send {

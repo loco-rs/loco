@@ -1,7 +1,7 @@
 error[E0277]: `Post` is not part of this query (scope `User`); join it or use a relation condition
-  --> tests/ui/w1_exists_scope.rs:11:26
+  --> tests/ui/w1_exists_scope.rs:12:26
    |
-11 |     let _ = User::filter(has_comments);
+12 |     let _ = User::filter(has_comments);
    |             ------------ ^^^^^^^^^^^^ this condition or expression reads `Post`, which the query does not
    |             |
    |             required by a bound introduced by this call

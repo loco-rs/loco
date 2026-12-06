@@ -1,7 +1,7 @@
 error[E0277]: column `post::votes` is `i32`; it cannot be compared with `Expr<(), f64, Nullable>`
- --> tests/ui/a3_widen_not_assignable.rs:7:47
+ --> tests/ui/a3_widen_not_assignable.rs:8:47
   |
-7 |     let _ = Post::query().all_rows().change().votes(mean);
+8 |     let _ = Post::query().all_rows().change().votes(mean);
   |                                               ^^^^^ expected `i32` or an expression of that type
   |
   = help: the trait `loco_orm::expr::Operand<post::votes, i32>` is not implemented for `Expr<(), f64, Nullable>`

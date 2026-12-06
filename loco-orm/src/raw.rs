@@ -5,7 +5,7 @@
 //! Like the typed API, a raw statement is built first and ends in a terminal that
 //! takes the executor: `run` for a statement, `all` / `first` / `one` for rows.
 // TODO(spec §4.12): raw fragments inside typed conditions, `#[derive(Row)]`, `stream`.
-// TODO(spec §10): migrations; until then schema statements go through here.
+// Schema statements belong in a migration (`loco_orm::migrate`, SPEC §10); `execute` is for the rest.
 
 use std::marker::PhantomData;
 

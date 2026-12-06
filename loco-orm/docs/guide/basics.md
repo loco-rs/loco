@@ -24,6 +24,7 @@ Rails: nothing is discovered at run time, nothing loads lazily, and every databa
 call names the executor it runs on.
 
 ```rust
+# fn main() {}
 use loco_orm::prelude::*;
 
 #[model]
@@ -242,6 +243,7 @@ cloned, compared and pattern-matched; it carries no connection and no hidden sta
 ## 4. Overriding the naming conventions
 
 ```rust
+# fn main() {}
 use loco_orm::prelude::*;
 
 #[model(table = "CUSTMAST")]
@@ -276,6 +278,8 @@ do not compile. A view never assumes `id` is its key; mark the key with `#[key]`
 when the view exposes one, and `find` and `reload` work.
 
 ```rust
+# use loco_orm::{prelude::*, guide::bookstore::Book};
+# fn main() {}
 /// `CREATE VIEW paperbacks AS SELECT name, status FROM books WHERE format = 'paperback'`
 #[model(view, table = "paperbacks")]
 pub struct Paperback {
@@ -297,6 +301,8 @@ A table without a primary key is `key = none`. It is written in bulk (`create`,
 of one record, and cannot be the source of a `has_many` or `has_one`.
 
 ```rust
+# use loco_orm::prelude::*;
+# fn main() {}
 /// An append-only log with no primary key.
 #[model(table = "events", key = none)]
 pub struct Event {
@@ -428,6 +434,7 @@ let customer: Customer = customer.touch(db).await?;
 ```
 
 ```rust
+# fn main() {}
 # use loco_orm::prelude::*;
 #[model(table = "guide_articles")]
 pub struct Article {
@@ -454,6 +461,7 @@ which role it plays, and then it is managed exactly as `created_at` / `updated_a
 (set on create, `updated_at` moved by `update`, `touch` and upserts):
 
 ```rust
+# fn main() {}
 # use loco_orm::prelude::*;
 #[model(table = "guide_legacy_notes")]
 pub struct LegacyNote {
@@ -676,6 +684,7 @@ when the value is `Some` and leaves it out of the statement when it is `None`, s
 handler needs no `if let` ladder:
 
 ```rust
+# fn main() {}
 use loco_orm::prelude::*;
 
 #[model(table = "guide_profiles")]
@@ -714,6 +723,7 @@ A column the application fills itself, but never wants to type at every call sit
 left the column unset, before validation, and a value the caller sets wins:
 
 ```rust
+# fn main() {}
 use loco_orm::prelude::*;
 
 #[model(table = "guide_documents")]
@@ -748,6 +758,7 @@ takes the list form to carry a message: `format(with = f, message = "..")`,
 `inclusion(list = [..], message = "..")`, `custom(with = f, message = "..")`.
 
 ```rust
+# fn main() {}
 use loco_orm::prelude::*;
 
 fn is_code(value: &str) -> bool {
@@ -781,6 +792,7 @@ Rails callbacks become five functions on one trait, `Callbacks`, opted into with
 names the new word):
 
 ```rust
+# fn main() {}
 use loco_orm::prelude::*;
 
 #[model(table = "guide_subscribers", callbacks)]
@@ -942,7 +954,8 @@ cancelled request rolls back.
 Inside a block, `tx.transaction(async |sp| ..)` is a savepoint of the open
 transaction: the same verb at every depth, and it never takes a second connection.
 The block fails with your own error type (the type needs `From<loco_orm::Error>`);
-when nothing else fixes it, name it: `db.transaction::<_, _, loco_orm::Error>(..)`.
+when nothing else fixes it, say it with a typed `let`: `let done: Result<()> = db.transaction(async |tx| { .. }).await;`
+(or the turbofish `transaction::<_, _, loco_orm::Error>`).
 A helper that writes one model takes `&impl Writes<Model>` and runs on the pool or
 in a transaction alike. `tx.set_rollback_only()` makes the block roll back while
 still returning its `Ok` value, and `tx.after_commit(|| ..)` runs a closure once the

@@ -8,12 +8,15 @@ use super::{
 };
 
 #[db_enum(text, crate = loco_rs::orm)]
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum PostStatus {
     Draft,
     Published,
 }
 
 #[model(crate = loco_rs::orm)]
+#[derive(serde::Deserialize)]
 #[belongs_to(author: User)]
 #[has_many(comments: Comment, dependent = delete)]
 #[has_and_belongs_to_many(tags: Tag, join_table = "posts_tags")]
@@ -66,7 +69,7 @@ pub type Listed = post::With<(post::author, post::tags)>;
 pub type Detail = post::With<(
     post::author,
     post::tags,
-    Include<post::comments, (Include<comment::author>, ())>,
+    Nested<post::comments, (comment::author,)>,
 )>;
 
 /// Lowercase letters, digits and dashes.
@@ -174,8 +177,8 @@ impl Post {
 
     /// A draft of `author`, with its tags, in one transaction.
     pub async fn create_draft(author: &User, params: &CreateParams, db: &Db) -> ModelResult<Post> {
-        let post = db
-            .transaction::<_, _, ModelError>(async |tx| {
+        let post: ModelResult<Post> = db
+            .transaction(async |tx| {
                 let slug = Self::free_slug(&params.title, tx).await?;
                 let post = Post::new()
                     .author_id(author.id)
@@ -188,14 +191,14 @@ impl Post {
                 post.assoc(Post::tags).replace(&tags, tx).await?;
                 Ok(post)
             })
-            .await?;
-        Ok(post)
+            .await;
+        post
     }
 
     /// Applies the fields that are present; `tags` replaces the whole set.
     pub async fn update_with(self, params: &UpdateParams, db: &Db) -> ModelResult<Post> {
-        let post = db
-            .transaction::<_, _, ModelError>(async |tx| {
+        let post: ModelResult<Post> = db
+            .transaction(async |tx| {
                 let post = self
                     .change()
                     .set_some(Post::title, params.title.as_deref())
@@ -208,8 +211,8 @@ impl Post {
                 }
                 Ok(post)
             })
-            .await?;
-        Ok(post)
+            .await;
+        post
     }
 
     /// `status = published`, `published_at = now` (the app's clock).

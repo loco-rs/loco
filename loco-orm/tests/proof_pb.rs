@@ -16,6 +16,7 @@
 )]
 
 use loco_orm::prelude::*;
+use loco_orm::Include;
 use loco_orm::raw;
 
 #[model]

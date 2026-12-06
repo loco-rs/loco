@@ -7,19 +7,19 @@ error[E0599]: the method `raw` exists for struct `post::title`, but its trait bo
  ::: tests/ui/support/models.rs
   |
   | #[model]
-  | -------- method `raw` not found for this struct because it doesn't satisfy `post::title: loco_orm::RawKey`
+  | -------- method `raw` not found for this struct because it doesn't satisfy `post::title: RawKey`
   |
   = note: the following trait bounds were not satisfied:
           `String: loco_orm::expr::KeyType`
-          which is required by `post::title: loco_orm::RawKey`
+          which is required by `post::title: RawKey`
           `&post::title: loco_orm::expr::IntoExpr`
-          which is required by `&post::title: loco_orm::RawKey`
+          which is required by `&post::title: RawKey`
           `&post::title: Column`
-          which is required by `&post::title: loco_orm::RawKey`
+          which is required by `&post::title: RawKey`
           `&mut post::title: loco_orm::expr::IntoExpr`
-          which is required by `&mut post::title: loco_orm::RawKey`
+          which is required by `&mut post::title: RawKey`
           `&mut post::title: Column`
-          which is required by `&mut post::title: loco_orm::RawKey`
+          which is required by `&mut post::title: RawKey`
   = help: items from traits can only be used if the trait is implemented and in scope
   = note: the following trait defines an item `raw`, perhaps you need to implement it:
-          candidate #1: `loco_orm::RawKey`
+          candidate #1: `RawKey`

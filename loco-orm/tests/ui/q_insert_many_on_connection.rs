@@ -1,4 +1,5 @@
 include!("support/models.rs");
+use loco_orm::Connection;
 
 #[allow(dead_code)]
 async fn case(db: &Connection) {

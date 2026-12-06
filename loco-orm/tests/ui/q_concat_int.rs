@@ -1,4 +1,5 @@
 include!("support/models.rs");
+use loco_orm::sql::concat;
 
 #[allow(dead_code)]
 fn case() {

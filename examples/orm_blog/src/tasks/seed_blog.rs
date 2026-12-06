@@ -1,11 +1,11 @@
-use loco_rs::prelude::*;
+use std::path::Path;
 
-use crate::models::{
-    posts::{CreateParams, Post},
-    users::{RegisterParams, User},
-};
+use loco_rs::{db, prelude::*};
 
-/// Two authors, a few posts, tags and a comment. `cargo loco task seed_blog`.
+use crate::models::{comments::Comment, posts::Post, tags::Tag, users::User};
+
+/// Two authors, a few posts, tags and a comment, from `src/fixtures/*.yaml`.
+/// `cargo loco task seed_blog`.
 pub struct SeedBlog;
 
 #[async_trait]
@@ -18,43 +18,33 @@ impl Task for SeedBlog {
     }
 
     async fn run(&self, ctx: &AppContext, _vars: &task::Vars) -> Result<()> {
-        seed(ctx).await
+        seed(ctx, Path::new("src/fixtures")).await
     }
 }
 
-/// Sample data as code: `loco_rs::db::seed` (yaml fixtures) is an `Err` until ORM gap G4.
-/// `Hooks::seed` calls this and ignores its fixtures path. Safe to run twice.
-pub async fn seed(ctx: &AppContext) -> Result<()> {
+/// Loads the yaml fixtures under `base` through `db::seed` (keys and timestamps as written),
+/// then links each post to its tags with the habtm writer. Safe to run twice: a seeded database is left alone.
+pub async fn seed(ctx: &AppContext, base: &Path) -> Result<()> {
     let db = &ctx.db;
-    for (name, email) in [("Ada", "ada@example.com"), ("Grace", "grace@example.com")] {
-        let params = RegisterParams {
-            email: email.to_string(),
-            password: "password".to_string(),
-            name: name.to_string(),
-        };
-        let author = match User::find_by_email(email, db).await? {
-            Some(user) => user,
-            None => User::create_with_password(&params, db).await?,
-        };
-        for (title, tags) in [
-            ("Hello from the ORM", vec!["rust", "orm"]),
-            ("Tags and transactions", vec!["rust"]),
-        ] {
-            let title = format!("{title} by {name}");
-            if Post::find_by_slug(&crate::models::posts::slugify(&title), db)
-                .await?
-                .is_some()
-            {
-                continue;
-            }
-            let params = CreateParams {
-                title,
-                body: "Some words about typed queries.".to_string(),
-                tags: tags.into_iter().map(String::from).collect(),
-            };
-            let post = Post::create_draft(&author, &params, db).await?;
-            post.publish(db).await?;
-        }
+    if User::query().count(db).await? > 0 {
+        return Ok(());
+    }
+    db::seed::<User>(db, &base.join("users.yaml")).await?;
+    db::seed::<Tag>(db, &base.join("tags.yaml")).await?;
+    db::seed::<Post>(db, &base.join("posts.yaml")).await?;
+    db::seed::<Comment>(db, &base.join("comments.yaml")).await?;
+    // The first post of each author carries both tags, the second one `rust`.
+    for (slug, tags) in [
+        ("hello-from-the-orm-by-ada", &["rust", "orm"][..]),
+        ("tags-and-transactions-by-ada", &["rust"]),
+        ("hello-from-the-orm-by-grace", &["rust", "orm"]),
+        ("tags-and-transactions-by-grace", &["rust"]),
+    ] {
+        let post = Post::find_by(Post::slug.eq(slug), db).await.required()?;
+        let tags = Tag::filter(Tag::slug.in_list(tags.iter().copied()))
+            .all(db)
+            .await?;
+        post.assoc(Post::tags).replace(&tags, db).await?;
     }
     Ok(())
 }

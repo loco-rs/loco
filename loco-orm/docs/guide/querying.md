@@ -27,7 +27,7 @@ an executor, and can be cloned, stored, passed to functions, or used as a subque
 | `Arel` `union`, `intersect`, `except`; `with` (CTE) | `union`, `union_all`, `intersect`, `except`, `cte`, `recursive_cte`, `with_cte` (§24) |
 | `to_sql` | `to_sql(dialect)` (§18) |
 | `none` | `Book::none()` |
-| `find_each`, `in_batches` | `batches` (planned, deferred: batches-stream) |
+| `find_each`, `find_in_batches`, `in_batches` | `find_each`, `find_in_batches`, `in_batches` (§2.2) |
 | `unscope` | `unscope(Clause::Where)`, `unscope(Note::archived)` (§48); `only`, `rewhere`, `regroup`: not yet implemented, today see §9 |
 | `readonly` | not yet implemented — planned (deferred: readonly-records); today see §11 |
 | `extending` | not yet implemented — planned (deferred: relation-extending); today a function that takes and returns a `Query` (§15) |
@@ -41,10 +41,10 @@ an executor, and can be cloned, stored, passed to functions, or used as a subque
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 // find: by primary key; Err(Error::NotFound) when there is no such row.
-let customer: Customer = Customer::find(Id::new(10), db).await?;
+let customer: Customer = Customer::find(10, db).await?;
 
 // find_many: every key must exist; rows come back in the order of the keys.
-let some: Vec<Customer> = Customer::find_many([Id::new(4), Id::new(1), Id::new(10)], db).await?;
+let some: Vec<Customer> = Customer::find_many([4, 1, 10], db).await?;
 
 // first / last: Option. Ordered by primary key unless the query has an order.
 let first: Option<Customer> = Customer::first(db).await?;
@@ -92,22 +92,29 @@ let tagging: Tagging = Tagging::find((book, tag), db).await?;
 
 ### 2.2 Many records in batches
 
-> Not yet implemented — planned (deferred: batches-stream).
-```rust,ignore
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
-let mut batches = Customer::filter(Customer::orders_count.gt(0)).batches(1000, db);
-while let Some(customers) = batches.next().await? {
-    for customer in &customers {
+// find_each: one row at a time, in primary-key order, `size` rows per statement.
+Customer::filter(Customer::orders_count.gt(0))
+    .find_each(1000, db, async |customer| {
         println!("{}", customer.email);
-    }
-}
+        Ok(())
+    })
+    .await?;
+// find_in_batches: the same walk, the block gets the whole batch.
+Customer::query()
+    .find_in_batches(500, db, async |customers| {
+        println!("{} customers", customers.len());
+        Ok(())
+    })
+    .await?;
 # Ok(()) }
 ```
 
-`batches` walks the table by primary key, one statement of `size` rows at a time
-(Rails `find_each` and `find_in_batches`). Between batches the connection is free,
-so the loop body can write. `stream(db)` is the other tool — one statement, read row
+`find_each` and `find_in_batches` walk the table by primary key, one statement of `size`
+rows at a time (Rails' methods of the same names). Between batches the connection is free,
+so the block can write. They answer how many batches ran. `stream(db)` is the other tool — one statement, read row
 by row, for exports that must not hold rows in memory:
 
 > Not yet implemented — planned (deferred: batches-stream).
@@ -185,7 +192,7 @@ renders `IS [NOT] DISTINCT FROM`; SQLite renders `IS NOT` / `IS`, which mean the
 same there.
 
 ```rust
-# use loco_orm::prelude::*;
+# use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn guide_distinct(db: &Db, note: Option<&str>) -> Result<()> {
 // `note` may be `None`: the rows whose note is NULL, or the rows with that note.
 let same = Item::filter(Item::note.is_not_distinct_from(note)).all(db).await?;
@@ -286,7 +293,7 @@ models `Shop` and `Item` of `tests/q_features.rs`, where each one is compiled an
 run on both dialects (`guide_*` functions).
 
 ```rust
-# use loco_orm::prelude::*;
+# use loco_orm::{prelude::*, guide::bookstore::*, LikePattern};
 # async fn guide_like(db: &Db) -> Result<()> {
 // Any case: "Tea 100%", "tea_pot", "TEA cup".
 let teas = Item::filter(Item::name.ilike("tea%")).all(db).await?;
@@ -312,6 +319,7 @@ let customers = Customer::filter(Customer::id.in_list(ids)).all(db).await?;
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::sql::*;
 # async fn run(db: &Db) -> Result<()> {
 // IN (SELECT …)
 let prolific = Book::query()
@@ -340,6 +348,7 @@ terminals, and its filter may name both tables.
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::sql::*;
 # async fn run(db: &Db) -> Result<()> {
 // Authors with at least one out-of-print book: WHERE EXISTS (SELECT 1 FROM books WHERE …)
 let has_old = Book::query()
@@ -442,7 +451,9 @@ that model is a shape written for the rows of the query (nothing needs to be sto
 in its table), and the expression must have that column's type.
 
 ```rust
-# use loco_orm::prelude::*;
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::sql::*;
+# fn main() {}
 #[model(table = "q_shop_totals")]
 pub struct ShopTotal {
     #[key]
@@ -513,6 +524,7 @@ serde.
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::sql::*;
 # async fn run(db: &Db) -> Result<()> {
 let per_status: Vec<(OrderStatus, i64)> = Order::query()
     .group_by(Order::status)
@@ -543,6 +555,7 @@ Rails returns a hash from `group(:status).count`; Loco returns the rows, and
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::sql::*;
 # async fn run(db: &Db) -> Result<()> {
 let big_spenders: Vec<(Id<Customer>, Option<Decimal>)> = Order::query()
     .group_by(Order::customer_id)
@@ -621,8 +634,8 @@ update and delete:
 ```rust,ignore
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
-let c1 = Customer::find(Id::new(1), db).await?;
-let c2 = Customer::find(Id::new(1), db).await?;
+let c1 = Customer::find(1, db).await?;
+let c2 = Customer::find(1, db).await?;
 
 c1.change().first_name("Sandra").update(db).await?;
 let second = c2.change().first_name("Michael").update(db).await;
@@ -711,6 +724,7 @@ is a compile error: *`Customer` is not part of this query (scope `Book`)*.
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::sql::*;
 # async fn run(db: &Db) -> Result<()> {
 // Every customer with their review count, zero included.
 let counts: Vec<(Id<Customer>, String, i64)> = Customer::query()
@@ -874,7 +888,18 @@ builds: `book::With<(Include<book::reviews, (Include<review::customer>, ())>,)>`
 A scope is a function.
 
 ```rust
-# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::prelude::*;
+# fn main() {}
+# #[model]
+# pub struct Book {
+#     pub id: Id<Book>,
+#     pub year_published: i32,
+#     #[column(decimal(10, 2))]
+#     pub price: Decimal,
+#     #[column(default)]
+#     pub out_of_print: bool,
+#     pub created_at: Timestamp,
+# }
 impl Book {
     pub fn in_print() -> Cond<Book> {
         Book::out_of_print.eq(false)
@@ -968,7 +993,7 @@ with placeholders, for logs and tests; it is `Err(Error::Unsupported)` exactly w
 running it would be:
 
 ```rust
-# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::{prelude::*, guide::bookstore::*, Dialect};
 # fn run() -> Result<()> {
 let sql = Book::filter(Book::views.gt(100)).limit(5).to_sql(Dialect::Postgres)?;
 // SELECT "books"."id", … FROM "books" WHERE "books"."views" > $1 LIMIT $2
@@ -981,7 +1006,7 @@ placeholders, in order: the pair a statement hook sees when the query runs (basi
 §11, "Watching statements").
 
 ```rust
-# use loco_orm::{prelude::*, guide::bookstore::*, Value};
+# use loco_orm::{prelude::*, guide::bookstore::*, Dialect, Value};
 # fn run() -> Result<()> {
 let (sql, binds) = Book::filter(Book::views.gt(100)).limit(5).to_sql_with_binds(Dialect::Sqlite)?;
 // SELECT … WHERE "books"."views" > ? LIMIT ?
@@ -1079,6 +1104,7 @@ can count them.
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::sql::*;
 # async fn run(db: &Db) -> Result<()> {
 let any = Customer::exists(db).await?;
 let has_one = Customer::filter(Customer::id.eq(Id::new(1))).exists(db).await?;
@@ -1094,6 +1120,7 @@ let named = Customer::filter(Customer::first_name.eq("Ryan")).exists(db).await?;
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::sql::*;
 # async fn run(db: &Db) -> Result<()> {
 let customers: i64 = Customer::count(db).await?;
 let with_title: i64 = Author::query().select(count_of(Author::title)).one(db).await?;
@@ -1112,6 +1139,7 @@ over no rows, and an `order_by` on the query is ignored:
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::sql::*;
 # async fn run(db: &Db) -> Result<()> {
 let revenue: Option<Decimal> = Order::query().sum(Order::total, db).await?;
 let cheapest: Option<Decimal> = Order::query().minimum(Order::total, db).await?;
@@ -1130,7 +1158,8 @@ rows around it, instead of one per group. `row_number()`, `rank()`, `dense_rank(
 until they are given `.over(..)`; their type until then is `WindowFn`.
 
 ```rust
-# use loco_orm::prelude::*;
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::sql::*;
 # async fn guide_window(db: &Db) -> Result<()> {
 // Conditional aggregates: several counts in one statement.
 let (all, unnoted): (i64, i64) = Item::query()
@@ -1248,6 +1277,8 @@ query can `join_on` it.
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::sql::*;
+# fn main() {}
 #[model(table = "author_totals")]
 pub struct AuthorTotal {
     #[key]
@@ -1262,7 +1293,7 @@ let totals = Query::<AuthorTotal>::cte(
 let busy = totals.clone().filter(AuthorTotal::books.ge(3)).all(db).await?;
 let authors = Author::query()
     .with_cte(&totals)
-    .join_on::<AuthorTotal, _>(AuthorTotal::author_id.eq(Author::id))
+    .join_on::<AuthorTotal, _, _>(AuthorTotal::author_id.eq(Author::id))
     .filter(AuthorTotal::books.ge(3))
     .all(db)
     .await?;
@@ -1276,6 +1307,8 @@ that loops back on itself.
 
 ```rust
 # use loco_orm::prelude::*;
+# use loco_orm::sql::*;
+# fn main() {}
 # #[model(table = "items")]
 # pub struct Item { pub id: Id<Item>, pub parent_id: Option<Id<Item>>, pub name: String }
 #[model(table = "lineage")]
@@ -1321,7 +1354,8 @@ and a value; the first value fixes the type, and every later one — and the
 `otherwise` — must have it. A value is an expression or a plain value.
 
 ```rust
-# use loco_orm::prelude::*;
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::sql::*;
 # async fn guide_case(db: &Db) -> Result<()> {
 let bands: Vec<(String, String)> = Item::query()
     .select((
@@ -1360,7 +1394,8 @@ candidates (`CASE x WHEN a THEN … WHEN b THEN …`). A candidate is a value or
 expression of the operand's type:
 
 ```rust
-# use loco_orm::prelude::*;
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::sql::*;
 # async fn guide_case_of(db: &Db) -> Result<()> {
 let codes: Vec<(String, i32)> = Item::query()
     .select((
@@ -1394,7 +1429,8 @@ the `Bits` trait: `bit_and`, `bit_or`, `bit_xor`, `bit_not`, `shift_left` and
 `shift_right`. They are methods because `&` and `|` already combine conditions.
 
 ```rust
-# use loco_orm::prelude::*;
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::sql::*;
 # async fn guide_bits(db: &Db) -> Result<()> {
 const FRAGILE: i32 = 0b0100;
 // The items whose FRAGILE bit is set.
@@ -1431,7 +1467,8 @@ number itself is wanted, `raw()` (the `RawKey` trait) gives the same column as i
 stored type — `i64` unless the model says otherwise. The SQL does not change.
 
 ```rust
-# use loco_orm::prelude::*;
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::sql::*;
 # async fn guide_raw_key(db: &Db) -> Result<()> {
 // `Item::id` is an `Id<Item>`; `Item::id.raw()` is the same column as an `i64`.
 let (highest, total): (Option<i64>, Option<i64>) = Item::query()
@@ -1454,7 +1491,8 @@ keeps its nullability. Going the other way needs no helper: compare a key with
 not needed there are two cheaper forms, and both return the number of rows inserted.
 
 ```rust
-# use loco_orm::prelude::*;
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::sql::*;
 # async fn guide_insert_many(db: &Db, shop: &Shop) -> Result<()> {
 // One row, without reading it back.
 let one = Item::new()
@@ -1509,7 +1547,8 @@ inserted or none is.
 "the three items with the least stock", "the oldest matching row".
 
 ```rust
-# use loco_orm::prelude::*;
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::sql::*;
 # async fn guide_limited_write(db: &Db) -> Result<()> {
 // Restock the three items with the least stock.
 let restocked = Item::query()
@@ -1555,6 +1594,7 @@ A field of type `Vec<T>` is a PostgreSQL array column. `T` is `bool`, `i16`, `i3
 
 ```rust
 # use loco_orm::prelude::*;
+# fn main() {}
 #[model(table = "q_tagged")]
 pub struct Tagged {
     pub id: Id<Tagged>,
@@ -1569,6 +1609,15 @@ The `Array` trait gives an array expression three operators:
 
 ```rust
 # use loco_orm::prelude::*;
+# fn main() {}
+# #[model(table = "q_tagged")]
+# pub struct Tagged {
+#     pub id: Id<Tagged>,
+#     pub name: String,
+#     pub tags: Vec<String>,
+#     pub scores: Vec<i32>,
+#     pub marks: Option<Vec<i64>>,
+# }
 # async fn guide_arrays(db: &Db) -> Result<()> {
 let mug = Tagged::new()
     .name("mug")
@@ -1631,6 +1680,8 @@ in a query that has not joined it is a compile error.
 
 ```rust
 # use loco_orm::prelude::*;
+# use loco_orm::sql::*;
+# fn main() {}
 # #[model(table = "items")]
 # pub struct Item { pub id: Id<Item>, pub parent_id: Option<Id<Item>>, pub name: String, pub price: i32 }
 # async fn guide_alias(db: &Db) -> Result<()> {
@@ -1673,6 +1724,8 @@ their own, most often `exists(..)`. A condition read as a value is `Option<bool>
 
 ```rust
 # use loco_orm::prelude::*;
+# use loco_orm::sql::*;
+# fn main() {}
 # #[model(table = "items")]
 # pub struct Item { pub id: Id<Item>, pub parent_id: Option<Id<Item>>, pub name: String, pub price: i32 }
 # async fn guide_scalar(db: &Db) -> Result<()> {
@@ -1703,6 +1756,8 @@ the statement is the one Rails writes.
 
 ```rust
 # use loco_orm::prelude::*;
+# use loco_orm::sql::*;
+# fn main() {}
 # #[model(table = "items")]
 # pub struct Item { pub id: Id<Item>, pub name: String, pub price: i32 }
 # async fn guide_widening(db: &Db) -> Result<()> {
@@ -1730,6 +1785,8 @@ The statement is a single `INSERT INTO … (…) SELECT …`.
 
 ```rust
 # use loco_orm::prelude::*;
+# use loco_orm::sql::*;
+# fn main() {}
 # #[model(table = "drafts")]
 # pub struct Draft { pub id: Id<Draft>, pub name: String, pub qty: i32 }
 # #[model(table = "items")]
@@ -1763,6 +1820,8 @@ document, recursively, and an array contains the elements of an array.
 
 ```rust
 # use loco_orm::prelude::*;
+# use loco_orm::sql::*;
+# fn main() {}
 # use serde_json::json;
 # #[model(table = "products")]
 # pub struct Product { pub id: Id<Product>, pub name: String, pub metadata: Json<serde_json::Value> }
@@ -1791,6 +1850,8 @@ with `.select(..).one(&db)`; a select of aggregates only is one row, so it is se
 
 ```rust
 # use loco_orm::prelude::*;
+# use loco_orm::sql::*;
+# fn main() {}
 # #[model(table = "lines")]
 # pub struct Line { pub id: Id<Line>, pub qty: i32 }
 # async fn guide_distinct(db: &Db) -> Result<()> {
@@ -1809,6 +1870,8 @@ column and call `count_values`: the window (`order_by`, `limit`, `offset`) is ap
 
 ```rust
 # use loco_orm::prelude::*;
+# use loco_orm::sql::*;
+# fn main() {}
 # #[model(table = "lines")]
 # pub struct Line { pub id: Id<Line>, pub note: Option<String> }
 # async fn guide_count_values(db: &Db) -> Result<()> {
@@ -1832,6 +1895,8 @@ text (`3.5`).
 
 ```rust
 # use loco_orm::prelude::*;
+# use loco_orm::sql::*;
+# fn main() {}
 # #[model(table = "lines")]
 # pub struct Line { pub id: Id<Line>, pub qty: i32 }
 # async fn guide_avg_decimal(db: &Db) -> Result<()> {
@@ -1850,6 +1915,7 @@ and `last_n(n, db)` read the first or last `n` rows, in the order the query retu
 
 ```rust
 # use loco_orm::prelude::*;
+# fn main() {}
 # #[model(table = "lines")]
 # pub struct Line { pub id: Id<Line>, pub qty: i32 }
 # async fn guide_nth(db: &Db) -> Result<()> {
@@ -1868,6 +1934,7 @@ so a join that repeats a record does not make a second one appear.
 
 ```rust
 # use loco_orm::prelude::*;
+# fn main() {}
 # #[model(table = "shops")]
 # #[has_many(items: Item)]
 # pub struct Shop { pub id: Id<Shop>, pub name: String }
@@ -1889,6 +1956,8 @@ grouped select can ask `exists` whether a group survives its `HAVING`.
 
 ```rust
 # use loco_orm::prelude::*;
+# use loco_orm::sql::*;
+# fn main() {}
 # #[model(table = "g40_shops")]
 # #[has_many(items: Item, dependent = delete_all)]
 # #[has_many(sales: Sale, through = items, source = sales)]
@@ -1925,6 +1994,8 @@ let busy = Item::query()
     .exists(db)
     .await?;
 # let _ = (sales_of_north, per_item, busy);
+# Ok(()) }
+```
 
 ## 41. Checking a record before it is written
 
@@ -1933,6 +2004,7 @@ update answers `Error::Validation` and sends nothing; `validate()` checks withou
 `skip_validation()` is Rails' `save(validate: false)`.
 
 ```rust
+# fn main() {}
 # use loco_orm::prelude::*;
 # #[model(table = "posts")]
 # pub struct Post {
@@ -1954,6 +2026,7 @@ polymorphic reference is read as one declared target, and `related`, `join`, `ex
 and `.with` all follow it.
 
 ```rust
+# fn main() {}
 # use loco_orm::prelude::*;
 # #[model(table = "g41_members")]
 # pub struct Member { pub id: Id<Member>, pub name: String }
@@ -1989,6 +2062,7 @@ and it applies wherever the relation is read: `related`, `.with`, `join` (in the
 `exists` and `dependent`.
 
 ```rust
+# fn main() {}
 # use loco_orm::prelude::*;
 # #[model(table = "g43_authors")]
 # #[has_many(posts: Post)]
@@ -2029,6 +2103,7 @@ let cooking = Author::query().join(Author::tags).filter(Tag::name.eq("cooking"))
 `detach` write the join rows, and deleting a record deletes its own join rows.
 
 ```rust
+# fn main() {}
 # use loco_orm::prelude::*;
 # #[model(table = "g43_students")]
 # #[has_and_belongs_to_many(courses: Course, join_table = "g43_courses_students")]
@@ -2075,6 +2150,7 @@ rules without `on`, plus the ones of its context: `create` for an insert, `updat
 update. `.context(UserContext::Import)` adds a named one (Rails `valid?(:import)`).
 
 ```rust
+# fn main() {}
 # use loco_orm::error::ErrorKind;
 # use loco_orm::prelude::*;
 # #[model(table = "v1_users")]
@@ -2130,18 +2206,47 @@ exception is `unique`, which looks again when a scope column changed or the valu
 `includes(author: :posts)` over a `has_one` is a nested `.with(..)`: one statement per level, and the loaded accessors read without a query.
 
 ```rust
+# fn main() {}
+# use loco_orm::prelude::*;
+# #[model(table = "g46_addressed_authors")]
+# #[has_many(posts: Post, foreign_key = author_id)]
+# pub struct AddressedAuthor { pub id: Id<AddressedAuthor>, pub name: String }
+# #[model(table = "g46_posts")]
+# #[belongs_to(author: AddressedAuthor)]
+# pub struct Post { pub id: Id<Post>, pub author_id: Id<AddressedAuthor>, pub title: String }
+# #[model(table = "g46_author_addresses")]
+# #[belongs_to(author: AddressedAuthor)]
+# pub struct AuthorAddress { pub id: Id<AuthorAddress>, pub author_id: Id<AddressedAuthor>, pub city: String }
+# async fn run(tx: &Transaction<'_>) -> Result<()> {
 let address = AuthorAddress::query()
     .with(AuthorAddress::author.with(AddressedAuthor::posts))
-    .find(1, &tx)
+    .find(1, tx)
     .await?;
-let posts = address.author().map(|a| a.posts().len());
+let posts = address.author().posts().len();
+# let _ = posts;
+# Ok(()) }
 ```
 
 A `belongs_to` whose key points at no row preloads to `None`, and `through` over it preloads to an empty slice; neither runs a further statement.
 
 ```rust
-let client = Client::query().with(Client::accounts).find(id, &tx).await?;
+# fn main() {}
+# use loco_orm::prelude::*;
+# #[model(table = "g46_firms")]
+# #[has_many(accounts: Account)]
+# pub struct Firm { pub id: Id<Firm>, pub name: String }
+# #[model(table = "g46_accounts")]
+# #[belongs_to(firm: Firm)]
+# pub struct Account { pub id: Id<Account>, pub firm_id: Id<Firm> }
+# #[model(table = "g46_clients")]
+# #[belongs_to(firm: Firm)]
+# #[has_many(accounts: Account, through = firm, source = accounts)]
+# pub struct Client { pub id: Id<Client>, pub firm_id: Id<Firm> }
+# async fn run(tx: &Transaction<'_>, id: Id<Client>) -> Result<()> {
+let client = Client::query().with(Client::accounts).find(id, tx).await?;
 assert!(client.accounts().is_empty());
+# Ok(()) }
+```
 
 ## 47. Stamps, quiet writes, returned keys and schema tables
 
@@ -2151,6 +2256,7 @@ an upsert moves them only when a written value changed. `.no_touch()` is Rails'
 table named `schema.t` is quoted one part at a time.
 
 ```rust
+# fn main() {}
 # use loco_orm::prelude::*;
 # #[model(table = "g43_gadgets")]
 # pub struct Gadget {
@@ -2185,6 +2291,7 @@ through the relation then carry the row they came from, and `comment.post()` rea
 memory: no statement is sent for it.
 
 ```rust
+# fn main() {}
 # use loco_orm::prelude::*;
 # #[model(table = "g48_posts")]
 # #[has_many(comments: Comment, inverse_of = post)]
@@ -2217,6 +2324,8 @@ is its own statement, in one transaction when it is more than one. The connectio
 last argument of every writer, as everywhere in loco-orm.
 
 ```rust
+# fn main() {}
+# use loco_orm::prelude::*;
 # #[model(table = "w1g_authors")]
 # #[has_many(books: Book, foreign_key = author_id, dependent = nullify)]
 # pub struct Author { pub id: Id<Author>, pub name: String }
@@ -2325,6 +2434,20 @@ created with one. `unique_constraints` also reports `nulls_not_distinct` (Postgr
 check's `validated`; a check added with `add_check_not_valid` is validated later by
 `validate_check` (PostgreSQL). A binary column's default reads back as the bytes' text.
 
+`table(name)` reads everything about one table in one value, a `DbTable { name, comment,
+columns, indexes, foreign_keys, checks, uniques, exclusions }`, and `all_tables()` reads every
+table with one statement per kind of object. The schema dump (§64) is made of the same
+`DbTable`s, so what `db.schema().table("books")` returns is what the dump writes for `books`.
+`enums()` and `extensions()` list the PostgreSQL enum types and extensions.
+
+```rust,ignore
+let books: DbTable = db.schema().table("books").await?.expect("books exists");
+assert_eq!(books.primary_key(), ["id"]);
+assert!(books.indexes.iter().any(|i| i.columns == ["author_id", "title"] && i.desc == ["title"]));
+let dump = db.dump_schema(&DumpOptions::new()).await?;
+assert_eq!(dump.tables.iter().find(|t| t.name == "books"), Some(&books));
+```
+
 ## 51. Autosave: saving a record with what it owns
 
 Rails' `post.comments.build(..); post.save` has no counterpart that hides state in the
@@ -2392,6 +2515,8 @@ statement; **nothing is loaded, cached or counted behind your back**. When you w
 memory, say so: `load(&db)` answers a `Collection<R>` value.
 
 ```rust
+# fn main() {}
+# use loco_orm::prelude::*;
 # #[model(table = "c1g_authors")]
 # #[has_many(books: Book, foreign_key = author_id, dependent = nullify)]
 # pub struct Author { pub id: Id<Author>, pub name: String }
@@ -2579,6 +2704,7 @@ read every owner at once.
 owner record. It is read through `record.related(..)` only.
 
 ```rust
+# fn main() {}
 # use loco_orm::prelude::*;
 # #[model(table = "shops")]
 # #[has_many(items: Item, foreign_key = shop_id)]
@@ -2709,26 +2835,33 @@ tested version is `guide_example` in `loco-orm/tests/c2_features.rs`.
 and PostgreSQL, and the text is the same for the same schema, so it can be committed and diffed:
 
 ```rust
+# use loco_orm::{prelude::*, migrate::*};
+# async fn run(db: &Db) -> Result<()> {
 let dump = db.dump_schema(&DumpOptions::new().ignore("audit_log")).await?;
-std::fs::write("db/schema.rs", dump.render())?;     // pub fn schema(s: &mut Schema) { s.create_table(..) .. }
+std::fs::write("db/schema.rs", dump.render()).expect("write schema");    // pub fn schema(s: &mut Schema) { s.create_table(..) .. }
 
 let one = db.dump_schema(&DumpOptions::new().only(&["authors"])).await?;   // Rails' dump_table_schema
 let no_fk = DumpOptions::new().without_foreign_keys();
 let versions = db.dump_schema_versions().await?;    // INSERT INTO "schema_migrations" (version) VALUES ..
+# let _ = (one, no_fk, versions);
+# Ok(()) }
 ```
 
 `DatabaseTasks` is Rails' `db:*` without the environment: what a task would read from `ENV` is an
 argument, and what it would print is returned.
 
 ```rust
+# use loco_orm::{prelude::*, migrate::*};
+# async fn run(db: &Db, migrations: &Migrations) -> Result<()> {
 let tasks = DatabaseTasks::new("db");
 DatabaseTasks::check_target_version(Some("20240101_01"))?;           // Err for "1__1"
 let outcome = tasks
-    .migrate(&db, &migrations, &MigrateOptions { version: Some("2".into()), verbose: true, ..Default::default() })
+    .migrate(db, migrations, &MigrateOptions { version: Some("2".into()), verbose: true, ..Default::default() })
     .await?;                                            // goes down when 2 is below the current version
 print!("{}", outcome.output);                           // == 2 AddIndex: migrating ====
-print!("{}", DatabaseTasks::migrate_status(&db, &migrations).await?);
+print!("{}", DatabaseTasks::migrate_status(db, migrations).await?);
 DatabaseTasks::create(&DbConfig::primary("sqlite://db/dev.sqlite3?mode=rwc")).await?;
+# Ok(()) }
 ```
 
 The tested version is `guide_dump` and `tasks` in `loco-orm/tests/x1_features.rs`.

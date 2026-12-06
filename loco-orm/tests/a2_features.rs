@@ -15,6 +15,8 @@ use std::sync::{Arc, Mutex};
 
 use loco_orm::error::ErrorKind;
 use loco_orm::prelude::*;
+use loco_orm::Destroy;
+use loco_orm::Graph;
 use loco_orm::raw;
 
 #[model(table = "a2f_captains")]

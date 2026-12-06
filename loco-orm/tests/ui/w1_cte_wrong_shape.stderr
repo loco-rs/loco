@@ -1,7 +1,7 @@
 error[E0308]: mismatched types
-  --> tests/ui/w1_cte_wrong_shape.rs:13:33
+  --> tests/ui/w1_cte_wrong_shape.rs:14:33
    |
-13 |     let _ = Query::<Tally>::cte(Post::query().select((Post::title, count())));
+14 |     let _ = Query::<Tally>::cte(Post::query().select((Post::title, count())));
    |             ------------------- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Select<_, (Id<User>, i64)>`, found `Select<Post, (String, i64)>`
    |             |
    |             arguments to this function are incorrect

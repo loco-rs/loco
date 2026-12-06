@@ -16,6 +16,7 @@
 use std::sync::{Arc, Mutex};
 
 use loco_orm::prelude::*;
+use loco_orm::Dialect;
 use loco_orm::{raw, ConnectOptions};
 
 #[model(table = "w2b_notes", callbacks)]
