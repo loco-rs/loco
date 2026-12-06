@@ -692,6 +692,12 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                     ))
                 }
             },
+            "touch" if kind == RelationKind::HasMany => {
+                return Err(Error::new(
+                    key.span(),
+                    "`touch` is for a singular relation: `belongs_to` or `has_one` (Rails allows it only there)",
+                ));
+            }
             "touch" if kind != RelationKind::Habtm => match value {
                 Expr::Lit(syn::ExprLit {
                     lit: syn::Lit::Bool(flag),
@@ -2116,6 +2122,21 @@ impl<'a> Generator<'a> {
                     .unwrap_or_else(|| format_ident!("{}_id", relation.name));
                 let target = &relation.target;
                 let (module, rname) = (&self.module, &relation.name);
+                if let Some(pk) = &relation.primary_key {
+                    let fty = self.fields.iter().find(|f| f.ident == fk).map(|f| f.ty.clone());
+                    if let Some(fty) = fty {
+                        return quote! {
+                            db.__report(&#p::uses_of_type::<#module::#rname>(#p::UseContext::Touch))?;
+                            #p::touch_parent_on::<#target, #fty, _>(
+                                #p::column_name(<#target>::#pk),
+                                #p::KeyField::<#fty>::key_option(&self.#fk),
+                                __old.and_then(|old| #p::KeyField::<#fty>::key_option(&old.#fk)),
+                                db,
+                            )
+                            .await?;
+                        };
+                    }
+                }
                 quote! {
                     db.__report(&#p::uses_of_type::<#module::#rname>(#p::UseContext::Touch))?;
                     #p::touch_parent::<#target, _>(
@@ -4518,8 +4539,6 @@ impl<'a> Generator<'a> {
             if let FieldKind::Morph(morph) = &field.kind {
                 let name = &field.ident;
                 let has = format_ident!("__has_{}", name.unraw());
-                let record = &morph.record_enum;
-                let _ = record;
                 accessors.push(quote! {
                     pub fn #name<I, W>(&self) -> <<W as #module::#has<I>>::Item as #p::MorphView>::View<'_>
                     where

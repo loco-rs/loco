@@ -951,17 +951,26 @@ pub trait RelationOps: Relation {
     }
 
     /// Source rows whose link points at `target` (Rails `where(author: record)`): the source's
-    /// link column equals the target's `primary_key` column. One link only.
-    fn is(self, target: &Self::Target) -> Cond<Self::Source> {
+    /// link column equals the target's `primary_key` column. A relation of one link only; a
+    /// `through` chain is `Error::Unsupported`.
+    fn is(self, target: &Self::Target) -> Result<Cond<Self::Source>> {
         let hops = Self::hops();
         let [hop] = hops.as_slice() else {
-            return Cond::from_node(Node::Const(false));
+            return Err(Error::Configuration(format!(
+                "`{}::is` needs a relation of one link; `through` chains have more",
+                Self::NAME
+            )));
         };
-        let value = crate::model::bind_of(target, hop.to_col);
-        Cond::from_node(match value {
-            Some(bind) => Node::column(hop.from_table, hop.from_col).binary(BinOp::Eq, Node::Bind(bind)),
-            None => Node::Const(false),
-        })
+        let value = crate::model::bind_of(target, hop.to_col).ok_or_else(|| {
+            Error::Configuration(format!(
+                "`{}::is`: the target has no column `{}`",
+                Self::NAME,
+                hop.to_col
+            ))
+        })?;
+        Ok(Cond::from_node(
+            Node::column(hop.from_table, hop.from_col).binary(BinOp::Eq, Node::Bind(value)),
+        ))
     }
 
     /// Source rows that have no related row (`NOT EXISTS`).

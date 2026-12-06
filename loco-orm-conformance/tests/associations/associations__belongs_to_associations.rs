@@ -309,7 +309,7 @@ async fn associations__belongs_to_associations__test_where_with_custom_primary_k
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let essay = Essay::query().filter(Essay::name.eq("A Modest Proposal")).first(&tx).await.unwrap().unwrap();
-    let rows = PkAuthor::query().filter(PkAuthor::owned_essay.is(&essay)).all(&tx).await;
+    let rows = PkAuthor::query().filter(PkAuthor::owned_essay.is(&essay).unwrap()).all(&tx).await;
     check("L58", &relation("Author", &rows));
 }
 
@@ -318,7 +318,7 @@ async fn associations__belongs_to_associations__test_find_by_with_custom_primary
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let essay = Essay::query().filter(Essay::name.eq("A Modest Proposal")).first(&tx).await.unwrap().unwrap();
-    let found = PkAuthor::query().filter(PkAuthor::owned_essay.is(&essay)).first(&tx).await.unwrap();
+    let found = PkAuthor::query().filter(PkAuthor::owned_essay.is(&essay).unwrap()).first(&tx).await.unwrap();
     check("L62", &found);
 }
 
@@ -512,7 +512,7 @@ async fn associations__belongs_to_associations__test_belongs_to_counter_with_ass
         .await
         .unwrap();
     check("L663", &reply.parent_id.map(|p| *p.get()));
-    check("L664", &reply.parent_id.map(|p| *p.get()));
+    check("L664", &*topic2.id.get());
     check("L666", &replies_count(topic.id, &tx).await);
     check("L667", &replies_count(topic2.id, &tx).await);
 }
@@ -734,9 +734,8 @@ async fn associations__belongs_to_associations__test_concurrent_counter_cache_do
     reply.delete(&tx).await.unwrap();
     check("L1035", &replies_count(topic.id, &tx).await);
     // The second destroy finds the row gone (an error here, no-op in Rails) and moves nothing.
-    let second = clone.delete(&tx).await;
-    let count = replies_count(topic.id, &tx).await;
-    check("L1038", &if second.is_err() { count } else { -1 });
+    clone.delete(&tx).await.unwrap_err();
+    check("L1038", &replies_count(topic.id, &tx).await);
     check("L1039", &topic.related(Topic::replies).count(&tx).await.unwrap());
 }
 

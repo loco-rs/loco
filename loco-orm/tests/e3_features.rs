@@ -11,7 +11,12 @@
 )]
 
 use loco_orm::prelude::*;
-use loco_orm::raw;
+use loco_orm::{raw, ConnectOptions, FixedClock};
+
+async fn connect(url: &str) -> Result<Db> {
+    let at = "2026-01-01T00:00:00Z".parse().unwrap();
+    Db::connect_with(ConnectOptions::new(url).clock(FixedClock(at))).await
+}
 
 #[model(table = "e3_owners")]
 pub struct Owner {
@@ -50,28 +55,53 @@ pub struct Category {
     pub name: String,
     #[column(default)]
     pub items_count: i32,
+    #[timestamp(updated)]
+    pub updated_at: Option<NaiveDateTime>,
 }
 
-/// `belongs_to :category, primary_key: :name, foreign_key: :category_name, counter_cache`.
+/// `belongs_to :category, primary_key: :name, foreign_key: :category_name, counter_cache, touch`.
 #[model(table = "e3_items")]
-#[belongs_to(category: Category, foreign_key = category_name, primary_key = name, counter_cache = items_count)]
+#[belongs_to(category: Category, foreign_key = category_name, primary_key = name, counter_cache = items_count, touch)]
 pub struct Item {
     pub id: Id<Item>,
     pub category_name: Option<String>,
+    pub label: Option<String>,
 }
 
-const SQLITE_DDL: [&str; 4] = [
-    "CREATE TABLE e3_categories (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, items_count INTEGER NOT NULL DEFAULT 0)",
-    "CREATE TABLE e3_items (id INTEGER PRIMARY KEY AUTOINCREMENT, category_name TEXT)",
+/// `Club`: `has_one :member, touch: true`.
+#[model(table = "e3_clubs")]
+#[has_one(member: Member, foreign_key = club_id, touch)]
+pub struct Club {
+    pub id: Id<Club>,
+    pub name: Option<String>,
+}
+
+#[model(table = "e3_members")]
+pub struct Member {
+    pub id: Id<Member>,
+    pub club_id: Option<i64>,
+    #[timestamp(updated)]
+    pub updated_at: Option<NaiveDateTime>,
+}
+
+const SQLITE_DDL: [&str; 6] = [
+    "CREATE TABLE e3_categories (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, items_count INTEGER NOT NULL DEFAULT 0, updated_at TEXT)",
+    "CREATE TABLE e3_items (id INTEGER PRIMARY KEY AUTOINCREMENT, category_name TEXT, label TEXT)",
+    "CREATE TABLE e3_clubs (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT)",
+    "CREATE TABLE e3_members (id INTEGER PRIMARY KEY AUTOINCREMENT, club_id INTEGER, updated_at TEXT)",
     "CREATE TABLE e3_owners (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
     "CREATE TABLE e3_parts (id INTEGER PRIMARY KEY AUTOINCREMENT, owner_id INTEGER NOT NULL)",
 ];
 
-const POSTGRES_DDL: [&str; 8] = [
+const POSTGRES_DDL: [&str; 12] = [
     "DROP TABLE IF EXISTS e3_items",
     "DROP TABLE IF EXISTS e3_categories",
-    "CREATE TABLE e3_categories (id bigserial PRIMARY KEY, name text NOT NULL, items_count integer NOT NULL DEFAULT 0)",
-    "CREATE TABLE e3_items (id bigserial PRIMARY KEY, category_name text)",
+    "DROP TABLE IF EXISTS e3_members",
+    "DROP TABLE IF EXISTS e3_clubs",
+    "CREATE TABLE e3_categories (id bigserial PRIMARY KEY, name text NOT NULL, items_count integer NOT NULL DEFAULT 0, updated_at timestamp)",
+    "CREATE TABLE e3_items (id bigserial PRIMARY KEY, category_name text, label text)",
+    "CREATE TABLE e3_clubs (id bigserial PRIMARY KEY, name text)",
+    "CREATE TABLE e3_members (id bigserial PRIMARY KEY, club_id bigint, updated_at timestamp)",
     "DROP TABLE IF EXISTS e3_parts",
     "DROP TABLE IF EXISTS e3_owners",
     "CREATE TABLE e3_owners (id bigserial PRIMARY KEY, name text NOT NULL)",
@@ -130,7 +160,7 @@ async fn guide_primary_key_page(db: &Db) -> Result<()> {
     assert_eq!(Category::find(music.id, db).await?.items_count, 1);
     assert_eq!(
         Item::query()
-            .filter(Item::category.is(&music))
+            .filter(Item::category.is(&music)?)
             .count(db)
             .await?,
         1
@@ -142,6 +172,60 @@ async fn guide_primary_key_page(db: &Db) -> Result<()> {
             .count(db)
             .await?,
         1
+    );
+    Ok(())
+}
+
+fn stamp(text: &str) -> NaiveDateTime {
+    text.parse().unwrap()
+}
+
+/// `touch` moves `updated_at` on the touched row only, to the clock's time: an owner's update
+/// touches its `has_one` row, an item's update touches the category its `name` links to (not the
+/// category whose id equals that name), and `Model::touch` of the owner does the same.
+async fn guide_touch_page(db: &Db) -> Result<()> {
+    let old = "2000-01-01 00:00:00";
+    let clubs = [
+        Club::new().name("a").create(db).await?,
+        Club::new().name("b").create(db).await?,
+    ];
+    for club in &clubs {
+        Member::new().club_id(*club.id.get()).create(db).await?;
+    }
+    raw::execute(&format!("UPDATE e3_members SET updated_at = '{old}'")).run(db).await?;
+    let now = stamp("2026-01-01T00:00:00");
+
+    clubs[0].clone().change().name("renamed").update(db).await?;
+    let after: Vec<_> = Member::query().order_by(Member::id).all(db).await?.iter().map(|m| m.updated_at).collect();
+    assert_eq!(after, vec![Some(now), Some(stamp("2000-01-01T00:00:00"))]);
+
+    raw::execute(&format!("UPDATE e3_members SET updated_at = '{old}'")).run(db).await?;
+    clubs[1].touch(db).await?;
+    let after: Vec<_> = Member::query().order_by(Member::id).all(db).await?.iter().map(|m| m.updated_at).collect();
+    assert_eq!(after, vec![Some(stamp("2000-01-01T00:00:00")), Some(now)]);
+
+    // The item links by name `"2"`; the category whose *id* is 2 is the wrong row.
+    let by_id = Category::new().name("by-id").create(db).await?;
+    let by_id_two = if *by_id.id.get() == 2 { by_id } else { Category::find(Id::new(2), db).await? };
+    let named = Category::new().name("2").create(db).await?;
+    raw::execute(&format!("UPDATE e3_categories SET updated_at = '{old}'")).run(db).await?;
+    let item = Item::new().category_name("2").create(db).await?;
+    raw::execute(&format!("UPDATE e3_categories SET updated_at = '{old}'")).run(db).await?;
+    item.change().label("x").update(db).await?;
+    let stamps: Vec<_> = Category::query()
+        .filter(Category::id.in_list([by_id_two.id, named.id]))
+        .order_by(Category::id)
+        .all(db)
+        .await?
+        .iter()
+        .map(|c| (c.name.clone(), c.updated_at))
+        .collect();
+    assert_eq!(
+        stamps,
+        vec![
+            (by_id_two.name.clone(), Some(stamp("2000-01-01T00:00:00"))),
+            ("2".to_owned(), Some(now)),
+        ]
     );
     Ok(())
 }
@@ -182,12 +266,13 @@ fn primary_key_join_sql() {
 
 #[tokio::test]
 async fn sqlite() -> Result<()> {
-    let db = Db::connect("sqlite::memory:").await?;
+    let db = connect("sqlite::memory:").await?;
     for statement in SQLITE_DDL {
         raw::execute(statement).run(&db).await?;
     }
     guide_dependent_page(&db).await?;
     guide_primary_key_page(&db).await?;
+    guide_touch_page(&db).await?;
     chunked_preload(
         &db,
         "WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM c WHERE n < 10050) \
@@ -202,7 +287,7 @@ async fn postgres() -> Result<()> {
         eprintln!("e3_features: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());
     };
-    let db = Db::connect(&url).await?;
+    let db = connect(&url).await?;
     for statement in POSTGRES_DDL {
         raw::execute(statement).run(&db).await?;
     }

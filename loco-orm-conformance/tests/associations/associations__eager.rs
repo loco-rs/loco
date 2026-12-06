@@ -841,14 +841,14 @@ async fn associations__eager__test_eager_with_has_many_through_with_conditions_j
 async fn associations__eager__test_eager_with_has_many_and_limit_and_high_offset_and_multiple_array_conditions() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `references(:authors, :comments)` over `includes`: the two tables joined for the
+    // `references(:authors, :comments)` over `includes`: the `["authors.name = ? and comments.body = ?", ..]` array form is two typed conditions, the bound values being the `eq` operands (the hash form below is the same two conditions): the two tables joined for the
     // condition, then read as preloads; no post matches, so nothing is preloaded.
     let (_posts, sql) = capture(
         Post::query()
             .join(Post::author)
             .join(Post::comments)
-            .filter(Author::name.eq("David"))
             .filter(Comment::body.eq("go wild"))
+            .filter(Author::name.eq("David"))
             .with(Post::author)
             .with(Post::comments)
             .limit(2)
