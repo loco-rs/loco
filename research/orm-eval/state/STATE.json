@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "batch 7 running: C2c H2 SW0 SW1 B7-W B7-M B7-E B7-S; B7-P (D156) after C2c merges, B7-V (D161) last; SW2+ per coord/arch-sql-writer.md \u00a74.2 order; next free decision D162; check-in every 30 min",
+  "step": "H2 SW1 merged; waiting: C2c SW0 B7-W B7-M B7-E B7-S verify runs; SW2/SW6 start after SW0 merges; next free decision D162",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -157,7 +157,7 @@
     "H2": {
       "session": "session_01GMTETiV89NsA7GJB6dr81p",
       "branch": "claude/orm-unit-h2",
-      "status": "running: example PG isolation, MySQL rows na"
+      "status": "merged e6e9f11"
     },
     "C2C": {
       "session": "session_01GMTETk7frbDpns8e9zGJ5j",
@@ -169,7 +169,7 @@
       "session": "session_01GMTEThhGNJsQHwtMaewShc",
       "branch": "claude/orm-unit-sw1",
       "decision": "D142.S1",
-      "status": "running"
+      "status": "merged 63a8072"
     },
     "SW0": {
       "session": "session_01GMTETjGVf6HpnZBDnL5j5C",

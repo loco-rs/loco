@@ -312,7 +312,9 @@ v3() {  # proofs proof_pa..pg, brief and the trybuild `ui` target are all test t
   # With ORM_PG_URL set, loco-orm's own tests also run on Postgres in V3; a stopped server shows up
   # as scattered PoolTimeouts, so say it once, up front (pg_ctlcluster 16 main start).
   if [ -n "${ORM_PG_URL:-}" ] && command -v pg_isready >/dev/null && ! pg_isready -q -d "$ORM_PG_URL"; then
-    echo "  PostgreSQL at ORM_PG_URL is not accepting connections (pg_ctlcluster 16 main start)"; return 1
+    # A container restart stops the local cluster; start it once before giving up.
+    command -v pg_ctlcluster >/dev/null && pg_ctlcluster 16 main start >/dev/null 2>&1 && sleep 2
+    pg_isready -q -d "$ORM_PG_URL" || { echo "  PostgreSQL at ORM_PG_URL is not accepting connections (pg_ctlcluster 16 main start)"; return 1; }
   fi
   prebuild v3 || return 1
   hold_lock
