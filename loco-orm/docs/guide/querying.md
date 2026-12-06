@@ -3475,3 +3475,18 @@ to itself needs an alias (`eager_load` has none), and an order on a joined colum
 `limit` over a `has_many` is refused by Postgres (use `with`). `tests/e4_features.rs` runs this page
 on SQLite and Postgres (`guide_eager_load_page`), with the statement as sent snapshotted.
 
+## 81. Persistence recipes (P3, D177)
+
+Rails' `Topic.destroy(1)` is a find and a `delete` of the record (its `dependent = delete` replies go
+with it); `Topic.delete(1)` is a delete by key that touches no dependents; `where("1=0").scoping { .. }` is the
+explicit query. A timestamp column that is not managed takes the instant you give it, which is Rails'
+`update_columns(.., updated_at: t)`:
+
+```rust,ignore
+let topic = Topic::find(Id::new(1), db).await?;
+topic.delete(db).await?;                                          // `Topic.destroy(1)`
+Topic::filter(Topic::id.eq(Id::new(1))).delete_all(db).await?;    // `Topic.delete(1)`
+let none = Topic::filter(Topic::id.is_null()).filter(Topic::id.eq(Id::new(1))).first(db).await.required(); // `where("1=0")`
+let topic = topic.change().updated_at(at).title("super_title").update(db).await?;
+```
+
