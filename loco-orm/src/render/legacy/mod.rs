@@ -14,6 +14,7 @@ use crate::error::Dialect;
 use crate::error::{Error, Result};
 use crate::types::{Bind, Element, LogicalType};
 
+#[cfg(any(test, feature = "dual-render"))]
 pub mod ddl;
 
 const fn unsupported(feature: &'static str, dialect: Dialect) -> Error {
