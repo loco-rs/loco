@@ -854,6 +854,25 @@ fn sorted_array(v: &Value) -> Value {
 }
 
 fn verify_as(key: &str, actual: &Value, what: &str, unordered: bool) {
+    verify_with(key, actual, what, unordered, None);
+}
+
+/// The `n`th `assert_equal` made inside the block of a block assertion
+/// (`assert_queries_count(1) { assert_equal 11, posts.count }`), as an assertion of its own.
+fn inner_assertion(a: &Value, n: usize) -> Value {
+    let inner = a["inner"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|i| i["kind"] == "assert_equal")
+        .nth(n)
+        .unwrap_or_else(|| {
+            panic!("oracle: no assert_equal #{n} inside the block of {}", a["kind"])
+        });
+    json!({ "kind": "assert_equal (inside block)", "passed": a["passed"], "value": inner["value"] })
+}
+
+fn verify_with(key: &str, actual: &Value, what: &str, unordered: bool, inner: Option<usize>) {
     let mut guard = lock(&STATE);
     let st = guard
         .as_mut()
@@ -864,6 +883,7 @@ fn verify_as(key: &str, actual: &Value, what: &str, unordered: bool) {
         st.id
     );
     let a = lookup(st, key, false);
+    let a = inner.map_or_else(|| a.clone(), |n| inner_assertion(&a, n));
     let expected = match expected_of(&a) {
         Expected::Skip(why) => return skip(st, key, &why),
         Expected::Value(v) => v,
@@ -1066,6 +1086,18 @@ pub fn check_match(key: &str, text: &str, pattern: &str) {
 #[track_caller]
 pub fn check<T: Ser + ?Sized>(key: &str, value: &T) {
     verify(key, &value.ser(), "value");
+}
+
+/// Like [`check`] for the `n`th `assert_equal` inside the block of a block assertion
+/// (`assert_queries_count(1) { assert_equal 11, posts.count }`): `key` is the line of the
+/// block assertion (give its occurrence, `"L386#0"`), whose own value is the statement
+/// count (`check(key, &statements)`).
+///
+/// # Panics
+/// On a mismatch, or when the block holds fewer than `n + 1` `assert_equal`s.
+#[track_caller]
+pub fn check_inner<T: Ser + ?Sized>(key: &str, n: usize, value: &T) {
+    verify_with(key, &value.ser(), "value", false, Some(n));
 }
 
 /// Like [`check`] for a collection the database returns in no particular order (the
