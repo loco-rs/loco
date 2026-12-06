@@ -253,3 +253,16 @@ pub struct EMembership {
     pub updated_at: Option<NaiveDateTime>,
 }
 crate::ser_model!(EMembership);
+
+/// `Comment`: `belongs_to :parent, class_name: "Comment", counter_cache: :children_count`.
+#[model(table = "comments")]
+#[belongs_to(parent: ETreeComment, foreign_key = parent_id, counter_cache = children_count)]
+pub struct ETreeComment {
+    pub id: Id<ETreeComment>,
+    pub post_id: i64,
+    pub body: String,
+    #[column(default)]
+    pub children_count: Option<i32>,
+    pub parent_id: Option<Id<ETreeComment>>,
+}
+crate::ser_model!(ETreeComment);

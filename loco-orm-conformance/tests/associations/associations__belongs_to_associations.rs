@@ -577,10 +577,19 @@ async fn associations__belongs_to_associations__test_belongs_to_counter_with_rea
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_belongs_to_reassign_with_namespaced_models_and_counters() {
-    // Rails L742: assoc-fixture-models
-    if gap("assoc-fixture-models") {
-        return;
-    }
+    // `Web::Topic` / `Web::Reply` are the same `topics` rows under another module name.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic1 = Topic::new().title("t1").create(&tx).await.unwrap();
+    let topic2 = Topic::new().title("t2").create(&tx).await.unwrap();
+    let reply1 = Reply::new().title("r1").parent_id(topic1.id).create(&tx).await.unwrap();
+    check("L748", &(reply1.parent_id == Some(topic1.id)));
+    check("L749", &topic1.related(Topic::replies).count(&tx).await.unwrap());
+    check("L750", &topic2.related(Topic::replies).count(&tx).await.unwrap());
+    let reply1 = reply1.assoc(Reply::topic).set(&topic2, &tx).await.unwrap();
+    check("L754", &(reply1.parent_id == Some(topic2.id)));
+    check("L755", &topic1.related(Topic::replies).count(&tx).await.unwrap());
+    check("L756", &topic2.related(Topic::replies).count(&tx).await.unwrap());
 }
 
 #[tokio::test]
@@ -807,10 +816,15 @@ async fn associations__belongs_to_associations__test_should_set_foreign_key_on_c
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_self_referential_belongs_to_with_counter_cache_assigning_nil() {
-    // Rails L1566: assoc-fixture-models
-    if gap("assoc-fixture-models") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let comment = e3::ETreeComment::new().post_id(2).body("fuu").create(&tx).await.unwrap();
+    // `comment.parent = nil; comment.save!`: no parent to clear, nothing moves.
+    let comment = comment.assoc(e3::ETreeComment::parent).clear(&tx).await.unwrap();
+    let reloaded = e3::ETreeComment::find(comment.id, &tx).await.unwrap();
+    check("L1571", &reloaded.related(e3::ETreeComment::parent).first(&tx).await.unwrap().map(|p| *p.id.get()));
+    let greetings = e3::ETreeComment::find(Id::new(1), &tx).await.unwrap();
+    check("L1572", &greetings.children_count);
 }
 
 #[tokio::test]
