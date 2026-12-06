@@ -87,8 +87,8 @@ fn join_scope_sql() {
     snap(
         "join scope",
         |d| shop(1).related(Shop::north_items).to_sql(d),
-        r#"SELECT "k1_items"."id", "k1_items"."shop_id", "k1_items"."name" FROM "k1_items" INNER JOIN "k1_shops" ON "k1_shops"."id" = "k1_items"."shop_id" WHERE "k1_shops"."name" = ? AND "k1_items"."shop_id" = ?"#,
-        r#"SELECT "k1_items"."id", "k1_items"."shop_id", "k1_items"."name" FROM "k1_items" INNER JOIN "k1_shops" ON "k1_shops"."id" = "k1_items"."shop_id" WHERE "k1_shops"."name" = $1 AND "k1_items"."shop_id" = $2"#,
+        r#"SELECT "k1_items"."id", "k1_items"."shop_id", "k1_items"."name" FROM "k1_items" INNER JOIN "k1_shops" ON "k1_shops"."id" = "k1_items"."shop_id" WHERE "k1_items"."shop_id" = ? AND "k1_shops"."name" = ?"#,
+        r#"SELECT "k1_items"."id", "k1_items"."shop_id", "k1_items"."name" FROM "k1_items" INNER JOIN "k1_shops" ON "k1_shops"."id" = "k1_items"."shop_id" WHERE "k1_items"."shop_id" = $1 AND "k1_shops"."name" = $2"#,
     );
 }
 

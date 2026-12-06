@@ -1067,6 +1067,44 @@ where
         in_tx!(db, run::<R, _>; &hops, &key, targets)
     }
 
+    /// `author.essay_category_ids = [..]` over a source `belongs_to(.., primary_key = column)`: the
+    /// ids are values of that `column` (Rails reads the source's association primary key), found
+    /// in one statement, `NotFound` when one has no row, then [`replace`](Self::replace)d in.
+    pub async fn set_ids_by<E, C, V>(
+        &self,
+        column: C,
+        ids: impl IntoIterator<Item = V> + Send,
+        db: &E,
+    ) -> Result<u64>
+    where
+        E: Executor + Suits<<R::Join as Model>::Write>,
+        C: crate::model::Column<Model = R::Target> + crate::expr::IntoExpr,
+        V: crate::expr::Value<C, <C as crate::expr::IntoExpr>::Type>,
+    {
+        report_method::<R, E>(db, crate::ast::MethodKind::SetIds)?;
+        let mut binds: Vec<Bind> = Vec::new();
+        for id in ids {
+            let bind = id.into_bind();
+            if !binds.contains(&bind) {
+                binds.push(bind);
+            }
+        }
+        if binds.is_empty() {
+            return self.replace(&[], db).await;
+        }
+        let mut ast = crate::query::Query::<R::Target>::new().into_ast();
+        ast.and_filter(Node::In {
+            expr: Box::new(crate::expr::IntoExpr::into_node(column)),
+            list: binds.iter().cloned().map(Node::Bind).collect(),
+            negated: false,
+        });
+        let rows = fetch_models::<R::Target, E>(ast, db).await?;
+        if rows.len() != binds.len() {
+            return Err(Error::NotFound { model: <R::Target as Model>::NAME });
+        }
+        self.replace(&rows, db).await
+    }
+
     /// `post.tag_ids = [..]`: find the rows (`NotFound` when one is missing) and
     /// [`replace`](Self::replace) the collection with them.
     pub async fn set_ids<E, K>(

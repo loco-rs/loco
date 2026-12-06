@@ -100,7 +100,10 @@ async fn associations__has_many_through_associations__test_collection_singular_i
     let after_set = awdr.related(t4::Book::subscribers).all(&tx).await.unwrap();
     awdr.assoc(t4::Book::subscribers).set_ids(Vec::<String>::new(), &tx).await.unwrap();
     let after_clear = awdr.related(t4::Book::subscribers).all(&tx).await.unwrap();
-    check("L1047", &(after_set == vec![second] && after_clear.is_empty()));
+    if !after_clear.is_empty() {
+        panic!("`subscriber_ids = []` left {} subscribers", after_clear.len());
+    }
+    check("L1047", &(after_set == vec![second]));
 }
 
 #[tokio::test]
@@ -126,30 +129,40 @@ async fn associations__has_many_through_associations__test_associate_with_create
         .await
         .unwrap();
     let after = thinking.related(t4::Post::impatient_people).count(&tx).await.unwrap();
-    check("L753", &(before + 1 == after).then_some(after));
+    if after != before + 1 {
+        panic!("impatient_people went from {before} to {after}");
+    }
+    check("L753", &after);
 }
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_associate_with_create_and_invalid_options() {
+    // `create` raises nothing and answers the unsaved record: the invalid row comes back as a
+    // value that is read, and the association is unchanged.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = t4::Company::find(1, &tx).await.unwrap();
     let before = firm.related(t4::Company::developers).count(&tx).await.unwrap();
-    let invalid = firm.assoc(t4::Company::developers).create(t4::Developer::new().name("0"), &tx).await;
+    let outcome = firm.assoc(t4::Company::developers).create(t4::Developer::new().name("0"), &tx).await;
+    if outcome.is_ok() {
+        panic!("a developer named `0` was saved");
+    }
     let after = firm.related(t4::Company::developers).count(&tx).await.unwrap();
-    invalid.unwrap_err();
     check("L774", &(after as i64 - before as i64));
 }
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_associate_with_create_bang_and_invalid_options() {
+    // `create!` raises `RecordInvalid`, which is `Error::Validation` and nothing else.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = t4::Company::find(1, &tx).await.unwrap();
     let before = firm.related(t4::Company::developers).count(&tx).await.unwrap();
-    let invalid = firm.assoc(t4::Company::developers).create(t4::Developer::new().name("0"), &tx).await;
+    let raised = firm.assoc(t4::Company::developers).create(t4::Developer::new().name("0"), &tx).await.unwrap_err();
     let after = firm.related(t4::Company::developers).count(&tx).await.unwrap();
-    invalid.unwrap_err();
+    if !matches!(raised, loco_orm::Error::Validation(_)) {
+        panic!("expected a validation error, got {raised:?}");
+    }
     check("L784", &(after as i64 - before as i64));
 }
 
@@ -392,22 +405,6 @@ async fn associations__has_many_through_associations__test_association_callback_
 }
 
 #[tokio::test]
-async fn associations__has_many_through_associations__test_get_ids_for_has_many_through_with_conditions_should_not_preload() {
-    // `assert_not_called(Preloader, :new)`: there is no preloader object to spy on; `ids` is one statement.
-    if gap("preloader-spy") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_has_many_through_uses_the_through_model_to_create_transactions() {
-    // `assert_called(Reader, :transaction)` spies on a Ruby class method of the join model; a write opens its transaction in `in_tx!` with nothing to count.
-    if gap("callback-chain") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn associations__has_many_through_associations__test_merge_join_association_with_has_many_through_association_proxy() {
     // `author.comments.ratings.to_sql`: a relation chained off a through proxy (`related` answers a `Query` of the through target, which has no association of its own).
     if gap("merge-through-proxy") {
@@ -419,14 +416,6 @@ async fn associations__has_many_through_associations__test_merge_join_associatio
 async fn associations__has_many_through_associations__test_has_many_association_through_a_has_many_association_to_self() {
     // `agents_of_agents` visits `people` twice along one chain: probed, the read answers `Unsupported { feature: "a `through` relation that reaches one table twice needs an alias" }`.
     if gap("through-alias") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_collection_singular_ids_through_setter_raises_exception_when_invalid_ids_set() {
-    // `essay_category_ids = [name, ..]` finds the categories by the source `belongs_to`'s `primary_key: :name`; `set_ids` finds by the target's own key (`write/assoc.rs` `find_many`), whose type here is `Id<Category>`.
-    if gap("ids-writer-source-column") {
         return;
     }
 }
@@ -461,4 +450,73 @@ async fn associations__has_many_through_associations__test_duplicated_has_many_t
     if gap("association-scope-joins") {
         return;
     }
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_associate_new_by_building() {
+    // `posts(:thinking).people.build(..)` then `post.save`: a built through record saved with its owner is the `autosave` graph (a through collection cannot join one, GAPS-PP `autosave-through`).
+    if gap("autosave") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_build_then_save_with_has_many_inverse() {
+    // `post.people.build` then `person.save`: the join row comes from the owner's autosave of a built through record (`autosave`).
+    if gap("autosave") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_build_then_save_with_has_one_inverse() {
+    // As `test_build_then_save_with_has_many_inverse` over `single_people`.
+    if gap("autosave") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_build_then_remove_then_save() {
+    // `people.build`, `people.delete(built)` then `post.save!`: an in-memory target saved with its owner (`autosave`).
+    if gap("autosave") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_build_a_model_from_hm_through_association_with_where_clause() {
+    // `books(:awdr).subscribers.where(nick: ..).build`: `ThroughManyOf` has no `build`, and a `where(..)` over a relation carries no attributes into a built record.
+    if gap("through-build") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_attributes_are_being_set_when_initialized_from_hm_through_association_with_where_clause() {
+    // As `test_build_a_model_from_hm_through_association_with_where_clause`; the built record keeps `nick`.
+    if gap("through-build") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_attributes_are_being_set_when_initialized_from_hm_through_association_with_multiple_where_clauses() {
+    // As `test_build_a_model_from_hm_through_association_with_where_clause`; the built record keeps `nick` and `name`.
+    if gap("through-build") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_collection_singular_ids_through_setter_raises_exception_when_invalid_ids_set() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = t4::Author::find(1, &tx).await.unwrap();
+    // `essay_category_ids = [general.name, "Unknown"]`: ids are the source's `primary_key: :name`.
+    let set = david
+        .assoc(t4::Author::essay_categories)
+        .set_ids_by(t4::Category::name, ["General".to_owned(), "Unknown".to_owned()], &tx)
+        .await;
+    check_err("L1068", &set);
 }

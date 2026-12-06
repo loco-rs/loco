@@ -1156,9 +1156,12 @@ pub(crate) fn related_query<R: Relation>(key: &R::Key) -> Query<R::Target> {
     let mut ast = SelectAst::new(chain.table, model_columns::<R::Target>());
     ast.joins = chain.joins;
     ast.pending = chain.pending;
-    ast.filter = chain.filter;
-    crate::load::apply_scope_shape(&mut ast, &R::hops());
+    // Rails writes the owner's key first, then the scopes of the links.
     ast.and_filter(first.binary(BinOp::Eq, Node::Bind(key.to_bind())));
+    if let Some(scopes) = chain.filter {
+        ast.and_filter(scopes);
+    }
+    crate::load::apply_scope_shape(&mut ast, &R::hops());
     Query {
         ast,
         loads: (),

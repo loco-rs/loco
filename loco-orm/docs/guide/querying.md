@@ -3485,4 +3485,7 @@ writer.assoc(Writer::topics).delete(&topic, db).await?;
 let both = board.related(Board::all_entries).all(db).await?; // default_scope skimmer = true is replaced
 ```
 
+`set_ids_by(Category::name, [..])` is Rails' `essay_category_ids =` over such a source: the ids are values of that
+column, one statement finds them, `NotFound` when one has no row. `related` writes the owner's key first and the links' scopes after it, as Rails does.
+
 `tests/t4_features.rs` runs this page on SQLite and Postgres (`guide_through_keys`).

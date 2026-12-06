@@ -102,15 +102,15 @@ fn relation_scope_over_default_scope_sql() {
     snap(
         "rewhere over a default scope",
         |d| board.related(Board::all_entries).to_sql(d),
-        r#"SELECT "t4_entries"."id", "t4_entries"."board_id", "t4_entries"."skimmer" FROM "t4_entries" WHERE "t4_entries"."skimmer" IN (?, ?) AND "t4_entries"."board_id" = ?"#,
-        r#"SELECT "t4_entries"."id", "t4_entries"."board_id", "t4_entries"."skimmer" FROM "t4_entries" WHERE "t4_entries"."skimmer" IN ($1, $2) AND "t4_entries"."board_id" = $3"#,
+        r#"SELECT "t4_entries"."id", "t4_entries"."board_id", "t4_entries"."skimmer" FROM "t4_entries" WHERE "t4_entries"."board_id" = ? AND "t4_entries"."skimmer" IN (?, ?)"#,
+        r#"SELECT "t4_entries"."id", "t4_entries"."board_id", "t4_entries"."skimmer" FROM "t4_entries" WHERE "t4_entries"."board_id" = $1 AND "t4_entries"."skimmer" IN ($2, $3)"#,
     );
     // The plain relation keeps the default scope.
     snap(
         "default scope on a plain relation",
         |d| board.related(Board::entries).to_sql(d),
-        r#"SELECT "t4_entries"."id", "t4_entries"."board_id", "t4_entries"."skimmer" FROM "t4_entries" WHERE "t4_entries"."skimmer" = ? AND "t4_entries"."board_id" = ?"#,
-        r#"SELECT "t4_entries"."id", "t4_entries"."board_id", "t4_entries"."skimmer" FROM "t4_entries" WHERE "t4_entries"."skimmer" = $1 AND "t4_entries"."board_id" = $2"#,
+        r#"SELECT "t4_entries"."id", "t4_entries"."board_id", "t4_entries"."skimmer" FROM "t4_entries" WHERE "t4_entries"."board_id" = ? AND "t4_entries"."skimmer" = ?"#,
+        r#"SELECT "t4_entries"."id", "t4_entries"."board_id", "t4_entries"."skimmer" FROM "t4_entries" WHERE "t4_entries"."board_id" = $1 AND "t4_entries"."skimmer" = $2"#,
     );
 }
 
