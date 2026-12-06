@@ -8,7 +8,6 @@ mod dml;
 mod expr;
 pub mod reflect;
 mod select;
-pub(crate) mod shape;
 #[cfg(test)]
 mod snap;
 pub(crate) mod sql;

@@ -144,10 +144,6 @@ fn arg(name: &str) -> Option<String> {
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> ExitCode {
-    // ORM_BENCH_SHAPE_CACHE=0 renders every select afresh (D142.S8).
-    if std::env::var("ORM_BENCH_SHAPE_CACHE").as_deref() == Ok("0") {
-        loco_orm::__bench::set_shape_cache(false);
-    }
     #[cfg(feature = "alloc-count")]
     if std::env::args().any(|a| a == "--allocs") {
         return allocs().await;
@@ -311,8 +307,6 @@ async fn allocs() -> ExitCode {
     if let Some(url) = std::env::var("ORM_PG_URL").ok().filter(|s| !s.is_empty()) {
         targets.push(common::prepare_postgres(&url).await);
     }
-    let cache = std::env::var("ORM_BENCH_SHAPE_CACHE").as_deref() != Ok("0");
-    println!("shape cache: {}", if cache { "on" } else { "off" });
     for target in targets {
         let target = match target {
             Ok(t) => t,

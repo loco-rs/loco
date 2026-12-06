@@ -15,10 +15,10 @@
 use super::compound::{compound, lock_clause, with_clause};
 use super::dialect::{Postgres, SqlDialect, Sqlite};
 use super::expr::{expr, list_w, table_ref, R};
-use super::shape;
-use super::sql::{Sink, SinkExt};
+use super::sql::{Sink, SinkExt, SqlBuf};
 use crate::ast::{Node, Nulls, SelectAst, Statement};
 use crate::error::{Dialect, Error};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 type Out<T> = crate::error::Result<T>;
 
@@ -207,11 +207,54 @@ fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
     lock_clause::<D, S>(ast, out)
 }
 
-/// Render a `SELECT`: from the shape cache when the shape is known (`render/shape.rs`).
+/// The largest statement rendered so far, per dialect (capped): the next buffer starts that
+/// big, so a statement is written without regrowing. Capped, so one huge statement does not
+/// size every later buffer.
+struct Hint {
+    sql: AtomicUsize,
+    binds: AtomicUsize,
+}
+
+const HINT_SQL_CAP: usize = 4096;
+const HINT_BINDS_CAP: usize = 64;
+
+static HINTS: [Hint; 2] = [
+    Hint {
+        sql: AtomicUsize::new(0),
+        binds: AtomicUsize::new(0),
+    },
+    Hint {
+        sql: AtomicUsize::new(0),
+        binds: AtomicUsize::new(0),
+    },
+];
+
+fn finish<D: SqlDialect>(ast: &SelectAst) -> Out<Statement> {
+    let hint = &HINTS[usize::from(D::DIALECT == Dialect::Postgres)];
+    let mut out = SqlBuf::<D>::with_capacity(
+        hint.sql.load(Ordering::Relaxed).max(64),
+        hint.binds.load(Ordering::Relaxed).max(2),
+    );
+    select_into::<D, _>(ast, &mut out)?;
+    if let Some(error) = out.take_deferred() {
+        return Err(error);
+    }
+    let (sql_len, bind_len) = out.sizes();
+    hint.sql
+        .fetch_max(sql_len.min(HINT_SQL_CAP), Ordering::Relaxed);
+    hint.binds
+        .fetch_max(bind_len.min(HINT_BINDS_CAP), Ordering::Relaxed);
+    let mut statement = out.finish();
+    statement.skip_cache = ast.skip_cache;
+    statement.reports.clone_from(&ast.reports);
+    Ok(statement)
+}
+
+/// Render a `SELECT`.
 pub(crate) fn select(ast: &SelectAst, dialect: Dialect) -> Out<Statement> {
     match dialect {
-        Dialect::Sqlite => shape::cached_select::<Sqlite>(ast),
-        Dialect::Postgres => shape::cached_select::<Postgres>(ast),
+        Dialect::Sqlite => finish::<Sqlite>(ast),
+        Dialect::Postgres => finish::<Postgres>(ast),
     }
 }
 
