@@ -328,17 +328,26 @@ async fn relation__or__test_too_many_or() {
     }
     let cx = Cx::new(&["paragraphs"]).await;
     let tx = cx.tx().await;
-    let mut query: Option<Query<Paragraph>> = None;
-    for i in 0..1001_i64 {
-        let q = Paragraph::filter(
-            Paragraph::id.eq(Id::<Paragraph>::new(i)) & Paragraph::book_id.eq(i * i),
-        );
-        query = Some(match query {
-            None => q,
-            Some(acc) => acc.or(q),
-        });
+    let mut level: Vec<Query<Paragraph>> = (0..1001_i64)
+        .map(|i| {
+            Paragraph::filter(
+                Paragraph::id.eq(Id::<Paragraph>::new(i)) & Paragraph::book_id.eq(i * i),
+            )
+        })
+        .collect();
+    // `paragraphs.inject(&:or)`, folded as a balanced tree so that the nesting stays shallow.
+    while level.len() > 1 {
+        let mut next = Vec::with_capacity(level.len() / 2 + 1);
+        let mut it = level.into_iter();
+        while let Some(a) = it.next() {
+            next.push(match it.next() {
+                Some(b) => a.or(b),
+                None => a,
+            });
+        }
+        level = next;
     }
-    let n = query.unwrap().count(&tx).await.unwrap();
+    let n = level.pop().unwrap().count(&tx).await.unwrap();
     check("L191", &n);
 }
 
