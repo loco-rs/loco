@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "batch 7: C2c, SW0 merged; B7-W/M/E/S fixing review findings; B7-P, SW2, SW6 running; then S3,S4,S5,S7,S8; B7-V last; verify 37 after merges",
+  "step": "batch 7: C2c, SW0, B7-W/M/E/S merged (17a9f9e); B7-P, SW2, SW6 running; then S3,S4,S5,S7,S8; B7-V last; verify 37 after B7-P/SW2/SW6",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -205,16 +205,16 @@
       "status": "merged e94d401 (unit verify green: sqlite 1745, pg 1789)"
     },
     "B7-W": {
-      "status": "review fixes sent 05:45; awaiting push, then merge"
+      "status": "merged (17a9f9e, unit verify green)"
     },
     "B7-M": {
-      "status": "review fixes sent 05:45; awaiting push, then merge"
+      "status": "merged (17a9f9e, unit verify green)"
     },
     "B7-E": {
-      "status": "review fixes sent 05:45; awaiting push, then merge"
+      "status": "merged (17a9f9e, unit verify green)"
     },
     "B7-S": {
-      "status": "review fixes sent 05:45; awaiting push, then merge"
+      "status": "merged (17a9f9e, unit verify green)"
     },
     "B7-P": {
       "session": "session_01GMTETfYu2fjkCXE4B6qQB9",
