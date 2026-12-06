@@ -1898,6 +1898,56 @@ fn morph_kind<P: Morph>(stored: &str) -> Node {
         .binary(BinOp::Eq, Node::Bind(Bind::Text(stored.to_string())))
 }
 
+/// Row values (Rails `where([:a, :b] => [[1, 2], [3, 4]])`): a tuple of two to four
+/// expressions is compared as one, `(a, b) IN ((1, 2), (3, 4))`. The columns may belong to
+/// different joined tables.
+pub trait RowCompare: Sized {
+    /// The tables the columns read.
+    type Scope;
+    /// One value per column, the column's non-null Rust type.
+    type Values;
+    #[doc(hidden)]
+    fn row_node(self) -> Node;
+    #[doc(hidden)]
+    fn values_node(values: Self::Values) -> Node;
+
+    /// `(a, b) IN ((1, 2), ..)`. An empty list matches nothing.
+    fn in_list<L: IntoIterator<Item = Self::Values>>(self, values: L) -> Cond<Self::Scope> {
+        Cond::from_node(Node::In {
+            expr: Box::new(self.row_node()),
+            list: values.into_iter().map(Self::values_node).collect(),
+            negated: false,
+        })
+    }
+
+    /// `(a, b) NOT IN ((1, 2), ..)`. An empty list matches every row.
+    fn not_in_list<L: IntoIterator<Item = Self::Values>>(self, values: L) -> Cond<Self::Scope> {
+        Cond::from_node(Node::In {
+            expr: Box::new(self.row_node()),
+            list: values.into_iter().map(Self::values_node).collect(),
+            negated: true,
+        })
+    }
+}
+
+macro_rules! row_compare {
+    ($(($t:ident, $v:ident, $i:tt)),+) => {
+        impl<$($t: Compare),+> RowCompare for ($($t,)+) {
+            type Scope = ($($t::Scope,)+);
+            type Values = ($($t::Type,)+);
+            fn row_node(self) -> Node {
+                Node::Row(vec![$(self.$i.into_node()),+])
+            }
+            fn values_node(values: Self::Values) -> Node {
+                Node::Row(vec![$(Node::Bind(SqlType::to_bind(&values.$i))),+])
+            }
+        }
+    };
+}
+row_compare!((A, a, 0), (B, b, 1));
+row_compare!((A, a, 0), (B, b, 1), (C, c, 2));
+row_compare!((A, a, 0), (B, b, 1), (C, c, 2), (D, d, 3));
+
 macro_rules! expr_arithmetic {
     ($($trait:ident, $method:ident, $op:ident;)+) => {
         $(

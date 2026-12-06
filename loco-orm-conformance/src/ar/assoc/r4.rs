@@ -57,7 +57,7 @@ pub struct R4Post {
 crate::ser_model!(R4Post);
 
 #[model(table = "comments")]
-#[belongs_to(post: R4Post)]
+#[belongs_to(post: R4Post, counter_cache = legacy_comments_count)]
 pub struct R4Comment {
     pub id: Id<R4Comment>,
     pub post_id: Id<R4Post>,
@@ -168,3 +168,26 @@ pub struct R4PriceEstimateOfThing {
     pub currency: Option<String>,
 }
 crate::ser_model!(R4PriceEstimateOfThing);
+
+#[model(table = "cake_designers")]
+#[has_one(chef: R4Chef, as = employable)]
+pub struct R4CakeDesigner {
+    pub id: Id<R4CakeDesigner>,
+}
+crate::ser_model!(R4CakeDesigner);
+
+/// `chef.rb`: `belongs_to :employable, polymorphic: true`.
+#[model(table = "chefs")]
+pub struct R4Chef {
+    pub id: Id<R4Chef>,
+    #[morph_to(R4CakeDesigner = "CakeDesigner")]
+    pub employable: R4ChefEmployable,
+    pub department_id: Option<i32>,
+    pub employable_list_type: Option<String>,
+    pub employable_list_id: Option<i32>,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+crate::ser_model!(R4Chef);

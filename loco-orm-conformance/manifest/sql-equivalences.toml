@@ -2712,3 +2712,19 @@ dialect = "postgres"
 reason = "star-vs-columns+unqualified-column"
 rails = "SELECT \"topics\" . * FROM \"topics\" ORDER BY TITLE DESC LIMIT ?"
 loco = "SELECT \"topics\" . \"id\" , \"topics\" . \"title\" , \"topics\" . \"author_name\" , \"topics\" . \"author_email_address\" , \"topics\" . \"written_on\" , \"topics\" . \"bonus_time\" , \"topics\" . \"last_read\" , \"topics\" . \"content\" , \"topics\" . \"important\" , \"topics\" . \"binary_content\" , \"topics\" . \"approved\" , \"topics\" . \"replies_count\" , \"topics\" . \"unique_replies_count\" , \"topics\" . \"parent_id\" , \"topics\" . \"parent_title\" , \"topics\" . \"type\" , \"topics\" . \"group\" , \"topics\" . \"created_at\" , \"topics\" . \"updated_at\" FROM \"topics\" ORDER BY \"topics\" . \"title\" DESC LIMIT ?"
+
+[[equivalent]]
+test = "relation__where__test_where_on_association_with_relation_performs_subselect_not_two_queries"
+key = "L460"
+dialect = "all"
+reason = "star-vs-columns"
+rails = "SELECT \"authors\" . * FROM \"authors\" WHERE \"authors\" . \"id\" = ? LIMIT ?"
+loco = "SELECT \"authors\" . \"id\" , \"authors\" . \"name\" , \"authors\" . \"author_address_id\" , \"authors\" . \"author_address_extra_id\" , \"authors\" . \"organization_id\" , \"authors\" . \"owned_essay_id\" , \"authors\" . \"published_author_id\" FROM \"authors\" WHERE \"authors\" . \"id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "relation__where__test_where_on_association_with_relation_performs_subselect_not_two_queries"
+key = "L460"
+dialect = "all"
+reason = "star-vs-columns"
+rails = "SELECT \"essays\" . * FROM \"essays\" WHERE \"essays\" . \"writer_type\" = ? AND \"essays\" . \"writer_id\" IN ( SELECT \"authors\" . \"name\" FROM \"authors\" WHERE \"authors\" . \"id\" = ? )"
+loco = "SELECT \"essays\" . \"id\" , \"essays\" . \"type\" , \"essays\" . \"name\" , \"essays\" . \"writer_id\" , \"essays\" . \"writer_type\" , \"essays\" . \"category_id\" , \"essays\" . \"author_id\" , \"essays\" . \"book_id\" FROM \"essays\" WHERE \"essays\" . \"writer_type\" = ? AND \"essays\" . \"writer_id\" IN ( SELECT \"authors\" . \"name\" FROM \"authors\" WHERE \"authors\" . \"id\" = ? )"

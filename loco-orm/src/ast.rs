@@ -173,6 +173,8 @@ pub enum Node {
     Cast(Box<Self>, LogicalType),
     /// `*`: every column of a derived table.
     Star,
+    /// `(a, b, ..)`: a row value (a composite key, Rails `where([:a, :b] => [[..]])`).
+    Row(Vec<Self>),
     /// `(SELECT …)` as a value: a scalar subquery (D79).
     Scalar(Box<SelectAst>),
     /// `expr [NOT] IN (SELECT …)` (D71.3).

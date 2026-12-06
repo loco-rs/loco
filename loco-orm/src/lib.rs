@@ -65,7 +65,7 @@ pub use exec::{
     TransactionKind, TransactionOutcome,
 };
 pub use expr::{
-    Alias, Array, Bits, Bound, Compare, Cond, Expr, Frame, JsonDoc, LikePattern, RawKey, Sort,
+    Alias, Array, Bits, Bound, Compare, Cond, RowCompare, Expr, Frame, JsonDoc, LikePattern, RawKey, Sort,
     Text, Window,
 };
 pub use insert_select::{InsertColumns, InsertSelect};
@@ -109,7 +109,7 @@ pub mod prelude {
     // Method carriers, imported unnamed.
     pub use crate::exec::Transact as _;
     pub use crate::expr::{
-        Alias as _, Array as _, Bits as _, Compare as _, JsonDoc as _, RawKey as _, Text as _,
+        Alias as _, Array as _, Bits as _, Compare as _, RowCompare as _, JsonDoc as _, RawKey as _, Text as _,
     };
     pub use crate::load::RelationOps as _;
     pub use crate::write::CounterCache as _;

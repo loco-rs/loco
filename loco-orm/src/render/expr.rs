@@ -208,6 +208,7 @@ pub(crate) fn prec<D: SqlDialect>(node: &Node) -> Prec {
         | Node::Over { .. }
         | Node::Filter { .. }
         | Node::CountStar
+        | Node::Row(_)
         | Node::Star => Prec::Custom,
         Node::Binary(_, BinOp::BitXor, _) if D::DIALECT == Dialect::Sqlite => Prec::Binary(Op::Sub),
         Node::Binary(_, BinOp::AnyOf, _) => Prec::Custom,
@@ -811,6 +812,12 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
         }
         Node::Star => {
             out.push_char('*');
+            Ok(())
+        }
+        Node::Row(items) => {
+            out.push_char('(');
+            list_w(out, items, |out, item| expr::<D, S>(item, out))?;
+            out.push_char(')');
             Ok(())
         }
         Node::Keyed(inner, _) | Node::Aliased(inner, _) => expr::<D, S>(inner, out),
