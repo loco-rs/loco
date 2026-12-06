@@ -1,7 +1,7 @@
 //! `SELECT` for loco-orm's own writer (arch-sql-writer §2.5, step S3): columns, keys,
 //! aliases, `FROM` (table, derived table, tableless), joins, `WHERE`, `GROUP BY`,
-//! `HAVING`, `ORDER BY`, `LIMIT`/`OFFSET`, `DISTINCT`. Compound queries, `WITH`, and row
-//! locks are `NotPorted` (S4) and fall back to legacy. Byte- and bind-identical to
+//! `HAVING`, `ORDER BY`, `LIMIT`/`OFFSET`, `DISTINCT`. Compound queries, `WITH` and row
+//! locks (S4) are in `compound.rs`. Byte- and bind-identical to
 //! `legacy::select` (sea-query), quirks included:
 //!
 //! - Q3: on SQLite `OFFSET` without `LIMIT` is preceded by `LIMIT 9223372036854775807`
@@ -12,6 +12,7 @@
 //!   so the expression is written bare and only its own operands get `binary_expr`'s
 //!   parentheses.
 
+use super::compound::{compound, lock_clause, with_clause};
 use super::dialect::{Postgres, SqlDialect, Sqlite};
 use super::expr::{expr, list_w, table_ref, R, W};
 use super::sql::{Sink, SinkExt, SqlBuf};
@@ -23,9 +24,14 @@ type Out<T> = std::result::Result<T, W>;
 /// The compound select inside a derived table that adds nothing to it:
 /// `SELECT <cols> FROM (<cols of a> UNION <cols of b>) AS t` with no clause of its own
 /// returns the rows of the compound itself, so that is what gets rendered
-/// (`legacy::redundant_wrapper`). The compound writer (S4) renders `inner`; until then
-/// the select falls back.
+/// (`legacy::redundant_wrapper`). The compound writer renders `inner`.
 pub(crate) fn redundant_wrapper(ast: &SelectAst) -> Option<&SelectAst> {
+    redundant_wrapper_with(ast, false)
+}
+
+/// [`redundant_wrapper`] of `ast` as if its own set operations were empty (`cleared`): the
+/// first arm of a compound is the select without them.
+pub(crate) fn redundant_wrapper_with(ast: &SelectAst, cleared: bool) -> Option<&SelectAst> {
     let inner = ast.from.as_deref()?;
     let plain = ast.joins.is_empty()
         && ast.filter.is_none()
@@ -36,7 +42,7 @@ pub(crate) fn redundant_wrapper(ast: &SelectAst) -> Option<&SelectAst> {
         && ast.offset.is_none()
         && !ast.distinct
         && ast.lock.is_none()
-        && ast.set_ops.is_empty()
+        && (cleared || ast.set_ops.is_empty())
         && ast.ctes.is_empty();
     let same_columns = inner.columns == ast.columns
         && inner.table == ast.table
@@ -82,6 +88,11 @@ fn column<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
 
 /// Writes one select (a statement, a derived table, or a subquery body).
 pub(crate) fn select_into<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
+    statement::<D, S>(ast, false, out)
+}
+
+/// A select; with `cleared` its own set operations are ignored (the first arm of a compound).
+pub(crate) fn statement<D: SqlDialect, S: Sink>(ast: &SelectAst, cleared: bool, out: &mut S) -> R {
     if let Some(message) = &ast.invalid {
         return Err(W::Fail(Error::Configuration(message.clone())));
     }
@@ -91,15 +102,24 @@ pub(crate) fn select_into<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) 
             dialect: D::DIALECT,
         }));
     }
-    if !ast.set_ops.is_empty() || redundant_wrapper(ast).is_some() {
-        return Err(W::NotPorted("compound select"));
+    if !cleared && !ast.set_ops.is_empty() {
+        return compound::<D, S>(ast, out);
     }
-    if !ast.ctes.is_empty() {
-        return Err(W::NotPorted("with clause"));
+    if let Some(inner) = redundant_wrapper_with(ast, cleared) {
+        return compound::<D, S>(inner, out);
     }
-    if ast.lock.is_some() {
-        return Err(W::NotPorted("row lock"));
-    }
+    // Legacy built the body and the lock before the `WITH` clause, so their errors win,
+    // though the `WITH` text comes first.
+    let with = if ast.ctes.is_empty() {
+        Ok(())
+    } else {
+        with_clause::<D, S>(ast, out)
+    };
+    body::<D, S>(ast, out)?;
+    with
+}
+
+fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
     out.push("SELECT ");
     if ast.distinct {
         out.push("DISTINCT ");
@@ -180,7 +200,7 @@ pub(crate) fn select_into<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) 
         out.push(" OFFSET ");
         out.bind_u64_deferred(offset)?;
     }
-    Ok(())
+    lock_clause::<D, S>(ast, out)
 }
 
 fn finish<D: SqlDialect>(ast: &SelectAst) -> Out<Statement> {
@@ -204,4 +224,4 @@ pub(crate) fn select(ast: &SelectAst, dialect: Dialect) -> Out<Statement> {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

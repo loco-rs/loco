@@ -839,7 +839,7 @@ fn insert_select_matches_legacy() {
         let table = rng.pick(&TABLES);
         for dialect in [Dialect::Sqlite, Dialect::Postgres] {
             let ours =
-                crate::render::insert_select_quiet(table, &columns, &select, dialect);
+                crate::render::insert_select(table, &columns, &select, dialect);
             let theirs = legacy::insert_select(table, &columns, &select, dialect);
             match (&ours, &theirs) {
                 (Ok(a), Ok(b)) => {

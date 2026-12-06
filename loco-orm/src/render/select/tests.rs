@@ -265,36 +265,176 @@ fn subquery_arms_render() {
     );
 }
 
+/// A golden with the SQLite spelling given apart (compound arms differ in parentheses).
+fn golden_both(ast: &SelectAst, pg: &str, sqlite: &str) {
+    assert_eq!(both(ast, Dialect::Postgres), pg);
+    assert_eq!(both(ast, Dialect::Sqlite), sqlite);
+}
+
+fn ordered() -> SelectAst {
+    let mut ast = posts();
+    ast.order.push(OrderAst {
+        expr: col("posts", "id"),
+        desc: true,
+        nulls: None,
+    });
+    ast
+}
+
+fn locked(mut ast: SelectAst, wait: LockWait) -> SelectAst {
+    ast.lock = Some(LockAst {
+        strength: LockStrength::Update,
+        wait,
+    });
+    ast
+}
+
 #[test]
-fn compound_with_and_lock_still_fall_back() {
+fn compound_arms_and_wrapping_are_pinned() {
     let mut union = posts();
     union.set_ops.push((SetOp::Union, posts()));
-    let mut with = posts();
-    with.ctes.push(CteAst {
-        name: "c",
-        columns: vec![],
-        query: posts(),
-        recursive: false,
-    });
-    let mut lock = posts();
-    lock.lock = Some(LockAst {
-        strength: LockStrength::Update,
-        wait: LockWait::Wait,
-    });
+    golden_both(
+        &union,
+        r#"SELECT "posts"."id" FROM "posts" UNION (SELECT "posts"."id" FROM "posts")"#,
+        r#"SELECT "posts"."id" FROM "posts" UNION SELECT "posts"."id" FROM "posts""#,
+    );
+    // Every operator, and an arm with its own order / limit is wrapped as `__set<n>`.
+    let mut all = ordered();
+    all.set_ops.push((SetOp::UnionAll, posts()));
+    all.set_ops.push((SetOp::Intersect, ordered()));
+    let mut limited = posts();
+    limited.limit = Some(3);
+    all.set_ops.push((SetOp::Except, limited));
+    golden_both(
+        &all,
+        r#"SELECT * FROM (SELECT "posts"."id" FROM "posts" ORDER BY "posts"."id" DESC) AS "__set0" UNION ALL (SELECT "posts"."id" FROM "posts") INTERSECT (SELECT * FROM (SELECT "posts"."id" FROM "posts" ORDER BY "posts"."id" DESC) AS "__set2") EXCEPT (SELECT * FROM (SELECT "posts"."id" FROM "posts" LIMIT $1) AS "__set3")"#,
+        r#"SELECT * FROM (SELECT "posts"."id" FROM "posts" ORDER BY "posts"."id" DESC) AS "__set0" UNION ALL SELECT "posts"."id" FROM "posts" INTERSECT SELECT * FROM (SELECT "posts"."id" FROM "posts" ORDER BY "posts"."id" DESC) AS "__set2" EXCEPT SELECT * FROM (SELECT "posts"."id" FROM "posts" LIMIT ?) AS "__set3""#,
+    );
+    // An arm that is itself a compound is wrapped.
+    let mut nested = posts();
+    let mut inner = posts();
+    inner.set_ops.push((SetOp::Union, posts()));
+    nested.set_ops.push((SetOp::Union, inner));
+    golden_both(
+        &nested,
+        r#"SELECT "posts"."id" FROM "posts" UNION (SELECT * FROM (SELECT "posts"."id" FROM "posts" UNION (SELECT "posts"."id" FROM "posts")) AS "__set1")"#,
+        r#"SELECT "posts"."id" FROM "posts" UNION SELECT * FROM (SELECT "posts"."id" FROM "posts" UNION SELECT "posts"."id" FROM "posts") AS "__set1""#,
+    );
+    // The redundant wrapper renders the compound itself, not `FROM (..) AS t`.
     let mut wrapped = SelectAst::new("posts", vec![col("posts", "id")]);
     wrapped.from = Some(Box::new(union.clone()));
-    // Also nested: a subquery with a lock sends the whole statement back.
-    let mut nested = posts();
-    nested.filter = Some(Node::Exists {
-        query: Box::new(lock.clone()),
-        negated: false,
-    });
-    for ast in [union, with, lock, wrapped, nested] {
-        for dialect in [Dialect::Sqlite, Dialect::Postgres] {
-            assert!(matches!(select(&ast, dialect), Err(W::NotPorted(_))));
-            assert!(crate::render::select(&ast, dialect).is_ok());
-        }
+    golden_both(
+        &wrapped,
+        r#"SELECT "posts"."id" FROM "posts" UNION (SELECT "posts"."id" FROM "posts")"#,
+        r#"SELECT "posts"."id" FROM "posts" UNION SELECT "posts"."id" FROM "posts""#,
+    );
+    // ... until the wrapper has a clause of its own.
+    wrapped.limit = Some(2);
+    golden_both(
+        &wrapped,
+        r#"SELECT "posts"."id" FROM (SELECT "posts"."id" FROM "posts" UNION (SELECT "posts"."id" FROM "posts")) AS "posts" LIMIT $1"#,
+        r#"SELECT "posts"."id" FROM (SELECT "posts"."id" FROM "posts" UNION SELECT "posts"."id" FROM "posts") AS "posts" LIMIT ?"#,
+    );
+}
+
+#[test]
+fn with_clauses_are_pinned() {
+    let cte = |name, columns: Vec<&'static str>, query, recursive| CteAst {
+        name,
+        columns,
+        query,
+        recursive,
+    };
+    let mut one = posts();
+    one.ctes.push(cte("c", vec![], posts(), false));
+    golden(
+        &one,
+        r#"WITH "c" AS (SELECT "posts"."id" FROM "posts") SELECT "posts"."id" FROM "posts""#,
+    );
+    // Columns that already carry the names are left out; others are listed.
+    let mut named = posts();
+    named.ctes.push(cte("c", vec!["id"], posts(), false));
+    named.ctes.push(cte("d", vec!["x"], posts(), true));
+    golden(
+        &named,
+        r#"WITH RECURSIVE "c" AS (SELECT "posts"."id" FROM "posts") , "d" ("x") AS (SELECT "posts"."id" FROM "posts") SELECT "posts"."id" FROM "posts""#,
+    );
+    // A CTE on a compound select ends up inside the first arm's wrapper.
+    let mut compound = posts();
+    compound.ctes.push(cte("c", vec![], posts(), false));
+    compound.set_ops.push((SetOp::Union, posts()));
+    golden_both(
+        &compound,
+        r#"SELECT * FROM (WITH "c" AS (SELECT "posts"."id" FROM "posts") SELECT "posts"."id" FROM "posts") AS "__set0" UNION (SELECT "posts"."id" FROM "posts")"#,
+        r#"SELECT * FROM (WITH "c" AS (SELECT "posts"."id" FROM "posts") SELECT "posts"."id" FROM "posts") AS "__set0" UNION SELECT "posts"."id" FROM "posts""#,
+    );
+    // A CTE error comes after the body's (legacy built the body first).
+    let mut late = posts();
+    let mut bad = posts();
+    bad.invalid = Some("cte".into());
+    late.ctes.push(cte("c", vec![], bad, false));
+    let mut body_bad = late.clone();
+    body_bad.filter = Some(Node::Bind(Bind::Unencodable("x".into())));
+    for dialect in [Dialect::Sqlite, Dialect::Postgres] {
+        let (a, b) = (ours(&late, dialect), legacy::select(&late, dialect));
+        assert_eq!(a.unwrap_err().label(), b.unwrap_err().label());
+        let (a, b) = (ours(&body_bad, dialect), legacy::select(&body_bad, dialect));
+        assert_eq!(a.unwrap_err().label(), b.unwrap_err().label());
     }
+}
+
+#[test]
+fn row_locks_are_pinned() {
+    golden_both(
+        &locked(posts(), LockWait::Wait),
+        r#"SELECT "posts"."id" FROM "posts" FOR UPDATE"#,
+        r#"SELECT "posts"."id" FROM "posts""#,
+    );
+    let mut joined = locked(posts(), LockWait::Nowait);
+    joined.joins.push(JoinAst {
+        left: true,
+        table: "users",
+        alias: None,
+        on: eq(col("users", "id"), col("posts", "user_id")),
+    });
+    golden_both(
+        &joined,
+        r#"SELECT "posts"."id" FROM "posts" LEFT JOIN "users" ON "users"."id" = "posts"."user_id" FOR UPDATE OF "posts" NOWAIT"#,
+        r#"SELECT "posts"."id" FROM "posts" LEFT JOIN "users" ON "users"."id" = "posts"."user_id""#,
+    );
+    let mut skip = locked(posts(), LockWait::SkipLocked);
+    skip.lock.as_mut().unwrap().strength = LockStrength::KeyShare;
+    golden_both(
+        &skip,
+        r#"SELECT "posts"."id" FROM "posts" FOR KEY SHARE SKIP LOCKED"#,
+        r#"SELECT "posts"."id" FROM "posts""#,
+    );
+    // Unsupported: distinct / grouped / derived on PostgreSQL only; a compound on both.
+    let mut distinct = locked(posts(), LockWait::Wait);
+    distinct.distinct = true;
+    assert!(matches!(
+        ours(&distinct, Dialect::Postgres),
+        Err(Error::Unsupported { .. })
+    ));
+    assert!(ours(&distinct, Dialect::Sqlite).is_ok());
+    let mut compound = locked(posts(), LockWait::Wait);
+    compound.set_ops.push((SetOp::Union, posts()));
+    for dialect in [Dialect::Sqlite, Dialect::Postgres] {
+        assert!(matches!(
+            ours(&compound, dialect),
+            Err(Error::Unsupported { .. })
+        ));
+        assert!(legacy::select(&compound, dialect).is_err());
+    }
+    // A lock inside a union arm is written inside the arm.
+    let mut arm = posts();
+    arm.set_ops
+        .push((SetOp::Union, locked(posts(), LockWait::Wait)));
+    golden_both(
+        &arm,
+        r#"SELECT "posts"."id" FROM "posts" UNION (SELECT "posts"."id" FROM "posts" FOR UPDATE)"#,
+        r#"SELECT "posts"."id" FROM "posts" UNION SELECT "posts"."id" FROM "posts""#,
+    );
     // invalid / pending are errors before anything else.
     let mut bad = posts();
     bad.invalid = Some("x".into());
@@ -348,7 +488,93 @@ fn column_node(rng: &mut Rng) -> Node {
     }
 }
 
-fn random_select(rng: &mut Rng, depth: usize) -> SelectAst {
+/// A select the redundant-wrapper rule recognises: `SELECT <cols> FROM (<cols> UNION ..)`.
+fn redundant(rng: &mut Rng, depth: usize) -> SelectAst {
+    let table = rng.pick(&TABLES);
+    let columns: Vec<Node> = (0..1 + rng.below(2))
+        .map(|_| col(table, rng.pick(&COLUMNS)))
+        .collect();
+    let mut inner = SelectAst::new(table, columns.clone());
+    for _ in 0..1 + rng.below(2) {
+        let mut arm = SelectAst::new(table, columns.clone());
+        arm.filter = rng.chance(50).then(|| expr_node(rng, depth.saturating_sub(1)));
+        arm.limit = rng.chance(20).then(|| 5);
+        inner.set_ops.push((random_op(rng), arm));
+    }
+    let mut ast = SelectAst::new(table, columns);
+    ast.from = Some(Box::new(inner));
+    ast
+}
+
+fn random_op(rng: &mut Rng) -> SetOp {
+    match rng.below(4) {
+        0 => SetOp::Union,
+        1 => SetOp::UnionAll,
+        2 => SetOp::Intersect,
+        _ => SetOp::Except,
+    }
+}
+
+/// The S4 parts: `WITH`, set operations, a row lock.
+fn s4_parts(rng: &mut Rng, depth: usize, ast: &mut SelectAst) {
+    if depth > 0 && rng.chance(12) {
+        for _ in 0..1 + rng.below(2) {
+            let (columns, query) = if rng.chance(40) {
+                // Columns the query already names: the list is left out.
+                let names: Vec<&'static str> =
+                    (0..1 + rng.below(2)).map(|_| rng.pick(&COLUMNS)).collect();
+                let table = rng.pick(&TABLES);
+                let mut query =
+                    SelectAst::new(table, names.iter().map(|n| col(table, n)).collect());
+                query.filter = rng.chance(40).then(|| expr_node(rng, depth - 1));
+                let columns = if rng.chance(70) { names } else { vec![rng.pick(&COLUMNS)] };
+                (columns, query)
+            } else {
+                let columns = (0..rng.below(3)).map(|_| rng.pick(&COLUMNS)).collect();
+                (columns, random_select(rng, depth - 1))
+            };
+            ast.ctes.push(CteAst {
+                name: rng.pick(&TABLES),
+                columns,
+                query,
+                recursive: rng.chance(30),
+            });
+        }
+    }
+    if depth > 0 && rng.chance(15) {
+        for _ in 0..1 + rng.below(3) {
+            ast.set_ops
+                .push((random_op(rng), random_select(rng, depth - 1)));
+        }
+    }
+    if rng.chance(30) {
+        ast.lock = Some(LockAst {
+            strength: match rng.below(4) {
+                0 => LockStrength::Update,
+                1 => LockStrength::NoKeyUpdate,
+                2 => LockStrength::Share,
+                _ => LockStrength::KeyShare,
+            },
+            wait: match rng.below(3) {
+                0 => LockWait::Wait,
+                1 => LockWait::Nowait,
+                _ => LockWait::SkipLocked,
+            },
+        });
+    }
+}
+
+pub(crate) fn random_select(rng: &mut Rng, depth: usize) -> SelectAst {
+    let mut ast = if depth > 0 && rng.chance(6) {
+        redundant(rng, depth)
+    } else {
+        plain_random_select(rng, depth)
+    };
+    s4_parts(rng, depth, &mut ast);
+    ast
+}
+
+fn plain_random_select(rng: &mut Rng, depth: usize) -> SelectAst {
     let mut ast = SelectAst::new(rng.pick(&TABLES), vec![]);
     ast.columns = (0..rng.below(4)).map(|_| column_node(rng)).collect();
     if depth > 0 && rng.chance(15) {
@@ -379,7 +605,7 @@ fn random_select(rng: &mut Rng, depth: usize) -> SelectAst {
         });
     }
     let limits = [0u64, 1, 25, i64::MAX as u64, i64::MAX as u64 + 1, u64::MAX];
-    let mut limit = |rng: &mut Rng| {
+    let limit = |rng: &mut Rng| {
         if rng.chance(8) {
             rng.pick(&limits)
         } else {
@@ -407,6 +633,18 @@ fn random_select(rng: &mut Rng, depth: usize) -> SelectAst {
     ast
 }
 
+const SHAPES: [&str; 9] = [
+    " UNION (",
+    " INTERSECT (",
+    ") AS \"__set",
+    "WITH \"",
+    "WITH RECURSIVE ",
+    "\" (\"",
+    " FOR UPDATE",
+    " OF \"",
+    " SKIP LOCKED",
+];
+
 #[test]
 fn annotations_close_the_clauses_before_order_in_every_select() {
     let mut inner = posts();
@@ -427,7 +665,10 @@ fn annotations_close_the_clauses_before_order_in_every_select() {
 fn seeded_selects_match_legacy() {
     let mut rng = Rng(0xA5A5_1234_9E37_79B9);
     let (mut rendered, mut errors, mut subqueries, mut ranges) = (0usize, 0usize, 0usize, 0usize);
-    for i in 0..6_000 {
+    // Volume floors per S4 shape, counted on PostgreSQL output.
+    let mut shapes = [0usize; 9];
+    let mut lock_errors = 0usize;
+    for i in 0..40_000 {
         let ast = random_select(&mut rng, 2);
         for dialect in [Dialect::Sqlite, Dialect::Postgres] {
             let (a, b) = (ours(&ast, dialect), legacy::select(&ast, dialect));
@@ -441,6 +682,11 @@ fn seeded_selects_match_legacy() {
                     );
                     assert_eq!((&a.reports, a.skip_cache), (&b.reports, b.skip_cache));
                     rendered += 1;
+                    if dialect == Dialect::Postgres {
+                        for (n, needle) in SHAPES.iter().enumerate() {
+                            shapes[n] += usize::from(a.sql.contains(needle));
+                        }
+                    }
                     // `(SELECT` also opens a derived table (`FROM (SELECT`).
                     subqueries += usize::from(
                         a.sql.matches("(SELECT").count() > a.sql.matches("FROM (SELECT").count(),
@@ -450,13 +696,60 @@ fn seeded_selects_match_legacy() {
                     assert_eq!(a.label(), b.label(), "select {i} {dialect:?}: {ast:?}");
                     errors += 1;
                     ranges += usize::from(a.label() == "value_out_of_range");
+                    lock_errors += usize::from(a.label() == "unsupported");
                 }
                 _ => panic!("select {i} {dialect:?}: {a:?} vs {b:?}\n{ast:?}"),
             }
         }
     }
-    assert!(rendered > 2_000, "only {rendered} rendered");
-    assert!(errors > 500, "only {errors} errored");
-    assert!(ranges > 40, "only {ranges} out-of-range limits");
-    assert!(subqueries > 150, "only {subqueries} with subqueries");
+    assert!(rendered > 6_000, "only {rendered} rendered");
+    assert!(errors > 1_500, "only {errors} errored");
+    assert!(ranges > 100, "only {ranges} out-of-range limits");
+    assert!(subqueries > 450, "only {subqueries} with subqueries");
+    for (needle, n) in SHAPES.iter().zip(shapes) {
+        assert!(n > 100, "only {n} rendered statements contain {needle:?}: {shapes:?}");
+    }
+    assert!(lock_errors > 300, "only {lock_errors} unsupported errors");
+}
+
+/// `INSERT .. SELECT` with the whole select writer behind it (compound, `WITH`, derived,
+/// locks), against legacy: count mismatches included, since sea-query counts a compound
+/// by its first arm (or by `SELECT *` when that arm is wrapped).
+#[test]
+fn seeded_insert_selects_match_legacy() {
+    let mut rng = Rng(0x5E1E_C7ED_0000_0004);
+    let (mut ok, mut mismatch, mut compound_ok, mut with_ok) = (0, 0, 0, 0);
+    for i in 0..20_000 {
+        let select = random_select(&mut rng, 2);
+        let n = if rng.chance(60) {
+            select.columns.len().max(1)
+        } else {
+            1 + rng.below(3)
+        };
+        let columns: Vec<&'static str> = (0..n).map(|_| rng.pick(&COLUMNS)).collect();
+        let table = rng.pick(&TABLES);
+        for dialect in [Dialect::Sqlite, Dialect::Postgres] {
+            let ours = crate::render::insert_select(table, &columns, &select, dialect);
+            let theirs = legacy::insert_select(table, &columns, &select, dialect);
+            match (&ours, &theirs) {
+                (Ok(a), Ok(b)) => {
+                    assert_eq!(a.sql, b.sql, "insert_select {i} {dialect:?}: {select:?}");
+                    assert_eq!(format!("{:?}", a.binds), format!("{:?}", b.binds));
+                    ok += 1;
+                    compound_ok += usize::from(a.sql.contains(" UNION ") || a.sql.contains(") AS \"__set"));
+                    with_ok += usize::from(a.sql.contains(") WITH \""));
+                }
+                (Err(a), Err(b)) => {
+                    assert_eq!(a.label(), b.label(), "insert_select {i} {dialect:?}");
+                    assert_eq!(format!("{a:?}"), format!("{b:?}"), "message, insert_select {i}");
+                    mismatch += usize::from(a.label() == "configuration");
+                }
+                _ => panic!("insert_select {i} {dialect:?}: {ours:?} vs {theirs:?}"),
+            }
+        }
+    }
+    assert!(ok > 3_000, "only {ok} rendered");
+    assert!(mismatch > 3_000, "only {mismatch} configuration errors");
+    assert!(compound_ok > 150, "only {compound_ok} compound selects rendered");
+    assert!(with_ok > 100, "only {with_ok} WITH selects rendered");
 }

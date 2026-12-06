@@ -4,8 +4,8 @@
 //! In particular the parenthesisation is a port of sea-query's `binary_expr` and
 //! `common_inner_expr_well_known_greater_precedence` (Q4, Q5): [`prec`] says what
 //! `legacy::expr` would have built, [`needs_parens`] says whether sea-query wraps it.
-//! `Exists`, `Scalar` and `InQuery` (S3) write their subquery through `select::select_into`;
-//! a subquery that is `NotPorted` (compound, `WITH`, lock) makes the whole statement fall back.
+//! `Exists`, `Scalar` and `InQuery` (S3) write their subquery through `select::select_into`
+//! (compound, `WITH` and lock included, S4).
 #![allow(dead_code)] // routed through dml.rs
 
 use super::dialect::SqlDialect;
@@ -15,10 +15,12 @@ use crate::ast::{BinOp, FrameBound, FrameUnit, Func, Node, Nulls, WindowAst};
 use crate::error::{Dialect, Error, Result};
 use crate::types::{Bind, LogicalType};
 
-/// Render-internal outcome of a ported writer: `NotPorted` falls back to legacy.
+/// Render-internal outcome of a ported writer: `NotPorted` falls back to legacy. Since S4
+/// no writer returns it; S7 turns `W` back into `Error`.
 #[derive(Debug)]
 pub(crate) enum W {
     Fail(Error),
+    #[allow(dead_code)]
     NotPorted(&'static str),
 }
 

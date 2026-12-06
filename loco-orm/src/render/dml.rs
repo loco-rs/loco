@@ -5,8 +5,11 @@
 
 use super::dialect::{Postgres, SqlDialect, Sqlite};
 use super::expr::{expr, list_w, table_ref, W};
+use super::select::{redundant_wrapper_with, select_into};
 use super::sql::{Sink, SinkExt, SqlBuf};
-use crate::ast::{ConflictAction, ConflictAst, DeleteAst, InsertAst, Statement, UpdateAst};
+use crate::ast::{
+    ConflictAction, ConflictAst, DeleteAst, InsertAst, SelectAst, Statement, UpdateAst,
+};
 use crate::error::{Dialect, Error};
 
 type Out<T> = std::result::Result<T, W>;
@@ -49,6 +52,9 @@ fn delete_into<D: SqlDialect, S: Sink>(ast: &DeleteAst, out: &mut S) -> Out<()> 
 fn finish<D: SqlDialect>(f: impl FnOnce(&mut SqlBuf<D>) -> Out<()>) -> Out<Statement> {
     let mut out = SqlBuf::<D>::with_capacity(96, 4);
     f(&mut out)?;
+    if let Some(error) = out.take_deferred() {
+        return Err(W::Fail(error));
+    }
     Ok(out.finish())
 }
 
@@ -147,33 +153,65 @@ pub(crate) fn insert(ast: &InsertAst, dialect: Dialect) -> Out<Statement> {
     }
 }
 
-fn insert_select_head<D: SqlDialect>(
+/// Output columns of a select as sea-query counts them (`InsertStatement::select_from`
+/// compares this with the insert's columns): a compound is its first arm, wrapped in
+/// `SELECT *` (one column) unless that arm stands bare.
+fn select_width(ast: &SelectAst, cleared: bool) -> usize {
+    let compound = |a: &SelectAst| {
+        let bare = redundant_wrapper_with(a, true).is_none()
+            && a.order.is_empty()
+            && a.limit.is_none()
+            && a.offset.is_none()
+            && a.ctes.is_empty();
+        if bare {
+            select_width(a, true)
+        } else {
+            1
+        }
+    };
+    if !cleared && !ast.set_ops.is_empty() {
+        compound(ast)
+    } else if let Some(inner) = redundant_wrapper_with(ast, cleared) {
+        compound(inner)
+    } else {
+        ast.columns.len().max(1)
+    }
+}
+
+/// `INSERT INTO "t" ("a", "b") <select>`; Q9: `schema.t` is ONE identifier here.
+fn insert_select_into<D: SqlDialect, S: Sink>(
     table: &str,
     columns: &[&'static str],
-    select_len: usize,
-) -> Statement {
-    let mut out = SqlBuf::<D>::with_capacity(64 + select_len, 0);
+    select: &SelectAst,
+    out: &mut S,
+) -> Out<()> {
     out.push("INSERT INTO ");
-    out.table_one(table); // Q9: `schema.t` is ONE identifier here
+    out.table_one(table);
     out.push(" (");
     out.idents(columns);
     out.push(") ");
-    out.finish()
+    select_into::<D, S>(select, out)?;
+    let width = select_width(select, false);
+    if columns.len() != width {
+        return Err(W::Fail(Error::Configuration(format!(
+            "cannot build INSERT … SELECT: Columns and values length mismatch: {} != {width}",
+            columns.len()
+        ))));
+    }
+    Ok(())
 }
 
-/// `INSERT INTO "t" ("a", "b") <select>`. `select` is the rendered SELECT; its binds
-/// already number from 1 and nothing precedes them, so its text is spliced as it is.
+/// Render an `INSERT .. SELECT` with the SELECT written by the select writer.
 pub(crate) fn insert_select(
     table: &str,
     columns: &[&'static str],
-    select: Statement,
+    select: &SelectAst,
     dialect: Dialect,
-) -> Statement {
-    let mut head = match dialect {
-        Dialect::Sqlite => insert_select_head::<Sqlite>(table, columns, select.sql.len()),
-        Dialect::Postgres => insert_select_head::<Postgres>(table, columns, select.sql.len()),
-    };
-    head.sql.push_str(&select.sql);
-    head.binds = select.binds;
-    head
+) -> Out<Statement> {
+    match dialect {
+        Dialect::Sqlite => finish::<Sqlite>(|o| insert_select_into::<Sqlite, _>(table, columns, select, o)),
+        Dialect::Postgres => {
+            finish::<Postgres>(|o| insert_select_into::<Postgres, _>(table, columns, select, o))
+        }
+    }
 }
