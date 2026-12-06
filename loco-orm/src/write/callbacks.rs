@@ -1,7 +1,7 @@
 //! Callback chains (SPEC §6.9, D127): several callbacks per point, in Rails' order.
 //!
-//! A model that declares `#[model(hooks)]` may also register a chain from
-//! [`Hooks::callbacks`](crate::model::Hooks::callbacks). Every point takes any number of
+//! A model that declares `#[model(callbacks)]` may also register a chain from
+//! [`Callbacks::callbacks`](crate::model::Callbacks::callbacks). Every point takes any number of
 //! callbacks; they run in the order they were registered, except `after_commit` /
 //! `after_rollback`, which run in reverse (Rails' default; [`Chain::commit_in_definition_order`]
 //! turns that off). A callback halts the write by returning `Err` (`Error::aborted` is
@@ -42,7 +42,7 @@ pub type AroundDestroy<M> = Box<dyn Fn(&M) -> Result<Finish<M>> + Send + Sync>;
 /// An `after_commit` / `after_rollback` callback.
 pub type Settled<M> = Box<dyn Fn(&M, Op) + Send + Sync>;
 
-/// The callbacks of one model, built once by [`Hooks::callbacks`](crate::model::Hooks::callbacks).
+/// The callbacks of one model, built once by [`Callbacks::callbacks`](crate::model::Callbacks::callbacks).
 pub struct Chain<M: Model> {
     after_initialize: Vec<Initialized<M>>,
     after_find: Vec<Fetched<M>>,
@@ -118,7 +118,10 @@ impl<M: Model> Chain<M> {
     }
 
     /// `after_initialize`: after a record is built (`None`) and after a row is loaded.
-    pub fn after_initialize(&mut self, callback: impl Fn(Option<&M>) + Send + Sync + 'static) -> &mut Self {
+    pub fn after_initialize(
+        &mut self,
+        callback: impl Fn(Option<&M>) + Send + Sync + 'static,
+    ) -> &mut Self {
         self.after_initialize.push(Box::new(callback));
         self
     }
@@ -244,13 +247,20 @@ impl<M: Model> Chain<M> {
     }
 
     /// `before_commit`: just before the transaction's `COMMIT`, in registration order.
-    pub fn before_commit(&mut self, callback: impl Fn(&M, Op) + Send + Sync + 'static) -> &mut Self {
+    pub fn before_commit(
+        &mut self,
+        callback: impl Fn(&M, Op) + Send + Sync + 'static,
+    ) -> &mut Self {
         self.before_commit.push((Vec::new(), Box::new(callback)));
         self
     }
 
     /// `before_commit(on: [..])`.
-    pub fn before_commit_on(&mut self, on: &[Op], callback: impl Fn(&M, Op) + Send + Sync + 'static) -> &mut Self {
+    pub fn before_commit_on(
+        &mut self,
+        on: &[Op],
+        callback: impl Fn(&M, Op) + Send + Sync + 'static,
+    ) -> &mut Self {
         self.before_commit.push((on.to_vec(), Box::new(callback)));
         self
     }
@@ -263,25 +273,40 @@ impl<M: Model> Chain<M> {
 
     /// `after_commit(on: [..])` (`on: :destroy` is `Op::Delete`; `after_save_commit` is
     /// `[Op::Create, Op::Update]`).
-    pub fn after_commit_on(&mut self, on: &[Op], callback: impl Fn(&M, Op) + Send + Sync + 'static) -> &mut Self {
+    pub fn after_commit_on(
+        &mut self,
+        on: &[Op],
+        callback: impl Fn(&M, Op) + Send + Sync + 'static,
+    ) -> &mut Self {
         self.after_commit.push((on.to_vec(), Box::new(callback)));
         self
     }
 
     /// `after_commit(prepend: true)`: first in the list, ahead of everything registered so far.
-    pub fn after_commit_prepend(&mut self, callback: impl Fn(&M, Op) + Send + Sync + 'static) -> &mut Self {
-        self.after_commit.insert(0, (Vec::new(), Box::new(callback)));
+    pub fn after_commit_prepend(
+        &mut self,
+        callback: impl Fn(&M, Op) + Send + Sync + 'static,
+    ) -> &mut Self {
+        self.after_commit
+            .insert(0, (Vec::new(), Box::new(callback)));
         self
     }
 
     /// `after_rollback`, for every write.
-    pub fn after_rollback(&mut self, callback: impl Fn(&M, Op) + Send + Sync + 'static) -> &mut Self {
+    pub fn after_rollback(
+        &mut self,
+        callback: impl Fn(&M, Op) + Send + Sync + 'static,
+    ) -> &mut Self {
         self.after_rollback.push((Vec::new(), Box::new(callback)));
         self
     }
 
     /// `after_rollback(on: [..])`.
-    pub fn after_rollback_on(&mut self, on: &[Op], callback: impl Fn(&M, Op) + Send + Sync + 'static) -> &mut Self {
+    pub fn after_rollback_on(
+        &mut self,
+        on: &[Op],
+        callback: impl Fn(&M, Op) + Send + Sync + 'static,
+    ) -> &mut Self {
         self.after_rollback.push((on.to_vec(), Box::new(callback)));
         self
     }
@@ -463,5 +488,20 @@ impl<M: Model> Chain<M> {
         } else {
             list.iter().rev().for_each(run);
         }
+    }
+}
+
+impl<M: Model, T> super::Changes<M, T> {
+    /// Set the column to a bound value (`set_some`): the PATCH setter's single write
+    /// path. A later call for the same column replaces the earlier one.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn __set_bind<C: crate::model::Column<Model = M>>(
+        mut self,
+        bind: crate::types::Bind,
+    ) -> Self {
+        self.sets.retain(|(name, _)| *name != C::NAME);
+        self.sets.push((C::NAME, crate::ast::Node::Bind(bind)));
+        self
     }
 }

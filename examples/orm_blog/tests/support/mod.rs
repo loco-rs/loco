@@ -97,7 +97,7 @@ impl Drop for PgDb {
                 .block_on(async {
                     let admin = Db::connect(&admin_uri).await.expect("admin connection");
                     let sql = format!("DROP DATABASE IF EXISTS \"{name}\" WITH (FORCE)");
-                    loco_orm::raw::execute(&sql)
+                    loco_rs::orm::raw::execute(&sql)
                         .run(&admin)
                         .await
                         .expect("drop the test database");

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Layering rules of PLAN §1.3, checked by grepping `use` and qualified paths.
 
-  1. sea_query appears only under loco-orm/src/render/.
+  1. sea_query appears only under loco-orm/src/render/ (including render/legacy/).
   2. sqlx and sea_query_sqlx appear only under driver/.
   3. Module dependencies point one way, by RANK below: the API layer (D64: query, model, load, write/
      expr, scope, raw) > exec > driver > render > ast > types > error. `types` may

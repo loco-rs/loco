@@ -448,7 +448,7 @@ mod tests {
             for d in [Dialect::Sqlite, Dialect::Postgres] {
                 let (n, cast) = normalise(&b, d).unwrap();
                 let legacy =
-                    super::super::value_to_bind(super::super::bind_to_value(&b).unwrap(), d)
+                    super::super::legacy::value_to_bind(super::super::legacy::bind_to_value(&b).unwrap(), d)
                         .unwrap();
                 assert_eq!(n, legacy, "{b:?}");
                 assert_eq!(n, b, "{b:?}");
@@ -521,8 +521,8 @@ mod tests {
             only.bind(&b).unwrap();
             assert_eq!(only.0, vec![Bind::Text(text.into())]);
             let legacy = |b: &Bind| {
-                super::super::value_to_bind(
-                    super::super::bind_to_value(b).unwrap(),
+                super::super::legacy::value_to_bind(
+                    super::super::legacy::bind_to_value(b).unwrap(),
                     Dialect::Postgres,
                 )
                 .unwrap()
@@ -560,7 +560,7 @@ mod tests {
             normalise(&b, Dialect::Sqlite),
             Err(Error::Configuration(_))
         ));
-        assert!(super::super::bind_to_value(&b).is_err());
+        assert!(super::super::legacy::bind_to_value(&b).is_err());
     }
 
     #[test]

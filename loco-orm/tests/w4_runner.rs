@@ -17,7 +17,7 @@ use std::time::Duration;
 
 use common::{dbs, snapshot, NoTx, UpDown, UpOnly, F};
 use loco_orm::migrate::prelude::*;
-use loco_orm::migrate::{Event, Mark, Migrator, State};
+use loco_orm::migrate::{Event, Mark, Migrator, MigrationState};
 use loco_orm::{raw, Db, Error};
 
 fn authors(s: &mut Schema) {
@@ -68,7 +68,7 @@ async fn up_status_down_redo_reset() {
         let m = Migrator::new(&db, three());
         let status = m.status().await.unwrap();
         assert_eq!(status.len(), 3);
-        assert!(status.iter().all(|s| s.state == State::Pending));
+        assert!(status.iter().all(|s| s.state == MigrationState::Pending));
         assert_eq!(status[0].version, 10);
 
         let applied = m.up_to(20).await.unwrap();
@@ -78,9 +78,9 @@ async fn up_status_down_redo_reset() {
         );
         assert!(applied.iter().all(|a| a.direction == Direction::Up));
         let status = m.status().await.unwrap();
-        assert_eq!(status[1].state, State::Applied);
+        assert_eq!(status[1].state, MigrationState::Applied);
         assert!(status[1].applied_at.is_some());
-        assert_eq!(status[2].state, State::Pending);
+        assert_eq!(status[2].state, MigrationState::Pending);
 
         // Nothing pending is a no-op.
         assert_eq!(m.up_to(20).await.unwrap().len(), 0);
@@ -144,14 +144,14 @@ async fn missing_and_late_merged_versions() {
             );
         let m = Migrator::new(&db, fewer);
         let status = m.status().await.unwrap();
-        let found: Vec<(i64, State)> = status.iter().map(|s| (s.version, s.state)).collect();
+        let found: Vec<(i64, MigrationState)> = status.iter().map(|s| (s.version, s.state)).collect();
         assert_eq!(
             found,
             [
-                (10, State::Applied),
-                (15, State::Pending),
-                (20, State::Applied),
-                (30, State::Missing)
+                (10, MigrationState::Applied),
+                (15, MigrationState::Pending),
+                (20, MigrationState::Applied),
+                (30, MigrationState::Missing)
             ]
         );
         assert_eq!(status[3].name, "create_tags");
@@ -303,7 +303,7 @@ async fn failed_migration_leaves_no_trace() {
         );
         assert!(!snapshot(&db).await.iter().any(|l| l.contains("weight")));
         let status = m.status().await.unwrap();
-        assert_eq!(status[3].state, State::Pending);
+        assert_eq!(status[3].state, MigrationState::Pending);
     }
 }
 
@@ -322,7 +322,7 @@ async fn non_transactional_dirty_and_repair() {
         let err = m.up().await.unwrap_err();
         assert!(matches!(err, Error::Database(_)), "{err:?}");
         let status = m.status().await.unwrap();
-        assert_eq!(status[1].state, State::Dirty);
+        assert_eq!(status[1].state, MigrationState::Dirty);
         // The first operation stays done and is reported.
         assert!(snapshot(&db)
             .await
@@ -345,9 +345,9 @@ async fn non_transactional_dirty_and_repair() {
             Err(Error::Configuration(_))
         ));
         m.repair(2, Mark::Applied).await.unwrap();
-        assert_eq!(m.status().await.unwrap()[1].state, State::Applied);
+        assert_eq!(m.status().await.unwrap()[1].state, MigrationState::Applied);
         m.repair(2, Mark::Reverted).await.unwrap();
-        assert_eq!(m.status().await.unwrap()[1].state, State::Pending);
+        assert_eq!(m.status().await.unwrap()[1].state, MigrationState::Pending);
 
         // A non-transactional migration that succeeds leaves a clean row.
         let fixed = Migrations::new().add(1, "tags", F(tags)).add(
@@ -361,9 +361,9 @@ async fn non_transactional_dirty_and_repair() {
         );
         let m = Migrator::new(&db, fixed);
         m.up().await.unwrap();
-        assert_eq!(m.status().await.unwrap()[1].state, State::Applied);
+        assert_eq!(m.status().await.unwrap()[1].state, MigrationState::Applied);
         m.down(1).await.unwrap();
-        assert_eq!(m.status().await.unwrap()[1].state, State::Pending);
+        assert_eq!(m.status().await.unwrap()[1].state, MigrationState::Pending);
     }
 }
 

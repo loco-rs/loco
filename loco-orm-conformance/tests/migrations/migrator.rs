@@ -6,7 +6,7 @@
 //! `Migrator.new(:up, migrations, …, target)` is `up_to(target)`; `:down` to a
 //! target is `down_to(target)`; `current_version` is the highest applied version
 //! in `status` (`mig::current_version`). Each test runs on a scratch database.
-use loco_orm::migrate::{Applied, Direction, Migrations, Migrator, State, Status};
+use loco_orm::migrate::{Applied, Direction, Migrations, Migrator, MigrationState, Status};
 use loco_orm_conformance::mig::{self, Mig, Step};
 use loco_orm_conformance::prelude::*;
 
@@ -113,8 +113,8 @@ fn migrations_status(statuses: &[Status]) -> Vec<[String; 3]> {
         .iter()
         .map(|s| {
             let (state, name) = match s.state {
-                State::Pending => ("down", humanize(&s.name)),
-                State::Missing => ("up", "********** NO FILE **********".to_owned()),
+                MigrationState::Pending => ("down", humanize(&s.name)),
+                MigrationState::Missing => ("up", "********** NO FILE **********".to_owned()),
                 _ => ("up", humanize(&s.name)),
             };
             [state.to_owned(), format!("{:03}", s.version), name]
@@ -128,7 +128,7 @@ async fn all_versions(migrator: &Migrator<'_>) -> loco_orm::Result<Vec<i64>> {
         .status()
         .await?
         .iter()
-        .filter(|s| s.state != State::Pending)
+        .filter(|s| s.state != MigrationState::Pending)
         .map(|s| s.version)
         .collect())
 }
@@ -159,7 +159,7 @@ async fn migrator__test_finds_pending_migrations() {
     let migrator = Migrator::new(m.db(), named(&[(1, "foo"), (3, "bar")]));
     let pending: Option<Vec<Status>> = migrator.status().await.ok().map(|all| {
         all.into_iter()
-            .filter(|s| s.state == State::Pending)
+            .filter(|s| s.state == MigrationState::Pending)
             .collect()
     });
     check("L146", &pending.as_ref().map(Vec::len));

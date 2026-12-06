@@ -6,11 +6,19 @@ use syn::parse::{Parse, ParseStream};
 use syn::punctuated::Punctuated;
 use syn::{Error, Ident, Result, Token};
 
-struct List(Punctuated<Ident, Token![,]>);
+/// `migrations!(crate = loco_rs::orm; m2024_.., ..)`: the optional crate path leads.
+struct List(Option<syn::Path>, Punctuated<Ident, Token![,]>);
 
 impl Parse for List {
     fn parse(input: ParseStream<'_>) -> Result<Self> {
-        Ok(Self(Punctuated::parse_terminated(input)?))
+        let mut krate = None;
+        if input.peek(Token![crate]) && input.peek2(Token![=]) {
+            input.parse::<Token![crate]>()?;
+            input.parse::<Token![=]>()?;
+            krate = Some(input.call(syn::Path::parse_mod_style)?);
+            input.parse::<Token![;]>()?;
+        }
+        Ok(Self(krate, Punctuated::parse_terminated(input)?))
     }
 }
 
@@ -50,7 +58,8 @@ fn version_of(ident: &Ident) -> Result<(i64, String)> {
 }
 
 pub fn expand(input: Tokens) -> Result<Tokens> {
-    let List(idents) = syn::parse2(input)?;
+    let List(krate, idents) = syn::parse2(input)?;
+    let krate = krate.map_or_else(|| quote!(::loco_orm), |path| quote!(#path));
     let mut seen: Vec<(i64, &Ident)> = Vec::new();
     let mut errors: Option<Error> = None;
     let mut adds = Vec::new();
@@ -79,8 +88,8 @@ pub fn expand(input: Tokens) -> Result<Tokens> {
 
         /// Every migration of this directory, for `Migrator::new`.
         #[must_use]
-        pub fn all() -> ::loco_orm::migrate::Migrations {
-            ::loco_orm::migrate::Migrations::new() #( #adds )*
+        pub fn all() -> #krate::migrate::Migrations {
+            #krate::migrate::Migrations::new() #( #adds )*
         }
     })
 }

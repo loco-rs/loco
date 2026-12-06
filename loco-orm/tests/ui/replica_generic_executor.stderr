@@ -2,11 +2,11 @@ error[E0277]: `E` cannot run this write
  --> tests/ui/replica_generic_executor.rs:5:71
   |
 5 |     let _ = Post::new().user_id(Id::<User>::new(1)).title("t").create(db).await;
-  |                                                                ------ ^^ writes need the primary: `Db`, `Connection`, `Transaction` or `Savepoint`
+  |                                                                ------ ^^ writes need the primary: a `Db`, `Transaction` or `Savepoint` (a `Connection` takes only one-statement writes)
   |                                                                |
   |                                                                required by a bound introduced by this call
   |
-  = note: a write that sends several statements also needs a transaction or savepoint
+  = note: a write that sends several statements needs a pool, a transaction or a savepoint, not a `Connection`
   = note: required for `E` to implement `loco_orm::exec::Suits<loco_orm::exec::SingleStatement>`
 note: required by a bound in `NewPost::<(S0, S1)>::create`
  --> tests/ui/support/models.rs

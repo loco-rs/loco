@@ -12,16 +12,17 @@ pub struct Page<T> {
 
 impl<T> Page<T> {
     /// Maps an ORM page onto the DTO (G8: the field names differ).
-    pub fn from_orm<M>(page: loco_orm::Page<M>) -> Self
+    pub fn from_orm<M>(page: loco_rs::orm::Page<M>) -> Self
     where
         T: From<M>,
     {
+        let page = page.map(T::from);
         Self {
-            items: page.items.into_iter().map(T::from).collect(),
+            items: page.items,
             page: page.page,
-            page_size: page.per_page,
+            page_size: page.page_size,
             total_pages: page.total_pages,
-            total_items: u64::try_from(page.total).unwrap_or(0),
+            total_items: page.total_items,
         }
     }
 }

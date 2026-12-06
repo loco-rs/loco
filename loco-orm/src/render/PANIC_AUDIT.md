@@ -2,18 +2,18 @@
 
 Every non-test `panic!`, `unimplemented!`, `unreachable!`, `todo!`, `assert!` and
 `assert_ne!` in `sea-query-1.0.2/src` (94 sites), and why `render/` cannot reach it.
-`render/` is the only module that names `sea_query` (`scripts/orm/layers.py`).
+`render/` (including `render/legacy/`, where the sea-query renderer lives during the D142 port) is the only module that names `sea_query` (`scripts/orm/layers.py`). Bare `mod.rs`/`ddl.rs` below mean `render/legacy/mod.rs`/`render/legacy/ddl.rs`.
 
 Classes:
 
 - **U1–U7 — unreachable**: the panicking path needs an input render never builds.
   The APIs that lead there are listed in the guard test
   `render::tests::renderer_avoids_panicking_builder_apis`, which fails if
-  `render/mod.rs` or `render/ddl.rs` ever names them (ddl.rs has its own list, plus
+  `render/legacy/mod.rs` or `render/legacy/ddl.rs` ever names them (ddl.rs has its own list, plus
   checks that the only sea-query index is the PK, every sea-query `ColumnType` is `custom`, and every `ALTER TABLE` carries
   exactly one option).
   - U1 compile-time constant · U2 `Value` getters · U3 disabled feature (MySQL, `audit`)
-  - U4 DDL builders, re-audited for W4's `render/ddl.rs`: ddl.rs hands sea-query only
+  - U4 DDL builders, re-audited for W4's `render/legacy/ddl.rs`: ddl.rs hands sea-query only
     `CREATE TABLE` (unaliased `Alias` names, `ColumnType::custom` + `extra`, PK index of
     plain columns, inline FKs, named checks), `DROP TABLE`, `RENAME TABLE`, and `ALTER TABLE`
     with exactly one `add_column`/`drop_column`/`rename_column`. Everything else (indexes,
@@ -42,11 +42,11 @@ cannot fail; and the `WITH` clause's `search`/`cycle` unwraps, which render neve
 (guard test forbids `search(`/`cycle(`).
 
 Totals: G1 1, U1 1, U2 30, U3 15, U4 34, U5 2, U6 3, U7 8 — 94 sites, 0 reachable.
-W4 re-audit: all 34 U4 sites stay unreachable through `render/ddl.rs` (reasons per row);
+W4 re-audit: all 34 U4 sites stay unreachable through `render/legacy/ddl.rs` (reasons per row);
 `table_ref_builder.rs:10` (U7) also holds for ddl.rs, which never builds a `TableRef`.
 
 D75 re-audit (query features; no site became reachable, the totals stand). New
-sea-query surface named by `render/mod.rs`, and the sites next to it:
+sea-query surface named by `render/legacy/mod.rs`, and the sites next to it:
 
 | New call | Used for | Nearest site | Why it stays unreachable |
 |---|---|---|---|

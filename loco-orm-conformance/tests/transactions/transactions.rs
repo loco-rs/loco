@@ -2,9 +2,9 @@
 //!
 //! Worked examples for transaction blocks. The Rails test runs inside the fixture
 //! transaction, so `Topic.transaction do` is a savepoint of it: here `cx.tx()` is that
-//! outer transaction and a block is `tx.transaction_as(..)`. A nested block without
+//! outer transaction and a block is `tx.transaction(..)`. A nested block without
 //! `requires_new:` joins its parent in Rails, so a port reuses the parent's handle;
-//! `requires_new: true` is another `transaction_as`. `raise` is an `Err` of the test's
+//! `requires_new: true` is another `transaction`. `raise` is an `Err` of the test's
 //! own error type, and `raise ActiveRecord::Rollback` is `set_rollback_only`.
 //!
 //! The row a port reads after a block is a fresh `find`, never the stale local copy:
@@ -88,7 +88,7 @@ async fn transactions__test_failing_on_exception() {
     let tx = cx.tx().await;
     let mut kept = None;
     let _block: Result<(), Raised> = tx
-        .transaction_as(async |sp| {
+        .transaction(async |sp| {
             kept = Some(approve_first_unapprove_second(sp).await?);
             Err(Raised::Bad)
         })
@@ -123,7 +123,7 @@ async fn transactions__test_manually_rolling_back_a_transaction() {
     // `raise ActiveRecord::Rollback`: the block ends normally and nothing is kept.
     let mut kept = None;
     let _block = tx
-        .transaction(async |sp| {
+        .transaction::<_, _, loco_orm::Error>(async |sp| {
             kept = Some(approve_first_unapprove_second(sp).await?);
             sp.set_rollback_only();
             Ok(())
@@ -141,11 +141,11 @@ async fn transactions__test_force_savepoint_in_nested_transaction() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let _outer: Result<(), Raised> = tx
-        .transaction_as(async |outer| {
+        .transaction(async |outer| {
             approve_first_unapprove_second(outer).await?;
             // `requires_new: true`, then `raise`: only the inner savepoint rolls back.
             let inner: Result<(), Raised> = outer
-                .transaction_as(async |inner| {
+                .transaction(async |inner| {
                     set_approved(inner, topics::FIRST, false).await?;
                     Err(Raised::Bad)
                 })
@@ -166,7 +166,7 @@ async fn transactions__test_no_savepoint_in_nested_transaction_without_force() {
     // `raise` rolls nothing back: the `rescue` sits inside the outer block, which
     // commits both writes, the inner one included.
     let _outer: Result<(), Raised> = tx
-        .transaction_as(async |outer| {
+        .transaction(async |outer| {
             approve_first_unapprove_second(outer).await?;
             let inner: Result<(), Raised> = async {
                 set_approved(outer, topics::FIRST, false).await?;
@@ -202,16 +202,16 @@ async fn transactions__test_many_savepoints() {
     let mut seen: (Option<String>, Option<String>, Option<String>) = (None, None, None);
     // Four nested `requires_new: true` blocks; each failing one rolls back only itself.
     let outer: Result<(), Raised> = tx
-        .transaction_as(async |l1| {
+        .transaction(async |l1| {
             write_content(l1, "One").await?;
             let l2: Result<(), Raised> = l1
-                .transaction_as(async |l2| {
+                .transaction(async |l2| {
                     write_content(l2, "Two").await?;
                     let l3: Result<(), Raised> = l2
-                        .transaction_as(async |l3| {
+                        .transaction(async |l3| {
                             write_content(l3, "Three").await?;
                             let l4: Result<(), Raised> = l3
-                                .transaction_as(async |l4| {
+                                .transaction(async |l4| {
                                     write_content(l4, "Four").await?;
                                     Err(Raised::Bad)
                                 })
@@ -244,7 +244,7 @@ async fn transactions__test_using_named_savepoints() {
     // `create_savepoint("first")`, `rollback_to_savepoint`, `release_savepoint`: a named
     // `Savepoint` guard, rolled back to without ending it, then released.
     let block = tx
-        .transaction(async |sp| {
+        .transaction::<_, _, loco_orm::Error>(async |sp| {
             set_approved(sp, topics::FIRST, true).await?;
             let first = sp.savepoint("first").await?;
             set_approved(&first, topics::FIRST, false).await?;
@@ -289,7 +289,7 @@ async fn transactions__test_after_all_transactions_commit() {
     called.store(0, std::sync::atomic::Ordering::SeqCst);
     let (mut inside, mut nested, mut after_nested) = (0, 0, 0);
     cx.db()
-        .transaction(async |tx| {
+        .transaction::<_, _, loco_orm::Error>(async |tx| {
             tx.after_commit(called_by(&called));
             inside = seen(&called);
             Ok(())
@@ -301,7 +301,7 @@ async fn transactions__test_after_all_transactions_commit() {
 
     called.store(0, std::sync::atomic::Ordering::SeqCst);
     cx.db()
-        .transaction(async |tx| {
+        .transaction::<_, _, loco_orm::Error>(async |tx| {
             tx.transaction(async |sp| {
                 sp.after_commit(called_by(&called));
                 nested = seen(&called);
@@ -319,7 +319,7 @@ async fn transactions__test_after_all_transactions_commit() {
 
     called.store(0, std::sync::atomic::Ordering::SeqCst);
     cx.db()
-        .transaction(async |tx| {
+        .transaction::<_, _, loco_orm::Error>(async |tx| {
             tx.after_commit(called_by(&called));
             inside = seen(&called);
             tx.set_rollback_only();
@@ -338,10 +338,10 @@ async fn transactions__test_force_savepoint_on_instance() {
     // `@second.transaction(requires_new: true)` is a savepoint like `Topic.transaction`: the
     // transaction is not on the instance in loco-orm, so the port opens it on the outer one.
     let _outer: Result<(), Raised> = tx
-        .transaction_as(async |outer| {
+        .transaction(async |outer| {
             approve_first_unapprove_second(outer).await?;
             let inner: Result<(), Raised> = outer
-                .transaction_as(async |inner| {
+                .transaction(async |inner| {
                     set_approved(inner, topics::FIRST, false).await?;
                     Err(Raised::Bad)
                 })

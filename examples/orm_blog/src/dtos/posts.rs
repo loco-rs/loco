@@ -1,4 +1,4 @@
-use loco_orm::Timestamp;
+use loco_rs::orm::Timestamp;
 use serde::Serialize;
 
 use super::users::AuthorDto;

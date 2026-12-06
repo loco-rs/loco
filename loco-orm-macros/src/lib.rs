@@ -284,8 +284,10 @@ struct ModelArgs {
     view: bool,
     /// `#[model(key = none)]`: a writable table without a key.
     keyless: bool,
-    /// `#[model(hooks)]`: the application provides `impl Hooks for Model` (SPEC §6.9).
-    hooks: bool,
+    /// `#[model(callbacks)]`: the application provides `impl Callbacks for Model` (SPEC §6.9).
+    callbacks: bool,
+    /// The path of the ORM crate (`crate = loco_rs::orm`), `::loco_orm` when not given.
+    krate: Option<syn::Path>,
     /// `#[model(default_scope = f)]` and `default_scope_all_queries = f`, in the order
     /// written; the flag is `all_queries` (D109).
     scopes: Vec<(syn::Path, bool)>,
@@ -325,13 +327,19 @@ fn parse_sti(list: &syn::MetaList) -> Result<StiArgs> {
             }
             Meta::NameValue(pair) if pair.path.is_ident("column") => {
                 let Expr::Path(path) = &pair.value else {
-                    return Err(Error::new(pair.value.span(), "`column` names the discriminator field"));
+                    return Err(Error::new(
+                        pair.value.span(),
+                        "`column` names the discriminator field",
+                    ));
                 };
                 column = path.path.get_ident().cloned();
             }
             Meta::NameValue(pair) if pair.path.is_ident("kinds") => {
                 let Expr::Array(array) = &pair.value else {
-                    return Err(Error::new(pair.value.span(), "`kinds = [Kind::A, Kind::B]`"));
+                    return Err(Error::new(
+                        pair.value.span(),
+                        "`kinds = [Kind::A, Kind::B]`",
+                    ));
                 };
                 kinds = array.elems.iter().cloned().collect();
             }
@@ -345,7 +353,11 @@ fn parse_sti(list: &syn::MetaList) -> Result<StiArgs> {
     }
     // No `kinds`: the base model of the hierarchy, whose `becomes_as` clears the column.
     match column {
-        Some(column) => Ok(StiArgs { column, kinds, within }),
+        Some(column) => Ok(StiArgs {
+            column,
+            kinds,
+            within,
+        }),
         None => Err(Error::new(list.span(), "`sti(..)` needs `column = field`")),
     }
 }
@@ -363,6 +375,22 @@ fn dependent_tokens(p: &Tokens, dependent: Option<&Ident>, other: &str) -> Token
     }
 }
 
+/// `crate = loco_rs::orm`: where the ORM crate is reachable from the application.
+fn crate_path(value: &Expr) -> Result<syn::Path> {
+    match value {
+        Expr::Path(path) => Ok(path.path.clone()),
+        other => Err(Error::new(
+            other.span(),
+            "`crate` takes a path, for example `crate = loco_rs::orm`",
+        )),
+    }
+}
+
+/// The path as a prefix for generated code; `::loco_orm` when none was given.
+fn crate_tokens(path: Option<&syn::Path>) -> Tokens {
+    path.map_or_else(|| quote!(::loco_orm), |path| quote!(#path))
+}
+
 fn string_value(expr: &Expr) -> Result<String> {
     match expr {
         Expr::Lit(ExprLit {
@@ -378,7 +406,8 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
         table: None,
         view: false,
         keyless: false,
-        hooks: false,
+        callbacks: false,
+        krate: None,
         scopes: Vec::new(),
         params: false,
         sti: None,
@@ -397,7 +426,14 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             ("table", Meta::NameValue(pair)) => out.table = Some(string_value(&pair.value)?),
             ("view", Meta::Path(_)) => out.view = true,
             ("sti", Meta::List(list)) => out.sti = Some(parse_sti(list)?),
-            ("hooks", Meta::Path(_)) => out.hooks = true,
+            ("callbacks", Meta::Path(_)) => out.callbacks = true,
+            ("hooks", Meta::Path(_)) => {
+                return Err(Error::new(
+                    meta.span(),
+                    "`#[model(hooks)]` is now `#[model(callbacks)]` (and `impl Callbacks for Model`)",
+                ));
+            }
+            ("crate", Meta::NameValue(pair)) => out.krate = Some(crate_path(&pair.value)?),
             ("params", Meta::Path(_)) => out.params = true,
             ("default_scope" | "default_scope_all_queries", Meta::NameValue(pair)) => {
                 let Expr::Path(path) = &pair.value else {
@@ -430,7 +466,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             _ => {
                 return Err(Error::new(
                     meta.span(),
-                    "unknown `#[model]` option; expected `table = \"..\"`, `view`, `hooks`, `default_scope = f` or `key = none`",
+                    "unknown `#[model]` option; expected `table = \"..\"`, `view`, `callbacks`, `crate = path`, `default_scope = f` or `key = none`",
                 ));
             }
         }
@@ -551,9 +587,11 @@ impl Parse for RelationBody {
 
 fn option_ident(key: &Ident, value: Expr) -> Result<Ident> {
     match value {
-        Expr::Path(path) if path.path.get_ident().is_some() => {
-            Ok(path.path.get_ident().cloned().unwrap_or_else(|| key.clone()))
-        }
+        Expr::Path(path) if path.path.get_ident().is_some() => Ok(path
+            .path
+            .get_ident()
+            .cloned()
+            .unwrap_or_else(|| key.clone())),
         other => Err(Error::new(
             other.span(),
             format!("`{key}` takes a name: write `{key} = name`"),
@@ -598,7 +636,9 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
         };
         match name.as_str() {
             "join_table" if kind == RelationKind::Habtm => decl.join_table = Some(literal(&value)?),
-            "foreign_key" if kind == RelationKind::Habtm => decl.habtm_self = Some(literal(&value)?),
+            "foreign_key" if kind == RelationKind::Habtm => {
+                decl.habtm_self = Some(literal(&value)?)
+            }
             "association_foreign_key" if kind == RelationKind::Habtm => {
                 decl.habtm_other = Some(literal(&value)?);
             }
@@ -645,7 +685,9 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
             "as" if has => decl.morph_as = Some(option_ident(&key, value)?),
             "dependent" if has => {
                 let how = option_ident(&key, value)?;
-                if !["delete", "delete_all", "nullify", "restrict"].contains(&how.to_string().as_str()) {
+                if !["delete", "delete_all", "nullify", "restrict"]
+                    .contains(&how.to_string().as_str())
+                {
                     return Err(Error::new(
                         how.span(),
                         "`dependent` is `delete` (each row through its own delete), `delete_all` \
@@ -674,7 +716,8 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                 }
             }
             "nested" if kind != RelationKind::Habtm => {
-                let bare = matches!(&value, Expr::Lit(ExprLit { lit: Lit::Bool(flag), .. }) if flag.value);
+                let bare =
+                    matches!(&value, Expr::Lit(ExprLit { lit: Lit::Bool(flag), .. }) if flag.value);
                 let elems = match &value {
                     Expr::Tuple(args) => args.elems.clone(),
                     _ if bare => Punctuated::new(),
@@ -720,7 +763,10 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                     }
                 }
                 if nested.update_only && decl.kind == RelationKind::HasMany {
-                    return Err(Error::new(key.span(), "`update_only` is for a `has_one` or `belongs_to`"));
+                    return Err(Error::new(
+                        key.span(),
+                        "`update_only` is for a `has_one` or `belongs_to`",
+                    ));
                 }
                 if decl.autosave.is_none() {
                     decl.autosave = Some(true);
@@ -779,9 +825,7 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
             "`as` names the polymorphic field, which fixes both columns; drop `foreign_key`",
         ));
     }
-    if decl.morph_as.is_some()
-        && decl.dependent.as_ref().is_some_and(|d| d == "nullify")
-    {
+    if decl.morph_as.is_some() && decl.dependent.as_ref().is_some_and(|d| d == "nullify") {
         return Err(Error::new(
             decl.name.span(),
             "`dependent = nullify` cannot clear a polymorphic reference (its columns are not nullable)",
@@ -833,6 +877,17 @@ struct FieldInfo {
     /// The `#[validate(..)]` rules, each a statement over `__v` (the `Option<&T>` value)
     /// and `__e` (the errors).
     rules: Vec<Rule>,
+    /// `#[column(generate)]` / `#[column(generate = path)]`: a column the create shape does
+    /// not require.
+    generate: Option<Generate>,
+}
+
+/// How a `#[column(generate ..)]` column gets its value on create.
+enum Generate {
+    /// `generate = path`: `path()` fills it when the caller left it unset.
+    Path(syn::Path),
+    /// `generate`: a callback fills it with `Draft::set`; unset at the INSERT is `Blank`.
+    Callback,
 }
 
 /// One `#[validate]` rule, as the statement the model's check runs.
@@ -848,7 +903,7 @@ struct Rule {
 
 impl FieldInfo {
     const fn required(&self) -> bool {
-        !self.nullable && !self.has_default && !self.managed && !self.key
+        !self.nullable && !self.has_default && !self.managed && !self.key && self.generate.is_none()
     }
 
     const fn width(&self) -> usize {
@@ -859,11 +914,51 @@ impl FieldInfo {
     }
 }
 
+/// `add` with a message of the rule's own when it has one (Rails' `message:`): the kind
+/// stays typed, only the text changes.
+fn add_with(col: &Tokens, add: &Tokens, message: Option<String>) -> Tokens {
+    match message {
+        Some(message) => quote! {
+            if let ::core::option::Option::Some(__k) = __r {
+                __e.add_kind_with(#col, __k, #message);
+            }
+        },
+        None => add.clone(),
+    }
+}
+
+/// The `message = ".."` of a rule that takes nothing else (`email(message = "..")`).
+fn message_only(meta: &Meta) -> Result<Option<String>> {
+    let Meta::List(list) = meta else {
+        return Ok(None);
+    };
+    let mut message = None;
+    for pair in list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)? {
+        match &pair {
+            Meta::NameValue(pair) if pair.path.is_ident("message") => {
+                message = Some(string_value(&pair.value)?);
+            }
+            _ => return Err(Error::new(pair.span(), "expected `message = \"..\"`")),
+        }
+    }
+    Ok(message)
+}
+
+fn is_string(ty: &Type) -> bool {
+    let inner = option_inner(ty).unwrap_or(ty);
+    last_ident(inner).is_some_and(|name| name == "String")
+}
+
 /// `#[validate(presence, length(min = 3, max = 20), range(min = 1, max = 5), inclusion = [..],
 /// exclusion = [..], absence, format = predicate, custom = check)]` (SPEC §6.9): each rule
 /// becomes a statement over `__v: Option<&T>` and `__e: &mut ValidationErrors`.
-fn parse_validate(attr: &Attribute, ident: &Ident) -> Result<Vec<Rule>> {
-    let p = quote!(::loco_orm);
+fn parse_validate(
+    attr: &Attribute,
+    ident: &Ident,
+    krate: &Tokens,
+    text: bool,
+) -> Result<Vec<Rule>> {
+    let p = krate.clone();
     let col = quote!(Self::#ident);
     let metas = attr.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
     let mut out: Vec<(Tokens, bool)> = Vec::new();
@@ -884,7 +979,10 @@ fn parse_validate(attr: &Attribute, ident: &Ident) -> Result<Vec<Rule>> {
                     _ => None,
                 };
                 let Some(id) = id else {
-                    return Err(Error::new(name.span(), "expected a context name such as `create`"));
+                    return Err(Error::new(
+                        name.span(),
+                        "expected a context name such as `create`",
+                    ));
                 };
                 contexts.push(context_variant(id));
             }
@@ -896,7 +994,8 @@ fn parse_validate(attr: &Attribute, ident: &Ident) -> Result<Vec<Rule>> {
             .get_ident()
             .map(std::string::ToString::to_string)
             .unwrap_or_default();
-        let add = quote! { if let ::core::option::Option::Some(__k) = __r { __e.add_kind(#col, __k); } };
+        let add =
+            quote! { if let ::core::option::Option::Some(__k) = __r { __e.add_kind(#col, __k); } };
         let mut query = false;
         let rule = match (name.as_str(), &meta) {
             ("on", Meta::NameValue(_)) => continue,
@@ -925,7 +1024,10 @@ fn parse_validate(attr: &Attribute, ident: &Ident) -> Result<Vec<Rule>> {
                                         _ => None,
                                     };
                                     let Some(id) = id else {
-                                        return Err(Error::new(item.span(), "expected a column name"));
+                                        return Err(Error::new(
+                                            item.span(),
+                                            "expected a column name",
+                                        ));
                                     };
                                     scope.push(id.clone());
                                 }
@@ -969,7 +1071,9 @@ fn parse_validate(attr: &Attribute, ident: &Ident) -> Result<Vec<Rule>> {
                             Meta::NameValue(pair) if pair.path.is_ident("message") => {
                                 message = Some(string_value(&pair.value)?);
                             }
-                            _ => return Err(Error::new(pair.span(), "expected `message = \"..\"`")),
+                            _ => {
+                                return Err(Error::new(pair.span(), "expected `message = \"..\"`"))
+                            }
                         }
                     }
                 }
@@ -990,10 +1094,15 @@ fn parse_validate(attr: &Attribute, ident: &Ident) -> Result<Vec<Rule>> {
             }
             ("length", Meta::List(list)) => {
                 let mut bounds = [quote!(None), quote!(None), quote!(None)];
-                let pairs = list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
+                let mut message = None;
+                let pairs =
+                    list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
                 for pair in pairs {
                     let Meta::NameValue(pair) = &pair else {
-                        return Err(Error::new(pair.span(), "expected `min = n`, `max = n` or `is = n`"));
+                        return Err(Error::new(
+                            pair.span(),
+                            "expected `min = n`, `max = n`, `is = n` or `message = \"..\"`",
+                        ));
                     };
                     let value = &pair.value;
                     let at = if pair.path.is_ident("min") {
@@ -1002,47 +1111,138 @@ fn parse_validate(attr: &Attribute, ident: &Ident) -> Result<Vec<Rule>> {
                         1
                     } else if pair.path.is_ident("is") {
                         2
+                    } else if pair.path.is_ident("message") {
+                        message = Some(string_value(value)?);
+                        continue;
                     } else {
-                        return Err(Error::new(pair.span(), "expected `min`, `max` or `is`"));
+                        return Err(Error::new(
+                            pair.span(),
+                            "expected `min`, `max`, `is` or `message`",
+                        ));
                     };
                     bounds[at] = quote!(::core::option::Option::Some((#value) as usize));
                 }
                 let [min, max, is] = bounds;
+                let add = add_with(&col, &add, message);
                 quote! { let __r = #p::validate::length(__v, #min, #max, #is); #add }
             }
             ("range", Meta::List(list)) => {
                 let mut bounds = [quote!(None), quote!(None)];
-                let pairs = list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
+                let mut message = None;
+                let pairs =
+                    list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
                 for pair in pairs {
                     let Meta::NameValue(pair) = &pair else {
-                        return Err(Error::new(pair.span(), "expected `min = v` or `max = v`"));
+                        return Err(Error::new(
+                            pair.span(),
+                            "expected `min = v`, `max = v` or `message = \"..\"`",
+                        ));
                     };
                     let value = &pair.value;
                     let at = if pair.path.is_ident("min") {
                         0
                     } else if pair.path.is_ident("max") {
                         1
+                    } else if pair.path.is_ident("message") {
+                        message = Some(string_value(value)?);
+                        continue;
                     } else {
-                        return Err(Error::new(pair.span(), "expected `min` or `max`"));
+                        return Err(Error::new(
+                            pair.span(),
+                            "expected `min`, `max` or `message`",
+                        ));
                     };
                     bounds[at] = quote!(::core::option::Option::Some(&(#value)));
                 }
                 let [min, max] = bounds;
+                let add = add_with(&col, &add, message);
                 quote! { let __r = #p::validate::range(__v, #min, #max); #add }
             }
-            ("inclusion" | "exclusion" | "format" | "custom", Meta::NameValue(pair)) => {
-                let value = &pair.value;
-                match name.as_str() {
-                    "inclusion" => quote! { let __r = #p::validate::inclusion(__v, &(#value)); #add },
-                    "exclusion" => quote! { let __r = #p::validate::exclusion(__v, &(#value)); #add },
-                    "format" => quote! { let __r = #p::validate::format(__v, #value); #add },
-                    _ => quote! {
-                        if let ::core::option::Option::Some(__x) = __v {
-                            if let ::core::result::Result::Err(__m) = (#value)(__x) {
-                                __e.add(#col, __m);
+            ("email" | "url" | "uuid", Meta::Path(_) | Meta::List(_)) => {
+                if !text {
+                    return Err(Error::new(
+                        meta.span(),
+                        format!("`#[validate({name})]` checks a `String` column"),
+                    ));
+                }
+                let message = message_only(&meta)?;
+                let add = add_with(&col, &add, message);
+                let func = format_ident!("{}", name);
+                quote! { let __r = #p::validate::#func(__v.map(::std::string::String::as_str)); #add }
+            }
+            (
+                "inclusion" | "exclusion" | "format" | "custom",
+                Meta::NameValue(_) | Meta::List(_),
+            ) => {
+                // `inclusion = [..]`, or `inclusion(list = [..], message = "..")`; `format = f`
+                // or `format(with = f, message = "..")`.
+                let (value, message) = match &meta {
+                    Meta::NameValue(pair) => (pair.value.clone(), None),
+                    Meta::List(list) => {
+                        let key = if matches!(name.as_str(), "inclusion" | "exclusion") {
+                            "list"
+                        } else {
+                            "with"
+                        };
+                        let (mut value, mut message) = (None, None);
+                        let pairs =
+                            list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
+                        for pair in pairs {
+                            match &pair {
+                                Meta::NameValue(pair) if pair.path.is_ident(key) => {
+                                    value = Some(pair.value.clone())
+                                }
+                                Meta::NameValue(pair) if pair.path.is_ident("message") => {
+                                    message = Some(string_value(&pair.value)?);
+                                }
+                                _ => {
+                                    return Err(Error::new(
+                                        pair.span(),
+                                        format!("expected `{key} = ..` or `message = \"..\"`"),
+                                    ));
+                                }
                             }
                         }
+                        let Some(value) = value else {
+                            return Err(Error::new(list.span(), format!("expected `{key} = ..`")));
+                        };
+                        (value, message)
+                    }
+                    Meta::Path(path) => {
+                        return Err(Error::new(
+                            path.span(),
+                            format!("`{name}` takes a value: `{name} = ..` or `{name}(.., message = \"..\")`"),
+                        ));
+                    }
+                };
+                let add = add_with(&col, &add, message.clone());
+                match name.as_str() {
+                    "inclusion" => {
+                        quote! { let __r = #p::validate::inclusion(__v, &(#value)); #add }
+                    }
+                    "exclusion" => {
+                        quote! { let __r = #p::validate::exclusion(__v, &(#value)); #add }
+                    }
+                    "format" if text => quote! {
+                        let __r = #p::validate::format_str(__v.map(::std::string::String::as_str), #value);
+                        #add
                     },
+                    "format" => quote! { let __r = #p::validate::format(__v, #value); #add },
+                    _ => {
+                        let report = match message {
+                            Some(message) => {
+                                quote! { __e.add_kind_with(#col, #p::error::ErrorKind::Invalid, #message); }
+                            }
+                            None => quote! { __e.add(#col, __m); },
+                        };
+                        quote! {
+                            if let ::core::option::Option::Some(__x) = __v {
+                                if let ::core::result::Result::Err(__m) = (#value)(__x) {
+                                    #report
+                                }
+                            }
+                        }
+                    }
                 }
             }
             _ => {
@@ -1050,7 +1250,7 @@ fn parse_validate(attr: &Attribute, ident: &Ident) -> Result<Vec<Rule>> {
                     meta.span(),
                     "unknown `#[validate]` rule: expected `presence`, `absence`, `length(..)`, \
                      `range(..)`, `inclusion = [..]`, `exclusion = [..]`, `format = f`, `custom = f`, \
-                     `unique` or `on = context`",
+                     `email`, `url`, `uuid`, `unique` or `on = context`",
                 ));
             }
         };
@@ -1131,7 +1331,7 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
     })
 }
 
-fn parse_field(field: &mut syn::Field) -> Result<FieldInfo> {
+fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
     let Some(ident) = field.ident.clone() else {
         return Err(Error::new(field.span(), "`#[model]` needs named fields"));
     };
@@ -1147,6 +1347,7 @@ fn parse_field(field: &mut syn::Field) -> Result<FieldInfo> {
     let mut column = name.clone();
     let mut key_attr = false;
     let mut has_default = false;
+    let mut generate: Option<Generate> = None;
     let mut unmanaged = false;
     let mut declared: Option<Stamp> = None;
     let mut lock_version = false;
@@ -1164,6 +1365,16 @@ fn parse_field(field: &mut syn::Field) -> Result<FieldInfo> {
                     .unwrap_or_default();
                 match (option.as_str(), &meta) {
                     ("default", Meta::Path(_)) => has_default = true,
+                    ("generate", Meta::Path(_)) => generate = Some(Generate::Callback),
+                    ("generate", Meta::NameValue(pair)) => {
+                        let Expr::Path(path) = &pair.value else {
+                            return Err(Error::new(
+                                pair.value.span(),
+                                "`generate` takes the path of a `fn() -> T`, for example `generate = Uuid::new_v4`",
+                            ));
+                        };
+                        generate = Some(Generate::Path(path.path.clone()));
+                    }
                     ("name", Meta::NameValue(pair)) => column = string_value(&pair.value)?,
                     // TODO(spec §2.3, §9): char(n), max_len and decimal(p, s) are accepted
                     // and not yet checked before send.
@@ -1193,7 +1404,7 @@ fn parse_field(field: &mut syn::Field) -> Result<FieldInfo> {
         } else if attr.path().is_ident("lock_version") {
             lock_version = true;
         } else if attr.path().is_ident("validate") {
-            rules.extend(parse_validate(&attr, &ident)?);
+            rules.extend(parse_validate(&attr, &ident, krate, is_string(&field.ty))?);
         } else if attr.path().is_ident("soft_delete") {
             // TODO(spec §6.7, §6.8): soft_delete.
             return Err(Error::new(
@@ -1257,6 +1468,22 @@ fn parse_field(field: &mut syn::Field) -> Result<FieldInfo> {
             ),
         ));
     }
+    if generate.is_some()
+        && (managed || key_attr || name == "id" || lock_version || morph_attr.is_some())
+    {
+        return Err(Error::new(
+            field.span(),
+            "`#[column(generate)]` is for a plain column: not the key, a managed timestamp, a lock version or a `#[morph_to]`",
+        ));
+    }
+    if matches!(generate, Some(Generate::Callback)) {
+        if nullable {
+            return Err(Error::new(
+                field.ty.span(),
+                "`#[column(generate)]` needs a NOT NULL column: a nullable one is already optional on create",
+            ));
+        }
+    }
     let kind = match morph_attr {
         Some(attr) => {
             if nullable {
@@ -1283,6 +1510,7 @@ fn parse_field(field: &mut syn::Field) -> Result<FieldInfo> {
         lock_version,
         kind,
         rules,
+        generate,
     })
 }
 
@@ -1324,7 +1552,7 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     };
     let mut fields = Vec::new();
     for field in &mut named.named {
-        fields.push(parse_field(field)?);
+        fields.push(parse_field(field, &crate_tokens(args.krate.as_ref()))?);
     }
     if let Some(sti) = &args.sti {
         match fields.iter_mut().find(|f| f.ident == sti.column) {
@@ -1432,8 +1660,10 @@ struct Generator<'a> {
     key: Option<&'a FieldInfo>,
     /// Not a view: `new`, `insert_many`, setters and bulk writes are generated.
     writable: bool,
-    /// `#[model(hooks)]`: writes run the application's `Hooks` and need a transaction.
-    hooks: bool,
+    /// `#[model(callbacks)]`: writes run the application's `Callbacks` and need a transaction.
+    callbacks: bool,
+    /// The path of the ORM crate.
+    krate: Tokens,
     scopes: Vec<(syn::Path, bool)>,
     params: bool,
     sti: Option<(&'a Ident, &'a [Expr])>,
@@ -1466,11 +1696,16 @@ impl<'a> Generator<'a> {
             relations,
             key,
             writable: !args.view,
-            hooks: args.hooks,
+            callbacks: args.callbacks,
+            krate: crate_tokens(args.krate.as_ref()),
             scopes: args.scopes.clone(),
             params: args.params,
             sti,
-            sti_within: args.sti.as_ref().map(|s| s.within.clone()).unwrap_or_default(),
+            sti_within: args
+                .sti
+                .as_ref()
+                .map(|s| s.within.clone())
+                .unwrap_or_default(),
         }
     }
 
@@ -1483,7 +1718,8 @@ impl<'a> Generator<'a> {
         let loaded = self.loaded();
         let morphs = self.morph_enums();
         let context_enum = self.context_enum();
-        let params = (self.params && self.writable && self.key.is_some()).then(|| self.params_struct());
+        let params =
+            (self.params && self.writable && self.key.is_some()).then(|| self.params_struct());
         let scope_key = self.scope_key();
         Ok(quote! {
             #model_impl
@@ -1528,7 +1764,8 @@ impl<'a> Generator<'a> {
         let vis = self.vis;
         let name = self.context_enum_name();
         let named = self.named_contexts();
-        let p = quote!(::loco_orm::__private);
+        let krate = &self.krate;
+        let p = quote!(#krate::__private);
         Some(quote! {
             /// The validation contexts of this model (`on = ..`).
             #[allow(dead_code)]
@@ -1559,7 +1796,8 @@ impl<'a> Generator<'a> {
     /// so `Cond<Self> & Cond<Self>` stays `Cond<Self>`. `Shaped`: the row type a
     /// select must have to be this model's common table expression.
     fn scope_key(&self) -> Tokens {
-        let p = quote!(::loco_orm::__private);
+        let krate = &self.krate;
+        let p = quote!(#krate::__private);
         let model = self.model;
         let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
         for byte in self.table.bytes() {
@@ -1618,7 +1856,8 @@ impl<'a> Generator<'a> {
     // -- impl Model, Keyed, Writable --------------------------------------
 
     fn model_impl(&self) -> Tokens {
-        let p = quote!(::loco_orm::__private);
+        let krate = &self.krate;
+        let p = quote!(#krate::__private);
         let model = self.model;
         let model_name = &self.model_name;
         let table = &self.table;
@@ -1913,7 +2152,7 @@ impl<'a> Generator<'a> {
                 }
             }
         });
-        let write_kind = if self.hooks
+        let write_kind = if self.callbacks
             || !touching.is_empty()
             || !counting.is_empty()
             || !dependents.is_empty()
@@ -1950,9 +2189,10 @@ impl<'a> Generator<'a> {
                             if r.contexts.is_empty() {
                                 stmt.clone()
                             } else {
-                                let masks = r.contexts.iter().map(|c| {
-                                    quote!(| #p::ValidationContext::mask(#ctx_enum::#c))
-                                });
+                                let masks = r
+                                    .contexts
+                                    .iter()
+                                    .map(|c| quote!(| #p::ValidationContext::mask(#ctx_enum::#c)));
                                 quote! {
                                     if __d.__in_context(0u64 #(#masks)*) { #stmt }
                                 }
@@ -1984,7 +2224,7 @@ impl<'a> Generator<'a> {
                     fn __validate_queries<E: #p::Executor>(
                         __d: &#p::Draft<'_, Self>,
                         __db: &E,
-                        __e: &mut ::loco_orm::error::ValidationErrors,
+                        __e: &mut #krate::error::ValidationErrors,
                     ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
                         async move {
                             #(#query_blocks)*
@@ -1997,7 +2237,7 @@ impl<'a> Generator<'a> {
                 const VALIDATED: bool = true;
                 fn __validate(
                     __d: &#p::Draft<'_, Self>,
-                    __e: &mut ::loco_orm::error::ValidationErrors,
+                    __e: &mut #krate::error::ValidationErrors,
                 ) {
                     #(#sync_blocks)*
                 }
@@ -2013,33 +2253,58 @@ impl<'a> Generator<'a> {
                 }
             }
         });
+        let unfilled: Vec<&Ident> = self
+            .fields
+            .iter()
+            .filter(|f| matches!(f.generate, Some(Generate::Callback)))
+            .map(|f| &f.ident)
+            .collect();
+        // `#[column(generate)]`: still unset when the INSERT is about to be sent is `Blank`.
+        let generated_check = (!unfilled.is_empty()).then(|| {
+            quote! {
+                const GENERATED: bool = true;
+                fn __check_generated(__d: &#p::Draft<'_, Self>) -> #p::Result<()> {
+                    let mut __e = #krate::error::ValidationErrors::new();
+                    #(
+                        if __d.get(Self::#unfilled).is_none() {
+                            __e.add_kind(Self::#unfilled, #krate::error::ErrorKind::Blank);
+                        }
+                    )*
+                    if __e.is_empty() {
+                        ::core::result::Result::Ok(())
+                    } else {
+                        ::core::result::Result::Err(#p::Error::Validation(__e))
+                    }
+                }
+            }
+        });
         let model = self.model;
-        let hooked = self.hooks.then(|| {
+        let hooked = self.callbacks.then(|| {
             quote! {
                 const HOOKED: bool = true;
                 fn __chain() -> ::core::option::Option<&'static #p::Chain<Self>> {
                     static CHAIN: ::std::sync::OnceLock<#p::Chain<#model>> = ::std::sync::OnceLock::new();
                     ::core::option::Option::Some(CHAIN.get_or_init(|| {
                         let mut chain = #p::Chain::new();
-                        <Self as #p::Hooks>::callbacks(&mut chain);
+                        <Self as #p::Callbacks>::callbacks(&mut chain);
                         chain
                     }))
                 }
                 fn __before_create(new: &mut #p::Draft<'_, Self>) -> #p::Result<()> {
-                    <Self as #p::Hooks>::before_create(new)
+                    <Self as #p::Callbacks>::before_create(new)
                 }
                 fn __before_update(changes: &mut #p::Draft<'_, Self>) -> #p::Result<()> {
-                    <Self as #p::Hooks>::before_update(changes)
+                    <Self as #p::Callbacks>::before_update(changes)
                 }
                 fn __before_delete(&self) -> #p::Result<()> {
-                    <Self as #p::Hooks>::before_delete(self)
+                    <Self as #p::Callbacks>::before_delete(self)
                 }
                 fn __after_write<E: #p::Executor>(
                     &self,
                     op: #p::Op,
                     db: &E,
                 ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
-                    <Self as #p::Hooks>::after_write(self, op, db)
+                    <Self as #p::Callbacks>::after_write(self, op, db)
                 }
                 fn __before_commit(&self, op: #p::Op) {
                     if let ::core::option::Option::Some(chain) = <Self as #p::Model>::__chain() {
@@ -2050,18 +2315,21 @@ impl<'a> Generator<'a> {
                     if let ::core::option::Option::Some(chain) = <Self as #p::Model>::__chain() {
                         chain.__committed(self, op);
                     }
-                    <Self as #p::Hooks>::after_commit(self, op);
+                    <Self as #p::Callbacks>::after_commit(self, op);
                 }
                 fn __after_rollback(&self, op: #p::Op) {
                     if let ::core::option::Option::Some(chain) = <Self as #p::Model>::__chain() {
                         chain.__rolled_back(self, op);
                     }
-                    <Self as #p::Hooks>::after_rollback(self, op);
+                    <Self as #p::Callbacks>::after_rollback(self, op);
                 }
             }
         });
         let scoped = (!self.scopes.is_empty()).then(|| {
-            let all = self.scopes.iter().map(|(path, _)| quote!(let __q = #path(__q);));
+            let all = self
+                .scopes
+                .iter()
+                .map(|(path, _)| quote!(let __q = #path(__q);));
             let some = self
                 .scopes
                 .iter()
@@ -2194,6 +2462,7 @@ impl<'a> Generator<'a> {
                 #sti_items
                 #hooked
                 #validated
+                #generated_check
                 #key_bind
                 #touches
                 #counts
@@ -2227,7 +2496,8 @@ impl<'a> Generator<'a> {
     // -- mod post: markers ------------------------------------------------
 
     fn module(&self) -> Result<Tokens> {
-        let p = quote!(::loco_orm::__private);
+        let krate = &self.krate;
+        let p = quote!(#krate::__private);
         let vis = self.vis;
         let model = self.model;
         let model_name = &self.model_name;
@@ -2388,6 +2658,7 @@ impl<'a> Generator<'a> {
                         ident,
                         quote!(#ident),
                         quote!(T: #p::LoadSet<#model>),
+                        quote!(),
                         quote!(#p::One),
                         {
                             let record = &morph.record_enum;
@@ -2415,7 +2686,9 @@ impl<'a> Generator<'a> {
                     .source
                     .clone()
                     .unwrap_or_else(|| match relation.kind {
-                        RelationKind::HasMany => format_ident!("{}", singular(&name.unraw().to_string())),
+                        RelationKind::HasMany => {
+                            format_ident!("{}", singular(&name.unraw().to_string()))
+                        }
                         _ => name.clone(),
                     });
                 let through_ty = quote!(<#through as #p::Relation>);
@@ -2520,14 +2793,16 @@ impl<'a> Generator<'a> {
                         let Some(join) = &relation.join_table else {
                             return Err(Error::new(name.span(), "habtm needs `join_table`"));
                         };
-                        let self_col = relation
-                            .habtm_self
-                            .as_ref()
-                            .map_or_else(|| format!("{}_id", self.module.unraw()), syn::LitStr::value);
+                        let self_col = relation.habtm_self.as_ref().map_or_else(
+                            || format!("{}_id", self.module.unraw()),
+                            syn::LitStr::value,
+                        );
                         let other_col = relation.habtm_other.as_ref().map_or_else(
                             || {
                                 let last = match target {
-                                    Type::Path(path) => path.path.segments.last().map(|s| s.ident.to_string()),
+                                    Type::Path(path) => {
+                                        path.path.segments.last().map(|s| s.ident.to_string())
+                                    }
                                     _ => None,
                                 };
                                 format!("{}_id", snake_case(&last.unwrap_or_default()))
@@ -2707,7 +2982,9 @@ impl<'a> Generator<'a> {
                     Some(NestedReject::Empty) => {
                         quote!(::core::option::Option::Some(<#params as #p::NestedParams>::__empty as fn(&#params) -> bool))
                     }
-                    Some(NestedReject::With(f)) => quote!(::core::option::Option::Some(#f as fn(&#params) -> bool)),
+                    Some(NestedReject::With(f)) => {
+                        quote!(::core::option::Option::Some(#f as fn(&#params) -> bool))
+                    }
                 };
                 // A new `has_one` replaces the old: `restrict` cannot apply, the old one is set free.
                 let replace = dependent_tokens(&p, relation.dependent.as_ref(), "Nullify");
@@ -2774,11 +3051,14 @@ impl<'a> Generator<'a> {
                 name,
                 quote!(#p::Include<#name, N>),
                 quote!(N: #p::LoadSet<#target>, T: #p::LoadSet<#model>),
+                quote!(N: #p::LoadSet<#target>),
                 card.clone(),
                 quote!(#p::Reached<#name, N>),
             ));
-            if matches!(relation.kind, RelationKind::BelongsTo | RelationKind::HasOne)
-                && relation.through.is_none()
+            if matches!(
+                relation.kind,
+                RelationKind::BelongsTo | RelationKind::HasOne
+            ) && relation.through.is_none()
             {
                 // The slot an `inverse_of` on the other side fills.
                 items.push(self.seeded_trait(name, target, &card));
@@ -2793,6 +3073,62 @@ impl<'a> Generator<'a> {
                 /// The row type of a query with the relations `R` loaded, in the order of
                 /// the `with` calls: `With<(author, comments)>`.
                 pub type With<R> = #p::With<#model, R>;
+
+                /// The columns `set_some` may write: the ones the typed setters write (not the
+                /// key, not a lock version).
+                #[doc(hidden)]
+                #[diagnostic::on_unimplemented(
+                    message = "`set_some` cannot write this column",
+                    label = "the key and the lock version have no setter"
+                )]
+                pub trait __settable {}
+
+                /// One loaded thing as a field of the serialized record (a relation by its
+                /// name); a value an `inverse_of` seeded is not written.
+                #[doc(hidden)]
+                pub trait __ser_head: #p::Load<#model> {
+                    fn __ser<S: #p::serde::ser::SerializeMap>(
+                        value: &<Self as #p::Load<#model>>::Value,
+                        map: &mut S,
+                    ) -> ::core::result::Result<(), S::Error>;
+                }
+
+                impl<I: #p::Relation<Source = #model>> __ser_head for #p::Seeded<I> {
+                    fn __ser<S: #p::serde::ser::SerializeMap>(
+                        _value: &<Self as #p::Load<#model>>::Value,
+                        _map: &mut S,
+                    ) -> ::core::result::Result<(), S::Error> {
+                        ::core::result::Result::Ok(())
+                    }
+                }
+
+                /// Every loaded thing of a load list, as fields.
+                #[doc(hidden)]
+                pub trait __ser_set: #p::LoadSet<#model> {
+                    fn __ser<S: #p::serde::ser::SerializeMap>(
+                        values: &<Self as #p::LoadSet<#model>>::Values,
+                        map: &mut S,
+                    ) -> ::core::result::Result<(), S::Error>;
+                }
+
+                impl __ser_set for () {
+                    fn __ser<S: #p::serde::ser::SerializeMap>(
+                        _values: &(),
+                        _map: &mut S,
+                    ) -> ::core::result::Result<(), S::Error> {
+                        ::core::result::Result::Ok(())
+                    }
+                }
+
+                impl<H: __ser_head, T: __ser_set> __ser_set for (H, T) {
+                    fn __ser<S: #p::serde::ser::SerializeMap>(
+                        values: &<Self as #p::LoadSet<#model>>::Values,
+                        map: &mut S,
+                    ) -> ::core::result::Result<(), S::Error> {
+                        <H as __ser_head>::__ser(&values.0, map)?;
+                        <T as __ser_set>::__ser(&values.1, map)
+                    }
+                }
 
                 // Same-named types elsewhere make the compiler print `post::title`
                 // rather than a bare `title` in diagnostics.
@@ -2814,7 +3150,8 @@ impl<'a> Generator<'a> {
 
     /// The accessor for a relation that was filled from the other side (`inverse_of`).
     fn seeded_trait(&self, name: &Ident, target: &Type, card: &Tokens) -> Tokens {
-        let p = quote!(::loco_orm::__private);
+        let krate = &self.krate;
+        let p = quote!(#krate::__private);
         let has = format_ident!("__has_{}", name.unraw());
         let model = self.model;
         quote! {
@@ -2839,10 +3176,12 @@ impl<'a> Generator<'a> {
         name: &Ident,
         head: Tokens,
         head_bounds: Tokens,
+        loader_bounds: Tokens,
         card: Tokens,
         item: Tokens,
     ) -> Tokens {
-        let p = quote!(::loco_orm::__private);
+        let krate = &self.krate;
+        let p = quote!(#krate::__private);
         let model = self.model;
         let model_name = &self.model_name;
         let module = &self.module;
@@ -2853,12 +3192,51 @@ impl<'a> Generator<'a> {
             name.unraw(),
         );
         let label = format!("`{}` was not asked for with `.with(..)`", name.unraw());
-        let generics = if head.to_string().contains("Include") {
-            quote!(<N, T>)
+        let is_include = head.to_string().contains("Include");
+        let (generics, loader_generics) = if is_include {
+            (quote!(<N, T>), quote!(<N>))
         } else {
-            quote!(<T>)
+            (quote!(<T>), quote!())
+        };
+        let relation_text = name.unraw().to_string();
+        let loader_where = if loader_bounds.is_empty() {
+            quote!()
+        } else {
+            quote!(#loader_bounds,)
+        };
+        // A relation is a field named after it. A polymorphic reference's record enum is
+        // not written (its loader is not generic, so it has no bound to wait on).
+        let ser_head = if is_include {
+            quote! {
+                impl #loader_generics __ser_head for #head
+                where
+                    #loader_where
+                    #head: #p::Load<#model>,
+                    <#head as #p::Load<#model>>::Value: #p::serde::Serialize,
+                {
+                    fn __ser<S: #p::serde::ser::SerializeMap>(
+                        __value: &<Self as #p::Load<#model>>::Value,
+                        __map: &mut S,
+                    ) -> ::core::result::Result<(), S::Error> {
+                        __map.serialize_entry(#relation_text, __value)
+                    }
+                }
+            }
+        } else {
+            quote! {
+                impl __ser_head for #head {
+                    fn __ser<S: #p::serde::ser::SerializeMap>(
+                        _value: &<Self as #p::Load<#model>>::Value,
+                        _map: &mut S,
+                    ) -> ::core::result::Result<(), S::Error> {
+                        ::core::result::Result::Ok(())
+                    }
+                }
+            }
         };
         quote! {
+            #ser_head
+
             #[doc(hidden)]
             #[diagnostic::on_unimplemented(message = #message, label = #label)]
             pub trait #has<I>: #p::LoadSet<#model> {
@@ -2898,7 +3276,8 @@ impl<'a> Generator<'a> {
 
     /// The marker of a polymorphic reference: conditions and the loader.
     fn morph_marker(&self, field: &FieldInfo, morph: &MorphInfo) -> Tokens {
-        let p = quote!(::loco_orm::__private);
+        let krate = &self.krate;
+        let p = quote!(#krate::__private);
         let model = self.model;
         let ident = &field.ident;
         let type_column = format!("{}_type", field.column);
@@ -3046,7 +3425,8 @@ impl<'a> Generator<'a> {
     fn consts(&self) -> Tokens {
         let model = self.model;
         let module = &self.module;
-        let p = quote!(::loco_orm::__private);
+        let krate = &self.krate;
+        let p = quote!(#krate::__private);
         let new_shape = &self.new_shape;
         let names = self
             .fields
@@ -3061,7 +3441,7 @@ impl<'a> Generator<'a> {
             .iter()
             .map(|_| quote!(#p::Unset))
             .collect::<Vec<_>>();
-        let init = self.hooks.then(|| {
+        let init = self.callbacks.then(|| {
             quote! {
                 if let ::core::option::Option::Some(chain) = <#model as #p::Model>::__chain() {
                     chain.__initialized(::core::option::Option::None);
@@ -3119,7 +3499,8 @@ impl<'a> Generator<'a> {
     // -- NewPost<State> ------------------------------------------------------
 
     fn new_shape(&self) -> Tokens {
-        let p = quote!(::loco_orm::__private);
+        let krate = &self.krate;
+        let p = quote!(#krate::__private);
         let vis = self.vis;
         let model = self.model;
         let module = &self.module;
@@ -3240,6 +3621,18 @@ impl<'a> Generator<'a> {
             })
             .collect::<Vec<_>>();
 
+        let generated = self.fields.iter().filter_map(|f| {
+            let Some(Generate::Path(path)) = &f.generate else {
+                return None;
+            };
+            let column = &f.column;
+            Some(quote! {
+                if !values.iter().any(|(__n, _)| *__n == #column) {
+                    values.push((#column, #p::SqlType::to_bind(&#path())));
+                }
+            })
+        });
+        let generated: Vec<Tokens> = generated.collect();
         let ctx_enum = self.context_enum_name();
         let context_new = self.has_rules().then(|| {
             quote! {
@@ -3254,7 +3647,7 @@ impl<'a> Generator<'a> {
                 }
             }
         });
-        let validate_with_new = (self.has_rules() || self.hooks).then(|| {
+        let validate_with_new = (self.has_rules() || self.callbacks).then(|| {
             quote! {
                 /// Like `validate`, and also the rules that query the database
                 /// (`unique`), on `db`.
@@ -3262,7 +3655,7 @@ impl<'a> Generator<'a> {
                     &self,
                     db: &E,
                 ) -> #p::Result<()> {
-                    #p::validate_new_with::<#model, E>(&self.values, db).await
+                    #p::validate_new_with::<#model, E>(&Self::__generated(self.values.clone()), db).await
                 }
             }
         });
@@ -3282,6 +3675,16 @@ impl<'a> Generator<'a> {
 
                 #context_new
 
+                /// `#[column(generate = path)]`: the columns the caller left unset get their
+                /// generated value before anything validates or writes.
+                #[allow(unused_mut)]
+                fn __generated(
+                    mut values: ::std::vec::Vec<(&'static str, #p::Bind)>,
+                ) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
+                    #(#generated)*
+                    values
+                }
+
                 /// Create without running the model's `#[validate]` rules
                 /// (Rails `save(validate: false)`).
                 pub fn skip_validation(mut self) -> Self {
@@ -3297,23 +3700,23 @@ impl<'a> Generator<'a> {
                     #(#bounds,)*
                     E: #p::Executor + #p::Suits<<#model as #p::Model>::Write>,
                 {
-                    #p::insert::<#model, E>(self.values, db).await
+                    #p::insert::<#model, E>(Self::__generated(self.values), db).await
                 }
 
                 /// Like `create`, and the result also holds what the insert changed
                 /// (`saved_changes` after `create`).
-                pub async fn create_saved<E>(self, db: &E) -> #p::Result<::loco_orm::Saved<#model>>
+                pub async fn create_saved<E>(self, db: &E) -> #p::Result<#krate::Saved<#model>>
                 where
                     #(#bounds,)*
                     E: #p::Executor + #p::Suits<<#model as #p::Model>::Write>,
                 {
-                    #p::insert_saved::<#model, E>(self.values, db).await
+                    #p::insert_saved::<#model, E>(Self::__generated(self.values), db).await
                 }
 
                 /// Whether the row passes the model's `#[validate]` rules, without
                 /// writing (Rails `valid?` on a new record).
-                pub fn validate(&self) -> ::core::result::Result<(), ::loco_orm::error::ValidationErrors> {
-                    #p::validate_new::<#model>(&self.values)
+                pub fn validate(&self) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
+                    #p::validate_new::<#model>(&Self::__generated(self.values.clone()))
                 }
 
                 #validate_with_new
@@ -3325,7 +3728,7 @@ impl<'a> Generator<'a> {
                     #(#bounds,)*
                     E: #p::Executor + #p::Suits<<#model as #p::Model>::Write>,
                 {
-                    #p::insert_only::<#model, E>(self.values, db).await
+                    #p::insert_only::<#model, E>(Self::__generated(self.values), db).await
                 }
             }
 
@@ -3334,13 +3737,13 @@ impl<'a> Generator<'a> {
                 #(#bounds,)*
             {
                 fn __values(self) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
-                    self.values
+                    Self::__generated(self.values)
                 }
             }
 
             impl<State> #p::PartialRow<#model> for #new_shape<State> {
                 fn __partial(self) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
-                    self.values
+                    Self::__generated(self.values)
                 }
             }
         }
@@ -3350,7 +3753,13 @@ impl<'a> Generator<'a> {
 
     /// `<Model>Params`: the serde shape one nested record arrives in (D124).
     fn params_struct(&self) -> Tokens {
-        let p = quote!(::loco_orm::__private);
+        let krate = &self.krate;
+        let p = quote!(#krate::__private);
+        let root_text = krate.to_string().replace(' ', "");
+        let serde_crate = format!("{root_text}::__private::serde");
+        let nested_nullable = format!("{root_text}::__private::nested_nullable");
+        let nested_key = format!("{root_text}::__private::nested_key");
+        let nested_flag = format!("{root_text}::__private::nested_flag");
         let vis = self.vis;
         let model = self.model;
         let name = format_ident!("{}Params", self.model_name);
@@ -3366,7 +3775,7 @@ impl<'a> Generator<'a> {
             let column = &field.column;
             if field.nullable {
                 fields.push(quote! {
-                    #[serde(default, deserialize_with = "::loco_orm::__private::nested_nullable")]
+                    #[serde(default, deserialize_with = #nested_nullable)]
                     pub #ident: ::core::option::Option<::core::option::Option<#ty>>,
                 });
                 setters.push(quote! {
@@ -3410,11 +3819,11 @@ impl<'a> Generator<'a> {
             /// One nested record as it arrives from a form or JSON: its `id` (an existing
             /// record), `_destroy`, and the columns to set. Unknown keys are an error.
             #[derive(::core::clone::Clone, ::core::fmt::Debug, ::core::default::Default, ::core::cmp::PartialEq, #p::serde::Deserialize)]
-            #[serde(crate = "::loco_orm::__private::serde", deny_unknown_fields)]
+            #[serde(crate = #serde_crate, deny_unknown_fields)]
             #vis struct #name {
-                #[serde(default, deserialize_with = "::loco_orm::__private::nested_key")]
+                #[serde(default, deserialize_with = #nested_key)]
                 pub id: ::core::option::Option<#key_ty>,
-                #[serde(default, rename = "_destroy", deserialize_with = "::loco_orm::__private::nested_flag")]
+                #[serde(default, rename = "_destroy", deserialize_with = #nested_flag)]
                 pub destroy: ::core::option::Option<bool>,
                 #(#fields)*
             }
@@ -3468,7 +3877,8 @@ impl<'a> Generator<'a> {
     // -- PostChanges -----------------------------------------------------------
 
     fn changes(&self) -> Tokens {
-        let p = quote!(::loco_orm::__private);
+        let krate = &self.krate;
+        let p = quote!(#krate::__private);
         let vis = self.vis;
         let model = self.model;
         let module = &self.module;
@@ -3528,6 +3938,36 @@ impl<'a> Generator<'a> {
                 }
             }
         }
+        if self.writable {
+            setters.push(quote! {
+                /// Set the column when the value is `Some`; `None` leaves it untouched (the
+                /// PATCH setter: `changes.set_some(Post::title, params.title)`).
+                #[must_use]
+                pub fn set_some<C, V>(self, _column: C, value: ::core::option::Option<V>) -> Self
+                where
+                    C: #p::Column<Model = #model> + #module::__settable,
+                    V: ::core::convert::Into<<C as #p::Column>::Type>,
+                {
+                    match value {
+                        ::core::option::Option::None => self,
+                        ::core::option::Option::Some(value) => Self(self.0.__set_bind::<C>(
+                            #p::SqlType::to_bind(&::core::convert::Into::<<C as #p::Column>::Type>::into(value)),
+                        )),
+                    }
+                }
+            });
+        }
+        let settable_impls: Vec<Tokens> = self
+            .fields
+            .iter()
+            .filter(|f| {
+                self.writable && !f.key && !f.lock_version && matches!(f.kind, FieldKind::Plain)
+            })
+            .map(|f| {
+                let ident = &f.ident;
+                quote! { impl #module::__settable for #module::#ident {} }
+            })
+            .collect();
         let update_all = self.writable.then(|| {
             quote! {
                 impl ::core::convert::From<#changes<#p::ManyRows>> for #p::Changes<#model, #p::ManyRows> {
@@ -3570,7 +4010,7 @@ impl<'a> Generator<'a> {
                 }
             }
         });
-        let update_extra = (self.has_rules() || self.hooks).then(|| {
+        let update_extra = (self.has_rules() || self.callbacks).then(|| {
             quote! {
                 #context_fn
 
@@ -3615,7 +4055,7 @@ impl<'a> Generator<'a> {
 
                     /// Like `update`, and the result also holds what the write changed
                     /// (`saved_changes`).
-                    pub async fn update_saved<E>(self, db: &E) -> #p::Result<::loco_orm::Saved<#model>>
+                    pub async fn update_saved<E>(self, db: &E) -> #p::Result<#krate::Saved<#model>>
                     where
                         E: #p::Executor + #p::Suits<<#model as #p::Model>::Write>,
                     {
@@ -3623,7 +4063,7 @@ impl<'a> Generator<'a> {
                     }
 
                     /// The columns this changeset would change (`changed`).
-                    pub fn changed(&self) -> ::std::vec::Vec<::loco_orm::ColumnRef<#model>> {
+                    pub fn changed(&self) -> ::std::vec::Vec<#krate::ColumnRef<#model>> {
                         self.0.changed()
                     }
 
@@ -3633,7 +4073,7 @@ impl<'a> Generator<'a> {
                     }
 
                     /// Every change with the stored value and the one to write (`changes`).
-                    pub fn changes(&self) -> ::std::vec::Vec<::loco_orm::AttributeChange<#model>> {
+                    pub fn changes(&self) -> ::std::vec::Vec<#krate::AttributeChange<#model>> {
                         self.0.changes()
                     }
 
@@ -3689,7 +4129,7 @@ impl<'a> Generator<'a> {
 
                     /// Check the `#[validate]` rules on the columns set (`valid?`), sending
                     /// nothing.
-                    pub fn validate(&self) -> ::core::result::Result<(), ::loco_orm::error::ValidationErrors> {
+                    pub fn validate(&self) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
                         self.0.validate()
                     }
 
@@ -3711,6 +4151,8 @@ impl<'a> Generator<'a> {
                 #(#setters)*
             }
 
+            #(#settable_impls)*
+
             #update
             #no_touch
 
@@ -3723,7 +4165,9 @@ impl<'a> Generator<'a> {
     // -- LoadedPost<L> ---------------------------------------------------------
 
     fn loaded(&self) -> Tokens {
-        let p = quote!(::loco_orm::__private);
+        let krate = &self.krate;
+        let p = quote!(#krate::__private);
+        let serde_crate = format!("{}::__private::serde", krate.to_string().replace(' ', ""));
         let vis = self.vis;
         let model = self.model;
         let module = &self.module;
@@ -3826,6 +4270,49 @@ impl<'a> Generator<'a> {
                 }
             }
 
+            const _: () = {
+                use #p::serde::ser::SerializeMap as _;
+
+                struct __Relations<'a, L: #module::__ser_set>(&'a <L as #p::LoadSet<#model>>::Values);
+
+                impl<L: #module::__ser_set> #p::serde::Serialize for __Relations<'_, L> {
+                    fn serialize<S: #p::serde::Serializer>(
+                        &self,
+                        serializer: S,
+                    ) -> ::core::result::Result<S::Ok, S::Error> {
+                        let mut map = serializer.serialize_map(::core::option::Option::None)?;
+                        <L as #module::__ser_set>::__ser(self.0, &mut map)?;
+                        map.end()
+                    }
+                }
+
+                #[derive(#p::serde::Serialize)]
+                #[serde(crate = #serde_crate)]
+                struct __Flat<'a, M, R> {
+                    #[serde(flatten)]
+                    model: &'a M,
+                    #[serde(flatten)]
+                    relations: R,
+                }
+
+                /// The record's fields, then one field per loaded relation by its name.
+                impl<L> #p::serde::Serialize for #loaded<L>
+                where
+                    L: #p::LoadSet<#model> + #module::__ser_set,
+                    for<'__a> __Flat<'__a, #model, __Relations<'__a, L>>: #p::serde::Serialize,
+                {
+                    fn serialize<S: #p::serde::Serializer>(
+                        &self,
+                        serializer: S,
+                    ) -> ::core::result::Result<S::Ok, S::Error> {
+                        #p::serde::Serialize::serialize(
+                            &__Flat { model: &self.model, relations: __Relations::<L>(&self.values) },
+                            serializer,
+                        )
+                    }
+                }
+            };
+
             impl<L: #p::LoadSet<#model>> #loaded<L> {
                 /// The record without its loaded relations.
                 pub fn into_model(self) -> #model {
@@ -3840,7 +4327,8 @@ impl<'a> Generator<'a> {
     // -- polymorphic key and record enums --------------------------------------
 
     fn morph_enums(&self) -> Tokens {
-        let p = quote!(::loco_orm::__private);
+        let krate = &self.krate;
+        let p = quote!(#krate::__private);
         let vis = self.vis;
         let mut out = Vec::new();
         for field in self.fields {
@@ -3894,16 +4382,29 @@ impl<'a> Generator<'a> {
 // #[db_enum]
 
 fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
-    let kind = args.to_string();
-    if !(kind.is_empty() || kind == "text") {
-        // TODO(spec §2.4): `#[db_enum(int)]` and `#[db_enum(native = "..")]`.
-        return Err(Error::new(
-            Span::call_site(),
-            "only `#[db_enum(text)]` is supported yet",
-        ));
+    let mut krate = None;
+    if !args.is_empty() {
+        let metas =
+            syn::parse::Parser::parse2(Punctuated::<Meta, Token![,]>::parse_terminated, args)?;
+        for meta in &metas {
+            match meta {
+                Meta::Path(path) if path.is_ident("text") => {}
+                Meta::NameValue(pair) if pair.path.is_ident("crate") => {
+                    krate = Some(crate_path(&pair.value)?);
+                }
+                _ => {
+                    // TODO(spec §2.4): `#[db_enum(int)]` and `#[db_enum(native = "..")]`.
+                    return Err(Error::new(
+                        meta.span(),
+                        "only `#[db_enum(text)]` (and `crate = path`) is supported yet",
+                    ));
+                }
+            }
+        }
     }
     let mut item: ItemEnum = syn::parse2(input)?;
-    let p = quote!(::loco_orm::__private);
+    let krate = crate_tokens(krate.as_ref());
+    let p = quote!(#krate::__private);
     let name = item.ident.clone();
     let name = &name;
     let name_text = name.to_string();
@@ -4006,12 +4507,15 @@ fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
 
 fn sti_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     let metas = syn::parse::Parser::parse2(Punctuated::<Meta, Token![,]>::parse_terminated, args)?;
-    let (mut base, mut kind, mut column) = (None, None, None);
+    let (mut base, mut kind, mut column, mut krate) = (None, None, None, None);
     for meta in &metas {
         if let Meta::NameValue(pair) = meta
             && let Expr::Path(path) = &pair.value
         {
-            if pair.path.is_ident("base") {
+            if pair.path.is_ident("crate") {
+                krate = Some(path.path.clone());
+                continue;
+            } else if pair.path.is_ident("base") {
                 base = Some(path.path.clone());
                 continue;
             } else if pair.path.is_ident("kind") {
@@ -4034,7 +4538,8 @@ fn sti_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
         ));
     };
     let mut item: ItemEnum = syn::parse2(input)?;
-    let p = quote!(::loco_orm::__private);
+    let krate = crate_tokens(krate.as_ref());
+    let p = quote!(#krate::__private);
     let name = item.ident.clone();
     let name_text = name.to_string();
     let mut arms = Vec::new();
@@ -4042,10 +4547,16 @@ fn sti_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     let mut base_arm = None;
     for variant in &mut item.variants {
         let Fields::Unnamed(fields) = &variant.fields else {
-            return Err(Error::new(variant.span(), "each variant holds one model: `Firm(Firm)`"));
+            return Err(Error::new(
+                variant.span(),
+                "each variant holds one model: `Firm(Firm)`",
+            ));
         };
         if fields.unnamed.len() != 1 {
-            return Err(Error::new(variant.span(), "each variant holds one model: `Firm(Firm)`"));
+            return Err(Error::new(
+                variant.span(),
+                "each variant holds one model: `Firm(Firm)`",
+            ));
         }
         let model = fields.unnamed[0].ty.clone();
         let v = variant.ident.clone();
@@ -4128,4 +4639,62 @@ fn sti_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
             }
         }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn expand(args: &str, item: &str) -> String {
+        let args: Tokens = args.parse().unwrap();
+        let item: Tokens = item.parse().unwrap();
+        model_impl(args, item).unwrap().to_string()
+    }
+
+    const POST: &str = "pub struct Post { pub id: Id<Post>, \
+        #[column(generate = Uuid::new_v4)] pub pid: Uuid, \
+        #[validate(email, length(min = 1, message = \"x\"))] pub title: String }";
+
+    /// `#[model(crate = ..)]`: the generated code names the ORM only through the given path.
+    #[test]
+    fn crate_path_replaces_every_loco_orm() {
+        let out = expand("crate = my_reexport::orm", POST);
+        assert!(!out.contains("loco_orm"), "{out}");
+        assert!(out.contains("my_reexport :: orm"));
+        let default = expand("", POST);
+        assert!(default.contains(":: loco_orm"));
+    }
+
+    #[test]
+    fn hooks_keyword_names_callbacks() {
+        let args: Tokens = "hooks".parse().unwrap();
+        let item: Tokens = POST.parse().unwrap();
+        let error = model_impl(args, item).unwrap_err().to_string();
+        assert!(error.contains("callbacks"), "{error}");
+    }
+
+    #[test]
+    fn migrations_takes_a_crate_path() {
+        let out = migration_list::expand(
+            "crate = my_reexport::orm; m20240101_000001_create_posts"
+                .parse()
+                .unwrap(),
+        )
+        .unwrap()
+        .to_string();
+        assert!(!out.contains("loco_orm"), "{out}");
+        assert!(out.contains("my_reexport :: orm :: migrate :: Migrations"));
+    }
+
+    #[test]
+    fn db_enum_takes_a_crate_path() {
+        let enum_item = "pub enum Status { Open, Closed }";
+        let out = db_enum_impl(
+            "crate = my_reexport::orm".parse().unwrap(),
+            enum_item.parse().unwrap(),
+        )
+        .unwrap()
+        .to_string();
+        assert!(!out.contains("loco_orm"), "{out}");
+    }
 }

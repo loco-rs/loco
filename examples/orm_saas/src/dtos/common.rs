@@ -29,12 +29,13 @@ impl<T: TS> Page<T> {
     where
         T: From<M>,
     {
+        let page = page.map(T::from);
         Self {
-            items: page.items.into_iter().map(T::from).collect(),
+            items: page.items,
             page: page.page,
-            page_size: page.per_page,
+            page_size: page.page_size,
             total_pages: page.total_pages,
-            total_items: u64::try_from(page.total).unwrap_or_default(),
+            total_items: page.total_items,
         }
     }
 }

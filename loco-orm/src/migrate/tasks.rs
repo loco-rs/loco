@@ -350,7 +350,7 @@ impl DatabaseTasks {
 
     /// Rails `migrate_status`: the table `db:migrate:status` prints.
     pub async fn migrate_status(db: &Db, migrations: &Migrations) -> Result<String> {
-        let status = Migrator::new(db, migrations.clone()).status().await?;
+        let table = Migrator::new(db, migrations.clone()).status_table().await?;
         let database = match db.dialect() {
             Dialect::Postgres => {
                 let rows = db
@@ -383,28 +383,7 @@ impl DatabaseTasks {
                 }
             }
         };
-        let mut out = format!("\ndatabase: {database}\n\n");
-        out.push_str(" Status   Migration ID    Migration Name\n");
-        out.push_str(&"-".repeat(50));
-        out.push('\n');
-        for s in status {
-            let state = match s.state {
-                super::State::Applied => "up",
-                super::State::Pending => "down",
-                super::State::Missing => "up",
-                super::State::Dirty => "dirty",
-            };
-            let name = if matches!(s.state, super::State::Missing) {
-                "********** NO FILE **********".to_owned()
-            } else {
-                humanize(&s.name)
-            };
-            out.push_str(&format!(
-                "{}  {}  {name}\n",
-                center(state, 8),
-                format!("{:03}", s.version).chars().chain(std::iter::repeat(' ')).take(14).collect::<String>()
-            ));
-        }
+        let mut out = format!("\ndatabase: {database}\n\n{table}");
         out.push('\n');
         Ok(out)
     }
@@ -567,21 +546,6 @@ impl DatabaseTasks {
         admin.close().await;
         r.map(drop)
     }
-}
-
-fn center(text: &str, width: usize) -> String {
-    let total = width.saturating_sub(text.chars().count());
-    let left = total / 2;
-    format!("{}{text}{}", " ".repeat(left), " ".repeat(total - left))
-}
-
-fn humanize(name: &str) -> String {
-    let spaced = name.replace('_', " ");
-    let mut chars = spaced.chars();
-    chars
-        .next()
-        .map(|f| f.to_uppercase().collect::<String>() + chars.as_str())
-        .unwrap_or_default()
 }
 
 /// A path without `.` components and `a/..` pairs, to compare two spellings of one file.

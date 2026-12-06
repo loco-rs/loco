@@ -29,7 +29,7 @@ pub enum Mark {
 
 /// A migration's state in `status`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum State {
+pub enum MigrationState {
     Pending,
     Applied,
     /// A non-transactional migration stopped half way (§10.4).
@@ -43,8 +43,53 @@ pub enum State {
 pub struct Status {
     pub version: i64,
     pub name: String,
-    pub state: State,
+    pub state: MigrationState,
     pub applied_at: Option<Timestamp>,
+}
+
+impl MigrationState {
+    /// The word `db:migrate:status` prints: `up`, `down` or `dirty` (a migration recorded
+    /// but absent from the code is `up`).
+    const fn word(self) -> &'static str {
+        match self {
+            Self::Applied | Self::Missing => "up",
+            Self::Pending => "down",
+            Self::Dirty => "dirty",
+        }
+    }
+}
+
+/// One `db:migrate:status` line, as Rails prints it: the state centred in 8, the version
+/// padded to 14, the humanized name (` up     20240101  Create posts`).
+impl std::fmt::Display for Status {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let name = if self.state == MigrationState::Missing {
+            "********** NO FILE **********".to_owned()
+        } else {
+            humanize(&self.name)
+        };
+        write!(
+            f,
+            "{}  {:<14}  {name}",
+            center(self.state.word(), 8),
+            format!("{:03}", self.version)
+        )
+    }
+}
+
+fn center(text: &str, width: usize) -> String {
+    let total = width.saturating_sub(text.chars().count());
+    let left = total / 2;
+    format!("{}{text}{}", " ".repeat(left), " ".repeat(total - left))
+}
+
+fn humanize(name: &str) -> String {
+    let spaced = name.replace('_', " ");
+    let mut chars = spaced.chars();
+    chars
+        .next()
+        .map(|f| f.to_uppercase().collect::<String>() + chars.as_str())
+        .unwrap_or_default()
 }
 
 /// One migration that ran.
@@ -642,6 +687,18 @@ impl<'a> Migrator<'a> {
         .await
     }
 
+    /// The table `db:migrate:status` prints: a header, a rule, and one line per
+    /// migration (`Status`'s `Display`).
+    pub async fn status_table(&self) -> Result<String> {
+        let mut out = String::from(" Status   Migration ID    Migration Name\n");
+        out.push_str(&"-".repeat(50));
+        out.push('\n');
+        for s in self.status().await? {
+            out.push_str(&format!("{s}\n"));
+        }
+        Ok(out)
+    }
+
     /// Every migration in the code or the database, in version order.
     pub async fn status(&self) -> Result<Vec<Status>> {
         let entries = self.migrations.sorted()?;
@@ -654,16 +711,16 @@ impl<'a> Migrator<'a> {
                         version: e.version,
                         name: e.name.clone(),
                         state: if r.dirty {
-                            State::Dirty
+                            MigrationState::Dirty
                         } else {
-                            State::Applied
+                            MigrationState::Applied
                         },
                         applied_at: r.applied_at,
                     },
                     None => Status {
                         version: e.version,
                         name: e.name.clone(),
-                        state: State::Pending,
+                        state: MigrationState::Pending,
                         applied_at: None,
                     },
                 })
@@ -674,9 +731,9 @@ impl<'a> Migrator<'a> {
                         version: *version,
                         name: r.name.clone(),
                         state: if r.dirty {
-                            State::Dirty
+                            MigrationState::Dirty
                         } else {
-                            State::Missing
+                            MigrationState::Missing
                         },
                         applied_at: r.applied_at,
                     });

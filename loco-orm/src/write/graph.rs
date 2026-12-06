@@ -397,7 +397,7 @@ where
 impl ValidationErrors {
     /// File `other`'s failures here under their own names.
     fn nest_flat(&mut self, other: &Self) {
-        for (name, kind, message) in other.entries() {
+        for (name, kind, message) in other.details() {
             self.push_entry(name.to_owned(), kind.clone(), message.to_owned());
         }
     }

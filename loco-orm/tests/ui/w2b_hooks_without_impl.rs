@@ -1,10 +1,10 @@
 use loco_orm::prelude::*;
 
-#[model(hooks)]
+#[model(callbacks)]
 pub struct Note {
     pub id: Id<Note>,
     pub title: String,
 }
 
-// `#[model(hooks)]` promises an `impl Hooks for Note`; there is none.
+// `#[model(callbacks)]` promises an `impl Callbacks for Note`; there is none.
 fn main() {}

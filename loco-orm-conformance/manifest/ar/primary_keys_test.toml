@@ -416,8 +416,8 @@ ruby = "test_schema_typed_primary_key_column"
 class = "PrimaryKeyAnyTypeTest"
 kind = "test"
 status = "na(R15)"
-decision = "D151"
-tags = ["was:na(R10)"]
+decision = "D160"
+tags = ["was:na(R10)", "b7s:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "primary_keys__test_composite_primary_key"

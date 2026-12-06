@@ -173,7 +173,7 @@ async fn tables_changed_by_execute_are_refused() {
     assert!(matches!(err, Error::Unsupported { .. }), "{err:?}");
     assert_eq!(
         m.status().await.unwrap()[2].state,
-        loco_orm::migrate::State::Pending
+        loco_orm::migrate::MigrationState::Pending
     );
 }
 

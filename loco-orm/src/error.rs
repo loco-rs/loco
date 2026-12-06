@@ -112,6 +112,27 @@ pub enum ErrorKind {
 }
 
 impl ErrorKind {
+    /// Rails' error type, the stable name an API puts in a 422 body: `blank`, `present`,
+    /// `too_short`, `too_long`, `wrong_length`, `greater_than_or_equal_to`,
+    /// `less_than_or_equal_to`, `inclusion`, `exclusion`, `invalid`, `taken`, `custom`.
+    #[must_use]
+    pub const fn code(&self) -> &'static str {
+        match self {
+            Self::Blank => "blank",
+            Self::Present => "present",
+            Self::TooShort { .. } => "too_short",
+            Self::TooLong { .. } => "too_long",
+            Self::WrongLength { .. } => "wrong_length",
+            Self::GreaterThanOrEqualTo { .. } => "greater_than_or_equal_to",
+            Self::LessThanOrEqualTo { .. } => "less_than_or_equal_to",
+            Self::Inclusion => "inclusion",
+            Self::Exclusion => "exclusion",
+            Self::Invalid => "invalid",
+            Self::Taken => "taken",
+            Self::Custom => "custom",
+        }
+    }
+
     /// Rails' default English message for the kind.
     #[must_use]
     pub fn message(&self) -> String {
@@ -155,13 +176,6 @@ impl ValidationErrors {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
-    }
-
-    /// A set with one entry that is not about a column.
-    pub(crate) fn for_base(name: &str, message: &str) -> Self {
-        let mut errors = Self::default();
-        errors.add_base(name, message);
-        errors
     }
 
     /// Record a failure for a column: `errors.add(Review::rating, "must be 1 to 5")`.
@@ -235,8 +249,8 @@ impl ValidationErrors {
         self.errors.push((name.to_owned(), kind, message));
     }
 
-    /// Every failure: name, kind, message.
-    pub(crate) fn entries(&self) -> impl Iterator<Item = (&str, &ErrorKind, &str)> {
+    /// Every failure: name, kind, message (Rails `errors.details` with the messages).
+    pub fn details(&self) -> impl Iterator<Item = (&str, &ErrorKind, &str)> {
         self.errors
             .iter()
             .map(|(name, kind, message)| (name.as_str(), kind, message.as_str()))
@@ -247,8 +261,17 @@ impl ValidationErrors {
         self.errors.push((name, kind, message));
     }
 
+    /// Whether `column` has a failure of this kind (Rails `errors.added?(:col, :kind)`).
+    #[must_use]
+    pub fn has_kind<C: ErrorKey>(&self, column: C, kind: &ErrorKind) -> bool {
+        self.kinds_on(column).any(|k| k == kind)
+    }
+
     /// The failures filed under exactly this name, kinds and messages.
-    pub(crate) fn under<'a>(&'a self, name: impl Into<String>) -> impl Iterator<Item = (&'a ErrorKind, &'a str)> + 'a {
+    pub(crate) fn under<'a>(
+        &'a self,
+        name: impl Into<String>,
+    ) -> impl Iterator<Item = (&'a ErrorKind, &'a str)> + 'a {
         let name: String = name.into();
         self.errors
             .iter()
@@ -286,9 +309,7 @@ impl ValidationErrors {
 
     /// `(name, message)` pairs in the order they were recorded.
     pub fn iter(&self) -> impl Iterator<Item = (&str, &str)> {
-        self.errors
-            .iter()
-            .map(|(f, _, m)| (f.as_str(), m.as_str()))
+        self.errors.iter().map(|(f, _, m)| (f.as_str(), m.as_str()))
     }
 }
 
@@ -398,7 +419,7 @@ impl AssociationUse {
 }
 
 /// Every failure loco-orm reports.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum Error {
     /// A row that had to exist does not.
@@ -505,6 +526,27 @@ pub enum Error {
 }
 
 impl Error {
+    /// A row that had to exist does not.
+    #[must_use]
+    pub const fn is_not_found(&self) -> bool {
+        matches!(self, Self::NotFound { .. })
+    }
+
+    /// A unique or primary-key violation.
+    #[must_use]
+    pub const fn is_unique_violation(&self) -> bool {
+        matches!(self, Self::UniqueViolation(_))
+    }
+
+    /// The validation failures, when validation stopped the write.
+    #[must_use]
+    pub const fn validation(&self) -> Option<&ValidationErrors> {
+        match self {
+            Self::Validation(errors) => Some(errors),
+            _ => None,
+        }
+    }
+
     /// True when sending the same work again can succeed.
     #[must_use]
     pub const fn is_retryable(&self) -> bool {

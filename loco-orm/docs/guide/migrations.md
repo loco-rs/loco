@@ -562,8 +562,18 @@ match Migrator::new(db, all).check_pending().await {
 ### 5.1 Status and version control
 
 `status()` returns a `Status` per version: `version`, `name`, `applied_at` and a
-`State`: `Pending`, `Applied`, `Dirty` (§6.2) or `Missing` (applied in the database
-but no longer in the code). A missing version does not block `up`; reverting one is
+`MigrationState`: `Pending`, `Applied`, `Dirty` (§6.2) or `Missing` (applied in the database
+but no longer in the code). `Status` prints as one `db:migrate:status` line and
+`status_table()` is the whole table, header first:
+
+```text
+ Status   Migration ID    Migration Name
+--------------------------------------------------
+   up     20240101        Create posts
+  down    20240102        Add tags
+```
+
+`println!("{}", migrator.status_table().await?)` is what `cargo loco db status` shows. A missing version does not block `up`; reverting one is
 `Error::Configuration`. A version merged late, lower than ones already applied, runs
 on the next `up`.
 

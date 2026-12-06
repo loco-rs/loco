@@ -200,7 +200,7 @@ async fn transaction_callbacks__test_only_call_after_commit_on_top_level_transac
     // `@first.touch` in the Rails test: a write in a nested block (`touch` runs no hooks).
     let mut inside = Vec::new();
     cx.db()
-        .transaction(async |tx| {
+        .transaction::<_, _, loco_orm::Error>(async |tx| {
             tx.transaction(async |nested| first.change().update(nested).await)
                 .await?;
             inside = plain(&take_events());
@@ -255,7 +255,7 @@ async fn transaction_callbacks__test_trigger_once_on_multiple_deletion_within_tr
     // `before_destroy_for_transaction { topic_clone.destroy }`: a second record deletes the
     // same row inside the transaction of the first delete.
     cx.db()
-        .transaction(async |tx| {
+        .transaction::<_, _, loco_orm::Error>(async |tx| {
             let inner = clone.delete(tx).await;
             let outer = topic.delete(tx).await;
             Ok((inner.is_ok(), outer.is_ok()))
@@ -343,7 +343,7 @@ macro_rules! callback_order {
             let topic = topic.change().approved(true).update(db).await.unwrap();
             check($lines[1], &take_order());
 
-            db.transaction(async |tx| {
+            db.transaction::<_, _, loco_orm::Error>(async |tx| {
                 topic.clone().change().approved(false).update(tx).await?;
                 tx.set_rollback_only();
                 Ok(())
@@ -397,7 +397,7 @@ async fn transaction_callbacks__test_saving_a_record_with_a_belongs_to_that_spec
 }
 
 /// `skip_callback` / `set_callback` at run time rewrite the class's callback list; a chain is
-/// built once from `Hooks::callbacks` and never changes (`callback-chain-mutation`).
+/// built once from `Callbacks::callbacks` and never changes (`callback-chain-mutation`).
 #[tokio::test]
 async fn transaction_callbacks__test_set_callback_with_on() {
     if known_gap(OracleDialect::Sqlite, "callback-chain-mutation")

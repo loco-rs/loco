@@ -509,9 +509,9 @@ async fn query_cache__test_upsert_all() {
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
     let now = tx.now().naive_utc();
-    let one = clears_during(&cache, Task::upsert(Task::new().starting(now)).on_conflict(Task::id).update_all().run(&cache)).await;
+    let one = clears_during(&cache, Task::upsert(Task::new().starting(now)).on_conflict(Task::id).update_all_columns().run(&cache)).await;
     check("L1074", &one);
-    let many = clears_during(&cache, Task::upsert_many([Task::new().starting(now)]).on_conflict(Task::id).update_all().run(&cache)).await;
+    let many = clears_during(&cache, Task::upsert_many([Task::new().starting(now)]).on_conflict(Task::id).update_all_columns().run(&cache)).await;
     check("L1078", &many);
 }
 

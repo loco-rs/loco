@@ -6,8 +6,8 @@ pub struct Book {
     pub isbn: String,
 }
 
-// Many rows need a transaction; a plain `Db` is refused.
-async fn go(db: &Db) -> Result<u64> {
+// Many rows need a transaction or a pool; a `Connection` is refused.
+async fn go(db: &Connection) -> Result<u64> {
     Book::upsert_many([Book::new().isbn("1")])
         .on_conflict(Book::isbn)
         .ignore()

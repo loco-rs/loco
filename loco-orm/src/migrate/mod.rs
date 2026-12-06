@@ -38,16 +38,13 @@ pub use drift::{Drift, DriftKind};
 pub use tasks::{
     CreateReport, DatabaseTasks, DbConfig, MigrateOptions, MigrateOutcome, SchemaFile, SchemaFormat,
 };
-pub use dump::{
-    DumpCheck, DumpColumn, DumpDefault, DumpEnum, DumpExclusion, DumpForeignKey, DumpIndex,
-    DumpOptions, DumpTable, DumpType, DumpUnique, SchemaDump,
-};
+pub use dump::{DumpOptions, SchemaDump};
 pub use recorded::{
     CheckSpec, ColumnSpec, ColumnType, ForeignKeySpec, IndexSpec, JoinTableSpec, MorphSpec,
     RecordedOp, ReferenceSpec, TableSpec, TimestampsSpec,
 };
 pub use recorder::{JoinTable, MorphBuilder};
-pub use runner::{Applied, Event, Mark, Migrator, State, Status};
+pub use runner::{Applied, Event, Mark, MigrationState, Migrator, Status};
 pub use schema::{
     ChangeColumnBuilder, ChangeNullBuilder, Collation, ColumnBuilder, Columns, DefaultValue,
     ForeignKeyBuilder, IndexBuilder, OnDelete, ReferenceBuilder, Schema, TableBuilder,

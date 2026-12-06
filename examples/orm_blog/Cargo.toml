@@ -9,7 +9,6 @@ default-run = "orm_blog-cli"
 
 [dependencies]
 loco-rs = { path = "../..", default-features = false, features = ["orm", "auth", "cli", "worker", "db-sqlite", "db-postgres", "cache_inmem"] }
-loco-orm = { path = "../../loco-orm", default-features = false, features = ["sqlite", "postgres"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1" }
 tokio = { version = "1.45", default-features = false, features = ["rt-multi-thread"] }
@@ -17,7 +16,6 @@ async-trait = { version = "0.1" }
 axum = { version = "0.8" }
 tracing = { version = "0.1" }
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
-uuid = { version = "1.6", features = ["v4"] }
 chrono = { version = "0.4", features = ["serde"] }
 
 [[bin]]

@@ -336,7 +336,7 @@ Rails has `new` + `save` and `create`. Loco has no unsaved-record state: there i
 create shape (not yet a `Book`) and a `Book` (a stored row).
 
 When the stored record is not needed, `.insert(db)` in place of `.create(db)` skips
-reading it back, and `Book::insert_many(rows).run(tx)` inserts many rows in one
+reading it back, and `Book::insert_many(rows).run(db)` inserts many rows in one
 statement; both are in [querying §28](querying.md).
 
 ### 5.2 Read
@@ -530,7 +530,7 @@ plain `update_all` when the parent must stay as it is.
 
 `upsert` inserts a row, or does something else when it collides with a unique key.
 Name the unique columns with `on_conflict`, then say what a conflict does:
-`update_all()` (every column the row sets, except the key and `created_at`),
+`update_all_columns()` (every column the row sets, except the key and `created_at`),
 `update(cols)`, `set(col, expr)` with `excluded(col)` for the proposed value, or
 `ignore()`:
 
@@ -545,7 +545,7 @@ let new_book = || Book::new().author_id(author).supplier_id(supplier)
 // Insert, or overwrite the stored row with the same isbn.
 let book: Option<Book> = Book::upsert(new_book())
     .on_conflict(Book::isbn)
-    .update_all()
+    .update_all_columns()
     .returning(db)
     .await?;
 
@@ -559,14 +559,13 @@ Book::upsert(new_book())
 // Keep the stored row.
 Book::upsert(new_book()).on_conflict(Book::isbn).ignore().run(db).await?;
 
-// Many rows need a transaction; equal isbns collapse into the last row.
-db.transaction(async |tx| {
-    Book::upsert_many([new_book(), new_book()])
-        .on_conflict(Book::isbn)
-        .update(Book::title)
-        .run(tx)
-        .await
-}).await?;
+// Many rows on the pool (a list that needs several statements opens its own
+// transaction); equal isbns collapse into the last row.
+Book::upsert_many([new_book(), new_book()])
+    .on_conflict(Book::isbn)
+    .update(Book::title)
+    .run(db)
+    .await?;
 # let _ = book;
 # Ok(()) }
 ```
@@ -670,15 +669,121 @@ There is no `save` / `save!` pair: one method returns `Result`, and `?` is the b
 `unique` is a `SELECT` and therefore racy, as in Rails; keep the unique index and
 handle `Error::UniqueViolation`.
 
-## 7. Hooks
+### Patching a record
 
-Rails callbacks become six functions on one trait, opted into with
-`#[model(hooks)]`:
+A PATCH request carries only the fields the client sent. `set_some` writes a column
+when the value is `Some` and leaves it out of the statement when it is `None`, so the
+handler needs no `if let` ladder:
 
 ```rust
 use loco_orm::prelude::*;
 
-#[model(table = "guide_subscribers", hooks)]
+#[model(table = "guide_profiles")]
+pub struct Profile {
+    pub id: Id<Profile>,
+    pub name: String,
+    pub bio: Option<String>,
+    pub age: i32,
+}
+
+pub struct ProfilePatch {
+    pub name: Option<String>,
+    pub bio: Option<String>,
+    pub age: Option<i32>,
+}
+
+# async fn run(db: &Db, profile: Profile, patch: ProfilePatch) -> Result<()> {
+let profile = profile
+    .change()
+    .set_some(Profile::name, patch.name)
+    .set_some(Profile::bio, patch.bio)
+    .set_some(Profile::age, patch.age)
+    .update(db)
+    .await?;
+# let _ = profile;
+# Ok(()) }
+```
+
+`set_some` cannot clear a nullable column (`None` means "not sent"); the typed setter
+`.bio(None)` does.
+
+### Generated columns
+
+A column the application fills itself, but never wants to type at every call site, is
+`#[column(generate = path)]`. `path` is a `fn() -> T`; `create` calls it when the caller
+left the column unset, before validation, and a value the caller sets wins:
+
+```rust
+use loco_orm::prelude::*;
+
+#[model(table = "guide_documents")]
+pub struct Document {
+    pub id: Id<Document>,
+    #[column(generate = Uuid::new_v4)]
+    pub pid: Uuid,
+    pub title: String,
+}
+
+# async fn run(db: &Db) -> Result<()> {
+let document = Document::new().title("Plan").create(db).await?;
+assert_ne!(document.pid, Uuid::nil());
+# Ok(()) }
+```
+
+`insert_many` and `upsert` fill the column the same way. `#[column(generate)]` with no
+path says "a callback fills this": the column is not required by the create shape, a
+`before_validation` or `before_create` callback sets it with `Draft::set` (for example a
+slug made from the title), and a row still without it when it is written fails with
+`Error::Validation` (kind `Blank`) before any statement is sent.
+
+### Built-in formats and rule messages
+
+`#[validate(email)]`, `#[validate(url)]` (`http` or `https` with a host) and
+`#[validate(uuid)]` check a `String` column (`email(message = "..")` to give a message); a NULL passes, as for every rule but
+`presence`. `format = f` takes a `fn(&str) -> bool` on a `String` column.
+
+Every rule takes `message = ".."`: the text changes and the error kind stays typed, so
+`kinds_on(Article::title)` still says `TooShort`. A rule written as `name = value`
+takes the list form to carry a message: `format(with = f, message = "..")`,
+`inclusion(list = [..], message = "..")`, `custom(with = f, message = "..")`.
+
+```rust
+use loco_orm::prelude::*;
+
+fn is_code(value: &str) -> bool {
+    value.starts_with("c-")
+}
+
+#[model(table = "guide_tickets")]
+pub struct Ticket {
+    pub id: Id<Ticket>,
+    #[validate(email(message = "needs to be a real address"))]
+    pub contact: String,
+    #[validate(length(min = 3, message = "is too short to be a title"))]
+    pub title: String,
+    #[validate(format(with = is_code, message = "starts with c-"))]
+    pub code: String,
+}
+```
+
+### The crate path
+
+`#[model]`, `#[db_enum]` and `#[sti_enum]` take `crate = path`, and `migrations!` takes
+`crate = path;` first, when the application reaches the ORM through a re-export
+(`#[model(crate = loco_rs::orm)]`). An app on `loco-rs` then has no direct `loco-orm`
+dependency. `uuid`'s `v4` feature is on, so `Uuid::new_v4()` needs no dependency of
+its own.
+
+## 7. Callbacks
+
+Rails callbacks become five functions on one trait, `Callbacks`, opted into with
+`#[model(callbacks)]` (the older spelling `#[model(hooks)]` is a compile error that
+names the new word):
+
+```rust
+use loco_orm::prelude::*;
+
+#[model(table = "guide_subscribers", callbacks)]
 pub struct Subscriber {
     pub id: Id<Subscriber>,
     pub email: String,
@@ -686,7 +791,7 @@ pub struct Subscriber {
     pub updated_at: Timestamp,
 }
 
-impl Hooks for Subscriber {
+impl Callbacks for Subscriber {
     // Normalise or reject; `Err` halts the write (Rails `throw :abort`).
     fn before_create(new: &mut Draft<'_, Self>) -> Result<()> {
         let Some(email) = new.get(Subscriber::email) else {
@@ -836,8 +941,10 @@ cancelled request rolls back.
 
 Inside a block, `tx.transaction(async |sp| ..)` is a savepoint of the open
 transaction: the same verb at every depth, and it never takes a second connection.
-A block that fails with your own error type uses `transaction_as` (the type needs
-`From<loco_orm::Error>`). `tx.set_rollback_only()` makes the block roll back while
+The block fails with your own error type (the type needs `From<loco_orm::Error>`);
+when nothing else fixes it, name it: `db.transaction::<_, _, loco_orm::Error>(..)`.
+A helper that writes one model takes `&impl Writes<Model>` and runs on the pool or
+in a transaction alike. `tx.set_rollback_only()` makes the block roll back while
 still returning its `Ok` value, and `tx.after_commit(|| ..)` runs a closure once the
 outermost transaction has committed.
 
@@ -845,7 +952,7 @@ When a block does not fit (a transaction that spans a stream, a test that always
 rolls back), take the guard: `db.begin()` returns a `Transaction` and
 `tx.begin_savepoint()` a `Savepoint`. Each has `commit()` and `rollback()`, and
 dropping one without either rolls it back. These two pairs are the whole surface:
-blocks with `transaction` / `transaction_as`, guards with `begin` /
+blocks with `transaction`, guards with `begin` /
 `begin_savepoint`.
 
 A savepoint can be named and rolled back to without ending it (Rails
