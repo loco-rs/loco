@@ -2868,7 +2868,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `merge`, `rewhere`, `only`, `and`, `or`, `unscope` | `q.merge(other)`, `q.merge_joined(other_model_query)`, `q.rewhere(cond)`, `q.only([Clause::..])`, `q.and(other)`, `q.or(other)`, `unscope(..)` (D118, D109) | shipped | a later equality on a column replaces earlier conditions on it, as Rails' `WhereClause#merge`; `and` / `or` take queries that differ only in their conditions, else `Error::Configuration` |
 | `regroup`, `extending` | not provided | not provided — queries are values; build the one you want | |
 | `find_by_sql`, `select_all` / `DB::select` | `raw::query(..)` | shipped |  |
-| `explain` | `.explain(&db)` | shipped |  |
+| `explain` | `.explain(&db)` | planned (deferred: explain) |  |
 | `find_each` / `chunk`, `lazy` | `.find_each(n, &db, \|row\| ..)`, `.find_in_batches(n, &db, \|rows\| ..)` | shipped | keyset on the key, in key order; the block is async |
 | `second`, `third`, `offset(n).first` | `.nth(n, &db)` | shipped | zero-based, in key order |
 | `to_sql` | `.to_sql(dialect)` | shipped | the statement and its binds, not run |
@@ -2939,6 +2939,29 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | STI | `#[model(.., sti(column = kind, kinds = [..]))]`, `#[sti_enum]`, `becomes`, `becomes_as` | shipped | a closed `#[db_enum]` names the kinds; D131 |
 | `delegated_type` | not provided | not provided — an enum column plus `match` |  |
 | association extensions, `strict_loading`, `scope` lambdas on associations | `order_by =`; refinements at the call site (`rel.filter(..)`) | shipped |  |
+
+### 11.5 What else the types offer
+
+The methods of the types above that no row of §§11.1–11.3 spells out, grouped by the type that has them (`scripts/orm/verb_table.py` requires every public method of these types to appear in §11).
+
+| AR / Lv | Loco | Status | Note |
+|---|---|---|---|
+| `BelongsToOf, Cached, HabtmOf, HasManyOf, HasOneOf, ThroughManyOf, ThroughOneOf` methods | BelongsToOf, Cached, HabtmOf, HasManyOf, HasOneOf, ThroughManyOf, ThroughOneOf: `clear` | shipped | |
+| `BelongsToOf, HasManyOf, HasOneOf` methods | BelongsToOf, HasManyOf, HasOneOf: `build` | shipped | |
+| `BelongsToOf, HasOneOf, ThroughOneOf, UpsertOn` methods | BelongsToOf, HasOneOf, ThroughOneOf, UpsertOn: `set` | shipped | |
+| `ActiveRecord::QueryCache` | Cached: `cached`, `is_enabled`, `len`, `on_hit`, `stats`, `uncached`, `uncached_clean`, `with_capacity` | shipped | |
+| `connection`, pool, `db:create`, `db:drop` | Db: `acquire`, `begin`, `check_schema`, `close`, `connect`, `connect_with`, `create_database`, `deprecated_associations`, `drop_database`, `now`, `on_statement`, `ping`, `pool_status`, `replica`, `reset_key_sequence` | shipped | |
+| `HabtmOf` methods | HabtmOf: `delete_all_of`, `push_all` | shipped | |
+| collection reads and writes of an association | HabtmOf, HasManyOf, ThroughManyOf: `collection`, `load` | shipped | |
+| `InsertMany` methods | InsertMany: `on_conflict_ignore` | shipped | |
+| `InsertMany, UpsertOn` methods | InsertMany, UpsertOn: `returning` | shipped | |
+| `ActiveRecord::Migrator` | Migrator: `check_pending`, `current_version`, `down_to`, `lock_timeout`, `messages`, `on_event`, `plan`, `repair`, `status_table`, `take_messages`, `up_to`, `verbose` | shipped | |
+| `Page` methods | Page: `map` | shipped | |
+| `union`, `except`, `joins("AS")`, `with`, `maximum`, `average`, `reorder`, `reverse_order`, `lock` | Query: `all_rows`, `average`, `correlate`, `except`, `for_key_share`, `for_no_key_update`, `intersect`, `join_alias`, `join_alias_from`, `join_as`, `left_join_alias`, `left_join_alias_from`, `left_join_as`, `maximum`, `minimum`, `nth_last`, `recursive_cte`, `recursive_cte_distinct`, `reorder`, `reverse_order`, `scope_for_create`, `skip_query_cache`, `skips_query_cache`, `to_sql_with_binds`, `union`, `union_all`, `unscope_joins`, `unscope_loads`, `widen`, `with_cte`, `without_create_with` | shipped | |
+| `Savepoint` methods | Savepoint: `release`, `rollback_to` | shipped | |
+| `Savepoint, Transaction` methods | Savepoint, Transaction: `after_commit`, `after_rollback`, `begin_savepoint`, `commit`, `rollback`, `savepoint` | shipped | |
+| `ThroughManyOf` methods | ThroughManyOf: `destroy`, `push_with` | shipped | |
+| `UpsertOn` methods | UpsertOn: `ignore`, `target_where`, `update_all_columns` | shipped | |
 
 ### 11.4 Schema
 

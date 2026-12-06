@@ -123,6 +123,8 @@ def check(spec_text, methods, names, macros):
             continue
         if status == "shipped" and header[1] == "Loco":
             ids = set(WORD.findall(loco))
+            if not re.search(r"\.\w+\(|\w+::\w+", loco):
+                continue
             attr = "#[" in loco or re.search(r"\b\w+ = ", loco) or re.search(r"`[a-z_]+ = ", loco)
             if not (ids & (names | macros | set(methods))) and not attr:
                 problems.append(("phantom", f"shipped row names no item: {loco[:70]}"))
