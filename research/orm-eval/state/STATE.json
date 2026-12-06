@@ -1,367 +1,392 @@
 {
- "phase": "2",
- "wave": null,
- "cycle": 0,
- "step": "14:35 verify 38 green (SW7 merged: sea-query gone); Q5 partial in review; R3 running; next S8 + render port units",
- "units": {
-  "J1": {
-   "where": "local worktree",
-   "decision": "D112",
-   "merged": true
+  "phase": "2",
+  "wave": null,
+  "cycle": 0,
+  "step": "R3 merged+verified (sqlite 2218/3935, pg 2264/3975); E4 sent back per D178; R4/H4/P3 running",
+  "units": {
+    "J1": {
+      "where": "local worktree",
+      "decision": "D112",
+      "merged": true
+    },
+    "A2": {
+      "where": "local worktree",
+      "decision": "D114",
+      "guide": 51,
+      "merged": true
+    },
+    "C1": {
+      "where": "local worktree",
+      "decision": "D115",
+      "guide": 52,
+      "merged": true
+    },
+    "T2": {
+      "where": "local worktree",
+      "decision": "D116",
+      "guide": 53,
+      "merged": true
+    },
+    "R1": {
+      "branch": "claude/orm-unit-r1",
+      "session": "session_01GMTETjp2Dke3VbgcTiSxHW",
+      "decision": "D118",
+      "guide": 54,
+      "merged": true
+    },
+    "Q2": {
+      "branch": "claude/orm-unit-q2",
+      "session": "session_01GMTETiZmhPf99HneoKWPfn",
+      "decision": "D119",
+      "guide": 55,
+      "merged": true
+    },
+    "S2": {
+      "branch": "claude/orm-unit-s2",
+      "session": "session_01GMTETk7LmoccN5JTfMCzon",
+      "decision": "D120",
+      "guide": 56,
+      "status": "merged acfac9f"
+    },
+    "K1": {
+      "branch": "claude/orm-unit-k1",
+      "session": "session_01GMTETgDnc1E5sZ6Yf3WR7y",
+      "decision": "D121",
+      "guide": 57,
+      "merged": true
+    },
+    "W2": {
+      "branch": "claude/orm-unit-w2",
+      "session": "session_01GMTETgvL9vff1THBRjrVNJ",
+      "decision": "D122",
+      "guide": 58,
+      "merged": true
+    },
+    "Y1": {
+      "branch": "claude/orm-unit-y1",
+      "session": "session_01GMTETjidH22MYdGD3BwKJb",
+      "decision": "D123",
+      "guide": 59,
+      "merged": true
+    },
+    "N2": {
+      "branch": "claude/orm-unit-n2",
+      "session": "session_01GMTEThdBYfCivdK3kQdDPY",
+      "decision": "D124",
+      "guide": 60,
+      "status": "merged 3f093ed"
+    },
+    "T3": {
+      "branch": "claude/orm-unit-t3",
+      "decision": "D126",
+      "guide": 61,
+      "session": "session_01GMTETjuzduRyij1W8UFQdQ",
+      "status": "merged f451d8a"
+    },
+    "A3": {
+      "branch": "claude/orm-unit-a3",
+      "decision": "D127",
+      "guide": 62,
+      "session": "session_01GMTETirex2Cm1wMAGg2ok6",
+      "status": "merged 78f8fba"
+    },
+    "C2": {
+      "branch": "claude/orm-unit-c2",
+      "decision": "D128",
+      "guide": 63,
+      "session": "session_01GMTETihiBksgfHraJ7dh5L",
+      "status": "superseded by C2b (session refused peer-message fixes)"
+    },
+    "X1": {
+      "branch": "claude/orm-unit-x1",
+      "decision": "D129",
+      "guide": 64,
+      "session": "session_01GMTEThoMES2eTePq5MhFbK",
+      "status": "merged 78adb75"
+    },
+    "L1": {
+      "branch": "claude/orm-unit-l1",
+      "decision": "D130",
+      "guide": 65,
+      "session": "session_01GMTETfVGVK6m4wn1e5gE1t",
+      "merged": true
+    },
+    "Z1": {
+      "branch": "claude/orm-unit-z1",
+      "decision": "D131",
+      "guide": 66,
+      "session": "session_01GMTEThfSURRdwetTcr5bc9",
+      "merged": true
+    },
+    "W6A": {
+      "branch": "claude/orm-unit-w6a",
+      "session": "session_01GMTETix39taDZ6jE9RGgb9",
+      "decision": "D140",
+      "merged": false,
+      "status": "merged a9e5f6a"
+    },
+    "W6B": {
+      "session": "session_01GMTETjuLTUcsg1TXhFD4TH",
+      "branch": "claude/orm-unit-w6b",
+      "decision": "D153",
+      "status": "merged d680b51"
+    },
+    "W6C": {
+      "session": "session_01GMTETfzo14T2bMZW51Mcgh",
+      "branch": "claude/orm-unit-w6c",
+      "decision": "D154",
+      "status": "merged be2e323"
+    },
+    "BS": {
+      "session": "session_01GMTETgfdrV1MKVug6Us3XU",
+      "branch": "claude/orm-unit-buildspeed",
+      "decision": "D155",
+      "status": "merged 29680e2 (+lock/nproc review fixes; unit verify 286s vs ~17 min)"
+    },
+    "FORGE": {
+      "session": "session_01GMTETinPUGm3b8eQfdoJMY",
+      "branch": "claude/orm-forge-trial",
+      "status": "blocked: installer needs owner approval in that session"
+    },
+    "C2B": {
+      "session": "session_01GMTETfvzp72KQwrVXL5mwL",
+      "branch": "claude/orm-unit-c2b",
+      "decision": "D146",
+      "status": "superseded by C2c"
+    },
+    "H2": {
+      "session": "session_01GMTETiV89NsA7GJB6dr81p",
+      "branch": "claude/orm-unit-h2",
+      "status": "merged e6e9f11"
+    },
+    "C2C": {
+      "session": "session_01GMTETk7frbDpns8e9zGJ5j",
+      "branch": "claude/orm-unit-c2c",
+      "decision": "D146",
+      "status": "running"
+    },
+    "SW1": {
+      "session": "session_01GMTEThhGNJsQHwtMaewShc",
+      "branch": "claude/orm-unit-sw1",
+      "decision": "D142.S1",
+      "status": "merged 63a8072"
+    },
+    "SW0": {
+      "session": "session_01GMTETjGVf6HpnZBDnL5j5C",
+      "branch": "claude/orm-unit-sw0",
+      "decision": "D142.S0",
+      "status": "merged 2b00d7c (unit verify green, dual logs empty)"
+    },
+    "B7W": {
+      "session": "session_01GMTETgjntWBA5hHAPLEhuP",
+      "branch": "claude/orm-unit-b7w",
+      "decision": "D157",
+      "status": "running"
+    },
+    "B7M": {
+      "session": "session_01GMTETkCXKWStWXMFnh1fua",
+      "branch": "claude/orm-unit-b7m",
+      "decision": "D158",
+      "status": "running"
+    },
+    "B7E": {
+      "session": "session_01GMTETh1JJ1VZxyqjbPHQCx",
+      "branch": "claude/orm-unit-b7e",
+      "decision": "D159",
+      "status": "running"
+    },
+    "B7S": {
+      "session": "session_01GMTETkHxz5NbQkDD4dc9mb",
+      "branch": "claude/orm-unit-b7s",
+      "decision": "D160",
+      "status": "running"
+    },
+    "C2c": {
+      "status": "merged e94d401 (unit verify green: sqlite 1745, pg 1789)"
+    },
+    "B7-W": {
+      "status": "merged (17a9f9e, unit verify green)"
+    },
+    "B7-M": {
+      "status": "merged (17a9f9e, unit verify green)"
+    },
+    "B7-E": {
+      "status": "merged (17a9f9e, unit verify green)"
+    },
+    "B7-S": {
+      "status": "merged (17a9f9e, unit verify green)"
+    },
+    "B7-P": {
+      "session": "session_01GMTETfYu2fjkCXE4B6qQB9",
+      "branch": "claude/orm-unit-b7p",
+      "status": "merged cf02cc2"
+    },
+    "SW2": {
+      "session": "session_01GMTEThqyF7kqH59HQWMv5Y",
+      "branch": "claude/orm-unit-sw2",
+      "status": "merged (unit verify green; fallbacks logged V3 33 / V4 27)"
+    },
+    "SW6": {
+      "session": "session_01GMTETiVhsXBsJr416GnceP",
+      "branch": "claude/orm-unit-sw6",
+      "status": "merged cf02cc2"
+    },
+    "Q3": {
+      "session": "session_01GMTETjPYp5kbLRZSnKzqHP",
+      "branch": "claude/orm-unit-q3",
+      "status": "merged (unit verify green: sqlite 1802/3523, pg 1847/3563)"
+    },
+    "D2": {
+      "session": "session_01GMTETfceW6NDvhw5drVG9B",
+      "branch": "claude/orm-unit-d2",
+      "status": "merged (unit verify green: sqlite 1835/3591, pg 1880/3631)"
+    },
+    "SW3": {
+      "session": "session_01GMTETgGEhcegaTyNNHJMdJ",
+      "branch": "claude/orm-unit-sw3",
+      "status": "merged 304308d"
+    },
+    "SW5": {
+      "session": "session_01GMTETiYw6gxzFEJGe99rAC",
+      "branch": "claude/orm-unit-sw5",
+      "status": "merged"
+    },
+    "B7-V": {
+      "session": "session_01GMTETfXjpctV8Cwftg86T5",
+      "branch": "claude/orm-unit-b7v",
+      "status": "merged (guide doctests in V3)"
+    },
+    "Forge": {
+      "status": "done: no speed-up (forge-trial.md); not adopted"
+    },
+    "A5": {
+      "session": "session_01GMTETiACbxZzUHXhkQYEau",
+      "branch": "claude/orm-unit-a5",
+      "status": "merged"
+    },
+    "I2": {
+      "session": "session_01GMTETjqSYTwanetfvmS5Vr",
+      "branch": "claude/orm-unit-i2",
+      "status": "merged"
+    },
+    "H3": {
+      "session": "session_01GMTETgRPbqq8L4ofNGoebL",
+      "branch": "claude/orm-unit-h3",
+      "status": "merged"
+    },
+    "SW4": {
+      "session": "session_01GMTEThdcqUZepv6LRNb5pX",
+      "branch": "claude/orm-unit-sw4",
+      "status": "merged"
+    },
+    "Q4": {
+      "session": "session_01GMTETgr5fnkH5vZGGHPBpx",
+      "branch": "claude/orm-unit-q4",
+      "status": "merged"
+    },
+    "E3": {
+      "session": "session_01GMTETk5SvEPyetTKrnQU77",
+      "branch": "claude/orm-unit-e3",
+      "status": "merged"
+    },
+    "R2": {
+      "session": "session_01GMTETgqxUdidFcbdeq9yLq",
+      "branch": "claude/orm-unit-r2",
+      "status": "merged"
+    },
+    "SW7": {
+      "session": "session_01GMTEThAfMmfVuRvZy2fs8c",
+      "branch": "claude/orm-unit-sw7",
+      "status": "merged"
+    },
+    "Q5": {
+      "session": "session_01GMTEThiJPERyQh3bHWSmuC",
+      "branch": "claude/orm-unit-q5",
+      "status": "merged"
+    },
+    "R3": {
+      "session": "session_01GMTETjfqrFbJuVV45ftEtC",
+      "branch": "claude/orm-unit-r3",
+      "status": "merged"
+    },
+    "SW8": {
+      "session": "session_01GMTETkGerbFCJe7NzFvEZi",
+      "branch": "claude/orm-unit-sw8",
+      "status": "merged"
+    },
+    "E4": {
+      "session": "session_01GMTEThumw95xijib5v48eQ",
+      "branch": "claude/orm-unit-e4",
+      "status": "running"
+    },
+    "R4": {
+      "session": "session_01GMTETgr8t314ueUdWRK74e",
+      "branch": "claude/orm-unit-r4",
+      "status": "running"
+    },
+    "H4": {
+      "session": "session_01GMTETi5CEP36v11rfChDEe",
+      "branch": "claude/orm-unit-h4",
+      "status": "running"
+    },
+    "P3": {
+      "session": "session_01GMTEThViqRYe8aLuiYPCrD",
+      "branch": "claude/orm-unit-p3",
+      "status": "running"
+    }
   },
-  "A2": {
-   "where": "local worktree",
-   "decision": "D114",
-   "guide": 51,
-   "merged": true
+  "parked": false,
+  "fix_rounds": {},
+  "last_green": 38,
+  "batch_size": 1000,
+  "open_decisions": [],
+  "probes": {
+    "postgres": "16.15 local cluster, ORM_PG_URL=postgres://orm:orm@localhost/orm_test",
+    "mysql": "8.4.13 via docker container orm-mysql, ORM_MYSQL_URL=mysql://root:orm@127.0.0.1:3306/orm_test (live MySQL available locally; D7 MySQL-live is NOT gates-only)",
+    "pg_gem": "installed (libpq-dev 16.15 after apt-get update)",
+    "rails_tag": "v8.1.4.1 at 3f290b75, scratchpad ext/rails-8.1.4.1 (ephemeral; re-fetch with git fetch --depth 1 origin tag v8.1.4.1)",
+    "lld": "works; set in ~/.cargo/config.toml by bootstrap",
+    "disk_after_cleanup_gb": 46
   },
-  "C1": {
-   "where": "local worktree",
-   "decision": "D115",
-   "guide": 52,
-   "merged": true
+  "maturity": {
+    "round": 0,
+    "taxonomy_version": null,
+    "open_bugs": 0,
+    "consecutive_clean_rounds": 0
   },
-  "T2": {
-   "where": "local worktree",
-   "decision": "D116",
-   "guide": 53,
-   "merged": true
+  "owner": {
+    "kpis_approved": "2026-12-02",
+    "workflow_tool": "declined: run fan-outs as manual agent batches, token-conscious",
+    "status_page": "https://claude.ai/artifact/6Eo6Up24tZQacsovpjgmyx (scratchpad/orm-status.html): republish on every unit landing; per-phase progress + wall-clock estimate from measured times only, 'not enough data' until measured"
   },
-  "R1": {
-   "branch": "claude/orm-unit-r1",
-   "session": "session_01GMTETjp2Dke3VbgcTiSxHW",
-   "decision": "D118",
-   "guide": 54,
-   "merged": true
+  "timing": {
+    "phase0_start": "16:44",
+    "O2_min": 16,
+    "MF1_min": 19,
+    "MO1b_min": 26,
+    "MO1a_min": 29,
+    "rails_record_min": {
+      "sqlite_138_files": 3.8,
+      "postgres_138_files": 6.6
+    },
+    "F1_min": 32,
+    "T1_wall_min": 19,
+    "T1_shard_min": [
+      4,
+      4,
+      4,
+      5,
+      5,
+      5,
+      5.5,
+      6
+    ]
   },
-  "Q2": {
-   "branch": "claude/orm-unit-q2",
-   "session": "session_01GMTETiZmhPf99HneoKWPfn",
-   "decision": "D119",
-   "guide": 55,
-   "merged": true
+  "gate": "G1",
+  "status_artifact": {
+    "slug": "becb228a-cc7c-44bd-b3f6-6107e2baf90c",
+    "url": "https://claude.ai/artifact/QZUpbosLoFdNLrWmRnLazw"
   },
-  "S2": {
-   "branch": "claude/orm-unit-s2",
-   "session": "session_01GMTETk7LmoccN5JTfMCzon",
-   "decision": "D120",
-   "guide": 56,
-   "status": "merged acfac9f"
-  },
-  "K1": {
-   "branch": "claude/orm-unit-k1",
-   "session": "session_01GMTETgDnc1E5sZ6Yf3WR7y",
-   "decision": "D121",
-   "guide": 57,
-   "merged": true
-  },
-  "W2": {
-   "branch": "claude/orm-unit-w2",
-   "session": "session_01GMTETgvL9vff1THBRjrVNJ",
-   "decision": "D122",
-   "guide": 58,
-   "merged": true
-  },
-  "Y1": {
-   "branch": "claude/orm-unit-y1",
-   "session": "session_01GMTETjidH22MYdGD3BwKJb",
-   "decision": "D123",
-   "guide": 59,
-   "merged": true
-  },
-  "N2": {
-   "branch": "claude/orm-unit-n2",
-   "session": "session_01GMTEThdBYfCivdK3kQdDPY",
-   "decision": "D124",
-   "guide": 60,
-   "status": "merged 3f093ed"
-  },
-  "T3": {
-   "branch": "claude/orm-unit-t3",
-   "decision": "D126",
-   "guide": 61,
-   "session": "session_01GMTETjuzduRyij1W8UFQdQ",
-   "status": "merged f451d8a"
-  },
-  "A3": {
-   "branch": "claude/orm-unit-a3",
-   "decision": "D127",
-   "guide": 62,
-   "session": "session_01GMTETirex2Cm1wMAGg2ok6",
-   "status": "merged 78f8fba"
-  },
-  "C2": {
-   "branch": "claude/orm-unit-c2",
-   "decision": "D128",
-   "guide": 63,
-   "session": "session_01GMTETihiBksgfHraJ7dh5L",
-   "status": "superseded by C2b (session refused peer-message fixes)"
-  },
-  "X1": {
-   "branch": "claude/orm-unit-x1",
-   "decision": "D129",
-   "guide": 64,
-   "session": "session_01GMTEThoMES2eTePq5MhFbK",
-   "status": "merged 78adb75"
-  },
-  "L1": {
-   "branch": "claude/orm-unit-l1",
-   "decision": "D130",
-   "guide": 65,
-   "session": "session_01GMTETfVGVK6m4wn1e5gE1t",
-   "merged": true
-  },
-  "Z1": {
-   "branch": "claude/orm-unit-z1",
-   "decision": "D131",
-   "guide": 66,
-   "session": "session_01GMTEThfSURRdwetTcr5bc9",
-   "merged": true
-  },
-  "W6A": {
-   "branch": "claude/orm-unit-w6a",
-   "session": "session_01GMTETix39taDZ6jE9RGgb9",
-   "decision": "D140",
-   "merged": false,
-   "status": "merged a9e5f6a"
-  },
-  "W6B": {
-   "session": "session_01GMTETjuLTUcsg1TXhFD4TH",
-   "branch": "claude/orm-unit-w6b",
-   "decision": "D153",
-   "status": "merged d680b51"
-  },
-  "W6C": {
-   "session": "session_01GMTETfzo14T2bMZW51Mcgh",
-   "branch": "claude/orm-unit-w6c",
-   "decision": "D154",
-   "status": "merged be2e323"
-  },
-  "BS": {
-   "session": "session_01GMTETgfdrV1MKVug6Us3XU",
-   "branch": "claude/orm-unit-buildspeed",
-   "decision": "D155",
-   "status": "merged 29680e2 (+lock/nproc review fixes; unit verify 286s vs ~17 min)"
-  },
-  "FORGE": {
-   "session": "session_01GMTETinPUGm3b8eQfdoJMY",
-   "branch": "claude/orm-forge-trial",
-   "status": "blocked: installer needs owner approval in that session"
-  },
-  "C2B": {
-   "session": "session_01GMTETfvzp72KQwrVXL5mwL",
-   "branch": "claude/orm-unit-c2b",
-   "decision": "D146",
-   "status": "superseded by C2c"
-  },
-  "H2": {
-   "session": "session_01GMTETiV89NsA7GJB6dr81p",
-   "branch": "claude/orm-unit-h2",
-   "status": "merged e6e9f11"
-  },
-  "C2C": {
-   "session": "session_01GMTETk7frbDpns8e9zGJ5j",
-   "branch": "claude/orm-unit-c2c",
-   "decision": "D146",
-   "status": "running"
-  },
-  "SW1": {
-   "session": "session_01GMTEThhGNJsQHwtMaewShc",
-   "branch": "claude/orm-unit-sw1",
-   "decision": "D142.S1",
-   "status": "merged 63a8072"
-  },
-  "SW0": {
-   "session": "session_01GMTETjGVf6HpnZBDnL5j5C",
-   "branch": "claude/orm-unit-sw0",
-   "decision": "D142.S0",
-   "status": "merged 2b00d7c (unit verify green, dual logs empty)"
-  },
-  "B7W": {
-   "session": "session_01GMTETgjntWBA5hHAPLEhuP",
-   "branch": "claude/orm-unit-b7w",
-   "decision": "D157",
-   "status": "running"
-  },
-  "B7M": {
-   "session": "session_01GMTETkCXKWStWXMFnh1fua",
-   "branch": "claude/orm-unit-b7m",
-   "decision": "D158",
-   "status": "running"
-  },
-  "B7E": {
-   "session": "session_01GMTETh1JJ1VZxyqjbPHQCx",
-   "branch": "claude/orm-unit-b7e",
-   "decision": "D159",
-   "status": "running"
-  },
-  "B7S": {
-   "session": "session_01GMTETkHxz5NbQkDD4dc9mb",
-   "branch": "claude/orm-unit-b7s",
-   "decision": "D160",
-   "status": "running"
-  },
-  "C2c": {
-   "status": "merged e94d401 (unit verify green: sqlite 1745, pg 1789)"
-  },
-  "B7-W": {
-   "status": "merged (17a9f9e, unit verify green)"
-  },
-  "B7-M": {
-   "status": "merged (17a9f9e, unit verify green)"
-  },
-  "B7-E": {
-   "status": "merged (17a9f9e, unit verify green)"
-  },
-  "B7-S": {
-   "status": "merged (17a9f9e, unit verify green)"
-  },
-  "B7-P": {
-   "session": "session_01GMTETfYu2fjkCXE4B6qQB9",
-   "branch": "claude/orm-unit-b7p",
-   "status": "merged cf02cc2"
-  },
-  "SW2": {
-   "session": "session_01GMTEThqyF7kqH59HQWMv5Y",
-   "branch": "claude/orm-unit-sw2",
-   "status": "merged (unit verify green; fallbacks logged V3 33 / V4 27)"
-  },
-  "SW6": {
-   "session": "session_01GMTETiVhsXBsJr416GnceP",
-   "branch": "claude/orm-unit-sw6",
-   "status": "merged cf02cc2"
-  },
-  "Q3": {
-   "session": "session_01GMTETjPYp5kbLRZSnKzqHP",
-   "branch": "claude/orm-unit-q3",
-   "status": "merged (unit verify green: sqlite 1802/3523, pg 1847/3563)"
-  },
-  "D2": {
-   "session": "session_01GMTETfceW6NDvhw5drVG9B",
-   "branch": "claude/orm-unit-d2",
-   "status": "merged (unit verify green: sqlite 1835/3591, pg 1880/3631)"
-  },
-  "SW3": {
-   "session": "session_01GMTETgGEhcegaTyNNHJMdJ",
-   "branch": "claude/orm-unit-sw3",
-   "status": "merged 304308d"
-  },
-  "SW5": {
-   "session": "session_01GMTETiYw6gxzFEJGe99rAC",
-   "branch": "claude/orm-unit-sw5",
-   "status": "merged"
-  },
-  "B7-V": {
-   "session": "session_01GMTETfXjpctV8Cwftg86T5",
-   "branch": "claude/orm-unit-b7v",
-   "status": "merged (guide doctests in V3)"
-  },
-  "Forge": {
-   "status": "done: no speed-up (forge-trial.md); not adopted"
-  },
-  "A5": {
-   "session": "session_01GMTETiACbxZzUHXhkQYEau",
-   "branch": "claude/orm-unit-a5",
-   "status": "merged"
-  },
-  "I2": {
-   "session": "session_01GMTETjqSYTwanetfvmS5Vr",
-   "branch": "claude/orm-unit-i2",
-   "status": "merged"
-  },
-  "H3": {
-   "session": "session_01GMTETgRPbqq8L4ofNGoebL",
-   "branch": "claude/orm-unit-h3",
-   "status": "merged"
-  },
-  "SW4": {
-   "session": "session_01GMTEThdcqUZepv6LRNb5pX",
-   "branch": "claude/orm-unit-sw4",
-   "status": "merged"
-  },
-  "Q4": {
-   "session": "session_01GMTETgr5fnkH5vZGGHPBpx",
-   "branch": "claude/orm-unit-q4",
-   "status": "merged"
-  },
-  "E3": {
-   "session": "session_01GMTETk5SvEPyetTKrnQU77",
-   "branch": "claude/orm-unit-e3",
-   "status": "merged"
-  },
-  "R2": {
-   "session": "session_01GMTETgqxUdidFcbdeq9yLq",
-   "branch": "claude/orm-unit-r2",
-   "status": "merged"
-  },
-  "SW7": {
-   "session": "session_01GMTEThAfMmfVuRvZy2fs8c",
-   "branch": "claude/orm-unit-sw7",
-   "status": "merged"
-  },
-  "Q5": {
-   "session": "session_01GMTEThiJPERyQh3bHWSmuC",
-   "branch": "claude/orm-unit-q5",
-   "status": "running"
-  },
-  "R3": {
-   "session": "session_01GMTETjfqrFbJuVV45ftEtC",
-   "branch": "claude/orm-unit-r3",
-   "status": "running"
-  }
- },
- "parked": false,
- "fix_rounds": {},
- "last_green": 38,
- "batch_size": 1000,
- "open_decisions": [],
- "probes": {
-  "postgres": "16.15 local cluster, ORM_PG_URL=postgres://orm:orm@localhost/orm_test",
-  "mysql": "8.4.13 via docker container orm-mysql, ORM_MYSQL_URL=mysql://root:orm@127.0.0.1:3306/orm_test (live MySQL available locally; D7 MySQL-live is NOT gates-only)",
-  "pg_gem": "installed (libpq-dev 16.15 after apt-get update)",
-  "rails_tag": "v8.1.4.1 at 3f290b75, scratchpad ext/rails-8.1.4.1 (ephemeral; re-fetch with git fetch --depth 1 origin tag v8.1.4.1)",
-  "lld": "works; set in ~/.cargo/config.toml by bootstrap",
-  "disk_after_cleanup_gb": 46
- },
- "maturity": {
-  "round": 0,
-  "taxonomy_version": null,
-  "open_bugs": 0,
-  "consecutive_clean_rounds": 0
- },
- "owner": {
-  "kpis_approved": "2026-12-02",
-  "workflow_tool": "declined: run fan-outs as manual agent batches, token-conscious",
-  "status_page": "https://claude.ai/artifact/6Eo6Up24tZQacsovpjgmyx (scratchpad/orm-status.html): republish on every unit landing; per-phase progress + wall-clock estimate from measured times only, 'not enough data' until measured"
- },
- "timing": {
-  "phase0_start": "16:44",
-  "O2_min": 16,
-  "MF1_min": 19,
-  "MO1b_min": 26,
-  "MO1a_min": 29,
-  "rails_record_min": {
-   "sqlite_138_files": 3.8,
-   "postgres_138_files": 6.6
-  },
-  "F1_min": 32,
-  "T1_wall_min": 19,
-  "T1_shard_min": [
-   4,
-   4,
-   4,
-   5,
-   5,
-   5,
-   5.5,
-   6
-  ]
- },
- "gate": "G1",
- "status_artifact": {
-  "slug": "becb228a-cc7c-44bd-b3f6-6107e2baf90c",
-  "url": "https://claude.ai/artifact/QZUpbosLoFdNLrWmRnLazw"
- },
- "verify_34": "failed: V4 hung 3.5h in associations (Postgres) after has_one test_create failed (pre-known_gap commit 437ef87); killed. Harness hang fix delegated as D132.",
- "next_decision": "D174"
+  "verify_34": "failed: V4 hung 3.5h in associations (Postgres) after has_one test_create failed (pre-known_gap commit 437ef87); killed. Harness hang fix delegated as D132.",
+  "next_decision": "D178"
 }

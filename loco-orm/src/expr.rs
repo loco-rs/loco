@@ -1805,6 +1805,12 @@ pub fn upper<X: IntoExpr<Type = String>>(expr: X) -> Expr<X::Scope, String, X::N
     Expr::from_node(Node::Func(Func::Upper, vec![expr.into_node()]))
 }
 
+/// `ABS(expr)`: Arel's `NamedFunction.new("abs", [column])`. The type and nullability are the
+/// argument's.
+pub fn abs<X: IntoExpr>(expr: X) -> Expr<X::Scope, X::Type, X::Null> {
+    Expr::from_node(Node::Func(Func::Abs, vec![expr.into_node()]))
+}
+
 /// `length(expr)` in characters.
 pub fn length<X: IntoExpr<Type = String>>(expr: X) -> Expr<X::Scope, i64, X::Null> {
     Expr::from_node(Node::Cast(

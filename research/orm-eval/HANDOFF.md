@@ -31,8 +31,13 @@ You are the coordinator of the Loco ORM build. Run `/orm-resume` and follow this
 - Deferred buckets by size: autosave 202, collection-proxy 140, nested-attributes 116, schema-reflection 109, query-cache 95, STI 89.
 
 ## Next actions
+- 15:36: Q5 merged. Its guide §76 block had to become rust,ignore: units that verify with --only skip the guide doctests, so always run the full verify locally. SW8 merged: the SQL writer plan D142 is complete. The shape cache was built, measured with no gain, and dropped; SqlText, capacity hints and the bench alloc counter are kept. Unit verify: KPI 2 sqlite 2132/3935 (54.2%), pg 2177/3975 (54.8%); KPI 4 0 of 3187; KPI 5 143/143.
+  - R3 (about 94 rows) was sent back with 8 test-strength fixes. Running: E4, R4, H4 (has_many, D176, §80, session_01GMTETi5CEP36v11rfChDEe) and P3 (persistence, D177, §81, session_01GMTEThViqRYe8aLuiYPCrD). Next free decision: D178; guide section: 82.
+  - Launch sessions only from a commit already on the remote. A local-only commit gives ref_not_found.
+  - Next numbered verify (39) after the next 2-3 port merges. Then the batch boundary: cargo fmt the ORM crates, split the guide, clippy.
 - 14:35: SW7 merged: sea-query, the legacy renderer and dual-render are deleted, and render returns Result<_, Error>. Verify 38 is GREEN and recorded at that HEAD. KPI 2 sqlite 2088/3935 (53.1%), pg 2133/3975 (53.7%); KPI 4 0 of 3149; KPI 5 143/143.
   - Q5 came back partial (47 of ~200 rows, scoped verify only). Every port unit so far stalls at ~45-50 rows, which is the per-session budget. Size port units at ~50 rows each and run more of them.
+  - Launched from 62b7e7f: SW8 (session_01GMTETkGerbFCJe7NzFvEZi), E4 eager remainder (D174, §78, session_01GMTEThumw95xijib5v48eQ), R4 where/to_sql/update_all (D175, §79, session_01GMTETgr8t314ueUdWRK74e). Next free decision: D176; guide section: 80.
   - Next: review, merge and full-verify Q5. Then launch S8 (shape cache) and the ~50-row port units for: eager remainder; where_test with to_sql; grouped update_all; finder/calc remainder (D172.md list). R3 is running.
 - 13:45 INCIDENT: at 11:43 a local review subagent ran `git checkout origin/claude/orm-unit-r2` in /home/user/loco and detached HEAD. From then until 13:42, every coordinator commit went onto the detached HEAD, and `git push origin claude/zen-cerf-rrf4oa` pushed the stale local branch (R2 round 2, 14930511). The R2, Q4 and E3 merges were NOT on the remote. The 13:01 SW7/Q5/R3 sessions failed at clone (ref_not_found) and never ran.
   - Fixed with a fast-forward push to ac85a4b9 (nothing lost), the three units relaunched from it, and the dead sessions archived.

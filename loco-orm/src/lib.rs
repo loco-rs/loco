@@ -121,8 +121,9 @@ pub mod prelude {
 /// SQL functions for select lists and subqueries: `use loco_orm::sql::*`.
 pub mod sql {
     pub use crate::expr::{
-        aliased, avg, avg_decimal, avg_distinct, case, case_of, coalesce, coalesce_of, joined, concat, count,
-        count_distinct, count_of, dense_rank, lag, lead, length, lower, max, min, rank, row_number,
+        abs, aliased, avg, avg_decimal, avg_distinct, case, case_of, coalesce, coalesce_of, concat,
+        count, count_distinct, count_of, dense_rank, joined, lag, lead, length, lower, max, min, rank,
+        row_number,
         sum, sum_distinct, upper, val, Bound, Frame, Window,
     };
     pub use crate::query::{exists, not_exists, select};

@@ -53,7 +53,7 @@ fn golden(ast: &SelectAst, pg: &str) {
 
 /// The text the writer renders.
 fn both(ast: &SelectAst, dialect: Dialect) -> String {
-    ours(ast, dialect).expect("renders").sql
+    ours(ast, dialect).expect("renders").sql.into()
 }
 
 fn posts() -> SelectAst {

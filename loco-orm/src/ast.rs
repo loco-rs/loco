@@ -518,6 +518,28 @@ pub struct SelectAst {
     pub annotations: Vec<&'static str>,
     /// An existence probe (Rails `exists?`): an empty select list is `1 AS one` (D169).
     pub probe: bool,
+    /// The clauses `unscope` took off (Rails `unscope_values`): a merge applies them to the
+    /// query it merges into (D173).
+    pub unscoped: Vec<Clause>,
+}
+
+/// A clause of a query that [`Query::unscope`] can remove (D109).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Clause {
+    /// Every condition.
+    Where,
+    /// The ordering.
+    Order,
+    /// `LIMIT`.
+    Limit,
+    /// `OFFSET`.
+    Offset,
+    /// `SELECT DISTINCT`.
+    Distinct,
+    /// `FOR UPDATE` and its relatives.
+    Lock,
+    /// `HAVING` (of a grouped query).
+    Having,
 }
 
 /// Add an `annotate` note to `notes` unless it is there already.
@@ -548,6 +570,7 @@ impl SelectAst {
             ctes: Vec::new(),
             tableless: false,
             probe: false,
+            unscoped: Vec::new(),
             pending: None,
             reordering: false,
             invalid: None,
@@ -744,10 +767,107 @@ pub struct DeleteAst {
 
 pub use crate::error::{AssociationUse, MethodKind, UseContext};
 
+/// Rendered SQL text. Cloning is a reference-count bump, so a statement served by the shape
+/// cache (D142.S8) hands out its text without copying it. Reads as `&str`.
+#[derive(Clone, PartialEq, Eq, Hash, Default)]
+pub struct SqlText(std::sync::Arc<str>);
+
+impl SqlText {
+    /// The text.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    /// The shared text, for a driver that keeps it (no copy).
+    pub(crate) fn shared(&self) -> std::sync::Arc<str> {
+        std::sync::Arc::clone(&self.0)
+    }
+}
+
+impl std::ops::Deref for SqlText {
+    type Target = str;
+    fn deref(&self) -> &str {
+        &self.0
+    }
+}
+
+impl AsRef<str> for SqlText {
+    fn as_ref(&self) -> &str {
+        &self.0
+    }
+}
+
+impl std::fmt::Debug for SqlText {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Debug::fmt(&*self.0, f)
+    }
+}
+
+impl std::fmt::Display for SqlText {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl From<String> for SqlText {
+    fn from(s: String) -> Self {
+        Self(s.into())
+    }
+}
+
+impl From<&str> for SqlText {
+    fn from(s: &str) -> Self {
+        Self(s.into())
+    }
+}
+
+impl From<SqlText> for String {
+    fn from(s: SqlText) -> Self {
+        s.0.as_ref().to_owned()
+    }
+}
+
+impl PartialEq<str> for SqlText {
+    fn eq(&self, other: &str) -> bool {
+        &*self.0 == other
+    }
+}
+
+impl PartialEq<&str> for SqlText {
+    fn eq(&self, other: &&str) -> bool {
+        &*self.0 == *other
+    }
+}
+
+impl PartialEq<String> for SqlText {
+    fn eq(&self, other: &String) -> bool {
+        &*self.0 == other.as_str()
+    }
+}
+
+impl PartialEq<SqlText> for str {
+    fn eq(&self, other: &SqlText) -> bool {
+        self == &*other.0
+    }
+}
+
+impl PartialEq<SqlText> for &str {
+    fn eq(&self, other: &SqlText) -> bool {
+        *self == &*other.0
+    }
+}
+
+impl PartialEq<SqlText> for String {
+    fn eq(&self, other: &SqlText) -> bool {
+        self.as_str() == &*other.0
+    }
+}
+
 /// Rendered SQL and its binds.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Statement {
-    pub sql: String,
+    pub sql: SqlText,
     pub binds: Vec<Bind>,
     /// The deprecated associations this statement was built from.
     pub reports: Vec<AssociationUse>,

@@ -15,7 +15,7 @@ use crate::types::{Bind, Nullable, SqlType, Value};
 
 /// Render a select to SQL text without running it.
 fn sql_of(ast: &SelectAst, dialect: Dialect) -> Result<String> {
-    Ok(crate::render::select(ast, dialect)?.sql)
+    Ok(crate::render::select(ast, dialect)?.sql.into())
 }
 
 /// Render a select to SQL text and the values bound to its placeholders.
@@ -31,7 +31,7 @@ fn sql_with_binds(ast: &SelectAst, dialect: Dialect) -> Result<(String, Vec<Valu
                 .ok_or_else(|| Error::Configuration("a bound value cannot be encoded".to_owned())),
         })
         .collect::<Result<Vec<_>>>()?;
-    Ok((statement.sql, binds))
+    Ok((statement.sql.into(), binds))
 }
 
 /// Reverse every ordering term; `fallback` is the order used when there is none.
@@ -96,6 +96,14 @@ impl<M: Model, S, L> Query<M, S, L> {
         }
         Ok(crate::render::select_inline(&ast, dialect)?
             .replace(&star, &format!("\"{}\".*", M::TABLE)))
+    }
+
+    /// Renders the statement and reports `(bytes of SQL, binds)`; the bench counts the
+    /// allocations of exactly this call.
+    #[doc(hidden)]
+    pub fn render_counts(&self, dialect: Dialect) -> Result<(usize, usize)> {
+        let statement = crate::render::select(&self.ast, dialect)?;
+        Ok((statement.sql.len(), statement.binds.len()))
     }
 
     const fn locked(mut self, strength: LockStrength) -> Locked<M, S, L> {
@@ -345,6 +353,22 @@ impl<M: Model, S, L> Locked<M, S, L> {
     /// `NOWAIT`: fail at once instead of waiting for a held row.
     pub const fn nowait(self) -> Self {
         self.wait(LockWait::Nowait)
+    }
+
+    /// Merge another query into this locked one; the lock stays (Rails `lock.merge(..)`).
+    pub fn merge<S2, L2>(self, other: Query<M, S2, L2>) -> Locked<M, S, L::Out>
+    where
+        L: super::merge::LoadJoin<L2>,
+    {
+        Locked {
+            query: self.query.merge(other),
+        }
+    }
+
+    /// Whether the query carries a row lock (Rails `locked?`).
+    #[must_use]
+    pub const fn is_locked(&self) -> bool {
+        self.query.ast.lock.is_some()
     }
 
     /// The SQL this locked query sends.
