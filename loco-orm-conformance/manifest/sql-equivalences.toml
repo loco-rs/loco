@@ -3842,542 +3842,6 @@ test = "relations__test_find_all_using_where_twice_should_or_the_relation"
 key = "L891"
 dialect = "sqlite"
 reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_with_multiple_should_use_and"
-key = "L910"
-dialect = "sqlite"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_last"
-key = "L1012"
-dialect = "sqlite"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_using_where_twice_should_or_the_relation"
-key = "L891"
-dialect = "postgres"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_with_multiple_should_use_and"
-key = "L910"
-dialect = "postgres"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_last"
-key = "L1012"
-dialect = "postgres"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_using_where_twice_should_or_the_relation"
-key = "L891"
-dialect = "sqlite"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_with_multiple_should_use_and"
-key = "L910"
-dialect = "sqlite"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_last"
-key = "L1012"
-dialect = "sqlite"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_using_where_twice_should_or_the_relation"
-key = "L891"
-dialect = "postgres"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_with_multiple_should_use_and"
-key = "L910"
-dialect = "postgres"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_last"
-key = "L1012"
-dialect = "postgres"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_using_where_twice_should_or_the_relation"
-key = "L891"
-dialect = "sqlite"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_with_multiple_should_use_and"
-key = "L910"
-dialect = "sqlite"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_last"
-key = "L1012"
-dialect = "sqlite"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_using_where_twice_should_or_the_relation"
-key = "L891"
-dialect = "postgres"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_with_multiple_should_use_and"
-key = "L910"
-dialect = "postgres"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_last"
-key = "L1012"
-dialect = "postgres"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_using_where_twice_should_or_the_relation"
-key = "L891"
-dialect = "sqlite"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_with_multiple_should_use_and"
-key = "L910"
-dialect = "sqlite"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_last"
-key = "L1012"
-dialect = "sqlite"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_using_where_twice_should_or_the_relation"
-key = "L891"
-dialect = "postgres"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_with_multiple_should_use_and"
-key = "L910"
-dialect = "postgres"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_last"
-key = "L1012"
-dialect = "postgres"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_using_where_twice_should_or_the_relation"
-key = "L891"
-dialect = "sqlite"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_with_multiple_should_use_and"
-key = "L910"
-dialect = "sqlite"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_last"
-key = "L1012"
-dialect = "sqlite"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_using_where_twice_should_or_the_relation"
-key = "L891"
-dialect = "postgres"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_with_multiple_should_use_and"
-key = "L910"
-dialect = "postgres"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_last"
-key = "L1012"
-dialect = "postgres"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_using_where_twice_should_or_the_relation"
-key = "L891"
-dialect = "sqlite"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_with_multiple_should_use_and"
-key = "L910"
-dialect = "sqlite"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_last"
-key = "L1012"
-dialect = "sqlite"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_using_where_twice_should_or_the_relation"
-key = "L891"
-dialect = "postgres"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_with_multiple_should_use_and"
-key = "L910"
-dialect = "postgres"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_last"
-key = "L1012"
-dialect = "postgres"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_using_where_twice_should_or_the_relation"
-key = "L891"
-dialect = "sqlite"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_with_multiple_should_use_and"
-key = "L910"
-dialect = "sqlite"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_last"
-key = "L1012"
-dialect = "sqlite"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_using_where_twice_should_or_the_relation"
-key = "L891"
-dialect = "postgres"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_with_multiple_should_use_and"
-key = "L910"
-dialect = "postgres"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_last"
-key = "L1012"
-dialect = "postgres"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_using_where_twice_should_or_the_relation"
-key = "L891"
-dialect = "sqlite"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_with_multiple_should_use_and"
-key = "L910"
-dialect = "sqlite"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_last"
-key = "L1012"
-dialect = "sqlite"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_using_where_twice_should_or_the_relation"
-key = "L891"
-dialect = "postgres"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_with_multiple_should_use_and"
-key = "L910"
-dialect = "postgres"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_last"
-key = "L1012"
-dialect = "postgres"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_using_where_twice_should_or_the_relation"
-key = "L891"
-dialect = "sqlite"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_with_multiple_should_use_and"
-key = "L910"
-dialect = "sqlite"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_last"
-key = "L1012"
-dialect = "sqlite"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_using_where_twice_should_or_the_relation"
-key = "L891"
-dialect = "postgres"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_with_multiple_should_use_and"
-key = "L910"
-dialect = "postgres"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_last"
-key = "L1012"
-dialect = "postgres"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_using_where_twice_should_or_the_relation"
-key = "L891"
-dialect = "sqlite"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_with_multiple_should_use_and"
-key = "L910"
-dialect = "sqlite"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_last"
-key = "L1012"
-dialect = "sqlite"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_using_where_twice_should_or_the_relation"
-key = "L891"
-dialect = "postgres"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_with_multiple_should_use_and"
-key = "L910"
-dialect = "postgres"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_last"
-key = "L1012"
-dialect = "postgres"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_using_where_twice_should_or_the_relation"
-key = "L891"
-dialect = "sqlite"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_with_multiple_should_use_and"
-key = "L910"
-dialect = "sqlite"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_last"
-key = "L1012"
-dialect = "sqlite"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_using_where_twice_should_or_the_relation"
-key = "L891"
-dialect = "postgres"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_with_multiple_should_use_and"
-key = "L910"
-dialect = "postgres"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_last"
-key = "L1012"
-dialect = "postgres"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_using_where_twice_should_or_the_relation"
-key = "L891"
-dialect = "sqlite"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_using_where_twice_should_or_the_relation"
-key = "L891"
-dialect = "sqlite"
-reason = "star-vs-columns"
 rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "name" = ? AND "authors" . "name" = ? AND "authors" . "id" = ?'
 loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "name" = ? AND "authors" . "name" = ? AND "authors" . "id" = ?'
 
@@ -4458,24 +3922,8 @@ test = "relations__test_find_all_with_multiple_should_use_and"
 key = "L910"
 dialect = "sqlite"
 reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_with_multiple_should_use_and"
-key = "L910"
-dialect = "sqlite"
-reason = "star-vs-columns"
 rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "name" = ? AND "authors" . "name" = ? AND "authors" . "name" = ?'
 loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "name" = ? AND "authors" . "name" = ? AND "authors" . "name" = ?'
-
-[[equivalent]]
-test = "relations__test_last"
-key = "L1012"
-dialect = "sqlite"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
 
 [[equivalent]]
 test = "relations__test_last"
@@ -4490,14 +3938,6 @@ test = "relations__test_find_all_using_where_twice_should_or_the_relation"
 key = "L891"
 dialect = "postgres"
 reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_using_where_twice_should_or_the_relation"
-key = "L891"
-dialect = "postgres"
-reason = "star-vs-columns"
 rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "name" = ? AND "authors" . "name" = ? AND "authors" . "id" = ?'
 loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "name" = ? AND "authors" . "name" = ? AND "authors" . "id" = ?'
 
@@ -4578,24 +4018,8 @@ test = "relations__test_find_all_with_multiple_should_use_and"
 key = "L910"
 dialect = "postgres"
 reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-
-[[equivalent]]
-test = "relations__test_find_all_with_multiple_should_use_and"
-key = "L910"
-dialect = "postgres"
-reason = "star-vs-columns"
 rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "name" = ? AND "authors" . "name" = ? AND "authors" . "name" = ?'
 loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "name" = ? AND "authors" . "name" = ? AND "authors" . "name" = ?'
-
-[[equivalent]]
-test = "relations__test_last"
-key = "L1012"
-dialect = "postgres"
-reason = "star-vs-columns"
-rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
-loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" = ? LIMIT ?'
 
 [[equivalent]]
 test = "relations__test_last"
@@ -4965,3 +4389,265 @@ dialect = "postgres"
 reason = "star-vs-columns"
 rails = "SELECT \"mixed_case_monkeys\" . * FROM \"mixed_case_monkeys\" WHERE \"mixed_case_monkeys\" . \"monkeyID\" = ? LIMIT ?"
 loco = "SELECT \"mixed_case_monkeys\" . \"monkeyID\" , \"mixed_case_monkeys\" . \"fleaCount\" FROM \"mixed_case_monkeys\" WHERE \"mixed_case_monkeys\" . \"monkeyID\" = ? LIMIT ?"
+test = "finder__test_include_on_loaded_relation_with_composite_primary_key"
+key = "L557"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"cpk_books\" . * FROM \"cpk_books\" WHERE \"cpk_books\" . \"title\" = ?"
+loco = "SELECT \"cpk_books\" . \"author_id\" , \"cpk_books\" . \"id\" , \"cpk_books\" . \"title\" , \"cpk_books\" . \"revision\" , \"cpk_books\" . \"order_id\" , \"cpk_books\" . \"shop_id\" FROM \"cpk_books\" WHERE \"cpk_books\" . \"title\" = ?"
+
+[[equivalent]]
+test = "finder__test_include_on_loaded_relation_with_composite_primary_key"
+key = "L557"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"cpk_books\" . * FROM \"cpk_books\" WHERE \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? LIMIT ?"
+loco = "SELECT \"cpk_books\" . \"author_id\" , \"cpk_books\" . \"id\" , \"cpk_books\" . \"title\" , \"cpk_books\" . \"revision\" , \"cpk_books\" . \"order_id\" , \"cpk_books\" . \"shop_id\" FROM \"cpk_books\" WHERE \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "finder__test_include_on_loaded_relation_with_composite_primary_key"
+key = "L557"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"cpk_books\" . * FROM \"cpk_books\" WHERE \"cpk_books\" . \"title\" = ?"
+loco = "SELECT \"cpk_books\" . \"author_id\" , \"cpk_books\" . \"id\" , \"cpk_books\" . \"title\" , \"cpk_books\" . \"revision\" , \"cpk_books\" . \"order_id\" , \"cpk_books\" . \"shop_id\" FROM \"cpk_books\" WHERE \"cpk_books\" . \"title\" = ?"
+
+[[equivalent]]
+test = "finder__test_include_on_loaded_relation_with_composite_primary_key"
+key = "L557"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"cpk_books\" . * FROM \"cpk_books\" WHERE \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? LIMIT ?"
+loco = "SELECT \"cpk_books\" . \"author_id\" , \"cpk_books\" . \"id\" , \"cpk_books\" . \"title\" , \"cpk_books\" . \"revision\" , \"cpk_books\" . \"order_id\" , \"cpk_books\" . \"shop_id\" FROM \"cpk_books\" WHERE \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "finder__test_member_on_loaded_relation_with_composite_primary_key"
+key = "L628"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"cpk_books\" . * FROM \"cpk_books\" WHERE \"cpk_books\" . \"title\" = ?"
+loco = "SELECT \"cpk_books\" . \"author_id\" , \"cpk_books\" . \"id\" , \"cpk_books\" . \"title\" , \"cpk_books\" . \"revision\" , \"cpk_books\" . \"order_id\" , \"cpk_books\" . \"shop_id\" FROM \"cpk_books\" WHERE \"cpk_books\" . \"title\" = ?"
+
+[[equivalent]]
+test = "finder__test_member_on_loaded_relation_with_composite_primary_key"
+key = "L628"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"cpk_books\" . * FROM \"cpk_books\" WHERE \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? LIMIT ?"
+loco = "SELECT \"cpk_books\" . \"author_id\" , \"cpk_books\" . \"id\" , \"cpk_books\" . \"title\" , \"cpk_books\" . \"revision\" , \"cpk_books\" . \"order_id\" , \"cpk_books\" . \"shop_id\" FROM \"cpk_books\" WHERE \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "finder__test_member_on_loaded_relation_with_composite_primary_key"
+key = "L628"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"cpk_books\" . * FROM \"cpk_books\" WHERE \"cpk_books\" . \"title\" = ?"
+loco = "SELECT \"cpk_books\" . \"author_id\" , \"cpk_books\" . \"id\" , \"cpk_books\" . \"title\" , \"cpk_books\" . \"revision\" , \"cpk_books\" . \"order_id\" , \"cpk_books\" . \"shop_id\" FROM \"cpk_books\" WHERE \"cpk_books\" . \"title\" = ?"
+
+[[equivalent]]
+test = "finder__test_member_on_loaded_relation_with_composite_primary_key"
+key = "L628"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"cpk_books\" . * FROM \"cpk_books\" WHERE \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? LIMIT ?"
+loco = "SELECT \"cpk_books\" . \"author_id\" , \"cpk_books\" . \"id\" , \"cpk_books\" . \"title\" , \"cpk_books\" . \"revision\" , \"cpk_books\" . \"order_id\" , \"cpk_books\" . \"shop_id\" FROM \"cpk_books\" WHERE \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "persistence__test_destroy_with_multiple_composite_primary_keys"
+key = "L420"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"cpk_books\" . * FROM \"cpk_books\" WHERE \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? LIMIT ?"
+loco = "SELECT \"cpk_books\" . \"author_id\" , \"cpk_books\" . \"id\" , \"cpk_books\" . \"title\" , \"cpk_books\" . \"revision\" , \"cpk_books\" . \"order_id\" , \"cpk_books\" . \"shop_id\" FROM \"cpk_books\" WHERE \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "persistence__test_destroy_with_multiple_composite_primary_keys"
+key = "L420"
+dialect = "sqlite"
+reason = "star-vs-columns+redundant-parentheses"
+rails = "SELECT \"cpk_books\" . * FROM \"cpk_books\" WHERE ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? OR \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? )"
+loco = "SELECT \"cpk_books\" . \"author_id\" , \"cpk_books\" . \"id\" , \"cpk_books\" . \"title\" , \"cpk_books\" . \"revision\" , \"cpk_books\" . \"order_id\" , \"cpk_books\" . \"shop_id\" FROM \"cpk_books\" WHERE ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? ) OR ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? )"
+
+[[equivalent]]
+test = "persistence__test_delete_with_multiple_composite_primary_keys"
+key = "L453"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"cpk_books\" . * FROM \"cpk_books\" WHERE \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? LIMIT ?"
+loco = "SELECT \"cpk_books\" . \"author_id\" , \"cpk_books\" . \"id\" , \"cpk_books\" . \"title\" , \"cpk_books\" . \"revision\" , \"cpk_books\" . \"order_id\" , \"cpk_books\" . \"shop_id\" FROM \"cpk_books\" WHERE \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "persistence__test_delete_with_multiple_composite_primary_keys"
+key = "L453"
+dialect = "sqlite"
+reason = "redundant-parentheses"
+rails = "DELETE FROM \"cpk_books\" WHERE ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? OR \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? )"
+loco = "DELETE FROM \"cpk_books\" WHERE ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? ) OR ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? )"
+
+[[equivalent]]
+test = "persistence__test_destroy_with_single_composite_primary_key"
+key = "L408"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"cpk_books\" . * FROM \"cpk_books\" WHERE \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? LIMIT ?"
+loco = "SELECT \"cpk_books\" . \"author_id\" , \"cpk_books\" . \"id\" , \"cpk_books\" . \"title\" , \"cpk_books\" . \"revision\" , \"cpk_books\" . \"order_id\" , \"cpk_books\" . \"shop_id\" FROM \"cpk_books\" WHERE \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "persistence__test_delete_with_multiple_composite_primary_keys"
+key = "L453"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"cpk_books\" . * FROM \"cpk_books\" WHERE \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? LIMIT ?"
+loco = "SELECT \"cpk_books\" . \"author_id\" , \"cpk_books\" . \"id\" , \"cpk_books\" . \"title\" , \"cpk_books\" . \"revision\" , \"cpk_books\" . \"order_id\" , \"cpk_books\" . \"shop_id\" FROM \"cpk_books\" WHERE \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "persistence__test_delete_with_multiple_composite_primary_keys"
+key = "L453"
+dialect = "postgres"
+reason = "redundant-parentheses"
+rails = "DELETE FROM \"cpk_books\" WHERE ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? OR \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? )"
+loco = "DELETE FROM \"cpk_books\" WHERE ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? ) OR ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? )"
+
+[[equivalent]]
+test = "persistence__test_delete_with_single_composite_primary_key"
+key = "L442"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"cpk_books\" . * FROM \"cpk_books\" WHERE \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? LIMIT ?"
+loco = "SELECT \"cpk_books\" . \"author_id\" , \"cpk_books\" . \"id\" , \"cpk_books\" . \"title\" , \"cpk_books\" . \"revision\" , \"cpk_books\" . \"order_id\" , \"cpk_books\" . \"shop_id\" FROM \"cpk_books\" WHERE \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "persistence__test_destroy_with_multiple_composite_primary_keys"
+key = "L420"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"cpk_books\" . * FROM \"cpk_books\" WHERE \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? LIMIT ?"
+loco = "SELECT \"cpk_books\" . \"author_id\" , \"cpk_books\" . \"id\" , \"cpk_books\" . \"title\" , \"cpk_books\" . \"revision\" , \"cpk_books\" . \"order_id\" , \"cpk_books\" . \"shop_id\" FROM \"cpk_books\" WHERE \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "persistence__test_destroy_with_multiple_composite_primary_keys"
+key = "L420"
+dialect = "postgres"
+reason = "star-vs-columns+redundant-parentheses"
+rails = "SELECT \"cpk_books\" . * FROM \"cpk_books\" WHERE ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? OR \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? )"
+loco = "SELECT \"cpk_books\" . \"author_id\" , \"cpk_books\" . \"id\" , \"cpk_books\" . \"title\" , \"cpk_books\" . \"revision\" , \"cpk_books\" . \"order_id\" , \"cpk_books\" . \"shop_id\" FROM \"cpk_books\" WHERE ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? ) OR ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? )"
+
+[[equivalent]]
+test = "persistence__test_destroy_with_single_composite_primary_key"
+key = "L408"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"cpk_books\" . * FROM \"cpk_books\" WHERE \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? LIMIT ?"
+loco = "SELECT \"cpk_books\" . \"author_id\" , \"cpk_books\" . \"id\" , \"cpk_books\" . \"title\" , \"cpk_books\" . \"revision\" , \"cpk_books\" . \"order_id\" , \"cpk_books\" . \"shop_id\" FROM \"cpk_books\" WHERE \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "relation__where__test_where_with_tuple_syntax_on_composite_models"
+key = "L116"
+dialect = "sqlite"
+reason = "star-vs-columns+redundant-parentheses+bind-vs-literal"
+rails = "SELECT \"cpk_books\" . * FROM \"cpk_books\" WHERE ( \"cpk_books\" . \"author_id\" = 1 AND \"cpk_books\" . \"id\" = 4 OR \"cpk_books\" . \"author_id\" = 3 AND \"cpk_books\" . \"id\" = 2 )"
+loco = "SELECT \"cpk_books\" . \"author_id\" , \"cpk_books\" . \"id\" , \"cpk_books\" . \"title\" , \"cpk_books\" . \"revision\" , \"cpk_books\" . \"order_id\" , \"cpk_books\" . \"shop_id\" FROM \"cpk_books\" WHERE ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? ) OR ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? )"
+
+[[equivalent]]
+test = "relation__where__test_where_with_tuple_syntax_on_composite_models"
+key = "L116"
+dialect = "postgres"
+reason = "star-vs-columns+redundant-parentheses+bind-vs-literal"
+rails = "SELECT \"cpk_books\" . * FROM \"cpk_books\" WHERE ( \"cpk_books\" . \"author_id\" = 1 AND \"cpk_books\" . \"id\" = 4 OR \"cpk_books\" . \"author_id\" = 3 AND \"cpk_books\" . \"id\" = 2 )"
+loco = "SELECT \"cpk_books\" . \"author_id\" , \"cpk_books\" . \"id\" , \"cpk_books\" . \"title\" , \"cpk_books\" . \"revision\" , \"cpk_books\" . \"order_id\" , \"cpk_books\" . \"shop_id\" FROM \"cpk_books\" WHERE ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? ) OR ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? )"
+
+[[equivalent]]
+test = "relation__where__test_where_with_tuple_syntax_and_regular_syntax_combined"
+key = "L138"
+dialect = "sqlite"
+reason = "star-vs-columns+redundant-parentheses"
+rails = "SELECT \"cpk_books\" . * FROM \"cpk_books\" WHERE \"cpk_books\" . \"title\" = ? AND ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? OR \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? )"
+loco = "SELECT \"cpk_books\" . \"author_id\" , \"cpk_books\" . \"id\" , \"cpk_books\" . \"title\" , \"cpk_books\" . \"revision\" , \"cpk_books\" . \"order_id\" , \"cpk_books\" . \"shop_id\" FROM \"cpk_books\" WHERE \"cpk_books\" . \"title\" = ? AND ( ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? ) OR ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? ) )"
+
+[[equivalent]]
+test = "relation__where__test_where_with_tuple_syntax_and_regular_syntax_combined"
+key = "L138"
+dialect = "postgres"
+reason = "star-vs-columns+redundant-parentheses"
+rails = "SELECT \"cpk_books\" . * FROM \"cpk_books\" WHERE \"cpk_books\" . \"title\" = ? AND ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? OR \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? )"
+loco = "SELECT \"cpk_books\" . \"author_id\" , \"cpk_books\" . \"id\" , \"cpk_books\" . \"title\" , \"cpk_books\" . \"revision\" , \"cpk_books\" . \"order_id\" , \"cpk_books\" . \"shop_id\" FROM \"cpk_books\" WHERE \"cpk_books\" . \"title\" = ? AND ( ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? ) OR ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? ) )"
+
+[[equivalent]]
+test = "finder__test_include_on_unloaded_relation_with_composite_primary_key"
+key = "L547"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"cpk_books\" . * FROM \"cpk_books\" WHERE \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? LIMIT ?"
+loco = "SELECT \"cpk_books\" . \"author_id\" , \"cpk_books\" . \"id\" , \"cpk_books\" . \"title\" , \"cpk_books\" . \"revision\" , \"cpk_books\" . \"order_id\" , \"cpk_books\" . \"shop_id\" FROM \"cpk_books\" WHERE \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "finder__test_include_on_unloaded_relation_with_composite_primary_key"
+key = "L547"
+dialect = "sqlite"
+reason = "redundant-parentheses"
+rails = "SELECT 1 AS \"one\" FROM \"cpk_books\" WHERE \"cpk_books\" . \"title\" = ? AND \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? LIMIT ?"
+loco = "SELECT 1 AS \"one\" FROM \"cpk_books\" WHERE \"cpk_books\" . \"title\" = ? AND ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? ) LIMIT ?"
+
+[[equivalent]]
+test = "finder__test_member_on_unloaded_relation_with_composite_primary_key"
+key = "L618"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"cpk_books\" . * FROM \"cpk_books\" WHERE \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? LIMIT ?"
+loco = "SELECT \"cpk_books\" . \"author_id\" , \"cpk_books\" . \"id\" , \"cpk_books\" . \"title\" , \"cpk_books\" . \"revision\" , \"cpk_books\" . \"order_id\" , \"cpk_books\" . \"shop_id\" FROM \"cpk_books\" WHERE \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "finder__test_member_on_unloaded_relation_with_composite_primary_key"
+key = "L618"
+dialect = "sqlite"
+reason = "redundant-parentheses"
+rails = "SELECT 1 AS \"one\" FROM \"cpk_books\" WHERE \"cpk_books\" . \"title\" = ? AND \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? LIMIT ?"
+loco = "SELECT 1 AS \"one\" FROM \"cpk_books\" WHERE \"cpk_books\" . \"title\" = ? AND ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? ) LIMIT ?"
+
+[[equivalent]]
+test = "finder__test_include_on_unloaded_relation_with_composite_primary_key"
+key = "L547"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"cpk_books\" . * FROM \"cpk_books\" WHERE \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? LIMIT ?"
+loco = "SELECT \"cpk_books\" . \"author_id\" , \"cpk_books\" . \"id\" , \"cpk_books\" . \"title\" , \"cpk_books\" . \"revision\" , \"cpk_books\" . \"order_id\" , \"cpk_books\" . \"shop_id\" FROM \"cpk_books\" WHERE \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "finder__test_include_on_unloaded_relation_with_composite_primary_key"
+key = "L547"
+dialect = "postgres"
+reason = "redundant-parentheses"
+rails = "SELECT 1 AS \"one\" FROM \"cpk_books\" WHERE \"cpk_books\" . \"title\" = ? AND \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? LIMIT ?"
+loco = "SELECT 1 AS \"one\" FROM \"cpk_books\" WHERE \"cpk_books\" . \"title\" = ? AND ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? ) LIMIT ?"
+
+[[equivalent]]
+test = "finder__test_member_on_unloaded_relation_with_composite_primary_key"
+key = "L618"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"cpk_books\" . * FROM \"cpk_books\" WHERE \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? LIMIT ?"
+loco = "SELECT \"cpk_books\" . \"author_id\" , \"cpk_books\" . \"id\" , \"cpk_books\" . \"title\" , \"cpk_books\" . \"revision\" , \"cpk_books\" . \"order_id\" , \"cpk_books\" . \"shop_id\" FROM \"cpk_books\" WHERE \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "finder__test_member_on_unloaded_relation_with_composite_primary_key"
+key = "L618"
+dialect = "postgres"
+reason = "redundant-parentheses"
+rails = "SELECT 1 AS \"one\" FROM \"cpk_books\" WHERE \"cpk_books\" . \"title\" = ? AND \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? LIMIT ?"
+loco = "SELECT 1 AS \"one\" FROM \"cpk_books\" WHERE \"cpk_books\" . \"title\" = ? AND ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? ) LIMIT ?"
+
+[[equivalent]]
+test = "relation__where__test_where_with_tuple_syntax_and_regular_syntax_combined"
+key = "L139"
+dialect = "sqlite"
+reason = "star-vs-columns+redundant-parentheses"
+rails = "SELECT \"cpk_books\" . * FROM \"cpk_books\" WHERE \"cpk_books\" . \"title\" = ? AND \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ?"
+loco = "SELECT \"cpk_books\" . \"author_id\" , \"cpk_books\" . \"id\" , \"cpk_books\" . \"title\" , \"cpk_books\" . \"revision\" , \"cpk_books\" . \"order_id\" , \"cpk_books\" . \"shop_id\" FROM \"cpk_books\" WHERE \"cpk_books\" . \"title\" = ? AND ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? )"
+
+[[equivalent]]
+test = "relation__where__test_where_with_tuple_syntax_and_regular_syntax_combined"
+key = "L139"
+dialect = "postgres"
+reason = "star-vs-columns+redundant-parentheses"
+rails = "SELECT \"cpk_books\" . * FROM \"cpk_books\" WHERE \"cpk_books\" . \"title\" = ? AND \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ?"
+loco = "SELECT \"cpk_books\" . \"author_id\" , \"cpk_books\" . \"id\" , \"cpk_books\" . \"title\" , \"cpk_books\" . \"revision\" , \"cpk_books\" . \"order_id\" , \"cpk_books\" . \"shop_id\" FROM \"cpk_books\" WHERE \"cpk_books\" . \"title\" = ? AND ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? )"

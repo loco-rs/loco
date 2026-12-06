@@ -3572,6 +3572,7 @@ let there = Customer::query().offset(1).order_by(Customer::name.asc()).contains(
 A string primary key is `#[key]` on the field (`Subscriber::query().contains("foo".to_owned(), db)`). A
 composite key is not declared yet (`#[model]` takes one key). A value outside `i64` cannot be bound,
 so Rails' behaviour for it is guaranteed by the type.
+
 ## 84. `relations_test` remainder (R5, D181)
 
 Rails' `size`, `empty?` and `many?` also work on a relation that carries a `select(..)`; a typed
@@ -3662,3 +3663,95 @@ a relation scope on an aliased link is refused, and a subquery (`exists`, `any`,
 ends in its own source table is refused: the outer row and the target would share a name.
 
 `tests/pk_features.rs` runs this page on SQLite and Postgres (`guide_repeated_table_page`).
+
+## 87. Preloading rows you already hold (A6, D185)
+
+`Query::preload(rows, db)` is Rails' `Preloader.new(records: rows, associations: ..).call`: the
+relations named with `with(..)` are loaded for rows already in hand. The query's own conditions
+are not run (only its loads are), one statement per relation reads the targets, and the rows come
+back wrapped with them, in the order given. A filter on the include is the preload's scope.
+
+```rust,ignore
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db, authors: Vec<Author>) -> Result<()> {
+let loaded = Author::query()
+    .with(Author::books.filter(Book::title.eq("Dune")))   // `scope: Book.where(title: "Dune")`
+    .preload(authors, db)
+    .await?;
+# let _ = loaded;
+# Ok(()) }
+```
+
+A through relation preloads as one joined statement (Rails reads one statement per hop and shares
+a hop between preloads of the same scope), so a statement count over several through relations
+differs from Rails' (GAPS `preload-grouped-statements`).
+
+## 88. Bulk writes through a relation, `record_timestamps`, and shared parents (I3, D186)
+
+`author.books.insert_all!(rows)` is `insert_many` on the has_many proxy: every row carries the owner's
+key, and it wins over a key a row names. `Book.create_with(format: "X").insert_all!(rows)` is
+`insert_many` on the query: the rows start with the query's scope, and a value a row sets wins. Both
+have an `upsert_many` twin. A has-many-through proxy has neither method, where Rails raises
+`ArgumentError`.
+
+```rust,ignore
+author.assoc(Author::books).insert_many([Book::new().name("My little book")]).run(db).await?;
+Book::query().create_with(Book::new().format("X")).insert_many([Book::new().name("A")]).run(db).await?;
+```
+
+`Model.record_timestamps = false` is `#[model(record_timestamps = false)]` (a create, a bulk write or an
+update leaves `created_at` / `updated_at` alone); `record_timestamps: true | false` on one bulk write is
+`.record_timestamps(bool)` on `insert_many`, `upsert` and `upsert_many`, and it decides whether an
+`upsert`'s conflict moves `updated_at`:
+
+```rust,ignore
+Ship::upsert(row).record_timestamps(false).on_conflict(Ship::id).update_all_columns().run(db).await?;
+```
+
+`on_duplicate: Arel.sql("status = MAX(books.status, 1)")` is a typed `set` with `greatest` (SQLite's
+scalar `MAX`, PostgreSQL's `GREATEST`) or `least`:
+
+```rust,ignore
+Book::upsert_many(rows).on_conflict(Book::id).set(Book::status, greatest(Book::status, 1)).run(db).await?;
+```
+
+One new record assigned to two relations (`order.billing = order.shipping = Customer.new`) is
+`belongs_to_both`, saved once; a polymorphic parent is `belongs_to_morph(field, parent)`, saved first
+with the field's kind and key written:
+
+```rust,ignore
+Graph::create(Order::new()).belongs_to_both(Order::billing, Order::shipping, Customer::new()).save(db).await?;
+Graph::create(Chef::new()).belongs_to_morph(Chef::employable, DrinkDesigner::new()).save(db).await?;
+```
+
+`tests/i3_features.rs` runs this page on SQLite and Postgres (`guide_88`, `record_timestamps`,
+`greatest_and_least`, `graph_parents`).
+
+## 89. Composite primary keys (CK, D187)
+
+A table keyed by two to four columns (`PRIMARY KEY (author_id, id)`) is a model that names them in
+the struct's field order. The key of such a model is the tuple of its field types, and every
+method that takes a key takes the plain tuple:
+
+```rust,ignore
+#[model(table = "books", key = (author_id, id))]
+pub struct Book {
+    pub author_id: i64,
+    pub id: i64,
+    pub title: String,
+}
+
+let book = Book::new().author_id(1).id(2).title("Beta").create(db).await?; // components are required columns
+let found = Book::find((1, 2), db).await?;                     // WHERE author_id = 1 AND id = 2
+let some = Book::find_many([(1, 2), (2, 1)], db).await?;       // WHERE (author_id = 1 AND id = 2) OR (author_id = 2 AND id = 1)
+let has = Book::query().contains((1, 2), db).await?;           // Rails `include?` / `member?`
+let keys = Book::query().ids(db).await?;                       // Vec<CompositeKey<(i64, i64)>>
+let renamed = found.change().title("Beta 2").update(db).await?; // WHERE author_id = 1 AND id = 2
+renamed.reload(db).await?;
+renamed.delete(db).await?;
+```
+
+`first`, `last` and `find_each` order by every key column. A relation over a composite key
+(`has_many`, `has_one`, `belongs_to`), `reset_pk_sequence` and Rails' `query_constraints`
+declaration are not built: they are compile errors, not silent single-column queries.
+`tests/d187_features.rs` runs this page on SQLite and Postgres (`guide_composite_keys`).

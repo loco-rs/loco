@@ -1,21 +1,14 @@
 //! `primary_keys_test.rb`, unit PK (D190): key reads, custom and string keys, quoted key
-//! columns, auto-incremented keys. Rows over composite keys are gapped
-//! (`persistence-composite-key`); `Model.primary_key` is `schema().primary_key(table)`.
+//! columns, auto-incremented keys, composite-key reads; `Model.primary_key` is `schema().primary_key(table)`.
 use loco_orm_conformance::ar::pk::{AutoIncrement, PkSubscriber, Widget};
 use loco_orm_conformance::fixtures::{mixed_case_monkeys, subscribers, topics};
 use loco_orm_conformance::mig::Mig;
-use loco_orm_conformance::models::{Keyboard, MixedCaseMonkey, Topic};
+use loco_orm_conformance::models::{CpkBook, Keyboard, MixedCaseMonkey, Topic};
 use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :topics, :subscribers, :movies, :mixed_case_monkeys`.
 const FIXTURES: &[&str] = &["topics", "subscribers", "movies", "mixed_case_monkeys"];
-
-/// A row Rails runs over a composite key: no composite `#[key]` yet.
-fn composite_gap() -> bool {
-    known_gap(Dialect::Sqlite, "persistence-composite-key")
-        || known_gap(Dialect::Postgres, "persistence-composite-key")
-}
 
 #[tokio::test]
 async fn primary_keys__test_read_attribute_id() {
@@ -28,18 +21,23 @@ async fn primary_keys__test_read_attribute_id() {
 
 #[tokio::test]
 async fn primary_keys__test_read_attribute_with_composite_primary_key() {
-    if composite_gap() {
-        return;
-    }
-    unreachable!("known gap: persistence-composite-key");
+    let cx = Cx::new(&["cpk_books"]).await;
+    let tx = cx.tx().await;
+    // `Cpk::Book.new(id: [1, 2]).read_attribute(:id)` is the `id` part of the key; the
+    // deprecation assertion (L57) has no counterpart. The row is stored to read it back.
+    let book = CpkBook::new().author_id(1).id(2).create(&tx).await.unwrap();
+    let stored = book.reload(&tx).await.unwrap();
+    check("L61", &stored.id);
 }
 
 #[tokio::test]
 async fn primary_keys__test_assigning_a_composite_primary_key() {
-    if composite_gap() {
-        return;
-    }
-    unreachable!("known gap: persistence-composite-key");
+    let cx = Cx::new(&["cpk_books"]).await;
+    let tx = cx.tx().await;
+    // `book.id = [1, 2]; book.save!`
+    let book = CpkBook::new().author_id(1).id(2).create(&tx).await.unwrap();
+    let stored = book.reload(&tx).await.unwrap();
+    check("L421", &vec![stored.author_id, stored.id]);
 }
 
 #[tokio::test]

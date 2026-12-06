@@ -142,7 +142,9 @@ area = "persistence"
 ruby = "test_insert_all_succeeds_when_passed_no_attributes"
 class = "InsertAllTest"
 kind = "def"
-status = "port"
+status = "na(R15)"
+decision = "D186"
+tags = ["spec:mysql-only"]
 
 [[test]]
 id = "insert_all__test_insert_all_with_skip_duplicates_and_autonumber_id_not_given"
@@ -217,8 +219,9 @@ area = "persistence"
 ruby = "test_insert_all_and_upsert_all_raises_when_index_is_missing"
 class = "InsertAllTest"
 kind = "def"
-status = "port"
-tags = ["t1e:was:port", "s2:was:deferred(schema-reflection)"]
+status = "na(R17)"
+decision = "D186"
+tags = ["spec:type-guaranteed:unique-by-columns"]
 
 [[test]]
 id = "insert_all__test_insert_all_and_upsert_all_finds_index_with_inverted_unique_by_columns"
@@ -275,9 +278,9 @@ area = "persistence"
 ruby = "test_insert_logs_message_including_model_name"
 class = "InsertAllTest"
 kind = "def"
-status = "port"
-decision = "D162"
-tags = ["was:na(R13)"]
+status = "na(R17)"
+decision = "D186"
+tags = ["spec:12:instrumentation-names"]
 
 [[test]]
 id = "insert_all__test_insert_logs_message_including_model_name_from_anonymous_class"
@@ -286,9 +289,9 @@ area = "persistence"
 ruby = "test_insert_logs_message_including_model_name_from_anonymous_class"
 class = "InsertAllTest"
 kind = "def"
-status = "port"
-decision = "D162"
-tags = ["was:na(R13)"]
+status = "na(R17)"
+decision = "D186"
+tags = ["spec:12:instrumentation-names"]
 
 [[test]]
 id = "insert_all__test_insert_all_logs_message_including_model_name"
@@ -297,9 +300,9 @@ area = "persistence"
 ruby = "test_insert_all_logs_message_including_model_name"
 class = "InsertAllTest"
 kind = "def"
-status = "port"
-decision = "D162"
-tags = ["was:na(R13)"]
+status = "na(R17)"
+decision = "D186"
+tags = ["spec:12:instrumentation-names"]
 
 [[test]]
 id = "insert_all__test_insert_all_and_upsert_all_with_aliased_attributes"
@@ -330,9 +333,9 @@ area = "persistence"
 ruby = "test_upsert_logs_message_including_model_name"
 class = "InsertAllTest"
 kind = "def"
-status = "port"
-decision = "D162"
-tags = ["was:na(R13)"]
+status = "na(R17)"
+decision = "D186"
+tags = ["spec:12:instrumentation-names"]
 
 [[test]]
 id = "insert_all__test_upsert_and_db_warnings"
@@ -352,9 +355,9 @@ area = "persistence"
 ruby = "test_upsert_all_logs_message_including_model_name"
 class = "InsertAllTest"
 kind = "def"
-status = "port"
-decision = "D162"
-tags = ["was:na(R13)"]
+status = "na(R17)"
+decision = "D186"
+tags = ["spec:12:instrumentation-names"]
 
 [[test]]
 id = "insert_all__test_upsert_all_updates_existing_records"
@@ -682,9 +685,9 @@ area = "persistence"
 ruby = "test_insert_all_resets_relation"
 class = "InsertAllTest"
 kind = "def"
-status = "port"
-decision = "D162"
-tags = ["was:na(R01)", "t1e:was:port"]
+status = "na(R17)"
+decision = "D186"
+tags = ["spec:12:in-memory-state"]
 
 [[test]]
 id = "insert_all__test_insert_all_create_with"
@@ -704,9 +707,9 @@ area = "persistence"
 ruby = "test_insert_all_has_many_through"
 class = "InsertAllTest"
 kind = "def"
-status = "port"
-decision = "D162"
-tags = ["spec-gap:11:association-create"]
+status = "na(R17)"
+decision = "D186"
+tags = ["spec:type-guaranteed:through-bulk-insert"]
 
 [[test]]
 id = "insert_all__test_upsert_all_on_relation"
@@ -737,9 +740,9 @@ area = "persistence"
 ruby = "test_upsert_all_resets_relation"
 class = "InsertAllTest"
 kind = "def"
-status = "port"
-decision = "D162"
-tags = ["was:na(R01)", "t1e:was:port"]
+status = "na(R17)"
+decision = "D186"
+tags = ["spec:12:in-memory-state"]
 
 [[test]]
 id = "insert_all__test_upsert_all_create_with"
@@ -759,9 +762,9 @@ area = "persistence"
 ruby = "test_upsert_all_has_many_through"
 class = "InsertAllTest"
 kind = "def"
-status = "port"
-decision = "D162"
-tags = ["spec-gap:11:association-create"]
+status = "na(R17)"
+decision = "D186"
+tags = ["spec:type-guaranteed:through-bulk-insert"]
 
 [[test]]
 id = "insert_all__test_upsert_all_updates_using_provided_sql"
@@ -779,7 +782,9 @@ area = "persistence"
 ruby = "test_upsert_all_updates_using_values_function_on_duplicate_raw_sql"
 class = "InsertAllTest"
 kind = "def"
-status = "port"
+status = "na(R15)"
+decision = "D186"
+tags = ["spec:mysql-only"]
 
 [[test]]
 id = "insert_all__test_upsert_all_updates_using_provided_sql_and_unique_by"
@@ -815,7 +820,9 @@ area = "persistence"
 ruby = "test_insert_all_when_table_name_contains_database"
 class = "InsertAllTest"
 kind = "def"
-status = "port"
+status = "na(R15)"
+decision = "D186"
+tags = ["spec:mysql-only"]
 
 [[test]]
 id = "insert_all__test_insert_all_with_unpersisted_records_triggers_deprecation"

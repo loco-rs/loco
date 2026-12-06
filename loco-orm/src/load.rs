@@ -1473,11 +1473,7 @@ pub async fn load_by_keys<M: Keyed, E: Executor>(
     }
     for chunk in unique.chunks(BIND_CHUNK) {
         let mut ast = Query::<M>::new().into_ast();
-        ast.and_filter(Node::In {
-            expr: Box::new(Node::column(M::TABLE, M::KEY_COLUMN)),
-            list: chunk.iter().map(|k| Node::Bind(k.to_bind())).collect(),
-            negated: false,
-        });
+        ast.and_filter(crate::model::keys_filter::<M>(chunk.iter()));
         for row in fetch_models::<M, E>(ast, db).await? {
             out.insert(row.key(), row);
         }

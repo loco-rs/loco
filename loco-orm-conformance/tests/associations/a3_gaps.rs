@@ -52,22 +52,6 @@ async fn autosave_association__test_autosave_new_record_with_after_create_callba
 }
 
 #[tokio::test]
-async fn autosave_association__test_callbacks_on_child_when_parent_autosaves_polymorphic_child_with_inverse_of() {
-    if gap("polymorphic-inverse-callbacks") {
-        return;
-    }
-    unreachable!("known gap: polymorphic-inverse-callbacks");
-}
-
-#[tokio::test]
-async fn autosave_association__test_callbacks_on_child_when_polymorphic_child_with_inverse_of_autosaves_parent() {
-    if gap("polymorphic-inverse-callbacks") {
-        return;
-    }
-    unreachable!("known gap: polymorphic-inverse-callbacks");
-}
-
-#[tokio::test]
 async fn associations__has_one_associations__test_association_attributes_are_available_to_after_initialize() {
     if gap("after-initialize-association-attrs") {
         return;

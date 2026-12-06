@@ -117,6 +117,11 @@ fn prepare(statement: Statement) -> Result<Query> {
             Bind::Json(v) => query.bind(v.to_string()),
             Bind::Array(..) => return Err(NO_ARRAYS),
             Bind::Unencodable(message) => return Err(Error::Configuration(message)),
+            Bind::Row(_) => {
+                return Err(Error::Configuration(
+                    "a row value reached the driver unflattened".to_owned(),
+                ))
+            }
         };
     }
     Ok(query)
