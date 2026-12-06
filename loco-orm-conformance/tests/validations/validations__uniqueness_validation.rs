@@ -94,7 +94,10 @@ async fn validations__uniqueness_validation__test_validates_uniqueness_with_vali
 async fn validations__uniqueness_validation__test_validate_uniqueness_when_integer_out_of_range() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let entry = BigIntTest::new().engines_count(2_147_483_648).create(&tx).await;
+    let entry = BigIntTest::new()
+        .engines_count(2_147_483_648)
+        .create(&tx)
+        .await;
     check("L150", &msgs(&entry, BigIntTest::engines_count));
 }
 
@@ -116,16 +119,25 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_scope
     let tx = cx.tx().await;
     let t = Topic::new().title("I'm unique!").create(&tx).await.unwrap();
     let reply = |title: &str, content: &str, parent: i32| {
-        UniqReply::new().title(title).content(content).parent_id(parent)
+        UniqReply::new()
+            .title(title)
+            .content(content)
+            .parent_id(parent)
     };
     let r1 = reply("r1", "hello world", topic_id(&t)).create(&tx).await;
     check("L171", &r1.is_ok());
     let r2 = reply("r2", "hello world", topic_id(&t)).create(&tx).await;
     check("L174", &r2.is_ok());
-    let r2 = reply("r2", "something else", topic_id(&t)).create(&tx).await;
+    let r2 = reply("r2", "something else", topic_id(&t))
+        .create(&tx)
+        .await;
     check("L177", &r2.is_ok());
 
-    let t2 = Topic::new().title("I'm unique too!").create(&tx).await.unwrap();
+    let t2 = Topic::new()
+        .title("I'm unique too!")
+        .create(&tx)
+        .await
+        .unwrap();
     let r3 = reply("r3", "hello world", topic_id(&t2)).create(&tx).await;
     check("L181", &r3.is_ok());
 }
@@ -159,7 +171,11 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_polym
     let tx = cx.tx().await;
     // `scope: :writer` on a polymorphic belongs_to is `writer_id` and `writer_type`.
     let author = EssayAuthor::new().name("Sergey").create(&tx).await.unwrap();
-    let person = loco_orm_conformance::ar::Person::new().first_name("Sergey").create(&tx).await.unwrap();
+    let person = loco_orm_conformance::ar::Person::new()
+        .first_name("Sergey")
+        .create(&tx)
+        .await
+        .unwrap();
     let e1 = UniqEssay::new()
         .name("Essay")
         .writer_id(author.id.get().to_string())
@@ -217,10 +233,14 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_scope
     let alt = "jeremy_alt_email@rubyonrails.com";
     let r1 = reply(mail, "jeremy", "Silly reply").create(&tx).await;
     check("L278", &r1.is_ok());
-    let r2 = reply(mail, "jeremy", "Silly reply again...").create(&tx).await;
+    let r2 = reply(mail, "jeremy", "Silly reply again...")
+        .create(&tx)
+        .await;
     check("L281", &r2.is_ok());
     // `r2.author_email_address = alt` then save.
-    let r2 = reply(alt, "jeremy", "Silly reply again...").create(&tx).await;
+    let r2 = reply(alt, "jeremy", "Silly reply again...")
+        .create(&tx)
+        .await;
     check("L284", &r2.is_ok());
     let r3 = reply(alt, "jeremy", "It's cubic").create(&tx).await;
     check("L287", &r3.is_ok());
@@ -237,7 +257,11 @@ async fn validations__uniqueness_validation__test_validate_case_sensitive_unique
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `%` and `_` are plain characters in an equality, not wildcards.
-    for (key, title) in [("L341", "I'm unique!"), ("L344", "I'm %"), ("L347", "I'm uniqu_!")] {
+    for (key, title) in [
+        ("L341", "I'm unique!"),
+        ("L344", "I'm %"),
+        ("L347", "I'm uniqu_!"),
+    ] {
         let saved = UniqTopic::new().title(title).create(&tx).await;
         check(key, &saved.is_ok());
     }
@@ -263,7 +287,10 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_by_default
             .await
             .is_ok(),
     );
-    let saved = UniqEmailTopic::new().author_email_address(david).create(&tx).await;
+    let saved = UniqEmailTopic::new()
+        .author_email_address(david)
+        .create(&tx)
+        .await;
     check("L372", &saved.is_ok());
     // The default collation is case-sensitive here: `David@..` is another value.
     check(
@@ -287,9 +314,17 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_by_default
 async fn validations__uniqueness_validation__test_validate_case_sensitive_uniqueness() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let t = UniqTopicNullOk::new().title("I'm unique!").create(&tx).await;
+    let t = UniqTopicNullOk::new()
+        .title("I'm unique!")
+        .create(&tx)
+        .await;
     check("L392", &t.is_ok());
-    let again = t.unwrap().change().content("Remaining unique").update(&tx).await;
+    let again = t
+        .unwrap()
+        .change()
+        .content("Remaining unique")
+        .update(&tx)
+        .await;
     check("L395", &again.is_ok());
 
     for (valid_key, save_key, title_key, parent_key, ne_key, title) in [
@@ -373,7 +408,11 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_on_existin
     let event = UniqEvent::new().create(&tx).await.unwrap();
     let key = *event.id.get() as i32;
     let sti = "TopicWithUniqEvent";
-    let first = UniqEventTopic::new().parent_id(key).type_(sti).create(&tx).await;
+    let first = UniqEventTopic::new()
+        .parent_id(key)
+        .type_(sti)
+        .create(&tx)
+        .await;
     check("L551", &first.is_ok());
     let dup = UniqEventTopic::new()
         .parent_id(key)
@@ -401,12 +440,20 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_after
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // The `after_create` saves again, naming the author after the title.
-    let topic = UniqAfterCreateTopic::new().title("Title1").create(&tx).await;
-    let named = topic
-        .as_ref()
-        .is_ok_and(|t| t.author_name.as_deref().is_some_and(|a| a.starts_with("Title1")));
+    let topic = UniqAfterCreateTopic::new()
+        .title("Title1")
+        .create(&tx)
+        .await;
+    let named = topic.as_ref().is_ok_and(|t| {
+        t.author_name
+            .as_deref()
+            .is_some_and(|a| a.starts_with("Title1"))
+    });
     check("L618", &named);
-    let topic2 = UniqAfterCreateTopic::new().title("Title1").validate_with(&tx).await;
+    let topic2 = UniqAfterCreateTopic::new()
+        .title("Title1")
+        .validate_with(&tx)
+        .await;
     check("L621", &topic2.is_err());
     check("L622", &msgs(&topic2, UniqAfterCreateTopic::title));
 }
@@ -449,7 +496,8 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_regular_id
 async fn validations__uniqueness_validation__test_new_record() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (valid, sql) = capture(async { UniqTopic::new().title("abc").validate_with(&tx).await }).await;
+    let (valid, sql) =
+        capture(async { UniqTopic::new().title("abc").validate_with(&tx).await }).await;
     drop(valid);
     check("L667", &sql.statements.len());
 }
@@ -462,10 +510,8 @@ async fn validations__uniqueness_validation__test_changing_non_unique_attribute_
     let t = UniqTopic::new().create(&tx).await.unwrap();
     check("L699", &t.title);
     // The unchanged `NULL` title is checked again on an update (it is no unique key).
-    let (valid, sql) = capture(async {
-        t.change().author_name("John").validate_with(&tx).await
-    })
-    .await;
+    let (valid, sql) =
+        capture(async { t.change().author_name("John").validate_with(&tx).await }).await;
     check("L701", &sql.statements.len());
 }
 
@@ -474,7 +520,12 @@ async fn validations__uniqueness_validation__test_uniqueness_on_custom_relation_
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `validates_uniqueness_of :keyboard` is the key of the keyboard it names (`name`).
-    LessonKeyboard::new().key_number(1).name("Keyboard #1").create(&tx).await.unwrap();
+    LessonKeyboard::new()
+        .key_number(1)
+        .name("Keyboard #1")
+        .create(&tx)
+        .await
+        .unwrap();
     LessonWithUniqKeyboard::new()
         .name("Keyboard #1")
         .create(&tx)
@@ -501,15 +552,17 @@ async fn validations__uniqueness_validation__test_index_of_sublist_of_columns() 
         .await
         .unwrap();
     let (unchanged, sql) = capture(async {
-        t.clone().change().content("hello world").validate_with(&tx).await
+        t.clone()
+            .change()
+            .content("hello world")
+            .validate_with(&tx)
+            .await
     })
     .await;
     drop(unchanged);
     check("L805", &sql.statements.len());
-    let (changed, sql) = capture(async {
-        t.change().author_name("Amy").validate_with(&tx).await
-    })
-    .await;
+    let (changed, sql) =
+        capture(async { t.change().author_name("Amy").validate_with(&tx).await }).await;
     drop(changed);
     check("L810", &sql.statements.len());
 }
@@ -549,30 +602,53 @@ async fn validations__uniqueness_validation__test_validate_case_insensitive_uniq
     };
     let t = new(Some("I'm unique!"), Some(2)).create(&tx).await;
     check("L300", &t.is_ok());
-    let again = t.unwrap().change().content("Remaining unique").update(&tx).await;
+    let again = t
+        .unwrap()
+        .change()
+        .content("Remaining unique")
+        .update(&tx)
+        .await;
     check("L303", &again.is_ok());
 
     let shout = Some("I'm UNIQUE!");
-    check("L306", &new(shout, Some(1)).validate_with(&tx).await.is_ok());
+    check(
+        "L306",
+        &new(shout, Some(1)).validate_with(&tx).await.is_ok(),
+    );
     let saved = new(shout, Some(1)).create(&tx).await;
     check("L307", &saved.is_ok());
     check("L308", &!msgs(&saved, UniqTopicCiNullOk::title).is_empty());
-    check("L309", &!msgs(&saved, UniqTopicCiNullOk::parent_id).is_empty());
+    check(
+        "L309",
+        &!msgs(&saved, UniqTopicCiNullOk::parent_id).is_empty(),
+    );
     check("L310", &msgs(&saved, UniqTopicCiNullOk::title));
 
     let truly = Some("I'm truly UNIQUE!");
-    check("L313", &new(truly, Some(1)).validate_with(&tx).await.is_ok());
+    check(
+        "L313",
+        &new(truly, Some(1)).validate_with(&tx).await.is_ok(),
+    );
     let saved = new(truly, Some(1)).create(&tx).await;
     check("L314", &saved.is_ok());
     check("L315", &msgs(&saved, UniqTopicCiNullOk::title));
-    check("L316", &!msgs(&saved, UniqTopicCiNullOk::parent_id).is_empty());
+    check(
+        "L316",
+        &!msgs(&saved, UniqTopicCiNullOk::parent_id).is_empty(),
+    );
 
     check("L319", &new(truly, Some(4)).create(&tx).await.is_ok());
     // Both `nil`: `allow_nil` skips them.
     check("L323", &new(None, None).validate_with(&tx).await.is_ok());
     check("L324", &new(None, None).create(&tx).await.is_ok());
 
-    check("L327", &new(Some("Я тоже уникальный!"), None).create(&tx).await.is_ok());
+    check(
+        "L327",
+        &new(Some("Я тоже уникальный!"), None)
+            .create(&tx)
+            .await
+            .is_ok(),
+    );
     // Rails runs the next check only when the database lowers non-ASCII text: SQLite does
     // not, Postgres does.
     if let Dialect::Postgres = Dialect::current() {
@@ -587,7 +663,11 @@ async fn validations__uniqueness_validation__test_validate_case_insensitive_uniq
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    for (key, title) in [("L354", "I'm unique!"), ("L357", "I'm %"), ("L360", "I'm uniqu_!")] {
+    for (key, title) in [
+        ("L354", "I'm unique!"),
+        ("L357", "I'm %"),
+        ("L360", "I'm uniqu_!"),
+    ] {
         let saved = UniqTopicCi::new().title(title).create(&tx).await;
         check(key, &saved.is_ok());
     }

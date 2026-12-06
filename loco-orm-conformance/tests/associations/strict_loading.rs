@@ -17,17 +17,27 @@ use loco_orm_conformance::prelude::*;
 const FIXTURES: &[&str] = &["developers", "developers_projects", "projects", "ships"];
 
 async fn first_developer(tx: &Transaction<'_>) -> StrictDeveloper {
-    StrictDeveloper::query().order_by(StrictDeveloper::id).first(tx).await.unwrap().unwrap()
+    StrictDeveloper::query()
+        .order_by(StrictDeveloper::id)
+        .first(tx)
+        .await
+        .unwrap()
+        .unwrap()
 }
 
 async fn mentored(tx: &Transaction<'_>) {
     let mentor = Mentor::new().name("Mentor").create(tx).await.unwrap();
     let dev = first_developer(tx).await;
-    dev.change().mentor_id(Some(mentor.id)).update(tx).await.unwrap();
+    dev.change()
+        .mentor_id(Some(mentor.id))
+        .update(tx)
+        .await
+        .unwrap();
 }
 
 #[tokio::test]
-async fn strict_loading__test_does_not_raise_on_eager_loading_a_strict_loading_belongs_to_relation() {
+async fn strict_loading__test_does_not_raise_on_eager_loading_a_strict_loading_belongs_to_relation()
+{
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     mentored(&tx).await;
@@ -42,7 +52,8 @@ async fn strict_loading__test_does_not_raise_on_eager_loading_a_strict_loading_b
 }
 
 #[tokio::test]
-async fn strict_loading__test_does_not_raise_on_eager_loading_a_belongs_to_relation_if_strict_loading_by_default() {
+async fn strict_loading__test_does_not_raise_on_eager_loading_a_belongs_to_relation_if_strict_loading_by_default(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     mentored(&tx).await;
@@ -58,8 +69,17 @@ async fn strict_loading__test_does_not_raise_on_eager_loading_a_belongs_to_relat
 
 async fn shipped(tx: &Transaction<'_>) {
     let dev = first_developer(tx).await;
-    let ship = Ship::query().order_by(Ship::id).first(tx).await.unwrap().unwrap();
-    ship.change().developer_id(Some(dev.id)).update(tx).await.unwrap();
+    let ship = Ship::query()
+        .order_by(Ship::id)
+        .first(tx)
+        .await
+        .unwrap()
+        .unwrap();
+    ship.change()
+        .developer_id(Some(dev.id))
+        .update(tx)
+        .await
+        .unwrap();
 }
 
 #[tokio::test]
@@ -78,7 +98,8 @@ async fn strict_loading__test_does_not_raise_on_eager_loading_a_strict_loading_h
 }
 
 #[tokio::test]
-async fn strict_loading__test_does_not_raise_on_eager_loading_a_has_one_relation_if_strict_loading_by_default() {
+async fn strict_loading__test_does_not_raise_on_eager_loading_a_has_one_relation_if_strict_loading_by_default(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     shipped(&tx).await;
@@ -95,7 +116,12 @@ async fn strict_loading__test_does_not_raise_on_eager_loading_a_has_one_relation
 async fn logged(tx: &Transaction<'_>) {
     let dev = first_developer(tx).await;
     for _ in 0..3 {
-        AuditLog::new().message("I am message").developer_id(dev.id).create(tx).await.unwrap();
+        AuditLog::new()
+            .message("I am message")
+            .developer_id(dev.id)
+            .create(tx)
+            .await
+            .unwrap();
     }
 }
 
@@ -119,7 +145,8 @@ async fn strict_loading__test_does_not_raise_on_eager_loading_a_strict_loading_h
 }
 
 #[tokio::test]
-async fn strict_loading__test_does_not_raise_on_eager_loading_a_has_many_relation_if_strict_loading_by_default() {
+async fn strict_loading__test_does_not_raise_on_eager_loading_a_has_many_relation_if_strict_loading_by_default(
+) {
     // The recorded `AuditLog` carries the id PostgreSQL's sequence handed out in the Rails run.
     if known_gap(OracleDialect::Postgres, "created-record-sequence-id") {
         return;
@@ -142,8 +169,16 @@ use loco_orm_conformance::ar::assoc::l1::Project;
 /// `Developer.first.projects << Project.first`.
 async fn joined(tx: &Transaction<'_>) {
     let dev = first_developer(tx).await;
-    let project = Project::query().order_by(Project::id).first(tx).await.unwrap().unwrap();
-    dev.assoc(StrictDeveloper::projects).push(&project, tx).await.unwrap();
+    let project = Project::query()
+        .order_by(Project::id)
+        .first(tx)
+        .await
+        .unwrap()
+        .unwrap();
+    dev.assoc(StrictDeveloper::projects)
+        .push(&project, tx)
+        .await
+        .unwrap();
 }
 
 async fn with_projects(tx: &Transaction<'_>) -> Option<Project> {
@@ -173,7 +208,8 @@ async fn strict_loading__test_does_not_raise_on_eager_loading_a_strict_loading_h
 }
 
 #[tokio::test]
-async fn strict_loading__test_does_not_raise_on_eager_loading_a_habtm_relation_if_strict_loading_by_default() {
+async fn strict_loading__test_does_not_raise_on_eager_loading_a_habtm_relation_if_strict_loading_by_default(
+) {
     // Rails hands back an eager-loaded habtm in join-table row order (project 2 first); a
     // preload in loco-orm is in key order.
     if known_gap(OracleDialect::Sqlite, "habtm-preload-order")
@@ -188,7 +224,8 @@ async fn strict_loading__test_does_not_raise_on_eager_loading_a_habtm_relation_i
 }
 
 #[tokio::test]
-async fn strict_loading__test_does_not_raise_when_checking_if_new_record_included_in_eager_loaded_habtm_relation() {
+async fn strict_loading__test_does_not_raise_when_checking_if_new_record_included_in_eager_loaded_habtm_relation(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     joined(&tx).await;
@@ -200,5 +237,8 @@ async fn strict_loading__test_does_not_raise_when_checking_if_new_record_include
         .unwrap()
         .unwrap();
     // `Project.new` has no key: no loaded row is it.
-    check("L664", &developer.projects().iter().any(|p| *p.id.get() == 0));
+    check(
+        "L664",
+        &developer.projects().iter().any(|p| *p.id.get() == 0),
+    );
 }

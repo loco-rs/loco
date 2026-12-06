@@ -33,7 +33,10 @@ async fn reflection__test_has_many_through() {
     not_deprecated("L799#0", RelationInfo::describe(Author::comments));
     not_deprecated("L799#1", RelationInfo::describe(Author::deprecated_through));
     not_deprecated("L799#2", RelationInfo::describe(Author::deprecated_source));
-    deprecated("L803#0", RelationInfo::describe(Author::deprecated_has_many_through));
+    deprecated(
+        "L803#0",
+        RelationInfo::describe(Author::deprecated_has_many_through),
+    );
     deprecated("L803#1", RelationInfo::describe(Author::deprecated_all));
 }
 
@@ -41,9 +44,15 @@ async fn reflection__test_has_many_through() {
 async fn reflection__test_has_one_through() {
     let _cx = Cx::new(&[]).await;
     not_deprecated("L799#0", RelationInfo::describe(Author::comment));
-    not_deprecated("L799#1", RelationInfo::describe(Author::deprecated_through1));
+    not_deprecated(
+        "L799#1",
+        RelationInfo::describe(Author::deprecated_through1),
+    );
     not_deprecated("L799#2", RelationInfo::describe(Author::deprecated_source1));
-    deprecated("L803#0", RelationInfo::describe(Author::deprecated_has_one_through));
+    deprecated(
+        "L803#0",
+        RelationInfo::describe(Author::deprecated_has_one_through),
+    );
     deprecated("L803#1", RelationInfo::describe(Author::deprecated_all1));
 }
 

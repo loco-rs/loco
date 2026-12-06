@@ -3,7 +3,7 @@
 //! Rails' two connections (`@pool_a`, `@pool_b`) are two scratch databases here,
 //! each with its own `schema_migrations` (here one scratch database whose table is dropped between the two). The fixture directories are `valid/` (three
 //! migrations) and `to_copy/` (two); see `migrator.rs` for the single-database ports.
-use loco_orm::migrate::{Migrations, Migrator, MigrationState, Status};
+use loco_orm::migrate::{MigrationState, Migrations, Migrator, Status};
 use loco_orm_conformance::mig::{self, Mig, Step};
 use loco_orm_conformance::prelude::*;
 

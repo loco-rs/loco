@@ -83,7 +83,11 @@ async fn inheritance__test_alt_becomes_works_with_sti() {
 async fn inheritance__test_alt_becomes_bang_resets_inheritance_type_column() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let pepper = Vegetable::new().name("Red Pepper").create(&tx).await.unwrap();
+    let pepper = Vegetable::new()
+        .name("Red Pepper")
+        .create(&tx)
+        .await
+        .unwrap();
     check("L242", &stored(pepper.custom_type));
     let cabbage: Cabbage = pepper.becomes_as().unwrap();
     check("L245", &stored(Some(cabbage.custom_type)));
@@ -192,7 +196,10 @@ async fn inheritance__test_update_all_within_inheritance() {
     let first = Client::query().first(&tx).await;
     check("L414", &first.map(|c| c.and_then(|c| c.name)));
     let firms = Firm::query().order_by(Firm::id.asc()).all(&tx).await;
-    check("L416", &firms.map(|f| f.into_iter().next().and_then(|f| f.name)));
+    check(
+        "L416",
+        &firms.map(|f| f.into_iter().next().and_then(|f| f.name)),
+    );
 }
 
 #[tokio::test]

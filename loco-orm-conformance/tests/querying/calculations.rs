@@ -1263,12 +1263,23 @@ async fn calculations__test_skip_query_cache_for_pluck() {
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
     let (_, sql) = capture(async {
-        let _ = Account::query().select(Account::credit_limit).all(&cache).await;
-        Account::query().select(Account::credit_limit).all(&cache).await
+        let _ = Account::query()
+            .select(Account::credit_limit)
+            .all(&cache)
+            .await;
+        Account::query()
+            .select(Account::credit_limit)
+            .all(&cache)
+            .await
     })
     .await;
     check("L1725", &sql.statements.len());
-    let skipping = || Account::query().skip_query_cache().select(Account::credit_limit).all(&cache);
+    let skipping = || {
+        Account::query()
+            .skip_query_cache()
+            .select(Account::credit_limit)
+            .all(&cache)
+    };
     let (_, sql) = capture(async {
         let _ = skipping().await;
         skipping().await
@@ -1302,12 +1313,23 @@ async fn calculations__test_skip_query_cache_for_a_simple_calculation() {
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
     let (_, sql) = capture(async {
-        let _ = Account::query().select(sum(Account::credit_limit)).all(&cache).await;
-        Account::query().select(sum(Account::credit_limit)).all(&cache).await
+        let _ = Account::query()
+            .select(sum(Account::credit_limit))
+            .all(&cache)
+            .await;
+        Account::query()
+            .select(sum(Account::credit_limit))
+            .all(&cache)
+            .await
     })
     .await;
     check("L1753", &sql.statements.len());
-    let skipping = || Account::query().skip_query_cache().select(sum(Account::credit_limit)).all(&cache);
+    let skipping = || {
+        Account::query()
+            .skip_query_cache()
+            .select(sum(Account::credit_limit))
+            .all(&cache)
+    };
     let (_, sql) = capture(async {
         let _ = skipping().await;
         skipping().await

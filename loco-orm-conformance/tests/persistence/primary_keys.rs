@@ -86,7 +86,11 @@ async fn primary_keys__test_model_with_a_composite_primary_key() {
 async fn primary_keys__test_auto_detect_primary_key_from_schema() {
     let cx = Cx::new(&["mixed_case_monkeys"]).await;
     let tx = cx.tx().await;
-    let key = tx.schema().primary_key("mixed_case_monkeys").await.unwrap_or_default();
+    let key = tx
+        .schema()
+        .primary_key("mixed_case_monkeys")
+        .await
+        .unwrap_or_default();
     check("L231", &key.first().cloned());
 }
 
@@ -103,7 +107,12 @@ async fn primary_keys__test_any_type_primary_key() {
     .unwrap_or_else(|e| panic!("create_table: {e}"));
     let key = key(&m, "barcodes").await;
     check("L349", &key.first().cloned());
-    let col = m.db().schema().column("barcodes", "code").await.unwrap_or(None);
+    let col = m
+        .db()
+        .schema()
+        .column("barcodes", "code")
+        .await
+        .unwrap_or(None);
     check("L352", &col.as_ref().map(|c| c.null));
     check("L353", &col.as_ref().map(|c| Sym::new(rails_type(c.ty))));
     check("L354", &col.and_then(|c| c.limit));
@@ -116,9 +125,21 @@ async fn primary_keys__test_serial_with_quoted_sequence_name() {
     }
     let cx = Cx::new(&["mixed_case_monkeys"]).await;
     let tx = cx.tx().await;
-    let key = tx.schema().primary_key("mixed_case_monkeys").await.unwrap_or_default();
-    let col = tx.schema().column("mixed_case_monkeys", &key[0]).await.unwrap_or(None);
-    check("L284", &col.as_ref().and_then(|c| c.default_expression().map(str::to_owned)));
+    let key = tx
+        .schema()
+        .primary_key("mixed_case_monkeys")
+        .await
+        .unwrap_or_default();
+    let col = tx
+        .schema()
+        .column("mixed_case_monkeys", &key[0])
+        .await
+        .unwrap_or(None);
+    check(
+        "L284",
+        &col.as_ref()
+            .and_then(|c| c.default_expression().map(str::to_owned)),
+    );
     check("L285", &col.is_some_and(|c| c.auto_increment));
 }
 
@@ -130,7 +151,11 @@ async fn primary_keys__test_serial_with_unquoted_sequence_name() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
     let col = tx.schema().column("topics", "id").await.unwrap_or(None);
-    check("L290", &col.as_ref().and_then(|c| c.default_expression().map(str::to_owned)));
+    check(
+        "L290",
+        &col.as_ref()
+            .and_then(|c| c.default_expression().map(str::to_owned)),
+    );
     check("L291", &col.is_some_and(|c| c.auto_increment));
 }
 

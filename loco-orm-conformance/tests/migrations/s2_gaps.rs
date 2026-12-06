@@ -134,7 +134,8 @@ async fn tasks__database_tasks__test_cache_dump_filename_with_path_from_db_confi
 }
 
 #[tokio::test]
-async fn tasks__database_tasks__test_cache_dump_filename_with_path_from_the_argument_has_precedence() {
+async fn tasks__database_tasks__test_cache_dump_filename_with_path_from_the_argument_has_precedence(
+) {
     if rails_skipped() {
         return;
     }

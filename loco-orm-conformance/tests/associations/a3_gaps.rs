@@ -4,7 +4,8 @@
 use crate::common::gap;
 
 #[tokio::test]
-async fn autosave_association__test_autosave_works_even_when_other_callbacks_update_the_parent_model() {
+async fn autosave_association__test_autosave_works_even_when_other_callbacks_update_the_parent_model(
+) {
     if gap("callback-writes") {
         return;
     }
@@ -12,7 +13,8 @@ async fn autosave_association__test_autosave_works_even_when_other_callbacks_upd
 }
 
 #[tokio::test]
-async fn autosave_association__test_parent_should_save_children_record_with_foreign_key_validation_set_in_before_save_callback() {
+async fn autosave_association__test_parent_should_save_children_record_with_foreign_key_validation_set_in_before_save_callback(
+) {
     if gap("callback-writes") {
         return;
     }
@@ -52,7 +54,8 @@ async fn autosave_association__test_autosave_new_record_with_after_create_callba
 }
 
 #[tokio::test]
-async fn autosave_association__test_callbacks_on_child_when_parent_autosaves_polymorphic_child_with_inverse_of() {
+async fn autosave_association__test_callbacks_on_child_when_parent_autosaves_polymorphic_child_with_inverse_of(
+) {
     if gap("polymorphic-inverse-callbacks") {
         return;
     }
@@ -60,7 +63,8 @@ async fn autosave_association__test_callbacks_on_child_when_parent_autosaves_pol
 }
 
 #[tokio::test]
-async fn autosave_association__test_callbacks_on_child_when_polymorphic_child_with_inverse_of_autosaves_parent() {
+async fn autosave_association__test_callbacks_on_child_when_polymorphic_child_with_inverse_of_autosaves_parent(
+) {
     if gap("polymorphic-inverse-callbacks") {
         return;
     }
@@ -84,7 +88,8 @@ async fn associations__belongs_to_associations__test_dependency_should_halt_pare
 }
 
 #[tokio::test]
-async fn associations__belongs_to_associations__test_dependency_should_halt_parent_destruction_with_cascaded_three_levels() {
+async fn associations__belongs_to_associations__test_dependency_should_halt_parent_destruction_with_cascaded_three_levels(
+) {
     if gap("belongs-to-dependent") {
         return;
     }
@@ -92,7 +97,8 @@ async fn associations__belongs_to_associations__test_dependency_should_halt_pare
 }
 
 #[tokio::test]
-async fn associations__has_one_associations__test_association_attributes_are_available_to_after_initialize() {
+async fn associations__has_one_associations__test_association_attributes_are_available_to_after_initialize(
+) {
     if gap("after-initialize-association-attrs") {
         return;
     }
@@ -100,7 +106,8 @@ async fn associations__has_one_associations__test_association_attributes_are_ava
 }
 
 #[tokio::test]
-async fn associations__has_one_associations__test_destroyed_by_association_set_in_child_destroy_callback_on_parent_destroy() {
+async fn associations__has_one_associations__test_destroyed_by_association_set_in_child_destroy_callback_on_parent_destroy(
+) {
     if gap("destroyed-by-association") {
         return;
     }
@@ -108,10 +115,10 @@ async fn associations__has_one_associations__test_destroyed_by_association_set_i
 }
 
 #[tokio::test]
-async fn associations__has_one_associations__test_destroyed_by_association_set_in_child_destroy_callback_on_replace() {
+async fn associations__has_one_associations__test_destroyed_by_association_set_in_child_destroy_callback_on_replace(
+) {
     if gap("destroyed-by-association") {
         return;
     }
     unreachable!("known gap: destroyed-by-association");
 }
-

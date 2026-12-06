@@ -73,7 +73,10 @@ pub async fn index_exists(
     all.iter().any(|i| {
         name.is_none_or(|n| i.name == n)
             && (columns.is_empty() && name.is_some()
-                || i.columns.iter().map(String::as_str).eq(columns.iter().copied()))
+                || i.columns
+                    .iter()
+                    .map(String::as_str)
+                    .eq(columns.iter().copied()))
             && unique.is_none_or(|u| i.unique == u)
     })
 }
@@ -99,9 +102,12 @@ pub async fn foreign_key_exists(db: &impl Executor, table: &str, want: &FkWant<'
             && want
                 .column
                 .is_none_or(|c| k.columns.iter().map(String::as_str).eq(c.iter().copied()))
-            && want
-                .primary_key
-                .is_none_or(|c| k.primary_keys.iter().map(String::as_str).eq(c.iter().copied()))
+            && want.primary_key.is_none_or(|c| {
+                k.primary_keys
+                    .iter()
+                    .map(String::as_str)
+                    .eq(c.iter().copied())
+            })
             && want.name.is_none_or(|n| k.name.as_deref() == Some(n))
     })
 }
@@ -110,7 +116,10 @@ pub async fn foreign_key_exists(db: &impl Executor, table: &str, want: &FkWant<'
 /// counters.
 pub async fn content_columns(db: &impl Executor, table: &str) -> Vec<String> {
     let schema = db.schema();
-    let key = schema.primary_key(table).await.unwrap_or_else(|e| panic!("reflect: {e}"));
+    let key = schema
+        .primary_key(table)
+        .await
+        .unwrap_or_else(|e| panic!("reflect: {e}"));
     schema
         .columns(table)
         .await

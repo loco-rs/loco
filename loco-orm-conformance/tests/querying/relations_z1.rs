@@ -33,146 +33,312 @@ fn drain(uses: &Uses) -> Vec<AssociationUse> {
 }
 
 /// `assert_deprecated_association(association, model:, context:)`.
-fn deprecated(seen: &[AssociationUse], model: &str, association: &str, context: UseContext) -> bool {
+fn deprecated(
+    seen: &[AssociationUse],
+    model: &str,
+    association: &str,
+    context: UseContext,
+) -> bool {
     seen.iter()
         .any(|u| u.association == association && u.model == model && u.context == context)
 }
 
 /// `assert_not_deprecated_association(association, model:)` is `refute` of this.
 fn reported(seen: &[AssociationUse], model: &str, association: &str) -> bool {
-    seen.iter().any(|u| u.association == association && u.model == model)
+    seen.iter()
+        .any(|u| u.association == association && u.model == model)
 }
 
 const PRELOAD: UseContext = UseContext::Preload;
 const JOIN: UseContext = UseContext::Join;
 fn through(association: &'static str) -> UseContext {
-    UseContext::Through { association, model: "Post" }
+    UseContext::Through {
+        association,
+        model: "Post",
+    }
 }
-
 
 #[tokio::test]
 async fn relations__test_associated_reports_deprecated_associations_2() {
     let cx = Cx::new(&["posts", "authors", "author_addresses"]).await;
     let tx = cx.tx().await;
     let uses = watch(&cx);
-    Post::query().join(Post::comments).join(Post::author_favorites).filter(Comment::id.is_not_null()).filter(AuthorFavorite::id.is_not_null()).all(&tx).await.unwrap();
+    Post::query()
+        .join(Post::comments)
+        .join(Post::author_favorites)
+        .filter(Comment::id.is_not_null())
+        .filter(AuthorFavorite::id.is_not_null())
+        .all(&tx)
+        .await
+        .unwrap();
     check("L2849", &reported(&drain(&uses), "Post", "tires"));
-    Post::query().join(Post::deprecated_comments).join(Post::author_favorites).filter(Comment::id.is_not_null()).filter(AuthorFavorite::id.is_not_null()).all(&tx).await.unwrap();
+    Post::query()
+        .join(Post::deprecated_comments)
+        .join(Post::author_favorites)
+        .filter(Comment::id.is_not_null())
+        .filter(AuthorFavorite::id.is_not_null())
+        .all(&tx)
+        .await
+        .unwrap();
     let seen = drain(&uses);
-    check("L2853", &deprecated(&seen, "Post", "deprecated_comments", JOIN));
-    check("L2857", &deprecated(&seen, "Author", "deprecated_author_favorites", through("author_favorites")));
+    check(
+        "L2853",
+        &deprecated(&seen, "Post", "deprecated_comments", JOIN),
+    );
+    check(
+        "L2857",
+        &deprecated(
+            &seen,
+            "Author",
+            "deprecated_author_favorites",
+            through("author_favorites"),
+        ),
+    );
 }
-
 
 #[tokio::test]
 async fn relations__test_eager_load_reports_deprecated_associations_2() {
     let cx = Cx::new(&["posts", "authors", "author_addresses"]).await;
     let tx = cx.tx().await;
     let uses = watch(&cx);
-    Post::query().left_join(Post::comments).left_join(Post::author).left_join(Author::author_favorites).all(&tx).await.unwrap();
+    Post::query()
+        .left_join(Post::comments)
+        .left_join(Post::author)
+        .left_join(Author::author_favorites)
+        .all(&tx)
+        .await
+        .unwrap();
     check("L2779", &reported(&drain(&uses), "Post", "tires"));
-    Post::query().left_join(Post::deprecated_comments).left_join(Post::author).left_join(Author::deprecated_author_favorites).all(&tx).await.unwrap();
+    Post::query()
+        .left_join(Post::deprecated_comments)
+        .left_join(Post::author)
+        .left_join(Author::deprecated_author_favorites)
+        .all(&tx)
+        .await
+        .unwrap();
     let seen = drain(&uses);
-    check("L2783", &deprecated(&seen, "Post", "deprecated_comments", JOIN));
-    check("L2787", &deprecated(&seen, "Author", "deprecated_author_favorites", JOIN));
+    check(
+        "L2783",
+        &deprecated(&seen, "Post", "deprecated_comments", JOIN),
+    );
+    check(
+        "L2787",
+        &deprecated(&seen, "Author", "deprecated_author_favorites", JOIN),
+    );
 }
-
 
 #[tokio::test]
 async fn relations__test_includes_reports_deprecated_associations_2() {
     let cx = Cx::new(&["posts", "authors", "author_addresses"]).await;
     let tx = cx.tx().await;
     let uses = watch(&cx);
-    Post::query().with(Post::comments).with(Post::author.with(Author::author_favorites)).all(&tx).await.unwrap();
+    Post::query()
+        .with(Post::comments)
+        .with(Post::author.with(Author::author_favorites))
+        .all(&tx)
+        .await
+        .unwrap();
     check("L2765", &reported(&drain(&uses), "Post", "tires"));
-    Post::query().with(Post::deprecated_comments).with(Post::author.with(Author::deprecated_author_favorites)).all(&tx).await.unwrap();
+    Post::query()
+        .with(Post::deprecated_comments)
+        .with(Post::author.with(Author::deprecated_author_favorites))
+        .all(&tx)
+        .await
+        .unwrap();
     let seen = drain(&uses);
-    check("L2769", &deprecated(&seen, "Post", "deprecated_comments", PRELOAD));
-    check("L2773", &deprecated(&seen, "Author", "deprecated_author_favorites", PRELOAD));
+    check(
+        "L2769",
+        &deprecated(&seen, "Post", "deprecated_comments", PRELOAD),
+    );
+    check(
+        "L2773",
+        &deprecated(&seen, "Author", "deprecated_author_favorites", PRELOAD),
+    );
 }
-
 
 #[tokio::test]
 async fn relations__test_joins_reports_deprecated_associations_2() {
     let cx = Cx::new(&["posts", "authors", "author_addresses"]).await;
     let tx = cx.tx().await;
     let uses = watch(&cx);
-    Post::query().join(Post::comments).join(Post::author).join(Author::author_favorites).all(&tx).await.unwrap();
+    Post::query()
+        .join(Post::comments)
+        .join(Post::author)
+        .join(Author::author_favorites)
+        .all(&tx)
+        .await
+        .unwrap();
     check("L2807", &reported(&drain(&uses), "Post", "tires"));
-    Post::query().join(Post::deprecated_comments).join(Post::author).join(Author::deprecated_author_favorites).all(&tx).await.unwrap();
+    Post::query()
+        .join(Post::deprecated_comments)
+        .join(Post::author)
+        .join(Author::deprecated_author_favorites)
+        .all(&tx)
+        .await
+        .unwrap();
     let seen = drain(&uses);
-    check("L2811", &deprecated(&seen, "Post", "deprecated_comments", JOIN));
-    check("L2815", &deprecated(&seen, "Author", "deprecated_author_favorites", JOIN));
+    check(
+        "L2811",
+        &deprecated(&seen, "Post", "deprecated_comments", JOIN),
+    );
+    check(
+        "L2815",
+        &deprecated(&seen, "Author", "deprecated_author_favorites", JOIN),
+    );
 }
-
 
 #[tokio::test]
 async fn relations__test_left_joins_reports_deprecated_associations_2() {
     let cx = Cx::new(&["posts", "authors", "author_addresses"]).await;
     let tx = cx.tx().await;
     let uses = watch(&cx);
-    Post::query().left_join(Post::comments).left_join(Post::author).left_join(Author::author_favorites).all(&tx).await.unwrap();
+    Post::query()
+        .left_join(Post::comments)
+        .left_join(Post::author)
+        .left_join(Author::author_favorites)
+        .all(&tx)
+        .await
+        .unwrap();
     check("L2835", &reported(&drain(&uses), "Post", "tires"));
-    Post::query().left_join(Post::deprecated_comments).left_join(Post::author).left_join(Author::deprecated_author_favorites).all(&tx).await.unwrap();
+    Post::query()
+        .left_join(Post::deprecated_comments)
+        .left_join(Post::author)
+        .left_join(Author::deprecated_author_favorites)
+        .all(&tx)
+        .await
+        .unwrap();
     let seen = drain(&uses);
-    check("L2839", &deprecated(&seen, "Post", "deprecated_comments", JOIN));
-    check("L2843", &deprecated(&seen, "Author", "deprecated_author_favorites", JOIN));
+    check(
+        "L2839",
+        &deprecated(&seen, "Post", "deprecated_comments", JOIN),
+    );
+    check(
+        "L2843",
+        &deprecated(&seen, "Author", "deprecated_author_favorites", JOIN),
+    );
 }
-
 
 #[tokio::test]
 async fn relations__test_left_outer_joins_reports_deprecated_associations_2() {
     let cx = Cx::new(&["posts", "authors", "author_addresses"]).await;
     let tx = cx.tx().await;
     let uses = watch(&cx);
-    Post::query().left_join(Post::comments).left_join(Post::author).left_join(Author::author_favorites).all(&tx).await.unwrap();
+    Post::query()
+        .left_join(Post::comments)
+        .left_join(Post::author)
+        .left_join(Author::author_favorites)
+        .all(&tx)
+        .await
+        .unwrap();
     check("L2821", &reported(&drain(&uses), "Post", "tires"));
-    Post::query().left_join(Post::deprecated_comments).left_join(Post::author).left_join(Author::deprecated_author_favorites).all(&tx).await.unwrap();
+    Post::query()
+        .left_join(Post::deprecated_comments)
+        .left_join(Post::author)
+        .left_join(Author::deprecated_author_favorites)
+        .all(&tx)
+        .await
+        .unwrap();
     let seen = drain(&uses);
-    check("L2825", &deprecated(&seen, "Post", "deprecated_comments", JOIN));
-    check("L2829", &deprecated(&seen, "Author", "deprecated_author_favorites", JOIN));
+    check(
+        "L2825",
+        &deprecated(&seen, "Post", "deprecated_comments", JOIN),
+    );
+    check(
+        "L2829",
+        &deprecated(&seen, "Author", "deprecated_author_favorites", JOIN),
+    );
 }
-
 
 #[tokio::test]
 async fn relations__test_missing_reports_deprecated_associations_2() {
     let cx = Cx::new(&["posts", "authors", "author_addresses"]).await;
     let tx = cx.tx().await;
     let uses = watch(&cx);
-    Post::query().left_join(Post::comments).left_join(Post::author_favorites).filter(Comment::id.is_null()).filter(AuthorFavorite::id.is_null()).all(&tx).await.unwrap();
+    Post::query()
+        .left_join(Post::comments)
+        .left_join(Post::author_favorites)
+        .filter(Comment::id.is_null())
+        .filter(AuthorFavorite::id.is_null())
+        .all(&tx)
+        .await
+        .unwrap();
     check("L2865", &reported(&drain(&uses), "Post", "tires"));
-    Post::query().left_join(Post::deprecated_comments).left_join(Post::author_favorites).filter(Comment::id.is_null()).filter(AuthorFavorite::id.is_null()).all(&tx).await.unwrap();
+    Post::query()
+        .left_join(Post::deprecated_comments)
+        .left_join(Post::author_favorites)
+        .filter(Comment::id.is_null())
+        .filter(AuthorFavorite::id.is_null())
+        .all(&tx)
+        .await
+        .unwrap();
     let seen = drain(&uses);
-    check("L2869", &deprecated(&seen, "Post", "deprecated_comments", JOIN));
-    check("L2873", &deprecated(&seen, "Author", "deprecated_author_favorites", through("author_favorites")));
+    check(
+        "L2869",
+        &deprecated(&seen, "Post", "deprecated_comments", JOIN),
+    );
+    check(
+        "L2873",
+        &deprecated(
+            &seen,
+            "Author",
+            "deprecated_author_favorites",
+            through("author_favorites"),
+        ),
+    );
 }
-
 
 #[tokio::test]
 async fn relations__test_preload_reports_deprecated_associations_2() {
     let cx = Cx::new(&["posts", "authors", "author_addresses"]).await;
     let tx = cx.tx().await;
     let uses = watch(&cx);
-    Post::query().with(Post::comments).with(Post::author.with(Author::author_favorites)).all(&tx).await.unwrap();
+    Post::query()
+        .with(Post::comments)
+        .with(Post::author.with(Author::author_favorites))
+        .all(&tx)
+        .await
+        .unwrap();
     check("L2793", &reported(&drain(&uses), "Post", "tires"));
-    Post::query().with(Post::deprecated_comments).with(Post::author.with(Author::deprecated_author_favorites)).all(&tx).await.unwrap();
+    Post::query()
+        .with(Post::deprecated_comments)
+        .with(Post::author.with(Author::deprecated_author_favorites))
+        .all(&tx)
+        .await
+        .unwrap();
     let seen = drain(&uses);
-    check("L2797", &deprecated(&seen, "Post", "deprecated_comments", PRELOAD));
-    check("L2801", &deprecated(&seen, "Author", "deprecated_author_favorites", PRELOAD));
+    check(
+        "L2797",
+        &deprecated(&seen, "Post", "deprecated_comments", PRELOAD),
+    );
+    check(
+        "L2801",
+        &deprecated(&seen, "Author", "deprecated_author_favorites", PRELOAD),
+    );
 }
-
 
 #[tokio::test]
 async fn relations__test_associated_reports_deprecated_associations() {
     let cx = Cx::new(&["cars"]).await;
     let tx = cx.tx().await;
     let uses = watch(&cx);
-    Car::query().join(Car::tires).filter(Tire::id.is_not_null()).all(&tx).await.unwrap();
+    Car::query()
+        .join(Car::tires)
+        .filter(Tire::id.is_not_null())
+        .all(&tx)
+        .await
+        .unwrap();
     check("L2735", &reported(&drain(&uses), "Car", "tires"));
-    Car::query().join(Car::deprecated_tires).filter(Tire::id.is_not_null()).all(&tx).await.unwrap();
-    check("L2739", &deprecated(&drain(&uses), "Car", "deprecated_tires", JOIN));
+    Car::query()
+        .join(Car::deprecated_tires)
+        .filter(Tire::id.is_not_null())
+        .all(&tx)
+        .await
+        .unwrap();
+    check(
+        "L2739",
+        &deprecated(&drain(&uses), "Car", "deprecated_tires", JOIN),
+    );
 }
-
 
 #[tokio::test]
 async fn relations__test_eager_load_reports_deprecated_associations() {
@@ -181,10 +347,16 @@ async fn relations__test_eager_load_reports_deprecated_associations() {
     let uses = watch(&cx);
     Car::query().left_join(Car::tires).all(&tx).await.unwrap();
     check("L2675", &reported(&drain(&uses), "Car", "tires"));
-    Car::query().left_join(Car::deprecated_tires).all(&tx).await.unwrap();
-    check("L2679", &deprecated(&drain(&uses), "Car", "deprecated_tires", JOIN));
+    Car::query()
+        .left_join(Car::deprecated_tires)
+        .all(&tx)
+        .await
+        .unwrap();
+    check(
+        "L2679",
+        &deprecated(&drain(&uses), "Car", "deprecated_tires", JOIN),
+    );
 }
-
 
 #[tokio::test]
 async fn relations__test_extract_associated_reports_deprecated_associations() {
@@ -193,10 +365,16 @@ async fn relations__test_extract_associated_reports_deprecated_associations() {
     let uses = watch(&cx);
     Car::query().with(Car::tires).all(&tx).await.unwrap();
     check("L2695", &reported(&drain(&uses), "Car", "tires"));
-    Car::query().with(Car::deprecated_tires).all(&tx).await.unwrap();
-    check("L2699", &deprecated(&drain(&uses), "Car", "deprecated_tires", PRELOAD));
+    Car::query()
+        .with(Car::deprecated_tires)
+        .all(&tx)
+        .await
+        .unwrap();
+    check(
+        "L2699",
+        &deprecated(&drain(&uses), "Car", "deprecated_tires", PRELOAD),
+    );
 }
-
 
 #[tokio::test]
 async fn relations__test_includes_reports_deprecated_associations() {
@@ -205,10 +383,16 @@ async fn relations__test_includes_reports_deprecated_associations() {
     let uses = watch(&cx);
     Car::query().with(Car::tires).all(&tx).await.unwrap();
     check("L2665", &reported(&drain(&uses), "Car", "tires"));
-    Car::query().with(Car::deprecated_tires).all(&tx).await.unwrap();
-    check("L2669", &deprecated(&drain(&uses), "Car", "deprecated_tires", PRELOAD));
+    Car::query()
+        .with(Car::deprecated_tires)
+        .all(&tx)
+        .await
+        .unwrap();
+    check(
+        "L2669",
+        &deprecated(&drain(&uses), "Car", "deprecated_tires", PRELOAD),
+    );
 }
-
 
 #[tokio::test]
 async fn relations__test_joins_reports_deprecated_associations() {
@@ -217,10 +401,16 @@ async fn relations__test_joins_reports_deprecated_associations() {
     let uses = watch(&cx);
     Car::query().join(Car::tires).all(&tx).await.unwrap();
     check("L2705", &reported(&drain(&uses), "Car", "tires"));
-    Car::query().join(Car::deprecated_tires).all(&tx).await.unwrap();
-    check("L2709", &deprecated(&drain(&uses), "Car", "deprecated_tires", JOIN));
+    Car::query()
+        .join(Car::deprecated_tires)
+        .all(&tx)
+        .await
+        .unwrap();
+    check(
+        "L2709",
+        &deprecated(&drain(&uses), "Car", "deprecated_tires", JOIN),
+    );
 }
-
 
 #[tokio::test]
 async fn relations__test_left_joins_reports_deprecated_associations() {
@@ -229,10 +419,16 @@ async fn relations__test_left_joins_reports_deprecated_associations() {
     let uses = watch(&cx);
     Car::query().left_join(Car::tires).all(&tx).await.unwrap();
     check("L2725", &reported(&drain(&uses), "Car", "tires"));
-    Car::query().left_join(Car::deprecated_tires).all(&tx).await.unwrap();
-    check("L2729", &deprecated(&drain(&uses), "Car", "deprecated_tires", JOIN));
+    Car::query()
+        .left_join(Car::deprecated_tires)
+        .all(&tx)
+        .await
+        .unwrap();
+    check(
+        "L2729",
+        &deprecated(&drain(&uses), "Car", "deprecated_tires", JOIN),
+    );
 }
-
 
 #[tokio::test]
 async fn relations__test_left_outer_joins_reports_deprecated_associations() {
@@ -241,22 +437,40 @@ async fn relations__test_left_outer_joins_reports_deprecated_associations() {
     let uses = watch(&cx);
     Car::query().left_join(Car::tires).all(&tx).await.unwrap();
     check("L2715", &reported(&drain(&uses), "Car", "tires"));
-    Car::query().left_join(Car::deprecated_tires).all(&tx).await.unwrap();
-    check("L2719", &deprecated(&drain(&uses), "Car", "deprecated_tires", JOIN));
+    Car::query()
+        .left_join(Car::deprecated_tires)
+        .all(&tx)
+        .await
+        .unwrap();
+    check(
+        "L2719",
+        &deprecated(&drain(&uses), "Car", "deprecated_tires", JOIN),
+    );
 }
-
 
 #[tokio::test]
 async fn relations__test_missing_reports_deprecated_associations() {
     let cx = Cx::new(&["cars"]).await;
     let tx = cx.tx().await;
     let uses = watch(&cx);
-    Car::query().left_join(Car::tires).filter(Tire::id.is_null()).all(&tx).await.unwrap();
+    Car::query()
+        .left_join(Car::tires)
+        .filter(Tire::id.is_null())
+        .all(&tx)
+        .await
+        .unwrap();
     check("L2745", &reported(&drain(&uses), "Car", "tires"));
-    Car::query().left_join(Car::deprecated_tires).filter(Tire::id.is_null()).all(&tx).await.unwrap();
-    check("L2749", &deprecated(&drain(&uses), "Car", "deprecated_tires", JOIN));
+    Car::query()
+        .left_join(Car::deprecated_tires)
+        .filter(Tire::id.is_null())
+        .all(&tx)
+        .await
+        .unwrap();
+    check(
+        "L2749",
+        &deprecated(&drain(&uses), "Car", "deprecated_tires", JOIN),
+    );
 }
-
 
 #[tokio::test]
 async fn relations__test_preload_reports_deprecated_associations() {
@@ -265,6 +479,13 @@ async fn relations__test_preload_reports_deprecated_associations() {
     let uses = watch(&cx);
     Car::query().with(Car::tires).all(&tx).await.unwrap();
     check("L2685", &reported(&drain(&uses), "Car", "tires"));
-    Car::query().with(Car::deprecated_tires).all(&tx).await.unwrap();
-    check("L2689", &deprecated(&drain(&uses), "Car", "deprecated_tires", PRELOAD));
+    Car::query()
+        .with(Car::deprecated_tires)
+        .all(&tx)
+        .await
+        .unwrap();
+    check(
+        "L2689",
+        &deprecated(&drain(&uses), "Car", "deprecated_tires", PRELOAD),
+    );
 }

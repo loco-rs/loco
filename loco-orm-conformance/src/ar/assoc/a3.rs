@@ -4,8 +4,8 @@
 //! so the history is one process-wide log, cleared with [`take_history`] / [`take_log`].
 #![allow(missing_docs)]
 
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
 
 use loco_orm::prelude::*;
 use loco_orm::Model;
@@ -24,22 +24,32 @@ fn push(event: &str, kind: &str) {
 
 /// Rails' `david.history` of `CallbackDeveloper`: `[[:after_find, :method], ..]`.
 pub fn take_history() -> Vec<(Sym, Sym)> {
-    std::mem::take(&mut *HISTORY.lock().unwrap_or_else(std::sync::PoisonError::into_inner))
-        .into_iter()
-        .map(|(e, k)| (Sym::new(&e), Sym::new(&k)))
-        .collect()
+    std::mem::take(
+        &mut *HISTORY
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner),
+    )
+    .into_iter()
+    .map(|(e, k)| (Sym::new(&e), Sym::new(&k)))
+    .collect()
 }
 
 /// A plain symbol history (`OnCallbacksDeveloper#history`).
 pub fn log(event: &str) {
-    LOG.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(event.to_owned());
+    LOG.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .push(event.to_owned());
 }
 
 pub fn take_log() -> Vec<Sym> {
-    std::mem::take(&mut *LOG.lock().unwrap_or_else(std::sync::PoisonError::into_inner))
-        .iter()
-        .map(|e| Sym::new(e))
-        .collect()
+    std::mem::take(
+        &mut *LOG
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner),
+    )
+    .iter()
+    .map(|e| Sym::new(e))
+    .collect()
 }
 
 /// Register one callback per Rails kind (`:method`, `:proc`, `:object`, `:block`), in that order.
@@ -264,7 +274,11 @@ fn order(event: impl Into<serde_json::Value>) {
 
 /// `CallbackOrderTest` history: numbers and strings, as the Ruby array holds them.
 pub fn take_order() -> Vec<serde_json::Value> {
-    std::mem::take(&mut *ORDER.lock().unwrap_or_else(std::sync::PoisonError::into_inner))
+    std::mem::take(
+        &mut *ORDER
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner),
+    )
 }
 
 /// `CallbackOrderTest::Behavior`.
@@ -507,7 +521,8 @@ impl Callbacks for Iris {
 }
 
 /// `Comment` counting its siblings in `after_save` (`post_comments_count`).
-pub static POST_COMMENTS_COUNT: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(-1);
+pub static POST_COMMENTS_COUNT: std::sync::atomic::AtomicI64 =
+    std::sync::atomic::AtomicI64::new(-1);
 
 #[model(table = "posts")]
 #[has_many(comments: CountedComment, foreign_key = post_id)]

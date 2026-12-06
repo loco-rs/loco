@@ -56,8 +56,13 @@ async fn associations__deprecation__test_valid_options_both() {
 #[tokio::test]
 async fn associations__deprecation__test_valid_values() {
     let cx = Cx::new(&[]).await;
-    for mode in [DeprecationMode::Warn, DeprecationMode::Raise, DeprecationMode::Notify] {
-        cx.db().set_deprecated_associations(DeprecatedAssociations::mode(mode));
+    for mode in [
+        DeprecationMode::Warn,
+        DeprecationMode::Raise,
+        DeprecationMode::Notify,
+    ] {
+        cx.db()
+            .set_deprecated_associations(DeprecatedAssociations::mode(mode));
         check("L90", &mode_sym(cx.db().deprecated_associations().mode));
     }
 }
@@ -142,7 +147,11 @@ impl Ser for Reflection {
 }
 
 fn reflection(used: &AssociationUse, info: RelationInfo) -> Reflection {
-    Reflection(info.kind.to_owned(), used.association.to_owned(), used.model.to_owned())
+    Reflection(
+        info.kind.to_owned(),
+        used.association.to_owned(),
+        used.model.to_owned(),
+    )
 }
 
 async fn notified(cx: &Cx) -> Arc<Mutex<Vec<AssociationUse>>> {
@@ -156,78 +165,143 @@ async fn notified(cx: &Cx) -> Arc<Mutex<Vec<AssociationUse>>> {
 }
 
 #[tokio::test]
-async fn associations__deprecation__test_report_publishes_an_active_support_notification_in_notify_mode() {
+async fn associations__deprecation__test_report_publishes_an_active_support_notification_in_notify_mode(
+) {
     let cx = Cx::new(&["cars"]).await;
     let tx = cx.tx().await;
     let uses = notified(&cx).await;
     read_deprecated_tires(&tx).await.unwrap();
     let seen = uses.lock().unwrap().clone();
     check("L236", &seen.len());
-    check("L239", &reflection(&seen[0], RelationInfo::describe(Car::deprecated_tires)));
+    check(
+        "L239",
+        &reflection(&seen[0], RelationInfo::describe(Car::deprecated_tires)),
+    );
     // `payload[:location]` and `payload[:backtrace]` are Ruby caller frames (L243-L247).
 }
 
 #[tokio::test]
-async fn associations__deprecation__test_has_many_receives_the_user_facing_reflection_in_the_payload() {
+async fn associations__deprecation__test_has_many_receives_the_user_facing_reflection_in_the_payload(
+) {
     let cx = Cx::new(&["authors", "author_addresses"]).await;
     let tx = cx.tx().await;
     let uses = notified(&cx).await;
-    let author = Author::query().order_by(Author::id).first(&tx).await.unwrap().unwrap();
-    author.related(Author::deprecated_posts).all(&tx).await.unwrap();
+    let author = Author::query()
+        .order_by(Author::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    author
+        .related(Author::deprecated_posts)
+        .all(&tx)
+        .await
+        .unwrap();
     let seen = uses.lock().unwrap().clone();
     check("L223", &seen.len());
-    check("L224", &reflection(&seen[0], RelationInfo::describe(Author::deprecated_posts)));
+    check(
+        "L224",
+        &reflection(&seen[0], RelationInfo::describe(Author::deprecated_posts)),
+    );
 }
 
 #[tokio::test]
-async fn associations__deprecation__test_has_one_receives_the_user_facing_reflection_in_the_payload() {
+async fn associations__deprecation__test_has_one_receives_the_user_facing_reflection_in_the_payload(
+) {
     let cx = Cx::new(&["authors", "author_addresses"]).await;
     let tx = cx.tx().await;
     let uses = notified(&cx).await;
-    let author = Author::query().order_by(Author::id).first(&tx).await.unwrap().unwrap();
-    author.related(Author::deprecated_post).first(&tx).await.unwrap();
+    let author = Author::query()
+        .order_by(Author::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    author
+        .related(Author::deprecated_post)
+        .first(&tx)
+        .await
+        .unwrap();
     let seen = uses.lock().unwrap().clone();
     check("L223", &seen.len());
-    check("L224", &reflection(&seen[0], RelationInfo::describe(Author::deprecated_post)));
+    check(
+        "L224",
+        &reflection(&seen[0], RelationInfo::describe(Author::deprecated_post)),
+    );
 }
 
 #[tokio::test]
-async fn associations__deprecation__test_belongs_to_receives_the_user_facing_reflection_in_the_payload() {
+async fn associations__deprecation__test_belongs_to_receives_the_user_facing_reflection_in_the_payload(
+) {
     let cx = Cx::new(&["cars"]).await;
     let tx = cx.tx().await;
-    let car = Car::query().order_by(Car::id).first(&tx).await.unwrap().unwrap();
+    let car = Car::query()
+        .order_by(Car::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     let bulb = car.assoc(Car::bulb).create(Bulb::new(), &tx).await.unwrap();
     let uses = notified(&cx).await;
     bulb.related(Bulb::deprecated_car).first(&tx).await.unwrap();
     let seen = uses.lock().unwrap().clone();
     check("L223", &seen.len());
-    check("L224", &reflection(&seen[0], RelationInfo::describe(Bulb::deprecated_car)));
+    check(
+        "L224",
+        &reflection(&seen[0], RelationInfo::describe(Bulb::deprecated_car)),
+    );
 }
 
 /// The recorder holds an opaque `ActiveRecord::Reflection::ThroughReflection` for the two
 /// `:through` rows; only the count is compared.
 #[tokio::test]
-async fn associations__deprecation__test_has_many_through_receives_the_user_facing_reflection_in_the_payload() {
+async fn associations__deprecation__test_has_many_through_receives_the_user_facing_reflection_in_the_payload(
+) {
     let cx = Cx::new(&["authors", "author_addresses"]).await;
     let tx = cx.tx().await;
     let uses = notified(&cx).await;
-    let author = Author::query().order_by(Author::id).first(&tx).await.unwrap().unwrap();
-    author.related(Author::deprecated_has_many_through).all(&tx).await.unwrap();
+    let author = Author::query()
+        .order_by(Author::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    author
+        .related(Author::deprecated_has_many_through)
+        .all(&tx)
+        .await
+        .unwrap();
     let seen = uses.lock().unwrap().clone();
     check("L223", &seen.len());
-    check("L224", &Opaque("ActiveRecord::Reflection::ThroughReflection"));
+    check(
+        "L224",
+        &Opaque("ActiveRecord::Reflection::ThroughReflection"),
+    );
 }
 
 #[tokio::test]
-async fn associations__deprecation__test_has_one_through_receives_the_user_facing_reflection_in_the_payload() {
+async fn associations__deprecation__test_has_one_through_receives_the_user_facing_reflection_in_the_payload(
+) {
     let cx = Cx::new(&["authors", "author_addresses"]).await;
     let tx = cx.tx().await;
     let uses = notified(&cx).await;
-    let author = Author::query().order_by(Author::id).first(&tx).await.unwrap().unwrap();
-    author.related(Author::deprecated_has_one_through).first(&tx).await.unwrap();
+    let author = Author::query()
+        .order_by(Author::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    author
+        .related(Author::deprecated_has_one_through)
+        .first(&tx)
+        .await
+        .unwrap();
     let seen = uses.lock().unwrap().clone();
     check("L223", &seen.len());
-    check("L224", &Opaque("ActiveRecord::Reflection::ThroughReflection"));
+    check(
+        "L224",
+        &Opaque("ActiveRecord::Reflection::ThroughReflection"),
+    );
 }
 
 struct Opaque(&'static str);
@@ -239,22 +313,44 @@ impl Ser for Opaque {
 }
 
 #[tokio::test]
-async fn associations__deprecation__test_habtm_receives_the_user_facing_reflection_in_the_payload() {
+async fn associations__deprecation__test_habtm_receives_the_user_facing_reflection_in_the_payload()
+{
     let cx = Cx::new(&["categories"]).await;
     let tx = cx.tx().await;
     let uses = notified(&cx).await;
-    let category = Category::query().order_by(Category::id).first(&tx).await.unwrap();
+    let category = Category::query()
+        .order_by(Category::id)
+        .first(&tx)
+        .await
+        .unwrap();
     let Some(category) = category else {
         // No `categories` fixture rows: build one.
-        let made = Category::new().name("c".to_owned()).create(&tx).await.unwrap();
-        made.related(Category::deprecated_posts).all(&tx).await.unwrap();
+        let made = Category::new()
+            .name("c".to_owned())
+            .create(&tx)
+            .await
+            .unwrap();
+        made.related(Category::deprecated_posts)
+            .all(&tx)
+            .await
+            .unwrap();
         let seen = uses.lock().unwrap().clone();
         check("L223", &seen.len());
-        check("L224", &reflection(&seen[0], RelationInfo::describe(Category::deprecated_posts)));
+        check(
+            "L224",
+            &reflection(&seen[0], RelationInfo::describe(Category::deprecated_posts)),
+        );
         return;
     };
-    category.related(Category::deprecated_posts).all(&tx).await.unwrap();
+    category
+        .related(Category::deprecated_posts)
+        .all(&tx)
+        .await
+        .unwrap();
     let seen = uses.lock().unwrap().clone();
     check("L223", &seen.len());
-    check("L224", &reflection(&seen[0], RelationInfo::describe(Category::deprecated_posts)));
+    check(
+        "L224",
+        &reflection(&seen[0], RelationInfo::describe(Category::deprecated_posts)),
+    );
 }

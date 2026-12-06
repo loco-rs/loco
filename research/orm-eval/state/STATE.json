@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "verify 41 green (Q6,T4,H4); running R5 (fixes), O1, C3, B2",
+  "step": "R5 merged (sqlite 2443/3921, pg 2489/3963); O1 in review; C3 fixes; B2, A6 running",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -347,18 +347,18 @@
       "guide": 83
     },
     "R5": {
-      "status": "review round 1 sent back",
+      "status": "merged",
       "session": "session_01GMTETh6Fwecx9kYdesWX2q",
       "decision": "D181",
       "guide": 84
     },
     "O1": {
-      "status": "running",
+      "status": "in review",
       "session": "session_01GMTETgeEXa5tKrcXqNkERE",
       "decision": "D182"
     },
     "C3": {
-      "status": "running",
+      "status": "review round 1 sent back",
       "session": "session_01GMTEThVg6nS5QNfoqWwB5g",
       "decision": "D183",
       "guide": 85
@@ -368,6 +368,12 @@
       "session": "session_01GMTETgjiRyLsWjgSL7VvA8",
       "decision": "D184",
       "guide": 86
+    },
+    "A6": {
+      "status": "running",
+      "session": "session_01GMTETiNbyigdjiZCMHjVzg",
+      "decision": "D185",
+      "guide": 87
     }
   },
   "parked": false,
@@ -423,5 +429,5 @@
     "url": "https://claude.ai/artifact/QZUpbosLoFdNLrWmRnLazw"
   },
   "verify_34": "failed: V4 hung 3.5h in associations (Postgres) after has_one test_create failed (pre-known_gap commit 437ef87); killed. Harness hang fix delegated as D132.",
-  "next_decision": "D185"
+  "next_decision": "D186"
 }

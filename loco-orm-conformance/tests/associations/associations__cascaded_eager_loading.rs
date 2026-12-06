@@ -32,7 +32,8 @@ const FIXTURES: &[&str] = &[
 ];
 
 #[tokio::test]
-async fn associations__cascaded_eager_loading__test_eager_association_loading_with_cascaded_two_levels() {
+async fn associations__cascaded_eager_loading__test_eager_association_loading_with_cascaded_two_levels(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let authors = Author::query()
@@ -44,11 +45,19 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
     check("L22", &authors.len());
     check("L23", &authors[0].posts().len());
     check("L24", &authors[1].posts().len());
-    check("L25", &authors[0].posts().iter().map(|p| p.comments().len()).sum::<usize>());
+    check(
+        "L25",
+        &authors[0]
+            .posts()
+            .iter()
+            .map(|p| p.comments().len())
+            .sum::<usize>(),
+    );
 }
 
 #[tokio::test]
-async fn associations__cascaded_eager_loading__test_eager_association_loading_with_cascaded_two_levels_and_self_table_reference() {
+async fn associations__cascaded_eager_loading__test_eager_association_loading_with_cascaded_two_levels_and_self_table_reference(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let authors = Author::query()
@@ -70,7 +79,8 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
 }
 
 #[tokio::test]
-async fn associations__cascaded_eager_loading__test_eager_association_loading_with_cascaded_two_levels_with_condition() {
+async fn associations__cascaded_eager_loading__test_eager_association_loading_with_cascaded_two_levels_with_condition(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let authors = Author::query()
@@ -87,7 +97,8 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
 // ---- known gaps: the port stops on the row of GAPS-PP.md named by the slug ----
 
 #[tokio::test]
-async fn associations__cascaded_eager_loading__test_eager_association_loading_with_cascaded_two_levels_and_one_level() {
+async fn associations__cascaded_eager_loading__test_eager_association_loading_with_cascaded_two_levels_and_one_level(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let authors = F1Author::query()
@@ -100,13 +111,21 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
     check("L30", &authors.len());
     check("L31", &authors[0].posts().len());
     check("L32", &authors[1].posts().len());
-    check("L33", &authors[0].posts().iter().map(|p| p.comments().len()).sum::<usize>());
+    check(
+        "L33",
+        &authors[0]
+            .posts()
+            .iter()
+            .map(|p| p.comments().len())
+            .sum::<usize>(),
+    );
     check("L34", &authors[0].categorizations().len());
     check("L35", &authors[1].categorizations().len());
 }
 
 #[tokio::test]
-async fn associations__cascaded_eager_loading__test_eager_association_loading_with_hmt_does_not_table_name_collide_when_joining_associations() {
+async fn associations__cascaded_eager_loading__test_eager_association_loading_with_hmt_does_not_table_name_collide_when_joining_associations(
+) {
     // Rails L38: eager-load-join
     if gap("eager-load-join") {
         return;
@@ -114,7 +133,8 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
 }
 
 #[tokio::test]
-async fn associations__cascaded_eager_loading__test_cascaded_eager_association_loading_with_join_for_count() {
+async fn associations__cascaded_eager_loading__test_cascaded_eager_association_loading_with_join_for_count(
+) {
     // `includes([{ posts: :comments }, :authors])` does not change a count; the `posts` side
     // is a habtm (GAPS-PP `relation-habtm`), so only the join and the `authors` preload run.
     let cx = Cx::new(FIXTURES).await;
@@ -131,7 +151,8 @@ async fn associations__cascaded_eager_loading__test_cascaded_eager_association_l
 }
 
 #[tokio::test]
-async fn associations__cascaded_eager_loading__test_cascaded_eager_association_loading_with_duplicated_includes() {
+async fn associations__cascaded_eager_loading__test_cascaded_eager_association_loading_with_duplicated_includes(
+) {
     // Rails L57: eager-load-join
     if gap("eager-load-join") {
         return;
@@ -139,7 +160,8 @@ async fn associations__cascaded_eager_loading__test_cascaded_eager_association_l
 }
 
 #[tokio::test]
-async fn associations__cascaded_eager_loading__test_cascaded_eager_association_loading_with_twice_includes_edge_cases() {
+async fn associations__cascaded_eager_loading__test_cascaded_eager_association_loading_with_twice_includes_edge_cases(
+) {
     // Rails L65: eager-load-join
     if gap("eager-load-join") {
         return;
@@ -147,7 +169,8 @@ async fn associations__cascaded_eager_loading__test_cascaded_eager_association_l
 }
 
 #[tokio::test]
-async fn associations__cascaded_eager_loading__test_eager_association_loading_with_join_for_count() {
+async fn associations__cascaded_eager_loading__test_eager_association_loading_with_join_for_count()
+{
     // Rails L73: sti
     if gap("sti") {
         return;
@@ -155,11 +178,16 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
 }
 
 #[tokio::test]
-async fn associations__cascaded_eager_loading__test_eager_association_loading_with_cascaded_two_levels_with_two_has_many_associations() {
+async fn associations__cascaded_eager_loading__test_eager_association_loading_with_cascaded_two_levels_with_two_has_many_associations(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let authors = F1Author::query()
-        .with(F1Author::posts.with(F1Post::comments).with(F1Post::categorizations))
+        .with(
+            F1Author::posts
+                .with(F1Post::comments)
+                .with(F1Post::categorizations),
+        )
         .order_by(F1Author::id)
         .all(&tx)
         .await
@@ -167,11 +195,19 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
     check("L93", &authors.len());
     check("L94", &authors[0].posts().len());
     check("L95", &authors[1].posts().len());
-    check("L96", &authors[0].posts().iter().map(|p| p.comments().len()).sum::<usize>());
+    check(
+        "L96",
+        &authors[0]
+            .posts()
+            .iter()
+            .map(|p| p.comments().len())
+            .sum::<usize>(),
+    );
 }
 
 #[tokio::test]
-async fn associations__cascaded_eager_loading__test_eager_association_loading_with_cascaded_three_levels_by_ping_pong() {
+async fn associations__cascaded_eager_loading__test_eager_association_loading_with_cascaded_three_levels_by_ping_pong(
+) {
     // Rails L113: sti
     if gap("sti") {
         return;
@@ -179,7 +215,8 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
 }
 
 #[tokio::test]
-async fn associations__cascaded_eager_loading__test_eager_association_loading_where_first_level_returns_nil() {
+async fn associations__cascaded_eager_loading__test_eager_association_loading_where_first_level_returns_nil(
+) {
     // Rails L166: association-scope
     if gap("association-scope") {
         return;
@@ -203,7 +240,8 @@ async fn associations__cascaded_eager_loading__test_preload_through_missing_reco
 }
 
 #[tokio::test]
-async fn associations__cascaded_eager_loading__test_eager_association_loading_with_missing_first_record() {
+async fn associations__cascaded_eager_loading__test_eager_association_loading_with_missing_first_record(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let posts = F1Post::query()
@@ -216,7 +254,8 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
 }
 
 #[tokio::test]
-async fn associations__cascaded_eager_loading__test_eager_association_loading_with_recursive_cascading_four_levels_has_many_through() {
+async fn associations__cascaded_eager_loading__test_eager_association_loading_with_recursive_cascading_four_levels_has_many_through(
+) {
     let cx = Cx::new(&["vertices", "edges"]).await;
     let tx = cx.tx().await;
     let source = Vertex::query()
@@ -233,7 +272,8 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
 }
 
 #[tokio::test]
-async fn associations__cascaded_eager_loading__test_eager_association_loading_with_recursive_cascading_four_levels_has_and_belongs_to_many() {
+async fn associations__cascaded_eager_loading__test_eager_association_loading_with_recursive_cascading_four_levels_has_and_belongs_to_many(
+) {
     // Rails L189: relation-habtm
     if gap("relation-habtm") {
         return;
@@ -241,7 +281,8 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
 }
 
 #[tokio::test]
-async fn associations__cascaded_eager_loading__test_eager_association_loading_with_cascaded_interdependent_one_level_and_two_levels() {
+async fn associations__cascaded_eager_loading__test_eager_association_loading_with_cascaded_interdependent_one_level_and_two_levels(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let authors = F1Author::query()
@@ -256,7 +297,14 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
     check("L199", &authors[1].comments().len());
     check("L200", &authors[0].posts().len());
     check("L201", &authors[1].posts().len());
-    check("L202", &authors[0].posts().iter().map(|p| p.categorizations().len()).sum::<usize>());
+    check(
+        "L202",
+        &authors[0]
+            .posts()
+            .iter()
+            .map(|p| p.categorizations().len())
+            .sum::<usize>(),
+    );
 }
 
 #[tokio::test]
@@ -268,7 +316,8 @@ async fn associations__cascaded_eager_loading__test_preloaded_records_are_not_du
 }
 
 #[tokio::test]
-async fn associations__cascaded_eager_loading__test_preloading_across_has_one_constrains_loaded_records() {
+async fn associations__cascaded_eager_loading__test_preloading_across_has_one_constrains_loaded_records(
+) {
     // Rails L215: association-scope
     if gap("association-scope") {
         return;
@@ -276,7 +325,8 @@ async fn associations__cascaded_eager_loading__test_preloading_across_has_one_co
 }
 
 #[tokio::test]
-async fn associations__cascaded_eager_loading__test_preloading_across_has_one_through_constrains_loaded_records() {
+async fn associations__cascaded_eager_loading__test_preloading_across_has_one_through_constrains_loaded_records(
+) {
     // Rails L236: association-scope
     if gap("association-scope") {
         return;
@@ -288,8 +338,20 @@ mod sti {
     use super::*;
     /// `FIXTURES` and `:topics` (`cascaded_eager_loading_test.rb:17`).
     const FIXTURES: &[&str] = &[
-        "authors", "author_addresses", "posts", "categories", "categorizations", "comments",
-        "companies", "accounts", "tags", "taggings", "people", "readers", "vertices", "edges",
+        "authors",
+        "author_addresses",
+        "posts",
+        "categories",
+        "categorizations",
+        "comments",
+        "companies",
+        "accounts",
+        "tags",
+        "taggings",
+        "people",
+        "readers",
+        "vertices",
+        "edges",
         "topics",
     ];
     use loco_orm_conformance::ar::assoc::t3::{
@@ -298,24 +360,49 @@ mod sti {
 
     /// `Topic.includes(:replies).order("topics.id")`.
     #[tokio::test]
-    async fn associations__cascaded_eager_loading__test_eager_association_loading_with_has_many_sti() {
+    async fn associations__cascaded_eager_loading__test_eager_association_loading_with_has_many_sti(
+    ) {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let topics = Topic::query().with(Topic::replies).order_by(Topic::id).all(&tx).await.unwrap();
+        let topics = Topic::query()
+            .with(Topic::replies)
+            .order_by(Topic::id)
+            .all(&tx)
+            .await
+            .unwrap();
         // `assert_queries_count(0)`: the loaded accessors read memory. The sizes Rails compares
         // are those of `topics(:first).replies`, a query of its own.
-        let first = Topic::find(Id::new(1), &tx).await.unwrap().related(Topic::replies).count(&tx).await.unwrap();
-        let second = Topic::find(Id::new(2), &tx).await.unwrap().related(Topic::replies).count(&tx).await.unwrap();
+        let first = Topic::find(Id::new(1), &tx)
+            .await
+            .unwrap()
+            .related(Topic::replies)
+            .count(&tx)
+            .await
+            .unwrap();
+        let second = Topic::find(Id::new(2), &tx)
+            .await
+            .unwrap()
+            .related(Topic::replies)
+            .count(&tx)
+            .await
+            .unwrap();
         let (sizes, sql) = capture(async {
-            (topics[0].replies().len() as i64 == first, topics[1].replies().len() as i64 == second)
+            (
+                topics[0].replies().len() as i64 == first,
+                topics[1].replies().len() as i64 == second,
+            )
         })
         .await;
         // The sizes are compared inside the block: a mismatch counts as a statement.
-        check("L124", &(sql.statements.len() + usize::from(!(sizes.0 && sizes.1))));
+        check(
+            "L124",
+            &(sql.statements.len() + usize::from(!(sizes.0 && sizes.1))),
+        );
     }
 
     #[tokio::test]
-    async fn associations__cascaded_eager_loading__test_eager_association_loading_with_has_many_sti_and_subclasses() {
+    async fn associations__cascaded_eager_loading__test_eager_association_loading_with_has_many_sti_and_subclasses(
+    ) {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let saved = Reply::new()
@@ -325,18 +412,31 @@ mod sti {
             .create(&tx)
             .await;
         check("L132", &saved.is_ok());
-        let topics = Topic::query().with(Topic::replies).order_by(Topic::id).all(&tx).await.unwrap();
+        let topics = Topic::query()
+            .with(Topic::replies)
+            .order_by(Topic::id)
+            .all(&tx)
+            .await
+            .unwrap();
         let (sizes, sql) =
             capture(async { (topics[0].replies().len(), topics[1].replies().len()) }).await;
-        check("L135", &(sql.statements.len() + usize::from(sizes != (2, 0))));
+        check(
+            "L135",
+            &(sql.statements.len() + usize::from(sizes != (2, 0))),
+        );
     }
 
     #[tokio::test]
-    async fn associations__cascaded_eager_loading__test_eager_association_loading_with_belongs_to_sti() {
+    async fn associations__cascaded_eager_loading__test_eager_association_loading_with_belongs_to_sti(
+    ) {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let replies =
-            Reply::query().with(Reply::topic).order_by(Reply::parent_id).all(&tx).await.unwrap();
+        let replies = Reply::query()
+            .with(Reply::topic)
+            .order_by(Reply::parent_id)
+            .all(&tx)
+            .await
+            .unwrap();
         let plain: Vec<&Reply> = replies.iter().map(|r| &**r).collect();
         check("L143", &plain);
         let (_, sql) = capture(async { replies[0].topic().is_some() }).await;
@@ -345,27 +445,40 @@ mod sti {
 
     /// `includes: { posts: [:special_comments, :very_special_comment] }` for `posts.id = 4`.
     #[tokio::test]
-    async fn associations__cascaded_eager_loading__test_eager_association_loading_with_multiple_stis_and_order() {
+    async fn associations__cascaded_eager_loading__test_eager_association_loading_with_multiple_stis_and_order(
+    ) {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let author = Author::query()
-            .with(Author::posts.with(Post::special_comments).with(Post::very_special_comment))
+            .with(
+                Author::posts
+                    .with(Post::special_comments)
+                    .with(Post::very_special_comment),
+            )
             .filter(Author::id.eq(Id::<Author>::new(1)))
             .first(&tx)
             .await
             .unwrap()
             .unwrap();
         check("L150", &*author);
-        let post = author.posts().iter().find(|p| p.id.into_inner() == 4).unwrap();
+        let post = author
+            .posts()
+            .iter()
+            .find(|p| p.id.into_inner() == 4)
+            .unwrap();
         let (_, sql) = capture(async {
-            (post.special_comments().len(), post.very_special_comment().is_some())
+            (
+                post.special_comments().len(),
+                post.very_special_comment().is_some(),
+            )
         })
         .await;
         check("L151", &sql.statements.len());
     }
 
     #[tokio::test]
-    async fn associations__cascaded_eager_loading__test_eager_association_loading_of_stis_with_multiple_references() {
+    async fn associations__cascaded_eager_loading__test_eager_association_loading_of_stis_with_multiple_references(
+    ) {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let authors = Author::query()
@@ -384,10 +497,17 @@ mod sti {
             .unwrap();
         let plain: Vec<&Author> = authors.iter().map(|a| &**a).collect();
         check("L159", &plain);
-        let post = authors[0].posts().iter().find(|p| p.id.into_inner() == 4).unwrap();
+        let post = authors[0]
+            .posts()
+            .iter()
+            .find(|p| p.id.into_inner() == 4)
+            .unwrap();
         let (_, sql) = capture(async {
             let back = post.special_comments()[0].post();
-            (back.special_comments().len(), back.very_special_comment().is_some())
+            (
+                back.special_comments().len(),
+                back.very_special_comment().is_some(),
+            )
         })
         .await;
         check("L160", &sql.statements.len());

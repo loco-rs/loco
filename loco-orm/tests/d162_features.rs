@@ -141,21 +141,25 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         street: "Elm".into(),
         city: "Oslo".into(),
     };
-    assert_eq!(Note::query().filter((&home).matches()).all(db).await?.len(), 1);
+    assert_eq!(
+        Note::query().filter((&home).matches()).all(db).await?.len(),
+        1
+    );
     let both = Note::query()
-        .filter(Cond::any_of([&home, &elm].into_iter().map(Composed::matches)))
+        .filter(Cond::any_of(
+            [&home, &elm].into_iter().map(Composed::matches),
+        ))
         .all(db)
         .await?;
     assert_eq!(both.len(), 2);
     assert!(Note::query()
-        .filter(Cond::any_of(Vec::<&Address>::new().into_iter().map(Composed::matches)))
+        .filter(Cond::any_of(
+            Vec::<&Address>::new().into_iter().map(Composed::matches)
+        ))
         .all(db)
         .await?
         .is_empty());
-    let blank = Note::query()
-        .filter(Address::blank())
-        .all(db)
-        .await?;
+    let blank = Note::query().filter(Address::blank()).all(db).await?;
     assert_eq!(
         blank.into_iter().map(|n| n.id).collect::<Vec<_>>(),
         vec![c.id]

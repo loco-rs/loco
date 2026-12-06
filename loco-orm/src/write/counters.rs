@@ -31,7 +31,11 @@ pub trait CounterReset<M: Keyed>: Send {
 
 impl<M: Keyed> CounterReset<M> for () {
     const ACTIVE: bool = false;
-    async fn counts<E: Executor>(&self, _key: &M::Key, _db: &E) -> Result<Vec<(&'static str, i64)>> {
+    async fn counts<E: Executor>(
+        &self,
+        _key: &M::Key,
+        _db: &E,
+    ) -> Result<Vec<(&'static str, i64)>> {
         Ok(Vec::new())
     }
 }
@@ -226,7 +230,8 @@ where
         filter,
         returning: Vec::new(),
     };
-    db.__execute(crate::render::update(&ast, db.dialect())?).await
+    db.__execute(crate::render::update(&ast, db.dialect())?)
+        .await
 }
 
 fn wide<M: Model>(column: &str) -> bool {

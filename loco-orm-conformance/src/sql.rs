@@ -64,7 +64,10 @@ impl Sql {
         let (text, binds) = query
             .to_sql_with_binds(dialect)
             .unwrap_or_else(|e| panic!("oracle: cannot render the query: {e}"));
-        Self { statements: vec![text], binds: vec![binds] }
+        Self {
+            statements: vec![text],
+            binds: vec![binds],
+        }
     }
 
     /// The binds of statement `i`; empty when it had none.
@@ -817,13 +820,21 @@ fn qualify_columns(toks: &[Tok], schema: &Schema) -> (Vec<Tok>, usize) {
     let mut k = 0;
     let mut bare = 0;
     while k < toks.len() {
-        if let (Tok::Word(t), Some(Tok::Op(dot)), Some(Tok::Word(c))) = (&toks[k], toks.get(k + 1), toks.get(k + 2)) {
+        if let (Tok::Word(t), Some(Tok::Op(dot)), Some(Tok::Word(c))) =
+            (&toks[k], toks.get(k + 1), toks.get(k + 2))
+        {
             if dot == "." {
                 let hit = schema.columns(&t.to_ascii_lowercase()).and_then(|cols| {
-                    cols.iter().find(|(name, _)| name.eq_ignore_ascii_case(c)).map(|(name, _)| name.clone())
+                    cols.iter()
+                        .find(|(name, _)| name.eq_ignore_ascii_case(c))
+                        .map(|(name, _)| name.clone())
                 });
                 if let Some(col) = hit {
-                    owned.extend([Tok::Ident(t.to_ascii_lowercase()), Tok::Op(".".into()), Tok::Ident(col)]);
+                    owned.extend([
+                        Tok::Ident(t.to_ascii_lowercase()),
+                        Tok::Op(".".into()),
+                        Tok::Ident(col),
+                    ]);
                     bare += 1;
                     k += 3;
                     continue;
@@ -842,15 +853,24 @@ fn qualify_columns(toks: &[Tok], schema: &Schema) -> (Vec<Tok>, usize) {
             let prev = toks.get(i.checked_sub(1)?)?;
             let next = toks.get(i + 1)?;
             // `ORDER BY title DESC`: a bare name after `BY` (D169), read against the `FROM` before it.
-            let by = word(prev, "BY") && (word(next, "ASC") || word(next, "DESC") || word(next, "LIMIT"));
+            let by = word(prev, "BY")
+                && (word(next, "ASC") || word(next, "DESC") || word(next, "LIMIT"));
             // `WHERE replies_count > 0` (D173): a bare name that opens a comparison, read against
             // the `FROM` before it.
             let cmp = matches!(next, Tok::Op(o) if ["<", ">", "=", "<=", ">=", "<>", "!="].contains(&o.as_str()))
                 || word(next, "LIKE")
                 || word(next, "IN")
                 || word(next, "IS");
-            let by = by || ((word(prev, "WHERE") || word(prev, "AND") || word(prev, "OR") || op(prev, "(")) && cmp);
-            if !by && (!(word(prev, "SELECT") || op(prev, ",")) || !(word(next, "FROM") || op(next, ","))) {
+            let by = by
+                || ((word(prev, "WHERE")
+                    || word(prev, "AND")
+                    || word(prev, "OR")
+                    || op(prev, "("))
+                    && cmp);
+            if !by
+                && (!(word(prev, "SELECT") || op(prev, ","))
+                    || !(word(next, "FROM") || op(next, ",")))
+            {
                 return None;
             }
             let start = if by {

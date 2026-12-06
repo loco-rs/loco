@@ -16,8 +16,8 @@
 use std::sync::{Arc, Mutex};
 
 use loco_orm::prelude::*;
-use loco_orm::{Destroy, Graph};
 use loco_orm::raw;
+use loco_orm::{Destroy, Graph};
 
 #[model(table = "d164_crews")]
 #[has_and_belongs_to_many(tags: Tag, join_table = "d164_crews_tags", autosave)]

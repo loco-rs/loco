@@ -3,7 +3,12 @@
 //! statements for both dialects; behaviour on SQLite always and Postgres when
 //! `ORM_PG_URL` is set. `docs/guide/querying.md` §56 is `guide_reflection`.
 
-#![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used, clippy::too_many_lines)]
+#![allow(
+    clippy::panic,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::too_many_lines
+)]
 
 use loco_orm::prelude::*;
 use loco_orm::raw;
@@ -51,7 +56,10 @@ async fn every_check(db: &Db) -> Result<()> {
     let names: Vec<_> = cols.iter().map(|c| c.name.as_str()).collect();
     assert_eq!(names, ["id", "author_id", "title", "price", "flag", "note"]);
     let price = &cols[3];
-    assert_eq!((price.ty, price.precision, price.scale), (DbColumnType::Numeric, Some(8), Some(2)));
+    assert_eq!(
+        (price.ty, price.precision, price.scale),
+        (DbColumnType::Numeric, Some(8), Some(2))
+    );
     assert_eq!(price.default, Some(DbDefault::Literal("1.5".into())));
     assert_eq!(cols[4].default_bool(), Some(true));
     assert!(cols[5].null && cols[5].default.is_none());
@@ -59,10 +67,17 @@ async fn every_check(db: &Db) -> Result<()> {
 
     let idx = schema.indexes("s2_books").await?;
     assert_eq!(idx.len(), 2);
-    assert!(schema.index_exists("s2_books", &["author_id", "title"]).await?);
+    assert!(
+        schema
+            .index_exists("s2_books", &["author_id", "title"])
+            .await?
+    );
     assert!(schema.index_exists("s2_books", &["title"]).await?);
     assert!(!schema.index_exists("s2_books", &["note"]).await?);
-    let u = schema.index_named("s2_books", "s2_books_title").await?.unwrap();
+    let u = schema
+        .index_named("s2_books", "s2_books_title")
+        .await?
+        .unwrap();
     assert!(u.unique);
 
     let fks = schema.foreign_keys("s2_books").await?;
@@ -72,7 +87,11 @@ async fn every_check(db: &Db) -> Result<()> {
     assert_eq!(fks[0].primary_keys, ["id"]);
     assert_eq!(fks[0].on_delete, DbAction::Cascade);
     assert!(schema.foreign_key_exists("s2_books", "s2_authors").await?);
-    assert!(schema.foreign_key_exists_on("s2_books", "author_id").await?);
+    assert!(
+        schema
+            .foreign_key_exists_on("s2_books", "author_id")
+            .await?
+    );
     assert!(!schema.foreign_key_exists_on("s2_books", "title").await?);
 
     // the typed forms: a model and typed columns, no strings
@@ -82,7 +101,10 @@ async fn every_check(db: &Db) -> Result<()> {
     assert_eq!(schema.primary_key_of::<S2Book>().await?, ["id"]);
     assert!(schema.table_exists_of::<S2Book>().await?);
     assert!(schema.column_exists_of(S2Book::title).await?);
-    assert_eq!(schema.column_of(S2Book::price).await?.unwrap().scale, Some(2));
+    assert_eq!(
+        schema.column_of(S2Book::price).await?.unwrap().scale,
+        Some(2)
+    );
     assert!(schema.index_exists_of(S2Book::title).await?);
     assert!(!schema.index_exists_of(S2Book::note).await?);
     assert!(schema.foreign_key_exists_of(S2Book::author_id).await?);

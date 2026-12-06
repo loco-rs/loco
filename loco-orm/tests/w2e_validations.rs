@@ -107,7 +107,12 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     );
     assert_eq!(kinds(&bad, Post::state), vec![ErrorKind::Inclusion]);
     assert_eq!(kinds(&bad, Post::internal), vec![ErrorKind::Present]);
-    let custom = Post::new().title("fine").slug("admin").create(db).await.unwrap_err();
+    let custom = Post::new()
+        .title("fine")
+        .slug("admin")
+        .create(db)
+        .await
+        .unwrap_err();
     assert_eq!(kinds(&custom, Post::slug), vec![ErrorKind::Custom]);
 
     // A failed create sent nothing.
@@ -119,7 +124,13 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // An update checks the columns it sets, not the ones it leaves.
     let kept = ok.change().slug("fine-slug").update(db).await?;
     assert_eq!(kept.slug.as_deref(), Some("fine-slug"));
-    let broken = kept.clone().change().rating(0).update(db).await.unwrap_err();
+    let broken = kept
+        .clone()
+        .change()
+        .rating(0)
+        .update(db)
+        .await
+        .unwrap_err();
     assert_eq!(
         kinds(&broken, Post::rating),
         vec![ErrorKind::GreaterThanOrEqualTo { count: "1".into() }]
@@ -127,7 +138,12 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let stored = Post::find(kept.id, db).await?;
     assert_eq!(stored.rating, None);
     assert!(stored.clone().change().rating(0).validate().is_err());
-    stored.change().rating(0).skip_validation().update(db).await?;
+    stored
+        .change()
+        .rating(0)
+        .skip_validation()
+        .update(db)
+        .await?;
 
     // Bulk inserts check every row before the first statement.
     let rows = [Post::new().title("good"), Post::new().title("x")];

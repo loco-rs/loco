@@ -18,7 +18,10 @@ pub fn golden_hind(ship: &ShipParams) -> bool {
 
 /// `reject_if: proc { |attributes| attributes[:name].blank? }`.
 pub fn nameless_ship(ship: &ShipParams) -> bool {
-    ship.name.as_ref().and_then(|n| n.as_deref()).is_none_or(str::is_empty)
+    ship.name
+        .as_ref()
+        .and_then(|n| n.as_deref())
+        .is_none_or(str::is_empty)
 }
 
 /// `reject_if: proc { |attributes| attributes[:id].blank? }`.

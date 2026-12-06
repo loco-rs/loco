@@ -111,7 +111,10 @@ crate::ser_model!(HAccount);
 impl Callbacks for HAccount {
     fn before_delete(&self) -> Result<()> {
         if let Some(firm) = self.firm_id {
-            DESTROYED_ACCOUNT_IDS.lock().unwrap().push((firm, *self.id.get()));
+            DESTROYED_ACCOUNT_IDS
+                .lock()
+                .unwrap()
+                .push((firm, *self.id.get()));
         }
         Ok(())
     }

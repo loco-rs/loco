@@ -18,8 +18,8 @@
 use std::future::Future;
 
 use loco_orm::prelude::*;
-use loco_orm::Primary;
 use loco_orm::raw;
+use loco_orm::Primary;
 
 #[model]
 pub struct Entry {

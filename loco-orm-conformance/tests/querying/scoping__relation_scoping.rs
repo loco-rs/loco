@@ -62,7 +62,12 @@ async fn scoping__relation_scoping__test_scoped_find_first() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let scope = Developer::filter(Developer::salary.eq(100_000)).scoping();
-    let first = scope.all().order_by(Developer::name).first(&tx).await.unwrap();
+    let first = scope
+        .all()
+        .order_by(Developer::name)
+        .first(&tx)
+        .await
+        .unwrap();
     check("L79", &first.as_ref().map(Dev));
 }
 
@@ -80,8 +85,14 @@ async fn scoping__relation_scoping__test_scoped_find_last_preserves_scope() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let scope = Developer::query().order_by(Developer::salary).scoping();
-    check("L96", &scope.all().last(&tx).await.unwrap().as_ref().map(Dev));
-    check("L97", &scope.all().first(&tx).await.unwrap().as_ref().map(Dev));
+    check(
+        "L96",
+        &scope.all().last(&tx).await.unwrap().as_ref().map(Dev),
+    );
+    check(
+        "L97",
+        &scope.all().first(&tx).await.unwrap().as_ref().map(Dev),
+    );
 }
 
 #[tokio::test]
@@ -209,7 +220,10 @@ async fn scoping__relation_scoping__test_nested_scoped_create() {
     let inner = outer.scoping(Comment::query().create_with(Comment::new().post_id(Id::new(2))));
     let comment = inner
         .all()
-        .create(Comment::new().body("Hey guys, nested scopes are broken. Please fix!".to_owned()), &tx)
+        .create(
+            Comment::new().body("Hey guys, nested scopes are broken. Please fix!".to_owned()),
+            &tx,
+        )
         .await
         .unwrap();
     check("L506", &comment.post_id.get());
@@ -221,7 +235,9 @@ async fn scoping__relation_scoping__test_nested_exclusive_scope_for_create() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let outer = Comment::query()
-        .create_with(Comment::new().body("Hey guys, nested scopes are broken. Please fix!".to_owned()))
+        .create_with(
+            Comment::new().body("Hey guys, nested scopes are broken. Please fix!".to_owned()),
+        )
         .scoping();
     // `Comment.unscoped.create_with(post_id: 1).scoping { .. }`
     let exclusive = outer
@@ -345,7 +361,12 @@ mod sti {
     #[tokio::test]
     async fn scoping__relation_scoping__test_scoping_respects_sti_constraint() {
         let cx = Cx::new(&[
-            "authors", "author_addresses", "developers", "projects", "comments", "posts",
+            "authors",
+            "author_addresses",
+            "developers",
+            "projects",
+            "comments",
+            "posts",
             "developers_projects",
         ])
         .await;
