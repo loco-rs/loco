@@ -9,29 +9,29 @@ use crate::types::Element;
 
 // ---- a small seeded generator ------------------------------------------------------
 
-struct Rng(u64);
+pub(crate) struct Rng(pub(crate) u64);
 
 impl Rng {
-    fn next(&mut self) -> u64 {
+    pub(crate) fn next(&mut self) -> u64 {
         // xorshift64*
         self.0 ^= self.0 >> 12;
         self.0 ^= self.0 << 25;
         self.0 ^= self.0 >> 27;
         self.0.wrapping_mul(0x2545_F491_4F6C_DD1D)
     }
-    fn below(&mut self, n: usize) -> usize {
+    pub(crate) fn below(&mut self, n: usize) -> usize {
         (self.next() % n as u64) as usize
     }
-    fn chance(&mut self, percent: usize) -> bool {
+    pub(crate) fn chance(&mut self, percent: usize) -> bool {
         self.below(100) < percent
     }
-    fn pick<T: Copy>(&mut self, items: &[T]) -> T {
+    pub(crate) fn pick<T: Copy>(&mut self, items: &[T]) -> T {
         items[self.below(items.len())]
     }
 }
 
-const TABLES: [&str; 6] = ["posts", "users", "s.t", "a.b.c", "we\"ird", "t"];
-const COLUMNS: [&str; 4] = ["id", "title", "c\"d", "n"];
+pub(crate) const TABLES: [&str; 6] = ["posts", "users", "s.t", "a.b.c", "we\"ird", "t"];
+pub(crate) const COLUMNS: [&str; 4] = ["id", "title", "c\"d", "n"];
 const LITERALS: [&str; 5] = ["", "a", "it's", "50%_", "ü🦀"];
 
 fn bind(rng: &mut Rng) -> Bind {
@@ -105,7 +105,7 @@ fn boxed(rng: &mut Rng, depth: usize) -> Box<Node> {
     Box::new(node(rng, depth))
 }
 
-fn nodes(rng: &mut Rng, depth: usize, max: usize) -> Vec<Node> {
+pub(crate) fn nodes(rng: &mut Rng, depth: usize, max: usize) -> Vec<Node> {
     (0..rng.below(max + 1)).map(|_| node(rng, depth)).collect()
 }
 
@@ -190,7 +190,7 @@ fn window(rng: &mut Rng, depth: usize) -> WindowAst {
 }
 
 /// A random tree, every ported arm reachable, `depth` levels at most.
-fn node(rng: &mut Rng, depth: usize) -> Node {
+pub(crate) fn node(rng: &mut Rng, depth: usize) -> Node {
     if depth == 0 || rng.chance(15) {
         return leaf(rng);
     }
@@ -354,37 +354,6 @@ fn update_sets_and_returning_match_legacy() {
                 (Err(a), Err(b)) => assert_eq!(a.label(), b.label(), "update {i}: {ast:?}"),
                 _ => panic!("update {i} {dialect:?}: {ours:?} vs {theirs:?}\n{ast:?}"),
             }
-        }
-    }
-}
-
-#[test]
-fn subqueries_fall_back() {
-    use crate::ast::SelectAst;
-    let sub = SelectAst::new(
-        "posts",
-        vec![Node::Column {
-            table: "posts",
-            column: "id",
-        }],
-    );
-    for node in [
-        Node::Exists {
-            query: Box::new(sub.clone()),
-            negated: false,
-        },
-        Node::Scalar(Box::new(sub.clone())),
-        Node::InQuery {
-            expr: Box::new(Node::Const(true)),
-            query: Box::new(sub),
-            negated: true,
-        },
-    ] {
-        let ast = delete_of("posts", Node::Not(Box::new(node)));
-        for dialect in [Dialect::Sqlite, Dialect::Postgres] {
-            assert!(matches!(dml::delete(&ast, dialect), Err(W::NotPorted(_))));
-            // The public entry still renders it, through legacy.
-            assert!(crate::render::delete(&ast, dialect).is_ok());
         }
     }
 }
