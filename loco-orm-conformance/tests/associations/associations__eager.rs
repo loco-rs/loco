@@ -869,10 +869,19 @@ async fn associations__eager__test_eager_load_belongs_to_with_string_keys() {
 
 #[tokio::test]
 async fn associations__eager__test_eager_with_has_many_through() {
-    // Rails L602: collection-proxy
-    if gap("collection-proxy") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let michael = e4::ReaderPerson::query().order_by(e4::ReaderPerson::id).first(&tx).await.unwrap().unwrap();
+    let with_comments = michael.related(e4::ReaderPerson::posts).with(f1::Post::comments).order_by(f1::Post::id).all(&tx).await.unwrap();
+    let with_author = michael.related(e4::ReaderPerson::posts).with(f1::Post::author).order_by(f1::Post::id).all(&tx).await.unwrap();
+    let with_both = michael.related(e4::ReaderPerson::posts).with(f1::Post::comments).with(f1::Post::author).order_by(f1::Post::id).all(&tx).await.unwrap();
+    check("L606", &with_comments.iter().map(|p| p.comments().len()).sum::<usize>());
+    let (.., sql) = capture(async { Ok::<_, loco_orm::Error>(with_author[0].author().cloned()) }).await;
+    check("L607#0", &sql.statements.len());
+    check("L607#1", &with_author[0].author().cloned());
+    let (.., sql) = capture(async { Ok::<_, loco_orm::Error>(with_both[0].author().cloned()) }).await;
+    check("L608#0", &sql.statements.len());
+    check("L608#1", &with_both[0].author().cloned());
 }
 
 #[tokio::test]
@@ -1344,10 +1353,16 @@ async fn associations__eager__test_include_has_one_using_primary_key() {
 
 #[tokio::test]
 async fn associations__eager__test_preloading_empty_belongs_to() {
-    // Rails L1300: sti (the dangling key is the new client's own id; `firm` reads only `Firm` rows)
-    if gap("sti") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let max = Company::query().maximum(Company::id, &tx).await.unwrap().unwrap();
+    let c = Client::new().name("Foo").client_of(Id::<Company>::new(*max.get() + 1)).create(&tx).await.unwrap();
+    let (client, sql) = capture(Client::query().with(Client::firm).find(c.id, &tx)).await;
+    check("L1303", &sql.statements.len());
+    let client = client.unwrap();
+    let (.., sql) = capture(async { Ok::<_, loco_orm::Error>(client.firm().map(|f| f.id)) }).await;
+    check("L1304", &sql.statements.len());
+    check("L1305", &client.client_of);
 }
 
 #[tokio::test]

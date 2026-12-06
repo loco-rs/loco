@@ -132,3 +132,13 @@ pub struct MultiPost {
     pub title: String,
 }
 crate::ser_model!(MultiPost);
+
+/// `Person` with `has_many :readers` and `has_many :posts, through: :readers`.
+#[model(table = "people")]
+#[has_many(readers: f1::Reader, foreign_key = person_id)]
+#[has_many(posts: f1::Post, through = readers, source = post)]
+pub struct ReaderPerson {
+    pub id: Id<ReaderPerson>,
+    pub first_name: String,
+}
+crate::ser_model!(ReaderPerson);
