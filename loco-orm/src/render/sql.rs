@@ -1,0 +1,544 @@
+//! The SQL buffer and the bind sink of loco-orm's own writer (arch-sql-writer §2.1,
+//! §2.4, step S1). Nothing routes through it yet.
+#![allow(dead_code)] // routed from S2 on
+
+use std::marker::PhantomData;
+
+use super::dialect::{with_digits, SqlDialect};
+use crate::ast::Statement;
+use crate::error::{Dialect, Error, Result};
+use crate::types::{Bind, Element, LogicalType};
+
+/// Where a writer puts SQL text and binds. One generic walker serves a full render
+/// ([`SqlBuf`]) and the binds-only cache-hit path ([`BindsOnly`]).
+pub(crate) trait Sink {
+    const WRITES_SQL: bool;
+    /// Keywords and punctuation, verbatim.
+    fn push(&mut self, s: &str);
+    fn push_char(&mut self, c: char);
+    /// A placeholder (plus `CAST(.. AS t[])` for an array) and the normalised bind.
+    fn bind(&mut self, b: &Bind) -> Result<()>;
+    /// A `LIMIT`/`OFFSET` value: a bind that must fit `i64` (it was `BigUnsigned`).
+    fn bind_u64(&mut self, n: u64) -> Result<()> {
+        self.bind(&Bind::I64(i64::try_from(n).map_err(|_| out_of_range(n))?))
+    }
+}
+
+/// SQL text plus binds. `D` fixes the placeholder style at compile time.
+pub(crate) struct SqlBuf<D: SqlDialect> {
+    sql: String,
+    binds: Vec<Bind>,
+    _d: PhantomData<D>,
+}
+
+impl<D: SqlDialect> Default for SqlBuf<D> {
+    fn default() -> Self {
+        Self::with_capacity(0, 0)
+    }
+}
+
+impl<D: SqlDialect> SqlBuf<D> {
+    /// `sql` bytes and `binds` entries reserved up front.
+    pub fn with_capacity(sql: usize, binds: usize) -> Self {
+        Self {
+            sql: String::with_capacity(sql),
+            binds: Vec::with_capacity(binds),
+            _d: PhantomData,
+        }
+    }
+
+    /// The statement; `reports` and `skip_cache` are set by the caller.
+    pub fn finish(self) -> Statement {
+        Statement {
+            sql: self.sql,
+            binds: self.binds,
+            reports: Vec::new(),
+            skip_cache: false,
+        }
+    }
+
+    pub fn as_sql(&self) -> &str {
+        &self.sql
+    }
+}
+
+impl<D: SqlDialect> Sink for SqlBuf<D> {
+    const WRITES_SQL: bool = true;
+    fn push(&mut self, s: &str) {
+        self.sql.push_str(s);
+    }
+    fn push_char(&mut self, c: char) {
+        self.sql.push(c);
+    }
+    fn bind(&mut self, b: &Bind) -> Result<()> {
+        let (bind, cast) = normalise(b, D::DIALECT)?;
+        // Count after the checks: a failed bind writes nothing.
+        let n = self.binds.len() + 1;
+        match cast {
+            Some(ty) => {
+                self.sql.push_str("CAST(");
+                D::placeholder(&mut self.sql, n);
+                self.sql.push_str(" AS ");
+                self.sql.push_str(ty);
+                self.sql.push(')');
+            }
+            None => D::placeholder(&mut self.sql, n),
+        }
+        self.binds.push(bind);
+        Ok(())
+    }
+}
+
+/// Collects binds only: the cache-hit path. Writes no text.
+pub(crate) struct BindsOnly(pub Vec<Bind>);
+
+impl Sink for BindsOnly {
+    const WRITES_SQL: bool = false;
+    fn push(&mut self, _: &str) {}
+    fn push_char(&mut self, _: char) {}
+    fn bind(&mut self, b: &Bind) -> Result<()> {
+        // The dialect was checked when the cached text was rendered.
+        let (bind, _) = normalise(b, Dialect::Postgres)?;
+        self.0.push(bind);
+        Ok(())
+    }
+}
+
+/// Helpers on any sink; all write from `&str`, no intermediate `String`.
+pub(crate) trait SinkExt: Sink {
+    /// `"na""me"`.
+    fn ident(&mut self, name: &str) {
+        self.push_char('"');
+        for (i, part) in name.split('"').enumerate() {
+            if i > 0 {
+                self.push("\"\"");
+            }
+            self.push(part);
+        }
+        self.push_char('"');
+    }
+    /// `schema.t` is `"schema"."t"`, one quoted identifier per dot-separated part
+    /// (what `ddl::quote_table` does).
+    fn table(&mut self, name: &str) {
+        for (i, part) in name.split('.').enumerate() {
+            if i > 0 {
+                self.push_char('.');
+            }
+            self.ident(part);
+        }
+    }
+    /// `schema.t` as ONE identifier, `"schema.t"` (Q9, phase A only).
+    fn table_one(&mut self, name: &str) {
+        self.ident(name);
+    }
+    /// `"t"."c"`, or `"s"."t"."c"` for a schema-qualified table.
+    fn column(&mut self, table: &str, column: &str) {
+        self.table(table);
+        self.push_char('.');
+        self.ident(column);
+    }
+    /// `"a", "b"`.
+    fn idents(&mut self, names: &[&str]) {
+        for (i, name) in names.iter().enumerate() {
+            if i > 0 {
+                self.push(", ");
+            }
+            self.ident(name);
+        }
+    }
+    /// Decimal digits, through a stack buffer.
+    fn uint(&mut self, n: u64) {
+        if Self::WRITES_SQL {
+            with_digits(n, |d| self.push(d));
+        }
+    }
+    /// `'it''s'` (DDL only).
+    fn text_literal(&mut self, s: &str) {
+        self.push_char('\'');
+        for (i, part) in s.split('\'').enumerate() {
+            if i > 0 {
+                self.push("''");
+            }
+            self.push(part);
+        }
+        self.push_char('\'');
+    }
+    fn list<T>(
+        &mut self,
+        items: &[T],
+        sep: &str,
+        mut f: impl FnMut(&mut Self, &T) -> Result<()>,
+    ) -> Result<()> {
+        for (i, item) in items.iter().enumerate() {
+            if i > 0 {
+                self.push(sep);
+            }
+            f(self, item)?;
+        }
+        Ok(())
+    }
+    fn parens(&mut self, f: impl FnOnce(&mut Self) -> Result<()>) -> Result<()> {
+        self.push_char('(');
+        f(self)?;
+        self.push_char(')');
+        Ok(())
+    }
+}
+
+impl<S: Sink> SinkExt for S {}
+
+fn out_of_range(n: u64) -> Error {
+    Error::ValueOutOfRange {
+        column: None,
+        message: format!("{n} does not fit a 64-bit signed integer"),
+    }
+}
+
+/// §2.4: the `bind_to_value` / `value_to_bind` round trip, applied directly. An array
+/// becomes its PostgreSQL text form (the cast name is returned beside it); a null array
+/// becomes `Null(Text)` under the cast; `Unencodable` is a configuration error; an
+/// array on SQLite is `Unsupported`, before anything is written.
+pub(crate) fn normalise(b: &Bind, dialect: Dialect) -> Result<(Bind, Option<&'static str>)> {
+    Ok(match b {
+        Bind::Array(element, items) => {
+            if dialect != Dialect::Postgres {
+                return Err(Error::Unsupported {
+                    feature: "array columns",
+                    dialect,
+                });
+            }
+            (
+                Bind::Text(array_literal(items)?),
+                Some(array_type(*element)),
+            )
+        }
+        Bind::Null(LogicalType::Array(element)) => {
+            if dialect != Dialect::Postgres {
+                return Err(Error::Unsupported {
+                    feature: "array columns",
+                    dialect,
+                });
+            }
+            (Bind::Null(LogicalType::Text), Some(array_type(*element)))
+        }
+        Bind::Unencodable(message) => return Err(Error::Configuration(message.clone())),
+        other => (other.clone(), None),
+    })
+}
+
+fn array_type(element: Element) -> &'static str {
+    match element {
+        Element::Bool => "boolean[]",
+        Element::SmallInt => "smallint[]",
+        Element::Integer => "integer[]",
+        Element::BigInt => "bigint[]",
+        Element::Double => "double precision[]",
+        Element::Text => "text[]",
+        Element::Uuid => "uuid[]",
+    }
+}
+
+/// PostgreSQL's text form of an array: `{1,2}`, `{"a","b \"quoted\""}`.
+fn array_literal(items: &[Bind]) -> Result<String> {
+    use std::fmt::Write as _;
+    let mut out = String::from("{");
+    for (n, item) in items.iter().enumerate() {
+        if n > 0 {
+            out.push(',');
+        }
+        // Writing to a `String` cannot fail.
+        let _ = match item {
+            Bind::Bool(v) => write!(out, "{}", if *v { 't' } else { 'f' }),
+            Bind::I16(v) => write!(out, "{v}"),
+            Bind::I32(v) => write!(out, "{v}"),
+            Bind::I64(v) => write!(out, "{v}"),
+            Bind::F64(v) if v.is_nan() => write!(out, "NaN"),
+            Bind::F64(v) if v.is_infinite() => {
+                write!(out, "{}Infinity", if *v < 0.0 { "-" } else { "" })
+            }
+            Bind::F64(v) => write!(out, "{v:?}"),
+            Bind::Uuid(v) => write!(out, "{}", v.hyphenated()),
+            Bind::Text(v) => {
+                out.push('"');
+                for c in v.chars() {
+                    if matches!(c, '"' | '\\') {
+                        out.push('\\');
+                    }
+                    out.push(c);
+                }
+                out.push('"');
+                Ok(())
+            }
+            other => {
+                return Err(Error::Configuration(format!(
+                    "{other:?} cannot be an array element"
+                )))
+            }
+        };
+    }
+    out.push('}');
+    Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::dialect::{Postgres, Sqlite};
+    use super::*;
+    use crate::types::Element;
+
+    fn ident_of(name: &str) -> String {
+        let mut b = SqlBuf::<Sqlite>::with_capacity(32, 0);
+        b.ident(name);
+        b.finish().sql
+    }
+
+    #[test]
+    fn identifiers_quote_and_double() {
+        assert_eq!(ident_of("users"), r#""users""#);
+        assert_eq!(ident_of(r#"na"me"#), r#""na""me""#);
+        assert_eq!(ident_of(r#""""#), r#""""""""#);
+        assert_eq!(ident_of(""), r#""""#);
+        assert_eq!(ident_of("tåble_名前_🦀"), "\"tåble_名前_🦀\"");
+    }
+
+    #[test]
+    fn tables_and_columns_split_schemas() {
+        let mut b = SqlBuf::<Postgres>::default();
+        b.table("schema.table");
+        b.push_char(' ');
+        b.table_one("schema.table");
+        b.push_char(' ');
+        b.column("t", "c");
+        b.push_char(' ');
+        b.column("s.t", r#"c"d"#);
+        b.push_char(' ');
+        b.idents(&["a", "b"]);
+        assert_eq!(
+            b.as_sql(),
+            r#""schema"."table" "schema.table" "t"."c" "s"."t"."c""d" "a", "b""#
+        );
+    }
+
+    #[test]
+    fn helpers_write_numbers_literals_lists() {
+        let mut b = SqlBuf::<Sqlite>::default();
+        b.uint(0);
+        b.push_char(' ');
+        b.uint(u64::MAX);
+        b.push_char(' ');
+        b.text_literal("it's");
+        b.push_char(' ');
+        b.list(&[1u64, 2, 3], ", ", |s, n| {
+            s.uint(*n);
+            Ok(())
+        })
+        .unwrap();
+        b.parens(|s| {
+            s.push("x");
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(b.as_sql(), "0 18446744073709551615 'it''s' 1, 2, 3(x)");
+    }
+
+    #[test]
+    fn no_per_push_allocation_for_quoting() {
+        // Quoting writes into the reserved buffer: capacity never grows.
+        let mut b = SqlBuf::<Sqlite>::with_capacity(256, 0);
+        let before = b.sql.capacity();
+        for _ in 0..8 {
+            b.ident(r#"a"b"#);
+            b.table("s.t");
+        }
+        assert_eq!(b.sql.capacity(), before);
+        assert!(before >= 256);
+    }
+
+    #[test]
+    fn with_capacity_reserves_both() {
+        let b = SqlBuf::<Postgres>::with_capacity(100, 7);
+        assert!(b.sql.capacity() >= 100 && b.binds.capacity() >= 7);
+    }
+
+    #[test]
+    fn placeholders_number_in_bind_order() {
+        let mut pg = SqlBuf::<Postgres>::default();
+        let mut lite = SqlBuf::<Sqlite>::default();
+        for i in 0..3 {
+            pg.bind(&Bind::I64(i)).unwrap();
+            pg.push_char(',');
+            lite.bind(&Bind::I64(i)).unwrap();
+            lite.push_char(',');
+        }
+        assert_eq!(pg.as_sql(), "$1,$2,$3,");
+        assert_eq!(lite.as_sql(), "?,?,?,");
+        let stmt = pg.finish();
+        assert_eq!(stmt.binds, vec![Bind::I64(0), Bind::I64(1), Bind::I64(2)]);
+        assert!(stmt.reports.is_empty() && !stmt.skip_cache);
+    }
+
+    #[test]
+    fn placeholders_reach_seventy_thousand() {
+        let mut pg = SqlBuf::<Postgres>::with_capacity(0, 70_000);
+        for _ in 0..70_000 {
+            pg.bind(&Bind::Bool(true)).unwrap();
+            pg.push_char(' ');
+        }
+        assert!(pg.as_sql().ends_with("$69999 $70000 "));
+        assert_eq!(pg.finish().binds.len(), 70_000);
+    }
+
+    fn dt() -> chrono::DateTime<chrono::Utc> {
+        chrono::DateTime::from_timestamp(1_700_000_000, 0).unwrap()
+    }
+
+    /// Every non-array kind is what `value_to_bind(bind_to_value(b))` gives: the same
+    /// bind. (The legacy pair is checked in S0's dual render; this pins the identity.)
+    #[test]
+    fn scalar_binds_normalise_to_the_round_trip() {
+        let nulls = [
+            LogicalType::Bool,
+            LogicalType::SmallInt,
+            LogicalType::Integer,
+            LogicalType::BigInt,
+            LogicalType::Real,
+            LogicalType::Double,
+            LogicalType::Decimal,
+            LogicalType::Text,
+            LogicalType::Bytes,
+            LogicalType::Timestamp,
+            LogicalType::NaiveDateTime,
+            LogicalType::Date,
+            LogicalType::Time,
+            LogicalType::Uuid,
+            LogicalType::Json,
+        ];
+        let mut binds: Vec<Bind> = nulls.into_iter().map(Bind::Null).collect();
+        binds.extend([
+            Bind::Bool(true),
+            Bind::I16(-3),
+            Bind::I32(7),
+            Bind::I64(i64::MIN),
+            Bind::F32(1.5),
+            Bind::F64(-2.25),
+            Bind::Text("it's \"x\"".into()),
+            Bind::Bytes(vec![0, 1, 255]),
+            Bind::Timestamp(dt()),
+            Bind::NaiveDateTime(dt().naive_utc()),
+            Bind::Date(dt().date_naive()),
+            Bind::Time(dt().time()),
+            Bind::Uuid(uuid::Uuid::nil()),
+            Bind::Decimal(rust_decimal::Decimal::new(12345, 2)),
+            Bind::Json(serde_json::json!({"a": [1, null]})),
+        ]);
+        for b in binds {
+            for d in [Dialect::Sqlite, Dialect::Postgres] {
+                let (n, cast) = normalise(&b, d).unwrap();
+                assert_eq!(n, b, "{b:?}");
+                assert!(cast.is_none());
+            }
+            let mut buf = SqlBuf::<Sqlite>::default();
+            buf.bind(&b).unwrap();
+            assert_eq!(buf.as_sql(), "?");
+            let mut only = BindsOnly(Vec::new());
+            only.bind(&b).unwrap();
+            assert_eq!(only.0, vec![b]);
+        }
+    }
+
+    #[test]
+    fn array_binds_go_out_as_text_under_a_cast() {
+        let cases = [
+            (Element::Bool, "boolean[]", vec![Bind::Bool(true), Bind::Bool(false)], "{t,f}"),
+            (Element::SmallInt, "smallint[]", vec![Bind::I16(1)], "{1}"),
+            (Element::Integer, "integer[]", vec![Bind::I32(1), Bind::I32(-2)], "{1,-2}"),
+            (Element::BigInt, "bigint[]", vec![Bind::I64(9)], "{9}"),
+            (
+                Element::Double,
+                "double precision[]",
+                vec![Bind::F64(1.5), Bind::F64(f64::NAN), Bind::F64(f64::NEG_INFINITY)],
+                "{1.5,NaN,-Infinity}",
+            ),
+            (
+                Element::Text,
+                "text[]",
+                vec![Bind::Text("a\"b\\c".into()), Bind::Text("d".into())],
+                r#"{"a\"b\\c","d"}"#,
+            ),
+            (Element::Uuid, "uuid[]", vec![Bind::Uuid(uuid::Uuid::nil())], "{00000000-0000-0000-0000-000000000000}"),
+            (Element::Integer, "integer[]", vec![], "{}"),
+        ];
+        for (element, ty, items, text) in cases {
+            let b = Bind::Array(element, items);
+            let mut buf = SqlBuf::<Postgres>::default();
+            buf.bind(&b).unwrap();
+            assert_eq!(buf.as_sql(), format!("CAST($1 AS {ty})"));
+            assert_eq!(buf.finish().binds, vec![Bind::Text(text.into())]);
+
+            let null = Bind::Null(LogicalType::Array(element));
+            let mut buf = SqlBuf::<Postgres>::default();
+            buf.bind(&null).unwrap();
+            assert_eq!(buf.as_sql(), format!("CAST($1 AS {ty})"));
+            assert_eq!(buf.finish().binds, vec![Bind::Null(LogicalType::Text)]);
+
+            let mut only = BindsOnly(Vec::new());
+            only.bind(&b).unwrap();
+            assert_eq!(only.0, vec![Bind::Text(text.into())]);
+        }
+    }
+
+    #[test]
+    fn array_binds_fail_on_sqlite_before_writing() {
+        for b in [
+            Bind::Array(Element::Integer, vec![Bind::I32(1)]),
+            Bind::Null(LogicalType::Array(Element::Text)),
+        ] {
+            let mut buf = SqlBuf::<Sqlite>::default();
+            let err = buf.bind(&b).unwrap_err();
+            assert!(matches!(
+                err,
+                Error::Unsupported { feature: "array columns", dialect: Dialect::Sqlite }
+            ));
+            assert_eq!(buf.as_sql(), "");
+            assert!(buf.finish().binds.is_empty());
+        }
+    }
+
+    #[test]
+    fn unencodable_and_bad_elements_are_configuration_errors() {
+        let mut buf = SqlBuf::<Postgres>::default();
+        let err = buf.bind(&Bind::Unencodable("nope".into())).unwrap_err();
+        assert!(matches!(err, Error::Configuration(m) if m == "nope"));
+        assert_eq!(buf.as_sql(), "");
+        let err = buf
+            .bind(&Bind::Array(Element::Integer, vec![Bind::Bytes(vec![])]))
+            .unwrap_err();
+        assert!(matches!(err, Error::Configuration(_)));
+        assert_eq!(buf.as_sql(), "");
+    }
+
+    #[test]
+    fn limit_and_offset_are_i64_binds() {
+        let mut buf = SqlBuf::<Sqlite>::default();
+        buf.bind_u64(10).unwrap();
+        buf.bind_u64(i64::MAX as u64).unwrap();
+        assert!(matches!(
+            buf.bind_u64(i64::MAX as u64 + 1),
+            Err(Error::ValueOutOfRange { .. })
+        ));
+        assert_eq!(
+            buf.finish().binds,
+            vec![Bind::I64(10), Bind::I64(i64::MAX)]
+        );
+    }
+
+    #[test]
+    fn binds_only_writes_no_text() {
+        let mut only = BindsOnly(Vec::new());
+        only.push("SELECT");
+        only.push_char(' ');
+        only.ident("x");
+        only.uint(5);
+        assert!(!BindsOnly::WRITES_SQL && only.0.is_empty());
+    }
+}
