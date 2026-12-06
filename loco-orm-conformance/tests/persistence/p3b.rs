@@ -3,6 +3,7 @@ use loco_orm::{Clock, FixedClock};
 use loco_orm_conformance::ar::assoc::p3b::{Reply, Topic};
 use loco_orm_conformance::fixtures::topics;
 use loco_orm_conformance::models::Parrot;
+use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["topics", "developers"];
@@ -188,7 +189,12 @@ async fn persistence__test_update_columns_touch_option_not_overwrite_explicit_at
 
 /// `1.hour.ago.beginning_of_day`, read from a clock fixed at the instant Rails ran.
 fn custom_datetime() -> NaiveDateTime {
-    let clock = FixedClock("2026-12-02T17:04:12Z".parse().unwrap());
+    // The instant each dialect's Rails run happened at.
+    let ran = match Dialect::current() {
+        Dialect::Postgres => "2026-12-05T17:04:12Z",
+        _ => "2026-12-02T17:04:12Z",
+    };
+    let clock = FixedClock(ran.parse().unwrap());
     (clock.now() - std::time::Duration::from_secs(3600))
         .naive_utc()
         .date()
