@@ -5,7 +5,7 @@
 //! that is the rows it loads.
 
 use loco_orm::sql::abs;
-use loco_orm_conformance::ar::assoc::r3::RPost;
+use loco_orm_conformance::ar::assoc::r3::{RComment, RPost};
 use loco_orm_conformance::ar::assoc::{Author, Comment, Developer, Post};
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
@@ -329,19 +329,30 @@ async fn relation__merging__test_relation_merging_with_arel_equalities_keeps_las
 async fn relation__merging__test_relation_merging_with_eager_load() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `eager_load(:last_comment)` is a typed preload here; the order on `comments.id` Rails adds
-    // to the joined statement is the has_one's own order.
-    for posts in [
+    // `Post.order("comments.id DESC").merge(Post.eager_load(:last_comment)).merge(Post.all)` and
+    // the other order: the preload is a typed `with`; the order on the joined `comments` is
+    // carried by whichever side has it, and the has_one's own scope (`id desc`) still picks the
+    // last comment.
+    let by_comment = || {
         RPost::query()
-            .merge(RPost::query().with(RPost::last_comment))
-            .merge(RPost::query()),
-        RPost::query()
-            .with(RPost::last_comment)
-            .merge(RPost::query())
-            .merge(RPost::query()),
-    ] {
-        let loaded = posts.all(&tx).await.unwrap();
-        let post = loaded.into_iter().find(|p| p.id.into_inner() == 1).unwrap();
+            .left_join(RPost::comments)
+            .order_by(RComment::id.desc())
+    };
+    let first = by_comment()
+        .merge(RPost::query().with(RPost::last_comment))
+        .merge(RPost::query())
+        .all(&tx)
+        .await
+        .unwrap();
+    let second = RPost::query()
+        .with(RPost::last_comment)
+        .merge(by_comment())
+        .merge(RPost::query())
+        .all(&tx)
+        .await
+        .unwrap();
+    for posts in [first, second] {
+        let post = posts.into_iter().find(|p| p.id.into_inner() == 1).unwrap();
         check("L207", &post.last_comment());
     }
 }

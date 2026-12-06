@@ -46,6 +46,37 @@ macro_rules! missing {
     };
 }
 
+/// The `joins(:author)` first forms: the join is already there when `where.associated` runs.
+macro_rules! associated_after_join {
+    ($name:ident, $line:literal, $post:expr) => {
+        #[tokio::test]
+        async fn $name() {
+            let cx = Cx::new(FIXTURES).await;
+            let tx = cx.tx().await;
+            let merged = $post
+                .filter(Author::id.is_not_null())
+                .merge_joined(Author::filter(Author::id.eq(Id::new(1))));
+            let n = merged.count(&tx).await.unwrap();
+            check($line, &n);
+        }
+    };
+}
+
+macro_rules! missing_after_join {
+    ($name:ident, $line:literal, $post:expr) => {
+        #[tokio::test]
+        async fn $name() {
+            let cx = Cx::new(FIXTURES).await;
+            let tx = cx.tx().await;
+            let merged = $post
+                .filter(Author::id.is_null())
+                .merge_joined(Author::filter(Author::id.eq(Id::new(1))));
+            let n = merged.count(&tx).await.unwrap();
+            check($line, &n);
+        }
+    };
+}
+
 associated!(
     relation__where_chain__test_associated_merged_with_scope_on_association,
     "L49",
@@ -56,10 +87,10 @@ associated!(
     "L53",
     Post::query().unscope(Clause::Where)
 );
-associated!(
+associated_after_join!(
     relation__where_chain__test_associated_unscoped_merged_joined_with_scope_on_association,
     "L57",
-    Post::query().unscope(Clause::Where)
+    Post::query().join(Post::author).unscope(Clause::Where)
 );
 // `order(created_at: :desc)`: `posts` has no `created_at`; the order does not reach a count.
 associated!(
@@ -67,10 +98,10 @@ associated!(
     "L69",
     Post::query().order_by(Post::id.desc())
 );
-associated!(
+associated_after_join!(
     relation__where_chain__test_associated_ordered_merged_joined_with_scope_on_association,
     "L73",
-    Post::query().order_by(Post::id.desc())
+    Post::query().join(Post::author).order_by(Post::id.desc())
 );
 
 missing!(
@@ -79,11 +110,10 @@ missing!(
     Post::query(),
     left_join
 );
-missing!(
+missing_after_join!(
     relation__where_chain__test_missing_unscoped_merged_with_scope_on_association,
     "L156",
-    Post::query().unscope(Clause::Where),
-    left_join
+    Post::query().join(Post::author).unscope(Clause::Where)
 );
 missing!(
     relation__where_chain__test_missing_unscoped_merged_joined_with_scope_on_association,
@@ -97,11 +127,10 @@ missing!(
     Post::query().order_by(Post::id.desc()),
     left_join
 );
-missing!(
+missing_after_join!(
     relation__where_chain__test_missing_ordered_merged_joined_with_scope_on_association,
     "L168",
-    Post::query().order_by(Post::id.desc()),
-    left_join
+    Post::query().join(Post::author).order_by(Post::id.desc())
 );
 
 // ---- the relation-valued and enum rows (unit R3, D173) -----------------------------------------

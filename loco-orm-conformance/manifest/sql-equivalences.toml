@@ -3223,14 +3223,6 @@ rails = 'SELECT "posts" . * FROM "posts" ORDER BY "posts" . "legacy_comments_cou
 loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "posts" . "body" , "posts" . "type" , "posts" . "legacy_comments_count" , "posts" . "taggings_with_delete_all_count" , "posts" . "taggings_with_destroy_count" , "posts" . "tags_count" , "posts" . "indestructible_tags_count" , "posts" . "tags_with_destroy_count" , "posts" . "tags_with_nullify_count" , "posts" . "deleted_at" FROM "posts" ORDER BY "posts" . "legacy_comments_count" DESC LIMIT ?'
 
 [[equivalent]]
-test = "scoping__named_scoping__test_scopes_with_string_name_can_be_composed"
-key = "L88"
-dialect = "sqlite"
-reason = "star-vs-columns+bind-vs-literal"
-rails = 'SELECT "topics" . * FROM "topics" WHERE ( REPLIES_COUNT > 0 ) AND "topics" . "approved" = TRUE'
-loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics" WHERE "topics" . "replies_count" > ? AND "topics" . "approved" = ?'
-
-[[equivalent]]
 test = "scoping__named_scoping__test_scopes_honor_current_scopes_from_when_defined"
 key = "L170"
 dialect = "sqlite"
@@ -3317,3 +3309,131 @@ dialect = "postgres"
 reason = "star-vs-columns"
 rails = "SELECT \"topics\" . * FROM \"topics\" WHERE \"topics\" . \"id\" = ? LIMIT ?"
 loco = "SELECT \"topics\" . \"id\" , \"topics\" . \"title\" , \"topics\" . \"author_name\" , \"topics\" . \"author_email_address\" , \"topics\" . \"written_on\" , \"topics\" . \"bonus_time\" , \"topics\" . \"last_read\" , \"topics\" . \"content\" , \"topics\" . \"important\" , \"topics\" . \"binary_content\" , \"topics\" . \"approved\" , \"topics\" . \"replies_count\" , \"topics\" . \"unique_replies_count\" , \"topics\" . \"parent_id\" , \"topics\" . \"parent_title\" , \"topics\" . \"type\" , \"topics\" . \"group\" , \"topics\" . \"created_at\" , \"topics\" . \"updated_at\" FROM \"topics\" WHERE \"topics\" . \"id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "scoping__named_scoping__test_active_records_have_scope_named_scoped"
+key = "L209"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal+redundant-parentheses+unqualified-column"
+rails = "SELECT \"topics\" . * FROM \"topics\" WHERE ( CONTENT LIKE '%Have%' )"
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics" WHERE "topics" . "content" LIKE ?'
+
+[[equivalent]]
+test = "scoping__named_scoping__test_has_many_associations_have_access_to_scopes"
+key = "L149"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal+redundant-parentheses+unqualified-column"
+rails = "SELECT \"posts\" . * FROM \"posts\" WHERE ( BODY LIKE '%a%' )"
+loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "posts" . "body" , "posts" . "type" , "posts" . "legacy_comments_count" , "posts" . "taggings_with_delete_all_count" , "posts" . "taggings_with_destroy_count" , "posts" . "tags_count" , "posts" . "indestructible_tags_count" , "posts" . "tags_with_destroy_count" , "posts" . "tags_with_nullify_count" , "posts" . "deleted_at" FROM "posts" WHERE "posts" . "body" LIKE ?'
+
+[[equivalent]]
+test = "scoping__named_scoping__test_has_many_through_associations_have_access_to_scopes"
+key = "L162"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal+redundant-parentheses+unqualified-column"
+rails = "SELECT \"comments\" . * FROM \"comments\" WHERE ( COMMENTS . BODY LIKE '%e%' )"
+loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" WHERE "comments" . "body" LIKE ?'
+
+[[equivalent]]
+test = "scoping__named_scoping__test_procedural_scopes"
+key = "L103"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal+redundant-parentheses+unqualified-column"
+rails = "SELECT \"topics\" . * FROM \"topics\" WHERE ( WRITTEN_ON < '2012-08-12 20:24:22.129346' )"
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics" WHERE "topics" . "written_on" < ?'
+
+[[equivalent]]
+test = "scoping__named_scoping__test_scopes_with_string_name_can_be_composed"
+key = "L88"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal+redundant-parentheses+unqualified-column"
+rails = 'SELECT "topics" . * FROM "topics" WHERE ( REPLIES_COUNT > 0 ) AND "topics" . "approved" = TRUE'
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics" WHERE "topics" . "replies_count" > ? AND "topics" . "approved" = ?'
+
+[[equivalent]]
+test = "scoping__named_scoping__test_active_records_have_scope_named_scoped"
+key = "L211"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal+redundant-parentheses+unqualified-column"
+rails = "SELECT \"topics\" . * FROM \"topics\" WHERE ( CONTENT LIKE '%Have%' )"
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics" WHERE "topics" . "content" LIKE ?'
+
+[[equivalent]]
+test = "scoping__named_scoping__test_procedural_scopes"
+key = "L105"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal+redundant-parentheses+unqualified-column"
+rails = "SELECT \"topics\" . * FROM \"topics\" WHERE ( WRITTEN_ON < '2012-08-12 20:24:22.129346' )"
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics" WHERE "topics" . "written_on" < ?'
+
+[[equivalent]]
+test = "scoping__named_scoping__test_procedural_scopes"
+key = "L106"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal+redundant-parentheses+unqualified-column"
+rails = "SELECT \"topics\" . * FROM \"topics\" WHERE ( WRITTEN_ON < '2004-07-15 14:28:00.009900' )"
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics" WHERE "topics" . "written_on" < ?'
+
+[[equivalent]]
+test = "scoping__named_scoping__test_active_records_have_scope_named_scoped"
+key = "L209"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal+redundant-parentheses+unqualified-column"
+rails = "SELECT \"topics\" . * FROM \"topics\" WHERE ( CONTENT LIKE '%Have%' )"
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics" WHERE "topics" . "content" LIKE ?'
+
+[[equivalent]]
+test = "scoping__named_scoping__test_has_many_associations_have_access_to_scopes"
+key = "L149"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal+redundant-parentheses+unqualified-column"
+rails = "SELECT \"posts\" . * FROM \"posts\" WHERE ( BODY LIKE '%a%' )"
+loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "posts" . "body" , "posts" . "type" , "posts" . "legacy_comments_count" , "posts" . "taggings_with_delete_all_count" , "posts" . "taggings_with_destroy_count" , "posts" . "tags_count" , "posts" . "indestructible_tags_count" , "posts" . "tags_with_destroy_count" , "posts" . "tags_with_nullify_count" , "posts" . "deleted_at" FROM "posts" WHERE "posts" . "body" LIKE ?'
+
+[[equivalent]]
+test = "scoping__named_scoping__test_has_many_through_associations_have_access_to_scopes"
+key = "L162"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal+redundant-parentheses+unqualified-column"
+rails = "SELECT \"comments\" . * FROM \"comments\" WHERE ( COMMENTS . BODY LIKE '%e%' )"
+loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" WHERE "comments" . "body" LIKE ?'
+
+[[equivalent]]
+test = "scoping__named_scoping__test_procedural_scopes"
+key = "L103"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal+redundant-parentheses+unqualified-column"
+rails = "SELECT \"topics\" . * FROM \"topics\" WHERE ( WRITTEN_ON < '2012-08-12 20:24:22.129346' )"
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics" WHERE "topics" . "written_on" < ?'
+
+[[equivalent]]
+test = "scoping__named_scoping__test_scopes_with_string_name_can_be_composed"
+key = "L88"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal+redundant-parentheses+unqualified-column"
+rails = 'SELECT "topics" . * FROM "topics" WHERE ( REPLIES_COUNT > 0 ) AND "topics" . "approved" = TRUE'
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics" WHERE "topics" . "replies_count" > ? AND "topics" . "approved" = ?'
+
+[[equivalent]]
+test = "scoping__named_scoping__test_active_records_have_scope_named_scoped"
+key = "L211"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal+redundant-parentheses+unqualified-column"
+rails = "SELECT \"topics\" . * FROM \"topics\" WHERE ( CONTENT LIKE '%Have%' )"
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics" WHERE "topics" . "content" LIKE ?'
+
+[[equivalent]]
+test = "scoping__named_scoping__test_procedural_scopes"
+key = "L105"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal+redundant-parentheses+unqualified-column"
+rails = "SELECT \"topics\" . * FROM \"topics\" WHERE ( WRITTEN_ON < '2012-08-12 20:24:22.129346' )"
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics" WHERE "topics" . "written_on" < ?'
+
+[[equivalent]]
+test = "scoping__named_scoping__test_procedural_scopes"
+key = "L106"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal+redundant-parentheses+unqualified-column"
+rails = "SELECT \"topics\" . * FROM \"topics\" WHERE ( WRITTEN_ON < '2004-07-15 14:28:00.009900' )"
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics" WHERE "topics" . "written_on" < ?'

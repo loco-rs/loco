@@ -224,9 +224,12 @@ async fn relation__or__test_or_preserves_other_querying_methods() {
         .await
         .unwrap();
     check("L61", &rows);
-    let rows = partial()
+    let rows = Post::query()
+        .order_by(Post::body.asc())
         .filter(Post::id.eq(id_of(1)))
-        .or(partial().filter(Post::id.in_list([id_of(2), id_of(3)])))
+        .or(Post::query()
+            .order_by(Post::body.asc())
+            .filter(Post::id.in_list([id_of(2), id_of(3)])))
         .all(&tx)
         .await
         .unwrap();
@@ -278,8 +281,8 @@ async fn relation__or__test_or_on_loaded_relation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `p.load` then `p.or(..)`: a loaded relation is a value here; `or` builds a new query.
-    let loaded = Post::filter(Post::id.eq(id_of(1))).all(&tx).await.unwrap();
-    check("L132", &!loaded.is_empty());
+    let loaded = Post::filter(Post::id.eq(id_of(1))).load(&tx).await.unwrap();
+    check("L132", &loaded.is_loaded());
     let mut rows = Post::filter(Post::id.eq(id_of(1)))
         .or(Post::filter(Post::id.eq(id_of(2))))
         .all(&tx)

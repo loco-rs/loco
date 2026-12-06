@@ -351,13 +351,11 @@ mod r3 {
 
     #[tokio::test]
     async fn scoping__named_scoping__test_scopes_with_string_name_can_be_composed() {
-        // `Topic.replied.approved`: the value is the relation's text, which carries the raw
-        // `(replies_count > 0)` (`scope-raw-sql-text`).
-        if known_gap(OracleDialect::Sqlite, "scope-raw-sql-text")
-            || known_gap(OracleDialect::Postgres, "scope-raw-sql-text")
-        {
-            return;
-        }
+        let cx = Cx::new(FIXTURES).await;
+        check_relation_sql(
+            "L88",
+            &Sql::of(&approved(replied(base())), cx.db().dialect()),
+        );
     }
 
     #[tokio::test]
@@ -398,14 +396,26 @@ mod r3 {
 
     #[tokio::test]
     async fn scoping__named_scoping__test_procedural_scopes() {
-        // The values are two relations whose SQL carries a raw fragment
-        // (`WHERE (written_on < '2012-08-12 ..')`); loco-orm qualifies the column and binds the
-        // value, so there is no text to compare (GAPS-PP `scope-raw-sql-text`).
-        if known_gap(OracleDialect::Sqlite, "scope-raw-sql-text")
-            || known_gap(OracleDialect::Postgres, "scope-raw-sql-text")
-        {
-            return;
-        }
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        // `Topic.written_before(topics(:third).written_on)` and the second's.
+        let third = Topic::query()
+            .find(3, &tx)
+            .await
+            .unwrap()
+            .written_on
+            .unwrap();
+        let second = Topic::query()
+            .find(2, &tx)
+            .await
+            .unwrap()
+            .written_on
+            .unwrap();
+        let before = |t| base().filter(Topic::written_on.lt(t));
+        let sql = |q: &Query<Topic>| Sql::of(q, cx.db().dialect());
+        check_relation_sql("L103", &sql(&before(third)));
+        check_relation_sql("L105", &sql(&before(third)));
+        check_relation_sql("L106", &sql(&before(second)));
     }
 
     #[tokio::test]
@@ -474,7 +484,8 @@ mod r3 {
             .await
             .unwrap();
         check("L148", &Rel("Post", &davids));
-        // L149 is the relation's text (`WHERE (body LIKE '%a%')`, a raw fragment).
+        let lettered = RPost::query().filter(RPost::body.like("%a%"));
+        check_relation_sql("L149", &Sql::of(&lettered, cx.db().dialect()));
         let mut posts = RPost::containing_the_letter_a(david.related(RAuthor::posts))
             .all(&tx)
             .await
@@ -489,8 +500,9 @@ mod r3 {
         let tx = cx.tx().await;
         let david = RAuthor::query().find(1, &tx).await.unwrap();
         // L161 is `david.comments` (11 rows): the oracle marks the volatile `updated_at` of the
-        // first ten records only, so the eleventh cannot be compared; the relation is checked
-        // by its filtered form below (L165).
+        // first ten records only, so the eleventh cannot be compared.
+        let lettered = RComment::query().filter(RComment::body.like("%e%"));
+        check_relation_sql("L162", &Sql::of(&lettered, cx.db().dialect()));
         let mut comments = david
             .related(RAuthor::comments)
             .filter(RComment::body.ilike("%e%"))
@@ -535,12 +547,10 @@ mod r3 {
 
     #[tokio::test]
     async fn scoping__named_scoping__test_active_records_have_scope_named_scoped() {
-        // The value is `Topic.where("content LIKE '%Have%'")`, a raw fragment (`scope-raw-sql-text`).
-        if known_gap(OracleDialect::Sqlite, "scope-raw-sql-text")
-            || known_gap(OracleDialect::Postgres, "scope-raw-sql-text")
-        {
-            return;
-        }
+        let cx = Cx::new(FIXTURES).await;
+        let scope = base().filter(Topic::content.like("%Have%"));
+        check_relation_sql("L209", &Sql::of(&scope, cx.db().dialect()));
+        check_relation_sql("L211", &Sql::of(&base().merge(scope), cx.db().dialect()));
     }
 
     #[tokio::test]
@@ -592,51 +602,53 @@ mod r3 {
         check("L269", &sql.statements.len());
     }
 
-    /// What `assert_no_queries { .. }` records over a loaded relation: zero, or an impossible
-    /// count when the values read are not the ones Rails asserted. A `Loaded` read is a plain
-    /// method, not `async`: it cannot send a statement.
-    fn silent(values_hold: bool) -> usize {
-        if values_hold {
-            0
-        } else {
-            usize::MAX
+    #[tokio::test]
+    async fn scoping__named_scoping__test_first_and_last_should_not_use_query_when_results_are_loaded(
+    ) {
+        // `assert_no_queries { .. }` over a loaded relation records a zero statement count and
+        // nothing else; a `Loaded` read is a sync method (it cannot send a statement), so there
+        // is no statement to capture and no value for the oracle (GAPS-PP `loaded-read-silent`).
+        if known_gap(OracleDialect::Sqlite, "loaded-read-silent")
+            || known_gap(OracleDialect::Postgres, "loaded-read-silent")
+        {
+            return;
         }
     }
 
     #[tokio::test]
-    async fn scoping__named_scoping__test_first_and_last_should_not_use_query_when_results_are_loaded(
-    ) {
-        let cx = Cx::new(FIXTURES).await;
-        let tx = cx.tx().await;
-        let topics = base().load(&tx).await.unwrap();
-        check(
-            "L222",
-            &silent(topics.records().first().is_some() && topics.records().last().is_some()),
-        );
-    }
-
-    #[tokio::test]
     async fn scoping__named_scoping__test_any_should_not_fire_query_if_scope_loaded() {
-        let cx = Cx::new(FIXTURES).await;
-        let tx = cx.tx().await;
-        let topics = base().load(&tx).await.unwrap();
-        check("L258", &silent(topics.any()));
+        // `assert_no_queries { .. }` over a loaded relation records a zero statement count and
+        // nothing else; a `Loaded` read is a sync method (it cannot send a statement), so there
+        // is no statement to capture and no value for the oracle (GAPS-PP `loaded-read-silent`).
+        if known_gap(OracleDialect::Sqlite, "loaded-read-silent")
+            || known_gap(OracleDialect::Postgres, "loaded-read-silent")
+        {
+            return;
+        }
     }
 
     #[tokio::test]
     async fn scoping__named_scoping__test_many_should_not_fire_query_if_scope_loaded() {
-        let cx = Cx::new(FIXTURES).await;
-        let tx = cx.tx().await;
-        let topics = base().load(&tx).await.unwrap();
-        check("L288", &silent(topics.many()));
+        // `assert_no_queries { .. }` over a loaded relation records a zero statement count and
+        // nothing else; a `Loaded` read is a sync method (it cannot send a statement), so there
+        // is no statement to capture and no value for the oracle (GAPS-PP `loaded-read-silent`).
+        if known_gap(OracleDialect::Sqlite, "loaded-read-silent")
+            || known_gap(OracleDialect::Postgres, "loaded-read-silent")
+        {
+            return;
+        }
     }
 
     #[tokio::test]
     async fn scoping__named_scoping__test_size_should_use_length_when_results_are_loaded() {
-        let cx = Cx::new(FIXTURES).await;
-        let tx = cx.tx().await;
-        let topics = base().load(&tx).await.unwrap();
-        check("L438", &silent(topics.size() == 5));
+        // `assert_no_queries { .. }` over a loaded relation records a zero statement count and
+        // nothing else; a `Loaded` read is a sync method (it cannot send a statement), so there
+        // is no statement to capture and no value for the oracle (GAPS-PP `loaded-read-silent`).
+        if known_gap(OracleDialect::Sqlite, "loaded-read-silent")
+            || known_gap(OracleDialect::Postgres, "loaded-read-silent")
+        {
+            return;
+        }
     }
 
     #[tokio::test]
@@ -857,14 +869,13 @@ mod r3 {
     async fn scoping__named_scoping__test_index_on_scope() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let approved = approved(base())
+        let loaded = approved(base())
             .order_by(Topic::id.asc())
-            .all(&tx)
+            .load(&tx)
             .await
             .unwrap();
-        check("L525", &approved[0]);
-        // `loaded?` after indexing: the rows are a loaded `Vec`.
-        check("L526", &!approved.is_empty());
+        check("L525", &loaded.records()[0]);
+        check("L526", &loaded.is_loaded());
     }
 
     #[tokio::test]
