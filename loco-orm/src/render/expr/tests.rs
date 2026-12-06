@@ -1,0 +1,587 @@
+//! S2 tests: the `prec` table against what legacy writes, and the seeded differential
+//! test of `expr` against `legacy::expr` (through `DELETE .. WHERE <e>`).
+
+use super::*;
+use crate::ast::{DeleteAst, OrderAst, UpdateAst};
+use crate::render::dialect::{Postgres, Sqlite};
+use crate::render::{dml, legacy};
+use crate::types::Element;
+
+// ---- a small seeded generator ------------------------------------------------------
+
+struct Rng(u64);
+
+impl Rng {
+    fn next(&mut self) -> u64 {
+        // xorshift64*
+        self.0 ^= self.0 >> 12;
+        self.0 ^= self.0 << 25;
+        self.0 ^= self.0 >> 27;
+        self.0.wrapping_mul(0x2545_F491_4F6C_DD1D)
+    }
+    fn below(&mut self, n: usize) -> usize {
+        (self.next() % n as u64) as usize
+    }
+    fn chance(&mut self, percent: usize) -> bool {
+        self.below(100) < percent
+    }
+    fn pick<T: Copy>(&mut self, items: &[T]) -> T {
+        items[self.below(items.len())]
+    }
+}
+
+const TABLES: [&str; 6] = ["posts", "users", "s.t", "a.b.c", "we\"ird", "t"];
+const COLUMNS: [&str; 4] = ["id", "title", "c\"d", "n"];
+const LITERALS: [&str; 5] = ["", "a", "it's", "50%_", "ü🦀"];
+
+fn bind(rng: &mut Rng) -> Bind {
+    let element = rng.pick(&[
+        Element::Bool,
+        Element::SmallInt,
+        Element::Integer,
+        Element::BigInt,
+        Element::Double,
+        Element::Text,
+        Element::Uuid,
+    ]);
+    match rng.below(22) {
+        0 => Bind::Null(LogicalType::Text),
+        1 => Bind::Null(LogicalType::Integer),
+        2 => Bind::Null(LogicalType::Array(element)),
+        3 => Bind::Bool(rng.chance(50)),
+        4 => Bind::I16(rng.next() as i16),
+        5 => Bind::I32(rng.next() as i32),
+        6 | 7 => Bind::I64(rng.next() as i64),
+        8 => Bind::F32(if rng.chance(20) { f32::NAN } else { 1.5 }),
+        9 => Bind::F64(if rng.chance(20) { f64::NAN } else { -2.25 }),
+        10 | 11 => Bind::Text(rng.pick(&LITERALS).to_string()),
+        12 => Bind::Bytes(vec![1, 2, 3]),
+        13 => Bind::Uuid(uuid::Uuid::from_u128(u128::from(rng.next()))),
+        14 => Bind::Json(serde_json::json!({"a": [1, 2]})),
+        15 => Bind::Date(chrono::NaiveDate::from_ymd_opt(2020, 2, 29).unwrap_or_default()),
+        16 => Bind::Decimal(rust_decimal::Decimal::new(rng.next() as i64 % 100_000, 2)),
+        17 => Bind::Unencodable("nope".to_string()),
+        18 => Bind::Array(Element::Integer, vec![Bind::I32(1), Bind::I32(2)]),
+        19 => Bind::Array(
+            Element::Text,
+            vec![Bind::Text("a\"b\\c".into()), Bind::Text("d".into())],
+        ),
+        20 => Bind::Array(element, vec![Bind::Bytes(vec![1])]), // not an element: an error
+        _ => Bind::Array(Element::Bool, vec![]),
+    }
+}
+
+fn leaf(rng: &mut Rng) -> Node {
+    match rng.below(10) {
+        0..=3 => Node::Column {
+            table: rng.pick(&TABLES),
+            column: rng.pick(&COLUMNS),
+        },
+        4..=6 => Node::Bind(bind(rng)),
+        7 => Node::Const(rng.chance(50)),
+        8 => match rng.below(4) {
+            0 => Node::CountStar,
+            1 => Node::Star,
+            2 => Node::AliasRef(rng.pick(&["total", "we\"ird"])),
+            _ => Node::Key(rng.below(120)),
+        },
+        _ => Node::Bind(Bind::I64(rng.below(10) as i64)),
+    }
+}
+
+fn boxed(rng: &mut Rng, depth: usize) -> Box<Node> {
+    Box::new(node(rng, depth))
+}
+
+fn nodes(rng: &mut Rng, depth: usize, max: usize) -> Vec<Node> {
+    (0..rng.below(max + 1)).map(|_| node(rng, depth)).collect()
+}
+
+const OPS: [BinOp; 22] = [
+    BinOp::Eq,
+    BinOp::Ne,
+    BinOp::Gt,
+    BinOp::Ge,
+    BinOp::Lt,
+    BinOp::Le,
+    BinOp::And,
+    BinOp::Or,
+    BinOp::Add,
+    BinOp::Sub,
+    BinOp::Mul,
+    BinOp::Div,
+    BinOp::Concat,
+    BinOp::BitAnd,
+    BinOp::BitOr,
+    BinOp::BitXor,
+    BinOp::ShiftLeft,
+    BinOp::ShiftRight,
+    BinOp::ArrayContains,
+    BinOp::ArrayOverlaps,
+    BinOp::AnyOf,
+    BinOp::JsonContains,
+];
+
+const FUNCS: [Func; 18] = [
+    Func::Count,
+    Func::CountDistinct,
+    Func::Sum,
+    Func::SumDistinct,
+    Func::Avg,
+    Func::AvgDistinct,
+    Func::Min,
+    Func::Max,
+    Func::Coalesce,
+    Func::Lower,
+    Func::Upper,
+    Func::Length,
+    Func::Abs,
+    Func::RowNumber,
+    Func::Rank,
+    Func::DenseRank,
+    Func::Lag,
+    Func::Lead,
+];
+
+fn bound(rng: &mut Rng) -> FrameBound {
+    match rng.below(5) {
+        0 => FrameBound::UnboundedPreceding,
+        1 => FrameBound::Preceding(rng.below(4) as u32),
+        2 => FrameBound::CurrentRow,
+        3 => FrameBound::Following(rng.below(4) as u32),
+        _ => FrameBound::UnboundedFollowing,
+    }
+}
+
+fn window(rng: &mut Rng, depth: usize) -> WindowAst {
+    WindowAst {
+        partition: nodes(rng, depth, 2),
+        order: (0..rng.below(3))
+            .map(|_| OrderAst {
+                expr: node(rng, depth),
+                desc: rng.chance(50),
+                nulls: match rng.below(3) {
+                    0 => None,
+                    1 => Some(Nulls::First),
+                    _ => Some(Nulls::Last),
+                },
+            })
+            .collect(),
+        frame: rng.chance(40).then(|| {
+            (
+                rng.pick(&[FrameUnit::Rows, FrameUnit::Range, FrameUnit::Groups]),
+                bound(rng),
+                bound(rng),
+            )
+        }),
+    }
+}
+
+/// A random tree, every ported arm reachable, `depth` levels at most.
+fn node(rng: &mut Rng, depth: usize) -> Node {
+    if depth == 0 || rng.chance(15) {
+        return leaf(rng);
+    }
+    let d = depth - 1;
+    match rng.below(26) {
+        0..=5 => Node::Binary(boxed(rng, d), rng.pick(&OPS), boxed(rng, d)),
+        6 => Node::Not(boxed(rng, d)),
+        7 => Node::BitNot(boxed(rng, d)),
+        8 => Node::IsNull(boxed(rng, d)),
+        9 => Node::IsNotNull(boxed(rng, d)),
+        10 => Node::In {
+            expr: boxed(rng, d),
+            list: nodes(rng, d, 3),
+            negated: rng.chance(50),
+        },
+        11 => Node::Between {
+            expr: boxed(rng, d),
+            low: boxed(rng, d),
+            high: boxed(rng, d),
+        },
+        12 | 13 => Node::Like {
+            expr: boxed(rng, d),
+            pattern: boxed(rng, d),
+            negated: rng.chance(50),
+            case_insensitive: rng.chance(50),
+            escape: rng.chance(40).then(|| rng.pick(&['\\', '!', '"'])),
+        },
+        14 => Node::Contains {
+            expr: boxed(rng, d),
+            literal: rng.pick(&LITERALS).to_string(),
+        },
+        15 => Node::StartsWith {
+            expr: boxed(rng, d),
+            literal: rng.pick(&LITERALS).to_string(),
+        },
+        16 => Node::EndsWith {
+            expr: boxed(rng, d),
+            literal: rng.pick(&LITERALS).to_string(),
+        },
+        17 => Node::Distinct {
+            left: boxed(rng, d),
+            right: boxed(rng, d),
+            negated: rng.chance(50),
+        },
+        18 => Node::Case {
+            operand: rng.chance(50).then(|| boxed(rng, d)),
+            arms: (0..1 + rng.below(2))
+                .map(|_| (node(rng, d), node(rng, d)))
+                .collect(),
+            otherwise: rng.chance(50).then(|| boxed(rng, d)),
+        },
+        19 | 20 => Node::Func(rng.pick(&FUNCS), nodes(rng, d, 3)),
+        21 => Node::Over {
+            func: boxed(rng, d),
+            window: Box::new(window(rng, d)),
+        },
+        22 => Node::Filter {
+            aggregate: boxed(rng, d),
+            cond: boxed(rng, d),
+        },
+        23 => Node::Keyed(boxed(rng, d), rng.below(5)),
+        24 => Node::Aliased(boxed(rng, d), "al"),
+        _ => Node::Cast(
+            boxed(rng, d),
+            rng.pick(&[
+                LogicalType::BigInt,
+                LogicalType::Integer,
+                LogicalType::Double,
+                LogicalType::Text,
+                LogicalType::Json,
+            ]),
+        ),
+    }
+}
+
+// ---- comparison --------------------------------------------------------------------
+
+fn delete_of(table: &'static str, filter: Node) -> DeleteAst {
+    DeleteAst {
+        table,
+        filter: Some(filter),
+    }
+}
+
+fn render_ours(ast: &DeleteAst, dialect: Dialect) -> Result<crate::ast::Statement> {
+    dml::delete(ast, dialect).map_err(|w| match w {
+        W::Fail(e) => e,
+        W::NotPorted(what) => Error::Configuration(format!("not ported: {what}")),
+    })
+}
+
+/// `None`: identical (text, binds, or the same error code).
+fn compare(ast: &DeleteAst, dialect: Dialect) -> Option<String> {
+    let ours = render_ours(ast, dialect);
+    let theirs = legacy::delete(ast, dialect);
+    match (&ours, &theirs) {
+        (Ok(a), Ok(b)) => {
+            if a.sql != b.sql {
+                return Some(format!("sql:\n  ours:   {}\n  legacy: {}", a.sql, b.sql));
+            }
+            let (x, y) = (format!("{:?}", a.binds), format!("{:?}", b.binds));
+            (x != y).then(|| format!("binds:\n  ours:   {x}\n  legacy: {y}\n  sql: {}", a.sql))
+        }
+        (Err(a), Err(b)) => {
+            (a.label() != b.label()).then(|| format!("error codes: ours {a} / legacy {b}"))
+        }
+        (Ok(a), Err(b)) => Some(format!("ours ok `{}`, legacy error {b}", a.sql)),
+        (Err(a), Ok(b)) => Some(format!("ours error {a}, legacy ok `{}`", b.sql)),
+    }
+}
+
+#[test]
+fn twenty_thousand_seeded_trees_match_legacy() {
+    let mut rng = Rng(0x9E37_79B9_7F4A_7C15);
+    let (mut rendered, mut errors) = (0usize, 0usize);
+    for i in 0..20_000 {
+        let tree = node(&mut rng, 5);
+        let ast = delete_of(rng.pick(&TABLES), tree);
+        for dialect in [Dialect::Sqlite, Dialect::Postgres] {
+            if let Some(diff) = compare(&ast, dialect) {
+                panic!("tree {i} on {dialect:?} differs: {diff}\nast: {ast:?}");
+            }
+            match legacy::delete(&ast, dialect) {
+                Ok(_) => rendered += 1,
+                Err(_) => errors += 1,
+            }
+        }
+    }
+    // The generator must reach both outcomes in volume, or the test proves little.
+    assert!(rendered > 10_000, "only {rendered} trees rendered");
+    assert!(errors > 1_000, "only {errors} trees errored");
+}
+
+#[test]
+fn update_sets_and_returning_match_legacy() {
+    let mut rng = Rng(0xD1B5_4A32_D192_ED03);
+    for i in 0..2_000 {
+        let ast = UpdateAst {
+            table: rng.pick(&TABLES),
+            sets: (0..rng.below(4))
+                .map(|_| (rng.pick(&COLUMNS), node(&mut rng, 3)))
+                .collect(),
+            filter: rng.chance(70).then(|| node(&mut rng, 3)),
+            returning: (0..rng.below(3)).map(|_| rng.pick(&COLUMNS)).collect(),
+        };
+        for dialect in [Dialect::Sqlite, Dialect::Postgres] {
+            let ours = dml::update(&ast, dialect).map_err(|w| match w {
+                W::Fail(e) => e,
+                W::NotPorted(what) => Error::Configuration(what.to_string()),
+            });
+            let theirs = legacy::update(&ast, dialect);
+            match (&ours, &theirs) {
+                (Ok(a), Ok(b)) => {
+                    assert_eq!(a.sql, b.sql, "update {i} {dialect:?}: {ast:?}");
+                    assert_eq!(format!("{:?}", a.binds), format!("{:?}", b.binds));
+                    assert_eq!((&a.reports, a.skip_cache), (&b.reports, b.skip_cache));
+                }
+                (Err(a), Err(b)) => assert_eq!(a.label(), b.label(), "update {i}: {ast:?}"),
+                _ => panic!("update {i} {dialect:?}: {ours:?} vs {theirs:?}\n{ast:?}"),
+            }
+        }
+    }
+}
+
+#[test]
+fn subqueries_fall_back() {
+    use crate::ast::SelectAst;
+    let sub = SelectAst::new(
+        "posts",
+        vec![Node::Column {
+            table: "posts",
+            column: "id",
+        }],
+    );
+    for node in [
+        Node::Exists {
+            query: Box::new(sub.clone()),
+            negated: false,
+        },
+        Node::Scalar(Box::new(sub.clone())),
+        Node::InQuery {
+            expr: Box::new(Node::Const(true)),
+            query: Box::new(sub),
+            negated: true,
+        },
+    ] {
+        let ast = delete_of("posts", Node::Not(Box::new(node)));
+        for dialect in [Dialect::Sqlite, Dialect::Postgres] {
+            assert!(matches!(dml::delete(&ast, dialect), Err(W::NotPorted(_))));
+            // The public entry still renders it, through legacy.
+            assert!(crate::render::delete(&ast, dialect).is_ok());
+        }
+    }
+}
+
+// ---- the prec table ----------------------------------------------------------------
+
+fn col(column: &'static str) -> Node {
+    Node::Column { table: "t", column }
+}
+
+/// One node of every ported arm and flag combination whose class differs.
+fn one_of_each() -> Vec<Node> {
+    let b = |n: Node| Box::new(n);
+    let text = || Node::Bind(Bind::Text("x".into()));
+    let mut out = vec![
+        col("a"),
+        Node::Bind(Bind::I64(1)),
+        Node::Bind(Bind::Array(Element::Integer, vec![Bind::I32(1)])),
+        Node::Bind(Bind::Null(LogicalType::Text)),
+        Node::Const(true),
+        Node::BitNot(b(col("a"))),
+        Node::Not(b(col("a"))),
+        Node::IsNull(b(col("a"))),
+        Node::IsNotNull(b(col("a"))),
+        Node::Between {
+            expr: b(col("a")),
+            low: b(col("b")),
+            high: b(col("c")),
+        },
+        Node::CountStar,
+        Node::Star,
+        Node::AliasRef("n"),
+        Node::Key(3),
+        Node::Keyed(b(Node::Binary(b(col("a")), BinOp::Add, b(col("b")))), 1),
+        Node::Aliased(b(Node::Not(b(col("a")))), "al"),
+        Node::Cast(b(col("a")), LogicalType::Text),
+        Node::Over {
+            func: b(Node::Func(Func::RowNumber, vec![])),
+            window: Box::default(),
+        },
+        Node::Filter {
+            aggregate: b(Node::CountStar),
+            cond: b(col("a")),
+        },
+    ];
+    for op in OPS {
+        out.push(Node::Binary(b(col("a")), op, b(col("b"))));
+    }
+    for negated in [false, true] {
+        out.push(Node::In {
+            expr: b(col("a")),
+            list: vec![],
+            negated,
+        });
+        out.push(Node::In {
+            expr: b(col("a")),
+            list: vec![col("b")],
+            negated,
+        });
+        out.push(Node::Distinct {
+            left: b(col("a")),
+            right: b(col("b")),
+            negated,
+        });
+        for ci in [false, true] {
+            for escape in [None, Some('!')] {
+                out.push(Node::Like {
+                    expr: b(col("a")),
+                    pattern: b(text()),
+                    negated,
+                    case_insensitive: ci,
+                    escape,
+                });
+            }
+        }
+    }
+    for literal in ["", "x"] {
+        out.push(Node::Contains {
+            expr: b(col("a")),
+            literal: literal.into(),
+        });
+        out.push(Node::StartsWith {
+            expr: b(col("a")),
+            literal: literal.into(),
+        });
+        out.push(Node::EndsWith {
+            expr: b(col("a")),
+            literal: literal.into(),
+        });
+    }
+    for operand in [false, true] {
+        out.push(Node::Case {
+            operand: operand.then(|| b(col("a"))),
+            arms: vec![(col("b"), col("c"))],
+            otherwise: None,
+        });
+    }
+    for func in FUNCS {
+        out.push(Node::Func(func, vec![col("a")]));
+    }
+    out
+}
+
+fn where_of(dialect: Dialect, filter: Node) -> Option<String> {
+    let ast = delete_of("t", filter);
+    let sql = legacy::delete(&ast, dialect).ok()?.sql;
+    sql.strip_prefix("DELETE FROM \"t\" WHERE ")
+        .map(str::to_string)
+}
+
+/// Pins `prec` independently of the suite: for every node and every outer operator, the
+/// text legacy writes wraps the node exactly when `needs_parens(prec(node), ..)` says so.
+#[test]
+fn prec_table_matches_legacy_parenthesisation() {
+    let outers = [
+        BinOp::Eq,
+        BinOp::Ne,
+        BinOp::Gt,
+        BinOp::And,
+        BinOp::Or,
+        BinOp::Add,
+        BinOp::Sub,
+        BinOp::Mul,
+        BinOp::Div,
+        BinOp::Concat,
+        BinOp::BitAnd,
+        BinOp::BitOr,
+        BinOp::ShiftLeft,
+    ];
+    let mut checked = 0;
+    for dialect in [Dialect::Sqlite, Dialect::Postgres] {
+        for node in one_of_each() {
+            // Rendered alone: skip what the dialect rejects.
+            let Some(alone) = where_of(dialect, node.clone()) else {
+                continue;
+            };
+            let class = match dialect {
+                Dialect::Sqlite => prec::<Sqlite>(&node),
+                Dialect::Postgres => prec::<Postgres>(&node),
+            };
+            for outer in outers {
+                let op = bin_op(outer);
+                // Left: `node OP t.z`, right: `t.z OP node`; bind-free so `$n` stays aligned.
+                let left = where_of(
+                    dialect,
+                    Node::Binary(Box::new(node.clone()), outer, Box::new(col("z"))),
+                );
+                let right = where_of(
+                    dialect,
+                    Node::Binary(Box::new(col("z")), outer, Box::new(node.clone())),
+                );
+                let (Some(left), Some(right)) = (left, right) else {
+                    continue;
+                };
+                if alone.contains('$') || alone.contains('?') {
+                    continue; // placeholders renumber under an operator; text is checked by the differential
+                }
+                for (side, got, tail_of) in
+                    [(Side::Left, &left, true), (Side::Right, &right, false)]
+                {
+                    let wrapped = format!("({alone})");
+                    let has = if tail_of {
+                        got.starts_with(&wrapped)
+                    } else {
+                        got.ends_with(&wrapped)
+                    };
+                    let bare_ok = has
+                        || if tail_of {
+                            got.starts_with(&alone)
+                        } else {
+                            got.ends_with(&alone)
+                        };
+                    let expect = needs_parens(class, op, side);
+                    assert!(
+                        bare_ok && has == expect,
+                        "{dialect:?} {node:?} {outer:?} {side:?}: legacy `{got}`, class {class:?}, expected parens {expect}"
+                    );
+                    checked += 1;
+                }
+            }
+        }
+    }
+    assert!(checked > 1_000, "only {checked} cases checked");
+}
+
+#[test]
+fn needs_parens_pins_sea_querys_rules() {
+    use Prec::*;
+    // Atoms never; Custom and Unary always.
+    assert!(!needs_parens(Atom, Op::Add, Side::Left));
+    assert!(needs_parens(Custom, Op::Add, Side::Left));
+    assert!(needs_parens(Unary, Op::And, Side::Right));
+    // Arithmetic under a comparison or a logical: dropped; under bit ops: kept.
+    assert!(!needs_parens(Binary(Op::Add), Op::Eq, Side::Left));
+    assert!(needs_parens(Binary(Op::Add), Op::BitAnd, Side::Left));
+    // Comparison under AND: dropped; under `+`: kept.
+    assert!(!needs_parens(Binary(Op::Eq), Op::And, Side::Right));
+    assert!(needs_parens(Binary(Op::Eq), Op::Add, Side::Right));
+    // Left-associative chains drop on the left only.
+    assert!(!needs_parens(Binary(Op::Sub), Op::Sub, Side::Left));
+    assert!(needs_parens(Binary(Op::Sub), Op::Sub, Side::Right));
+    assert!(needs_parens(Binary(Op::BitOr), Op::BitOr, Side::Left));
+    assert!(!needs_parens(Binary(Op::And), Op::And, Side::Left));
+    // OR under AND is kept (not a comparison class): the SQL needs it.
+    assert!(needs_parens(Binary(Op::Or), Op::And, Side::Left));
+    // `IS` under AND is dropped; under `=` kept.
+    assert!(!needs_parens(Binary(Op::Is), Op::And, Side::Left));
+    assert!(needs_parens(Binary(Op::Is), Op::Eq, Side::Left));
+    // The ESCAPE pair under LIKE.
+    assert!(!needs_parens(Binary(Op::Escape), Op::Like, Side::Right));
+    assert!(needs_parens(Binary(Op::Escape), Op::Eq, Side::Right));
+    // NOT: Q5, same test.
+    assert!(!needs_parens(Binary(Op::Eq), Op::Not, Side::Operand));
+    assert!(needs_parens(Binary(Op::BitAnd), Op::Not, Side::Operand));
+}

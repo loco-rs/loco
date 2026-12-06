@@ -8,8 +8,10 @@ compile_error!(
 
 pub mod ddl;
 pub(crate) mod dialect;
+mod dml;
 #[cfg(any(test, feature = "dual-render"))]
 mod dual;
+mod expr;
 #[cfg(feature = "legacy-render")]
 mod legacy;
 pub mod reflect;
@@ -30,6 +32,21 @@ macro_rules! entry {
     }};
 }
 
+/// A ported writer with legacy as the fallback for what it does not port yet (and, with
+/// `dual-render`, as the comparison).
+macro_rules! routed {
+    ($name:literal, $dialect:expr, $ast:expr, $ported:expr, $legacy:expr) => {{
+        let ours = match $ported {
+            Ok(statement) => Ok(statement),
+            Err(expr::W::Fail(error)) => Err(error),
+            Err(expr::W::NotPorted(_)) => $legacy,
+        };
+        #[cfg(any(test, feature = "dual-render"))]
+        dual::check($name, $dialect, &$ast, &ours, || $legacy)?;
+        ours
+    }};
+}
+
 /// Render a `SELECT`.
 pub fn select(ast: &SelectAst, dialect: Dialect) -> Result<Statement> {
     entry!("select", dialect, ast, legacy::select(ast, dialect))
@@ -42,12 +59,24 @@ pub fn insert(ast: &InsertAst, dialect: Dialect) -> Result<Statement> {
 
 /// Render an `UPDATE`.
 pub fn update(ast: &UpdateAst, dialect: Dialect) -> Result<Statement> {
-    entry!("update", dialect, ast, legacy::update(ast, dialect))
+    routed!(
+        "update",
+        dialect,
+        ast,
+        dml::update(ast, dialect),
+        legacy::update(ast, dialect)
+    )
 }
 
 /// Render a `DELETE`.
 pub fn delete(ast: &DeleteAst, dialect: Dialect) -> Result<Statement> {
-    entry!("delete", dialect, ast, legacy::delete(ast, dialect))
+    routed!(
+        "delete",
+        dialect,
+        ast,
+        dml::delete(ast, dialect),
+        legacy::delete(ast, dialect)
+    )
 }
 
 /// Render an `INSERT … SELECT`.
