@@ -854,6 +854,7 @@ async fn jwt_with_user_and_api_token_run_on_the_orm() {
 /// the one it means.
 mod b7v_prelude {
     use loco_orm::prelude::*;
+    use loco_rs::app::Hooks;
     use loco_rs::prelude::*;
 
     /// Loco's `Hooks` (the app trait) and the ORM's `Callbacks` (the row lifecycle) both
