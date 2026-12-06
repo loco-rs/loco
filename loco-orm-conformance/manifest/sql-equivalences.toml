@@ -3437,3 +3437,147 @@ dialect = "postgres"
 reason = "star-vs-columns+bind-vs-literal+redundant-parentheses+unqualified-column"
 rails = "SELECT \"topics\" . * FROM \"topics\" WHERE ( WRITTEN_ON < '2004-07-15 14:28:00.009900' )"
 loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics" WHERE "topics" . "written_on" < ?'
+
+[[equivalent]]
+test = "relations__test_do_not_double_quote_string_id"
+key = "L40"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "minivans" . * FROM "minivans" ORDER BY "minivans" . "minivan_id" DESC LIMIT ?'
+loco = 'SELECT "minivans" . "minivan_id" , "minivans" . "name" , "minivans" . "speedometer_id" , "minivans" . "color" FROM "minivans" ORDER BY "minivans" . "minivan_id" DESC LIMIT ?'
+
+[[equivalent]]
+test = "relations__test_do_not_double_quote_string_id_with_array"
+key = "L46"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "minivans" . * FROM "minivans" ORDER BY "minivans" . "minivan_id" DESC LIMIT ?'
+loco = 'SELECT "minivans" . "minivan_id" , "minivans" . "name" , "minivans" . "speedometer_id" , "minivans" . "color" FROM "minivans" ORDER BY "minivans" . "minivan_id" DESC LIMIT ?'
+
+[[equivalent]]
+test = "relations__test_loaded_all"
+key = "L104"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "topics" . * FROM "topics"'
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics"'
+
+[[equivalent]]
+test = "relations__test_order_with_hash_and_symbol_generates_the_same_sql"
+key = "L391"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "topics" . * FROM "topics" ORDER BY "topics" . "id" ASC'
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics" ORDER BY "topics" . "id" ASC'
+
+[[equivalent]]
+test = "relations__test_reload"
+key = "L159"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "topics" . * FROM "topics"'
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics"'
+
+[[equivalent]]
+test = "relations__test_scoped_all"
+key = "L94"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "topics" . * FROM "topics"'
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics"'
+
+[[equivalent]]
+test = "relations__test_to_json"
+key = "L78"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "birds" . * FROM "birds"'
+loco = 'SELECT "birds" . "id" , "birds" . "name" , "birds" . "color" , "birds" . "pirate_id" FROM "birds"'
+
+[[equivalent]]
+test = "relations__test_do_not_double_quote_string_id"
+key = "L40"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "minivans" . * FROM "minivans" ORDER BY "minivans" . "minivan_id" DESC LIMIT ?'
+loco = 'SELECT "minivans" . "minivan_id" , "minivans" . "name" , "minivans" . "speedometer_id" , "minivans" . "color" FROM "minivans" ORDER BY "minivans" . "minivan_id" DESC LIMIT ?'
+
+[[equivalent]]
+test = "relations__test_do_not_double_quote_string_id_with_array"
+key = "L46"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "minivans" . * FROM "minivans" ORDER BY "minivans" . "minivan_id" DESC LIMIT ?'
+loco = 'SELECT "minivans" . "minivan_id" , "minivans" . "name" , "minivans" . "speedometer_id" , "minivans" . "color" FROM "minivans" ORDER BY "minivans" . "minivan_id" DESC LIMIT ?'
+
+[[equivalent]]
+test = "relations__test_loaded_all"
+key = "L104"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "topics" . * FROM "topics"'
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics"'
+
+[[equivalent]]
+test = "relations__test_order_with_hash_and_symbol_generates_the_same_sql"
+key = "L391"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "topics" . * FROM "topics" ORDER BY "topics" . "id" ASC'
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics" ORDER BY "topics" . "id" ASC'
+
+[[equivalent]]
+test = "relations__test_reload"
+key = "L159"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "topics" . * FROM "topics"'
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics"'
+
+[[equivalent]]
+test = "relations__test_scoped_all"
+key = "L94"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "topics" . * FROM "topics"'
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics"'
+
+[[equivalent]]
+test = "relations__test_to_json"
+key = "L78"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "birds" . * FROM "birds"'
+loco = 'SELECT "birds" . "id" , "birds" . "name" , "birds" . "color" , "birds" . "pirate_id" FROM "birds"'
+
+[[equivalent]]
+test = "relations__test_do_not_double_quote_string_id"
+key = "L41"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "minivans" . * FROM "minivans" WHERE "minivans" . "minivan_id" = ?'
+loco = 'SELECT "minivans" . "minivan_id" , "minivans" . "name" , "minivans" . "speedometer_id" , "minivans" . "color" FROM "minivans" WHERE "minivans" . "minivan_id" = ?'
+
+[[equivalent]]
+test = "relations__test_to_json"
+key = "L79"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "birds" . * FROM "birds"'
+loco = 'SELECT "birds" . "id" , "birds" . "name" , "birds" . "color" , "birds" . "pirate_id" FROM "birds"'
+
+[[equivalent]]
+test = "relations__test_do_not_double_quote_string_id"
+key = "L41"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "minivans" . * FROM "minivans" WHERE "minivans" . "minivan_id" = ?'
+loco = 'SELECT "minivans" . "minivan_id" , "minivans" . "name" , "minivans" . "speedometer_id" , "minivans" . "color" FROM "minivans" WHERE "minivans" . "minivan_id" = ?'
+
+[[equivalent]]
+test = "relations__test_to_json"
+key = "L79"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "birds" . * FROM "birds"'
+loco = 'SELECT "birds" . "id" , "birds" . "name" , "birds" . "color" , "birds" . "pirate_id" FROM "birds"'

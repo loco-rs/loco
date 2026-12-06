@@ -86,6 +86,7 @@ mod relations_r2_create;
 mod relation__update_all_r2;
 mod relations_y1;
 mod relations_z1;
+mod relations_r5;
 /// `result_test.rb`: 15 manifest rows, 0 `port`.
 mod result {}
 /// `sanitize_test.rb`: 22 manifest rows, 1 `port`.
