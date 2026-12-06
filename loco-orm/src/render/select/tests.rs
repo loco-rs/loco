@@ -6,7 +6,7 @@ use super::*;
 use crate::ast::{BinOp, CteAst, JoinAst, LockAst, LockStrength, LockWait, OrderAst, SetOp};
 use crate::render::expr::tests::{node, nodes, Rng, COLUMNS, TABLES};
 use crate::render::legacy;
-use crate::render::select::compat;
+use crate::render::select::select_legacy_notes;
 use crate::types::Bind;
 
 fn col(table: &'static str, column: &'static str) -> Node {
@@ -23,6 +23,14 @@ fn bin(l: Node, op: BinOp, r: Node) -> Node {
 
 fn int(n: i64) -> Node {
     Node::Bind(Bind::I64(n))
+}
+
+/// The writer's output in the form legacy writes (`select_legacy_notes`).
+fn legacy_view(ast: &SelectAst, dialect: Dialect) -> crate::error::Result<Statement> {
+    select_legacy_notes(ast, dialect).map_err(|w| match w {
+        W::Fail(e) => e,
+        W::NotPorted(what) => panic!("not ported: {what}"),
+    })
 }
 
 fn ours(ast: &SelectAst, dialect: Dialect) -> crate::error::Result<Statement> {
@@ -57,7 +65,7 @@ fn golden(ast: &SelectAst, pg: &str) {
 
 /// Both writers, asserted equal; returns the text.
 fn both(ast: &SelectAst, dialect: Dialect) -> String {
-    let ours = ours(ast, dialect).expect("ours renders");
+    let ours = legacy_view(ast, dialect).expect("ours renders");
     let theirs = legacy::select(ast, dialect).expect("legacy renders");
     assert_eq!(ours.sql, theirs.sql);
     assert_eq!(format!("{:?}", ours.binds), format!("{:?}", theirs.binds));
@@ -660,7 +668,7 @@ fn annotations_are_written_on_every_select() {
         "SELECT \"posts\".\"id\" FROM \"posts\" WHERE EXISTS(SELECT \"posts\".\"id\" FROM \"posts\" /* x */) /* y */ ORDER BY \"posts\".\"id\" ASC"
     );
     // The comparison with legacy sees the outermost note only.
-    let legacy_view = compat(|| ours(&outer, Dialect::Sqlite)).unwrap().sql;
+    let legacy_view = legacy_view(&outer, Dialect::Sqlite).unwrap().sql;
     assert!(legacy_view.contains("/* y */ ORDER BY") && !legacy_view.contains("/* x */"), "{legacy_view}");
 }
 
@@ -682,7 +690,7 @@ fn annotations_on_compound_cte_and_derived_selects_match_legacy() {
     for ast in [compound, cte, derived] {
         for dialect in [Dialect::Sqlite, Dialect::Postgres] {
             // `both` renders with the writer and with legacy and requires the same text.
-            let sql = compat(|| both(&ast, dialect));
+            let sql = both(&ast, dialect);
             assert_eq!(sql.matches("/* note */").count(), 1, "{sql}");
             // The real writer writes the one note in the select that owns it.
             assert_eq!(ours(&ast, dialect).unwrap().sql.matches("/* note */").count(), 1);
@@ -700,7 +708,7 @@ fn seeded_selects_match_legacy() {
     for i in 0..40_000 {
         let ast = random_select(&mut rng, 2);
         for dialect in [Dialect::Sqlite, Dialect::Postgres] {
-            let (a, b) = (compat(|| ours(&ast, dialect)), legacy::select(&ast, dialect));
+            let (a, b) = (legacy_view(&ast, dialect), legacy::select(&ast, dialect));
             match (&a, &b) {
                 (Ok(a), Ok(b)) => {
                     assert_eq!(a.sql, b.sql, "select {i} {dialect:?}: {ast:?}");
@@ -758,7 +766,10 @@ fn seeded_insert_selects_match_legacy() {
         let columns: Vec<&'static str> = (0..n).map(|_| rng.pick(&COLUMNS)).collect();
         let table = rng.pick(&TABLES);
         for dialect in [Dialect::Sqlite, Dialect::Postgres] {
-            let ours = compat(|| crate::render::insert_select(table, &columns, &select, dialect));
+            let ours = crate::render::dml::insert_select_legacy_notes(table, &columns, &select, dialect).map_err(|w| match w {
+                W::Fail(e) => e,
+                W::NotPorted(what) => panic!("not ported: {what}"),
+            });
             let theirs = legacy::insert_select(table, &columns, &select, dialect);
             match (&ours, &theirs) {
                 (Ok(a), Ok(b)) => {

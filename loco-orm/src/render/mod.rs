@@ -38,7 +38,7 @@ macro_rules! entry {
 #[cfg(any(test, feature = "dual-render"))]
 macro_rules! compare {
     ($name:literal, $dialect:expr, $ast:expr, $ported:expr, $legacy:expr) => {{
-        match select::compat(|| $ported) {
+        match $ported {
             Ok(statement) => dual::check($name, $dialect, &$ast, &Ok(statement), || $legacy)?,
             Err(expr::W::Fail(error)) => {
                 dual::check($name, $dialect, &$ast, &Err(error), || $legacy)?;
@@ -51,18 +51,18 @@ macro_rules! compare {
 /// A ported writer with legacy as the fallback for what it does not port yet (and, with
 /// `dual-render`, as the comparison).
 macro_rules! routed {
-    ($name:literal, $dialect:expr, $ast:expr, $ported:expr, $legacy:expr) => {{
+    ($name:literal, $dialect:expr, $ast:expr, $ported:expr, $compat:expr, $legacy:expr) => {{
         match $ported {
             Ok(statement) => {
                 let ours = Ok(statement);
                 #[cfg(any(test, feature = "dual-render"))]
-                compare!($name, $dialect, $ast, $ported, $legacy);
+                compare!($name, $dialect, $ast, $compat, $legacy);
                 ours
             }
             Err(expr::W::Fail(error)) => {
                 let ours = Err(error);
                 #[cfg(any(test, feature = "dual-render"))]
-                compare!($name, $dialect, $ast, $ported, $legacy);
+                compare!($name, $dialect, $ast, $compat, $legacy);
                 ours
             }
             // Legacy is the result: it runs once, and there is nothing to compare.
@@ -82,6 +82,7 @@ pub fn select(ast: &SelectAst, dialect: Dialect) -> Result<Statement> {
         dialect,
         ast,
         select::select(ast, dialect),
+        select::select_legacy_notes(ast, dialect),
         legacy::select(ast, dialect)
     )
 }
@@ -92,6 +93,7 @@ pub fn insert(ast: &InsertAst, dialect: Dialect) -> Result<Statement> {
         "insert",
         dialect,
         ast,
+        dml::insert(ast, dialect),
         dml::insert(ast, dialect),
         legacy::insert(ast, dialect)
     )
@@ -104,6 +106,7 @@ pub fn update(ast: &UpdateAst, dialect: Dialect) -> Result<Statement> {
         dialect,
         ast,
         dml::update(ast, dialect),
+        dml::update(ast, dialect),
         legacy::update(ast, dialect)
     )
 }
@@ -114,6 +117,7 @@ pub fn delete(ast: &DeleteAst, dialect: Dialect) -> Result<Statement> {
         "delete",
         dialect,
         ast,
+        dml::delete(ast, dialect),
         dml::delete(ast, dialect),
         legacy::delete(ast, dialect)
     )
@@ -132,6 +136,7 @@ pub fn insert_select(
         dialect,
         &(table, columns, select),
         dml::insert_select(table, columns, select, dialect),
+        dml::insert_select_legacy_notes(table, columns, select, dialect),
         legacy::insert_select(table, columns, select, dialect)
     )
 }
