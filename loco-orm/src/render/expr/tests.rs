@@ -44,7 +44,7 @@ fn bind(rng: &mut Rng) -> Bind {
         Element::Text,
         Element::Uuid,
     ]);
-    match rng.below(22) {
+    match rng.below(25) {
         0 => Bind::Null(LogicalType::Text),
         1 => Bind::Null(LogicalType::Integer),
         2 => Bind::Null(LogicalType::Array(element)),
@@ -67,6 +67,18 @@ fn bind(rng: &mut Rng) -> Bind {
             vec![Bind::Text("a\"b\\c".into()), Bind::Text("d".into())],
         ),
         20 => Bind::Array(element, vec![Bind::Bytes(vec![1])]), // not an element: an error
+        21 => Bind::Timestamp(
+            chrono::DateTime::from_timestamp(rng.below(2_000_000_000) as i64, 0)
+                .unwrap_or_default(),
+        ),
+        22 => Bind::NaiveDateTime(
+            chrono::DateTime::from_timestamp(rng.below(2_000_000_000) as i64, 5)
+                .unwrap_or_default()
+                .naive_utc(),
+        ),
+        23 => Bind::Time(
+            chrono::NaiveTime::from_hms_opt(rng.below(24) as u32, 5, 6).unwrap_or_default(),
+        ),
         _ => Bind::Array(Element::Bool, vec![]),
     }
 }
@@ -279,6 +291,9 @@ fn compare(ast: &DeleteAst, dialect: Dialect) -> Option<String> {
             if a.sql != b.sql {
                 return Some(format!("sql:\n  ours:   {}\n  legacy: {}", a.sql, b.sql));
             }
+            if (&a.reports, a.skip_cache) != (&b.reports, b.skip_cache) {
+                return Some("reports/skip_cache".to_string());
+            }
             let (x, y) = (format!("{:?}", a.binds), format!("{:?}", b.binds));
             (x != y).then(|| format!("binds:\n  ours:   {x}\n  legacy: {y}\n  sql: {}", a.sql))
         }
@@ -473,32 +488,162 @@ fn one_of_each() -> Vec<Node> {
     out
 }
 
+/// The text of `DELETE .. WHERE <filter>` after the table, placeholders blanked to `@`
+/// (they renumber under an operator; the differential covers numbering).
 fn where_of(dialect: Dialect, filter: Node) -> Option<String> {
     let ast = delete_of("t", filter);
     let sql = legacy::delete(&ast, dialect).ok()?.sql;
-    sql.strip_prefix("DELETE FROM \"t\" WHERE ")
-        .map(str::to_string)
+    let sql = sql.strip_prefix("DELETE FROM \"t\" WHERE ")?;
+    let mut out = String::new();
+    let mut chars = sql.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '$' {
+            while chars.peek().is_some_and(char::is_ascii_digit) {
+                chars.next();
+            }
+            out.push('@');
+        } else if c == '?' {
+            out.push('@');
+        } else {
+            out.push(c);
+        }
+    }
+    Some(out)
+}
+
+/// An outer expression around `node`: how to put it on a side, and which `Op` it is.
+struct Outer {
+    op: Op,
+    left: Option<fn(Node) -> Node>,
+    right: Option<fn(Node) -> Node>,
+    operand: Option<fn(Node) -> Node>,
+}
+
+fn z() -> Box<Node> {
+    Box::new(col("z"))
+}
+
+fn outers() -> Vec<Outer> {
+    let mut out = Vec::new();
+    macro_rules! bin {
+        ($op:ident, $b:ident) => {
+            out.push(Outer {
+                op: bin_op(BinOp::$b),
+                left: Some(|n| Node::Binary(Box::new(n), BinOp::$b, z())),
+                right: Some(|n| Node::Binary(z(), BinOp::$b, Box::new(n))),
+                operand: None,
+            });
+        };
+    }
+    bin!(eq, Eq);
+    bin!(ne, Ne);
+    bin!(gt, Gt);
+    bin!(ge, Ge);
+    bin!(lt, Lt);
+    bin!(le, Le);
+    bin!(and, And);
+    bin!(or, Or);
+    bin!(add, Add);
+    bin!(sub, Sub);
+    bin!(mul, Mul);
+    bin!(div, Div);
+    bin!(concat, Concat);
+    bin!(band, BitAnd);
+    bin!(bor, BitOr);
+    bin!(shl, ShiftLeft);
+    bin!(shr, ShiftRight);
+    let like = |negated| -> (fn(Node) -> Node, fn(Node) -> Node) {
+        if negated {
+            (
+                |n| Node::Like {
+                    expr: Box::new(n),
+                    pattern: z(),
+                    negated: true,
+                    case_insensitive: false,
+                    escape: None,
+                },
+                |n| Node::Like {
+                    expr: z(),
+                    pattern: Box::new(n),
+                    negated: true,
+                    case_insensitive: false,
+                    escape: None,
+                },
+            )
+        } else {
+            (
+                |n| Node::Like {
+                    expr: Box::new(n),
+                    pattern: z(),
+                    negated: false,
+                    case_insensitive: false,
+                    escape: None,
+                },
+                |n| Node::Like {
+                    expr: z(),
+                    pattern: Box::new(n),
+                    negated: false,
+                    case_insensitive: false,
+                    escape: None,
+                },
+            )
+        }
+    };
+    for (negated, op) in [(false, Op::Like), (true, Op::NotLike)] {
+        let (l, r) = like(negated);
+        out.push(Outer {
+            op,
+            left: Some(l),
+            right: Some(r),
+            operand: None,
+        });
+    }
+    // `IN` lists are written inside a tuple, so only the operand side is an `IN` operand.
+    out.push(Outer {
+        op: Op::In,
+        left: Some(|n| Node::In {
+            expr: Box::new(n),
+            list: vec![col("z")],
+            negated: false,
+        }),
+        right: None,
+        operand: None,
+    });
+    out.push(Outer {
+        op: Op::NotIn,
+        left: Some(|n| Node::In {
+            expr: Box::new(n),
+            list: vec![col("z")],
+            negated: true,
+        }),
+        right: None,
+        operand: None,
+    });
+    out.push(Outer {
+        op: Op::Is,
+        left: Some(|n| Node::IsNull(Box::new(n))),
+        right: None,
+        operand: None,
+    });
+    out.push(Outer {
+        op: Op::IsNot,
+        left: Some(|n| Node::IsNotNull(Box::new(n))),
+        right: None,
+        operand: None,
+    });
+    out.push(Outer {
+        op: Op::Not,
+        left: None,
+        right: None,
+        operand: Some(|n| Node::Not(Box::new(n))),
+    });
+    out
 }
 
 /// Pins `prec` independently of the suite: for every node and every outer operator, the
 /// text legacy writes wraps the node exactly when `needs_parens(prec(node), ..)` says so.
 #[test]
 fn prec_table_matches_legacy_parenthesisation() {
-    let outers = [
-        BinOp::Eq,
-        BinOp::Ne,
-        BinOp::Gt,
-        BinOp::And,
-        BinOp::Or,
-        BinOp::Add,
-        BinOp::Sub,
-        BinOp::Mul,
-        BinOp::Div,
-        BinOp::Concat,
-        BinOp::BitAnd,
-        BinOp::BitOr,
-        BinOp::ShiftLeft,
-    ];
     let mut checked = 0;
     for dialect in [Dialect::Sqlite, Dialect::Postgres] {
         for node in one_of_each() {
@@ -510,49 +655,44 @@ fn prec_table_matches_legacy_parenthesisation() {
                 Dialect::Sqlite => prec::<Sqlite>(&node),
                 Dialect::Postgres => prec::<Postgres>(&node),
             };
-            for outer in outers {
-                let op = bin_op(outer);
-                // Left: `node OP t.z`, right: `t.z OP node`; bind-free so `$n` stays aligned.
-                let left = where_of(
-                    dialect,
-                    Node::Binary(Box::new(node.clone()), outer, Box::new(col("z"))),
-                );
-                let right = where_of(
-                    dialect,
-                    Node::Binary(Box::new(col("z")), outer, Box::new(node.clone())),
-                );
-                let (Some(left), Some(right)) = (left, right) else {
-                    continue;
-                };
-                if alone.contains('$') || alone.contains('?') {
-                    continue; // placeholders renumber under an operator; text is checked by the differential
-                }
-                for (side, got, tail_of) in
-                    [(Side::Left, &left, true), (Side::Right, &right, false)]
-                {
-                    let wrapped = format!("({alone})");
-                    let has = if tail_of {
-                        got.starts_with(&wrapped)
-                    } else {
-                        got.ends_with(&wrapped)
+            let wrapped = format!("({alone})");
+            for outer in outers() {
+                let sides = [
+                    (Side::Left, outer.left, true),
+                    (Side::Right, outer.right, false),
+                    (Side::Operand, outer.operand, false),
+                ];
+                for (side, make, at_start) in sides {
+                    let Some(make) = make else { continue };
+                    let Some(got) = where_of(dialect, make(node.clone())) else {
+                        continue;
                     };
-                    let bare_ok = has
-                        || if tail_of {
-                            got.starts_with(&alone)
-                        } else {
-                            got.ends_with(&alone)
-                        };
-                    let expect = needs_parens(class, op, side);
+                    let (has, bare) = if side == Side::Left {
+                        (got.starts_with(&wrapped), got.starts_with(&alone))
+                    } else if side == Side::Operand {
+                        (
+                            got.starts_with(&format!("NOT {wrapped}")),
+                            got.starts_with(&format!("NOT {alone}")),
+                        )
+                    } else {
+                        (
+                            got.contains(&format!(" {wrapped}")),
+                            got.contains(&format!(" {alone}")),
+                        )
+                    };
+                    let _ = at_start;
+                    let expect = needs_parens(class, outer.op, side);
                     assert!(
-                        bare_ok && has == expect,
-                        "{dialect:?} {node:?} {outer:?} {side:?}: legacy `{got}`, class {class:?}, expected parens {expect}"
+                        (has || bare) && has == expect,
+                        "{dialect:?} {node:?} {:?} {side:?}: legacy `{got}`, class {class:?}, expected parens {expect}",
+                        outer.op
                     );
                     checked += 1;
                 }
             }
         }
     }
-    assert!(checked > 1_000, "only {checked} cases checked");
+    assert!(checked > 2_000, "only {checked} cases checked");
 }
 
 #[test]

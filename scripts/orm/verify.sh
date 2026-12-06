@@ -314,11 +314,17 @@ perturb() {  # Perturbed oracle: every check must fail; the outcome is scored by
 # D142: with the legacy-render feature every render entry also runs the sea-query renderer and
 # appends one JSON line per mismatch to $LOCO_ORM_DUAL_LOG (single O_APPEND writes, so the
 # concurrent jobs of a tier share the file safely). The tier fails if the file is non-empty.
-dual_begin() { : >"$D/dual-$1.jsonl"; export LOCO_ORM_DUAL_LOG="$D/dual-$1.jsonl"; }
+dual_begin() { : >"$D/dual-$1.jsonl"; : >"$D/dual-fallback-$1.jsonl"; export LOCO_ORM_DUAL_LOG="$D/dual-$1.jsonl"; }
 dual_gate() {  # dual_gate v3: 0 if the log is empty
   unset LOCO_ORM_DUAL_LOG
   if [ -s "$D/dual-$1.jsonl" ]; then
     echo "  dual render mismatches: $(wc -l <"$D/dual-$1.jsonl") line(s) in $D/dual-$1.jsonl"; return 1
+  fi
+  # Unported shapes fall back to legacy (D142 S2): counted always, a failure only once S6/S7 set
+  # LOCO_ORM_DUAL_STRICT_FALLBACK=1.
+  if [ -s "$D/dual-fallback-$1.jsonl" ]; then
+    echo "  dual render fallbacks: $(wc -l <"$D/dual-fallback-$1.jsonl") line(s) in $D/dual-fallback-$1.jsonl"
+    [ "${LOCO_ORM_DUAL_STRICT_FALLBACK:-0}" = 1 ] && return 1
   fi
   return 0
 }

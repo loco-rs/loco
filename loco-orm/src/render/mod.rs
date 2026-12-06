@@ -36,14 +36,26 @@ macro_rules! entry {
 /// `dual-render`, as the comparison).
 macro_rules! routed {
     ($name:literal, $dialect:expr, $ast:expr, $ported:expr, $legacy:expr) => {{
-        let ours = match $ported {
-            Ok(statement) => Ok(statement),
-            Err(expr::W::Fail(error)) => Err(error),
-            Err(expr::W::NotPorted(_)) => $legacy,
-        };
-        #[cfg(any(test, feature = "dual-render"))]
-        dual::check($name, $dialect, &$ast, &ours, || $legacy)?;
-        ours
+        match $ported {
+            Ok(statement) => {
+                let ours = Ok(statement);
+                #[cfg(any(test, feature = "dual-render"))]
+                dual::check($name, $dialect, &$ast, &ours, || $legacy)?;
+                ours
+            }
+            Err(expr::W::Fail(error)) => {
+                let ours = Err(error);
+                #[cfg(any(test, feature = "dual-render"))]
+                dual::check($name, $dialect, &$ast, &ours, || $legacy)?;
+                ours
+            }
+            // Legacy is the result: it runs once, and there is nothing to compare.
+            Err(expr::W::NotPorted(_what)) => {
+                #[cfg(any(test, feature = "dual-render"))]
+                dual::fallback($name, $dialect, _what);
+                $legacy
+            }
+        }
     }};
 }
 

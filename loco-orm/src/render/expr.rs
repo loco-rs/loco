@@ -358,13 +358,23 @@ fn atom<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
 }
 
 /// A bind as a node-less operand of a binary expression (always an atom).
+fn bind_owned_atom<S: Sink>(out: &mut S, bind: Bind) -> R {
+    out.bind_owned(bind)?;
+    Ok(())
+}
+
 fn bind_atom<S: Sink>(out: &mut S, bind: &Bind) -> R {
     out.bind(bind)?;
     Ok(())
 }
 
+fn text_bind_owned<S: Sink>(out: &mut S, s: String) -> R {
+    out.bind_owned(Bind::Text(s))?;
+    Ok(())
+}
+
 fn text_bind<S: Sink>(out: &mut S, s: &str) -> R {
-    out.bind(&Bind::Text(s.to_string()))?;
+    out.bind_owned(Bind::Text(s.to_string()))?;
     Ok(())
 }
 
@@ -464,7 +474,7 @@ fn like<D: SqlDialect, S: Sink>(
         atom::<D, S>(pattern, out)?;
         if let Some(c) = escape {
             out.push(" ESCAPE ");
-            text_bind(out, &c.to_string())?;
+            text_bind_owned(out, c.to_string())?;
         }
         return Ok(());
     }
@@ -501,7 +511,7 @@ fn like<D: SqlDialect, S: Sink>(
                     o,
                     Op::Escape,
                     (side_prec(pattern), |o: &mut S| side(pattern, o)),
-                    (Prec::Atom, |o: &mut S| text_bind(o, &c.to_string())),
+                    (Prec::Atom, |o: &mut S| text_bind_owned(o, c.to_string())),
                 ),
             },
         ),
@@ -675,7 +685,7 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
                         text_bind(o, literal)
                     })
                 }),
-                (Prec::Atom, |o: &mut S| bind_atom(o, &Bind::I32(0))),
+                (Prec::Atom, |o: &mut S| bind_owned_atom(o, Bind::I32(0))),
             )
         }
         Node::StartsWith {
@@ -693,7 +703,7 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
                     Dialect::Sqlite => call(o, "substr", |o| {
                         expr::<D, S>(inner, o)?;
                         o.push(", ");
-                        bind_atom(o, &Bind::I32(1))?;
+                        bind_owned_atom(o, Bind::I32(1))?;
                         o.push(", ");
                         length_of(o, literal)
                     }),
@@ -724,7 +734,7 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
                         binary(
                             o,
                             Op::Sub,
-                            (Prec::Atom, |o: &mut S| bind_atom(o, &Bind::I32(0))),
+                            (Prec::Atom, |o: &mut S| bind_owned_atom(o, Bind::I32(0))),
                             (Prec::Atom, |o: &mut S| length_of(o, literal)),
                         )
                     }),
