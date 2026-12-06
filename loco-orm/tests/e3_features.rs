@@ -42,12 +42,36 @@ pub struct DeletingPart {
     pub owner_id: Id<Owner>,
 }
 
-const SQLITE_DDL: [&str; 2] = [
+/// `Category`: linked by its `name`, not its id.
+#[model(table = "e3_categories")]
+#[has_many(items: Item, foreign_key = category_name, primary_key = name)]
+pub struct Category {
+    pub id: Id<Category>,
+    pub name: String,
+    #[column(default)]
+    pub items_count: i32,
+}
+
+/// `belongs_to :category, primary_key: :name, foreign_key: :category_name, counter_cache`.
+#[model(table = "e3_items")]
+#[belongs_to(category: Category, foreign_key = category_name, primary_key = name, counter_cache = items_count)]
+pub struct Item {
+    pub id: Id<Item>,
+    pub category_name: Option<String>,
+}
+
+const SQLITE_DDL: [&str; 4] = [
+    "CREATE TABLE e3_categories (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, items_count INTEGER NOT NULL DEFAULT 0)",
+    "CREATE TABLE e3_items (id INTEGER PRIMARY KEY AUTOINCREMENT, category_name TEXT)",
     "CREATE TABLE e3_owners (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
     "CREATE TABLE e3_parts (id INTEGER PRIMARY KEY AUTOINCREMENT, owner_id INTEGER NOT NULL)",
 ];
 
-const POSTGRES_DDL: [&str; 4] = [
+const POSTGRES_DDL: [&str; 8] = [
+    "DROP TABLE IF EXISTS e3_items",
+    "DROP TABLE IF EXISTS e3_categories",
+    "CREATE TABLE e3_categories (id bigserial PRIMARY KEY, name text NOT NULL, items_count integer NOT NULL DEFAULT 0)",
+    "CREATE TABLE e3_items (id bigserial PRIMARY KEY, category_name text)",
     "DROP TABLE IF EXISTS e3_parts",
     "DROP TABLE IF EXISTS e3_owners",
     "CREATE TABLE e3_owners (id bigserial PRIMARY KEY, name text NOT NULL)",
@@ -82,6 +106,28 @@ async fn guide_dependent_page(db: &Db) -> Result<()> {
     Ok(())
 }
 
+/// `belongs_to :category, primary_key: :name`: the link compares `categories.name`, a preload,
+/// a join, `where(category: record)`, the writers and the counter cache all follow it.
+async fn guide_primary_key_page(db: &Db) -> Result<()> {
+    let books = Category::new().name("books").create(db).await?;
+    let music = Category::new().name("music").create(db).await?;
+    let item = Item::new().category_name("books").create(db).await?;
+    assert_eq!(Category::find(books.id, db).await?.items_count, 1);
+
+    let found = Item::query().with(Item::category).first(db).await?.unwrap();
+    assert_eq!(found.category().unwrap().id, books.id);
+    let owned = Category::query().with(Category::items).filter(Category::id.eq(books.id)).first(db).await?.unwrap();
+    assert_eq!(owned.items().len(), 1);
+
+    let moved = item.assoc(Item::category).set(&music, db).await?;
+    assert_eq!(moved.category_name.as_deref(), Some("music"));
+    assert_eq!(Category::find(books.id, db).await?.items_count, 0);
+    assert_eq!(Category::find(music.id, db).await?.items_count, 1);
+    assert_eq!(Item::query().filter(Item::category.is(&music)).count(db).await?, 1);
+    assert_eq!(Item::query().join(Item::category).filter(Category::name.eq("music")).count(db).await?, 1);
+    Ok(())
+}
+
 /// More keys than `BIND_CHUNK`: every parent still gets its target.
 async fn chunked_preload(db: &Db, many: &str) -> Result<()> {
     raw::execute(many).run(db).await?;
@@ -94,6 +140,21 @@ async fn chunked_preload(db: &Db, many: &str) -> Result<()> {
     Ok(())
 }
 
+/// The statement for `Item.joins(:category)`: the join compares the named column.
+#[test]
+fn primary_key_join_sql() {
+    for (dialect, quote) in [(loco_orm::Dialect::Sqlite, '"'), (loco_orm::Dialect::Postgres, '"')] {
+        let sql = Item::query().join(Item::category).select(Item::id).to_sql(dialect).unwrap();
+        let q = quote;
+        assert_eq!(
+            sql,
+            format!(
+                "SELECT {q}e3_items{q}.{q}id{q} FROM {q}e3_items{q} INNER JOIN {q}e3_categories{q} ON {q}e3_categories{q}.{q}name{q} = {q}e3_items{q}.{q}category_name{q}"
+            )
+        );
+    }
+}
+
 #[tokio::test]
 async fn sqlite() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
@@ -101,6 +162,7 @@ async fn sqlite() -> Result<()> {
         raw::execute(statement).run(&db).await?;
     }
     guide_dependent_page(&db).await?;
+    guide_primary_key_page(&db).await?;
     chunked_preload(
         &db,
         "WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM c WHERE n < 10050) \
@@ -125,7 +187,7 @@ async fn postgres() -> Result<()> {
         "INSERT INTO e3_owners (name) SELECT 'many' FROM generate_series(1, 10050)",
     )
     .await?;
-    for statement in ["DROP TABLE e3_parts", "DROP TABLE e3_owners"] {
+    for statement in ["DROP TABLE e3_parts", "DROP TABLE e3_owners", "DROP TABLE e3_items", "DROP TABLE e3_categories"] {
         raw::execute(statement).run(&db).await?;
     }
     Ok(())
