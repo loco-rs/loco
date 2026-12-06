@@ -26,7 +26,10 @@ async fn relations__test_find_in_empty_array() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let ids: Vec<Id<Author>> = Vec::new();
-    let authors = Author::filter(Author::id.in_list(ids)).all(&tx).await.unwrap();
+    let authors = Author::filter(Author::id.in_list(ids))
+        .all(&tx)
+        .await
+        .unwrap();
     check("L837", &authors.is_empty());
 }
 
@@ -35,7 +38,10 @@ async fn relations__test_where_with_ar_object() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let author = Author::query().first(&tx).await.unwrap().unwrap();
-    let authors = Author::filter(Author::id.eq(author.id)).all(&tx).await.unwrap();
+    let authors = Author::filter(Author::id.eq(author.id))
+        .all(&tx)
+        .await
+        .unwrap();
     check("L843", &i64::try_from(authors.len()).unwrap());
 }
 
@@ -44,7 +50,10 @@ async fn relations__test_where_with_ar_relation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let last = Post::query().last(&tx).await.unwrap().unwrap();
-    let posts = Post::filter(Post::author_id.eq(last.author_id.unwrap())).all(&tx).await.unwrap();
+    let posts = Post::filter(Post::author_id.eq(last.author_id.unwrap()))
+        .all(&tx)
+        .await
+        .unwrap();
     check("L849", &i64::try_from(posts.len()).unwrap());
 }
 
@@ -53,18 +62,40 @@ async fn relations__test_reorder_with_first() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `order(:title).reorder(nil).first`: no order of its own, so the key order of `first`.
-    let (post, sql) = capture(Post::query().order_by(Post::title.asc()).unscope(Clause::Order).first(&tx)).await;
+    let (post, sql) = capture(
+        Post::query()
+            .order_by(Post::title.asc())
+            .unscope(Clause::Order)
+            .first(&tx),
+    )
+    .await;
     check("L2022", &post.unwrap());
-    check("L2023", &sql.statements.iter().any(|s| s.to_lowercase().contains("order by")));
+    check(
+        "L2023",
+        &sql.statements
+            .iter()
+            .any(|s| s.to_lowercase().contains("order by")),
+    );
 }
 
 #[tokio::test]
 async fn relations__test_reorder_with_take() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (post, sql) = capture(Post::query().order_by(Post::title.asc()).unscope(Clause::Order).take(&tx)).await;
+    let (post, sql) = capture(
+        Post::query()
+            .order_by(Post::title.asc())
+            .unscope(Clause::Order)
+            .take(&tx),
+    )
+    .await;
     check("L2028", &post.unwrap());
-    check("L2030", &sql.statements.iter().all(|s| !s.to_lowercase().contains("order by")));
+    check(
+        "L2030",
+        &sql.statements
+            .iter()
+            .all(|s| !s.to_lowercase().contains("order by")),
+    );
 }
 
 #[tokio::test]
@@ -98,16 +129,30 @@ async fn relations__test_delete_by() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let before = Post::query().count(&tx).await.unwrap();
-    Post::filter(Post::author_id.eq(1)).filter(Post::body.eq("hello")).delete_all(&tx).await.unwrap();
+    Post::filter(Post::author_id.eq(1))
+        .filter(Post::body.eq("hello"))
+        .delete_all(&tx)
+        .await
+        .unwrap();
     let after = Post::query().count(&tx).await.unwrap();
     check("L2058", &(after - before));
-    let deleted = Author::filter(Author::id.eq(Id::new(1))).delete_all(&tx).await;
+    let deleted = Author::filter(Author::id.eq(Id::new(1)))
+        .delete_all(&tx)
+        .await;
     check("L2061", &deleted.map(|n| i64::try_from(n).unwrap()));
 }
 
 #[tokio::test]
 async fn relations__test_distinct() {
-    let cx = Cx::new(&["authors", "author_addresses", "topics", "posts", "comments", "tags"]).await;
+    let cx = Cx::new(&[
+        "authors",
+        "author_addresses",
+        "topics",
+        "posts",
+        "comments",
+        "tags",
+    ])
+    .await;
     let tx = cx.tx().await;
     let mut ids = Vec::new();
     for _ in 0..2 {

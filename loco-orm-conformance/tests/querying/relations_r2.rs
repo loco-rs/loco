@@ -31,7 +31,10 @@ async fn relations__test_size() {
     let (n, sql) = capture(Post::query().size(&tx)).await;
     check("L1130", &queries(&sql));
     check("L1131", &!unloaded().is_loaded());
-    let best = Post::filter(Post::legacy_comments_count.eq(0)).load(&tx).await.unwrap();
+    let best = Post::filter(Post::legacy_comments_count.eq(0))
+        .load(&tx)
+        .await
+        .unwrap();
     let (n, sql) = capture(async { best.size() }).await;
     check("L1135", &queries(&sql));
 }
@@ -43,7 +46,11 @@ async fn relations__test_size_with_limit() {
     let (n, sql) = capture(Post::query().limit(10).size(&tx)).await;
     check("L1141", &queries(&sql));
     check("L1142", &!unloaded().is_loaded());
-    let best = Post::filter(Post::legacy_comments_count.eq(0)).limit(10).load(&tx).await.unwrap();
+    let best = Post::filter(Post::legacy_comments_count.eq(0))
+        .limit(10)
+        .load(&tx)
+        .await
+        .unwrap();
     let (n, sql) = capture(async { best.size() }).await;
     check("L1146", &queries(&sql));
 }
@@ -79,7 +86,10 @@ async fn relations__test_empty() {
     let (empty, sql) = capture(Post::filter(Post::title.eq("")).is_empty(&tx)).await;
     check("L1180", &queries(&sql));
     check("L1181", &!unloaded().is_loaded());
-    let best = Post::filter(Post::legacy_comments_count.eq(0)).load(&tx).await.unwrap();
+    let best = Post::filter(Post::legacy_comments_count.eq(0))
+        .load(&tx)
+        .await
+        .unwrap();
     let (empty, sql) = capture(async { best.is_empty() }).await;
     check("L1185", &queries(&sql));
 }
@@ -160,8 +170,17 @@ async fn relations__test_one_with_destroy() {
     check("L1279", &queries(&sql));
     let first = Post::query().first(&tx).await.unwrap().unwrap();
     // `posts.where.not(id: Post.first).destroy_all`: the comments and taggings go with them.
-    Comment::filter(Comment::post_id.ne(i32::try_from(*first.id.get()).unwrap())).delete_all(&tx).await.unwrap();
-    Post::filter(Post::id.ne(first.id)).delete_all(&tx).await.unwrap();
-    check("L1285", &i64::try_from(Post::query().size(&tx).await.unwrap()).unwrap());
+    Comment::filter(Comment::post_id.ne(i32::try_from(*first.id.get()).unwrap()))
+        .delete_all(&tx)
+        .await
+        .unwrap();
+    Post::filter(Post::id.ne(first.id))
+        .delete_all(&tx)
+        .await
+        .unwrap();
+    check(
+        "L1285",
+        &i64::try_from(Post::query().size(&tx).await.unwrap()).unwrap(),
+    );
     check("L1286", &Post::query().exactly_one(&tx).await.unwrap());
 }

@@ -32,10 +32,28 @@ async fn relation__update_all__test_update_all_with_order_and_limit_updates_subs
     let cx = Cx::new(&["authors", "author_addresses", "posts"]).await;
     let tx = cx.tx().await;
     // `author.posts_sorted_by_id_limited`: `has_many :posts, -> { order("posts.id").limit(1) }`.
-    let limited = || Post::filter(Post::author_id.eq(1)).order_by(Post::id.asc()).limit(1);
-    check("L511", &limited().size(&tx).await.map(|n| i64::try_from(n).unwrap()));
-    check("L512", &limited().limit(2).size(&tx).await.map(|n| i64::try_from(n).unwrap()));
-    let n = limited().change().body("bulk update!").update_all(&tx).await;
+    let limited = || {
+        Post::filter(Post::author_id.eq(1))
+            .order_by(Post::id.asc())
+            .limit(1)
+    };
+    check(
+        "L511",
+        &limited().size(&tx).await.map(|n| i64::try_from(n).unwrap()),
+    );
+    check(
+        "L512",
+        &limited()
+            .limit(2)
+            .size(&tx)
+            .await
+            .map(|n| i64::try_from(n).unwrap()),
+    );
+    let n = limited()
+        .change()
+        .body("bulk update!")
+        .update_all(&tx)
+        .await;
     check("L513", &n.map(|n| i64::try_from(n).unwrap()));
     let welcome = Post::find(Id::new(1), &tx).await.unwrap();
     check("L514", &welcome.body);

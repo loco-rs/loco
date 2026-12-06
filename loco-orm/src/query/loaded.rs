@@ -58,7 +58,9 @@ impl<M: Model, S, L> Query<M, S, L> {
     where
         L: LoadSet<M>,
     {
-        Ok(Loaded { rows: Some(self.all(db).await?) })
+        Ok(Loaded {
+            rows: Some(self.all(db).await?),
+        })
     }
 }
 

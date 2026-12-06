@@ -4,7 +4,12 @@
 //! when `ORM_PG_URL` is set. `docs/guide/querying.md` §75 is `guide_relation_state`.
 
 // Tests fail by panicking.
-#![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used, clippy::too_many_lines)]
+#![allow(
+    clippy::panic,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::too_many_lines
+)]
 
 use loco_orm::prelude::*;
 use loco_orm::raw;

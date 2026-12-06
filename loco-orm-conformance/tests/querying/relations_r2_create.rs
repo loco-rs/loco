@@ -20,12 +20,16 @@ fn green() -> Query<YBird> {
 async fn relations__test_first_or_create() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let parrot = green().first_or_create(YBird::new().name("parrot"), &tx).await;
+    let parrot = green()
+        .first_or_create(YBird::new().name("parrot"), &tx)
+        .await;
     check("L1389", &parrot.is_ok());
     let (parrot, _) = parrot.unwrap();
     check("L1390", &parrot.name);
     check("L1391", &parrot.color);
-    let same = green().first_or_create(YBird::new().name("parakeet"), &tx).await;
+    let same = green()
+        .first_or_create(YBird::new().name("parakeet"), &tx)
+        .await;
     check("L1395", &same.is_ok());
     check("L1396", &same.map(|(b, _)| b).ok());
     let canary = YBird::query()
@@ -60,7 +64,9 @@ async fn relations__test_first_or_create_with_array() {
     for r in &made {
         check("L1430", &r.is_ok());
     }
-    let same = green().first_or_create(YBird::new().name("hummingbird"), &tx).await;
+    let same = green()
+        .first_or_create(YBird::new().name("hummingbird"), &tx)
+        .await;
     check("L1434", &same.map(|(b, _)| b).ok());
 }
 
@@ -68,12 +74,16 @@ async fn relations__test_first_or_create_with_array() {
 async fn relations__test_first_or_create_bang_with_valid_options() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let parrot = green().first_or_create(YBird::new().name("parrot"), &tx).await;
+    let parrot = green()
+        .first_or_create(YBird::new().name("parrot"), &tx)
+        .await;
     check("L1440", &parrot.is_ok());
     let (parrot, _) = parrot.unwrap();
     check("L1441", &parrot.name);
     check("L1442", &parrot.color);
-    let same = green().first_or_create(YBird::new().name("parakeet"), &tx).await;
+    let same = green()
+        .first_or_create(YBird::new().name("parakeet"), &tx)
+        .await;
     check("L1446", &same.is_ok());
     check("L1447", &same.map(|(b, _)| b).ok());
 }
@@ -82,7 +92,9 @@ async fn relations__test_first_or_create_bang_with_valid_options() {
 async fn relations__test_first_or_create_bang_with_invalid_options() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let r = green().first_or_create(YBird::new().pirate_id(1), &tx).await;
+    let r = green()
+        .first_or_create(YBird::new().pirate_id(1), &tx)
+        .await;
     check_err("L1451", &r);
 }
 
@@ -98,7 +110,9 @@ async fn relations__test_first_or_create_bang_with_no_parameters() {
 async fn relations__test_first_or_create_bang_with_invalid_block() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let r = green().first_or_create(YBird::new().pirate_id(1), &tx).await;
+    let r = green()
+        .first_or_create(YBird::new().pirate_id(1), &tx)
+        .await;
     check_err("L1476", &r);
 }
 
@@ -113,7 +127,9 @@ async fn relations__test_first_or_create_bang_with_valid_array() {
     for r in &made {
         check("L1484", &r.is_ok());
     }
-    let same = green().first_or_create(YBird::new().name("hummingbird"), &tx).await;
+    let same = green()
+        .first_or_create(YBird::new().name("hummingbird"), &tx)
+        .await;
     check("L1488", &same.map(|(b, _)| b).ok());
 }
 
@@ -132,11 +148,19 @@ async fn relations__test_first_or_create_bang_with_invalid_array() {
 async fn relations__test_find_or_create_by() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let none = YBird::query().filter(YBird::name.eq("bob")).first(&tx).await.unwrap();
+    let none = YBird::query()
+        .filter(YBird::name.eq("bob"))
+        .first(&tx)
+        .await
+        .unwrap();
     check("L1535", &none);
-    let bird = YBird::query().find_or_create_by(YBird::name.eq("bob"), YBird::new(), &tx).await;
+    let bird = YBird::query()
+        .find_or_create_by(YBird::name.eq("bob"), YBird::new(), &tx)
+        .await;
     check("L1538", &bird.is_ok());
-    let again = YBird::query().find_or_create_by(YBird::name.eq("bob"), YBird::new(), &tx).await;
+    let again = YBird::query()
+        .find_or_create_by(YBird::name.eq("bob"), YBird::new(), &tx)
+        .await;
     check("L1540", &again.map(|(b, _)| b).ok());
 }
 
@@ -144,7 +168,11 @@ async fn relations__test_find_or_create_by() {
 async fn relations__test_find_or_create_by_with_block() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let none = YBird::query().filter(YBird::name.eq("bob")).first(&tx).await.unwrap();
+    let none = YBird::query()
+        .filter(YBird::name.eq("bob"))
+        .first(&tx)
+        .await
+        .unwrap();
     check("L1575", &none);
     // The block sets `color`: it is the `new` argument.
     let bird = YBird::query()
@@ -165,14 +193,21 @@ async fn relations__test_find_or_create_by_with_block() {
 async fn relations__test_create_or_find_by_should_not_raise_due_to_validation_errors() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let r = YBird::query().create_or_find_by(YBird::color.eq("green"), YBird::new(), &tx).await;
-    check("L1657", &matches!(r, Ok(_) | Err(loco_orm::Error::Validation(_))));
+    let r = YBird::query()
+        .create_or_find_by(YBird::color.eq("green"), YBird::new(), &tx)
+        .await;
+    check(
+        "L1657",
+        &matches!(r, Ok(_) | Err(loco_orm::Error::Validation(_))),
+    );
 }
 
 #[tokio::test]
 async fn relations__test_create_or_find_by_with_bang_should_raise_due_to_validation_errors() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let r = YBird::query().create_or_find_by(YBird::color.eq("green"), YBird::new(), &tx).await;
+    let r = YBird::query()
+        .create_or_find_by(YBird::color.eq("green"), YBird::new(), &tx)
+        .await;
     check_err("L1692", &r);
 }
