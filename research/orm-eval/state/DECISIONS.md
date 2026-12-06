@@ -133,6 +133,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D167 | `scripts/orm/ui_probe_lint.py` runs in V0: each trybuild compile-fail probe must fail for its own reason (the error its `.stderr` pins), not an unrelated one; an exception is marked with a trailing `// probe-expects: EXXXX`. Keeps KPI 5 honest. | coordinator |
 | D168 | Port backlog by Rails file: `scripts/orm/port_backlog.py` lists `port` rows that do not pass on SQLite (1547 at 1afc84e). Next port units are cut from it: Q4 finder+calculations (D169, §73), E3 eager+belongs_to+has_one (D170, §74), R2 relations+where+update_all (D171, §75); none edits render/select.rs while H3 owns it. | coordinator |
 | D172 | Unit Q5 (partial): whole-`Topic` finder rows via `t3::Topic`, `exists`/`nth`/`find_by`/hash-condition finder rows and `include`-aggregate calculations ported (about 46 rows); `order(nil)` is no order; keys are not summable. | Continues D169; remaining ~150 rows listed in decisions/D172.md. |
+| D177 | Unit P3: 10 `persistence_test` rows ported on existing API (class-level destroy/delete, explicit `updated_at`, custom timestamps), 4 ruled `na(R17)`, 4 postgres-only rows get `dialects`, 27 rows stay gaps with real reasons. | The brief listed 45 rows; most were stubs behind over-wide gap slugs. |
 | D171 | Unit R2: relation state on `Query` (`size`, `is_empty`, `many`, `has_none`, `exactly_one`, `take`, `load` -> `Loaded`), `update_all` with nothing to set is an error; 36 rows ported across `relations_test`, `relation/update_all_test` (guide §75). | R2 |
 | D169 | Unit Q4: `Query::find_many` (Rails `find([ids])`) and `Query::contains` (`include?`/`member?`), `exists` probe is `SELECT 1 AS one`; 47 finder/calculations rows ported. | Rails parity for `find` with arrays and `include?`; see decisions/D169.md. |
 | D170 | Unit E3: `belongs_to(.., dependent = delete \| delete_all)` runs after the owner's DELETE; preloads chunk at 10 000 keys; belongs_to counter-cache, has_one dependence and eager rows ported; stale `relation-through` stubs re-slugged. | see `decisions/D170.md` |
@@ -1174,3 +1175,7 @@ Rulings (D93):
 5. `exists?` on a large number (`finder__test_exists_with_large_number`) was not ported: a typed `Id<_>` is an `i64`, so Rails' `9223372036854775808` has no typed form.
 
 Ported: finder 6 (serialized converts) + 33 (`finder_q5`), calculations 7. Not done (still in `port_backlog.py`, about 150 rows): composite-key finders and calculations, `count_by_sql`/`select_value(s)`/`select_rows`, `find_by_sql` rows, eager-load/`includes` count and `ids` rows, polymorphic and enum/custom-type calculations, `pluck` type-cast rows, query-cache rows, `Hash`-condition rows over aggregates. None is recorded as a gap: they were not built for lack of budget, not because of a framework limit. Writer needs for `render/`: none found.
+
+## D177
+
+See `research/orm-eval/state/decisions/D177.md`.

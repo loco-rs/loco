@@ -41,6 +41,7 @@ ruby = "test_fills_auto_populated_columns_on_creation"
 class = "PersistenceTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "persistence__test_fills_auto_populated_columns_on_creation_2"
@@ -50,6 +51,7 @@ ruby = "test_fills_auto_populated_columns_on_creation"
 class = "PersistenceTest"
 kind = "def"
 status = "port"
+dialects = ["sqlite"]
 
 [[test]]
 id = "persistence__test_fills_auto_populated_columns_on_creation_3"
@@ -132,7 +134,8 @@ area = "persistence"
 ruby = "test_returns_object_even_if_validations_failed"
 class = "PersistenceTest"
 kind = "def"
-status = "port"
+status = "na(R17)"
+decision = "D177"
 
 [[test]]
 id = "persistence__test_update_many_2"
@@ -566,6 +569,7 @@ ruby = "test_create_model_with_uuid_pk_populates_id"
 class = "PersistenceTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "persistence__test_create_model_with_custom_named_uuid_pk_populates_id"
@@ -575,6 +579,7 @@ ruby = "test_create_model_with_custom_named_uuid_pk_populates_id"
 class = "PersistenceTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "persistence__test_build"
@@ -603,7 +608,8 @@ area = "persistence"
 ruby = "test_build_through_factory_with_block"
 class = "PersistenceTest"
 kind = "def"
-status = "port"
+status = "na(R17)"
+decision = "D177"
 
 [[test]]
 id = "persistence__test_build_many_through_factory_with_block"
@@ -612,7 +618,8 @@ area = "persistence"
 ruby = "test_build_many_through_factory_with_block"
 class = "PersistenceTest"
 kind = "def"
-status = "port"
+status = "na(R17)"
+decision = "D177"
 
 [[test]]
 id = "persistence__test_save_valid_record"
@@ -1309,7 +1316,8 @@ area = "persistence"
 ruby = "test_update_columns_changing_id"
 class = "PersistenceTest"
 kind = "def"
-status = "port"
+status = "na(R17)"
+decision = "D177"
 
 [[test]]
 id = "persistence__test_update_columns_returns_boolean"
@@ -1592,6 +1600,7 @@ ruby = "test_model_with_no_auto_populated_fields_still_returns_primary_key_after
 class = "PersistenceTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 dialects = ["postgres"]
 
 [[test]]
