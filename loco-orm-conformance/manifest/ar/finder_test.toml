@@ -785,7 +785,7 @@ ruby = "test_find_on_relation_with_large_number"
 class = "FinderTest"
 kind = "def"
 status = "na(R17)"
-decision = "D61"
+decision = "D180"
 tags = ["spec:type-guaranteed:i64-key"]
 
 [[test]]
@@ -806,7 +806,7 @@ ruby = "test_find_by_bang_on_relation_with_large_number"
 class = "FinderTest"
 kind = "def"
 status = "na(R17)"
-decision = "D61"
+decision = "D180"
 tags = ["spec:type-guaranteed:i64-key"]
 
 [[test]]
