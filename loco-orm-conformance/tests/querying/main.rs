@@ -13,6 +13,7 @@ mod annotate {}
 mod asynchronous_queries {}
 /// `batches_test.rb`: 110 manifest rows, 27 `port`.
 mod batches;
+mod batches_g2;
 /// `bind_parameter_test.rb`: 17 manifest rows, 2 `port`.
 mod bind_parameter;
 /// `calculations_test.rb`: 236 manifest rows, 168 `port`.

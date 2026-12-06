@@ -3733,6 +3733,33 @@ renamed.delete(db).await?;
 (`has_many`, `has_one`, `belongs_to`), `reset_pk_sequence` and Rails' `query_constraints`
 declaration are not built: they are compile errors, not silent single-column queries.
 `tests/d187_features.rs` runs this page on SQLite and Postgres (`guide_composite_keys`).
+## 90. Dependent cascades that come back, and batches with a bound (G2, D188)
+
+A `has_one` with `dependent = delete` whose child has a `belongs_to` with `dependent = delete` back to
+the owner is a cycle (Rails' `User has_one :let_room, dependent: :destroy` / `Room belongs_to :landlord,
+dependent: :destroy`). A delete keeps the `(table, key)` pairs it is working on; a cascade that reaches
+one of them again leaves it to the delete that started it. So the walk ends (also for a `has_one` that
+points at itself both ways), every hook runs once, and a row that is not there is still
+`Error::NotFound`. A cascade that fails rolls the whole delete back.
+
+```rust,ignore
+#[model(table = "users")]
+#[has_one(room: Room, foreign_key = landlord_id, dependent = delete)]
+pub struct User { pub id: Id<User>, pub name: String }
+
+#[model(table = "rooms")]
+#[belongs_to(landlord: User, foreign_key = landlord_id, dependent = delete)]
+pub struct Room { pub id: Id<Room>, pub landlord_id: Id<User> }
+
+landlord.clone().delete(db).await?;   // the room and the landlord are both gone, hooks once
+landlord.delete(db).await;            // Err(NotFound { model: "User" })
+```
+
+`tests/g2_features.rs` runs this page on SQLite and Postgres (`guide_cascade_page`).
+
+Rails' `find_in_batches(start:, finish:)` is `in_batches(load: true)` yielding each batch's rows: a bound on
+the walk is `in_batches(n).load(true).start(key).finish(key)`, and `batch.rows()` holds the batch.
+`find_each` and `find_in_batches` take no bound and answer in key order. Over a composite key (§89) the walk orders by every key column and a batch's relation reads `(a = ? AND b = ?) OR ..`.
 ## 91. An explicit lock version, `touch` on a polymorphic reference, stamps before hooks (LT, D189)
 
 Rails lets a record say which lock version the row must hold (`car.lock_version = 42; car.save`):
@@ -3766,4 +3793,6 @@ fn before_create(new: &mut Draft<'_, Self>) -> Result<()> {
 ```
 
 A `counter_cache` count (up or down) also moves the parent's lock version, and a parent deleted with its `dependent` children checks its own version first. `tests/lt_features.rs` runs this page on SQLite and Postgres (`guide_lt_page`).
+
+
 

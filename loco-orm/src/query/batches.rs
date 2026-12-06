@@ -224,11 +224,15 @@ impl<M: Keyed, S, L> InBatches<M, S, L> {
         let mut relation = original.clone();
         relation.offset = None;
         relation.limit = Some(batch_limit);
-        relation.order = vec![OrderAst {
-            expr: Self::key_node(),
-            desc: self.order == BatchOrder::Desc,
-            nulls: None,
-        }];
+        // Every key column in turn: SQLite has no row value in `ORDER BY`.
+        relation.order = M::KEY_COLUMNS
+            .iter()
+            .map(|column| OrderAst {
+                expr: Node::column(M::TABLE, column),
+                desc: self.order == BatchOrder::Desc,
+                nulls: None,
+            })
+            .collect();
         relation.skip_cache = true;
         if let Some(start) = &self.start {
             relation.and_filter(self.cursor(BinOp::Ge, BinOp::Le, start));
@@ -335,13 +339,10 @@ impl<M: Keyed, S, L> InBatches<M, S, L> {
             ast.filter = kept;
         }
         // One key reads `key = ?`, as Rails writes a one-element `IN`.
+        // (A composite key reads `(a = ? AND b = ?) OR ..`: SQLite has no row-value `IN` list.)
         ast.and_filter(match keys {
-            [only] => Self::key_node().binary(BinOp::Eq, Node::Bind(only.to_bind())),
-            _ => Node::In {
-                expr: Box::new(Self::key_node()),
-                list: keys.iter().map(|k| Node::Bind(k.to_bind())).collect(),
-                negated: false,
-            },
+            [only] => crate::model::key_filter::<M>(only),
+            _ => crate::model::keys_filter::<M>(keys.iter()),
         });
         ast.order.clear();
         ast.limit = None;
