@@ -10,3 +10,4 @@ fn probe(book: &Book) {
 }
 
 fn main() {}
+// probe-expects: E0599
