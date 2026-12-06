@@ -119,3 +119,16 @@ pub struct FirmPk {
     pub name: Option<String>,
 }
 crate::ser_model!(FirmPk);
+
+/// `Post` with `has_many :comments`, `belongs_to :author` and `has_and_belongs_to_many
+/// :categories`, the three relations `includes: [:comments, :author, :categories]` reads.
+#[model(table = "posts")]
+#[has_many(comments: t3::Comment, foreign_key = post_id)]
+#[belongs_to(author: f1::Author)]
+#[has_and_belongs_to_many(categories: crate::ar::assoc::s1::Category, join_table = "categories_posts", foreign_key = "post_id", association_foreign_key = "category_id")]
+pub struct MultiPost {
+    pub id: Id<MultiPost>,
+    pub author_id: Option<Id<f1::Author>>,
+    pub title: String,
+}
+crate::ser_model!(MultiPost);

@@ -20,7 +20,7 @@ use loco_orm_conformance::ar::assoc::i2::{Subscriber, Subscription};
 use loco_orm_conformance::ar::assoc::h1 as h;
 use loco_orm_conformance::ar::assoc::k1 as k;
 use loco_orm_conformance::ar::assoc::t1::hmt::Pet;
-use loco_orm_conformance::ar::assoc::{Author, Client, Comment, Company, Post};
+use loco_orm_conformance::ar::assoc::{Author, Client, Comment, Company, Developer, DevelopersProject, Post};
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :posts, :comments, :authors, :categories, :companies, :accounts, :tags, :taggings,
@@ -489,10 +489,20 @@ async fn associations__eager__test_attribute_alias_in_where_references_associati
 
 #[tokio::test]
 async fn associations__eager__test_loading_with_multiple_associations() {
-    // Rails L255: relation-habtm
-    if gap("relation-habtm") {
-        return;
-    }
+    let fixtures: Vec<&str> = FIXTURES.iter().copied().chain(["categories_posts"]).collect();
+    let cx = Cx::new(&fixtures).await;
+    let tx = cx.tx().await;
+    let posts = e4::MultiPost::query()
+        .with(e4::MultiPost::comments.order_by(t3::Comment::id))
+        .with(e4::MultiPost::author)
+        .with(e4::MultiPost::categories)
+        .order_by(e4::MultiPost::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L257", &posts[0].comments().len());
+    check("L258", &posts[0].categories().len());
+    check("L259", &relation("Comment", &Ok::<_, loco_orm::Error>(posts[0].comments().to_vec())));
 }
 
 #[tokio::test]
@@ -738,18 +748,20 @@ async fn associations__eager__test_eager_association_loading_with_belongs_to_and
 
 #[tokio::test]
 async fn associations__eager__test_eager_association_loading_with_belongs_to_and_limit_and_multiple_associations() {
-    // Rails L526: sti
-    if gap("sti") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let posts = t3::Post::query().with(t3::Post::author).with(t3::Post::very_special_comment).order_by(t3::Post::id).limit(1).all(&tx).await.unwrap();
+    check("L528", &posts.len());
+    check("L529", &posts.iter().map(|p| p.id).collect::<Vec<_>>());
 }
 
 #[tokio::test]
 async fn associations__eager__test_eager_association_loading_with_belongs_to_and_limit_and_offset_and_multiple_associations() {
-    // Rails L532: sti
-    if gap("sti") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let posts = t3::Post::query().with(t3::Post::author).with(t3::Post::very_special_comment).order_by(t3::Post::id).limit(1).offset(1).all(&tx).await.unwrap();
+    check("L534", &posts.len());
+    check("L535", &posts.iter().map(|p| p.id).collect::<Vec<_>>());
 }
 
 #[tokio::test]
@@ -971,18 +983,44 @@ async fn associations__eager__test_eager_count_performed_on_a_has_many_through_a
 
 #[tokio::test]
 async fn associations__eager__test_eager_with_has_many_and_limit_and_conditions_on_the_eagers() {
-    // Rails L778: raw-sql-fragment
-    if gap("raw-sql-fragment") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = j1::Author::query().order_by(j1::Author::id).first(&tx).await.unwrap().unwrap();
+    // `references(:comments)` over `includes(:comments)`: the comments table joined for the condition, the posts then limited as parents.
+    let normal = || j1::Comment::body.like("Normal%") | j1::Comment::type_.eq("SpecialComment");
+    let posts = david.related(j1::Author::posts).join(j1::Post::comments).filter(normal()).distinct().with(j1::Post::comments).limit(2).all(&tx).await.unwrap();
+    check("L786", &posts.len());
+    let count = j1::Post::query()
+        .join(j1::Post::author)
+        .join(j1::Post::comments)
+        .filter(j1::Author::name.eq("David") & normal())
+        .distinct()
+        .limit(2)
+        .count(&tx)
+        .await
+        .unwrap();
+    check("L794", &count);
 }
 
 #[tokio::test]
 async fn associations__eager__test_eager_with_has_many_and_limit_and_scoped_conditions_on_the_eagers() {
-    // Rails L797: raw-sql-fragment
-    if gap("raw-sql-fragment") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = j1::Author::query().order_by(j1::Author::id).first(&tx).await.unwrap().unwrap();
+    // `Post.includes(:comments).where(..).references(:comments).scoping { david.posts.limit(2) }`: the scope's condition and the association's, together.
+    let normal = || j1::Comment::body.like("Normal%") | j1::Comment::type_.eq("SpecialComment");
+    let posts = david.related(j1::Author::posts).join(j1::Post::comments).filter(normal()).distinct().with(j1::Post::comments).limit(2).all(&tx).await.unwrap();
+    check("L804", &posts.len());
+    let count = j1::Post::query()
+        .join(j1::Post::author)
+        .join(j1::Post::comments)
+        .filter(j1::Author::name.eq("David") & normal())
+        .distinct()
+        .limit(2)
+        .count(&tx)
+        .await
+        .unwrap();
+    check("L812", &count);
 }
 
 #[tokio::test]
@@ -1155,10 +1193,16 @@ async fn associations__eager__test_count_with_include() {
 
 #[tokio::test]
 async fn associations__eager__test_conditions_on_join_table_with_include_and_limit() {
-    // Rails L1169: eager-load-join
-    if gap("eager-load-join") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let developers = Developer::query()
+        .eager_load(Developer::developers_projects)
+        .filter(DevelopersProject::access_level.eq(1))
+        .limit(5)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L1170", &developers.len());
 }
 
 #[tokio::test]
