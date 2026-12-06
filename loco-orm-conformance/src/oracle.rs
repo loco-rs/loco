@@ -1093,6 +1093,38 @@ pub fn check_instants(
     }
 }
 
+/// Rails' `assert_not_nil instant` on a clock reading (`born_at = created_at` in a callback).
+/// Rails records the instant as volatile, so `check` would skip it; here the port's own
+/// reading must be present, the recorded row must be a `refute_nil`, and perturbed the
+/// requirement flips (an absent reading is what passes), so a port that never read the
+/// instant fails.
+///
+/// # Panics
+/// When the recorded assertion is not a `refute_nil`, or the reading is absent.
+#[track_caller]
+pub fn check_instant_set(key: &str, actual: Option<chrono::NaiveDateTime>) {
+    let mut guard = lock(&STATE);
+    let st = guard
+        .as_mut()
+        .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
+    let rec = lookup(st, key, false);
+    assert!(
+        rec["kind"].as_str() == Some("refute_nil"),
+        "oracle: `{}`: {key} is a {} in Rails, not a refute_nil",
+        st.id,
+        rec["kind"]
+    );
+    let held = actual.is_some();
+    let held = if perturb_on() { !held } else { held };
+    if held {
+        st.tally.checks += 1;
+    } else {
+        let id = st.id.clone();
+        drop(guard);
+        panic!("oracle: instant not set in `{id}` at {key}: {actual:?}");
+    }
+}
+
 /// A text assertion (`assert_match` / `assert_no_match`): Rails' own text is in Rails'
 /// dialect (`t.string "x", default: "y"`), loco-orm's dump is in the migration DSL, so
 /// the port states what the Rails regexp means for loco-orm's text as `pattern` (a

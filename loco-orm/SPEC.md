@@ -1724,6 +1724,8 @@ reads `None`, not 0. A create that does not give the field inserts 0, so a recor
 made starts at 0 and never holds NULL (D88). The field may have any name: a legacy `version` column is `#[lock_version]
 pub version: i32` and `Error::Stale` names the record by its key.
 
+`change().expect_lock_version(n)` (D189) makes an update expect the row to hold `n` instead of the version the record was read with (Rails `record.lock_version = n; record.save`); another version is `Error::Stale`. `#[morph_to(A, B, touch)]` (D189) touches the target row of a write, and the old and the new target when the reference moves, as `belongs_to(.., touch)` does. A model with hooks has its managed `created_at` / `updated_at` set before `before_create` runs (D189).
+
 ### 6.6 Delete, dependents, counter caches, touch — and when a transaction is required
 
 `record.delete(db)` deletes by key (and lock version). `query.delete_all(db)` deletes

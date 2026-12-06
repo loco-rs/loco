@@ -86,6 +86,22 @@ fn lock_value<M: Model>(record: &M) -> Option<(&'static str, Bind)> {
         .map(|bind| (column, bind))
 }
 
+/// The lock version a write expects: `expect` (as the column's integer width) when the caller
+/// named one, else the version the record holds.
+fn lock_expected<M: Model>(column: &'static str, held: Bind, expect: Option<i64>) -> Bind {
+    let Some(value) = expect else {
+        return held;
+    };
+    let wide = M::COLUMNS
+        .iter()
+        .any(|c| c.name == column && c.logical == LogicalType::BigInt);
+    if wide {
+        Bind::I64(value)
+    } else {
+        Bind::I32(i32::try_from(value).unwrap_or(i32::MAX))
+    }
+}
+
 /// `Error::Stale` for a record whose locked write matched no row.
 fn stale<M: Keyed>(record: &M) -> Error {
     Error::Stale {
@@ -97,6 +113,12 @@ fn stale<M: Keyed>(record: &M) -> Error {
 /// The `WHERE` of a write to one record: its key, and its lock version when the model
 /// has one.
 fn record_filter<M: Keyed>(record: &M) -> Node {
+    record_filter_expecting(record, None)
+}
+
+/// [`record_filter`] with the lock version the write expects named by the caller
+/// (`expect_lock_version`), not the one the record holds.
+fn record_filter_expecting<M: Keyed>(record: &M, expect: Option<i64>) -> Node {
     let mut key = key_filter::<M>(&record.key());
     // A default scope declared `all_queries` reaches the record's own writes (D109).
     if M::ALL_QUERIES
@@ -106,7 +128,7 @@ fn record_filter<M: Keyed>(record: &M) -> Node {
     {
         key = key.and(scope);
     }
-    match lock_value(record) {
+    match lock_value(record).map(|(column, held)| (column, lock_expected::<M>(column, held, expect))) {
         // A nullable lock column holding NULL is matched with `IS NULL`: `= NULL` never is.
         Some((column, Bind::Null(_))) => {
             key.and(Node::IsNull(Box::new(Node::column(M::TABLE, column))))
@@ -544,6 +566,9 @@ where
 {
     let (skip, contexts) = take_marks(&mut given);
     if M::HOOKED {
+        // Rails stamps `created_at` / `updated_at` before `before_create` runs, so a hook
+        // reads them (`self.born_at = created_at`).
+        prestamp::<M>(&mut given, db.now());
         M::__before_create(&mut Draft::creating(&mut given))?;
     }
     if !skip {
@@ -1059,6 +1084,16 @@ where
         .await
 }
 
+/// Give the managed timestamps the clock's value unless the write set them, so that hooks
+/// that run before the insert see them.
+fn prestamp<M: Model>(given: &mut Vec<(&'static str, Bind)>, now: Timestamp) {
+    for managed in M::CREATED_AT.iter().chain(M::UPDATED_AT).copied() {
+        if !given.iter().any(|(name, _)| *name == managed) {
+            given.push((managed, stamp_bind::<M>(managed, now)));
+        }
+    }
+}
+
 /// What one create shape stores: a setter called twice keeps its last value, the
 /// managed timestamps are filled in, and the columns are in the model's order, so
 /// that two rows setting the same columns have the same column list.
@@ -1310,6 +1345,8 @@ pub struct Changes<M, T> {
     skip_validation: bool,
     contexts: u64,
     no_touch: bool,
+    /// The lock version this write expects the row to hold (`expect_lock_version`).
+    expect_lock: Option<i64>,
     _target: PhantomData<fn() -> T>,
 }
 
@@ -1320,6 +1357,16 @@ impl<M: Model, T> Changes<M, T> {
     #[must_use]
     pub const fn __no_touch(mut self) -> Self {
         self.no_touch = true;
+        self
+    }
+
+    /// Expect the row to hold this lock version, not the one the record was read with
+    /// (Rails assigning `lock_version = n` before `save`): the write is `Error::Stale`
+    /// unless the row holds `n`.
+    #[doc(hidden)]
+    #[must_use]
+    pub const fn __expect_lock(mut self, version: i64) -> Self {
+        self.expect_lock = Some(version);
         self
     }
 
@@ -1386,6 +1433,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             skip_validation: false,
             contexts: 0,
             no_touch: false,
+            expect_lock: None,
             target: Target::Record(record),
             _target: PhantomData,
         }
@@ -1621,6 +1669,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             contexts,
             no_touch,
             forced,
+            expect_lock,
             ..
         } = self;
         let Target::Record(record) = target else {
@@ -1673,14 +1722,15 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                 }
             }
         }
-        if let Some((column, current)) = lock_value(&record) {
+        if let Some((column, held)) = lock_value(&record) {
+            let current = lock_expected::<M>(column, held, expect_lock);
             sets.retain(|(name, _)| *name != column);
             sets.push((column, bumped::<M>(column, &current)));
         }
         let ast = UpdateAst {
             table: M::TABLE,
             sets,
-            filter: Some(record_filter(&record)),
+            filter: Some(record_filter_expecting(&record, expect_lock)),
             returning: column_names::<M>(),
         };
         let statement = crate::render::update(&ast, db.dialect())?;
@@ -1732,6 +1782,7 @@ impl<M: Writable> Changes<M, ManyRows> {
             skip_validation: false,
             contexts: 0,
             no_touch: false,
+            expect_lock: None,
             target: Target::Query(Box::new(ast)),
             _target: PhantomData,
         }

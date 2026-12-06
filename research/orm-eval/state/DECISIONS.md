@@ -149,6 +149,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D179 | Unit T4: has_many_through remainder (50 rows: 16 ported, 4 `na`, 30 recorded gaps). Through writers store and find the join row by the source `belongs_to`'s `primary_key` column; a relation scope replaces the target's default-scope condition on the same column. | see `decisions/D179.md` |
 | D183 | Unit C3: 49 `calculations_test` rows (32 ported, 16 gapped in `calculations_c3.rs`, one kept S2 gap); `Query::count` / `Query::ids` count and list each parent once over an `eager_load` of a `has_many`, a distinct count is `COUNT(DISTINCT key)`; new oracle `check_inner` reads an `assert_equal` inside a block assertion. | see `decisions/D183.md` |
 | D184 | Unit B2: `belongs_to_associations_test` remainder (56 rows). A delete that runs dependents inside an open transaction runs in a savepoint (a halting dependent takes the owner's `DELETE` back; guide §86, `loco-orm/tests/b2_features.rs`). Rulings: required-ness of a `belongs_to` is the key's type, so the `belongs_to_required_by_default` rows are compile-fail probes and an `Option` key is Rails' `optional: true` (ported); 24 ported, 3 na(R17) (in-memory association changes before a touch, a no-op option), 3 compile-fail, 26 known_gap. | see `decisions/D184.md` |
+| D189 | Unit LT: `locking_test` / `timestamp_test` remainder; `expect_lock_version`, `touch` on `#[morph_to]`, timestamps stamped before `before_create`, `check_instant_set` | see `decisions/D189.md` |
 
 ## D61 — Absent is a gap, not an exclusion (supersedes D60; reopens D47 and SPEC §11/§12 exclusions)
 
@@ -1208,3 +1209,7 @@ See `research/orm-eval/state/decisions/D183.md`.
 ## D184
 
 See `research/orm-eval/state/decisions/D184.md`.
+
+## D189
+
+See `research/orm-eval/state/decisions/D189.md`.
