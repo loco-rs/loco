@@ -31,7 +31,8 @@ impl Dual for Statement {
                 .binds
                 .iter()
                 .zip(&other.binds)
-                .any(|(a, b)| a != b || format!("{a:?}") != format!("{b:?}"))
+                // Debug, not `==`: NaN != NaN would be a false mismatch.
+                .any(|(a, b)| format!("{a:?}") != format!("{b:?}"))
         {
             return Some("binds".into());
         }
@@ -66,6 +67,18 @@ pub(crate) fn check<T: Dual + Debug>(
     ours: &Result<T>,
     legacy: impl FnOnce() -> Result<T>,
 ) -> Result<()> {
+    let log = std::env::var_os("LOCO_ORM_DUAL_LOG");
+    check_to(log.as_deref(), entry, dialect, ast, ours, legacy)
+}
+
+fn check_to<T: Dual + Debug>(
+    log: Option<&std::ffi::OsStr>,
+    entry: &'static str,
+    dialect: Dialect,
+    ast: &dyn Debug,
+    ours: &Result<T>,
+    legacy: impl FnOnce() -> Result<T>,
+) -> Result<()> {
     let theirs = legacy();
     let diff = match (ours, &theirs) {
         (Ok(a), Ok(b)) => a.same(b),
@@ -73,7 +86,7 @@ pub(crate) fn check<T: Dual + Debug>(
         _ => Some("ok vs err".to_string()),
     };
     let Some(what) = diff else { return Ok(()) };
-    if let Some(path) = std::env::var_os("LOCO_ORM_DUAL_LOG") {
+    if let Some(path) = log {
         let line = serde_json::json!({
             "entry": entry,
             "dialect": format!("{dialect:?}"),
@@ -94,4 +107,71 @@ pub(crate) fn check<T: Dual + Debug>(
     Err(Error::Configuration(format!(
         "dual render mismatch in {entry} ({what})"
     )))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::types::Bind;
+
+    fn stmt(sql: &str, binds: Vec<Bind>) -> Statement {
+        Statement {
+            sql: sql.into(),
+            binds,
+            reports: vec![],
+            skip_cache: false,
+        }
+    }
+
+    fn run(
+        ours: Result<Statement>,
+        legacy: Result<Statement>,
+    ) -> (Result<()>, usize) {
+        let path = std::env::temp_dir().join(format!(
+            "dual-test-{}-{:?}.jsonl",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        let _ = std::fs::remove_file(&path);
+        let r = check_to(Some(path.as_os_str()), "t", Dialect::Sqlite, &"ast", &ours, || legacy);
+        let text = std::fs::read_to_string(&path).unwrap_or_default();
+        let _ = std::fs::remove_file(&path);
+        if let Some(line) = text.lines().next() {
+            assert!(serde_json::from_str::<serde_json::Value>(line).is_ok());
+        }
+        (r, text.lines().count())
+    }
+
+    #[test]
+    fn identical_is_ok_and_silent() {
+        let (r, n) = run(Ok(stmt("a", vec![])), Ok(stmt("a", vec![])));
+        assert!(r.is_ok());
+        assert_eq!(n, 0);
+    }
+
+    #[test]
+    fn different_ok_logs_one_line() {
+        let (r, n) = run(Ok(stmt("a", vec![])), Ok(stmt("b", vec![])));
+        assert!(r.is_err());
+        assert_eq!(n, 1);
+    }
+
+    #[test]
+    fn ok_vs_err_logs_one_line() {
+        let (r, n) = run(Ok(stmt("a", vec![])), Err(Error::Configuration("x".into())));
+        assert!(r.is_err());
+        assert_eq!(n, 1);
+        let (r, n) = run(Err(Error::Configuration("x".into())), Ok(stmt("a", vec![])));
+        assert!(r.is_err());
+        assert_eq!(n, 1);
+    }
+
+    #[test]
+    fn nan_binds_are_not_a_mismatch() {
+        let a = stmt("a", vec![Bind::F64(f64::NAN), Bind::F32(f32::NAN)]);
+        let b = stmt("a", vec![Bind::F64(f64::NAN), Bind::F32(f32::NAN)]);
+        let (r, n) = run(Ok(a), Ok(b));
+        assert!(r.is_ok());
+        assert_eq!(n, 0);
+    }
 }

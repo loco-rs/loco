@@ -161,6 +161,10 @@ run_pkg() {
   while [ $# -gt 0 ] && [ "$1" != -- ]; do cf+=("$1"); shift; done
   if [ "${1:-}" = -- ]; then ltsep=(--); shift; lt=("$@"); fi
   local rc=0
+  # D142: with the dual log on, loco-orm renders every statement twice and compares.
+  if [ -n "${LOCO_ORM_DUAL_LOG:-}" ]; then
+    case "$pkg" in loco-orm|loco-orm-conformance) cf+=(--features loco-orm/dual-render) ;; esac
+  fi
   if [ $FILTER -eq 0 ]; then
     "$CARGO" test -p "$pkg" ${allsel:+"$allsel"} ${cf[@]+"${cf[@]}"} ${ltsep[@]+"${ltsep[@]}"} ${lt[@]+"${lt[@]}"} >"$out" 2>&1 || rc=1
     return $rc
@@ -326,8 +330,8 @@ v3() {  # proofs proof_pa..pg, brief and the trybuild `ui` target are all test t
   if [ -n "${ORM_PG_URL:-}" ] && command -v pg_isready >/dev/null && ! pg_isready -q -d "$ORM_PG_URL"; then
     echo "  PostgreSQL at ORM_PG_URL is not accepting connections (pg_ctlcluster 16 main start)"; return 1
   fi
+  dual_begin v3  # before prebuild: the feature flag below is part of the build
   prebuild v3 || return 1
-  dual_begin v3
   hold_lock
   bg unit_tests sqlite ""
   if conf_or_skip; then
@@ -338,7 +342,7 @@ v3() {  # proofs proof_pa..pg, brief and the trybuild `ui` target are all test t
   [ $FAILED -eq 0 ] || rc=1
   waitall || rc=1
   drop_lock
-  dual_gate v4 || rc=1
+  dual_gate v3 || rc=1
   return $rc
 }
 
@@ -388,15 +392,15 @@ PYEOF
 v4() {  # the same tests against Postgres; `brief` switches to it when ORM_PG_URL is set
   [ -n "${ORM_PG_URL:-}" ] || { echo "  ORM_PG_URL is not set"; return 1; }
   local rc=0
-  prebuild v4 || return 1
   dual_begin v4
+  prebuild v4 || return 1
   hold_lock
   bg unit_tests postgres -postgres
   if conf_or_skip; then bg conformance_pg; fi
   [ $FAILED -eq 0 ] || rc=1
   waitall || rc=1
   drop_lock
-  dual_gate TIER || rc=1
+  dual_gate v4 || rc=1
   return $rc
 }
 

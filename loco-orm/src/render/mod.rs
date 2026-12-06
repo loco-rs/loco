@@ -1,5 +1,5 @@
 //! Turns Loco's AST into SQL text and binds. During the SQL-writer port (D142) every entry
-//! still renders through `legacy` (sea-query); `dual` compares the two in debug builds.
+//! still renders through `legacy` (sea-query); `dual` compares the two when the `dual-render` feature is on.
 
 #[cfg(not(feature = "legacy-render"))]
 compile_error!(
@@ -7,7 +7,7 @@ compile_error!(
 );
 
 pub mod ddl;
-#[cfg(feature = "legacy-render")]
+#[cfg(any(test, feature = "dual-render"))]
 mod dual;
 #[cfg(feature = "legacy-render")]
 mod legacy;
@@ -17,12 +17,12 @@ pub mod reflect_table;
 use crate::ast::{DeleteAst, InsertAst, SelectAst, Statement, UpdateAst};
 use crate::error::{Dialect, Result};
 
-/// Run `legacy` and, in debug builds, compare it with a second legacy rendering (sanity check
+/// Run `legacy` and, with `dual-render` (or in this crate's own tests), compare it with a second legacy rendering (sanity check
 /// of the harness until a ported writer exists).
 macro_rules! entry {
     ($name:literal, $dialect:expr, $ast:expr, $legacy:expr) => {{
         let ours = $legacy;
-        #[cfg(debug_assertions)]
+        #[cfg(any(test, feature = "dual-render"))]
         dual::check($name, $dialect, &$ast, &ours, || $legacy)?;
         ours
     }};

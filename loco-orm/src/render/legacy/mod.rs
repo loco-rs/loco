@@ -1090,11 +1090,11 @@ mod tests {
         ] {
             assert!(
                 !body.contains(forbidden),
-                "render/mod.rs names `{forbidden}`"
+                "render/legacy/mod.rs names `{forbidden}`"
             );
         }
 
-        // render/ddl.rs drives sea-query's schema builders (PANIC_AUDIT.md, U4).
+        // render/legacy/ddl.rs drives sea-query's schema builders (PANIC_AUDIT.md, U4).
         let source = include_str!("ddl.rs");
         let ddl = source.split("#[cfg(test)]").next().unwrap_or(source);
         for forbidden in [
@@ -1126,20 +1126,20 @@ mod tests {
         ] {
             assert!(
                 !ddl.contains(forbidden),
-                "render/ddl.rs names `{forbidden}`"
+                "render/legacy/ddl.rs names `{forbidden}`"
             );
         }
         // The only sea-query index is the primary key inside `CREATE TABLE` ...
         assert_eq!(
             ddl.matches("Index::create()").count(),
             1,
-            "render/ddl.rs builds a standalone sea-query index"
+            "render/legacy/ddl.rs builds a standalone sea-query index"
         );
         // ... only `ColumnType::Custom` (no dialect-specific type panics) ...
         assert_eq!(
             ddl.matches("ColumnType::").count(),
             ddl.matches("ColumnType::custom(").count(),
-            "render/ddl.rs builds a non-custom sea-query ColumnType"
+            "render/legacy/ddl.rs builds a non-custom sea-query ColumnType"
         );
         // ... and every `ALTER TABLE` carries exactly one option (SQLite panics on 0 or >1).
         for (at, _) in ddl.match_indices("alter(table)") {
@@ -1150,7 +1150,7 @@ mod tests {
                 .count();
             assert_eq!(
                 option, 1,
-                "render/ddl.rs: `alter(table)` without one option"
+                "render/legacy/ddl.rs: `alter(table)` without one option"
             );
             let line = rest.split('\n').next().unwrap_or(rest);
             let chained = [".add_column(", ".drop_column(", ".rename_column("]
@@ -1159,7 +1159,7 @@ mod tests {
                 .sum::<usize>();
             assert_eq!(
                 chained, 1,
-                "render/ddl.rs: `alter(table)` with several options"
+                "render/legacy/ddl.rs: `alter(table)` with several options"
             );
         }
     }
