@@ -1526,6 +1526,39 @@ pub fn habtm_keys_ast(hops: &(Hop, Hop), owner: &Bind) -> crate::ast::SelectAst 
     ast
 }
 
+/// Link `target` to `owner` unless a join row exists (a graph save). A new owner has no join
+/// rows, so nothing is read; otherwise one statement asks for this pair only.
+pub(super) async fn habtm_ensure<R, E>(owner: &R::Key, target: Bind, fresh: bool, db: &E) -> Result<()>
+where
+    R: crate::load::Habtm,
+    R::Target: Keyed,
+    E: Executor,
+{
+    let hops = through_hops::<R>(db.dialect())?;
+    let owner = owner.to_bind();
+    if !fresh {
+        let mut ast = habtm_keys_ast(&hops, &owner);
+        ast.and_filter(
+            Node::column(hops.0.to_table, hops.1.from_col).binary(BinOp::Eq, Node::Bind(target.clone())),
+        );
+        ast.limit = Some(1);
+        if !db.__fetch(crate::render::select(&ast, db.dialect())?).await?.is_empty() {
+            return Ok(());
+        }
+    }
+    habtm_link(&hops, &owner, vec![target], db).await
+}
+
+/// Remove the join row of `owner` and `target` (a graph save).
+pub(super) async fn habtm_remove<R, E>(owner: &R::Key, target: Bind, db: &E) -> Result<()>
+where
+    R: crate::load::Habtm,
+    E: Executor,
+{
+    let hops = through_hops::<R>(db.dialect())?;
+    habtm_unlink(&hops, &owner.to_bind(), Some(vec![target]), db).await.map(|_| ())
+}
+
 /// Delete the join rows of `owner`, only those of `targets` when given.
 async fn habtm_unlink<E: Executor>(
     hops: &(Hop, Hop),

@@ -163,7 +163,7 @@ pub mod __private {
         count_parent, insert, insert_only, insert_saved, remove_keyed_rows, remove_unkeyed_rows,
         retarget_keyed_row, retarget_unkeyed_row, run_dependent, run_dependent_habtm,
         run_dependent_through, touch_parent, unique_taken, validate_new, validate_new_with, Assoc,
-        Belongs, BelongsToOf, Built, Changes, Collection, Dependent, Destroy, Graph, HabtmOf, Has,
+        Belongs, BelongsToOf, Built, Changes, Collection, Dependent, Destroy, Graph, HabtmKid, HabtmOf, Has,
         HasManyOf, HasOneOf, InsertMany, IntoChild, Joined, Kid, Kids, ManyRows, NewRow, OneRow,
         Owns, Parent, PartialRow, Pending, Set, ThroughJoin, ThroughManyOf, ThroughOneOf, Unset,
         SKIP_VALIDATION,
