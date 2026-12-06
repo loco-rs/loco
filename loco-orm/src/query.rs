@@ -1389,6 +1389,24 @@ impl<S, T> Select<S, T> {
         count_rows::<E>(self.ast, db).await
     }
 
+    /// How many rows this select returns (Rails `select(..).size` on an unloaded relation,
+    /// D181): `COUNT(*)` over the select as it is, a distinct, window or group included.
+    pub async fn size<E: Executor>(self, db: &E) -> Result<usize> {
+        Ok(usize::try_from(count_rows::<E>(self.ast, db).await?).unwrap_or(0))
+    }
+
+    /// Whether this select returns no row (Rails `select(..).empty?`): one `SELECT 1 .. LIMIT 1`.
+    pub async fn is_empty<E: Executor>(self, db: &E) -> Result<bool> {
+        Ok(!exists_rows::<E>(self.ast, false, db).await?)
+    }
+
+    /// Whether this select returns more than one row (Rails `select(..).many?`): counts at
+    /// most two.
+    pub async fn many<E: Executor>(mut self, db: &E) -> Result<bool> {
+        self.ast.cap(2);
+        Ok(count_rows::<E>(self.ast, db).await? > 1)
+    }
+
     /// Whether this select returns a row (Rails `select(..).group(..).exists?`): the
     /// select is kept as it is, grouping, `HAVING`, window and offset included, and
     /// only the first row is asked for.

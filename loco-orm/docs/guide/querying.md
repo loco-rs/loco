@@ -3462,3 +3462,20 @@ let none = Topic::filter(Topic::id.is_null()).filter(Topic::id.eq(Id::new(1))).f
 let topic = topic.change().updated_at(at).title("super_title").update(db).await?;
 ```
 
+
+## 84. `relations_test` remainder (R5, D181)
+
+Rails' `size`, `empty?` and `many?` also work on a relation that carries a `select(..)`; a typed
+select has the same three predicates (`COUNT(*)` over the select as it is, a distinct included;
+`SELECT 1 .. LIMIT 1`; a count capped at two). A subquery condition is `in_query` over a one-column
+select, and Rails' `relation.first_or_create { block }` is `first_or_create_with(|| shape, db)`:
+
+```rust,ignore
+let names = || Thing::query().select((Thing::name, Thing::kind));
+let n = names().size(db).await?;                       // `Thing.select(:name, :kind).size`
+let none = names().is_empty(db).await?;                // `.empty?`
+let many = names().many(db).await?;                    // `.many?`
+let distinct = Thing::query().distinct().select(Thing::kind).size(db).await?;
+```
+
+`tests/r5_features.rs` runs this page on SQLite and Postgres (`guide_select_state`).
