@@ -74,7 +74,7 @@ impl Callbacks for UndestroyableAuthor {
 #[model(table = "books")]
 #[belongs_to(author: UndestroyableAuthor, dependent = delete)]
 pub struct DestroyableBook {
-    pub id: Id<DestroyableBook, i32>,
+    pub id: Id<DestroyableBook>,
     pub author_id: Option<Id<UndestroyableAuthor>>,
 }
 crate::ser_model!(DestroyableBook);
@@ -84,7 +84,7 @@ crate::ser_model!(DestroyableBook);
 #[belongs_to(book: DestroyableBook, foreign_key = book_id, dependent = delete)]
 pub struct EssayDestroy {
     pub id: Id<EssayDestroy>,
-    pub book_id: Option<Id<DestroyableBook, i32>>,
+    pub book_id: Option<Id<DestroyableBook>>,
 }
 crate::ser_model!(EssayDestroy);
 
@@ -146,7 +146,7 @@ crate::ser_model!(BComment);
 /// `Book` (`books`).
 #[model(table = "books")]
 pub struct BBook {
-    pub id: Id<BBook, i32>,
+    pub id: Id<BBook>,
 }
 crate::ser_model!(BBook);
 
@@ -155,7 +155,7 @@ crate::ser_model!(BBook);
 #[belongs_to(book: BBook, foreign_key = book1_id, touch)]
 pub struct BCitation {
     pub id: Id<BCitation>,
-    pub book1_id: Option<Id<BBook, i32>>,
+    pub book1_id: Option<Id<BBook>>,
 }
 crate::ser_model!(BCitation);
 
