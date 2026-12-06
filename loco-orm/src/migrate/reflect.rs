@@ -481,7 +481,9 @@ impl<E: Executor> SchemaReader<'_, E> {
             if self.postgres() {
                 let identity = st(r, 5)?;
                 let default = r.get_string(4)?;
-                let serial = default.as_deref().is_some_and(|d| d.starts_with("nextval("));
+                let serial = default
+                    .as_deref()
+                    .is_some_and(|d| d.starts_with("nextval("));
                 let mut c = column_of(
                     st(r, 1)?,
                     &st(r, 2)?,
@@ -492,7 +494,8 @@ impl<E: Executor> SchemaReader<'_, E> {
                 c.comment = r.get_string(7)?.filter(|s| !s.trim().is_empty());
                 c.primary_key = r.get_bool(8)?.unwrap_or(false);
                 c.auto_increment = !identity.is_empty()
-                    || c.default_expression().is_some_and(|e| e.starts_with("nextval("));
+                    || c.default_expression()
+                        .is_some_and(|e| e.starts_with("nextval("));
                 c.identity = !identity.is_empty() || serial;
                 if !st(r, 6)?.is_empty() {
                     c.generated = Some(default.unwrap_or_default());
@@ -717,7 +720,11 @@ impl<E: Executor> SchemaReader<'_, E> {
 
     /// One index by name.
     pub async fn index_named(&self, table: &str, name: &str) -> Result<Option<DbIndex>> {
-        Ok(self.indexes(table).await?.into_iter().find(|i| i.name == name))
+        Ok(self
+            .indexes(table)
+            .await?
+            .into_iter()
+            .find(|i| i.name == name))
     }
 
     /// Rails' `index_exists?(table, columns)`: an index on exactly these columns.
@@ -790,7 +797,8 @@ impl<E: Executor> SchemaReader<'_, E> {
         let mut texts: BTreeMap<String, SqliteTableText> = BTreeMap::new();
         for ((table, _), key) in grouped {
             if !texts.contains_key(&table) {
-                let parsed = sqlite_table_text(create.tables.get(&table).map_or("", String::as_str), &table);
+                let parsed =
+                    sqlite_table_text(create.tables.get(&table).map_or("", String::as_str), &table);
                 texts.insert(table.clone(), parsed);
             }
             let columns: Vec<String> = key.iter().map(|k| k.1.clone()).collect();
@@ -889,7 +897,8 @@ impl<E: Executor> SchemaReader<'_, E> {
 
     /// An index on exactly this one column.
     pub async fn index_exists_of<C: Column>(&self, _column: C) -> Result<bool> {
-        self.index_exists(<C::Model as Model>::TABLE, &[C::NAME]).await
+        self.index_exists(<C::Model as Model>::TABLE, &[C::NAME])
+            .await
     }
 
     /// A foreign key on this one column.
@@ -1007,10 +1016,16 @@ fn strip_check(def: &str) -> String {
             .take_while(|c| c.is_ascii_digit() || *c == '.' || *c == '-')
             .collect();
         let cast = tail[number.len()..].strip_prefix(")::").and_then(|after| {
-            ["numeric", "integer", "bigint", "smallint", "double precision"]
-                .iter()
-                .find(|ty| after.starts_with(**ty))
-                .map(|ty| after.len() - ty.len())
+            [
+                "numeric",
+                "integer",
+                "bigint",
+                "smallint",
+                "double precision",
+            ]
+            .iter()
+            .find(|ty| after.starts_with(**ty))
+            .map(|ty| after.len() - ty.len())
         });
         match cast {
             Some(left) if !number.is_empty() => {
@@ -1275,12 +1290,13 @@ fn is_type_check(expr: &str) -> bool {
     e.split_once(" BETWEEN ").is_some_and(|(col, range)| {
         col.starts_with('"')
             && range.split_once(" AND ").is_some_and(|(lo, hi)| {
-                lo.trim_start_matches('-').chars().all(|c| c.is_ascii_digit())
+                lo.trim_start_matches('-')
+                    .chars()
+                    .all(|c| c.is_ascii_digit())
                     && hi.chars().all(|c| c.is_ascii_digit())
             })
     })
 }
-
 
 fn balanced(s: &str) -> bool {
     let mut depth = 0i32;
@@ -1333,7 +1349,18 @@ fn column_of(name: String, sql_type: &str, null: bool, default: Option<&str>) ->
                 .split(',')
                 .filter_map(|n| n.trim().parse().ok())
                 .collect();
-            (format!("{}{}", base[..open].trim(), if tail.is_empty() { String::new() } else { format!(" {tail}") }), args)
+            (
+                format!(
+                    "{}{}",
+                    base[..open].trim(),
+                    if tail.is_empty() {
+                        String::new()
+                    } else {
+                        format!(" {tail}")
+                    }
+                ),
+                args,
+            )
         }
         None => (base.trim().to_owned(), Vec::new()),
     };
@@ -1349,20 +1376,23 @@ fn column_of(name: String, sql_type: &str, null: bool, default: Option<&str>) ->
             args.first().copied(),
             args.get(1).copied(),
         ),
-        "character varying" | "varchar" | "character" | "char" | "nvarchar" | "varying character" => {
-            (DbColumnType::Varchar, args.first().copied(), None, None)
-        }
+        "character varying" | "varchar" | "character" | "char" | "nvarchar"
+        | "varying character" => (DbColumnType::Varchar, args.first().copied(), None, None),
         "text" | "clob" => (DbColumnType::LongText, None, None, None),
         "boolean" | "bool" => (DbColumnType::Boolean, None, None, None),
         "date" => (DbColumnType::Day, None, None, None),
-        "time" | "time without time zone" => (DbColumnType::TimeOfDay, None, args.first().copied(), None),
+        "time" | "time without time zone" => {
+            (DbColumnType::TimeOfDay, None, args.first().copied(), None)
+        }
         "datetime" | "timestamp" | "timestamp without time zone" => {
             (DbColumnType::Moment, None, args.first().copied(), None)
         }
         "timestamptz" | "timestamp with time zone" => {
             (DbColumnType::MomentTz, None, args.first().copied(), None)
         }
-        "bytea" | "blob" | "binary" | "varbinary" => (DbColumnType::Blob, args.first().copied(), None, None),
+        "bytea" | "blob" | "binary" | "varbinary" => {
+            (DbColumnType::Blob, args.first().copied(), None, None)
+        }
         "uuid" => (DbColumnType::Guid, None, None, None),
         "json" => (DbColumnType::JsonPlain, None, None, None),
         "jsonb" => (DbColumnType::JsonBinary, None, None, None),

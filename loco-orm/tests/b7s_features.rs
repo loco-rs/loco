@@ -5,7 +5,12 @@
 //! `docs/guide/migrations.md` §5.1 is `guide_status`.
 
 // Tests fail by panicking.
-#![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used, clippy::too_many_lines)]
+#![allow(
+    clippy::panic,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::too_many_lines
+)]
 
 use std::sync::{Arc, Mutex};
 
@@ -33,7 +38,9 @@ impl Change for Shop {
             t.big_integer("author_id").index();
             t.string("title");
             t.decimal("price", 8, 2).null();
-            t.index(["author_id", "title"]).name("b7s_posts_by_title").desc("title");
+            t.index(["author_id", "title"])
+                .name("b7s_posts_by_title")
+                .desc("title");
             t.check("positive_price", "price > 0");
         });
         s.add_foreign_key("b7s_posts", "author_id", "b7s_authors", "id")
@@ -85,7 +92,9 @@ async fn drop_all(db: &Db) -> Result<()> {
         "b7s_s_notes",
         "schema_migrations",
     ] {
-        raw::execute(&format!("DROP TABLE IF EXISTS {table}")).run(db).await?;
+        raw::execute(&format!("DROP TABLE IF EXISTS {table}"))
+            .run(db)
+            .await?;
     }
     Ok(())
 }
@@ -109,14 +118,21 @@ where
 
 /// The guide's example: one table in one value, the same one the dump holds.
 async fn guide_table(db: &Db) -> Result<()> {
-    let books: DbTable = db.schema().table("b7s_posts").await?.expect("b7s_posts exists");
+    let books: DbTable = db
+        .schema()
+        .table("b7s_posts")
+        .await?
+        .expect("b7s_posts exists");
     assert_eq!(books.primary_key(), ["id"]);
     assert!(books
         .indexes
         .iter()
         .any(|i| i.columns == ["author_id", "title"] && i.desc == ["title"]));
     let dump = db.dump_schema(&DumpOptions::new().only(&TABLES)).await?;
-    assert_eq!(dump.tables.iter().find(|t| t.name == "b7s_posts"), Some(&books));
+    assert_eq!(
+        dump.tables.iter().find(|t| t.name == "b7s_posts"),
+        Some(&books)
+    );
     Ok(())
 }
 
@@ -124,7 +140,11 @@ async fn schema_table_equals_dump_table(db: &Db) -> Result<()> {
     let dump = db.dump_schema(&DumpOptions::new().only(&TABLES)).await?;
     assert_eq!(dump.tables.len(), 2);
     for table in &dump.tables {
-        let read = db.schema().table(&table.name).await?.expect("the table exists");
+        let read = db
+            .schema()
+            .table(&table.name)
+            .await?
+            .expect("the table exists");
         assert_eq!(&read, table, "{}", table.name);
     }
     assert!(db.schema().table("b7s_missing").await?.is_none());
@@ -132,15 +152,34 @@ async fn schema_table_equals_dump_table(db: &Db) -> Result<()> {
     let posts = db.schema().table("b7s_posts").await?.unwrap();
     assert_eq!(db.schema().columns("b7s_posts").await?, posts.columns);
     assert_eq!(db.schema().indexes("b7s_posts").await?, posts.indexes);
-    assert_eq!(db.schema().check_constraints("b7s_posts").await?, posts.checks);
-    assert_eq!(db.schema().foreign_keys("b7s_posts").await?, posts.foreign_keys);
+    assert_eq!(
+        db.schema().check_constraints("b7s_posts").await?,
+        posts.checks
+    );
+    assert_eq!(
+        db.schema().foreign_keys("b7s_posts").await?,
+        posts.foreign_keys
+    );
     assert_eq!(db.schema().primary_key("b7s_posts").await?, ["id"]);
     let key = &posts.foreign_keys[0];
-    assert_eq!((key.to_table.as_str(), key.columns.as_slice()), ("b7s_authors", ["author_id".to_owned()].as_slice()));
+    assert_eq!(
+        (key.to_table.as_str(), key.columns.as_slice()),
+        ("b7s_authors", ["author_id".to_owned()].as_slice())
+    );
     let authors = db.schema().table("b7s_authors").await?.unwrap();
     let name = authors.columns.iter().find(|c| c.name == "name").unwrap();
-    assert_eq!(name.default_sql.as_deref().map(|d| d.contains("anon")), Some(true));
-    assert!(authors.columns.iter().find(|c| c.name == "id").unwrap().identity);
+    assert_eq!(
+        name.default_sql.as_deref().map(|d| d.contains("anon")),
+        Some(true)
+    );
+    assert!(
+        authors
+            .columns
+            .iter()
+            .find(|c| c.name == "id")
+            .unwrap()
+            .identity
+    );
     assert!(authors.columns.iter().all(|c| c.generated.is_none()));
     guide_table(db).await
 }
@@ -171,11 +210,19 @@ async fn one_statement_per_kind(db: &Db) -> Result<()> {
     five_tables(db).await?;
     let (everything, whole) = statements(db, || async { db.schema().all_tables().await }).await?;
     // The database may hold other tests' tables.
-    let tables: Vec<&DbTable> = everything.iter().filter(|t| t.name.starts_with("b7s_t")).collect();
+    let tables: Vec<&DbTable> = everything
+        .iter()
+        .filter(|t| t.name.starts_with("b7s_t"))
+        .collect();
     assert_eq!(tables.len(), 5);
-    assert!(tables.iter().all(|t| t.columns.len() >= 2 && t.indexes.len() == 1 && t.checks.len() == 1));
+    assert!(tables
+        .iter()
+        .all(|t| t.columns.len() >= 2 && t.indexes.len() == 1 && t.checks.len() == 1));
     // The foreign keys are in: four of the five tables have a `prev_id`.
-    assert_eq!(tables.iter().map(|t| t.foreign_keys.len()).sum::<usize>(), 4);
+    assert_eq!(
+        tables.iter().map(|t| t.foreign_keys.len()).sum::<usize>(),
+        4
+    );
     let kinds = if db.dialect() == Dialect::Postgres {
         // tables, columns, indexes, foreign keys, checks, unique constraints, exclusions
         7
@@ -191,7 +238,10 @@ async fn one_statement_per_kind(db: &Db) -> Result<()> {
     // One table reads the same statements, the name bound as the filter.
     let (one, single) = statements(db, || async { db.schema().table("b7s_t3").await }).await?;
     assert_eq!(single, whole);
-    assert_eq!(one.as_ref(), tables.iter().find(|t| t.name == "b7s_t3").copied());
+    assert_eq!(
+        one.as_ref(),
+        tables.iter().find(|t| t.name == "b7s_t3").copied()
+    );
     Ok(())
 }
 
@@ -213,7 +263,10 @@ async fn status_display_and_table(db: &Db) -> Result<()> {
     let m = Migrator::new(db, all());
     let pending = m.status().await?;
     assert!(pending.iter().all(|s| s.state == MigrationState::Pending));
-    assert_eq!(pending[0].to_string(), "  down    20240101        Create posts");
+    assert_eq!(
+        pending[0].to_string(),
+        "  down    20240101        Create posts"
+    );
     m.up_to(20_240_102).await?;
     assert_eq!(
         guide_status(db).await?,
@@ -244,9 +297,12 @@ async fn status_display_and_table(db: &Db) -> Result<()> {
 
 async fn every_check(db: &Db) -> Result<()> {
     drop_all(db).await?;
-    Migrator::new(db, Migrations::new().add(20_240_101_000_001, "create_shop", Shop))
-        .up()
-        .await?;
+    Migrator::new(
+        db,
+        Migrations::new().add(20_240_101_000_001, "create_shop", Shop),
+    )
+    .up()
+    .await?;
     schema_table_equals_dump_table(db).await?;
     drop_all(db).await?;
     one_statement_per_kind(db).await?;

@@ -355,7 +355,13 @@ mod tests {
 
     #[test]
     fn kinds_a_dialect_does_not_have_are_none() {
-        for read in [Reflect::Checks, Reflect::Uniques, Reflect::Exclusions, Reflect::Enums, Reflect::Extensions] {
+        for read in [
+            Reflect::Checks,
+            Reflect::Uniques,
+            Reflect::Exclusions,
+            Reflect::Enums,
+            Reflect::Extensions,
+        ] {
             assert!(statement(Dialect::Sqlite, read).is_none(), "{read:?}");
         }
         assert!(statement(Dialect::Postgres, Reflect::CreateSql).is_none());

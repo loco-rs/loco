@@ -210,7 +210,10 @@ impl DumpOptions {
     /// (Rails `SchemaDumper.fk_ignore_pattern`). A name loco-orm derives
     /// (`fk_<table>_<columns>`) is never dumped.
     #[must_use]
-    pub fn fk_ignore_where(mut self, unnamed: impl Fn(&str) -> bool + Send + Sync + 'static) -> Self {
+    pub fn fk_ignore_where(
+        mut self,
+        unnamed: impl Fn(&str) -> bool + Send + Sync + 'static,
+    ) -> Self {
         self.fk_unnamed = Some(Box::new(unnamed));
         self
     }
@@ -440,10 +443,7 @@ fn literal(text: &str, quoted: Option<String>, ty: &DumpType) -> DumpDefault {
             "false" | "0" | "f" => DumpDefault::Literal("false".into()),
             _ => DumpDefault::Sql(text.to_owned()),
         },
-        (
-            DumpType::SmallInt | DumpType::Integer(_) | DumpType::BigInt,
-            quoted,
-        ) => {
+        (DumpType::SmallInt | DumpType::Integer(_) | DumpType::BigInt, quoted) => {
             let n = quoted.unwrap_or_else(|| text.to_owned());
             if n.parse::<i64>().is_ok() {
                 DumpDefault::Literal(n)
@@ -454,7 +454,11 @@ fn literal(text: &str, quoted: Option<String>, ty: &DumpType) -> DumpDefault {
         (DumpType::Float | DumpType::Double, quoted) => {
             let n = quoted.unwrap_or_else(|| text.to_owned());
             if n.parse::<f64>().is_ok() && !n.contains(['n', 'N', 'i', 'I']) {
-                let n = if n.contains(['.', 'e', 'E']) { n } else { format!("{n}.0") };
+                let n = if n.contains(['.', 'e', 'E']) {
+                    n
+                } else {
+                    format!("{n}.0")
+                };
                 DumpDefault::Literal(n)
             } else {
                 DumpDefault::Sql(text.to_owned())
@@ -500,9 +504,9 @@ fn sqlite_type(text: &str) -> DumpType {
         "bigint" => DumpType::BigInt,
         "float" | "real" => DumpType::Float,
         "double" | "double precision" => DumpType::Double,
-        "decimal" | "numeric" => DumpType::Decimal(
-            first.map(|p| (p, numbers.get(1).copied().unwrap_or(0))),
-        ),
+        "decimal" | "numeric" => {
+            DumpType::Decimal(first.map(|p| (p, numbers.get(1).copied().unwrap_or(0))))
+        }
         "varchar" | "character varying" | "nvarchar" => DumpType::Varchar(first),
         "char" | "character" => DumpType::Char(first.unwrap_or(1)),
         "text" | "clob" => DumpType::Text,
@@ -615,7 +619,10 @@ fn lower_column(c: &DbColumn, pg: bool, enums: &[String]) -> DumpColumn {
     } else {
         sqlite_type(&c.sql_type)
     };
-    let serial = pg && c.default_sql.as_deref().is_some_and(|d| d.starts_with("nextval("));
+    let serial = pg
+        && c.default_sql
+            .as_deref()
+            .is_some_and(|d| d.starts_with("nextval("));
     // SQLite does not report a generated column's expression; it is dumped as a plain one.
     let generated = if pg { c.generated.clone() } else { None };
     let default = if c.generated.is_some() || serial {
@@ -822,7 +829,11 @@ impl DumpForeignKey {
             let _ = write!(out, ".on_delete({})", action(a));
         }
         if let Some(a) = self.on_update {
-            let _ = write!(out, ".on_update({})", action(a).replace("OnDelete", "OnDelete"));
+            let _ = write!(
+                out,
+                ".on_update({})",
+                action(a).replace("OnDelete", "OnDelete")
+            );
         }
         if self.deferrable {
             out.push_str(if self.immediate {
@@ -865,7 +876,12 @@ impl SchemaDump {
             out.push('\n');
         }
         for e in &self.enums {
-            let _ = writeln!(out, "    s.create_enum({}, {});", rust_str(&e.name), list_array(&e.values));
+            let _ = writeln!(
+                out,
+                "    s.create_enum({}, {});",
+                rust_str(&e.name),
+                list_array(&e.values)
+            );
         }
         if !self.enums.is_empty() {
             out.push('\n');
@@ -940,7 +956,11 @@ impl SchemaDump {
                 "ALTER TABLE \"{}\" ADD CONSTRAINT \"{}\" UNIQUE{} ({})",
                 table.name,
                 u.name,
-                if u.nulls_not_distinct { " NULLS NOT DISTINCT" } else { "" },
+                if u.nulls_not_distinct {
+                    " NULLS NOT DISTINCT"
+                } else {
+                    ""
+                },
                 cols.join(", ")
             );
             if u.deferrable {
