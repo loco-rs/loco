@@ -138,6 +138,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D169 | Unit Q4: `Query::find_many` (Rails `find([ids])`) and `Query::contains` (`include?`/`member?`), `exists` probe is `SELECT 1 AS one`; 47 finder/calculations rows ported. | Rails parity for `find` with arrays and `include?`; see decisions/D169.md. |
 | D170 | Unit E3: `belongs_to(.., dependent = delete \| delete_all)` runs after the owner's DELETE; preloads chunk at 10 000 keys; belongs_to counter-cache, has_one dependence and eager rows ported; stale `relation-through` stubs re-slugged. | see `decisions/D170.md` |
 | D178 | Porting Rails `assert_no_queries { record.assoc }` rows: an accessor on loaded data is sync by type in Loco, so a zero-statement capture around it proves nothing and is not a port. Such a row asserts (a) the load's own statement count and SQL where Rails recorded them, and/or (b) the accessor's value through the oracle. With neither available it is known_gap `no-queries-type-guaranteed`. | coordinator |
+| D179 | Unit T4: has_many_through remainder (50 rows: 15 ported, 9 `na`, 26 recorded gaps). Through writers store and find the join row by the source `belongs_to`'s `primary_key` column; a relation scope replaces the target's default-scope condition on the same column. | see `decisions/D179.md` |
 
 ## D61 — Absent is a gap, not an exclusion (supersedes D60; reopens D47 and SPEC §11/§12 exclusions)
 

@@ -3420,3 +3420,27 @@ assert!(locked.is_locked());
 ```
 
 `tests/r3_features.rs` runs this page on SQLite and Postgres (`guide_composition`).
+
+## 82. Through collections: the key a join row stores, and a scope over a default scope (T4, D179)
+
+A `has_many … through` whose source is a `belongs_to` with `primary_key = column`
+(`belongs_to :named_category, primary_key: :name`) links by that column: `create`, `push`,
+`push_with`, `create_with`, `delete`, `destroy` and `replace` write and look up the join row by the
+target's `name`, not its id. A relation's own scope replaces a condition of the target's default
+scope on the same column (Rails `scope.merge!`), so `-> { where(skimmer: [true, false]) }` reads past
+`default_scope { where(skimmer: true) }`; a column the default scope does not test is added as before.
+
+```rust,ignore
+#[model(table = "marks")]
+#[belongs_to(topic: Topic, foreign_key = topic_name, primary_key = name)]
+pub struct Mark { /* .. */ }
+
+// writer.topics.create(name: "Primary"): the mark stores topic_name = "Primary"
+writer.assoc(Writer::topics).create(Topic::new().name("Primary"), db).await?;
+writer.assoc(Writer::topics).delete(&topic, db).await?;
+
+#[has_many(all_entries: Entry, foreign_key = board_id, scope = |q| q.rewhere(Entry::skimmer.in_list([true, false])))]
+let both = board.related(Board::all_entries).all(db).await?; // default_scope skimmer = true is replaced
+```
+
+`tests/t4_features.rs` runs this page on SQLite and Postgres (`guide_through_keys`).
