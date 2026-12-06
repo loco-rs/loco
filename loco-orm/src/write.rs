@@ -1788,9 +1788,8 @@ fn bulk_filter<M: Model>(
     let update = operation == "update_all";
     // D71.6: grouping, a set operation, a CTE or a derived table select rows that
     // are not rows of the table.
-    let rows_of_the_table = query.group_by.is_empty()
-        && query.having.is_none()
-        && !query.distinct
+    let grouped = !query.group_by.is_empty() || query.having.is_some();
+    let rows_of_the_table = !query.distinct
         && query.from.is_none()
         && query.set_ops.is_empty()
         && query.ctes.is_empty();
@@ -1807,7 +1806,7 @@ fn bulk_filter<M: Model>(
     if !limited {
         filtered(&query, operation)?;
     }
-    if !limited && query.joins.is_empty() {
+    if !limited && !grouped && query.joins.is_empty() {
         return Ok(query.filter);
     }
     let mut keys = M::COLUMNS.iter().filter(|column| column.primary_key);

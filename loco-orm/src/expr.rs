@@ -1847,6 +1847,52 @@ pub fn morph_eq<P: Morph>(stored: &str, id: Bind) -> Cond<P::Model> {
     Cond::from_node(morph_kind::<P>(stored).and(key))
 }
 
+/// The rows that refer to any of `refs` (`(stored kind, key)` pairs; Rails
+/// `where(estimate_of: [a, b])`): per kind `type = k AND id = v` (one key) or
+/// `type = k AND id IN (..)`, the kinds joined by `OR`, in the order first seen.
+#[doc(hidden)]
+#[must_use]
+pub fn morph_any<P: Morph>(refs: Vec<(&'static str, Bind)>) -> Cond<P::Model> {
+    let mut groups: Vec<(&'static str, Vec<Bind>)> = Vec::new();
+    for (stored, id) in refs {
+        match groups.iter_mut().find(|(kind, _)| *kind == stored) {
+            Some((_, ids)) => ids.push(id),
+            None => groups.push((stored, vec![id])),
+        }
+    }
+    let table = <P::Model as Model>::TABLE;
+    let mut terms = groups.into_iter().map(|(stored, mut ids)| {
+        let key = Node::column(table, P::ID_COLUMN);
+        let ids = if ids.len() == 1 {
+            key.binary(BinOp::Eq, Node::Bind(ids.remove(0)))
+        } else {
+            Node::In {
+                expr: Box::new(key),
+                list: ids.into_iter().map(Node::Bind).collect(),
+                negated: false,
+            }
+        };
+        morph_kind::<P>(stored).and(ids)
+    });
+    let Some(first) = terms.next() else {
+        return Cond::from_node(Node::Const(false));
+    };
+    Cond::from_node(terms.fold(first, |left, right| left.or(right)))
+}
+
+/// `type = stored AND id IN (select)`: the rows that refer to a row of one kind picked by a
+/// subquery.
+#[doc(hidden)]
+#[must_use]
+pub fn morph_in_query<P: Morph>(stored: &str, query: crate::ast::SelectAst) -> Cond<P::Model> {
+    let key = Node::column(<P::Model as Model>::TABLE, P::ID_COLUMN);
+    Cond::from_node(morph_kind::<P>(stored).and(Node::InQuery {
+        expr: Box::new(key),
+        query: Box::new(query),
+        negated: false,
+    }))
+}
+
 fn morph_kind<P: Morph>(stored: &str) -> Node {
     Node::column(<P::Model as Model>::TABLE, P::TYPE_COLUMN)
         .binary(BinOp::Eq, Node::Bind(Bind::Text(stored.to_string())))

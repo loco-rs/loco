@@ -1,0 +1,170 @@
+//! Unit R4 (D175): models of the `relation/where_test` and `relation/update_all_test` ports.
+#![allow(missing_docs)]
+
+use loco_orm::prelude::*;
+
+/// `author_address.rb`: the key an author points at.
+#[model(table = "author_addresses")]
+pub struct R4AuthorAddress {
+    pub id: Id<R4AuthorAddress>,
+}
+crate::ser_model!(R4AuthorAddress);
+
+/// `Author`: `has_many :posts`, `:comments, through: :posts`, `:categorizations`,
+/// `:categories, through: :categorizations`, `belongs_to :author_address`.
+#[model(table = "authors")]
+#[has_many(posts: R4Post, foreign_key = author_id)]
+#[has_many(comments: R4Comment, through = posts, source = comments)]
+#[has_many(categorizations: R4Categorization, foreign_key = author_id)]
+#[has_many(categories: R4Category, through = categorizations, source = category)]
+pub struct R4Author {
+    pub id: Id<R4Author>,
+    pub name: String,
+    pub author_address_id: Option<Id<R4AuthorAddress>>,
+    pub author_address_extra_id: Option<i32>,
+    pub organization_id: Option<String>,
+    pub owned_essay_id: Option<String>,
+    pub published_author_id: Option<i32>,
+}
+crate::ser_model!(R4Author);
+
+#[model(table = "posts")]
+#[belongs_to(author: R4Author)]
+#[has_many(comments: R4Comment, foreign_key = post_id)]
+pub struct R4Post {
+    pub id: Id<R4Post>,
+    pub author_id: Option<Id<R4Author>>,
+    pub title: String,
+    pub body: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    #[column(default)]
+    pub legacy_comments_count: Option<i32>,
+    #[column(default)]
+    pub taggings_with_delete_all_count: Option<i32>,
+    #[column(default)]
+    pub taggings_with_destroy_count: Option<i32>,
+    #[column(default)]
+    pub tags_count: Option<i32>,
+    #[column(default)]
+    pub indestructible_tags_count: Option<i32>,
+    #[column(default)]
+    pub tags_with_destroy_count: Option<i32>,
+    #[column(default)]
+    pub tags_with_nullify_count: Option<i32>,
+    pub deleted_at: Option<NaiveDateTime>,
+}
+crate::ser_model!(R4Post);
+
+#[model(table = "comments")]
+#[belongs_to(post: R4Post)]
+pub struct R4Comment {
+    pub id: Id<R4Comment>,
+    pub post_id: Id<R4Post>,
+    pub body: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    #[column(default)]
+    pub label: Option<i32>,
+    #[column(default)]
+    pub tags_count: Option<i32>,
+    #[column(default)]
+    pub children_count: Option<i32>,
+    pub parent_id: Option<i32>,
+    pub author_type: Option<String>,
+    pub author_id: Option<i64>,
+    pub resource_id: Option<String>,
+    pub resource_type: Option<String>,
+    pub origin_id: Option<i32>,
+    pub origin_type: Option<String>,
+    pub developer_id: Option<i32>,
+    #[timestamp(none)]
+    pub updated_at: Option<NaiveDateTime>,
+    pub deleted_at: Option<NaiveDateTime>,
+}
+crate::ser_model!(R4Comment);
+
+#[model(table = "categories")]
+pub struct R4Category {
+    pub id: Id<R4Category>,
+    pub name: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub categorizations_count: Option<i32>,
+}
+crate::ser_model!(R4Category);
+
+#[model(table = "categorizations")]
+#[belongs_to(category: R4Category)]
+#[belongs_to(author: R4Author)]
+pub struct R4Categorization {
+    pub id: Id<R4Categorization>,
+    pub category_id: Option<Id<R4Category>>,
+    pub named_category_name: Option<String>,
+    pub post_id: Option<i32>,
+    pub author_id: Option<Id<R4Author>>,
+    pub special: Option<bool>,
+}
+crate::ser_model!(R4Categorization);
+
+/// `treasure.rb`: `has_many :price_estimates, as: :estimate_of` (`HiddenTreasure` is the same
+/// table and the same polymorphic name, `Treasure`).
+#[model(table = "treasures")]
+#[has_many(price_estimates: R4PriceEstimate, as = estimate_of)]
+#[has_many(price_estimates_of_thing: R4PriceEstimateOfThing, as = estimate_of)]
+pub struct R4Treasure {
+    pub id: Id<R4Treasure>,
+    pub name: Option<String>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub looter_type: Option<String>,
+    pub looter_id: Option<i32>,
+    pub ship_id: Option<i32>,
+}
+crate::ser_model!(R4Treasure);
+
+#[model(table = "cars")]
+pub struct R4Car {
+    pub id: Id<R4Car>,
+    pub person_id: Option<i64>,
+    pub name: Option<String>,
+    pub engines_count: Option<i32>,
+    #[column(default)]
+    pub wheels_count: i32,
+    pub wheels_owned_at: Option<NaiveDateTime>,
+    pub bulbs_count: Option<i32>,
+    pub custom_tires_count: Option<i32>,
+    #[column(default)]
+    pub lock_version: i32,
+    #[timestamp(none)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(none)]
+    pub updated_at: NaiveDateTime,
+}
+crate::ser_model!(R4Car);
+
+/// `price_estimate.rb`: `belongs_to :estimate_of, polymorphic: true`.
+#[model(table = "price_estimates")]
+pub struct R4PriceEstimate {
+    pub id: Id<R4PriceEstimate>,
+    #[morph_to(R4Treasure = "Treasure", R4Car = "Car")]
+    pub estimate_of: R4PriceEstimateEstimateOf,
+    pub price: Option<i32>,
+    pub currency: Option<String>,
+}
+crate::ser_model!(R4PriceEstimate);
+
+/// The same table with the model's second polymorphic reference, `belongs_to :thing`. The
+/// test schema's `price_estimates` has no `thing_*` columns, so this model is only rendered
+/// (`to_sql`), never read.
+#[model(table = "price_estimates")]
+pub struct R4PriceEstimateOfThing {
+    pub id: Id<R4PriceEstimateOfThing>,
+    #[morph_to(R4Treasure = "Treasure")]
+    pub estimate_of: R4PriceEstimateOfThingEstimateOf,
+    #[morph_to(R4Post = "Post")]
+    pub thing: R4PriceEstimateOfThingThing,
+    pub price: Option<i32>,
+    pub currency: Option<String>,
+}
+crate::ser_model!(R4PriceEstimateOfThing);

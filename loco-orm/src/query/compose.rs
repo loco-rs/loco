@@ -83,6 +83,21 @@ impl<M: Model, S, L> Query<M, S, L> {
         sql_with_binds(&self.ast, dialect)
     }
 
+    /// Rails `to_sql`: the SQL with every value written in place as a literal. For logs and
+    /// tests; what `all` sends has placeholders.
+    ///
+    /// A read of every column of the model is written `"table".*`, as Rails does; any other
+    /// select list is written out.
+    pub fn to_sql_inline(&self, dialect: Dialect) -> Result<String> {
+        let mut ast = self.ast.clone();
+        let star = format!("\"{}\".\"\u{0}\"", M::TABLE);
+        if ast.columns == super::model_columns::<M>() {
+            ast.columns = vec![Node::column(M::TABLE, "\u{0}")];
+        }
+        Ok(crate::render::select_inline(&ast, dialect)?
+            .replace(&star, &format!("\"{}\".*", M::TABLE)))
+    }
+
     const fn locked(mut self, strength: LockStrength) -> Locked<M, S, L> {
         self.ast.lock = Some(LockAst {
             strength,
@@ -252,6 +267,11 @@ impl<S, T> Select<S, T> {
     /// order: exactly what `all` sends.
     pub fn to_sql_with_binds(&self, dialect: Dialect) -> Result<(String, Vec<Value>)> {
         sql_with_binds(&self.ast, dialect)
+    }
+
+    /// Rails `to_sql`: the SQL with every value written in place as a literal.
+    pub fn to_sql_inline(&self, dialect: Dialect) -> Result<String> {
+        crate::render::select_inline(&self.ast, dialect)
     }
 
     fn set_op<S2>(self, op: SetOp, other: Select<S2, T>) -> Self {

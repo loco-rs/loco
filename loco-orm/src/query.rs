@@ -574,7 +574,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// `GROUP BY` one expression or a tuple of expressions.
     // TODO(spec §4.6): the type does not yet check that every selected plain column
     // is grouped; the database reports it.
-    pub fn group_by<G, I>(self, keys: G) -> Grouped<S>
+    pub fn group_by<G, I>(self, keys: G) -> Grouped<S, M>
     where
         G: Projection<S, I>,
     {
@@ -1179,12 +1179,21 @@ fn decode_row<S, I, P: Projection<S, I>>(row: &Row) -> Result<P::Output> {
 }
 
 /// A grouped query waiting for its projection.
-pub struct Grouped<S> {
+pub struct Grouped<S, M = S> {
     ast: SelectAst,
-    _marker: PhantomData<fn() -> S>,
+    _marker: PhantomData<fn() -> (S, M)>,
 }
 
-impl<S> Grouped<S> {
+/// `update_all` over groups (D175): `UPDATE t SET .. WHERE key IN (SELECT key .. GROUP BY ..
+/// HAVING ..)`, as Rails rewrites a grouped relation.
+impl<S, M: Writable> Grouped<S, M> {
+    /// A changeset for every row of every group that survives `HAVING`.
+    pub fn change(self) -> M::Changes<ManyRows> {
+        Changes::for_query(self.ast).into()
+    }
+}
+
+impl<S, M> Grouped<S, M> {
     /// `HAVING`: a condition over the groups.
     pub fn having<C, I>(mut self, condition: C) -> Self
     where

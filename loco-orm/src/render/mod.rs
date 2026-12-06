@@ -20,6 +20,11 @@ pub fn select(ast: &SelectAst, dialect: Dialect) -> Result<Statement> {
     select::select(ast, dialect)
 }
 
+/// Render a `SELECT` with literals in place of its placeholders (Rails `to_sql`).
+pub fn select_inline(ast: &SelectAst, dialect: Dialect) -> Result<String> {
+    select::select_inline(ast, dialect)
+}
+
 /// Render an `INSERT … RETURNING`.
 pub fn insert(ast: &InsertAst, dialect: Dialect) -> Result<Statement> {
     dml::insert(ast, dialect)

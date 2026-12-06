@@ -134,10 +134,11 @@ pub mod sql {
 pub mod __private {
     pub use crate::ast::{AssociationUse, UseContext};
     pub use crate::driver::Row;
+    pub use crate::query::ValuesOf;
     pub use crate::error::{Error, Result};
     pub use crate::exec::{Executor, MultiStatement, SingleStatement, Suits};
     pub use crate::expr::{
-        arithmetic, compare, compare_ordered, morph_eq, morph_is, Arith, Assign, AssignExpr, Cmp,
+        arithmetic, compare, compare_ordered, morph_any, morph_eq, morph_in_query, morph_is, Arith, Assign, AssignExpr, Cmp,
         Comparand, Compare, Cond, Expr, Fragment, IntoExpr, Operand, Present, Value,
     };
     pub use crate::load::{

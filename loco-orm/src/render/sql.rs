@@ -128,6 +128,55 @@ impl<D: SqlDialect> SqlBuf<D> {
     }
 }
 
+/// SQL text with every value written in place as a literal (Rails `to_sql`): for logs and
+/// tests, never sent to a database.
+pub(crate) struct Inline<D: SqlDialect> {
+    sql: String,
+    deferred: Option<Error>,
+    _d: PhantomData<D>,
+}
+
+impl<D: SqlDialect> Inline<D> {
+    pub fn new() -> Self {
+        Self {
+            sql: String::with_capacity(160),
+            deferred: None,
+            _d: PhantomData,
+        }
+    }
+
+    pub fn finish(self) -> Result<String> {
+        match self.deferred {
+            Some(error) => Err(error),
+            None => Ok(self.sql),
+        }
+    }
+}
+
+impl<D: SqlDialect> Sink for Inline<D> {
+    const WRITES_SQL: bool = true;
+    fn push(&mut self, s: &str) {
+        self.sql.push_str(s);
+    }
+    fn push_char(&mut self, c: char) {
+        self.sql.push(c);
+    }
+    fn bind(&mut self, b: &Bind) -> Result<()> {
+        let (bind, _) = normalise(b, D::DIALECT)?;
+        self.sql.push_str(&super::ddl::literal(&bind, D::DIALECT)?);
+        Ok(())
+    }
+    fn bind_u64_deferred(&mut self, n: u64) -> Result<()> {
+        match i64::try_from(n) {
+            Ok(v) => self.bind(&Bind::I64(v)),
+            Err(_) => {
+                self.deferred.get_or_insert_with(|| out_of_range(n));
+                self.bind(&Bind::I64(0))
+            }
+        }
+    }
+}
+
 /// Collects binds only: the cache-hit path. Writes no text.
 pub(crate) struct BindsOnly(pub Vec<Bind>);
 

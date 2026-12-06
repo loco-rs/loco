@@ -23,7 +23,7 @@ help: the trait `loco_orm::scope::Within<S, loco_orm::scope::Both<I, J>>` is imp
 note: required by a bound in `Query::<M, S, L>::group_by`
  --> src/query.rs
   |
-  |     pub fn group_by<G, I>(self, keys: G) -> Grouped<S>
+  |     pub fn group_by<G, I>(self, keys: G) -> Grouped<S, M>
   |            -------- required by a bound in this associated function
   |     where
   |         G: Projection<S, I>,

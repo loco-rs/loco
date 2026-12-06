@@ -254,8 +254,8 @@ fn snapshots() {
         (
             "through join",
             Box::new(|d| Author::query().join(Author::comments).select(Author::name).to_sql(d)),
-            r#"SELECT "a1_authors"."name" FROM "a1_authors" INNER JOIN "a1_posts" ON "a1_posts"."author_id" = "a1_authors"."id" INNER JOIN "a1_comments" ON "a1_comments"."commentable_id" = "a1_posts"."id" AND "a1_comments"."commentable_type" = ?"#,
-            r#"SELECT "a1_authors"."name" FROM "a1_authors" INNER JOIN "a1_posts" ON "a1_posts"."author_id" = "a1_authors"."id" INNER JOIN "a1_comments" ON "a1_comments"."commentable_id" = "a1_posts"."id" AND "a1_comments"."commentable_type" = $1"#,
+            r#"SELECT "a1_authors"."name" FROM "a1_authors" INNER JOIN "a1_posts" ON "a1_posts"."author_id" = "a1_authors"."id" INNER JOIN "a1_comments" ON "a1_comments"."commentable_type" = ? AND "a1_comments"."commentable_id" = "a1_posts"."id""#,
+            r#"SELECT "a1_authors"."name" FROM "a1_authors" INNER JOIN "a1_posts" ON "a1_posts"."author_id" = "a1_authors"."id" INNER JOIN "a1_comments" ON "a1_comments"."commentable_type" = $1 AND "a1_comments"."commentable_id" = "a1_posts"."id""#,
         ),
         (
             "nested join",
@@ -266,8 +266,8 @@ fn snapshots() {
                     .select(Author::name)
                     .to_sql(d)
             }),
-            r#"SELECT "a1_authors"."name" FROM "a1_authors" INNER JOIN "a1_posts" ON "a1_posts"."author_id" = "a1_authors"."id" INNER JOIN "a1_comments" ON "a1_comments"."commentable_id" = "a1_posts"."id" AND "a1_comments"."commentable_type" = ?"#,
-            r#"SELECT "a1_authors"."name" FROM "a1_authors" INNER JOIN "a1_posts" ON "a1_posts"."author_id" = "a1_authors"."id" INNER JOIN "a1_comments" ON "a1_comments"."commentable_id" = "a1_posts"."id" AND "a1_comments"."commentable_type" = $1"#,
+            r#"SELECT "a1_authors"."name" FROM "a1_authors" INNER JOIN "a1_posts" ON "a1_posts"."author_id" = "a1_authors"."id" INNER JOIN "a1_comments" ON "a1_comments"."commentable_type" = ? AND "a1_comments"."commentable_id" = "a1_posts"."id""#,
+            r#"SELECT "a1_authors"."name" FROM "a1_authors" INNER JOIN "a1_posts" ON "a1_posts"."author_id" = "a1_authors"."id" INNER JOIN "a1_comments" ON "a1_comments"."commentable_type" = $1 AND "a1_comments"."commentable_id" = "a1_posts"."id""#,
         ),
         (
             "has_one through left join",
@@ -289,8 +289,8 @@ fn snapshots() {
         (
             "as join",
             Box::new(|d| Photo::query().join(Photo::comments).select(Photo::url).to_sql(d)),
-            r#"SELECT "a1_photos"."url" FROM "a1_photos" INNER JOIN "a1_comments" ON "a1_comments"."commentable_id" = "a1_photos"."id" AND "a1_comments"."commentable_type" = ?"#,
-            r#"SELECT "a1_photos"."url" FROM "a1_photos" INNER JOIN "a1_comments" ON "a1_comments"."commentable_id" = "a1_photos"."id" AND "a1_comments"."commentable_type" = $1"#,
+            r#"SELECT "a1_photos"."url" FROM "a1_photos" INNER JOIN "a1_comments" ON "a1_comments"."commentable_type" = ? AND "a1_comments"."commentable_id" = "a1_photos"."id""#,
+            r#"SELECT "a1_photos"."url" FROM "a1_photos" INNER JOIN "a1_comments" ON "a1_comments"."commentable_type" = $1 AND "a1_comments"."commentable_id" = "a1_photos"."id""#,
         ),
         (
             "through any",
