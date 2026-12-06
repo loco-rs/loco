@@ -42,6 +42,8 @@ You are the coordinator of the Loco ORM build. Run `/orm-resume` and follow this
     - T4: has_many :through, D179 §82, session_01GMTETfb3G38yPeonTde4u5
     - Q6: finder, D180 §83, session_01GMTEThRZo7dGbZd2mDH7MZ
     - R5: relations, D181 §84, session_01GMTETh6Fwecx9kYdesWX2q
+  - CANDIDATE UNIT (harness): the oracle cannot address assertions nested inside an assert_queries_count / assert_no_queries block. Q6 had to fold exists? booleans into the checked count, and the D178 `no-queries-type-guaranteed` gaps in E4, H4 and T4 exist only because of this. Making nested entries addressable (key like L123#inner0) would turn many of those gaps into value ports. Cut it as a harness unit after the current batch.
+  - D174 bug: eager_load on a self-join has no table alias (push_forward_joins alias: None). The fix needs filter, order and decode to follow the alias. Assign it to a follow-up eager unit.
   - Next free decision: D182; guide section: 85.
   - Next batches: associations_test 85, calculations 77, belongs_to 56, insert_all 41, autosave 39.
 - 16:45: Verify 39 is GREEN, recorded after the R3 and E4 merges. KPI 2: sqlite 2238/3935 (56.9%), pg 2284/3975 (57.5%). KPI 4: 0 of 3263. KPI 5: 143/143. The status page is republished (artifact version 1796575446-2100). The guide's querying.md sections are now sorted by number; that commit only moves lines.
