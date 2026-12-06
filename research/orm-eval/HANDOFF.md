@@ -31,6 +31,15 @@ You are the coordinator of the Loco ORM build. Run `/orm-resume` and follow this
 - Deferred buckets by size: autosave 202, collection-proxy 140, nested-attributes 116, schema-reflection 109, query-cache 95, STI 89.
 
 ## Next actions
+- 10:10: Merged ui_probe_lint (D167, V0), A5+I2 (745e607b) and SW4 (1afc84e5); all unit verifies green. KPI 2: sqlite 1957/3768 (51.9%), pg 2002/3808 (52.6%), up 122 and 122. KPI 4: 0 of 2899. KPI 5: 142/142. Dual-render fallbacks are now 0 in V3 and V4 (SW4 removed the last NotPorted path).
+  - Plain `cargo test` uses stable 1.97 and its trybuild snapshots mismatch; verify pins 1.98 via scripts/orm/cargo.sh. Use `scripts/orm/cargo.sh test` locally.
+  - H3 is running (session_01GMTETgRPbqq8L4ofNGoebL), rebasing on SW4. Ruling: Rails annotates every select (arel to_sql.rb:163), so the new writer keeps nested notes. The dual compare strips nested notes in one helper until S7. A pinned subquery test is required.
+  - Port backlog script: scripts/orm/port_backlog.py (D168; 1547 rows). Launched from 10e30b9:
+    - Q4 finder+calc (D169, §73): session_01GMTETgr5fnkH5vZGGHPBpx
+    - E3 eager/belongs_to/has_one (D170, §74): session_01GMTETk5SvEPyetTKrnQU77
+    - R2 relations/where/update_all (D171, §75): session_01GMTETgqxUdidFcbdeq9yLq
+    None of these units edits render/select.rs.
+  - Next: H3 review, merge and verify. Then numbered verify 37 (record it, KPI deltas, status page). Then S7 (strict fallback=1; drop the root `orm` feature's legacy-render; remove the nested-note normaliser), then S8. Next free decision: D172; guide section: 76.
 - 06:30: launched port units Q3 (D162: finder, relations, update_all, insert_all) and D2 (D163: dirty, persistence, transaction_callbacks). 1543 rows remain deferred; the biggest are autosave 95, associations 56, hmt 56, inheritance 55, has_many 55, migration 54 and reflection 50. Launch I2 (autosave + inheritance) after B7-P merges. Next free decision: D164; next guide section: 70.
 - 09:05: Merged SW5, SW3 and B7-V; all unit verifies green (sqlite 1835/3591, pg 1880/3631, KPI 4 0 of 2712, KPI 5 142/142). Status page republished. V3 now runs the guide doctests (feature guide). Merge fixes:
   - S5's insert subquery test now expects S3 to render it.
