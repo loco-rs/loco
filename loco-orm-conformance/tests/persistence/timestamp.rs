@@ -251,6 +251,7 @@ async fn timestamp__test_touching_a_record_with_a_belongs_to_that_uses_a_counter
     let owner = owner
         .change()
         .happy_at(Some(earlier()))
+        .updated_at(Some(earlier()))
         .update(&tx)
         .await
         .unwrap();
@@ -331,6 +332,7 @@ async fn timestamp__test_changing_parent_of_a_record_touches_both_new_and_old_po
         .await
         .unwrap();
     let time = earlier();
+    let car1 = car1.reload(&tx).await.unwrap();
     let car1 = car1.change().updated_at(time).update(&tx).await.unwrap();
     let car2 = car2.change().updated_at(time).update(&tx).await.unwrap();
     wheel
@@ -357,6 +359,7 @@ async fn timestamp__test_changing_parent_of_a_record_touches_both_new_and_old_po
         .await
         .unwrap();
     let time = earlier();
+    let car = car.reload(&tx).await.unwrap();
     let car = car.change().updated_at(time).update(&tx).await.unwrap();
     let toy = toy.change().updated_at(time).update(&tx).await.unwrap();
     wheel

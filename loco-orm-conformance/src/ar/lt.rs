@@ -51,14 +51,29 @@ crate::ser_model!(LtCountedPerson);
 pub struct LtDependentPerson {
     pub id: Id<LtDependentPerson>,
     pub first_name: String,
-    #[column(default)]
-    pub personal_legacy_things_count: i32,
+    pub primary_contact_id: Option<i64>,
+    pub gender: Option<String>,
+    pub number1_fan_id: Option<i64>,
     #[lock_version]
     pub lock_version: i32,
+    pub comments: Option<String>,
+    #[column(default)]
+    pub followers_count: Option<i32>,
+    #[column(default)]
+    pub friends_too_count: Option<i32>,
+    pub best_friend_id: Option<i64>,
+    pub best_friend_of_id: Option<i64>,
+    #[column(default)]
+    pub insures: i32,
+    pub born_at: Option<NaiveDateTime>,
+    #[column(default)]
+    pub cars_count: Option<i32>,
     #[timestamp(created)]
     pub created_at: NaiveDateTime,
     #[timestamp(updated)]
     pub updated_at: NaiveDateTime,
+    #[column(default)]
+    pub personal_legacy_things_count: i32,
 }
 crate::ser_model!(LtDependentPerson);
 

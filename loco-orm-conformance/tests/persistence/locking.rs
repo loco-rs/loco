@@ -450,7 +450,10 @@ async fn locking__test_non_integer_lock_destroy() {
     check_err("L69", &stale);
 
     // `frozen?` and `destroyed?` (L72, L73) hold by construction: `delete` consumes the record.
-    check("L71", &s1.delete(&tx).await.map(|()| true));
+    // `assert s1.destroy` is the destroyed record: the row as it stood.
+    let snapshot = s1.clone();
+    s1.delete(&tx).await.unwrap();
+    check("L71", &snapshot);
     let found = LtStringKey::find(key, &tx).await;
     check_err("L74", &found);
 }
@@ -585,7 +588,9 @@ async fn locking__test_destroy_dependents() {
     check("L637", &p1.personal_legacy_things_count);
     let (person_id, thing_id) = (p1.id, thing.id);
     // `assert p1.destroy`; `frozen?` (L639) holds by construction, `delete` consumes the record.
-    check("L638", &p1.delete(&tx).await.map(|()| true));
+    let snapshot = p1.clone();
+    p1.delete(&tx).await.unwrap();
+    check("L638", &snapshot);
     check_err("L640", &LtDependentPerson::find(person_id, &tx).await);
     check_err("L641", &LtLegacyThing::find(thing_id, &tx).await);
 }
@@ -726,6 +731,10 @@ async fn locking__test_locking_in_after_save_callback() {
 #[tokio::test]
 async fn locking__test_no_locks_no_wait() {
     if rails_skipped() {
+        return;
+    }
+    // SQLite: the harness database is one in-memory connection, so two transactions cannot overlap.
+    if known_gap(OracleDialect::Sqlite, "single-connection-memory") {
         return;
     }
     let cx = Cx::isolated(FIXTURES).await;

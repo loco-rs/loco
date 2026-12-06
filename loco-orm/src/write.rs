@@ -777,9 +777,24 @@ where
         base
     };
     let op = if delta < 0 { BinOp::Sub } else { BinOp::Add };
+    let mut sets = vec![(column, base.binary(op, Node::Bind(amount)))];
+    // Rails' counter updates move the parent's lock version too. Only a count up does here: a
+    // child deleted as a dependent of the parent counts down just before the parent's own
+    // `DELETE`, which a moved version would make stale (Rails skips the count for a parent
+    // being destroyed).
+    if let Some(lock) = P::LOCK_VERSION
+        && delta > 0
+        && lock != column
+    {
+        let wide = P::COLUMNS
+            .iter()
+            .any(|c| c.name == lock && c.logical == LogicalType::BigInt);
+        let current = if wide { Bind::I64(0) } else { Bind::I32(0) };
+        sets.push((lock, bumped::<P>(lock, &current)));
+    }
     let ast = UpdateAst {
         table: P::TABLE,
-        sets: vec![(column, base.binary(op, Node::Bind(amount)))],
+        sets,
         filter: Some(filter),
         returning: Vec::new(),
     };

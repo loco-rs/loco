@@ -85,6 +85,7 @@ async fn guide_lt_page(db: &Db) -> Result<()> {
         // `car.lock_version = 42; car.save`: the row holds 0, so the write is stale.
         let car = Car::new().name("honda").create(tx).await?;
         let stale = car
+            .clone()
             .change()
             .name("zyke")
             .expect_lock_version(42)
