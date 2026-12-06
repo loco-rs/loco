@@ -12,3 +12,23 @@ topic_row! {
     #[model(table = "topics", implicit_order = [title])]
     TopicByTitle, Option<String>
 }
+
+/// `Company` with `has_many :contracts`, whose `developer_id` is a plain integer column
+/// (a key is not summable: `Id<_>` has no `sum`).
+#[model(table = "companies")]
+#[has_many(contracts: ContractN, foreign_key = company_id)]
+pub struct CompanyN {
+    pub id: Id<CompanyN>,
+    pub name: Option<String>,
+}
+crate::ser_model!(CompanyN);
+
+/// `Contract` with a numeric `developer_id`.
+#[model(table = "contracts")]
+#[belongs_to(company: CompanyN)]
+pub struct ContractN {
+    pub id: Id<ContractN>,
+    pub company_id: Option<Id<CompanyN>>,
+    pub developer_id: Option<i64>,
+}
+crate::ser_model!(ContractN);

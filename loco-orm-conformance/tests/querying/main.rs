@@ -18,6 +18,7 @@ mod bind_parameter;
 /// `calculations_test.rb`: 236 manifest rows, 168 `port`.
 mod calculations;
 mod calculations_q4;
+mod calculations_q5;
 /// `column_alias_test.rb`: 1 manifest rows, 0 `port`.
 mod column_alias {}
 /// `excluding_test.rb`: 13 manifest rows, 12 `port`.
