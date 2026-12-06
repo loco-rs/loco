@@ -3,12 +3,10 @@
 //! `legacy::select`, and the fallbacks that stay for S4.
 
 use super::*;
-use crate::ast::{
-    BinOp, CteAst, JoinAst, LockAst, LockStrength, LockWait, OrderAst, SetOp,
-};
+use crate::ast::{BinOp, CteAst, JoinAst, LockAst, LockStrength, LockWait, OrderAst, SetOp};
 use crate::render::expr::tests::{node, nodes, Rng, COLUMNS, TABLES};
 use crate::render::legacy;
-use crate::types::{Bind, LogicalType};
+use crate::types::Bind;
 
 fn col(table: &'static str, column: &'static str) -> Node {
     Node::Column { table, column }
@@ -29,8 +27,31 @@ fn int(n: i64) -> Node {
 fn ours(ast: &SelectAst, dialect: Dialect) -> crate::error::Result<Statement> {
     select(ast, dialect).map_err(|w| match w {
         W::Fail(e) => e,
-        W::NotPorted(what) => Error::Configuration(format!("not ported: {what}")),
+        W::NotPorted(what) => panic!("not ported: {what}"),
     })
+}
+
+/// SQLite spelling of a PostgreSQL golden: `$n` placeholders become `?`.
+fn lite(pg: &str) -> String {
+    let mut out = String::new();
+    let mut chars = pg.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '$' && chars.peek().is_some_and(char::is_ascii_digit) {
+            while chars.peek().is_some_and(char::is_ascii_digit) {
+                chars.next();
+            }
+            out.push('?');
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// A golden on both dialects (written for PostgreSQL), each equal to legacy.
+fn golden(ast: &SelectAst, pg: &str) {
+    assert_eq!(both(ast, Dialect::Postgres), pg);
+    assert_eq!(both(ast, Dialect::Sqlite), lite(pg));
 }
 
 /// Both writers, asserted equal; returns the text.
@@ -65,9 +86,7 @@ fn where_chain_parentheses_are_pinned() {
         eq(col("posts", "c"), int(3)),
     ));
     let pg = r#"SELECT "posts"."id" FROM "posts" WHERE ("posts"."a" = $1 AND "posts"."b" = $2) OR "posts"."c" = $3"#;
-    let lite = pg.replace("$1", "?").replace("$2", "?").replace("$3", "?");
-    assert_eq!(both(&ast, Dialect::Postgres), pg);
-    assert_eq!(both(&ast, Dialect::Sqlite), lite);
+    golden(&ast, pg);
 
     // a AND (b AND c): a right operand of the same operator keeps its parentheses;
     // a left one of the same left-associative operator loses them.
@@ -81,27 +100,28 @@ fn where_chain_parentheses_are_pinned() {
         BinOp::And,
         bin(b.clone(), BinOp::And, c.clone()),
     ));
-    assert_eq!(
-        both(&ast, Dialect::Postgres),
-        r#"SELECT "posts"."id" FROM "posts" WHERE "posts"."a" = $1 AND ("posts"."b" = $2 AND "posts"."c" = $3)"#
+    golden(
+        &ast,
+        r#"SELECT "posts"."id" FROM "posts" WHERE "posts"."a" = $1 AND ("posts"."b" = $2 AND "posts"."c" = $3)"#,
     );
     ast.filter = Some(bin(bin(a, BinOp::And, b), BinOp::And, c));
-    assert_eq!(
-        both(&ast, Dialect::Sqlite),
-        r#"SELECT "posts"."id" FROM "posts" WHERE "posts"."a" = ? AND "posts"."b" = ? AND "posts"."c" = ?"#
+    golden(
+        &ast,
+        r#"SELECT "posts"."id" FROM "posts" WHERE "posts"."a" = $1 AND "posts"."b" = $2 AND "posts"."c" = $3"#,
     );
 
     // A bare constant, NOT and a template are always wrapped under an operator,
     // never at the top of the clause.
     ast.filter = Some(Node::Const(true));
-    assert_eq!(
-        both(&ast, Dialect::Postgres),
-        r#"SELECT "posts"."id" FROM "posts" WHERE TRUE"#
-    );
-    ast.filter = Some(bin(Node::Const(true), BinOp::And, Node::Not(Box::new(eq(col("posts", "a"), int(1))))));
-    assert_eq!(
-        both(&ast, Dialect::Sqlite),
-        r#"SELECT "posts"."id" FROM "posts" WHERE (TRUE) AND (NOT "posts"."a" = ?)"#
+    golden(&ast, r#"SELECT "posts"."id" FROM "posts" WHERE TRUE"#);
+    ast.filter = Some(bin(
+        Node::Const(true),
+        BinOp::And,
+        Node::Not(Box::new(eq(col("posts", "a"), int(1)))),
+    ));
+    golden(
+        &ast,
+        r#"SELECT "posts"."id" FROM "posts" WHERE (TRUE) AND (NOT "posts"."a" = $1)"#,
     );
 }
 
@@ -128,20 +148,20 @@ fn join_on_chain_parentheses_are_pinned() {
         alias: Some("u"),
         on: eq(col("u", "id"), col("posts", "user_id")),
     });
-    assert_eq!(
-        both(&ast, Dialect::Postgres),
-        r#"SELECT "posts"."id" FROM "posts" INNER JOIN "comments" ON "comments"."post_id" = "posts"."id" AND ("comments"."n" = $1 OR "comments"."n" = $2) LEFT JOIN "s"."users" AS "u" ON "u"."id" = "posts"."user_id""#
+    golden(
+        &ast,
+        r#"SELECT "posts"."id" FROM "posts" INNER JOIN "comments" ON "comments"."post_id" = "posts"."id" AND ("comments"."n" = $1 OR "comments"."n" = $2) LEFT JOIN "s"."users" AS "u" ON "u"."id" = "posts"."user_id""#,
     );
-    assert_eq!(
-        both(&ast, Dialect::Sqlite),
-        r#"SELECT "posts"."id" FROM "posts" INNER JOIN "comments" ON "comments"."post_id" = "posts"."id" AND ("comments"."n" = ? OR "comments"."n" = ?) LEFT JOIN "s"."users" AS "u" ON "u"."id" = "posts"."user_id""#
+    golden(
+        &ast,
+        r#"SELECT "posts"."id" FROM "posts" INNER JOIN "comments" ON "comments"."post_id" = "posts"."id" AND ("comments"."n" = $1 OR "comments"."n" = $2) LEFT JOIN "s"."users" AS "u" ON "u"."id" = "posts"."user_id""#,
     );
     // An ON that is a lone constant or template is written bare.
     ast.joins.truncate(1);
     ast.joins[0].on = Node::Const(true);
-    assert_eq!(
-        both(&ast, Dialect::Sqlite),
-        r#"SELECT "posts"."id" FROM "posts" INNER JOIN "comments" ON TRUE"#
+    golden(
+        &ast,
+        r#"SELECT "posts"."id" FROM "posts" INNER JOIN "comments" ON TRUE"#,
     );
 }
 
@@ -159,22 +179,37 @@ fn clauses_keys_aliases_limits() {
     ast.group_by = vec![col("posts", "id")];
     ast.having = Some(bin(Node::CountStar, BinOp::Gt, int(1)));
     ast.order = vec![
-        OrderAst { expr: col("posts", "id"), desc: false, nulls: None },
-        OrderAst { expr: Node::AliasRef("n"), desc: true, nulls: Some(Nulls::Last) },
-        OrderAst { expr: Node::Key(0), desc: false, nulls: Some(Nulls::First) },
+        OrderAst {
+            expr: col("posts", "id"),
+            desc: false,
+            nulls: None,
+        },
+        OrderAst {
+            expr: Node::AliasRef("n"),
+            desc: true,
+            nulls: Some(Nulls::Last),
+        },
+        OrderAst {
+            expr: Node::Key(0),
+            desc: false,
+            nulls: Some(Nulls::First),
+        },
     ];
     ast.limit = Some(5);
     ast.offset = Some(10);
-    assert_eq!(
-        both(&ast, Dialect::Postgres),
-        r#"SELECT DISTINCT "posts"."id" AS "__k0", COUNT(*) AS "n", * FROM "posts" GROUP BY "posts"."id" HAVING (COUNT(*)) > $1 ORDER BY "posts"."id" ASC, "n" DESC NULLS LAST, "__k0" ASC NULLS FIRST LIMIT $2 OFFSET $3"#
+    golden(
+        &ast,
+        r#"SELECT DISTINCT "posts"."id" AS "__k0", COUNT(*) AS "n", * FROM "posts" GROUP BY "posts"."id" HAVING (COUNT(*)) > $1 ORDER BY "posts"."id" ASC, "n" DESC NULLS LAST, "__k0" ASC NULLS FIRST LIMIT $2 OFFSET $3"#,
     );
     // Q3: SQLite OFFSET alone gets the largest LIMIT, as a bind.
     ast.limit = None;
     let st = ours(&ast, Dialect::Sqlite).unwrap();
     assert!(st.sql.ends_with(" LIMIT ? OFFSET ?"));
     assert_eq!(format!("{:?}", st.binds.last()), "Some(I64(10))");
-    assert_eq!(format!("{:?}", st.binds[st.binds.len() - 2]), format!("{:?}", Bind::I64(i64::MAX)));
+    assert_eq!(
+        format!("{:?}", st.binds[st.binds.len() - 2]),
+        format!("{:?}", Bind::I64(i64::MAX))
+    );
     let pg = ours(&ast, Dialect::Postgres).unwrap();
     assert!(pg.sql.ends_with(" OFFSET $2") && !pg.sql.contains("LIMIT"));
     assert_eq!(both(&ast, Dialect::Sqlite), st.sql);
@@ -186,18 +221,18 @@ fn from_derived_tableless_and_empty_columns() {
     inner.limit = Some(3);
     let mut ast = SelectAst::new("t", vec![col("t", "id")]);
     ast.from = Some(Box::new(inner));
-    assert_eq!(
-        both(&ast, Dialect::Postgres),
-        r#"SELECT "t"."id" FROM (SELECT "posts"."id" FROM "posts" LIMIT $1) AS "t""#
+    golden(
+        &ast,
+        r#"SELECT "t"."id" FROM (SELECT "posts"."id" FROM "posts" LIMIT $1) AS "t""#,
     );
     let mut ast = SelectAst::new("unused", vec![Node::Aliased(Box::new(int(1)), "one")]);
     ast.tableless = true;
-    assert_eq!(both(&ast, Dialect::Sqlite), r#"SELECT ? AS "one""#);
+    golden(&ast, r#"SELECT $1 AS "one""#);
     let ast = SelectAst::new("posts", vec![]);
-    assert_eq!(both(&ast, Dialect::Sqlite), r#"SELECT 1 FROM "posts""#);
+    golden(&ast, r#"SELECT 1 FROM "posts""#);
     let mut ast = SelectAst::new("posts", vec![]);
     ast.distinct = true;
-    assert_eq!(both(&ast, Dialect::Postgres), r#"SELECT DISTINCT 1 FROM "posts""#);
+    golden(&ast, r#"SELECT DISTINCT 1 FROM "posts""#);
 }
 
 #[test]
@@ -209,19 +244,25 @@ fn subquery_arms_render() {
     };
     let mut ast = posts();
     ast.filter = Some(bin(
-        Node::Exists { query: sub(1), negated: true },
+        Node::Exists {
+            query: sub(1),
+            negated: true,
+        },
         BinOp::And,
         bin(
-            Node::InQuery { expr: Box::new(col("posts", "id")), query: sub(2), negated: false },
+            Node::InQuery {
+                expr: Box::new(col("posts", "id")),
+                query: sub(2),
+                negated: false,
+            },
             BinOp::Or,
             eq(Node::Scalar(sub(3)), int(4)),
         ),
     ));
-    assert_eq!(
-        both(&ast, Dialect::Postgres),
-        r#"SELECT "posts"."id" FROM "posts" WHERE (NOT EXISTS(SELECT "posts"."id" FROM "posts" WHERE "posts"."n" = $1)) AND ("posts"."id" IN (SELECT "posts"."id" FROM "posts" WHERE "posts"."n" = $2) OR (SELECT "posts"."id" FROM "posts" WHERE "posts"."n" = $3) = $4)"#
+    golden(
+        &ast,
+        r#"SELECT "posts"."id" FROM "posts" WHERE (NOT EXISTS(SELECT "posts"."id" FROM "posts" WHERE "posts"."n" = $1)) AND ("posts"."id" IN (SELECT "posts"."id" FROM "posts" WHERE "posts"."n" = $2) OR (SELECT "posts"."id" FROM "posts" WHERE "posts"."n" = $3) = $4)"#,
     );
-    both(&ast, Dialect::Sqlite);
 }
 
 #[test]
@@ -229,14 +270,25 @@ fn compound_with_and_lock_still_fall_back() {
     let mut union = posts();
     union.set_ops.push((SetOp::Union, posts()));
     let mut with = posts();
-    with.ctes.push(CteAst { name: "c", columns: vec![], query: posts(), recursive: false });
+    with.ctes.push(CteAst {
+        name: "c",
+        columns: vec![],
+        query: posts(),
+        recursive: false,
+    });
     let mut lock = posts();
-    lock.lock = Some(LockAst { strength: LockStrength::Update, wait: LockWait::Wait });
+    lock.lock = Some(LockAst {
+        strength: LockStrength::Update,
+        wait: LockWait::Wait,
+    });
     let mut wrapped = SelectAst::new("posts", vec![col("posts", "id")]);
     wrapped.from = Some(Box::new(union.clone()));
     // Also nested: a subquery with a lock sends the whole statement back.
     let mut nested = posts();
-    nested.filter = Some(Node::Exists { query: Box::new(lock.clone()), negated: false });
+    nested.filter = Some(Node::Exists {
+        query: Box::new(lock.clone()),
+        negated: false,
+    });
     for ast in [union, with, lock, wrapped, nested] {
         for dialect in [Dialect::Sqlite, Dialect::Postgres] {
             assert!(matches!(select(&ast, dialect), Err(W::NotPorted(_))));
@@ -246,10 +298,16 @@ fn compound_with_and_lock_still_fall_back() {
     // invalid / pending are errors before anything else.
     let mut bad = posts();
     bad.invalid = Some("x".into());
-    assert!(matches!(select(&bad, Dialect::Sqlite), Err(W::Fail(Error::Configuration(_)))));
+    assert!(matches!(
+        select(&bad, Dialect::Sqlite),
+        Err(W::Fail(Error::Configuration(_)))
+    ));
     let mut pending = posts();
     pending.pending = Some("reverse");
-    assert!(matches!(select(&pending, Dialect::Postgres), Err(W::Fail(Error::Unsupported { .. }))));
+    assert!(matches!(
+        select(&pending, Dialect::Postgres),
+        Err(W::Fail(Error::Unsupported { .. }))
+    ));
 }
 
 // ---- seeded differential test ------------------------------------------------------
@@ -258,7 +316,10 @@ fn expr_node(rng: &mut Rng, depth: usize) -> Node {
     if depth > 0 && rng.chance(12) {
         let q = Box::new(random_select(rng, depth - 1));
         return match rng.below(4) {
-            0 => Node::Exists { query: q, negated: rng.chance(50) },
+            0 => Node::Exists {
+                query: q,
+                negated: rng.chance(50),
+            },
             1 => Node::Scalar(q),
             _ => Node::InQuery {
                 expr: Box::new(node(rng, 2)),
@@ -341,7 +402,7 @@ fn random_select(rng: &mut Rng, depth: usize) -> SelectAst {
 #[test]
 fn seeded_selects_match_legacy() {
     let mut rng = Rng(0xA5A5_1234_9E37_79B9);
-    let (mut rendered, mut errors, mut subqueries) = (0usize, 0usize, 0usize);
+    let (mut rendered, mut errors, mut subqueries, mut ranges) = (0usize, 0usize, 0usize, 0usize);
     for i in 0..6_000 {
         let ast = random_select(&mut rng, 2);
         for dialect in [Dialect::Sqlite, Dialect::Postgres] {
@@ -349,14 +410,22 @@ fn seeded_selects_match_legacy() {
             match (&a, &b) {
                 (Ok(a), Ok(b)) => {
                     assert_eq!(a.sql, b.sql, "select {i} {dialect:?}: {ast:?}");
-                    assert_eq!(format!("{:?}", a.binds), format!("{:?}", b.binds), "select {i}");
+                    assert_eq!(
+                        format!("{:?}", a.binds),
+                        format!("{:?}", b.binds),
+                        "select {i}"
+                    );
                     assert_eq!((&a.reports, a.skip_cache), (&b.reports, b.skip_cache));
                     rendered += 1;
-                    subqueries += usize::from(a.sql.matches("(SELECT").count() > 0);
+                    // `(SELECT` also opens a derived table (`FROM (SELECT`).
+                    subqueries += usize::from(
+                        a.sql.matches("(SELECT").count() > a.sql.matches("FROM (SELECT").count(),
+                    );
                 }
                 (Err(a), Err(b)) => {
                     assert_eq!(a.label(), b.label(), "select {i} {dialect:?}: {ast:?}");
                     errors += 1;
+                    ranges += usize::from(a.label() == "value_out_of_range");
                 }
                 _ => panic!("select {i} {dialect:?}: {a:?} vs {b:?}\n{ast:?}"),
             }
@@ -364,6 +433,6 @@ fn seeded_selects_match_legacy() {
     }
     assert!(rendered > 2_000, "only {rendered} rendered");
     assert!(errors > 500, "only {errors} errored");
-    assert!(subqueries > 300, "only {subqueries} with subqueries");
-    let _ = LogicalType::Text;
+    assert!(ranges > 40, "only {ranges} out-of-range limits");
+    assert!(subqueries > 150, "only {subqueries} with subqueries");
 }

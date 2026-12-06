@@ -11,10 +11,9 @@
 //!   parentheses only with two or more chained conditions, which the AST never builds,
 //!   so the expression is written bare and only its own operands get `binary_expr`'s
 //!   parentheses.
-#![allow(dead_code)] // routed from mod.rs
 
 use super::dialect::{Postgres, SqlDialect, Sqlite};
-use super::expr::{expr, list_w, table_ref, W, R};
+use super::expr::{expr, list_w, table_ref, R, W};
 use super::sql::{Sink, SinkExt, SqlBuf};
 use crate::ast::{Node, Nulls, SelectAst, Statement};
 use crate::error::{Dialect, Error};
