@@ -99,7 +99,7 @@ fn groups_by(sql: &Sql, column: &str) -> Option<String> {
     let found = sql
         .statements
         .iter()
-        .any(|s| s.to_lowercase().replace(['`'], "\"").contains(&want));
+        .any(|s| s.to_lowercase().contains(&want));
     (!found).then(|| format!("no statement groups by {column}"))
 }
 
