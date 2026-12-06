@@ -1,0 +1,248 @@
+//! `update_counters` and `reset_counters` (Rails `CounterCache`, D165): one builder over the
+//! keys of the rows, `Topic::counters([id]).add(Topic::replies_count, 2).update(&db)`.
+//!
+//! A delta is `col = COALESCE(col, 0) + n` (never a read-modify-write), the lock version of a
+//! `#[lock_version]` model moves with it, and `updated_at` does not move unless `touch` says so.
+
+use std::future::Future;
+
+use super::{bumped, stamp_bind, StampColumns, Writable};
+use crate::ast::{BinOp, Func, Node, UpdateAst};
+use crate::error::{Error, Result};
+use crate::exec::{Executor, Suits};
+use crate::load::{Counted, Relation};
+use crate::model::{key_filter, Column, Keyed, Model};
+use crate::types::{Bind, LogicalType, SqlType, Timestamp};
+
+/// The counters to reset from a count of related rows: `()` (none), a has-many relation that
+/// names its column with `counter_cache = col`, or a tuple of them.
+pub trait CounterReset<M: Keyed>: Send {
+    /// Whether anything is to be reset (an owner is read only then).
+    #[doc(hidden)]
+    const ACTIVE: bool;
+    /// `(column, count)` for one owner.
+    #[doc(hidden)]
+    fn counts<E: Executor>(
+        &self,
+        key: &M::Key,
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<(&'static str, i64)>>> + Send;
+}
+
+impl<M: Keyed> CounterReset<M> for () {
+    const ACTIVE: bool = false;
+    async fn counts<E: Executor>(&self, _key: &M::Key, _db: &E) -> Result<Vec<(&'static str, i64)>> {
+        Ok(Vec::new())
+    }
+}
+
+impl<M: Keyed, R> CounterReset<M> for R
+where
+    R: Counted + Relation<Source = M, Key = M::Key>,
+{
+    const ACTIVE: bool = true;
+    async fn counts<E: Executor>(&self, key: &M::Key, db: &E) -> Result<Vec<(&'static str, i64)>> {
+        let column = R::counter();
+        let n = crate::query::related_query::<R>(key).count(db).await?;
+        Ok(vec![(column, n)])
+    }
+}
+
+macro_rules! reset_tuple {
+    ($($r:ident $i:tt),+) => {
+        impl<M: Keyed, $($r: Counted + Relation<Source = M, Key = M::Key>),+> CounterReset<M> for ($($r,)+) {
+            const ACTIVE: bool = true;
+            async fn counts<E: Executor>(
+                &self,
+                key: &M::Key,
+                db: &E,
+            ) -> Result<Vec<(&'static str, i64)>> {
+                let mut out = Vec::new();
+                $( out.extend(CounterReset::<M>::counts(&self.$i, key, db).await?); )+
+                Ok(out)
+            }
+        }
+    };
+}
+reset_tuple!(A 0, B 1);
+reset_tuple!(A 0, B 1, C 2);
+
+/// A counter update of the rows with some keys; see the module.
+#[must_use]
+pub struct Counters<M: Keyed, Rs = ()> {
+    keys: Vec<M::Key>,
+    deltas: Vec<(&'static str, i64)>,
+    touch: Option<Vec<&'static str>>,
+    time: Option<Timestamp>,
+    resets: Rs,
+}
+
+/// `update_counters`, `increment_counter`, `decrement_counter` and `reset_counters`, which
+/// Rails defines on the class and takes the keys of the rows (`Topic.update_counters(id, ..)`).
+pub trait CounterCache: Keyed + Writable {
+    /// Counter updates of the rows with these keys (a missing row is not an error, as in
+    /// Rails). `Topic::counters([topic.id]).add(Topic::replies_count, 2).update(&db)`.
+    fn counters<K: Into<Self::Key>>(keys: impl IntoIterator<Item = K>) -> Counters<Self> {
+        Counters {
+            keys: keys.into_iter().map(Into::into).collect(),
+            deltas: Vec::new(),
+            touch: None,
+            time: None,
+            resets: (),
+        }
+    }
+}
+
+impl<M: Keyed + Writable> CounterCache for M {}
+
+impl<M: Keyed + Writable, Rs: CounterReset<M>> Counters<M, Rs> {
+    /// Add `by` (negative to take away) to a counter column: `Topic::replies_count, -3`.
+    pub fn add<C: Column<Model = M>>(mut self, _column: C, by: i64) -> Self {
+        self.deltas.push((C::NAME, by));
+        self
+    }
+
+    /// Set the counters of has-many relations to their rows' count (`reset_counters`).
+    pub fn reset<R: CounterReset<M>>(self, relations: R) -> Counters<M, R> {
+        Counters {
+            keys: self.keys,
+            deltas: self.deltas,
+            touch: self.touch,
+            time: self.time,
+            resets: relations,
+        }
+    }
+
+    /// Also set `updated_at` (`touch: true`).
+    pub fn touch(mut self) -> Self {
+        self.touch.get_or_insert_with(Vec::new);
+        self
+    }
+
+    /// Also set `updated_at` and these timestamp columns (`touch: :written_on`).
+    pub fn touch_columns<C: StampColumns<M>>(mut self, columns: C) -> Self {
+        self.touch
+            .get_or_insert_with(Vec::new)
+            .extend(columns.__names());
+        self
+    }
+
+    /// Touch with this time instead of the clock (`touch: { time: .. }`).
+    pub fn touch_at(mut self, time: Timestamp) -> Self {
+        self.touch.get_or_insert_with(Vec::new);
+        self.time = Some(time);
+        self
+    }
+
+    /// Send the update; returns the rows written.
+    pub async fn update<E>(self, db: &E) -> Result<u64>
+    where
+        E: Executor + Suits<M::Write>,
+    {
+        let Self {
+            keys,
+            deltas,
+            touch,
+            time,
+            resets,
+        } = self;
+        if keys.is_empty() {
+            return Ok(0);
+        }
+        let now = time.unwrap_or_else(|| db.now());
+        if !Rs::ACTIVE {
+            let filter = if let [key] = keys.as_slice() {
+                key_filter::<M>(key)
+            } else {
+                Node::In {
+                    expr: Box::new(Node::column(M::TABLE, M::KEY_COLUMN)),
+                    list: keys.iter().map(|k| Node::Bind(k.to_bind())).collect(),
+                    negated: false,
+                }
+            };
+            return write::<M, E>(&deltas, &[], touch.as_deref(), now, Some(filter), db).await;
+        }
+        let mut written = 0;
+        for key in &keys {
+            let counts = resets.counts(key, db).await?;
+            written += write::<M, E>(
+                &deltas,
+                &counts,
+                touch.as_deref(),
+                now,
+                Some(key_filter::<M>(key)),
+                db,
+            )
+            .await?;
+        }
+        Ok(written)
+    }
+}
+
+async fn write<M: Writable, E>(
+    deltas: &[(&'static str, i64)],
+    resets: &[(&'static str, i64)],
+    touch: Option<&[&'static str]>,
+    now: Timestamp,
+    filter: Option<Node>,
+    db: &E,
+) -> Result<u64>
+where
+    E: Executor + Suits<M::Write>,
+{
+    let mut sets: Vec<(&'static str, Node)> = Vec::new();
+    for (column, by) in deltas {
+        let wide = wide::<M>(column);
+        let amount = fit(wide, by.checked_abs(), *by)?;
+        let zero = if wide { Bind::I64(0) } else { Bind::I32(0) };
+        let base = Node::Func(
+            Func::Coalesce,
+            vec![Node::column(M::TABLE, column), Node::Bind(zero)],
+        );
+        let op = if *by < 0 { BinOp::Sub } else { BinOp::Add };
+        sets.push((column, base.binary(op, Node::Bind(amount))));
+    }
+    for (column, count) in resets {
+        let bind = fit(wide::<M>(column), Some(*count), *count)?;
+        sets.push((column, Node::Bind(bind)));
+    }
+    if sets.is_empty() {
+        return Ok(0);
+    }
+    if let Some(lock) = M::LOCK_VERSION {
+        sets.push((lock, bumped::<M>(lock, &Bind::Null(LogicalType::Integer))));
+    }
+    if let Some(named) = touch {
+        for column in M::UPDATED_AT.iter().copied().chain(named.iter().copied()) {
+            if !sets.iter().any(|(name, _)| *name == column) {
+                sets.push((column, Node::Bind(stamp_bind::<M>(column, now))));
+            }
+        }
+    }
+    let ast = UpdateAst {
+        table: M::TABLE,
+        sets,
+        filter,
+        returning: Vec::new(),
+    };
+    db.__execute(crate::render::update(&ast, db.dialect())?).await
+}
+
+fn wide<M: Model>(column: &str) -> bool {
+    M::COLUMNS
+        .iter()
+        .find(|c| c.name == column)
+        .is_some_and(|c| c.logical == LogicalType::BigInt)
+}
+
+/// `n` as the bind of a counter column (`wide`: 64 bits, else 32), or an error: a delta that
+/// does not fit the column is never clamped.
+fn fit(wide: bool, n: Option<i64>, shown: i64) -> Result<Bind> {
+    let too_big = || Error::Configuration(format!("counter value {shown} does not fit the column"));
+    let n = n.ok_or_else(too_big)?;
+    if wide {
+        Ok(Bind::I64(n))
+    } else {
+        i32::try_from(n).map(Bind::I32).map_err(|_| too_big())
+    }
+}

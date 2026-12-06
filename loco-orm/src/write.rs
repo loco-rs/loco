@@ -2,6 +2,8 @@
 //! model's metadata; values are always binds.
 
 mod assoc;
+mod counters;
+pub use counters::{CounterCache, CounterReset, Counters};
 mod graph;
 mod nested;
 pub use nested::{nested_flag, nested_key, nested_nullable, IntoEntries, Nested, NestedMany, NestedModel, NestedParams, NestedRel};

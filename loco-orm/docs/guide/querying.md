@@ -3219,3 +3219,39 @@ Rails' other rules this unit made typed:
 - **`full_messages` humanizes a nested key**: `ship.name` reads `Ship name can't be blank`.
 - **Several levels** are one graph per level: `Graph::of(&pirate).has_one(Pirate::ship,
   Graph::of(&ship).has_many(Ship::parts, Graph::of(&part).nested(ShipPart::trinkets, params)))`.
+
+## 71. Counter updates: `update_counters`, `increment_counter`, `reset_counters`
+
+Rails' class-level counter methods are one builder on the keys of the rows, `Model::counters(keys)`
+(D165). A delta is `col = COALESCE(col, 0) + n`, never a read-modify-write, and a
+`#[lock_version]` moves with it. `updated_at` does not move unless `touch` says so.
+
+```rust,ignore
+// Topic.update_counters(id, replies_count: 2)       Topic.increment_counter(:replies_count, id)
+Topic::counters([topic.id]).add(Topic::replies_count, 2).update(db).await?;
+// Topic.decrement_counter(:replies_count, id, by: 2, touch: true)
+Topic::counters([topic.id]).add(Topic::replies_count, -2).touch().update(db).await?;
+// touch: :written_on  (updated_at too)       touch: { time: t }
+Topic::counters([topic.id]).add(Topic::replies_count, 1).touch_columns(Topic::written_on).update(db).await?;
+Topic::counters([topic.id]).add(Topic::replies_count, 1).touch_at(t).update(db).await?;
+```
+
+Several keys are one `IN`; a key with no row is not an error.
+
+**`reset_counters` takes the relation.** A `has_many` names its owner's count column with
+`counter_cache = col` (Rails reads it from the child's `belongs_to`, so the column is named on both
+sides here); `reset` counts the related rows through the relation (a `through` relation too) and
+writes the count. One relation or a tuple of them.
+
+```rust,ignore
+#[model(table = "topics")]
+#[has_many(replies: Reply, foreign_key = parent_id, counter_cache = replies_count)]
+pub struct Topic { /* .. */ }
+
+// Topic.reset_counters(id, :replies, :unique_replies, touch: true)
+Topic::counters([id]).reset((Topic::replies, Topic::unique_replies)).touch().update(db).await?;
+```
+
+`reset_counters(id, :undefined_count)` is a compile error (the relation is not an item of the
+model); a string name or a string id is not a form here. `increment_counter`/`decrement_counter`
+are `add(col, n)` with the sign of `n`. Composite-key counters wait for composite keys.

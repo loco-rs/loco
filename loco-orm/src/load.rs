@@ -1034,6 +1034,14 @@ where
 {
 }
 
+/// A `has_many` declared with `counter_cache = col`: the owner's count column (D165). Only
+/// such a relation can be `reset` by `Model::counters`, so a missing option is a compile error.
+pub trait Counted: Relation {
+    /// The count column on the owner.
+    #[doc(hidden)]
+    fn counter() -> &'static str;
+}
+
 /// The column a `counter_cache` names, checked to be a column of `T`.
 #[doc(hidden)]
 pub fn counter_column<T: Model, C: crate::model::Column<Model = T>>(_column: C) -> &'static str {

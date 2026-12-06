@@ -1,0 +1,25 @@
+error[E0277]: the trait bound `WhichAccount: loco_orm::expr::Assign<company::type_, loco_orm::expr::Plain>` is not satisfied
+  --> tests/ui/persistence_inheritance__test_new_with_unrelated_type.rs:28:26
+   |
+28 |     Company::new().type_(WhichAccount::Account).create(db).await
+   |                    ----- ^^^^^^^^^^^^^^^^^^^^^ unsatisfied trait bound
+   |                    |
+   |                    required by a bound introduced by this call
+   |
+help: the trait `Value<company::type_, WhichCompany>` is not implemented for `WhichAccount`
+      but trait `Value<company::type_, WhichAccount>` is implemented for it
+  --> tests/ui/persistence_inheritance__test_new_with_unrelated_type.rs:13:1
+   |
+13 | #[db_enum]
+   | ^^^^^^^^^^
+   = help: for that trait implementation, expected `WhichAccount`, found `WhichCompany`
+   = note: required for `WhichAccount` to implement `loco_orm::expr::Assign<company::type_, loco_orm::expr::Plain>`
+note: required by a bound in `NewCompany::<State>::type_`
+  --> tests/ui/persistence_inheritance__test_new_with_unrelated_type.rs:19:1
+   |
+19 | #[model(table = "companies", sti(column = type_))]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `NewCompany::<State>::type_`
+...
+23 |     pub type_: Option<WhichCompany>,
+   |         ----- required by a bound in this associated function
+   = note: this error originates in the attribute macro `db_enum` which comes from the expansion of the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

@@ -126,6 +126,8 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D163 | Unit D2: the deferred rows of `dirty_test` (30), `persistence_test` (28) and `transaction_callbacks_test` (23) are ported, built, gapped or `na`. Built: `Changes::will_change` / `clear_change`, `#[column(readonly)]`, `Keyed::primary_key()` / `query_constraints_list()`. Full text: `decisions/D163.md`. | `attribute_will_change!`, `clear_attribute_change` and `attr_readonly` are small typed additions; the rest is explicit queries (`scoping`), rollback hooks that already exist, or a recorded gap. |
 | D164 | Unit A5: the deferred rows of `autosave_association_test` (95) and `nested_attributes_test` (31): 69 ported, 42 recorded gaps, 14 `na`. Built: `Graph::habtm` (save and link through a habtm, `Destroy` unlinks), a new owner saves the stored records attached to it, an invalid new `belongs_to` parent or `validate = false` child is left unsaved, `full_messages` humanizes `ship.name`. Full text: `decisions/D164.md`. | Rails' autosave on a habtm and on a new owner are small typed additions to the existing `Graph`; the rest is explicit queries or a recorded gap. |
 | D161 | Unit B7-V: the prelude is what an app names (28 names plus unnamed trait carriers; SQL functions in `loco_orm::sql`; the rest at the crate root), SPEC §11 with a Status column checked by `scripts/orm/verb_table.py` (this row is its decision), the guide pages compile as doctests against `guide::bookstore`, seam `db::seed` / `db::status_table`, examples seeded from yaml. | One import line per file instead of 99 names; the table and the code cannot drift; the guide cannot lie. Full text: `research/orm-eval/state/decisions/D161.md`. |
+| D165 | Unit I2: `Model::counters(keys)` is `update_counters` / `increment_counter` / `reset_counters` (`add`, `reset`, `touch`), `has_many(.., counter_cache = col)`; the deferred rows of `inheritance_test` (55) and `counter_cache_test` (35) are ported, gapped, compile-fail or `na`; `check_instants` for `assert_touching` | see ## D165 |
+| D167 | `scripts/orm/ui_probe_lint.py` runs in V0: each trybuild compile-fail probe must fail for its own reason (the error its `.stderr` pins), not an unrelated one; an exception is marked with a trailing `// probe-expects: EXXXX`. Keeps KPI 5 honest. | coordinator |
 
 ## D61 — Absent is a gap, not an exclusion (supersedes D60; reopens D47 and SPEC §11/§12 exclusions)
 
@@ -1143,3 +1145,7 @@ Full text: `research/orm-eval/state/decisions/D163.md`.
 See `decisions/D164.md`. Rulings: `Graph::habtm` is its own method; a new owner saves attached stored records; invalid new `belongs_to` parent / `validate = false` child is left unsaved; three nested levels are one graph per level.
 ## D161
 Full text: `research/orm-eval/state/decisions/D161.md`.
+
+## D165 — Unit I2: counter updates, inheritance rows
+
+Full text: `research/orm-eval/state/decisions/D165.md`.

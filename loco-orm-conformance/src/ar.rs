@@ -376,6 +376,8 @@ pub mod assoc {
     pub mod h1;
     /// Unit I1: the `inverse_of` models (`src/ar/assoc/i1.rs`).
     pub mod i1;
+    /// Unit I2: the counter-cache models (`src/ar/assoc/i2.rs`).
+    pub mod i2;
     pub mod w1;
     pub mod w2;
     /// Unit C1: the collection-proxy models (`src/ar/assoc/c1.rs`).
