@@ -31,7 +31,10 @@ async fn finder__test_exists_with_aggregate_having_three_mappings() {
     let cx = Cx::new(CUSTOMERS).await;
     let tx = cx.tx().await;
     let existing = address_of(&tx, DAVID).await;
-    let found = Customer::query().where_composed(&existing).exists(&tx).await;
+    let found = Customer::query()
+        .where_composed(&existing)
+        .exists(&tx)
+        .await;
     check("L438", &found);
 }
 
@@ -48,9 +51,18 @@ async fn finder__test_exists_with_aggregate_having_three_mappings_with_one_diffe
     let country = differ(|b| b.country.push('1'));
     let city = differ(|b| b.city.push('1'));
     let street = differ(|b| b.street.push('1'));
-    check("L443", &Customer::query().where_composed(&country).exists(&tx).await);
-    check("L444", &Customer::query().where_composed(&city).exists(&tx).await);
-    check("L445", &Customer::query().where_composed(&street).exists(&tx).await);
+    check(
+        "L443",
+        &Customer::query().where_composed(&country).exists(&tx).await,
+    );
+    check(
+        "L444",
+        &Customer::query().where_composed(&city).exists(&tx).await,
+    );
+    check(
+        "L445",
+        &Customer::query().where_composed(&street).exists(&tx).await,
+    );
 }
 
 #[tokio::test]
@@ -80,7 +92,10 @@ async fn finder__test_hash_condition_find_with_aggregate_having_one_mapping() {
     let tx = cx.tx().await;
     let balance = Money::compose(&customer(&tx, DAVID).await);
     check("L1513", &balance);
-    let found = Customer::query().where_composed(&balance.unwrap()).first(&tx).await;
+    let found = Customer::query()
+        .where_composed(&balance.unwrap())
+        .first(&tx)
+        .await;
     check("L1515", &found);
 }
 
@@ -111,7 +126,10 @@ async fn finder__test_hash_condition_find_with_aggregate_having_one_mapping_arra
     let zaphod = Money::compose(&customer(&tx, ZAPHOD).await).unwrap();
     check("L1531", &david);
     check("L1532", &zaphod);
-    let mut found = Customer::query().where_composed_in([&david, &zaphod]).all(&tx).await;
+    let mut found = Customer::query()
+        .where_composed_in([&david, &zaphod])
+        .all(&tx)
+        .await;
     if let Ok(rows) = found.as_mut() {
         rows.sort_by_key(|c| c.id);
     }
@@ -121,29 +139,36 @@ async fn finder__test_hash_condition_find_with_aggregate_having_one_mapping_arra
 }
 
 #[tokio::test]
-async fn finder__test_hash_condition_find_with_aggregate_attribute_having_same_name_as_field_and_key_value_being_aggregate()
-{
+async fn finder__test_hash_condition_find_with_aggregate_attribute_having_same_name_as_field_and_key_value_being_aggregate(
+) {
     let cx = Cx::new(CUSTOMERS).await;
     let tx = cx.tx().await;
     let gps = GpsLocation::compose(&customer(&tx, DAVID).await);
     check("L1540", &gps);
-    let found = Customer::query().where_composed(&gps.unwrap()).first(&tx).await;
+    let found = Customer::query()
+        .where_composed(&gps.unwrap())
+        .first(&tx)
+        .await;
     check("L1542", &found);
 }
 
 #[tokio::test]
-async fn finder__test_hash_condition_find_with_aggregate_having_one_mapping_and_key_value_being_attribute_value() {
+async fn finder__test_hash_condition_find_with_aggregate_having_one_mapping_and_key_value_being_attribute_value(
+) {
     let cx = Cx::new(CUSTOMERS).await;
     let tx = cx.tx().await;
     let balance = Money::compose(&customer(&tx, DAVID).await).unwrap();
     check("L1547", &balance);
-    let found = Customer::query().filter(Customer::balance.eq(balance.amount)).first(&tx).await;
+    let found = Customer::query()
+        .filter(Customer::balance.eq(balance.amount))
+        .first(&tx)
+        .await;
     check("L1549", &found);
 }
 
 #[tokio::test]
-async fn finder__test_hash_condition_find_with_aggregate_attribute_having_same_name_as_field_and_key_value_being_attribute_value()
- {
+async fn finder__test_hash_condition_find_with_aggregate_attribute_having_same_name_as_field_and_key_value_being_attribute_value(
+) {
     let cx = Cx::new(CUSTOMERS).await;
     let tx = cx.tx().await;
     let gps = GpsLocation::compose(&customer(&tx, DAVID).await).unwrap();
@@ -161,13 +186,23 @@ async fn finder__test_hash_condition_find_with_aggregate_having_three_mappings()
     let tx = cx.tx().await;
     let address = address_of(&tx, DAVID).await;
     check("L1561", &address);
-    let customers = || Customer::query().where_composed(&address).order_by(Customer::id);
-    check("L1563", &customers().all(&tx).await.map(|r| Relation("Customer", r)));
+    let customers = || {
+        Customer::query()
+            .where_composed(&address)
+            .order_by(Customer::id)
+    };
+    check(
+        "L1563",
+        &customers().all(&tx).await.map(|r| Relation("Customer", r)),
+    );
     // `unscope(where: [:address_city, :address_country])` keeps the street condition.
     let street = Customer::query()
         .filter(Customer::address_street.eq(address.street.clone()))
         .order_by(Customer::id);
-    check("L1564", &street.all(&tx).await.map(|r| Relation("Customer", r)));
+    check(
+        "L1564",
+        &street.all(&tx).await.map(|r| Relation("Customer", r)),
+    );
 }
 
 #[tokio::test]
@@ -227,7 +262,10 @@ async fn finder__test_hash_condition_find_nil_with_aggregate_having_multiple_map
 async fn finder__test_hash_condition_find_empty_array_with_aggregate_having_multiple_mappings() {
     let cx = Cx::new(CUSTOMERS).await;
     let tx = cx.tx().await;
-    let none = Customer::query().where_composed_in(Vec::<&Address>::new()).first(&tx).await;
+    let none = Customer::query()
+        .where_composed_in(Vec::<&Address>::new())
+        .first(&tx)
+        .await;
     check("L1589", &none);
 }
 
@@ -248,7 +286,10 @@ async fn finder__test_first_with_at_least_implict_order_column() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (r, sql) = capture(OrderedEdge::query().first(&tx)).await;
-    let failed = r.err().map(|e| e.to_string()).or_else(|| ordered(&sql, "ORDER BY edges.source_id ASC LIMIT"));
+    let failed = r
+        .err()
+        .map(|e| e.to_string())
+        .or_else(|| ordered(&sql, "ORDER BY edges.source_id ASC LIMIT"));
     check("L1144", &failed);
 }
 
@@ -257,7 +298,10 @@ async fn finder__test_last_with_at_least_implict_order_column() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (r, sql) = capture(OrderedEdge::query().last(&tx)).await;
-    let failed = r.err().map(|e| e.to_string()).or_else(|| ordered(&sql, "ORDER BY edges.source_id DESC LIMIT"));
+    let failed = r
+        .err()
+        .map(|e| e.to_string())
+        .or_else(|| ordered(&sql, "ORDER BY edges.source_id DESC LIMIT"));
     check("L1199", &failed);
 }
 
@@ -267,7 +311,10 @@ async fn finder__test_last_with_at_least_query_constraints() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (r, sql) = capture(OrderedEdge::query().last(&tx)).await;
-    let failed = r.err().map(|e| e.to_string()).or_else(|| ordered(&sql, "ORDER BY edges.source_id DESC LIMIT"));
+    let failed = r
+        .err()
+        .map(|e| e.to_string())
+        .or_else(|| ordered(&sql, "ORDER BY edges.source_id DESC LIMIT"));
     check("L1208", &failed);
 }
 
@@ -282,7 +329,10 @@ async fn finder__test_implicit_order_column_is_configurable_with_a_single_value(
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
     let (_, sql) = capture(TopicByTitle::query().last(&tx)).await;
-    check("L1272", &ordered(&sql, "ORDER BY topics.title DESC, topics.id DESC LIMIT"));
+    check(
+        "L1272",
+        &ordered(&sql, "ORDER BY topics.title DESC, topics.id DESC LIMIT"),
+    );
 }
 
 #[tokio::test]
@@ -292,17 +342,23 @@ async fn finder__test_implicit_order_column_is_configurable_with_multiple_values
     let (_, sql) = capture(TopicByTitleAuthor::query().last(&tx)).await;
     check(
         "L1283",
-        &ordered(&sql, "ORDER BY topics.title DESC, topics.author_name DESC, topics.id DESC LIMIT"),
+        &ordered(
+            &sql,
+            "ORDER BY topics.title DESC, topics.author_name DESC, topics.id DESC LIMIT",
+        ),
     );
 }
 
 #[tokio::test]
-async fn finder__test_ordering_does_not_append_primary_keys_or_query_constraints_if_passed_an_implicit_order_column_array_ending_in_nil()
- {
+async fn finder__test_ordering_does_not_append_primary_keys_or_query_constraints_if_passed_an_implicit_order_column_array_ending_in_nil(
+) {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
     let (_, sql) = capture(TopicByAuthorOnly::query().last(&tx)).await;
-    check("L1294", &ordered(&sql, "ORDER BY topics.author_name DESC LIMIT"));
+    check(
+        "L1294",
+        &ordered(&sql, "ORDER BY topics.author_name DESC LIMIT"),
+    );
 }
 
 #[tokio::test]
@@ -318,7 +374,10 @@ async fn finder__test_implicit_order_for_model_without_primary_key() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (_, sql) = capture(NonPrimaryKeyOrdered::query().last(&tx)).await;
-    check("L1316", &ordered(&sql, "ORDER BY non_primary_keys.created_at DESC LIMIT"));
+    check(
+        "L1316",
+        &ordered(&sql, "ORDER BY non_primary_keys.created_at DESC LIMIT"),
+    );
 }
 
 #[tokio::test]
@@ -326,7 +385,13 @@ async fn finder__test_implicit_order_column_reorders_query_constraints() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (r, sql) = capture(ClothingByColor::query().first(&tx)).await;
-    check("L1328", &ordered(&sql, "ORDER BY clothing_items.color ASC, clothing_items.clothing_type ASC LIMIT"));
+    check(
+        "L1328",
+        &ordered(
+            &sql,
+            "ORDER BY clothing_items.color ASC, clothing_items.clothing_type ASC LIMIT",
+        ),
+    );
     let _ = r;
 }
 
@@ -350,7 +415,13 @@ async fn finder__test_last_for_a_model_with_composite_query_constraints() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (_, sql) = capture(ClothingItem::query().last(&tx)).await;
-    check("L2050", &ordered(&sql, "ORDER BY clothing_items.clothing_type DESC, clothing_items.color DESC LIMIT"));
+    check(
+        "L2050",
+        &ordered(
+            &sql,
+            "ORDER BY clothing_items.clothing_type DESC, clothing_items.color DESC LIMIT",
+        ),
+    );
 }
 
 #[tokio::test]
@@ -358,7 +429,13 @@ async fn finder__test_first_for_a_model_with_composite_query_constraints() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (_, sql) = capture(ClothingItem::query().first(&tx)).await;
-    check("L2059", &ordered(&sql, "ORDER BY clothing_items.clothing_type ASC, clothing_items.color ASC LIMIT"));
+    check(
+        "L2059",
+        &ordered(
+            &sql,
+            "ORDER BY clothing_items.clothing_type ASC, clothing_items.color ASC LIMIT",
+        ),
+    );
 }
 
 #[tokio::test]

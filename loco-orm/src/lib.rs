@@ -23,7 +23,6 @@ pub use ast::{AssociationUse, MethodKind, UseContext};
 mod driver;
 mod render;
 
-pub mod composed;
 pub mod error;
 pub mod exec;
 pub mod expr;
@@ -44,13 +43,12 @@ pub mod write;
 pub use loco_orm_macros::{db_enum, migrations, model, sti_enum};
 
 pub use driver::{JournalMode, Synchronous};
-pub use composed::Composed;
 pub use error::{Error, Result};
 pub use exec::{
     CacheHit, CacheStats, Cached, Clock, ConnectOptions, Connection, Db, Dialect, Executor, FixedClock, InTransaction, Primary,
     Replica, Savepoint, StatementEvent, SystemClock, DeprecatedAssociations, DeprecationMode, TransactionEvent, TransactionKind, TransactionOutcome, ExplainRegistry, Transact, Transaction,
 };
-pub use query::Writes;
+pub use query::{Composed, Writes};
 pub use expr::{
     Alias, Array, Bits, Bound, Compare, Cond, Expr, Frame, JsonDoc, LikePattern, RawKey, Sort,
     Text, Window,
@@ -74,7 +72,6 @@ pub use write::{InsertMany, ManyRows, NewRow, OneRow};
 pub mod prelude {
     pub use crate::alias;
     pub use crate::migrate::reflect::Reflect;
-    pub use crate::composed::Composed;
     pub use crate::error::{Error, Result};
     pub use crate::exec::{
         CacheHit, CacheStats, Cached, Connection, Db, Dialect, Executor, InTransaction, Primary, Replica, Savepoint, Transact,
@@ -90,7 +87,7 @@ pub mod prelude {
     pub use crate::model::{Column, Draft, Callbacks, Keyed, Model, Op, Record, Required, StiWithin, Writable};
     pub use crate::write::callbacks::Chain;
     pub use crate::query::{exists, not_exists, select, InQuery, TableAlias};
-    pub use crate::query::{Batch, BatchOrder, Clause, Loading, Page, Query};
+    pub use crate::query::{Batch, BatchOrder, Clause, Composed, Loading, Page, Query};
     pub use crate::write::{Dependent, Loaded, Destroy, Graph, NestedMany};
     pub use crate::types::{Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid};
     pub use loco_orm_macros::{db_enum, model, sti_enum};

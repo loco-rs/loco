@@ -153,7 +153,9 @@ impl Composed<Customer> for GpsLocation {
         Customer::gps_location.is_null()
     }
     fn compose(row: &Customer) -> Option<Self> {
-        row.gps_location.clone().map(|gps_location| Self { gps_location })
+        row.gps_location
+            .clone()
+            .map(|gps_location| Self { gps_location })
     }
 }
 

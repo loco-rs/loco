@@ -141,15 +141,24 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         city: "Oslo".into(),
     };
     assert_eq!(Note::query().where_composed(&home).all(db).await?.len(), 1);
-    let both = Note::query().where_composed_in([&home, &elm]).all(db).await?;
+    let both = Note::query()
+        .where_composed_in([&home, &elm])
+        .all(db)
+        .await?;
     assert_eq!(both.len(), 2);
     assert!(Note::query()
         .where_composed_in(Vec::<&Address>::new())
         .all(db)
         .await?
         .is_empty());
-    let blank = Note::query().where_composed_blank::<Address>().all(db).await?;
-    assert_eq!(blank.into_iter().map(|n| n.id).collect::<Vec<_>>(), vec![c.id]);
+    let blank = Note::query()
+        .where_composed_blank::<Address>()
+        .all(db)
+        .await?;
+    assert_eq!(
+        blank.into_iter().map(|n| n.id).collect::<Vec<_>>(),
+        vec![c.id]
+    );
     assert_eq!(Address::compose(&a), Some(home));
     assert_eq!(Address::compose(&c), None);
 

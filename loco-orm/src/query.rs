@@ -13,7 +13,7 @@ pub use batches::{loaded_batches, Batch, BatchOrder, InBatches};
 pub use load_async::Loading;
 
 pub use alias::TableAlias;
-pub use compose::{exists, not_exists, select, Correlated, InQuery, Locked};
+pub use compose::{exists, not_exists, select, Composed, Correlated, InQuery, Locked};
 #[doc(hidden)]
 pub use compose::{Exact, Lockable, Optional, Shaped, Subquery, ValuesOf};
 

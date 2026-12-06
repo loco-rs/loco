@@ -15,7 +15,11 @@ const PETS: &[&str] = &["pets", "toys", "owners"];
 async fn relation__update_all__test_update_all_with_left_joins() {
     let cx = Cx::new(PETS).await;
     let tx = cx.tx().await;
-    let pets = || Pet::query().left_join(Pet::toys).filter(Toy::name.eq("Bone"));
+    let pets = || {
+        Pet::query()
+            .left_join(Pet::toys)
+            .filter(Toy::name.eq("Bone"))
+    };
     check("L186", &pets().exists(&tx).await);
     let updated = pets().change().name("Bob").update_all(&tx).await;
     check("L187", &updated.map(|n| i64::try_from(n).unwrap()));
@@ -25,7 +29,11 @@ async fn relation__update_all__test_update_all_with_left_joins() {
 async fn relation__update_all__test_update_all_with_includes() {
     let cx = Cx::new(PETS).await;
     let tx = cx.tx().await;
-    let pets = || Pet::query().left_join(Pet::toys).filter(Toy::name.eq("Bone"));
+    let pets = || {
+        Pet::query()
+            .left_join(Pet::toys)
+            .filter(Toy::name.eq("Bone"))
+    };
     check("L246", &pets().exists(&tx).await);
     let updated = pets().change().name("Bob").update_all(&tx).await;
     check("L247", &updated.map(|n| i64::try_from(n).unwrap()));
@@ -35,12 +43,21 @@ async fn relation__update_all__test_update_all_with_includes() {
 async fn relation__update_all__test_update_all_with_joins_and_limit() {
     let cx = Cx::new(PETS).await;
     let tx = cx.tx().await;
-    let pets = || Pet::query().join(Pet::toys).filter(Toy::name.eq("Bone")).limit(2);
+    let pets = || {
+        Pet::query()
+            .join(Pet::toys)
+            .filter(Toy::name.eq("Bone"))
+            .limit(2)
+    };
     check("L89", &pets().exists(&tx).await);
     let (updated, sql) = capture(pets().change().name("Bob").update_all(&tx)).await;
     check("L91", &updated.map(|n| i64::try_from(n).unwrap()));
     // `assert_match /SELECT "pets"."pet_id"/, sqls.last`: the key subselect.
-    check_match("L97", sql.statements.last().unwrap(), r#"SELECT "pets"\."pet_id""#);
+    check_match(
+        "L97",
+        sql.statements.last().unwrap(),
+        r#"SELECT "pets"\."pet_id""#,
+    );
 }
 
 #[tokio::test]
@@ -55,7 +72,11 @@ async fn relation__update_all__test_update_all_with_joins_and_limit_and_order() 
             .limit(1)
     };
     check("L252", &comments().count(&tx).await);
-    let updated = comments().change().post_id(Id::new(2)).update_all(&tx).await;
+    let updated = comments()
+        .change()
+        .post_id(Id::new(2))
+        .update_all(&tx)
+        .await;
     check("L253", &updated);
 }
 
@@ -71,7 +92,11 @@ async fn relation__update_all__test_update_all_with_joins_and_offset_and_order()
             .offset(1)
     };
     check("L260", &comments().count(&tx).await);
-    let updated = comments().change().post_id(Id::new(2)).update_all(&tx).await;
+    let updated = comments()
+        .change()
+        .post_id(Id::new(2))
+        .update_all(&tx)
+        .await;
     check("L261", &updated);
 }
 
