@@ -15,4 +15,9 @@ error[E0599]: no method named `lock_version` found for struct `DocChanges<T>` in
    | -------- method `lock_version` not found for this struct
 ...
 14 |     let _ = doc.change().lock_version(5);
-   |                          ^^^^^^^^^^^^ method not found in `DocChanges<OneRow>`
+   |                          ^^^^^^^^^^^^
+   |
+help: there is a method `expect_lock_version` with a similar name
+   |
+14 |     let _ = doc.change().expect_lock_version(5);
+   |                          +++++++
