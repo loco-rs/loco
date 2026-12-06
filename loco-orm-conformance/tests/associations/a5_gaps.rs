@@ -4,7 +4,8 @@
 use crate::common::gap;
 
 #[tokio::test]
-async fn autosave_association__test_autosave_does_not_pass_through_non_custom_validation_contexts() {
+async fn autosave_association__test_autosave_does_not_pass_through_non_custom_validation_contexts()
+{
     if gap("validation-contexts") {
         return;
     }
@@ -36,7 +37,8 @@ async fn autosave_association__test_store_association_in_two_relations_with_one_
 }
 
 #[tokio::test]
-async fn autosave_association__test_store_association_in_two_relations_with_one_save_in_existing_object() {
+async fn autosave_association__test_store_association_in_two_relations_with_one_save_in_existing_object(
+) {
     if gap("shared-new-target") {
         return;
     }
@@ -44,7 +46,8 @@ async fn autosave_association__test_store_association_in_two_relations_with_one_
 }
 
 #[tokio::test]
-async fn autosave_association__test_store_association_in_two_relations_with_one_save_in_existing_object_with_values() {
+async fn autosave_association__test_store_association_in_two_relations_with_one_save_in_existing_object_with_values(
+) {
     if gap("shared-new-target") {
         return;
     }
@@ -76,7 +79,8 @@ async fn autosave_association__test_errors_details_should_be_indexed_when_passed
 }
 
 #[tokio::test]
-async fn autosave_association__test_errors_details_with_error_on_base_should_be_indexed_when_passed_as_array() {
+async fn autosave_association__test_errors_details_with_error_on_base_should_be_indexed_when_passed_as_array(
+) {
     if gap("nested-base-errors") {
         return;
     }
@@ -92,7 +96,8 @@ async fn autosave_association__test_indexed_errors_should_be_properly_translated
 }
 
 #[tokio::test]
-async fn autosave_association__test_indexed_errors_on_base_attribute_should_be_properly_translated() {
+async fn autosave_association__test_indexed_errors_on_base_attribute_should_be_properly_translated()
+{
     if gap("i18n-messages") {
         return;
     }
@@ -148,7 +153,8 @@ async fn autosave_association__test_assign_ids_for_through_a_belongs_to() {
 }
 
 #[tokio::test]
-async fn autosave_association__test_autosave_cpk_association_should_destroy_parent_association_when_marked_for_destruction() {
+async fn autosave_association__test_autosave_cpk_association_should_destroy_parent_association_when_marked_for_destruction(
+) {
     if gap("persistence-composite-key") {
         return;
     }
@@ -156,7 +162,8 @@ async fn autosave_association__test_autosave_cpk_association_should_destroy_pare
 }
 
 #[tokio::test]
-async fn autosave_association__test_should_save_new_record_that_has_same_value_as_existing_record_marked_for_destruction_on_field_that_has_unique_index() {
+async fn autosave_association__test_should_save_new_record_that_has_same_value_as_existing_record_marked_for_destruction_on_field_that_has_unique_index(
+) {
     if gap("unique-index-ddl") {
         return;
     }
@@ -196,7 +203,8 @@ async fn autosave_association__test_should_run_remove_callback_callback_type_s_f
 }
 
 #[tokio::test]
-async fn autosave_association__test_recognizes_inverse_polymorphic_association_changes_with_same_foreign_key() {
+async fn autosave_association__test_recognizes_inverse_polymorphic_association_changes_with_same_foreign_key(
+) {
     if gap("polymorphic-inverse-autosave") {
         return;
     }
@@ -212,7 +220,8 @@ async fn autosave_association__test_should_default_invalid_error_from_i18n() {
 }
 
 #[tokio::test]
-async fn autosave_association__test_validations_still_fire_on_unchanged_association_with_custom_validation_context() {
+async fn autosave_association__test_validations_still_fire_on_unchanged_association_with_custom_validation_context(
+) {
     if gap("validation-contexts") {
         return;
     }
@@ -220,7 +229,8 @@ async fn autosave_association__test_validations_still_fire_on_unchanged_associat
 }
 
 #[tokio::test]
-async fn autosave_association__test_validations_still_fire_on_unchanged_association_with_custom_validation_context_2() {
+async fn autosave_association__test_validations_still_fire_on_unchanged_association_with_custom_validation_context_2(
+) {
     if gap("validation-contexts") {
         return;
     }
@@ -228,7 +238,8 @@ async fn autosave_association__test_validations_still_fire_on_unchanged_associat
 }
 
 #[tokio::test]
-async fn autosave_association__test_should_update_children_when_association_redefined_in_subclass() {
+async fn autosave_association__test_should_update_children_when_association_redefined_in_subclass()
+{
     if gap("sti-association-redefinition") {
         return;
     }
@@ -244,7 +255,8 @@ async fn autosave_association__test_should_not_raise_error() {
 }
 
 #[tokio::test]
-async fn autosave_association__test_should_be_invalid_when_nested_attributes_deletion_breaks_validation() {
+async fn autosave_association__test_should_be_invalid_when_nested_attributes_deletion_breaks_validation(
+) {
     if gap("nested-destroy-validation") {
         return;
     }
