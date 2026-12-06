@@ -2,7 +2,7 @@
  "phase": "2",
  "wave": null,
  "cycle": 0,
- "step": "13:45 base fixed (detached-HEAD incident); SW7, Q5, R3 relaunched from ac85a4b9",
+ "step": "14:35 verify 38 green (SW7 merged: sea-query gone); Q5 partial in review; R3 running; next S8 + render port units",
  "units": {
   "J1": {
    "where": "local worktree",
@@ -297,7 +297,7 @@
   "SW7": {
    "session": "session_01GMTEThAfMmfVuRvZy2fs8c",
    "branch": "claude/orm-unit-sw7",
-   "status": "running"
+   "status": "merged"
   },
   "Q5": {
    "session": "session_01GMTEThiJPERyQh3bHWSmuC",
@@ -312,7 +312,7 @@
  },
  "parked": false,
  "fix_rounds": {},
- "last_green": 37,
+ "last_green": 38,
  "batch_size": 1000,
  "open_decisions": [],
  "probes": {
