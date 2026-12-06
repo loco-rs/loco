@@ -143,6 +143,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D181 | Unit R5: `Select::size/is_empty/many`, `Query::from_query`, `create_or_find_by` reads back with `rewhere`; 36 `relations_test` rows ported, 14 gaps (guide §84). | see `decisions/D181.md` |
 | D178 | Porting Rails `assert_no_queries { record.assoc }` rows: an accessor on loaded data is sync by type in Loco, so a zero-statement capture around it proves nothing and is not a port. Such a row asserts (a) the load's own statement count and SQL where Rails recorded them, and/or (b) the accessor's value through the oracle. With neither available it is known_gap `no-queries-type-guaranteed`. | coordinator |
 | D174 | Unit E4: `Query::eager_load(rel)` reads a relation from the parent statement's LEFT JOIN (one statement; parents deduped; `has_many` + limit/offset windows the parent keys); 25 `eager_test` rows ported (13 more are `no-queries-type-guaranteed` gaps, D178) (guide §78). | see `decisions/D174.md` |
+| D182 | Unit O1: nested oracle keys `L<line>[#n]/<k>:<kind>` address the assertions recorded inside an `assert_no_queries` / `assert_queries_count` / `assert_queries_match` block (same masking, skip and `ORACLE_PERTURB` handling as outer keys); 16 gapped rows ported, Q6's folded `exists?` booleans unfolded | see `decisions/D182.md` |
 | D180r | Coordinator ruling for Q6: a Rails finder assertion on an id outside i64 (RecordNotFound/nil) is a compile-time guarantee, because Loco keys and binds are i64. It is na(R17) under D61 with tag `spec:type-guaranteed:i64-key`, not a wide-integer gap. eager_load on a self-join without an alias is a D174 bug, not a missing feature. | coordinator |
 | D180 | Unit Q6: `finder_test` remainder, 50 rows in file order: 38 ported, 2 na (`spec:type-guaranteed:i64-key`), 6 known_gap (`composite-key-finder`, `eager-load-self-join`, `raw-sql-fragment`); no loco-orm change (guide §83) | see `decisions/D180.md` |
 | D179 | Unit T4: has_many_through remainder (50 rows: 16 ported, 4 `na`, 30 recorded gaps). Through writers store and find the join row by the source `belongs_to`'s `primary_key` column; a relation scope replaces the target's default-scope condition on the same column. | see `decisions/D179.md` |
@@ -1195,6 +1196,10 @@ Scope: the first rows of `has_many_associations_test` not passing at the baselin
 ## D177
 
 See `research/orm-eval/state/decisions/D177.md`.
+
+## D182
+
+See `research/orm-eval/state/decisions/D182.md`.
 
 ## D183
 

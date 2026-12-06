@@ -8,7 +8,7 @@
 //! counterpart: a loaded accessor is a compile-time guarantee (R01).
 use crate::common::{gap, relation};
 use loco_orm_conformance::ar::assoc::e3;
-use loco_orm_conformance::ar::assoc::e4;
+use loco_orm_conformance::ar::assoc::e4::{self, Job, Person as E4Person};
 use loco_orm_conformance::ar::assoc::f1;
 use loco_orm_conformance::ar::assoc::f3::{
     AddressedAuthor, AddressedPost, AuthorAddress, AuthorFavorite, Citation, Client as F3Client,
@@ -25,6 +25,7 @@ use loco_orm_conformance::ar::assoc::{
 };
 use loco_orm_conformance::fixtures::{authors, jobs, people, pirates, posts};
 use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::ser::record;
 
 /// `fixtures :posts, :comments, :authors, :categories, :companies, :accounts, :tags, :taggings,
 /// :people, :readers, :categorizations, :owners, :pets, :jobs, :references, :developers,
@@ -81,7 +82,7 @@ async fn associations__eager__test_loading_with_one_association() {
 
 #[tokio::test]
 async fn associations__eager__test_duplicate_middle_objects() {
-    // Rails L264: assert_no_queries over a loaded accessor; the guarantee is the type system's.
+    // Rails L264: assert_no_queries over a loaded accessor with no assertion inside the block (the trace's nested list holds only the capture's own); the guarantee is the type system's (D178, D182).
     if gap("no-queries-type-guaranteed") {
         return;
     }
@@ -518,10 +519,21 @@ async fn associations__eager__test_eager_loaded_has_one_association_with_referen
 
 #[tokio::test]
 async fn associations__eager__test_eager_loaded_has_one_association_without_primary_key() {
-    // Rails L209: assert_no_queries over a loaded accessor; the guarantee is the type system's.
-    if gap("no-queries-type-guaranteed") {
-        return;
-    }
+    let cx = Cx::new(&["pirates", "mateys"]).await;
+    let tx = cx.tx().await;
+    let pirate = e4::Pirate::query().find(Id::new(pirates::REDBEARD), &tx).await.unwrap();
+    let attacker_matey = pirate.related(e4::Pirate::attacker_matey).first(&tx).await.unwrap().unwrap();
+    let eager_loaded = e4::Pirate::query()
+        .eager_load(e4::Pirate::attacker_matey)
+        .filter(e4::Pirate::id.eq(Id::new(pirates::REDBEARD)))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    // `assert_equal attacker_matey.attributes, eager_loaded.attacker_matey.attributes`: both
+    // attribute hashes are the recorded one (inner assertion 0 of the block at L214).
+    check("L214/0:assert_equal", &record(eager_loaded.attacker_matey().unwrap())["attributes"]);
+    check("L214/0:assert_equal", &record(&attacker_matey)["attributes"]);
 }
 
 #[tokio::test]
@@ -894,34 +906,38 @@ async fn associations__eager__test_eager_association_loading_with_belongs_to_inf
 
 #[tokio::test]
 async fn associations__eager__test_eager_load_belongs_to_quotes_table_and_column_names() {
-    // Rails L543: assert_no_queries over a loaded accessor; the guarantee is the type system's.
-    if gap("no-queries-type-guaranteed") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let job = Job::query().with(Job::ideal_reference).find(Id::new(jobs::UNICYCLIST), &tx).await.unwrap();
+    check("L546/0:assert_equal", job.ideal_reference().unwrap());
 }
 
 #[tokio::test]
 async fn associations__eager__test_eager_load_has_one_quotes_table_and_column_names() {
-    // Rails L549: assert_no_queries over a loaded accessor; the guarantee is the type system's.
-    if gap("no-queries-type-guaranteed") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let michael = E4Person::query().with(E4Person::favorite_reference).find(Id::new(people::MICHAEL), &tx).await.unwrap();
+    check("L552/0:assert_equal", michael.favorite_reference().unwrap());
 }
 
 #[tokio::test]
 async fn associations__eager__test_eager_load_has_many_quotes_table_and_column_names() {
-    // Rails L555: assert_no_queries over a loaded accessor; the guarantee is the type system's.
-    if gap("no-queries-type-guaranteed") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let michael = E4Person::query().with(E4Person::references).find(Id::new(people::MICHAEL), &tx).await.unwrap();
+    let mut references = michael.references().to_vec();
+    references.sort_by_key(|r| *r.id.get());
+    check("L558/0:assert_equal", &references);
 }
 
 #[tokio::test]
 async fn associations__eager__test_eager_load_has_many_through_quotes_table_and_column_names() {
-    // Rails L561: assert_no_queries over a loaded accessor; the guarantee is the type system's.
-    if gap("no-queries-type-guaranteed") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let michael = E4Person::query().with(E4Person::jobs).find(Id::new(people::MICHAEL), &tx).await.unwrap();
+    let mut jobs = michael.jobs().to_vec();
+    jobs.sort_by_key(|j| *j.id.get());
+    check("L564/0:assert_equal", &jobs);
 }
 
 #[tokio::test]
@@ -1052,7 +1068,7 @@ async fn associations__eager__test_eager_with_has_many_through_join_model_with_c
 
 #[tokio::test]
 async fn associations__eager__test_eager_with_has_many_through_join_model_with_include() {
-    // Rails L663: assert_no_queries over a loaded accessor; the guarantee is the type system's.
+    // Rails L663: assert_no_queries over a loaded accessor with no assertion inside the block (the trace's nested list holds only the capture's own); the guarantee is the type system's (D178, D182).
     if gap("no-queries-type-guaranteed") {
         return;
     }
@@ -1437,18 +1453,27 @@ async fn associations__eager__test_eager_with_valid_association_as_string_not_sy
 
 #[tokio::test]
 async fn associations__eager__test_preconfigured_includes_with_belongs_to() {
-    // Rails L1099: assert_no_queries over a loaded accessor; the guarantee is the type system's.
-    if gap("no-queries-type-guaranteed") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `belongs_to :author_with_posts, -> { includes(:posts) }`: the include is explicit.
+    let post = j1::Post::query().with(j1::Post::author.with(j1::Author::posts)).find(Id::new(posts::WELCOME), &tx).await.unwrap();
+    check("L1101/0:assert_equal", &post.author().unwrap().posts().len());
 }
 
 #[tokio::test]
 async fn associations__eager__test_preconfigured_includes_with_has_one() {
-    // Rails L1104: assert_no_queries over a loaded accessor; the guarantee is the type system's.
-    if gap("no-queries-type-guaranteed") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `has_one :very_special_comment_with_post, -> { includes(:post) }`.
+    let post = t3::Post::query().find(Id::new(posts::STI_COMMENTS), &tx).await.unwrap();
+    let comment = post
+        .related(t3::Post::very_special_comment)
+        .with(t3::VerySpecialComment::post)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L1106/0:assert_equal", comment.post());
 }
 
 #[tokio::test]
@@ -1469,10 +1494,14 @@ async fn associations__eager__test_eager_association_with_scope_with_joins() {
 
 #[tokio::test]
 async fn associations__eager__test_preconfigured_includes_with_has_many() {
-    // Rails L1115: assert_no_queries over a loaded accessor; the guarantee is the type system's.
-    if gap("no-queries-type-guaranteed") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `has_many :posts_with_comments, -> { includes(:comments) }`.
+    let david = t3::Author::query().find(Id::new(authors::DAVID), &tx).await.unwrap();
+    let posts = david.related(t3::Author::posts).with(t3::Post::comments).all(&tx).await.unwrap();
+    let one = posts.iter().find(|p| *p.id.get() == 1).unwrap();
+    check("L1118/0:assert_equal", &posts.len());
+    check("L1118/2:assert_equal", &one.comments().len());
 }
 
 #[tokio::test]
@@ -1605,32 +1634,32 @@ async fn associations__eager__test_preload_has_many_uses_exclusive_scope() {
 
 #[tokio::test]
 async fn associations__eager__test_preload_has_many_using_primary_key() {
-    // Rails L1268: assert_no_queries over a loaded accessor; the guarantee is the type system's.
-    if gap("no-queries-type-guaranteed") {
+    // Rails L1268: the recorded value is whole `Client` records (`status` is a Rails enum, "active"; the `companies.status` column is an integer and `metadata` is not in the schema), so no loco model can equal it; D182
+    if gap("enum-status-record") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__eager__test_include_has_many_using_primary_key() {
-    // Rails L1276: assert_no_queries over a loaded accessor; the guarantee is the type system's.
-    if gap("no-queries-type-guaranteed") {
+    // Rails L1276: the recorded value is whole `Client` records (`status` is a Rails enum, "active"; the `companies.status` column is an integer and `metadata` is not in the schema), so no loco model can equal it; D182
+    if gap("enum-status-record") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__eager__test_preload_has_one_using_primary_key() {
-    // Rails L1284: assert_no_queries over a loaded accessor; the guarantee is the type system's.
-    if gap("no-queries-type-guaranteed") {
+    // Rails L1284: the recorded value is a whole `accounts` record with the 64-character column (SQLite DDL; 63 on Postgres), a static model field name cannot be both; D182
+    if gap("long-column-name") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__eager__test_include_has_one_using_primary_key() {
-    // Rails L1292: assert_no_queries over a loaded accessor; the guarantee is the type system's.
-    if gap("no-queries-type-guaranteed") {
+    // Rails L1292: the recorded value is a whole `accounts` record with the 64-character column (SQLite DDL; 63 on Postgres), a static model field name cannot be both; D182
+    if gap("long-column-name") {
         return;
     }
 }
@@ -1786,18 +1815,32 @@ async fn associations__eager__test_preloading_has_many_through_with_custom_scope
 #[tokio::test]
 async fn associations__eager__test_preloading_does_not_cache_has_many_association_subset_when_preloaded_with_a_through_association(
 ) {
-    // Rails L1436: assert_no_queries over a loaded accessor; the guarantee is the type system's.
-    if gap("no-queries-type-guaranteed") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let author = k::Author::query()
+        .with(k::Author::comments_with_order_and_conditions)
+        .with(k::Author::posts)
+        .order_by(k::Author::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L1436/0:assert_equal", &author.comments_with_order_and_conditions().len());
+    check("L1437/0:assert_equal", &author.posts().len());
 }
 
 #[tokio::test]
 async fn associations__eager__test_preloading_a_through_association_twice_does_not_reset_it() {
-    // Rails L1442: assert_no_queries over a loaded accessor; the guarantee is the type system's.
-    if gap("no-queries-type-guaranteed") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let members = k::Member::query()
+        .with(k::Member::current_membership.with(k::Membership::club))
+        .with(k::Member::club)
+        .all(&tx)
+        .await
+        .unwrap();
+    let clubs: Vec<_> = members.iter().map(|m| m.current_membership().unwrap().club().unwrap()).collect();
+    check("L1442/0:assert_equal", &clubs.len());
 }
 
 #[tokio::test]
@@ -1835,10 +1878,23 @@ async fn associations__eager__test_preloading_with_a_polymorphic_association_and
 
 #[tokio::test]
 async fn associations__eager__test_preloading_the_same_association_twice_works() {
-    // Rails L1466: assert_no_queries over a loaded accessor; the guarantee is the type system's.
-    if gap("no-queries-type-guaranteed") {
-        return;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    k::Member::new().create(&tx).await.unwrap();
+    let members = k::Member::query()
+        // `preload(:current_membership).includes(current_membership: :club)`: naming the relation
+        // twice would make its accessor ambiguous, so it is the one nested include.
+        .with(k::Member::current_membership.with(k::Membership::club))
+        .all(&tx)
+        .await
+        .unwrap();
+    let mut clubs = Vec::new();
+    for member in &members {
+        if let Some(membership) = member.current_membership() {
+            clubs.push(membership.club().unwrap());
+        }
     }
+    check("L1466/0:assert_equal", &clubs.len());
 }
 
 #[tokio::test]
@@ -2095,10 +2151,12 @@ mod sti {
     /// `Author.includes(:very_special_comments)` sorted by id.
     #[tokio::test]
     async fn associations__eager__test_preloading_has_many_through_with_implicit_source() {
-        // Rails L642: assert_no_queries over a loaded accessor; the guarantee is the type system's.
-        if crate::common::gap("no-queries-type-guaranteed") {
-            return;
-        }
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let authors = Author::query().with(Author::very_special_comments).order_by(Author::id).all(&tx).await.unwrap();
+        let special_comment_authors: Vec<(String, usize)> =
+            authors.iter().map(|a| (a.name.clone(), a.very_special_comments().len())).collect();
+        check("L642/0:assert_equal", &special_comment_authors);
     }
 
     #[tokio::test]

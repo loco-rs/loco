@@ -122,7 +122,7 @@ async fn calculations__test_should_not_use_alias_for_grouped_field() {
         .into_iter()
         .filter_map(|(firm, _)| firm.map(Id::into_inner))
         .collect();
-    check_inner("L276#0", 0, &keys);
+    check("L276#0/0:assert_equal", &keys);
 }
 
 /// `assert_match %r{\ASELECT(?! DISTINCT) COUNT\(DISTINCT\b}`, as a regexp without the look-ahead.
@@ -168,7 +168,7 @@ async fn calculations__test_count_with_eager_loading_and_custom_order() {
         if occurrence == 0 {
             check_sql(&key, &sql);
         }
-        check_inner(&key, 0, &n.unwrap());
+        check(&format!("{key}/0:assert_equal"), &n.unwrap());
     }
 }
 
@@ -193,7 +193,7 @@ async fn calculations__test_count_with_eager_loading_and_custom_select_and_order
         if occurrence == 0 {
             check_sql(&key, &sql);
         }
-        check_inner(&key, 0, &n.unwrap());
+        check(&format!("{key}/0:assert_equal"), &n.unwrap());
     }
 }
 
@@ -217,7 +217,7 @@ async fn calculations__test_count_with_eager_loading_and_custom_order_and_distin
         if occurrence == 0 {
             check_sql(&key, &sql);
         }
-        check_inner(&key, 0, &n.unwrap());
+        check(&format!("{key}/0:assert_equal"), &n.unwrap());
     }
 }
 
@@ -471,7 +471,7 @@ async fn calculations__test_ids_on_loaded_relation() {
     // value is what Rails asserts inside `assert_queries_count(0)`. Rails sorts both sides, so
     // the sorted ids are the asserted value.
     let loaded = Company::query().all(&tx).await.unwrap();
-    check_inner("L1112#0", 0, &sorted(loaded.iter().map(|c| c.id).collect()));
+    check("L1112#0/0:assert_equal", &sorted(loaded.iter().map(|c| c.id).collect()));
 }
 
 #[tokio::test]
@@ -480,7 +480,7 @@ async fn calculations__test_ids_on_loaded_relation_with_scope() {
     let tx = cx.tx().await;
     let scoped = [Id::<Company>::new(1), Id::new(2)];
     let loaded = Company::filter(Company::id.in_list(scoped)).all(&tx).await.unwrap();
-    check_inner("L1121#0", 0, &sorted(loaded.iter().map(|c| c.id).collect()));
+    check("L1121#0/0:assert_equal", &sorted(loaded.iter().map(|c| c.id).collect()));
 }
 
 #[tokio::test]
@@ -600,7 +600,7 @@ async fn calculations__test_ids_on_loaded_relation_with_includes_and_table_scope
         .all(&tx)
         .await
         .unwrap();
-    check_inner("L1196#0", 0, &loaded.iter().map(|c| c.id).collect::<Vec<_>>());
+    check("L1196#0/0:assert_equal", &loaded.iter().map(|c| c.id).collect::<Vec<_>>());
 }
 
 #[tokio::test]
