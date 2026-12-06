@@ -31,6 +31,14 @@ You are the coordinator of the Loco ORM build. Run `/orm-resume` and follow this
 - Deferred buckets by size: autosave 202, collection-proxy 140, nested-attributes 116, schema-reflection 109, query-cache 95, STI 89.
 
 ## Next actions
+- 13:02: Merged R2 (2142b5c, after 3 review rounds), Q4 (D169) and E3 (D170). Each had a green unit verify. KPI 2 sqlite 2088/3935 (53.1%), pg 2133/3975 (53.7%), up 125 / 125 from verify 37. KPI 4 0 of 3149. KPI 5 143/143.
+  - Launched from 8e78620:
+    - SW7, drop sea-query: session_01GMTETgVmHdhib4g533WE6s
+    - Q5, finder/calc remainder (D172, §76): session_01GMTEThhBABzUurpV1DPprk
+    - R3, scoping/or/where_chain/merging plus typed default_scope (D173, §77): session_01GMTETffoFuc2TNmvg1dun9
+    Q5 and R3 do not edit render/. Next free decision: D174; guide section: 78.
+  - Still to cut into units: eager/belongs_to/has_one remainder (see D170.md: Option<Key> morph field, single-statement eager_load); where_test with Query::to_sql inlined literals; grouped and composite-key update_all. All of these touch render/, so they wait until SW7 merges.
+  - A fast-forward merge plus `commit --amend` rewrites the unit's own commit. Check `git log -1` before amending a merge.
 - 11:25: Q4 (47/238 rows), E3 (22/~205) and R2 (36/~186) each stopped early with a partial batch; all three were sent back to continue. R2's review found hollow ports (constant-true checks, bound-but-unchecked values, a duplicate test, `Ok|Err` accepted), so its local merge was reset and the fixes were sent. Lesson: V4 and KPI 4 do not catch an assertion that is missing or tautological. Every port unit needs a review aimed at test strength, and future briefs must say "use the whole budget; a batch is the whole backlog list".
 - 11:10: H3 merged (d6c12813; round 4 after two reviews; annotations on every select, nested notes stripped only for the legacy compare). Verify 37 GREEN, recorded from that unit verify:
   - KPI 2: sqlite 1963/3935 (49.9%), pg 2008/3975 (50.5%). Verify 36 was 1699/3359 and 1743/3398. The denominator grew 576 as units re-triaged rows to `port`.

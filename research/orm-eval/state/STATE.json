@@ -2,7 +2,7 @@
  "phase": "2",
  "wave": null,
  "cycle": 0,
- "step": "11:10 verify 37 green at d6c12813 (H3 merged); E3 continuing; Q4/R2 running; next S7 then S8",
+ "step": "13:02 R2/Q4/E3 merged; SW7, Q5, R3 running; then verify 38 + status page; S8 after SW7",
  "units": {
   "J1": {
    "where": "local worktree",
@@ -282,16 +282,31 @@
   "Q4": {
    "session": "session_01GMTETgr5fnkH5vZGGHPBpx",
    "branch": "claude/orm-unit-q4",
-   "status": "running"
+   "status": "merged"
   },
   "E3": {
    "session": "session_01GMTETk5SvEPyetTKrnQU77",
    "branch": "claude/orm-unit-e3",
-   "status": "running (sent back to continue)"
+   "status": "merged"
   },
   "R2": {
    "session": "session_01GMTETgqxUdidFcbdeq9yLq",
    "branch": "claude/orm-unit-r2",
+   "status": "merged"
+  },
+  "SW7": {
+   "session": "session_01GMTETgVmHdhib4g533WE6s",
+   "branch": "claude/orm-unit-sw7",
+   "status": "running"
+  },
+  "Q5": {
+   "session": "session_01GMTEThhBABzUurpV1DPprk",
+   "branch": "claude/orm-unit-q5",
+   "status": "running"
+  },
+  "R3": {
+   "session": "session_01GMTETffoFuc2TNmvg1dun9",
+   "branch": "claude/orm-unit-r3",
    "status": "running"
   }
  },
@@ -348,5 +363,5 @@
   "url": "https://claude.ai/artifact/QZUpbosLoFdNLrWmRnLazw"
  },
  "verify_34": "failed: V4 hung 3.5h in associations (Postgres) after has_one test_create failed (pre-known_gap commit 437ef87); killed. Harness hang fix delegated as D132.",
- "next_decision": "D172"
+ "next_decision": "D174"
 }
