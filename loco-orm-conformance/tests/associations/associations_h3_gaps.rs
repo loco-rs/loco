@@ -177,13 +177,6 @@ async fn associations__has_many_associations__test_attributes_are_set_when_initi
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_replace_returns_target() {
-    if gap("upper-case-key-column") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn associations__has_many_associations__test_first_or_initialize_adds_the_record_to_the_association(
 ) {
     if gap("create-with") {

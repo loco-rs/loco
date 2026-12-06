@@ -3470,6 +3470,7 @@ callbacks run, whatever the relation's `dependent` says; `delete` keeps followin
 set clears the key). `destroy`, `destroy_many` and `destroy_all` answer the records they destroyed, by
 value (Rails' `frozen?` has no counterpart: the record has no write path left). A record that is not a
 member of the collection is skipped, and `destroy_all` reads and destroys inside one transaction.
+`replace(&[..], db)` (Rails `collection = [..]`) answers the collection as it now is, in the order given: `let now: Vec<Client> = clients.replace(&[a, b], &tx).await?;`.
 
 ```rust,ignore
 let clients = firm.assoc(Firm::clients);

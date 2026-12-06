@@ -114,6 +114,8 @@ async fn associations__has_many_associations__test_destroy_all() {
     let mut got: Vec<AsRails<'_, CClient>> = destroyed.iter().map(AsRails).collect();
     got.sort_by_key(|r| r.0.id);
     check("L1867", &got);
+    // L1868 `destroyed.all?(&:frozen?)` is na (D60, spec:12:row-7; D176): a destroyed record is returned
+    // by value and has no write path left.
     let mut again = clients.collection();
     check("L1869", &(again.size(&tx).await.unwrap() == 0));
     check("L1870", &again.reload(&tx).await.unwrap().is_empty());
@@ -849,4 +851,23 @@ async fn associations__has_many_through_associations__test_create_has_many_throu
         "L1185",
         &category.related(HSpCategory::categorizations).count(&tx).await.unwrap(),
     );
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_replace_returns_target() {
+    let cx = Cx::new(CAR_FIXTURES).await;
+    let tx = cx.tx().await;
+    let car = honda(&tx).await;
+    let bulbs = car.assoc(HCar::bulbs);
+    let bulb1 = bulbs.create(HBulb::new(), &tx).await.unwrap();
+    bulbs.create(HBulb::new(), &tx).await.unwrap();
+    let bulb3 = HBulb::new().create(&tx).await.unwrap();
+    let read = || car.related(HCar::bulbs).order_by(HBulb::id).all(&tx);
+    check("L2717", &relation("Bulb", &read().await));
+    let result = bulbs.replace(&[bulb3, bulb1], &tx).await.unwrap();
+    check("L2719", &relation("Bulb", &read().await));
+    // Rails' `replace` answers the target, compared here by id
+    let mut result = result;
+    result.sort_by_key(|b| b.id);
+    check("L2720", &result);
 }
