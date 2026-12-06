@@ -861,7 +861,7 @@ fn insert_select_matches_legacy() {
 }
 
 #[test]
-fn insert_subqueries_fall_back() {
+fn insert_subqueries_render() {
     use crate::ast::SelectAst;
     let sub = SelectAst::new(
         "posts",
@@ -885,8 +885,9 @@ fn insert_subqueries_fall_back() {
         returning: vec![],
     };
     for dialect in [Dialect::Sqlite, Dialect::Postgres] {
-        assert!(matches!(dml::insert(&ast, dialect), Err(W::NotPorted(_))));
-        // The public entry still renders it, through legacy.
-        assert!(crate::render::insert(&ast, dialect).is_ok());
+        // S3 ported the subquery arms: the new writer renders it and agrees with the public entry.
+        let ours = dml::insert(&ast, dialect).unwrap_or_else(|e| panic!("{dialect:?}: {e:?}"));
+        let public = crate::render::insert(&ast, dialect).expect("render::insert");
+        assert_eq!(format!("{ours:?}"), format!("{public:?}"), "{dialect:?}");
     }
 }
