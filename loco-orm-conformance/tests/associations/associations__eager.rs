@@ -535,8 +535,8 @@ async fn associations__eager__test_finding_with_includes_on_has_many_association
     let tx = cx.tx().await;
     // `posts_with_comments` is `-> { includes(:comments) }`: the nested `with`, three statements.
     let (author, sql) = capture(
-        j1::Author::query()
-            .with(j1::Author::posts.order_by(j1::Post::id).with(j1::Post::comments.order_by(j1::Comment::id)))
+        f1::Author::query()
+            .with(f1::Author::posts.order_by(f1::Post::id).with(f1::Post::comments.order_by(f1::Comment::id)))
             .find(Id::new(authors::DAVID), &tx),
     )
     .await;
@@ -914,7 +914,7 @@ async fn associations__eager__test_eager_with_has_many_through_join_model_with_i
     let tx = cx.tx().await;
     // `comments_with_include` is `-> { includes(:post).where(posts: { type: "Post" }) }, through: :posts`:
     // the nested `with` reads each comment's post.
-    let david = j1::Author::query().with(j1::Author::comments.order_by(j1::Comment::id).with(j1::Comment::post)).find(Id::new(authors::DAVID), &tx).await.unwrap();
+    let david = f1::Author::query().with(f1::Author::comments.order_by(f1::Comment::id).with(f1::Comment::post)).find(Id::new(authors::DAVID), &tx).await.unwrap();
     let (.., sql) = capture(async { Ok::<_, loco_orm::Error>(david.comments().first().map(|c| c.post().title.clone())) }).await;
     check("L665", &sql.statements.len());
 }
@@ -994,15 +994,15 @@ async fn associations__eager__test_eager_count_performed_on_a_has_many_through_a
 async fn associations__eager__test_eager_with_has_many_and_limit_and_conditions_on_the_eagers() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = j1::Author::query().order_by(j1::Author::id).first(&tx).await.unwrap().unwrap();
+    let david = f1::Author::query().order_by(f1::Author::id).first(&tx).await.unwrap().unwrap();
     // `references(:comments)` over `includes(:comments)`: the comments table joined for the condition, the posts then limited as parents.
-    let normal = || j1::Comment::body.like("Normal%") | j1::Comment::type_.eq("SpecialComment");
-    let posts = david.related(j1::Author::posts).join(j1::Post::comments).filter(normal()).distinct().with(j1::Post::comments).limit(2).all(&tx).await.unwrap();
+    let normal = || f1::Comment::body.like("Normal%") | f1::Comment::type_.eq("SpecialComment");
+    let posts = david.related(f1::Author::posts).join(f1::Post::comments).filter(normal()).distinct().with(f1::Post::comments).limit(2).all(&tx).await.unwrap();
     check("L786", &posts.len());
-    let count = j1::Post::query()
-        .join(j1::Post::author)
-        .join(j1::Post::comments)
-        .filter(j1::Author::name.eq("David") & normal())
+    let count = f1::Post::query()
+        .join(f1::Post::author)
+        .join(f1::Post::comments)
+        .filter(f1::Author::name.eq("David") & normal())
         .distinct()
         .limit(2)
         .count(&tx)
@@ -1015,15 +1015,15 @@ async fn associations__eager__test_eager_with_has_many_and_limit_and_conditions_
 async fn associations__eager__test_eager_with_has_many_and_limit_and_scoped_conditions_on_the_eagers() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = j1::Author::query().order_by(j1::Author::id).first(&tx).await.unwrap().unwrap();
+    let david = f1::Author::query().order_by(f1::Author::id).first(&tx).await.unwrap().unwrap();
     // `Post.includes(:comments).where(..).references(:comments).scoping { david.posts.limit(2) }`: the scope's condition and the association's, together.
-    let normal = || j1::Comment::body.like("Normal%") | j1::Comment::type_.eq("SpecialComment");
-    let posts = david.related(j1::Author::posts).join(j1::Post::comments).filter(normal()).distinct().with(j1::Post::comments).limit(2).all(&tx).await.unwrap();
+    let normal = || f1::Comment::body.like("Normal%") | f1::Comment::type_.eq("SpecialComment");
+    let posts = david.related(f1::Author::posts).join(f1::Post::comments).filter(normal()).distinct().with(f1::Post::comments).limit(2).all(&tx).await.unwrap();
     check("L804", &posts.len());
-    let count = j1::Post::query()
-        .join(j1::Post::author)
-        .join(j1::Post::comments)
-        .filter(j1::Author::name.eq("David") & normal())
+    let count = f1::Post::query()
+        .join(f1::Post::author)
+        .join(f1::Post::comments)
+        .filter(f1::Author::name.eq("David") & normal())
         .distinct()
         .limit(2)
         .count(&tx)
@@ -1181,7 +1181,7 @@ async fn associations__eager__test_preconfigured_includes_with_has_many() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `posts_with_comments` is `has_many .., -> { includes(:comments) }`.
-    let david = j1::Author::query().with(j1::Author::posts.order_by(j1::Post::id).with(j1::Post::comments)).find(Id::new(authors::DAVID), &tx).await.unwrap();
+    let david = f1::Author::query().with(f1::Author::posts.order_by(f1::Post::id).with(f1::Post::comments)).find(Id::new(authors::DAVID), &tx).await.unwrap();
     let (.., sql) = capture(async { Ok::<_, loco_orm::Error>(david.posts().iter().map(|p| p.comments().len()).collect::<Vec<_>>()) }).await;
     check("L1118", &sql.statements.len());
 }
