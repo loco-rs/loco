@@ -3,7 +3,7 @@
 //! `firm.create_account(..)` is the child create with the owner's key set (`SPEC` 5.2).
 //! A whole `Account` record is compared through `AsRails` (its 64-character column).
 use crate::common::gap;
-use loco_orm_conformance::ar::assoc::e3::{self, EAccount, EExclusiveFirm, EFirm, ERestrictedFirm, PkFirm};
+use loco_orm_conformance::ar::assoc::e3::{self, EClub, EMembership, EAccount, EExclusiveFirm, EFirm, ERestrictedFirm, PkFirm};
 use loco_orm_conformance::ar::assoc::{Account, AsRails, Company};
 use loco_orm_conformance::ar::assoc::w1::*;
 use loco_orm_conformance::prelude::*;
@@ -22,6 +22,9 @@ const FIXTURES: &[&str] = &[
     "posts",
     "comments",
 ];
+
+/// Rails counts the `SAVEPOINT` / `RELEASE` of a write's transaction; `capture` leaves it out.
+const WRAP: usize = 2;
 
 #[tokio::test]
 async fn associations__has_one_associations__test_has_one() {
@@ -200,34 +203,38 @@ async fn associations__has_one_associations__test_polymorphic_has_one_with_touch
 
 #[tokio::test]
 async fn associations__has_one_associations__test_has_one_with_touch_option_on_update() {
-    // Rails L831: touch-relation
-    if gap("touch-relation") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let club = club_with_membership(&tx).await;
+    let (_, sql) = capture(club.change().name("Effingut").update(&tx)).await;
+    check("L835", &(sql.statements.len() + WRAP));
 }
 
 #[tokio::test]
 async fn associations__has_one_associations__test_has_one_with_touch_option_on_touch() {
-    // Rails L838: touch-relation
-    if gap("touch-relation") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let club = club_with_membership(&tx).await;
+    let (_, sql) = capture(club.touch(&tx)).await;
+    check("L842", &(sql.statements.len() + WRAP));
 }
 
 #[tokio::test]
 async fn associations__has_one_associations__test_has_one_with_touch_option_on_destroy() {
-    // Rails L845: touch-relation
-    if gap("touch-relation") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let club = club_with_membership(&tx).await;
+    let (_, sql) = capture(club.delete(&tx)).await;
+    check("L849", &(sql.statements.len() + WRAP));
 }
 
 #[tokio::test]
 async fn associations__has_one_associations__test_has_one_with_touch_option_on_empty_update() {
-    // Rails L852: touch-relation
-    if gap("touch-relation") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let club = club_with_membership(&tx).await;
+    let (_, sql) = capture(club.change().update(&tx)).await;
+    check("L856", &sql.statements.len());
 }
 
 #[tokio::test]
@@ -582,4 +589,11 @@ async fn associations__has_one_associations__test_creation_failure_replaces_exis
     check("L605", &created.is_err());
     check("L606", &matches!(created, Err(loco_orm::Error::Validation(_))));
     check("L607", &DependentShip::find(original.id, &tx).await.is_err());
+}
+
+/// `Club.create(name: "1000 Oaks")` with a membership.
+async fn club_with_membership(tx: &Transaction<'_>) -> EClub {
+    let club = EClub::new().name("1000 Oaks").create(tx).await.unwrap();
+    club.assoc(EClub::membership).create(EMembership::new(), tx).await.unwrap();
+    club
 }

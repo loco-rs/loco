@@ -161,7 +161,7 @@ pub mod __private {
     pub use crate::validate::{ValidationContext, CONTEXT};
     pub use crate::write::callbacks::Chain;
     pub use crate::write::{
-        count_parent, count_parent_on, insert, insert_only, insert_saved, remove_keyed_rows, remove_unkeyed_rows,
+        count_parent, count_parent_on, touch_children, insert, insert_only, insert_saved, remove_keyed_rows, remove_unkeyed_rows,
         retarget_keyed_row, retarget_unkeyed_row, run_dependent, run_dependent_habtm,
         run_dependent_through, touch_parent, unique_taken, validate_new, validate_new_with, Assoc,
         Belongs, BelongsToOf, Built, Changes, Collection, Dependent, Destroy, Graph, HabtmKid, HabtmOf, Has,

@@ -222,3 +222,33 @@ impl crate::ser::Ser for AsSubscriber<'_> {
         v
     }
 }
+
+// ---- `has_one(.., touch)` (D170) --------------------------------------------------------------
+
+/// `Club`: `has_one :membership, touch: true`.
+#[model(table = "clubs")]
+#[has_one(membership: EMembership, foreign_key = club_id, touch)]
+pub struct EClub {
+    pub id: Id<EClub>,
+    pub name: Option<String>,
+    pub category_id: Option<i32>,
+}
+crate::ser_model!(EClub);
+
+/// `Membership` with a managed `updated_at`.
+#[model(table = "memberships")]
+pub struct EMembership {
+    pub id: Id<EMembership>,
+    pub joined_on: Option<NaiveDateTime>,
+    pub club_id: Option<i64>,
+    pub member_id: Option<i32>,
+    #[column(default)]
+    pub favorite: Option<bool>,
+    #[column(name = "type")]
+    pub type_: Option<i32>,
+    #[timestamp(created)]
+    pub created_at: Option<NaiveDateTime>,
+    #[timestamp(updated)]
+    pub updated_at: Option<NaiveDateTime>,
+}
+crate::ser_model!(EMembership);

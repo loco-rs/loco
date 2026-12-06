@@ -174,11 +174,6 @@ const WRAP: usize = 2;
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_belongs_to_with_touch_option_on_touch() {
-    // `record.touch` does not touch the parent of a `touch` relation (SPEC 6.6, D88): Rails
-    // sends one `UPDATE` of the invoice, loco-orm none.
-    if gap("touch-relation") {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (item, _) = invoiced(&tx).await;
@@ -215,7 +210,8 @@ async fn associations__belongs_to_associations__test_belongs_to_with_touch_optio
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_belongs_to_with_touch_option_on_destroy_with_destroyed_parent() {
-    // loco-orm still sends the parent `UPDATE` when the parent row is gone; Rails sends none.
+    // loco-orm still sends the parent `UPDATE` when the parent row is gone; Rails sends none
+    // (it reads the parent from the association cache; there is none here).
     if gap("touch-relation") {
         return;
     }

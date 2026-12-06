@@ -586,6 +586,41 @@ where
     Ok(())
 }
 
+/// `has_one(.., touch)` / `has_many(.., touch)`: the rows that depend on `owner` move their
+/// `updated_at` when the owner is written (Rails `touch: true` on the owning side, D170).
+#[doc(hidden)]
+pub async fn touch_children<R, E>(owner: &R::Source, db: &E) -> Result<()>
+where
+    R: crate::load::Relation,
+    R::Target: Keyed,
+    E: Executor,
+{
+    let stamps = <R::Target as Model>::UPDATED_AT;
+    let Some(key) = R::source_key(owner) else {
+        return Ok(());
+    };
+    let hops = R::hops();
+    let [hop] = hops.as_slice() else {
+        return Ok(());
+    };
+    if stamps.is_empty() {
+        return Ok(());
+    }
+    let now = db.now();
+    let sets: Vec<(&'static str, Node)> = stamps
+        .iter()
+        .map(|c| (*c, Node::Bind(stamp_bind::<R::Target>(c, now))))
+        .collect();
+    let ast = UpdateAst {
+        table: <R::Target as Model>::TABLE,
+        sets,
+        filter: Some(Node::column(hop.to_table, hop.to_col).binary(BinOp::Eq, Node::Bind(key.to_bind()))),
+        returning: Vec::new(),
+    };
+    db.__execute(crate::render::update(&ast, db.dialect())?).await?;
+    Ok(())
+}
+
 /// `UPDATE parent SET column = column + delta WHERE key` for a `counter_cache` (SPEC §6.6):
 /// never a read-modify-write. A key of `NULL` and a parent that is gone send nothing.
 #[doc(hidden)]
@@ -1851,6 +1886,10 @@ where
         }
     }
     if sets.is_empty() {
+        // Nothing of its own to stamp: the touched record still touches what it points at.
+        if M::TOUCHES {
+            record.__touch_parents(None, db).await?;
+        }
         return Ok(record.clone());
     }
     if let Some((column, current)) = lock_value(record) {
@@ -1869,6 +1908,10 @@ where
         None if M::LOCK_VERSION.is_some() => return Err(stale(record)),
         _ => decode_returned::<M>(&rows)?,
     };
+    if M::TOUCHES {
+        // A touched record touches the parents (and owned rows) of its `touch` relations.
+        stored.__touch_parents(None, db).await?;
+    }
     if M::HOOKED {
         // `touch` runs no save callbacks, but the commit ones (as an update) and `after_touch`.
         defer_settled::<M, E>(&stored, Op::Update, db);

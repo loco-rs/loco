@@ -692,7 +692,7 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                     ))
                 }
             },
-            "touch" if kind == RelationKind::BelongsTo => match value {
+            "touch" if kind != RelationKind::Habtm => match value {
                 Expr::Lit(syn::ExprLit {
                     lit: syn::Lit::Bool(flag),
                     ..
@@ -2103,6 +2103,13 @@ impl<'a> Generator<'a> {
             .iter()
             .filter(|r| r.touch)
             .map(|relation| {
+                if relation.kind != RelationKind::BelongsTo {
+                    let (module, rname) = (&self.module, &relation.name);
+                    return quote! {
+                        db.__report(&#p::uses_of_type::<#module::#rname>(#p::UseContext::Touch))?;
+                        #p::touch_children::<#module::#rname, _>(self, db).await?;
+                    };
+                }
                 let fk = relation
                     .foreign_key
                     .clone()
