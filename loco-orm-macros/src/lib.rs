@@ -907,6 +907,8 @@ struct FieldInfo {
     stamp: Option<Stamp>,
     /// Marked `#[lock_version]` (SPEC §6.5).
     lock_version: bool,
+    /// `#[column(readonly)]` (Rails `attr_readonly`): the changeset has no setter for it.
+    readonly: bool,
     kind: FieldKind,
     /// The `#[validate(..)]` rules, each a statement over `__v` (the `Option<&T>` value)
     /// and `__e` (the errors).
@@ -1385,6 +1387,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
     let mut unmanaged = false;
     let mut declared: Option<Stamp> = None;
     let mut lock_version = false;
+    let mut readonly = false;
     let mut morph_attr = None;
     let mut rules: Vec<Rule> = Vec::new();
     let mut kept = Vec::new();
@@ -1399,6 +1402,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
                     .unwrap_or_default();
                 match (option.as_str(), &meta) {
                     ("default", Meta::Path(_)) => has_default = true,
+                    ("readonly", Meta::Path(_)) => readonly = true,
                     ("generate", Meta::Path(_)) => generate = Some(Generate::Callback),
                     ("generate", Meta::NameValue(pair)) => {
                         let Expr::Path(path) = &pair.value else {
@@ -1542,6 +1546,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
         managed,
         stamp,
         lock_version,
+        readonly,
         kind,
         rules,
         generate,
@@ -1917,6 +1922,7 @@ impl<'a> Generator<'a> {
             let nullable = field.nullable;
             let has_default = field.has_default || field.key || field.managed;
             let is_key = field.key;
+            let readonly_col = field.readonly;
             match &field.kind {
                 FieldKind::Plain => {
                     infos.push(quote! {
@@ -1927,6 +1933,7 @@ impl<'a> Generator<'a> {
                             nullable: #nullable,
                             has_default: #has_default,
                             primary_key: #is_key,
+                            readonly: #readonly_col,
                         }
                     });
                     named.push(if nullable {
@@ -1966,6 +1973,7 @@ impl<'a> Generator<'a> {
                             nullable: false,
                             has_default: false,
                             primary_key: false,
+                            readonly: false,
                         }
                     });
                     infos.push(quote! {
@@ -1976,6 +1984,7 @@ impl<'a> Generator<'a> {
                             nullable: false,
                             has_default: false,
                             primary_key: false,
+                            readonly: false,
                         }
                     });
                     let id_offset = offset + 1;
@@ -3944,7 +3953,7 @@ impl<'a> Generator<'a> {
         let settable = self
             .fields
             .iter()
-            .filter(|f| self.writable && !f.key && !f.lock_version);
+            .filter(|f| self.writable && !f.key && !f.lock_version && !f.readonly);
         for field in settable {
             let ident = &field.ident;
             let ty = &field.ty;
@@ -4017,7 +4026,11 @@ impl<'a> Generator<'a> {
             .fields
             .iter()
             .filter(|f| {
-                self.writable && !f.key && !f.lock_version && matches!(f.kind, FieldKind::Plain)
+                self.writable
+                    && !f.key
+                    && !f.lock_version
+                    && !f.readonly
+                    && matches!(f.kind, FieldKind::Plain)
             })
             .map(|f| {
                 let ident = &f.ident;
@@ -4169,6 +4182,19 @@ impl<'a> Generator<'a> {
                     #[must_use]
                     pub fn restore<C: #p::Column<Model = #model>>(self, column: C) -> Self {
                         Self(self.0.restore(column))
+                    }
+
+                    /// Mark the column changed whatever its value (`attribute_will_change!`).
+                    #[must_use]
+                    pub fn will_change<C: #p::Column<Model = #model> + #module::__settable>(self, column: C) -> Self {
+                        Self(self.0.will_change(column))
+                    }
+
+                    /// Keep the column's value in memory and drop its pending write
+                    /// (`clear_attribute_change`).
+                    #[must_use]
+                    pub fn clear_change<C: #p::Column<Model = #model>>(self, column: C) -> Self {
+                        Self(self.0.clear_change(column))
                     }
 
                     /// Drop every pending change (`restore_attributes`).

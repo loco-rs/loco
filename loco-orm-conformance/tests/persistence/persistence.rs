@@ -1418,3 +1418,198 @@ mod sti {
         check("L528", &previously_new);
     }
 }
+
+// ---- unit D2 (D163): scoped class-level verbs -----------------------------------------------
+//
+// `Topic.where("1=0").scoping { Topic.update(ids, attrs) }` sets an ambient scope that the
+// class-level verb then reads. A query is the scope here: `Topic::filter(none)` is the
+// relation, and finding through it is `Topic.where("1=0").find`. A key is never null, so
+// `id.is_null()` is `1=0`.
+
+/// `Topic.where("1=0").scoping { Topic.update(topic_data.keys, topic_data.values) }`
+/// raising, and the rows left alone.
+async fn scoped_update_finds_nothing(tx: &Transaction<'_>, keys: [&str; 3]) {
+    let mut found = None;
+    for id in [1_i64, 2] {
+        let one = Topic::filter(Topic::id.is_null())
+            .filter(Topic::id.eq(Id::new(id)))
+            .first(tx)
+            .await
+            .required();
+        if found.is_none() {
+            found = Some(one);
+        }
+    }
+    check_err(keys[0], &found.unwrap());
+    for (key, id) in [(keys[1], 1_i64), (keys[2], 2)] {
+        let topic = Topic::find(Id::new(id), tx).await.unwrap();
+        check(key, &topic.content.as_deref().map(plain));
+    }
+}
+
+#[tokio::test]
+async fn persistence__test_class_level_update_is_affected_by_scoping() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    scoped_update_finds_nothing(&tx, ["L189", "L193", "L194"]).await;
+}
+
+#[tokio::test]
+async fn persistence__test_class_level_update_is_affected_by_scoping_2() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    scoped_update_finds_nothing(&tx, ["L271", "L275", "L276"]).await;
+}
+
+#[tokio::test]
+async fn persistence__test_delete_isnt_affected_by_scoping() {
+    // An instance delete is by key: no relation's conditions reach it.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = Topic::find(Id::new(1), &tx).await.unwrap();
+    let before = Topic::query().count(&tx).await.unwrap();
+    topic.delete(&tx).await.unwrap();
+    let after = Topic::query().count(&tx).await.unwrap();
+    check("L930", &(i64::try_from(after).unwrap() - i64::try_from(before).unwrap()));
+}
+
+/// `Topic.where("1=0").scoping { Topic.destroy(1) }` over a `Reply`-bearing topic: the
+/// recorded values are whole `Topic` / `Reply` records, whose `content` is a YAML coder
+/// (`serialized-attribute`).
+macro_rules! serialized_whole_record {
+    ($($name:ident),*) => {$(
+        #[tokio::test]
+        async fn $name() {
+            if known_gap(OracleDialect::Sqlite, "serialized-attribute")
+                || known_gap(OracleDialect::Postgres, "serialized-attribute")
+            {
+                return;
+            }
+            unreachable!("a serialized content column");
+        }
+    )*};
+}
+
+serialized_whole_record!(
+    persistence__test_class_level_destroy_is_affected_by_scoping,
+    persistence__test_class_level_delete_is_affected_by_scoping
+);
+
+// ---- unit D2 (D163): aliases, callbacks that write, default scopes ---------------------------
+
+#[tokio::test]
+async fn persistence__test_increment_aliased_attribute() {
+    // `alias_attribute :available_credit, :credit_limit` is one column with two Rust names.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let account = Account::find(Id::new(accounts::SIGNALS37), &tx).await;
+    check("L302", &account.map(|a| a.credit_limit));
+    check("L305", &bump(&tx, 1).await.map(|a| a.credit_limit));
+    let _ = bump(&tx, 1).await;
+    check("L308", &bump(&tx, 1).await.map(|a| a.credit_limit));
+}
+
+#[tokio::test]
+async fn persistence__test_update_attribute_in_before_validation_respects_callback_chain() {
+    use loco_orm_conformance::ar::assoc::d2::{take_names, D2Named};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    take_names();
+    // The write the callback makes is on the shape being created: one INSERT, and the
+    // `after_create` callback runs once.
+    D2Named::new().title("New Topic").author_name("Not David").create(&tx).await.unwrap();
+    check("L899", &take_names().len());
+}
+
+async fn rename_through_default_scope(keys: &str) {
+    use loco_orm_conformance::ar::assoc::d1::CalledDavid;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let developer = CalledDavid::query().first(&tx).await.unwrap().unwrap();
+    // `developer.name = "John"; developer.save!`: the row now falls outside the default scope.
+    let developer = developer.change().name("John").update(&tx).await.unwrap();
+    // `update_column(:name, "Will")` / `update_columns(name: "Will")` still finds it by key.
+    let updated = developer.change().name("Will").update(&tx).await;
+    check(keys, &updated.is_ok());
+}
+
+#[tokio::test]
+async fn persistence__test_update_column_with_default_scope() {
+    rename_through_default_scope("L1267").await;
+}
+
+#[tokio::test]
+async fn persistence__test_update_columns_with_default_scope() {
+    rename_through_default_scope("L1426").await;
+}
+
+#[tokio::test]
+async fn persistence__test_update_columns_with_one_changed_and_one_updated() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let t = Topic::query().order_by(Topic::id.asc()).first(&tx).await.unwrap().unwrap();
+    // `t.author_name = "John"` stays pending on its changeset while `update_columns(title:)`
+    // writes the other column straight away.
+    let pending = t.clone().change().author_name("John");
+    let written = t.clone().change().title("super_title").update(&tx).await.unwrap();
+    check("L1398", &pending.attribute(Topic::author_name));
+    check("L1399", &written.title);
+    check("L1400", &pending.is_changed());
+    check("L1401", &pending.will_save_change_to(Topic::author_name));
+    let reloaded = Topic::find(t.id, &tx).await.unwrap();
+    check("L1404", &reloaded.author_name);
+    check("L1405", &reloaded.title);
+}
+
+// ---- unit D2 (D163): `query_constraints` ------------------------------------------------------
+
+#[tokio::test]
+async fn persistence__test_primary_key_stays_the_same() {
+    use loco_orm_conformance::models::ClothingItem;
+    let cx = Cx::new(FIXTURES).await;
+    check("L1747", &<ClothingItem as Keyed>::KEY_COLUMN);
+    let _ = cx;
+}
+
+#[tokio::test]
+async fn persistence__test_query_constraints_list_is_nil_for_non_cpk_model() {
+    let cx = Cx::new(FIXTURES).await;
+    check("L1760", &loco_orm_conformance::ar::assoc::r1::Post::query_constraints_list());
+    // `Dashboard` is keyed like `Topic`: one column.
+    check("L1761", &Topic::query_constraints_list());
+    let _ = cx;
+}
+
+/// A model addressed by columns other than its key: `query_constraints :clothing_type, :color`
+/// (`query-constraints`), and the composite-key models of the `Cpk` fixtures
+/// (`persistence-composite-key`).
+macro_rules! constraints_gap {
+    ($slug:literal: $($name:ident),*) => {$(
+        #[tokio::test]
+        async fn $name() {
+            if known_gap(OracleDialect::Sqlite, $slug) || known_gap(OracleDialect::Postgres, $slug) {
+                return;
+            }
+            unreachable!($slug);
+        }
+    )*};
+}
+
+constraints_gap!("query-constraints":
+    persistence__test_update_uses_query_constraints_config,
+    persistence__test_save_uses_query_constraints_config,
+    persistence__test_reload_uses_query_constraints_config,
+    persistence__test_destroy_uses_query_constraints_config,
+    persistence__test_delete_uses_query_constraints_config,
+    persistence__test_update_attribute_uses_query_constraints_config,
+    persistence__test_it_is_possible_to_update_parts_of_the_query_constraints_config,
+    persistence__test_child_keeps_parents_query_constraints,
+    persistence__test_child_class_with_query_constraints_overrides_parents
+);
+constraints_gap!("persistence-composite-key":
+    persistence__test_query_constraints_list_equals_to_composite_primary_key,
+    persistence__test_child_keeps_parents_query_constraints_derived_from_composite_pk
+);
+constraints_gap!("keyless-model":
+    persistence__test_query_constraints_list_is_nil_if_primary_key_is_nil
+);

@@ -407,3 +407,244 @@ async fn transaction_callbacks__test_set_callback_with_on() {
     }
     unreachable!("no run-time callback mutation");
 }
+
+// ---- rollback callbacks (unit D2, D163) ---------------------------------------------------------
+//
+// Rails' `Topic.transaction { @first.save!; raise ActiveRecord::Rollback }` is a transaction
+// block that ends with `set_rollback_only()`.
+
+use loco_orm_conformance::ar::assoc::d2::{count_of, take_rows, D2Topic};
+
+/// Run `body` in a transaction on the isolated database that rolls back.
+async fn rolled_back<F>(cx: &Cx, body: F)
+where
+    F: AsyncFnOnce(&loco_orm::Transaction<'_>) -> loco_orm::Result<()>,
+{
+    cx.db()
+        .transaction::<_, _, loco_orm::Error>(async |tx| {
+            body(tx).await?;
+            tx.set_rollback_only();
+            Ok(())
+        })
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn transaction_callbacks__test_call_after_rollback_after_transaction_rollsback() {
+    let cx = Cx::isolated(FIXTURES).await;
+    let first = first(cx.db()).await;
+    take_events();
+    rolled_back(&cx, async |tx| first.change().update(tx).await.map(|_| ())).await;
+    check("L263", &plain(&take_events()));
+}
+
+#[tokio::test]
+async fn transaction_callbacks__test_only_call_after_rollback_on_update_after_transaction_rollsback_for_existing_record(
+) {
+    let cx = Cx::isolated(FIXTURES).await;
+    let first = first(cx.db()).await;
+    take_events();
+    rolled_back(&cx, async |tx| first.change().update(tx).await.map(|_| ())).await;
+    // `add_transaction_execution_blocks`: only the `on: :update` rollback block ran.
+    let rollbacks: Vec<String> = take_events().into_iter().filter(|e| e.starts_with("rollback")).collect();
+    check("L274", &on_ops(&rollbacks));
+}
+
+#[tokio::test]
+async fn transaction_callbacks__test_only_call_after_rollback_on_update_after_transaction_rollsback_for_existing_record_on_touch(
+) {
+    use loco_orm_conformance::ar::assoc::a3::{take_log, TouchedTopic};
+    let cx = Cx::isolated(FIXTURES).await;
+    let first = TouchedTopic::find(Id::new(topics::FIRST), cx.db()).await.unwrap();
+    take_log();
+    rolled_back(&cx, async |tx| first.touch(tx).await.map(|_| ())).await;
+    check("L285", &take_log());
+}
+
+#[tokio::test]
+async fn transaction_callbacks__test_only_call_after_rollback_on_destroy_after_transaction_rollsback_for_destroyed_record(
+) {
+    let cx = Cx::isolated(FIXTURES).await;
+    let first = first(cx.db()).await;
+    take_events();
+    rolled_back(&cx, async |tx| first.delete(tx).await.map(|_| ())).await;
+    let rollbacks: Vec<String> = take_events().into_iter().filter(|e| e.starts_with("rollback")).collect();
+    check("L296", &on_ops(&rollbacks));
+}
+
+#[tokio::test]
+async fn transaction_callbacks__test_only_call_after_rollback_on_create_after_transaction_rollsback_for_new_record(
+) {
+    let cx = Cx::isolated(FIXTURES).await;
+    take_events();
+    rolled_back(&cx, async |tx| {
+        TopicWithCallbacks::new().title("New topic").create(tx).await.map(|_| ())
+    })
+    .await;
+    let rollbacks: Vec<String> = take_events().into_iter().filter(|e| e.starts_with("rollback")).collect();
+    check("L308", &on_ops(&rollbacks));
+}
+
+#[tokio::test]
+async fn transaction_callbacks__test_only_call_after_rollback_on_records_rolled_back_to_a_savepoint() {
+    let cx = Cx::isolated(FIXTURES).await;
+    let first = D2Topic::find(Id::new(topics::FIRST), cx.db()).await.unwrap();
+    let second = D2Topic::find(Id::new(3), cx.db()).await.unwrap();
+    let (first_id, second_id) = (*first.id.get(), *second.id.get());
+    take_rows();
+    cx.db()
+        .transaction::<_, _, loco_orm::Error>(async |tx| {
+            first.change().update(tx).await?;
+            tx.transaction::<_, _, loco_orm::Error>(async |inner| {
+                second.change().update(inner).await?;
+                inner.set_rollback_only();
+                Ok(())
+            })
+            .await
+        })
+        .await
+        .unwrap();
+    let rows = take_rows();
+    check("L349", &count_of(&rows, first_id, "commit"));
+    check("L350", &count_of(&rows, first_id, "rollback"));
+    check("L351", &count_of(&rows, second_id, "commit"));
+    check("L352", &count_of(&rows, second_id, "rollback"));
+}
+
+#[tokio::test]
+async fn transaction_callbacks__test_only_call_after_rollback_on_records_rolled_back_to_a_savepoint_when_release_savepoint_fails(
+) {
+    let cx = Cx::isolated(FIXTURES).await;
+    let first = D2Topic::find(Id::new(topics::FIRST), cx.db()).await.unwrap();
+    let id = *first.id.get();
+    take_rows();
+    cx.db()
+        .transaction::<_, _, loco_orm::Error>(async |tx| {
+            first.clone().change().update(tx).await?;
+            for _ in 0..2 {
+                tx.transaction::<_, _, loco_orm::Error>(async |inner| {
+                    first.clone().change().update(inner).await?;
+                    inner.set_rollback_only();
+                    Ok(())
+                })
+                .await?;
+            }
+            Ok(())
+        })
+        .await
+        .unwrap();
+    let rows = take_rows();
+    check("L374", &count_of(&rows, id, "commit"));
+    check("L375", &count_of(&rows, id, "rollback"));
+}
+
+// ---- before_commit and a rolled-back delete (unit D2, D163) ------------------------------------
+
+use loco_orm_conformance::ar::assoc::d2::{take_names, D2Destroy, D2Multi};
+
+#[tokio::test]
+async fn transaction_callbacks__test_before_commit_actions() {
+    let cx = Cx::isolated(FIXTURES).await;
+    take_names();
+    D2Multi::new().create(cx.db()).await.unwrap();
+    let names: Vec<Sym> = take_names().iter().map(|n| Sym::new(n)).collect();
+    check("L634", &names);
+}
+
+#[tokio::test]
+async fn transaction_callbacks__test_rollback_on_multiple_deletions() {
+    let cx = Cx::isolated(FIXTURES).await;
+    let topic = D2Destroy::new().create(cx.db()).await.unwrap();
+    let clone = D2Destroy::find(topic.id, cx.db()).await.unwrap();
+    take_names();
+    // `before_destroy_for_transaction`: the clone updates and destroys itself first.
+    rolled_back(&cx, async |tx| {
+        topic.clone().change().author_name("Test Author").update(tx).await?;
+        clone.clone().change().author_name("Test Author Clone").update(tx).await?;
+        clone.clone().delete(tx).await?;
+        let _gone = topic.clone().delete(tx).await;
+        Ok(())
+    })
+    .await;
+    // Neither record is destroyed once the transaction is undone, and each still has the
+    // change it was about to save.
+    let (topic, clone) = (
+        D2Destroy::find(topic.id, cx.db()).await,
+        D2Destroy::find(clone.id, cx.db()).await,
+    );
+    check("L834", &topic.is_ok());
+    check("L835", &clone.is_ok());
+    let pending = |record: D2Destroy, name: &str| {
+        record.change().author_name(name).attribute_change(D2Destroy::author_name)
+    };
+    check("L836", &pending(topic.unwrap(), "Test Author"));
+    check("L837", &pending(clone.unwrap(), "Test Author Clone"));
+    let names: Vec<Sym> = take_names().iter().map(|n| Sym::new(n)).collect();
+    check("L839", &names);
+}
+
+// ---- known gaps (unit D2, D163) ----------------------------------------------------------------
+
+/// `after_commit` / `before_commit` are `fn(&M, Op)`: a callback has no handle to write with
+/// (`commit-callback-writes`).
+macro_rules! commit_callback_writes {
+    ($name:ident) => {
+        #[tokio::test]
+        async fn $name() {
+            if known_gap(OracleDialect::Sqlite, "commit-callback-writes")
+                || known_gap(OracleDialect::Postgres, "commit-callback-writes")
+            {
+                return;
+            }
+            unreachable!("a commit callback cannot write");
+        }
+    };
+}
+
+commit_callback_writes!(transaction_callbacks__test_save_in_after_create_commit_wont_invoke_extra_after_create_commit);
+commit_callback_writes!(transaction_callbacks__test_before_commit_update_in_same_transaction);
+
+/// One callback per record per transaction, run on the last instance saved
+/// (`after-commit-dedupe`).
+macro_rules! after_commit_dedupe {
+    ($name:ident) => {
+        #[tokio::test]
+        async fn $name() {
+            if known_gap(OracleDialect::Sqlite, "after-commit-dedupe")
+                || known_gap(OracleDialect::Postgres, "after-commit-dedupe")
+            {
+                return;
+            }
+            unreachable!("commit callbacks run once per write");
+        }
+    };
+}
+
+after_commit_dedupe!(transaction_callbacks__test_created_callback_called_on_last_to_save_of_separate_instances_in_a_transaction);
+after_commit_dedupe!(transaction_callbacks__test_updated_callback_called_on_last_to_save_of_separate_instances_in_a_transaction);
+
+/// Commit and rollback callbacks cannot fail (`fn(&M, Op)`): a callback that raises, and the
+/// state a raise leaves behind, are not expressible (`commit-callback-writes`).
+macro_rules! fallible_callbacks {
+    ($($name:ident),*) => {$(
+        #[tokio::test]
+        async fn $name() {
+            if known_gap(OracleDialect::Sqlite, "commit-callback-writes")
+                || known_gap(OracleDialect::Postgres, "commit-callback-writes")
+            {
+                return;
+            }
+            unreachable!("a commit callback cannot fail");
+        }
+    )*};
+}
+
+fallible_callbacks!(
+    transaction_callbacks__test_before_commit_exception_should_pop_transaction_stack,
+    transaction_callbacks__test_after_commit_callback_should_not_swallow_errors,
+    transaction_callbacks__test_after_commit_callback_when_raise_should_not_restore_state,
+    transaction_callbacks__test_after_rollback_callback_should_not_swallow_errors_when_set_to_raise,
+    transaction_callbacks__test_after_rollback_callback_when_raise_should_restore_state,
+    transaction_callbacks__test_after_commit_chain_not_called_on_errors
+);

@@ -1,0 +1,5 @@
+error[E0599]: no method named `color` found for struct `ReadonlyMinivanChanges<T>` in the current scope
+ --> tests/ui/persistence_persistence__test_update_attribute_for_readonly_attribute_2.rs:9:30
+  |
+9 |     let _ = minivan.change().color("black").update(tx).await;
+  |                              ^^^^^ method not found in `ReadonlyMinivanChanges<loco_orm::write::OneRow>`
