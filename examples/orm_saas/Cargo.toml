@@ -11,9 +11,9 @@ default-run = "orm_saas-cli"
 # through loco-rs's `orm` feature instead of Sea-ORM.
 
 [dependencies]
-loco-rs = { path = "../..", default-features = false, features = ["orm", "auth", "cli", "worker", "mailer", "db-sqlite", "cache_inmem", "generators"] }
+loco-rs = { path = "../..", default-features = false, features = ["orm", "auth", "cli", "worker", "mailer", "db-sqlite", "db-postgres", "cache_inmem", "generators"] }
 # Direct dependency: `#[model]`, `migrations!` emit `::loco_orm::..` paths (friction B1).
-loco-orm = { path = "../../loco-orm", default-features = false, features = ["sqlite"] }
+loco-orm = { path = "../../loco-orm", default-features = false, features = ["sqlite", "postgres"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1" }
 tokio = { version = "1.45", default-features = false, features = ["rt-multi-thread"] }
@@ -34,7 +34,7 @@ path = "src/bin/main.rs"
 required-features = []
 
 [dev-dependencies]
-loco-rs = { path = "../..", default-features = false, features = ["orm", "testing-core", "db-sqlite"] }
+loco-rs = { path = "../..", default-features = false, features = ["orm", "testing-core", "db-sqlite", "db-postgres"] }
 serial_test = { version = "3.1.1" }
 insta = { version = "1.34", features = ["filters"] }
 

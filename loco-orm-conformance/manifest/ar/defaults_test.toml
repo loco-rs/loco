@@ -99,8 +99,8 @@ area = "persistence"
 ruby = "test_default_binary_string"
 class = "DefaultBinaryTest"
 kind = "def"
-status = "deferred(schema-reflection)"
-decision = "D61"
+status = "na(R15)"
+decision = "D151"
 tags = ["was:na(R10)"]
 
 [[test]]

@@ -1101,3 +1101,6 @@ Opus review of S2 (D120): merge after fixes. These are the fixes.
 - **`after_touch` on a touched parent**, and its commit callbacks, as for `touch`.
 - **Cost.** `defer_settled` shares one `Arc` copy of the row between the commit and rollback closures and boxes `before_commit` only when the chain registered one.
 - `callbacks::Loaded` / `Pending` are `Fetched` / `Staged`. `dirty_test` L922 is ported (the after half of an around callback receives the stored row), so `around-callback-dirty` is not a gap. The callback tests moved to `loco-orm/tests/callbacks_chain.rs`; `a3_features.rs` is D81's again.
+
+## D151 amendment (H2, 6 Dec)
+D151.8 and D120.10 kept `primary_keys__test_schema_typed_primary_key_column` and `defaults__test_default_binary_string` as `deferred(schema-reflection)`. Rails runs both on MySQL only, so they are `na(R15)` (MySQL-only), citing D151. The example apps' test databases are per-boot on Postgres (unique name, dropped on drop) and the SQLite file is per binary.
