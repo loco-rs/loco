@@ -56,18 +56,24 @@ async fn relations__test_first_or_create_with_no_parameters() {
 async fn relations__test_first_or_create_with_array() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `first_or_create([{..}, {..}])` creates both when none match; the next call finds the first.
-    let mut made = Vec::new();
-    for name in ["parrot", "parakeet"] {
-        made.push(green().create(YBird::new().name(name), &tx).await);
-    }
-    for r in &made {
-        check("L1430", &r.is_ok());
+    let several = green()
+        .first_or_create_many(
+            [YBird::new().name("parrot"), YBird::new().name("parakeet")],
+            &tx,
+        )
+        .await
+        .unwrap();
+    for bird in &several {
+        check("L1430", &(*bird.id.get() > 0));
     }
     let same = green()
-        .first_or_create(YBird::new().name("hummingbird"), &tx)
-        .await;
-    check("L1434", &same.map(|(b, _)| b).ok());
+        .first_or_create_many(
+            [YBird::new().name("hummingbird"), YBird::new().name("macaw")],
+            &tx,
+        )
+        .await
+        .unwrap();
+    check("L1434", &same.first().cloned());
 }
 
 #[tokio::test]
@@ -120,28 +126,38 @@ async fn relations__test_first_or_create_bang_with_invalid_block() {
 async fn relations__test_first_or_create_bang_with_valid_array() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut made = Vec::new();
-    for name in ["parrot", "parakeet"] {
-        made.push(green().create(YBird::new().name(name), &tx).await);
-    }
-    for r in &made {
-        check("L1484", &r.is_ok());
+    let several = green()
+        .first_or_create_many(
+            [YBird::new().name("parrot"), YBird::new().name("parakeet")],
+            &tx,
+        )
+        .await
+        .unwrap();
+    for bird in &several {
+        check("L1484", &(*bird.id.get() > 0));
     }
     let same = green()
-        .first_or_create(YBird::new().name("hummingbird"), &tx)
-        .await;
-    check("L1488", &same.map(|(b, _)| b).ok());
+        .first_or_create_many(
+            [YBird::new().name("hummingbird"), YBird::new().name("macaw")],
+            &tx,
+        )
+        .await
+        .unwrap();
+    check("L1488", &same.first().cloned());
 }
 
 #[tokio::test]
 async fn relations__test_first_or_create_bang_with_invalid_array() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // The second element has no name.
-    let first = green().create(YBird::new().name("parrot"), &tx).await;
-    let second = green().create(YBird::new().pirate_id(1), &tx).await;
-    let _ = first;
-    check_err("L1492", &second);
+    // The second element has no name: the call raises.
+    let r = green()
+        .first_or_create_many(
+            [YBird::new().name("parrot"), YBird::new().pirate_id(1)],
+            &tx,
+        )
+        .await;
+    check_err("L1492", &r);
 }
 
 #[tokio::test]

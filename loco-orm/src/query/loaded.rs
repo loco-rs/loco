@@ -148,3 +148,19 @@ impl<T> Loaded<T> {
         !self.any_of(f)
     }
 }
+
+impl<M: crate::model::Writable + crate::model::Keyed, S> Query<M, S, ()> {
+    /// Rails `first_or_create([{..}, {..}])`: the first matching row alone when there is one,
+    /// else every shape created through this query (`create_many`); the first error stops it.
+    pub async fn first_or_create_many<E, N, I>(self, rows: I, db: &E) -> Result<Vec<M>>
+    where
+        E: Executor + crate::exec::Suits<M::Write>,
+        N: crate::write::PartialRow<M>,
+        I: IntoIterator<Item = N>,
+    {
+        match self.clone().first(db).await? {
+            Some(found) => Ok(vec![found]),
+            None => self.create_many(rows, db).await,
+        }
+    }
+}
