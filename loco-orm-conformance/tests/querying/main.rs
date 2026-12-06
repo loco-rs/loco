@@ -28,6 +28,7 @@ mod explain_subscriber;
 /// `finder_test.rb`: 278 manifest rows, 166 `port`.
 mod finder;
 mod finder_q3;
+mod finder_q4;
 mod q3_gaps;
 /// `finder_respond_to_test.rb`: 9 manifest rows, 0 `port`.
 mod finder_respond_to {}

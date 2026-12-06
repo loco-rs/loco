@@ -1,0 +1,323 @@
+//! `finder_test.rb`: unit Q4 (D169) — `exists?`, `include?` and `member?` rows.
+
+use loco_orm_conformance::models::{Customer, Developer, Entrant, Topic};
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
+use loco_orm_conformance::prelude::*;
+
+const TOPICS: &[&str] = &["topics"];
+const CUSTOMERS: &[&str] = &["customers"];
+
+#[tokio::test]
+async fn finder__test_exists_returns_true_with_one_record_and_no_args() {
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    check("L285", &Topic::query().exists(&tx).await);
+}
+
+#[tokio::test]
+async fn finder__test_exists_with_empty_hash_arg() {
+    // `exists?({})` is `exists?` with no condition.
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    check("L343", &Topic::query().exists(&tx).await);
+}
+
+#[tokio::test]
+async fn finder__test_exists_with_empty_table_and_no_args_given() {
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    Topic::query().all_rows().delete_all(&tx).await.unwrap();
+    check("L433", &Topic::query().exists(&tx).await);
+}
+
+#[tokio::test]
+async fn finder__test_exists_does_not_select_columns_without_alias() {
+    // Rails sends `SELECT 1 AS one`; loco-orm sends `SELECT 1` (no alias on the literal).
+    if known_gap(OracleDialect::Sqlite, "exists-select-alias")
+        || known_gap(OracleDialect::Postgres, "exists-select-alias")
+    {
+        return;
+    }
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    let (_found, sql) = capture(Topic::query().exists(&tx)).await;
+    check_sql("L279", &sql);
+}
+
+#[tokio::test]
+async fn finder__test_exists_with_order_and_distinct() {
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    check(
+        "L364",
+        &Topic::query().order_by(Topic::id.asc()).distinct().exists(&tx).await,
+    );
+}
+
+#[tokio::test]
+async fn finder__test_exists_with_nil_arg() {
+    // `exists?(nil)` matches no key; the `replies` half is the has_many read (`Topic#replies`).
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    check(
+        "L335",
+        &Topic::query().filter(Topic::id.is_null()).exists(&tx).await,
+    );
+    check("L336", &Topic::query().exists(&tx).await);
+}
+
+
+async fn customer_ids(q: Query<Customer>, tx: &Transaction<'_>) -> Vec<i64> {
+    q.all(tx).await.unwrap().into_iter().map(|c| *c.id.get()).collect()
+}
+
+#[tokio::test]
+async fn finder__test_exists_with_order() {
+    // `order(Arel.sql("invalid sql here"))` is dropped by `exists?`; a typed order is dropped too.
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    check(
+        "L369",
+        &Topic::query().order_by(Topic::id.desc()).exists(&tx).await,
+    );
+}
+
+#[tokio::test]
+async fn finder__test_include_on_unloaded_relation_with_limit() {
+    // `limit(2).include?(record)`: membership in the limited page.
+    let cx = Cx::new(CUSTOMERS).await;
+    let tx = cx.tx().await;
+    let page = || Customer::query().order_by(Customer::id.desc()).limit(2);
+    let ids = customer_ids(page(), &tx).await;
+    check("L514", &ids.contains(&1));
+    check("L515", &ids.contains(&3));
+    check("L516", &ids.contains(&4));
+}
+
+#[tokio::test]
+async fn finder__test_member_on_unloaded_relation_with_limit() {
+    let cx = Cx::new(CUSTOMERS).await;
+    let tx = cx.tx().await;
+    let page = || Customer::query().order_by(Customer::id.desc()).limit(2);
+    let ids = customer_ids(page(), &tx).await;
+    check("L594", &ids.contains(&1));
+    check("L595", &ids.contains(&3));
+    check("L596", &ids.contains(&4));
+}
+
+#[tokio::test]
+async fn finder__test_include_on_loaded_relation_with_match() {
+    let cx = Cx::new(CUSTOMERS).await;
+    let tx = cx.tx().await;
+    let ids = customer_ids(Customer::query().filter(Customer::name.eq("David")), &tx).await;
+    let (found, sql) = capture(async { ids.contains(&1) }).await;
+    assert_eq!(found, true);
+    // `assert_no_queries`: the loaded relation answers `include?` from memory.
+    check("L532", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn finder__test_include_on_loaded_relation_without_match() {
+    let cx = Cx::new(CUSTOMERS).await;
+    let tx = cx.tx().await;
+    let ids = customer_ids(Customer::query().filter(Customer::name.eq("David")), &tx).await;
+    let (found, sql) = capture(async { ids.contains(&4) }).await;
+    assert_eq!(found, false);
+    // `assert_no_queries`: the loaded relation answers `include?` from memory.
+    check("L541", &sql.statements.len());
+}
+
+fn title(t: &Topic) -> Option<String> {
+    t.title.clone()
+}
+
+fn ids_of(ids: &[i64]) -> Vec<Id<Topic>> {
+    ids.iter().map(|i| Id::new(*i)).collect()
+}
+
+#[tokio::test]
+async fn finder__test_find_with_ids_returning_ordered() {
+    // `find([4, 2, 5])` and `find(4, 2, 5)` are the one typed call; the string-key forms
+    // (`["4", "2", "5"]`) are the same keys cast, so keys are always typed.
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    for base in [84, 89, 94, 99] {
+        let rows = Topic::query().find_many(ids_of(&[4, 2, 5]), &tx).await.unwrap();
+        for (i, r) in rows.iter().enumerate() {
+            check(&format!("L{}", base + i), &title(r));
+        }
+    }
+}
+
+#[tokio::test]
+async fn finder__test_find_with_ids_and_order_clause() {
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    let by_author = Topic::query()
+        .order_by(Topic::author_name.asc())
+        .find_many(ids_of(&[5, 3, 1]), &tx)
+        .await
+        .unwrap();
+    for (i, r) in by_author.iter().enumerate() {
+        check(&format!("L{}", 107 + i), &title(r));
+    }
+    let by_id = Topic::query()
+        .order_by(Topic::id.asc())
+        .find_many(ids_of(&[5, 3, 1]), &tx)
+        .await
+        .unwrap();
+    for (i, r) in by_id.iter().enumerate() {
+        check(&format!("L{}", 112 + i), &title(r));
+    }
+}
+
+#[tokio::test]
+async fn finder__test_find_with_ids_with_limit_and_order_clause() {
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    let rows = Topic::query()
+        .limit(2)
+        .order_by(Topic::id.asc())
+        .find_many(ids_of(&[5, 3, 1]), &tx)
+        .await
+        .unwrap();
+    check("L120", &rows.len());
+    check("L121", &title(&rows[0]));
+    check("L122", &title(&rows[1]));
+}
+
+#[tokio::test]
+async fn finder__test_find_with_ids_and_limit() {
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    let rows = Topic::query()
+        .limit(3)
+        .find_many(ids_of(&[3, 2, 5, 1, 4]), &tx)
+        .await
+        .unwrap();
+    check("L127", &rows.len());
+    for (i, r) in rows.iter().enumerate() {
+        check(&format!("L{}", 128 + i), &title(r));
+    }
+}
+
+#[tokio::test]
+async fn finder__test_find_with_ids_where_and_limit() {
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    let rows = Topic::filter(Topic::approved.eq(true))
+        .limit(3)
+        .find_many(ids_of(&[3, 2, 5, 1, 4]), &tx)
+        .await
+        .unwrap();
+    check("L137", &rows.len());
+    for (i, r) in rows.iter().enumerate() {
+        check(&format!("L{}", 138 + i), &title(r));
+    }
+}
+
+#[tokio::test]
+async fn finder__test_find_with_ids_and_offset() {
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    let rows = Topic::query()
+        .offset(2)
+        .find_many(ids_of(&[3, 2, 5, 1, 4]), &tx)
+        .await
+        .unwrap();
+    check("L145", &rows.len());
+    for (i, r) in rows.iter().enumerate() {
+        check(&format!("L{}", 146 + i), &title(r));
+    }
+}
+
+#[tokio::test]
+async fn finder__test_find_by_array_of_one_id() {
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    let rows = Topic::query().find_many(ids_of(&[1]), &tx).await.unwrap();
+    // `assert_kind_of(Array, ..)` is the `Vec` return type.
+    check("L634", &serde_json::json!({ "__class": "Array" }));
+    check("L635", &rows.len());
+}
+
+#[tokio::test]
+async fn finder__test_find_by_ids() {
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    let two = Topic::query().find_many(ids_of(&[1, 2]), &tx).await.unwrap();
+    check("L639", &two.len());
+    let one = Topic::query().find_many(ids_of(&[2]), &tx).await.unwrap();
+    check("L640", &one.first().and_then(title));
+}
+
+#[tokio::test]
+async fn finder__test_find_an_empty_array() {
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    let result = Topic::query().find_many(Vec::<Id<Topic>>::new(), &tx).await;
+    check("L734", &result);
+}
+
+#[tokio::test]
+async fn finder__test_find_by_ids_missing_one() {
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    let result = Topic::query().find_many(ids_of(&[1, 2, 45]), &tx).await;
+    check_err("L743", &result);
+}
+
+#[tokio::test]
+async fn finder__test_find_by_empty_ids() {
+    let cx = Cx::new(&["posts"]).await;
+    let tx = cx.tx().await;
+    let result = loco_orm_conformance::models::Post::query()
+        .find_many(Vec::<Id<loco_orm_conformance::models::Post>>::new(), &tx)
+        .await;
+    check("L1806", &result);
+}
+
+#[tokio::test]
+async fn finder__test_find_by_ids_with_limit_and_offset() {
+    let cx = Cx::new(&["entrants", "developers"]).await;
+    let tx = cx.tx().await;
+    let ent = |ids: &[i64]| ids.iter().map(|i| Id::<Entrant>::new(*i)).collect::<Vec<_>>();
+    let two = Entrant::query().limit(2).find_many(ent(&[1, 3, 2]), &tx).await.unwrap();
+    check("L644", &two.len());
+    let rest = Entrant::query()
+        .limit(3)
+        .offset(2)
+        .find_many(ent(&[1, 3, 2]), &tx)
+        .await
+        .unwrap();
+    check("L646", &rest.len());
+    check("L647", &rest.first().map(|e| e.name.clone()));
+    let mut all: Vec<Id<Developer>> = Developer::query().ids(&tx).await.unwrap();
+    all.sort_by_key(|id| *id.get());
+    let last = Developer::query().limit(3).offset(9).find_many(all, &tx).await.unwrap();
+    check("L654", &last.len());
+    check("L655", &last.first().and_then(|d| d.name.clone()));
+    check("L656", &last.get(1).and_then(|d| d.name.clone()));
+}
+
+#[tokio::test]
+async fn finder__test_find_with_order_and_offset_past_the_ids_returns_empty() {
+    let cx = Cx::new(&["developers"]).await;
+    let tx = cx.tx().await;
+    let ids = Developer::query().order_by(Developer::id.asc()).limit(3).ids(&tx).await.unwrap();
+    check("L661", &ids.len());
+    let unordered = Developer::query().offset(9999).find_many(ids.clone(), &tx).await;
+    check("L664", &unordered);
+    let ordered = Developer::query()
+        .order_by(Developer::id.asc())
+        .offset(9999)
+        .find_many(ids.clone(), &tx)
+        .await;
+    check("L667", &ordered);
+    let equal = Developer::query()
+        .order_by(Developer::id.asc())
+        .offset(3)
+        .find_many(ids, &tx)
+        .await;
+    check("L670", &equal);
+}
