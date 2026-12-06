@@ -728,25 +728,9 @@ async fn associations__has_many_associations__test_dependence_on_account() {
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_depends_and_nullify() {
-    // Rails L1954: assoc-fixture-models
-    if gap("assoc-fixture-models") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn associations__has_many_associations__test_depends_and_nullify_on_polymorphic_assoc() {
     // Rails L1968: morph-optional
     if gap("morph-optional") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_restrict_with_exception() {
-    // Rails L1984: assoc-fixture-models
-    if gap("assoc-fixture-models") {
         return;
     }
 }
@@ -927,14 +911,6 @@ async fn associations__has_many_associations__test_destroy_with_bang_bubbles_err
 async fn associations__has_many_associations__test_create_children_could_be_rolled_back_by_after_save() {
     // Rails L3177: association-state
     if gap("association-state") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_has_many_with_out_of_range_value() {
-    // Rails L3188: assoc-fixture-models
-    if gap("assoc-fixture-models") {
         return;
     }
 }

@@ -374,3 +374,58 @@ async fn associations__has_many_associations__test_delete_all_on_association_wit
     assert_eq!(expected, loaded_sql);
     check("L345", &loaded_sql.statements);
 }
+
+#[tokio::test]
+async fn associations__has_many_associations__test_depends_and_nullify() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let core = HCore::find(6, &tx).await.unwrap();
+    let account = core.related(HCore::account).first(&tx).await.unwrap().unwrap();
+    check("L1958", &AsRails(&account));
+    let companies = core.related(HCore::companies).order_by(HCoreCompany::id).all(&tx).await.unwrap();
+    check("L1959", &companies.iter().map(AsRails).collect::<Vec<_>>());
+    core.clone().delete(&tx).await.unwrap();
+    check("L1961", &HCoreAccount::find(account.id, &tx).await.unwrap().firm_id);
+    check("L1962", &HCoreCompany::find(7, &tx).await.unwrap().client_of);
+    check("L1963", &HCoreCompany::find(8, &tx).await.unwrap().client_of);
+    check("L1965", &HCoreAccount::query().count(&tx).await.unwrap());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_restrict_with_exception() {
+    use loco_orm_conformance::ar::assoc::f2::{RestrictedChild, RestrictedWithExceptionFirm};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = RestrictedWithExceptionFirm::new().name("restrict").create(&tx).await.unwrap();
+    firm.assoc(RestrictedWithExceptionFirm::companies)
+        .create(RestrictedChild::new().name("child"), &tx)
+        .await
+        .unwrap();
+    check_err("L1989", &firm.clone().delete(&tx).await);
+    check(
+        "L1990",
+        &RestrictedWithExceptionFirm::query()
+            .filter(RestrictedWithExceptionFirm::name.eq("restrict"))
+            .exists(&tx)
+            .await
+            .unwrap(),
+    );
+    check(
+        "L1991",
+        &firm
+            .related(RestrictedWithExceptionFirm::companies)
+            .filter(RestrictedChild::name.eq("child"))
+            .exists(&tx)
+            .await
+            .unwrap(),
+    );
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_has_many_with_out_of_range_value() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let reference = HReference::new().id(Id::new(2_147_483_648_i64)).create(&tx).await.unwrap();
+    let jobs = reference.related(HReference::ideal_jobs).all(&tx).await.unwrap();
+    check("L3190", &relation("Job", &Ok(jobs)));
+}

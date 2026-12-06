@@ -136,6 +136,7 @@ crate::ser_model!(HReader);
 /// `Reference` (`reference.rb`): `belongs_to :person`.
 #[model(table = "references")]
 #[belongs_to(person: HPerson)]
+#[has_many(ideal_jobs: HJob, foreign_key = ideal_reference_id)]
 pub struct HReference {
     pub id: Id<HReference>,
     pub person_id: Option<Id<HPerson>>,
@@ -145,3 +146,59 @@ pub struct HReference {
     pub lock_version: Option<i32>,
 }
 crate::ser_model!(HReference);
+
+// ---- depends_and_nullify (`companies(:rails_core)`) ------------------------------------------
+
+/// `DependentFirm`: `has_one :account, dependent: :nullify`, `has_many :companies, foreign_key:
+/// "client_of", dependent: :nullify`.
+#[model(table = "companies")]
+#[has_one(account: HCoreAccount, foreign_key = firm_id, dependent = nullify)]
+#[has_many(companies: HCoreCompany, foreign_key = client_of, dependent = nullify)]
+pub struct HCore {
+    pub id: Id<HCore>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub name: Option<String>,
+}
+crate::ser_model!(HCore);
+
+/// A whole `Account` row (compare it through `AsRails`).
+#[model(table = "accounts")]
+pub struct HCoreAccount {
+    pub id: Id<HCoreAccount>,
+    pub firm_id: Option<Id<HCore>>,
+    pub firm_name: Option<String>,
+    pub credit_limit: Option<i32>,
+    pub status: Option<String>,
+    #[timestamp(none)]
+    pub updated_at: Option<NaiveDateTime>,
+}
+crate::ser_model!(HCoreAccount);
+
+/// A whole `companies` row, the child of `HCore#companies` (compare it through `AsRails`).
+#[model(table = "companies")]
+pub struct HCoreCompany {
+    pub id: Id<HCoreCompany>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub firm_id: Option<i64>,
+    pub firm_name: Option<String>,
+    pub name: Option<String>,
+    pub client_of: Option<Id<HCore>>,
+    #[column(default)]
+    pub rating: Option<i64>,
+    pub account_id: Option<i64>,
+    #[column(default)]
+    pub description: Option<String>,
+    #[column(default)]
+    pub status: Option<i32>,
+}
+crate::ser_model!(HCoreCompany);
+
+/// `Job` (`job.rb`): the `ideal_jobs` of a `Reference` read `jobs.ideal_reference_id`.
+#[model(table = "jobs")]
+pub struct HJob {
+    pub id: Id<HJob>,
+    pub ideal_reference_id: Option<Id<HReference>>,
+}
+crate::ser_model!(HJob);
