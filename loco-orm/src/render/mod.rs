@@ -13,7 +13,6 @@ mod dual;
 #[cfg(feature = "legacy-render")]
 mod legacy;
 pub mod reflect;
-pub mod reflect_table;
 pub(crate) mod sql;
 
 use crate::ast::{DeleteAst, InsertAst, SelectAst, Statement, UpdateAst};

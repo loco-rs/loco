@@ -183,7 +183,7 @@ async fn schema_dumper__test_schema_dump_with_regexp_ignored_table() {
 
 /// Rails' spelling of a dumped index (`t.index ["a", "b"], name: "n", order: { b: :desc }`),
 /// written from the typed index so the oracle compares Rails' text with the same value.
-fn rails_index(i: &loco_orm::migrate::DumpIndex) -> String {
+fn rails_index(i: &loco_orm::migrate::reflect::DbIndex) -> String {
     let cols: Vec<String> = i.columns.iter().map(|c| format!("{c:?}")).collect();
     let mut out = format!("t.index [{}], name: {:?}", cols.join(", "), i.name);
     if i.desc.len() == i.columns.len() && !i.desc.is_empty() {
@@ -192,7 +192,7 @@ fn rails_index(i: &loco_orm::migrate::DumpIndex) -> String {
         let each: Vec<String> = i.desc.iter().map(|c| format!("{c}: :desc")).collect();
         out.push_str(&format!(", order: {{ {} }}", each.join(", ")));
     }
-    if let Some(w) = &i.where_ {
+    if let Some(w) = &i.where_clause {
         out.push_str(&format!(", where: {w:?}"));
     }
     if i.nulls_not_distinct {
@@ -278,7 +278,7 @@ async fn schema_dumper__test_schema_dumps_check_constraints() {
         .iter()
         .flat_map(|t| &t.checks)
         .find(|c| c.name.as_deref().is_some_and(|n| n.contains("products_price_check")))
-        .map(|c| format!("t.check_constraint {:?}, name: {:?}", c.sql, "products_price_check"))
+        .map(|c| format!("t.check_constraint {:?}, name: {:?}", c.expression, "products_price_check"))
         .unwrap_or_default();
     check("L234", &line);
 }
@@ -480,7 +480,7 @@ async fn schema_dumper__test_do_not_dump_foreign_keys_for_ignored_tables() {
     let tables: Vec<&str> = dump
         .tables
         .iter()
-        .flat_map(|t| t.foreign_keys.iter().map(|f| f.table.as_str()))
+        .flat_map(|t| t.foreign_keys.iter().map(|f| f.from_table.as_str()))
         .collect();
     check("L486", &tables);
 }

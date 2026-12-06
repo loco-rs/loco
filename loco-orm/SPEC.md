@@ -2679,8 +2679,9 @@ pub enum Event {
     OperationStarted { version: i64, index: u32, description: String },
     OperationFinished { version: i64, index: u32, statements: u32, elapsed: Duration },  // statements the operation sent, bookkeeping excluded (R2)
 }
-pub struct Status { pub version: i64, pub name: String, pub state: State, pub applied_at: Option<Timestamp> }
-pub enum State { Pending, Applied, Dirty, Missing }     // Missing: recorded in the database, absent from the code
+pub struct Status { pub version: i64, pub name: String, pub state: MigrationState, pub applied_at: Option<Timestamp> }
+pub enum MigrationState { Pending, Applied, Dirty, Missing }   // Missing: recorded in the database, absent from the code (D160)
+// `impl Display for Status`: one `db:migrate:status` line; `Migrator::status_table() -> Result<String>`: header, rule and one line per `Status`
 pub struct Applied { pub version: i64, pub name: String, pub direction: Direction, pub elapsed: Duration }
 ```
 
@@ -2708,7 +2709,7 @@ pub struct Applied { pub version: i64, pub name: String, pub direction: Directio
   `Error::MigrationDirty { version, completed_operations }` until `repair`. D23's
   `partial-reported` outcome is exactly this report.
 - **Order.** Pending migrations run in version order even when an older version was
-  merged late (as Rails). `State::Missing` does not block `up`. Versions need not be
+  merged late (as Rails). `MigrationState::Missing` does not block `up`. Versions need not be
   contiguous: `up_to(v)`/`down_to(v)` apply every version ≤ `v` and revert every
   version > `v` (Rails, D68.6). `v` must be `0` (the empty schema) or a version in the
   code; any other is `Error::UnknownMigrationVersion { version }` before the lock is
@@ -2774,14 +2775,16 @@ tables, since the `CHECK` lists the values. The range (`loco_range_*`) and lengt
 
 ### 10.9 The schema dump
 
-`Db::dump_schema(&DumpOptions) -> SchemaDump` reads the live database back: tables in name
+`Db::dump_schema(&DumpOptions) -> SchemaDump { dialect, extensions, enums: Vec<DbEnum>, tables: Vec<DbTable> }`
+reads the live database back through `db.schema().all_tables()` (the one catalog reader, §10.7,
+D160): the dump's tables are the `DbTable`s `db.schema().table(name)` returns. Tables in name
 order, each with its columns in table order, its indexes, checks, unique and exclusion
 constraints and foreign keys, plus PostgreSQL extensions and enum types. `SchemaDump::render()`
 writes it as one `pub fn schema(s: &mut Schema)` of migration DSL (columns NOT NULL unless
 `.null()`, `t.id()` for the `id` key, foreign keys last as `s.add_foreign_key(..)`), the same
 text on both dialects for the same schema. `Db::dump_schema_versions()` is the
 `INSERT INTO "schema_migrations" (version) VALUES ..` statement, newest first. The catalog SQL is
-in `render/reflect.rs`. `DumpOptions` has `ignore`, `ignore_where`, `only`, `without_foreign_keys`,
+in `render/reflect.rs`, one statement per kind that takes an optional table filter as its first bind. `DumpOptions` has `ignore`, `ignore_where`, `only`, `without_foreign_keys`,
 `table_name(prefix, suffix)` and `fk_ignore_where`. A column whose type the DSL cannot name (`interval`, `oid`, an array of `char` or enum) is
 never dropped: it is added after its table by `s.execute("ALTER TABLE .. ADD COLUMN ..")`, as
 unique and exclusion constraints are. `structure.sql` is not produced.
@@ -2805,6 +2808,8 @@ on a remote host alone with Rails' warning. `Migrator::verbose(true)` collects t
 ### 10.7 Schema reflection
 
 `db.schema()` (trait `Reflect`, implemented for every `Executor`) reads the live catalog as typed values (D120): `tables`, `views`, `table_exists`, `view_exists`, `data_source_exists`, `columns` / `column` / `column_exists` (`DbColumn`: `ty`, `sql_type`, `null`, `default` as `Literal` or `Expression`, `limit`, `precision`, `scale`, `primary_key`, `auto_increment`, `comment`), `primary_key` (key order), `indexes` / `index_named` / `index_exists`, `foreign_keys` / `foreign_key_exists*`, `check_constraints` (`validated`) and `unique_constraints` (PostgreSQL; `deferrable`, `initially_deferred`, `nulls_not_distinct`). `foreign_key_name_exists` and `check_constraint_name_exists` answer a name question with a `bool`; `index_named` returns the `DbIndex`. `table_exists`, `column` and `index_exists` run one targeted catalog query each. The catalog SQL is `render::reflect`, the rows come back through the executor. It never defines a model; table and column names are strings.
+
+One reader, one type family (D160): `table(name) -> Option<DbTable>` and `all_tables() -> Vec<DbTable>` return `DbTable { name, comment, columns, indexes, foreign_keys, checks, uniques, exclusions }` (`primary_key()` in column order) and `enums()` / `extensions()` the PostgreSQL types; the schema dump (§10.9) is built from the same values. `DbColumn` also has `identity` (identity, `serial`, `AUTOINCREMENT`), `generated: Option<String>` (the expression; SQLite reports `Some("")`) and `default_sql` (the catalog's text of the default); `DbIndex` has `using`, `desc` and `nulls_not_distinct`; `DbExclusion` is an exclusion constraint. `all_tables()` sends one catalog statement per kind of object, not one per table, and a per-table read sends the same statements with the table name bound.
 
 ## 11. The verb table
 
