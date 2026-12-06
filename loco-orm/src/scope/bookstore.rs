@@ -3,7 +3,8 @@
 #![allow(missing_docs)]
 
 use crate::prelude::*;
-use crate::sql::*;
+use crate::expr::*;
+use crate::query::{exists, not_exists, select};
 
 #[db_enum(text)]
 pub enum OrderStatus { BeingPackaged, Shipped, Complete, Cancelled }
