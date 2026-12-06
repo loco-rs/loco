@@ -196,7 +196,9 @@ mod grouped_windows {
     /// `Post.includes(:comments).group(:type).order(type: :desc)<window>.count("comments.id")`:
     /// a distinct count over the left-joined comments, per type.
     fn per_type() -> Query<Comment, (Comment, Post)> {
-        Comment::query().join(Comment::post).order_by(Post::type_.desc())
+        Comment::query()
+            .join(Comment::post)
+            .order_by(Post::type_.desc())
     }
 
     #[tokio::test]
@@ -263,7 +265,10 @@ mod contracts {
         let tx = cx.tx().await;
         let c = company_with_contract(&tx, None).await;
         let (plucked, sql) = capture(
-            Company::query().join(Company::contracts).select(Company::id).all(&tx),
+            Company::query()
+                .join(Company::contracts)
+                .select(Company::id)
+                .all(&tx),
         )
         .await;
         let _ = c;
@@ -278,7 +283,11 @@ mod contracts {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let c = company_with_contract(&tx, Some(7)).await;
-        let contract_id = Contract::query().filter(Contract::company_id.eq(c.id)).ids(&tx).await.unwrap();
+        let contract_id = Contract::query()
+            .filter(Contract::company_id.eq(c.id))
+            .ids(&tx)
+            .await
+            .unwrap();
         let plucked = Company::query()
             .left_join(Company::contracts)
             .filter(Contract::id.in_list(contract_id))
@@ -293,8 +302,16 @@ mod contracts {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let first = Company::query().first(&tx).await.unwrap().unwrap();
-        Contract::new().company_id(first.id).create(&tx).await.unwrap();
-        let contract = Contract::query().filter(Contract::company_id.eq(first.id)).ids(&tx).await.unwrap();
+        Contract::new()
+            .company_id(first.id)
+            .create(&tx)
+            .await
+            .unwrap();
+        let contract = Contract::query()
+            .filter(Contract::company_id.eq(first.id))
+            .ids(&tx)
+            .await
+            .unwrap();
         let ids = Company::query()
             .join(Company::contracts)
             .filter(Contract::id.in_list(contract))

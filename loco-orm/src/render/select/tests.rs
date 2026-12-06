@@ -30,7 +30,9 @@ fn int(n: i64) -> Node {
 fn strip_notes(sql: &str, nested_only: bool) -> String {
     let (mut out, mut rest) = (String::new(), sql);
     while let Some(at) = rest.find(" /* ") {
-        let Some(len) = rest[at..].find(" */") else { break };
+        let Some(len) = rest[at..].find(" */") else {
+            break;
+        };
         let note = &rest[at + 4..at + len];
         out.push_str(&rest[..at]);
         if nested_only && !note.starts_with("n:") {
@@ -522,7 +524,9 @@ fn redundant(rng: &mut Rng, depth: usize) -> SelectAst {
     let mut inner = SelectAst::new(table, columns.clone());
     for _ in 0..1 + rng.below(2) {
         let mut arm = SelectAst::new(table, columns.clone());
-        arm.filter = rng.chance(50).then(|| expr_node(rng, depth.saturating_sub(1)));
+        arm.filter = rng
+            .chance(50)
+            .then(|| expr_node(rng, depth.saturating_sub(1)));
         arm.limit = rng.chance(20).then(|| 5);
         inner.set_ops.push((random_op(rng), arm));
     }
@@ -552,7 +556,11 @@ fn s4_parts(rng: &mut Rng, depth: usize, ast: &mut SelectAst) {
                 let mut query =
                     SelectAst::new(table, names.iter().map(|n| col(table, n)).collect());
                 query.filter = rng.chance(40).then(|| expr_node(rng, depth - 1));
-                let columns = if rng.chance(70) { names } else { vec![rng.pick(&COLUMNS)] };
+                let columns = if rng.chance(70) {
+                    names
+                } else {
+                    vec![rng.pick(&COLUMNS)]
+                };
                 (columns, query)
             } else {
                 let columns = (0..rng.below(3)).map(|_| rng.pick(&COLUMNS)).collect();
@@ -644,11 +652,29 @@ fn plain_random_select(rng: &mut Rng, depth: usize) -> SelectAst {
     // `annotate` notes, with the delimiters the sanitiser rewrites (D166).
     // The outermost select's notes are plain; nested selects' start with `n:` so a test can tell
     // them apart in the text.
-    let outer = ["foo", "*/foo/*", "**//foo//**", "/* wrapped */", "/*+ hint */", "a \"b\" 'c'", "(x)"];
-    let nested = ["n:foo", "n:*/foo/*", "n:/* wrapped */", "n: \"b\" 'c'", "n:(x)"];
+    let outer = [
+        "foo",
+        "*/foo/*",
+        "**//foo//**",
+        "/* wrapped */",
+        "/*+ hint */",
+        "a \"b\" 'c'",
+        "(x)",
+    ];
+    let nested = [
+        "n:foo",
+        "n:*/foo/*",
+        "n:/* wrapped */",
+        "n: \"b\" 'c'",
+        "n:(x)",
+    ];
     if rng.chance(30) {
         for _ in 0..=rng.below(2) {
-            ast.annotate(if depth == 2 { rng.pick(&outer) } else { rng.pick(&nested) });
+            ast.annotate(if depth == 2 {
+                rng.pick(&outer)
+            } else {
+                rng.pick(&nested)
+            });
         }
     }
     if rng.chance(1) {
@@ -680,28 +706,47 @@ fn annotations_are_written_on_every_select() {
     inner.annotate("*/x/*");
     let mut outer = posts();
     outer.annotate("y");
-    outer.and_filter(Node::Exists { query: Box::new(inner), negated: false });
-    outer.order.push(OrderAst { expr: col("posts", "id"), desc: false, nulls: None });
+    outer.and_filter(Node::Exists {
+        query: Box::new(inner),
+        negated: false,
+    });
+    outer.order.push(OrderAst {
+        expr: col("posts", "id"),
+        desc: false,
+        nulls: None,
+    });
     assert_eq!(
         ours(&outer, Dialect::Sqlite).unwrap().sql,
         "SELECT \"posts\".\"id\" FROM \"posts\" WHERE EXISTS(SELECT \"posts\".\"id\" FROM \"posts\" /* * /x/ * */) /* y */ ORDER BY \"posts\".\"id\" ASC"
     );
     // The comparison with legacy sees the outermost note only.
     let legacy_view = legacy_view(&outer, Dialect::Sqlite).unwrap().sql;
-    assert!(legacy_view.contains("/* y */ ORDER BY") && !legacy_view.contains("/x/"), "{legacy_view}");
+    assert!(
+        legacy_view.contains("/* y */ ORDER BY") && !legacy_view.contains("/x/"),
+        "{legacy_view}"
+    );
 }
 
 #[test]
 fn annotations_on_compound_cte_and_derived_selects_match_legacy() {
     let ordered = |mut q: SelectAst| {
-        q.order.push(OrderAst { expr: col("posts", "id"), desc: false, nulls: None });
+        q.order.push(OrderAst {
+            expr: col("posts", "id"),
+            desc: false,
+            nulls: None,
+        });
         q
     };
     let mut compound = ordered(posts());
     compound.set_ops.push((SetOp::Union, posts()));
     compound.annotate("note");
     let mut cte = posts();
-    cte.ctes.push(CteAst { name: "c", columns: vec![], query: posts(), recursive: false });
+    cte.ctes.push(CteAst {
+        name: "c",
+        columns: vec![],
+        query: posts(),
+        recursive: false,
+    });
     cte.annotate("note");
     let mut derived = SelectAst::new("posts", vec![col("posts", "id")]);
     derived.from = Some(Box::new(posts()));
@@ -712,7 +757,14 @@ fn annotations_on_compound_cte_and_derived_selects_match_legacy() {
             let sql = both(&ast, dialect);
             assert_eq!(sql.matches("/* note */").count(), 1, "{sql}");
             // The real writer writes the one note in the select that owns it.
-            assert_eq!(ours(&ast, dialect).unwrap().sql.matches("/* note */").count(), 1);
+            assert_eq!(
+                ours(&ast, dialect)
+                    .unwrap()
+                    .sql
+                    .matches("/* note */")
+                    .count(),
+                1
+            );
         }
     }
 }
@@ -737,11 +789,20 @@ fn seeded_selects_match_legacy() {
                     // other shapes write the outer note in the arm that owns it, so only the
                     // text around the notes is compared.
                     if let Ok(real) = ours(&ast, dialect) {
-                        let plain = ast.set_ops.is_empty() && ast.from.is_none() && ast.ctes.is_empty();
+                        let plain =
+                            ast.set_ops.is_empty() && ast.from.is_none() && ast.ctes.is_empty();
                         if plain {
-                            assert_eq!(strip_notes(&real.sql, true), a.sql, "real, select {i} {dialect:?}: {ast:?}");
+                            assert_eq!(
+                                strip_notes(&real.sql, true),
+                                a.sql,
+                                "real, select {i} {dialect:?}: {ast:?}"
+                            );
                         } else {
-                            assert_eq!(strip_notes(&real.sql, false), strip_notes(&a.sql, false), "real, select {i} {dialect:?}");
+                            assert_eq!(
+                                strip_notes(&real.sql, false),
+                                strip_notes(&a.sql, false),
+                                "real, select {i} {dialect:?}"
+                            );
                         }
                     }
                     assert_eq!(
@@ -776,7 +837,10 @@ fn seeded_selects_match_legacy() {
     assert!(ranges > 100, "only {ranges} out-of-range limits");
     assert!(subqueries > 450, "only {subqueries} with subqueries");
     for (needle, n) in SHAPES.iter().zip(shapes) {
-        assert!(n > 100, "only {n} rendered statements contain {needle:?}: {shapes:?}");
+        assert!(
+            n > 100,
+            "only {n} rendered statements contain {needle:?}: {shapes:?}"
+        );
     }
     assert!(lock_errors > 300, "only {lock_errors} unsupported errors");
 }
@@ -798,22 +862,29 @@ fn seeded_insert_selects_match_legacy() {
         let columns: Vec<&'static str> = (0..n).map(|_| rng.pick(&COLUMNS)).collect();
         let table = rng.pick(&TABLES);
         for dialect in [Dialect::Sqlite, Dialect::Postgres] {
-            let ours = crate::render::dml::insert_select_legacy_notes(table, &columns, &select, dialect).map_err(|w| match w {
-                W::Fail(e) => e,
-                W::NotPorted(what) => panic!("not ported: {what}"),
-            });
+            let ours =
+                crate::render::dml::insert_select_legacy_notes(table, &columns, &select, dialect)
+                    .map_err(|w| match w {
+                        W::Fail(e) => e,
+                        W::NotPorted(what) => panic!("not ported: {what}"),
+                    });
             let theirs = legacy::insert_select(table, &columns, &select, dialect);
             match (&ours, &theirs) {
                 (Ok(a), Ok(b)) => {
                     assert_eq!(a.sql, b.sql, "insert_select {i} {dialect:?}: {select:?}");
                     assert_eq!(format!("{:?}", a.binds), format!("{:?}", b.binds));
                     ok += 1;
-                    compound_ok += usize::from(a.sql.contains(" UNION ") || a.sql.contains(") AS \"__set"));
+                    compound_ok +=
+                        usize::from(a.sql.contains(" UNION ") || a.sql.contains(") AS \"__set"));
                     with_ok += usize::from(a.sql.contains(") WITH \""));
                 }
                 (Err(a), Err(b)) => {
                     assert_eq!(a.label(), b.label(), "insert_select {i} {dialect:?}");
-                    assert_eq!(format!("{a:?}"), format!("{b:?}"), "message, insert_select {i}");
+                    assert_eq!(
+                        format!("{a:?}"),
+                        format!("{b:?}"),
+                        "message, insert_select {i}"
+                    );
                     mismatch += usize::from(a.label() == "configuration");
                 }
                 _ => panic!("insert_select {i} {dialect:?}: {ours:?} vs {theirs:?}"),
@@ -822,7 +893,10 @@ fn seeded_insert_selects_match_legacy() {
     }
     assert!(ok > 3_000, "only {ok} rendered");
     assert!(mismatch > 3_000, "only {mismatch} configuration errors");
-    assert!(compound_ok > 150, "only {compound_ok} compound selects rendered");
+    assert!(
+        compound_ok > 150,
+        "only {compound_ok} compound selects rendered"
+    );
     assert!(with_ok > 100, "only {with_ok} WITH selects rendered");
 }
 
@@ -833,7 +907,11 @@ fn seeded_insert_selects_match_legacy() {
 #[test]
 fn annotated_shapes_are_pinned_on_both_dialects() {
     let ordered = |mut q: SelectAst| {
-        q.order.push(OrderAst { expr: col("posts", "id"), desc: false, nulls: None });
+        q.order.push(OrderAst {
+            expr: col("posts", "id"),
+            desc: false,
+            nulls: None,
+        });
         q
     };
     let mut arm = posts();
@@ -845,7 +923,12 @@ fn annotated_shapes_are_pinned_on_both_dialects() {
     body.annotate("body");
     let mut cte = ordered(posts());
     cte.annotate("main");
-    cte.ctes.push(CteAst { name: "c", columns: vec![], query: body, recursive: false });
+    cte.ctes.push(CteAst {
+        name: "c",
+        columns: vec![],
+        query: body,
+        recursive: false,
+    });
     let mut inner = posts();
     inner.annotate("inner");
     let mut derived = SelectAst::new("posts", vec![col("posts", "id")]);
@@ -868,7 +951,9 @@ fn annotated_shapes_are_pinned_on_both_dialects() {
             ours(&derived, d).unwrap().sql,
             r#"SELECT "posts"."id" FROM (SELECT "posts"."id" FROM "posts" /* inner */) AS "posts" /* outer */"#
         );
-        let insert = crate::render::dml::insert_select("posts", &["id"], &source, d).ok().unwrap();
+        let insert = crate::render::dml::insert_select("posts", &["id"], &source, d)
+            .ok()
+            .unwrap();
         assert_eq!(
             insert.sql,
             r#"INSERT INTO "posts" ("id") SELECT "posts"."id" FROM "posts" /* src */ ORDER BY "posts"."id" ASC"#

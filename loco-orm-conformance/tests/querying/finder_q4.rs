@@ -616,3 +616,18 @@ async fn finder__test_member_on_unloaded_relation_with_match() {
 async fn finder__test_member_on_unloaded_relation_without_match() {
     included(false, "member?", "L569").await;
 }
+
+#[tokio::test]
+async fn finder__test_find_one_message_on_primary_key() {
+    // `RecordNotFound` carries `id`, `primary_key` and `message` in Rails; `Error::NotFound`
+    // names the model only, so the class and the model are what is checked.
+    let cx = Cx::new(&["cars"]).await;
+    let tx = cx.tx().await;
+    let missing = loco_orm_conformance::models::Car::find(Id::new(0), &tx).await;
+    check_err("L1906", &missing);
+    let model = match &missing {
+        Err(Error::NotFound { model }) => *model,
+        _ => "",
+    };
+    check("L1911", &model);
+}
