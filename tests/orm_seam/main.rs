@@ -843,3 +843,35 @@ async fn jwt_with_user_and_api_token_run_on_the_orm() {
     })
     .await;
 }
+
+// ---------------------------------------------------------------- B7-V prelude
+
+/// `loco_rs::prelude::*` and `loco_orm::prelude::*` side by side: `Hooks` is Loco's, the
+/// ORM's lifecycle trait is `Callbacks`, and every name both globs re-export (`Db`, `Id`,
+/// `Model`, `Writes`, ...) is the same item, so none is ambiguous (E0659). `Error`,
+/// `Result`, `Json` and `Query` are different items on the two sides: `loco_rs::prelude`
+/// shadows the ORM's with Loco's, and a file that also globs the ORM's prelude names
+/// the one it means.
+mod b7v_prelude {
+    use loco_orm::prelude::*;
+    use loco_rs::prelude::*;
+
+    /// Loco's `Hooks` (the app trait) and the ORM's `Callbacks` (the row lifecycle) both
+    /// resolve in one file.
+    #[allow(dead_code)]
+    fn bounds<H: Hooks, M: Callbacks>() {}
+
+    #[model(table = "b7v_things")]
+    pub struct Thing {
+        pub id: Id<Thing>,
+        pub name: String,
+    }
+
+    #[allow(dead_code)]
+    async fn names_resolve(db: &Db) -> loco_orm::Result<()> {
+        let n: i64 = Thing::query().count(db).await?;
+        let _ = n;
+        let _ = Thing::name.eq("x") & Thing::id.gt(Id::new(1));
+        Ok(())
+    }
+}

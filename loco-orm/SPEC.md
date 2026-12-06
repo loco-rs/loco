@@ -1214,9 +1214,10 @@ names tuples: `foreign_key = (base, quote)`.
 A relation needs no database foreign key; a "manual" relation between legacy tables
 is the same attribute with `foreign_key`/`primary_key` spelled out.
 
-There is no `has_and_belongs_to_many`. A join table is a model, and the two sides are
-`has_many … through`. Rails: HABTM hides the join table; every non-trivial app later
-needs a column on it and has to migrate to `through`. Loco starts there.
+`#[has_and_belongs_to_many(tags: Tag, join_table = "posts_tags")]` is provided (D128): the
+join table has no model and `post.assoc(Post::tags)` is the writer. A join table that grows
+a column becomes a model and the two sides `has_many … through`; both spellings write through
+the same proxy.
 
 ```rust
 pub trait Relation: Copy + Send + Sync + 'static {
@@ -2975,7 +2976,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | 12 | `connected_to` switches roles for a block | `db.replica()` is a value; writes on it do not compile | same reason |
 | 13 | `default_scope` | typed `#[model(default_scope = f)]` (D109); soft delete built in | default scopes leak; the one good use is a feature |
 | 14 | polymorphic type is any class name | closed enum | exhaustive `match`, no run-time constant lookup |
-| 15 | HABTM | join model + `through` | the join table always grows a column |
+| 15 | HABTM hides the join table | `#[has_and_belongs_to_many]` over a join table without a model, and `through` over a join model for the day it grows a column | both spellings, one writer proxy (D128, D146) |
 | 16 | 19 callbacks | 5 hooks, none on bulk paths | a write should do what its call site shows |
 | 17 | `update_all`/`insert_all` skip validations | bulk inserts validate; `update_all` does not | values are in hand for inserts; expressions are not values |
 | 18 | `insert_all` fails past the bind limit | chunked, in a required transaction | size must not change behaviour |
@@ -2987,10 +2988,10 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | 24 | `schema.rb` | none | one source of truth per concern: struct for code, migrations for history |
 | 25 | migrations refer to symbols, run imperatively | recorded operations | reversible by construction, plannable without a database |
 | 26 | SQLite busy reported as a statement timeout | `LockTimeout` | classified by cause (D22) |
-| 27 | STI | not provided | an enum column and `match` are clearer than a class hierarchy in Rust |
+| 27 | STI discriminator is any class name | a closed `#[db_enum]` of kinds, `sti(column = .., kinds = [..])` per model, `#[sti_enum]` for the family | exhaustive `match`; an unknown discriminator is `Error::Decode` (D126, D131) |
 | 28 | operator names `where("votes >= ?")` | `ge`, `le` | Rust's `PartialOrd` names |
 | 29 | regex validations (`format:`) | `with = fn` | no regex engine inside the ORM |
-| 30 | `find_each` ignores order silently | `batches` documents it and requires a key | same behaviour, typed precondition |
+| 30 | `find_each` ignores order silently | `find_each` / `find_in_batches` go in key order and require a key | same behaviour, typed precondition |
 
 ---
 
