@@ -923,50 +923,11 @@ pub fn select(ast: &SelectAst, dialect: Dialect) -> Result<Statement> {
     statement.skip_cache = ast.skip_cache;
     statement.reports.clone_from(&ast.reports);
     if !ast.annotations.is_empty() {
-        annotate(&mut statement.sql, &ast.annotations);
+        crate::render::select::annotate_statement(&mut statement.sql, &ast.annotations);
     }
     Ok(statement)
 }
 
-/// Write the `annotate` comments where Arel puts them: after the select's own clauses
-/// (`WHERE`, `GROUP BY`, `HAVING`), before `ORDER BY`, `LIMIT`, `OFFSET` and a row lock.
-/// The statement's outermost clause keywords are found by a scan that skips quoted
-/// identifiers and text and anything inside parentheses.
-fn annotate(sql: &mut String, notes: &[&str]) {
-    let comments: String = notes
-        .iter()
-        .map(|note| format!(" /* {} */", crate::render::select::comment_text(note)))
-        .collect();
-    let bytes = sql.as_bytes();
-    let mut at = sql.len();
-    let (mut depth, mut i) = (0usize, 0usize);
-    while i < bytes.len() {
-        match bytes[i] {
-            b'"' | b'\'' => {
-                let quote = bytes[i];
-                i += 1;
-                while i < bytes.len() && bytes[i] != quote {
-                    i += 1;
-                }
-            }
-            b'(' => depth += 1,
-            b')' => depth = depth.saturating_sub(1),
-            b' ' if depth == 0 => {
-                let rest = &sql[i + 1..];
-                if ["ORDER BY ", "LIMIT ", "OFFSET ", "FOR "]
-                    .iter()
-                    .any(|keyword| rest.starts_with(keyword))
-                {
-                    at = i;
-                    break;
-                }
-            }
-            _ => {}
-        }
-        i += 1;
-    }
-    sql.insert_str(at, &comments);
-}
 
 fn returning(columns: &[&'static str]) -> sq::ReturningClause {
     sq::Query::returning().columns(columns.iter().map(|c| Alias::new(*c)))

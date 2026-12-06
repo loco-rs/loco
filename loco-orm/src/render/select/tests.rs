@@ -618,8 +618,7 @@ fn plain_random_select(rng: &mut Rng, depth: usize) -> SelectAst {
     ast.skip_cache = rng.chance(10);
     // `annotate` notes, with the delimiters the sanitiser rewrites (D166).
     let notes = ["foo", "*/foo/*", "**//foo//**", "/* wrapped */", "/*+ hint */", "a \"b\" 'c'", "(x)"];
-    // Top level only: legacy writes a note on the outermost statement, the new writer on every select.
-    if depth == 2 && rng.chance(30) {
+    if rng.chance(30) {
         for _ in 0..=rng.below(2) {
             ast.annotate(rng.pick(&notes));
         }
@@ -646,19 +645,15 @@ const SHAPES: [&str; 9] = [
 ];
 
 #[test]
-fn annotations_close_the_clauses_before_order_in_every_select() {
+fn annotations_are_written_once_on_the_outermost_statement() {
     let mut inner = posts();
     inner.annotate("inner");
-    inner.annotate("*/x/*");
     let mut outer = posts();
     outer.annotate("outer");
     outer.and_filter(Node::Exists { query: Box::new(inner), negated: false });
     outer.order.push(OrderAst { expr: col("posts", "id"), desc: false, nulls: None });
     let sql = ours(&outer, Dialect::Sqlite).unwrap().sql;
-    assert!(
-        sql.contains("/* inner */ /* * /x/ * */)") && sql.ends_with("/* outer */ ORDER BY \"posts\".\"id\" ASC"),
-        "{sql}"
-    );
+    assert!(!sql.contains("inner") && sql.ends_with("/* outer */ ORDER BY \"posts\".\"id\" ASC"), "{sql}");
 }
 
 #[test]
