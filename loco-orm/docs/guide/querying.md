@@ -1949,6 +1949,8 @@ grouped select can ask `exists` whether a group survives its `HAVING`.
 
 ```rust
 # use loco_orm::prelude::*;
+# use loco_orm::sql::*;
+# fn main() {}
 # #[model(table = "g40_shops")]
 # #[has_many(items: Item, dependent = delete_all)]
 # #[has_many(sales: Sale, through = items, source = sales)]
@@ -1985,6 +1987,8 @@ let busy = Item::query()
     .exists(db)
     .await?;
 # let _ = (sales_of_north, per_item, busy);
+# Ok(()) }
+```
 
 ## 41. Checking a record before it is written
 
@@ -1993,6 +1997,7 @@ update answers `Error::Validation` and sends nothing; `validate()` checks withou
 `skip_validation()` is Rails' `save(validate: false)`.
 
 ```rust
+# fn main() {}
 # use loco_orm::prelude::*;
 # #[model(table = "posts")]
 # pub struct Post {
