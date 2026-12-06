@@ -2616,3 +2616,67 @@ dialect = "postgres"
 reason = "star-vs-columns"
 rails = 'SELECT "ships".* FROM "ships" WHERE "ships"."pirate_id" = $1 /* that is a rocket */ LIMIT $2'
 loco = 'SELECT "ships"."id", "ships"."name", "ships"."pirate_id", "ships"."developer_id", "ships"."update_only_pirate_id", "ships"."treasures_count", "ships"."created_at", "ships"."created_on", "ships"."updated_at", "ships"."updated_on" FROM "ships" WHERE "ships"."pirate_id" = $1 /* that is a rocket */ LIMIT $2'
+
+[[equivalent]]
+test = "finder__test_include_on_unloaded_relation_with_match"
+key = "L483"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"customers\" . * FROM \"customers\" WHERE \"customers\" . \"id\" = ? LIMIT ?"
+loco = "SELECT \"customers\" . \"id\" , \"customers\" . \"name\" , \"customers\" . \"balance\" , \"customers\" . \"address_street\" , \"customers\" . \"address_city\" , \"customers\" . \"address_country\" , \"customers\" . \"gps_location\" FROM \"customers\" WHERE \"customers\" . \"id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "finder__test_include_on_unloaded_relation_without_match"
+key = "L489"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"customers\" . * FROM \"customers\" WHERE \"customers\" . \"id\" = ? LIMIT ?"
+loco = "SELECT \"customers\" . \"id\" , \"customers\" . \"name\" , \"customers\" . \"balance\" , \"customers\" . \"address_street\" , \"customers\" . \"address_city\" , \"customers\" . \"address_country\" , \"customers\" . \"gps_location\" FROM \"customers\" WHERE \"customers\" . \"id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "finder__test_member_on_unloaded_relation_with_match"
+key = "L563"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"customers\" . * FROM \"customers\" WHERE \"customers\" . \"id\" = ? LIMIT ?"
+loco = "SELECT \"customers\" . \"id\" , \"customers\" . \"name\" , \"customers\" . \"balance\" , \"customers\" . \"address_street\" , \"customers\" . \"address_city\" , \"customers\" . \"address_country\" , \"customers\" . \"gps_location\" FROM \"customers\" WHERE \"customers\" . \"id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "finder__test_member_on_unloaded_relation_without_match"
+key = "L569"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"customers\" . * FROM \"customers\" WHERE \"customers\" . \"id\" = ? LIMIT ?"
+loco = "SELECT \"customers\" . \"id\" , \"customers\" . \"name\" , \"customers\" . \"balance\" , \"customers\" . \"address_street\" , \"customers\" . \"address_city\" , \"customers\" . \"address_country\" , \"customers\" . \"gps_location\" FROM \"customers\" WHERE \"customers\" . \"id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "finder__test_include_on_unloaded_relation_with_match"
+key = "L483"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"customers\" . * FROM \"customers\" WHERE \"customers\" . \"id\" = ? LIMIT ?"
+loco = "SELECT \"customers\" . \"id\" , \"customers\" . \"name\" , \"customers\" . \"balance\" , \"customers\" . \"address_street\" , \"customers\" . \"address_city\" , \"customers\" . \"address_country\" , \"customers\" . \"gps_location\" FROM \"customers\" WHERE \"customers\" . \"id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "finder__test_include_on_unloaded_relation_without_match"
+key = "L489"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"customers\" . * FROM \"customers\" WHERE \"customers\" . \"id\" = ? LIMIT ?"
+loco = "SELECT \"customers\" . \"id\" , \"customers\" . \"name\" , \"customers\" . \"balance\" , \"customers\" . \"address_street\" , \"customers\" . \"address_city\" , \"customers\" . \"address_country\" , \"customers\" . \"gps_location\" FROM \"customers\" WHERE \"customers\" . \"id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "finder__test_member_on_unloaded_relation_with_match"
+key = "L563"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"customers\" . * FROM \"customers\" WHERE \"customers\" . \"id\" = ? LIMIT ?"
+loco = "SELECT \"customers\" . \"id\" , \"customers\" . \"name\" , \"customers\" . \"balance\" , \"customers\" . \"address_street\" , \"customers\" . \"address_city\" , \"customers\" . \"address_country\" , \"customers\" . \"gps_location\" FROM \"customers\" WHERE \"customers\" . \"id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "finder__test_member_on_unloaded_relation_without_match"
+key = "L569"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"customers\" . * FROM \"customers\" WHERE \"customers\" . \"id\" = ? LIMIT ?"
+loco = "SELECT \"customers\" . \"id\" , \"customers\" . \"name\" , \"customers\" . \"balance\" , \"customers\" . \"address_street\" , \"customers\" . \"address_city\" , \"customers\" . \"address_country\" , \"customers\" . \"gps_location\" FROM \"customers\" WHERE \"customers\" . \"id\" = ? LIMIT ?"

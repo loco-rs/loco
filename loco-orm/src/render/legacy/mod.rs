@@ -806,7 +806,7 @@ fn select_statement(ast: &SelectAst, dialect: Dialect) -> Result<sq::SelectState
     }
     let mut st = sq::SelectStatement::new();
     if ast.columns.is_empty() {
-        st.expr(sq::Expr::cust("1"));
+        st.expr(sq::Expr::cust(if ast.probe { "1 AS one" } else { "1" }));
     }
     for column in &ast.columns {
         match column {

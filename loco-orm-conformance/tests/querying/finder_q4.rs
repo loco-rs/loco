@@ -32,12 +32,6 @@ async fn finder__test_exists_with_empty_table_and_no_args_given() {
 
 #[tokio::test]
 async fn finder__test_exists_does_not_select_columns_without_alias() {
-    // Rails sends `SELECT 1 AS one`; loco-orm sends `SELECT 1` (no alias on the literal).
-    if known_gap(OracleDialect::Sqlite, "exists-select-alias")
-        || known_gap(OracleDialect::Postgres, "exists-select-alias")
-    {
-        return;
-    }
     let cx = Cx::new(TOPICS).await;
     let tx = cx.tx().await;
     let (_found, sql) = capture(Topic::query().exists(&tx)).await;
@@ -583,4 +577,42 @@ async fn finder__test_find_with_nil_inside_set_passed_for_attribute() {
                 .collect::<Vec<_>>()
         });
     check("L1874", &rows);
+}
+
+async fn included(david: bool, member: &str, key: &str) {
+    let cx = Cx::new(CUSTOMERS).await;
+    let tx = cx.tx().await;
+    let record = Id::<Customer>::new(if david { 1 } else { 4 });
+    // The window holds the fixture read (`customers(:david)`) and then the probe.
+    let (found, sql) = capture(async {
+        Customer::find(record, &tx).await?;
+        Customer::query()
+            .filter(Customer::name.eq("David"))
+            .filter(Customer::id.eq(record))
+            .exists(&tx)
+            .await
+    })
+    .await;
+    let _ = (found, member);
+    check_sql(key, &sql);
+}
+
+#[tokio::test]
+async fn finder__test_include_on_unloaded_relation_with_match() {
+    included(true, "include?", "L483").await;
+}
+
+#[tokio::test]
+async fn finder__test_include_on_unloaded_relation_without_match() {
+    included(false, "include?", "L489").await;
+}
+
+#[tokio::test]
+async fn finder__test_member_on_unloaded_relation_with_match() {
+    included(true, "member?", "L563").await;
+}
+
+#[tokio::test]
+async fn finder__test_member_on_unloaded_relation_without_match() {
+    included(false, "member?", "L569").await;
 }

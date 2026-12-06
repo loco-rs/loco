@@ -155,6 +155,7 @@ pub(crate) async fn exists_rows<E: Executor>(
     let distinct_page = ast.distinct && ast.offset.is_some();
     if !distinct_page && !keep_columns {
         ast.columns = Vec::new();
+        ast.probe = true;
     }
     if ast.offset.is_none() || distinct_page {
         ast.order.clear();

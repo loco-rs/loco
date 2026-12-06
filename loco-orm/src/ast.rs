@@ -514,6 +514,8 @@ pub struct SelectAst {
     /// `annotate` comments (Rails `annotate_values`): written as `/* .. */` after the
     /// select's own clauses, before `ORDER BY`, in the order given and without repeats.
     pub annotations: Vec<&'static str>,
+    /// An existence probe (Rails `exists?`): an empty select list is `1 AS one` (D169).
+    pub probe: bool,
 }
 
 /// Add an `annotate` note to `notes` unless it is there already.
@@ -543,6 +545,7 @@ impl SelectAst {
             set_ops: Vec::new(),
             ctes: Vec::new(),
             tableless: false,
+            probe: false,
             pending: None,
             reordering: false,
             invalid: None,
