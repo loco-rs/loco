@@ -234,7 +234,7 @@
     "Q3": {
       "session": "session_01GMTETjPYp5kbLRZSnKzqHP",
       "branch": "claude/orm-unit-q3",
-      "status": "done cd909ca; Opus review running"
+      "status": "merged (unit verify green: sqlite 1802/3523, pg 1847/3563)"
     },
     "D2": {
       "session": "session_01GMTETfceW6NDvhw5drVG9B",
@@ -255,6 +255,9 @@
       "session": "session_01GMTETfXjpctV8Cwftg86T5",
       "branch": "claude/orm-unit-b7v",
       "status": "working (from cf02cc2)"
+    },
+    "Forge": {
+      "status": "done: no speed-up (forge-trial.md); not adopted"
     }
   },
   "parked": false,
