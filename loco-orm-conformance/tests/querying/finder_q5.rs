@@ -44,7 +44,10 @@ async fn finder__test_exists_with_scope() {
     check("L212", &davids().contains(Id::new(42), &tx).await);
     check("L213", &davids().contains(Id::new(42), &tx).await);
     // `davids.new.id` is nil: `exists?(nil)` matches nothing.
-    check("L214", &davids().filter(Author::id.is_null()).exists(&tx).await);
+    check(
+        "L214",
+        &davids().filter(Author::id.is_null()).exists(&tx).await,
+    );
     let fake = || Author::filter(Author::name.eq("fake author"));
     check("L217", &fake().exists(&tx).await);
     check("L218", &fake().contains(Id::new(1), &tx).await);
@@ -116,7 +119,12 @@ mod nth {
         let cx = Cx::new(TOPICS).await;
         let tx = cx.tx().await;
         // `expected.touch`: PostgreSQL changes the default order if no order clause is used.
-        Topic::find(id(2), &tx).await.unwrap().touch(&tx).await.unwrap();
+        Topic::find(id(2), &tx)
+            .await
+            .unwrap()
+            .touch(&tx)
+            .await
+            .unwrap();
         check("L899", &Topic::query().nth(1, &tx).await);
         check("L900", &Topic::query().limit(5).nth(1, &tx).await);
         // `order(nil)` is no order at all, the same call as the first line.
@@ -127,7 +135,12 @@ mod nth {
     async fn finder__test_third_have_primary_key_order_by_default() {
         let cx = Cx::new(TOPICS).await;
         let tx = cx.tx().await;
-        Topic::find(id(3), &tx).await.unwrap().touch(&tx).await.unwrap();
+        Topic::find(id(3), &tx)
+            .await
+            .unwrap()
+            .touch(&tx)
+            .await
+            .unwrap();
         check("L923", &Topic::query().nth(2, &tx).await);
         check("L924", &Topic::query().limit(5).nth(2, &tx).await);
         check("L925", &Topic::query().nth(2, &tx).await);
@@ -137,7 +150,12 @@ mod nth {
     async fn finder__test_first_have_primary_key_order_by_default() {
         let cx = Cx::new(TOPICS).await;
         let tx = cx.tx().await;
-        Topic::find(id(1), &tx).await.unwrap().touch(&tx).await.unwrap();
+        Topic::find(id(1), &tx)
+            .await
+            .unwrap()
+            .touch(&tx)
+            .await
+            .unwrap();
         check("L875", &Topic::query().first(&tx).await);
         check("L876", &Topic::query().limit(5).first(&tx).await);
         check("L877", &Topic::query().first(&tx).await);
@@ -147,7 +165,12 @@ mod nth {
     async fn finder__test_second_to_last_have_primary_key_order_by_default() {
         let cx = Cx::new(TOPICS).await;
         let tx = cx.tx().await;
-        Topic::find(id(4), &tx).await.unwrap().touch(&tx).await.unwrap();
+        Topic::find(id(4), &tx)
+            .await
+            .unwrap()
+            .touch(&tx)
+            .await
+            .unwrap();
         check("L1002", &Topic::query().nth_last(1, &tx).await);
     }
 
@@ -155,7 +178,12 @@ mod nth {
     async fn finder__test_third_to_last_have_primary_key_order_by_default() {
         let cx = Cx::new(TOPICS).await;
         let tx = cx.tx().await;
-        Topic::find(id(3), &tx).await.unwrap().touch(&tx).await.unwrap();
+        Topic::find(id(3), &tx)
+            .await
+            .unwrap()
+            .touch(&tx)
+            .await
+            .unwrap();
         check("L1033", &Topic::query().nth_last(2, &tx).await);
     }
 
@@ -243,15 +271,9 @@ mod nth {
     async fn finder__test_model_class_responds_to_last_bang() {
         let cx = Cx::new(TOPICS).await;
         let tx = cx.tx().await;
-        check(
-            "L1067",
-            &Topic::query().last(&tx).await.required(),
-        );
+        check("L1067", &Topic::query().last(&tx).await.required());
         Topic::query().all_rows().delete_all(&tx).await.unwrap();
-        check_err(
-            "L1068",
-            &Topic::query().last(&tx).await.required(),
-        );
+        check_err("L1068", &Topic::query().last(&tx).await.required());
     }
 
     #[tokio::test]
@@ -266,9 +288,10 @@ mod nth {
 // ---- find_by / hash conditions -----------------------------------------------------------
 
 mod conditions {
+    use loco_orm_conformance::ar::assoc::t3::Topic;
     use loco_orm_conformance::ar::assoc::{Author, Comment, Post};
     use loco_orm_conformance::fixtures::posts;
-    use loco_orm_conformance::ar::assoc::t3::Topic;
+    use loco_orm_conformance::ser::Ser;
     use loco_orm_conformance::prelude::*;
 
     const POSTS: &[&str] = &["posts", "comments", "authors", "author_addresses"];
@@ -329,7 +352,9 @@ mod conditions {
         let one = Id::<Topic>::new(1);
         check(
             "L1380",
-            &Topic::filter(Topic::approved.eq(false)).find(one, &tx).await,
+            &Topic::filter(Topic::approved.eq(false))
+                .find(one, &tx)
+                .await,
         );
         check_err(
             "L1381",
@@ -392,8 +417,38 @@ mod conditions {
                 .order_by(Comment::id.asc())
         };
         let rows = ids(1, 3, 1, 2).all(&tx).await;
-        check("L1441", &rows.map(|r| r.iter().map(|c| *c.id.get()).collect::<Vec<_>>()));
+        check(
+            "L1441",
+            &rows.map(|r| r.iter().map(|c| *c.id.get()).collect::<Vec<_>>()),
+        );
         let rows = ids(1, 1, 1, 10).all(&tx).await;
-        check("L1442", &rows.map(|r| r.iter().map(|c| *c.id.get()).collect::<Vec<_>>()));
+        check(
+            "L1442",
+            &rows.map(|r| r.iter().map(|c| *c.id.get()).collect::<Vec<_>>()),
+        );
+    }
+
+    #[tokio::test]
+    async fn finder__test_find_doesnt_have_implicit_ordering() {
+        let cx = Cx::new(TOPICS).await;
+        let tx = cx.tx().await;
+        let (_, sql) = capture(Topic::query().find(Id::new(1), &tx)).await;
+        check_sql("L739", &sql);
+    }
+
+    #[tokio::test]
+    async fn finder__test_find_ignores_previously_inserted_record() {
+        let cx = Cx::new(POSTS).await;
+        let tx = cx.tx().await;
+        Post::new()
+            .title("test")
+            .body("it out")
+            .create(&tx)
+            .await
+            .unwrap();
+        let rows = Post::filter(Post::id.is_null()).all(&tx).await;
+        // The recorded value is the relation `Post.where(id: nil)`, which has no records.
+        let relation = rows.map(|r| serde_json::json!({ "__relation": "Post", "records": r.ser() }));
+        check("L1802", &relation);
     }
 }

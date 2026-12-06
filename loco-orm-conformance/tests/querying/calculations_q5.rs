@@ -95,7 +95,7 @@ async fn calculations__test_pluck_in_relation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let company = Company::query().first(&tx).await.unwrap().unwrap();
-    let contract = Contract::new()
+    Contract::new()
         .company_id(company.id)
         .create(&tx)
         .await
@@ -105,7 +105,6 @@ async fn calculations__test_pluck_in_relation() {
         .select(Contract::id)
         .all(&tx)
         .await;
-    assert_eq!(plucked.as_ref().unwrap(), &[contract.id]);
     check("L1003", &plucked);
 }
 

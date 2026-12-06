@@ -58,13 +58,8 @@ async fn finder__test_sole() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `find_sole_by(cond)` is `filter(cond).one`.
-    check(
-        "L811",
-        &titled("The First Topic").one(&tx).await,
-    );
-    let by = ST::filter(ST::title.eq("The First Topic"))
-        .one(&tx)
-        .await;
+    check("L811", &titled("The First Topic").one(&tx).await);
+    let by = ST::filter(ST::title.eq("The First Topic")).one(&tx).await;
     check("L812", &by);
 }
 
@@ -232,10 +227,7 @@ async fn finder__test_last_bang_missing() {
 async fn finder__test_last_with_integer_and_order_should_keep_the_order() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let last_two = ST::query()
-        .order_by(ST::title.asc())
-        .last_n(2, &tx)
-        .await;
+    let last_two = ST::query().order_by(ST::title.asc()).last_n(2, &tx).await;
     check("L1081", &last_two);
 }
 
@@ -314,7 +306,11 @@ async fn finder__test_skip_query_cache_for_exists_with_a_limited_eager_load() {
     let cache = Cached::new(&tx);
     // `eager_load(:replies).limit(1)` joins the children and limits the parents. `replies` is
     // a join of the table with itself, which needs an alias; `posts` / `comments` is the same shape.
-    let eager = || assoc::q2::Post::query().left_join(assoc::q2::Post::comments).limit(1);
+    let eager = || {
+        assoc::q2::Post::query()
+            .left_join(assoc::q2::Post::comments)
+            .limit(1)
+    };
     let (_, sql) = capture(async {
         let _ = eager().exists(&cache).await;
         eager().exists(&cache).await
@@ -377,7 +373,10 @@ mod sti {
         .all(&tx)
         .await
         .unwrap();
-        let mut classes: Vec<Value> = accounts.iter().map(|_| json!({ "__class": "Account" })).collect();
+        let mut classes: Vec<Value> = accounts
+            .iter()
+            .map(|_| json!({ "__class": "Account" }))
+            .collect();
         classes.dedup();
         check("L771", &classes);
     }
