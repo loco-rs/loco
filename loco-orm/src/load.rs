@@ -160,7 +160,8 @@ pub struct HopScope {
     /// Joins the scope adds (`-> { left_joins(:comments).where(..) }`), as `limit`.
     pub joins: Vec<crate::ast::JoinAst>,
     /// `annotate` notes (D166): written on the statements that read the rows the link
-    /// reaches (`related` and a preload), not on a join.
+    /// reaches (`related` and a preload), not on a join. Not part of `is_empty`: a join
+    /// ignores them.
     pub annotations: Vec<&'static str>,
 }
 
@@ -180,7 +181,6 @@ impl HopScope {
             && self.limit.is_none()
             && self.offset.is_none()
             && self.joins.is_empty()
-            && self.annotations.is_empty()
     }
 
     fn merge(&mut self, other: Self) {
@@ -195,9 +195,7 @@ impl HopScope {
         self.offset = other.offset.or(self.offset);
         self.joins.extend(other.joins);
         for note in other.annotations {
-            if !self.annotations.contains(&note) {
-                self.annotations.push(note);
-            }
+            crate::ast::add_note(&mut self.annotations, note);
         }
     }
 }

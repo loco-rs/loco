@@ -122,12 +122,35 @@ fn annotate_merges_without_repeats_and_scopes_a_relation() {
 
 #[test]
 fn a_relation_scope_annotates_the_read() {
-    let nest = Nest { id: Id::new(7), name: "n".into() };
+    let nest = Nest {
+        id: Id::new(7),
+        name: "n".into(),
+    };
     snap(
         "relation scope",
-        |d| nest.related(Nest::noted_birds).select(Bird::id).limit(1).to_sql(d),
+        |d| {
+            nest.related(Nest::noted_birds)
+                .select(Bird::id)
+                .limit(1)
+                .to_sql(d)
+        },
         r#"SELECT "d166_birds"."id" FROM "d166_birds" WHERE "d166_birds"."nest_id" = ? /* that sing */ LIMIT ?"#,
         r#"SELECT "d166_birds"."id" FROM "d166_birds" WHERE "d166_birds"."nest_id" = $1 /* that sing */ LIMIT $2"#,
+    );
+}
+
+#[test]
+fn a_join_gets_no_comment() {
+    snap(
+        "join",
+        |d| {
+            Nest::query()
+                .join(Nest::noted_birds)
+                .select(Nest::id)
+                .to_sql(d)
+        },
+        r#"SELECT "d166_nests"."id" FROM "d166_nests" INNER JOIN "d166_birds" ON "d166_birds"."nest_id" = "d166_nests"."id""#,
+        r#"SELECT "d166_nests"."id" FROM "d166_nests" INNER JOIN "d166_birds" ON "d166_birds"."nest_id" = "d166_nests"."id""#,
     );
 }
 
@@ -135,6 +158,9 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
+    let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    let sink = std::sync::Arc::clone(&seen);
+    db.on_statement(move |event| sink.lock().unwrap().push(event.sql().to_owned()));
     let nest = Nest::new().name("tree").create(db).await?;
     let other = Nest::new().name("roof").create(db).await?;
     // `create_many` creates through the relation: the owner key and the `filter` value fill
@@ -145,21 +171,57 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .create_many([Bird::new().name("first"), Bird::new().name("second")], db)
         .await?;
     assert_eq!(made.len(), 2);
-    assert!(made.iter().all(|b| b.nest_id == Some(nest.id) && b.color.as_deref() == Some("blue")));
-    let mut names = nest.related(Nest::birds).all(db).await?
+    assert!(made
+        .iter()
+        .all(|b| b.nest_id == Some(nest.id) && b.color.as_deref() == Some("blue")));
+    let mut names = nest
+        .related(Nest::birds)
+        .all(db)
+        .await?
         .into_iter()
         .map(|b| (b.name, b.color))
         .collect::<Vec<_>>();
     names.sort();
     assert_eq!(
         names,
-        [("first".to_owned(), Some("blue".to_owned())), ("second".to_owned(), Some("blue".to_owned()))]
+        [
+            ("first".to_owned(), Some("blue".to_owned())),
+            ("second".to_owned(), Some("blue".to_owned()))
+        ]
     );
     assert_eq!(other.related(Nest::birds).count(db).await?, 0);
     // An empty list creates nothing.
-    assert!(nest.related(Nest::birds).create_many([Bird::new().name("x")].into_iter().take(0), db).await?.is_empty());
+    assert!(nest
+        .related(Nest::birds)
+        .create_many([Bird::new().name("x")].into_iter().take(0), db)
+        .await?
+        .is_empty());
+    // The proxy form of `create_many`, over the owner key.
+    let more = nest
+        .assoc(Nest::birds)
+        .create_many([Bird::new().name("third"), Bird::new().name("fourth")], db)
+        .await?;
+    assert!(more.iter().all(|b| b.nest_id == Some(nest.id)));
+    assert_eq!(nest.related(Nest::birds).count(db).await?, 4);
+    // A preload reads through the relation scope, so its statement carries the comment;
+    // the plain relation's does not.
+    seen.lock().unwrap().clear();
+    let nests = Nest::query().with(Nest::noted_birds).all(db).await?;
+    assert_eq!(nests.len(), 2);
+    let preload = seen.lock().unwrap().clone();
+    assert_eq!(
+        preload
+            .iter()
+            .filter(|s| s.contains("/* that sing */"))
+            .count(),
+        1,
+        "{preload:?}"
+    );
+    seen.lock().unwrap().clear();
+    Nest::query().with(Nest::birds).all(db).await?;
+    assert!(seen.lock().unwrap().iter().all(|s| !s.contains("/*")));
     // A comment does not change what a statement reads.
-    assert_eq!(nest.related(Nest::noted_birds).count(db).await?, 2);
+    assert_eq!(nest.related(Nest::noted_birds).count(db).await?, 4);
     Ok(())
 }
 

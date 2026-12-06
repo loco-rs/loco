@@ -516,6 +516,13 @@ pub struct SelectAst {
     pub annotations: Vec<&'static str>,
 }
 
+/// Add an `annotate` note to `notes` unless it is there already.
+pub fn add_note(notes: &mut Vec<&'static str>, note: &'static str) {
+    if !notes.contains(&note) {
+        notes.push(note);
+    }
+}
+
 impl SelectAst {
     /// `SELECT <columns> FROM <table>`.
     pub const fn new(table: &'static str, columns: Vec<Node>) -> Self {
@@ -547,9 +554,7 @@ impl SelectAst {
 
     /// Add an `annotate` note unless it is there already.
     pub fn annotate(&mut self, note: &'static str) {
-        if !self.annotations.contains(&note) {
-            self.annotations.push(note);
-        }
+        add_note(&mut self.annotations, note);
     }
 
     /// Add a condition with `AND`.
