@@ -4909,3 +4909,59 @@ dialect = "postgres"
 reason = "outer-join-spelling"
 rails = "SELECT COUNT ( DISTINCT \"posts\" . \"id\" ) FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
 loco = "SELECT COUNT ( DISTINCT \"posts\" . \"id\" ) FROM \"posts\" LEFT JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
+
+[[equivalent]]
+test = "primary_keys__test_find_with_one_id_should_quote_pkey"
+key = "L190"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"mixed_case_monkeys\" . * FROM \"mixed_case_monkeys\" WHERE \"mixed_case_monkeys\" . \"monkeyID\" = ? LIMIT ?"
+loco = "SELECT \"mixed_case_monkeys\" . \"monkeyID\" , \"mixed_case_monkeys\" . \"fleaCount\" FROM \"mixed_case_monkeys\" WHERE \"mixed_case_monkeys\" . \"monkeyID\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "primary_keys__test_find_with_multiple_ids_should_quote_pkey"
+key = "L194"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"mixed_case_monkeys\" . * FROM \"mixed_case_monkeys\" WHERE \"mixed_case_monkeys\" . \"monkeyID\" IN ( ? , ? )"
+loco = "SELECT \"mixed_case_monkeys\" . \"monkeyID\" , \"mixed_case_monkeys\" . \"fleaCount\" FROM \"mixed_case_monkeys\" WHERE \"mixed_case_monkeys\" . \"monkeyID\" IN ( ? , ? )"
+
+[[equivalent]]
+test = "primary_keys__test_update_counters_should_quote_pkey_and_quote_counter_columns"
+key = "L186"
+dialect = "sqlite"
+reason = "bind-vs-literal"
+rails = "UPDATE \"mixed_case_monkeys\" SET \"fleaCount\" = COALESCE ( \"mixed_case_monkeys\" . \"fleaCount\" , 0 ) + ? WHERE \"mixed_case_monkeys\" . \"monkeyID\" = ?"
+loco = "UPDATE \"mixed_case_monkeys\" SET \"fleaCount\" = COALESCE ( \"mixed_case_monkeys\" . \"fleaCount\" , ? ) + ? WHERE \"mixed_case_monkeys\" . \"monkeyID\" = ?"
+
+[[equivalent]]
+test = "primary_keys__test_find_with_one_id_should_quote_pkey"
+key = "L190"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"mixed_case_monkeys\" . * FROM \"mixed_case_monkeys\" WHERE \"mixed_case_monkeys\" . \"monkeyID\" = ? LIMIT ?"
+loco = "SELECT \"mixed_case_monkeys\" . \"monkeyID\" , \"mixed_case_monkeys\" . \"fleaCount\" FROM \"mixed_case_monkeys\" WHERE \"mixed_case_monkeys\" . \"monkeyID\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "primary_keys__test_find_with_multiple_ids_should_quote_pkey"
+key = "L194"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"mixed_case_monkeys\" . * FROM \"mixed_case_monkeys\" WHERE \"mixed_case_monkeys\" . \"monkeyID\" IN ( ? , ? )"
+loco = "SELECT \"mixed_case_monkeys\" . \"monkeyID\" , \"mixed_case_monkeys\" . \"fleaCount\" FROM \"mixed_case_monkeys\" WHERE \"mixed_case_monkeys\" . \"monkeyID\" IN ( ? , ? )"
+
+[[equivalent]]
+test = "primary_keys__test_update_counters_should_quote_pkey_and_quote_counter_columns"
+key = "L186"
+dialect = "postgres"
+reason = "bind-vs-literal"
+rails = "UPDATE \"mixed_case_monkeys\" SET \"fleaCount\" = COALESCE ( \"mixed_case_monkeys\" . \"fleaCount\" , 0 ) + ? WHERE \"mixed_case_monkeys\" . \"monkeyID\" = ?"
+loco = "UPDATE \"mixed_case_monkeys\" SET \"fleaCount\" = COALESCE ( \"mixed_case_monkeys\" . \"fleaCount\" , ? ) + ? WHERE \"mixed_case_monkeys\" . \"monkeyID\" = ?"
+
+[[equivalent]]
+test = "primary_keys__test_instance_destroy_should_quote_pkey"
+key = "L202"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"mixed_case_monkeys\" . * FROM \"mixed_case_monkeys\" WHERE \"mixed_case_monkeys\" . \"monkeyID\" = ? LIMIT ?"
+loco = "SELECT \"mixed_case_monkeys\" . \"monkeyID\" , \"mixed_case_monkeys\" . \"fleaCount\" FROM \"mixed_case_monkeys\" WHERE \"mixed_case_monkeys\" . \"monkeyID\" = ? LIMIT ?"

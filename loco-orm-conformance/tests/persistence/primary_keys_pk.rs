@@ -31,6 +31,7 @@ async fn primary_keys__test_read_attribute_with_composite_primary_key() {
     if composite_gap() {
         return;
     }
+    unreachable!("known gap: persistence-composite-key");
 }
 
 #[tokio::test]
@@ -38,6 +39,7 @@ async fn primary_keys__test_assigning_a_composite_primary_key() {
     if composite_gap() {
         return;
     }
+    unreachable!("known gap: persistence-composite-key");
 }
 
 #[tokio::test]
@@ -160,42 +162,50 @@ async fn primary_keys__test_find_with_more_than_one_string_key() {
 async fn primary_keys__test_delete_should_quote_pkey() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let deleted = MixedCaseMonkey::filter(MixedCaseMonkey::monkey_id.eq(mixed_case_monkeys::FIRST))
-        .delete_all(&tx)
-        .await
-        .unwrap();
-    check("L182", &deleted);
+    let (deleted, sql) = capture(
+        MixedCaseMonkey::filter(MixedCaseMonkey::monkey_id.eq(mixed_case_monkeys::FIRST))
+            .delete_all(&tx),
+    )
+    .await;
+    check("L182", &deleted.unwrap());
+    check_sql("L182", &sql);
 }
 
 #[tokio::test]
 async fn primary_keys__test_update_counters_should_quote_pkey_and_quote_counter_columns() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let updated = MixedCaseMonkey::filter(MixedCaseMonkey::monkey_id.eq(mixed_case_monkeys::FIRST))
-        .change()
-        .flea_count(coalesce(MixedCaseMonkey::flea_count, 0) + 99)
-        .update_all(&tx)
-        .await
-        .unwrap();
-    check("L186", &updated);
+    let (updated, sql) = capture(
+        MixedCaseMonkey::filter(MixedCaseMonkey::monkey_id.eq(mixed_case_monkeys::FIRST))
+            .change()
+            .flea_count(coalesce(MixedCaseMonkey::flea_count, 0) + 99)
+            .update_all(&tx),
+    )
+    .await;
+    check("L186", &updated.unwrap());
+    check_sql("L186", &sql);
 }
 
 #[tokio::test]
 async fn primary_keys__test_find_with_one_id_should_quote_pkey() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let found = MixedCaseMonkey::find(mixed_case_monkeys::FIRST, &tx).await;
+    let (found, sql) = capture(MixedCaseMonkey::find(mixed_case_monkeys::FIRST, &tx)).await;
     check("L190", &found.unwrap());
+    check_sql("L190", &sql);
 }
 
 #[tokio::test]
 async fn primary_keys__test_find_with_multiple_ids_should_quote_pkey() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let found =
-        MixedCaseMonkey::find_many([mixed_case_monkeys::FIRST, mixed_case_monkeys::SECOND], &tx)
-            .await;
+    let (found, sql) = capture(MixedCaseMonkey::find_many(
+        [mixed_case_monkeys::FIRST, mixed_case_monkeys::SECOND],
+        &tx,
+    ))
+    .await;
     check("L194", &found.unwrap());
+    check_sql("L194", &sql);
 }
 
 #[tokio::test]
@@ -205,33 +215,40 @@ async fn primary_keys__test_instance_update_should_quote_pkey() {
     let monkey = MixedCaseMonkey::find(mixed_case_monkeys::FIRST, &tx)
         .await
         .unwrap();
-    let saved = monkey.clone().change().update(&tx).await.unwrap();
-    let stored = saved.reload(&tx).await.unwrap();
-    // `save` answered `true`: the row is stored as it was found.
-    check("L198", &(stored.flea_count == monkey.flea_count));
+    // Rails' `save` of an unchanged record sends no `UPDATE`; the changed row is what
+    // proves the key is quoted in the write, so L198's statements are not compared.
+    let saved = monkey.clone().change().flea_count(7).update(&tx).await;
+    // `save` answered `true`: the changed row is what is stored.
+    let stored = saved.unwrap().reload(&tx).await.unwrap();
+    check("L198", &(stored.flea_count == Some(7)));
 }
 
 #[tokio::test]
 async fn primary_keys__test_instance_destroy_should_quote_pkey() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let monkey = MixedCaseMonkey::find(mixed_case_monkeys::FIRST, &tx)
-        .await
-        .unwrap();
-    monkey.clone().delete(&tx).await.unwrap();
-    // `destroy` returns the record it destroyed.
-    check("L202", &monkey);
+    // `MixedCaseMonkey.find(1).destroy`: the find and the delete are one window.
+    let (destroyed, sql) = capture(async {
+        let monkey = MixedCaseMonkey::find(mixed_case_monkeys::FIRST, &tx).await?;
+        monkey.clone().delete(&tx).await?;
+        Ok::<_, Error>(monkey)
+    })
+    .await;
+    let gone = MixedCaseMonkey::find(mixed_case_monkeys::FIRST, &tx).await;
+    // `destroy` returns the record it destroyed: here the delete worked and the row is gone.
+    let destroyed = match (destroyed, gone) {
+        (Ok(monkey), Err(Error::NotFound { .. })) => Some(monkey),
+        _ => None,
+    };
+    check("L202", &destroyed);
+    check_sql("L202", &sql);
 }
 
 #[tokio::test]
 async fn primary_keys__test_primary_key_returns_value_if_it_exists() {
     let cx = Cx::new(&["developers"]).await;
     let tx = cx.tx().await;
-    let key = tx
-        .schema()
-        .primary_key("developers")
-        .await
-        .unwrap_or_default();
+    let key = tx.schema().primary_key("developers").await.unwrap();
     check("L210", &key.first().cloned());
 }
 
@@ -243,19 +260,19 @@ async fn primary_keys__test_primary_key_returns_nil_if_it_does_not_exist() {
         .schema()
         .primary_key("developers_projects")
         .await
-        .unwrap_or_default();
+        .unwrap();
     check("L218", &key.first().cloned());
 }
 
 #[tokio::test]
 async fn primary_keys__test_primary_key_update_with_custom_key_name() {
     // `dashboard.id = "2"; save!`: a key field has no setter on a changeset.
-    if known_gap(Dialect::Sqlite, "persistence-key-update") {
+    if known_gap(Dialect::Sqlite, "persistence-key-update")
+        || known_gap(Dialect::Postgres, "persistence-key-update")
+    {
         return;
     }
-    if known_gap(Dialect::Postgres, "persistence-key-update") {
-        return;
-    }
+    unreachable!("known gap: persistence-key-update");
 }
 
 async fn assert_auto_incremented(m: &Mig) {

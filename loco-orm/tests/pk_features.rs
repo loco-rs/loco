@@ -157,6 +157,16 @@ async fn guide_repeated_table_page(db: &Db) -> Result<()> {
         .map(|p| p.name)
         .collect();
     assert_eq!(managers, ["Boss", "Mid"]);
+    // A join that ends in the table the query reads cannot be aliased (the typed columns name
+    // it): refused, not a duplicate `FROM`.
+    let refused = Person::query()
+        .join(Person::reports_of_reports)
+        .all(db)
+        .await;
+    assert!(refused.is_err());
+    // The same for a one-link self reference in a subquery (`Person.reports.exists`).
+    let refused = Person::filter(Person::reports.exists()).all(db).await;
+    assert!(refused.is_err());
     // A subquery that ends in the outer row's own table would name the wrong row: refused.
     let refused = Person::filter(Person::reports_of_reports.exists())
         .all(db)

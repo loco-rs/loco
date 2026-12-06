@@ -407,6 +407,7 @@ pub(crate) fn push_forward_joins<R: Relation>(ast: &mut SelectAst, left: bool) {
     // source, an earlier join or a later link is read under an alias, as Rails aliases the
     // `through` tables (`member_details_members_join`).
     let mut names: Vec<&'static str> = hops.iter().map(|hop| hop.to_table).collect();
+    let target_taken = names.last().is_some_and(|last| used.contains(last));
     if let Some(last) = names.last() {
         used.push(last);
     }
@@ -417,6 +418,11 @@ pub(crate) fn push_forward_joins<R: Relation>(ast: &mut SelectAst, left: bool) {
         used.push(names[at]);
     }
     let mut from_name = hops.first().map_or(ast.table, |hop| hop.from_table);
+    if target_taken {
+        // The target is the table the query reads (or one it already joined) and cannot be
+        // aliased: typed columns name it by its own name (GAPS-PP `self-join-alias`).
+        ast.pending = Some("a join to a table the query already reads needs an alias");
+    }
     for (hop, name) in hops.iter().zip(names) {
         if let Some(why) = hop.scope.pending {
             ast.pending = Some(why);
@@ -546,9 +552,9 @@ pub(crate) fn chain_select_in(
             ast.pending = Some(why);
         }
     }
-    if outer == Some(table) && hops.len() > 1 {
+    if outer == Some(table) {
         // The outer row and the target are one table: the target cannot be aliased, and the
-        // correlation would name the target instead of the outer row (spec §4.4).
+        // correlation would name the target instead of the outer row (GAPS-PP `self-join-alias`).
         ast.pending = Some("a `through` relation that ends in its own table needs an alias");
     }
     let first = hops.first().map_or_else(
@@ -1290,7 +1296,7 @@ pub trait RelationOps: Relation {
 impl<R: Relation> RelationOps for R {}
 
 fn subquery<R: Relation>(filter: Option<Node>) -> SelectAst {
-    // TODO(spec §4.4): a self-referential relation needs an alias here.
+    // A chain that ends in the outer row's own table is refused by `chain_select_in`.
     let hops = R::hops();
     let (mut ast, first) = chain_select_in(
         &hops,
