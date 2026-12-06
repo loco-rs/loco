@@ -1,0 +1,11 @@
+---
+- id: 1
+  name: rust
+  slug: rust
+  created_at: "2023-11-12T12:34:56Z"
+  updated_at: "2023-11-12T12:34:56Z"
+- id: 2
+  name: orm
+  slug: orm
+  created_at: "2023-11-12T12:34:56Z"
+  updated_at: "2023-11-12T12:34:56Z"

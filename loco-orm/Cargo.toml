@@ -12,6 +12,8 @@ default = ["sqlite", "postgres", "legacy-render"]
 legacy-render = ["dep:sea-query"]
 # D142: also render every statement with the legacy renderer and compare (verification only).
 dual-render = ["legacy-render"]
+# The guide's bookstore models and its doctests (`cargo test -p loco-orm --doc --features guide`).
+guide = []
 sqlite = ["sqlx/sqlite"]
 postgres = ["sqlx/postgres"]
 

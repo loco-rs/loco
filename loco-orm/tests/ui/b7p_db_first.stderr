@@ -2,9 +2,9 @@ error[E0308]: arguments to this method are incorrect
   --> tests/ui/b7p_db_first.rs:18:33
    |
 18 |     author.assoc(Author::books).delete_all(db, Dependent::Nullify).await?;
-   |                                 ^^^^^^^^^^ --  ------------------ expected `&_`, found `loco_orm::write::Dependent`
+   |                                 ^^^^^^^^^^ --  ------------------ expected `&_`, found `loco_orm::Dependent`
    |                                            |
-   |                                            expected `loco_orm::write::Dependent`, found `&loco_orm::Db`
+   |                                            expected `loco_orm::Dependent`, found `&loco_orm::Db`
    |
 note: method defined here
   --> src/write/assoc.rs

@@ -15,6 +15,7 @@ mod expr;
 #[cfg(feature = "legacy-render")]
 mod legacy;
 pub mod reflect;
+mod select;
 pub(crate) mod sql;
 
 use crate::ast::{DeleteAst, InsertAst, SelectAst, Statement, UpdateAst};
@@ -60,12 +61,24 @@ macro_rules! routed {
 
 /// Render a `SELECT`.
 pub fn select(ast: &SelectAst, dialect: Dialect) -> Result<Statement> {
-    entry!("select", dialect, ast, legacy::select(ast, dialect))
+    routed!(
+        "select",
+        dialect,
+        ast,
+        select::select(ast, dialect),
+        legacy::select(ast, dialect)
+    )
 }
 
 /// Render an `INSERT … RETURNING`.
 pub fn insert(ast: &InsertAst, dialect: Dialect) -> Result<Statement> {
-    entry!("insert", dialect, ast, legacy::insert(ast, dialect))
+    routed!(
+        "insert",
+        dialect,
+        ast,
+        dml::insert(ast, dialect),
+        legacy::insert(ast, dialect)
+    )
 }
 
 /// Render an `UPDATE`.
@@ -90,17 +103,68 @@ pub fn delete(ast: &DeleteAst, dialect: Dialect) -> Result<Statement> {
     )
 }
 
-/// Render an `INSERT … SELECT`.
+/// Render an `INSERT … SELECT`. The head is the new writer; the SELECT part is rendered by
+/// legacy until S3 lands (the fallback is logged), then spliced in: a plain select whose
+/// expression count matches `columns`. Anything else (compound, `WITH`, derived `FROM`, a
+/// count mismatch that legacy reports) is legacy's whole result.
 pub fn insert_select(
     table: &'static str,
     columns: &[&'static str],
     select: &SelectAst,
     dialect: Dialect,
 ) -> Result<Statement> {
-    entry!(
+    insert_select_with(table, columns, select, dialect, true)
+}
+
+/// [`insert_select`] without the fallback log, so a differential test does not fill it.
+#[cfg(test)]
+pub(crate) fn insert_select_quiet(
+    table: &'static str,
+    columns: &[&'static str],
+    select: &SelectAst,
+    dialect: Dialect,
+) -> Result<Statement> {
+    insert_select_with(table, columns, select, dialect, false)
+}
+
+fn insert_select_with(
+    table: &'static str,
+    columns: &[&'static str],
+    select: &SelectAst,
+    dialect: Dialect,
+    log: bool,
+) -> Result<Statement> {
+    let plain = select.set_ops.is_empty()
+        && select.from.is_none()
+        && select.ctes.is_empty()
+        && columns.len() == select.columns.len().max(1);
+    #[cfg(any(test, feature = "dual-render"))]
+    if log {
+        dual::fallback(
+            "insert_select",
+            dialect,
+            if plain {
+                "select part"
+            } else {
+                "whole statement"
+            },
+        );
+    }
+    #[cfg(not(any(test, feature = "dual-render")))]
+    let _ = log;
+    if !plain {
+        return legacy::insert_select(table, columns, select, dialect);
+    }
+    // S3: replace `legacy::select` with the new SELECT writer.
+    let ours = legacy::select(select, dialect)
+        .map(|rendered| dml::insert_select(table, columns, rendered, dialect));
+    #[cfg(any(test, feature = "dual-render"))]
+    dual::check(
         "insert_select",
         dialect,
-        (table, columns, select),
-        legacy::insert_select(table, columns, select, dialect)
-    )
+        &(table, columns, select),
+        &ours,
+        || legacy::insert_select(table, columns, select, dialect),
+    )?;
+    ours
 }

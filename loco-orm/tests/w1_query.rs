@@ -13,6 +13,8 @@
 )]
 
 use loco_orm::prelude::*;
+use loco_orm::sql::*;
+use loco_orm::{Dialect, Model};
 use loco_orm::{raw, Locked};
 
 #[model(table = "w1_authors")]

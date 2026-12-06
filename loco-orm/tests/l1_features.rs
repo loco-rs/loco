@@ -12,6 +12,7 @@
 )]
 
 use loco_orm::prelude::*;
+use loco_orm::{Batch, BatchOrder, Dialect};
 use loco_orm::raw;
 
 #[model(table = "l1_posts")]

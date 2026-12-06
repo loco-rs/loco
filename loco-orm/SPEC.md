@@ -1215,9 +1215,10 @@ names tuples: `foreign_key = (base, quote)`.
 A relation needs no database foreign key; a "manual" relation between legacy tables
 is the same attribute with `foreign_key`/`primary_key` spelled out.
 
-There is no `has_and_belongs_to_many`. A join table is a model, and the two sides are
-`has_many … through`. Rails: HABTM hides the join table; every non-trivial app later
-needs a column on it and has to migrate to `through`. Loco starts there.
+`#[has_and_belongs_to_many(tags: Tag, join_table = "posts_tags")]` is provided (D128): the
+join table has no model and `post.assoc(Post::tags)` is the writer. A join table that grows
+a column becomes a model and the two sides `has_many … through`; both spellings write through
+the same proxy.
 
 ```rust
 pub trait Relation: Copy + Send + Sync + 'static {
@@ -1238,19 +1239,9 @@ Creating a child is an ordinary create with the key set:
 `Comment::new().post_id(post.id).body("…").create(&db)`. Rails: `post.comments.create`
 — a second way to write the same insert, with the parent mutated behind the call.
 
-For `has_many … through` where the join model's required columns are exactly the two
-keys (`PureJoin`, derived by the macro):
-
-```rust
-pub trait Attach: Record {
-    fn attach<R, E>(&self, relation: R, target: <R::Target as Keyed>::Key, db: &E)
-        -> impl Future<Output = Result<bool>> + Send        // false: already attached (unique key on the pair required)
-        where R: Through<Source = Self>, R::Join: PureJoin, E: Executor;
-    fn detach<R, E>(&self, relation: R, target: <R::Target as Keyed>::Key, db: &E)
-        -> impl Future<Output = Result<bool>> + Send
-        where R: Through<Source = Self>, E: Executor;
-}
-```
+Linking and unlinking rows of a `has_many … through` or `has_and_belongs_to_many` is the
+writer proxy of §5.2.1 (`post.assoc(Post::tags).push(&tag, db)`); there is no separate
+`attach` / `detach` trait (D146).
 
 ### 5.2.1 Association writers (D111)
 
@@ -1268,8 +1259,8 @@ argument of every writer (D156); `replace` and `set_ids` answer how many links t
 
 `reload(db)` on `HasOneOf`, `BelongsToOf` and `ThroughOneOf` reads the current target
 again (`Option<Target>`); `BelongsToOf::build` is a create shape for the target (nothing is
-written). `Record::reattach(Rel, &[targets], db)` and `reattach_ids` make exactly those
-targets linked through a `has_and_belongs_to_many` (D122).
+written). `HabtmOf::replace(targets, db)` and `set_ids` make exactly those targets linked
+through a `has_and_belongs_to_many` (D122, D146).
 
 ### 5.2.2 Autosave graphs (D114)
 
@@ -2837,133 +2828,169 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 
 ### 11.1 Reading
 
-| AR / Lv | Loco | Note |
-|---|---|---|
-| `find(id)` / `find`, `findOrFail` | `Post::find(id, &db)` | `Err(NotFound)` |
-| `find([ids])` / `findMany` | `Post::find_many(ids, &db)` | input order; any missing ⇒ `NotFound` |
-| `find_by(..)` / `firstWhere` | `Post::find_by(cond, &db)` | `Option` |
-| `find_by!` / `firstOrFail` | `Post::find_by(cond, &db).await.required()` — `.required()` works on any `Result<Option<_>>` and is the one bang spelling (D69.7) | `Error::NotFound` names the model |
-| `find_by_title` (dynamic) | not provided | dynamic finders are strings in disguise |
-| `take` / — | `.limit(1).all` | no unordered single-row verb |
-| `first`, `last` / `first`, `latest()->first` | `.first(&db)`, `.last(&db)` | key order when unordered |
-| `first(n)`, `last(n)`, `take(n)` / `take(n)->get` | `.first_n(n, &db)`, `.last_n(n, &db)`, `.limit(n).all` | SQL `LIMIT` (D68.24) |
-| `sole`, `find_sole_by` / `sole` | `.one(&db)` | `NotFound` / `MultipleRows` |
-| `all` / `all`, `get` | `Post::all(&db)`, `.all(&db)` | |
-| `where(hash)`, `where("sql", ..)` / `where` | `.filter(cond)` | conditions are typed values |
-| `where.not` / `whereNot` | `!cond`, `ne`, `is_not` | |
-| `or` / `orWhere` | `a \| b` | |
-| `where(a: [..])` / `whereIn` | `col.in_list(..)` | empty list is valid |
-| `where(a: 1..5)` / `whereBetween` | `col.between(1, 5)` | inclusive; half-open is `ge & lt` |
-| `where.missing`, `where.associated` / `doesntHave`, `has` | `rel.missing()`, `rel.exists()` | |
-| — / `whereHas` | `rel.any(cond)` | |
-| `where("x LIKE ?")` / `whereLike` | `like`, `starts_with`, `ends_with`, `contains` | escaped helpers |
-| `order`, `in_order_of` / `orderBy` | `.order_by(..)`, `in_order_of(..)` | |
-| `reorder`, `reverse_order` / `reorder` | same names | |
-| `limit`, `offset` / `take`, `skip` | `.limit(n)`, `.offset(n)` | |
-| `select`, `pluck`, `pick` / `select`, `pluck`, `value` | `.select(..).all / .first` | typed tuple or `#[projection]` |
-| `ids` / `modelKeys` | `.ids(&db)` | |
-| `distinct` / `distinct` | `.distinct()` | |
-| `group`, `having` / `groupBy`, `having` | `.group_by(..).having(..).select(..)` | |
-| `count`, `sum`, `average`, `minimum`, `maximum` | `.count(&db)`; `.select(sum(col)).one(&db)`; `sum_distinct`, `avg_distinct`; `avg_decimal(col)` is `AVG` as a `Decimal` (Q4); `.select(col).count_values(&db)` counts the non-NULL values of a limited select (Q3) | one aggregate path; a select of aggregates only is one row, so `first`/`one` send no `LIMIT` |
-| `exists?`, `any?`, `none?` / `exists`, `doesntExist` | `.exists(&db)` | |
-| `joins`, `left_outer_joins` / `join`, `leftJoin` | `.join(rel)`, `.left_join(rel)`, `.join_on`, `.left_join_on` | |
-| `includes`, `preload`, `eager_load` / `with` | `.with(rel)` | always separate statements |
-| `ActiveRecord::Associations::Preloader` / `load` | `Post::preload(rows, rel, &db)`, `rel.load_for(&rows, &db)` | |
-| — / `withCount`, `loadCount` | `.with_count(rel)`, `rel.count_for(..)` | |
-| `none` | `Post::none()` | |
-| `readonly` | not provided | a model is plain data; nothing to freeze |
-| `lock`, `lock("FOR UPDATE SKIP LOCKED")` / `lockForUpdate`, `sharedLock` | `.for_update()`, `.for_share()`, `.skip_locked()`, `.nowait()` | typed |
-| `find_each`, `find_in_batches`, `in_batches` / `chunk`, `chunkById`, `lazy` | `.batches(n, &db)`, `.find_each(n, &db, ..)`, `.in_batches(n)` | keyset on the key; `in_batches` yields batch relations (D130) |
-| `load_async`, `async_count`, `async_exists?` | `.load_async(&db)`, `.count_async(&db)`, `.exists_async(&db)` -> `Loading`, read with `get().await` / `wait().await` | spawned on a pool that `supports_concurrent_connections()`, else run on first read (D130) |
-| `supports_concurrent_connections?` | `db.supports_concurrent_connections()` | more than one connection, not in-memory SQLite (either spelling) (D130) |
-| `async_query_executor = nil` | `.load_now(&db).await` | loads at the call, `is_scheduled()` false (D130) |
-| `touch_all` | `.in_batches(n).touch_all(time, &db)`, `Changes::touch_all` | one `UPDATE` of the managed `updated_at` columns (D130) |
-| `in_batches` on a loaded relation | `loaded_batches(rows, of, start, finish, order)` | slices a `Vec` in memory, no statement (D130) |
-| — / `cursor` | `.stream(&db)` | |
-| `page`/`per` (kaminari) / `paginate`, `cursorPaginate` | `.paginate(page, per, &db)`, `.keyset(&ks)` | |
-| `relation.scoping { .. }`, `Model.unscoped { .. }`, `current_scope` | `q.scoping()` -> `Scoped`: `.all()`, `.unscoped()`, `.scoping(inner)` | a value you hold, no ambient scope; `unscoped()` also drops the default scope (D131) |
-| `ActiveSupport::Notifications` `transaction.active_record` / `start_transaction.active_record` | `db.on_transaction(\|e\| ..)` -> `TransactionEvent::{Started, Finished}` | typed id, kind and outcome (commit, rollback, restart, incomplete); tracked only if a hook exists at `BEGIN` (D131) |
-| `has_many .., deprecated: true`, `ActiveRecord.deprecated_associations_options` | `#[has_many(.., deprecated)]`, `db.on_deprecated_association(\|use, msg\| ..)`, `db.set_deprecated_associations(..)` | warn (log), raise `Error::DeprecatedAssociation`, or notify; per `Db` (D131) |
-| `sql.active_record` explain subscriber, `collecting_queries_for_explain` | `db.collect_explainable(&registry)`, `ExplainRegistry::{set_collect, queries, reset}` | Rails' ignore rules for `SCHEMA`, `SHOW`, … (D131) |
-| `scope`, `default_scope`, `unscoped` / scopes | functions; `.scope(f)`; `#[model(default_scope = f)]`, `unscoped()`, `unscope(..)` (D109) | |
-| `merge`, `rewhere`, `only`, `and`, `or`, `unscope` | `q.merge(other)`, `q.merge_joined(other_model_query)`, `q.rewhere(cond)`, `q.only([Clause::..])`, `q.and(other)`, `q.or(other)`, `unscope(..)` (D118, D109) | a later equality on a column replaces earlier conditions on it, as Rails' `WhereClause#merge`; `and` / `or` take queries that differ only in their conditions, else `Error::Configuration` |
-| `regroup`, `extending` | not provided | queries are values; build the one you want |
-| `find_by_sql`, `select_all` / `DB::select` | `raw::query(..)` | |
-| `explain` | `.explain(&db)` | |
-| `reload` / `refresh`, `fresh` | `post.reload(&db)` | returns a new value |
-| `with` (CTE), `with_recursive` | `#[cte]`, `X::from`, `X::recursive`; `rel.ancestors`, `rel.descendants` | |
-| `annotate`, `optimizer_hints`, `strict_loading` | not provided | no lazy loading to be strict about: an association is read through the accessor of a record loaded with `with(..)`, which exists only for the relations asked for (D130) |
+| AR / Lv | Loco | Status | Note |
+|---|---|---|---|
+| `find(id)` / `find`, `findOrFail` | `Post::find(id, &db)` | shipped | `Err(NotFound)` |
+| `find([ids])` / `findMany` | `Post::find_many(ids, &db)` | shipped | input order; any missing ⇒ `NotFound` |
+| `find_by(..)` / `firstWhere` | `Post::find_by(cond, &db)` | shipped | `Option` |
+| `find_by!` / `firstOrFail` | `Post::find_by(cond, &db).await.required()` — `.required()` works on any `Result<Option<_>>` and is the one bang spelling (D69.7) | shipped | `Error::NotFound` names the model |
+| `find_by_title` (dynamic) | not provided | not provided — dynamic finders are strings in disguise | |
+| `take` / — | `.limit(1).all` | shipped | no unordered single-row verb |
+| `first`, `last` / `first`, `latest()->first` | `.first(&db)`, `.last(&db)` | shipped | key order when unordered |
+| `first(n)`, `last(n)`, `take(n)` / `take(n)->get` | `.first_n(n, &db)`, `.last_n(n, &db)`, `.limit(n).all` | shipped | SQL `LIMIT` (D68.24) |
+| `sole`, `find_sole_by` / `sole` | `.one(&db)` | shipped | `NotFound` / `MultipleRows` |
+| `all` / `all`, `get` | `Post::all(&db)`, `.all(&db)` | shipped |  |
+| `where(hash)`, `where("sql", ..)` / `where` | `.filter(cond)` | shipped | conditions are typed values |
+| `where.not` / `whereNot` | `!cond`, `ne`, `is_not` | shipped |  |
+| `or` / `orWhere` | `a \| b` | shipped |  |
+| `where(a: [..])` / `whereIn` | `col.in_list(..)` | shipped | empty list is valid |
+| `where(a: 1..5)` / `whereBetween` | `col.between(1, 5)` | shipped | inclusive; half-open is `ge & lt` |
+| `where.missing`, `where.associated` / `doesntHave`, `has` | `rel.missing()`, `rel.exists()` | shipped |  |
+| — / `whereHas` | `rel.any(cond)` | shipped |  |
+| `where("x LIKE ?")` / `whereLike` | `like`, `starts_with`, `ends_with`, `contains` | shipped | escaped helpers |
+| `order`, `in_order_of` / `orderBy` | `.order_by(..)`, `in_order_of(..)` | shipped |  |
+| `reorder`, `reverse_order` / `reorder` | same names | shipped |  |
+| `limit`, `offset` / `take`, `skip` | `.limit(n)`, `.offset(n)` | shipped |  |
+| `select`, `pluck`, `pick` / `select`, `pluck`, `value` | `.select(..).all / .first` | shipped | typed tuple or `#[projection]` |
+| `ids` / `modelKeys` | `.ids(&db)` | shipped |  |
+| `distinct` / `distinct` | `.distinct()` | shipped |  |
+| `group`, `having` / `groupBy`, `having` | `.group_by(..).having(..).select(..)` | shipped |  |
+| `count`, `sum`, `average`, `minimum`, `maximum` | `.count(&db)`; `.select(sum(col)).one(&db)`; `sum_distinct`, `avg_distinct`; `avg_decimal(col)` is `AVG` as a `Decimal` (Q4); `.select(col).count_values(&db)` counts the non-NULL values of a limited select (Q3) | shipped | one aggregate path; a select of aggregates only is one row, so `first`/`one` send no `LIMIT` |
+| `exists?`, `any?`, `none?` / `exists`, `doesntExist` | `.exists(&db)` | shipped |  |
+| `joins`, `left_outer_joins` / `join`, `leftJoin` | `.join(rel)`, `.left_join(rel)`, `.join_on`, `.left_join_on` | shipped |  |
+| `includes`, `preload`, `eager_load` / `with` | `.with(rel)` | shipped | always separate statements |
+| `ActiveRecord::Associations::Preloader` / `load` | `Post::preload(rows, rel, &db)`, `rel.load_for(&rows, &db)` | shipped |  |
+| — / `withCount`, `loadCount` | `.with_count(rel)`, `rel.count_for(..)` | planned (deferred: with-count) |  |
+| `none` | `Post::none()` | shipped |  |
+| `readonly` | not provided | not provided — a model is plain data; nothing to freeze | |
+| `lock`, `lock("FOR UPDATE SKIP LOCKED")` / `lockForUpdate`, `sharedLock` | `.for_update()`, `.for_share()`, `.skip_locked()`, `.nowait()` | shipped | typed |
+| `find_each`, `find_in_batches`, `in_batches` / `chunk`, `chunkById`, `lazy` | `.batches(n, &db)`, `.find_each(n, &db, ..)`, `.in_batches(n)` | shipped | keyset on the key; `in_batches` yields batch relations (D130) |
+| `load_async`, `async_count`, `async_exists?` | `.load_async(&db)`, `.count_async(&db)`, `.exists_async(&db)` -> `Loading`, read with `get().await` / `wait().await` | shipped | spawned on a pool that `supports_concurrent_connections()`, else run on first read (D130) |
+| `supports_concurrent_connections?` | `db.supports_concurrent_connections()` | shipped | more than one connection, not in-memory SQLite (either spelling) (D130) |
+| `async_query_executor = nil` | `.load_now(&db).await` | shipped | loads at the call, `is_scheduled()` false (D130) |
+| `touch_all` | `.in_batches(n).touch_all(time, &db)`, `Changes::touch_all` | shipped | one `UPDATE` of the managed `updated_at` columns (D130) |
+| `in_batches` on a loaded relation | `loaded_batches(rows, of, start, finish, order)` | shipped | slices a `Vec` in memory, no statement (D130) |
+| — / `cursor` | `.stream(&db)` | planned (deferred: batches-stream) |  |
+| `page`/`per` (kaminari) / `paginate` | `.paginate(page, per, &db)` | shipped | `Page { page_size, total_items, .. }`; a page size of 0 is clamped (D159) |
+| `cursorPaginate` | `.keyset(&ks)` | planned (deferred: keyset-pagination) |  |
+| `relation.scoping { .. }`, `Model.unscoped { .. }`, `current_scope` | `q.scoping()` -> `Scoped`: `.all()`, `.unscoped()`, `.scoping(inner)` | shipped | a value you hold, no ambient scope; `unscoped()` also drops the default scope (D131) |
+| `ActiveSupport::Notifications` `transaction.active_record` / `start_transaction.active_record` | `db.on_transaction(\|e\| ..)` -> `TransactionEvent::{Started, Finished}` | shipped | typed id, kind and outcome (commit, rollback, restart, incomplete); tracked only if a hook exists at `BEGIN` (D131) |
+| `has_many .., deprecated: true`, `ActiveRecord.deprecated_associations_options` | `#[has_many(.., deprecated)]`, `db.on_deprecated_association(\|use, msg\| ..)`, `db.set_deprecated_associations(..)` | shipped | warn (log), raise `Error::DeprecatedAssociation`, or notify; per `Db` (D131) |
+| `sql.active_record` explain subscriber, `collecting_queries_for_explain` | `db.collect_explainable(&registry)`, `ExplainRegistry::{set_collect, queries, reset}` | shipped | Rails' ignore rules for `SCHEMA`, `SHOW`, … (D131) |
+| `scope`, `default_scope`, `unscoped` / scopes | functions; `.scope(f)`; `#[model(default_scope = f)]`, `unscoped()`, `unscope(..)` (D109) | shipped |  |
+| `merge`, `rewhere`, `only`, `and`, `or`, `unscope` | `q.merge(other)`, `q.merge_joined(other_model_query)`, `q.rewhere(cond)`, `q.only([Clause::..])`, `q.and(other)`, `q.or(other)`, `unscope(..)` (D118, D109) | shipped | a later equality on a column replaces earlier conditions on it, as Rails' `WhereClause#merge`; `and` / `or` take queries that differ only in their conditions, else `Error::Configuration` |
+| `regroup`, `extending` | not provided | not provided — queries are values; build the one you want | |
+| `find_by_sql`, `select_all` / `DB::select` | `raw::query(..)` | shipped |  |
+| `explain` | `.explain(&db)` | planned (deferred: explain) |  |
+| `find_each` / `chunk`, `lazy` | `.find_each(n, &db, \|row\| ..)`, `.find_in_batches(n, &db, \|rows\| ..)` | shipped | keyset on the key, in key order; the block is async |
+| `second`, `third`, `offset(n).first` | `.nth(n, &db)` | shipped | zero-based, in key order |
+| `to_sql` | `.to_sql(dialect)` | shipped | the statement and its binds, not run |
+| `merge` of a query that may be absent | `q.merge_none(&other)` | shipped | the other query's conditions only (D118) |
+| `reload` / `refresh`, `fresh` | `post.reload(&db)` | shipped | returns a new value |
+| `with` (CTE), `with_recursive` | `#[cte]`, `X::from`, `X::recursive`; `rel.ancestors`, `rel.descendants` | shipped |  |
+| `annotate`, `optimizer_hints`, `strict_loading` | not provided | not provided — no lazy loading to be strict about: an association is read through the accessor of a record loaded with `with(..)`, which exists only for the relations asked for (D130) | |
 
 ### 11.2 Writing
 
-| AR / Lv | Loco | Note |
-|---|---|---|
-| `new` + `save`, `create` / `create` | `Post::new()….create(&db)` | required columns in the type |
-| `save`, `update(attrs)` / `update`, `save` | `post.change()….update(&db)` | changed columns only |
-| `update_column(s)` | `.change()….no_touch().skip_validation().update` | no hooks, as Rails (D68.7) |
-| `update_all` / query `update` | `.change()….update_all(&db)` | |
-| `increment!`, `decrement!`, `update_counters` / `increment` | `.change().col(Col + n)` | atomic in SQL |
-| `touch` / `touch` | `post.touch(&db)` | |
-| `destroy`, `delete` / `delete` | `post.delete(&db)` | hooks and dependents run; one verb |
-| `delete_all`, `destroy_all`, `delete_by` / query `delete` | `.delete_all(&db)` | no hooks |
-| `find_or_create_by` / `firstOrCreate` | `.first_or_create(new, &db)` | returns `(M, bool)`, §6.1 |
-| `create_or_find_by` / `createOrFirst` | `new.create_or_find(by, &db)` | |
-| `find_or_initialize_by`, `first_or_initialize` / `firstOrNew` | not provided | there is no unsaved-record state to initialise |
-| `insert_all` / `insert` | `Post::insert_many(rows).run(&tx)` | chunked under the bind limit |
-| `upsert`, `upsert_all` / `upsert` | `Post::upsert(row).on_conflict(..).update(..)` | |
-| `insert_all` from a relation / `insertUsing` | `Post::insert_select(cols, select).run(db)` | |
-| `transaction` / `DB::transaction` | `db.transaction(async \|tx\| …)` | explicit executor |
-| `transaction(requires_new: true)` / nested | `tx.transaction(async \|sp\| …)` (D69.11) | |
-| `transaction(isolation:)` | `db.transaction_with(TxOptions::new().isolation(..), …)` | |
-| `raise ActiveRecord::Rollback` | `tx.set_rollback_only()` or return `Err` | |
-| `with_lock`, `lock!` | `Post::filter(..).for_update().one(tx)` | |
-| `validates …`, `valid?`, `errors` / — | `#[validate(..)]`, `new.validate()`, `Error::Validation` | |
-| `before_save` … `after_commit` / model events | `Callbacks` (5 functions) and `Callbacks::callbacks` (the chain, D127) | |
-| `enum` / casts | `#[db_enum]` | closed Rust enum |
-| `discard`/paranoia gems / `SoftDeletes` | `#[soft_delete]`, `restore`, `force_delete`, `with_deleted`, `only_deleted` | built in |
-| `lock_version` / — | `#[lock_version]`, `Error::Stale` | |
-| `changed?`, `changes`, `previous_changes` / `isDirty` | `changes.is_empty()`, `changes.changed(col)` | on the changeset, not the model |
-| `attributes=`, `assign_attributes` | not provided | no mass assignment from untyped maps |
-| `accepts_nested_attributes_for`, `autosave` | `#[has_many(.., nested(..))]`, `Graph::nested`, `<Model>Params` (§5.2.4) | typed, serde-deserializable; no `attributes=` from untyped maps |
-| `serialize`, `store`, `store_accessor` | `Json<T>` | |
-| `connection.execute` / `DB::statement` | `raw::execute(..)` | |
+| AR / Lv | Loco | Status | Note |
+|---|---|---|---|
+| `new` + `save`, `create` / `create` | `Post::new()….create(&db)` | shipped | required columns in the type |
+| `save`, `update(attrs)` / `update`, `save` | `post.change()….update(&db)` | shipped | changed columns only |
+| `update_column(s)` | `.change()….no_touch().skip_validation().update` | shipped | no hooks, as Rails (D68.7) |
+| `update_all` / query `update` | `.change()….update_all(&db)` | shipped |  |
+| `increment!`, `decrement!`, `update_counters` / `increment` | `.change().col(Col + n)` | shipped | atomic in SQL |
+| `touch` / `touch` | `post.touch(&db)` | shipped |  |
+| `destroy`, `delete` / `delete` | `post.delete(&db)` | shipped | hooks and dependents run; one verb |
+| `delete_all`, `destroy_all`, `delete_by` / query `delete` | `.delete_all(&db)` | shipped | no hooks |
+| `save` returning the changes / `saved_changes` | `.create_saved(&db)`, `.update_saved(&db)` | shipped | the record and the `Saved` changes it made (previous changes, D120) |
+| `insert` without validations or callbacks | `insert`, `insert_only` | shipped | one row, the values as given, no callbacks; `insert_only` skips the read-back |
+| `insert_all returning: [:id]` | `Post::insert_many(rows).returning_keys(&db)` | shipped | keys in row order |
+| `create_with` / `scope.create_with(..)` | `rel.create_with(new, join, &db)`, `q.create_with(..)` | shipped | the scope's values seed the new row |
+| `becomes`, `becomes!` | `record.becomes::<T>()`, `becomes_as` | shipped | rows of one table read as a sibling model (D131) |
+| `find_or_create_by` (relation) | `rel.first_or_create(new, &db)`, `rel.find_or_create_by(by, new, &db)`, `Post::create_or_find_by` | shipped | `(row, created)` |
+| `find_or_create_by` / `firstOrCreate` | `.first_or_create(new, &db)` | shipped | returns `(M, bool)`, §6.1 |
+| `create_or_find_by` / `createOrFirst` | `new.create_or_find(by, &db)` | shipped |  |
+| `find_or_initialize_by`, `first_or_initialize` / `firstOrNew` | not provided | not provided — there is no unsaved-record state to initialise | |
+| `insert_all` / `insert` | `Post::insert_many(rows).run(&tx)` | shipped | chunked under the bind limit |
+| `upsert`, `upsert_all` / `upsert` | `Post::upsert(row).on_conflict(..).update(..)` | shipped |  |
+| `insert_all` from a relation / `insertUsing` | `Post::insert_select(cols, select).run(db)` | shipped |  |
+| `transaction` / `DB::transaction` | `db.transaction(async \|tx\| …)` | shipped | explicit executor |
+| `transaction(requires_new: true)` / nested | `tx.transaction(async \|sp\| …)` (D69.11) | shipped |  |
+| `transaction(isolation:)` | `db.transaction_with(TxOptions::new().isolation(..), …)` | shipped |  |
+| `raise ActiveRecord::Rollback` | `tx.set_rollback_only()` or return `Err` | shipped |  |
+| `with_lock`, `lock!` | `Post::filter(..).for_update().one(tx)` | shipped |  |
+| `validates …`, `valid?`, `errors` / — | `#[validate(..)]`, `new.validate()`, `Error::Validation` | shipped |  |
+| `before_save` … `after_commit` / model events | `Callbacks` (5 functions) and `Callbacks::callbacks` (the chain, D127) | shipped |  |
+| `enum` / casts | `#[db_enum]` | shipped | closed Rust enum |
+| `discard`/paranoia gems / `SoftDeletes` | `#[soft_delete]`, `restore`, `force_delete`, `with_deleted`, `only_deleted` | shipped | built in |
+| `lock_version` / — | `#[lock_version]`, `Error::Stale` | shipped |  |
+| `changed?`, `changes`, `previous_changes` / `isDirty` | `changes.is_empty()`, `changes.changed(col)` | shipped | on the changeset, not the model |
+| `attributes=`, `assign_attributes` | not provided | not provided — no mass assignment from untyped maps | |
+| `accepts_nested_attributes_for`, `autosave` | `#[has_many(.., nested(..))]`, `Graph::nested`, `<Model>Params` (§5.2.4) | shipped | typed, serde-deserializable; no `attributes=` from untyped maps |
+| `serialize`, `store`, `store_accessor` | `Json<T>` | shipped |  |
+| `connection.execute` / `DB::statement` | `raw::execute(..)` | shipped |  |
 
 ### 11.3 Relations
 
-| AR / Lv | Loco | Note |
-|---|---|---|
-| `belongs_to` / `belongsTo` | `#[belongs_to(name: Model)]` | optional ⇔ `Option` key |
-| `has_one` / `hasOne` | `#[has_one(..)]` | |
-| `has_many` / `hasMany` | `#[has_many(..)]` | |
-| `has_many :through`, `has_one :through` / `hasManyThrough`, `hasOneThrough` | `through = relation` | |
-| `has_and_belongs_to_many` / `belongsToMany` | not provided | the join table is a model |
-| `belongs_to polymorphic:` / `morphTo` | `#[morph_to(A, B)]` field | closed enum |
-| `has_many as:` / `morphMany`, `morphOne` | `as = field` | |
-| — / `morphToMany` | `through` + `source_type` | |
-| `post.comments` (lazy) | `post.related(Post::comments)` | a query; nothing loads implicitly |
-| `post.comments.create` / `comments()->create` | `Comment::new().post_id(post.id)…` | one way to insert |
-| `post.tags << tag` / `attach`, `detach`, `sync` | `post.assoc(Post::tags).push(&tag, &db)`, `.delete(..)` | `sync` not provided: it is a diff the app should see |
-| `counter_cache:` / — | `counter_cache = field` | needs a transaction (type-checked) |
-| `touch: true` / `$touches` | `touch` | |
-| `dependent:` | `dependent = delete \| nullify \| restrict` | or database `ON DELETE` |
-| `inverse_of`, `class_name`, `foreign_key`, `primary_key` | `inverse_of = relation`, the type, `foreign_key`, `primary_key` | checked at compile time |
-| STI, `delegated_type` | not provided | an enum column plus `match` |
-| association extensions, `strict_loading`, `scope` lambdas on associations | `order_by =`; refinements at the call site (`rel.filter(..)`) | |
+| AR / Lv | Loco | Status | Note |
+|---|---|---|---|
+| `belongs_to` / `belongsTo` | `#[belongs_to(name: Model)]` | shipped | optional ⇔ `Option` key |
+| `has_one` / `hasOne` | `#[has_one(..)]` | shipped |  |
+| `has_many` / `hasMany` | `#[has_many(..)]` | shipped |  |
+| `has_many :through`, `has_one :through` / `hasManyThrough`, `hasOneThrough` | `through = relation` | shipped |  |
+| `has_and_belongs_to_many` / `belongsToMany` | `#[has_and_belongs_to_many(tags: Tag, join_table = "posts_tags")]`, `post.assoc(Post::tags)` (`HabtmOf`) | shipped | the join table has no model; D128 |
+| `belongs_to polymorphic:` / `morphTo` | `#[morph_to(A, B)]` field | shipped | closed enum |
+| `has_many as:` / `morphMany`, `morphOne` | `as = field` | shipped |  |
+| — / `morphToMany` | `through` + `source_type` | shipped |  |
+| `post.comments` (lazy) | `post.related(Post::comments)` | shipped | a query; nothing loads implicitly |
+| `post.comments.create` / `comments()->create` | `Comment::new().post_id(post.id)…` | shipped | one way to insert |
+| `post.tags << tag` / `attach`, `detach`, `sync` | `post.assoc(Post::tags).push(&tag, &db)`, `.delete(..)`, `.replace(&tags, &db)`, `.set_ids(ids, &db)` | shipped | `replace` is Rails' `sync`: it answers the links it added |
+| `counter_cache:` / — | `counter_cache = field` | shipped | needs a transaction (type-checked) |
+| `touch: true` / `$touches` | `touch` | shipped |  |
+| `dependent:` | `dependent = delete \| nullify \| restrict` | shipped | or database `ON DELETE` |
+| `inverse_of`, `class_name`, `foreign_key`, `primary_key` | `inverse_of = relation`, the type, `foreign_key`, `primary_key` | shipped | checked at compile time |
+| STI | `#[model(.., sti(column = kind, kinds = [..]))]`, `#[sti_enum]`, `becomes`, `becomes_as` | shipped | a closed `#[db_enum]` names the kinds; D131 |
+| `delegated_type` | not provided | not provided — an enum column plus `match` |  |
+| association extensions, `strict_loading`, `scope` lambdas on associations | `order_by =`; refinements at the call site (`rel.filter(..)`) | shipped |  |
+
+### 11.5 What else the types offer
+
+The methods of the types above that no row of §§11.1–11.3 spells out, grouped by the type that has them (`scripts/orm/verb_table.py` requires every public method of these types to appear in §11).
+
+| AR / Lv | Loco | Status | Note |
+|---|---|---|---|
+| `BelongsToOf, Cached, HabtmOf, HasManyOf, HasOneOf, ThroughManyOf, ThroughOneOf` methods | BelongsToOf, Cached, HabtmOf, HasManyOf, HasOneOf, ThroughManyOf, ThroughOneOf: `clear` | shipped | |
+| `BelongsToOf, HasManyOf, HasOneOf` methods | BelongsToOf, HasManyOf, HasOneOf: `build` | shipped | |
+| `BelongsToOf, HasOneOf, ThroughOneOf, UpsertOn` methods | BelongsToOf, HasOneOf, ThroughOneOf, UpsertOn: `set` | shipped | |
+| `ActiveRecord::QueryCache` | Cached: `cached`, `is_enabled`, `len`, `on_hit`, `stats`, `uncached`, `uncached_clean`, `with_capacity` | shipped | |
+| `connection`, pool, `db:create`, `db:drop` | Db: `acquire`, `begin`, `check_schema`, `close`, `connect`, `connect_with`, `create_database`, `deprecated_associations`, `drop_database`, `now`, `on_statement`, `ping`, `pool_status`, `replica`, `reset_key_sequence` | shipped | |
+| `HabtmOf` methods | HabtmOf: `delete_all_of`, `push_all` | shipped | |
+| collection reads and writes of an association | HabtmOf, HasManyOf, ThroughManyOf: `collection`, `load` | shipped | |
+| `InsertMany` methods | InsertMany: `on_conflict_ignore` | shipped | |
+| `InsertMany, UpsertOn` methods | InsertMany, UpsertOn: `returning` | shipped | |
+| `ActiveRecord::Migrator` | Migrator: `check_pending`, `current_version`, `down_to`, `lock_timeout`, `messages`, `on_event`, `plan`, `repair`, `status_table`, `take_messages`, `up_to`, `verbose` | shipped | |
+| `Page` methods | Page: `map` | shipped | |
+| `union`, `except`, `joins("AS")`, `with`, `maximum`, `average`, `reorder`, `reverse_order`, `lock` | Query: `all_rows`, `average`, `correlate`, `except`, `for_key_share`, `for_no_key_update`, `intersect`, `join_alias`, `join_alias_from`, `join_as`, `left_join_alias`, `left_join_alias_from`, `left_join_as`, `maximum`, `minimum`, `nth_last`, `recursive_cte`, `recursive_cte_distinct`, `reorder`, `reverse_order`, `scope_for_create`, `skip_query_cache`, `skips_query_cache`, `to_sql_with_binds`, `union`, `union_all`, `unscope_joins`, `unscope_loads`, `widen`, `with_cte`, `without_create_with` | shipped | |
+| `Savepoint` methods | Savepoint: `release`, `rollback_to` | shipped | |
+| `Savepoint, Transaction` methods | Savepoint, Transaction: `after_commit`, `after_rollback`, `begin_savepoint`, `commit`, `rollback`, `savepoint` | shipped | |
+| `ThroughManyOf` methods | ThroughManyOf: `destroy`, `push_with` | shipped | |
+| `UpsertOn` methods | UpsertOn: `ignore`, `target_where`, `update_all_columns` | shipped | |
 
 ### 11.4 Schema
 
-| AR | Loco |
-|---|---|
-| `create_table`, `drop_table`, `rename_table`, `create_join_table`, `drop_join_table`, `add_timestamps`, `remove_timestamps` | same names on `Schema` (`table_name:` / `column_options:` are `join_table(a, b).table_name(..).columns(..)`) |
-| `add_column`, `remove_column`, `rename_column`, `change_column`, `change_column_null`, `change_column_default` | `add_column`, `remove_column`, `rename_column`, `change_column`, `change_null`, `change_default` |
-| `add_index`, `remove_index` | same |
-| `add_reference`, `remove_reference`, `add_foreign_key`, `remove_foreign_key` | same; `polymorphic: true` is `add_morph` / `remove_morph` |
-| `add_check_constraint` (`validate: false`), `remove_check_constraint`, `validate_check_constraint` | `add_check` (`add_check_not_valid`), `remove_check`, `validate_check` (PostgreSQL) |
-| `columns`, `column_exists?`, `table_exists?`, `view_exists?`, `data_source_exists?`, `data_sources`, `primary_keys`, `indexes`, `index_exists?`, `index_name_exists?`, `foreign_keys`, `foreign_key_exists?`, `check_constraints`, `check_constraint_exists?`, `unique_constraints` | `db.schema()` (§10.7): `columns` / `column` / `column_exists`, `table_exists`, `view_exists`, `data_source_exists`, `data_sources`, `primary_key`, `indexes` / `index_named`, `index_exists`, `index_name_exists`, `foreign_keys`, `foreign_key_exists` / `foreign_key_exists_on` / `foreign_key_name_exists`, `check_constraints`, `check_constraint_name_exists`, `unique_constraints`; typed forms `columns_of::<M>()`, `column_of(M::col)` and friends |
-| `create_enum`, `drop_enum`, `add_enum_value` | same |
-| `execute`, `reversible`, `up_only`, `revert`, `revert SomeMigration` | `execute`, `execute_with_down`, `reversible`, `up_only`, `revert`, `revert_migration(&SomeMigration)` |
-| `db:migrate`, `db:rollback`, `db:migrate:status`, `db:migrate:redo`, `db:reset` | `Migrator::up`, `down`, `status`, `redo`, `reset` |
-| `schema.rb`, `db:schema:load` | not provided yet (deferred: schema-dump, D67); today `reset` replays the migrations |
+| AR | Loco | Status |
+|---|---|---|
+| `create_table`, `drop_table`, `rename_table`, `create_join_table`, `drop_join_table`, `add_timestamps`, `remove_timestamps` | same names on `Schema` (`table_name:` / `column_options:` are `join_table(a, b).table_name(..).columns(..)`) | shipped |
+| `add_column`, `remove_column`, `rename_column`, `change_column`, `change_column_null`, `change_column_default` | `add_column`, `remove_column`, `rename_column`, `change_column`, `change_null`, `change_default` | shipped |
+| `add_index`, `remove_index` | same | shipped |
+| `add_reference`, `remove_reference`, `add_foreign_key`, `remove_foreign_key` | same; `polymorphic: true` is `add_morph` / `remove_morph` | shipped |
+| `add_check_constraint` (`validate: false`), `remove_check_constraint`, `validate_check_constraint` | `add_check` (`add_check_not_valid`), `remove_check`, `validate_check` (PostgreSQL) | shipped |
+| `columns`, `column_exists?`, `table_exists?`, `view_exists?`, `data_source_exists?`, `data_sources`, `primary_keys`, `indexes`, `index_exists?`, `index_name_exists?`, `foreign_keys`, `foreign_key_exists?`, `check_constraints`, `check_constraint_exists?`, `unique_constraints` | `db.schema()` (§10.7): `columns` / `column` / `column_exists`, `table_exists`, `view_exists`, `data_source_exists`, `data_sources`, `primary_key`, `indexes` / `index_named`, `index_exists`, `index_name_exists`, `foreign_keys`, `foreign_key_exists` / `foreign_key_exists_on` / `foreign_key_name_exists`, `check_constraints`, `check_constraint_name_exists`, `unique_constraints`; typed forms `columns_of::<M>()`, `column_of(M::col)` and friends | shipped |
+| `create_enum`, `drop_enum`, `add_enum_value` | same | shipped |
+| `execute`, `reversible`, `up_only`, `revert`, `revert SomeMigration` | `execute`, `execute_with_down`, `reversible`, `up_only`, `revert`, `revert_migration(&SomeMigration)` | shipped |
+| `db:migrate`, `db:rollback`, `db:migrate:status`, `db:migrate:redo`, `db:reset` | `Migrator::up`, `down`, `status`, `redo`, `reset` | shipped |
+| `schema.rb`, `db:schema:dump` | `db.dump_schema(&DumpOptions)`, `dump_schema_versions` | shipped |
+| `db:schema:load` | not provided | not provided — `reset` replays the migrations; the dump is migration source |
 
 ---
 
@@ -2985,7 +3012,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | 12 | `connected_to` switches roles for a block | `db.replica()` is a value; writes on it do not compile | same reason |
 | 13 | `default_scope` | typed `#[model(default_scope = f)]` (D109); soft delete built in | default scopes leak; the one good use is a feature |
 | 14 | polymorphic type is any class name | closed enum | exhaustive `match`, no run-time constant lookup |
-| 15 | HABTM | join model + `through` | the join table always grows a column |
+| 15 | HABTM hides the join table | `#[has_and_belongs_to_many]` over a join table without a model, and `through` over a join model for the day it grows a column | both spellings, one writer proxy (D128, D146) |
 | 16 | 19 callbacks | 5 hooks, none on bulk paths | a write should do what its call site shows |
 | 17 | `update_all`/`insert_all` skip validations | bulk inserts validate; `update_all` does not | values are in hand for inserts; expressions are not values |
 | 18 | `insert_all` fails past the bind limit | chunked, in a required transaction | size must not change behaviour |
@@ -2997,10 +3024,10 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | 24 | `schema.rb` | none | one source of truth per concern: struct for code, migrations for history |
 | 25 | migrations refer to symbols, run imperatively | recorded operations | reversible by construction, plannable without a database |
 | 26 | SQLite busy reported as a statement timeout | `LockTimeout` | classified by cause (D22) |
-| 27 | STI | not provided | an enum column and `match` are clearer than a class hierarchy in Rust |
+| 27 | STI discriminator is any class name | a closed `#[db_enum]` of kinds, `sti(column = .., kinds = [..])` per model, `#[sti_enum]` for the family | exhaustive `match`; an unknown discriminator is `Error::Decode` (D126, D131) |
 | 28 | operator names `where("votes >= ?")` | `ge`, `le` | Rust's `PartialOrd` names |
 | 29 | regex validations (`format:`) | `with = fn` | no regex engine inside the ORM |
-| 30 | `find_each` ignores order silently | `batches` documents it and requires a key | same behaviour, typed precondition |
+| 30 | `find_each` ignores order silently | `find_each` / `find_in_batches` go in key order and require a key | same behaviour, typed precondition |
 
 ---
 
@@ -3087,12 +3114,15 @@ marker as a trait parameter so the message can print it.
 
 ## 16. Unverified
 
-Nothing here was compiled or run. Specific risks, each owned by a proof or cell:
+Most of this document is built and run (the suites named in `research/orm-eval/state/KPI.md`);
+what follows is what no test covers. Each risk is owned by a proof or cell.
 
-1. **Async closures and `Send`** (§7.2, PE). `F: AsyncFnOnce(&Transaction<'_>) -> …`
-   must yield a `Send` future from `transaction`. Whether the closure's future can be
-   bounded `Send` on toolchain 1.98 is unverified. Fallback, same semantics:
-   `F: for<'t> FnOnce(&'t Transaction<'t>) -> BoxFuture<'t, Result<T, Er>>`.
+1. **Async closures and `Send`** (§7.2). Settled by the build: `transaction` takes
+   `F: AsyncFnOnce(&Transaction<'_>) -> Result<T, Er>` with `Er: From<Error>` (D159), and its
+   future is `Send` for a concrete `Db`, `Transaction` or `Savepoint`. Through a generic
+   `E: Transact` it is not known to be `Send`; generic code that must be `Send` takes
+   `&(impl InTransaction + Primary)`. There is no boxed fallback: `transaction_boxed`,
+   `transaction_as` and the `BoxFuture` alias were removed.
 2. **Diagnostics text** (§15, PG). That `on_unimplemented` fires on the listed trait
    (and not on an inner obligation) for p1, p3, p4, p5, p6, p7, and that marker types
    print as `post::votes`, is unverified.

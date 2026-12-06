@@ -15,6 +15,7 @@
 )]
 
 use loco_orm::prelude::*;
+use loco_orm::Dialect;
 use loco_orm::raw;
 
 /// The class names stored in `t2_animals.kind` (`inheritance_column`).

@@ -18,6 +18,7 @@ use std::sync::{Arc, Mutex};
 
 use loco_orm::error::ErrorKind;
 use loco_orm::prelude::*;
+use loco_orm::Dialect;
 use loco_orm::raw;
 
 #[model(table = "v1_users")]

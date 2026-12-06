@@ -671,25 +671,7 @@ fn expr(node: &Node, dialect: Dialect) -> Result<sq::Expr> {
 /// own returns the rows of the compound itself, so that is what gets rendered.
 /// This is what `Query::union` builds until the result is filtered or ordered.
 fn redundant_wrapper(ast: &SelectAst) -> Option<&SelectAst> {
-    let inner = ast.from.as_deref()?;
-    let plain = ast.joins.is_empty()
-        && ast.filter.is_none()
-        && ast.group_by.is_empty()
-        && ast.having.is_none()
-        && ast.order.is_empty()
-        && ast.limit.is_none()
-        && ast.offset.is_none()
-        && !ast.distinct
-        && ast.lock.is_none()
-        && ast.set_ops.is_empty()
-        && ast.ctes.is_empty();
-    let same_columns = inner.columns == ast.columns
-        && inner.table == ast.table
-        && inner
-            .set_ops
-            .iter()
-            .all(|(_, arm)| arm.columns == ast.columns);
-    (plain && same_columns && !inner.set_ops.is_empty()).then_some(inner)
+    super::select::redundant_wrapper(ast)
 }
 
 /// A select that cannot stand bare as an arm of a compound select (its own order,

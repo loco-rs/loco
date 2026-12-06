@@ -1,7 +1,7 @@
 error[E0277]: column `Expr<(Post, ()), String>` is `String`; it cannot be compared with `{integer}`
- --> tests/ui/q2_case_of_branch_types.rs:5:49
+ --> tests/ui/q2_case_of_branch_types.rs:6:49
   |
-5 |     let _ = case_of(Post::votes).when(1, "one").otherwise(0);
+6 |     let _ = case_of(Post::votes).when(1, "one").otherwise(0);
   |                                                 ^^^^^^^^^ expected `String` or an expression of that type
   |
   = help: the trait `loco_orm::expr::Operand<Expr<(Post, ()), String>, String>` is not implemented for `{integer}`

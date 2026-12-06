@@ -19,6 +19,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use loco_orm::prelude::*;
+use loco_orm::sql::*;
+use loco_orm::{Dialect, Model, Primary, Transact};
 use loco_orm::{raw, ConnectOptions, ManyRows, OneRow, Sort};
 
 /// Guide alignment: an application model named `Order`, glob-imported next to the

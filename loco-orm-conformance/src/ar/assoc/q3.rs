@@ -10,6 +10,7 @@
 #![allow(missing_docs, non_upper_case_globals)]
 
 use loco_orm::prelude::*;
+use loco_orm::Composed;
 
 /// `class OrderedEdge < Edge; self.implicit_order_column = "source_id"` (no primary key).
 #[model(table = "edges", key = none, implicit_order = [source_id])]

@@ -1,4 +1,5 @@
 include!("support/models.rs");
+use loco_orm::sql::avg;
 
 #[allow(dead_code)]
 fn assign_a_double() {

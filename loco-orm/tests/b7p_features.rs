@@ -16,6 +16,7 @@
 use std::sync::{Arc, Mutex};
 
 use loco_orm::prelude::*;
+use loco_orm::Collection;
 use loco_orm::raw;
 
 #[model(table = "b7p_authors")]

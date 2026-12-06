@@ -8,6 +8,7 @@
 
 use crate::ser::Ser;
 use loco_orm::prelude::*;
+use loco_orm::Model;
 use serde_json::{json, Value};
 
 // ---- topics ----------------------------------------------------------------------------------

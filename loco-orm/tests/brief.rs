@@ -16,6 +16,7 @@
 use std::fmt;
 
 use loco_orm::prelude::*;
+use loco_orm::sql::*;
 use loco_orm::{raw, ConnectOptions, FixedClock};
 use serde_json::{json, Value as Doc};
 

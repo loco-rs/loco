@@ -1,4 +1,5 @@
 include!("support/models.rs");
+use loco_orm::sql::case_of;
 
 #[allow(dead_code)]
 fn candidates() {

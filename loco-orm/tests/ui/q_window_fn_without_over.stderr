@@ -1,7 +1,7 @@
 error[E0277]: the trait bound `WindowFn<(), i64, NotNull>: Column` is not satisfied
- --> tests/ui/q_window_fn_without_over.rs:5:27
+ --> tests/ui/q_window_fn_without_over.rs:6:27
   |
-5 |     let _ = Post::query().select(row_number());
+6 |     let _ = Post::query().select(row_number());
   |                           ^^^^^^ the trait `Column` is not implemented for `WindowFn<(), i64, NotNull>`
   |
   = help: the following other types implement trait `Column`:

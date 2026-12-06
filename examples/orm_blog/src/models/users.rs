@@ -1,5 +1,5 @@
 use async_trait::async_trait;
-use loco_rs::{auth::jwt, hash, prelude::*};
+use loco_rs::{auth::jwt, hash, prelude::{sql::{count, sum}, *}};
 use serde::{Deserialize, Serialize};
 use serde_json::Map;
 
@@ -27,6 +27,7 @@ fn new_api_key() -> String {
 }
 
 #[model(crate = loco_rs::orm)]
+#[derive(serde::Deserialize)]
 #[has_many(posts: Post, foreign_key = author_id)]
 #[has_many(comments: Comment, foreign_key = author_id)]
 pub struct User {

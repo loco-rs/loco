@@ -27,12 +27,20 @@ pub(crate) trait Sink {
     fn bind_u64(&mut self, n: u64) -> Result<()> {
         self.bind(&Bind::I64(i64::try_from(n).map_err(|_| out_of_range(n))?))
     }
+    /// Like [`Sink::bind_u64`], but an out-of-range value is reported at the end of the
+    /// statement, where legacy converted its values (after every expression error).
+    /// Sinks that do not collect (the default) fail at once.
+    fn bind_u64_deferred(&mut self, n: u64) -> Result<()> {
+        self.bind_u64(n)
+    }
 }
 
 /// SQL text plus binds. `D` fixes the placeholder style at compile time.
 pub(crate) struct SqlBuf<D: SqlDialect> {
     sql: String,
     binds: Vec<Bind>,
+    /// The first out-of-range `LIMIT`/`OFFSET` ([`Sink::bind_u64_deferred`]).
+    deferred: Option<Error>,
     _d: PhantomData<D>,
 }
 
@@ -48,6 +56,7 @@ impl<D: SqlDialect> SqlBuf<D> {
         Self {
             sql: String::with_capacity(sql),
             binds: Vec::with_capacity(binds),
+            deferred: None,
             _d: PhantomData,
         }
     }
@@ -60,6 +69,11 @@ impl<D: SqlDialect> SqlBuf<D> {
             reports: Vec::new(),
             skip_cache: false,
         }
+    }
+
+    /// The deferred error, if a `LIMIT`/`OFFSET` was out of range.
+    pub fn take_deferred(&mut self) -> Option<Error> {
+        self.deferred.take()
     }
 
     pub fn as_sql(&self) -> &str {
@@ -84,6 +98,15 @@ impl<D: SqlDialect> Sink for SqlBuf<D> {
         let (bind, cast) = normalise_owned(b, D::DIALECT)?;
         self.push_bind(bind, cast);
         Ok(())
+    }
+    fn bind_u64_deferred(&mut self, n: u64) -> Result<()> {
+        match i64::try_from(n) {
+            Ok(v) => self.bind_owned(Bind::I64(v)),
+            Err(_) => {
+                self.deferred.get_or_insert_with(|| out_of_range(n));
+                self.bind_owned(Bind::I64(0))
+            }
+        }
     }
 }
 

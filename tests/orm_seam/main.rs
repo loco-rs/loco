@@ -15,7 +15,7 @@ use async_trait::async_trait;
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use loco_orm::error::{Op, Violation};
-use loco_orm::migrate::{Change, Migrations, Schema, State as MigrationState};
+use loco_orm::migrate::{Change, Migrations, MigrationState, Schema};
 use loco_rs::{
     app::{AppContext, Hooks, Initializer},
     bgworker::Queue,
@@ -34,6 +34,7 @@ use serde::{Deserialize, Serialize};
 // ---------------------------------------------------------------- the app
 
 #[model(table = "seam_notes")]
+#[derive(Deserialize)]
 pub struct Note {
     pub id: Id<Note>,
     pub slug: String,
@@ -600,16 +601,47 @@ async fn truncate_status_and_reset() {
         db::down::<SeamApp>(&ctx.db, 1).await.unwrap();
         let rows = db::status::<SeamApp>(&ctx.db).await.unwrap();
         assert_eq!(rows[1].state, MigrationState::Pending);
-        assert!(db::format_status(&rows).contains("create_notes"));
+        let table = db::status_table::<SeamApp>(&ctx.db).await.unwrap();
+        assert!(table.contains("Create notes"));
         db::reset::<SeamApp>(&ctx.db).await.unwrap();
         assert_eq!(Note::query().count(&ctx.db).await.unwrap(), 0);
 
-        // The documented `Err`s until the ORM gaps land.
-        let seed = db::seed::<Serialized>(&ctx.db, FsPath::new("x")).await;
-        assert!(seed.unwrap_err().to_string().contains("G4"));
+        // A missing fixture file is an error.
+        assert!(db::seed::<Note>(&ctx.db, FsPath::new("no-such-file.yaml")).await.is_err());
         let dump = SeamApp::dump(&ctx, FsPath::new("x")).await;
         assert!(dump.is_err());
 
+        ctx.db.close().await;
+        test_db.drop_db().await;
+    })
+    .await;
+}
+
+/// A yaml fixture keeps its keys and timestamps; a default insert after it does not collide
+/// (on PostgreSQL the key sequence moved past the largest seeded key).
+#[tokio::test]
+async fn seed_with_keys() {
+    on_each_dialect(|test_db| async move {
+        let (ctx, _server) = boot(&test_db).await;
+        let path = std::env::temp_dir().join(format!("seam_notes_{}.yaml", std::process::id()));
+        std::fs::write(
+            &path,
+            "- {id: 7, slug: seven, title: Seven, created_at: \"2023-11-12T12:34:56Z\", updated_at: \"2023-11-12T12:34:56Z\"}\n\
+             - {id: 9, slug: nine, title: Nine, created_at: \"2023-11-12T12:34:56Z\", updated_at: \"2023-11-12T12:34:56Z\"}\n",
+        )
+        .unwrap();
+        db::seed::<Note>(&ctx.db, &path).await.unwrap();
+        std::fs::remove_file(&path).unwrap();
+        let seven = Note::find(7, &ctx.db).await.unwrap();
+        assert_eq!(seven.slug, "seven");
+        assert_eq!(seven.created_at.to_rfc3339(), "2023-11-12T12:34:56+00:00");
+        let next = Note::new()
+            .slug("ten")
+            .title("Ten")
+            .create(&ctx.db)
+            .await
+            .unwrap();
+        assert!(next.id > Id::new(9));
         ctx.db.close().await;
         test_db.drop_db().await;
     })
@@ -810,4 +842,37 @@ async fn jwt_with_user_and_api_token_run_on_the_orm() {
         test_db.drop_db().await;
     })
     .await;
+}
+
+// ---------------------------------------------------------------- B7-V prelude
+
+/// `loco_rs::prelude::*` and `loco_orm::prelude::*` side by side: `Hooks` is Loco's, the
+/// ORM's lifecycle trait is `Callbacks`, and every name both globs re-export (`Db`, `Id`,
+/// `Model`, `Writes`, ...) is the same item, so none is ambiguous (E0659). `Error`,
+/// `Result`, `Json` and `Query` are different items on the two sides: `loco_rs::prelude`
+/// shadows the ORM's with Loco's, and a file that also globs the ORM's prelude names
+/// the one it means.
+mod b7v_prelude {
+    use loco_orm::prelude::*;
+    use loco_rs::app::Hooks;
+    use loco_rs::prelude::*;
+
+    /// Loco's `Hooks` (the app trait) and the ORM's `Callbacks` (the row lifecycle) both
+    /// resolve in one file.
+    #[allow(dead_code)]
+    fn bounds<H: Hooks, M: Callbacks>() {}
+
+    #[model(table = "b7v_things")]
+    pub struct Thing {
+        pub id: Id<Thing>,
+        pub name: String,
+    }
+
+    #[allow(dead_code)]
+    async fn names_resolve(db: &Db) -> loco_orm::Result<()> {
+        let n: i64 = Thing::query().count(db).await?;
+        let _ = n;
+        let _ = Thing::name.eq("x") & Thing::id.gt(Id::new(1));
+        Ok(())
+    }
 }

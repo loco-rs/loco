@@ -1442,7 +1442,8 @@ impl crate::exec::Db {
     /// When the statement fails.
     pub async fn reset_key_sequence<M: Keyed>(&self) -> Result<()>
     where
-        M::Key: crate::expr::KeyType<Raw = i64>,
+        M::Key: crate::expr::KeyType,
+        <M::Key as crate::expr::KeyType>::Raw: Into<i64>,
     {
         if self.dialect() != crate::error::Dialect::Postgres {
             return Ok(());

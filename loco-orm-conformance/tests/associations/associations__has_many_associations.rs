@@ -1808,7 +1808,7 @@ mod sti {
     #[tokio::test]
     async fn associations__has_many_associations__test_joins_with_namespaced_model_should_use_correct_type() {
         use loco_orm_conformance::ar::assoc::t3::{ClientsCompanies, NamespacedClient, NamespacedFirm, WhichNamespaced};
-        use loco_orm::prelude::TableAlias;
+        use loco_orm::TableAlias;
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let firm = NamespacedFirm::new().name("Some Company").create(&tx).await.unwrap();

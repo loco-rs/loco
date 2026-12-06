@@ -1,7 +1,7 @@
 error[E0277]: column `post::title` is `String`; it cannot be compared with `{integer}`
- --> tests/ui/q2_case_of_candidate_type.rs:6:34
+ --> tests/ui/q2_case_of_candidate_type.rs:7:34
   |
-6 |     let _ = case_of(Post::title).when(1, "one").otherwise("other");
+7 |     let _ = case_of(Post::title).when(1, "one").otherwise("other");
   |                                  ^^^^ expected `String` or an expression of that type
   |
   = help: the trait `loco_orm::expr::Operand<post::title, String>` is not implemented for `{integer}`

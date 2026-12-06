@@ -10,6 +10,7 @@
 mod common;
 
 use loco_orm::prelude::*;
+use loco_orm::Model;
 use loco_orm::raw;
 
 #[model(table = "books")]
