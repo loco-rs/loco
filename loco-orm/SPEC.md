@@ -2861,6 +2861,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `exists?`, `any?`, `none?` / `exists`, `doesntExist` | `.exists(&db)` | shipped |  |
 | `joins`, `left_outer_joins` / `join`, `leftJoin` | `.join(rel)`, `.left_join(rel)`, `.join_on`, `.left_join_on` | shipped |  |
 | `includes`, `preload`, `eager_load` / `with` | `.with(rel)` | shipped | always separate statements |
+| `eager_load(:rel)` (one JOINed statement) | `.eager_load(rel)` | shipped (D174) | `LEFT JOIN` the target, read it from the same rows; a parent the join repeats is one record; a `limit`/`offset` over a `has_many` windows the parents in a `GROUP BY` key subquery (order on a parent column only) |
 | `ActiveRecord::Associations::Preloader` / `load` | `Post::preload(rows, rel, &db)`, `rel.load_for(&rows, &db)` | shipped |  |
 | — / `withCount`, `loadCount` | `.with_count(rel)`, `rel.count_for(..)` | planned (deferred: with-count) |  |
 | `none` | `Post::none()` | shipped |  |
@@ -2888,6 +2889,8 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `find_each` / `chunk`, `lazy` | `.find_each(n, &db, \|row\| ..)`, `.find_in_batches(n, &db, \|rows\| ..)` | shipped | keyset on the key, in key order; the block is async |
 | `second`, `third`, `offset(n).first` | `.nth(n, &db)` | shipped | zero-based, in key order |
 | `to_sql` | `.to_sql(dialect)` | shipped | the statement and its binds, not run |
+| `NamedFunction("abs", [col])`, `Arel::Nodes::NamedFunction` | `sql::abs(expr)` (D173) | shipped | type and nullability of the argument; `abs(Item::delta).eq(5)` is `ABS("items"."delta") = ?` |
+| `groups.having(a).or(groups.having(b))`, `unscope` inside a merged relation, `skip_query_cache!` / `lock` across `merge` | `Grouped::or`, `q.merge(other.unscope(Clause::Where))` (the unscope applies to the receiver), `Query::skips_query_cache`, `Locked::merge` / `Locked::is_locked` (D173) | shipped | Rails `unscope_values`, `skip_query_cache_value` and `locked?` survive a merge |
 | `merge` of a query that may be absent | `q.merge_none(&other)` | shipped | the other query's conditions only (D118) |
 | `reload` / `refresh`, `fresh` | `post.reload(&db)` | shipped | returns a new value |
 | `with` (CTE), `with_recursive` | `#[cte]`, `X::from`, `X::recursive`; `rel.ancestors`, `rel.descendants` | shipped |  |

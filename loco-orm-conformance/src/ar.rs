@@ -403,6 +403,7 @@ pub mod assoc {
     /// Unit T3: the STI families of the deferred `sti` rows (`src/ar/assoc/t3.rs`).
     pub mod t3;
     pub mod e3;
+    pub mod e4;
 
     /// Unit L1: the batches, async-load and strict-loading models (`src/ar/assoc/l1.rs`).
     pub mod l1;
@@ -414,6 +415,8 @@ pub mod assoc {
     /// Unit H3: the annotated-association and string-keyed has_many models (`src/ar/assoc/h3.rs`).
     pub mod h3;
     pub mod h4;
+    /// Unit R3: the scoping and relation-composition models (`src/ar/assoc/r3.rs`).
+    pub mod r3;
 
     /// `Company` with the associations of `Firm` / `DependentFirm` (`company.rb`).
     ///

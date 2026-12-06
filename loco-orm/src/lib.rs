@@ -122,7 +122,7 @@ pub mod prelude {
 pub mod sql {
     pub use crate::expr::{
         aliased, avg, avg_decimal, avg_distinct, case, case_of, coalesce, concat, count,
-        count_distinct, count_of, dense_rank, lag, lead, length, lower, max, min, rank, row_number,
+        abs, count_distinct, count_of, dense_rank, lag, lead, length, lower, max, min, rank, row_number,
         sum, sum_distinct, upper, val, Bound, Frame, Window,
     };
     pub use crate::query::{exists, not_exists, select};
