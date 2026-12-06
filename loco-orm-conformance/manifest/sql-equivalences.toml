@@ -3197,3 +3197,91 @@ dialect = "postgres"
 reason = "star-vs-columns+bind-vs-literal"
 rails = 'SELECT "lions" . * FROM "lions" WHERE "lions" . "is_vegetarian" = FALSE AND "lions" . "gender" = 0'
 loco = 'SELECT "lions" . "id" , "lions" . "gender" , "lions" . "is_vegetarian" FROM "lions" WHERE "lions" . "is_vegetarian" = ? AND "lions" . "gender" = ?'
+
+[[equivalent]]
+test = "scoping__named_scoping__test_active_records_have_scope_named_all"
+key = "L202"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "topics" . * FROM "topics"'
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics"'
+
+[[equivalent]]
+test = "scoping__named_scoping__test_delegates_finds_and_calculations_to_the_base_class"
+key = "L43"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "topics" . * FROM "topics"'
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics"'
+
+[[equivalent]]
+test = "scoping__named_scoping__test_scopes_honor_current_scopes_from_when_defined"
+key = "L169"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "posts" . * FROM "posts" ORDER BY "posts" . "legacy_comments_count" DESC LIMIT 5'
+loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "posts" . "body" , "posts" . "type" , "posts" . "legacy_comments_count" , "posts" . "taggings_with_delete_all_count" , "posts" . "taggings_with_destroy_count" , "posts" . "tags_count" , "posts" . "indestructible_tags_count" , "posts" . "tags_with_destroy_count" , "posts" . "tags_with_nullify_count" , "posts" . "deleted_at" FROM "posts" ORDER BY "posts" . "legacy_comments_count" DESC LIMIT ?'
+
+[[equivalent]]
+test = "scoping__named_scoping__test_scopes_with_string_name_can_be_composed"
+key = "L88"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "topics" . * FROM "topics" WHERE ( REPLIES_COUNT > 0 ) AND "topics" . "approved" = TRUE'
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics" WHERE "topics" . "replies_count" > ? AND "topics" . "approved" = ?'
+
+[[equivalent]]
+test = "scoping__named_scoping__test_scopes_honor_current_scopes_from_when_defined"
+key = "L170"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "posts" . * FROM "posts" WHERE "posts" . "author_id" = 1 ORDER BY "posts" . "legacy_comments_count" DESC LIMIT 5'
+loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "posts" . "body" , "posts" . "type" , "posts" . "legacy_comments_count" , "posts" . "taggings_with_delete_all_count" , "posts" . "taggings_with_destroy_count" , "posts" . "tags_count" , "posts" . "indestructible_tags_count" , "posts" . "tags_with_destroy_count" , "posts" . "tags_with_nullify_count" , "posts" . "deleted_at" FROM "posts" WHERE "posts" . "author_id" = ? ORDER BY "posts" . "legacy_comments_count" DESC LIMIT ?'
+
+[[equivalent]]
+test = "scoping__named_scoping__test_scopes_honor_current_scopes_from_when_defined"
+key = "L175"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "posts" . * FROM "posts" ORDER BY "posts" . "legacy_comments_count" DESC LIMIT 5'
+loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "posts" . "body" , "posts" . "type" , "posts" . "legacy_comments_count" , "posts" . "taggings_with_delete_all_count" , "posts" . "taggings_with_destroy_count" , "posts" . "tags_count" , "posts" . "indestructible_tags_count" , "posts" . "tags_with_destroy_count" , "posts" . "tags_with_nullify_count" , "posts" . "deleted_at" FROM "posts" ORDER BY "posts" . "legacy_comments_count" DESC LIMIT ?'
+
+[[equivalent]]
+test = "scoping__named_scoping__test_active_records_have_scope_named_all"
+key = "L202"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "topics" . * FROM "topics"'
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics"'
+
+[[equivalent]]
+test = "scoping__named_scoping__test_delegates_finds_and_calculations_to_the_base_class"
+key = "L43"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "topics" . * FROM "topics"'
+loco = 'SELECT "topics" . "id" , "topics" . "title" , "topics" . "author_name" , "topics" . "author_email_address" , "topics" . "written_on" , "topics" . "bonus_time" , "topics" . "last_read" , "topics" . "content" , "topics" . "important" , "topics" . "binary_content" , "topics" . "approved" , "topics" . "replies_count" , "topics" . "unique_replies_count" , "topics" . "parent_id" , "topics" . "parent_title" , "topics" . "type" , "topics" . "group" , "topics" . "created_at" , "topics" . "updated_at" FROM "topics"'
+
+[[equivalent]]
+test = "scoping__named_scoping__test_scopes_honor_current_scopes_from_when_defined"
+key = "L169"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "posts" . * FROM "posts" ORDER BY "posts" . "legacy_comments_count" DESC LIMIT 5'
+loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "posts" . "body" , "posts" . "type" , "posts" . "legacy_comments_count" , "posts" . "taggings_with_delete_all_count" , "posts" . "taggings_with_destroy_count" , "posts" . "tags_count" , "posts" . "indestructible_tags_count" , "posts" . "tags_with_destroy_count" , "posts" . "tags_with_nullify_count" , "posts" . "deleted_at" FROM "posts" ORDER BY "posts" . "legacy_comments_count" DESC LIMIT ?'
+
+[[equivalent]]
+test = "scoping__named_scoping__test_scopes_honor_current_scopes_from_when_defined"
+key = "L170"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "posts" . * FROM "posts" WHERE "posts" . "author_id" = 1 ORDER BY "posts" . "legacy_comments_count" DESC LIMIT 5'
+loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "posts" . "body" , "posts" . "type" , "posts" . "legacy_comments_count" , "posts" . "taggings_with_delete_all_count" , "posts" . "taggings_with_destroy_count" , "posts" . "tags_count" , "posts" . "indestructible_tags_count" , "posts" . "tags_with_destroy_count" , "posts" . "tags_with_nullify_count" , "posts" . "deleted_at" FROM "posts" WHERE "posts" . "author_id" = ? ORDER BY "posts" . "legacy_comments_count" DESC LIMIT ?'
+
+[[equivalent]]
+test = "scoping__named_scoping__test_scopes_honor_current_scopes_from_when_defined"
+key = "L175"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "posts" . * FROM "posts" ORDER BY "posts" . "legacy_comments_count" DESC LIMIT 5'
+loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "posts" . "body" , "posts" . "type" , "posts" . "legacy_comments_count" , "posts" . "taggings_with_delete_all_count" , "posts" . "taggings_with_destroy_count" , "posts" . "tags_count" , "posts" . "indestructible_tags_count" , "posts" . "tags_with_destroy_count" , "posts" . "tags_with_nullify_count" , "posts" . "deleted_at" FROM "posts" ORDER BY "posts" . "legacy_comments_count" DESC LIMIT ?'

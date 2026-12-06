@@ -6,6 +6,7 @@ use loco_orm::prelude::*;
 /// `Comment` with `has_many :children, class_name: "Comment"` (`comment.rb`).
 #[model(table = "comments")]
 #[has_many(children: RComment, foreign_key = parent_id)]
+#[belongs_to(post: RPost)]
 pub struct RComment {
     pub id: Id<RComment>,
     pub post_id: Option<Id<RPost>>,
@@ -53,6 +54,8 @@ loco_orm::alias!(
 #[model(table = "authors")]
 #[has_one(reading_listing: RBook, foreign_key = last_read, scope = |q| q.filter(RBook::last_read.eq(Id::new(2))))]
 #[has_one(unread_listing: RBook, foreign_key = last_read, scope = |q| q.filter(RBook::last_read.eq(Id::new(0))))]
+#[has_many(posts: RPost, foreign_key = author_id)]
+#[has_many(comments: RComment, through = posts, source = comments)]
 pub struct RAuthor {
     pub id: Id<RAuthor>,
     pub name: String,
@@ -75,16 +78,56 @@ pub struct RBook {
     pub last_read: Option<Id<RAuthor>>,
 }
 
-/// `Post` with `has_one :last_comment, -> { order("id desc") }, class_name: "Comment"`.
+/// `Post` (`post.rb`) with `has_many :comments`, `has_one :last_comment, -> { order("id desc") }`
+/// and `belongs_to :author`.
 #[model(table = "posts")]
+#[belongs_to(author: RAuthor)]
+#[has_many(comments: RComment, foreign_key = post_id)]
 #[has_one(last_comment: RComment, foreign_key = post_id, scope = |q| q.order_by(RComment::id.desc()))]
 pub struct RPost {
     pub id: Id<RPost>,
-    pub author_id: Option<i64>,
+    pub author_id: Option<Id<RAuthor>>,
     pub title: String,
     pub body: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    #[column(default)]
+    pub legacy_comments_count: Option<i32>,
+    #[column(default)]
+    pub taggings_with_delete_all_count: Option<i32>,
+    #[column(default)]
+    pub taggings_with_destroy_count: Option<i32>,
+    #[column(default)]
+    pub tags_count: Option<i32>,
+    #[column(default)]
+    pub indestructible_tags_count: Option<i32>,
+    #[column(default)]
+    pub tags_with_destroy_count: Option<i32>,
+    #[column(default)]
+    pub tags_with_nullify_count: Option<i32>,
+    pub deleted_at: Option<NaiveDateTime>,
 }
 crate::ser_model!(RPost);
+
+impl RPost {
+    /// `scope :containing_the_letter_a, -> { where("body LIKE '%a%'") }`.
+    #[must_use]
+    pub fn containing_the_letter_a(q: Query<Self>) -> Query<Self> {
+        q.filter(Self::body.ilike("%a%"))
+    }
+
+    /// `scope :ranked_by_comments, -> { order(table[:comments_count].desc) }`.
+    #[must_use]
+    pub fn ranked_by_comments(q: Query<Self>) -> Query<Self> {
+        q.order_by(Self::legacy_comments_count.desc())
+    }
+
+    /// `scope :limit_by, lambda { |l| limit(l) }`.
+    #[must_use]
+    pub fn limit_by(q: Query<Self>, l: u64) -> Query<Self> {
+        q.limit(l)
+    }
+}
 
 /// `Lion < AbstractAnimal`: `default_scope { where(is_vegetarian: false) }` of the abstract
 /// base, here the one shared scope function (`lion.rb`).
@@ -106,5 +149,51 @@ impl RLion {
     #[must_use]
     pub fn female() -> Query<Self> {
         Self::query().filter(Self::gender.eq(0))
+    }
+}
+
+/// `Topic` (`topic.rb`) with `serialize :content`: the column holds the YAML text, and the
+/// recorded record shows the decoded value (a plain scalar).
+#[model(table = "topics")]
+pub struct RTopic {
+    pub id: Id<RTopic>,
+    #[column(max_len = 250)]
+    pub title: Option<String>,
+    pub author_name: Option<String>,
+    pub author_email_address: Option<String>,
+    pub written_on: Option<NaiveDateTime>,
+    pub bonus_time: Option<Time>,
+    pub last_read: Option<Date>,
+    pub content: Option<String>,
+    pub important: Option<String>,
+    pub binary_content: Option<Vec<u8>>,
+    #[column(default)]
+    pub approved: Option<bool>,
+    #[column(default)]
+    pub replies_count: Option<i32>,
+    #[column(default)]
+    pub unique_replies_count: Option<i32>,
+    pub parent_id: Option<i32>,
+    pub parent_title: Option<String>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    #[column(name = "group")]
+    pub group_: Option<String>,
+    #[timestamp(none)]
+    pub created_at: Option<NaiveDateTime>,
+    #[timestamp(none)]
+    pub updated_at: Option<NaiveDateTime>,
+}
+
+impl crate::ser::Ser for RTopic {
+    /// The YAML coder of `serialize :content` for a scalar: `--- Omakase\n...\n` is `Omakase`.
+    fn ser(&self) -> serde_json::Value {
+        let mut v = crate::ser::record(self);
+        if let Some(text) = v["attributes"]["content"].as_str() {
+            let body = text.strip_prefix("--- ").unwrap_or(text);
+            let body = body.strip_suffix("\n...\n").or_else(|| body.strip_suffix('\n')).unwrap_or(body);
+            v["attributes"]["content"] = serde_json::json!(body);
+        }
+        v
     }
 }
