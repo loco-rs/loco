@@ -3256,29 +3256,6 @@ Topic::counters([id]).reset((Topic::replies, Topic::unique_replies)).touch().upd
 model); a string name or a string id is not a form here. `increment_counter`/`decrement_counter`
 are `add(col, n)` with the sign of `n`. Composite-key counters wait for composite keys.
 
-## 75. Relation state: `size`, `many`, `load` (R2, D171)
-
-A `Query` is a description, not a collection: it holds no rows, so it is never `loaded?` and each
-predicate is one statement. `size` is `COUNT(*)` (a `limit` is respected), `is_empty` and `has_none`
-are one `SELECT 1 .. LIMIT 1` (and none at all after `limit(0)`), `many` and `exactly_one` count at
-most two rows. `take` is `LIMIT 1` without the primary-key order `first` adds.
-
-`load(db)` is Rails' `load`: it returns a `Loaded` handle holding the rows. Its predicates read
-them and send nothing; `reset()` forgets them.
-
-```rust,ignore
-let posts = || Post::query();
-let n = posts().size(db).await?;               // SELECT COUNT(*) FROM posts
-let many = posts().limit(1).many(db).await?;   // false: a limit of 1 is never many
-let mut loaded = posts().load(db).await?;      // one statement
-let (size, any) = (loaded.size(), loaded.any()); // no statement
-loaded.reset();                                // loaded.is_loaded() == false
-```
-
-`update_all` with no `set` is `Error::Configuration("Empty list of attributes to change")`, as
-Rails' `ArgumentError`, whatever the relation holds. `tests/r2_features.rs` runs this page on SQLite
-and Postgres (`guide_relation_state`).
-
 ## 72. `annotate` and `create_many`
 
 **`annotate` writes a SQL comment.** `Query::annotate("note")` (and the same on a projected
@@ -3311,3 +3288,48 @@ nest.related(Nest::birds)
     .create_many([Bird::new().name("first"), Bird::new().name("second")], db)
     .await?;
 ```
+
+## 73. Finding several rows by key: `find_many` (Q4, D169)
+
+`Note.find([3, 1, 2])` is `find_many` with typed keys. The rows come back in the order of the
+keys; a key with no row is `NotFound`, a repeated key counts once and no keys is no rows (and no
+statement). `offset` and `limit` slice the keys first, as Rails does; once the query has an
+`order_by`, the database's order wins and the window goes to the statement.
+
+```rust,ignore
+let notes = Note::query().find_many([Id::new(3), Id::new(1), Id::new(2)], db).await?;
+// "c", "a", "b": the order asked for, not the table's
+
+let page = Note::query().offset(1).limit(2).find_many(keys, db).await?; // keys[1..3]
+let sorted = Note::query().order_by(Note::id.asc()).find_many(keys, db).await?;
+```
+
+`include?`/`member?` is `Query::contains(key, db)`: `exists` for that key, or, on a query with `limit`/`offset`, a search of the page's keys.
+
+`find(["4", "2"])` (string keys) is the same call with the keys cast to `Id`; there is no
+string-key form. `include?`, `member?`, `ids`, `pluck` and `pick` on a loaded relation are the
+`Vec` you already hold: `rows.iter().any(..)`, `rows.iter().map(..)` and `rows.first()` send no
+statement.
+
+## 75. Relation state: `size`, `many`, `load` (R2, D171)
+
+A `Query` is a description, not a collection: it holds no rows, so it is never `loaded?` and each
+predicate is one statement. `size` is `COUNT(*)` (a `limit` is respected), `is_empty` and `has_none`
+are one `SELECT 1 .. LIMIT 1` (and none at all after `limit(0)`), `many` and `exactly_one` count at
+most two rows. `take` is `LIMIT 1` without the primary-key order `first` adds.
+
+`load(db)` is Rails' `load`: it returns a `Loaded` handle holding the rows. Its predicates read
+them and send nothing; `reset()` forgets them.
+
+```rust,ignore
+let posts = || Post::query();
+let n = posts().size(db).await?;               // SELECT COUNT(*) FROM posts
+let many = posts().limit(1).many(db).await?;   // false: a limit of 1 is never many
+let mut loaded = posts().load(db).await?;      // one statement
+let (size, any) = (loaded.size(), loaded.any()); // no statement
+loaded.reset();                                // loaded.is_loaded() == false
+```
+
+`update_all` with no `set` is `Error::Configuration("Empty list of attributes to change")`, as
+Rails' `ArgumentError`, whatever the relation holds. `tests/r2_features.rs` runs this page on SQLite
+and Postgres (`guide_relation_state`).

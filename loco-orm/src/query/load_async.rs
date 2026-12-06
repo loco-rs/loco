@@ -89,7 +89,9 @@ impl<T> Loading<'_, T> {
                     // A panic in the query task is the caller's panic, as with a foreground load.
                     Err(e) if e.is_panic() => std::panic::resume_unwind(e.into_panic()),
                     Err(e) => {
-                        return Err(Error::Configuration(format!("load_async: the query task was cancelled: {e}")));
+                        return Err(Error::Configuration(format!(
+                            "load_async: the query task was cancelled: {e}"
+                        )));
                     }
                 };
                 self.state = State::Ready(result?);
@@ -104,7 +106,9 @@ impl<T> Loading<'_, T> {
         }
         match &self.state {
             State::Ready(rows) => Ok(rows),
-            _ => Err(Error::Configuration("load_async: nothing loaded".to_owned())),
+            _ => Err(Error::Configuration(
+                "load_async: nothing loaded".to_owned(),
+            )),
         }
     }
 
@@ -113,7 +117,9 @@ impl<T> Loading<'_, T> {
         self.get().await?;
         match std::mem::replace(&mut self.state, State::Reset) {
             State::Ready(rows) => Ok(rows),
-            _ => Err(Error::Configuration("load_async: nothing loaded".to_owned())),
+            _ => Err(Error::Configuration(
+                "load_async: nothing loaded".to_owned(),
+            )),
         }
     }
 }
@@ -144,7 +150,9 @@ impl<T: Send + 'static> Loading<'_, Vec<T>> {
 macro_rules! spawn_or_lazy {
     ($db:expr, |$ex:ident| $body:expr) => {{
         let db = $db;
-        match crate::exec::background_pool(db).filter(|_| tokio::runtime::Handle::try_current().is_ok()) {
+        match crate::exec::background_pool(db)
+            .filter(|_| tokio::runtime::Handle::try_current().is_ok())
+        {
             Some($ex) => Loading {
                 state: State::Running(tokio::spawn(async move {
                     let $ex = &$ex;

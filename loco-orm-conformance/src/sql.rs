@@ -804,10 +804,17 @@ fn qualify_columns(toks: &[Tok], schema: &Schema) -> (Vec<Tok>, usize) {
             let Tok::Word(name) = t else { return None };
             let prev = toks.get(i.checked_sub(1)?)?;
             let next = toks.get(i + 1)?;
-            if !(word(prev, "SELECT") || op(prev, ",")) || !(word(next, "FROM") || op(next, ",")) {
+            // `ORDER BY title DESC`: a bare name after `BY` (D169), read against the `FROM` before it.
+            let by = word(prev, "BY") && (word(next, "ASC") || word(next, "DESC") || word(next, "LIMIT"));
+            if !by && (!(word(prev, "SELECT") || op(prev, ",")) || !(word(next, "FROM") || op(next, ","))) {
                 return None;
             }
-            let tables = from_tables(toks, i + 1)?;
+            let start = if by {
+                toks[..i].iter().rposition(|t| word(t, "FROM"))?
+            } else {
+                i + 1
+            };
+            let tables = from_tables(toks, start)?;
             let [(table, q)] = tables.as_slice() else {
                 return None;
             };

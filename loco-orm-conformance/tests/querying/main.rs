@@ -17,6 +17,7 @@ mod batches;
 mod bind_parameter;
 /// `calculations_test.rb`: 236 manifest rows, 168 `port`.
 mod calculations;
+mod calculations_q4;
 /// `column_alias_test.rb`: 1 manifest rows, 0 `port`.
 mod column_alias {}
 /// `excluding_test.rb`: 13 manifest rows, 12 `port`.
@@ -28,6 +29,7 @@ mod explain_subscriber;
 /// `finder_test.rb`: 278 manifest rows, 166 `port`.
 mod finder;
 mod finder_q3;
+mod finder_q4;
 mod q3_gaps;
 /// `finder_respond_to_test.rb`: 9 manifest rows, 0 `port`.
 mod finder_respond_to {}

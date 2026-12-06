@@ -157,6 +157,7 @@ pub(crate) async fn exists_rows<E: Executor>(
     let distinct_page = ast.distinct && ast.offset.is_some();
     if !distinct_page && !keep_columns {
         ast.columns = Vec::new();
+        ast.probe = true;
     }
     if ast.offset.is_none() || distinct_page {
         ast.order.clear();
@@ -944,6 +945,91 @@ impl<M: Keyed, S, L> Query<M, S, L> {
             .into_iter()
             .next()
             .ok_or(Error::NotFound { model: M::NAME })
+    }
+
+    /// The rows with these keys (Rails `find([a, b, c])`; D169). A repeated key counts
+    /// once and no keys is no rows (no statement). Without an order the rows come back
+    /// in the order of `keys`, `offset` and `limit` slice the keys first; with an order
+    /// the database's order wins and the window applies to the statement. A key with no
+    /// row is `Error::NotFound`.
+    pub async fn find_many<E, K, I>(mut self, wanted: I, db: &E) -> Result<Vec<L::Output>>
+    where
+        E: Executor,
+        K: Into<M::Key>,
+        I: IntoIterator<Item = K>,
+        L: LoadSet<M>,
+        L::Output: std::borrow::Borrow<M>,
+    {
+        use std::borrow::Borrow;
+        let mut keys: Vec<M::Key> = Vec::new();
+        for key in wanted {
+            let key: M::Key = key.into();
+            if !keys.contains(&key) {
+                keys.push(key);
+            }
+        }
+        if keys.is_empty() {
+            return Ok(Vec::new());
+        }
+        let not_found = || Error::NotFound { model: M::NAME };
+        let in_list = |keys: &[M::Key]| Node::In {
+            expr: Box::new(Node::column(M::TABLE, M::KEY_COLUMN)),
+            list: keys.iter().map(|k| Node::Bind(k.to_bind())).collect(),
+            negated: false,
+        };
+        if self.ast.order.is_empty() {
+            let (offset, limit) = (self.ast.offset.take(), self.ast.limit.take());
+            let skip = usize::try_from(offset.unwrap_or(0)).unwrap_or(usize::MAX);
+            let take = limit.map_or(usize::MAX, |n| usize::try_from(n).unwrap_or(usize::MAX));
+            let keys: Vec<M::Key> = keys.into_iter().skip(skip).take(take).collect();
+            if keys.is_empty() {
+                return Ok(Vec::new());
+            }
+            self.ast.and_filter(in_list(&keys));
+            let rows = self.all(db).await?;
+            if rows.len() != keys.len() {
+                return Err(not_found());
+            }
+            let mut by_key: std::collections::HashMap<M::Key, L::Output> = rows
+                .into_iter()
+                .map(|row| (Borrow::<M>::borrow(&row).key(), row))
+                .collect();
+            keys.iter()
+                .map(|k| by_key.remove(k).ok_or_else(not_found))
+                .collect()
+        } else {
+            let total = keys.len() as u64;
+            let (offset, limit) = (self.ast.offset, self.ast.limit);
+            let mut expected = match (limit, offset) {
+                (Some(l), _) if total > l => l,
+                (_, Some(o)) if total > o => total - o,
+                _ => total,
+            };
+            if let Some(o) = offset {
+                if total.saturating_sub(o) < expected {
+                    expected = total.saturating_sub(o);
+                }
+            }
+            self.ast.and_filter(in_list(&keys));
+            let rows = self.all(db).await?;
+            if rows.len() as u64 == expected {
+                Ok(rows)
+            } else {
+                Err(not_found())
+            }
+        }
+    }
+
+    /// Whether the row with this key is among the matching rows (Rails `include?` and
+    /// `member?`; D169). A query with a `limit` or `offset` is a page, so the keys of the
+    /// page are read and searched; any other query asks the database `exists` for that key.
+    pub async fn contains<E: Executor>(mut self, key: impl Into<M::Key>, db: &E) -> Result<bool> {
+        let key: M::Key = key.into();
+        if self.ast.limit.is_some() || self.ast.offset.is_some() {
+            return Ok(self.ids(db).await?.contains(&key));
+        }
+        self.ast.and_filter(crate::model::key_filter::<M>(&key));
+        exists_rows::<E>(self.ast, false, db).await
     }
 
     /// The keys of the matching rows.

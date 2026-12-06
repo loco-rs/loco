@@ -166,7 +166,7 @@ fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
         out.push("DISTINCT ");
     }
     if ast.columns.is_empty() {
-        out.push_char('1');
+        out.push(if ast.probe { "1 AS one" } else { "1" });
     } else {
         list_w(out, &ast.columns, |o, c| column::<D, S>(c, o))?;
     }

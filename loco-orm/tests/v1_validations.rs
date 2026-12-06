@@ -238,7 +238,7 @@ async fn sqlite() -> Result<()> {
     let selects = unique_selects(&log);
     assert_eq!(
         selects.first().map(String::as_str),
-        Some(r#"SELECT 1 FROM "v1_users" WHERE "v1_users"."email" = ? LIMIT ?"#),
+        Some(r#"SELECT 1 AS one FROM "v1_users" WHERE "v1_users"."email" = ? LIMIT ?"#),
         "{selects:?}"
     );
     Ok(())
@@ -257,7 +257,7 @@ async fn postgres() -> Result<()> {
     let selects = unique_selects(&log);
     assert_eq!(
         selects.first().map(String::as_str),
-        Some(r#"SELECT 1 FROM "v1_users" WHERE "v1_users"."email" = $1 LIMIT $2"#),
+        Some(r#"SELECT 1 AS one FROM "v1_users" WHERE "v1_users"."email" = $1 LIMIT $2"#),
         "{selects:?}"
     );
     raw::execute("DROP TABLE v1_users").run(&db).await?;
