@@ -3,11 +3,14 @@
 //! `create_firm` / `create_account!` on a belongs_to are the child create plus the owner's
 //! key set (`SPEC` 5.2: no second way to write the insert). `Client` is a `companies` row.
 //! A whole `Company` record is compared through `AsRails` (enum `status`, virtual `metadata`).
-use crate::common::gap;
+use crate::common::{gap, relation};
 use loco_orm_conformance::ar::assoc::{
     Account, AsRails, Author, Client, ColumnRow, Company, Invoice, LineItem, Post, RecordRow, Ship,
     Treasure,
 };
+use loco_orm_conformance::ar::assoc::e3::{self, EAddress, EAuthor, PkAuthor, PkClient, PkReply};
+use loco_orm_conformance::schema::e::Essay;
+use loco_orm_conformance::ar::assoc::i2::{Reply, Topic};
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :accounts, :companies, ... :cpk_books` (`belongs_to_associations_test.rb:44`).
@@ -31,6 +34,11 @@ const FIXTURES: &[&str] = &[
     "nodes",
     "cpk_books",
 ];
+
+/// `Topic.find(id).replies_count`.
+async fn replies_count(id: Id<Topic>, tx: &impl Primary) -> i64 {
+    i64::from(Topic::find(id, tx).await.unwrap().replies_count.unwrap_or(0))
+}
 
 /// `Client.create!(name: ..)`.
 async fn client(name: &str, tx: &impl Primary) -> Client {
@@ -166,11 +174,6 @@ const WRAP: usize = 2;
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_belongs_to_with_touch_option_on_touch() {
-    // `record.touch` does not touch the parent of a `touch` relation (SPEC 6.6, D88): Rails
-    // sends one `UPDATE` of the invoice, loco-orm none.
-    if gap("touch-relation") {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (item, _) = invoiced(&tx).await;
@@ -207,7 +210,8 @@ async fn associations__belongs_to_associations__test_belongs_to_with_touch_optio
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_belongs_to_with_touch_option_on_destroy_with_destroyed_parent() {
-    // loco-orm still sends the parent `UPDATE` when the parent row is gone; Rails sends none.
+    // loco-orm still sends the parent `UPDATE` when the parent row is gone; Rails sends none
+    // (it reads the parent from the association cache; there is none here).
     if gap("touch-relation") {
         return;
     }
@@ -302,56 +306,64 @@ async fn associations__belongs_to_associations__test_reflect_the_most_recent_cha
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_where_with_custom_primary_key() {
-    // Rails L57: relation-through
-    if gap("relation-through") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let essay = Essay::query().filter(Essay::name.eq("A Modest Proposal")).first(&tx).await.unwrap().unwrap();
+    let rows = PkAuthor::query().filter(PkAuthor::owned_essay.is(&essay).unwrap()).all(&tx).await;
+    check("L58", &relation("Author", &rows));
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_find_by_with_custom_primary_key() {
-    // Rails L61: relation-through
-    if gap("relation-through") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let essay = Essay::query().filter(Essay::name.eq("A Modest Proposal")).first(&tx).await.unwrap().unwrap();
+    let found = PkAuthor::query().filter(PkAuthor::owned_essay.is(&essay).unwrap()).first(&tx).await.unwrap();
+    check("L62", &found);
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_where_on_polymorphic_association_with_nil() {
-    // Rails L65: relation-through
-    if gap("relation-through") {
+    // Rails L65: assoc-fixture-models
+    if gap("assoc-fixture-models") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_where_on_polymorphic_association_with_empty_array() {
-    // Rails L70: relation-through
-    if gap("relation-through") {
+    // Rails L70: assoc-fixture-models
+    if gap("assoc-fixture-models") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_where_on_polymorphic_association_with_cpk() {
-    // Rails L74: relation-through
-    if gap("relation-through") {
+    // Rails L74: assoc-fixture-models
+    if gap("assoc-fixture-models") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_belongs_to_with_primary_key() {
-    // Rails L104: relation-through
-    if gap("relation-through") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let client = PkClient::new()
+        .name("Primary key client")
+        .firm_name("37signals")
+        .create(&tx)
+        .await
+        .unwrap();
+    let firm = client.related(PkClient::firm_with_primary_key).first(&tx).await.unwrap().unwrap();
+    check("L106", &firm.name);
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_belongs_to_with_primary_key_joins_on_correct_column() {
-    // Rails L109: relation-through
-    if gap("relation-through") {
+    // Rails L109: self-join-alias (the joined `companies` is aliased `firm_with_primary_keys_companies`)
+    if gap("self-join-alias") {
         return;
     }
 }
@@ -390,26 +402,51 @@ async fn associations__belongs_to_associations__test_required_belongs_to_config(
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_eager_loading_with_primary_key() {
-    // Rails L321: relation-through
-    if gap("relation-through") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    Company::new().type_("Firm").name("Apple").create(&tx).await.unwrap();
+    PkClient::new().name("Citibank").firm_name("Apple").create(&tx).await.unwrap();
+    let citibank = PkClient::query()
+        .filter(PkClient::name.eq("Citibank"))
+        .with(PkClient::firm_with_primary_key)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L325", &citibank.firm_with_primary_key().is_some());
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_eager_loading_with_primary_key_as_symbol() {
-    // Rails L328: relation-through
-    if gap("relation-through") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    Company::new().type_("Firm").name("Apple").create(&tx).await.unwrap();
+    PkClient::new().name("Citibank").firm_name("Apple").create(&tx).await.unwrap();
+    let citibank = PkClient::query()
+        .filter(PkClient::name.eq("Citibank"))
+        .with(PkClient::firm_with_primary_key_symbols)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L332", &citibank.firm_with_primary_key_symbols().is_some());
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_creating_the_belonging_object_with_primary_key() {
-    // Rails L353: relation-through
-    if gap("relation-through") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let client = PkClient::new().name("Primary key client").create(&tx).await.unwrap();
+    let (client, _apple) = client
+        .assoc(PkClient::firm_with_primary_key)
+        .create(Company::new().type_("Firm").name("Apple"), &tx)
+        .await
+        .unwrap();
+    let read = client.related(PkClient::firm_with_primary_key).first(&tx).await.unwrap();
+    check("L356", &read.as_ref().map(e3::AsClass));
+    let client = PkClient::find(client.id, &tx).await.unwrap();
+    let read = client.related(PkClient::firm_with_primary_key).first(&tx).await.unwrap();
+    check("L359", &read.as_ref().map(e3::AsClass));
 }
 
 #[tokio::test]
@@ -422,66 +459,153 @@ async fn associations__belongs_to_associations__test_failing_create() {
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_with_polymorphic_and_condition() {
-    // Rails L581: relation-through
-    if gap("relation-through") {
+    // Rails L581: assoc-fixture-models
+    if gap("assoc-fixture-models") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_belongs_to_counter() {
-    // Rails L623: relation-through
-    if gap("relation-through") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let debate = Topic::new().title("debate").create(&tx).await.unwrap();
+    check("L625", &replies_count(debate.id, &tx).await);
+    let trash = debate
+        .assoc(Topic::replies)
+        .create(Reply::new().title("blah!"), &tx)
+        .await
+        .unwrap();
+    check("L628", &replies_count(debate.id, &tx).await);
+    trash.delete(&tx).await.unwrap();
+    check("L631", &replies_count(debate.id, &tx).await);
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_belongs_to_counter_with_assigning_nil() {
-    // Rails L634: relation-through
-    if gap("relation-through") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = Topic::new().title("debate").create(&tx).await.unwrap();
+    let reply = topic.assoc(Topic::replies).create(Reply::new().title("blah!"), &tx).await.unwrap();
+    check("L638", &reply.parent_id.map(|p| *p.get()));
+    check("L639", &topic.related(Topic::replies).count(&tx).await.unwrap());
+    // `reply.topic = nil; reply.reload`: nothing is saved.
+    let reply = Reply::find(reply.id, &tx).await.unwrap();
+    check("L644", &reply.parent_id.map(|p| *p.get()));
+    check("L645", &topic.related(Topic::replies).count(&tx).await.unwrap());
+    reply.assoc(Reply::topic).clear(&tx).await.unwrap();
+    check("L650", &topic.related(Topic::replies).count(&tx).await.unwrap());
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_belongs_to_counter_with_assigning_new_object() {
-    // Rails L653: relation-through
-    if gap("relation-through") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = Topic::new().title("debate").create(&tx).await.unwrap();
+    let reply = topic.assoc(Topic::replies).create(Reply::new().title("blah!"), &tx).await.unwrap();
+    check("L657", &reply.parent_id.map(|p| *p.get()));
+    check("L658", &replies_count(topic.id, &tx).await);
+    // `reply.build_topic(title: "debate2"); reply.save!`: the new topic, then the key.
+    let (reply, topic2) = reply
+        .assoc(Reply::topic)
+        .create(Topic::new().title("debate2"), &tx)
+        .await
+        .unwrap();
+    check("L663", &reply.parent_id.map(|p| *p.get()));
+    check("L664", &*topic2.id.get());
+    check("L666", &replies_count(topic.id, &tx).await);
+    check("L667", &replies_count(topic2.id, &tx).await);
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_belongs_to_with_primary_key_counter() {
-    // Rails L670: relation-through
-    if gap("relation-through") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let debate = Topic::new().title("debate").create(&tx).await.unwrap();
+    let debate2 = Topic::new().title("debate2").create(&tx).await.unwrap();
+    let reply = PkReply::new()
+        .title("blah!")
+        .type_("Reply")
+        .parent_title("debate2")
+        .create(&tx)
+        .await
+        .unwrap();
+    check("L675", &replies_count(debate.id, &tx).await);
+    check("L676", &replies_count(debate2.id, &tx).await);
+    let reply = reply.change().parent_title("debate").update(&tx).await.unwrap();
+    check("L681", &replies_count(debate.id, &tx).await);
+    check("L682", &replies_count(debate2.id, &tx).await);
+    // `assert_no_queries { reply.topic_with_primary_key = debate }` (L684) has no counterpart:
+    // a writer is one explicit call, there is no in-memory assignment to leave unsent.
+    check("L688", &replies_count(debate.id, &tx).await);
+    check("L689", &replies_count(debate2.id, &tx).await);
+    let reply = reply.assoc(PkReply::topic_with_primary_key).set(&debate2, &tx).await.unwrap();
+    check("L694", &replies_count(debate.id, &tx).await);
+    check("L695", &replies_count(debate2.id, &tx).await);
+    reply.assoc(PkReply::topic_with_primary_key).clear(&tx).await.unwrap();
+    check("L700", &replies_count(debate.id, &tx).await);
+    check("L701", &replies_count(debate2.id, &tx).await);
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_belongs_to_counter_with_reassigning() {
-    // Rails L704: relation-through
-    if gap("relation-through") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic1 = Topic::new().title("t1").create(&tx).await.unwrap();
+    let topic2 = Topic::new().title("t2").create(&tx).await.unwrap();
+    let reply1 = Reply::new().title("r1").parent_id(topic1.id).create(&tx).await.unwrap();
+    check("L710", &(reply1.parent_id == Some(topic1.id)));
+    let size = |t: Id<Topic>| Topic::find(t, &tx);
+    check("L711", &size(topic1.id).await.unwrap().related(Topic::replies).count(&tx).await.unwrap());
+    check("L712", &size(topic2.id).await.unwrap().related(Topic::replies).count(&tx).await.unwrap());
+    // `assert_no_queries { reply1.topic = topic2 }` (L716) has no counterpart: a writer is one
+    // explicit call, there is no in-memory assignment to leave unsent.
+    let reply1 = reply1.assoc(Reply::topic).set(&topic2, &tx).await.unwrap();
+    check("L720", &(reply1.parent_id == Some(topic2.id)));
+    check("L721", &topic1.related(Topic::replies).count(&tx).await.unwrap());
+    check("L722", &topic2.related(Topic::replies).count(&tx).await.unwrap());
+    let reply1 = reply1.assoc(Reply::topic).clear(&tx).await.unwrap();
+    check("L727", &topic1.related(Topic::replies).count(&tx).await.unwrap());
+    check("L728", &topic2.related(Topic::replies).count(&tx).await.unwrap());
+    let reply1 = reply1.assoc(Reply::topic).set(&topic1, &tx).await.unwrap();
+    check("L733", &topic1.related(Topic::replies).count(&tx).await.unwrap());
+    check("L734", &topic2.related(Topic::replies).count(&tx).await.unwrap());
+    reply1.delete(&tx).await.unwrap();
+    check("L738", &topic1.related(Topic::replies).count(&tx).await.unwrap());
+    check("L739", &topic2.related(Topic::replies).count(&tx).await.unwrap());
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_belongs_to_reassign_with_namespaced_models_and_counters() {
-    // Rails L742: relation-through
-    if gap("relation-through") {
-        return;
-    }
+    // `Web::Topic` / `Web::Reply` are the same `topics` rows under another module name.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic1 = Topic::new().title("t1").create(&tx).await.unwrap();
+    let topic2 = Topic::new().title("t2").create(&tx).await.unwrap();
+    let reply1 = Reply::new().title("r1").parent_id(topic1.id).create(&tx).await.unwrap();
+    check("L748", &(reply1.parent_id == Some(topic1.id)));
+    check("L749", &topic1.related(Topic::replies).count(&tx).await.unwrap());
+    check("L750", &topic2.related(Topic::replies).count(&tx).await.unwrap());
+    let reply1 = reply1.assoc(Reply::topic).set(&topic2, &tx).await.unwrap();
+    check("L754", &(reply1.parent_id == Some(topic2.id)));
+    check("L755", &topic1.related(Topic::replies).count(&tx).await.unwrap());
+    check("L756", &topic2.related(Topic::replies).count(&tx).await.unwrap());
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_belongs_to_counter_after_save() {
-    // Rails L759: relation-through
-    if gap("relation-through") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = Topic::new().title("monday night").create(&tx).await.unwrap();
+    let (_, sql) = capture(async {
+        topic.assoc(Topic::replies).create(Reply::new().title("re: monday night"), &tx).await
+    })
+    .await;
+    check("L762", &(sql.statements.len() + WRAP));
+    check("L766", &replies_count(topic.id, &tx).await);
+    let topic = Topic::find(topic.id, &tx).await.unwrap();
+    topic.clone().change().update(&tx).await.unwrap();
+    check("L769", &replies_count(topic.id, &tx).await);
 }
 
 #[tokio::test]
@@ -526,18 +650,26 @@ async fn associations__belongs_to_associations__test_belongs_to_with_touch_optio
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_belongs_to_counter_after_update() {
-    // Rails L904: relation-through
-    if gap("relation-through") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = Topic::new().title("37s").create(&tx).await.unwrap();
+    topic.assoc(Topic::replies).create(Reply::new().title("re: 37s"), &tx).await.unwrap();
+    check("L907", &replies_count(topic.id, &tx).await);
+    let topic = Topic::find(topic.id, &tx).await.unwrap();
+    topic.clone().change().title("37signals").update(&tx).await.unwrap();
+    check("L910", &replies_count(topic.id, &tx).await);
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_belongs_to_counter_when_update_columns() {
-    // Rails L913: relation-through
-    if gap("relation-through") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = Topic::new().title("37s").create(&tx).await.unwrap();
+    topic.assoc(Topic::replies).create(Reply::new().title("re: 37s"), &tx).await.unwrap();
+    check("L916", &replies_count(topic.id, &tx).await);
+    let topic = Topic::find(topic.id, &tx).await.unwrap();
+    topic.clone().change().title("rails is wonderful").update(&tx).await.unwrap();
+    check("L919", &replies_count(topic.id, &tx).await);
 }
 
 #[tokio::test]
@@ -590,42 +722,64 @@ async fn associations__belongs_to_associations__test_field_name_same_as_foreign_
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_counter_cache() {
-    // Rails L986: relation-through
-    if gap("relation-through") {
+    // Rails L986: counter-cache-size
+    if gap("counter-cache-size") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_concurrent_counter_cache_double_destroy() {
-    // Rails L1021: relation-through
-    if gap("relation-through") {
-        return;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = Topic::new().title("Zoom-zoom-zoom").create(&tx).await.unwrap();
+    for _ in 0..5 {
+        topic.assoc(Topic::replies).create(Reply::new().title("re: zoom"), &tx).await.unwrap();
     }
+    check("L1028", &replies_count(topic.id, &tx).await);
+    check("L1029", &topic.related(Topic::replies).count(&tx).await.unwrap());
+    let reply = topic.related(Topic::replies).first(&tx).await.unwrap().unwrap();
+    let clone = Reply::find(reply.id, &tx).await.unwrap();
+    reply.delete(&tx).await.unwrap();
+    check("L1035", &replies_count(topic.id, &tx).await);
+    // The second destroy finds the row gone (an error here, no-op in Rails) and moves nothing.
+    clone.delete(&tx).await.unwrap_err();
+    check("L1038", &replies_count(topic.id, &tx).await);
+    check("L1039", &topic.related(Topic::replies).count(&tx).await.unwrap());
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_custom_counter_cache() {
-    // Rails L1042: relation-through
-    if gap("relation-through") {
+    // Rails L1042: counter-cache-size
+    if gap("counter-cache-size") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_replace_counter_cache() {
-    // Rails L1057: relation-through
-    if gap("relation-through") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = Topic::new().title("Zoom-zoom-zoom").create(&tx).await.unwrap();
+    let reply = Reply::new().title("re: zoom").create(&tx).await.unwrap();
+    reply.assoc(Reply::topic).set(&topic, &tx).await.unwrap();
+    check("L1065", &replies_count(topic.id, &tx).await);
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_dependent_delete_and_destroy_with_belongs_to() {
-    // Rails L1214: relation-through
-    if gap("relation-through") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    check("L1219", &e3::destroyed_address_ids());
+    let before = EAddress::query().count(&tx).await.unwrap();
+    EAuthor::find(Id::new(1), &tx).await.unwrap().delete(&tx).await.unwrap();
+    check("L1221", &(EAddress::query().count(&tx).await.unwrap() - before));
+    let gone = EAddress::query()
+        .filter(EAddress::id.in_list([Id::new(1), Id::new(2)]))
+        .all(&tx)
+        .await;
+    check("L1225", &relation("AuthorAddress", &gone));
+    check("L1226", &e3::destroyed_address_ids());
 }
 
 #[tokio::test]
@@ -638,16 +792,16 @@ async fn associations__belongs_to_associations__test_destroying_child_with_unloa
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_polymorphic_counter_cache() {
-    // Rails L1388: relation-through
-    if gap("relation-through") {
+    // Rails L1388: counter-cache-morph
+    if gap("counter-cache-morph") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_polymorphic_with_custom_name_counter_cache() {
-    // Rails L1449: relation-through
-    if gap("relation-through") {
+    // Rails L1449: counter-cache-morph
+    if gap("counter-cache-morph") {
         return;
     }
 }
@@ -662,10 +816,15 @@ async fn associations__belongs_to_associations__test_should_set_foreign_key_on_c
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_self_referential_belongs_to_with_counter_cache_assigning_nil() {
-    // Rails L1566: relation-through
-    if gap("relation-through") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let comment = e3::ETreeComment::new().post_id(2).body("fuu").create(&tx).await.unwrap();
+    // `comment.parent = nil; comment.save!`: no parent to clear, nothing moves.
+    let comment = comment.assoc(e3::ETreeComment::parent).clear(&tx).await.unwrap();
+    let reloaded = e3::ETreeComment::find(comment.id, &tx).await.unwrap();
+    check("L1571", &reloaded.related(e3::ETreeComment::parent).first(&tx).await.unwrap().map(|p| *p.id.get()));
+    let greetings = e3::ETreeComment::find(Id::new(1), &tx).await.unwrap();
+    check("L1572", &greetings.children_count);
 }
 
 #[tokio::test]
@@ -678,32 +837,32 @@ async fn associations__belongs_to_associations__test_belongs_to_with_id_assignin
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_polymorphic_with_custom_primary_key() {
-    // Rails L1600: relation-through
-    if gap("relation-through") {
+    // Rails L1600: relation-primary-key
+    if gap("relation-primary-key") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_destroying_polymorphic_child_with_unloaded_parent_and_touch_is_possible_with_has_many_inversing() {
-    // Rails L1611: relation-through
-    if gap("relation-through") {
+    // Rails L1611: assoc-fixture-models
+    if gap("assoc-fixture-models") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_polymorphic_with_false() {
-    // Rails L1622: relation-through
-    if gap("relation-through") {
+    // Rails L1622: assoc-fixture-models
+    if gap("assoc-fixture-models") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_multiple_counter_cache_with_after_create_update() {
-    // Rails L1670: relation-through
-    if gap("relation-through") {
+    // Rails L1670: assoc-fixture-models
+    if gap("assoc-fixture-models") {
         return;
     }
 }

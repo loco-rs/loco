@@ -546,44 +546,105 @@ where
     P: Keyed,
     E: Executor,
 {
+    let moved = old.filter(|old| new.as_ref() != Some(old));
+    for key in new.into_iter().chain(moved) {
+        touch_rows::<P, E>(key_filter::<P>(&key), db).await?;
+    }
+    Ok(())
+}
+
+/// [`touch_parent`] for a `belongs_to` with `primary_key = col`: the parents are the rows whose
+/// `key_col` holds the key (D170).
+#[doc(hidden)]
+pub async fn touch_parent_on<P, K, E>(
+    key_col: &'static str,
+    new: Option<K>,
+    old: Option<K>,
+    db: &E,
+) -> Result<()>
+where
+    P: Model,
+    K: crate::types::SqlType + PartialEq,
+    E: Executor,
+{
+    let moved = old.filter(|old| new.as_ref() != Some(old));
+    for key in new.into_iter().chain(moved) {
+        let filter = Node::column(P::TABLE, key_col).binary(BinOp::Eq, Node::Bind(key.to_bind()));
+        touch_rows::<P, E>(filter, db).await?;
+    }
+    Ok(())
+}
+
+/// `UPDATE rows SET updated_at = now WHERE filter` for a touch relation: the lock version
+/// moves, and each touched row hears about it as a `touch` does (its commit callbacks and
+/// `after_touch` run, and it touches its own `touch` parents in turn, as Rails' `touch_later`
+/// cascades). A model without `updated_at` sends nothing.
+async fn touch_rows<P, E>(filter: Node, db: &E) -> Result<()>
+where
+    P: Model,
+    E: Executor,
+{
     if P::UPDATED_AT.is_empty() {
         return Ok(());
     }
     let now = db.now();
-    let moved = old.filter(|old| new.as_ref() != Some(old));
-    for key in new.into_iter().chain(moved) {
-        let mut sets: Vec<(&'static str, Node)> = P::UPDATED_AT
+    let mut sets: Vec<(&'static str, Node)> = P::UPDATED_AT
+        .iter()
+        .map(|c| (*c, Node::Bind(stamp_bind::<P>(c, now))))
+        .collect();
+    if let Some(lock) = P::LOCK_VERSION {
+        let wide = P::COLUMNS
             .iter()
-            .map(|c| (*c, Node::Bind(stamp_bind::<P>(c, now))))
-            .collect();
-        if let Some(lock) = P::LOCK_VERSION {
-            let wide = P::COLUMNS
-                .iter()
-                .any(|c| c.name == lock && c.logical == LogicalType::BigInt);
-            let current = if wide { Bind::I64(0) } else { Bind::I32(0) };
-            sets.push((lock, bumped::<P>(lock, &current)));
-        }
-        let ast = UpdateAst {
-            table: P::TABLE,
-            sets,
-            filter: Some(key_filter::<P>(&key)),
-            returning: if P::HOOKED { column_names::<P>() } else { Vec::new() },
-        };
-        let statement = crate::render::update(&ast, db.dialect())?;
-        if !P::HOOKED {
-            db.__execute(statement).await?;
-            continue;
-        }
-        // A touched parent hears about it: its commit callbacks run, as for an update.
-        for row in db.__fetch(statement).await? {
-            let parent = P::__from_row(&row, 0)?;
-            defer_settled::<P, E>(&parent, Op::Update, db);
+            .any(|c| c.name == lock && c.logical == LogicalType::BigInt);
+        let current = if wide { Bind::I64(0) } else { Bind::I32(0) };
+        sets.push((lock, bumped::<P>(lock, &current)));
+    }
+    let listens = P::HOOKED || P::TOUCHES;
+    let ast = UpdateAst {
+        table: P::TABLE,
+        sets,
+        filter: Some(filter),
+        returning: if listens { column_names::<P>() } else { Vec::new() },
+    };
+    let statement = crate::render::update(&ast, db.dialect())?;
+    if !listens {
+        db.__execute(statement).await?;
+        return Ok(());
+    }
+    for row in db.__fetch(statement).await? {
+        let touched = P::__from_row(&row, 0)?;
+        if P::HOOKED {
+            defer_settled::<P, E>(&touched, Op::Update, db);
             if let Some(chain) = P::__chain() {
-                chain.__touched(&parent)?;
+                chain.__touched(&touched)?;
             }
+        }
+        if P::TOUCHES {
+            touched.__touch_parents(None, db).await?;
         }
     }
     Ok(())
+}
+
+/// `has_one(.., touch)`: the owned row moves its `updated_at` when the owner is written, as
+/// Rails' `instance.touch` on the one child (D170): one `UPDATE .. RETURNING`, so the child's
+/// `after_touch`, commit callbacks and own touch relations run without a read first.
+#[doc(hidden)]
+pub async fn touch_children<R, E>(owner: &R::Source, db: &E) -> Result<()>
+where
+    R: crate::load::Relation,
+    R::Target: Keyed,
+    E: Executor,
+{
+    let Some(key) = R::source_key(owner) else {
+        return Ok(());
+    };
+    let hops = R::hops();
+    let [hop] = hops.as_slice() else {
+        return Ok(());
+    };
+    let filter = Node::column(hop.to_table, hop.to_col).binary(BinOp::Eq, Node::Bind(key.to_bind()));
+    touch_rows::<R::Target, E>(filter, db).await
 }
 
 /// `UPDATE parent SET column = column + delta WHERE key` for a `counter_cache` (SPEC §6.6):
@@ -602,6 +663,36 @@ where
     let Some(key) = key else {
         return Ok(());
     };
+    count_where::<P, E>(column, key_filter::<P>(&key), delta, db).await
+}
+
+/// [`count_parent`] for a `belongs_to` with `primary_key = col`: the parent is the row whose
+/// `key_col` holds `key` (D170).
+#[doc(hidden)]
+pub async fn count_parent_on<P, K, E>(
+    column: &'static str,
+    key_col: &'static str,
+    key: Option<K>,
+    delta: i64,
+    db: &E,
+) -> Result<()>
+where
+    P: Model,
+    K: crate::types::SqlType,
+    E: Executor,
+{
+    let Some(key) = key else {
+        return Ok(());
+    };
+    let filter = Node::column(P::TABLE, key_col).binary(BinOp::Eq, Node::Bind(key.to_bind()));
+    count_where::<P, E>(column, filter, delta, db).await
+}
+
+async fn count_where<P, E>(column: &'static str, filter: Node, delta: i64, db: &E) -> Result<()>
+where
+    P: Model,
+    E: Executor,
+{
     let info = P::COLUMNS.iter().find(|c| c.name == column);
     let wide = info.is_some_and(|c| c.logical == LogicalType::BigInt);
     let amount = if wide {
@@ -620,7 +711,7 @@ where
     let ast = UpdateAst {
         table: P::TABLE,
         sets: vec![(column, base.binary(op, Node::Bind(amount)))],
-        filter: Some(key_filter::<P>(&key)),
+        filter: Some(filter),
         returning: Vec::new(),
     };
     db.__execute(crate::render::update(&ast, db.dialect())?)
@@ -1787,6 +1878,9 @@ async fn delete_in<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
             if M::COUNTS {
                 record.__count_parents(None, -1, db).await?;
             }
+            if M::DEPENDENTS_AFTER {
+                record.__dependents_after(db).await?;
+            }
             settle::<M, E>(record, Op::Delete, db, pending).await
         }
     }
@@ -1849,6 +1943,10 @@ where
         }
     }
     if sets.is_empty() {
+        // Nothing of its own to stamp: the touched record still touches what it points at.
+        if M::TOUCHES {
+            record.__touch_parents(None, db).await?;
+        }
         return Ok(record.clone());
     }
     if let Some((column, current)) = lock_value(record) {
@@ -1867,6 +1965,10 @@ where
         None if M::LOCK_VERSION.is_some() => return Err(stale(record)),
         _ => decode_returned::<M>(&rows)?,
     };
+    if M::TOUCHES {
+        // A touched record touches the parents (and owned rows) of its `touch` relations.
+        stored.__touch_parents(None, db).await?;
+    }
     if M::HOOKED {
         // `touch` runs no save callbacks, but the commit ones (as an update) and `after_touch`.
         defer_settled::<M, E>(&stored, Op::Update, db);

@@ -3311,6 +3311,56 @@ string-key form. `include?`, `member?`, `ids`, `pluck` and `pick` on a loaded re
 `Vec` you already hold: `rows.iter().any(..)`, `rows.iter().map(..)` and `rows.first()` send no
 statement.
 
+## 74. `belongs_to` with `dependent`, and preloads over many keys (E3, D170)
+
+A `belongs_to` may name `dependent = delete` (Rails `dependent: :destroy`: the target goes
+through its own delete, callbacks included) or `dependent = delete_all` (Rails `dependent:
+:delete`: one `DELETE`, no callbacks). It runs **after** the owner's own `DELETE`, so a foreign key
+from the owner to the target is already gone. `nullify` and `restrict` are not forms here: the
+owner is the one that holds the key.
+
+```rust,ignore
+#[model(table = "authors")]
+#[belongs_to(author_address: AuthorAddress, dependent = delete)]
+#[belongs_to(author_address_extra: AuthorAddress, foreign_key = author_address_extra_id, dependent = delete_all)]
+pub struct Author { /* .. */ }
+
+// david.destroy: the author row, then both addresses
+author.delete(db).await?;
+```
+
+A preload (`.with(Post::comments)`) binds the parents' keys in an `IN (..)` list. Past 10 000
+distinct keys it sends one statement per 10 000 (a statement binds at most 32 766 values on SQLite),
+and a parent's rows are the rows of its own key's statement.
+
+```rust,ignore
+// Citation.preload(:reference_of) over 65 536 rows: seven statements, one result
+let citations = Citation::query().with(Citation::reference_of).all(db).await?;
+
+`primary_key = field` on a relation names the column the link compares on the other side, as Rails'
+`primary_key:`. On a `belongs_to` it is a column of the target (the owner's `foreign_key` field then
+holds that column's type); on a `has_one` / `has_many` it is a field of the owner. Preloads, joins,
+the writers (`set`, `create`, `clear`), `counter_cache` and `Relation::is` all follow it.
+
+```rust,ignore
+#[belongs_to(firm: Company, foreign_key = firm_name, primary_key = name, counter_cache = clients_count)]
+#[has_one(account: Account, foreign_key = firm_name, primary_key = name)]
+
+// Author.where(owned_essay: essay)
+Author::query().filter(Author::owned_essay.is(&essay)).all(db).await?;
+```
+
+A polymorphic preload that tolerates a target that is gone is `.with(Tagging::taggable.optional())`:
+the accessor answers `Option<&TaggableRecord>` instead of failing with `Error::NotFound`.
+
+`has_one(.., touch)` / `has_many(.., touch)` (Rails `touch: true` on the owning side) moves the
+owned rows' `updated_at` when the owner is updated, deleted or touched; `touch` on a record also
+touches the parents of its `belongs_to(.., touch)` relations.
+
+```rust,ignore
+#[has_one(membership: Membership, foreign_key = club_id, touch)]
+```
+
 ## 75. Relation state: `size`, `many`, `load` (R2, D171)
 
 A `Query` is a description, not a collection: it holds no rows, so it is never `loaded?` and each

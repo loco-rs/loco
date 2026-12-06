@@ -144,7 +144,7 @@ pub mod __private {
         check_inverse, check_single, check_through, check_through_morph, counter_column, Counted,
         default_hop_scope, hops_of, load_by_keys, morph_hop, morph_source_hop, owner_only_last,
         scope_last, uses_inside, uses_of_type, Cardinality, Habtm, Here, Hop, HopScope, Include,
-        Inverse, InverseOf, KeyField, Load, LoadSet, Many, NoInverse, One, OptionalOne, Preload,
+        Inverse, InverseOf, KeyField, MorphView, column_name, Load, LoadSet, Many, NoInverse, One, OptionalOne, Preload,
         Reached, Relation, SameSet, Seeded, SingleCard, There, With,
     };
     pub use crate::model::StiWithin;
@@ -163,9 +163,9 @@ pub mod __private {
     pub use crate::validate::{ValidationContext, CONTEXT};
     pub use crate::write::callbacks::Chain;
     pub use crate::write::{
-        count_parent, insert, insert_only, insert_saved, remove_keyed_rows, remove_unkeyed_rows,
+        count_parent, count_parent_on, touch_children, insert, insert_only, insert_saved, remove_keyed_rows, remove_unkeyed_rows,
         retarget_keyed_row, retarget_unkeyed_row, run_dependent, run_dependent_habtm,
-        run_dependent_through, touch_parent, unique_taken, validate_new, validate_new_with, Assoc,
+        run_dependent_through, touch_parent, touch_parent_on, unique_taken, validate_new, validate_new_with, Assoc,
         Belongs, BelongsToOf, Built, Changes, Collection, Dependent, Destroy, Graph, HabtmKid, HabtmOf, Has,
         HasManyOf, HasOneOf, InsertMany, IntoChild, Joined, Kid, Kids, ManyRows, NewRow, OneRow,
         Owns, Parent, PartialRow, Pending, Set, ThroughJoin, ThroughManyOf, ThroughOneOf, Unset,

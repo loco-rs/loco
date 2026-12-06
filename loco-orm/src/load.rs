@@ -19,6 +19,9 @@ use crate::model::{Keyed, Model, MorphTo};
 use crate::query::{fetch_models, model_columns, Query};
 use crate::types::{Bind, SqlType};
 
+/// The most keys one preload statement binds (D170).
+const BIND_CHUNK: usize = 10_000;
+
 /// How many target rows a relation reaches from one source row.
 #[doc(hidden)]
 pub trait Cardinality: Send + Sync + 'static {
@@ -768,16 +771,17 @@ where
                 }
             }
             let width = <R::Target as Model>::COLUMNS.len();
-            let rows: Vec<(R::Target, Option<R::Key>)> = if unique.is_empty() {
-                Vec::new()
-            } else {
+            let mut rows: Vec<(R::Target, Option<R::Key>)> = Vec::new();
+            // One statement per `BIND_CHUNK` keys: a statement binds at most 32766 values on
+            // SQLite and 65535 on PostgreSQL. A parent's rows all come from its key's chunk.
+            for chunk in unique.chunks(BIND_CHUNK) {
                 let mut columns = model_columns::<R::Target>();
                 let (mut ast, first) = chain_select::<R>(Vec::new());
                 columns.push(first.clone());
                 ast.columns = columns;
                 ast.and_filter(Node::In {
                     expr: Box::new(first),
-                    list: unique.iter().map(|k| Node::Bind(k.to_bind())).collect(),
+                    list: chunk.iter().map(|k| Node::Bind(k.to_bind())).collect(),
                     negated: false,
                 });
                 if let Some(filter) = &self.filter {
@@ -785,21 +789,17 @@ where
                 }
                 apply_scope_shape(&mut ast, &R::hops());
                 ast.order.extend(self.order.iter().cloned());
-                if ast.is_empty_set() {
-                    Vec::new()
-                } else {
+                if !ast.is_empty_set() {
                     let statement = crate::render::select(&ast, db.dialect())?;
                     let fetched = db.__fetch(statement).await?;
-                    let mut out = Vec::with_capacity(fetched.len());
                     for row in &fetched {
-                        out.push((
+                        rows.push((
                             <R::Target as Model>::__found(row, 0)?,
                             <R::Key as SqlType>::decode(row, width)?,
                         ));
                     }
-                    out
                 }
-            };
+            }
             let (targets, owners): (Vec<R::Target>, Vec<Option<R::Key>>) = rows.into_iter().unzip();
             let values = self.nested.load(&targets, db).await?;
             let mut groups: HashMap<R::Key, Vec<(R::Target, N::Values)>> = HashMap::new();
@@ -950,6 +950,29 @@ pub trait RelationOps: Relation {
         })
     }
 
+    /// Source rows whose link points at `target` (Rails `where(author: record)`): the source's
+    /// link column equals the target's `primary_key` column. A relation of one link only; a
+    /// `through` chain is `Error::Unsupported`.
+    fn is(self, target: &Self::Target) -> Result<Cond<Self::Source>> {
+        let hops = Self::hops();
+        let [hop] = hops.as_slice() else {
+            return Err(Error::Configuration(format!(
+                "`{}::is` needs a relation of one link; `through` chains have more",
+                Self::NAME
+            )));
+        };
+        let value = crate::model::bind_of(target, hop.to_col).ok_or_else(|| {
+            Error::Configuration(format!(
+                "`{}::is`: the target has no column `{}`",
+                Self::NAME,
+                hop.to_col
+            ))
+        })?;
+        Ok(Cond::from_node(
+            Node::column(hop.from_table, hop.from_col).binary(BinOp::Eq, Node::Bind(value)),
+        ))
+    }
+
     /// Source rows that have no related row (`NOT EXISTS`).
     fn missing(self) -> Cond<Self::Source> {
         Cond::from_node(Node::Exists {
@@ -1059,6 +1082,34 @@ pub fn counter_column<T: Model, C: crate::model::Column<Model = T>>(_column: C) 
     C::NAME
 }
 
+/// What a loaded polymorphic reference reads as: the record enum (`&Record`) or, for a
+/// `.optional()` preload, `Option<&Record>` (D170).
+#[doc(hidden)]
+pub trait MorphView {
+    /// The accessor's answer.
+    type View<'a>
+    where
+        Self: 'a;
+    /// Borrow the loaded value.
+    fn view(&self) -> Self::View<'_>;
+}
+
+impl<T> MorphView for Option<T> {
+    type View<'a>
+        = Option<&'a T>
+    where
+        T: 'a;
+    fn view(&self) -> Option<&T> {
+        self.as_ref()
+    }
+}
+
+/// The name of a column (`primary_key = Target::col` on a relation, D170).
+#[doc(hidden)]
+pub fn column_name<C: crate::model::Column>(_column: C) -> &'static str {
+    C::NAME
+}
+
 /// A key field as the macro sees it: `K` or `Option<K>`.
 #[doc(hidden)]
 pub trait KeyField<K> {
@@ -1103,14 +1154,16 @@ pub async fn load_by_keys<M: Keyed, E: Executor>(
     if unique.is_empty() {
         return Ok(out);
     }
-    let mut ast = Query::<M>::new().into_ast();
-    ast.and_filter(Node::In {
-        expr: Box::new(Node::column(M::TABLE, M::KEY_COLUMN)),
-        list: unique.iter().map(|k| Node::Bind(k.to_bind())).collect(),
-        negated: false,
-    });
-    for row in fetch_models::<M, E>(ast, db).await? {
-        out.insert(row.key(), row);
+    for chunk in unique.chunks(BIND_CHUNK) {
+        let mut ast = Query::<M>::new().into_ast();
+        ast.and_filter(Node::In {
+            expr: Box::new(Node::column(M::TABLE, M::KEY_COLUMN)),
+            list: chunk.iter().map(|k| Node::Bind(k.to_bind())).collect(),
+            negated: false,
+        });
+        for row in fetch_models::<M, E>(ast, db).await? {
+            out.insert(row.key(), row);
+        }
     }
     Ok(out)
 }

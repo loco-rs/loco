@@ -8,8 +8,11 @@
 //! counterpart: a loaded accessor is a compile-time guarantee (R01).
 use crate::common::{gap, relation};
 use loco_orm_conformance::ar::assoc::f3::{
-    AddressedAuthor, AuthorAddress, AuthorFavorite, Citation, Client as F3Client, Person as F3Person,
+    AddressedAuthor, AuthorAddress, AuthorFavorite, Citation, Client as F3Client, AddressedPost, Person as F3Person,
 };
+use loco_orm_conformance::ar::assoc::e3;
+use loco_orm_conformance::ar::assoc::f1;
+use loco_orm_conformance::ar::assoc::i2::{Subscriber, Subscription};
 use loco_orm_conformance::ar::assoc::h1 as h;
 use loco_orm_conformance::ar::assoc::k1 as k;
 use loco_orm_conformance::ar::assoc::t1::hmt::Pet;
@@ -42,6 +45,9 @@ const FIXTURES: &[&str] = &[
     "members",
     "memberships",
     "clubs",
+    "subscribers",
+    "subscriptions",
+    "books",
 ];
 
 #[tokio::test]
@@ -320,10 +326,10 @@ async fn associations__eager__test_deep_preload() {
 
 #[tokio::test]
 async fn associations__eager__test_preloading_too_many_ids() {
-    // Rails L42: preload-too-many-ids
-    if gap("preload-too-many-ids") {
-        return;
-    }
+    let cx = Cx::new(&["citations"]).await;
+    let tx = cx.tx().await;
+    let loaded = Citation::query().with(Citation::reference_of).all(&tx).await.unwrap();
+    check("L43", &(loaded.len() as i64));
 }
 
 #[tokio::test]
@@ -581,18 +587,36 @@ async fn associations__eager__test_nested_loading_through_has_one_association_wi
 
 #[tokio::test]
 async fn associations__eager__test_nested_loading_through_has_one_association_with_order_on_association() {
-    // Rails L413: eager-load-join
-    if gap("eager-load-join") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `order: "authors.id"`: the author table joined, then read as one more preload.
+    let aa = AuthorAddress::query()
+        .join(AuthorAddress::author)
+        .with(AuthorAddress::author.with(AddressedAuthor::posts))
+        .order_by(AddressedAuthor::id)
+        .filter(AuthorAddress::id.eq(Id::new(1)))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L415", &aa.author().unwrap().posts().len());
 }
 
 #[tokio::test]
 async fn associations__eager__test_nested_loading_through_has_one_association_with_order_on_nested_association() {
-    // Rails L418: eager-load-join
-    if gap("eager-load-join") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let aa = AuthorAddress::query()
+        .join(AuthorAddress::author)
+        .join(AddressedAuthor::posts)
+        .with(AuthorAddress::author.with(AddressedAuthor::posts))
+        .order_by(AddressedPost::id)
+        .filter(AuthorAddress::id.eq(Id::new(1)))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L420", &aa.author().unwrap().posts().len());
 }
 
 #[tokio::test]
@@ -611,18 +635,35 @@ async fn associations__eager__test_nested_loading_through_has_one_association_wi
 
 #[tokio::test]
 async fn associations__eager__test_nested_loading_through_has_one_association_with_conditions_on_association() {
-    // Rails L431: eager-load-join
-    if gap("eager-load-join") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let aa = AuthorAddress::query()
+        .join(AuthorAddress::author)
+        .filter(AddressedAuthor::id.gt(Id::new(0)))
+        .with(AuthorAddress::author.with(AddressedAuthor::posts))
+        .filter(AuthorAddress::id.eq(Id::new(1)))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L436", &aa.author().unwrap().posts().len());
 }
 
 #[tokio::test]
 async fn associations__eager__test_nested_loading_through_has_one_association_with_conditions_on_nested_association() {
-    // Rails L439: eager-load-join
-    if gap("eager-load-join") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let aa = AuthorAddress::query()
+        .join(AuthorAddress::author)
+        .join(AddressedAuthor::posts)
+        .filter(AddressedPost::id.gt(Id::new(0)))
+        .with(AuthorAddress::author.with(AddressedAuthor::posts))
+        .filter(AuthorAddress::id.eq(Id::new(1)))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L444", &aa.author().unwrap().posts().len());
 }
 
 #[tokio::test]
@@ -700,10 +741,18 @@ async fn associations__eager__test_eager_load_has_many_through_quotes_table_and_
 
 #[tokio::test]
 async fn associations__eager__test_eager_load_has_many_with_string_keys() {
-    // Rails L567: eager-load-join
-    if gap("eager-load-join") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let subscriber = Subscriber::query()
+        .with(Subscriber::subscriptions)
+        .filter(Subscriber::nick.eq("webster132".to_owned()))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let mut subs: Vec<_> = subscriber.subscriptions().iter().collect();
+    subs.sort_by_key(|s| *s.id.get());
+    check("L570", &subs);
 }
 
 #[tokio::test]
@@ -716,18 +765,24 @@ async fn associations__eager__test_string_id_column_joins() {
 
 #[tokio::test]
 async fn associations__eager__test_eager_load_has_many_through_with_string_keys() {
-    // Rails L585: eager-load-join
-    if gap("eager-load-join") {
+    // Rails L585: integer-enum (the whole `Book` record carries its enum columns and a masked clock)
+    if gap("integer-enum") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__eager__test_eager_load_belongs_to_with_string_keys() {
-    // Rails L591: eager-load-join
-    if gap("eager-load-join") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let subscription = Subscription::query()
+        .with(Subscription::subscriber)
+        .filter(Subscription::id.eq(Id::new(1)))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L594", &subscription.subscriber().map(e3::AsSubscriber));
 }
 
 #[tokio::test]
@@ -784,18 +839,44 @@ async fn associations__eager__test_eager_with_has_many_through_with_conditions_j
 
 #[tokio::test]
 async fn associations__eager__test_eager_with_has_many_and_limit_and_high_offset_and_multiple_array_conditions() {
-    // Rails L713: eager-load-join
-    if gap("eager-load-join") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `references(:authors, :comments)` over `includes`: the `["authors.name = ? and comments.body = ?", ..]` array form is two typed conditions, the bound values being the `eq` operands (the hash form below is the same two conditions): the two tables joined for the
+    // condition, then read as preloads; no post matches, so nothing is preloaded.
+    let (_posts, sql) = capture(
+        Post::query()
+            .join(Post::author)
+            .join(Post::comments)
+            .filter(Comment::body.eq("go wild"))
+            .filter(Author::name.eq("David"))
+            .with(Post::author)
+            .with(Post::comments)
+            .limit(2)
+            .offset(10)
+            .all(&tx),
+    )
+    .await;
+    check("L714", &sql.statements.len());
 }
 
 #[tokio::test]
 async fn associations__eager__test_eager_with_has_many_and_limit_and_high_offset_and_multiple_hash_conditions() {
-    // Rails L722: eager-load-join
-    if gap("eager-load-join") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (_posts, sql) = capture(
+        Post::query()
+            .join(Post::author)
+            .join(Post::comments)
+            .filter(Author::name.eq("David"))
+            .filter(Comment::body.eq("go wild"))
+            .with(Post::author)
+            .with(Post::comments)
+            .limit(2)
+            .offset(10)
+            .all(&tx),
+    )
+    .await;
+    check("L723", &sql.statements.len());
 }
 
 #[tokio::test]
@@ -1107,7 +1188,7 @@ async fn associations__eager__test_include_has_one_using_primary_key() {
 
 #[tokio::test]
 async fn associations__eager__test_preloading_empty_belongs_to() {
-    // Rails L1300: sti
+    // Rails L1300: sti (the dangling key is the new client's own id; `firm` reads only `Firm` rows)
     if gap("sti") {
         return;
     }
@@ -1115,10 +1196,25 @@ async fn associations__eager__test_preloading_empty_belongs_to() {
 
 #[tokio::test]
 async fn associations__eager__test_preloading_empty_belongs_to_polymorphic() {
-    // Rails L1308: morph-to-optional
-    if gap("morph-to-optional") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let tag = k::OrderedTag::new().name("General").create(&tx).await.unwrap();
+    let max = k::Post::query().order_by(k::Post::id.desc()).first(&tx).await.unwrap().unwrap().id;
+    let dangling = Id::<k::Post>::new(*max.get() + 1);
+    let t = k::PostTagging::new().tag_id(tag.id).taggable(k::PostTaggable::Post(dangling)).create(&tx).await.unwrap();
+    let (loaded, sql) = capture(
+        k::PostTagging::query()
+            .with(k::PostTagging::taggable.optional())
+            .filter(k::PostTagging::id.eq(t.id))
+            .first(&tx),
+    )
+    .await;
+    check("L1311", &sql.statements.len());
+    let tagging = loaded.unwrap().unwrap();
+    // `assert_no_queries { assert_nil tagging.taggable }` (L1312): the accessor is a plain
+    // read of the preloaded value, so only the value is asserted.
+    let k::PostTaggable::Post(kept) = tagging.taggable;
+    check("L1313", &tagging.taggable().is_none().then(|| *kept.get()));
 }
 
 #[tokio::test]
@@ -1282,10 +1378,19 @@ async fn associations__eager__test_including_associations_with_where_not_adds_im
 
 #[tokio::test]
 async fn associations__eager__test_preloading_a_polymorphic_association_with_references_to_the_associated_table() {
-    // Rails L1613: eager-load-join
-    if gap("eager-load-join") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `includes(:tags).references(:tags).where("tags.name = ?", "General")`: the tags joined for
+    // the condition, read as a preload.
+    let post = f1::Post::query()
+        .join(f1::Post::tags)
+        .filter(f1::Tag::name.eq("General"))
+        .with(f1::Post::tags)
+        .order_by(f1::Post::id)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L1615", &post.as_ref().map(|p| &**p));
 }
 
 #[tokio::test]

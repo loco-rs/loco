@@ -606,6 +606,15 @@ where
 
 // ---- belongs_to -------------------------------------------------------------------------------
 
+/// The value a `belongs_to` owner stores for `target`: the target's `primary_key` column
+/// (its key unless the relation names another column, D170).
+fn linked_bind<R: Relation>(to_col: &str, target: &R::Target) -> Bind
+where
+    R::Target: Keyed,
+{
+    crate::model::bind_of(target, to_col).unwrap_or_else(|| target.key().to_bind())
+}
+
 /// What `record.assoc(Rel)` answers for a `belongs_to`.
 pub struct BelongsToOf<'a, R: Relation> {
     owner: &'a R::Source,
@@ -648,7 +657,7 @@ where
     {
         report_method::<R, E>(db, crate::ast::MethodKind::Assign)?;
         let hop = one_hop::<R>();
-        let sets = vec![(hop.from_col, target.key().to_bind())];
+        let sets = vec![(hop.from_col, linked_bind::<R>(hop.to_col, target))];
         match db.__pool() {
             Some(pool) => {
                 pool.transaction(async |tx| write_columns(self.owner, sets, false, tx).await)
@@ -681,7 +690,7 @@ where
             E: Executor,
         {
             let target = insert_in::<R::Target, E>(values, db).await?;
-            let sets = vec![(hop.from_col, target.key().to_bind())];
+            let sets = vec![(hop.from_col, linked_bind::<R>(hop.to_col, &target))];
             let owner = write_columns::<R::Source, E>(owner, sets, false, db).await?;
             Ok((owner, target))
         }
