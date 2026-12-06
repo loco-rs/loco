@@ -142,7 +142,9 @@ area = "persistence"
 ruby = "test_insert_all_succeeds_when_passed_no_attributes"
 class = "InsertAllTest"
 kind = "def"
-status = "port"
+status = "na(R15)"
+decision = "D186"
+tags = ["spec:mysql-only"]
 
 [[test]]
 id = "insert_all__test_insert_all_with_skip_duplicates_and_autonumber_id_not_given"
@@ -704,7 +706,9 @@ area = "persistence"
 ruby = "test_insert_all_has_many_through"
 class = "InsertAllTest"
 kind = "def"
-status = "port"
+status = "na(R17)"
+decision = "D186"
+tags = ["spec:type-guaranteed:through-bulk-insert"]
 decision = "D162"
 tags = ["spec-gap:11:association-create"]
 
@@ -759,7 +763,9 @@ area = "persistence"
 ruby = "test_upsert_all_has_many_through"
 class = "InsertAllTest"
 kind = "def"
-status = "port"
+status = "na(R17)"
+decision = "D186"
+tags = ["spec:type-guaranteed:through-bulk-insert"]
 decision = "D162"
 tags = ["spec-gap:11:association-create"]
 
@@ -779,7 +785,9 @@ area = "persistence"
 ruby = "test_upsert_all_updates_using_values_function_on_duplicate_raw_sql"
 class = "InsertAllTest"
 kind = "def"
-status = "port"
+status = "na(R15)"
+decision = "D186"
+tags = ["spec:mysql-only"]
 
 [[test]]
 id = "insert_all__test_upsert_all_updates_using_provided_sql_and_unique_by"
@@ -815,7 +823,9 @@ area = "persistence"
 ruby = "test_insert_all_when_table_name_contains_database"
 class = "InsertAllTest"
 kind = "def"
-status = "port"
+status = "na(R15)"
+decision = "D186"
+tags = ["spec:mysql-only"]
 
 [[test]]
 id = "insert_all__test_insert_all_with_unpersisted_records_triggers_deprecation"

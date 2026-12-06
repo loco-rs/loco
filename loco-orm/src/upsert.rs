@@ -103,6 +103,7 @@ impl Ready for Ignoring {}
 #[must_use = "an upsert does nothing until `.run(db)` or `.returning(db)` is awaited"]
 pub struct Upsert<M, R> {
     rows: Vec<Vec<(&'static str, Bind)>>,
+    record: Option<bool>,
     _marker: Tag<(M, R)>,
 }
 
@@ -122,8 +123,16 @@ impl<M: Writable, R> Upsert<M, R> {
                     values
                 })
                 .collect(),
+            record: None,
             _marker: PhantomData,
         }
+    }
+
+    /// Rails' `record_timestamps:` option: set (or leave) the managed timestamps of this
+    /// upsert whatever the model's `#[model(record_timestamps = ..)]` says.
+    pub const fn record_timestamps(mut self, record: bool) -> Self {
+        self.record = Some(record);
+        self
     }
 
     /// The columns of the unique index (or primary key) a conflict is decided by:
@@ -133,6 +142,7 @@ impl<M: Writable, R> Upsert<M, R> {
     pub fn on_conflict<C: ColumnSet<M>>(self, target: C) -> UpsertOn<M, Pending, R> {
         UpsertOn {
             rows: self.rows,
+            record: self.record,
             target: target.__names(),
             target_where: None,
             copy: Vec::new(),
@@ -148,6 +158,7 @@ impl<M: Writable, R> Upsert<M, R> {
 #[must_use = "an upsert does nothing until `.run(db)` or `.returning(db)` is awaited"]
 pub struct UpsertOn<M, S, R> {
     rows: Vec<Vec<(&'static str, Bind)>>,
+    record: Option<bool>,
     target: Vec<&'static str>,
     target_where: Option<Node>,
     copy: Vec<&'static str>,
@@ -158,9 +169,16 @@ pub struct UpsertOn<M, S, R> {
 }
 
 impl<M: Writable, S, R> UpsertOn<M, S, R> {
+    /// Rails' `record_timestamps:` option; see [`Upsert::record_timestamps`].
+    pub const fn record_timestamps(mut self, record: bool) -> Self {
+        self.record = Some(record);
+        self
+    }
+
     fn into_state<T>(self) -> UpsertOn<M, T, R> {
         UpsertOn {
             rows: self.rows,
+            record: self.record,
             target: self.target,
             target_where: self.target_where,
             copy: self.copy,
@@ -332,7 +350,12 @@ impl<M: Writable, S: Ready, R> UpsertOn<M, S, R> {
             // Each update timestamp (`updated_at`, `updated_on`) moves only when a value
             // the conflict writes changes; a value the row gave is kept as given.
             let written = sets.clone();
-            for stamp in M::UPDATED_AT.iter().copied() {
+            let stamps: &[&str] = if self.record.unwrap_or(M::RECORD_TIMESTAMPS) {
+                M::UPDATED_AT
+            } else {
+                &[]
+            };
+            for stamp in stamps.iter().copied() {
                 if sets.iter().any(|(name, _)| *name == stamp) {
                     continue;
                 }
@@ -380,6 +403,7 @@ impl<M: Writable, S: Ready, R> UpsertOn<M, S, R> {
             now,
             limit,
             returning,
+            self.record.unwrap_or(M::RECORD_TIMESTAMPS),
             &|columns, explicit| Some(self.conflict(columns, explicit, now)),
         ))
     }

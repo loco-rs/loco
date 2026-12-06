@@ -50,25 +50,7 @@ async fn insert_all__test_insert_all_logs_message_including_model_name() {
 }
 
 #[tokio::test]
-async fn insert_all__test_insert_all_and_upsert_all_with_aliased_attributes() {
-    if known_gap(OracleDialect::Sqlite, "insert-returning-columns")
-        || known_gap(OracleDialect::Postgres, "insert-returning-columns")
-    {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn insert_all__test_upsert_logs_message_including_model_name() {
-    if known_gap(OracleDialect::Sqlite, "statement-event-names")
-        || known_gap(OracleDialect::Postgres, "statement-event-names")
-    {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn insert_all__test_upsert_and_db_warnings() {
     if known_gap(OracleDialect::Sqlite, "statement-event-names")
         || known_gap(OracleDialect::Postgres, "statement-event-names")
     {
@@ -86,99 +68,9 @@ async fn insert_all__test_upsert_all_logs_message_including_model_name() {
 }
 
 #[tokio::test]
-async fn insert_all__test_upsert_all_does_not_update_readonly_attributes() {
-    if known_gap(OracleDialect::Sqlite, "attr-readonly")
-        || known_gap(OracleDialect::Postgres, "attr-readonly")
-    {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn insert_all__test_upsert_all_implicitly_sets_timestamps_even_when_columns_are_aliased() {
-    if known_gap(OracleDialect::Sqlite, "bulk-record-timestamps")
-        || known_gap(OracleDialect::Postgres, "bulk-record-timestamps")
-    {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn insert_all__test_insert_all_on_relation() {
-    if known_gap(OracleDialect::Sqlite, "association-insert-all")
-        || known_gap(OracleDialect::Postgres, "association-insert-all")
-    {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn insert_all__test_insert_all_on_relation_precedence() {
-    if known_gap(OracleDialect::Sqlite, "association-insert-all")
-        || known_gap(OracleDialect::Postgres, "association-insert-all")
-    {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn insert_all__test_insert_all_create_with() {
-    if known_gap(OracleDialect::Sqlite, "create-with-bulk")
-        || known_gap(OracleDialect::Postgres, "create-with-bulk")
-    {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn insert_all__test_insert_all_has_many_through() {
-    if known_gap(OracleDialect::Sqlite, "association-insert-all")
-        || known_gap(OracleDialect::Postgres, "association-insert-all")
-    {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn insert_all__test_upsert_all_on_relation() {
-    if known_gap(OracleDialect::Sqlite, "association-insert-all")
-        || known_gap(OracleDialect::Postgres, "association-insert-all")
-    {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn insert_all__test_upsert_all_on_relation_precedence() {
-    if known_gap(OracleDialect::Sqlite, "association-insert-all")
-        || known_gap(OracleDialect::Postgres, "association-insert-all")
-    {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn insert_all__test_upsert_all_create_with() {
-    if known_gap(OracleDialect::Sqlite, "create-with-bulk")
-        || known_gap(OracleDialect::Postgres, "create-with-bulk")
-    {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn insert_all__test_upsert_all_has_many_through() {
-    if known_gap(OracleDialect::Sqlite, "association-insert-all")
-        || known_gap(OracleDialect::Postgres, "association-insert-all")
-    {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn insert_all__test_insert_all_resets_relation() {
-    if known_gap(OracleDialect::Sqlite, "association-insert-all")
-        || known_gap(OracleDialect::Postgres, "association-insert-all")
+    if known_gap(OracleDialect::Sqlite, "collection-proxy")
+        || known_gap(OracleDialect::Postgres, "collection-proxy")
     {
         return;
     }
@@ -186,8 +78,8 @@ async fn insert_all__test_insert_all_resets_relation() {
 
 #[tokio::test]
 async fn insert_all__test_upsert_all_resets_relation() {
-    if known_gap(OracleDialect::Sqlite, "association-insert-all")
-        || known_gap(OracleDialect::Postgres, "association-insert-all")
+    if known_gap(OracleDialect::Sqlite, "collection-proxy")
+        || known_gap(OracleDialect::Postgres, "collection-proxy")
     {
         return;
     }

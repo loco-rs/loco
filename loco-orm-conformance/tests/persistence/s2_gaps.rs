@@ -4,19 +4,6 @@ use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
-async fn insert_all__test_insert_all_and_upsert_all_with_index_finding_options() {
-    if rails_skipped() {
-        return;
-    }
-    if known_gap(Dialect::Sqlite, "insert-all-unique-by-index") {
-        return;
-    }
-    if known_gap(Dialect::Postgres, "insert-all-unique-by-index") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn insert_all__test_insert_all_and_upsert_all_raises_when_index_is_missing() {
     if rails_skipped() {
         return;
@@ -29,15 +16,3 @@ async fn insert_all__test_insert_all_and_upsert_all_raises_when_index_is_missing
     }
 }
 
-#[tokio::test]
-async fn insert_all__test_insert_all_and_upsert_all_finds_index_with_inverted_unique_by_columns() {
-    if rails_skipped() {
-        return;
-    }
-    if known_gap(Dialect::Sqlite, "insert-all-unique-by-index") {
-        return;
-    }
-    if known_gap(Dialect::Postgres, "insert-all-unique-by-index") {
-        return;
-    }
-}
