@@ -366,8 +366,8 @@ async fn associations__belongs_to_associations__test_belongs_to_with_primary_key
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_belongs_to_with_primary_key_joins_on_correct_column() {
-    // Rails L109: relation-primary-key
-    if gap("relation-primary-key") {
+    // Rails L109: self-join-alias (the joined `companies` is aliased `firm_with_primary_keys_companies`)
+    if gap("self-join-alias") {
         return;
     }
 }
