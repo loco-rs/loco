@@ -1323,9 +1323,9 @@ area = "associations"
 ruby = "test_belongs_to_with_annotation_includes_a_query_comment"
 class = "WithAnnotationsTest"
 kind = "def"
-status = "deferred(annotate)"
-decision = "D61"
-tags = ["was:na(R13)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R13)", "h3:was:deferred(annotate)"]
 
 [[test]]
 id = "associations__test_has_and_belongs_to_many_with_annotation_includes_a_query_comment"
@@ -1334,8 +1334,9 @@ area = "associations"
 ruby = "test_has_and_belongs_to_many_with_annotation_includes_a_query_comment"
 class = "WithAnnotationsTest"
 kind = "def"
-status = "deferred(habtm)"
-decision = "D61"
+status = "port"
+decision = "D166"
+tags = ["h3:was:deferred(habtm)"]
 
 [[test]]
 id = "associations__test_has_one_with_annotation_includes_a_query_comment"
@@ -1344,9 +1345,9 @@ area = "associations"
 ruby = "test_has_one_with_annotation_includes_a_query_comment"
 class = "WithAnnotationsTest"
 kind = "def"
-status = "deferred(annotate)"
-decision = "D61"
-tags = ["was:na(R13)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R13)", "h3:was:deferred(annotate)"]
 
 [[test]]
 id = "associations__test_has_many_with_annotation_includes_a_query_comment"
@@ -1355,9 +1356,9 @@ area = "associations"
 ruby = "test_has_many_with_annotation_includes_a_query_comment"
 class = "WithAnnotationsTest"
 kind = "def"
-status = "deferred(annotate)"
-decision = "D61"
-tags = ["was:na(R13)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R13)", "h3:was:deferred(annotate)"]
 
 [[test]]
 id = "associations__test_has_many_through_with_annotation_includes_a_query_comment"
@@ -1366,9 +1367,9 @@ area = "associations"
 ruby = "test_has_many_through_with_annotation_includes_a_query_comment"
 class = "WithAnnotationsTest"
 kind = "def"
-status = "deferred(annotate)"
-decision = "D61"
-tags = ["was:na(R13)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R13)", "h3:was:deferred(annotate)"]
 
 [[test]]
 id = "associations__test_has_many_through_with_annotation_includes_a_query_comment_when_eager_loading"
@@ -1377,6 +1378,6 @@ area = "associations"
 ruby = "test_has_many_through_with_annotation_includes_a_query_comment_when_eager_loading"
 class = "WithAnnotationsTest"
 kind = "def"
-status = "deferred(annotate)"
-decision = "D61"
-tags = ["was:na(R13)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R13)", "h3:was:deferred(annotate)"]

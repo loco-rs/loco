@@ -2427,14 +2427,6 @@ rails = 'SELECT "parrots".* FROM "parrots" INNER JOIN "parrots_pirates" ON "parr
 loco = 'SELECT "parrots"."id", "parrots"."name", "parrots"."breed", "parrots"."color", "parrots"."parrot_sti_class", "parrots"."killer_id", "parrots"."updated_count", "parrots"."integer", "parrots"."created_at", "parrots"."created_on", "parrots"."updated_at", "parrots"."updated_on" FROM "parrots" INNER JOIN "parrots_pirates" ON "parrots"."id" = "parrots_pirates"."parrot_id" WHERE "parrots_pirates"."pirate_id" = ? /* that are very colorful */ ORDER BY "parrots"."id" ASC LIMIT ?'
 
 [[equivalent]]
-test = "associations__test_has_many_through_with_annotation_includes_a_query_comment"
-key = "L1744"
-dialect = "sqlite"
-reason = "star-vs-columns"
-rails = 'SELECT "price_estimates".* FROM "price_estimates" INNER JOIN "treasures" ON "price_estimates"."estimate_of_id" = "treasures"."id" WHERE "treasures"."looter_id" = ? AND "treasures"."looter_type" = ? AND "price_estimates"."estimate_of_type" = ? /* yarrr */ ORDER BY "price_estimates"."id" ASC LIMIT ?'
-loco = 'SELECT "price_estimates"."id", "price_estimates"."estimate_of_type", "price_estimates"."estimate_of_id", "price_estimates"."price", "price_estimates"."currency" FROM "price_estimates" INNER JOIN "treasures" ON "price_estimates"."estimate_of_id" = "treasures"."id" WHERE "treasures"."looter_id" = ? AND "treasures"."looter_type" = ? AND "price_estimates"."estimate_of_type" = ? /* yarrr */ ORDER BY "price_estimates"."id" ASC LIMIT ?'
-
-[[equivalent]]
 test = "associations__test_has_many_with_annotation_includes_a_query_comment"
 key = "L1729"
 dialect = "sqlite"
@@ -2465,14 +2457,6 @@ dialect = "postgres"
 reason = "star-vs-columns"
 rails = 'SELECT "parrots".* FROM "parrots" INNER JOIN "parrots_pirates" ON "parrots"."id" = "parrots_pirates"."parrot_id" WHERE "parrots_pirates"."pirate_id" = $1 /* that are very colorful */ ORDER BY "parrots"."id" ASC LIMIT $2'
 loco = 'SELECT "parrots"."id", "parrots"."name", "parrots"."breed", "parrots"."color", "parrots"."parrot_sti_class", "parrots"."killer_id", "parrots"."updated_count", "parrots"."integer", "parrots"."created_at", "parrots"."created_on", "parrots"."updated_at", "parrots"."updated_on" FROM "parrots" INNER JOIN "parrots_pirates" ON "parrots"."id" = "parrots_pirates"."parrot_id" WHERE "parrots_pirates"."pirate_id" = $1 /* that are very colorful */ ORDER BY "parrots"."id" ASC LIMIT $2'
-
-[[equivalent]]
-test = "associations__test_has_many_through_with_annotation_includes_a_query_comment"
-key = "L1744"
-dialect = "postgres"
-reason = "star-vs-columns"
-rails = 'SELECT "price_estimates".* FROM "price_estimates" INNER JOIN "treasures" ON "price_estimates"."estimate_of_id" = "treasures"."id" WHERE "treasures"."looter_id" = $1 AND "treasures"."looter_type" = $2 AND "price_estimates"."estimate_of_type" = $3 /* yarrr */ ORDER BY "price_estimates"."id" ASC LIMIT $4'
-loco = 'SELECT "price_estimates"."id", "price_estimates"."estimate_of_type", "price_estimates"."estimate_of_id", "price_estimates"."price", "price_estimates"."currency" FROM "price_estimates" INNER JOIN "treasures" ON "price_estimates"."estimate_of_id" = "treasures"."id" WHERE "treasures"."looter_id" = $1 AND "treasures"."looter_type" = $2 AND "price_estimates"."estimate_of_type" = $3 /* yarrr */ ORDER BY "price_estimates"."id" ASC LIMIT $4'
 
 [[equivalent]]
 test = "associations__test_has_many_with_annotation_includes_a_query_comment"

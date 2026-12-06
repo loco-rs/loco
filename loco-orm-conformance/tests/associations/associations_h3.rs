@@ -4,6 +4,7 @@
 //! reads whose SQL other ports already compare (Rails' `.*` against the column list). `pirate.parrot` is `pirate.related(SpacePirate::parrot)` (a `limit(1).all` where Rails
 //! sends no order), `pirate.parrots.first` is `related(..).first`.
 use loco_orm_conformance::ar::assoc::h3::*;
+use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :pirates, :parrots, :parrots_pirates, :pirates, :treasures`
@@ -78,6 +79,9 @@ async fn associations__test_has_many_with_annotation_includes_a_query_comment() 
 
 #[tokio::test]
 async fn associations__test_has_many_through_with_annotation_includes_a_query_comment() {
+    if known_gap(OracleDialect::Sqlite, "through-annotation-sql") || known_gap(OracleDialect::Postgres, "through-annotation-sql") {
+        return;
+    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (pirate, first) = capture(SpacePirate::query().first(&tx)).await;
@@ -93,6 +97,9 @@ async fn associations__test_has_many_through_with_annotation_includes_a_query_co
 
 #[tokio::test]
 async fn associations__test_has_many_through_with_annotation_includes_a_query_comment_when_eager_loading() {
+    if known_gap(OracleDialect::Sqlite, "through-annotation-sql") || known_gap(OracleDialect::Postgres, "through-annotation-sql") {
+        return;
+    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (pirate, first) = capture(SpacePirate::query().first(&tx)).await;

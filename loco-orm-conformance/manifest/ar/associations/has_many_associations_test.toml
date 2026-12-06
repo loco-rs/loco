@@ -342,9 +342,9 @@ area = "associations"
 ruby = "test_create_the_association_with_an_array"
 class = "HasManyAssociationsTest"
 kind = "test"
-status = "deferred(create-many)"
-decision = "D128"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R18)", "h3:was:deferred(create-many)"]
 
 [[test]]
 id = "associations__has_many_associations__test_create_the_association_with_an_array_2"
@@ -353,9 +353,9 @@ area = "associations"
 ruby = "test_create!_the_association_with_an_array"
 class = "HasManyAssociationsTest"
 kind = "test"
-status = "deferred(create-many)"
-decision = "D128"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R18)", "h3:was:deferred(create-many)"]
 
 [[test]]
 id = "associations__has_many_associations__test_association_keys_bypass_attribute_protection"
