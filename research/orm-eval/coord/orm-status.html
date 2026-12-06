@@ -68,12 +68,12 @@ ol.next li{margin-bottom:8px}
   <div class="wrap">
     <div class="top">
       <div>
-        <h1>Verify 40 is green: to_sql, grouped and joined update_all, and the persistence remainder ported</h1>
-        <p class="lede">Verify 40 passed every tier on 6 December. Since verify 39: R4 added <code>to_sql</code> with inlined values, <code>update_all</code> over grouped and joined queries, and row-value <code>IN</code>, and ported Rails' <code>where</code> and <code>update_all</code> tests; P3 ported the persistence remainder, including timestamp tests checked against a pinned clock. It passes 2,307 of Rails' ActiveRecord behaviour tests on SQLite and 2,353 on Postgres, up from 2,238 and 2,284. Reviews sent every unit back at least once this round, mostly for tests that could not fail.</p>
+        <h1>Verify 41 is green: has_many destroy, through-association keys, and the finder remainder ported</h1>
+        <p class="lede">Verify 41 passed every tier on 6 December. Since verify 40: H4 added <code>destroy</code> on has_many collections (returning the destroyed records, as Rails does) and ported has_many and default-scope tests; T4 made through-association writes use the configured key, made an association scope replace a default-scope condition in Rails' SQL order, and added an ids setter by column; Q6 ported the finder remainder. It passes 2,407 of Rails' ActiveRecord behaviour tests on SQLite and 2,453 on Postgres, up from 2,307 and 2,353. A new harness unit (O1) is making assertions nested inside Rails query-count blocks checkable, which should turn a batch of current gaps into tests.</p>
       </div>
       <div>
-        <div class="key"><b>~49%</b><span>of the whole project done (estimate: Rails tests passing are 59%, the SQL writer is done, the API audit fixes are merged, Loco runs on the ORM; the maturity rounds have not started).</span></div>
-        <p class="asof">As of 6 December 2026, 18:05 UTC. Numbers are from numbered verify 40 (every tier green). Branch claude/zen-cerf-rrf4oa.</p>
+        <div class="key"><b>~51%</b><span>of the whole project done (estimate: Rails tests passing are 61%, the SQL writer is done, the API audit fixes are merged, Loco runs on the ORM; the maturity rounds have not started).</span></div>
+        <p class="asof">As of 6 December 2026, 19:05 UTC. Numbers are from numbered verify 41 (every tier green). Branch claude/zen-cerf-rrf4oa.</p>
       </div>
     </div>
     <div class="route" aria-label="Phase route"><div class="stops" id="stops"></div></div>
@@ -98,14 +98,15 @@ ol.next li{margin-bottom:8px}
 <section class="band soft">
   <div class="wrap cols">
     <div>
-      <h2>KPIs at verify 40</h2>
+      <h2>KPIs at verify 41</h2>
       <div class="scroll"><table><thead><tr><th>#</th><th>KPI</th><th>Now</th><th></th></tr></thead><tbody id="kpis"></tbody></table></div>
     </div>
     <div>
       <h2>What happens next</h2>
       <ol class="next">
-        <li>Port units in flight, about 50 Rails tests each: H4 (has_many remainder, sent back: always-true load checks, and <code>destroy</code> must return the destroyed records), T4 (has_many :through), Q6 (finder) and R5 (relations).</li>
-        <li>Next port batches from the backlog: associations (85), calculations (77), belongs_to (56), insert_all (41), autosave (39).</li>
+        <li>O1: make Rails assertions nested inside query-count blocks checkable, then turn the rows gapped for that reason into tests.</li>
+        <li>Port units in flight, about 50 Rails tests each: R5 (relations, sent back for values folded into statement counts), C3 (calculations) and B2 (belongs_to).</li>
+        <li>Fix the eager_load self-join (the joined table needs an alias, as Rails gives it).</li>
         <li>Batch boundary: format the ORM crates, split the guide into pages, run clippy.</li>
       </ol>
       <p class="asof" style="margin-top:14px">Work now fans out to about ten Sonnet cloud sessions on their own machines and branches (D117), merged here; Sonnet floor 70% of output tokens. Every unit is read by an Opus reviewer before merge (D135).</p>
@@ -141,16 +142,16 @@ ol.next li{margin-bottom:8px}
   ];
   document.getElementById("stops").innerHTML=stops.map(s=>`<div class="stop ${s[2]||""}"><i></i><b>${s[0]}</b><span>${s[1]}</span></div>`).join("");
 
-  const hist=[[16,258,277],[17,274,302],[18,350,368],[20,400,419],[21,443,460],[22,464,481],[23,508,525],[24,532,549],[25,581,null],[27,582,599],[29,614,629],[30,673,688],[31,692,707],[32,703,718],[33,787,804],[35,1223,1238],[36,1699,1743],[37,1963,2008],[38,2088,2133],[39,2238,2284],[40,2307,2353]];
+  const hist=[[16,258,277],[17,274,302],[18,350,368],[20,400,419],[21,443,460],[22,464,481],[23,508,525],[24,532,549],[25,581,null],[27,582,599],[29,614,629],[30,673,688],[31,692,707],[32,703,718],[33,787,804],[35,1223,1238],[36,1699,1743],[37,1963,2008],[38,2088,2133],[39,2238,2284],[40,2307,2353],[41,2407,2453]];
   const W=560,H=240,pl=40,pr=12,pt=12,pb=28,maxY=2000;
   const x=v=>pl+(v-16)/(37-16)*(W-pl-pr), y=v=>pt+(1-v/maxY)*(H-pt-pb);
-  let g=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="KPI 2 passing tests per verify, rising from 258 at verify 16 to 2,307 SQLite and 2,353 Postgres at verify 40">`;
+  let g=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="KPI 2 passing tests per verify, rising from 258 at verify 16 to 2,407 SQLite and 2,453 Postgres at verify 41">`;
   for(const t of [0,500,1000,1500,2000]) g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(t)}" y2="${y(t)}" stroke="var(--rule)"/><text x="${pl-6}" y="${y(t)+4}" text-anchor="end">${t}</text>`;
   for(const v of [16,20,24,28,32,36]) g+=`<text x="${x(v)}" y="${H-8}" text-anchor="middle">v${v}</text>`;
   const line=(i,c)=>`<polyline fill="none" stroke="${c}" stroke-width="2.5" points="${hist.filter(h=>h[i]!=null).map(h=>x(h[0])+","+y(h[i])).join(" ")}"/>`;
   g+=line(1,"var(--now)")+line(2,"var(--go)");
-  g+=`<text x="${x(40)}" y="${H-8}" text-anchor="middle">6 Dec</text>`;
-  g+=`<text x="${x(40)-4}" y="${y(2353)-8}" text-anchor="end" style="fill:var(--ink);font-weight:700">2,353 / 2,307</text></svg>`;
+  g+=`<text x="${x(41)}" y="${H-8}" text-anchor="middle">6 Dec</text>`;
+  g+=`<text x="${x(41)-4}" y="${y(2453)-8}" text-anchor="end" style="fill:var(--ink);font-weight:700">2,453 / 2,407</text></svg>`;
   document.getElementById("chart").innerHTML=g;
 
   const areas=[
@@ -167,9 +168,9 @@ ol.next li{margin-bottom:8px}
 
   const kpis=[
     [1,"SQL matches Arel","SQLite 92.4%, Postgres 94.4%","not"],
-    [2,"Behaviour matches ActiveRecord","SQLite 2,307/3,928 (58.7%), Postgres 2,353/3,970 (59.3%)","not"],
+    [2,"Behaviour matches ActiveRecord","SQLite 2,407/3,922 (61.4%), Postgres 2,453/3,964 (61.9%)","not"],
     [3,"“Not applicable” is honest","7/167 disagree (4.2%), target ≤5%","met"],
-    [4,"No hollow tests","0 of 3,313 pass on corrupted recordings","met"],
+    [4,"No hollow tests","0 of 3,356 pass on corrupted recordings","met"],
     [5,"Mistakes are compile errors","143/143 rejected, each for its own reason (a lint checks the error, D167)","met"],
     [10,"Stable and ratcheted","Ratchet ok: baseline set at verify 31, every guard change has a decision","met"],
     ["6–9, 11–16","Ruby idioms, guide, mutation, newcomer, end state, maturity","Measured at later gates","nm"]
@@ -216,6 +217,7 @@ ol.next li{margin-bottom:8px}
   document.getElementById("units").innerHTML=units.map(u=>`<div class="unit"><h3>${u[0]}</h3><span class="st met">${u[2]}</span><p>${u[1]}</p></div>`).join("");
 
   const log=[
+    ["verify 41","Green. Q6 (finder), T4 (has_many :through) and H4 (has_many destroy) merged under one verify after review rounds; a ratchet check caught n/a rows citing a decision with no row in the log. KPI 2: 2,407 / 2,453 (61.4% / 61.9%). KPI 4: 0 of 3,356 hollow. KPI 5: 143/143. In flight: R5 (sent back), O1 (nested assertions), C3 (calculations), B2 (belongs_to)."],
     ["verify 40","Green. P3 (persistence; 7 timestamp rows ported against a pinned clock after review) and R4 (to_sql, grouped and joined update_all; lock_version bump confirmed against Rails 8.1) merged. KPI 2: 2,307 / 2,353 (58.7% / 59.3%). KPI 4: 0 of 3,313 hollow. KPI 5: 143/143. In flight: H4 (sent back), T4, Q6, R5."],
     ["verify 39","Green. SW8, Q5, R3 and E4 merged after test-strength reviews; E4 went round twice on zero-query checks around in-memory reads, which led to D178. KPI 2: 2,238 / 2,284 (56.9% / 57.5%). KPI 4: 0 of 3,263 hollow. KPI 5: 143/143. In flight: R4, H4, P3 (in review), T4."],
     ["verify 38","Green. SW7 removed sea-query; R2, Q4 and E3 merged after test-strength reviews. KPI 2: 2,088 / 2,133 (53.1% / 53.7%). KPI 4: 0 of 3,149 hollow. KPI 5: 143/143. A review agent detached the coordinator's checkout for two hours, so three merges sat unpushed and three launches failed; all fixed, nothing lost."],
