@@ -589,3 +589,19 @@ mod tests {
         assert!(three.from.is_some());
     }
 }
+
+// ---- `composed_of` (D162) ----
+//
+// A value object stored across columns (Rails `composed_of`): `impl Composed<M> for Value`
+// says which columns hold it, and `filter(value.matches())`, `filter(Value::blank())` and `filter(Cond::any_of(values.iter().map(Composed::matches)))` are Rails' `where(address: ..)`.
+
+/// A value object `Self` that model `M` stores across one or more columns.
+pub trait Composed<M: Model>: Sized {
+    /// Every mapped column equals the matching part of `self`.
+    fn matches(&self) -> Cond<M>;
+    /// Every mapped column is `NULL` (Rails `where(address: nil)`).
+    fn blank() -> Cond<M>;
+    /// The value stored in `row`; `None` when every mapped column is `NULL` and the
+    /// object allows nil (Rails `allow_nil: true`).
+    fn compose(row: &M) -> Option<Self>;
+}

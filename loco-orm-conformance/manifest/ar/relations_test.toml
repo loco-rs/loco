@@ -458,7 +458,7 @@ area = "querying"
 ruby = "test_default_reverse_order_on_table_without_primary_key_with_implicit_order_column"
 class = "RelationTest"
 kind = "def"
-status = "deferred(implicit-order-column)"
+status = "port"
 
 [[test]]
 id = "relations__test_order_with_hash_and_symbol_generates_the_same_sql"
@@ -533,8 +533,7 @@ area = "querying"
 ruby = "test_finding_with_order_by_aliased_attributes"
 class = "RelationTest"
 kind = "def"
-status = "deferred(alias-attribute)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R11)"]
 
 [[test]]
@@ -544,8 +543,7 @@ area = "querying"
 ruby = "test_finding_with_assoc_order_by_aliased_attributes"
 class = "RelationTest"
 kind = "def"
-status = "deferred(alias-attribute)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R11)"]
 
 [[test]]
@@ -574,8 +572,7 @@ area = "querying"
 ruby = "test_finding_with_reorder_by_aliased_attributes"
 class = "RelationTest"
 kind = "def"
-status = "deferred(alias-attribute)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R11)"]
 
 [[test]]
@@ -585,8 +582,7 @@ area = "querying"
 ruby = "test_finding_with_assoc_reorder_by_aliased_attributes"
 class = "RelationTest"
 kind = "def"
-status = "deferred(alias-attribute)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R11)"]
 
 [[test]]
@@ -768,7 +764,8 @@ area = "querying"
 ruby = "test_find_with_readonly_option"
 class = "RelationTest"
 kind = "def"
-status = "deferred(readonly-records)"
+status = "port"
+decision = "D162"
 tags = ["spec-gap:11:readonly"]
 
 [[test]]
@@ -827,8 +824,7 @@ area = "querying"
 ruby = "test_default_scoping_finder_methods"
 class = "RelationTest"
 kind = "def"
-status = "deferred(default-scope)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R06)"]
 
 [[test]]
@@ -857,8 +853,8 @@ area = "querying"
 ruby = "test_preloading_with_associations_default_scopes_and_merges"
 class = "RelationTest"
 kind = "def"
-status = "deferred(default-scope)"
-decision = "D61"
+status = "port"
+decision = "D162"
 tags = ["was:na(R06)"]
 
 [[test]]
@@ -1144,8 +1140,7 @@ area = "querying"
 ruby = "test_select_takes_an_aliased_attribute"
 class = "RelationTest"
 kind = "def"
-status = "deferred(alias-attribute)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R11)"]
 
 [[test]]
@@ -1403,7 +1398,8 @@ area = "querying"
 ruby = "test_build"
 class = "RelationTest"
 kind = "def"
-status = "deferred(create-with)"
+status = "port"
+decision = "D162"
 tags = ["spec-gap:12.7"]
 
 [[test]]
@@ -1446,7 +1442,8 @@ area = "querying"
 ruby = "test_create_with_polymorphic_association"
 class = "RelationTest"
 kind = "def"
-status = "deferred(create-with)"
+status = "port"
+decision = "D162"
 tags = ["spec-gap:12.7"]
 
 [[test]]
@@ -1456,7 +1453,8 @@ area = "querying"
 ruby = "test_new_with_array"
 class = "RelationTest"
 kind = "def"
-status = "deferred(create-with)"
+status = "port"
+decision = "D162"
 tags = ["spec-gap:12.7"]
 
 [[test]]
@@ -1466,7 +1464,8 @@ area = "querying"
 ruby = "test_build_with_array"
 class = "RelationTest"
 kind = "def"
-status = "deferred(create-with)"
+status = "port"
+decision = "D162"
 tags = ["spec-gap:12.7"]
 
 [[test]]
@@ -1606,7 +1605,8 @@ area = "querying"
 ruby = "test_first_or_initialize"
 class = "RelationTest"
 kind = "def"
-status = "deferred(find-or-initialize)"
+status = "port"
+decision = "D162"
 tags = ["spec-gap:11:find_or_initialize_by"]
 
 [[test]]
@@ -1616,7 +1616,8 @@ area = "querying"
 ruby = "test_first_or_initialize_with_no_parameters"
 class = "RelationTest"
 kind = "def"
-status = "deferred(find-or-initialize)"
+status = "port"
+decision = "D162"
 tags = ["spec-gap:11:find_or_initialize_by"]
 
 [[test]]
@@ -1626,7 +1627,8 @@ area = "querying"
 ruby = "test_first_or_initialize_with_block"
 class = "RelationTest"
 kind = "def"
-status = "deferred(find-or-initialize)"
+status = "port"
+decision = "D162"
 tags = ["spec-gap:11:find_or_initialize_by"]
 
 [[test]]
@@ -1811,7 +1813,8 @@ area = "querying"
 ruby = "test_find_or_initialize_by"
 class = "RelationTest"
 kind = "def"
-status = "deferred(find-or-initialize)"
+status = "port"
+decision = "D162"
 tags = ["spec-gap:11:find_or_initialize_by"]
 
 [[test]]
@@ -1821,7 +1824,8 @@ area = "querying"
 ruby = "test_find_or_initialize_by_with_block"
 class = "RelationTest"
 kind = "def"
-status = "deferred(find-or-initialize)"
+status = "port"
+decision = "D162"
 tags = ["spec-gap:11:find_or_initialize_by"]
 
 [[test]]
@@ -1831,7 +1835,8 @@ area = "querying"
 ruby = "test_find_or_initialize_by_with_cpk_association"
 class = "RelationTest"
 kind = "def"
-status = "deferred(find-or-initialize)"
+status = "port"
+decision = "D162"
 tags = ["spec-gap:11:find_or_initialize_by"]
 
 [[test]]
@@ -1852,8 +1857,8 @@ area = "querying"
 ruby = "test_create_with_nested_attributes"
 class = "RelationTest"
 kind = "def"
-status = "deferred(create-with)"
-decision = "D124"
+status = "port"
+decision = "D162"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1863,7 +1868,7 @@ area = "querying"
 ruby = "test_except"
 class = "RelationTest"
 kind = "def"
-status = "deferred(relation-only-except)"
+status = "port"
 tags = ["spec-gap:11:only"]
 
 [[test]]
@@ -1873,7 +1878,7 @@ area = "querying"
 ruby = "test_only"
 class = "RelationTest"
 kind = "def"
-status = "deferred(relation-only-except)"
+status = "port"
 tags = ["spec-gap:11:only"]
 
 [[test]]
@@ -1883,7 +1888,7 @@ area = "querying"
 ruby = "test_anonymous_extension"
 class = "RelationTest"
 kind = "def"
-status = "deferred(relation-extending)"
+status = "port"
 tags = ["spec-gap:11:extending"]
 
 [[test]]
@@ -1893,7 +1898,7 @@ area = "querying"
 ruby = "test_named_extension"
 class = "RelationTest"
 kind = "def"
-status = "deferred(relation-extending)"
+status = "port"
 tags = ["spec-gap:11:extending"]
 
 [[test]]
@@ -1913,8 +1918,7 @@ area = "querying"
 ruby = "test_default_scope_order_with_scope_order"
 class = "RelationTest"
 kind = "def"
-status = "deferred(default-scope)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R06)"]
 
 [[test]]
@@ -1924,9 +1928,9 @@ area = "querying"
 ruby = "test_order_using_scoping"
 class = "RelationTest"
 kind = "def"
-status = "deferred(scoping)"
-decision = "D61"
-tags = ["was:na(R06)"]
+status = "na(R17)"
+decision = "D162"
+tags = ["was:na(R06)", "spec:11:scoping"]
 
 [[test]]
 id = "relations__test_unscoped_block_style"
@@ -1935,8 +1939,7 @@ area = "querying"
 ruby = "test_unscoped_block_style"
 class = "RelationTest"
 kind = "def"
-status = "deferred(unscope)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R06)"]
 
 [[test]]
@@ -2564,7 +2567,7 @@ area = "querying"
 ruby = "test_unscope_with_subquery"
 class = "RelationTest"
 kind = "def"
-status = "deferred(unscope)"
+status = "port"
 tags = ["spec-gap:11:unscope"]
 
 [[test]]
@@ -2574,7 +2577,7 @@ area = "querying"
 ruby = "test_unscope_with_merge"
 class = "RelationTest"
 kind = "def"
-status = "deferred(unscope)"
+status = "port"
 tags = ["spec-gap:11:unscope"]
 
 [[test]]
@@ -2584,8 +2587,9 @@ area = "querying"
 ruby = "test_unscope_with_unknown_column"
 class = "RelationTest"
 kind = "def"
-status = "deferred(unscope)"
-tags = ["spec-gap:11:unscope"]
+status = "na(R03)"
+decision = "D162"
+tags = ["spec-gap:11:unscope", "spec:11:string-column"]
 
 [[test]]
 id = "relations__test_unscope_specific_where_value"
@@ -2594,7 +2598,7 @@ area = "querying"
 ruby = "test_unscope_specific_where_value"
 class = "RelationTest"
 kind = "def"
-status = "deferred(unscope)"
+status = "port"
 tags = ["spec-gap:11:unscope"]
 
 [[test]]
@@ -2604,7 +2608,7 @@ area = "querying"
 ruby = "test_unscope_with_aliased_column"
 class = "RelationTest"
 kind = "def"
-status = "deferred(unscope)"
+status = "port"
 tags = ["spec-gap:11:unscope"]
 
 [[test]]
@@ -2614,7 +2618,7 @@ area = "querying"
 ruby = "test_unscope_with_table_name_qualified_column"
 class = "RelationTest"
 kind = "def"
-status = "deferred(unscope)"
+status = "port"
 tags = ["spec-gap:11:unscope"]
 
 [[test]]
@@ -2624,7 +2628,7 @@ area = "querying"
 ruby = "test_unscope_with_table_name_qualified_hash"
 class = "RelationTest"
 kind = "def"
-status = "deferred(unscope)"
+status = "port"
 tags = ["spec-gap:11:unscope"]
 
 [[test]]
@@ -2634,8 +2638,9 @@ area = "querying"
 ruby = "test_unscope_with_arel_sql"
 class = "RelationTest"
 kind = "def"
-status = "deferred(unscope)"
-tags = ["spec-gap:11:unscope"]
+status = "na(R03)"
+decision = "D162"
+tags = ["spec-gap:11:unscope", "spec:11:string-column"]
 
 [[test]]
 id = "relations__test_unscope_grouped_where"
@@ -2644,7 +2649,7 @@ area = "querying"
 ruby = "test_unscope_grouped_where"
 class = "RelationTest"
 kind = "def"
-status = "deferred(unscope)"
+status = "port"
 tags = ["spec-gap:11:unscope"]
 
 [[test]]
@@ -2654,7 +2659,7 @@ area = "querying"
 ruby = "test_unscope_with_double_dot_where"
 class = "RelationTest"
 kind = "def"
-status = "deferred(unscope)"
+status = "port"
 tags = ["spec-gap:11:unscope"]
 
 [[test]]
@@ -2664,7 +2669,7 @@ area = "querying"
 ruby = "test_unscope_with_triple_dot_where"
 class = "RelationTest"
 kind = "def"
-status = "deferred(unscope)"
+status = "port"
 tags = ["spec-gap:11:unscope"]
 
 [[test]]

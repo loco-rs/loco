@@ -231,7 +231,8 @@ impl Node {
 
     /// This condition without its top-level `AND` terms that test `table.column` (Rails
     /// `unscope(where: :column)`, D109): comparisons, `IN`, `BETWEEN`, `IS NULL`, `LIKE`,
-    /// and the negations of those. An `OR` is one term and stays.
+    /// and the negations of those. An `OR` is one term; it goes when every branch tests the
+    /// column (`where(title: [a, nil])`), else it stays (D162).
     pub fn without_conditions_on(self, table: &str, column: &str) -> Option<Self> {
         match self {
             Self::Binary(left, BinOp::And, right) => {
@@ -258,12 +259,16 @@ impl Node {
             Self::IsNull(expr)
             | Self::IsNotNull(expr)
             | Self::In { expr, .. }
+            | Self::InQuery { expr, .. }
             | Self::Between { expr, .. }
             | Self::Like { expr, .. }
             | Self::StartsWith { expr, .. }
             | Self::EndsWith { expr, .. }
             | Self::Contains { expr, .. } => is(expr),
             Self::Distinct { left, right, .. } => is(left) || is(right),
+            Self::Binary(left, BinOp::Or, right) => {
+                left.tests_column(table, column) && right.tests_column(table, column)
+            }
             _ => false,
         }
     }

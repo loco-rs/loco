@@ -13,7 +13,7 @@ pub use batches::{loaded_batches, Batch, BatchOrder, InBatches};
 pub use load_async::Loading;
 
 pub use alias::TableAlias;
-pub use compose::{exists, not_exists, select, Correlated, InQuery, Locked};
+pub use compose::{exists, not_exists, select, Composed, Correlated, InQuery, Locked};
 #[doc(hidden)]
 pub use compose::{Exact, Lockable, Optional, Shaped, Subquery, ValuesOf};
 
@@ -42,7 +42,18 @@ pub(crate) fn model_columns<M: Model>() -> Vec<Node> {
 /// `first`, `last` and `paginate` are deterministic.
 pub(crate) fn default_order<M: Model>(ast: &mut SelectAst) {
     if ast.order.is_empty() {
-        for column in M::COLUMNS.iter().filter(|c| c.primary_key) {
+        // `implicit_order_column` terms first, then the key's columns not already named.
+        for name in M::IMPLICIT_ORDER {
+            ast.order.push(crate::ast::OrderAst {
+                expr: Node::column(M::TABLE, name),
+                desc: false,
+                nulls: None,
+            });
+        }
+        let keys = M::COLUMNS
+            .iter()
+            .filter(|c| c.primary_key && !M::IMPLICIT_ORDER.contains(&c.name));
+        for column in keys.filter(|_| !M::IMPLICIT_ORDER_ONLY) {
             ast.order.push(crate::ast::OrderAst {
                 expr: Node::column(M::TABLE, column.name),
                 desc: false,

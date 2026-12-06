@@ -1,0 +1,248 @@
+//! Unit Q3 (D162): models of the deferred `finder_test`, `relations_test`, `update_all_test`
+//! and `insert_all_test` rows, over the tables of the generated skeleton.
+//!
+//! - `implicit_order_column` is `#[model(implicit_order = [..])]`; a trailing `none` leaves
+//!   the key out (Rails `["author_name", nil]`). `query_constraints` of a composite-key class
+//!   is its ordering columns the same way.
+//! - `composed_of` is `impl Composed<Customer> for Address` (D162).
+//! - `alias_attribute :heading, :title` is a second name for the same column: an associated
+//!   const of the same column type.
+#![allow(missing_docs, non_upper_case_globals)]
+
+use loco_orm::prelude::*;
+
+/// `class OrderedEdge < Edge; self.implicit_order_column = "source_id"` (no primary key).
+#[model(table = "edges", key = none, implicit_order = [source_id])]
+pub struct OrderedEdge {
+    pub source_id: i32,
+    pub sink_id: i32,
+}
+crate::ser_model!(OrderedEdge);
+
+/// `NonPrimaryKey.implicit_order_column = "created_at"`.
+#[model(table = "non_primary_keys", key = none, implicit_order = [created_at])]
+pub struct NonPrimaryKeyOrdered {
+    pub id: Option<i32>,
+    #[timestamp(none)]
+    pub created_at: Option<NaiveDateTime>,
+}
+crate::ser_model!(NonPrimaryKeyOrdered);
+
+macro_rules! topic_with_order {
+    ($name:ident, [$($o:ident),*]) => {
+        #[model(table = "topics", implicit_order = [$($o),*])]
+        pub struct $name {
+            pub id: Id<$name>,
+            pub title: Option<String>,
+            pub author_name: Option<String>,
+            pub written_on: Option<NaiveDateTime>,
+        }
+        crate::ser_model!($name);
+    };
+}
+// `Topic.implicit_order_column = "title"`, `["title", "author_name"]`, `["author_name", nil]`, `"id"`.
+topic_with_order!(TopicByTitle, [title]);
+topic_with_order!(TopicByTitleAuthor, [title, author_name]);
+topic_with_order!(TopicByAuthorOnly, [author_name, none]);
+topic_with_order!(TopicById, [id]);
+
+/// `ClothingItem` has `query_constraints :clothing_type, :color`: `first` / `last` order by both.
+#[model(table = "clothing_items", implicit_order = [clothing_type, color, none])]
+pub struct ClothingItem {
+    pub id: Id<ClothingItem>,
+    pub clothing_type: Option<String>,
+    pub color: Option<String>,
+    pub description: Option<String>,
+}
+crate::ser_model!(ClothingItem);
+
+/// `implicit_order_column = "color"` over the constraints: color, then type.
+#[model(table = "clothing_items", implicit_order = [color, clothing_type, none])]
+pub struct ClothingByColor {
+    pub id: Id<ClothingByColor>,
+    pub clothing_type: Option<String>,
+    pub color: Option<String>,
+}
+crate::ser_model!(ClothingByColor);
+
+/// `implicit_order_column = "description"` is prepended to the constraints.
+#[model(table = "clothing_items", implicit_order = [description, clothing_type, color, none])]
+pub struct ClothingByDescription {
+    pub id: Id<ClothingByDescription>,
+    pub clothing_type: Option<String>,
+    pub color: Option<String>,
+    pub description: Option<String>,
+}
+crate::ser_model!(ClothingByDescription);
+
+/// `Customer` with its `composed_of` aggregations (`customer.rb`).
+#[model(table = "customers")]
+pub struct Customer {
+    pub id: Id<Customer>,
+    pub name: Option<String>,
+    #[column(default)]
+    pub balance: Option<i32>,
+    pub address_street: Option<String>,
+    pub address_city: Option<String>,
+    pub address_country: Option<String>,
+    pub gps_location: Option<String>,
+}
+crate::ser_model!(Customer);
+
+/// `Address` (`customer.rb`): `composed_of :address, mapping: [%w(address_street street), ..]`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Address {
+    pub street: String,
+    pub city: String,
+    pub country: String,
+}
+
+impl Composed<Customer> for Address {
+    fn matches(&self) -> Cond<Customer> {
+        Cond::all_of([
+            Customer::address_street.eq(self.street.clone()),
+            Customer::address_city.eq(self.city.clone()),
+            Customer::address_country.eq(self.country.clone()),
+        ])
+    }
+    fn blank() -> Cond<Customer> {
+        Cond::all_of([
+            Customer::address_street.is_null(),
+            Customer::address_city.is_null(),
+            Customer::address_country.is_null(),
+        ])
+    }
+    fn compose(row: &Customer) -> Option<Self> {
+        Some(Self {
+            street: row.address_street.clone()?,
+            city: row.address_city.clone()?,
+            country: row.address_country.clone()?,
+        })
+    }
+}
+
+/// `Money` (`customer.rb`): `composed_of :balance, class_name: "Money", mapping: %i(balance amount)`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Money {
+    pub amount: i32,
+}
+
+impl Composed<Customer> for Money {
+    fn matches(&self) -> Cond<Customer> {
+        Customer::balance.eq(self.amount)
+    }
+    fn blank() -> Cond<Customer> {
+        Customer::balance.is_null()
+    }
+    fn compose(row: &Customer) -> Option<Self> {
+        row.balance.map(|amount| Self { amount })
+    }
+}
+
+/// `GpsLocation` (`customer.rb`): `composed_of :gps_location, allow_nil: true`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct GpsLocation {
+    pub gps_location: String,
+}
+
+impl Composed<Customer> for GpsLocation {
+    fn matches(&self) -> Cond<Customer> {
+        Customer::gps_location.eq(self.gps_location.clone())
+    }
+    fn blank() -> Cond<Customer> {
+        Customer::gps_location.is_null()
+    }
+    fn compose(row: &Customer) -> Option<Self> {
+        row.gps_location
+            .clone()
+            .map(|gps_location| Self { gps_location })
+    }
+}
+
+/// `assert_kind_of Address, value` records the class of the value.
+macro_rules! ser_class {
+    ($($t:ident),*) => {$(
+        impl crate::ser::Ser for $t {
+            fn ser(&self) -> serde_json::Value {
+                serde_json::json!({ "__class": stringify!($t) })
+            }
+        }
+    )*};
+}
+ser_class!(Address, Money, GpsLocation);
+
+/// A Rails relation compared by its loaded records: `{"__relation": class, "records": [..]}`.
+pub struct Relation<T>(pub &'static str, pub Vec<T>);
+
+impl<T: crate::ser::Ser> crate::ser::Ser for Relation<T> {
+    fn ser(&self) -> serde_json::Value {
+        serde_json::json!({
+            "__relation": self.0,
+            "records": self.1.iter().map(crate::ser::Ser::ser).collect::<Vec<_>>(),
+        })
+    }
+}
+
+/// `Account` with `alias_attribute :available_credit, :credit_limit` (`account.rb`).
+#[model(table = "accounts")]
+pub struct AliasedAccount {
+    pub id: Id<AliasedAccount>,
+    pub firm_id: Option<i64>,
+    pub firm_name: Option<String>,
+    pub credit_limit: Option<i32>,
+    pub status: Option<String>,
+    #[timestamp(none)]
+    pub updated_at: Option<NaiveDateTime>,
+}
+crate::ser_model!(AliasedAccount);
+
+impl AliasedAccount {
+    /// `alias_attribute :available_credit, :credit_limit`: the same column under a second name.
+    pub const available_credit: aliased_account::credit_limit = aliased_account::credit_limit;
+}
+
+/// `Topic` with `alias_attribute :heading, :title` (`topic.rb`).
+#[model(table = "topics")]
+pub struct AliasedTopic {
+    pub id: Id<AliasedTopic>,
+    pub title: Option<String>,
+    pub author_name: Option<String>,
+}
+crate::ser_model!(AliasedTopic);
+
+impl AliasedTopic {
+    /// `alias_attribute :heading, :title`.
+    pub const heading: aliased_topic::title = aliased_topic::title;
+}
+
+fn order_new_style(q: Query<CoolCar>) -> Query<CoolCar> {
+    q.order_by(CoolCar::name.asc())
+}
+fn default_name_desc(q: Query<CoolCar>) -> Query<CoolCar> {
+    q.order_by(CoolCar::name.desc())
+}
+
+/// `CoolCar < Car`: `default_scope { order("name desc") }` and `scope :order_using_new_style`.
+#[model(table = "cars", default_scope = default_name_desc)]
+pub struct CoolCar {
+    pub id: Id<CoolCar>,
+    pub name: Option<String>,
+}
+crate::ser_model!(CoolCar);
+
+impl CoolCar {
+    /// `scope :order_using_new_style, -> { order("name asc") }`.
+    pub fn order_using_new_style() -> Query<CoolCar> {
+        order_new_style(CoolCar::query())
+    }
+}
+
+/// `Measurement` (`measurement.rb`): a PostgreSQL partitioned table with no single-column key.
+#[model(table = "measurements", key = none)]
+pub struct Measurement {
+    pub city_id: String,
+    pub logdate: Date,
+    pub peaktemp: Option<i32>,
+    pub unitsales: Option<i32>,
+}
+crate::ser_model!(Measurement);

@@ -39,7 +39,8 @@ area = "querying"
 ruby = "test_update_all_with_group_by"
 class = "UpdateAllTest"
 kind = "def"
-status = "deferred(update-all-joined-expr)"
+status = "port"
+decision = "D162"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -58,7 +59,7 @@ area = "querying"
 ruby = "test_update_all_with_joins_and_limit"
 class = "UpdateAllTest"
 kind = "def"
-status = "deferred(update-all-joined-expr)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -77,7 +78,8 @@ area = "querying"
 ruby = "test_dynamic_update_all_with_one_joined_table"
 class = "UpdateAllTest"
 kind = "def"
-status = "deferred(update-all-joined-expr)"
+status = "port"
+decision = "D162"
 
 [[test]]
 id = "relation__update_all__test_dynamic_update_all_with_a_through_join"
@@ -86,7 +88,8 @@ area = "querying"
 ruby = "test_dynamic_update_all_with_a_through_join"
 class = "UpdateAllTest"
 kind = "def"
-status = "deferred(update-all-joined-expr)"
+status = "port"
+decision = "D162"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -96,7 +99,8 @@ area = "querying"
 ruby = "test_dynamic_update_all_with_one_join_on_the_target_and_one_indirect_join"
 class = "UpdateAllTest"
 kind = "def"
-status = "deferred(update-all-joined-expr)"
+status = "port"
+decision = "D162"
 
 [[test]]
 id = "relation__update_all__test_dynamic_update_all_with_two_joins_on_the_target"
@@ -105,7 +109,8 @@ area = "querying"
 ruby = "test_dynamic_update_all_with_two_joins_on_the_target"
 class = "UpdateAllTest"
 kind = "def"
-status = "deferred(update-all-joined-expr)"
+status = "port"
+decision = "D162"
 
 [[test]]
 id = "relation__update_all__test_update_all_with_left_joins"
@@ -114,7 +119,7 @@ area = "querying"
 ruby = "test_update_all_with_left_joins"
 class = "UpdateAllTest"
 kind = "def"
-status = "deferred(update-all-joined-expr)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -124,7 +129,8 @@ area = "querying"
 ruby = "test_update_all_with_left_outer_joins_can_reference_joined_table"
 class = "UpdateAllTest"
 kind = "def"
-status = "deferred(update-all-joined-expr)"
+status = "port"
+decision = "D162"
 
 [[test]]
 id = "relation__update_all__test_update_all_with_string_joins_can_reference_joined_table"
@@ -133,7 +139,8 @@ area = "querying"
 ruby = "test_update_all_with_string_joins_can_reference_joined_table"
 class = "UpdateAllTest"
 kind = "def"
-status = "deferred(update-all-joined-expr)"
+status = "port"
+decision = "D162"
 
 [[test]]
 id = "relation__update_all__test_update_all_with_self_left_joins_can_reference_joined_table"
@@ -142,7 +149,8 @@ area = "querying"
 ruby = "test_update_all_with_self_left_joins_can_reference_joined_table"
 class = "UpdateAllTest"
 kind = "def"
-status = "deferred(update-all-joined-expr)"
+status = "port"
+decision = "D162"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -152,7 +160,8 @@ area = "querying"
 ruby = "test_update_all_with_left_joins_composite_primary_key_can_reference_joined_table"
 class = "UpdateAllTest"
 kind = "def"
-status = "deferred(update-all-joined-expr)"
+status = "port"
+decision = "D162"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -180,7 +189,7 @@ area = "querying"
 ruby = "test_update_all_with_includes"
 class = "UpdateAllTest"
 kind = "def"
-status = "deferred(update-all-joined-expr)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -190,7 +199,7 @@ area = "querying"
 ruby = "test_update_all_with_joins_and_limit_and_order"
 class = "UpdateAllTest"
 kind = "def"
-status = "deferred(update-all-joined-expr)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -200,7 +209,7 @@ area = "querying"
 ruby = "test_update_all_with_joins_and_offset_and_order"
 class = "UpdateAllTest"
 kind = "def"
-status = "deferred(update-all-joined-expr)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -210,7 +219,7 @@ area = "querying"
 ruby = "test_update_counters_with_joins"
 class = "UpdateAllTest"
 kind = "def"
-status = "deferred(update-all-joined-expr)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -220,7 +229,8 @@ area = "querying"
 ruby = "test_touch_all_updates_records_timestamps"
 class = "UpdateAllTest"
 kind = "def"
-status = "deferred(touch-all)"
+status = "port"
+decision = "D162"
 
 [[test]]
 id = "relation__update_all__test_touch_all_with_custom_timestamp"
@@ -229,7 +239,8 @@ area = "querying"
 ruby = "test_touch_all_with_custom_timestamp"
 class = "UpdateAllTest"
 kind = "def"
-status = "deferred(touch-all)"
+status = "port"
+decision = "D162"
 
 [[test]]
 id = "relation__update_all__test_touch_all_with_aliased_for_update_timestamp"
@@ -238,8 +249,8 @@ area = "querying"
 ruby = "test_touch_all_with_aliased_for_update_timestamp"
 class = "UpdateAllTest"
 kind = "def"
-status = "deferred(alias-attribute)"
-decision = "D61"
+status = "port"
+decision = "D162"
 tags = ["was:na(R11)"]
 
 [[test]]
@@ -249,7 +260,8 @@ area = "querying"
 ruby = "test_touch_all_with_given_time"
 class = "UpdateAllTest"
 kind = "def"
-status = "deferred(touch-all)"
+status = "port"
+decision = "D162"
 
 [[test]]
 id = "relation__update_all__test_update_on_relation"
@@ -258,7 +270,8 @@ area = "querying"
 ruby = "test_update_on_relation"
 class = "UpdateAllTest"
 kind = "def"
-status = "deferred(relation-update)"
+status = "port"
+decision = "D162"
 
 [[test]]
 id = "relation__update_all__test_update_with_ids_on_relation"
@@ -267,7 +280,8 @@ area = "querying"
 ruby = "test_update_with_ids_on_relation"
 class = "UpdateAllTest"
 kind = "def"
-status = "deferred(relation-update)"
+status = "port"
+decision = "D162"
 
 [[test]]
 id = "relation__update_all__test_update_on_relation_passing_active_record_object_is_not_permitted"
@@ -285,7 +299,8 @@ area = "querying"
 ruby = "test_update_bang_on_relation"
 class = "UpdateAllTest"
 kind = "def"
-status = "deferred(relation-update)"
+status = "port"
+decision = "D162"
 
 [[test]]
 id = "relation__update_all__test_update_all_cares_about_optimistic_locking"
@@ -312,7 +327,8 @@ area = "querying"
 ruby = "test_touch_all_cares_about_optimistic_locking"
 class = "UpdateAllTest"
 kind = "def"
-status = "deferred(touch-all)"
+status = "port"
+decision = "D162"
 
 [[test]]
 id = "relation__update_all__test_klass_level_update_all"
@@ -330,7 +346,8 @@ area = "querying"
 ruby = "test_klass_level_touch_all"
 class = "UpdateAllTest"
 kind = "def"
-status = "deferred(touch-all)"
+status = "port"
+decision = "D162"
 
 [[test]]
 id = "relation__update_all__test_update_all_composite_model_with_join_subquery"
@@ -339,7 +356,8 @@ area = "querying"
 ruby = "test_update_all_composite_model_with_join_subquery"
 class = "UpdateAllTest"
 kind = "def"
-status = "deferred(update-all-joined-expr)"
+status = "port"
+decision = "D162"
 tags = ["t1e:was:port"]
 
 [[test]]
