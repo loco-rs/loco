@@ -108,6 +108,9 @@ impl Sink for BindsOnly {
 pub(crate) trait SinkExt: Sink {
     /// `"na""me"`.
     fn ident(&mut self, name: &str) {
+        if !Self::WRITES_SQL {
+            return;
+        }
         self.push_char('"');
         for (i, part) in name.split('"').enumerate() {
             if i > 0 {
@@ -120,6 +123,9 @@ pub(crate) trait SinkExt: Sink {
     /// `schema.t` is `"schema"."t"`, one quoted identifier per dot-separated part
     /// (what `ddl::quote_table` does).
     fn table(&mut self, name: &str) {
+        if !Self::WRITES_SQL {
+            return;
+        }
         for (i, part) in name.split('.').enumerate() {
             if i > 0 {
                 self.push_char('.');
@@ -154,6 +160,9 @@ pub(crate) trait SinkExt: Sink {
     }
     /// `'it''s'` (DDL only).
     fn text_literal(&mut self, s: &str) {
+        if !Self::WRITES_SQL {
+            return;
+        }
         self.push_char('\'');
         for (i, part) in s.split('\'').enumerate() {
             if i > 0 {
@@ -201,16 +210,16 @@ fn out_of_range(n: u64) -> Error {
 pub(crate) fn normalise(b: &Bind, dialect: Dialect) -> Result<(Bind, Option<&'static str>)> {
     Ok(match b {
         Bind::Array(element, items) => {
+            // Legacy builds the text form first, so a bad element is a configuration
+            // error even on SQLite.
+            let text = array_literal(items)?;
             if dialect != Dialect::Postgres {
                 return Err(Error::Unsupported {
                     feature: "array columns",
                     dialect,
                 });
             }
-            (
-                Bind::Text(array_literal(items)?),
-                Some(array_type(*element)),
-            )
+            (Bind::Text(text), Some(array_type(*element)))
         }
         Bind::Null(LogicalType::Array(element)) => {
             if dialect != Dialect::Postgres {
@@ -341,17 +350,21 @@ mod tests {
         assert_eq!(b.as_sql(), "0 18446744073709551615 'it''s' 1, 2, 3(x)");
     }
 
+    // The crate forbids `unsafe`, so no counting allocator: a push that allocated would
+    // move or grow the buffer, which the pointer and capacity checks catch.
     #[test]
     fn no_per_push_allocation_for_quoting() {
-        // Quoting writes into the reserved buffer: capacity never grows.
-        let mut b = SqlBuf::<Sqlite>::with_capacity(256, 0);
-        let before = b.sql.capacity();
+        let mut b = SqlBuf::<Sqlite>::with_capacity(512, 0);
+        let (ptr, cap) = (b.sql.as_ptr(), b.sql.capacity());
         for _ in 0..8 {
             b.ident(r#"a"b"#);
             b.table("s.t");
+            b.column("s.t", "c");
+            b.text_literal("it's");
+            b.uint(12345);
         }
-        assert_eq!(b.sql.capacity(), before);
-        assert!(before >= 256);
+        assert_eq!((b.sql.as_ptr(), b.sql.capacity()), (ptr, cap));
+        assert!(b.sql.len() > 100 && b.sql.len() < 512);
     }
 
     #[test]
@@ -434,6 +447,10 @@ mod tests {
         for b in binds {
             for d in [Dialect::Sqlite, Dialect::Postgres] {
                 let (n, cast) = normalise(&b, d).unwrap();
+                let legacy =
+                    super::super::value_to_bind(super::super::bind_to_value(&b).unwrap(), d)
+                        .unwrap();
+                assert_eq!(n, legacy, "{b:?}");
                 assert_eq!(n, b, "{b:?}");
                 assert!(cast.is_none());
             }
@@ -449,14 +466,28 @@ mod tests {
     #[test]
     fn array_binds_go_out_as_text_under_a_cast() {
         let cases = [
-            (Element::Bool, "boolean[]", vec![Bind::Bool(true), Bind::Bool(false)], "{t,f}"),
+            (
+                Element::Bool,
+                "boolean[]",
+                vec![Bind::Bool(true), Bind::Bool(false)],
+                "{t,f}",
+            ),
             (Element::SmallInt, "smallint[]", vec![Bind::I16(1)], "{1}"),
-            (Element::Integer, "integer[]", vec![Bind::I32(1), Bind::I32(-2)], "{1,-2}"),
+            (
+                Element::Integer,
+                "integer[]",
+                vec![Bind::I32(1), Bind::I32(-2)],
+                "{1,-2}",
+            ),
             (Element::BigInt, "bigint[]", vec![Bind::I64(9)], "{9}"),
             (
                 Element::Double,
                 "double precision[]",
-                vec![Bind::F64(1.5), Bind::F64(f64::NAN), Bind::F64(f64::NEG_INFINITY)],
+                vec![
+                    Bind::F64(1.5),
+                    Bind::F64(f64::NAN),
+                    Bind::F64(f64::NEG_INFINITY),
+                ],
                 "{1.5,NaN,-Infinity}",
             ),
             (
@@ -465,7 +496,12 @@ mod tests {
                 vec![Bind::Text("a\"b\\c".into()), Bind::Text("d".into())],
                 r#"{"a\"b\\c","d"}"#,
             ),
-            (Element::Uuid, "uuid[]", vec![Bind::Uuid(uuid::Uuid::nil())], "{00000000-0000-0000-0000-000000000000}"),
+            (
+                Element::Uuid,
+                "uuid[]",
+                vec![Bind::Uuid(uuid::Uuid::nil())],
+                "{00000000-0000-0000-0000-000000000000}",
+            ),
             (Element::Integer, "integer[]", vec![], "{}"),
         ];
         for (element, ty, items, text) in cases {
@@ -484,6 +520,15 @@ mod tests {
             let mut only = BindsOnly(Vec::new());
             only.bind(&b).unwrap();
             assert_eq!(only.0, vec![Bind::Text(text.into())]);
+            let legacy = |b: &Bind| {
+                super::super::value_to_bind(
+                    super::super::bind_to_value(b).unwrap(),
+                    Dialect::Postgres,
+                )
+                .unwrap()
+            };
+            assert_eq!(legacy(&b), Bind::Text(text.into()));
+            assert_eq!(legacy(&null), Bind::Null(LogicalType::Text));
         }
     }
 
@@ -497,11 +542,25 @@ mod tests {
             let err = buf.bind(&b).unwrap_err();
             assert!(matches!(
                 err,
-                Error::Unsupported { feature: "array columns", dialect: Dialect::Sqlite }
+                Error::Unsupported {
+                    feature: "array columns",
+                    dialect: Dialect::Sqlite
+                }
             ));
             assert_eq!(buf.as_sql(), "");
             assert!(buf.finish().binds.is_empty());
         }
+    }
+
+    #[test]
+    fn array_error_order_matches_legacy_on_sqlite() {
+        // A bad element is a configuration error before the dialect check.
+        let b = Bind::Array(Element::Integer, vec![Bind::Bytes(vec![])]);
+        assert!(matches!(
+            normalise(&b, Dialect::Sqlite),
+            Err(Error::Configuration(_))
+        ));
+        assert!(super::super::bind_to_value(&b).is_err());
     }
 
     #[test]
@@ -526,10 +585,7 @@ mod tests {
             buf.bind_u64(i64::MAX as u64 + 1),
             Err(Error::ValueOutOfRange { .. })
         ));
-        assert_eq!(
-            buf.finish().binds,
-            vec![Bind::I64(10), Bind::I64(i64::MAX)]
-        );
+        assert_eq!(buf.finish().binds, vec![Bind::I64(10), Bind::I64(i64::MAX)]);
     }
 
     #[test]
