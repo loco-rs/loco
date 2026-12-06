@@ -2,7 +2,7 @@
 //! test of `expr` against `legacy::expr` (through `DELETE .. WHERE <e>`).
 
 use super::*;
-use crate::ast::{DeleteAst, OrderAst, UpdateAst};
+use crate::ast::{ConflictAction, ConflictAst, DeleteAst, InsertAst, OrderAst, UpdateAst};
 use crate::render::dialect::{Postgres, Sqlite};
 use crate::render::{dml, legacy};
 use crate::types::Element;
@@ -724,4 +724,200 @@ fn needs_parens_pins_sea_querys_rules() {
     // NOT: Q5, same test.
     assert!(!needs_parens(Binary(Op::Eq), Op::Not, Side::Operand));
     assert!(needs_parens(Binary(Op::BitAnd), Op::Not, Side::Operand));
+}
+
+// ---- INSERT (S5) -------------------------------------------------------------------
+
+fn conflict(rng: &mut Rng) -> ConflictAst {
+    let target: Vec<&'static str> = (0..rng.below(3)).map(|_| rng.pick(&COLUMNS)).collect();
+    let action = if rng.chance(50) {
+        ConflictAction::Nothing
+    } else {
+        ConflictAction::Update {
+            sets: (0..rng.below(4))
+                .map(|_| (rng.pick(&COLUMNS), node(rng, 3)))
+                .collect(),
+            filter: rng.chance(40).then(|| node(rng, 3)),
+        }
+    };
+    ConflictAst {
+        target_where: rng.chance(35).then(|| node(rng, 3)),
+        target,
+        action,
+    }
+}
+
+fn insert_ast(rng: &mut Rng) -> InsertAst {
+    let columns: Vec<&'static str> = (0..rng.below(5)).map(|_| rng.pick(&COLUMNS)).collect();
+    let rows = (0..rng.below(5))
+        .map(|_| {
+            // Mostly the right arity; sometimes not (an error both writers must agree on).
+            let width = if rng.chance(92) {
+                columns.len()
+            } else {
+                rng.below(6)
+            };
+            (0..width).map(|_| bind(rng)).collect()
+        })
+        .collect();
+    InsertAst {
+        table: rng.pick(&TABLES),
+        columns,
+        rows,
+        conflict: rng.chance(60).then(|| conflict(rng)),
+        returning: (0..rng.below(3)).map(|_| rng.pick(&COLUMNS)).collect(),
+    }
+}
+
+#[test]
+fn insert_shapes_match_legacy() {
+    let mut rng = Rng(0x51D3_7A11_C0FF_EE01);
+    let (mut rendered, mut errors, mut upserts, mut multi, mut empty) = (0, 0, 0, 0, 0);
+    for i in 0..20_000 {
+        let ast = insert_ast(&mut rng);
+        for dialect in [Dialect::Sqlite, Dialect::Postgres] {
+            let ours = dml::insert(&ast, dialect).map_err(|w| match w {
+                W::Fail(e) => e,
+                W::NotPorted(what) => panic!("insert {i}: not ported: {what}\n{ast:?}"),
+            });
+            let theirs = legacy::insert(&ast, dialect);
+            match (&ours, &theirs) {
+                (Ok(a), Ok(b)) => {
+                    assert_eq!(a.sql, b.sql, "insert {i} {dialect:?}: {ast:?}");
+                    assert_eq!(
+                        format!("{:?}", a.binds),
+                        format!("{:?}", b.binds),
+                        "insert {i} {dialect:?}: {ast:?}"
+                    );
+                    assert_eq!((&a.reports, a.skip_cache), (&b.reports, b.skip_cache));
+                    rendered += 1;
+                    upserts += usize::from(ast.conflict.is_some());
+                    multi += usize::from(ast.rows.len() > 1 && !ast.columns.is_empty());
+                    empty += usize::from(ast.columns.is_empty());
+                }
+                (Err(a), Err(b)) => {
+                    assert_eq!(a.label(), b.label(), "insert {i} {dialect:?}: {ast:?}");
+                    errors += 1;
+                }
+                _ => panic!("insert {i} {dialect:?}: {ours:?} vs {theirs:?}\n{ast:?}"),
+            }
+        }
+    }
+    assert!(
+        rendered > 10_000 && errors > 1_000,
+        "{rendered} ok, {errors} errors"
+    );
+    assert!(upserts > 3_000 && multi > 3_000 && empty > 1_000);
+}
+
+#[test]
+fn insert_quirks_are_pinned() {
+    let nothing = InsertAst {
+        table: "posts",
+        columns: vec!["title"],
+        rows: vec![vec![Bind::Text("a".into())], vec![Bind::Text("b".into())]],
+        conflict: Some(ConflictAst::ignore()),
+        returning: vec!["id"],
+    };
+    let sql = |ast: &InsertAst, d| dml::insert(ast, d).ok().unwrap().sql;
+    // Q1: two spaces when there is no target.
+    assert_eq!(
+        sql(&nothing, Dialect::Postgres),
+        r#"INSERT INTO "posts" ("title") VALUES ($1), ($2) ON CONFLICT  DO NOTHING RETURNING "id""#
+    );
+    let mut targeted = nothing.clone();
+    targeted.conflict.as_mut().unwrap().target = vec!["title"];
+    assert_eq!(
+        sql(&targeted, Dialect::Sqlite),
+        r#"INSERT INTO "posts" ("title") VALUES (?), (?) ON CONFLICT ("title") DO NOTHING RETURNING "id""#
+    );
+    // Q2: `DEFAULT VALUES` on both dialects.
+    let defaults = InsertAst {
+        table: "posts",
+        columns: vec![],
+        rows: vec![],
+        conflict: None,
+        returning: vec![],
+    };
+    for d in [Dialect::Sqlite, Dialect::Postgres] {
+        assert_eq!(sql(&defaults, d), r#"INSERT INTO "posts" DEFAULT VALUES"#);
+    }
+}
+
+fn plain_select(rng: &mut Rng, columns: usize) -> crate::ast::SelectAst {
+    let mut select = crate::ast::SelectAst::new(
+        rng.pick(&TABLES),
+        (0..columns).map(|_| node(rng, 2)).collect(),
+    );
+    select.filter = rng.chance(60).then(|| node(rng, 3));
+    select
+}
+
+#[test]
+fn insert_select_matches_legacy() {
+    let mut rng = Rng(0xAB1E_5E1E_C700_0003);
+    let (mut ok, mut err, mut spliced) = (0, 0, 0);
+    for i in 0..3_000 {
+        let columns: Vec<&'static str> = (0..rng.below(4)).map(|_| rng.pick(&COLUMNS)).collect();
+        // Right count usually; a mismatch is legacy's error.
+        let n = if rng.chance(90) {
+            columns.len().max(1)
+        } else {
+            rng.below(5)
+        };
+        let select = plain_select(&mut rng, n);
+        let plain = columns.len() == select.columns.len().max(1);
+        let table = rng.pick(&TABLES);
+        for dialect in [Dialect::Sqlite, Dialect::Postgres] {
+            let ours =
+                crate::render::insert_select_quiet(table, &columns, &select, dialect);
+            let theirs = legacy::insert_select(table, &columns, &select, dialect);
+            match (&ours, &theirs) {
+                (Ok(a), Ok(b)) => {
+                    assert_eq!(a.sql, b.sql, "insert_select {i} {dialect:?}");
+                    assert_eq!(format!("{:?}", a.binds), format!("{:?}", b.binds));
+                    ok += 1;
+                    spliced += usize::from(plain);
+                }
+                (Err(a), Err(b)) => {
+                    assert_eq!(a.label(), b.label(), "insert_select {i}");
+                    err += 1;
+                }
+                _ => panic!("insert_select {i} {dialect:?}: {ours:?} vs {theirs:?}"),
+            }
+        }
+    }
+    assert!(ok > 1_500 && err > 100, "{ok} ok, {err} errors");
+    assert!(spliced > 1_500, "only {spliced} cases took the spliced path");
+}
+
+#[test]
+fn insert_subqueries_fall_back() {
+    use crate::ast::SelectAst;
+    let sub = SelectAst::new(
+        "posts",
+        vec![Node::Column {
+            table: "posts",
+            column: "id",
+        }],
+    );
+    let ast = InsertAst {
+        table: "posts",
+        columns: vec!["title"],
+        rows: vec![vec![Bind::Text("a".into())]],
+        conflict: Some(ConflictAst {
+            target: vec!["title"],
+            target_where: None,
+            action: ConflictAction::Update {
+                sets: vec![("n", Node::Scalar(Box::new(sub)))],
+                filter: None,
+            },
+        }),
+        returning: vec![],
+    };
+    for dialect in [Dialect::Sqlite, Dialect::Postgres] {
+        assert!(matches!(dml::insert(&ast, dialect), Err(W::NotPorted(_))));
+        // The public entry still renders it, through legacy.
+        assert!(crate::render::insert(&ast, dialect).is_ok());
+    }
 }
