@@ -948,6 +948,32 @@ pub enum Instants {
     Equal,
     /// Rails' `assert_operator a, :<, b`.
     Before,
+    /// Rails' `refute_equal a, b`.
+    NotEqual,
+    /// Rails' `assert_changes -> { attribute }` (no `from:` / `to:`): the instant read before
+    /// the block differs from the one read after it.
+    Changed,
+}
+
+impl Instants {
+    /// The Rails assertion this relation stands for.
+    const fn rails_kind(self) -> &'static str {
+        match self {
+            Self::Equal => "assert_equal",
+            Self::Before => "assert_operator",
+            Self::NotEqual => "refute_equal",
+            Self::Changed => "assert_changes",
+        }
+    }
+
+    /// Whether `a` and `b` relate as Rails' assertion demands.
+    fn holds(self, a: chrono::NaiveDateTime, b: chrono::NaiveDateTime) -> bool {
+        match self {
+            Self::Equal => a == b,
+            Self::Before => a < b,
+            Self::NotEqual | Self::Changed => a != b,
+        }
+    }
 }
 
 /// Rails' `assert_equal` / `assert_operator .., :<, ..` on instants the clock produced (D165,
@@ -965,20 +991,14 @@ pub fn check_instants(key: &str, how: Instants, a: chrono::NaiveDateTime, b: chr
         .as_mut()
         .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
     let rec = lookup(st, key, false);
-    let want = match how {
-        Instants::Equal => "assert_equal",
-        Instants::Before => "assert_operator",
-    };
+    let want = how.rails_kind();
     assert!(
         rec["kind"].as_str() == Some(want),
         "oracle: `{}`: {key} is a {} in Rails, not an {want}",
         st.id,
         rec["kind"]
     );
-    let held = match how {
-        Instants::Equal => a == b,
-        Instants::Before => a < b,
-    };
+    let held = how.holds(a, b);
     let held = if perturb_on() { !held } else { held };
     if held {
         st.tally.checks += 1;
@@ -1313,6 +1333,18 @@ fn mode(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn instants_relate() {
+        let at = |s: &str| chrono::NaiveDateTime::parse_from_str(s, "%Y-%m-%d %H:%M:%S").unwrap();
+        let (a, b) = (at("2026-01-01 00:00:00"), at("2026-01-01 00:00:01"));
+        assert!(Instants::Equal.holds(a, a) && !Instants::Equal.holds(a, b));
+        assert!(Instants::Before.holds(a, b) && !Instants::Before.holds(b, a));
+        assert!(Instants::NotEqual.holds(a, b) && !Instants::NotEqual.holds(a, a));
+        assert!(Instants::Changed.holds(b, a) && !Instants::Changed.holds(b, b));
+        assert_eq!(Instants::NotEqual.rails_kind(), "refute_equal");
+        assert_eq!(Instants::Changed.rails_kind(), "assert_changes");
+    }
 
     #[test]
     fn labels() {

@@ -72,3 +72,40 @@ pub struct Reply {
     pub updated_at: Option<NaiveDateTime>,
 }
 crate::ser_model!(Reply);
+
+/// `Topic` with `updated_at` managed: a write moves it to the clock unless the changeset
+/// names it (`record_timestamps`, `update_columns(.., touch: true)`).
+#[model(table = "topics")]
+pub struct StampedTopic {
+    pub id: Id<StampedTopic>,
+    pub title: Option<String>,
+    pub written_on: Option<NaiveDateTime>,
+    #[timestamp(updated)]
+    pub updated_at: Option<NaiveDateTime>,
+}
+crate::ser_model!(StampedTopic);
+
+/// `Developer`: `updated_at` is `legacy_updated_at` (`alias_attribute`), managed.
+#[model(table = "developers")]
+pub struct StampedDeveloper {
+    pub id: Id<StampedDeveloper>,
+    pub name: Option<String>,
+    #[column(default)]
+    pub salary: Option<i32>,
+    #[timestamp(updated)]
+    pub legacy_updated_at: Option<NaiveDateTime>,
+}
+crate::ser_model!(StampedDeveloper);
+
+/// `Parrot` with its update stamp managed (the row is created through the unmanaged
+/// `models::Parrot`, which takes both instants).
+#[model(table = "parrots")]
+pub struct StampedParrot {
+    pub id: Id<StampedParrot>,
+    pub name: Option<String>,
+    #[timestamp(none)]
+    pub created_at: Option<NaiveDateTime>,
+    #[timestamp(updated)]
+    pub updated_at: Option<NaiveDateTime>,
+}
+crate::ser_model!(StampedParrot);

@@ -135,7 +135,8 @@ ruby = "test_returns_object_even_if_validations_failed"
 class = "PersistenceTest"
 kind = "def"
 status = "na(R17)"
-decision = "D177"
+decision = "D60"
+tags = ["spec:6.3"]
 
 [[test]]
 id = "persistence__test_update_many_2"
@@ -609,7 +610,8 @@ ruby = "test_build_through_factory_with_block"
 class = "PersistenceTest"
 kind = "def"
 status = "na(R17)"
-decision = "D177"
+decision = "D60"
+tags = ["spec:6.1"]
 
 [[test]]
 id = "persistence__test_build_many_through_factory_with_block"
@@ -619,7 +621,8 @@ ruby = "test_build_many_through_factory_with_block"
 class = "PersistenceTest"
 kind = "def"
 status = "na(R17)"
-decision = "D177"
+decision = "D60"
+tags = ["spec:6.1"]
 
 [[test]]
 id = "persistence__test_save_valid_record"
@@ -1232,7 +1235,9 @@ area = "persistence"
 ruby = "test_update_columns_touch_option_not_overwrite_explicit_attribute_with_string_key"
 class = "PersistenceTest"
 kind = "def"
-status = "port"
+status = "na(R03)"
+decision = "D60"
+tags = ["spec:11:string-column"]
 
 [[test]]
 id = "persistence__test_update_columns_touch_option_with_specific_time"
@@ -1317,7 +1322,8 @@ ruby = "test_update_columns_changing_id"
 class = "PersistenceTest"
 kind = "def"
 status = "na(R17)"
-decision = "D177"
+decision = "D60"
+tags = ["spec:6.3"]
 
 [[test]]
 id = "persistence__test_update_columns_returns_boolean"
@@ -1620,9 +1626,9 @@ area = "persistence"
 ruby = "test_query_constraints_list_is_nil_if_primary_key_is_nil"
 class = "QueryConstraintsTest"
 kind = "def"
-status = "port"
-decision = "D163"
-tags = ["was:na(R10)", "d2:was:deferred(query-constraints)"]
+status = "na(R17)"
+decision = "D60"
+tags = ["spec:2.2"]
 
 [[test]]
 id = "persistence__test_query_constraints_list_is_nil_for_non_cpk_model"

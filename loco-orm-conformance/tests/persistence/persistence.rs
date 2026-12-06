@@ -997,55 +997,6 @@ async fn persistence__test_update_attribute_for_aborted_callback() {
 // Rows loco-orm cannot express (see `GAPS-PP.md`): the port stops on both dialects.
 
 #[tokio::test]
-async fn persistence__test_update_attribute_for_updated_at_on() {
-    if gap("timestamp-volatile") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn persistence__test_update_attribute_for_updated_at_on_2() {
-    if gap("timestamp-volatile") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn persistence__test_update_column_touch_option() {
-    if gap("timestamp-volatile") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn persistence__test_update_column_should_not_modify_updated_at() {
-    if gap("timestamp-volatile") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn persistence__test_update_columns_touch_option_updates_timestamps() {
-    if gap("timestamp-volatile") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn persistence__test_update_columns_touch_option_explicit_column_names() {
-    if gap("timestamp-volatile") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn persistence__test_save_touch_false() {
-    if gap("timestamp-volatile") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn persistence__test_destroy_with_single_composite_primary_key() {
     if gap("persistence-composite-key") {
         return;
@@ -1104,17 +1055,6 @@ async fn persistence__test_update_columns_with_model_having_primary_key_other_th
         Err(e) => Err(e),
     };
     check("L1361", &minivan.map(|m| m.name));
-}
-
-#[tokio::test]
-async fn persistence__test_update_columns_should_not_modify_updated_at() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    // The `updated_at` comparisons are the clock (`prev_month`); the salary is not.
-    let developer = Developer::find(Id::new(1), &tx).await.unwrap();
-    let updated = developer.change().salary(80000).update(&tx).await.unwrap();
-    check("L1386", &updated.salary);
-    check("L1390", &updated.reload(&tx).await.map(|d| d.salary));
 }
 
 #[tokio::test]
@@ -1534,6 +1474,5 @@ constraints_gap!("persistence-composite-key":
     persistence__test_child_keeps_parents_query_constraints_derived_from_composite_pk
 );
 constraints_gap!("keyless-model":
-    persistence__test_query_constraints_list_is_nil_if_primary_key_is_nil,
     persistence__test_model_with_no_auto_populated_fields_still_returns_primary_key_after_insert
 );
