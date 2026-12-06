@@ -16,6 +16,7 @@ mod associations_y1;
 mod associations_h3;
 mod associations_h3_gaps;
 mod associations__has_many_h3;
+mod associations__has_many_h4;
 /// `associations/bidirectional_destroy_dependencies_test.rb`: 3 manifest rows, 2 `port`.
 mod associations__bidirectional_destroy_dependencies {}
 /// `associations/callbacks_test.rb`: 18 manifest rows, 0 `port`.

@@ -731,62 +731,6 @@ async fn associations__has_many_associations__test_delete_all_association_with_p
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_destroying() {
-    // Rails L1804: assoc-fixture-models
-    if gap("assoc-fixture-models") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_destroying_by_integer_id() {
-    // Rails L1817: assoc-fixture-models
-    if gap("assoc-fixture-models") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_destroying_a_collection() {
-    // Rails L1843: assoc-fixture-models
-    if gap("assoc-fixture-models") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_destroy_all() {
-    // Rails L1859: assoc-fixture-models
-    if gap("assoc-fixture-models") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_destroy_all_on_association_clears_scope() {
-    // Rails L1873: assoc-fixture-models
-    if gap("assoc-fixture-models") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_destroy_all_on_desynced_counter_cache_association() {
-    // Rails L1881: assoc-fixture-models
-    if gap("assoc-fixture-models") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_destroy_on_association_clears_scope() {
-    // Rails L1889: assoc-fixture-models
-    if gap("assoc-fixture-models") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn associations__has_many_associations__test_dependence() {
     // Rails L1905: sti
     if gap("sti") {

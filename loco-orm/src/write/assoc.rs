@@ -387,6 +387,36 @@ where
         self.take(db, &[child.key()], R::DEPENDENT).await
     }
 
+    /// Destroy `child` (Rails `collection.destroy(child)`): its row is deleted through its own
+    /// delete whatever `dependent` says. A child that is not this owner's is left alone.
+    /// Answers how many rows were destroyed.
+    pub async fn destroy<E>(&self, child: &R::Target, db: &E) -> Result<u64>
+    where
+        E: Executor + Suits<<R::Target as Model>::Write>,
+    {
+        self.take(db, &[child.key()], Some(Dependent::Delete)).await
+    }
+
+    /// Destroy each of `children` (`collection.destroy([a, b])`), in one transaction.
+    pub async fn destroy_many<E>(&self, children: &[R::Target], db: &E) -> Result<u64>
+    where
+        E: Executor + Suits<<R::Target as Model>::Write>,
+    {
+        let keys: Vec<_> = children.iter().map(Keyed::key).collect();
+        self.take(db, &keys, Some(Dependent::Delete)).await
+    }
+
+    /// Destroy every child (`collection.destroy_all`) and answer the rows that were destroyed.
+    pub async fn destroy_all<E>(&self, db: &E) -> Result<Vec<R::Target>>
+    where
+        E: Executor + Suits<<R::Target as Model>::Write>,
+    {
+        let key = self.key();
+        let rows = related_query::<R>(&key).all(db).await?;
+        self.destroy_many(&rows, db).await?;
+        Ok(rows)
+    }
+
     async fn take<E: Executor>(
         &self,
         db: &E,
