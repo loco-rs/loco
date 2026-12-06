@@ -3149,3 +3149,51 @@ dialect = "postgres"
 reason = "star-vs-columns"
 rails = 'SELECT "posts" . * FROM "posts" / * FOO * / / * BAR * / / * BAZ * / / * QUX * / ORDER BY "posts" . "id" ASC LIMIT ?'
 loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "posts" . "body" , "posts" . "type" , "posts" . "legacy_comments_count" , "posts" . "taggings_with_delete_all_count" , "posts" . "taggings_with_destroy_count" , "posts" . "tags_count" , "posts" . "indestructible_tags_count" , "posts" . "tags_with_destroy_count" , "posts" . "tags_with_nullify_count" , "posts" . "deleted_at" FROM "posts" / * FOO * / / * BAR * / / * BAZ * / / * QUX * / ORDER BY "posts" . "id" ASC LIMIT ?'
+
+[[equivalent]]
+test = "scoping__default_scoping__test_order_to_unscope_reordering"
+key = "L365"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "developers" . * FROM "developers"'
+loco = 'SELECT "developers" . "id" , "developers" . "name" , "developers" . "first_name" , "developers" . "salary" , "developers" . "firm_id" , "developers" . "mentor_id" , "developers" . "legacy_created_at" , "developers" . "legacy_updated_at" , "developers" . "legacy_created_on" , "developers" . "legacy_updated_on" FROM "developers"'
+
+[[equivalent]]
+test = "scoping__default_scoping__test_with_abstract_class_scope_should_be_executed_in_correct_context"
+key = "L708"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "lions" . * FROM "lions" WHERE "lions" . "is_vegetarian" = FALSE'
+loco = 'SELECT "lions" . "id" , "lions" . "gender" , "lions" . "is_vegetarian" FROM "lions" WHERE "lions" . "is_vegetarian" = ?'
+
+[[equivalent]]
+test = "scoping__default_scoping__test_with_abstract_class_scope_should_be_executed_in_correct_context"
+key = "L709"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "lions" . * FROM "lions" WHERE "lions" . "is_vegetarian" = FALSE AND "lions" . "gender" = 0'
+loco = 'SELECT "lions" . "id" , "lions" . "gender" , "lions" . "is_vegetarian" FROM "lions" WHERE "lions" . "is_vegetarian" = ? AND "lions" . "gender" = ?'
+
+[[equivalent]]
+test = "scoping__default_scoping__test_order_to_unscope_reordering"
+key = "L365"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "developers" . * FROM "developers"'
+loco = 'SELECT "developers" . "id" , "developers" . "name" , "developers" . "first_name" , "developers" . "salary" , "developers" . "firm_id" , "developers" . "mentor_id" , "developers" . "legacy_created_at" , "developers" . "legacy_updated_at" , "developers" . "legacy_created_on" , "developers" . "legacy_updated_on" FROM "developers"'
+
+[[equivalent]]
+test = "scoping__default_scoping__test_with_abstract_class_scope_should_be_executed_in_correct_context"
+key = "L708"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "lions" . * FROM "lions" WHERE "lions" . "is_vegetarian" = FALSE'
+loco = 'SELECT "lions" . "id" , "lions" . "gender" , "lions" . "is_vegetarian" FROM "lions" WHERE "lions" . "is_vegetarian" = ?'
+
+[[equivalent]]
+test = "scoping__default_scoping__test_with_abstract_class_scope_should_be_executed_in_correct_context"
+key = "L709"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "lions" . * FROM "lions" WHERE "lions" . "is_vegetarian" = FALSE AND "lions" . "gender" = 0'
+loco = 'SELECT "lions" . "id" , "lions" . "gender" , "lions" . "is_vegetarian" FROM "lions" WHERE "lions" . "is_vegetarian" = ? AND "lions" . "gender" = ?'

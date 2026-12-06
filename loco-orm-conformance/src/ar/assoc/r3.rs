@@ -85,3 +85,26 @@ pub struct RPost {
     pub body: String,
 }
 crate::ser_model!(RPost);
+
+/// `Lion < AbstractAnimal`: `default_scope { where(is_vegetarian: false) }` of the abstract
+/// base, here the one shared scope function (`lion.rb`).
+#[model(table = "lions", default_scope = lion_scope)]
+pub struct RLion {
+    pub id: Id<RLion>,
+    pub gender: Option<i32>,
+    #[column(default)]
+    pub is_vegetarian: Option<bool>,
+}
+crate::ser_model!(RLion);
+
+fn lion_scope(q: Query<RLion>) -> Query<RLion> {
+    q.filter(RLion::is_vegetarian.eq(false))
+}
+
+impl RLion {
+    /// `scope :female, -> { where(gender: 0) }` (`enum :gender, { female: 0, male: 1 }`).
+    #[must_use]
+    pub fn female() -> Query<Self> {
+        Self::query().filter(Self::gender.eq(0))
+    }
+}

@@ -214,6 +214,9 @@ pub trait Unscope {
 
 impl Unscope for Clause {
     fn apply(self, ast: &mut SelectAst) {
+        if !ast.unscoped.contains(&self) {
+            ast.unscoped.push(self);
+        }
         match self {
             Self::Where => ast.filter = None,
             Self::Order => ast.order.clear(),

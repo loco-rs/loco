@@ -516,6 +516,9 @@ pub struct SelectAst {
     pub annotations: Vec<&'static str>,
     /// An existence probe (Rails `exists?`): an empty select list is `1 AS one` (D169).
     pub probe: bool,
+    /// The clauses `unscope` took off (Rails `unscope_values`): a merge applies them to the
+    /// query it merges into (D173).
+    pub unscoped: Vec<crate::query::Clause>,
 }
 
 /// Add an `annotate` note to `notes` unless it is there already.
@@ -546,6 +549,7 @@ impl SelectAst {
             ctes: Vec::new(),
             tableless: false,
             probe: false,
+            unscoped: Vec::new(),
             pending: None,
             reordering: false,
             invalid: None,

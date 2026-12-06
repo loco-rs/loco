@@ -98,6 +98,10 @@ fn push_new<T: PartialEq>(into: &mut Vec<T>, from: Vec<T>) {
 
 /// Merge `other` into `ast` (Rails `Relation::Merger#merge`).
 fn merge_ast(ast: &mut SelectAst, other: SelectAst) {
+    // Rails `unscope_values`: what the merged relation took off is taken off here first.
+    for clause in &other.unscoped {
+        crate::query::Unscope::apply(*clause, ast);
+    }
     ast.filter = merge_terms(ast.filter.take(), other.filter);
     ast.having = merge_terms(ast.having.take(), other.having);
     push_new(&mut ast.joins, other.joins);
