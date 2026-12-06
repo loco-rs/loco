@@ -20,10 +20,10 @@ use std::marker::PhantomData;
 use crate::ast::{BinOp, ConflictAction, ConflictAst, InsertAst, Node};
 use crate::error::Result;
 use crate::exec::{Executor, MultiStatement, Suits};
-use crate::expr::{AssignExpr, Expr, IntoCond};
+use crate::expr::{AssignExpr, Expr, IntoCond, Operand, Plain};
 use crate::model::{Column, Model, Writable};
 use crate::scope::Within;
-use crate::types::{Bind, Timestamp};
+use crate::types::{Bind, NotNull, Nullable, Timestamp};
 use crate::write::{bind_limit, column_names, plan_statements, stamp_bind, NewRow};
 
 type Tag<T> = PhantomData<fn() -> T>;
@@ -208,13 +208,38 @@ impl<M: Writable, S: CanUpdate, R> UpsertOn<M, S, R> {
     pub fn set<C, V, W, I>(mut self, column: C, value: V) -> UpsertOn<M, Updating, R>
     where
         C: Column<Model = M>,
-        V: AssignExpr<C, W>,
+        V: SetValue<C, C::Null, W>,
         V::Out: Within<M, I>,
     {
         let _ = column;
         self.sets.retain(|(name, _)| *name != C::NAME);
-        self.sets.push((C::NAME, value.assign_node()));
+        self.sets.push((C::NAME, value.set_node()));
         self.into_state()
+    }
+}
+
+/// What `set` accepts for a column, by its nullability (as the changeset setters do):
+/// a NOT NULL column takes a value or an expression that cannot be NULL, a nullable one
+/// also `Some(value)` and `None`.
+#[doc(hidden)]
+pub trait SetValue<C: Column, N, W> {
+    /// The tables the value reads.
+    type Out;
+    #[doc(hidden)]
+    fn set_node(self) -> Node;
+}
+
+impl<C: Column<Null = NotNull>, V: Operand<C, C::Type, Null = NotNull>> SetValue<C, NotNull, Plain> for V {
+    type Out = V::Out;
+    fn set_node(self) -> Node {
+        self.operand_node().0
+    }
+}
+
+impl<C: Column<Null = Nullable>, V: AssignExpr<C, W>, W> SetValue<C, Nullable, W> for V {
+    type Out = V::Out;
+    fn set_node(self) -> Node {
+        self.assign_node()
     }
 }
 
@@ -348,13 +373,9 @@ impl<M: Writable, S: Ready, R> UpsertOn<M, S, R> {
     ) -> crate::error::Result<Vec<InsertAst>> {
         let mut rows = Self::deduplicated(self.rows.clone(), &self.target);
         crate::write::check_rows::<M>(&mut rows)?;
-        Ok(plan_statements::<M>(
-            rows,
-            now,
-            limit,
-            returning,
-            &|columns, explicit| Some(self.conflict(columns, explicit, now)),
-        ))
+        Ok(plan_statements::<M>(rows, now, limit, returning, &|columns, explicit| {
+            Some(self.conflict(columns, explicit, now))
+        }))
     }
 }
 

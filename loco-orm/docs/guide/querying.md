@@ -1443,7 +1443,7 @@ let one = Item::new()
     .flags(0)
     .insert(db)
     .await?;
-// Many rows: one statement, inside a transaction.
+// Many rows: one statement (on the pool; a long list is chunked inside its own transaction).
 let many = db
     .transaction(async |tx| {
         let rows = ["Spoon", "Fork", "Knife"].map(|name| {
@@ -2808,49 +2808,53 @@ for does not compile. The tested versions are `guide_in_batches` and `guide_load
 `insert_many`, `returning`, `returning_keys` and a bulk `upsert_many` take the pool. One
 statement is atomic by itself; a list that needs several (more rows than the bind limit
 allows, or rows that set different optional columns) opens a transaction of its own on a
-pool and joins yours inside one, so it is all or nothing either way. `Replica` does not
-compile.
+pool and joins yours inside one, so it is all or nothing either way. A `Connection` does not
+compile. The examples use this model; `guide_67` in `loco-orm/tests/b7w_features.rs` is the
+tested version, verbatim.
 
-```rust
-# use loco_orm::{prelude::*, guide::bookstore::*};
-# async fn run(db: &Db, author: Id<Author>, supplier: Id<Supplier>) -> Result<()> {
-let book = |isbn: &str| Book::new().author_id(author).supplier_id(supplier)
-    .title("Dune").year_published(1965).isbn(isbn).price(Decimal::new(999, 2));
+```rust,ignore
+#[model(table = "b7w_parts")]
+pub struct Part {
+    pub id: Id<Part, i32>,
+    pub code: String,        // unique
+    pub note: Option<String>,
+    pub hits: i32,
+    #[timestamp(created)] pub created_at: Option<NaiveDateTime>,
+    #[timestamp(updated)] pub updated_at: Option<NaiveDateTime>,
+}
+```
 
+```rust,ignore
 // No `db.transaction(..)` needed: any chunking is wrapped for you.
-Book::insert_many([book("9780441013593"), book("9780441172719")]).run(db).await?;
-# Ok(()) }
+Part::insert_many([Part::new().code("g1").hits(0), Part::new().code("g2").hits(0)])
+    .run(db)
+    .await?;
 ```
 
 A whole record is a row to insert: every column as the record holds it, key and timestamps
 included, with no `generate` fill, no STI default and no validation. That is what fixtures,
 seeds and copies need:
 
-```rust
-# use loco_orm::{prelude::*, guide::bookstore::*};
-# async fn run(db: &Db, snapshot: Vec<Book>) -> Result<()> {
-Book::insert_many(snapshot).run(db).await?;
-# Ok(()) }
+```rust,ignore
+let snapshot: Vec<Part> = Part::filter(Part::code.like("g_")).all(db).await?;
+Part::filter(Part::code.like("g_")).delete_all(db).await?;
+Part::insert_many(snapshot).run(db).await?;   // the same ids and timestamps
 ```
 
 An upsert's `update_all_columns()` writes every column the row sets (except the target, the
-key and `created_at`). `set(column, value)` is one method for every column: a value, an
-expression over the stored and proposed row, or `None` for NULL.
+key and `created_at`). `set(column, value)` is one method for every column: a value, or an
+expression over the stored and proposed row; a nullable column also takes `Some(v)` and
+`None` (NULL). `None` on a NOT NULL column does not compile.
 
-```rust
-# use loco_orm::{prelude::*, guide::bookstore::*};
-# async fn run(db: &Db, author: Id<Author>, supplier: Id<Supplier>) -> Result<()> {
+```rust,ignore
 use loco_orm::excluded;
-Book::upsert(Book::new().author_id(author).supplier_id(supplier).title("Dune")
-        .year_published(1965).isbn("9780441013593").price(Decimal::new(999, 2)))
-    .on_conflict(Book::isbn)
-    .set(Book::views, Book::views + excluded(Book::views))
+Part::upsert(Part::new().code("g1").hits(5))
+    .on_conflict(Part::code)
+    .set(Part::hits, Part::hits + excluded(Part::hits))
+    .set(Part::note, None::<String>)
     .run(db)
     .await?;
-# Ok(()) }
 ```
-
-The tested versions are in `loco-orm/tests/b7w_features.rs`.
 
 ## Connection and driver settings
 

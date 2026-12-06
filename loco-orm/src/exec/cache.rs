@@ -420,6 +420,12 @@ impl<E: Executor> Executor for Cached<'_, E> {
     fn __in_transaction(&self) -> bool {
         self.inner.__in_transaction()
     }
+
+    fn __bulk_pool(&self) -> Option<&Db> {
+        let pool = self.inner.__bulk_pool()?;
+        self.dirty();
+        Some(pool)
+    }
 }
 
 impl<E: Primary> Primary for Cached<'_, E> {}

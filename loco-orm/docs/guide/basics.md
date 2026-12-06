@@ -336,7 +336,7 @@ Rails has `new` + `save` and `create`. Loco has no unsaved-record state: there i
 create shape (not yet a `Book`) and a `Book` (a stored row).
 
 When the stored record is not needed, `.insert(db)` in place of `.create(db)` skips
-reading it back, and `Book::insert_many(rows).run(tx)` inserts many rows in one
+reading it back, and `Book::insert_many(rows).run(db)` inserts many rows in one
 statement; both are in [querying §28](querying.md).
 
 ### 5.2 Read
@@ -559,14 +559,13 @@ Book::upsert(new_book())
 // Keep the stored row.
 Book::upsert(new_book()).on_conflict(Book::isbn).ignore().run(db).await?;
 
-// Many rows need a transaction; equal isbns collapse into the last row.
-db.transaction(async |tx| {
-    Book::upsert_many([new_book(), new_book()])
-        .on_conflict(Book::isbn)
-        .update(Book::title)
-        .run(tx)
-        .await
-}).await?;
+// Many rows on the pool (a list that needs several statements opens its own
+// transaction); equal isbns collapse into the last row.
+Book::upsert_many([new_book(), new_book()])
+    .on_conflict(Book::isbn)
+    .update(Book::title)
+    .run(db)
+    .await?;
 # let _ = book;
 # Ok(()) }
 ```

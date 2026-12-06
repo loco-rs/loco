@@ -310,6 +310,12 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     fn __pool(&self) -> Option<&Db> {
         None
     }
+    /// The pool a bulk write opens its own transaction on when it needs several statements
+    /// (D157). A query cache over a pool answers it too, and empties itself first.
+    #[doc(hidden)]
+    fn __bulk_pool(&self) -> Option<&Db> {
+        self.__pool()
+    }
 
     /// Run `f` with a query cache over this executor (SPEC §7.9): repeated reads inside the
     /// block are answered from memory, and a write through it empties the cache. The
@@ -474,8 +480,8 @@ impl WriteKind for MultiStatement {
 /// `E: Suits<W>`: executor `E` may run a write of kind `W`.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` cannot run this write",
-    label = "writes need the primary: `Db`, `Connection`, `Transaction` or `Savepoint`",
-    note = "a write that sends several statements also needs a transaction or savepoint"
+    label = "writes need the primary: a `Db`, `Transaction` or `Savepoint` (a `Connection` takes only one-statement writes)",
+    note = "a write that sends several statements needs a pool, a transaction or a savepoint, not a `Connection`"
 )]
 #[doc(hidden)]
 pub trait Suits<W> {}
@@ -483,6 +489,8 @@ impl<E: Executor + Primary> Suits<SingleStatement> for E {}
 impl<E: InTransaction + Primary> Suits<MultiStatement> for E {}
 /// A pool runs a multi-statement write in a transaction of its own (D87).
 impl Suits<MultiStatement> for Db {}
+/// So does a query cache over a pool.
+impl Suits<MultiStatement> for Cached<'_, Db> {}
 
 fn lock<T>(mutex: &StdMutex<T>) -> MutexGuard<'_, T> {
     match mutex.lock() {

@@ -33,13 +33,13 @@ pub struct Part {
 
 const SQLITE_DDL: [&str; 1] = [
     "CREATE TABLE b7w_parts (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL UNIQUE, \
-     note TEXT, hits INTEGER NOT NULL DEFAULT 0, created_at TEXT, updated_at TEXT)",
+     note TEXT, hits INTEGER NOT NULL DEFAULT 0 CHECK (hits >= 0), created_at TEXT, updated_at TEXT)",
 ];
 
 const POSTGRES_DDL: [&str; 2] = [
     "DROP TABLE IF EXISTS b7w_parts",
     "CREATE TABLE b7w_parts (id serial PRIMARY KEY, code text NOT NULL UNIQUE, \
-     note text, hits integer NOT NULL DEFAULT 0, created_at timestamp, updated_at timestamp)",
+     note text, hits integer NOT NULL DEFAULT 0 CHECK (hits >= 0), created_at timestamp, updated_at timestamp)",
 ];
 
 const SQLITE_UPSERT: &str = r#"INSERT INTO "b7w_parts" ("code", "note", "hits", "created_at", "updated_at") VALUES (?, ?, ?, ?, ?) ON CONFLICT ("code") DO UPDATE SET "note" = "excluded"."note", "hits" = "excluded"."hits", "updated_at" = (CASE WHEN ("b7w_parts"."note" IS "excluded"."note" AND "b7w_parts"."hits" IS "excluded"."hits") THEN "b7w_parts"."updated_at" ELSE ? END)"#;
@@ -147,6 +147,29 @@ async fn insert_many_runs_on_the_pool(db: &Db, log: &Log) -> Result<()> {
     Ok(())
 }
 
+/// docs/guide/querying.md §67, verbatim.
+async fn guide_67(db: &Db) -> Result<()> {
+    Part::insert_many([Part::new().code("g1").hits(0), Part::new().code("g2").hits(0)])
+        .run(db)
+        .await?;
+    let snapshot: Vec<Part> = Part::filter(Part::code.like("g_")).all(db).await?;
+    Part::filter(Part::code.like("g_")).delete_all(db).await?;
+    Part::insert_many(snapshot.clone()).run(db).await?;
+    assert_eq!(Part::filter(Part::code.like("g_")).all(db).await?.len(), 2);
+    assert_eq!(Part::filter(Part::code.eq("g1")).one(db).await?.id, snapshot[0].id);
+    {
+        use loco_orm::excluded;
+        Part::upsert(Part::new().code("g1").hits(5))
+            .on_conflict(Part::code)
+            .set(Part::hits, Part::hits + excluded(Part::hits))
+            .set(Part::note, None::<String>)
+            .run(db)
+            .await?;
+    }
+    assert_eq!(Part::filter(Part::code.eq("g1")).one(db).await?.hits, 5);
+    Ok(())
+}
+
 /// A record is a row: key, timestamps and nullable values as they are held.
 async fn insert_many_of_records_keeps_keys_and_timestamps(db: &Db) -> Result<()> {
     let stamp = NaiveDate::from_ymd_opt(2016, 1, 2)
@@ -155,7 +178,7 @@ async fn insert_many_of_records_keeps_keys_and_timestamps(db: &Db) -> Result<()>
         .unwrap();
     let records = vec![
         Part {
-            id: Id::new(900),
+            id: Id::new(900_000),
             code: "rec-a".into(),
             note: None,
             hits: 7,
@@ -163,7 +186,7 @@ async fn insert_many_of_records_keeps_keys_and_timestamps(db: &Db) -> Result<()>
             updated_at: Some(stamp),
         },
         Part {
-            id: Id::new(901),
+            id: Id::new(900_001),
             code: "rec-b".into(),
             note: Some("kept".into()),
             hits: 8,
@@ -173,12 +196,60 @@ async fn insert_many_of_records_keeps_keys_and_timestamps(db: &Db) -> Result<()>
     ];
     let n = Part::insert_many(records.clone()).run(db).await?;
     assert_eq!(n, 2);
-    let stored = Part::filter(Part::id.ge(Id::<Part, i32>::new(900)))
+    let stored = Part::filter(Part::id.ge(Id::<Part, i32>::new(900_000)))
         .order_by(Part::id)
         .all(db)
         .await?;
     assert_eq!(stored, records);
     Ok(())
+}
+
+/// More rows than one statement may carry binds: the statements split at the dialect's real
+/// limit and run in one transaction; a duplicate in the last chunk undoes the others.
+async fn chunks_at_the_bind_limit(db: &Db, log: &Log) -> Result<()> {
+    let rows = |dup: bool| {
+        (0..25_000).map(move |i| {
+            let code = if dup && i == 24_999 { "bulk-0".to_owned() } else { format!("bulk-{i}") };
+            Part::new().code(code).hits(i)
+        })
+    };
+    let before = Part::query().count(db).await?;
+    assert!(Part::insert_many(rows(true)).run(db).await.is_err());
+    assert_eq!(Part::query().count(db).await?, before);
+    take(log);
+    assert_eq!(Part::insert_many(rows(false)).run(db).await?, 25_000);
+    let seen = take(log);
+    assert!(writes(&seen) >= 2, "{} inserts", writes(&seen));
+    assert_eq!(controls(&seen).len(), 2);
+    assert_eq!(Part::query().count(db).await?, before + 25_000);
+    Part::filter(Part::code.like("bulk-%")).delete_all(db).await?;
+    Ok(())
+}
+
+/// A failing later chunk undoes the earlier ones in `returning` and in a bulk upsert.
+async fn failed_chunks_roll_back(db: &Db) -> Result<()> {
+    let bad = || [row("f1"), row("f2").note("n"), Part::new().code("f3").hits(-1)];
+    assert!(Part::insert_many(bad()).returning(db).await.is_err());
+    assert!(Part::insert_many(bad()).returning_keys(db).await.is_err());
+    let upsert = Part::upsert_many(bad()).on_conflict(Part::code).update_all_columns();
+    assert!(upsert.run(db).await.is_err());
+    let upsert = Part::upsert_many(bad()).on_conflict(Part::code).update_all_columns();
+    assert!(upsert.returning(db).await.is_err());
+    assert_eq!(Part::filter(Part::code.like("f_")).count(db).await?, 0);
+    Ok(())
+}
+
+/// A query cache over the pool runs bulk writes too, and a write empties it.
+async fn cached_pool_runs_bulk_writes(db: &Db) -> Result<()> {
+    db.cached(async |cached| -> Result<()> {
+        let before = Part::query().count(cached).await?;
+        assert_eq!(Part::query().count(cached).await?, before); // answered from the cache
+        let rows = [row("ca"), row("cb").note("n"), row("cc")];
+        Part::insert_many(rows).run(cached).await?;
+        assert_eq!(Part::query().count(cached).await?, before + 3);
+        Ok(())
+    })
+    .await
 }
 
 /// Bulk upsert on the pool: one statement without `BEGIN`, chunked ones in a transaction.
@@ -272,6 +343,10 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     }
     let log = record(db);
     insert_many_runs_on_the_pool(db, &log).await?;
+    chunks_at_the_bind_limit(db, &log).await?;
+    failed_chunks_roll_back(db).await?;
+    cached_pool_runs_bulk_writes(db).await?;
+    guide_67(db).await?;
     insert_many_of_records_keeps_keys_and_timestamps(db).await?;
     upsert_runs_on_the_pool(db, &log).await?;
     upsert_set_takes_null(db).await?;
