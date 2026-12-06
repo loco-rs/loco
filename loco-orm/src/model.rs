@@ -48,6 +48,13 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// The columns Loco sets on create and on every update (`updated_at`, `updated_on`:
     /// every field marked `#[timestamp(updated)]`).
     const UPDATED_AT: &'static [&'static str];
+    /// `#[model(implicit_order = [..])]` (D162): the columns `first`, `last`, `nth` and
+    /// `paginate` order by when the query has no order, before the key's columns.
+    #[doc(hidden)]
+    const IMPLICIT_ORDER: &'static [&'static str] = &[];
+    /// The list ended in `none`: the key's columns are not appended.
+    #[doc(hidden)]
+    const IMPLICIT_ORDER_ONLY: bool = false;
     /// The `#[lock_version]` column, when the model has one: writes check and bump it.
     const LOCK_VERSION: Option<&'static str>;
 

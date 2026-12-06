@@ -23,6 +23,7 @@ pub use ast::{AssociationUse, MethodKind, UseContext};
 mod driver;
 mod render;
 
+pub mod composed;
 pub mod error;
 pub mod exec;
 pub mod expr;
@@ -43,6 +44,7 @@ pub mod write;
 pub use loco_orm_macros::{db_enum, migrations, model, sti_enum};
 
 pub use driver::{JournalMode, Synchronous};
+pub use composed::Composed;
 pub use error::{Error, Result};
 pub use exec::{
     CacheHit, CacheStats, Cached, Clock, ConnectOptions, Connection, Db, Dialect, Executor, FixedClock, InTransaction, Primary,
@@ -72,6 +74,7 @@ pub use write::{InsertMany, ManyRows, NewRow, OneRow};
 pub mod prelude {
     pub use crate::alias;
     pub use crate::migrate::reflect::Reflect;
+    pub use crate::composed::Composed;
     pub use crate::error::{Error, Result};
     pub use crate::exec::{
         CacheHit, CacheStats, Cached, Connection, Db, Dialect, Executor, InTransaction, Primary, Replica, Savepoint, Transact,

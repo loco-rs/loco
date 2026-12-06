@@ -293,6 +293,10 @@ struct ModelArgs {
     scopes: Vec<(syn::Path, bool)>,
     /// `#[model(params)]`: generate `<Model>Params`, the serde shape nested attributes take (D124).
     params: bool,
+    /// `#[model(implicit_order = [a, b])]` / `[a, none]` (D162): the columns `first` and `last`
+    /// order by before the key; a trailing `none` leaves the key out.
+    implicit: Vec<Ident>,
+    implicit_only: bool,
     /// `#[model(sti(column = field, kinds = [E::A, E::B]))]`: a single-table-inheritance
     /// subtype (D116).
     sti: Option<StiArgs>,
@@ -410,6 +414,8 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
         krate: None,
         scopes: Vec::new(),
         params: false,
+        implicit: Vec::new(),
+        implicit_only: false,
         sti: None,
     };
     if args.is_empty() {
@@ -444,6 +450,28 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
                 };
                 out.scopes
                     .push((path.path.clone(), name == "default_scope_all_queries"));
+            }
+            ("implicit_order", Meta::NameValue(pair)) => {
+                let Expr::Array(list) = &pair.value else {
+                    return Err(Error::new(
+                        pair.value.span(),
+                        "`implicit_order` takes a list of field names: `implicit_order = [title, author_name]`; end it with `none` to leave the key out",
+                    ));
+                };
+                for item in &list.elems {
+                    match item {
+                        Expr::Path(path) if path.path.is_ident("none") => out.implicit_only = true,
+                        Expr::Path(path) if path.path.get_ident().is_some() && !out.implicit_only => {
+                            out.implicit.push(path.path.get_ident().cloned().expect("ident"));
+                        }
+                        _ => {
+                            return Err(Error::new(
+                                item.span(),
+                                "`implicit_order` lists field names; `none` may only come last",
+                            ))
+                        }
+                    }
+                }
             }
             ("key", Meta::NameValue(pair)) if matches!(&pair.value, Expr::Path(path) if path.path.is_ident("none")) =>
             {
@@ -1665,6 +1693,8 @@ struct Generator<'a> {
     /// The path of the ORM crate.
     krate: Tokens,
     scopes: Vec<(syn::Path, bool)>,
+    implicit: Vec<Ident>,
+    implicit_only: bool,
     params: bool,
     sti: Option<(&'a Ident, &'a [Expr])>,
     sti_within: Vec<syn::Path>,
@@ -1699,6 +1729,8 @@ impl<'a> Generator<'a> {
             callbacks: args.callbacks,
             krate: crate_tokens(args.krate.as_ref()),
             scopes: args.scopes.clone(),
+            implicit: args.implicit.clone(),
+            implicit_only: args.implicit_only,
             params: args.params,
             sti,
             sti_within: args
@@ -2325,6 +2357,22 @@ impl<'a> Generator<'a> {
                 }
             }
         });
+        let implicit_names = self
+            .implicit
+            .iter()
+            .map(|id| {
+                self.fields
+                    .iter()
+                    .find(|f| f.ident == *id)
+                    .map(|f| f.column.to_string())
+                    .ok_or_else(|| Error::new(id.span(), "`implicit_order` names a field of the model"))
+            })
+            .collect::<std::result::Result<Vec<_>, _>>();
+        let implicit_names = match implicit_names {
+            Ok(names) => names,
+            Err(e) => return e.to_compile_error(),
+        };
+        let implicit_only = self.implicit_only;
         let scoped = (!self.scopes.is_empty()).then(|| {
             let all = self
                 .scopes
@@ -2456,6 +2504,8 @@ impl<'a> Generator<'a> {
                 const CREATED_AT: &'static [&'static str] = #created_at;
                 const UPDATED_AT: &'static [&'static str] = #updated_at;
                 const LOCK_VERSION: ::core::option::Option<&'static str> = #lock_version;
+                const IMPLICIT_ORDER: &'static [&'static str] = &[#(#implicit_names),*];
+                const IMPLICIT_ORDER_ONLY: bool = #implicit_only;
 
                 type Write = #write_kind;
                 #scoped
