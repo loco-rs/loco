@@ -2407,3 +2407,131 @@ dialect = "all"
 reason = "star-vs-columns"
 rails = 'SELECT "authors" . * FROM "authors" WHERE "authors" . "id" IN ( ? , ? , ? )'
 loco = 'SELECT "authors" . "id" , "authors" . "name" , "authors" . "author_address_id" , "authors" . "author_address_extra_id" , "authors" . "organization_id" , "authors" . "owned_essay_id" , "authors" . "published_author_id" FROM "authors" WHERE "authors" . "id" IN ( ? , ? , ? )'
+
+[[equivalent]]
+test = "finder__test_nth_to_last_with_order_uses_limit"
+key = "L1045"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"topics\" . * FROM \"topics\" ORDER BY \"topics\" . \"id\" DESC LIMIT ? OFFSET ?"
+loco = "SELECT \"topics\" . \"id\" , \"topics\" . \"title\" , \"topics\" . \"author_name\" , \"topics\" . \"author_email_address\" , \"topics\" . \"written_on\" , \"topics\" . \"bonus_time\" , \"topics\" . \"last_read\" , \"topics\" . \"content\" , \"topics\" . \"important\" , \"topics\" . \"binary_content\" , \"topics\" . \"approved\" , \"topics\" . \"replies_count\" , \"topics\" . \"unique_replies_count\" , \"topics\" . \"parent_id\" , \"topics\" . \"parent_title\" , \"topics\" . \"type\" , \"topics\" . \"group\" , \"topics\" . \"created_at\" , \"topics\" . \"updated_at\" FROM \"topics\" ORDER BY \"topics\" . \"id\" DESC LIMIT ? OFFSET ?"
+
+[[equivalent]]
+test = "finder__test_take_and_first_and_last_with_integer_should_return_an_array"
+key = "L1349"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"topics\" . * FROM \"topics\" LIMIT ?"
+loco = "SELECT \"topics\" . \"id\" , \"topics\" . \"title\" , \"topics\" . \"author_name\" , \"topics\" . \"author_email_address\" , \"topics\" . \"written_on\" , \"topics\" . \"bonus_time\" , \"topics\" . \"last_read\" , \"topics\" . \"content\" , \"topics\" . \"important\" , \"topics\" . \"binary_content\" , \"topics\" . \"approved\" , \"topics\" . \"replies_count\" , \"topics\" . \"unique_replies_count\" , \"topics\" . \"parent_id\" , \"topics\" . \"parent_title\" , \"topics\" . \"type\" , \"topics\" . \"group\" , \"topics\" . \"created_at\" , \"topics\" . \"updated_at\" FROM \"topics\" LIMIT ?"
+
+[[equivalent]]
+test = "finder__test_take_and_first_and_last_with_integer_should_use_sql_limit"
+key = "L1075"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"topics\" . * FROM \"topics\" LIMIT ?"
+loco = "SELECT \"topics\" . \"id\" , \"topics\" . \"title\" , \"topics\" . \"author_name\" , \"topics\" . \"author_email_address\" , \"topics\" . \"written_on\" , \"topics\" . \"bonus_time\" , \"topics\" . \"last_read\" , \"topics\" . \"content\" , \"topics\" . \"important\" , \"topics\" . \"binary_content\" , \"topics\" . \"approved\" , \"topics\" . \"replies_count\" , \"topics\" . \"unique_replies_count\" , \"topics\" . \"parent_id\" , \"topics\" . \"parent_title\" , \"topics\" . \"type\" , \"topics\" . \"group\" , \"topics\" . \"created_at\" , \"topics\" . \"updated_at\" FROM \"topics\" LIMIT ?"
+
+[[equivalent]]
+test = "finder__test_nth_to_last_with_order_uses_limit"
+key = "L1045"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"topics\" . * FROM \"topics\" ORDER BY \"topics\" . \"id\" DESC LIMIT ? OFFSET ?"
+loco = "SELECT \"topics\" . \"id\" , \"topics\" . \"title\" , \"topics\" . \"author_name\" , \"topics\" . \"author_email_address\" , \"topics\" . \"written_on\" , \"topics\" . \"bonus_time\" , \"topics\" . \"last_read\" , \"topics\" . \"content\" , \"topics\" . \"important\" , \"topics\" . \"binary_content\" , \"topics\" . \"approved\" , \"topics\" . \"replies_count\" , \"topics\" . \"unique_replies_count\" , \"topics\" . \"parent_id\" , \"topics\" . \"parent_title\" , \"topics\" . \"type\" , \"topics\" . \"group\" , \"topics\" . \"created_at\" , \"topics\" . \"updated_at\" FROM \"topics\" ORDER BY \"topics\" . \"id\" DESC LIMIT ? OFFSET ?"
+
+[[equivalent]]
+test = "finder__test_take_and_first_and_last_with_integer_should_return_an_array"
+key = "L1349"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"topics\" . * FROM \"topics\" LIMIT ?"
+loco = "SELECT \"topics\" . \"id\" , \"topics\" . \"title\" , \"topics\" . \"author_name\" , \"topics\" . \"author_email_address\" , \"topics\" . \"written_on\" , \"topics\" . \"bonus_time\" , \"topics\" . \"last_read\" , \"topics\" . \"content\" , \"topics\" . \"important\" , \"topics\" . \"binary_content\" , \"topics\" . \"approved\" , \"topics\" . \"replies_count\" , \"topics\" . \"unique_replies_count\" , \"topics\" . \"parent_id\" , \"topics\" . \"parent_title\" , \"topics\" . \"type\" , \"topics\" . \"group\" , \"topics\" . \"created_at\" , \"topics\" . \"updated_at\" FROM \"topics\" LIMIT ?"
+
+[[equivalent]]
+test = "finder__test_take_and_first_and_last_with_integer_should_use_sql_limit"
+key = "L1075"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"topics\" . * FROM \"topics\" LIMIT ?"
+loco = "SELECT \"topics\" . \"id\" , \"topics\" . \"title\" , \"topics\" . \"author_name\" , \"topics\" . \"author_email_address\" , \"topics\" . \"written_on\" , \"topics\" . \"bonus_time\" , \"topics\" . \"last_read\" , \"topics\" . \"content\" , \"topics\" . \"important\" , \"topics\" . \"binary_content\" , \"topics\" . \"approved\" , \"topics\" . \"replies_count\" , \"topics\" . \"unique_replies_count\" , \"topics\" . \"parent_id\" , \"topics\" . \"parent_title\" , \"topics\" . \"type\" , \"topics\" . \"group\" , \"topics\" . \"created_at\" , \"topics\" . \"updated_at\" FROM \"topics\" LIMIT ?"
+
+[[equivalent]]
+test = "finder__test_nth_to_last_with_order_uses_limit"
+key = "L1049"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"topics\" . * FROM \"topics\" ORDER BY \"topics\" . \"updated_at\" DESC LIMIT ? OFFSET ?"
+loco = "SELECT \"topics\" . \"id\" , \"topics\" . \"title\" , \"topics\" . \"author_name\" , \"topics\" . \"author_email_address\" , \"topics\" . \"written_on\" , \"topics\" . \"bonus_time\" , \"topics\" . \"last_read\" , \"topics\" . \"content\" , \"topics\" . \"important\" , \"topics\" . \"binary_content\" , \"topics\" . \"approved\" , \"topics\" . \"replies_count\" , \"topics\" . \"unique_replies_count\" , \"topics\" . \"parent_id\" , \"topics\" . \"parent_title\" , \"topics\" . \"type\" , \"topics\" . \"group\" , \"topics\" . \"created_at\" , \"topics\" . \"updated_at\" FROM \"topics\" ORDER BY \"topics\" . \"updated_at\" DESC LIMIT ? OFFSET ?"
+
+[[equivalent]]
+test = "finder__test_take_and_first_and_last_with_integer_should_return_an_array"
+key = "L1350"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"topics\" . * FROM \"topics\" ORDER BY \"topics\" . \"id\" ASC LIMIT ?"
+loco = "SELECT \"topics\" . \"id\" , \"topics\" . \"title\" , \"topics\" . \"author_name\" , \"topics\" . \"author_email_address\" , \"topics\" . \"written_on\" , \"topics\" . \"bonus_time\" , \"topics\" . \"last_read\" , \"topics\" . \"content\" , \"topics\" . \"important\" , \"topics\" . \"binary_content\" , \"topics\" . \"approved\" , \"topics\" . \"replies_count\" , \"topics\" . \"unique_replies_count\" , \"topics\" . \"parent_id\" , \"topics\" . \"parent_title\" , \"topics\" . \"type\" , \"topics\" . \"group\" , \"topics\" . \"created_at\" , \"topics\" . \"updated_at\" FROM \"topics\" ORDER BY \"topics\" . \"id\" ASC LIMIT ?"
+
+[[equivalent]]
+test = "finder__test_take_and_first_and_last_with_integer_should_use_sql_limit"
+key = "L1076"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"topics\" . * FROM \"topics\" ORDER BY \"topics\" . \"id\" ASC LIMIT ?"
+loco = "SELECT \"topics\" . \"id\" , \"topics\" . \"title\" , \"topics\" . \"author_name\" , \"topics\" . \"author_email_address\" , \"topics\" . \"written_on\" , \"topics\" . \"bonus_time\" , \"topics\" . \"last_read\" , \"topics\" . \"content\" , \"topics\" . \"important\" , \"topics\" . \"binary_content\" , \"topics\" . \"approved\" , \"topics\" . \"replies_count\" , \"topics\" . \"unique_replies_count\" , \"topics\" . \"parent_id\" , \"topics\" . \"parent_title\" , \"topics\" . \"type\" , \"topics\" . \"group\" , \"topics\" . \"created_at\" , \"topics\" . \"updated_at\" FROM \"topics\" ORDER BY \"topics\" . \"id\" ASC LIMIT ?"
+
+[[equivalent]]
+test = "finder__test_nth_to_last_with_order_uses_limit"
+key = "L1049"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"topics\" . * FROM \"topics\" ORDER BY \"topics\" . \"updated_at\" DESC LIMIT ? OFFSET ?"
+loco = "SELECT \"topics\" . \"id\" , \"topics\" . \"title\" , \"topics\" . \"author_name\" , \"topics\" . \"author_email_address\" , \"topics\" . \"written_on\" , \"topics\" . \"bonus_time\" , \"topics\" . \"last_read\" , \"topics\" . \"content\" , \"topics\" . \"important\" , \"topics\" . \"binary_content\" , \"topics\" . \"approved\" , \"topics\" . \"replies_count\" , \"topics\" . \"unique_replies_count\" , \"topics\" . \"parent_id\" , \"topics\" . \"parent_title\" , \"topics\" . \"type\" , \"topics\" . \"group\" , \"topics\" . \"created_at\" , \"topics\" . \"updated_at\" FROM \"topics\" ORDER BY \"topics\" . \"updated_at\" DESC LIMIT ? OFFSET ?"
+
+[[equivalent]]
+test = "finder__test_take_and_first_and_last_with_integer_should_return_an_array"
+key = "L1350"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"topics\" . * FROM \"topics\" ORDER BY \"topics\" . \"id\" ASC LIMIT ?"
+loco = "SELECT \"topics\" . \"id\" , \"topics\" . \"title\" , \"topics\" . \"author_name\" , \"topics\" . \"author_email_address\" , \"topics\" . \"written_on\" , \"topics\" . \"bonus_time\" , \"topics\" . \"last_read\" , \"topics\" . \"content\" , \"topics\" . \"important\" , \"topics\" . \"binary_content\" , \"topics\" . \"approved\" , \"topics\" . \"replies_count\" , \"topics\" . \"unique_replies_count\" , \"topics\" . \"parent_id\" , \"topics\" . \"parent_title\" , \"topics\" . \"type\" , \"topics\" . \"group\" , \"topics\" . \"created_at\" , \"topics\" . \"updated_at\" FROM \"topics\" ORDER BY \"topics\" . \"id\" ASC LIMIT ?"
+
+[[equivalent]]
+test = "finder__test_take_and_first_and_last_with_integer_should_use_sql_limit"
+key = "L1076"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"topics\" . * FROM \"topics\" ORDER BY \"topics\" . \"id\" ASC LIMIT ?"
+loco = "SELECT \"topics\" . \"id\" , \"topics\" . \"title\" , \"topics\" . \"author_name\" , \"topics\" . \"author_email_address\" , \"topics\" . \"written_on\" , \"topics\" . \"bonus_time\" , \"topics\" . \"last_read\" , \"topics\" . \"content\" , \"topics\" . \"important\" , \"topics\" . \"binary_content\" , \"topics\" . \"approved\" , \"topics\" . \"replies_count\" , \"topics\" . \"unique_replies_count\" , \"topics\" . \"parent_id\" , \"topics\" . \"parent_title\" , \"topics\" . \"type\" , \"topics\" . \"group\" , \"topics\" . \"created_at\" , \"topics\" . \"updated_at\" FROM \"topics\" ORDER BY \"topics\" . \"id\" ASC LIMIT ?"
+
+[[equivalent]]
+test = "finder__test_take_and_first_and_last_with_integer_should_return_an_array"
+key = "L1351"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"topics\" . * FROM \"topics\" ORDER BY \"topics\" . \"id\" DESC LIMIT ?"
+loco = "SELECT \"topics\" . \"id\" , \"topics\" . \"title\" , \"topics\" . \"author_name\" , \"topics\" . \"author_email_address\" , \"topics\" . \"written_on\" , \"topics\" . \"bonus_time\" , \"topics\" . \"last_read\" , \"topics\" . \"content\" , \"topics\" . \"important\" , \"topics\" . \"binary_content\" , \"topics\" . \"approved\" , \"topics\" . \"replies_count\" , \"topics\" . \"unique_replies_count\" , \"topics\" . \"parent_id\" , \"topics\" . \"parent_title\" , \"topics\" . \"type\" , \"topics\" . \"group\" , \"topics\" . \"created_at\" , \"topics\" . \"updated_at\" FROM \"topics\" ORDER BY \"topics\" . \"id\" DESC LIMIT ?"
+
+[[equivalent]]
+test = "finder__test_take_and_first_and_last_with_integer_should_use_sql_limit"
+key = "L1077"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"topics\" . * FROM \"topics\" ORDER BY \"topics\" . \"id\" DESC LIMIT ?"
+loco = "SELECT \"topics\" . \"id\" , \"topics\" . \"title\" , \"topics\" . \"author_name\" , \"topics\" . \"author_email_address\" , \"topics\" . \"written_on\" , \"topics\" . \"bonus_time\" , \"topics\" . \"last_read\" , \"topics\" . \"content\" , \"topics\" . \"important\" , \"topics\" . \"binary_content\" , \"topics\" . \"approved\" , \"topics\" . \"replies_count\" , \"topics\" . \"unique_replies_count\" , \"topics\" . \"parent_id\" , \"topics\" . \"parent_title\" , \"topics\" . \"type\" , \"topics\" . \"group\" , \"topics\" . \"created_at\" , \"topics\" . \"updated_at\" FROM \"topics\" ORDER BY \"topics\" . \"id\" DESC LIMIT ?"
+
+[[equivalent]]
+test = "finder__test_take_and_first_and_last_with_integer_should_return_an_array"
+key = "L1351"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"topics\" . * FROM \"topics\" ORDER BY \"topics\" . \"id\" DESC LIMIT ?"
+loco = "SELECT \"topics\" . \"id\" , \"topics\" . \"title\" , \"topics\" . \"author_name\" , \"topics\" . \"author_email_address\" , \"topics\" . \"written_on\" , \"topics\" . \"bonus_time\" , \"topics\" . \"last_read\" , \"topics\" . \"content\" , \"topics\" . \"important\" , \"topics\" . \"binary_content\" , \"topics\" . \"approved\" , \"topics\" . \"replies_count\" , \"topics\" . \"unique_replies_count\" , \"topics\" . \"parent_id\" , \"topics\" . \"parent_title\" , \"topics\" . \"type\" , \"topics\" . \"group\" , \"topics\" . \"created_at\" , \"topics\" . \"updated_at\" FROM \"topics\" ORDER BY \"topics\" . \"id\" DESC LIMIT ?"
+
+[[equivalent]]
+test = "finder__test_take_and_first_and_last_with_integer_should_use_sql_limit"
+key = "L1077"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"topics\" . * FROM \"topics\" ORDER BY \"topics\" . \"id\" DESC LIMIT ?"
+loco = "SELECT \"topics\" . \"id\" , \"topics\" . \"title\" , \"topics\" . \"author_name\" , \"topics\" . \"author_email_address\" , \"topics\" . \"written_on\" , \"topics\" . \"bonus_time\" , \"topics\" . \"last_read\" , \"topics\" . \"content\" , \"topics\" . \"important\" , \"topics\" . \"binary_content\" , \"topics\" . \"approved\" , \"topics\" . \"replies_count\" , \"topics\" . \"unique_replies_count\" , \"topics\" . \"parent_id\" , \"topics\" . \"parent_title\" , \"topics\" . \"type\" , \"topics\" . \"group\" , \"topics\" . \"created_at\" , \"topics\" . \"updated_at\" FROM \"topics\" ORDER BY \"topics\" . \"id\" DESC LIMIT ?"

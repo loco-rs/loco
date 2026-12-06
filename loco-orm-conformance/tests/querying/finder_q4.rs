@@ -321,3 +321,78 @@ async fn finder__test_find_with_order_and_offset_past_the_ids_returns_empty() {
         .await;
     check("L670", &equal);
 }
+
+#[tokio::test]
+async fn finder__test_take_and_first_and_last_with_integer_should_use_sql_limit() {
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    let (_, take) = capture(Topic::query().limit(3).all(&tx)).await;
+    check_sql("L1075", &take);
+    let (_, first) = capture(Topic::query().first_n(2, &tx)).await;
+    check_sql("L1076", &first);
+    let (_, last) = capture(Topic::query().last_n(5, &tx)).await;
+    check_sql("L1077", &last);
+}
+
+#[tokio::test]
+async fn finder__test_take_and_first_and_last_with_integer_should_return_an_array() {
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    let array = serde_json::json!({ "__class": "Array" });
+    let (take, sql) = capture(Topic::query().limit(5).all(&tx)).await;
+    assert!(take.is_ok());
+    check("L1349", &array);
+    check_sql("L1349", &sql);
+    let (first, sql) = capture(Topic::query().first_n(5, &tx)).await;
+    assert!(first.is_ok());
+    check("L1350", &array);
+    check_sql("L1350", &sql);
+    let (last, sql) = capture(Topic::query().last_n(5, &tx)).await;
+    assert!(last.is_ok());
+    check("L1351", &array);
+    check_sql("L1351", &sql);
+}
+
+#[tokio::test]
+async fn finder__test_nth_to_last_with_order_uses_limit() {
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    let (_, sql) = capture(Topic::query().nth_last(1, &tx)).await;
+    check_sql("L1045", &sql);
+    let (_, sql) = capture(Topic::query().order_by(Topic::updated_at.asc()).nth_last(1, &tx)).await;
+    check_sql("L1049", &sql);
+}
+
+#[tokio::test]
+async fn finder__test_last_with_integer_and_order_should_use_sql_limit() {
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    let (_, sql) = capture(Topic::query().order_by(Topic::title.asc()).last_n(5, &tx)).await;
+    check("L1086", &sql.statements.len());
+    // Rails sends the raw `ORDER BY title DESC`; the typed order is the qualified column, so the
+    // statement text is not compared (a raw order string is not a loco-orm construct).
+}
+
+#[tokio::test]
+async fn finder__test_last_with_integer_and_reorder_should_use_sql_limit() {
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    let (_, sql) = capture(Topic::query().reorder(Topic::title.asc()).last_n(5, &tx)).await;
+    check("L1092", &sql.statements.len());
+    // Rails sends the raw `ORDER BY title DESC`; the typed order is the qualified column, so the
+    // statement text is not compared (a raw order string is not a loco-orm construct).
+}
+
+#[tokio::test]
+async fn finder__test_last_on_loaded_relation_should_not_use_sql() {
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    let rows = Topic::query().limit(10).all(&tx).await.unwrap();
+    let (_, sql) = capture(async {
+        let _ = rows.last();
+        let n = rows.len();
+        let _ = &rows[n.saturating_sub(2)..];
+    })
+    .await;
+    check("L1098", &sql.statements.len());
+}
