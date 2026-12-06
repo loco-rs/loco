@@ -3281,6 +3281,31 @@ and a parent's rows are the rows of its own key's statement.
 ```rust,ignore
 // Citation.preload(:reference_of) over 65 536 rows: seven statements, one result
 let citations = Citation::query().with(Citation::reference_of).all(db).await?;
+
+`primary_key = field` on a relation names the column the link compares on the other side, as Rails'
+`primary_key:`. On a `belongs_to` it is a column of the target (the owner's `foreign_key` field then
+holds that column's type); on a `has_one` / `has_many` it is a field of the owner. Preloads, joins,
+the writers (`set`, `create`, `clear`), `counter_cache` and `Relation::is` all follow it.
+
+```rust,ignore
+#[belongs_to(firm: Company, foreign_key = firm_name, primary_key = name, counter_cache = clients_count)]
+#[has_one(account: Account, foreign_key = firm_name, primary_key = name)]
+
+// Author.where(owned_essay: essay)
+Author::query().filter(Author::owned_essay.is(&essay)).all(db).await?;
+```
+
+A polymorphic preload that tolerates a target that is gone is `.with(Tagging::taggable.optional())`:
+the accessor answers `Option<&TaggableRecord>` instead of failing with `Error::NotFound`.
+
+`has_one(.., touch)` / `has_many(.., touch)` (Rails `touch: true` on the owning side) moves the
+owned rows' `updated_at` when the owner is updated, deleted or touched; `touch` on a record also
+touches the parents of its `belongs_to(.., touch)` relations.
+
+```rust,ignore
+#[has_one(membership: Membership, foreign_key = club_id, touch)]
+```
+
 ## 72. `annotate` and `create_many`
 
 **`annotate` writes a SQL comment.** `Query::annotate("note")` (and the same on a projected

@@ -116,15 +116,33 @@ async fn guide_primary_key_page(db: &Db) -> Result<()> {
 
     let found = Item::query().with(Item::category).first(db).await?.unwrap();
     assert_eq!(found.category().unwrap().id, books.id);
-    let owned = Category::query().with(Category::items).filter(Category::id.eq(books.id)).first(db).await?.unwrap();
+    let owned = Category::query()
+        .with(Category::items)
+        .filter(Category::id.eq(books.id))
+        .first(db)
+        .await?
+        .unwrap();
     assert_eq!(owned.items().len(), 1);
 
     let moved = item.assoc(Item::category).set(&music, db).await?;
     assert_eq!(moved.category_name.as_deref(), Some("music"));
     assert_eq!(Category::find(books.id, db).await?.items_count, 0);
     assert_eq!(Category::find(music.id, db).await?.items_count, 1);
-    assert_eq!(Item::query().filter(Item::category.is(&music)).count(db).await?, 1);
-    assert_eq!(Item::query().join(Item::category).filter(Category::name.eq("music")).count(db).await?, 1);
+    assert_eq!(
+        Item::query()
+            .filter(Item::category.is(&music))
+            .count(db)
+            .await?,
+        1
+    );
+    assert_eq!(
+        Item::query()
+            .join(Item::category)
+            .filter(Category::name.eq("music"))
+            .count(db)
+            .await?,
+        1
+    );
     Ok(())
 }
 
@@ -143,8 +161,15 @@ async fn chunked_preload(db: &Db, many: &str) -> Result<()> {
 /// The statement for `Item.joins(:category)`: the join compares the named column.
 #[test]
 fn primary_key_join_sql() {
-    for (dialect, quote) in [(loco_orm::Dialect::Sqlite, '"'), (loco_orm::Dialect::Postgres, '"')] {
-        let sql = Item::query().join(Item::category).select(Item::id).to_sql(dialect).unwrap();
+    for (dialect, quote) in [
+        (loco_orm::Dialect::Sqlite, '"'),
+        (loco_orm::Dialect::Postgres, '"'),
+    ] {
+        let sql = Item::query()
+            .join(Item::category)
+            .select(Item::id)
+            .to_sql(dialect)
+            .unwrap();
         let q = quote;
         assert_eq!(
             sql,
@@ -187,7 +212,12 @@ async fn postgres() -> Result<()> {
         "INSERT INTO e3_owners (name) SELECT 'many' FROM generate_series(1, 10050)",
     )
     .await?;
-    for statement in ["DROP TABLE e3_parts", "DROP TABLE e3_owners", "DROP TABLE e3_items", "DROP TABLE e3_categories"] {
+    for statement in [
+        "DROP TABLE e3_parts",
+        "DROP TABLE e3_owners",
+        "DROP TABLE e3_items",
+        "DROP TABLE e3_categories",
+    ] {
         raw::execute(statement).run(&db).await?;
     }
     Ok(())

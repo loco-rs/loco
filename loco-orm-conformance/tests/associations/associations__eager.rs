@@ -11,6 +11,7 @@ use loco_orm_conformance::ar::assoc::f3::{
     AddressedAuthor, AuthorAddress, AuthorFavorite, Citation, Client as F3Client, AddressedPost, Person as F3Person,
 };
 use loco_orm_conformance::ar::assoc::e3;
+use loco_orm_conformance::ar::assoc::f1;
 use loco_orm_conformance::ar::assoc::i2::{Subscriber, Subscription};
 use loco_orm_conformance::ar::assoc::h1 as h;
 use loco_orm_conformance::ar::assoc::k1 as k;
@@ -1377,10 +1378,19 @@ async fn associations__eager__test_including_associations_with_where_not_adds_im
 
 #[tokio::test]
 async fn associations__eager__test_preloading_a_polymorphic_association_with_references_to_the_associated_table() {
-    // Rails L1613: eager-load-join
-    if gap("eager-load-join") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `includes(:tags).references(:tags).where("tags.name = ?", "General")`: the tags joined for
+    // the condition, read as a preload.
+    let post = f1::Post::query()
+        .join(f1::Post::tags)
+        .filter(f1::Tag::name.eq("General"))
+        .with(f1::Post::tags)
+        .order_by(f1::Post::id)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L1615", &post.as_ref().map(|p| &**p));
 }
 
 #[tokio::test]

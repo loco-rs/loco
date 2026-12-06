@@ -3167,3 +3167,5 @@ what follows is what no test covers. Each risk is owned by a proof or cell.
     reading each step's text against this document; no step was implemented.
 
 `#[belongs_to(.., dependent = delete | delete_all)]` (D170, guide §74) deletes the target after the owner's own `DELETE` (`delete`: through the target's delete and callbacks; `delete_all`: one statement). A preload binds at most 10 000 keys per statement and runs one statement per chunk.
+
+`primary_key = field` on a relation (D170): the link compares another column than the key (a target column of a `belongs_to`, an own field of a `has_one`/`has_many`; the relation's `Key` is that column's type). `Relation::is(&target)` is Rails' `where(rel: record)`. `.with(Rel.optional())` on a `#[morph_to]` preload reads a gone target as `None`. `has_one`/`has_many(.., touch)` touches the owned rows when the owner is updated, deleted or touched; `Model::touch` also touches `belongs_to(.., touch)` parents.
