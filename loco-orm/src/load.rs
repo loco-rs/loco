@@ -19,6 +19,9 @@ use crate::model::{Keyed, Model, MorphTo};
 use crate::query::{fetch_models, model_columns, Query};
 use crate::types::{Bind, SqlType};
 
+/// The most keys one preload statement binds (D170).
+const BIND_CHUNK: usize = 10_000;
+
 /// How many target rows a relation reaches from one source row.
 #[doc(hidden)]
 pub trait Cardinality: Send + Sync + 'static {
@@ -757,16 +760,17 @@ where
                 }
             }
             let width = <R::Target as Model>::COLUMNS.len();
-            let rows: Vec<(R::Target, Option<R::Key>)> = if unique.is_empty() {
-                Vec::new()
-            } else {
+            let mut rows: Vec<(R::Target, Option<R::Key>)> = Vec::new();
+            // One statement per `BIND_CHUNK` keys: a statement binds at most 32766 values on
+            // SQLite and 65535 on PostgreSQL. A parent's rows all come from its key's chunk.
+            for chunk in unique.chunks(BIND_CHUNK) {
                 let mut columns = model_columns::<R::Target>();
                 let (mut ast, first) = chain_select::<R>(Vec::new());
                 columns.push(first.clone());
                 ast.columns = columns;
                 ast.and_filter(Node::In {
                     expr: Box::new(first),
-                    list: unique.iter().map(|k| Node::Bind(k.to_bind())).collect(),
+                    list: chunk.iter().map(|k| Node::Bind(k.to_bind())).collect(),
                     negated: false,
                 });
                 if let Some(filter) = &self.filter {
@@ -774,21 +778,17 @@ where
                 }
                 apply_scope_shape(&mut ast, &R::hops());
                 ast.order.extend(self.order.iter().cloned());
-                if ast.is_empty_set() {
-                    Vec::new()
-                } else {
+                if !ast.is_empty_set() {
                     let statement = crate::render::select(&ast, db.dialect())?;
                     let fetched = db.__fetch(statement).await?;
-                    let mut out = Vec::with_capacity(fetched.len());
                     for row in &fetched {
-                        out.push((
+                        rows.push((
                             <R::Target as Model>::__found(row, 0)?,
                             <R::Key as SqlType>::decode(row, width)?,
                         ));
                     }
-                    out
                 }
-            };
+            }
             let (targets, owners): (Vec<R::Target>, Vec<Option<R::Key>>) = rows.into_iter().unzip();
             let values = self.nested.load(&targets, db).await?;
             let mut groups: HashMap<R::Key, Vec<(R::Target, N::Values)>> = HashMap::new();
@@ -1092,14 +1092,16 @@ pub async fn load_by_keys<M: Keyed, E: Executor>(
     if unique.is_empty() {
         return Ok(out);
     }
-    let mut ast = Query::<M>::new().into_ast();
-    ast.and_filter(Node::In {
-        expr: Box::new(Node::column(M::TABLE, M::KEY_COLUMN)),
-        list: unique.iter().map(|k| Node::Bind(k.to_bind())).collect(),
-        negated: false,
-    });
-    for row in fetch_models::<M, E>(ast, db).await? {
-        out.insert(row.key(), row);
+    for chunk in unique.chunks(BIND_CHUNK) {
+        let mut ast = Query::<M>::new().into_ast();
+        ast.and_filter(Node::In {
+            expr: Box::new(Node::column(M::TABLE, M::KEY_COLUMN)),
+            list: chunk.iter().map(|k| Node::Bind(k.to_bind())).collect(),
+            negated: false,
+        });
+        for row in fetch_models::<M, E>(ast, db).await? {
+            out.insert(row.key(), row);
+        }
     }
     Ok(out)
 }

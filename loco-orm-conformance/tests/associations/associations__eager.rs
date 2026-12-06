@@ -320,10 +320,12 @@ async fn associations__eager__test_deep_preload() {
 
 #[tokio::test]
 async fn associations__eager__test_preloading_too_many_ids() {
-    // Rails L42: preload-too-many-ids
-    if gap("preload-too-many-ids") {
-        return;
-    }
+    let cx = Cx::new(&["citations"]).await;
+    let tx = cx.tx().await;
+    let count = Citation::query().count(&tx).await.unwrap();
+    let loaded = Citation::query().with(Citation::reference_of).all(&tx).await.unwrap();
+    check("L43", &(loaded.len() as i64));
+    assert_eq!(count, loaded.len() as i64);
 }
 
 #[tokio::test]
