@@ -1959,42 +1959,19 @@ pub(crate) async fn delete_record<M: Keyed, E: Executor>(record: &M, db: &E) -> 
     }
 }
 
-tokio::task_local! {
-    /// The rows a delete call is working on, `(table, key)`: a cascade that reaches one of
-    /// them again (`User` -> `Room` -> `User`, both `dependent`) leaves it to the outer delete.
-    static DELETING: std::cell::RefCell<Vec<(&'static str, String)>>;
-}
-
 async fn delete_in<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
+    let Some(rows) = db.__deleting() else {
+        return delete_body::<M, E>(record, db).await;
+    };
+    // A cascade that reaches a row this delete is already working on leaves it to the outer one.
     let id = (M::TABLE, format!("{:?}", record.key().to_bind()));
-    if DELETING
-        .try_with(|rows| rows.borrow().contains(&id))
-        .unwrap_or(false)
-    {
+    let lock = || rows.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if lock().contains(&id) {
         return Ok(());
     }
-    if DELETING.try_with(|_| ()).is_ok() {
-        walk_delete::<M, E>(record, db, id).await
-    } else {
-        DELETING
-            .scope(
-                std::cell::RefCell::new(Vec::new()),
-                walk_delete::<M, E>(record, db, id),
-            )
-            .await
-    }
-}
-
-async fn walk_delete<M: Keyed, E: Executor>(
-    record: &M,
-    db: &E,
-    id: (&'static str, String),
-) -> Result<()> {
-    DELETING.with(|rows| rows.borrow_mut().push(id));
+    lock().push(id);
     let done = delete_body::<M, E>(record, db).await;
-    DELETING.with(|rows| {
-        rows.borrow_mut().pop();
-    });
+    lock().pop();
     done
 }
 
