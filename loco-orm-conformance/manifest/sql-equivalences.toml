@@ -4598,6 +4598,7 @@ reason = "star-vs-columns+redundant-parentheses"
 rails = "SELECT \"cpk_books\" . * FROM \"cpk_books\" WHERE \"cpk_books\" . \"title\" = ? AND \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ?"
 loco = "SELECT \"cpk_books\" . \"author_id\" , \"cpk_books\" . \"id\" , \"cpk_books\" . \"title\" , \"cpk_books\" . \"revision\" , \"cpk_books\" . \"order_id\" , \"cpk_books\" . \"shop_id\" FROM \"cpk_books\" WHERE \"cpk_books\" . \"title\" = ? AND ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? )"
 
+[[equivalent]]
 test = "associations__has_one_associations__test_association_enum_works_properly_with_nested_join"
 key = "L914"
 dialect = "sqlite"
