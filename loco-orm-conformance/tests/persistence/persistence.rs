@@ -1473,6 +1473,10 @@ constraints_gap!("persistence-composite-key":
     persistence__test_query_constraints_list_equals_to_composite_primary_key,
     persistence__test_child_keeps_parents_query_constraints_derived_from_composite_pk
 );
+constraints_gap!("draft-no-readers":
+    persistence__test_build_through_factory_with_block,
+    persistence__test_build_many_through_factory_with_block
+);
 constraints_gap!("keyless-model":
     persistence__test_model_with_no_auto_populated_fields_still_returns_primary_key_after_insert
 );

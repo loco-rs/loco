@@ -609,9 +609,7 @@ area = "persistence"
 ruby = "test_build_through_factory_with_block"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:6.1"]
+status = "port"
 
 [[test]]
 id = "persistence__test_build_many_through_factory_with_block"
@@ -620,9 +618,7 @@ area = "persistence"
 ruby = "test_build_many_through_factory_with_block"
 class = "PersistenceTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["spec:6.1"]
+status = "port"
 
 [[test]]
 id = "persistence__test_save_valid_record"
