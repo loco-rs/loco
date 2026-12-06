@@ -2,10 +2,9 @@
 //! unchanged on the pool, a dedicated connection, a transaction and a savepoint, and
 //! every future involved is `Send`.
 //!
-//! Primary design for the transaction block is the async-closure form
-//! (`db.transaction(async |tx| ..)`); it is exercised here, and its `Send`-ness is
-//! pinned by `tests/ui/ok_transaction_closure_send.rs`. The boxed fallback of PLAN §2
-//! 
+//! The transaction block is the async-closure form (`db.transaction(async |tx| ..)`);
+//! it is exercised here, and its `Send`-ness is pinned by
+//! `tests/ui/ok_transaction_closure_send.rs`.
 
 // Tests fail by panicking.
 #![allow(
@@ -171,5 +170,38 @@ async fn dropping_a_guard_rolls_back() -> Result<()> {
         tx.commit().await?;
     }
     assert_eq!(labels(&db).await?, ["kept", "after"]);
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_path_runs_on_a_spawned_task() -> Result<()> {
+    let db = setup().await?;
+
+    // `tokio::spawn` needs a `Send + 'static` future: the pool handle is cloned in.
+    let task = tokio::spawn({
+        let db = db.clone();
+        async move {
+            record("spawned", &db).await?;
+            let tx = db.begin().await?;
+            record("spawned in a transaction", &tx).await?;
+            let savepoint = tx.begin_savepoint().await?;
+            record("spawned in a savepoint", &savepoint).await?;
+            savepoint.commit().await?;
+            tx.commit().await?;
+            labels(&db).await
+        }
+    });
+    let seen = match task.await {
+        Ok(result) => result?,
+        Err(join) => panic!("task failed: {join}"),
+    };
+    assert_eq!(
+        seen,
+        [
+            "spawned",
+            "spawned in a transaction",
+            "spawned in a savepoint"
+        ]
+    );
     Ok(())
 }

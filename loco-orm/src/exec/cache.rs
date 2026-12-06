@@ -420,6 +420,14 @@ impl<E: Executor> Executor for Cached<'_, E> {
     fn __in_transaction(&self) -> bool {
         self.inner.__in_transaction()
     }
+
+    fn __savepoint(
+        &self,
+    ) -> impl Future<Output = Result<Option<crate::exec::Savepoint<'_>>>> + Send {
+        // The write goes through the savepoint, past this view: empty the cache.
+        self.dirty();
+        self.inner.__savepoint()
+    }
 }
 
 impl<E: Primary> Primary for Cached<'_, E> {}

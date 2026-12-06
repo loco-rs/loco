@@ -302,6 +302,14 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     fn __in_transaction(&self) -> bool {
         false
     }
+    /// A savepoint of the open transaction, for a statement that may fail without ending
+    /// the transaction (`create_or_find_by`); `None` when no transaction is open (a failed
+    /// statement then ends nothing). The guard rolls back on drop and reports its events
+    /// like any other savepoint.
+    #[doc(hidden)]
+    fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
+        async { Ok(None) }
+    }
     /// Report the deprecated associations a load used (see [`Db::set_deprecated_associations`]).
     #[doc(hidden)]
     fn __report(&self, _uses: &[crate::ast::AssociationUse]) -> Result<()> {
@@ -492,6 +500,25 @@ impl<E: InTransaction + Primary> Suits<MultiStatement> for E {}
 impl Suits<MultiStatement> for Db {}
 
 
+/// `%40` is `@`: a database name in a URL path.
+fn percent_decode(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            if let Ok(byte) = u8::from_str_radix(&text[i + 1..i + 3], 16) {
+                out.push(byte);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
 fn plain(sql: String) -> Statement {
     Statement {
         reports: Vec::new(),
@@ -499,18 +526,6 @@ fn plain(sql: String) -> Statement {
         sql,
         binds: Vec::new(),
     }
-}
-
-async fn database_exists(admin: &Db, name: &str) -> Result<bool> {
-    let mut statement = plain("SELECT COUNT(*) FROM pg_database WHERE datname = $1".to_owned());
-    statement.binds.push(crate::types::Bind::Text(name.to_owned()));
-    let rows = admin.__fetch(statement).await?;
-    let count = rows
-        .first()
-        .map(|row| <i64 as crate::types::SqlType>::decode(row, 0))
-        .transpose()?
-        .flatten();
-    Ok(count.unwrap_or(0) > 0)
 }
 
 fn lock<T>(mutex: &StdMutex<T>) -> MutexGuard<'_, T> {
@@ -590,18 +605,20 @@ fn postgres_admin(url: &str) -> Result<(String, String)> {
         admin.push('?');
         admin.push_str(query);
     }
-    Ok((admin, name.to_string()))
+    Ok((admin, percent_decode(name)))
 }
 
 impl Db {
     /// `rails db:create`: `true` when created, `false` when it already existed.
-    /// PostgreSQL connects to the server's `postgres` database; SQLite creates the file
-    /// (an in-memory URL has nothing to create and answers `true`).
+    /// PostgreSQL connects to the server's `postgres` database and runs
+    /// `CREATE DATABASE .. WITH <options>` (`options` defaults to `ENCODING='UTF8'`);
+    /// SQLite creates the file and ignores `options` (an in-memory URL has nothing to
+    /// create and answers `true`).
     ///
     /// # Errors
     ///
     /// When the URL is unusable or the server refuses.
-    pub async fn create_database(url: &str) -> Result<bool> {
+    pub async fn create_database(url: &str, options: Option<&str>) -> Result<bool> {
         match driver::dialect_of(url)? {
             Dialect::Sqlite => {
                 let Some(path) = sqlite_file(url) else {
@@ -623,20 +640,22 @@ impl Db {
             Dialect::Postgres => {
                 let (admin, name) = postgres_admin(url)?;
                 let admin = Self::connect(&admin).await?;
-                let exists = database_exists(&admin, &name).await;
-                let outcome = match exists {
-                    Ok(false) => admin
-                        .__execute(plain(format!(
-                            "CREATE DATABASE {} WITH ENCODING='UTF8'",
-                            crate::render::ddl::quote(&name)
-                        )))
-                        .await
-                        .map(|_| true),
-                    Ok(true) => Ok(false),
-                    Err(error) => Err(error),
-                };
+                let outcome = admin
+                    .__execute(plain(format!(
+                        "CREATE DATABASE {} WITH {}",
+                        crate::render::ddl::quote(&name),
+                        options.unwrap_or("ENCODING='UTF8'")
+                    )))
+                    .await
+                    .map(|_| true);
                 admin.close().await;
-                outcome
+                match outcome {
+                    // 42P04: duplicate_database.
+                    Err(Error::Database(error)) if error.code.as_deref() == Some("42P04") => {
+                        Ok(false)
+                    }
+                    other => other,
+                }
             }
         }
     }
@@ -666,21 +685,21 @@ impl Db {
             Dialect::Postgres => {
                 let (admin, name) = postgres_admin(url)?;
                 let admin = Self::connect(&admin).await?;
-                let outcome = async {
-                    if !database_exists(&admin, &name).await? {
-                        return Ok(false);
-                    }
-                    admin
-                        .__execute(plain(format!(
-                            "DROP DATABASE {}",
-                            crate::render::ddl::quote(&name)
-                        )))
-                        .await?;
-                    Ok(true)
-                }
-                .await;
+                let outcome = admin
+                    .__execute(plain(format!(
+                        "DROP DATABASE {}",
+                        crate::render::ddl::quote(&name)
+                    )))
+                    .await
+                    .map(|_| true);
                 admin.close().await;
-                outcome
+                match outcome {
+                    // 3D000: invalid_catalog_name, there was no such database.
+                    Err(Error::Database(error)) if error.code.as_deref() == Some("3D000") => {
+                        Ok(false)
+                    }
+                    other => other,
+                }
             }
         }
     }
@@ -1338,6 +1357,9 @@ impl Transaction<'_> {
 
 impl sealed::Sealed for Transaction<'_> {}
 impl Executor for Transaction<'_> {
+    fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
+        async { self.begin_savepoint().await.map(Some) }
+    }
     fn __in_transaction(&self) -> bool {
         true
     }
@@ -1507,6 +1529,9 @@ impl Drop for Savepoint<'_> {
 
 impl sealed::Sealed for Savepoint<'_> {}
 impl Executor for Savepoint<'_> {
+    fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
+        async { self.begin_savepoint().await.map(Some) }
+    }
     fn __in_transaction(&self) -> bool {
         true
     }

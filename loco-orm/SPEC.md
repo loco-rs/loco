@@ -1925,7 +1925,7 @@ impl Db {
     pub async fn begin_with(&self, options: TxOptions) -> Result<Transaction<'_>>;
     pub async fn transaction<F, T, Er>(&self, f: F) -> Result<T, Er>  // one verb; Er is the block's own error type (D159)
         where F: AsyncFnOnce(&Transaction<'_>) -> Result<T, Er>, Er: From<Error>;
-    pub async fn create_database(url: &str) -> Result<bool>;          // `db:create`: false when it existed (D159)
+    pub async fn create_database(url: &str, options: Option<&str>) -> Result<bool>; // `db:create`: false when it existed (D159)
     pub async fn drop_database(url: &str) -> Result<bool>;            // `db:drop`: false when there was none
     pub async fn reset_key_sequence<M: Keyed>(&self) -> Result<()>;   // PostgreSQL `setval` to MAX(key); SQLite no-op
     pub async fn transaction_with<F, T, Er>(&self, options: TxOptions, f: F) -> Result<T, Er>

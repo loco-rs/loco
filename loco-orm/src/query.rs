@@ -795,7 +795,11 @@ impl<M: Model, S, L> Query<M, S, L> {
         T: SqlType,
         E: Executor,
     {
+        // One aggregate over the matching rows: a limit, offset or order would change
+        // which rows (or break the statement on a grouped database).
         self.ast.order.clear();
+        self.ast.limit = None;
+        self.ast.offset = None;
         let row = self.select((agg,)).first(db).await?;
         Ok(row.and_then(|(value,)| value))
     }
@@ -1358,30 +1362,27 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
     ) -> Result<(M, bool)>
     where
         E: Writes<M>,
+        for<'s> crate::exec::Savepoint<'s>: Suits<M::Write>,
         C: IntoCond<S, I>,
         N: PartialRow<M>,
     {
         let scope = self.filter(condition);
-        let guarded = db.__in_transaction();
-        let control = |sql: &'static str| crate::ast::Statement {
-            reports: Vec::new(),
-            skip_cache: false,
-            sql: sql.to_owned(),
-            binds: Vec::new(),
-        };
-        if guarded {
-            db.__execute(control("SAVEPOINT loco_create_or_find_by"))
-                .await?;
-        }
-        let outcome = scope.clone().create(new, db).await;
-        if guarded {
-            if outcome.is_err() {
-                db.__execute(control("ROLLBACK TO SAVEPOINT loco_create_or_find_by"))
-                    .await?;
+        // The insert runs in a savepoint of an open transaction (a refused insert would
+        // otherwise abort a PostgreSQL transaction); the guard reports its events and
+        // rolls back on drop or cancellation.
+        let outcome = match db.__savepoint().await? {
+            Some(savepoint) => {
+                let outcome = scope.clone().create(new, &savepoint).await;
+                if outcome.is_ok() {
+                    savepoint.commit().await?;
+                } else {
+                    // The insert's own error is the one to report.
+                    let _ = savepoint.rollback().await;
+                }
+                outcome
             }
-            db.__execute(control("RELEASE SAVEPOINT loco_create_or_find_by"))
-                .await?;
-        }
+            None => scope.clone().create(new, db).await,
+        };
         match outcome {
             Ok(made) => Ok((made, true)),
             Err(error) if error.is_unique_violation() || taken(&error) => {
@@ -1423,7 +1424,10 @@ impl crate::exec::Db {
     /// # Errors
     ///
     /// When the statement fails.
-    pub async fn reset_key_sequence<M: Keyed>(&self) -> Result<()> {
+    pub async fn reset_key_sequence<M: Keyed>(&self) -> Result<()>
+    where
+        M::Key: crate::expr::KeyType<Raw = i64>,
+    {
         if self.dialect() != crate::error::Dialect::Postgres {
             return Ok(());
         }

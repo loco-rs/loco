@@ -17,7 +17,7 @@ pub use clock::OrmClock;
 
 use crate::{
     app::{AppContext, Hooks},
-    config,
+    config, env_vars,
     errors::Error,
     Result,
 };
@@ -83,26 +83,21 @@ pub fn extract_db_name(conn_str: &str) -> Result<&str> {
 /// `CREATE DATABASE` for the URI's database on PostgreSQL (through the `postgres` admin
 /// database); on SQLite the file is created (an existing file is not an error).
 ///
+/// The statement's options come from `LOCO_POSTGRES_DB_OPTIONS` (default
+/// `ENCODING='UTF8'`).
+///
 /// # Errors
 ///
 /// When a PostgreSQL database already exists, the URI has no database name, or the
 /// server refuses.
 pub async fn create(db_uri: &str) -> Result<()> {
-    let created = Db::create_database(db_uri).await?;
+    let options = std::env::var(env_vars::POSTGRES_DB_OPTIONS).ok();
+    let created = Db::create_database(db_uri, options.as_deref()).await?;
     if !created && !db_uri.starts_with("sqlite:") {
         tracing::info!(db_uri = %redact(db_uri), "database already exists");
         return Err(Error::string("database already exists"));
     }
     Ok(())
-}
-
-/// `DROP DATABASE` (PostgreSQL) or remove the file (SQLite); `false` when there was none.
-///
-/// # Errors
-///
-/// When the URI has no database name or the server refuses.
-pub async fn drop(db_uri: &str) -> Result<bool> {
-    Ok(Db::drop_database(db_uri).await?)
 }
 
 /// The URI without its credentials, for logs.

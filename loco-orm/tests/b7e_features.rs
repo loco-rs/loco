@@ -54,6 +54,13 @@ pub struct Tag {
     pub qty: i64,
 }
 
+/// A unique index and no `#[validate(unique)]`: only the database refuses a duplicate.
+#[model(table = "b7e_slugs")]
+pub struct Slug {
+    pub id: Id<Slug>,
+    pub code: String,
+}
+
 #[model(table = "b7e_scores")]
 pub struct Score {
     pub id: Id<Score>,
@@ -86,29 +93,32 @@ pub struct Rule {
     pub j: String,
 }
 
-const SQLITE_DDL: [&str; 7] = [
+const SQLITE_DDL: [&str; 8] = [
     "CREATE TABLE IF NOT EXISTS b7e_people (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
     "CREATE TABLE IF NOT EXISTS b7e_posts (id INTEGER PRIMARY KEY AUTOINCREMENT, author_id INTEGER NOT NULL, title TEXT NOT NULL)",
     "CREATE TABLE IF NOT EXISTS b7e_comments (id INTEGER PRIMARY KEY AUTOINCREMENT, post_id INTEGER NOT NULL, author_id INTEGER NOT NULL, body TEXT NOT NULL)",
     "CREATE TABLE IF NOT EXISTS b7e_tags (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE, qty INTEGER NOT NULL)",
     "CREATE TABLE IF NOT EXISTS b7e_scores (id INTEGER PRIMARY KEY AUTOINCREMENT, points INTEGER NOT NULL, ratio REAL NOT NULL)",
     "CREATE TABLE IF NOT EXISTS b7e_rules (id INTEGER PRIMARY KEY AUTOINCREMENT, a TEXT, b TEXT NOT NULL, c TEXT NOT NULL, d TEXT NOT NULL, e INTEGER NOT NULL, f INTEGER NOT NULL, g TEXT NOT NULL, h TEXT NOT NULL, i TEXT, j TEXT NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS b7e_slugs (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL UNIQUE)",
     "SELECT 1",
 ];
 
-const POSTGRES_DDL: [&str; 13] = [
+const POSTGRES_DDL: [&str; 15] = [
     "DROP TABLE IF EXISTS b7e_comments",
     "DROP TABLE IF EXISTS b7e_posts",
     "DROP TABLE IF EXISTS b7e_people",
     "DROP TABLE IF EXISTS b7e_tags",
     "DROP TABLE IF EXISTS b7e_scores",
     "DROP TABLE IF EXISTS b7e_rules",
+    "DROP TABLE IF EXISTS b7e_slugs",
     "CREATE TABLE b7e_people (id bigserial PRIMARY KEY, name text NOT NULL)",
     "CREATE TABLE b7e_posts (id bigserial PRIMARY KEY, author_id bigint NOT NULL, title text NOT NULL)",
     "CREATE TABLE b7e_comments (id bigserial PRIMARY KEY, post_id bigint NOT NULL, author_id bigint NOT NULL, body text NOT NULL)",
     "CREATE TABLE b7e_tags (id bigserial PRIMARY KEY, name text NOT NULL UNIQUE, qty bigint NOT NULL)",
     "CREATE TABLE b7e_scores (id bigserial PRIMARY KEY, points bigint NOT NULL, ratio double precision NOT NULL)",
     "CREATE TABLE b7e_rules (id bigserial PRIMARY KEY, a text, b text NOT NULL, c text NOT NULL, d text NOT NULL, e bigint NOT NULL, f bigint NOT NULL, g text NOT NULL, h text NOT NULL, i text, j text NOT NULL)",
+    "CREATE TABLE b7e_slugs (id bigserial PRIMARY KEY, code text NOT NULL UNIQUE)",
     "SELECT 1",
 ];
 
@@ -301,6 +311,8 @@ async fn guide_calculations(db: &Db) -> Result<()> {
     };
     assert_eq!(big().sum(Score::points, db).await?, Some(13));
     assert_eq!(big().maximum(Score::ratio, db).await?, Some(2.0));
+    // A limit or offset on the query does not change which rows are aggregated.
+    assert_eq!(Score::query().limit(1).offset(1).sum(Score::points, db).await?, Some(15));
     Ok(())
 }
 
@@ -348,6 +360,25 @@ async fn create_or_find_by_under_unique_violation(db: &Db) -> Result<()> {
         Ok::<_, loco_orm::Error>(())
     })
     .await?;
+    // An index-only unique column, inside a transaction: the refused insert must not abort
+    // it (on PostgreSQL), so a later statement in the same transaction still runs.
+    Slug::new().code("same").create(db).await?;
+    db.transaction(async |tx| {
+        let (found, created) = Slug::query()
+            .create_or_find_by(Slug::code.eq("same"), Slug::new().code("same"), tx)
+            .await?;
+        assert!(!created);
+        assert_eq!(found.code, "same");
+        let (fresh, created) = Slug::query()
+            .create_or_find_by(Slug::code.eq("other"), Slug::new().code("other"), tx)
+            .await?;
+        assert!(created);
+        assert_eq!(Slug::query().count(tx).await?, 2);
+        let _ = fresh;
+        Ok::<_, loco_orm::Error>(())
+    })
+    .await?;
+    assert_eq!(Slug::query().count(db).await?, 2);
     // The same through the database's own unique index, past the validation.
     raw::execute("INSERT INTO b7e_tags (name, qty) VALUES ('z', 1)")
         .run(db)
@@ -448,8 +479,8 @@ async fn create_and_drop_database_sqlite() -> Result<()> {
     let dir = std::env::temp_dir().join(format!("b7e-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let url = format!("{SQLITE_FILE_URL}{}/scratch.sqlite3", dir.display());
-    assert!(Db::create_database(&url).await?);
-    assert!(!Db::create_database(&url).await?);
+    assert!(Db::create_database(&url, None).await?);
+    assert!(!Db::create_database(&url, None).await?);
     assert!(dir.join("scratch.sqlite3").exists());
     assert!(Db::drop_database(&url).await?);
     assert!(!Db::drop_database(&url).await?);
@@ -467,8 +498,14 @@ async fn create_and_drop_database_postgres() -> Result<()> {
     let (base, _) = url.rsplit_once('/').unwrap();
     let scratch = format!("{base}/b7e_scratch_{}", std::process::id());
     let _ = Db::drop_database(&scratch).await?;
-    assert!(Db::create_database(&scratch).await?);
-    assert!(!Db::create_database(&scratch).await?);
+    // A percent-encoded name is decoded: `b7e%5Fencoded` is the database `b7e_encoded`.
+    let encoded = format!("{base}/b7e%5Fencoded_{}", std::process::id());
+    let plain = format!("{base}/b7e_encoded_{}", std::process::id());
+    assert!(Db::create_database(&encoded, None).await?);
+    Db::connect(&plain).await?.ping().await?;
+    assert!(Db::drop_database(&encoded).await?);
+    assert!(Db::create_database(&scratch, None).await?);
+    assert!(!Db::create_database(&scratch, None).await?);
     Db::connect(&scratch).await?.ping().await?;
     assert!(Db::drop_database(&scratch).await?);
     assert!(!Db::drop_database(&scratch).await?);
@@ -513,6 +550,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             raw::execute("DELETE FROM b7e_tags").run(db).await?;
             raw::execute("DELETE FROM b7e_scores").run(db).await?;
             raw::execute("DELETE FROM b7e_rules").run(db).await?;
+            raw::execute("DELETE FROM b7e_slugs").run(db).await?;
             $check(db).await?;
         }};
     }
@@ -559,7 +597,7 @@ async fn postgres() -> Result<()> {
             r#"SELECT setval(pg_get_serial_sequence($1, $2), COALESCE(MAX("id"), 1), MAX("id") IS NOT NULL) FROM "b7e_tags""#
         ]
     );
-    for table in ["comments", "posts", "people", "tags", "scores", "rules"] {
+    for table in ["comments", "posts", "people", "tags", "scores", "rules", "slugs"] {
         raw::execute(&format!("DROP TABLE b7e_{table}"))
             .run(&db)
             .await?;
