@@ -657,6 +657,30 @@ fn annotations_are_written_once_on_the_outermost_statement() {
 }
 
 #[test]
+fn annotations_on_compound_cte_and_derived_selects_match_legacy() {
+    let ordered = |mut q: SelectAst| {
+        q.order.push(OrderAst { expr: col("posts", "id"), desc: false, nulls: None });
+        q
+    };
+    let mut compound = ordered(posts());
+    compound.set_ops.push((SetOp::Union, posts()));
+    compound.annotate("note");
+    let mut cte = posts();
+    cte.ctes.push(CteAst { name: "c", columns: vec![], query: posts(), recursive: false });
+    cte.annotate("note");
+    let mut derived = SelectAst::new("posts", vec![col("posts", "id")]);
+    derived.from = Some(Box::new(posts()));
+    derived.annotate("note");
+    for ast in [compound, cte, derived] {
+        for dialect in [Dialect::Sqlite, Dialect::Postgres] {
+            // `both` renders with the writer and with legacy and requires the same text.
+            let sql = both(&ast, dialect);
+            assert_eq!(sql.matches("/* note */").count(), 1, "{sql}");
+        }
+    }
+}
+
+#[test]
 fn seeded_selects_match_legacy() {
     let mut rng = Rng(0xA5A5_1234_9E37_79B9);
     let (mut rendered, mut errors, mut subqueries, mut ranges) = (0usize, 0usize, 0usize, 0usize);
