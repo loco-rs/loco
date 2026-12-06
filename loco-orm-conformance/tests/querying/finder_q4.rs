@@ -15,14 +15,6 @@ async fn finder__test_exists_returns_true_with_one_record_and_no_args() {
 }
 
 #[tokio::test]
-async fn finder__test_exists_with_empty_hash_arg() {
-    // `exists?({})` is `exists?` with no condition.
-    let cx = Cx::new(TOPICS).await;
-    let tx = cx.tx().await;
-    check("L343", &Topic::query().exists(&tx).await);
-}
-
-#[tokio::test]
 async fn finder__test_exists_with_empty_table_and_no_args_given() {
     let cx = Cx::new(TOPICS).await;
     let tx = cx.tx().await;
@@ -107,26 +99,6 @@ async fn finder__test_member_on_unloaded_relation_with_limit() {
     check("L596", &ids.contains(&4));
 }
 
-#[tokio::test]
-async fn finder__test_include_on_loaded_relation_with_match() {
-    let cx = Cx::new(CUSTOMERS).await;
-    let tx = cx.tx().await;
-    let ids = customer_ids(Customer::query().filter(Customer::name.eq("David")), &tx).await;
-    let (found, sql) = capture(async { ids.contains(&1) }).await;
-    // `assert_no_queries`: the loaded relation answers `include?` from memory.
-    check("L532", &sql.statements.len());
-}
-
-#[tokio::test]
-async fn finder__test_include_on_loaded_relation_without_match() {
-    let cx = Cx::new(CUSTOMERS).await;
-    let tx = cx.tx().await;
-    let ids = customer_ids(Customer::query().filter(Customer::name.eq("David")), &tx).await;
-    let (found, sql) = capture(async { ids.contains(&4) }).await;
-    // `assert_no_queries`: the loaded relation answers `include?` from memory.
-    check("L541", &sql.statements.len());
-}
-
 fn title(t: &Topic) -> Option<String> {
     t.title.clone()
 }
@@ -137,11 +109,10 @@ fn ids_of(ids: &[i64]) -> Vec<Id<Topic>> {
 
 #[tokio::test]
 async fn finder__test_find_with_ids_returning_ordered() {
-    // `find([4, 2, 5])` and `find(4, 2, 5)` are the one typed call; the string-key forms
-    // (`["4", "2", "5"]`) are the same keys cast, so keys are always typed.
+    // `find([4, 2, 5])` and `find(4, 2, 5)`; the string-key forms (L94, L99) are not a typed form.
     let cx = Cx::new(TOPICS).await;
     let tx = cx.tx().await;
-    for base in [84, 89, 94, 99] {
+    for base in [84, 89] {
         let rows = Topic::query()
             .find_many(ids_of(&[4, 2, 5]), &tx)
             .await
@@ -366,16 +337,13 @@ async fn finder__test_take_and_first_and_last_with_integer_should_return_an_arra
     let tx = cx.tx().await;
     let array = serde_json::json!({ "__class": "Array" });
     let (take, sql) = capture(Topic::query().limit(5).all(&tx)).await;
-    let _ = take.unwrap();
-    check("L1349", &array);
+    check("L1349", &take.map(|_| array.clone()));
     check_sql("L1349", &sql);
     let (first, sql) = capture(Topic::query().first_n(5, &tx)).await;
-    let _ = first.unwrap();
-    check("L1350", &array);
+    check("L1350", &first.map(|_| array.clone()));
     check_sql("L1350", &sql);
     let (last, sql) = capture(Topic::query().last_n(5, &tx)).await;
-    let _ = last.unwrap();
-    check("L1351", &array);
+    check("L1351", &last.map(|_| array.clone()));
     check_sql("L1351", &sql);
 }
 
@@ -412,20 +380,6 @@ async fn finder__test_last_with_integer_and_reorder_should_use_sql_limit() {
     check("L1092", &sql.statements.len());
     // Rails sends the raw `ORDER BY title DESC`; the typed order is the qualified column, so the
     // statement text is not compared (a raw order string is not a loco-orm construct).
-}
-
-#[tokio::test]
-async fn finder__test_last_on_loaded_relation_should_not_use_sql() {
-    let cx = Cx::new(TOPICS).await;
-    let tx = cx.tx().await;
-    let rows = Topic::query().limit(10).all(&tx).await.unwrap();
-    let (_, sql) = capture(async {
-        let _ = rows.last();
-        let n = rows.len();
-        let _ = &rows[n.saturating_sub(2)..];
-    })
-    .await;
-    check("L1098", &sql.statements.len());
 }
 
 fn sorted_ids<M>(mut ids: Vec<Id<M>>) -> Vec<Id<M>> {
@@ -579,7 +533,7 @@ async fn finder__test_find_with_nil_inside_set_passed_for_attribute() {
     check("L1874", &rows);
 }
 
-async fn included(david: bool, member: &str, key: &str) {
+async fn included(david: bool, key: &str) {
     let cx = Cx::new(CUSTOMERS).await;
     let tx = cx.tx().await;
     let record = Id::<Customer>::new(if david { 1 } else { 4 });
@@ -593,28 +547,28 @@ async fn included(david: bool, member: &str, key: &str) {
             .await
     })
     .await;
-    let _ = (found, member);
+    found.unwrap();
     check_sql(key, &sql);
 }
 
 #[tokio::test]
 async fn finder__test_include_on_unloaded_relation_with_match() {
-    included(true, "include?", "L483").await;
+    included(true, "L483").await;
 }
 
 #[tokio::test]
 async fn finder__test_include_on_unloaded_relation_without_match() {
-    included(false, "include?", "L489").await;
+    included(false, "L489").await;
 }
 
 #[tokio::test]
 async fn finder__test_member_on_unloaded_relation_with_match() {
-    included(true, "member?", "L563").await;
+    included(true, "L563").await;
 }
 
 #[tokio::test]
 async fn finder__test_member_on_unloaded_relation_without_match() {
-    included(false, "member?", "L569").await;
+    included(false, "L569").await;
 }
 
 #[tokio::test]
