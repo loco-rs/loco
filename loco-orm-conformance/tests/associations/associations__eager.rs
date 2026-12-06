@@ -8,7 +8,7 @@
 //! counterpart: a loaded accessor is a compile-time guarantee (R01).
 use crate::common::{gap, relation};
 use loco_orm_conformance::ar::assoc::f3::{
-    AddressedAuthor, AuthorAddress, AuthorFavorite, Citation, Client as F3Client, Person as F3Person,
+    AddressedAuthor, AuthorAddress, AuthorFavorite, Citation, Client as F3Client, AddressedPost, Person as F3Person,
 };
 use loco_orm_conformance::ar::assoc::h1 as h;
 use loco_orm_conformance::ar::assoc::k1 as k;
@@ -581,18 +581,36 @@ async fn associations__eager__test_nested_loading_through_has_one_association_wi
 
 #[tokio::test]
 async fn associations__eager__test_nested_loading_through_has_one_association_with_order_on_association() {
-    // Rails L413: eager-load-join
-    if gap("eager-load-join") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `order: "authors.id"`: the author table joined, then read as one more preload.
+    let aa = AuthorAddress::query()
+        .join(AuthorAddress::author)
+        .with(AuthorAddress::author.with(AddressedAuthor::posts))
+        .order_by(AddressedAuthor::id)
+        .filter(AuthorAddress::id.eq(Id::new(1)))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L415", &aa.author().unwrap().posts().len());
 }
 
 #[tokio::test]
 async fn associations__eager__test_nested_loading_through_has_one_association_with_order_on_nested_association() {
-    // Rails L418: eager-load-join
-    if gap("eager-load-join") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let aa = AuthorAddress::query()
+        .join(AuthorAddress::author)
+        .join(AddressedAuthor::posts)
+        .with(AuthorAddress::author.with(AddressedAuthor::posts))
+        .order_by(AddressedPost::id)
+        .filter(AuthorAddress::id.eq(Id::new(1)))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L420", &aa.author().unwrap().posts().len());
 }
 
 #[tokio::test]
@@ -611,18 +629,35 @@ async fn associations__eager__test_nested_loading_through_has_one_association_wi
 
 #[tokio::test]
 async fn associations__eager__test_nested_loading_through_has_one_association_with_conditions_on_association() {
-    // Rails L431: eager-load-join
-    if gap("eager-load-join") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let aa = AuthorAddress::query()
+        .join(AuthorAddress::author)
+        .filter(AddressedAuthor::id.gt(Id::new(0)))
+        .with(AuthorAddress::author.with(AddressedAuthor::posts))
+        .filter(AuthorAddress::id.eq(Id::new(1)))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L436", &aa.author().unwrap().posts().len());
 }
 
 #[tokio::test]
 async fn associations__eager__test_nested_loading_through_has_one_association_with_conditions_on_nested_association() {
-    // Rails L439: eager-load-join
-    if gap("eager-load-join") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let aa = AuthorAddress::query()
+        .join(AuthorAddress::author)
+        .join(AddressedAuthor::posts)
+        .filter(AddressedPost::id.gt(Id::new(0)))
+        .with(AuthorAddress::author.with(AddressedAuthor::posts))
+        .filter(AuthorAddress::id.eq(Id::new(1)))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L444", &aa.author().unwrap().posts().len());
 }
 
 #[tokio::test]
@@ -784,18 +819,44 @@ async fn associations__eager__test_eager_with_has_many_through_with_conditions_j
 
 #[tokio::test]
 async fn associations__eager__test_eager_with_has_many_and_limit_and_high_offset_and_multiple_array_conditions() {
-    // Rails L713: eager-load-join
-    if gap("eager-load-join") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `references(:authors, :comments)` over `includes`: the two tables joined for the
+    // condition, then read as preloads; no post matches, so nothing is preloaded.
+    let (_posts, sql) = capture(
+        Post::query()
+            .join(Post::author)
+            .join(Post::comments)
+            .filter(Author::name.eq("David"))
+            .filter(Comment::body.eq("go wild"))
+            .with(Post::author)
+            .with(Post::comments)
+            .limit(2)
+            .offset(10)
+            .all(&tx),
+    )
+    .await;
+    check("L714", &sql.statements.len());
 }
 
 #[tokio::test]
 async fn associations__eager__test_eager_with_has_many_and_limit_and_high_offset_and_multiple_hash_conditions() {
-    // Rails L722: eager-load-join
-    if gap("eager-load-join") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (_posts, sql) = capture(
+        Post::query()
+            .join(Post::author)
+            .join(Post::comments)
+            .filter(Author::name.eq("David"))
+            .filter(Comment::body.eq("go wild"))
+            .with(Post::author)
+            .with(Post::comments)
+            .limit(2)
+            .offset(10)
+            .all(&tx),
+    )
+    .await;
+    check("L723", &sql.statements.len());
 }
 
 #[tokio::test]
