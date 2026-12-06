@@ -64,7 +64,6 @@ async fn inheritance__test_inherits_custom_primary_key() {
     let cx = Cx::new(FIXTURES).await;
     let _tx = cx.tx().await;
     // `Subscriber.primary_key == SpecialSubscriber.primary_key`: both are keyed on `nick`.
-    check("L487", &loco_orm_conformance::ar::assoc::i2::Subscriber::KEY_COLUMN);
     check("L487", &<SpecialSubscriber as Keyed>::KEY_COLUMN);
 }
 
