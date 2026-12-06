@@ -84,6 +84,17 @@ fn looks_like_code(value: &str) -> bool {
     value.starts_with("c-")
 }
 
+#[model(table = "b7m_tickets")]
+pub struct Ticket {
+    pub id: Id<Ticket>,
+    #[validate(email(message = "needs to be a real address"))]
+    pub contact: String,
+    #[validate(length(min = 3, message = "is too short to be a title"))]
+    pub title: String,
+    #[validate(format(with = looks_like_code, message = "starts with c-"))]
+    pub code: String,
+}
+
 #[model(table = "b7m_contacts")]
 pub struct Contact {
     pub id: Id<Contact>,
@@ -206,6 +217,44 @@ async fn callbacks_trait_runs(db: &Db) -> Result<()> {
     let note = Note::new().title("hello").create(db).await?;
     assert_eq!(note.title, "HELLO");
     Ok(())
+}
+
+/// basics.md "Patching a record".
+pub struct ProfilePatch {
+    pub name: Option<String>,
+    pub bio: Option<String>,
+    pub age: Option<i32>,
+}
+
+async fn guide_patch(db: &Db, profile: Profile, patch: ProfilePatch) -> Result<()> {
+    let profile = profile
+        .change()
+        .set_some(Profile::name, patch.name)
+        .set_some(Profile::bio, patch.bio)
+        .set_some(Profile::age, patch.age)
+        .update(db)
+        .await?;
+    assert_eq!((profile.name.as_str(), profile.bio.as_deref(), profile.age), ("P", Some("bio"), 40));
+    Ok(())
+}
+
+/// basics.md "Generated columns".
+async fn guide_generated_columns(db: &Db) -> Result<()> {
+    let document = Doc::new().title("Plan").create(db).await?;
+    assert_ne!(document.pid, Uuid::nil());
+    Ok(())
+}
+
+/// basics.md "Built-in formats and rule messages".
+fn guide_rule_messages() {
+    let errors = Ticket::new().contact("x").title("ab").code("x").validate().unwrap_err();
+    assert_eq!(errors.on(Ticket::contact).collect::<Vec<_>>(), ["needs to be a real address"]);
+    assert_eq!(errors.on(Ticket::title).collect::<Vec<_>>(), ["is too short to be a title"]);
+    assert_eq!(errors.on(Ticket::code).collect::<Vec<_>>(), ["starts with c-"]);
+    assert_eq!(
+        errors.kinds_on(Ticket::title).cloned().collect::<Vec<_>>(),
+        [ErrorKind::TooShort { count: 3 }]
+    );
 }
 
 /// `generate = path`: unset gets a value, a given value wins, `insert_many` fills too.
@@ -429,6 +478,15 @@ async fn every_check(db: &Db, ddl: &[&str], update_snapshot: &str) -> Result<()>
     generate_without_path_needs_a_callback(db).await?;
     set_some_none_is_untouched(db, update_snapshot).await?;
     find_many_takes_raw_keys(db).await?;
+    guide_generated_columns(db).await?;
+    guide_rule_messages();
+    let patched = Profile::new().name("Q").age(1).create(db).await?;
+    guide_patch(
+        db,
+        patched,
+        ProfilePatch { name: Some("P".into()), bio: Some("bio".into()), age: Some(40) },
+    )
+    .await?;
     validate_email_url_uuid(db).await?;
     message_on_length_and_format(db).await?;
     loaded_wrapper_serializes(db).await

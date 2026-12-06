@@ -12,7 +12,7 @@ pub struct Page<T> {
 
 impl<T> Page<T> {
     /// Maps an ORM page onto the DTO (G8: the field names differ).
-    pub fn from_orm<M>(page: loco_orm::Page<M>) -> Self
+    pub fn from_orm<M>(page: loco_rs::orm::Page<M>) -> Self
     where
         T: From<M>,
     {

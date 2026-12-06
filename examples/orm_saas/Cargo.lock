@@ -2393,7 +2393,6 @@ dependencies = [
  "chrono",
  "include_dir",
  "insta",
- "loco-orm",
  "loco-rs",
  "regex",
  "serde",
@@ -2404,7 +2403,6 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "ts-rs",
- "uuid",
 ]
 
 [[package]]

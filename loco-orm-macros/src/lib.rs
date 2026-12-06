@@ -3084,20 +3084,38 @@ impl<'a> Generator<'a> {
         } else {
             quote!(#loader_bounds,)
         };
-        quote! {
-            impl #loader_generics __ser_head for #head
-            where
-                #loader_where
-                #head: #p::Load<#model>,
-                <#head as #p::Load<#model>>::Value: #p::serde::Serialize,
-            {
-                fn __ser<S: #p::serde::ser::SerializeMap>(
-                    __value: &<Self as #p::Load<#model>>::Value,
-                    __map: &mut S,
-                ) -> ::core::result::Result<(), S::Error> {
-                    __map.serialize_entry(#relation_text, __value)
+        // A relation is a field named after it. A polymorphic reference's record enum is
+        // not written (its loader is not generic, so it has no bound to wait on).
+        let ser_head = if head.to_string().contains("Include") {
+            quote! {
+                impl #loader_generics __ser_head for #head
+                where
+                    #loader_where
+                    #head: #p::Load<#model>,
+                    <#head as #p::Load<#model>>::Value: #p::serde::Serialize,
+                {
+                    fn __ser<S: #p::serde::ser::SerializeMap>(
+                        __value: &<Self as #p::Load<#model>>::Value,
+                        __map: &mut S,
+                    ) -> ::core::result::Result<(), S::Error> {
+                        __map.serialize_entry(#relation_text, __value)
+                    }
                 }
             }
+        } else {
+            quote! {
+                impl __ser_head for #head {
+                    fn __ser<S: #p::serde::ser::SerializeMap>(
+                        _value: &<Self as #p::Load<#model>>::Value,
+                        _map: &mut S,
+                    ) -> ::core::result::Result<(), S::Error> {
+                        ::core::result::Result::Ok(())
+                    }
+                }
+            }
+        };
+        quote! {
+            #ser_head
 
             #[doc(hidden)]
             #[diagnostic::on_unimplemented(message = #message, label = #label)]

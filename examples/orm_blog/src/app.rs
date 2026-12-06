@@ -59,7 +59,7 @@ impl Hooks for App {
         tasks.register(tasks::seed_blog::SeedBlog);
     }
 
-    fn migrations() -> loco_orm::migrate::Migrations {
+    fn migrations() -> loco_rs::orm::migrate::Migrations {
         migrations::all()
     }
 

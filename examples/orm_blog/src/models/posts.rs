@@ -7,13 +7,13 @@ use super::{
     users::User,
 };
 
-#[db_enum(text)]
+#[db_enum(text, crate = loco_rs::orm)]
 pub enum PostStatus {
     Draft,
     Published,
 }
 
-#[model]
+#[model(crate = loco_rs::orm)]
 #[belongs_to(author: User)]
 #[has_many(comments: Comment, dependent = delete)]
 #[has_and_belongs_to_many(tags: Tag, join_table = "posts_tags")]
@@ -196,14 +196,12 @@ impl Post {
     pub async fn update_with(self, params: &UpdateParams, db: &Db) -> ModelResult<Post> {
         let post = db
             .transaction(async |tx| {
-                let mut changes = self.change();
-                if let Some(title) = &params.title {
-                    changes = changes.title(title);
-                }
-                if let Some(body) = &params.body {
-                    changes = changes.body(body);
-                }
-                let post = changes.update(tx).await?;
+                let post = self
+                    .change()
+                    .set_some(Post::title, params.title.as_deref())
+                    .set_some(Post::body, params.body.as_deref())
+                    .update(tx)
+                    .await?;
                 if let Some(names) = &params.tags {
                     let tags = Tag::find_or_create_all(names, tx).await?;
                     post.reattach(Post::tags, &tags, tx).await?;

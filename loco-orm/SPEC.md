@@ -135,7 +135,8 @@ reports drift instead.
 | `#[model(key = (resource_id, slot_start))]` | composite primary key, 2–4 fields | the field named `id`, or the `#[key]` field |
 | `#[model(key = none)]` | table without a primary key: implements `Model` and `Writable`, not `Keyed`; a field named `id` is a plain column; `has_many` / `has_one` are refused | |
 | `#[model(view)]` | read-only view: implements `Model`, and `Keyed` only when a field is marked `#[key]` (a view never assumes `id`, as Rails' views); never `Writable`, so `new`, `insert_many`, setters, `change`, `update_all`, `delete_all` and `delete` do not compile | |
-| `#[model(callbacks)]` | the application provides `impl Callbacks for M` (§6.9) | generated empty impl |
+| `#[model(callbacks)]` | the application provides `impl Callbacks for M` (§6.9); the old spelling `hooks` is a compile error naming `callbacks` (D158) | generated empty impl |
+| `#[model(crate = loco_rs::orm)]` | the path the generated code uses for the ORM; also `#[db_enum(crate = ..)]`, `#[sti_enum(crate = ..)]` and `migrations!(crate = ..; m1, m2)` (D158) | `::loco_orm` |
 | `#[model(validate = path::to::fn)]` | model-level validation `fn(&Validator<M>) -> ()` (§6.8) | none |
 | `#[belongs_to(..)]`, `#[has_one(..)]`, `#[has_many(..)]` | relations, §5.1; must follow `#[model]` | |
 
@@ -145,6 +146,8 @@ reports drift instead.
 |---|---|
 | `#[column(name = "type")]` | exact column name (always quoted); use when the name is a Rust keyword, differs in case, or collides with a verb (§2.6) |
 | `#[column(default)]` | the database has a default; the field is optional in `M::new()` and read back after insert |
+| `#[column(generate = path)]` | `path: fn() -> T` fills the column on create (and `insert_many`, `upsert`) when the caller left it unset, before validation; a value the caller sets wins; the field is optional in `M::new()` (D158) |
+| `#[column(generate)]` | no default: a `before_validation` / `before_create` callback fills it with `Draft::set`; still unset at the INSERT is `Error::Validation` (`ErrorKind::Blank`) and no statement runs (D158) |
 | `#[column(char(8))]` | fixed-width `char(n)`; read policy §9.3 |
 | `#[column(max_len = 255)]` | declared `varchar` limit; checked before the statement is sent → `Error::ValueTooLong` |
 | `#[column(decimal(12, 2))]` | precision and scale of a `Decimal` field; checked before send → `Error::ValueOutOfRange`; required on every `Decimal` field |
@@ -292,8 +295,8 @@ pub trait Keyed: Model {
     fn key_is(key: impl Borrow<Self::Key>) -> Cond<Self>;
     fn find<E: Executor>(key: impl Borrow<Self::Key> + Send, db: &E)
         -> impl Future<Output = Result<Self>> + Send;                     // Err(NotFound)
-    fn find_many<E: Executor>(keys: impl IntoIterator<Item = Self::Key>, db: &E)
-        -> impl Future<Output = Result<Vec<Self>>> + Send;                // any iterator of keys (D69.7); input order; Err(NotFound) if any is missing; empty input ⇒ Ok(vec![]), no statement (D68.21)
+    fn find_many<E: Executor, K: Into<Self::Key>>(keys: impl IntoIterator<Item = K>, db: &E)
+        -> impl Future<Output = Result<Vec<Self>>> + Send;                // any iterator of keys or raw key values (`find_many([1, 2], &db)`, D69.7, D158); input order; Err(NotFound) if any is missing; empty input ⇒ Ok(vec![]), no statement (D68.21)
     fn ids<E: Executor>(db: &E) -> impl Future<Output = Result<Vec<Self::Key>>> + Send;   // D69.7
     fn reload<E: Executor>(&self, db: &E) -> impl Future<Output = Result<Self>> + Send;
 }
@@ -1772,6 +1775,7 @@ every association and `unscoped` call. Loco builds in the one case and makes any
 | `#[model(validate = f)]` | the model | `fn(&Validator<M>)`; `v.error(Post::title, "…")`, `v.base("…")` |
 
 Every rule accepts `message = "…"`; the default messages are Rails' (D68.18).
+Built (D158): `email`, `url` (`http`/`https` with a host) and `uuid` on `String` columns (`ErrorKind::Invalid`); `format = f` on a `String` column takes `fn(&str) -> bool`; `message = ".."` on every rule (`length`, `range`, `email(message = ..)`, and the list forms `inclusion(list = [..], message = ..)`, `exclusion(..)`, `format(with = f, message = ..)`, `custom(with = f, message = ..)`): the text changes, the kind stays typed (`ValidationErrors::add_kind_with`).
 
 Built (D96): `presence`, `absence`, `length(min, max, is)`, `range(min, max)`, `inclusion = [..]`,
 `exclusion = [..]`, `format = pred_fn`, `custom = fn(&T) -> Result<(), String>`, each with
@@ -1831,6 +1835,8 @@ takes any function. `skip_validation()` exists on `NewPost<Ready>` and
 `PostChanges<OneRow>`.
 
 ### 6.9 Callbacks
+
+PATCH (D158): every changeset `PostChanges<..>` has `set_some(Post::title, Option<V>)` (`V: Into<C::Type>`): `Some` writes the column, `None` leaves it out of the statement. Loaded wrappers (`LoadedPost<L>`) implement `Serialize` when the model does: the model's fields flattened, then one field per loaded relation by its name (an `inverse_of` seed and a polymorphic reference are not written).
 
 ```rust
 pub trait Callbacks: Record {

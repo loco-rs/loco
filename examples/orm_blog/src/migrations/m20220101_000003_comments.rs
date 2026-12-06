@@ -1,4 +1,4 @@
-use loco_orm::migrate::prelude::*;
+use loco_rs::orm::migrate::prelude::*;
 
 pub struct Migration;
 
