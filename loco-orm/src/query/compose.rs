@@ -86,6 +86,12 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// Rails `to_sql`: the SQL with every value written in place as a literal. For logs and
     /// tests; what `all` sends has placeholders.
     ///
+    /// # Security
+    ///
+    /// The text is for display and logging, never for execution: values are quoted by
+    /// loco-orm's own rules, which assume `standard_conforming_strings` (no backslash escapes).
+    /// Execute `all`, which binds the values.
+    ///
     /// A read of every column of the model is written `"table".*`, as Rails does; any other
     /// select list is written out.
     pub fn to_sql_inline(&self, dialect: Dialect) -> Result<String> {
@@ -278,6 +284,12 @@ impl<S, T> Select<S, T> {
     }
 
     /// Rails `to_sql`: the SQL with every value written in place as a literal.
+    ///
+    /// # Security
+    ///
+    /// The text is for display and logging, never for execution: values are quoted by
+    /// loco-orm's own rules, which assume `standard_conforming_strings` (no backslash escapes).
+    /// Execute `all`, which binds the values.
     pub fn to_sql_inline(&self, dialect: Dialect) -> Result<String> {
         crate::render::select_inline(&self.ast, dialect)
     }

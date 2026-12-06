@@ -95,6 +95,7 @@ async fn relation__update_all__test_update_all_with_group_by() {
         .group_by(R4Post::id)
         .having(count_of(R4Comment::id).lt(2))
         .select(R4Post::id)
+        .order_by(R4Post::id.asc())
         .all(&tx)
         .await
         .unwrap();
@@ -167,14 +168,15 @@ async fn relation__update_all__test_update_all_with_order_and_limit_and_offset_u
 async fn relation__update_all__test_update_all_ignores_order_without_limit_from_association() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `author.posts_with_comments_and_categories`: posts joined to comments and categorizations, ordered.
+    // `author.posts_with_comments_and_categories`: the author's posts, ordered (the `includes` adds no join).
     let posts = || {
-        R4Post::filter(R4Post::author_id.eq(Id::new(1)))
-            .join(R4Post::comments)
-            .order_by(R4Post::id.asc())
+        R4Post::filter(R4Post::author_id.eq(Id::new(1))).order_by(R4Post::id.asc())
     };
+    let length = R4Post::filter(R4Post::author_id.eq(Id::new(1))).count(&tx).await;
     let updated = posts().change().body("bulk update!").update_all(&tx).await;
-    check("L484", &updated.is_ok());
+    // `assert_equal author.posts_with_comments_and_categories.length, update_all(..)` inside the
+    // `assert_nothing_raised` block: the write succeeded and counted each post once.
+    check("L484", &(updated.as_ref().ok().map(|n| i64::try_from(*n).unwrap()) == length.as_ref().ok().copied()));
 }
 
 // ---- SET values that read a joined table ---------------------------------------------------

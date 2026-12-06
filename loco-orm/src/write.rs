@@ -1254,7 +1254,6 @@ pub struct Changes<M, T> {
     /// Values `clear_change` kept in memory without a pending write.
     accepted: Vec<(&'static str, Bind)>,
     target: Target<M>,
-    bump_lock: bool,
     skip_validation: bool,
     contexts: u64,
     no_touch: bool,
@@ -1331,7 +1330,6 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             sets: Vec::new(),
             forced: Vec::new(),
             accepted: Vec::new(),
-            bump_lock: false,
             skip_validation: false,
             contexts: 0,
             no_touch: false,
@@ -1651,12 +1649,11 @@ fn same_bind(a: &Bind, b: &Bind) -> bool {
 }
 
 impl<M: Writable> Changes<M, ManyRows> {
-    /// Also move the `#[lock_version]` up by one, as Rails' counter updates do
-    /// (`update_counters`, `increment_counter`).
+    /// Kept for generated code: `update_all` always moves the `#[lock_version]` up by one,
+    /// as Rails' does.
     #[doc(hidden)]
     #[must_use]
-    pub const fn __bump_lock(mut self) -> Self {
-        self.bump_lock = true;
+    pub const fn __bump_lock(self) -> Self {
         self
     }
 
@@ -1665,7 +1662,6 @@ impl<M: Writable> Changes<M, ManyRows> {
             sets: Vec::new(),
             forced: Vec::new(),
             accepted: Vec::new(),
-            bump_lock: false,
             skip_validation: false,
             contexts: 0,
             no_touch: false,
@@ -1721,7 +1717,6 @@ impl<M: Writable> Changes<M, ManyRows> {
         let Self {
             mut sets,
             target,
-            bump_lock,
             no_touch,
             ..
         } = self;
@@ -1774,7 +1769,6 @@ impl<M: Writable> Changes<M, ManyRows> {
             return Ok(0);
         }
         // Rails' `update_all` moves a locked model's version up by one, whatever the SET.
-        let _ = bump_lock;
         if let Some(column) = M::LOCK_VERSION
             && !sets.iter().any(|(name, _)| *name == column)
         {
@@ -1833,9 +1827,9 @@ fn bulk_filter<M: Model>(
         && query.ctes.is_empty();
     if !rows_of_the_table {
         let feature = if update {
-            "update_all on a query with grouping, DISTINCT, a set operation or a CTE"
+            "update_all on a query with DISTINCT, a set operation or a CTE"
         } else {
-            "delete_all on a query with grouping, DISTINCT, a set operation or a CTE"
+            "delete_all on a query with DISTINCT, a set operation or a CTE"
         };
         return Err(Error::Unsupported { feature, dialect });
     }
