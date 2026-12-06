@@ -1,0 +1,912 @@
+//! `Node` to SQL text (arch-sql-writer §2.3, step S2).
+//!
+//! Phase A: the output is byte-identical to `legacy::expr` (sea-query), quirks included.
+//! In particular the parenthesisation is a port of sea-query's `binary_expr` and
+//! `common_inner_expr_well_known_greater_precedence` (Q4, Q5): [`prec`] says what
+//! `legacy::expr` would have built, [`needs_parens`] says whether sea-query wraps it.
+//! `Exists`, `Scalar` and `InQuery` are `NotPorted` until S3 and fall back to legacy.
+#![allow(dead_code)] // routed through dml.rs
+
+use super::dialect::SqlDialect;
+use super::sql::{Sink, SinkExt, SqlBuf};
+use crate::ast::{BinOp, FrameBound, FrameUnit, Func, Node, Nulls, WindowAst};
+use crate::error::{Dialect, Error, Result};
+use crate::types::{Bind, LogicalType};
+
+/// Render-internal outcome of a ported writer: `NotPorted` falls back to legacy.
+#[derive(Debug)]
+pub(crate) enum W {
+    Fail(Error),
+    NotPorted(&'static str),
+}
+
+impl From<Error> for W {
+    fn from(e: Error) -> Self {
+        Self::Fail(e)
+    }
+}
+
+pub(crate) type R = std::result::Result<(), W>;
+
+/// The operator an expression renders as, for parenthesisation. Mirrors the sea-query
+/// `BinOper` / `UnOper` values the legacy renderer builds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Op {
+    Eq,
+    Ne,
+    Gt,
+    Ge,
+    Lt,
+    Le,
+    And,
+    Or,
+    Add,
+    Sub,
+    Mul,
+    Div,
+    Like,
+    NotLike,
+    Is,
+    IsNot,
+    In,
+    NotIn,
+    Escape,
+    BitAnd,
+    BitOr,
+    Shl,
+    Shr,
+    /// `BinOper::Custom`: `||`, `#`, `@>`, `&&`.
+    Raw(&'static str),
+    /// The unary `NOT`.
+    Not,
+}
+
+impl Op {
+    fn text(self) -> &'static str {
+        match self {
+            Self::Eq => "=",
+            Self::Ne => "<>",
+            Self::Gt => ">",
+            Self::Ge => ">=",
+            Self::Lt => "<",
+            Self::Le => "<=",
+            Self::And => "AND",
+            Self::Or => "OR",
+            Self::Add => "+",
+            Self::Sub => "-",
+            Self::Mul => "*",
+            Self::Div => "/",
+            Self::Like => "LIKE",
+            Self::NotLike => "NOT LIKE",
+            Self::Is => "IS",
+            Self::IsNot => "IS NOT",
+            Self::In => "IN",
+            Self::NotIn => "NOT IN",
+            Self::Escape => "ESCAPE",
+            Self::BitAnd => "&",
+            Self::BitOr => "|",
+            Self::Shl => "<<",
+            Self::Shr => ">>",
+            Self::Raw(s) => s,
+            Self::Not => "NOT",
+        }
+    }
+
+    fn arithmetic(self) -> bool {
+        matches!(self, Self::Add | Self::Sub | Self::Mul | Self::Div)
+    }
+    fn shift(self) -> bool {
+        matches!(self, Self::Shl | Self::Shr)
+    }
+    fn comparison(self) -> bool {
+        matches!(
+            self,
+            Self::Eq | Self::Ne | Self::Gt | Self::Ge | Self::Lt | Self::Le
+        )
+    }
+    fn is_in(self) -> bool {
+        matches!(self, Self::In | Self::NotIn)
+    }
+    fn like(self) -> bool {
+        matches!(self, Self::Like | Self::NotLike)
+    }
+    fn is_is(self) -> bool {
+        matches!(self, Self::Is | Self::IsNot)
+    }
+    fn logical(self) -> bool {
+        matches!(self, Self::And | Self::Or | Self::Not)
+    }
+    /// sea-query's `common_well_known_left_associative` (`Mod` is never built).
+    fn left_associative(self) -> bool {
+        matches!(
+            self,
+            Self::And | Self::Or | Self::Add | Self::Sub | Self::Mul
+        )
+    }
+}
+
+/// The class of the sea-query `Expr` a node becomes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Prec {
+    /// Column, value, function call, `CASE`, tuple, keyword: never wrapped.
+    Atom,
+    /// `Expr::Custom` / `CustomWithExpr` (every template, `TRUE`, `COUNT(*)`): always wrapped.
+    Custom,
+    /// `Expr::Unary` (`NOT`): always wrapped.
+    Unary,
+    /// `Expr::Binary`.
+    Binary(Op),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Side {
+    Left,
+    Right,
+    /// The operand of a unary operator.
+    Operand,
+}
+
+/// `common_inner_expr_well_known_greater_precedence`: the inner expression binds tighter
+/// than `outer`, so no parentheses.
+fn greater_precedence(inner: Prec, outer: Op) -> bool {
+    match inner {
+        Prec::Atom => true,
+        Prec::Custom | Prec::Unary => false,
+        Prec::Binary(i) => {
+            if i.arithmetic() || i.shift() {
+                outer.comparison() || outer.is_in() || outer.like() || outer.logical()
+            } else if i.comparison() || i.is_in() || i.like() || i.is_is() {
+                outer.logical()
+            } else {
+                false
+            }
+        }
+    }
+}
+
+/// Port of `binary_expr`'s parenthesis decisions (and `Expr::Unary`'s, Q5).
+pub(crate) fn needs_parens(inner: Prec, outer: Op, side: Side) -> bool {
+    if greater_precedence(inner, outer) {
+        return false;
+    }
+    if let Prec::Binary(i) = inner {
+        if side == Side::Left && i == outer && outer.left_associative() {
+            return false;
+        }
+        // `a LIKE b ESCAPE c` is built as `a LIKE (b ESCAPE c)` and written without them.
+        if side == Side::Right && outer.like() && i == Op::Escape {
+            return false;
+        }
+    }
+    true
+}
+
+fn bin_op(op: BinOp) -> Op {
+    match op {
+        BinOp::Eq => Op::Eq,
+        BinOp::Ne => Op::Ne,
+        BinOp::Gt => Op::Gt,
+        BinOp::Ge => Op::Ge,
+        BinOp::Lt => Op::Lt,
+        BinOp::Le => Op::Le,
+        BinOp::And => Op::And,
+        BinOp::Or => Op::Or,
+        BinOp::Add => Op::Add,
+        BinOp::Sub => Op::Sub,
+        BinOp::Mul => Op::Mul,
+        BinOp::Div => Op::Div,
+        BinOp::Concat => Op::Raw("||"),
+        BinOp::BitAnd => Op::BitAnd,
+        BinOp::BitOr => Op::BitOr,
+        BinOp::BitXor => Op::Raw("#"),
+        BinOp::ShiftLeft => Op::Shl,
+        BinOp::ShiftRight => Op::Shr,
+        BinOp::ArrayContains | BinOp::JsonContains => Op::Raw("@>"),
+        BinOp::ArrayOverlaps => Op::Raw("&&"),
+        // Rendered as a template, never as an operator.
+        BinOp::AnyOf => Op::Raw("= ANY"),
+    }
+}
+
+/// What `legacy::expr` builds for `node` on `D`, computed without rendering.
+pub(crate) fn prec<D: SqlDialect>(node: &Node) -> Prec {
+    match node {
+        Node::Column { .. } | Node::AliasRef(_) | Node::Key(_) | Node::Cast(..) => Prec::Atom,
+        Node::Bind(_) => Prec::Atom,
+        Node::Const(_)
+        | Node::BitNot(_)
+        | Node::Between { .. }
+        | Node::Over { .. }
+        | Node::Filter { .. }
+        | Node::CountStar
+        | Node::Star => Prec::Custom,
+        Node::Binary(_, BinOp::BitXor, _) if D::DIALECT == Dialect::Sqlite => Prec::Binary(Op::Sub),
+        Node::Binary(_, BinOp::AnyOf, _) => Prec::Custom,
+        Node::Binary(_, op, _) => Prec::Binary(bin_op(*op)),
+        Node::Not(_) => Prec::Unary,
+        Node::IsNull(_) => Prec::Binary(Op::Is),
+        Node::IsNotNull(_) => Prec::Binary(Op::IsNot),
+        Node::In { list, negated, .. } => {
+            if list.is_empty() {
+                Prec::Custom
+            } else {
+                Prec::Binary(if *negated { Op::NotIn } else { Op::In })
+            }
+        }
+        Node::Like {
+            negated,
+            case_insensitive,
+            ..
+        } => {
+            if *case_insensitive && D::DIALECT == Dialect::Postgres {
+                Prec::Custom
+            } else {
+                Prec::Binary(if *negated { Op::NotLike } else { Op::Like })
+            }
+        }
+        Node::Contains { literal, .. } => {
+            if literal.is_empty() {
+                Prec::Custom
+            } else {
+                Prec::Binary(Op::Gt)
+            }
+        }
+        Node::StartsWith { literal, .. } | Node::EndsWith { literal, .. } => {
+            if literal.is_empty() {
+                Prec::Custom
+            } else {
+                Prec::Binary(Op::Eq)
+            }
+        }
+        Node::Distinct { negated, .. } => match D::DIALECT {
+            Dialect::Sqlite => Prec::Binary(if *negated { Op::Is } else { Op::IsNot }),
+            Dialect::Postgres => Prec::Custom,
+        },
+        Node::Case { operand, .. } => {
+            if operand.is_some() {
+                Prec::Custom
+            } else {
+                Prec::Atom
+            }
+        }
+        Node::Func(func, _) => match func {
+            Func::SumDistinct | Func::AvgDistinct => Prec::Custom,
+            _ => Prec::Atom,
+        },
+        Node::Keyed(inner, _) | Node::Aliased(inner, _) => prec::<D>(inner),
+        // Ported in S3; the parent falls back before this class is used.
+        Node::Exists { negated, .. } => {
+            if *negated {
+                Prec::Unary
+            } else {
+                Prec::Atom
+            }
+        }
+        Node::Scalar(_) => Prec::Atom,
+        Node::InQuery { negated, .. } => Prec::Binary(if *negated { Op::NotIn } else { Op::In }),
+    }
+}
+
+fn unsupported(feature: &'static str, dialect: Dialect) -> W {
+    W::Fail(Error::Unsupported { feature, dialect })
+}
+
+/// `"t"."c"`, or `"s"."t"."c"`: the table splits at the first dot only, as legacy's `col`.
+fn col_ref<S: Sink>(out: &mut S, table: &str, column: &str) {
+    table_ref(out, table);
+    out.push_char('.');
+    out.ident(column);
+}
+
+/// A table as sea-query takes it: `schema.t` is the two parts `"schema"."t"`.
+pub(crate) fn table_ref<S: Sink>(out: &mut S, name: &str) {
+    match name.split_once('.') {
+        Some((schema, table)) => {
+            out.ident(schema);
+            out.push_char('.');
+            out.ident(table);
+        }
+        None => out.ident(name),
+    }
+}
+
+/// `a, b, c` with a writer error type of [`W`] (`SinkExt::list` carries `Error`).
+pub(crate) fn list_w<S: Sink, T>(
+    out: &mut S,
+    items: &[T],
+    mut f: impl FnMut(&mut S, &T) -> R,
+) -> R {
+    for (i, item) in items.iter().enumerate() {
+        if i > 0 {
+            out.push(", ");
+        }
+        f(out, item)?;
+    }
+    Ok(())
+}
+
+/// A binary expression the way sea-query writes it.
+fn binary<S: Sink>(
+    out: &mut S,
+    op: Op,
+    left: (Prec, impl FnOnce(&mut S) -> R),
+    right: (Prec, impl FnOnce(&mut S) -> R),
+) -> R {
+    operand(out, needs_parens(left.0, op, Side::Left), left.1)?;
+    out.push_char(' ');
+    out.push(op.text());
+    out.push_char(' ');
+    operand(out, needs_parens(right.0, op, Side::Right), right.1)
+}
+
+fn operand<S: Sink>(out: &mut S, parens: bool, f: impl FnOnce(&mut S) -> R) -> R {
+    if parens {
+        out.push_char('(');
+    }
+    f(out)?;
+    if parens {
+        out.push_char(')');
+    }
+    Ok(())
+}
+
+/// `tpl`'s `atom`: parenthesise unless the node is an atom.
+fn atom<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
+    operand(out, prec::<D>(node) != Prec::Atom, |o| {
+        expr::<D, S>(node, o)
+    })
+}
+
+/// A bind as a node-less operand of a binary expression (always an atom).
+fn bind_owned_atom<S: Sink>(out: &mut S, bind: Bind) -> R {
+    out.bind_owned(bind)?;
+    Ok(())
+}
+
+fn bind_atom<S: Sink>(out: &mut S, bind: &Bind) -> R {
+    out.bind(bind)?;
+    Ok(())
+}
+
+fn text_bind_owned<S: Sink>(out: &mut S, s: String) -> R {
+    out.bind_owned(Bind::Text(s))?;
+    Ok(())
+}
+
+fn text_bind<S: Sink>(out: &mut S, s: &str) -> R {
+    out.bind_owned(Bind::Text(s.to_string()))?;
+    Ok(())
+}
+
+/// Renders `node` into a throwaway buffer: errors still surface, nothing is written
+/// (legacy renders arguments it then drops).
+fn check<D: SqlDialect>(node: &Node) -> R {
+    expr::<D, SqlBuf<D>>(node, &mut SqlBuf::<D>::default())
+}
+
+fn call<S: Sink>(out: &mut S, name: &str, args: impl FnOnce(&mut S) -> R) -> R {
+    out.push(name);
+    out.push_char('(');
+    args(out)?;
+    out.push_char(')');
+    Ok(())
+}
+
+fn frame_bound<S: Sink>(out: &mut S, bound: FrameBound) {
+    match bound {
+        FrameBound::UnboundedPreceding => out.push("UNBOUNDED PRECEDING"),
+        FrameBound::Preceding(n) => {
+            out.uint(u64::from(n));
+            out.push(" PRECEDING");
+        }
+        FrameBound::CurrentRow => out.push("CURRENT ROW"),
+        FrameBound::Following(n) => {
+            out.uint(u64::from(n));
+            out.push(" FOLLOWING");
+        }
+        FrameBound::UnboundedFollowing => out.push("UNBOUNDED FOLLOWING"),
+    }
+}
+
+fn over<D: SqlDialect, S: Sink>(func: &Node, window: &WindowAst, out: &mut S) -> R {
+    expr::<D, S>(func, out)?;
+    out.push(" OVER (");
+    let mut any = false;
+    if !window.partition.is_empty() {
+        out.push("PARTITION BY ");
+        list_w(out, &window.partition, |o, k| atom::<D, S>(k, o))?;
+        any = true;
+    }
+    if !window.order.is_empty() {
+        if any {
+            out.push_char(' ');
+        }
+        out.push("ORDER BY ");
+        list_w(out, &window.order, |o, term| {
+            atom::<D, S>(&term.expr, o)?;
+            o.push(if term.desc { " DESC" } else { " ASC" });
+            match term.nulls {
+                None => {}
+                Some(Nulls::First) => o.push(" NULLS FIRST"),
+                Some(Nulls::Last) => o.push(" NULLS LAST"),
+            }
+            Ok(())
+        })?;
+        any = true;
+    }
+    if let Some((unit, start, end)) = window.frame {
+        // A frame runs forwards; the databases reject one that cannot.
+        if start == FrameBound::UnboundedFollowing || end == FrameBound::UnboundedPreceding {
+            return Err(W::Fail(Error::Configuration(
+                "a window frame cannot start at UNBOUNDED FOLLOWING or end at UNBOUNDED PRECEDING"
+                    .to_string(),
+            )));
+        }
+        if any {
+            out.push_char(' ');
+        }
+        out.push(match unit {
+            FrameUnit::Rows => "ROWS",
+            FrameUnit::Range => "RANGE",
+            FrameUnit::Groups => "GROUPS",
+        });
+        out.push(" BETWEEN ");
+        frame_bound(out, start);
+        out.push(" AND ");
+        frame_bound(out, end);
+    }
+    out.push_char(')');
+    Ok(())
+}
+
+/// `LIKE` and its relatives (see legacy `like`).
+fn like<D: SqlDialect, S: Sink>(
+    inner: &Node,
+    pattern: &Node,
+    negated: bool,
+    case_insensitive: bool,
+    escape: Option<char>,
+    out: &mut S,
+) -> R {
+    if case_insensitive && D::DIALECT == Dialect::Postgres {
+        atom::<D, S>(inner, out)?;
+        out.push(if negated { " NOT ILIKE " } else { " ILIKE " });
+        atom::<D, S>(pattern, out)?;
+        if let Some(c) = escape {
+            out.push(" ESCAPE ");
+            text_bind_owned(out, c.to_string())?;
+        }
+        return Ok(());
+    }
+    // SQLite folds both sides with `lower`; `LOWER(..)` is a function call, an atom.
+    let side = |node: &Node, o: &mut S| {
+        if case_insensitive {
+            call(o, "LOWER", |o| expr::<D, S>(node, o))
+        } else {
+            expr::<D, S>(node, o)
+        }
+    };
+    let side_prec = |node: &Node| {
+        if case_insensitive {
+            Prec::Atom
+        } else {
+            prec::<D>(node)
+        }
+    };
+    // The right operand is `pattern`, or `pattern ESCAPE c`, which sea-query writes
+    // without parentheses under a LIKE.
+    binary(
+        out,
+        if negated { Op::NotLike } else { Op::Like },
+        (side_prec(inner), |o: &mut S| side(inner, o)),
+        (
+            if escape.is_some() {
+                Prec::Binary(Op::Escape)
+            } else {
+                side_prec(pattern)
+            },
+            |o: &mut S| match escape {
+                None => side(pattern, o),
+                Some(c) => binary(
+                    o,
+                    Op::Escape,
+                    (side_prec(pattern), |o: &mut S| side(pattern, o)),
+                    (Prec::Atom, |o: &mut S| text_bind_owned(o, c.to_string())),
+                ),
+            },
+        ),
+    )
+}
+
+/// The `LENGTH(?)` of a literal: `length(?)`.
+fn length_of<S: Sink>(out: &mut S, literal: &str) -> R {
+    call(out, "length", |o| text_bind(o, literal))
+}
+
+/// Writes one expression. One arm per `Node`.
+#[allow(clippy::too_many_lines)]
+pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
+    let dialect = D::DIALECT;
+    match node {
+        Node::Column { table, column } => {
+            col_ref(out, table, column);
+            Ok(())
+        }
+        Node::Bind(bind) => bind_atom(out, bind),
+        Node::Const(value) => {
+            out.push(if *value { "TRUE" } else { "FALSE" });
+            Ok(())
+        }
+        // SQLite has no XOR operator: the bits of either side less the bits of both.
+        Node::Binary(left, BinOp::BitXor, right) if dialect == Dialect::Sqlite => {
+            let (lp, rp) = (prec::<D>(left), prec::<D>(right));
+            binary(
+                out,
+                Op::Sub,
+                (Prec::Binary(Op::BitOr), |o: &mut S| {
+                    binary(
+                        o,
+                        Op::BitOr,
+                        (lp, |o: &mut S| expr::<D, S>(left, o)),
+                        (rp, |o: &mut S| expr::<D, S>(right, o)),
+                    )
+                }),
+                (Prec::Binary(Op::BitAnd), |o: &mut S| {
+                    binary(
+                        o,
+                        Op::BitAnd,
+                        (lp, |o: &mut S| expr::<D, S>(left, o)),
+                        (rp, |o: &mut S| expr::<D, S>(right, o)),
+                    )
+                }),
+            )
+        }
+        Node::BitNot(inner) => {
+            out.push_char('~');
+            atom::<D, S>(inner, out)
+        }
+        Node::Binary(_, BinOp::ArrayContains | BinOp::ArrayOverlaps | BinOp::AnyOf, _)
+            if dialect != Dialect::Postgres =>
+        {
+            Err(unsupported("array operators", dialect))
+        }
+        Node::Binary(_, BinOp::JsonContains, _) if dialect != Dialect::Postgres => {
+            Err(unsupported("jsonb containment", dialect))
+        }
+        Node::Binary(value, BinOp::AnyOf, array) => {
+            atom::<D, S>(value, out)?;
+            out.push(" = ANY(");
+            expr::<D, S>(array, out)?;
+            out.push_char(')');
+            Ok(())
+        }
+        Node::Binary(left, op, right) => binary(
+            out,
+            bin_op(*op),
+            (prec::<D>(left), |o: &mut S| expr::<D, S>(left, o)),
+            (prec::<D>(right), |o: &mut S| expr::<D, S>(right, o)),
+        ),
+        Node::Not(inner) => {
+            out.push("NOT ");
+            operand(
+                out,
+                needs_parens(prec::<D>(inner), Op::Not, Side::Operand),
+                |o| expr::<D, S>(inner, o),
+            )
+        }
+        Node::IsNull(inner) | Node::IsNotNull(inner) => {
+            let op = if matches!(node, Node::IsNull(_)) {
+                Op::Is
+            } else {
+                Op::IsNot
+            };
+            binary(
+                out,
+                op,
+                (prec::<D>(inner), |o: &mut S| expr::<D, S>(inner, o)),
+                (Prec::Atom, |o: &mut S| {
+                    o.push("NULL");
+                    Ok(())
+                }),
+            )
+        }
+        Node::In {
+            expr: inner,
+            list,
+            negated,
+        } => {
+            if list.is_empty() {
+                // `x IN ()` is not SQL; an empty list matches nothing.
+                out.push(if *negated { "(1 = 1)" } else { "(1 = 0)" });
+                return Ok(());
+            }
+            // Legacy renders the list before the operand, so its error wins.
+            let head = binary(
+                out,
+                if *negated { Op::NotIn } else { Op::In },
+                (prec::<D>(inner), |o: &mut S| expr::<D, S>(inner, o)),
+                (Prec::Atom, |o: &mut S| {
+                    o.push_char('(');
+                    list_w(o, list, |o, item| expr::<D, S>(item, o))?;
+                    o.push_char(')');
+                    Ok(())
+                }),
+            );
+            match head {
+                Err(W::Fail(first)) => {
+                    for item in list {
+                        check::<D>(item)?;
+                    }
+                    Err(W::Fail(first))
+                }
+                other => other,
+            }
+        }
+        Node::Between {
+            expr: inner,
+            low,
+            high,
+        } => {
+            atom::<D, S>(inner, out)?;
+            out.push(" BETWEEN ");
+            atom::<D, S>(low, out)?;
+            out.push(" AND ");
+            atom::<D, S>(high, out)
+        }
+        Node::Like {
+            expr: inner,
+            pattern,
+            negated,
+            case_insensitive,
+            escape,
+        } => like::<D, S>(inner, pattern, *negated, *case_insensitive, *escape, out),
+        // D56: these three never use LIKE, so they need no escaping and are
+        // case-sensitive on both dialects.
+        Node::Contains {
+            expr: inner,
+            literal,
+        } => {
+            if literal.is_empty() {
+                out.push("TRUE");
+                return Ok(());
+            }
+            let name = if dialect == Dialect::Sqlite {
+                "instr"
+            } else {
+                "strpos"
+            };
+            binary(
+                out,
+                Op::Gt,
+                (Prec::Atom, |o: &mut S| {
+                    call(o, name, |o| {
+                        expr::<D, S>(inner, o)?;
+                        o.push(", ");
+                        text_bind(o, literal)
+                    })
+                }),
+                (Prec::Atom, |o: &mut S| bind_owned_atom(o, Bind::I32(0))),
+            )
+        }
+        Node::StartsWith {
+            expr: inner,
+            literal,
+        } => {
+            if literal.is_empty() {
+                out.push("TRUE");
+                return Ok(());
+            }
+            binary(
+                out,
+                Op::Eq,
+                (Prec::Atom, |o: &mut S| match dialect {
+                    Dialect::Sqlite => call(o, "substr", |o| {
+                        expr::<D, S>(inner, o)?;
+                        o.push(", ");
+                        bind_owned_atom(o, Bind::I32(1))?;
+                        o.push(", ");
+                        length_of(o, literal)
+                    }),
+                    Dialect::Postgres => call(o, "left", |o| {
+                        expr::<D, S>(inner, o)?;
+                        o.push(", ");
+                        length_of(o, literal)
+                    }),
+                }),
+                (Prec::Atom, |o: &mut S| text_bind(o, literal)),
+            )
+        }
+        Node::EndsWith {
+            expr: inner,
+            literal,
+        } => {
+            if literal.is_empty() {
+                out.push("TRUE");
+                return Ok(());
+            }
+            binary(
+                out,
+                Op::Eq,
+                (Prec::Atom, |o: &mut S| match dialect {
+                    Dialect::Sqlite => call(o, "substr", |o| {
+                        expr::<D, S>(inner, o)?;
+                        o.push(", ");
+                        binary(
+                            o,
+                            Op::Sub,
+                            (Prec::Atom, |o: &mut S| bind_owned_atom(o, Bind::I32(0))),
+                            (Prec::Atom, |o: &mut S| length_of(o, literal)),
+                        )
+                    }),
+                    Dialect::Postgres => call(o, "right", |o| {
+                        expr::<D, S>(inner, o)?;
+                        o.push(", ");
+                        length_of(o, literal)
+                    }),
+                }),
+                (Prec::Atom, |o: &mut S| text_bind(o, literal)),
+            )
+        }
+        Node::Distinct {
+            left,
+            right,
+            negated,
+        } => match dialect {
+            // SQLite's `IS` and `IS NOT` compare any two values NULL-safely.
+            Dialect::Sqlite => binary(
+                out,
+                if *negated { Op::Is } else { Op::IsNot },
+                (prec::<D>(left), |o: &mut S| expr::<D, S>(left, o)),
+                (prec::<D>(right), |o: &mut S| expr::<D, S>(right, o)),
+            ),
+            Dialect::Postgres => {
+                atom::<D, S>(left, out)?;
+                out.push(if *negated {
+                    " IS NOT DISTINCT FROM "
+                } else {
+                    " IS DISTINCT FROM "
+                });
+                atom::<D, S>(right, out)
+            }
+        },
+        Node::Case {
+            operand: Some(operand),
+            arms,
+            otherwise,
+        } => {
+            out.push("CASE ");
+            atom::<D, S>(operand, out)?;
+            for (candidate, value) in arms {
+                out.push(" WHEN ");
+                atom::<D, S>(candidate, out)?;
+                out.push(" THEN ");
+                atom::<D, S>(value, out)?;
+            }
+            if let Some(value) = otherwise {
+                out.push(" ELSE ");
+                atom::<D, S>(value, out)?;
+            }
+            out.push(" END");
+            Ok(())
+        }
+        Node::Case {
+            operand: None,
+            arms,
+            otherwise,
+        } => {
+            out.push("(CASE");
+            for (cond, value) in arms {
+                out.push(" WHEN (");
+                expr::<D, S>(cond, out)?;
+                out.push(") THEN ");
+                expr::<D, S>(value, out)?;
+            }
+            if let Some(value) = otherwise {
+                out.push(" ELSE ");
+                expr::<D, S>(value, out)?;
+            }
+            out.push(" END)");
+            Ok(())
+        }
+        Node::Func(func, args) => function::<D, S>(*func, args, out),
+        Node::Over { func, window } => over::<D, S>(func, window, out),
+        Node::Filter { aggregate, cond } => {
+            expr::<D, S>(aggregate, out)?;
+            out.push(" FILTER (WHERE ");
+            expr::<D, S>(cond, out)?;
+            out.push_char(')');
+            Ok(())
+        }
+        Node::CountStar => {
+            out.push("COUNT(*)");
+            Ok(())
+        }
+        Node::Star => {
+            out.push_char('*');
+            Ok(())
+        }
+        Node::Keyed(inner, _) | Node::Aliased(inner, _) => expr::<D, S>(inner, out),
+        Node::AliasRef(name) => {
+            out.ident(name);
+            Ok(())
+        }
+        Node::Key(n) => {
+            out.push("\"__k");
+            out.uint(*n as u64);
+            out.push_char('"');
+            Ok(())
+        }
+        Node::Exists { .. } => Err(W::NotPorted("exists")),
+        Node::Scalar(_) => Err(W::NotPorted("scalar subquery")),
+        Node::InQuery { .. } => Err(W::NotPorted("in subquery")),
+        Node::Cast(inner, to) => {
+            let name = match to {
+                LogicalType::BigInt => "BIGINT",
+                LogicalType::Integer => "INTEGER",
+                LogicalType::Double => "DOUBLE PRECISION",
+                LogicalType::Text => "TEXT",
+                _ => return Err(unsupported("cast to this type", dialect)),
+            };
+            call(out, "CAST", |o| {
+                operand(o, prec::<D>(inner) != Prec::Atom, |o| {
+                    expr::<D, S>(inner, o)
+                })?;
+                o.push(" AS ");
+                o.push(name);
+                Ok(())
+            })
+        }
+    }
+}
+
+fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R {
+    let missing = || {
+        W::Fail(Error::Configuration(
+            "function called without an argument".to_string(),
+        ))
+    };
+    // Legacy renders every argument, then uses the first (or all, for COALESCE) and
+    // drops the rest: the dropped ones are checked for errors and written nowhere.
+    let (name, distinct, used) = match func {
+        Func::Count => ("COUNT", false, 1),
+        Func::CountDistinct => ("COUNT", true, 1),
+        Func::Sum => ("SUM", false, 1),
+        Func::SumDistinct => ("SUM", true, 1),
+        Func::Avg => ("AVG", false, 1),
+        Func::AvgDistinct => ("AVG", true, 1),
+        Func::Min => ("MIN", false, 1),
+        Func::Max => ("MAX", false, 1),
+        Func::Lower => ("LOWER", false, 1),
+        Func::Upper => ("UPPER", false, 1),
+        Func::Length => ("length", false, 1),
+        Func::Abs => ("ABS", false, 1),
+        Func::RowNumber => ("ROW_NUMBER", false, 0),
+        Func::Rank => ("RANK", false, 0),
+        Func::DenseRank => ("DENSE_RANK", false, 0),
+        Func::Lag => ("LAG", false, 1),
+        Func::Lead => ("LEAD", false, 1),
+        Func::Coalesce => ("COALESCE", false, usize::MAX),
+    };
+    let used = used.min(args.len());
+    if used == 0 && !matches!(func, Func::RowNumber | Func::Rank | Func::DenseRank) {
+        // Every other function needs its first argument (after the others are checked).
+        for arg in args {
+            check::<D>(arg)?;
+        }
+        return Err(missing());
+    }
+    out.push(name);
+    out.push_char('(');
+    if distinct {
+        out.push("DISTINCT ");
+    }
+    list_w(out, &args[..used], |o, arg| expr::<D, S>(arg, o))?;
+    out.push_char(')');
+    for arg in &args[used..] {
+        check::<D>(arg)?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests;

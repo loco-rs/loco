@@ -18,6 +18,11 @@ pub(crate) trait Sink {
     fn push_char(&mut self, c: char);
     /// A placeholder (plus `CAST(.. AS t[])` for an array) and the normalised bind.
     fn bind(&mut self, b: &Bind) -> Result<()>;
+    /// Like [`Sink::bind`] for a value the caller just built: heap payloads move in
+    /// instead of being cloned.
+    fn bind_owned(&mut self, b: Bind) -> Result<()> {
+        self.bind(&b)
+    }
     /// A `LIMIT`/`OFFSET` value: a bind that must fit `i64` (it was `BigUnsigned`).
     fn bind_u64(&mut self, n: u64) -> Result<()> {
         self.bind(&Bind::I64(i64::try_from(n).map_err(|_| out_of_range(n))?))
@@ -72,6 +77,18 @@ impl<D: SqlDialect> Sink for SqlBuf<D> {
     }
     fn bind(&mut self, b: &Bind) -> Result<()> {
         let (bind, cast) = normalise(b, D::DIALECT)?;
+        self.push_bind(bind, cast);
+        Ok(())
+    }
+    fn bind_owned(&mut self, b: Bind) -> Result<()> {
+        let (bind, cast) = normalise_owned(b, D::DIALECT)?;
+        self.push_bind(bind, cast);
+        Ok(())
+    }
+}
+
+impl<D: SqlDialect> SqlBuf<D> {
+    fn push_bind(&mut self, bind: Bind, cast: Option<&'static str>) {
         // Count after the checks: a failed bind writes nothing.
         let n = self.binds.len() + 1;
         match cast {
@@ -85,7 +102,6 @@ impl<D: SqlDialect> Sink for SqlBuf<D> {
             None => D::placeholder(&mut self.sql, n),
         }
         self.binds.push(bind);
-        Ok(())
     }
 }
 
@@ -233,6 +249,16 @@ pub(crate) fn normalise(b: &Bind, dialect: Dialect) -> Result<(Bind, Option<&'st
         Bind::Unencodable(message) => return Err(Error::Configuration(message.clone())),
         other => (other.clone(), None),
     })
+}
+
+/// [`normalise`] for an owned bind: only arrays and `Unencodable` need the borrowed path.
+pub(crate) fn normalise_owned(b: Bind, dialect: Dialect) -> Result<(Bind, Option<&'static str>)> {
+    match b {
+        Bind::Array(..) | Bind::Null(LogicalType::Array(_)) | Bind::Unencodable(_) => {
+            normalise(&b, dialect)
+        }
+        other => Ok((other, None)),
+    }
 }
 
 fn array_type(element: Element) -> &'static str {
@@ -447,9 +473,11 @@ mod tests {
         for b in binds {
             for d in [Dialect::Sqlite, Dialect::Postgres] {
                 let (n, cast) = normalise(&b, d).unwrap();
-                let legacy =
-                    super::super::legacy::value_to_bind(super::super::legacy::bind_to_value(&b).unwrap(), d)
-                        .unwrap();
+                let legacy = super::super::legacy::value_to_bind(
+                    super::super::legacy::bind_to_value(&b).unwrap(),
+                    d,
+                )
+                .unwrap();
                 assert_eq!(n, legacy, "{b:?}");
                 assert_eq!(n, b, "{b:?}");
                 assert!(cast.is_none());
