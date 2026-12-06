@@ -297,6 +297,8 @@ struct ModelArgs {
     /// order by before the key; a trailing `none` leaves the key out.
     implicit: Vec<Ident>,
     implicit_only: bool,
+    /// `#[model(record_timestamps = false)]`: the managed timestamps are not set unless a write asks.
+    no_record_timestamps: bool,
     /// `#[model(sti(column = field, kinds = [E::A, E::B]))]`: a single-table-inheritance
     /// subtype (D116).
     sti: Option<StiArgs>,
@@ -416,6 +418,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
         params: false,
         implicit: Vec::new(),
         implicit_only: false,
+        no_record_timestamps: false,
         sti: None,
     };
     if args.is_empty() {
@@ -451,6 +454,17 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
                 out.scopes
                     .push((path.path.clone(), name == "default_scope_all_queries"));
             }
+            ("record_timestamps", Meta::NameValue(pair)) => match &pair.value {
+                Expr::Lit(syn::ExprLit { lit: syn::Lit::Bool(b), .. }) => {
+                    out.no_record_timestamps = !b.value;
+                }
+                _ => {
+                    return Err(Error::new(
+                        pair.value.span(),
+                        "`record_timestamps` takes `true` or `false`",
+                    ))
+                }
+            },
             ("implicit_order", Meta::NameValue(pair)) => {
                 let Expr::Array(list) = &pair.value else {
                     return Err(Error::new(
@@ -1728,6 +1742,7 @@ struct Generator<'a> {
     scopes: Vec<(syn::Path, bool)>,
     implicit: Vec<Ident>,
     implicit_only: bool,
+    no_record_timestamps: bool,
     params: bool,
     sti: Option<(&'a Ident, &'a [Expr])>,
     sti_within: Vec<syn::Path>,
@@ -1764,6 +1779,7 @@ impl<'a> Generator<'a> {
             scopes: args.scopes.clone(),
             implicit: args.implicit.clone(),
             implicit_only: args.implicit_only,
+            no_record_timestamps: args.no_record_timestamps,
             params: args.params,
             sti,
             sti_within: args
@@ -2495,6 +2511,7 @@ impl<'a> Generator<'a> {
             Err(e) => return e.to_compile_error(),
         };
         let implicit_only = self.implicit_only;
+        let record_ts = !self.no_record_timestamps;
         let scoped = (!self.scopes.is_empty()).then(|| {
             let all = self
                 .scopes
@@ -2628,6 +2645,7 @@ impl<'a> Generator<'a> {
                 const LOCK_VERSION: ::core::option::Option<&'static str> = #lock_version;
                 const IMPLICIT_ORDER: &'static [&'static str] = &[#(#implicit_names),*];
                 const IMPLICIT_ORDER_ONLY: bool = #implicit_only;
+                const RECORD_TIMESTAMPS: bool = #record_ts;
 
                 type Write = #write_kind;
                 #scoped

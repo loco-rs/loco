@@ -68,6 +68,7 @@ mod a3_gaps;
 mod b2;
 mod a5;
 mod a5_gaps;
+mod autosave_i3;
 mod a5_nested;
 /// `autosave_association_test.rb`: 183 manifest rows, 2 `port`.
 mod autosave_association;

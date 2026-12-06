@@ -1610,6 +1610,45 @@ impl<M: Writable, S> Query<M, S, ()> {
         crate::write::insert_given::<M, E>(given, db).await
     }
 
+    /// The rows `rows` as [`Query::create`] would start them: each over the query's scope.
+    fn scoped_rows<N, I>(&self, rows: I) -> Vec<crate::write::Built<M>>
+    where
+        N: PartialRow<M>,
+        I: IntoIterator<Item = N>,
+    {
+        let scope = self.scope_for_create().values;
+        rows.into_iter()
+            .map(|new| {
+                let mut given = new.__partial();
+                for (column, bind) in &scope {
+                    if !given.iter().any(|(name, _)| name == column) {
+                        given.push((column, bind.clone()));
+                    }
+                }
+                crate::write::Built::new(given)
+            })
+            .collect()
+    }
+
+    /// Rails `Book.create_with(format: "X").insert_all!(rows)`: a bulk insert whose rows
+    /// start with the query's scope (given values win).
+    pub fn insert_many<N, I>(self, rows: I) -> crate::write::InsertMany<M>
+    where
+        N: PartialRow<M>,
+        I: IntoIterator<Item = N>,
+    {
+        crate::write::InsertMany::new(self.scoped_rows(rows))
+    }
+
+    /// Rails `Book.create_with(..).upsert_all(rows)`.
+    pub fn upsert_many<N, I>(self, rows: I) -> crate::upsert::Upsert<M, crate::upsert::Bulk>
+    where
+        N: PartialRow<M>,
+        I: IntoIterator<Item = N>,
+    {
+        crate::upsert::Upsert::__new(self.scoped_rows(rows))
+    }
+
     /// One [`Query::create`] per shape, in order (Rails `relation.create([{..}, {..}])`);
     /// every row starts with the query's scope. The first error stops the loop and the rows
     /// already inserted stay (Rails runs no transaction around it either).

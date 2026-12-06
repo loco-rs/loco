@@ -49,6 +49,8 @@ pub enum Func {
     Min,
     Max,
     Coalesce,
+    Greatest,
+    Least,
     Lower,
     Upper,
     Length,

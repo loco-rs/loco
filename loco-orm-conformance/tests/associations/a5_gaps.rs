@@ -4,46 +4,11 @@
 use crate::common::gap;
 
 #[tokio::test]
-async fn autosave_association__test_autosave_does_not_pass_through_non_custom_validation_contexts()
-{
-    if gap("validation-contexts-associated") {
-        return;
-    }
-    unreachable!("known gap: validation-contexts-associated");
-}
-
-#[tokio::test]
 async fn autosave_association__test_not_resaved_when_unchanged() {
     if gap("autosave-statement-trace") {
         return;
     }
     unreachable!("known gap: autosave-statement-trace");
-}
-
-#[tokio::test]
-async fn autosave_association__test_store_association_in_two_relations_with_one_save() {
-    if gap("shared-new-target") {
-        return;
-    }
-    unreachable!("known gap: shared-new-target");
-}
-
-#[tokio::test]
-async fn autosave_association__test_store_association_in_two_relations_with_one_save_in_existing_object(
-) {
-    if gap("shared-new-target") {
-        return;
-    }
-    unreachable!("known gap: shared-new-target");
-}
-
-#[tokio::test]
-async fn autosave_association__test_store_association_in_two_relations_with_one_save_in_existing_object_with_values(
-) {
-    if gap("shared-new-target") {
-        return;
-    }
-    unreachable!("known gap: shared-new-target");
 }
 
 #[tokio::test]

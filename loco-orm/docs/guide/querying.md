@@ -3640,3 +3640,45 @@ db.transaction(async |tx| {
 ```
 
 `tests/b2_features.rs` runs this page on SQLite and Postgres (`guide_halting_dependent_page`).
+
+
+## 88. Bulk writes through a relation, `record_timestamps`, and shared parents (I3, D186)
+
+`author.books.insert_all!(rows)` is `insert_many` on the has_many proxy: every row carries the owner's
+key, and it wins over a key a row names. `Book.create_with(format: "X").insert_all!(rows)` is
+`insert_many` on the query: the rows start with the query's scope, and a value a row sets wins. Both
+have an `upsert_many` twin. A has-many-through proxy has neither method, where Rails raises
+`ArgumentError`.
+
+```rust,ignore
+author.assoc(Author::books).insert_many([Book::new().name("My little book")]).run(db).await?;
+Book::query().create_with(Book::new().format("X")).insert_many([Book::new().name("A")]).run(db).await?;
+```
+
+`Model.record_timestamps = false` is `#[model(record_timestamps = false)]` (a create, a bulk write or an
+update leaves `created_at` / `updated_at` alone); `record_timestamps: true | false` on one bulk write is
+`.record_timestamps(bool)` on `insert_many`, `upsert` and `upsert_many`, and it decides whether an
+`upsert`'s conflict moves `updated_at`:
+
+```rust,ignore
+Ship::upsert(row).record_timestamps(false).on_conflict(Ship::id).update_all_columns().run(db).await?;
+```
+
+`on_duplicate: Arel.sql("status = MAX(books.status, 1)")` is a typed `set` with `greatest` (SQLite's
+scalar `MAX`, PostgreSQL's `GREATEST`) or `least`:
+
+```rust,ignore
+Book::upsert_many(rows).on_conflict(Book::id).set(Book::status, greatest(Book::status, 1)).run(db).await?;
+```
+
+One new record assigned to two relations (`order.billing = order.shipping = Customer.new`) is
+`belongs_to_both`, saved once; a polymorphic parent is `belongs_to_morph(field, parent)`, saved first
+with the field's kind and key written:
+
+```rust,ignore
+Graph::create(Order::new()).belongs_to_both(Order::billing, Order::shipping, Customer::new()).save(db).await?;
+Graph::create(Chef::new()).belongs_to_morph(Chef::employable, DrinkDesigner::new()).save(db).await?;
+```
+
+`tests/i3_features.rs` runs this page on SQLite and Postgres (`guide_88`, `record_timestamps`,
+`greatest_and_least`, `graph_parents`).

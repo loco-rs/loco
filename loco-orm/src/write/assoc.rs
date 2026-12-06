@@ -39,7 +39,7 @@ pub struct Built<M: Model> {
 }
 
 impl<M: Model> Built<M> {
-    fn new(values: Vec<(&'static str, Bind)>) -> Self {
+    pub(crate) fn new(values: Vec<(&'static str, Bind)>) -> Self {
         Self {
             values,
             _model: PhantomData,
@@ -344,6 +344,26 @@ where
         N: PartialRow<R::Target>,
     {
         self.build(new).create(db).await
+    }
+
+    /// Rails `author.books.insert_all!(rows)`: one bulk insert whose rows all carry this
+    /// owner's key (it wins over a key a row names). A has-many-through has no such method
+    /// (Rails raises `ArgumentError`).
+    pub fn insert_many<N, I>(&self, rows: I) -> crate::write::InsertMany<R::Target>
+    where
+        N: PartialRow<R::Target>,
+        I: IntoIterator<Item = N>,
+    {
+        crate::write::InsertMany::new(rows.into_iter().map(|row| self.build(row)))
+    }
+
+    /// Rails `author.books.upsert_all(rows)`; the rows carry this owner's key.
+    pub fn upsert_many<N, I>(&self, rows: I) -> crate::upsert::Upsert<R::Target, crate::upsert::Bulk>
+    where
+        N: PartialRow<R::Target>,
+        I: IntoIterator<Item = N>,
+    {
+        crate::upsert::Upsert::__new(rows.into_iter().map(|row| self.build(row)))
     }
 
     /// One [`create`](Self::create) per shape, in order (`post.comments.create([{..}, {..}])`);

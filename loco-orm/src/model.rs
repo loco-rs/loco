@@ -50,6 +50,10 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// The columns Loco sets on create and on every update (`updated_at`, `updated_on`:
     /// every field marked `#[timestamp(updated)]`).
     const UPDATED_AT: &'static [&'static str];
+    /// `#[model(record_timestamps = false)]`: the managed timestamps are not set on create
+    /// or by a bulk write unless that write says `.record_timestamps(true)` (Rails'
+    /// `Model.record_timestamps = false`).
+    const RECORD_TIMESTAMPS: bool = true;
     /// `#[model(implicit_order = [..])]` (D162): the columns `first`, `last`, `nth` and
     /// `paginate` order by when the query has no order, before the key's columns.
     #[doc(hidden)]

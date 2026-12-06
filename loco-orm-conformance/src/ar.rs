@@ -390,6 +390,8 @@ pub mod assoc {
     pub mod i1;
     /// Unit I2: the counter-cache models (`src/ar/assoc/i2.rs`).
     pub mod i2;
+    /// Unit I3: the `insert_all` remainder and autosave models (`src/ar/assoc/i3.rs`).
+    pub mod i3;
     pub mod j1;
     pub mod p1;
     /// Unit R1: the relation-merge models (`src/ar/assoc/r1.rs`).
