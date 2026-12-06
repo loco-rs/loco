@@ -3490,3 +3490,20 @@ let none = Topic::filter(Topic::id.is_null()).filter(Topic::id.eq(Id::new(1))).f
 let topic = topic.change().updated_at(at).title("super_title").update(db).await?;
 ```
 
+
+## 85. Counting and listing over an eager load (C3, D183)
+
+Rails' `Post.includes(:comments).order("comments.id").count` is one statement that counts posts, not joined rows, and
+`Company.eager_load(:contracts).ids` lists each company once. `eager_load` over a `has_many` repeats the parent in the
+join, so `count` and `ids` count and list the parent keys once; a distinct `count` (no limit, offset or grouping) is
+`COUNT(DISTINCT "t"."id")`, as Rails sends it. `left_join` without `eager_load` keeps the joined rows:
+
+```rust,ignore
+let shops = || Shop::query().eager_load(Shop::items);
+shops().count(db).await?;                                   // 2 shops, not 3 joined rows
+shops().ids(db).await?;                                      // each key once
+Shop::query().left_join(Shop::items).count(db).await?;       // 3: the joined rows
+Shop::query().left_join(Shop::items).distinct().count(db).await?; // 2
+```
+
+`tests/c3_features.rs` runs this page on SQLite and Postgres (`guide_eager_counts`).
