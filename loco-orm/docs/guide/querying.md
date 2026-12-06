@@ -3388,7 +3388,7 @@ and Postgres (`guide_relation_state`).
 
 Rails' `Topic.second!`, `Topic.offset(2).third` and `Topic.where(..).find(1)` are `nth`, `nth_last`, `required()` and `find` on a query; `order(nil)` is no order at all, so the call is the same:
 
-```rust
+```rust,ignore
 let second = Topic::query().offset(2).nth(2, &tx).await?;      // `Topic.offset(2).third`
 let last = Topic::query().last(&tx).await.required()?;           // `Topic.last!`: NotFound when empty
 let hit = Topic::filter(Topic::approved.eq(false)).find(Id::new(1), &tx).await?;
