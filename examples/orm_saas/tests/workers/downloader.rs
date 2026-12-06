@@ -8,7 +8,7 @@ use serial_test::serial;
 #[tokio::test]
 #[serial]
 async fn can_perform_the_download_worker() {
-    let boot = boot_test::<App>().await.unwrap();
+    let boot = crate::support::boot_test().await.unwrap();
 
     // `perform_later` runs the worker inline under `ForegroundBlocking` (config/test.yaml).
     assert!(DownloadWorker::perform_later(

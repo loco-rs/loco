@@ -23,7 +23,7 @@ macro_rules! configure_insta {
 async fn test_can_validate_model() {
     configure_insta!();
 
-    let _boot = boot_test::<App>()
+    let _boot = crate::support::boot_test()
         .await
         .expect("Failed to boot test application");
 
@@ -40,7 +40,7 @@ async fn test_can_validate_model() {
 async fn can_create_with_password() {
     configure_insta!();
 
-    let boot = boot_test::<App>()
+    let boot = crate::support::boot_test()
         .await
         .expect("Failed to boot test application");
 
@@ -70,7 +70,7 @@ async fn can_create_with_password() {
 async fn handle_create_with_password_with_duplicate() {
     configure_insta!();
 
-    let boot = boot_test::<App>()
+    let boot = crate::support::boot_test()
         .await
         .expect("Failed to boot test application");
     seed::<App>(&boot.app_context)
@@ -95,7 +95,7 @@ async fn handle_create_with_password_with_duplicate() {
 async fn can_find_by_email() {
     configure_insta!();
 
-    let boot = boot_test::<App>()
+    let boot = crate::support::boot_test()
         .await
         .expect("Failed to boot test application");
     seed::<App>(&boot.app_context)
@@ -123,7 +123,7 @@ async fn can_find_by_email() {
 async fn can_find_by_pid() {
     configure_insta!();
 
-    let boot = boot_test::<App>()
+    let boot = crate::support::boot_test()
         .await
         .expect("Failed to boot test application");
     seed::<App>(&boot.app_context)
@@ -145,7 +145,7 @@ async fn can_find_by_pid() {
 async fn can_verification_token() {
     configure_insta!();
 
-    let boot = boot_test::<App>()
+    let boot = crate::support::boot_test()
         .await
         .expect("Failed to boot test application");
     seed::<App>(&boot.app_context)
@@ -188,7 +188,7 @@ async fn can_verification_token() {
 async fn can_set_forgot_password_sent() {
     configure_insta!();
 
-    let boot = boot_test::<App>()
+    let boot = crate::support::boot_test()
         .await
         .expect("Failed to boot test application");
     seed::<App>(&boot.app_context)
@@ -228,7 +228,7 @@ async fn can_set_forgot_password_sent() {
 async fn can_verified() {
     configure_insta!();
 
-    let boot = boot_test::<App>()
+    let boot = crate::support::boot_test()
         .await
         .expect("Failed to boot test application");
     seed::<App>(&boot.app_context)
@@ -263,7 +263,7 @@ async fn can_verified() {
 async fn can_reset_password() {
     configure_insta!();
 
-    let boot = boot_test::<App>()
+    let boot = crate::support::boot_test()
         .await
         .expect("Failed to boot test application");
     seed::<App>(&boot.app_context)
@@ -299,7 +299,7 @@ async fn can_reset_password() {
 #[tokio::test]
 #[serial]
 async fn magic_link() {
-    let boot = boot_test::<App>().await.unwrap();
+    let boot = crate::support::boot_test().await.unwrap();
     seed::<App>(&boot.app_context).await.unwrap();
 
     let user = User::find_by_pid("11111111-1111-1111-1111-111111111111", &boot.app_context.db)
@@ -363,7 +363,7 @@ async fn magic_link() {
 #[tokio::test]
 #[serial]
 async fn unique_email_is_validated_by_the_model() {
-    let boot = boot_test::<App>().await.unwrap();
+    let boot = crate::support::boot_test().await.unwrap();
     seed::<App>(&boot.app_context).await.unwrap();
 
     // `create_with_password` checks first and answers `EntityAlreadyExists`; the model's own
@@ -390,7 +390,7 @@ async fn unique_email_is_validated_by_the_model() {
 #[tokio::test]
 #[serial]
 async fn can_authenticate_by_api_key_and_claims_key() {
-    let boot = boot_test::<App>().await.unwrap();
+    let boot = crate::support::boot_test().await.unwrap();
     seed::<App>(&boot.app_context).await.unwrap();
     let db = &boot.app_context.db;
 
