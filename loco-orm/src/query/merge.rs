@@ -34,7 +34,7 @@ impl<H, T: LoadJoin<R>, R> LoadJoin<R> for (H, T) {
 
 /// `left` without the terms whose subject `other` also tests, then `other`'s terms not yet
 /// there (Rails `WhereClause#merge`: `predicates | other.predicates`).
-fn merge_terms(left: Option<Node>, other: Option<Node>) -> Option<Node> {
+pub(crate) fn merge_terms(left: Option<Node>, other: Option<Node>) -> Option<Node> {
     let Some(other) = other else { return left };
     let other = other.terms();
     let subjects: Vec<Node> = other.iter().filter_map(Node::subject).collect();

@@ -405,6 +405,8 @@ pub mod assoc {
     pub mod c2;
     /// Unit T3: the STI families of the deferred `sti` rows (`src/ar/assoc/t3.rs`).
     pub mod t3;
+    /// Unit T4: the has_many :through remainder (`src/ar/assoc/t4.rs`).
+    pub mod t4;
     pub mod e3;
     pub mod e4;
 
