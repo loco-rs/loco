@@ -182,7 +182,7 @@ async fn associations__test_preload_does_not_concatenate_duplicate_records() {
         .await
         .unwrap();
     let loaded = PPost::query()
-        .with(PPost::comments)
+        .with(PPost::comments.order_by(PComment::id.asc()))
         .preload(vec![post.clone()], &tx)
         .await
         .unwrap();
