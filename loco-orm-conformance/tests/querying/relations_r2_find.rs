@@ -89,7 +89,9 @@ async fn relations__test_reorder_with_take() {
             .take(&tx),
     )
     .await;
-    check("L2028", &post.unwrap());
+    // `assert Post.order(:title).reorder(nil).take`: which row `take` returns is not defined
+    // (unordered), so only that there is one is read; L2030 is the check.
+    post.unwrap().unwrap();
     check(
         "L2030",
         &sql.statements
