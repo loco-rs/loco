@@ -148,6 +148,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D180 | Unit Q6: `finder_test` remainder, 50 rows in file order: 38 ported, 2 na (`spec:type-guaranteed:i64-key`), 6 known_gap (`composite-key-finder`, `eager-load-self-join`, `raw-sql-fragment`); no loco-orm change (guide §83) | see `decisions/D180.md` |
 | D179 | Unit T4: has_many_through remainder (50 rows: 16 ported, 4 `na`, 30 recorded gaps). Through writers store and find the join row by the source `belongs_to`'s `primary_key` column; a relation scope replaces the target's default-scope condition on the same column. | see `decisions/D179.md` |
 | D183 | Unit C3: 49 `calculations_test` rows (32 ported, 16 gapped in `calculations_c3.rs`, one kept S2 gap); `Query::count` / `Query::ids` count and list each parent once over an `eager_load` of a `has_many`, a distinct count is `COUNT(DISTINCT key)`; new oracle `check_inner` reads an `assert_equal` inside a block assertion. | see `decisions/D183.md` |
+| D188 | Unit G2: `batches_test` (27) and `has_one_associations_test` (23) remainders: 31 ported, 8 na(R17) under D60 (`spec:12.4/12.6/12.7/12.8`), 11 known_gap (5 slugs); a `dependent` cycle compiles (boxed cascade) and a row its own cascade removed is deleted, not `NotFound` | see `decisions/D188.md` |
 
 ## D61 — Absent is a gap, not an exclusion (supersedes D60; reopens D47 and SPEC §11/§12 exclusions)
 

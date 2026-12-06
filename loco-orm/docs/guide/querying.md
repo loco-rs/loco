@@ -3622,3 +3622,30 @@ Shop::query().left_join(Shop::items).distinct().count(db).await?; // 2
 ```
 
 `tests/c3_features.rs` runs this page on SQLite and Postgres (`guide_eager_counts`).
+
+## 90. Dependent cascades that come back, and batches with a bound (G2, D188)
+
+A `has_one` with `dependent = delete` whose child has a `belongs_to` with `dependent = delete` back to
+the owner is a cycle (Rails' `User has_one :let_room, dependent: :destroy` / `Room belongs_to :landlord,
+dependent: :destroy`). Deleting the owner deletes the child, the child's `belongs_to` deletes the owner
+again, and the delete that started the walk finds its row already gone. That is a delete, not
+`NotFound`: a model with `dependent` relations whose row has been removed by its own cascade answers
+`Ok(())`. A model without `dependent` relations still answers `Error::NotFound` for a missing row.
+
+```rust,ignore
+#[model(table = "users")]
+#[has_one(room: Room, foreign_key = landlord_id, dependent = delete)]
+pub struct User { pub id: Id<User>, pub name: String }
+
+#[model(table = "rooms")]
+#[belongs_to(landlord: User, foreign_key = landlord_id, dependent = delete)]
+pub struct Room { pub id: Id<Room>, pub landlord_id: Id<User> }
+
+landlord.clone().delete(db).await?;   // the room and the landlord are both gone
+```
+
+`tests/g2_features.rs` runs this page on SQLite and Postgres (`guide_cascade_page`).
+
+Rails' `find_in_batches(start:, finish:)` is `in_batches(load: true)` yielding each batch's rows: a bound on
+the walk is `in_batches(n).load(true).start(key).finish(key)`, and `batch.rows()` holds the batch.
+`find_each` and `find_in_batches` take no bound and answer in key order.

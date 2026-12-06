@@ -46,6 +46,7 @@ mod associations__has_many_through_associations;
 mod associations__has_many_through_disable_joins_associations {}
 /// `associations/has_one_associations_test.rb`: 105 manifest rows, 23 `port`.
 mod associations__has_one_associations;
+mod has_one_g2;
 /// `associations/has_one_through_associations_test.rb`: 52 manifest rows, 13 `port`.
 mod associations__has_one_through_associations;
 /// `associations/has_one_through_disable_joins_associations_test.rb`: 5 manifest rows, 0 `port`.

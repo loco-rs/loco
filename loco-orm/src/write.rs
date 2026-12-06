@@ -1968,7 +1968,9 @@ async fn delete_in<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
         }
     }
     if M::DEPENDENTS {
-        record.__dependents(db).await?;
+        // Boxed: a cascade can come back to this model (`User` -> `Room` -> `User`), and an
+        // async fn cannot contain itself.
+        Box::pin(record.__dependents(db)).await?;
     }
     let ast = DeleteAst {
         table: M::TABLE,
@@ -1977,6 +1979,9 @@ async fn delete_in<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
     let statement = crate::render::delete(&ast, db.dialect())?;
     match db.__execute(statement).await? {
         0 if M::LOCK_VERSION.is_some() => Err(stale(record)),
+        // A cascade that came back to this row (`User` -> `Room` -> `User`, both `dependent`)
+        // has deleted it already, and its own delete ran the hooks: Rails' `destroyed?`.
+        0 if M::DEPENDENTS => Ok(()),
         0 => Err(Error::NotFound { model: M::NAME }),
         _ => {
             if M::TOUCHES {
@@ -1986,7 +1991,7 @@ async fn delete_in<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
                 record.__count_parents(None, -1, db).await?;
             }
             if M::DEPENDENTS_AFTER {
-                record.__dependents_after(db).await?;
+                Box::pin(record.__dependents_after(db)).await?;
             }
             settle::<M, E>(record, Op::Delete, db, pending).await
         }

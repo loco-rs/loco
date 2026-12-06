@@ -1687,6 +1687,7 @@ query is dropped from the subquery.
   inside a note are spaced apart. A relation `scope = |q| q.annotate(..)` annotates `related` and preloads
   (not joins). `Query::create_many(shapes, db) -> Vec<M>` is one `create` per shape (guide §72).
 - `destroy` on a has_many (D176): `rec.assoc(R).destroy(&child, db)`, `destroy_many(&[..], db)` and `destroy_all(db)` (Rails `collection.destroy`) each answer the destroyed records (`Vec<Child>`, by value; Rails' `frozen?` has no counterpart) and delete each child through its own `DELETE` and callbacks whatever `dependent` says, in one transaction; `delete` still honours `dependent` (no `dependent` clears the key). A record that is not a member is skipped; `destroy_all` reads and destroys inside one transaction (guide §80). `HasManyOf::replace(&[..], db)` answers the collection as it now is (`Vec<Child>`, Rails returns the target; `set_ids` still answers how many were added).
+- Dependent cascades (D188): a `has_one` / `belongs_to` pair that both say `dependent = delete` is a cycle; the recursion is boxed, and a row that its own cascade already removed is deleted (`Ok`), not `NotFound`, when its model has `dependent` relations (guide §90).
 
 - `Composed` and `implicit_order` (D162): `impl Composed<M> for Value` (`matches`, `blank`, `compose`) is Rails'
   `composed_of`; `filter(v.matches())`, `filter(V::blank())` and `filter(Cond::any_of(values.iter().map(Composed::matches)))` are
