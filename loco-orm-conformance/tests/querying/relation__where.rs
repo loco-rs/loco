@@ -121,7 +121,9 @@ mod poly {
     async fn relation__where__test_polymorphic_nested_array_where() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let q = R4PriceEstimate::filter(R4PriceEstimate::estimate_of.any_of([treasure(1), treasure(2)]));
+        let q = R4PriceEstimate::filter(
+            R4PriceEstimate::estimate_of.any_of([treasure(1), treasure(2)]),
+        );
         check("L280", &q.to_sql_inline(tx.dialect()));
     }
 
@@ -129,8 +131,11 @@ mod poly {
     async fn relation__where__test_polymorphic_nested_relation_where() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let treasures = R4Treasure::filter(R4Treasure::id.in_list([treasure(1), treasure(2)])).select(R4Treasure::id);
-        let q = R4PriceEstimate::filter(R4PriceEstimate::estimate_of.in_query::<R4Treasure, _, _>(treasures));
+        let treasures = R4Treasure::filter(R4Treasure::id.in_list([treasure(1), treasure(2)]))
+            .select(R4Treasure::id);
+        let q = R4PriceEstimate::filter(
+            R4PriceEstimate::estimate_of.in_query::<R4Treasure, _, _>(treasures),
+        );
         check("L308", &q.to_sql_inline(tx.dialect()));
     }
 
@@ -209,8 +214,18 @@ mod poly {
     async fn relation__where__test_where_not_association_as_nand() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let treasure = R4Treasure::new().name("my_treasure").create(&tx).await.unwrap();
-        R4PriceEstimate::new().estimate_of(treasure.id).price(2).currency("USD").create(&tx).await.unwrap();
+        let treasure = R4Treasure::new()
+            .name("my_treasure")
+            .create(&tx)
+            .await
+            .unwrap();
+        R4PriceEstimate::new()
+            .estimate_of(treasure.id)
+            .price(2)
+            .currency("USD")
+            .create(&tx)
+            .await
+            .unwrap();
         let actual = R4Treasure::query()
             .join(R4Treasure::price_estimates)
             .filter(!(R4PriceEstimate::price.eq(2) & R4PriceEstimate::currency.eq("USD")))
@@ -252,17 +267,30 @@ mod rows {
     async fn relation__where__test_where_with_tuple_syntax() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let first = Topic::find(Id::new(loco_orm_conformance::fixtures::topics::FIRST), &tx).await.unwrap();
-        let third = Topic::find(Id::new(loco_orm_conformance::fixtures::topics::THIRD), &tx).await.unwrap();
+        let first = Topic::find(Id::new(loco_orm_conformance::fixtures::topics::FIRST), &tx)
+            .await
+            .unwrap();
+        let third = Topic::find(Id::new(loco_orm_conformance::fixtures::topics::THIRD), &tx)
+            .await
+            .unwrap();
         // `Topic.where([:id] => [[first.id]])`: a one-column key is the plain column.
         let one = Topic::filter(Topic::id.in_list([first.id])).all(&tx).await;
         check("L106", &relation("Topic", &one));
         let key = (Topic::title, Topic::author_name);
         let conditions = [
-            (first.title.clone().unwrap(), first.author_name.clone().unwrap()),
-            (third.title.clone().unwrap(), third.author_name.clone().unwrap()),
+            (
+                first.title.clone().unwrap(),
+                first.author_name.clone().unwrap(),
+            ),
+            (
+                third.title.clone().unwrap(),
+                third.author_name.clone().unwrap(),
+            ),
         ];
-        let both = Topic::filter(key.in_list(conditions)).order_by(Topic::id.asc()).all(&tx).await;
+        let both = Topic::filter(key.in_list(conditions))
+            .order_by(Topic::id.asc())
+            .all(&tx)
+            .await;
         check("L107", &both);
     }
 
@@ -272,7 +300,8 @@ mod rows {
         let tx = cx.tx().await;
         let david = loco_orm_conformance::fixtures::authors::DAVID;
         // `author.posts.where("posts.id != 1")`, then `Post.where(id: posts)`.
-        let posts = R4Post::filter(R4Post::author_id.eq(Id::new(david)) & R4Post::id.ne(Id::new(1)));
+        let posts =
+            R4Post::filter(R4Post::author_id.eq(Id::new(david)) & R4Post::id.ne(Id::new(1)));
         let joined = R4Post::filter(R4Post::id.in_query(posts.select(R4Post::id)))
             .all(&tx)
             .await
@@ -290,8 +319,14 @@ mod rows {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let david = loco_orm_conformance::fixtures::authors::DAVID;
-        let posts = || R4Post::filter(!R4Post::id.eq(Id::new(1)) & R4Post::author_id.eq(Id::new(david)));
-        let first = posts().order_by(R4Post::id.asc()).first(&tx).await.unwrap().unwrap();
+        let posts =
+            || R4Post::filter(!R4Post::id.eq(Id::new(1)) & R4Post::author_id.eq(Id::new(david)));
+        let first = posts()
+            .order_by(R4Post::id.asc())
+            .first(&tx)
+            .await
+            .unwrap()
+            .unwrap();
         let joined = R4Post::filter(
             R4Post::id.in_query(posts().select(R4Post::id)) & R4Post::title.eq(first.title.clone()),
         )
@@ -305,7 +340,11 @@ mod rows {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let designer = R4CakeDesigner::new().create(&tx).await.unwrap();
-        let chef = R4Chef::new().employable(designer.id).create(&tx).await.unwrap();
+        let chef = R4Chef::new()
+            .employable(designer.id)
+            .create(&tx)
+            .await
+            .unwrap();
         // `CakeDesigner.joins(:chef).where(chefs: { id: chef.id })`: the designers of that chef.
         let designers = R4CakeDesigner::query()
             .join(R4CakeDesigner::chef)
@@ -323,11 +362,14 @@ mod rows {
         let tx = cx.tx().await;
         let david = loco_orm_conformance::fixtures::authors::DAVID;
         // `Author.where(posts: { author_id: Author.where(id: author.id) }).joins(:posts)`.
-        let actual = R4Author::query()
-            .join(R4Author::posts)
-            .filter(R4Post::author_id.in_query(R4Author::filter(R4Author::id.eq(Id::new(david))).select(R4Author::id)))
-            .all(&tx)
-            .await;
+        let actual =
+            R4Author::query()
+                .join(R4Author::posts)
+                .filter(R4Post::author_id.in_query(
+                    R4Author::filter(R4Author::id.eq(Id::new(david))).select(R4Author::id),
+                ))
+                .all(&tx)
+                .await;
         check("L219", &actual);
     }
 
@@ -335,7 +377,9 @@ mod rows {
     async fn relation__where__test_where_with_table_name_and_empty_array() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let n = R4Post::filter(R4Post::id.in_list(Vec::<Id<R4Post>>::new())).count(&tx).await;
+        let n = R4Post::filter(R4Post::id.in_list(Vec::<Id<R4Post>>::new()))
+            .count(&tx)
+            .await;
         check("L389", &n);
     }
 
@@ -344,8 +388,13 @@ mod rows {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let david = loco_orm_conformance::fixtures::authors::DAVID;
-        let posts = R4Post::filter(R4Post::author_id.eq(Id::new(david)) & !R4Post::id.eq(Id::new(1)));
-        let first = posts.invert_where().order_by(R4Post::id.asc()).first(&tx).await;
+        let posts =
+            R4Post::filter(R4Post::author_id.eq(Id::new(david)) & !R4Post::id.eq(Id::new(1)));
+        let first = posts
+            .invert_where()
+            .order_by(R4Post::id.asc())
+            .first(&tx)
+            .await;
         check("L526", &first.map(|p| p.map(|p| *p.id.get())));
     }
 
@@ -353,9 +402,20 @@ mod rows {
     async fn relation__where__test_nested_conditional_on_enum() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let post = R4Post::query().order_by(R4Post::id.asc()).first(&tx).await.unwrap().unwrap();
+        let post = R4Post::query()
+            .order_by(R4Post::id.asc())
+            .first(&tx)
+            .await
+            .unwrap()
+            .unwrap();
         // `enum :label, [:default, ...]`: `label: :default` is 0.
-        R4Comment::new().label(0).post_id(post.id).body("Nice weather today").create(&tx).await.unwrap();
+        R4Comment::new()
+            .label(0)
+            .post_id(post.id)
+            .body("Nice weather today")
+            .create(&tx)
+            .await
+            .unwrap();
         let rows = R4Post::query()
             .join(R4Post::comments)
             .filter(R4Comment::label.eq(0) & R4Comment::body.eq("Nice weather today"))
@@ -389,14 +449,16 @@ mod rows {
         let tx = cx.tx().await;
         let david = loco_orm_conformance::fixtures::authors::DAVID;
         let names = R4Author::filter(R4Author::id.eq(Id::new(david))).select(R4Author::name);
-        let essay = Essay::filter(Essay::writer_type.eq("Author") & Essay::writer_id.in_query(names))
-            .first(&tx)
-            .await;
+        let essay =
+            Essay::filter(Essay::writer_type.eq("Author") & Essay::writer_id.in_query(names))
+                .first(&tx)
+                .await;
         check("L454", &modest_proposal(&essay));
     }
 
     #[tokio::test]
-    async fn relation__where__test_where_on_association_with_relation_performs_subselect_not_two_queries() {
+    async fn relation__where__test_where_on_association_with_relation_performs_subselect_not_two_queries(
+    ) {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let david = loco_orm_conformance::fixtures::authors::DAVID;
@@ -414,21 +476,26 @@ mod rows {
     }
 
     #[tokio::test]
-    async fn relation__where__test_where_on_association_with_custom_primary_key_with_array_of_base() {
+    async fn relation__where__test_where_on_association_with_custom_primary_key_with_array_of_base()
+    {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         // `Essay.where(writer: [author])`: the writer's `name` (its primary key for the association).
-        let essay = Essay::filter(Essay::writer_type.eq("Author") & Essay::writer_id.in_list(["David"]))
-            .first(&tx)
-            .await;
+        let essay =
+            Essay::filter(Essay::writer_type.eq("Author") & Essay::writer_id.in_list(["David"]))
+                .first(&tx)
+                .await;
         check("L469", &modest_proposal(&essay));
     }
 
     #[tokio::test]
-    async fn relation__where__test_where_on_association_with_custom_primary_key_with_array_of_ids() {
+    async fn relation__where__test_where_on_association_with_custom_primary_key_with_array_of_ids()
+    {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let essay = Essay::filter(Essay::writer_id.in_list(["David"])).first(&tx).await;
+        let essay = Essay::filter(Essay::writer_id.in_list(["David"]))
+            .first(&tx)
+            .await;
         check("L475", &modest_proposal(&essay));
     }
 
@@ -439,7 +506,9 @@ mod rows {
         let modest = loco_orm_conformance::fixtures::essays::DAVID_MODEST_PROPOSAL;
         // `has_many :essays, primary_key: :name, foreign_key: :writer_id`.
         let writers = Essay::filter(Essay::id.eq(Id::new(modest))).select(Essay::writer_id);
-        let author = R4Author::filter(R4Author::name.in_query(writers)).first(&tx).await;
+        let author = R4Author::filter(R4Author::name.in_query(writers))
+            .first(&tx)
+            .await;
         check("L482", &author);
     }
 
@@ -448,8 +517,11 @@ mod rows {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let david = loco_orm_conformance::fixtures::authors::DAVID;
-        let addresses = R4Author::filter(R4Author::id.eq(Id::new(david))).select(R4Author::author_address_id);
-        let address = R4AuthorAddress::filter(R4AuthorAddress::id.in_query(addresses)).first(&tx).await;
+        let addresses =
+            R4Author::filter(R4Author::id.eq(Id::new(david))).select(R4Author::author_address_id);
+        let address = R4AuthorAddress::filter(R4AuthorAddress::id.in_query(addresses))
+            .first(&tx)
+            .await;
         check("L488", &address);
     }
 
@@ -459,7 +531,9 @@ mod rows {
         let tx = cx.tx().await;
         // `Essay.where(author: Author.where(name: "David").select(:name))`: `author_id` holds the name.
         let names = R4Author::filter(R4Author::name.eq("David")).select(R4Author::name);
-        let essay = Essay::filter(Essay::author_id.in_query(names)).first(&tx).await;
+        let essay = Essay::filter(Essay::author_id.in_query(names))
+            .first(&tx)
+            .await;
         check("L493", &modest_proposal(&essay));
     }
 
@@ -483,7 +557,9 @@ mod rows {
         let tx = cx.tx().await;
         let mary = loco_orm_conformance::fixtures::categorizations::MARY_THINKING_GENERAL;
         let categorization = R4Categorization::find(Id::new(mary), &tx).await.unwrap();
-        let author = R4Author::find(categorization.author_id.unwrap(), &tx).await.unwrap();
+        let author = R4Author::find(categorization.author_id.unwrap(), &tx)
+            .await
+            .unwrap();
         // `[:category_id, "authors.name"] => [[category_id, author.name]]` over `joins(:author)`.
         let key = (R4Categorization::category_id, R4Author::name);
         let rows = R4Categorization::query()

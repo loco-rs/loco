@@ -33,10 +33,24 @@ fn n(v: impl TryInto<i64>) -> i64 {
 async fn relation__update_all__test_update_all_with_scope() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let tag = R4Tag::query().order_by(R4Tag::id.asc()).first(&tx).await.unwrap().unwrap();
+    let tag = R4Tag::query()
+        .order_by(R4Tag::id.asc())
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     // `scope :tagged_with, ->(id) { joins(:taggings).where(taggings: { tag_id: id }) }`.
-    let tagged = || R4Post::query().join(R4Post::taggings).filter(R4Tagging::tag_id.eq(tag.id));
-    tagged().change().title("rofl").update_all(&tx).await.unwrap();
+    let tagged = || {
+        R4Post::query()
+            .join(R4Post::taggings)
+            .filter(R4Tagging::tag_id.eq(tag.id))
+    };
+    tagged()
+        .change()
+        .title("rofl")
+        .update_all(&tx)
+        .await
+        .unwrap();
     let posts = tagged().all(&tx).await.unwrap();
     check("L41", &n(posts.len() as u64));
     for post in &posts {
@@ -55,13 +69,21 @@ async fn relation__update_all__test_update_all_with_group_by() {
             .group_by(R4Post::id)
             .having(count_of(R4Comment::id).ge(n))
     };
-    most_commented(2).change().title("ig").update_all(&tx).await.unwrap();
+    most_commented(2)
+        .change()
+        .title("ig")
+        .update_all(&tx)
+        .await
+        .unwrap();
     let ids = most_commented(2).select(R4Post::id).all(&tx).await.unwrap();
     check("L62", &n(ids.len() as u64));
     let mut commented = true;
     let mut renamed = true;
     for id in &ids {
-        let comments = R4Comment::filter(R4Comment::post_id.eq(*id)).count(&tx).await.unwrap();
+        let comments = R4Comment::filter(R4Comment::post_id.eq(*id))
+            .count(&tx)
+            .await
+            .unwrap();
         commented &= comments >= 2;
         renamed &= R4Post::find(*id, &tx).await.unwrap().title == "ig";
     }
@@ -107,8 +129,18 @@ async fn relation__update_all__test_update_all_with_group_by_and_having_without_
 }
 
 #[tokio::test]
-async fn relation__update_all__test_update_all_with_order_and_limit_and_offset_updates_subset_only() {
-    let cx = Cx::new(&["authors", "author_addresses", "comments", "companies", "developers", "owners", "posts"]).await;
+async fn relation__update_all__test_update_all_with_order_and_limit_and_offset_updates_subset_only()
+{
+    let cx = Cx::new(&[
+        "authors",
+        "author_addresses",
+        "comments",
+        "companies",
+        "developers",
+        "owners",
+        "posts",
+    ])
+    .await;
     let tx = cx.tx().await;
     // `author.posts_sorted_by_id_limited.offset(1)`: `has_many :posts, -> { order("posts.id").limit(1) }`.
     let limited = || {
@@ -119,7 +151,11 @@ async fn relation__update_all__test_update_all_with_order_and_limit_and_offset_u
     };
     check("L521", &limited().size(&tx).await.map(n));
     check("L522", &limited().limit(2).size(&tx).await.map(n));
-    let updated = limited().change().body("bulk update!").update_all(&tx).await;
+    let updated = limited()
+        .change()
+        .body("bulk update!")
+        .update_all(&tx)
+        .await;
     check("L523", &updated.map(n));
     let thinking = R4Post::find(Id::new(2), &tx).await.unwrap();
     check("L524", &thinking.body);
@@ -150,7 +186,11 @@ async fn relation__update_all__test_dynamic_update_all_with_one_joined_table() {
     let toys = || Toy::query().join(Toy::pet).all_rows();
     check("L119", &toys().count(&tx).await);
     // `toys.update_all("name = pets.name")`.
-    let updated = toys().change().name(joined::<Toy, _>(Pet::name)).update_all(&tx).await;
+    let updated = toys()
+        .change()
+        .name(joined::<Toy, _>(Pet::name))
+        .update_all(&tx)
+        .await;
     check("L120", &updated.map(n));
     for toy in toys().order_by(Toy::toy_id.asc()).all(&tx).await.unwrap() {
         check("L123", &toy.name);
@@ -158,13 +198,18 @@ async fn relation__update_all__test_dynamic_update_all_with_one_joined_table() {
 }
 
 #[tokio::test]
-async fn relation__update_all__test_dynamic_update_all_with_one_join_on_the_target_and_one_indirect_join() {
+async fn relation__update_all__test_dynamic_update_all_with_one_join_on_the_target_and_one_indirect_join(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Toy.joins(pet: [:owner])`.
     let toys = || Toy::query().join(Toy::pet).join(Pet::owner).all_rows();
     check("L145", &toys().count(&tx).await);
-    let updated = toys().change().name(joined::<Toy, _>(Owner::name)).update_all(&tx).await;
+    let updated = toys()
+        .change()
+        .name(joined::<Toy, _>(Owner::name))
+        .update_all(&tx)
+        .await;
     check("L146", &updated.map(n));
     for toy in toys().order_by(Toy::toy_id.asc()).all(&tx).await.unwrap() {
         check("L149", &toy.name);
@@ -240,7 +285,12 @@ async fn relation__update_all__test_dynamic_update_all_with_two_joins_on_the_tar
             .await
             .unwrap();
     }
-    let developers = || R4Developer::query().join(R4Developer::firm).join(R4Developer::mentor).all_rows();
+    let developers = || {
+        R4Developer::query()
+            .join(R4Developer::firm)
+            .join(R4Developer::mentor)
+            .all_rows()
+    };
     check("L175", &developers().count(&tx).await);
     let updated = developers()
         .change()
@@ -294,10 +344,7 @@ fn ids() -> [Id<Person>; 3] {
 }
 
 /// What the three locking rows read after the write: `[now] * 3` and `expected` versions.
-async fn locked_people(
-    line: [&str; 2],
-    tx: &loco_orm::Transaction<'_>,
-) {
+async fn locked_people(line: [&str; 2], tx: &loco_orm::Transaction<'_>) {
     let people = || Person::filter(Person::id.in_list(ids())).order_by(Person::id.asc());
     let stamps = people().select(Person::updated_at).all(tx).await;
     check(line[0], &stamps);
@@ -329,7 +376,11 @@ async fn relation__update_all__test_update_counters_cares_about_optimistic_locki
     let tx = cx.tx().await;
     let david = Person::find(Id::new(people::DAVID), &tx).await.unwrap();
     // `people.update_counters(touch: { time: now })`.
-    Person::counters(ids()).touch_at(now).update(&tx).await.unwrap();
+    Person::counters(ids())
+        .touch_at(now)
+        .update(&tx)
+        .await
+        .unwrap();
     locked_people(["L414", "L415"], &tx).await;
     check_err("L417", &david.touch(&tx).await);
 }
@@ -355,8 +406,19 @@ async fn relation__update_all__test_klass_level_update_all() {
     let cx = Cx::at(&["people"], now).await;
     let tx = cx.tx().await;
     // `Person.update_all(updated_at: now)`.
-    Person::query().all_rows().change().updated_at(now.naive_utc()).update_all(&tx).await.unwrap();
-    for person in Person::query().order_by(Person::id.asc()).all(&tx).await.unwrap() {
+    Person::query()
+        .all_rows()
+        .change()
+        .updated_at(now.naive_utc())
+        .update_all(&tx)
+        .await
+        .unwrap();
+    for person in Person::query()
+        .order_by(Person::id.asc())
+        .all(&tx)
+        .await
+        .unwrap()
+    {
         check("L455", &person.updated_at);
     }
 }
@@ -367,8 +429,18 @@ async fn relation__update_all__test_klass_level_touch_all() {
     let cx = Cx::at(&["people"], now).await;
     let tx = cx.tx().await;
     // `Person.touch_all(time: now)`.
-    Person::query().all_rows().change().touch_all(Some(now), &tx).await.unwrap();
-    for person in Person::query().order_by(Person::id.asc()).all(&tx).await.unwrap() {
+    Person::query()
+        .all_rows()
+        .change()
+        .touch_all(Some(now), &tx)
+        .await
+        .unwrap();
+    for person in Person::query()
+        .order_by(Person::id.asc())
+        .all(&tx)
+        .await
+        .unwrap()
+    {
         check("L471", &person.updated_at);
     }
 }
@@ -398,7 +470,8 @@ async fn relation__update_all__test_update_all_doesnt_ignore_order() {
 
 /// `Cpk::Order.left_joins(:order_agreements)`: a composite primary key.
 #[tokio::test]
-async fn relation__update_all__test_update_all_with_left_joins_composite_primary_key_can_reference_joined_table() {
+async fn relation__update_all__test_update_all_with_left_joins_composite_primary_key_can_reference_joined_table(
+) {
     if gap("persistence-composite-key") {
         return;
     }

@@ -67,7 +67,9 @@ fn snapshots() {
     // Row values.
     let rows = r#"SELECT "r4_items".* FROM "r4_items" WHERE ("r4_items"."name", "r4_items"."score") IN (('Tea', 1), ('Mug', 2))"#;
     both(
-        &Item::filter((Item::name, Item::score).in_list([("Tea".to_owned(), 1), ("Mug".to_owned(), 2)])),
+        &Item::filter(
+            (Item::name, Item::score).in_list([("Tea".to_owned(), 1), ("Mug".to_owned(), 2)]),
+        ),
         rows,
         rows,
     );
@@ -84,10 +86,17 @@ async fn sent<T>(
 }
 
 /// Rails `Item.where(..).update_all(..)` over groups and over joins.
-async fn guide_inline_and_grouped(db: &Db, log: &Arc<Mutex<Vec<String>>>, dialect: Dialect) -> Result<()> {
+async fn guide_inline_and_grouped(
+    db: &Db,
+    log: &Arc<Mutex<Vec<String>>>,
+    dialect: Dialect,
+) -> Result<()> {
     // `to_sql` with literals: for logs and tests.
     let sql = Item::filter(Item::name.eq("Tea")).to_sql_inline(dialect)?;
-    assert_eq!(sql, r#"SELECT "r4_items".* FROM "r4_items" WHERE "r4_items"."name" = 'Tea'"#);
+    assert_eq!(
+        sql,
+        r#"SELECT "r4_items".* FROM "r4_items" WHERE "r4_items"."name" = 'Tea'"#
+    );
 
     // `group(:id).having("MAX(score) >= 3").update_all(name: "kept")`: the groups that survive.
     let ids: Vec<Id<Item>> = Item::query().select(Item::id).all(db).await?;
@@ -103,9 +112,19 @@ async fn guide_inline_and_grouped(db: &Db, log: &Arc<Mutex<Vec<String>>>, dialec
     .await?;
     assert_eq!(n, 2);
     let placeholder = if dialect == Dialect::Sqlite { "?" } else { "$" };
-    assert!(statements[0].starts_with(r#"UPDATE "r4_items" SET "name" = "#), "{statements:?}");
-    assert!(statements[0].contains(r#"WHERE "r4_items"."id" IN (SELECT "r4_items"."id" FROM "r4_items" WHERE "#), "{statements:?}");
-    assert!(statements[0].contains(r#"GROUP BY "r4_items"."id" HAVING MAX("r4_items"."score") >= "#), "{statements:?}");
+    assert!(
+        statements[0].starts_with(r#"UPDATE "r4_items" SET "name" = "#),
+        "{statements:?}"
+    );
+    assert!(
+        statements[0]
+            .contains(r#"WHERE "r4_items"."id" IN (SELECT "r4_items"."id" FROM "r4_items" WHERE "#),
+        "{statements:?}"
+    );
+    assert!(
+        statements[0].contains(r#"GROUP BY "r4_items"."id" HAVING MAX("r4_items"."score") >= "#),
+        "{statements:?}"
+    );
     assert!(statements[0].contains(placeholder));
     assert_eq!(Item::filter(Item::name.eq("kept")).count(db).await?, 2);
 
@@ -127,7 +146,11 @@ async fn guide_inline_and_grouped(db: &Db, log: &Arc<Mutex<Vec<String>>>, dialec
         r#"UPDATE "r4_tags" "__active_record_update_alias" SET "label" = "r4_items"."name" FROM "r4_tags" INNER JOIN "r4_items" ON "r4_items"."id" = "r4_tags"."item_id" WHERE "r4_tags"."id" = "__active_record_update_alias"."id""#
     };
     assert_eq!(statements, [alias]);
-    let labels: Vec<String> = Tag::query().select(Tag::label).order_by(Tag::id.asc()).all(db).await?;
+    let labels: Vec<String> = Tag::query()
+        .select(Tag::label)
+        .order_by(Tag::id.asc())
+        .all(db)
+        .await?;
     assert_eq!(labels, ["Tea", "kept", "kept"]);
 
     // `COALESCE(a, b)` of two expressions.
@@ -148,7 +171,11 @@ async fn every_check(db: &Db, ddl: &[&str], dialect: Dialect) -> Result<()> {
         items.push(Item::new().name(name).score(score).create(db).await?);
     }
     for (item, label) in [(0, "a"), (1, "b"), (2, "c")] {
-        Tag::new().item_id(items[item].id).label(label).create(db).await?;
+        Tag::new()
+            .item_id(items[item].id)
+            .label(label)
+            .create(db)
+            .await?;
     }
     snapshots();
     guide_inline_and_grouped(db, &log, dialect).await
