@@ -36,7 +36,8 @@ You are the coordinator of the Loco ORM build. Run `/orm-resume` and follow this
   - G2 (D188): round 1 fixed. Told to merge the base and port its 6 cpk rows, then report.
   - LT (D189): sent back (counter_cache decrement must also bump lock_version, as in Rails; dropped refute_equal timestamps; folded bools; vacuous touch tests). Also port its 4 cpk rows.
   - PK (D190): sent back (D178 captures, unordered lists, no check_sql, self-join holes in load.rs). Ruling: new equivalence reason `join-alias-name`. Also port its 2 cpk rows.
-  - Next: D191, §93.
+  - EN: integer-backed #[db_enum(int)] build unit, then the integer-enum and sti-integer-discriminator rows. D191 §93, session_01GMTETgCoZvZqs2SXdpxEVq, launched from 4c3b60a9.
+  - Next: D192, §94.
 - 22:00: Verify 44 is GREEN after the I3 and A6 merges. KPI 2: sqlite 2562/3903 (65.6%), pg 2608/3945 (66.1%). KPI 4: 0 of 3455. The status page is republished (1796594437-0759).
   - CK is ACCEPTED at ad97389c (review round 1 fixed; its sql-equivalences shrink only dropped duplicates). Merging it now.
   - Running: G2 (D188), LT (D189), PK (D190). Next: D191, §93.
