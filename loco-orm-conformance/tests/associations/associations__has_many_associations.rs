@@ -683,14 +683,6 @@ async fn associations__has_many_associations__test_delete_all_association_with_p
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_dependence() {
-    // Rails L1905: sti
-    if gap("sti") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn associations__has_many_associations__test_dependence_for_associations_with_hash_condition() {
     // `has_many :thinking_posts, -> { where(title: "So I was thinking") }, dependent: :delete_all`:
     // destroying the author deletes only the rows the scope reaches.
@@ -715,14 +707,6 @@ async fn associations__has_many_associations__test_three_levels_of_dependence() 
 async fn associations__has_many_associations__test_dependence_with_transaction_support_on_failure() {
     // Rails L1937: singleton-method
     if gap("singleton-method") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_dependence_on_account() {
-    // Rails L1948: sti
-    if gap("sti") {
         return;
     }
 }
@@ -911,14 +895,6 @@ async fn associations__has_many_associations__test_destroy_with_bang_bubbles_err
 async fn associations__has_many_associations__test_create_children_could_be_rolled_back_by_after_save() {
     // Rails L3177: association-state
     if gap("association-state") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_has_many_association_with_same_foreign_key_name() {
-    // Rails L3198: sti
-    if gap("sti") {
         return;
     }
 }

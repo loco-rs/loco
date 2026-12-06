@@ -202,3 +202,46 @@ pub struct HJob {
     pub ideal_reference_id: Option<Id<HReference>>,
 }
 crate::ser_model!(HJob);
+
+// ---- Firm: dependent clients and account (`dependence`, `dependence_on_account`) -------------
+
+/// `Firm`: `has_many :clients, dependent: :destroy`, `has_one :account, dependent: :destroy`,
+/// `has_many :comments, foreign_key: "company"`.
+#[model(table = "companies")]
+#[has_many(clients: HFirmClient, foreign_key = firm_id, dependent = delete, scope = |q| q.filter(HFirmClient::type_.eq("Client")).order_by(HFirmClient::id))]
+#[has_one(account: HFirmAccount, foreign_key = firm_id, dependent = delete)]
+#[has_many(comments: HFirmComment, foreign_key = company)]
+pub struct HFirm {
+    pub id: Id<HFirm>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub name: Option<String>,
+}
+crate::ser_model!(HFirm);
+
+/// A client of `HFirm#clients` (`firm_id`).
+#[model(table = "companies")]
+pub struct HFirmClient {
+    pub id: Id<HFirmClient>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub firm_id: Option<Id<HFirm>>,
+    pub name: Option<String>,
+}
+crate::ser_model!(HFirmClient);
+
+/// `Account` of `HFirm#account`.
+#[model(table = "accounts")]
+pub struct HFirmAccount {
+    pub id: Id<HFirmAccount>,
+    pub firm_id: Option<Id<HFirm>>,
+}
+crate::ser_model!(HFirmAccount);
+
+/// `Comment` read through `Firm#comments` (`comments.company`).
+#[model(table = "comments")]
+pub struct HFirmComment {
+    pub id: Id<HFirmComment>,
+    pub company: Option<Id<HFirm>>,
+}
+crate::ser_model!(HFirmComment);

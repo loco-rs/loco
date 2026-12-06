@@ -429,3 +429,39 @@ async fn associations__has_many_associations__test_has_many_with_out_of_range_va
     let jobs = reference.related(HReference::ideal_jobs).all(&tx).await.unwrap();
     check("L3190", &relation("Job", &Ok(jobs)));
 }
+
+#[tokio::test]
+async fn associations__has_many_associations__test_dependence() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = HFirm::find(1, &tx).await.unwrap();
+    check(
+        "L1907",
+        &firm.related(HFirm::clients).count(&tx).await.unwrap(),
+    );
+    firm.clone().delete(&tx).await.unwrap();
+    let left = HFirmClient::query()
+        .filter(HFirmClient::firm_id.eq(firm.id))
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L1909", &left.iter().map(|c| c.id).collect::<Vec<_>>());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_dependence_on_account() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    HFirm::find(1, &tx).await.unwrap().delete(&tx).await.unwrap();
+    // `assert_equal num_accounts - 1, Account.count`: Rails recorded the expected count
+    check("L1951", &HFirmAccount::query().count(&tx).await.unwrap());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_has_many_association_with_same_foreign_key_name() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = HFirm::find(15, &tx).await.unwrap();
+    let comment = firm.related(HFirm::comments).first(&tx).await.unwrap();
+    check("L3199", &comment.is_some());
+}
