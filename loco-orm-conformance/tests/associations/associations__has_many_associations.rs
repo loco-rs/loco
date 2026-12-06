@@ -528,14 +528,6 @@ async fn associations__has_many_associations__test_finding_using_primary_key() {
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_find_ids() {
-    // Rails L782: sti
-    if gap("sti") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn associations__has_many_associations__test_find_all_with_include_and_conditions() {
     // Rails L971: raw-sql-fragment
     if gap("raw-sql-fragment") {
@@ -579,22 +571,6 @@ async fn associations__has_many_associations__test_default_select() {
 async fn associations__has_many_associations__test_select_query_method() {
     // Rails L1005: partial-select
     if gap("partial-select") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_select_without_foreign_key() {
-    // Rails L1019: partial-select
-    if gap("partial-select") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_create_with_bang_on_has_many_raises_when_record_not_saved() {
-    // Rails L1063: association-state
-    if gap("association-state") {
         return;
     }
 }
@@ -879,14 +855,6 @@ async fn associations__has_many_associations__test_calling_size_on_an_associatio
 async fn associations__has_many_associations__test_calling_empty_on_an_association_that_has_not_been_loaded_performs_a_query() {
     // Rails L3091: collection-proxy
     if gap("collection-proxy") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_destroy_with_bang_bubbles_errors_from_associations() {
-    // Rails L3145: assoc-fixture-models
-    if gap("assoc-fixture-models") {
         return;
     }
 }

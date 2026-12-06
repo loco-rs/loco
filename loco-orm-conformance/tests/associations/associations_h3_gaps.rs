@@ -177,13 +177,6 @@ async fn associations__has_many_associations__test_collection_for_new_record_own
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_replace_with_less_and_dependent_nullify() {
-    if gap("company-self-association") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn associations__has_many_associations__test_replace_failure() {
     if gap("replace-failure") {
         return;

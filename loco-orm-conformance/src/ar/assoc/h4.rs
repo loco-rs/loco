@@ -210,6 +210,7 @@ crate::ser_model!(HJob);
 #[model(table = "companies")]
 #[has_many(clients: HFirmClient, foreign_key = firm_id, dependent = delete, scope = |q| q.filter(HFirmClient::type_.eq("Client")).order_by(HFirmClient::id))]
 #[has_one(account: HFirmAccount, foreign_key = firm_id, dependent = delete)]
+#[has_many(accounts: HFirmAccount, foreign_key = firm_id)]
 #[has_many(comments: HFirmComment, foreign_key = company)]
 pub struct HFirm {
     pub id: Id<HFirm>,
@@ -235,6 +236,7 @@ crate::ser_model!(HFirmClient);
 pub struct HFirmAccount {
     pub id: Id<HFirmAccount>,
     pub firm_id: Option<Id<HFirm>>,
+    pub credit_limit: Option<i32>,
 }
 crate::ser_model!(HFirmAccount);
 
@@ -245,3 +247,31 @@ pub struct HFirmComment {
     pub company: Option<Id<HFirm>>,
 }
 crate::ser_model!(HFirmComment);
+
+// ---- AuthorWithErrorDestroyingAssociation ------------------------------------------------------
+
+/// `AuthorWithErrorDestroyingAssociation`: `has_many :posts, class_name: "PostWithErrorDestroying",
+/// dependent: :destroy`.
+#[model(table = "authors")]
+#[has_many(posts: PostWithErrorDestroying, foreign_key = author_id, dependent = delete)]
+pub struct AuthorWithErrorDestroyingAssociation {
+    pub id: Id<AuthorWithErrorDestroyingAssociation>,
+    pub name: String,
+}
+crate::ser_model!(AuthorWithErrorDestroyingAssociation);
+
+/// `PostWithErrorDestroying`: a destroy that adds an error and aborts.
+#[model(table = "posts", callbacks)]
+pub struct PostWithErrorDestroying {
+    pub id: Id<PostWithErrorDestroying>,
+    pub author_id: Option<Id<AuthorWithErrorDestroyingAssociation>>,
+    pub title: String,
+    pub body: String,
+}
+crate::ser_model!(PostWithErrorDestroying);
+
+impl Callbacks for PostWithErrorDestroying {
+    fn before_delete(&self) -> Result<()> {
+        Err(Error::aborted::<Self>(Op::Delete))
+    }
+}

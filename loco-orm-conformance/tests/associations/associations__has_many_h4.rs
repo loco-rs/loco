@@ -465,3 +465,64 @@ async fn associations__has_many_associations__test_has_many_association_with_sam
     let comment = firm.related(HFirm::comments).first(&tx).await.unwrap();
     check("L3199", &comment.is_some());
 }
+
+#[tokio::test]
+async fn associations__has_many_associations__test_create_with_bang_on_has_many_raises_when_record_not_saved() {
+    use loco_orm_conformance::ar::assoc::a5;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = a5::Firm::query().first(&tx).await.unwrap().unwrap();
+    check_err(
+        "L1064",
+        &firm.assoc(a5::Firm::clients).create(a5::Client::new(), &tx).await,
+    );
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_destroy_with_bang_bubbles_errors_from_associations() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let author = AuthorWithErrorDestroyingAssociation::query().first(&tx).await.unwrap().unwrap();
+    check_err("L3146", &author.delete(&tx).await);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_replace_with_less_and_dependent_nullify() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let core = HCore::find(6, &tx).await.unwrap();
+    core.assoc(HCore::companies).replace(&[], &tx).await.unwrap();
+    // `assert_equal num_companies, Company.count`: nullify keeps every row
+    check("L2082", &HCoreCompany::query().count(&tx).await.unwrap());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_find_ids() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = CFirm::query().first(&tx).await.unwrap().unwrap();
+    let clients = || firm.related(CFirm::clients);
+    // `firm.clients.find` with no id (L785) has no typed form: `find` takes its key.
+    let client = clients().find(2, &tx).await.unwrap();
+    check("L792", &AsRails(&client));
+    let two = clients().find_many([2, 3], &tx).await.unwrap();
+    check("L796", &two.len());
+    check("L797", &AsRails(&two[0]));
+    check_err("L799", &clients().find_many([2, 99], &tx).await);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_select_without_foreign_key() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = HFirm::find(1, &tx).await.unwrap();
+    let whole = firm.related(HFirm::accounts).first(&tx).await.unwrap().unwrap();
+    let selected = firm
+        .related(HFirm::accounts)
+        .select(HFirmAccount::credit_limit)
+        .first(&tx)
+        .await
+        .unwrap();
+    assert_eq!(Some(whole.credit_limit), selected);
+    check("L1020", &selected.flatten());
+}
