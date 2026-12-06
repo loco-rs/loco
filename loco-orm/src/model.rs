@@ -192,6 +192,16 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         async { Ok(()) }
     }
 
+    /// Whether a `belongs_to` has a `dependent` option (Rails `dependent: :destroy` / `:delete`).
+    #[doc(hidden)]
+    const DEPENDENTS_AFTER: bool = false;
+
+    /// Run the `dependent` options of the `belongs_to` relations, after the record's own `DELETE`.
+    #[doc(hidden)]
+    fn __dependents_after<E: Executor>(&self, _db: &E) -> impl Future<Output = Result<()>> + Send {
+        async { Ok(()) }
+    }
+
     /// Whether the model declared `#[model(default_scope = ..)]` (D109).
     #[doc(hidden)]
     const SCOPED: bool = false;

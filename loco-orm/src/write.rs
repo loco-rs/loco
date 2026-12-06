@@ -1756,6 +1756,9 @@ async fn delete_in<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
             if M::COUNTS {
                 record.__count_parents(None, -1, db).await?;
             }
+            if M::DEPENDENTS_AFTER {
+                record.__dependents_after(db).await?;
+            }
             settle::<M, E>(record, Op::Delete, db, pending).await
         }
     }

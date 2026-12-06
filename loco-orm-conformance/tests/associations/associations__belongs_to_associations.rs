@@ -3,11 +3,12 @@
 //! `create_firm` / `create_account!` on a belongs_to are the child create plus the owner's
 //! key set (`SPEC` 5.2: no second way to write the insert). `Client` is a `companies` row.
 //! A whole `Company` record is compared through `AsRails` (enum `status`, virtual `metadata`).
-use crate::common::gap;
+use crate::common::{gap, relation};
 use loco_orm_conformance::ar::assoc::{
     Account, AsRails, Author, Client, ColumnRow, Company, Invoice, LineItem, Post, RecordRow, Ship,
     Treasure,
 };
+use loco_orm_conformance::ar::assoc::e3::{self, EAddress, EAuthor};
 use loco_orm_conformance::ar::assoc::i2::{Reply, Topic};
 use loco_orm_conformance::prelude::*;
 
@@ -669,10 +670,22 @@ async fn associations__belongs_to_associations__test_counter_cache() {
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_concurrent_counter_cache_double_destroy() {
-    // Rails L1021: relation-through
-    if gap("relation-through") {
-        return;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = Topic::new().title("Zoom-zoom-zoom").create(&tx).await.unwrap();
+    for _ in 0..5 {
+        topic.assoc(Topic::replies).create(Reply::new().title("re: zoom"), &tx).await.unwrap();
     }
+    check("L1028", &replies_count(topic.id, &tx).await);
+    check("L1029", &topic.related(Topic::replies).count(&tx).await.unwrap());
+    let reply = topic.related(Topic::replies).first(&tx).await.unwrap().unwrap();
+    let clone = Reply::find(reply.id, &tx).await.unwrap();
+    reply.delete(&tx).await.unwrap();
+    check("L1035", &replies_count(topic.id, &tx).await);
+    // The second destroy finds the row gone and moves nothing.
+    let _ = clone.delete(&tx).await;
+    check("L1038", &replies_count(topic.id, &tx).await);
+    check("L1039", &topic.related(Topic::replies).count(&tx).await.unwrap());
 }
 
 #[tokio::test]
@@ -685,18 +698,28 @@ async fn associations__belongs_to_associations__test_custom_counter_cache() {
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_replace_counter_cache() {
-    // Rails L1057: relation-through
-    if gap("relation-through") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = Topic::new().title("Zoom-zoom-zoom").create(&tx).await.unwrap();
+    let reply = Reply::new().title("re: zoom").create(&tx).await.unwrap();
+    reply.assoc(Reply::topic).set(&topic, &tx).await.unwrap();
+    check("L1065", &replies_count(topic.id, &tx).await);
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_dependent_delete_and_destroy_with_belongs_to() {
-    // Rails L1214: relation-through
-    if gap("relation-through") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    check("L1219", &e3::destroyed_address_ids());
+    let before = EAddress::query().count(&tx).await.unwrap();
+    EAuthor::find(Id::new(1), &tx).await.unwrap().delete(&tx).await.unwrap();
+    check("L1221", &(EAddress::query().count(&tx).await.unwrap() - before));
+    let gone = EAddress::query()
+        .filter(EAddress::id.in_list([Id::new(1), Id::new(2)]))
+        .all(&tx)
+        .await;
+    check("L1225", &relation("AuthorAddress", &gone));
+    check("L1226", &e3::destroyed_address_ids());
 }
 
 #[tokio::test]

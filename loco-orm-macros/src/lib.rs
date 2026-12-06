@@ -717,8 +717,14 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                 other => return Err(Error::new(other.span(), "expected a model type")),
             },
             "as" if has => decl.morph_as = Some(option_ident(&key, value)?),
-            "dependent" if has => {
+            "dependent" if has || kind == RelationKind::BelongsTo => {
                 let how = option_ident(&key, value)?;
+                if kind == RelationKind::BelongsTo && !["delete", "delete_all"].contains(&how.to_string().as_str()) {
+                    return Err(Error::new(
+                        how.span(),
+                        "a `belongs_to` `dependent` is `delete` (through the target's own delete) or `delete_all` (one DELETE), run after the owner's DELETE",
+                    ));
+                }
                 if !["delete", "delete_all", "nullify", "restrict"]
                     .contains(&how.to_string().as_str())
                 {
@@ -2152,6 +2158,9 @@ impl<'a> Generator<'a> {
                     });
                 }
                 let how = relation.dependent.as_ref()?;
+                if relation.kind == RelationKind::BelongsTo {
+                    return None;
+                }
                 let variant = match how.to_string().as_str() {
                     "delete" => quote!(Delete),
                     "delete_all" => quote!(DeleteAll),
@@ -2172,6 +2181,39 @@ impl<'a> Generator<'a> {
                 })
             })
             .collect::<Vec<_>>();
+        let dependents_after = self
+            .relations
+            .iter()
+            .filter_map(|relation| {
+                if relation.kind != RelationKind::BelongsTo {
+                    return None;
+                }
+                let how = relation.dependent.as_ref()?;
+                let variant = match how.to_string().as_str() {
+                    "delete" => quote!(Delete),
+                    _ => quote!(DeleteAll),
+                };
+                let (module, name) = (&self.module, &relation.name);
+                Some(quote! {
+                    db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
+                    #p::run_dependent::<#module::#name, E>(#p::Dependent::#variant, self, db).await?;
+                })
+            })
+            .collect::<Vec<_>>();
+        let depends_after = (!dependents_after.is_empty()).then(|| {
+            quote! {
+                const DEPENDENTS_AFTER: bool = true;
+                fn __dependents_after<E: #p::Executor>(
+                    &self,
+                    db: &E,
+                ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
+                    async move {
+                        #(#dependents_after)*
+                        ::core::result::Result::Ok(())
+                    }
+                }
+            }
+        });
         let counts = (!counting.is_empty()).then(|| {
             quote! {
                 const COUNTS: bool = true;
@@ -2206,6 +2248,7 @@ impl<'a> Generator<'a> {
             || !touching.is_empty()
             || !counting.is_empty()
             || !dependents.is_empty()
+            || !dependents_after.is_empty()
         {
             quote!(#p::MultiStatement)
         } else {
@@ -2535,6 +2578,7 @@ impl<'a> Generator<'a> {
                 #touches
                 #counts
                 #depends
+                #depends_after
                 type Loaded<L: #p::LoadSet<Self>> = #loaded<L>;
                 type Changes<T> = #changes<T>;
 
