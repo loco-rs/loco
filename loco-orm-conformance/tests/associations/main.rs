@@ -13,6 +13,8 @@ mod associations;
 /// `associations/belongs_to_associations_test.rb`: 177 manifest rows, 73 `port`.
 mod associations__belongs_to_associations;
 mod associations_y1;
+mod associations_h3;
+mod associations__has_many_h3;
 /// `associations/bidirectional_destroy_dependencies_test.rb`: 3 manifest rows, 2 `port`.
 mod associations__bidirectional_destroy_dependencies {}
 /// `associations/callbacks_test.rb`: 18 manifest rows, 0 `port`.

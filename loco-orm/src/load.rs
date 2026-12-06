@@ -159,6 +159,9 @@ pub struct HopScope {
     pub offset: Option<u64>,
     /// Joins the scope adds (`-> { left_joins(:comments).where(..) }`), as `limit`.
     pub joins: Vec<crate::ast::JoinAst>,
+    /// `annotate` notes (D166): written on the statements that read the rows the link
+    /// reaches (`related` and a preload), not on a join.
+    pub annotations: Vec<&'static str>,
 }
 
 /// Why a relation whose scope reads one owner (`limit`, `offset`, a join, an instance
@@ -177,6 +180,7 @@ impl HopScope {
             && self.limit.is_none()
             && self.offset.is_none()
             && self.joins.is_empty()
+            && self.annotations.is_empty()
     }
 
     fn merge(&mut self, other: Self) {
@@ -190,6 +194,11 @@ impl HopScope {
         self.limit = other.limit.or(self.limit);
         self.offset = other.offset.or(self.offset);
         self.joins.extend(other.joins);
+        for note in other.annotations {
+            if !self.annotations.contains(&note) {
+                self.annotations.push(note);
+            }
+        }
     }
 }
 
@@ -254,14 +263,18 @@ fn hop_scope_of(ast: SelectAst) -> HopScope {
         limit: ast.limit,
         offset: ast.offset,
         joins: ast.joins,
+        annotations: ast.annotations,
     }
 }
 
-/// Order and `DISTINCT` of the scopes along `hops`, target link first.
+/// Order, `DISTINCT` and annotations of the scopes along `hops`, target link first.
 pub(crate) fn apply_scope_shape(ast: &mut SelectAst, hops: &[Hop]) {
     for hop in hops.iter().rev() {
         ast.order.extend(hop.scope.order.iter().cloned());
         ast.distinct |= hop.scope.distinct;
+        for note in &hop.scope.annotations {
+            ast.annotate(note);
+        }
     }
 }
 
