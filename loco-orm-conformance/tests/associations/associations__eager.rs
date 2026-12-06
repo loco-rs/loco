@@ -13,7 +13,7 @@ use loco_orm_conformance::ar::assoc::f3::{
 use loco_orm_conformance::ar::assoc::e3;
 use loco_orm_conformance::ar::assoc::e4;
 use loco_orm_conformance::ar::assoc::t3;
-use loco_orm_conformance::fixtures::{jobs, people, pirates};
+use loco_orm_conformance::fixtures::{authors, jobs, people, pirates, posts};
 use loco_orm_conformance::ar::assoc::j1;
 use loco_orm_conformance::ar::assoc::f1;
 use loco_orm_conformance::ar::assoc::i2::{Subscriber, Subscription};
@@ -451,7 +451,7 @@ async fn associations__eager__test_eager_loaded_has_one_association_without_prim
         .await
         .unwrap()
         .unwrap();
-    let (_matey, sql) = capture(async { Ok::<_, loco_orm::Error>(eager_loaded.attacker_matey().cloned()) }).await;
+    let (.., sql) = capture(async { Ok::<_, loco_orm::Error>(eager_loaded.attacker_matey().cloned()) }).await;
     check("L214", &sql.statements.len());
 }
 
@@ -467,7 +467,7 @@ async fn associations__eager__test_eager_loaded_has_many_association_without_pri
         .unwrap()
         .unwrap();
     check("L224", &eager_loaded.mateys().to_vec());
-    let (_mateys, sql) = capture(async { Ok::<_, loco_orm::Error>(eager_loaded.mateys().to_vec()) }).await;
+    let (.., sql) = capture(async { Ok::<_, loco_orm::Error>(eager_loaded.mateys().to_vec()) }).await;
     check("L225", &sql.statements.len());
 }
 
@@ -521,34 +521,65 @@ async fn associations__eager__test_associations_loaded_for_all_records() {
 
 #[tokio::test]
 async fn associations__eager__test_finding_with_includes_on_has_many_association_with_same_include_includes_only_once() {
-    // Rails L305: association-scope-includes
-    if gap("association-scope-includes") {
-        return;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `posts_with_comments` is `-> { includes(:comments) }`: the nested `with`, three statements.
+    let (author, sql) = capture(
+        j1::Author::query()
+            .with(j1::Author::posts.order_by(j1::Post::id).with(j1::Post::comments.order_by(j1::Comment::id)))
+            .find(Id::new(authors::DAVID), &tx),
+    )
+    .await;
+    check("L307", &sql.statements.len());
+    let author = author.unwrap();
+    for post in author.posts() {
+        check("L309", &post.comments().len());
+        let mut ids: Vec<_> = post.comments().iter().map(|c| c.id).collect();
+        let before = ids.len();
+        ids.sort();
+        ids.dedup();
+        check("L310", &(ids.len() != before).then_some(ids.len()));
     }
 }
 
 #[tokio::test]
 async fn associations__eager__test_finding_with_includes_on_has_one_association_with_same_include_includes_only_once() {
-    // Rails L314: association-scope-includes
-    if gap("association-scope-includes") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (author, sql) = capture(
+        e4::ThinkingAuthor::query()
+            .with(e4::ThinkingAuthor::post_about_thinking.with(e4::LastPost::last_comment))
+            .find(Id::new(authors::DAVID), &tx),
+    )
+    .await;
+    check("L318", &sql.statements.len());
+    let author = author.unwrap();
+    let (.., sql) = capture(async { Ok::<_, loco_orm::Error>(author.post_about_thinking().map(|p| p.last_comment().cloned())) }).await;
+    check("L319", &sql.statements.len());
 }
 
 #[tokio::test]
 async fn associations__eager__test_finding_with_includes_on_belongs_to_association_with_same_include_includes_only_once() {
-    // Rails L325: association-scope-includes
-    if gap("association-scope-includes") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (post, sql) = capture(j1::Post::query().with(j1::Post::author.with(j1::Author::author_address)).find(Id::new(posts::WELCOME), &tx)).await;
+    check("L329", &sql.statements.len());
+    let post = post.unwrap();
+    let (.., sql) = capture(async { Ok::<_, loco_orm::Error>(post.author().map(|a| a.author_address().cloned())) }).await;
+    check("L330", &sql.statements.len());
 }
 
 #[tokio::test]
 async fn associations__eager__test_finding_with_includes_on_null_belongs_to_association_with_same_include_includes_only_once() {
-    // Rails L336: association-scope-includes
-    if gap("association-scope-includes") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let welcome = j1::Post::find(Id::new(posts::WELCOME), &tx).await.unwrap();
+    welcome.change().author_id(None).update(&tx).await.unwrap();
+    let (post, sql) = capture(j1::Post::query().with(j1::Post::author.with(j1::Author::author_address)).find(Id::new(posts::WELCOME), &tx)).await;
+    check("L339", &sql.statements.len());
+    let post = post.unwrap();
+    let (.., sql) = capture(async { Ok::<_, loco_orm::Error>(post.author().map(|a| a.id)) }).await;
+    check("L341", &sql.statements.len());
 }
 
 #[tokio::test]
@@ -743,7 +774,7 @@ async fn associations__eager__test_eager_load_belongs_to_quotes_table_and_column
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let job = e4::Job::query().with(e4::Job::ideal_reference).find(Id::new(jobs::UNICYCLIST), &tx).await.unwrap();
-    let (_reference, sql) = capture(async { Ok::<_, loco_orm::Error>(job.ideal_reference().map(|r| r.id)) }).await;
+    let (.., sql) = capture(async { Ok::<_, loco_orm::Error>(job.ideal_reference().map(|r| r.id)) }).await;
     check("L546", &sql.statements.len());
 }
 
@@ -752,7 +783,7 @@ async fn associations__eager__test_eager_load_has_one_quotes_table_and_column_na
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let michael = e4::Person::query().with(e4::Person::favorite_reference).find(Id::new(people::MICHAEL), &tx).await.unwrap();
-    let (_reference, sql) = capture(async { Ok::<_, loco_orm::Error>(michael.favorite_reference().map(|r| r.id)) }).await;
+    let (.., sql) = capture(async { Ok::<_, loco_orm::Error>(michael.favorite_reference().map(|r| r.id)) }).await;
     check("L552", &sql.statements.len());
 }
 
@@ -761,7 +792,7 @@ async fn associations__eager__test_eager_load_has_many_quotes_table_and_column_n
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let michael = e4::Person::query().with(e4::Person::references).find(Id::new(people::MICHAEL), &tx).await.unwrap();
-    let (_ids, sql) = capture(async { Ok::<_, loco_orm::Error>(michael.references().iter().map(|r| r.id).collect::<Vec<_>>()) }).await;
+    let (.., sql) = capture(async { Ok::<_, loco_orm::Error>(michael.references().iter().map(|r| r.id).collect::<Vec<_>>()) }).await;
     check("L558", &sql.statements.len());
 }
 
@@ -770,7 +801,7 @@ async fn associations__eager__test_eager_load_has_many_through_quotes_table_and_
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let michael = e4::Person::query().with(e4::Person::jobs).find(Id::new(people::MICHAEL), &tx).await.unwrap();
-    let (_ids, sql) = capture(async { Ok::<_, loco_orm::Error>(michael.jobs().iter().map(|j| j.id).collect::<Vec<_>>()) }).await;
+    let (.., sql) = capture(async { Ok::<_, loco_orm::Error>(michael.jobs().iter().map(|j| j.id).collect::<Vec<_>>()) }).await;
     check("L564", &sql.statements.len());
 }
 
@@ -854,10 +885,13 @@ async fn associations__eager__test_eager_with_has_many_through_join_model_with_c
 
 #[tokio::test]
 async fn associations__eager__test_eager_with_has_many_through_join_model_with_include() {
-    // Rails L663: association-scope-includes
-    if gap("association-scope-includes") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `comments_with_include` is `-> { includes(:post).where(posts: { type: "Post" }) }, through: :posts`:
+    // the nested `with` reads each comment's post.
+    let david = j1::Author::query().with(j1::Author::comments.order_by(j1::Comment::id).with(j1::Comment::post)).find(Id::new(authors::DAVID), &tx).await.unwrap();
+    let (.., sql) = capture(async { Ok::<_, loco_orm::Error>(david.comments().first().map(|c| c.post().title.clone())) }).await;
+    check("L665", &sql.statements.len());
 }
 
 #[tokio::test]
@@ -878,7 +912,7 @@ async fn associations__eager__test_eager_with_has_many_and_limit_and_high_offset
     let tx = cx.tx().await;
     // `references(:authors, :comments)` over `includes`: the `["authors.name = ? and comments.body = ?", ..]` array form is two typed conditions, the bound values being the `eq` operands (the hash form below is the same two conditions): the two tables joined for the
     // condition, then read as preloads; no post matches, so nothing is preloaded.
-    let (_posts, sql) = capture(
+    let (.., sql) = capture(
         Post::query()
             .join(Post::author)
             .join(Post::comments)
@@ -898,7 +932,7 @@ async fn associations__eager__test_eager_with_has_many_and_limit_and_high_offset
 async fn associations__eager__test_eager_with_has_many_and_limit_and_high_offset_and_multiple_hash_conditions() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (_posts, sql) = capture(
+    let (.., sql) = capture(
         Post::query()
             .join(Post::author)
             .join(Post::comments)
@@ -1062,18 +1096,22 @@ async fn associations__eager__test_eager_with_valid_association_as_string_not_sy
 
 #[tokio::test]
 async fn associations__eager__test_preconfigured_includes_with_belongs_to() {
-    // Rails L1099: association-scope-includes
-    if gap("association-scope-includes") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `author_with_posts` is `belongs_to :author_with_posts, -> { includes(:posts) }`.
+    let welcome = j1::Post::query().with(j1::Post::author.with(j1::Author::posts)).find(Id::new(posts::WELCOME), &tx).await.unwrap();
+    let (.., sql) = capture(async { Ok::<_, loco_orm::Error>(welcome.author().map(|a| a.posts().len())) }).await;
+    check("L1101", &sql.statements.len());
 }
 
 #[tokio::test]
 async fn associations__eager__test_preconfigured_includes_with_has_one() {
-    // Rails L1104: association-scope-includes
-    if gap("association-scope-includes") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `very_special_comment_with_post` is `has_one .., -> { includes(:post) }`.
+    let post = t3::Post::query().with(t3::Post::very_special_comment.with(t3::VerySpecialComment::post)).find(Id::new(posts::STI_COMMENTS), &tx).await.unwrap();
+    let (.., sql) = capture(async { Ok::<_, loco_orm::Error>(post.very_special_comment().map(|c| c.post().id)) }).await;
+    check("L1106", &sql.statements.len());
 }
 
 #[tokio::test]
@@ -1086,10 +1124,12 @@ async fn associations__eager__test_eager_association_with_scope_with_joins() {
 
 #[tokio::test]
 async fn associations__eager__test_preconfigured_includes_with_has_many() {
-    // Rails L1115: association-scope-includes
-    if gap("association-scope-includes") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `posts_with_comments` is `has_many .., -> { includes(:comments) }`.
+    let david = j1::Author::query().with(j1::Author::posts.order_by(j1::Post::id).with(j1::Post::comments)).find(Id::new(authors::DAVID), &tx).await.unwrap();
+    let (.., sql) = capture(async { Ok::<_, loco_orm::Error>(david.posts().iter().map(|p| p.comments().len()).collect::<Vec<_>>()) }).await;
+    check("L1118", &sql.statements.len());
 }
 
 #[tokio::test]
@@ -1134,7 +1174,7 @@ async fn associations__eager__test_eager_loading_with_order_on_joined_table_prel
     let posts = posts.unwrap();
     check("L1187", &*posts[2]);
     check("L1188#1", &posts[2].author().cloned());
-    let (_author, sql) = capture(async { Ok::<_, loco_orm::Error>(posts[2].author().cloned()) }).await;
+    let (.., sql) = capture(async { Ok::<_, loco_orm::Error>(posts[2].author().cloned()) }).await;
     check("L1188#0", &sql.statements.len());
 }
 

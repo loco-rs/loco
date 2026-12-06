@@ -10,7 +10,26 @@ use loco_orm::prelude::*;
 #[has_one(last_comment: t3::Comment, foreign_key = post_id, scope = |q| q.order_by(t3::Comment::id.desc()))]
 pub struct LastPost {
     pub id: Id<LastPost>,
+    pub author_id: Option<i64>,
     pub title: String,
+    pub body: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    #[column(default)]
+    pub legacy_comments_count: Option<i32>,
+    #[column(default)]
+    pub taggings_with_delete_all_count: Option<i32>,
+    #[column(default)]
+    pub taggings_with_destroy_count: Option<i32>,
+    #[column(default)]
+    pub tags_count: Option<i32>,
+    #[column(default)]
+    pub indestructible_tags_count: Option<i32>,
+    #[column(default)]
+    pub tags_with_destroy_count: Option<i32>,
+    #[column(default)]
+    pub tags_with_nullify_count: Option<i32>,
+    pub deleted_at: Option<NaiveDateTime>,
 }
 crate::ser_model!(LastPost);
 
@@ -76,3 +95,14 @@ pub struct Reference {
     pub lock_version: Option<i32>,
 }
 crate::ser_model!(Reference);
+
+/// `Author` with `has_one :post_about_thinking_with_last_comment, -> { where("posts.title like
+/// '%thinking%'").includes(:last_comment) }`: the `includes` is the explicit `.with(..)` of a
+/// port, so the relation is the filtered `has_one`.
+#[model(table = "authors")]
+#[has_one(post_about_thinking: LastPost, foreign_key = author_id, scope = |q| q.filter(LastPost::title.like("%thinking%")))]
+pub struct ThinkingAuthor {
+    pub id: Id<ThinkingAuthor>,
+    pub name: String,
+}
+crate::ser_model!(ThinkingAuthor);
