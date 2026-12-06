@@ -66,7 +66,7 @@ pub use query::{
 pub use types::{Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid, Value};
 pub use upsert::{excluded, Bulk, Single, Upsert, UpsertOn};
 pub use write::dirty::{AttributeChange, ColumnRef, Saved};
-pub use write::{InsertMany, ManyRows, NewRow, OneRow};
+pub use write::{CounterCache, Counters, InsertMany, ManyRows, NewRow, OneRow};
 
 /// Everything application code normally needs.
 pub mod prelude {
@@ -88,7 +88,7 @@ pub mod prelude {
     pub use crate::write::callbacks::Chain;
     pub use crate::query::{exists, not_exists, select, InQuery, TableAlias};
     pub use crate::query::{Batch, BatchOrder, Clause, Composed, Loading, Page, Query};
-    pub use crate::write::{Dependent, Collection, Destroy, Graph, NestedMany};
+    pub use crate::write::{CounterCache, Dependent, Collection, Destroy, Graph, NestedMany};
     pub use crate::types::{Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid};
     pub use loco_orm_macros::{db_enum, model, sti_enum};
 }

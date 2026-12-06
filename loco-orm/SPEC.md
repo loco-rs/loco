@@ -1304,6 +1304,8 @@ once (a through proxy links it twice, as Rails does) and adds only the missing l
 true) }`) are written on every join row it creates. `has_many` `clear` / `delete_all` move the
 owner's counter cache (`COUNTS` children go one row at a time).
 
+`Model::counters(keys)` (D165, guide §71) is Rails' `update_counters` / `increment_counter` / `decrement_counter` / `reset_counters`: `.add(col, n)`, `.reset(relation | (a, b))` (a `has_many(.., counter_cache = col)` names the count column), `.touch()` / `.touch_columns(cols)` / `.touch_at(t)`, `.update(db)`; one `UPDATE col = COALESCE(col, 0) + n` per call, no `updated_at` unless touched.
+
 ### 5.3 Preloading and typed loaded state
 
 `With<M, (a, b)>` names the loaded row type (also `post::With<(post::author, ..)>`); a relation

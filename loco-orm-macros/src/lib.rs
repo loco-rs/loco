@@ -807,7 +807,7 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                 }
                 decl.nested = Some(nested);
             }
-            "counter_cache" if kind == RelationKind::BelongsTo => {
+            "counter_cache" if matches!(kind, RelationKind::BelongsTo | RelationKind::HasMany) => {
                 decl.counter_cache = Some(option_ident(&key, value)?);
             }
             "inverse_of" | "inverse" => {
@@ -2110,6 +2110,9 @@ impl<'a> Generator<'a> {
             .relations
             .iter()
             .filter_map(|relation| {
+                if relation.kind != RelationKind::BelongsTo {
+                    return None;
+                }
                 let column = relation.counter_cache.as_ref()?;
                 let fk = relation
                     .foreign_key
@@ -3006,6 +3009,16 @@ impl<'a> Generator<'a> {
             let deprecated = relation.deprecated;
             let autosave_opt = opt(relation.autosave);
             let validate_opt = opt(relation.validate);
+            // D165: a `has_many`'s `counter_cache = col` names the owner's count column for
+            // `reset_counters`.
+            let counter_fn = match (&relation.counter_cache, relation.kind == RelationKind::HasMany) {
+                (Some(column), true) => quote! {
+                    fn counter() -> ::core::option::Option<&'static str> {
+                        ::core::option::Option::Some(#p::counter_column::<#model, _>(<#model>::#column))
+                    }
+                },
+                _ => quote! {},
+            };
             items.push(quote! {
                 #[derive(Clone, Copy, Debug)]
                 pub struct #name;
@@ -3020,6 +3033,7 @@ impl<'a> Generator<'a> {
                     const DEPRECATED: bool = #deprecated;
                     const AUTOSAVE: ::core::option::Option<bool> = #autosave_opt;
                     const VALIDATE: ::core::option::Option<bool> = #validate_opt;
+                    #counter_fn
                     fn hops() -> ::std::vec::Vec<#p::Hop> {
                         #hops
                     }
