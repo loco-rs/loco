@@ -658,11 +658,7 @@ pub trait Keyed: Model {
                 }
             }
             let mut ast = Query::<Self>::new().into_ast();
-            ast.and_filter(Node::In {
-                expr: Box::new(key_node::<Self>()),
-                list: unique.iter().map(|k| Node::Bind(k.to_bind())).collect(),
-                negated: false,
-            });
+            ast.and_filter(keys_filter::<Self>(&unique));
             let rows = crate::query::fetch_models::<Self, E>(ast, db).await?;
             let mut by_key = std::collections::HashMap::new();
             for row in rows {
@@ -716,9 +712,37 @@ pub(crate) fn key_select_columns<M: Keyed>() -> Vec<Node> {
     M::KEY_COLUMNS.iter().map(|c| Node::column(M::TABLE, c)).collect()
 }
 
-/// `key_column = key`, or `(a, b) = (?, ?)`.
+/// The rows with any of these keys: `key IN (..)`; for a composite key
+/// `(a = ? AND b = ?) OR (..)`, the text Rails writes (a row-value `IN` is `in_list` on a tuple of
+/// columns).
+pub(crate) fn keys_filter<'k, M: Keyed>(keys: impl IntoIterator<Item = &'k M::Key>) -> Node {
+    let keys: Vec<&M::Key> = keys.into_iter().collect();
+    if M::KEY_COLUMNS.len() == 1 {
+        return Node::In {
+            expr: Box::new(key_node::<M>()),
+            list: keys.iter().map(|k| Node::Bind(k.to_bind())).collect(),
+            negated: false,
+        };
+    }
+    keys.into_iter()
+        .map(|k| key_filter::<M>(k))
+        .reduce(|any, next| any.binary(crate::ast::BinOp::Or, next))
+        .unwrap_or(Node::Bind(Bind::Bool(false)))
+}
+
+/// `key_column = key`; for a composite key `a = ? AND b = ?` (the text Rails writes, and the
+/// same rows as `(a, b) = (?, ?)`), so a condition on one key column still reads as one.
 pub(crate) fn key_filter<M: Keyed>(key: &M::Key) -> Node {
-    key_node::<M>().binary(crate::ast::BinOp::Eq, Node::Bind(key.to_bind()))
+    use crate::ast::BinOp;
+    match key.to_bind() {
+        Bind::Row(items) => M::KEY_COLUMNS
+            .iter()
+            .zip(items)
+            .map(|(column, bind)| Node::column(M::TABLE, column).binary(BinOp::Eq, Node::Bind(bind)))
+            .reduce(|all, next| all.binary(BinOp::And, next))
+            .unwrap_or_else(|| Node::Bind(Bind::Bool(true))),
+        bind => Node::column(M::TABLE, M::KEY_COLUMNS[0]).binary(BinOp::Eq, Node::Bind(bind)),
+    }
 }
 
 /// A model that can be created; `New` is its create shape with nothing set.

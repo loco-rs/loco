@@ -1035,6 +1035,19 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         Ok(n)
     }
 
+    /// Only the rows with one of these keys (Rails `where(primary_key => ids)`, and so
+    /// `Model.delete(ids)`): `key IN (..)`, or `(a = ? AND b = ?) OR (..)` for a composite key.
+    /// No keys match no row.
+    #[must_use]
+    pub fn filter_keys<K: Into<M::Key>>(mut self, keys: impl IntoIterator<Item = K>) -> Self {
+        let keys: Vec<M::Key> = keys.into_iter().map(Into::into).collect();
+        if keys.is_empty() {
+            return self.none();
+        }
+        self.ast.and_filter(crate::model::keys_filter::<M>(&keys));
+        self
+    }
+
     /// The matching row with this key, or `Error::NotFound`.
     pub async fn find<E: Executor>(mut self, key: impl Into<M::Key>, db: &E) -> Result<L::Output>
     where
@@ -1075,11 +1088,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
             return Ok(Vec::new());
         }
         let not_found = || Error::NotFound { model: M::NAME };
-        let in_list = |keys: &[M::Key]| Node::In {
-            expr: Box::new(crate::model::key_node::<M>()),
-            list: keys.iter().map(|k| Node::Bind(k.to_bind())).collect(),
-            negated: false,
-        };
+        let in_list = |keys: &[M::Key]| crate::model::keys_filter::<M>(keys);
         if self.ast.order.is_empty() {
             let (offset, limit) = (self.ast.offset.take(), self.ast.limit.take());
             let skip = usize::try_from(offset.unwrap_or(0)).unwrap_or(usize::MAX);

@@ -49,15 +49,14 @@ pub struct Car {
 }
 crate::ser_model!(Car);
 
-// Table `carts` (postgres+sqlite).
-// NOT GENERATED: 2-column primary key; loco-orm does not support `#[model(key = ..)]` yet.
-// #[model(table = "carts", key = (shop_id, id))]
-// pub struct Cart {
-//     pub id: i64,
-//     pub shop_id: i64,
-//     pub title: Option<String>,
-// }
-// crate::ser_model!(Cart);
+/// Table `carts` (postgres+sqlite).
+#[model(table = "carts", key = (id, shop_id))]
+pub struct Cart {
+    pub id: i64,
+    pub shop_id: i64,
+    pub title: Option<String>,
+}
+crate::ser_model!(Cart);
 
 /// Table `categories` (postgres+sqlite).
 #[model(table = "categories")]
@@ -327,14 +326,13 @@ pub struct Country {
 }
 crate::ser_model!(Country);
 
-// Table `countries_treaties` (postgres+sqlite).
-// NOT GENERATED: 2-column primary key; loco-orm does not support `#[model(key = ..)]` yet.
-// #[model(table = "countries_treaties", key = (country_id, treaty_id))]
-// pub struct CountriesTreaty {
-//     pub country_id: String,
-//     pub treaty_id: String,
-// }
-// crate::ser_model!(CountriesTreaty);
+/// Table `countries_treaties` (postgres+sqlite).
+#[model(table = "countries_treaties", key = (country_id, treaty_id))]
+pub struct CountriesTreaty {
+    pub country_id: String,
+    pub treaty_id: String,
+}
+crate::ser_model!(CountriesTreaty);
 
 /// Table `cpk_authors` (postgres+sqlite).
 #[model(table = "cpk_authors")]
@@ -344,18 +342,17 @@ pub struct CpkAuthor {
 }
 crate::ser_model!(CpkAuthor);
 
-// Table `cpk_books` (postgres+sqlite).
-// NOT GENERATED: 2-column primary key; loco-orm does not support `#[model(key = ..)]` yet.
-// #[model(table = "cpk_books", key = (author_id, id))]
-// pub struct CpkBook {
-//     pub author_id: i32,
-//     pub id: i32,
-//     pub title: Option<String>,
-//     pub revision: Option<i32>,
-//     pub order_id: Option<i32>,
-//     pub shop_id: Option<i32>,
-// }
-// crate::ser_model!(CpkBook);
+/// Table `cpk_books` (postgres+sqlite).
+#[model(table = "cpk_books", key = (author_id, id))]
+pub struct CpkBook {
+    pub author_id: i32,
+    pub id: i32,
+    pub title: Option<String>,
+    pub revision: Option<i32>,
+    pub order_id: Option<i32>,
+    pub shop_id: Option<i32>,
+}
+crate::ser_model!(CpkBook);
 
 /// Table `cpk_car_reviews` (postgres+sqlite).
 #[model(table = "cpk_car_reviews")]
@@ -368,25 +365,23 @@ pub struct CpkCarReview {
 }
 crate::ser_model!(CpkCarReview);
 
-// Table `cpk_cars` (postgres+sqlite).
-// NOT GENERATED: 2-column primary key; loco-orm does not support `#[model(key = ..)]` yet.
-// #[model(table = "cpk_cars", key = (make, model))]
-// pub struct CpkCar {
-//     pub make: String,
-//     pub model: String,
-// }
-// crate::ser_model!(CpkCar);
+/// Table `cpk_cars` (postgres+sqlite).
+#[model(table = "cpk_cars", key = (make, model))]
+pub struct CpkCar {
+    pub make: String,
+    pub model: String,
+}
+crate::ser_model!(CpkCar);
 
-// Table `cpk_chapters` (postgres+sqlite).
-// NOT GENERATED: 2-column primary key; loco-orm does not support `#[model(key = ..)]` yet.
-// #[model(table = "cpk_chapters", key = (author_id, id))]
-// pub struct CpkChapter {
-//     pub author_id: i32,
-//     pub id: i32,
-//     pub book_id: Option<i32>,
-//     pub title: Option<String>,
-// }
-// crate::ser_model!(CpkChapter);
+/// Table `cpk_chapters` (postgres+sqlite).
+#[model(table = "cpk_chapters", key = (author_id, id))]
+pub struct CpkChapter {
+    pub author_id: i32,
+    pub id: i32,
+    pub book_id: Option<i32>,
+    pub title: Option<String>,
+}
+crate::ser_model!(CpkChapter);
 
 /// Table `cpk_comments` (postgres+sqlite).
 #[model(table = "cpk_comments")]
@@ -408,16 +403,15 @@ pub struct CpkOrderAgreement {
 }
 crate::ser_model!(CpkOrderAgreement);
 
-// Table `cpk_order_tags` (postgres+sqlite).
-// NOT GENERATED: 2-column primary key; loco-orm does not support `#[model(key = ..)]` yet.
-// #[model(table = "cpk_order_tags", key = (order_id, tag_id))]
-// pub struct CpkOrderTag {
-//     pub order_id: i32,
-//     pub tag_id: i32,
-//     pub attached_by: Option<String>,
-//     pub attached_reason: Option<String>,
-// }
-// crate::ser_model!(CpkOrderTag);
+/// Table `cpk_order_tags` (postgres+sqlite).
+#[model(table = "cpk_order_tags", key = (order_id, tag_id))]
+pub struct CpkOrderTag {
+    pub order_id: i32,
+    pub tag_id: i32,
+    pub attached_by: Option<String>,
+    pub attached_reason: Option<String>,
+}
+crate::ser_model!(CpkOrderTag);
 
 /// Table `cpk_orders` (postgres+sqlite).
 #[model(table = "cpk_orders")]
@@ -434,23 +428,21 @@ pub struct CpkOrder {
 }
 crate::ser_model!(CpkOrder);
 
-// Table `cpk_postgresql_identity_table` (postgres only).
-// NOT GENERATED: 2-column primary key; loco-orm does not support `#[model(key = ..)]` yet.
-// #[model(table = "cpk_postgresql_identity_table", key = (another_id, id))]
-// pub struct CpkPostgresqlIdentityTable {
-//     pub another_id: i32,
-//     pub id: i32,
-// }
-// crate::ser_model!(CpkPostgresqlIdentityTable);
+/// Table `cpk_postgresql_identity_table` (postgres only).
+#[model(table = "cpk_postgresql_identity_table", key = (another_id, id))]
+pub struct CpkPostgresqlIdentityTable {
+    pub another_id: i32,
+    pub id: i32,
+}
+crate::ser_model!(CpkPostgresqlIdentityTable);
 
-// Table `cpk_posts` (postgres+sqlite).
-// NOT GENERATED: 2-column primary key; loco-orm does not support `#[model(key = ..)]` yet.
-// #[model(table = "cpk_posts", key = (title, author))]
-// pub struct CpkPost {
-//     pub title: String,
-//     pub author: String,
-// }
-// crate::ser_model!(CpkPost);
+/// Table `cpk_posts` (postgres+sqlite).
+#[model(table = "cpk_posts", key = (title, author))]
+pub struct CpkPost {
+    pub title: String,
+    pub author: String,
+}
+crate::ser_model!(CpkPost);
 
 /// Table `cpk_posts_tags` (postgres+sqlite).
 #[model(table = "cpk_posts_tags")]

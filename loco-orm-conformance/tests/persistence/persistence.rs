@@ -12,7 +12,7 @@ use loco_orm_conformance::ar::{
 };
 use loco_orm_conformance::fixtures::{accounts, minimalistics, minivans, topics};
 use loco_orm_conformance::models::{
-    AutoIdTest, ChatMessage, ChatMessagesCustomPk, Company, Default, Developer, Minimalistic, Topic,
+    AutoIdTest, ChatMessage, ChatMessagesCustomPk, Company, CpkBook, Default, Developer, Minimalistic, Topic,
 };
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
@@ -996,32 +996,102 @@ async fn persistence__test_update_attribute_for_aborted_callback() {
 
 // Rows loco-orm cannot express (see `GAPS-PP.md`): the port stops on both dialects.
 
+/// `cpk_books(:cpk_great_author_first_book)` and `(:cpk_great_author_second_book)`: their `(author_id, id)`.
+const FIRST_BOOK: (i32, i32) = (550_090_038, 342_015_473);
+const SECOND_BOOK: (i32, i32) = (550_090_038, 385_957_113);
+
+/// `Cpk::Book.count`.
+async fn books(tx: &impl Executor) -> loco_orm::Result<i64> {
+    Ok(i64::try_from(CpkBook::query().count(tx).await?).unwrap())
+}
+
 #[tokio::test]
 async fn persistence__test_destroy_with_single_composite_primary_key() {
-    if gap("persistence-composite-key") {
-        return;
-    }
+    let cx = Cx::new(&["cpk_books"]).await;
+    let tx = cx.tx().await;
+    // `book = cpk_books(..)`, then `assert_difference("Cpk::Book.count", -1) { Cpk::Book.destroy(book.id) }`.
+    let (done, sql) = capture(async {
+        let book = CpkBook::find(FIRST_BOOK, &tx).await?;
+        let before = books(&tx).await?;
+        let destroyed = CpkBook::find(book.key(), &tx).await?;
+        destroyed.clone().delete(&tx).await?;
+        let after = books(&tx).await?;
+        Ok::<_, loco_orm::Error>((book, destroyed, after - before))
+    })
+    .await;
+    let (book, destroyed, difference) = done.unwrap();
+    assert_eq!(destroyed, book);
+    check("L408", &difference);
+    check_sql("L408", &sql);
+    let gone = CpkBook::find(FIRST_BOOK, &tx).await;
+    assert!(matches!(gone, Err(Error::NotFound { .. })), "{gone:?}");
 }
 
 #[tokio::test]
 async fn persistence__test_destroy_with_multiple_composite_primary_keys() {
-    if gap("persistence-composite-key") {
-        return;
-    }
+    let cx = Cx::new(&["cpk_books"]).await;
+    let tx = cx.tx().await;
+    // `Cpk::Book.destroy(books.map(&:id))`: one read of the keys, then one `DELETE` per record.
+    let (done, sql) = capture(async {
+        let first = CpkBook::find(FIRST_BOOK, &tx).await?;
+        let second = CpkBook::find(SECOND_BOOK, &tx).await?;
+        let before = books(&tx).await?;
+        let destroyed = CpkBook::find_many([first.key(), second.key()], &tx).await?;
+        for book in destroyed.clone() {
+            book.delete(&tx).await?;
+        }
+        let after = books(&tx).await?;
+        Ok::<_, loco_orm::Error>((vec![first, second], destroyed, after - before))
+    })
+    .await;
+    let (mut expected, mut destroyed, difference) = done.unwrap();
+    expected.sort_by_key(CpkBook::key);
+    destroyed.sort_by_key(CpkBook::key);
+    assert_eq!(destroyed, expected);
+    check("L420", &difference);
+    check_sql("L420", &sql);
 }
 
 #[tokio::test]
 async fn persistence__test_delete_with_single_composite_primary_key() {
-    if gap("persistence-composite-key") {
-        return;
-    }
+    let cx = Cx::new(&["cpk_books"]).await;
+    let tx = cx.tx().await;
+    // `assert_difference("Cpk::Book.count", -1) { assert_equal 1, Cpk::Book.delete(book.id) }`.
+    let (done, sql) = capture(async {
+        let book = CpkBook::find(FIRST_BOOK, &tx).await?;
+        let before = books(&tx).await?;
+        let deleted = CpkBook::query().filter_keys([book.key()]).delete_all(&tx).await?;
+        let after = books(&tx).await?;
+        Ok::<_, loco_orm::Error>((deleted, after - before))
+    })
+    .await;
+    let (deleted, difference) = done.unwrap();
+    assert_eq!(deleted, 1);
+    check("L442", &difference);
+    check_sql("L442", &sql);
 }
 
 #[tokio::test]
 async fn persistence__test_delete_with_multiple_composite_primary_keys() {
-    if gap("persistence-composite-key") {
-        return;
-    }
+    let cx = Cx::new(&["cpk_books"]).await;
+    let tx = cx.tx().await;
+    // `assert_difference("Cpk::Book.count", -2) { assert_equal 2, Cpk::Book.delete(books.map(&:id)) }`.
+    let (done, sql) = capture(async {
+        let first = CpkBook::find(FIRST_BOOK, &tx).await?;
+        let second = CpkBook::find(SECOND_BOOK, &tx).await?;
+        let before = books(&tx).await?;
+        let deleted = CpkBook::query()
+            .filter_keys([first.key(), second.key()])
+            .delete_all(&tx)
+            .await?;
+        let after = books(&tx).await?;
+        Ok::<_, loco_orm::Error>((deleted, after - before))
+    })
+    .await;
+    let (deleted, difference) = done.unwrap();
+    assert_eq!(deleted, 2);
+    check("L453", &difference);
+    check_sql("L453", &sql);
 }
 
 #[tokio::test]

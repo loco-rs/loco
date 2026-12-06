@@ -1,6 +1,6 @@
 //! Composite primary keys (unit CK, D187): `#[model(key = (a, b))]`, SPEC §2.2. The key of such a
 //! model is the tuple of its field types; `find`, `find_many`, `contains`, `ids`, `reload`,
-//! `update`, `delete` and the batch walks address a row by `(a, b) = (?, ?)`. SQLite always,
+//! `update`, `delete` and the batch walks address a row by `a = ? AND b = ?`. SQLite always,
 //! Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md` §89 is `guide_composite_keys`.
 
 // Tests fail by panicking.
@@ -45,7 +45,7 @@ const POSTGRES_DDL: [&str; 4] = [
     "CREATE TABLE d187_slots (room text NOT NULL, day integer NOT NULL, hour smallint NOT NULL, note text, PRIMARY KEY (room, day, hour))",
 ];
 
-/// The statements `find`, `find_many` and `update` send: `(a, b) = (?, ?)` and a row-value `IN`.
+/// The statements `find`, `find_many` and `update` send: `a = ? AND b = ?` and, for several keys, `(a = ? AND b = ?) OR (..)` (Rails' text).
 async fn guide_sql(db: &Db, dialect: Dialect) -> Result<()> {
     let log = Arc::new(Mutex::new(Vec::new()));
     let hook = Arc::clone(&log);
@@ -58,21 +58,24 @@ async fn guide_sql(db: &Db, dialect: Dialect) -> Result<()> {
     assert_eq!(
         find,
         [format!(
-            r#"SELECT "d187_books"."author_id", "d187_books"."id", "d187_books"."title", "d187_books"."pages" FROM "d187_books" WHERE ("d187_books"."author_id", "d187_books"."id") = ({}, {}) LIMIT {}"#,
+            r#"SELECT "d187_books"."author_id", "d187_books"."id", "d187_books"."title", "d187_books"."pages" FROM "d187_books" WHERE "d187_books"."author_id" = {} AND "d187_books"."id" = {} LIMIT {}"#,
             ph(1), ph(2), ph(3)
         )]
     );
     log.lock().unwrap().clear();
-    Book::find_many([(5, 6), (5, 6)], db).await?;
+    Book::new().author_id(5).id(7).title("Sql 2").create(db).await?;
+    log.lock().unwrap().clear();
+    Book::find_many([(5, 6), (5, 7)], db).await?;
     let many = log.lock().unwrap().clone();
     assert_eq!(
         many,
         [format!(
-            r#"SELECT "d187_books"."author_id", "d187_books"."id", "d187_books"."title", "d187_books"."pages" FROM "d187_books" WHERE ("d187_books"."author_id", "d187_books"."id") IN (({}, {}))"#,
-            ph(1), ph(2)
+            r#"SELECT "d187_books"."author_id", "d187_books"."id", "d187_books"."title", "d187_books"."pages" FROM "d187_books" WHERE ("d187_books"."author_id" = {} AND "d187_books"."id" = {}) OR ("d187_books"."author_id" = {} AND "d187_books"."id" = {})"#,
+            ph(1), ph(2), ph(3), ph(4)
         )]
     );
     Book::find((5, 6), db).await?.delete(db).await?;
+    Book::find((5, 7), db).await?.delete(db).await?;
     Ok(())
 }
 
