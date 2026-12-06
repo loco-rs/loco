@@ -303,6 +303,7 @@ mod rows {
         let posts =
             R4Post::filter(R4Post::author_id.eq(Id::new(david)) & R4Post::id.ne(Id::new(1)));
         let joined = R4Post::filter(R4Post::id.in_query(posts.select(R4Post::id)))
+            .order_by(R4Post::id.asc())
             .all(&tx)
             .await
             .unwrap();
