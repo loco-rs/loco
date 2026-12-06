@@ -1145,7 +1145,11 @@ pub fn check_match(key: &str, text: &str, pattern: &str) {
     assert!(
         matches!(
             kind.as_str(),
-            "assert_match" | "refute_match" | "assert_includes" | "refute_includes"
+            "assert_match"
+                | "refute_match"
+                | "assert_includes"
+                | "refute_includes"
+                | "assert_queries_match"
         ),
         "oracle: `{}`: {key} is a {kind} in Rails, not a match assertion",
         st.id

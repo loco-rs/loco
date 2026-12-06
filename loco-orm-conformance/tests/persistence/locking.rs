@@ -57,8 +57,8 @@ async fn locking__test_with_lock_rolls_back_transaction() {
             Err(Oops::Raised)
         })
         .await;
-    // `rescue nil`: the error is expected, and what is checked is what was kept.
-    let _ = block;
+    // `rescue nil`: the block's own error is expected, and what is checked is what was kept.
+    block.unwrap_err();
     let person = People::find(Id::new(1), &tx).await;
     check("L776", &person.map(|p| p.first_name));
 }
@@ -96,11 +96,14 @@ async fn locking__test_lock_destroy() {
     let destroyed = p2.delete(&tx).await;
     check_err("L104", &destroyed);
 
-    // `assert p1.destroy`; `frozen?` and `destroyed?` hold by construction, since `delete`
-    // consumes the record. L106 compares a record and is left out.
-    let gone = p1.delete(&tx).await.is_ok();
-    check("L107", &gone);
-    check("L108", &gone);
+    // `assert p1.destroy` is the destroyed record: the row as it stood.
+    let snapshot = People::find(Id::new(1), &tx).await.unwrap();
+    check("L106", &snapshot);
+    p1.delete(&tx).await.unwrap();
+    // `frozen?` (L107) holds by construction, `delete` consumes the record; `destroyed?` is
+    // the row being gone.
+    let remaining = People::filter(People::id.eq(Id::new(1))).count(&tx).await;
+    check("L108", &remaining.map(|n| n == 0));
     let found = Person::find(Id::new(1), &tx).await;
     check_err("L109", &found);
 }
@@ -346,8 +349,8 @@ async fn locking__test_destroy_stale_object() {
     let destroyed = stale.delete(&tx).await;
     check_err("L665", &destroyed);
     // `assert_not_predicate stale_object, :destroyed?`: the row is still there.
-    let still = LockedWithoutDefault::find(stale_id, &tx).await.is_ok();
-    check("L669", &still);
+    let still = LockedWithoutDefault::find(stale_id, &tx).await;
+    check("L669", &still.map(|_| true));
 }
 
 async fn find_locked(tx: &Transaction<'_>) -> Result<People> {
@@ -697,7 +700,9 @@ async fn locking__test_lock_sending_custom_lock_statement() {
     }))
     .await;
     locked.unwrap();
-    check_sql("L796", &sql);
+    // Rails' window also holds the fixture load, so its statements are volatile; what the
+    // assertion says is that one statement matches `/LIMIT \$?\d FOR SHARE NOWAIT/`.
+    check_match("L796", &sql.statements.join("\n"), r"LIMIT \$?\d+ FOR SHARE NOWAIT");
 }
 
 #[tokio::test]
@@ -710,7 +715,7 @@ async fn locking__test_with_lock_locks_with_no_args() {
     let person = People::find(Id::new(1), &tx).await.unwrap();
     let (locked, sql) = capture(with_lock_person(&tx, &person)).await;
     locked.unwrap();
-    check_sql("L812", &sql);
+    check_match("L812", &sql.statements.join("\n"), r"(?i)LIMIT \$?\d+ FOR UPDATE");
 }
 
 /// `Frog`'s `after_save { with_lock { } }`: a hook receives a generic `Executor`, and a row lock
@@ -723,6 +728,7 @@ async fn locking__test_locking_in_after_save_callback() {
     {
         return;
     }
+    unreachable!("known gap: lock-in-hook");
 }
 
 /// PostgreSQL only (Rails skips an in-memory database): one transaction reads a row and waits
@@ -783,4 +789,5 @@ async fn locking__test_counter_cache_with_touch_and_lock_version() {
     {
         return;
     }
+    unreachable!("known gap: counter-cache-morph");
 }

@@ -42,6 +42,25 @@ pub struct Wheel {
     pub wheelable: WheelWheelable,
 }
 
+/// `has_many :items, dependent: :destroy` over a shelf with a counter and a lock.
+#[model(table = "lt_shelves")]
+#[has_many(items: Item, foreign_key = shelf_id, dependent = delete)]
+pub struct Shelf {
+    pub id: Id<Shelf>,
+    #[column(default)]
+    pub items_count: i32,
+    #[lock_version]
+    pub lock_version: i32,
+}
+
+/// `belongs_to :shelf, counter_cache: true`.
+#[model(table = "lt_items")]
+#[belongs_to(shelf: Shelf, foreign_key = shelf_id, counter_cache = items_count)]
+pub struct Item {
+    pub id: Id<Item>,
+    pub shelf_id: Id<Shelf>,
+}
+
 /// `before_create { self.born_at = created_at }`.
 #[model(table = "lt_people", callbacks)]
 pub struct Person {
@@ -61,14 +80,20 @@ impl Callbacks for Person {
     }
 }
 
-const SQLITE_DDL: [&str; 4] = [
+const SQLITE_DDL: [&str; 6] = [
+    "CREATE TABLE lt_shelves (id INTEGER PRIMARY KEY AUTOINCREMENT, items_count INTEGER NOT NULL DEFAULT 0, lock_version INTEGER NOT NULL DEFAULT 0)",
+    "CREATE TABLE lt_items (id INTEGER PRIMARY KEY AUTOINCREMENT, shelf_id INTEGER NOT NULL)",
     "CREATE TABLE lt_cars (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, lock_version INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL DEFAULT '2000-01-01 00:00:00')",
     "CREATE TABLE lt_toys (id INTEGER PRIMARY KEY AUTOINCREMENT, updated_at TEXT NOT NULL DEFAULT '2000-01-01 00:00:00')",
     "CREATE TABLE lt_wheels (id INTEGER PRIMARY KEY AUTOINCREMENT, wheelable_type TEXT NOT NULL, wheelable_id INTEGER NOT NULL)",
     "CREATE TABLE lt_people (id INTEGER PRIMARY KEY AUTOINCREMENT, born_at TEXT, created_at TEXT NOT NULL)",
 ];
 
-const POSTGRES_DDL: [&str; 8] = [
+const POSTGRES_DDL: [&str; 12] = [
+    "DROP TABLE IF EXISTS lt_items",
+    "DROP TABLE IF EXISTS lt_shelves",
+    "CREATE TABLE lt_shelves (id bigserial PRIMARY KEY, items_count integer NOT NULL DEFAULT 0, lock_version integer NOT NULL DEFAULT 0)",
+    "CREATE TABLE lt_items (id bigserial PRIMARY KEY, shelf_id bigint NOT NULL)",
     "DROP TABLE IF EXISTS lt_wheels",
     "DROP TABLE IF EXISTS lt_cars",
     "DROP TABLE IF EXISTS lt_toys",
@@ -81,6 +106,7 @@ const POSTGRES_DDL: [&str; 8] = [
 
 async fn guide_lt_page(db: &Db) -> Result<()> {
     let clock = "2026-01-01T00:00:00".parse::<NaiveDateTime>().unwrap();
+    let before = "2000-01-01T00:00:00".parse::<NaiveDateTime>().unwrap();
     db.transaction(async |tx| {
         // `car.lock_version = 42; car.save`: the row holds 0, so the write is stale.
         let car = Car::new().name("honda").create(tx).await?;
@@ -102,22 +128,66 @@ async fn guide_lt_page(db: &Db) -> Result<()> {
             .await?;
         assert_eq!((written.name.as_str(), written.lock_version), ("zyke", 1));
 
-        // `belongs_to :wheelable, polymorphic: true, touch: true`: a create touches its target,
-        // and moving to another class touches the old target and the new one.
+        // An out-of-range version is one no row holds.
+        let wide = written
+            .clone()
+            .change()
+            .name("zyke")
+            .expect_lock_version(i64::from(i32::MAX) + 1)
+            .update(tx)
+            .await
+            .unwrap_err();
+        assert_eq!(wide.label(), "stale");
+
+        // `belongs_to :wheelable, polymorphic: true, touch: true`. Each touch starts from a
+        // stamp the clock did not write, so a stamp equal to the clock is the touch's.
+        let past = "2000-01-01 00:00:00";
+        let reset = async |tx: &Transaction<'_>| -> Result<()> {
+            raw::execute(&format!("UPDATE lt_cars SET updated_at = '{past}'")).run(tx).await?;
+            raw::execute(&format!("UPDATE lt_toys SET updated_at = '{past}'")).run(tx).await?;
+            Ok(())
+        };
         let toy = Toy::new().create(tx).await?;
+        reset(tx).await?;
+        assert_eq!(Car::find(written.id, tx).await?.updated_at, before);
         let wheel = Wheel::new()
             .wheelable(WheelWheelable::from(written.id))
             .create(tx)
             .await?;
         assert_eq!(Car::find(written.id, tx).await?.updated_at, clock);
-        raw::execute("UPDATE lt_cars SET updated_at = '2000-01-01 00:00:00'").run(tx).await?;
-        wheel
+        assert_eq!(Toy::find(toy.id, tx).await?.updated_at, before);
+
+        // Moving to another class touches the old target and the new one.
+        reset(tx).await?;
+        let wheel = wheel
             .change()
             .wheelable(WheelWheelable::from(toy.id))
             .update(tx)
             .await?;
         assert_eq!(Car::find(written.id, tx).await?.updated_at, clock);
         assert_eq!(Toy::find(toy.id, tx).await?.updated_at, clock);
+
+        // A delete touches its target too (Rails touches on destroy).
+        reset(tx).await?;
+        wheel.delete(tx).await?;
+        assert_eq!(Toy::find(toy.id, tx).await?.updated_at, clock);
+        assert_eq!(Car::find(written.id, tx).await?.updated_at, before);
+
+        // A counter cache moves the parent's lock version up and down.
+        let shelf = Shelf::new().create(tx).await?;
+        let item = Item::new().shelf_id(shelf.id).create(tx).await?;
+        let shelf = shelf.reload(tx).await?;
+        assert_eq!((shelf.items_count, shelf.lock_version), (1, 1));
+        item.delete(tx).await?;
+        let shelf = shelf.reload(tx).await?;
+        assert_eq!((shelf.items_count, shelf.lock_version), (0, 2));
+
+        // A parent deleted with its dependents is not stale for their counts down.
+        let owner = Shelf::new().create(tx).await?;
+        Item::new().shelf_id(owner.id).create(tx).await?;
+        let owner = owner.reload(tx).await?;
+        assert_eq!(owner.lock_version, 1);
+        owner.delete(tx).await?;
 
         // The managed timestamps are set when `before_create` runs.
         let person = Person::new().create(tx).await?;

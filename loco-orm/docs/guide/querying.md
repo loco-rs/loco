@@ -3673,4 +3673,4 @@ fn before_create(new: &mut Draft<'_, Self>) -> Result<()> {
 }
 ```
 
-`tests/lt_features.rs` runs this page on SQLite and Postgres (`guide_lt_page`).
+A `counter_cache` count (up or down) also moves the parent's lock version, and a parent deleted with its `dependent` children checks its own version first. `tests/lt_features.rs` runs this page on SQLite and Postgres (`guide_lt_page`).

@@ -9,7 +9,7 @@ use loco_orm::raw;
 use loco_orm_conformance::ar::MutatingDeveloper;
 use loco_orm_conformance::models::Car;
 use loco_orm_conformance::ar::lt::{
-    LtBornOnUpdate, LtBornPerson, LtCountedOwner, LtCountedPet, LtNoopDeveloper, LtOwner, LtPet, LtToy, LtTouchWheel, LtTouchWheelWheelable, LtCar,
+    LtBornOnUpdate, LtBornPerson, LtBornSaved, LtSaveMutating, LtUpdateMutating, LtCountedOwner, LtCountedPet, LtNoopDeveloper, LtOwner, LtPet, LtToy, LtTouchWheel, LtTouchWheelWheelable, LtCar,
 };
 use loco_orm_conformance::ar::assoc::r2::TouchDeveloper;
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
@@ -62,33 +62,29 @@ pub struct TimestampAttributePost {
 async fn timestamp__test_do_not_write_timestamps_on_save_if_they_are_not_attributes() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `with_example_table`: the table exists for the block only (the transaction).
-    raw::execute("create table timestamp_attribute_posts (id integer primary key)")
-        .run(&tx)
-        .await
-        .unwrap();
-    // `post.save!` must not try to write `created_at` / `updated_at`: the insert names
-    // only the key, and the two readers Rails checks do not exist on the model.
-    let post = TimestampAttributePost::new()
-        .id(Id::new(1))
-        .create(&tx)
-        .await
-        .unwrap();
-    let created_at: Option<NaiveDateTime> = None;
-    let updated_at: Option<NaiveDateTime> = None;
-    let _ = post;
-    check("L649", &created_at);
-    check("L650", &updated_at);
+    // `with_example_table`: the table exists for the block only (the transaction). `post.save!`
+    // must not try to write `created_at` / `updated_at`: the insert names only the key, and the
+    // model declares no stamp column to read (`attr_accessor` stays nil).
+    let (created, sql) = capture(async {
+        raw::execute("create table timestamp_attribute_posts(id integer primary key)")
+            .run(&tx)
+            .await?;
+        TimestampAttributePost::new().id(Id::new(1)).create(&tx).await
+    })
+    .await;
+    created.unwrap();
+    check_sql("L649", &sql);
+    check("L649", &TimestampAttributePost::CREATED_AT.first());
+    check("L650", &TimestampAttributePost::UPDATED_AT.first());
 }
 
 #[tokio::test]
 async fn timestamp__test_touching_a_record_without_timestamps_is_unexceptional() {
-    let cx = Cx::new(FIXTURES).await;
+    let cx = Cx::at(FIXTURES, now()).await;
     let tx = cx.tx().await;
-    // `Car` manages no timestamp, so `touch` has nothing to write and says so by succeeding.
+    // `Car` manages no timestamp, so `touch` has nothing to write: it hands the row back.
     let car = Car::first(&tx).await.unwrap().unwrap();
-    let touched = car.touch(&tx).await;
-    check("L152", &touched.is_ok());
+    check("L152", &car.touch(&tx).await.map(|_| true));
 }
 
 // The two rows below assert on a clock reading (`refute_equal` / `assert_equal` of
@@ -160,20 +156,59 @@ async fn mutated_name(tx: &Transaction<'_>) -> Result<Option<String>> {
 }
 
 #[tokio::test]
-async fn timestamp__test_saving_an_unchanged_record_with_a_mutating_before_save_callback_updates_its_timestamp(
-) {
-    // The `updated_at` comparison is a clock reading; the name is not.
-    let cx = Cx::new(FIXTURES).await;
+async fn timestamp__test_saving_an_unchanged_record_with_a_mutating_before_save_callback_updates_its_timestamp() {
+    let cx = Cx::at(FIXTURES, now()).await;
     let tx = cx.tx().await;
-    check("L245", &mutated_name(&tx).await);
+    // `klass.create!` with the stamp an earlier time than the clock's (Rails `travel(1.second)`).
+    let developer = LtSaveMutating::new()
+        .legacy_updated_at(Some(earlier()))
+        .create(&tx)
+        .await
+        .unwrap();
+    let previously_updated_at = stamp(developer.legacy_updated_at);
+    let saved = developer
+        .change()
+        .update(&tx)
+        .await
+        .unwrap()
+        .reload(&tx)
+        .await
+        .unwrap();
+    check("L245", &saved.name);
+    check_instants(
+        "L246",
+        Instants::NotEqual,
+        previously_updated_at,
+        stamp(saved.legacy_updated_at),
+    );
 }
 
 #[tokio::test]
-async fn timestamp__test_saving_an_unchanged_record_with_a_mutating_before_update_callback_updates_its_timestamp(
-) {
-    let cx = Cx::new(FIXTURES).await;
+async fn timestamp__test_saving_an_unchanged_record_with_a_mutating_before_update_callback_updates_its_timestamp() {
+    let cx = Cx::at(FIXTURES, now()).await;
     let tx = cx.tx().await;
-    check("L275", &mutated_name(&tx).await);
+    // `klass.create!` with the stamp an earlier time than the clock's (Rails `travel(1.second)`).
+    let developer = LtUpdateMutating::new()
+        .legacy_updated_at(Some(earlier()))
+        .create(&tx)
+        .await
+        .unwrap();
+    let previously_updated_at = stamp(developer.legacy_updated_at);
+    let saved = developer
+        .change()
+        .update(&tx)
+        .await
+        .unwrap()
+        .reload(&tx)
+        .await
+        .unwrap();
+    check("L275", &saved.name);
+    check_instants(
+        "L276",
+        Instants::NotEqual,
+        previously_updated_at,
+        stamp(saved.legacy_updated_at),
+    );
 }
 
 #[tokio::test]
@@ -427,8 +462,8 @@ async fn timestamp__test_timestamp_column_values_are_present_in_update_callbacks
 async fn timestamp__test_timestamp_column_values_are_present_in_save_callbacks() {
     let cx = Cx::at(FIXTURES, now()).await;
     let tx = cx.tx().await;
-    let person = LtBornPerson::new()
-        .first_name("Jane")
+    let person = LtBornSaved::new()
+        .first_name("David")
         .create(&tx)
         .await
         .unwrap()
@@ -443,6 +478,7 @@ async fn timestamp__test_saving_cpk_record_with_touching_should_touch_parent() {
     if gap("persistence-composite-key") {
         return;
     }
+    unreachable!("known gap: persistence-composite-key");
 }
 
 #[tokio::test]
@@ -450,6 +486,7 @@ async fn timestamp__test_destroying_cpk_record_with_touching_should_touch_parent
     if gap("persistence-composite-key") {
         return;
     }
+    unreachable!("known gap: persistence-composite-key");
 }
 
 #[tokio::test]
@@ -458,6 +495,7 @@ async fn timestamp__test_changing_cpk_parent_touches_both_new_and_old_parent_whe
     if gap("persistence-composite-key") {
         return;
     }
+    unreachable!("known gap: persistence-composite-key");
 }
 
 #[tokio::test]
@@ -466,6 +504,7 @@ async fn timestamp__test_changing_cpk_parent_touches_both_new_and_old_parent_whe
     if gap("persistence-composite-key") {
         return;
     }
+    unreachable!("known gap: persistence-composite-key");
 }
 
 // ---- `timestamp_attributes_*_in_model` (D120): the model's declared stamp columns -----------

@@ -267,3 +267,75 @@ pub struct LtTouchWheel {
     pub wheelable: LtTouchWheelWheelable,
 }
 crate::ser_model!(LtTouchWheel);
+
+/// `developers` with `before_save :change_name` (an existing row's name becomes "Jack Bauer")
+/// and the aliased stamps managed (`timestamp_test`).
+#[model(table = "developers", callbacks)]
+pub struct LtSaveMutating {
+    pub id: Id<LtSaveMutating>,
+    pub name: Option<String>,
+    #[timestamp(created)]
+    pub legacy_created_at: Option<NaiveDateTime>,
+    #[timestamp(updated)]
+    pub legacy_updated_at: Option<NaiveDateTime>,
+}
+crate::ser_model!(LtSaveMutating);
+
+impl Callbacks for LtSaveMutating {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain.before_save(|draft| {
+            // `return if new_record?`
+            if draft.record().is_some() {
+                draft.set(Self::name, "Jack Bauer");
+            }
+            Ok(())
+        });
+    }
+}
+
+/// `developers` with `before_update :change_name`, the stamps managed.
+#[model(table = "developers", callbacks)]
+pub struct LtUpdateMutating {
+    pub id: Id<LtUpdateMutating>,
+    pub name: Option<String>,
+    #[timestamp(created)]
+    pub legacy_created_at: Option<NaiveDateTime>,
+    #[timestamp(updated)]
+    pub legacy_updated_at: Option<NaiveDateTime>,
+}
+crate::ser_model!(LtUpdateMutating);
+
+impl Callbacks for LtUpdateMutating {
+    fn before_update(changes: &mut Draft<'_, Self>) -> Result<()> {
+        changes.set(Self::name, "Jack Bauer");
+        Ok(())
+    }
+}
+
+/// `people` with `before_create` through the save chain (`before_save` on a new record).
+#[model(table = "people", callbacks)]
+pub struct LtBornSaved {
+    pub id: Id<LtBornSaved>,
+    pub first_name: String,
+    pub born_at: Option<NaiveDateTime>,
+    #[column(default)]
+    pub lock_version: i32,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+crate::ser_model!(LtBornSaved);
+
+impl Callbacks for LtBornSaved {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain.before_save(|draft| {
+            if draft.record().is_none()
+                && let Some(created_at) = draft.get(Self::created_at)
+            {
+                draft.set(Self::born_at, created_at);
+            }
+            Ok(())
+        });
+    }
+}

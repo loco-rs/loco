@@ -98,7 +98,7 @@ fn lock_expected<M: Model>(column: &'static str, held: Bind, expect: Option<i64>
     if wide {
         Bind::I64(value)
     } else {
-        Bind::I32(i32::try_from(value).unwrap_or(i32::MAX))
+        Bind::I32(i32::try_from(value).unwrap_or_default())
     }
 }
 
@@ -119,6 +119,12 @@ fn record_filter<M: Keyed>(record: &M) -> Node {
 /// [`record_filter`] with the lock version the write expects named by the caller
 /// (`expect_lock_version`), not the one the record holds.
 fn record_filter_expecting<M: Keyed>(record: &M, expect: Option<i64>) -> Node {
+    filter_of(record, expect, true)
+}
+
+/// The `WHERE` of a write to one record; `with_lock` leaves the lock version out (a delete
+/// that already checked it before its dependents moved it).
+fn filter_of<M: Keyed>(record: &M, expect: Option<i64>, with_lock: bool) -> Node {
     let mut key = key_filter::<M>(&record.key());
     // A default scope declared `all_queries` reaches the record's own writes (D109).
     if M::ALL_QUERIES
@@ -128,7 +134,10 @@ fn record_filter_expecting<M: Keyed>(record: &M, expect: Option<i64>) -> Node {
     {
         key = key.and(scope);
     }
-    match lock_value(record).map(|(column, held)| (column, lock_expected::<M>(column, held, expect))) {
+    match lock_value(record)
+        .filter(|_| with_lock)
+        .map(|(column, held)| (column, lock_expected::<M>(column, held, expect)))
+    {
         // A nullable lock column holding NULL is matched with `IS NULL`: `= NULL` never is.
         Some((column, Bind::Null(_))) => {
             key.and(Node::IsNull(Box::new(Node::column(M::TABLE, column))))
@@ -778,12 +787,9 @@ where
     };
     let op = if delta < 0 { BinOp::Sub } else { BinOp::Add };
     let mut sets = vec![(column, base.binary(op, Node::Bind(amount)))];
-    // Rails' counter updates move the parent's lock version too. Only a count up does here: a
-    // child deleted as a dependent of the parent counts down just before the parent's own
-    // `DELETE`, which a moved version would make stale (Rails skips the count for a parent
-    // being destroyed).
+    // Rails' counter updates (up and down) move the parent's lock version too. A parent being
+    // deleted checks its own version before its dependents count down (`delete_in`).
     if let Some(lock) = P::LOCK_VERSION
-        && delta > 0
         && lock != column
     {
         let wide = P::COLUMNS
@@ -1690,6 +1696,15 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         let Target::Record(record) = target else {
             return Err(Error::NotFound { model: M::NAME });
         };
+        // A version the column cannot hold is one the row cannot have: stale.
+        if let (Some(version), Some(lock)) = (expect_lock, M::LOCK_VERSION)
+            && i32::try_from(version).is_err()
+            && !M::COLUMNS
+                .iter()
+                .any(|c| c.name == lock && c.logical == LogicalType::BigInt)
+        {
+            return Err(stale(&record));
+        }
         if M::HOOKED {
             M::__before_update(&mut Draft::updating(&record, &mut sets))?;
         }
@@ -2049,12 +2064,23 @@ async fn delete_in<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
             pending = chain.begin_destroy(record)?;
         }
     }
+    // Rails skips the count for a parent being destroyed; here the parent's own version is
+    // checked first, and its `DELETE` no longer names it, because its dependents' counts
+    // down move it.
+    let checked = M::DEPENDENTS && M::LOCK_VERSION.is_some();
+    if checked {
+        let mut ast = SelectAst::new(M::TABLE, Vec::new());
+        ast.and_filter(record_filter(record));
+        if !crate::query::exists_rows::<E>(ast, false, db).await? {
+            return Err(stale(record));
+        }
+    }
     if M::DEPENDENTS {
         record.__dependents(db).await?;
     }
     let ast = DeleteAst {
         table: M::TABLE,
-        filter: Some(record_filter(record)),
+        filter: Some(filter_of(record, None, !checked)),
     };
     let statement = crate::render::delete(&ast, db.dialect())?;
     match db.__execute(statement).await? {
