@@ -131,6 +131,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D165 | Unit I2: `Model::counters(keys)` is `update_counters` / `increment_counter` / `reset_counters` (`add`, `reset`, `touch`), `has_many(.., counter_cache = col)`; the deferred rows of `inheritance_test` (55) and `counter_cache_test` (35) are ported, gapped, compile-fail or `na`; `check_instants` for `assert_touching` | see ## D165 |
 | D167 | `scripts/orm/ui_probe_lint.py` runs in V0: each trybuild compile-fail probe must fail for its own reason (the error its `.stderr` pins), not an unrelated one; an exception is marked with a trailing `// probe-expects: EXXXX`. Keeps KPI 5 honest. | coordinator |
 | D168 | Port backlog by Rails file: `scripts/orm/port_backlog.py` lists `port` rows that do not pass on SQLite (1547 at 1afc84e). Next port units are cut from it: Q4 finder+calculations (D169, §73), E3 eager+belongs_to+has_one (D170, §74), R2 relations+where+update_all (D171, §75); none edits render/select.rs while H3 owns it. | coordinator |
+| D175 | Unit R4: `Query::to_sql_inline` (Rails `to_sql`), `update_all` over groups and over joins as Rails writes it, row values (`RowCompare`), `joined`/`coalesce_of`, morph `any_of`/`in_query`, `invert_where`; `update_all` bumps a locked model's version; 66 where/update_all rows | Rails parity for `relation/where_test` and `update_all_test`; see decisions/D175.md. |
 | D171 | Unit R2: relation state on `Query` (`size`, `is_empty`, `many`, `has_none`, `exactly_one`, `take`, `load` -> `Loaded`), `update_all` with nothing to set is an error; 36 rows ported across `relations_test`, `relation/update_all_test` (guide §75). | R2 |
 | D169 | Unit Q4: `Query::find_many` (Rails `find([ids])`) and `Query::contains` (`include?`/`member?`), `exists` probe is `SELECT 1 AS one`; 47 finder/calculations rows ported. | Rails parity for `find` with arrays and `include?`; see decisions/D169.md. |
 | D170 | Unit E3: `belongs_to(.., dependent = delete \| delete_all)` runs after the owner's DELETE; preloads chunk at 10 000 keys; belongs_to counter-cache, has_one dependence and eager rows ported; stale `relation-through` stubs re-slugged. | see `decisions/D170.md` |
@@ -1159,3 +1160,7 @@ Full text: `research/orm-eval/state/decisions/D165.md`.
 ## D171 — Unit R2: relation state, first_or_create, finders
 
 Full text: `research/orm-eval/state/decisions/D171.md`.
+
+## D175 — Unit R4: `to_sql`, grouped and joined `update_all`, row values
+
+Full text: `research/orm-eval/state/decisions/D175.md`.

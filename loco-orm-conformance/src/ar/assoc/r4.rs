@@ -21,7 +21,7 @@ pub struct R4Author {
     pub id: Id<R4Author>,
     pub name: String,
     pub author_address_id: Option<Id<R4AuthorAddress>>,
-    pub author_address_extra_id: Option<i32>,
+    pub author_address_extra_id: Option<i64>,
     pub organization_id: Option<String>,
     pub owned_essay_id: Option<String>,
     pub published_author_id: Option<i32>,
@@ -122,7 +122,7 @@ pub struct R4Treasure {
     #[column(name = "type")]
     pub type_: Option<String>,
     pub looter_type: Option<String>,
-    pub looter_id: Option<i32>,
+    pub looter_id: Option<i64>,
     pub ship_id: Option<Id<R4Ship>>,
 }
 crate::ser_model!(R4Treasure);
@@ -225,7 +225,7 @@ pub struct R4Ship {
     pub id: Id<R4Ship>,
     pub name: Option<String>,
     pub pirate_id: Option<i32>,
-    pub developer_id: Option<i32>,
+    pub developer_id: Option<i64>,
     pub update_only_pirate_id: Option<i32>,
     #[column(default)]
     pub treasures_count: Option<i32>,

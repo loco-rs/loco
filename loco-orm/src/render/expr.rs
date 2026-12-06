@@ -200,7 +200,9 @@ fn bin_op(op: BinOp) -> Op {
 /// What `legacy::expr` builds for `node` on `D`, computed without rendering.
 pub(crate) fn prec<D: SqlDialect>(node: &Node) -> Prec {
     match node {
-        Node::Column { .. } | Node::AliasRef(_) | Node::Key(_) | Node::Cast(..) => Prec::Atom,
+        Node::Column { .. } | Node::AliasRef(_) | Node::Key(_) | Node::Cast(..) | Node::Row(_) => {
+            Prec::Atom
+        }
         Node::Bind(_) => Prec::Atom,
         Node::Const(_)
         | Node::BitNot(_)
@@ -208,7 +210,6 @@ pub(crate) fn prec<D: SqlDialect>(node: &Node) -> Prec {
         | Node::Over { .. }
         | Node::Filter { .. }
         | Node::CountStar
-        | Node::Row(_)
         | Node::Star => Prec::Custom,
         Node::Binary(_, BinOp::BitXor, _) if D::DIALECT == Dialect::Sqlite => Prec::Binary(Op::Sub),
         Node::Binary(_, BinOp::AnyOf, _) => Prec::Custom,

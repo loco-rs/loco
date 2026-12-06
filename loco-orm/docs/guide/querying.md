@@ -3383,3 +3383,32 @@ loaded.reset();                                // loaded.is_loaded() == false
 `update_all` with no `set` is `Error::Configuration("Empty list of attributes to change")`, as
 Rails' `ArgumentError`, whatever the relation holds. `tests/r2_features.rs` runs this page on SQLite
 and Postgres (`guide_relation_state`).
+
+## 79. `to_sql`, grouped and joined `update_all`, row values (R4, D175)
+
+`to_sql_inline(dialect)` is Rails' `to_sql`: the SQL with each value written in place, for logs and
+tests (`to_sql` keeps the placeholders). `update_all` over `group_by`/`having` writes the
+groups' key subselect; over joins it writes Rails' `UPDATE .. FROM`, so a SET value can read a
+joined table (`joined` says the query joins it). Tuples of columns compare as row values.
+
+```rust,ignore
+let sql = Post::filter(Post::author_id.eq(Id::new(1))).to_sql_inline(Dialect::Sqlite)?;
+// SELECT "posts".* FROM "posts" WHERE "posts"."author_id" = 1
+
+// `Post.joins(:comments).group("posts.id").having("count(comments.id) >= 2").update_all(title: "ig")`
+Post::query().join(Post::comments).group_by(Post::id)
+    .having(count_of(Comment::id).ge(2))
+    .change().title("ig").update_all(db).await?;
+
+// `Toy.joins(:pet).update_all("name = pets.name")`
+Toy::query().join(Toy::pet).all_rows()
+    .change().name(joined::<Toy, _>(Pet::name)).update_all(db).await?;
+
+// `Topic.where([:title, :author_name] => [[a, b], [c, d]])`
+Topic::filter((Topic::title, Topic::author_name).in_list([(a, b), (c, d)])).all(db).await?;
+
+// `PriceEstimate.where(estimate_of: [treasure, car])`
+PriceEstimate::filter(PriceEstimate::estimate_of.any_of([treasure.id.into(), car.id.into()]));
+```
+
+`tests/r4_features.rs` runs this page on SQLite and Postgres (`guide_inline_and_grouped`).
