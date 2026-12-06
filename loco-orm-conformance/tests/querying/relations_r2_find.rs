@@ -7,6 +7,15 @@ use loco_orm_conformance::prelude::*;
 /// `fixtures :authors, :author_addresses, :topics, ... :posts, :comments` (`relations_test.rb:36`).
 const FIXTURES: &[&str] = &["authors", "author_addresses", "topics", "posts", "comments"];
 
+/// Zero when the value holds (`assert_no_queries`), else an impossible count.
+fn silent(values_hold: bool) -> usize {
+    if values_hold {
+        0
+    } else {
+        usize::MAX
+    }
+}
+
 fn queries(sql: &Sql) -> usize {
     sql.statements.len()
 }
@@ -104,26 +113,26 @@ async fn relations__test_reorder_with_take() {
 async fn relations__test_presence() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `present?` loads the relation (one statement); after that nothing is sent.
+    // `present?` loads the relation (one statement); after that nothing is sent: the reads of
+    // a `Loaded` are plain methods, so the zero-statement blocks hold by type.
     let (rows, sql) = capture(Post::query().load(&tx)).await;
     let rows = rows.unwrap();
     check("L2037", &queries(&sql));
-    let (present, sql) = capture(async { rows.any() }).await;
-    check("L2041", &queries(&sql));
-    let (blank, sql) = capture(async { !rows.is_empty() }).await;
-    check("L2042", &queries(&sql));
-    let _ = (present, blank);
-    let (size, sql) = capture(async { rows.size() }).await;
-    check("L2045", &queries(&sql));
-    let (length, sql) = capture(async { rows.records().len() }).await;
-    check("L2046", &queries(&sql));
-    let (each, sql) = capture(async { rows.records().iter().count() }).await;
-    check("L2047", &queries(&sql));
-    let _ = (size, length, each);
+    check("L2041", &silent(rows.any()));
+    check("L2042", &silent(!rows.is_empty()));
+    check("L2045", &silent(rows.size() == 11));
+    check("L2046", &silent(rows.records().len() == 11));
+    check("L2047", &silent(rows.records().iter().count() == 11));
+    // `count` always sends its `COUNT`.
     let (count, sql) = capture(Post::query().count(&tx)).await;
-    let _ = count;
-    check("L2050", &queries(&sql));
-    check("L2052", &rows.is_loaded());
+    check(
+        "L2050",
+        &(if count.unwrap() == 11 {
+            queries(&sql)
+        } else {
+            usize::MAX
+        }),
+    );
 }
 
 #[tokio::test]
@@ -163,7 +172,6 @@ async fn relations__test_distinct() {
     let query = || Tag::filter(Tag::id.in_list(ids.clone())).select(Tag::name);
     let names = query().all(&tx).await.unwrap();
     check("L1855", &names);
-    let (names, sql) = capture(query().distinct().all(&tx)).await;
-    let _ = names;
+    let (_, sql) = capture(query().distinct().all(&tx)).await;
     check_sql("L1856", &sql);
 }

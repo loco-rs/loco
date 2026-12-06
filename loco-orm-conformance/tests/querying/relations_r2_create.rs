@@ -116,8 +116,9 @@ async fn relations__test_first_or_create_bang_with_no_parameters() {
 async fn relations__test_first_or_create_bang_with_invalid_block() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    // `first_or_create! { |bird| bird.pirate_id = 1 }`: the block runs only when a row is built.
     let r = green()
-        .first_or_create(YBird::new().pirate_id(1), &tx)
+        .first_or_create_with(|| YBird::new().pirate_id(1), &tx)
         .await;
     check_err("L1476", &r);
 }
@@ -212,10 +213,7 @@ async fn relations__test_create_or_find_by_should_not_raise_due_to_validation_er
     let r = YBird::query()
         .create_or_find_by(YBird::color.eq("green"), YBird::new(), &tx)
         .await;
-    check(
-        "L1657",
-        &matches!(r, Ok(_) | Err(loco_orm::Error::Validation(_))),
-    );
+    check("L1657", &matches!(r, Err(loco_orm::Error::Validation(_))));
 }
 
 #[tokio::test]

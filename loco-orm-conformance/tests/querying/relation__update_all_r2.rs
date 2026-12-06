@@ -85,7 +85,6 @@ async fn relation__update_all__test_touch_all_with_given_time() {
         .await
         .unwrap();
     let after = david().first(&tx).await.unwrap().unwrap();
-    let _ = before;
     // `refute_equal previously, developer.created_at` records the new value.
     check("L317", &after.legacy_created_at);
     check("L318", &after.legacy_updated_at);

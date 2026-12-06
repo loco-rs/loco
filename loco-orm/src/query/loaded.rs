@@ -163,4 +163,18 @@ impl<M: crate::model::Writable + crate::model::Keyed, S> Query<M, S, ()> {
             None => self.create_many(rows, db).await,
         }
     }
+
+    /// Rails `first_or_create { |record| .. }`: the block builds the row, and runs only when no
+    /// row matches.
+    pub async fn first_or_create_with<E, N, F>(self, build: F, db: &E) -> Result<(M, bool)>
+    where
+        E: Executor + crate::exec::Suits<M::Write>,
+        N: crate::write::PartialRow<M>,
+        F: FnOnce() -> N,
+    {
+        match self.clone().first(db).await? {
+            Some(found) => Ok((found, false)),
+            None => self.create(build(), db).await.map(|made| (made, true)),
+        }
+    }
 }
