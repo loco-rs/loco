@@ -60,6 +60,13 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .find_many(keys(&[4, 3, 2, 1]), db)
         .await;
     assert_eq!(titles(ordered).await?, ["a", "b"]);
+    // A repeated key counts once, with or without an order (an ordered find would otherwise
+    // expect three rows for the key list [2, 2, 3]).
+    let ordered_dupes = Note::query()
+        .order_by(Note::id.asc())
+        .find_many(keys(&[3, 2, 2]), db)
+        .await;
+    assert_eq!(titles(ordered_dupes).await?, ["b", "c"]);
     // A repeated key counts once; no keys is no rows.
     assert_eq!(Note::query().find_many(keys(&[2, 2]), db).await?.len(), 1);
     assert!(Note::query()

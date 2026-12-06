@@ -1,17 +1,6 @@
 //! `calculations_test.rb`: unit Q4 (D169) — `ids`, `pluck` and `pick` over loaded and
 //! windowed relations.
 
-use loco_orm_conformance::models::{Company, Topic};
-use loco_orm_conformance::prelude::*;
-
-const COMPANIES: &[&str] = &["companies"];
-const TOPICS: &[&str] = &["topics"];
-
-fn sorted(mut ids: Vec<Id<Company>>) -> Vec<Id<Company>> {
-    ids.sort_by_key(|i| *i.get());
-    ids
-}
-
 mod grouped_windows {
     use loco_orm_conformance::ar::assoc::{Comment, Post};
     use loco_orm_conformance::grouped;

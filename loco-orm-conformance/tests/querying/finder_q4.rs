@@ -1,5 +1,6 @@
 //! `finder_test.rb`: unit Q4 (D169) — `exists?`, `include?` and `member?` rows.
 
+use loco_orm_conformance::ar::assoc::t3::{Reply, Topic as ReplyTopic};
 use loco_orm_conformance::models::{Comment, Company, Customer, Developer, Entrant, Topic};
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
@@ -46,14 +47,23 @@ async fn finder__test_exists_with_order_and_distinct() {
 
 #[tokio::test]
 async fn finder__test_exists_with_nil_arg() {
-    // `exists?(nil)` matches no key; the `replies` half is the has_many read (`Topic#replies`).
     let cx = Cx::new(TOPICS).await;
     let tx = cx.tx().await;
     check(
         "L335",
         &Topic::query().filter(Topic::id.is_null()).exists(&tx).await,
     );
-    check("L336", &Topic::query().exists(&tx).await);
+    let (found, sql) = capture(Topic::query().exists(&tx)).await;
+    check("L336", &found);
+    check_sql("L336", &sql);
+    // `Topic.first.replies.exists?(nil)` and `.exists?`.
+    let first = ReplyTopic::query().first(&tx).await.unwrap().unwrap();
+    let replies = || first.related(ReplyTopic::replies);
+    check(
+        "L338",
+        &replies().filter(Reply::id.is_null()).exists(&tx).await,
+    );
+    check("L339", &replies().exists(&tx).await);
 }
 
 async fn customer_ids(q: Query<Customer>, tx: &Transaction<'_>) -> Vec<i64> {
@@ -70,10 +80,10 @@ async fn finder__test_exists_with_order() {
     // `order(Arel.sql("invalid sql here"))` is dropped by `exists?`; a typed order is dropped too.
     let cx = Cx::new(TOPICS).await;
     let tx = cx.tx().await;
-    check(
-        "L369",
-        &Topic::query().order_by(Topic::id.desc()).exists(&tx).await,
-    );
+    let (found, sql) = capture(Topic::query().order_by(Topic::id.desc()).exists(&tx)).await;
+    check("L369", &found);
+    // The statement has no `ORDER BY`: `exists?` drops the order.
+    check_sql("L369", &sql);
 }
 
 #[tokio::test]
@@ -82,10 +92,9 @@ async fn finder__test_include_on_unloaded_relation_with_limit() {
     let cx = Cx::new(CUSTOMERS).await;
     let tx = cx.tx().await;
     let page = || Customer::query().order_by(Customer::id.desc()).limit(2);
-    let ids = customer_ids(page(), &tx).await;
-    check("L514", &ids.contains(&1));
-    check("L515", &ids.contains(&3));
-    check("L516", &ids.contains(&4));
+    check("L514", &page().contains(Id::<Customer>::new(1), &tx).await);
+    check("L515", &page().contains(Id::<Customer>::new(3), &tx).await);
+    check("L516", &page().contains(Id::<Customer>::new(4), &tx).await);
 }
 
 #[tokio::test]
@@ -93,10 +102,9 @@ async fn finder__test_member_on_unloaded_relation_with_limit() {
     let cx = Cx::new(CUSTOMERS).await;
     let tx = cx.tx().await;
     let page = || Customer::query().order_by(Customer::id.desc()).limit(2);
-    let ids = customer_ids(page(), &tx).await;
-    check("L594", &ids.contains(&1));
-    check("L595", &ids.contains(&3));
-    check("L596", &ids.contains(&4));
+    check("L594", &page().contains(Id::<Customer>::new(1), &tx).await);
+    check("L595", &page().contains(Id::<Customer>::new(3), &tx).await);
+    check("L596", &page().contains(Id::<Customer>::new(4), &tx).await);
 }
 
 fn title(t: &Topic) -> Option<String> {
@@ -368,8 +376,7 @@ async fn finder__test_last_with_integer_and_order_should_use_sql_limit() {
     let tx = cx.tx().await;
     let (_, sql) = capture(Topic::query().order_by(Topic::title.asc()).last_n(5, &tx)).await;
     check("L1086", &sql.statements.len());
-    // Rails sends the raw `ORDER BY title DESC`; the typed order is the qualified column, so the
-    // statement text is not compared (a raw order string is not a loco-orm construct).
+    check_sql("L1086", &sql);
 }
 
 #[tokio::test]
@@ -378,8 +385,7 @@ async fn finder__test_last_with_integer_and_reorder_should_use_sql_limit() {
     let tx = cx.tx().await;
     let (_, sql) = capture(Topic::query().reorder(Topic::title.asc()).last_n(5, &tx)).await;
     check("L1092", &sql.statements.len());
-    // Rails sends the raw `ORDER BY title DESC`; the typed order is the qualified column, so the
-    // statement text is not compared (a raw order string is not a loco-orm construct).
+    check_sql("L1092", &sql);
 }
 
 fn sorted_ids<M>(mut ids: Vec<Id<M>>) -> Vec<Id<M>> {
@@ -542,8 +548,7 @@ async fn included(david: bool, key: &str) {
         Customer::find(record, &tx).await?;
         Customer::query()
             .filter(Customer::name.eq("David"))
-            .filter(Customer::id.eq(record))
-            .exists(&tx)
+            .contains(record, &tx)
             .await
     })
     .await;

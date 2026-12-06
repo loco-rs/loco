@@ -1018,6 +1018,18 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         }
     }
 
+    /// Whether the row with this key is among the matching rows (Rails `include?` and
+    /// `member?`; D169). A query with a `limit` or `offset` is a page, so the keys of the
+    /// page are read and searched; any other query asks the database `exists` for that key.
+    pub async fn contains<E: Executor>(mut self, key: impl Into<M::Key>, db: &E) -> Result<bool> {
+        let key: M::Key = key.into();
+        if self.ast.limit.is_some() || self.ast.offset.is_some() {
+            return Ok(self.ids(db).await?.contains(&key));
+        }
+        self.ast.and_filter(crate::model::key_filter::<M>(&key));
+        exists_rows::<E>(self.ast, false, db).await
+    }
+
     /// The keys of the matching rows.
     pub async fn ids<E: Executor>(self, db: &E) -> Result<Vec<M::Key>> {
         let mut ast = self.ast;

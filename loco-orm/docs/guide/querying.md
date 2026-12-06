@@ -3271,6 +3271,8 @@ let page = Note::query().offset(1).limit(2).find_many(keys, db).await?; // keys[
 let sorted = Note::query().order_by(Note::id.asc()).find_many(keys, db).await?;
 ```
 
+`include?`/`member?` is `Query::contains(key, db)`: `exists` for that key, or, on a query with `limit`/`offset`, a search of the page's keys.
+
 `find(["4", "2"])` (string keys) is the same call with the keys cast to `Id`; there is no
 string-key form. `include?`, `member?`, `ids`, `pluck` and `pick` on a loaded relation are the
 `Vec` you already hold: `rows.iter().any(..)`, `rows.iter().map(..)` and `rows.first()` send no

@@ -2680,3 +2680,35 @@ dialect = "postgres"
 reason = "star-vs-columns"
 rails = "SELECT \"customers\" . * FROM \"customers\" WHERE \"customers\" . \"id\" = ? LIMIT ?"
 loco = "SELECT \"customers\" . \"id\" , \"customers\" . \"name\" , \"customers\" . \"balance\" , \"customers\" . \"address_street\" , \"customers\" . \"address_city\" , \"customers\" . \"address_country\" , \"customers\" . \"gps_location\" FROM \"customers\" WHERE \"customers\" . \"id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "finder__test_last_with_integer_and_reorder_should_use_sql_limit"
+key = "L1092"
+dialect = "sqlite"
+reason = "star-vs-columns+unqualified-column"
+rails = "SELECT \"topics\" . * FROM \"topics\" ORDER BY TITLE DESC LIMIT ?"
+loco = "SELECT \"topics\" . \"id\" , \"topics\" . \"title\" , \"topics\" . \"author_name\" , \"topics\" . \"author_email_address\" , \"topics\" . \"written_on\" , \"topics\" . \"bonus_time\" , \"topics\" . \"last_read\" , \"topics\" . \"content\" , \"topics\" . \"important\" , \"topics\" . \"binary_content\" , \"topics\" . \"approved\" , \"topics\" . \"replies_count\" , \"topics\" . \"unique_replies_count\" , \"topics\" . \"parent_id\" , \"topics\" . \"parent_title\" , \"topics\" . \"type\" , \"topics\" . \"group\" , \"topics\" . \"created_at\" , \"topics\" . \"updated_at\" FROM \"topics\" ORDER BY \"topics\" . \"title\" DESC LIMIT ?"
+
+[[equivalent]]
+test = "finder__test_last_with_integer_and_order_should_use_sql_limit"
+key = "L1086"
+dialect = "sqlite"
+reason = "star-vs-columns+unqualified-column"
+rails = "SELECT \"topics\" . * FROM \"topics\" ORDER BY TITLE DESC LIMIT ?"
+loco = "SELECT \"topics\" . \"id\" , \"topics\" . \"title\" , \"topics\" . \"author_name\" , \"topics\" . \"author_email_address\" , \"topics\" . \"written_on\" , \"topics\" . \"bonus_time\" , \"topics\" . \"last_read\" , \"topics\" . \"content\" , \"topics\" . \"important\" , \"topics\" . \"binary_content\" , \"topics\" . \"approved\" , \"topics\" . \"replies_count\" , \"topics\" . \"unique_replies_count\" , \"topics\" . \"parent_id\" , \"topics\" . \"parent_title\" , \"topics\" . \"type\" , \"topics\" . \"group\" , \"topics\" . \"created_at\" , \"topics\" . \"updated_at\" FROM \"topics\" ORDER BY \"topics\" . \"title\" DESC LIMIT ?"
+
+[[equivalent]]
+test = "finder__test_last_with_integer_and_reorder_should_use_sql_limit"
+key = "L1092"
+dialect = "postgres"
+reason = "star-vs-columns+unqualified-column"
+rails = "SELECT \"topics\" . * FROM \"topics\" ORDER BY TITLE DESC LIMIT ?"
+loco = "SELECT \"topics\" . \"id\" , \"topics\" . \"title\" , \"topics\" . \"author_name\" , \"topics\" . \"author_email_address\" , \"topics\" . \"written_on\" , \"topics\" . \"bonus_time\" , \"topics\" . \"last_read\" , \"topics\" . \"content\" , \"topics\" . \"important\" , \"topics\" . \"binary_content\" , \"topics\" . \"approved\" , \"topics\" . \"replies_count\" , \"topics\" . \"unique_replies_count\" , \"topics\" . \"parent_id\" , \"topics\" . \"parent_title\" , \"topics\" . \"type\" , \"topics\" . \"group\" , \"topics\" . \"created_at\" , \"topics\" . \"updated_at\" FROM \"topics\" ORDER BY \"topics\" . \"title\" DESC LIMIT ?"
+
+[[equivalent]]
+test = "finder__test_last_with_integer_and_order_should_use_sql_limit"
+key = "L1086"
+dialect = "postgres"
+reason = "star-vs-columns+unqualified-column"
+rails = "SELECT \"topics\" . * FROM \"topics\" ORDER BY TITLE DESC LIMIT ?"
+loco = "SELECT \"topics\" . \"id\" , \"topics\" . \"title\" , \"topics\" . \"author_name\" , \"topics\" . \"author_email_address\" , \"topics\" . \"written_on\" , \"topics\" . \"bonus_time\" , \"topics\" . \"last_read\" , \"topics\" . \"content\" , \"topics\" . \"important\" , \"topics\" . \"binary_content\" , \"topics\" . \"approved\" , \"topics\" . \"replies_count\" , \"topics\" . \"unique_replies_count\" , \"topics\" . \"parent_id\" , \"topics\" . \"parent_title\" , \"topics\" . \"type\" , \"topics\" . \"group\" , \"topics\" . \"created_at\" , \"topics\" . \"updated_at\" FROM \"topics\" ORDER BY \"topics\" . \"title\" DESC LIMIT ?"
