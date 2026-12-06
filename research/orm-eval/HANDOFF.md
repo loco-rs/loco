@@ -31,6 +31,17 @@ You are the coordinator of the Loco ORM build. Run `/orm-resume` and follow this
 - Deferred buckets by size: autosave 202, collection-proxy 140, nested-attributes 116, schema-reflection 109, query-cache 95, STI 89.
 
 ## Next actions
+- 21:25: Verify 43 is GREEN after the O1 and B2 merges. KPI 2: sqlite 2518/3918 (64.3%), pg 2564/3960 (64.7%). KPI 4: 0 of 3439. KPI 5: 143/143. The status page is republished (1796591445-bdf5), and its chart is rescaled (x to v44, y to 3000).
+  - I3 is merged locally (d9140970). Its only code conflict, in a3_gaps.rs, was resolved by dropping both sides' stubs, since each side had ported its own. Its full verify is running (scratchpad v-i3.txt). When green: push, then merge A6.
+  - A6 (session_01GMTETiNbyigdjiZCMHjVzg, D185 §87) is DONE: 73dd222, 15 ported / 2 na / 33 gap. It has already merged the base, and its verify is green. Merge it after I3, then run the full verify.
+  - Running:
+    - CK: composite primary keys, D187 §89, session_01GMTETgmJg3ssJ957yZwMF2
+    - G2: batches and has_one, D188 §90, session_01GMTETjhKe65Z2Va8gLEH6S
+  - Next: D189, §91.
+  - Launch 2 more ports:
+    - primary_keys 27
+    - nested_through 24, or locking 21 and timestamp 19
+  - Merge procedure: as in the 20:00 entry.
 - 20:00: Verify 42 is GREEN after the R5 and C3 merges. KPI 2: sqlite 2478/3921 (63.2%), pg 2524/3963 (63.7%). KPI 4: 0 of 3444. KPI 5: 143/143. The status page is republished (1796587178-e302).
   - Merge procedure:
     - Resolve conflicts in code files by hand.
