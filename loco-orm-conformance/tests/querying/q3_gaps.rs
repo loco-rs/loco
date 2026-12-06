@@ -26,55 +26,6 @@ async fn relations__test_create_with_nested_attributes() {
 }
 
 #[tokio::test]
-async fn relation__update_all__test_update_all_with_group_by() {
-    if known_gap(OracleDialect::Sqlite, "update-all-grouped") || known_gap(OracleDialect::Postgres, "update-all-grouped") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn relation__update_all__test_dynamic_update_all_with_one_joined_table() {
-    if known_gap(OracleDialect::Sqlite, "update-all-joined-expr") || known_gap(OracleDialect::Postgres, "update-all-joined-expr") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn relation__update_all__test_dynamic_update_all_with_a_through_join() {
-    if known_gap(OracleDialect::Sqlite, "update-all-joined-expr") || known_gap(OracleDialect::Postgres, "update-all-joined-expr") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn relation__update_all__test_dynamic_update_all_with_two_joins_on_the_target() {
-    if known_gap(OracleDialect::Sqlite, "update-all-joined-expr") || known_gap(OracleDialect::Postgres, "update-all-joined-expr") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn relation__update_all__test_update_all_with_left_outer_joins_can_reference_joined_table() {
-    if known_gap(OracleDialect::Sqlite, "update-all-joined-expr") || known_gap(OracleDialect::Postgres, "update-all-joined-expr") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn relation__update_all__test_update_all_with_string_joins_can_reference_joined_table() {
-    if known_gap(OracleDialect::Sqlite, "update-all-joined-expr") || known_gap(OracleDialect::Postgres, "update-all-joined-expr") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn relation__update_all__test_update_all_with_self_left_joins_can_reference_joined_table() {
-    if known_gap(OracleDialect::Sqlite, "update-all-joined-expr") || known_gap(OracleDialect::Postgres, "update-all-joined-expr") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn relation__update_all__test_update_on_relation() {
     if known_gap(OracleDialect::Sqlite, "relation-update-callbacks") || known_gap(OracleDialect::Postgres, "relation-update-callbacks") {
         return;

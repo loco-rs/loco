@@ -1774,6 +1774,14 @@ where
     ))
 }
 
+/// A value read from a table the query joins, written as a value of the table being updated
+/// (`SET name = pets.name` in `Toy::query().join(Toy::pet).change().name(joined::<Toy, _>(Pet::name))`,
+/// Rails `update_all("name = pets.name")`). The join is the caller's: a table the query does not
+/// join is reported by the database.
+pub fn joined<M, X: IntoExpr>(expr: X) -> Expr<M, X::Type, X::Null> {
+    Expr::from_node(expr.into_node())
+}
+
 /// `lower(expr)`.
 pub fn lower<X: IntoExpr<Type = String>>(expr: X) -> Expr<X::Scope, String, X::Null> {
     Expr::from_node(Node::Func(Func::Lower, vec![expr.into_node()]))

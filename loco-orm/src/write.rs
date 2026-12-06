@@ -1779,17 +1779,25 @@ impl<M: Writable> Changes<M, ManyRows> {
         {
             sets.push((column, bumped::<M>(column, &Bind::I32(0))));
         }
-        if let Some(select) = from_join {
-            let keys: Vec<&'static str> = M::COLUMNS
+        if let Some(mut select) = from_join {
+            // The aliased target row is the `FROM` copy that matched the filter.
+            let tie = M::COLUMNS
                 .iter()
                 .filter(|column| column.primary_key)
-                .map(|column| column.name)
-                .collect();
+                .map(|column| {
+                    Node::column(M::TABLE, column.name)
+                        .binary(BinOp::Eq, Node::column(crate::ast::UPDATE_ALIAS, column.name))
+                })
+                .reduce(Node::and);
+            select.filter = match (select.filter.take(), tie) {
+                (Some(filter), Some(tie)) => Some(filter.and(tie)),
+                (None, tie) => tie,
+                (filter, None) => filter,
+            };
             let ast = crate::ast::UpdateFromAst {
                 table: M::TABLE,
                 sets,
                 select,
-                keys,
             };
             let statement = crate::render::update_from(&ast, db.dialect())?;
             return db.__execute(statement).await;
@@ -1860,10 +1868,12 @@ fn bulk_filter<M: Model>(
 /// A bulk write needs a filter, or `.all_rows()` to say that every row is meant. An
 /// `Option` condition that turned out `None` is no filter.
 const fn filtered(query: &SelectAst, operation: &'static str) -> Result<()> {
-    let unfiltered = match &query.filter {
-        None => true,
-        Some(node) => matches!(node.truth(), Some(true)),
-    };
+    // A `HAVING` is a condition over the groups: it says which rows are meant.
+    let unfiltered = query.having.is_none()
+        && match &query.filter {
+            None => true,
+            Some(node) => matches!(node.truth(), Some(true)),
+        };
     if unfiltered && !query.all_rows {
         return Err(Error::UnfilteredWrite { operation });
     }

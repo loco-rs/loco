@@ -31,6 +31,7 @@ crate::ser_model!(R4Author);
 #[model(table = "posts")]
 #[belongs_to(author: R4Author)]
 #[has_many(comments: R4Comment, foreign_key = post_id)]
+#[has_many(taggings: R4Tagging, as = taggable)]
 pub struct R4Post {
     pub id: Id<R4Post>,
     pub author_id: Option<Id<R4Author>>,
@@ -191,3 +192,27 @@ pub struct R4Chef {
     pub updated_at: NaiveDateTime,
 }
 crate::ser_model!(R4Chef);
+
+#[model(table = "tags")]
+pub struct R4Tag {
+    pub id: Id<R4Tag>,
+    pub name: Option<String>,
+    #[column(default)]
+    pub taggings_count: Option<i32>,
+}
+crate::ser_model!(R4Tag);
+
+/// `tagging.rb`: `belongs_to :taggable, polymorphic: true`.
+#[model(table = "taggings")]
+#[belongs_to(tag: R4Tag)]
+pub struct R4Tagging {
+    pub id: Id<R4Tagging>,
+    pub tag_id: Option<Id<R4Tag>>,
+    pub super_tag_id: Option<i32>,
+    #[morph_to(R4Post = "Post")]
+    pub taggable: R4TaggingTaggable,
+    pub comment: Option<String>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+}
+crate::ser_model!(R4Tagging);

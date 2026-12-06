@@ -40,14 +40,11 @@ fn update_into<D: SqlDialect, S: Sink>(ast: &UpdateAst, out: &mut S) -> Out<()> 
     Ok(())
 }
 
-/// The alias Rails gives the row being updated (`__active_record_update_alias`).
-const UPDATE_ALIAS: &str = "__active_record_update_alias";
-
 fn update_from_into<D: SqlDialect, S: Sink>(ast: &UpdateFromAst, out: &mut S) -> Out<()> {
     out.push("UPDATE ");
     table_ref(out, ast.table);
     out.push(if D::DIALECT == Dialect::Sqlite { " AS " } else { " " });
-    out.ident(UPDATE_ALIAS);
+    out.ident(crate::ast::UPDATE_ALIAS);
     out.push(" SET ");
     list_w(out, &ast.sets, |o, (column, value)| {
         o.ident(column);
@@ -66,22 +63,9 @@ fn update_from_into<D: SqlDialect, S: Sink>(ast: &UpdateFromAst, out: &mut S) ->
         out.push(" ON ");
         expr::<D, S>(&join.on, out)?;
     }
-    out.push(" WHERE ");
     if let Some(filter) = &ast.select.filter {
+        out.push(" WHERE ");
         expr::<D, S>(filter, out)?;
-        out.push(" AND ");
-    }
-    for (i, key) in ast.keys.iter().enumerate() {
-        if i > 0 {
-            out.push(" AND ");
-        }
-        table_ref(out, ast.table);
-        out.push_char('.');
-        out.ident(key);
-        out.push(" = ");
-        out.ident(UPDATE_ALIAS);
-        out.push_char('.');
-        out.ident(key);
     }
     Ok(())
 }

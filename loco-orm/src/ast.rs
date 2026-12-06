@@ -727,11 +727,13 @@ pub struct UpdateAst {
 pub struct UpdateFromAst {
     pub table: &'static str,
     pub sets: Vec<(&'static str, Node)>,
-    /// The query: its joins and filter.
+    /// The query: its joins and its filter, which already ties the `FROM` copy to the aliased
+    /// target row by key.
     pub select: SelectAst,
-    /// The primary-key columns that tie the aliased target to the `FROM` copy.
-    pub keys: Vec<&'static str>,
 }
+
+/// The alias Rails gives the row an `UPDATE .. FROM` writes (`__active_record_update_alias`).
+pub const UPDATE_ALIAS: &str = "__active_record_update_alias";
 
 /// `DELETE FROM table WHERE filter`.
 #[derive(Clone, Debug, PartialEq)]
