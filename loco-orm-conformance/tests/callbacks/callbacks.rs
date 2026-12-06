@@ -251,7 +251,9 @@ async fn callbacks__test_callback_throwing_abort() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     take_history();
-    let david = HaltedValidationDeveloper::find(Id::new(1), &tx).await.unwrap();
+    let david = HaltedValidationDeveloper::find(Id::new(1), &tx)
+        .await
+        .unwrap();
     let _ = david.change().update(&tx).await;
     check("L447", &take_history());
 }
@@ -262,11 +264,17 @@ async fn callbacks__test_inheritance_of_callbacks() {
     let tx = cx.tx().await;
     PARENT_CALLED.store(false, Ordering::SeqCst);
     // `assert_not parent.after_save_called` (nil before the save).
-    check("L466", &PARENT_CALLED.load(Ordering::SeqCst).then_some(true));
+    check(
+        "L466",
+        &PARENT_CALLED.load(Ordering::SeqCst).then_some(true),
+    );
     ParentDeveloper::new().create(&tx).await.unwrap();
     check("L468", &PARENT_CALLED.load(Ordering::SeqCst));
     PARENT_CALLED.store(false, Ordering::SeqCst);
-    check("L471", &PARENT_CALLED.load(Ordering::SeqCst).then_some(true));
+    check(
+        "L471",
+        &PARENT_CALLED.load(Ordering::SeqCst).then_some(true),
+    );
     ChildDeveloper::new().create(&tx).await.unwrap();
     check("L473", &PARENT_CALLED.load(Ordering::SeqCst));
 }

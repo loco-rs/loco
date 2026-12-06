@@ -985,7 +985,12 @@ impl Instants {
 /// # Panics
 /// When the recorded assertion is not the named one, or the instants do not relate.
 #[track_caller]
-pub fn check_instants(key: &str, how: Instants, a: chrono::NaiveDateTime, b: chrono::NaiveDateTime) {
+pub fn check_instants(
+    key: &str,
+    how: Instants,
+    a: chrono::NaiveDateTime,
+    b: chrono::NaiveDateTime,
+) {
     let mut guard = lock(&STATE);
     let st = guard
         .as_mut()
@@ -1005,7 +1010,9 @@ pub fn check_instants(key: &str, how: Instants, a: chrono::NaiveDateTime, b: chr
     } else {
         let id = st.id.clone();
         drop(guard);
-        panic!("oracle: instants do not relate as in Rails ({how:?}) in `{id}` at {key}: {a} / {b}");
+        panic!(
+            "oracle: instants do not relate as in Rails ({how:?}) in `{id}` at {key}: {a} / {b}"
+        );
     }
 }
 
@@ -1151,7 +1158,10 @@ fn check_sql_as(key: &str, sql: &Sql, unloaded: bool) {
         }
         vec![(s.to_owned(), None)]
     } else if unloaded {
-        let Some(text) = a["value"]["unloaded_sql"].as_str().or_else(|| a["value"].as_str()) else {
+        let Some(text) = a["value"]["unloaded_sql"]
+            .as_str()
+            .or_else(|| a["value"].as_str())
+        else {
             panic!("oracle: `{}` {key}: the recorded value is neither an unloaded relation nor its SQL", st.id);
         };
         vec![(text.to_owned(), None)]

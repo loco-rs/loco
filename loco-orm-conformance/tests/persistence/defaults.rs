@@ -31,7 +31,10 @@ async fn defaults__test_nil_defaults_for_not_null_columns() {
             .await
             .unwrap_or_else(|e| panic!("column: {e}"));
         check("L12", &col.as_ref().map(|c| c.null));
-        check("L13", &col.and_then(|c| c.default_text().map(str::to_owned)));
+        check(
+            "L13",
+            &col.and_then(|c| c.default_text().map(str::to_owned)),
+        );
     }
 }
 
@@ -50,7 +53,8 @@ async fn defaults__test_multiline_default_text() {
     // Older PostgreSQL printed the newlines as `\012`.
     check(
         "L21",
-        &(default.as_deref() == Some("--- []\n\n") || default.as_deref() == Some("--- []\\012\\012")),
+        &(default.as_deref() == Some("--- []\n\n")
+            || default.as_deref() == Some("--- []\\012\\012")),
     );
 }
 
@@ -81,7 +85,10 @@ async fn defaults__test_default_negative_integer() {
 async fn defaults__test_default_decimal_number() {
     let m = numbers().await;
     let text = default_of(&m, "default_numbers", "decimal_number").await;
-    check("L56", &text.as_deref().and_then(|t| t.parse::<Decimal>().ok()));
+    check(
+        "L56",
+        &text.as_deref().and_then(|t| t.parse::<Decimal>().ok()),
+    );
     check("L57", &text);
 }
 
@@ -91,7 +98,9 @@ async fn strings() -> Mig {
         s.create_table("default_strings", |t| {
             t.id();
             t.string("string_col").null().default("Smith");
-            t.string("string_col_with_quotes").null().default("O'Connor");
+            t.string("string_col_with_quotes")
+                .null()
+                .default("O'Connor");
         });
         s.create_table("default_texts", |t| {
             t.id();
@@ -107,13 +116,19 @@ async fn strings() -> Mig {
 #[tokio::test]
 async fn defaults__test_default_strings() {
     let m = strings().await;
-    check("L74", &default_of(&m, "default_strings", "string_col").await);
+    check(
+        "L74",
+        &default_of(&m, "default_strings", "string_col").await,
+    );
 }
 
 #[tokio::test]
 async fn defaults__test_default_strings_containing_single_quotes() {
     let m = strings().await;
-    check("L78", &default_of(&m, "default_strings", "string_col_with_quotes").await);
+    check(
+        "L78",
+        &default_of(&m, "default_strings", "string_col_with_quotes").await,
+    );
 }
 
 #[tokio::test]
@@ -125,7 +140,10 @@ async fn defaults__test_default_texts() {
 #[tokio::test]
 async fn defaults__test_default_texts_containing_single_quotes() {
     let m = strings().await;
-    check("L137", &default_of(&m, "default_texts", "text_col_with_quotes").await);
+    check(
+        "L137",
+        &default_of(&m, "default_texts", "text_col_with_quotes").await,
+    );
 }
 
 /// `default_binaries` with a `varbinary_col` and a hex-looking one, as Rails creates it
@@ -144,18 +162,26 @@ async fn binaries() -> Mig {
              varbinary_col_hex_looking blob(64) DEFAULT x'30784445414442454546' NOT NULL)"
         }
     };
-    m.execute(ddl).await.unwrap_or_else(|e| panic!("create_table: {e}"));
+    m.execute(ddl)
+        .await
+        .unwrap_or_else(|e| panic!("create_table: {e}"));
     m
 }
 
 #[tokio::test]
 async fn defaults__test_default_varbinary_string() {
     let m = binaries().await;
-    check("L100", &default_of(&m, "default_binaries", "varbinary_col").await);
+    check(
+        "L100",
+        &default_of(&m, "default_binaries", "varbinary_col").await,
+    );
 }
 
 #[tokio::test]
 async fn defaults__test_default_varbinary_string_that_looks_like_hex() {
     let m = binaries().await;
-    check("L110", &default_of(&m, "default_binaries", "varbinary_col_hex_looking").await);
+    check(
+        "L110",
+        &default_of(&m, "default_binaries", "varbinary_col_hex_looking").await,
+    );
 }

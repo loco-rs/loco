@@ -65,29 +65,31 @@ pub use exec::{
     TransactionKind, TransactionOutcome,
 };
 pub use expr::{
-    Alias, Array, Bits, Bound, Compare, Cond, RowCompare, Expr, Frame, JsonDoc, LikePattern, RawKey, Sort,
-    Text, Window,
+    Alias, Array, Bits, Bound, Compare, Cond, Expr, Frame, JsonDoc, LikePattern, RawKey,
+    RowCompare, Sort, Text, Window,
 };
 pub use insert_select::{InsertColumns, InsertSelect};
 pub use load::{
-    Counted, has_inverse, inverse_of, Include, Nested, Relation, RelationInfo, RelationOps, With,
+    has_inverse, inverse_of, Counted, Include, Nested, Relation, RelationInfo, RelationOps, With,
 };
 pub use migrate::reflect;
 pub use migrate::reflect::Reflect;
 pub use model::{
     Callbacks, Column, Draft, Keyed, Model, Op, Record, Required, StiWithin, Writable,
 };
-pub use query::{Composed, Writes};
 pub use query::{
     exists, loaded_batches, not_exists, select, Batch, BatchOrder, Clause, Correlated, Grouped,
-    InQuery, Loaded, Loading, Locked, Page, Query, ScopeForCreate, Scoped, Select, TableAlias, Unscope,
+    InQuery, Loaded, Loading, Locked, Page, Query, ScopeForCreate, Scoped, Select, TableAlias,
+    Unscope,
 };
+pub use query::{Composed, Writes};
 pub use types::{Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid, Value};
 pub use upsert::{excluded, Bulk, Single, Upsert, UpsertOn};
 pub use write::callbacks::Chain;
 pub use write::dirty::{AttributeChange, ColumnRef, Saved};
 pub use write::{
-    Collection, CounterCache, Counters, Dependent, Destroy, Graph, InsertMany, ManyRows, NestedMany, NewRow, OneRow,
+    Collection, CounterCache, Counters, Dependent, Destroy, Graph, InsertMany, ManyRows,
+    NestedMany, NewRow, OneRow,
 };
 
 /// The names application code uses without thinking about them: the model macros, the
@@ -109,22 +111,22 @@ pub mod prelude {
     // Method carriers, imported unnamed.
     pub use crate::exec::Transact as _;
     pub use crate::expr::{
-        Alias as _, Array as _, Bits as _, Compare as _, RowCompare as _, JsonDoc as _, RawKey as _, Text as _,
+        Alias as _, Array as _, Bits as _, Compare as _, JsonDoc as _, RawKey as _,
+        RowCompare as _, Text as _,
     };
     pub use crate::load::RelationOps as _;
-    pub use crate::write::CounterCache as _;
     pub use crate::migrate::reflect::Reflect as _;
     pub use crate::model::{Keyed as _, Model as _, Record as _, Required as _, Writable as _};
     pub use crate::query::{Composed as _, InQuery as _, TableAlias as _};
+    pub use crate::write::CounterCache as _;
 }
 
 /// SQL functions for select lists and subqueries: `use loco_orm::sql::*`.
 pub mod sql {
     pub use crate::expr::{
         abs, aliased, avg, avg_decimal, avg_distinct, case, case_of, coalesce, coalesce_of, concat,
-        count, count_distinct, count_of, dense_rank, joined, lag, lead, length, lower, max, min, rank,
-        row_number,
-        sum, sum_distinct, upper, val, Bound, Frame, Window,
+        count, count_distinct, count_of, dense_rank, joined, lag, lead, length, lower, max, min,
+        rank, row_number, sum, sum_distinct, upper, val, Bound, Frame, Window,
     };
     pub use crate::query::{exists, not_exists, select};
     pub use crate::upsert::excluded;
@@ -135,28 +137,29 @@ pub mod sql {
 pub mod __private {
     pub use crate::ast::{AssociationUse, UseContext};
     pub use crate::driver::Row;
-    pub use crate::query::ValuesOf;
     pub use crate::error::{Error, Result};
     pub use crate::exec::{Executor, MultiStatement, SingleStatement, Suits};
     pub use crate::expr::{
-        arithmetic, compare, compare_ordered, morph_any, morph_eq, morph_in_query, morph_is, Arith, Assign, AssignExpr, Cmp,
-        Comparand, Compare, Cond, Expr, Fragment, IntoExpr, Operand, Present, Value,
+        arithmetic, compare, compare_ordered, morph_any, morph_eq, morph_in_query, morph_is, Arith,
+        Assign, AssignExpr, Cmp, Comparand, Compare, Cond, Expr, Fragment, IntoExpr, Operand,
+        Present, Value,
     };
     pub use crate::load::{
-        check_inverse, check_single, check_through, check_through_morph, counter_column, Counted,
-        default_hop_scope, hops_of, load_by_keys, morph_hop, morph_source_hop, owner_only_last,
-        scope_last, uses_inside, uses_of_type, Cardinality, Habtm, Here, Hop, HopScope, Include,
-        Inverse, InverseOf, KeyField, MorphView, column_name, Load, LoadSet, Many, NoInverse, One, OptionalOne, Preload,
-        Reached, Relation, SameSet, Seeded, SingleCard, There, With,
+        check_inverse, check_single, check_through, check_through_morph, column_name,
+        counter_column, default_hop_scope, hops_of, load_by_keys, morph_hop, morph_source_hop,
+        owner_only_last, scope_last, uses_inside, uses_of_type, Cardinality, Counted, Habtm, Here,
+        Hop, HopScope, Include, Inverse, InverseOf, KeyField, Load, LoadSet, Many, MorphView,
+        NoInverse, One, OptionalOne, Preload, Reached, Relation, SameSet, Seeded, SingleCard,
+        There, With,
     };
     pub use crate::model::StiWithin;
-    pub use crate::write::StampColumns;
-    pub use crate::types::Timestamp;
     pub use crate::model::{
         Callbacks, Column, ColumnInfo, Draft, FoundRow, Keyed, Model, Morph, MorphTo, Op, Writable,
     };
+    pub use crate::query::ValuesOf;
     pub use crate::query::{requery, Query, Shaped};
     pub use crate::scope::{End, ScopeKey, Within, H, Q0, Q1, Q2, Q3};
+    pub use crate::types::Timestamp;
     pub use crate::types::{
         decode_nullable, decode_required, named_nullable, named_required, Bind, DbEnum,
         LogicalType, NotNull, Nullability, Nullable, SqlType,
@@ -164,14 +167,15 @@ pub mod __private {
     pub use crate::upsert::{Bulk, Single, Upsert};
     pub use crate::validate::{ValidationContext, CONTEXT};
     pub use crate::write::callbacks::Chain;
+    pub use crate::write::StampColumns;
     pub use crate::write::{
-        count_parent, count_parent_on, touch_children, insert, insert_only, insert_saved, remove_keyed_rows, remove_unkeyed_rows,
-        retarget_keyed_row, retarget_unkeyed_row, run_dependent, run_dependent_habtm,
-        run_dependent_through, touch_parent, touch_parent_on, unique_taken, validate_new, validate_new_with, Assoc,
-        Belongs, BelongsToOf, Built, Changes, Collection, Dependent, Destroy, Graph, HabtmKid, HabtmOf, Has,
-        HasManyOf, HasOneOf, InsertMany, IntoChild, Joined, Kid, Kids, ManyRows, NewRow, OneRow,
-        Owns, Parent, PartialRow, Pending, Set, ThroughJoin, ThroughManyOf, ThroughOneOf, Unset,
-        SKIP_VALIDATION,
+        count_parent, count_parent_on, insert, insert_only, insert_saved, remove_keyed_rows,
+        remove_unkeyed_rows, retarget_keyed_row, retarget_unkeyed_row, run_dependent,
+        run_dependent_habtm, run_dependent_through, touch_children, touch_parent, touch_parent_on,
+        unique_taken, validate_new, validate_new_with, Assoc, Belongs, BelongsToOf, Built, Changes,
+        Collection, Dependent, Destroy, Graph, HabtmKid, HabtmOf, Has, HasManyOf, HasOneOf,
+        InsertMany, IntoChild, Joined, Kid, Kids, ManyRows, NewRow, OneRow, Owns, Parent,
+        PartialRow, Pending, Set, ThroughJoin, ThroughManyOf, ThroughOneOf, Unset, SKIP_VALIDATION,
     };
     pub use crate::write::{
         nested_flag, nested_key, nested_nullable, NestedModel, NestedParams, NestedRel,

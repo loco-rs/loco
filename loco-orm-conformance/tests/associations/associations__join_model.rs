@@ -92,7 +92,12 @@ async fn associations__join_model__test_has_many() {
     let tx = cx.tx().await;
     let david = Author::find(DAVID, &tx).await.unwrap();
     let general = Category::find(GENERAL_CATEGORY, &tx).await.unwrap();
-    let found = david.related(Author::categories).filter(Category::id.eq(general.id)).exists(&tx).await.unwrap();
+    let found = david
+        .related(Author::categories)
+        .filter(Category::id.eq(general.id))
+        .exists(&tx)
+        .await
+        .unwrap();
     same(found, true);
 }
 
@@ -101,8 +106,22 @@ async fn associations__join_model__test_has_many_distinct_through_join_model() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let mary = Author::find(MARY, &tx).await.unwrap();
-    check("L41", &mary.related(Author::categorized_posts).count(&tx).await.unwrap());
-    check("L42", &mary.related(Author::unique_categorized_posts).count(&tx).await.unwrap());
+    check(
+        "L41",
+        &mary
+            .related(Author::categorized_posts)
+            .count(&tx)
+            .await
+            .unwrap(),
+    );
+    check(
+        "L42",
+        &mary
+            .related(Author::unique_categorized_posts)
+            .count(&tx)
+            .await
+            .unwrap(),
+    );
 }
 
 #[tokio::test]
@@ -141,7 +160,15 @@ async fn associations__join_model__test_has_many_distinct_through_find() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let mary = Author::find(MARY, &tx).await.unwrap();
-    check("L55", &mary.related(Author::unique_categorized_posts).all(&tx).await.unwrap().len());
+    check(
+        "L55",
+        &mary
+            .related(Author::unique_categorized_posts)
+            .all(&tx)
+            .await
+            .unwrap()
+            .len(),
+    );
 }
 
 // ---- polymorphic has_many through taggings --------------------------------------------------
@@ -153,7 +180,13 @@ async fn associations__join_model__test_polymorphic_has_many_going_through_join_
     let welcome = Post::find(WELCOME, &tx).await.unwrap();
     let tag = welcome.related(Post::tags).first(&tx).await.unwrap();
     check("L59", &tag);
-    let tag = welcome.related(Post::tags).with(Tag::tagging).first(&tx).await.unwrap().unwrap();
+    let tag = welcome
+        .related(Post::tags)
+        .with(Tag::tagging)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     no_queries!("L60", tag.tagging());
 }
 
@@ -162,49 +195,81 @@ async fn associations__join_model__test_count_polymorphic_has_many() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let welcome = Post::find(WELCOME, &tx).await.unwrap();
-    check("L66", &welcome.related(Post::taggings).count(&tx).await.unwrap());
-    check("L67", &welcome.related(Post::tags).count(&tx).await.unwrap());
+    check(
+        "L66",
+        &welcome.related(Post::taggings).count(&tx).await.unwrap(),
+    );
+    check(
+        "L67",
+        &welcome.related(Post::tags).count(&tx).await.unwrap(),
+    );
 }
 
 #[tokio::test]
-async fn associations__join_model__test_polymorphic_has_many_going_through_join_model_with_include_on_source_reflection() {
+async fn associations__join_model__test_polymorphic_has_many_going_through_join_model_with_include_on_source_reflection(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let welcome = Post::find(WELCOME, &tx).await.unwrap();
     // `funky_tags` is `tags` with `includes: :tagging` on the source.
     let tag = welcome.related(Post::tags).first(&tx).await.unwrap();
     check("L78", &tag);
-    let tag = welcome.related(Post::tags).with(Tag::tagging).first(&tx).await.unwrap().unwrap();
+    let tag = welcome
+        .related(Post::tags)
+        .with(Tag::tagging)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     no_queries!("L79", tag.tagging());
 }
 
 #[tokio::test]
-async fn associations__join_model__test_polymorphic_has_many_going_through_join_model_with_include_on_source_reflection_with_find() {
+async fn associations__join_model__test_polymorphic_has_many_going_through_join_model_with_include_on_source_reflection_with_find(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let welcome = Post::find(WELCOME, &tx).await.unwrap();
     let tag = welcome.related(Post::tags).first(&tx).await.unwrap();
     check("L85", &tag);
-    let tag = welcome.related(Post::tags).with(Tag::tagging).first(&tx).await.unwrap().unwrap();
+    let tag = welcome
+        .related(Post::tags)
+        .with(Tag::tagging)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     no_queries!("L86", tag.tagging());
 }
 
 #[tokio::test]
-async fn associations__join_model__test_polymorphic_has_many_going_through_join_model_with_custom_select_and_joins() {
+async fn associations__join_model__test_polymorphic_has_many_going_through_join_model_with_custom_select_and_joins(
+) {
     if gap("raw-sql-fragment") {
         return;
     }
 }
 
 #[tokio::test]
-async fn associations__join_model__test_polymorphic_has_many_going_through_join_model_with_custom_foreign_key() {
+async fn associations__join_model__test_polymorphic_has_many_going_through_join_model_with_custom_foreign_key(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `taggings(:welcome_general).super_tag`
     let tagging = PostTagging::find(1, &tx).await.unwrap();
-    check("L97", &tagging.related(PostTagging::super_tag).first(&tx).await.unwrap());
+    check(
+        "L97",
+        &tagging
+            .related(PostTagging::super_tag)
+            .first(&tx)
+            .await
+            .unwrap(),
+    );
     let welcome = Post::find(WELCOME, &tx).await.unwrap();
-    check("L98", &welcome.related(Post::super_tags).first(&tx).await.unwrap());
+    check(
+        "L98",
+        &welcome.related(Post::super_tags).first(&tx).await.unwrap(),
+    );
 }
 
 // ---- creating through a polymorphic has_many ------------------------------------------------
@@ -215,10 +280,18 @@ async fn associations__join_model__test_create_polymorphic_has_many_with_scope()
     let tx = cx.tx().await;
     let welcome = Post::find(WELCOME, &tx).await.unwrap();
     let old_count = welcome.related(Post::taggings).count(&tx).await.unwrap();
-    let tagging = PostTagging::new().tag_id(id::<Tag>(MISC_TAG)).taggable(welcome.id).create(&tx).await.unwrap();
+    let tagging = PostTagging::new()
+        .tag_id(id::<Tag>(MISC_TAG))
+        .taggable(welcome.id)
+        .create(&tx)
+        .await
+        .unwrap();
     let stored = Tagging::find(tagging.id.into_inner(), &tx).await.unwrap();
     check("L159", &stored.taggable_type);
-    check("L160", &(welcome.related(Post::taggings).count(&tx).await.unwrap() as i64));
+    check(
+        "L160",
+        &(welcome.related(Post::taggings).count(&tx).await.unwrap() as i64),
+    );
     same(old_count + 1, 2);
 }
 
@@ -228,10 +301,18 @@ async fn associations__join_model__test_create_bang_polymorphic_with_has_many_sc
     let tx = cx.tx().await;
     let welcome = Post::find(WELCOME, &tx).await.unwrap();
     let old_count = welcome.related(Post::taggings).count(&tx).await.unwrap();
-    let tagging = PostTagging::new().tag_id(id::<Tag>(MISC_TAG)).taggable(welcome.id).create(&tx).await.unwrap();
+    let tagging = PostTagging::new()
+        .tag_id(id::<Tag>(MISC_TAG))
+        .taggable(welcome.id)
+        .create(&tx)
+        .await
+        .unwrap();
     let stored = Tagging::find(tagging.id.into_inner(), &tx).await.unwrap();
     check("L166", &stored.taggable_type);
-    check("L167", &(welcome.related(Post::taggings).count(&tx).await.unwrap() as i64));
+    check(
+        "L167",
+        &(welcome.related(Post::taggings).count(&tx).await.unwrap() as i64),
+    );
     same(old_count + 1, 2);
 }
 
@@ -241,7 +322,12 @@ async fn associations__join_model__test_create_polymorphic_has_one_with_scope() 
     let tx = cx.tx().await;
     let welcome = Post::find(WELCOME, &tx).await.unwrap();
     let old_count = Tagging::query().count(&tx).await.unwrap();
-    let tagging = PostTagging::new().tag_id(id::<Tag>(MISC_TAG)).taggable(welcome.id).create(&tx).await.unwrap();
+    let tagging = PostTagging::new()
+        .tag_id(id::<Tag>(MISC_TAG))
+        .taggable(welcome.id)
+        .create(&tx)
+        .await
+        .unwrap();
     let stored = Tagging::find(tagging.id.into_inner(), &tx).await.unwrap();
     check("L173", &stored.taggable_type);
     check("L174", &Tagging::query().count(&tx).await.unwrap());
@@ -255,8 +341,16 @@ async fn associations__join_model__test_delete_polymorphic_has_many_with_delete_
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let welcome = Post::find(WELCOME, &tx).await.unwrap();
-    check("L178", &welcome.related(Post::taggings).count(&tx).await.unwrap());
-    let first = welcome.related(Post::taggings).first(&tx).await.unwrap().unwrap();
+    check(
+        "L178",
+        &welcome.related(Post::taggings).count(&tx).await.unwrap(),
+    );
+    let first = welcome
+        .related(Post::taggings)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     let stored = Tagging::find(first.id.into_inner(), &tx).await.unwrap();
     stored
         .change()
@@ -267,7 +361,10 @@ async fn associations__join_model__test_delete_polymorphic_has_many_with_delete_
     let post = PostWithHasManyDeleteAll::find(WELCOME, &tx).await.unwrap();
     post.delete(&tx).await.unwrap();
     check("L184", &Tagging::query().count(&tx).await.unwrap());
-    check("L185", &welcome.related(Post::taggings).count(&tx).await.unwrap());
+    check(
+        "L185",
+        &welcome.related(Post::taggings).count(&tx).await.unwrap(),
+    );
 }
 
 #[tokio::test]
@@ -275,8 +372,16 @@ async fn associations__join_model__test_delete_polymorphic_has_many_with_destroy
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let welcome = Post::find(WELCOME, &tx).await.unwrap();
-    check("L189", &welcome.related(Post::taggings).count(&tx).await.unwrap());
-    let first = welcome.related(Post::taggings).first(&tx).await.unwrap().unwrap();
+    check(
+        "L189",
+        &welcome.related(Post::taggings).count(&tx).await.unwrap(),
+    );
+    let first = welcome
+        .related(Post::taggings)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     let stored = Tagging::find(first.id.into_inner(), &tx).await.unwrap();
     stored
         .change()
@@ -287,7 +392,10 @@ async fn associations__join_model__test_delete_polymorphic_has_many_with_destroy
     let post = PostWithHasManyDestroy::find(WELCOME, &tx).await.unwrap();
     post.delete(&tx).await.unwrap();
     check("L195", &Tagging::query().count(&tx).await.unwrap());
-    check("L196", &welcome.related(Post::taggings).count(&tx).await.unwrap());
+    check(
+        "L196",
+        &welcome.related(Post::taggings).count(&tx).await.unwrap(),
+    );
 }
 
 #[tokio::test]
@@ -304,7 +412,9 @@ async fn associations__join_model__test_delete_polymorphic_has_one_with_destroy(
     let welcome = Post::find(WELCOME, &tx).await.unwrap();
     let tagging = welcome.related(Post::tagging).first(&tx).await.unwrap();
     check("L211", &tagging);
-    let stored = Tagging::find(tagging.unwrap().id.into_inner(), &tx).await.unwrap();
+    let stored = Tagging::find(tagging.unwrap().id.into_inner(), &tx)
+        .await
+        .unwrap();
     stored
         .change()
         .taggable_type("PostWithHasOneDestroy".to_string())
@@ -314,7 +424,10 @@ async fn associations__join_model__test_delete_polymorphic_has_one_with_destroy(
     let post = PostWithHasOneDestroy::find(WELCOME, &tx).await.unwrap();
     post.delete(&tx).await.unwrap();
     check("L217", &Tagging::query().count(&tx).await.unwrap());
-    check("L219", &welcome.related(Post::tagging).first(&tx).await.unwrap());
+    check(
+        "L219",
+        &welcome.related(Post::tagging).first(&tx).await.unwrap(),
+    );
 }
 
 #[tokio::test]
@@ -338,7 +451,12 @@ async fn associations__join_model__test_include_has_many_through() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let posts = Post::query().order_by(Post::id).all(&tx).await.unwrap();
-    let with = Post::query().with(Post::authors).order_by(Post::id).all(&tx).await.unwrap();
+    let with = Post::query()
+        .with(Post::authors)
+        .order_by(Post::id)
+        .all(&tx)
+        .await
+        .unwrap();
     check("L249", &with.len());
     same(posts.len(), with.len());
     for (post, loaded) in posts.iter().zip(&with) {
@@ -386,7 +504,10 @@ async fn associations__join_model__test_has_many_find_all() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let david = Author::find(DAVID, &tx).await.unwrap();
-    check("L290", &david.related(Author::categories).all(&tx).await.unwrap());
+    check(
+        "L290",
+        &david.related(Author::categories).all(&tx).await.unwrap(),
+    );
 }
 
 #[tokio::test]
@@ -394,7 +515,10 @@ async fn associations__join_model__test_has_many_find_first() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let david = Author::find(DAVID, &tx).await.unwrap();
-    check("L294", &david.related(Author::categories).first(&tx).await.unwrap());
+    check(
+        "L294",
+        &david.related(Author::categories).first(&tx).await.unwrap(),
+    );
 }
 
 #[tokio::test]
@@ -402,35 +526,52 @@ async fn associations__join_model__test_has_many_with_hash_conditions() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let david = Author::find(DAVID, &tx).await.unwrap();
-    check("L298", &david.related(Author::categories_like_general).first(&tx).await.unwrap());
+    check(
+        "L298",
+        &david
+            .related(Author::categories_like_general)
+            .first(&tx)
+            .await
+            .unwrap(),
+    );
 }
 
 #[tokio::test]
-async fn associations__join_model__test_has_many_going_through_join_model_with_custom_foreign_key() {
+async fn associations__join_model__test_has_many_going_through_join_model_with_custom_foreign_key()
+{
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let thinking = Post::find(THINKING, &tx).await.unwrap();
-    check("L312", &relation("Author", &thinking.related(Post::authors).all(&tx).await));
+    check(
+        "L312",
+        &relation("Author", &thinking.related(Post::authors).all(&tx).await),
+    );
     let authorless = Post::find(AUTHORLESS, &tx).await.unwrap();
-    check("L313", &relation("Author", &authorless.related(Post::authors).all(&tx).await));
+    check(
+        "L313",
+        &relation("Author", &authorless.related(Post::authors).all(&tx).await),
+    );
 }
 
 #[tokio::test]
-async fn associations__join_model__test_has_many_going_through_join_model_with_custom_primary_key() {
+async fn associations__join_model__test_has_many_going_through_join_model_with_custom_primary_key()
+{
     if gap("relation-primary-key") {
         return;
     }
 }
 
 #[tokio::test]
-async fn associations__join_model__test_has_many_going_through_polymorphic_join_model_with_custom_primary_key() {
+async fn associations__join_model__test_has_many_going_through_polymorphic_join_model_with_custom_primary_key(
+) {
     if gap("relation-primary-key") {
         return;
     }
 }
 
 #[tokio::test]
-async fn associations__join_model__test_has_many_through_with_custom_primary_key_on_belongs_to_source() {
+async fn associations__join_model__test_has_many_through_with_custom_primary_key_on_belongs_to_source(
+) {
     if gap("relation-primary-key") {
         return;
     }
@@ -448,8 +589,17 @@ async fn associations__join_model__test_has_many_through_join_model_with_conditi
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let welcome = Post::find(WELCOME, &tx).await.unwrap();
-    check("L352", &relation("Tagging", &welcome.related(Post::invalid_taggings).all(&tx).await));
-    check("L353", &relation("Tag", &welcome.related(Post::invalid_tags).all(&tx).await));
+    check(
+        "L352",
+        &relation(
+            "Tagging",
+            &welcome.related(Post::invalid_taggings).all(&tx).await,
+        ),
+    );
+    check(
+        "L353",
+        &relation("Tag", &welcome.related(Post::invalid_tags).all(&tx).await),
+    );
 }
 
 #[tokio::test]
@@ -457,7 +607,15 @@ async fn associations__join_model__test_has_many_polymorphic_with_source_type() 
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let general = Tag::find(GENERAL_TAG, &tx).await.unwrap();
-    check("L372", &general.related(Tag::tagged_posts).order_by(Post::id).all(&tx).await.unwrap());
+    check(
+        "L372",
+        &general
+            .related(Tag::tagged_posts)
+            .order_by(Post::id)
+            .all(&tx)
+            .await
+            .unwrap(),
+    );
 }
 
 #[tokio::test]
@@ -465,8 +623,28 @@ async fn associations__join_model__test_has_many_polymorphic_associations_merges
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let general = Tag::find(GENERAL_TAG, &tx).await.unwrap();
-    check("L378", &relation("Post", &general.related(Tag::null_tagged_posts).order_by(Post::id).all(&tx).await));
-    check("L379", &relation("Post", &general.related(Tag::tagged_posts).order_by(Post::id).all(&tx).await));
+    check(
+        "L378",
+        &relation(
+            "Post",
+            &general
+                .related(Tag::null_tagged_posts)
+                .order_by(Post::id)
+                .all(&tx)
+                .await,
+        ),
+    );
+    check(
+        "L379",
+        &relation(
+            "Post",
+            &general
+                .related(Tag::tagged_posts)
+                .order_by(Post::id)
+                .all(&tx)
+                .await,
+        ),
+    );
 }
 
 #[tokio::test]
@@ -481,7 +659,13 @@ async fn associations__join_model__test_eager_has_many_polymorphic_with_source_t
         .await
         .unwrap()
         .unwrap();
-    let posts = no_queries!("L385", tag.tagged_posts().iter().map(|p| p.id.into_inner()).collect::<Vec<_>>());
+    let posts = no_queries!(
+        "L385",
+        tag.tagged_posts()
+            .iter()
+            .map(|p| p.id.into_inner())
+            .collect::<Vec<_>>()
+    );
     let mut posts = posts;
     posts.sort_unstable();
     same(posts, vec![WELCOME, THINKING]);
@@ -499,7 +683,12 @@ async fn associations__join_model__test_has_many_through_has_many_find_by_id() {
     let david = Author::find(DAVID, &tx).await.unwrap();
     check(
         "L410",
-        &david.related(Author::comments).filter(Comment::id.eq(id::<Comment>(2))).first(&tx).await.unwrap(),
+        &david
+            .related(Author::comments)
+            .filter(Comment::id.eq(id::<Comment>(2)))
+            .first(&tx)
+            .await
+            .unwrap(),
     );
 }
 
@@ -508,7 +697,15 @@ async fn associations__join_model__test_has_many_through_polymorphic_has_one() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let david = Author::find(DAVID, &tx).await.unwrap();
-    check("L414", &david.related(Author::taggings_2).order_by(PostTagging::id).all(&tx).await.unwrap());
+    check(
+        "L414",
+        &david
+            .related(Author::taggings_2)
+            .order_by(PostTagging::id)
+            .all(&tx)
+            .await
+            .unwrap(),
+    );
 }
 
 #[tokio::test]
@@ -518,7 +715,13 @@ async fn associations__join_model__test_has_many_through_polymorphic_has_many() 
     let david = Author::find(DAVID, &tx).await.unwrap();
     check(
         "L418",
-        &david.related(Author::taggings).distinct().order_by(PostTagging::id).all(&tx).await.unwrap(),
+        &david
+            .related(Author::taggings)
+            .distinct()
+            .order_by(PostTagging::id)
+            .all(&tx)
+            .await
+            .unwrap(),
     );
 }
 
@@ -533,7 +736,14 @@ async fn associations__join_model__test_include_has_many_through_polymorphic_has
         .await
         .unwrap()
         .unwrap();
-    let mut ids = no_queries!("L424", author.taggings().iter().map(|t| t.id.into_inner()).collect::<Vec<_>>());
+    let mut ids = no_queries!(
+        "L424",
+        author
+            .taggings()
+            .iter()
+            .map(|t| t.id.into_inner())
+            .collect::<Vec<_>>()
+    );
     ids.sort_unstable();
     ids.dedup();
     same(ids, vec![1, 2]);
@@ -543,7 +753,13 @@ async fn associations__join_model__test_include_has_many_through_polymorphic_has
 async fn associations__join_model__test_eager_load_has_many_through_has_many_with_conditions() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let post = Post::query().with(Post::invalid_tags).order_by(Post::id).first(&tx).await.unwrap().unwrap();
+    let post = Post::query()
+        .with(Post::invalid_tags)
+        .order_by(Post::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     no_queries!("L439", post.invalid_tags().len());
 }
 
@@ -551,8 +767,18 @@ async fn associations__join_model__test_eager_load_has_many_through_has_many_wit
 async fn associations__join_model__test_eager_belongs_to_and_has_one_not_singularized() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    Author::query().with(Author::author_address).order_by(Author::id).first(&tx).await.unwrap();
-    let address = AuthorAddress::query().with(AuthorAddress::author).order_by(AuthorAddress::id).first(&tx).await.unwrap();
+    Author::query()
+        .with(Author::author_address)
+        .order_by(Author::id)
+        .first(&tx)
+        .await
+        .unwrap();
+    let address = AuthorAddress::query()
+        .with(AuthorAddress::author)
+        .order_by(AuthorAddress::id)
+        .first(&tx)
+        .await
+        .unwrap();
     check("L445", &address.map(|a| AuthorAddress { id: a.id }));
 }
 
@@ -563,32 +789,75 @@ async fn associations__join_model__test_self_referential_has_many_through() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let david = Author::find(DAVID, &tx).await.unwrap();
-    check("L452", &relation("Author", &david.related(Author::favorite_authors).all(&tx).await));
+    check(
+        "L452",
+        &relation(
+            "Author",
+            &david.related(Author::favorite_authors).all(&tx).await,
+        ),
+    );
     let mary = Author::find(MARY, &tx).await.unwrap();
-    check("L453", &relation("Author", &mary.related(Author::favorite_authors).all(&tx).await));
+    check(
+        "L453",
+        &relation(
+            "Author",
+            &mary.related(Author::favorite_authors).all(&tx).await,
+        ),
+    );
 }
 
 #[tokio::test]
 async fn associations__join_model__test_add_to_self_referential_has_many_through() {
     // Rails' PostgreSQL recording took the sequence's next value after an earlier run (id 5).
-    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Postgres, "oracle-sequence-id") {
+    if loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Postgres,
+        "oracle-sequence-id",
+    ) {
         return;
     }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let new_author = Author::new().name("Bob").create(&tx).await.unwrap();
     let david = Author::find(DAVID, &tx).await.unwrap();
-    AuthorFavorite::new().author_id(david.id).favorite_author_id(new_author.id).create(&tx).await.unwrap();
-    check("L459", &david.related(Author::favorite_authors).first(&tx).await.unwrap());
+    AuthorFavorite::new()
+        .author_id(david.id)
+        .favorite_author_id(new_author.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    check(
+        "L459",
+        &david
+            .related(Author::favorite_authors)
+            .first(&tx)
+            .await
+            .unwrap(),
+    );
 }
 
 #[tokio::test]
-async fn associations__join_model__test_has_many_through_uses_conditions_specified_on_the_has_many_association() {
+async fn associations__join_model__test_has_many_through_uses_conditions_specified_on_the_has_many_association(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let author = Author::query().order_by(Author::id).first(&tx).await.unwrap().unwrap();
-    check("L464", &author.related(Author::comments).exists(&tx).await.unwrap());
-    check("L465", &!author.related(Author::nonexistent_comments).exists(&tx).await.unwrap());
+    let author = Author::query()
+        .order_by(Author::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L464",
+        &author.related(Author::comments).exists(&tx).await.unwrap(),
+    );
+    check(
+        "L465",
+        &!author
+            .related(Author::nonexistent_comments)
+            .exists(&tx)
+            .await
+            .unwrap(),
+    );
 }
 
 #[tokio::test]
@@ -622,23 +891,33 @@ async fn associations__join_model__test_add_to_join_table_with_no_id() {
     let (_, sql) = capture(async {
         let v1 = Vertex::find(1, &tx).await.unwrap();
         let v5 = Vertex::find(5, &tx).await.unwrap();
-        Edge::new().source_id(v1.id).sink_id(v5.id).create(&tx).await.unwrap();
+        Edge::new()
+            .source_id(v1.id)
+            .sink_id(v5.id)
+            .create(&tx)
+            .await
+            .unwrap();
     })
     .await;
     check_sql("L533", &sql);
 }
 
 #[tokio::test]
-async fn associations__join_model__test_has_many_through_collection_size_doesnt_load_target_if_not_loaded() {
+async fn associations__join_model__test_has_many_through_collection_size_doesnt_load_target_if_not_loaded(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let author = Author::find(DAVID, &tx).await.unwrap();
-    check("L538", &author.related(Author::comments).count(&tx).await.unwrap());
+    check(
+        "L538",
+        &author.related(Author::comments).count(&tx).await.unwrap(),
+    );
     not_loaded!("L539", author.related(Author::comments));
 }
 
 #[tokio::test]
-async fn associations__join_model__test_has_many_through_collection_size_uses_counter_cache_if_it_exists() {
+async fn associations__join_model__test_has_many_through_collection_size_uses_counter_cache_if_it_exists(
+) {
     if gap("collection-proxy") {
         return;
     }
@@ -659,11 +938,17 @@ async fn associations__join_model__test_has_many_through_sum_uses_calculations()
 }
 
 #[tokio::test]
-async fn associations__join_model__test_calculations_on_has_many_through_should_disambiguate_fields() {
+async fn associations__join_model__test_calculations_on_has_many_through_should_disambiguate_fields(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let david = Author::find(DAVID, &tx).await.unwrap();
-    let max = david.related(Author::categories).select(max(Category::id)).one(&tx).await.unwrap();
+    let max = david
+        .related(Author::categories)
+        .select(max(Category::id))
+        .one(&tx)
+        .await
+        .unwrap();
     check("L634", &max);
 }
 
@@ -672,8 +957,22 @@ async fn associations__join_model__test_distinct_has_many_through_should_retain_
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let david = Author::find(DAVID, &tx).await.unwrap();
-    check("L647", &david.related(Author::ordered_uniq_comments).ids(&tx).await.unwrap());
-    check("L648", &david.related(Author::ordered_uniq_comments_desc).ids(&tx).await.unwrap());
+    check(
+        "L647",
+        &david
+            .related(Author::ordered_uniq_comments)
+            .ids(&tx)
+            .await
+            .unwrap(),
+    );
+    check(
+        "L648",
+        &david
+            .related(Author::ordered_uniq_comments_desc)
+            .ids(&tx)
+            .await
+            .unwrap(),
+    );
 }
 
 // ---- polymorphic eager loading --------------------------------------------------------------
@@ -689,10 +988,18 @@ async fn associations__join_model__test_polymorphic_has_many() {
         .await
         .unwrap()
         .unwrap();
-    let found = no_queries!("L654", post.taggings().iter().any(|t| t.id.into_inner() == 1));
+    let found = no_queries!(
+        "L654",
+        post.taggings().iter().any(|t| t.id.into_inner() == 1)
+    );
     same(found, true);
     // `assert_includes posts(:welcome).taggings, taggings(:welcome_general)`: one `exists?`.
-    let found = post.related(Post::taggings).filter(PostTagging::id.eq(id::<PostTagging>(1))).exists(&tx).await.unwrap();
+    let found = post
+        .related(Post::taggings)
+        .filter(PostTagging::id.eq(id::<PostTagging>(1)))
+        .exists(&tx)
+        .await
+        .unwrap();
     same(found, true);
 }
 
@@ -743,29 +1050,50 @@ async fn associations__join_model__test_has_many_through_include_uses_array_incl
 }
 
 #[tokio::test]
-async fn associations__join_model__test_has_many_through_include_checks_if_record_exists_if_target_not_loaded() {
+async fn associations__join_model__test_has_many_through_include_checks_if_record_exists_if_target_not_loaded(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let david = Author::find(DAVID, &tx).await.unwrap();
-    let category = david.related(Author::categories).first(&tx).await.unwrap().unwrap();
+    let category = david
+        .related(Author::categories)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     not_loaded!("L730", david.related(Author::categories));
-    let (found, sql) =
-        capture(david.related(Author::categories).filter(Category::id.eq(category.id)).exists(&tx)).await;
+    let (found, sql) = capture(
+        david
+            .related(Author::categories)
+            .filter(Category::id.eq(category.id))
+            .exists(&tx),
+    )
+    .await;
     check("L731", &sql.statements.len());
     same(found.unwrap(), true);
     not_loaded!("L734", david.related(Author::categories));
 }
 
 #[tokio::test]
-async fn associations__join_model__test_has_many_through_include_returns_false_for_non_matching_record_to_verify_scoping() {
+async fn associations__join_model__test_has_many_through_include_returns_false_for_non_matching_record_to_verify_scoping(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let david = Author::find(DAVID, &tx).await.unwrap();
-    let category = Category::new().name("Not Associated").create(&tx).await.unwrap();
+    let category = Category::new()
+        .name("Not Associated")
+        .create(&tx)
+        .await
+        .unwrap();
     not_loaded!("L741", david.related(Author::categories));
     check(
         "L742",
-        &david.related(Author::categories).filter(Category::id.eq(category.id)).exists(&tx).await.unwrap(),
+        &david
+            .related(Author::categories)
+            .filter(Category::id.eq(category.id))
+            .exists(&tx)
+            .await
+            .unwrap(),
     );
 }
 
@@ -775,7 +1103,11 @@ async fn associations__join_model__test_has_many_through_include_returns_false_f
 async fn associations__join_model__test_has_many_with_pluralize_table_names_false() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let aircraft = Aircraft::new().name("Airbus 380").create(&tx).await.unwrap();
+    let aircraft = Aircraft::new()
+        .name("Airbus 380")
+        .create(&tx)
+        .await
+        .unwrap();
     let engine = Engine::new().car_id(aircraft.id).create(&tx).await.unwrap();
     let engines = aircraft.related(Aircraft::engines).all(&tx).await.unwrap();
     check("L755", &engines);
@@ -795,8 +1127,18 @@ mod sti {
 
     /// `join_model_test.rb:24`.
     const FIXTURES: &[&str] = &[
-        "posts", "authors", "author_addresses", "categories", "categorizations", "comments",
-        "tags", "taggings", "author_favorites", "vertices", "items", "books",
+        "posts",
+        "authors",
+        "author_addresses",
+        "categories",
+        "categorizations",
+        "comments",
+        "tags",
+        "taggings",
+        "author_favorites",
+        "vertices",
+        "items",
+        "books",
     ];
 
     /// `assert_includes authors(:mary).categories, categories(:sti_test)`: Rails records the
@@ -818,7 +1160,8 @@ mod sti {
     /// `abstract_class` (`SubAbstractStiPost`) has no counterpart.
     /// `posts(:thinking).tags.first`: the tag through a post that is a `SpecialPost`.
     #[tokio::test]
-    async fn associations__join_model__test_polymorphic_has_many_going_through_join_model_with_inheritance() {
+    async fn associations__join_model__test_polymorphic_has_many_going_through_join_model_with_inheritance(
+    ) {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let thinking = Post::find(Id::new(2), &tx).await.unwrap();
@@ -827,7 +1170,8 @@ mod sti {
     }
 
     #[tokio::test]
-    async fn associations__join_model__test_polymorphic_has_many_going_through_join_model_with_inheritance_with_custom_class_name() {
+    async fn associations__join_model__test_polymorphic_has_many_going_through_join_model_with_inheritance_with_custom_class_name(
+    ) {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let thinking = Post::find(Id::new(2), &tx).await.unwrap();
@@ -914,7 +1258,8 @@ mod sti {
     /// `tags(:misc).taggings.create(taggable: SubAbstractStiPost)`: the abstract base class
     /// stores its own name.
     #[tokio::test]
-    async fn associations__join_model__test_polymorphic_has_many_create_model_with_inheritance_and_custom_base_class() {
+    async fn associations__join_model__test_polymorphic_has_many_create_model_with_inheritance_and_custom_base_class(
+    ) {
         use loco_orm_conformance::ar::assoc::t3::SubAbstractStiPost;
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
@@ -923,7 +1268,10 @@ mod sti {
             .body("SubAbstractStiPost body")
             .create(&tx)
             .await;
-        check("L103", &serde_json::json!({ "__class": SubAbstractStiPost::NAME }));
+        check(
+            "L103",
+            &serde_json::json!({ "__class": SubAbstractStiPost::NAME }),
+        );
         let post = post.unwrap();
         let misc = Tag::find(Id::new(2), &tx).await.unwrap();
         let tagging = Tagging::new()

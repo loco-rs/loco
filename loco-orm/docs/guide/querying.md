@@ -3572,3 +3572,37 @@ let there = Customer::query().offset(1).order_by(Customer::name.asc()).contains(
 A string primary key is `#[key]` on the field (`Subscriber::query().contains("foo".to_owned(), db)`). A
 composite key is not declared yet (`#[model]` takes one key). A value outside `i64` cannot be bound,
 so Rails' behaviour for it is guaranteed by the type.
+## 84. `relations_test` remainder (R5, D181)
+
+Rails' `size`, `empty?` and `many?` also work on a relation that carries a `select(..)`; a typed
+select has the same three predicates (`COUNT(*)` over the select as it is, a distinct included;
+`SELECT 1 .. LIMIT 1`; a count capped at two). A subquery condition is `in_query` over a one-column
+select, and Rails' `relation.first_or_create { block }` is `first_or_create_with(|| shape, db)`:
+
+```rust,ignore
+let names = || Thing::query().select((Thing::name, Thing::kind));
+let n = names().size(db).await?;                       // `Thing.select(:name, :kind).size`
+let none = names().is_empty(db).await?;                // `.empty?`
+let many = names().many(db).await?;                    // `.many?`
+let distinct = Thing::query().distinct().select(Thing::kind).size(db).await?;
+```
+
+`create_or_find_by` reads the colliding row back with `rewhere(condition)`, so a scope that pins the
+same column does not hide it (`Sub::filter(Sub::nick.eq("alice")).create_or_find_by(Sub::nick.eq("bob"), Sub::new(), db)`
+finds `bob`).
+
+Rails' `Comment.from(Comment.all.distinct, Comment.quoted_table_name).joins(:post)` is `from_query`: the rows
+come from another query of the same model as a derived table aliased as the model's table:
+
+```rust,ignore
+let rows = Comment::query()
+    .from_query(Comment::query().distinct())
+    .join(Comment::post)
+    .select(Comment::id)
+    .order_by(Comment::id.asc())
+    .all(db)
+    .await?;
+```
+
+`tests/r5_features.rs` runs this page on SQLite and Postgres (`guide_select_state`, `guide_from_query`,
+`guide_create_or_find_by_scope`).

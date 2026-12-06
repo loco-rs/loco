@@ -575,6 +575,16 @@ impl<M: Model, S, L> Query<M, S, L> {
         }
     }
 
+    /// Read the rows of this query from another query of the same model instead of its table
+    /// (Rails `Model.from(relation, Model.quoted_table_name)`, D181): the derived table is
+    /// aliased as the model's table, so the conditions, joins and projection of this query
+    /// still name `table.column`.
+    #[must_use]
+    pub fn from_query<S2, L2>(mut self, inner: Query<M, S2, L2>) -> Self {
+        self.ast.from = Some(Box::new(inner.ast));
+        self
+    }
+
     /// Do not answer this query, or the relations it loads, from a query cache, and do not
     /// remember them (Rails' `skip_query_cache!`). Without a cache it changes nothing.
     pub fn skip_query_cache(mut self) -> Self {
@@ -1402,6 +1412,24 @@ impl<S, T> Select<S, T> {
         count_rows::<E>(self.ast, db).await
     }
 
+    /// How many rows this select returns (Rails `select(..).size` on an unloaded relation,
+    /// D181): `COUNT(*)` over the select as it is, a distinct, window or group included.
+    pub async fn size<E: Executor>(self, db: &E) -> Result<usize> {
+        Ok(usize::try_from(count_rows::<E>(self.ast, db).await?).unwrap_or(0))
+    }
+
+    /// Whether this select returns no row (Rails `select(..).empty?`): one `SELECT 1 .. LIMIT 1`.
+    pub async fn is_empty<E: Executor>(self, db: &E) -> Result<bool> {
+        Ok(!exists_rows::<E>(self.ast, false, db).await?)
+    }
+
+    /// Whether this select returns more than one row (Rails `select(..).many?`): counts at
+    /// most two.
+    pub async fn many<E: Executor>(mut self, db: &E) -> Result<bool> {
+        self.ast.cap(2);
+        Ok(count_rows::<E>(self.ast, db).await? > 1)
+    }
+
     /// Whether this select returns a row (Rails `select(..).group(..).exists?`): the
     /// select is kept as it is, grouping, `HAVING`, window and offset included, and
     /// only the first row is asked for.
@@ -1587,7 +1615,9 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
     /// Rails `create_or_find_by`: insert first, and when the row exists (a unique index or
     /// a `unique` validation says so) read the row matching `condition`. Race-safe where
     /// [`Query::find_or_create_by`] is not. The insert runs in a savepoint when the
-    /// executor is a transaction, so the failed insert leaves it usable.
+    /// executor is a transaction, so the failed insert leaves it usable. The read back is
+    /// `rewhere(condition)` and `take` (no implicit order); it takes no row lock, where Rails'
+    /// `take!` locks the row inside a transaction. A missing row is `Error::NotFound`.
     pub async fn create_or_find_by<E, N, C, I>(
         self,
         condition: C,
@@ -1600,7 +1630,13 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
         C: IntoCond<S, I>,
         N: PartialRow<M>,
     {
-        let scope = self.filter(condition);
+        // Rails reads the row back with `rewhere(attributes)`: the condition replaces the
+        // query's own conditions on the same columns (D181), so a scope that pins `nick =
+        // 'alice'` does not hide the `nick = 'bob'` row the insert collided with.
+        let node = condition.into_cond_node();
+        let reread = self.clone().rewhere_node(node.clone());
+        let mut scope = self;
+        scope.ast.and_filter(node);
         // The insert runs in a savepoint of an open transaction (a refused insert would
         // otherwise abort a PostgreSQL transaction); the guard reports its events and
         // rolls back on drop or cancellation.
@@ -1620,9 +1656,11 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
         match outcome {
             Ok(made) => Ok((made, true)),
             Err(error) if error.is_unique_violation() || taken(&error) => {
-                match scope.first(db).await? {
+                // `take!`: no implicit order, and no row lock is taken (Rails locks the row when
+                // a transaction is open).
+                match reread.take(db).await? {
                     Some(found) => Ok((found, false)),
-                    None => Err(error),
+                    None => Err(Error::NotFound { model: M::NAME }),
                 }
             }
             Err(error) => Err(error),

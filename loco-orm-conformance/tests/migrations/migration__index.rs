@@ -284,8 +284,14 @@ async fn migration__index__test_index_exists() {
     })
     .await
     .unwrap_or_else(|e| panic!("add_index: {e}"));
-    check("L181", &index_exists(m.db(), "testings", &["foo"], None, None).await);
-    check("L182", &index_exists(m.db(), "testings", &["bar"], None, None).await);
+    check(
+        "L181",
+        &index_exists(m.db(), "testings", &["foo"], None, None).await,
+    );
+    check(
+        "L182",
+        &index_exists(m.db(), "testings", &["bar"], None, None).await,
+    );
 }
 
 #[tokio::test]
@@ -296,7 +302,10 @@ async fn migration__index__test_index_exists_on_multiple_columns() {
     })
     .await
     .unwrap_or_else(|e| panic!("add_index: {e}"));
-    check("L188", &index_exists(m.db(), "testings", &["foo", "bar"], None, None).await);
+    check(
+        "L188",
+        &index_exists(m.db(), "testings", &["foo", "bar"], None, None).await,
+    );
 }
 
 #[tokio::test]
@@ -308,10 +317,22 @@ async fn migration__index__test_index_exists_with_custom_name_checks_columns() {
     .await
     .unwrap_or_else(|e| panic!("add_index: {e}"));
     let db = m.db();
-    check("L193", &index_exists(db, "testings", &["foo", "bar"], Some("my_index"), None).await);
-    check("L194", &index_exists(db, "testings", &[], Some("my_index"), None).await);
-    check("L195", &index_exists(db, "testings", &[], Some("my_index"), None).await);
-    check("L196", &index_exists(db, "testings", &["foo"], Some("my_index"), None).await);
+    check(
+        "L193",
+        &index_exists(db, "testings", &["foo", "bar"], Some("my_index"), None).await,
+    );
+    check(
+        "L194",
+        &index_exists(db, "testings", &[], Some("my_index"), None).await,
+    );
+    check(
+        "L195",
+        &index_exists(db, "testings", &[], Some("my_index"), None).await,
+    );
+    check(
+        "L196",
+        &index_exists(db, "testings", &["foo"], Some("my_index"), None).await,
+    );
 }
 
 #[tokio::test]
@@ -322,7 +343,10 @@ async fn migration__index__test_unique_index_exists() {
     })
     .await
     .unwrap_or_else(|e| panic!("add_index: {e}"));
-    check("L208", &index_exists(m.db(), "testings", &["foo"], None, Some(true)).await);
+    check(
+        "L208",
+        &index_exists(m.db(), "testings", &["foo"], None, Some(true)).await,
+    );
 }
 
 #[tokio::test]
@@ -334,7 +358,16 @@ async fn migration__index__test_named_index_exists() {
     .await
     .unwrap_or_else(|e| panic!("add_index: {e}"));
     let db = m.db();
-    check("L214", &index_exists(db, "testings", &["foo"], None, None).await);
-    check("L215", &index_exists(db, "testings", &["foo"], Some("custom_index_name"), None).await);
-    check("L216", &index_exists(db, "testings", &["foo"], Some("other_index_name"), None).await);
+    check(
+        "L214",
+        &index_exists(db, "testings", &["foo"], None, None).await,
+    );
+    check(
+        "L215",
+        &index_exists(db, "testings", &["foo"], Some("custom_index_name"), None).await,
+    );
+    check(
+        "L216",
+        &index_exists(db, "testings", &["foo"], Some("other_index_name"), None).await,
+    );
 }

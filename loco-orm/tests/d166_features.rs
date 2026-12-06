@@ -12,8 +12,8 @@
 )]
 
 use loco_orm::prelude::*;
-use loco_orm::Dialect;
 use loco_orm::raw;
+use loco_orm::Dialect;
 
 #[model(table = "d166_nests")]
 #[has_many(birds: Bird, foreign_key = nest_id)]

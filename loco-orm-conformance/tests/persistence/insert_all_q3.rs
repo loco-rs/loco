@@ -106,7 +106,13 @@ async fn insert_all__test_upsert_all_works_with_partitioned_indexes() {
     let tx = cx.tx().await;
     let day = |d: u32, m: u32| loco_orm::Date::from_ymd_opt(2026, m, d).unwrap();
     // The recorded days are `1.days.ago`, `2.days.ago`, `3.days.ago` of the recording date.
-    let row = |city: &str, logdate, t, s| Measurement::new().city_id(city).logdate(logdate).peaktemp(t).unitsales(s);
+    let row = |city: &str, logdate, t, s| {
+        Measurement::new()
+            .city_id(city)
+            .logdate(logdate)
+            .peaktemp(t)
+            .unitsales(s)
+    };
     Measurement::upsert_many([
         row("1", day(1, 12), 1, 1),
         row("2", day(30, 11), 2, 2),
@@ -120,7 +126,11 @@ async fn insert_all__test_upsert_all_works_with_partitioned_indexes() {
     let by_city = |city: &'static str| {
         Measurement::query()
             .filter(Measurement::city_id.eq(city))
-            .select((Measurement::logdate, Measurement::peaktemp, Measurement::unitsales))
+            .select((
+                Measurement::logdate,
+                Measurement::peaktemp,
+                Measurement::unitsales,
+            ))
             .all(&tx)
     };
     check("L775", &by_city("1").await);

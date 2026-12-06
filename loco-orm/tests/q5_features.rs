@@ -13,8 +13,8 @@
 )]
 
 use loco_orm::prelude::*;
-use loco_orm::Dialect;
 use loco_orm::raw;
+use loco_orm::Dialect;
 
 #[model(table = "q5_shops")]
 #[has_many(items: Item)]

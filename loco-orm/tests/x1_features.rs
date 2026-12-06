@@ -4,11 +4,16 @@
 //! `docs/guide/querying.md` §64 is `guide_dump`.
 
 // Tests fail by panicking.
-#![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used, clippy::too_many_lines)]
+#![allow(
+    clippy::panic,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::too_many_lines
+)]
 
 use loco_orm::migrate::{
-    Change, DatabaseTasks, DbConfig, DumpOptions, MigrateOptions, Migrations, Migrator,
-    OnDelete, Schema, SchemaFile, SchemaFormat,
+    Change, DatabaseTasks, DbConfig, DumpOptions, MigrateOptions, Migrations, Migrator, OnDelete,
+    Schema, SchemaFile, SchemaFormat,
 };
 use loco_orm::prelude::*;
 use loco_orm::raw;
@@ -31,7 +36,9 @@ impl Change for Shop {
             t.big_integer("author_id").index();
             t.string("title");
             t.decimal("price", 8, 2).null();
-            t.index(["author_id", "title"]).name("x1_posts_by_title").desc("title");
+            t.index(["author_id", "title"])
+                .name("x1_posts_by_title")
+                .desc("title");
             t.check("positive_price", "price > 0");
         });
         s.add_foreign_key("x1_posts", "author_id", "x1_authors", "id")
@@ -48,7 +55,9 @@ const TABLES: [&str; 2] = ["x1_authors", "x1_posts"];
 async fn fresh(url: &str) -> Result<Db> {
     let db = Db::connect(url).await?;
     for table in ["x1_posts", "x1_authors", "schema_migrations"] {
-        raw::execute(&format!("DROP TABLE IF EXISTS {table}")).run(&db).await?;
+        raw::execute(&format!("DROP TABLE IF EXISTS {table}"))
+            .run(&db)
+            .await?;
     }
     Migrator::new(&db, migrations()).up().await?;
     Ok(db)
@@ -96,7 +105,9 @@ async fn dump_text(db: &Db) -> Result<String> {
 
 /// The guide's example: read a database back as migration source.
 async fn guide_dump(db: &Db) -> Result<String> {
-    let dump = db.dump_schema(&DumpOptions::new().ignore("audit_log")).await?;
+    let dump = db
+        .dump_schema(&DumpOptions::new().ignore("audit_log"))
+        .await?;
     Ok(dump.render())
 }
 
@@ -105,7 +116,9 @@ async fn every_check(db: &Db, expected: &str) -> Result<()> {
     assert!(text == expected, "dump differs:\n{text}");
     // Reading twice gives the same text.
     assert_eq!(text, dump_text(db).await?);
-    assert!(guide_dump(db).await?.contains("s.create_table(\"x1_authors\""));
+    assert!(guide_dump(db)
+        .await?
+        .contains("s.create_table(\"x1_authors\""));
     Ok(())
 }
 
@@ -126,7 +139,9 @@ async fn postgres() -> Result<()> {
     every_check(&db, DUMP).await?;
     tasks(&db).await?;
     for table in ["x1_posts", "x1_authors", "schema_migrations"] {
-        raw::execute(&format!("DROP TABLE IF EXISTS {table}")).run(&db).await?;
+        raw::execute(&format!("DROP TABLE IF EXISTS {table}"))
+            .run(&db)
+            .await?;
     }
     Ok(())
 }
@@ -138,7 +153,10 @@ async fn tasks(db: &Db) -> Result<()> {
         "INSERT INTO \"schema_migrations\" (version) VALUES\n('20240101000001');"
     );
     // `VERSION`: a number or a migration file name.
-    assert_eq!(DatabaseTasks::target_version(Some("2000_01_01_000042")), Some(20_000_101_000_042));
+    assert_eq!(
+        DatabaseTasks::target_version(Some("2000_01_01_000042")),
+        Some(20_000_101_000_042)
+    );
     assert_eq!(DatabaseTasks::target_version(Some("")), None);
     assert!(DatabaseTasks::check_target_version(Some("001_name.rb")).is_ok());
     assert!(DatabaseTasks::check_target_version(Some("1__1")).is_err());
@@ -148,26 +166,47 @@ async fn tasks(db: &Db) -> Result<()> {
         Err(Error::Configuration(_))
     ));
     assert!(DatabaseTasks::new("db")
-        .migrate(db, &migrations(), &MigrateOptions { version: Some("99999999999999999999".into()), ..Default::default() })
+        .migrate(
+            db,
+            &migrations(),
+            &MigrateOptions {
+                version: Some("99999999999999999999".into()),
+                ..Default::default()
+            }
+        )
         .await
         .is_err());
     // Status: the one migration is applied.
     let status = DatabaseTasks::migrate_status(db, &migrations()).await?;
-    assert!(status.contains("up      20240101000001  Create shop") || status.contains("20240101000001"));
+    assert!(
+        status.contains("up      20240101000001  Create shop") || status.contains("20240101000001")
+    );
     // Migrating to the current version prints and runs nothing.
     let outcome = DatabaseTasks::new("db")
-        .migrate(db, &migrations(), &MigrateOptions { verbose: true, ..Default::default() })
+        .migrate(
+            db,
+            &migrations(),
+            &MigrateOptions {
+                verbose: true,
+                ..Default::default()
+            },
+        )
         .await?;
     assert!(outcome.applied.is_empty() && outcome.output.is_empty());
     // The schema file path.
     let tasks = DatabaseTasks::new("db");
     let config = DbConfig::named("secondary", "sqlite::memory:");
     assert_eq!(
-        tasks.schema_dump_path(&config, SchemaFormat::Source, None).unwrap().to_str(),
+        tasks
+            .schema_dump_path(&config, SchemaFormat::Source, None)
+            .unwrap()
+            .to_str(),
         Some("db/secondary_schema.rs")
     );
     let off = config.schema_file(SchemaFile::Disabled);
-    assert!(tasks.schema_dump_path(&off, SchemaFormat::Source, None).is_none());
+    assert!(tasks
+        .schema_dump_path(&off, SchemaFormat::Source, None)
+        .is_none());
     Ok(())
 }
 
@@ -215,8 +254,12 @@ async fn postgres_databases() -> Result<()> {
     DatabaseTasks::create(&config).await?;
     assert!(DatabaseTasks::create(&config).await.is_err());
     let db = Db::connect(&config.url).await?;
-    raw::execute("CREATE TABLE things (id bigserial PRIMARY KEY)").run(&db).await?;
-    raw::execute("INSERT INTO things DEFAULT VALUES").run(&db).await?;
+    raw::execute("CREATE TABLE things (id bigserial PRIMARY KEY)")
+        .run(&db)
+        .await?;
+    raw::execute("INSERT INTO things DEFAULT VALUES")
+        .run(&db)
+        .await?;
     assert_eq!(DatabaseTasks::truncate_all(&db).await?, ["things"]);
     db.close().await;
     DatabaseTasks::purge(&config).await?;
@@ -227,15 +270,28 @@ async fn postgres_databases() -> Result<()> {
 #[tokio::test]
 async fn truncate_resets_counters_and_ignores_foreign_keys() -> Result<()> {
     let db = fresh("sqlite::memory:").await?;
-    raw::execute("INSERT INTO x1_authors (name, score, active) VALUES ('a', 1, 1)").run(&db).await?;
-    raw::execute("INSERT INTO x1_posts (author_id, title) VALUES (1, 't')").run(&db).await?;
-    assert_eq!(DatabaseTasks::truncate_all(&db).await?, ["x1_authors", "x1_posts"]);
-    let left = raw::query::<(i64,)>("SELECT (SELECT COUNT(*) FROM x1_authors) + (SELECT COUNT(*) FROM x1_posts)")
+    raw::execute("INSERT INTO x1_authors (name, score, active) VALUES ('a', 1, 1)")
+        .run(&db)
+        .await?;
+    raw::execute("INSERT INTO x1_posts (author_id, title) VALUES (1, 't')")
+        .run(&db)
+        .await?;
+    assert_eq!(
+        DatabaseTasks::truncate_all(&db).await?,
+        ["x1_authors", "x1_posts"]
+    );
+    let left = raw::query::<(i64,)>(
+        "SELECT (SELECT COUNT(*) FROM x1_authors) + (SELECT COUNT(*) FROM x1_posts)",
+    )
+    .first(&db)
+    .await?;
+    assert_eq!(left, Some((0,)));
+    raw::execute("INSERT INTO x1_authors (name, score, active) VALUES ('b', 1, 1)")
+        .run(&db)
+        .await?;
+    let id = raw::query::<(i64,)>("SELECT id FROM x1_authors")
         .first(&db)
         .await?;
-    assert_eq!(left, Some((0,)));
-    raw::execute("INSERT INTO x1_authors (name, score, active) VALUES ('b', 1, 1)").run(&db).await?;
-    let id = raw::query::<(i64,)>("SELECT id FROM x1_authors").first(&db).await?;
     assert_eq!(id, Some((1,)));
     Ok(())
 }
@@ -247,12 +303,23 @@ async fn postgres_types_without_a_dsl_name_are_added_by_alter() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     raw::execute("DROP TABLE IF EXISTS x1_odd").run(&db).await?;
-    raw::execute("CREATE TABLE x1_odd (id bigserial PRIMARY KEY, span interval(6), ids char(2)[] NOT NULL)")
-        .run(&db)
-        .await?;
-    let text = db.dump_schema(&DumpOptions::new().only(&["x1_odd"])).await?.render();
+    raw::execute(
+        "CREATE TABLE x1_odd (id bigserial PRIMARY KEY, span interval(6), ids char(2)[] NOT NULL)",
+    )
+    .run(&db)
+    .await?;
+    let text = db
+        .dump_schema(&DumpOptions::new().only(&["x1_odd"]))
+        .await?
+        .render();
     raw::execute("DROP TABLE x1_odd").run(&db).await?;
-    assert!(text.contains(r#"ADD COLUMN \"span\" interval(6)""#), "{text}");
-    assert!(text.contains(r#"ADD COLUMN \"ids\" character(2)[] NOT NULL""#), "{text}");
+    assert!(
+        text.contains(r#"ADD COLUMN \"span\" interval(6)""#),
+        "{text}"
+    );
+    assert!(
+        text.contains(r#"ADD COLUMN \"ids\" character(2)[] NOT NULL""#),
+        "{text}"
+    );
     Ok(())
 }

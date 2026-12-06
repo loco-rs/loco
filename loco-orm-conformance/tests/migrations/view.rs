@@ -200,7 +200,11 @@ async fn view__test_views() {
     let cx = Cx::new(&["books"]).await;
     let tx = cx.tx().await;
     view(&tx, EBOOKS).await;
-    let views = tx.schema().views().await.unwrap_or_else(|e| panic!("views: {e}"));
+    let views = tx
+        .schema()
+        .views()
+        .await
+        .unwrap_or_else(|e| panic!("views: {e}"));
     check("L40", &views);
 }
 
@@ -227,7 +231,11 @@ async fn view__test_views_ara_valid_data_sources() {
     let cx = Cx::new(&["books"]).await;
     let tx = cx.tx().await;
     view(&tx, EBOOKS).await;
-    let exists = tx.schema().data_source_exists("ebooks'").await.unwrap_or(false);
+    let exists = tx
+        .schema()
+        .data_source_exists("ebooks'")
+        .await
+        .unwrap_or(false);
     check("L55", &exists);
 }
 
@@ -244,7 +252,11 @@ async fn view__test_views_2() {
     let cx = Cx::new(&["books"]).await;
     let tx = cx.tx().await;
     view(&tx, PAPERBACKS).await;
-    let views = tx.schema().views().await.unwrap_or_else(|e| panic!("views: {e}"));
+    let views = tx
+        .schema()
+        .views()
+        .await
+        .unwrap_or_else(|e| panic!("views: {e}"));
     check("L123", &views);
 }
 

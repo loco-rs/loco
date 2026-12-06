@@ -7,9 +7,9 @@
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 use loco_orm::prelude::*;
+use loco_orm::raw;
 use loco_orm::sql::*;
 use loco_orm::Dialect;
-use loco_orm::raw;
 
 #[model(table = "q3_lines")]
 pub struct Line {

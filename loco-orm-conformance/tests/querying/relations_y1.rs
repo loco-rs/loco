@@ -5,9 +5,9 @@
 //! draft here (R17), so the row is created through the query (`Query::create`) and read as
 //! stored; `scope_for_create` is what the draft would have started with.
 
+use loco_orm_conformance::ar::assoc::y1::YBird;
 use loco_orm_conformance::grouped;
 use loco_orm_conformance::models::{Bird, Post};
-use loco_orm_conformance::ar::assoc::y1::YBird;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :authors, :author_addresses, :topics, ... :posts, :comments` (`relations_test.rb:36`).
@@ -65,8 +65,14 @@ async fn relations__test_create_with_array() {
         let green = YBird::query().filter(YBird::color.eq("green"));
         made.push(green.create(YBird::new().name(name), &tx).await.unwrap());
     }
-    check("L1362", &made.iter().map(|b| b.name.clone()).collect::<Vec<_>>());
-    check("L1363", &made.iter().map(|b| b.color.clone()).collect::<Vec<_>>());
+    check(
+        "L1362",
+        &made.iter().map(|b| b.name.clone()).collect::<Vec<_>>(),
+    );
+    check(
+        "L1363",
+        &made.iter().map(|b| b.color.clone()).collect::<Vec<_>>(),
+    );
 }
 
 #[tokio::test]
@@ -78,8 +84,14 @@ async fn relations__test_create_bang_with_array() {
         let green = YBird::query().filter(YBird::color.eq("green"));
         made.push(green.create(YBird::new().name(name), &tx).await.unwrap());
     }
-    check("L1381", &made.iter().map(|b| b.name.clone()).collect::<Vec<_>>());
-    check("L1382", &made.iter().map(|b| b.color.clone()).collect::<Vec<_>>());
+    check(
+        "L1381",
+        &made.iter().map(|b| b.name.clone()).collect::<Vec<_>>(),
+    );
+    check(
+        "L1382",
+        &made.iter().map(|b| b.color.clone()).collect::<Vec<_>>(),
+    );
 }
 
 #[tokio::test]
@@ -87,7 +99,11 @@ async fn relations__test_find_or_create_by_with_create_with() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Bird.find_by(name: "bob")`.
-    let none = Bird::query().filter(Bird::name.eq("bob")).first(&tx).await.unwrap();
+    let none = Bird::query()
+        .filter(Bird::name.eq("bob"))
+        .first(&tx)
+        .await
+        .unwrap();
     check("L1565", &none);
     // `Bird.create_with(color: "green").find_or_create_by(name: "bob")`.
     let (bird, created) = Bird::query()
@@ -138,7 +154,9 @@ async fn relation__test_create_with_value_with_wheres() {
     let _tx = cx.tx().await;
     check("L121", &grouped::map(Vec::<(String, i64)>::new()));
     // `relation.where!(id: 10)`.
-    let scope = Post::query().filter(Post::id.eq(Id::new(10))).scope_for_create();
+    let scope = Post::query()
+        .filter(Post::id.eq(Id::new(10)))
+        .scope_for_create();
     let _ = scope.len();
     check("L124", &grouped::map([("id", scope.get(Post::id))]));
     // The `create_with_value = { hello: "world" }` half of this row names a column that

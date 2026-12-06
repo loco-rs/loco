@@ -14,8 +14,8 @@
 use crate::common::gap;
 use loco_orm::{has_inverse, inverse_of};
 use loco_orm_conformance::ar::assoc::i1::{
-    reflection, Bulb, Car, Club, Comment, Face, Human, Interest, MixedCaseMonkey,
-    Post, Room, Sponsor, User,
+    reflection, Bulb, Car, Club, Comment, Face, Human, Interest, MixedCaseMonkey, Post, Room,
+    Sponsor, User,
 };
 use loco_orm_conformance::prelude::*;
 
@@ -25,7 +25,8 @@ const FIXTURES: &[&str] = &["humans", "faces", "interests"];
 // ---- AutomaticInverseFindingTests ---------------------------------------------------------
 
 #[tokio::test]
-async fn associations__inverse_associations__test_has_one_and_belongs_to_should_find_inverse_automatically_on_multiple_word_name() {
+async fn associations__inverse_associations__test_has_one_and_belongs_to_should_find_inverse_automatically_on_multiple_word_name(
+) {
     let _cx = Cx::new(&[]).await;
     // `monkey_reflection` is `MixedCaseMonkey.human`, `human_reflection` is `Human.mixed_case_monkey`.
     check("L39", &has_inverse(MixedCaseMonkey::human));
@@ -35,7 +36,8 @@ async fn associations__inverse_associations__test_has_one_and_belongs_to_should_
 }
 
 #[tokio::test]
-async fn associations__inverse_associations__test_has_many_and_belongs_to_should_find_inverse_automatically_for_model_in_module() {
+async fn associations__inverse_associations__test_has_many_and_belongs_to_should_find_inverse_automatically_for_model_in_module(
+) {
     // `Admin::Account` / `Admin::User`: a reflection names its class by the struct, not by the
     // module path, so the recorded `Admin::User` has no spelling here.
     if gap("inverse-of-reflection-namespace") {
@@ -44,7 +46,8 @@ async fn associations__inverse_associations__test_has_many_and_belongs_to_should
 }
 
 #[tokio::test]
-async fn associations__inverse_associations__test_has_one_and_belongs_to_should_find_inverse_automatically() {
+async fn associations__inverse_associations__test_has_one_and_belongs_to_should_find_inverse_automatically(
+) {
     let _cx = Cx::new(&[]).await;
     check("L58", &has_inverse(Car::bulb));
     check("L59", &reflection(inverse_of(Car::bulb)));
@@ -53,14 +56,16 @@ async fn associations__inverse_associations__test_has_one_and_belongs_to_should_
 }
 
 #[tokio::test]
-async fn associations__inverse_associations__test_has_many_and_belongs_to_should_find_inverse_automatically() {
+async fn associations__inverse_associations__test_has_many_and_belongs_to_should_find_inverse_automatically(
+) {
     let _cx = Cx::new(&[]).await;
     check("L69", &has_inverse(Comment::ratings));
     check("L70", &reflection(inverse_of(Comment::ratings)));
 }
 
 #[tokio::test]
-async fn associations__inverse_associations__test_has_many_and_belongs_to_should_find_inverse_automatically_for_extension_block() {
+async fn associations__inverse_associations__test_has_many_and_belongs_to_should_find_inverse_automatically_for_extension_block(
+) {
     let _cx = Cx::new(&[]).await;
     // The extension block is Rails' own addition to the collection; the relation is `Post#comments`.
     check("L77", &has_inverse(Post::comments));
@@ -68,14 +73,31 @@ async fn associations__inverse_associations__test_has_many_and_belongs_to_should
 }
 
 #[tokio::test]
-async fn associations__inverse_associations__test_has_one_and_belongs_to_with_non_default_foreign_key_should_not_find_inverse_automatically() {
+async fn associations__inverse_associations__test_has_one_and_belongs_to_with_non_default_foreign_key_should_not_find_inverse_automatically(
+) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let user = User::new().create(&tx).await.unwrap();
     let owned_room = Room::new().owner_id(user.id).create(&tx).await.unwrap();
     // `user.room` reads `rooms.user_id`, which is NULL: no room, and `owned_room.user` none.
-    check("L99", &user.related(User::room).first(&tx).await.unwrap().map(|r| r.id));
-    check("L100", &owned_room.related(Room::user).first(&tx).await.unwrap().map(|u| u.id));
+    check(
+        "L99",
+        &user
+            .related(User::room)
+            .first(&tx)
+            .await
+            .unwrap()
+            .map(|r| r.id),
+    );
+    check(
+        "L100",
+        &owned_room
+            .related(Room::user)
+            .first(&tx)
+            .await
+            .unwrap()
+            .map(|u| u.id),
+    );
     let owner = owned_room.related(Room::owner).first(&tx).await.unwrap();
     check("L102", &owner);
     let room = user.related(User::owned_room).first(&tx).await.unwrap();
@@ -83,7 +105,8 @@ async fn associations__inverse_associations__test_has_one_and_belongs_to_with_no
 }
 
 #[tokio::test]
-async fn associations__inverse_associations__test_has_one_and_belongs_to_with_custom_association_name_should_not_find_wrong_inverse_automatically() {
+async fn associations__inverse_associations__test_has_one_and_belongs_to_with_custom_association_name_should_not_find_wrong_inverse_automatically(
+) {
     let _cx = Cx::new(&[]).await;
     // `Room.user` has the inverse `User.room`; `Room.owner` and `User.owned_room` declare none.
     check("L111", &has_inverse(Room::user));
@@ -93,7 +116,8 @@ async fn associations__inverse_associations__test_has_one_and_belongs_to_with_cu
 }
 
 #[tokio::test]
-async fn associations__inverse_associations__test_has_many_and_belongs_to_with_a_scope_and_automatic_scope_inversing_should_find_inverse_automatically() {
+async fn associations__inverse_associations__test_has_many_and_belongs_to_with_a_scope_and_automatic_scope_inversing_should_find_inverse_automatically(
+) {
     // `has_many :special_contracts, -> { where(..) }`: a scope on the relation (GAPS-PP).
     if gap("association-scope") {
         return;
@@ -101,21 +125,24 @@ async fn associations__inverse_associations__test_has_many_and_belongs_to_with_a
 }
 
 #[tokio::test]
-async fn associations__inverse_associations__test_has_one_and_belongs_to_with_a_scope_and_automatic_scope_inversing_should_find_inverse_automatically() {
+async fn associations__inverse_associations__test_has_one_and_belongs_to_with_a_scope_and_automatic_scope_inversing_should_find_inverse_automatically(
+) {
     if gap("association-scope") {
         return;
     }
 }
 
 #[tokio::test]
-async fn associations__inverse_associations__test_has_many_with_scoped_belongs_to_does_not_find_inverse_automatically() {
+async fn associations__inverse_associations__test_has_many_with_scoped_belongs_to_does_not_find_inverse_automatically(
+) {
     if gap("association-scope") {
         return;
     }
 }
 
 #[tokio::test]
-async fn associations__inverse_associations__test_polymorphic_and_has_many_through_relationships_should_not_have_inverses() {
+async fn associations__inverse_associations__test_polymorphic_and_has_many_through_relationships_should_not_have_inverses(
+) {
     // `Sponsor#sponsorable` is a polymorphic belongs_to: no inverse is declared on one.
     if gap("inverse-of-polymorphic") {
         return;
@@ -123,21 +150,24 @@ async fn associations__inverse_associations__test_polymorphic_and_has_many_throu
 }
 
 #[tokio::test]
-async fn associations__inverse_associations__test_polymorphic_has_one_should_find_inverse_automatically() {
+async fn associations__inverse_associations__test_polymorphic_has_one_should_find_inverse_automatically(
+) {
     if gap("inverse-of-polymorphic") {
         return;
     }
 }
 
 #[tokio::test]
-async fn associations__inverse_associations__test_has_many_inverse_of_derived_automatically_despite_of_composite_foreign_key() {
+async fn associations__inverse_associations__test_has_many_inverse_of_derived_automatically_despite_of_composite_foreign_key(
+) {
     if gap("inverse-of-composite-key") {
         return;
     }
 }
 
 #[tokio::test]
-async fn associations__inverse_associations__test_belongs_to_inverse_of_derived_automatically_despite_of_composite_foreign_key() {
+async fn associations__inverse_associations__test_belongs_to_inverse_of_derived_automatically_despite_of_composite_foreign_key(
+) {
     if gap("inverse-of-composite-key") {
         return;
     }
@@ -146,7 +176,8 @@ async fn associations__inverse_associations__test_belongs_to_inverse_of_derived_
 // ---- InverseAssociationTest ---------------------------------------------------------------
 
 #[tokio::test]
-async fn associations__inverse_associations__test_should_allow_for_inverse_of_options_in_associations() {
+async fn associations__inverse_associations__test_should_allow_for_inverse_of_options_in_associations(
+) {
     let _cx = Cx::new(&[]).await;
     // `Class.new(ActiveRecord::Base).has_many(:wheels, inverse_of: :car)`: declaring a relation on
     // an anonymous class. A model is a struct here, and `inverse_of` is checked when it compiles:
@@ -154,8 +185,14 @@ async fn associations__inverse_associations__test_should_allow_for_inverse_of_op
     let wheels = reflection(Some(RelationInfo::describe(Human::interests)));
     let engine = reflection(Some(RelationInfo::describe(Human::face)));
     let car = reflection(Some(RelationInfo::describe(Face::human)));
-    check("L248", &serde_json::json!({ ":wheels": mask(wheels, "wheels") }));
-    check("L252", &serde_json::json!({ ":engine": mask(engine, "engine") }));
+    check(
+        "L248",
+        &serde_json::json!({ ":wheels": mask(wheels, "wheels") }),
+    );
+    check(
+        "L252",
+        &serde_json::json!({ ":engine": mask(engine, "engine") }),
+    );
     check("L256", &serde_json::json!({ ":car": mask(car, "car") }));
 }
 
@@ -168,7 +205,8 @@ fn mask(mut r: serde_json::Value, name: &str) -> serde_json::Value {
 }
 
 #[tokio::test]
-async fn associations__inverse_associations__test_should_be_able_to_ask_a_reflection_if_it_has_an_inverse() {
+async fn associations__inverse_associations__test_should_be_able_to_ask_a_reflection_if_it_has_an_inverse(
+) {
     let _cx = Cx::new(&[]).await;
     check("L263", &has_inverse(Human::face));
     check("L266", &has_inverse(Human::interests));
@@ -179,7 +217,8 @@ async fn associations__inverse_associations__test_should_be_able_to_ask_a_reflec
 }
 
 #[tokio::test]
-async fn associations__inverse_associations__test_inverse_of_method_should_supply_the_actual_reflection_instance_it_is_the_inverse_of() {
+async fn associations__inverse_associations__test_inverse_of_method_should_supply_the_actual_reflection_instance_it_is_the_inverse_of(
+) {
     let _cx = Cx::new(&[]).await;
     check("L283", &reflection(inverse_of(Human::face)));
     check("L286", &reflection(inverse_of(Human::interests)));
@@ -187,7 +226,8 @@ async fn associations__inverse_associations__test_inverse_of_method_should_suppl
 }
 
 #[tokio::test]
-async fn associations__inverse_associations__test_associations_with_no_inverse_of_should_return_nil() {
+async fn associations__inverse_associations__test_associations_with_no_inverse_of_should_return_nil(
+) {
     let _cx = Cx::new(&[]).await;
     check("L294", &reflection(inverse_of(Club::sponsor)));
     check("L297", &reflection(inverse_of(Club::memberships)));
@@ -205,7 +245,8 @@ async fn associations__inverse_associations__test_this_inverse_stuff() {
 // ---- InverseHasOneTests -------------------------------------------------------------------
 
 #[tokio::test]
-async fn associations__inverse_associations__test_parent_instance_should_be_shared_with_child_on_find() {
+async fn associations__inverse_associations__test_parent_instance_should_be_shared_with_child_on_find(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let humans = Human::query()
@@ -223,7 +264,8 @@ async fn associations__inverse_associations__test_parent_instance_should_be_shar
 }
 
 #[tokio::test]
-async fn associations__inverse_associations__test_parent_instance_should_be_shared_with_eager_loaded_child_on_find() {
+async fn associations__inverse_associations__test_parent_instance_should_be_shared_with_eager_loaded_child_on_find(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let humans = Human::query()
@@ -232,7 +274,10 @@ async fn associations__inverse_associations__test_parent_instance_should_be_shar
         .all(&tx)
         .await
         .unwrap();
-    check("L340", &humans[0].face().as_ref().unwrap().human().unwrap().name);
+    check(
+        "L340",
+        &humans[0].face().as_ref().unwrap().human().unwrap().name,
+    );
     let humans = Human::query()
         .filter(Human::name.eq("Gordon"))
         .with(Human::face)
@@ -240,13 +285,17 @@ async fn associations__inverse_associations__test_parent_instance_should_be_shar
         .all(&tx)
         .await
         .unwrap();
-    check("L348", &humans[0].face().as_ref().unwrap().human().unwrap().name);
+    check(
+        "L348",
+        &humans[0].face().as_ref().unwrap().human().unwrap().name,
+    );
 }
 
 // ---- InverseHasManyTests ------------------------------------------------------------------
 
 #[tokio::test]
-async fn associations__inverse_associations__test_parent_instance_should_be_shared_with_every_child_on_find() {
+async fn associations__inverse_associations__test_parent_instance_should_be_shared_with_every_child_on_find(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let humans = Human::query()
@@ -261,7 +310,8 @@ async fn associations__inverse_associations__test_parent_instance_should_be_shar
 }
 
 #[tokio::test]
-async fn associations__inverse_associations__test_parent_instance_should_be_shared_with_eager_loaded_children() {
+async fn associations__inverse_associations__test_parent_instance_should_be_shared_with_eager_loaded_children(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let humans = Human::query()
@@ -282,7 +332,8 @@ async fn associations__inverse_associations__test_parent_instance_should_be_shar
 }
 
 #[tokio::test]
-async fn associations__inverse_associations__test_raise_record_not_found_error_when_invalid_ids_are_passed() {
+async fn associations__inverse_associations__test_raise_record_not_found_error_when_invalid_ids_are_passed(
+) {
     // `Interest.delete_all`: no interest fixtures are loaded, so every id below is invalid.
     let cx = Cx::new(&["humans"]).await;
     let tx = cx.tx().await;
@@ -296,7 +347,8 @@ async fn associations__inverse_associations__test_raise_record_not_found_error_w
 }
 
 #[tokio::test]
-async fn associations__inverse_associations__test_raise_record_not_found_error_when_no_ids_are_passed() {
+async fn associations__inverse_associations__test_raise_record_not_found_error_when_no_ids_are_passed(
+) {
     let cx = Cx::new(&["humans"]).await;
     let tx = cx.tx().await;
     let human = Human::new().create(&tx).await.unwrap();
@@ -315,7 +367,8 @@ async fn associations__inverse_associations__test_raise_record_not_found_error_w
 // ---- InverseBelongsToTests ----------------------------------------------------------------
 
 #[tokio::test]
-async fn associations__inverse_associations__test_child_instance_should_be_shared_with_parent_on_find() {
+async fn associations__inverse_associations__test_child_instance_should_be_shared_with_parent_on_find(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let faces = Face::query()
@@ -326,11 +379,21 @@ async fn associations__inverse_associations__test_child_instance_should_be_share
         .unwrap();
     // `human.face` is the face the human was loaded through: no statement for it. The changes to
     // `face.description` and `human.face.description` that follow assert that they are one object.
-    check("L725", &faces[0].human().unwrap().face().as_ref().unwrap().description);
+    check(
+        "L725",
+        &faces[0]
+            .human()
+            .unwrap()
+            .face()
+            .as_ref()
+            .unwrap()
+            .description,
+    );
 }
 
 #[tokio::test]
-async fn associations__inverse_associations__test_eager_loaded_child_instance_should_be_shared_with_parent_on_find() {
+async fn associations__inverse_associations__test_eager_loaded_child_instance_should_be_shared_with_parent_on_find(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let faces = Face::query()
@@ -339,7 +402,16 @@ async fn associations__inverse_associations__test_eager_loaded_child_instance_sh
         .all(&tx)
         .await
         .unwrap();
-    check("L735", &faces[0].human().unwrap().face().as_ref().unwrap().description);
+    check(
+        "L735",
+        &faces[0]
+            .human()
+            .unwrap()
+            .face()
+            .as_ref()
+            .unwrap()
+            .description,
+    );
     let faces = Face::query()
         .filter(Face::description.eq("trusting"))
         .with(Face::human)
@@ -347,62 +419,79 @@ async fn associations__inverse_associations__test_eager_loaded_child_instance_sh
         .all(&tx)
         .await
         .unwrap();
-    check("L743", &faces[0].human().unwrap().face().as_ref().unwrap().description);
+    check(
+        "L743",
+        &faces[0]
+            .human()
+            .unwrap()
+            .face()
+            .as_ref()
+            .unwrap()
+            .description,
+    );
 }
 
 // ---- rows whose subject has no counterpart yet (GAPS-PP) ----
 
 #[tokio::test]
-async fn associations__inverse_associations__test_inverse_should_be_set_on_composite_primary_key_child() {
+async fn associations__inverse_associations__test_inverse_should_be_set_on_composite_primary_key_child(
+) {
     if gap("inverse-of-composite-key") {
         return;
     }
 }
 
 #[tokio::test]
-async fn associations__inverse_associations__test_child_instance_should_be_shared_with_parent_on_find_2() {
+async fn associations__inverse_associations__test_child_instance_should_be_shared_with_parent_on_find_2(
+) {
     if gap("inverse-of-polymorphic") {
         return;
     }
 }
 
 #[tokio::test]
-async fn associations__inverse_associations__test_eager_loaded_child_instance_should_be_shared_with_parent_on_find_2() {
+async fn associations__inverse_associations__test_eager_loaded_child_instance_should_be_shared_with_parent_on_find_2(
+) {
     if gap("inverse-of-polymorphic") {
         return;
     }
 }
 
 #[tokio::test]
-async fn associations__inverse_associations__test_child_instance_should_be_shared_with_replaced_via_accessor_parent_3() {
+async fn associations__inverse_associations__test_child_instance_should_be_shared_with_replaced_via_accessor_parent_3(
+) {
     if gap("inverse-of-polymorphic") {
         return;
     }
 }
 
 #[tokio::test]
-async fn associations__inverse_associations__test_should_not_try_to_set_inverse_instances_when_the_inverse_is_a_has_many_2() {
+async fn associations__inverse_associations__test_should_not_try_to_set_inverse_instances_when_the_inverse_is_a_has_many_2(
+) {
     if gap("inverse-of-polymorphic") {
         return;
     }
 }
 
 #[tokio::test]
-async fn associations__inverse_associations__test_with_has_many_inversing_should_try_to_set_inverse_instances_when_the_inverse_is_a_has_many_2() {
+async fn associations__inverse_associations__test_with_has_many_inversing_should_try_to_set_inverse_instances_when_the_inverse_is_a_has_many_2(
+) {
     if gap("inverse-of-polymorphic") {
         return;
     }
 }
 
 #[tokio::test]
-async fn associations__inverse_associations__test_with_has_many_inversing_does_not_trigger_association_callbacks_on_set_when_the_inverse_is_a_has_many_2() {
+async fn associations__inverse_associations__test_with_has_many_inversing_does_not_trigger_association_callbacks_on_set_when_the_inverse_is_a_has_many_2(
+) {
     if gap("inverse-of-polymorphic") {
         return;
     }
 }
 
 #[tokio::test]
-async fn associations__inverse_associations__test_trying_to_access_inverses_that_dont_exist_shouldnt_raise_an_error() {
+async fn associations__inverse_associations__test_trying_to_access_inverses_that_dont_exist_shouldnt_raise_an_error(
+) {
     if gap("inverse-of-polymorphic") {
         return;
     }

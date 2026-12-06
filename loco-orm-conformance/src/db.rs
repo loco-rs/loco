@@ -335,8 +335,8 @@ async fn sqlite(arel: bool, fixtures: &[Fixture], clock: Option<Timestamp>) -> D
         Some(at) => options.clock(FixedClock(at)),
         None => options,
     })
-        .await
-        .unwrap_or_else(|e| panic!("oracle: cannot open SQLite: {e}"));
+    .await
+    .unwrap_or_else(|e| panic!("oracle: cannot open SQLite: {e}"));
     let schema: &str = if arel { AREL_SCHEMA } else { sqlite_schema() };
     for s in sqlite_statements(schema) {
         run(&db, s).await;

@@ -192,25 +192,49 @@ async fn guide_touch_page(db: &Db) -> Result<()> {
     for club in &clubs {
         Member::new().club_id(*club.id.get()).create(db).await?;
     }
-    raw::execute(&format!("UPDATE e3_members SET updated_at = '{old}'")).run(db).await?;
+    raw::execute(&format!("UPDATE e3_members SET updated_at = '{old}'"))
+        .run(db)
+        .await?;
     let now = stamp("2026-01-01T00:00:00");
 
     clubs[0].clone().change().name("renamed").update(db).await?;
-    let after: Vec<_> = Member::query().order_by(Member::id).all(db).await?.iter().map(|m| m.updated_at).collect();
+    let after: Vec<_> = Member::query()
+        .order_by(Member::id)
+        .all(db)
+        .await?
+        .iter()
+        .map(|m| m.updated_at)
+        .collect();
     assert_eq!(after, vec![Some(now), Some(stamp("2000-01-01T00:00:00"))]);
 
-    raw::execute(&format!("UPDATE e3_members SET updated_at = '{old}'")).run(db).await?;
+    raw::execute(&format!("UPDATE e3_members SET updated_at = '{old}'"))
+        .run(db)
+        .await?;
     clubs[1].touch(db).await?;
-    let after: Vec<_> = Member::query().order_by(Member::id).all(db).await?.iter().map(|m| m.updated_at).collect();
+    let after: Vec<_> = Member::query()
+        .order_by(Member::id)
+        .all(db)
+        .await?
+        .iter()
+        .map(|m| m.updated_at)
+        .collect();
     assert_eq!(after, vec![Some(stamp("2000-01-01T00:00:00")), Some(now)]);
 
     // The item links by name `"2"`; the category whose *id* is 2 is the wrong row.
     let by_id = Category::new().name("by-id").create(db).await?;
-    let by_id_two = if *by_id.id.get() == 2 { by_id } else { Category::find(Id::new(2), db).await? };
+    let by_id_two = if *by_id.id.get() == 2 {
+        by_id
+    } else {
+        Category::find(Id::new(2), db).await?
+    };
     let named = Category::new().name("2").create(db).await?;
-    raw::execute(&format!("UPDATE e3_categories SET updated_at = '{old}'")).run(db).await?;
+    raw::execute(&format!("UPDATE e3_categories SET updated_at = '{old}'"))
+        .run(db)
+        .await?;
     let item = Item::new().category_name("2").create(db).await?;
-    raw::execute(&format!("UPDATE e3_categories SET updated_at = '{old}'")).run(db).await?;
+    raw::execute(&format!("UPDATE e3_categories SET updated_at = '{old}'"))
+        .run(db)
+        .await?;
     item.change().label("x").update(db).await?;
     let stamps: Vec<_> = Category::query()
         .filter(Category::id.in_list([by_id_two.id, named.id]))

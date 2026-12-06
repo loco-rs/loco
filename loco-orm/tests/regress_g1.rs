@@ -20,8 +20,8 @@ use std::time::Duration;
 
 use loco_orm::prelude::*;
 use loco_orm::sql::*;
-use loco_orm::{Dialect, Model, Primary, Transact};
 use loco_orm::{raw, ConnectOptions, ManyRows, OneRow, Sort};
+use loco_orm::{Dialect, Model, Primary, Transact};
 
 /// Guide alignment: an application model named `Order`, glob-imported next to the
 /// prelude, is not ambiguous (the sort term is `loco_orm::Sort`, not in the prelude).

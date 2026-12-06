@@ -3,11 +3,13 @@
 //! row (an unknown kind is not a variant); the rest are here.
 #![allow(non_snake_case)]
 
-use loco_orm_conformance::oracle::{known_gap, Dialect};
-use serde_json::{json, Value};
-use loco_orm_conformance::ar::assoc::i2::{Account, ProductType, RedCabbage, ShopProduct, SpecialSubscriber};
+use loco_orm_conformance::ar::assoc::i2::{
+    Account, ProductType, RedCabbage, ShopProduct, SpecialSubscriber,
+};
 use loco_orm_conformance::ar::assoc::t2::{Company, Firm, WhichCompany};
+use loco_orm_conformance::oracle::{known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
+use serde_json::{json, Value};
 
 fn gap(slug: &str) -> bool {
     known_gap(Dialect::Sqlite, slug) || known_gap(Dialect::Postgres, slug)
@@ -20,7 +22,14 @@ fn class<M: Model>(_row: &M) -> Value {
 
 /// `fixtures :companies, :projects, :subscribers, :accounts, :vegetables, :memberships`
 /// (`inheritance_test.rb:38`).
-const FIXTURES: &[&str] = &["companies", "projects", "subscribers", "accounts", "vegetables", "memberships"];
+const FIXTURES: &[&str] = &[
+    "companies",
+    "projects",
+    "subscribers",
+    "accounts",
+    "vegetables",
+    "memberships",
+];
 
 #[tokio::test]
 async fn inheritance__test_eager_load_belongs_to_something_inherited() {
@@ -64,7 +73,9 @@ async fn inheritance__test_eager_load_belongs_to_primary_key_quoting() {
     .await;
     let hit = sql.statements.iter().any(|s| {
         let plain = s.replace('"', "");
-        plain.contains("companies.id = ?") || plain.contains("companies.id = 1") || plain.contains("companies.id IN")
+        plain.contains("companies.id = ?")
+            || plain.contains("companies.id = 1")
+            || plain.contains("companies.id IN")
     });
     check("L481", &(!hit).then(|| "no statement matched".to_owned()));
 }
@@ -82,8 +93,15 @@ async fn inheritance__test_inheritance_without_mapping() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let found = SpecialSubscriber::find("webster132".to_owned(), &tx).await;
-    check("L491", &serde_json::json!({ "__class": found.as_ref().map(|_| "SpecialSubscriber").unwrap_or("error") }));
-    let made = SpecialSubscriber::new().nick("roger".to_owned()).name("And breaaaaathe!").create(&tx).await;
+    check(
+        "L491",
+        &serde_json::json!({ "__class": found.as_ref().map(|_| "SpecialSubscriber").unwrap_or("error") }),
+    );
+    let made = SpecialSubscriber::new()
+        .nick("roger".to_owned())
+        .name("And breaaaaathe!")
+        .create(&tx)
+        .await;
     check("L492", &made.is_ok());
 }
 
@@ -181,7 +199,16 @@ async fn inheritance__test_inheritance_new_with_base_class() {
 async fn inheritance__test_inheritance_new_with_subclass() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    check("L292", &class(&Firm::new().type_(WhichCompany::Firm).create(&tx).await.unwrap()));
+    check(
+        "L292",
+        &class(
+            &Firm::new()
+                .type_(WhichCompany::Firm)
+                .create(&tx)
+                .await
+                .unwrap(),
+        ),
+    );
 }
 
 #[tokio::test]
@@ -196,14 +223,20 @@ async fn inheritance__test_where_new_with_subclass() {
 async fn inheritance__test_where_create_with_subclass() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    check("L302", &class(&Firm::new().name("Basecamp").create(&tx).await.unwrap()));
+    check(
+        "L302",
+        &class(&Firm::new().name("Basecamp").create(&tx).await.unwrap()),
+    );
 }
 
 #[tokio::test]
 async fn inheritance__test_where_create_bang_with_subclass() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    check("L307", &class(&Firm::new().name("Basecamp").create(&tx).await.unwrap()));
+    check(
+        "L307",
+        &class(&Firm::new().name("Basecamp").create(&tx).await.unwrap()),
+    );
 }
 
 #[tokio::test]
@@ -216,7 +249,8 @@ async fn inheritance__test_sti_type_from_attributes_disabled_in_non_sti_class() 
 }
 
 #[tokio::test]
-async fn inheritance__test_different_namespace_subclass_should_load_correctly_with_store_full_sti_class_option() {
+async fn inheritance__test_different_namespace_subclass_should_load_correctly_with_store_full_sti_class_option(
+) {
     if gap("sti-namespaced-record") {
         return;
     }

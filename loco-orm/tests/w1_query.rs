@@ -14,8 +14,8 @@
 
 use loco_orm::prelude::*;
 use loco_orm::sql::*;
-use loco_orm::{Dialect, Model};
 use loco_orm::{raw, Locked};
+use loco_orm::{Dialect, Model};
 
 #[model(table = "w1_authors")]
 #[has_many(books: Book)]

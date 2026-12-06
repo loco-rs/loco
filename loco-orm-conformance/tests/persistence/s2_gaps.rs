@@ -41,4 +41,3 @@ async fn insert_all__test_insert_all_and_upsert_all_finds_index_with_inverted_un
         return;
     }
 }
-

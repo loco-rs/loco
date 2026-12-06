@@ -12,27 +12,55 @@ use loco_orm_conformance::prelude::*;
 /// :people, :readers, :authors, :author_addresses, :author_favorites, :comments, :posts, ..`
 /// (`associations_test.rb:47`; the sharded and composite-key sets belong to the gapped rows).
 const FIXTURES: &[&str] = &[
-    "accounts", "companies", "developers", "projects", "developers_projects", "computers",
-    "people", "readers", "authors", "author_addresses", "author_favorites", "comments", "posts",
+    "accounts",
+    "companies",
+    "developers",
+    "projects",
+    "developers_projects",
+    "computers",
+    "people",
+    "readers",
+    "authors",
+    "author_addresses",
+    "author_favorites",
+    "comments",
+    "posts",
 ];
 
 /// `fixtures :authors, :author_addresses, :posts, :categorizations, :categories, :developers,
 /// :projects, :developers_projects, :members` (`associations_test.rb:513`).
 const PROXY_FIXTURES: &[&str] = &[
-    "authors", "author_addresses", "posts", "categorizations", "categories", "developers",
-    "projects", "developers_projects",
+    "authors",
+    "author_addresses",
+    "posts",
+    "categorizations",
+    "categories",
+    "developers",
+    "projects",
+    "developers_projects",
 ];
 
 #[tokio::test]
 async fn associations__test_force_reload() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let firm = CFirm::new().type_("Firm").name("A New Firm, Inc").create(&tx).await.unwrap();
+    let firm = CFirm::new()
+        .type_("Firm")
+        .name("A New Firm, Inc")
+        .create(&tx)
+        .await
+        .unwrap();
     let clients = firm.assoc(CFirm::clients);
     let mut loaded = clients.load(&tx).await.unwrap();
     check("L121", &loaded.is_empty());
     check("L122", &(loaded.size(&tx).await.unwrap() as i64));
-    CClient::new().type_("Client").name("TheClient.com").firm_id(firm.id).create(&tx).await.unwrap();
+    CClient::new()
+        .type_("Client")
+        .name("TheClient.com")
+        .firm_id(firm.id)
+        .create(&tx)
+        .await
+        .unwrap();
     // The loaded value is a snapshot: the new client is not in it until `reload`.
     check("L127", &loaded.is_empty());
     check("L128", &(loaded.size(&tx).await.unwrap() as i64));
@@ -47,12 +75,22 @@ async fn associations__test_push_does_not_load_target() {
     let tx = cx.tx().await;
     let david = Author::find(1, &tx).await.unwrap();
     let posts = david.assoc(Author::posts);
-    let post = Post::new().title("New on Edge").body("More cool stuff!").create(&tx).await.unwrap();
+    let post = Post::new()
+        .title("New on Edge")
+        .body("More cool stuff!")
+        .create(&tx)
+        .await
+        .unwrap();
     let post = posts.push(&post, &tx).await.unwrap();
     check("L519", &!posts.collection().is_loaded());
     // Rails records the collection\'s unloaded SQL for `assert_includes`, which no value of ours
     // can equal; the membership itself is asserted here.
-    posts.contains(&post, &tx).await.unwrap().then_some(()).expect("the collection includes it");
+    posts
+        .contains(&post, &tx)
+        .await
+        .unwrap()
+        .then_some(())
+        .expect("the collection includes it");
 }
 
 #[tokio::test]
@@ -61,12 +99,22 @@ async fn associations__test_push_has_many_through_does_not_load_target() {
     let tx = cx.tx().await;
     let david = Author::find(1, &tx).await.unwrap();
     let categories = david.assoc(Author::categories);
-    let technology = Category::query().filter(Category::name.eq("Technology")).first(&tx).await.unwrap().unwrap();
+    let technology = Category::query()
+        .filter(Category::name.eq("Technology"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     categories.push(&technology, &tx).await.unwrap();
     check("L527", &!categories.collection().is_loaded());
     // Rails records the collection\'s unloaded SQL for `assert_includes`, which no value of ours
     // can equal; the membership itself is asserted here.
-    categories.contains(&technology, &tx).await.unwrap().then_some(()).expect("the collection includes it");
+    categories
+        .contains(&technology, &tx)
+        .await
+        .unwrap()
+        .then_some(())
+        .expect("the collection includes it");
 }
 
 #[tokio::test]
@@ -75,14 +123,24 @@ async fn associations__test_push_followed_by_save_does_not_load_target() {
     let tx = cx.tx().await;
     let david = Author::find(1, &tx).await.unwrap();
     let posts = david.assoc(Author::posts);
-    let post = Post::new().title("New on Edge").body("More cool stuff!").create(&tx).await.unwrap();
+    let post = Post::new()
+        .title("New on Edge")
+        .body("More cool stuff!")
+        .create(&tx)
+        .await
+        .unwrap();
     let post = posts.push(&post, &tx).await.unwrap();
     check("L535", &!posts.collection().is_loaded());
     // `david.save` with nothing changed is no write at all; the collection stays unloaded.
     check("L537", &!posts.collection().is_loaded());
     // Rails records the collection\'s unloaded SQL for `assert_includes`, which no value of ours
     // can equal; the membership itself is asserted here.
-    posts.contains(&post, &tx).await.unwrap().then_some(()).expect("the collection includes it");
+    posts
+        .contains(&post, &tx)
+        .await
+        .unwrap()
+        .then_some(())
+        .expect("the collection includes it");
 }
 
 #[tokio::test]
@@ -104,7 +162,13 @@ async fn associations__test_save_on_parent_does_not_load_target() {
     let projects = david.assoc(CDeveloper::projects);
     check("L563", &!projects.collection().is_loaded());
     let salary = david.salary.unwrap_or(0);
-    david.clone().change().salary(salary).update(&tx).await.unwrap();
+    david
+        .clone()
+        .change()
+        .salary(salary)
+        .update(&tx)
+        .await
+        .unwrap();
     check("L565", &!projects.collection().is_loaded());
 }
 

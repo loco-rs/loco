@@ -43,7 +43,11 @@ fn update_into<D: SqlDialect, S: Sink>(ast: &UpdateAst, out: &mut S) -> Out<()> 
 fn update_from_into<D: SqlDialect, S: Sink>(ast: &UpdateFromAst, out: &mut S) -> Out<()> {
     out.push("UPDATE ");
     table_ref(out, ast.table);
-    out.push(if D::DIALECT == Dialect::Sqlite { " AS " } else { " " });
+    out.push(if D::DIALECT == Dialect::Sqlite {
+        " AS "
+    } else {
+        " "
+    });
     out.ident(crate::ast::UPDATE_ALIAS);
     out.push(" SET ");
     list_w(out, &ast.sets, |o, (column, value)| {
@@ -54,10 +58,18 @@ fn update_from_into<D: SqlDialect, S: Sink>(ast: &UpdateFromAst, out: &mut S) ->
     out.push(" FROM ");
     table_ref(out, ast.table);
     for join in &ast.select.joins {
-        out.push(if join.left { " LEFT JOIN " } else { " INNER JOIN " });
+        out.push(if join.left {
+            " LEFT JOIN "
+        } else {
+            " INNER JOIN "
+        });
         table_ref(out, join.table);
         if let Some(alias) = join.alias {
-            out.push(if D::DIALECT == Dialect::Sqlite { " AS " } else { " " });
+            out.push(if D::DIALECT == Dialect::Sqlite {
+                " AS "
+            } else {
+                " "
+            });
             out.ident(alias);
         }
         out.push(" ON ");
