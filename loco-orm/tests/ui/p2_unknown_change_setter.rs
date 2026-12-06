@@ -6,3 +6,4 @@ fn case(post: Post) {
 }
 
 fn main() {}
+// probe-expects: E0599

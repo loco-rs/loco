@@ -3,7 +3,7 @@
 # research/orm-eval/state/verify/N/. Every cargo call goes through cargo.sh.
 # A tier runs only if every earlier tier passed. V5 is the gate tier.
 #
-#   V0  static: rustfmt --check, layers.py, oracle_lint.py, manifest.py lint,
+#   V0  static: rustfmt --check, layers.py, oracle_lint.py, manifest.py lint, ui_probe_lint.py,
 #       banned.sh, guide_cov.py (reported only), sha256sum -c oracle/TRACES.sha256
 #   V1  cargo check (json) of the three crates -> check.json, bucket.py
 #   V2  clippy (CI flags; runtime crates also deny panic/unwrap/expect/todo/unimplemented)
@@ -223,6 +223,7 @@ v0() {
   if conf_or_skip; then step oracle_lint $PY "$HERE/oracle_lint.py" || rc=1; fi
   [ $FAILED -eq 0 ] || rc=1
   step manifest_lint $PY "$HERE/manifest.py" lint || rc=1
+  step ui_probe_lint $PY "$HERE/ui_probe_lint.py" || rc=1
   step banned sh -c "'$HERE/banned.sh' >'$D/banned.txt'" || rc=1
   # Guide chapters are finished per area at the G3 exits (PLAN §2), so V0 only reports
   # coverage while waves are still building it; the gate tier V5 enforces it.

@@ -11,3 +11,4 @@ fn main() {
         t.text("bigtext").size(0xf_ffff_ffff_u64);
     });
 }
+// probe-expects: E0599

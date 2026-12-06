@@ -11,3 +11,4 @@ fn main() {
         t.force().if_not_exists();
     });
 }
+// probe-expects: E0599

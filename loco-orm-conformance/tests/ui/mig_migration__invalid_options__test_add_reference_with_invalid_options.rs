@@ -11,3 +11,4 @@ fn main() {
         t.references("some_table", "some_tables").boring_key(true);
     });
 }
+// probe-expects: E0599

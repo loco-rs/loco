@@ -13,3 +13,4 @@ fn main() {
     let doc: Doc = todo!();
     let _ = doc.change().lock_version(5);
 }
+// probe-expects: E0599
