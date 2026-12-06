@@ -346,3 +346,101 @@ pub struct HBulb {
     pub color: Option<String>,
 }
 crate::ser_model!(HBulb);
+
+// ---- FirstPost: a default scope on the join model (`where(id: 1)`) -----------------------------
+
+fn first_post_only(query: Query<HFirstPost>) -> Query<HFirstPost> {
+    query.filter(HFirstPost::id.eq(Id::new(1)))
+}
+
+/// `FirstPost`: `self.table_name = "posts"`, `default_scope { where(id: 1) }`,
+/// `has_many :comments, foreign_key: :post_id`.
+#[model(table = "posts", default_scope = first_post_only)]
+#[has_many(comments: HFirstPostComment, foreign_key = post_id)]
+pub struct HFirstPost {
+    pub id: Id<HFirstPost>,
+    pub author_id: Option<Id<HFirstAuthor>>,
+    pub title: String,
+    pub body: String,
+}
+crate::ser_model!(HFirstPost);
+
+/// `Author`: `has_many :first_posts`, `has_many :comments_on_first_posts, through: :first_posts`.
+#[model(table = "authors")]
+#[has_many(first_posts: HFirstPost, foreign_key = author_id)]
+#[has_many(comments_on_first_posts: HFirstPostComment, through = first_posts, source = comments)]
+pub struct HFirstAuthor {
+    pub id: Id<HFirstAuthor>,
+    pub name: String,
+}
+crate::ser_model!(HFirstAuthor);
+
+/// A `comments` row read through `FirstPost#comments`.
+#[model(table = "comments")]
+pub struct HFirstPostComment {
+    pub id: Id<HFirstPostComment>,
+    pub post_id: Id<HFirstPost>,
+    pub body: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    #[column(default)]
+    pub label: Option<i32>,
+    #[column(default)]
+    pub tags_count: Option<i32>,
+    #[column(default)]
+    pub children_count: Option<i32>,
+    pub parent_id: Option<i32>,
+    pub author_type: Option<String>,
+    pub author_id: Option<i64>,
+    pub resource_id: Option<String>,
+    pub resource_type: Option<String>,
+    pub origin_id: Option<i32>,
+    pub origin_type: Option<String>,
+    pub developer_id: Option<i32>,
+    #[timestamp(none)]
+    pub updated_at: Option<NaiveDateTime>,
+    pub deleted_at: Option<NaiveDateTime>,
+    pub comments: Option<i32>,
+    pub company: Option<i32>,
+}
+impl crate::ser::Ser for HFirstPostComment {
+    /// `enum :label, [:default, :child]`: Rails records the name, the column holds the index.
+    fn ser(&self) -> serde_json::Value {
+        let mut v = crate::ser::record(self);
+        if let Some(label) = v["attributes"]["label"].as_i64() {
+            v["attributes"]["label"] = serde_json::json!(["default", "child"][label as usize]);
+        }
+        v
+    }
+}
+
+// ---- Person#first_posts: scopes on the through relation and on the source -----------------------
+
+/// `Person`: `has_many :readers`, `has_many :first_posts, -> { where(id: [1, 2]) }, through: :readers`.
+#[model(table = "people")]
+#[has_many(readers: HScopedReader, foreign_key = person_id)]
+#[has_many(first_posts: HScopedPost, through = readers, source = first_post, scope = |q| q.filter(HScopedPost::id.in_list([Id::new(1), Id::new(2)])))]
+pub struct HScopedPerson {
+    pub id: Id<HScopedPerson>,
+    pub first_name: String,
+}
+crate::ser_model!(HScopedPerson);
+
+/// `Reader`: `belongs_to :first_post, -> { where(id: [2, 3]) }`.
+#[model(table = "readers")]
+#[belongs_to(first_post: HScopedPost, scope = |q| q.filter(HScopedPost::id.in_list([Id::new(2), Id::new(3)])))]
+pub struct HScopedReader {
+    pub id: Id<HScopedReader>,
+    pub person_id: Id<HScopedPerson>,
+    pub post_id: Id<HScopedPost>,
+    pub first_post_id: Option<Id<HScopedPost>>,
+}
+crate::ser_model!(HScopedReader);
+
+#[model(table = "posts")]
+pub struct HScopedPost {
+    pub id: Id<HScopedPost>,
+    pub title: String,
+    pub body: String,
+}
+crate::ser_model!(HScopedPost);

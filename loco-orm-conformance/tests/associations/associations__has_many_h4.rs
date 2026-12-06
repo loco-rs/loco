@@ -790,3 +790,47 @@ async fn associations__has_many_associations__test_association_keys_bypass_attri
         check(key, &row.car_id.map(|id| *id.get()));
     }
 }
+
+#[tokio::test]
+async fn associations__has_many_associations__test_collection_proxy_respects_default_scope() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mary = HFirstAuthor::find(2, &tx).await.unwrap();
+    check("L2798", &!mary.related(HFirstAuthor::first_posts).exists(&tx).await.unwrap());
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_has_many_through_with_default_scope_on_join_model() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = HFirstAuthor::find(1, &tx).await.unwrap();
+    let rows = david
+        .related(HFirstAuthor::comments_on_first_posts)
+        .order_by(HFirstPostComment::id)
+        .all(&tx)
+        .await;
+    check("L1180", &relation("Comment", &rows));
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_has_many_through_with_default_scope_on_the_target() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let michael = HScopedPerson::query()
+        .filter(HScopedPerson::first_name.eq("Michael"))
+        .one(&tx)
+        .await
+        .unwrap();
+    let ids = |rows: Vec<HScopedPost>| rows.into_iter().map(|p| *p.id.get()).collect::<Vec<_>>();
+    let read = || michael.related(HScopedPerson::first_posts).order_by(HScopedPost::id).all(&tx);
+    check("L1386", &read().await.map(ids));
+    HScopedReader::query()
+        .filter(HScopedReader::person_id.eq(michael.id))
+        .filter(HScopedReader::first_post_id.is_null())
+        .change()
+        .first_post_id(Some(Id::new(1)))
+        .update_all(&tx)
+        .await
+        .unwrap();
+    check("L1389", &read().await.map(ids));
+}

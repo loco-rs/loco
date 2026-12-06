@@ -5,7 +5,7 @@ use crate::common::gap;
 
 #[tokio::test]
 async fn associations__has_many_associations__test_default_scope_on_relations_is_not_cached() {
-    if gap("default-scope") {
+    if gap("default-scope-closure-state") {
         return;
     }
 }
@@ -20,7 +20,7 @@ async fn associations__has_many_associations__test_has_many_build_with_options()
 #[tokio::test]
 async fn associations__has_many_associations__test_build_and_create_from_association_should_respect_passed_attributes_over_default_scope(
 ) {
-    if gap("default-scope") {
+    if gap("association-state") {
         return;
     }
 }
@@ -200,13 +200,6 @@ async fn associations__has_many_associations__test_delete_all_when_not_loaded_do
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_collection_proxy_respects_default_scope() {
-    if gap("default-scope") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn associations__has_many_associations__test_association_with_extend_option() {
     if gap("association-extensions") {
         return;
@@ -278,7 +271,7 @@ async fn associations__has_many_associations__test_raises_recordnotdestroyed_whe
 #[tokio::test]
 async fn associations__has_many_associations__test_updates_counter_cache_when_default_scope_is_given(
 ) {
-    if gap("default-scope") {
+    if gap("has-many-counter-live") {
         return;
     }
 }
@@ -302,7 +295,7 @@ async fn associations__has_many_associations__test_associations_autosaves_when_o
 #[tokio::test]
 async fn associations__has_many_associations__test_association_size_calculation_works_with_default_scoped_selects_when_not_previously_fetched(
 ) {
-    if gap("default-scope") {
+    if gap("scope-select") {
         return;
     }
 }
@@ -600,7 +593,7 @@ async fn associations__has_many_through_associations__test_has_many_through_with
 #[tokio::test]
 async fn associations__has_many_through_associations__test_create_has_many_through_with_default_scope_on_join_model(
 ) {
-    if gap("default-scope") {
+    if gap("default-scope-through-writer") {
         return;
     }
 }
@@ -704,7 +697,7 @@ async fn associations__has_many_through_associations__test_has_many_through_with
 #[tokio::test]
 async fn associations__has_many_through_associations__test_has_many_through_do_not_cache_association_reader_if_the_though_method_has_default_scopes(
 ) {
-    if gap("default-scope") {
+    if gap("scope-thread") {
         return;
     }
 }
