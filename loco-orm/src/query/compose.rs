@@ -15,7 +15,7 @@ use crate::types::{Bind, Nullable, SqlType, Value};
 
 /// Render a select to SQL text without running it.
 fn sql_of(ast: &SelectAst, dialect: Dialect) -> Result<String> {
-    Ok(crate::render::select(ast, dialect)?.sql)
+    Ok(crate::render::select(ast, dialect)?.sql.into())
 }
 
 /// Render a select to SQL text and the values bound to its placeholders.
@@ -31,7 +31,7 @@ fn sql_with_binds(ast: &SelectAst, dialect: Dialect) -> Result<(String, Vec<Valu
                 .ok_or_else(|| Error::Configuration("a bound value cannot be encoded".to_owned())),
         })
         .collect::<Result<Vec<_>>>()?;
-    Ok((statement.sql, binds))
+    Ok((statement.sql.into(), binds))
 }
 
 /// Reverse every ordering term; `fallback` is the order used when there is none.
@@ -81,6 +81,14 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// order: exactly what `all` sends.
     pub fn to_sql_with_binds(&self, dialect: Dialect) -> Result<(String, Vec<Value>)> {
         sql_with_binds(&self.ast, dialect)
+    }
+
+    /// Renders the statement and reports `(bytes of SQL, binds)`; the bench counts the
+    /// allocations of exactly this call.
+    #[doc(hidden)]
+    pub fn render_counts(&self, dialect: Dialect) -> Result<(usize, usize)> {
+        let statement = crate::render::select(&self.ast, dialect)?;
+        Ok((statement.sql.len(), statement.binds.len()))
     }
 
     const fn locked(mut self, strength: LockStrength) -> Locked<M, S, L> {

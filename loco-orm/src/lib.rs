@@ -129,6 +129,15 @@ pub mod sql {
     pub use crate::upsert::excluded;
 }
 
+/// Hooks for `loco-orm-bench` (D142.S8). Not a public API.
+#[doc(hidden)]
+pub mod __bench {
+    /// Turns the rendered-SQL shape cache on or off for the whole process.
+    pub fn set_shape_cache(on: bool) {
+        crate::render::shape::set_enabled(on);
+    }
+}
+
 /// Support for the code `#[model]` and `#[db_enum]` generate. Not a public API.
 #[doc(hidden)]
 pub mod __private {

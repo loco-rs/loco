@@ -15,7 +15,8 @@
 use super::compound::{compound, lock_clause, with_clause};
 use super::dialect::{Postgres, SqlDialect, Sqlite};
 use super::expr::{expr, list_w, table_ref, R};
-use super::sql::{Sink, SinkExt, SqlBuf};
+use super::shape;
+use super::sql::{Sink, SinkExt};
 use crate::ast::{Node, Nulls, SelectAst, Statement};
 use crate::error::{Dialect, Error};
 
@@ -170,10 +171,12 @@ fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
     }
     // Arel ends every select core with its comment (`to_sql.rb:163`): nested selects, compound
     // arms and CTE bodies carry their own notes (D166.x).
-    for note in &ast.annotations {
-        out.push(" /* ");
-        out.push(&comment_text(note));
-        out.push(" */");
+    if S::WRITES_SQL {
+        for note in &ast.annotations {
+            out.push(" /* ");
+            out.push(&comment_text(note));
+            out.push(" */");
+        }
     }
     if !ast.order.is_empty() {
         out.push(" ORDER BY ");
@@ -204,23 +207,11 @@ fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
     lock_clause::<D, S>(ast, out)
 }
 
-fn finish<D: SqlDialect>(ast: &SelectAst) -> Out<Statement> {
-    let mut out = SqlBuf::<D>::with_capacity(160, 6);
-    select_into::<D, _>(ast, &mut out)?;
-    if let Some(error) = out.take_deferred() {
-        return Err(error);
-    }
-    let mut statement = out.finish();
-    statement.skip_cache = ast.skip_cache;
-    statement.reports.clone_from(&ast.reports);
-    Ok(statement)
-}
-
-/// Render a `SELECT`.
+/// Render a `SELECT`: from the shape cache when the shape is known (`render/shape.rs`).
 pub(crate) fn select(ast: &SelectAst, dialect: Dialect) -> Out<Statement> {
     match dialect {
-        Dialect::Sqlite => finish::<Sqlite>(ast),
-        Dialect::Postgres => finish::<Postgres>(ast),
+        Dialect::Sqlite => shape::cached_select::<Sqlite>(ast),
+        Dialect::Postgres => shape::cached_select::<Postgres>(ast),
     }
 }
 

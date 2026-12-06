@@ -49,6 +49,46 @@ impl Bench {
         Ok(Bench { db, post, n: 0 })
     }
 
+    /// Allocations and bytes per call of rendering two selects (find by key, list), the
+    /// first call (a cache miss) apart from the next ones.
+    #[cfg(feature = "alloc-count")]
+    pub fn render_allocs(&self, backend: crate::common::Backend) -> Vec<(String, (f64, f64))> {
+        use loco_orm::error::Dialect;
+        let dialect = match backend {
+            crate::common::Backend::Sqlite => Dialect::Sqlite,
+            crate::common::Backend::Postgres => Dialect::Postgres,
+        };
+        let mut out = Vec::new();
+        let find = |id: i64| {
+            Post::query()
+                .filter(Post::id.eq(Id::<Post>::new(id)))
+                .limit(1)
+        };
+        let list = |n: u64| Post::query().order_by(Post::id).limit(n);
+        // Queries are built outside the counted region; only the render is counted.
+        let queries: Vec<_> = (1..=1000).map(find).collect();
+        let _ = queries[0].render_counts(dialect);
+        let mut i = 1;
+        out.push((
+            "render find by key (next)".to_owned(),
+            crate::alloc::per_call(999, || {
+                let _ = queries[i].render_counts(dialect);
+                i += 1;
+            }),
+        ));
+        let lists: Vec<_> = (1..=1000).map(list).collect();
+        let _ = lists[0].render_counts(dialect);
+        let mut i = 1;
+        out.push((
+            "render list 100 (next)".to_owned(),
+            crate::alloc::per_call(999, || {
+                let _ = lists[i].render_counts(dialect);
+                i += 1;
+            }),
+        ));
+        out
+    }
+
     /// One pass of `iters` calls of operation `op` (0 = b1 .. 4 = b5), microseconds per call.
     pub async fn pass(&mut self, op: usize, iters: usize) -> Result<f64, String> {
         let e = |e: loco_orm::Error| e.to_string();

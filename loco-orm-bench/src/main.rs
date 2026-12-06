@@ -6,6 +6,8 @@
 //! `bench_posts` in that database). Build with `--release`. Each contender gets a freshly created
 //! and seeded database. Results are the median of 5 runs, in microseconds per operation.
 
+#[cfg(feature = "alloc-count")]
+mod alloc;
 mod common;
 mod diesel_bench;
 mod loco;
@@ -17,6 +19,10 @@ use std::process::ExitCode;
 
 use common::{Backend, Op, Target, OPS};
 use serde_json::{json, Value};
+
+#[cfg(feature = "alloc-count")]
+#[global_allocator]
+static COUNTING: alloc::Counting = alloc::Counting;
 
 const CONTENDERS: [&str; 4] = ["loco-orm", "sqlx", "sea-orm", "diesel"];
 
@@ -138,6 +144,14 @@ fn arg(name: &str) -> Option<String> {
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> ExitCode {
+    // ORM_BENCH_SHAPE_CACHE=0 renders every select afresh (D142.S8).
+    if std::env::var("ORM_BENCH_SHAPE_CACHE").as_deref() == Ok("0") {
+        loco_orm::__bench::set_shape_cache(false);
+    }
+    #[cfg(feature = "alloc-count")]
+    if std::env::args().any(|a| a == "--allocs") {
+        return allocs().await;
+    }
     let Some(out_path) = arg("--out") else {
         eprintln!("usage: loco-orm-bench --out bench.json [--only loco-orm,sqlx,sea-orm,diesel] [--keep-db DIR]");
         return ExitCode::from(2);
@@ -285,4 +299,62 @@ async fn main() -> ExitCode {
     } else {
         ExitCode::SUCCESS
     }
+}
+
+/// `--allocs`: allocations per operation and per rendered statement, loco-orm only. Needs the
+/// `alloc-count` feature.
+#[cfg(feature = "alloc-count")]
+async fn allocs() -> ExitCode {
+    let dir = std::env::temp_dir().join(format!("loco-orm-allocs-{}", std::process::id()));
+    let _ = std::fs::create_dir_all(&dir);
+    let mut targets = vec![common::prepare_sqlite(&dir, "loco-orm").await];
+    if let Some(url) = std::env::var("ORM_PG_URL").ok().filter(|s| !s.is_empty()) {
+        targets.push(common::prepare_postgres(&url).await);
+    }
+    let cache = std::env::var("ORM_BENCH_SHAPE_CACHE").as_deref() != Ok("0");
+    println!("shape cache: {}", if cache { "on" } else { "off" });
+    for target in targets {
+        let target = match target {
+            Ok(t) => t,
+            Err(e) => {
+                eprintln!("prepare failed: {e}");
+                return ExitCode::FAILURE;
+            }
+        };
+        let mut bench = match loco::Bench::connect(&target).await {
+            Ok(b) => b,
+            Err(e) => {
+                eprintln!("connect failed: {e}");
+                return ExitCode::FAILURE;
+            }
+        };
+        println!(
+            "\n{} (allocations and bytes per call)\n",
+            target.backend.name()
+        );
+        for (label, (a, b)) in bench.render_allocs(target.backend) {
+            println!("{label:<40}{a:>10.1} allocs{b:>12.0} bytes");
+        }
+        for (k, (_, label, iters)) in OPS.iter().enumerate() {
+            let n = (iters / 10).clamp(20, 500);
+            // Warm up (connections, prepared statements, the shape cache), then count.
+            if let Err(e) = bench.pass(k, n).await {
+                eprintln!("{label}: {e}");
+                return ExitCode::FAILURE;
+            }
+            let (a0, b0) = alloc::now();
+            if let Err(e) = bench.pass(k, n).await {
+                eprintln!("{label}: {e}");
+                return ExitCode::FAILURE;
+            }
+            let (a1, b1) = alloc::now();
+            println!(
+                "{label:<40}{:>10.1} allocs{:>12.0} bytes",
+                (a1 - a0) as f64 / n as f64,
+                (b1 - b0) as f64 / n as f64
+            );
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    ExitCode::SUCCESS
 }
