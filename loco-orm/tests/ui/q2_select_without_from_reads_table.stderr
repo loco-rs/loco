@@ -1,5 +1,51 @@
-error[E0425]: cannot find function `select` in this scope
- --> tests/ui/q2_select_without_from_reads_table.rs:6:13
+error[E0277]: `Post` is not part of this query (scope `()`); join it or use a relation condition
+ --> tests/ui/q2_select_without_from_reads_table.rs:7:20
   |
-6 |     let _ = select(Post::title);
-  |             ^^^^^^ not found in this scope
+7 |     let _ = select(Post::title);
+  |             ------ ^^^^^^^^^^^ this condition or expression reads `Post`, which the query does not
+  |             |
+  |             required by a bound introduced by this call
+  |
+help: the trait `loco_orm::scope::Within<(), _>` is not implemented for `Post`
+ --> tests/ui/support/models.rs
+  |
+  | pub struct Post {
+  | ^^^^^^^^^^^^^^^
+help: the trait `loco_orm::scope::Within<S, loco_orm::scope::Both<I, J>>` is implemented for `(X, Y)`
+ --> src/scope.rs
+  |
+  | / impl<S, X, Y, I, J> Within<S, Both<I, J>> for (X, Y)
+  | | where
+  | |     X: Within<S, I>,
+  | |     Y: Within<S, J>,
+  | |____________________^
+  = note: required for `post::title` to implement `loco_orm::query::Projection<(), loco_orm::expr::ByExpr<_>>`
+note: required by a bound in `loco_orm::select`
+ --> src/query/compose.rs
+  |
+  | pub fn select<P, I>(projection: P) -> Select<(), P::Output>
+  |        ------ required by a bound in this function
+  | where
+  |     P: Projection<(), I>,
+  |        ^^^^^^^^^^^^^^^^^ required by this bound in `select`
+
+error[E0277]: `Post` is not part of this query (scope `()`); join it or use a relation condition
+ --> tests/ui/q2_select_without_from_reads_table.rs:7:13
+  |
+7 |     let _ = select(Post::title);
+  |             ^^^^^^^^^^^^^^^^^^^ this condition or expression reads `Post`, which the query does not
+  |
+help: the trait `loco_orm::scope::Within<(), _>` is not implemented for `Post`
+ --> tests/ui/support/models.rs
+  |
+  | pub struct Post {
+  | ^^^^^^^^^^^^^^^
+help: the trait `loco_orm::scope::Within<S, loco_orm::scope::Both<I, J>>` is implemented for `(X, Y)`
+ --> src/scope.rs
+  |
+  | / impl<S, X, Y, I, J> Within<S, Both<I, J>> for (X, Y)
+  | | where
+  | |     X: Within<S, I>,
+  | |     Y: Within<S, J>,
+  | |____________________^
+  = note: required for `post::title` to implement `loco_orm::query::Projection<(), loco_orm::expr::ByExpr<_>>`

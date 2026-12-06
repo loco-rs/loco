@@ -242,7 +242,8 @@ where
 pub async fn seed<M>(db: &Db, path: &Path) -> Result<()>
 where
     M: Writable + loco_orm::Keyed + serde::de::DeserializeOwned + loco_orm::write::NewRow<M>,
-    M::Key: loco_orm::expr::KeyType<Raw = i64>,
+    M::Key: loco_orm::expr::KeyType,
+    <M::Key as loco_orm::expr::KeyType>::Raw: Into<i64>,
     Db: loco_orm::Writes<M>,
 {
     let text = std::fs::read_to_string(path)?;
@@ -250,7 +251,7 @@ where
     if rows.is_empty() {
         return Ok(());
     }
-    loco_orm::InsertMany::<M>::__new(rows).run(db).await?;
+    loco_orm::InsertMany::<M>::new(rows).run(db).await?;
     db.reset_key_sequence::<M>().await?;
     Ok(())
 }

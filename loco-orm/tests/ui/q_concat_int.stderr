@@ -1,10 +1,7 @@
-error[E0423]: expected function, found macro `concat`
- --> tests/ui/q_concat_int.rs:5:13
+error[E0271]: type mismatch resolving `<votes as IntoExpr>::Type == String`
+ --> tests/ui/q_concat_int.rs:6:13
   |
-5 |     let _ = concat((Post::title, Post::votes));
-  |             ^^^^^^ not a function
+6 |     let _ = concat((Post::title, Post::votes));
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `String`, found `i32`
   |
-help: use `!` to invoke the macro
-  |
-5 |     let _ = concat!((Post::title, Post::votes));
-  |                   +
+  = note: required for `post::votes` to implement `loco_orm::expr::ConcatPart`

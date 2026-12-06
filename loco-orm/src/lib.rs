@@ -37,6 +37,7 @@ pub mod query;
 pub mod raw;
 
 /// The guide's bookstore models, for its doctests. Hidden, not public API.
+#[cfg(feature = "guide")]
 #[doc(hidden)]
 pub mod guide {
     #[path = "../scope/bookstore.rs"]
@@ -171,16 +172,16 @@ pub mod __private {
     pub use std::future::Future;
 }
 
-// The guide pages are doctests: every `rust` block compiles against `guide::bookstore`.
-#[cfg(doctest)]
+// The guide pages are doctests (`cargo test -p loco-orm --doc --features guide`): every `rust` block compiles against `guide::bookstore`.
+#[cfg(all(doctest, feature = "guide"))]
 #[doc = include_str!("../docs/guide/basics.md")]
 pub mod guide_basics {}
-#[cfg(doctest)]
+#[cfg(all(doctest, feature = "guide"))]
 #[doc = include_str!("../docs/guide/querying.md")]
 pub mod guide_querying {}
-#[cfg(doctest)]
+#[cfg(all(doctest, feature = "guide"))]
 #[doc = include_str!("../docs/guide/associations.md")]
 pub mod guide_associations {}
-#[cfg(doctest)]
+#[cfg(all(doctest, feature = "guide"))]
 #[doc = include_str!("../docs/guide/migrations.md")]
 pub mod guide_migrations {}

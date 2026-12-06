@@ -30,9 +30,10 @@ pub use loco_orm::prelude::*;
 // under loco-orm the query builder's `select` is the one the prelude means.
 #[cfg(loco_orm_db)]
 pub use loco_orm::sql::select;
-// The SQL functions (`count`, `sum`, `coalesce`, ...) and `excluded`.
+// The SQL functions (`count`, `sum`, `coalesce`, ...) and `excluded`: `sql::count()`, or
+// `use loco_rs::prelude::sql::*` where a select list is built.
 #[cfg(loco_orm_db)]
-pub use loco_orm::sql::*;
+pub use loco_orm::sql;
 // `Expr` is a type, so importing it is inert. `ExprTrait` is deliberately NOT
 // here, and the tests at the bottom of this file exist to keep it out.
 //

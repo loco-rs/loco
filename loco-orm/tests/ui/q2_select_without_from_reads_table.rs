@@ -1,4 +1,5 @@
 include!("support/models.rs");
+use loco_orm::sql::select;
 
 #[allow(dead_code)]
 fn no_table() {

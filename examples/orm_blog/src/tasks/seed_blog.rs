@@ -23,7 +23,7 @@ impl Task for SeedBlog {
 }
 
 /// Loads the yaml fixtures under `base` through `db::seed` (keys and timestamps as written),
-/// then links each post to its tags. Safe to run twice: a seeded database is left alone.
+/// then links each post to its tags with the habtm writer. Safe to run twice: a seeded database is left alone.
 pub async fn seed(ctx: &AppContext, base: &Path) -> Result<()> {
     let db = &ctx.db;
     if User::query().count(db).await? > 0 {
@@ -33,14 +33,18 @@ pub async fn seed(ctx: &AppContext, base: &Path) -> Result<()> {
     db::seed::<Tag>(db, &base.join("tags.yaml")).await?;
     db::seed::<Post>(db, &base.join("posts.yaml")).await?;
     db::seed::<Comment>(db, &base.join("comments.yaml")).await?;
-    // The join table has no model: the first post of each author carries both tags, the
-    // second one `rust`.
-    for (post, tag) in [(1, 1), (1, 2), (2, 1), (3, 1), (3, 2), (4, 1)] {
-        loco_rs::orm::raw::execute(&format!(
-            "INSERT INTO posts_tags (post_id, tag_id) VALUES ({post}, {tag})"
-        ))
-        .run(db)
-        .await?;
+    // The first post of each author carries both tags, the second one `rust`.
+    for (slug, tags) in [
+        ("hello-from-the-orm-by-ada", &["rust", "orm"][..]),
+        ("tags-and-transactions-by-ada", &["rust"]),
+        ("hello-from-the-orm-by-grace", &["rust", "orm"]),
+        ("tags-and-transactions-by-grace", &["rust"]),
+    ] {
+        let post = Post::find_by(Post::slug.eq(slug), db).await.required()?;
+        let tags = Tag::filter(Tag::slug.in_list(tags.iter().copied()))
+            .all(db)
+            .await?;
+        post.assoc(Post::tags).replace(&tags, db).await?;
     }
     Ok(())
 }

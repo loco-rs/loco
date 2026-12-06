@@ -3463,7 +3463,7 @@ impl<'a> Generator<'a> {
                     R: ::core::iter::IntoIterator,
                     R::Item: #p::NewRow<#model>,
                 {
-                    #p::InsertMany::__new(rows)
+                    #p::InsertMany::new(rows)
                 }
 
                 /// Insert one row, or on a unique-key conflict do something else:

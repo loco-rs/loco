@@ -27,7 +27,7 @@ an executor, and can be cloned, stored, passed to functions, or used as a subque
 | `Arel` `union`, `intersect`, `except`; `with` (CTE) | `union`, `union_all`, `intersect`, `except`, `cte`, `recursive_cte`, `with_cte` (§24) |
 | `to_sql` | `to_sql(dialect)` (§18) |
 | `none` | `Book::none()` |
-| `find_each`, `in_batches` | `batches` (planned, deferred: batches-stream) |
+| `find_each`, `find_in_batches`, `in_batches` | `find_each`, `find_in_batches`, `in_batches` (§2.2) |
 | `unscope` | `unscope(Clause::Where)`, `unscope(Note::archived)` (§48); `only`, `rewhere`, `regroup`: not yet implemented, today see §9 |
 | `readonly` | not yet implemented — planned (deferred: readonly-records); today see §11 |
 | `extending` | not yet implemented — planned (deferred: relation-extending); today a function that takes and returns a `Query` (§15) |
@@ -41,10 +41,10 @@ an executor, and can be cloned, stored, passed to functions, or used as a subque
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 // find: by primary key; Err(Error::NotFound) when there is no such row.
-let customer: Customer = Customer::find(Id::new(10), db).await?;
+let customer: Customer = Customer::find(10, db).await?;
 
 // find_many: every key must exist; rows come back in the order of the keys.
-let some: Vec<Customer> = Customer::find_many([Id::new(4), Id::new(1), Id::new(10)], db).await?;
+let some: Vec<Customer> = Customer::find_many([4, 1, 10], db).await?;
 
 // first / last: Option. Ordered by primary key unless the query has an order.
 let first: Option<Customer> = Customer::first(db).await?;
@@ -92,22 +92,29 @@ let tagging: Tagging = Tagging::find((book, tag), db).await?;
 
 ### 2.2 Many records in batches
 
-> Not yet implemented — planned (deferred: batches-stream).
-```rust,ignore
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
-let mut batches = Customer::filter(Customer::orders_count.gt(0)).batches(1000, db);
-while let Some(customers) = batches.next().await? {
-    for customer in &customers {
+// find_each: one row at a time, in primary-key order, `size` rows per statement.
+Customer::filter(Customer::orders_count.gt(0))
+    .find_each(1000, db, async |customer| {
         println!("{}", customer.email);
-    }
-}
+        Ok(())
+    })
+    .await?;
+// find_in_batches: the same walk, the block gets the whole batch.
+Customer::query()
+    .find_in_batches(500, db, async |customers| {
+        println!("{} customers", customers.len());
+        Ok(())
+    })
+    .await?;
 # Ok(()) }
 ```
 
-`batches` walks the table by primary key, one statement of `size` rows at a time
-(Rails `find_each` and `find_in_batches`). Between batches the connection is free,
-so the loop body can write. `stream(db)` is the other tool — one statement, read row
+`find_each` and `find_in_batches` walk the table by primary key, one statement of `size`
+rows at a time (Rails' methods of the same names). Between batches the connection is free,
+so the block can write. They answer how many batches ran. `stream(db)` is the other tool — one statement, read row
 by row, for exports that must not hold rows in memory:
 
 > Not yet implemented — planned (deferred: batches-stream).
@@ -627,8 +634,8 @@ update and delete:
 ```rust,ignore
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
-let c1 = Customer::find(Id::new(1), db).await?;
-let c2 = Customer::find(Id::new(1), db).await?;
+let c1 = Customer::find(1, db).await?;
+let c2 = Customer::find(1, db).await?;
 
 c1.change().first_name("Sandra").update(db).await?;
 let second = c2.change().first_name("Michael").update(db).await;

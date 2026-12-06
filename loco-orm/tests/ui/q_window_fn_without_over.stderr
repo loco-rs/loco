@@ -1,5 +1,18 @@
-error[E0425]: cannot find function `row_number` in this scope
- --> tests/ui/q_window_fn_without_over.rs:5:34
+error[E0277]: the trait bound `WindowFn<(), i64, NotNull>: Column` is not satisfied
+ --> tests/ui/q_window_fn_without_over.rs:6:27
   |
-5 |     let _ = Post::query().select(row_number());
-  |                                  ^^^^^^^^^^ not found in this scope
+6 |     let _ = Post::query().select(row_number());
+  |                           ^^^^^^ the trait `Column` is not implemented for `WindowFn<(), i64, NotNull>`
+  |
+  = help: the following other types implement trait `Column`:
+            comment::author_id
+            comment::body
+            comment::id
+            comment::post_id
+            post::body
+            post::created_at
+            post::id
+            post::published_at
+          and $N others
+  = note: required for `WindowFn<(), i64, NotNull>` to implement `loco_orm::expr::IntoExpr`
+  = note: required for `WindowFn<(), i64, NotNull>` to implement `loco_orm::query::Projection<Post, loco_orm::expr::ByExpr<_>>`

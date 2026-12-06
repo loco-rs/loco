@@ -1,11 +1,30 @@
-error[E0425]: cannot find function `exists` in this scope
- --> tests/ui/w1_exists_scope.rs:6:24
-  |
-6 |     let has_comments = exists(
-  |                        ^^^^^^ not found in this scope
-  |
-help: consider importing this function
- --> tests/ui/support/models.rs
-  |
-  + use std::fs::exists;
-  |
+error[E0277]: `Post` is not part of this query (scope `User`); join it or use a relation condition
+  --> tests/ui/w1_exists_scope.rs:12:26
+   |
+12 |     let _ = User::filter(has_comments);
+   |             ------------ ^^^^^^^^^^^^ this condition or expression reads `Post`, which the query does not
+   |             |
+   |             required by a bound introduced by this call
+   |
+help: the trait `loco_orm::scope::Within<User, _>` is not implemented for `Post`
+  --> tests/ui/support/models.rs
+   |
+   | pub struct Post {
+   | ^^^^^^^^^^^^^^^
+help: the trait `loco_orm::scope::Within<S, loco_orm::scope::Both<I, J>>` is implemented for `(X, Y)`
+  --> src/scope.rs
+   |
+   | / impl<S, X, Y, I, J> Within<S, Both<I, J>> for (X, Y)
+   | | where
+   | |     X: Within<S, I>,
+   | |     Y: Within<S, J>,
+   | |____________________^
+   = note: required for `Cond<Post>` to implement `loco_orm::expr::IntoCond<User, _>`
+note: required by a bound in `loco_orm::Model::filter`
+  --> src/model.rs
+   |
+   |     fn filter<C, I>(condition: C) -> Query<Self>
+   |        ------ required by a bound in this associated function
+   |     where
+   |         C: IntoCond<Self, I>,
+   |            ^^^^^^^^^^^^^^^^^ required by this bound in `Model::filter`

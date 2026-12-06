@@ -1,5 +1,13 @@
-error[E0425]: cannot find function `case_of` in this scope
- --> tests/ui/q2_case_of_candidate_type.rs:6:13
+error[E0277]: column `post::title` is `String`; it cannot be compared with `{integer}`
+ --> tests/ui/q2_case_of_candidate_type.rs:7:34
   |
-6 |     let _ = case_of(Post::title).when(1, "one").otherwise("other");
-  |             ^^^^^^^ not found in this scope
+7 |     let _ = case_of(Post::title).when(1, "one").otherwise("other");
+  |                                  ^^^^ expected `String` or an expression of that type
+  |
+  = help: the trait `loco_orm::expr::Operand<post::title, String>` is not implemented for `{integer}`
+  = help: the following other types implement trait `loco_orm::expr::Operand<X, T>`:
+            `f32` implements `loco_orm::expr::Operand<X, f32>`
+            `f64` implements `loco_orm::expr::Operand<X, f64>`
+            `i16` implements `loco_orm::expr::Operand<X, i16>`
+            `i32` implements `loco_orm::expr::Operand<X, i32>`
+            `i64` implements `loco_orm::expr::Operand<X, i64>`
