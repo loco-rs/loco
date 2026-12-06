@@ -45,7 +45,19 @@ const POSTGRES_DDL: [&str; 4] = [
     "CREATE TABLE d187_slots (room text NOT NULL, day integer NOT NULL, hour smallint NOT NULL, note text, PRIMARY KEY (room, day, hour))",
 ];
 
-/// The statements `find`, `find_many` and `update` send: `a = ? AND b = ?` and, for several keys, `(a = ? AND b = ?) OR (..)` (Rails' text).
+/// The statements the block sent, in order.
+async fn sent<T>(
+    log: &Arc<Mutex<Vec<String>>>,
+    block: impl std::future::Future<Output = Result<T>>,
+) -> Result<(T, Vec<String>)> {
+    log.lock().unwrap().clear();
+    let value = block.await?;
+    Ok((value, log.lock().unwrap().clone()))
+}
+
+/// `a = ? AND b = ?` for one key, `(a = ? AND b = ?) OR (..)` for several (Rails' text), on
+/// `find`, `find_many`, `filter_keys`, `update` (the WHERE names the OLD key even when the
+/// write changes a key column), `reload`, `delete` and `delete_all`.
 async fn guide_sql(db: &Db, dialect: Dialect) -> Result<()> {
     let log = Arc::new(Mutex::new(Vec::new()));
     let hook = Arc::clone(&log);
@@ -57,46 +69,118 @@ async fn guide_sql(db: &Db, dialect: Dialect) -> Result<()> {
             format!("${n}")
         }
     };
-    Book::new()
+    let select = r#"SELECT "d187_books"."author_id", "d187_books"."id", "d187_books"."title", "d187_books"."pages" FROM "d187_books""#;
+    let both = |first: usize| {
+        format!(
+            r#""d187_books"."author_id" = {} AND "d187_books"."id" = {}"#,
+            ph(first),
+            ph(first + 1)
+        )
+    };
+    let book = Book::new()
         .author_id(5)
         .id(6)
         .title("Sql")
         .create(db)
         .await?;
-    log.lock().unwrap().clear();
-    Book::find((5, 6), db).await?;
-    let find = log.lock().unwrap().clone();
-    assert_eq!(
-        find,
-        [format!(
-            r#"SELECT "d187_books"."author_id", "d187_books"."id", "d187_books"."title", "d187_books"."pages" FROM "d187_books" WHERE "d187_books"."author_id" = {} AND "d187_books"."id" = {} LIMIT {}"#,
-            ph(1),
-            ph(2),
-            ph(3)
-        )]
-    );
-    log.lock().unwrap().clear();
     Book::new()
         .author_id(5)
         .id(7)
         .title("Sql 2")
         .create(db)
         .await?;
-    log.lock().unwrap().clear();
-    Book::find_many([(5, 6), (5, 7)], db).await?;
-    let many = log.lock().unwrap().clone();
+
+    let (_, find) = sent(&log, Book::find((5, 6), db)).await?;
+    assert_eq!(
+        find,
+        [format!("{select} WHERE {} LIMIT {}", both(1), ph(3))]
+    );
+
+    let (_, many) = sent(&log, Book::find_many([(5, 6), (5, 7)], db)).await?;
     assert_eq!(
         many,
+        [format!("{select} WHERE ({}) OR ({})", both(1), both(3))]
+    );
+
+    let (_, keyed) = sent(&log, Book::query().filter_keys([(5, 6)]).all(db)).await?;
+    assert_eq!(keyed, [format!("{select} WHERE {}", both(1))]);
+
+    let (_, reload) = sent(&log, book.reload(db)).await?;
+    assert_eq!(
+        reload,
+        [format!("{select} WHERE {} LIMIT {}", both(1), ph(3))]
+    );
+
+    // The key column changes (id 6 -> 8): SET names the new value, WHERE the key it was read with.
+    let (moved, update) = sent(&log, book.clone().change().id(8).update(db)).await?;
+    assert_eq!(moved.key().0, (5, 8));
+    assert_eq!(
+        update,
         [format!(
-            r#"SELECT "d187_books"."author_id", "d187_books"."id", "d187_books"."title", "d187_books"."pages" FROM "d187_books" WHERE ("d187_books"."author_id" = {} AND "d187_books"."id" = {}) OR ("d187_books"."author_id" = {} AND "d187_books"."id" = {})"#,
+            r#"UPDATE "d187_books" SET "id" = {} WHERE {} RETURNING "author_id", "id", "title", "pages""#,
             ph(1),
-            ph(2),
-            ph(3),
-            ph(4)
+            both(2)
         )]
     );
-    Book::find((5, 6), db).await?.delete(db).await?;
-    Book::find((5, 7), db).await?.delete(db).await?;
+
+    let (_, delete) = sent(&log, moved.delete(db)).await?;
+    assert_eq!(
+        delete,
+        [format!(r#"DELETE FROM "d187_books" WHERE {}"#, both(1))]
+    );
+
+    let (_, many_delete) = sent(
+        &log,
+        Book::query().filter_keys([(5, 7), (5, 9)]).delete_all(db),
+    )
+    .await?;
+    assert_eq!(
+        many_delete,
+        [format!(
+            r#"DELETE FROM "d187_books" WHERE ({}) OR ({})"#,
+            both(1),
+            both(3)
+        )]
+    );
+    Ok(())
+}
+
+/// `filter_keys` composes with other conditions without losing precedence, takes an empty list
+/// as no row, and deletes through `delete_all`.
+async fn guide_filter_keys(db: &Db) -> Result<()> {
+    Book::new().author_id(1).id(1).title("A").create(db).await?;
+    Book::new().author_id(1).id(2).title("B").create(db).await?;
+    Book::new().author_id(2).id(1).title("A").create(db).await?;
+    assert_eq!(
+        Book::query()
+            .filter_keys(Vec::<(i64, i64)>::new())
+            .all(db)
+            .await?,
+        Vec::<Book>::new()
+    );
+    // Key (1, 2) is listed but its title is B: without the parentheses around the key list,
+    // `title = A AND k1 OR k2` would return it.
+    let rows = Book::filter(Book::title.eq("A"))
+        .filter_keys([(1, 2), (1, 1)])
+        .order_by(Book::author_id.asc())
+        .order_by(Book::id.asc())
+        .all(db)
+        .await?;
+    let keys: Vec<(i64, i64)> = rows.iter().map(|b| b.key().0).collect();
+    assert_eq!(keys, [(1, 1)]);
+    let none = Book::filter(Book::title.eq("A"))
+        .filter_keys([(1, 2)])
+        .all(db)
+        .await?;
+    assert_eq!(none, Vec::<Book>::new());
+    let deleted = Book::query()
+        .filter_keys([(1, 2), (2, 1)])
+        .delete_all(db)
+        .await?;
+    assert_eq!(deleted, 2);
+    let left: Vec<(i64, i64)> = Book::query().ids(db).await?.iter().map(|k| k.0).collect();
+    assert_eq!(left, [(1, 1)]);
+    Book::query().filter_keys([(1, 1)]).delete_all(db).await?;
     Ok(())
 }
 
@@ -255,6 +339,7 @@ async fn every_check(db: &Db, ddl: &[&str], dialect: Dialect) -> Result<()> {
         raw::execute(statement).run(db).await?;
     }
     guide_sql(db, dialect).await?;
+    guide_filter_keys(db).await?;
     guide_composite_keys(db).await?;
     guide_three_components(db).await?;
     Ok(())

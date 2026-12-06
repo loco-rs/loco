@@ -607,10 +607,8 @@ async fn relation__where__test_where_with_tuple_syntax_on_composite_models() {
     both.sort_by_key(CpkBook::key);
     check("L115", &both);
     // `assert_empty Cpk::Book.where([:author_id, :id] => [[1, 4], [3, 2]])`.
-    let (none, sql) = capture(
-        CpkBook::query().filter_keys([(1, 4), (3, 2)]).all(&tx),
-    )
-    .await;
+    let (none, sql) = capture(CpkBook::query().filter_keys([(1, 4), (3, 2)]).all(&tx)).await;
+    check("L116/0:assert", &none.map(|rows| rows.is_empty()));
     check_relation_sql("L116", &sql);
 }
 
@@ -631,18 +629,23 @@ async fn relation__where__test_where_with_tuple_syntax_and_regular_syntax_combin
         .map(sorted);
     check("L137", &titled);
     // `.where(title: "The Alchemist", [:author_id, :id] => [[1, 2], [3, 4]])`.
-    let pairs = CpkBook::filter(CpkBook::title.eq("The Alchemist"))
-        .filter_keys([(1, 2), (3, 4)])
-        .all(&tx)
-        .await
-        .map(sorted);
-    check("L138", &pairs);
+    let (pairs, sql) = capture(
+        CpkBook::filter(CpkBook::title.eq("The Alchemist"))
+            .filter_keys([(1, 2), (3, 4)])
+            .all(&tx),
+    )
+    .await;
+    check("L138", &pairs.map(sorted));
+    check_sql("L138", &sql);
     // `.where(title: "The Alchemist", [:author_id, :id] => [[3, 4]])`.
-    let single = CpkBook::filter(CpkBook::title.eq("The Alchemist"))
-        .filter_keys([(3, 4)])
-        .all(&tx)
-        .await;
+    let (single, sql) = capture(
+        CpkBook::filter(CpkBook::title.eq("The Alchemist"))
+            .filter_keys([(3, 4)])
+            .all(&tx),
+    )
+    .await;
     check("L139", &relation("Cpk::Book", &single));
+    check_sql("L139", &sql);
 }
 
 #[tokio::test]
@@ -655,7 +658,8 @@ async fn relation__where__test_where_with_tuple_syntax_and_association_syntax_co
 #[tokio::test]
 async fn relation__where__test_with_tuple_syntax_and_large_values_list() {
     // Rails skips it on SQLite ("Expression tree is too large"); on PostgreSQL the recorded value is the
-    // `to_sql` text of 1500 alternated keys, which `check` compares literally (GAPS-PP `composite-key-large-to-sql`).
+    // `to_sql` text of 1500 alternated keys. A harness limit, not an ORM one: `check` compares text
+    // literally and has no equivalence path (GAPS-PP `composite-key-large-to-sql`).
     if rails_skipped()
         || known_gap(OracleDialect::Sqlite, "composite-key-large-to-sql")
         || known_gap(OracleDialect::Postgres, "composite-key-large-to-sql")

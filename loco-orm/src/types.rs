@@ -434,6 +434,7 @@ macro_rules! composite_key_sql_type {
                 Bind::Row(vec![self.0.0.to_bind(), $(self.0.$i.to_bind()),+])
             }
             fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+                // A key is NOT NULL: a NULL component means the row is absent, not a partial key.
                 let Some(first) = A::decode(row, index)? else { return Ok(None) };
                 Ok(Some(Self((first, $(match $t::decode(row, index + $i)? {
                     Some(v) => v,

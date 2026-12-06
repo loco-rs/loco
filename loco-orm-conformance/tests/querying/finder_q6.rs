@@ -429,20 +429,10 @@ async fn composite_probe(key: &str) {
             .await
     })
     .await;
-    // `assert_queries_match(/1 AS one.*LIMIT/)`: one statement is the limited probe.
-    let probe = match found {
-        Ok(true) => sql
-            .statements
-            .iter()
-            .any(|s| {
-                let s = s.to_lowercase();
-                s.find("1 as one").is_some_and(|at| s[at..].contains("limit"))
-            })
-            .then_some(())
-            .map_or_else(|| Some("no statement matched 1 AS one.*LIMIT".to_owned()), |()| None),
-        other => Some(format!("include? answered {other:?}")),
-    };
-    check(key, &probe);
+    // `assert Cpk::Book.where(..).include?(book)` is the block's first assertion; the window's
+    // statements (fixture read, then the `SELECT 1 AS one .. LIMIT` probe) are compared as SQL.
+    check(&format!("{key}/0:assert"), &found.as_ref().ok().copied());
+    check_sql(key, &sql);
 }
 
 /// The relation loaded first, then `include?` / `member?` on the rows: the statements are the

@@ -3639,7 +3639,7 @@ pub struct Book {
 
 let book = Book::new().author_id(1).id(2).title("Beta").create(db).await?; // components are required columns
 let found = Book::find((1, 2), db).await?;                     // WHERE author_id = 1 AND id = 2
-let some = Book::find_many([(1, 2), (2, 1)], db).await?;       // WHERE (author_id, id) IN ((1, 2), (2, 1))
+let some = Book::find_many([(1, 2), (2, 1)], db).await?;       // WHERE (author_id = 1 AND id = 2) OR (author_id = 2 AND id = 1)
 let has = Book::query().contains((1, 2), db).await?;           // Rails `include?` / `member?`
 let keys = Book::query().ids(db).await?;                       // Vec<CompositeKey<(i64, i64)>>
 let renamed = found.change().title("Beta 2").update(db).await?; // WHERE author_id = 1 AND id = 2

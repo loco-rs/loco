@@ -1014,6 +1014,7 @@ async fn persistence__test_destroy_with_single_composite_primary_key() {
     let (done, sql) = capture(async {
         let book = CpkBook::find(FIRST_BOOK, &tx).await?;
         let before = books(&tx).await?;
+        // `Cpk::Book.destroy(id)` reads the row again (the recorded second `SELECT`) before deleting.
         let destroyed = CpkBook::find(book.key(), &tx).await?;
         destroyed.clone().delete(&tx).await?;
         let after = books(&tx).await?;
