@@ -531,7 +531,7 @@ fn plain(sql: String) -> Statement {
     Statement {
         reports: Vec::new(),
         skip_cache: false,
-        sql,
+        sql: sql.into(),
         binds: Vec::new(),
     }
 }
@@ -926,7 +926,7 @@ impl Db {
         let statement = Statement {
             reports: Vec::new(),
             skip_cache: false,
-            sql: "SELECT 1".to_string(),
+            sql: "SELECT 1".into(),
             binds: Vec::new(),
         };
         self.__fetch(statement).await.map(|_| ())
@@ -1091,11 +1091,11 @@ impl Drop for TxOpen {
     }
 }
 
-const fn bare(sql: String) -> Statement {
+fn bare(sql: String) -> Statement {
     Statement {
         reports: Vec::new(),
         skip_cache: false,
-        sql,
+        sql: sql.into(),
         binds: Vec::new(),
     }
 }

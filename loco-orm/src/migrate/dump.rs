@@ -233,7 +233,7 @@ impl Db {
         };
         let rows = self
             .__fetch(Statement {
-                sql: sql.to_owned(),
+                sql: sql.into(),
                 binds: vec![],
                 skip_cache: true,
                 reports: Vec::new(),

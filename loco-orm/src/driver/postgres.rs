@@ -45,7 +45,7 @@ type Query =
     sqlx::query::Query<'static, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments>;
 
 fn prepare(statement: Statement) -> Result<Query> {
-    let mut query: Query = sqlx::query(sqlx::AssertSqlSafe(statement.sql));
+    let mut query: Query = sqlx::query(sqlx::AssertSqlSafe(statement.sql.shared()));
     for bind in statement.binds {
         query = match bind {
             Bind::Null(kind) => match kind {

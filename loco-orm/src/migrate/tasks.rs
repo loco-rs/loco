@@ -355,7 +355,7 @@ impl DatabaseTasks {
             Dialect::Postgres => {
                 let rows = db
                     .__fetch(crate::ast::Statement {
-                        sql: "SELECT current_database()::text".to_owned(),
+                        sql: "SELECT current_database()::text".into(),
                         binds: vec![],
                         skip_cache: true,
                 reports: Vec::new(),
@@ -368,7 +368,7 @@ impl DatabaseTasks {
             _ => {
                 let rows = db
                     .__fetch(crate::ast::Statement {
-                        sql: "PRAGMA database_list".to_owned(),
+                        sql: "PRAGMA database_list".into(),
                         binds: vec![],
                         skip_cache: true,
                 reports: Vec::new(),
@@ -404,7 +404,7 @@ impl DatabaseTasks {
         }
         let quote = |n: &String| format!("\"{}\"", n.replace('"', "\"\""));
         let run = |sql: String| crate::ast::Statement {
-            sql,
+            sql: sql.into(),
             binds: vec![],
             skip_cache: true,
             reports: Vec::new(),
@@ -537,7 +537,7 @@ impl DatabaseTasks {
         };
         let r = admin
             .__execute(crate::ast::Statement {
-                sql,
+                sql: sql.into(),
                 binds: vec![],
                 skip_cache: true,
                 reports: Vec::new(),

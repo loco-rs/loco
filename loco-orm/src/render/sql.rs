@@ -64,7 +64,7 @@ impl<D: SqlDialect> SqlBuf<D> {
     /// The statement; `reports` and `skip_cache` are set by the caller.
     pub fn finish(self) -> Statement {
         Statement {
-            sql: self.sql,
+            sql: self.sql.into(),
             binds: self.binds,
             reports: Vec::new(),
             skip_cache: false,
@@ -74,6 +74,11 @@ impl<D: SqlDialect> SqlBuf<D> {
     /// The deferred error, if a `LIMIT`/`OFFSET` was out of range.
     pub fn take_deferred(&mut self) -> Option<Error> {
         self.deferred.take()
+    }
+
+    /// Bytes of text and number of binds so far: the next buffer's capacity hint.
+    pub fn sizes(&self) -> (usize, usize) {
+        (self.sql.len(), self.binds.len())
     }
 
     pub fn as_sql(&self) -> &str {
@@ -347,7 +352,7 @@ mod tests {
     fn ident_of(name: &str) -> String {
         let mut b = SqlBuf::<Sqlite>::with_capacity(32, 0);
         b.ident(name);
-        b.finish().sql
+        b.finish().sql.into()
     }
 
     #[test]

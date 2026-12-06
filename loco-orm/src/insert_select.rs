@@ -104,7 +104,7 @@ impl<M: Model> InsertSelect<M> {
         let now = chrono::Utc::now().to_bind();
         Ok(self
             .statement(dialect, &now)?
-            .map_or_else(String::new, |s| s.sql))
+            .map_or_else(String::new, |s| s.sql.into()))
     }
 
     /// Run the statement: the number of rows inserted. A model's managed timestamps

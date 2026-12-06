@@ -2,7 +2,7 @@
  "phase": "2",
  "wave": null,
  "cycle": 0,
- "step": "14:35 verify 38 green (SW7 merged: sea-query gone); Q5 partial in review; R3 running; next S8 + render port units",
+ "step": "15:36 Q5, SW8 merged (D142 S0-S8 complete; shape cache dropped, no gain); R3 fixing review; E4, R4, H4, P3 running",
  "units": {
   "J1": {
    "where": "local worktree",
@@ -302,11 +302,36 @@
   "Q5": {
    "session": "session_01GMTEThiJPERyQh3bHWSmuC",
    "branch": "claude/orm-unit-q5",
-   "status": "running"
+   "status": "merged"
   },
   "R3": {
    "session": "session_01GMTETjfqrFbJuVV45ftEtC",
    "branch": "claude/orm-unit-r3",
+   "status": "running"
+  },
+  "SW8": {
+   "session": "session_01GMTETkGerbFCJe7NzFvEZi",
+   "branch": "claude/orm-unit-sw8",
+   "status": "merged"
+  },
+  "E4": {
+   "session": "session_01GMTEThumw95xijib5v48eQ",
+   "branch": "claude/orm-unit-e4",
+   "status": "running"
+  },
+  "R4": {
+   "session": "session_01GMTETgr8t314ueUdWRK74e",
+   "branch": "claude/orm-unit-r4",
+   "status": "running"
+  },
+  "H4": {
+   "session": "session_01GMTETi5CEP36v11rfChDEe",
+   "branch": "claude/orm-unit-h4",
+   "status": "running"
+  },
+  "P3": {
+   "session": "session_01GMTEThViqRYe8aLuiYPCrD",
+   "branch": "claude/orm-unit-p3",
    "status": "running"
   }
  },
@@ -363,5 +388,5 @@
   "url": "https://claude.ai/artifact/QZUpbosLoFdNLrWmRnLazw"
  },
  "verify_34": "failed: V4 hung 3.5h in associations (Postgres) after has_one test_create failed (pre-known_gap commit 437ef87); killed. Harness hang fix delegated as D132.",
- "next_decision": "D174"
+ "next_decision": "D178"
 }

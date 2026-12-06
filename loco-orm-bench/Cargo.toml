@@ -9,6 +9,8 @@ publish = false
 
 [features]
 default = []
+# A counting global allocator and the `--allocs` report (D142.S8). Off for timing runs.
+alloc-count = []
 # Diesel on PostgreSQL needs libpq (`pg_config` on the PATH). Off by default so the
 # bench builds on a machine without it; the Diesel PostgreSQL row is then skipped.
 diesel-postgres = ["diesel/postgres"]

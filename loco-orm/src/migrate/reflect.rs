@@ -283,7 +283,7 @@ impl<E: Executor> SchemaReader<'_, E> {
         };
         self.exec
             .__fetch(Statement {
-                sql: text_sql.to_owned(),
+                sql: text_sql.into(),
                 binds: binds
                     .iter()
                     .map(|b| b.map_or(Bind::Null(LogicalType::Text), text))
