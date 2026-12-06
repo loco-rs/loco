@@ -31,6 +31,43 @@ impl Callbacks for Author {
     }
 }
 
+/// An author whose delete fails with an error that is not a halt.
+#[model(table = "b2_authors", callbacks)]
+pub struct BrokenAuthor {
+    pub id: Id<BrokenAuthor>,
+    pub name: String,
+}
+
+impl Callbacks for BrokenAuthor {
+    fn before_delete(&self) -> Result<()> {
+        Err(Error::NotFound {
+            model: "BrokenAuthor",
+        })
+    }
+}
+
+/// `belongs_to :author, dependent: :destroy` over an author that fails.
+#[model(table = "b2_books")]
+#[belongs_to(author: BrokenAuthor, dependent = delete)]
+pub struct BrokenBook {
+    pub id: Id<BrokenBook>,
+    pub author_id: Id<BrokenAuthor>,
+}
+
+/// `belongs_to :author, dependent: :destroy` over an author that deletes.
+#[model(table = "b2_books")]
+#[belongs_to(author: PlainAuthor, dependent = delete)]
+pub struct PlainBook {
+    pub id: Id<PlainBook>,
+    pub author_id: Id<PlainAuthor>,
+}
+
+#[model(table = "b2_authors")]
+pub struct PlainAuthor {
+    pub id: Id<PlainAuthor>,
+    pub name: String,
+}
+
 /// `belongs_to :author, dependent: :destroy`.
 #[model(table = "b2_books")]
 #[belongs_to(author: Author, dependent = delete)]
@@ -52,7 +89,8 @@ const POSTGRES_DDL: [&str; 4] = [
 ];
 
 /// `book.destroy` over an author that halts: the delete answers `aborted`, and the book is
-/// still there; the transaction goes on.
+/// still there; the transaction goes on. A dependent that fails with another error does the
+/// same; one that succeeds takes both rows; a nested transaction block takes back only its own.
 async fn guide_halting_dependent_page(db: &Db) -> Result<()> {
     db.transaction(async |tx| {
         let author = Author::new().name("Test").create(tx).await?;
@@ -61,6 +99,36 @@ async fn guide_halting_dependent_page(db: &Db) -> Result<()> {
         assert_eq!(halted.label(), "aborted");
         assert_eq!(Book::query().count(tx).await?, 1);
         assert_eq!(Author::query().count(tx).await?, 1);
+
+        // Not a halt: any error from a dependent takes the owner's delete back.
+        let broken = BrokenAuthor::new().name("Broken").create(tx).await?;
+        let book = BrokenBook::new().author_id(broken.id).create(tx).await?;
+        let failed = book.delete(tx).await.unwrap_err();
+        assert_eq!(failed.label(), "not_found");
+        assert_eq!(BrokenBook::query().count(tx).await?, 2);
+
+        // The success path: both rows go.
+        let plain = PlainAuthor::new().name("Plain").create(tx).await?;
+        let book = PlainBook::new().author_id(plain.id).create(tx).await?;
+        book.delete(tx).await?;
+        assert_eq!(PlainBook::query().count(tx).await?, 2);
+        assert_eq!(PlainAuthor::query().count(tx).await?, 2);
+        Ok::<_, Error>(())
+    })
+    .await?;
+
+    // A nested block: the inner delete halts inside its own savepoint, the outer rows stay.
+    db.transaction(async |tx| {
+        let author = Author::new().name("Nested").create(tx).await?;
+        let book = Book::new().author_id(author.id).create(tx).await?;
+        let before = Book::query().count(tx).await?;
+        tx.transaction(async |inner| {
+            let halted = book.delete(inner).await.unwrap_err();
+            assert_eq!(halted.label(), "aborted");
+            Ok::<_, Error>(())
+        })
+        .await?;
+        assert_eq!(Book::query().count(tx).await?, before);
         Ok::<_, Error>(())
     })
     .await

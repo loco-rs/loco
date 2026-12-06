@@ -1,56 +1,56 @@
 error[E0277]: cannot create `Account`: required column `account::company_id` (`Id<Company>`) is not set
-  --> tests/ui/associations__belongs_to_associations__test_required_belongs_to_config.rs:21:20
+  --> tests/ui/associations__belongs_to_associations__test_required_belongs_to_config.rs:23:33
    |
-21 |     Account::new().create(db).await
-   |                    ^^^^^^ call `.company_id(..)` before `.create(..)`
+23 |     Account::new().name("Temp").create(db).await
+   |                                 ^^^^^^ call `.company_id(..)` before `.create(..)`
    |
    = help: the trait `__company_id_is_set` is not implemented for `loco_orm::write::Unset`
 note: required by a bound in `NewAccount::<(S0,)>::create`
-  --> tests/ui/associations__belongs_to_associations__test_required_belongs_to_config.rs:15:12
+  --> tests/ui/associations__belongs_to_associations__test_required_belongs_to_config.rs:16:12
    |
-13 |   #[model(table = "accounts")]
+14 |   #[model(table = "accounts")]
    |   ---------------------------- required by a bound in this associated function
-14 |   #[belongs_to(company: Company)]
-15 |   pub struct Account {
+15 |   #[belongs_to(company: Company)]
+16 |   pub struct Account {
    |  ____________^
-16 | |     pub id: Id<Account>,
-17 | |     pub company_id: Id<Company>,
+17 | |     pub id: Id<Account>,
+18 | |     pub company_id: Id<Company>,
    | |__________________^ required by this bound in `NewAccount::<(S0,)>::create`
 
 error[E0277]: cannot create `Account`: required column `account::company_id` (`Id<Company>`) is not set
-  --> tests/ui/associations__belongs_to_associations__test_required_belongs_to_config.rs:21:5
+  --> tests/ui/associations__belongs_to_associations__test_required_belongs_to_config.rs:23:5
    |
-21 |     Account::new().create(db).await
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^^ call `.company_id(..)` before `.create(..)`
+23 |     Account::new().name("Temp").create(db).await
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ call `.company_id(..)` before `.create(..)`
    |
    = help: the trait `__company_id_is_set` is not implemented for `loco_orm::write::Unset`
 note: required by a bound in `NewAccount::<(S0,)>::create`
-  --> tests/ui/associations__belongs_to_associations__test_required_belongs_to_config.rs:15:12
+  --> tests/ui/associations__belongs_to_associations__test_required_belongs_to_config.rs:16:12
    |
-13 |   #[model(table = "accounts")]
+14 |   #[model(table = "accounts")]
    |   ---------------------------- required by a bound in this associated function
-14 |   #[belongs_to(company: Company)]
-15 |   pub struct Account {
+15 |   #[belongs_to(company: Company)]
+16 |   pub struct Account {
    |  ____________^
-16 | |     pub id: Id<Account>,
-17 | |     pub company_id: Id<Company>,
+17 | |     pub id: Id<Account>,
+18 | |     pub company_id: Id<Company>,
    | |__________________^ required by this bound in `NewAccount::<(S0,)>::create`
 
 error[E0277]: cannot create `Account`: required column `account::company_id` (`Id<Company>`) is not set
-  --> tests/ui/associations__belongs_to_associations__test_required_belongs_to_config.rs:21:31
+  --> tests/ui/associations__belongs_to_associations__test_required_belongs_to_config.rs:23:44
    |
-21 |     Account::new().create(db).await
-   |                               ^^^^^ call `.company_id(..)` before `.create(..)`
+23 |     Account::new().name("Temp").create(db).await
+   |                                            ^^^^^ call `.company_id(..)` before `.create(..)`
    |
    = help: the trait `__company_id_is_set` is not implemented for `loco_orm::write::Unset`
 note: required by a bound in `NewAccount::<(S0,)>::create`
-  --> tests/ui/associations__belongs_to_associations__test_required_belongs_to_config.rs:15:12
+  --> tests/ui/associations__belongs_to_associations__test_required_belongs_to_config.rs:16:12
    |
-13 |   #[model(table = "accounts")]
+14 |   #[model(table = "accounts")]
    |   ---------------------------- required by a bound in this associated function
-14 |   #[belongs_to(company: Company)]
-15 |   pub struct Account {
+15 |   #[belongs_to(company: Company)]
+16 |   pub struct Account {
    |  ____________^
-16 | |     pub id: Id<Account>,
-17 | |     pub company_id: Id<Company>,
+17 | |     pub id: Id<Account>,
+18 | |     pub company_id: Id<Company>,
    | |__________________^ required by this bound in `NewAccount::<(S0,)>::create`

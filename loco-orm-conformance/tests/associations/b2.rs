@@ -4,7 +4,10 @@ use loco_orm_conformance::ar::assoc::b2::*;
 use loco_orm_conformance::ar::assoc::e3::PkClient;
 use loco_orm_conformance::ar::assoc::e3::{EAddress, EAuthor, ETreeComment};
 use loco_orm_conformance::ar::assoc::k1::Toy;
+use loco_orm_conformance::ar::assoc::n1::Sponsor;
+use loco_orm_conformance::ar::assoc::n1::{Member, MemberSponsor};
 use loco_orm_conformance::ar::assoc::z1::Car;
+use loco_orm_conformance::ar::assoc::Account;
 use loco_orm_conformance::ar::assoc::{AsRails, Client, Company};
 use loco_orm_conformance::ar::assoc::{Invoice, LineItem};
 use loco_orm_conformance::oracle::{check_instants, Instants};
@@ -104,20 +107,13 @@ async fn associations__belongs_to_associations__test_dependency_should_halt_pare
         .create(&tx)
         .await
         .unwrap();
-    let before = (
-        UndestroyableAuthor::query().count(&tx).await.unwrap() as i64,
-        DestroyableBook::query().count(&tx).await.unwrap() as i64,
-    );
-    // `assert_not book.destroy`: the halted author takes the book's delete back out.
-    book.delete(&tx).await.unwrap_err();
-    let after = (
-        UndestroyableAuthor::query().count(&tx).await.unwrap() as i64,
-        DestroyableBook::query().count(&tx).await.unwrap() as i64,
-    );
-    check(
-        "L1260",
-        &((after.0 - before.0).abs() + (after.1 - before.1).abs()),
-    );
+    let before = three(&tx).await;
+    // `assert_not book.destroy`: the halted author takes the book's delete back.
+    let halted = book.delete(&tx).await.unwrap_err();
+    assert_eq!(halted.label(), "aborted");
+    let after = three(&tx).await;
+    check("L1260#0", &(after.0 - before.0));
+    check("L1260#0", &(after.1 - before.1));
 }
 
 #[tokio::test]
@@ -141,12 +137,20 @@ async fn associations__belongs_to_associations__test_dependency_should_halt_pare
         .await
         .unwrap();
     let before = three(&tx).await;
-    essay.delete(&tx).await.unwrap_err();
+    let essay_id = essay.id;
+    let halted = essay.delete(&tx).await.unwrap_err();
+    assert_eq!(halted.label(), "aborted");
     let after = three(&tx).await;
-    check(
-        "L1270",
-        &((after.0 - before.0).abs() + (after.1 - before.1).abs() + (after.2 - before.2).abs()),
-    );
+    check("L1270#0", &(after.0 - before.0));
+    check("L1270#0", &(after.1 - before.1));
+    check("L1270#0", &(after.2 - before.2));
+    // `assert_not essay.destroyed?`: the essay is still stored.
+    let still = EssayDestroy::query()
+        .filter(EssayDestroy::id.eq(essay_id))
+        .exists(&tx)
+        .await
+        .unwrap();
+    assert!(still);
 }
 
 #[tokio::test]
@@ -289,8 +293,13 @@ async fn associations__belongs_to_associations__test_assignment_before_child_sav
         .unwrap();
     let found = final_cut.related(Client::firm).first(&tx).await.unwrap();
     check("L930", &found.as_ref().map(AsRails));
-    let final_cut = Client::find(final_cut.id, &tx).await.unwrap();
-    let found = final_cut.related(Client::firm).first(&tx).await.unwrap();
+    // `association(:firm).reload` is a plain read of the stored key (L932).
+    let reloaded = Client::find(final_cut.id, &tx).await.unwrap();
+    let found = Company::query()
+        .filter(Company::id.eq(reloaded.client_of.unwrap()))
+        .first(&tx)
+        .await
+        .unwrap();
     check("L932", &found.as_ref().map(AsRails));
 }
 
@@ -546,4 +555,119 @@ async fn associations__belongs_to_associations__test_polymorphic_setting_foreign
         .unwrap();
     let SponsorSponsorableRecord::Member(found) = loaded.sponsorable();
     check("L967", found);
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_optional_relation() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `belongs_to :company, optional: true`: the account is valid without one, so it is stored
+    // with no key (`firm_id` is an `Option`).
+    let account = Account::new().credit_limit(10).create(&tx).await.unwrap();
+    let stored = Account::find(account.id, &tx).await.unwrap();
+    check("L158", &stored.firm_id.is_none());
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_failing_create() {
+    // Rails: `create_account!` raises `RecordInvalid`, then `client.account` is the unsaved
+    // record (`new_record?`): in-memory state.
+    if gap("association-state") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_with_touch_option_on_destroy_with_destroyed_parent(
+) {
+    // Loco sends the parent `UPDATE` when the parent row is gone; Rails sends none.
+    if gap("touch-relation") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_new_record_with_foreign_key_but_no_object() {
+    // `Client.new("firm_id" => 1).firm_with_basic_id`: a record in hand is always stored.
+    if gap("draft-no-readers") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_should_set_foreign_key_on_create_association_with_unpersisted_owner(
+) {
+    // `Tagging.new.create_tag`: the owner is a draft that has no association verbs.
+    if gap("association-writers-memory") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_polymorphic_assignment_foreign_type_field_updating(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // A saved member names its kind. The `.new` half (L1120, a member that is not stored) has no
+    // key to name (GAPS `association-writers-memory`).
+    let member = Member::new().create(&tx).await.unwrap();
+    let sponsor = MemberSponsor::new()
+        .sponsorable(member.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    let stored = Sponsor::find(Id::new(*sponsor.id.get()), &tx)
+        .await
+        .unwrap();
+    check("L1114", &stored.sponsorable_type);
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_polymorphic_assignment_with_primary_key_foreign_type_field_updating(
+) {
+    // `essay.writer = author` over `primary_key: :name`: the morph id column is a string.
+    if gap("morph-string-key") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_polymorphic_assignment_updates_foreign_id_field_for_new_and_saved_records(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // The saved member's id is the stored id. The `.new` half (L1146, `sponsorable_id` nil for an
+    // unsaved member) has no counterpart (GAPS `association-writers-memory`).
+    let member = Member::new().create(&tx).await.unwrap();
+    let sponsor = MemberSponsor::new()
+        .sponsorable(member.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    let stored = Sponsor::find(Id::new(*sponsor.id.get()), &tx)
+        .await
+        .unwrap();
+    check("L1143", &stored.sponsorable_id);
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_assignment_updates_foreign_id_field_for_new_and_saved_records(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `client.firm = saved_firm` sets `client_of`. The `.new` half (L1158) has no counterpart
+    // (GAPS `association-writers-memory`).
+    let firm = Company::new().name("Saved").create(&tx).await.unwrap();
+    let client = Client::new().client_of(firm.id).create(&tx).await.unwrap();
+    let stored = Client::find(client.id, &tx).await.unwrap();
+    check("L1155", &stored.client_of.map(|id| *id.get()));
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_polymorphic_assignment_with_primary_key_updates_foreign_id_field_for_new_and_saved_records(
+) {
+    // `essay.writer_id` is the author's `name`: a string morph key.
+    if gap("morph-string-key") {
+        return;
+    }
 }

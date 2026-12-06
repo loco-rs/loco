@@ -136,8 +136,7 @@ area = "associations"
 ruby = "test_optional_relation"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D184"
+status = "port"
 
 [[test]]
 id = "associations__belongs_to_associations__test_not_optional_relation"
@@ -460,8 +459,7 @@ area = "associations"
 ruby = "test_failing_create!"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D184"
+status = "port"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -753,8 +751,7 @@ area = "associations"
 ruby = "test_belongs_to_with_touch_option_on_destroy_with_destroyed_parent"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D184"
+status = "port"
 tags = ["t1e:was:port", "t1f:was:deferred(instrumentation)"]
 
 [[test]]
@@ -817,8 +814,7 @@ area = "associations"
 ruby = "test_new_record_with_foreign_key_but_no_object"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D184"
+status = "port"
 
 [[test]]
 id = "associations__belongs_to_associations__test_setting_foreign_key_after_nil_target_loaded"
@@ -960,8 +956,7 @@ area = "associations"
 ruby = "test_polymorphic_assignment_foreign_type_field_updating"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D184"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -971,8 +966,7 @@ area = "associations"
 ruby = "test_polymorphic_assignment_with_primary_key_foreign_type_field_updating"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D184"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -982,8 +976,7 @@ area = "associations"
 ruby = "test_polymorphic_assignment_updates_foreign_id_field_for_new_and_saved_records"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D184"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -993,8 +986,7 @@ area = "associations"
 ruby = "test_assignment_updates_foreign_id_field_for_new_and_saved_records"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D184"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -1004,8 +996,7 @@ area = "associations"
 ruby = "test_polymorphic_assignment_with_primary_key_updates_foreign_id_field_for_new_and_saved_records"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D184"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -1326,8 +1317,7 @@ area = "associations"
 ruby = "test_should_set_foreign_key_on_create_association_with_unpersisted_owner"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D184"
+status = "port"
 tags = ["was:na(R18)"]
 
 [[test]]
