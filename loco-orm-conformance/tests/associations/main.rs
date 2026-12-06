@@ -65,6 +65,7 @@ mod associations__nested_through_associations;
 /// `associations/required_test.rb`: 7 manifest rows, 2 `port`.
 mod associations__required {}
 mod a3_gaps;
+mod b2;
 mod a5;
 mod a5_gaps;
 mod a5_nested;

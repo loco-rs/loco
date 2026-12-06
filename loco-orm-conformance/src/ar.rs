@@ -411,6 +411,8 @@ pub mod assoc {
     pub mod y1;
     /// Unit Z1: the deprecated-association (`DATS`) models (`src/ar/assoc/z1.rs`).
     pub mod z1;
+    /// Unit B2: the `belongs_to_associations_test` remainder (`src/ar/assoc/b2.rs`).
+    pub mod b2;
 
     /// Unit H3: the annotated-association and string-keyed has_many models (`src/ar/assoc/h3.rs`).
     pub mod h3;

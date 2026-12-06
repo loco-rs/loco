@@ -1955,6 +1955,22 @@ pub(crate) async fn delete_record<M: Keyed, E: Executor>(record: &M, db: &E) -> 
             pool.transaction(async |tx| delete_in::<M, _>(record, tx).await)
                 .await
         }
+        // A delete that runs dependents is several statements: inside an open transaction it
+        // runs in a savepoint, so a dependent that halts or fails takes the owner's row back
+        // (Rails' `destroy` returns false and leaves every row as it was).
+        None if M::DEPENDENTS || M::DEPENDENTS_AFTER => match db.__savepoint().await? {
+            Some(savepoint) => {
+                let outcome = delete_in::<M, _>(record, &savepoint).await;
+                if outcome.is_ok() {
+                    savepoint.commit().await?;
+                } else {
+                    // The delete's own error is the one to report.
+                    savepoint.rollback().await.ok();
+                }
+                outcome
+            }
+            None => delete_in::<M, E>(record, db).await,
+        },
         None => delete_in::<M, E>(record, db).await,
     }
 }

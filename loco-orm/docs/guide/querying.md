@@ -3622,3 +3622,21 @@ Shop::query().left_join(Shop::items).distinct().count(db).await?; // 2
 ```
 
 `tests/c3_features.rs` runs this page on SQLite and Postgres (`guide_eager_counts`).
+## 86. A delete with dependents is all or nothing (B2, D184)
+
+Rails' `destroy` runs the owner's `DELETE` and its `dependent:` children in one transaction: a
+parent that halts (`before_destroy { throw :abort }`) takes the book's delete back, and `destroy`
+returns false. Here `delete` does the same inside an open transaction: it runs in a savepoint, and
+the error (`aborted`) comes back with every row as it was; the transaction itself goes on.
+
+```rust,ignore
+// `book.destroy` over `belongs_to :author, dependent: :destroy` whose author halts
+db.transaction(async |tx| {
+    let halted = book.delete(tx).await.unwrap_err();
+    assert_eq!(halted.label(), "aborted");
+    assert_eq!(Book::query().count(tx).await?, 1);   // the book's own DELETE was taken back
+    Ok::<_, Error>(())
+}).await?;
+```
+
+`tests/b2_features.rs` runs this page on SQLite and Postgres (`guide_halting_dependent_page`).
