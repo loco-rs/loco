@@ -186,7 +186,7 @@ impl Hooks {
         }
         Some(Pending {
             hooks: Arc::clone(self),
-            sql: sql.to_owned(),
+            sql: sql.into(),
             binds: Vec::new(),
             dialect,
             started: Instant::now(),
@@ -197,7 +197,7 @@ impl Hooks {
 /// A statement in flight.
 pub struct Pending {
     hooks: Arc<Hooks>,
-    sql: String,
+    sql: crate::ast::SqlText,
     binds: Vec<Value>,
     dialect: Dialect,
     started: Instant,
