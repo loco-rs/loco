@@ -10,6 +10,8 @@ use crate::common::{gap, relation};
 use loco_orm_conformance::ar::assoc::f3::{
     AddressedAuthor, AuthorAddress, AuthorFavorite, Citation, Client as F3Client, AddressedPost, Person as F3Person,
 };
+use loco_orm_conformance::ar::assoc::e3;
+use loco_orm_conformance::ar::assoc::i2::{Subscriber, Subscription};
 use loco_orm_conformance::ar::assoc::h1 as h;
 use loco_orm_conformance::ar::assoc::k1 as k;
 use loco_orm_conformance::ar::assoc::t1::hmt::Pet;
@@ -42,6 +44,9 @@ const FIXTURES: &[&str] = &[
     "members",
     "memberships",
     "clubs",
+    "subscribers",
+    "subscriptions",
+    "books",
 ];
 
 #[tokio::test]
@@ -735,10 +740,18 @@ async fn associations__eager__test_eager_load_has_many_through_quotes_table_and_
 
 #[tokio::test]
 async fn associations__eager__test_eager_load_has_many_with_string_keys() {
-    // Rails L567: eager-load-join
-    if gap("eager-load-join") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let subscriber = Subscriber::query()
+        .with(Subscriber::subscriptions)
+        .filter(Subscriber::nick.eq("webster132".to_owned()))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let mut subs: Vec<_> = subscriber.subscriptions().iter().collect();
+    subs.sort_by_key(|s| *s.id.get());
+    check("L570", &subs);
 }
 
 #[tokio::test]
@@ -751,18 +764,24 @@ async fn associations__eager__test_string_id_column_joins() {
 
 #[tokio::test]
 async fn associations__eager__test_eager_load_has_many_through_with_string_keys() {
-    // Rails L585: eager-load-join
-    if gap("eager-load-join") {
+    // Rails L585: integer-enum (the whole `Book` record carries its enum columns and a masked clock)
+    if gap("integer-enum") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__eager__test_eager_load_belongs_to_with_string_keys() {
-    // Rails L591: eager-load-join
-    if gap("eager-load-join") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let subscription = Subscription::query()
+        .with(Subscription::subscriber)
+        .filter(Subscription::id.eq(Id::new(1)))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L594", &subscription.subscriber().map(e3::AsSubscriber));
 }
 
 #[tokio::test]

@@ -207,3 +207,18 @@ pub struct PkReply {
     pub type_: Option<String>,
 }
 crate::ser_model!(PkReply);
+
+/// A `Subscriber` as Rails records it: the string key `nick` and the `id` and `update_count`
+/// attributes of the table that no field reads.
+pub struct AsSubscriber<'a>(pub &'a super::i2::Subscriber);
+
+impl crate::ser::Ser for AsSubscriber<'_> {
+    fn ser(&self) -> serde_json::Value {
+        let mut v = crate::ser::record(self.0);
+        if let Some(attrs) = v["attributes"].as_object_mut() {
+            attrs.insert("id".into(), serde_json::Value::Null);
+            attrs.insert("update_count".into(), serde_json::json!(0));
+        }
+        v
+    }
+}

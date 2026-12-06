@@ -3,7 +3,7 @@
 //! `firm.create_account(..)` is the child create with the owner's key set (`SPEC` 5.2).
 //! A whole `Account` record is compared through `AsRails` (its 64-character column).
 use crate::common::gap;
-use loco_orm_conformance::ar::assoc::e3::{self, EAccount, EExclusiveFirm, EFirm, ERestrictedFirm};
+use loco_orm_conformance::ar::assoc::e3::{self, EAccount, EExclusiveFirm, EFirm, ERestrictedFirm, PkFirm};
 use loco_orm_conformance::ar::assoc::{Account, AsRails, Company};
 use loco_orm_conformance::ar::assoc::w1::*;
 use loco_orm_conformance::prelude::*;
@@ -79,18 +79,27 @@ async fn associations__has_one_associations__test_create_association_with_bang()
 
 #[tokio::test]
 async fn associations__has_one_associations__test_finding_using_primary_key() {
-    // Rails L74: relation-primary-key
-    if gap("relation-primary-key") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = PkFirm::find(Id::new(1), &tx).await.unwrap();
+    let account = firm.related(PkFirm::account).first(&tx).await.unwrap();
+    check("L76", &account.as_ref().map(AsRails));
+    // `firm.firm_id = companies(:rails_core).id`: the link then reads the firm's `firm_id`.
+    let firm = firm.change().firm_id(6).update(&tx).await.unwrap();
+    let account = firm.related(PkFirm::account_using_primary_key).first(&tx).await.unwrap();
+    check("L78", &account.as_ref().map(AsRails));
 }
 
 #[tokio::test]
 async fn associations__has_one_associations__test_update_with_foreign_and_primary_keys() {
-    // Rails L81: relation-primary-key
-    if gap("relation-primary-key") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = PkFirm::find(Id::new(1), &tx).await.unwrap();
+    let account = firm.related(PkFirm::account_using_foreign_and_primary_keys).first(&tx).await.unwrap();
+    check("L84", &account.as_ref().map(AsRails));
+    let firm = PkFirm::find(Id::new(1), &tx).await.unwrap();
+    let again = firm.related(PkFirm::account_using_foreign_and_primary_keys).first(&tx).await.unwrap();
+    check("L87", &again.as_ref().map(AsRails));
 }
 
 #[tokio::test]
