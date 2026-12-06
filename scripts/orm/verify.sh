@@ -307,6 +307,18 @@ perturb() {  # Perturbed oracle: every check must fail; the outcome is scored by
   return 0
 }
 
+# D142: with the legacy-render feature every render entry also runs the sea-query renderer and
+# appends one JSON line per mismatch to $LOCO_ORM_DUAL_LOG (single O_APPEND writes, so the
+# concurrent jobs of a tier share the file safely). The tier fails if the file is non-empty.
+dual_begin() { : >"$D/dual-$1.jsonl"; export LOCO_ORM_DUAL_LOG="$D/dual-$1.jsonl"; }
+dual_gate() {  # dual_gate v3: 0 if the log is empty
+  unset LOCO_ORM_DUAL_LOG
+  if [ -s "$D/dual-$1.jsonl" ]; then
+    echo "  dual render mismatches: $(wc -l <"$D/dual-$1.jsonl") line(s) in $D/dual-$1.jsonl"; return 1
+  fi
+  return 0
+}
+
 v3() {  # proofs proof_pa..pg, brief and the trybuild `ui` target are all test targets of loco-orm
   local rc=0
   # With ORM_PG_URL set, loco-orm's own tests also run on Postgres in V3; a stopped server shows up
@@ -315,6 +327,7 @@ v3() {  # proofs proof_pa..pg, brief and the trybuild `ui` target are all test t
     echo "  PostgreSQL at ORM_PG_URL is not accepting connections (pg_ctlcluster 16 main start)"; return 1
   fi
   prebuild v3 || return 1
+  dual_begin v3
   hold_lock
   bg unit_tests sqlite ""
   if conf_or_skip; then
@@ -325,6 +338,7 @@ v3() {  # proofs proof_pa..pg, brief and the trybuild `ui` target are all test t
   [ $FAILED -eq 0 ] || rc=1
   waitall || rc=1
   drop_lock
+  dual_gate v4 || rc=1
   return $rc
 }
 
@@ -375,12 +389,14 @@ v4() {  # the same tests against Postgres; `brief` switches to it when ORM_PG_UR
   [ -n "${ORM_PG_URL:-}" ] || { echo "  ORM_PG_URL is not set"; return 1; }
   local rc=0
   prebuild v4 || return 1
+  dual_begin v4
   hold_lock
   bg unit_tests postgres -postgres
   if conf_or_skip; then bg conformance_pg; fi
   [ $FAILED -eq 0 ] || rc=1
   waitall || rc=1
   drop_lock
+  dual_gate TIER || rc=1
   return $rc
 }
 
