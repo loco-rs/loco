@@ -177,8 +177,8 @@ impl Post {
 
     /// A draft of `author`, with its tags, in one transaction.
     pub async fn create_draft(author: &User, params: &CreateParams, db: &Db) -> ModelResult<Post> {
-        let post = db
-            .transaction::<_, _, ModelError>(async |tx| {
+        let post: ModelResult<Post> = db
+            .transaction(async |tx| {
                 let slug = Self::free_slug(&params.title, tx).await?;
                 let post = Post::new()
                     .author_id(author.id)
@@ -191,14 +191,14 @@ impl Post {
                 post.assoc(Post::tags).replace(&tags, tx).await?;
                 Ok(post)
             })
-            .await?;
-        Ok(post)
+            .await;
+        post
     }
 
     /// Applies the fields that are present; `tags` replaces the whole set.
     pub async fn update_with(self, params: &UpdateParams, db: &Db) -> ModelResult<Post> {
-        let post = db
-            .transaction::<_, _, ModelError>(async |tx| {
+        let post: ModelResult<Post> = db
+            .transaction(async |tx| {
                 let post = self
                     .change()
                     .set_some(Post::title, params.title.as_deref())
@@ -211,8 +211,8 @@ impl Post {
                 }
                 Ok(post)
             })
-            .await?;
-        Ok(post)
+            .await;
+        post
     }
 
     /// `status = published`, `published_at = now` (the app's clock).

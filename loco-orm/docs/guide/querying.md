@@ -1954,6 +1954,7 @@ polymorphic reference is read as one declared target, and `related`, `join`, `ex
 and `.with` all follow it.
 
 ```rust
+# fn main() {}
 # use loco_orm::prelude::*;
 # #[model(table = "g41_members")]
 # pub struct Member { pub id: Id<Member>, pub name: String }
@@ -1989,6 +1990,7 @@ and it applies wherever the relation is read: `related`, `.with`, `join` (in the
 `exists` and `dependent`.
 
 ```rust
+# fn main() {}
 # use loco_orm::prelude::*;
 # #[model(table = "g43_authors")]
 # #[has_many(posts: Post)]
@@ -2029,6 +2031,7 @@ let cooking = Author::query().join(Author::tags).filter(Tag::name.eq("cooking"))
 `detach` write the join rows, and deleting a record deletes its own join rows.
 
 ```rust
+# fn main() {}
 # use loco_orm::prelude::*;
 # #[model(table = "g43_students")]
 # #[has_and_belongs_to_many(courses: Course, join_table = "g43_courses_students")]
@@ -2075,6 +2078,7 @@ rules without `on`, plus the ones of its context: `create` for an insert, `updat
 update. `.context(UserContext::Import)` adds a named one (Rails `valid?(:import)`).
 
 ```rust
+# fn main() {}
 # use loco_orm::error::ErrorKind;
 # use loco_orm::prelude::*;
 # #[model(table = "v1_users")]
@@ -2130,18 +2134,47 @@ exception is `unique`, which looks again when a scope column changed or the valu
 `includes(author: :posts)` over a `has_one` is a nested `.with(..)`: one statement per level, and the loaded accessors read without a query.
 
 ```rust
+# fn main() {}
+# use loco_orm::prelude::*;
+# #[model(table = "g46_addressed_authors")]
+# #[has_many(posts: Post, foreign_key = author_id)]
+# pub struct AddressedAuthor { pub id: Id<AddressedAuthor>, pub name: String }
+# #[model(table = "g46_posts")]
+# #[belongs_to(author: AddressedAuthor)]
+# pub struct Post { pub id: Id<Post>, pub author_id: Id<AddressedAuthor>, pub title: String }
+# #[model(table = "g46_author_addresses")]
+# #[belongs_to(author: AddressedAuthor)]
+# pub struct AuthorAddress { pub id: Id<AuthorAddress>, pub author_id: Id<AddressedAuthor>, pub city: String }
+# async fn run(tx: &Transaction<'_>) -> Result<()> {
 let address = AuthorAddress::query()
     .with(AuthorAddress::author.with(AddressedAuthor::posts))
-    .find(1, &tx)
+    .find(1, tx)
     .await?;
 let posts = address.author().map(|a| a.posts().len());
+# let _ = posts;
+# Ok(()) }
 ```
 
 A `belongs_to` whose key points at no row preloads to `None`, and `through` over it preloads to an empty slice; neither runs a further statement.
 
 ```rust
-let client = Client::query().with(Client::accounts).find(id, &tx).await?;
+# fn main() {}
+# use loco_orm::prelude::*;
+# #[model(table = "g46_firms")]
+# #[has_many(accounts: Account)]
+# pub struct Firm { pub id: Id<Firm>, pub name: String }
+# #[model(table = "g46_accounts")]
+# #[belongs_to(firm: Firm)]
+# pub struct Account { pub id: Id<Account>, pub firm_id: Id<Firm> }
+# #[model(table = "g46_clients")]
+# #[belongs_to(firm: Firm)]
+# #[has_many(accounts: Account, through = firm)]
+# pub struct Client { pub id: Id<Client>, pub firm_id: Id<Firm> }
+# async fn run(tx: &Transaction<'_>, id: Id<Client>) -> Result<()> {
+let client = Client::query().with(Client::accounts).find(id, tx).await?;
 assert!(client.accounts().is_empty());
+# Ok(()) }
+```
 
 ## 47. Stamps, quiet writes, returned keys and schema tables
 
@@ -2185,6 +2218,7 @@ through the relation then carry the row they came from, and `comment.post()` rea
 memory: no statement is sent for it.
 
 ```rust
+# fn main() {}
 # use loco_orm::prelude::*;
 # #[model(table = "g48_posts")]
 # #[has_many(comments: Comment, inverse_of = post)]
@@ -2217,6 +2251,8 @@ is its own statement, in one transaction when it is more than one. The connectio
 last argument of every writer, as everywhere in loco-orm.
 
 ```rust
+# fn main() {}
+# use loco_orm::prelude::*;
 # #[model(table = "w1g_authors")]
 # #[has_many(books: Book, foreign_key = author_id, dependent = nullify)]
 # pub struct Author { pub id: Id<Author>, pub name: String }

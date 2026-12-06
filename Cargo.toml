@@ -122,7 +122,7 @@ compression-full = ["compression", "tower-http/compression-full"]
 # this puts `loco_orm::Db` in `AppContext`; `build.rs` emits the `loco_orm_db` cfg.
 # With `with-db` also on (`--all-features`) loco-rs stays the Sea-ORM build plus the
 # `loco_rs::orm` re-export.
-orm = ["dep:loco-orm", "dep:sqlx"]
+orm = ["dep:loco-orm", "loco-orm?/legacy-render", "dep:sqlx"]
 # Explicit tenant scoping for Sea-ORM models and queries.
 multi-tenancy = ["with-db"]
 # Storage features
