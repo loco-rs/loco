@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "batch 7: all B7 API units except B7-V merged; SW0-2+SW6 merged; SW3, SW5, B7-V, D2 running; Q3 in review; then S4 (after S3), S7 (after verify 37), S8; batch boundary after B7-V",
+  "step": "batch 7: fixes pending SW3/SW5/B7-V; ports A5/I2/H3 running; then SW4, verify 37, S7, S8, batch boundary",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -244,12 +244,12 @@
     "SW3": {
       "session": "session_01GMTETgGEhcegaTyNNHJMdJ",
       "branch": "claude/orm-unit-sw3",
-      "status": "working (from cf02cc2)"
+      "status": "review fixes sent 08:05 (merge after fixes)"
     },
     "SW5": {
       "session": "session_01GMTETiYw6gxzFEJGe99rAC",
       "branch": "claude/orm-unit-sw5",
-      "status": "done 9af344f; Opus review running"
+      "status": "review fixes sent 08:04 (revert the fmt commit + 6 items)"
     },
     "B7-V": {
       "session": "session_01GMTETfXjpctV8Cwftg86T5",
