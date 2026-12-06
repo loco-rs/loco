@@ -905,7 +905,7 @@ async fn associations__belongs_to_associations__test_association_with_query_cons
     }
 }
 
-// `citibank.firm = apple` is `citibank.assoc(BAccount::firm).set(&db, &apple)` (W2, D122). The row
+// `citibank.firm = apple` is `citibank.assoc(BAccount::firm).set(&apple, &db)` (W2, D122). The row
 // creates a firm and an account, and the key it asserts is a sequence value of the shared
 // PostgreSQL schema that depends on how many rows earlier tests inserted, so it would move the
 // recorded ids of `has_one_associations_test`: `known_gap`.

@@ -76,7 +76,7 @@ async fn first_car(tx: &impl Executor) -> Car {
 /// `@car.create_bulb!(name: ..)` of the has_one and belongs_to setups.
 async fn create_bulb(tx: &Transaction<'_>, car: &Car, name: &str) -> Bulb {
     car.assoc(Car::bulb)
-        .create(tx, Bulb::new().name(name.to_owned()))
+        .create(Bulb::new().name(name.to_owned()), tx)
         .await
         .unwrap()
 }
@@ -108,9 +108,9 @@ async fn associations__belongs_to_associations__test_association_2() {
     let (tx, _car, bulb) = bulb_setup(&cx).await;
     let car = Car::new().create(&tx).await.unwrap();
     let uses = watch(&cx);
-    bulb.assoc(Bulb::car).set(&tx, &car).await.unwrap();
+    bulb.assoc(Bulb::car).set(&car, &tx).await.unwrap();
     check("L1999", &reported(&drain(&uses), "Bulb", "car"));
-    bulb.assoc(Bulb::deprecated_car).set(&tx, &car).await.unwrap();
+    bulb.assoc(Bulb::deprecated_car).set(&car, &tx).await.unwrap();
     check("L2003", &deprecated(&drain(&uses), "Bulb", "deprecated_car", method("deprecated_car=")));
 }
 
@@ -126,9 +126,9 @@ async fn associations__belongs_to_associations__test_create_association() {
     let cx = Cx::new(CARS).await;
     let (tx, _car, bulb) = bulb_setup(&cx).await;
     let uses = watch(&cx);
-    bulb.assoc(Bulb::car).create(&tx, Car::new()).await.unwrap();
+    bulb.assoc(Bulb::car).create(Car::new(), &tx).await.unwrap();
     check("L2047", &reported(&drain(&uses), "Bulb", "car"));
-    let (_, created) = bulb.assoc(Bulb::deprecated_car).create(&tx, Car::new()).await.unwrap();
+    let (_, created) = bulb.assoc(Bulb::deprecated_car).create(Car::new(), &tx).await.unwrap();
     check("L2051", &deprecated(&drain(&uses), "Bulb", "deprecated_car", method("create_deprecated_car")));
     check("L2052", &(*created.id.get() > 0));
 }
@@ -138,9 +138,9 @@ async fn associations__belongs_to_associations__test_create_association_2() {
     let cx = Cx::new(CARS).await;
     let (tx, _car, bulb) = bulb_setup(&cx).await;
     let uses = watch(&cx);
-    bulb.assoc(Bulb::car).create(&tx, Car::new()).await.unwrap();
+    bulb.assoc(Bulb::car).create(Car::new(), &tx).await.unwrap();
     check("L2057", &reported(&drain(&uses), "Bulb", "car"));
-    let (_, created) = bulb.assoc(Bulb::deprecated_car).create(&tx, Car::new()).await.unwrap();
+    let (_, created) = bulb.assoc(Bulb::deprecated_car).create(Car::new(), &tx).await.unwrap();
     check("L2061", &deprecated(&drain(&uses), "Bulb", "deprecated_car", method("create_deprecated_car")));
     check("L2062", &(*created.id.get() > 0));
 }
@@ -230,10 +230,10 @@ async fn associations__has_many_associations__test_association_2() {
     let car = first_car(&tx).await;
     let tire = Tire::new().create(&tx).await.unwrap();
     let uses = watch(&cx);
-    car.assoc(Car::tires).replace(&tx, std::slice::from_ref(&tire)).await.unwrap();
+    car.assoc(Car::tires).replace(std::slice::from_ref(&tire), &tx).await.unwrap();
     check("L3343", &reported(&drain(&uses), "Car", "tires"));
     car.assoc(Car::deprecated_tires)
-        .replace(&tx, std::slice::from_ref(&tire))
+        .replace(std::slice::from_ref(&tire), &tx)
         .await
         .unwrap();
     check("L3347", &deprecated(&drain(&uses), "Car", "deprecated_tires", method("deprecated_tires=")));
@@ -256,11 +256,11 @@ async fn associations__has_many_associations__test_singular_association_ids_2() 
     let cx = Cx::new(CARS).await;
     let tx = cx.tx().await;
     let car = first_car(&tx).await;
-    let tire = car.assoc(Car::tires).create(&tx, Tire::new()).await.unwrap();
+    let tire = car.assoc(Car::tires).create(Tire::new(), &tx).await.unwrap();
     let uses = watch(&cx);
-    car.assoc(Car::tires).set_ids(&tx, [tire.id]).await.unwrap();
+    car.assoc(Car::tires).set_ids([tire.id], &tx).await.unwrap();
     check("L3366", &reported(&drain(&uses), "Car", "tires"));
-    car.assoc(Car::deprecated_tires).set_ids(&tx, [tire.id]).await.unwrap();
+    car.assoc(Car::deprecated_tires).set_ids([tire.id], &tx).await.unwrap();
     check("L3370", &deprecated(&drain(&uses), "Car", "deprecated_tires", method("deprecated_tire_ids=")));
     // `assert_equal [tire.id], @car.deprecated_tire_ids` (L3373): a sequence value, which
     // differs between runs on PostgreSQL; the report above is what the row checks.
@@ -313,9 +313,9 @@ async fn associations__has_one_associations__test_association_2() {
     let car = first_car(&tx).await;
     let bulb = Bulb::new().create(&tx).await.unwrap();
     let uses = watch(&cx);
-    car.assoc(Car::bulb).set(&tx, &bulb).await.unwrap();
+    car.assoc(Car::bulb).set(&bulb, &tx).await.unwrap();
     check("L1088", &reported(&drain(&uses), "Car", "bulb"));
-    car.assoc(Car::deprecated_bulb).set(&tx, &bulb).await.unwrap();
+    car.assoc(Car::deprecated_bulb).set(&bulb, &tx).await.unwrap();
     check("L1092", &deprecated(&drain(&uses), "Car", "deprecated_bulb", method("deprecated_bulb=")));
 }
 
@@ -332,9 +332,9 @@ async fn associations__has_one_associations__test_create_association_2() {
     let tx = cx.tx().await;
     let car = first_car(&tx).await;
     let uses = watch(&cx);
-    car.assoc(Car::bulb).create(&tx, Bulb::new()).await.unwrap();
+    car.assoc(Car::bulb).create(Bulb::new(), &tx).await.unwrap();
     check("L1140", &reported(&drain(&uses), "Car", "bulb"));
-    let created = car.assoc(Car::deprecated_bulb).create(&tx, Bulb::new()).await.unwrap();
+    let created = car.assoc(Car::deprecated_bulb).create(Bulb::new(), &tx).await.unwrap();
     check("L1144", &deprecated(&drain(&uses), "Car", "deprecated_bulb", method("create_deprecated_bulb")));
     check("L1145", &(*created.id.get() > 0));
 }
@@ -345,9 +345,9 @@ async fn associations__has_one_associations__test_create_association_3() {
     let tx = cx.tx().await;
     let car = first_car(&tx).await;
     let uses = watch(&cx);
-    car.assoc(Car::bulb).create(&tx, Bulb::new()).await.unwrap();
+    car.assoc(Car::bulb).create(Bulb::new(), &tx).await.unwrap();
     check("L1150", &reported(&drain(&uses), "Car", "bulb"));
-    car.assoc(Car::deprecated_bulb).create(&tx, Bulb::new()).await.unwrap();
+    car.assoc(Car::deprecated_bulb).create(Bulb::new(), &tx).await.unwrap();
     check("L1154", &deprecated(&drain(&uses), "Car", "deprecated_bulb", method("create_deprecated_bulb")));
     let found = car.related(Car::deprecated_bulb).first(&tx).await.unwrap();
     check("L1157", &found.is_some());

@@ -175,8 +175,8 @@ async fn associations__has_one_through_associations__test_assigning_to_has_one_t
     let tx = cx.tx().await;
     let member = MemberRow::find(1, &tx).await.unwrap();
     let nsa = OrgRow::query().filter(OrgRow::name.eq("No Such Agency")).first(&tx).await.unwrap().unwrap();
-    member.assoc(MemberRow::member_detail).create(&tx, DetailRow::new().extra_data("Extra")).await.unwrap();
-    member.assoc(MemberRow::organization).set(&tx, &nsa).await.unwrap();
+    member.assoc(MemberRow::member_detail).create(DetailRow::new().extra_data("Extra"), &tx).await.unwrap();
+    member.assoc(MemberRow::organization).set(&nsa, &tx).await.unwrap();
     check("L262", &member.assoc(MemberRow::organization).reload(&tx).await.unwrap());
     let detail = member.related(MemberRow::member_detail).first(&tx).await.unwrap();
     check("L264", &detail.and_then(|d| d.extra_data));
@@ -190,13 +190,13 @@ async fn associations__has_one_through_associations__test_reassigning_has_one_th
     let member = MemberRow::find(1, &tx).await.unwrap();
     let nsa = OrgRow::query().filter(OrgRow::name.eq("No Such Agency")).first(&tx).await.unwrap().unwrap();
     let discordians = OrgRow::query().filter(OrgRow::name.eq("Discordians")).first(&tx).await.unwrap().unwrap();
-    member.assoc(MemberRow::member_detail).create(&tx, DetailRow::new().extra_data("Extra")).await.unwrap();
-    member.assoc(MemberRow::organization).set(&tx, &nsa).await.unwrap();
+    member.assoc(MemberRow::member_detail).create(DetailRow::new().extra_data("Extra"), &tx).await.unwrap();
+    member.assoc(MemberRow::organization).set(&nsa, &tx).await.unwrap();
     check("L276", &member.assoc(MemberRow::organization).reload(&tx).await.unwrap());
     let detail = member.related(MemberRow::member_detail).first(&tx).await.unwrap();
     check("L277", &detail.and_then(|d| d.extra_data));
 
-    member.assoc(MemberRow::organization).set(&tx, &discordians).await.unwrap();
+    member.assoc(MemberRow::organization).set(&discordians, &tx).await.unwrap();
     check("L284", &member.assoc(MemberRow::organization).reload(&tx).await.unwrap());
     let detail = member.related(MemberRow::member_detail).first(&tx).await.unwrap();
     check("L285", &detail.and_then(|d| d.extra_data));

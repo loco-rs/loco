@@ -185,7 +185,7 @@ impl Post {
                     .create(tx)
                     .await?;
                 let tags = Tag::find_or_create_all(&params.tags, tx).await?;
-                post.assoc(Post::tags).replace(tx, &tags).await?;
+                post.assoc(Post::tags).replace(&tags, tx).await?;
                 Ok(post)
             })
             .await?;
@@ -206,7 +206,7 @@ impl Post {
                 let post = changes.update(tx).await?;
                 if let Some(names) = &params.tags {
                     let tags = Tag::find_or_create_all(names, tx).await?;
-                    post.assoc(Post::tags).replace(tx, &tags).await?;
+                    post.assoc(Post::tags).replace(&tags, tx).await?;
                 }
                 Ok(post)
             })

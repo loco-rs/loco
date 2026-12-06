@@ -550,7 +550,7 @@ async fn query_cache__test_cache_is_expired_by_habtm_update() {
     let n = clears_during(&cache, async {
         let c = q2::Category::query().first(&cache).await?.expect("a category");
         let p = q2::Post::query().first(&cache).await?.expect("a post");
-        p.assoc(q2::Post::categories).push(&cache, &c).await
+        p.assoc(q2::Post::categories).push(&c, &cache).await
     })
     .await;
     check("L1086", &n);
