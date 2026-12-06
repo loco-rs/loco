@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "verify 42 green; running O1, B2 (fixes), A6, I3, CK (composite keys)",
+  "step": "O1 merged (sqlite 2494, pg 2540); merging B2; A6 finishing; I3, CK running",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -353,7 +353,7 @@
       "guide": 84
     },
     "O1": {
-      "status": "in review",
+      "status": "merged",
       "session": "session_01GMTETgeEXa5tKrcXqNkERE",
       "decision": "D182"
     },
