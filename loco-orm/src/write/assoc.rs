@@ -615,6 +615,16 @@ where
     crate::model::bind_of(target, to_col).unwrap_or_else(|| target.key().to_bind())
 }
 
+/// The value a join row stores for `target`: the column the through link's source hop
+/// references (the target's key, or its `primary_key` column: `belongs_to :named_category,
+/// primary_key: :name`).
+fn join_target_bind<R: Relation>(to_target: &Hop, target: &R::Target) -> Bind
+where
+    R::Target: Keyed,
+{
+    linked_bind::<R>(to_target.to_col, target)
+}
+
 /// What `record.assoc(Rel)` answers for a `belongs_to`.
 pub struct BelongsToOf<'a, R: Relation> {
     owner: &'a R::Source,
@@ -864,7 +874,7 @@ where
             E: Executor,
         {
             let target = insert_in::<R::Target, E>(values, db).await?;
-            let join = join_values::<R>(&hops.0, &hops.1, owner, target.key().to_bind());
+            let join = join_values::<R>(&hops.0, &hops.1, owner, join_target_bind::<R>(&hops.1, &target));
             insert_in::<R::Join, E>(join, db).await?;
             Ok(target)
         }
@@ -881,7 +891,7 @@ where
         E: Executor + Suits<<R::Join as Model>::Write>,
     {
         let (to_join, to_target) = through_hops::<R>(db.dialect())?;
-        let join = join_values::<R>(&to_join, &to_target, &self.key(), target.key().to_bind());
+        let join = join_values::<R>(&to_join, &to_target, &self.key(), join_target_bind::<R>(&to_target, target));
         super::insert::<R::Join, E>(join, db).await
     }
 
@@ -895,7 +905,7 @@ where
     {
         let (to_join, to_target) = through_hops::<R>(db.dialect())?;
         let mut values = join.__partial();
-        extend_missing(&mut values, join_values::<R>(&to_join, &to_target, &self.key(), target.key().to_bind()));
+        extend_missing(&mut values, join_values::<R>(&to_join, &to_target, &self.key(), join_target_bind::<R>(&to_target, target)));
         super::insert::<R::Join, E>(values, db).await
     }
 
@@ -920,7 +930,7 @@ where
             E: Executor,
         {
             let target = insert_in::<R::Target, E>(values, db).await?;
-            extend_missing(&mut join, join_values::<R>(&hops.0, &hops.1, owner, target.key().to_bind()));
+            extend_missing(&mut join, join_values::<R>(&hops.0, &hops.1, owner, join_target_bind::<R>(&hops.1, &target)));
             insert_in::<R::Join, E>(join, db).await?;
             Ok(target)
         }
@@ -983,9 +993,9 @@ where
             remove_join_rows::<R::Join, E>(&rows, hops.1.from_col, how, db).await?;
             Ok(rows.len() as u64)
         }
+        let target = target.map(|t| join_target_bind::<R>(&to_target, t));
         let hops = (to_join, to_target);
         let key = self.key();
-        let target = target.map(|t| t.key().to_bind());
         in_tx!(db, run::<R, _>; &hops, &key, target, how)
     }
 
@@ -1010,7 +1020,8 @@ where
             E: Executor,
         {
             let current = join_rows::<R, E>(&hops.0, &hops.1, owner, None, db).await?;
-            let wanted: Vec<Bind> = targets.iter().map(|t| t.key().to_bind()).collect();
+            let wanted: Vec<Bind> =
+                targets.iter().map(|t| join_target_bind::<R>(&hops.1, t)).collect();
             // A target listed twice is linked twice (Rails' `post.people = [a, a]`): only the
             // missing links are added, the existing ones stay.
             let mut have: Vec<(Bind, usize)> = Vec::new();
@@ -1129,9 +1140,9 @@ where
                 }
             }
         }
+        let target = join_target_bind::<R>(&to_target, target);
         let hops = (to_join, to_target);
         let key = self.key();
-        let target = target.key().to_bind();
         in_tx!(db, run::<R, _>; &hops, &key, target)
     }
 

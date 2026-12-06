@@ -64,31 +64,6 @@ const FIXTURES: &[&str] = &[
 ];
 
 #[tokio::test]
-async fn associations__has_many_through_associations__test_through_association_with_through_scope_and_nested_where() {
-    // `has_many :special_developers, through: :special_contracts` over STI subclasses.
-    if gap("sti") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_preload_with_nested_association() {
-    // `author_favorites_with_scope`: a class on the relation and a scope lambda.
-    if gap("association-scope-includes") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_preload_multiple_instances_of_the_same_record() {
-    // `Club.joins(:memberships).preload(:membership)`: `has_one :membership` is a lambda
-    // on the `memberships` table (`type`), an STI subclass.
-    if gap("sti") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn associations__has_many_through_associations__test_ordered_has_many_through() {
     // `has_many :posts, -> { order("posts.id DESC") }, through: :readers`, preloaded.
     let cx = Cx::new(FIXTURES).await;
@@ -97,14 +72,6 @@ async fn associations__has_many_through_associations__test_ordered_has_many_thro
     let posts = person.posts_desc();
     check("L138", &posts.len());
     check("L140", &posts[0].id);
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_singleton_has_many_through() {
-    // Classes built at run time (`make_model`, `anonymous_class:`): a model is a type.
-    if gap("anonymous-model") {
-        return;
-    }
 }
 
 #[tokio::test]
@@ -119,13 +86,6 @@ async fn associations__has_many_through_associations__test_pk_is_not_required_fo
     let mut a: Vec<&S1Category> = post2.categories().iter().collect();
     a.sort_by_key(|c| c.id);
     check("L218", &a);
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_composite_primary_key_join_table() {
-    if gap("persistence-composite-key") {
-        return;
-    }
 }
 
 #[tokio::test]
@@ -184,14 +144,6 @@ async fn associations__has_many_through_associations__test_get_ids() {
     let tx = cx.tx().await;
     let michael = Person::find(1, &tx).await.unwrap();
     check_unordered("L898", &michael.related(Person::posts).ids(&tx).await);
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_get_ids_for_has_many_through_with_conditions_should_not_preload() {
-    // `misc_tag_ids` over `has_many :misc_tags, -> { where tags: { name: "Misc" } }`.
-    if gap("preloader-spy") {
-        return;
-    }
 }
 
 #[tokio::test]
@@ -260,30 +212,6 @@ async fn associations__has_many_through_associations__test_find_on_has_many_asso
 }
 
 #[tokio::test]
-async fn associations__has_many_through_associations__test_has_many_through_has_one_reflection() {
-    // `has_many :very_special_comments, through: :posts`: `VerySpecialComment` is STI.
-    if gap("sti") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_has_many_association_through_a_has_many_association_to_self() {
-    // `agents_of_agents` visits `people` three times along one chain.
-    if gap("through-alias") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_associate_existing_with_nonstandard_primary_key_on_belongs_to() {
-    // `belongs_to :named_category, primary_key: :name`.
-    if gap("relation-primary-key") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn associations__has_many_through_associations__test_collection_exists() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
@@ -315,50 +243,6 @@ async fn associations__has_many_through_associations__test_can_update_through_as
     let michael = Person::find(1, &tx).await.unwrap();
     let post = michael.related(Person::posts).first(&tx).await.unwrap().unwrap();
     check("L1108", &post.change().title("Can write").update(&tx).await.is_ok());
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_has_many_through_with_source_scope() {
-    // `source: :lazy_reader` with a scope lambda on the source and `becomes(LazyReader)`.
-    if gap("association-scope-joins") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_has_many_through_with_through_scope_with_includes() {
-    if gap("association-scope-includes") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_has_many_through_with_through_scope_with_joins() {
-    if gap("association-scope-joins") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_duplicated_has_many_through_with_through_scope_with_joins() {
-    if gap("association-scope-joins") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_has_many_through_polymorphic_with_rewhere() {
-    // `has_many :tags, -> { rewhere(..) }, through: :taggings` on an STI `TaggedPost`.
-    if gap("association-scope-joins") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_has_many_through_polymorphic_with_primary_key_option() {
-    if gap("relation-primary-key") {
-        return;
-    }
 }
 
 #[tokio::test]
@@ -662,30 +546,6 @@ async fn associations__has_many_through_associations__test_replace_by_id_order_i
 }
 
 // ---- merge rows (R1, D118) ----------------------------------------------------------------
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_through_association_with_joins() {
-    // `authors(:mary).comments.merge(Post.joins(:comments))`: `comments` is joined twice
-    // (the through relation's own join and the merged one), which Rails aliases.
-    if gap("merge-join-alias") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_through_association_with_left_joins() {
-    if gap("merge-join-alias") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_merge_join_association_with_has_many_through_association_proxy() {
-    // `author.comments.ratings.to_sql`: a relation chained off a through proxy.
-    if gap("merge-through-proxy") {
-        return;
-    }
-}
 
 // ---- unit C2 (D128): collection writes -------------------------------------------------------
 
@@ -1014,13 +874,6 @@ mod sti {
 
     /// `Membership` stores an integer enum in `type` (`SuperMembership`, `CurrentMembership`):
     /// a discriminator is a text `#[db_enum]` (GAPS-PP `sti-integer-discriminator`).
-    #[tokio::test]
-    async fn associations__has_many_through_associations__test_preload_sti_middle_relation() {
-        if gap("sti-integer-discriminator") {
-            return;
-        }
-    }
-
     #[tokio::test]
     async fn associations__has_many_through_associations__test_has_many_through_add_with_sti_middle_relation() {
         if gap("sti-integer-discriminator") {
