@@ -1681,6 +1681,7 @@ query is dropped from the subquery.
   select's clauses, before `ORDER BY` / `LIMIT` / a lock; repeats are dropped, `merge` appends, `/*` and `*/`
   inside a note are spaced apart. A relation `scope = |q| q.annotate(..)` annotates `related` and preloads
   (not joins). `Query::create_many(shapes, db) -> Vec<M>` is one `create` per shape (guide §72).
+- `destroy` on a has_many (D176): `rec.assoc(R).destroy(&child, db)`, `destroy_many(&[..], db)` and `destroy_all(db) -> Vec<Child>` (Rails `collection.destroy`) delete each child through its own `DELETE` and callbacks whatever `dependent` says, in one transaction; `delete` still honours `dependent` (no `dependent` clears the key). A child of another owner is left alone (guide §80).
 
 - `Composed` and `implicit_order` (D162): `impl Composed<M> for Value` (`matches`, `blank`, `compose`) is Rails'
   `composed_of`; `filter(v.matches())`, `filter(V::blank())` and `filter(Cond::any_of(values.iter().map(Composed::matches)))` are

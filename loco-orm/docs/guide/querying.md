@@ -3395,3 +3395,23 @@ let hit = Topic::filter(Topic::approved.eq(false)).find(Id::new(1), &tx).await?;
 ```
 
 An aggregate over an included table is a left join: `Account::query().left_join(Account::firm).filter(Company::name.ne("Summit")).select(max(Account::credit_limit)).one(&tx)` (`includes` + `references`). A key column is not summable (`Id<_>` has no `sum`); declare a numeric column on the model that sums it.
+
+## 80. `destroy` on a has_many collection (H4, D176)
+
+Rails' `firm.clients.destroy(client)`, `.destroy([a, b])` and `.destroy_all` are `destroy`, `destroy_many`
+and `destroy_all` on the has_many accessor. Each child is deleted through its own `DELETE` and its
+callbacks run, whatever the relation's `dependent` says; `delete` keeps following `dependent` (nothing
+set clears the key). A child that is not the owner's is left alone, and `destroy_all` answers the rows
+it destroyed.
+
+```rust,ignore
+let clients = firm.assoc(Firm::clients);
+clients.destroy(&client, &tx).await?;                 // DELETE FROM clients WHERE id = ?
+clients.destroy_many(&[a, b], &tx).await?;            // one transaction, one DELETE per row
+let gone: Vec<Client> = clients.destroy_all(&tx).await?;
+clients.delete(&client, &tx).await?;                  // dependent: clear the key (or delete)
+```
+
+A `before_delete` that returns `Error::aborted` stops the destroy: the call is an `Err`, the row stays.
+`tests/d176_features.rs` runs this page on SQLite and Postgres.
+
