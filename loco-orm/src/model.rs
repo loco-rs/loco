@@ -169,10 +169,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
 
     /// Run the `dependent` options of the relations, before the record's own `DELETE`.
     #[doc(hidden)]
-    fn __dependents<E: Executor>(
-        &self,
-        _db: &E,
-    ) -> impl Future<Output = Result<()>> + Send {
+    fn __dependents<E: Executor>(&self, _db: &E) -> impl Future<Output = Result<()>> + Send {
         async { Ok(()) }
     }
 

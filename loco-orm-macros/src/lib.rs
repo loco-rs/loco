@@ -327,13 +327,19 @@ fn parse_sti(list: &syn::MetaList) -> Result<StiArgs> {
             }
             Meta::NameValue(pair) if pair.path.is_ident("column") => {
                 let Expr::Path(path) = &pair.value else {
-                    return Err(Error::new(pair.value.span(), "`column` names the discriminator field"));
+                    return Err(Error::new(
+                        pair.value.span(),
+                        "`column` names the discriminator field",
+                    ));
                 };
                 column = path.path.get_ident().cloned();
             }
             Meta::NameValue(pair) if pair.path.is_ident("kinds") => {
                 let Expr::Array(array) = &pair.value else {
-                    return Err(Error::new(pair.value.span(), "`kinds = [Kind::A, Kind::B]`"));
+                    return Err(Error::new(
+                        pair.value.span(),
+                        "`kinds = [Kind::A, Kind::B]`",
+                    ));
                 };
                 kinds = array.elems.iter().cloned().collect();
             }
@@ -347,7 +353,11 @@ fn parse_sti(list: &syn::MetaList) -> Result<StiArgs> {
     }
     // No `kinds`: the base model of the hierarchy, whose `becomes_as` clears the column.
     match column {
-        Some(column) => Ok(StiArgs { column, kinds, within }),
+        Some(column) => Ok(StiArgs {
+            column,
+            kinds,
+            within,
+        }),
         None => Err(Error::new(list.span(), "`sti(..)` needs `column = field`")),
     }
 }
@@ -369,7 +379,10 @@ fn dependent_tokens(p: &Tokens, dependent: Option<&Ident>, other: &str) -> Token
 fn crate_path(value: &Expr) -> Result<syn::Path> {
     match value {
         Expr::Path(path) => Ok(path.path.clone()),
-        other => Err(Error::new(other.span(), "`crate` takes a path, for example `crate = loco_rs::orm`")),
+        other => Err(Error::new(
+            other.span(),
+            "`crate` takes a path, for example `crate = loco_rs::orm`",
+        )),
     }
 }
 
@@ -574,9 +587,11 @@ impl Parse for RelationBody {
 
 fn option_ident(key: &Ident, value: Expr) -> Result<Ident> {
     match value {
-        Expr::Path(path) if path.path.get_ident().is_some() => {
-            Ok(path.path.get_ident().cloned().unwrap_or_else(|| key.clone()))
-        }
+        Expr::Path(path) if path.path.get_ident().is_some() => Ok(path
+            .path
+            .get_ident()
+            .cloned()
+            .unwrap_or_else(|| key.clone())),
         other => Err(Error::new(
             other.span(),
             format!("`{key}` takes a name: write `{key} = name`"),
@@ -621,7 +636,9 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
         };
         match name.as_str() {
             "join_table" if kind == RelationKind::Habtm => decl.join_table = Some(literal(&value)?),
-            "foreign_key" if kind == RelationKind::Habtm => decl.habtm_self = Some(literal(&value)?),
+            "foreign_key" if kind == RelationKind::Habtm => {
+                decl.habtm_self = Some(literal(&value)?)
+            }
             "association_foreign_key" if kind == RelationKind::Habtm => {
                 decl.habtm_other = Some(literal(&value)?);
             }
@@ -668,7 +685,9 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
             "as" if has => decl.morph_as = Some(option_ident(&key, value)?),
             "dependent" if has => {
                 let how = option_ident(&key, value)?;
-                if !["delete", "delete_all", "nullify", "restrict"].contains(&how.to_string().as_str()) {
+                if !["delete", "delete_all", "nullify", "restrict"]
+                    .contains(&how.to_string().as_str())
+                {
                     return Err(Error::new(
                         how.span(),
                         "`dependent` is `delete` (each row through its own delete), `delete_all` \
@@ -697,7 +716,8 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                 }
             }
             "nested" if kind != RelationKind::Habtm => {
-                let bare = matches!(&value, Expr::Lit(ExprLit { lit: Lit::Bool(flag), .. }) if flag.value);
+                let bare =
+                    matches!(&value, Expr::Lit(ExprLit { lit: Lit::Bool(flag), .. }) if flag.value);
                 let elems = match &value {
                     Expr::Tuple(args) => args.elems.clone(),
                     _ if bare => Punctuated::new(),
@@ -743,7 +763,10 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                     }
                 }
                 if nested.update_only && decl.kind == RelationKind::HasMany {
-                    return Err(Error::new(key.span(), "`update_only` is for a `has_one` or `belongs_to`"));
+                    return Err(Error::new(
+                        key.span(),
+                        "`update_only` is for a `has_one` or `belongs_to`",
+                    ));
                 }
                 if decl.autosave.is_none() {
                     decl.autosave = Some(true);
@@ -802,9 +825,7 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
             "`as` names the polymorphic field, which fixes both columns; drop `foreign_key`",
         ));
     }
-    if decl.morph_as.is_some()
-        && decl.dependent.as_ref().is_some_and(|d| d == "nullify")
-    {
+    if decl.morph_as.is_some() && decl.dependent.as_ref().is_some_and(|d| d == "nullify") {
         return Err(Error::new(
             decl.name.span(),
             "`dependent = nullify` cannot clear a polymorphic reference (its columns are not nullable)",
@@ -931,7 +952,12 @@ fn is_string(ty: &Type) -> bool {
 /// `#[validate(presence, length(min = 3, max = 20), range(min = 1, max = 5), inclusion = [..],
 /// exclusion = [..], absence, format = predicate, custom = check)]` (SPEC §6.9): each rule
 /// becomes a statement over `__v: Option<&T>` and `__e: &mut ValidationErrors`.
-fn parse_validate(attr: &Attribute, ident: &Ident, krate: &Tokens, text: bool) -> Result<Vec<Rule>> {
+fn parse_validate(
+    attr: &Attribute,
+    ident: &Ident,
+    krate: &Tokens,
+    text: bool,
+) -> Result<Vec<Rule>> {
     let p = krate.clone();
     let col = quote!(Self::#ident);
     let metas = attr.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
@@ -953,7 +979,10 @@ fn parse_validate(attr: &Attribute, ident: &Ident, krate: &Tokens, text: bool) -
                     _ => None,
                 };
                 let Some(id) = id else {
-                    return Err(Error::new(name.span(), "expected a context name such as `create`"));
+                    return Err(Error::new(
+                        name.span(),
+                        "expected a context name such as `create`",
+                    ));
                 };
                 contexts.push(context_variant(id));
             }
@@ -965,7 +994,8 @@ fn parse_validate(attr: &Attribute, ident: &Ident, krate: &Tokens, text: bool) -
             .get_ident()
             .map(std::string::ToString::to_string)
             .unwrap_or_default();
-        let add = quote! { if let ::core::option::Option::Some(__k) = __r { __e.add_kind(#col, __k); } };
+        let add =
+            quote! { if let ::core::option::Option::Some(__k) = __r { __e.add_kind(#col, __k); } };
         let mut query = false;
         let rule = match (name.as_str(), &meta) {
             ("on", Meta::NameValue(_)) => continue,
@@ -994,7 +1024,10 @@ fn parse_validate(attr: &Attribute, ident: &Ident, krate: &Tokens, text: bool) -
                                         _ => None,
                                     };
                                     let Some(id) = id else {
-                                        return Err(Error::new(item.span(), "expected a column name"));
+                                        return Err(Error::new(
+                                            item.span(),
+                                            "expected a column name",
+                                        ));
                                     };
                                     scope.push(id.clone());
                                 }
@@ -1038,7 +1071,9 @@ fn parse_validate(attr: &Attribute, ident: &Ident, krate: &Tokens, text: bool) -
                             Meta::NameValue(pair) if pair.path.is_ident("message") => {
                                 message = Some(string_value(&pair.value)?);
                             }
-                            _ => return Err(Error::new(pair.span(), "expected `message = \"..\"`")),
+                            _ => {
+                                return Err(Error::new(pair.span(), "expected `message = \"..\"`"))
+                            }
                         }
                     }
                 }
@@ -1060,10 +1095,14 @@ fn parse_validate(attr: &Attribute, ident: &Ident, krate: &Tokens, text: bool) -
             ("length", Meta::List(list)) => {
                 let mut bounds = [quote!(None), quote!(None), quote!(None)];
                 let mut message = None;
-                let pairs = list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
+                let pairs =
+                    list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
                 for pair in pairs {
                     let Meta::NameValue(pair) = &pair else {
-                        return Err(Error::new(pair.span(), "expected `min = n`, `max = n`, `is = n` or `message = \"..\"`"));
+                        return Err(Error::new(
+                            pair.span(),
+                            "expected `min = n`, `max = n`, `is = n` or `message = \"..\"`",
+                        ));
                     };
                     let value = &pair.value;
                     let at = if pair.path.is_ident("min") {
@@ -1076,7 +1115,10 @@ fn parse_validate(attr: &Attribute, ident: &Ident, krate: &Tokens, text: bool) -
                         message = Some(string_value(value)?);
                         continue;
                     } else {
-                        return Err(Error::new(pair.span(), "expected `min`, `max`, `is` or `message`"));
+                        return Err(Error::new(
+                            pair.span(),
+                            "expected `min`, `max`, `is` or `message`",
+                        ));
                     };
                     bounds[at] = quote!(::core::option::Option::Some((#value) as usize));
                 }
@@ -1087,10 +1129,14 @@ fn parse_validate(attr: &Attribute, ident: &Ident, krate: &Tokens, text: bool) -
             ("range", Meta::List(list)) => {
                 let mut bounds = [quote!(None), quote!(None)];
                 let mut message = None;
-                let pairs = list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
+                let pairs =
+                    list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
                 for pair in pairs {
                     let Meta::NameValue(pair) = &pair else {
-                        return Err(Error::new(pair.span(), "expected `min = v`, `max = v` or `message = \"..\"`"));
+                        return Err(Error::new(
+                            pair.span(),
+                            "expected `min = v`, `max = v` or `message = \"..\"`",
+                        ));
                     };
                     let value = &pair.value;
                     let at = if pair.path.is_ident("min") {
@@ -1101,7 +1147,10 @@ fn parse_validate(attr: &Attribute, ident: &Ident, krate: &Tokens, text: bool) -
                         message = Some(string_value(value)?);
                         continue;
                     } else {
-                        return Err(Error::new(pair.span(), "expected `min`, `max` or `message`"));
+                        return Err(Error::new(
+                            pair.span(),
+                            "expected `min`, `max` or `message`",
+                        ));
                     };
                     bounds[at] = quote!(::core::option::Option::Some(&(#value)));
                 }
@@ -1115,18 +1164,28 @@ fn parse_validate(attr: &Attribute, ident: &Ident, krate: &Tokens, text: bool) -
                 let func = format_ident!("{}", name);
                 quote! { let __r = #p::validate::#func(__v.map(::std::string::String::as_str)); #add }
             }
-            ("inclusion" | "exclusion" | "format" | "custom", Meta::NameValue(_) | Meta::List(_)) => {
+            (
+                "inclusion" | "exclusion" | "format" | "custom",
+                Meta::NameValue(_) | Meta::List(_),
+            ) => {
                 // `inclusion = [..]`, or `inclusion(list = [..], message = "..")`; `format = f`
                 // or `format(with = f, message = "..")`.
                 let (value, message) = match &meta {
                     Meta::NameValue(pair) => (pair.value.clone(), None),
                     Meta::List(list) => {
-                        let key = if matches!(name.as_str(), "inclusion" | "exclusion") { "list" } else { "with" };
+                        let key = if matches!(name.as_str(), "inclusion" | "exclusion") {
+                            "list"
+                        } else {
+                            "with"
+                        };
                         let (mut value, mut message) = (None, None);
-                        let pairs = list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
+                        let pairs =
+                            list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
                         for pair in pairs {
                             match &pair {
-                                Meta::NameValue(pair) if pair.path.is_ident(key) => value = Some(pair.value.clone()),
+                                Meta::NameValue(pair) if pair.path.is_ident(key) => {
+                                    value = Some(pair.value.clone())
+                                }
                                 Meta::NameValue(pair) if pair.path.is_ident("message") => {
                                     message = Some(string_value(&pair.value)?);
                                 }
@@ -1147,8 +1206,12 @@ fn parse_validate(attr: &Attribute, ident: &Ident, krate: &Tokens, text: bool) -
                 };
                 let add = add_with(&col, &add, message.clone());
                 match name.as_str() {
-                    "inclusion" => quote! { let __r = #p::validate::inclusion(__v, &(#value)); #add },
-                    "exclusion" => quote! { let __r = #p::validate::exclusion(__v, &(#value)); #add },
+                    "inclusion" => {
+                        quote! { let __r = #p::validate::inclusion(__v, &(#value)); #add }
+                    }
+                    "exclusion" => {
+                        quote! { let __r = #p::validate::exclusion(__v, &(#value)); #add }
+                    }
                     "format" if text => quote! {
                         let __r = #p::validate::format_str(__v.map(::std::string::String::as_str), #value);
                         #add
@@ -1156,7 +1219,9 @@ fn parse_validate(attr: &Attribute, ident: &Ident, krate: &Tokens, text: bool) -
                     "format" => quote! { let __r = #p::validate::format(__v, #value); #add },
                     _ => {
                         let report = match message {
-                            Some(message) => quote! { __e.add_kind_with(#col, #p::error::ErrorKind::Invalid, #message); },
+                            Some(message) => {
+                                quote! { __e.add_kind_with(#col, #p::error::ErrorKind::Invalid, #message); }
+                            }
                             None => quote! { __e.add(#col, __m); },
                         };
                         quote! {
@@ -1392,7 +1457,9 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
             ),
         ));
     }
-    if generate.is_some() && (managed || key_attr || name == "id" || lock_version || morph_attr.is_some()) {
+    if generate.is_some()
+        && (managed || key_attr || name == "id" || lock_version || morph_attr.is_some())
+    {
         return Err(Error::new(
             field.span(),
             "`#[column(generate)]` is for a plain column: not the key, a managed timestamp, a lock version or a `#[morph_to]`",
@@ -1635,7 +1702,11 @@ impl<'a> Generator<'a> {
             scopes: args.scopes.clone(),
             params: args.params,
             sti,
-            sti_within: args.sti.as_ref().map(|s| s.within.clone()).unwrap_or_default(),
+            sti_within: args
+                .sti
+                .as_ref()
+                .map(|s| s.within.clone())
+                .unwrap_or_default(),
         }
     }
 
@@ -1648,7 +1719,8 @@ impl<'a> Generator<'a> {
         let loaded = self.loaded();
         let morphs = self.morph_enums();
         let context_enum = self.context_enum();
-        let params = (self.params && self.writable && self.key.is_some()).then(|| self.params_struct());
+        let params =
+            (self.params && self.writable && self.key.is_some()).then(|| self.params_struct());
         let scope_key = self.scope_key();
         Ok(quote! {
             #model_impl
@@ -2081,15 +2153,13 @@ impl<'a> Generator<'a> {
                 }
             }
         });
-        let write_kind = if self.hooks
-            || !touching.is_empty()
-            || !counting.is_empty()
-            || !dependents.is_empty()
-        {
-            quote!(#p::MultiStatement)
-        } else {
-            quote!(#p::SingleStatement)
-        };
+        let write_kind =
+            if self.hooks || !touching.is_empty() || !counting.is_empty() || !dependents.is_empty()
+            {
+                quote!(#p::MultiStatement)
+            } else {
+                quote!(#p::SingleStatement)
+            };
         let touches = (!touching.is_empty()).then(|| {
             quote! {
                 const TOUCHES: bool = true;
@@ -2118,9 +2188,10 @@ impl<'a> Generator<'a> {
                             if r.contexts.is_empty() {
                                 stmt.clone()
                             } else {
-                                let masks = r.contexts.iter().map(|c| {
-                                    quote!(| #p::ValidationContext::mask(#ctx_enum::#c))
-                                });
+                                let masks = r
+                                    .contexts
+                                    .iter()
+                                    .map(|c| quote!(| #p::ValidationContext::mask(#ctx_enum::#c)));
                                 quote! {
                                     if __d.__in_context(0u64 #(#masks)*) { #stmt }
                                 }
@@ -2229,7 +2300,10 @@ impl<'a> Generator<'a> {
             }
         });
         let scoped = (!self.scopes.is_empty()).then(|| {
-            let all = self.scopes.iter().map(|(path, _)| quote!(let __q = #path(__q);));
+            let all = self
+                .scopes
+                .iter()
+                .map(|(path, _)| quote!(let __q = #path(__q);));
             let some = self
                 .scopes
                 .iter()
@@ -2585,7 +2659,9 @@ impl<'a> Generator<'a> {
                     .source
                     .clone()
                     .unwrap_or_else(|| match relation.kind {
-                        RelationKind::HasMany => format_ident!("{}", singular(&name.unraw().to_string())),
+                        RelationKind::HasMany => {
+                            format_ident!("{}", singular(&name.unraw().to_string()))
+                        }
                         _ => name.clone(),
                     });
                 let through_ty = quote!(<#through as #p::Relation>);
@@ -2690,14 +2766,16 @@ impl<'a> Generator<'a> {
                         let Some(join) = &relation.join_table else {
                             return Err(Error::new(name.span(), "habtm needs `join_table`"));
                         };
-                        let self_col = relation
-                            .habtm_self
-                            .as_ref()
-                            .map_or_else(|| format!("{}_id", self.module.unraw()), syn::LitStr::value);
+                        let self_col = relation.habtm_self.as_ref().map_or_else(
+                            || format!("{}_id", self.module.unraw()),
+                            syn::LitStr::value,
+                        );
                         let other_col = relation.habtm_other.as_ref().map_or_else(
                             || {
                                 let last = match target {
-                                    Type::Path(path) => path.path.segments.last().map(|s| s.ident.to_string()),
+                                    Type::Path(path) => {
+                                        path.path.segments.last().map(|s| s.ident.to_string())
+                                    }
                                     _ => None,
                                 };
                                 format!("{}_id", snake_case(&last.unwrap_or_default()))
@@ -2877,7 +2955,9 @@ impl<'a> Generator<'a> {
                     Some(NestedReject::Empty) => {
                         quote!(::core::option::Option::Some(<#params as #p::NestedParams>::__empty as fn(&#params) -> bool))
                     }
-                    Some(NestedReject::With(f)) => quote!(::core::option::Option::Some(#f as fn(&#params) -> bool)),
+                    Some(NestedReject::With(f)) => {
+                        quote!(::core::option::Option::Some(#f as fn(&#params) -> bool))
+                    }
                 };
                 // A new `has_one` replaces the old: `restrict` cannot apply, the old one is set free.
                 let replace = dependent_tokens(&p, relation.dependent.as_ref(), "Nullify");
@@ -2947,8 +3027,10 @@ impl<'a> Generator<'a> {
                 card.clone(),
                 quote!(#p::Reached<#name, N>),
             ));
-            if matches!(relation.kind, RelationKind::BelongsTo | RelationKind::HasOne)
-                && relation.through.is_none()
+            if matches!(
+                relation.kind,
+                RelationKind::BelongsTo | RelationKind::HasOne
+            ) && relation.through.is_none()
             {
                 // The slot an `inverse_of` on the other side fills.
                 items.push(self.seeded_trait(name, target, &card));
@@ -4414,10 +4496,16 @@ fn sti_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     let mut base_arm = None;
     for variant in &mut item.variants {
         let Fields::Unnamed(fields) = &variant.fields else {
-            return Err(Error::new(variant.span(), "each variant holds one model: `Firm(Firm)`"));
+            return Err(Error::new(
+                variant.span(),
+                "each variant holds one model: `Firm(Firm)`",
+            ));
         };
         if fields.unnamed.len() != 1 {
-            return Err(Error::new(variant.span(), "each variant holds one model: `Firm(Firm)`"));
+            return Err(Error::new(
+                variant.span(),
+                "each variant holds one model: `Firm(Firm)`",
+            ));
         }
         let model = fields.unnamed[0].ty.clone();
         let v = variant.ident.clone();
@@ -4537,7 +4625,9 @@ mod tests {
     #[test]
     fn migrations_takes_a_crate_path() {
         let out = migration_list::expand(
-            "crate = my_reexport::orm; m20240101_000001_create_posts".parse().unwrap(),
+            "crate = my_reexport::orm; m20240101_000001_create_posts"
+                .parse()
+                .unwrap(),
         )
         .unwrap()
         .to_string();
@@ -4548,9 +4638,12 @@ mod tests {
     #[test]
     fn db_enum_takes_a_crate_path() {
         let enum_item = "pub enum Status { Open, Closed }";
-        let out = db_enum_impl("crate = my_reexport::orm".parse().unwrap(), enum_item.parse().unwrap())
-            .unwrap()
-            .to_string();
+        let out = db_enum_impl(
+            "crate = my_reexport::orm".parse().unwrap(),
+            enum_item.parse().unwrap(),
+        )
+        .unwrap()
+        .to_string();
         assert!(!out.contains("loco_orm"), "{out}");
     }
 }

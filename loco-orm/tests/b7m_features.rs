@@ -234,7 +234,10 @@ async fn guide_patch(db: &Db, profile: Profile, patch: ProfilePatch) -> Result<(
         .set_some(Profile::age, patch.age)
         .update(db)
         .await?;
-    assert_eq!((profile.name.as_str(), profile.bio.as_deref(), profile.age), ("P", Some("bio"), 40));
+    assert_eq!(
+        (profile.name.as_str(), profile.bio.as_deref(), profile.age),
+        ("P", Some("bio"), 40)
+    );
     Ok(())
 }
 
@@ -247,10 +250,24 @@ async fn guide_generated_columns(db: &Db) -> Result<()> {
 
 /// basics.md "Built-in formats and rule messages".
 fn guide_rule_messages() {
-    let errors = Ticket::new().contact("x").title("ab").code("x").validate().unwrap_err();
-    assert_eq!(errors.on(Ticket::contact).collect::<Vec<_>>(), ["needs to be a real address"]);
-    assert_eq!(errors.on(Ticket::title).collect::<Vec<_>>(), ["is too short to be a title"]);
-    assert_eq!(errors.on(Ticket::code).collect::<Vec<_>>(), ["starts with c-"]);
+    let errors = Ticket::new()
+        .contact("x")
+        .title("ab")
+        .code("x")
+        .validate()
+        .unwrap_err();
+    assert_eq!(
+        errors.on(Ticket::contact).collect::<Vec<_>>(),
+        ["needs to be a real address"]
+    );
+    assert_eq!(
+        errors.on(Ticket::title).collect::<Vec<_>>(),
+        ["is too short to be a title"]
+    );
+    assert_eq!(
+        errors.on(Ticket::code).collect::<Vec<_>>(),
+        ["starts with c-"]
+    );
     assert_eq!(
         errors.kinds_on(Ticket::title).cloned().collect::<Vec<_>>(),
         [ErrorKind::TooShort { count: 3 }]
@@ -269,9 +286,12 @@ async fn generate_path_fills_unset_column(db: &Db) -> Result<()> {
     assert_eq!(Doc::find(kept.id, db).await?.pid, given);
     let many = db
         .transaction(async |tx| {
-            Doc::insert_many([Doc::new().title("d"), Doc::new().title("e").pid(Uuid::from_u128(8))])
-                .returning(tx)
-                .await
+            Doc::insert_many([
+                Doc::new().title("d"),
+                Doc::new().title("e").pid(Uuid::from_u128(8)),
+            ])
+            .returning(tx)
+            .await
         })
         .await?;
     assert_ne!(many[0].pid, Uuid::nil());
@@ -284,7 +304,11 @@ async fn generate_path_fills_unset_column(db: &Db) -> Result<()> {
 async fn generate_without_path_needs_a_callback(db: &Db) -> Result<()> {
     let filled = Slugged::new().title("Hello World").create(db).await?;
     assert_eq!(filled.slug, "hello-world");
-    let given = Slugged::new().title("Other").slug("mine").create(db).await?;
+    let given = Slugged::new()
+        .title("Other")
+        .slug("mine")
+        .create(db)
+        .await?;
     assert_eq!(given.slug, "mine");
 
     let (outcome, seen) = statements(db, || async {
@@ -315,7 +339,10 @@ async fn set_some_none_is_untouched(db: &Db, snapshot: &str) -> Result<()> {
     assert_eq!(updated.name, "Anna");
     assert_eq!(updated.age, 30);
     assert_eq!(updated.bio, None);
-    let update = seen.iter().find(|s| s.starts_with("UPDATE")).expect("an UPDATE");
+    let update = seen
+        .iter()
+        .find(|s| s.starts_with("UPDATE"))
+        .expect("an UPDATE");
     assert_eq!(update, snapshot, "{update}");
     // Every column `Some`.
     let all = Profile::find(profile.id, db)
@@ -326,7 +353,10 @@ async fn set_some_none_is_untouched(db: &Db, snapshot: &str) -> Result<()> {
         .set_some(Profile::age, Some(31))
         .update(db)
         .await?;
-    assert_eq!((all.name.as_str(), all.bio.as_deref(), all.age), ("Z", Some("b"), 31));
+    assert_eq!(
+        (all.name.as_str(), all.bio.as_deref(), all.age),
+        ("Z", Some("b"), 31)
+    );
     // Nothing `Some`: nothing to write.
     let same = Profile::find(profile.id, db)
         .await?
@@ -373,16 +403,35 @@ async fn validate_email_url_uuid(db: &Db) -> Result<()> {
         .await?;
     assert_eq!(no_site.site, None);
 
-    for bad in ["", "ann", "ann@", "@example.com", "ann@example", "a b@example.com", "a@@b.c", "ann@exa mple.com"] {
+    for bad in [
+        "",
+        "ann",
+        "ann@",
+        "@example.com",
+        "ann@example",
+        "a b@example.com",
+        "a@@b.c",
+        "ann@exa mple.com",
+    ] {
         let error = Contact::new()
             .email(bad)
             .ref_id("67e55044-10b1-426f-9247-bb680e5fe0c8")
             .create(db)
             .await
             .unwrap_err();
-        assert_eq!(kinds(&error, Contact::email), vec![ErrorKind::Invalid], "{bad:?}");
+        assert_eq!(
+            kinds(&error, Contact::email),
+            vec![ErrorKind::Invalid],
+            "{bad:?}"
+        );
     }
-    for bad in ["example.com", "ftp://example.com", "http://", "https:///path", "http://a b.com"] {
+    for bad in [
+        "example.com",
+        "ftp://example.com",
+        "http://",
+        "https:///path",
+        "http://a b.com",
+    ] {
         let error = Contact::new()
             .email("a@b.co")
             .site(bad)
@@ -390,16 +439,29 @@ async fn validate_email_url_uuid(db: &Db) -> Result<()> {
             .create(db)
             .await
             .unwrap_err();
-        assert_eq!(kinds(&error, Contact::site), vec![ErrorKind::Invalid], "{bad:?}");
+        assert_eq!(
+            kinds(&error, Contact::site),
+            vec![ErrorKind::Invalid],
+            "{bad:?}"
+        );
     }
-    for bad in ["", "not-a-uuid", "67e5504410b1426f9247bb680e5fe0c8", "67e55044-10b1-426f-9247-bb680e5fe0cz"] {
+    for bad in [
+        "",
+        "not-a-uuid",
+        "67e5504410b1426f9247bb680e5fe0c8",
+        "67e55044-10b1-426f-9247-bb680e5fe0cz",
+    ] {
         let error = Contact::new()
             .email("a@b.co")
             .ref_id(bad)
             .create(db)
             .await
             .unwrap_err();
-        assert_eq!(kinds(&error, Contact::ref_id), vec![ErrorKind::Invalid], "{bad:?}");
+        assert_eq!(
+            kinds(&error, Contact::ref_id),
+            vec![ErrorKind::Invalid],
+            "{bad:?}"
+        );
     }
     Ok(())
 }
@@ -415,7 +477,10 @@ async fn message_on_length_and_format(db: &Db) -> Result<()> {
         .create(db)
         .await
         .unwrap_err();
-    assert_eq!(kinds(&error, Rules::title), vec![ErrorKind::TooShort { count: 3 }]);
+    assert_eq!(
+        kinds(&error, Rules::title),
+        vec![ErrorKind::TooShort { count: 3 }]
+    );
     assert_eq!(messages(&error, Rules::title), ["way too short"]);
     assert_eq!(kinds(&error, Rules::code), vec![ErrorKind::Invalid]);
     assert_eq!(messages(&error, Rules::code), ["is invalid"]);
@@ -443,8 +508,16 @@ async fn message_on_length_and_format(db: &Db) -> Result<()> {
 /// The loaded wrapper serializes as the model's fields, then each relation by name.
 async fn loaded_wrapper_serializes(db: &Db) -> Result<()> {
     let ann = Author::new().name("Ann").create(db).await?;
-    Article::new().author_id(ann.id).title("One").create(db).await?;
-    Article::new().author_id(ann.id).title("Two").create(db).await?;
+    Article::new()
+        .author_id(ann.id)
+        .title("One")
+        .create(db)
+        .await?;
+    Article::new()
+        .author_id(ann.id)
+        .title("Two")
+        .create(db)
+        .await?;
     let loaded = Author::query().with(Author::articles).one(db).await?;
     let json = serde_json::to_value(&loaded).unwrap();
     let expected = serde_json::json!({
@@ -462,7 +535,11 @@ async fn loaded_wrapper_serializes(db: &Db) -> Result<()> {
     assert_eq!(json["articles"][1]["title"], "Two");
     assert_eq!(json["id"], expected["id"]);
     assert_eq!(json.as_object().unwrap().len(), 3);
-    let article = Article::query().with(Article::author).first(db).await?.unwrap();
+    let article = Article::query()
+        .with(Article::author)
+        .first(db)
+        .await?
+        .unwrap();
     let json = serde_json::to_value(&article).unwrap();
     assert_eq!(json["title"], "One");
     assert_eq!(json["author"]["name"], "Ann");
@@ -484,7 +561,11 @@ async fn every_check(db: &Db, ddl: &[&str], update_snapshot: &str) -> Result<()>
     guide_patch(
         db,
         patched,
-        ProfilePatch { name: Some("P".into()), bio: Some("bio".into()), age: Some(40) },
+        ProfilePatch {
+            name: Some("P".into()),
+            bio: Some("bio".into()),
+            age: Some(40),
+        },
     )
     .await?;
     validate_email_url_uuid(db).await?;
@@ -503,9 +584,15 @@ fn validators_by_themselves() {
     assert_eq!(url(Some("mailto:a@b.co")), Some(ErrorKind::Invalid));
     assert_eq!(uuid(None), None);
     assert_eq!(uuid(Some("67e55044-10b1-426f-9247-bb680e5fe0c8")), None);
-    assert_eq!(uuid(Some("{67e55044-10b1-426f-9247-bb680e5fe0c8}")), Some(ErrorKind::Invalid));
+    assert_eq!(
+        uuid(Some("{67e55044-10b1-426f-9247-bb680e5fe0c8}")),
+        Some(ErrorKind::Invalid)
+    );
     assert_eq!(format_str(Some("c-1"), looks_like_code), None);
-    assert_eq!(format_str(Some("x"), looks_like_code), Some(ErrorKind::Invalid));
+    assert_eq!(
+        format_str(Some("x"), looks_like_code),
+        Some(ErrorKind::Invalid)
+    );
     assert_eq!(format_str(None, looks_like_code), None);
 }
 

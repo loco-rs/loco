@@ -51,7 +51,9 @@ impl<T> Measure for Vec<T> {
 /// `presence`: not NULL, not blank.
 #[must_use]
 pub fn presence<T: Blank>(value: Option<&T>) -> Option<ErrorKind> {
-    value.is_none_or(Blank::is_blank).then_some(ErrorKind::Blank)
+    value
+        .is_none_or(Blank::is_blank)
+        .then_some(ErrorKind::Blank)
 }
 
 /// `absence`: NULL or blank.
@@ -94,9 +96,10 @@ pub fn range<T: PartialOrd + ToString>(
             count: bound.to_string(),
         });
     }
-    max.filter(|b| v > *b).map(|bound| ErrorKind::LessThanOrEqualTo {
-        count: bound.to_string(),
-    })
+    max.filter(|b| v > *b)
+        .map(|bound| ErrorKind::LessThanOrEqualTo {
+            count: bound.to_string(),
+        })
 }
 
 /// `inclusion(list)`; a NULL value passes.
