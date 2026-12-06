@@ -47,6 +47,8 @@ You are the coordinator of the Loco ORM build. Run `/orm-resume` and follow this
 - [ ] Perf unit P2 (batch 7, driver owner): bench KPI 17 merged (loco-orm-bench, D136). SQLite: loco-orm ~90us find-by-key vs Diesel 1.6us (sqlx's worker-thread hop) and sqlx 60us. Hot spots: per-row Arc<RowInner> (driver/sqlite.rs:87), SQL re-rendered per call (add rendered-SQL cache), no `synchronous`/pragma config (sqlite.rs:20). Re-run the bench on an idle cloud machine first and set targets.
 - [x] (D139) Fix Rails recorder: reset integer-id sequences before each test, re-record Postgres, drop pg-recorded-serial known_gaps.
 
+Lesson (6 Dec): cloud units often finish without messaging back, and the coordinator only acts on notifications, so the pipeline sat idle overnight. Keep a send_later check-in armed every 30 min that lists sessions, merges finished units and launches the next ones; never end a turn with no unit and no architect running.
+
 ## The loop
 1. **Pick** a deferred bucket (`python3 scripts/orm/manifest.py` / `kpi.py` show counts). Write `coord/unit-<x>.md` (scope, Rails test files, manifest rows, API sketch, decision number to claim). Concatenate with `batch-common.md` + `unit-common.md`.
 2. **Launch** 2–4 units in parallel: Agent `general-purpose`, `model: sonnet`, `isolation: worktree`, background. Each claims distinct D-numbers and guide-section numbers.
