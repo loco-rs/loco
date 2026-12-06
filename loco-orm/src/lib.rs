@@ -1,6 +1,6 @@
 //! loco-orm: typed models, queries and relations over SQLite and PostgreSQL.
 //!
-//! Layering (SPEC §1.3): `render` is the only module that names `sea_query`, `driver`
+//! Layering (SPEC §1.3): `render` is the only module that writes SQL text, `driver`
 //! the only one that names `sqlx`. Everything else speaks Loco's own `ast`.
 
 #![forbid(unsafe_code)]

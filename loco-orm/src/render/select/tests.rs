@@ -772,7 +772,9 @@ fn seeded_selects_snapshot() {
     snap.finish(DIGEST_SELECT);
 }
 
-// Transcript digests (`snap.rs`), pinned after the writer matched sea-query on these seeds.
+// Transcript digests (`snap.rs`), pinned from the writer at S7. The plain-select lines matched
+// sea-query in the strict verify; nested annotation notes were compared with legacy only after
+// stripping them (D166.x), so those notes are pinned to the writer's own (Rails) output.
 const DIGEST_SELECT: u64 = 0xf212_9494_06d2_45bc;
 const DIGEST_INSERT_SELECT: u64 = 0x1e38_96cc_5b46_e321;
 

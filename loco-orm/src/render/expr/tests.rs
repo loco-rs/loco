@@ -638,7 +638,7 @@ fn prec_table_matches_written_parenthesisation() {
 }
 
 #[test]
-fn needs_parens_pins_sea_querys_rules() {
+fn needs_parens_pins_the_written_rules() {
     use Prec::*;
     // Atoms never; Custom and Unary always.
     assert!(!needs_parens(Atom, Op::Add, Side::Left));
