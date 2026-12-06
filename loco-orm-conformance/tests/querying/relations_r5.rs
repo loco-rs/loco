@@ -1,7 +1,7 @@
 //! `relations_test.rb`: the remainder of the relation rows (unit R5, D181).
 
 use loco_orm_conformance::ar::Minivan;
-use loco_orm_conformance::models::{Bird, Topic};
+use loco_orm_conformance::models::{Author, Bird, Post, Topic};
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :authors, ... :cars, :minivans, :cpk_orders` (`relations_test.rb:36`).
@@ -151,4 +151,202 @@ async fn relations__test_order_with_hash_and_symbol_generates_the_same_sql() {
         Sql::of(&Topic::query().order_by(Topic::id.desc()), d)
     };
     check_relation_sql("L391", &both);
+}
+
+/// What an `assert_queries_count(n) { .. }` block records: the statements it sent, or an
+/// impossible count when a value asserted inside it does not hold (the oracle records no
+/// per-line value for the block's inner assertions).
+fn counted(holds: bool, sql: &Sql) -> usize {
+    if holds {
+        sql.statements.len()
+    } else {
+        usize::MAX
+    }
+}
+
+#[tokio::test]
+async fn relations__test_find_all_using_where_twice_should_or_the_relation() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `authors(:david)` then the three conditions, which are ANDed (the test's name is stale).
+    let (rows, sql) = capture(async {
+        let david = Author::query().find(1, &tx).await.unwrap();
+        Author::query()
+            .filter(Author::name.eq(david.name.as_str()))
+            .filter(Author::name.eq("Santiago"))
+            .filter(Author::id.eq(david.id))
+            .all(&tx)
+            .await
+    })
+    .await;
+    check("L891", &rows.unwrap());
+    check_sql("L891", &sql);
+}
+
+#[tokio::test]
+async fn relations__test_multi_where_ands_queries() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = Author::query().find(1, &tx).await.unwrap();
+    let query = Author::query()
+        .filter(Author::name.eq(david.name.as_str()))
+        .filter(Author::name.eq("Santiago"));
+    check_relation_sql("L898", &Sql::of(&query, cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn relations__test_find_all_with_multiple_should_use_and() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (rows, sql) = capture(async {
+        let david = Author::query().find(1, &tx).await.unwrap();
+        Author::query()
+            .filter(Author::name.eq(david.name.as_str()))
+            .filter(Author::name.eq("Santiago"))
+            .filter(Author::name.eq("tenderlove"))
+            .all(&tx)
+            .await
+    })
+    .await;
+    check("L910", &rows.unwrap());
+    check_sql("L910", &sql);
+}
+
+#[tokio::test]
+async fn relations__test_last() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (last, sql) = capture(async {
+        Author::query().find(3, &tx).await.unwrap();
+        Author::query().order_by(Author::id.asc()).last(&tx).await
+    })
+    .await;
+    check("L1012", &last.unwrap());
+    check_sql("L1012", &sql);
+}
+
+#[tokio::test]
+async fn relations__test_find_with_list_of_ar() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let author = Author::query()
+        .order_by(Author::id.asc())
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    // Rails sends `= ?` for a one-element list, `find_many` an `IN (?)`: the value is the check.
+    let found = Author::query().find_many([author.id], &tx).await.unwrap();
+    check("L876", &found.first());
+}
+
+/// The statements of a fixture lookup followed by those of the block that asserts a count.
+fn joined(before: &Sql, block: &Sql) -> Sql {
+    Sql {
+        statements: [before.statements.clone(), block.statements.clone()].concat(),
+        binds: [before.binds.clone(), block.binds.clone()].concat(),
+    }
+}
+
+#[tokio::test]
+async fn relations__test_find_all_using_where_with_relation() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (david, before) = capture(Author::query().find(1, &tx)).await;
+    let david = david.unwrap();
+    let (rows, block) = capture(
+        Author::filter(Author::id.in_query(
+            Author::filter(Author::id.eq(david.id)).select(Author::id),
+        ))
+        .all(&tx),
+    )
+    .await;
+    check("L922", &counted(rows.unwrap().iter().map(|a| a.id).eq([david.id]), &block));
+    check_sql("L922", &joined(&before, &block));
+    // `where("id in (?)", relation.select(:id))` and the named-bind form: the same subquery,
+    // spelled the typed way (Rails inlines the id in its text; here it is a bind).
+    for key in ["L927", "L932"] {
+        let (rows, sql) = capture(
+            Author::filter(Author::id.in_query(
+                Author::filter(Author::id.eq(david.id)).select(Author::id),
+            ))
+            .all(&tx),
+        )
+        .await;
+        check(key, &counted(rows.unwrap().iter().map(|a| a.id).eq([david.id]), &sql));
+    }
+}
+
+#[tokio::test]
+async fn relations__test_find_all_using_where_with_relation_with_bound_values() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (david, lookup) = capture(Author::query().find(1, &tx)).await;
+    let david = david.unwrap();
+    let (posts, own) = capture(
+        Post::filter(Post::author_id.eq(*david.id.get()))
+            .order_by(Post::id.asc())
+            .all(&tx),
+    )
+    .await;
+    let posts = posts.unwrap();
+    let before = joined(&lookup, &own);
+    let (found, block) = capture(
+        Post::filter(Post::id.in_query(
+            Post::filter(Post::author_id.eq(*david.id.get())).select(Post::id),
+        ))
+        .order_by(Post::id.asc())
+        .all(&tx),
+    )
+    .await;
+    let same = found.unwrap().iter().map(|p| p.id).eq(posts.iter().map(|p| p.id));
+    check("L942", &counted(same, &block));
+    check_sql("L942", &joined(&before, &block));
+    for key in ["L947", "L952"] {
+        let (found, sql) = capture(
+            Post::filter(Post::id.in_query(
+                Post::filter(Post::author_id.eq(*david.id.get())).select(Post::id),
+            ))
+            .order_by(Post::id.asc())
+            .all(&tx),
+        )
+        .await;
+        check(key, &counted(found.unwrap().iter().map(|p| p.id).eq(posts.iter().map(|p| p.id)), &sql));
+    }
+}
+
+#[tokio::test]
+async fn relations__test_find_all_using_where_with_relation_and_alternate_primary_key() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (cool_first, before) = capture(Minivan::query().find("m1", &tx)).await;
+    let cool_first = cool_first.unwrap();
+    let (rows, block) = capture(
+        Minivan::filter(Minivan::minivan_id.in_query(
+            Minivan::filter(Minivan::name.eq(cool_first.name.as_deref().unwrap()))
+                .select(Minivan::minivan_id),
+        ))
+        .all(&tx),
+    )
+    .await;
+    let same = rows.unwrap().iter().map(|m| m.minivan_id.clone()).eq([cool_first.minivan_id.clone()]);
+    check("L960", &counted(same, &block));
+    check_sql("L960", &joined(&before, &block));
+}
+
+#[tokio::test]
+async fn relations__test_find_all_using_where_with_relation_does_not_alter_select_values() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (david, before) = capture(Author::query().find(1, &tx)).await;
+    let david = david.unwrap();
+    // `subquery` stays a plain relation: `select(..)` builds a new query, it does not change
+    // `subquery` (`subquery.select_values.size`, L991, has no typed counterpart).
+    let subquery = Author::filter(Author::id.eq(david.id));
+    let (rows, block) = capture(
+        Author::filter(Author::id.in_query(subquery.clone().select(Author::id))).all(&tx),
+    )
+    .await;
+    check("L986", &counted(rows.unwrap().iter().map(|a| a.id).eq([david.id]), &block));
+    check_sql("L986", &joined(&before, &block));
 }
