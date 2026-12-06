@@ -8,7 +8,7 @@ use loco_orm::prelude::*;
 #[model(table = "posts")]
 #[has_many(comments: PComment, foreign_key = post_id)]
 #[has_many(category_posts: CategoryPost, foreign_key = post_id)]
-#[has_many(hmt_special_categories: SpecialCategory, through = category_posts, source = category)]
+#[has_many(hmt_special_categories: SpecialCategory, through = category_posts, source = category, scope = |q| q.filter(SpecialCategory::type_.eq("SpecialCategory")).filter(SpecialCategory::name.is_not_null()))]
 pub struct PPost {
     pub id: Id<PPost>,
     pub author_id: Option<i64>,
@@ -100,7 +100,7 @@ pub struct FirstPost {
 crate::ser_model!(FirstPost);
 
 #[model(table = "authors")]
-#[has_many(first_posts: FirstPost, foreign_key = author_id)]
+#[has_many(first_posts: FirstPost, foreign_key = author_id, scope = |q| q.filter(FirstPost::id.eq(Id::new(1))))]
 pub struct FirstAuthor {
     pub id: Id<FirstAuthor>,
     pub name: String,

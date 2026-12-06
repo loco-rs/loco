@@ -177,25 +177,17 @@ async fn associations__test_preload_does_not_concatenate_duplicate_records() {
     let cx = Cx::new(PRELOAD_FIXTURES).await;
     let tx = cx.tx().await;
     let post = PPost::find(1, &tx).await.unwrap();
-    post.related(PPost::comments)
-        .create(PComment::new().body("A new comment"), &tx)
-        .await
-        .unwrap();
+    post.related(PPost::comments).create(PComment::new().body("A new comment"), &tx).await.unwrap();
+    // The same post twice in the rows (`post.reload` and `post` are one record in Rails): each
+    // copy gets the comments once, not twice.
     let loaded = PPost::query()
         .with(PPost::comments.order_by(PComment::id.asc()))
-        .preload(vec![post.clone()], &tx)
+        .preload(vec![post.clone(), post.clone()], &tx)
         .await
         .unwrap();
-    check("L868", &(loaded[0].comments().len() as i64));
-    let comments: loco_orm::Result<Vec<PComment>> = Ok(loaded[0].comments().to_vec());
+    check("L868", &(loaded[1].comments().len() as i64));
+    let comments: loco_orm::Result<Vec<PComment>> = Ok(loaded[1].comments().to_vec());
     check("L869", &relation("Comment", &comments));
-}
-
-/// `has_many :first_posts, -> { where(id: 1) }` of an author (`author.rb`).
-fn first_posts(david: &FirstAuthor) -> Query<FirstPost> {
-    david
-        .related(FirstAuthor::first_posts)
-        .filter(FirstPost::id.eq(Id::new(1)))
 }
 
 #[tokio::test]
@@ -203,7 +195,7 @@ async fn associations__test_first_works_on_loaded_associations() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let david = FirstAuthor::find(1, &tx).await.unwrap();
-    let first = first_posts(&david)
+    let first = david.related(FirstAuthor::first_posts)
         .order_by(FirstPost::id.asc())
         .first(&tx)
         .await
@@ -218,7 +210,7 @@ async fn associations__test_pluck_uses_loaded_target() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let david = FirstAuthor::find(1, &tx).await.unwrap();
-    let titles = first_posts(&david)
+    let titles = david.related(FirstAuthor::first_posts)
         .select(FirstPost::title)
         .all(&tx)
         .await
@@ -232,7 +224,7 @@ async fn associations__test_pick_uses_loaded_target() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let david = FirstAuthor::find(1, &tx).await.unwrap();
-    let title = first_posts(&david)
+    let title = david.related(FirstAuthor::first_posts)
         .select(FirstPost::title)
         .first(&tx)
         .await
@@ -350,8 +342,6 @@ async fn associations__test_preload_for_hmt_with_conditions() {
         .create(&tx)
         .await
         .unwrap();
-    // `has_many :hmt_special_categories, -> { where.not(name: nil) }, class_name: "SpecialCategory"`;
-    // the STI class reads `type = 'SpecialCategory'`.
     let loaded = PPost::query()
         .with(
             PPost::hmt_special_categories

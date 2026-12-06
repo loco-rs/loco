@@ -656,23 +656,7 @@ async fn associations__test_nullify_composite_has_many_through_association() {
 
 #[tokio::test]
 async fn associations__test_save_on_parent_saves_children() {
-    if gap("autosave") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__test_habtm_association_redefinition_callbacks_should_differ_and_not_inherited(
-) {
-    if gap("habtm") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__test_habtm_association_redefinition_reflections_should_differ_and_not_inherited(
-) {
-    if gap("habtm") {
+    if gap("callback-built-children") {
         return;
     }
 }
