@@ -1588,7 +1588,7 @@ in `DO UPDATE`. `.no_touch()` on a changeset (`update`, `update_all`) leaves eve
 `updated` column and every `belongs_to(.., touch)` parent alone (Rails `save(touch:
 false)`); there is no `no_touching` block (ambient state). `insert_many(..).returning_keys(tx)`
 
-**Bulk-write options (D186).** `#[model(record_timestamps = false)]` (`Model::RECORD_TIMESTAMPS`) leaves the managed stamps out of a create and of a bulk write; `.record_timestamps(bool)` on `insert_many`, `upsert` and `upsert_many` overrides it for that call and decides whether an upsert's conflict moves `updated_at`. `author.assoc(Author::books).insert_many(rows)` / `.upsert_many(rows)` carry the owner's key (it wins over a row's); `Query::create_with(..).insert_many(rows)` / `.upsert_many(rows)` start every row with the query's scope. `sql::greatest(x, v)` / `sql::least(x, v)` are scalar `GREATEST` / `LEAST` (SQLite `MAX(a, b)` / `MIN(a, b)`).
+**Bulk-write options (D186).** `#[model(record_timestamps = false)]` (`Model::RECORD_TIMESTAMPS`) leaves the managed stamps out of a create, a bulk write and the `updated_at` of an update; `.record_timestamps(bool)` on `insert_many`, `upsert` and `upsert_many` overrides it for that call and decides whether an upsert's conflict moves `updated_at`. `author.assoc(Author::books).insert_many(rows)` / `.upsert_many(rows)` carry the owner's key (it wins over a row's); `Query::create_with(..).insert_many(rows)` / `.upsert_many(rows)` start every row with the query's scope. `sql::greatest(x, v)` / `sql::least(x, v)` are scalar `GREATEST` / `LEAST` (SQLite `MAX(a, b)` / `MIN(a, b)`).
 is `INSERT … RETURNING "id"` and answers the keys in input order. A `before_create` hook may
 `set` the key column, and the row is stored under it. `#[model(table = "schema.t")]` quotes
 each part (`"schema"."t"`, `"schema"."t"."col"`); migrations take a `schema.t` table name
@@ -2930,6 +2930,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `find_or_initialize_by`, `first_or_initialize` / `firstOrNew` | not provided | not provided — there is no unsaved-record state to initialise | |
 | `insert_all` / `insert` | `Post::insert_many(rows).run(&tx)` | shipped | chunked under the bind limit |
 | `upsert`, `upsert_all` / `upsert` | `Post::upsert(row).on_conflict(..).update(..)` | shipped |  |
+| `insert_all` / `upsert_all` on a has-many-through association | not provided | not provided — a through proxy has no `insert_many` / `upsert_many`, so Rails' `ArgumentError` does not compile (D186) | |
 | `insert_all` from a relation / `insertUsing` | `Post::insert_select(cols, select).run(db)` | shipped |  |
 | `transaction` / `DB::transaction` | `db.transaction(async \|tx\| …)` | shipped | explicit executor |
 | `transaction(requires_new: true)` / nested | `tx.transaction(async \|sp\| …)` (D69.11) | shipped |  |

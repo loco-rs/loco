@@ -132,6 +132,14 @@ async fn record_timestamps(db: &Db, log: &Log) -> Result<()> {
     assert!(stamped("b").await?.created_at.is_none());
     assert!(stamped("c").await?.updated_at.is_none());
     assert!(stamped("d").await?.updated_at.is_some());
+    // A model that does not record leaves `updated_at` alone on an update too.
+    let quiet = QuietPart::query().filter(QuietPart::code.eq("c")).one(db).await?;
+    quiet.change().code("c2").update(db).await?;
+    let sql = std::mem::take(&mut *log.lock().unwrap());
+    let update = sql.iter().find(|s| s.starts_with("UPDATE")).expect("an update");
+    let set = update.split(" RETURNING").next().unwrap();
+    assert!(!set.contains("updated_at"), "{update}");
+    assert!(stamped("c2").await?.updated_at.is_none());
     // An upsert that does not record moves no `updated_at` either.
     let before = stamped("a").await?;
     Part::upsert(Part::new().code("a").kind("x"))

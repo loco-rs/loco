@@ -219,8 +219,9 @@ area = "persistence"
 ruby = "test_insert_all_and_upsert_all_raises_when_index_is_missing"
 class = "InsertAllTest"
 kind = "def"
-status = "port"
-tags = ["t1e:was:port", "s2:was:deferred(schema-reflection)"]
+status = "na(R17)"
+decision = "D186"
+tags = ["spec:type-guaranteed:unique-by-columns"]
 
 [[test]]
 id = "insert_all__test_insert_all_and_upsert_all_finds_index_with_inverted_unique_by_columns"
@@ -277,9 +278,9 @@ area = "persistence"
 ruby = "test_insert_logs_message_including_model_name"
 class = "InsertAllTest"
 kind = "def"
-status = "port"
-decision = "D162"
-tags = ["was:na(R13)"]
+status = "na(R17)"
+decision = "D186"
+tags = ["spec:12:instrumentation-names"]
 
 [[test]]
 id = "insert_all__test_insert_logs_message_including_model_name_from_anonymous_class"
@@ -288,9 +289,9 @@ area = "persistence"
 ruby = "test_insert_logs_message_including_model_name_from_anonymous_class"
 class = "InsertAllTest"
 kind = "def"
-status = "port"
-decision = "D162"
-tags = ["was:na(R13)"]
+status = "na(R17)"
+decision = "D186"
+tags = ["spec:12:instrumentation-names"]
 
 [[test]]
 id = "insert_all__test_insert_all_logs_message_including_model_name"
@@ -299,9 +300,9 @@ area = "persistence"
 ruby = "test_insert_all_logs_message_including_model_name"
 class = "InsertAllTest"
 kind = "def"
-status = "port"
-decision = "D162"
-tags = ["was:na(R13)"]
+status = "na(R17)"
+decision = "D186"
+tags = ["spec:12:instrumentation-names"]
 
 [[test]]
 id = "insert_all__test_insert_all_and_upsert_all_with_aliased_attributes"
@@ -332,9 +333,9 @@ area = "persistence"
 ruby = "test_upsert_logs_message_including_model_name"
 class = "InsertAllTest"
 kind = "def"
-status = "port"
-decision = "D162"
-tags = ["was:na(R13)"]
+status = "na(R17)"
+decision = "D186"
+tags = ["spec:12:instrumentation-names"]
 
 [[test]]
 id = "insert_all__test_upsert_and_db_warnings"
@@ -354,9 +355,9 @@ area = "persistence"
 ruby = "test_upsert_all_logs_message_including_model_name"
 class = "InsertAllTest"
 kind = "def"
-status = "port"
-decision = "D162"
-tags = ["was:na(R13)"]
+status = "na(R17)"
+decision = "D186"
+tags = ["spec:12:instrumentation-names"]
 
 [[test]]
 id = "insert_all__test_upsert_all_updates_existing_records"
@@ -684,9 +685,9 @@ area = "persistence"
 ruby = "test_insert_all_resets_relation"
 class = "InsertAllTest"
 kind = "def"
-status = "port"
-decision = "D162"
-tags = ["was:na(R01)", "t1e:was:port"]
+status = "na(R17)"
+decision = "D186"
+tags = ["spec:12:in-memory-state"]
 
 [[test]]
 id = "insert_all__test_insert_all_create_with"
@@ -739,9 +740,9 @@ area = "persistence"
 ruby = "test_upsert_all_resets_relation"
 class = "InsertAllTest"
 kind = "def"
-status = "port"
-decision = "D162"
-tags = ["was:na(R01)", "t1e:was:port"]
+status = "na(R17)"
+decision = "D186"
+tags = ["spec:12:in-memory-state"]
 
 [[test]]
 id = "insert_all__test_upsert_all_create_with"

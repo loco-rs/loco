@@ -55,9 +55,9 @@ async fn insert_all__test_insert_with_type_casting_and_serialize_is_consistent()
     let created = JsonBook::find(created.id, &tx).await.unwrap();
     let inserted = JsonBook::find(inserted[0], &tx).await.unwrap();
     let text = |b: &JsonBook| b.name.clone();
-    // Rails' `assert_equal created.name, inserted.name`: the text, when both agree.
-    let agreed = (text(&created) == text(&inserted)).then(|| text(&created));
-    check("L58", &agreed.flatten());
+    // Rails' `assert_equal created.name, inserted.name`: both names are the recorded text.
+    check("L58#0", &text(&created));
+    check("L58#0", &text(&inserted));
 }
 
 #[tokio::test]
@@ -463,10 +463,10 @@ async fn insert_all__test_upsert_all_implicitly_sets_timestamps_even_when_column
         .await
         .unwrap();
     let alice = StampedDeveloper::find(Id::new(101), &tx).await.unwrap();
-    check("L744", &alice.legacy_created_at);
-    check("L745", &alice.legacy_created_on);
-    check("L746", &alice.legacy_updated_at);
-    check("L747", &alice.legacy_updated_on);
+    check("L744", &alice.legacy_created_at.is_some());
+    check("L745", &alice.legacy_created_on.is_some());
+    check("L746", &alice.legacy_updated_at.is_some());
+    check("L747", &alice.legacy_updated_on.is_some());
     // `alice.update!(created_at: nil, created_on: nil, updated_at: nil, updated_on: nil)`
     let none = None::<loco_orm::NaiveDateTime>;
     alice
@@ -493,8 +493,8 @@ async fn insert_all__test_upsert_all_implicitly_sets_timestamps_even_when_column
     let alice = StampedDeveloper::find(alice.id, &tx).await.unwrap();
     check("L754", &alice.legacy_created_at);
     check("L755", &alice.legacy_created_on);
-    check("L756", &alice.legacy_updated_at);
-    check("L757", &alice.legacy_updated_on);
+    check("L756", &alice.legacy_updated_at.is_some());
+    check("L757", &alice.legacy_updated_on.is_some());
 }
 
 // ---- bulk writes on a relation ----------------------------------------------------------

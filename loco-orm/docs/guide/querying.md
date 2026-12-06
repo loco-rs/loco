@@ -3621,8 +3621,8 @@ author.assoc(Author::books).insert_many([Book::new().name("My little book")]).ru
 Book::query().create_with(Book::new().format("X")).insert_many([Book::new().name("A")]).run(db).await?;
 ```
 
-`Model.record_timestamps = false` is `#[model(record_timestamps = false)]` (a create or a bulk write
-leaves `created_at` / `updated_at` alone); `record_timestamps: true | false` on one bulk write is
+`Model.record_timestamps = false` is `#[model(record_timestamps = false)]` (a create, a bulk write or an
+update leaves `created_at` / `updated_at` alone); `record_timestamps: true | false` on one bulk write is
 `.record_timestamps(bool)` on `insert_many`, `upsert` and `upsert_many`, and it decides whether an
 `upsert`'s conflict moves `updated_at`:
 

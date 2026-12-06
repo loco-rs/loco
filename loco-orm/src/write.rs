@@ -1677,7 +1677,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             settle::<M, E>(&record, Op::Update, db, pending).await?;
             return Ok((record, Vec::new()));
         }
-        if !no_touch {
+        if !no_touch && M::RECORD_TIMESTAMPS {
             for updated_at in M::UPDATED_AT.iter().copied() {
                 if !sets.iter().any(|(name, _)| *name == updated_at) {
                     sets.push((
@@ -1838,7 +1838,7 @@ impl<M: Writable> Changes<M, ManyRows> {
                 sets.push((column, Node::Bind(stamp_bind::<M>(column, moment))));
             }
         }
-        if !no_touch {
+        if !no_touch && M::RECORD_TIMESTAMPS {
             for updated_at in M::UPDATED_AT.iter().copied() {
                 if !sets.iter().any(|(name, _)| *name == updated_at) {
                     sets.push((

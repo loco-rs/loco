@@ -1,0 +1,5 @@
+error[E0599]: no method named `insert_many` found for struct `ThroughManyOf<'a, R>` in the current scope
+ --> tests/ui/persistence_insert_all__test_insert_all_has_many_through.rs:9:43
+  |
+9 |     let _ = book.assoc(Book::subscribers).insert_many([Subscriber::new().nick("Jimmy")]);
+  |                                           ^^^^^^^^^^^ method not found in `ThroughManyOf<'_, loco_orm_conformance::ar::assoc::t4::book::subscribers>`
