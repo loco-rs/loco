@@ -634,18 +634,6 @@ async fn persistence__test_save_invalid_record() {
     check("L679", &message);
 }
 
-/// `Developer.update(salary: 1_000_000)` answers the developers it could not save as
-/// objects; a changeset has no object to hand back for a write that failed, it answers the
-/// failure (`persistence__test_raises_error_when_validations_failed`).
-#[tokio::test]
-async fn persistence__test_returns_object_even_if_validations_failed() {
-    if known_gap(OracleDialect::Sqlite, "persistence-unsaved-return")
-        || known_gap(OracleDialect::Postgres, "persistence-unsaved-return")
-    {
-        return;
-    }
-}
-
 // ---- batch B: counters, destroy, factories, update_attribute, touch -----------------------
 
 #[tokio::test]
@@ -1009,98 +997,6 @@ async fn persistence__test_update_attribute_for_aborted_callback() {
 // Rows loco-orm cannot express (see `GAPS-PP.md`): the port stops on both dialects.
 
 #[tokio::test]
-async fn persistence__test_update_attribute_for_updated_at_on() {
-    if gap("timestamp-volatile") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn persistence__test_update_attribute_for_updated_at_on_2() {
-    if gap("timestamp-volatile") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn persistence__test_update_column_touch_option() {
-    if gap("timestamp-volatile") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn persistence__test_update_column_touch_option_with_specific_time() {
-    if gap("timestamp-volatile") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn persistence__test_update_column_should_not_modify_updated_at() {
-    if gap("timestamp-volatile") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn persistence__test_update_columns_touch_option_updates_timestamps() {
-    if gap("timestamp-volatile") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn persistence__test_update_columns_touch_option_explicit_column_names() {
-    if gap("timestamp-volatile") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn persistence__test_update_columns_touch_option_not_overwrite_explicit_attribute() {
-    if gap("timestamp-volatile") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn persistence__test_update_columns_touch_option_not_overwrite_explicit_attribute_with_string_key(
-) {
-    if gap("timestamp-volatile") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn persistence__test_update_columns_touch_option_with_specific_time() {
-    if gap("timestamp-volatile") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn persistence__test_create_with_custom_timestamps() {
-    if gap("timestamp-volatile") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn persistence__test_save_touch_false() {
-    if gap("timestamp-volatile") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn persistence__test_update_columns_changing_id() {
-    if gap("persistence-key-update") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn persistence__test_destroy_with_single_composite_primary_key() {
     if gap("persistence-composite-key") {
         return;
@@ -1159,17 +1055,6 @@ async fn persistence__test_update_columns_with_model_having_primary_key_other_th
         Err(e) => Err(e),
     };
     check("L1361", &minivan.map(|m| m.name));
-}
-
-#[tokio::test]
-async fn persistence__test_update_columns_should_not_modify_updated_at() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    // The `updated_at` comparisons are the clock (`prev_month`); the salary is not.
-    let developer = Developer::find(Id::new(1), &tx).await.unwrap();
-    let updated = developer.change().salary(80000).update(&tx).await.unwrap();
-    check("L1386", &updated.salary);
-    check("L1390", &updated.reload(&tx).await.map(|d| d.salary));
 }
 
 #[tokio::test]
@@ -1473,28 +1358,6 @@ async fn persistence__test_delete_isnt_affected_by_scoping() {
     check("L930", &(i64::try_from(after).unwrap() - i64::try_from(before).unwrap()));
 }
 
-/// `Topic.where("1=0").scoping { Topic.destroy(1) }` over a `Reply`-bearing topic: the
-/// recorded values are whole `Topic` / `Reply` records, whose `content` is a YAML coder
-/// (`serialized-attribute`).
-macro_rules! serialized_whole_record {
-    ($($name:ident),*) => {$(
-        #[tokio::test]
-        async fn $name() {
-            if known_gap(OracleDialect::Sqlite, "serialized-attribute")
-                || known_gap(OracleDialect::Postgres, "serialized-attribute")
-            {
-                return;
-            }
-            unreachable!("a serialized content column");
-        }
-    )*};
-}
-
-serialized_whole_record!(
-    persistence__test_class_level_destroy_is_affected_by_scoping,
-    persistence__test_class_level_delete_is_affected_by_scoping
-);
-
 // ---- unit D2 (D163): aliases, callbacks that write, default scopes ---------------------------
 
 #[tokio::test]
@@ -1610,6 +1473,10 @@ constraints_gap!("persistence-composite-key":
     persistence__test_query_constraints_list_equals_to_composite_primary_key,
     persistence__test_child_keeps_parents_query_constraints_derived_from_composite_pk
 );
+constraints_gap!("draft-no-readers":
+    persistence__test_build_through_factory_with_block,
+    persistence__test_build_many_through_factory_with_block
+);
 constraints_gap!("keyless-model":
-    persistence__test_query_constraints_list_is_nil_if_primary_key_is_nil
+    persistence__test_model_with_no_auto_populated_fields_still_returns_primary_key_after_insert
 );

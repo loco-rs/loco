@@ -392,6 +392,7 @@ pub mod assoc {
     /// Unit D2: the dirty, persistence and transaction-callback models (`src/ar/assoc/d2.rs`).
     pub mod d2;
     /// Unit R1: the relation-merge models (`src/ar/assoc/r1.rs`).
+    pub mod p3b;
     pub mod r1;
     /// Unit Z1: the deprecated-association (`DATS`) models (`src/ar/assoc/z1.rs`).
     pub mod z1;
@@ -405,6 +406,7 @@ pub mod assoc {
     /// Unit T4: the has_many :through remainder (`src/ar/assoc/t4.rs`).
     pub mod t4;
     pub mod e3;
+    pub mod e4;
 
     /// Unit L1: the batches, async-load and strict-loading models (`src/ar/assoc/l1.rs`).
     pub mod l1;
