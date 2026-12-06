@@ -85,7 +85,7 @@ area = "persistence"
 ruby = "test_insert_all_returns_nothing_if_returning_is_empty"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(insert-returning-columns)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -104,7 +104,7 @@ area = "persistence"
 ruby = "test_insert_all_returns_requested_fields"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(insert-returning-columns)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -114,7 +114,8 @@ area = "persistence"
 ruby = "test_insert_all_returns_requested_sql_fields"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(insert-returning-columns)"
+status = "port"
+decision = "D162"
 
 [[test]]
 id = "insert_all__test_insert_all_can_skip_duplicate_records"
@@ -186,7 +187,7 @@ area = "persistence"
 ruby = "test_insert_all_will_raise_if_duplicates_are_skipped_only_for_a_certain_conflict_target"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(upsert-expression-target)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -206,7 +207,8 @@ area = "persistence"
 ruby = "test_insert_all_and_upsert_all_with_expression_index"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(upsert-expression-target)"
+status = "port"
+decision = "D162"
 
 [[test]]
 id = "insert_all__test_insert_all_and_upsert_all_raises_when_index_is_missing"
@@ -273,8 +275,8 @@ area = "persistence"
 ruby = "test_insert_logs_message_including_model_name"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(instrumentation)"
-decision = "D61"
+status = "port"
+decision = "D162"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -284,8 +286,8 @@ area = "persistence"
 ruby = "test_insert_logs_message_including_model_name_from_anonymous_class"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(instrumentation)"
-decision = "D61"
+status = "port"
+decision = "D162"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -295,8 +297,8 @@ area = "persistence"
 ruby = "test_insert_all_logs_message_including_model_name"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(instrumentation)"
-decision = "D61"
+status = "port"
+decision = "D162"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -306,8 +308,8 @@ area = "persistence"
 ruby = "test_insert_all_and_upsert_all_with_aliased_attributes"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(alias-attribute)"
-decision = "D61"
+status = "port"
+decision = "D162"
 tags = ["was:na(R11)"]
 
 [[test]]
@@ -328,8 +330,8 @@ area = "persistence"
 ruby = "test_upsert_logs_message_including_model_name"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(instrumentation)"
-decision = "D61"
+status = "port"
+decision = "D162"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -339,8 +341,8 @@ area = "persistence"
 ruby = "test_upsert_and_db_warnings"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(instrumentation)"
-decision = "D61"
+status = "port"
+decision = "D162"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -350,8 +352,8 @@ area = "persistence"
 ruby = "test_upsert_all_logs_message_including_model_name"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(instrumentation)"
-decision = "D61"
+status = "port"
+decision = "D162"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -425,7 +427,8 @@ area = "persistence"
 ruby = "test_upsert_all_does_not_update_readonly_attributes"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(attr-readonly)"
+status = "port"
+decision = "D162"
 
 [[test]]
 id = "insert_all__test_upsert_all_does_not_update_primary_keys"
@@ -471,7 +474,7 @@ area = "persistence"
 ruby = "test_upsert_all_does_not_perform_an_upsert_if_a_partial_index_doesnt_apply"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(upsert-expression-target)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -538,7 +541,8 @@ area = "persistence"
 ruby = "test_upsert_all_does_not_implicitly_set_timestamps_on_create_when_model_record_timestamps_is_true_but_overridden"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(record-timestamps)"
+status = "port"
+decision = "D162"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -548,7 +552,8 @@ area = "persistence"
 ruby = "test_upsert_all_does_not_implicitly_set_timestamps_on_create_when_model_record_timestamps_is_false"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(record-timestamps)"
+status = "port"
+decision = "D162"
 
 [[test]]
 id = "insert_all__test_upsert_all_implicitly_sets_timestamps_on_create_when_model_record_timestamps_is_false_but_overridden"
@@ -557,7 +562,8 @@ area = "persistence"
 ruby = "test_upsert_all_implicitly_sets_timestamps_on_create_when_model_record_timestamps_is_false_but_overridden"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(record-timestamps)"
+status = "port"
+decision = "D162"
 
 [[test]]
 id = "insert_all__test_upsert_all_respects_created_at_precision_when_touched_implicitly"
@@ -584,7 +590,8 @@ area = "persistence"
 ruby = "test_upsert_all_does_not_implicitly_set_timestamps_on_update_when_model_record_timestamps_is_true_but_overridden"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(record-timestamps)"
+status = "port"
+decision = "D162"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -594,7 +601,8 @@ area = "persistence"
 ruby = "test_upsert_all_does_not_implicitly_set_timestamps_on_update_when_model_record_timestamps_is_false"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(record-timestamps)"
+status = "port"
+decision = "D162"
 
 [[test]]
 id = "insert_all__test_upsert_all_implicitly_sets_timestamps_on_update_when_model_record_timestamps_is_false_but_overridden"
@@ -603,7 +611,8 @@ area = "persistence"
 ruby = "test_upsert_all_implicitly_sets_timestamps_on_update_when_model_record_timestamps_is_false_but_overridden"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(record-timestamps)"
+status = "port"
+decision = "D162"
 
 [[test]]
 id = "insert_all__test_upsert_all_implicitly_sets_timestamps_even_when_columns_are_aliased"
@@ -612,8 +621,8 @@ area = "persistence"
 ruby = "test_upsert_all_implicitly_sets_timestamps_even_when_columns_are_aliased"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(alias-attribute)"
-decision = "D61"
+status = "port"
+decision = "D162"
 tags = ["was:na(R11)"]
 
 [[test]]
@@ -632,8 +641,10 @@ area = "persistence"
 ruby = "test_upsert_all_works_with_partitioned_indexes"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(partitioned-tables)"
+status = "na(R15)"
+decision = "D162"
 dialects = ["postgres"]
+tags = ["partitioned-tables"]
 
 [[test]]
 id = "insert_all__test_insert_all_with_enum_values"
@@ -651,7 +662,8 @@ area = "persistence"
 ruby = "test_insert_all_on_relation"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(association-insert-all)"
+status = "port"
+decision = "D162"
 tags = ["spec-gap:11:association-create"]
 
 [[test]]
@@ -661,7 +673,8 @@ area = "persistence"
 ruby = "test_insert_all_on_relation_precedence"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(association-insert-all)"
+status = "port"
+decision = "D162"
 tags = ["spec-gap:11:association-create"]
 
 [[test]]
@@ -671,9 +684,9 @@ area = "persistence"
 ruby = "test_insert_all_resets_relation"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(association-insert-all)"
-decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"]
+status = "na(R01)"
+decision = "D162"
+tags = ["was:na(R01)", "t1e:was:port", "loaded-relation-state"]
 
 [[test]]
 id = "insert_all__test_insert_all_create_with"
@@ -682,7 +695,8 @@ area = "persistence"
 ruby = "test_insert_all_create_with"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(create-with)"
+status = "port"
+decision = "D162"
 tags = ["spec-gap:12.7"]
 
 [[test]]
@@ -692,7 +706,8 @@ area = "persistence"
 ruby = "test_insert_all_has_many_through"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(association-insert-all)"
+status = "port"
+decision = "D162"
 tags = ["spec-gap:11:association-create"]
 
 [[test]]
@@ -702,7 +717,8 @@ area = "persistence"
 ruby = "test_upsert_all_on_relation"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(association-insert-all)"
+status = "port"
+decision = "D162"
 tags = ["spec-gap:11:association-create"]
 
 [[test]]
@@ -712,7 +728,8 @@ area = "persistence"
 ruby = "test_upsert_all_on_relation_precedence"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(association-insert-all)"
+status = "port"
+decision = "D162"
 tags = ["spec-gap:11:association-create"]
 
 [[test]]
@@ -722,9 +739,9 @@ area = "persistence"
 ruby = "test_upsert_all_resets_relation"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(association-insert-all)"
-decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"]
+status = "na(R01)"
+decision = "D162"
+tags = ["was:na(R01)", "t1e:was:port", "loaded-relation-state"]
 
 [[test]]
 id = "insert_all__test_upsert_all_create_with"
@@ -733,7 +750,8 @@ area = "persistence"
 ruby = "test_upsert_all_create_with"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(create-with)"
+status = "port"
+decision = "D162"
 tags = ["spec-gap:12.7"]
 
 [[test]]
@@ -743,7 +761,8 @@ area = "persistence"
 ruby = "test_upsert_all_has_many_through"
 class = "InsertAllTest"
 kind = "def"
-status = "deferred(association-insert-all)"
+status = "port"
+decision = "D162"
 tags = ["spec-gap:11:association-create"]
 
 [[test]]

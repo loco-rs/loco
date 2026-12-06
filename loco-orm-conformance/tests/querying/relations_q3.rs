@@ -6,7 +6,6 @@
 
 use loco_orm_conformance::ar::assoc::q3::*;
 use loco_orm_conformance::ar::assoc::{Comment, Post};
-use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -169,4 +168,34 @@ async fn relations__test_except() {
     let all = relation().unscope((Clause::Where, Clause::Order, Clause::Limit));
     check("L1773", &sort(Post::query().all(&tx).await));
     check("L1774", &sort(all.all(&tx).await));
+}
+
+#[tokio::test]
+async fn relations__test_only() {
+    let cx = Cx::new(&["posts"]).await;
+    let tx = cx.tx().await;
+    let sort = |r: loco_orm::Result<Vec<Post>>| {
+        r.map(|mut v| {
+            v.sort_by_key(|p| p.id);
+            v
+        })
+    };
+    let relation = || Post::query().filter(Post::author_id.eq(Id::new(1))).order_by(Post::id.asc()).limit(1);
+    check("L1779", &relation().all(&tx).await);
+    let author_posts = relation().only([Clause::Where]);
+    check("L1782", &sort(Post::query().filter(Post::author_id.eq(Id::new(1))).all(&tx).await));
+    check("L1783", &sort(author_posts.all(&tx).await));
+    let ordered = relation().only([Clause::Order]);
+    check("L1786", &Post::query().order_by(Post::id.asc()).all(&tx).await);
+    check("L1787", &ordered.all(&tx).await);
+}
+
+#[tokio::test]
+async fn relations__test_default_scoping_finder_methods() {
+    use loco_orm_conformance::ar::assoc::d1::CalledDavid;
+    let cx = Cx::new(&["developers"]).await;
+    let tx = cx.tx().await;
+    let mut ids = CalledDavid::query().order_by(CalledDavid::id.asc()).all(&tx).await.unwrap();
+    ids.sort_by_key(|d| d.id);
+    check("L700", &ids.iter().map(|d| d.id.get()).collect::<Vec<_>>());
 }

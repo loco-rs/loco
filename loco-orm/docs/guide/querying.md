@@ -2957,3 +2957,57 @@ db.close().await;                             // waits for borrowed connections,
 - **Options of the other dialect** (`journal_mode`, `synchronous`, `pragma`, `row_buffer_size`
   on PostgreSQL; `copy_threshold` on SQLite) are `Error::Unsupported` at connect time.
 
+
+## 68. `composed_of`, `implicit_order_column` and `alias_attribute`
+
+Three Rails class macros that need no hidden state. `q3_features.rs` (`loco-orm/tests/q3_features.rs`)
+is the tested version of the first two.
+
+**`composed_of` is a trait.** A value object that lives in several columns says which, once, in
+`impl Composed<Model> for Value`. `where_composed` / `where_composed_in` / `where_composed_blank`
+then build the conditions Rails builds for `where(address: addr)`, `where(address: [a, b])` and
+`where(address: nil)`.
+
+```rust,ignore
+struct Address { street: String, city: String }
+
+impl Composed<Note> for Address {
+    fn matches(&self) -> Cond<Note> {
+        Cond::all_of([Note::street.eq(self.street.clone()), Note::city.eq(self.city.clone())])
+    }
+    fn blank() -> Cond<Note> { Cond::all_of([Note::street.is_null(), Note::city.is_null()]) }
+    fn compose(row: &Note) -> Option<Self> {            // `allow_nil: true`
+        Some(Self { street: row.street.clone()?, city: row.city.clone()? })
+    }
+}
+
+Note::query().where_composed(&home).all(db).await?;            // street = ? AND city = ?
+Note::query().where_composed_in([&home, &elm]).all(db).await?; // (.. AND ..) OR (.. AND ..); [] matches nothing
+Note::query().where_composed_blank::<Address>().all(db).await?; // both columns IS NULL
+let home = Address::compose(&row);                             // `note.address`
+```
+
+**`implicit_order_column` is a model option.** `first`, `last`, `nth`, `nth_last` and `paginate`
+order a query that has no order by these columns, then by the key, as Rails does. A trailing `none`
+leaves the key out (Rails' `["author_name", nil]`), which is also how a composite
+`query_constraints` list orders: name its columns. A keyless table (`key = none`) can order by one.
+
+```rust,ignore
+#[model(table = "notes", implicit_order = [title, author])]   // ORDER BY title, author, id
+pub struct Note { /* .. */ }
+#[model(table = "plain", implicit_order = [title, none])]     // ORDER BY title
+pub struct Plain { /* .. */ }
+```
+
+**`alias_attribute` is a second const.** A column is a typed const, so a second name for it is one
+more const of the same type; the SQL names the real column.
+
+```rust,ignore
+impl Topic {
+    pub const heading: topic::title = topic::title;   // alias_attribute :heading, :title
+}
+Topic::query().order_by(Topic::heading.asc());
+```
+
+Also in this unit: `unscope(column)` now removes an `OR` group whose every branch tests that column
+(`where(title: ["a", nil])`), as Rails does.

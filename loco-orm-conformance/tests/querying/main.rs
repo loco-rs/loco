@@ -28,6 +28,7 @@ mod explain_subscriber;
 /// `finder_test.rb`: 278 manifest rows, 166 `port`.
 mod finder;
 mod finder_q3;
+mod q3_gaps;
 /// `finder_respond_to_test.rb`: 9 manifest rows, 0 `port`.
 mod finder_respond_to {}
 /// `null_relation_test.rb`: 14 manifest rows, 7 `port`.
@@ -63,7 +64,7 @@ mod relation__select;
 /// `relation/structural_compatibility_test.rb`: 4 manifest rows, 0 `port`.
 mod relation__structural_compatibility {}
 /// `relation/update_all_test.rb`: 40 manifest rows, 11 `port`.
-mod relation__update_all {}
+mod relation__update_all;
 /// `relation/where_test.rb`: 64 manifest rows, 38 `port`.
 mod relation__where;
 /// `relation/where_chain_test.rb`: 54 manifest rows, 22 `port`.

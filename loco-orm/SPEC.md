@@ -1674,6 +1674,13 @@ query is dropped from the subquery.
   the query's equality conditions (the later `where` of a column wins; `IN`, ranges, `OR`
   pin nothing).
 
+- `Composed` and `implicit_order` (D162): `impl Composed<M> for Value` (`matches`, `blank`, `compose`) is Rails'
+  `composed_of`; `Query::where_composed(&v)`, `where_composed_in(values)` and `where_composed_blank::<V>()` build its
+  conditions. `#[model(implicit_order = [a, b])]` (a trailing `none` leaves the key out) is `implicit_order_column`
+  and `query_constraints` order: `first`, `last`, `nth`, `nth_last` and `paginate` order an unordered query by those
+  columns before the key. `alias_attribute` is a second associated const of the column type (guide §68).
+  `unscope(column)` also removes an `OR` group whose every branch tests that column.
+
 ### 6.4 `excluded`
 
 Inside `UpsertOn::set` and `UpsertOn::filter`, `excluded(Counter::value)` is the

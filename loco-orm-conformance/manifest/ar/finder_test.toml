@@ -461,8 +461,7 @@ area = "querying"
 ruby = "test_exists_with_aggregate_having_three_mappings"
 class = "FinderTest"
 kind = "def"
-status = "deferred(composed-of)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R11)"]
 
 [[test]]
@@ -472,8 +471,7 @@ area = "querying"
 ruby = "test_exists_with_aggregate_having_three_mappings_with_one_difference"
 class = "FinderTest"
 kind = "def"
-status = "deferred(composed-of)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R11)"]
 
 [[test]]
@@ -901,8 +899,7 @@ area = "querying"
 ruby = "test_find_by_with_alias"
 class = "FinderTest"
 kind = "def"
-status = "deferred(alias-attribute)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R11)"]
 
 [[test]]
@@ -1358,7 +1355,7 @@ area = "querying"
 ruby = "test_first_with_at_least_implict_order_column"
 class = "FinderTest"
 kind = "def"
-status = "deferred(implicit-order-column)"
+status = "port"
 
 [[test]]
 id = "finder__test_last_without_order_columns"
@@ -1395,7 +1392,7 @@ area = "querying"
 ruby = "test_last_with_at_least_implict_order_column"
 class = "FinderTest"
 kind = "def"
-status = "deferred(implicit-order-column)"
+status = "port"
 
 [[test]]
 id = "finder__test_last_with_at_least_query_constraints"
@@ -1404,7 +1401,7 @@ area = "querying"
 ruby = "test_last_with_at_least_query_constraints"
 class = "FinderTest"
 kind = "def"
-status = "deferred(query-constraints)"
+status = "port"
 
 [[test]]
 id = "finder__test_last_with_irreversible_order_value"
@@ -1449,7 +1446,7 @@ area = "querying"
 ruby = "test_implicit_order_column_is_configurable_with_a_single_value"
 class = "FinderTest"
 kind = "def"
-status = "deferred(implicit-order-column)"
+status = "port"
 
 [[test]]
 id = "finder__test_implicit_order_column_is_configurable_with_multiple_values"
@@ -1458,7 +1455,7 @@ area = "querying"
 ruby = "test_implicit_order_column_is_configurable_with_multiple_values"
 class = "FinderTest"
 kind = "def"
-status = "deferred(implicit-order-column)"
+status = "port"
 
 [[test]]
 id = "finder__test_ordering_does_not_append_primary_keys_or_query_constraints_if_passed_an_implicit_order_column_array_ending_in_nil"
@@ -1467,7 +1464,7 @@ area = "querying"
 ruby = "test_ordering_does_not_append_primary_keys_or_query_constraints_if_passed_an_implicit_order_column_array_ending_in_nil"
 class = "FinderTest"
 kind = "def"
-status = "deferred(implicit-order-column)"
+status = "port"
 
 [[test]]
 id = "finder__test_implicit_order_set_to_primary_key"
@@ -1476,7 +1473,7 @@ area = "querying"
 ruby = "test_implicit_order_set_to_primary_key"
 class = "FinderTest"
 kind = "def"
-status = "deferred(implicit-order-column)"
+status = "port"
 
 [[test]]
 id = "finder__test_implicit_order_for_model_without_primary_key"
@@ -1485,7 +1482,7 @@ area = "querying"
 ruby = "test_implicit_order_for_model_without_primary_key"
 class = "FinderTest"
 kind = "def"
-status = "deferred(implicit-order-column)"
+status = "port"
 
 [[test]]
 id = "finder__test_implicit_order_column_reorders_query_constraints"
@@ -1494,7 +1491,7 @@ area = "querying"
 ruby = "test_implicit_order_column_reorders_query_constraints"
 class = "FinderTest"
 kind = "def"
-status = "deferred(implicit-order-column)"
+status = "port"
 
 [[test]]
 id = "finder__test_implicit_order_column_prepends_query_constraints"
@@ -1503,7 +1500,7 @@ area = "querying"
 ruby = "test_implicit_order_column_prepends_query_constraints"
 class = "FinderTest"
 kind = "def"
-status = "deferred(implicit-order-column)"
+status = "port"
 
 [[test]]
 id = "finder__test_take_and_first_and_last_with_integer_should_return_an_array"
@@ -1615,8 +1612,7 @@ area = "querying"
 ruby = "test_find_on_hash_conditions_with_explicit_table_name_and_aggregate"
 class = "FinderTest"
 kind = "def"
-status = "deferred(composed-of)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R11)"]
 
 [[test]]
@@ -1770,8 +1766,7 @@ area = "querying"
 ruby = "test_hash_condition_find_with_aggregate_having_one_mapping"
 class = "FinderTest"
 kind = "def"
-status = "deferred(composed-of)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R11)"]
 
 [[test]]
@@ -1781,8 +1776,7 @@ area = "querying"
 ruby = "test_hash_condition_find_with_aggregate_having_three_mappings_array"
 class = "FinderTest"
 kind = "def"
-status = "deferred(composed-of)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R11)"]
 
 [[test]]
@@ -1792,8 +1786,7 @@ area = "querying"
 ruby = "test_hash_condition_find_with_aggregate_having_one_mapping_array"
 class = "FinderTest"
 kind = "def"
-status = "deferred(composed-of)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R11)"]
 
 [[test]]
@@ -1803,8 +1796,7 @@ area = "querying"
 ruby = "test_hash_condition_find_with_aggregate_attribute_having_same_name_as_field_and_key_value_being_aggregate"
 class = "FinderTest"
 kind = "def"
-status = "deferred(composed-of)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R11)"]
 
 [[test]]
@@ -1814,8 +1806,7 @@ area = "querying"
 ruby = "test_hash_condition_find_with_aggregate_having_one_mapping_and_key_value_being_attribute_value"
 class = "FinderTest"
 kind = "def"
-status = "deferred(composed-of)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R11)"]
 
 [[test]]
@@ -1825,8 +1816,7 @@ area = "querying"
 ruby = "test_hash_condition_find_with_aggregate_attribute_having_same_name_as_field_and_key_value_being_attribute_value"
 class = "FinderTest"
 kind = "def"
-status = "deferred(composed-of)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R11)"]
 
 [[test]]
@@ -1836,8 +1826,7 @@ area = "querying"
 ruby = "test_hash_condition_find_with_aggregate_having_three_mappings"
 class = "FinderTest"
 kind = "def"
-status = "deferred(composed-of)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R11)"]
 
 [[test]]
@@ -1847,8 +1836,7 @@ area = "querying"
 ruby = "test_hash_condition_find_with_one_condition_being_aggregate_and_another_not"
 class = "FinderTest"
 kind = "def"
-status = "deferred(composed-of)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R11)"]
 
 [[test]]
@@ -1858,8 +1846,7 @@ area = "querying"
 ruby = "test_hash_condition_find_nil_with_aggregate_having_one_mapping"
 class = "FinderTest"
 kind = "def"
-status = "deferred(composed-of)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R11)"]
 
 [[test]]
@@ -1869,8 +1856,7 @@ area = "querying"
 ruby = "test_hash_condition_find_nil_with_aggregate_having_multiple_mappings"
 class = "FinderTest"
 kind = "def"
-status = "deferred(composed-of)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R11)"]
 
 [[test]]
@@ -1880,8 +1866,7 @@ area = "querying"
 ruby = "test_hash_condition_find_empty_array_with_aggregate_having_multiple_mappings"
 class = "FinderTest"
 kind = "def"
-status = "deferred(composed-of)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R11)"]
 
 [[test]]
@@ -1891,8 +1876,9 @@ area = "querying"
 ruby = "test_condition_utc_time_interpolation_with_default_timezone_local"
 class = "FinderTest"
 kind = "def"
-status = "deferred(time-zone-aware)"
-tags = ["spec-gap:12.20"]
+status = "na(R17)"
+decision = "D162"
+tags = ["spec-gap:12.20", "spec:12.20"]
 
 [[test]]
 id = "finder__test_hash_condition_utc_time_interpolation_with_default_timezone_local"
@@ -1901,8 +1887,9 @@ area = "querying"
 ruby = "test_hash_condition_utc_time_interpolation_with_default_timezone_local"
 class = "FinderTest"
 kind = "def"
-status = "deferred(time-zone-aware)"
-tags = ["spec-gap:12.20"]
+status = "na(R17)"
+decision = "D162"
+tags = ["spec-gap:12.20", "spec:12.20"]
 
 [[test]]
 id = "finder__test_condition_local_time_interpolation_with_default_timezone_utc"
@@ -2527,7 +2514,7 @@ area = "querying"
 ruby = "test_#last_for_a_model_with_composite_query_constraints"
 class = "FinderTest"
 kind = "test"
-status = "deferred(query-constraints)"
+status = "port"
 
 [[test]]
 id = "finder__test_first_for_a_model_with_composite_query_constraints"
@@ -2536,7 +2523,7 @@ area = "querying"
 ruby = "test_#first_for_a_model_with_composite_query_constraints"
 class = "FinderTest"
 kind = "test"
-status = "deferred(query-constraints)"
+status = "port"
 
 [[test]]
 id = "finder__test_find_with_a_single_composite_primary_key"
