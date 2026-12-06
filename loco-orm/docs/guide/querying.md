@@ -2672,7 +2672,7 @@ club.assoc(Club::members)
     .await?;
 ```
 
-`replace` links a target listed twice once, on a habtm and on a `has_many … through` alike, and adds only the missing links. `clear` and
+On a `has_many … through`, `replace` links a target listed twice twice (Rails does) and adds only the missing links; on a habtm it links it once. `clear` and
 `delete_all` on a `has_many` whose child keeps a counter cache move the owner's counter. The
 tested version is `guide_example` in `loco-orm/tests/c2_features.rs`.
 ## 64. Schema dump and database tasks

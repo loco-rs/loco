@@ -303,13 +303,15 @@ async fn through_and_counters(db: &Db) -> Result<()> {
     club.assoc(Club::members).push_with(db, &bob, Membership::new().note("guest")).await?;
     assert_eq!(club.related(Club::members).count(db).await?, 3);
 
-    // A target listed twice is linked once (as a habtm); `replace` adds only the missing links.
+    // A target listed twice is linked twice (Rails' `post.people = [a, a]`, which its own test
+    // pins); `replace` adds only the missing links.
     let members = club.assoc(Club::members);
     members.clear(db).await?;
-    assert_eq!(members.replace(db, &[ann.clone(), ann.clone()]).await?, 1);
-    assert_eq!(members.count(db).await?, 1);
+    assert_eq!(members.replace(db, &[ann.clone(), ann.clone()]).await?, 2);
+    assert_eq!(members.count(db).await?, 2);
+    assert_eq!(members.replace(db, &[ann.clone(), ann.clone()]).await?, 0);
     members.replace(db, &[ann.clone()]).await?;
-    assert_eq!(members.count(db).await?, 1);
+    assert_eq!(members.count(db).await?, 2);
     members.replace(db, &[bob.clone()]).await?;
     assert_eq!(members.ids(db).await?, vec![bob.id]);
     members.clear(db).await?;

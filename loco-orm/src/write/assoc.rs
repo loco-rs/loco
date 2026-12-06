@@ -1017,29 +1017,40 @@ where
             E: Executor,
         {
             let current = join_rows::<R, E>(&hops.0, &hops.1, owner, None, db).await?;
-            // A target listed twice is linked once (set semantics, as for a habtm): only the
+            let wanted: Vec<Bind> = targets.iter().map(|t| t.key().to_bind()).collect();
+            // A target listed twice is linked twice (Rails' `post.people = [a, a]`): only the
             // missing links are added, the existing ones stay.
-            let mut wanted: Vec<Bind> = Vec::new();
-            for target in targets {
-                let bind = target.key().to_bind();
-                if !wanted.contains(&bind) {
-                    wanted.push(bind);
-                }
-            }
-            let mut have: Vec<Bind> = Vec::new();
+            let mut have: Vec<(Bind, usize)> = Vec::new();
             let mut leaving = Vec::new();
             for row in current {
                 let column = crate::model::bind_of::<R::Join>(&row, hops.1.from_col);
                 match column {
-                    Some(bind) if wanted.contains(&bind) => have.push(bind),
+                    Some(bind) if wanted.contains(&bind) => {
+                        match have.iter_mut().find(|(b, _)| *b == bind) {
+                            Some((_, n)) => *n += 1,
+                            None => have.push((bind, 1)),
+                        }
+                    }
                     _ => leaving.push(row),
                 }
             }
             remove_join_rows::<R::Join, E>(&leaving, hops.1.from_col, <R as ThroughJoin>::DEPENDENT, db)
                 .await?;
             let mut added = 0;
+            let mut seen: Vec<(Bind, usize)> = Vec::new();
             for bind in wanted {
-                if !have.contains(&bind) {
+                let want = match seen.iter_mut().find(|(b, _)| *b == bind) {
+                    Some((_, n)) => {
+                        *n += 1;
+                        *n
+                    }
+                    None => {
+                        seen.push((bind.clone(), 1));
+                        1
+                    }
+                };
+                let had = have.iter().find(|(b, _)| *b == bind).map_or(0, |(_, n)| *n);
+                if want > had {
                     let join = join_values::<R>(&hops.0, &hops.1, owner, bind);
                     insert_in::<R::Join, E>(join, db).await?;
                     added += 1;
