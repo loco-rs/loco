@@ -4,10 +4,12 @@
 //! In particular the parenthesisation is a port of sea-query's `binary_expr` and
 //! `common_inner_expr_well_known_greater_precedence` (Q4, Q5): [`prec`] says what
 //! `legacy::expr` would have built, [`needs_parens`] says whether sea-query wraps it.
-//! `Exists`, `Scalar` and `InQuery` are `NotPorted` until S3 and fall back to legacy.
+//! `Exists`, `Scalar` and `InQuery` (S3) write their subquery through `select::select_into`;
+//! a subquery that is `NotPorted` (compound, `WITH`, lock) makes the whole statement fall back.
 #![allow(dead_code)] // routed through dml.rs
 
 use super::dialect::SqlDialect;
+use super::select::select_into;
 use super::sql::{Sink, SinkExt, SqlBuf};
 use crate::ast::{BinOp, FrameBound, FrameUnit, Func, Node, Nulls, WindowAst};
 use crate::error::{Dialect, Error, Result};
@@ -274,7 +276,6 @@ pub(crate) fn prec<D: SqlDialect>(node: &Node) -> Prec {
             _ => Prec::Atom,
         },
         Node::Keyed(inner, _) | Node::Aliased(inner, _) => prec::<D>(inner),
-        // Ported in S3; the parent falls back before this class is used.
         Node::Exists { negated, .. } => {
             if *negated {
                 Prec::Unary
@@ -836,9 +837,36 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
             out.push_char('"');
             Ok(())
         }
-        Node::Exists { .. } => Err(W::NotPorted("exists")),
-        Node::Scalar(_) => Err(W::NotPorted("scalar subquery")),
-        Node::InQuery { .. } => Err(W::NotPorted("in subquery")),
+        Node::Exists { query, negated } => {
+            if *negated {
+                out.push("NOT ");
+            }
+            out.push("EXISTS(");
+            select_into::<D, S>(query, out)?;
+            out.push_char(')');
+            Ok(())
+        }
+        Node::Scalar(query) => {
+            out.push_char('(');
+            select_into::<D, S>(query, out)?;
+            out.push_char(')');
+            Ok(())
+        }
+        Node::InQuery {
+            expr: inner,
+            query,
+            negated,
+        } => binary(
+            out,
+            if *negated { Op::NotIn } else { Op::In },
+            (prec::<D>(inner), |o: &mut S| expr::<D, S>(inner, o)),
+            (Prec::Atom, |o: &mut S| {
+                o.push_char('(');
+                select_into::<D, S>(query, o)?;
+                o.push_char(')');
+                Ok(())
+            }),
+        ),
         Node::Cast(inner, to) => {
             let name = match to {
                 LogicalType::BigInt => "BIGINT",
@@ -909,4 +937,4 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
