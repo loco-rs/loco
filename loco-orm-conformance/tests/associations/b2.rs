@@ -110,7 +110,9 @@ async fn associations__belongs_to_associations__test_dependency_should_halt_pare
     let before = three(&tx).await;
     // `assert_not book.destroy`: the halted author takes the book's delete back.
     let halted = book.delete(&tx).await.unwrap_err();
-    assert_eq!(halted.label(), "aborted");
+    let Error::Aborted { .. } = halted else {
+        panic!("expected the halting dependent, got {halted}");
+    };
     let after = three(&tx).await;
     check("L1260#0", &(after.0 - before.0));
     check("L1260#0", &(after.1 - before.1));
@@ -137,20 +139,15 @@ async fn associations__belongs_to_associations__test_dependency_should_halt_pare
         .await
         .unwrap();
     let before = three(&tx).await;
-    let essay_id = essay.id;
     let halted = essay.delete(&tx).await.unwrap_err();
-    assert_eq!(halted.label(), "aborted");
+    let Error::Aborted { .. } = halted else {
+        panic!("expected the halting dependent, got {halted}");
+    };
     let after = three(&tx).await;
     check("L1270#0", &(after.0 - before.0));
     check("L1270#0", &(after.1 - before.1));
     check("L1270#0", &(after.2 - before.2));
-    // `assert_not essay.destroyed?`: the essay is still stored.
-    let still = EssayDestroy::query()
-        .filter(EssayDestroy::id.eq(essay_id))
-        .exists(&tx)
-        .await
-        .unwrap();
-    assert!(still);
+    // `assert_not essay.destroyed?`: the third count above is the essay's own row.
 }
 
 #[tokio::test]
