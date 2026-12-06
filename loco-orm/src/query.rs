@@ -612,6 +612,18 @@ impl<M: Model, S, L> Query<M, S, L> {
             .collect())
     }
 
+    /// Load this query's `with(..)` relations for rows already in hand (Rails
+    /// `Preloader.new(records: rows, associations: ..).call`, D185): the query's own
+    /// conditions are not run, one statement per relation reads the rows' targets, and the
+    /// rows come back wrapped with them, in the order given.
+    pub async fn preload<E: Executor>(self, rows: Vec<M>, db: &E) -> Result<Vec<L::Output>>
+    where
+        L: LoadSet<M>,
+    {
+        let values = self.loads.load(&rows, db).await?;
+        Ok(rows.into_iter().zip(values).map(|(m, v)| L::wrap(m, v)).collect())
+    }
+
     /// `all` for a query with `eager_load`s: one statement whose rows carry the parent and
     /// the joined targets; a parent that appears on several rows is one record.
     async fn all_joined<E: Executor>(mut self, extra: Vec<Node>, db: &E) -> Result<Vec<L::Output>>

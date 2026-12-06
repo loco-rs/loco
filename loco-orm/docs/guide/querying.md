@@ -3572,3 +3572,25 @@ let there = Customer::query().offset(1).order_by(Customer::name.asc()).contains(
 A string primary key is `#[key]` on the field (`Subscriber::query().contains("foo".to_owned(), db)`). A
 composite key is not declared yet (`#[model]` takes one key). A value outside `i64` cannot be bound,
 so Rails' behaviour for it is guaranteed by the type.
+
+## 87. Preloading rows you already hold (A6, D185)
+
+`Query::preload(rows, db)` is Rails' `Preloader.new(records: rows, associations: ..).call`: the
+relations named with `with(..)` are loaded for rows already in hand. The query's own conditions
+are not run (only its loads are), one statement per relation reads the targets, and the rows come
+back wrapped with them, in the order given. A filter on the include is the preload's scope.
+
+```rust,ignore
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db, authors: Vec<Author>) -> Result<()> {
+let loaded = Author::query()
+    .with(Author::books.filter(Book::title.eq("Dune")))   // `scope: Book.where(title: "Dune")`
+    .preload(authors, db)
+    .await?;
+# let _ = loaded;
+# Ok(()) }
+```
+
+A through relation preloads as one joined statement (Rails reads one statement per hop and shares
+a hop between preloads of the same scope), so a statement count over several through relations
+differs from Rails' (GAPS `preload-grouped-statements`).

@@ -144,6 +144,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D174 | Unit E4: `Query::eager_load(rel)` reads a relation from the parent statement's LEFT JOIN (one statement; parents deduped; `has_many` + limit/offset windows the parent keys); 25 `eager_test` rows ported (13 more are `no-queries-type-guaranteed` gaps, D178) (guide §78). | see `decisions/D174.md` |
 | D180r | Coordinator ruling for Q6: a Rails finder assertion on an id outside i64 (RecordNotFound/nil) is a compile-time guarantee, because Loco keys and binds are i64. It is na(R17) under D61 with tag `spec:type-guaranteed:i64-key`, not a wide-integer gap. eager_load on a self-join without an alias is a D174 bug, not a missing feature. | coordinator |
 | D180 | Unit Q6: `finder_test` remainder, 50 rows in file order: 38 ported, 2 na (`spec:type-guaranteed:i64-key`), 6 known_gap (`composite-key-finder`, `eager-load-self-join`, `raw-sql-fragment`); no loco-orm change (guide §83) | see `decisions/D180.md` |
+| D185 | Unit A6: `Query::preload(rows, db)` loads `with(..)` relations for rows already held (Rails `Preloader#call`); 15 `associations_test` rows ported on it and on existing API, 28 composite-key rows (35 gaps in all) are `persistence-composite-key` gaps (guide §87). | see `decisions/D185.md` |
 | D179 | Unit T4: has_many_through remainder (50 rows: 16 ported, 4 `na`, 30 recorded gaps). Through writers store and find the join row by the source `belongs_to`'s `primary_key` column; a relation scope replaces the target's default-scope condition on the same column. | see `decisions/D179.md` |
 
 ## D61 — Absent is a gap, not an exclusion (supersedes D60; reopens D47 and SPEC §11/§12 exclusions)
@@ -1193,3 +1194,7 @@ Scope: the first rows of `has_many_associations_test` not passing at the baselin
 ## D177
 
 See `research/orm-eval/state/decisions/D177.md`.
+
+## D185 — Unit A6: associations_test remainder
+
+See `research/orm-eval/state/decisions/D185.md`.
