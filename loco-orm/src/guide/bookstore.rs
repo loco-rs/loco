@@ -161,3 +161,24 @@ pub struct Tagging {
     pub book_id: Id<Book>,
     pub tag_id: Id<Tag>,
 }
+
+// `Shop` and `Item` of `tests/q_features.rs`, used by querying.md §3.5 onwards.
+#[model(table = "q_shops")]
+#[has_many(items: Item)]
+pub struct Shop {
+    pub id: Id<Shop>,
+    pub name: String,
+}
+
+#[model(table = "q_items")]
+#[belongs_to(shop: Shop)]
+pub struct Item {
+    pub id: Id<Item>,
+    pub shop_id: Id<Shop>,
+    pub name: String,
+    pub note: Option<String>,
+    pub price: i32,
+    pub flags: i32,
+    #[column(default)]
+    pub stock: i32,
+}

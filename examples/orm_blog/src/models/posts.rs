@@ -69,7 +69,7 @@ pub type Listed = post::With<(post::author, post::tags)>;
 pub type Detail = post::With<(
     post::author,
     post::tags,
-    Include<post::comments, (Include<comment::author>, ())>,
+    Nested<post::comments, (comment::author,)>,
 )>;
 
 /// Lowercase letters, digits and dashes.

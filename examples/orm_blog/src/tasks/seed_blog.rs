@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use loco_rs::prelude::*;
+use loco_rs::{db, prelude::*};
 
 use crate::models::{comments::Comment, posts::Post, tags::Tag, users::User};
 
