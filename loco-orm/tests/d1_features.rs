@@ -154,7 +154,13 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .update_all(db)
         .await?;
     assert_eq!(changed, 2);
-    assert_eq!(Note::unscoped().filter(Note::title.eq("Old")).count(db).await?, 1);
+    assert_eq!(
+        Note::unscoped()
+            .filter(Note::title.eq("Old"))
+            .count(db)
+            .await?,
+        1
+    );
     assert_eq!(Note::query().delete_all(db).await?, 2);
     assert_eq!(Note::unscoped().count(db).await?, 1);
     Ok(())

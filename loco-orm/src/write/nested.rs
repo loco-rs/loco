@@ -60,7 +60,8 @@ pub trait NestedParams: Send + Sync + 'static {
     /// Rails' `reject_all_blank`: every attribute but `_destroy` is blank.
     #[doc(hidden)]
     fn __blank(&self) -> bool {
-        self.__id().is_none_or(|id| bind_blank(&id)) && self.__values().iter().all(|(_, b)| bind_blank(b))
+        self.__id().is_none_or(|id| bind_blank(&id))
+            && self.__values().iter().all(|(_, b)| bind_blank(b))
     }
 }
 
@@ -118,14 +119,19 @@ impl<'de, P: Deserialize<'de>> Deserialize<'de> for NestedMany<P> {
         /// A JSON object read in the order it was written (Rails' hash order).
         struct Ordered<P>(Vec<(String, P)>);
         impl<'de, P: Deserialize<'de>> Deserialize<'de> for Ordered<P> {
-            fn deserialize<D: Deserializer<'de>>(deserializer: D) -> std::result::Result<Self, D::Error> {
+            fn deserialize<D: Deserializer<'de>>(
+                deserializer: D,
+            ) -> std::result::Result<Self, D::Error> {
                 struct Walk<P>(PhantomData<P>);
                 impl<'de, P: Deserialize<'de>> serde::de::Visitor<'de> for Walk<P> {
                     type Value = Ordered<P>;
                     fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
                         f.write_str("a map of positions to nested attributes")
                     }
-                    fn visit_map<A: serde::de::MapAccess<'de>>(self, mut map: A) -> std::result::Result<Ordered<P>, A::Error> {
+                    fn visit_map<A: serde::de::MapAccess<'de>>(
+                        self,
+                        mut map: A,
+                    ) -> std::result::Result<Ordered<P>, A::Error> {
                         let mut entries = Vec::new();
                         while let Some(entry) = map.next_entry::<String, P>()? {
                             entries.push(entry);
@@ -212,12 +218,16 @@ where
                 .map(Some)
                 .map_err(D::Error::custom)
         }
-        Some(other) => serde_json::from_value::<T>(other).map(Some).map_err(D::Error::custom),
+        Some(other) => serde_json::from_value::<T>(other)
+            .map(Some)
+            .map_err(D::Error::custom),
     }
 }
 
 #[doc(hidden)]
-pub fn nested_flag<'de, D: Deserializer<'de>>(deserializer: D) -> std::result::Result<Option<bool>, D::Error> {
+pub fn nested_flag<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> std::result::Result<Option<bool>, D::Error> {
     use serde_json::Value;
     Ok(match Option::<Value>::deserialize(deserializer)? {
         None | Some(Value::Null) => None,
@@ -232,7 +242,9 @@ pub fn nested_flag<'de, D: Deserializer<'de>>(deserializer: D) -> std::result::R
 }
 
 #[doc(hidden)]
-pub fn nested_nullable<'de, D, T>(deserializer: D) -> std::result::Result<Option<Option<T>>, D::Error>
+pub fn nested_nullable<'de, D, T>(
+    deserializer: D,
+) -> std::result::Result<Option<Option<T>>, D::Error>
 where
     D: Deserializer<'de>,
     T: Deserialize<'de>,
@@ -311,7 +323,11 @@ where
     }
 
     /// The rows of the target with these keys, among the ones `base` reaches.
-    async fn among<E: Executor>(mut ast: crate::ast::SelectAst, ids: &[Bind], db: &E) -> Result<Vec<R::Target>> {
+    async fn among<E: Executor>(
+        mut ast: crate::ast::SelectAst,
+        ids: &[Bind],
+        db: &E,
+    ) -> Result<Vec<R::Target>> {
         if ids.is_empty() {
             return Ok(Vec::new());
         }
@@ -356,12 +372,19 @@ where
                 loaded = Some(match current() {
                     Some(mut ast) => {
                         ast.limit = Some(1);
-                        fetch_models::<R::Target, E>(ast, db).await?.into_iter().next()
+                        fetch_models::<R::Target, E>(ast, db)
+                            .await?
+                            .into_iter()
+                            .next()
                     }
                     None => None,
                 });
             }
-            let existing = if needs { loaded.as_ref().and_then(Option::as_ref) } else { None };
+            let existing = if needs {
+                loaded.as_ref().and_then(Option::as_ref)
+            } else {
+                None
+            };
             let matching = existing.filter(|record| {
                 R::UPDATE_ONLY || id.as_ref().is_some_and(|id| &record.key().to_bind() == id)
             });
@@ -385,13 +408,19 @@ where
     ///
     /// Creates are validated by `Graph::validate` already (when they need no read, see
     /// `__validate`); `creates` is true for the ones that were not.
-    fn validate_ops(&self, ops: &[(usize, Op<R::Target>)], creates: bool, errors: &mut ValidationErrors) {
+    fn validate_ops(
+        &self,
+        ops: &[(usize, Op<R::Target>)],
+        creates: bool,
+        errors: &mut ValidationErrors,
+    ) {
         for (index, op) in ops {
             let own = match op {
                 Op::Create(values) if creates => validate_new::<R::Target>(values),
                 Op::Create(_) => continue,
                 Op::Update(record, values) => {
-                    let mut changes = super::Changes::<R::Target, super::OneRow>::for_record(record.clone());
+                    let mut changes =
+                        super::Changes::<R::Target, super::OneRow>::for_record(record.clone());
                     for (column, bind) in values {
                         changes = changes.set(column, Node::Bind(bind.clone()));
                     }
@@ -435,7 +464,9 @@ where
                 None if !Self::rejected(params) => ops.push((index, Op::Create(params.__values()))),
                 None => {}
                 Some(id) => match existing.iter().find(|r| r.key().to_bind() == id) {
-                    Some(found) if Self::will_destroy(params) => ops.push((index, Op::Destroy(found.clone()))),
+                    Some(found) if Self::will_destroy(params) => {
+                        ops.push((index, Op::Destroy(found.clone())))
+                    }
                     Some(found) => {
                         if !self.ignored(params) {
                             ops.push((index, Op::Update(found.clone(), params.__values())));
@@ -453,7 +484,9 @@ where
                 _ => None,
             })
             .collect();
-        ops.retain(|(_, op)| !matches!(op, Op::Update(r, _) if doomed.contains(&r.key().to_bind())));
+        ops.retain(
+            |(_, op)| !matches!(op, Op::Update(r, _) if doomed.contains(&r.key().to_bind())),
+        );
         Ok((ops, None))
     }
 
@@ -468,10 +501,13 @@ where
         let parent_ast = || {
             fk.as_ref().map(|key| {
                 let mut ast = crate::query::Query::<R::Target>::new().into_ast();
-                ast.and_filter(Node::column(<R::Target as Model>::TABLE, <R::Target as Keyed>::KEY_COLUMN).binary(
-                    crate::ast::BinOp::Eq,
-                    Node::Bind(key.to_bind()),
-                ));
+                ast.and_filter(
+                    Node::column(
+                        <R::Target as Model>::TABLE,
+                        <R::Target as Keyed>::KEY_COLUMN,
+                    )
+                    .binary(crate::ast::BinOp::Eq, Node::Bind(key.to_bind())),
+                );
                 ast
             })
         };
@@ -485,7 +521,9 @@ where
         skip: bool,
         db: &E,
     ) -> Result<()> {
-        let (destroys, rest): (Vec<_>, Vec<_>) = ops.into_iter().partition(|(_, op)| matches!(op, Op::Destroy(_)));
+        let (destroys, rest): (Vec<_>, Vec<_>) = ops
+            .into_iter()
+            .partition(|(_, op)| matches!(op, Op::Destroy(_)));
         for (_, op) in destroys {
             if let Op::Destroy(record) = op {
                 delete_record::<R::Target, E>(&record, db).await?;
@@ -529,7 +567,12 @@ where
     /// The entries that become a new record without a read are validated with the owner, so
     /// `validate()` reports both. An update, a `update_only` relation and a unknown id wait for
     /// `__resolve`.
-    fn __validate(&self, errors: &mut ValidationErrors, _: bool, _: &mut Vec<(&'static str, usize)>) {
+    fn __validate(
+        &self,
+        errors: &mut ValidationErrors,
+        _: bool,
+        _: &mut Vec<(&'static str, usize)>,
+    ) {
         if R::UPDATE_ONLY {
             return;
         }
@@ -553,7 +596,14 @@ where
         db: &E,
     ) -> Result<()> {
         let prepared = if R::KIND == "belongs_to" {
-            self.resolve_parent(&current.map(|r| bind_text(&r.key().to_bind())).unwrap_or_default(), current, db).await?
+            self.resolve_parent(
+                &current
+                    .map(|r| bind_text(&r.key().to_bind()))
+                    .unwrap_or_default(),
+                current,
+                db,
+            )
+            .await?
         } else if let Some(record) = current {
             let Some(key) = R::source_key(record) else {
                 return Err(Error::Configuration(format!(
@@ -590,7 +640,15 @@ where
         let (ops, _) = match self.prepared.take() {
             Some(prepared) => prepared,
             None => {
-                let prepared = self.resolve_parent(&current.map(|r| bind_text(&r.key().to_bind())).unwrap_or_default(), current, db).await?;
+                let prepared = self
+                    .resolve_parent(
+                        &current
+                            .map(|r| bind_text(&r.key().to_bind()))
+                            .unwrap_or_default(),
+                        current,
+                        db,
+                    )
+                    .await?;
                 let mut errors = ValidationErrors::new();
                 self.validate_ops(&prepared.0, true, &mut errors);
                 if !skip && !errors.is_empty() {
@@ -654,10 +712,17 @@ where
         if let Some(old) = replaced {
             // A new `has_one` replaces the current one: it is deleted or set free.
             match R::REPLACE {
-                Some(Dependent::Delete | Dependent::DeleteAll) => delete_record::<R::Target, E>(&old, db).await?,
+                Some(Dependent::Delete | Dependent::DeleteAll) => {
+                    delete_record::<R::Target, E>(&old, db).await?
+                }
                 _ => {
-                    write_columns::<R::Target, E>(&old, vec![(hop.to_col, null_bind::<R::Target>(hop.to_col))], true, db)
-                        .await?;
+                    write_columns::<R::Target, E>(
+                        &old,
+                        vec![(hop.to_col, null_bind::<R::Target>(hop.to_col))],
+                        true,
+                        db,
+                    )
+                    .await?;
                 }
             }
         }

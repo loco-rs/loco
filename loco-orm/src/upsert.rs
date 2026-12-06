@@ -229,7 +229,9 @@ pub trait SetValue<C: Column, N, W> {
     fn set_node(self) -> Node;
 }
 
-impl<C: Column<Null = NotNull>, V: Operand<C, C::Type, Null = NotNull>> SetValue<C, NotNull, Plain> for V {
+impl<C: Column<Null = NotNull>, V: Operand<C, C::Type, Null = NotNull>> SetValue<C, NotNull, Plain>
+    for V
+{
     type Out = V::Out;
     fn set_node(self) -> Node {
         self.operand_node().0
@@ -373,9 +375,13 @@ impl<M: Writable, S: Ready, R> UpsertOn<M, S, R> {
     ) -> crate::error::Result<Vec<InsertAst>> {
         let mut rows = Self::deduplicated(self.rows.clone(), &self.target);
         crate::write::check_rows::<M>(&mut rows)?;
-        Ok(plan_statements::<M>(rows, now, limit, returning, &|columns, explicit| {
-            Some(self.conflict(columns, explicit, now))
-        }))
+        Ok(plan_statements::<M>(
+            rows,
+            now,
+            limit,
+            returning,
+            &|columns, explicit| Some(self.conflict(columns, explicit, now)),
+        ))
     }
 }
 

@@ -11,8 +11,8 @@
 )]
 
 use loco_orm::prelude::*;
-use loco_orm::raw;
 use loco_orm::query::Clause;
+use loco_orm::raw;
 
 #[model(table = "r1_writers")]
 #[has_many(notes: Note)]
@@ -177,7 +177,12 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
     let ann = Writer::new().name("Ann").create(db).await?;
     let bob = Writer::new().name("Bob").create(db).await?;
     for (w, title, score) in [(ann.id, "a", 1), (ann.id, "b", 2), (bob.id, "c", 3)] {
-        Note::new().writer_id(w).title(title).score(score).create(db).await?;
+        Note::new()
+            .writer_id(w)
+            .title(title)
+            .score(score)
+            .create(db)
+            .await?;
     }
     Ok(())
 }
@@ -199,9 +204,15 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let titles = |rows: Vec<Note>| rows.into_iter().map(|n| n.title).collect::<Vec<_>>();
     let in12 = || Note::filter(Note::score.in_list([1, 2])).order_by(Note::id.asc());
     // The later condition on the column replaces the earlier one.
-    let merged = in12().merge(Note::filter(Note::score.eq(2))).all(db).await?;
+    let merged = in12()
+        .merge(Note::filter(Note::score.eq(2)))
+        .all(db)
+        .await?;
     assert_eq!(titles(merged), ["b"]);
-    let merged = in12().merge(Note::filter(Note::score.eq(3))).all(db).await?;
+    let merged = in12()
+        .merge(Note::filter(Note::score.eq(3)))
+        .all(db)
+        .await?;
     assert_eq!(titles(merged), ["c"]);
     // `limit` of the other query wins, orders add up.
     let merged = Note::query()
@@ -216,7 +227,12 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .all(db)
         .await?;
     assert_eq!(titles(either), ["a", "c"]);
-    assert!(Note::query().distinct().or(Note::query()).all(db).await.is_err());
+    assert!(Note::query()
+        .distinct()
+        .or(Note::query())
+        .all(db)
+        .await
+        .is_err());
     Ok(())
 }
 

@@ -4,16 +4,22 @@
 mod assoc;
 mod graph;
 mod nested;
-pub use nested::{nested_flag, nested_key, nested_nullable, IntoEntries, Nested, NestedMany, NestedModel, NestedParams, NestedRel};
-pub use graph::{Destroy, Graph, IntoChild, Kid, Kids, Parent, Pending, Has, Belongs};
-pub use assoc::{HabtmOf, retarget_keyed_row, retarget_unkeyed_row, remove_keyed_rows, remove_unkeyed_rows, Assoc, BelongsToOf, Built, HasManyOf, Collection, HasOneOf, Joined, Owns, PartialRow, ThroughJoin, ThroughManyOf, ThroughOneOf};
+pub use assoc::{
+    remove_keyed_rows, remove_unkeyed_rows, retarget_keyed_row, retarget_unkeyed_row, Assoc,
+    BelongsToOf, Built, Collection, HabtmOf, HasManyOf, HasOneOf, Joined, Owns, PartialRow,
+    ThroughJoin, ThroughManyOf, ThroughOneOf,
+};
+pub use graph::{Belongs, Destroy, Graph, Has, IntoChild, Kid, Kids, Parent, Pending};
+pub use nested::{
+    nested_flag, nested_key, nested_nullable, IntoEntries, Nested, NestedMany, NestedModel,
+    NestedParams, NestedRel,
+};
 pub mod callbacks;
 pub mod dirty;
 
 use std::marker::PhantomData;
 
 use crate::ast::{BinOp, DeleteAst, Func, InsertAst, Node, SelectAst, UpdateAst};
-use dirty::{AttributeChange, ColumnRef, Saved};
 use crate::error::Dialect;
 use crate::error::{Error, Result};
 use crate::exec::{Deferred, Executor, MultiStatement, Suits};
@@ -21,6 +27,7 @@ use crate::expr::{AssignExpr, Operand};
 use crate::model::{key_filter, Column, Draft, Keyed, Model, Morph, Op, Writable};
 use crate::scope::Within;
 use crate::types::{Bind, LogicalType, NotNull, SqlType, Timestamp};
+use dirty::{AttributeChange, ColumnRef, Saved};
 
 /// Create-shape state: the required column has a value.
 #[derive(Clone, Copy, Debug)]
@@ -39,7 +46,11 @@ pub(crate) fn column_names<M: Model>() -> Vec<&'static str> {
 /// column gets the instant, a `NaiveDateTime` column its UTC wall clock, a `Date` column
 /// (Rails' `updated_on` on a date column) its UTC date.
 pub(crate) fn stamp_bind<M: Model>(column: &str, now: Timestamp) -> Bind {
-    match M::COLUMNS.iter().find(|c| c.name == column).map(|c| c.logical) {
+    match M::COLUMNS
+        .iter()
+        .find(|c| c.name == column)
+        .map(|c| c.logical)
+    {
         Some(LogicalType::NaiveDateTime) => Bind::NaiveDateTime(now.naive_utc()),
         Some(LogicalType::Date) => Bind::Date(now.date_naive()),
         _ => now.to_bind(),
@@ -87,7 +98,9 @@ fn record_filter<M: Keyed>(record: &M) -> Node {
     let mut key = key_filter::<M>(&record.key());
     // A default scope declared `all_queries` reaches the record's own writes (D109).
     if M::ALL_QUERIES
-        && let Some(scope) = M::__all_queries_scope(crate::query::Query::<M>::raw()).into_ast().filter
+        && let Some(scope) = M::__all_queries_scope(crate::query::Query::<M>::raw())
+            .into_ast()
+            .filter
     {
         key = key.and(scope);
     }
@@ -185,7 +198,10 @@ fn scope_defaults<M: Model>(given: &mut Vec<(&'static str, Bind)>) {
     if !M::SCOPED {
         return;
     }
-    let Some(filter) = M::__default_scope(crate::query::Query::<M>::raw()).into_ast().filter else {
+    let Some(filter) = M::__default_scope(crate::query::Query::<M>::raw())
+        .into_ast()
+        .filter
+    else {
         return;
     };
     for (column, bind) in equalities::<M>(filter) {
@@ -280,7 +296,10 @@ where
         Ok(out)
     }
     match db.__bulk_pool() {
-        Some(pool) if asts.len() > 1 => pool.transaction(async |tx| go(&asts, tx, decode).await).await,
+        Some(pool) if asts.len() > 1 => {
+            pool.transaction(async |tx| go(&asts, tx, decode).await)
+                .await
+        }
         _ => go(&asts, db, decode).await,
     }
 }
@@ -323,7 +342,9 @@ fn take_marks(given: &mut Vec<(&'static str, Bind)>) -> (bool, u64) {
 /// Whether a create with these values passes the model's `#[validate]` rules (Rails
 /// `valid?` on a new record); rules that need a query (`unique`) are not run.
 #[doc(hidden)]
-pub fn validate_new<M: Model>(given: &[(&'static str, Bind)]) -> Result<(), crate::error::ValidationErrors> {
+pub fn validate_new<M: Model>(
+    given: &[(&'static str, Bind)],
+) -> Result<(), crate::error::ValidationErrors> {
     let mut values = given.to_vec();
     let (_, contexts) = take_marks(&mut values);
     rules_phase::<M>(&mut Draft::creating(&mut values).in_contexts(contexts))
@@ -332,7 +353,9 @@ pub fn validate_new<M: Model>(given: &[(&'static str, Bind)]) -> Result<(), crat
 /// [`validate_new`] without the chain's validation callbacks: a graph checks its records up
 /// front with this, and the callbacks run once, when each record is written.
 #[doc(hidden)]
-pub fn validate_new_rules<M: Model>(given: &[(&'static str, Bind)]) -> Result<(), crate::error::ValidationErrors> {
+pub fn validate_new_rules<M: Model>(
+    given: &[(&'static str, Bind)],
+) -> Result<(), crate::error::ValidationErrors> {
     let mut values = given.to_vec();
     let (_, contexts) = take_marks(&mut values);
     match check_rules::<M>(&Draft::creating(&mut values).in_contexts(contexts)) {
@@ -364,7 +387,11 @@ fn check_rules<M: Model>(draft: &Draft<'_, M>) -> Result<()> {
         M::__validate(draft, &mut errors);
     }
     if let Some(chain) = chain {
-        let op = if draft.record().is_none() { Op::Create } else { Op::Update };
+        let op = if draft.record().is_none() {
+            Op::Create
+        } else {
+            Op::Update
+        };
         chain.validate_all(draft, op, &mut errors);
     }
     if errors.is_empty() {
@@ -377,7 +404,11 @@ fn check_rules<M: Model>(draft: &Draft<'_, M>) -> Result<()> {
 /// [`check_rules`] between the chain's `before_validation` and `after_validation`: `valid?`
 /// without a query. A callback's own `Err` (an abort) is reported as a validation failure.
 fn rules_phase<M: Model>(draft: &mut Draft<'_, M>) -> Result<(), crate::error::ValidationErrors> {
-    let op = if draft.record().is_none() { Op::Create } else { Op::Update };
+    let op = if draft.record().is_none() {
+        Op::Create
+    } else {
+        Op::Update
+    };
     let chain = if M::HOOKED { M::__chain() } else { None };
     if let Some(chain) = chain {
         if chain.run_before_validation(draft, op).is_err() {
@@ -397,7 +428,11 @@ fn rules_phase<M: Model>(draft: &mut Draft<'_, M>) -> Result<(), crate::error::V
 /// `before_validation`, every rule, `after_validation`: Rails' `valid?`. The callbacks
 /// are the model's chain (none for a model without hooks).
 async fn validation_phase<M: Model, E: Executor>(draft: &mut Draft<'_, M>, db: &E) -> Result<()> {
-    let op = if draft.record().is_none() { Op::Create } else { Op::Update };
+    let op = if draft.record().is_none() {
+        Op::Create
+    } else {
+        Op::Update
+    };
     let chain = if M::HOOKED { M::__chain() } else { None };
     if let Some(chain) = chain {
         chain.run_before_validation(draft, op)?;
@@ -417,7 +452,11 @@ async fn check_all<M: Model, E: Executor>(draft: &Draft<'_, M>, db: &E) -> Resul
     }
     let mut errors = crate::error::ValidationErrors::new();
     if let Some(chain) = chain {
-        let op = if draft.record().is_none() { Op::Create } else { Op::Update };
+        let op = if draft.record().is_none() {
+            Op::Create
+        } else {
+            Op::Update
+        };
         chain.validate_all(draft, op, &mut errors);
     }
     if M::VALIDATED {
@@ -460,11 +499,10 @@ pub async fn unique_taken<M: Model, E: Executor>(
         let column = Node::column(M::TABLE, name);
         match bind {
             Bind::Null(_) => Node::IsNull(Box::new(column)),
-            Bind::Text(_) if lowered => Node::Func(crate::ast::Func::Lower, vec![column])
-                .binary(
-                    BinOp::Eq,
-                    Node::Func(crate::ast::Func::Lower, vec![Node::Bind(bind)]),
-                ),
+            Bind::Text(_) if lowered => Node::Func(crate::ast::Func::Lower, vec![column]).binary(
+                BinOp::Eq,
+                Node::Func(crate::ast::Func::Lower, vec![Node::Bind(bind)]),
+            ),
             bind => column.binary(BinOp::Eq, Node::Bind(bind)),
         }
     };
@@ -507,7 +545,8 @@ where
         M::__before_create(&mut Draft::creating(&mut given))?;
     }
     if !skip {
-        validation_phase::<M, E>(&mut Draft::creating(&mut given).in_contexts(contexts), db).await?;
+        validation_phase::<M, E>(&mut Draft::creating(&mut given).in_contexts(contexts), db)
+            .await?;
     }
     let pending = begin_write::<M>(&mut given, Op::Create)?;
     if M::GENERATED {
@@ -565,7 +604,11 @@ where
             table: P::TABLE,
             sets,
             filter: Some(key_filter::<P>(&key)),
-            returning: if P::HOOKED { column_names::<P>() } else { Vec::new() },
+            returning: if P::HOOKED {
+                column_names::<P>()
+            } else {
+                Vec::new()
+            },
         };
         let statement = crate::render::update(&ast, db.dialect())?;
         if !P::HOOKED {
@@ -682,8 +725,8 @@ where
                     dialect: db.dialect(),
                 });
             };
-            let mut filter = Node::column(hop.to_table, hop.to_col)
-                .binary(BinOp::Eq, Node::Bind(key.to_bind()));
+            let mut filter =
+                Node::column(hop.to_table, hop.to_col).binary(BinOp::Eq, Node::Bind(key.to_bind()));
             if let Some(why) = hop.scope.pending {
                 return Err(Error::Unsupported {
                     feature: why,
@@ -734,7 +777,11 @@ where
 /// `DeleteAll`: one `DELETE`) or have their `source` key set to `NULL` (`Nullify`);
 /// `Restrict` refuses while a target is reached. `T` must be one plain link.
 #[doc(hidden)]
-pub async fn run_dependent_through<R, T, E>(how: Dependent, source: &R::Source, db: &E) -> Result<()>
+pub async fn run_dependent_through<R, T, E>(
+    how: Dependent,
+    source: &R::Source,
+    db: &E,
+) -> Result<()>
 where
     R: crate::load::Relation,
     R::Target: Keyed,
@@ -828,7 +875,8 @@ where
         &DeleteAst {
             table: join.to_table,
             filter: Some(
-                Node::column(join.to_table, join.to_col).binary(BinOp::Eq, Node::Bind(key.to_bind())),
+                Node::column(join.to_table, join.to_col)
+                    .binary(BinOp::Eq, Node::Bind(key.to_bind())),
             ),
         },
         db.dialect(),
@@ -1079,9 +1127,13 @@ impl<M: Writable> InsertMany<M> {
         let conflict = self.ignore_conflicts;
         let mut rows = self.rows;
         check_rows::<M>(&mut rows)?;
-        Ok(plan_statements::<M>(rows, now, limit, returning, &|_, _| {
-            conflict.then(crate::ast::ConflictAst::ignore)
-        }))
+        Ok(plan_statements::<M>(
+            rows,
+            now,
+            limit,
+            returning,
+            &|_, _| conflict.then(crate::ast::ConflictAst::ignore),
+        ))
     }
 
     /// Insert the rows and return how many were inserted. No rows, no statement.
@@ -1280,7 +1332,11 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             return Ok(());
         };
         let mut sets = self.sets.clone();
-        validation_phase::<M, E>(&mut Draft::updating(record, &mut sets).in_contexts(self.contexts), db).await
+        validation_phase::<M, E>(
+            &mut Draft::updating(record, &mut sets).in_contexts(self.contexts),
+            db,
+        )
+        .await
     }
 
     /// Check the rules of this context as well (Rails `save(context:)`): the first call
@@ -1311,7 +1367,10 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         E: Executor + Suits<M::Write>,
     {
         let (record, changes) = match pool_of::<M, E>(db) {
-            Some(pool) => pool.transaction(async |tx| self.update_in(tx).await).await?,
+            Some(pool) => {
+                pool.transaction(async |tx| self.update_in(tx).await)
+                    .await?
+            }
             None => self.update_in(db).await?,
         };
         Ok(Saved::new(record, changes))
@@ -1418,7 +1477,11 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             M::__before_update(&mut Draft::updating(&record, &mut sets))?;
         }
         if !skip_validation {
-            validation_phase::<M, E>(&mut Draft::updating(&record, &mut sets).in_contexts(contexts), db).await?;
+            validation_phase::<M, E>(
+                &mut Draft::updating(&record, &mut sets).in_contexts(contexts),
+                db,
+            )
+            .await?;
         }
         let pending = match if M::HOOKED { M::__chain() } else { None } {
             Some(chain) => chain.begin(&mut Draft::updating(&record, &mut sets), Op::Update)?,
@@ -1537,7 +1600,12 @@ impl<M: Writable> Changes<M, ManyRows> {
         self.update_all_at(time, true, db).await
     }
 
-    async fn update_all_at<E>(self, time: Option<Timestamp>, touch_only: bool, db: &E) -> Result<u64>
+    async fn update_all_at<E>(
+        self,
+        time: Option<Timestamp>,
+        touch_only: bool,
+        db: &E,
+    ) -> Result<u64>
     where
         E: Executor + Suits<M::Write>,
     {
@@ -1564,7 +1632,10 @@ impl<M: Writable> Changes<M, ManyRows> {
                 if !sets.iter().any(|(name, _)| *name == updated_at) {
                     sets.push((
                         updated_at,
-                        Node::Bind(stamp_bind::<M>(updated_at, time.unwrap_or_else(|| db.now()))),
+                        Node::Bind(stamp_bind::<M>(
+                            updated_at,
+                            time.unwrap_or_else(|| db.now()),
+                        )),
                     ));
                 }
             }

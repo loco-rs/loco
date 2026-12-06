@@ -116,7 +116,12 @@ fn a_join_to_a_subtype_carries_its_type_condition() {
     // Rails: `Keeper.joins(:hounds)` is `INNER JOIN beasts ON .. AND beasts.kind = 'Hound'`.
     snap(
         "join",
-        |d| Keeper::query().join(Keeper::hounds).select(Keeper::id).to_sql(d),
+        |d| {
+            Keeper::query()
+                .join(Keeper::hounds)
+                .select(Keeper::id)
+                .to_sql(d)
+        },
         r#"SELECT "t3_keepers"."id" FROM "t3_keepers" INNER JOIN "t3_beasts" ON "t3_beasts"."keeper_id" = "t3_keepers"."id" AND "t3_beasts"."kind" = ?"#,
         r#"SELECT "t3_keepers"."id" FROM "t3_keepers" INNER JOIN "t3_beasts" ON "t3_beasts"."keeper_id" = "t3_keepers"."id" AND "t3_beasts"."kind" = $1"#,
     );
@@ -144,7 +149,10 @@ async fn widen_to_another_table_is_a_configuration_error() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
     seed(&db, &SQLITE_DDL).await?;
     let outcome = Mutt::query().widen::<Keeper>().all(&db).await;
-    assert!(matches!(outcome, Err(Error::Configuration(_))), "{outcome:?}");
+    assert!(
+        matches!(outcome, Err(Error::Configuration(_))),
+        "{outcome:?}"
+    );
     Ok(())
 }
 
@@ -159,16 +167,32 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
 async fn guide_sti_associations(db: &Db) -> Result<()> {
     let ann = Keeper::new().name("Ann").create(db).await?;
     let bob = Keeper::new().name("Bob").create(db).await?;
-    Hound::new().name("Rex").keeper_id(ann.id).create(db).await?;
+    Hound::new()
+        .name("Rex")
+        .keeper_id(ann.id)
+        .create(db)
+        .await?;
     Mutt::new().name("Mix").keeper_id(ann.id).create(db).await?;
-    Hound::new().name("Fido").keeper_id(bob.id).create(db).await?;
+    Hound::new()
+        .name("Fido")
+        .keeper_id(bob.id)
+        .create(db)
+        .await?;
 
     // The preload of the subtype association skips the sibling's row.
-    let keepers = Keeper::query().with(Keeper::hounds).order_by(Keeper::id).all(db).await?;
+    let keepers = Keeper::query()
+        .with(Keeper::hounds)
+        .order_by(Keeper::id)
+        .all(db)
+        .await?;
     assert_eq!(keepers[0].hounds().len(), 1);
     assert_eq!(keepers[0].hounds()[0].name, "Rex");
     // The base association still sees both.
-    let keepers = Keeper::query().with(Keeper::beasts).order_by(Keeper::id).all(db).await?;
+    let keepers = Keeper::query()
+        .with(Keeper::beasts)
+        .order_by(Keeper::id)
+        .all(db)
+        .await?;
     assert_eq!(keepers[0].beasts().len(), 2);
     // A join counts only the subtype's rows.
     let joined = Keeper::query().join(Keeper::hounds).count(db).await?;
@@ -181,9 +205,13 @@ async fn guide_sti_associations(db: &Db) -> Result<()> {
 async fn guide_sti_writes(pool: &Db) -> Result<()> {
     let tx = pool.begin().await?;
     let db = &tx;
-    let made = Hound::query().create(Hound::new().name("Via query"), db).await?;
+    let made = Hound::query()
+        .create(Hound::new().name("Via query"), db)
+        .await?;
     assert_eq!(made.kind, Kind::Hound);
-    Mutt::insert_many([Mutt::new().name("Bulk")]).run(db).await?;
+    Mutt::insert_many([Mutt::new().name("Bulk")])
+        .run(db)
+        .await?;
     Hound::upsert(Hound::new().id(Id::new(900)).name("Upserted"))
         .on_conflict(Hound::id)
         .update_all_columns()
@@ -196,7 +224,13 @@ async fn guide_sti_writes(pool: &Db) -> Result<()> {
 
     // `widen` keeps the target's default scope: `Loud` hides the hound named "Quiet".
     Hound::new().name("Quiet").create(db).await?;
-    assert_eq!(Hound::query().filter(Hound::name.eq("Quiet")).count(db).await?, 1);
+    assert_eq!(
+        Hound::query()
+            .filter(Hound::name.eq("Quiet"))
+            .count(db)
+            .await?,
+        1
+    );
     let loud = Hound::query().widen::<Loud>().all(db).await?;
     assert!(loud.iter().all(|b| b.name != "Quiet"));
 

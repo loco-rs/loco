@@ -37,7 +37,11 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
         raw::execute(statement).run(db).await?;
     }
     for n in 1..=5 {
-        Post::new().title(format!("post {n}")).author_id(n % 2).create(db).await?;
+        Post::new()
+            .title(format!("post {n}"))
+            .author_id(n % 2)
+            .create(db)
+            .await?;
     }
     Ok(())
 }
@@ -75,14 +79,23 @@ fn snapshots(range: &Batch<Post>, second: &Batch<Post>, constrained: &Batch<Post
 /// `Post.in_batches(of: 2)`: each batch is a relation; `update_all` / `delete_all` run per batch.
 async fn guide_in_batches(db: &Db) -> Result<()> {
     let batches = Post::query().in_batches(2).all(db).await?;
-    assert_eq!(batches.iter().map(Batch::len).collect::<Vec<_>>(), [2, 2, 1]);
+    assert_eq!(
+        batches.iter().map(Batch::len).collect::<Vec<_>>(),
+        [2, 2, 1]
+    );
     assert!(batches.iter().all(|b| !b.is_loaded()));
-    let constrained = Post::filter(Post::author_id.eq(1)).in_batches(2).all(db).await?;
+    let constrained = Post::filter(Post::author_id.eq(1))
+        .in_batches(2)
+        .all(db)
+        .await?;
     assert_eq!(constrained.len(), 2);
     snapshots(&batches[0], &batches[1], &constrained[0]);
     // Loaded batches carry their rows.
     let loaded = Post::query().in_batches(2).load(true).all(db).await?;
-    assert_eq!(loaded.iter().map(ids).collect::<Vec<_>>(), vec![vec![1, 2], vec![3, 4], vec![5]]);
+    assert_eq!(
+        loaded.iter().map(ids).collect::<Vec<_>>(),
+        vec![vec![1, 2], vec![3, 4], vec![5]]
+    );
     // Descending, bounded by `start` and `finish`.
     let walked = Post::query()
         .in_batches(2)
@@ -92,12 +105,28 @@ async fn guide_in_batches(db: &Db) -> Result<()> {
         .load(true)
         .all(db)
         .await?;
-    assert_eq!(walked.iter().map(ids).collect::<Vec<_>>(), vec![vec![4, 3], vec![2]]);
+    assert_eq!(
+        walked.iter().map(ids).collect::<Vec<_>>(),
+        vec![vec![4, 3], vec![2]]
+    );
     // `first` stops the walk after one batch.
-    assert_eq!(Post::query().in_batches(2).first(db).await?.map(|b| b.len()), Some(2));
+    assert_eq!(
+        Post::query()
+            .in_batches(2)
+            .first(db)
+            .await?
+            .map(|b| b.len()),
+        Some(2)
+    );
     // A query with an order of its own can refuse to drop it.
-    let refused = Post::query().order_by(Post::title).in_batches(2).error_on_ignore(true);
-    assert!(matches!(refused.each(db, async |_| Ok(())).await, Err(Error::Configuration(_))));
+    let refused = Post::query()
+        .order_by(Post::title)
+        .in_batches(2)
+        .error_on_ignore(true);
+    assert!(matches!(
+        refused.each(db, async |_| Ok(())).await,
+        Err(Error::Configuration(_))
+    ));
     // Rows already in memory are sliced with no statement.
     let rows = Post::query().all(db).await?;
     let slices = loco_orm::loaded_batches(rows, 2, None, None, BatchOrder::Desc);
@@ -107,7 +136,9 @@ async fn guide_in_batches(db: &Db) -> Result<()> {
 
 /// `Post.where(..).load_async`: a handle that is read later.
 async fn guide_load_async(db: &Db) -> Result<()> {
-    let mut posts = Post::filter(Post::author_id.eq(1)).order_by(Post::id).load_async(db);
+    let mut posts = Post::filter(Post::author_id.eq(1))
+        .order_by(Post::id)
+        .load_async(db);
     assert!(posts.is_scheduled() && posts.is_loaded() && posts.is_async());
     // Two queries in flight together, read together.
     let mut count = Post::query().count_async(db);
@@ -134,7 +165,12 @@ async fn guide_load_async(db: &Db) -> Result<()> {
 /// A limit of zero walks nothing, whichever way batches are cut.
 async fn zero_limit(db: &Db) -> Result<()> {
     for ranges in [false, true] {
-        let n = Post::query().limit(0).in_batches(2).use_ranges(ranges).each(db, async |_| Ok(())).await?;
+        let n = Post::query()
+            .limit(0)
+            .in_batches(2)
+            .use_ranges(ranges)
+            .each(db, async |_| Ok(()))
+            .await?;
         assert_eq!(n, 0);
     }
     Ok(())
@@ -146,10 +182,16 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     guide_load_async(db).await?;
     zero_limit(db).await?;
     // Bulk writes per batch.
-    let n = Post::query().in_batches(2).update_all(db, |c| c.title("x")).await?;
+    let n = Post::query()
+        .in_batches(2)
+        .update_all(db, |c| c.title("x"))
+        .await?;
     assert_eq!(n, 5);
     assert_eq!(Post::filter(Post::title.eq("x")).count(db).await?, 5);
-    let n = Post::filter(Post::id.gt(Id::new(2))).in_batches(2).delete_all(db).await?;
+    let n = Post::filter(Post::id.gt(Id::new(2)))
+        .in_batches(2)
+        .delete_all(db)
+        .await?;
     assert_eq!(n, 3);
     assert_eq!(Post::query().count(db).await?, 2);
     // A model with no `updated_at` has nothing to touch.
@@ -194,7 +236,10 @@ async fn file_backed_sqlite_spawns() -> Result<()> {
     drop(posts);
     drop(db);
     let _ = std::fs::remove_file(&path);
-    for url in ["sqlite::memory:", "sqlite://file:l1mem?mode=memory&cache=shared"] {
+    for url in [
+        "sqlite::memory:",
+        "sqlite://file:l1mem?mode=memory&cache=shared",
+    ] {
         let memory = Db::connect(url).await?;
         assert!(!memory.supports_concurrent_connections(), "{url}");
         seed(&memory, &SQLITE_DDL).await?;

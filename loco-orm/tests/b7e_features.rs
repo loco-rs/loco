@@ -312,7 +312,14 @@ async fn guide_calculations(db: &Db) -> Result<()> {
     assert_eq!(big().sum(Score::points, db).await?, Some(13));
     assert_eq!(big().maximum(Score::ratio, db).await?, Some(2.0));
     // A limit or offset on the query does not change which rows are aggregated.
-    assert_eq!(Score::query().limit(1).offset(1).sum(Score::points, db).await?, Some(15));
+    assert_eq!(
+        Score::query()
+            .limit(1)
+            .offset(1)
+            .sum(Score::points, db)
+            .await?,
+        Some(15)
+    );
     Ok(())
 }
 
@@ -597,7 +604,9 @@ async fn postgres() -> Result<()> {
             r#"SELECT setval(pg_get_serial_sequence($1, $2), COALESCE(MAX("id"), 1), MAX("id") IS NOT NULL) FROM "b7e_tags""#
         ]
     );
-    for table in ["comments", "posts", "people", "tags", "scores", "rules", "slugs"] {
+    for table in [
+        "comments", "posts", "people", "tags", "scores", "rules", "slugs",
+    ] {
         raw::execute(&format!("DROP TABLE b7e_{table}"))
             .run(&db)
             .await?;

@@ -101,10 +101,17 @@ async fn guide_unique_and_contexts(db: &Db) -> Result<()> {
     let dup = user!("ann@example.com").create(db).await.unwrap_err();
     assert_eq!(kinds(&dup, User::email), vec![ErrorKind::Taken]);
     // Updating the record itself does not count its own row.
-    ann.clone().change().email("ann@example.com").update(db).await?;
+    ann.clone()
+        .change()
+        .email("ann@example.com")
+        .update(db)
+        .await?;
     // `on = create` runs only on an insert; `on = update` only on an update.
     let no_note = ann.clone().change().note(" ").update(db).await;
-    assert_eq!(kinds(&no_note.unwrap_err(), User::note), vec![ErrorKind::Blank]);
+    assert_eq!(
+        kinds(&no_note.unwrap_err(), User::note),
+        vec![ErrorKind::Blank]
+    );
     Ok(())
 }
 
@@ -114,7 +121,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     }
     let log = recording(db);
     guide_unique_and_contexts(db).await?;
-    let ann = User::query().filter(User::email.eq("ann@example.com")).first(db).await?.unwrap();
+    let ann = User::query()
+        .filter(User::email.eq("ann@example.com"))
+        .first(db)
+        .await?
+        .unwrap();
 
     // The SQL Rails sends: the key excluded on update, scope columns ANDed on.
     log.lock().unwrap().clear();
@@ -127,22 +138,36 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .await;
     let selects = unique_selects(&log);
     assert!(
-        selects.iter().any(|sql| sql.contains(r#""v1_users"."handle" = "#)
-            && sql.contains(r#""v1_users"."id" <> "#)
-            && sql.contains(r#""v1_users"."org" = "#)),
+        selects
+            .iter()
+            .any(|sql| sql.contains(r#""v1_users"."handle" = "#)
+                && sql.contains(r#""v1_users"."id" <> "#)
+                && sql.contains(r#""v1_users"."org" = "#)),
         "{selects:?}"
     );
 
     // Scope: the same handle in another org is free, in the same org it is taken.
-    user!("bob@example.com", 2, "h", "bob@example.com").create(db).await?;
-    let other = user!("cat@example.com", 3, "h", "cat@example.com").create(db).await;
+    user!("bob@example.com", 2, "h", "bob@example.com")
+        .create(db)
+        .await?;
+    let other = user!("cat@example.com", 3, "h", "cat@example.com")
+        .create(db)
+        .await;
     assert!(other.is_ok());
-    let same = user!("dan@example.com", 2, "h", "dan@example.com").create(db).await.unwrap_err();
+    let same = user!("dan@example.com", 2, "h", "dan@example.com")
+        .create(db)
+        .await
+        .unwrap_err();
     assert_eq!(kinds(&same, User::handle), vec![ErrorKind::Taken]);
 
     // Case-insensitive: `Eve` collides with `eve`; the default stays case-sensitive.
-    user!("eve@example.com", 1, "eve@example.com", "eve").create(db).await?;
-    let nick = user!("eve2@example.com", 1, "eve2@example.com", "EVE").create(db).await.unwrap_err();
+    user!("eve@example.com", 1, "eve@example.com", "eve")
+        .create(db)
+        .await?;
+    let nick = user!("eve2@example.com", 1, "eve2@example.com", "EVE")
+        .create(db)
+        .await
+        .unwrap_err();
     assert_eq!(kinds(&nick, User::nick), vec![ErrorKind::Taken]);
     user!("Eve@Example.com").create(db).await?;
 
@@ -150,16 +175,32 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     user!("n1@example.com").create(db).await?;
     user!("n2@example.com").create(db).await?;
     user!("c1@example.com").code("x").create(db).await?;
-    let code = user!("c2@example.com").code("x").create(db).await.unwrap_err();
+    let code = user!("c2@example.com")
+        .code("x")
+        .create(db)
+        .await
+        .unwrap_err();
     assert_eq!(kinds(&code, User::code), vec![ErrorKind::Taken]);
 
     // The same badge under another scope (handle) is free.
-    user!("b1@example.com", 1, "bh", "b1@example.com").badge("q").create(db).await?;
-    let badge = user!("b2@example.com", 1, "bh2", "b2@example.com").badge("q").create(db).await;
-    assert!(badge.is_ok(), "different scope handle values do not collide");
+    user!("b1@example.com", 1, "bh", "b1@example.com")
+        .badge("q")
+        .create(db)
+        .await?;
+    let badge = user!("b2@example.com", 1, "bh2", "b2@example.com")
+        .badge("q")
+        .create(db)
+        .await;
+    assert!(
+        badge.is_ok(),
+        "different scope handle values do not collide"
+    );
 
     // A custom message.
-    user!("m1@example.com", 1, "mh", "m1@example.com").badge("z").create(db).await?;
+    user!("m1@example.com", 1, "mh", "m1@example.com")
+        .badge("z")
+        .create(db)
+        .await?;
     let taken = user!("m2@example.com", 1, "mh", "m2@example.com")
         .badge("z")
         .create(db)
@@ -168,7 +209,10 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let Error::Validation(errors) = &taken else {
         panic!("not a validation error");
     };
-    assert!(errors.full_messages().iter().any(|m| m.contains("is taken here")));
+    assert!(errors
+        .full_messages()
+        .iter()
+        .any(|m| m.contains("is taken here")));
 
     // Contexts. `on = create` does not run on an update.
     let mut fresh = user!("ctx@example.com").create(db).await?;
@@ -186,9 +230,15 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(kinds(&no_pw, User::password), vec![ErrorKind::Blank]);
     // A named context: `source` is required in `import` only.
     assert!(user!("i1@example.com").validate().is_ok());
-    let import = user!("i1@example.com").context(UserContext::Import).validate();
+    let import = user!("i1@example.com")
+        .context(UserContext::Import)
+        .validate();
     assert_eq!(
-        import.unwrap_err().kinds_on(User::source).cloned().collect::<Vec<_>>(),
+        import
+            .unwrap_err()
+            .kinds_on(User::source)
+            .cloned()
+            .collect::<Vec<_>>(),
         vec![ErrorKind::Blank]
     );
     user!("i2@example.com")
@@ -197,13 +247,29 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .create(db)
         .await?;
     // An update in a named context runs the plain rules, the update rules and the named.
-    let upd = fresh.clone().change().source(" ").context(UserContext::Import).update(db).await;
-    assert_eq!(kinds(&upd.unwrap_err(), User::source), vec![ErrorKind::Blank]);
+    let upd = fresh
+        .clone()
+        .change()
+        .source(" ")
+        .context(UserContext::Import)
+        .update(db)
+        .await;
+    assert_eq!(
+        kinds(&upd.unwrap_err(), User::source),
+        vec![ErrorKind::Blank]
+    );
 
     // skip_validation skips the uniqueness query too.
     let before = unique_selects(&log).len();
-    user!("ann@example.com").skip_validation().create(db).await?;
-    assert_eq!(unique_selects(&log).len(), before, "no uniqueness query ran");
+    user!("ann@example.com")
+        .skip_validation()
+        .create(db)
+        .await?;
+    assert_eq!(
+        unique_selects(&log).len(),
+        before,
+        "no uniqueness query ran"
+    );
 
     // The check runs inside the write's transaction: a duplicate made in it is seen.
     let result = db
@@ -213,7 +279,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         })
         .await;
     assert!(matches!(result, Err(Error::Validation(_))));
-    assert!(User::query().filter(User::email.eq("tx@example.com")).first(db).await?.is_none());
+    assert!(User::query()
+        .filter(User::email.eq("tx@example.com"))
+        .first(db)
+        .await?
+        .is_none());
     Ok(())
 }
 
