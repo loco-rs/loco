@@ -15,8 +15,8 @@
 )]
 
 use loco_orm::prelude::*;
-use loco_orm::Dialect;
 use loco_orm::raw;
+use loco_orm::Dialect;
 
 /// The class names stored in `t2_animals.kind` (`inheritance_column`).
 #[db_enum]
@@ -115,7 +115,8 @@ where
     );
 }
 
-const COLUMNS: &str = r#""t2_animals"."id", "t2_animals"."kind", "t2_animals"."name", "t2_animals"."owner_id""#;
+const COLUMNS: &str =
+    r#""t2_animals"."id", "t2_animals"."kind", "t2_animals"."name", "t2_animals"."owner_id""#;
 
 #[test]
 fn a_subtype_selects_its_kinds() {

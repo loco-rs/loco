@@ -764,6 +764,9 @@ All take `&E where E: Executor` last and return `impl Future<Output = Result<..>
 | `paginate(page, page_size, db)` | `Page<..>` | §4.7 |
 | `keyset(&ks)` | `KeysetQuery<..>` | §4.7 |
 | `size(db)`, `is_empty(db)`, `many(db)`, `has_none(db)`, `exactly_one(db)`, `take(db)`, `load(db)` | `usize`, `bool`, `Option<..>`, `Loaded<..>` | relation state (D171): `size` is `COUNT` (a limit applies); `is_empty`/`has_none` one `SELECT 1 .. LIMIT 1`; `many`/`exactly_one` count at most two; `take` is `LIMIT 1` with no added order; `load` returns the `Loaded` rows, whose `size`/`any`/`many`/`reset` send nothing. `update_all` with nothing to set is `Error::Configuration` |
+| `Select::size(db)`, `is_empty(db)`, `many(db)` | `usize`, `bool` | the same predicates on a relation that carries a `select(..)` (D181): `COUNT(*)` over the select as it is, `SELECT 1 .. LIMIT 1`, a count capped at two |
+| `from_query(inner)` | `Query` | Rails `Model.from(relation, table_name)` (D181): the rows come from `inner` (a query of the same model) as a derived table aliased as the model's table |
+| `create_or_find_by` reads back with `rewhere` (D181) | `(M, bool)` | after a unique collision the row is read with the condition replacing the query's own conditions on the same columns (Rails `rewhere(attributes).take!`) |
 | `first_or_create_many(shapes, db)`; `change().touch_all(time, db)`, `.touch_all_columns(cols, time, db)` | `Vec<M>`; `u64` | Rails `first_or_create([..])` (the first row alone, else `create_many`); `touch_all(:created_at, time:)`: the named stamp columns and the managed `updated_at` ones, one `UPDATE .. WHERE` (D171) |
 | `batches(size, db)` | `Batches<..>` | §4.10 |
 | `stream(db)` | `impl Stream<Item = Result<M>> + Send` | §4.10; no loads |
@@ -3168,3 +3171,5 @@ what follows is what no test covers. Each risk is owned by a proof or cell.
 `#[belongs_to(.., dependent = delete | delete_all)]` (D170, guide §74) deletes the target after the owner's own `DELETE` (`delete`: through the target's delete and callbacks; `delete_all`: one statement). A preload binds at most 10 000 keys per statement and runs one statement per chunk.
 
 `primary_key = field` on a relation (D170): the link compares another column than the key (a target column of a `belongs_to`, an own field of a `has_one`/`has_many`; the relation's `Key` is that column's type). `Relation::is(&target)` is Rails' `where(rel: record)`. `.with(Rel.optional())` on a `#[morph_to]` preload reads a gone target as `None`. `has_one`/`has_many(.., touch)` touches the owned rows when the owner is updated, deleted or touched; `Model::touch` also touches `belongs_to(.., touch)` parents.
+
+`Query::count` and `Query::ids` over a query that eager-loads a `has_many` (`eager_load`) count and list each parent once, and a distinct `count` without a window or grouping is `COUNT(DISTINCT key)` (D183, guide §85).

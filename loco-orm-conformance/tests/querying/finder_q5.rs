@@ -32,7 +32,11 @@ async fn finder__test_find_with_custom_select_excluding_id() {
         .select((Topic::id, Topic::title))
         .all(&tx)
         .await
-        .map(|rows| rows.into_iter().map(|(id, _title)| *id.get()).collect::<Vec<_>>());
+        .map(|rows| {
+            rows.into_iter()
+                .map(|(id, _title)| *id.get())
+                .collect::<Vec<_>>()
+        });
     check("L68", &rows);
 }
 
@@ -303,7 +307,10 @@ mod nth {
         check("L1269", &TopicByTitle::query().first(&tx).await);
         let (last, sql) = capture(TopicByTitle::query().last(&tx)).await;
         check("L1270", &last);
-        check("L1272", &ordered(&sql, "ORDER BY topics.title DESC, topics.id DESC LIMIT"));
+        check(
+            "L1272",
+            &ordered(&sql, "ORDER BY topics.title DESC, topics.id DESC LIMIT"),
+        );
     }
 }
 
@@ -313,8 +320,8 @@ mod conditions {
     use loco_orm_conformance::ar::assoc::t3::Topic;
     use loco_orm_conformance::ar::assoc::{Author, Comment, Post};
     use loco_orm_conformance::fixtures::posts;
-    use loco_orm_conformance::ser::Ser;
     use loco_orm_conformance::prelude::*;
+    use loco_orm_conformance::ser::Ser;
 
     const POSTS: &[&str] = &["posts", "comments", "authors", "author_addresses"];
     const TOPICS: &[&str] = &["topics"];
@@ -470,7 +477,8 @@ mod conditions {
             .unwrap();
         let rows = Post::filter(Post::id.is_null()).all(&tx).await;
         // The recorded value is the relation `Post.where(id: nil)`, which has no records.
-        let relation = rows.map(|r| serde_json::json!({ "__relation": "Post", "records": r.ser() }));
+        let relation =
+            rows.map(|r| serde_json::json!({ "__relation": "Post", "records": r.ser() }));
         check("L1802", &relation);
     }
 }

@@ -71,11 +71,15 @@ async fn insert_all__test_insert_all_returns_primary_key_if_returning_is_support
     // `insert_all!` answers the key by default; `returning_keys` is that answer.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let keys = Book::insert_many([book("Rework")]).returning_keys(&tx).await;
-    let columns = keys.map(|keys| vec![column_name(Book::id); keys.len().min(1)]
-        .into_iter()
-        .map(|name| name.to_string())
-        .collect::<Vec<_>>());
+    let keys = Book::insert_many([book("Rework")])
+        .returning_keys(&tx)
+        .await;
+    let columns = keys.map(|keys| {
+        vec![column_name(Book::id); keys.len().min(1)]
+            .into_iter()
+            .map(|name| name.to_string())
+            .collect::<Vec<_>>()
+    });
     check("L105", &columns);
 }
 
@@ -717,7 +721,9 @@ async fn insert_all__test_upsert_all_implicitly_sets_timestamps_on_update_when_m
         .create(&tx)
         .await
         .unwrap();
-    upsert_ship("RSS Sir David Attenborough", &tx).await.unwrap();
+    upsert_ship("RSS Sir David Attenborough", &tx)
+        .await
+        .unwrap();
     let ship = StampedShip::find(Id::new(101), &tx).await.unwrap();
     check("L683", &ship.created_at.map(|t| t.year()));
     check("L684", &ship.created_on.map(|t| t.year()));
@@ -727,7 +733,7 @@ async fn insert_all__test_upsert_all_implicitly_sets_timestamps_on_update_when_m
 
 // ---- STI row (unit T3, D126) -------------------------------------------------------------------
 mod sti {
-    use loco_orm_conformance::ar::assoc::t3::{Category, WhichCategory, SpecialCategory};
+    use loco_orm_conformance::ar::assoc::t3::{Category, SpecialCategory, WhichCategory};
     use loco_orm_conformance::prelude::*;
 
     fn stored(kind: Option<WhichCategory>) -> Option<&'static str> {
@@ -742,11 +748,22 @@ mod sti {
         let cx = Cx::new(&["categories"]).await;
         let tx = cx.tx().await;
         let before = Category::query().count(&tx).await.unwrap();
-        SpecialCategory::insert_many([SpecialCategory::new().name("First")]).run(&tx).await.unwrap();
-        Category::insert_many([Category::new().name("Second").type_(None)]).run(&tx).await.unwrap();
+        SpecialCategory::insert_many([SpecialCategory::new().name("First")])
+            .run(&tx)
+            .await
+            .unwrap();
+        Category::insert_many([Category::new().name("Second").type_(None)])
+            .run(&tx)
+            .await
+            .unwrap();
         let after = Category::query().count(&tx).await.unwrap();
         check("L375", &(after - before));
-        let mut last = Category::query().order_by(Category::id.desc()).limit(2).all(&tx).await.unwrap();
+        let mut last = Category::query()
+            .order_by(Category::id.desc())
+            .limit(2)
+            .all(&tx)
+            .await
+            .unwrap();
         last.reverse();
         check("L380", &stored(last[0].type_));
         check("L381", &stored(last[1].type_));

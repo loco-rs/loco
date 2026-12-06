@@ -140,12 +140,15 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D171 | Unit R2: relation state on `Query` (`size`, `is_empty`, `many`, `has_none`, `exactly_one`, `take`, `load` -> `Loaded`), `update_all` with nothing to set is an error; 36 rows ported across `relations_test`, `relation/update_all_test` (guide §75). | R2 |
 | D169 | Unit Q4: `Query::find_many` (Rails `find([ids])`) and `Query::contains` (`include?`/`member?`), `exists` probe is `SELECT 1 AS one`; 47 finder/calculations rows ported. | Rails parity for `find` with arrays and `include?`; see decisions/D169.md. |
 | D170 | Unit E3: `belongs_to(.., dependent = delete \| delete_all)` runs after the owner's DELETE; preloads chunk at 10 000 keys; belongs_to counter-cache, has_one dependence and eager rows ported; stale `relation-through` stubs re-slugged. | see `decisions/D170.md` |
+| D181 | Unit R5: `Select::size/is_empty/many`, `Query::from_query`, `create_or_find_by` reads back with `rewhere`; 36 `relations_test` rows ported, 14 gaps (guide §84). | see `decisions/D181.md` |
 | D178 | Porting Rails `assert_no_queries { record.assoc }` rows: an accessor on loaded data is sync by type in Loco, so a zero-statement capture around it proves nothing and is not a port. Such a row asserts (a) the load's own statement count and SQL where Rails recorded them, and/or (b) the accessor's value through the oracle. With neither available it is known_gap `no-queries-type-guaranteed`. | coordinator |
 | D174 | Unit E4: `Query::eager_load(rel)` reads a relation from the parent statement's LEFT JOIN (one statement; parents deduped; `has_many` + limit/offset windows the parent keys); 25 `eager_test` rows ported (13 more are `no-queries-type-guaranteed` gaps, D178) (guide §78). | see `decisions/D174.md` |
+| D182 | Unit O1: nested oracle keys `L<line>[#n]/<k>:<kind>` address the assertions recorded inside an `assert_no_queries` / `assert_queries_count` / `assert_queries_match` block (same masking, skip and `ORACLE_PERTURB` handling as outer keys); 16 gapped rows ported, Q6's folded `exists?` booleans unfolded | see `decisions/D182.md` |
 | D180r | Coordinator ruling for Q6: a Rails finder assertion on an id outside i64 (RecordNotFound/nil) is a compile-time guarantee, because Loco keys and binds are i64. It is na(R17) under D61 with tag `spec:type-guaranteed:i64-key`, not a wide-integer gap. eager_load on a self-join without an alias is a D174 bug, not a missing feature. | coordinator |
 | D180 | Unit Q6: `finder_test` remainder, 50 rows in file order: 38 ported, 2 na (`spec:type-guaranteed:i64-key`), 6 known_gap (`composite-key-finder`, `eager-load-self-join`, `raw-sql-fragment`); no loco-orm change (guide §83) | see `decisions/D180.md` |
 | D185 | Unit A6: `Query::preload(rows, db)` loads `with(..)` relations for rows already held (Rails `Preloader#call`); 15 `associations_test` rows ported on it and on existing API, 28 composite-key rows (35 gaps in all) are `persistence-composite-key` gaps (guide §87). | see `decisions/D185.md` |
 | D179 | Unit T4: has_many_through remainder (50 rows: 16 ported, 4 `na`, 30 recorded gaps). Through writers store and find the join row by the source `belongs_to`'s `primary_key` column; a relation scope replaces the target's default-scope condition on the same column. | see `decisions/D179.md` |
+| D183 | Unit C3: 49 `calculations_test` rows (32 ported, 16 gapped in `calculations_c3.rs`, one kept S2 gap); `Query::count` / `Query::ids` count and list each parent once over an `eager_load` of a `has_many`, a distinct count is `COUNT(DISTINCT key)`; new oracle `check_inner` reads an `assert_equal` inside a block assertion. | see `decisions/D183.md` |
 
 ## D61 — Absent is a gap, not an exclusion (supersedes D60; reopens D47 and SPEC §11/§12 exclusions)
 
@@ -1198,3 +1201,11 @@ See `research/orm-eval/state/decisions/D177.md`.
 ## D185 — Unit A6: associations_test remainder
 
 See `research/orm-eval/state/decisions/D185.md`.
+
+## D182
+
+See `research/orm-eval/state/decisions/D182.md`.
+
+## D183
+
+See `research/orm-eval/state/decisions/D183.md`.

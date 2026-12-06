@@ -18,7 +18,8 @@ const FIXTURES: &[&str] = &[
 ];
 
 #[tokio::test]
-async fn associations__left_outer_join_association__test_merging_multiple_left_joins_from_different_associations() {
+async fn associations__left_outer_join_association__test_merging_multiple_left_joins_from_different_associations(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let comments_with_ratings = || Comment::query().left_join(Comment::ratings);
@@ -29,7 +30,9 @@ async fn associations__left_outer_join_association__test_merging_multiple_left_j
     };
     let inner = Author::query().join(Author::posts).merge_joined(posts());
     check("L21", &inner.count(&tx).await.unwrap());
-    let outer = Author::query().left_join(Author::posts).merge_joined(posts());
+    let outer = Author::query()
+        .left_join(Author::posts)
+        .merge_joined(posts());
     check("L24", &outer.count(&tx).await.unwrap());
 }
 
@@ -41,7 +44,9 @@ async fn associations__left_outer_join_association__test_merging_left_joins_shou
     let no_comments = Post::query()
         .left_join(Post::comments)
         .filter(Comment::id.is_null());
-    let merged = Author::query().left_join(Author::posts).merge_joined(no_comments);
+    let merged = Author::query()
+        .left_join(Author::posts)
+        .merge_joined(no_comments);
     check("L48", &merged.count(&tx).await.unwrap());
 }
 

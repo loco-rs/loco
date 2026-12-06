@@ -356,74 +356,80 @@ pub mod assoc {
     use loco_orm::prelude::*;
     use loco_orm::Model;
 
-    /// Unit R4: the `where_test` and `update_all_test` models (`src/ar/assoc/r4.rs`).
-    pub mod r4;
+    pub mod a3;
+    pub mod a5;
+    /// Unit O1: the nested-oracle through-preload models (`src/ar/assoc/o1.rs`).
+    pub mod o1;
     /// Unit F1: the association fixture models (`src/ar/assoc/f1.rs`).
     pub mod f1;
-    pub mod s1;
     pub mod k1;
     pub mod n1;
     pub mod n2;
     pub mod a3;
     pub mod a5;
     pub mod a6;
+    /// Unit R4: the `where_test` and `update_all_test` models (`src/ar/assoc/r4.rs`).
+    pub mod r4;
+    pub mod s1;
 
+    /// Unit A2: the autosave models (`src/ar/assoc/a2.rs`).
+    pub mod a2;
+    /// Unit C1: the collection-proxy models (`src/ar/assoc/c1.rs`).
+    pub mod c1;
+    /// Unit C2: the collection-write models (`src/ar/assoc/c2.rs`).
+    pub mod c2;
+    /// Unit D1: the default-scope models (`src/ar/assoc/d1.rs`).
+    pub mod d1;
+    /// Unit D2: the dirty, persistence and transaction-callback models (`src/ar/assoc/d2.rs`).
+    pub mod d2;
+    pub mod e3;
+    pub mod e4;
     /// Unit F2: the has_many fixture models (`src/ar/assoc/f2.rs`).
     pub mod f2;
-    pub mod v1;
     /// Unit F3: the eager-load fixture models (`src/ar/assoc/f3.rs`).
     pub mod f3;
-    pub mod p1;
-    /// Unit S2: schema-reflection helpers (`src/ar/assoc/s2.rs`).
-    pub mod s2;
     pub mod h1;
     /// Unit I1: the `inverse_of` models (`src/ar/assoc/i1.rs`).
     pub mod i1;
     /// Unit I2: the counter-cache models (`src/ar/assoc/i2.rs`).
     pub mod i2;
-    pub mod w1;
-    pub mod w2;
-    /// Unit C1: the collection-proxy models (`src/ar/assoc/c1.rs`).
-    pub mod c1;
-    /// Unit A2: the autosave models (`src/ar/assoc/a2.rs`).
-    pub mod a2;
-    /// Unit Q2: the query-cache models (`src/ar/assoc/q2.rs`).
-    pub mod q2;
-    pub mod y1;
-    /// Unit D1: the default-scope models (`src/ar/assoc/d1.rs`).
-    pub mod d1;
-    /// Unit D2: the dirty, persistence and transaction-callback models (`src/ar/assoc/d2.rs`).
-    pub mod d2;
+    pub mod j1;
+    pub mod p1;
     /// Unit R1: the relation-merge models (`src/ar/assoc/r1.rs`).
     pub mod p3b;
+    /// Unit Q2: the query-cache models (`src/ar/assoc/q2.rs`).
+    pub mod q2;
     pub mod r1;
-    /// Unit Z1: the deprecated-association (`DATS`) models (`src/ar/assoc/z1.rs`).
-    pub mod z1;
-    pub mod j1;
+    /// Unit S2: schema-reflection helpers (`src/ar/assoc/s2.rs`).
+    pub mod s2;
     /// Unit T2: the single-table-inheritance models (`src/ar/assoc/t2.rs`).
     pub mod t2;
-    /// Unit C2: the collection-write models (`src/ar/assoc/c2.rs`).
-    pub mod c2;
     /// Unit T3: the STI families of the deferred `sti` rows (`src/ar/assoc/t3.rs`).
     pub mod t3;
     /// Unit T4: the has_many :through remainder (`src/ar/assoc/t4.rs`).
     pub mod t4;
-    pub mod e3;
-    pub mod e4;
+    pub mod v1;
+    pub mod w1;
+    pub mod w2;
+    pub mod y1;
+    /// Unit Z1: the deprecated-association (`DATS`) models (`src/ar/assoc/z1.rs`).
+    pub mod z1;
 
+    /// Unit H3: the annotated-association and string-keyed has_many models (`src/ar/assoc/h3.rs`).
+    pub mod h3;
     /// Unit L1: the batches, async-load and strict-loading models (`src/ar/assoc/l1.rs`).
     pub mod l1;
-    /// Unit R2: the relation-state models (`src/ar/assoc/r2.rs`).
-    pub mod r2;
     /// Unit Q3: the implicit-order, `composed_of` and alias models (`src/ar/assoc/q3.rs`).
     pub mod q3;
     pub mod q5b;
     pub mod q6;
-    /// Unit H3: the annotated-association and string-keyed has_many models (`src/ar/assoc/h3.rs`).
-    pub mod h3;
     pub mod h4;
+    /// Unit R2: the relation-state models (`src/ar/assoc/r2.rs`).
+    pub mod r2;
+    pub mod c3;
     /// Unit R3: the scoping and relation-composition models (`src/ar/assoc/r3.rs`).
     pub mod r3;
+    pub mod r5;
 
     /// `Company` with the associations of `Firm` / `DependentFirm` (`company.rb`).
     ///
@@ -617,7 +623,12 @@ pub mod assoc {
             if let Some(attrs) = v["attributes"].as_object_mut() {
                 if attrs.contains_key("credit_limit") {
                     // `accounts` has a 64-character column SQLite cannot name here.
-                    let width = if crate::oracle::Dialect::current() == crate::oracle::Dialect::Postgres { 63 } else { 64 };
+                    let width =
+                        if crate::oracle::Dialect::current() == crate::oracle::Dialect::Postgres {
+                            63
+                        } else {
+                            64
+                        };
                     attrs.insert("a".repeat(width), serde_json::Value::Null);
                     return v;
                 }

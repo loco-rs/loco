@@ -11,5 +11,8 @@ async fn validations__absence_validation__test_non_association() {
     let _tx = cx.tx().await;
     // `validates_absence_of :name`: a new human without a name is valid, with one it is not.
     check("L16", &AbsentNameHuman::new().validate().is_ok());
-    check("L17", &AbsentNameHuman::new().name("Alex").validate().is_err());
+    check(
+        "L17",
+        &AbsentNameHuman::new().name("Alex").validate().is_err(),
+    );
 }

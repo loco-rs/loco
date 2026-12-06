@@ -290,11 +290,17 @@ async fn migration__check_constraint__test_validate_check_constraint_by_name() {
         .await
         .unwrap_or_else(|e| panic!("add_check_not_valid: {e}"));
     // `refute_predicate` records the negation of `validated?`.
-    check("L174", &reflected(&m, "trades").await.first().map(|c| !c.validated));
+    check(
+        "L174",
+        &reflected(&m, "trades").await.first().map(|c| !c.validated),
+    );
     m.apply(|s| s.validate_check("trades", "quantity_check"))
         .await
         .unwrap_or_else(|e| panic!("validate_check: {e}"));
-    check("L177", &reflected(&m, "trades").await.first().map(|c| c.validated));
+    check(
+        "L177",
+        &reflected(&m, "trades").await.first().map(|c| c.validated),
+    );
 }
 
 #[tokio::test]
@@ -304,10 +310,14 @@ async fn migration__check_constraint__test_validated_check_constraint_exists() {
     }
     // `check_constraint_exists?(.., name:, validate: true)`.
     async fn validated_exists(m: &Mig) -> bool {
-        reflected(m, "trades")
-            .await
-            .iter()
-            .any(|c| c.name.as_deref().map(|n| rails_name("trades", n)).as_deref() == Some("quantity_check") && c.validated)
+        reflected(m, "trades").await.iter().any(|c| {
+            c.name
+                .as_deref()
+                .map(|n| rails_name("trades", n))
+                .as_deref()
+                == Some("quantity_check")
+                && c.validated
+        })
     }
     let mut m = setup().await;
     m.apply(|s| s.add_check_not_valid("trades", "quantity_check", "quantity > 0"))
@@ -319,4 +329,3 @@ async fn migration__check_constraint__test_validated_check_constraint_exists() {
         .unwrap_or_else(|e| panic!("validate_check: {e}"));
     check("L185", &validated_exists(&m).await);
 }
-

@@ -95,10 +95,16 @@ fn p(dialect: Dialect, n: usize) -> String {
 
 /// `Topic.update_counters(id, replies_count: 2)` and friends.
 async fn guide_counters_page(db: &Db, id: Id<Topic>) -> Result<()> {
-    Topic::counters([id]).add(Topic::replies_count, 2).update(db).await?;
+    Topic::counters([id])
+        .add(Topic::replies_count, 2)
+        .update(db)
+        .await?;
     assert_eq!(Topic::find(id, db).await?.replies_count, Some(3));
     // The counter is thrown off; `reset_counters` counts the rows.
-    Topic::counters([id]).reset(Topic::replies).update(db).await?;
+    Topic::counters([id])
+        .reset(Topic::replies)
+        .update(db)
+        .await?;
     assert_eq!(Topic::find(id, db).await?.replies_count, Some(1));
     Ok(())
 }
@@ -110,24 +116,52 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let col = format!(r#"COALESCE("d165_topics"."replies_count", {})"#, n(1));
 
     // `add`: COALESCE(col, 0) + n, no `updated_at`.
-    let got = sent(db, || async { Topic::counters([id]).add(Topic::replies_count, -3).update(db).await.map(|_| ()) }).await;
+    let got = sent(db, || async {
+        Topic::counters([id])
+            .add(Topic::replies_count, -3)
+            .update(db)
+            .await
+            .map(|_| ())
+    })
+    .await;
     snap(
         "add",
         &got,
-        &[&format!(r#"UPDATE "d165_topics" SET "replies_count" = {col} - {} WHERE "d165_topics"."id" = {}"#, n(2), n(3))],
+        &[&format!(
+            r#"UPDATE "d165_topics" SET "replies_count" = {col} - {} WHERE "d165_topics"."id" = {}"#,
+            n(2),
+            n(3)
+        )],
     );
     assert_eq!(Topic::find(id, db).await?.replies_count, Some(-2));
     assert_eq!(Topic::find(id, db).await?.updated_at.is_some(), true);
     // A batch of keys is one `IN`; a missing row is not an error.
-    let got = sent(db, || async { Topic::counters([id, Id::new(999)]).add(Topic::replies_count, 2).update(db).await.map(|_| ()) }).await;
+    let got = sent(db, || async {
+        Topic::counters([id, Id::new(999)])
+            .add(Topic::replies_count, 2)
+            .update(db)
+            .await
+            .map(|_| ())
+    })
+    .await;
     snap(
         "add several",
         &got,
-        &[&format!(r#"UPDATE "d165_topics" SET "replies_count" = {col} + {} WHERE "d165_topics"."id" IN ({}, {})"#, n(2), n(3), n(4))],
+        &[&format!(
+            r#"UPDATE "d165_topics" SET "replies_count" = {col} + {} WHERE "d165_topics"."id" IN ({}, {})"#,
+            n(2),
+            n(3),
+            n(4)
+        )],
     );
     // `touch` also sets `updated_at`; `touch_columns` the named columns too.
     let got = sent(db, || async {
-        Topic::counters([id]).add(Topic::replies_count, 1).touch_columns(Topic::written_on).update(db).await.map(|_| ())
+        Topic::counters([id])
+            .add(Topic::replies_count, 1)
+            .touch_columns(Topic::written_on)
+            .update(db)
+            .await
+            .map(|_| ())
     })
     .await;
     snap(
@@ -135,19 +169,33 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         &got,
         &[&format!(
             r#"UPDATE "d165_topics" SET "replies_count" = {col} + {}, "updated_at" = {}, "written_on" = {} WHERE "d165_topics"."id" = {}"#,
-            n(2), n(3), n(4), n(5)
+            n(2),
+            n(3),
+            n(4),
+            n(5)
         )],
     );
     let topic = Topic::find(id, db).await?;
     assert!(topic.updated_at.is_some() && topic.written_on.is_some());
     // `reset` counts the related rows (one `COUNT` and one `UPDATE` per key).
-    let got = sent(db, || async { Topic::counters([id]).reset(Topic::replies).update(db).await.map(|_| ()) }).await;
+    let got = sent(db, || async {
+        Topic::counters([id])
+            .reset(Topic::replies)
+            .update(db)
+            .await
+            .map(|_| ())
+    })
+    .await;
     assert_eq!(got.len(), 2, "{got:?}");
     assert!(got[0].starts_with("SELECT"), "{got:?}");
     snap(
         "reset update",
         &got[1..],
-        &[&format!(r#"UPDATE "d165_topics" SET "replies_count" = {} WHERE "d165_topics"."id" = {}"#, n(1), n(2))],
+        &[&format!(
+            r#"UPDATE "d165_topics" SET "replies_count" = {} WHERE "d165_topics"."id" = {}"#,
+            n(1),
+            n(2)
+        )],
     );
     guide_counters_page(db, id).await
 }

@@ -86,8 +86,8 @@ impl Db {
         };
         let rows = self
             .__fetch(Statement {
-        reports: Vec::new(),
-        skip_cache: false,
+                reports: Vec::new(),
+                skip_cache: false,
                 sql: sql.into(),
                 binds: vec![Bind::Text(M::TABLE.to_owned())],
             })

@@ -9,10 +9,10 @@
 //! The fixture lookup `customers(:david)` is a statement of the recorded window, so these
 //! rows check values; the ordering rows check the statement text that Rails asserted.
 
+use loco_orm::Composed;
 use loco_orm_conformance::ar::assoc::q3::*;
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
-use loco_orm::Composed;
 
 const CUSTOMERS: &[&str] = &["customers"];
 const DAVID: i64 = 1;
@@ -54,15 +54,24 @@ async fn finder__test_exists_with_aggregate_having_three_mappings_with_one_diffe
     let street = differ(|b| b.street.push('1'));
     check(
         "L443",
-        &Customer::query().filter((&country).matches()).exists(&tx).await,
+        &Customer::query()
+            .filter((&country).matches())
+            .exists(&tx)
+            .await,
     );
     check(
         "L444",
-        &Customer::query().filter((&city).matches()).exists(&tx).await,
+        &Customer::query()
+            .filter((&city).matches())
+            .exists(&tx)
+            .await,
     );
     check(
         "L445",
-        &Customer::query().filter((&street).matches()).exists(&tx).await,
+        &Customer::query()
+            .filter((&street).matches())
+            .exists(&tx)
+            .await,
     );
 }
 
@@ -110,7 +119,11 @@ async fn finder__test_hash_condition_find_with_aggregate_having_three_mappings_a
     check("L1522", &david);
     check("L1523", &zaphod);
     let mut found = Customer::query()
-        .filter(Cond::any_of([&david, &zaphod, &barney].into_iter().map(Composed::matches)))
+        .filter(Cond::any_of(
+            [&david, &zaphod, &barney]
+                .into_iter()
+                .map(Composed::matches),
+        ))
         .all(&tx)
         .await;
     if let Ok(rows) = found.as_mut() {
@@ -128,7 +141,9 @@ async fn finder__test_hash_condition_find_with_aggregate_having_one_mapping_arra
     check("L1531", &david);
     check("L1532", &zaphod);
     let mut found = Customer::query()
-        .filter(Cond::any_of([&david, &zaphod].into_iter().map(Composed::matches)))
+        .filter(Cond::any_of(
+            [&david, &zaphod].into_iter().map(Composed::matches),
+        ))
         .all(&tx)
         .await;
     if let Ok(rows) = found.as_mut() {
@@ -264,7 +279,9 @@ async fn finder__test_hash_condition_find_empty_array_with_aggregate_having_mult
     let cx = Cx::new(CUSTOMERS).await;
     let tx = cx.tx().await;
     let none = Customer::query()
-        .filter(Cond::any_of(Vec::<&Address>::new().into_iter().map(Composed::matches)))
+        .filter(Cond::any_of(
+            Vec::<&Address>::new().into_iter().map(Composed::matches),
+        ))
         .first(&tx)
         .await;
     check("L1589", &none);

@@ -646,32 +646,38 @@ async fn associations__has_many_associations__test_delete_all_association_with_p
     check("L1742", &HPkClient::query().filter(HPkClient::id.eq(old.id)).first(&tx).await.unwrap().map(|c| c.id));
 }
 
-// ---- `assert_no_queries` over a loaded collection: nothing for the oracle to compare ----------
-// Rails records no value for these (`assert_no_queries` only); on a loaded collection `many?`,
-// `none?` and `one?` read the rows in memory and the answer cannot be wrong without a type error.
+// ---- `assert_no_queries` over a loaded collection: the answer is the block's inner assertion --
+// The zero-statement capture proves nothing (D178); the boolean Rails asserted inside the block
+// is addressed by its nested key (D182) and read from the loaded rows.
 
 #[tokio::test]
 async fn associations__has_many_associations__test_calling_many_on_loaded_association_should_not_use_query() {
-    // Rails L2386: no-queries-type-guaranteed
-    if gap("no-queries-type-guaranteed") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = first_firm(&tx).await;
+    // `firm.clients.load`: the answer is read from the loaded rows, inside `assert_no_queries`.
+    let clients = firm.related(CFirm::clients).load(&tx).await.unwrap();
+    check("L2389/0:assert", &clients.many());
 }
 
 #[tokio::test]
 async fn associations__has_many_associations__test_calling_none_on_loaded_association_should_not_use_query() {
-    // Rails L2434: no-queries-type-guaranteed
-    if gap("no-queries-type-guaranteed") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = first_firm(&tx).await;
+    // `firm.clients.load`: the answer is read from the loaded rows, inside `assert_no_queries`.
+    let clients = firm.related(CFirm::clients).load(&tx).await.unwrap();
+    check("L2437/0:refute", &clients.has_none());
 }
 
 #[tokio::test]
 async fn associations__has_many_associations__test_calling_one_on_loaded_association_should_not_use_query() {
-    // Rails L2470: no-queries-type-guaranteed
-    if gap("no-queries-type-guaranteed") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = first_firm(&tx).await;
+    // `firm.clients.load`: the answer is read from the loaded rows, inside `assert_no_queries`.
+    let clients = firm.related(CFirm::clients).load(&tx).await.unwrap();
+    check("L2473/0:refute", &clients.exactly_one());
 }
 
 // ---- Car / Bulb: the default scope of the associated model -------------------------------------

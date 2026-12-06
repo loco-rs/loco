@@ -37,7 +37,13 @@ async fn migration__unique_constraint__test_unique_constraints() {
     check("L57#1", &c.map(|c| c.columns.clone()));
     check(
         "L58#1",
-        &c.map(|c| Sym::new(if c.deferrable && !c.initially_deferred { "immediate" } else { "other" })),
+        &c.map(|c| {
+            Sym::new(if c.deferrable && !c.initially_deferred {
+                "immediate"
+            } else {
+                "other"
+            })
+        }),
     );
 
     let c = named("test_unique_constraints_position_deferrable_deferred");
@@ -46,7 +52,13 @@ async fn migration__unique_constraint__test_unique_constraints() {
     check("L57#2", &c.map(|c| c.columns.clone()));
     check(
         "L58#2",
-        &c.map(|c| Sym::new(if c.deferrable && c.initially_deferred { "deferred" } else { "other" })),
+        &c.map(|c| {
+            Sym::new(if c.deferrable && c.initially_deferred {
+                "deferred"
+            } else {
+                "other"
+            })
+        }),
     );
 
     let c = named("test_unique_constraints_position_nulls_not_distinct");

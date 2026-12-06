@@ -6,10 +6,10 @@
 //! = "2"` is `MigrateOptions { version: Some("2".into()), .. }`; a stubbed
 //! `SchemaDumper.dump` is the real dump of one small table. The schema file is migration
 //! source, so Rails' `schema.rb` is `schema.rs`.
-use loco_orm::{ConnectOptions, Db};
 use loco_orm::migrate::{
     DatabaseTasks, DbConfig, DumpOptions, MigrateOptions, Migrations, SchemaFile, SchemaFormat,
 };
+use loco_orm::{ConnectOptions, Db};
 use loco_orm_conformance::mig::{Mig, Step};
 use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
@@ -37,7 +37,12 @@ async fn tasks__database_tasks__test_ensure_db_dir() {
     let path = dir.join("fake_db_config_schema.rs");
     check("L406", &path.is_file());
     tasks
-        .dump_schema(cx.db(), &config, SchemaFormat::Source, &DumpOptions::new().only(&["authors"]))
+        .dump_schema(
+            cx.db(),
+            &config,
+            SchemaFormat::Source,
+            &DumpOptions::new().only(&["authors"]),
+        )
         .await
         .unwrap_or_else(|e| panic!("dump_schema: {e}"));
     check("L414", &path.is_file());
@@ -56,7 +61,12 @@ async fn tasks__database_tasks__test_db_dir_ignored_if_included_in_schema_dump()
         .schema_file(SchemaFile::Named(path.display().to_string()));
     check("L429", &path.is_file());
     tasks
-        .dump_schema(cx.db(), &config, SchemaFormat::Source, &DumpOptions::new().only(&["authors"]))
+        .dump_schema(
+            cx.db(),
+            &config,
+            SchemaFormat::Source,
+            &DumpOptions::new().only(&["authors"]),
+        )
         .await
         .unwrap_or_else(|e| panic!("dump_schema: {e}"));
     check("L437", &path.is_file());
@@ -68,11 +78,16 @@ async fn dump_all_count(first: &str, second: &str, dir_name: &str) -> (Cx, usize
     let dir = tmp(dir_name);
     let _ = std::fs::remove_dir_all(&dir);
     let tasks = DatabaseTasks::new(&dir);
-    let primary = DbConfig::primary("sqlite::memory:").schema_file(SchemaFile::Named(first.to_owned()));
-    let secondary = DbConfig::named("secondary", "sqlite::memory:")
-        .schema_file(SchemaFile::Named(second.replace("{dir}", &dir.display().to_string())));
+    let primary =
+        DbConfig::primary("sqlite::memory:").schema_file(SchemaFile::Named(first.to_owned()));
+    let secondary = DbConfig::named("secondary", "sqlite::memory:").schema_file(SchemaFile::Named(
+        second.replace("{dir}", &dir.display().to_string()),
+    ));
     let written = tasks
-        .dump_all(&[(cx.db(), &primary), (cx.db(), &secondary)], SchemaFormat::Source)
+        .dump_all(
+            &[(cx.db(), &primary), (cx.db(), &secondary)],
+            SchemaFormat::Source,
+        )
         .await
         .unwrap_or_else(|e| panic!("dump_all: {e}"));
     let _ = std::fs::remove_dir_all(&dir);
@@ -147,7 +162,8 @@ fn options(version: &str, verbose: bool) -> MigrateOptions {
 }
 
 #[tokio::test]
-async fn tasks__database_tasks__test_migrate_set_and_unset_empty_values_for_verbose_and_version_env_vars() {
+async fn tasks__database_tasks__test_migrate_set_and_unset_empty_values_for_verbose_and_version_env_vars(
+) {
     if rails_skipped() {
         return;
     }
@@ -155,25 +171,36 @@ async fn tasks__database_tasks__test_migrate_set_and_unset_empty_values_for_verb
     let tasks = DatabaseTasks::new("db");
     let migrations = valid_migrations();
     // VERSION=2, VERBOSE=false: runs the down migration quietly.
-    let out = tasks.migrate(m.db(), &migrations, &options("2", false)).await;
+    let out = tasks
+        .migrate(m.db(), &migrations, &options("2", false))
+        .await;
     check("L1087", &out.map(|o| o.output));
     // VERSION="", VERBOSE="": the latest, verbose (an empty VERBOSE is not "false").
     let out = tasks.migrate(m.db(), &migrations, &options("", true)).await;
-    check_match("L1093", &out.map(|o| o.output).unwrap_or_default(), "migrating");
+    check_match(
+        "L1093",
+        &out.map(|o| o.output).unwrap_or_default(),
+        "migrating",
+    );
 }
 
 #[tokio::test]
-async fn tasks__database_tasks__test_migrate_set_and_unset_nonsense_values_for_verbose_and_version_env_vars() {
+async fn tasks__database_tasks__test_migrate_set_and_unset_nonsense_values_for_verbose_and_version_env_vars(
+) {
     if rails_skipped() {
         return;
     }
     let m = migrated_db().await;
     let tasks = DatabaseTasks::new("db");
     let migrations = valid_migrations();
-    let out = tasks.migrate(m.db(), &migrations, &options("2", false)).await;
+    let out = tasks
+        .migrate(m.db(), &migrations, &options("2", false))
+        .await;
     check("L1105", &out.map(|o| o.output));
     // VERBOSE="yes" is verbose; version 2 is already the current one: nothing to print.
-    let out = tasks.migrate(m.db(), &migrations, &options("2", true)).await;
+    let out = tasks
+        .migrate(m.db(), &migrations, &options("2", true))
+        .await;
     check("L1111", &out.map(|o| o.output));
 }
 
@@ -257,9 +284,21 @@ async fn tasks__database_tasks__test_migrate_status_table() {
         .await
         .unwrap_or_else(|e| panic!("migrate_status: {e}"));
     check_match("L1189", &output, "database: :memory:");
-    check_match("L1190", &output, "down    001             Valid people have last names");
-    check_match("L1191", &output, "down    002             We need reminders");
-    check_match("L1192", &output, "down    003             Innocent jointable");
+    check_match(
+        "L1190",
+        &output,
+        "down    001             Valid people have last names",
+    );
+    check_match(
+        "L1191",
+        &output,
+        "down    002             We need reminders",
+    );
+    check_match(
+        "L1192",
+        &output,
+        "down    003             Innocent jointable",
+    );
 }
 
 #[tokio::test]
@@ -277,7 +316,9 @@ async fn tasks__database_tasks__test_migrate_raise_error_on_invalid_version_form
         ("1__1", "L1236", "L1237"),
         ("1_name", "L1240", "L1241"),
     ] {
-        let r = tasks.migrate(cx.db(), &none, &options(version, false)).await;
+        let r = tasks
+            .migrate(cx.db(), &none, &options(version, false))
+            .await;
         check_err(err_key, &r);
         let message = r.err().map(|e| e.to_string()).unwrap_or_default();
         check_match(match_key, &message, "Invalid format of target version");
@@ -345,9 +386,15 @@ async fn tasks__database_tasks__test_target_version_returns_nil_if_version_is_em
 }
 
 #[tokio::test]
-async fn tasks__database_tasks__test_target_version_returns_converted_to_integer_env_version_if_version_exists() {
+async fn tasks__database_tasks__test_target_version_returns_converted_to_integer_env_version_if_version_exists(
+) {
     let _cx = Cx::new(&[]).await;
-    for (key, v) in [("L1564", "0"), ("L1567", "42"), ("L1570", "042"), ("L1573", "2000_01_01_000042")] {
+    for (key, v) in [
+        ("L1564", "0"),
+        ("L1567", "42"),
+        ("L1570", "042"),
+        ("L1573", "2000_01_01_000042"),
+    ] {
         check(key, &DatabaseTasks::target_version(Some(v)).unwrap_or(-1));
     }
 }
@@ -355,13 +402,24 @@ async fn tasks__database_tasks__test_target_version_returns_converted_to_integer
 #[tokio::test]
 async fn tasks__database_tasks__test_check_target_version_does_not_raise_error_on_empty_version() {
     let _cx = Cx::new(&[]).await;
-    check("L1583", &DatabaseTasks::check_target_version(Some("")).err().map(|e| e.to_string()));
+    check(
+        "L1583",
+        &DatabaseTasks::check_target_version(Some(""))
+            .err()
+            .map(|e| e.to_string()),
+    );
 }
 
 #[tokio::test]
-async fn tasks__database_tasks__test_check_target_version_does_not_raise_error_if_version_is_not_set() {
+async fn tasks__database_tasks__test_check_target_version_does_not_raise_error_if_version_is_not_set(
+) {
     let _cx = Cx::new(&[]).await;
-    check("L1590", &DatabaseTasks::check_target_version(None).err().map(|e| e.to_string()));
+    check(
+        "L1590",
+        &DatabaseTasks::check_target_version(None)
+            .err()
+            .map(|e| e.to_string()),
+    );
 }
 
 #[tokio::test]
@@ -384,7 +442,8 @@ async fn tasks__database_tasks__test_check_target_version_raises_error_on_invali
 }
 
 #[tokio::test]
-async fn tasks__database_tasks__test_check_target_version_does_not_raise_error_on_valid_version_format() {
+async fn tasks__database_tasks__test_check_target_version_does_not_raise_error_on_valid_version_format(
+) {
     let _cx = Cx::new(&[]).await;
     for (key, v) in [
         ("L1633", "0"),
@@ -393,14 +452,20 @@ async fn tasks__database_tasks__test_check_target_version_does_not_raise_error_o
         ("L1642", "1_001"),
         ("L1645", "001_name.rb"),
     ] {
-        check(key, &DatabaseTasks::check_target_version(Some(v)).err().map(|e| e.to_string()));
+        check(
+            key,
+            &DatabaseTasks::check_target_version(Some(v))
+                .err()
+                .map(|e| e.to_string()),
+        );
     }
 }
 
 /// Rails names its schema file `schema.rb`; loco-orm's is migration source, `schema.rs`.
 /// The path is written with Rails' extension so the oracle compares the same text.
 fn rails_name(path: String) -> String {
-    path.strip_suffix(".rs").map_or(path.clone(), |p| format!("{p}.rb"))
+    path.strip_suffix(".rs")
+        .map_or(path.clone(), |p| format!("{p}.rb"))
 }
 
 fn path_text(p: Option<std::path::PathBuf>) -> Option<String> {
@@ -423,7 +488,11 @@ async fn tasks__database_tasks__test_check_dump_filename_defaults() {
 async fn tasks__database_tasks__test_check_dump_filename_with_schema_env() {
     let _cx = Cx::new(&[]).await;
     let tasks = DatabaseTasks::new("/tmp");
-    let path = path_text(tasks.schema_dump_path(&dev("primary"), SchemaFormat::Source, Some("schema_path")));
+    let path = path_text(tasks.schema_dump_path(
+        &dev("primary"),
+        SchemaFormat::Source,
+        Some("schema_path"),
+    ));
     check("L1714", &path.unwrap_or_default());
 }
 
@@ -448,19 +517,28 @@ async fn tasks__database_tasks__test_setting_schema_dump_to_nil() {
     let _cx = Cx::new(&[]).await;
     let tasks = DatabaseTasks::new("/tmp");
     let config = dev("primary").schema_file(SchemaFile::Disabled);
-    check("L1751", &path_text(tasks.schema_dump_path(&config, SchemaFormat::Source, None)));
+    check(
+        "L1751",
+        &path_text(tasks.schema_dump_path(&config, SchemaFormat::Source, None)),
+    );
 }
 
 #[tokio::test]
-async fn tasks__database_tasks__test_check_dump_filename_with_schema_env_with_non_primary_databases() {
+async fn tasks__database_tasks__test_check_dump_filename_with_schema_env_with_non_primary_databases(
+) {
     let _cx = Cx::new(&[]).await;
     let tasks = DatabaseTasks::new("/tmp");
-    let path = path_text(tasks.schema_dump_path(&dev("secondary"), SchemaFormat::Source, Some("schema_path")));
+    let path = path_text(tasks.schema_dump_path(
+        &dev("secondary"),
+        SchemaFormat::Source,
+        Some("schema_path"),
+    ));
     check("L1767", &path.unwrap_or_default());
 }
 
 #[tokio::test]
-async fn tasks__database_tasks__test_check_dump_filename_for_fmt_format_with_non_primary_databases() {
+async fn tasks__database_tasks__test_check_dump_filename_for_fmt_format_with_non_primary_databases()
+{
     let _cx = Cx::new(&[]).await;
     let tasks = DatabaseTasks::new("/tmp");
     let path = path_text(tasks.schema_dump_path(&dev("secondary"), SchemaFormat::Source, None));

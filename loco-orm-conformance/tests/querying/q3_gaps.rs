@@ -1,124 +1,158 @@
 //! Unit Q3 (D162): rows whose Rails behaviour loco-orm cannot yet express. Each is a `known_gap`
 //! with a GAPS-PP.md row; the KPIs count it as not passing.
 
-use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::oracle::known_gap;
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
 
 #[tokio::test]
 async fn relations__test_preloading_with_associations_default_scopes_and_merges() {
-    if known_gap(OracleDialect::Sqlite, "preload-default-scope-merge") || known_gap(OracleDialect::Postgres, "preload-default-scope-merge") {
+    if known_gap(OracleDialect::Sqlite, "preload-default-scope-merge")
+        || known_gap(OracleDialect::Postgres, "preload-default-scope-merge")
+    {
         return;
     }
 }
 
 #[tokio::test]
 async fn relations__test_create_with_polymorphic_association() {
-    if known_gap(OracleDialect::Sqlite, "create-with-polymorphic-where") || known_gap(OracleDialect::Postgres, "create-with-polymorphic-where") {
+    if known_gap(OracleDialect::Sqlite, "create-with-polymorphic-where")
+        || known_gap(OracleDialect::Postgres, "create-with-polymorphic-where")
+    {
         return;
     }
 }
 
 #[tokio::test]
 async fn relations__test_create_with_nested_attributes() {
-    if known_gap(OracleDialect::Sqlite, "create-with-nested-attributes") || known_gap(OracleDialect::Postgres, "create-with-nested-attributes") {
+    if known_gap(OracleDialect::Sqlite, "create-with-nested-attributes")
+        || known_gap(OracleDialect::Postgres, "create-with-nested-attributes")
+    {
         return;
     }
 }
 
 #[tokio::test]
 async fn relation__update_all__test_update_on_relation() {
-    if known_gap(OracleDialect::Sqlite, "relation-update-callbacks") || known_gap(OracleDialect::Postgres, "relation-update-callbacks") {
+    if known_gap(OracleDialect::Sqlite, "relation-update-callbacks")
+        || known_gap(OracleDialect::Postgres, "relation-update-callbacks")
+    {
         return;
     }
 }
 
 #[tokio::test]
 async fn relation__update_all__test_update_with_ids_on_relation() {
-    if known_gap(OracleDialect::Sqlite, "relation-update-callbacks") || known_gap(OracleDialect::Postgres, "relation-update-callbacks") {
+    if known_gap(OracleDialect::Sqlite, "relation-update-callbacks")
+        || known_gap(OracleDialect::Postgres, "relation-update-callbacks")
+    {
         return;
     }
 }
 
 #[tokio::test]
 async fn relation__update_all__test_update_bang_on_relation() {
-    if known_gap(OracleDialect::Sqlite, "relation-update-callbacks") || known_gap(OracleDialect::Postgres, "relation-update-callbacks") {
+    if known_gap(OracleDialect::Sqlite, "relation-update-callbacks")
+        || known_gap(OracleDialect::Postgres, "relation-update-callbacks")
+    {
         return;
     }
 }
 
 #[tokio::test]
 async fn relation__update_all__test_update_all_composite_model_with_join_subquery() {
-    if known_gap(OracleDialect::Sqlite, "persistence-composite-key") || known_gap(OracleDialect::Postgres, "persistence-composite-key") {
+    if known_gap(OracleDialect::Sqlite, "persistence-composite-key")
+        || known_gap(OracleDialect::Postgres, "persistence-composite-key")
+    {
         return;
     }
 }
 
 #[tokio::test]
 async fn relations__test_find_with_readonly_option() {
-    if known_gap(OracleDialect::Sqlite, "readonly-records") || known_gap(OracleDialect::Postgres, "readonly-records") {
+    if known_gap(OracleDialect::Sqlite, "readonly-records")
+        || known_gap(OracleDialect::Postgres, "readonly-records")
+    {
         return;
     }
 }
 
 #[tokio::test]
 async fn relations__test_first_or_initialize() {
-    if known_gap(OracleDialect::Sqlite, "find-or-initialize") || known_gap(OracleDialect::Postgres, "find-or-initialize") {
+    if known_gap(OracleDialect::Sqlite, "find-or-initialize")
+        || known_gap(OracleDialect::Postgres, "find-or-initialize")
+    {
         return;
     }
 }
 
 #[tokio::test]
 async fn relations__test_first_or_initialize_with_no_parameters() {
-    if known_gap(OracleDialect::Sqlite, "find-or-initialize") || known_gap(OracleDialect::Postgres, "find-or-initialize") {
+    if known_gap(OracleDialect::Sqlite, "find-or-initialize")
+        || known_gap(OracleDialect::Postgres, "find-or-initialize")
+    {
         return;
     }
 }
 
 #[tokio::test]
 async fn relations__test_first_or_initialize_with_block() {
-    if known_gap(OracleDialect::Sqlite, "find-or-initialize") || known_gap(OracleDialect::Postgres, "find-or-initialize") {
+    if known_gap(OracleDialect::Sqlite, "find-or-initialize")
+        || known_gap(OracleDialect::Postgres, "find-or-initialize")
+    {
         return;
     }
 }
 
 #[tokio::test]
 async fn relations__test_find_or_initialize_by() {
-    if known_gap(OracleDialect::Sqlite, "find-or-initialize") || known_gap(OracleDialect::Postgres, "find-or-initialize") {
+    if known_gap(OracleDialect::Sqlite, "find-or-initialize")
+        || known_gap(OracleDialect::Postgres, "find-or-initialize")
+    {
         return;
     }
 }
 
 #[tokio::test]
 async fn relations__test_find_or_initialize_by_with_block() {
-    if known_gap(OracleDialect::Sqlite, "find-or-initialize") || known_gap(OracleDialect::Postgres, "find-or-initialize") {
+    if known_gap(OracleDialect::Sqlite, "find-or-initialize")
+        || known_gap(OracleDialect::Postgres, "find-or-initialize")
+    {
         return;
     }
 }
 
 #[tokio::test]
 async fn relations__test_find_or_initialize_by_with_cpk_association() {
-    if known_gap(OracleDialect::Sqlite, "find-or-initialize") || known_gap(OracleDialect::Postgres, "find-or-initialize") {
+    if known_gap(OracleDialect::Sqlite, "find-or-initialize")
+        || known_gap(OracleDialect::Postgres, "find-or-initialize")
+    {
         return;
     }
 }
 
 #[tokio::test]
 async fn relations__test_build() {
-    if known_gap(OracleDialect::Sqlite, "relation-new") || known_gap(OracleDialect::Postgres, "relation-new") {
+    if known_gap(OracleDialect::Sqlite, "relation-new")
+        || known_gap(OracleDialect::Postgres, "relation-new")
+    {
         return;
     }
 }
 
 #[tokio::test]
 async fn relations__test_new_with_array() {
-    if known_gap(OracleDialect::Sqlite, "relation-new") || known_gap(OracleDialect::Postgres, "relation-new") {
+    if known_gap(OracleDialect::Sqlite, "relation-new")
+        || known_gap(OracleDialect::Postgres, "relation-new")
+    {
         return;
     }
 }
 
 #[tokio::test]
 async fn relations__test_build_with_array() {
-    if known_gap(OracleDialect::Sqlite, "relation-new") || known_gap(OracleDialect::Postgres, "relation-new") {
+    if known_gap(OracleDialect::Sqlite, "relation-new")
+        || known_gap(OracleDialect::Postgres, "relation-new")
+    {
         return;
     }
 }

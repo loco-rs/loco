@@ -10,7 +10,12 @@ const FIXTURES: &[&str] = &["posts", "comments"];
 async fn null_relation__test_null_relation_used_with_constraints() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let post = Post::query().order_by(Post::id.asc()).first(&tx).await.unwrap().unwrap();
+    let post = Post::query()
+        .order_by(Post::id.asc())
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     // `scope = post.comments.merge(Post.none)`: the `none` of another model empties the scope.
     let (n, sql) = capture(
         Comment::filter(Comment::post_id.eq(post.id))

@@ -12,7 +12,10 @@ async fn validations__presence_validation__test_validates_presence_of_non_associ
     let _tx = cx.tx().await;
     // `Boy.validates_presence_of(:name)`: invalid without a name, valid once it is set.
     check("L18", &PresentNameHuman::new().validate().is_err());
-    check("L21", &PresentNameHuman::new().name("Alex").validate().is_ok());
+    check(
+        "L21",
+        &PresentNameHuman::new().name("Alex").validate().is_ok(),
+    );
 }
 
 #[tokio::test]

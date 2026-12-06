@@ -3594,3 +3594,54 @@ let loaded = Author::query()
 A through relation preloads as one joined statement (Rails reads one statement per hop and shares
 a hop between preloads of the same scope), so a statement count over several through relations
 differs from Rails' (GAPS `preload-grouped-statements`).
+
+## 84. `relations_test` remainder (R5, D181)
+
+Rails' `size`, `empty?` and `many?` also work on a relation that carries a `select(..)`; a typed
+select has the same three predicates (`COUNT(*)` over the select as it is, a distinct included;
+`SELECT 1 .. LIMIT 1`; a count capped at two). A subquery condition is `in_query` over a one-column
+select, and Rails' `relation.first_or_create { block }` is `first_or_create_with(|| shape, db)`:
+
+```rust,ignore
+let names = || Thing::query().select((Thing::name, Thing::kind));
+let n = names().size(db).await?;                       // `Thing.select(:name, :kind).size`
+let none = names().is_empty(db).await?;                // `.empty?`
+let many = names().many(db).await?;                    // `.many?`
+let distinct = Thing::query().distinct().select(Thing::kind).size(db).await?;
+```
+
+`create_or_find_by` reads the colliding row back with `rewhere(condition)`, so a scope that pins the
+same column does not hide it (`Sub::filter(Sub::nick.eq("alice")).create_or_find_by(Sub::nick.eq("bob"), Sub::new(), db)`
+finds `bob`).
+
+Rails' `Comment.from(Comment.all.distinct, Comment.quoted_table_name).joins(:post)` is `from_query`: the rows
+come from another query of the same model as a derived table aliased as the model's table:
+
+```rust,ignore
+let rows = Comment::query()
+    .from_query(Comment::query().distinct())
+    .join(Comment::post)
+    .select(Comment::id)
+    .order_by(Comment::id.asc())
+    .all(db)
+    .await?;
+```
+
+`tests/r5_features.rs` runs this page on SQLite and Postgres (`guide_select_state`, `guide_from_query`,
+`guide_create_or_find_by_scope`).
+## 85. Counting and listing over an eager load (C3, D183)
+
+Rails' `Post.includes(:comments).order("comments.id").count` is one statement that counts posts, not joined rows, and
+`Company.eager_load(:contracts).ids` lists each company once. `eager_load` over a `has_many` repeats the parent in the
+join, so `count` and `ids` count and list the parent keys once; a distinct `count` (no limit, offset or grouping) is
+`COUNT(DISTINCT "t"."id")`, as Rails sends it. `left_join` without `eager_load` keeps the joined rows:
+
+```rust,ignore
+let shops = || Shop::query().eager_load(Shop::items);
+shops().count(db).await?;                                   // 2 shops, not 3 joined rows
+shops().ids(db).await?;                                      // each key once
+Shop::query().left_join(Shop::items).count(db).await?;       // 3: the joined rows
+Shop::query().left_join(Shop::items).distinct().count(db).await?; // 2
+```
+
+`tests/c3_features.rs` runs this page on SQLite and Postgres (`guide_eager_counts`).

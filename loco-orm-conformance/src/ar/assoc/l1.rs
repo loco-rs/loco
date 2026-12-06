@@ -29,11 +29,7 @@ pub struct SpecialPostWithDefaultScope {
 crate::ser_model!(SpecialPostWithDefaultScope);
 
 fn special(q: Query<SpecialPostWithDefaultScope>) -> Query<SpecialPostWithDefaultScope> {
-    q.filter(SpecialPostWithDefaultScope::id.in_list([
-        Id::new(1),
-        Id::new(5),
-        Id::new(6),
-    ]))
+    q.filter(SpecialPostWithDefaultScope::id.in_list([Id::new(1), Id::new(5), Id::new(6)]))
 }
 
 /// `PostWithDestroyCallback`: `before_destroy { throw :abort if id == 1 }` (`post.rb:357`).

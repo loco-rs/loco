@@ -373,11 +373,14 @@ callback_order!(
 // ---- touch runs the commit callbacks (unit A3, D127) ------------------------------------------
 
 #[tokio::test]
-async fn transaction_callbacks__test_only_call_after_commit_on_update_after_transaction_commits_for_existing_record_on_touch() {
+async fn transaction_callbacks__test_only_call_after_commit_on_update_after_transaction_commits_for_existing_record_on_touch(
+) {
     let cx = Cx::isolated(FIXTURES).await;
     use loco_orm_conformance::ar::assoc::a3::{take_log, TouchedTopic};
     // `add_transaction_execution_blocks @first`: the model's own `after_commit(on: ..)` callbacks.
-    let first = TouchedTopic::find(Id::new(topics::FIRST), cx.db()).await.unwrap();
+    let first = TouchedTopic::find(Id::new(topics::FIRST), cx.db())
+        .await
+        .unwrap();
     take_log();
     first.touch(cx.db()).await.unwrap();
     check("L238", &take_log());
@@ -392,7 +395,11 @@ async fn transaction_callbacks__test_saving_a_record_with_a_belongs_to_that_spec
     let db = cx.db();
     let pet = TouchingPet::query().first(db).await.unwrap().unwrap();
     OWNER_COMMITTED.store(false, Ordering::SeqCst);
-    pet.change().name("Fluffy the Third").update(db).await.unwrap();
+    pet.change()
+        .name("Fluffy the Third")
+        .update(db)
+        .await
+        .unwrap();
     check("L501", &OWNER_COMMITTED.load(Ordering::SeqCst));
 }
 
@@ -447,7 +454,10 @@ async fn transaction_callbacks__test_only_call_after_rollback_on_update_after_tr
     take_events();
     rolled_back(&cx, async |tx| first.change().update(tx).await.map(|_| ())).await;
     // `add_transaction_execution_blocks`: only the `on: :update` rollback block ran.
-    let rollbacks: Vec<String> = take_events().into_iter().filter(|e| e.starts_with("rollback")).collect();
+    let rollbacks: Vec<String> = take_events()
+        .into_iter()
+        .filter(|e| e.starts_with("rollback"))
+        .collect();
     check("L274", &on_ops(&rollbacks));
 }
 
@@ -456,7 +466,9 @@ async fn transaction_callbacks__test_only_call_after_rollback_on_update_after_tr
 ) {
     use loco_orm_conformance::ar::assoc::a3::{take_log, TouchedTopic};
     let cx = Cx::isolated(FIXTURES).await;
-    let first = TouchedTopic::find(Id::new(topics::FIRST), cx.db()).await.unwrap();
+    let first = TouchedTopic::find(Id::new(topics::FIRST), cx.db())
+        .await
+        .unwrap();
     take_log();
     rolled_back(&cx, async |tx| first.touch(tx).await.map(|_| ())).await;
     check("L285", &take_log());
@@ -469,7 +481,10 @@ async fn transaction_callbacks__test_only_call_after_rollback_on_destroy_after_t
     let first = first(cx.db()).await;
     take_events();
     rolled_back(&cx, async |tx| first.delete(tx).await.map(|_| ())).await;
-    let rollbacks: Vec<String> = take_events().into_iter().filter(|e| e.starts_with("rollback")).collect();
+    let rollbacks: Vec<String> = take_events()
+        .into_iter()
+        .filter(|e| e.starts_with("rollback"))
+        .collect();
     check("L296", &on_ops(&rollbacks));
 }
 
@@ -479,17 +494,27 @@ async fn transaction_callbacks__test_only_call_after_rollback_on_create_after_tr
     let cx = Cx::isolated(FIXTURES).await;
     take_events();
     rolled_back(&cx, async |tx| {
-        TopicWithCallbacks::new().title("New topic").create(tx).await.map(|_| ())
+        TopicWithCallbacks::new()
+            .title("New topic")
+            .create(tx)
+            .await
+            .map(|_| ())
     })
     .await;
-    let rollbacks: Vec<String> = take_events().into_iter().filter(|e| e.starts_with("rollback")).collect();
+    let rollbacks: Vec<String> = take_events()
+        .into_iter()
+        .filter(|e| e.starts_with("rollback"))
+        .collect();
     check("L308", &on_ops(&rollbacks));
 }
 
 #[tokio::test]
-async fn transaction_callbacks__test_only_call_after_rollback_on_records_rolled_back_to_a_savepoint() {
+async fn transaction_callbacks__test_only_call_after_rollback_on_records_rolled_back_to_a_savepoint(
+) {
     let cx = Cx::isolated(FIXTURES).await;
-    let first = D2Topic::find(Id::new(topics::FIRST), cx.db()).await.unwrap();
+    let first = D2Topic::find(Id::new(topics::FIRST), cx.db())
+        .await
+        .unwrap();
     let second = D2Topic::find(Id::new(3), cx.db()).await.unwrap();
     let (first_id, second_id) = (*first.id.get(), *second.id.get());
     take_rows();
@@ -516,7 +541,9 @@ async fn transaction_callbacks__test_only_call_after_rollback_on_records_rolled_
 async fn transaction_callbacks__test_only_call_after_rollback_on_records_rolled_back_to_a_savepoint_when_release_savepoint_fails(
 ) {
     let cx = Cx::isolated(FIXTURES).await;
-    let first = D2Topic::find(Id::new(topics::FIRST), cx.db()).await.unwrap();
+    let first = D2Topic::find(Id::new(topics::FIRST), cx.db())
+        .await
+        .unwrap();
     let id = *first.id.get();
     take_rows();
     cx.db()
@@ -560,8 +587,18 @@ async fn transaction_callbacks__test_rollback_on_multiple_deletions() {
     take_names();
     // `before_destroy_for_transaction`: the clone updates and destroys itself first.
     rolled_back(&cx, async |tx| {
-        topic.clone().change().author_name("Test Author").update(tx).await?;
-        clone.clone().change().author_name("Test Author Clone").update(tx).await?;
+        topic
+            .clone()
+            .change()
+            .author_name("Test Author")
+            .update(tx)
+            .await?;
+        clone
+            .clone()
+            .change()
+            .author_name("Test Author Clone")
+            .update(tx)
+            .await?;
         clone.clone().delete(tx).await?;
         let _gone = topic.clone().delete(tx).await;
         Ok(())
@@ -576,7 +613,10 @@ async fn transaction_callbacks__test_rollback_on_multiple_deletions() {
     check("L834", &topic.is_ok());
     check("L835", &clone.is_ok());
     let pending = |record: D2Destroy, name: &str| {
-        record.change().author_name(name).attribute_change(D2Destroy::author_name)
+        record
+            .change()
+            .author_name(name)
+            .attribute_change(D2Destroy::author_name)
     };
     check("L836", &pending(topic.unwrap(), "Test Author"));
     check("L837", &pending(clone.unwrap(), "Test Author Clone"));
@@ -602,7 +642,9 @@ macro_rules! commit_callback_writes {
     };
 }
 
-commit_callback_writes!(transaction_callbacks__test_save_in_after_create_commit_wont_invoke_extra_after_create_commit);
+commit_callback_writes!(
+    transaction_callbacks__test_save_in_after_create_commit_wont_invoke_extra_after_create_commit
+);
 commit_callback_writes!(transaction_callbacks__test_before_commit_update_in_same_transaction);
 
 /// One callback per record per transaction, run on the last instance saved

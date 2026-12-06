@@ -194,7 +194,9 @@ area = "querying"
 ruby = "test_finding_with_subquery_without_select_does_not_change_the_select"
 class = "RelationTest"
 kind = "def"
-status = "port"
+status = "na(R17)"
+decision = "D181"
+tags = ["spec:type-guaranteed:from-alias"]
 
 [[test]]
 id = "relations__test_select_with_from_includes_original_table_name"

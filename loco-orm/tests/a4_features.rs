@@ -14,8 +14,8 @@
 
 use loco_orm::expr::upper;
 use loco_orm::prelude::*;
-use loco_orm::Dialect;
 use loco_orm::raw;
+use loco_orm::Dialect;
 use loco_orm::Json;
 use serde_json::{json, Value as Doc};
 

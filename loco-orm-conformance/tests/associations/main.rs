@@ -5,21 +5,20 @@
 //! (`tests/associations/<module>.rs`) when porting its first test.
 #![allow(non_snake_case)]
 
-
 mod common;
 
 /// `associations_test.rb`: 136 manifest rows, 32 `port`.
 mod associations;
 /// `associations/belongs_to_associations_test.rb`: 177 manifest rows, 73 `port`.
 mod associations__belongs_to_associations;
-mod associations_y1;
 mod associations_a6;
 mod associations_a6_gaps;
+mod associations__has_many_h3;
 mod associations_h3;
 mod associations_h3_gaps;
 mod associations_t4;
-mod associations__has_many_h3;
 mod associations__has_many_h4;
+mod associations_y1;
 /// `associations/bidirectional_destroy_dependencies_test.rb`: 3 manifest rows, 2 `port`.
 mod associations__bidirectional_destroy_dependencies {}
 /// `associations/callbacks_test.rb`: 18 manifest rows, 0 `port`.
@@ -28,9 +27,9 @@ mod associations__callbacks {}
 mod associations__cascaded_eager_loading;
 /// `associations/deprecation_test.rb`: 21 manifest rows, 0 `port`.
 mod associations__deprecation;
-mod deprecated_z1;
 /// `associations/eager_test.rb`: 199 manifest rows, 132 `port`.
 mod associations__eager;
+mod deprecated_z1;
 /// `associations/eager_load_includes_full_sti_class_test.rb`: 8 manifest rows, 0 `port`.
 mod associations__eager_load_includes_full_sti_class {}
 /// `associations/eager_load_nested_include_test.rb`: 2 manifest rows, 2 `port`.
@@ -69,8 +68,8 @@ mod associations__nested_through_associations;
 mod associations__required {}
 mod a3_gaps;
 mod a5;
-mod a5_nested;
 mod a5_gaps;
+mod a5_nested;
 /// `autosave_association_test.rb`: 183 manifest rows, 2 `port`.
 mod autosave_association;
 /// `counter_cache_test.rb`: 58 manifest rows, 22 `port`.

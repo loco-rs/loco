@@ -67,7 +67,11 @@ async fn bind_parameter__test_binds_are_logged() {
         .unwrap()
         .iter()
         .find(|(s, _)| *s == sql)
-        .map(|(_, b)| b.iter().map(|_| Opaque("ActiveRecord::Relation::QueryAttribute")).collect())
+        .map(|(_, b)| {
+            b.iter()
+                .map(|_| Opaque("ActiveRecord::Relation::QueryAttribute"))
+                .collect()
+        })
         .unwrap_or_default();
     check("L145", &binds);
 }

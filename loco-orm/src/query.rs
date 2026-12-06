@@ -575,6 +575,16 @@ impl<M: Model, S, L> Query<M, S, L> {
         }
     }
 
+    /// Read the rows of this query from another query of the same model instead of its table
+    /// (Rails `Model.from(relation, Model.quoted_table_name)`, D181): the derived table is
+    /// aliased as the model's table, so the conditions, joins and projection of this query
+    /// still name `table.column`.
+    #[must_use]
+    pub fn from_query<S2, L2>(mut self, inner: Query<M, S2, L2>) -> Self {
+        self.ast.from = Some(Box::new(inner.ast));
+        self
+    }
+
     /// Do not answer this query, or the relations it loads, from a query cache, and do not
     /// remember them (Rails' `skip_query_cache!`). Without a cache it changes nothing.
     pub fn skip_query_cache(mut self) -> Self {
@@ -824,9 +834,41 @@ impl<M: Model, S, L> Query<M, S, L> {
         }
     }
 
-    /// The number of matching rows.
-    pub async fn count<E: Executor>(self, db: &E) -> Result<i64> {
-        count_rows::<E>(self.ast, db).await
+    /// The number of matching rows. A distinct query, or one that eager-loads a `has_many`
+    /// (its join repeats each parent), counts distinct primary keys: `COUNT(DISTINCT t.id)`.
+    pub async fn count<E: Executor>(self, db: &E) -> Result<i64>
+    where
+        L: LoadSet<M>,
+    {
+        let mut ast = self.ast;
+        if self.loads.eager_many() {
+            ast.distinct = true;
+        }
+        let plain = ast.limit.is_none()
+            && ast.offset.is_none()
+            && ast.set_ops.is_empty()
+            && ast.group_by.is_empty()
+            && ast.having.is_none();
+        let mut keys = M::COLUMNS.iter().filter(|c| c.primary_key);
+        if let (true, true, Some(key), None) = (ast.distinct, plain, keys.next(), keys.next()) {
+            if ast.is_empty_set() {
+                return Ok(0);
+            }
+            ast.columns = vec![Node::Func(
+                crate::ast::Func::CountDistinct,
+                vec![Node::column(M::TABLE, key.name)],
+            )];
+            ast.distinct = false;
+            ast.order.clear();
+            let statement = crate::render::select(&ast, db.dialect())?;
+            let rows = db.__fetch(statement).await?;
+            return match rows.first() {
+                Some(row) => <i64 as SqlType>::decode(row, 0)?
+                    .ok_or_else(|| Error::decode(0, "COUNT returned NULL")),
+                None => Ok(0),
+            };
+        }
+        count_rows::<E>(ast, db).await
     }
 
     /// Whether any row matches.
@@ -1127,7 +1169,10 @@ impl<M: Keyed, S, L> Query<M, S, L> {
     /// Whether the row with this key is among the matching rows (Rails `include?` and
     /// `member?`; D169). A query with a `limit` or `offset` is a page, so the keys of the
     /// page are read and searched; any other query asks the database `exists` for that key.
-    pub async fn contains<E: Executor>(mut self, key: impl Into<M::Key>, db: &E) -> Result<bool> {
+    pub async fn contains<E: Executor>(mut self, key: impl Into<M::Key>, db: &E) -> Result<bool>
+    where
+        L: LoadSet<M>,
+    {
         let key: M::Key = key.into();
         if self.ast.limit.is_some() || self.ast.offset.is_some() {
             return Ok(self.ids(db).await?.contains(&key));
@@ -1136,19 +1181,30 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         exists_rows::<E>(self.ast, false, db).await
     }
 
-    /// The keys of the matching rows.
-    pub async fn ids<E: Executor>(self, db: &E) -> Result<Vec<M::Key>> {
+    /// The keys of the matching rows. A query that eager-loads a `has_many` (its join
+    /// repeats each parent) returns each key once.
+    pub async fn ids<E: Executor>(self, db: &E) -> Result<Vec<M::Key>>
+    where
+        L: LoadSet<M>,
+    {
         let mut ast = self.ast;
         if ast.is_empty_set() {
             return Ok(Vec::new());
         }
+        // The join repeats each parent: a key is listed once, at its first row, so an order on
+        // a joined column still holds (a `DISTINCT` key list cannot order by one on Postgres).
+        let dedupe = self.loads.eager_many();
         ast.columns = vec![Node::column(M::TABLE, M::KEY_COLUMN)];
         let statement = crate::render::select(&ast, db.dialect())?;
         let rows = db.__fetch(statement).await?;
         let mut out = Vec::with_capacity(rows.len());
         for row in &rows {
             match <M::Key as SqlType>::decode(row, 0) {
-                Ok(Some(key)) => out.push(key),
+                Ok(Some(key)) => {
+                    if !(dedupe && out.contains(&key)) {
+                        out.push(key);
+                    }
+                }
                 Ok(None) => {
                     return Err(
                         Error::decode(0, "NULL primary key").in_column(M::NAME, M::KEY_COLUMN)
@@ -1414,6 +1470,24 @@ impl<S, T> Select<S, T> {
         count_rows::<E>(self.ast, db).await
     }
 
+    /// How many rows this select returns (Rails `select(..).size` on an unloaded relation,
+    /// D181): `COUNT(*)` over the select as it is, a distinct, window or group included.
+    pub async fn size<E: Executor>(self, db: &E) -> Result<usize> {
+        Ok(usize::try_from(count_rows::<E>(self.ast, db).await?).unwrap_or(0))
+    }
+
+    /// Whether this select returns no row (Rails `select(..).empty?`): one `SELECT 1 .. LIMIT 1`.
+    pub async fn is_empty<E: Executor>(self, db: &E) -> Result<bool> {
+        Ok(!exists_rows::<E>(self.ast, false, db).await?)
+    }
+
+    /// Whether this select returns more than one row (Rails `select(..).many?`): counts at
+    /// most two.
+    pub async fn many<E: Executor>(mut self, db: &E) -> Result<bool> {
+        self.ast.cap(2);
+        Ok(count_rows::<E>(self.ast, db).await? > 1)
+    }
+
     /// Whether this select returns a row (Rails `select(..).group(..).exists?`): the
     /// select is kept as it is, grouping, `HAVING`, window and offset included, and
     /// only the first row is asked for.
@@ -1599,7 +1673,9 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
     /// Rails `create_or_find_by`: insert first, and when the row exists (a unique index or
     /// a `unique` validation says so) read the row matching `condition`. Race-safe where
     /// [`Query::find_or_create_by`] is not. The insert runs in a savepoint when the
-    /// executor is a transaction, so the failed insert leaves it usable.
+    /// executor is a transaction, so the failed insert leaves it usable. The read back is
+    /// `rewhere(condition)` and `take` (no implicit order); it takes no row lock, where Rails'
+    /// `take!` locks the row inside a transaction. A missing row is `Error::NotFound`.
     pub async fn create_or_find_by<E, N, C, I>(
         self,
         condition: C,
@@ -1612,7 +1688,13 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
         C: IntoCond<S, I>,
         N: PartialRow<M>,
     {
-        let scope = self.filter(condition);
+        // Rails reads the row back with `rewhere(attributes)`: the condition replaces the
+        // query's own conditions on the same columns (D181), so a scope that pins `nick =
+        // 'alice'` does not hide the `nick = 'bob'` row the insert collided with.
+        let node = condition.into_cond_node();
+        let reread = self.clone().rewhere_node(node.clone());
+        let mut scope = self;
+        scope.ast.and_filter(node);
         // The insert runs in a savepoint of an open transaction (a refused insert would
         // otherwise abort a PostgreSQL transaction); the guard reports its events and
         // rolls back on drop or cancellation.
@@ -1632,9 +1714,11 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
         match outcome {
             Ok(made) => Ok((made, true)),
             Err(error) if error.is_unique_violation() || taken(&error) => {
-                match scope.first(db).await? {
+                // `take!`: no implicit order, and no row lock is taken (Rails locks the row when
+                // a transaction is open).
+                match reread.take(db).await? {
                     Some(found) => Ok((found, false)),
-                    None => Err(error),
+                    None => Err(Error::NotFound { model: M::NAME }),
                 }
             }
             Err(error) => Err(error),

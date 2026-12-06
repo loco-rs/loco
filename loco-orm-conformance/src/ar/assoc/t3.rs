@@ -68,7 +68,11 @@ macro_rules! topic {
 /// is returned as it is.
 pub(crate) fn yaml_scalar(text: &str) -> String {
     text.strip_prefix("--- ")
-        .map(|rest| rest.strip_suffix("\n...\n").or_else(|| rest.strip_suffix('\n')).unwrap_or(rest))
+        .map(|rest| {
+            rest.strip_suffix("\n...\n")
+                .or_else(|| rest.strip_suffix('\n'))
+                .unwrap_or(rest)
+        })
         .unwrap_or(text)
         .to_owned()
 }

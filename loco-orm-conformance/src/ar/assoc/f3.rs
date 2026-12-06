@@ -146,4 +146,3 @@ pub struct Client {
     pub status: Option<i32>,
 }
 crate::ser_model!(Client);
-

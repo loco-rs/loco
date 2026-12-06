@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-use loco_orm::migrate::{Change, Migrations, Migrator, Schema, MigrationState};
+use loco_orm::migrate::{Change, MigrationState, Migrations, Migrator, Schema};
 use loco_orm::raw;
 use loco_orm_conformance::mig::{Mig, Step};
 use loco_orm_conformance::oracle::Dialect;

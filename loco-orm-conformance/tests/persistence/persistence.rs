@@ -1130,7 +1130,11 @@ async fn persistence__test_reload_via_querycache() {
 async fn persistence__test_update_attribute_does_not_run_sql_if_attribute_is_not_changed() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = Topic::new().title("Another New Topic").create(&tx).await.unwrap();
+    let topic = Topic::new()
+        .title("Another New Topic")
+        .create(&tx)
+        .await
+        .unwrap();
     // `update_attribute(:title, same)`: the changeset has nothing to write.
     let (saved, sql) = capture(topic.change().title("Another New Topic").update(&tx)).await;
     saved.unwrap();
@@ -1141,7 +1145,11 @@ async fn persistence__test_update_attribute_does_not_run_sql_if_attribute_is_not
 async fn persistence__test_update_does_not_run_sql_if_record_has_not_changed() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = Topic::new().title("Another New Topic").create(&tx).await.unwrap();
+    let topic = Topic::new()
+        .title("Another New Topic")
+        .create(&tx)
+        .await
+        .unwrap();
     let (saved, sql) = capture(topic.change().title("Another New Topic").update(&tx)).await;
     saved.unwrap();
     check("L911", &sql.statements.len());
@@ -1168,7 +1176,11 @@ mod sti {
 
     /// `attributes_in_database`: a hash of the pending changes, `{}` when there are none.
     fn pending(n: usize) -> Value {
-        if n == 0 { json!({}) } else { json!({ "pending": n }) }
+        if n == 0 {
+            json!({})
+        } else {
+            json!({ "pending": n })
+        }
     }
 
     fn stored(k: Option<WhichTopic>) -> Option<&'static str> {
@@ -1204,8 +1216,14 @@ mod sti {
         let original = StiTopic::find(Id::new(topics::FIRST), &tx).await.unwrap();
         // `original.dup.becomes(Reply).save!`: the copy is a new Reply row with the
         // original's title.
-        let copy = Reply::new().title(original.title.clone().unwrap()).create(&tx).await.unwrap();
-        let found = StiTopic::find(Id::new(copy.id.into_inner()), &tx).await.unwrap();
+        let copy = Reply::new()
+            .title(original.title.clone().unwrap())
+            .create(&tx)
+            .await
+            .unwrap();
+        let found = StiTopic::find(Id::new(copy.id.into_inner()), &tx)
+            .await
+            .unwrap();
         check("L499", &found.title);
     }
 
@@ -1233,7 +1251,10 @@ mod sti {
         let topic: StiTopic = reply.becomes().unwrap();
         check("L800", &class(&Ok::<_, Error>(topic.clone())));
         let topic = topic.change().type_(None).update(&tx).await.unwrap();
-        check("L802", &AnyTopic::find(Id::new(topic.id.into_inner()), &tx).await);
+        check(
+            "L802",
+            &AnyTopic::find(Id::new(topic.id.into_inner()), &tx).await,
+        );
     }
 
     #[tokio::test]
@@ -1257,8 +1278,16 @@ mod sti {
         let reply: Reply = first.becomes_as().unwrap();
         check("L820", &class(&Ok::<_, Error>(reply.clone())));
         // `reply.save!` writes the changed `type`: the changeset of the row as it was read.
-        first.change().type_(Some(WhichTopic::Reply)).update(&tx).await.unwrap();
-        check("L822", &class(&Reply::find(Id::new(reply.id.into_inner()), &tx).await));
+        first
+            .change()
+            .type_(Some(WhichTopic::Reply))
+            .update(&tx)
+            .await
+            .unwrap();
+        check(
+            "L822",
+            &class(&Reply::find(Id::new(reply.id.into_inner()), &tx).await),
+        );
     }
 
     #[tokio::test]
@@ -1278,11 +1307,24 @@ mod sti {
         let tx = cx.tx().await;
         // `Class.new(Minimalistic) { self.table_name = "aircraft" }` is a model over `aircraft`.
         let before = Aircraft::query().count(&tx).await.unwrap();
-        let plane = Aircraft::new().name("Wright Flyer").create(&tx).await.unwrap();
-        plane.change().name("Wright Glider").update(&tx).await.unwrap();
+        let plane = Aircraft::new()
+            .name("Wright Flyer")
+            .create(&tx)
+            .await
+            .unwrap();
+        plane
+            .change()
+            .name("Wright Glider")
+            .update(&tx)
+            .await
+            .unwrap();
         let after = Aircraft::query().count(&tx).await.unwrap();
         check("L1582", &(after - before));
-        let last = Aircraft::query().order_by(Aircraft::id.desc()).first(&tx).await.unwrap();
+        let last = Aircraft::query()
+            .order_by(Aircraft::id.desc())
+            .first(&tx)
+            .await
+            .unwrap();
         check("L1588", &last.unwrap().name);
     }
 
@@ -1294,11 +1336,17 @@ mod sti {
         use loco_orm_conformance::ar::assoc::t2::{Client, Company as StiCompany};
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let saved = StiCompany::new().name("37signals").create_saved(&tx).await.unwrap();
+        let saved = StiCompany::new()
+            .name("37signals")
+            .create_saved(&tx)
+            .await
+            .unwrap();
         let previously_new = saved.saved_change_to_attribute(StiCompany::id);
         let company = saved.into_record();
         let client: Result<Client> = company.becomes_as();
-        let persisted = StiCompany::find(Id::new(client.unwrap().id.into_inner()), &tx).await.is_ok();
+        let persisted = StiCompany::find(Id::new(client.unwrap().id.into_inner()), &tx)
+            .await
+            .is_ok();
         check("L527", &persisted);
         check("L528", &previously_new);
     }
@@ -1355,7 +1403,10 @@ async fn persistence__test_delete_isnt_affected_by_scoping() {
     let before = Topic::query().count(&tx).await.unwrap();
     topic.delete(&tx).await.unwrap();
     let after = Topic::query().count(&tx).await.unwrap();
-    check("L930", &(i64::try_from(after).unwrap() - i64::try_from(before).unwrap()));
+    check(
+        "L930",
+        &(i64::try_from(after).unwrap() - i64::try_from(before).unwrap()),
+    );
 }
 
 // ---- unit D2 (D163): aliases, callbacks that write, default scopes ---------------------------
@@ -1380,7 +1431,12 @@ async fn persistence__test_update_attribute_in_before_validation_respects_callba
     take_names();
     // The write the callback makes is on the shape being created: one INSERT, and the
     // `after_create` callback runs once.
-    D2Named::new().title("New Topic").author_name("Not David").create(&tx).await.unwrap();
+    D2Named::new()
+        .title("New Topic")
+        .author_name("Not David")
+        .create(&tx)
+        .await
+        .unwrap();
     check("L899", &take_names().len());
 }
 
@@ -1410,11 +1466,22 @@ async fn persistence__test_update_columns_with_default_scope() {
 async fn persistence__test_update_columns_with_one_changed_and_one_updated() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let t = Topic::query().order_by(Topic::id.asc()).first(&tx).await.unwrap().unwrap();
+    let t = Topic::query()
+        .order_by(Topic::id.asc())
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     // `t.author_name = "John"` stays pending on its changeset while `update_columns(title:)`
     // writes the other column straight away.
     let pending = t.clone().change().author_name("John");
-    let written = t.clone().change().title("super_title").update(&tx).await.unwrap();
+    let written = t
+        .clone()
+        .change()
+        .title("super_title")
+        .update(&tx)
+        .await
+        .unwrap();
     check("L1398", &pending.attribute(Topic::author_name));
     check("L1399", &written.title);
     check("L1400", &pending.is_changed());
@@ -1437,7 +1504,10 @@ async fn persistence__test_primary_key_stays_the_same() {
 #[tokio::test]
 async fn persistence__test_query_constraints_list_is_nil_for_non_cpk_model() {
     let cx = Cx::new(FIXTURES).await;
-    check("L1760", &loco_orm_conformance::ar::assoc::r1::Post::query_constraints_list());
+    check(
+        "L1760",
+        &loco_orm_conformance::ar::assoc::r1::Post::query_constraints_list(),
+    );
     // `Dashboard` is keyed like `Topic`: one column.
     check("L1761", &Topic::query_constraints_list());
     let _ = cx;

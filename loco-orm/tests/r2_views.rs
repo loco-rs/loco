@@ -10,8 +10,8 @@
 mod common;
 
 use loco_orm::prelude::*;
-use loco_orm::Model;
 use loco_orm::raw;
+use loco_orm::Model;
 
 #[model(table = "books")]
 pub struct Book {

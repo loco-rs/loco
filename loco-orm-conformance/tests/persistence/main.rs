@@ -25,9 +25,9 @@ mod inheritance_i2;
 /// `insert_all_test.rb`: 93 manifest rows, 38 `port`.
 mod insert_all;
 mod insert_all_q3;
-mod q3_gaps;
 /// `locking_test.rb`: 69 manifest rows, 40 `port`.
 mod locking;
+mod q3_gaps;
 /// `normalized_attribute_test.rb`: 7 manifest rows, 0 `port`.
 mod normalized_attribute {}
 /// `persistence_test.rb`: 174 manifest rows, 98 `port`.
