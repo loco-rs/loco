@@ -164,8 +164,8 @@ impl User {
         let password_hash =
             hash::hash_password(&params.password).map_err(|e| ModelError::Any(e.into()))?;
         // `#[validate(unique)]` on `email` is the existence check; its `Taken` is the starter's
-        // `EntityAlreadyExists`. `transaction_as` lets the block fail with `ModelError`.
-        db.transaction_as(async |tx| {
+        // `EntityAlreadyExists`. `transaction` lets the block fail with `ModelError`.
+        db.transaction(async |tx| {
             Self::new()
                 .email(params.email.as_str())
                 .password(password_hash)

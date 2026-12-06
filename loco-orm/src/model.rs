@@ -352,10 +352,10 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// One page of rows in primary-key order, and the total. Pages start at 1.
     fn paginate<E: Executor>(
         page: u64,
-        per_page: u64,
+        page_size: u64,
         db: &E,
     ) -> impl Future<Output = Result<Page<Self>>> + Send {
-        async move { Query::<Self>::new().paginate(page, per_page, db).await }
+        async move { Query::<Self>::new().paginate(page, page_size, db).await }
     }
 
     /// The number of rows.

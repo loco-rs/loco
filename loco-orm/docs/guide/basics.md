@@ -941,8 +941,10 @@ cancelled request rolls back.
 
 Inside a block, `tx.transaction(async |sp| ..)` is a savepoint of the open
 transaction: the same verb at every depth, and it never takes a second connection.
-A block that fails with your own error type uses `transaction_as` (the type needs
-`From<loco_orm::Error>`). `tx.set_rollback_only()` makes the block roll back while
+The block fails with your own error type (the type needs `From<loco_orm::Error>`);
+when nothing else fixes it, name it: `db.transaction::<_, _, loco_orm::Error>(..)`.
+A helper that writes one model takes `&impl Writes<Model>` and runs on the pool or
+in a transaction alike. `tx.set_rollback_only()` makes the block roll back while
 still returning its `Ok` value, and `tx.after_commit(|| ..)` runs a closure once the
 outermost transaction has committed.
 
@@ -950,7 +952,7 @@ When a block does not fit (a transaction that spans a stream, a test that always
 rolls back), take the guard: `db.begin()` returns a `Transaction` and
 `tx.begin_savepoint()` a `Savepoint`. Each has `commit()` and `rollback()`, and
 dropping one without either rolls it back. These two pairs are the whole surface:
-blocks with `transaction` / `transaction_as`, guards with `begin` /
+blocks with `transaction`, guards with `begin` /
 `begin_savepoint`.
 
 A savepoint can be named and rolled back to without ending it (Rails

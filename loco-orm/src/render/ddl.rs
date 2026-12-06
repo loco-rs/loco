@@ -8,6 +8,11 @@ pub fn quote(ident: &str) -> String {
     legacy::quote(ident)
 }
 
+/// A table name, quoted per part: `schema.t` is `"schema"."t"`.
+pub fn quote_table(name: &str) -> String {
+    legacy::quote_table(name)
+}
+
 pub fn short_name(name: &str) -> String {
     legacy::short_name(name)
 }

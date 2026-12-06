@@ -150,7 +150,7 @@ async fn count_matches_the_rows(db: &Db) -> Result<()> {
     assert!(rows.len() < joined.len());
     assert_eq!(distinct.clone().count(db).await?, length(&rows));
     let page = distinct.order_by(Item::id).paginate(1, 2, db).await?;
-    assert_eq!(page.total, length(&rows));
+    assert_eq!(page.total_items, length(&rows) as u64);
     assert_eq!(page.items.len(), 2);
 
     let groups = Item::query().select(Item::grp).distinct();
@@ -495,10 +495,8 @@ async fn one_spelling_each(db: &Db) -> Result<()> {
     assert_eq!(some.len(), rows.len().min(2));
     let page = Item::paginate(1, 2, db).await?;
     assert_eq!(page.items.len(), rows.len().min(2));
-    assert!(matches!(
-        Item::paginate(0, 2, db).await,
-        Err(Error::Validation(errors)) if !errors.is_empty()
-    ));
+    // Page 0 is page 1 (kaminari): never an error.
+    assert_eq!(Item::paginate(0, 2, db).await?.page, 1);
 
     let mut errors = loco_orm::error::ValidationErrors::new();
     errors.add(Item::label, "is taken");

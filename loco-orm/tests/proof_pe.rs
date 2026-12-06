@@ -2,10 +2,9 @@
 //! unchanged on the pool, a dedicated connection, a transaction and a savepoint, and
 //! every future involved is `Send`.
 //!
-//! Primary design for the transaction block is the async-closure form
-//! (`db.transaction(async |tx| ..)`); it is exercised here, and its `Send`-ness is
-//! pinned by `tests/ui/ok_transaction_closure_send.rs`. The boxed fallback of PLAN §2
-//! (`Db::transaction_boxed`) is asserted `Send` here, so the proof holds either way.
+//! The transaction block is the async-closure form (`db.transaction(async |tx| ..)`);
+//! it is exercised here, and its `Send`-ness is pinned by
+//! `tests/ui/ok_transaction_closure_send.rs`.
 
 // Tests fail by panicking.
 #![allow(
@@ -171,31 +170,6 @@ async fn dropping_a_guard_rolls_back() -> Result<()> {
         tx.commit().await?;
     }
     assert_eq!(labels(&db).await?, ["kept", "after"]);
-    Ok(())
-}
-
-#[tokio::test]
-async fn boxed_transaction_block_is_send() -> Result<()> {
-    let db = setup().await?;
-
-    let entry = assert_send(db.transaction_boxed(|tx| {
-        Box::pin(async move {
-            let entry = record("boxed", tx).await?;
-            Ok(entry)
-        })
-    }))
-    .await?;
-    assert_eq!(entry.label, "boxed");
-
-    let outcome: Result<()> = assert_send(db.transaction_boxed(|tx| {
-        Box::pin(async move {
-            record("boxed and lost", tx).await?;
-            Err(Error::Configuration("deliberate failure".to_string()))
-        })
-    }))
-    .await;
-    assert!(outcome.is_err());
-    assert_eq!(labels(&db).await?, ["boxed"]);
     Ok(())
 }
 

@@ -175,7 +175,7 @@ impl Post {
     /// A draft of `author`, with its tags, in one transaction.
     pub async fn create_draft(author: &User, params: &CreateParams, db: &Db) -> ModelResult<Post> {
         let post = db
-            .transaction(async |tx| {
+            .transaction::<_, _, ModelError>(async |tx| {
                 let slug = Self::free_slug(&params.title, tx).await?;
                 let post = Post::new()
                     .author_id(author.id)
@@ -195,7 +195,7 @@ impl Post {
     /// Applies the fields that are present; `tags` replaces the whole set.
     pub async fn update_with(self, params: &UpdateParams, db: &Db) -> ModelResult<Post> {
         let post = db
-            .transaction(async |tx| {
+            .transaction::<_, _, ModelError>(async |tx| {
                 let post = self
                     .change()
                     .set_some(Post::title, params.title.as_deref())

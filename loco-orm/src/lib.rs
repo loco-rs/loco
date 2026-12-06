@@ -48,6 +48,7 @@ pub use exec::{
     CacheHit, CacheStats, Cached, Clock, ConnectOptions, Connection, Db, Dialect, Executor, FixedClock, InTransaction, Primary,
     Replica, Savepoint, StatementEvent, SystemClock, DeprecatedAssociations, DeprecationMode, TransactionEvent, TransactionKind, TransactionOutcome, ExplainRegistry, Transact, Transaction,
 };
+pub use query::Writes;
 pub use expr::{
     Alias, Array, Bits, Bound, Compare, Cond, Expr, Frame, JsonDoc, LikePattern, RawKey, Sort,
     Text, Window,
@@ -55,8 +56,8 @@ pub use expr::{
 pub use insert_select::{InsertColumns, InsertSelect};
 pub use migrate::reflect;
 pub use migrate::reflect::Reflect;
-pub use load::{has_inverse, inverse_of, Include, Relation, RelationInfo, RelationOps};
-pub use model::{Column, Draft, Callbacks, Keyed, Model, Op, Record, Required, StiWithin, Writable};
+pub use load::{has_inverse, inverse_of, Include, Nested, Relation, RelationInfo, RelationOps, With};
+pub use model::{Callbacks, Column, Draft, Keyed, Model, Op, Record, Required, StiWithin, Writable};
 pub use write::callbacks::Chain;
 pub use query::{
     exists, not_exists, select, loaded_batches, Batch, BatchOrder, Clause, Correlated, Loading, Grouped, InQuery, Locked, Page, Query, ScopeForCreate, Scoped, Select,

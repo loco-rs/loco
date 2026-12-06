@@ -477,13 +477,13 @@ async fn every_orm_error_maps_to_a_status() {
     for (err, status, code) in table {
         let label = format!("{err:?}");
         // Straight from the ORM, and wrapped in the model error type.
-        let (got, body) = status_of(clone(&err)).await;
+        let (got, body) = status_of(err.clone()).await;
         assert_eq!(
             (got, body["error"].as_str().unwrap_or("")),
             (status, code),
             "{label}"
         );
-        let (got, body) = status_of(ModelError::from(clone(&err))).await;
+        let (got, body) = status_of(ModelError::from(err.clone())).await;
         // `ModelError` files NotFound and UniqueViolation under its own variants, which
         // answer with the same status; the body code of those two is the model error's.
         assert_eq!(got, status, "ModelError::from({label})");
@@ -498,27 +498,6 @@ async fn every_orm_error_maps_to_a_status() {
     assert_eq!(status, StatusCode::BAD_REQUEST);
 }
 
-/// `loco_orm::Error` is not `Clone`; rebuild the few shapes the table uses.
-fn clone(err: &loco_orm::Error) -> loco_orm::Error {
-    use loco_orm::Error as E;
-    match err {
-        E::NotFound { model } => E::NotFound { model },
-        E::UniqueViolation(v) => E::UniqueViolation(v.clone()),
-        E::Stale { model, key } => E::Stale {
-            model,
-            key: key.clone(),
-        },
-        E::Aborted { model, operation } => E::Aborted {
-            model,
-            operation: *operation,
-        },
-        E::Deadlock => E::Deadlock,
-        E::PoolTimeout => E::PoolTimeout,
-        E::Configuration(m) => E::Configuration(m.clone()),
-        other => panic!("not in the table: {other:?}"),
-    }
-}
-
 #[tokio::test]
 async fn model_error_files_orm_errors_under_its_own_variants() {
     use loco_orm::Error as E;
@@ -531,7 +510,7 @@ async fn model_error_files_orm_errors_under_its_own_variants() {
         ModelError::EntityAlreadyExists
     ));
     let mut errors = loco_orm::error::ValidationErrors::new();
-    errors.add_base("title", "can't be blank");
+    errors.add_kind(Note::title, loco_orm::error::ErrorKind::Blank);
     match ModelError::from(E::Validation(errors)) {
         ModelError::Validation(v) => {
             assert_eq!(v.errors["title"][0].code, "blank");
@@ -638,18 +617,49 @@ async fn truncate_status_and_reset() {
 }
 
 #[tokio::test]
-async fn sqlite_pragmas_are_refused_until_the_orm_has_them() {
+async fn pragmas_are_applied() {
     let test_db = TestDb::new(Dialect::Sqlite).await.unwrap();
     let mut config = test_db.config().database;
     config
         .sqlite
         .pragmas
         .insert("synchronous".into(), "FULL".into());
-    match db::connect(&config, &loco_rs::clock::Clock::system()).await {
-        Err(err) => assert!(err.to_string().contains("G3"), "{err}"),
-        Ok(_) => panic!("pragmas should be refused"),
-    }
+    config
+        .sqlite
+        .pragmas
+        .insert("busy_timeout".into(), "1234".into());
+    let db = db::connect(&config, &loco_rs::clock::Clock::system())
+        .await
+        .expect("connect with pragmas");
+    // `synchronous = FULL` reads back as 2; the explicit pragma overrides the default.
+    let (synchronous,) = loco_orm::raw::query::<(i64,)>("PRAGMA synchronous")
+        .one(&db)
+        .await
+        .unwrap();
+    assert_eq!(synchronous, 2);
+    let (timeout,) = loco_orm::raw::query::<(i64,)>("PRAGMA busy_timeout")
+        .one(&db)
+        .await
+        .unwrap();
+    assert_eq!(timeout, 1234);
+    db.close().await;
     test_db.drop_db().await;
+}
+
+#[test]
+fn validation_code_is_the_kind() {
+    use loco_orm::error::{ErrorKind, ValidationErrors};
+    let mut errors = ValidationErrors::new();
+    // A message of the app's own that reads like a default one is still `custom`: the
+    // code comes from the kind, never from the text.
+    errors.add(Note::title, "can't be blank, says the app");
+    errors.add_kind(Note::title, ErrorKind::TooShort { count: 3 });
+    errors.add_kind(Note::slug, ErrorKind::Taken);
+    let body = loco_rs::validation::ModelValidationErrors::from(errors);
+    let codes =
+        |field: &str| -> Vec<&str> { body.errors[field].iter().map(|e| e.code.as_str()).collect() };
+    assert_eq!(codes("title"), ["custom", "too_short"]);
+    assert_eq!(codes("slug"), ["taken"]);
 }
 
 #[tokio::test]

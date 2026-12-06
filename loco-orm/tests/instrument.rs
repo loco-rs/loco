@@ -176,7 +176,7 @@ async fn every_statement_reaches_the_hook() {
         assert_eq!(failed.returned, None);
 
         // A transaction block with a savepoint: control statements included, in order.
-        db.transaction(async |tx| {
+        db.transaction::<_, _, loco_orm::Error>(async |tx| {
             Item::new().name("pear").qty(1).create(tx).await?;
             tx.transaction(async |sp| {
                 Item::new().name("plum").qty(1).create(sp).await?;

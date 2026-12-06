@@ -207,7 +207,7 @@ Still not portable: `between`, which renders `>= ? AND <= ?`, and
 - **Transaction blocks.** The fixture transaction is non-joinable, so Rails'
   `Topic.transaction do` is `tx.transaction(..)` (a savepoint of `cx.tx()`); a nested
   block without `requires_new:` joins, so reuse the handle; `requires_new: true` is a
-  second `transaction_as`. `raise` is `Err` of a small local error enum with
+  second `transaction`. `raise` is `Err` of a small local error enum with
   `From<Error>`; `raise ActiveRecord::Rollback` is `sp.set_rollback_only()`. A helper
   that writes takes `&impl Primary`, one that only reads takes `&impl Executor`.
 - **Models.** The generated skeleton cannot be used for `accounts` on SQLite (a
