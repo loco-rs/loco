@@ -1,6 +1,6 @@
 //! `finder_test.rb`: unit Q4 (D169) — `exists?`, `include?` and `member?` rows.
 
-use loco_orm_conformance::models::{Customer, Developer, Entrant, Topic};
+use loco_orm_conformance::models::{Comment, Company, Customer, Developer, Entrant, Topic};
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
@@ -50,7 +50,11 @@ async fn finder__test_exists_with_order_and_distinct() {
     let tx = cx.tx().await;
     check(
         "L364",
-        &Topic::query().order_by(Topic::id.asc()).distinct().exists(&tx).await,
+        &Topic::query()
+            .order_by(Topic::id.asc())
+            .distinct()
+            .exists(&tx)
+            .await,
     );
 }
 
@@ -66,9 +70,13 @@ async fn finder__test_exists_with_nil_arg() {
     check("L336", &Topic::query().exists(&tx).await);
 }
 
-
 async fn customer_ids(q: Query<Customer>, tx: &Transaction<'_>) -> Vec<i64> {
-    q.all(tx).await.unwrap().into_iter().map(|c| *c.id.get()).collect()
+    q.all(tx)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|c| *c.id.get())
+        .collect()
 }
 
 #[tokio::test]
@@ -142,7 +150,10 @@ async fn finder__test_find_with_ids_returning_ordered() {
     let cx = Cx::new(TOPICS).await;
     let tx = cx.tx().await;
     for base in [84, 89, 94, 99] {
-        let rows = Topic::query().find_many(ids_of(&[4, 2, 5]), &tx).await.unwrap();
+        let rows = Topic::query()
+            .find_many(ids_of(&[4, 2, 5]), &tx)
+            .await
+            .unwrap();
         for (i, r) in rows.iter().enumerate() {
             check(&format!("L{}", base + i), &title(r));
         }
@@ -245,8 +256,10 @@ async fn finder__test_find_by_array_of_one_id() {
 async fn finder__test_find_by_ids() {
     let cx = Cx::new(TOPICS).await;
     let tx = cx.tx().await;
-    let two = Topic::query().find_many(ids_of(&[1, 2]), &tx).await.unwrap();
+    let (two, sql) = capture(Topic::query().find_many(ids_of(&[1, 2]), &tx)).await;
+    let two = two.unwrap();
     check("L639", &two.len());
+    check_sql("L639", &sql);
     let one = Topic::query().find_many(ids_of(&[2]), &tx).await.unwrap();
     check("L640", &one.first().and_then(title));
 }
@@ -281,8 +294,16 @@ async fn finder__test_find_by_empty_ids() {
 async fn finder__test_find_by_ids_with_limit_and_offset() {
     let cx = Cx::new(&["entrants", "developers"]).await;
     let tx = cx.tx().await;
-    let ent = |ids: &[i64]| ids.iter().map(|i| Id::<Entrant>::new(*i)).collect::<Vec<_>>();
-    let two = Entrant::query().limit(2).find_many(ent(&[1, 3, 2]), &tx).await.unwrap();
+    let ent = |ids: &[i64]| {
+        ids.iter()
+            .map(|i| Id::<Entrant>::new(*i))
+            .collect::<Vec<_>>()
+    };
+    let two = Entrant::query()
+        .limit(2)
+        .find_many(ent(&[1, 3, 2]), &tx)
+        .await
+        .unwrap();
     check("L644", &two.len());
     let rest = Entrant::query()
         .limit(3)
@@ -294,7 +315,12 @@ async fn finder__test_find_by_ids_with_limit_and_offset() {
     check("L647", &rest.first().map(|e| e.name.clone()));
     let mut all: Vec<Id<Developer>> = Developer::query().ids(&tx).await.unwrap();
     all.sort_by_key(|id| *id.get());
-    let last = Developer::query().limit(3).offset(9).find_many(all, &tx).await.unwrap();
+    let last = Developer::query()
+        .limit(3)
+        .offset(9)
+        .find_many(all, &tx)
+        .await
+        .unwrap();
     check("L654", &last.len());
     check("L655", &last.first().and_then(|d| d.name.clone()));
     check("L656", &last.get(1).and_then(|d| d.name.clone()));
@@ -304,9 +330,17 @@ async fn finder__test_find_by_ids_with_limit_and_offset() {
 async fn finder__test_find_with_order_and_offset_past_the_ids_returns_empty() {
     let cx = Cx::new(&["developers"]).await;
     let tx = cx.tx().await;
-    let ids = Developer::query().order_by(Developer::id.asc()).limit(3).ids(&tx).await.unwrap();
+    let ids = Developer::query()
+        .order_by(Developer::id.asc())
+        .limit(3)
+        .ids(&tx)
+        .await
+        .unwrap();
     check("L661", &ids.len());
-    let unordered = Developer::query().offset(9999).find_many(ids.clone(), &tx).await;
+    let unordered = Developer::query()
+        .offset(9999)
+        .find_many(ids.clone(), &tx)
+        .await;
     check("L664", &unordered);
     let ordered = Developer::query()
         .order_by(Developer::id.asc())
@@ -359,7 +393,12 @@ async fn finder__test_nth_to_last_with_order_uses_limit() {
     let tx = cx.tx().await;
     let (_, sql) = capture(Topic::query().nth_last(1, &tx)).await;
     check_sql("L1045", &sql);
-    let (_, sql) = capture(Topic::query().order_by(Topic::updated_at.asc()).nth_last(1, &tx)).await;
+    let (_, sql) = capture(
+        Topic::query()
+            .order_by(Topic::updated_at.asc())
+            .nth_last(1, &tx),
+    )
+    .await;
     check_sql("L1049", &sql);
 }
 
@@ -395,4 +434,155 @@ async fn finder__test_last_on_loaded_relation_should_not_use_sql() {
     })
     .await;
     check("L1098", &sql.statements.len());
+}
+
+fn sorted_ids<M>(mut ids: Vec<Id<M>>) -> Vec<Id<M>> {
+    ids.sort_by_key(|i| *i.get());
+    ids
+}
+
+#[tokio::test]
+async fn finder__test_find_on_hash_conditions_with_range() {
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    let ids = Topic::filter(Topic::id.between(Id::new(1), Id::new(2)))
+        .ids(&tx)
+        .await
+        .map(sorted_ids);
+    check("L1430", &ids);
+    let missing = Topic::filter(Topic::id.between(Id::new(2), Id::new(3)))
+        .find(1, &tx)
+        .await;
+    check_err("L1431", &missing);
+}
+
+#[tokio::test]
+async fn finder__test_find_on_hash_conditions_with_end_exclusive_range() {
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    let closed = Topic::filter(Topic::id.between(Id::new(1), Id::new(3)))
+        .ids(&tx)
+        .await
+        .map(sorted_ids);
+    check("L1435", &closed);
+    let half = Topic::filter(Topic::id.ge(Id::new(1)))
+        .filter(Topic::id.lt(Id::new(3)))
+        .ids(&tx)
+        .await;
+    check("L1436", &half.map(sorted_ids));
+    let missing = Topic::filter(Topic::id.ge(Id::new(2)))
+        .filter(Topic::id.lt(Id::new(3)))
+        .find(3, &tx)
+        .await;
+    check_err("L1437", &missing);
+}
+
+#[tokio::test]
+async fn finder__test_find_on_hash_conditions_with_multiple_ranges() {
+    let cx = Cx::new(&["comments"]).await;
+    let tx = cx.tx().await;
+    let a = Comment::filter(Comment::id.between(Id::new(1), Id::new(3)))
+        .filter(Comment::post_id.between(1, 2))
+        .ids(&tx)
+        .await;
+    check("L1441", &a.map(sorted_ids));
+    let b = Comment::filter(Comment::id.between(Id::new(1), Id::new(1)))
+        .filter(Comment::post_id.between(1, 10))
+        .ids(&tx)
+        .await;
+    check("L1442", &b.map(sorted_ids));
+}
+
+#[tokio::test]
+async fn finder__test_find_on_hash_conditions_with_array_of_integers_and_ranges() {
+    // `id: [1..2, 3, 5, 6..8, 9]` is an OR of ranges and an IN list.
+    let cx = Cx::new(&["comments"]).await;
+    let tx = cx.tx().await;
+    let ids = Comment::filter(Cond::any_of([
+        Comment::id.between(Id::new(1), Id::new(2)),
+        Comment::id.in_list([3, 5, 9].map(Id::new)),
+        Comment::id.between(Id::new(6), Id::new(8)),
+    ]))
+    .ids(&tx)
+    .await;
+    check("L1446", &ids.map(sorted_ids));
+}
+
+#[tokio::test]
+async fn finder__test_find_on_hash_conditions_with_array_of_ranges() {
+    let cx = Cx::new(&["comments"]).await;
+    let tx = cx.tx().await;
+    let ids = Comment::filter(Cond::any_of([
+        Comment::id.between(Id::new(1), Id::new(2)),
+        Comment::id.between(Id::new(6), Id::new(8)),
+    ]))
+    .ids(&tx)
+    .await;
+    check("L1450", &ids.map(sorted_ids));
+}
+
+#[tokio::test]
+async fn finder__test_find_on_hash_conditions_with_open_ended_range() {
+    // `-Float::INFINITY..3` has no lower bound.
+    let cx = Cx::new(&["comments"]).await;
+    let tx = cx.tx().await;
+    let ids = Comment::filter(Comment::id.le(Id::new(3))).ids(&tx).await;
+    check("L1454", &ids.map(sorted_ids));
+}
+
+#[tokio::test]
+async fn finder__test_find_on_multiple_hash_conditions() {
+    // The recorded row is a whole `Topic` (serialized `content`, see GAPS-PP `serialized-attribute`).
+    if known_gap(OracleDialect::Sqlite, "serialized-attribute")
+        || known_gap(OracleDialect::Postgres, "serialized-attribute")
+    {
+        return;
+    }
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    let q = |title: &str, approved: bool| {
+        Topic::filter(Topic::author_name.eq("David"))
+            .filter(Topic::title.eq(title))
+            .filter(Topic::replies_count.eq(1))
+            .filter(Topic::approved.eq(approved))
+    };
+    let found = q("The First Topic", false).find(1, &tx).await;
+    check("L1463", &found.map(|t| t.id));
+    check_err("L1464", &q("The First Topic", true).find(1, &tx).await);
+    check_err("L1465", &q("HHC", false).find(1, &tx).await);
+}
+
+#[tokio::test]
+async fn finder__test_find_on_hash_conditions() {
+    // The recorded row is a whole `Topic` (serialized `content`, see GAPS-PP `serialized-attribute`).
+    if known_gap(OracleDialect::Sqlite, "serialized-attribute")
+        || known_gap(OracleDialect::Postgres, "serialized-attribute")
+    {
+        return;
+    }
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    let found = Topic::filter(Topic::approved.eq(false)).find(1, &tx).await;
+    check("L1380", &found.map(|t| t.id));
+    check_err(
+        "L1381",
+        &Topic::filter(Topic::approved.eq(true)).find(1, &tx).await,
+    );
+}
+
+#[tokio::test]
+async fn finder__test_find_with_nil_inside_set_passed_for_attribute() {
+    let cx = Cx::new(&["companies"]).await;
+    let tx = cx.tx().await;
+    let rows = Company::filter(Company::client_of.is_null())
+        .filter(Company::client_of.in_list([0i64; 0]))
+        .order_by(Company::client_of.desc())
+        .all(&tx)
+        .await
+        .map(|v| {
+            v.into_iter()
+                .filter_map(|c| c.client_of)
+                .collect::<Vec<_>>()
+        });
+    check("L1874", &rows);
 }

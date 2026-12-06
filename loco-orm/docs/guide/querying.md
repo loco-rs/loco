@@ -3255,3 +3255,23 @@ Topic::counters([id]).reset((Topic::replies, Topic::unique_replies)).touch().upd
 `reset_counters(id, :undefined_count)` is a compile error (the relation is not an item of the
 model); a string name or a string id is not a form here. `increment_counter`/`decrement_counter`
 are `add(col, n)` with the sign of `n`. Composite-key counters wait for composite keys.
+
+## 73. Finding several rows by key: `find_many` (Q4, D169)
+
+`Note.find([3, 1, 2])` is `find_many` with typed keys. The rows come back in the order of the
+keys; a key with no row is `NotFound`, a repeated key counts once and no keys is no rows (and no
+statement). `offset` and `limit` slice the keys first, as Rails does; once the query has an
+`order_by`, the database's order wins and the window goes to the statement.
+
+```rust
+let notes = Note::query().find_many([Id::new(3), Id::new(1), Id::new(2)], db).await?;
+// "c", "a", "b": the order asked for, not the table's
+
+let page = Note::query().offset(1).limit(2).find_many(keys, db).await?; // keys[1..3]
+let sorted = Note::query().order_by(Note::id.asc()).find_many(keys, db).await?;
+```
+
+`find(["4", "2"])` (string keys) is the same call with the keys cast to `Id`; there is no
+string-key form. `include?`, `member?`, `ids`, `pluck` and `pick` on a loaded relation are the
+`Vec` you already hold: `rows.iter().any(..)`, `rows.iter().map(..)` and `rows.first()` send no
+statement.
