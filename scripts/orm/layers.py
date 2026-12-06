@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Layering rules of PLAN §1.3, checked by grepping `use` and qualified paths.
 
-  1. sea_query appears only under loco-orm/src/render/ (including render/legacy/).
-  2. sqlx and sea_query_sqlx appear only under driver/.
+  1. sea_query and sea_query_sqlx appear nowhere (D142 S7: the SQL writer is Loco's own).
+  2. sqlx appears only under driver/.
   3. Module dependencies point one way, by RANK below: the API layer (D64: query, model, load, write/
      expr, scope, raw) > exec > driver > render > ast > types > error. `types` may
      name only the driver's `Row`, through `crate::driver::Row`.
@@ -30,8 +30,8 @@ RESTRICTED = {}  # module -> the only modules it may import (none at present)
 ONLY_SYMBOL = {("types", "driver"): re.compile(r"\bdriver::(Row\b|\{[^}]*\bRow\b)")}
 EXEMPT = {"lib", "prelude"}  # the crate root and the prelude re-export everything
 EXTERNAL = [  # (regex, modules where allowed)
-    (re.compile(r"\bsea_query_sqlx\b"), {"driver"}),
-    (re.compile(r"\bsea_query\b(?!_)"), {"render"}),
+    (re.compile(r"\bsea_query_sqlx\b"), set()),
+    (re.compile(r"\bsea_query\b(?!_)"), set()),
     (re.compile(r"\bsqlx\b"), {"driver"}),
     (re.compile(r"\b(loco_rs|axum)\b"), set()),
     (re.compile(r"\btask_local!"), set()),
@@ -108,7 +108,8 @@ def check_manifest(crate):
         return []
     text = strip_comments(open(cargo).read().replace("#", "//"))
     return [f"Cargo.toml:{n}: loco-orm must not depend on `{m.group(1)}`"
-            for n, l in enumerate(text.splitlines(), 1) for m in [re.match(r"^\s*(loco-rs|axum)\s*[=.]", l)] if m]
+            for n, l in enumerate(text.splitlines(), 1)
+            for m in [re.match(r"^\s*(loco-rs|axum|sea-query|sea-query-sqlx)\s*[=.]", l)] if m]
 
 
 def check(crate):
@@ -125,12 +126,14 @@ def self_test():
     fx = os.path.join(os.path.dirname(os.path.abspath(__file__)), "testdata", "layers", "loco-orm")
     got = check(fx)
     want = [
+        "Cargo.toml:5: loco-orm must not depend on `sea-query`",
         "Cargo.toml:6: loco-orm must not depend on `axum`",
         "driver/mod.rs:3: `driver` must not depend on `query`",
         "model.rs:2: `sea_query` not allowed in module `model`",
         "raw.rs:1: `sea_query_sqlx` not allowed in module `raw`",
         "raw.rs:2: `sqlx` not allowed in module `raw`",
         "render/mod.rs:1: `render` must not depend on `driver`",
+        "render/mod.rs:2: `sea_query` not allowed in module `render`",
         "render/mod.rs:5: `sqlx` not allowed in module `render`",
         "types.rs:2: `types` must not depend on `driver`",
         "types.rs:3: `types` must not depend on `query`",

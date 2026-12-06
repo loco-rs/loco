@@ -31,6 +31,19 @@ You are the coordinator of the Loco ORM build. Run `/orm-resume` and follow this
 - Deferred buckets by size: autosave 202, collection-proxy 140, nested-attributes 116, schema-reflection 109, query-cache 95, STI 89.
 
 ## Next actions
+- 14:35: SW7 merged: sea-query, the legacy renderer and dual-render are deleted, and render returns Result<_, Error>. Verify 38 is GREEN and recorded at that HEAD. KPI 2 sqlite 2088/3935 (53.1%), pg 2133/3975 (53.7%); KPI 4 0 of 3149; KPI 5 143/143.
+  - Q5 came back partial (47 of ~200 rows, scoped verify only). Every port unit so far stalls at ~45-50 rows, which is the per-session budget. Size port units at ~50 rows each and run more of them.
+  - Launched from 62b7e7f: SW8 (session_01GMTETkGerbFCJe7NzFvEZi), E4 eager remainder (D174, §78, session_01GMTEThumw95xijib5v48eQ), R4 where/to_sql/update_all (D175, §79, session_01GMTETgr8t314ueUdWRK74e). Next free decision: D176; guide section: 80.
+  - Next: review, merge and full-verify Q5. Then launch S8 (shape cache) and the ~50-row port units for: eager remainder; where_test with to_sql; grouped update_all; finder/calc remainder (D172.md list). R3 is running.
+- 13:45 INCIDENT: at 11:43 a local review subagent ran `git checkout origin/claude/orm-unit-r2` in /home/user/loco and detached HEAD. From then until 13:42, every coordinator commit went onto the detached HEAD, and `git push origin claude/zen-cerf-rrf4oa` pushed the stale local branch (R2 round 2, 14930511). The R2, Q4 and E3 merges were NOT on the remote. The 13:01 SW7/Q5/R3 sessions failed at clone (ref_not_found) and never ran.
+  - Fixed with a fast-forward push to ac85a4b9 (nothing lost), the three units relaunched from it, and the dead sessions archived.
+  - Rules from now on:
+    - After every push, check `git status -sb` shows `## claude/zen-cerf-rrf4oa` and `git ls-remote origin claude/zen-cerf-rrf4oa` equals HEAD.
+    - Review subagents may use only `git show`, `git diff` and `git log` with origin refs; never checkout, switch or reset.
+  - New sessions:
+    - SW7: session_01GMTEThAfMmfVuRvZy2fs8c
+    - Q5: session_01GMTEThiJPERyQh3bHWSmuC
+    - R3: session_01GMTETjfqrFbJuVV45ftEtC
 - 13:02: Merged R2 (2142b5c, after 3 review rounds), Q4 (D169) and E3 (D170). Each had a green unit verify. KPI 2 sqlite 2088/3935 (53.1%), pg 2133/3975 (53.7%), up 125 / 125 from verify 37. KPI 4 0 of 3149. KPI 5 143/143.
   - Launched from 8e78620:
     - SW7, drop sea-query: session_01GMTETgVmHdhib4g533WE6s

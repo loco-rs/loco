@@ -1,6 +1,5 @@
 //! Renders `ast::ddl` into DDL text (SPEC §10.5), all of it written here as text (D142 S6).
 //! Every statement is literal SQL with no binds, so `Migrator::plan` can print it.
-//! `legacy::ddl` (sea-query) stays as the dual comparison until S7.
 //!
 //! Quirks kept byte for byte: Q7 SQLite drops `CONSTRAINT "name"` before an inline
 //! foreign key (PostgreSQL keeps it); Q8 `CREATE TABLE` ends with ` )`; Q9 the rebuild's
@@ -10,8 +9,6 @@
 use std::fmt::Write as _;
 
 use super::dialect::Sqlite;
-#[cfg(any(test, feature = "dual-render"))]
-use super::legacy::ddl as legacy;
 use super::sql::{Sink, SinkExt, SqlBuf};
 use crate::ast::ddl::{
     CheckDef, ColType, CollationDef, ColumnDef, DdlOp, DefaultDef, FkAction, ForeignKeyDef,
@@ -671,19 +668,10 @@ fn rebuild(
     Ok(out)
 }
 
-/// The statements for one operation. In test and `dual-render` builds the result is
-/// compared with the legacy (sea-query) rendering; a mismatch is an error (D142).
-pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
-    let ours = render_text(op, dialect);
-    #[cfg(any(test, feature = "dual-render"))]
-    super::dual::check("ddl", dialect, op, &ours, || legacy::render(op, dialect))?;
-    ours
-}
-
 /// The statements for one operation, as text.
 // One arm per operation, so the table reads like SPEC §10.2.
 #[allow(clippy::too_many_lines)]
-fn render_text(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
+pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
     let pg = dialect == Dialect::Postgres;
     Ok(match op {
         DdlOp::CreateTable { def, indexes } => {
@@ -872,7 +860,7 @@ mod tests {
     }
 
     /// Every op that used to reach a sea-query schema builder (`PANIC_AUDIT.md`, U4), on
-    /// both dialects, compared with legacy by the dual check.
+    /// both dialects, pinned by text.
     #[test]
     fn ddl_ops_render_on_both_dialects() {
         let index = IndexDef {
@@ -987,7 +975,7 @@ mod tests {
         }
     }
 
-    /// The same text on both dialects; also pins the strings after `legacy/` is gone.
+    /// The same text on both dialects; pins the strings.
     fn pin(op: &DdlOp, expected: &str) {
         for dialect in [Dialect::Sqlite, Dialect::Postgres] {
             assert_eq!(show(op, dialect), expected, "{dialect:?}");

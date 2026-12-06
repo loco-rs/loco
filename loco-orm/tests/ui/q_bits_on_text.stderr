@@ -21,6 +21,5 @@ error[E0599]: the method `bit_and` exists for struct `post::title`, but its trai
           `&mut post::title: Column`
           which is required by `&mut post::title: Bits`
   = help: items from traits can only be used if the trait is implemented and in scope
-  = note: the following traits define an item `bit_and`, perhaps you need to implement one of them:
+  = note: the following trait defines an item `bit_and`, perhaps you need to implement it:
           candidate #1: `Bits`
-          candidate #2: `sea_query::expr::r#trait::ExprTrait`

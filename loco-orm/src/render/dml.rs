@@ -1,10 +1,10 @@
 //! INSERT (multi-row, `DEFAULT VALUES`, `ON CONFLICT`), `INSERT .. SELECT`, UPDATE and DELETE
 //! (with RETURNING) for loco-orm's own writer (arch-sql-writer §2.5, steps S2 and S5).
-//! Byte- and bind-identical to `legacy`, quirks included (Q1, Q2, Q9).
+//! Arel-shaped text with the S2-S6 quirks kept (Q1, Q2, Q9); pinned by the snapshot tests.
 #![allow(dead_code)] // routed from mod.rs
 
 use super::dialect::{Postgres, SqlDialect, Sqlite};
-use super::expr::{expr, list_w, table_ref, W};
+use super::expr::{expr, list_w, table_ref};
 use super::select::{redundant_wrapper_with, select_into};
 use super::sql::{Sink, SinkExt, SqlBuf};
 use crate::ast::{
@@ -12,7 +12,7 @@ use crate::ast::{
 };
 use crate::error::{Dialect, Error};
 
-type Out<T> = std::result::Result<T, W>;
+type Out<T> = crate::error::Result<T>;
 
 /// ` RETURNING "a", "b"`, nothing for an empty list.
 fn returning<S: Sink>(out: &mut S, columns: &[&'static str]) {
@@ -53,7 +53,7 @@ fn finish<D: SqlDialect>(f: impl FnOnce(&mut SqlBuf<D>) -> Out<()>) -> Out<State
     let mut out = SqlBuf::<D>::with_capacity(96, 4);
     f(&mut out)?;
     if let Some(error) = out.take_deferred() {
-        return Err(W::Fail(error));
+        return Err(error);
     }
     Ok(out.finish())
 }
@@ -131,9 +131,9 @@ fn insert_into<D: SqlDialect, S: Sink>(ast: &InsertAst, out: &mut S) -> Out<()> 
                 }
                 out.push_char(')');
                 if row.len() != ast.columns.len() {
-                    return Err(W::Fail(Error::Configuration(
+                    return Err(Error::Configuration(
                         "cannot build INSERT: columns and values length mismatch".into(),
-                    )));
+                    ));
                 }
             }
         }
@@ -193,32 +193,12 @@ fn insert_select_into<D: SqlDialect, S: Sink>(
     select_into::<D, S>(select, out)?;
     let width = select_width(select, false);
     if columns.len() != width {
-        return Err(W::Fail(Error::Configuration(format!(
+        return Err(Error::Configuration(format!(
             "cannot build INSERT … SELECT: Columns and values length mismatch: {} != {width}",
             columns.len()
-        ))));
+        )));
     }
     Ok(())
-}
-
-/// [`insert_select`] with `annotate` notes left out, as legacy leaves them out (D166.x); the
-/// dual-render comparison uses it. Goes away with legacy at S7.
-pub(crate) fn insert_select_legacy_notes(
-    table: &str,
-    columns: &[&'static str],
-    select: &SelectAst,
-    dialect: Dialect,
-) -> Out<Statement> {
-    match dialect {
-        Dialect::Sqlite => finish::<Sqlite>(|o| {
-            o.set_legacy_notes();
-            insert_select_into::<Sqlite, _>(table, columns, select, o)
-        }),
-        Dialect::Postgres => finish::<Postgres>(|o| {
-            o.set_legacy_notes();
-            insert_select_into::<Postgres, _>(table, columns, select, o)
-        }),
-    }
 }
 
 /// Render an `INSERT .. SELECT` with the SELECT written by the select writer.
@@ -229,7 +209,9 @@ pub(crate) fn insert_select(
     dialect: Dialect,
 ) -> Out<Statement> {
     match dialect {
-        Dialect::Sqlite => finish::<Sqlite>(|o| insert_select_into::<Sqlite, _>(table, columns, select, o)),
+        Dialect::Sqlite => {
+            finish::<Sqlite>(|o| insert_select_into::<Sqlite, _>(table, columns, select, o))
+        }
         Dialect::Postgres => {
             finish::<Postgres>(|o| insert_select_into::<Postgres, _>(table, columns, select, o))
         }

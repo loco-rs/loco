@@ -14,14 +14,14 @@
 //! then the `WITH` clause: the `WITH` text is written first, but its error is reported last.
 
 use super::dialect::SqlDialect;
-use super::expr::{R, W};
+use super::expr::R;
 use super::select::{redundant_wrapper_with, statement};
 use super::sql::{Sink, SinkExt};
 use crate::ast::{LockStrength, LockWait, Node, SelectAst, SetOp};
 use crate::error::{Dialect, Error};
 
-fn unsupported(feature: &'static str, dialect: Dialect) -> W {
-    W::Fail(Error::Unsupported { feature, dialect })
+fn unsupported(feature: &'static str, dialect: Dialect) -> Error {
+    Error::Unsupported { feature, dialect }
 }
 
 /// `ast` (with `cleared`: its own set operations ignored) as an arm of a compound select.

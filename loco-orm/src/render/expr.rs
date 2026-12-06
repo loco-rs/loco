@@ -15,22 +15,7 @@ use crate::ast::{BinOp, FrameBound, FrameUnit, Func, Node, Nulls, WindowAst};
 use crate::error::{Dialect, Error, Result};
 use crate::types::{Bind, LogicalType};
 
-/// Render-internal outcome of a ported writer: `NotPorted` falls back to legacy. Since S4
-/// no writer returns it; S7 turns `W` back into `Error`.
-#[derive(Debug)]
-pub(crate) enum W {
-    Fail(Error),
-    #[allow(dead_code)]
-    NotPorted(&'static str),
-}
-
-impl From<Error> for W {
-    fn from(e: Error) -> Self {
-        Self::Fail(e)
-    }
-}
-
-pub(crate) type R = std::result::Result<(), W>;
+pub(crate) type R = Result<()>;
 
 /// The operator an expression renders as, for parenthesisation. Mirrors the sea-query
 /// `BinOper` / `UnOper` values the legacy renderer builds.
@@ -290,8 +275,8 @@ pub(crate) fn prec<D: SqlDialect>(node: &Node) -> Prec {
     }
 }
 
-fn unsupported(feature: &'static str, dialect: Dialect) -> W {
-    W::Fail(Error::Unsupported { feature, dialect })
+fn unsupported(feature: &'static str, dialect: Dialect) -> Error {
+    Error::Unsupported { feature, dialect }
 }
 
 /// `"t"."c"`, or `"s"."t"."c"`: the table splits at the first dot only, as legacy's `col`.
@@ -440,10 +425,10 @@ fn over<D: SqlDialect, S: Sink>(func: &Node, window: &WindowAst, out: &mut S) ->
     if let Some((unit, start, end)) = window.frame {
         // A frame runs forwards; the databases reject one that cannot.
         if start == FrameBound::UnboundedFollowing || end == FrameBound::UnboundedPreceding {
-            return Err(W::Fail(Error::Configuration(
+            return Err(Error::Configuration(
                 "a window frame cannot start at UNBOUNDED FOLLOWING or end at UNBOUNDED PRECEDING"
                     .to_string(),
-            )));
+            ));
         }
         if any {
             out.push_char(' ');
@@ -636,11 +621,11 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
                 }),
             );
             match head {
-                Err(W::Fail(first)) => {
+                Err(first) => {
                     for item in list {
                         check::<D>(item)?;
                     }
-                    Err(W::Fail(first))
+                    Err(first)
                 }
                 other => other,
             }
@@ -890,11 +875,7 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
 }
 
 fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R {
-    let missing = || {
-        W::Fail(Error::Configuration(
-            "function called without an argument".to_string(),
-        ))
-    };
+    let missing = || Error::Configuration("function called without an argument".to_string());
     // Legacy renders every argument, then uses the first (or all, for COALESCE) and
     // drops the rest: the dropped ones are checked for errors and written nowhere.
     let (name, distinct, used) = match func {

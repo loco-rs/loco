@@ -1,12 +1,11 @@
 //! S3 tests: golden strings for the condition-chain parentheses (join `ON`, `WHERE`,
-//! `HAVING`) on both dialects, a seeded differential test of `select` against
-//! `legacy::select`, and the fallbacks that stay for S4.
+//! `HAVING`) on both dialects, and seeded snapshot tests of `select` and `INSERT .. SELECT`
+//! (differential tests against sea-query until D142 S7; see `snap.rs`).
 
 use super::*;
 use crate::ast::{BinOp, CteAst, JoinAst, LockAst, LockStrength, LockWait, OrderAst, SetOp};
 use crate::render::expr::tests::{node, nodes, Rng, COLUMNS, TABLES};
-use crate::render::legacy;
-use crate::render::select::select_legacy_notes;
+use crate::render::snap::Snap;
 use crate::types::Bind;
 
 fn col(table: &'static str, column: &'static str) -> Node {
@@ -25,37 +24,8 @@ fn int(n: i64) -> Node {
     Node::Bind(Bind::I64(n))
 }
 
-/// The writer's output in the form legacy writes (`select_legacy_notes`).
-/// `sql` without its ` /* .. */` notes: those of nested selects (`n:`) only, or all.
-fn strip_notes(sql: &str, nested_only: bool) -> String {
-    let (mut out, mut rest) = (String::new(), sql);
-    while let Some(at) = rest.find(" /* ") {
-        let Some(len) = rest[at..].find(" */") else {
-            break;
-        };
-        let note = &rest[at + 4..at + len];
-        out.push_str(&rest[..at]);
-        if nested_only && !note.starts_with("n:") {
-            out.push_str(&rest[at..at + len + 3]);
-        }
-        rest = &rest[at + len + 3..];
-    }
-    out.push_str(rest);
-    out
-}
-
-fn legacy_view(ast: &SelectAst, dialect: Dialect) -> crate::error::Result<Statement> {
-    select_legacy_notes(ast, dialect).map_err(|w| match w {
-        W::Fail(e) => e,
-        W::NotPorted(what) => panic!("not ported: {what}"),
-    })
-}
-
 fn ours(ast: &SelectAst, dialect: Dialect) -> crate::error::Result<Statement> {
-    select(ast, dialect).map_err(|w| match w {
-        W::Fail(e) => e,
-        W::NotPorted(what) => panic!("not ported: {what}"),
-    })
+    select(ast, dialect)
 }
 
 /// SQLite spelling of a PostgreSQL golden: `$n` placeholders become `?`.
@@ -75,23 +45,15 @@ fn lite(pg: &str) -> String {
     out
 }
 
-/// A golden on both dialects (written for PostgreSQL), each equal to legacy.
+/// A golden on both dialects (written for PostgreSQL).
 fn golden(ast: &SelectAst, pg: &str) {
     assert_eq!(both(ast, Dialect::Postgres), pg);
     assert_eq!(both(ast, Dialect::Sqlite), lite(pg));
 }
 
-/// Both writers, asserted equal; returns the text.
+/// The text the writer renders.
 fn both(ast: &SelectAst, dialect: Dialect) -> String {
-    let ours = legacy_view(ast, dialect).expect("ours renders");
-    let theirs = legacy::select(ast, dialect).expect("legacy renders");
-    assert_eq!(ours.sql, theirs.sql);
-    assert_eq!(format!("{:?}", ours.binds), format!("{:?}", theirs.binds));
-    assert_eq!(
-        (&ours.reports, ours.skip_cache),
-        (&theirs.reports, theirs.skip_cache)
-    );
-    ours.sql
+    ours(ast, dialect).expect("renders").sql
 }
 
 fn posts() -> SelectAst {
@@ -395,7 +357,7 @@ fn with_clauses_are_pinned() {
         r#"SELECT * FROM (WITH "c" AS (SELECT "posts"."id" FROM "posts") SELECT "posts"."id" FROM "posts") AS "__set0" UNION (SELECT "posts"."id" FROM "posts")"#,
         r#"SELECT * FROM (WITH "c" AS (SELECT "posts"."id" FROM "posts") SELECT "posts"."id" FROM "posts") AS "__set0" UNION SELECT "posts"."id" FROM "posts""#,
     );
-    // A CTE error comes after the body's (legacy built the body first).
+    // A CTE error comes after the body's (the body is built first).
     let mut late = posts();
     let mut bad = posts();
     bad.invalid = Some("cte".into());
@@ -403,10 +365,11 @@ fn with_clauses_are_pinned() {
     let mut body_bad = late.clone();
     body_bad.filter = Some(Node::Bind(Bind::Unencodable("x".into())));
     for dialect in [Dialect::Sqlite, Dialect::Postgres] {
-        let (a, b) = (ours(&late, dialect), legacy::select(&late, dialect));
-        assert_eq!(a.unwrap_err().label(), b.unwrap_err().label());
-        let (a, b) = (ours(&body_bad, dialect), legacy::select(&body_bad, dialect));
-        assert_eq!(a.unwrap_err().label(), b.unwrap_err().label());
+        assert_eq!(ours(&late, dialect).unwrap_err().label(), "configuration");
+        assert_eq!(
+            ours(&body_bad, dialect).unwrap_err().label(),
+            "configuration"
+        );
     }
 }
 
@@ -451,7 +414,6 @@ fn row_locks_are_pinned() {
             ours(&compound, dialect),
             Err(Error::Unsupported { .. })
         ));
-        assert!(legacy::select(&compound, dialect).is_err());
     }
     // A lock inside a union arm is written inside the arm.
     let mut arm = posts();
@@ -467,13 +429,13 @@ fn row_locks_are_pinned() {
     bad.invalid = Some("x".into());
     assert!(matches!(
         select(&bad, Dialect::Sqlite),
-        Err(W::Fail(Error::Configuration(_)))
+        Err(Error::Configuration(_))
     ));
     let mut pending = posts();
     pending.pending = Some("reverse");
     assert!(matches!(
         select(&pending, Dialect::Postgres),
-        Err(W::Fail(Error::Unsupported { .. }))
+        Err(Error::Unsupported { .. })
     ));
 }
 
@@ -719,16 +681,10 @@ fn annotations_are_written_on_every_select() {
         ours(&outer, Dialect::Sqlite).unwrap().sql,
         "SELECT \"posts\".\"id\" FROM \"posts\" WHERE EXISTS(SELECT \"posts\".\"id\" FROM \"posts\" /* * /x/ * */) /* y */ ORDER BY \"posts\".\"id\" ASC"
     );
-    // The comparison with legacy sees the outermost note only.
-    let legacy_view = legacy_view(&outer, Dialect::Sqlite).unwrap().sql;
-    assert!(
-        legacy_view.contains("/* y */ ORDER BY") && !legacy_view.contains("/x/"),
-        "{legacy_view}"
-    );
 }
 
 #[test]
-fn annotations_on_compound_cte_and_derived_selects_match_legacy() {
+fn annotations_on_compound_cte_and_derived_selects_write_one_note() {
     let ordered = |mut q: SelectAst| {
         q.order.push(OrderAst {
             expr: col("posts", "id"),
@@ -753,7 +709,6 @@ fn annotations_on_compound_cte_and_derived_selects_match_legacy() {
     derived.annotate("note");
     for ast in [compound, cte, derived] {
         for dialect in [Dialect::Sqlite, Dialect::Postgres] {
-            // `both` renders with the writer and with legacy and requires the same text.
             let sql = both(&ast, dialect);
             assert_eq!(sql.matches("/* note */").count(), 1, "{sql}");
             // The real writer writes the one note in the select that owns it.
@@ -770,8 +725,9 @@ fn annotations_on_compound_cte_and_derived_selects_match_legacy() {
 }
 
 #[test]
-fn seeded_selects_match_legacy() {
+fn seeded_selects_snapshot() {
     let mut rng = Rng(0xA5A5_1234_9E37_79B9);
+    let mut snap = Snap::new("select_seeded");
     let (mut rendered, mut errors, mut subqueries, mut ranges) = (0usize, 0usize, 0usize, 0usize);
     // Volume floors per S4 shape, counted on PostgreSQL output.
     let mut shapes = [0usize; 9];
@@ -779,38 +735,10 @@ fn seeded_selects_match_legacy() {
     for i in 0..40_000 {
         let ast = random_select(&mut rng, 2);
         for dialect in [Dialect::Sqlite, Dialect::Postgres] {
-            let (a, b) = (legacy_view(&ast, dialect), legacy::select(&ast, dialect));
-            match (&a, &b) {
-                (Ok(a), Ok(b)) => {
-                    assert_eq!(a.sql, b.sql, "select {i} {dialect:?}: {ast:?}");
-                    // The real writer against the legacy-form output (D166.x). Its nested notes
-                    // are the `n:` ones; without them a plain select (no compound, derived table
-                    // or CTE) must be byte-identical, the outer note's placement included. The
-                    // other shapes write the outer note in the arm that owns it, so only the
-                    // text around the notes is compared.
-                    if let Ok(real) = ours(&ast, dialect) {
-                        let plain =
-                            ast.set_ops.is_empty() && ast.from.is_none() && ast.ctes.is_empty();
-                        if plain {
-                            assert_eq!(
-                                strip_notes(&real.sql, true),
-                                a.sql,
-                                "real, select {i} {dialect:?}: {ast:?}"
-                            );
-                        } else {
-                            assert_eq!(
-                                strip_notes(&real.sql, false),
-                                strip_notes(&a.sql, false),
-                                "real, select {i} {dialect:?}"
-                            );
-                        }
-                    }
-                    assert_eq!(
-                        format!("{:?}", a.binds),
-                        format!("{:?}", b.binds),
-                        "select {i}"
-                    );
-                    assert_eq!((&a.reports, a.skip_cache), (&b.reports, b.skip_cache));
+            let result = ours(&ast, dialect);
+            snap.statement(i, dialect, &result);
+            match &result {
+                Ok(a) => {
                     rendered += 1;
                     if dialect == Dialect::Postgres {
                         for (n, needle) in SHAPES.iter().enumerate() {
@@ -822,13 +750,11 @@ fn seeded_selects_match_legacy() {
                         a.sql.matches("(SELECT").count() > a.sql.matches("FROM (SELECT").count(),
                     );
                 }
-                (Err(a), Err(b)) => {
-                    assert_eq!(a.label(), b.label(), "select {i} {dialect:?}: {ast:?}");
+                Err(a) => {
                     errors += 1;
                     ranges += usize::from(a.label() == "value_out_of_range");
                     lock_errors += usize::from(a.label() == "unsupported");
                 }
-                _ => panic!("select {i} {dialect:?}: {a:?} vs {b:?}\n{ast:?}"),
             }
         }
     }
@@ -843,14 +769,22 @@ fn seeded_selects_match_legacy() {
         );
     }
     assert!(lock_errors > 300, "only {lock_errors} unsupported errors");
+    snap.finish(DIGEST_SELECT);
 }
 
+// Transcript digests (`snap.rs`), pinned from the writer at S7. The plain-select lines matched
+// sea-query in the strict verify; nested annotation notes were compared with legacy only after
+// stripping them (D166.x), so those notes are pinned to the writer's own (Rails) output.
+const DIGEST_SELECT: u64 = 0xf212_9494_06d2_45bc;
+const DIGEST_INSERT_SELECT: u64 = 0x1e38_96cc_5b46_e321;
+
 /// `INSERT .. SELECT` with the whole select writer behind it (compound, `WITH`, derived,
-/// locks), against legacy: count mismatches included, since sea-query counts a compound
-/// by its first arm (or by `SELECT *` when that arm is wrapped).
+/// locks): count mismatches included, since the head counts a compound by its first arm (or by
+/// `SELECT *` when that arm is wrapped).
 #[test]
-fn seeded_insert_selects_match_legacy() {
+fn seeded_insert_selects_snapshot() {
     let mut rng = Rng(0x5E1E_C7ED_0000_0004);
+    let mut snap = Snap::new("select_insert_select");
     let (mut ok, mut mismatch, mut compound_ok, mut with_ok) = (0, 0, 0, 0);
     for i in 0..20_000 {
         let select = random_select(&mut rng, 2);
@@ -862,32 +796,16 @@ fn seeded_insert_selects_match_legacy() {
         let columns: Vec<&'static str> = (0..n).map(|_| rng.pick(&COLUMNS)).collect();
         let table = rng.pick(&TABLES);
         for dialect in [Dialect::Sqlite, Dialect::Postgres] {
-            let ours =
-                crate::render::dml::insert_select_legacy_notes(table, &columns, &select, dialect)
-                    .map_err(|w| match w {
-                        W::Fail(e) => e,
-                        W::NotPorted(what) => panic!("not ported: {what}"),
-                    });
-            let theirs = legacy::insert_select(table, &columns, &select, dialect);
-            match (&ours, &theirs) {
-                (Ok(a), Ok(b)) => {
-                    assert_eq!(a.sql, b.sql, "insert_select {i} {dialect:?}: {select:?}");
-                    assert_eq!(format!("{:?}", a.binds), format!("{:?}", b.binds));
+            let result = crate::render::dml::insert_select(table, &columns, &select, dialect);
+            snap.statement(i, dialect, &result);
+            match &result {
+                Ok(a) => {
                     ok += 1;
                     compound_ok +=
                         usize::from(a.sql.contains(" UNION ") || a.sql.contains(") AS \"__set"));
                     with_ok += usize::from(a.sql.contains(") WITH \""));
                 }
-                (Err(a), Err(b)) => {
-                    assert_eq!(a.label(), b.label(), "insert_select {i} {dialect:?}");
-                    assert_eq!(
-                        format!("{a:?}"),
-                        format!("{b:?}"),
-                        "message, insert_select {i}"
-                    );
-                    mismatch += usize::from(a.label() == "configuration");
-                }
-                _ => panic!("insert_select {i} {dialect:?}: {ours:?} vs {theirs:?}"),
+                Err(a) => mismatch += usize::from(a.label() == "configuration"),
             }
         }
     }
@@ -898,6 +816,7 @@ fn seeded_insert_selects_match_legacy() {
         "only {compound_ok} compound selects rendered"
     );
     assert!(with_ok > 100, "only {with_ok} WITH selects rendered");
+    snap.finish(DIGEST_INSERT_SELECT);
 }
 
 /// D166.x: Arel ends every select core with its comment (`to_sql.rb:163`, `visit_Arel_Nodes_SelectCore`),
