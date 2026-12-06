@@ -53,6 +53,62 @@ pub(crate) fn redundant_wrapper_with(ast: &SelectAst, cleared: bool) -> Option<&
     (plain && same_columns && !inner.set_ops.is_empty()).then_some(inner)
 }
 
+/// Rails `sanitize_as_sql_comment`: strip a comment's own delimiters, then space apart
+/// any `*/` or `/*` inside.
+pub(crate) fn comment_text(note: &str) -> String {
+    let mut text = note.trim_start();
+    if let Some(rest) = text.strip_prefix("/*") {
+        let rest = rest.strip_prefix('+').unwrap_or(rest);
+        text = rest.strip_prefix(' ').unwrap_or(rest);
+    }
+    let mut text = text.trim_end();
+    if let Some(rest) = text.strip_suffix("*/") {
+        text = rest.strip_suffix(' ').unwrap_or(rest);
+    }
+    text.replace("*/", "* /").replace("/*", "/ *")
+}
+
+/// Write the `annotate` comments of the OUTERMOST statement (legacy's rule, kept byte for byte
+/// until S7): after the select's own clauses
+/// (`WHERE`, `GROUP BY`, `HAVING`), before `ORDER BY`, `LIMIT`, `OFFSET` and a row lock.
+/// The statement's outermost clause keywords are found by a scan that skips quoted
+/// identifiers and text and anything inside parentheses.
+pub(crate) fn annotate_statement(sql: &mut String, notes: &[&str]) {
+    let comments: String = notes
+        .iter()
+        .map(|note| format!(" /* {} */", comment_text(note)))
+        .collect();
+    let bytes = sql.as_bytes();
+    let mut at = sql.len();
+    let (mut depth, mut i) = (0usize, 0usize);
+    while i < bytes.len() {
+        match bytes[i] {
+            b'"' | b'\'' => {
+                let quote = bytes[i];
+                i += 1;
+                while i < bytes.len() && bytes[i] != quote {
+                    i += 1;
+                }
+            }
+            b'(' => depth += 1,
+            b')' => depth = depth.saturating_sub(1),
+            b' ' if depth == 0 => {
+                let rest = &sql[i + 1..];
+                if ["ORDER BY ", "LIMIT ", "OFFSET ", "FOR "]
+                    .iter()
+                    .any(|keyword| rest.starts_with(keyword))
+                {
+                    at = i;
+                    break;
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    sql.insert_str(at, &comments);
+}
+
 fn column<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
     match node {
         Node::Keyed(inner, n) => {
@@ -153,6 +209,16 @@ fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
         out.push(" HAVING ");
         expr::<D, S>(having, out)?;
     }
+    // Arel ends every select core with its comment (`to_sql.rb:163`): nested selects, compound
+    // arms and CTE bodies carry their own notes (D166.x). `Sink::legacy_notes` leaves this to
+    // `annotate_statement`.
+    if !out.legacy_notes() {
+        for note in &ast.annotations {
+            out.push(" /* ");
+            out.push(&comment_text(note));
+            out.push(" */");
+        }
+    }
     if !ast.order.is_empty() {
         out.push(" ORDER BY ");
         list_w(out, &ast.order, |o, order| {
@@ -182,8 +248,11 @@ fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
     lock_clause::<D, S>(ast, out)
 }
 
-fn finish<D: SqlDialect>(ast: &SelectAst) -> Out<Statement> {
+fn finish<D: SqlDialect>(ast: &SelectAst, legacy_notes: bool) -> Out<Statement> {
     let mut out = SqlBuf::<D>::with_capacity(160, 6);
+    if legacy_notes {
+        out.set_legacy_notes();
+    }
     select_into::<D, _>(ast, &mut out)?;
     if let Some(error) = out.take_deferred() {
         return Err(W::Fail(error));
@@ -191,14 +260,28 @@ fn finish<D: SqlDialect>(ast: &SelectAst) -> Out<Statement> {
     let mut statement = out.finish();
     statement.skip_cache = ast.skip_cache;
     statement.reports.clone_from(&ast.reports);
+    if legacy_notes && !ast.annotations.is_empty() {
+        annotate_statement(&mut statement.sql, &ast.annotations);
+    }
     Ok(statement)
 }
 
 /// Render a `SELECT`.
 pub(crate) fn select(ast: &SelectAst, dialect: Dialect) -> Out<Statement> {
     match dialect {
-        Dialect::Sqlite => finish::<Sqlite>(ast),
-        Dialect::Postgres => finish::<Postgres>(ast),
+        Dialect::Sqlite => finish::<Sqlite>(ast, false),
+        Dialect::Postgres => finish::<Postgres>(ast, false),
+    }
+}
+
+/// [`select`] with notes written the way legacy writes them: once, on the outermost statement,
+/// and nowhere else. The one place the dual-render comparison (runtime `compare!` and
+/// `select/tests.rs`) normalises nested notes away: the real writer notes every select as Arel
+/// does (`annotations_are_written_on_every_select` pins that). Goes away with legacy at S7.
+pub(crate) fn select_legacy_notes(ast: &SelectAst, dialect: Dialect) -> Out<Statement> {
+    match dialect {
+        Dialect::Sqlite => finish::<Sqlite>(ast, true),
+        Dialect::Postgres => finish::<Postgres>(ast, true),
     }
 }
 

@@ -11,9 +11,9 @@ area = "associations"
 ruby = "test_has_many_through_create_record"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(in-memory-counter)"
-decision = "D128"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R18)", "h3:was:deferred(in-memory-counter)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_marshal_dump"
@@ -143,9 +143,9 @@ area = "associations"
 ruby = "test_no_pk_join_model_callbacks"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-callbacks)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R18)", "h3:was:deferred(association-callbacks)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_pk_is_not_required_for_join"
@@ -271,9 +271,9 @@ area = "associations"
 ruby = "test_associating_new"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R18)", "h3:was:deferred(autosave)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_associate_new_by_building"
@@ -282,9 +282,9 @@ area = "associations"
 ruby = "test_associate_new_by_building"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R18)", "h3:was:deferred(autosave)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_build_then_save_with_has_many_inverse"
@@ -293,9 +293,9 @@ area = "associations"
 ruby = "test_build_then_save_with_has_many_inverse"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R18)", "h3:was:deferred(autosave)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_build_then_save_with_has_one_inverse"
@@ -304,9 +304,9 @@ area = "associations"
 ruby = "test_build_then_save_with_has_one_inverse"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R18)", "h3:was:deferred(autosave)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_build_then_remove_then_save"
@@ -315,9 +315,9 @@ area = "associations"
 ruby = "test_build_then_remove_then_save"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R18)", "h3:was:deferred(autosave)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_both_parent_ids_set_when_saving_new"
@@ -326,9 +326,9 @@ area = "associations"
 ruby = "test_both_parent_ids_set_when_saving_new"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R18)", "h3:was:deferred(autosave)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_delete_association"
@@ -367,9 +367,9 @@ area = "associations"
 ruby = "test_destroy_all_on_composite_primary_key_model"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(composite-keys)"
-decision = "D128"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D166"
+tags = ["t1e:was:port", "h3:was:deferred(composite-keys)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_composite_primary_key_join_table"
@@ -451,9 +451,9 @@ area = "associations"
 ruby = "test_delete_through_belongs_to_with_dependent_destroy"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(callback-chain)"
-decision = "D128"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D166"
+tags = ["t1e:was:port", "h3:was:deferred(callback-chain)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_belongs_to_with_dependent_destroy"
@@ -493,9 +493,9 @@ area = "associations"
 ruby = "test_update_counter_caches_on_delete"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(counter-cache-morph)"
-decision = "D128"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D166"
+tags = ["t1e:was:port", "h3:was:deferred(counter-cache-morph)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_update_counter_caches_on_delete_with_dependent_destroy"
@@ -504,9 +504,9 @@ area = "associations"
 ruby = "test_update_counter_caches_on_delete_with_dependent_destroy"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(counter-cache-morph)"
-decision = "D128"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D166"
+tags = ["t1e:was:port", "h3:was:deferred(counter-cache-morph)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_update_counter_caches_on_delete_with_dependent_nullify"
@@ -515,9 +515,9 @@ area = "associations"
 ruby = "test_update_counter_caches_on_delete_with_dependent_nullify"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(counter-cache-morph)"
-decision = "D128"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D166"
+tags = ["t1e:was:port", "h3:was:deferred(counter-cache-morph)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_update_counter_caches_on_replace_association"
@@ -526,9 +526,9 @@ area = "associations"
 ruby = "test_update_counter_caches_on_replace_association"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(counter-cache-morph)"
-decision = "D128"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R18)", "h3:was:deferred(counter-cache-morph)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_update_counter_caches_on_destroy"
@@ -537,9 +537,9 @@ area = "associations"
 ruby = "test_update_counter_caches_on_destroy"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(counter-cache-morph)"
-decision = "D128"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D166"
+tags = ["t1e:was:port", "h3:was:deferred(counter-cache-morph)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_update_counter_caches_on_destroy_with_indestructible_through_record"
@@ -548,9 +548,9 @@ area = "associations"
 ruby = "test_update_counter_caches_on_destroy_with_indestructible_through_record"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(counter-cache-morph)"
-decision = "D128"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D166"
+tags = ["t1e:was:port", "h3:was:deferred(counter-cache-morph)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_replace_association"
@@ -636,9 +636,9 @@ area = "associations"
 ruby = "test_associate_with_create_with_through_having_conditions"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-scope-through-column)"
-decision = "D128"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R18)", "h3:was:deferred(association-scope-through-column)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_associate_with_create_exclamation_and_no_options"
@@ -667,9 +667,9 @@ area = "associations"
 ruby = "test_associate_with_create_and_invalid_options"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R18)", "h3:was:deferred(autosave)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_associate_with_create_and_valid_options"
@@ -689,9 +689,9 @@ area = "associations"
 ruby = "test_associate_with_create_bang_and_invalid_options"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R18)", "h3:was:deferred(autosave)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_associate_with_create_bang_and_valid_options"
@@ -711,9 +711,9 @@ area = "associations"
 ruby = "test_push_with_invalid_record"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R18)", "h3:was:deferred(autosave)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_push_with_invalid_join_record"
@@ -722,9 +722,9 @@ area = "associations"
 ruby = "test_push_with_invalid_join_record"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R18)", "h3:was:deferred(autosave)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_clear_associations"
@@ -743,9 +743,9 @@ area = "associations"
 ruby = "test_association_callback_ordering"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-callbacks)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R18)", "h3:was:deferred(association-callbacks)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_dynamic_find_should_respect_association_include"
@@ -830,9 +830,9 @@ area = "associations"
 ruby = "test_has_many_through_uses_the_through_model_to_create_transactions"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(callback-chain)"
-decision = "D128"
-tags = ["was:na(R08)", "t1e:was:port"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R08)", "t1e:was:port", "h3:was:deferred(callback-chain)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_has_many_association_through_a_belongs_to_association_where_the_association_doesnt_exist"
@@ -936,9 +936,9 @@ area = "associations"
 ruby = "test_collection_create_with_nonstandard_primary_key_on_belongs_to"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(relation-primary-key)"
-decision = "D128"
-tags = ["was:na(R18)", "t1e:was:port"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R18)", "t1e:was:port", "h3:was:deferred(relation-primary-key)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_collection_exists"
@@ -956,9 +956,9 @@ area = "associations"
 ruby = "test_collection_delete_with_nonstandard_primary_key_on_belongs_to"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(relation-primary-key)"
-decision = "D128"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D166"
+tags = ["t1e:was:port", "h3:was:deferred(relation-primary-key)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_collection_singular_ids_getter_with_string_primary_keys"
@@ -998,9 +998,9 @@ area = "associations"
 ruby = "test_collection_singular_ids_setter_with_string_primary_keys"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(string-key-models)"
-decision = "D128"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R18)", "h3:was:deferred(string-key-models)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_collection_singular_ids_setter_raises_exception_when_invalid_ids_set"
@@ -1020,9 +1020,9 @@ area = "associations"
 ruby = "test_collection_singular_ids_through_setter_raises_exception_when_invalid_ids_set"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(relation-primary-key)"
-decision = "D128"
-tags = ["was:na(R18)", "t1e:was:deferred(autosave)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R18)", "t1e:was:deferred(autosave)", "h3:was:deferred(relation-primary-key)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_build_a_model_from_hm_through_association_with_where_clause"
@@ -1031,9 +1031,9 @@ area = "associations"
 ruby = "test_build_a_model_from_hm_through_association_with_where_clause"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(string-key-models)"
-decision = "D128"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R18)", "h3:was:deferred(string-key-models)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_attributes_are_being_set_when_initialized_from_hm_through_association_with_where_clause"
@@ -1042,9 +1042,9 @@ area = "associations"
 ruby = "test_attributes_are_being_set_when_initialized_from_hm_through_association_with_where_clause"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(string-key-models)"
-decision = "D128"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R18)", "h3:was:deferred(string-key-models)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_attributes_are_being_set_when_initialized_from_hm_through_association_with_multiple_where_clauses"
@@ -1053,9 +1053,9 @@ area = "associations"
 ruby = "test_attributes_are_being_set_when_initialized_from_hm_through_association_with_multiple_where_clauses"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(string-key-models)"
-decision = "D128"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R18)", "h3:was:deferred(string-key-models)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_include_method_in_association_through_should_return_true_for_instance_added_with_build"
@@ -1086,8 +1086,9 @@ area = "associations"
 ruby = "test_through_association_readonly_should_be_false"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(readonly-records)"
-tags = ["spec-gap:11:readonly"]
+status = "port"
+decision = "D166"
+tags = ["spec-gap:11:readonly", "h3:was:deferred(readonly-records)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_can_update_through_association"
@@ -1184,9 +1185,9 @@ area = "associations"
 ruby = "test_has_many_through_with_default_scope_on_join_model"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(default-scope)"
-decision = "D61"
-tags = ["was:na(R06)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R06)", "h3:was:deferred(default-scope)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_create_has_many_through_with_default_scope_on_join_model"
@@ -1195,9 +1196,9 @@ area = "associations"
 ruby = "test_create_has_many_through_with_default_scope_on_join_model"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(default-scope)"
-decision = "D61"
-tags = ["was:na(R06)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R06)", "h3:was:deferred(default-scope)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_joining_has_many_through_with_distinct"
@@ -1285,9 +1286,9 @@ area = "associations"
 ruby = "test_deleting_from_has_many_through_a_belongs_to_should_not_try_to_update_counter"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(in-memory-counter)"
-decision = "D128"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D166"
+tags = ["t1e:was:port", "h3:was:deferred(in-memory-counter)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_primary_key_option_on_source"
@@ -1305,9 +1306,9 @@ area = "associations"
 ruby = "test_create_should_not_raise_exception_when_join_record_has_errors"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R18)", "h3:was:deferred(autosave)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_assign_array_to_new_record_builds_join_records"
@@ -1316,9 +1317,9 @@ area = "associations"
 ruby = "test_assign_array_to_new_record_builds_join_records"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R18)", "h3:was:deferred(autosave)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_create_bang_should_raise_exception_when_join_record_has_errors"
@@ -1327,9 +1328,9 @@ area = "associations"
 ruby = "test_create_bang_should_raise_exception_when_join_record_has_errors"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R18)", "h3:was:deferred(autosave)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_save_bang_should_raise_exception_when_join_record_has_errors"
@@ -1338,9 +1339,9 @@ area = "associations"
 ruby = "test_save_bang_should_raise_exception_when_join_record_has_errors"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R18)", "h3:was:deferred(autosave)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_save_returns_falsy_when_join_record_has_errors"
@@ -1349,9 +1350,9 @@ area = "associations"
 ruby = "test_save_returns_falsy_when_join_record_has_errors"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R18)", "h3:was:deferred(autosave)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_preloading_empty_through_association_via_joins"
@@ -1388,9 +1389,9 @@ area = "associations"
 ruby = "test_has_many_through_with_polymorphic_source"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(through-polymorphic-source)"
-decision = "D128"
-tags = ["was:na(R18)", "t1e:was:port"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R18)", "t1e:was:port", "h3:was:deferred(through-polymorphic-source)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_has_many_through_with_polymorhic_join_model"
@@ -1399,9 +1400,9 @@ area = "associations"
 ruby = "test_has_many_through_with_polymorhic_join_model"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(through-polymorphic-source)"
-decision = "D128"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R18)", "h3:was:deferred(through-polymorphic-source)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_has_many_through_obeys_order_on_through_association"
@@ -1439,9 +1440,9 @@ area = "associations"
 ruby = "test_has_many_through_with_default_scope_on_the_target"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(default-scope)"
-decision = "D61"
-tags = ["was:na(R06)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R06)", "h3:was:deferred(default-scope)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_has_many_through_with_includes_in_through_association_scope"
@@ -1482,9 +1483,9 @@ area = "associations"
 ruby = "test_has_many_through_unscope_default_scope"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(unscope)"
-decision = "D61"
-tags = ["was:na(R06)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R06)", "h3:was:deferred(unscope)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_has_many_through_unscope_respects_join_model_default_scope"
@@ -1493,9 +1494,9 @@ area = "associations"
 ruby = "test_has_many_through_unscope_respects_join_model_default_scope"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(unscope)"
-decision = "D61"
-tags = ["was:na(R06)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R06)", "h3:was:deferred(unscope)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_has_many_through_add_with_sti_middle_relation"
@@ -1526,8 +1527,9 @@ area = "associations"
 ruby = "test_has_many_through_with_scope_that_should_not_be_fully_merged"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-scope)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D166"
+tags = ["t1e:was:port", "h3:was:deferred(association-scope)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_has_many_through_do_not_cache_association_reader_if_the_though_method_has_default_scopes"
@@ -1536,9 +1538,9 @@ area = "associations"
 ruby = "test_has_many_through_do_not_cache_association_reader_if_the_though_method_has_default_scopes"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(default-scope)"
-decision = "D61"
-tags = ["was:na(R06)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R06)", "h3:was:deferred(default-scope)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_has_many_through_with_scope_that_has_joined_same_table_with_parent_relation"
@@ -1566,9 +1568,9 @@ area = "associations"
 ruby = "test_has_many_through_with_unscope_should_affect_to_through_scope"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(unscope)"
-decision = "D61"
-tags = ["was:na(R06)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R06)", "h3:was:deferred(unscope)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_has_many_through_with_scope_should_accept_string_and_hash_join"
@@ -1596,9 +1598,9 @@ area = "associations"
 ruby = "test_through_scope_is_affected_by_unscoping"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(scoping)"
-decision = "D61"
-tags = ["was:na(R06)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R06)", "h3:was:deferred(scoping)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_through_scope_isnt_affected_by_scoping"
@@ -1607,9 +1609,9 @@ area = "associations"
 ruby = "test_through_scope_isnt_affected_by_scoping"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(scoping)"
-decision = "D61"
-tags = ["was:na(R06)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R06)", "h3:was:deferred(scoping)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_incorrectly_ordered_through_associations"
@@ -1627,9 +1629,9 @@ area = "associations"
 ruby = "test_has_many_through_update_ids_with_conditions"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-scope-through-column)"
-decision = "D128"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R18)", "h3:was:deferred(association-scope-through-column)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_has_many_through_from_same_parent_to_same_child_creates_join_models"
@@ -1649,9 +1651,9 @@ area = "associations"
 ruby = "test_single_has_many_through_association_with_unpersisted_parent_instance"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R18)", "h3:was:deferred(autosave)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_nested_has_many_through_association_with_unpersisted_parent_instance"
@@ -1660,9 +1662,9 @@ area = "associations"
 ruby = "test_nested_has_many_through_association_with_unpersisted_parent_instance"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R18)", "h3:was:deferred(autosave)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_child_is_visible_to_join_model_in_add_association_callbacks"
@@ -1671,9 +1673,9 @@ area = "associations"
 ruby = "test_child_is_visible_to_join_model_in_add_association_callbacks"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(association-callbacks)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R18)", "h3:was:deferred(association-callbacks)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_circular_autosave_association_correctly_saves_multiple_records"
@@ -1682,9 +1684,9 @@ area = "associations"
 ruby = "test_circular_autosave_association_correctly_saves_multiple_records"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R18)", "h3:was:deferred(autosave)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_post_has_many_tags_through_association_with_composite_query_constraints"
@@ -1722,9 +1724,9 @@ area = "associations"
 ruby = "test_cpk_stale_target"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(composite-keys)"
-decision = "D128"
-tags = ["was:na(R01)", "t1e:was:port"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R01)", "t1e:was:port", "h3:was:deferred(composite-keys)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_cpk_association_build_through_singular"
@@ -1733,9 +1735,9 @@ area = "associations"
 ruby = "test_cpk_association_build_through_singular"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "deferred(composite-keys)"
-decision = "D128"
-tags = ["was:na(R18)", "t1e:was:port"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R18)", "t1e:was:port", "h3:was:deferred(composite-keys)"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_the_has_many_itself_is_deprecated"

@@ -511,6 +511,16 @@ pub struct SelectAst {
     pub skip_cache: bool,
     /// Deprecated associations the query joins or reads through.
     pub reports: Vec<AssociationUse>,
+    /// `annotate` comments (Rails `annotate_values`): written as `/* .. */` after the
+    /// select's own clauses, before `ORDER BY`, in the order given and without repeats.
+    pub annotations: Vec<&'static str>,
+}
+
+/// Add an `annotate` note to `notes` unless it is there already.
+pub fn add_note(notes: &mut Vec<&'static str>, note: &'static str) {
+    if !notes.contains(&note) {
+        notes.push(note);
+    }
 }
 
 impl SelectAst {
@@ -538,7 +548,13 @@ impl SelectAst {
             invalid: None,
             skip_cache: false,
             reports: Vec::new(),
+            annotations: Vec::new(),
         }
+    }
+
+    /// Add an `annotate` note unless it is there already.
+    pub fn annotate(&mut self, note: &'static str) {
+        add_note(&mut self.annotations, note);
     }
 
     /// Add a condition with `AND`.

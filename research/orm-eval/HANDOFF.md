@@ -31,6 +31,12 @@ You are the coordinator of the Loco ORM build. Run `/orm-resume` and follow this
 - Deferred buckets by size: autosave 202, collection-proxy 140, nested-attributes 116, schema-reflection 109, query-cache 95, STI 89.
 
 ## Next actions
+- 11:10: H3 merged (d6c12813; round 4 after two reviews; annotations on every select, nested notes stripped only for the legacy compare). Verify 37 GREEN, recorded from that unit verify:
+  - KPI 2: sqlite 1963/3935 (49.9%), pg 2008/3975 (50.5%). Verify 36 was 1699/3359 and 1743/3398. The denominator grew 576 as units re-triaged rows to `port`.
+  - KPI 4: 0 of 3066. KPI 5: 142/142. Dual-render fallbacks: 0.
+  - Local memory: the conformance lib needs about 8 GB in rustc, and `--tests` builds it twice in parallel, which OOMs at 16 GB. In mcheck, use `cargo check -j1` when a check gets SIGKILL.
+  - E3 reported only 22 of ~205 rows and was sent back to continue, now owning eager_load-as-JOIN in select.rs and `primary_key:` on relations. Q4 and R2 are running.
+  - Next: S7 (drop sea-query; strict fallback; root `orm` feature; remove the nested-note normaliser). It can launch now from d6c12813, but it conflicts with E3's select.rs work, so launch it after E3 merges, or tell E3. Then S8.
 - 10:10: Merged ui_probe_lint (D167, V0), A5+I2 (745e607b) and SW4 (1afc84e5); all unit verifies green. KPI 2: sqlite 1957/3768 (51.9%), pg 2002/3808 (52.6%), up 122 and 122. KPI 4: 0 of 2899. KPI 5: 142/142. Dual-render fallbacks are now 0 in V3 and V4 (SW4 removed the last NotPorted path).
   - Plain `cargo test` uses stable 1.97 and its trybuild snapshots mismatch; verify pins 1.98 via scripts/orm/cargo.sh. Use `scripts/orm/cargo.sh test` locally.
   - H3 is running (session_01GMTETgRPbqq8L4ofNGoebL), rebasing on SW4. Ruling: Rails annotates every select (arel to_sql.rb:163), so the new writer keeps nested notes. The dual compare strips nested notes in one helper until S7. A pinned subquery test is required.
