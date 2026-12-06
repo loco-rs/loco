@@ -254,10 +254,25 @@
     "B7-V": {
       "session": "session_01GMTETfXjpctV8Cwftg86T5",
       "branch": "claude/orm-unit-b7v",
-      "status": "done; Opus review running"
+      "status": "review: do not merge (16 ui probes fail for the wrong reason); fixes sent 08:02"
     },
     "Forge": {
       "status": "done: no speed-up (forge-trial.md); not adopted"
+    },
+    "A5": {
+      "session": "session_01GMTETiACbxZzUHXhkQYEau",
+      "branch": "claude/orm-unit-a5",
+      "status": "working (autosave+nested, D164)"
+    },
+    "I2": {
+      "session": "session_01GMTETjqSYTwanetfvmS5Vr",
+      "branch": "claude/orm-unit-i2",
+      "status": "working (inheritance+counter cache, D165)"
+    },
+    "H3": {
+      "session": "session_01GMTETgRPbqq8L4ofNGoebL",
+      "branch": "claude/orm-unit-h3",
+      "status": "working (has_many/through/associations, D166)"
     }
   },
   "parked": false,
@@ -313,5 +328,5 @@
     "url": "https://claude.ai/artifact/QZUpbosLoFdNLrWmRnLazw"
   },
   "verify_34": "failed: V4 hung 3.5h in associations (Postgres) after has_one test_create failed (pre-known_gap commit 437ef87); killed. Harness hang fix delegated as D132.",
-  "next_decision": "D164"
+  "next_decision": "D167"
 }
