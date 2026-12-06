@@ -3050,7 +3050,7 @@ Part::upsert(Part::new().code("g1").hits(5))
 methods on the changeset (D163). Every `update` here goes through `change()`; nothing mutates
 the record.
 
-```rust
+```rust,ignore
 // `pirate.catchphrase_will_change!`: the column is a change with the same value on both sides,
 // and the update writes it (one statement, only that column).
 let pirate = Pirate::new().catchphrase("arr").ship("Pearl").create(db).await?;

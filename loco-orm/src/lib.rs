@@ -39,9 +39,12 @@ pub mod raw;
 /// The guide's bookstore models, for its doctests. Hidden, not public API.
 #[cfg(feature = "guide")]
 #[doc(hidden)]
+#[path = "scope/bookstore.rs"]
+pub mod guide_bookstore;
+#[cfg(feature = "guide")]
+#[doc(hidden)]
 pub mod guide {
-    #[path = "../scope/bookstore.rs"]
-    pub mod bookstore;
+    pub use crate::guide_bookstore as bookstore;
 }
 
 #[doc(hidden)]
