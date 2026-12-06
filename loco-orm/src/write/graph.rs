@@ -290,6 +290,46 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
         self.__push(Belongs::new(parent.__into_child()))
     }
 
+    /// Attach the record a polymorphic `#[morph_to]` field points at (`chef.employable =
+    /// DrinkDesigner.new`): it is saved first, and its kind and key become the field's two
+    /// columns. A new record is saved; a stored one is only linked.
+    pub fn belongs_to_morph<F, T, G, I>(
+        self,
+        _field: F,
+        parent: G,
+    ) -> Graph<M, (BelongsMorph<F, G::Child, T>, K)>
+    where
+        F: crate::model::Morph<Model = M> + crate::model::MorphTo<T>,
+        T: Keyed + Writable,
+        G: IntoChild<T, I>,
+    {
+        self.__push(BelongsMorph {
+            parent: Some(parent.__into_child()),
+            _field: PhantomData,
+        })
+    }
+
+    /// Attach one new record as the parent of two `belongs_to` relations that point at the
+    /// same model (`order.billing = order.shipping = Customer.new`): it is saved once and its
+    /// key becomes both foreign keys.
+    pub fn belongs_to_both<R1, R2, G, I>(
+        self,
+        _first: R1,
+        _second: R2,
+        parent: G,
+    ) -> Graph<M, (BelongsBoth<R1, R2, G::Child>, K)>
+    where
+        R1: Parent<Source = M>,
+        R2: Parent<Source = M, Target = R1::Target>,
+        R1::Target: Keyed + Writable,
+        G: IntoChild<R1::Target, I>,
+    {
+        self.__push(BelongsBoth {
+            parent: Some(parent.__into_child()),
+            _relations: PhantomData,
+        })
+    }
+
     #[doc(hidden)]
     pub(super) fn __push<H>(self, kid: H) -> Graph<M, (H, K)> {
         Graph {
@@ -881,6 +921,114 @@ where
                 .map(|_| ()),
             None => Ok(()),
         }
+    }
+}
+
+/// One parent record attached to two `belongs_to` relations of the same model: saved once, its
+/// key written to both foreign keys.
+pub struct BelongsBoth<R1, R2, G> {
+    parent: Option<G>,
+    _relations: PhantomData<fn() -> (R1, R2)>,
+}
+
+impl<M, R1, R2, G> Kid<M> for BelongsBoth<R1, R2, G>
+where
+    M: Keyed + Writable,
+    R1: Parent<Source = M>,
+    R2: Parent<Source = M, Target = R1::Target>,
+    R1::Target: Keyed + Writable,
+    G: Pending<R1::Target>,
+{
+    fn __validate(
+        &self,
+        errors: &mut ValidationErrors,
+        _: bool,
+        _: &mut Vec<(&'static str, usize)>,
+    ) {
+        if let Some(parent) = &self.parent {
+            check_validity::<R1, R1::Target, G>(parent, errors, None);
+        }
+    }
+
+    async fn __before<E: Executor>(
+        &mut self,
+        _: Option<&M>,
+        values: &mut Vec<(&'static str, Bind)>,
+        skip: bool,
+        db: &E,
+    ) -> Result<()> {
+        let Some(parent) = self.parent.take() else {
+            return Ok(());
+        };
+        match parent
+            .__persist(Vec::new(), code(mode::<R1>()), skip, db)
+            .await
+        {
+            Ok(Some(saved)) => {
+                for hop in [one_hop::<R1>(), one_hop::<R2>()] {
+                    values.push((hop.from_col, saved.key().to_bind()));
+                }
+                Ok(())
+            }
+            Ok(None) => Ok(()),
+            Err(Error::Validation(_)) if mode::<R1>() == Mode::New => Ok(()),
+            Err(Error::Validation(inner)) => {
+                let mut errors = ValidationErrors::new();
+                errors.nest(R1::NAME, None, &inner);
+                Err(Error::Validation(errors))
+            }
+            Err(other) => Err(other),
+        }
+    }
+
+    async fn __after<E: Executor>(&mut self, _: &M, _: bool, _: bool, _: &E) -> Result<()> {
+        Ok(())
+    }
+}
+
+/// A polymorphic parent: saved before the child, its kind and key written to the field's columns.
+pub struct BelongsMorph<F, G, T> {
+    parent: Option<G>,
+    _field: PhantomData<fn() -> (F, T)>,
+}
+
+impl<M, F, T, G> Kid<M> for BelongsMorph<F, G, T>
+where
+    M: Keyed + Writable,
+    F: crate::model::Morph<Model = M> + crate::model::MorphTo<T>,
+    T: Keyed + Writable,
+    G: Pending<T>,
+{
+    fn __validate(
+        &self,
+        errors: &mut ValidationErrors,
+        _: bool,
+        _: &mut Vec<(&'static str, usize)>,
+    ) {
+        if let Some(parent) = &self.parent {
+            parent.__validate(errors);
+        }
+    }
+
+    async fn __before<E: Executor>(
+        &mut self,
+        _: Option<&M>,
+        values: &mut Vec<(&'static str, Bind)>,
+        skip: bool,
+        db: &E,
+    ) -> Result<()> {
+        let Some(parent) = self.parent.take() else {
+            return Ok(());
+        };
+        if let Some(saved) = parent.__persist(Vec::new(), MODE_NEW, skip, db).await? {
+            values.push((F::TYPE_COLUMN, Bind::Text(<F as crate::model::MorphTo<T>>::STORED.to_owned())));
+            values.push((F::ID_COLUMN, saved.key().to_bind()));
+        }
+        Ok(())
+    }
+
+    async fn __after<E: Executor>(&mut self, _: &M, _: bool, _: bool, _: &E) -> Result<()> {
+        Ok(())
     }
 }
 

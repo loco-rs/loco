@@ -84,3 +84,150 @@ pub struct StampedDeveloper {
     pub legacy_updated_on: Option<NaiveDateTime>,
 }
 crate::ser_model!(StampedDeveloper);
+
+/// `Customer` and `Order` of the shared-target autosave rows: the full `customers` columns, so
+/// the whole record compares with Rails' `assert_equal customer, order.billing`.
+pub mod shared {
+    use loco_orm::prelude::*;
+
+    /// `Customer` (`customer.rb`), the columns Rails records.
+    #[model(table = "customers")]
+    pub struct Customer {
+        pub id: Id<Customer>,
+        pub name: Option<String>,
+        #[column(default)]
+        pub balance: Option<i32>,
+        pub address_street: Option<String>,
+        pub address_city: Option<String>,
+        pub address_country: Option<String>,
+        pub gps_location: Option<String>,
+    }
+    crate::ser_model!(Customer);
+
+    /// `Order`: `belongs_to :billing` and `:shipping`, both a `Customer`.
+    #[model(table = "orders")]
+    #[belongs_to(billing: Customer, foreign_key = billing_customer_id)]
+    #[belongs_to(shipping: Customer, foreign_key = shipping_customer_id)]
+    pub struct Order {
+        pub id: Id<Order>,
+        pub billing_customer_id: Option<Id<Customer>>,
+        pub shipping_customer_id: Option<Id<Customer>>,
+    }
+    crate::ser_model!(Order);
+}
+
+/// `DrinkDesigner` / `ChefWithPolymorphicInverseOf` (`chef.rb`, `drink_designer.rb`): a chef's
+/// `employable` is polymorphic with `inverse_of: :chef`, and the chef counts its callbacks.
+pub mod chef {
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    use loco_orm::prelude::*;
+
+    /// The six `*_callbacks_counter` readers of a chef: before_validation, before_create,
+    /// before_save, after_validation, after_create, after_save.
+    pub static CHEF: [AtomicU32; 6] = [
+        AtomicU32::new(0),
+        AtomicU32::new(0),
+        AtomicU32::new(0),
+        AtomicU32::new(0),
+        AtomicU32::new(0),
+        AtomicU32::new(0),
+    ];
+
+    /// Take and reset the six counters.
+    pub fn take_chef() -> [u32; 6] {
+        std::array::from_fn(|i| CHEF[i].swap(0, Ordering::SeqCst))
+    }
+
+    fn bump(i: usize) {
+        CHEF[i].fetch_add(1, Ordering::SeqCst);
+    }
+
+    /// `DrinkDesigner`: `has_one :chef, as: :employable` (autosaved as a nested attribute).
+    #[model(table = "drink_designers")]
+    #[has_one(chef: PolyChef, as = employable, autosave)]
+    pub struct PolyDesigner {
+        pub id: Id<PolyDesigner>,
+        pub name: Option<String>,
+    }
+    crate::ser_model!(PolyDesigner);
+
+    /// `ChefWithPolymorphicInverseOf`.
+    #[model(table = "chefs", callbacks)]
+    pub struct PolyChef {
+        pub id: Id<PolyChef>,
+        #[morph_to(PolyDesigner)]
+        pub employable: PolyChefEmployable,
+        #[timestamp(created)]
+        pub created_at: NaiveDateTime,
+        #[timestamp(updated)]
+        pub updated_at: NaiveDateTime,
+    }
+    crate::ser_model!(PolyChef);
+
+    impl Callbacks for PolyChef {
+        fn callbacks(chain: &mut Chain<Self>) {
+            chain
+                .before_validation(|_| {
+                    bump(0);
+                    Ok(())
+                })
+                .before_create(|_| {
+                    bump(1);
+                    Ok(())
+                })
+                .before_save(|_| {
+                    bump(2);
+                    Ok(())
+                })
+                .after_validation(|_| {
+                    bump(3);
+                    Ok(())
+                })
+                .after_create(|_| {
+                    bump(4);
+                    Ok(())
+                })
+                .after_save(|_| {
+                    bump(5);
+                    Ok(())
+                });
+        }
+    }
+}
+
+/// `Person` with `validate :should_be_cool, on: :create`, and `Reference` with
+/// `belongs_to :person, autosave: true` (`autosave_does_not_pass_through_non_custom_validation_contexts`).
+pub mod cool {
+    use loco_orm::prelude::*;
+
+    fn be_cool(first_name: &String) -> std::result::Result<(), String> {
+        if first_name == "cool" {
+            Ok(())
+        } else {
+            Err("not cool".to_owned())
+        }
+    }
+
+    /// `Person`: only a new person must be cool.
+    #[model(table = "people")]
+    pub struct CoolPerson {
+        pub id: Id<CoolPerson>,
+        #[validate(custom = be_cool, on = create)]
+        pub first_name: String,
+        #[timestamp(created)]
+        pub created_at: NaiveDateTime,
+        #[timestamp(updated)]
+        pub updated_at: NaiveDateTime,
+    }
+    crate::ser_model!(CoolPerson);
+
+    /// `Reference`: `belongs_to :person, autosave: true`.
+    #[model(table = "references")]
+    #[belongs_to(person: CoolPerson, foreign_key = person_id, autosave)]
+    pub struct CoolReference {
+        pub id: Id<CoolReference>,
+        pub person_id: Option<Id<CoolPerson>>,
+    }
+    crate::ser_model!(CoolReference);
+}

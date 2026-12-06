@@ -11,7 +11,7 @@ pub use assoc::{
     BelongsToOf, Built, Collection, HabtmOf, HasManyOf, HasOneOf, Joined, Owns, PartialRow,
     ThroughJoin, ThroughManyOf, ThroughOneOf,
 };
-pub use graph::{Belongs, Destroy, Graph, HabtmKid, Has, IntoChild, Kid, Kids, Parent, Pending};
+pub use graph::{Belongs, BelongsBoth, BelongsMorph, Destroy, Graph, HabtmKid, Has, IntoChild, Kid, Kids, Parent, Pending};
 pub use nested::{
     nested_flag, nested_key, nested_nullable, IntoEntries, Nested, NestedMany, NestedModel,
     NestedParams, NestedRel,

@@ -54,24 +54,6 @@ async fn autosave_association__test_autosave_new_record_with_after_create_callba
 }
 
 #[tokio::test]
-async fn autosave_association__test_callbacks_on_child_when_parent_autosaves_polymorphic_child_with_inverse_of(
-) {
-    if gap("polymorphic-inverse-callbacks") {
-        return;
-    }
-    unreachable!("known gap: polymorphic-inverse-callbacks");
-}
-
-#[tokio::test]
-async fn autosave_association__test_callbacks_on_child_when_polymorphic_child_with_inverse_of_autosaves_parent(
-) {
-    if gap("polymorphic-inverse-callbacks") {
-        return;
-    }
-    unreachable!("known gap: polymorphic-inverse-callbacks");
-}
-
-#[tokio::test]
 async fn associations__belongs_to_associations__test_belongs_to_counter_after_touch() {
     if gap("belongs-to-touch-counter") {
         return;

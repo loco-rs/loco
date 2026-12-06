@@ -709,8 +709,6 @@ kind = "def"
 status = "na(R17)"
 decision = "D186"
 tags = ["spec:type-guaranteed:through-bulk-insert"]
-decision = "D162"
-tags = ["spec-gap:11:association-create"]
 
 [[test]]
 id = "insert_all__test_upsert_all_on_relation"
@@ -766,8 +764,6 @@ kind = "def"
 status = "na(R17)"
 decision = "D186"
 tags = ["spec:type-guaranteed:through-bulk-insert"]
-decision = "D162"
-tags = ["spec-gap:11:association-create"]
 
 [[test]]
 id = "insert_all__test_upsert_all_updates_using_provided_sql"

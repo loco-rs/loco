@@ -16,6 +16,7 @@ use std::sync::{Arc, Mutex};
 use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::sql::{greatest, least};
+use loco_orm::write::Graph;
 use loco_orm::Dialect;
 
 #[model(table = "i3_owners")]
@@ -50,15 +51,38 @@ pub struct QuietPart {
     pub updated_at: Option<NaiveDateTime>,
 }
 
-const SQLITE_DDL: [&str; 2] = [
+/// Two `belongs_to` of one model, and a polymorphic reference.
+#[model(table = "i3_deals")]
+#[belongs_to(billing: Owner, foreign_key = billing_id)]
+#[belongs_to(shipping: Owner, foreign_key = shipping_id)]
+pub struct Deal {
+    pub id: Id<Deal>,
+    pub billing_id: Option<Id<Owner>>,
+    pub shipping_id: Option<Id<Owner>>,
+}
+
+#[model(table = "i3_notes")]
+pub struct Note {
+    pub id: Id<Note>,
+    #[morph_to(Owner)]
+    pub subject: NoteSubject,
+}
+
+const SQLITE_DDL: [&str; 4] = [
+    "CREATE TABLE i3_deals (id INTEGER PRIMARY KEY AUTOINCREMENT, billing_id INTEGER, shipping_id INTEGER)",
+    "CREATE TABLE i3_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, subject_type TEXT NOT NULL, subject_id INTEGER NOT NULL)",
     "CREATE TABLE i3_owners (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
     "CREATE TABLE i3_parts (id INTEGER PRIMARY KEY AUTOINCREMENT, owner_id INTEGER, \
      code TEXT NOT NULL UNIQUE, kind TEXT, rank INTEGER NOT NULL DEFAULT 0, created_at TEXT, updated_at TEXT)",
 ];
 
-const POSTGRES_DDL: [&str; 4] = [
+const POSTGRES_DDL: [&str; 8] = [
+    "DROP TABLE IF EXISTS i3_notes",
+    "DROP TABLE IF EXISTS i3_deals",
     "DROP TABLE IF EXISTS i3_parts",
     "DROP TABLE IF EXISTS i3_owners",
+    "CREATE TABLE i3_deals (id bigserial PRIMARY KEY, billing_id bigint, shipping_id bigint)",
+    "CREATE TABLE i3_notes (id bigserial PRIMARY KEY, subject_type text NOT NULL, subject_id bigint NOT NULL)",
     "CREATE TABLE i3_owners (id bigserial PRIMARY KEY, name text NOT NULL)",
     "CREATE TABLE i3_parts (id serial PRIMARY KEY, owner_id bigint, code text NOT NULL UNIQUE, \
      kind text, rank integer NOT NULL DEFAULT 0, created_at timestamp, updated_at timestamp)",
@@ -196,6 +220,38 @@ async fn guide_88(db: &Db, log: &Log) -> Result<()> {
     Ok(())
 }
 
+/// `deal.billing = deal.shipping = Owner.new` saves one owner; a polymorphic parent is saved
+/// first and its kind and key are the field's columns.
+async fn graph_parents(db: &Db, log: &Log) -> Result<()> {
+    let owners = Owner::query().count(db).await?;
+    let deal = Graph::create(Deal::new())
+        .belongs_to_both(Deal::billing, Deal::shipping, Owner::new().name("Shared"))
+        .save(db)
+        .await?;
+    assert_eq!(Owner::query().count(db).await? - owners, 1);
+    assert!(deal.billing_id.is_some());
+    assert_eq!(deal.billing_id, deal.shipping_id);
+    log.lock().unwrap().clear();
+    let note = Graph::create(Note::new())
+        .belongs_to_morph(Note::subject, Owner::new().name("Subject"))
+        .save(db)
+        .await?;
+    assert_eq!(Owner::query().count(db).await? - owners, 2);
+    let sql = insert_sql_of(log, "i3_notes");
+    assert!(sql.contains(r#""subject_type""#) && sql.contains(r#""subject_id""#), "{sql}");
+    let owner = Owner::query().filter(Owner::name.eq("Subject")).one(db).await?;
+    assert!(matches!(note.subject, NoteSubject::Owner(id) if id == owner.id));
+    Ok(())
+}
+
+/// The `INSERT` into `table` the log holds.
+fn insert_sql_of(log: &Log, table: &str) -> String {
+    let seen = std::mem::take(&mut *log.lock().unwrap());
+    seen.into_iter()
+        .find(|s| s.starts_with("INSERT") && s.contains(table))
+        .expect("an insert")
+}
+
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
@@ -203,7 +259,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let log = record(db);
     record_timestamps(db, &log).await?;
     greatest_and_least(db, &log).await?;
-    guide_88(db, &log).await
+    guide_88(db, &log).await?;
+    graph_parents(db, &log).await
 }
 
 #[tokio::test]
@@ -220,7 +277,12 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
-    for statement in ["DROP TABLE i3_parts", "DROP TABLE i3_owners"] {
+    for statement in [
+        "DROP TABLE i3_notes",
+        "DROP TABLE i3_deals",
+        "DROP TABLE i3_parts",
+        "DROP TABLE i3_owners",
+    ] {
         raw::execute(statement).run(&db).await?;
     }
     Ok(())
