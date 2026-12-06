@@ -3173,3 +3173,5 @@ what follows is what no test covers. Each risk is owned by a proof or cell.
 
 `Query::count` and `Query::ids` over a query that eager-loads a `has_many` (`eager_load`) count and list each parent once, and a distinct `count` without a window or grouping is `COUNT(DISTINCT key)` (D183, guide §85).
 A delete that runs dependents (`dependent` on a `has_one`/`has_many`/`belongs_to`) inside an open transaction runs in a savepoint (D184, guide §86): a dependent that halts or fails takes the owner's own `DELETE` back, as Rails' `destroy` returns false and leaves every row as it was. On a pool the delete opens its own transaction, as before.
+
+A `through` chain that visits one table twice (the source table, a link visited again, or the target's table as a link) reads the earlier visits under the alias `<table>_<n>` in `related`, `with`, `join`, `left_join` and `exists`; the target keeps its own name (D190, guide §92). A scope on an aliased link, and an `exists` over a chain that ends in the outer row's own table, report `Unsupported`.
