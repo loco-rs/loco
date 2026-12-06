@@ -176,7 +176,7 @@ run_pkg() {
   if [ ${#sel[@]} -gt 0 ]; then
     "$CARGO" test -p "$pkg" "${sel[@]}" ${cf[@]+"${cf[@]}"} ${ltsep[@]+"${ltsep[@]}"} ${lt[@]+"${lt[@]}"} >>"$out" 2>&1 || rc=1
   fi
-  if [ $doc -eq 1 ]; then
+  if [ $doc -eq 1 ] && [ "${PREBUILD:-0}" -eq 0 ]; then
     "$CARGO" test -p "$pkg" --doc ${cf[@]+"${cf[@]}"} ${ltsep[@]+"${ltsep[@]}"} ${lt[@]+"${lt[@]}"} >>"$out" 2>&1 || rc=1
   fi
   return $rc
@@ -255,29 +255,127 @@ v2() {
   return $rc
 }
 
+# D155: V3/V4 run their independent test processes concurrently (each conformance run is its own
+# process with its own in-memory / per-pid database; the ORACLE_REPORT and output files are per run).
+# cargo.sh serialises cargo with a flock held for the whole call, so every test binary is built first
+# under the lock (prebuild: `cargo test --no-run`, same selectors, so the runs are no-op builds) and
+# the runs then go through cargo.sh with ORM_CARGO_NOLOCK=1. ORM_VERIFY_JOBS=1 restores serial order.
+NPROC=$(nproc 2>/dev/null || echo 4)
+JOBS_MAX="${ORM_VERIFY_JOBS:-$(( NPROC < 4 ? NPROC : 4 ))}"
+# The parallel phase runs its tests without cargo.sh's lock (ORM_CARGO_NOLOCK=1), so it takes that
+# same lock itself for the whole phase: as before D155, no other worktree's tests (which share the
+# orm_test database and fixed schema names) can run while a tier's tests run. D155 review fix.
+LOCKFILE=/home/user/loco/target/.orm.lock
+hold_lock() { mkdir -p "$(dirname "$LOCKFILE")"; exec 9>"$LOCKFILE"; flock 9; export ORM_CARGO_NOLOCK=1; }
+drop_lock() { unset ORM_CARGO_NOLOCK; flock -u 9; exec 9>&-; }
+PIDS=()
+bg() {
+  if [ "$JOBS_MAX" -le 1 ]; then "$@"; PIDS+=("$?"); return 0; fi
+  "$@" &
+  PIDS+=("p$!")
+}
+waitall() {  # 0 if every job passed
+  local rc=0 p
+  for p in ${PIDS[@]+"${PIDS[@]}"}; do
+    if [ "${p#p}" != "$p" ]; then wait "${p#p}" || rc=1; else [ "$p" -eq 0 ] || rc=1; fi
+  done
+  PIDS=()
+  return $rc
+}
+prebuild() {  # prebuild TIER: build every test binary of the tier under the cargo lock
+  local rc=0
+  PREBUILD=1
+  run_pkg loco-orm "$D/$1-build-loco-orm.log" --all-targets --no-run || rc=1
+  run_pkg loco-orm-macros "$D/$1-build-loco-orm-macros.log" --all-targets --no-run || rc=1
+  if conf_or_skip; then run_pkg loco-orm-conformance "$D/$1-build-conformance.log" "" --all-features --no-run || rc=1; fi
+  PREBUILD=0
+  [ $rc -eq 0 ] && return 0
+  echo "  test build FAILED, see $D/$1-build-*.log"
+  return 1
+}
+unit_tests() {  # unit_tests DIALECT MACROS-SUFFIX: the runtime crates' own tests
+  local rc=0
+  run_pkg loco-orm "$D/tests-loco-orm-$1.txt" --all-targets || rc=1
+  run_pkg loco-orm-macros "$D/tests-loco-orm-macros$2.txt" --all-targets || rc=1
+  return $rc
+}
+conformance_rev() { ORM_REVERSE_UNORDERED_SELECTS=1 conformance sqlite rev; }
+perturb() {  # Perturbed oracle: every check must fail; the outcome is scored by kpi.py, not here.
+  ORACLE_PERTURB=1 ORACLE_REPORT="$D/oracle-perturb.jsonl" ORM_DIALECT=sqlite \
+    run_pkg loco-orm-conformance "$D/perturb.txt" "" --all-features --no-fail-fast -- --test-threads=1 || true
+  note_timeouts "$D/perturb.txt"
+  return 0
+}
+
 v3() {  # proofs proof_pa..pg, brief and the trybuild `ui` target are all test targets of loco-orm
   local rc=0
-  run_pkg loco-orm "$D/tests-loco-orm-sqlite.txt" --all-targets || rc=1
-  run_pkg loco-orm-macros "$D/tests-loco-orm-macros.txt" --all-targets || rc=1
+  prebuild v3 || return 1
+  hold_lock
+  bg unit_tests sqlite ""
   if conf_or_skip; then
-    conformance sqlite || rc=1
-    ORM_REVERSE_UNORDERED_SELECTS=1 conformance sqlite rev || rc=1
-    # Perturbed oracle: every check must fail; the outcome is scored by kpi.py, not here.
-    ORACLE_PERTURB=1 ORACLE_REPORT="$D/oracle-perturb.jsonl" ORM_DIALECT=sqlite \
-      run_pkg loco-orm-conformance "$D/perturb.txt" "" --all-features --no-fail-fast -- --test-threads=1 || true
-    note_timeouts "$D/perturb.txt"
+    bg conformance sqlite
+    bg conformance_rev
+    bg perturb
   fi
   [ $FAILED -eq 0 ] || rc=1
+  waitall || rc=1
+  drop_lock
+  return $rc
+}
+
+# D155: the Postgres conformance run is the longest single process of a verify, so it is split into
+# ORM_VERIFY_PG_SPLIT (default 3) processes by test binary (weights = test-file counts, longest first);
+# their outputs and ORACLE_REPORT files are concatenated into the usual single files afterwards.
+conformance_pg() {
+  local n="${ORM_VERIFY_PG_SPLIT:-3}" k out rep pids=() rc=0
+  if [ $FILTER -ne 0 ] || [ "$JOBS_MAX" -le 1 ] || [ "$n" -le 1 ]; then conformance postgres; return; fi
+  have_conf >&2; k=$?; [ $k -eq 1 ] && return 0; [ $k -eq 2 ] && return 1
+  local plan
+  plan="$($PY - "$L/$CONF" "$n" <<'PYEOF'
+import os, sys
+base, n = sys.argv[1], int(sys.argv[2])
+u = {"lib": 1, "doc": 1}
+t = os.path.join(base, "tests")
+for e in sorted(os.listdir(t)):
+    p = os.path.join(t, e)
+    if e.endswith(".rs") and os.path.isfile(p):
+        u[e[:-3]] = 1
+    elif os.path.isfile(os.path.join(p, "main.rs")):
+        u[e] = max(sum(f.endswith(".rs") for _, _, fs in os.walk(p) for f in fs), 1)
+load, mine = [0] * n, [[] for _ in range(n)]
+for b in sorted(u, key=lambda b: (-u[b], b)):
+    j = min(range(n), key=lambda j: (load[j], j))
+    load[j] += u[b]; mine[j].append("loco-orm-conformance/" + b)
+for j in range(n):
+    print(j + 1, " ".join(sorted(mine[j])))
+PYEOF
+)" || return 1
+  while read -r k units; do
+    [ -n "$units" ] || continue
+    out="$D/tests-conformance-postgres.part$k.txt"; rep="$D/oracle-conformance-postgres.part$k.jsonl"
+    ( FILTER=1; PLAN="$units"
+      ORACLE_REPORT="$rep" ORM_DIALECT=postgres \
+        run_pkg loco-orm-conformance "$out" "" --all-features --no-fail-fast -- --test-threads=1 ) &
+    pids+=($!)
+  done <<<"$plan"
+  for k in "${pids[@]}"; do wait "$k" || rc=1; done
+  cat "$D"/tests-conformance-postgres.part*.txt >"$D/tests-conformance-postgres.txt"
+  cat "$D"/oracle-conformance-postgres.part*.jsonl >"$D/oracle-conformance-postgres.jsonl" 2>/dev/null
+  rm -f "$D"/tests-conformance-postgres.part*.txt "$D"/oracle-conformance-postgres.part*.jsonl
+  note_timeouts "$D/tests-conformance-postgres.txt"
   return $rc
 }
 
 v4() {  # the same tests against Postgres; `brief` switches to it when ORM_PG_URL is set
   [ -n "${ORM_PG_URL:-}" ] || { echo "  ORM_PG_URL is not set"; return 1; }
   local rc=0
-  run_pkg loco-orm "$D/tests-loco-orm-postgres.txt" --all-targets || rc=1
-  run_pkg loco-orm-macros "$D/tests-loco-orm-macros-postgres.txt" --all-targets || rc=1
-  if conf_or_skip; then conformance postgres || rc=1; fi
+  prebuild v4 || return 1
+  hold_lock
+  bg unit_tests postgres -postgres
+  if conf_or_skip; then bg conformance_pg; fi
   [ $FAILED -eq 0 ] || rc=1
+  waitall || rc=1
+  drop_lock
   return $rc
 }
 

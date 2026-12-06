@@ -12,7 +12,8 @@ Every new port must fail under `ORACLE_PERTURB=1`.
 
 It runs the coordinator's verify tiers on your worktree (static lints, check, all tests on
 SQLite, SQLite with reversed unordered selects, `ORACLE_PERTURB=1`, and Postgres) and prints
-the KPI lines. It records nothing and changes no tracked file. Hand back only when the summary
+the KPI lines. It records nothing and changes no tracked file. Since D155 each test tier builds once, then runs its test processes concurrently: V3's SQLite runs together, then V4's Postgres runs (split in 3) together. Warm, V3+V4 take about 5 minutes instead of about 17 on 4 cores; `ORM_VERIFY_JOBS=1` runs serially, `ORM_VERIFY_PG_SPLIT=n` sets the Postgres split. A compile
+error is in `target/unit-verify/v3-build-*.log` or `v4-build-*.log`, not in `tests-*.txt`. Hand back only when the summary
 reads `"V4": "pass"` and KPI 4 reads `0 of N still pass`. Quote those two lines in your report.
 If it fails, fix and rerun; do not report a failing run as done.
 
