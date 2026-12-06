@@ -784,8 +784,9 @@ area = "querying"
 ruby = "test_find_on_relation_with_large_number"
 class = "FinderTest"
 kind = "def"
-status = "port"
-tags = ["spec-ambiguous:§1"]
+status = "na(R17)"
+decision = "D61"
+tags = ["spec:type-guaranteed:i64-key"]
 
 [[test]]
 id = "finder__test_find_by_on_relation_with_large_number"
@@ -804,8 +805,9 @@ area = "querying"
 ruby = "test_find_by_bang_on_relation_with_large_number"
 class = "FinderTest"
 kind = "def"
-status = "port"
-tags = ["spec-ambiguous:§1"]
+status = "na(R17)"
+decision = "D61"
+tags = ["spec:type-guaranteed:i64-key"]
 
 [[test]]
 id = "finder__test_find_an_empty_array"
@@ -1898,9 +1900,8 @@ area = "querying"
 ruby = "test_condition_local_time_interpolation_with_default_timezone_utc"
 class = "FinderTest"
 kind = "def"
-status = "na(R17)"
-decision = "D61"
-tags = ["spec-gap:12.20", "spec:12.20", "t1f:was:deferred(time-zone-aware)"]
+status = "port"
+tags = ["spec-gap:12.20", "t1f:was:deferred(time-zone-aware)"]
 
 [[test]]
 id = "finder__test_hash_condition_local_time_interpolation_with_default_timezone_utc"
@@ -1909,9 +1910,8 @@ area = "querying"
 ruby = "test_hash_condition_local_time_interpolation_with_default_timezone_utc"
 class = "FinderTest"
 kind = "def"
-status = "na(R17)"
-decision = "D61"
-tags = ["spec-gap:12.20", "spec:12.20", "t1f:was:deferred(time-zone-aware)"]
+status = "port"
+tags = ["spec-gap:12.20", "t1f:was:deferred(time-zone-aware)"]
 
 [[test]]
 id = "finder__test_bind_variables"

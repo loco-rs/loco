@@ -43,13 +43,31 @@ fn ordered(found: &loco_orm::Result<bool>, sql: &Sql, tail: &str) -> Option<Stri
     (!hit).then(|| format!("no statement matched {tail}"))
 }
 
+/// The Ruby class a value of this type reads as (`NaiveDateTime` is `Time`).
+fn ruby_class<T: 'static>(_: &T) -> &'static str {
+    if std::any::TypeId::of::<T>() == std::any::TypeId::of::<NaiveDateTime>() {
+        "Time"
+    } else {
+        "Object"
+    }
+}
+
 const POSTS: &[&str] = &["posts", "comments", "authors", "author_addresses"];
 const TOPICS: &[&str] = &["topics"];
 const CUSTOMERS: &[&str] = &["customers"];
 
 /// `assert_queries_match(/SELECT 1 AS one/i)`: `None` when a statement is the probe, as Rails
 /// records a passing match assertion.
-fn probe_in(sql: &Sql) -> Option<String> {
+/// The statement count Rails asserts, plus one when `exists?` answered other than `want`: the recorded
+/// count only holds when the boolean Rails asserted inside the block holds too.
+fn counted(found: loco_orm::Result<bool>, want: bool, sql: &Sql) -> usize {
+    sql.statements.len() + usize::from(found.ok() != Some(want))
+}
+
+fn probe_in(found: loco_orm::Result<bool>, sql: &Sql) -> Option<String> {
+    if found.as_ref().ok() != Some(&false) {
+        return Some(format!("exists? answered {found:?}"));
+    }
     let probes = sql
         .statements
         .iter()
@@ -134,8 +152,8 @@ async fn finder__test_exists_with_loaded_relation_having_unsaved_records() {
     for post in posts {
         post.delete(&tx).await.unwrap();
     }
-    let (_found, sql) = capture(david.related(Author::posts).exists(&tx)).await;
-    check("L313", &probe_in(&sql));
+    let (found, sql) = capture(david.related(Author::posts).exists(&tx)).await;
+    check("L313", &probe_in(found, &sql));
 }
 
 #[tokio::test]
@@ -151,8 +169,7 @@ async fn finder__test_exists_with_loaded_relation_having_updated_owner_record() 
     }
     let (found, sql) = capture(david.related(Author::posts).exists(&tx)).await;
     // `assert_not_predicate author.posts, :exists?` sits inside `assert_queries_count(1)`: one probe.
-    found.unwrap();
-    check("L327", &sql.statements.len());
+    check("L327", &counted(found, false, &sql));
 }
 
 #[tokio::test]
@@ -221,8 +238,7 @@ async fn finder__test_exists_with_includes_limit_and_empty_result() {
             .exists(&tx),
     )
     .await;
-    found.unwrap();
-    check("L408", &sql.statements.len());
+    check("L408", &counted(found, false, &sql));
     // `limit(1).where("0 = 1")`: one probe. A key is never NULL, so `id IS NULL` is the false filter.
     let (found, sql) = capture(
         ReplyTopic::query()
@@ -232,8 +248,7 @@ async fn finder__test_exists_with_includes_limit_and_empty_result() {
             .exists(&tx),
     )
     .await;
-    found.unwrap();
-    check("L409", &sql.statements.len());
+    check("L409", &counted(found, false, &sql));
 }
 
 #[tokio::test]
@@ -257,11 +272,9 @@ async fn finder__test_exists_with_distinct_association_includes_and_limit() {
     let posts = || author.related(j1::Author::unique_categorized_posts);
     // `limit(0)` is answered without a statement; `includes` adds no join to `exists?`.
     let (found, sql) = capture(posts().limit(0).exists(&tx)).await;
-    found.unwrap();
-    check("L415", &sql.statements.len());
+    check("L415", &counted(found, false, &sql));
     let (found, sql) = capture(posts().limit(1).exists(&tx)).await;
-    found.unwrap();
-    check("L416", &sql.statements.len());
+    check("L416", &counted(found, true, &sql));
 }
 
 #[tokio::test]
@@ -295,11 +308,9 @@ async fn finder__test_exists_with_distinct_association_includes_limit_and_order(
             .order_by(j1::Comment::tags_count.desc())
     };
     let (found, sql) = capture(posts().limit(0).exists(&tx)).await;
-    found.unwrap();
-    check("L422", &sql.statements.len());
+    check("L422", &counted(found, false, &sql));
     let (found, sql) = capture(posts().limit(1).exists(&tx)).await;
-    found.unwrap();
-    check("L423", &sql.statements.len());
+    check("L423", &counted(found, true, &sql));
 }
 
 #[tokio::test]
@@ -318,8 +329,7 @@ async fn finder__test_exists_should_reference_correct_aliases_while_joining_tabl
         .left_join_on::<DevPost, _, _>(DevPost::id.eq(CommentsRatings::col(DevComment::post_id)))
         .filter(DevPost::id.eq(Id::<DevPost>::new(1)));
     let (found, sql) = capture(ratings.limit(1).exists(&tx)).await;
-    found.unwrap();
-    check("L428", &sql.statements.len());
+    check("L428", &counted(found, false, &sql));
 }
 
 // ---- include? / member? ----
@@ -343,6 +353,8 @@ async fn finder__test_include_on_unloaded_relation_with_offset() {
 
 #[tokio::test]
 async fn finder__test_member_on_unloaded_relation_with_offset() {
+    // `member?` is `include?` in Rails (an alias); loco-orm has the one verb, `contains`, so this
+    // body is the same call as `include_on_unloaded_relation_with_offset`.
     let cx = Cx::new(CUSTOMERS).await;
     let tx = cx.tx().await;
     let (found, sql) = capture(
@@ -465,28 +477,72 @@ async fn finder__test_find_with_order_limit_and_offset_matches_unordered_path() 
     }
 }
 
-// `Topic.where(id: [1, 9999999999999999999999999999999])` and the `9223372036854775808` bounds: a key,
-// a column bind and a range bound are `i64` / `i32`, so a value outside them has no typed form.
-
 #[tokio::test]
 async fn finder__test_exists_with_large_number() {
-    if gap("integer-out-of-range") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn finder__test_find_on_relation_with_large_number() {
-    if gap("integer-out-of-range") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn finder__test_find_by_bang_on_relation_with_large_number() {
-    if gap("integer-out-of-range") {
-        return;
-    }
+    // Rails' bounds beyond `i64` cannot be bound (the type guarantees them); the in-range
+    // comparisons are ported with `i64::MIN` / `i64::MAX` standing at the edges.
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    let id = |n: i64| Id::<Topic>::new(n);
+    let any = |c: Cond<Topic>| Topic::filter(c);
+    check("L373", &any(Topic::id.in_list([id(1)])).exists(&tx).await);
+    check(
+        "L374",
+        &any(Topic::id.between(id(1), id(i64::MAX)))
+            .exists(&tx)
+            .await,
+    );
+    check(
+        "L375",
+        &any(Topic::id.between(id(i64::MIN), id(i64::MAX)))
+            .exists(&tx)
+            .await,
+    );
+    check(
+        "L378",
+        &any(Topic::id.between(id(i64::MAX), id(1)))
+            .exists(&tx)
+            .await,
+    );
+    check(
+        "L379",
+        &any(Topic::id.eq(id(1)) | Topic::id.eq(id(i64::MAX)))
+            .exists(&tx)
+            .await,
+    );
+    check("L380", &any(Topic::id.ne(id(i64::MAX))).exists(&tx).await);
+    check("L384", &any(Topic::id.gt(id(i64::MIN))).exists(&tx).await);
+    check("L385", &any(Topic::id.ge(id(i64::MIN))).exists(&tx).await);
+    check("L386", &any(Topic::id.lt(id(i64::MAX))).exists(&tx).await);
+    check("L387", &any(Topic::id.le(id(i64::MAX))).exists(&tx).await);
+    check(
+        "L389",
+        &any(Topic::id.gt(id(i64::MAX)))
+            .exists(&tx)
+            .await
+            .map(|found| !found),
+    );
+    check(
+        "L390",
+        &any(Topic::id.ge(id(i64::MAX)))
+            .exists(&tx)
+            .await
+            .map(|found| !found),
+    );
+    check(
+        "L391",
+        &any(Topic::id.lt(id(i64::MIN)))
+            .exists(&tx)
+            .await
+            .map(|found| !found),
+    );
+    check(
+        "L392",
+        &any(Topic::id.le(id(i64::MIN)))
+            .exists(&tx)
+            .await
+            .map(|found| !found),
+    );
 }
 
 // ---- find_by_sql ----
@@ -879,7 +935,7 @@ async fn finder__test_condition_hash_interpolation() {
         "L1485",
         &topic
             .written_on
-            .map(|_| serde_json::json!({ "__class": "Time" })),
+            .map(|t| serde_json::json!({ "__class": ruby_class(&t) })),
     );
 }
 
@@ -895,4 +951,49 @@ async fn finder__test_hash_condition_find_with_escaped_characters() {
         .await
         .unwrap();
     check("L1496", &found.as_ref().map(AsClass));
+}
+
+// ---- a local-time bind against the UTC column ----
+
+/// `topic.written_on.getlocal` (New York, UTC-5): the same instant at another offset.
+fn local_written_on(topic: &ReplyTopic) -> NaiveDateTime {
+    use chrono::TimeZone;
+    chrono::FixedOffset::west_opt(5 * 3600)
+        .unwrap()
+        .from_utc_datetime(&topic.written_on.unwrap())
+        .naive_utc()
+}
+
+#[tokio::test]
+async fn finder__test_condition_local_time_interpolation_with_default_timezone_utc() {
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    let topic = ReplyTopic::query()
+        .order_by(ReplyTopic::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let found = ReplyTopic::filter(ReplyTopic::written_on.eq(local_written_on(&topic)))
+        .order_by(ReplyTopic::id)
+        .first(&tx)
+        .await;
+    check("L1614", &found);
+}
+
+#[tokio::test]
+async fn finder__test_hash_condition_local_time_interpolation_with_default_timezone_utc() {
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    let topic = ReplyTopic::query()
+        .order_by(ReplyTopic::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let found = ReplyTopic::query()
+        .order_by(ReplyTopic::id)
+        .find_by(ReplyTopic::written_on.eq(local_written_on(&topic)), &tx)
+        .await;
+    check("L1623", &found);
 }

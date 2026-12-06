@@ -3479,5 +3479,5 @@ let there = Customer::query().offset(1).order_by(Customer::name.asc()).contains(
 ```
 
 A string primary key is `#[key]` on the field (`Subscriber::query().contains("foo".to_owned(), db)`). A
-composite key is not declared yet (`#[model]` takes one key), and an integer wider than `i64` has no
-bind.
+composite key is not declared yet (`#[model]` takes one key). A value outside `i64` cannot be bound,
+so Rails' behaviour for it is guaranteed by the type.
