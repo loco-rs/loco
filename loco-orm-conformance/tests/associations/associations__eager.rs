@@ -823,10 +823,14 @@ async fn associations__eager__test_eager_load_has_many_with_string_keys() {
 
 #[tokio::test]
 async fn associations__eager__test_string_id_column_joins() {
-    // Rails L573: relation-primary-key
-    if gap("relation-primary-key") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let s = Subscriber::new().nick("PL").create(&tx).await.unwrap();
+    let b = loco_orm_conformance::ar::assoc::i2::Book::new().create(&tx).await.unwrap();
+    Subscription::new().subscriber_id("PL").book_id(b.id).create(&tx).await.unwrap();
+    let s = Subscriber::find(s.nick.clone(), &tx).await.unwrap();
+    let books = s.related(Subscriber::books).all(&tx).await.unwrap();
+    check("L582", &books.iter().map(|b| b.id).collect::<Vec<_>>());
 }
 
 #[tokio::test]
@@ -1116,10 +1120,10 @@ async fn associations__eager__test_preconfigured_includes_with_has_one() {
 
 #[tokio::test]
 async fn associations__eager__test_eager_association_with_scope_with_joins() {
-    // Rails L1109: association-scope-includes
-    if gap("association-scope-includes") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let posts = t3::Post::query().with(t3::Post::very_special_comment).order_by(t3::Post::id).all(&tx).await.unwrap();
+    check("L1110", &posts.iter().map(|p| (**p).clone()).collect::<Vec<_>>());
 }
 
 #[tokio::test]
@@ -1249,34 +1253,49 @@ async fn associations__eager__test_preload_has_many_uses_exclusive_scope() {
 
 #[tokio::test]
 async fn associations__eager__test_preload_has_many_using_primary_key() {
-    // Rails L1268: relation-primary-key
-    if gap("relation-primary-key") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = e4::FirmPk::query().with(e4::FirmPk::clients_using_primary_key).first(&tx).await.unwrap().unwrap();
+    let (.., sql) = capture(async { Ok::<_, loco_orm::Error>(firm.clients_using_primary_key().to_vec()) }).await;
+    check("L1271", &sql.statements.len());
 }
 
 #[tokio::test]
 async fn associations__eager__test_include_has_many_using_primary_key() {
-    // Rails L1276: relation-primary-key
-    if gap("relation-primary-key") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `order("clients_using_primary_keys_companies.name")` orders the loaded clients: the preload's own order (a JOIN of `companies` to itself needs an alias, GAPS `self-join-alias`).
+    let firm = e4::FirmPk::query()
+        .with(e4::FirmPk::clients_using_primary_key.order_by(e3::PkClient::name))
+        .find(Id::new(1), &tx)
+        .await
+        .unwrap();
+    let (.., sql) = capture(async { Ok::<_, loco_orm::Error>(firm.clients_using_primary_key().to_vec()) }).await;
+    check("L1279", &sql.statements.len());
 }
 
 #[tokio::test]
 async fn associations__eager__test_preload_has_one_using_primary_key() {
-    // Rails L1284: relation-primary-key
-    if gap("relation-primary-key") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = e4::FirmPk::query().with(e4::FirmPk::account_using_primary_key).order_by(e4::FirmPk::id).first(&tx).await.unwrap().unwrap();
+    let (.., sql) = capture(async { Ok::<_, loco_orm::Error>(firm.account_using_primary_key().cloned()) }).await;
+    check("L1287", &sql.statements.len());
 }
 
 #[tokio::test]
 async fn associations__eager__test_include_has_one_using_primary_key() {
-    // Rails L1292: relation-primary-key
-    if gap("relation-primary-key") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firms = e4::FirmPk::query()
+        .eager_load(e4::FirmPk::account_using_primary_key)
+        .order_by(loco_orm_conformance::ar::assoc::Account::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    let firm = firms.iter().find(|f| *f.id.get() == 1).unwrap();
+    let (.., sql) = capture(async { Ok::<_, loco_orm::Error>(firm.account_using_primary_key().cloned()) }).await;
+    check("L1295", &sql.statements.len());
 }
 
 #[tokio::test]
@@ -1420,10 +1439,12 @@ async fn associations__eager__test_preloading_a_through_association_twice_does_n
 
 #[tokio::test]
 async fn associations__eager__test_works_in_combination_with_order_symbol_and_reorder_symbol() {
-    // Rails L1447: raw-sql-fragment
-    if gap("raw-sql-fragment") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let author = j1::Author::query().eager_load(j1::Author::posts).filter(j1::Post::title.is_not_null()).order_by(j1::Author::name).first(&tx).await.unwrap().unwrap();
+    check("L1449", &*author);
+    let author = j1::Author::query().eager_load(j1::Author::posts).filter(j1::Post::title.is_not_null()).reorder(j1::Author::name).first(&tx).await.unwrap().unwrap();
+    check("L1452", &*author);
 }
 
 #[tokio::test]
@@ -1463,10 +1484,20 @@ async fn associations__eager__test_preloading_with_a_polymorphic_association_and
 
 #[tokio::test]
 async fn associations__eager__test_including_associations_with_where_not_adds_implicit_references() {
-    // Rails L1491: raw-sql-fragment
-    if gap("raw-sql-fragment") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (author, sql) = capture(
+        j1::Author::query()
+            .join(j1::Author::posts)
+            .filter(j1::Post::title.ne("Welcome to the weblog"))
+            .with(j1::Author::posts)
+            .last(&tx),
+    )
+    .await;
+    check("L1492", &sql.statements.len());
+    let author = author.unwrap().unwrap();
+    let (.., sql) = capture(async { Ok::<_, loco_orm::Error>(author.posts().len()) }).await;
+    check("L1496", &sql.statements.len());
 }
 
 #[tokio::test]

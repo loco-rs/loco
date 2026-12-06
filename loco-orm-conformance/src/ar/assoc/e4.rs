@@ -106,3 +106,16 @@ pub struct ThinkingAuthor {
     pub name: String,
 }
 crate::ser_model!(ThinkingAuthor);
+
+/// `Firm` over `companies`: `has_many :clients_using_primary_key, primary_key: "name",
+/// foreign_key: "firm_name"` and `has_one :account_using_primary_key, -> { order("id") },
+/// primary_key: "firm_id"`.
+#[model(table = "companies")]
+#[has_many(clients_using_primary_key: crate::ar::assoc::e3::PkClient, foreign_key = firm_name, primary_key = name)]
+#[has_one(account_using_primary_key: crate::ar::assoc::Account, foreign_key = firm_id, primary_key = firm_id, scope = |q| q.order_by(crate::ar::assoc::Account::id))]
+pub struct FirmPk {
+    pub id: Id<FirmPk>,
+    pub firm_id: Option<i64>,
+    pub name: Option<String>,
+}
+crate::ser_model!(FirmPk);
