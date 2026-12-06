@@ -2,12 +2,12 @@ error[E0277]: `Replica` cannot run this write
  --> tests/ui/replica_update_all.rs:5:74
   |
 5 |     let _ = Post::filter(Post::votes.gt(1)).change().votes(0).update_all(&db.replica()).await;
-  |                                                               ---------- ^^^^^^^^^^^^^ writes need the primary: `Db`, `Connection`, `Transaction` or `Savepoint`
+  |                                                               ---------- ^^^^^^^^^^^^^ writes need the primary: a `Db`, `Transaction` or `Savepoint` (a `Connection` takes only one-statement writes)
   |                                                               |
   |                                                               required by a bound introduced by this call
   |
   = help: the trait `Primary` is not implemented for `Replica`
-  = note: a write that sends several statements also needs a transaction or savepoint
+  = note: a write that sends several statements needs a pool, a transaction or a savepoint, not a `Connection`
   = help: the following other types implement trait `Primary`:
             Cached<'_, E>
             Connection

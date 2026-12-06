@@ -123,7 +123,7 @@ async fn guide_p1(db: &Db) -> Result<()> {
     let upsert = |stock: i32| {
         Gadget::upsert(Gadget::new().id(gadget.id).name("lamp").stock(stock))
             .on_conflict(Gadget::id)
-            .update_all()
+            .update_all_columns()
     };
     // Nothing changes: nothing is stamped.
     upsert(1).run(db).await?;

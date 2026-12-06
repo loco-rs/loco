@@ -142,7 +142,7 @@ async fn upserts(db: &Db, clock: &Tick) -> Result<()> {
     clock.set(0);
     let first = Book::upsert(book("111", "Dune", 400))
         .on_conflict(Book::isbn)
-        .update_all()
+        .update_all_columns()
         .returning(db)
         .await?
         .unwrap();
@@ -161,7 +161,7 @@ async fn upserts(db: &Db, clock: &Tick) -> Result<()> {
     clock.set(10);
     let second = Book::upsert(book("111", "Dune (2nd ed.)", 412))
         .on_conflict(Book::isbn)
-        .update_all()
+        .update_all_columns()
         .returning(db)
         .await?
         .unwrap();
@@ -176,7 +176,7 @@ async fn upserts(db: &Db, clock: &Tick) -> Result<()> {
     clock.set(20);
     let same = Book::upsert(book("111", "Dune (2nd ed.)", 412))
         .on_conflict(Book::isbn)
-        .update_all()
+        .update_all_columns()
         .returning(db)
         .await?
         .unwrap();
@@ -227,14 +227,14 @@ async fn upserts(db: &Db, clock: &Tick) -> Result<()> {
     // `filter`: only update when the proposed row is a larger edition.
     let kept = Book::upsert(book("222", "Emma (short)", 100))
         .on_conflict(Book::isbn)
-        .update_all()
+        .update_all_columns()
         .filter(Book::pages.lt(excluded(Book::pages)))
         .returning(db)
         .await?;
     assert!(kept.is_none());
     let grown = Book::upsert(book("222", "Emma (long)", 500))
         .on_conflict(Book::isbn)
-        .update_all()
+        .update_all_columns()
         .filter(Book::pages.lt(excluded(Book::pages)))
         .returning(db)
         .await?
@@ -252,7 +252,7 @@ async fn upserts(db: &Db, clock: &Tick) -> Result<()> {
                 book("444", "D", 4),
             ])
             .on_conflict(Book::isbn)
-            .update_all()
+            .update_all_columns()
             .returning(tx)
             .await
         })
@@ -270,7 +270,7 @@ async fn upserts(db: &Db, clock: &Tick) -> Result<()> {
         .transaction(async |tx| {
             Book::upsert_many(Vec::<NewBook<(Set, Set, Set)>>::new())
                 .on_conflict(Book::isbn)
-                .update_all()
+                .update_all_columns()
                 .run(tx)
                 .await
         })

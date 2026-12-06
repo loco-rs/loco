@@ -1481,9 +1481,9 @@ a missing column at run time, from the database.
 ```rust
 impl<M: Writable> InsertMany<M> {
     pub fn on_conflict_ignore(self) -> Self;                             // ON CONFLICT DO NOTHING
-    pub async fn run<E: InTransaction>(self, db: &E) -> Result<u64>;            // rows inserted
-    pub async fn returning<E: InTransaction>(self, db: &E) -> Result<Vec<M>>;   // in input order
-    pub async fn returning_keys<E: InTransaction>(self, db: &E) -> Result<Vec<M::Key>> where M: Keyed;
+    pub async fn run<E: Executor + Suits<MultiStatement>>(self, db: &E) -> Result<u64>;            // rows inserted
+    pub async fn returning<E: Executor + Suits<MultiStatement>>(self, db: &E) -> Result<Vec<M>>;   // in input order
+    pub async fn returning_keys<E: Executor + Suits<MultiStatement>>(self, db: &E) -> Result<Vec<M::Key>> where M: Keyed;
 }
 impl<M: Writable, R> Upsert<M, R> {                     // R: Single | Bulk
     pub fn on_conflict<C: ColumnSet<M>>(self, target: C) -> UpsertOn<M, Pending, R>;  // a column or a tuple of up to 5
@@ -1493,9 +1493,9 @@ impl<M: Writable, S, R> UpsertOn<M, S, R> {
 }
 impl<M: Writable, S: CanUpdate, R> UpsertOn<M, S, R> {          // Pending | Updating
     pub fn update<C: ColumnSet<M>>(self, columns: C) -> UpsertOn<M, Updating, R>;   // col = excluded.col (Rails update_only)
-    pub fn update_all(self) -> UpsertOn<M, Updating, R>;       // every column the rows set, but not the target, key, created_at
-    pub fn set<C: Column<Model = M>, V: Operand<C, C::Type>>(self, column: C, value: V) -> UpsertOn<M, Updating, R>;
-                                                               // col = expr; may use excluded(col); set_nullable for nullable columns
+    pub fn update_all_columns(self) -> UpsertOn<M, Updating, R>;       // every column the rows set, but not the target, key, created_at
+    pub fn set<C: Column<Model = M>, V: AssignExpr<C, W>>(self, column: C, value: V) -> UpsertOn<M, Updating, R>;
+                                                               // col = expr; may use excluded(col); a value, None (NULL) or an expression
 }
 impl<M: Writable, R> UpsertOn<M, Pending, R> {
     pub fn ignore(self) -> UpsertOn<M, Ignoring, R>;           // DO NOTHING
@@ -1507,7 +1507,7 @@ impl<M: Writable, S: Ready> UpsertOn<M, S, Single> {            // Updating | Ig
     pub async fn run<E>(self, db: &E) -> Result<u64>;           // rows inserted or updated
     pub async fn returning<E>(self, db: &E) -> Result<Option<M>>;   // None when the conflict skipped the row
 }
-impl<M: Writable, S: Ready> UpsertOn<M, S, Bulk> {              // needs InTransaction
+impl<M: Writable, S: Ready> UpsertOn<M, S, Bulk> {              // E: Executor + Suits<MultiStatement>
     pub async fn run<E>(self, db: &E) -> Result<u64>;
     pub async fn returning<E>(self, db: &E) -> Result<Vec<M>>;  // skipped rows are absent
 }
@@ -1518,8 +1518,11 @@ impl<M: Writable> InsertSelect<M> {
 ```
 
 Rows are sent in as few statements as the bind limit allows (§13); because that can
-be more than one statement, the bulk forms require an `InTransaction` executor (D69.11) (a
-transaction or savepoint) — the compiler, not a comment, guarantees all-or-nothing.
+be more than one statement, a bulk form on a pool opens a transaction of its own when it needs
+more than one (D87, D157), and joins the open transaction or savepoint otherwise: all or
+nothing either way. `Replica` does not compile. A whole record is a row (`impl NewRow<M>
+for M`): `User::insert_many(users)` writes every column as the record holds it, key and
+timestamps included, with no `generate` fill, STI default or validation (D157).
 
 **Shipped (D75.8).** `Post::insert_many(rows)` takes any `IntoIterator` whose items
 are `NewRow<Post>` — a create shape with every required column set — and gives
@@ -1535,7 +1538,7 @@ Bulk forms run validations, set managed timestamps, and **skip hooks and counter
 caches** (as Rails `insert_all` does). `insert_many` and `upsert_many` validate every
 row; `insert_select` does not (its values are a query, not in hand) (D68.22). An empty
 `insert_many`/`upsert_many` sends nothing: `run` is `Ok(0)`, `returning` is
-`Ok(vec![])` (Rails `insert_all([])`, D68.21). `upsert` without `update`/`update_all`/
+`Ok(vec![])` (Rails `insert_all([])`, D68.21). `upsert` without `update`/`update_all_columns`/
 `set`/`ignore` is a compile error (the state type has no `run`).
 
 **Shipped (D82).** `Post::upsert(row)` and `Post::upsert_many(rows)` follow Rails'
@@ -1544,12 +1547,12 @@ columns of the unique index (or the primary key), in any order; a partial index 
 `.target_where(cond)`. Rails' `unique_by: :index_name` is that index's columns plus its
 predicate. There is no `ON CONSTRAINT` (Postgres only). Rows whose target values are
 equal collapse into the last, since a database refuses to touch one row twice in a
-statement. `update_all` updates every column the rows set except the target, the
+statement. `update_all_columns` updates every column the rows set except the target, the
 primary key and `created_at`; `updated_at` is set from the clock **only when a value
 the conflict writes changes** (`CASE WHEN stored IS NOT DISTINCT FROM proposed … THEN
 updated_at ELSE now END`, as Rails), unless the rows set `updated_at` themselves. An
 upsert with nothing left to update is `DO NOTHING`. `Single` runs on any executor
-`create` accepts and `returning` gives an `Option`; `Bulk` needs `InTransaction`.
+`create` accepts and `returning` gives an `Option`; `Bulk` follows `insert_many` (a pool opens its own transaction when chunked).
 
 **Shipped (D103).** A model may declare several `#[timestamp(created)]` and several
 `#[timestamp(updated)]` columns (`updated_at` and `updated_on`); each is a `Timestamp`,

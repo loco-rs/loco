@@ -3,7 +3,7 @@
 //!
 //! ```ignore
 //! // update every column the rows set, except the conflict target and the key
-//! Book::upsert_many(rows).on_conflict((Book::author_id, Book::name)).update_all().run(&tx).await?;
+//! Book::upsert_many(rows).on_conflict((Book::author_id, Book::name)).update_all_columns().run(&tx).await?;
 //! // or name the columns, or compute them from the stored and the proposed value
 //! Counter::upsert(row).on_conflict(Counter::name).set(Counter::hits, Counter::hits + excluded(Counter::hits)).run(&db).await?;
 //! ```
@@ -19,8 +19,8 @@ use std::marker::PhantomData;
 
 use crate::ast::{BinOp, ConflictAction, ConflictAst, InsertAst, Node};
 use crate::error::Result;
-use crate::exec::{Executor, InTransaction, Suits};
-use crate::expr::{AssignExpr, Expr, IntoCond, Operand};
+use crate::exec::{Executor, MultiStatement, Suits};
+use crate::expr::{AssignExpr, Expr, IntoCond, Operand, Plain};
 use crate::model::{Column, Model, Writable};
 use crate::scope::Within;
 use crate::types::{Bind, NotNull, Nullable, Timestamp};
@@ -197,37 +197,49 @@ impl<M: Writable, S: CanUpdate, R> UpsertOn<M, S, R> {
 
     /// On a conflict set every column the rows set to its proposed value, except the
     /// conflict target, the key and `created_at` (Rails' default for `upsert_all`).
-    pub fn update_all(mut self) -> UpsertOn<M, Updating, R> {
+    pub fn update_all_columns(mut self) -> UpsertOn<M, Updating, R> {
         self.all = true;
         self.into_state()
     }
 
-    /// On a conflict set `column` to an expression, which may read the stored row
-    /// (`Counter::hits`) and the proposed one ([`excluded`]). A later call for the same
-    /// column replaces the earlier.
-    pub fn set<C, V, I>(mut self, column: C, value: V) -> UpsertOn<M, Updating, R>
+    /// On a conflict set `column` to a value, `None` (NULL) or an expression, which may read
+    /// the stored row (`Counter::hits`) and the proposed one ([`excluded`]). A later call for
+    /// the same column replaces the earlier.
+    pub fn set<C, V, W, I>(mut self, column: C, value: V) -> UpsertOn<M, Updating, R>
     where
         C: Column<Model = M>,
-        V: Operand<C, C::Type, Null = NotNull>,
+        V: SetValue<C, C::Null, W>,
         V::Out: Within<M, I>,
     {
         let _ = column;
         self.sets.retain(|(name, _)| *name != C::NAME);
-        self.sets.push((C::NAME, value.operand_node().0));
+        self.sets.push((C::NAME, value.set_node()));
         self.into_state()
     }
+}
 
-    /// On a conflict set a nullable `column` to an expression, a value or `None`.
-    pub fn set_nullable<C, V, W, I>(mut self, column: C, value: V) -> UpsertOn<M, Updating, R>
-    where
-        C: Column<Model = M, Null = Nullable>,
-        V: AssignExpr<C, W>,
-        V::Out: Within<M, I>,
-    {
-        let _ = column;
-        self.sets.retain(|(name, _)| *name != C::NAME);
-        self.sets.push((C::NAME, value.assign_node()));
-        self.into_state()
+/// What `set` accepts for a column, by its nullability (as the changeset setters do):
+/// a NOT NULL column takes a value or an expression that cannot be NULL, a nullable one
+/// also `Some(value)` and `None`.
+#[doc(hidden)]
+pub trait SetValue<C: Column, N, W> {
+    /// The tables the value reads.
+    type Out;
+    #[doc(hidden)]
+    fn set_node(self) -> Node;
+}
+
+impl<C: Column<Null = NotNull>, V: Operand<C, C::Type, Null = NotNull>> SetValue<C, NotNull, Plain> for V {
+    type Out = V::Out;
+    fn set_node(self) -> Node {
+        self.operand_node().0
+    }
+}
+
+impl<C: Column<Null = Nullable>, V: AssignExpr<C, W>, W> SetValue<C, Nullable, W> for V {
+    type Out = V::Out;
+    fn set_node(self) -> Node {
+        self.assign_node()
     }
 }
 
@@ -369,21 +381,17 @@ impl<M: Writable, S: Ready, R> UpsertOn<M, S, R> {
 
 impl<M: Writable, S: Ready> UpsertOn<M, S, Bulk> {
     /// Send the rows and return how many were inserted or updated. No rows, no
-    /// statement. Several statements may be needed (the bind limit), so a transaction
-    /// is required.
+    /// statement. On a pool, several statements (the bind limit) run in a transaction of
+    /// their own; inside a transaction they join it.
     ///
     /// # Errors
     /// Any database error; a target with no unique index behind it is one.
     pub async fn run<E>(self, db: &E) -> Result<u64>
     where
-        E: InTransaction + Suits<M::Write>,
+        E: Executor + Suits<MultiStatement>,
     {
-        let dialect = db.dialect();
-        let mut written = 0;
-        for ast in self.statements(db.now(), bind_limit(dialect), &[])? {
-            written += db.__execute(crate::render::insert(&ast, dialect)?).await?;
-        }
-        Ok(written)
+        let asts = self.statements(db.now(), bind_limit(db.dialect()), &[])?;
+        crate::write::run_asts(asts, db).await
     }
 
     /// Send the rows and return the rows the database stored, in input order. A row a
@@ -393,17 +401,11 @@ impl<M: Writable, S: Ready> UpsertOn<M, S, Bulk> {
     /// Any database error.
     pub async fn returning<E>(self, db: &E) -> Result<Vec<M>>
     where
-        E: InTransaction + Suits<M::Write>,
+        E: Executor + Suits<MultiStatement>,
     {
-        let dialect = db.dialect();
         let columns = column_names::<M>();
-        let mut stored = Vec::new();
-        for ast in self.statements(db.now(), bind_limit(dialect), &columns)? {
-            for row in db.__fetch(crate::render::insert(&ast, dialect)?).await? {
-                stored.push(M::__from_row(&row, 0)?);
-            }
-        }
-        Ok(stored)
+        let asts = self.statements(db.now(), bind_limit(db.dialect()), &columns)?;
+        crate::write::fetch_asts(asts, db, |row| M::__from_row(row, 0)).await
     }
 }
 

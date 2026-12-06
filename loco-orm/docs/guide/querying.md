@@ -1443,7 +1443,7 @@ let one = Item::new()
     .flags(0)
     .insert(db)
     .await?;
-// Many rows: one statement, inside a transaction.
+// Many rows: one statement (on the pool; a long list is chunked inside its own transaction).
 let many = db
     .transaction(async |tx| {
         let rows = ["Spoon", "Fork", "Knife"].map(|name| {
@@ -2829,6 +2829,59 @@ transaction holds its one connection, so there the query runs when the handle is
 option: an association can only be read through `with(..)`, and reading one that was not asked
 for does not compile. The tested versions are `guide_in_batches` and `guide_load_async` in
 `loco-orm/tests/l1_features.rs`.
+
+## 67. Bulk writes on the pool, records as rows, one upsert `set`
+
+`insert_many`, `returning`, `returning_keys` and a bulk `upsert_many` take the pool. One
+statement is atomic by itself; a list that needs several (more rows than the bind limit
+allows, or rows that set different optional columns) opens a transaction of its own on a
+pool and joins yours inside one, so it is all or nothing either way. A `Connection` does not
+compile. The examples use this model; `guide_67` in `loco-orm/tests/b7w_features.rs` is the
+tested version, verbatim.
+
+```rust,ignore
+#[model(table = "b7w_parts")]
+pub struct Part {
+    pub id: Id<Part, i32>,
+    pub code: String,        // unique
+    pub note: Option<String>,
+    pub hits: i32,
+    #[timestamp(created)] pub created_at: Option<NaiveDateTime>,
+    #[timestamp(updated)] pub updated_at: Option<NaiveDateTime>,
+}
+```
+
+```rust,ignore
+// No `db.transaction(..)` needed: any chunking is wrapped for you.
+Part::insert_many([Part::new().code("g1").hits(0), Part::new().code("g2").hits(0)])
+    .run(db)
+    .await?;
+```
+
+A whole record is a row to insert: every column as the record holds it, key and timestamps
+included, with no `generate` fill, no STI default and no validation. That is what fixtures,
+seeds and copies need:
+
+```rust,ignore
+let snapshot: Vec<Part> = Part::filter(Part::code.like("g_")).all(db).await?;
+Part::filter(Part::code.like("g_")).delete_all(db).await?;
+Part::insert_many(snapshot).run(db).await?;   // the same ids and timestamps
+```
+
+An upsert's `update_all_columns()` writes every column the row sets (except the target, the
+key and `created_at`). `set(column, value)` is one method for every column: a value, or an
+expression over the stored and proposed row; a nullable column also takes `Some(v)` and
+`None` (NULL). `None` on a NOT NULL column does not compile.
+
+```rust,ignore
+use loco_orm::excluded;
+Part::upsert(Part::new().code("g1").hits(5))
+    .on_conflict(Part::code)
+    .set(Part::hits, Part::hits + excluded(Part::hits))
+    .set(Part::note, None::<String>)
+    .run(db)
+    .await?;
+```
 
 ## Connection and driver settings
 
