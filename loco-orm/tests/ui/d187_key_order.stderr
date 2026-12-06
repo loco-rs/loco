@@ -1,0 +1,5 @@
+error: name the composite key's fields in the order the struct declares them
+ --> tests/ui/d187_key_order.rs:5:12
+  |
+5 | pub struct Book {
+  |            ^^^^

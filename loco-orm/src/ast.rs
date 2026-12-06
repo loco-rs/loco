@@ -254,7 +254,14 @@ impl Node {
     }
 
     fn tests_column(&self, table: &str, column: &str) -> bool {
-        let is = |node: &Self| matches!(node, Self::Column { table: t, column: c } if *t == table && *c == column);
+        fn is_col(node: &Node, table: &str, column: &str) -> bool {
+            match node {
+                Node::Column { table: t, column: c } => *t == table && *c == column,
+                Node::Row(items) => items.iter().any(|i| is_col(i, table, column)),
+                _ => false,
+            }
+        }
+        let is = |node: &Self| is_col(node, table, column);
         match self {
             Self::Binary(left, op, right) if !matches!(op, BinOp::And | BinOp::Or) => {
                 is(left) || is(right)

@@ -316,6 +316,9 @@ def main():
         sname = struct_name(tb, used)
         dialects = "postgres+sqlite" if s and p else ("postgres only" if p else "sqlite only")
         pkset = set(pk)
+        if len(pk) > 1:
+            # the macro wants the key fields in struct (column) order
+            pk = sorted(pk, key=lambda k: order.index(k) if k in order else len(order))
         out = [f"/// Table `{tb}` ({dialects})."]
         if p and p.get("inherits"):
             out.append(f"/// Inherits the columns of `{p['inherits']}` (PostgreSQL INHERITS).")
@@ -398,8 +401,8 @@ def main():
             out.append(f"    pub {f}: {ty}," + (f" // {'; '.join(tail)}" if tail else ""))
         out.append("}")
         out.append(f"crate::ser_model!({sname});")
-        if len(pk) != 1:
-            # loco-orm supports a single key only (`#[model(key = ..)]` is not supported yet):
+        if len(pk) == 0 or len(pk) > 4:
+            # loco-orm supports one to four key columns (D187) (`#[model(key = ..)]` is not supported yet):
             # the skeleton is kept as a comment so the table stays visible.
             why = "no primary key" if not pk else f"{len(pk)}-column primary key"
             out = ["// " + out[0][4:], f"// NOT GENERATED: {why}; loco-orm does not support `#[model(key = ..)]` yet."] + [

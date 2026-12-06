@@ -511,7 +511,9 @@ pub async fn unique_taken<M: Model, E: Executor>(
     let mut ast = SelectAst::new(M::TABLE, Vec::new());
     ast.and_filter(same(spec.column, value, spec.case_insensitive));
     if let Some((key, bind)) = draft.record().and_then(Model::__key_bind) {
-        ast.and_filter(Node::column(M::TABLE, key).binary(BinOp::Ne, Node::Bind(bind)));
+        ast.and_filter(
+            crate::model::key_columns_node(M::TABLE, key).binary(BinOp::Ne, Node::Bind(bind)),
+        );
     }
     for name in spec.scope {
         let Some(value) = draft.__effective(name) else {
@@ -1289,7 +1291,7 @@ impl<M: Writable + Keyed> InsertMany<M> {
         E: Executor + Suits<MultiStatement>,
     {
         let dialect = db.dialect();
-        let asts = self.statements(db.now(), bind_limit(dialect), &[M::KEY_COLUMN])?;
+        let asts = self.statements(db.now(), bind_limit(dialect), M::KEY_COLUMNS)?;
         fetch_asts(asts, db, |row| match <M::Key as SqlType>::decode(row, 0)? {
             Some(key) => Ok(key),
             None => Err(Error::NotFound { model: M::NAME }),

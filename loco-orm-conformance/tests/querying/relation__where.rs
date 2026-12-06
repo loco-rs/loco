@@ -2,6 +2,7 @@
 //! the text of the typed spelling with `Query::to_sql_inline` (literals written in place).
 
 use loco_orm_conformance::ar::assoc::{Author, Comment, Post};
+use loco_orm_conformance::models::CpkBook;
 use loco_orm_conformance::oracle::{known_gap, rails_skipped, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
 use serde_json::json;
@@ -572,25 +573,79 @@ mod rows {
     }
 }
 
-/// `Cpk::Book` and `Cpk::Order` have composite primary keys, which a model cannot declare
-/// (GAPS-PP `persistence-composite-key`).
+/// The rows over a composite foreign key (`belongs_to :order, foreign_key: [:shop_id, :order_id]`)
+/// (GAPS-PP `composite-key-relations`).
 fn cpk_gap() -> bool {
-    known_gap(OracleDialect::Sqlite, "persistence-composite-key")
-        || known_gap(OracleDialect::Postgres, "persistence-composite-key")
+    known_gap(OracleDialect::Sqlite, "composite-key-relations")
+        || known_gap(OracleDialect::Postgres, "composite-key-relations")
+}
+
+/// `Cpk::Book.create!(id: [a, b])`.
+async fn book(tx: &(impl Executor + loco_orm::Primary), key: (i32, i32), title: Option<&str>) -> CpkBook {
+    let new = CpkBook::new().author_id(key.0).id(key.1);
+    match title {
+        Some(title) => new.title(title).create(tx).await.unwrap(),
+        None => new.create(tx).await.unwrap(),
+    }
 }
 
 #[tokio::test]
 async fn relation__where__test_where_with_tuple_syntax_on_composite_models() {
-    if cpk_gap() {
-        return;
-    }
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    book(&tx, (1, 2), None).await;
+    book(&tx, (3, 4), None).await;
+    // `Cpk::Book.where([:author_id, :id] => [[1, 2]])`.
+    let one = CpkBook::query().filter_keys([(1, 2)]).all(&tx).await;
+    check("L114", &relation("Cpk::Book", &one));
+    // `where(Cpk::Book.primary_key => [[1, 2], [3, 4]]).sort`.
+    let mut both = CpkBook::query()
+        .filter_keys([(1, 2), (3, 4)])
+        .all(&tx)
+        .await
+        .unwrap();
+    both.sort_by_key(CpkBook::key);
+    check("L115", &both);
+    // `assert_empty Cpk::Book.where([:author_id, :id] => [[1, 4], [3, 2]])`.
+    let (none, sql) = capture(CpkBook::query().filter_keys([(1, 4), (3, 2)]).all(&tx)).await;
+    check("L116/0:assert", &none.map(|rows| rows.is_empty()));
+    check_relation_sql("L116", &sql);
 }
 
 #[tokio::test]
 async fn relation__where__test_where_with_tuple_syntax_and_regular_syntax_combined() {
-    if cpk_gap() {
-        return;
-    }
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    book(&tx, (1, 2), Some("The Alchemist")).await;
+    book(&tx, (3, 4), Some("The Alchemist")).await;
+    let sorted = |mut rows: Vec<CpkBook>| {
+        rows.sort_by_key(CpkBook::key);
+        rows
+    };
+    // `Cpk::Book.where(title: "The Alchemist")`.
+    let titled = CpkBook::filter(CpkBook::title.eq("The Alchemist"))
+        .all(&tx)
+        .await
+        .map(sorted);
+    check("L137", &titled);
+    // `.where(title: "The Alchemist", [:author_id, :id] => [[1, 2], [3, 4]])`.
+    let (pairs, sql) = capture(
+        CpkBook::filter(CpkBook::title.eq("The Alchemist"))
+            .filter_keys([(1, 2), (3, 4)])
+            .all(&tx),
+    )
+    .await;
+    check("L138", &pairs.map(sorted));
+    check_sql("L138", &sql);
+    // `.where(title: "The Alchemist", [:author_id, :id] => [[3, 4]])`.
+    let (single, sql) = capture(
+        CpkBook::filter(CpkBook::title.eq("The Alchemist"))
+            .filter_keys([(3, 4)])
+            .all(&tx),
+    )
+    .await;
+    check("L139", &relation("Cpk::Book", &single));
+    check_sql("L139", &sql);
 }
 
 #[tokio::test]
@@ -602,8 +657,13 @@ async fn relation__where__test_where_with_tuple_syntax_and_association_syntax_co
 
 #[tokio::test]
 async fn relation__where__test_with_tuple_syntax_and_large_values_list() {
-    // Rails skips it on SQLite ("Expression tree is too large"); on PostgreSQL it is a `Cpk::Book`.
-    if rails_skipped() || cpk_gap() {
+    // Rails skips it on SQLite ("Expression tree is too large"); on PostgreSQL the recorded value is the
+    // `to_sql` text of 1500 alternated keys. A harness limit, not an ORM one: `check` compares text
+    // literally and has no equivalence path (GAPS-PP `composite-key-large-to-sql`).
+    if rails_skipped()
+        || known_gap(OracleDialect::Sqlite, "composite-key-large-to-sql")
+        || known_gap(OracleDialect::Postgres, "composite-key-large-to-sql")
+    {
         return;
     }
 }

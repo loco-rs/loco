@@ -432,6 +432,7 @@ pub mod assoc {
     /// Unit R3: the scoping and relation-composition models (`src/ar/assoc/r3.rs`).
     pub mod r3;
     pub mod r5;
+    pub mod ck;
 
     /// `Company` with the associations of `Firm` / `DependentFirm` (`company.rb`).
     ///

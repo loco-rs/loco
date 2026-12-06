@@ -83,7 +83,7 @@ pub use query::{
     Unscope,
 };
 pub use query::{Composed, Writes};
-pub use types::{Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid, Value};
+pub use types::{CompositeKey, Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid, Value};
 pub use upsert::{excluded, Bulk, Single, Upsert, UpsertOn};
 pub use write::callbacks::Chain;
 pub use write::dirty::{AttributeChange, ColumnRef, Saved};
@@ -103,7 +103,7 @@ pub mod prelude {
     pub use crate::load::Nested;
     pub use crate::model::{Callbacks, Draft, Op};
     pub use crate::query::{Page, Query, Writes};
-    pub use crate::types::{Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid};
+    pub use crate::types::{CompositeKey, Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid};
     pub use crate::write::callbacks::Chain;
     pub use crate::write::Dependent;
     pub use crate::{alias, db_enum, model, sti_enum};
@@ -161,7 +161,7 @@ pub mod __private {
     pub use crate::scope::{End, ScopeKey, Within, H, Q0, Q1, Q2, Q3};
     pub use crate::types::Timestamp;
     pub use crate::types::{
-        decode_nullable, decode_required, named_nullable, named_required, Bind, DbEnum,
+        CompositeKey, decode_nullable, decode_required, named_nullable, named_required, Bind, DbEnum,
         LogicalType, NotNull, Nullability, Nullable, SqlType,
     };
     pub use crate::upsert::{Bulk, Single, Upsert};

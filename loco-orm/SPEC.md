@@ -130,7 +130,7 @@ reports drift instead.
 | `#[model]` | generate everything in §2.5 | |
 | `#[model(table = "CUSTMAST")]` | exact table name, always quoted | snake_case plural |
 | `#[model(schema = "audit")]` | schema-qualified table (PostgreSQL schema); SQLite: `Unsupported` | none |
-| `#[model(key = (resource_id, slot_start))]` | composite primary key, 2–4 fields | the field named `id`, or the `#[key]` field |
+| `#[model(key = (resource_id, slot_start))]` | composite primary key, 2–4 plain NOT NULL fields named in struct order. `Keyed::Key` is `CompositeKey<(A, B)>` (a tuple newtype; every key-taking method also takes the plain tuple: `Slot::find((resource, start), &db)`); `a = ? AND b = ?` (Rails' text) for one key, `(a = ? AND b = ?) OR (..)` for a list (`filter_keys`, `find_many`; a row-value `IN` is `(A::a, A::b).in_list([..])`); `first`/`last` and batches order by every key column. `has_many`/`has_one`/`belongs_to` over such a model, `reset_pk_sequence` and `query_constraints` as a separate declaration are not built (D187; a compile error, never a wrong answer) | the field named `id`, or the `#[key]` field |
 | `#[model(key = none)]` | table without a primary key: implements `Model` and `Writable`, not `Keyed`; a field named `id` is a plain column; `has_many` / `has_one` are refused | |
 | `#[model(view)]` | read-only view: implements `Model`, and `Keyed` only when a field is marked `#[key]` (a view never assumes `id`, as Rails' views); never `Writable`, so `new`, `insert_many`, setters, `change`, `update_all`, `delete_all` and `delete` do not compile | |
 | `#[model(callbacks)]` | the application provides `impl Callbacks for M` (§6.9); the old spelling `hooks` is a compile error naming `callbacks` (D158) | generated empty impl |
@@ -2844,6 +2844,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 |---|---|---|---|
 | `find(id)` / `find`, `findOrFail` | `Post::find(id, &db)` | shipped | `Err(NotFound)` |
 | `find([ids])` / `findMany` | `Post::find_many(ids, &db)` | shipped | input order; any missing ⇒ `NotFound` |
+| `find([a, b])` on a composite primary key | `Slot::find((a, b), &db)`, `find_many`, `Query::contains`, `ids` | shipped (D187) | `#[model(key = (a, b))]`; key type `CompositeKey<(A, B)>` |
 | `find_by(..)` / `firstWhere` | `Post::find_by(cond, &db)` | shipped | `Option` |
 | `find_by!` / `firstOrFail` | `Post::find_by(cond, &db).await.required()` — `.required()` works on any `Result<Option<_>>` and is the one bang spelling (D69.7) | shipped | `Error::NotFound` names the model |
 | `find_by_title` (dynamic) | not provided | not provided — dynamic finders are strings in disguise | |

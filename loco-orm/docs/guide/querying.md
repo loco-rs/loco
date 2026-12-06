@@ -3705,3 +3705,32 @@ Graph::create(Chef::new()).belongs_to_morph(Chef::employable, DrinkDesigner::new
 
 `tests/i3_features.rs` runs this page on SQLite and Postgres (`guide_88`, `record_timestamps`,
 `greatest_and_least`, `graph_parents`).
+
+## 89. Composite primary keys (CK, D187)
+
+A table keyed by two to four columns (`PRIMARY KEY (author_id, id)`) is a model that names them in
+the struct's field order. The key of such a model is the tuple of its field types, and every
+method that takes a key takes the plain tuple:
+
+```rust,ignore
+#[model(table = "books", key = (author_id, id))]
+pub struct Book {
+    pub author_id: i64,
+    pub id: i64,
+    pub title: String,
+}
+
+let book = Book::new().author_id(1).id(2).title("Beta").create(db).await?; // components are required columns
+let found = Book::find((1, 2), db).await?;                     // WHERE author_id = 1 AND id = 2
+let some = Book::find_many([(1, 2), (2, 1)], db).await?;       // WHERE (author_id = 1 AND id = 2) OR (author_id = 2 AND id = 1)
+let has = Book::query().contains((1, 2), db).await?;           // Rails `include?` / `member?`
+let keys = Book::query().ids(db).await?;                       // Vec<CompositeKey<(i64, i64)>>
+let renamed = found.change().title("Beta 2").update(db).await?; // WHERE author_id = 1 AND id = 2
+renamed.reload(db).await?;
+renamed.delete(db).await?;
+```
+
+`first`, `last` and `find_each` order by every key column. A relation over a composite key
+(`has_many`, `has_one`, `belongs_to`), `reset_pk_sequence` and Rails' `query_constraints`
+declaration are not built: they are compile errors, not silent single-column queries.
+`tests/d187_features.rs` runs this page on SQLite and Postgres (`guide_composite_keys`).

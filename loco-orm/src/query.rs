@@ -677,11 +677,11 @@ impl<M: Model, S, L> Query<M, S, L> {
         let rows = db.__fetch(statement).await?;
         let mut parents: Vec<M> = Vec::new();
         let mut groups: Vec<Vec<usize>> = Vec::new();
-        let mut keys: Vec<(&'static str, crate::types::Bind)> = Vec::new();
+        let mut keys: Vec<crate::types::Bind> = Vec::new();
         let mut slots: Vec<usize> = Vec::new();
         for (index, row) in rows.iter().enumerate() {
             let parent = M::__found(row, 0)?;
-            let slot = match parent.__key_bind() {
+            let slot = match parent.__key_bind().map(|(_, bind)| bind) {
                 Some(key) => match keys.iter().position(|k| *k == key) {
                     Some(at) => slots[at],
                     None => {
@@ -1029,15 +1029,16 @@ impl<M: Keyed, S, L> Query<M, S, L> {
             let mut ast = base.clone();
             if let Some(last) = &after {
                 ast.and_filter(
-                    Node::column(M::TABLE, M::KEY_COLUMN)
-                        .binary(BinOp::Gt, Node::Bind(last.to_bind())),
+                    crate::model::key_node::<M>().binary(BinOp::Gt, Node::Bind(last.to_bind())),
                 );
             }
-            ast.order.push(OrderAst {
-                expr: Node::column(M::TABLE, M::KEY_COLUMN),
-                desc: false,
-                nulls: None,
-            });
+            for column in crate::model::key_select_columns::<M>() {
+                ast.order.push(OrderAst {
+                    expr: column,
+                    desc: false,
+                    nulls: None,
+                });
+            }
             ast.limit = Some(take);
             let rows = fetch_models::<M, E>(ast, db).await?;
             let Some(last) = rows.last() else { break };
@@ -1076,6 +1077,19 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         })
         .await?;
         Ok(n)
+    }
+
+    /// Only the rows with one of these keys (Rails `where(primary_key => ids)`, and so
+    /// `Model.delete(ids)`): `key IN (..)`, or `(a = ? AND b = ?) OR (..)` for a composite key.
+    /// No keys match no row.
+    #[must_use]
+    pub fn filter_keys<K: Into<M::Key>>(mut self, keys: impl IntoIterator<Item = K>) -> Self {
+        let keys: Vec<M::Key> = keys.into_iter().map(Into::into).collect();
+        if keys.is_empty() {
+            return self.none();
+        }
+        self.ast.and_filter(crate::model::keys_filter::<M>(&keys));
+        self
     }
 
     /// The matching row with this key, or `Error::NotFound`.
@@ -1118,11 +1132,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
             return Ok(Vec::new());
         }
         let not_found = || Error::NotFound { model: M::NAME };
-        let in_list = |keys: &[M::Key]| Node::In {
-            expr: Box::new(Node::column(M::TABLE, M::KEY_COLUMN)),
-            list: keys.iter().map(|k| Node::Bind(k.to_bind())).collect(),
-            negated: false,
-        };
+        let in_list = |keys: &[M::Key]| crate::model::keys_filter::<M>(keys);
         if self.ast.order.is_empty() {
             let (offset, limit) = (self.ast.offset.take(), self.ast.limit.take());
             let skip = usize::try_from(offset.unwrap_or(0)).unwrap_or(usize::MAX);
@@ -1194,7 +1204,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         // The join repeats each parent: a key is listed once, at its first row, so an order on
         // a joined column still holds (a `DISTINCT` key list cannot order by one on Postgres).
         let dedupe = self.loads.eager_many();
-        ast.columns = vec![Node::column(M::TABLE, M::KEY_COLUMN)];
+        ast.columns = crate::model::key_select_columns::<M>();
         let statement = crate::render::select(&ast, db.dialect())?;
         let rows = db.__fetch(statement).await?;
         let mut out = Vec::with_capacity(rows.len());
@@ -1206,11 +1216,10 @@ impl<M: Keyed, S, L> Query<M, S, L> {
                     }
                 }
                 Ok(None) => {
-                    return Err(
-                        Error::decode(0, "NULL primary key").in_column(M::NAME, M::KEY_COLUMN)
-                    );
+                    return Err(Error::decode(0, "NULL primary key")
+                        .in_column(M::NAME, M::KEY_COLUMNS[0]));
                 }
-                Err(e) => return Err(e.in_column(M::NAME, M::KEY_COLUMN)),
+                Err(e) => return Err(e.in_column(M::NAME, M::KEY_COLUMNS[0])),
             }
         }
         Ok(out)
