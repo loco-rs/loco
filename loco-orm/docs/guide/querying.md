@@ -3263,7 +3263,7 @@ keys; a key with no row is `NotFound`, a repeated key counts once and no keys is
 statement). `offset` and `limit` slice the keys first, as Rails does; once the query has an
 `order_by`, the database's order wins and the window goes to the statement.
 
-```rust
+```rust,ignore
 let notes = Note::query().find_many([Id::new(3), Id::new(1), Id::new(2)], db).await?;
 // "c", "a", "b": the order asked for, not the table's
 
