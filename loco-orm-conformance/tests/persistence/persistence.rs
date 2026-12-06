@@ -1021,6 +1021,7 @@ async fn persistence__test_destroy_with_single_composite_primary_key() {
     })
     .await;
     let (book, destroyed, difference) = done.unwrap();
+    check("L408/0:assert_equal", &destroyed);
     assert_eq!(destroyed, book);
     check("L408", &difference);
     check_sql("L408", &sql);
@@ -1048,6 +1049,7 @@ async fn persistence__test_destroy_with_multiple_composite_primary_keys() {
     let (mut expected, mut destroyed, difference) = done.unwrap();
     expected.sort_by_key(CpkBook::key);
     destroyed.sort_by_key(CpkBook::key);
+    check("L420/0:assert_equal", &destroyed);
     assert_eq!(destroyed, expected);
     check("L420", &difference);
     check_sql("L420", &sql);
@@ -1067,7 +1069,7 @@ async fn persistence__test_delete_with_single_composite_primary_key() {
     })
     .await;
     let (deleted, difference) = done.unwrap();
-    assert_eq!(deleted, 1);
+    check("L442/0:assert_equal", &deleted);
     check("L442", &difference);
     check_sql("L442", &sql);
 }
@@ -1090,7 +1092,7 @@ async fn persistence__test_delete_with_multiple_composite_primary_keys() {
     })
     .await;
     let (deleted, difference) = done.unwrap();
-    assert_eq!(deleted, 2);
+    check("L453/0:assert_equal", &deleted);
     check("L453", &difference);
     check_sql("L453", &sql);
 }
