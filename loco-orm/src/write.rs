@@ -1180,6 +1180,14 @@ impl<M: Model, T> Changes<M, T> {
         self
     }
 
+    /// Set the column to a bound value (`set_some`): the PATCH setter's single write
+    /// path. A later call for the same column replaces the earlier one.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn __set_bind<C: Column<Model = M>>(self, bind: crate::types::Bind) -> Self {
+        self.set(C::NAME, Node::Bind(bind))
+    }
+
     /// Set a NOT NULL column of this model to a value or an expression that cannot
     /// be NULL and reads no other table.
     #[doc(hidden)]
