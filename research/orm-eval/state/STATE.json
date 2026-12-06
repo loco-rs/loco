@@ -2,7 +2,7 @@
  "phase": "2",
  "wave": null,
  "cycle": 0,
- "step": "13:02 R2/Q4/E3 merged; SW7, Q5, R3 running; then verify 38 + status page; S8 after SW7",
+ "step": "13:45 base fixed (detached-HEAD incident); SW7, Q5, R3 relaunched from ac85a4b9",
  "units": {
   "J1": {
    "where": "local worktree",
@@ -295,17 +295,17 @@
    "status": "merged"
   },
   "SW7": {
-   "session": "session_01GMTETgVmHdhib4g533WE6s",
+   "session": "session_01GMTEThAfMmfVuRvZy2fs8c",
    "branch": "claude/orm-unit-sw7",
    "status": "running"
   },
   "Q5": {
-   "session": "session_01GMTEThhBABzUurpV1DPprk",
+   "session": "session_01GMTEThiJPERyQh3bHWSmuC",
    "branch": "claude/orm-unit-q5",
    "status": "running"
   },
   "R3": {
-   "session": "session_01GMTETffoFuc2TNmvg1dun9",
+   "session": "session_01GMTETjfqrFbJuVV45ftEtC",
    "branch": "claude/orm-unit-r3",
    "status": "running"
   }
