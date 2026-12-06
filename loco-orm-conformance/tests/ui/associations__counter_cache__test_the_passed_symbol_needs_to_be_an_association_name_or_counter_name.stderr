@@ -1,8 +1,0 @@
-error[E0599]: no associated function or constant named `undefined_count` found for struct `Topic` in the current scope
-  --> tests/ui/associations__counter_cache__test_the_passed_symbol_needs_to_be_an_association_name_or_counter_name.rs:14:57
-   |
- 8 | pub struct Topic {
-   | ---------------- associated function or constant `undefined_count` not found for this struct
-...
-14 |     Topic::counters([Id::<Topic>::new(1)]).reset(Topic::undefined_count).update(db).await
-   |                                                         ^^^^^^^^^^^^^^^ associated function or constant not found in `Topic`

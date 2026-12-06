@@ -1,8 +1,0 @@
-error[E0599]: no variant, associated function, or constant named `Account` found for enum `WhichCompany` in the current scope
-  --> tests/ui/associations__inheritance__test_new_with_unrelated_type.rs:22:40
-   |
- 8 | pub enum WhichCompany {
-   | --------------------- variant, associated function, or constant `Account` not found for this enum
-...
-22 |     Company::new().type_(WhichCompany::Account).create(db).await
-   |                                        ^^^^^^^ variant, associated function, or constant not found in `WhichCompany`

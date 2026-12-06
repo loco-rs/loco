@@ -279,3 +279,21 @@ pub struct SpecialSubscriber {
     pub books_count: i32,
 }
 crate::ser_model!(SpecialSubscriber);
+
+/// `Shop::Product::Type` (`product_types`): `has_many :products`.
+#[model(table = "product_types")]
+pub struct ProductType {
+    pub id: Id<ProductType>,
+    pub name: Option<String>,
+}
+crate::ser_model!(ProductType);
+
+/// `Shop::Product`: `belongs_to :type`; `type` is the association, not an STI column.
+#[model(table = "products")]
+#[belongs_to(type_: ProductType, foreign_key = type_id)]
+pub struct ShopProduct {
+    pub id: Id<ShopProduct>,
+    pub type_id: Option<Id<ProductType>>,
+    pub name: Option<String>,
+}
+crate::ser_model!(ShopProduct);

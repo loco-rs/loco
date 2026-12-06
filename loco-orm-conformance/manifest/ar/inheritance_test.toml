@@ -111,7 +111,7 @@ area = "persistence"
 ruby = "test_different_namespace_subclass_should_load_correctly_with_store_full_sti_class_option"
 class = "InheritanceTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D165"
 
 [[test]]
@@ -291,7 +291,7 @@ area = "persistence"
 ruby = "test_inheritance_new_with_default_class"
 class = "InheritanceTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D165"
 
 [[test]]
@@ -301,7 +301,7 @@ area = "persistence"
 ruby = "test_inheritance_new_with_base_class"
 class = "InheritanceTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D165"
 
 [[test]]
@@ -311,7 +311,7 @@ area = "persistence"
 ruby = "test_inheritance_new_with_subclass"
 class = "InheritanceTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D165"
 
 [[test]]
@@ -321,7 +321,7 @@ area = "persistence"
 ruby = "test_where_new_with_subclass"
 class = "InheritanceTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D165"
 
 [[test]]
@@ -331,7 +331,7 @@ area = "persistence"
 ruby = "test_where_create_with_subclass"
 class = "InheritanceTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D165"
 
 [[test]]
@@ -341,7 +341,7 @@ area = "persistence"
 ruby = "test_where_create_bang_with_subclass"
 class = "InheritanceTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D165"
 
 [[test]]
@@ -691,7 +691,7 @@ area = "persistence"
 ruby = "test_sti_type_from_attributes_disabled_in_non_sti_class"
 class = "InheritanceComputeTypeTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D165"
 
 [[test]]
@@ -701,7 +701,7 @@ area = "persistence"
 ruby = "test_inheritance_new_with_subclass_as_default"
 class = "InheritanceComputeTypeTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D165"
 
 [[test]]
@@ -721,7 +721,7 @@ area = "persistence"
 ruby = "test_inheritance_new_with_subclass_as_default"
 class = "InheritanceAttributeTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D165"
 
 [[test]]

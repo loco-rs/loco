@@ -1,6 +1,6 @@
-// inheritance_test.rb:324 `test_new_with_invalid_type`: Rails raises `SubclassNotFound` for `Company.new(type: "InvalidType")`. The
-// discriminator is a `#[db_enum]` of the hierarchy's class names, so a kind that is not a variant
-// is an unresolved item and a runtime string never reaches the column.
+// inheritance_test.rb:340 `Company.where(type: "InvalidType").create`: Rails raises `SubclassNotFound`.
+// Here a kind that is not a variant of the hierarchy's `#[db_enum]` is an unresolved item (E0599),
+// and a runtime string never reaches the column.
 
 use loco_orm::prelude::*;
 
@@ -8,6 +8,12 @@ use loco_orm::prelude::*;
 pub enum WhichCompany {
     #[stored("Firm")]
     Firm,
+}
+
+#[db_enum]
+pub enum WhichAccount {
+    #[stored("Account")]
+    Account,
 }
 
 #[model(table = "companies", sti(column = type_))]

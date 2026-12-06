@@ -1710,7 +1710,7 @@ version. The field has no changeset setter (the database moves it); the create s
 may set it, as Rails allows. `touch` and `touch_columns` check and bump the version
 as `update` does. `update_all` ignores the lock column (Rails' `update_all` and
 counters do too) unless `.bump_lock_version()` is called on the changeset, which adds
-`lock_version = lock_version + 1` (Rails `update_counters`, `increment_counter`).
+`lock_version = lock_version + 1`. Counter updates (Rails `update_counters`, `increment_counter`) are `Model::counters(keys)` (§5.2, D165), which bumps the lock itself.
 Upserts do not check or bump the lock.
 
 The lock field may be an `Option<i32>`/`Option<i64>` for a column without a default
@@ -2902,7 +2902,8 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `save`, `update(attrs)` / `update`, `save` | `post.change()….update(&db)` | changed columns only |
 | `update_column(s)` | `.change()….no_touch().skip_validation().update` | no hooks, as Rails (D68.7) |
 | `update_all` / query `update` | `.change()….update_all(&db)` | |
-| `increment!`, `decrement!`, `update_counters` / `increment` | `.change().col(Col + n)` | atomic in SQL |
+| `increment!`, `decrement!` / `increment` | `.change().col(Col + n)` | atomic in SQL |
+| `update_counters`, `increment_counter`, `decrement_counter`, `reset_counters` | `Model::counters(keys).add(col, n)` / `.reset(relation)` | one `COALESCE(col, 0) + n` update, no `updated_at` unless `touch` |
 | `touch` / `touch` | `post.touch(&db)` | |
 | `destroy`, `delete` / `delete` | `post.delete(&db)` | hooks and dependents run; one verb |
 | `delete_all`, `destroy_all`, `delete_by` / query `delete` | `.delete_all(&db)` | no hooks |

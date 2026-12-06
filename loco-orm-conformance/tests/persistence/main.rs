@@ -19,12 +19,6 @@ mod dirty;
 mod dup {}
 /// `inheritance_test.rb`: 74 manifest rows (D116).
 mod inheritance;
-mod common_i2 {
-    use loco_orm_conformance::oracle::{known_gap, Dialect};
-    pub fn gap(slug: &str) -> bool {
-        known_gap(Dialect::Sqlite, slug) || known_gap(Dialect::Postgres, slug)
-    }
-}
 /// `inheritance_test.rb`, the rows D116 deferred (D165).
 mod inheritance_i2;
 /// `insert_all_test.rb`: 93 manifest rows, 38 `port`.

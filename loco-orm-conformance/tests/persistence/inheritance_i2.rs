@@ -3,10 +3,20 @@
 //! row (an unknown kind is not a variant); the rest are here.
 #![allow(non_snake_case)]
 
-use crate::common_i2::gap;
-use loco_orm_conformance::ar::assoc::i2::{Account, RedCabbage, SpecialSubscriber};
-use loco_orm_conformance::ar::assoc::t2::Company;
+use loco_orm_conformance::oracle::{known_gap, Dialect};
+use serde_json::{json, Value};
+use loco_orm_conformance::ar::assoc::i2::{Account, ProductType, RedCabbage, ShopProduct, SpecialSubscriber};
+use loco_orm_conformance::ar::assoc::t2::{Company, Firm, WhichCompany};
 use loco_orm_conformance::prelude::*;
+
+fn gap(slug: &str) -> bool {
+    known_gap(Dialect::Sqlite, slug) || known_gap(Dialect::Postgres, slug)
+}
+
+/// `assert_equal Firm, firm.class`: the class of the row the model read or wrote.
+fn class<M: Model>(_row: &M) -> Value {
+    json!({ "__class": M::NAME })
+}
 
 /// `fixtures :companies, :projects, :subscribers, :accounts, :vegetables, :memberships`
 /// (`inheritance_test.rb:38`).
@@ -143,6 +153,89 @@ async fn inheritance__test_sti_with_custom_type() {
 #[tokio::test]
 async fn inheritance__test_polymorphic_associations_custom_type() {
     if gap("sti-custom-attribute-type") {
+        return;
+    }
+    let cx = Cx::new(FIXTURES).await;
+    let _tx = cx.tx().await;
+}
+
+// `Company.new(type: "Firm")` is `Firm::new()`: the kind is the model, and the class of a draft is
+// the model that wrote it, so each row creates the record and reads its class.
+
+#[tokio::test]
+async fn inheritance__test_inheritance_new_with_default_class() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    check("L282", &class(&Company::new().create(&tx).await.unwrap()));
+}
+
+#[tokio::test]
+async fn inheritance__test_inheritance_new_with_base_class() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `type: "Company"` is the base's own kind: no discriminator.
+    check("L287", &class(&Company::new().create(&tx).await.unwrap()));
+}
+
+#[tokio::test]
+async fn inheritance__test_inheritance_new_with_subclass() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    check("L292", &class(&Firm::new().type_(WhichCompany::Firm).create(&tx).await.unwrap()));
+}
+
+#[tokio::test]
+async fn inheritance__test_where_new_with_subclass() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `where(type: "Firm").new` is the subtype's own create: it writes its kind.
+    check("L297", &class(&Firm::new().create(&tx).await.unwrap()));
+}
+
+#[tokio::test]
+async fn inheritance__test_where_create_with_subclass() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    check("L302", &class(&Firm::new().name("Basecamp").create(&tx).await.unwrap()));
+}
+
+#[tokio::test]
+async fn inheritance__test_where_create_bang_with_subclass() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    check("L307", &class(&Firm::new().name("Basecamp").create(&tx).await.unwrap()));
+}
+
+#[tokio::test]
+async fn inheritance__test_sti_type_from_attributes_disabled_in_non_sti_class() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let phone = ProductType::new().name("Phone").create(&tx).await.unwrap();
+    let saved = ShopProduct::new().type_id(phone.id).create(&tx).await;
+    check("L541", &saved.is_ok());
+}
+
+#[tokio::test]
+async fn inheritance__test_different_namespace_subclass_should_load_correctly_with_store_full_sti_class_option() {
+    if gap("sti-namespaced-record") {
+        return;
+    }
+    let cx = Cx::new(FIXTURES).await;
+    let _tx = cx.tx().await;
+}
+
+#[tokio::test]
+async fn inheritance__test_inheritance_new_with_subclass_as_default() {
+    if gap("sti-default-kind") {
+        return;
+    }
+    let cx = Cx::new(FIXTURES).await;
+    let _tx = cx.tx().await;
+}
+
+#[tokio::test]
+async fn inheritance__test_inheritance_new_with_subclass_as_default_2() {
+    if gap("sti-default-kind") {
         return;
     }
     let cx = Cx::new(FIXTURES).await;

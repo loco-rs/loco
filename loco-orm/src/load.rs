@@ -461,11 +461,6 @@ pub trait Relation: Copy + Send + Sync + 'static {
     /// `validate` / `validate = false` on the declaration (D114); `None` when not written.
     #[doc(hidden)]
     const VALIDATE: Option<bool> = None;
-    /// A `has_many`'s `counter_cache = col`: the owner's count column (D165).
-    #[doc(hidden)]
-    fn counter() -> Option<&'static str> {
-        None
-    }
     /// What `inverse_of = ..` declared: [`NoInverse`] or [`InverseOf`] (D110).
     #[doc(hidden)]
     type Inv: Inverse<Self>;
@@ -1037,6 +1032,14 @@ pub fn check_single<A: Relation>(_relation: A)
 where
     A::Card: SingleCard,
 {
+}
+
+/// A `has_many` declared with `counter_cache = col`: the owner's count column (D165). Only
+/// such a relation can be `reset` by `Model::counters`, so a missing option is a compile error.
+pub trait Counted: Relation {
+    /// The count column on the owner.
+    #[doc(hidden)]
+    fn counter() -> &'static str;
 }
 
 /// The column a `counter_cache` names, checked to be a column of `T`.

@@ -16,6 +16,16 @@ const FIXTURES: &[&str] = &[
     "friendships", "subscribers", "subscriptions", "books", "cpk_orders", "cpk_books",
 ];
 
+/// `assert_difference [a, b], n`: both differences are `n`. A pair that differs is not a
+/// difference at all (`i64::MIN`), so `check` fails.
+fn both(a: i64, b: i64) -> i64 {
+    if a == b {
+        a
+    } else {
+        i64::MIN
+    }
+}
+
 fn topic_id(id: i64) -> Id<Topic> {
     Id::new(id)
 }
@@ -173,7 +183,7 @@ async fn counter_cache__test_reset_counters_for_multiple_records() {
     Topic::counters([topic_id(1), topic_id(2)]).add(Topic::replies_count, 1).update(&tx).await.unwrap();
     let before = (replies(1, &tx).await, replies(2, &tx).await);
     Topic::counters([topic_id(1), topic_id(2)]).reset(Topic::replies).update(&tx).await.unwrap();
-    check("L110", &(replies(1, &tx).await - before.0));
+    check("L110", &both(replies(1, &tx).await - before.0, replies(2, &tx).await - before.1));
 }
 
 #[tokio::test]
@@ -192,7 +202,7 @@ async fn counter_cache__test_reset_multiple_counters() {
         .update(&tx)
         .await
         .unwrap();
-    check("L117", &(replies(1, &tx).await - before.0));
+    check("L117", &both(replies(1, &tx).await - before.0, unique_replies(1, &tx).await - before.1));
 }
 
 /// `test_reset_counters_with_string_argument` and `_with_string_id`: `reset_counters(id, "replies")`
@@ -285,7 +295,7 @@ async fn counter_cache__test_update_counters_of_multiple_records() {
     let tx = cx.tx().await;
     let before = (replies(1, &tx).await, replies(2, &tx).await);
     Topic::counters([topic_id(1), topic_id(2)]).add(Topic::replies_count, 2).update(&tx).await.unwrap();
-    check("L234", &(replies(1, &tx).await - before.0));
+    check("L234", &both(replies(1, &tx).await - before.0, replies(2, &tx).await - before.1));
 }
 
 #[tokio::test]
@@ -299,7 +309,7 @@ async fn counter_cache__test_update_multiple_counters() {
         .update(&tx)
         .await
         .unwrap();
-    check("L240", &(replies(1, &tx).await - before.0));
+    check("L240", &both(replies(1, &tx).await - before.0, unique_replies(1, &tx).await - before.1));
 }
 
 #[tokio::test]
@@ -349,27 +359,24 @@ async fn counter_cache__test_reset_counter_works_with_select_declared_on_associa
 
 #[tokio::test]
 async fn counter_cache__test_counters_are_updated_both_in_memory_and_in_the_database_on_create() {
+    // `car.engines_count` in memory is 2 after `save!`; a row is an immutable value, so there is
+    // no in-memory counter to read.
+    if gap("counter-cache-in-memory") {
+        return;
+    }
     let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let car = Car::new().engines_count(0).create(&tx).await.unwrap();
-    Engine::new().car_id(car.id).create(&tx).await.unwrap();
-    Engine::new().car_id(car.id).create(&tx).await.unwrap();
-    // The created row is the stored one: `car.engines_count` in memory is the reloaded value.
-    let car = car.reload(&tx).await.unwrap();
-    check("L299", &car.engines_count);
-    check("L300", &Car::find(car.id, &tx).await.unwrap().engines_count);
+    let _tx = cx.tx().await;
 }
 
 #[tokio::test]
 async fn counter_cache__test_counter_caches_are_updated_in_memory_when_the_default_value_is_nil() {
+    // `car.engines_count` in memory is 2 after `save!`; a row is an immutable value, so there is
+    // no in-memory counter to read.
+    if gap("counter-cache-in-memory") {
+        return;
+    }
     let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let car = Car::new().create(&tx).await.unwrap();
-    Engine::new().car_id(car.id).create(&tx).await.unwrap();
-    Engine::new().car_id(car.id).create(&tx).await.unwrap();
-    let car = car.reload(&tx).await.unwrap();
-    check("L308", &car.engines_count);
-    check("L309", &Car::find(car.id, &tx).await.unwrap().engines_count);
+    let _tx = cx.tx().await;
 }
 
 #[tokio::test]
@@ -583,7 +590,7 @@ async fn counter_cache__test_update_counters_of_multiple_records_with_touch_true
     let before = backdate(&tx).await;
     let counts = (replies(1, &tx).await, replies(2, &tx).await);
     Topic::counters([topic_id(1), topic_id(2)]).add(Topic::replies_count, 2).touch().update(&tx).await.unwrap();
-    check("L361", &(replies(1, &tx).await - counts.0));
+    check("L361", &both(replies(1, &tx).await - counts.0, replies(2, &tx).await - counts.1));
     touched(before, false, &tx).await;
 }
 

@@ -10,7 +10,7 @@ use super::{bumped, stamp_bind, StampColumns, Writable};
 use crate::ast::{BinOp, Func, Node, UpdateAst};
 use crate::error::{Error, Result};
 use crate::exec::{Executor, Suits};
-use crate::load::Relation;
+use crate::load::{Counted, Relation};
 use crate::model::{key_filter, Column, Keyed, Model};
 use crate::types::{Bind, LogicalType, SqlType, Timestamp};
 
@@ -38,15 +38,11 @@ impl<M: Keyed> CounterReset<M> for () {
 
 impl<M: Keyed, R> CounterReset<M> for R
 where
-    R: Relation<Source = M, Key = M::Key>,
+    R: Counted + Relation<Source = M, Key = M::Key>,
 {
     const ACTIVE: bool = true;
     async fn counts<E: Executor>(&self, key: &M::Key, db: &E) -> Result<Vec<(&'static str, i64)>> {
-        let column = R::counter().ok_or_else(|| {
-            Error::Configuration(
-                "reset_counters needs a `has_many(.., counter_cache = column)` relation".into(),
-            )
-        })?;
+        let column = R::counter();
         let n = crate::query::related_query::<R>(key).count(db).await?;
         Ok(vec![(column, n)])
     }
@@ -54,7 +50,7 @@ where
 
 macro_rules! reset_tuple {
     ($($r:ident $i:tt),+) => {
-        impl<M: Keyed, $($r: Relation<Source = M, Key = M::Key>),+> CounterReset<M> for ($($r,)+) {
+        impl<M: Keyed, $($r: Counted + Relation<Source = M, Key = M::Key>),+> CounterReset<M> for ($($r,)+) {
             const ACTIVE: bool = true;
             async fn counts<E: Executor>(
                 &self,
@@ -197,11 +193,7 @@ where
     let mut sets: Vec<(&'static str, Node)> = Vec::new();
     for (column, by) in deltas {
         let wide = wide::<M>(column);
-        let amount = if wide {
-            Bind::I64(by.abs())
-        } else {
-            Bind::I32(i32::try_from(by.abs()).unwrap_or(i32::MAX))
-        };
+        let amount = fit(wide, by.checked_abs(), *by)?;
         let zero = if wide { Bind::I64(0) } else { Bind::I32(0) };
         let base = Node::Func(
             Func::Coalesce,
@@ -211,11 +203,7 @@ where
         sets.push((column, base.binary(op, Node::Bind(amount))));
     }
     for (column, count) in resets {
-        let bind = if wide::<M>(column) {
-            Bind::I64(*count)
-        } else {
-            Bind::I32(i32::try_from(*count).unwrap_or(i32::MAX))
-        };
+        let bind = fit(wide::<M>(column), Some(*count), *count)?;
         sets.push((column, Node::Bind(bind)));
     }
     if sets.is_empty() {
@@ -245,4 +233,16 @@ fn wide<M: Model>(column: &str) -> bool {
         .iter()
         .find(|c| c.name == column)
         .is_some_and(|c| c.logical == LogicalType::BigInt)
+}
+
+/// `n` as the bind of a counter column (`wide`: 64 bits, else 32), or an error: a delta that
+/// does not fit the column is never clamped.
+fn fit(wide: bool, n: Option<i64>, shown: i64) -> Result<Bind> {
+    let too_big = || Error::Configuration(format!("counter value {shown} does not fit the column"));
+    let n = n.ok_or_else(too_big)?;
+    if wide {
+        Ok(Bind::I64(n))
+    } else {
+        i32::try_from(n).map(Bind::I32).map_err(|_| too_big())
+    }
 }

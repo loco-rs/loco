@@ -3009,12 +3009,14 @@ impl<'a> Generator<'a> {
             let deprecated = relation.deprecated;
             let autosave_opt = opt(relation.autosave);
             let validate_opt = opt(relation.validate);
-            // D165: a `has_many`'s `counter_cache = col` names the owner's count column for
-            // `reset_counters`.
-            let counter_fn = match (&relation.counter_cache, relation.kind == RelationKind::HasMany) {
+            // D165: a `has_many`'s `counter_cache = col` names the owner's count column; only such
+            // a relation is `Counted`, so `reset(relation)` of any other is a compile error.
+            let counted = match (&relation.counter_cache, relation.kind == RelationKind::HasMany) {
                 (Some(column), true) => quote! {
-                    fn counter() -> ::core::option::Option<&'static str> {
-                        ::core::option::Option::Some(#p::counter_column::<#model, _>(<#model>::#column))
+                    impl #p::Counted for #name {
+                        fn counter() -> &'static str {
+                            #p::counter_column::<#model, _>(<#model>::#column)
+                        }
                     }
                 },
                 _ => quote! {},
@@ -3033,7 +3035,6 @@ impl<'a> Generator<'a> {
                     const DEPRECATED: bool = #deprecated;
                     const AUTOSAVE: ::core::option::Option<bool> = #autosave_opt;
                     const VALIDATE: ::core::option::Option<bool> = #validate_opt;
-                    #counter_fn
                     fn hops() -> ::std::vec::Vec<#p::Hop> {
                         #hops
                     }
@@ -3043,6 +3044,7 @@ impl<'a> Generator<'a> {
                     #owner_scope
                     #nested
                 }
+                #counted
             });
             if let Some(nested) = &relation.nested {
                 let allow = nested.allow_destroy;
