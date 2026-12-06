@@ -125,9 +125,7 @@ fn plain(statements: Vec<String>) -> Vec<String> {
             }
             out.split(" RETURNING ").next().unwrap().to_owned()
         })
-        .filter(|s| {
-            !s.starts_with("BEGIN") && !s.starts_with("COMMIT") && !s.starts_with("ROLLBACK")
-        })
+        .filter(|s| !s.starts_with("BEGIN") && !s.starts_with("COMMIT") && !s.starts_with("ROLLBACK"))
         .collect()
 }
 
@@ -189,14 +187,10 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // replace and set_ids: exactly the given rows belong to the owner afterwards.
     let go = Book::new().title("Go").create(db).await?;
     let c = Book::new().title("C").create(db).await?;
-    ann.assoc(Author::books)
-        .replace(&[go.clone(), c.clone()], db)
-        .await?;
+    ann.assoc(Author::books).replace(&[go.clone(), c.clone()], db).await?;
     assert_eq!(titles(&ann, db).await?, ["Go", "C"]);
     assert_eq!(Book::find(rust.id, db).await?.author_id, None);
-    ann.assoc(Author::books)
-        .set_ids([rust.id, c.id], db)
-        .await?;
+    ann.assoc(Author::books).set_ids([rust.id, c.id], db).await?;
     assert_eq!(titles(&ann, db).await?, ["Rust", "C"]);
     // an unknown id is NotFound and changes nothing.
     let missing = ann
@@ -212,12 +206,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(Book::query().count(db).await?, 4);
 
     // dependent = delete: clear deletes.
-    ann.assoc(Author::notes)
-        .create(Note::new().body("n1"), db)
-        .await?;
-    ann.assoc(Author::notes)
-        .create(Note::new().body("n2"), db)
-        .await?;
+    ann.assoc(Author::notes).create(Note::new().body("n1"), db).await?;
+    ann.assoc(Author::notes).create(Note::new().body("n2"), db).await?;
     assert_eq!(ann.assoc(Author::notes).clear(db).await?, 2);
     assert_eq!(Note::query().count(db).await?, 0);
 
@@ -297,10 +287,7 @@ async fn guide_example(db: &Db) -> Result<()> {
         .assoc(Author::books)
         .create(Book::new().title("Typed"), db)
         .await?;
-    let tag = book
-        .assoc(Book::tags)
-        .create(Tag::new().name("new"), db)
-        .await?;
+    let tag = book.assoc(Book::tags).create(Tag::new().name("new"), db).await?;
     assert_eq!(tag.name, "new");
     author.assoc(Author::books).clear(db).await?;
     Ok(())
@@ -321,9 +308,7 @@ async fn postgres() -> Result<()> {
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
     for table in ["taggings", "tags", "profiles", "notes", "books", "authors"] {
-        raw::execute(&format!("DROP TABLE w1f_{table}"))
-            .run(&db)
-            .await?;
+        raw::execute(&format!("DROP TABLE w1f_{table}")).run(&db).await?;
     }
     Ok(())
 }

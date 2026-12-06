@@ -35,13 +35,7 @@ pub struct Note {
 impl Callbacks for Note {
     fn callbacks(chain: &mut Chain<Self>) {
         chain
-            .after_initialize(|row| {
-                log(if row.is_some() {
-                    "after_initialize(found)"
-                } else {
-                    "after_initialize(new)"
-                })
-            })
+            .after_initialize(|row| log(if row.is_some() { "after_initialize(found)" } else { "after_initialize(new)" }))
             .after_find(|_| log("after_find"))
             .before_validation(|_| {
                 log("before_validation");
@@ -141,8 +135,7 @@ impl Callbacks for Ordered {
     }
 }
 
-const SQLITE_DDL: [&str; 1] =
-    ["CREATE TABLE a3f_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT)"];
+const SQLITE_DDL: [&str; 1] = ["CREATE TABLE a3f_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT)"];
 const POSTGRES_DDL: [&str; 2] = [
     "DROP TABLE IF EXISTS a3f_notes",
     "CREATE TABLE a3f_notes (id bigserial PRIMARY KEY, title text)",
@@ -162,9 +155,7 @@ impl Seen {
     fn take(&self) -> Vec<String> {
         std::mem::take(&mut *self.0.lock().unwrap())
             .into_iter()
-            .filter(|s| {
-                !s.starts_with("BEGIN") && !s.starts_with("COMMIT") && !s.starts_with("ROLLBACK")
-            })
+            .filter(|s| !s.starts_with("BEGIN") && !s.starts_with("COMMIT") && !s.starts_with("ROLLBACK"))
             .map(|s| s.split(" RETURNING ").next().unwrap().to_owned())
             .collect()
     }
@@ -260,9 +251,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let halted = Note::new().title("halt").create(db).await;
     assert!(matches!(halted, Err(Error::Aborted { .. })));
     assert!(seen.take().is_empty());
-    assert!(!history()
-        .iter()
-        .any(|e| e.starts_with("after_c") || e.starts_with("after_s")));
+    assert!(!history().iter().any(|e| e.starts_with("after_c") || e.starts_with("after_s")));
     assert_eq!(Note::query().count(db).await?, 0);
 
     // `valid?` is one thing: the sync check runs the validation callbacks too.
@@ -309,9 +298,6 @@ async fn sql_snapshot() -> Result<()> {
     }
     let seen = Seen::on(&db);
     guide_example(&db).await?;
-    assert_eq!(
-        seen.take(),
-        [r#"INSERT INTO "a3f_notes" ("title") VALUES (?)"#]
-    );
+    assert_eq!(seen.take(), [r#"INSERT INTO "a3f_notes" ("title") VALUES (?)"#]);
     Ok(())
 }

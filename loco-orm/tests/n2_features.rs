@@ -97,9 +97,7 @@ fn plain(statements: Vec<String>) -> Vec<String> {
             }
             out.split(" RETURNING ").next().unwrap().to_owned()
         })
-        .filter(|s| {
-            !s.starts_with("BEGIN") && !s.starts_with("COMMIT") && !s.starts_with("ROLLBACK")
-        })
+        .filter(|s| !s.starts_with("BEGIN") && !s.starts_with("COMMIT") && !s.starts_with("ROLLBACK"))
         .collect()
 }
 
@@ -143,16 +141,9 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             r#"INSERT INTO "n2f_birds" ("name", "color", "captain_id") VALUES (?, ?, ?)"#,
         ]
     );
-    let birds = hook
-        .related(Captain::birds)
-        .order_by(Bird::id)
-        .all(db)
-        .await?;
+    let birds = hook.related(Captain::birds).order_by(Bird::id).all(db).await?;
     assert_eq!(
-        birds
-            .iter()
-            .map(|b| b.name.as_deref().unwrap())
-            .collect::<Vec<_>>(),
+        birds.iter().map(|b| b.name.as_deref().unwrap()).collect::<Vec<_>>(),
         ["Kiwi", "Polly"]
     );
 
@@ -168,14 +159,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     guide_example(db, &hook, &body).await?;
     let statements = plain(seen.take());
     assert_eq!(statements.len(), 3, "{statements:?}");
-    assert!(
-        statements[0].starts_with(r#"SELECT"#)
-            && statements[0].contains(r#""n2f_birds"."id" IN (?, ?)"#)
-    );
-    assert_eq!(
-        statements[1],
-        r#"DELETE FROM "n2f_birds" WHERE "n2f_birds"."id" = ?"#
-    );
+    assert!(statements[0].starts_with(r#"SELECT"#) && statements[0].contains(r#""n2f_birds"."id" IN (?, ?)"#));
+    assert_eq!(statements[1], r#"DELETE FROM "n2f_birds" WHERE "n2f_birds"."id" = ?"#);
     assert_eq!(
         statements[2],
         r#"UPDATE "n2f_birds" SET "color" = ? WHERE "n2f_birds"."id" = ?"#
@@ -185,36 +170,19 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // An id this owner does not have: a typed error naming it, nothing written.
     let other = Captain::new().name("Smee").create(db).await?;
-    let stranger = Bird::new()
-        .name("Tweety")
-        .color("y")
-        .captain_id(other.id)
-        .create(db)
-        .await?;
+    let stranger = Bird::new().name("Tweety").color("y").captain_id(other.id).create(db).await?;
     let missing = Graph::of(&hook)
-        .nested(
-            Captain::birds,
-            BirdParams::new().id(stranger.id).name("Stolen"),
-        )
+        .nested(Captain::birds, BirdParams::new().id(stranger.id).name("Stolen"))
         .save(db)
         .await;
     match missing {
-        Err(Error::NestedNotFound {
-            relation,
-            model,
-            id,
-            owner,
-            ..
-        }) => {
+        Err(Error::NestedNotFound { relation, model, id, owner, .. }) => {
             assert_eq!((relation, model, owner), ("birds", "Bird", "Captain"));
             assert_eq!(id, stranger.id.get().to_string());
         }
         other => panic!("expected NestedNotFound, got {other:?}"),
     }
-    assert_eq!(
-        Bird::find(stranger.id, db).await?.name.as_deref(),
-        Some("Tweety")
-    );
+    assert_eq!(Bird::find(stranger.id, db).await?.name.as_deref(), Some("Tweety"));
 
     // `limit = 2`: three records are refused before any statement.
     seen.take();
@@ -231,11 +199,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .await;
     assert!(matches!(
         too_many,
-        Err(Error::TooManyRecords {
-            relation: "birds",
-            limit: 2,
-            given: 3
-        })
+        Err(Error::TooManyRecords { relation: "birds", limit: 2, given: 3 })
     ));
     assert!(seen.take().is_empty());
 
@@ -276,13 +240,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .save(db)
         .await?;
     assert_eq!(
-        other
-            .related(Captain::ship)
-            .first(db)
-            .await?
-            .unwrap()
-            .name
-            .as_deref(),
+        other.related(Captain::ship).first(db).await?.unwrap().name.as_deref(),
         Some("Adventure")
     );
     assert_eq!(Ship::find(revenge.id, db).await?.captain_id, None);
@@ -304,13 +262,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .save(db)
         .await?;
     assert_eq!(
-        other
-            .related(Captain::ship)
-            .first(db)
-            .await?
-            .unwrap()
-            .name
-            .as_deref(),
+        other.related(Captain::ship).first(db).await?.unwrap().name.as_deref(),
         Some("Renamed")
     );
 
@@ -324,10 +276,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         )
         .save(db)
         .await?;
-    assert_eq!(
-        Captain::find(other.id, db).await?.name.as_deref(),
-        Some("Smee II")
-    );
+    assert_eq!(Captain::find(other.id, db).await?.name.as_deref(), Some("Smee II"));
     let ship = Ship::find(ship.id, db).await?;
     let freed = Graph::of(&ship)
         .nested(Ship::captain, CaptainParams::new().id(other.id).destroy())
@@ -359,10 +308,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         })
         .await?;
     assert_eq!(outcome.name.as_deref(), Some("Flint"));
-    assert_eq!(
-        Captain::find(captain.id, db).await?.name.as_deref(),
-        Some("Flint")
-    );
+    assert_eq!(Captain::find(captain.id, db).await?.name.as_deref(), Some("Flint"));
 
     // `validate()` reports the owner and the new nested records together; an update by id
     // is read at `save`.
@@ -393,11 +339,7 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
-    for statement in [
-        "DROP TABLE n2f_birds",
-        "DROP TABLE n2f_ships",
-        "DROP TABLE n2f_captains",
-    ] {
+    for statement in ["DROP TABLE n2f_birds", "DROP TABLE n2f_ships", "DROP TABLE n2f_captains"] {
         raw::execute(statement).run(&db).await?;
     }
     Ok(())

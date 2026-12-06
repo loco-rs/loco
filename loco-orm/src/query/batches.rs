@@ -524,21 +524,11 @@ where
 {
     let desc = order == BatchOrder::Desc;
     let within = |key: &M::Key| {
-        let (low, high) = if desc {
-            (finish, start)
-        } else {
-            (start, finish)
-        };
+        let (low, high) = if desc { (finish, start) } else { (start, finish) };
         low.is_none_or(|l| key >= l) && high.is_none_or(|h| key <= h)
     };
     rows.retain(|r| within(&r.key()));
-    rows.sort_by(|a, b| {
-        if desc {
-            b.key().cmp(&a.key())
-        } else {
-            a.key().cmp(&b.key())
-        }
-    });
+    rows.sort_by(|a, b| if desc { b.key().cmp(&a.key()) } else { a.key().cmp(&b.key()) });
     let of = usize::try_from(of.max(1)).unwrap_or(usize::MAX);
     let mut out = Vec::new();
     let mut it = rows.into_iter().peekable();

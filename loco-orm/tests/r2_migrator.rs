@@ -17,7 +17,7 @@ use std::sync::Arc;
 
 use common::{dbs, snapshot, UpDown, F};
 use loco_orm::migrate::prelude::*;
-use loco_orm::migrate::{MigrationState, Migrator};
+use loco_orm::migrate::{Migrator, MigrationState};
 use loco_orm::Error;
 
 /// Counts how often each of its methods is recorded.
@@ -221,28 +221,12 @@ async fn run_one_migration() {
         assert_eq!(m.run(1, Direction::Up).await.unwrap().unwrap().version, 1);
         assert!(m.run(1, Direction::Up).await.unwrap().is_none());
         assert_eq!(m.run(4, Direction::Up).await.unwrap().unwrap().version, 4);
-        let states: Vec<MigrationState> =
-            m.status().await.unwrap().iter().map(|s| s.state).collect();
-        assert_eq!(
-            states,
-            [
-                MigrationState::Applied,
-                MigrationState::Pending,
-                MigrationState::Applied
-            ]
-        );
+        let states: Vec<MigrationState> = m.status().await.unwrap().iter().map(|s| s.state).collect();
+        assert_eq!(states, [MigrationState::Applied, MigrationState::Pending, MigrationState::Applied]);
         assert!(m.run(2, Direction::Down).await.unwrap().is_none());
         assert_eq!(m.run(4, Direction::Down).await.unwrap().unwrap().version, 4);
-        let states: Vec<MigrationState> =
-            m.status().await.unwrap().iter().map(|s| s.state).collect();
-        assert_eq!(
-            states,
-            [
-                MigrationState::Applied,
-                MigrationState::Pending,
-                MigrationState::Pending
-            ]
-        );
+        let states: Vec<MigrationState> = m.status().await.unwrap().iter().map(|s| s.state).collect();
+        assert_eq!(states, [MigrationState::Applied, MigrationState::Pending, MigrationState::Pending]);
     }
 }
 

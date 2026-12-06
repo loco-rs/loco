@@ -149,20 +149,14 @@ async fn insert_many_runs_on_the_pool(db: &Db, log: &Log) -> Result<()> {
 
 /// docs/guide/querying.md §67, verbatim.
 async fn guide_67(db: &Db) -> Result<()> {
-    Part::insert_many([
-        Part::new().code("g1").hits(0),
-        Part::new().code("g2").hits(0),
-    ])
-    .run(db)
-    .await?;
+    Part::insert_many([Part::new().code("g1").hits(0), Part::new().code("g2").hits(0)])
+        .run(db)
+        .await?;
     let snapshot: Vec<Part> = Part::filter(Part::code.like("g_")).all(db).await?;
     Part::filter(Part::code.like("g_")).delete_all(db).await?;
     Part::insert_many(snapshot.clone()).run(db).await?;
     assert_eq!(Part::filter(Part::code.like("g_")).all(db).await?.len(), 2);
-    assert_eq!(
-        Part::filter(Part::code.eq("g1")).one(db).await?.id,
-        snapshot[0].id
-    );
+    assert_eq!(Part::filter(Part::code.eq("g1")).one(db).await?.id, snapshot[0].id);
     {
         use loco_orm::excluded;
         Part::upsert(Part::new().code("g1").hits(5))
@@ -215,11 +209,7 @@ async fn insert_many_of_records_keeps_keys_and_timestamps(db: &Db) -> Result<()>
 async fn chunks_at_the_bind_limit(db: &Db, log: &Log) -> Result<()> {
     let rows = |dup: bool| {
         (0..25_000).map(move |i| {
-            let code = if dup && i == 24_999 {
-                "bulk-0".to_owned()
-            } else {
-                format!("bulk-{i}")
-            };
+            let code = if dup && i == 24_999 { "bulk-0".to_owned() } else { format!("bulk-{i}") };
             Part::new().code(code).hits(i)
         })
     };
@@ -232,30 +222,18 @@ async fn chunks_at_the_bind_limit(db: &Db, log: &Log) -> Result<()> {
     assert!(writes(&seen) >= 2, "{} inserts", writes(&seen));
     assert_eq!(controls(&seen).len(), 2);
     assert_eq!(Part::query().count(db).await?, before + 25_000);
-    Part::filter(Part::code.like("bulk-%"))
-        .delete_all(db)
-        .await?;
+    Part::filter(Part::code.like("bulk-%")).delete_all(db).await?;
     Ok(())
 }
 
 /// A failing later chunk undoes the earlier ones in `returning` and in a bulk upsert.
 async fn failed_chunks_roll_back(db: &Db) -> Result<()> {
-    let bad = || {
-        [
-            row("f1"),
-            row("f2").note("n"),
-            Part::new().code("f3").hits(-1),
-        ]
-    };
+    let bad = || [row("f1"), row("f2").note("n"), Part::new().code("f3").hits(-1)];
     assert!(Part::insert_many(bad()).returning(db).await.is_err());
     assert!(Part::insert_many(bad()).returning_keys(db).await.is_err());
-    let upsert = Part::upsert_many(bad())
-        .on_conflict(Part::code)
-        .update_all_columns();
+    let upsert = Part::upsert_many(bad()).on_conflict(Part::code).update_all_columns();
     assert!(upsert.run(db).await.is_err());
-    let upsert = Part::upsert_many(bad())
-        .on_conflict(Part::code)
-        .update_all_columns();
+    let upsert = Part::upsert_many(bad()).on_conflict(Part::code).update_all_columns();
     assert!(upsert.returning(db).await.is_err());
     assert_eq!(Part::filter(Part::code.like("f_")).count(db).await?, 0);
     Ok(())

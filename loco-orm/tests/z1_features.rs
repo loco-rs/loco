@@ -11,12 +11,12 @@
 
 use std::sync::{Arc, Mutex};
 
-use loco_orm::exec::ExplainPayload;
 use loco_orm::prelude::*;
 use loco_orm::raw;
+use loco_orm::exec::ExplainPayload;
 use loco_orm::{
-    AssociationUse, DeprecatedAssociations, DeprecationMode, ExplainRegistry, TransactionEvent,
-    TransactionKind, TransactionOutcome, UseContext,
+    AssociationUse, DeprecatedAssociations, DeprecationMode, ExplainRegistry,
+    TransactionEvent, TransactionKind, TransactionOutcome, UseContext,
 };
 
 #[model(table = "z1_shops")]
@@ -94,9 +94,7 @@ fn a_deprecated_relation_joins_like_any_other() {
 #[test]
 fn explainable_statements() {
     assert!(loco_orm::exec::explainable("  /* c */ select 1"));
-    assert!(loco_orm::exec::explainable(
-        "WITH s AS (VALUES (3)) SELECT 1 FROM s"
-    ));
+    assert!(loco_orm::exec::explainable("WITH s AS (VALUES (3)) SELECT 1 FROM s"));
     assert!(!loco_orm::exec::explainable("select_db yo"));
     assert!(!loco_orm::exec::explainable("SHOW max_identifier_length"));
 }
@@ -121,10 +119,7 @@ async fn transactions(db: &Db, north: &Shop) -> Result<()> {
     let sink = Arc::clone(&events);
     db.on_transaction(move |e| sink.lock().unwrap().push(*e));
     db.transaction(async |_tx| Ok(())).await?;
-    assert!(
-        events.lock().unwrap().is_empty(),
-        "an empty block reports nothing"
-    );
+    assert!(events.lock().unwrap().is_empty(), "an empty block reports nothing");
 
     db.transaction(async |tx| {
         Shop::find(north.id, tx).await?;
@@ -135,14 +130,8 @@ async fn transactions(db: &Db, north: &Shop) -> Result<()> {
     assert!(matches!(
         seen[..],
         [
-            TransactionEvent::Started {
-                kind: TransactionKind::Real,
-                ..
-            },
-            TransactionEvent::Finished {
-                outcome: TransactionOutcome::Commit,
-                ..
-            }
+            TransactionEvent::Started { kind: TransactionKind::Real, .. },
+            TransactionEvent::Finished { outcome: TransactionOutcome::Commit, .. }
         ]
     ));
 
@@ -178,10 +167,7 @@ async fn explain(db: &Db, north: &Shop) -> Result<()> {
     let registry = Arc::new(ExplainRegistry::new());
     db.collect_explainable(&registry);
     Shop::find(north.id, db).await?;
-    assert!(
-        registry.queries().is_empty(),
-        "not collecting until started"
-    );
+    assert!(registry.queries().is_empty(), "not collecting until started");
     registry.set_collect(true);
     Shop::find(north.id, db).await?;
     let queries = registry.queries();
@@ -210,16 +196,9 @@ async fn deprecations(db: &Db, north: &Shop) -> Result<()> {
     let used = std::mem::take(&mut *seen.lock().unwrap());
     assert_eq!(
         used.iter().map(|u| u.context).collect::<Vec<_>>(),
-        [
-            UseContext::Method(loco_orm::MethodKind::Read),
-            UseContext::Join,
-            UseContext::Preload
-        ]
+        [UseContext::Method(loco_orm::MethodKind::Read), UseContext::Join, UseContext::Preload]
     );
-    assert_eq!(
-        used[0].message(),
-        "The association Shop#old_items is deprecated, the method old_items was invoked"
-    );
+    assert_eq!(used[0].message(), "The association Shop#old_items is deprecated, the method old_items was invoked");
 
     db.set_deprecated_associations(DeprecatedAssociations::mode(DeprecationMode::Raise));
     let raised = north.related(Shop::old_items).all(db).await;
@@ -252,12 +231,7 @@ async fn bulk_deprecations(db: &Db, north: &Shop) -> Result<()> {
     db.set_deprecated_associations(DeprecatedAssociations::mode(DeprecationMode::Raise));
     let deleted = north.related(Shop::old_items).delete_all(db).await;
     assert!(matches!(deleted, Err(Error::DeprecatedAssociation(_))));
-    let updated = north
-        .related(Shop::old_items)
-        .change()
-        .name("x")
-        .update_all(db)
-        .await;
+    let updated = north.related(Shop::old_items).change().name("x").update_all(db).await;
     assert!(matches!(updated, Err(Error::DeprecatedAssociation(_))));
     db.set_deprecated_associations(DeprecatedAssociations::default());
     assert_eq!(Item::query().count(db).await?, 2, "nothing was written");

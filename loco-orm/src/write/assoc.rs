@@ -9,7 +9,9 @@
 use std::collections::HashSet;
 use std::marker::PhantomData;
 
-use super::{delete_record, insert_in, Changes, Dependent, NewRow, OneRow, Writable};
+use super::{
+    delete_record, insert_in, Changes, Dependent, NewRow, OneRow, Writable,
+};
 use crate::ast::{BinOp, DeleteAst, Node};
 use crate::error::{Error, Result};
 use crate::exec::{Executor, Suits};
@@ -171,8 +173,7 @@ pub async fn remove_unkeyed_rows<M: Model + Writable, E: Executor>(
             table: M::TABLE,
             filter,
         };
-        db.__execute(crate::render::delete(&ast, db.dialect())?)
-            .await?;
+        db.__execute(crate::render::delete(&ast, db.dialect())?).await?;
     }
     Ok(())
 }
@@ -264,8 +265,7 @@ async fn delete_row<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<u64> {
         table: M::TABLE,
         filter: Some(key_filter::<M>(&record.key())),
     };
-    db.__execute(crate::render::delete(&ast, db.dialect())?)
-        .await
+    db.__execute(crate::render::delete(&ast, db.dialect())?).await
 }
 
 /// Take `children` out of the association the way `dependent` says: `Delete` destroys each
@@ -300,11 +300,10 @@ where
     Ok(())
 }
 
+
 /// Report a deprecated association's method (`create_deprecated_bulb`, `deprecated_tire_ids=`).
 fn report_method<R: Relation, E: Executor>(db: &E, kind: crate::ast::MethodKind) -> Result<()> {
-    db.__report(&crate::load::uses_of_type::<R>(
-        crate::ast::UseContext::Method(kind),
-    ))
+    db.__report(&crate::load::uses_of_type::<R>(crate::ast::UseContext::Method(kind)))
 }
 
 // ---- has_many ---------------------------------------------------------------------------------
@@ -498,9 +497,7 @@ where
 
     /// `firm.reload_account`: the owner's current target, read again (`None` when it has none).
     pub async fn reload<E: Executor>(&self, db: &E) -> Result<Option<R::Target>> {
-        crate::query::related_query::<R>(&self.key())
-            .first(db)
-            .await
+        crate::query::related_query::<R>(&self.key()).first(db).await
     }
 
     /// A create shape with this owner's key set (`build_account`); nothing is written and
@@ -755,19 +752,16 @@ where
 {
     let mut ast = crate::query::Query::<R::Join>::new().into_ast();
     ast.and_filter(
-        Node::column(to_join.to_table, to_join.to_col)
-            .binary(BinOp::Eq, Node::Bind(owner.to_bind())),
+        Node::column(to_join.to_table, to_join.to_col).binary(BinOp::Eq, Node::Bind(owner.to_bind())),
     );
     if let Some((table, column, stored)) = to_join.extra {
         ast.and_filter(
-            Node::column(table, column)
-                .binary(BinOp::Eq, Node::Bind(Bind::Text(stored.to_owned()))),
+            Node::column(table, column).binary(BinOp::Eq, Node::Bind(Bind::Text(stored.to_owned()))),
         );
     }
     if let Some(target) = target {
         ast.and_filter(
-            Node::column(to_join.to_table, to_target.from_col)
-                .binary(BinOp::Eq, Node::Bind(target)),
+            Node::column(to_join.to_table, to_target.from_col).binary(BinOp::Eq, Node::Bind(target)),
         );
     }
     fetch_models::<R::Join, E>(ast, db).await
@@ -877,10 +871,7 @@ where
     {
         let (to_join, to_target) = through_hops::<R>(db.dialect())?;
         let mut values = join.__partial();
-        extend_missing(
-            &mut values,
-            join_values::<R>(&to_join, &to_target, &self.key(), target.key().to_bind()),
-        );
+        extend_missing(&mut values, join_values::<R>(&to_join, &to_target, &self.key(), target.key().to_bind()));
         super::insert::<R::Join, E>(values, db).await
     }
 
@@ -905,10 +896,7 @@ where
             E: Executor,
         {
             let target = insert_in::<R::Target, E>(values, db).await?;
-            extend_missing(
-                &mut join,
-                join_values::<R>(&hops.0, &hops.1, owner, target.key().to_bind()),
-            );
+            extend_missing(&mut join, join_values::<R>(&hops.0, &hops.1, owner, target.key().to_bind()));
             insert_in::<R::Join, E>(join, db).await?;
             Ok(target)
         }
@@ -925,8 +913,7 @@ where
     where
         E: Executor + Suits<<R::Join as Model>::Write>,
     {
-        self.unlink(db, Some(target), <R as ThroughJoin>::DEPENDENT)
-            .await
+        self.unlink(db, Some(target), <R as ThroughJoin>::DEPENDENT).await
     }
 
     /// Unlink `target` by destroying each join row through its own delete, whatever
@@ -1016,13 +1003,8 @@ where
                     _ => leaving.push(row),
                 }
             }
-            remove_join_rows::<R::Join, E>(
-                &leaving,
-                hops.1.from_col,
-                <R as ThroughJoin>::DEPENDENT,
-                db,
-            )
-            .await?;
+            remove_join_rows::<R::Join, E>(&leaving, hops.1.from_col, <R as ThroughJoin>::DEPENDENT, db)
+                .await?;
             let mut added = 0;
             let mut seen: Vec<(Bind, usize)> = Vec::new();
             for bind in wanted {
@@ -1090,9 +1072,7 @@ where
 
     /// `member.reload_club`: the owner's current target through its join row, read again.
     pub async fn reload<E: Executor>(&self, db: &E) -> Result<Option<R::Target>> {
-        crate::query::related_query::<R>(&self.key())
-            .first(db)
-            .await
+        crate::query::related_query::<R>(&self.key()).first(db).await
     }
 
     /// Point the owner's join row at `target` (`member.club = club`): an existing join row is
@@ -1164,6 +1144,7 @@ where
         in_tx!(db, run::<R, _>; &hops, &key)
     }
 }
+
 
 // ---- collection reads and the loaded collection (unit C1, D115) --------------------------------
 
@@ -1292,10 +1273,7 @@ where
     pub async fn size<E: Executor>(&self, db: &E) -> Result<usize> {
         match &self.rows {
             Some(rows) => Ok(rows.len()),
-            None => Ok(related_query::<R>(&self.key)
-                .count(db)
-                .await?
-                .unsigned_abs() as usize),
+            None => Ok(related_query::<R>(&self.key).count(db).await?.unsigned_abs() as usize),
         }
     }
 }
@@ -1354,7 +1332,10 @@ macro_rules! collection_reads {
             }
 
             /// The keys of the children (`comment_ids`).
-            pub async fn ids<E: Executor>(&self, db: &E) -> Result<Vec<<R::Target as Keyed>::Key>> {
+            pub async fn ids<E: Executor>(
+                &self,
+                db: &E,
+            ) -> Result<Vec<<R::Target as Keyed>::Key>> {
                 report_method::<R, E>(db, crate::ast::MethodKind::Ids)?;
                 self.related().ids(db).await
             }
@@ -1501,15 +1482,11 @@ async fn habtm_link<E: Executor>(
     let ast = crate::ast::InsertAst {
         table: hops.0.to_table,
         columns: vec![hops.0.to_col, hops.1.from_col],
-        rows: targets
-            .into_iter()
-            .map(|t| vec![owner.clone(), t])
-            .collect(),
+        rows: targets.into_iter().map(|t| vec![owner.clone(), t]).collect(),
         conflict: None,
         returning: Vec::new(),
     };
-    db.__execute(crate::render::insert(&ast, db.dialect())?)
-        .await?;
+    db.__execute(crate::render::insert(&ast, db.dialect())?).await?;
     Ok(())
 }
 
@@ -1525,9 +1502,7 @@ where
     E: Executor,
 {
     let ast = habtm_keys_ast(hops, owner);
-    let rows = db
-        .__fetch(crate::render::select(&ast, db.dialect())?)
-        .await?;
+    let rows = db.__fetch(crate::render::select(&ast, db.dialect())?).await?;
     let mut out = Vec::with_capacity(rows.len());
     for row in &rows {
         match <<R::Target as Keyed>::Key as SqlType>::decode(row, 0) {
@@ -1558,8 +1533,8 @@ async fn habtm_unlink<E: Executor>(
     targets: Option<Vec<Bind>>,
     db: &E,
 ) -> Result<u64> {
-    let mut filter =
-        Node::column(hops.0.to_table, hops.0.to_col).binary(BinOp::Eq, Node::Bind(owner.clone()));
+    let mut filter = Node::column(hops.0.to_table, hops.0.to_col)
+        .binary(BinOp::Eq, Node::Bind(owner.clone()));
     if let Some(targets) = targets {
         if targets.is_empty() {
             return Ok(0);
@@ -1574,8 +1549,7 @@ async fn habtm_unlink<E: Executor>(
         table: hops.0.to_table,
         filter: Some(filter),
     };
-    db.__execute(crate::render::delete(&ast, db.dialect())?)
-        .await
+    db.__execute(crate::render::delete(&ast, db.dialect())?).await
 }
 
 impl<R> HabtmOf<'_, R>
@@ -1596,7 +1570,12 @@ where
         N: PartialRow<R::Target>,
     {
         let hops = through_hops::<R>(db.dialect())?;
-        async fn run<R, E, N>(hops: &(Hop, Hop), key: &R::Key, new: N, db: &E) -> Result<R::Target>
+        async fn run<R, E, N>(
+            hops: &(Hop, Hop),
+            key: &R::Key,
+            new: N,
+            db: &E,
+        ) -> Result<R::Target>
         where
             R: Relation,
             R::Target: Keyed + Writable,
@@ -1604,10 +1583,7 @@ where
             N: PartialRow<R::Target>,
         {
             let mut values = new.__partial();
-            extend_missing(
-                &mut values,
-                related_query::<R>(key).scope_for_create().into_values(),
-            );
+            extend_missing(&mut values, related_query::<R>(key).scope_for_create().into_values());
             let target = insert_in::<R::Target, E>(values, db).await?;
             habtm_link(hops, &key.to_bind(), vec![target.key().to_bind()], db).await?;
             Ok(target)
@@ -1697,10 +1673,7 @@ where
             // joining the target table would apply its scopes and hide join rows of targets
             // outside them, so `replace` would insert duplicates for those.
             let current: HashSet<<R::Target as Keyed>::Key> =
-                habtm_linked_keys::<R, E>(hops, &owner, db)
-                    .await?
-                    .into_iter()
-                    .collect();
+                habtm_linked_keys::<R, E>(hops, &owner, db).await?.into_iter().collect();
             // A target listed twice is linked once; only the missing links are added.
             let mut seen = HashSet::new();
             let wanted: Vec<<R::Target as Keyed>::Key> = targets

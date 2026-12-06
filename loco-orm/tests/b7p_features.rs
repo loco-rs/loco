@@ -402,15 +402,8 @@ async fn set_ids_statements(db: &Db) -> Result<()> {
     );
     // Raw `i64` keys convert too (`K: Into<Key>`); the book already belongs to `ann`.
     seen.take();
-    assert_eq!(
-        ann.assoc(Author::books).set_ids([*b.id.get()], db).await?,
-        0
-    );
-    assert_eq!(
-        seen.take().len(),
-        2,
-        "find_many and the current members; no write"
-    );
+    assert_eq!(ann.assoc(Author::books).set_ids([*b.id.get()], db).await?, 0);
+    assert_eq!(seen.take().len(), 2, "find_many and the current members; no write");
     Ok(())
 }
 

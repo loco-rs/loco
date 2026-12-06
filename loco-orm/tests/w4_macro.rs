@@ -6,7 +6,7 @@
 #[path = "w4_support/migrations/mod.rs"]
 mod migrations;
 
-use loco_orm::migrate::{Direction, MigrationState, Migrator};
+use loco_orm::migrate::{Direction, Migrator, MigrationState};
 use loco_orm::Db;
 
 #[tokio::test]

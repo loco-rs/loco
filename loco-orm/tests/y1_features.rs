@@ -24,10 +24,8 @@ pub struct Bird {
     pub legs: i32,
 }
 
-const SQLITE_DDL: [&str; 1] = [
-    "CREATE TABLE y1_birds (id INTEGER PRIMARY KEY AUTOINCREMENT, \
-     name TEXT NOT NULL, color TEXT, legs INTEGER NOT NULL DEFAULT 2)",
-];
+const SQLITE_DDL: [&str; 1] = ["CREATE TABLE y1_birds (id INTEGER PRIMARY KEY AUTOINCREMENT, \
+     name TEXT NOT NULL, color TEXT, legs INTEGER NOT NULL DEFAULT 2)"];
 
 const POSTGRES_DDL: [&str; 2] = [
     "DROP TABLE IF EXISTS y1_birds",
@@ -69,13 +67,7 @@ async fn guide_dirty(db: &Db) -> Result<()> {
     assert!(!restored.is_changed());
 
     // After the write, what it changed.
-    let saved = bird
-        .clone()
-        .change()
-        .name("cock")
-        .color("grey")
-        .update_saved(db)
-        .await?;
+    let saved = bird.clone().change().name("cock").color("grey").update_saved(db).await?;
     assert!(saved.has_saved_changes());
     assert_eq!(saved.saved_changes().len(), 2);
     assert!(saved.saved_change_to_attribute(Bird::color));
@@ -83,21 +75,13 @@ async fn guide_dirty(db: &Db) -> Result<()> {
         saved.saved_change_to(Bird::color),
         Some((None, Some("grey".to_owned())))
     );
-    assert_eq!(
-        saved.attribute_before_last_save(Bird::name).as_deref(),
-        Some("hen")
-    );
+    assert_eq!(saved.attribute_before_last_save(Bird::name).as_deref(), Some("hen"));
     assert_eq!(saved.attribute_before_last_save(Bird::legs), Some(2));
     // The saved row reads through to the record.
     assert_eq!(saved.name, "cock");
 
     // A write that changes nothing saved nothing.
-    let again = saved
-        .into_record()
-        .change()
-        .name("cock")
-        .update_saved(db)
-        .await?;
+    let again = saved.into_record().change().name("cock").update_saved(db).await?;
     assert!(!again.has_saved_changes());
     Ok(())
 }
@@ -111,36 +95,20 @@ async fn guide_create_with(db: &Db) -> Result<()> {
     assert_eq!(parrot.legs, 2);
 
     // `create_with` goes over them, and later calls over earlier ones.
-    let scope = green()
-        .create_with(Bird::new().color("blue"))
-        .create_with(Bird::new().color("red"));
-    assert_eq!(
-        scope.scope_for_create().get(Bird::color).as_deref(),
-        Some("red")
-    );
-    let canary = scope
-        .clone()
-        .create(Bird::new().name("canary").legs(4), db)
-        .await?;
+    let scope = green().create_with(Bird::new().color("blue")).create_with(Bird::new().color("red"));
+    assert_eq!(scope.scope_for_create().get(Bird::color).as_deref(), Some("red"));
+    let canary = scope.clone().create(Bird::new().name("canary").legs(4), db).await?;
     assert_eq!(canary.color.as_deref(), Some("red"));
     assert_eq!(canary.legs, 4);
 
     // What `create` is given wins; `without_create_with` forgets the defaults.
-    let owl = scope
-        .clone()
-        .create(Bird::new().name("owl").color("brown"), db)
-        .await?;
+    let owl = scope.clone().create(Bird::new().name("owl").color("brown"), db).await?;
     assert_eq!(owl.color.as_deref(), Some("brown"));
     let back = scope.without_create_with();
-    assert_eq!(
-        back.scope_for_create().get(Bird::color).as_deref(),
-        Some("green")
-    );
+    assert_eq!(back.scope_for_create().get(Bird::color).as_deref(), Some("green"));
 
     // `first_or_create`: the existing row, or a new one made through the query.
-    let (found, created) = green()
-        .first_or_create(Bird::new().name("other"), db)
-        .await?;
+    let (found, created) = green().first_or_create(Bird::new().name("other"), db).await?;
     assert!(!created);
     assert_eq!(found.id, parrot.id);
     let (made, created) = Bird::query()
@@ -173,11 +141,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .filter(|s| s.starts_with("UPDATE"))
         .cloned()
         .collect();
-    assert_eq!(
-        updates.len(),
-        1,
-        "the no-op write sends no UPDATE: {updates:?}"
-    );
+    assert_eq!(updates.len(), 1, "the no-op write sends no UPDATE: {updates:?}");
     let set = updates[0].split("RETURNING").next().unwrap();
     assert!(set.contains(r#""name" = "#) && set.contains(r#""color" = "#));
     assert!(!set.contains(r#""legs""#));
@@ -190,13 +154,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .filter(|s| s.starts_with("INSERT"))
         .cloned()
         .collect();
-    let green = inserts.iter().find(|s| {
-        s.contains(r#""color""#) && !s.split("RETURNING").next().unwrap().contains(r#""legs""#)
-    });
-    assert!(
-        green.is_some(),
-        "an insert holding name and color only: {inserts:?}"
-    );
+    let green = inserts.iter().find(|s| s.contains(r#""color""#) && !s.split("RETURNING").next().unwrap().contains(r#""legs""#));
+    assert!(green.is_some(), "an insert holding name and color only: {inserts:?}");
     Ok(())
 }
 

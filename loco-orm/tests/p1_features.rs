@@ -154,22 +154,14 @@ async fn no_touch_checks(db: &Db) -> Result<()> {
         .updated_on(old.date())
         .create(db)
         .await?;
-    let (quiet, sql) = statements(db, || {
-        gadget.clone().change().name("fan v2").no_touch().update(db)
-    })
-    .await?;
+    let (quiet, sql) =
+        statements(db, || gadget.clone().change().name("fan v2").no_touch().update(db)).await?;
     assert_eq!(quiet.name, "fan v2");
     assert_eq!(quiet.updated_at, Some(old));
     assert_eq!(quiet.updated_on, Some(old.date()));
-    let update = sql
-        .iter()
-        .find(|s| s.starts_with("UPDATE"))
-        .expect("an update");
+    let update = sql.iter().find(|s| s.starts_with("UPDATE")).expect("an update");
     let set = update.split(" WHERE").next().unwrap_or(update);
-    assert!(
-        !set.contains("updated_at") && !set.contains("updated_on"),
-        "{update}"
-    );
+    assert!(!set.contains("updated_at") && !set.contains("updated_on"), "{update}");
     // Without it the stamps move.
     let loud = quiet.change().name("fan v3").update(db).await?;
     assert!(loud.updated_at > Some(old));
@@ -195,10 +187,7 @@ async fn returning_keys_checks(db: &Db) -> Result<()> {
     })
     .await?;
     assert_eq!(keys.len(), 3);
-    let insert = sql
-        .iter()
-        .find(|s| s.starts_with("INSERT"))
-        .expect("an insert");
+    let insert = sql.iter().find(|s| s.starts_with("INSERT")).expect("an insert");
     assert!(insert.ends_with(r#"RETURNING "id""#), "{insert}");
     let names: Vec<String> = Gadget::find_many(keys, db)
         .await?
@@ -220,20 +209,12 @@ async fn prefetched_key_checks(db: &Db) -> Result<()> {
 /// Every statement of a model on `public.p1_ledgers` names the schema.
 async fn schema_qualified_checks(db: &Db) -> Result<()> {
     let (ledger, sql) = statements(db, || Ledger::new().name("main").create(db)).await?;
-    assert!(
-        sql[0].starts_with(r#"INSERT INTO "public"."p1_ledgers""#),
-        "{}",
-        sql[0]
-    );
+    assert!(sql[0].starts_with(r#"INSERT INTO "public"."p1_ledgers""#), "{}", sql[0]);
     let renamed = ledger.change().name("books").update(db).await?;
     assert_eq!(Ledger::find(renamed.id, db).await?.name, "books");
     assert_eq!(Ledger::query().count(db).await?, 1);
     let (_, sql) = statements(db, || async { renamed.delete(db).await.map(|()| 1) }).await?;
-    assert!(
-        sql.iter()
-            .any(|s| s.starts_with(r#"DELETE FROM "public"."p1_ledgers""#)),
-        "{sql:?}"
-    );
+    assert!(sql.iter().any(|s| s.starts_with(r#"DELETE FROM "public"."p1_ledgers""#)), "{sql:?}");
     Ok(())
 }
 

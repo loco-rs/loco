@@ -5,8 +5,8 @@ use std::marker::PhantomData;
 
 use super::{Clause, Query};
 use crate::ast::{Node, OrderAst, SelectAst};
-use crate::expr::IntoCond;
 use crate::model::Model;
+use crate::expr::IntoCond;
 use crate::scope::Within;
 
 /// Loads of two queries, one after the other: `()` ++ `R` is `R`, `(H, T)` ++ `R` is `(H, T ++ R)`.
@@ -58,20 +58,9 @@ fn or_terms(left: Option<Node>, right: Option<Node>) -> Option<Node> {
         left.map(Node::terms).unwrap_or_default(),
         right.map(Node::terms).unwrap_or_default(),
     );
-    let only_left: Vec<Node> = left
-        .iter()
-        .filter(|t| !right.contains(t))
-        .cloned()
-        .collect();
-    let only_right: Vec<Node> = right
-        .iter()
-        .filter(|t| !left.contains(t))
-        .cloned()
-        .collect();
-    let mut common: Vec<Node> = left
-        .into_iter()
-        .filter(|t| !only_left.contains(t))
-        .collect();
+    let only_left: Vec<Node> = left.iter().filter(|t| !right.contains(t)).cloned().collect();
+    let only_right: Vec<Node> = right.iter().filter(|t| !left.contains(t)).cloned().collect();
+    let mut common: Vec<Node> = left.into_iter().filter(|t| !only_left.contains(t)).collect();
     if !only_left.is_empty() && !only_right.is_empty() {
         let join = |terms: Vec<Node>| Node::from_terms(terms);
         if let (Some(a), Some(b)) = (join(only_left), join(only_right)) {
@@ -138,16 +127,8 @@ fn incompatible(left: &SelectAst, right: &SelectAst) -> Vec<&'static str> {
             names.push(name);
         }
     };
-    check(
-        "joins",
-        left.joins == right.joins,
-        !left.joins.is_empty() && right.joins.is_empty(),
-    );
-    check(
-        "order",
-        left.order == right.order,
-        !left.order.is_empty() && right.order.is_empty(),
-    );
+    check("joins", left.joins == right.joins, !left.joins.is_empty() && right.joins.is_empty());
+    check("order", left.order == right.order, !left.order.is_empty() && right.order.is_empty());
     check(
         "group",
         left.group_by == right.group_by,
@@ -170,11 +151,7 @@ fn combine_checked<M, S, L>(
     if bad.is_empty() {
         apply(&mut base.ast, other);
     } else {
-        let list = bad
-            .iter()
-            .map(|n| format!(":{n}"))
-            .collect::<Vec<_>>()
-            .join(", ");
+        let list = bad.iter().map(|n| format!(":{n}")).collect::<Vec<_>>().join(", ");
         base.ast.invalid = Some(format!(
             "Relation passed to #{word} must be structurally compatible. Incompatible values: [{list}]"
         ));
@@ -223,12 +200,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// (`none`), so does this one (Rails: `relation.none! if other.null_relation?`).
     #[must_use]
     pub fn merge_none<N, S2, L2>(mut self, other: &Query<N, S2, L2>) -> Self {
-        if other
-            .ast
-            .filter
-            .as_ref()
-            .is_some_and(|f| f.clone().terms().contains(&Node::Const(false)))
-        {
+        if other.ast.filter.as_ref().is_some_and(|f| f.clone().terms().contains(&Node::Const(false))) {
             self = self.none();
         }
         self
@@ -286,3 +258,4 @@ impl<M: Model, S, L> Query<M, S, L> {
         })
     }
 }
+

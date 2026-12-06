@@ -88,12 +88,7 @@ fn declaring_inverse_of_changes_no_sql() {
     // The inverse is read from memory: the statements are the ones of a plain `with`.
     snap(
         "belongs_to join with inverse",
-        |d| {
-            Comment::query()
-                .join(Comment::post)
-                .select(Comment::id)
-                .to_sql(d)
-        },
+        |d| Comment::query().join(Comment::post).select(Comment::id).to_sql(d),
         r#"SELECT "i1_comments"."id" FROM "i1_comments" INNER JOIN "i1_posts" ON "i1_posts"."id" = "i1_comments"."post_id""#,
         r#"SELECT "i1_comments"."id" FROM "i1_comments" INNER JOIN "i1_posts" ON "i1_posts"."id" = "i1_comments"."post_id""#,
     );
@@ -153,11 +148,7 @@ where
 /// The page of docs/guide/querying.md §48, verbatim in spirit: comments read their post
 /// back without asking for it.
 async fn guide_inverse_of(db: &Db) -> Result<()> {
-    let posts = Post::query()
-        .with(Post::comments)
-        .order_by(Post::id)
-        .all(db)
-        .await?;
+    let posts = Post::query().with(Post::comments).order_by(Post::id).all(db).await?;
     for post in &posts {
         for comment in post.comments() {
             assert_eq!(comment.post().title, post.title);
@@ -203,11 +194,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // has_one -> belongs_to.
     let (posts, statements) = counted(db, async || {
-        Post::query()
-            .with(Post::profile)
-            .order_by(Post::id)
-            .all(db)
-            .await
+        Post::query().with(Post::profile).order_by(Post::id).all(db).await
     })
     .await?;
     assert_eq!(statements.len(), 2, "{statements:?}");
@@ -220,30 +207,19 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     })
     .await?;
     assert_eq!(statements.len(), 2, "{statements:?}");
-    assert_eq!(
-        profiles[0].post().profile().as_ref().unwrap().bio,
-        "about first"
-    );
+    assert_eq!(profiles[0].post().profile().as_ref().unwrap().bio, "about first");
 
     // belongs_to -> has_many is declarative only: nothing is filled in (Rails'
     // `has_many_inversing` is off by default), and the posts carry no `comments`.
     let (comments, statements) = counted(db, async || {
-        Comment::query()
-            .with(Comment::post)
-            .order_by(Comment::id)
-            .all(db)
-            .await
+        Comment::query().with(Comment::post).order_by(Comment::id).all(db).await
     })
     .await?;
     assert_eq!(statements.len(), 2, "{statements:?}");
     assert_eq!(comments[2].post().title, "Second");
 
     // A relation without `inverse_of` fills no slot.
-    let posts = Post::query()
-        .with(Post::plain)
-        .order_by(Post::id)
-        .all(db)
-        .await?;
+    let posts = Post::query().with(Post::plain).order_by(Post::id).all(db).await?;
     assert_eq!(posts[0].plain().len(), 2);
     Ok(())
 }

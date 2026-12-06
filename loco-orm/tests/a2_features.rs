@@ -100,9 +100,7 @@ fn plain(statements: Vec<String>) -> Vec<String> {
             }
             out.split(" RETURNING ").next().unwrap().to_owned()
         })
-        .filter(|s| {
-            !s.starts_with("BEGIN") && !s.starts_with("COMMIT") && !s.starts_with("ROLLBACK")
-        })
+        .filter(|s| !s.starts_with("BEGIN") && !s.starts_with("COMMIT") && !s.starts_with("ROLLBACK"))
         .collect()
 }
 
@@ -210,27 +208,15 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // A stored child is saved only with `autosave`; a destroy likewise.
     let ship = hook.related(Captain::ship).first(db).await?.unwrap();
     Graph::of(&hook)
-        .has_one(
-            Captain::plain_ship,
-            Graph::update(ship.clone().change().name("Ignored")),
-        )
+        .has_one(Captain::plain_ship, Graph::update(ship.clone().change().name("Ignored")))
         .save(db)
         .await?;
-    assert_eq!(
-        Ship::find(ship.id, db).await?.name.as_deref(),
-        Some("Jolly Roger")
-    );
+    assert_eq!(Ship::find(ship.id, db).await?.name.as_deref(), Some("Jolly Roger"));
     Graph::of(&hook)
-        .has_one(
-            Captain::ship,
-            Graph::update(ship.clone().change().name("Black Pearl")),
-        )
+        .has_one(Captain::ship, Graph::update(ship.clone().change().name("Black Pearl")))
         .save(db)
         .await?;
-    assert_eq!(
-        Ship::find(ship.id, db).await?.name.as_deref(),
-        Some("Black Pearl")
-    );
+    assert_eq!(Ship::find(ship.id, db).await?.name.as_deref(), Some("Black Pearl"));
     Graph::of(&hook)
         .has_one(Captain::plain_ship, Destroy(ship.clone()))
         .save(db)
@@ -274,10 +260,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .has_many(Captain::birds, Bird::new().name("Kiwi").color("brown"))
         .save(db)
         .await?;
-    assert_eq!(
-        Captain::find(hook.id, db).await?.name.as_deref(),
-        Some("Hook II")
-    );
+    assert_eq!(Captain::find(hook.id, db).await?.name.as_deref(), Some("Hook II"));
     assert_eq!(hook.related(Captain::birds).count(db).await?, 2);
     Ok(())
 }

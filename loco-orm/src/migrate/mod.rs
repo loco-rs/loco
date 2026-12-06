@@ -20,12 +20,12 @@ mod blocks;
 mod catalog;
 mod drift;
 mod dump;
+mod tasks;
 mod recorded;
 mod recorder;
-pub mod reflect;
 mod runner;
 mod schema;
-mod tasks;
+pub mod reflect;
 
 use std::sync::Arc;
 
@@ -35,6 +35,9 @@ use crate::error::{Dialect, Error, Result};
 pub use blocks::Reversible;
 pub use catalog::{identifier_limit, index_name};
 pub use drift::{Drift, DriftKind};
+pub use tasks::{
+    CreateReport, DatabaseTasks, DbConfig, MigrateOptions, MigrateOutcome, SchemaFile, SchemaFormat,
+};
 pub use dump::{DumpOptions, SchemaDump};
 pub use recorded::{
     CheckSpec, ColumnSpec, ColumnType, ForeignKeySpec, IndexSpec, JoinTableSpec, MorphSpec,
@@ -45,9 +48,6 @@ pub use runner::{Applied, Event, Mark, MigrationState, Migrator, Status};
 pub use schema::{
     ChangeColumnBuilder, ChangeNullBuilder, Collation, ColumnBuilder, Columns, DefaultValue,
     ForeignKeyBuilder, IndexBuilder, OnDelete, ReferenceBuilder, Schema, TableBuilder,
-};
-pub use tasks::{
-    CreateReport, DatabaseTasks, DbConfig, MigrateOptions, MigrateOutcome, SchemaFile, SchemaFormat,
 };
 
 use schema::Op;

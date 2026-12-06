@@ -129,7 +129,10 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// `LEFT JOIN` along a relation, from an aliased table, under an alias.
-    pub fn left_join_alias_from<F, A, R, I>(mut self, _relation: R) -> Query<M, S::Plus<Opt<A>>, L>
+    pub fn left_join_alias_from<F, A, R, I>(
+        mut self,
+        _relation: R,
+    ) -> Query<M, S::Plus<Opt<A>>, L>
     where
         F: TableAlias<Model = R::Source>,
         A: TableAlias<Model = R::Target>,

@@ -151,9 +151,7 @@ fn plain(statements: Vec<String>) -> Vec<String> {
             }
             out.split(" RETURNING ").next().unwrap().to_owned()
         })
-        .filter(|s| {
-            !s.starts_with("BEGIN") && !s.starts_with("COMMIT") && !s.starts_with("ROLLBACK")
-        })
+        .filter(|s| !s.starts_with("BEGIN") && !s.starts_with("COMMIT") && !s.starts_with("ROLLBACK"))
         .collect()
 }
 
@@ -204,12 +202,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(projects.replace(&[p1.clone(), p3.clone()], db).await?, 1);
     let statements = seen.take();
     assert_eq!(statements.len(), 3, "{statements:?}"); // read, delete, insert
-    let mut names: Vec<String> = projects
-        .load(db)
-        .await?
-        .iter()
-        .map(|p| p.name.clone())
-        .collect();
+    let mut names: Vec<String> = projects.load(db).await?.iter().map(|p| p.name.clone()).collect();
     names.sort();
     assert_eq!(names, ["p1", "p3"]);
 
@@ -242,9 +235,7 @@ async fn habtm_replace_reads_the_join_table(db: &Db, seen: &Seen) -> Result<()> 
     let dev = Dev::new().name("Scoped").create(db).await?;
     let a = Project::new().name("p1").create(db).await?;
     let b = Project::new().name("other").create(db).await?;
-    dev.assoc(Dev::projects)
-        .push_all(&[a.clone(), b.clone()], db)
-        .await?;
+    dev.assoc(Dev::projects).push_all(&[a.clone(), b.clone()], db).await?;
 
     // The scoped relation sees `a` only; `replace` must still see both join rows.
     let scoped = dev.assoc(Dev::p1_projects);
@@ -305,25 +296,11 @@ async fn through_and_counters(db: &Db) -> Result<()> {
     // `create_with` / `push_with` write attributes of the join row explicitly.
     let made = club
         .assoc(Club::members)
-        .create_with(
-            Member::new().name("Cy"),
-            Membership::new().note("founder"),
-            db,
-        )
+        .create_with(Member::new().name("Cy"), Membership::new().note("founder"), db)
         .await?;
-    let join = club
-        .related(Club::memberships)
-        .order_by(Membership::id.desc())
-        .first(db)
-        .await?
-        .unwrap();
-    assert_eq!(
-        (join.member_id, join.note.as_deref()),
-        (made.id, Some("founder"))
-    );
-    club.assoc(Club::members)
-        .push_with(&bob, Membership::new().note("guest"), db)
-        .await?;
+    let join = club.related(Club::memberships).order_by(Membership::id.desc()).first(db).await?.unwrap();
+    assert_eq!((join.member_id, join.note.as_deref()), (made.id, Some("founder")));
+    club.assoc(Club::members).push_with(&bob, Membership::new().note("guest"), db).await?;
     assert_eq!(club.related(Club::members).count(db).await?, 3);
 
     // A target listed twice is linked twice (Rails' `post.people = [a, a]`, which its own test
@@ -349,11 +326,7 @@ async fn through_and_counters(db: &Db) -> Result<()> {
     assert_eq!(topic.reload(db).await?.replies_count, 3);
     assert_eq!(replies.clear(db).await?, 3);
     assert_eq!(topic.reload(db).await?.replies_count, 0);
-    assert_eq!(
-        Reply::query().count(db).await?,
-        3,
-        "an unmarked has_many nullifies the key"
-    );
+    assert_eq!(Reply::query().count(db).await?, 3, "an unmarked has_many nullifies the key");
     Ok(())
 }
 
@@ -386,9 +359,7 @@ async fn postgres() -> Result<()> {
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
     for table in ["devs_projects", "projects", "devs"] {
-        raw::execute(&format!("DROP TABLE c2f_{table}"))
-            .run(&db)
-            .await?;
+        raw::execute(&format!("DROP TABLE c2f_{table}")).run(&db).await?;
     }
     Ok(())
 }
