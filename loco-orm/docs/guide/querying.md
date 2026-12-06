@@ -3478,4 +3478,9 @@ let many = names().many(db).await?;                    // `.many?`
 let distinct = Thing::query().distinct().select(Thing::kind).size(db).await?;
 ```
 
-`tests/r5_features.rs` runs this page on SQLite and Postgres (`guide_select_state`).
+`create_or_find_by` reads the colliding row back with `rewhere(condition)`, so a scope that pins the
+same column does not hide it (`Sub::filter(Sub::nick.eq("alice")).create_or_find_by(Sub::nick.eq("bob"), Sub::new(), db)`
+finds `bob`).
+
+`tests/r5_features.rs` runs this page on SQLite and Postgres (`guide_select_state`,
+`guide_create_or_find_by_scope`).

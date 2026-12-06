@@ -494,3 +494,119 @@ async fn relations__test_select_with_aggregates() {
     // `many?` counts `posts.body AS count_column` in Rails; the value is the check.
     check("L1021", &posts().many(&tx).await.unwrap());
 }
+
+fn green() -> Query<YBird> {
+    YBird::query().filter(YBird::color.eq("green"))
+}
+
+#[tokio::test]
+async fn relations__test_create_with_block() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Bird.create { |bird| bird.name = "sparrow"; bird.color = "gray" }`: the block's
+    // assignments are the new row's setters.
+    // (Rails sends `RETURNING "id"`, loco-orm the whole row: the INSERT text is not compared.)
+    let sparrow = YBird::new().name("sparrow").color("gray").create(&tx).await.unwrap();
+    // `persisted?`: the row has a key from the database.
+    check("L1374", &(*sparrow.id.get() > 0));
+    check("L1375", &sparrow.name);
+    check("L1376", &sparrow.color);
+}
+
+#[tokio::test]
+async fn relations__test_first_or_create_with_block() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    YBird::new().name("canary").color("yellow").create(&tx).await.unwrap();
+    // The block asserts that the canary is findable while the parrot is built.
+    let found = YBird::query()
+        .find_by(YBird::name.eq("canary"), &tx)
+        .await
+        .unwrap();
+    check("L1415", &found);
+    // `enable_count` makes `after_initialize` read `Bird.count`: the row count before the insert.
+    let total = YBird::query().count(&tx).await.unwrap();
+    check("L1417", &total);
+    let (parrot, created) = green()
+        .first_or_create_with(|| YBird::new().name("parrot"), &tx)
+        .await
+        .unwrap();
+    check("L1419", &created);
+    check("L1420", &parrot.color);
+    check("L1421", &parrot.name);
+    let (same, sql) = capture(green().first_or_create_with(|| YBird::new().name("parakeet"), &tx)).await;
+    check("L1424", &same.unwrap().0);
+    check_sql("L1424", &sql);
+}
+
+#[tokio::test]
+async fn relations__test_first_or_create_bang_with_valid_block() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    YBird::new().name("canary").color("yellow").create(&tx).await.unwrap();
+    let found = YBird::query()
+        .find_by(YBird::name.eq("canary"), &tx)
+        .await
+        .unwrap();
+    check("L1463", &found);
+    let total = YBird::query().count(&tx).await.unwrap();
+    check("L1465", &total);
+    let (parrot, created) = green()
+        .first_or_create_with(|| YBird::new().name("parrot"), &tx)
+        .await
+        .unwrap();
+    check("L1467", &created);
+    check("L1468", &parrot.color);
+    check("L1469", &parrot.name);
+    let (same, sql) = capture(green().first_or_create_with(|| YBird::new().name("parakeet"), &tx)).await;
+    check("L1472", &same.unwrap().0);
+    check_sql("L1472", &sql);
+}
+
+#[tokio::test]
+async fn relations__test_find_or_create_by_2() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Bird.find_or_create_by!(color: "green")`: no name, so the create is invalid.
+    let r = YBird::query()
+        .find_or_create_by(YBird::color.eq("green"), YBird::new(), &tx)
+        .await;
+    check_err("L1588", &r);
+}
+
+#[tokio::test]
+async fn relations__test_create_or_find_by() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let none = RSubscriber::query()
+        .find_by(RSubscriber::nick.eq("bob"), &tx)
+        .await
+        .unwrap();
+    check("L1592", &none);
+    RSubscriber::new().nick("bob").create(&tx).await.unwrap();
+    // (Rails' INSERT is `RETURNING "nick"`, loco-orm's the whole row: the text is not compared.)
+    let (found, _) = RSubscriber::query()
+        .create_or_find_by(RSubscriber::nick.eq("bob"), RSubscriber::new(), &tx)
+        .await
+        .unwrap();
+    check("L1596", &found);
+    // `refute_equal subscriber, <the cat>`: the recorded value is the new cat.
+    let (other, _) = RSubscriber::query()
+        .create_or_find_by(RSubscriber::nick.eq("cat"), RSubscriber::new(), &tx)
+        .await
+        .unwrap();
+    check("L1597", &other);
+}
+
+#[tokio::test]
+async fn relations__test_create_or_find_by_with_polluted_scope() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    RSubscriber::new().nick("bob").create(&tx).await.unwrap();
+    let scoped = RSubscriber::query().filter(RSubscriber::nick.eq("alice"));
+    let (found, _) = scoped
+        .create_or_find_by(RSubscriber::nick.eq("bob"), RSubscriber::new(), &tx)
+        .await
+        .unwrap();
+    check("L1605", &found);
+}

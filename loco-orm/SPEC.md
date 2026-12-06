@@ -765,6 +765,7 @@ All take `&E where E: Executor` last and return `impl Future<Output = Result<..>
 | `keyset(&ks)` | `KeysetQuery<..>` | §4.7 |
 | `size(db)`, `is_empty(db)`, `many(db)`, `has_none(db)`, `exactly_one(db)`, `take(db)`, `load(db)` | `usize`, `bool`, `Option<..>`, `Loaded<..>` | relation state (D171): `size` is `COUNT` (a limit applies); `is_empty`/`has_none` one `SELECT 1 .. LIMIT 1`; `many`/`exactly_one` count at most two; `take` is `LIMIT 1` with no added order; `load` returns the `Loaded` rows, whose `size`/`any`/`many`/`reset` send nothing. `update_all` with nothing to set is `Error::Configuration` |
 | `Select::size(db)`, `is_empty(db)`, `many(db)` | `usize`, `bool` | the same predicates on a relation that carries a `select(..)` (D181): `COUNT(*)` over the select as it is, `SELECT 1 .. LIMIT 1`, a count capped at two |
+| `create_or_find_by` reads back with `rewhere` (D181) | `(M, bool)` | after a unique collision the row is read with the condition replacing the query's own conditions on the same columns (Rails `rewhere(attributes).take!`) |
 | `first_or_create_many(shapes, db)`; `change().touch_all(time, db)`, `.touch_all_columns(cols, time, db)` | `Vec<M>`; `u64` | Rails `first_or_create([..])` (the first row alone, else `create_many`); `touch_all(:created_at, time:)`: the named stamp columns and the managed `updated_at` ones, one `UPDATE .. WHERE` (D171) |
 | `batches(size, db)` | `Batches<..>` | §4.10 |
 | `stream(db)` | `impl Stream<Item = Result<M>> + Send` | §4.10; no loads |

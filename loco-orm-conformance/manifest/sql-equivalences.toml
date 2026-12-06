@@ -4541,3 +4541,83 @@ dialect = "postgres"
 reason = "count-derived-table"
 rails = 'SELECT COUNT ( * ) FROM ( SELECT DISTINCT "posts" . "author_id" , "posts" . "legacy_comments_count" FROM "posts" ) SUBQUERY_FOR_COUNT'
 loco = 'SELECT COUNT ( * ) FROM ( SELECT DISTINCT "posts" . "author_id" , "posts" . "legacy_comments_count" FROM "posts" ) AS "__counted"'
+
+[[equivalent]]
+test = "relations__test_create_or_find_by"
+key = "L1596"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'INSERT INTO "subscribers" ( "nick" ) VALUES ( ? ) RETURNING "nick"'
+loco = 'INSERT INTO "subscribers" ( "nick" ) VALUES ( ? ) RETURNING "nick" , "name" , "id" , "books_count" , "update_count"'
+
+[[equivalent]]
+test = "relations__test_create_or_find_by"
+key = "L1596"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'INSERT INTO "subscribers" ( "nick" ) VALUES ( ? ) RETURNING "nick"'
+loco = 'SELECT "subscribers" . "nick" , "subscribers" . "name" , "subscribers" . "id" , "subscribers" . "books_count" , "subscribers" . "update_count" FROM "subscribers" WHERE "subscribers" . "nick" = ? ORDER BY "subscribers" . "nick" ASC LIMIT ?'
+
+[[equivalent]]
+test = "relations__test_create_with_block"
+key = "L1373"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'INSERT INTO "birds" ( "name" , "color" ) VALUES ( ? , ? ) RETURNING "id"'
+loco = 'INSERT INTO "birds" ( "name" , "color" ) VALUES ( ? , ? ) RETURNING "id" , "name" , "color" , "pirate_id"'
+
+[[equivalent]]
+test = "relations__test_first_or_create_bang_with_valid_block"
+key = "L1472"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "birds" . * FROM "birds" WHERE "birds" . "color" = ? ORDER BY "birds" . "id" ASC LIMIT ?'
+loco = 'SELECT "birds" . "id" , "birds" . "name" , "birds" . "color" , "birds" . "pirate_id" FROM "birds" WHERE "birds" . "color" = ? ORDER BY "birds" . "id" ASC LIMIT ?'
+
+[[equivalent]]
+test = "relations__test_first_or_create_with_block"
+key = "L1424"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "birds" . * FROM "birds" WHERE "birds" . "color" = ? ORDER BY "birds" . "id" ASC LIMIT ?'
+loco = 'SELECT "birds" . "id" , "birds" . "name" , "birds" . "color" , "birds" . "pirate_id" FROM "birds" WHERE "birds" . "color" = ? ORDER BY "birds" . "id" ASC LIMIT ?'
+
+[[equivalent]]
+test = "relations__test_create_or_find_by"
+key = "L1596"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'INSERT INTO "subscribers" ( "nick" ) VALUES ( ? ) RETURNING "nick"'
+loco = 'INSERT INTO "subscribers" ( "nick" ) VALUES ( ? ) RETURNING "nick" , "name" , "id" , "books_count" , "update_count"'
+
+[[equivalent]]
+test = "relations__test_create_or_find_by"
+key = "L1596"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'INSERT INTO "subscribers" ( "nick" ) VALUES ( ? ) RETURNING "nick"'
+loco = 'SELECT "subscribers" . "nick" , "subscribers" . "name" , "subscribers" . "id" , "subscribers" . "books_count" , "subscribers" . "update_count" FROM "subscribers" WHERE "subscribers" . "nick" = ? ORDER BY "subscribers" . "nick" ASC LIMIT ?'
+
+[[equivalent]]
+test = "relations__test_create_with_block"
+key = "L1373"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'INSERT INTO "birds" ( "name" , "color" ) VALUES ( ? , ? ) RETURNING "id"'
+loco = 'INSERT INTO "birds" ( "name" , "color" ) VALUES ( ? , ? ) RETURNING "id" , "name" , "color" , "pirate_id"'
+
+[[equivalent]]
+test = "relations__test_first_or_create_bang_with_valid_block"
+key = "L1472"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "birds" . * FROM "birds" WHERE "birds" . "color" = ? ORDER BY "birds" . "id" ASC LIMIT ?'
+loco = 'SELECT "birds" . "id" , "birds" . "name" , "birds" . "color" , "birds" . "pirate_id" FROM "birds" WHERE "birds" . "color" = ? ORDER BY "birds" . "id" ASC LIMIT ?'
+
+[[equivalent]]
+test = "relations__test_first_or_create_with_block"
+key = "L1424"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "birds" . * FROM "birds" WHERE "birds" . "color" = ? ORDER BY "birds" . "id" ASC LIMIT ?'
+loco = 'SELECT "birds" . "id" , "birds" . "name" , "birds" . "color" , "birds" . "pirate_id" FROM "birds" WHERE "birds" . "color" = ? ORDER BY "birds" . "id" ASC LIMIT ?'

@@ -20,11 +20,37 @@ pub struct Thing {
     pub kind: String,
 }
 
-const SQLITE_DDL: [&str; 1] = ["CREATE TABLE r5_things (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, kind TEXT NOT NULL)"];
-const POSTGRES_DDL: [&str; 2] = [
-    "DROP TABLE IF EXISTS r5_things",
-    "CREATE TABLE r5_things (id bigserial PRIMARY KEY, name text NOT NULL, kind text NOT NULL)",
+/// Keyed on a string, so `create_or_find_by` has a unique index to collide with.
+#[model(table = "r5_subs")]
+pub struct Sub {
+    #[key]
+    pub nick: String,
+    pub note: Option<String>,
+}
+
+const SQLITE_DDL: [&str; 2] = [
+    "CREATE TABLE r5_things (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, kind TEXT NOT NULL)",
+    "CREATE TABLE r5_subs (nick TEXT PRIMARY KEY, note TEXT)",
 ];
+const POSTGRES_DDL: [&str; 4] = [
+    "DROP TABLE IF EXISTS r5_things",
+    "DROP TABLE IF EXISTS r5_subs",
+    "CREATE TABLE r5_things (id bigserial PRIMARY KEY, name text NOT NULL, kind text NOT NULL)",
+    "CREATE TABLE r5_subs (nick text PRIMARY KEY, note text)",
+];
+
+/// Rails `Sub.where(nick: "alice").create_or_find_by(nick: "bob")` when `bob` exists: the read
+/// back is `rewhere(nick: "bob")`, so the scope's own `nick` condition does not hide the row.
+async fn guide_create_or_find_by_scope(db: &Db) -> Result<()> {
+    Sub::new().nick("bob").create(db).await?;
+    let scoped = Sub::query().filter(Sub::nick.eq("alice"));
+    let (found, created) = scoped
+        .create_or_find_by(Sub::nick.eq("bob"), Sub::new(), db)
+        .await?;
+    assert_eq!(found.nick, "bob");
+    assert!(!created);
+    Ok(())
+}
 
 /// Rails `Thing.select(:name, :kind)` followed by `size`, `empty?` and `many?`.
 async fn guide_select_state(db: &Db) -> Result<()> {
@@ -47,6 +73,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         Thing::new().name(name).kind(kind).create(db).await?;
     }
     guide_select_state(db).await?;
+    guide_create_or_find_by_scope(db).await?;
     Ok(())
 }
 
@@ -65,5 +92,6 @@ async fn postgres() -> Result<()> {
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
     raw::execute("DROP TABLE r5_things").run(&db).await?;
+    raw::execute("DROP TABLE r5_subs").run(&db).await?;
     Ok(())
 }

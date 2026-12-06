@@ -1605,7 +1605,13 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
         C: IntoCond<S, I>,
         N: PartialRow<M>,
     {
-        let scope = self.filter(condition);
+        // Rails reads the row back with `rewhere(attributes)`: the condition replaces the
+        // query's own conditions on the same columns (D181), so a scope that pins `nick =
+        // 'alice'` does not hide the `nick = 'bob'` row the insert collided with.
+        let node = condition.into_cond_node();
+        let reread = self.clone().rewhere_node(node.clone());
+        let mut scope = self;
+        scope.ast.and_filter(node);
         // The insert runs in a savepoint of an open transaction (a refused insert would
         // otherwise abort a PostgreSQL transaction); the guard reports its events and
         // rolls back on drop or cancellation.
@@ -1625,7 +1631,7 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
         match outcome {
             Ok(made) => Ok((made, true)),
             Err(error) if error.is_unique_violation() || taken(&error) => {
-                match scope.first(db).await? {
+                match reread.first(db).await? {
                     Some(found) => Ok((found, false)),
                     None => Err(error),
                 }

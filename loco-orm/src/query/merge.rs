@@ -266,12 +266,16 @@ impl<M: Model, S, L> Query<M, S, L> {
 
     /// Replace the conditions on the columns this condition tests, then add it: `where`
     /// after `unscope(where: column)` (Rails `rewhere`).
-    pub fn rewhere<C, I>(mut self, condition: C) -> Self
+    pub fn rewhere<C, I>(self, condition: C) -> Self
     where
         C: IntoCond<S, I>,
     {
-        let cond = Some(condition.into_cond_node());
-        self.ast.filter = merge_terms(self.ast.filter.take(), cond);
+        self.rewhere_node(condition.into_cond_node())
+    }
+
+    /// [`rewhere`](Self::rewhere) with the condition already a node.
+    pub(crate) fn rewhere_node(mut self, node: Node) -> Self {
+        self.ast.filter = merge_terms(self.ast.filter.take(), Some(node));
         self
     }
 
