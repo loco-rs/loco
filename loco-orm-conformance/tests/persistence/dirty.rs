@@ -471,3 +471,42 @@ async fn dirty__test_partial_insert_off_with_changed_composite_identity_primary_
     }
     unreachable!("composite key");
 }
+
+/// With partial writes on, saving a record nobody changed sends nothing. (The partial-writes-off
+/// half of `test_partial_update` has no counterpart: a write names only the changed columns.)
+#[tokio::test]
+async fn dirty__test_partial_update() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let pirate = StampedPirate::new().catchphrase("foo").create(&tx).await.unwrap();
+    let (_, sql) = capture(async {
+        let once = pirate.clone().change().update(&tx).await?;
+        once.change().update(&tx).await
+    })
+    .await;
+    check("L370", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn dirty__test_partial_update_with_optimistic_locking() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let person = CountedPerson::new().first_name("foo").create(&tx).await.unwrap();
+    let (_, sql) = capture(async {
+        let once = person.change().update(&tx).await?;
+        once.change().update(&tx).await
+    })
+    .await;
+    // L390 reads a lock version that the partial-writes-off saves before it moved.
+    check("L389", &sql.statements.len());
+}
+
+/// A failed `create` consumes its shape: there is no half-saved object whose `changed` list
+/// survives (`failed-save-state`).
+#[tokio::test]
+async fn dirty__test_changed_attributes_should_be_preserved_if_save_failure() {
+    if known_gap(OracleDialect::Sqlite, "failed-save-state") || known_gap(OracleDialect::Postgres, "failed-save-state") {
+        return;
+    }
+    unreachable!("failed-save-state");
+}

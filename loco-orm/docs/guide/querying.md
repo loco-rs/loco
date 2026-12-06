@@ -2946,7 +2946,7 @@ pub struct Pirate {
 }
 ```
 
-`Pirate::primary_key()` is `"id"`, and `Pirate::query_constraints_list()` is `None` (a model has one
+`Pirate::query_constraints_list()` is `None` (a model has one
 key column; `query_constraints` is a gap). A class-level verb inside `scoping { }` is an
 explicit query: `Topic::filter(scope).filter(Topic::id.eq(id)).first(db).await.required()`.
 Tested in `loco-orm/tests/d2_features.rs`.

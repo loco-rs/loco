@@ -1884,6 +1884,7 @@ impl<'a> Generator<'a> {
             let nullable = field.nullable;
             let has_default = field.has_default || field.key || field.managed;
             let is_key = field.key;
+            let readonly_col = field.readonly;
             match &field.kind {
                 FieldKind::Plain => {
                     infos.push(quote! {
@@ -1894,6 +1895,7 @@ impl<'a> Generator<'a> {
                             nullable: #nullable,
                             has_default: #has_default,
                             primary_key: #is_key,
+                            readonly: #readonly_col,
                         }
                     });
                     named.push(if nullable {
@@ -1933,6 +1935,7 @@ impl<'a> Generator<'a> {
                             nullable: false,
                             has_default: false,
                             primary_key: false,
+                            readonly: false,
                         }
                     });
                     infos.push(quote! {
@@ -1943,6 +1946,7 @@ impl<'a> Generator<'a> {
                             nullable: false,
                             has_default: false,
                             primary_key: false,
+                            readonly: false,
                         }
                     });
                     let id_offset = offset + 1;
@@ -4126,7 +4130,7 @@ impl<'a> Generator<'a> {
 
                     /// Mark the column changed whatever its value (`attribute_will_change!`).
                     #[must_use]
-                    pub fn will_change<C: #p::Column<Model = #model>>(self, column: C) -> Self {
+                    pub fn will_change<C: #p::Column<Model = #model> + #module::__settable>(self, column: C) -> Self {
                         Self(self.0.will_change(column))
                     }
 

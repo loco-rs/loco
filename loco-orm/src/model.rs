@@ -32,6 +32,8 @@ pub struct ColumnInfo {
     pub has_default: bool,
     /// Whether the column is (part of) the primary key.
     pub primary_key: bool,
+    /// `#[column(readonly)]` (Rails `attr_readonly`).
+    pub readonly: bool,
 }
 
 /// A struct that maps to one table.
@@ -658,12 +660,6 @@ pub trait Keyed: Model {
     /// The key of every row.
     fn ids<E: Executor>(db: &E) -> impl Future<Output = Result<Vec<Self::Key>>> + Send {
         async move { Query::<Self>::new().ids(db).await }
-    }
-
-    /// The key column's name (Rails `primary_key`).
-    #[must_use]
-    fn primary_key() -> &'static str {
-        Self::KEY_COLUMN
     }
 
     /// The columns rows are addressed by when they are not the primary key (Rails

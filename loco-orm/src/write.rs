@@ -1156,7 +1156,7 @@ enum Target<M> {
 pub struct Changes<M, T> {
     sets: Vec<(&'static str, Node)>,
     /// Columns marked changed whatever their value (`will_change`).
-    forced: Vec<&'static str>,
+    forced: Vec<(&'static str, Bind)>,
     /// Values `clear_change` kept in memory without a pending write.
     accepted: Vec<(&'static str, Bind)>,
     target: Target<M>,
@@ -1355,11 +1355,8 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                 )
             }),
         );
-        for name in &self.forced {
-            if changes.iter().any(|c| c.column().name() == *name) {
-                continue;
-            }
-            if let Some(was) = M::COLUMNS.iter().position(|c| c.name == *name).and_then(|at| stored.get(at)) {
+        for (name, was) in &self.forced {
+            if !changes.iter().any(|c| c.column().name() == *name) {
                 changes.push(AttributeChange::new(name, was.clone(), Some(was.clone())));
             }
         }
@@ -1414,10 +1411,10 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     pub fn will_change<C: Column<Model = M>>(mut self, column: C) -> Self {
         if let Some(stored) = self.attribute_was_bind(column) {
             if !self.sets.iter().any(|(name, _)| *name == C::NAME) {
-                self.sets.push((C::NAME, Node::Bind(stored)));
+                self.sets.push((C::NAME, Node::Bind(stored.clone())));
             }
-            if !self.forced.contains(&C::NAME) {
-                self.forced.push(C::NAME);
+            if !self.forced.iter().any(|(name, _)| *name == C::NAME) {
+                self.forced.push((C::NAME, stored));
             }
         }
         self
@@ -1428,7 +1425,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     /// [`changes`](Self::changes) and [`attribute`](Self::attribute) still reads the value.
     #[must_use]
     pub fn clear_change<C: Column<Model = M>>(mut self, _column: C) -> Self {
-        self.forced.retain(|name| *name != C::NAME);
+        self.forced.retain(|(name, _)| *name != C::NAME);
         if let Some(at) = self.sets.iter().position(|(name, _)| *name == C::NAME) {
             if let (_, Node::Bind(bind)) = self.sets.remove(at) {
                 self.accepted.retain(|(name, _)| *name != C::NAME);
@@ -1450,7 +1447,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     #[must_use]
     pub fn restore<C: Column<Model = M>>(mut self, _column: C) -> Self {
         self.sets.retain(|(name, _)| *name != C::NAME);
-        self.forced.retain(|name| *name != C::NAME);
+        self.forced.retain(|(name, _)| *name != C::NAME);
         self.accepted.retain(|(name, _)| *name != C::NAME);
         self
     }
@@ -1494,7 +1491,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                 Node::Bind(bind) => {
                     let at = M::COLUMNS.iter().position(|c| c.name == *name);
                     match at.and_then(|i| current.get(i)) {
-                        Some(existing) => !same_bind(existing, bind) || forced.contains(name),
+                        Some(existing) => !same_bind(existing, bind) || forced.iter().any(|(forced, _)| forced == name),
                         None => true,
                     }
                 }

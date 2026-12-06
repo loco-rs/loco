@@ -145,7 +145,7 @@ reports drift instead.
 | Attribute | Meaning |
 |---|---|
 | `#[column(name = "type")]` | exact column name (always quoted); use when the name is a Rust keyword, differs in case, or collides with a verb (§2.6) |
-| `#[column(readonly)]` | Rails `attr_readonly` (D163): the create shape sets it, the changeset has no setter and no `set_some` for it; an attempt to write it after create does not compile |
+| `#[column(readonly)]` | Rails `attr_readonly` (D163): the create shape sets it, the changeset has no setter and no `set_some` for it; an attempt to write it after create does not compile; an upsert's `update_all_columns()` skips it; a query-level `update_all` has no setter for it either (stricter than Rails) |
 | `#[column(default)]` | the database has a default; the field is optional in `M::new()` and read back after insert |
 | `#[column(generate = path)]` | `path: fn() -> T` fills the column on create (and `insert_many`, `upsert`) when the caller left it unset, before validation; a value the caller sets wins; the field is optional in `M::new()` (D158) |
 | `#[column(generate)]` | no default: a `before_validation` / `before_create` callback fills it with `Draft::set`; still unset at the INSERT is `Error::Validation` (`ErrorKind::Blank`) and no statement runs (D158) |
@@ -1676,7 +1676,7 @@ query is dropped from the subquery.
   and unsaved records have no counterpart (R17). `will_change(col)` (D163, `attribute_will_change!`) lists the column
   as changed with the stored value on both sides and `update` writes it; `clear_change(col)`
   (`clear_attribute_change`) drops the pending write and keeps the value readable through `attribute(col)`.
-  `Keyed::primary_key()` and `query_constraints_list()` (`None` for a one-column key) are the reflection readers.
+  `Keyed::query_constraints_list()` (`None` for a one-column key; a model with composite keys overrides it) is the reflection reader. `will_change` is not offered for a readonly column.
 - `create_with` (D123): `Query::create_with(shape)` (later calls replace per column),
   `without_create_with()`, `scope_for_create()` (typed `get(col)`), `create(new, db)` and
   `first_or_create(new, db) -> (M, bool)` start a row from `new`, over `create_with`, over

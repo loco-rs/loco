@@ -202,7 +202,7 @@ area = "persistence"
 ruby = "test_virtual_attribute_will_change"
 class = "DirtyTest"
 kind = "def"
-status = "port"
+status = "na(R11)"
 decision = "D163"
 tags = ["was:na(R11)", "d2:was:deferred(virtual-attributes)"]
 
@@ -357,7 +357,7 @@ area = "persistence"
 ruby = "test_changes_to_save_should_not_mutate_array_of_hashes"
 class = "DirtyTest"
 kind = "def"
-status = "port"
+status = "na(R09)"
 decision = "D163"
 tags = ["was:na(R11)", "d2:was:deferred(dirty-tracking)"]
 
@@ -379,7 +379,7 @@ area = "persistence"
 ruby = "test_field_named_field"
 class = "DirtyTest"
 kind = "def"
-status = "port"
+status = "na(R11)"
 decision = "D163"
 tags = ["was:na(R11)", "t1e:was:deferred(dirty-tracking)", "d2:was:deferred(virtual-attributes)"]
 
@@ -401,7 +401,7 @@ area = "persistence"
 ruby = "test_datetime_attribute_doesnt_change_if_zone_is_modified_in_string"
 class = "DirtyTest"
 kind = "def"
-status = "port"
+status = "na(R04)"
 decision = "D163"
 tags = ["was:na(R14)", "d2:was:deferred(time-zone-aware)"]
 
@@ -441,7 +441,7 @@ area = "persistence"
 ruby = "test_in_place_mutation_for_binary"
 class = "DirtyTest"
 kind = "test"
-status = "port"
+status = "na(R09)"
 decision = "D163"
 tags = ["was:na(R11)", "d2:was:deferred(dirty-tracking)"]
 
@@ -470,7 +470,7 @@ area = "persistence"
 ruby = "test_attribute_changed?_doesn't_compute_in-place_changes_for_unrelated_attributes"
 class = "DirtyTest"
 kind = "test"
-status = "port"
+status = "na(R11)"
 decision = "D163"
 tags = ["spec-gap:12.8", "d2:was:deferred(dirty-tracking)"]
 
@@ -481,7 +481,7 @@ area = "persistence"
 ruby = "test_attribute_will_change!_doesn't_try_to_save_non-persistable_attributes"
 class = "DirtyTest"
 kind = "test"
-status = "port"
+status = "na(R11)"
 decision = "D163"
 tags = ["was:na(R11)", "t1e:was:deferred(dirty-tracking)", "d2:was:deferred(virtual-attributes)"]
 
@@ -492,7 +492,7 @@ area = "persistence"
 ruby = "test_virtual_attributes_are_not_written_with_partial_writes_off"
 class = "DirtyTest"
 kind = "test"
-status = "port"
+status = "na(R11)"
 decision = "D163"
 tags = ["was:na(R11)", "d2:was:deferred(virtual-attributes)"]
 
@@ -615,7 +615,7 @@ area = "persistence"
 ruby = "test_partial_insert_off_with_unchanged_default_function_attribute"
 class = "DirtyTest"
 kind = "test"
-status = "port"
+status = "na(R17)"
 decision = "D163"
 tags = ["was:na(R11)", "d2:was:deferred(dirty-tracking)"]
 
@@ -626,7 +626,7 @@ area = "persistence"
 ruby = "test_partial_insert_off_with_changed_default_function_attribute"
 class = "DirtyTest"
 kind = "test"
-status = "port"
+status = "na(R17)"
 decision = "D163"
 tags = ["was:na(R11)", "d2:was:deferred(dirty-tracking)"]
 

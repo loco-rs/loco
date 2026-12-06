@@ -196,7 +196,7 @@ impl<M: Writable, S: CanUpdate, R> UpsertOn<M, S, R> {
     }
 
     /// On a conflict set every column the rows set to its proposed value, except the
-    /// conflict target, the key and `created_at` (Rails' default for `upsert_all`).
+    /// conflict target, the key, `#[column(readonly)]` columns and `created_at` (Rails' default for `upsert_all`).
     pub fn update_all_columns(mut self) -> UpsertOn<M, Updating, R> {
         self.all = true;
         self.into_state()
@@ -308,7 +308,7 @@ impl<M: Writable, S: Ready, R> UpsertOn<M, S, R> {
             for column in columns {
                 let info = M::COLUMNS.iter().find(|c| c.name == *column);
                 let keep = !self.target.contains(column)
-                    && !info.is_some_and(|c| c.primary_key)
+                    && !info.is_some_and(|c| c.primary_key || c.readonly)
                     && !M::CREATED_AT.contains(column)
                     && (!M::UPDATED_AT.contains(column) || explicit_stamps.contains(column))
                     && !copy.contains(column);

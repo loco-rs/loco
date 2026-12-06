@@ -623,3 +623,28 @@ macro_rules! after_commit_dedupe {
 
 after_commit_dedupe!(transaction_callbacks__test_created_callback_called_on_last_to_save_of_separate_instances_in_a_transaction);
 after_commit_dedupe!(transaction_callbacks__test_updated_callback_called_on_last_to_save_of_separate_instances_in_a_transaction);
+
+/// Commit and rollback callbacks cannot fail (`fn(&M, Op)`): a callback that raises, and the
+/// state a raise leaves behind, are not expressible (`commit-callback-writes`).
+macro_rules! fallible_callbacks {
+    ($($name:ident),*) => {$(
+        #[tokio::test]
+        async fn $name() {
+            if known_gap(OracleDialect::Sqlite, "commit-callback-writes")
+                || known_gap(OracleDialect::Postgres, "commit-callback-writes")
+            {
+                return;
+            }
+            unreachable!("a commit callback cannot fail");
+        }
+    )*};
+}
+
+fallible_callbacks!(
+    transaction_callbacks__test_before_commit_exception_should_pop_transaction_stack,
+    transaction_callbacks__test_after_commit_callback_should_not_swallow_errors,
+    transaction_callbacks__test_after_commit_callback_when_raise_should_not_restore_state,
+    transaction_callbacks__test_after_rollback_callback_should_not_swallow_errors_when_set_to_raise,
+    transaction_callbacks__test_after_rollback_callback_when_raise_should_restore_state,
+    transaction_callbacks__test_after_commit_chain_not_called_on_errors
+);

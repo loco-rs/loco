@@ -1567,7 +1567,7 @@ async fn persistence__test_update_columns_with_one_changed_and_one_updated() {
 async fn persistence__test_primary_key_stays_the_same() {
     use loco_orm_conformance::models::ClothingItem;
     let cx = Cx::new(FIXTURES).await;
-    check("L1747", &ClothingItem::primary_key());
+    check("L1747", &<ClothingItem as Keyed>::KEY_COLUMN);
     let _ = cx;
 }
 
