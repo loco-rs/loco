@@ -15,7 +15,7 @@ note: the trait `Iterator` must be implemented
    = help: items from traits can only be used if the trait is implemented and in scope
    = note: the following traits define an item `find`, perhaps you need to implement one of them:
            candidate #1: `Iterator`
-           candidate #2: `loco_orm::Keyed`
+           candidate #2: `Keyed`
 
 error[E0277]: the trait bound `Ebook: Writable` is not satisfied
   --> tests/ui/r2_view_id_is_not_key.rs:28:11
@@ -28,17 +28,21 @@ help: the trait `Writable` is not implemented for `Ebook`
    |
 19 | pub struct Ebook {
    | ^^^^^^^^^^^^^^^^
-help: the trait `Writable` is implemented for `Book`
-  --> tests/ui/r2_view_id_is_not_key.rs:6:1
-   |
- 6 | #[model(table = "books")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^
-note: required by a bound in `loco_orm::Record::delete::{anon_assoc#0}`
+   = help: the following other types implement trait `Writable`:
+             Book
+             loco_orm::guide::bookstore::Account
+             loco_orm::guide::bookstore::Author
+             loco_orm::guide::bookstore::Book
+             loco_orm::guide::bookstore::Customer
+             loco_orm::guide::bookstore::Employee
+             loco_orm::guide::bookstore::Item
+             loco_orm::guide::bookstore::LineItem
+           and $N others
+note: required by a bound in `Record::delete::{anon_assoc#0}`
   --> src/model.rs
    |
    |         Self: Writable,
    |               ^^^^^^^^ required by this bound in `Record::delete::{anon_assoc#0}`
-   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0277]: the trait bound `Ebook: Writable` is not satisfied
   --> tests/ui/r2_view_id_is_not_key.rs:28:5
@@ -51,11 +55,16 @@ help: the trait `Writable` is not implemented for `Ebook`
    |
 19 | pub struct Ebook {
    | ^^^^^^^^^^^^^^^^
-help: the trait `Writable` is implemented for `Book`
-  --> tests/ui/r2_view_id_is_not_key.rs:6:1
-   |
- 6 | #[model(table = "books")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: the following other types implement trait `Writable`:
+             Book
+             loco_orm::guide::bookstore::Account
+             loco_orm::guide::bookstore::Author
+             loco_orm::guide::bookstore::Book
+             loco_orm::guide::bookstore::Customer
+             loco_orm::guide::bookstore::Employee
+             loco_orm::guide::bookstore::Item
+             loco_orm::guide::bookstore::LineItem
+           and $N others
 note: required by a bound in `delete`
   --> src/model.rs
    |
@@ -64,7 +73,6 @@ note: required by a bound in `delete`
    |     where
    |         Self: Writable,
    |               ^^^^^^^^ required by this bound in `Record::delete`
-   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0277]: the trait bound `Ebook: Writable` is not satisfied
   --> tests/ui/r2_view_id_is_not_key.rs:28:22
@@ -77,11 +85,16 @@ help: the trait `Writable` is not implemented for `Ebook`
    |
 19 | pub struct Ebook {
    | ^^^^^^^^^^^^^^^^
-help: the trait `Writable` is implemented for `Book`
-  --> tests/ui/r2_view_id_is_not_key.rs:6:1
-   |
- 6 | #[model(table = "books")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: the following other types implement trait `Writable`:
+             Book
+             loco_orm::guide::bookstore::Account
+             loco_orm::guide::bookstore::Author
+             loco_orm::guide::bookstore::Book
+             loco_orm::guide::bookstore::Customer
+             loco_orm::guide::bookstore::Employee
+             loco_orm::guide::bookstore::Item
+             loco_orm::guide::bookstore::LineItem
+           and $N others
 note: required by a bound in `delete`
   --> src/model.rs
    |
@@ -90,4 +103,3 @@ note: required by a bound in `delete`
    |     where
    |         Self: Writable,
    |               ^^^^^^^^ required by this bound in `Record::delete`
-   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

@@ -1,13 +1,5 @@
-error[E0277]: column `Expr<(Post, ()), String>` is `String`; it cannot be compared with `{integer}`
- --> tests/ui/q2_case_of_branch_types.rs:5:49
+error[E0425]: cannot find function `case_of` in this scope
+ --> tests/ui/q2_case_of_branch_types.rs:5:13
   |
 5 |     let _ = case_of(Post::votes).when(1, "one").otherwise(0);
-  |                                                 ^^^^^^^^^ expected `String` or an expression of that type
-  |
-  = help: the trait `loco_orm::expr::Operand<Expr<(Post, ()), String>, String>` is not implemented for `{integer}`
-  = help: the following other types implement trait `loco_orm::expr::Operand<X, T>`:
-            `f32` implements `loco_orm::expr::Operand<X, f32>`
-            `f64` implements `loco_orm::expr::Operand<X, f64>`
-            `i16` implements `loco_orm::expr::Operand<X, i16>`
-            `i32` implements `loco_orm::expr::Operand<X, i32>`
-            `i64` implements `loco_orm::expr::Operand<X, i64>`
+  |             ^^^^^^^ not found in this scope

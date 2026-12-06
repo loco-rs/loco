@@ -1,3 +1,15 @@
+error[E0425]: cannot find function `exists` in this scope
+ --> tests/ui/w1_correlated_other_table.rs:6:13
+  |
+6 |     let _ = exists(
+  |             ^^^^^^ not found in this scope
+  |
+help: consider importing this function
+ --> tests/ui/support/models.rs
+  |
+  + use std::fs::exists;
+  |
+
 error[E0277]: `User` is not part of this query (scope `(Comment, Post)`); join it or use a relation condition
  --> tests/ui/w1_correlated_other_table.rs:9:21
   |

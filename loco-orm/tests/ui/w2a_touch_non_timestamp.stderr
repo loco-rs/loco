@@ -12,7 +12,7 @@ help: the following other types implement trait `loco_orm::write::Stamped`
    | impl Stamped for crate::types::NaiveDateTime {}
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `loco_orm::NaiveDateTime`
    = note: required for `post::title` to implement `StampColumns<Post>`
-note: required by a bound in `loco_orm::Record::touch_columns::{anon_assoc#0}`
+note: required by a bound in `Record::touch_columns::{anon_assoc#0}`
   --> src/model.rs
    |
    |         C: crate::write::StampColumns<Self> + Send,

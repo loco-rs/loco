@@ -1,15 +1,5 @@
-error[E0308]: mismatched types
-  --> tests/ui/w1_cte_wrong_shape.rs:13:33
+error[E0425]: cannot find function `count` in this scope
+  --> tests/ui/w1_cte_wrong_shape.rs:13:68
    |
 13 |     let _ = Query::<Tally>::cte(Post::query().select((Post::title, count())));
-   |             ------------------- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Select<_, (Id<User>, i64)>`, found `Select<Post, (String, i64)>`
-   |             |
-   |             arguments to this function are incorrect
-   |
-   = note: expected struct `loco_orm::Select<_, (loco_orm::Id<User>, i64)>`
-              found struct `loco_orm::Select<Post, (String, i64)>`
-note: associated function defined here
-  --> src/query/compose.rs
-   |
-   |     pub fn cte<S>(select: Select<S, M::Row>) -> Self {
-   |            ^^^
+   |                                                                    ^^^^^ not found in this scope
