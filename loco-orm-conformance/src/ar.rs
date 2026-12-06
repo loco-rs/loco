@@ -365,8 +365,6 @@ pub mod assoc {
     pub mod k1;
     pub mod n1;
     pub mod n2;
-    pub mod a3;
-    pub mod a5;
     pub mod a6;
     /// Unit R4: the `where_test` and `update_all_test` models (`src/ar/assoc/r4.rs`).
     pub mod r4;

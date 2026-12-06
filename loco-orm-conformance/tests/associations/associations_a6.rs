@@ -4,10 +4,9 @@
 use crate::common::relation;
 use loco_orm_conformance::ar::assoc::a2::{Ship, ShipPart};
 use loco_orm_conformance::ar::assoc::a6::{
-    CategoryPost, FirstAuthor, FirstPost, MComment, PComment, PPost, SpecialCategory,
+    AHuman, AInterest, CategoryPost, FirstAuthor, FirstPost, MComment, PComment, PPost, SpecialCategory,
 };
 use loco_orm_conformance::ar::assoc::f1::{Author, AuthorFavorite, Comment, Person, Post, Reader};
-use loco_orm_conformance::ar::assoc::i1::{Human, Interest};
 use loco_orm_conformance::prelude::*;
 
 /// `PreloaderTest`'s fixtures (`associations_test.rb:827`) that the ported rows read.
@@ -177,7 +176,10 @@ async fn associations__test_preload_does_not_concatenate_duplicate_records() {
     let cx = Cx::new(PRELOAD_FIXTURES).await;
     let tx = cx.tx().await;
     let post = PPost::find(1, &tx).await.unwrap();
-    post.related(PPost::comments).create(PComment::new().body("A new comment"), &tx).await.unwrap();
+    post.related(PPost::comments)
+        .create(PComment::new().body("A new comment"), &tx)
+        .await
+        .unwrap();
     // The same post twice in the rows (`post.reload` and `post` are one record in Rails): each
     // copy gets the comments once, not twice.
     let loaded = PPost::query()
@@ -195,14 +197,15 @@ async fn associations__test_first_works_on_loaded_associations() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let david = FirstAuthor::find(1, &tx).await.unwrap();
-    let first = david.related(FirstAuthor::first_posts)
+    let first = david
+        .related(FirstAuthor::first_posts)
         .order_by(FirstPost::id.asc())
         .first(&tx)
         .await
         .unwrap();
     check("L657", &first);
-    // O1: L659 `assert_no_queries { david.first_posts.first! }` over the loaded target: the
-    // accessor is sync by type (D178).
+    // L658/L659 (`loaded?`, `assert_no_queries { first! }`): the block holds no value of ours,
+    // only the zero-statement count of a sync accessor on loaded data (D178).
 }
 
 #[tokio::test]
@@ -210,13 +213,15 @@ async fn associations__test_pluck_uses_loaded_target() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let david = FirstAuthor::find(1, &tx).await.unwrap();
-    let titles = david.related(FirstAuthor::first_posts)
+    let titles = david
+        .related(FirstAuthor::first_posts)
         .select(FirstPost::title)
         .all(&tx)
         .await
         .unwrap();
     check("L664", &titles);
-    // O1: L666 `assert_no_queries { david.first_posts.pluck(:title) }` (loaded target, D178).
+    // L665/L666: `loaded?` and the zero-statement count of the loaded accessor (D178); the
+    // block holds no value of ours.
 }
 
 #[tokio::test]
@@ -224,13 +229,15 @@ async fn associations__test_pick_uses_loaded_target() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let david = FirstAuthor::find(1, &tx).await.unwrap();
-    let title = david.related(FirstAuthor::first_posts)
+    let title = david
+        .related(FirstAuthor::first_posts)
         .select(FirstPost::title)
         .first(&tx)
         .await
         .unwrap();
     check("L671", &title);
-    // O1: L673 `assert_no_queries { david.first_posts.pick(:title) }` (loaded target, D178).
+    // L672/L673: `loaded?` and the zero-statement count of the loaded accessor (D178); the
+    // block holds no value of ours.
 }
 
 #[tokio::test]
@@ -270,24 +277,25 @@ async fn associations__test_loading_the_association_target_should_load_most_rece
 async fn associations__test_inverses_get_set_of_subsets_of_the_association() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let human = Human::new().create(&tx).await.unwrap();
-    Interest::new()
+    let human = AHuman::new().create(&tx).await.unwrap();
+    AInterest::new()
         .human_id(human.id)
         .create(&tx)
         .await
         .unwrap();
-    let human = Human::find(*human.id.get(), &tx).await.unwrap();
-    let (_, sql) = capture(async {
-        human
-            .related(Human::interests)
-            .order_by(Interest::id.asc())
-            .first(&tx)
+    let human = AHuman::find(*human.id.get(), &tx).await.unwrap();
+    // `human.interests.where("1=1").first`: the interests of the held human, in one statement;
+    // the declared inverse fills each interest's `human` without another.
+    let (loaded, sql) = capture(async {
+        AHuman::query()
+            .with(AHuman::interests.order_by(AInterest::id.asc()))
+            .preload(vec![human], &tx)
             .await
             .unwrap()
     })
     .await;
-    // O1: the `assert_equal human, ...first.human` value sits inside the counted block.
-    check("L650", &sql.statements.len());
+    check("L650/3:assert_equal", &sql.statements.len());
+    check("L650/0:assert_equal", &loaded[0].interests()[0].human());
 }
 
 #[tokio::test]

@@ -173,3 +173,28 @@ pub struct SpecialCategory {
     pub categorizations_count: Option<i32>,
 }
 crate::ser_model!(SpecialCategory);
+
+/// `Human` / `Interest` with `inverse_of` (`human.rb`, `interest.rb`). `Human#add_callback_called`
+/// is a Ruby attribute (`attr_accessor`, false until the add callback runs); the record shows it.
+#[model(table = "humans")]
+#[has_many(interests: AInterest, foreign_key = human_id, inverse_of = human)]
+pub struct AHuman {
+    pub id: Id<AHuman>,
+    pub name: Option<String>,
+}
+impl crate::ser::Ser for AHuman {
+    fn ser(&self) -> serde_json::Value {
+        let mut v = crate::ser::record(self);
+        v["attributes"]["add_callback_called"] = serde_json::json!(false);
+        v
+    }
+}
+
+#[model(table = "interests")]
+#[belongs_to(human: AHuman, inverse_of = interests)]
+pub struct AInterest {
+    pub id: Id<AInterest>,
+    pub topic: Option<String>,
+    pub human_id: Option<Id<AHuman>>,
+}
+crate::ser_model!(AInterest);
