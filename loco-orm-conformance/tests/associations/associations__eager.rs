@@ -13,7 +13,8 @@ use loco_orm_conformance::ar::assoc::f3::{
 use loco_orm_conformance::ar::assoc::e3;
 use loco_orm_conformance::ar::assoc::e4;
 use loco_orm_conformance::ar::assoc::t3;
-use loco_orm_conformance::fixtures::pirates;
+use loco_orm_conformance::fixtures::{jobs, people, pirates};
+use loco_orm_conformance::ar::assoc::j1;
 use loco_orm_conformance::ar::assoc::f1;
 use loco_orm_conformance::ar::assoc::i2::{Subscriber, Subscription};
 use loco_orm_conformance::ar::assoc::h1 as h;
@@ -739,34 +740,38 @@ async fn associations__eager__test_eager_association_loading_with_belongs_to_inf
 
 #[tokio::test]
 async fn associations__eager__test_eager_load_belongs_to_quotes_table_and_column_names() {
-    // Rails L543: raw-sql-fragment
-    if gap("raw-sql-fragment") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let job = e4::Job::query().with(e4::Job::ideal_reference).find(Id::new(jobs::UNICYCLIST), &tx).await.unwrap();
+    let (_reference, sql) = capture(async { Ok::<_, loco_orm::Error>(job.ideal_reference().map(|r| r.id)) }).await;
+    check("L546", &sql.statements.len());
 }
 
 #[tokio::test]
 async fn associations__eager__test_eager_load_has_one_quotes_table_and_column_names() {
-    // Rails L549: raw-sql-fragment
-    if gap("raw-sql-fragment") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let michael = e4::Person::query().with(e4::Person::favorite_reference).find(Id::new(people::MICHAEL), &tx).await.unwrap();
+    let (_reference, sql) = capture(async { Ok::<_, loco_orm::Error>(michael.favorite_reference().map(|r| r.id)) }).await;
+    check("L552", &sql.statements.len());
 }
 
 #[tokio::test]
 async fn associations__eager__test_eager_load_has_many_quotes_table_and_column_names() {
-    // Rails L555: raw-sql-fragment
-    if gap("raw-sql-fragment") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let michael = e4::Person::query().with(e4::Person::references).find(Id::new(people::MICHAEL), &tx).await.unwrap();
+    let (_ids, sql) = capture(async { Ok::<_, loco_orm::Error>(michael.references().iter().map(|r| r.id).collect::<Vec<_>>()) }).await;
+    check("L558", &sql.statements.len());
 }
 
 #[tokio::test]
 async fn associations__eager__test_eager_load_has_many_through_quotes_table_and_column_names() {
-    // Rails L561: eager-load-join
-    if gap("eager-load-join") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let michael = e4::Person::query().with(e4::Person::jobs).find(Id::new(people::MICHAEL), &tx).await.unwrap();
+    let (_ids, sql) = capture(async { Ok::<_, loco_orm::Error>(michael.jobs().iter().map(|j| j.id).collect::<Vec<_>>()) }).await;
+    check("L564", &sql.statements.len());
 }
 
 #[tokio::test]
@@ -911,10 +916,11 @@ async fn associations__eager__test_eager_with_has_many_and_limit_and_high_offset
 
 #[tokio::test]
 async fn associations__eager__test_eager_count_performed_on_a_has_many_association_with_multi_table_conditional() {
-    // Rails L740: raw-sql-fragment
-    if gap("raw-sql-fragment") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = j1::Author::query().order_by(j1::Author::id).first(&tx).await.unwrap().unwrap();
+    let count = david.related(j1::Author::posts).left_join(j1::Post::comments).filter(j1::Comment::id.is_null()).count(&tx).await.unwrap();
+    check("L743", &count);
 }
 
 #[tokio::test]
@@ -1121,10 +1127,15 @@ async fn associations__eager__test_order_on_join_table_with_include_and_limit() 
 
 #[tokio::test]
 async fn associations__eager__test_eager_loading_with_order_on_joined_table_preloads() {
-    // Rails L1183: eager-load-join
-    if gap("eager-load-join") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (posts, sql) = capture(j1::Post::query().join(j1::Post::comments).order_by(j1::Comment::id.desc()).with(j1::Post::author).all(&tx)).await;
+    check("L1184", &sql.statements.len());
+    let posts = posts.unwrap();
+    check("L1187", &*posts[2]);
+    check("L1188#1", &posts[2].author().cloned());
+    let (_author, sql) = capture(async { Ok::<_, loco_orm::Error>(posts[2].author().cloned()) }).await;
+    check("L1188#0", &sql.statements.len());
 }
 
 #[tokio::test]
@@ -1137,10 +1148,22 @@ async fn associations__eager__test_eager_loading_with_conditions_on_joined_table
 
 #[tokio::test]
 async fn associations__eager__test_eager_loading_with_conditions_on_join_model_preloads() {
-    // Rails L1243: eager-load-join
-    if gap("eager-load-join") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (authors, sql) = capture(
+        j1::Author::query()
+            .join(j1::Author::posts)
+            .join(j1::Post::comments)
+            .filter(j1::Post::title.like("Welcome%"))
+            .order_by(j1::Author::id)
+            .with(j1::Author::author_address)
+            .all(&tx),
+    )
+    .await;
+    check("L1244", &sql.statements.len());
+    let authors = authors.unwrap();
+    check("L1247", &*authors[0]);
+    check("L1248", &authors[0].author_address().cloned());
 }
 
 #[tokio::test]
@@ -1425,10 +1448,10 @@ async fn associations__eager__test_preloading_a_polymorphic_association_with_ref
 
 #[tokio::test]
 async fn associations__eager__test_eager_loading_a_polymorphic_association_with_references_to_the_associated_table() {
-    // Rails L1618: eager-load-join
-    if gap("eager-load-join") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = j1::Post::query().eager_load(j1::Post::tags).filter(j1::Tag::name.eq("General")).first(&tx).await.unwrap().unwrap();
+    check("L1620", &*post);
 }
 
 #[tokio::test]
