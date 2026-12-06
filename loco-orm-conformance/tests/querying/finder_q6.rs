@@ -429,9 +429,20 @@ async fn composite_probe(key: &str) {
             .await
     })
     .await;
-    check(key, &ordered(&found, &sql, "1 AS one"));
-    let limited = sql.statements.last().is_some_and(|s| s.contains("LIMIT"));
-    assert!(limited, "{:?}", sql.statements);
+    // `assert_queries_match(/1 AS one.*LIMIT/)`: one statement is the limited probe.
+    let probe = match found {
+        Ok(true) => sql
+            .statements
+            .iter()
+            .any(|s| {
+                let s = s.to_lowercase();
+                s.find("1 as one").is_some_and(|at| s[at..].contains("limit"))
+            })
+            .then_some(())
+            .map_or_else(|| Some("no statement matched 1 AS one.*LIMIT".to_owned()), |()| None),
+        other => Some(format!("include? answered {other:?}")),
+    };
+    check(key, &probe);
 }
 
 /// The relation loaded first, then `include?` / `member?` on the rows: the statements are the
@@ -448,7 +459,7 @@ async fn composite_loaded(key: &str) {
     })
     .await;
     let (books, book) = rows.unwrap();
-    assert!(books.contains(&book), "{books:?}");
+    check(&format!("{key}/0:assert"), &books.contains(&book));
     check_sql(key, &sql);
 }
 
