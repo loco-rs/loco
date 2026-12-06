@@ -2396,58 +2396,6 @@ let old = Note::query().unscope(Note::archived).all(db).await?;    // by title, 
 let free = Note::query().unscope(Clause::Order).all(db).await?;    // live, unordered
 ```
 
-## 56. Looking at the schema: `db.schema()`
-
-`db.schema()` (any executor: a pool, a transaction, a connection; the `Reflect` trait is in
-the prelude) reads what the database says about a table: Rails' `connection.columns`,
-`indexes`, `foreign_keys`, `table_exists?` and friends, returned as typed values. It is for
-migrations, tests and tooling that look at a table the program did not declare; a model's
-structure still comes from its `#[model]` struct, and table and column names are plain
-strings in the `&str` forms because such a table is, by definition, not in the program; for a
-table you declared, `columns_of::<Post>()`, `indexes_of::<Post>()`, `column_exists_of(Post::title)`
-and the other `*_of` forms take the model and typed columns.
-
-```rust,ignore
-let schema = db.schema();
-if schema.table_exists("authors").await? {
-    let name = schema.column("authors", "name").await?.unwrap();
-    assert_eq!(name.ty, DbColumnType::String);      // varchar / character varying
-    assert_eq!(name.limit, Some(40));
-    assert!(!name.null);
-    assert_eq!(name.default_text(), Some("anon"));  // the literal, no quotes or cast
-    assert_eq!(schema.primary_key("authors").await?, ["id"]);
-}
-let books = schema.indexes("books").await?;        // name, columns, unique, where_clause
-let keys = schema.foreign_keys("books").await?;    // columns, primary_keys, on_delete, deferrable
-let checks = schema.check_constraints("books").await?;
-```
-
-`columns` returns `DbColumn { name, sql_type, ty, null, default, limit, precision, scale,
-primary_key, auto_increment, comment, .. }` in table order. A default is a
-`DbDefault::Literal` (`'hello'`, `7`, `true`) or a `DbDefault::Expression` (`now()`,
-`nextval(..)`). `tables`, `views`, `view_exists`, `data_source_exists`, `column_exists`,
-`index_exists(table, &[cols])`, `index_named`, `foreign_key_exists`,
-`foreign_key_exists_on(table, column)`, `foreign_key_name_exists`, `check_constraint_name_exists` and
-`unique_constraints` (PostgreSQL) answer the `..exists?` questions. SQLite has no catalog for
-unique constraints (they are indexes) and reports a foreign key's name only when the table was
-created with one. `unique_constraints` also reports `nulls_not_distinct` (PostgreSQL 15+) and a
-check's `validated`; a check added with `add_check_not_valid` is validated later by
-`validate_check` (PostgreSQL). A binary column's default reads back as the bytes' text.
-
-`table(name)` reads everything about one table in one value, a `DbTable { name, comment,
-columns, indexes, foreign_keys, checks, uniques, exclusions }`, and `all_tables()` reads every
-table with one statement per kind of object. The schema dump (§64) is made of the same
-`DbTable`s, so what `db.schema().table("books")` returns is what the dump writes for `books`.
-`enums()` and `extensions()` list the PostgreSQL enum types and extensions.
-
-```rust,ignore
-let books: DbTable = db.schema().table("books").await?.expect("books exists");
-assert_eq!(books.primary_key(), ["id"]);
-assert!(books.indexes.iter().any(|i| i.columns == ["author_id", "title"] && i.desc == ["title"]));
-let dump = db.dump_schema(&DumpOptions::new()).await?;
-assert_eq!(dump.tables.iter().find(|t| t.name == "books"), Some(&books));
-```
-
 ## 51. Autosave: saving a record with what it owns
 
 Rails' `post.comments.build(..); post.save` has no counterpart that hides state in the
@@ -2479,31 +2427,6 @@ Graph::of(&hook)
     .has_many(Captain::birds, Destroy(polly))
     .save(db)
     .await?;
-
-## 58. Singular writers: reload, build and habtm assignment
-
-The writers of §49 are the way to change a `has_one`, a `belongs_to` or a
-`has_one … through`. Two reads and one build complete them: `reload` answers the
-current target from the database (`firm.reload_account`), and `build` on a `belongs_to`
-is a create shape for the target that writes nothing.
-
-```rust,ignore
-let captain = team.assoc(Team::captain).create(Player::new().name("Cy"), &db).await?;
-let fresh = team.assoc(Team::captain).reload(&db).await?;          // Option<Player>
-let green = player.assoc(Player::team).build(Team::new().name("Greens")).create(&db).await?;
-let player = player.assoc(Player::team).set(&green, &db).await?;   // store the key
-```
-
-`developer.projects = [..]` and `developer.project_ids = [..]` over a
-`has_and_belongs_to_many` are `reattach` and `reattach_ids` on the record: afterwards
-exactly those targets are linked. The join rows of the targets that left go in one
-`DELETE`, one `INSERT` per new target, and the target rows are not touched. A key with no
-row is `NotFound` and nothing changes.
-
-```rust,ignore
-team.assoc(Team::tags).replace(&[a, b], &db).await?;
-team.assoc(Team::tags).set_ids([a.id], &db).await?;
-```
 
 ## 52. Collection operations: reading, batching, a loaded collection
 
@@ -2568,60 +2491,40 @@ books.delete_all(Dependent::Delete, db).await?;
   `new_record?` owners, `assert_same` on a cached target) and per-proxy caches (`ids` memoised, a
   `has_one` that remembers `nil`). A typed draft is not an unsaved record (D93).
 
-## 60. Nested attributes: saving what a form sends
+## 53. Single-table inheritance
 
-`accepts_nested_attributes_for` is a relation option plus a serde shape. Declare it where the
-relation is declared, and put `params` on the target so `#[model]` writes `<Model>Params`:
-
-```rust,ignore
-#[model(table = "captains", params)]
-#[has_many(birds: Bird, foreign_key = captain_id,
-           nested(allow_destroy, limit = 10, reject_all_blank, index_errors))]
-#[has_one(ship: Ship, foreign_key = captain_id, nested(update_only))]
-pub struct Captain { pub id: Id<Captain>, pub name: Option<String> }
-
-#[model(table = "birds", params)]
-pub struct Bird { pub id: Id<Bird>, pub name: Option<String>, pub color: String }
-```
-
-`BirdParams` is one nested record as a form or JSON body sends it: `id` (an existing record of
-this owner; `""` counts as none), `_destroy` (`1`, `"1"`, `true`, `"true"` are true, as in
-Rails), and one optional field per column. Unknown keys do not deserialize (Rails'
-`UnknownAttributeError`). A collection arrives as a list, as Rails' `{"0": {..}, "1": {..}}` hash
-(read in the order written), or as one record's attributes. Apply them to a `Graph`:
+Several models can share one table. The class names Rails stores in `type` are a closed
+`#[db_enum]`; the base model keeps the column as an `Option` of it, and each subtype is a model
+over the same table that names its own kind and its descendants'. A subtype's every query,
+`unscoped()` and association load included, adds `WHERE kind IN (..)`; its create writes its own
+kind. `becomes` reads a row as a sibling, and a `#[sti_enum]` family says what a base row is.
 
 ```rust,ignore
-#[derive(serde::Deserialize)]
-struct Form { birds: NestedMany<BirdParams> }          // what a Loco controller extracts
-let form: Form = serde_json::from_str(body)?;
-Graph::of(&captain)                                     // or Graph::update(captain.change()..)
-    .nested(Captain::birds, form.birds)
-    .save(&db)                                          // one transaction
-    .await?;
-BirdParams::new().name("Polly").color("green");         // the same shape built in Rust
-BirdParams::new().id(bird.id).destroy();                // an existing record, marked for destruction
+#[db_enum]
+pub enum Kind { #[stored("Dog")] Dog, #[stored("Puppy")] Puppy, #[stored("Cat")] Cat }
+
+#[model(table = "animals", sti(column = kind))]
+pub struct Animal { pub id: Id<Animal>, pub kind: Option<Kind>, pub name: String }
+
+#[model(table = "animals", sti(column = kind, kinds = [Kind::Dog, Kind::Puppy]))]
+pub struct Dog { pub id: Id<Dog>, pub kind: Kind, pub name: String }
+
+#[model(table = "animals", sti(column = kind, kinds = [Kind::Cat]))]
+pub struct Cat { pub id: Id<Cat>, pub kind: Kind, pub name: String }
+
+#[sti_enum(base = Animal, kind = Kind, column = kind)]
+pub enum AnyAnimal { #[base] Animal(Animal), Dog(Dog), Puppy(Puppy), Cat(Cat) }
+
+let rex = Dog::new().name("Rex").create(db).await?;          // kind = 'Dog'
+let dogs = Dog::query().count(db).await?;                    // WHERE kind IN ('Dog', 'Puppy')
+let all = AnyAnimal::all(Animal::query(), db).await?;        // each row as its subtype
+let cat: Cat = rex.becomes()?;                               // keeps kind = 'Dog' (Rails becomes)
+let cat: Cat = rex.becomes_as()?;                            // kind = 'Cat' (becomes!)
 ```
 
-The rules are Rails' (`assign_nested_attributes_for_*`):
+A discriminator the family does not know is `Error::Decode`, not a panic; `Dog::query()` never
+selects it. The tested version is `guide_sti` in `loco-orm/tests/t2_features.rs`.
 
-- no `id`: a new record, unless `_destroy` (with `allow_destroy`) or `reject_if` refuses it;
-- an `id`: only the named records are read (`WHERE id IN (..)` within the owner) and updated;
-  an id the owner does not have is `Error::NestedNotFound` ("Couldn't find Bird with ID=7 for
-  Captain with ID=1"); `reject_if` skips an update but not a `_destroy`;
-- `update_only` (`has_one`, `belongs_to`): the current record is updated whatever the `id` says;
-  a new `has_one` replaces the current one (set free, or deleted by `dependent`);
-- `limit = n`: more records is `Error::TooManyRecords`, before anything is written;
-- `reject_if = path` takes a `fn(&BirdParams) -> bool`; `reject_all_blank` and `reject_empty` are
-  Rails' `:all_blank` and `proc(&:empty?)`;
-- `nested` turns `autosave` on; the records are validated first and the failures are filed on the
-  owner as `birds.name` (`birds[1].name` with `index_errors`, the position in the params).
-  Nothing is written when any of them fails, also inside your own transaction (D147);
-  `Graph::validate()` reports the owner and the new records together, an update by id is read
-  at `save`;
-
-Not provided: nested attributes on `has_and_belongs_to_many` (H1), nested attributes of nested
-attributes (`parts_attributes: [{trinkets_attributes: ..}]`), a `limit` that is a method or a
-proc, and `reject_if` that reads the owner (its parameter is the record's params).
 ## 54. Merging queries
 
 `merge` combines two queries over the same model the way Rails does. Conditions are
@@ -2691,6 +2594,58 @@ back on. `Query::skip_query_cache()` bypasses the cache for one query and what i
 `cache.on_hit(|hit| ..)` sees each read that was answered from memory. A multi-statement write
 needs a transaction: `cache.transaction(async |tx| ..)` hands the block a cached view of it.
 
+## 56. Looking at the schema: `db.schema()`
+
+`db.schema()` (any executor: a pool, a transaction, a connection; the `Reflect` trait is in
+the prelude) reads what the database says about a table: Rails' `connection.columns`,
+`indexes`, `foreign_keys`, `table_exists?` and friends, returned as typed values. It is for
+migrations, tests and tooling that look at a table the program did not declare; a model's
+structure still comes from its `#[model]` struct, and table and column names are plain
+strings in the `&str` forms because such a table is, by definition, not in the program; for a
+table you declared, `columns_of::<Post>()`, `indexes_of::<Post>()`, `column_exists_of(Post::title)`
+and the other `*_of` forms take the model and typed columns.
+
+```rust,ignore
+let schema = db.schema();
+if schema.table_exists("authors").await? {
+    let name = schema.column("authors", "name").await?.unwrap();
+    assert_eq!(name.ty, DbColumnType::String);      // varchar / character varying
+    assert_eq!(name.limit, Some(40));
+    assert!(!name.null);
+    assert_eq!(name.default_text(), Some("anon"));  // the literal, no quotes or cast
+    assert_eq!(schema.primary_key("authors").await?, ["id"]);
+}
+let books = schema.indexes("books").await?;        // name, columns, unique, where_clause
+let keys = schema.foreign_keys("books").await?;    // columns, primary_keys, on_delete, deferrable
+let checks = schema.check_constraints("books").await?;
+```
+
+`columns` returns `DbColumn { name, sql_type, ty, null, default, limit, precision, scale,
+primary_key, auto_increment, comment, .. }` in table order. A default is a
+`DbDefault::Literal` (`'hello'`, `7`, `true`) or a `DbDefault::Expression` (`now()`,
+`nextval(..)`). `tables`, `views`, `view_exists`, `data_source_exists`, `column_exists`,
+`index_exists(table, &[cols])`, `index_named`, `foreign_key_exists`,
+`foreign_key_exists_on(table, column)`, `foreign_key_name_exists`, `check_constraint_name_exists` and
+`unique_constraints` (PostgreSQL) answer the `..exists?` questions. SQLite has no catalog for
+unique constraints (they are indexes) and reports a foreign key's name only when the table was
+created with one. `unique_constraints` also reports `nulls_not_distinct` (PostgreSQL 15+) and a
+check's `validated`; a check added with `add_check_not_valid` is validated later by
+`validate_check` (PostgreSQL). A binary column's default reads back as the bytes' text.
+
+`table(name)` reads everything about one table in one value, a `DbTable { name, comment,
+columns, indexes, foreign_keys, checks, uniques, exclusions }`, and `all_tables()` reads every
+table with one statement per kind of object. The schema dump (§64) is made of the same
+`DbTable`s, so what `db.schema().table("books")` returns is what the dump writes for `books`.
+`enums()` and `extensions()` list the PostgreSQL enum types and extensions.
+
+```rust,ignore
+let books: DbTable = db.schema().table("books").await?.expect("books exists");
+assert_eq!(books.primary_key(), ["id"]);
+assert!(books.indexes.iter().any(|i| i.columns == ["author_id", "title"] && i.desc == ["title"]));
+let dump = db.dump_schema(&DumpOptions::new()).await?;
+assert_eq!(dump.tables.iter().find(|t| t.name == "books"), Some(&books));
+```
+
 ## 57. Association scopes: limits, joins and the owner
 
 A relation's `scope = |q| ..` (Rails `has_many :x, -> { .. }`) is a typed function from the
@@ -2720,6 +2675,31 @@ let first: Vec<Item> = shop.related(Shop::top_item).all(db).await?;      // LIMI
 let mine: i64 = shop.related(Shop::own_items).count(db).await?;           // name LIKE '<shop>%'
 # let _ = (first, mine);
 # Ok(()) }
+```
+
+## 58. Singular writers: reload, build and habtm assignment
+
+The writers of §49 are the way to change a `has_one`, a `belongs_to` or a
+`has_one … through`. Two reads and one build complete them: `reload` answers the
+current target from the database (`firm.reload_account`), and `build` on a `belongs_to`
+is a create shape for the target that writes nothing.
+
+```rust,ignore
+let captain = team.assoc(Team::captain).create(Player::new().name("Cy"), &db).await?;
+let fresh = team.assoc(Team::captain).reload(&db).await?;          // Option<Player>
+let green = player.assoc(Player::team).build(Team::new().name("Greens")).create(&db).await?;
+let player = player.assoc(Player::team).set(&green, &db).await?;   // store the key
+```
+
+`developer.projects = [..]` and `developer.project_ids = [..]` over a
+`has_and_belongs_to_many` are `reattach` and `reattach_ids` on the record: afterwards
+exactly those targets are linked. The join rows of the targets that left go in one
+`DELETE`, one `INSERT` per new target, and the target rows are not touched. A key with no
+row is `NotFound` and nothing changes.
+
+```rust,ignore
+team.assoc(Team::tags).replace(&[a, b], &db).await?;
+team.assoc(Team::tags).set_ids([a.id], &db).await?;
 ```
 
 ## 59. Dirty tracking and `create_with`
@@ -2768,39 +2748,113 @@ let (bird, created) = Bird::query()
 `record.related(Post::comments).filter(Comment::body.eq("hi")).create(..)` creates a child
 with the owner's key and the condition's values. Run examples: `loco-orm/tests/y1_features.rs`.
 
-## 53. Single-table inheritance
+## 60. Nested attributes: saving what a form sends
 
-Several models can share one table. The class names Rails stores in `type` are a closed
-`#[db_enum]`; the base model keeps the column as an `Option` of it, and each subtype is a model
-over the same table that names its own kind and its descendants'. A subtype's every query,
-`unscoped()` and association load included, adds `WHERE kind IN (..)`; its create writes its own
-kind. `becomes` reads a row as a sibling, and a `#[sti_enum]` family says what a base row is.
+`accepts_nested_attributes_for` is a relation option plus a serde shape. Declare it where the
+relation is declared, and put `params` on the target so `#[model]` writes `<Model>Params`:
 
 ```rust,ignore
-#[db_enum]
-pub enum Kind { #[stored("Dog")] Dog, #[stored("Puppy")] Puppy, #[stored("Cat")] Cat }
+#[model(table = "captains", params)]
+#[has_many(birds: Bird, foreign_key = captain_id,
+           nested(allow_destroy, limit = 10, reject_all_blank, index_errors))]
+#[has_one(ship: Ship, foreign_key = captain_id, nested(update_only))]
+pub struct Captain { pub id: Id<Captain>, pub name: Option<String> }
 
-#[model(table = "animals", sti(column = kind))]
-pub struct Animal { pub id: Id<Animal>, pub kind: Option<Kind>, pub name: String }
-
-#[model(table = "animals", sti(column = kind, kinds = [Kind::Dog, Kind::Puppy]))]
-pub struct Dog { pub id: Id<Dog>, pub kind: Kind, pub name: String }
-
-#[model(table = "animals", sti(column = kind, kinds = [Kind::Cat]))]
-pub struct Cat { pub id: Id<Cat>, pub kind: Kind, pub name: String }
-
-#[sti_enum(base = Animal, kind = Kind, column = kind)]
-pub enum AnyAnimal { #[base] Animal(Animal), Dog(Dog), Puppy(Puppy), Cat(Cat) }
-
-let rex = Dog::new().name("Rex").create(db).await?;          // kind = 'Dog'
-let dogs = Dog::query().count(db).await?;                    // WHERE kind IN ('Dog', 'Puppy')
-let all = AnyAnimal::all(Animal::query(), db).await?;        // each row as its subtype
-let cat: Cat = rex.becomes()?;                               // keeps kind = 'Dog' (Rails becomes)
-let cat: Cat = rex.becomes_as()?;                            // kind = 'Cat' (becomes!)
+#[model(table = "birds", params)]
+pub struct Bird { pub id: Id<Bird>, pub name: Option<String>, pub color: String }
 ```
 
-A discriminator the family does not know is `Error::Decode`, not a panic; `Dog::query()` never
-selects it. The tested version is `guide_sti` in `loco-orm/tests/t2_features.rs`.
+`BirdParams` is one nested record as a form or JSON body sends it: `id` (an existing record of
+this owner; `""` counts as none), `_destroy` (`1`, `"1"`, `true`, `"true"` are true, as in
+Rails), and one optional field per column. Unknown keys do not deserialize (Rails'
+`UnknownAttributeError`). A collection arrives as a list, as Rails' `{"0": {..}, "1": {..}}` hash
+(read in the order written), or as one record's attributes. Apply them to a `Graph`:
+
+```rust,ignore
+#[derive(serde::Deserialize)]
+struct Form { birds: NestedMany<BirdParams> }          // what a Loco controller extracts
+let form: Form = serde_json::from_str(body)?;
+Graph::of(&captain)                                     // or Graph::update(captain.change()..)
+    .nested(Captain::birds, form.birds)
+    .save(&db)                                          // one transaction
+    .await?;
+BirdParams::new().name("Polly").color("green");         // the same shape built in Rust
+BirdParams::new().id(bird.id).destroy();                // an existing record, marked for destruction
+```
+
+The rules are Rails' (`assign_nested_attributes_for_*`):
+
+- no `id`: a new record, unless `_destroy` (with `allow_destroy`) or `reject_if` refuses it;
+- an `id`: only the named records are read (`WHERE id IN (..)` within the owner) and updated;
+  an id the owner does not have is `Error::NestedNotFound` ("Couldn't find Bird with ID=7 for
+  Captain with ID=1"); `reject_if` skips an update but not a `_destroy`;
+- `update_only` (`has_one`, `belongs_to`): the current record is updated whatever the `id` says;
+  a new `has_one` replaces the current one (set free, or deleted by `dependent`);
+- `limit = n`: more records is `Error::TooManyRecords`, before anything is written;
+- `reject_if = path` takes a `fn(&BirdParams) -> bool`; `reject_all_blank` and `reject_empty` are
+  Rails' `:all_blank` and `proc(&:empty?)`;
+- `nested` turns `autosave` on; the records are validated first and the failures are filed on the
+  owner as `birds.name` (`birds[1].name` with `index_errors`, the position in the params).
+  Nothing is written when any of them fails, also inside your own transaction (D147);
+  `Graph::validate()` reports the owner and the new records together, an update by id is read
+  at `save`;
+
+Not provided: nested attributes on `has_and_belongs_to_many` (H1), nested attributes of nested
+attributes (`parts_attributes: [{trinkets_attributes: ..}]`), a `limit` that is a method or a
+proc, and `reject_if` that reads the owner (its parameter is the record's params).
+## 61. Single-table inheritance, second pass: associations, `widen`, bulk writes
+
+A subtype's `type IN (..)` is part of every link that reaches it: `Keeper::hounds` as a join, a
+preload or a through hop reads only hounds, not just `keeper.related(Keeper::hounds)`. A query of
+a subtype can be read as a query of its base (`widen`), which is Rails' `Post.where(..).or(SpecialPost.all)`,
+and `Query::create`, `insert_many` and `upsert` write the subtype's own discriminator.
+
+```rust,ignore
+let keepers = Keeper::query().with(Keeper::hounds).all(db).await?;      // hounds only
+let joined = Keeper::query().join(Keeper::hounds).count(db).await?;     // ON .. AND kind = 'Hound'
+let rows = Beast::query()
+    .filter(Beast::id.eq(Id::<Beast>::new(1)))
+    .or(Hound::query().widen::<Beast>())                                // id = 1 OR kind = 'Hound'
+    .all(db)
+    .await?;
+Hound::query().create(Hound::new().name("Rex"), db).await?;            // kind = 'Hound'
+Mutt::insert_many([Mutt::new().name("Bulk")]).run(&tx).await?;          // kind = 'Mutt'
+```
+
+`widen` to a model over another table is `Error::Configuration` when the query runs. The tested
+version is `guide_sti_associations` in `loco-orm/tests/t3_features.rs`.
+## 62. Callback chains
+
+`#[model(callbacks)]` plus `impl Callbacks for Note` is where the application joins a write. Besides
+the five single-purpose functions, `Callbacks::callbacks` registers any number of callbacks per
+point, in Rails' order: `before_validation`, the rules and `validate`, `after_validation`,
+`before_save`, `around_save`, `before_create` / `before_update`, the statement, the after
+halves, `after_create` / `after_update`, `after_save`, and once the transaction commits
+`after_commit` (last registered first; `commit_in_definition_order()` turns that off). A
+callback halts the write by returning `Err` (`Error::aborted::<Note>(Op::Create)` is Rails'
+`throw :abort`). An `around_*` callback is the `yield` split in two: it runs its before half and
+returns the closure that is the after half. `Graph::save` is atomic (a savepoint inside an open
+transaction), so a child that halts takes the parent back out.
+
+```rust,ignore
+impl Callbacks for Note {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain
+            .before_validation(|draft| { audit("validating"); Ok(()) })
+            .before_save(|draft| match draft.get(Self::title).as_deref() {
+                Some("halt") => Err(Error::aborted::<Self>(Op::Create)),
+                _ => Ok(()),
+            })
+            .around_create(|_| {
+                let started = Instant::now();
+                Ok(Box::new(move |note| { audit_took(note.id, started); Ok(()) }))
+            })
+            .after_commit_on(&[Op::Create], |note, _| publish(note.id));
+    }
+}
+```
+
+The tested version is `guide_example` in `loco-orm/tests/callbacks_chain.rs`.
 
 ## 63. Collection writes and many-to-many
 
@@ -2865,59 +2919,38 @@ DatabaseTasks::create(&DbConfig::primary("sqlite://db/dev.sqlite3?mode=rwc")).aw
 ```
 
 The tested version is `guide_dump` and `tasks` in `loco-orm/tests/x1_features.rs`.
-## 61. Single-table inheritance, second pass: associations, `widen`, bulk writes
+## 65. Batches as relations, and queries that load in the background
 
-A subtype's `type IN (..)` is part of every link that reaches it: `Keeper::hounds` as a join, a
-preload or a through hop reads only hounds, not just `keeper.related(Keeper::hounds)`. A query of
-a subtype can be read as a query of its base (`widen`), which is Rails' `Post.where(..).or(SpecialPost.all)`,
-and `Query::create`, `insert_many` and `upsert` write the subtype's own discriminator.
-
-```rust,ignore
-let keepers = Keeper::query().with(Keeper::hounds).all(db).await?;      // hounds only
-let joined = Keeper::query().join(Keeper::hounds).count(db).await?;     // ON .. AND kind = 'Hound'
-let rows = Beast::query()
-    .filter(Beast::id.eq(Id::<Beast>::new(1)))
-    .or(Hound::query().widen::<Beast>())                                // id = 1 OR kind = 'Hound'
-    .all(db)
-    .await?;
-Hound::query().create(Hound::new().name("Rex"), db).await?;            // kind = 'Hound'
-Mutt::insert_many([Mutt::new().name("Bulk")]).run(&tx).await?;          // kind = 'Mutt'
-```
-
-`widen` to a model over another table is `Error::Configuration` when the query runs. The tested
-version is `guide_sti_associations` in `loco-orm/tests/t3_features.rs`.
-## 62. Callback chains
-
-`#[model(callbacks)]` plus `impl Callbacks for Note` is where the application joins a write. Besides
-the five single-purpose functions, `Callbacks::callbacks` registers any number of callbacks per
-point, in Rails' order: `before_validation`, the rules and `validate`, `after_validation`,
-`before_save`, `around_save`, `before_create` / `before_update`, the statement, the after
-halves, `after_create` / `after_update`, `after_save`, and once the transaction commits
-`after_commit` (last registered first; `commit_in_definition_order()` turns that off). A
-callback halts the write by returning `Err` (`Error::aborted::<Note>(Op::Create)` is Rails'
-`throw :abort`). An `around_*` callback is the `yield` split in two: it runs its before half and
-returns the closure that is the after half. `Graph::save` is atomic (a savepoint inside an open
-transaction), so a child that halts takes the parent back out.
+`in_batches(of)` walks a query in key order and hands each batch over as a *relation*, so a
+bulk write runs once per batch without loading the rows. `load_async` starts a query and
+returns a handle that is read later. Neither has an ambient connection: the executor is always
+an argument.
 
 ```rust,ignore
-impl Callbacks for Note {
-    fn callbacks(chain: &mut Chain<Self>) {
-        chain
-            .before_validation(|draft| { audit("validating"); Ok(()) })
-            .before_save(|draft| match draft.get(Self::title).as_deref() {
-                Some("halt") => Err(Error::aborted::<Self>(Op::Create)),
-                _ => Ok(()),
-            })
-            .around_create(|_| {
-                let started = Instant::now();
-                Ok(Box::new(move |note| { audit_took(note.id, started); Ok(()) }))
-            })
-            .after_commit_on(&[Op::Create], |note, _| publish(note.id));
-    }
-}
+// One DELETE per batch; an unconstrained query batches by range (`id > 2 AND id <= 4`),
+// a constrained one by `id IN (..)`.
+let deleted = Post::filter(Post::id.gt(Id::new(2))).in_batches(1000).delete_all(db).await?;
+let written = Post::query().in_batches(1000).update_all(db, |c| c.title("archived")).await?;
+
+// Each batch is a `Batch`: its relation is a query, `load(true)` carries the rows too.
+Post::query().in_batches(2).order(BatchOrder::Desc).start(4).finish(2).load(true)
+    .each(db, async |batch| { let rows = batch.rows(); Ok(()) }).await?;
+
+// Rows already in memory are sliced with no statement (Rails: a loaded relation).
+let slices = loco_orm::loaded_batches(rows, 2, None, None, BatchOrder::Desc);
+
+// Two queries in flight together, read together; `scheduled?` is `is_scheduled()`.
+let mut posts = Post::filter(Post::author_id.eq(1)).load_async(db);
+let mut count = Post::query().count_async(db);
+let (rows, count) = tokio::join!(posts.get(), count.get());
 ```
 
-The tested version is `guide_example` in `loco-orm/tests/callbacks_chain.rs`.
+On a pool that can run statements concurrently `load_async` spawns the query at once. A
+transaction holds its one connection, so there the query runs when the handle is first read;
+`load_now(db)` loads at the call, which is Rails' null executor. Strict loading needs no
+option: an association can only be read through `with(..)`, and reading one that was not asked
+for does not compile. The tested versions are `guide_in_batches` and `guide_load_async` in
+`loco-orm/tests/l1_features.rs`.
 
 ## 66. Deprecated associations, scoping blocks and events
 
@@ -2957,39 +2990,6 @@ registry.set_collect(true);
 Shop::find(id, db).await?;
 for (sql, binds) in registry.queries() { /* EXPLAIN it */ }
 ```
-
-## 65. Batches as relations, and queries that load in the background
-
-`in_batches(of)` walks a query in key order and hands each batch over as a *relation*, so a
-bulk write runs once per batch without loading the rows. `load_async` starts a query and
-returns a handle that is read later. Neither has an ambient connection: the executor is always
-an argument.
-
-```rust,ignore
-// One DELETE per batch; an unconstrained query batches by range (`id > 2 AND id <= 4`),
-// a constrained one by `id IN (..)`.
-let deleted = Post::filter(Post::id.gt(Id::new(2))).in_batches(1000).delete_all(db).await?;
-let written = Post::query().in_batches(1000).update_all(db, |c| c.title("archived")).await?;
-
-// Each batch is a `Batch`: its relation is a query, `load(true)` carries the rows too.
-Post::query().in_batches(2).order(BatchOrder::Desc).start(4).finish(2).load(true)
-    .each(db, async |batch| { let rows = batch.rows(); Ok(()) }).await?;
-
-// Rows already in memory are sliced with no statement (Rails: a loaded relation).
-let slices = loco_orm::loaded_batches(rows, 2, None, None, BatchOrder::Desc);
-
-// Two queries in flight together, read together; `scheduled?` is `is_scheduled()`.
-let mut posts = Post::filter(Post::author_id.eq(1)).load_async(db);
-let mut count = Post::query().count_async(db);
-let (rows, count) = tokio::join!(posts.get(), count.get());
-```
-
-On a pool that can run statements concurrently `load_async` spawns the query at once. A
-transaction holds its one connection, so there the query runs when the handle is first read;
-`load_now(db)` loads at the call, which is Rails' null executor. Strict loading needs no
-option: an association can only be read through `with(..)`, and reading one that was not asked
-for does not compile. The tested versions are `guide_in_batches` and `guide_load_async` in
-`loco-orm/tests/l1_features.rs`.
 
 ## 67. Bulk writes on the pool, records as rows, one upsert `set`
 
@@ -3043,6 +3043,60 @@ Part::upsert(Part::new().code("g1").hits(5))
     .run(db)
     .await?;
 ```
+
+## 68. `composed_of`, `implicit_order_column` and `alias_attribute`
+
+Three Rails class macros that need no hidden state. `q3_features.rs` (`loco-orm/tests/q3_features.rs`)
+is the tested version of the first two.
+
+**`composed_of` is a trait.** A value object that lives in several columns says which, once, in
+`impl Composed<Model> for Value`; `filter` takes its conditions, which are the ones Rails builds for
+`where(address: addr)`, `where(address: [a, b])` and `where(address: nil)`.
+
+```rust,ignore
+struct Address { street: String, city: String }
+
+impl Composed<Note> for Address {
+    fn matches(&self) -> Cond<Note> {
+        Cond::all_of([Note::street.eq(self.street.clone()), Note::city.eq(self.city.clone())])
+    }
+    fn blank() -> Cond<Note> { Cond::all_of([Note::street.is_null(), Note::city.is_null()]) }
+    fn compose(row: &Note) -> Option<Self> {            // `allow_nil: true`
+        Some(Self { street: row.street.clone()?, city: row.city.clone()? })
+    }
+}
+
+Note::query().filter(home.matches()).all(db).await?;            // street = ? AND city = ?
+Note::query().filter(Cond::any_of([&home, &elm].map(Composed::matches))).all(db).await?; // (.. AND ..) OR (.. AND ..); [] matches nothing
+Note::query().filter(Address::blank()).all(db).await?; // both columns IS NULL
+let home = Address::compose(&row);                             // `note.address`
+```
+
+**`implicit_order_column` is a model option.** `first`, `last`, `nth`, `nth_last` and `paginate`
+order a query that has no order by these columns, then by the key, as Rails does. A trailing `none`
+leaves the key out (Rails' `["author_name", nil]`), which is also how a composite
+`query_constraints` list orders: name its columns. The same order is what `find_by`, `reverse_order`,
+`nth` and `paginate` use when the query has none. A keyless table (`key = none`) can order by one.
+
+```rust,ignore
+#[model(table = "notes", implicit_order = [title, author])]   // ORDER BY title, author, id
+pub struct Note { /* .. */ }
+#[model(table = "plain", implicit_order = [title, none])]     // ORDER BY title
+pub struct Plain { /* .. */ }
+```
+
+**`alias_attribute` is a second const.** A column is a typed const, so a second name for it is one
+more const of the same type; the SQL names the real column.
+
+```rust,ignore
+impl Topic {
+    pub const heading: topic::title = topic::title;   // alias_attribute :heading, :title
+}
+Topic::query().order_by(Topic::heading.asc());
+```
+
+Also in this unit: `unscope(column)` now removes an `OR` group whose every branch tests that column
+(`where(title: ["a", nil])`), as Rails does.
 
 ## 69. Forcing, clearing and locking a changed column
 
@@ -3137,60 +3191,6 @@ db.close().await;                             // waits for borrowed connections,
 - **Options of the other dialect** (`journal_mode`, `synchronous`, `pragma`, `row_buffer_size`
   on PostgreSQL; `copy_threshold` on SQLite) are `Error::Unsupported` at connect time.
 
-
-## 68. `composed_of`, `implicit_order_column` and `alias_attribute`
-
-Three Rails class macros that need no hidden state. `q3_features.rs` (`loco-orm/tests/q3_features.rs`)
-is the tested version of the first two.
-
-**`composed_of` is a trait.** A value object that lives in several columns says which, once, in
-`impl Composed<Model> for Value`; `filter` takes its conditions, which are the ones Rails builds for
-`where(address: addr)`, `where(address: [a, b])` and `where(address: nil)`.
-
-```rust,ignore
-struct Address { street: String, city: String }
-
-impl Composed<Note> for Address {
-    fn matches(&self) -> Cond<Note> {
-        Cond::all_of([Note::street.eq(self.street.clone()), Note::city.eq(self.city.clone())])
-    }
-    fn blank() -> Cond<Note> { Cond::all_of([Note::street.is_null(), Note::city.is_null()]) }
-    fn compose(row: &Note) -> Option<Self> {            // `allow_nil: true`
-        Some(Self { street: row.street.clone()?, city: row.city.clone()? })
-    }
-}
-
-Note::query().filter(home.matches()).all(db).await?;            // street = ? AND city = ?
-Note::query().filter(Cond::any_of([&home, &elm].map(Composed::matches))).all(db).await?; // (.. AND ..) OR (.. AND ..); [] matches nothing
-Note::query().filter(Address::blank()).all(db).await?; // both columns IS NULL
-let home = Address::compose(&row);                             // `note.address`
-```
-
-**`implicit_order_column` is a model option.** `first`, `last`, `nth`, `nth_last` and `paginate`
-order a query that has no order by these columns, then by the key, as Rails does. A trailing `none`
-leaves the key out (Rails' `["author_name", nil]`), which is also how a composite
-`query_constraints` list orders: name its columns. The same order is what `find_by`, `reverse_order`,
-`nth` and `paginate` use when the query has none. A keyless table (`key = none`) can order by one.
-
-```rust,ignore
-#[model(table = "notes", implicit_order = [title, author])]   // ORDER BY title, author, id
-pub struct Note { /* .. */ }
-#[model(table = "plain", implicit_order = [title, none])]     // ORDER BY title
-pub struct Plain { /* .. */ }
-```
-
-**`alias_attribute` is a second const.** A column is a typed const, so a second name for it is one
-more const of the same type; the SQL names the real column.
-
-```rust,ignore
-impl Topic {
-    pub const heading: topic::title = topic::title;   // alias_attribute :heading, :title
-}
-Topic::query().order_by(Topic::heading.asc());
-```
-
-Also in this unit: `unscope(column)` now removes an `OR` group whose every branch tests that column
-(`where(title: ["a", nil])`), as Rails does.
 
 ## 70. Autosave graphs: collections, stored children, unsaved parents (A5, D164)
 
@@ -3435,3 +3435,30 @@ assert!(locked.is_locked());
 ```
 
 `tests/r3_features.rs` runs this page on SQLite and Postgres (`guide_composition`).
+## 78. `eager_load`: one JOINed statement (E4, D174)
+
+`with(rel)` loads a relation with one extra statement. `eager_load(rel)` is Rails' `eager_load`:
+the target is `LEFT JOIN`ed into the parent statement and read from the same rows, so the result
+carries the accessor with no further statement. The target's columns are in scope (nullable), so a
+condition or an order on them reads the same statement. A parent the join repeats is one record,
+and a parent with no match has an empty (or absent) relation.
+
+```rust,ignore
+let shops = Shop::query()
+    .eager_load(Shop::items)                 // LEFT JOIN items, one statement
+    .filter(Item::name.eq("Tea"))            // a condition on the joined table
+    .order_by(Shop::id)
+    .all(db)
+    .await?;
+let tea_shops: Vec<usize> = shops.iter().map(|s| s.items().len()).collect();
+
+// `first` (or `limit`/`offset`) over a `has_many` windows the shops, not the joined rows:
+// the shops' keys are picked in a `GROUP BY` subquery first.
+let first = Shop::query().eager_load(Shop::items).first(db).await?;
+```
+
+Limits: `eager_load` does not nest (`.with(..)` on the loaded rows is a preload), a table joined
+to itself needs an alias (`eager_load` has none), and an order on a joined column under a
+`limit` over a `has_many` is refused by Postgres (use `with`). `tests/e4_features.rs` runs this page
+on SQLite and Postgres (`guide_eager_load_page`), with the statement as sent snapshotted.
+

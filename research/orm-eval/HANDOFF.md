@@ -31,6 +31,17 @@ You are the coordinator of the Loco ORM build. Run `/orm-resume` and follow this
 - Deferred buckets by size: autosave 202, collection-proxy 140, nested-attributes 116, schema-reflection 109, query-cache 95, STI 89.
 
 ## Next actions
+- 16:45: Verify 39 is GREEN, recorded after the R3 and E4 merges. KPI 2: sqlite 2238/3935 (56.9%), pg 2284/3975 (57.5%). KPI 4: 0 of 3263. KPI 5: 143/143. The status page is republished (artifact version 1796575446-2100). The guide's querying.md sections are now sorted by number; that commit only moves lines.
+  - D178: a Rails `assert_no_queries { record.assoc }` row is not ported as a zero-statement capture around a sync accessor. Count the load itself, or check the accessor's value, or gap the row as `no-queries-type-guaranteed`. E4 needed two review rounds on this and ended with 25 ported and 18 gapped.
+  - P3 (session_01GMTEThViqRYe8aLuiYPCrD) was SENT BACK. Its 7 timestamp-volatile gaps must be ported with FixedClock and check_instants. The 2 hook-nested-write gaps are portable, because `after_write` gets an executor. Four touch-option tests share one duplicate helper. The R17 rows need D60 tags. The composite-key (8) and query_constraints (9) gaps are legitimate.
+  - Running:
+    - R4: session_01GMTETgr8t314ueUdWRK74e, D175, §79
+    - H4: session_01GMTETi5CEP36v11rfChDEe, D176, §80
+    - P3: fixes, D177, §81
+    - T4: has_many :through, D179, §82, session_01GMTETfb3G38yPeonTde4u5, launched from dbd0b899
+  - Next free decision: D180. Next guide section: 83.
+  - Next port batches from port_backlog.py: finder 116, relations 87, associations_test 85, calculations 77, belongs_to 56.
+  - At the batch boundary: run cargo fmt on the ORM crates, split the guide, run clippy.
 - 15:36: Q5 merged. Its guide §76 block had to become rust,ignore: units that verify with --only skip the guide doctests, so always run the full verify locally. SW8 merged: the SQL writer plan D142 is complete. The shape cache was built, measured with no gain, and dropped; SqlText, capacity hints and the bench alloc counter are kept. Unit verify: KPI 2 sqlite 2132/3935 (54.2%), pg 2177/3975 (54.8%); KPI 4 0 of 3187; KPI 5 143/143.
   - R3 (about 94 rows) was sent back with 8 test-strength fixes. Running: E4, R4, H4 (has_many, D176, §80, session_01GMTETi5CEP36v11rfChDEe) and P3 (persistence, D177, §81, session_01GMTEThViqRYe8aLuiYPCrD). Next free decision: D178; guide section: 82.
   - Launch sessions only from a commit already on the remote. A local-only commit gives ref_not_found.
