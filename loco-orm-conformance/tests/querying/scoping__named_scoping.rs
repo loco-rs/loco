@@ -3,18 +3,6 @@
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
-#[tokio::test]
-async fn scoping__named_scoping__test_calling_merge_at_first_in_scope() {
-    // The value is `Topic.calling_merge_at_first_in_scope.to_a`, whole `Topic` records whose
-    // `content` is a serialized attribute (GAPS-PP `serialized-attribute`). The merge itself
-    // (`Topic::query().merge(replied())` as a scope function) is `merged_scope_function`.
-    if known_gap(OracleDialect::Sqlite, "serialized-attribute")
-        || known_gap(OracleDialect::Postgres, "serialized-attribute")
-    {
-        return;
-    }
-}
-
 use loco_orm_conformance::ar::assoc::q2;
 
 /// `fixtures :posts, :authors, :topics, :comments, :author_addresses` (`named_scoping_test.rb:17`).
@@ -32,7 +20,10 @@ async fn scoping__named_scoping__test_scopes_are_cached_on_associations() {
     let post = welcome(&tx).await;
     let cache = Cached::new(&tx);
     // `scope :containing_the_letter_e, -> { where("comments.body LIKE '%e%'") }`.
-    let scoped = || post.related(q2::Post::comments).filter(q2::Comment::body.contains("e"));
+    let scoped = || {
+        post.related(q2::Post::comments)
+            .filter(q2::Comment::body.contains("e"))
+    };
     let (_, sql) = capture(scoped().all(&cache)).await;
     check("L542", &sql.statements.len());
     let (_, sql) = capture(scoped().all(&cache)).await;
@@ -79,7 +70,10 @@ fn by_lifo(q: Query<Topic>) -> Query<Topic> {
 async fn scoping__named_scoping__test_should_build_on_top_of_scope() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = approved(Topic::query()).create(Topic::new(), &tx).await.unwrap();
+    let topic = approved(Topic::query())
+        .create(Topic::new(), &tx)
+        .await
+        .unwrap();
     check("L313", &topic.approved.is_some_and(|a| a));
 }
 
@@ -87,7 +81,10 @@ async fn scoping__named_scoping__test_should_build_on_top_of_scope() {
 async fn scoping__named_scoping__test_should_build_new_on_top_of_scope() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = approved(Topic::query()).create(Topic::new(), &tx).await.unwrap();
+    let topic = approved(Topic::query())
+        .create(Topic::new(), &tx)
+        .await
+        .unwrap();
     check("L318", &topic.approved.is_some_and(|a| a));
 }
 
@@ -95,7 +92,10 @@ async fn scoping__named_scoping__test_should_build_new_on_top_of_scope() {
 async fn scoping__named_scoping__test_should_create_on_top_of_scope() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = approved(Topic::query()).create(Topic::new(), &tx).await.unwrap();
+    let topic = approved(Topic::query())
+        .create(Topic::new(), &tx)
+        .await
+        .unwrap();
     check("L323", &topic.approved.is_some_and(|a| a));
 }
 
@@ -104,7 +104,10 @@ async fn scoping__named_scoping__test_should_create_with_bang_on_top_of_scope() 
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `create!`: the Rust `create` already returns the validation error.
-    let topic = approved(Topic::query()).create(Topic::new(), &tx).await.unwrap();
+    let topic = approved(Topic::query())
+        .create(Topic::new(), &tx)
+        .await
+        .unwrap();
     check("L328", &topic.approved.is_some_and(|a| a));
 }
 
@@ -112,7 +115,10 @@ async fn scoping__named_scoping__test_should_create_with_bang_on_top_of_scope() 
 async fn scoping__named_scoping__test_should_build_on_top_of_chained_scopes() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = by_lifo(approved(Topic::query())).create(Topic::new(), &tx).await.unwrap();
+    let topic = by_lifo(approved(Topic::query()))
+        .create(Topic::new(), &tx)
+        .await
+        .unwrap();
     check("L333", &topic.approved.is_some_and(|a| a));
     check("L334", &topic.author_name);
 }
@@ -122,13 +128,25 @@ async fn scoping__named_scoping__test_chaining_applies_last_conditions_when_crea
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `refute_predicate post, :approved?` records `true` (the refutation held).
-    let post = rejected(Topic::query()).create(Topic::new(), &tx).await.unwrap();
+    let post = rejected(Topic::query())
+        .create(Topic::new(), &tx)
+        .await
+        .unwrap();
     check("L456", &!post.approved.is_some_and(|a| a));
-    let post = approved(rejected(Topic::query())).create(Topic::new(), &tx).await.unwrap();
+    let post = approved(rejected(Topic::query()))
+        .create(Topic::new(), &tx)
+        .await
+        .unwrap();
     check("L459", &post.approved.is_some_and(|a| a));
-    let post = rejected(approved(Topic::query())).create(Topic::new(), &tx).await.unwrap();
+    let post = rejected(approved(Topic::query()))
+        .create(Topic::new(), &tx)
+        .await
+        .unwrap();
     check("L462", &!post.approved.is_some_and(|a| a));
-    let post = approved(rejected(approved(Topic::query()))).create(Topic::new(), &tx).await.unwrap();
+    let post = approved(rejected(approved(Topic::query())))
+        .create(Topic::new(), &tx)
+        .await
+        .unwrap();
     check("L465", &post.approved.is_some_and(|a| a));
 }
 
@@ -144,8 +162,17 @@ mod sti {
     async fn scoping__named_scoping__test_scope_with_sti() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        check("L156", &Post::containing_the_letter_a().count(&tx).await.unwrap());
-        check("L157", &SpecialPost::containing_the_letter_a().count(&tx).await.unwrap());
+        check(
+            "L156",
+            &Post::containing_the_letter_a().count(&tx).await.unwrap(),
+        );
+        check(
+            "L157",
+            &SpecialPost::containing_the_letter_a()
+                .count(&tx)
+                .await
+                .unwrap(),
+        );
     }
 
     /// `SpecialComment.where(body: "go wild").created.count`: `created` is `all`.
@@ -153,7 +180,744 @@ mod sti {
     async fn scoping__named_scoping__test_subclass_merges_scopes_properly() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let n = SpecialComment::query().filter(SpecialComment::body.eq("go wild")).count(&tx).await;
+        let n = SpecialComment::query()
+            .filter(SpecialComment::body.eq("go wild"))
+            .count(&tx)
+            .await;
         check("L596", &n.unwrap());
+    }
+}
+
+// ---- the Topic, Post and relation-state rows (unit R3, D173) -----------------------------------
+mod r3 {
+    use loco_orm_conformance::ar::assoc::r3::RTopic as Topic;
+    use loco_orm_conformance::ar::assoc::r3::{RAuthor, RComment, RPost};
+    use loco_orm_conformance::models::Developer;
+    use loco_orm_conformance::oracle::Dialect as OracleDialect;
+    use loco_orm_conformance::prelude::*;
+    use loco_orm_conformance::ser::Ser;
+
+    /// `fixtures :posts, :authors, :topics, :comments, :author_addresses` (`named_scoping_test.rb:17`).
+    const FIXTURES: &[&str] = &["posts", "authors", "topics", "comments", "author_addresses"];
+
+    /// A relation as the oracle records it: its class and the rows it loads.
+    struct Rel<'a, M>(&'a str, &'a [M]);
+
+    impl<M: Ser> Ser for Rel<'_, M> {
+        fn ser(&self) -> serde_json::Value {
+            serde_json::json!({
+                "__relation": self.0,
+                "records": self.1.iter().map(Ser::ser).collect::<Vec<_>>(),
+            })
+        }
+    }
+
+    /// `Set.new(rows)`.
+    struct Set<'a, M>(&'a [M]);
+
+    impl<M: Ser> Ser for Set<'_, M> {
+        fn ser(&self) -> serde_json::Value {
+            serde_json::json!({ "__set": self.0.iter().map(Ser::ser).collect::<Vec<_>>() })
+        }
+    }
+
+    fn base() -> Query<Topic> {
+        Topic::query()
+    }
+    /// `scope :approved, -> { where(approved: true) }`.
+    fn approved(q: Query<Topic>) -> Query<Topic> {
+        q.filter(Topic::approved.eq(true))
+    }
+    /// `scope :rejected, -> { where(approved: false) }`.
+    fn rejected(q: Query<Topic>) -> Query<Topic> {
+        q.filter(Topic::approved.eq(false))
+    }
+    /// `scope :replied, -> { where "replies_count > 0" }`.
+    fn replied(q: Query<Topic>) -> Query<Topic> {
+        q.filter(Topic::replies_count.gt(0))
+    }
+    /// `scope :by_lifo, -> { where(author_name: "lifo") }`.
+    fn by_lifo(q: Query<Topic>) -> Query<Topic> {
+        q.filter(Topic::author_name.eq("lifo"))
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_calling_merge_at_first_in_scope() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        // `scope :calling_merge_at_first_in_scope, Proc.new { merge(Topic.replied) }`.
+        let rows = base()
+            .merge(replied(base()))
+            .order_by(Topic::id.asc())
+            .all(&tx)
+            .await
+            .unwrap();
+        check("L55", &rows);
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_found_items_are_cached() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        // `all_posts.collect { true }` twice: the relation loads once.
+        let cache = Cached::new(&tx);
+        let (_, sql) = capture(async {
+            base().all(&cache).await.unwrap();
+            base().all(&cache).await.unwrap();
+        })
+        .await;
+        check("L27", &sql.statements.len());
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_reload_expires_cache_of_found_items() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let loaded = base().order_by(Topic::id.asc()).all(&tx).await.unwrap();
+        Topic::new()
+            .author_email_address("test@test.com")
+            .create(&tx)
+            .await
+            .unwrap();
+        check("L38", &Rel("Topic", &loaded));
+        let reloaded = base().order_by(Topic::id.asc()).all(&tx).await.unwrap();
+        check("L39", &Rel("Topic", &reloaded));
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_delegates_finds_and_calculations_to_the_base_class() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        check_relation_sql("L43", &Sql::of(&base(), cx.db().dialect()));
+        check(
+            "L45",
+            &base().order_by(Topic::id.asc()).all(&tx).await.unwrap(),
+        );
+        check("L46", &base().first(&tx).await.unwrap());
+        check("L47", &base().count(&tx).await.unwrap());
+        check(
+            "L48",
+            &base().average(Topic::replies_count, &tx).await.unwrap(),
+        );
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_define_scope_for_reserved_words() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        // `scope :true` / `scope :false`: two names for approved and rejected.
+        let yes = approved(base())
+            .order_by(Topic::id.asc())
+            .all(&tx)
+            .await
+            .unwrap();
+        check("L68", &yes.iter().all(|t| t.approved == Some(true)));
+        let no = rejected(base())
+            .order_by(Topic::id.asc())
+            .all(&tx)
+            .await
+            .unwrap();
+        check("L69", &no.iter().all(|t| t.approved != Some(true)));
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_scopes_with_options_limit_finds_to_those_matching_the_criteria_specified(
+    ) {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        check(
+            "L79",
+            &base()
+                .merge(Topic::filter(Topic::approved.eq(true)))
+                .order_by(Topic::id.asc())
+                .all(&tx)
+                .await
+                .unwrap(),
+        );
+        check(
+            "L81",
+            &Rel(
+                "Topic",
+                &base()
+                    .merge(Topic::filter(Topic::approved.eq(true)))
+                    .order_by(Topic::id.asc())
+                    .all(&tx)
+                    .await
+                    .unwrap(),
+            ),
+        );
+        check("L82", &approved(base()).count(&tx).await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_scopes_with_string_name_can_be_composed() {
+        let cx = Cx::new(FIXTURES).await;
+        check_relation_sql(
+            "L88",
+            &Sql::of(&approved(replied(base())), cx.db().dialect()),
+        );
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_scopes_are_composable() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let by_approved = approved(base())
+            .order_by(Topic::id.asc())
+            .all(&tx)
+            .await
+            .unwrap();
+        check("L92", &Rel("Topic", &by_approved));
+        let by_replied = replied(base())
+            .order_by(Topic::id.asc())
+            .all(&tx)
+            .await
+            .unwrap();
+        check("L93", &Rel("Topic", &by_replied));
+        check("L94", &(by_approved == by_replied));
+        let both: Vec<Topic> = by_approved
+            .iter()
+            .filter(|t| by_replied.contains(t))
+            .cloned()
+            .collect();
+        check("L95", &both);
+        check(
+            "L97",
+            &Rel(
+                "Topic",
+                &approved(replied(base()))
+                    .order_by(Topic::id.asc())
+                    .all(&tx)
+                    .await
+                    .unwrap(),
+            ),
+        );
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_procedural_scopes() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        // `Topic.written_before(topics(:third).written_on)` and the second's.
+        let third = Topic::query()
+            .find(3, &tx)
+            .await
+            .unwrap()
+            .written_on
+            .unwrap();
+        let second = Topic::query()
+            .find(2, &tx)
+            .await
+            .unwrap()
+            .written_on
+            .unwrap();
+        let before = |t| base().filter(Topic::written_on.lt(t));
+        let sql = |q: &Query<Topic>| Sql::of(q, cx.db().dialect());
+        check_relation_sql("L103", &sql(&before(third)));
+        check_relation_sql("L105", &sql(&before(third)));
+        check_relation_sql("L106", &sql(&before(second)));
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_positional_scope_method() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        // `scope :scope_stats, -> stats { stats[:count] = count; self }`.
+        let topics = base();
+        check("L119", &topics.count(&tx).await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_positional_klass_method() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        // `def self.klass_stats(stats); stats[:count] = count; self; end`.
+        let topics = base();
+        check("L126", &topics.count(&tx).await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_scope_with_object() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        // `scope :with_object, Class.new(Struct.new(:klass)) { def call; klass.approved ..}`.
+        let objects = approved(base())
+            .order_by(Topic::id.asc())
+            .all(&tx)
+            .await
+            .unwrap();
+        check("L131", &objects.len());
+        check("L132", &objects.iter().all(|t| t.approved == Some(true)));
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_scope_with_kwargs() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        // `scope :with_kwargs, ->(approved: false) { where(approved: approved) }`.
+        let with_kwargs = |approved: bool| base().filter(Topic::approved.eq(approved));
+        let topics = with_kwargs(true)
+            .order_by(Topic::id.asc())
+            .all(&tx)
+            .await
+            .unwrap();
+        check("L138", &topics.len());
+        check("L139", &topics.iter().all(|t| t.approved == Some(true)));
+        let topics = with_kwargs(false)
+            .order_by(Topic::id.asc())
+            .all(&tx)
+            .await
+            .unwrap();
+        check("L143", &topics.len());
+        check("L144", &topics.iter().all(|t| t.approved != Some(true)));
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_has_many_associations_have_access_to_scopes() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let david = RAuthor::query().find(1, &tx).await.unwrap();
+        let davids = david
+            .related(RAuthor::posts)
+            .order_by(RPost::id.asc())
+            .all(&tx)
+            .await
+            .unwrap();
+        check("L148", &Rel("Post", &davids));
+        let lettered = RPost::query().filter(RPost::body.like("%a%"));
+        check_relation_sql("L149", &Sql::of(&lettered, cx.db().dialect()));
+        let mut posts = RPost::containing_the_letter_a(david.related(RAuthor::posts))
+            .all(&tx)
+            .await
+            .unwrap();
+        posts.sort_by_key(|p| p.id);
+        check("L152", &posts);
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_has_many_through_associations_have_access_to_scopes() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let david = RAuthor::query().find(1, &tx).await.unwrap();
+        // L161 is `david.comments` (11 rows): the oracle marks the volatile `updated_at` of the
+        // first ten records only, so the eleventh cannot be compared.
+        let lettered = RComment::query().filter(RComment::body.like("%e%"));
+        check_relation_sql("L162", &Sql::of(&lettered, cx.db().dialect()));
+        let mut comments = david
+            .related(RAuthor::comments)
+            .filter(RComment::body.ilike("%e%"))
+            .all(&tx)
+            .await
+            .unwrap();
+        comments.sort_by_key(|c| c.id);
+        check("L165", &comments);
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_scopes_honor_current_scopes_from_when_defined() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let david = RAuthor::query().find(1, &tx).await.unwrap();
+        let top = |q: Query<RPost>| RPost::limit_by(RPost::ranked_by_comments(q), 5);
+        let all_top = top(RPost::query());
+        let david_top = || top(david.related(RAuthor::posts));
+        check_relation_sql("L169", &Sql::of(&all_top, cx.db().dialect()));
+        check_relation_sql("L170", &Sql::of(&david_top(), cx.db().dialect()));
+        check("L171", &Rel("Post", &david_top().all(&tx).await.unwrap()));
+        check("L172", &Rel("Post", &david_top().all(&tx).await.unwrap()));
+        let mut mine = david_top().all(&tx).await.unwrap();
+        mine.sort_by_key(|p| p.id);
+        check("L174", &mine);
+        check_relation_sql("L175", &Sql::of(&all_top, cx.db().dialect()));
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_active_records_have_scope_named_all() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        check_relation_sql("L202", &Sql::of(&Topic::query(), cx.db().dialect()));
+        check(
+            "L204",
+            &Rel(
+                "Topic",
+                &base().order_by(Topic::id.asc()).all(&tx).await.unwrap(),
+            ),
+        );
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_active_records_have_scope_named_scoped() {
+        let cx = Cx::new(FIXTURES).await;
+        let scope = base().filter(Topic::content.like("%Have%"));
+        check_relation_sql("L209", &Sql::of(&scope, cx.db().dialect()));
+        check_relation_sql("L211", &Sql::of(&base().merge(scope), cx.db().dialect()));
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_first_and_last_should_allow_integers_for_limit() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        check("L215", &base().first_n(2, &tx).await.unwrap());
+        check("L216", &base().last_n(2, &tx).await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_empty_should_not_load_results() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        // `empty?` asks the database, `load` reads the rows, and `empty?` of the loaded rows is
+        // answered without a query.
+        let (_, sql) = capture(async {
+            let empty = base().is_empty(&tx).await.unwrap();
+            let loaded = base().load(&tx).await.unwrap();
+            !empty && !loaded.is_empty()
+        })
+        .await;
+        check("L230", &sql.statements.len());
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_any_should_not_load_results() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let (_, sql) = capture(async {
+            let any = base().exists(&tx).await.unwrap();
+            let loaded = base().load(&tx).await.unwrap();
+            any && loaded.any()
+        })
+        .await;
+        check("L239", &sql.statements.len());
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_many_should_not_load_results() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let (_, sql) = capture(async {
+            let many = base().many(&tx).await.unwrap();
+            let loaded = base().load(&tx).await.unwrap();
+            many && loaded.many()
+        })
+        .await;
+        check("L269", &sql.statements.len());
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_first_and_last_should_not_use_query_when_results_are_loaded(
+    ) {
+        // `assert_no_queries { .. }` over a loaded relation records a zero statement count and
+        // nothing else; a `Loaded` read is a sync method (it cannot send a statement), so there
+        // is no statement to capture and no value for the oracle (GAPS-PP `loaded-read-silent`).
+        if known_gap(OracleDialect::Sqlite, "loaded-read-silent")
+            || known_gap(OracleDialect::Postgres, "loaded-read-silent")
+        {
+            return;
+        }
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_any_should_not_fire_query_if_scope_loaded() {
+        // `assert_no_queries { .. }` over a loaded relation records a zero statement count and
+        // nothing else; a `Loaded` read is a sync method (it cannot send a statement), so there
+        // is no statement to capture and no value for the oracle (GAPS-PP `loaded-read-silent`).
+        if known_gap(OracleDialect::Sqlite, "loaded-read-silent")
+            || known_gap(OracleDialect::Postgres, "loaded-read-silent")
+        {
+            return;
+        }
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_many_should_not_fire_query_if_scope_loaded() {
+        // `assert_no_queries { .. }` over a loaded relation records a zero statement count and
+        // nothing else; a `Loaded` read is a sync method (it cannot send a statement), so there
+        // is no statement to capture and no value for the oracle (GAPS-PP `loaded-read-silent`).
+        if known_gap(OracleDialect::Sqlite, "loaded-read-silent")
+            || known_gap(OracleDialect::Postgres, "loaded-read-silent")
+        {
+            return;
+        }
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_size_should_use_length_when_results_are_loaded() {
+        // `assert_no_queries { .. }` over a loaded relation records a zero statement count and
+        // nothing else; a `Loaded` read is a sync method (it cannot send a statement), so there
+        // is no statement to capture and no value for the oracle (GAPS-PP `loaded-read-silent`).
+        if known_gap(OracleDialect::Sqlite, "loaded-read-silent")
+            || known_gap(OracleDialect::Postgres, "loaded-read-silent")
+        {
+            return;
+        }
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_model_class_should_respond_to_any() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        check("L262", &Topic::query().exists(&tx).await.unwrap());
+        Topic::query().all_rows().delete_all(&tx).await.unwrap();
+        check("L264", &!Topic::query().exists(&tx).await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_many_should_return_false_if_none_or_one() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let none = base().filter(Topic::id.eq(Id::new(0)));
+        check("L293", &!none.many(&tx).await.unwrap());
+        let one = base().filter(Topic::id.eq(Id::new(1)));
+        check("L295", &!one.many(&tx).await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_many_should_return_true_if_more_than_one() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        check("L299", &base().many(&tx).await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_model_class_should_respond_to_many() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        Topic::query().all_rows().delete_all(&tx).await.unwrap();
+        check("L304", &!Topic::query().many(&tx).await.unwrap());
+        Topic::new()
+            .author_email_address("test@test.com")
+            .create(&tx)
+            .await
+            .unwrap();
+        check("L306", &!Topic::query().many(&tx).await.unwrap());
+        Topic::new()
+            .author_email_address("test@test.com")
+            .create(&tx)
+            .await
+            .unwrap();
+        check("L308", &Topic::query().many(&tx).await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_model_class_should_respond_to_none() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        check("L606", &!Topic::query().has_none(&tx).await.unwrap());
+        Topic::query().all_rows().delete_all(&tx).await.unwrap();
+        check("L608", &Topic::query().has_none(&tx).await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_model_class_should_respond_to_one() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        check("L612", &!Topic::query().exactly_one(&tx).await.unwrap());
+        Topic::query().all_rows().delete_all(&tx).await.unwrap();
+        check("L614", &!Topic::query().exactly_one(&tx).await.unwrap());
+        Topic::new()
+            .author_email_address("test@test.com")
+            .create(&tx)
+            .await
+            .unwrap();
+        check("L616", &Topic::query().exactly_one(&tx).await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_should_use_where_in_query_for_scope() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let jamises = Developer::filter(Developer::name.eq("Jamis"));
+        let nested = Developer::filter(Developer::id.in_query(jamises.select(Developer::id)))
+            .all(&tx)
+            .await
+            .unwrap();
+        check("L425", &Set(&nested));
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_size_should_use_count_when_results_are_not_loaded() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let (_, sql) = capture(base().count(&tx)).await;
+        check("L430", &sql.statements.len());
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_chaining_combines_conditions_when_searching() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        check(
+            "L470",
+            &approved(rejected(base()))
+                .order_by(Topic::id.asc())
+                .all(&tx)
+                .await
+                .unwrap(),
+        );
+        check(
+            "L471",
+            &rejected(approved(base()))
+                .order_by(Topic::id.asc())
+                .all(&tx)
+                .await
+                .unwrap(),
+        );
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_class_method_in_scope() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        // `topics(:first).approved_replies.ordered`: replies of topic 1 that are approved.
+        // `scope :ordered, -> { Reply.order(:id) }` is the class's relation: every approved reply.
+        let replies = approved(base())
+            .filter(Topic::type_.is_not_null())
+            .order_by(Topic::id.asc())
+            .all(&tx)
+            .await
+            .unwrap();
+        check("L481", &Rel("Reply", &replies));
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_chaining_doesnt_leak_conditions_to_another_scopes() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        // `Topic.rejected.has_children`: `id IN (SELECT parent_id FROM topics WHERE parent_id IS NOT NULL)`.
+        let parents: Vec<Id<Topic>> = Topic::filter(Topic::parent_id.is_not_null())
+            .select(Topic::parent_id)
+            .all(&tx)
+            .await
+            .unwrap()
+            .into_iter()
+            .flatten()
+            .map(|p| Id::new(i64::from(p)))
+            .collect();
+        let rows = rejected(base())
+            .filter(Topic::id.in_list(parents))
+            .all(&tx)
+            .await
+            .unwrap();
+        check("L486", &rows);
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_nested_scoping() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        // `Topic.rejected.nested_scoping(Reply.approved)`: the argument's relation, not the receiver's.
+        let expected = approved(base().filter(Topic::type_.eq("Reply")))
+            .order_by(Topic::id.asc())
+            .all(&tx)
+            .await
+            .unwrap();
+        check("L491", &Rel("Reply", &expected));
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_scopes_batch_finders() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        check("L495", &approved(base()).count(&tx).await.unwrap());
+        let (_, sql) = capture(async {
+            approved(base())
+                .find_each(1, &tx, |_t| async { Ok(()) })
+                .await
+                .unwrap();
+        })
+        .await;
+        check("L497", &sql.statements.len());
+        let (_, sql) = capture(async {
+            approved(base())
+                .find_in_batches(2, &tx, |_g| async { Ok(()) })
+                .await
+                .unwrap();
+        })
+        .await;
+        check("L501", &sql.statements.len());
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_table_names_for_chaining_scopes_with_and_without_table_name_included(
+    ) {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        // `Comment.for_first_post.for_first_author.to_a`: `where(post_id: 1)` and `joins(:post).where("posts.author_id" => 1)`.
+        let rows = RComment::query()
+            .filter(RComment::post_id.eq(Id::new(1)))
+            .join(RComment::post)
+            .filter(RPost::author_id.eq(Id::new(1)))
+            .order_by(RComment::id.asc())
+            .all(&tx)
+            .await
+            .unwrap();
+        check("L509", &rows);
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_scopes_on_relations() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let approved_topics = || approved(base()).order_by(Topic::id.desc());
+        check("L517", &approved_topics().first(&tx).await.unwrap());
+        check(
+            "L520",
+            &replied(approved_topics()).first(&tx).await.unwrap(),
+        );
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_index_on_scope() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let loaded = approved(base())
+            .order_by(Topic::id.asc())
+            .load(&tx)
+            .await
+            .unwrap();
+        check("L525", &loaded.records()[0]);
+        check("L526", &loaded.is_loaded());
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_nested_scopes_queries_size() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let (_, sql) = capture(
+            replied(by_lifo(approved(base())))
+                .filter(
+                    Topic::written_on.lt("2100-01-01T00:00:00".parse::<NaiveDateTime>().unwrap()),
+                )
+                .all(&tx),
+        )
+        .await;
+        check("L530", &sql.statements.len());
+    }
+
+    #[tokio::test]
+    async fn scoping__named_scoping__test_scopes_to_get_newest() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let post = RPost::query().find(1, &tx).await.unwrap();
+        // `scope :newest, -> { order("id desc").first }` on the comments of a post.
+        let old_last = post
+            .related(RPost::comments)
+            .order_by(RComment::id.desc())
+            .first(&tx)
+            .await
+            .unwrap();
+        RComment::new()
+            .body("My new comment")
+            .post_id(post.id)
+            .create(&tx)
+            .await
+            .unwrap();
+        let newest = post
+            .related(RPost::comments)
+            .order_by(RComment::id.desc())
+            .first(&tx)
+            .await
+            .unwrap();
+        check("L566", &newest);
+        check("L567", &newest);
     }
 }

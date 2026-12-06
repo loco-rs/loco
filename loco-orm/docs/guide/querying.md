@@ -3395,3 +3395,28 @@ let hit = Topic::filter(Topic::approved.eq(false)).find(Id::new(1), &tx).await?;
 ```
 
 An aggregate over an included table is a left join: `Account::query().left_join(Account::firm).filter(Company::name.ne("Summit")).select(max(Account::credit_limit)).one(&tx)` (`includes` + `references`). A key column is not summable (`Id<_>` has no `sum`); declare a numeric column on the model that sums it.
+
+## 77. Composing relations: `or`, `merge`, `unscope`, `abs` (R3, D173)
+
+`or` takes two queries that differ only in their conditions; over grouped queries it ORs the
+`HAVING`s (`Grouped::or`). A query that took a clause off with `unscope` takes it off the query it
+is merged into, as Rails' `merge` does with `unscope_values`; `merge` keeps `skip_query_cache` and a
+row lock (`Locked::merge`, `is_locked`). `sql::abs(expr)` is Arel's `NamedFunction("abs", [col])`.
+
+```rust,ignore
+use loco_orm::sql::{abs, count};
+
+let magnitude = Item::filter(abs(Item::delta).eq(5)).all(db).await?;      // ABS("items"."delta") = ?
+let everything = Item::filter(Item::name.eq("a")).merge(Item::query().unscope(Clause::Where));
+let groups = || Item::query().group_by(Item::name);
+let names = groups()
+    .having(count().gt(1))
+    .or(groups().having(Item::name.starts_with("b")))
+    .select((Item::name, count()))
+    .all(db)
+    .await?;
+let locked = Item::query().for_update().merge(Item::query().limit(2));
+assert!(locked.is_locked());
+```
+
+`tests/r3_features.rs` runs this page on SQLite and Postgres (`guide_composition`).
