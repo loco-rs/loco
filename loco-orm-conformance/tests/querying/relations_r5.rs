@@ -1,7 +1,8 @@
 //! `relations_test.rb`: the remainder of the relation rows (unit R5, D181).
 
 use loco_orm_conformance::ar::assoc::r3::RTopic;
-use loco_orm_conformance::ar::assoc::r5::{DependentFirm, RSubscriber};
+use loco_orm_conformance::ar::assoc::r5::{DependentFirm, RDeveloper, RSubscriber};
+use loco_orm_conformance::ar::assoc::f1::Edge;
 use loco_orm_conformance::ar::assoc::y1::YBird;
 use loco_orm_conformance::ar::assoc::{Account, Company};
 use loco_orm_conformance::ar::Minivan;
@@ -399,4 +400,97 @@ async fn relations__test_finding_with_hash_conditions_on_joined_table() {
     let (_, sql) = capture(Company::query().find(6, &tx)).await;
     check("L552", &firms.into_iter().next().map(DependentFirm));
     check_sql("L552", &sql);
+}
+
+#[tokio::test]
+async fn relations__test_default_reverse_order_on_table_without_primary_key() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Edge` has no key and no implicit order column: nothing to reverse. loco-orm raises at
+    // the terminal where Rails raised in `reverse_order`.
+    let r = Edge::query().reverse_order().all(&tx).await;
+    check_err("L371", &r);
+    check_match(
+        "L374",
+        &r.unwrap_err().to_string(),
+        "no (primary )?key|no order|implicit",
+    );
+}
+
+#[tokio::test]
+async fn relations__test_select_takes_a_variable_list_of_args() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (david, lookup) = capture(RDeveloper::query().find(1, &tx)).await;
+    let david = david.unwrap();
+    let (developer, select) = capture(
+        RDeveloper::filter(RDeveloper::id.eq(david.id))
+            .select((RDeveloper::name, RDeveloper::salary))
+            .order_by(RDeveloper::id.asc())
+            .first(&tx),
+    )
+    .await;
+    let (name, salary) = developer.unwrap().unwrap();
+    check("L1029", &name);
+    check_sql("L1029", &joined(&lookup, &select));
+    check("L1030", &salary);
+}
+
+#[tokio::test]
+async fn relations__test_count_on_association_relation() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (author, last) = capture(Author::query().order_by(Author::id.asc()).last(&tx)).await;
+    let author = author.unwrap().unwrap();
+    let (another, first) = capture(Author::query().order_by(Author::id.asc()).first(&tx)).await;
+    let another = another.unwrap().unwrap();
+    let mine = || Post::filter(Post::author_id.eq(*author.id.get()));
+    let (size, own) = capture(mine().filter(Post::author_id.eq(*author.id.get())).size(&tx)).await;
+    let (count, counted_posts) = capture(mine().count(&tx)).await;
+    let size = i64::try_from(size.unwrap()).unwrap();
+    // `assert_equal author.posts.where(..).size, posts.count`: the recorded value is the size.
+    check("L1061", &(if size == count.unwrap() { size } else { -1 }));
+    check_sql("L1061", &joined(&joined(&joined(&last, &first), &own), &counted_posts));
+    let other_posts = || mine().filter(Post::author_id.eq(*another.id.get()));
+    let (zero, sql) = capture(other_posts().size(&tx)).await;
+    check("L1063", &zero.unwrap());
+    check_sql("L1063", &sql);
+    // `assert_empty relation` records the relation's own SQL text.
+    check_relation_sql("L1064", &Sql::of(&other_posts(), cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn relations__test_size_with_distinct() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let posts = || {
+        Post::query()
+            .distinct()
+            .select((Post::author_id, Post::legacy_comments_count))
+    };
+    let (size, sql) = capture(posts().size(&tx)).await;
+    check("L1079", &counted(size.unwrap() == 8, &sql));
+    check_sql("L1079", &sql);
+    // `posts.load.size`: the distinct rows themselves.
+    let (rows, sql) = capture(posts().all(&tx)).await;
+    check("L1080", &counted(rows.unwrap().len() == 8, &sql));
+    check_sql("L1080", &sql);
+}
+
+#[tokio::test]
+async fn relations__test_select_with_aggregates() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let posts = || Post::query().select((Post::title, Post::body));
+    let (count, sql) = capture(posts().count(&tx)).await;
+    check("L1018", &count.unwrap());
+    check_sql("L1018", &sql);
+    let (size, sql) = capture(posts().size(&tx)).await;
+    check("L1019", &size.unwrap());
+    check_sql("L1019", &sql);
+    let (empty, sql) = capture(posts().is_empty(&tx)).await;
+    check("L1020", &!empty.unwrap());
+    check_sql("L1020", &sql);
+    // `many?` counts `posts.body AS count_column` in Rails; the value is the check.
+    check("L1021", &posts().many(&tx).await.unwrap());
 }

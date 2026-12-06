@@ -33,3 +33,20 @@ impl crate::ser::Ser for DependentFirm {
         v
     }
 }
+
+/// `Developer` (`developer.rb`): `ignored_columns = [:first_name, :last_name]`, so the whole
+/// record has the columns Rails reads.
+#[model(table = "developers")]
+pub struct RDeveloper {
+    pub id: Id<RDeveloper>,
+    pub name: Option<String>,
+    #[column(default)]
+    pub salary: Option<i32>,
+    pub firm_id: Option<i64>,
+    pub mentor_id: Option<i32>,
+    pub legacy_created_at: Option<NaiveDateTime>,
+    pub legacy_updated_at: Option<NaiveDateTime>,
+    pub legacy_created_on: Option<NaiveDateTime>,
+    pub legacy_updated_on: Option<NaiveDateTime>,
+}
+crate::ser_model!(RDeveloper);
