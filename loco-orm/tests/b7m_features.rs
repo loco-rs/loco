@@ -72,6 +72,23 @@ pub struct Unslugged {
     pub slug: String,
 }
 
+#[model(table = "b7m_shelves")]
+#[has_many(books: Book)]
+pub struct Shelf {
+    pub id: Id<Shelf>,
+    pub name: String,
+}
+
+#[model(table = "b7m_books")]
+#[belongs_to(shelf: Shelf)]
+pub struct Book {
+    pub id: Id<Book>,
+    pub shelf_id: Id<Shelf>,
+    #[column(generate = Uuid::new_v4)]
+    pub pid: Uuid,
+    pub title: String,
+}
+
 #[model(table = "b7m_profiles")]
 pub struct Profile {
     pub id: Id<Profile>,
@@ -140,9 +157,11 @@ pub struct Article {
 
 // -- schema -------------------------------------------------------------------------
 
-const SQLITE_DDL: [&str; 8] = [
+const SQLITE_DDL: [&str; 10] = [
     "CREATE TABLE b7m_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL)",
-    "CREATE TABLE b7m_docs (id INTEGER PRIMARY KEY AUTOINCREMENT, pid BLOB NOT NULL, title TEXT NOT NULL)",
+    "CREATE TABLE b7m_docs (id INTEGER PRIMARY KEY AUTOINCREMENT, pid BLOB NOT NULL, title TEXT NOT NULL UNIQUE)",
+    "CREATE TABLE b7m_shelves (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
+    "CREATE TABLE b7m_books (id INTEGER PRIMARY KEY AUTOINCREMENT, shelf_id INTEGER NOT NULL, pid BLOB NOT NULL, title TEXT NOT NULL)",
     "CREATE TABLE b7m_slugs (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, slug TEXT NOT NULL)",
     "CREATE TABLE b7m_profiles (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, bio TEXT, age INTEGER NOT NULL)",
     "CREATE TABLE b7m_contacts (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL, site TEXT, ref_id TEXT NOT NULL)",
@@ -151,7 +170,9 @@ const SQLITE_DDL: [&str; 8] = [
     "CREATE TABLE b7m_articles (id INTEGER PRIMARY KEY AUTOINCREMENT, author_id INTEGER NOT NULL, title TEXT NOT NULL)",
 ];
 
-const POSTGRES_DDL: [&str; 16] = [
+const POSTGRES_DDL: [&str; 20] = [
+    "DROP TABLE IF EXISTS b7m_books",
+    "DROP TABLE IF EXISTS b7m_shelves",
     "DROP TABLE IF EXISTS b7m_notes",
     "DROP TABLE IF EXISTS b7m_docs",
     "DROP TABLE IF EXISTS b7m_slugs",
@@ -161,7 +182,9 @@ const POSTGRES_DDL: [&str; 16] = [
     "DROP TABLE IF EXISTS b7m_articles",
     "DROP TABLE IF EXISTS b7m_authors",
     "CREATE TABLE b7m_notes (id bigserial PRIMARY KEY, title text NOT NULL)",
-    "CREATE TABLE b7m_docs (id bigserial PRIMARY KEY, pid uuid NOT NULL, title text NOT NULL)",
+    "CREATE TABLE b7m_docs (id bigserial PRIMARY KEY, pid uuid NOT NULL, title text NOT NULL UNIQUE)",
+    "CREATE TABLE b7m_shelves (id bigserial PRIMARY KEY, name text NOT NULL)",
+    "CREATE TABLE b7m_books (id bigserial PRIMARY KEY, shelf_id bigint NOT NULL, pid uuid NOT NULL, title text NOT NULL)",
     "CREATE TABLE b7m_slugs (id bigserial PRIMARY KEY, title text NOT NULL, slug text NOT NULL)",
     "CREATE TABLE b7m_profiles (id bigserial PRIMARY KEY, name text NOT NULL, bio text, age integer NOT NULL)",
     "CREATE TABLE b7m_contacts (id bigserial PRIMARY KEY, email text NOT NULL, site text, ref_id text NOT NULL)",
@@ -170,7 +193,9 @@ const POSTGRES_DDL: [&str; 16] = [
     "CREATE TABLE b7m_articles (id bigserial PRIMARY KEY, author_id bigint NOT NULL, title text NOT NULL)",
 ];
 
-const DROP: [&str; 8] = [
+const DROP: [&str; 10] = [
+    "DROP TABLE b7m_books",
+    "DROP TABLE b7m_shelves",
     "DROP TABLE b7m_notes",
     "DROP TABLE b7m_docs",
     "DROP TABLE b7m_slugs",
@@ -300,6 +325,28 @@ async fn generate_path_fills_unset_column(db: &Db) -> Result<()> {
     Ok(())
 }
 
+/// Upsert and association builders fill a generated column too.
+async fn generate_fills_upsert_and_builders(db: &Db) -> Result<()> {
+    Doc::upsert(Doc::new().title("up"))
+        .on_conflict(Doc::title)
+        .ignore()
+        .run(db)
+        .await?;
+    let stored = Doc::find_by(Doc::title.eq("up"), db)
+        .await?
+        .expect("the upserted row");
+    assert_ne!(stored.pid, Uuid::nil());
+    let shelf = Shelf::new().name("S").create(db).await?;
+    let built = shelf
+        .assoc(Shelf::books)
+        .build(Book::new().title("B"))
+        .create(db)
+        .await?;
+    assert_ne!(built.pid, Uuid::nil());
+    assert_eq!(built.shelf_id, shelf.id);
+    Ok(())
+}
+
 /// `generate` alone: a callback fills it; unset at the INSERT is `Blank` and no statement runs.
 async fn generate_without_path_needs_a_callback(db: &Db) -> Result<()> {
     let filled = Slugged::new().title("Hello World").create(db).await?;
@@ -317,6 +364,20 @@ async fn generate_without_path_needs_a_callback(db: &Db) -> Result<()> {
     .await?;
     let error = outcome.unwrap_err();
     assert_eq!(kinds(&error, Unslugged::slug), vec![ErrorKind::Blank]);
+    assert!(seen.is_empty(), "no statement runs: {seen:?}");
+    // `skip_validation()` skips the rules, not this check: still `Blank`, still no statement.
+    let (outcome, seen) = statements(db, || async {
+        Ok(Unslugged::new()
+            .title("nope")
+            .skip_validation()
+            .create(db)
+            .await)
+    })
+    .await?;
+    assert_eq!(
+        kinds(&outcome.unwrap_err(), Unslugged::slug),
+        vec![ErrorKind::Blank]
+    );
     assert!(seen.is_empty(), "no statement runs: {seen:?}");
     let still = Unslugged::new().title("fine").slug("x").create(db).await?;
     assert_eq!(still.slug, "x");
@@ -358,13 +419,19 @@ async fn set_some_none_is_untouched(db: &Db, snapshot: &str) -> Result<()> {
         ("Z", Some("b"), 31)
     );
     // Nothing `Some`: nothing to write.
-    let same = Profile::find(profile.id, db)
-        .await?
-        .change()
-        .set_some(Profile::name, None::<String>)
-        .update(db)
-        .await?;
+    let current = Profile::find(profile.id, db).await?;
+    let (same, seen) = statements(db, || {
+        current
+            .change()
+            .set_some(Profile::name, None::<String>)
+            .update(db)
+    })
+    .await?;
     assert_eq!(same.name, "Z");
+    assert!(
+        seen.iter().all(|s| !s.starts_with("UPDATE")),
+        "no UPDATE: {seen:?}"
+    );
     Ok(())
 }
 
@@ -508,41 +575,44 @@ async fn message_on_length_and_format(db: &Db) -> Result<()> {
 /// The loaded wrapper serializes as the model's fields, then each relation by name.
 async fn loaded_wrapper_serializes(db: &Db) -> Result<()> {
     let ann = Author::new().name("Ann").create(db).await?;
-    Article::new()
+    let one = Article::new()
         .author_id(ann.id)
         .title("One")
         .create(db)
         .await?;
-    Article::new()
+    let two = Article::new()
         .author_id(ann.id)
         .title("Two")
         .create(db)
         .await?;
+    let articles = [one, two];
     let loaded = Author::query().with(Author::articles).one(db).await?;
     let json = serde_json::to_value(&loaded).unwrap();
+    let ids: Vec<i64> = articles.iter().map(|a| a.id.into_inner()).collect();
     let expected = serde_json::json!({
         "id": ann.id.into_inner(),
         "name": "Ann",
         "articles": [
-            { "id": 1, "author_id": ann.id.into_inner(), "title": "One" },
-            { "id": 2, "author_id": ann.id.into_inner(), "title": "Two" },
+            { "id": ids[0], "author_id": ann.id.into_inner(), "title": "One" },
+            { "id": ids[1], "author_id": ann.id.into_inner(), "title": "Two" },
         ],
     });
-    // Ids differ between the dialects' sequences only if the tables were reused; they are not.
-    assert_eq!(json["name"], expected["name"]);
-    assert_eq!(json["articles"].as_array().unwrap().len(), 2);
-    assert_eq!(json["articles"][0]["title"], "One");
-    assert_eq!(json["articles"][1]["title"], "Two");
-    assert_eq!(json["id"], expected["id"]);
-    assert_eq!(json.as_object().unwrap().len(), 3);
+    assert_eq!(json, expected);
     let article = Article::query()
         .with(Article::author)
         .first(db)
         .await?
         .unwrap();
     let json = serde_json::to_value(&article).unwrap();
-    assert_eq!(json["title"], "One");
-    assert_eq!(json["author"]["name"], "Ann");
+    assert_eq!(
+        json,
+        serde_json::json!({
+            "id": ids[0],
+            "author_id": ann.id.into_inner(),
+            "title": "One",
+            "author": { "id": ann.id.into_inner(), "name": "Ann" },
+        })
+    );
     Ok(())
 }
 
@@ -552,6 +622,7 @@ async fn every_check(db: &Db, ddl: &[&str], update_snapshot: &str) -> Result<()>
     }
     callbacks_trait_runs(db).await?;
     generate_path_fills_unset_column(db).await?;
+    generate_fills_upsert_and_builders(db).await?;
     generate_without_path_needs_a_callback(db).await?;
     set_some_none_is_untouched(db, update_snapshot).await?;
     find_many_takes_raw_keys(db).await?;

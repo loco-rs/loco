@@ -1,0 +1,24 @@
+error[E0277]: `set_some` cannot write this column
+  --> tests/ui/b7m_set_some_key.rs:12:49
+   |
+12 |     let _ = |post: Post| post.change().set_some(Post::id, Some(1));
+   |                                        -------- ^^^^^^^^ the key and the lock version have no setter
+   |                                        |
+   |                                        required by a bound introduced by this call
+   |
+help: the trait `__settable` is not implemented for `post::id`
+  --> tests/ui/b7m_set_some_key.rs:3:1
+   |
+ 3 | #[model]
+   | ^^^^^^^^
+help: the trait `__settable` is implemented for `post::title`
+  --> tests/ui/b7m_set_some_key.rs:3:1
+   |
+ 3 | #[model]
+   | ^^^^^^^^
+note: required by a bound in `PostChanges::<T>::set_some`
+  --> tests/ui/b7m_set_some_key.rs:3:1
+   |
+ 3 | #[model]
+   | ^^^^^^^^ required by this bound in `PostChanges::<T>::set_some`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

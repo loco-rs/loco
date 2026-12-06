@@ -1159,6 +1159,12 @@ fn parse_validate(
                 quote! { let __r = #p::validate::range(__v, #min, #max); #add }
             }
             ("email" | "url" | "uuid", Meta::Path(_) | Meta::List(_)) => {
+                if !text {
+                    return Err(Error::new(
+                        meta.span(),
+                        format!("`#[validate({name})]` checks a `String` column"),
+                    ));
+                }
                 let message = message_only(&meta)?;
                 let add = add_with(&col, &add, message);
                 let func = format_ident!("{}", name);
@@ -1202,7 +1208,12 @@ fn parse_validate(
                         };
                         (value, message)
                     }
-                    Meta::Path(_) => unreachable!(),
+                    Meta::Path(path) => {
+                        return Err(Error::new(
+                            path.span(),
+                            format!("`{name}` takes a value: `{name} = ..` or `{name}(.., message = \"..\")`"),
+                        ));
+                    }
                 };
                 let add = add_with(&col, &add, message.clone());
                 match name.as_str() {
@@ -1472,18 +1483,6 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
                 "`#[column(generate)]` needs a NOT NULL column: a nullable one is already optional on create",
             ));
         }
-        // Still unset when the row is written is a `Blank` failure; no statement runs.
-        let p = krate;
-        let col = quote!(Self::#ident);
-        rules.push(Rule {
-            stmt: quote! {
-                if __d.record().is_none() && __v.is_none() {
-                    __e.add_kind(#col, #p::error::ErrorKind::Blank);
-                }
-            },
-            query: false,
-            contexts: Vec::new(),
-        });
     }
     let kind = match morph_attr {
         Some(attr) => {
@@ -1662,7 +1661,7 @@ struct Generator<'a> {
     /// Not a view: `new`, `insert_many`, setters and bulk writes are generated.
     writable: bool,
     /// `#[model(callbacks)]`: writes run the application's `Callbacks` and need a transaction.
-    hooks: bool,
+    callbacks: bool,
     /// The path of the ORM crate.
     krate: Tokens,
     scopes: Vec<(syn::Path, bool)>,
@@ -1697,7 +1696,7 @@ impl<'a> Generator<'a> {
             relations,
             key,
             writable: !args.view,
-            hooks: args.callbacks,
+            callbacks: args.callbacks,
             krate: crate_tokens(args.krate.as_ref()),
             scopes: args.scopes.clone(),
             params: args.params,
@@ -2153,13 +2152,15 @@ impl<'a> Generator<'a> {
                 }
             }
         });
-        let write_kind =
-            if self.hooks || !touching.is_empty() || !counting.is_empty() || !dependents.is_empty()
-            {
-                quote!(#p::MultiStatement)
-            } else {
-                quote!(#p::SingleStatement)
-            };
+        let write_kind = if self.callbacks
+            || !touching.is_empty()
+            || !counting.is_empty()
+            || !dependents.is_empty()
+        {
+            quote!(#p::MultiStatement)
+        } else {
+            quote!(#p::SingleStatement)
+        };
         let touches = (!touching.is_empty()).then(|| {
             quote! {
                 const TOUCHES: bool = true;
@@ -2252,8 +2253,33 @@ impl<'a> Generator<'a> {
                 }
             }
         });
+        let unfilled: Vec<&Ident> = self
+            .fields
+            .iter()
+            .filter(|f| matches!(f.generate, Some(Generate::Callback)))
+            .map(|f| &f.ident)
+            .collect();
+        // `#[column(generate)]`: still unset when the INSERT is about to be sent is `Blank`.
+        let generated_check = (!unfilled.is_empty()).then(|| {
+            quote! {
+                const GENERATED: bool = true;
+                fn __check_generated(__d: &#p::Draft<'_, Self>) -> #p::Result<()> {
+                    let mut __e = #krate::error::ValidationErrors::new();
+                    #(
+                        if __d.get(Self::#unfilled).is_none() {
+                            __e.add_kind(Self::#unfilled, #krate::error::ErrorKind::Blank);
+                        }
+                    )*
+                    if __e.is_empty() {
+                        ::core::result::Result::Ok(())
+                    } else {
+                        ::core::result::Result::Err(#p::Error::Validation(__e))
+                    }
+                }
+            }
+        });
         let model = self.model;
-        let hooked = self.hooks.then(|| {
+        let hooked = self.callbacks.then(|| {
             quote! {
                 const HOOKED: bool = true;
                 fn __chain() -> ::core::option::Option<&'static #p::Chain<Self>> {
@@ -2436,6 +2462,7 @@ impl<'a> Generator<'a> {
                 #sti_items
                 #hooked
                 #validated
+                #generated_check
                 #key_bind
                 #touches
                 #counts
@@ -3046,6 +3073,15 @@ impl<'a> Generator<'a> {
                 /// the `with` calls: `With<(author, comments)>`.
                 pub type With<R> = #p::With<#model, R>;
 
+                /// The columns `set_some` may write: the ones the typed setters write (not the
+                /// key, not a lock version).
+                #[doc(hidden)]
+                #[diagnostic::on_unimplemented(
+                    message = "`set_some` cannot write this column",
+                    label = "the key and the lock version have no setter"
+                )]
+                pub trait __settable {}
+
                 /// One loaded thing as a field of the serialized record (a relation by its
                 /// name); a value an `inverse_of` seeded is not written.
                 #[doc(hidden)]
@@ -3155,7 +3191,8 @@ impl<'a> Generator<'a> {
             name.unraw(),
         );
         let label = format!("`{}` was not asked for with `.with(..)`", name.unraw());
-        let (generics, loader_generics) = if head.to_string().contains("Include") {
+        let is_include = head.to_string().contains("Include");
+        let (generics, loader_generics) = if is_include {
             (quote!(<N, T>), quote!(<N>))
         } else {
             (quote!(<T>), quote!())
@@ -3168,7 +3205,7 @@ impl<'a> Generator<'a> {
         };
         // A relation is a field named after it. A polymorphic reference's record enum is
         // not written (its loader is not generic, so it has no bound to wait on).
-        let ser_head = if head.to_string().contains("Include") {
+        let ser_head = if is_include {
             quote! {
                 impl #loader_generics __ser_head for #head
                 where
@@ -3403,7 +3440,7 @@ impl<'a> Generator<'a> {
             .iter()
             .map(|_| quote!(#p::Unset))
             .collect::<Vec<_>>();
-        let init = self.hooks.then(|| {
+        let init = self.callbacks.then(|| {
             quote! {
                 if let ::core::option::Option::Some(chain) = <#model as #p::Model>::__chain() {
                     chain.__initialized(::core::option::Option::None);
@@ -3609,7 +3646,7 @@ impl<'a> Generator<'a> {
                 }
             }
         });
-        let validate_with_new = (self.has_rules() || self.hooks).then(|| {
+        let validate_with_new = (self.has_rules() || self.callbacks).then(|| {
             quote! {
                 /// Like `validate`, and also the rules that query the database
                 /// (`unique`), on `db`.
@@ -3907,7 +3944,7 @@ impl<'a> Generator<'a> {
                 #[must_use]
                 pub fn set_some<C, V>(self, _column: C, value: ::core::option::Option<V>) -> Self
                 where
-                    C: #p::Column<Model = #model>,
+                    C: #p::Column<Model = #model> + #module::__settable,
                     V: ::core::convert::Into<<C as #p::Column>::Type>,
                 {
                     match value {
@@ -3919,6 +3956,17 @@ impl<'a> Generator<'a> {
                 }
             });
         }
+        let settable_impls: Vec<Tokens> = self
+            .fields
+            .iter()
+            .filter(|f| {
+                self.writable && !f.key && !f.lock_version && matches!(f.kind, FieldKind::Plain)
+            })
+            .map(|f| {
+                let ident = &f.ident;
+                quote! { impl #module::__settable for #module::#ident {} }
+            })
+            .collect();
         let update_all = self.writable.then(|| {
             quote! {
                 impl ::core::convert::From<#changes<#p::ManyRows>> for #p::Changes<#model, #p::ManyRows> {
@@ -3961,7 +4009,7 @@ impl<'a> Generator<'a> {
                 }
             }
         });
-        let update_extra = (self.has_rules() || self.hooks).then(|| {
+        let update_extra = (self.has_rules() || self.callbacks).then(|| {
             quote! {
                 #context_fn
 
@@ -4101,6 +4149,8 @@ impl<'a> Generator<'a> {
             impl<T> #changes<T> {
                 #(#setters)*
             }
+
+            #(#settable_impls)*
 
             #update
             #no_touch

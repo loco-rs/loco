@@ -1567,6 +1567,9 @@ SQLite reads `ON CONFLICT` after `SELECT` as part of a join.
 
 ### 6.3 Update
 
+PATCH (D158): every changeset `PostChanges<..>` has `set_some(Post::title, Option<V>)` (`V: Into<C::Type>`, bound on a hidden marker so the key and the lock version, which have no typed setter, are refused at compile time): `Some` writes the column, `None` leaves it out of the statement.
+Loaded wrappers (D158): `LoadedPost<L>` implements `Serialize` when the model and every loaded value do: the model's fields flattened, then one field per loaded relation by its name. Known gap: an `inverse_of` seed and a loaded polymorphic reference (`#[morph_to]`) are omitted from the JSON (the morph record enum is not generic over the load list, so it has no bound to wait on; to be built with the loader work).
+
 `record.change()` starts a changeset bound to one row; `query.change()` one bound to
 every row the query matches. Setters are the column names:
 
@@ -1581,7 +1584,6 @@ impl<M: Record> Changes<M, OneRow> {
     pub fn is_empty(&self) -> bool;
     pub fn changed<C: Column<Model = M>>(&self, column: C) -> bool;
     pub fn no_touch(self) -> Self;                                  // leave updated_at alone
-    pub fn skip_hooks(self) -> Self;                                // run no `Callbacks` function (D68.7)
     pub fn validate(&self) -> Result<()>;                           // as NewPost::validate (D68.18)
     pub async fn update<E>(self, db: &E) -> Result<M> where E: Executor + Suits<M::Write>;
 }
@@ -1835,8 +1837,6 @@ takes any function. `skip_validation()` exists on `NewPost<Ready>` and
 `PostChanges<OneRow>`.
 
 ### 6.9 Callbacks
-
-PATCH (D158): every changeset `PostChanges<..>` has `set_some(Post::title, Option<V>)` (`V: Into<C::Type>`): `Some` writes the column, `None` leaves it out of the statement. Loaded wrappers (`LoadedPost<L>`) implement `Serialize` when the model does: the model's fields flattened, then one field per loaded relation by its name (an `inverse_of` seed and a polymorphic reference are not written).
 
 ```rust
 pub trait Callbacks: Record {
@@ -2836,7 +2836,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 |---|---|---|
 | `new` + `save`, `create` / `create` | `Post::new()….create(&db)` | required columns in the type |
 | `save`, `update(attrs)` / `update`, `save` | `post.change()….update(&db)` | changed columns only |
-| `update_column(s)` | `.change()….no_touch().skip_validation().skip_hooks().update` | no hooks, as Rails (D68.7) |
+| `update_column(s)` | `.change()….no_touch().skip_validation().update` | no hooks, as Rails (D68.7) |
 | `update_all` / query `update` | `.change()….update_all(&db)` | |
 | `increment!`, `decrement!`, `update_counters` / `increment` | `.change().col(Col + n)` | atomic in SQL |
 | `touch` / `touch` | `post.touch(&db)` | |

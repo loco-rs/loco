@@ -103,6 +103,16 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         }
         Ok(model)
     }
+    /// Whether a `#[column(generate)]` column must be filled by the time the row is sent.
+    #[doc(hidden)]
+    const GENERATED: bool = false;
+
+    /// `#[column(generate)]`: `Error::Validation` (`Blank`) for a column still unset when the
+    /// INSERT is about to be sent, whether or not validation ran.
+    #[doc(hidden)]
+    fn __check_generated(_new: &Draft<'_, Self>) -> Result<()> {
+        Ok(())
+    }
     #[doc(hidden)]
     fn __before_create(_new: &mut Draft<'_, Self>) -> Result<()> {
         Ok(())
