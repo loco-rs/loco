@@ -132,6 +132,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D167 | `scripts/orm/ui_probe_lint.py` runs in V0: each trybuild compile-fail probe must fail for its own reason (the error its `.stderr` pins), not an unrelated one; an exception is marked with a trailing `// probe-expects: EXXXX`. Keeps KPI 5 honest. | coordinator |
 | D168 | Port backlog by Rails file: `scripts/orm/port_backlog.py` lists `port` rows that do not pass on SQLite (1547 at 1afc84e). Next port units are cut from it: Q4 finder+calculations (D169, §73), E3 eager+belongs_to+has_one (D170, §74), R2 relations+where+update_all (D171, §75); none edits render/select.rs while H3 owns it. | coordinator |
 | D173 | Unit R3: `sql::abs`, `Grouped::or`, a merged query's `unscope` applies to the receiver, `merge` keeps `skip_query_cache`, `Locked::merge`/`is_locked`; `check_relation_sql` for unloaded-relation values; 93 rows ported across or/where_chain/merging/default_scoping/named_scoping (guide §77). | Rails parity for relation composition; see decisions/D173.md. |
+| D172 | Unit Q5 (partial): whole-`Topic` finder rows via `t3::Topic`, `exists`/`nth`/`find_by`/hash-condition finder rows and `include`-aggregate calculations ported (about 46 rows); `order(nil)` is no order; keys are not summable. | Continues D169; remaining ~150 rows listed in decisions/D172.md. |
 | D171 | Unit R2: relation state on `Query` (`size`, `is_empty`, `many`, `has_none`, `exactly_one`, `take`, `load` -> `Loaded`), `update_all` with nothing to set is an error; 36 rows ported across `relations_test`, `relation/update_all_test` (guide §75). | R2 |
 | D169 | Unit Q4: `Query::find_many` (Rails `find([ids])`) and `Query::contains` (`include?`/`member?`), `exists` probe is `SELECT 1 AS one`; 47 finder/calculations rows ported. | Rails parity for `find` with arrays and `include?`; see decisions/D169.md. |
 | D170 | Unit E3: `belongs_to(.., dependent = delete \| delete_all)` runs after the owner's DELETE; preloads chunk at 10 000 keys; belongs_to counter-cache, has_one dependence and eager rows ported; stale `relation-through` stubs re-slugged. | see `decisions/D170.md` |
@@ -1160,3 +1161,16 @@ Full text: `research/orm-eval/state/decisions/D165.md`.
 ## D171 — Unit R2: relation state, first_or_create, finders
 
 Full text: `research/orm-eval/state/decisions/D171.md`.
+
+## D172 — Unit Q5: finder + calculations remainder (partial batch)
+
+No loco-orm feature was built; this unit only ported rows. Models: `loco-orm-conformance/src/ar/assoc/q5b.rs` (`TopicByTitle`, `CompanyN`/`ContractN`). Ports: `tests/querying/finder_q5.rs`, `tests/querying/calculations_q5.rs`, and six rows in `finder.rs` (and `titled()` there) that had returned early on the `serialized-attribute` gap now compare whole `ar::assoc::t3::Topic` records (D169's note).
+
+Rulings (D93):
+1. **Whole-`Topic` rows use `t3::Topic`** (YAML `content` read as text); `models::Topic` stays for rows that read other columns. `t3::topic!`, `yaml_scalar` and `as_class` became `pub(crate)` so `q5b` can build a differently ordered `Topic`.
+2. **`order(nil)`** is no order at all: the same call as the line before it.
+3. **`assert_queries_match` over a loaded relation** captures the load and the probe in one window (`check_sql`), as Rails' window includes both; `star-vs-columns` equivalences were generated for them.
+4. **`sum` of a foreign key** needs a numeric column: `Id<_>` is not `Summable` (summing keys is meaningless), so `CompanyN`/`ContractN` declare `developer_id` as `i64`.
+5. `exists?` on a large number (`finder__test_exists_with_large_number`) was not ported: a typed `Id<_>` is an `i64`, so Rails' `9223372036854775808` has no typed form.
+
+Ported: finder 6 (serialized converts) + 33 (`finder_q5`), calculations 7. Not done (still in `port_backlog.py`, about 150 rows): composite-key finders and calculations, `count_by_sql`/`select_value(s)`/`select_rows`, `find_by_sql` rows, eager-load/`includes` count and `ids` rows, polymorphic and enum/custom-type calculations, `pluck` type-cast rows, query-cache rows, `Hash`-condition rows over aggregates. None is recorded as a gap: they were not built for lack of budget, not because of a framework limit. Writer needs for `render/`: none found.

@@ -3408,3 +3408,15 @@ assert!(locked.is_locked());
 ```
 
 `tests/r3_features.rs` runs this page on SQLite and Postgres (`guide_composition`).
+
+## 76. Finder and calculation recipes (Q5, D172)
+
+Rails' `Topic.second!`, `Topic.offset(2).third` and `Topic.where(..).find(1)` are `nth`, `nth_last`, `required()` and `find` on a query; `order(nil)` is no order at all, so the call is the same:
+
+```rust,ignore
+let second = Topic::query().offset(2).nth(2, &tx).await?;      // `Topic.offset(2).third`
+let last = Topic::query().last(&tx).await.required()?;           // `Topic.last!`: NotFound when empty
+let hit = Topic::filter(Topic::approved.eq(false)).find(Id::new(1), &tx).await?;
+```
+
+An aggregate over an included table is a left join: `Account::query().left_join(Account::firm).filter(Company::name.ne("Summit")).select(max(Account::credit_limit)).one(&tx)` (`includes` + `references`). A key column is not summable (`Id<_>` has no `sum`); declare a numeric column on the model that sums it.

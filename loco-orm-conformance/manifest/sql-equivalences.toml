@@ -3301,3 +3301,19 @@ dialect = "postgres"
 reason = "star-vs-columns+bind-vs-literal"
 rails = 'SELECT "posts" . * FROM "posts" WHERE "posts" . "author_id" = 1 ORDER BY "posts" . "id" ASC'
 loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "posts" . "body" , "posts" . "type" , "posts" . "legacy_comments_count" , "posts" . "taggings_with_delete_all_count" , "posts" . "taggings_with_destroy_count" , "posts" . "tags_count" , "posts" . "indestructible_tags_count" , "posts" . "tags_with_destroy_count" , "posts" . "tags_with_nullify_count" , "posts" . "deleted_at" FROM "posts" WHERE "posts" . "author_id" = ? ORDER BY "posts" . "id" ASC'
+
+[[equivalent]]
+test = "finder__test_find_doesnt_have_implicit_ordering"
+key = "L739"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"topics\" . * FROM \"topics\" WHERE \"topics\" . \"id\" = ? LIMIT ?"
+loco = "SELECT \"topics\" . \"id\" , \"topics\" . \"title\" , \"topics\" . \"author_name\" , \"topics\" . \"author_email_address\" , \"topics\" . \"written_on\" , \"topics\" . \"bonus_time\" , \"topics\" . \"last_read\" , \"topics\" . \"content\" , \"topics\" . \"important\" , \"topics\" . \"binary_content\" , \"topics\" . \"approved\" , \"topics\" . \"replies_count\" , \"topics\" . \"unique_replies_count\" , \"topics\" . \"parent_id\" , \"topics\" . \"parent_title\" , \"topics\" . \"type\" , \"topics\" . \"group\" , \"topics\" . \"created_at\" , \"topics\" . \"updated_at\" FROM \"topics\" WHERE \"topics\" . \"id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "finder__test_find_doesnt_have_implicit_ordering"
+key = "L739"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"topics\" . * FROM \"topics\" WHERE \"topics\" . \"id\" = ? LIMIT ?"
+loco = "SELECT \"topics\" . \"id\" , \"topics\" . \"title\" , \"topics\" . \"author_name\" , \"topics\" . \"author_email_address\" , \"topics\" . \"written_on\" , \"topics\" . \"bonus_time\" , \"topics\" . \"last_read\" , \"topics\" . \"content\" , \"topics\" . \"important\" , \"topics\" . \"binary_content\" , \"topics\" . \"approved\" , \"topics\" . \"replies_count\" , \"topics\" . \"unique_replies_count\" , \"topics\" . \"parent_id\" , \"topics\" . \"parent_title\" , \"topics\" . \"type\" , \"topics\" . \"group\" , \"topics\" . \"created_at\" , \"topics\" . \"updated_at\" FROM \"topics\" WHERE \"topics\" . \"id\" = ? LIMIT ?"
