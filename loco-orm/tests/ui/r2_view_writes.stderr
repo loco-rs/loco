@@ -50,16 +50,16 @@ error[E0599]: the method `change` exists for struct `Query<Paperback>`, but its 
   ::: src/query.rs
    |
    | pub struct Query<M, S = M, L = ()> {
-   | ---------------------------------- doesn't satisfy `Query<Paperback>: Keyed` or `Query<Paperback>: loco_orm::Record`
+   | ---------------------------------- doesn't satisfy `Query<Paperback>: Keyed` or `Query<Paperback>: Record`
    |
    = note: the following trait bounds were not satisfied:
            `Paperback: Writable`
            `Query<Paperback>: Keyed`
-           which is required by `Query<Paperback>: loco_orm::Record`
+           which is required by `Query<Paperback>: Record`
            `&Query<Paperback>: Keyed`
-           which is required by `&Query<Paperback>: loco_orm::Record`
+           which is required by `&Query<Paperback>: Record`
            `&mut Query<Paperback>: Keyed`
-           which is required by `&mut Query<Paperback>: loco_orm::Record`
+           which is required by `&mut Query<Paperback>: Record`
 note: the trait `Writable` must be implemented
   --> src/model.rs
    |

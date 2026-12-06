@@ -12,6 +12,7 @@
 use loco_orm_conformance::ar::assoc::q3::*;
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
+use loco_orm::Composed;
 
 const CUSTOMERS: &[&str] = &["customers"];
 const DAVID: i64 = 1;

@@ -3,6 +3,7 @@ use loco_rs::prelude::*;
 use super::{posts::Post, users::User};
 
 #[model(crate = loco_rs::orm)]
+#[derive(serde::Deserialize)]
 #[belongs_to(post: Post, counter_cache = comments_count, touch)]
 #[belongs_to(author: User)]
 pub struct Comment {

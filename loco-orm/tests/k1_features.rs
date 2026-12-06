@@ -9,6 +9,7 @@
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used, clippy::too_many_lines)]
 
 use loco_orm::prelude::*;
+use loco_orm::Dialect;
 use loco_orm::raw;
 
 #[model(table = "k1_shops")]

@@ -345,8 +345,7 @@ pub async fn run_db<H: Hooks>(app_context: &AppContext, cmd: RunDbCommand) -> Re
         }
         RunDbCommand::Status => {
             tracing::warn!("status:");
-            let rows = db::status::<H>(&app_context.db).await?;
-            println!("{}", db::format_status(&rows));
+            println!("{}", db::status_table::<H>(&app_context.db).await?);
         }
         RunDbCommand::Truncate => {
             tracing::warn!("truncate:");

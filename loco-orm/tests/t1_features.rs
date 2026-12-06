@@ -12,6 +12,7 @@
 )]
 
 use loco_orm::prelude::*;
+use loco_orm::Dialect;
 use loco_orm::raw;
 
 #[model(table = "t1_members")]

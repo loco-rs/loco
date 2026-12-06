@@ -17,6 +17,7 @@ use std::sync::{Arc, Mutex};
 use loco_orm::__private::Set;
 use loco_orm::exec::Clock;
 use loco_orm::prelude::*;
+use loco_orm::Dialect;
 use loco_orm::{excluded, raw, ConnectOptions};
 
 #[model(table = "w2_books")]

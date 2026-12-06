@@ -135,15 +135,24 @@ impl TestSupport for PostgresTest {
 
     fn init_db<'a>(&'a self) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
         Box::pin(async move {
-            let pool = Pool::<Postgres>::connect(&self.root_connection_string)
-                .await
-                .expect("db connection should success");
-            let query = format!("CREATE DATABASE {};", self.schema_name);
+            #[cfg(loco_orm_db)]
+            {
+                loco_orm::Db::create_database(&self.connection_string, None)
+                    .await
+                    .expect("create DB schema");
+            }
+            #[cfg(not(loco_orm_db))]
+            {
+                let pool = Pool::<Postgres>::connect(&self.root_connection_string)
+                    .await
+                    .expect("db connection should success");
+                let query = format!("CREATE DATABASE {};", self.schema_name);
 
-            sqlx::query(AssertSqlSafe(query))
-                .execute(&pool)
-                .await
-                .expect("create DB schema");
+                sqlx::query(AssertSqlSafe(query))
+                    .execute(&pool)
+                    .await
+                    .expect("create DB schema");
+            }
         })
     }
 

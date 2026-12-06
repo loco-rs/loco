@@ -1,7 +1,7 @@
 error[E0277]: `User` is not part of this query (scope `Post`); join it or use a relation condition
- --> tests/ui/q_window_other_table.rs:5:74
+ --> tests/ui/q_window_other_table.rs:6:74
   |
-5 |     let _ = Post::query().select(count().over(Window::new().partition_by(User::id)));
+6 |     let _ = Post::query().select(count().over(Window::new().partition_by(User::id)));
   |                                                             ------------ ^^^^^^^^ this condition or expression reads `User`, which the query does not
   |                                                             |
   |                                                             required by a bound introduced by this call
@@ -20,7 +20,7 @@ help: the trait `loco_orm::scope::Within<S, loco_orm::scope::Both<I, J>>` is imp
   | |     Y: Within<S, J>,
   | |____________________^
   = note: required for `user::id` to implement `loco_orm::query::Projection<Post, loco_orm::expr::ByExpr<_>>`
-note: required by a bound in `loco_orm::Window::<S>::partition_by`
+note: required by a bound in `Window::<S>::partition_by`
  --> src/expr.rs
   |
   |     pub fn partition_by<X, I>(mut self, exprs: X) -> Self

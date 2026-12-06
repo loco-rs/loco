@@ -1,4 +1,5 @@
 include!("support/models.rs");
+use loco_orm::sql::max;
 
 // `MAX` is NULL over no rows, so the sum is nullable and does not fit `i32`.
 #[allow(dead_code)]

@@ -23,7 +23,6 @@ regex = { version = "1.11" }
 chrono = { version = "0.4", features = ["serde"] }
 include_dir = { version = "0.7" }
 ts-rs = { version = "12", features = ["chrono-impl", "serde-compat"] }
-serde_yaml = { package = "serde_yaml_ng", version = "0.10" }
 
 [[bin]]
 name = "orm_saas-cli"

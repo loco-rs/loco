@@ -27,6 +27,7 @@ fn new_api_key() -> String {
 }
 
 #[model(crate = loco_rs::orm)]
+#[derive(Deserialize)]
 pub struct User {
     pub id: Id<User>,
     #[column(generate = Uuid::new_v4)]
@@ -279,45 +280,5 @@ impl User {
         jwt::JWT::new(secret)
             .generate_token(expiration, self.pid.to_string(), Map::new())
             .map_err(ModelError::from)
-    }
-}
-
-/// One row of `fixtures/users.yaml`: a user as the fixture stores it, hash and keys included.
-#[derive(Debug, Deserialize)]
-struct Fixture {
-    id: i64,
-    pid: Uuid,
-    email: String,
-    password: String,
-    api_key: String,
-    name: String,
-    created_at: Timestamp,
-    updated_at: Timestamp,
-}
-
-impl User {
-    /// Loads the users of a YAML fixture (`db seed`).
-    ///
-    /// # Errors
-    ///
-    /// When the file cannot be read or parsed, or a row cannot be saved.
-    pub async fn seed(path: &std::path::Path, db: &Db) -> ModelResult<()> {
-        let fixtures: Vec<Fixture> = std::fs::read_to_string(path)
-            .map_err(|e| ModelError::Any(e.into()))
-            .and_then(|text| serde_yaml::from_str(&text).map_err(|e| ModelError::Any(e.into())))?;
-        for f in fixtures {
-            Self::new()
-                .id(Id::new(f.id))
-                .pid(f.pid)
-                .email(f.email)
-                .password(f.password)
-                .api_key(f.api_key)
-                .name(f.name)
-                .created_at(f.created_at)
-                .updated_at(f.updated_at)
-                .create(db)
-                .await?;
-        }
-        Ok(())
     }
 }

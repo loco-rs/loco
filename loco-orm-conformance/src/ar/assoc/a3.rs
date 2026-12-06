@@ -8,6 +8,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use loco_orm::prelude::*;
+use loco_orm::Model;
 
 use crate::mig::Sym;
 

@@ -354,6 +354,7 @@ crate::ser_model!(LockedWithCustomColumn);
 /// accept `through` yet, so a port that needs one is a recorded gap.
 pub mod assoc {
     use loco_orm::prelude::*;
+    use loco_orm::Model;
 
     /// Unit F1: the association fixture models (`src/ar/assoc/f1.rs`).
     pub mod f1;

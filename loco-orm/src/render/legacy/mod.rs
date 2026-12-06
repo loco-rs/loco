@@ -671,25 +671,7 @@ fn expr(node: &Node, dialect: Dialect) -> Result<sq::Expr> {
 /// own returns the rows of the compound itself, so that is what gets rendered.
 /// This is what `Query::union` builds until the result is filtered or ordered.
 fn redundant_wrapper(ast: &SelectAst) -> Option<&SelectAst> {
-    let inner = ast.from.as_deref()?;
-    let plain = ast.joins.is_empty()
-        && ast.filter.is_none()
-        && ast.group_by.is_empty()
-        && ast.having.is_none()
-        && ast.order.is_empty()
-        && ast.limit.is_none()
-        && ast.offset.is_none()
-        && !ast.distinct
-        && ast.lock.is_none()
-        && ast.set_ops.is_empty()
-        && ast.ctes.is_empty();
-    let same_columns = inner.columns == ast.columns
-        && inner.table == ast.table
-        && inner
-            .set_ops
-            .iter()
-            .all(|(_, arm)| arm.columns == ast.columns);
-    (plain && same_columns && !inner.set_ops.is_empty()).then_some(inner)
+    super::select::redundant_wrapper(ast)
 }
 
 /// A select that cannot stand bare as an arm of a compound select (its own order,
@@ -946,21 +928,6 @@ pub fn select(ast: &SelectAst, dialect: Dialect) -> Result<Statement> {
     Ok(statement)
 }
 
-/// Rails `sanitize_as_sql_comment`: strip a comment's own delimiters, then space apart
-/// any `*/` or `/*` inside.
-fn comment_text(note: &str) -> String {
-    let mut text = note.trim_start();
-    if let Some(rest) = text.strip_prefix("/*") {
-        let rest = rest.strip_prefix('+').unwrap_or(rest);
-        text = rest.strip_prefix(' ').unwrap_or(rest);
-    }
-    let mut text = text.trim_end();
-    if let Some(rest) = text.strip_suffix("*/") {
-        text = rest.strip_suffix(' ').unwrap_or(rest);
-    }
-    text.replace("*/", "* /").replace("/*", "/ *")
-}
-
 /// Write the `annotate` comments where Arel puts them: after the select's own clauses
 /// (`WHERE`, `GROUP BY`, `HAVING`), before `ORDER BY`, `LIMIT`, `OFFSET` and a row lock.
 /// The statement's outermost clause keywords are found by a scan that skips quoted
@@ -968,7 +935,7 @@ fn comment_text(note: &str) -> String {
 fn annotate(sql: &mut String, notes: &[&str]) {
     let comments: String = notes
         .iter()
-        .map(|note| format!(" /* {} */", comment_text(note)))
+        .map(|note| format!(" /* {} */", crate::render::select::comment_text(note)))
         .collect();
     let bytes = sql.as_bytes();
     let mut at = sql.len();

@@ -12,6 +12,7 @@
 use std::sync::{Arc, Mutex};
 
 use loco_orm::prelude::*;
+use loco_orm::Dialect;
 use loco_orm::raw;
 use loco_orm::exec::ExplainPayload;
 use loco_orm::{

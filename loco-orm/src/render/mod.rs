@@ -15,6 +15,7 @@ mod expr;
 #[cfg(feature = "legacy-render")]
 mod legacy;
 pub mod reflect;
+mod select;
 pub(crate) mod sql;
 
 use crate::ast::{DeleteAst, InsertAst, SelectAst, Statement, UpdateAst};
@@ -60,7 +61,13 @@ macro_rules! routed {
 
 /// Render a `SELECT`.
 pub fn select(ast: &SelectAst, dialect: Dialect) -> Result<Statement> {
-    entry!("select", dialect, ast, legacy::select(ast, dialect))
+    routed!(
+        "select",
+        dialect,
+        ast,
+        select::select(ast, dialect),
+        legacy::select(ast, dialect)
+    )
 }
 
 /// Render an `INSERT … RETURNING`.

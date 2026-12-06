@@ -13,7 +13,7 @@ error[E0277]: `Replica` cannot run this write
             loco_orm::Db
             loco_orm::Savepoint<'_>
   = note: required for `Replica` to implement `loco_orm::exec::Suits<loco_orm::exec::SingleStatement>`
-note: required by a bound in `loco_orm::Record::delete::{anon_assoc#0}`
+note: required by a bound in `Record::delete::{anon_assoc#0}`
  --> src/model.rs
   |
   |         E: Executor + Suits<Self::Write>,

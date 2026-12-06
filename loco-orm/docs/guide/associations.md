@@ -43,6 +43,7 @@ With them the key lives in one place — and usually the database does the casca
 The model holds the foreign key.
 
 ```rust
+# fn main() {}
 use loco_orm::prelude::*;
 # use loco_orm::guide::bookstore::Author;
 
@@ -437,6 +438,7 @@ Today's workaround keeps the same table shape — one table, a discriminator col
 as one model with an enum column and a `match`:
 
 ```rust
+# fn main() {}
 use loco_orm::prelude::*;
 
 #[db_enum(text)]

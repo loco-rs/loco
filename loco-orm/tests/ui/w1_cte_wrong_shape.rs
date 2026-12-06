@@ -1,4 +1,5 @@
 include!("support/models.rs");
+use loco_orm::sql::count;
 
 // D71.7: a common table's select must return the shape model's fields in order.
 #[model(table = "tally")]
