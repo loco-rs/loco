@@ -68,12 +68,12 @@ ol.next li{margin-bottom:8px}
   <div class="wrap">
     <div class="top">
       <div>
-        <h1>Batch 7 lands: the API is consolidated and our own SQL writer now writes every statement shape except unions, CTEs and locks</h1>
-        <p class="lede">Twelve units merged on 6 December. The ORM now passes 1,835 of Rails' ActiveRecord behaviour tests on SQLite and 1,880 on Postgres, up from 1,699 and 1,743 at verify 36. The new SQL writer (replacing sea-query) now writes expressions, SELECT, INSERT/upsert, UPDATE, DELETE and DDL, and every statement is compared byte-for-byte against the old writer while it runs. Every passing test is still checked against Rails' recorded results, and none pass when those recordings are corrupted.</p>
+        <h1>Verify 37 is green: our own SQL writer now writes every statement shape, and sea-query is next to go</h1>
+        <p class="lede">Verify 37 passed every tier on 6 December. The ORM passes 1,963 of Rails' ActiveRecord behaviour tests on SQLite and 2,008 on Postgres, up from 1,699 and 1,743 at verify 36. The share is 49.9%, down from 50.6%: units moved 576 more Rails tests into scope, and tests that are in scope but not yet built count as failing. The new SQL writer now covers unions, CTEs, window functions and row locks too, so nothing falls back to sea-query any more, and every statement is still compared byte for byte with the old writer. Query annotations now follow Rails: every SELECT carries its note, nested ones included.</p>
       </div>
       <div>
-        <div class="key"><b>~41%</b><span>of the whole project done (estimate: Rails tests passing are 51%, the SQL writer is 6 of 9 steps in, the API audit fixes are merged, Loco runs on the ORM; the maturity rounds have not started).</span></div>
-        <p class="asof">As of 6 December 2026, 09:00 UTC. Numbers are from the unit verify after the latest merge (every tier green); the next full numbered verify (37) runs once the open units merge. Branch claude/zen-cerf-rrf4oa.</p>
+        <div class="key"><b>~43%</b><span>of the whole project done (estimate: Rails tests passing are 50%, the SQL writer is 7 of 9 steps in, the API audit fixes are merged, Loco runs on the ORM; the maturity rounds have not started).</span></div>
+        <p class="asof">As of 6 December 2026, 11:10 UTC. Numbers are from numbered verify 37 at d6c1281 (every tier green). Branch claude/zen-cerf-rrf4oa.</p>
       </div>
     </div>
     <div class="route" aria-label="Phase route"><div class="stops" id="stops"></div></div>
@@ -98,15 +98,15 @@ ol.next li{margin-bottom:8px}
 <section class="band soft">
   <div class="wrap cols">
     <div>
-      <h2>KPIs on 6 December (unit verify)</h2>
+      <h2>KPIs at verify 37</h2>
       <div class="scroll"><table><thead><tr><th>#</th><th>KPI</th><th>Now</th><th></th></tr></thead><tbody id="kpis"></tbody></table></div>
     </div>
     <div>
       <h2>What happens next</h2>
       <ol class="next">
-        <li>Merge the open units: B7-V (guide and SPEC pass), I2 (counter cache and inheritance), and the port units A5 (autosave, nested attributes) and H3 (has_many and through).</li>
-        <li>SW4: unions, CTEs, windows and locks in the new SQL writer; then verify 37 and S7, which removes sea-query.</li>
-        <li>Batch boundary: format the ORM crates, split the guide into pages, run clippy, then the next porting batch (1,500 Rails rows are still deferred).</li>
+        <li>Port units running: Q4 (finders and calculations), E3 (eager loading, belongs_to, has_one) and R2 (relations, where, update_all), cut from a list of the 1,547 in-scope Rails tests that do not pass yet.</li>
+        <li>S7: delete sea-query and the old writer (every fallback must now be zero), then S8: cache the SQL of repeated query shapes.</li>
+        <li>Batch boundary: format the ORM crates, split the guide into pages, run clippy.</li>
       </ol>
       <p class="asof" style="margin-top:14px">Work now fans out to about ten Sonnet cloud sessions on their own machines and branches (D117), merged here; Sonnet floor 70% of output tokens. Every unit is read by an Opus reviewer before merge (D135).</p>
     </div>
@@ -141,36 +141,36 @@ ol.next li{margin-bottom:8px}
   ];
   document.getElementById("stops").innerHTML=stops.map(s=>`<div class="stop ${s[2]||""}"><i></i><b>${s[0]}</b><span>${s[1]}</span></div>`).join("");
 
-  const hist=[[16,258,277],[17,274,302],[18,350,368],[20,400,419],[21,443,460],[22,464,481],[23,508,525],[24,532,549],[25,581,null],[27,582,599],[29,614,629],[30,673,688],[31,692,707],[32,703,718],[33,787,804],[35,1223,1238],[36,1699,1743],[37,1835,1880]];
+  const hist=[[16,258,277],[17,274,302],[18,350,368],[20,400,419],[21,443,460],[22,464,481],[23,508,525],[24,532,549],[25,581,null],[27,582,599],[29,614,629],[30,673,688],[31,692,707],[32,703,718],[33,787,804],[35,1223,1238],[36,1699,1743],[37,1963,2008]];
   const W=560,H=240,pl=40,pr=12,pt=12,pb=28,maxY=2000;
   const x=v=>pl+(v-16)/(37-16)*(W-pl-pr), y=v=>pt+(1-v/maxY)*(H-pt-pb);
-  let g=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="KPI 2 passing tests per verify, rising from 258 at verify 16 to 1,835 SQLite and 1,880 Postgres on 6 December">`;
+  let g=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="KPI 2 passing tests per verify, rising from 258 at verify 16 to 1,963 SQLite and 2,008 Postgres at verify 37">`;
   for(const t of [0,500,1000,1500,2000]) g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(t)}" y2="${y(t)}" stroke="var(--rule)"/><text x="${pl-6}" y="${y(t)+4}" text-anchor="end">${t}</text>`;
   for(const v of [16,20,24,28,32,36]) g+=`<text x="${x(v)}" y="${H-8}" text-anchor="middle">v${v}</text>`;
   const line=(i,c)=>`<polyline fill="none" stroke="${c}" stroke-width="2.5" points="${hist.filter(h=>h[i]!=null).map(h=>x(h[0])+","+y(h[i])).join(" ")}"/>`;
   g+=line(1,"var(--now)")+line(2,"var(--go)");
   g+=`<text x="${x(37)}" y="${H-8}" text-anchor="middle">6 Dec</text>`;
-  g+=`<text x="${x(37)-4}" y="${y(1880)-8}" text-anchor="end" style="fill:var(--ink);font-weight:700">1,880 / 1,835</text></svg>`;
+  g+=`<text x="${x(37)-4}" y="${y(2008)-8}" text-anchor="end" style="fill:var(--ink);font-weight:700">2,008 / 1,963</text></svg>`;
   document.getElementById("chart").innerHTML=g;
 
   const areas=[
     ["Arel (SQL building)","Near done","146/158 SQLite, 153/162 Postgres",93],
     ["Migrations","Ported","Plus schema dump, db tasks and schema reflection; 454 / 494 pass",92],
-    ["Persistence and transactions","In progress","Dirty tracking, readonly columns, bulk writes on the pool, typed generated columns (D2, B7-W, B7-M); counter cache and inheritance in review (I2)",80],
-    ["Querying (finders, calculations, relations)","In progress","Finders, relations, update_all, insert_all ported (Q3, 66 rows); value objects, implicit order",66],
-    ["Associations","In progress","Many-to-many writes merged (C2c); one proxy API (B7-P, db last); autosave, has_many and through ports running (A5, H3)",38],
+    ["Persistence and transactions","In progress","Dirty tracking, readonly columns, bulk writes on the pool, typed generated columns, counter caches and inheritance (D2, B7-W, B7-M, I2)",82],
+    ["Querying (finders, calculations, relations)","In progress","Finders, relations, update_all, insert_all ported (Q3); finders, calculations and relations backlog running (Q4, R2)",66],
+    ["Associations","In progress","Many-to-many writes, one proxy API, autosave and nested attributes (A5), has_many and through (H3) merged; eager loading, belongs_to and has_one running (E3)",45],
     ["Loco switch-over (W6)","In progress","Seam, two example apps on per-boot databases, typed errors, one catalog reader, seeded examples; generators next",32],
-    ["Own SQL writer (D142)","In progress","Steps S0–S3, S5, S6 merged: harness, core, expressions, DELETE/UPDATE, SELECT, INSERT/upsert, DDL. S4 (unions, CTEs, locks) running; then S7 drops sea-query",67],
+    ["Own SQL writer (D142)","In progress","Steps S0–S6 merged: every statement shape, unions, CTEs, windows and locks included; zero fallbacks to sea-query. S7 deletes sea-query, S8 caches SQL",78],
     ["Maturity rounds (G-M, G5)","Not started","Test apps, random queries, faults",0]
   ];
   document.getElementById("areas").innerHTML=areas.map(a=>`<tr><td><b>${a[0]}</b><div style="font-size:14px;color:var(--mute)">${a[2]}</div></td><td style="white-space:nowrap">${a[1]}</td><td><div class="bar"><div style="width:${a[3]}%"></div></div></td></tr>`).join("");
 
   const kpis=[
     [1,"SQL matches Arel","SQLite 92.4%, Postgres 94.4%","not"],
-    [2,"Behaviour matches ActiveRecord","SQLite 1,835/3,591 (51.1%), Postgres 1,880/3,631 (51.8%)","not"],
+    [2,"Behaviour matches ActiveRecord","SQLite 1,963/3,935 (49.9%), Postgres 2,008/3,975 (50.5%)","not"],
     [3,"“Not applicable” is honest","7/167 disagree (4.2%), target ≤5%","met"],
-    [4,"No hollow tests","0 of 2,712 pass on corrupted recordings","met"],
-    [5,"Mistakes are compile errors","142/142 rejected (being tightened: a probe must fail for its own reason, not a missing name)","met"],
+    [4,"No hollow tests","0 of 3,066 pass on corrupted recordings","met"],
+    [5,"Mistakes are compile errors","142/142 rejected, each for its own reason (a new lint checks the error, D167)","met"],
     [10,"Stable and ratcheted","Ratchet ok: baseline set at verify 31, every guard change has a decision","met"],
     ["6–9, 11–16","Ruby idioms, guide, mutation, newcomer, end state, maturity","Measured at later gates","nm"]
   ];
@@ -178,7 +178,8 @@ ol.next li{margin-bottom:8px}
   document.getElementById("kpis").innerHTML=kpis.map(k=>`<tr><td class="n">${k[0]}</td><td>${k[1]}<div style="font-size:14px;color:var(--mute)">${k[2]}</div></td><td></td><td><span class="st ${k[3]}">${lab[k[3]]}</span></td></tr>`).join("");
 
   const units=[
-    ["SW0–SW6 — own SQL writer","A dual-render harness, then core, expressions, DELETE/UPDATE, SELECT, INSERT/upsert and DDL written by our own code, each byte- and bind-identical to sea-query on both databases (seeded differential tests of 20,000+ shapes).","6 of 9 steps"],
+    ["A5, I2, H3 — ports","Autosave and nested attributes; counter caches (<code>Model::counters</code>) and inheritance; has_many and has_many through, with query annotations on every SELECT as Rails writes them.","merged"],
+    ["SW0–SW6 — own SQL writer","A dual-render harness, then core, expressions, DELETE/UPDATE, SELECT (unions, CTEs, windows, locks), INSERT/upsert and DDL written by our own code, each byte- and bind-identical to sea-query on both databases (seeded differential tests of 20,000+ shapes).","6 of 9 steps"],
     ["B7-P, B7-W, B7-M, B7-E, B7-S, B7-V — API audit","One association-proxy API (db last), bulk writes on the pool, typed <code>set_some</code> and generated columns, generic transactions and pages, one catalog reader, guide as doctests.","5 merged"],
     ["C2c — many-to-many writes","One writer for has_and_belongs_to_many links (D146).","merged"],
     ["Q3, D2 — ports","Finders, relations, update_all, insert_all (66 rows); dirty tracking, persistence and transaction callbacks.","merged"],
@@ -213,6 +214,7 @@ ol.next li{margin-bottom:8px}
   document.getElementById("units").innerHTML=units.map(u=>`<div class="unit"><h3>${u[0]}</h3><span class="st met">${u[2]}</span><p>${u[1]}</p></div>`).join("");
 
   const log=[
+    ["verify 37","Green at d6c1281. Since verify 36: SW4, A5, I2, H3 and the probe lint merged on top of batch 7, every unit reviewed and fixed first; H3 went round four times on annotations. KPI 2: 1,963 / 2,008 (49.9% / 50.5%; 576 more tests in scope). KPI 4: 0 of 3,066 hollow. KPI 5: 142/142."],
     ["6 Dec","Merged C2c, SW0, B7-W, B7-M, B7-E, B7-S, SW2, B7-P, SW6, Q3, D2, SW5, SW3; every unit was read by an Opus reviewer and fixed first. KPI 2: 1,835 / 1,880. KPI 4: 0 of 2,712 hollow. Reviews caught: tests overwritten, compile-fail probes failing for the wrong reason, na used for missing features."],
     ["6 Dec","Build speed: the unit verify takes about 5 min instead of 17 (parallel test processes). Forge v0.1.0 trial: 3× slower at default settings, equal at full power; not adopted."],
     ["verify 36","Green. W6-A, X1, T3, N2, S2, A3, W6-B, W6-C merged after Opus review. KPI 2: 1,699 / 1,743 (50.6% / 51.3%). KPI 4: 0 of 2,492 hollow."],
