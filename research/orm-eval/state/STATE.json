@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "H2 SW1 merged; waiting: C2c SW0 B7-W B7-M B7-E B7-S verify runs; SW2/SW6 start after SW0 merges; next free decision D162",
+  "step": "batch 7: C2c merged; SW0/B7-W/M/E/S fixing review findings; B7-P running; SW2+SW6 after SW0 merges; B7-V last; verify 37 after merges",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -175,7 +175,7 @@
       "session": "session_01GMTETjGVf6HpnZBDnL5j5C",
       "branch": "claude/orm-unit-sw0",
       "decision": "D142.S0",
-      "status": "running"
+      "status": "review fixes sent 05:45; awaiting push, then merge"
     },
     "B7W": {
       "session": "session_01GMTETgjntWBA5hHAPLEhuP",
@@ -200,6 +200,26 @@
       "branch": "claude/orm-unit-b7s",
       "decision": "D160",
       "status": "running"
+    },
+    "C2c": {
+      "status": "merged e94d401 (unit verify green: sqlite 1745, pg 1789)"
+    },
+    "B7-W": {
+      "status": "review fixes sent 05:45; awaiting push, then merge"
+    },
+    "B7-M": {
+      "status": "review fixes sent 05:45; awaiting push, then merge"
+    },
+    "B7-E": {
+      "status": "review fixes sent 05:45; awaiting push, then merge"
+    },
+    "B7-S": {
+      "status": "review fixes sent 05:45; awaiting push, then merge"
+    },
+    "B7-P": {
+      "session": "session_01GMTETfYu2fjkCXE4B6qQB9",
+      "branch": "claude/orm-unit-b7p",
+      "status": "working (launched 05:55 from e94d401)"
     }
   },
   "parked": false,
