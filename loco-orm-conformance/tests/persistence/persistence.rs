@@ -6,6 +6,7 @@
 //! mutates `topic` in place and reads it back, a port keeps the row `update`
 //! returned, or `reload`s.
 
+use loco_orm_conformance::ar::assoc::ck::CkOrder;
 use loco_orm_conformance::ar::assoc::p1::PrefetchedPost;
 use loco_orm_conformance::ar::{
     Account, HookedTopic, Minivan, TouchTopic, ValidDeveloper, WrongReply,
@@ -428,7 +429,7 @@ async fn persistence__test_populates_autoincremented_id_pk_regardless_of_its_pos
 
 #[tokio::test]
 async fn persistence__test_populates_non_primary_key_autoincremented_column_for_a_cpk_model() {
-    if gap("persistence-composite-key") {
+    if gap("composite-key-autoincrement") {
         return;
     }
 }
@@ -1096,7 +1097,7 @@ async fn persistence__test_delete_with_multiple_composite_primary_keys() {
 
 #[tokio::test]
 async fn persistence__test_destroy_for_a_failed_to_destroy_cpk_record() {
-    if gap("persistence-composite-key") {
+    if gap("composite-key-destroy-bang") {
         return;
     }
 }
@@ -1609,10 +1610,17 @@ constraints_gap!("query-constraints":
     persistence__test_child_keeps_parents_query_constraints,
     persistence__test_child_class_with_query_constraints_overrides_parents
 );
-constraints_gap!("persistence-composite-key":
-    persistence__test_query_constraints_list_equals_to_composite_primary_key,
+constraints_gap!("composite-key-sti-child":
     persistence__test_child_keeps_parents_query_constraints_derived_from_composite_pk
 );
+
+#[tokio::test]
+async fn persistence__test_query_constraints_list_equals_to_composite_primary_key() {
+    let _cx = Cx::new(&[]).await;
+    // `Cpk::Order.query_constraints_list` and `Cpk::Book.query_constraints_list`: the key columns.
+    check("L1765", &CkOrder::query_constraints_list());
+    check("L1766", &CpkBook::query_constraints_list());
+}
 constraints_gap!("draft-no-readers":
     persistence__test_build_through_factory_with_block,
     persistence__test_build_many_through_factory_with_block
