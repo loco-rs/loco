@@ -17,7 +17,7 @@ pub use clock::OrmClock;
 
 use crate::{
     app::{AppContext, Hooks},
-    config, env_vars,
+    config,
     errors::Error,
     Result,
 };
@@ -28,18 +28,13 @@ use crate::{
 /// `idle_timeout` and `enable_logging` (an `on_statement` hook logging at DEBUG under the
 /// target `loco_rs::db`), then runs `run_on_start`.
 ///
-/// `sqlite.pragmas` needs loco-orm gap G3 (`ConnectOptions::pragma`); until then a
-/// non-empty map is an error, and the WAL defaults Loco applies under Sea-ORM are not set.
+/// `sqlite.pragmas` go to `ConnectOptions::pragma`, run on every new SQLite connection
+/// after loco-orm's own defaults.
 ///
 /// # Errors
 ///
 /// When the URI is not usable, the pool cannot be opened, or `run_on_start` fails.
 pub async fn connect(config: &config::Database, clock: &crate::clock::Clock) -> Result<Db> {
-    if !config.sqlite.pragmas.is_empty() {
-        return Err(Error::string(
-            "sqlite.pragmas needs loco-orm ConnectOptions::pragma (G3)",
-        ));
-    }
     let mut options = loco_orm::ConnectOptions::new(config.uri.clone())
         .max_connections(config.max_connections)
         .min_connections(config.min_connections)
@@ -48,6 +43,9 @@ pub async fn connect(config: &config::Database, clock: &crate::clock::Clock) -> 
         ))
         .idle_timeout(Some(Duration::from_millis(config.idle_timeout)))
         .clock(OrmClock(clock.clone()));
+    for (name, value) in &config.sqlite.pragmas {
+        options = options.pragma(name.clone(), value.clone());
+    }
     if config.enable_logging {
         options = options.on_statement(|event| {
             tracing::debug!(
@@ -83,45 +81,37 @@ pub fn extract_db_name(conn_str: &str) -> Result<&str> {
 }
 
 /// `CREATE DATABASE` for the URI's database on PostgreSQL (through the `postgres` admin
-/// database); a no-op on SQLite (the file is created on connect).
-///
-/// The statement's options come from `LOCO_POSTGRES_DB_OPTIONS` (default
-/// `ENCODING='UTF8'`).
+/// database); on SQLite the file is created (an existing file is not an error).
 ///
 /// # Errors
 ///
-/// When the database already exists, the URI has no database name, or the server refuses.
+/// When a PostgreSQL database already exists, the URI has no database name, or the
+/// server refuses.
 pub async fn create(db_uri: &str) -> Result<()> {
-    if db_uri.starts_with("sqlite:") {
-        return Ok(());
+    let created = Db::create_database(db_uri).await?;
+    if !created && !db_uri.starts_with("sqlite:") {
+        tracing::info!(db_uri = %redact(db_uri), "database already exists");
+        return Err(Error::string("database already exists"));
     }
-    if !db_uri.starts_with("postgres://") && !db_uri.starts_with("postgresql://") {
-        return Err(Error::string(
-            "Only Postgres databases are supported for table creation",
-        ));
-    }
-    let db_name = extract_db_name(db_uri).map_err(|_| {
-        Error::string("The specified table name was not found in the given Postgres database URI")
-    })?;
-    let mut url = url::Url::parse(db_uri)
-        .map_err(|err| Error::string(&format!("could not parse Postgres database URI: {err}")))?;
-    url.set_path("/postgres");
-    let admin = Db::connect(url.as_str()).await?;
+    Ok(())
+}
 
-    let with_options = std::env::var(env_vars::POSTGRES_DB_OPTIONS)
-        .unwrap_or_else(|_| "ENCODING='UTF8'".to_string());
-    let quoted = format!("\"{}\"", db_name.replace('"', "\"\""));
-    let query = format!("CREATE DATABASE {quoted} WITH {with_options}");
-    tracing::info!(query, "creating postgres database");
-    let outcome = loco_orm::raw::execute(&query).run(&admin).await;
-    admin.close().await;
-    match outcome {
-        // 42P04: duplicate_database
-        Err(loco_orm::Error::Database(err)) if err.code.as_deref() == Some("42P04") => {
-            tracing::info!(db_name, "database already exists");
-            Err(Error::string("database already exists"))
+/// `DROP DATABASE` (PostgreSQL) or remove the file (SQLite); `false` when there was none.
+///
+/// # Errors
+///
+/// When the URI has no database name or the server refuses.
+pub async fn drop(db_uri: &str) -> Result<bool> {
+    Ok(Db::drop_database(db_uri).await?)
+}
+
+/// The URI without its credentials, for logs.
+fn redact(uri: &str) -> String {
+    match (uri.find("://"), uri.rfind('@')) {
+        (Some(scheme), Some(at)) if at > scheme => {
+            format!("{}://***{}", &uri[..scheme], &uri[at..])
         }
-        other => other.map(|_| ()).map_err(Into::into),
+        _ => uri.to_string(),
     }
 }
 
@@ -251,7 +241,7 @@ pub async fn converge<H: Hooks>(ctx: &AppContext, config: &config::Database) -> 
 /// When the statement fails.
 pub async fn truncate<M: Writable>(db: &Db) -> Result<u64>
 where
-    Db: loco_orm::exec::Suits<<M as loco_orm::Model>::Write>,
+    Db: loco_orm::Writes<M>,
 {
     Ok(M::query().all_rows().delete_all(db).await?)
 }

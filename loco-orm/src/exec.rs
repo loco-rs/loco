@@ -2,9 +2,9 @@
 //! (SPEC §7). Every typed operation takes `&E where E: Executor`; nothing reads a
 //! connection from ambient state.
 
+use std::fmt;
 use std::future::Future;
 use std::marker::PhantomData;
-use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex as StdMutex, MutexGuard};
 use std::time::Duration;
@@ -21,11 +21,14 @@ mod cache;
 mod explain;
 pub use explain::{explainable, ExplainPayload, ExplainRegistry, IGNORED_NAMES};
 mod instrument;
-use instrument::{Hooks, TxEvents};
-pub use cache::{CacheHit, CacheStats, Cached, DEFAULT_CAPACITY};
 #[doc(hidden)]
 pub use cache::Skipping;
-pub use instrument::{DeprecatedAssociations, DeprecationMode, StatementEvent, TransactionEvent, TransactionKind, TransactionOutcome};
+pub use cache::{CacheHit, CacheStats, Cached, DEFAULT_CAPACITY};
+pub use instrument::{
+    DeprecatedAssociations, DeprecationMode, StatementEvent, TransactionEvent, TransactionKind,
+    TransactionOutcome,
+};
+use instrument::{Hooks, TxEvents};
 
 type StatementHook = Arc<dyn Fn(&StatementEvent<'_>) + Send + Sync>;
 
@@ -408,28 +411,31 @@ pub trait Transact: Primary {
     type Tx<'a>: InTransaction + Primary;
 
     /// Run `f` atomically: `Ok` keeps its writes, `Err` undoes them.
-    fn transaction<F, T>(&self, f: F) -> impl Future<Output = Result<T>>
+    fn transaction<F, T, Er>(&self, f: F) -> impl Future<Output = Result<T, Er>>
     where
-        F: AsyncFnOnce(&Self::Tx<'_>) -> Result<T>;
+        F: AsyncFnOnce(&Self::Tx<'_>) -> Result<T, Er>,
+        Er: From<Error>;
 }
 
 impl Transact for Db {
     type Tx<'a> = Transaction<'a>;
 
-    fn transaction<F, T>(&self, f: F) -> impl Future<Output = Result<T>>
+    fn transaction<F, T, Er>(&self, f: F) -> impl Future<Output = Result<T, Er>>
     where
-        F: AsyncFnOnce(&Transaction<'_>) -> Result<T>,
+        F: AsyncFnOnce(&Transaction<'_>) -> Result<T, Er>,
+        Er: From<Error>,
     {
-        self.transaction_as(f)
+        Db::transaction(self, f)
     }
 }
 
 impl Transact for Transaction<'_> {
     type Tx<'a> = Savepoint<'a>;
 
-    fn transaction<F, T>(&self, f: F) -> impl Future<Output = Result<T>>
+    fn transaction<F, T, Er>(&self, f: F) -> impl Future<Output = Result<T, Er>>
     where
-        F: AsyncFnOnce(&Savepoint<'_>) -> Result<T>,
+        F: AsyncFnOnce(&Savepoint<'_>) -> Result<T, Er>,
+        Er: From<Error>,
     {
         self.core.savepoint(f)
     }
@@ -438,9 +444,10 @@ impl Transact for Transaction<'_> {
 impl Transact for Savepoint<'_> {
     type Tx<'a> = Savepoint<'a>;
 
-    fn transaction<F, T>(&self, f: F) -> impl Future<Output = Result<T>>
+    fn transaction<F, T, Er>(&self, f: F) -> impl Future<Output = Result<T, Er>>
     where
-        F: AsyncFnOnce(&Savepoint<'_>) -> Result<T>,
+        F: AsyncFnOnce(&Savepoint<'_>) -> Result<T, Er>,
+        Er: From<Error>,
     {
         self.core.savepoint(f)
     }
@@ -484,6 +491,22 @@ impl<E: InTransaction + Primary> Suits<MultiStatement> for E {}
 /// A pool runs a multi-statement write in a transaction of its own (D87).
 impl Suits<MultiStatement> for Db {}
 
+/// An executor that may run a write of `M`: the pool (which opens a transaction when
+/// `M`'s write needs one), a connection, a transaction or a savepoint, as `M` requires.
+/// The bound a generic helper that creates, updates or deletes `M` writes.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` cannot run a write of `{M}`",
+    label = "writes need the primary: `Db`, `Connection`, `Transaction` or `Savepoint`",
+    note = "a model whose write sends several statements also needs a transaction or savepoint"
+)]
+pub trait Writes<M: crate::Model>: Executor + Suits<<M as crate::Model>::Write> {}
+impl<M: crate::Model, E: Executor + Suits<<M as crate::Model>::Write>> Writes<M> for E {}
+
+/// The table argument of `pg_get_serial_sequence`: quoted per part, as it parses a name.
+fn table_for_sequence(table: &str) -> String {
+    crate::render::ddl::quote_table(table)
+}
+
 fn lock<T>(mutex: &StdMutex<T>) -> MutexGuard<'_, T> {
     match mutex.lock() {
         Ok(guard) => guard,
@@ -518,11 +541,180 @@ pub struct PoolStatus {
     pub idle: usize,
 }
 
-/// A boxed, sendable future; the argument type of [`Db::transaction_boxed`].
-#[doc(hidden)]
-pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
+impl fmt::Debug for Db {
+    /// The dialect and the pool counters; never the URL.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Db")
+            .field("dialect", &self.inner.dialect)
+            .field("pool", &self.pool_status())
+            .finish_non_exhaustive()
+    }
+}
+
+/// The part of a SQLite URL that names the file (`sqlite://x.db?mode=rwc` → `x.db`);
+/// `None` for an in-memory database.
+fn sqlite_file(url: &str) -> Option<&str> {
+    if driver::is_in_memory(url) {
+        return None;
+    }
+    let rest = url.strip_prefix("sqlite:")?;
+    let rest = rest.strip_prefix("//").unwrap_or(rest);
+    let path = rest.split('?').next().unwrap_or(rest);
+    (!path.is_empty()).then_some(path)
+}
+
+/// Split a PostgreSQL URL into the admin URL (database `postgres`) and the database name.
+fn postgres_admin(url: &str) -> Result<(String, String)> {
+    let (base, query) = url
+        .split_once('?')
+        .map_or((url, None), |(b, q)| (b, Some(q)));
+    let scheme_end = base.find("://").map_or(0, |i| i + 3);
+    let slash = base[scheme_end..]
+        .find('/')
+        .map(|i| i + scheme_end)
+        .ok_or_else(|| Error::Configuration("the URL names no database".to_string()))?;
+    let name = &base[slash + 1..];
+    if name.is_empty() {
+        return Err(Error::Configuration(
+            "the URL names no database".to_string(),
+        ));
+    }
+    let mut admin = format!("{}/postgres", &base[..slash]);
+    if let Some(query) = query {
+        admin.push('?');
+        admin.push_str(query);
+    }
+    Ok((admin, name.to_string()))
+}
 
 impl Db {
+    /// `rails db:create`: `true` when created, `false` when it already existed.
+    /// PostgreSQL connects to the server's `postgres` database; SQLite creates the file
+    /// (an in-memory URL has nothing to create and answers `true`).
+    ///
+    /// # Errors
+    ///
+    /// When the URL is unusable or the server refuses.
+    pub async fn create_database(url: &str) -> Result<bool> {
+        match driver::dialect_of(url)? {
+            Dialect::Sqlite => {
+                let Some(path) = sqlite_file(url) else {
+                    return Ok(true);
+                };
+                if std::path::Path::new(path).exists() {
+                    return Ok(false);
+                }
+                if let Some(parent) = std::path::Path::new(path).parent() {
+                    if !parent.as_os_str().is_empty() {
+                        std::fs::create_dir_all(parent)
+                            .map_err(|e| Error::Configuration(e.to_string()))?;
+                    }
+                }
+                let db = Self::connect(url).await?;
+                db.close().await;
+                Ok(true)
+            }
+            Dialect::Postgres => {
+                let (admin, name) = postgres_admin(url)?;
+                let admin = Self::connect(&admin).await?;
+                let exists = crate::raw::query::<(i64,)>(
+                    "SELECT COUNT(*) FROM pg_database WHERE datname = $1",
+                )
+                .bind(name.clone())
+                .one(&admin)
+                .await;
+                let outcome = match exists {
+                    Ok((0,)) => crate::raw::execute(&format!(
+                        "CREATE DATABASE {} WITH ENCODING='UTF8'",
+                        crate::render::ddl::quote(&name)
+                    ))
+                    .run(&admin)
+                    .await
+                    .map(|_| true),
+                    Ok(_) => Ok(false),
+                    Err(error) => Err(error),
+                };
+                admin.close().await;
+                outcome
+            }
+        }
+    }
+
+    /// `rails db:drop`: `true` when dropped, `false` when there was none. SQLite removes
+    /// the file and its `-wal` / `-shm` files; PostgreSQL needs no other session on it.
+    ///
+    /// # Errors
+    ///
+    /// When the URL is unusable or the server refuses.
+    pub async fn drop_database(url: &str) -> Result<bool> {
+        match driver::dialect_of(url)? {
+            Dialect::Sqlite => {
+                let Some(path) = sqlite_file(url) else {
+                    return Ok(false);
+                };
+                let mut existed = false;
+                for suffix in ["", "-wal", "-shm"] {
+                    match std::fs::remove_file(format!("{path}{suffix}")) {
+                        Ok(()) => existed |= suffix.is_empty(),
+                        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                        Err(e) => return Err(Error::Configuration(e.to_string())),
+                    }
+                }
+                Ok(existed)
+            }
+            Dialect::Postgres => {
+                let (admin, name) = postgres_admin(url)?;
+                let admin = Self::connect(&admin).await?;
+                let outcome = async {
+                    let (count,) = crate::raw::query::<(i64,)>(
+                        "SELECT COUNT(*) FROM pg_database WHERE datname = $1",
+                    )
+                    .bind(name.clone())
+                    .one(&admin)
+                    .await?;
+                    if count == 0 {
+                        return Ok(false);
+                    }
+                    crate::raw::execute(&format!(
+                        "DROP DATABASE {}",
+                        crate::render::ddl::quote(&name)
+                    ))
+                    .run(&admin)
+                    .await?;
+                    Ok(true)
+                }
+                .await;
+                admin.close().await;
+                outcome
+            }
+        }
+    }
+
+    /// After inserting rows with explicit keys: PostgreSQL `setval` of `M`'s key sequence
+    /// to `MAX(key)` so the next default insert does not collide; SQLite does nothing
+    /// (it numbers from `MAX(rowid)`).
+    ///
+    /// # Errors
+    ///
+    /// When the statement fails.
+    pub async fn reset_key_sequence<M: crate::Keyed>(&self) -> Result<()> {
+        if self.inner.dialect != Dialect::Postgres {
+            return Ok(());
+        }
+        let table = crate::render::ddl::quote_table(M::TABLE);
+        let column = crate::render::ddl::quote(M::KEY_COLUMN);
+        let sql = format!(
+            "SELECT setval(pg_get_serial_sequence($1, $2), COALESCE(MAX({column}), 1), \
+             MAX({column}) IS NOT NULL) FROM {table}"
+        );
+        crate::raw::query::<(Option<i64>,)>(&sql)
+            .bind(table_for_sequence(M::TABLE))
+            .bind(M::KEY_COLUMN.to_string())
+            .first(self)
+            .await?;
+        Ok(())
+    }
+
     /// Open a pool with default options.
     pub async fn connect(url: &str) -> Result<Self> {
         Self::connect_with(ConnectOptions::new(url)).await
@@ -712,45 +904,15 @@ impl Db {
         })
     }
 
-    /// Run `f` in a transaction: `Ok` commits, `Err` rolls back.
-    pub async fn transaction<F, T>(&self, f: F) -> Result<T>
-    where
-        F: AsyncFnOnce(&Transaction<'_>) -> Result<T>,
-    {
-        self.transaction_as(f).await
-    }
-
-    /// [`Db::transaction`] for a block that fails with the application's own error type.
-    pub async fn transaction_as<F, T, Er>(&self, f: F) -> Result<T, Er>
+    /// Run `f` in a transaction: `Ok` commits, `Err` rolls back. The block's error type
+    /// is the caller's own (`Er: From<Error>`); `Result<_>` infers `orm::Error`.
+    pub async fn transaction<F, T, Er>(&self, f: F) -> Result<T, Er>
     where
         F: AsyncFnOnce(&Transaction<'_>) -> Result<T, Er>,
         Er: From<Error>,
     {
         let tx = self.begin().await?;
         match f(&tx).await {
-            Ok(value) => {
-                tx.finish().await?;
-                Ok(value)
-            }
-            Err(error) => {
-                let _ = tx.rollback().await;
-                Err(error)
-            }
-        }
-    }
-
-    /// The same as [`Db::transaction`] with a boxed future. This is the fallback of
-    /// SPEC §16.1 for callers that need the returned future to be `Send` on a
-    /// toolchain where the async-closure form cannot prove it.
-    #[doc(hidden)]
-    pub async fn transaction_boxed<F, T, Er>(&self, f: F) -> Result<T, Er>
-    where
-        F: for<'t> FnOnce(&'t Transaction<'t>) -> BoxFuture<'t, Result<T, Er>>,
-        Er: From<Error>,
-    {
-        let tx = self.begin().await?;
-        let outcome = f(&tx).await;
-        match outcome {
             Ok(value) => {
                 tx.finish().await?;
                 Ok(value)
@@ -1101,16 +1263,7 @@ impl Transaction<'_> {
 
     /// Run `f` in a savepoint of this transaction: a transaction block inside a
     /// transaction never takes a second connection.
-    pub async fn transaction<F, T>(&self, f: F) -> Result<T>
-    where
-        F: AsyncFnOnce(&Savepoint<'_>) -> Result<T>,
-    {
-        self.core.savepoint(f).await
-    }
-
-    /// [`Transaction::transaction`] for a block that fails with the application's own
-    /// error type.
-    pub async fn transaction_as<F, T, Er>(&self, f: F) -> Result<T, Er>
+    pub async fn transaction<F, T, Er>(&self, f: F) -> Result<T, Er>
     where
         F: AsyncFnOnce(&Savepoint<'_>) -> Result<T, Er>,
         Er: From<Error>,
@@ -1289,16 +1442,7 @@ impl Savepoint<'_> {
     }
 
     /// Run `f` in a nested savepoint: `Ok` releases it, `Err` rolls back to it.
-    pub async fn transaction<F, T>(&self, f: F) -> Result<T>
-    where
-        F: AsyncFnOnce(&Savepoint<'_>) -> Result<T>,
-    {
-        self.core.savepoint(f).await
-    }
-
-    /// [`Savepoint::transaction`] for a block that fails with the application's own
-    /// error type.
-    pub async fn transaction_as<F, T, Er>(&self, f: F) -> Result<T, Er>
+    pub async fn transaction<F, T, Er>(&self, f: F) -> Result<T, Er>
     where
         F: AsyncFnOnce(&Savepoint<'_>) -> Result<T, Er>,
         Er: From<Error>,
@@ -1346,7 +1490,9 @@ impl Savepoint<'_> {
         self.releasing = true;
         self.core.execute(bare(sql)).await?;
         self.open = false;
-        self.core.events.close(self.frame, TransactionOutcome::Commit);
+        self.core
+            .events
+            .close(self.frame, TransactionOutcome::Commit);
         Ok(())
     }
 

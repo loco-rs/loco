@@ -18,7 +18,7 @@ use super::{
 };
 use crate::ast::Statement;
 use crate::driver::{Row, RowInner};
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::types::{Bind, Timestamp, Value};
 
 /// How many distinct statements a cache keeps before it drops the least recently used
@@ -433,9 +433,10 @@ macro_rules! cached_transact {
         impl Transact for Cached<'_, $inner> {
             type Tx<'t> = Cached<'t, $tx<'t>>;
 
-            fn transaction<F, T>(&self, f: F) -> impl Future<Output = Result<T>>
+            fn transaction<F, T, Er>(&self, f: F) -> impl Future<Output = Result<T, Er>>
             where
-                F: AsyncFnOnce(&Self::Tx<'_>) -> Result<T>,
+                F: AsyncFnOnce(&Self::Tx<'_>) -> Result<T, Er>,
+                Er: From<Error>,
             {
                 async move {
                     let (state, enabled, dirties) =

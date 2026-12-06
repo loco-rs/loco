@@ -110,13 +110,15 @@ pub fn explainable(sql: &str) -> bool {
             rest = rest[end + 2..].trim_start();
         }
     }
-    ["with", "select", "update", "delete", "insert"].iter().any(|k| {
-        rest.len() >= k.len()
-            && rest.is_char_boundary(k.len())
-            && rest[..k.len()].eq_ignore_ascii_case(k)
-            && !rest[k.len()..]
-                .chars()
-                .next()
-                .is_some_and(|c| c.is_alphanumeric() || c == '_')
-    })
+    ["with", "select", "update", "delete", "insert"]
+        .iter()
+        .any(|k| {
+            rest.len() >= k.len()
+                && rest.is_char_boundary(k.len())
+                && rest[..k.len()].eq_ignore_ascii_case(k)
+                && !rest[k.len()..]
+                    .chars()
+                    .next()
+                    .is_some_and(|c| c.is_alphanumeric() || c == '_')
+        })
 }

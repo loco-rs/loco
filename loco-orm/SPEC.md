@@ -282,7 +282,7 @@ pub trait Model: Sized + Clone + Send + Sync + Unpin + 'static {
     fn last<E: Executor>(db: &E) -> impl Future<Output = Result<Option<Self>>> + Send;
     fn one<E: Executor>(db: &E) -> impl Future<Output = Result<Self>> + Send;
     fn exists<E: Executor>(db: &E) -> impl Future<Output = Result<bool>> + Send;
-    fn paginate<E: Executor>(page: u64, per_page: u64, db: &E) -> impl Future<Output = Result<Page<Self>>> + Send;
+    fn paginate<E: Executor>(page: u64, page_size: u64, db: &E) -> impl Future<Output = Result<Page<Self>>> + Send;
     fn record() -> Whole<Self>;                   // "the whole row" in a projection (§4.6); `Whole`, not the `Record` trait (D68.2)
 }
 
@@ -759,7 +759,7 @@ All take `&E where E: Executor` last and return `impl Future<Output = Result<..>
 | `count(db)` | `i64` | `COUNT(*)`; with `distinct()` counts distinct rows; ignores order and loads; honours `limit`/`offset` (`SELECT COUNT(*) FROM (… LIMIT n OFFSET m)`, D68.10); a constant-false filter returns 0 without a statement |
 | `exists(db)` | `bool` | `SELECT 1 … LIMIT 1`; a `distinct()` query with an `offset` counts whole distinct rows (keeps its columns and the offset), so `left_join(..).distinct().offset(n).exists` is true only past the nth distinct row (D92, guide §39) |
 | `ids(db)` | `Vec<M::Key>` | `M: Keyed` |
-| `paginate(page, per_page, db)` | `Page<..>` | §4.7 |
+| `paginate(page, page_size, db)` | `Page<..>` | §4.7 |
 | `keyset(&ks)` | `KeysetQuery<..>` | §4.7 |
 | `batches(size, db)` | `Batches<..>` | §4.10 |
 | `stream(db)` | `impl Stream<Item = Result<M>> + Send` | §4.10; no loads |
@@ -902,12 +902,24 @@ declared for the query), so no column name is ever a string, and the expression'
 type must equal the column's. A name no select-list entry carries is the database's
 error.
 
-### 4.7 Pagination
+### 4.7 Pagination and calculations
+
+`Query::sum(expr, db)` / `minimum` / `maximum` / `average` (Rails `sum(:col)`, `minimum`,
+`maximum`, `average`) run one aggregate over the matching rows and answer `Option<_>`
+(`None` over no rows): `sum` is the column's `Summable::Sum` (integers widen to `i64`),
+`minimum` / `maximum` the column's own type, `average` an `f64`. The query's order is
+dropped (a grouped database rejects it). `select((sum(x),))` decodes to `(Option<T>,)`:
+a one-element tuple is a projection (D159).
+
+`Query::find_or_create_by(condition, new, db) -> (M, bool)` reads first and creates on a
+miss (`bool` is "created"); `create_or_find_by` inserts first, and when the row exists (a
+unique index, or a failed `unique` rule) reads the one matching `condition`; the insert
+runs in a savepoint when the executor is a transaction, so the failed insert leaves it
+usable. Race-safe where `find_or_create_by` is not (D159).
 
 ```rust
-pub struct Page<T> { pub items: Vec<T>, pub page: u64, pub per_page: u64, pub total: u64 }
+pub struct Page<T> { pub items: Vec<T>, pub page: u64, pub page_size: u64, pub total_items: u64, pub total_pages: u64 }   // D159
 impl<T> Page<T> {
-    pub fn total_pages(&self) -> u64;
     pub fn has_next(&self) -> bool;
     pub fn map<U>(self, f: impl FnMut(T) -> U) -> Page<U>;
 }
@@ -925,7 +937,7 @@ pub struct KeysetPage<T, C> { pub items: Vec<T>, pub next: Option<C> }
 ```
 
 `paginate` runs the count and the page as two statements on the same executor; pages
-are 1-based; `page = 0` or `per_page = 0` is `Error::Validation`. A keyset is
+are 1-based; `page = 0` is page 1 and `page_size = 0` is 1 (kaminari, Loco's `PaginationQuery`; D159), never an error. A keyset is
 declared over NOT NULL columns only (bound on `Column::Null`), must end in a unique
 column for a total order (not checkable; documented), and renders as the expanded
 `a < ? OR (a = ? AND b < ?)` form, which is correct for mixed directions on both
@@ -1270,6 +1282,9 @@ The `has_many` and `has_many … through` proxies (`HasManyOf`, `ThroughManyOf`)
 in batches. `Dependent` is in the prelude.
 
 ### 5.3 Preloading and typed loaded state
+
+`With<M, (a, b)>` names the loaded row type (also `post::With<(post::author, ..)>`); a relation
+loaded with relations of its own is `Nested<post::comments, (comment::author,)>` inside the tuple (D159).
 
 `with(relation)` loads a relation for every row of the result with **one extra
 statement per relation** (never a join, never a statement per row), on the same
@@ -1908,10 +1923,11 @@ impl Db {
     pub async fn acquire(&self) -> Result<Connection>;    // one dedicated connection
     pub async fn begin(&self) -> Result<Transaction<'_>>;
     pub async fn begin_with(&self, options: TxOptions) -> Result<Transaction<'_>>;
-    pub async fn transaction<F, T>(&self, f: F) -> Result<T>           // no turbofish: the error is loco_orm::Error
-        where F: AsyncFnOnce(&Transaction<'_>) -> Result<T>;
-    pub async fn transaction_as<F, T, Er>(&self, f: F) -> Result<T, Er> // the application's own error type
+    pub async fn transaction<F, T, Er>(&self, f: F) -> Result<T, Er>  // one verb; Er is the block's own error type (D159)
         where F: AsyncFnOnce(&Transaction<'_>) -> Result<T, Er>, Er: From<Error>;
+    pub async fn create_database(url: &str) -> Result<bool>;          // `db:create`: false when it existed (D159)
+    pub async fn drop_database(url: &str) -> Result<bool>;            // `db:drop`: false when there was none
+    pub async fn reset_key_sequence<M: Keyed>(&self) -> Result<()>;   // PostgreSQL `setval` to MAX(key); SQLite no-op
     pub async fn transaction_with<F, T, Er>(&self, options: TxOptions, f: F) -> Result<T, Er>
         where F: AsyncFn(&Transaction<'_>) -> Result<T, Er>, Er: From<Error> + AsDbError;
     pub async fn check_schema<M: Model>(&self) -> Result<Vec<Drift>>;
@@ -2011,15 +2027,16 @@ let order = db.transaction(async |tx| {
   `PoolTimeout`. Nested work uses `tx.transaction(..)`, which on a
   `Transaction` or `Savepoint` opens a savepoint and never a second connection. The
   `Transact` trait (`Db`, `Transaction`, `Savepoint`) lets one function do either.
-  The whole surface is two pairs: blocks with `transaction` / `transaction_as`,
-  guards with `begin` / `begin_savepoint`; there is no closure `savepoint(f)`
+  The whole surface is two pairs: blocks with `transaction` (generic in the block's error
+  type, `Er: From<Error>`; annotate it when nothing else fixes it:
+  `db.transaction::<_, _, loco_orm::Error>(..)` or a typed `let`), guards with
+  `begin` / `begin_savepoint`; `Writes<M>` (`Executor + Suits<M::Write>`) is the bound of a helper that
+  writes `M` on a pool or a transaction alike (D159); there is no closure `savepoint(f)`
   (D69.11). `transaction_with(options, f)` (§7.3) is planned.
 
 ```rust
 impl Transaction<'_> {
-    pub async fn transaction<F, T>(&self, f: F) -> Result<T>              // a savepoint block (D69.11)
-        where F: AsyncFnOnce(&Savepoint<'_>) -> Result<T>;
-    pub async fn transaction_as<F, T, Er>(&self, f: F) -> Result<T, Er>
+    pub async fn transaction<F, T, Er>(&self, f: F) -> Result<T, Er>     // a savepoint block (D69.11, D159)
         where F: AsyncFnOnce(&Savepoint<'_>) -> Result<T, Er>, Er: From<Error>;
     pub async fn begin_savepoint(&self) -> Result<Savepoint<'_>>;
     pub async fn savepoint(&self, name: &'static str) -> Result<Savepoint<'_>>;   // a named savepoint (D85)
@@ -2202,6 +2219,13 @@ the ambient connection (R07) and have no counterpart.
 ---
 
 ## 8. Errors
+
+`Error` is `Clone`. `is_not_found()`, `is_unique_violation()` and `validation()` answer the
+common branches. `ErrorKind::code()` is Rails' error type as a stable name (`blank`,
+`present`, `too_short`, `too_long`, `wrong_length`, `greater_than_or_equal_to`,
+`less_than_or_equal_to`, `inclusion`, `exclusion`, `invalid`, `taken`, `custom`);
+`ValidationErrors::details()` lists `(name, kind, message)` and `has_kind(column, &kind)`
+asks Rails' `errors.added?` (D159). The seam files each 422 entry's `code` from `code()`.
 
 ```rust
 pub type Result<T, E = Error> = std::result::Result<T, E>;

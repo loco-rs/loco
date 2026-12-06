@@ -481,10 +481,17 @@ let five = Customer::query().order_by(Customer::id).limit(5).offset(30).all(db).
 
 // Page numbers, with a total.
 let page: Page<Book> = Book::query().order_by(Book::title).paginate(2, 25, db).await?;
-println!("{} of {} pages", page.page, page.total_pages);
-# let _ = five;
+println!("{} of {} pages, {} books", page.page, page.total_pages, page.total_items);
+
+// A page of DTOs: `map` keeps the page numbers and the total.
+let titles: Page<String> = page.map(|book| book.title);
+# let _ = (five, titles);
 # Ok(()) }
 ```
+
+Page 0 is page 1 and a page size of 0 is 1 (as kaminari, and as a `?page=0` from a
+browser expects): `paginate` never answers an error for the numbers it is given. The
+fields are `items`, `page`, `page_size`, `total_items` and `total_pages`.
 
 > Not yet implemented — planned (deferred: keyset-pagination).
 ```rust,ignore
@@ -985,19 +992,19 @@ assert_eq!(binds[1], Value::I64(5));
 
 ## 19. Find or create
 
-> Not yet implemented — planned (deferred: find-or-create).
-```rust,ignore
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 // SELECT, then INSERT if nothing matched. Fine when no one else inserts.
-let (tag, created): (Tag, bool) = Tag::filter(Tag::name.eq("rust"))
-    .first_or_create(Tag::new().name("rust"), db)
+let (tag, created): (Tag, bool) = Tag::query()
+    .find_or_create_by(Tag::name.eq("rust"), Tag::new().name("rust"), db)
     .await?;
 
 // INSERT, and SELECT if a unique index refused it. Safe under concurrency;
-// needs a unique index on `name`.
-let (tag, created): (Tag, bool) = Tag::new().name("rust")
-    .create_or_find(Tag::name.eq("rust"), db)
+// needs a unique index on `name`. Inside a transaction the insert runs in a
+// savepoint, so the refused insert leaves the transaction usable.
+let (tag, created): (Tag, bool) = Tag::query()
+    .create_or_find_by(Tag::name.eq("rust"), Tag::new().name("rust"), db)
     .await?;
 # let _ = (tag, created);
 # Ok(()) }
@@ -1097,6 +1104,20 @@ let (average, lowest, highest, revenue): (Option<f64>, Option<Decimal>, Option<D
         .select((avg(Order::total), min(Order::total), max(Order::total), sum(Order::total)))
         .one(db).await?;
 # let _ = (customers, with_title, surnames, average, lowest, highest, revenue);
+# Ok(()) }
+```
+
+When one number is all you want, the query has Rails' own names. Each answers `None`
+over no rows, and an `order_by` on the query is ignored:
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let revenue: Option<Decimal> = Order::query().sum(Order::total, db).await?;
+let cheapest: Option<Decimal> = Order::query().minimum(Order::total, db).await?;
+let priciest: Option<Decimal> = Order::query().maximum(Order::total, db).await?;
+let mean: Option<f64> = Order::query().average(Order::total, db).await?;
+# let _ = (revenue, cheapest, priciest, mean);
 # Ok(()) }
 ```
 

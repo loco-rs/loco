@@ -207,11 +207,11 @@ async fn scenario(db: &Db, ddl: &[&str]) -> Result<Doc> {
     // 8. paginate
     let page = Post::query().order_by(Post::id).paginate(2, 2, db).await?;
     let page_titles: Vec<&str> = page.items.iter().map(|p| p.title.as_str()).collect();
-    let paginate = json!({ "titles": page_titles, "total": page.total });
+    let paginate = json!({ "titles": page_titles, "total": page.total_items });
 
     // 9. transaction that fails: nothing it wrote may remain
     let outcome: std::result::Result<(), AppError> = db
-        .transaction_as(async |tx| {
+        .transaction(async |tx| {
             let carol = User::new()
                 .email("carol@x.test")
                 .name("carol")

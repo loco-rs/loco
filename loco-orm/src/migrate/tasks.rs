@@ -85,7 +85,10 @@ impl DbConfig {
     /// `sqlite://` one.
     #[must_use]
     pub fn database(&self) -> String {
-        let rest = self.url.split_once("://").map_or(self.url.as_str(), |s| s.1);
+        let rest = self
+            .url
+            .split_once("://")
+            .map_or(self.url.as_str(), |s| s.1);
         let rest = rest.split('?').next().unwrap_or(rest);
         if self.url.starts_with("sqlite") {
             return rest.to_owned();
@@ -97,7 +100,8 @@ impl DbConfig {
     #[must_use]
     pub fn is_local(&self) -> bool {
         self.host().is_none_or(|h| {
-            matches!(h.as_str(), "localhost" | "127.0.0.1" | "::1" | "0.0.0.0") || h.starts_with('/')
+            matches!(h.as_str(), "localhost" | "127.0.0.1" | "::1" | "0.0.0.0")
+                || h.starts_with('/')
         })
     }
 }
@@ -202,11 +206,9 @@ impl DatabaseTasks {
     /// file name is `Error::Configuration`.
     pub fn check_target_version(version: Option<&str>) -> Result<()> {
         match version.filter(|v| !v.is_empty()) {
-            Some(v) if !valid_version_format(v) || Self::target_version(Some(v)).is_none() => {
-                Err(Error::Configuration(format!(
-                    "Invalid format of target version: `VERSION={v}`"
-                )))
-            }
+            Some(v) if !valid_version_format(v) || Self::target_version(Some(v)).is_none() => Err(
+                Error::Configuration(format!("Invalid format of target version: `VERSION={v}`")),
+            ),
             _ => Ok(()),
         }
     }
@@ -328,7 +330,13 @@ impl DatabaseTasks {
                     .unwrap_or(0);
                 migrator.down_to(keep).await?
             }
-            Some(target) => match runnable.list().into_iter().map(|m| m.0).filter(|v| *v <= target).max() {
+            Some(target) => match runnable
+                .list()
+                .into_iter()
+                .map(|m| m.0)
+                .filter(|v| *v <= target)
+                .max()
+            {
                 Some(upto) => migrator.up_to(upto).await?,
                 None => Vec::new(),
             },
@@ -358,7 +366,7 @@ impl DatabaseTasks {
                         sql: "SELECT current_database()::text".to_owned(),
                         binds: vec![],
                         skip_cache: true,
-                reports: Vec::new(),
+                        reports: Vec::new(),
                     })
                     .await?;
                 rows.first()
@@ -371,7 +379,7 @@ impl DatabaseTasks {
                         sql: "PRAGMA database_list".to_owned(),
                         binds: vec![],
                         skip_cache: true,
-                reports: Vec::new(),
+                        reports: Vec::new(),
                     })
                     .await?;
                 let main = rows
@@ -402,7 +410,11 @@ impl DatabaseTasks {
             out.push_str(&format!(
                 "{}  {}  {name}\n",
                 center(state, 8),
-                format!("{:03}", s.version).chars().chain(std::iter::repeat(' ')).take(14).collect::<String>()
+                format!("{:03}", s.version)
+                    .chars()
+                    .chain(std::iter::repeat(' '))
+                    .take(14)
+                    .collect::<String>()
             ));
         }
         out.push('\n');
@@ -442,7 +454,8 @@ impl DatabaseTasks {
             _ => {
                 // The pragma belongs to one connection, so the whole run uses one.
                 let conn = db.acquire().await?;
-                conn.__execute(run("PRAGMA foreign_keys = OFF".to_owned())).await?;
+                conn.__execute(run("PRAGMA foreign_keys = OFF".to_owned()))
+                    .await?;
                 let mut result = Ok(());
                 for name in &names {
                     result = conn
@@ -455,9 +468,12 @@ impl DatabaseTasks {
                 }
                 if result.is_ok() {
                     // No `AUTOINCREMENT` table, no `sqlite_sequence`.
-                    let _ = conn.__execute(run("DELETE FROM sqlite_sequence".to_owned())).await;
+                    let _ = conn
+                        .__execute(run("DELETE FROM sqlite_sequence".to_owned()))
+                        .await;
                 }
-                conn.__execute(run("PRAGMA foreign_keys = ON".to_owned())).await?;
+                conn.__execute(run("PRAGMA foreign_keys = ON".to_owned()))
+                    .await?;
                 result?;
             }
         }
@@ -544,12 +560,16 @@ impl DatabaseTasks {
         let name = config.database();
         let admin_url = match url.rsplit_once('/') {
             Some((head, tail)) => {
-                let query = tail.split_once('?').map_or(String::new(), |(_, q)| format!("?{q}"));
+                let query = tail
+                    .split_once('?')
+                    .map_or(String::new(), |(_, q)| format!("?{q}"));
                 format!("{head}/postgres{query}")
             }
             None => return Err(Error::Configuration(format!("bad database URL: {url}"))),
         };
-        let admin = Db::connect_with(crate::exec::ConnectOptions::new(admin_url).max_connections(1)).await?;
+        let admin =
+            Db::connect_with(crate::exec::ConnectOptions::new(admin_url).max_connections(1))
+                .await?;
         let quoted = format!("\"{}\"", name.replace('"', "\"\""));
         let sql = if create {
             format!("CREATE DATABASE {quoted}")

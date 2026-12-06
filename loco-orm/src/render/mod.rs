@@ -173,7 +173,9 @@ fn constant(value: bool) -> sq::Expr {
 /// A table name as sea-query takes it: `schema.t` is the two parts `"schema"."t"`.
 fn table_ref(name: &str) -> sq::TableRef {
     match name.split_once('.') {
-        Some((schema, table)) => sq::IntoTableRef::into_table_ref((Alias::new(schema), Alias::new(table))),
+        Some((schema, table)) => {
+            sq::IntoTableRef::into_table_ref((Alias::new(schema), Alias::new(table)))
+        }
         None => sq::IntoTableRef::into_table_ref(Alias::new(name)),
     }
 }

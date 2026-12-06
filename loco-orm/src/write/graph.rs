@@ -25,7 +25,9 @@ use std::future::Future;
 use std::marker::PhantomData;
 
 use super::assoc::{link_values, null_bind, one_hop, Owns, PartialRow};
-use super::{delete_record, insert_in, validate_new_rules, Changes, OneRow, Writable, SKIP_VALIDATION};
+use super::{
+    delete_record, insert_in, validate_new_rules, Changes, OneRow, Writable, SKIP_VALIDATION,
+};
 use crate::ast::Node;
 use crate::error::{Error, ErrorKey, ErrorKind, Result, ValidationErrors};
 use crate::exec::{Executor, MultiStatement, Suits};
@@ -279,7 +281,8 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
                 errors.nest_flat(&own);
             }
         }
-        self.kids.__validate(&mut errors, self.indexed, &mut Vec::new());
+        self.kids
+            .__validate(&mut errors, self.indexed, &mut Vec::new());
         if errors.is_empty() {
             Ok(())
         } else {
@@ -320,7 +323,9 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
             Root::Existing(changes) => (changes.__record().cloned(), false),
             Root::New(_) => (None, true),
         };
-        self.kids.__resolve(current.as_ref(), fresh, &mut errors, db).await?;
+        self.kids
+            .__resolve(current.as_ref(), fresh, &mut errors, db)
+            .await?;
         if !skip && !errors.is_empty() {
             return Err(Error::Validation(errors));
         }
@@ -334,7 +339,10 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         db: &E,
     ) -> Result<M> {
         let Self {
-            root, mut kids, skip: own, ..
+            root,
+            mut kids,
+            skip: own,
+            ..
         } = self;
         let skip = skip || own;
         let mut extra = inject;
@@ -397,7 +405,7 @@ where
 impl ValidationErrors {
     /// File `other`'s failures here under their own names.
     fn nest_flat(&mut self, other: &Self) {
-        for (name, kind, message) in other.entries() {
+        for (name, kind, message) in other.details() {
             self.push_entry(name.to_owned(), kind.clone(), message.to_owned());
         }
     }
@@ -450,7 +458,12 @@ pub trait Kids<M: Keyed + Writable>: Send {
         Ok(())
     }
     #[doc(hidden)]
-    fn __validate(&self, errors: &mut ValidationErrors, indexed: bool, seen: &mut Vec<(&'static str, usize)>);
+    fn __validate(
+        &self,
+        errors: &mut ValidationErrors,
+        indexed: bool,
+        seen: &mut Vec<(&'static str, usize)>,
+    );
     /// Whether `__resolve` reads the database (then validation happens inside the transaction).
     #[doc(hidden)]
     fn __reads(&self) -> bool {
@@ -506,7 +519,12 @@ where
     H: Kid<M>,
     T: Kids<M>,
 {
-    fn __validate(&self, errors: &mut ValidationErrors, indexed: bool, seen: &mut Vec<(&'static str, usize)>) {
+    fn __validate(
+        &self,
+        errors: &mut ValidationErrors,
+        indexed: bool,
+        seen: &mut Vec<(&'static str, usize)>,
+    ) {
         // The list is built front to back by pushing in front: visit the older ones first.
         self.1.__validate(errors, indexed, seen);
         self.0.__validate(errors, indexed, seen);
@@ -551,7 +569,12 @@ pub trait Kid<M: Keyed + Writable>: Send {
         Ok(())
     }
     #[doc(hidden)]
-    fn __validate(&self, errors: &mut ValidationErrors, indexed: bool, seen: &mut Vec<(&'static str, usize)>);
+    fn __validate(
+        &self,
+        errors: &mut ValidationErrors,
+        indexed: bool,
+        seen: &mut Vec<(&'static str, usize)>,
+    );
     /// Whether `__resolve` reads the database (then validation happens inside the transaction).
     #[doc(hidden)]
     fn __reads(&self) -> bool {
@@ -628,7 +651,12 @@ where
     R::Target: Keyed + Writable,
     G: Pending<R::Target>,
 {
-    fn __validate(&self, errors: &mut ValidationErrors, indexed: bool, seen: &mut Vec<(&'static str, usize)>) {
+    fn __validate(
+        &self,
+        errors: &mut ValidationErrors,
+        indexed: bool,
+        seen: &mut Vec<(&'static str, usize)>,
+    ) {
         let Some(child) = &self.child else { return };
         let at = seen.iter().position(|(name, _)| *name == R::NAME);
         let index = match at {
@@ -641,7 +669,11 @@ where
                 0
             }
         };
-        check_validity::<R, R::Target, G>(child, errors, (indexed && R::KIND == "has_many").then_some(index));
+        check_validity::<R, R::Target, G>(
+            child,
+            errors,
+            (indexed && R::KIND == "has_many").then_some(index),
+        );
     }
 
     async fn __before<E: Executor>(
@@ -699,7 +731,12 @@ where
     R::Target: Keyed + Writable,
     G: Pending<R::Target>,
 {
-    fn __validate(&self, errors: &mut ValidationErrors, _: bool, _: &mut Vec<(&'static str, usize)>) {
+    fn __validate(
+        &self,
+        errors: &mut ValidationErrors,
+        _: bool,
+        _: &mut Vec<(&'static str, usize)>,
+    ) {
         if let Some(parent) = &self.parent {
             check_validity::<R, R::Target, G>(parent, errors, None);
         }
@@ -724,7 +761,10 @@ where
             self.destroy_after = Some(parent);
             return Ok(());
         }
-        match parent.__persist(Vec::new(), code(mode::<R>()), skip, db).await {
+        match parent
+            .__persist(Vec::new(), code(mode::<R>()), skip, db)
+            .await
+        {
             Ok(Some(saved)) => {
                 values.push((hop.from_col, saved.key().to_bind()));
                 Ok(())

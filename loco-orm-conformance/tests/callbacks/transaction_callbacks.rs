@@ -200,7 +200,7 @@ async fn transaction_callbacks__test_only_call_after_commit_on_top_level_transac
     // `@first.touch` in the Rails test: a write in a nested block (`touch` runs no hooks).
     let mut inside = Vec::new();
     cx.db()
-        .transaction(async |tx| {
+        .transaction::<_, _, loco_orm::Error>(async |tx| {
             tx.transaction(async |nested| first.change().update(nested).await)
                 .await?;
             inside = plain(&take_events());
@@ -255,7 +255,7 @@ async fn transaction_callbacks__test_trigger_once_on_multiple_deletion_within_tr
     // `before_destroy_for_transaction { topic_clone.destroy }`: a second record deletes the
     // same row inside the transaction of the first delete.
     cx.db()
-        .transaction(async |tx| {
+        .transaction::<_, _, loco_orm::Error>(async |tx| {
             let inner = clone.delete(tx).await;
             let outer = topic.delete(tx).await;
             Ok((inner.is_ok(), outer.is_ok()))
@@ -343,7 +343,7 @@ macro_rules! callback_order {
             let topic = topic.change().approved(true).update(db).await.unwrap();
             check($lines[1], &take_order());
 
-            db.transaction(async |tx| {
+            db.transaction::<_, _, loco_orm::Error>(async |tx| {
                 topic.clone().change().approved(false).update(tx).await?;
                 tx.set_rollback_only();
                 Ok(())
@@ -373,11 +373,14 @@ callback_order!(
 // ---- touch runs the commit callbacks (unit A3, D127) ------------------------------------------
 
 #[tokio::test]
-async fn transaction_callbacks__test_only_call_after_commit_on_update_after_transaction_commits_for_existing_record_on_touch() {
+async fn transaction_callbacks__test_only_call_after_commit_on_update_after_transaction_commits_for_existing_record_on_touch(
+) {
     let cx = Cx::isolated(FIXTURES).await;
     use loco_orm_conformance::ar::assoc::a3::{take_log, TouchedTopic};
     // `add_transaction_execution_blocks @first`: the model's own `after_commit(on: ..)` callbacks.
-    let first = TouchedTopic::find(Id::new(topics::FIRST), cx.db()).await.unwrap();
+    let first = TouchedTopic::find(Id::new(topics::FIRST), cx.db())
+        .await
+        .unwrap();
     take_log();
     first.touch(cx.db()).await.unwrap();
     check("L238", &take_log());
@@ -392,7 +395,11 @@ async fn transaction_callbacks__test_saving_a_record_with_a_belongs_to_that_spec
     let db = cx.db();
     let pet = TouchingPet::query().first(db).await.unwrap().unwrap();
     OWNER_COMMITTED.store(false, Ordering::SeqCst);
-    pet.change().name("Fluffy the Third").update(db).await.unwrap();
+    pet.change()
+        .name("Fluffy the Third")
+        .update(db)
+        .await
+        .unwrap();
     check("L501", &OWNER_COMMITTED.load(Ordering::SeqCst));
 }
 

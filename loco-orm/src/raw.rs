@@ -51,8 +51,8 @@ impl RawExecute {
     /// may write needs the primary: this does not compile on a `Replica`.
     pub async fn run<E: Primary>(self, db: &E) -> Result<u64> {
         db.__execute(Statement {
-        reports: Vec::new(),
-        skip_cache: false,
+            reports: Vec::new(),
+            skip_cache: false,
             sql: self.sql,
             binds: self.binds,
         })
@@ -167,8 +167,8 @@ impl<T: FromRow> RawQuery<T> {
     pub async fn all<E: Executor>(self, db: &E) -> Result<Vec<T>> {
         let rows = db
             .__fetch(Statement {
-        reports: Vec::new(),
-        skip_cache: false,
+                reports: Vec::new(),
+                skip_cache: false,
                 sql: self.sql,
                 binds: self.binds,
             })

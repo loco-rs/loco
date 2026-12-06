@@ -56,7 +56,6 @@ impl DeprecatedAssociations {
     }
 }
 
-
 /// The hooks of one `Db`, shared by every executor it hands out.
 #[derive(Default)]
 pub struct Hooks {
@@ -123,7 +122,9 @@ impl Hooks {
             let message = used.message();
             match mode {
                 DeprecationMode::Raise => return Err(Error::DeprecatedAssociation(*used)),
-                DeprecationMode::Warn if hooks.is_empty() => tracing::warn!(target: "loco_orm::deprecation", "{message}"),
+                DeprecationMode::Warn if hooks.is_empty() => {
+                    tracing::warn!(target: "loco_orm::deprecation", "{message}")
+                }
                 DeprecationMode::Warn | DeprecationMode::Notify => {
                     for hook in &hooks {
                         hook(used, &message);
@@ -498,7 +499,18 @@ impl TxEvents {
             return;
         }
         let word = first_word(sql);
-        if is_one_of(word, &["BEGIN", "COMMIT", "ROLLBACK", "SAVEPOINT", "RELEASE", "END", "SET"]) {
+        if is_one_of(
+            word,
+            &[
+                "BEGIN",
+                "COMMIT",
+                "ROLLBACK",
+                "SAVEPOINT",
+                "RELEASE",
+                "END",
+                "SET",
+            ],
+        ) {
             return;
         }
         let write = is_one_of(word, &["INSERT", "UPDATE", "DELETE", "REPLACE"]);

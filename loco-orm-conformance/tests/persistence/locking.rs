@@ -51,7 +51,7 @@ async fn locking__test_with_lock_rolls_back_transaction() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let block: Result<(), Oops> = tx
-        .transaction_as(async |sp| {
+        .transaction(async |sp| {
             let person = People::query().for_update().find(Id::new(1), sp).await?;
             person.change().first_name("fooman").update(sp).await?;
             Err(Oops::Raised)

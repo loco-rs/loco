@@ -8,8 +8,8 @@
 //! the foreground load Rails does when the executor is `nil`.
 #![allow(clippy::too_many_lines)]
 
-use loco_orm_conformance::ar::assoc::q2;
 use loco_orm_conformance::ar::assoc::l1::{AnyPost, PostBase as Post};
+use loco_orm_conformance::ar::assoc::q2;
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
@@ -27,7 +27,10 @@ fn by_author() -> Query<Post> {
 
 /// Rows as the whole records Rails compares (`Post`, `SpecialPost`, ..).
 fn records(rows: &[Post]) -> Vec<AnyPost> {
-    rows.iter().cloned().map(|p| AnyPost::from_base(p).unwrap()).collect()
+    rows.iter()
+        .cloned()
+        .map(|p| AnyPost::from_base(p).unwrap())
+        .collect()
 }
 
 /// A relation as `refute_nil relation` records it.
@@ -80,7 +83,12 @@ async fn relation__load_async__test_load_async_has_many_association() {
     // `async-event-names`); the scheduling of the association load is what is checked.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let post = q2::Post::query().order_by(q2::Post::id).first(&tx).await.unwrap().unwrap();
+    let post = q2::Post::query()
+        .order_by(q2::Post::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     let mut deferred = post.related(q2::Post::comments).load_async(&tx);
     check("L56", &deferred.is_scheduled());
     deferred.get().await.unwrap();
@@ -92,7 +100,12 @@ async fn relation__load_async__test_load_async_has_many_through_association() {
     // `async-event-names`); the scheduling of the association load is what is checked.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let post = q2::Post::query().order_by(q2::Post::id).first(&tx).await.unwrap().unwrap();
+    let post = q2::Post::query()
+        .order_by(q2::Post::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     let mut deferred = post.related(q2::Post::categories).load_async(&tx);
     check("L76", &deferred.is_scheduled());
     deferred.get().await.unwrap();
@@ -115,8 +128,12 @@ async fn relation__load_async__test_load_async_from_transaction() {
     // The block reads the handle before it rolls back: Rails runs the query on the open
     // transaction as soon as it is scheduled, here it runs on first read.
     let (scheduled, loaded, posts) = tx
-        .transaction(async |sp| {
-            by_author().change().title("In Transaction").update_all(sp).await?;
+        .transaction::<_, _, loco_orm::Error>(async |sp| {
+            by_author()
+                .change()
+                .title("In Transaction")
+                .update_all(sp)
+                .await?;
             let posts = by_author().load_async(sp);
             let scheduled = posts.is_scheduled();
             let loaded = posts.is_loaded();
@@ -152,7 +169,10 @@ async fn relation__load_async__test_eager_loading_query() {
     let mut posts = by_author().with(Post::comments).load_async(&tx);
     check("L248", &posts.is_scheduled());
     let rows = posts.get().await.unwrap();
-    let loaded = rows.iter().map(|p| AnyPost::from_base((**p).clone()).unwrap()).collect::<Vec<_>>();
+    let loaded = rows
+        .iter()
+        .map(|p| AnyPost::from_base((**p).clone()).unwrap())
+        .collect::<Vec<_>>();
     check("L251", &loaded);
     let (_, sql) = capture(async {
         for post in rows {
@@ -170,7 +190,10 @@ async fn relation__load_async__test_contradiction() {
     let tx = cx.tx().await;
     let (rows, sql) = capture(async {
         let none: [Id<Post>; 0] = [];
-        Post::filter(Post::id.in_list(none)).load_async(&tx).wait().await
+        Post::filter(Post::id.in_list(none))
+            .load_async(&tx)
+            .wait()
+            .await
     })
     .await;
     check("L261", &sql.statements.len());
@@ -184,7 +207,13 @@ async fn relation__load_async__test_pluck() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let mut posts = by_author().load_async(&tx);
-    let titles: Vec<String> = posts.get().await.unwrap().iter().map(|p| p.title.clone()).collect();
+    let titles: Vec<String> = posts
+        .get()
+        .await
+        .unwrap()
+        .iter()
+        .map(|p| p.title.clone())
+        .collect();
     check("L270", &titles);
 }
 
@@ -222,7 +251,11 @@ async fn relation__load_async__test_load_async_pluck_with_query_cache() {
     let titles = tx
         .cached(async |cache| {
             let mut posts = by_author().load_async(cache);
-            posts.get().await.map(|rows| rows.iter().map(|p| p.title.clone()).collect::<Vec<String>>())
+            posts.get().await.map(|rows| {
+                rows.iter()
+                    .map(|p| p.title.clone())
+                    .collect::<Vec<String>>()
+            })
         })
         .await;
     check("L297", &titles);
@@ -232,7 +265,9 @@ async fn relation__load_async__test_load_async_pluck_with_query_cache() {
 async fn relation__load_async__test_load_async_count_with_query_cache() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let count = tx.cached(async |cache| by_author().count_async(cache).wait().await).await;
+    let count = tx
+        .cached(async |cache| by_author().count_async(cache).wait().await)
+        .await;
     check("L304", &count);
 }
 
@@ -274,8 +309,12 @@ async fn relation__load_async__test_load_async_from_transaction_2() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (scheduled, loaded, posts) = tx
-        .transaction(async |sp| {
-            by_author().change().title("In Transaction").update_all(sp).await?;
+        .transaction::<_, _, loco_orm::Error>(async |sp| {
+            by_author()
+                .change()
+                .title("In Transaction")
+                .update_all(sp)
+                .await?;
             let posts = by_author().load_now(sp).await?;
             let scheduled = posts.is_scheduled();
             let loaded = posts.is_loaded();
@@ -328,7 +367,13 @@ async fn relation__load_async__test_pluck_2() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let mut posts = by_author().load_now(&tx).await.unwrap();
-    let titles: Vec<String> = posts.get().await.unwrap().iter().map(|p| p.title.clone()).collect();
+    let titles: Vec<String> = posts
+        .get()
+        .await
+        .unwrap()
+        .iter()
+        .map(|p| p.title.clone())
+        .collect();
     check("L408", &titles);
 }
 
@@ -388,8 +433,12 @@ async fn relation__load_async__test_load_async_from_transaction_3() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (scheduled, loaded, posts) = tx
-        .transaction(async |sp| {
-            by_author().change().title("In Transaction").update_all(sp).await?;
+        .transaction::<_, _, loco_orm::Error>(async |sp| {
+            by_author()
+                .change()
+                .title("In Transaction")
+                .update_all(sp)
+                .await?;
             let posts = by_author().load_async(sp);
             let scheduled = posts.is_scheduled();
             let loaded = posts.is_loaded();
@@ -425,7 +474,10 @@ async fn relation__load_async__test_eager_loading_query_3() {
     let mut posts = by_author().with(Post::comments).load_async(&tx);
     check("L529", &posts.is_scheduled());
     let rows = posts.get().await.unwrap();
-    let loaded = rows.iter().map(|p| AnyPost::from_base((**p).clone()).unwrap()).collect::<Vec<_>>();
+    let loaded = rows
+        .iter()
+        .map(|p| AnyPost::from_base((**p).clone()).unwrap())
+        .collect::<Vec<_>>();
     check("L531", &loaded);
     let (_, sql) = capture(async {
         for post in rows {
@@ -443,7 +495,10 @@ async fn relation__load_async__test_contradiction_3() {
     let tx = cx.tx().await;
     let (rows, sql) = capture(async {
         let none: [Id<Post>; 0] = [];
-        Post::filter(Post::id.in_list(none)).load_async(&tx).wait().await
+        Post::filter(Post::id.in_list(none))
+            .load_async(&tx)
+            .wait()
+            .await
     })
     .await;
     check("L541", &sql.statements.len());
@@ -455,7 +510,13 @@ async fn relation__load_async__test_pluck_3() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let mut posts = by_author().load_async(&tx);
-    let titles: Vec<String> = posts.get().await.unwrap().iter().map(|p| p.title.clone()).collect();
+    let titles: Vec<String> = posts
+        .get()
+        .await
+        .unwrap()
+        .iter()
+        .map(|p| p.title.clone())
+        .collect();
     check("L550", &titles);
 }
 
