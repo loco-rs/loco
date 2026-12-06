@@ -928,7 +928,6 @@ pub fn select(ast: &SelectAst, dialect: Dialect) -> Result<Statement> {
     Ok(statement)
 }
 
-
 fn returning(columns: &[&'static str]) -> sq::ReturningClause {
     sq::Query::returning().columns(columns.iter().map(|c| Alias::new(*c)))
 }
