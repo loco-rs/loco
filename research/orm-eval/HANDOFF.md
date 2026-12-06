@@ -37,10 +37,9 @@ You are the coordinator of the Loco ORM build. Run `/orm-resume` and follow this
   - Running:
     - CK: composite primary keys, D187 §89, session_01GMTETgmJg3ssJ957yZwMF2
     - G2: batches and has_one, D188 §90, session_01GMTETjhKe65Z2Va8gLEH6S
-  - Next: D189, §91.
-  - Launch 2 more ports:
-    - primary_keys 27
-    - nested_through 24, or locking 21 and timestamp 19
+    - LT: locking and timestamp, D189 §91, session_01GMTETjDUpxuYtK37tkg2iU
+    - PK: primary_keys and nested_through, D190 §92, session_01GMTETgjtM6UPXdPweqRdGj
+  - Next: D191, §93.
   - Merge procedure: as in the 20:00 entry.
 - 20:00: Verify 42 is GREEN after the R5 and C3 merges. KPI 2: sqlite 2478/3921 (63.2%), pg 2524/3963 (63.7%). KPI 4: 0 of 3444. KPI 5: 143/143. The status page is republished (1796587178-e302).
   - Merge procedure:

@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "verify 43 green (O1,B2); merging I3; running A6, CK, G2",
+  "step": "verify 43 green; I3 verifying, then A6; running CK, G2, LT, PK",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -370,13 +370,13 @@
       "guide": 86
     },
     "A6": {
-      "status": "running",
+      "status": "review done, merge after I3",
       "session": "session_01GMTETiNbyigdjiZCMHjVzg",
       "decision": "D185",
       "guide": 87
     },
     "I3": {
-      "status": "running",
+      "status": "merged locally, verifying",
       "session": "session_01GMTEThvkjGARNBU1H4K2Na",
       "decision": "D186",
       "guide": 88
@@ -392,6 +392,18 @@
       "session": "session_01GMTETjhKe65Z2Va8gLEH6S",
       "decision": "D188",
       "guide": 90
+    },
+    "LT": {
+      "status": "running",
+      "session": "session_01GMTETjDUpxuYtK37tkg2iU",
+      "decision": "D189",
+      "guide": 91
+    },
+    "PK": {
+      "status": "running",
+      "session": "session_01GMTETgjtM6UPXdPweqRdGj",
+      "decision": "D190",
+      "guide": 92
     }
   },
   "parked": false,
@@ -447,5 +459,5 @@
     "url": "https://claude.ai/artifact/QZUpbosLoFdNLrWmRnLazw"
   },
   "verify_34": "failed: V4 hung 3.5h in associations (Postgres) after has_one test_create failed (pre-known_gap commit 437ef87); killed. Harness hang fix delegated as D132.",
-  "next_decision": "D189"
+  "next_decision": "D191"
 }
