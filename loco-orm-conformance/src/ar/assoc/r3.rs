@@ -193,7 +193,10 @@ impl crate::ser::Ser for RTopic {
         let mut v = crate::ser::record(self);
         if let Some(text) = v["attributes"]["content"].as_str() {
             let body = text.strip_prefix("--- ").unwrap_or(text);
-            let body = body.strip_suffix("\n...\n").or_else(|| body.strip_suffix('\n')).unwrap_or(body);
+            let body = body
+                .strip_suffix("\n...\n")
+                .or_else(|| body.strip_suffix('\n'))
+                .unwrap_or(body);
             v["attributes"]["content"] = serde_json::json!(body);
         }
         v

@@ -52,7 +52,9 @@ async fn relation__or__test_or_with_incompatible_unscope() {
         .order_by(Post::body.asc())
         .filter(Post::id.eq(Id::new(1)))
         .unscope(loco_orm::Clause::Order)
-        .or(Post::query().order_by(Post::body.asc()).filter(Post::id.eq(Id::new(2))))
+        .or(Post::query()
+            .order_by(Post::body.asc())
+            .filter(Post::id.eq(Id::new(2))))
         .all(&tx)
         .await;
     check_err("L100", &result);
@@ -170,7 +172,12 @@ async fn relation__or__test_or_with_bind_params() {
 async fn relation__or__test_or_with_null_both() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let rows = Post::query().none().or(Post::query().none()).all(&tx).await.unwrap();
+    let rows = Post::query()
+        .none()
+        .or(Post::query().none())
+        .all(&tx)
+        .await
+        .unwrap();
     check("L45", &rows);
 }
 
@@ -178,7 +185,11 @@ async fn relation__or__test_or_with_null_both() {
 async fn relation__or__test_or_without_left_where() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let rows = Post::query().or(Post::filter(Post::id.eq(id_of(1)))).all(&tx).await.unwrap();
+    let rows = Post::query()
+        .or(Post::filter(Post::id.eq(id_of(1))))
+        .all(&tx)
+        .await
+        .unwrap();
     check("L50", &rows);
 }
 
@@ -186,7 +197,11 @@ async fn relation__or__test_or_without_left_where() {
 async fn relation__or__test_or_without_right_where() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let rows = Post::filter(Post::id.eq(id_of(1))).or(Post::query()).all(&tx).await.unwrap();
+    let rows = Post::filter(Post::id.eq(id_of(1)))
+        .or(Post::query())
+        .all(&tx)
+        .await
+        .unwrap();
     check("L55", &rows);
 }
 
@@ -230,7 +245,11 @@ async fn relation__or__test_or_when_grouping() {
 async fn relation__or__test_or_with_named_scope() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let rows = Post::filter(Post::id.eq(id_of(1))).or(containing_the_letter_a()).all(&tx).await.unwrap();
+    let rows = Post::filter(Post::id.eq(id_of(1)))
+        .or(containing_the_letter_a())
+        .all(&tx)
+        .await
+        .unwrap();
     check("L115", &Rel("Post", &rows));
 }
 
@@ -238,7 +257,11 @@ async fn relation__or__test_or_with_named_scope() {
 async fn relation__or__test_or_inside_named_scope() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let rows = typographically_interesting().order_by(Post::id.desc()).all(&tx).await.unwrap();
+    let rows = typographically_interesting()
+        .order_by(Post::id.desc())
+        .all(&tx)
+        .await
+        .unwrap();
     check("L120", &Rel("Post", &rows));
 }
 
@@ -283,7 +306,9 @@ async fn relation__or__test_or_with_scope_on_association() {
     use loco_orm_conformance::ar::assoc::r3::RAuthor;
     // `Author.first`, then `author.top_posts.or(author.other_top_posts)`: the SQL of the relation.
     let author = RAuthor::query().first(&tx).await.unwrap().unwrap();
-    let both = author.related(RAuthor::top_posts).or(author.related(RAuthor::other_top_posts));
+    let both = author
+        .related(RAuthor::top_posts)
+        .or(author.related(RAuthor::other_top_posts));
     check_relation_sql("L154", &Sql::of(&both, cx.db().dialect()));
 }
 
@@ -296,7 +321,9 @@ async fn relation__or__test_too_many_or() {
     let tx = cx.tx().await;
     let mut query: Option<Query<Paragraph>> = None;
     for i in 0..1001_i64 {
-        let q = Paragraph::filter(Paragraph::id.eq(Id::<Paragraph>::new(i)) & Paragraph::book_id.eq(i * i));
+        let q = Paragraph::filter(
+            Paragraph::id.eq(Id::<Paragraph>::new(i)) & Paragraph::book_id.eq(i * i),
+        );
         query = Some(match query {
             None => q,
             Some(acc) => acc.or(q),
@@ -326,4 +353,3 @@ mod sti {
         check("L125", &rows);
     }
 }
-

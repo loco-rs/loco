@@ -40,7 +40,10 @@ where
         Ok(text) => text,
         Err(other) => format!("error: {other}"),
     });
-    assert!(s == sqlite && p == postgres, "{name}\n  sqlite:   {s}\n  postgres: {p}");
+    assert!(
+        s == sqlite && p == postgres,
+        "{name}\n  sqlite:   {s}\n  postgres: {p}"
+    );
 }
 
 #[test]
@@ -54,7 +57,11 @@ fn abs_and_merge_unscope_sql() {
     // A merged query that took its conditions off takes the left side's off too.
     snap(
         "merge of an unscoped query",
-        |d| Item::filter(Item::name.eq("a")).merge(Item::query().unscope(Clause::Where)).to_sql(d),
+        |d| {
+            Item::filter(Item::name.eq("a"))
+                .merge(Item::query().unscope(Clause::Where))
+                .to_sql(d)
+        },
         r#"SELECT "r3_items"."id", "r3_items"."name", "r3_items"."delta" FROM "r3_items""#,
         r#"SELECT "r3_items"."id", "r3_items"."name", "r3_items"."delta" FROM "r3_items""#,
     );
@@ -103,7 +110,9 @@ async fn guide_composition(db: &Db) -> Result<()> {
     names.sort();
     assert_eq!(names, [("a".to_owned(), 2), ("b".to_owned(), 1)]);
     // The cache switch survives a merge.
-    assert!(Item::query().merge(Item::query().skip_query_cache()).skips_query_cache());
+    assert!(Item::query()
+        .merge(Item::query().skip_query_cache())
+        .skips_query_cache());
     assert!(!Item::query().merge(Item::query()).skips_query_cache());
     // A lock set before `merge` is still there after it.
     let locked = Item::query().for_update().merge(Item::query().limit(2));
@@ -115,7 +124,12 @@ async fn guide_composition(db: &Db) -> Result<()> {
 fn locked_merge_sql() {
     snap(
         "lock survives merge",
-        |d| Item::query().for_update().merge(Item::query().limit(2)).to_sql(d),
+        |d| {
+            Item::query()
+                .for_update()
+                .merge(Item::query().limit(2))
+                .to_sql(d)
+        },
         r#"SELECT "r3_items"."id", "r3_items"."name", "r3_items"."delta" FROM "r3_items" LIMIT ?"#,
         r#"SELECT "r3_items"."id", "r3_items"."name", "r3_items"."delta" FROM "r3_items" LIMIT $1 FOR UPDATE"#,
     );

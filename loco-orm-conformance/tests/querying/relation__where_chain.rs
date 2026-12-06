@@ -118,7 +118,9 @@ mod r3 {
     /// `Post.where.associated(:author)`: an inner join and the `IS NOT NULL` of the key.
     macro_rules! authored {
         () => {
-            Post::query().join(Post::author).filter(Author::id.is_not_null())
+            Post::query()
+                .join(Post::author)
+                .filter(Author::id.is_not_null())
         };
     }
 
