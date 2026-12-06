@@ -1174,7 +1174,7 @@ scope (a join), which `related` hands back as the target's rows. On a `through`
 chain the scope of each named relation applies to its own link. An aliased join along a scoped
 relation is `Unsupported`. `has_and_belongs_to_many` takes `join_table = "<table>"` (the one string
 name, there is no join model), optional `foreign_key = ".."` / `association_foreign_key = ".."`;
-`record.assoc(Rel).push(db, &target)` inserts a join row, `.delete(db, &target)` deletes it (§5.2.4),
+`record.assoc(Rel).push(&target, db)` inserts a join row, `.delete(&target, db)` deletes it (§5.2.4),
 and deleting the record deletes its join rows (Rails), never the other side.
 `dependent` on a `through` relation (D101) acts on the join rows that reach a target through the
 relation's `source`: `delete_all` one `DELETE`, `delete` each join row's own delete, `nullify` clears the
@@ -1239,11 +1239,15 @@ pub trait Attach: Record {
 ### 5.2.1 Association writers (D111)
 
 `record.assoc(Rel)` (`Record::assoc`) is the writer proxy, chosen by the kind of `Rel`:
-`HasManyOf` (`build`, `create`, `push`, `delete`, `destroy`, `clear`, `destroy_all`, `replace`,
+`HasManyOf` (`build`, `create`, `push`, `delete`, `clear`, `delete_all`, `replace`,
 `set_ids`), `HasOneOf` (`create`, `set`, `clear`), `BelongsToOf` (`set`, `create`, `clear`),
 `ThroughManyOf` and `ThroughOneOf` (over the join model, keyed or keyless). The owner's key
-is injected into a `PartialRow`; `delete` follows `dependent`, `destroy` runs the typed
-destroy, `clear` is `delete_all`. Each call is one transaction.
+is injected into a `PartialRow`; `delete` follows `dependent`, `clear` is `delete_all`; a child
+is destroyed with `child.delete(db)` (no `destroy` on `HasManyOf`; `ThroughManyOf::destroy`
+destroys join rows whatever `dependent` says). Each call is one transaction. `db` is the last
+argument of every writer (D156); `replace` and `set_ids` answer how many links they added
+(read the collection with `related` afterwards); `first_or_create` / `find_or_create_by` answer
+`(row, created)`.
 
 
 `reload(db)` on `HasOneOf`, `BelongsToOf` and `ThroughOneOf` reads the current target
@@ -1261,11 +1265,12 @@ targets linked through a `has_and_belongs_to_many` (D122).
 
 ### 5.2.3 Collection operations (D115)
 
-The `has_many` and `has_many … through` proxies (`HasManyOf`, `ThroughManyOf`) also read:
-`query`, `load`, `unloaded`, `count`, `exists`, `is_empty`, `many`, `one`, `contains`, `ids`,
-`first`, `last`, `first_n`, `last_n`, `find_each`, `find_in_batches`; and write
-`first_or_create`, `delete_all(db, Dependent)` (`has_many` also `find_or_create_by(db, cond, new)`).
-`Loaded<R>` is the explicit loaded collection (`load`, `reload`, `reset`, `size`, `append`,
+The `has_many`, `has_many … through` and habtm proxies (`HasManyOf`, `ThroughManyOf`, `HabtmOf`)
+keep only the reads that need the owner's key: `load`, `collection`, `contains`, `ids`. The
+other reads are `record.related(Rel).<verb>` (`count`, `exists`, `first`, `last`, `first_n`,
+`last_n`, `find_each`, `find_in_batches`; D156). They write `first_or_create(new, db)`,
+`find_or_create_by(cond, new, db)` and (`has_many`, through) `delete_all(Dependent, db)`.
+`Collection<R>` (was `Loaded<R>`) is the explicit loaded collection (`load`, `reload`, `reset`, `size`, `append`,
 `remove`); no proxy holds or fills one. `Query::find_each` / `find_in_batches` walk the key
 in batches. `Dependent` is in the prelude.
 
@@ -1275,7 +1280,7 @@ in batches. `Dependent` is in the prelude.
 `push`, `push_all` (`<<`, `concat`), `create` (the target, then its join row; the relation's
 equality scope fills columns the shape leaves out), `delete`, `delete_all_of`,
 `clear` (join rows only, never the targets), `replace`, `set_ids`
-(`NotFound` when an id is missing), `first_or_create`. `HabtmOf` is the only habtm writer
+(`NotFound` when an id is missing), `first_or_create`, `find_or_create_by`. `HabtmOf` is the only habtm writer
 (D146: no `Record::attach` / `detach` / `reattach`); every writer needs a primary executor
 (`Suits<Target::Write>`). `replace` reads only the linked keys (the join table alone), links a target listed twice
 once (a through proxy links it twice, as Rails does) and adds only the missing links. The through proxy gains `push_with` / `create_with`
@@ -2886,7 +2891,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | — / `morphToMany` | `through` + `source_type` | |
 | `post.comments` (lazy) | `post.related(Post::comments)` | a query; nothing loads implicitly |
 | `post.comments.create` / `comments()->create` | `Comment::new().post_id(post.id)…` | one way to insert |
-| `post.tags << tag` / `attach`, `detach`, `sync` | `post.assoc(Post::tags).push(&db, &tag)`, `.delete(..)` | `sync` not provided: it is a diff the app should see |
+| `post.tags << tag` / `attach`, `detach`, `sync` | `post.assoc(Post::tags).push(&tag, &db)`, `.delete(..)` | `sync` not provided: it is a diff the app should see |
 | `counter_cache:` / — | `counter_cache = field` | needs a transaction (type-checked) |
 | `touch: true` / `$touches` | `touch` | |
 | `dependent:` | `dependent = delete \| nullify \| restrict` | or database `ON DELETE` |

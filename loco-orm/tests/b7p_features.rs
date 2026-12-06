@@ -131,15 +131,21 @@ impl Seen {
     fn take(&self) -> Vec<String> {
         std::mem::take(&mut *self.0.lock().unwrap())
             .into_iter()
-            .filter(|s| !s.starts_with("BEGIN") && !s.starts_with("COMMIT") && !s.starts_with("ROLLBACK"))
+            .filter(|s| {
+                !s.starts_with("BEGIN") && !s.starts_with("COMMIT") && !s.starts_with("ROLLBACK")
+            })
             .collect()
     }
 }
 
 async fn drop_all(db: &Db) -> Result<()> {
-    raw::execute("DROP TABLE IF EXISTS b7p_authors").run(db).await?;
+    raw::execute("DROP TABLE IF EXISTS b7p_authors")
+        .run(db)
+        .await?;
     for table in TABLES {
-        raw::execute(&format!("DROP TABLE IF EXISTS {table}")).run(db).await?;
+        raw::execute(&format!("DROP TABLE IF EXISTS {table}"))
+            .run(db)
+            .await?;
     }
     Ok(())
 }
@@ -186,10 +192,14 @@ async fn proxy_writers_take_db_last(db: &Db) -> Result<()> {
     );
     let members = club.assoc(Club::members);
     members.push(&m1, db).await?;
-    members.push_with(&m2, Membership::new().note("n"), db).await?;
+    members
+        .push_with(&m2, Membership::new().note("n"), db)
+        .await?;
     assert!(members.contains(&m2, db).await?);
     let m3 = members.create(Member::new().name("m3"), db).await?;
-    let m4 = members.create_with(Member::new().name("m4"), Membership::new().note("x"), db).await?;
+    let m4 = members
+        .create_with(Member::new().name("m4"), Membership::new().note("x"), db)
+        .await?;
     assert_eq!(members.delete(&m3, db).await?, 1);
     assert_eq!(members.destroy(&m4, db).await?, 1);
     assert_eq!(members.replace(&[m1.clone(), m3.clone()], db).await?, 1);
@@ -244,9 +254,13 @@ async fn first_or_create_reports_created(db: &Db) -> Result<()> {
     // habtm
     let dev = Dev::new().name("foc").create(db).await?;
     let projects = dev.assoc(Dev::projects);
-    let (a, created) = projects.first_or_create(Project::new().name("p"), db).await?;
+    let (a, created) = projects
+        .first_or_create(Project::new().name("p"), db)
+        .await?;
     assert!(created);
-    let (b, created) = projects.first_or_create(Project::new().name("q"), db).await?;
+    let (b, created) = projects
+        .first_or_create(Project::new().name("q"), db)
+        .await?;
     assert!(!created);
     assert_eq!(a.id, b.id);
     Ok(())
@@ -339,7 +353,10 @@ async fn collection_is_the_loaded_type(db: &Db) -> Result<()> {
     assert_eq!(empty.size(db).await?, 1);
     let two = Book::new().title("2").create(db).await?;
     empty.append(two.clone());
-    assert!(!empty.is_loaded(), "append does nothing before the rows are loaded");
+    assert!(
+        !empty.is_loaded(),
+        "append does nothing before the rows are loaded"
+    );
 
     let mut loaded: Collection<author::books> = books.load(db).await?;
     assert!(loaded.is_loaded());
@@ -363,7 +380,13 @@ async fn set_ids_statements(db: &Db) -> Result<()> {
     // Raw `i64` keys convert too (`K: Into<Key>`); the first statement is the `find_many`.
     assert!(statements[0].starts_with("SELECT"), "{statements:?}");
     assert!(statements[0].contains(" IN ("), "{statements:?}");
-    assert_eq!(statements.iter().filter(|s| s.starts_with("UPDATE")).count(), 1);
+    assert_eq!(
+        statements
+            .iter()
+            .filter(|s| s.starts_with("UPDATE"))
+            .count(),
+        1
+    );
     ann.assoc(Author::books).set_ids([*b.id.get()], db).await?;
     Ok(())
 }
