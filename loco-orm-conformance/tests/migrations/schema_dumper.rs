@@ -115,7 +115,11 @@ async fn schema_dumper__test_no_dump_errors() {
 #[tokio::test]
 async fn schema_dumper__test_schema_dump_includes_not_null_columns() {
     let cx = Cx::new(&[]).await;
-    let out = dump_all(&cx, DumpOptions::new().ignore_where(|n| !n.starts_with('r'))).await;
+    let out = dump_all(
+        &cx,
+        DumpOptions::new().ignore_where(|n| !n.starts_with('r')),
+    )
+    .await;
     // `null: false`: a column line without `.null()`.
     check_match(
         "L113",
@@ -128,7 +132,11 @@ async fn schema_dumper__test_schema_dump_includes_not_null_columns() {
 async fn schema_dumper__test_schema_dump_includes_limit_constraint_for_integer_columns() {
     let cx = Cx::new(&[]).await;
     let out = dump_tables(&cx, &["integer_limits"]).await;
-    check_match("L119", &out, r#"t\.integer\("c_int_without_limit"\)(?:\.null\(\))?;"#);
+    check_match(
+        "L119",
+        &out,
+        r#"t\.integer\("c_int_without_limit"\)(?:\.null\(\))?;"#,
+    );
     if cx.dialect() == Dialect::Postgres {
         // smallint is `small_integer`; Rails' limit 2.
         check_match("L122", &out, r#"t\.small_integer\("c_int_1"\)"#);
@@ -136,11 +144,28 @@ async fn schema_dumper__test_schema_dump_includes_limit_constraint_for_integer_c
         check_match("L126", &out, r#"t\.integer\("c_int_3"\)(?:\.null\(\))?;"#);
         check_match("L127", &out, r#"t\.integer\("c_int_4"\)(?:\.null\(\))?;"#);
         for (key, n) in [("L147", 5), ("L148", 6), ("L149", 7), ("L150", 8)] {
-            check_match(key, &out, &format!(r#"t\.big_integer\("c_int_{n}"\)(?:\.null\(\))?;"#));
+            check_match(
+                key,
+                &out,
+                &format!(r#"t\.big_integer\("c_int_{n}"\)(?:\.null\(\))?;"#),
+            );
         }
     } else {
-        for (key, n) in [("L135", 1), ("L136", 2), ("L137", 3), ("L138", 4), ("L142", 5), ("L143", 6), ("L144", 7), ("L145", 8)] {
-            check_match(key, &out, &format!(r#"t\.integer\("c_int_{n}"\)\.limit\({n}\)"#));
+        for (key, n) in [
+            ("L135", 1),
+            ("L136", 2),
+            ("L137", 3),
+            ("L138", 4),
+            ("L142", 5),
+            ("L143", 6),
+            ("L144", 7),
+            ("L145", 8),
+        ] {
+            check_match(
+                key,
+                &out,
+                &format!(r#"t\.integer\("c_int_{n}"\)\.limit\({n}\)"#),
+            );
         }
     }
 }
@@ -173,13 +198,16 @@ async fn schema_dumper__test_schema_dump_with_regexp_ignored_table() {
     .await
     .unwrap_or_else(|e| panic!("migrate: {e}"));
     // `ignore_tables = [/^courses/]`.
-    let out = mig_dump(&m, DumpOptions::new().ignore_where(|n| n.starts_with("courses"))).await;
+    let out = mig_dump(
+        &m,
+        DumpOptions::new().ignore_where(|n| n.starts_with("courses")),
+    )
+    .await;
     check_match("L164", &out, r#"create_table\("courses""#);
     check_match("L165", &out, r#"create_table\("colleges""#);
     check_match("L166", &out, r#"create_table\("schema_migrations""#);
     check_match("L167", &out, r#"create_table\("ar_internal_metadata""#);
 }
-
 
 /// Rails' spelling of a dumped index (`t.index ["a", "b"], name: "n", order: { b: :desc }`),
 /// written from the typed index so the oracle compares Rails' text with the same value.
@@ -237,27 +265,44 @@ async fn schema_dumper__test_schema_dumps_nulls_not_distinct() {
     // PostgreSQL 15 reports `NULLS NOT DISTINCT`; SQLite has none, so Rails and
     // loco-orm dump the plain index there.
     let line = companies_index(&cx, "company_nulls_not_distinct").await;
-    check(if cx.dialect() == Dialect::Postgres { "L197" } else { "L199" }, &line);
+    check(
+        if cx.dialect() == Dialect::Postgres {
+            "L197"
+        } else {
+            "L199"
+        },
+        &line,
+    );
 }
 
 #[tokio::test]
 async fn schema_dumper__test_schema_dumps_index_sort_order() {
     let cx = Cx::new(&[]).await;
-    check("L206", &companies_index(&cx, "index_companies_on_name_and_rating").await);
+    check(
+        "L206",
+        &companies_index(&cx, "index_companies_on_name_and_rating").await,
+    );
 }
 
 #[tokio::test]
 async fn schema_dumper__test_schema_dumps_index_length() {
     let cx = Cx::new(&[]).await;
     // Prefix lengths are MySQL's; the other adapters dump the plain index.
-    check("L217", &companies_index(&cx, "index_companies_on_name_and_description").await);
+    check(
+        "L217",
+        &companies_index(&cx, "index_companies_on_name_and_description").await,
+    );
 }
 
 #[tokio::test]
 async fn schema_dumper__test_schema_dump_expression_indices() {
     let cx = Cx::new(&[]).await;
     let out = companies(&cx).await;
-    let key = if cx.dialect() == Dialect::Postgres { "L310" } else { "L314" };
+    let key = if cx.dialect() == Dialect::Postgres {
+        "L310"
+    } else {
+        "L314"
+    };
     check_match(
         key,
         &out,
@@ -277,8 +322,17 @@ async fn schema_dumper__test_schema_dumps_check_constraints() {
         .tables
         .iter()
         .flat_map(|t| &t.checks)
-        .find(|c| c.name.as_deref().is_some_and(|n| n.contains("products_price_check")))
-        .map(|c| format!("t.check_constraint {:?}, name: {:?}", c.expression, "products_price_check"))
+        .find(|c| {
+            c.name
+                .as_deref()
+                .is_some_and(|n| n.contains("products_price_check"))
+        })
+        .map(|c| {
+            format!(
+                "t.check_constraint {:?}, name: {:?}",
+                c.expression, "products_price_check"
+            )
+        })
         .unwrap_or_default();
     check("L234", &line);
 }
@@ -315,10 +369,30 @@ async fn schema_dumper__test_schema_dumps_unique_constraints() {
     let out = dump_tables(&cx, &["test_unique_constraints"]).await;
     check("L256", &grep(&out, " UNIQUE").len());
     let pre = r#"ADD CONSTRAINT \\"test_unique_constraints_position_"#;
-    check_match("L257", &out, &format!(r#"{pre}deferrable_false\\" UNIQUE \(\\"position_1\\"\)""#));
-    check_match("L258", &out, &format!(r#"{pre}deferrable_immediate\\" UNIQUE \(\\"position_2\\"\) DEFERRABLE INITIALLY IMMEDIATE"#));
-    check_match("L259", &out, &format!(r#"{pre}deferrable_deferred\\" UNIQUE \(\\"position_3\\"\) DEFERRABLE INITIALLY DEFERRED"#));
-    check_match("L260", &out, &format!(r#"{pre}nulls_not_distinct\\" UNIQUE NULLS NOT DISTINCT \(\\"position_4\\"\)"#));
+    check_match(
+        "L257",
+        &out,
+        &format!(r#"{pre}deferrable_false\\" UNIQUE \(\\"position_1\\"\)""#),
+    );
+    check_match(
+        "L258",
+        &out,
+        &format!(
+            r#"{pre}deferrable_immediate\\" UNIQUE \(\\"position_2\\"\) DEFERRABLE INITIALLY IMMEDIATE"#
+        ),
+    );
+    check_match(
+        "L259",
+        &out,
+        &format!(
+            r#"{pre}deferrable_deferred\\" UNIQUE \(\\"position_3\\"\) DEFERRABLE INITIALLY DEFERRED"#
+        ),
+    );
+    check_match(
+        "L260",
+        &out,
+        &format!(r#"{pre}nulls_not_distinct\\" UNIQUE NULLS NOT DISTINCT \(\\"position_4\\"\)"#),
+    );
 }
 
 #[tokio::test]
@@ -341,14 +415,22 @@ async fn schema_dumper__test_schema_dump_should_honor_nonstandard_primary_keys()
     let out = dump_all(&cx, DumpOptions::new()).await;
     check("L274", &out.contains(r#"create_table("movies""#));
     // `primary_key: "movieid"`: the key column carries `.primary_key()`.
-    check_match("L275", &out, r#"create_table\("movies".*\n\s+t\.\w+\("movieid"\)\.primary_key\(\)"#);
+    check_match(
+        "L275",
+        &out,
+        r#"create_table\("movies".*\n\s+t\.\w+\("movieid"\)\.primary_key\(\)"#,
+    );
 }
 
 #[tokio::test]
 async fn schema_dumper__test_schema_dump_should_use_false_as_default() {
     let cx = Cx::new(&[]).await;
     let out = dump_tables(&cx, &["booleans"]).await;
-    check_match("L280", &out, r#"t\.boolean\("has_fun"\)[^\n]*\.default\(false\)"#);
+    check_match(
+        "L280",
+        &out,
+        r#"t\.boolean\("has_fun"\)[^\n]*\.default\(false\)"#,
+    );
 }
 
 #[tokio::test]
@@ -369,7 +451,11 @@ async fn schema_dumper__test_schema_dump_does_not_include_limit_for_binary_field
 async fn schema_dumper__test_schema_dump_does_not_include_limit_for_float_field() {
     let cx = Cx::new(&[]).await;
     let out = dump_tables(&cx, &["numeric_data"]).await;
-    check_match("L295", &out, r#"t\.(?:float|double)\("temperature"\)(?:\.null\(\))?;$"#);
+    check_match(
+        "L295",
+        &out,
+        r#"t\.(?:float|double)\("temperature"\)(?:\.null\(\))?;$"#,
+    );
 }
 
 #[tokio::test]
@@ -383,8 +469,16 @@ async fn schema_dumper__test_schema_dump_aliased_types() {
 #[tokio::test]
 async fn schema_dumper__test_schema_dump_includes_decimal_options() {
     let cx = Cx::new(&[]).await;
-    let out = dump_all(&cx, DumpOptions::new().ignore_where(|n| n.starts_with('n') == false)).await;
-    check_match("L369", &out, r#"t\.decimal\("decimal_number_with_default", 3, 2\)[^\n]*\.default_sql\("2\.78"\)"#);
+    let out = dump_all(
+        &cx,
+        DumpOptions::new().ignore_where(|n| n.starts_with('n') == false),
+    )
+    .await;
+    check_match(
+        "L369",
+        &out,
+        r#"t\.decimal\("decimal_number_with_default", 3, 2\)[^\n]*\.default_sql\("2\.78"\)"#,
+    );
 }
 
 #[tokio::test]
@@ -394,7 +488,11 @@ async fn schema_dumper__test_schema_dump_includes_bigint_default() {
     }
     let cx = Cx::new(&[]).await;
     let out = dump_tables(&cx, &["defaults"]).await;
-    check_match("L375", &out, r#"t\.big_integer\("bigint_default"\)[^\n]*\.default\(0\)"#);
+    check_match(
+        "L375",
+        &out,
+        r#"t\.big_integer\("bigint_default"\)[^\n]*\.default\(0\)"#,
+    );
 }
 
 #[tokio::test]
@@ -404,7 +502,11 @@ async fn schema_dumper__test_schema_dump_includes_limit_on_array_type() {
     }
     let cx = Cx::new(&[]).await;
     let out = dump_tables(&cx, &["bigint_array"]).await;
-    check_match("L380", &out, r#"t\.array\("big_int_data_points", \|e\| \{ e\.big_integer\(\); \}\)"#);
+    check_match(
+        "L380",
+        &out,
+        r#"t\.array\("big_int_data_points", \|e\| \{ e\.big_integer\(\); \}\)"#,
+    );
 }
 
 #[tokio::test]
@@ -429,7 +531,11 @@ async fn schema_dumper__test_schema_dump_include_limit_for_float4_field() {
     let cx = Cx::new(&[]).await;
     let out = dump_tables(&cx, &["numeric_data"]).await;
     // Rails' `float limit: 24` is a 4-byte float: `t.float`.
-    check_match("L433", &out, r#"t\.float\("temperature_with_limit"\)(?:\.null\(\))?;$"#);
+    check_match(
+        "L433",
+        &out,
+        r#"t\.float\("temperature_with_limit"\)(?:\.null\(\))?;$"#,
+    );
 }
 
 #[tokio::test]
@@ -452,14 +558,20 @@ async fn schema_dumper__test_schema_dump_keeps_id_column_when_id_is_false_and_id
 }
 
 #[tokio::test]
-async fn schema_dumper__test_schema_dump_keeps_id_false_when_id_is_false_and_unique_not_null_column_added() {
+async fn schema_dumper__test_schema_dump_keeps_id_false_when_id_is_false_and_unique_not_null_column_added(
+) {
     let cx = Cx::new(&[]).await;
     let out = dump_all(&cx, DumpOptions::new()).await;
-    check_match("L475", &out, r#"create_table\("string_key_objects", \|t\| \{\n\s+t\.string\("id"\);"#);
+    check_match(
+        "L475",
+        &out,
+        r#"create_table\("string_key_objects", \|t\| \{\n\s+t\.string\("id"\);"#,
+    );
 }
 
 #[tokio::test]
-async fn schema_dumper__test_foreign_keys_are_dumped_at_the_bottom_to_circumvent_dependency_issues() {
+async fn schema_dumper__test_foreign_keys_are_dumped_at_the_bottom_to_circumvent_dependency_issues()
+{
     let cx = Cx::new(&[]).await;
     let out = dump_all(&cx, DumpOptions::new()).await;
     check_match(
@@ -501,34 +613,70 @@ async fn schema_dumper__test_do_not_dump_foreign_keys_when_bypassed_by_config() 
 async fn schema_dumper__test_schema_dump_with_table_name_prefix_and_suffix() {
     let mut m = Mig::new().await;
     cat_tables(&mut m, "foo_", "_bar").await;
-    let out = mig_dump(&m, DumpOptions::new().table_name("foo_", "_bar").only(&["cat_owners", "cats"])).await;
+    let out = mig_dump(
+        &m,
+        DumpOptions::new()
+            .table_name("foo_", "_bar")
+            .only(&["cat_owners", "cats"]),
+    )
+    .await;
     check_match("L536", &out, r#"create_table\("cat_owners""#);
     check_match("L537", &out, r#"create_table\("cats""#);
-    check_match("L538", &out, r#"t\.index\("name"\)\.name\("index_foo_cats_bar_on_name"\)"#);
+    check_match(
+        "L538",
+        &out,
+        r#"t\.index\("name"\)\.name\("index_foo_cats_bar_on_name"\)"#,
+    );
     check_match("L539", &out, r#"create_table\("foo_.+_bar""#);
     check_match("L540", &out, r#"add_index\("foo_.+_bar""#);
     check_match("L541", &out, r#"create_table\("schema_migrations""#);
     check_match("L542", &out, r#"create_table\("ar_internal_metadata""#);
-    check_match("L545", &out, r#"s\.add_foreign_key\("cats", "owner_id", "cat_owners", "id"\)"#);
+    check_match(
+        "L545",
+        &out,
+        r#"s\.add_foreign_key\("cats", "owner_id", "cat_owners", "id"\)"#,
+    );
     check_match("L546", &out, r#"add_foreign_key\("foo_.+_bar""#);
-    check_match("L547", &out, r#"add_foreign_key\("[^"]+", "[^"]+", "foo_.+_bar""#);
+    check_match(
+        "L547",
+        &out,
+        r#"add_foreign_key\("[^"]+", "[^"]+", "foo_.+_bar""#,
+    );
 }
 
 #[tokio::test]
 async fn schema_dumper__test_schema_dump_with_table_name_prefix_and_suffix_regexp_escape() {
     let mut m = Mig::new().await;
     cat_tables(&mut m, "foo$", "$bar").await;
-    let out = mig_dump(&m, DumpOptions::new().table_name("foo$", "$bar").only(&["cat_owners", "cats"])).await;
+    let out = mig_dump(
+        &m,
+        DumpOptions::new()
+            .table_name("foo$", "$bar")
+            .only(&["cat_owners", "cats"]),
+    )
+    .await;
     check_match("L568", &out, r#"create_table\("cat_owners""#);
     check_match("L569", &out, r#"create_table\("cats""#);
-    check_match("L570", &out, r#"t\.index\("name"\)\.name\("index_foo\$cats\$bar_on_name"\)"#);
+    check_match(
+        "L570",
+        &out,
+        r#"t\.index\("name"\)\.name\("index_foo\$cats\$bar_on_name"\)"#,
+    );
     check_match("L571", &out, r#"create_table\("foo\$.+\$bar""#);
     check_match("L572", &out, r#"add_index\("foo\$.+\$bar""#);
     check_match("L573", &out, r#"create_table\("schema_migrations""#);
     check_match("L574", &out, r#"create_table\("ar_internal_metadata""#);
-    check_match("L577", &out, r#"s\.add_foreign_key\("cats", "owner_id", "cat_owners", "id"\)"#);
+    check_match(
+        "L577",
+        &out,
+        r#"s\.add_foreign_key\("cats", "owner_id", "cat_owners", "id"\)"#,
+    );
     check_match("L578", &out, r#"add_foreign_key\("foo\$.+\$bar""#);
-    check_match("L579", &out, r#"add_foreign_key\("[^"]+", "[^"]+", "foo\$.+\$bar""#);
+    check_match(
+        "L579",
+        &out,
+        r#"add_foreign_key\("[^"]+", "[^"]+", "foo\$.+\$bar""#,
+    );
 }
 
 /// `CreateCatMigration` under `table_name_prefix`/`suffix`: a migration written with
@@ -587,7 +735,11 @@ async fn schema_dumper__test_schema_dump_includes_extensions() {
     dump.extensions = vec!["hstore".to_owned()];
     let out = dump.render();
     check_match("L404", &out, "// These are extensions that must be enabled");
-    check_match("L405", &out, r#"CREATE EXTENSION IF NOT EXISTS \\"hstore\\""#);
+    check_match(
+        "L405",
+        &out,
+        r#"CREATE EXTENSION IF NOT EXISTS \\"hstore\\""#,
+    );
     dump.extensions = Vec::new();
     let out = dump.render();
     check_match("L410", &out, "// These are extensions that must be enabled");
@@ -605,11 +757,14 @@ async fn schema_dumper__test_schema_dump_includes_extensions_in_alphabetic_order
         .dump_schema(&DumpOptions::new())
         .await
         .unwrap_or_else(|e| panic!("dump: {e}"));
-    let re = regex::Regex::new(r#"CREATE EXTENSION IF NOT EXISTS \\"(.+?)\\""#).unwrap_or_else(|e| panic!("{e}"));
-    let enabled = |text: &str| -> Vec<String> {
-        re.captures_iter(text).map(|c| c[1].to_owned()).collect()
-    };
-    for (key, order) in [("L421", ["hstore", "uuid-ossp", "xml2"]), ("L427", ["uuid-ossp", "xml2", "hstore"])] {
+    let re = regex::Regex::new(r#"CREATE EXTENSION IF NOT EXISTS \\"(.+?)\\""#)
+        .unwrap_or_else(|e| panic!("{e}"));
+    let enabled =
+        |text: &str| -> Vec<String> { re.captures_iter(text).map(|c| c[1].to_owned()).collect() };
+    for (key, order) in [
+        ("L421", ["hstore", "uuid-ossp", "xml2"]),
+        ("L427", ["uuid-ossp", "xml2", "hstore"]),
+    ] {
         dump.extensions = order.iter().map(|s| (*s).to_owned()).collect();
         check(key, &enabled(&dump.render()));
     }
@@ -670,26 +825,34 @@ async fn timestamps_table(add_columns: bool) -> (Mig, String) {
 }
 
 #[tokio::test]
-async fn schema_dumper__test_schema_dump_with_correct_timestamp_types_via_create_table_and_t_column() {
+async fn schema_dumper__test_schema_dump_with_correct_timestamp_types_via_create_table_and_t_column(
+) {
     if rails_skipped() {
         return;
     }
     let (_m, out) = timestamps_table(false).await;
     check("L643", &out.contains(r#"t.datetime("default_format")"#));
     check("L644", &out.contains(r#"t.datetime("without_time_zone")"#));
-    check("L645", &out.contains(r#"t.datetime("also_without_time_zone")"#));
+    check(
+        "L645",
+        &out.contains(r#"t.datetime("also_without_time_zone")"#),
+    );
     check("L646", &out.contains(r#"t.timestamp("with_time_zone")"#));
 }
 
 #[tokio::test]
-async fn schema_dumper__test_schema_dump_with_correct_timestamp_types_via_create_table_and_t_timestamptz() {
+async fn schema_dumper__test_schema_dump_with_correct_timestamp_types_via_create_table_and_t_timestamptz(
+) {
     if rails_skipped() {
         return;
     }
     let (_m, out) = timestamps_table(false).await;
     check("L797", &out.contains(r#"t.datetime("default_format")"#));
     check("L798", &out.contains(r#"t.datetime("without_time_zone")"#));
-    check("L799", &out.contains(r#"t.datetime("also_without_time_zone")"#));
+    check(
+        "L799",
+        &out.contains(r#"t.datetime("also_without_time_zone")"#),
+    );
     check("L800", &out.contains(r#"t.timestamp("with_time_zone")"#));
 }
 
@@ -701,14 +864,21 @@ async fn schema_dumper__test_schema_dump_with_correct_timestamp_types_via_add_co
     let (_m, out) = timestamps_table(true).await;
     check("L825", &out.contains(r#"t.datetime("default_format")"#));
     check("L826", &out.contains(r#"t.datetime("without_time_zone")"#));
-    check("L827", &out.contains(r#"t.datetime("also_without_time_zone")"#));
+    check(
+        "L827",
+        &out.contains(r#"t.datetime("also_without_time_zone")"#),
+    );
     check("L828", &out.contains(r#"t.timestamp("with_time_zone")"#));
 }
 
 /// `SchemaDumperDefaultsTest`'s `dump_defaults` table.
 async fn dump_defaults(infinity: bool) -> (Mig, String) {
     let mut m = Mig::new().await;
-    let uuid = if Dialect::current() == Dialect::Postgres { "gen_random_uuid()" } else { "uuid()" };
+    let uuid = if Dialect::current() == Dialect::Postgres {
+        "gen_random_uuid()"
+    } else {
+        "uuid()"
+    };
     m.apply(move |s| {
         if infinity {
             s.create_table("infinity_defaults", |t| {
@@ -717,17 +887,25 @@ async fn dump_defaults(infinity: bool) -> (Mig, String) {
                 t.double("float_with_nan_default").default_sql("'NaN'");
                 t.datetime("beginning_of_time").default_sql("'-infinity'");
                 t.datetime("end_of_time").default_sql("'infinity'");
-                t.date("date_with_neg_inf_default").default_sql("'-infinity'");
-                t.date("date_with_pos_inf_default").default_sql("'infinity'");
+                t.date("date_with_neg_inf_default")
+                    .default_sql("'-infinity'");
+                t.date("date_with_pos_inf_default")
+                    .default_sql("'infinity'");
             });
         } else {
             s.create_table("dump_defaults", |t| {
                 t.id();
                 t.string("string_with_default").null().default("Hello!");
-                t.date("date_with_default").null().default_sql("'2014-06-05'");
-                t.datetime("datetime_with_default").null().default_sql("'2014-06-05 07:17:04'");
+                t.date("date_with_default")
+                    .null()
+                    .default_sql("'2014-06-05'");
+                t.datetime("datetime_with_default")
+                    .null()
+                    .default_sql("'2014-06-05 07:17:04'");
                 t.time("time_with_default").null().default_sql("'07:17:04'");
-                t.decimal("decimal_with_default", 20, 10).null().default_sql("1234567890.0123456789");
+                t.decimal("decimal_with_default", 20, 10)
+                    .null()
+                    .default_sql("1234567890.0123456789");
                 t.text("text_with_default").null().default("John' Doe");
                 t.text("uuid").null().default_sql(uuid);
             });
@@ -742,10 +920,26 @@ async fn dump_defaults(infinity: bool) -> (Mig, String) {
 #[tokio::test]
 async fn schema_dumper__test_schema_dump_defaults_with_universally_supported_types() {
     let (_m, out) = dump_defaults(false).await;
-    check_match("L970", &out, r#"t\.string\("string_with_default"\)[^\n]*\.default\("Hello!"\)"#);
-    check_match("L971", &out, r#"t\.date\("date_with_default"\)[^\n]*\.default_sql\("'2014-06-05'"\)"#);
-    check_match("L972", &out, r#"t\.datetime\("datetime_with_default"\)[^\n]*\.default_sql\("'2014-06-05 07:17:04'"\)"#);
-    check_match("L973", &out, r#"t\.time\("time_with_default"\)[^\n]*\.default_sql\("'07:17:04'"\)"#);
+    check_match(
+        "L970",
+        &out,
+        r#"t\.string\("string_with_default"\)[^\n]*\.default\("Hello!"\)"#,
+    );
+    check_match(
+        "L971",
+        &out,
+        r#"t\.date\("date_with_default"\)[^\n]*\.default_sql\("'2014-06-05'"\)"#,
+    );
+    check_match(
+        "L972",
+        &out,
+        r#"t\.datetime\("datetime_with_default"\)[^\n]*\.default_sql\("'2014-06-05 07:17:04'"\)"#,
+    );
+    check_match(
+        "L973",
+        &out,
+        r#"t\.time\("time_with_default"\)[^\n]*\.default_sql\("'07:17:04'"\)"#,
+    );
     check_match(
         "L974",
         &out,
@@ -756,9 +950,21 @@ async fn schema_dumper__test_schema_dump_defaults_with_universally_supported_typ
 #[tokio::test]
 async fn schema_dumper__test_schema_dump_with_text_column() {
     let (_m, out) = dump_defaults(false).await;
-    check_match("L980", &out, r#"t\.text\("text_with_default"\)[^\n]*\.default\("John' Doe"\)"#);
-    let key = if Dialect::current() == Dialect::Postgres { "L983" } else { "L985" };
-    check_match(key, &out, r#"t\.text\("uuid"\)[^\n]*\.default_sql\("[^"]*uuid[^"]*\(\)"\)"#);
+    check_match(
+        "L980",
+        &out,
+        r#"t\.text\("text_with_default"\)[^\n]*\.default\("John' Doe"\)"#,
+    );
+    let key = if Dialect::current() == Dialect::Postgres {
+        "L983"
+    } else {
+        "L985"
+    };
+    check_match(
+        key,
+        &out,
+        r#"t\.text\("uuid"\)[^\n]*\.default_sql\("[^"]*uuid[^"]*\(\)"\)"#,
+    );
 }
 
 #[tokio::test]
@@ -767,12 +973,36 @@ async fn schema_dumper__test_schema_dump_with_column_infinity_default() {
         return;
     }
     let (_m, out) = dump_defaults(true).await;
-    check_match("L991", &out, r#"t\.double\("float_with_inf_default"\)[^\n]*\.default_sql\("'Infinity'::double precision"\)"#);
-    check_match("L992", &out, r#"t\.double\("float_with_nan_default"\)[^\n]*\.default_sql\("'NaN'::double precision"\)"#);
-    check_match("L993", &out, r#"t\.datetime\("beginning_of_time"\)[^\n]*\.default_sql\("'-infinity'"\)"#);
-    check_match("L994", &out, r#"t\.datetime\("end_of_time"\)[^\n]*\.default_sql\("'infinity'"\)"#);
-    check_match("L995", &out, r#"t\.date\("date_with_neg_inf_default"\)[^\n]*\.default_sql\("'-infinity'"\)"#);
-    check_match("L996", &out, r#"t\.date\("date_with_pos_inf_default"\)[^\n]*\.default_sql\("'infinity'"\)"#);
+    check_match(
+        "L991",
+        &out,
+        r#"t\.double\("float_with_inf_default"\)[^\n]*\.default_sql\("'Infinity'::double precision"\)"#,
+    );
+    check_match(
+        "L992",
+        &out,
+        r#"t\.double\("float_with_nan_default"\)[^\n]*\.default_sql\("'NaN'::double precision"\)"#,
+    );
+    check_match(
+        "L993",
+        &out,
+        r#"t\.datetime\("beginning_of_time"\)[^\n]*\.default_sql\("'-infinity'"\)"#,
+    );
+    check_match(
+        "L994",
+        &out,
+        r#"t\.datetime\("end_of_time"\)[^\n]*\.default_sql\("'infinity'"\)"#,
+    );
+    check_match(
+        "L995",
+        &out,
+        r#"t\.date\("date_with_neg_inf_default"\)[^\n]*\.default_sql\("'-infinity'"\)"#,
+    );
+    check_match(
+        "L996",
+        &out,
+        r#"t\.date\("date_with_pos_inf_default"\)[^\n]*\.default_sql\("'infinity'"\)"#,
+    );
 }
 
 #[tokio::test]
@@ -783,8 +1013,16 @@ async fn schema_dumper__test_schema_dump_interval_type() {
     let cx = Cx::new(&[]).await;
     let out = dump_tables(&cx, &["postgresql_times"]).await;
     // The DSL has no `interval`: the column is added to the table by an `ALTER TABLE`.
-    check_match("L390", &out, r#"ADD COLUMN \\"time_interval\\" interval(?: NOT NULL)?""#);
-    check_match("L391", &out, r#"ADD COLUMN \\"scaled_time_interval\\" interval\(6\)(?: NOT NULL)?""#);
+    check_match(
+        "L390",
+        &out,
+        r#"ADD COLUMN \\"time_interval\\" interval(?: NOT NULL)?""#,
+    );
+    check_match(
+        "L391",
+        &out,
+        r#"ADD COLUMN \\"scaled_time_interval\\" interval\(6\)(?: NOT NULL)?""#,
+    );
 }
 
 #[tokio::test]
@@ -794,5 +1032,9 @@ async fn schema_dumper__test_schema_dump_oid_type() {
     }
     let cx = Cx::new(&[]).await;
     let out = dump_tables(&cx, &["postgresql_oids"]).await;
-    check_match("L396", &out, r#"ADD COLUMN \\"obj_id\\" oid(?: NOT NULL)?""#);
+    check_match(
+        "L396",
+        &out,
+        r#"ADD COLUMN \\"obj_id\\" oid(?: NOT NULL)?""#,
+    );
 }

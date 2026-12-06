@@ -53,7 +53,11 @@ async fn relation__test_relation_merging_with_merged_symbol_joins_keeps_inner_jo
     )
     .await;
     rows.unwrap();
-    let inner: usize = sql.statements.iter().map(|s| s.matches("INNER JOIN").count()).sum();
+    let inner: usize = sql
+        .statements
+        .iter()
+        .map(|s| s.matches("INNER JOIN").count())
+        .sum();
     check("L247", &inner);
     check("L248", &!sql.statements.iter().any(|s| s.contains("LEFT")));
 }
@@ -74,7 +78,10 @@ async fn relation__test_relation_merging_with_merged_symbol_joins_has_correct_si
         .all(&tx)
         .await
         .unwrap();
-    let comments = Comment::filter(Comment::post_id.in_list(with_author)).count(&tx).await.unwrap();
+    let comments = Comment::filter(Comment::post_id.in_list(with_author))
+        .count(&tx)
+        .await
+        .unwrap();
     check("L258", &merged().count(&tx).await.unwrap());
     let _ = comments;
     check("L259", &merged().all(&tx).await.unwrap().len());
@@ -100,16 +107,33 @@ async fn relation__test_relation_with_merged_joins_aliased_works() {
 async fn relation__test_relation_merging_with_joins_as_join_dependency_pick_proper_parent() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let post = Post::new().title("haha").body("huhu").create(&tx).await.unwrap();
-    let comment = Comment::new().post_id(post.id).body("hu").create(&tx).await.unwrap();
+    let post = Post::new()
+        .title("haha")
+        .body("huhu")
+        .create(&tx)
+        .await
+        .unwrap();
+    let comment = Comment::new()
+        .post_id(post.id)
+        .body("hu")
+        .create(&tx)
+        .await
+        .unwrap();
     for _ in 0..3 {
-        Rating::new().comment_id(Some(comment.id)).create(&tx).await.unwrap();
+        Rating::new()
+            .comment_id(Some(comment.id))
+            .create(&tx)
+            .await
+            .unwrap();
     }
     let relation = Post::query()
         .join(Post::comments)
         .merge_joined(Comment::query().join(Comment::ratings))
         .filter(Post::id.eq(post.id));
-    check("L293", &relation.select(Post::id).all(&tx).await.unwrap().len());
+    check(
+        "L293",
+        &relation.select(Post::id).all(&tx).await.unwrap().len(),
+    );
 }
 
 #[tokio::test]
@@ -127,6 +151,8 @@ async fn relation__test_relation_merging_keeps_joining_order() {
     let authors = || Author::filter(Author::id.eq(Id::new(1)));
     let posts = || Post::query().join(Post::author).merge_joined(authors());
     let comments = || Comment::query().join(Comment::post).merge_joined(posts());
-    let ratings = Rating::query().join(Rating::comment).merge_joined(comments());
+    let ratings = Rating::query()
+        .join(Rating::comment)
+        .merge_joined(comments());
     check("L342", &ratings.count(&tx).await.unwrap());
 }

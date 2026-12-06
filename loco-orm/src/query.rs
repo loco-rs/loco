@@ -574,6 +574,16 @@ impl<M: Model, S, L> Query<M, S, L> {
         }
     }
 
+    /// Read the rows of this query from another query of the same model instead of its table
+    /// (Rails `Model.from(relation, Model.quoted_table_name)`, D181): the derived table is
+    /// aliased as the model's table, so the conditions, joins and projection of this query
+    /// still name `table.column`.
+    #[must_use]
+    pub fn from_query<S2, L2>(mut self, inner: Query<M, S2, L2>) -> Self {
+        self.ast.from = Some(Box::new(inner.ast));
+        self
+    }
+
     /// Do not answer this query, or the relations it loads, from a query cache, and do not
     /// remember them (Rails' `skip_query_cache!`). Without a cache it changes nothing.
     pub fn skip_query_cache(mut self) -> Self {

@@ -1,12 +1,15 @@
 //! `relations_test.rb`: the remainder of the relation rows (unit R5, D181).
 
-use loco_orm_conformance::ar::assoc::r3::RTopic;
-use loco_orm_conformance::ar::assoc::r5::{DependentFirm, RDeveloper, RSubscriber};
 use loco_orm_conformance::ar::assoc::f1::Edge;
+use loco_orm_conformance::ar::assoc::r3::RTopic;
+use loco_orm_conformance::ar::assoc::r3::{RComment, RPost};
+use loco_orm_conformance::ar::assoc::r5::{DependentFirm, RDeveloper, RSubscriber};
 use loco_orm_conformance::ar::assoc::y1::YBird;
+use loco_orm_conformance::ar::assoc::{e4, f1, t3};
 use loco_orm_conformance::ar::assoc::{Account, Company};
 use loco_orm_conformance::ar::Minivan;
 use loco_orm_conformance::models::{Author, Bird, Post, Topic};
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :authors, ... :cars, :minivans, :cpk_orders` (`relations_test.rb:36`).
@@ -46,10 +49,8 @@ async fn relations__test_do_not_double_quote_string_id() {
     check("L40", &van);
     check_sql("L40", &sql);
     let van = van.unwrap();
-    let (found, sql) = capture(
-        Minivan::filter(Minivan::minivan_id.eq(van.minivan_id.as_str())).all(&tx),
-    )
-    .await;
+    let (found, sql) =
+        capture(Minivan::filter(Minivan::minivan_id.eq(van.minivan_id.as_str())).all(&tx)).await;
     check("L41", &found.unwrap().first().map(|v| v.minivan_id.clone()));
     check_sql("L41", &sql);
 }
@@ -143,7 +144,6 @@ async fn relations__test_reload() {
 #[tokio::test]
 async fn relations__test_order_with_hash_and_symbol_generates_the_same_sql() {
     let cx = Cx::new(FIXTURES).await;
-    let _tx = cx.tx().await;
     let d = cx.db().dialect();
     // `order(:id)` and `order(id: :asc)` are the one typed spelling.
     let symbol = Sql::of(&Topic::query().order_by(Topic::id.asc()), d);
@@ -260,25 +260,31 @@ async fn relations__test_find_all_using_where_with_relation() {
     let (david, before) = capture(Author::query().find(1, &tx)).await;
     let david = david.unwrap();
     let (rows, block) = capture(
-        Author::filter(Author::id.in_query(
-            Author::filter(Author::id.eq(david.id)).select(Author::id),
-        ))
+        Author::filter(
+            Author::id.in_query(Author::filter(Author::id.eq(david.id)).select(Author::id)),
+        )
         .all(&tx),
     )
     .await;
-    check("L922", &counted(rows.unwrap().iter().map(|a| a.id).eq([david.id]), &block));
+    check(
+        "L922",
+        &counted(rows.unwrap().iter().map(|a| a.id).eq([david.id]), &block),
+    );
     check_sql("L922", &joined(&before, &block));
     // `where("id in (?)", relation.select(:id))` and the named-bind form: the same subquery,
     // spelled the typed way (Rails inlines the id in its text; here it is a bind).
     for key in ["L927", "L932"] {
         let (rows, sql) = capture(
-            Author::filter(Author::id.in_query(
-                Author::filter(Author::id.eq(david.id)).select(Author::id),
-            ))
+            Author::filter(
+                Author::id.in_query(Author::filter(Author::id.eq(david.id)).select(Author::id)),
+            )
             .all(&tx),
         )
         .await;
-        check(key, &counted(rows.unwrap().iter().map(|a| a.id).eq([david.id]), &sql));
+        check(
+            key,
+            &counted(rows.unwrap().iter().map(|a| a.id).eq([david.id]), &sql),
+        );
     }
 }
 
@@ -297,26 +303,41 @@ async fn relations__test_find_all_using_where_with_relation_with_bound_values() 
     let posts = posts.unwrap();
     let before = joined(&lookup, &own);
     let (found, block) = capture(
-        Post::filter(Post::id.in_query(
-            Post::filter(Post::author_id.eq(*david.id.get())).select(Post::id),
-        ))
+        Post::filter(
+            Post::id.in_query(Post::filter(Post::author_id.eq(*david.id.get())).select(Post::id)),
+        )
         .order_by(Post::id.asc())
         .all(&tx),
     )
     .await;
-    let same = found.unwrap().iter().map(|p| p.id).eq(posts.iter().map(|p| p.id));
+    let same = found
+        .unwrap()
+        .iter()
+        .map(|p| p.id)
+        .eq(posts.iter().map(|p| p.id));
     check("L942", &counted(same, &block));
     check_sql("L942", &joined(&before, &block));
     for key in ["L947", "L952"] {
         let (found, sql) = capture(
-            Post::filter(Post::id.in_query(
-                Post::filter(Post::author_id.eq(*david.id.get())).select(Post::id),
-            ))
+            Post::filter(
+                Post::id
+                    .in_query(Post::filter(Post::author_id.eq(*david.id.get())).select(Post::id)),
+            )
             .order_by(Post::id.asc())
             .all(&tx),
         )
         .await;
-        check(key, &counted(found.unwrap().iter().map(|p| p.id).eq(posts.iter().map(|p| p.id)), &sql));
+        check(
+            key,
+            &counted(
+                found
+                    .unwrap()
+                    .iter()
+                    .map(|p| p.id)
+                    .eq(posts.iter().map(|p| p.id)),
+                &sql,
+            ),
+        );
     }
 }
 
@@ -327,14 +348,20 @@ async fn relations__test_find_all_using_where_with_relation_and_alternate_primar
     let (cool_first, before) = capture(Minivan::query().find("m1", &tx)).await;
     let cool_first = cool_first.unwrap();
     let (rows, block) = capture(
-        Minivan::filter(Minivan::minivan_id.in_query(
-            Minivan::filter(Minivan::name.eq(cool_first.name.as_deref().unwrap()))
-                .select(Minivan::minivan_id),
-        ))
+        Minivan::filter(
+            Minivan::minivan_id.in_query(
+                Minivan::filter(Minivan::name.eq(cool_first.name.as_deref().unwrap()))
+                    .select(Minivan::minivan_id),
+            ),
+        )
         .all(&tx),
     )
     .await;
-    let same = rows.unwrap().iter().map(|m| m.minivan_id.clone()).eq([cool_first.minivan_id.clone()]);
+    let same = rows
+        .unwrap()
+        .iter()
+        .map(|m| m.minivan_id.clone())
+        .eq([cool_first.minivan_id.clone()]);
     check("L960", &counted(same, &block));
     check_sql("L960", &joined(&before, &block));
 }
@@ -348,11 +375,13 @@ async fn relations__test_find_all_using_where_with_relation_does_not_alter_selec
     // `subquery` stays a plain relation: `select(..)` builds a new query, it does not change
     // `subquery` (`subquery.select_values.size`, L991, has no typed counterpart).
     let subquery = Author::filter(Author::id.eq(david.id));
-    let (rows, block) = capture(
-        Author::filter(Author::id.in_query(subquery.clone().select(Author::id))).all(&tx),
-    )
-    .await;
-    check("L986", &counted(rows.unwrap().iter().map(|a| a.id).eq([david.id]), &block));
+    let (rows, block) =
+        capture(Author::filter(Author::id.in_query(subquery.clone().select(Author::id))).all(&tx))
+            .await;
+    check(
+        "L986",
+        &counted(rows.unwrap().iter().map(|a| a.id).eq([david.id]), &block),
+    );
     check_sql("L986", &joined(&before, &block));
 }
 
@@ -374,7 +403,11 @@ async fn relations__test_finding_with_asc_order_with_string() {
         found
     })
     .await;
-    check("L403", &topics);
+    let same = fixtures
+        .iter()
+        .map(|t| t.id)
+        .eq(topics.iter().map(|t| t.id));
+    check("L403", &if same { topics } else { Vec::new() });
     check_sql("L403", &lookups);
 }
 
@@ -445,12 +478,20 @@ async fn relations__test_count_on_association_relation() {
     let (another, first) = capture(Author::query().order_by(Author::id.asc()).first(&tx)).await;
     let another = another.unwrap().unwrap();
     let mine = || Post::filter(Post::author_id.eq(*author.id.get()));
-    let (size, own) = capture(mine().filter(Post::author_id.eq(*author.id.get())).size(&tx)).await;
+    let (size, own) = capture(
+        mine()
+            .filter(Post::author_id.eq(*author.id.get()))
+            .size(&tx),
+    )
+    .await;
     let (count, counted_posts) = capture(mine().count(&tx)).await;
     let size = i64::try_from(size.unwrap()).unwrap();
     // `assert_equal author.posts.where(..).size, posts.count`: the recorded value is the size.
     check("L1061", &(if size == count.unwrap() { size } else { -1 }));
-    check_sql("L1061", &joined(&joined(&joined(&last, &first), &own), &counted_posts));
+    check_sql(
+        "L1061",
+        &joined(&joined(&joined(&last, &first), &own), &counted_posts),
+    );
     let other_posts = || mine().filter(Post::author_id.eq(*another.id.get()));
     let (zero, sql) = capture(other_posts().size(&tx)).await;
     check("L1063", &zero.unwrap());
@@ -506,7 +547,12 @@ async fn relations__test_create_with_block() {
     // `Bird.create { |bird| bird.name = "sparrow"; bird.color = "gray" }`: the block's
     // assignments are the new row's setters.
     // (Rails sends `RETURNING "id"`, loco-orm the whole row: the INSERT text is not compared.)
-    let sparrow = YBird::new().name("sparrow").color("gray").create(&tx).await.unwrap();
+    let sparrow = YBird::new()
+        .name("sparrow")
+        .color("gray")
+        .create(&tx)
+        .await
+        .unwrap();
     // `persisted?`: the row has a key from the database.
     check("L1374", &(*sparrow.id.get() > 0));
     check("L1375", &sparrow.name);
@@ -517,7 +563,12 @@ async fn relations__test_create_with_block() {
 async fn relations__test_first_or_create_with_block() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    YBird::new().name("canary").color("yellow").create(&tx).await.unwrap();
+    YBird::new()
+        .name("canary")
+        .color("yellow")
+        .create(&tx)
+        .await
+        .unwrap();
     // The block asserts that the canary is findable while the parrot is built.
     let found = YBird::query()
         .find_by(YBird::name.eq("canary"), &tx)
@@ -534,7 +585,8 @@ async fn relations__test_first_or_create_with_block() {
     check("L1419", &created);
     check("L1420", &parrot.color);
     check("L1421", &parrot.name);
-    let (same, sql) = capture(green().first_or_create_with(|| YBird::new().name("parakeet"), &tx)).await;
+    let (same, sql) =
+        capture(green().first_or_create_with(|| YBird::new().name("parakeet"), &tx)).await;
     check("L1424", &same.unwrap().0);
     check_sql("L1424", &sql);
 }
@@ -543,7 +595,12 @@ async fn relations__test_first_or_create_with_block() {
 async fn relations__test_first_or_create_bang_with_valid_block() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    YBird::new().name("canary").color("yellow").create(&tx).await.unwrap();
+    YBird::new()
+        .name("canary")
+        .color("yellow")
+        .create(&tx)
+        .await
+        .unwrap();
     let found = YBird::query()
         .find_by(YBird::name.eq("canary"), &tx)
         .await
@@ -558,7 +615,8 @@ async fn relations__test_first_or_create_bang_with_valid_block() {
     check("L1467", &created);
     check("L1468", &parrot.color);
     check("L1469", &parrot.name);
-    let (same, sql) = capture(green().first_or_create_with(|| YBird::new().name("parakeet"), &tx)).await;
+    let (same, sql) =
+        capture(green().first_or_create_with(|| YBird::new().name("parakeet"), &tx)).await;
     check("L1472", &same.unwrap().0);
     check_sql("L1472", &sql);
 }
@@ -609,4 +667,227 @@ async fn relations__test_create_or_find_by_with_polluted_scope() {
         .await
         .unwrap();
     check("L1605", &found);
+}
+
+#[tokio::test]
+async fn relations__test_finding_with_subquery_with_eager_loading_in_where() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Comment.includes(:post).where("posts.type": "Post")`.
+    let relation = || {
+        RComment::query()
+            .join(RComment::post)
+            .filter(RPost::type_.eq("Post"))
+    };
+    let by_join = relation()
+        .order_by(RComment::id.asc())
+        .all(&tx)
+        .await
+        .unwrap();
+    let by_subquery = RComment::filter(RComment::id.in_query(relation().select(RComment::id)))
+        .order_by(RComment::id.asc())
+        .all(&tx)
+        .await
+        .unwrap();
+    let same = by_join
+        .iter()
+        .map(|c| c.id)
+        .eq(by_subquery.iter().map(|c| c.id));
+    check("L264", &if same { by_subquery } else { Vec::new() });
+}
+
+#[tokio::test]
+async fn relations__test_loading_with_one_association_with_non_preload() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Post.eager_load(:last_comment).order("comments.id DESC")`: one joined statement.
+    let posts = e4::LastPost::query()
+        .eager_load(e4::LastPost::last_comment)
+        .order_by(t3::Comment::id.desc())
+        .all(&tx)
+        .await
+        .unwrap();
+    let post = posts.iter().find(|p| *p.id.get() == 1).unwrap();
+    check("L788", &post.last_comment().cloned());
+}
+
+#[tokio::test]
+async fn relations__test_preload_applies_to_all_chained_preloaded_scopes() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Post.with_comments.with_tags.first`: the posts, then the comments, then the taggings
+    // (the tags are read through them, and the first post has none).
+    let (post, sql) = capture(
+        f1::Post::query()
+            .order_by(f1::Post::id.asc())
+            .with(f1::Post::comments)
+            .with(f1::Post::tags)
+            .first(&tx),
+    )
+    .await;
+    check("L662", &counted(post.unwrap().is_some(), &sql));
+}
+
+#[tokio::test]
+async fn relations__test_extracted_association() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Post.all.extract_associated(:author)` and `Post.extract_associated(:author)`: one
+    // preload each, the posts' authors in post order.
+    let authors = || {
+        capture(async {
+            let posts = f1::Post::query()
+                .order_by(f1::Post::id.asc())
+                .with(f1::Post::author)
+                .all(&tx)
+                .await
+                .unwrap();
+            posts
+                .iter()
+                .map(|p| p.author().cloned())
+                .collect::<Vec<_>>()
+        })
+    };
+    let (relation_authors, sql) = authors().await;
+    check("L669", &sql.statements.len());
+    let (root_authors, sql) = authors().await;
+    check("L670", &sql.statements.len());
+    let same = relation_authors == root_authors;
+    check(
+        "L671",
+        &if same {
+            relation_authors.clone()
+        } else {
+            Vec::new()
+        },
+    );
+    // `Post.all.collect(&:author)`: each post's author read by an explicit statement.
+    let posts = f1::Post::query()
+        .order_by(f1::Post::id.asc())
+        .all(&tx)
+        .await
+        .unwrap();
+    let mut each = Vec::new();
+    for post in &posts {
+        each.push(post.related(f1::Post::author).first(&tx).await.unwrap());
+    }
+    check(
+        "L672",
+        &if each == relation_authors {
+            each
+        } else {
+            Vec::new()
+        },
+    );
+}
+
+#[tokio::test]
+async fn relations__test_select_with_subquery_in_from_uses_original_table_name() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // Rails avoids SQLite's subquery flattening with `distinct`.
+    let (ids, sql) = capture(async {
+        let direct = RComment::query()
+            .join(RComment::post)
+            .select(RComment::id)
+            .order_by(RComment::id.asc())
+            .all(&tx)
+            .await
+            .unwrap();
+        let derived = RComment::query()
+            .from_query(RComment::query().distinct())
+            .join(RComment::post)
+            .select(RComment::id)
+            .order_by(RComment::id.asc())
+            .all(&tx)
+            .await
+            .unwrap();
+        (direct, derived)
+    })
+    .await;
+    let (direct, derived) = ids;
+    let same = direct == derived;
+    check("L222", &if same { derived } else { Vec::new() });
+    check_sql("L222", &sql);
+}
+
+#[tokio::test]
+async fn relations__test_pluck_with_subquery_in_from_uses_original_table_name() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (ids, sql) = capture(async {
+        let direct = RComment::query()
+            .join(RComment::post)
+            .order_by(RComment::id.asc())
+            .select(RComment::id)
+            .all(&tx)
+            .await
+            .unwrap();
+        let derived = RComment::query()
+            .from_query(RComment::query())
+            .join(RComment::post)
+            .order_by(RComment::id.asc())
+            .select(RComment::id)
+            .all(&tx)
+            .await
+            .unwrap();
+        (direct, derived)
+    })
+    .await;
+    let (direct, derived) = ids;
+    let same = direct == derived;
+    check("L228", &if same { derived } else { Vec::new() });
+    check_sql("L228", &sql);
+}
+
+// ---- rows that stay known gaps (GAPS-PP.md, unit R5, D181) -------------------------------------
+
+#[tokio::test]
+async fn relations__test_two_scopes_with_includes_should_not_drop_any_include() {
+    // `car.tires.length` / `car.engines.length` are `assert_no_queries` over loaded data (D178).
+    // The only other record is the preload statements: Rails reads one parent with `car_id = ?`
+    // and `engines` before `tires`; the preload here is `car_id IN (?)` with the later
+    // `.with(..)` first, so its text cannot be compared.
+    if known_gap(OracleDialect::Sqlite, "no-queries-type-guaranteed")
+        || known_gap(OracleDialect::Postgres, "no-queries-type-guaranteed")
+    {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn relations__test_finding_with_subquery_without_select_does_not_change_the_select() {
+    // `Topic.from(relation)` aliases the derived table `subquery`, so the model's own
+    // `"topics".*` cannot be read and the statement is invalid. `from_query` always aliases
+    // the derived table as the model's table: there is no alias argument to get that wrong.
+    if known_gap(OracleDialect::Sqlite, "from-alias")
+        || known_gap(OracleDialect::Postgres, "from-alias")
+    {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn relations__test_group_with_subquery_in_from_does_not_use_original_table_name() {
+    // `Comment.from(relation_with_"COUNT(post_id) AS post_count", "grouped_comments").group("type")
+    // .average("post_count")`: the outer query reads columns (`post_count`) that exist only in
+    // the derived table, aliased under another name. `from_query` keeps the model's columns and
+    // its table alias; a derived table with its own columns is a `#[cte]` model.
+    if known_gap(OracleDialect::Sqlite, "from-derived-columns")
+        || known_gap(OracleDialect::Postgres, "from-derived-columns")
+    {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn relations__test_blank_like_arguments_to_query_methods_dont_raise_errors() {
+    // `Topic.order([])`, `group([])`, `includes([])`, `joins([])` ...: an empty list of terms.
+    // `IntoOrder`, `Unscope`, `Projection` and the relation arguments are implemented for one
+    // term or a tuple of them (loco-orm/src/expr.rs, query.rs), never for an empty list.
+    if known_gap(OracleDialect::Sqlite, "blank-args")
+        || known_gap(OracleDialect::Postgres, "blank-args")
+    {
+        return;
+    }
 }

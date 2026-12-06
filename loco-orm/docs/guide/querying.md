@@ -3482,5 +3482,18 @@ let distinct = Thing::query().distinct().select(Thing::kind).size(db).await?;
 same column does not hide it (`Sub::filter(Sub::nick.eq("alice")).create_or_find_by(Sub::nick.eq("bob"), Sub::new(), db)`
 finds `bob`).
 
-`tests/r5_features.rs` runs this page on SQLite and Postgres (`guide_select_state`,
+Rails' `Comment.from(Comment.all.distinct, Comment.quoted_table_name).joins(:post)` is `from_query`: the rows
+come from another query of the same model as a derived table aliased as the model's table:
+
+```rust,ignore
+let rows = Comment::query()
+    .from_query(Comment::query().distinct())
+    .join(Comment::post)
+    .select(Comment::id)
+    .order_by(Comment::id.asc())
+    .all(db)
+    .await?;
+```
+
+`tests/r5_features.rs` runs this page on SQLite and Postgres (`guide_select_state`, `guide_from_query`,
 `guide_create_or_find_by_scope`).

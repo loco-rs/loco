@@ -43,7 +43,8 @@ pub mod prelude {
     pub use crate::db::Cx;
     pub use crate::grouped;
     pub use crate::oracle::{
-        check, check_err, check_in_delta, check_instants, Instants, check_match, check_relation_sql, check_sql, check_unordered, known_gap, rails_skipped,
+        check, check_err, check_in_delta, check_instants, check_match, check_relation_sql,
+        check_sql, check_unordered, known_gap, rails_skipped, Instants,
     };
     pub use crate::ser::Ser;
     pub use crate::sql::{capture, Sql};

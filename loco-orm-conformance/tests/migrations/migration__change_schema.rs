@@ -596,7 +596,9 @@ async fn migration__change_schema__test_change_column_with_timestamp_type() {
 
 use loco_orm_conformance::ar::assoc::s2::{column_exists, Want};
 
-async fn testings(build: impl Fn(&mut loco_orm::migrate::TableBuilder) + Send + Sync + 'static) -> Mig {
+async fn testings(
+    build: impl Fn(&mut loco_orm::migrate::TableBuilder) + Send + Sync + 'static,
+) -> Mig {
     let mut m = Mig::new().await;
     m.apply(move |s| {
         s.create_table("testings", &build);
@@ -613,8 +615,14 @@ async fn migration__change_schema__test_column_exists() {
         t.string("foo").null();
     })
     .await;
-    check("L418", &column_exists(m.db(), "testings", "foo", &Want::default()).await);
-    check("L419", &column_exists(m.db(), "testings", "bar", &Want::default()).await);
+    check(
+        "L418",
+        &column_exists(m.db(), "testings", "foo", &Want::default()).await,
+    );
+    check(
+        "L419",
+        &column_exists(m.db(), "testings", "bar", &Want::default()).await,
+    );
 }
 
 #[tokio::test]
@@ -625,11 +633,26 @@ async fn migration__change_schema__test_column_exists_with_type() {
         t.decimal("bar", 8, 2).null();
     })
     .await;
-    let ty = |ty| Want { ty: Some(ty), ..Want::default() };
-    check("L428", &column_exists(m.db(), "testings", "foo", &ty("string")).await);
-    check("L429", &column_exists(m.db(), "testings", "foo", &ty("integer")).await);
-    check("L431", &column_exists(m.db(), "testings", "bar", &ty("decimal")).await);
-    check("L432", &column_exists(m.db(), "testings", "bar", &ty("integer")).await);
+    let ty = |ty| Want {
+        ty: Some(ty),
+        ..Want::default()
+    };
+    check(
+        "L428",
+        &column_exists(m.db(), "testings", "foo", &ty("string")).await,
+    );
+    check(
+        "L429",
+        &column_exists(m.db(), "testings", "foo", &ty("integer")).await,
+    );
+    check(
+        "L431",
+        &column_exists(m.db(), "testings", "bar", &ty("decimal")).await,
+    );
+    check(
+        "L432",
+        &column_exists(m.db(), "testings", "bar", &ty("integer")).await,
+    );
 }
 
 #[tokio::test]
@@ -644,18 +667,125 @@ async fn migration__change_schema__test_column_exists_with_definition() {
     .await;
     let db = m.db();
     let w = Want::default;
-    check("L443", &column_exists(db, "testings", "foo", &Want { ty: Some("string"), limit: Some(Some(100)), ..w() }).await);
-    check("L444", &column_exists(db, "testings", "foo", &Want { ty: Some("string"), limit: Some(None), ..w() }).await);
-    check("L445", &column_exists(db, "testings", "bar", &Want { ty: Some("decimal"), precision: Some(Some(8)), scale: Some(Some(2)), ..w() }).await);
-    check("L446", &column_exists(db, "testings", "bar", &Want { ty: Some("decimal"), precision: Some(None), scale: Some(None), ..w() }).await);
-    check("L447", &column_exists(db, "testings", "taggable_id", &Want { ty: Some("integer"), null: Some(false), ..w() }).await);
-    check("L448", &column_exists(db, "testings", "taggable_id", &Want { ty: Some("integer"), null: Some(true), ..w() }).await);
-    check("L449", &column_exists(db, "testings", "taggable_type", &Want { ty: Some("string"), default: Some(Some("Photo")), ..w() }).await);
-    check("L450", &column_exists(db, "testings", "taggable_type", &Want { ty: Some("string"), default: Some(None), ..w() }).await);
+    check(
+        "L443",
+        &column_exists(
+            db,
+            "testings",
+            "foo",
+            &Want {
+                ty: Some("string"),
+                limit: Some(Some(100)),
+                ..w()
+            },
+        )
+        .await,
+    );
+    check(
+        "L444",
+        &column_exists(
+            db,
+            "testings",
+            "foo",
+            &Want {
+                ty: Some("string"),
+                limit: Some(None),
+                ..w()
+            },
+        )
+        .await,
+    );
+    check(
+        "L445",
+        &column_exists(
+            db,
+            "testings",
+            "bar",
+            &Want {
+                ty: Some("decimal"),
+                precision: Some(Some(8)),
+                scale: Some(Some(2)),
+                ..w()
+            },
+        )
+        .await,
+    );
+    check(
+        "L446",
+        &column_exists(
+            db,
+            "testings",
+            "bar",
+            &Want {
+                ty: Some("decimal"),
+                precision: Some(None),
+                scale: Some(None),
+                ..w()
+            },
+        )
+        .await,
+    );
+    check(
+        "L447",
+        &column_exists(
+            db,
+            "testings",
+            "taggable_id",
+            &Want {
+                ty: Some("integer"),
+                null: Some(false),
+                ..w()
+            },
+        )
+        .await,
+    );
+    check(
+        "L448",
+        &column_exists(
+            db,
+            "testings",
+            "taggable_id",
+            &Want {
+                ty: Some("integer"),
+                null: Some(true),
+                ..w()
+            },
+        )
+        .await,
+    );
+    check(
+        "L449",
+        &column_exists(
+            db,
+            "testings",
+            "taggable_type",
+            &Want {
+                ty: Some("string"),
+                default: Some(Some("Photo")),
+                ..w()
+            },
+        )
+        .await,
+    );
+    check(
+        "L450",
+        &column_exists(
+            db,
+            "testings",
+            "taggable_type",
+            &Want {
+                ty: Some("string"),
+                default: Some(None),
+                ..w()
+            },
+        )
+        .await,
+    );
 }
 
 #[tokio::test]
-async fn migration__change_schema__test_column_exists_on_table_with_no_options_parameter_supplied() {
+async fn migration__change_schema__test_column_exists_on_table_with_no_options_parameter_supplied()
+{
     // `change_table { |t| t.column_exists?(:foo) }` is `connection.column_exists?(table, :foo)`;
     // loco-orm's change_table only records operations, so the question goes to `db.schema()`.
     let m = testings(|t| {
@@ -663,8 +793,14 @@ async fn migration__change_schema__test_column_exists_on_table_with_no_options_p
         t.string("foo").null();
     })
     .await;
-    check("L458", &column_exists(m.db(), "testings", "foo", &Want::default()).await);
-    check("L459", &column_exists(m.db(), "testings", "bar", &Want::default()).await);
+    check(
+        "L458",
+        &column_exists(m.db(), "testings", "foo", &Want::default()).await,
+    );
+    check(
+        "L459",
+        &column_exists(m.db(), "testings", "bar", &Want::default()).await,
+    );
 }
 
 #[tokio::test]
@@ -679,7 +815,19 @@ async fn migration__change_schema__test_add_column_with_datetime_in_timestamptz_
     })
     .await;
     use loco_orm::reflect::Reflect;
-    let col = m.db().schema().column("testings", "foo").await.unwrap_or_else(|e| panic!("column: {e}"));
-    check("L312", &col.as_ref().map(|c| loco_orm_conformance::mig::Sym::new(loco_orm_conformance::ar::assoc::s2::rails_type(c.ty))));
+    let col = m
+        .db()
+        .schema()
+        .column("testings", "foo")
+        .await
+        .unwrap_or_else(|e| panic!("column: {e}"));
+    check(
+        "L312",
+        &col.as_ref().map(|c| {
+            loco_orm_conformance::mig::Sym::new(loco_orm_conformance::ar::assoc::s2::rails_type(
+                c.ty,
+            ))
+        }),
+    );
     check("L313", &col.map(|c| c.sql_type));
 }

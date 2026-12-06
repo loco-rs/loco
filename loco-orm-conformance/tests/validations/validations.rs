@@ -70,7 +70,11 @@ async fn validations__test_save_without_validation() {
     check("L128", &WrongReply::new().create(&tx).await.is_ok());
     check(
         "L129",
-        &WrongReply::new().skip_validation().create(&tx).await.is_ok(),
+        &WrongReply::new()
+            .skip_validation()
+            .create(&tx)
+            .await
+            .is_ok(),
     );
 }
 
@@ -101,7 +105,11 @@ async fn validations__test_valid_uses_create_context_when_new() {
 async fn validations__test_valid_uses_update_context_when_persisted() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let saved = ContextReply::new().title("Bad").content("Good").create(&tx).await;
+    let saved = ContextReply::new()
+        .title("Bad")
+        .content("Good")
+        .create(&tx)
+        .await;
     check("L31", &saved.is_ok());
     let r = saved.unwrap();
     let checked = r.change().title("Wrong Update").validate();
@@ -116,7 +124,10 @@ async fn validations__test_valid_using_special_context() {
     let cx = Cx::new(FIXTURES).await;
     let _tx = cx.tx().await;
     let special = ContextReplyContext::SpecialCase;
-    let r = ContextReply::new().title("Valid title").context(special).validate();
+    let r = ContextReply::new()
+        .title("Valid title")
+        .context(special)
+        .validate();
     check("L42", &r.is_ok());
     check("L43", &on(&errors(r), ContextReply::author_name).join(""));
 
@@ -168,7 +179,10 @@ async fn validations__test_validate() {
     // `r.validate` (the create context) leaves `author_name` alone.
     check(
         "L68",
-        &on(&errors(ContextReply::new().validate()), ContextReply::author_name),
+        &on(
+            &errors(ContextReply::new().validate()),
+            ContextReply::author_name,
+        ),
     );
     check(
         "L71",
@@ -180,7 +194,12 @@ async fn validations__test_validate() {
     check(
         "L76",
         &on(
-            &errors(ContextReply::new().author_name("secret").context(special).validate()),
+            &errors(
+                ContextReply::new()
+                    .author_name("secret")
+                    .context(special)
+                    .validate(),
+            ),
             ContextReply::author_name,
         ),
     );

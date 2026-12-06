@@ -802,7 +802,8 @@ async fn migration__foreign_key__test_schema_dumping_with_validate_false() {
     }
     let mut m = setup().await;
     m.apply(|s| {
-        s.add_foreign_key("astronauts", "rocket_id", "rockets", "id").validate(false);
+        s.add_foreign_key("astronauts", "rocket_id", "rockets", "id")
+            .validate(false);
     })
     .await
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
@@ -817,7 +818,8 @@ async fn migration__foreign_key__test_schema_dumping_with_validate_true() {
     }
     let mut m = setup().await;
     m.apply(|s| {
-        s.add_foreign_key("astronauts", "rocket_id", "rockets", "id").validate(true);
+        s.add_foreign_key("astronauts", "rocket_id", "rockets", "id")
+            .validate(true);
     })
     .await
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
@@ -829,7 +831,9 @@ async fn dump_with_fk(
     f: impl Fn(&mut loco_orm::migrate::Schema) + Send + Sync + 'static,
 ) -> (Mig, String) {
     let mut m = setup().await;
-    m.apply(f).await.unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
+    m.apply(f)
+        .await
+        .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
     let out = dump_astronauts(&m).await;
     (m, out)
 }
@@ -837,7 +841,8 @@ async fn dump_with_fk(
 #[tokio::test]
 async fn migration__foreign_key__test_schema_dumping_with_defferable() {
     let (_m, out) = dump_with_fk(|s| {
-        s.add_foreign_key("astronauts", "rocket_id", "rockets", "id").deferrable_immediate();
+        s.add_foreign_key("astronauts", "rocket_id", "rockets", "id")
+            .deferrable_immediate();
     })
     .await;
     check_match("L626", &out, &format!(r"{AFK}\.deferrable_immediate\(\);$"));
@@ -856,7 +861,8 @@ async fn migration__foreign_key__test_schema_dumping_with_disabled_defferable() 
 #[tokio::test]
 async fn migration__foreign_key__test_schema_dumping_with_defferable_initially_deferred() {
     let (_m, out) = dump_with_fk(|s| {
-        s.add_foreign_key("astronauts", "rocket_id", "rockets", "id").deferrable();
+        s.add_foreign_key("astronauts", "rocket_id", "rockets", "id")
+            .deferrable();
     })
     .await;
     check_match("L642", &out, &format!(r"{AFK}\.deferrable\(\);$"));
@@ -865,7 +871,8 @@ async fn migration__foreign_key__test_schema_dumping_with_defferable_initially_d
 #[tokio::test]
 async fn migration__foreign_key__test_schema_dumping_with_defferable_initially_immediate() {
     let (_m, out) = dump_with_fk(|s| {
-        s.add_foreign_key("astronauts", "rocket_id", "rockets", "id").deferrable_immediate();
+        s.add_foreign_key("astronauts", "rocket_id", "rockets", "id")
+            .deferrable_immediate();
     })
     .await;
     check_match("L650", &out, &format!(r"{AFK}\.deferrable_immediate\(\);$"));
@@ -877,7 +884,8 @@ async fn migration__foreign_key__test_schema_dumping_with_special_chars_deferrab
         s.add_column("astronauts", "røcket_id", |c| {
             c.big_integer().null();
         });
-        s.add_foreign_key("astronauts", "røcket_id", "rockets", "id").deferrable();
+        s.add_foreign_key("astronauts", "røcket_id", "rockets", "id")
+            .deferrable();
     })
     .await;
     check_match(
@@ -911,7 +919,11 @@ async fn migration__foreign_key__test_schema_dumping_with_options() {
     if cx.dialect() == Dialect::Sqlite {
         // SQLite reports no constraint names to Rails; loco-orm reads the one the
         // `CREATE TABLE` text gives, so the name is optional here.
-        check_match("L712", &dump, &format!(r#"{plain}(?:\.name\("fk_name"\))?;$"#));
+        check_match(
+            "L712",
+            &dump,
+            &format!(r#"{plain}(?:\.name\("fk_name"\))?;$"#),
+        );
     } else {
         check_match("L714", &dump, &format!(r#"{plain}\.name\("fk_name"\);$"#));
     }
@@ -1015,13 +1027,23 @@ async fn migration__foreign_key__test_foreign_key_exists() {
     })
     .await
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
-    let to = |t| FkWant { to_table: Some(t), ..FkWant::default() };
-    check("L371", &foreign_key_exists(m.db(), "astronauts", &to("rockets")).await);
-    check("L372", &foreign_key_exists(m.db(), "astronauts", &to("stars")).await);
+    let to = |t| FkWant {
+        to_table: Some(t),
+        ..FkWant::default()
+    };
+    check(
+        "L371",
+        &foreign_key_exists(m.db(), "astronauts", &to("rockets")).await,
+    );
+    check(
+        "L372",
+        &foreign_key_exists(m.db(), "astronauts", &to("stars")).await,
+    );
 }
 
 #[tokio::test]
-async fn migration__foreign_key__test_foreign_key_exists_referencing_table_having_keyword_as_name() {
+async fn migration__foreign_key__test_foreign_key_exists_referencing_table_having_keyword_as_name()
+{
     let mut m = setup().await;
     m.apply(|s| {
         s.create_table("user", |t| {
@@ -1034,7 +1056,10 @@ async fn migration__foreign_key__test_foreign_key_exists_referencing_table_havin
     })
     .await
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
-    let want = FkWant { to_table: Some("user"), ..FkWant::default() };
+    let want = FkWant {
+        to_table: Some("user"),
+        ..FkWant::default()
+    };
     check("L379", &foreign_key_exists(m.db(), "rockets", &want).await);
 }
 
@@ -1046,9 +1071,18 @@ async fn migration__foreign_key__test_foreign_key_exists_by_column() {
     })
     .await
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
-    let col = |c: &'static [&'static str]| FkWant { column: Some(c), ..FkWant::default() };
-    check("L388", &foreign_key_exists(m.db(), "astronauts", &col(&["rocket_id"])).await);
-    check("L389", &foreign_key_exists(m.db(), "astronauts", &col(&["star_id"])).await);
+    let col = |c: &'static [&'static str]| FkWant {
+        column: Some(c),
+        ..FkWant::default()
+    };
+    check(
+        "L388",
+        &foreign_key_exists(m.db(), "astronauts", &col(&["rocket_id"])).await,
+    );
+    check(
+        "L389",
+        &foreign_key_exists(m.db(), "astronauts", &col(&["star_id"])).await,
+    );
 }
 
 #[tokio::test]
@@ -1063,9 +1097,18 @@ async fn migration__foreign_key__test_foreign_key_exists_by_name() {
     })
     .await
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
-    let name = |n| FkWant { name: Some(n), ..FkWant::default() };
-    check("L397", &foreign_key_exists(m.db(), "astronauts", &name("fancy_named_fk")).await);
-    check("L398", &foreign_key_exists(m.db(), "astronauts", &name("other_fancy_named_fk")).await);
+    let name = |n| FkWant {
+        name: Some(n),
+        ..FkWant::default()
+    };
+    check(
+        "L397",
+        &foreign_key_exists(m.db(), "astronauts", &name("fancy_named_fk")).await,
+    );
+    check(
+        "L398",
+        &foreign_key_exists(m.db(), "astronauts", &name("other_fancy_named_fk")).await,
+    );
 }
 
 #[tokio::test]
@@ -1073,19 +1116,38 @@ async fn migration__foreign_key__test_foreign_key_exists_in_change_table() {
     let mut m = setup().await;
     m.apply(|s| {
         s.change_table("astronauts", |t| {
-            t.foreign_key("rocket_id", "rockets", "id").name("fancy_named_fk");
+            t.foreign_key("rocket_id", "rockets", "id")
+                .name("fancy_named_fk");
         });
     })
     .await
     .unwrap_or_else(|e| panic!("change_table: {e}"));
     // `t.foreign_key_exists?(..)` inside the block is `connection.foreign_key_exists?`.
-    let col = |c: &'static [&'static str]| FkWant { column: Some(c), ..FkWant::default() };
-    check("L405", &foreign_key_exists(m.db(), "astronauts", &col(&["rocket_id"])).await);
-    check("L406", &foreign_key_exists(m.db(), "astronauts", &col(&["star_id"])).await);
+    let col = |c: &'static [&'static str]| FkWant {
+        column: Some(c),
+        ..FkWant::default()
+    };
+    check(
+        "L405",
+        &foreign_key_exists(m.db(), "astronauts", &col(&["rocket_id"])).await,
+    );
+    check(
+        "L406",
+        &foreign_key_exists(m.db(), "astronauts", &col(&["star_id"])).await,
+    );
     if m.dialect() == Dialect::Postgres {
-        let name = |n| FkWant { name: Some(n), ..FkWant::default() };
-        check("L409", &foreign_key_exists(m.db(), "astronauts", &name("fancy_named_fk")).await);
-        check("L410", &foreign_key_exists(m.db(), "astronauts", &name("other_fancy_named_fk")).await);
+        let name = |n| FkWant {
+            name: Some(n),
+            ..FkWant::default()
+        };
+        check(
+            "L409",
+            &foreign_key_exists(m.db(), "astronauts", &name("fancy_named_fk")).await,
+        );
+        check(
+            "L410",
+            &foreign_key_exists(m.db(), "astronauts", &name("other_fancy_named_fk")).await,
+        );
     }
 }
 
@@ -1098,9 +1160,18 @@ async fn migration__foreign_key__test_foreign_key_exists_2() {
     })
     .await
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
-    let to = |t| FkWant { to_table: Some(t), ..FkWant::default() };
-    check("L974", &foreign_key_exists(m.db(), "astronauts", &to("rockets")).await);
-    check("L975", &foreign_key_exists(m.db(), "astronauts", &to("stars")).await);
+    let to = |t| FkWant {
+        to_table: Some(t),
+        ..FkWant::default()
+    };
+    check(
+        "L974",
+        &foreign_key_exists(m.db(), "astronauts", &to("rockets")).await,
+    );
+    check(
+        "L975",
+        &foreign_key_exists(m.db(), "astronauts", &to("stars")).await,
+    );
 }
 
 #[tokio::test]
@@ -1119,12 +1190,32 @@ async fn migration__foreign_key__test_foreign_key_exists_by_options() {
         primary_key,
         name: None,
     };
-    check("L981", &foreign_key_exists(db, "astronauts", &q(None, Some(&["tenant_id", "id"]))).await);
+    check(
+        "L981",
+        &foreign_key_exists(db, "astronauts", &q(None, Some(&["tenant_id", "id"]))).await,
+    );
     check(
         "L982",
-        &foreign_key_exists(db, "astronauts", &q(Some(&["rocket_tenant_id", "rocket_id"]), Some(&["tenant_id", "id"]))).await,
+        &foreign_key_exists(
+            db,
+            "astronauts",
+            &q(
+                Some(&["rocket_tenant_id", "rocket_id"]),
+                Some(&["tenant_id", "id"]),
+            ),
+        )
+        .await,
     );
-    check("L984", &foreign_key_exists(db, "astronauts", &q(None, Some(&["id", "tenant_id"]))).await);
-    check("L985", &foreign_key_exists(db, "astronauts", &q(None, Some(&["id"]))).await);
-    check("L986", &foreign_key_exists(db, "astronauts", &q(Some(&["rocket_id"]), None)).await);
+    check(
+        "L984",
+        &foreign_key_exists(db, "astronauts", &q(None, Some(&["id", "tenant_id"]))).await,
+    );
+    check(
+        "L985",
+        &foreign_key_exists(db, "astronauts", &q(None, Some(&["id"]))).await,
+    );
+    check(
+        "L986",
+        &foreign_key_exists(db, "astronauts", &q(Some(&["rocket_id"]), None)).await,
+    );
 }

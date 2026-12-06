@@ -8,17 +8,33 @@
 //! existence check is always its own statement (R01, GAPS-PP `collection-proxy`). Association
 //! scopes with a `where("...")` string are typed `.filter(..)` / `.order_by(..)` (D66).
 use crate::common::{gap, relation};
-use loco_orm_conformance::ar::assoc::{AsRails, Author, Client, Comment, Company, Post};
 use loco_orm_conformance::ar::assoc::f2::{Car, FunkyBulb, Ship, Topic, Treasure};
 use loco_orm_conformance::ar::assoc::w1::*;
+use loco_orm_conformance::ar::assoc::{AsRails, Author, Client, Comment, Company, Post};
 use loco_orm_conformance::prelude::*;
 
 /// The fixtures of `HasManyAssociationsTest` (`has_many_associations_test.rb:121`) that have a
 /// fixture file here.
 const FIXTURES_F2: &[&str] = &[
-    "accounts", "categories", "companies", "developers", "projects", "developers_projects",
-    "topics", "authors", "author_addresses", "comments", "posts", "readers", "taggings", "cars",
-    "tags", "categorizations", "zines", "interests", "humans",
+    "accounts",
+    "categories",
+    "companies",
+    "developers",
+    "projects",
+    "developers_projects",
+    "topics",
+    "authors",
+    "author_addresses",
+    "comments",
+    "posts",
+    "readers",
+    "taggings",
+    "cars",
+    "tags",
+    "categorizations",
+    "zines",
+    "interests",
+    "humans",
 ];
 
 /// `fixtures :accounts, :companies, :categories, :posts, :categorizations, :comments, :tags,
@@ -48,12 +64,18 @@ const FIXTURES: &[&str] = &[
 
 /// `Firm.first` (`companies(:first_firm)`): the `Firm`-typed row with the lowest key.
 async fn first_firm(db: &impl Executor) -> Company {
-    Company::query().filter(Company::type_.eq("Firm")).first(db).await.unwrap().unwrap()
+    Company::query()
+        .filter(Company::type_.eq("Firm"))
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap()
 }
 
 /// `Firm#clients`: `Client` rows (`type = 'Client'`, STI is not provided) on `firm_id`.
 fn clients(firm: &Company) -> Query<Client> {
-    firm.related(Company::clients).filter(Client::type_.eq("Client"))
+    firm.related(Company::clients)
+        .filter(Client::type_.eq("Client"))
 }
 
 #[tokio::test]
@@ -77,7 +99,10 @@ async fn associations__has_many_associations__test_counting_with_single_hash() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = first_firm(&tx).await;
-    let n = clients(&firm).filter(Client::name.eq("Microsoft")).count(&tx).await;
+    let n = clients(&firm)
+        .filter(Client::name.eq("Microsoft"))
+        .count(&tx)
+        .await;
     check("L646", &n.unwrap());
 }
 
@@ -87,7 +112,10 @@ async fn associations__has_many_associations__test_counting_with_column_name_and
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = first_firm(&tx).await;
-    let n = clients(&firm).filter(Client::name.is_not_null()).count(&tx).await;
+    let n = clients(&firm)
+        .filter(Client::name.is_not_null())
+        .count(&tx)
+        .await;
     check("L650", &n.unwrap());
 }
 
@@ -126,7 +154,11 @@ async fn associations__has_many_associations__test_find_many_with_merged_options
 async fn associations__has_many_associations__test_taking_not_found() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let bob = Author::query().filter(Author::name.eq("Bob")).one(&tx).await.unwrap();
+    let bob = Author::query()
+        .filter(Author::name.eq("Bob"))
+        .one(&tx)
+        .await
+        .unwrap();
     bob.related(Author::posts).delete_all(&tx).await.unwrap();
     check_err("L694", &bob.related(Author::posts).limit(1).one(&tx).await);
     // loaded or not, the finder is the same statement here (R01)
@@ -138,7 +170,12 @@ async fn associations__has_many_associations__test_finding_default_orders() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = first_firm(&tx).await;
-    let c = clients(&firm).order_by(Client::id).first(&tx).await.unwrap().unwrap();
+    let c = clients(&firm)
+        .order_by(Client::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     check("L740", &c.name);
 }
 
@@ -147,7 +184,12 @@ async fn associations__has_many_associations__test_finding_with_different_class_
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = first_firm(&tx).await;
-    let c = clients(&firm).order_by(Client::id.desc()).first(&tx).await.unwrap().unwrap();
+    let c = clients(&firm)
+        .order_by(Client::id.desc())
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     check("L744", &c.name);
 }
 
@@ -156,7 +198,13 @@ async fn associations__has_many_associations__test_finding_with_foreign_key() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = first_firm(&tx).await;
-    let c = firm.related(Company::clients_of_firm).order_by(Client::id).first(&tx).await.unwrap().unwrap();
+    let c = firm
+        .related(Company::clients_of_firm)
+        .order_by(Client::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     check("L748", &c.name);
 }
 
@@ -166,7 +214,9 @@ async fn associations__has_many_associations__test_finding_with_condition() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = first_firm(&tx).await;
-    let q = clients(&firm).filter(Client::name.eq("Microsoft")).order_by(Client::id);
+    let q = clients(&firm)
+        .filter(Client::name.eq("Microsoft"))
+        .order_by(Client::id);
     check("L752", &q.first(&tx).await.unwrap().unwrap().name);
 }
 
@@ -175,7 +225,9 @@ async fn associations__has_many_associations__test_finding_with_condition_hash()
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = first_firm(&tx).await;
-    let q = clients(&firm).filter(Client::name.eq("Microsoft")).order_by(Client::id);
+    let q = clients(&firm)
+        .filter(Client::name.eq("Microsoft"))
+        .order_by(Client::id);
     check("L756", &q.first(&tx).await.unwrap().unwrap().name);
 }
 
@@ -193,7 +245,11 @@ async fn associations__has_many_associations__test_find_first() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = first_firm(&tx).await;
-    let by_assoc = clients(&firm).order_by(Client::id).first(&tx).await.unwrap();
+    let by_assoc = clients(&firm)
+        .order_by(Client::id)
+        .first(&tx)
+        .await
+        .unwrap();
     check("L883", &by_assoc.as_ref().map(AsRails));
     let by_type = firm
         .related(Company::clients)
@@ -221,7 +277,13 @@ async fn associations__has_many_associations__test_adding_using_create() {
     let tx = cx.tx().await;
     let firm = Company::find(1, &tx).await.unwrap();
     check("L1037", &clients(&firm).count(&tx).await.unwrap());
-    Client::new().firm_id(firm.id).type_("Client").name("Natural Company").create(&tx).await.unwrap();
+    Client::new()
+        .firm_id(firm.id)
+        .type_("Client")
+        .name("Natural Company")
+        .create(&tx)
+        .await
+        .unwrap();
     check("L1039", &clients(&firm).all(&tx).await.unwrap().len());
     check("L1040", &clients(&firm).count(&tx).await.unwrap());
 }
@@ -232,9 +294,22 @@ async fn associations__has_many_associations__test_create_many() {
     let tx = cx.tx().await;
     let firm = Company::find(1, &tx).await.unwrap();
     for name in ["Another Client", "Another Client II"] {
-        Client::new().client_of(firm.id).type_("Client").name(name).create(&tx).await.unwrap();
+        Client::new()
+            .client_of(firm.id)
+            .type_("Client")
+            .name(name)
+            .create(&tx)
+            .await
+            .unwrap();
     }
-    check("L1269", &firm.related(Company::clients_of_firm).count(&tx).await.unwrap());
+    check(
+        "L1269",
+        &firm
+            .related(Company::clients_of_firm)
+            .count(&tx)
+            .await
+            .unwrap(),
+    );
 }
 
 #[tokio::test]
@@ -242,12 +317,25 @@ async fn associations__has_many_associations__test_delete_all() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = Company::find(1, &tx).await.unwrap();
-    Client::new().client_of(firm.id).type_("Client").name("Another Client").create(&tx).await.unwrap();
-    let clients = firm.related(Company::clients_of_firm).all(&tx).await.unwrap();
+    Client::new()
+        .client_of(firm.id)
+        .type_("Client")
+        .name("Another Client")
+        .create(&tx)
+        .await
+        .unwrap();
+    let clients = firm
+        .related(Company::clients_of_firm)
+        .all(&tx)
+        .await
+        .unwrap();
     check("L1558", &clients.len());
     let clients_of_type = || Company::query().filter(Company::type_.eq("Client"));
     let before = clients_of_type().count(&tx).await.unwrap();
-    firm.related(Company::clients_of_firm).delete_all(&tx).await.unwrap();
+    firm.related(Company::clients_of_firm)
+        .delete_all(&tx)
+        .await
+        .unwrap();
     let after = clients_of_type().count(&tx).await.unwrap();
     check("L1560", &(after - before));
 }
@@ -275,33 +363,53 @@ async fn associations__has_many_associations__test_get_ids_for_ordered_associati
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = Company::find(1, &tx).await.unwrap();
-    let ids = clients(&firm).order_by(Client::id.desc()).ids(&tx).await.unwrap();
+    let ids = clients(&firm)
+        .order_by(Client::id.desc())
+        .ids(&tx)
+        .await
+        .unwrap();
     check("L2188", &ids.iter().map(|i| *i.get()).collect::<Vec<_>>());
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_include_checks_if_record_exists_if_target_not_loaded() {
+async fn associations__has_many_associations__test_include_checks_if_record_exists_if_target_not_loaded(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = Company::find(1, &tx).await.unwrap();
-    let client = clients(&firm).order_by(Client::id).first(&tx).await.unwrap().unwrap();
+    let client = clients(&firm)
+        .order_by(Client::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     let (found, sql) = capture(clients(&firm).filter(Client::id.eq(client.id)).exists(&tx)).await;
     check("L2274", &sql.statements.len());
-    found.unwrap().then_some(()).expect("the client is in firm.clients");
+    found
+        .unwrap()
+        .then_some(())
+        .expect("the client is in firm.clients");
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_include_returns_false_for_non_matching_record_to_verify_scoping() {
+async fn associations__has_many_associations__test_include_returns_false_for_non_matching_record_to_verify_scoping(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = Company::find(1, &tx).await.unwrap();
-    let other = Client::new().type_("Client").name("Not Associated").create(&tx).await.unwrap();
+    let other = Client::new()
+        .type_("Client")
+        .name("Not Associated")
+        .create(&tx)
+        .await
+        .unwrap();
     let q = clients(&firm).filter(Client::id.eq(other.id));
     check("L2285", &q.exists(&tx).await.unwrap());
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_calling_many_should_count_instead_of_loading_association() {
+async fn associations__has_many_associations__test_calling_many_should_count_instead_of_loading_association(
+) {
     // `many?` on an unloaded association is one `count`-style statement (the loaded state
     // asserted on L2383 is a typed fact: nothing is loaded behind the query).
     let cx = Cx::new(FIXTURES).await;
@@ -325,7 +433,8 @@ async fn associations__has_many_associations__test_subsequent_calls_to_many_shou
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_calling_many_should_return_false_if_none_or_one() {
+async fn associations__has_many_associations__test_calling_many_should_return_false_if_none_or_one()
+{
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let another = Company::find(15, &tx).await.unwrap();
@@ -339,7 +448,8 @@ async fn associations__has_many_associations__test_calling_many_should_return_fa
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_calling_many_should_return_true_if_more_than_one() {
+async fn associations__has_many_associations__test_calling_many_should_return_true_if_more_than_one(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = Company::find(1, &tx).await.unwrap();
@@ -349,7 +459,8 @@ async fn associations__has_many_associations__test_calling_many_should_return_tr
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_calling_none_should_count_instead_of_loading_association() {
+async fn associations__has_many_associations__test_calling_none_should_count_instead_of_loading_association(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = Company::find(1, &tx).await.unwrap();
@@ -378,7 +489,8 @@ async fn associations__has_many_associations__test_calling_none_should_return_fa
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_calling_one_should_count_instead_of_loading_association() {
+async fn associations__has_many_associations__test_calling_one_should_count_instead_of_loading_association(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = Company::find(1, &tx).await.unwrap();
@@ -420,7 +532,8 @@ async fn associations__has_many_associations__test_calling_one_should_return_tru
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_calling_one_should_return_false_if_more_than_one() {
+async fn associations__has_many_associations__test_calling_one_should_return_false_if_more_than_one(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = Company::find(1, &tx).await.unwrap();
@@ -463,7 +576,8 @@ async fn associations__has_many_associations__test_has_many_custom_primary_key()
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_ids_on_unloaded_association_with_custom_primary_key() {
+async fn associations__has_many_associations__test_ids_on_unloaded_association_with_custom_primary_key(
+) {
     // Rails L91: relation-primary-key
     if gap("relation-primary-key") {
         return;
@@ -471,7 +585,8 @@ async fn associations__has_many_associations__test_ids_on_unloaded_association_w
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_ids_on_loaded_association_with_custom_primary_key() {
+async fn associations__has_many_associations__test_ids_on_loaded_association_with_custom_primary_key(
+) {
     // Rails L96: relation-primary-key
     if gap("relation-primary-key") {
         return;
@@ -484,7 +599,12 @@ async fn associations__has_many_associations__test_do_not_call_callbacks_for_del
     let cx = Cx::new(FIXTURES_F2).await;
     let tx = cx.tx().await;
     let car = Car::new().name("honda").create(&tx).await.unwrap();
-    FunkyBulb::new().car_id(car.id).name("defaulty").create(&tx).await.unwrap();
+    FunkyBulb::new()
+        .car_id(car.id)
+        .name("defaulty")
+        .create(&tx)
+        .await
+        .unwrap();
     let bulbs = || car.related(Car::funky_bulbs);
     check("L317", &bulbs().count(&tx).await.unwrap());
     check("L318", &(bulbs().delete_all(&tx).await.unwrap() as i64));
@@ -492,7 +612,8 @@ async fn associations__has_many_associations__test_do_not_call_callbacks_for_del
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_delete_all_on_association_is_the_same_as_not_loaded() {
+async fn associations__has_many_associations__test_delete_all_on_association_is_the_same_as_not_loaded(
+) {
     // Rails L322: collection-proxy
     if gap("collection-proxy") {
         return;
@@ -500,7 +621,8 @@ async fn associations__has_many_associations__test_delete_all_on_association_is_
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_delete_all_on_association_with_nil_dependency_is_the_same_as_not_loaded() {
+async fn associations__has_many_associations__test_delete_all_on_association_with_nil_dependency_is_the_same_as_not_loaded(
+) {
     // Rails L335: collection-proxy
     if gap("collection-proxy") {
         return;
@@ -513,8 +635,20 @@ async fn associations__has_many_associations__test_delete_all_on_association_cle
     let cx = Cx::new(FIXTURES_F2).await;
     let tx = cx.tx().await;
     let author = Author::new().name("Gannon").create(&tx).await.unwrap();
-    Post::new().author_id(author.id).title("test").body("body").create(&tx).await.unwrap();
-    author.related(Author::posts).change().author_id(None).update_all(&tx).await.unwrap();
+    Post::new()
+        .author_id(author.id)
+        .title("test")
+        .body("body")
+        .create(&tx)
+        .await
+        .unwrap();
+    author
+        .related(Author::posts)
+        .change()
+        .author_id(None)
+        .update_all(&tx)
+        .await
+        .unwrap();
     let first = author.related(Author::posts).first(&tx).await.unwrap();
     check("L353", &first.map(|p| p.id));
 }
@@ -640,7 +774,8 @@ async fn associations__has_many_associations__test_select_without_foreign_key() 
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_create_with_bang_on_has_many_raises_when_record_not_saved() {
+async fn associations__has_many_associations__test_create_with_bang_on_has_many_raises_when_record_not_saved(
+) {
     // Rails L1063: association-state
     if gap("association-state") {
         return;
@@ -653,17 +788,39 @@ async fn associations__has_many_associations__test_has_many_without_counter_cach
     // reflection check (L1338) has no counterpart.
     let cx = Cx::new(FIXTURES_F2).await;
     let tx = cx.tx().await;
-    let ship = Ship::new().name("Countless").treasures_count(10).create(&tx).await.unwrap();
+    let ship = Ship::new()
+        .name("Countless")
+        .treasures_count(10)
+        .create(&tx)
+        .await
+        .unwrap();
     let treasures = || ship.related(Ship::treasures);
     check("L1341", &treasures().count(&tx).await.unwrap());
-    let before = Ship::find(ship.id, &tx).await.unwrap().treasures_count.unwrap();
-    Treasure::new().ship_id(ship.id).name("Gold").create(&tx).await.unwrap();
-    let after = Ship::find(ship.id, &tx).await.unwrap().treasures_count.unwrap();
+    let before = Ship::find(ship.id, &tx)
+        .await
+        .unwrap()
+        .treasures_count
+        .unwrap();
+    Treasure::new()
+        .ship_id(ship.id)
+        .name("Gold")
+        .create(&tx)
+        .await
+        .unwrap();
+    let after = Ship::find(ship.id, &tx)
+        .await
+        .unwrap()
+        .treasures_count
+        .unwrap();
     check("L1343", &(after - before));
     for t in treasures().all(&tx).await.unwrap() {
         t.delete(&tx).await.unwrap();
     }
-    let last = Ship::find(ship.id, &tx).await.unwrap().treasures_count.unwrap();
+    let last = Ship::find(ship.id, &tx)
+        .await
+        .unwrap()
+        .treasures_count
+        .unwrap();
     check("L1347", &(last - after));
 }
 
@@ -676,38 +833,118 @@ async fn associations__has_many_associations__test_calling_empty_with_counter_ca
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_calling_update_on_id_changes_the_counter_cache() {
+async fn associations__has_many_associations__test_calling_update_on_id_changes_the_counter_cache()
+{
     // Rails L1490: moving a reply to another parent moves the counter cache.
     let cx = Cx::new(FIXTURES_F2).await;
     let tx = cx.tx().await;
-    let topic = Topic::query().order_by(Topic::id).first(&tx).await.unwrap().unwrap();
+    let topic = Topic::query()
+        .order_by(Topic::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     check("L1493", &topic.replies_count.unwrap());
-    let first = topic.related(Topic::replies).first(&tx).await.unwrap().unwrap();
+    let first = topic
+        .related(Topic::replies)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     let first = first.change().parent_id(None).update(&tx).await.unwrap();
-    check("L1497", &Topic::find(topic.id, &tx).await.unwrap().replies_count.unwrap());
-    first.change().parent_id(topic.id).update(&tx).await.unwrap();
-    check("L1500", &Topic::find(topic.id, &tx).await.unwrap().replies_count.unwrap());
+    check(
+        "L1497",
+        &Topic::find(topic.id, &tx)
+            .await
+            .unwrap()
+            .replies_count
+            .unwrap(),
+    );
+    first
+        .change()
+        .parent_id(topic.id)
+        .update(&tx)
+        .await
+        .unwrap();
+    check(
+        "L1500",
+        &Topic::find(topic.id, &tx)
+            .await
+            .unwrap()
+            .replies_count
+            .unwrap(),
+    );
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_calling_update_changing_ids_changes_the_counter_cache() {
+async fn associations__has_many_associations__test_calling_update_changing_ids_changes_the_counter_cache(
+) {
     // Rails L1503: topics 1 and 3, each with replies, trade one reply each.
     let cx = Cx::new(FIXTURES_F2).await;
     let tx = cx.tx().await;
     let topic1 = Topic::find(1, &tx).await.unwrap();
     let topic2 = Topic::find(3, &tx).await.unwrap();
-    let reply1 = topic1.related(Topic::replies).first(&tx).await.unwrap().unwrap();
-    let reply2 = topic2.related(Topic::replies).first(&tx).await.unwrap().unwrap();
-    reply1.change().parent_id(topic2.id).update(&tx).await.unwrap();
-    check("L1513", &Topic::find(topic1.id, &tx).await.unwrap().replies_count.unwrap());
-    check("L1514", &Topic::find(topic2.id, &tx).await.unwrap().replies_count.unwrap());
-    reply2.change().parent_id(topic1.id).update(&tx).await.unwrap();
-    check("L1517", &Topic::find(topic1.id, &tx).await.unwrap().replies_count.unwrap());
-    check("L1518", &Topic::find(topic2.id, &tx).await.unwrap().replies_count.unwrap());
+    let reply1 = topic1
+        .related(Topic::replies)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let reply2 = topic2
+        .related(Topic::replies)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    reply1
+        .change()
+        .parent_id(topic2.id)
+        .update(&tx)
+        .await
+        .unwrap();
+    check(
+        "L1513",
+        &Topic::find(topic1.id, &tx)
+            .await
+            .unwrap()
+            .replies_count
+            .unwrap(),
+    );
+    check(
+        "L1514",
+        &Topic::find(topic2.id, &tx)
+            .await
+            .unwrap()
+            .replies_count
+            .unwrap(),
+    );
+    reply2
+        .change()
+        .parent_id(topic1.id)
+        .update(&tx)
+        .await
+        .unwrap();
+    check(
+        "L1517",
+        &Topic::find(topic1.id, &tx)
+            .await
+            .unwrap()
+            .replies_count
+            .unwrap(),
+    );
+    check(
+        "L1518",
+        &Topic::find(topic2.id, &tx)
+            .await
+            .unwrap()
+            .replies_count
+            .unwrap(),
+    );
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_calling_update_changing_ids_of_inversed_association_changes_the_counter_cache() {
+async fn associations__has_many_associations__test_calling_update_changing_ids_of_inversed_association_changes_the_counter_cache(
+) {
     // Rails L1521: assoc-fixture-models
     if gap("assoc-fixture-models") {
         return;
@@ -723,7 +960,8 @@ async fn associations__has_many_associations__test_transaction_when_deleting_per
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_delete_all_association_with_primary_key_deletes_correct_records() {
+async fn associations__has_many_associations__test_delete_all_association_with_primary_key_deletes_correct_records(
+) {
     // Rails L1732: relation-primary-key
     if gap("relation-primary-key") {
         return;
@@ -771,7 +1009,8 @@ async fn associations__has_many_associations__test_destroy_all_on_association_cl
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_destroy_all_on_desynced_counter_cache_association() {
+async fn associations__has_many_associations__test_destroy_all_on_desynced_counter_cache_association(
+) {
     // Rails L1881: assoc-fixture-models
     if gap("assoc-fixture-models") {
         return;
@@ -795,7 +1034,8 @@ async fn associations__has_many_associations__test_dependence() {
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_dependence_for_associations_with_hash_condition() {
+async fn associations__has_many_associations__test_dependence_for_associations_with_hash_condition()
+{
     // `has_many :thinking_posts, -> { where(title: "So I was thinking") }, dependent: :delete_all`:
     // destroying the author deletes only the rows the scope reaches.
     let cx = Cx::new(FIXTURES).await;
@@ -816,7 +1056,8 @@ async fn associations__has_many_associations__test_three_levels_of_dependence() 
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_dependence_with_transaction_support_on_failure() {
+async fn associations__has_many_associations__test_dependence_with_transaction_support_on_failure()
+{
     // Rails L1937: singleton-method
     if gap("singleton-method") {
         return;
@@ -877,7 +1118,10 @@ async fn associations__has_many_associations__test_counter_cache_on_unloaded_ass
     let cx = Cx::new(FIXTURES_F2).await;
     let tx = cx.tx().await;
     let car = Car::new().name("My AppliCar").create(&tx).await.unwrap();
-    check("L2165", &car.related(Car::engines).count(&tx).await.unwrap());
+    check(
+        "L2165",
+        &car.related(Car::engines).count(&tx).await.unwrap(),
+    );
 }
 
 #[tokio::test]
@@ -897,15 +1141,33 @@ async fn associations__has_many_associations__test_get_ids_for_through() {
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_associations_order_should_be_priority_over_throughs_order() {
+async fn associations__has_many_associations__test_associations_order_should_be_priority_over_throughs_order(
+) {
     // `comments_desc`: `-> { order("comments.id DESC") }` through `posts_sorted_by_id`.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let david = k::Author::find(1, &tx).await.unwrap();
     let ids = |rows: Vec<k::Comment>| rows.into_iter().map(|c| *c.id.get()).collect::<Vec<_>>();
-    check("L2240", &ids(david.related(k::Author::comments_desc).all(&tx).await.unwrap()));
-    let first = david.related(k::Author::posts_sorted_by_id).first(&tx).await.unwrap().unwrap();
-    let comments = first.related(k::Post::comments).order_by(k::Comment::id).all(&tx).await.unwrap();
+    check(
+        "L2240",
+        &ids(david
+            .related(k::Author::comments_desc)
+            .all(&tx)
+            .await
+            .unwrap()),
+    );
+    let first = david
+        .related(k::Author::posts_sorted_by_id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let comments = first
+        .related(k::Post::comments)
+        .order_by(k::Comment::id)
+        .all(&tx)
+        .await
+        .unwrap();
     check("L2243", &ids(comments));
 }
 
@@ -916,19 +1178,27 @@ async fn associations__has_many_associations__test_has_many_through_respects_has
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let david = k::Author::find(1, &tx).await.unwrap();
-    let mut a = david.related(k::Author::hello_posts).all(&tx).await.unwrap();
+    let mut a = david
+        .related(k::Author::hello_posts)
+        .all(&tx)
+        .await
+        .unwrap();
     a.sort_by_key(|p| p.id);
-    let mut b = david.related(k::Author::hello_posts_with_hash_conditions).all(&tx).await.unwrap();
+    let mut b = david
+        .related(k::Author::hello_posts_with_hash_conditions)
+        .all(&tx)
+        .await
+        .unwrap();
     b.sort_by_key(|p| p.id);
     check("L2252", &a);
     let _ = b;
     // L2253 compares whole `VerySpecialComment` rows (STI `type`, an integer enum `label`):
     // GAPS-PP `sti`, `integer-enum`; only the post half is checked.
-
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_calling_many_on_loaded_association_should_not_use_query() {
+async fn associations__has_many_associations__test_calling_many_on_loaded_association_should_not_use_query(
+) {
     // Rails L2386: collection-proxy
     if gap("collection-proxy") {
         return;
@@ -936,7 +1206,8 @@ async fn associations__has_many_associations__test_calling_many_on_loaded_associ
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_calling_none_on_loaded_association_should_not_use_query() {
+async fn associations__has_many_associations__test_calling_none_on_loaded_association_should_not_use_query(
+) {
     // Rails L2434: collection-proxy
     if gap("collection-proxy") {
         return;
@@ -944,7 +1215,8 @@ async fn associations__has_many_associations__test_calling_none_on_loaded_associ
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_calling_one_on_loaded_association_should_not_use_query() {
+async fn associations__has_many_associations__test_calling_one_on_loaded_association_should_not_use_query(
+) {
     // Rails L2470: collection-proxy
     if gap("collection-proxy") {
         return;
@@ -960,7 +1232,8 @@ async fn associations__has_many_associations__test_creating_using_primary_key() 
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_with_polymorphic_has_many_with_custom_columns_name() {
+async fn associations__has_many_associations__test_with_polymorphic_has_many_with_custom_columns_name(
+) {
     // Rails L2636: morph-custom-columns
     if gap("morph-custom-columns") {
         return;
@@ -968,7 +1241,8 @@ async fn associations__has_many_associations__test_with_polymorphic_has_many_wit
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_joining_through_a_polymorphic_association_with_a_where_clause() {
+async fn associations__has_many_associations__test_joining_through_a_polymorphic_association_with_a_where_clause(
+) {
     // Rails L2646: relation-primary-key
     if gap("relation-primary-key") {
         return;
@@ -984,7 +1258,8 @@ async fn associations__has_many_associations__test_dont_call_save_callbacks_twic
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_first_or_create_adds_the_record_to_the_association() {
+async fn associations__has_many_associations__test_first_or_create_adds_the_record_to_the_association(
+) {
     // Rails L2750: collection-proxy
     if gap("collection-proxy") {
         return;
@@ -992,7 +1267,8 @@ async fn associations__has_many_associations__test_first_or_create_adds_the_reco
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_first_or_create_adds_the_record_to_the_association_2() {
+async fn associations__has_many_associations__test_first_or_create_adds_the_record_to_the_association_2(
+) {
     // Rails L2761: collection-proxy
     if gap("collection-proxy") {
         return;
@@ -1000,7 +1276,8 @@ async fn associations__has_many_associations__test_first_or_create_adds_the_reco
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_does_not_duplicate_associations_when_used_with_natural_primary_keys() {
+async fn associations__has_many_associations__test_does_not_duplicate_associations_when_used_with_natural_primary_keys(
+) {
     // Rails L2837: assoc-fixture-models
     if gap("assoc-fixture-models") {
         return;
@@ -1015,20 +1292,39 @@ async fn associations__has_many_associations__test_association_with_instance_dep
     let tx = cx.tx().await;
     let bob = k::Author::find(3, &tx).await.unwrap();
     for title in ["signed post by bob", "anonymous post"] {
-        k::Post::new().title(title).body("stuff").author_id(bob.id).create(&tx).await.unwrap();
+        k::Post::new()
+            .title(title)
+            .body("stuff")
+            .author_id(bob.id)
+            .create(&tx)
+            .await
+            .unwrap();
     }
-    let mut titles: Vec<String> =
-        bob.related(k::Author::posts_with_signature).all(&tx).await.unwrap().into_iter().map(|p| p.title).collect();
+    let mut titles: Vec<String> = bob
+        .related(k::Author::posts_with_signature)
+        .all(&tx)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|p| p.title)
+        .collect();
     titles.sort();
     check("L2926", &titles);
     let david = k::Author::find(1, &tx).await.unwrap();
-    let titles: Vec<String> =
-        david.related(k::Author::posts_with_signature).all(&tx).await.unwrap().into_iter().map(|p| p.title).collect();
+    let titles: Vec<String> = david
+        .related(k::Author::posts_with_signature)
+        .all(&tx)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|p| p.title)
+        .collect();
     check("L2929", &titles);
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_calling_size_on_an_association_that_has_not_been_loaded_performs_a_query() {
+async fn associations__has_many_associations__test_calling_size_on_an_association_that_has_not_been_loaded_performs_a_query(
+) {
     // Rails L3059: collection-proxy
     if gap("collection-proxy") {
         return;
@@ -1036,7 +1332,8 @@ async fn associations__has_many_associations__test_calling_size_on_an_associatio
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_calling_empty_on_an_association_that_has_not_been_loaded_performs_a_query() {
+async fn associations__has_many_associations__test_calling_empty_on_an_association_that_has_not_been_loaded_performs_a_query(
+) {
     // Rails L3091: collection-proxy
     if gap("collection-proxy") {
         return;
@@ -1044,7 +1341,8 @@ async fn associations__has_many_associations__test_calling_empty_on_an_associati
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_destroy_with_bang_bubbles_errors_from_associations() {
+async fn associations__has_many_associations__test_destroy_with_bang_bubbles_errors_from_associations(
+) {
     // Rails L3145: assoc-fixture-models
     if gap("assoc-fixture-models") {
         return;
@@ -1052,7 +1350,8 @@ async fn associations__has_many_associations__test_destroy_with_bang_bubbles_err
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_create_children_could_be_rolled_back_by_after_save() {
+async fn associations__has_many_associations__test_create_children_could_be_rolled_back_by_after_save(
+) {
     // Rails L3177: association-state
     if gap("association-state") {
         return;
@@ -1068,7 +1367,8 @@ async fn associations__has_many_associations__test_has_many_with_out_of_range_va
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_has_many_association_with_same_foreign_key_name() {
+async fn associations__has_many_associations__test_has_many_association_with_same_foreign_key_name()
+{
     // Rails L3198: sti
     if gap("sti") {
         return;
@@ -1076,7 +1376,8 @@ async fn associations__has_many_associations__test_has_many_association_with_sam
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_ids_reader_on_preloaded_association_with_composite_primary_key() {
+async fn associations__has_many_associations__test_ids_reader_on_preloaded_association_with_composite_primary_key(
+) {
     // Rails L3265: persistence-composite-key
     if gap("persistence-composite-key") {
         return;
@@ -1095,10 +1396,33 @@ async fn associations__has_many_associations__test_deleting() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = WFirm::find(1, &tx).await.unwrap();
-    let first = firm.related(WFirm::clients_of_firm).order_by(WClient::id).first(&tx).await.unwrap().unwrap();
-    firm.assoc(WFirm::clients_of_firm).delete(&first, &tx).await.unwrap();
-    check("L1284", &firm.related(WFirm::clients_of_firm).count(&tx).await.unwrap());
-    check("L1285", &firm.related(WFirm::clients_of_firm).count(&tx).await.unwrap());
+    let first = firm
+        .related(WFirm::clients_of_firm)
+        .order_by(WClient::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    firm.assoc(WFirm::clients_of_firm)
+        .delete(&first, &tx)
+        .await
+        .unwrap();
+    check(
+        "L1284",
+        &firm
+            .related(WFirm::clients_of_firm)
+            .count(&tx)
+            .await
+            .unwrap(),
+    );
+    check(
+        "L1285",
+        &firm
+            .related(WFirm::clients_of_firm)
+            .count(&tx)
+            .await
+            .unwrap(),
+    );
 }
 
 #[tokio::test]
@@ -1106,24 +1430,74 @@ async fn associations__has_many_associations__test_deleting_a_collection() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = WFirm::find(1, &tx).await.unwrap();
-    firm.assoc(WFirm::clients_of_firm).create(WClient::new().name("Another Client"), &tx).await.unwrap();
-    check("L1545", &firm.related(WFirm::clients_of_firm).count(&tx).await.unwrap());
+    firm.assoc(WFirm::clients_of_firm)
+        .create(WClient::new().name("Another Client"), &tx)
+        .await
+        .unwrap();
+    check(
+        "L1545",
+        &firm
+            .related(WFirm::clients_of_firm)
+            .count(&tx)
+            .await
+            .unwrap(),
+    );
     for client in firm.related(WFirm::clients_of_firm).all(&tx).await.unwrap() {
-        firm.assoc(WFirm::clients_of_firm).delete(&client, &tx).await.unwrap();
+        firm.assoc(WFirm::clients_of_firm)
+            .delete(&client, &tx)
+            .await
+            .unwrap();
     }
-    check("L1547", &firm.related(WFirm::clients_of_firm).count(&tx).await.unwrap());
-    check("L1548", &firm.related(WFirm::clients_of_firm).count(&tx).await.unwrap());
+    check(
+        "L1547",
+        &firm
+            .related(WFirm::clients_of_firm)
+            .count(&tx)
+            .await
+            .unwrap(),
+    );
+    check(
+        "L1548",
+        &firm
+            .related(WFirm::clients_of_firm)
+            .count(&tx)
+            .await
+            .unwrap(),
+    );
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_deleting_a_item_which_is_not_in_the_collection() {
+async fn associations__has_many_associations__test_deleting_a_item_which_is_not_in_the_collection()
+{
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = WFirm::find(1, &tx).await.unwrap();
-    let summit = WClient::query().filter(WClient::name.eq("Summit")).first(&tx).await.unwrap().unwrap();
-    firm.assoc(WFirm::clients_of_firm).delete(&summit, &tx).await.unwrap();
-    check("L1773", &firm.related(WFirm::clients_of_firm).count(&tx).await.unwrap());
-    check("L1774", &firm.related(WFirm::clients_of_firm).count(&tx).await.unwrap());
+    let summit = WClient::query()
+        .filter(WClient::name.eq("Summit"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    firm.assoc(WFirm::clients_of_firm)
+        .delete(&summit, &tx)
+        .await
+        .unwrap();
+    check(
+        "L1773",
+        &firm
+            .related(WFirm::clients_of_firm)
+            .count(&tx)
+            .await
+            .unwrap(),
+    );
+    check(
+        "L1774",
+        &firm
+            .related(WFirm::clients_of_firm)
+            .count(&tx)
+            .await
+            .unwrap(),
+    );
     let summit = WClient::find(summit.id, &tx).await.unwrap();
     check("L1775", &summit.client_of.map(|id| *id.get()));
 }
@@ -1132,31 +1506,81 @@ async fn associations__has_many_associations__test_deleting_a_item_which_is_not_
 async fn associations__has_many_associations__test_deleting_updates_counter_cache() {
     let cx = Cx::new(FIXTURES_F2).await;
     let tx = cx.tx().await;
-    let topic = Topic::query().order_by(Topic::id).first(&tx).await.unwrap().unwrap();
-    check("L1354", &topic.related(Topic::replies).count(&tx).await.unwrap());
-    let first = topic.related(Topic::replies).first(&tx).await.unwrap().unwrap();
-    topic.assoc(Topic::replies).delete(&first, &tx).await.unwrap();
+    let topic = Topic::query()
+        .order_by(Topic::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L1354",
+        &topic.related(Topic::replies).count(&tx).await.unwrap(),
+    );
+    let first = topic
+        .related(Topic::replies)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    topic
+        .assoc(Topic::replies)
+        .delete(&first, &tx)
+        .await
+        .unwrap();
     let topic = Topic::find(topic.id, &tx).await.unwrap();
-    check("L1358", &topic.related(Topic::replies).count(&tx).await.unwrap());
+    check(
+        "L1358",
+        &topic.related(Topic::replies).count(&tx).await.unwrap(),
+    );
 }
-
-
-
-
 
 #[tokio::test]
 async fn associations__has_many_associations__test_clearing_an_association_collection() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = WFirm::find(1, &tx).await.unwrap();
-    let client_id = firm.related(WFirm::clients_of_firm).order_by(WClient::id).first(&tx).await.unwrap().unwrap().id;
-    check("L1604", &firm.related(WFirm::clients_of_firm).count(&tx).await.unwrap());
+    let client_id = firm
+        .related(WFirm::clients_of_firm)
+        .order_by(WClient::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap()
+        .id;
+    check(
+        "L1604",
+        &firm
+            .related(WFirm::clients_of_firm)
+            .count(&tx)
+            .await
+            .unwrap(),
+    );
     firm.assoc(WFirm::clients_of_firm).clear(&tx).await.unwrap();
-    check("L1608", &firm.related(WFirm::clients_of_firm).count(&tx).await.unwrap());
-    check("L1609", &firm.related(WFirm::clients_of_firm).count(&tx).await.unwrap());
+    check(
+        "L1608",
+        &firm
+            .related(WFirm::clients_of_firm)
+            .count(&tx)
+            .await
+            .unwrap(),
+    );
+    check(
+        "L1609",
+        &firm
+            .related(WFirm::clients_of_firm)
+            .count(&tx)
+            .await
+            .unwrap(),
+    );
     // Not dependent: the client is still there, with no firm.
     let kept = WClient::find(client_id, &tx).await;
-    check("L1613", &kept.as_ref().map(|c| c.client_of.is_none()).unwrap_or(false));
+    check(
+        "L1613",
+        &kept
+            .as_ref()
+            .map(|c| c.client_of.is_none())
+            .unwrap_or(false),
+    );
 }
 
 #[tokio::test]
@@ -1165,29 +1589,56 @@ async fn associations__has_many_associations__test_clearing_a_dependent_associat
     let tx = cx.tx().await;
     let firm = WFirm::find(1, &tx).await.unwrap();
     let rel = || firm.related(WFirm::dependent_clients_of_firm);
-    let client_id = rel().order_by(WClient::id).first(&tx).await.unwrap().unwrap().id;
+    let client_id = rel()
+        .order_by(WClient::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap()
+        .id;
     check("L1638", &rel().count(&tx).await.unwrap());
     let before = WClient::find(client_id, &tx).await.unwrap();
     check("L1639", &before.client_of.map(|id| *id.get()));
-    firm.assoc(WFirm::dependent_clients_of_firm).clear(&tx).await.unwrap();
+    firm.assoc(WFirm::dependent_clients_of_firm)
+        .clear(&tx)
+        .await
+        .unwrap();
     check("L1644", &rel().count(&tx).await.unwrap());
     check("L1645", &rel().count(&tx).await.unwrap());
-    let gone = WClient::query().filter(WClient::id.eq(client_id)).first(&tx).await.unwrap();
+    let gone = WClient::query()
+        .filter(WClient::id.eq(client_id))
+        .first(&tx)
+        .await
+        .unwrap();
     check("L1649", &gone.map(|c| *c.id.get()));
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_clearing_an_exclusively_dependent_association_collection() {
+async fn associations__has_many_associations__test_clearing_an_exclusively_dependent_association_collection(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = WFirm::find(1, &tx).await.unwrap();
     let rel = || firm.related(WFirm::exclusively_dependent_clients_of_firm);
-    let client_id = rel().order_by(WClient::id).first(&tx).await.unwrap().unwrap().id;
+    let client_id = rel()
+        .order_by(WClient::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap()
+        .id;
     check("L1679", &rel().count(&tx).await.unwrap());
-    firm.assoc(WFirm::exclusively_dependent_clients_of_firm).clear(&tx).await.unwrap();
+    firm.assoc(WFirm::exclusively_dependent_clients_of_firm)
+        .clear(&tx)
+        .await
+        .unwrap();
     check("L1687", &rel().count(&tx).await.unwrap());
     check("L1688", &rel().count(&tx).await.unwrap());
-    let gone = WClient::query().filter(WClient::id.eq(client_id)).first(&tx).await.unwrap();
+    let gone = WClient::query()
+        .filter(WClient::id.eq(client_id))
+        .first(&tx)
+        .await
+        .unwrap();
     check("L1693", &gone.map(|c| *c.id.get()));
 }
 
@@ -1197,8 +1648,22 @@ async fn associations__has_many_associations__test_clearing_without_initial_acce
     let tx = cx.tx().await;
     let firm = WFirm::find(1, &tx).await.unwrap();
     firm.assoc(WFirm::clients_of_firm).clear(&tx).await.unwrap();
-    check("L1762", &firm.related(WFirm::clients_of_firm).count(&tx).await.unwrap());
-    check("L1763", &firm.related(WFirm::clients_of_firm).count(&tx).await.unwrap());
+    check(
+        "L1762",
+        &firm
+            .related(WFirm::clients_of_firm)
+            .count(&tx)
+            .await
+            .unwrap(),
+    );
+    check(
+        "L1763",
+        &firm
+            .related(WFirm::clients_of_firm)
+            .count(&tx)
+            .await
+            .unwrap(),
+    );
 }
 
 #[tokio::test]
@@ -1206,11 +1671,26 @@ async fn associations__has_many_associations__test_delete_all_with_option_delete
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = WFirm::find(1, &tx).await.unwrap();
-    let client_id = firm.related(WFirm::dependent_clients_of_firm).order_by(WClient::id).first(&tx).await.unwrap().unwrap().id;
+    let client_id = firm
+        .related(WFirm::dependent_clients_of_firm)
+        .order_by(WClient::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap()
+        .id;
     // `delete_all(:delete_all)`: the rows go in one statement, whatever `dependent:` says.
-    let removed = firm.assoc(WFirm::dependent_clients_of_firm).clear(&tx).await.unwrap();
+    let removed = firm
+        .assoc(WFirm::dependent_clients_of_firm)
+        .clear(&tx)
+        .await
+        .unwrap();
     check("L1656", &removed);
-    let gone = WClient::query().filter(WClient::id.eq(client_id)).first(&tx).await.unwrap();
+    let gone = WClient::query()
+        .filter(WClient::id.eq(client_id))
+        .first(&tx)
+        .await
+        .unwrap();
     check("L1657", &gone.map(|c| *c.id.get()));
 }
 
@@ -1219,9 +1699,20 @@ async fn associations__has_many_associations__test_delete_all_with_option_nullif
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = WFirm::find(1, &tx).await.unwrap();
-    let client_id = firm.related(WFirm::nullifying_clients_of_firm).order_by(WClient::id).first(&tx).await.unwrap().unwrap().id;
-    
-    let removed = firm.assoc(WFirm::nullifying_clients_of_firm).clear(&tx).await.unwrap();
+    let client_id = firm
+        .related(WFirm::nullifying_clients_of_firm)
+        .order_by(WClient::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap()
+        .id;
+
+    let removed = firm
+        .assoc(WFirm::nullifying_clients_of_firm)
+        .clear(&tx)
+        .await
+        .unwrap();
     check("L1665", &removed);
     let client = WClient::find(client_id, &tx).await.unwrap();
     check("L1666", &client.client_of.map(|id| *id.get()));
@@ -1244,7 +1735,11 @@ async fn associations__has_many_associations__test_find_each() {
     let firm = CFirm::find(1, &tx).await.unwrap();
     let clients = firm.assoc(CFirm::clients);
     check("L837", &!clients.collection().is_loaded());
-    let (n, sql) = capture(firm.related(CFirm::clients).find_each(1, &tx, async |_| Ok(()))).await;
+    let (n, sql) = capture(
+        firm.related(CFirm::clients)
+            .find_each(1, &tx, async |_| Ok(())),
+    )
+    .await;
     n.unwrap();
     check("L839", &sql.statements.len());
     check("L843", &!clients.collection().is_loaded());
@@ -1256,7 +1751,9 @@ async fn associations__has_many_associations__test_find_each_with_conditions() {
     let tx = cx.tx().await;
     let firm = CFirm::find(1, &tx).await.unwrap();
     let clients = firm.assoc(CFirm::clients);
-    let query = firm.related(CFirm::clients).filter(CClient::name.eq("Microsoft"));
+    let query = firm
+        .related(CFirm::clients)
+        .filter(CClient::name.eq("Microsoft"));
     let (n, sql) = capture(query.find_each(1, &tx, async |_| Ok(()))).await;
     n.unwrap();
     check("L849", &sql.statements.len());
@@ -1270,7 +1767,11 @@ async fn associations__has_many_associations__test_find_in_batches() {
     let firm = CFirm::find(1, &tx).await.unwrap();
     let clients = firm.assoc(CFirm::clients);
     check("L862", &!clients.collection().is_loaded());
-    let (n, sql) = capture(firm.related(CFirm::clients).find_in_batches(2, &tx, async |_| Ok(()))).await;
+    let (n, sql) = capture(
+        firm.related(CFirm::clients)
+            .find_in_batches(2, &tx, async |_| Ok(())),
+    )
+    .await;
     n.unwrap();
     check("L864", &sql.statements.len());
     check("L870", &!clients.collection().is_loaded());
@@ -1284,7 +1785,12 @@ async fn associations__has_many_associations__test_adding() {
     let clients = firm.assoc(CFirm::clients_of_firm);
     let mut loaded = clients.load(&tx).await.unwrap();
     check("L1026", &loaded.is_loaded());
-    let natural = CClient::new().type_("Client").name("Natural Company").create(&tx).await.unwrap();
+    let natural = CClient::new()
+        .type_("Client")
+        .name("Natural Company")
+        .create(&tx)
+        .await
+        .unwrap();
     let natural = clients.push(&natural, &tx).await.unwrap();
     loaded.append(natural);
     check("L1030", &(loaded.size(&tx).await.unwrap() as i64));
@@ -1301,7 +1807,12 @@ async fn associations__has_many_associations__test_adding_a_collection() {
     let mut loaded = clients.load(&tx).await.unwrap();
     check("L1089", &loaded.is_loaded());
     for name in ["Natural Company", "Apple"] {
-        let new = CClient::new().type_("Client").name(name).create(&tx).await.unwrap();
+        let new = CClient::new()
+            .type_("Client")
+            .name(name)
+            .create(&tx)
+            .await
+            .unwrap();
         loaded.append(clients.push(&new, &tx).await.unwrap());
     }
     check("L1092", &(loaded.size(&tx).await.unwrap() as i64));
@@ -1316,11 +1827,20 @@ async fn associations__has_many_associations__test_create_without_loading_associ
     let tx = cx.tx().await;
     let firm = CFirm::find(1, &tx).await.unwrap();
     let clients = firm.assoc(CFirm::clients_of_firm);
-    check("L1246", &(clients.collection().size(&tx).await.unwrap() as i64));
+    check(
+        "L1246",
+        &(clients.collection().size(&tx).await.unwrap() as i64),
+    );
     // Rails' `assert_queries_count(3)` (L1249) counts the savepoint around the create and its
     // own lookups; the typed create is one statement, so that key is not compared.
-    clients.create(CClient::new().type_("Client").name("Superstars"), &tx).await.unwrap();
-    check("L1253", &(clients.collection().size(&tx).await.unwrap() as i64));
+    clients
+        .create(CClient::new().type_("Client").name("Superstars"), &tx)
+        .await
+        .unwrap();
+    check(
+        "L1253",
+        &(clients.collection().size(&tx).await.unwrap() as i64),
+    );
 }
 
 #[tokio::test]
@@ -1331,23 +1851,32 @@ async fn associations__has_many_associations__test_create() {
     let clients = firm.assoc(CFirm::clients_of_firm);
     let mut loaded = clients.load(&tx).await.unwrap();
     check("L1259", &loaded.is_loaded());
-    let made = clients.create(CClient::new().type_("Client").name("Another Client"), &tx).await;
+    let made = clients
+        .create(CClient::new().type_("Client").name("Another Client"), &tx)
+        .await;
     check("L1262", &made.is_ok());
     let made = made.unwrap();
     loaded.append(made);
     check("L1263", &loaded.last().map(AsRails));
-    check("L1264", &loaded.reload(&tx).await.unwrap().last().map(AsRails));
+    check(
+        "L1264",
+        &loaded.reload(&tx).await.unwrap().last().map(AsRails),
+    );
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_delete_all_with_not_yet_loaded_association_collection() {
+async fn associations__has_many_associations__test_delete_all_with_not_yet_loaded_association_collection(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = CFirm::find(1, &tx).await.unwrap();
     let clients = firm.assoc(CFirm::clients_of_firm);
     let mut loaded = clients.load(&tx).await.unwrap();
     check("L1568", &loaded.is_loaded());
-    let made = clients.create(CClient::new().type_("Client").name("Another Client"), &tx).await.unwrap();
+    let made = clients
+        .create(CClient::new().type_("Client").name("Another Client"), &tx)
+        .await
+        .unwrap();
     loaded.append(made);
     check("L1571", &(loaded.size(&tx).await.unwrap() as i64));
     loaded.reset();
@@ -1357,13 +1886,20 @@ async fn associations__has_many_associations__test_delete_all_with_not_yet_loade
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_get_ids_for_unloaded_associations_does_not_load_them() {
+async fn associations__has_many_associations__test_get_ids_for_unloaded_associations_does_not_load_them(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = CFirm::find(1, &tx).await.unwrap();
     let clients = firm.assoc(CFirm::clients);
     check("L2158", &!clients.collection().is_loaded());
-    let ids: Vec<i64> = clients.ids(&tx).await.unwrap().iter().map(|id| *id.get()).collect();
+    let ids: Vec<i64> = clients
+        .ids(&tx)
+        .await
+        .unwrap()
+        .iter()
+        .map(|id| *id.get())
+        .collect();
     check_unordered("L2159", &ids);
     check("L2160", &!clients.collection().is_loaded());
 }
@@ -1382,7 +1918,8 @@ async fn associations__has_many_associations__test_include_uses_array_include_af
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_calling_first_nth_or_last_on_association_should_not_load_association() {
+async fn associations__has_many_associations__test_calling_first_nth_or_last_on_association_should_not_load_association(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = CFirm::find(1, &tx).await.unwrap();
@@ -1394,7 +1931,8 @@ async fn associations__has_many_associations__test_calling_first_nth_or_last_on_
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_calling_first_or_last_on_loaded_association_should_not_fetch_with_query() {
+async fn associations__has_many_associations__test_calling_first_or_last_on_loaded_association_should_not_fetch_with_query(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = CFirm::find(1, &tx).await.unwrap();
@@ -1402,19 +1940,27 @@ async fn associations__has_many_associations__test_calling_first_or_last_on_load
     loaded.load(&tx).await.unwrap();
     check("L2299", &loaded.is_loaded());
     let (_, sql) = capture(async {
-        Ok::<_, Error>((loaded.first().is_some(), loaded.as_slice().len(), loaded.last().is_some()))
+        Ok::<_, Error>((
+            loaded.first().is_some(),
+            loaded.as_slice().len(),
+            loaded.last().is_some(),
+        ))
     })
     .await;
     check("L2301", &sql.statements.len());
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_calling_first_nth_or_last_on_existing_record_with_create_should_not_load_association() {
+async fn associations__has_many_associations__test_calling_first_nth_or_last_on_existing_record_with_create_should_not_load_association(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = CFirm::find(1, &tx).await.unwrap();
     let clients = firm.assoc(CFirm::clients);
-    clients.create(CClient::new().type_("Client").name("Foo"), &tx).await.unwrap();
+    clients
+        .create(CClient::new().type_("Client").name("Foo"), &tx)
+        .await
+        .unwrap();
     check("L2344", &!clients.collection().is_loaded());
     let (_, sql) = capture(async {
         firm.related(CFirm::clients).first(&tx).await?;
@@ -1427,12 +1973,16 @@ async fn associations__has_many_associations__test_calling_first_nth_or_last_on_
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_calling_first_or_last_with_integer_on_association_should_not_load_association() {
+async fn associations__has_many_associations__test_calling_first_or_last_with_integer_on_association_should_not_load_association(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = CFirm::find(1, &tx).await.unwrap();
     let clients = firm.assoc(CFirm::clients);
-    clients.create(CClient::new().type_("Client").name("Foo"), &tx).await.unwrap();
+    clients
+        .create(CClient::new().type_("Client").name("Foo"), &tx)
+        .await
+        .unwrap();
     check("L2368", &!clients.collection().is_loaded());
     let (_, sql) = capture(async {
         firm.related(CFirm::clients).first_n(2, &tx).await?;
@@ -1444,7 +1994,8 @@ async fn associations__has_many_associations__test_calling_first_or_last_with_in
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_calling_size_on_an_association_that_has_been_loaded_does_not_perform_query() {
+async fn associations__has_many_associations__test_calling_size_on_an_association_that_has_been_loaded_does_not_perform_query(
+) {
     let cx = Cx::new(FIXTURES_F2).await;
     let tx = cx.tx().await;
     let car = Car::new().create(&tx).await.unwrap();
@@ -1461,7 +2012,8 @@ async fn associations__has_many_associations__test_calling_size_on_an_associatio
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_calling_empty_on_an_association_that_has_been_loaded_does_not_performs_query() {
+async fn associations__has_many_associations__test_calling_empty_on_an_association_that_has_been_loaded_does_not_performs_query(
+) {
     let cx = Cx::new(FIXTURES_F2).await;
     let tx = cx.tx().await;
     let car = Car::new().create(&tx).await.unwrap();
@@ -1479,7 +2031,12 @@ async fn associations__has_many_associations__test_calling_empty_on_an_associati
 async fn associations__has_many_associations__test_replace_with_less() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let firm = CFirm::query().filter(CFirm::type_.eq("Firm")).first(&tx).await.unwrap().unwrap();
+    let firm = CFirm::query()
+        .filter(CFirm::type_.eq("Firm"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     let clients = firm.assoc(CFirm::clients);
     let first_client = CClient::find(2, &tx).await.unwrap();
     let replaced = clients.replace(&[first_client], &tx).await;
@@ -1492,43 +2049,87 @@ async fn associations__has_many_associations__test_replace_with_less() {
 async fn associations__has_many_associations__test_replace_with_new() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let firm = CFirm::query().filter(CFirm::type_.eq("Firm")).first(&tx).await.unwrap().unwrap();
+    let firm = CFirm::query()
+        .filter(CFirm::type_.eq("Firm"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     let clients = firm.assoc(CFirm::clients);
     let second_client = CClient::find(3, &tx).await.unwrap();
     // `Client.new("name" => "New Client")` is stored first: a replace takes stored rows.
-    let new_client = CClient::new().type_("Client").name("New Client").create(&tx).await.unwrap();
-    clients.replace(&[second_client, new_client], &tx).await.unwrap();
+    let new_client = CClient::new()
+        .type_("Client")
+        .name("New Client")
+        .create(&tx)
+        .await
+        .unwrap();
+    clients
+        .replace(&[second_client, new_client], &tx)
+        .await
+        .unwrap();
     let mut loaded = clients.collection();
     check("L2090", &(loaded.reload(&tx).await.unwrap().len() as i64));
     // Rails asks `include?(:first_client)`, a symbol that is never a record: the client that
     // the replace took out of the collection stands for it.
     let first_client = CClient::find(2, &tx).await.unwrap();
-    check("L2091", &clients.contains(&first_client, &tx).await.unwrap());
+    check(
+        "L2091",
+        &clients.contains(&first_client, &tx).await.unwrap(),
+    );
 }
 
 #[tokio::test]
 async fn associations__has_many_associations__test_assign_ids_ignoring_blanks() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let firm = CFirm::new().type_("Firm").name("Apple").create(&tx).await.unwrap();
+    let firm = CFirm::new()
+        .type_("Firm")
+        .name("Apple")
+        .create(&tx)
+        .await
+        .unwrap();
     let clients = firm.assoc(CFirm::clients);
     // `[id, nil, id, ""]`: blanks have no typed spelling; the ids are the two real ones.
-    clients.set_ids([Id::new(2), Id::new(3)], &tx).await.unwrap();
+    clients
+        .set_ids([Id::new(2), Id::new(3)], &tx)
+        .await
+        .unwrap();
     let mut loaded = clients.collection();
     check("L2220", &(loaded.reload(&tx).await.unwrap().len() as i64));
     let second_client = CClient::find(3, &tx).await.unwrap();
-    check("L2221", &clients.contains(&second_client, &tx).await.unwrap());
+    check(
+        "L2221",
+        &clients.contains(&second_client, &tx).await.unwrap(),
+    );
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_update_all_on_association_accessed_before_save() {
+async fn associations__has_many_associations__test_update_all_on_association_accessed_before_save()
+{
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let firm = CFirm::new().type_("Firm").name("Firm").create(&tx).await.unwrap();
+    let firm = CFirm::new()
+        .type_("Firm")
+        .name("Firm")
+        .create(&tx)
+        .await
+        .unwrap();
     let clients = firm.assoc(CFirm::clients);
-    let first = CClient::query().filter(CClient::type_.eq("Client")).first(&tx).await.unwrap().unwrap();
+    let first = CClient::query()
+        .filter(CClient::type_.eq("Client"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     clients.push(&first, &tx).await.unwrap();
-    let updated = firm.related(CFirm::clients).change().description("Great!").update_all(&tx).await.unwrap();
+    let updated = firm
+        .related(CFirm::clients)
+        .change()
+        .description("Great!")
+        .update_all(&tx)
+        .await
+        .unwrap();
     check("L767", &(updated as i64));
 }
 
@@ -1551,12 +2152,24 @@ async fn associations__has_many_associations__test_reload_with_query_cache() {
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_reloading_unloaded_associations_with_query_cache() {
+async fn associations__has_many_associations__test_reloading_unloaded_associations_with_query_cache(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
-    let firm = Company::new().type_("Firm").name("firm name").create(&cache).await.unwrap();
-    let client = Client::new().firm_id(firm.id).type_("Client").name("client name").create(&cache).await.unwrap();
+    let firm = Company::new()
+        .type_("Firm")
+        .name("firm name")
+        .create(&cache)
+        .await
+        .unwrap();
+    let client = Client::new()
+        .firm_id(firm.id)
+        .type_("Client")
+        .name("client name")
+        .create(&cache)
+        .await
+        .unwrap();
     let _ = clients(&firm).all(&cache).await;
     cache
         .uncached(async |c| client.change().name("new client name").update(c).await)
@@ -1565,58 +2178,100 @@ async fn associations__has_many_associations__test_reloading_unloaded_associatio
     let firm = Company::query().find(firm.id, &cache).await.unwrap();
     // `reload`: the cache is emptied first.
     cache.clear();
-    let names = clients(&firm).all(&cache).await.map(|v| v.into_iter().map(|c| c.name).collect::<Vec<_>>());
+    let names = clients(&firm)
+        .all(&cache)
+        .await
+        .map(|v| v.into_iter().map(|c| c.name).collect::<Vec<_>>());
     check("L966", &names);
 }
 use loco_orm_conformance::ar::assoc::k1 as k;
 
 #[tokio::test]
-async fn associations__has_many_associations__test_dependent_association_respects_optional_conditions_on_delete() {
+async fn associations__has_many_associations__test_dependent_association_respects_optional_conditions_on_delete(
+) {
     // `dependent: :delete_all` on a scoped association deletes only the rows the scope reaches.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = k::Firm::find(9, &tx).await.unwrap();
     for name in ["BigShot Inc.", "SmallTime Inc."] {
-        k::Client::new().type_("Client").name(name).client_of(firm.id).create(&tx).await.unwrap();
+        k::Client::new()
+            .type_("Client")
+            .name(name)
+            .client_of(firm.id)
+            .create(&tx)
+            .await
+            .unwrap();
     }
     let firm_id = firm.id;
     let others = || k::Client::query().filter(k::Client::client_of.eq(firm_id));
     check("L1701", &others().count(&tx).await);
-    check("L1702", &firm.related(k::Firm::dependent_conditional_clients_of_firm).count(&tx).await);
+    check(
+        "L1702",
+        &firm
+            .related(k::Firm::dependent_conditional_clients_of_firm)
+            .count(&tx)
+            .await,
+    );
     firm.delete(&tx).await.unwrap();
     check("L1705", &others().count(&tx).await);
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_dependent_association_respects_optional_sanitized_conditions_on_delete() {
+async fn associations__has_many_associations__test_dependent_association_respects_optional_sanitized_conditions_on_delete(
+) {
     // `dependent: :delete_all` on a scoped association deletes only the rows the scope reaches.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = k::Firm::find(9, &tx).await.unwrap();
     for name in ["BigShot Inc.", "SmallTime Inc."] {
-        k::Client::new().type_("Client").name(name).client_of(firm.id).create(&tx).await.unwrap();
+        k::Client::new()
+            .type_("Client")
+            .name(name)
+            .client_of(firm.id)
+            .create(&tx)
+            .await
+            .unwrap();
     }
     let firm_id = firm.id;
     let others = || k::Client::query().filter(k::Client::client_of.eq(firm_id));
     check("L1713", &others().count(&tx).await);
-    check("L1714", &firm.related(k::Firm::dependent_sanitized_conditional_clients_of_firm).count(&tx).await);
+    check(
+        "L1714",
+        &firm
+            .related(k::Firm::dependent_sanitized_conditional_clients_of_firm)
+            .count(&tx)
+            .await,
+    );
     firm.delete(&tx).await.unwrap();
     check("L1717", &others().count(&tx).await);
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_dependent_association_respects_optional_hash_conditions_on_delete() {
+async fn associations__has_many_associations__test_dependent_association_respects_optional_hash_conditions_on_delete(
+) {
     // `dependent: :delete_all` on a scoped association deletes only the rows the scope reaches.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = k::Firm::find(9, &tx).await.unwrap();
     for name in ["BigShot Inc.", "SmallTime Inc."] {
-        k::Client::new().type_("Client").name(name).client_of(firm.id).create(&tx).await.unwrap();
+        k::Client::new()
+            .type_("Client")
+            .name(name)
+            .client_of(firm.id)
+            .create(&tx)
+            .await
+            .unwrap();
     }
     let firm_id = firm.id;
     let others = || k::Client::query().filter(k::Client::client_of.eq(firm_id));
     check("L1725", &others().count(&tx).await);
-    check("L1726", &firm.related(k::Firm::dependent_hash_conditional_clients_of_firm).count(&tx).await);
+    check(
+        "L1726",
+        &firm
+            .related(k::Firm::dependent_hash_conditional_clients_of_firm)
+            .count(&tx)
+            .await,
+    );
     firm.delete(&tx).await.unwrap();
     check("L1729", &others().count(&tx).await);
 }
@@ -1624,33 +2279,74 @@ async fn associations__has_many_associations__test_dependent_association_respect
 // ---- unit C2 (D128): collection writes ---------------------------------------------------------
 
 use loco_orm_conformance::ar::assoc::c1::{CClient, CFirm};
-use loco_orm_conformance::ar::assoc::c2::{C2Client, C2Firm, C2Invoice, C2LineItem, CReply, CTopic};
+use loco_orm_conformance::ar::assoc::c2::{
+    C2Client, C2Firm, C2Invoice, C2LineItem, CReply, CTopic,
+};
 use loco_orm_conformance::ar::assoc::f2::Engine;
 use loco_orm_conformance::ar::assoc::h1::{Developer as HDeveloper, Project as HProject};
 
 #[tokio::test]
-async fn associations__has_many_associations__test_ids_reader_cache_should_be_cleared_when_collection_is_deleted() {
+async fn associations__has_many_associations__test_ids_reader_cache_should_be_cleared_when_collection_is_deleted(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = CFirm::find(1, &tx).await.unwrap();
     let ids = |v: Vec<Id<CClient>>| v.iter().map(|i| *i.get()).collect::<Vec<i64>>();
-    check("L2177", &ids(firm.assoc(CFirm::clients).ids(&tx).await.unwrap()));
-    let client = firm.related(CFirm::clients).first(&tx).await.unwrap().unwrap();
-    firm.assoc(CFirm::clients).delete(&client, &tx).await.unwrap();
-    check("L2180", &ids(firm.assoc(CFirm::clients).ids(&tx).await.unwrap()));
+    check(
+        "L2177",
+        &ids(firm.assoc(CFirm::clients).ids(&tx).await.unwrap()),
+    );
+    let client = firm
+        .related(CFirm::clients)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    firm.assoc(CFirm::clients)
+        .delete(&client, &tx)
+        .await
+        .unwrap();
+    check(
+        "L2180",
+        &ids(firm.assoc(CFirm::clients).ids(&tx).await.unwrap()),
+    );
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_destroy_dependent_when_deleted_from_association() {
+async fn associations__has_many_associations__test_destroy_dependent_when_deleted_from_association()
+{
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let firm = C2Firm::query().filter(C2Firm::type_.eq("Firm")).order_by(C2Firm::id).first(&tx).await.unwrap().unwrap();
-    check("L1919", &firm.related(C2Firm::clients).count(&tx).await.unwrap());
-    let client = firm.related(C2Firm::clients).first(&tx).await.unwrap().unwrap();
-    firm.assoc(C2Firm::clients).delete(&client, &tx).await.unwrap();
+    let firm = C2Firm::query()
+        .filter(C2Firm::type_.eq("Firm"))
+        .order_by(C2Firm::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L1919",
+        &firm.related(C2Firm::clients).count(&tx).await.unwrap(),
+    );
+    let client = firm
+        .related(C2Firm::clients)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    firm.assoc(C2Firm::clients)
+        .delete(&client, &tx)
+        .await
+        .unwrap();
     check_err("L1924", &C2Client::find(*client.id.get(), &tx).await);
-    check_err("L1925", &firm.related(C2Firm::clients).find(client.id, &tx).await);
-    check("L1926", &firm.related(C2Firm::clients).count(&tx).await.unwrap());
+    check_err(
+        "L1925",
+        &firm.related(C2Firm::clients).find(client.id, &tx).await,
+    );
+    check(
+        "L1926",
+        &firm.related(C2Firm::clients).count(&tx).await.unwrap(),
+    );
 }
 
 #[tokio::test]
@@ -1660,15 +2356,32 @@ async fn associations__has_many_associations__test_deleting_by_integer_id() {
     let david = HDeveloper::find(1, &tx).await.unwrap();
     let project = HProject::find(1, &tx).await.unwrap();
     // `assert_difference "david.projects.count", -1` records no value; the size below does.
-    david.assoc(HDeveloper::projects).delete(&project, &tx).await.unwrap();
-    check("L1785", &david.related(HDeveloper::projects).count(&tx).await.unwrap());
+    david
+        .assoc(HDeveloper::projects)
+        .delete(&project, &tx)
+        .await
+        .unwrap();
+    check(
+        "L1785",
+        &david
+            .related(HDeveloper::projects)
+            .count(&tx)
+            .await
+            .unwrap(),
+    );
 }
 
 #[tokio::test]
 async fn associations__has_many_associations__test_replace_with_same_content() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let firm = CFirm::query().filter(CFirm::type_.eq("Firm")).order_by(CFirm::id).first(&tx).await.unwrap().unwrap();
+    let firm = CFirm::query()
+        .filter(CFirm::type_.eq("Firm"))
+        .order_by(CFirm::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     firm.assoc(CFirm::clients).replace(&[], &tx).await.unwrap();
     // `assert_no_queries { firm.clients = [] }` needs a loaded target; a collection here
     // is read each time, so only the collection read back afterwards is asserted.
@@ -1682,20 +2395,46 @@ async fn associations__has_many_associations__test_delete_on_association_clears_
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let author = Author::new().name("Gannon").create(&tx).await.unwrap();
-    let post = author.assoc(Author::posts).create(Post::new().title("test").body("body"), &tx).await.unwrap();
-    author.assoc(Author::posts).delete(&post, &tx).await.unwrap();
+    let post = author
+        .assoc(Author::posts)
+        .create(Post::new().title("test").body("body"), &tx)
+        .await
+        .unwrap();
+    author
+        .assoc(Author::posts)
+        .delete(&post, &tx)
+        .await
+        .unwrap();
     let first = author.related(Author::posts).first(&tx).await.unwrap();
     check("L1902", &first.map(|p| *p.id.get()));
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_update_all_on_association_accessed_before_save_with_explicit_foreign_key() {
+async fn associations__has_many_associations__test_update_all_on_association_accessed_before_save_with_explicit_foreign_key(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let first = C2Client::query().filter(C2Client::type_.eq("Client")).order_by(C2Client::id).first(&tx).await.unwrap().unwrap();
-    let firm = C2Firm::new().id(Id::new(100)).name("Firm").create(&tx).await.unwrap();
+    let first = C2Client::query()
+        .filter(C2Client::type_.eq("Client"))
+        .order_by(C2Client::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let firm = C2Firm::new()
+        .id(Id::new(100))
+        .name("Firm")
+        .create(&tx)
+        .await
+        .unwrap();
     firm.assoc(C2Firm::clients).push(&first, &tx).await.unwrap();
-    let updated = firm.related(C2Firm::clients).change().description("Great!").update_all(&tx).await.unwrap();
+    let updated = firm
+        .related(C2Firm::clients)
+        .change()
+        .description("Great!")
+        .update_all(&tx)
+        .await
+        .unwrap();
     check("L774", &(updated as i64));
 }
 
@@ -1708,12 +2447,41 @@ async fn associations__has_many_associations__test_association_protect_foreign_k
     let key = |item: &C2LineItem| item.invoice_id.map(|i| *i.get());
     let wrong = Some(Id::<C2Invoice>::new(*invoice.id.get() + 1));
     // `new` / `build` are typed drafts: the draft is written to read its key back.
-    check("L464", &key(&items.build(C2LineItem::new()).create(&tx).await.unwrap()));
-    check("L467", &key(&items.build(C2LineItem::new().invoice_id(wrong)).create(&tx).await.unwrap()));
-    check("L470", &key(&items.build(C2LineItem::new()).create(&tx).await.unwrap()));
-    check("L473", &key(&items.build(C2LineItem::new().invoice_id(wrong)).create(&tx).await.unwrap()));
-    check("L476", &key(&items.create(C2LineItem::new(), &tx).await.unwrap()));
-    check("L479", &key(&items.create(C2LineItem::new().invoice_id(wrong), &tx).await.unwrap()));
+    check(
+        "L464",
+        &key(&items.build(C2LineItem::new()).create(&tx).await.unwrap()),
+    );
+    check(
+        "L467",
+        &key(&items
+            .build(C2LineItem::new().invoice_id(wrong))
+            .create(&tx)
+            .await
+            .unwrap()),
+    );
+    check(
+        "L470",
+        &key(&items.build(C2LineItem::new()).create(&tx).await.unwrap()),
+    );
+    check(
+        "L473",
+        &key(&items
+            .build(C2LineItem::new().invoice_id(wrong))
+            .create(&tx)
+            .await
+            .unwrap()),
+    );
+    check(
+        "L476",
+        &key(&items.create(C2LineItem::new(), &tx).await.unwrap()),
+    );
+    check(
+        "L479",
+        &key(&items
+            .create(C2LineItem::new().invoice_id(wrong), &tx)
+            .await
+            .unwrap()),
+    );
 }
 
 async fn replies_count(topic: &CTopic, tx: &impl Executor) -> i64 {
@@ -1724,10 +2492,19 @@ async fn replies_count(topic: &CTopic, tx: &impl Executor) -> i64 {
 async fn associations__has_many_associations__test_pushing_association_updates_counter_cache() {
     let cx = Cx::new(FIXTURES_F2).await;
     let tx = cx.tx().await;
-    let topic = CTopic::query().order_by(CTopic::id).first(&tx).await.unwrap().unwrap();
+    let topic = CTopic::query()
+        .order_by(CTopic::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     let reply = CReply::new().create(&tx).await.unwrap();
     let before = replies_count(&topic, &tx).await;
-    topic.assoc(CTopic::replies).push(&reply, &tx).await.unwrap();
+    topic
+        .assoc(CTopic::replies)
+        .push(&reply, &tx)
+        .await
+        .unwrap();
     check("L1444", &(replies_count(&topic, &tx).await - before));
 }
 
@@ -1735,7 +2512,12 @@ async fn associations__has_many_associations__test_pushing_association_updates_c
 async fn associations__has_many_associations__test_clearing_updates_counter_cache() {
     let cx = Cx::new(FIXTURES_F2).await;
     let tx = cx.tx().await;
-    let topic = CTopic::query().order_by(CTopic::id).first(&tx).await.unwrap().unwrap();
+    let topic = CTopic::query()
+        .order_by(CTopic::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     let before = replies_count(&topic, &tx).await;
     topic.assoc(CTopic::replies).clear(&tx).await.unwrap();
     check("L1621", &(replies_count(&topic, &tx).await - before));
@@ -1747,19 +2529,35 @@ async fn associations__has_many_associations__test_custom_named_counter_cache() 
     let tx = cx.tx().await;
     let topic = CTopic::find(1, &tx).await.unwrap();
     let before = replies_count(&topic, &tx).await;
-    topic.assoc(CTopic::approved_replies).clear(&tx).await.unwrap();
+    topic
+        .assoc(CTopic::approved_replies)
+        .clear(&tx)
+        .await
+        .unwrap();
     check("L1485", &(replies_count(&topic, &tx).await - before));
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_clearing_updates_counter_cache_when_inverse_counter_cache_is_a_symbol_with_dependent_destroy() {
+async fn associations__has_many_associations__test_clearing_updates_counter_cache_when_inverse_counter_cache_is_a_symbol_with_dependent_destroy(
+) {
     let cx = Cx::new(FIXTURES_F2).await;
     let tx = cx.tx().await;
-    let car = Car::query().order_by(Car::id).first(&tx).await.unwrap().unwrap();
-    car.assoc(Car::engines).create(Engine::new().id(Id::new(5000)), &tx).await.unwrap();
+    let car = Car::query()
+        .order_by(Car::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    car.assoc(Car::engines)
+        .create(Engine::new().id(Id::new(5000)), &tx)
+        .await
+        .unwrap();
     let before = i64::from(car.reload(&tx).await.unwrap().engines_count.unwrap_or(0));
     car.assoc(Car::engines).clear(&tx).await.unwrap();
-    check("L1630", &(i64::from(car.reload(&tx).await.unwrap().engines_count.unwrap_or(0)) - before));
+    check(
+        "L1630",
+        &(i64::from(car.reload(&tx).await.unwrap().engines_count.unwrap_or(0)) - before),
+    );
 }
 
 // ---- STI rows (unit T3, D126) --------------------------------------------------------------------
@@ -1768,9 +2566,23 @@ mod sti {
     use loco_orm_conformance::prelude::*;
 
     const FIXTURES: &[&str] = &[
-        "accounts", "companies", "categories", "posts", "categorizations", "comments", "tags",
-        "taggings", "author_addresses", "authors", "developers", "projects", "developers_projects",
-        "people", "readers", "references", "jobs",
+        "accounts",
+        "companies",
+        "categories",
+        "posts",
+        "categorizations",
+        "comments",
+        "tags",
+        "taggings",
+        "author_addresses",
+        "authors",
+        "developers",
+        "projects",
+        "developers_projects",
+        "people",
+        "readers",
+        "references",
+        "jobs",
     ];
 
     /// `Post.tagged_with(tag.id).limit(10).size`: `joins(:taggings).where(taggings: { tag_id: id })`
@@ -1797,8 +2609,17 @@ mod sti {
         use loco_orm_conformance::ar::assoc::t3::{SubStiPost, TaggingTaggable};
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let post = SubStiPost::new().title("fooo").body("baa").create(&tx).await.unwrap();
-        Tagging::new().taggable(TaggingTaggable::SubStiPost(post.id)).create(&tx).await.unwrap();
+        let post = SubStiPost::new()
+            .title("fooo")
+            .body("baa")
+            .create(&tx)
+            .await
+            .unwrap();
+        Tagging::new()
+            .taggable(TaggingTaggable::SubStiPost(post.id))
+            .create(&tx)
+            .await
+            .unwrap();
         let rows = post.related(SubStiPost::taggings).all(&tx).await;
         check("L2633", &relation("Tagging", &rows));
     }
@@ -1806,13 +2627,25 @@ mod sti {
     /// `Namespaced::Firm.joins(:clients).group(..).select(.. COUNT(clients.id) AS num_clients)`;
     /// the stored class is `Namespaced::Firm` (`store_full_sti_class`).
     #[tokio::test]
-    async fn associations__has_many_associations__test_joins_with_namespaced_model_should_use_correct_type() {
-        use loco_orm_conformance::ar::assoc::t3::{ClientsCompanies, NamespacedClient, NamespacedFirm, WhichNamespaced};
+    async fn associations__has_many_associations__test_joins_with_namespaced_model_should_use_correct_type(
+    ) {
         use loco_orm::TableAlias;
+        use loco_orm_conformance::ar::assoc::t3::{
+            ClientsCompanies, NamespacedClient, NamespacedFirm, WhichNamespaced,
+        };
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let firm = NamespacedFirm::new().name("Some Company").create(&tx).await.unwrap();
-        NamespacedClient::new().name("Some Client").firm_id(firm.id).create(&tx).await.unwrap();
+        let firm = NamespacedFirm::new()
+            .name("Some Company")
+            .create(&tx)
+            .await
+            .unwrap();
+        NamespacedClient::new()
+            .name("Some Client")
+            .firm_id(firm.id)
+            .create(&tx)
+            .await
+            .unwrap();
         let stats = NamespacedFirm::query()
             .join_as::<ClientsCompanies, _, _>(
                 NamespacedFirm::id.eq(ClientsCompanies::col(NamespacedClient::firm_id)),
@@ -1820,7 +2653,10 @@ mod sti {
             .filter(ClientsCompanies::col(NamespacedClient::type_).eq(WhichNamespaced::Client))
             .filter(NamespacedFirm::id.eq(firm.id))
             .group_by(NamespacedFirm::id)
-            .select((NamespacedFirm::id, count_of(ClientsCompanies::col(NamespacedClient::id))))
+            .select((
+                NamespacedFirm::id,
+                count_of(ClientsCompanies::col(NamespacedClient::id)),
+            ))
             .all(&tx)
             .await
             .unwrap();

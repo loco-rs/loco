@@ -12,8 +12,12 @@ async fn setup() -> Mig {
     m.apply(|s| {
         s.create_table("commenteds", |t| {
             t.id();
-            t.string("name").null().comment("Comment should help clarify the column purpose");
-            t.boolean("obvious").null().comment("Question is: should you comment obviously named objects?");
+            t.string("name")
+                .null()
+                .comment("Comment should help clarify the column purpose");
+            t.boolean("obvious")
+                .null()
+                .comment("Question is: should you comment obviously named objects?");
             t.string("content").null();
             t.index("name");
         });
@@ -40,7 +44,12 @@ async fn comment__test_default_primary_key_comment() {
         return;
     }
     let m = setup().await;
-    let col = m.db().schema().column("commenteds", "id").await.unwrap_or(None);
+    let col = m
+        .db()
+        .schema()
+        .column("commenteds", "id")
+        .await
+        .unwrap_or(None);
     check("L57", &col.and_then(|c| c.comment));
 }
 
@@ -50,7 +59,12 @@ async fn comment__test_column_created_in_block() {
         return;
     }
     let m = setup().await;
-    let col = m.db().schema().column("commenteds", "name").await.unwrap_or(None);
+    let col = m
+        .db()
+        .schema()
+        .column("commenteds", "name")
+        .await
+        .unwrap_or(None);
     check("L62", &col.as_ref().map(|c| Sym::new(rails_type(c.ty))));
     check("L63", &col.and_then(|c| c.comment));
 }
@@ -61,8 +75,18 @@ async fn comment__test_blank_columns_created_in_block() {
         return;
     }
     let m = setup().await;
-    for field in ["space_comment", "empty_comment", "nil_comment", "absent_comment"] {
-        let col = m.db().schema().column("blank_comments", field).await.unwrap_or(None);
+    for field in [
+        "space_comment",
+        "empty_comment",
+        "nil_comment",
+        "absent_comment",
+    ] {
+        let col = m
+            .db()
+            .schema()
+            .column("blank_comments", field)
+            .await
+            .unwrap_or(None);
         check("L69", &col.as_ref().map(|c| Sym::new(rails_type(c.ty))));
         check("L70", &col.and_then(|c| c.comment));
     }
@@ -74,7 +98,12 @@ async fn comment__test_blank_indexes_created_in_block() {
         return;
     }
     let m = setup().await;
-    let indexes = m.db().schema().indexes("blank_comments").await.unwrap_or_default();
+    let indexes = m
+        .db()
+        .schema()
+        .indexes("blank_comments")
+        .await
+        .unwrap_or_default();
     for index in indexes {
         check("L76", &index.comment);
     }
@@ -88,12 +117,19 @@ async fn comment__test_add_column_with_comment_later() {
     let mut m = setup().await;
     m.apply(|s| {
         s.add_column("commenteds", "rating", |c| {
-            c.integer().null().comment("I am running out of imagination");
+            c.integer()
+                .null()
+                .comment("I am running out of imagination");
         });
     })
     .await
     .unwrap_or_else(|e| panic!("add_column: {e}"));
-    let col = m.db().schema().column("commenteds", "rating").await.unwrap_or(None);
+    let col = m
+        .db()
+        .schema()
+        .column("commenteds", "rating")
+        .await
+        .unwrap_or(None);
     check("L85", &col.as_ref().map(|c| Sym::new(rails_type(c.ty))));
     check("L86", &col.and_then(|c| c.comment));
 }

@@ -4,11 +4,11 @@
 //! is the handle, not the thread. `assert_queries_count(n) { .. }` is the number of
 //! statements `capture` saw: a cache hit sends none.
 
+use loco_orm::raw;
+use loco_orm_conformance::ar::assoc::q2;
 use loco_orm_conformance::models::{CategoriesPost, Post, Task, Topic};
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
-use loco_orm::raw;
-use loco_orm_conformance::ar::assoc::q2;
 
 /// `fixtures :tasks, :topics, :categories, :posts, :categories_posts` (`query_cache_test.rb:10`).
 const FIXTURES: &[&str] = &["tasks", "topics", "categories", "posts", "categories_posts"];
@@ -19,7 +19,10 @@ fn size<E: Executor>(cache: &Cached<'_, E>) -> i64 {
 
 macro_rules! new_post {
     ($c:expr) => {
-        Post::new().title("a new post").body("and a body").create($c)
+        Post::new()
+            .title("a new post")
+            .body("and a body")
+            .create($c)
     };
 }
 
@@ -49,7 +52,13 @@ async fn query_cache__test_writes_should_always_clear_cache() {
     // `Post.lease_connection.uncached { Post.create!(..) }`: a write inside `uncached` still
     // empties the cache.
     let made = cache
-        .uncached(async |c| Post::new().title("a new post").body("and a body").create(c).await)
+        .uncached(async |c| {
+            Post::new()
+                .title("a new post")
+                .body("and a body")
+                .create(c)
+                .await
+        })
         .await;
     made.unwrap();
     check("L86", &size(&cache));
@@ -214,8 +223,14 @@ async fn query_cache__test_select_rows_with_cache() {
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
     let (_, sql) = capture(async {
-        let _ = Post::query().select((Post::id, Post::title)).all(&cache).await;
-        Post::query().select((Post::id, Post::title)).all(&cache).await
+        let _ = Post::query()
+            .select((Post::id, Post::title))
+            .all(&cache)
+            .await;
+        Post::query()
+            .select((Post::id, Post::title))
+            .all(&cache)
+            .await
     })
     .await;
     check("L455", &queries(&sql));
@@ -290,7 +305,12 @@ async fn query_cache__test_cache_is_ignored_for_locked_relations() {
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
     let (_, sql) = capture(async {
-        let lock = || Task::query().filter(Task::id.eq(Id::new(1))).for_update().all(&cache);
+        let lock = || {
+            Task::query()
+                .filter(Task::id.eq(Id::new(1)))
+                .for_update()
+                .all(&cache)
+        };
         let _ = lock().await;
         lock().await
     })
@@ -333,10 +353,7 @@ async fn query_cache__test_query_cache_doesnt_leak_cached_results_of_rolled_back
     let cache = Cached::new(&tx);
     let rollback = || Post::query().filter(Post::title.eq("rollback"));
     let post = Post::query().first(&cache).await.unwrap().unwrap();
-    for (inside, outside, plain) in [
-        ("L599", "L603", "L606"),
-        ("L612", "L618", "L621"),
-    ] {
+    for (inside, outside, plain) in [("L599", "L603", "L606"), ("L612", "L618", "L621")] {
         let seen = cache
             .transaction(async |sp| {
                 post.clone().change().title("rollback").update(sp).await?;
@@ -376,7 +393,10 @@ async fn query_cache__test_query_cache_uncached_dirties() {
     check("L794", &(size(&cache) - before));
     let held = size(&cache);
     let _ = cache.uncached(async |c| new_post!(c).await).await;
-    check("L798", &serde_json::json!({ "from": held, "to": size(&cache) }));
+    check(
+        "L798",
+        &serde_json::json!({ "from": held, "to": size(&cache) }),
+    );
 }
 
 #[tokio::test]
@@ -390,7 +410,10 @@ async fn query_cache__test_query_cache_connection_uncached_dirties() {
     check("L808", &(size(&cache) - before));
     let held = size(&cache);
     let _ = cache.uncached(async |c| new_post!(c).await).await;
-    check("L812", &serde_json::json!({ "from": held, "to": size(&cache) }));
+    check(
+        "L812",
+        &serde_json::json!({ "from": held, "to": size(&cache) }),
+    );
 }
 
 #[tokio::test]
@@ -404,13 +427,19 @@ async fn query_cache__test_query_cache_uncached_dirties_disabled_with_nested_cac
     let _ = cache
         .uncached_clean(async |c| c.cached(async |c| new_post!(c).await).await)
         .await;
-    check("L822", &serde_json::json!({ "from": held, "to": size(&cache) }));
+    check(
+        "L822",
+        &serde_json::json!({ "from": held, "to": size(&cache) }),
+    );
     let _ = Post::query().first(&cache).await;
     let held = size(&cache);
     let _ = cache
         .uncached_clean(async |c| c.cached(async |c| new_post!(c).await).await)
         .await;
-    check("L831", &serde_json::json!({ "from": held, "to": size(&cache) }));
+    check(
+        "L831",
+        &serde_json::json!({ "from": held, "to": size(&cache) }),
+    );
 }
 
 #[tokio::test]
@@ -420,7 +449,9 @@ async fn query_cache__test_find() {
     let cache = Cached::new(&tx);
     // `Task.cache { find; Task.uncached { find } }` empties the cache once: when the block ends.
     let _ = Task::query().find(1, &cache).await;
-    let _ = cache.uncached(async |c| Task::query().find(1, c).await).await;
+    let _ = cache
+        .uncached(async |c| Task::query().find(1, c).await)
+        .await;
     check("L991", &i64::try_from(cache.finish().clears).unwrap_or(-1));
 }
 
@@ -428,10 +459,16 @@ async fn query_cache__test_find() {
 async fn query_cache__test_enable_disable() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    check("L1009", &i64::try_from(Cached::new(&tx).finish().clears).unwrap_or(-1));
+    check(
+        "L1009",
+        &i64::try_from(Cached::new(&tx).finish().clears).unwrap_or(-1),
+    );
     let nested = Cached::new(&tx);
     nested.cached(async |_| {}).await;
-    check("L1013", &i64::try_from(nested.finish().clears).unwrap_or(-1));
+    check(
+        "L1013",
+        &i64::try_from(nested.finish().clears).unwrap_or(-1),
+    );
 }
 
 /// How many times `cache` was emptied while `write` ran.
@@ -451,7 +488,10 @@ async fn query_cache__test_update() {
     let cache = Cached::new(&tx);
     let n = clears_during(&cache, async {
         let task = Task::query().find(1, &cache).await?;
-        task.change().starting(tx.now().naive_utc()).update(&cache).await
+        task.change()
+            .starting(tx.now().naive_utc())
+            .update(&cache)
+            .await
     })
     .await;
     check("L1020", &n);
@@ -485,9 +525,21 @@ async fn query_cache__test_insert_all() {
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
     let now = tx.now().naive_utc();
-    let one = clears_during(&cache, Task::insert_many([Task::new().starting(now)]).on_conflict_ignore().run(&cache)).await;
+    let one = clears_during(
+        &cache,
+        Task::insert_many([Task::new().starting(now)])
+            .on_conflict_ignore()
+            .run(&cache),
+    )
+    .await;
     check("L1048", &one);
-    let many = clears_during(&cache, Task::insert_many([Task::new().starting(now)]).on_conflict_ignore().run(&cache)).await;
+    let many = clears_during(
+        &cache,
+        Task::insert_many([Task::new().starting(now)])
+            .on_conflict_ignore()
+            .run(&cache),
+    )
+    .await;
     check("L1052", &many);
 }
 
@@ -497,9 +549,17 @@ async fn query_cache__test_insert_all_bang() {
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
     let now = tx.now().naive_utc();
-    let one = clears_during(&cache, Task::insert_many([Task::new().starting(now)]).run(&cache)).await;
+    let one = clears_during(
+        &cache,
+        Task::insert_many([Task::new().starting(now)]).run(&cache),
+    )
+    .await;
     check("L1060", &one);
-    let many = clears_during(&cache, Task::insert_many([Task::new().starting(now)]).run(&cache)).await;
+    let many = clears_during(
+        &cache,
+        Task::insert_many([Task::new().starting(now)]).run(&cache),
+    )
+    .await;
     check("L1064", &many);
 }
 
@@ -509,9 +569,23 @@ async fn query_cache__test_upsert_all() {
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
     let now = tx.now().naive_utc();
-    let one = clears_during(&cache, Task::upsert(Task::new().starting(now)).on_conflict(Task::id).update_all_columns().run(&cache)).await;
+    let one = clears_during(
+        &cache,
+        Task::upsert(Task::new().starting(now))
+            .on_conflict(Task::id)
+            .update_all_columns()
+            .run(&cache),
+    )
+    .await;
     check("L1074", &one);
-    let many = clears_during(&cache, Task::upsert_many([Task::new().starting(now)]).on_conflict(Task::id).update_all_columns().run(&cache)).await;
+    let many = clears_during(
+        &cache,
+        Task::upsert_many([Task::new().starting(now)])
+            .on_conflict(Task::id)
+            .update_all_columns()
+            .run(&cache),
+    )
+    .await;
     check("L1078", &many);
 }
 
@@ -532,9 +606,18 @@ async fn query_cache__test_query_cache_lru_eviction() {
             raw::query::<(i64,)>(sql).all(cache).await
         }
     };
-    let (_, sql) = capture(async { let _ = select(1).await; let _ = select(2).await; select(1).await }).await;
+    let (_, sql) = capture(async {
+        let _ = select(1).await;
+        let _ = select(2).await;
+        select(1).await
+    })
+    .await;
     check("L1112", &queries(&sql));
-    let (_, sql) = capture(async { let _ = select(3).await; select(3).await }).await;
+    let (_, sql) = capture(async {
+        let _ = select(3).await;
+        select(3).await
+    })
+    .await;
     check("L1118", &queries(&sql));
     let (_, sql) = capture(select(1)).await;
     check("L1123", &queries(&sql));
@@ -548,7 +631,10 @@ async fn query_cache__test_cache_is_expired_by_habtm_update() {
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
     let n = clears_during(&cache, async {
-        let c = q2::Category::query().first(&cache).await?.expect("a category");
+        let c = q2::Category::query()
+            .first(&cache)
+            .await?
+            .expect("a category");
         let p = q2::Post::query().first(&cache).await?.expect("a post");
         p.assoc(q2::Post::categories).push(&c, &cache).await
     })
@@ -562,7 +648,10 @@ async fn query_cache__test_cache_is_expired_by_habtm_delete() {
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
     let p = q2::Post::query().find(1, &cache).await.unwrap();
-    check("L1098", &p.related(q2::Post::categories).exists(&cache).await);
+    check(
+        "L1098",
+        &p.related(q2::Post::categories).exists(&cache).await,
+    );
     // `p.categories.delete_all` is one DELETE on the join table.
     let join = CategoriesPost::query().filter(CategoriesPost::post_id.eq(1));
     let n = clears_during(&cache, join.delete_all(&cache)).await;
@@ -577,7 +666,12 @@ async fn query_cache__test_cache_passing_a_relation() {
     // `post.categories.select(:post_id)` through the cache.
     let post = q2::Post::query().first(&cache).await.unwrap().unwrap();
     let read = cache
-        .cached(async |c| post.related(q2::Post::categories).select(q2::Category::id).all(c).await)
+        .cached(async |c| {
+            post.related(q2::Post::categories)
+                .select(q2::Category::id)
+                .all(c)
+                .await
+        })
         .await;
     check("L380", &read.is_ok());
 }
@@ -590,7 +684,9 @@ async fn query_cache__test_cache_gets_cleared_after_migration() {
     // Warm the cache, change the schema through the cache's executor (DDL is a write, so it
     // empties the cache), read again.
     let _ = Post::query().find(1, &cache).await;
-    let _ = raw::execute("CREATE INDEX q2_posts_title ON posts (title)").run(&cache).await;
+    let _ = raw::execute("CREATE INDEX q2_posts_title ON posts (title)")
+        .run(&cache)
+        .await;
     let again = Post::query().find(1, &cache).await;
     check("L984", &again);
 }

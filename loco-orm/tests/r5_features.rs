@@ -65,6 +65,24 @@ async fn guide_select_state(db: &Db) -> Result<()> {
     Ok(())
 }
 
+/// Rails `Thing.from(Thing.all.distinct, Thing.quoted_table_name).select(:name).order(:name)`.
+async fn guide_from_query(db: &Db) -> Result<()> {
+    let direct = Thing::query().select(Thing::name).order_by(Thing::name.asc());
+    let derived = Thing::query()
+        .from_query(Thing::query().distinct())
+        .select(Thing::name)
+        .order_by(Thing::name.asc());
+    let sql = derived.to_sql_with_binds(db.dialect())?.0;
+    assert!(sql.contains("FROM (SELECT DISTINCT"), "{sql}");
+    assert_eq!(derived.all(db).await?, direct.all(db).await?);
+    // The conditions of the outer query read the derived table by the model's name.
+    let tea = Thing::query()
+        .from_query(Thing::query().filter(Thing::kind.eq("drink")))
+        .filter(Thing::name.eq("Tea"));
+    assert_eq!(tea.count(db).await?, 1);
+    Ok(())
+}
+
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
@@ -73,6 +91,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         Thing::new().name(name).kind(kind).create(db).await?;
     }
     guide_select_state(db).await?;
+    guide_from_query(db).await?;
     guide_create_or_find_by_scope(db).await?;
     Ok(())
 }

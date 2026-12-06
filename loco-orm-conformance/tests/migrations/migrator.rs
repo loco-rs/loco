@@ -6,7 +6,7 @@
 //! `Migrator.new(:up, migrations, …, target)` is `up_to(target)`; `:down` to a
 //! target is `down_to(target)`; `current_version` is the highest applied version
 //! in `status` (`mig::current_version`). Each test runs on a scratch database.
-use loco_orm::migrate::{Applied, Direction, Migrations, Migrator, MigrationState, Status};
+use loco_orm::migrate::{Applied, Direction, MigrationState, Migrations, Migrator, Status};
 use loco_orm_conformance::mig::{self, Mig, Step};
 use loco_orm_conformance::prelude::*;
 
@@ -412,9 +412,15 @@ async fn migrator__test_migrator_verbosity() {
     let m = Mig::new().await;
     // `Migration.verbose = true`; `message_count` is the lines the migrator wrote.
     let migrator = Migrator::new(m.db(), sensors(3)).verbose(true);
-    migrator.up_to(1).await.unwrap_or_else(|e| panic!("up: {e}"));
+    migrator
+        .up_to(1)
+        .await
+        .unwrap_or_else(|e| panic!("up: {e}"));
     check("L370", &migrator.take_messages().len());
-    migrator.down_to(0).await.unwrap_or_else(|e| panic!("down: {e}"));
+    migrator
+        .down_to(0)
+        .await
+        .unwrap_or_else(|e| panic!("down: {e}"));
     check("L375", &migrator.take_messages().len());
 }
 
@@ -422,9 +428,15 @@ async fn migrator__test_migrator_verbosity() {
 async fn migrator__test_migrator_verbosity_off() {
     let m = Mig::new().await;
     let migrator = Migrator::new(m.db(), sensors(3)).verbose(false);
-    migrator.up_to(1).await.unwrap_or_else(|e| panic!("up: {e}"));
+    migrator
+        .up_to(1)
+        .await
+        .unwrap_or_else(|e| panic!("up: {e}"));
     check("L383", &migrator.messages().len());
-    migrator.down_to(0).await.unwrap_or_else(|e| panic!("down: {e}"));
+    migrator
+        .down_to(0)
+        .await
+        .unwrap_or_else(|e| panic!("down: {e}"));
     check("L385", &migrator.messages().len());
 }
 
@@ -435,7 +447,10 @@ async fn migrator__test_migrator_output_when_running_multiple_migrations() {
     check("L429", &migrator.up().await.map(|a| a.len()).unwrap_or(0));
     // Nothing migrated from a duplicate run.
     check("L433", &migrator.up().await.map(|a| a.len()).unwrap_or(0));
-    check("L436", &migrator.down(1).await.map(|a| a.len()).unwrap_or(0));
+    check(
+        "L436",
+        &migrator.down(1).await.map(|a| a.len()).unwrap_or(0),
+    );
 }
 
 #[tokio::test]
@@ -443,5 +458,8 @@ async fn migrator__test_migrator_output_when_running_single_migration() {
     let m = Mig::new().await;
     let migrator = Migrator::new(m.db(), sensors(1));
     let result = migrator.run(1, Direction::Up).await;
-    check("L446", &result.ok().flatten().map(|a| a.version.to_string()));
+    check(
+        "L446",
+        &result.ok().flatten().map(|a| a.version.to_string()),
+    );
 }

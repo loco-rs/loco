@@ -182,9 +182,24 @@ mod sti {
     use loco_orm_conformance::prelude::*;
 
     const FIXTURES: &[&str] = &[
-        "authors", "author_addresses", "topics", "entrants", "developers", "people", "companies",
-        "developers_projects", "accounts", "categories", "categorizations", "categories_posts",
-        "posts", "comments", "tags", "taggings", "cars", "minivans",
+        "authors",
+        "author_addresses",
+        "topics",
+        "entrants",
+        "developers",
+        "people",
+        "companies",
+        "developers_projects",
+        "accounts",
+        "categories",
+        "categorizations",
+        "categories_posts",
+        "posts",
+        "comments",
+        "tags",
+        "taggings",
+        "cars",
+        "minivans",
     ];
 
     /// `Author.eager_load(posts: { special_comments: { post: [..] } })`: the preload reaches
@@ -209,10 +224,17 @@ mod sti {
             .unwrap();
         let plain: Vec<&Author> = authors.iter().map(|a| &**a).collect();
         check("L626", &plain);
-        let post = authors[0].posts().iter().find(|p| p.id.into_inner() == 4).unwrap();
+        let post = authors[0]
+            .posts()
+            .iter()
+            .find(|p| p.id.into_inner() == 4)
+            .unwrap();
         let (_, sql) = capture(async {
             let back = post.special_comments()[0].post();
-            (back.special_comments().len(), back.very_special_comment().is_some())
+            (
+                back.special_comments().len(),
+                back.very_special_comment().is_some(),
+            )
         })
         .await;
         check("L627", &sql.statements.len());

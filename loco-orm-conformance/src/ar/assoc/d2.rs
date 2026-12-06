@@ -25,7 +25,11 @@ fn note(id: i64, event: &str, op: Op) {
 
 /// Every commit and rollback the `D2Topic` rows heard since the last call, as `(id, "kind:op")`.
 pub fn take_rows() -> Vec<(i64, String)> {
-    std::mem::take(&mut *ROWS.lock().unwrap_or_else(std::sync::PoisonError::into_inner))
+    std::mem::take(
+        &mut *ROWS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner),
+    )
 }
 
 /// How many `kind` events (`"commit"` / `"rollback"`) the row `id` heard, of the log `rows`.
