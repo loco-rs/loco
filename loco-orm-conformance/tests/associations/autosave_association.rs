@@ -18,7 +18,7 @@ async fn pirate_with_ship(tx: &Transaction<'_>) -> (Pirate, Ship) {
     let pirate = Pirate::new().catchphrase(CATCH).create(tx).await.unwrap();
     let ship = pirate
         .assoc(Pirate::ship)
-        .create(tx, Ship::new().name("Nights Dirty Lightning"))
+        .create(Ship::new().name("Nights Dirty Lightning"), tx)
         .await
         .unwrap();
     (pirate, ship)
@@ -239,7 +239,7 @@ async fn autosave_association__test_should_destroy_has_many_as_part_of_the_save_
     let mut birds = Vec::new();
     for i in 0..2 {
         let name = format!("birds_{i}");
-        birds.push(pirate.assoc(Pirate::birds).create(&tx, Bird::new().name(name.as_str())).await.unwrap());
+        birds.push(pirate.assoc(Pirate::birds).create(Bird::new().name(name.as_str()), &tx).await.unwrap());
     }
     check("L1354", &(Bird::find(birds[0].id, &tx).await.is_ok() && Bird::find(birds[1].id, &tx).await.is_ok()));
     Graph::of(&pirate)
@@ -260,7 +260,7 @@ async fn autosave_association__test_should_skip_validation_on_has_many_if_marked
     let mut birds = Vec::new();
     for i in 0..2 {
         let name = format!("birds_{i}");
-        birds.push(pirate.assoc(Pirate::birds).create(&tx, Bird::new().name(name.as_str())).await.unwrap());
+        birds.push(pirate.assoc(Pirate::birds).create(Bird::new().name(name.as_str()), &tx).await.unwrap());
     }
     let blank = |b: &Bird| Graph::update(b.clone().change().name(""));
     check(
@@ -518,7 +518,7 @@ async fn autosave_association__test_should_save_if_previously_saved() {
     // `ship.create_pirate(..)`: a second pirate replaces the first.
     let (ship, _) = ship
         .assoc(Ship::pirate)
-        .create(&tx, Pirate::new().catchphrase("Savvy?"))
+        .create(Pirate::new().catchphrase("Savvy?"), &tx)
         .await
         .unwrap();
     check(
@@ -533,7 +533,7 @@ async fn pirate_with_birds(tx: &Transaction<'_>) -> (Pirate, Vec<Bird>) {
     let pirate = Pirate::new().catchphrase(CATCH).create(tx).await.unwrap();
     let mut birds = Vec::new();
     for name in ["Posideons Killer", "Killer bandita Dionne"] {
-        birds.push(pirate.assoc(Pirate::birds).create(tx, Bird::new().name(name)).await.unwrap());
+        birds.push(pirate.assoc(Pirate::birds).create(Bird::new().name(name), tx).await.unwrap());
     }
     (pirate, birds)
 }
@@ -681,7 +681,7 @@ async fn autosave_association__test_should_allow_to_bypass_validations_on_associ
     let mut parts = Vec::new();
     for i in 0..2 {
         let name = format!("part {i}");
-        parts.push(ship.assoc(Ship::parts).create(&tx, ShipPart::new().name(name.as_str())).await.unwrap());
+        parts.push(ship.assoc(Ship::parts).create(ShipPart::new().name(name.as_str()), &tx).await.unwrap());
     }
     // Three levels: pirate, ship, parts; `save(validate: false)` reaches all of them.
     let ship_graph = Graph::update(ship.clone().change().name(""))
@@ -748,7 +748,7 @@ async fn autosave_association__test_should_not_save_and_return_false_if_a_callba
     let pirate = CancelPirate::new().catchphrase(CATCH).create(&tx).await.unwrap();
     let child = pirate
         .assoc(CancelPirate::birds)
-        .create(&tx, CancelBird::new().name("Posideons Killer"))
+        .create(CancelBird::new().name("Posideons Killer"), &tx)
         .await
         .unwrap();
     let saved = Graph::update(pirate.clone().change().catchphrase("Changed"))

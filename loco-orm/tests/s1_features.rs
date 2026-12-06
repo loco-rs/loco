@@ -331,9 +331,9 @@ async fn habtm_checks(db: &Db, dialect: Dialect) -> Result<()> {
     let math = Course::new().title("Math").create(db).await?;
     let art = Course::new().title("Art").create(db).await?;
     // Link through either side; the join table has no model.
-    ann.assoc(Student::courses).push(db, &math).await?;
-    ann.assoc(Student::courses).push(db, &art).await?;
-    math.assoc(Course::students).push(db, &zed).await?;
+    ann.assoc(Student::courses).push(&math, db).await?;
+    ann.assoc(Student::courses).push(&art, db).await?;
+    math.assoc(Course::students).push(&zed, db).await?;
 
     let names = |students: Vec<Student>| students.into_iter().map(|s| s.name).collect::<Vec<_>>();
     let titles = |courses: Vec<Course>| courses.into_iter().map(|c| c.title).collect::<Vec<_>>();
@@ -364,7 +364,7 @@ async fn habtm_checks(db: &Db, dialect: Dialect) -> Result<()> {
     Course::query().filter(Course::title.eq("Empty")).delete_all(db).await?;
 
     // Detach removes the link, not the rows.
-    assert_eq!(ann.assoc(Student::courses).delete(db, &art).await?, 1);
+    assert_eq!(ann.assoc(Student::courses).delete(&art, db).await?, 1);
     assert_eq!(titles(ann.related(Student::courses).all(db).await?), ["Math"]);
     assert_eq!(Course::query().count(db).await?, 2);
 
@@ -527,10 +527,10 @@ mod guide43_1 {
     #[has_and_belongs_to_many(students: Student, join_table = "g43_courses_students")]
     pub struct Course { pub id: Id<Course>, pub title: String }
     async fn guide_habtm(db: &Db, ann: &Student, math: &Course) -> Result<()> {
-    ann.assoc(Student::courses).push(db, math).await?;
+    ann.assoc(Student::courses).push(math, db).await?;
     let courses = ann.related(Student::courses).all(db).await?;
     let taking: Vec<String> = Student::query().join(Student::courses).select(Course::title).all(db).await?;
-    ann.assoc(Student::courses).delete(db, math).await?;
+    ann.assoc(Student::courses).delete(math, db).await?;
     let _ = (courses, taking);
     Ok(()) }
 }

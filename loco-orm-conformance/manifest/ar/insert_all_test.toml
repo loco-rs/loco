@@ -641,10 +641,8 @@ area = "persistence"
 ruby = "test_upsert_all_works_with_partitioned_indexes"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R15)"
-decision = "D162"
+status = "port"
 dialects = ["postgres"]
-tags = ["partitioned-tables"]
 
 [[test]]
 id = "insert_all__test_insert_all_with_enum_values"
@@ -684,9 +682,9 @@ area = "persistence"
 ruby = "test_insert_all_resets_relation"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
 decision = "D162"
-tags = ["was:na(R01)", "t1e:was:port", "loaded-relation-state"]
+tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "insert_all__test_insert_all_create_with"
@@ -739,9 +737,9 @@ area = "persistence"
 ruby = "test_upsert_all_resets_relation"
 class = "InsertAllTest"
 kind = "def"
-status = "na(R01)"
+status = "port"
 decision = "D162"
-tags = ["was:na(R01)", "t1e:was:port", "loaded-relation-state"]
+tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "insert_all__test_upsert_all_create_with"

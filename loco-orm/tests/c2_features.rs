@@ -171,20 +171,20 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // `<<`: one INSERT into the join table.
     let projects = ann.assoc(Dev::projects);
-    projects.push(db, &p1).await?;
+    projects.push(&p1, db).await?;
     assert_eq!(
         seen.take(),
         ["INSERT INTO \"c2f_devs_projects\" (\"dev_id\", \"project_id\") VALUES (?, ?)"]
     );
     // `concat(a, b)` is one statement; a second `<<` of a linked record adds a second row.
-    projects.push_all(db, &[p2.clone(), p2.clone()]).await?;
+    projects.push_all(&[p2.clone(), p2.clone()], db).await?;
     assert_eq!(seen.take().len(), 1);
-    assert_eq!(projects.count(db).await?, 3);
-    assert!(projects.contains(db, &p2).await?);
-    assert!(!projects.contains(db, &p3).await?);
+    assert_eq!(ann.related(Dev::projects).count(db).await?, 3);
+    assert!(projects.contains(&p2, db).await?);
+    assert!(!projects.contains(&p3, db).await?);
     seen.take();
     // `delete` removes every join row of the pair and leaves the target.
-    assert_eq!(projects.delete(db, &p2).await?, 2);
+    assert_eq!(projects.delete(&p2, db).await?, 2);
     assert_eq!(
         seen.take()[0],
         "DELETE FROM \"c2f_devs_projects\" WHERE \"c2f_devs_projects\".\"dev_id\" = ? AND \"c2f_devs_projects\".\"project_id\" IN (?)"
@@ -192,14 +192,14 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(Project::query().count(db).await?, 3);
 
     // `create`: the target, then the join row, in one transaction.
-    let made = projects.create(db, Project::new().name("made")).await?;
+    let made = projects.create(Project::new().name("made"), db).await?;
     assert_eq!(made.name, "made");
     assert_eq!(projects.ids(db).await?.len(), 2);
-    assert!(made.assoc(Project::devs).contains(db, &ann).await?);
+    assert!(made.assoc(Project::devs).contains(&ann, db).await?);
 
     // `replace`: only the difference is written.
     seen.take();
-    assert_eq!(projects.replace(db, &[p1.clone(), p3.clone()]).await?, 1);
+    assert_eq!(projects.replace(&[p1.clone(), p3.clone()], db).await?, 1);
     let statements = seen.take();
     assert_eq!(statements.len(), 3, "{statements:?}"); // read, delete, insert
     let mut names: Vec<String> = projects.load(db).await?.iter().map(|p| p.name.clone()).collect();
@@ -209,18 +209,18 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // `ids=`: `NotFound` for a missing row, nothing written.
     let missing = Id::<Project>::new(9999);
     assert!(matches!(
-        projects.set_ids(db, [p1.id, missing]).await,
+        projects.set_ids([p1.id, missing], db).await,
         Err(Error::NotFound { .. })
     ));
-    assert_eq!(projects.count(db).await?, 2);
-    projects.set_ids(db, [p2.id]).await?;
+    assert_eq!(ann.related(Dev::projects).count(db).await?, 2);
+    projects.set_ids([p2.id], db).await?;
     assert_eq!(projects.ids(db).await?, vec![p2.id]);
 
     // The other owner is untouched; `clear` takes the links and keep the rows.
-    bob.assoc(Dev::projects).push(db, &p1).await?;
+    bob.assoc(Dev::projects).push(&p1, db).await?;
     assert_eq!(projects.clear(db).await?, 1);
-    assert!(projects.is_empty(db).await?);
-    assert_eq!(bob.assoc(Dev::projects).count(db).await?, 1);
+    assert!(!ann.related(Dev::projects).exists(db).await?);
+    assert_eq!(bob.related(Dev::projects).count(db).await?, 1);
     assert_eq!(Project::query().count(db).await?, 4);
     assert_eq!(bob.assoc(Dev::projects).clear(db).await?, 1);
     habtm_replace_reads_the_join_table(db, &seen).await?;
@@ -235,26 +235,26 @@ async fn habtm_replace_reads_the_join_table(db: &Db, seen: &Seen) -> Result<()> 
     let dev = Dev::new().name("Scoped").create(db).await?;
     let a = Project::new().name("p1").create(db).await?;
     let b = Project::new().name("other").create(db).await?;
-    dev.assoc(Dev::projects).push_all(db, &[a.clone(), b.clone()]).await?;
+    dev.assoc(Dev::projects).push_all(&[a.clone(), b.clone()], db).await?;
 
     // The scoped relation sees `a` only; `replace` must still see both join rows.
     let scoped = dev.assoc(Dev::p1_projects);
-    assert_eq!(scoped.count(db).await?, 1);
+    assert_eq!(dev.related(Dev::p1_projects).count(db).await?, 1);
     seen.take();
-    assert_eq!(scoped.replace(db, &[a.clone(), b.clone()]).await?, 0);
+    assert_eq!(scoped.replace(&[a.clone(), b.clone()], db).await?, 0);
     let statements = seen.take();
     assert_eq!(
         statements[0],
         "SELECT \"c2f_devs_projects\".\"project_id\" FROM \"c2f_devs_projects\" WHERE \"c2f_devs_projects\".\"dev_id\" = ?"
     );
     assert_eq!(statements.len(), 1, "{statements:?}"); // nothing to delete or insert
-    assert_eq!(dev.assoc(Dev::projects).count(db).await?, 2);
+    assert_eq!(dev.related(Dev::projects).count(db).await?, 2);
 
     // A repeated target is linked once.
     let projects = dev.assoc(Dev::projects);
     projects.clear(db).await?;
-    assert_eq!(projects.replace(db, &[a.clone(), a.clone()]).await?, 1);
-    assert_eq!(projects.count(db).await?, 1);
+    assert_eq!(projects.replace(&[a.clone(), a.clone()], db).await?, 1);
+    assert_eq!(dev.related(Dev::projects).count(db).await?, 1);
     projects.clear(db).await?;
 
     // The writers of a deprecated habtm are reported.
@@ -263,8 +263,8 @@ async fn habtm_replace_reads_the_join_table(db: &Db, seen: &Seen) -> Result<()> 
     db.on_deprecated_association(move |u, _| sink.lock().unwrap().push(*u));
     db.set_deprecated_associations(DeprecatedAssociations::mode(DeprecationMode::Notify));
     let old = dev.assoc(Dev::old_projects);
-    old.replace(db, &[a.clone()]).await?;
-    old.set_ids(db, [a.id]).await?;
+    old.replace(&[a.clone()], db).await?;
+    old.set_ids([a.id], db).await?;
     let contexts: Vec<_> = std::mem::take(&mut *uses.lock().unwrap())
         .iter()
         .map(|u| u.context)
@@ -287,7 +287,7 @@ async fn through_and_counters(db: &Db) -> Result<()> {
 
     // A through link's scope (`favorite: true`) is written on the join row it creates.
     seen.take();
-    club.assoc(Club::favorites).push(db, &ann).await?;
+    club.assoc(Club::favorites).push(&ann, db).await?;
     assert_eq!(
         seen.take(),
         ["INSERT INTO \"c2f_memberships\" (\"club_id\", \"member_id\", \"favorite\") VALUES (?, ?, ?)"]
@@ -296,32 +296,32 @@ async fn through_and_counters(db: &Db) -> Result<()> {
     // `create_with` / `push_with` write attributes of the join row explicitly.
     let made = club
         .assoc(Club::members)
-        .create_with(db, Member::new().name("Cy"), Membership::new().note("founder"))
+        .create_with(Member::new().name("Cy"), Membership::new().note("founder"), db)
         .await?;
     let join = club.related(Club::memberships).order_by(Membership::id.desc()).first(db).await?.unwrap();
     assert_eq!((join.member_id, join.note.as_deref()), (made.id, Some("founder")));
-    club.assoc(Club::members).push_with(db, &bob, Membership::new().note("guest")).await?;
+    club.assoc(Club::members).push_with(&bob, Membership::new().note("guest"), db).await?;
     assert_eq!(club.related(Club::members).count(db).await?, 3);
 
     // A target listed twice is linked twice (Rails' `post.people = [a, a]`, which its own test
     // pins); `replace` adds only the missing links.
     let members = club.assoc(Club::members);
     members.clear(db).await?;
-    assert_eq!(members.replace(db, &[ann.clone(), ann.clone()]).await?, 2);
-    assert_eq!(members.count(db).await?, 2);
-    assert_eq!(members.replace(db, &[ann.clone(), ann.clone()]).await?, 0);
-    members.replace(db, &[ann.clone()]).await?;
-    assert_eq!(members.count(db).await?, 2);
-    members.replace(db, &[bob.clone()]).await?;
+    assert_eq!(members.replace(&[ann.clone(), ann.clone()], db).await?, 2);
+    assert_eq!(club.related(Club::members).count(db).await?, 2);
+    assert_eq!(members.replace(&[ann.clone(), ann.clone()], db).await?, 0);
+    members.replace(&[ann.clone()], db).await?;
+    assert_eq!(club.related(Club::members).count(db).await?, 2);
+    members.replace(&[bob.clone()], db).await?;
     assert_eq!(members.ids(db).await?, vec![bob.id]);
     members.clear(db).await?;
-    assert!(members.is_empty(db).await?);
+    assert!(!club.related(Club::members).exists(db).await?);
 
     // `clear` / `delete_all` keep the owner's counter cache.
     let topic = Topic::new().create(db).await?;
     let replies = topic.assoc(Topic::replies);
     for _ in 0..3 {
-        replies.create(db, Reply::new()).await?;
+        replies.create(Reply::new(), db).await?;
     }
     assert_eq!(topic.reload(db).await?.replies_count, 3);
     assert_eq!(replies.clear(db).await?, 3);
@@ -335,12 +335,12 @@ async fn guide_example(db: &Db) -> Result<()> {
     let a = Project::new().name("a").create(db).await?;
     let b = Project::new().name("b").create(db).await?;
     let projects = dev.assoc(Dev::projects);
-    projects.push(db, &a).await?; // `dev.projects << a`
-    projects.create(db, Project::new().name("c")).await?; // `dev.projects.create(name: "c")`
-    projects.replace(db, &[b.clone()]).await?; // `dev.projects = [b]`
+    projects.push(&a, db).await?; // `dev.projects << a`
+    projects.create(Project::new().name("c"), db).await?; // `dev.projects.create(name: "c")`
+    projects.replace(&[b.clone()], db).await?; // `dev.projects = [b]`
     assert_eq!(projects.ids(db).await?, vec![b.id]);
-    projects.set_ids(db, [a.id, b.id]).await?; // `dev.project_ids = [..]`
-    assert_eq!(projects.count(db).await?, 2);
+    projects.set_ids([a.id, b.id], db).await?; // `dev.project_ids = [..]`
+    assert_eq!(dev.related(Dev::projects).count(db).await?, 2);
     Ok(())
 }
 

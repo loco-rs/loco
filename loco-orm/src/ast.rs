@@ -259,6 +259,7 @@ impl Node {
             Self::IsNull(expr)
             | Self::IsNotNull(expr)
             | Self::In { expr, .. }
+            | Self::InQuery { expr, .. }
             | Self::Between { expr, .. }
             | Self::Like { expr, .. }
             | Self::StartsWith { expr, .. }

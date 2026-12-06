@@ -105,7 +105,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let blues = Team::new().name("Blues").create(db).await?;
 
     // has_one: create, reload.
-    let ann = reds.assoc(Team::captain).create(db, Player::new().name("Ann")).await?;
+    let ann = reds.assoc(Team::captain).create(Player::new().name("Ann"), db).await?;
     seen.take();
     let again = reds.assoc(Team::captain).reload(db).await?.unwrap();
     assert_eq!(again.id, ann.id);
@@ -123,7 +123,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert!(seen.take().is_empty());
     let greens = built.create(db).await?;
     assert_eq!(Player::find(bob.id, db).await?.team_id, None);
-    let bob = bob.assoc(Player::team).set(db, &greens).await?;
+    let bob = bob.assoc(Player::team).set(&greens, db).await?;
     seen.take();
     let team = bob.assoc(Player::team).reload(db).await?.unwrap();
     assert_eq!(team.id, greens.id);
@@ -137,14 +137,14 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let a = Tag::new().name("a").create(db).await?;
     let b = Tag::new().name("b").create(db).await?;
     let c = Tag::new().name("c").create(db).await?;
-    reds.assoc(Team::tags).replace(db, &[a.clone(), b.clone()]).await?;
+    reds.assoc(Team::tags).replace(&[a.clone(), b.clone()], db).await?;
     let names = |t: &Team| {
         let q = t.related(Team::tags).order_by(Tag::id).all(db);
         async move { Ok::<_, Error>(q.await?.into_iter().map(|t| t.name).collect::<Vec<_>>()) }
     };
     assert_eq!(names(&reds).await?, ["a", "b"]);
     seen.take();
-    reds.assoc(Team::tags).replace(db, &[b.clone(), c.clone()]).await?;
+    reds.assoc(Team::tags).replace(&[b.clone(), c.clone()], db).await?;
     assert_eq!(names(&reds).await?, ["b", "c"]);
     let sql = plain(seen.take());
     assert_eq!(
@@ -157,16 +157,16 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // The tag rows are untouched; an unchanged list sends no write.
     assert_eq!(Tag::query().count(db).await?, 3);
     seen.take();
-    reds.assoc(Team::tags).replace(db, &[c.clone(), b.clone()]).await?;
+    reds.assoc(Team::tags).replace(&[c.clone(), b.clone()], db).await?;
     assert_eq!(plain(seen.take()).len(), 1, "only the read of the linked keys");
     // reattach_ids: by key; an unknown key is NotFound and nothing changes.
-    reds.assoc(Team::tags).set_ids(db, [a.id]).await?;
+    reds.assoc(Team::tags).set_ids([a.id], db).await?;
     assert_eq!(names(&reds).await?, ["a"]);
-    let missing = reds.assoc(Team::tags).set_ids(db, [b.id, Id::new(9999)]).await;
+    let missing = reds.assoc(Team::tags).set_ids([b.id, Id::new(9999)], db).await;
     assert!(matches!(missing, Err(Error::NotFound { .. })));
     assert_eq!(names(&reds).await?, ["a"]);
     // clearing is the empty list.
-    reds.assoc(Team::tags).replace(db, &[]).await?;
+    reds.assoc(Team::tags).replace(&[], db).await?;
     assert_eq!(names(&reds).await?, Vec::<String>::new());
     guide_example(db).await
 }
@@ -174,11 +174,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 /// The guide's example (`docs/guide/querying.md` §58).
 async fn guide_example(db: &Db) -> Result<()> {
     let team = Team::new().name("Gold").create(db).await?;
-    let captain = team.assoc(Team::captain).create(db, Player::new().name("Cy")).await?;
+    let captain = team.assoc(Team::captain).create(Player::new().name("Cy"), db).await?;
     let fresh = team.assoc(Team::captain).reload(db).await?;
     assert_eq!(fresh.map(|p| p.id), Some(captain.id));
     let tag = Tag::new().name("x").create(db).await?;
-    team.assoc(Team::tags).replace(db, &[tag]).await?;
+    team.assoc(Team::tags).replace(&[tag], db).await?;
     Ok(())
 }
 

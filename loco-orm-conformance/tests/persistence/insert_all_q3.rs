@@ -94,3 +94,35 @@ async fn insert_all__test_upsert_all_does_not_perform_an_upsert_if_a_partial_ind
         .await;
     check("L549", &names);
 }
+
+#[tokio::test]
+async fn insert_all__test_upsert_all_works_with_partitioned_indexes() {
+    // PostgreSQL only: SQLite has no partitioned tables, and Rails skips the row there.
+    if rails_skipped() {
+        return;
+    }
+    use loco_orm_conformance::ar::assoc::q3::Measurement;
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let day = |d: u32, m: u32| loco_orm::Date::from_ymd_opt(2026, m, d).unwrap();
+    // The recorded days are `1.days.ago`, `2.days.ago`, `3.days.ago` of the recording date.
+    let row = |city: &str, logdate, t, s| Measurement::new().city_id(city).logdate(logdate).peaktemp(t).unitsales(s);
+    Measurement::upsert_many([
+        row("1", day(1, 12), 1, 1),
+        row("2", day(30, 11), 2, 2),
+        row("2", day(29, 11), 0, 0),
+    ])
+    .on_conflict((Measurement::logdate, Measurement::city_id))
+    .update_all_columns()
+    .run(&tx)
+    .await
+    .unwrap();
+    let by_city = |city: &'static str| {
+        Measurement::query()
+            .filter(Measurement::city_id.eq(city))
+            .select((Measurement::logdate, Measurement::peaktemp, Measurement::unitsales))
+            .all(&tx)
+    };
+    check("L775", &by_city("1").await);
+    check("L777", &by_city("2").await);
+}

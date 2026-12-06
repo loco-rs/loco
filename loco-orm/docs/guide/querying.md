@@ -2037,10 +2037,10 @@ let cooking = Author::query().join(Author::tags).filter(Tag::name.eq("cooking"))
 # #[has_and_belongs_to_many(students: Student, join_table = "g43_courses_students")]
 # pub struct Course { pub id: Id<Course>, pub title: String }
 # async fn guide_habtm(db: &Db, ann: &Student, math: &Course) -> Result<()> {
-ann.assoc(Student::courses).push(db, math).await?;
+ann.assoc(Student::courses).push(math, db).await?;
 let courses = ann.related(Student::courses).all(db).await?;
 let taking: Vec<String> = Student::query().join(Student::courses).select(Course::title).all(db).await?;
-ann.assoc(Student::courses).delete(db, math).await?;
+ann.assoc(Student::courses).delete(math, db).await?;
 # let _ = (courses, taking);
 # Ok(()) }
 ```
@@ -2213,7 +2213,8 @@ are ambiguous; ask for one of them.
 
 `record.assoc(Rel)` answers the writer proxy of a relation (Rails `post.comments.create`,
 `author.profile = ..`). It is explicit in the connection and never loads anything: each call
-is its own statement, in one transaction when it is more than one.
+is its own statement, in one transaction when it is more than one. The connection is the
+last argument of every writer, as everywhere in loco-orm.
 
 ```rust
 # #[model(table = "w1g_authors")]
@@ -2233,16 +2234,19 @@ is its own statement, in one transaction when it is more than one.
 # async fn guide_assoc(db: &Db) -> Result<()> {
 let author = Author::new().name("Dee").create(db).await?;
 // `author.books.create(title: ..)`: the key of the owner is filled in.
-let book = author.assoc(Author::books).create(db, Book::new().title("Typed")).await?;
+let book = author.assoc(Author::books).create(Book::new().title("Typed"), db).await?;
 // `book.tags.create(..)` through the join model: the tag, then its join row.
-let tag = book.assoc(Book::tags).create(db, Tag::new().name("new")).await?;
+let tag = book.assoc(Book::tags).create(Tag::new().name("new"), db).await?;
 // `author.books.clear`: `dependent: :nullify` sets the key to NULL.
 author.assoc(Author::books).clear(db).await?;
 # let _ = tag; Ok(()) }
 ```
 
-- `has_many`: `build` (no statement), `create`, `push` (`<<`), `delete`, `destroy`, `clear`,
-  `destroy_all`, `replace` (`=`), `set_ids` (`_ids=`). `delete` follows `dependent`
+- `has_many`: `build` (no statement), `create`, `push` (`<<`), `delete`, `clear`,
+  `delete_all(how, db)`, `replace` (`=`), `set_ids` (`_ids=`). `replace` and `set_ids` answer how
+  many children were added; read the collection with `related` afterwards. To destroy a child
+  with its callbacks write `child.delete(db)` (unlike the old proxy `destroy`, it does not check that
+  the child is this owner's, and it runs outside the proxy's transaction). `delete` follows `dependent`
   (nothing: the key is nulled; `delete`: row by row; `delete_all`: one statement);
   `destroy` always runs each row's own delete with its hooks. `clear` is `delete_all`:
   a `delete` or `delete_all` relation deletes, any other nulls the key.
@@ -2361,10 +2365,10 @@ current target from the database (`firm.reload_account`), and `build` on a `belo
 is a create shape for the target that writes nothing.
 
 ```rust,ignore
-let captain = team.assoc(Team::captain).create(&db, Player::new().name("Cy")).await?;
+let captain = team.assoc(Team::captain).create(Player::new().name("Cy"), &db).await?;
 let fresh = team.assoc(Team::captain).reload(&db).await?;          // Option<Player>
 let green = player.assoc(Player::team).build(Team::new().name("Greens")).create(&db).await?;
-let player = player.assoc(Player::team).set(&db, &green).await?;   // store the key
+let player = player.assoc(Player::team).set(&green, &db).await?;   // store the key
 ```
 
 `developer.projects = [..]` and `developer.project_ids = [..]` over a
@@ -2374,16 +2378,18 @@ exactly those targets are linked. The join rows of the targets that left go in o
 row is `NotFound` and nothing changes.
 
 ```rust,ignore
-team.assoc(Team::tags).replace(&db, &[a, b]).await?;
-team.assoc(Team::tags).set_ids(&db, [a.id]).await?;
+team.assoc(Team::tags).replace(&[a, b], &db).await?;
+team.assoc(Team::tags).set_ids([a.id], &db).await?;
 ```
 
 ## 52. Collection operations: reading, batching, a loaded collection
 
-`record.assoc(Rel)` is also where Rails' collection reads live (`post.comments.size`, `include?`,
-`comment_ids`, `find_each`, `first_or_create`, `delete_all(:destroy)`). Everything takes the
-connection and runs one statement; **nothing is loaded, cached or counted behind your back**.
-When you want the rows in memory, say so: `load(&db)` answers a `Loaded<R>` value.
+`record.assoc(Rel)` keeps the reads that need the owner's key (`load`, `contains`, `ids`,
+`collection`) and the writes `first_or_create`, `find_or_create_by`, `delete_all`. Every other
+read of a collection (`count`, `exists`, `first`, `last`, `find_each`, ..) is a query:
+`post.related(Post::comments).count(&db)`. Everything takes the connection last and runs one
+statement; **nothing is loaded, cached or counted behind your back**. When you want the rows in
+memory, say so: `load(&db)` answers a `Collection<R>` value.
 
 ```rust
 # #[model(table = "c1g_authors")]
@@ -2395,43 +2401,44 @@ When you want the rows in memory, say so: `load(&db)` answers a `Loaded<R>` valu
 # async fn guide_collection(db: &Db) -> Result<()> {
 let author = Author::new().name("Guide").create(db).await?;
 let books = author.assoc(Author::books);
-books.create(db, Book::new().title("One")).await?;
+books.create(Book::new().title("One"), db).await?;
 
-let n = books.count(db).await?;                // `size` of an unloaded collection: a COUNT
-let any = books.exists(db).await?;             // `any?` / `exists?`
+let n = author.related(Author::books).count(db).await?;   // `size` of an unloaded collection: a COUNT
+let any = author.related(Author::books).exists(db).await?; // `any?` / `exists?`
 let ids = books.ids(db).await?;                // `book_ids`
-let first = books.first_or_create(db, Book::new().title("Fallback")).await?;
-let made = books.find_or_create_by(db, Book::title.eq("Two"), Book::new().title("Two")).await?;
-let inside = books.contains(db, &made).await?; // `include?`: one SELECT by key within the owner
+let (first, _created) = books.first_or_create(Book::new().title("Fallback"), db).await?;
+let (made, _created) = books.find_or_create_by(Book::title.eq("Two"), Book::new().title("Two"), db).await?;
+let inside = books.contains(&made, db).await?; // `include?`: one SELECT by key within the owner
 
 // A loaded collection is a value, a snapshot: it never refreshes itself.
 let mut loaded = books.load(db).await?;        // `load_target`
-loaded.append(books.create(db, Book::new().title("Three")).await?);
+loaded.append(books.create(Book::new().title("Three"), db).await?);
 let size = loaded.size(db).await?;             // from memory: no statement
 loaded.reset();                                // `reset`: forget the rows
 let again = loaded.reload(db).await?.len();    // `reload`: read them again
 
 // Batches walk the primary key, `batch_size` rows per statement.
-books.find_each(100, db, async |book: Book| { let _ = book.title; Ok(()) }).await?;
-books.find_in_batches(100, db, async |rows: Vec<Book>| { let _ = rows.len(); Ok(()) }).await?;
+author.related(Author::books).find_each(100, db, async |book: Book| { let _ = book.title; Ok(()) }).await?;
+author.related(Author::books).find_in_batches(100, db, async |rows: Vec<Book>| { let _ = rows.len(); Ok(()) }).await?;
 
 // `delete_all(:destroy)`: the strategy is an argument, whatever `dependent` says.
-books.delete_all(db, Dependent::Delete).await?;
+books.delete_all(Dependent::Delete, db).await?;
 # let _ = (n, any, ids, first, inside, size, again); Ok(()) }
 ```
 
-- **Reads** on `has_many` and `has_many … through` proxies: `query()` (the relation as a `Query`,
-  the same as `record.related(Rel)`), `load`, `unloaded`, `count`, `exists`, `is_empty`, `many`,
-  `one`, `contains`, `ids`, `first`, `last`, `first_n`, `last_n`, `find_each`,
-  `find_in_batches`. `Query::find_each` / `find_in_batches` exist on every keyed query: key
+- **Reads** on `has_many`, `has_many … through` and habtm proxies: `load`, `collection`,
+  `contains`, `ids`; the rest is `record.related(Rel)` (`count`, `exists`, `first`, `last`,
+  `first_n`, `last_n`, `find_each`, `find_in_batches`). `Query::find_each` / `find_in_batches`
+  exist on every keyed query: key
   order, `WHERE key > last LIMIT n` per batch, the query's own order ignored (Rails does the same).
-- **`Loaded<R>`**: `is_loaded`, `len`, `is_empty`, `iter`, `first`, `last`, `contains`, `ids`,
+- **`Collection<R>`**: `is_loaded`, `len`, `is_empty`, `iter`, `first`, `last`, `contains`, `ids`,
   `size(db)` (memory when loaded, a `COUNT` otherwise), `load(db)`, `reload(db)`, `reset`,
   `append` and `remove` (keep the snapshot in step with a write you just made), `into_vec`.
-  `proxy.unloaded()` is a `Loaded` with nothing read, which is what Rails' `loaded?` asks about.
-- **Writes added**: `first_or_create(db, new)`, `find_or_create_by(db, condition, new)` (the
-  condition is a typed filter, the shape is separate), `delete_all(db, Dependent::..)`. The
-  through proxy has `first_or_create` and `delete_all` over the join rows.
+  `proxy.collection()` is a `Collection` with nothing read, which is what Rails' `loaded?` asks about.
+- **Writes added**: `first_or_create(new, db)`, `find_or_create_by(condition, new, db)` (the
+  condition is a typed filter, the shape is separate; both answer `(row, created)`),
+  `delete_all(Dependent::.., db)`. The through and habtm proxies have `first_or_create` and
+  `find_or_create_by`; the through proxy `delete_all` over the join rows.
 - **Not provided**: Rails' unsaved-record state (`build` on an unsaved owner, a "dirty target",
   `new_record?` owners, `assert_same` on a cached target) and per-proxy caches (`ids` memoised, a
   `has_one` that remembers `nil`). A typed draft is not an unsaved record (D93).
@@ -2676,20 +2683,20 @@ selects it. The tested version is `guide_sti` in `loco-orm/tests/t2_features.rs`
 
 ```rust,ignore
 let projects = dev.assoc(Dev::projects);
-projects.push(db, &a).await?;                         // dev.projects << a
-projects.create(db, Project::new().name("c")).await?; // the target, then its join row
-projects.replace(db, &[b.clone()]).await?;            // dev.projects = [b]
-projects.set_ids(db, [a.id, b.id]).await?;            // dev.project_ids = [..]
+projects.push(&a, db).await?;                         // dev.projects << a
+projects.create(Project::new().name("c"), db).await?; // the target, then its join row
+projects.replace(&[b.clone()], db).await?;            // dev.projects = [b]
+projects.set_ids([a.id, b.id], db).await?;            // dev.project_ids = [..]
 projects.clear(db).await?;                            // join rows go, the projects stay
 ```
 
-A through link's scope is written on the join row (`club.assoc(Club::favorites).push(db, &m)`
+A through link's scope is written on the join row (`club.assoc(Club::favorites).push(&m, db)`
 inserts `favorite = true` when `favorites` goes through `-> { where(favorite: true) }`), and
 `create_with` / `push_with` take the join row's other attributes explicitly:
 
 ```rust,ignore
 club.assoc(Club::members)
-    .create_with(db, Member::new().name("Cy"), Membership::new().note("founder"))
+    .create_with(Member::new().name("Cy"), Membership::new().note("founder"), db)
     .await?;
 ```
 
@@ -2964,9 +2971,8 @@ Three Rails class macros that need no hidden state. `q3_features.rs` (`loco-orm/
 is the tested version of the first two.
 
 **`composed_of` is a trait.** A value object that lives in several columns says which, once, in
-`impl Composed<Model> for Value`. `where_composed` / `where_composed_in` / `where_composed_blank`
-then build the conditions Rails builds for `where(address: addr)`, `where(address: [a, b])` and
-`where(address: nil)`.
+`impl Composed<Model> for Value`; `filter` takes its conditions, which are the ones Rails builds for
+`where(address: addr)`, `where(address: [a, b])` and `where(address: nil)`.
 
 ```rust,ignore
 struct Address { street: String, city: String }
@@ -2981,16 +2987,17 @@ impl Composed<Note> for Address {
     }
 }
 
-Note::query().where_composed(&home).all(db).await?;            // street = ? AND city = ?
-Note::query().where_composed_in([&home, &elm]).all(db).await?; // (.. AND ..) OR (.. AND ..); [] matches nothing
-Note::query().where_composed_blank::<Address>().all(db).await?; // both columns IS NULL
+Note::query().filter(home.matches()).all(db).await?;            // street = ? AND city = ?
+Note::query().filter(Cond::any_of([&home, &elm].map(Composed::matches))).all(db).await?; // (.. AND ..) OR (.. AND ..); [] matches nothing
+Note::query().filter(Address::blank()).all(db).await?; // both columns IS NULL
 let home = Address::compose(&row);                             // `note.address`
 ```
 
 **`implicit_order_column` is a model option.** `first`, `last`, `nth`, `nth_last` and `paginate`
 order a query that has no order by these columns, then by the key, as Rails does. A trailing `none`
 leaves the key out (Rails' `["author_name", nil]`), which is also how a composite
-`query_constraints` list orders: name its columns. A keyless table (`key = none`) can order by one.
+`query_constraints` list orders: name its columns. The same order is what `find_by`, `reverse_order`,
+`nth` and `paginate` use when the query has none. A keyless table (`key = none`) can order by one.
 
 ```rust,ignore
 #[model(table = "notes", implicit_order = [title, author])]   // ORDER BY title, author, id

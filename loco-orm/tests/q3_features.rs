@@ -1,184 +1,112 @@
-//! Unit Q3 (D162): `#[model(implicit_order = [..])]` and `Composed` value objects. SQL
-//! snapshots for SQLite and Postgres; the behaviour runs against SQLite always and Postgres
-//! when `ORM_PG_URL` is set. `docs/guide/querying.md` §68 is `guide_page`.
-#![allow(
-    clippy::panic,
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::too_many_lines
-)]
+//! Query features of unit Q3: `sum_distinct` / `avg_distinct`, and the scalar
+//! aggregate that is sent without a `LIMIT`. SQL snapshots for both dialects, and
+//! the same constructs run against SQLite always and Postgres when `ORM_PG_URL` is
+//! set. The example of `docs/guide/querying.md` §36 is `guide_distinct_aggregates`.
+
+// Tests fail by panicking.
+#![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-/// `implicit_order_column = ["title", "author"]`: `first` and `last` order by them, then the key.
-#[model(table = "q3_notes", implicit_order = [title, author])]
-pub struct Note {
-    pub id: Id<Note>,
-    pub title: String,
-    pub author: String,
-    pub street: Option<String>,
-    pub city: Option<String>,
+#[model(table = "q3_lines")]
+pub struct Line {
+    pub id: Id<Line>,
+    pub qty: i32,
+    pub note: Option<String>,
 }
 
-/// `[title, none]`: the key is not appended.
-#[model(table = "q3_plain", implicit_order = [title, none])]
-pub struct Plain {
-    pub id: Id<Plain>,
-    pub title: String,
-}
-
-/// Rails `composed_of :address, mapping: [%w(street street), %w(city city)], allow_nil: true`.
-#[derive(Debug, PartialEq)]
-pub struct Address {
-    pub street: String,
-    pub city: String,
-}
-
-impl Composed<Note> for Address {
-    fn matches(&self) -> Cond<Note> {
-        Cond::all_of([
-            Note::street.eq(self.street.clone()),
-            Note::city.eq(self.city.clone()),
-        ])
-    }
-    fn blank() -> Cond<Note> {
-        Cond::all_of([Note::street.is_null(), Note::city.is_null()])
-    }
-    fn compose(row: &Note) -> Option<Self> {
-        Some(Self {
-            street: row.street.clone()?,
-            city: row.city.clone()?,
-        })
-    }
-}
-
-const SQLITE_DDL: [&str; 2] = [
-    "CREATE TABLE q3_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, \
-     author TEXT NOT NULL, street TEXT, city TEXT)",
-    "CREATE TABLE q3_plain (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL)",
+const SQLITE_DDL: [&str; 1] = [
+    "CREATE TABLE q3_lines (id INTEGER PRIMARY KEY AUTOINCREMENT, qty INTEGER NOT NULL, note TEXT)",
 ];
 
-const POSTGRES_DDL: [&str; 4] = [
-    "DROP TABLE IF EXISTS q3_notes",
-    "DROP TABLE IF EXISTS q3_plain",
-    "CREATE TABLE q3_notes (id bigserial PRIMARY KEY, title text NOT NULL, author text NOT NULL, \
-     street text, city text)",
-    "CREATE TABLE q3_plain (id bigserial PRIMARY KEY, title text NOT NULL)",
+const POSTGRES_DDL: [&str; 2] = [
+    "DROP TABLE IF EXISTS q3_lines",
+    "CREATE TABLE q3_lines (id bigserial PRIMARY KEY, qty integer NOT NULL, note text)",
 ];
+
+#[track_caller]
+fn snap<F>(name: &str, build: F, sqlite: &str, postgres: &str)
+where
+    F: Fn(Dialect) -> Result<String>,
+{
+    let [s, p] = [Dialect::Sqlite, Dialect::Postgres].map(|d| build(d).unwrap());
+    assert!(
+        s == sqlite && p == postgres,
+        "{name}\n  sqlite:   {s}\n  postgres: {p}"
+    );
+}
 
 #[test]
-fn composed_sql() {
-    let home = Address {
-        street: "Hickory".into(),
-        city: "Oslo".into(),
-    };
-    let expected = [
-        (
-            Dialect::Sqlite,
-            r#"SELECT "q3_notes"."id" FROM "q3_notes" WHERE "q3_notes"."street" = ? AND "q3_notes"."city" = ?"#,
-        ),
-        (
-            Dialect::Postgres,
-            r#"SELECT "q3_notes"."id" FROM "q3_notes" WHERE "q3_notes"."street" = $1 AND "q3_notes"."city" = $2"#,
-        ),
-    ];
-    for (d, want) in expected {
-        let got = Note::query()
-            .where_composed(&home)
-            .select(Note::id)
-            .to_sql(d)
-            .unwrap();
-        assert_eq!(got, want, "{d:?}");
-    }
+fn distinct_aggregate_snapshots() {
+    snap(
+        "sum_distinct",
+        |d| Line::query().select(sum_distinct(Line::qty)).to_sql(d),
+        r#"SELECT CAST((SUM(DISTINCT "q3_lines"."qty")) AS BIGINT) FROM "q3_lines""#,
+        r#"SELECT CAST((SUM(DISTINCT "q3_lines"."qty")) AS BIGINT) FROM "q3_lines""#,
+    );
+    snap(
+        "avg_distinct",
+        |d| Line::query().select(avg_distinct(Line::qty)).to_sql(d),
+        r#"SELECT CAST((AVG(DISTINCT "q3_lines"."qty")) AS DOUBLE PRECISION) FROM "q3_lines""#,
+        r#"SELECT CAST((AVG(DISTINCT "q3_lines"."qty")) AS DOUBLE PRECISION) FROM "q3_lines""#,
+    );
 }
 
-async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
+async fn distinct_aggregate_checks(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
-    let a = Note::new()
-        .title("b")
-        .author("x")
-        .street("Hickory")
-        .city("Oslo")
-        .create(db)
+    for qty in [2, 2, 4, 6] {
+        Line::new().qty(qty).create(db).await?;
+    }
+    let total: Option<i64> = Line::query().select(sum(Line::qty)).one(db).await?;
+    let distinct_total: Option<i64> = Line::query()
+        .select(sum_distinct(Line::qty))
+        .one(db)
         .await?;
-    let b = Note::new()
-        .title("a")
-        .author("y")
-        .street("Elm")
-        .city("Oslo")
-        .create(db)
+    let distinct_mean: Option<f64> = Line::query()
+        .select(avg_distinct(Line::qty))
+        .one(db)
         .await?;
-    let c = Note::new()
-        .title("a")
-        .author("z")
-        .street(None)
-        .city(None)
-        .create(db)
-        .await?;
-    // `first` is `ORDER BY title, author, id`; `last` is that read backwards.
-    assert_eq!(Note::query().first(db).await?.map(|n| n.id), Some(b.id));
-    assert_eq!(Note::query().last(db).await?.map(|n| n.id), Some(a.id));
-    assert_eq!(Note::query().nth(1, db).await?.map(|n| n.id), Some(c.id));
-    // An order of the query wins.
-    assert_eq!(
-        Note::query()
-            .order_by(Note::id.desc())
-            .first(db)
-            .await?
-            .map(|n| n.id),
-        Some(c.id)
-    );
+    assert_eq!(total, Some(14));
+    assert_eq!(distinct_total, Some(12));
+    assert_eq!(distinct_mean, Some(4.0));
+    guide_distinct_aggregates(db).await?;
+    count_values_checks(db).await
+}
 
-    let home = Address {
-        street: "Hickory".into(),
-        city: "Oslo".into(),
+/// `Select::count_values` counts the values of the first column inside the window.
+async fn count_values_checks(db: &Db) -> Result<()> {
+    Line::new().qty(8).note("late").create(db).await?;
+    // Rows 1..=4 have no note, row 5 has one.
+    let window = |limit| {
+        Line::query()
+            .order_by(Line::id)
+            .limit(limit)
+            .select(Line::note)
     };
-    let elm = Address {
-        street: "Elm".into(),
-        city: "Oslo".into(),
-    };
-    assert_eq!(Note::query().where_composed(&home).all(db).await?.len(), 1);
-    let both = Note::query()
-        .where_composed_in([&home, &elm])
-        .all(db)
-        .await?;
-    assert_eq!(both.len(), 2);
-    assert!(Note::query()
-        .where_composed_in(Vec::<&Address>::new())
-        .all(db)
-        .await?
-        .is_empty());
-    let blank = Note::query()
-        .where_composed_blank::<Address>()
-        .all(db)
-        .await?;
-    assert_eq!(
-        blank.into_iter().map(|n| n.id).collect::<Vec<_>>(),
-        vec![c.id]
-    );
-    assert_eq!(Address::compose(&a), Some(home));
-    assert_eq!(Address::compose(&c), None);
+    assert_eq!(window(4).count_values(db).await?, 0);
+    assert_eq!(window(4).count(db).await?, 4);
+    assert_eq!(window(5).count_values(db).await?, 1);
+    Ok(())
+}
 
-    Plain::new().title("m").create(db).await?;
-    Plain::new().title("a").create(db).await?;
-    assert_eq!(
-        Plain::query().first(db).await?.map(|n| n.title),
-        Some("a".to_owned())
-    );
-    assert_eq!(
-        Plain::query().last(db).await?.map(|n| n.title),
-        Some("m".to_owned())
-    );
+/// docs/guide/querying.md §36.
+async fn guide_distinct_aggregates(db: &Db) -> Result<()> {
+    // Add up each quantity once, however often it was ordered.
+    let once: Option<i64> = Line::query()
+        .select(sum_distinct(Line::qty))
+        .one(db)
+        .await?;
+    assert_eq!(once, Some(12));
     Ok(())
 }
 
 #[tokio::test]
 async fn sqlite() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
-    every_check(&db, &SQLITE_DDL).await
+    distinct_aggregate_checks(&db, &SQLITE_DDL).await
 }
 
 #[tokio::test]
@@ -188,9 +116,7 @@ async fn postgres() -> Result<()> {
         return Ok(());
     };
     let db = Db::connect(&url).await?;
-    every_check(&db, &POSTGRES_DDL).await?;
-    for statement in ["DROP TABLE q3_notes", "DROP TABLE q3_plain"] {
-        raw::execute(statement).run(&db).await?;
-    }
+    distinct_aggregate_checks(&db, &POSTGRES_DDL).await?;
+    raw::execute("DROP TABLE q3_lines").run(&db).await?;
     Ok(())
 }

@@ -286,3 +286,112 @@ async fn relations__test_default_scoping_finder_methods() {
     ids.sort_by_key(|d| d.id);
     check("L700", &ids.iter().map(|d| d.id.get()).collect::<Vec<_>>());
 }
+
+/// `extending(NamedExtension)`: methods on a relation are a trait on `Query<Post>`; a query is a
+/// value, so the extension survives `limit`.
+trait NamedExtension {
+    fn author(&self) -> &'static str;
+}
+
+impl NamedExtension for Query<Post> {
+    fn author(&self) -> &'static str {
+        "lifo"
+    }
+}
+
+#[tokio::test]
+async fn relations__test_anonymous_extension() {
+    let _cx = Cx::new(&["posts"]).await;
+    let relation = Post::query().filter(Post::author_id.eq(Id::new(1))).order_by(Post::id.asc());
+    check("L1797", &relation.author());
+    check("L1798", &relation.limit(1).author());
+}
+
+#[tokio::test]
+async fn relations__test_named_extension() {
+    let _cx = Cx::new(&["posts"]).await;
+    let relation = Post::query().filter(Post::author_id.eq(Id::new(1))).order_by(Post::id.asc());
+    check("L1803", &relation.author());
+    check("L1804", &relation.limit(1).author());
+}
+
+// ---- unscope over STI `Post` / `Comment` (the `t3` family, records compared whole) ----
+
+mod sti {
+    use loco_orm_conformance::ar::assoc::q3::Relation;
+    use loco_orm_conformance::ar::assoc::t3::{Comment, Post};
+    use loco_orm_conformance::prelude::*;
+
+    const FIXTURES: &[&str] = &["posts", "comments", "authors", "author_addresses"];
+
+    fn rel(r: loco_orm::Result<Vec<Comment>>) -> loco_orm::Result<Relation<Comment>> {
+        r.map(|mut v| {
+            v.sort_by_key(|c| c.id);
+            Relation("Comment", v)
+        })
+    }
+
+    #[tokio::test]
+    async fn relations__test_unscope_with_subquery() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        // `Comment.where(post: p1).unscope(where: :post_id).where(post: p2)` is `post_id IN p2`.
+        let p2 = || Comment::post_id.in_query(Post::filter(Post::id.eq(Id::new(2))).select(Post::id));
+        let p1 = || Comment::post_id.in_query(Post::filter(Post::id.eq(Id::new(1))).select(Post::id));
+        let comments = Comment::filter(p1()).unscope(Comment::post_id).filter(p2());
+        check("L2306", &rel(comments.clone().all(&tx).await));
+        check("L2307", &rel(comments.all(&tx).await));
+    }
+
+    #[tokio::test]
+    async fn relations__test_unscope_with_table_name_qualified_column() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let comments = || Comment::query().join(Comment::post).filter(Post::id.eq(Id::new(2)));
+        check("L2352", &rel(comments().all(&tx).await));
+        let narrowed = comments().filter(Comment::id.eq(Id::new(1)));
+        let unscoped = narrowed.unscope(Post::id);
+        check("L2358", &rel(unscoped.all(&tx).await));
+    }
+
+    #[tokio::test]
+    async fn relations__test_unscope_with_table_name_qualified_hash() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let comments = || Comment::query().join(Comment::post).filter(Post::id.eq(Id::new(2)));
+        check("L2363", &rel(comments().all(&tx).await));
+        let unscoped = comments().filter(Comment::id.eq(Id::new(1))).unscope(Post::id);
+        check("L2369", &rel(unscoped.all(&tx).await));
+    }
+
+    fn posts(r: loco_orm::Result<Vec<Post>>) -> loco_orm::Result<Relation<Post>> {
+        r.map(|mut v| {
+            v.sort_by_key(|p| p.id);
+            Relation("Post", v)
+        })
+    }
+
+    #[tokio::test]
+    async fn relations__test_unscope_with_merge() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let p0 = || Post::filter(Post::author_id.eq(Id::new(0)));
+        let p1 = || Post::filter(Post::author_id.eq(Id::new(1)) & Post::legacy_comments_count.eq(1));
+        check("L2314", &posts(p0().all(&tx).await));
+        check("L2315", &posts(p1().all(&tx).await));
+        // `Comment.merge(p0).unscope(where: :author_id).where(post: p1)`: the merged `author_id`
+        // condition is the one unscoped, leaving `post_id IN (p1)`.
+        let comments = Comment::filter(Comment::post_id.in_query(p1().select(Post::id)));
+        check("L2320", &rel(comments.all(&tx).await));
+    }
+
+    #[tokio::test]
+    async fn relations__test_unscope_with_aliased_column() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        // `alias_attribute :text, :body`: `unscope(where: :"posts.text")` is `unscope(Post::body)`.
+        let by_mary = || Post::filter(Post::author_id.eq(Id::new(2)) & Post::body.eq("hullo"));
+        check("L2344", &posts(by_mary().all(&tx).await));
+        check("L2347", &posts(by_mary().unscope(Post::body).all(&tx).await));
+    }
+}

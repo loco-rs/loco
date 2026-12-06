@@ -1,8 +1,8 @@
 //! `finder_test.rb`: the rows D61 had deferred (unit Q3, D162).
 //!
 //! - `composed_of` is `impl Composed<Customer> for Address` (`ar::assoc::q3`);
-//!   `where(address: addr)` is `where_composed(&addr)`, an array is `where_composed_in`, `nil` is
-//!   `where_composed_blank`. `customers(:david).address` is `Address::compose(&row)`.
+//!   `where(address: addr)` is `filter(addr.matches())`, an array is
+//!   `filter(Cond::any_of(..))`, `nil` is `filter(Address::blank())`. `customers(:david).address` is `Address::compose(&row)`.
 //! - `implicit_order_column` is `#[model(implicit_order = [..])]`; `query_constraints` is the same
 //!   ordering columns (`none` ends the list).
 //!
@@ -32,7 +32,7 @@ async fn finder__test_exists_with_aggregate_having_three_mappings() {
     let tx = cx.tx().await;
     let existing = address_of(&tx, DAVID).await;
     let found = Customer::query()
-        .where_composed(&existing)
+        .filter((&existing).matches())
         .exists(&tx)
         .await;
     check("L438", &found);
@@ -53,15 +53,15 @@ async fn finder__test_exists_with_aggregate_having_three_mappings_with_one_diffe
     let street = differ(|b| b.street.push('1'));
     check(
         "L443",
-        &Customer::query().where_composed(&country).exists(&tx).await,
+        &Customer::query().filter((&country).matches()).exists(&tx).await,
     );
     check(
         "L444",
-        &Customer::query().where_composed(&city).exists(&tx).await,
+        &Customer::query().filter((&city).matches()).exists(&tx).await,
     );
     check(
         "L445",
-        &Customer::query().where_composed(&street).exists(&tx).await,
+        &Customer::query().filter((&street).matches()).exists(&tx).await,
     );
 }
 
@@ -74,13 +74,13 @@ async fn finder__test_find_on_hash_conditions_with_explicit_table_name_and_aggre
     let name = david.name.clone().unwrap();
     let found = Customer::query()
         .filter(Customer::name.eq(name.clone()))
-        .where_composed(&address)
+        .filter((&address).matches())
         .find(DAVID, &tx)
         .await;
     check("L1419", &found);
     let missing = Customer::query()
         .filter(Customer::name.eq(format!("{name}1")))
-        .where_composed(&address)
+        .filter((&address).matches())
         .find(DAVID, &tx)
         .await;
     check_err("L1420", &missing);
@@ -93,7 +93,7 @@ async fn finder__test_hash_condition_find_with_aggregate_having_one_mapping() {
     let balance = Money::compose(&customer(&tx, DAVID).await);
     check("L1513", &balance);
     let found = Customer::query()
-        .where_composed(&balance.unwrap())
+        .filter((&balance.unwrap()).matches())
         .first(&tx)
         .await;
     check("L1515", &found);
@@ -109,7 +109,7 @@ async fn finder__test_hash_condition_find_with_aggregate_having_three_mappings_a
     check("L1522", &david);
     check("L1523", &zaphod);
     let mut found = Customer::query()
-        .where_composed_in([&david, &zaphod, &barney])
+        .filter(Cond::any_of([&david, &zaphod, &barney].into_iter().map(Composed::matches)))
         .all(&tx)
         .await;
     if let Ok(rows) = found.as_mut() {
@@ -127,7 +127,7 @@ async fn finder__test_hash_condition_find_with_aggregate_having_one_mapping_arra
     check("L1531", &david);
     check("L1532", &zaphod);
     let mut found = Customer::query()
-        .where_composed_in([&david, &zaphod])
+        .filter(Cond::any_of([&david, &zaphod].into_iter().map(Composed::matches)))
         .all(&tx)
         .await;
     if let Ok(rows) = found.as_mut() {
@@ -146,7 +146,7 @@ async fn finder__test_hash_condition_find_with_aggregate_attribute_having_same_n
     let gps = GpsLocation::compose(&customer(&tx, DAVID).await);
     check("L1540", &gps);
     let found = Customer::query()
-        .where_composed(&gps.unwrap())
+        .filter((&gps.unwrap()).matches())
         .first(&tx)
         .await;
     check("L1542", &found);
@@ -188,7 +188,7 @@ async fn finder__test_hash_condition_find_with_aggregate_having_three_mappings()
     check("L1561", &address);
     let customers = || {
         Customer::query()
-            .where_composed(&address)
+            .filter((&address).matches())
             .order_by(Customer::id)
     };
     check(
@@ -213,7 +213,7 @@ async fn finder__test_hash_condition_find_with_one_condition_being_aggregate_and
     let address = Address::compose(&david).unwrap();
     check("L1569", &address);
     let found = Customer::query()
-        .where_composed(&address)
+        .filter((&address).matches())
         .filter(Customer::name.eq(david.name.clone().unwrap()))
         .first(&tx)
         .await;
@@ -227,7 +227,7 @@ async fn finder__test_hash_condition_find_nil_with_aggregate_having_one_mapping(
     let zaphod = customer(&tx, ZAPHOD).await;
     check("L1575", &GpsLocation::compose(&zaphod));
     let found = Customer::query()
-        .where_composed_blank::<GpsLocation>()
+        .filter(GpsLocation::blank())
         .filter(Customer::name.eq(zaphod.name.clone().unwrap()))
         .first(&tx)
         .await;
@@ -251,7 +251,7 @@ async fn finder__test_hash_condition_find_nil_with_aggregate_having_multiple_map
     check("L1582", &cleared.address_street);
     check("L1583", &cleared.address_city);
     let found = Customer::query()
-        .where_composed_blank::<Address>()
+        .filter(Address::blank())
         .filter(Customer::name.eq(cleared.name.clone().unwrap()))
         .first(&tx)
         .await;
@@ -263,7 +263,7 @@ async fn finder__test_hash_condition_find_empty_array_with_aggregate_having_mult
     let cx = Cx::new(CUSTOMERS).await;
     let tx = cx.tx().await;
     let none = Customer::query()
-        .where_composed_in(Vec::<&Address>::new())
+        .filter(Cond::any_of(Vec::<&Address>::new().into_iter().map(Composed::matches)))
         .first(&tx)
         .await;
     check("L1589", &none);

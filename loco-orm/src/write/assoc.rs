@@ -338,7 +338,7 @@ where
 
     /// Insert a child of this owner (`post.comments.create(..)`): the shape plus the key.
     /// Validations, callbacks and counter caches of the child run.
-    pub async fn create<E, N>(&self, db: &E, new: N) -> Result<R::Target>
+    pub async fn create<E, N>(&self, new: N, db: &E) -> Result<R::Target>
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
         N: PartialRow<R::Target>,
@@ -348,7 +348,7 @@ where
 
     /// Make `child` this owner's (`post.comments << comment`): sets the key and saves,
     /// returning the child as stored.
-    pub async fn push<E>(&self, db: &E, child: &R::Target) -> Result<R::Target>
+    pub async fn push<E>(&self, child: &R::Target, db: &E) -> Result<R::Target>
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
@@ -365,20 +365,11 @@ where
     /// Take `child` out of the collection as `dependent` says (Rails `collection.delete`):
     /// `delete` destroys it, `delete_all` deletes the row, otherwise the key is cleared.
     /// A child that is not this owner's is left alone. Answers how many rows were taken out.
-    pub async fn delete<E>(&self, db: &E, child: &R::Target) -> Result<u64>
+    pub async fn delete<E>(&self, child: &R::Target, db: &E) -> Result<u64>
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
         self.take(db, &[child.key()], R::DEPENDENT).await
-    }
-
-    /// Destroy `child` through its own delete, whatever `dependent` says
-    /// (`collection.destroy`).
-    pub async fn destroy<E>(&self, db: &E, child: &R::Target) -> Result<u64>
-    where
-        E: Executor + Suits<<R::Target as Model>::Write>,
-    {
-        self.take(db, &[child.key()], Some(Dependent::Delete)).await
     }
 
     async fn take<E: Executor>(
@@ -419,7 +410,7 @@ where
         };
         if <R::Target as Model>::COUNTS {
             // A child that keeps a counter cache on its owner moves it: one row at a time.
-            return self.delete_all(db, how).await;
+            return self.delete_all(how, db).await;
         }
         let key = self.key();
         let count = related_query::<R>(&key).count(db).await?;
@@ -427,36 +418,15 @@ where
         Ok(count.unsigned_abs())
     }
 
-    /// Destroy every child through its own delete (`collection.destroy_all`).
-    pub async fn destroy_all<E>(&self, db: &E) -> Result<u64>
-    where
-        E: Executor + Suits<<R::Target as Model>::Write>,
-    {
-        async fn run<R, E>(key: &R::Key, db: &E) -> Result<u64>
-        where
-            R: Relation,
-            R::Target: Keyed + Writable,
-            E: Executor,
-        {
-            let found = members::<R, E>(key, None, db).await?;
-            for child in &found {
-                delete_record::<R::Target, E>(child, db).await?;
-            }
-            Ok(found.len() as u64)
-        }
-        let key = self.key();
-        in_tx!(db, run::<R, _>; &key)
-    }
-
     /// Make the collection exactly `children` (`post.comments = [..]`): the current ones that
-    /// are not in the list leave as `dependent` says, the others join. Answers the owner's
-    /// children after the change, in key order.
-    pub async fn replace<E>(&self, db: &E, children: &[R::Target]) -> Result<Vec<R::Target>>
+    /// are not in the list leave as `dependent` says, the others join. Answers how many
+    /// children were added (read the collection with `related` afterwards).
+    pub async fn replace<E>(&self, children: &[R::Target], db: &E) -> Result<u64>
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
         report_method::<R, E>(db, crate::ast::MethodKind::Assign)?;
-        async fn run<R, E>(key: &R::Key, children: &[R::Target], db: &E) -> Result<Vec<R::Target>>
+        async fn run<R, E>(key: &R::Key, children: &[R::Target], db: &E) -> Result<u64>
         where
             R: Owns,
             R::Target: Keyed + Writable,
@@ -471,17 +441,15 @@ where
                 .cloned()
                 .collect();
             remove_children::<R, E>(&hop, &leaving, R::DEPENDENT, db).await?;
-            let mut out = Vec::with_capacity(children.len());
+            let mut added = 0;
             for child in children {
-                let joined = current.iter().any(|c| c.key() == child.key());
-                if joined {
-                    out.push(child.clone());
-                } else {
+                if !current.iter().any(|c| c.key() == child.key()) {
                     let sets = link_values::<R>(&hop, key);
-                    out.push(write_columns::<R::Target, E>(child, sets, false, db).await?);
+                    write_columns::<R::Target, E>(child, sets, false, db).await?;
+                    added += 1;
                 }
             }
-            Ok(out)
+            Ok(added)
         }
         let key = self.key();
         in_tx!(db, run::<R, _>; &key, children)
@@ -489,17 +457,18 @@ where
 
     /// `post.comment_ids = [..]`: find the rows (`NotFound` when one is missing) and
     /// [`replace`](Self::replace) the collection with them.
-    pub async fn set_ids<E>(
+    pub async fn set_ids<E, K>(
         &self,
+        ids: impl IntoIterator<Item = K> + Send,
         db: &E,
-        ids: impl IntoIterator<Item = <R::Target as Keyed>::Key>,
-    ) -> Result<Vec<R::Target>>
+    ) -> Result<u64>
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
+        K: Into<<R::Target as Keyed>::Key>,
     {
         report_method::<R, E>(db, crate::ast::MethodKind::SetIds)?;
-        let rows = <R::Target as Keyed>::find_many(ids, db).await?;
-        self.replace(db, &rows).await
+        let rows = <R::Target as Keyed>::find_many(ids.into_iter().map(Into::into), db).await?;
+        self.replace(&rows, db).await
     }
 }
 
@@ -541,7 +510,7 @@ where
 
     /// Insert the new target (`create_account`), then take the old one out as `dependent`
     /// says, as Rails does: the old target goes even when the new one fails to save.
-    pub async fn create<E, N>(&self, db: &E, new: N) -> Result<R::Target>
+    pub async fn create<E, N>(&self, new: N, db: &E) -> Result<R::Target>
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
         N: PartialRow<R::Target>,
@@ -575,7 +544,7 @@ where
     /// Make `target` this owner's one (`firm.account = account`): the current target, when
     /// it is another row, leaves as `dependent` says; then the key is set on `target` and it
     /// is saved. Answers `target` as stored.
-    pub async fn set<E>(&self, db: &E, target: &R::Target) -> Result<R::Target>
+    pub async fn set<E>(&self, target: &R::Target, db: &E) -> Result<R::Target>
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
@@ -658,7 +627,7 @@ where
 
     /// `comment.post = post; comment.save`: set the foreign key to `target`'s key and save the
     /// owner, with its callbacks, counter caches and `touch`. Answers the owner as stored.
-    pub async fn set<E>(&self, db: &E, target: &R::Target) -> Result<R::Source>
+    pub async fn set<E>(&self, target: &R::Target, db: &E) -> Result<R::Source>
     where
         E: Executor + Suits<<R::Source as Model>::Write>,
     {
@@ -676,7 +645,7 @@ where
 
     /// `comment.create_post(..)`: insert `new`, point the owner at it and save the owner.
     /// Answers the owner as stored and the new target.
-    pub async fn create<E, N>(&self, db: &E, new: N) -> Result<(R::Source, R::Target)>
+    pub async fn create<E, N>(&self, new: N, db: &E) -> Result<(R::Source, R::Target)>
     where
         R::Target: Writable,
         E: Executor + Suits<<R::Source as Model>::Write> + Suits<<R::Target as Model>::Write>,
@@ -853,7 +822,7 @@ where
 
     /// Insert the target (`post.tags.create(..)`), then the join row that links it. Answers
     /// the target.
-    pub async fn create<E, N>(&self, db: &E, new: N) -> Result<R::Target>
+    pub async fn create<E, N>(&self, new: N, db: &E) -> Result<R::Target>
     where
         E: Executor + Suits<<R::Target as Model>::Write> + Suits<<R::Join as Model>::Write>,
         N: NewRow<R::Target>,
@@ -883,7 +852,7 @@ where
 
     /// Link `target` to this owner (`post.tags << tag`): insert the join row and answer it.
     /// The join model's other required columns need defaults.
-    pub async fn push<E>(&self, db: &E, target: &R::Target) -> Result<R::Join>
+    pub async fn push<E>(&self, target: &R::Target, db: &E) -> Result<R::Join>
     where
         E: Executor + Suits<<R::Join as Model>::Write>,
     {
@@ -895,7 +864,7 @@ where
     /// [`push`](Self::push) with attributes on the join row
     /// (`post.people.where(readers: { skimmer: true }).create(..)` writes `skimmer` on the
     /// join): `join` is the join model's shape, completed with the two keys.
-    pub async fn push_with<E, N>(&self, db: &E, target: &R::Target, join: N) -> Result<R::Join>
+    pub async fn push_with<E, N>(&self, target: &R::Target, join: N, db: &E) -> Result<R::Join>
     where
         E: Executor + Suits<<R::Join as Model>::Write>,
         N: PartialRow<R::Join>,
@@ -907,7 +876,7 @@ where
     }
 
     /// [`create`](Self::create) with attributes on the join row.
-    pub async fn create_with<E, N, J>(&self, db: &E, new: N, join: J) -> Result<R::Target>
+    pub async fn create_with<E, N, J>(&self, new: N, join: J, db: &E) -> Result<R::Target>
     where
         E: Executor + Suits<<R::Target as Model>::Write> + Suits<<R::Join as Model>::Write>,
         N: NewRow<R::Target>,
@@ -940,7 +909,7 @@ where
     /// Unlink `target` (`post.tags.delete(tag)`): the join rows between the two are taken
     /// out as `dependent` says: `delete` destroys each, `nullify` clears the target key on
     /// them, otherwise they are deleted. The target row stays. Answers how many join rows.
-    pub async fn delete<E>(&self, db: &E, target: &R::Target) -> Result<u64>
+    pub async fn delete<E>(&self, target: &R::Target, db: &E) -> Result<u64>
     where
         E: Executor + Suits<<R::Join as Model>::Write>,
     {
@@ -949,7 +918,7 @@ where
 
     /// Unlink `target` by destroying each join row through its own delete, whatever
     /// `dependent` says (`collection.destroy`).
-    pub async fn destroy<E>(&self, db: &E, target: &R::Target) -> Result<u64>
+    pub async fn destroy<E>(&self, target: &R::Target, db: &E) -> Result<u64>
     where
         E: Executor + Suits<<R::Join as Model>::Write>,
     {
@@ -999,7 +968,7 @@ where
     /// Make the collection exactly `targets` (`post.tags = [..]`): join rows of targets that
     /// are not in the list go (as in [`delete`](Self::delete)), the missing ones are
     /// inserted. Answers how many join rows were added.
-    pub async fn replace<E>(&self, db: &E, targets: &[R::Target]) -> Result<u64>
+    pub async fn replace<E>(&self, targets: &[R::Target], db: &E) -> Result<u64>
     where
         E: Executor + Suits<<R::Join as Model>::Write>,
     {
@@ -1065,17 +1034,18 @@ where
 
     /// `post.tag_ids = [..]`: find the rows (`NotFound` when one is missing) and
     /// [`replace`](Self::replace) the collection with them.
-    pub async fn set_ids<E>(
+    pub async fn set_ids<E, K>(
         &self,
+        ids: impl IntoIterator<Item = K> + Send,
         db: &E,
-        ids: impl IntoIterator<Item = <R::Target as Keyed>::Key>,
     ) -> Result<u64>
     where
         E: Executor + Suits<<R::Join as Model>::Write>,
+        K: Into<<R::Target as Keyed>::Key>,
     {
         report_method::<R, E>(db, crate::ast::MethodKind::SetIds)?;
-        let rows = <R::Target as Keyed>::find_many(ids, db).await?;
-        self.replace(db, &rows).await
+        let rows = <R::Target as Keyed>::find_many(ids.into_iter().map(Into::into), db).await?;
+        self.replace(&rows, db).await
     }
 }
 
@@ -1108,7 +1078,7 @@ where
     /// Point the owner's join row at `target` (`member.club = club`): an existing join row is
     /// updated (so a join row with extra columns is kept), else one is inserted. Answers the
     /// join row.
-    pub async fn set<E>(&self, db: &E, target: &R::Target) -> Result<R::Join>
+    pub async fn set<E>(&self, target: &R::Target, db: &E) -> Result<R::Join>
     where
         E: Executor + Suits<<R::Join as Model>::Write>,
     {
@@ -1142,14 +1112,14 @@ where
     }
 
     /// Insert the target, then link it (`member.create_club(..)`). Answers the target.
-    pub async fn create<E, N>(&self, db: &E, new: N) -> Result<R::Target>
+    pub async fn create<E, N>(&self, new: N, db: &E) -> Result<R::Target>
     where
         E: Executor + Suits<<R::Target as Model>::Write> + Suits<<R::Join as Model>::Write>,
         N: NewRow<R::Target>,
     {
         report_method::<R, E>(db, crate::ast::MethodKind::Create)?;
         let target = super::insert::<R::Target, E>(new.__values(), db).await?;
-        self.set(db, &target).await?;
+        self.set(&target, db).await?;
         Ok(target)
     }
 
@@ -1182,12 +1152,12 @@ where
 /// It is a plain value, not a hidden proxy state: nothing loads it behind your back, and
 /// `size` answers from the rows only when they are loaded. `reset` forgets the rows;
 /// `reload` reads them again (Rails `reset`, `reload`, `loaded?`, `size`).
-pub struct Loaded<R: Relation> {
+pub struct Collection<R: Relation> {
     key: R::Key,
     rows: Option<Vec<R::Target>>,
 }
 
-impl<R> Loaded<R>
+impl<R> Collection<R>
 where
     R: Relation,
     R::Target: Keyed,
@@ -1308,7 +1278,7 @@ where
     }
 }
 
-impl<'a, R: Relation> IntoIterator for &'a Loaded<R>
+impl<'a, R: Relation> IntoIterator for &'a Collection<R>
 where
     R::Target: Keyed,
 {
@@ -1332,39 +1302,22 @@ macro_rules! collection_reads {
                 R::source_key(self.owner).expect("an owner has a key")
             }
 
-            /// The collection as a query (`post.comments.where(..)`): the same as
-            /// `post.related(Post::comments)`.
-            #[must_use]
-            pub fn query(&self) -> Query<R::Target> {
+            /// The collection as a query: what `post.related(Post::comments)` answers. Private,
+            /// so the proxy has no readers of its own.
+            fn related(&self) -> Query<R::Target> {
                 related_query::<R>(&self.owner_key())
             }
 
-            /// Read the collection into a [`Loaded`] value (`post.comments.load`).
-            pub async fn load<E: Executor>(&self, db: &E) -> Result<Loaded<R>> {
+            /// Read the collection into a [`Collection`] value (`post.comments.load`).
+            pub async fn load<E: Executor>(&self, db: &E) -> Result<Collection<R>> {
                 let key = self.owner_key();
                 let rows = related_query::<R>(&key).all(db).await?;
-                Ok(Loaded::new(key, rows))
-            }
-
-            /// How many children there are: always a `COUNT` (use [`Loaded::size`] to answer
-            /// from memory).
-            pub async fn count<E: Executor>(&self, db: &E) -> Result<i64> {
-                self.query().count(db).await
-            }
-
-            /// Whether there is at least one child (`exists?`, `any?`).
-            pub async fn exists<E: Executor>(&self, db: &E) -> Result<bool> {
-                self.query().exists(db).await
-            }
-
-            /// Whether there are no children (`empty?`).
-            pub async fn is_empty<E: Executor>(&self, db: &E) -> Result<bool> {
-                Ok(!self.query().exists(db).await?)
+                Ok(Collection::new(key, rows))
             }
 
             /// Whether `child` is in the collection (`include?`): one `SELECT` by key within
             /// the owner's children.
-            pub async fn contains<E: Executor>(&self, db: &E, child: &R::Target) -> Result<bool> {
+            pub async fn contains<E: Executor>(&self, child: &R::Target, db: &E) -> Result<bool> {
                 let key = self.owner_key();
                 Ok(!members::<R, E>(&key, Some(&[child.key()]), db)
                     .await?
@@ -1372,30 +1325,10 @@ macro_rules! collection_reads {
             }
 
             /// A collection not read yet (`post.comments` before anything touched it): a
-            /// [`Loaded`] with no rows in memory. `size` counts, `load` reads.
+            /// [`Collection`] with no rows in memory. `size` counts, `load` reads.
             #[must_use]
-            pub fn unloaded(&self) -> Loaded<R> {
-                Loaded::unloaded(self.owner_key())
-            }
-
-            /// Whether there is more than one child (`many?`): one `COUNT`.
-            pub async fn many<E: Executor>(&self, db: &E) -> Result<bool> {
-                Ok(self.query().count(db).await? > 1)
-            }
-
-            /// Whether there is exactly one child (`one?`): one `COUNT`.
-            pub async fn one<E: Executor>(&self, db: &E) -> Result<bool> {
-                Ok(self.query().count(db).await? == 1)
-            }
-
-            /// The first `n` children in key order (`first(n)`).
-            pub async fn first_n<E: Executor>(&self, n: u64, db: &E) -> Result<Vec<R::Target>> {
-                self.query().first_n(n, db).await
-            }
-
-            /// The last `n` children in key order (`last(n)`).
-            pub async fn last_n<E: Executor>(&self, n: u64, db: &E) -> Result<Vec<R::Target>> {
-                self.query().last_n(n, db).await
+            pub fn collection(&self) -> Collection<R> {
+                Collection::unloaded(self.owner_key())
             }
 
             /// The keys of the children (`comment_ids`).
@@ -1404,39 +1337,7 @@ macro_rules! collection_reads {
                 db: &E,
             ) -> Result<Vec<<R::Target as Keyed>::Key>> {
                 report_method::<R, E>(db, crate::ast::MethodKind::Ids)?;
-                self.query().ids(db).await
-            }
-
-            /// The first child in key order (`first`).
-            pub async fn first<E: Executor>(&self, db: &E) -> Result<Option<R::Target>> {
-                self.query().first(db).await
-            }
-
-            /// The last child in key order (`last`).
-            pub async fn last<E: Executor>(&self, db: &E) -> Result<Option<R::Target>> {
-                self.query().last(db).await
-            }
-
-            /// Hand every child to `each`, `size` at a time (`find_each`); see
-            /// [`Query::find_each`].
-            pub async fn find_each<E: Executor>(
-                &self,
-                size: u64,
-                db: &E,
-                each: impl AsyncFnMut(R::Target) -> Result<()>,
-            ) -> Result<u64> {
-                self.query().find_each(size, db, each).await
-            }
-
-            /// Hand the children to `each` in batches (`find_in_batches`); see
-            /// [`Query::find_in_batches`].
-            pub async fn find_in_batches<E: Executor>(
-                &self,
-                size: u64,
-                db: &E,
-                each: impl AsyncFnMut(Vec<R::Target>) -> Result<()>,
-            ) -> Result<u64> {
-                self.query().find_in_batches(size, db, each).await
+                self.related().ids(db).await
             }
         }
     };
@@ -1451,14 +1352,14 @@ where
     R::Target: Keyed + Writable,
 {
     /// The first child, or a new one made from `new` (`comments.first_or_create`).
-    pub async fn first_or_create<E, N>(&self, db: &E, new: N) -> Result<R::Target>
+    pub async fn first_or_create<E, N>(&self, new: N, db: &E) -> Result<(R::Target, bool)>
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
         N: PartialRow<R::Target>,
     {
-        match self.query().first(db).await? {
-            Some(found) => Ok(found),
-            None => self.create(db, new).await,
+        match self.related().first(db).await? {
+            Some(found) => Ok((found, false)),
+            None => Ok((self.create(new, db).await?, true)),
         }
     }
 
@@ -1467,25 +1368,25 @@ where
     /// separate, because a condition is not always an assignment).
     pub async fn find_or_create_by<E, N, C, I>(
         &self,
-        db: &E,
         condition: C,
         new: N,
-    ) -> Result<R::Target>
+        db: &E,
+    ) -> Result<(R::Target, bool)>
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
         N: PartialRow<R::Target>,
         C: crate::expr::IntoCond<R::Target, I>,
     {
-        match self.query().filter(condition).first(db).await? {
-            Some(found) => Ok(found),
-            None => self.create(db, new).await,
+        match self.related().filter(condition).first(db).await? {
+            Some(found) => Ok((found, false)),
+            None => Ok((self.create(new, db).await?, true)),
         }
     }
 
     /// Empty the collection the way `how` says (`collection.delete_all(:destroy)`):
     /// `Delete` destroys each child through its own delete, `DeleteAll` deletes the rows,
     /// `Nullify` (and `Restrict`) clears the key. Answers how many children there were.
-    pub async fn delete_all<E>(&self, db: &E, how: Dependent) -> Result<u64>
+    pub async fn delete_all<E>(&self, how: Dependent, db: &E) -> Result<u64>
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
@@ -1511,21 +1412,39 @@ where
 {
     /// The first target, or a new one made from `new` with its join row
     /// (`tags.first_or_create`).
-    pub async fn first_or_create<E, N>(&self, db: &E, new: N) -> Result<R::Target>
+    pub async fn first_or_create<E, N>(&self, new: N, db: &E) -> Result<(R::Target, bool)>
     where
         E: Executor + Suits<<R::Target as Model>::Write> + Suits<<R::Join as Model>::Write>,
         N: NewRow<R::Target>,
     {
-        match self.query().first(db).await? {
-            Some(found) => Ok(found),
-            None => self.create(db, new).await,
+        match self.related().first(db).await? {
+            Some(found) => Ok((found, false)),
+            None => Ok((self.create(new, db).await?, true)),
+        }
+    }
+
+    /// The first target matching `condition`, or a new one made from `new` with its join row.
+    pub async fn find_or_create_by<E, N, C, I>(
+        &self,
+        condition: C,
+        new: N,
+        db: &E,
+    ) -> Result<(R::Target, bool)>
+    where
+        E: Executor + Suits<<R::Target as Model>::Write> + Suits<<R::Join as Model>::Write>,
+        N: NewRow<R::Target>,
+        C: crate::expr::IntoCond<R::Target, I>,
+    {
+        match self.related().filter(condition).first(db).await? {
+            Some(found) => Ok((found, false)),
+            None => Ok((self.create(new, db).await?, true)),
         }
     }
 
     /// Unlink every target the way `how` says (`collection.delete_all(:destroy)`): the join
     /// rows are destroyed (`Delete`), deleted (`DeleteAll`) or have their target key cleared
     /// (`Nullify`). Answers how many join rows.
-    pub async fn delete_all<E>(&self, db: &E, how: Dependent) -> Result<u64>
+    pub async fn delete_all<E>(&self, how: Dependent, db: &E) -> Result<u64>
     where
         E: Executor + Suits<<R::Join as Model>::Write>,
     {
@@ -1645,7 +1564,7 @@ where
     /// Insert the target (`developer.projects.create(..)`) and the join row that links it.
     /// The relation's scope conditions that are equalities (`-> { where(title: "x") }`) fill
     /// the columns `new` leaves out, as Rails' `build` does.
-    pub async fn create<E, N>(&self, db: &E, new: N) -> Result<R::Target>
+    pub async fn create<E, N>(&self, new: N, db: &E) -> Result<R::Target>
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
         N: PartialRow<R::Target>,
@@ -1674,15 +1593,15 @@ where
     }
 
     /// Link `target` (`developer.projects << project`): one join row, as many times as asked.
-    pub async fn push<E>(&self, db: &E, target: &R::Target) -> Result<()>
+    pub async fn push<E>(&self, target: &R::Target, db: &E) -> Result<()>
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
-        self.push_all(db, std::slice::from_ref(target)).await
+        self.push_all(std::slice::from_ref(target), db).await
     }
 
     /// Link every target (`developer.projects.concat(a, b)`): one join row each, one statement.
-    pub async fn push_all<E>(&self, db: &E, targets: &[R::Target]) -> Result<()>
+    pub async fn push_all<E>(&self, targets: &[R::Target], db: &E) -> Result<()>
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
@@ -1697,15 +1616,15 @@ where
     }
 
     /// Unlink `target` (`collection.delete`): its join rows go, the row stays. Answers how many.
-    pub async fn delete<E>(&self, db: &E, target: &R::Target) -> Result<u64>
+    pub async fn delete<E>(&self, target: &R::Target, db: &E) -> Result<u64>
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
-        self.delete_all_of(db, std::slice::from_ref(target)).await
+        self.delete_all_of(std::slice::from_ref(target), db).await
     }
 
     /// Unlink every target in the list.
-    pub async fn delete_all_of<E>(&self, db: &E, targets: &[R::Target]) -> Result<u64>
+    pub async fn delete_all_of<E>(&self, targets: &[R::Target], db: &E) -> Result<u64>
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
@@ -1732,7 +1651,7 @@ where
 
     /// Make the collection exactly `targets` (`developer.projects = [..]`): join rows of the
     /// others go, missing ones are inserted. Answers how many join rows were added.
-    pub async fn replace<E>(&self, db: &E, targets: &[R::Target]) -> Result<u64>
+    pub async fn replace<E>(&self, targets: &[R::Target], db: &E) -> Result<u64>
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
@@ -1783,28 +1702,47 @@ where
 
     /// `developer.project_ids = [..]`: find the rows (`NotFound` when one is missing) and
     /// [`replace`](Self::replace) the collection with them.
-    pub async fn set_ids<E>(
+    pub async fn set_ids<E, K>(
         &self,
+        ids: impl IntoIterator<Item = K> + Send,
         db: &E,
-        ids: impl IntoIterator<Item = <R::Target as Keyed>::Key>,
     ) -> Result<u64>
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
+        K: Into<<R::Target as Keyed>::Key>,
     {
         report_method::<R, E>(db, crate::ast::MethodKind::SetIds)?;
-        let rows = <R::Target as Keyed>::find_many(ids, db).await?;
-        self.replace(db, &rows).await
+        let rows = <R::Target as Keyed>::find_many(ids.into_iter().map(Into::into), db).await?;
+        self.replace(&rows, db).await
     }
 
     /// The first target, or a new one made from `new` with its join row.
-    pub async fn first_or_create<E, N>(&self, db: &E, new: N) -> Result<R::Target>
+    pub async fn first_or_create<E, N>(&self, new: N, db: &E) -> Result<(R::Target, bool)>
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
         N: PartialRow<R::Target>,
     {
-        match self.query().first(db).await? {
-            Some(found) => Ok(found),
-            None => self.create(db, new).await,
+        match self.related().first(db).await? {
+            Some(found) => Ok((found, false)),
+            None => Ok((self.create(new, db).await?, true)),
+        }
+    }
+
+    /// The first target matching `condition`, or a new one made from `new` with its join row.
+    pub async fn find_or_create_by<E, N, C, I>(
+        &self,
+        condition: C,
+        new: N,
+        db: &E,
+    ) -> Result<(R::Target, bool)>
+    where
+        E: Executor + Suits<<R::Target as Model>::Write>,
+        N: PartialRow<R::Target>,
+        C: crate::expr::IntoCond<R::Target, I>,
+    {
+        match self.related().filter(condition).first(db).await? {
+            Some(found) => Ok((found, false)),
+            None => Ok((self.create(new, db).await?, true)),
         }
     }
 }

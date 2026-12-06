@@ -593,7 +593,7 @@ mod tests {
 // ---- `composed_of` (D162) ----
 //
 // A value object stored across columns (Rails `composed_of`): `impl Composed<M> for Value`
-// says which columns hold it, and `where_composed` & co. build Rails' conditions.
+// says which columns hold it, and `filter(value.matches())`, `filter(Value::blank())` and `filter(Cond::any_of(values.iter().map(Composed::matches)))` are Rails' `where(address: ..)`.
 
 /// A value object `Self` that model `M` stores across one or more columns.
 pub trait Composed<M: Model>: Sized {
@@ -604,29 +604,4 @@ pub trait Composed<M: Model>: Sized {
     /// The value stored in `row`; `None` when every mapped column is `NULL` and the
     /// object allows nil (Rails `allow_nil: true`).
     fn compose(row: &M) -> Option<Self>;
-}
-
-impl<M: Model, L> Query<M, M, L> {
-    /// Keep the rows storing `value` (Rails `where(address: address)`).
-    #[must_use]
-    pub fn where_composed<C: Composed<M>>(self, value: &C) -> Self {
-        self.filter(value.matches())
-    }
-
-    /// Keep the rows storing any of `values` (Rails `where(address: [a, b])`); an empty
-    /// list matches nothing.
-    #[must_use]
-    pub fn where_composed_in<'a, C, I>(self, values: I) -> Self
-    where
-        C: Composed<M> + 'a,
-        I: IntoIterator<Item = &'a C>,
-    {
-        self.filter(Cond::any_of(values.into_iter().map(Composed::matches)))
-    }
-
-    /// Keep the rows whose mapped columns are all `NULL` (Rails `where(address: nil)`).
-    #[must_use]
-    pub fn where_composed_blank<C: Composed<M>>(self) -> Self {
-        self.filter(C::blank())
-    }
 }

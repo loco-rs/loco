@@ -236,3 +236,13 @@ impl CoolCar {
         order_new_style(CoolCar::query())
     }
 }
+
+/// `Measurement` (`measurement.rb`): a PostgreSQL partitioned table with no single-column key.
+#[model(table = "measurements", key = none)]
+pub struct Measurement {
+    pub city_id: String,
+    pub logdate: Date,
+    pub peaktemp: Option<i32>,
+    pub unitsales: Option<i32>,
+}
+crate::ser_model!(Measurement);

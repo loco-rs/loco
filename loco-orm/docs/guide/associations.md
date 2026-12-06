@@ -164,8 +164,8 @@ LineItem::new().order_id(order.id).book_id(book.id).quantity(2).create(db).await
 let books: Vec<Book> = order.related(Order::books).order_by(Book::title).all(db).await?;
 
 // When the join model is nothing but the two keys, `push` and `delete` do the insert and delete.
-book.assoc(Book::tags).push(db, &tag).await?;
-let removed: u64 = book.assoc(Book::tags).delete(db, &tag).await?;
+book.assoc(Book::tags).push(&tag, db).await?;
+let removed: u64 = book.assoc(Book::tags).delete(&tag, db).await?;
 # let _ = (books, removed);
 # Ok(()) }
 ```
@@ -668,5 +668,5 @@ let (book, related) = first.into_parts();     // the Book, and a tuple of what w
 | `query.join(R)`, `.left_join(R)`, `.join_as::<Alias, _, _>(condition)` | join |
 | `R.load_for(&rows, db)`, `R.count_for(&rows, db)` (planned, deferred: preload-helpers) | load for rows already in hand |
 | `Model::preload(rows, R, db)` (planned, deferred: preload-helpers) | wrap rows already in hand as loaded values |
-| `record.assoc(R).push(db, &target)`, `.delete(db, &target)`, `.replace(db, &targets)`, `.set_ids(db, ids)` | write a habtm or a `through` over a pure join model |
+| `record.assoc(R).push(&target, db)`, `.delete(&target, db)`, `.replace(&targets, db)`, `.set_ids(ids, db)` | write a habtm or a `through` over a pure join model |
 | `R.ancestors(key)`, `R.descendants(key)` (planned, deferred: recursive-relations) | recursive queries on a self-relation |

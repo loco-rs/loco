@@ -458,6 +458,12 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
                         "`implicit_order` takes a list of field names: `implicit_order = [title, author_name]`; end it with `none` to leave the key out",
                     ));
                 };
+                if !list.elems.iter().any(|e| !matches!(e, Expr::Path(p) if p.path.is_ident("none"))) {
+                    return Err(Error::new(
+                        list.span(),
+                        "`implicit_order` needs at least one field before `none`",
+                    ));
+                }
                 for item in &list.elems {
                     match item {
                         Expr::Path(path) if path.path.is_ident("none") => out.implicit_only = true,

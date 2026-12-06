@@ -1,9 +1,9 @@
 //! `associations_test.rb`: the collection-proxy rows (unit C1, D115).
 //!
 //! `david.posts` as a proxy is `david.assoc(Author::posts)`. Rails' loaded target is the explicit
-//! `Loaded` value (`proxy.load(&db)`, `unloaded()`, `reset`, `reload`, `append`, `size`): nothing
+//! `Loaded` value (`proxy.load(&db)`, `collection()`, `reset`, `reload`, `append`, `size`): nothing
 //! loads behind a call, so `refute_predicate loaded?` on a collection the test never loaded is
-//! `!proxy.unloaded().is_loaded()`. `<<` of `Post.new(..)` is a create followed by `push`.
+//! `!proxy.collection().is_loaded()`. `<<` of `Post.new(..)` is a create followed by `push`.
 use loco_orm_conformance::ar::assoc::c1::*;
 use loco_orm_conformance::ar::assoc::f1::{Author, Category, Post};
 use loco_orm_conformance::prelude::*;
@@ -48,11 +48,11 @@ async fn associations__test_push_does_not_load_target() {
     let david = Author::find(1, &tx).await.unwrap();
     let posts = david.assoc(Author::posts);
     let post = Post::new().title("New on Edge").body("More cool stuff!").create(&tx).await.unwrap();
-    let post = posts.push(&tx, &post).await.unwrap();
-    check("L519", &!posts.unloaded().is_loaded());
+    let post = posts.push(&post, &tx).await.unwrap();
+    check("L519", &!posts.collection().is_loaded());
     // Rails records the collection\'s unloaded SQL for `assert_includes`, which no value of ours
     // can equal; the membership itself is asserted here.
-    posts.contains(&tx, &post).await.unwrap().then_some(()).expect("the collection includes it");
+    posts.contains(&post, &tx).await.unwrap().then_some(()).expect("the collection includes it");
 }
 
 #[tokio::test]
@@ -62,11 +62,11 @@ async fn associations__test_push_has_many_through_does_not_load_target() {
     let david = Author::find(1, &tx).await.unwrap();
     let categories = david.assoc(Author::categories);
     let technology = Category::query().filter(Category::name.eq("Technology")).first(&tx).await.unwrap().unwrap();
-    categories.push(&tx, &technology).await.unwrap();
-    check("L527", &!categories.unloaded().is_loaded());
+    categories.push(&technology, &tx).await.unwrap();
+    check("L527", &!categories.collection().is_loaded());
     // Rails records the collection\'s unloaded SQL for `assert_includes`, which no value of ours
     // can equal; the membership itself is asserted here.
-    categories.contains(&tx, &technology).await.unwrap().then_some(()).expect("the collection includes it");
+    categories.contains(&technology, &tx).await.unwrap().then_some(()).expect("the collection includes it");
 }
 
 #[tokio::test]
@@ -76,13 +76,13 @@ async fn associations__test_push_followed_by_save_does_not_load_target() {
     let david = Author::find(1, &tx).await.unwrap();
     let posts = david.assoc(Author::posts);
     let post = Post::new().title("New on Edge").body("More cool stuff!").create(&tx).await.unwrap();
-    let post = posts.push(&tx, &post).await.unwrap();
-    check("L535", &!posts.unloaded().is_loaded());
+    let post = posts.push(&post, &tx).await.unwrap();
+    check("L535", &!posts.collection().is_loaded());
     // `david.save` with nothing changed is no write at all; the collection stays unloaded.
-    check("L537", &!posts.unloaded().is_loaded());
+    check("L537", &!posts.collection().is_loaded());
     // Rails records the collection\'s unloaded SQL for `assert_includes`, which no value of ours
     // can equal; the membership itself is asserted here.
-    posts.contains(&tx, &post).await.unwrap().then_some(()).expect("the collection includes it");
+    posts.contains(&post, &tx).await.unwrap().then_some(()).expect("the collection includes it");
 }
 
 #[tokio::test]
@@ -90,7 +90,7 @@ async fn associations__test_load_does_load_target() {
     let cx = Cx::new(PROXY_FIXTURES).await;
     let tx = cx.tx().await;
     let david = CDeveloper::find(1, &tx).await.unwrap();
-    let mut projects = david.assoc(CDeveloper::projects).unloaded();
+    let mut projects = david.assoc(CDeveloper::projects).collection();
     check("L571", &!projects.is_loaded());
     projects.load(&tx).await.unwrap();
     check("L573", &projects.is_loaded());
@@ -102,10 +102,10 @@ async fn associations__test_save_on_parent_does_not_load_target() {
     let tx = cx.tx().await;
     let david = CDeveloper::find(1, &tx).await.unwrap();
     let projects = david.assoc(CDeveloper::projects);
-    check("L563", &!projects.unloaded().is_loaded());
+    check("L563", &!projects.collection().is_loaded());
     let salary = david.salary.unwrap_or(0);
     david.clone().change().salary(salary).update(&tx).await.unwrap();
-    check("L565", &!projects.unloaded().is_loaded());
+    check("L565", &!projects.collection().is_loaded());
 }
 
 #[tokio::test]
@@ -113,7 +113,7 @@ async fn associations__test_reset_unloads_target() {
     let cx = Cx::new(PROXY_FIXTURES).await;
     let tx = cx.tx().await;
     let david = Author::find(1, &tx).await.unwrap();
-    let mut posts = david.assoc(Author::posts).unloaded();
+    let mut posts = david.assoc(Author::posts).collection();
     posts.reload(&tx).await.unwrap();
     check("L680", &posts.is_loaded());
     check("L681", &posts.is_loaded());
