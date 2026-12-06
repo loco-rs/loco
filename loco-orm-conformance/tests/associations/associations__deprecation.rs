@@ -196,7 +196,7 @@ async fn associations__deprecation__test_belongs_to_receives_the_user_facing_ref
     let cx = Cx::new(&["cars"]).await;
     let tx = cx.tx().await;
     let car = Car::query().order_by(Car::id).first(&tx).await.unwrap().unwrap();
-    let bulb = car.assoc(Car::bulb).create(&tx, Bulb::new()).await.unwrap();
+    let bulb = car.assoc(Car::bulb).create(Bulb::new(), &tx).await.unwrap();
     let uses = notified(&cx).await;
     bulb.related(Bulb::deprecated_car).first(&tx).await.unwrap();
     let seen = uses.lock().unwrap().clone();

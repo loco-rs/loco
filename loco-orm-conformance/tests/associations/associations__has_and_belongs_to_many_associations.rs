@@ -1,7 +1,7 @@
 //! `associations/has_and_belongs_to_many_associations_test.rb`.
 //!
 //! `has_and_belongs_to_many` names its join table and has no join model (D101). Rails'
-//! `david.projects << project` is `david.assoc(Developer::projects).push(&tx, &project)` and
+//! `david.projects << project` is `david.assoc(Developer::projects).push(&project, &tx)` and
 //! `david.projects.delete(project)` / `destroy(project)` is `detach` (the project row stays).
 //! `projects.size` / `count` / `reload.size` are `related(..).count(..)`: a loco-orm read is
 //! always from the database, so the loaded and the reloaded size are one statement. `project_ids`
@@ -62,7 +62,7 @@ async fn setup_data_for_habtm_case(tx: &Transaction<'_>) -> (Country, Treaty) {
     raw::execute("DELETE FROM countries_treaties").run(tx).await.unwrap();
     let country = Country::new().country_id("c1").name("India").create(tx).await.unwrap();
     let treaty = Treaty::new().treaty_id("t1").name("peace").create(tx).await.unwrap();
-    country.assoc(Country::treaties).push(tx, &treaty).await.unwrap();
+    country.assoc(Country::treaties).push(&treaty, tx).await.unwrap();
     (country, treaty)
 }
 
@@ -115,7 +115,7 @@ async fn associations__has_and_belongs_to_many_associations__test_adding_single(
     check("L187", &jamis.related(Developer::projects).count(&tx).await.unwrap());
     check("L188", &action_controller.related(Project::developers).count(&tx).await.unwrap());
 
-    jamis.assoc(Developer::projects).push(&tx, &action_controller).await.unwrap();
+    jamis.assoc(Developer::projects).push(&action_controller, &tx).await.unwrap();
 
     check("L192", &jamis.related(Developer::projects).count(&tx).await.unwrap());
     check("L193", &jamis.related(Developer::projects).count(&tx).await.unwrap());
@@ -131,7 +131,7 @@ async fn associations__has_and_belongs_to_many_associations__test_adding_from_th
     check("L207", &jamis.related(Developer::projects).count(&tx).await.unwrap());
     check("L208", &action_controller.related(Project::developers).count(&tx).await.unwrap());
 
-    action_controller.assoc(Project::developers).push(&tx, &jamis).await.unwrap();
+    action_controller.assoc(Project::developers).push(&jamis, &tx).await.unwrap();
 
     check("L212", &jamis.related(Developer::projects).count(&tx).await.unwrap());
     check("L213", &action_controller.related(Project::developers).count(&tx).await.unwrap());
@@ -148,7 +148,7 @@ async fn associations__has_and_belongs_to_many_associations__test_adding_from_th
     check("L222", &action_controller.related(Project::developers).count(&tx).await.unwrap());
     let updated_at = jamis.legacy_updated_at;
 
-    action_controller.assoc(Project::developers).push(&tx, &jamis).await.unwrap();
+    action_controller.assoc(Project::developers).push(&jamis, &tx).await.unwrap();
 
     // The developer row is not touched by the join insert.
     let jamis_now = Developer::find(2, &tx).await.unwrap();
@@ -165,7 +165,7 @@ async fn associations__has_and_belongs_to_many_associations__test_adding_multipl
     let aredridel = Developer::new().name("Aredridel").create(&tx).await.unwrap();
     for id in [1, 2] {
         let project = Project::find(id, &tx).await.unwrap();
-        aredridel.assoc(Developer::projects).push(&tx, &project).await.unwrap();
+        aredridel.assoc(Developer::projects).push(&project, &tx).await.unwrap();
     }
     check("L238", &aredridel.related(Developer::projects).count(&tx).await.unwrap());
     check("L239", &aredridel.related(Developer::projects).count(&tx).await.unwrap());
@@ -177,7 +177,7 @@ async fn associations__has_and_belongs_to_many_associations__test_adding_a_colle
     let tx = cx.tx().await;
     let aredridel = Developer::new().name("Aredridel").create(&tx).await.unwrap();
     for project in Project::query().filter(Project::id.in_list([Id::new(1), Id::new(2)])).all(&tx).await.unwrap() {
-        aredridel.assoc(Developer::projects).push(&tx, &project).await.unwrap();
+        aredridel.assoc(Developer::projects).push(&project, &tx).await.unwrap();
     }
     check("L247", &aredridel.related(Developer::projects).count(&tx).await.unwrap());
     check("L248", &aredridel.related(Developer::projects).count(&tx).await.unwrap());
@@ -198,8 +198,8 @@ async fn associations__has_and_belongs_to_many_associations__test_distinct_after
     let tx = cx.tx().await;
     let dev = Developer::query().filter(Developer::name.eq("Jamis")).order_by(Developer::id).first(&tx).await.unwrap().unwrap();
     let active_record = Project::find(1, &tx).await.unwrap();
-    dev.assoc(Developer::projects).push(&tx, &active_record).await.unwrap();
-    dev.assoc(Developer::projects).push(&tx, &active_record).await.unwrap();
+    dev.assoc(Developer::projects).push(&active_record, &tx).await.unwrap();
+    dev.assoc(Developer::projects).push(&active_record, &tx).await.unwrap();
 
     // `Developer#projects` is not distinct: every join row is a record.
     let projects = dev.related(Developer::projects).all(&tx).await.unwrap();
@@ -218,8 +218,8 @@ async fn associations__has_and_belongs_to_many_associations__test_distinct_befor
     let active_record = Project::find(1, &tx).await.unwrap();
     let jamis = Developer::query().filter(Developer::name.eq("Jamis")).order_by(Developer::id).first(&tx).await.unwrap().unwrap();
     let david = Developer::find(1, &tx).await.unwrap();
-    active_record.assoc(Project::developers).push(&tx, &jamis).await.unwrap();
-    active_record.assoc(Project::developers).push(&tx, &david).await.unwrap();
+    active_record.assoc(Project::developers).push(&jamis, &tx).await.unwrap();
+    active_record.assoc(Project::developers).push(&david, &tx).await.unwrap();
     // `Project#developers` is `distinct`: the pushed duplicates are not new records.
     check("L385", &active_record.related(Project::developers).all(&tx).await.unwrap().len());
 }
@@ -231,12 +231,12 @@ async fn associations__has_and_belongs_to_many_associations__test_distinct_optio
     let project = Project::find(1, &tx).await.unwrap();
     let jamis = Developer::query().filter(Developer::name.eq("Jamis")).order_by(Developer::id).first(&tx).await.unwrap().unwrap();
     let david = Developer::find(1, &tx).await.unwrap();
-    project.assoc(Project::developers).push(&tx, &jamis).await.unwrap();
-    project.assoc(Project::developers).push(&tx, &david).await.unwrap();
+    project.assoc(Project::developers).push(&jamis, &tx).await.unwrap();
+    project.assoc(Project::developers).push(&david, &tx).await.unwrap();
     check("L392", &project.related(Project::developers).all(&tx).await.unwrap().len());
 
-    project.assoc(Project::developers).push(&tx, &david).await.unwrap();
-    project.assoc(Project::developers).push(&tx, &jamis).await.unwrap();
+    project.assoc(Project::developers).push(&david, &tx).await.unwrap();
+    project.assoc(Project::developers).push(&jamis, &tx).await.unwrap();
     check("L396", &project.related(Project::developers).all(&tx).await.unwrap().len());
 }
 
@@ -248,7 +248,7 @@ async fn associations__has_and_belongs_to_many_associations__test_distinct_when_
     let jamis = Developer::query().filter(Developer::name.eq("Jamis")).order_by(Developer::id).first(&tx).await.unwrap().unwrap();
     let david = Developer::find(1, &tx).await.unwrap();
     for developer in [&jamis, &david, &jamis, &david] {
-        project.assoc(Project::developers).push(&tx, developer).await.unwrap();
+        project.assoc(Project::developers).push(developer, &tx).await.unwrap();
     }
     let loaded = Project::query().with(Project::developers).find(project.id, &tx).await.unwrap();
     check("L402", &loaded.developers().len());
@@ -263,7 +263,7 @@ async fn associations__has_and_belongs_to_many_associations__test_deleting() {
     check("L409", &david.related(Developer::projects).count(&tx).await.unwrap());
     check("L410", &active_record.related(Project::developers).count(&tx).await.unwrap());
 
-    david.assoc(Developer::projects).delete(&tx, &active_record).await.unwrap();
+    david.assoc(Developer::projects).delete(&active_record, &tx).await.unwrap();
 
     check("L414", &david.related(Developer::projects).count(&tx).await.unwrap());
     check("L415", &david.related(Developer::projects).count(&tx).await.unwrap());
@@ -276,7 +276,7 @@ async fn associations__has_and_belongs_to_many_associations__test_deleting_array
     let tx = cx.tx().await;
     let david = Developer::find(1, &tx).await.unwrap();
     for project in Project::query().all(&tx).await.unwrap() {
-        david.assoc(Developer::projects).delete(&tx, &project).await.unwrap();
+        david.assoc(Developer::projects).delete(&project, &tx).await.unwrap();
     }
     check("L423", &david.related(Developer::projects).count(&tx).await.unwrap());
     check("L424", &david.related(Developer::projects).count(&tx).await.unwrap());
@@ -289,7 +289,7 @@ async fn associations__has_and_belongs_to_many_associations__test_deleting_all()
     let david = Developer::find(1, &tx).await.unwrap();
     // `projects.clear`: every join row of this developer.
     for project in david.related(Developer::projects).all(&tx).await.unwrap() {
-        david.assoc(Developer::projects).delete(&tx, &project).await.unwrap();
+        david.assoc(Developer::projects).delete(&project, &tx).await.unwrap();
     }
     check("L431", &david.related(Developer::projects).count(&tx).await.unwrap());
     check("L432", &david.related(Developer::projects).count(&tx).await.unwrap());
@@ -317,7 +317,7 @@ async fn associations__has_and_belongs_to_many_associations__test_destroying() {
     check("L448", &project.related(Project::developers).count(&tx).await.unwrap());
 
     let before = Project::query().count(&tx).await.unwrap();
-    david.assoc(Developer::projects).delete(&tx, &project).await.unwrap();
+    david.assoc(Developer::projects).delete(&project, &tx).await.unwrap();
     check("L450", &(Project::query().count(&tx).await.unwrap() - before));
 
     check("L455", &join_rows(&tx, 1, Some(1)).await);
@@ -334,7 +334,7 @@ async fn associations__has_and_belongs_to_many_associations__test_destroying_man
 
     let before = Project::query().count(&tx).await.unwrap();
     for project in &projects {
-        david.assoc(Developer::projects).delete(&tx, project).await.unwrap();
+        david.assoc(Developer::projects).delete(project, &tx).await.unwrap();
     }
     check("L466", &(Project::query().count(&tx).await.unwrap() - before));
 
@@ -351,7 +351,7 @@ async fn associations__has_and_belongs_to_many_associations__test_destroy_all() 
     // L480 `assert_not_empty david.projects`: the relation is not keyed.
     let before = Project::query().count(&tx).await.unwrap();
     for project in david.related(Developer::projects).all(&tx).await.unwrap() {
-        david.assoc(Developer::projects).delete(&tx, &project).await.unwrap();
+        david.assoc(Developer::projects).delete(&project, &tx).await.unwrap();
     }
     check("L482", &(Project::query().count(&tx).await.unwrap() - before));
 
@@ -378,7 +378,7 @@ async fn associations__has_and_belongs_to_many_associations__test_associations_w
 
     // `developers_named_david.clear`: the join rows of the developers it reaches.
     for developer in active_record.related(Project::developers_named_david).all(&tx).await.unwrap() {
-        active_record.assoc(Project::developers).delete(&tx, &developer).await.unwrap();
+        active_record.assoc(Project::developers).delete(&developer, &tx).await.unwrap();
     }
     check("L523", &active_record.related(Project::developers).count(&tx).await.unwrap());
 }
@@ -432,7 +432,7 @@ async fn associations__has_and_belongs_to_many_associations__test_update_columns
     let developer = Developer::new().name("Kano").create(&tx).await;
     check("L661", &developer.is_ok());
     let developer = developer.unwrap();
-    developer.assoc(Developer::projects).push(&tx, &project).await.unwrap();
+    developer.assoc(Developer::projects).push(&project, &tx).await.unwrap();
     developer.clone().change().name("Bruza").update(&tx).await.unwrap();
     let n = raw::query::<(i64,)>(&format!(
         "SELECT count(*) FROM developers_projects WHERE project_id = {} AND developer_id = {}",
@@ -483,7 +483,7 @@ async fn associations__has_and_belongs_to_many_associations__test_singular_ids_a
     let student = Student::new().name("Alberto Almagro").create(&tx).await.unwrap();
     student.related(Student::lessons).ids(&tx).await.unwrap();
     let lesson = Lesson::new().name("DSI").create(&tx).await.unwrap();
-    student.assoc(Student::lessons).push(&tx, &lesson).await.unwrap();
+    student.assoc(Student::lessons).push(&lesson, &tx).await.unwrap();
     check("L782", &student.related(Student::lessons).ids(&tx).await.unwrap());
 }
 
@@ -502,7 +502,7 @@ async fn associations__has_and_belongs_to_many_associations__test_destruction_do
     let tx = cx.tx().await;
     let redbeard = Pirate::find(812_997_556, &tx).await.unwrap();
     let george = Parrot::find(380_982_691, &tx).await.unwrap();
-    redbeard.assoc(Pirate::parrots).push(&tx, &george).await.unwrap();
+    redbeard.assoc(Pirate::parrots).push(&george, &tx).await.unwrap();
     check("L849", &george.related(Parrot::pirates).count(&tx).await.unwrap());
     let found = Pirate::query().with(Pirate::parrots).find(redbeard.id, &tx).await.unwrap();
     Pirate::find(found.id, &tx).await.unwrap().delete(&tx).await.unwrap();
@@ -519,7 +519,7 @@ async fn associations__has_and_belongs_to_many_associations__test_dynamic_find_s
     let tx = cx.tx().await;
     let project = Project::find(1, &tx).await.unwrap();
     let high_id_jamis = Developer::new().name("Jamis").create(&tx).await.unwrap();
-    project.assoc(Project::developers).push(&tx, &high_id_jamis).await.unwrap();
+    project.assoc(Project::developers).push(&high_id_jamis, &tx).await.unwrap();
     let merged = project.related(Project::developers).filter(Developer::name.eq("Jamis")).first(&tx).await.unwrap();
     check("L578", &merged);
     let by_name = project.related(Project::developers).filter(Developer::name.eq("Jamis")).first(&tx).await.unwrap();
@@ -549,10 +549,10 @@ async fn associations__has_and_belongs_to_many_associations__test_create() {
     let tx = cx.tx().await;
     let devel = Developer::find(1, &tx).await.unwrap();
     let projects = devel.assoc(Developer::projects);
-    let proj = projects.create(&tx, Project::new().name("Projekt")).await.unwrap();
-    check("L350", &!projects.unloaded().is_loaded());
-    check("L352", &projects.last(&tx).await.unwrap());
-    check("L353", &!projects.unloaded().is_loaded());
+    let proj = projects.create(Project::new().name("Projekt"), &tx).await.unwrap();
+    check("L350", &!projects.collection().is_loaded());
+    check("L352", &devel.related(Developer::projects).last(&tx).await.unwrap());
+    check("L353", &!projects.collection().is_loaded());
     // `assert_predicate proj, :persisted?`: the row read back by its key is the created one
     // (the oracle's `true`).
     let read_back = Project::find(*proj.id.get(), &tx).await;
@@ -569,11 +569,11 @@ async fn associations__has_and_belongs_to_many_associations__test_get_ids_for_un
     let tx = cx.tx().await;
     let developer = Developer::find(1, &tx).await.unwrap();
     let projects = developer.assoc(Developer::projects);
-    check("L752", &!projects.unloaded().is_loaded());
+    check("L752", &!projects.collection().is_loaded());
     let mut ids: Vec<i64> = projects.ids(&tx).await.unwrap().iter().map(|i| *i.get()).collect();
     ids.sort_unstable();
     check("L753", &ids);
-    check("L754", &!projects.unloaded().is_loaded());
+    check("L754", &!projects.collection().is_loaded());
 }
 
 #[tokio::test]
@@ -581,13 +581,13 @@ async fn associations__has_and_belongs_to_many_associations__test_include_checks
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let project = Project::find(1, &tx).await.unwrap();
-    let developer = project.assoc(Project::developers).first(&tx).await.unwrap().unwrap();
+    let developer = project.related(Project::developers).first(&tx).await.unwrap().unwrap();
     let project = project.reload(&tx).await.unwrap();
     let developers = project.assoc(Project::developers);
-    check("L553", &!developers.unloaded().is_loaded());
-    let (_, sql) = capture(developers.contains(&tx, &developer)).await;
+    check("L553", &!developers.collection().is_loaded());
+    let (_, sql) = capture(developers.contains(&developer, &tx)).await;
     check("L554", &sql.statements.len());
-    check("L557", &!developers.unloaded().is_loaded());
+    check("L557", &!developers.collection().is_loaded());
 }
 
 #[tokio::test]
@@ -625,7 +625,7 @@ async fn associations__has_and_belongs_to_many_associations__test_preloaded_asso
         .await
         .unwrap()
         .unwrap();
-    let first_project = david.assoc(Developer::projects).first(&tx).await.unwrap().unwrap();
+    let first_project = david.related(Developer::projects).first(&tx).await.unwrap().unwrap();
     let nested_project = nested.projects().iter().find(|p| p.id == first_project.id).unwrap();
     check("L969", &(!nested.projects().is_empty()));
     check("L970", &(nested_project.salaried_developers().len() as i64));
@@ -663,10 +663,10 @@ async fn associations__has_and_belongs_to_many_associations__test_creation_respe
     let general = CCategory::query().filter(CCategory::name.eq("General")).first(&tx).await.unwrap().unwrap();
     let posts = general.assoc(CCategory::post_with_conditions);
     // `build(body: " ")` then `save`: the title comes from the relation's `where(title: ..)`.
-    let post = posts.create(&tx, loco_orm_conformance::ar::assoc::c2::CHPost::new().body(" ")).await;
+    let post = posts.create(loco_orm_conformance::ar::assoc::c2::CHPost::new().body(" "), &tx).await;
     check("L363", &post.is_ok());
     check("L364", &post.unwrap().title);
-    let another = posts.create(&tx, loco_orm_conformance::ar::assoc::c2::CHPost::new().body(" ")).await.unwrap();
+    let another = posts.create(loco_orm_conformance::ar::assoc::c2::CHPost::new().body(" "), &tx).await.unwrap();
     check("L369", &(*another.id.get() > 0));
     check("L370", &another.title);
 }
@@ -691,13 +691,13 @@ async fn associations__has_and_belongs_to_many_associations__test_has_and_belong
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let project = Project::query().order_by(Project::id).first(&tx).await.unwrap().unwrap();
-    let before = project.assoc(Project::developers).count(&tx).await.unwrap();
+    let before = project.related(Project::developers).count(&tx).await.unwrap();
     project
         .assoc(Project::developers)
-        .create(&tx, Developer::new().name("Sean").salary(50000))
+        .create(Developer::new().name("Sean").salary(50000), &tx)
         .await
         .unwrap();
-    check("L974", &(project.assoc(Project::developers).count(&tx).await.unwrap() - before));
+    check("L974", &(project.related(Project::developers).count(&tx).await.unwrap() - before));
 }
 
 /// `assert_includes developer.projects, special_project`: the unloaded relation's SQL text is the recorded value (GAPS-PP `relation-unloaded-sql`).
@@ -709,7 +709,7 @@ async fn associations__has_and_belongs_to_many_associations__test_consider_type(
 }
 
 // ---- singular/collection writers over a join table (W2, D122) ---------------------------------
-// `david.projects = [..]` is `david.assoc(Developer::projects).replace(&db, &[..])`; `project_ids = [..]`
+// `david.projects = [..]` is `david.assoc(Developer::projects).replace(&[..], &db)`; `project_ids = [..]`
 // is `reattach_ids`. A `Project.new` in the list is stored first (Rails saves it with the owner).
 
 #[tokio::test]
@@ -718,7 +718,7 @@ async fn associations__has_and_belongs_to_many_associations__test_replace_with_l
     let tx = cx.tx().await;
     let david = Developer::find(1, &tx).await.unwrap();
     let action_controller = Project::find(2, &tx).await.unwrap();
-    david.assoc(Developer::projects).replace(&tx, &[action_controller]).await.unwrap();
+    david.assoc(Developer::projects).replace(&[action_controller], &tx).await.unwrap();
     let n = david.related(Developer::projects).count(&tx).await.unwrap();
     check("L620", &n);
 }
@@ -730,7 +730,7 @@ async fn associations__has_and_belongs_to_many_associations__test_replace_with_n
     let david = Developer::find(1, &tx).await.unwrap();
     let action_controller = Project::find(2, &tx).await.unwrap();
     let web_search = Project::new().name("ActionWebSearch").create(&tx).await.unwrap();
-    david.assoc(Developer::projects).replace(&tx, &[action_controller, web_search]).await.unwrap();
+    david.assoc(Developer::projects).replace(&[action_controller, web_search], &tx).await.unwrap();
     let projects = david.related(Developer::projects).order_by(Project::id).all(&tx).await.unwrap();
     check("L627", &(projects.len() as i64));
     // L628 `assert_not_includes david.projects, active_record` records the whole relation with
@@ -742,7 +742,7 @@ async fn associations__has_and_belongs_to_many_associations__test_assign_ids() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let developer = Developer::new().name("Joe").create(&tx).await.unwrap();
-    developer.assoc(Developer::projects).set_ids(&tx, [Id::new(1), Id::new(2)]).await.unwrap();
+    developer.assoc(Developer::projects).set_ids([Id::new(1), Id::new(2)], &tx).await.unwrap();
     let n = developer.related(Developer::projects).count(&tx).await.unwrap();
     check("L762", &n);
     let ids = developer.related(Developer::projects).order_by(Project::id).ids(&tx).await.unwrap();
@@ -756,7 +756,7 @@ async fn associations__has_and_belongs_to_many_associations__test_assign_ids_ign
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let developer = Developer::new().name("Joe").create(&tx).await.unwrap();
-    developer.assoc(Developer::projects).set_ids(&tx, [Id::new(1), Id::new(2)]).await.unwrap();
+    developer.assoc(Developer::projects).set_ids([Id::new(1), Id::new(2)], &tx).await.unwrap();
     let n = developer.related(Developer::projects).count(&tx).await.unwrap();
     check("L771", &n);
     let ids = developer.related(Developer::projects).order_by(Project::id).ids(&tx).await.unwrap();
