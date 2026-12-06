@@ -33,6 +33,21 @@ crate::ser_model!(SpacePirate);
 pub struct HParrot {
     pub id: Id<HParrot>,
     pub name: Option<String>,
+    #[column(default)]
+    pub breed: Option<i32>,
+    pub color: Option<String>,
+    pub parrot_sti_class: Option<String>,
+    pub killer_id: Option<i32>,
+    #[column(default)]
+    pub updated_count: Option<i32>,
+    #[column(default)]
+    pub integer: Option<i32>,
+    #[timestamp(none)]
+    pub created_at: Option<NaiveDateTime>,
+    pub created_on: Option<NaiveDateTime>,
+    #[timestamp(none)]
+    pub updated_at: Option<NaiveDateTime>,
+    pub updated_on: Option<NaiveDateTime>,
 }
 crate::ser_model!(HParrot);
 
@@ -41,6 +56,16 @@ pub struct HShip {
     pub id: Id<HShip>,
     pub name: Option<String>,
     pub pirate_id: Option<Id<SpacePirate>>,
+    pub developer_id: Option<i64>,
+    pub update_only_pirate_id: Option<i32>,
+    #[column(default)]
+    pub treasures_count: Option<i32>,
+    #[timestamp(none)]
+    pub created_at: Option<NaiveDateTime>,
+    pub created_on: Option<NaiveDateTime>,
+    #[timestamp(none)]
+    pub updated_at: Option<NaiveDateTime>,
+    pub updated_on: Option<NaiveDateTime>,
 }
 crate::ser_model!(HShip);
 
@@ -58,8 +83,11 @@ crate::ser_model!(HBird);
 pub struct HTreasure {
     pub id: Id<HTreasure>,
     pub name: Option<String>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
     #[morph_to(SpacePirate)]
     pub looter: HLooter,
+    pub ship_id: Option<i64>,
 }
 crate::ser_model!(HTreasure);
 
@@ -69,6 +97,7 @@ pub struct HPriceEstimate {
     #[morph_to(HTreasure)]
     pub estimate_of: HEstimateOf,
     pub price: Option<i32>,
+    pub currency: Option<String>,
 }
 crate::ser_model!(HPriceEstimate);
 
