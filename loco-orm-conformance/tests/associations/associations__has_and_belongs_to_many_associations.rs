@@ -553,9 +553,10 @@ async fn associations__has_and_belongs_to_many_associations__test_create() {
     check("L350", &!projects.unloaded().is_loaded());
     check("L352", &projects.last(&tx).await.unwrap());
     check("L353", &!projects.unloaded().is_loaded());
-    // `assert_predicate proj, :persisted?`: the row is there when read back by its key.
+    // `assert_predicate proj, :persisted?`: the row read back by its key is the created one
+    // (the oracle's `true`).
     let read_back = Project::find(*proj.id.get(), &tx).await;
-    check("L355", &read_back.is_ok());
+    check("L355", &read_back.as_ref().is_ok_and(|found| *found == proj));
     let found = Developer::find(1, &tx).await.unwrap();
     let mut all = found.related(Developer::projects).all(&tx).await.unwrap();
     all.sort_by_key(|p| p.id);

@@ -16,9 +16,16 @@ use std::sync::{Arc, Mutex};
 
 use loco_orm::prelude::*;
 use loco_orm::raw;
+use loco_orm::{DeprecatedAssociations, DeprecationMode, UseContext};
 
 #[model(table = "c2f_devs")]
 #[has_and_belongs_to_many(projects: Project, join_table = "c2f_devs_projects")]
+#[has_and_belongs_to_many(old_projects: Project, join_table = "c2f_devs_projects", deprecated)]
+#[has_and_belongs_to_many(
+    p1_projects: Project,
+    join_table = "c2f_devs_projects",
+    scope = |q| q.filter(Project::name.eq("p1"))
+)]
 pub struct Dev {
     pub id: Id<Dev>,
     pub name: String,
@@ -201,7 +208,10 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // `ids=`: `NotFound` for a missing row, nothing written.
     let missing = Id::<Project>::new(9999);
-    assert!(projects.set_ids(db, [p1.id, missing]).await.is_err());
+    assert!(matches!(
+        projects.set_ids(db, [p1.id, missing]).await,
+        Err(Error::NotFound { .. })
+    ));
     assert_eq!(projects.count(db).await?, 2);
     projects.set_ids(db, [p2.id]).await?;
     assert_eq!(projects.ids(db).await?, vec![p2.id]);
@@ -213,8 +223,58 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(bob.assoc(Dev::projects).count(db).await?, 1);
     assert_eq!(Project::query().count(db).await?, 4);
     assert_eq!(bob.assoc(Dev::projects).clear(db).await?, 1);
+    habtm_replace_reads_the_join_table(db, &seen).await?;
     through_and_counters(db).await?;
     guide_example(db).await
+}
+
+/// `replace` reads the join table alone (a target outside the relation's scope still has its
+/// join row, so it is not inserted twice), links a repeated target once, and reports a
+/// deprecated habtm's writers.
+async fn habtm_replace_reads_the_join_table(db: &Db, seen: &Seen) -> Result<()> {
+    let dev = Dev::new().name("Scoped").create(db).await?;
+    let a = Project::new().name("p1").create(db).await?;
+    let b = Project::new().name("other").create(db).await?;
+    dev.assoc(Dev::projects).push_all(db, &[a.clone(), b.clone()]).await?;
+
+    // The scoped relation sees `a` only; `replace` must still see both join rows.
+    let scoped = dev.assoc(Dev::p1_projects);
+    assert_eq!(scoped.count(db).await?, 1);
+    seen.take();
+    assert_eq!(scoped.replace(db, &[a.clone(), b.clone()]).await?, 0);
+    let statements = seen.take();
+    assert_eq!(
+        statements[0],
+        "SELECT \"c2f_devs_projects\".\"project_id\" FROM \"c2f_devs_projects\" WHERE \"c2f_devs_projects\".\"dev_id\" = ?"
+    );
+    assert_eq!(statements.len(), 1, "{statements:?}"); // nothing to delete or insert
+    assert_eq!(dev.assoc(Dev::projects).count(db).await?, 2);
+
+    // A repeated target is linked once.
+    let projects = dev.assoc(Dev::projects);
+    projects.clear(db).await?;
+    assert_eq!(projects.replace(db, &[a.clone(), a.clone()]).await?, 1);
+    assert_eq!(projects.count(db).await?, 1);
+    projects.clear(db).await?;
+
+    // The writers of a deprecated habtm are reported.
+    let uses: Arc<Mutex<Vec<loco_orm::AssociationUse>>> = Arc::default();
+    let sink = Arc::clone(&uses);
+    db.on_deprecated_association(move |u, _| sink.lock().unwrap().push(*u));
+    db.set_deprecated_associations(DeprecatedAssociations::mode(DeprecationMode::Notify));
+    let old = dev.assoc(Dev::old_projects);
+    old.replace(db, &[a.clone()]).await?;
+    old.set_ids(db, [a.id]).await?;
+    let contexts: Vec<_> = std::mem::take(&mut *uses.lock().unwrap())
+        .iter()
+        .map(|u| u.context)
+        .collect();
+    assert!(contexts.contains(&UseContext::Method(loco_orm::MethodKind::Assign)));
+    assert!(contexts.contains(&UseContext::Method(loco_orm::MethodKind::SetIds)));
+    db.set_deprecated_associations(DeprecatedAssociations::default());
+    dev.assoc(Dev::projects).clear(db).await?;
+    seen.take();
+    Ok(())
 }
 
 async fn through_and_counters(db: &Db) -> Result<()> {
@@ -243,12 +303,13 @@ async fn through_and_counters(db: &Db) -> Result<()> {
     club.assoc(Club::members).push_with(db, &bob, Membership::new().note("guest")).await?;
     assert_eq!(club.related(Club::members).count(db).await?, 3);
 
-    // A target listed twice is linked twice; `replace` adds only the missing links.
+    // A target listed twice is linked once (as a habtm); `replace` adds only the missing links.
     let members = club.assoc(Club::members);
     members.clear(db).await?;
+    assert_eq!(members.replace(db, &[ann.clone(), ann.clone()]).await?, 1);
+    assert_eq!(members.count(db).await?, 1);
     members.replace(db, &[ann.clone()]).await?;
-    members.replace(db, &[ann.clone(), ann.clone()]).await?;
-    assert_eq!(members.count(db).await?, 2);
+    assert_eq!(members.count(db).await?, 1);
     members.replace(db, &[bob.clone()]).await?;
     assert_eq!(members.ids(db).await?, vec![bob.id]);
     members.clear(db).await?;

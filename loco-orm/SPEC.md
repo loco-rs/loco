@@ -1277,8 +1277,8 @@ equality scope fills columns the shape leaves out), `delete`, `delete_all_of`,
 `clear` (join rows only, never the targets), `replace`, `set_ids`
 (`NotFound` when an id is missing), `first_or_create`. `HabtmOf` is the only habtm writer
 (D146: no `Record::attach` / `detach` / `reattach`); every writer needs a primary executor
-(`Suits<Target::Write>`). `replace` reads only the linked keys, links a target listed twice
-once and adds only the missing links. The through proxy gains `push_with` / `create_with`
+(`Suits<Target::Write>`). `replace` reads only the linked keys (the join table alone), links a target listed twice
+once (habtm and through alike) and adds only the missing links. The through proxy gains `push_with` / `create_with`
 (attributes of the join row, `people.where(readers: { skimmer: true }).create`); a through link's scope equalities (`favorite_memberships: -> { where(favorite:
 true) }`) are written on every join row it creates. `has_many` `clear` / `delete_all` move the
 owner's counter cache (`COUNTS` children go one row at a time).

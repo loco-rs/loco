@@ -1017,40 +1017,29 @@ where
             E: Executor,
         {
             let current = join_rows::<R, E>(&hops.0, &hops.1, owner, None, db).await?;
-            let wanted: Vec<Bind> = targets.iter().map(|t| t.key().to_bind()).collect();
-            // A target listed twice is linked twice (Rails' `post.people = [a, a]`): only the
+            // A target listed twice is linked once (set semantics, as for a habtm): only the
             // missing links are added, the existing ones stay.
-            let mut have: Vec<(Bind, usize)> = Vec::new();
+            let mut wanted: Vec<Bind> = Vec::new();
+            for target in targets {
+                let bind = target.key().to_bind();
+                if !wanted.contains(&bind) {
+                    wanted.push(bind);
+                }
+            }
+            let mut have: Vec<Bind> = Vec::new();
             let mut leaving = Vec::new();
             for row in current {
                 let column = crate::model::bind_of::<R::Join>(&row, hops.1.from_col);
                 match column {
-                    Some(bind) if wanted.contains(&bind) => {
-                        match have.iter_mut().find(|(b, _)| *b == bind) {
-                            Some((_, n)) => *n += 1,
-                            None => have.push((bind, 1)),
-                        }
-                    }
+                    Some(bind) if wanted.contains(&bind) => have.push(bind),
                     _ => leaving.push(row),
                 }
             }
             remove_join_rows::<R::Join, E>(&leaving, hops.1.from_col, <R as ThroughJoin>::DEPENDENT, db)
                 .await?;
             let mut added = 0;
-            let mut seen: Vec<(Bind, usize)> = Vec::new();
             for bind in wanted {
-                let want = match seen.iter_mut().find(|(b, _)| *b == bind) {
-                    Some((_, n)) => {
-                        *n += 1;
-                        *n
-                    }
-                    None => {
-                        seen.push((bind.clone(), 1));
-                        1
-                    }
-                };
-                let had = have.iter().find(|(b, _)| *b == bind).map_or(0, |(_, n)| *n);
-                if want > had {
+                if !have.contains(&bind) {
                     let join = join_values::<R>(&hops.0, &hops.1, owner, bind);
                     insert_in::<R::Join, E>(join, db).await?;
                     added += 1;
@@ -1571,6 +1560,42 @@ async fn habtm_link<E: Executor>(
     Ok(())
 }
 
+/// The target keys of the join rows of `owner`: the join table's target-key column alone.
+async fn habtm_linked_keys<R, E>(
+    hops: &(Hop, Hop),
+    owner: &Bind,
+    db: &E,
+) -> Result<Vec<<R::Target as Keyed>::Key>>
+where
+    R: Relation,
+    R::Target: Keyed,
+    E: Executor,
+{
+    let ast = habtm_keys_ast(hops, owner);
+    let rows = db.__fetch(crate::render::select(&ast, db.dialect())?).await?;
+    let mut out = Vec::with_capacity(rows.len());
+    for row in &rows {
+        match <<R::Target as Keyed>::Key as SqlType>::decode(row, 0) {
+            Ok(Some(key)) => out.push(key),
+            Ok(None) => {}
+            Err(e) => return Err(e.in_column(hops.0.to_table, hops.1.from_col)),
+        }
+    }
+    Ok(out)
+}
+
+#[doc(hidden)]
+pub fn habtm_keys_ast(hops: &(Hop, Hop), owner: &Bind) -> crate::ast::SelectAst {
+    let mut ast = crate::ast::SelectAst::new(
+        hops.0.to_table,
+        vec![Node::column(hops.0.to_table, hops.1.from_col)],
+    );
+    ast.and_filter(
+        Node::column(hops.0.to_table, hops.0.to_col).binary(BinOp::Eq, Node::Bind(owner.clone())),
+    );
+    ast
+}
+
 /// Delete the join rows of `owner`, only those of `targets` when given.
 async fn habtm_unlink<E: Executor>(
     hops: &(Hop, Hop),
@@ -1700,6 +1725,7 @@ where
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
+        report_method::<R, E>(db, crate::ast::MethodKind::Assign)?;
         let hops = through_hops::<R>(db.dialect())?;
         async fn run<R, E>(
             hops: &(Hop, Hop),
@@ -1713,9 +1739,11 @@ where
             E: Executor,
         {
             let owner = key.to_bind();
-            // Only the join table's key column is read: the linked target keys.
+            // Only the join table is read (its target-key column, filtered by the owner key):
+            // joining the target table would apply its scopes and hide join rows of targets
+            // outside them, so `replace` would insert duplicates for those.
             let current: HashSet<<R::Target as Keyed>::Key> =
-                related_query::<R>(key).ids(db).await?.into_iter().collect();
+                habtm_linked_keys::<R, E>(hops, &owner, db).await?.into_iter().collect();
             // A target listed twice is linked once; only the missing links are added.
             let mut seen = HashSet::new();
             let wanted: Vec<<R::Target as Keyed>::Key> = targets
@@ -1752,6 +1780,7 @@ where
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
+        report_method::<R, E>(db, crate::ast::MethodKind::SetIds)?;
         let rows = <R::Target as Keyed>::find_many(ids, db).await?;
         self.replace(db, &rows).await
     }
