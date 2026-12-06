@@ -32,6 +32,7 @@ mod finder;
 mod finder_q3;
 mod finder_q4;
 mod finder_q5;
+mod finder_q6;
 mod q3_gaps;
 /// `finder_respond_to_test.rb`: 9 manifest rows, 0 `port`.
 mod finder_respond_to {}

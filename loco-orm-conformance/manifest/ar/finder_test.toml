@@ -1898,8 +1898,9 @@ area = "querying"
 ruby = "test_condition_local_time_interpolation_with_default_timezone_utc"
 class = "FinderTest"
 kind = "def"
-status = "port"
-tags = ["spec-gap:12.20", "t1f:was:deferred(time-zone-aware)"]
+status = "na(R17)"
+decision = "D61"
+tags = ["spec-gap:12.20", "spec:12.20", "t1f:was:deferred(time-zone-aware)"]
 
 [[test]]
 id = "finder__test_hash_condition_local_time_interpolation_with_default_timezone_utc"
@@ -1908,8 +1909,9 @@ area = "querying"
 ruby = "test_hash_condition_local_time_interpolation_with_default_timezone_utc"
 class = "FinderTest"
 kind = "def"
-status = "port"
-tags = ["spec-gap:12.20", "t1f:was:deferred(time-zone-aware)"]
+status = "na(R17)"
+decision = "D61"
+tags = ["spec-gap:12.20", "spec:12.20", "t1f:was:deferred(time-zone-aware)"]
 
 [[test]]
 id = "finder__test_bind_variables"

@@ -1,0 +1,898 @@
+//! `finder_test.rb`: unit Q6 (D180) — the `exists?` / `include?` / `find` / `first` / `find_by_sql`
+//! remainder, from `finder_test_exists_uses_existing_scope` to `test_count_by_sql`.
+
+use loco_orm::raw;
+use loco_orm::TableAlias;
+use loco_orm_conformance::ar::assoc::e3::AsClass;
+use loco_orm_conformance::ar::assoc::q3::OrderedEdge;
+use loco_orm_conformance::ar::assoc::q6::*;
+use loco_orm_conformance::ar::assoc::r1::{Author, Post};
+use loco_orm_conformance::ar::assoc::t3::{Reply, Topic as ReplyTopic, WhichTopic};
+use loco_orm_conformance::ar::assoc::{j1, t3, Account, AsRails, Client, Company};
+use loco_orm_conformance::fixtures;
+use loco_orm_conformance::models::{Customer, Developer, Topic};
+use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
+use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::ser::Ser;
+
+/// The dialect's own placeholder for a raw statement's first bind (`?` on SQLite, `$1` on PostgreSQL).
+fn first_bind() -> &'static str {
+    match OracleDialect::current() {
+        OracleDialect::Postgres => "$1",
+        OracleDialect::Sqlite => "?",
+    }
+}
+
+/// A row loco-orm cannot express yet: the report records the gap on whichever dialect runs.
+fn gap(slug: &str) -> bool {
+    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
+}
+
+/// `assert_queries_match(/ORDER BY .. /i) { .. }`: `None` when a statement matches, as Rails records
+/// a passing match assertion; otherwise what went wrong.
+fn ordered(found: &loco_orm::Result<bool>, sql: &Sql, tail: &str) -> Option<String> {
+    match found {
+        Ok(true) => {}
+        other => return Some(format!("include? answered {other:?}")),
+    }
+    let want = tail.to_lowercase();
+    let hit = sql
+        .statements
+        .iter()
+        .any(|s| s.replace('"', "").to_lowercase().contains(&want));
+    (!hit).then(|| format!("no statement matched {tail}"))
+}
+
+const POSTS: &[&str] = &["posts", "comments", "authors", "author_addresses"];
+const TOPICS: &[&str] = &["topics"];
+const CUSTOMERS: &[&str] = &["customers"];
+
+/// `assert_queries_match(/SELECT 1 AS one/i)`: `None` when a statement is the probe, as Rails
+/// records a passing match assertion.
+fn probe_in(sql: &Sql) -> Option<String> {
+    let probes = sql
+        .statements
+        .iter()
+        .filter(|s| s.to_lowercase().contains("select 1 as one"))
+        .count();
+    (probes == 0).then(|| format!("{} statements, no probe", sql.statements.len()))
+}
+
+#[tokio::test]
+async fn finder__test_exists_uses_existing_scope() {
+    // `includes(:posts).where(posts: { id: .. })` references the table: one LEFT JOIN statement.
+    let cx = Cx::new(POSTS).await;
+    let tx = cx.tx().await;
+    let david = Author::find(Id::new(fixtures::authors::DAVID), &tx)
+        .await
+        .unwrap();
+    let post = david
+        .related(Author::posts)
+        .order_by(Post::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let authors = Author::query()
+        .eager_load(Author::posts)
+        .filter(Author::name.eq("David"))
+        .filter(Post::id.eq(post.id));
+    check("L224", &authors.contains(david.id, &tx).await);
+}
+
+#[tokio::test]
+async fn finder__test_any_with_scope_on_hash_includes() {
+    let cx = Cx::new(&[
+        "posts",
+        "authors",
+        "author_addresses",
+        "categorizations",
+        "categories",
+    ])
+    .await;
+    let tx = cx.tx().await;
+    let david = j1::Author::find(Id::new(fixtures::authors::DAVID), &tx)
+        .await
+        .unwrap();
+    let post = david
+        .related(j1::Author::posts)
+        .order_by(j1::Post::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let categories = j1::Categorization::query()
+        .join(j1::Categorization::author)
+        .join(j1::Author::posts)
+        .filter(j1::Post::id.eq(post.id));
+    check("L230", &categories.exists(&tx).await);
+}
+
+#[tokio::test]
+async fn finder__test_exists_with_string() {
+    let cx = Cx::new(&["subscribers"]).await;
+    let tx = cx.tx().await;
+    let has = |nick: &str| Subscriber::query().contains(nick.to_owned(), &tx);
+    check("L247", &has("foo").await);
+    check("L248", &has("   ").await);
+    Subscriber::new().nick("foo").create(&tx).await.unwrap();
+    Subscriber::new().nick("   ").create(&tx).await.unwrap();
+    check("L253", &has("foo").await);
+    check("L254", &has("   ").await);
+}
+
+#[tokio::test]
+async fn finder__test_exists_with_loaded_relation_having_unsaved_records() {
+    // Rails L310 loads the posts (a non-empty relation), destroys them, and `exists?` still asks the
+    // database: the probe is sent even though the relation was loaded.
+    let cx = Cx::new(POSTS).await;
+    let tx = cx.tx().await;
+    let david = Author::find(Id::new(fixtures::authors::DAVID), &tx)
+        .await
+        .unwrap();
+    let posts = david.related(Author::posts).all(&tx).await.unwrap();
+    for post in posts {
+        post.delete(&tx).await.unwrap();
+    }
+    let (_found, sql) = capture(david.related(Author::posts).exists(&tx)).await;
+    check("L313", &probe_in(&sql));
+}
+
+#[tokio::test]
+async fn finder__test_exists_with_loaded_relation_having_updated_owner_record() {
+    let cx = Cx::new(POSTS).await;
+    let tx = cx.tx().await;
+    let david = Author::find(Id::new(fixtures::authors::DAVID), &tx)
+        .await
+        .unwrap();
+    let posts = david.related(Author::posts).all(&tx).await.unwrap();
+    for post in posts {
+        post.change().author_id(None).update(&tx).await.unwrap();
+    }
+    let (found, sql) = capture(david.related(Author::posts).exists(&tx)).await;
+    // `assert_not_predicate author.posts, :exists?` sits inside `assert_queries_count(1)`: one probe.
+    found.unwrap();
+    check("L327", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn finder__test_exists_with_distinct_and_offset_and_eagerload_and_order() {
+    let cx = Cx::new(POSTS).await;
+    let tx = cx.tx().await;
+    let comments = |offset| {
+        Post::query()
+            .eager_load(Post::comments)
+            .distinct()
+            .offset(offset)
+            .order_by(loco_orm_conformance::ar::assoc::r1::Comment::post_id.asc())
+    };
+    check("L357", &comments(10).exists(&tx).await);
+    check("L358", &comments(11).exists(&tx).await);
+}
+
+// `Topic.joins(:replies).where(replies_topics: { approved: true }).order("replies_topics.created_at DESC")`:
+// the replies are the `topics` table read a second time, as `replies_topics`.
+
+/// `replies_topics.parent_id = topics.id`; the replies' `type = 'Reply'` goes in the filter (a
+/// condition on the alias alone cannot join the key condition's scope).
+macro_rules! replies_on {
+    () => {
+        ReplyTopic::id.eq(RepliesTopics::col(Reply::parent_id))
+    };
+}
+
+#[tokio::test]
+async fn finder__test_exists_with_joins() {
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    let found = ReplyTopic::query()
+        .join_as::<RepliesTopics, _, _>(replies_on!())
+        .filter(RepliesTopics::col(Reply::type_).eq(WhichTopic::Reply))
+        .filter(RepliesTopics::col(Reply::approved).eq(true))
+        .order_by(RepliesTopics::col(Reply::created_at).desc())
+        .exists(&tx)
+        .await;
+    check("L396", &found);
+}
+
+#[tokio::test]
+async fn finder__test_exists_with_left_joins() {
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    let found = ReplyTopic::query()
+        .left_join_as::<RepliesTopics, _, _>(replies_on!())
+        .filter(RepliesTopics::col(Reply::type_).eq(WhichTopic::Reply))
+        .filter(RepliesTopics::col(Reply::approved).eq(true))
+        .order_by(RepliesTopics::col(Reply::created_at).desc())
+        .exists(&tx)
+        .await;
+    check("L400", &found);
+}
+
+#[tokio::test]
+async fn finder__test_exists_with_includes_limit_and_empty_result() {
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    // `assert_no_queries { .. limit(0).exists? }`: a zero limit is answered without a statement.
+    let (found, sql) = capture(
+        ReplyTopic::query()
+            .with(ReplyTopic::replies)
+            .limit(0)
+            .exists(&tx),
+    )
+    .await;
+    found.unwrap();
+    check("L408", &sql.statements.len());
+    // `limit(1).where("0 = 1")`: one probe. A key is never NULL, so `id IS NULL` is the false filter.
+    let (found, sql) = capture(
+        ReplyTopic::query()
+            .with(ReplyTopic::replies)
+            .limit(1)
+            .filter(ReplyTopic::id.is_null())
+            .exists(&tx),
+    )
+    .await;
+    found.unwrap();
+    check("L409", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn finder__test_exists_with_distinct_association_includes_and_limit() {
+    let cx = Cx::new(&[
+        "posts",
+        "authors",
+        "author_addresses",
+        "categorizations",
+        "categories",
+        "comments",
+    ])
+    .await;
+    let tx = cx.tx().await;
+    let author = j1::Author::query()
+        .order_by(j1::Author::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let posts = || author.related(j1::Author::unique_categorized_posts);
+    // `limit(0)` is answered without a statement; `includes` adds no join to `exists?`.
+    let (found, sql) = capture(posts().limit(0).exists(&tx)).await;
+    found.unwrap();
+    check("L415", &sql.statements.len());
+    let (found, sql) = capture(posts().limit(1).exists(&tx)).await;
+    found.unwrap();
+    check("L416", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn finder__test_exists_with_distinct_association_includes_limit_and_order() {
+    let cx = Cx::new(&[
+        "posts",
+        "authors",
+        "author_addresses",
+        "categorizations",
+        "categories",
+        "comments",
+    ])
+    .await;
+    let tx = cx.tx().await;
+    let author = j1::Author::query()
+        .order_by(j1::Author::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    // `includes(:special_comments).order("comments.tags_count DESC")` references `comments`, so the
+    // include becomes a LEFT JOIN of the special comments.
+    let posts = || {
+        author
+            .related(j1::Author::unique_categorized_posts)
+            .left_join_on::<j1::Comment, _, _>(
+                j1::Comment::deleted_at.is_null()
+                    & j1::Comment::post_id.eq(j1::Post::id)
+                    & j1::Comment::type_.in_list(["SpecialComment", "SubSpecialComment"]),
+            )
+            .order_by(j1::Comment::tags_count.desc())
+    };
+    let (found, sql) = capture(posts().limit(0).exists(&tx)).await;
+    found.unwrap();
+    check("L422", &sql.statements.len());
+    let (found, sql) = capture(posts().limit(1).exists(&tx)).await;
+    found.unwrap();
+    check("L423", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn finder__test_exists_should_reference_correct_aliases_while_joining_tables_of_has_many_through_association(
+) {
+    let cx = Cx::new(&["developers", "comments", "ratings", "posts"]).await;
+    let tx = cx.tx().await;
+    let david = DevR::find(Id::new(fixtures::developers::DAVID), &tx)
+        .await
+        .unwrap();
+    // `includes(comment: :post).where(posts: { id: 1 })` joins `comments` a second time, as
+    // `comments_ratings`, beside the through join's own `comments`.
+    let ratings = david
+        .related(DevR::ratings)
+        .left_join_alias::<CommentsRatings, _, _>(DevRating::comment)
+        .left_join_on::<DevPost, _, _>(DevPost::id.eq(CommentsRatings::col(DevComment::post_id)))
+        .filter(DevPost::id.eq(Id::<DevPost>::new(1)));
+    let (found, sql) = capture(ratings.limit(1).exists(&tx)).await;
+    found.unwrap();
+    check("L428", &sql.statements.len());
+}
+
+// ---- include? / member? ----
+
+#[tokio::test]
+async fn finder__test_include_on_unloaded_relation_with_offset() {
+    let cx = Cx::new(CUSTOMERS).await;
+    let tx = cx.tx().await;
+    let (found, sql) = capture(
+        Customer::query()
+            .offset(1)
+            .order_by(Customer::name.asc())
+            .contains(Id::<Customer>::new(fixtures::customers::MARY), &tx),
+    )
+    .await;
+    check(
+        "L504",
+        &ordered(&found, &sql, "ORDER BY customers.name ASC"),
+    );
+}
+
+#[tokio::test]
+async fn finder__test_member_on_unloaded_relation_with_offset() {
+    let cx = Cx::new(CUSTOMERS).await;
+    let tx = cx.tx().await;
+    let (found, sql) = capture(
+        Customer::query()
+            .offset(1)
+            .order_by(Customer::name.asc())
+            .contains(Id::<Customer>::new(fixtures::customers::MARY), &tx),
+    )
+    .await;
+    check(
+        "L584",
+        &ordered(&found, &sql, "ORDER BY customers.name ASC"),
+    );
+}
+
+/// `Customer.where(name: "David").load` and the fixture read `customers(:x)`: the two statements the
+/// block's recording holds. The `include?` / `member?` itself runs on the loaded rows, which is a
+/// synchronous call that cannot send a statement (D178).
+async fn david_load(tx: &Transaction<'_>, other: i64) -> Sql {
+    let (rows, sql) = capture(async {
+        let loaded = Customer::filter(Customer::name.eq("David")).all(tx).await?;
+        let fixture = Customer::find(Id::<Customer>::new(other), tx).await?;
+        Ok::<_, loco_orm::Error>((loaded, fixture))
+    })
+    .await;
+    rows.unwrap();
+    sql
+}
+
+#[tokio::test]
+async fn finder__test_include_on_loaded_relation_with_match() {
+    let cx = Cx::new(CUSTOMERS).await;
+    let tx = cx.tx().await;
+    check_sql("L532", &david_load(&tx, fixtures::customers::DAVID).await);
+}
+
+#[tokio::test]
+async fn finder__test_include_on_loaded_relation_without_match() {
+    let cx = Cx::new(CUSTOMERS).await;
+    let tx = cx.tx().await;
+    check_sql("L541", &david_load(&tx, fixtures::customers::MARY).await);
+}
+
+#[tokio::test]
+async fn finder__test_member_on_loaded_relation_with_match() {
+    let cx = Cx::new(CUSTOMERS).await;
+    let tx = cx.tx().await;
+    check_sql("L603", &david_load(&tx, fixtures::customers::DAVID).await);
+}
+
+#[tokio::test]
+async fn finder__test_member_on_loaded_relation_without_match() {
+    let cx = Cx::new(CUSTOMERS).await;
+    let tx = cx.tx().await;
+    check_sql("L612", &david_load(&tx, fixtures::customers::MARY).await);
+}
+
+#[tokio::test]
+async fn finder__test_include_on_unloaded_relation_with_composite_primary_key() {
+    // `Cpk::Book` is keyed by `(author_id, id)`; the `#[model]` macro takes exactly one key.
+    if gap("composite-key-finder") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn finder__test_include_on_loaded_relation_with_composite_primary_key() {
+    if gap("composite-key-finder") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn finder__test_member_on_unloaded_relation_with_composite_primary_key() {
+    if gap("composite-key-finder") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn finder__test_member_on_loaded_relation_with_composite_primary_key() {
+    if gap("composite-key-finder") {
+        return;
+    }
+}
+
+// ---- find with limit / offset, large numbers ----
+
+#[tokio::test]
+async fn finder__test_find_with_order_limit_and_offset_matches_unordered_path() {
+    let cx = Cx::new(&["developers"]).await;
+    let tx = cx.tx().await;
+    let ids = Developer::query()
+        .order_by(Developer::id.asc())
+        .ids(&tx)
+        .await
+        .unwrap();
+    check("L675", &ids.len());
+    // Rails' `[limit, offset]` pairs; every one runs both paths over the same keys.
+    for (limit, offset) in [(3, 2), (4, 7), (3, 9), (5, 9), (2, 11), (3, 15), (11, 0)] {
+        let ordered = Developer::query()
+            .order_by(Developer::id.asc())
+            .limit(limit)
+            .offset(offset)
+            .find_many(ids.clone(), &tx)
+            .await
+            .map(|rows| rows.iter().map(|d| *d.id.get()).collect::<Vec<_>>());
+        check("L685", &ordered);
+        let unordered = Developer::query()
+            .limit(limit)
+            .offset(offset)
+            .find_many(ids.clone(), &tx)
+            .await
+            .map(|rows| {
+                let mut ids = rows.iter().map(|d| *d.id.get()).collect::<Vec<_>>();
+                ids.sort_unstable();
+                ids
+            });
+        check("L689", &unordered);
+    }
+}
+
+// `Topic.where(id: [1, 9999999999999999999999999999999])` and the `9223372036854775808` bounds: a key,
+// a column bind and a range bound are `i64` / `i32`, so a value outside them has no typed form.
+
+#[tokio::test]
+async fn finder__test_exists_with_large_number() {
+    if gap("integer-out-of-range") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn finder__test_find_on_relation_with_large_number() {
+    if gap("integer-out-of-range") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn finder__test_find_by_bang_on_relation_with_large_number() {
+    if gap("integer-out-of-range") {
+        return;
+    }
+}
+
+// ---- find_by_sql ----
+
+#[tokio::test]
+async fn finder__test_find_with_entire_select_statement() {
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    let sql = "SELECT * FROM topics WHERE author_name = 'Mary'";
+    let topics = raw::query::<ReplyTopic>(sql).all(&tx).await.unwrap();
+    check("L756", &topics.len());
+    check("L757", &topics.first().map(|t| t.title.clone()));
+    // `async_find_by_sql` is the same call, awaited (L759 occurrence 0 is the Promise flag).
+    let again = raw::query::<ReplyTopic>(sql).all(&tx).await;
+    check("L759#1", &again);
+}
+
+#[tokio::test]
+async fn finder__test_find_with_prepared_select_statement() {
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    let topics = raw::query::<ReplyTopic>(&format!(
+        "SELECT * FROM topics WHERE author_name = {}",
+        first_bind()
+    ))
+    .bind("Mary".to_owned())
+    .all(&tx)
+    .await
+    .unwrap();
+    check("L765", &topics.len());
+    check("L766", &topics.first().map(|t| t.title.clone()));
+}
+
+#[tokio::test]
+async fn finder__test_count_by_sql() {
+    let cx = Cx::new(&["entrants"]).await;
+    let tx = cx.tx().await;
+    let none = raw::query::<(i64,)>("SELECT COUNT(*) FROM entrants WHERE id > 3")
+        .one(&tx)
+        .await
+        .map(|(n,)| n);
+    check("L1659", &none);
+    let above = |n: i64| {
+        raw::query::<(i64,)>(&format!(
+            "SELECT COUNT(*) FROM entrants WHERE id > {}",
+            first_bind()
+        ))
+        .bind(n)
+        .one(&tx)
+    };
+    check("L1660", &above(2).await.map(|(n,)| n));
+    check("L1661", &above(1).await.map(|(n,)| n));
+    // `async_count_by_sql` is the same call, awaited (L1663 occurrence 0 is the Promise flag).
+    check("L1663#1", &above(1).await.map(|(n,)| n));
+}
+
+#[tokio::test]
+async fn finder__test_exists_with_eager_load() {
+    // `Topic.eager_load(:replies)` joins `topics` to itself unaliased; the statement fails with
+    // `ambiguous column name: topics.approved` (the E4 gap, D174).
+    if gap("eager-load-self-join") {
+        return;
+    }
+}
+
+// ---- find_by / sole ----
+
+fn firm(id: i64) -> Id<Company> {
+    Id::new(id)
+}
+
+#[tokio::test]
+async fn finder__test_find_by_association_subquery() {
+    let cx = Cx::new(&["companies", "accounts"]).await;
+    let tx = cx.tx().await;
+    let first_firm = Company::find(firm(fixtures::companies::FIRST_FIRM), &tx)
+        .await
+        .unwrap();
+    let in_firm = || Company::filter(Company::id.eq(first_firm.id)).select(Company::id);
+    // `firm.account`, and `Account.find_by(firm: Firm.where(id: firm))`.
+    let own = first_firm
+        .related(Company::account)
+        .order_by(Account::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let by_assoc = Account::query()
+        .find_by(Account::firm_id.in_query(in_firm()), &tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L776", &AsRails(&by_assoc));
+    check("L776#0", &AsRails(&own));
+    // `Account.find_by(firm_id: Firm.where(id: firm))`: the same subquery over the key column.
+    let by_key = Account::query()
+        .find_by(Account::firm_id.in_query(in_firm()), &tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L777", &AsRails(&by_key));
+    check("L777#0", &AsRails(&own));
+}
+
+#[tokio::test]
+async fn finder__test_find_by_and_where_consistency_with_active_record_instance() {
+    let cx = Cx::new(&["companies", "accounts"]).await;
+    let tx = cx.tx().await;
+    let first_firm = Company::find(firm(fixtures::companies::FIRST_FIRM), &tx)
+        .await
+        .unwrap();
+    let by_key = Account::filter(Account::firm_id.eq(first_firm.id));
+    let taken = by_key.take(&tx).await.unwrap().unwrap();
+    let found = Account::query()
+        .find_by(Account::firm_id.eq(first_firm.id), &tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L782", &AsRails(&found));
+    check("L782#0", &AsRails(&taken));
+}
+
+#[tokio::test]
+async fn finder__test_find_by_with_alias() {
+    // `alias_attribute :available_credit, :credit_limit`: the alias is the same column.
+    let cx = Cx::new(&["accounts"]).await;
+    let tx = cx.tx().await;
+    let last = Account::find(Id::new(fixtures::accounts::LAST_ACCOUNT), &tx)
+        .await
+        .unwrap();
+    let found = Account::query()
+        .find_by(Account::credit_limit.eq(last.credit_limit.unwrap()), &tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L787", &AsRails(&found));
+    check("L787#0", &AsRails(&last));
+}
+
+#[tokio::test]
+async fn finder__test_sole_record_exceeded_record_accessor() {
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    let relation = || Topic::filter(Topic::author_name.eq("Carl"));
+    check_err("L835", &relation().one(&tx).await);
+    // `error.record` is the relation itself (L839 is its class); its count is the two matches.
+    check("L840", &relation().count(&tx).await);
+}
+
+#[tokio::test]
+async fn finder__test_sole_on_loaded_relation() {
+    // `Topic.where("title = 'The First Topic'").load`, then `topics(:first)`: the block's two
+    // statements; `relation.sole` runs on the loaded rows and cannot send one (D178).
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    let (rows, sql) = capture(async {
+        let loaded = Topic::filter(Topic::title.eq("The First Topic"))
+            .all(&tx)
+            .await?;
+        let first = Topic::find(Id::<Topic>::new(fixtures::topics::FIRST), &tx).await?;
+        Ok::<_, loco_orm::Error>((loaded, first))
+    })
+    .await;
+    rows.unwrap();
+    check_sql("L847", &sql);
+}
+
+#[tokio::test]
+async fn finder__test_fourth_have_primary_key_order_by_default() {
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    // `expected.touch`: PostgreSQL changes the default order if no order clause is used.
+    Topic::find(Id::new(fixtures::topics::FOURTH), &tx)
+        .await
+        .unwrap()
+        .touch(&tx)
+        .await
+        .unwrap();
+    check("L947", &ReplyTopic::query().nth(3, &tx).await);
+    check("L948", &ReplyTopic::query().limit(5).nth(3, &tx).await);
+    // `order(nil)` is no order at all, the same call as the first line.
+    check("L949", &ReplyTopic::query().nth(3, &tx).await);
+}
+
+#[tokio::test]
+async fn finder__test_fifth_have_primary_key_order_by_default() {
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    Topic::find(Id::new(fixtures::topics::FIFTH), &tx)
+        .await
+        .unwrap()
+        .touch(&tx)
+        .await
+        .unwrap();
+    check("L971", &ReplyTopic::query().nth(4, &tx).await);
+    check("L972", &ReplyTopic::query().limit(5).nth(4, &tx).await);
+    check("L973", &ReplyTopic::query().nth(4, &tx).await);
+}
+
+#[tokio::test]
+async fn finder__test_last_on_loaded_relation_should_not_use_sql() {
+    // `Topic.limit(10).load`; `relation.last` and `last(2)` then read the loaded rows (D178).
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    let (rows, sql) = capture(Topic::query().limit(10).all(&tx)).await;
+    rows.unwrap();
+    check_sql("L1098", &sql);
+}
+
+/// `assert_queries_match(/ORDER BY .. LIMIT/i)` over `first` / `last` on a keyless `Edge` with
+/// `primary_key = "source_id"`: `None` when the statement orders as Rails does.
+fn edge_order(r: &loco_orm::Result<Option<OrderedEdge>>, sql: &Sql, tail: &str) -> Option<String> {
+    if let Err(e) = r {
+        return Some(e.to_string());
+    }
+    let want = tail.to_lowercase();
+    let hit = sql
+        .statements
+        .iter()
+        .any(|s| s.replace('"', "").to_lowercase().contains(&want));
+    (!hit).then(|| format!("no statement matched {tail}"))
+}
+
+#[tokio::test]
+async fn finder__test_first_with_at_least_primary_key() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let (r, sql) = capture(OrderedEdge::query().first(&tx)).await;
+    check(
+        "L1135",
+        &edge_order(&r, &sql, "ORDER BY edges.source_id ASC LIMIT"),
+    );
+}
+
+#[tokio::test]
+async fn finder__test_last_with_at_least_primary_key() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let (r, sql) = capture(OrderedEdge::query().last(&tx)).await;
+    check(
+        "L1190",
+        &edge_order(&r, &sql, "ORDER BY edges.source_id DESC LIMIT"),
+    );
+}
+
+#[tokio::test]
+async fn finder__test_last_with_irreversible_order_value() {
+    // `order(Arel.sql("coalesce(author_name, title)")).last`: a raw order fragment loco-orm cannot take; a
+    // typed `coalesce(..)` order reverses cleanly and so never raises `IrreversibleOrderError`.
+    if gap("raw-sql-fragment") {
+        return;
+    }
+}
+
+// ---- first / last with limit and offset ----
+
+fn sti_comments() -> Id<t3::Post> {
+    Id::new(fixtures::posts::STI_COMMENTS)
+}
+
+/// `post.comments.order(id: :asc)` over the STI post `sti_comments`.
+fn sti_comments_of(post: &t3::Post) -> Query<t3::Comment> {
+    post.related(t3::Post::comments)
+        .order_by(t3::Comment::id.asc())
+}
+
+#[tokio::test]
+async fn finder__test_last_on_relation_with_limit_and_offset() {
+    let cx = Cx::new(&["posts", "comments"]).await;
+    let tx = cx.tx().await;
+    let post = t3::Post::find(sti_comments(), &tx).await.unwrap();
+    let comments = || sti_comments_of(&post);
+    check("L1224", &comments().limit(2).last(&tx).await);
+    check("L1225", &comments().limit(2).last_n(2, &tx).await);
+    check("L1226", &comments().limit(2).last_n(3, &tx).await);
+    check("L1228", &comments().offset(2).last(&tx).await);
+    check("L1229", &comments().offset(2).last_n(2, &tx).await);
+    check("L1230", &comments().offset(2).last_n(3, &tx).await);
+    let skipped = || sti_comments_of(&post).offset(1);
+    check("L1233", &skipped().limit(2).last(&tx).await);
+    check("L1234", &skipped().limit(2).last_n(2, &tx).await);
+    check("L1235", &skipped().limit(2).last_n(3, &tx).await);
+}
+
+#[tokio::test]
+async fn finder__test_first_on_relation_with_limit_and_offset() {
+    let cx = Cx::new(&["posts", "comments"]).await;
+    let tx = cx.tx().await;
+    let post = t3::Post::find(sti_comments(), &tx).await.unwrap();
+    let comments = || sti_comments_of(&post);
+    check("L1242", &comments().limit(2).first(&tx).await);
+    check("L1243", &comments().limit(2).first_n(2, &tx).await);
+    check("L1244", &comments().limit(2).first_n(3, &tx).await);
+    check("L1246", &comments().offset(2).first(&tx).await);
+    check("L1247", &comments().offset(2).first_n(2, &tx).await);
+    check("L1248", &comments().offset(2).first_n(3, &tx).await);
+    let skipped = || sti_comments_of(&post).offset(1);
+    check("L1251", &skipped().limit(2).first(&tx).await);
+    check("L1252", &skipped().limit(2).first_n(2, &tx).await);
+    check("L1253", &skipped().limit(2).first_n(3, &tx).await);
+}
+
+#[tokio::test]
+async fn finder__test_first_have_determined_order_by_default() {
+    let cx = Cx::new(&["companies"]).await;
+    let tx = cx.tx().await;
+    let mut names = Vec::new();
+    for label in [
+        fixtures::companies::SECOND_CLIENT,
+        fixtures::companies::ANOTHER_CLIENT,
+    ] {
+        names.push(
+            Client::find(Id::new(label), &tx)
+                .await
+                .unwrap()
+                .name
+                .unwrap(),
+        );
+    }
+    let clients = || Client::filter(Client::name.in_list(names.clone()));
+    let whole = |rows: loco_orm::Result<Vec<Client>>| {
+        rows.map(|rows| rows.iter().map(|c| AsClass(c).ser()).collect::<Vec<_>>())
+    };
+    check("L1260", &whole(clients().first_n(2, &tx).await));
+    check("L1261", &whole(clients().limit(5).first_n(2, &tx).await));
+    // `order(nil)` is no order at all, the same call as the first line.
+    check("L1262", &whole(clients().first_n(2, &tx).await));
+}
+
+// ---- hash conditions ----
+
+#[tokio::test]
+async fn finder__test_find_with_hash_conditions_on_joined_table() {
+    let cx = Cx::new(&["companies", "accounts"]).await;
+    let tx = cx.tx().await;
+    let firms = || {
+        Company::filter(Company::type_.eq("Firm"))
+            .join(Company::account)
+            .filter(Account::credit_limit.eq(50))
+    };
+    check("L1407", &firms().count(&tx).await);
+    let first = firms().order_by(Company::id).first(&tx).await.unwrap();
+    check("L1408", &first.as_ref().map(AsClass));
+}
+
+#[tokio::test]
+async fn finder__test_find_with_hash_conditions_on_joined_table_and_with_range() {
+    let cx = Cx::new(&["companies", "accounts"]).await;
+    let tx = cx.tx().await;
+    let firms = || {
+        Company::filter(Company::type_.eq("DependentFirm"))
+            .filter(Company::name.eq("RailsCore"))
+            .join(Company::account)
+            .filter(Account::credit_limit.between(55, 60))
+    };
+    check("L1413", &firms().count(&tx).await);
+    let first = firms().order_by(Company::id).first(&tx).await.unwrap();
+    check("L1414", &first.as_ref().map(AsClass));
+}
+
+#[tokio::test]
+async fn finder__test_condition_hash_interpolation() {
+    let cx = Cx::new(&["companies", "topics"]).await;
+    let tx = cx.tx().await;
+    let signals = Company::filter(Company::name.eq("37signals"))
+        .order_by(Company::id)
+        .first(&tx)
+        .await
+        .unwrap();
+    // `assert_kind_of Firm`: the record's class is the one its `type` names.
+    check(
+        "L1483",
+        &signals
+            .as_ref()
+            .map(|c| serde_json::json!({ "__class": c.type_ })),
+    );
+    let none = Company::filter(Company::name.eq("37signals!"))
+        .order_by(Company::id)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L1484", &none.as_ref().map(AsClass));
+    let topic = Topic::filter(Topic::id.eq(Id::<Topic>::new(1)))
+        .order_by(Topic::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L1485",
+        &topic
+            .written_on
+            .map(|_| serde_json::json!({ "__class": "Time" })),
+    );
+}
+
+#[tokio::test]
+async fn finder__test_hash_condition_find_with_escaped_characters() {
+    let cx = Cx::new(&["companies"]).await;
+    let tx = cx.tx().await;
+    let name = "Ain't noth'n like' #stuff";
+    Company::new().name(name).create(&tx).await.unwrap();
+    let found = Company::filter(Company::name.eq(name))
+        .order_by(Company::id)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L1496", &found.as_ref().map(AsClass));
+}

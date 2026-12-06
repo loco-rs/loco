@@ -412,6 +412,7 @@ pub mod assoc {
     /// Unit Q3: the implicit-order, `composed_of` and alias models (`src/ar/assoc/q3.rs`).
     pub mod q3;
     pub mod q5b;
+    pub mod q6;
     /// Unit H3: the annotated-association and string-keyed has_many models (`src/ar/assoc/h3.rs`).
     pub mod h3;
     /// Unit R3: the scoping and relation-composition models (`src/ar/assoc/r3.rs`).
