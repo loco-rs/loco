@@ -8,6 +8,7 @@ mod load_async;
 mod loaded;
 pub use loaded::Loaded;
 mod merge;
+pub(crate) use merge::merge_terms;
 mod scoping;
 pub use scoping::Scoped;
 

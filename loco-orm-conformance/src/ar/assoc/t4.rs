@@ -72,10 +72,17 @@ pub struct Categorization {
 }
 crate::ser_model!(Categorization);
 
-/// `Author`: `has_many :categorizations`, `has_many :named_categories, through: :categorizations`.
+/// `Author`: `has_many :categorizations`, `has_many :named_categories, through: :categorizations`,
+/// `has_many :essays, primary_key: :name, as: :writer` (the `writer_type` / `writer_id` pair is
+/// read by the relation filter) and the categories and owners through them.
 #[model(table = "authors")]
 #[has_many(categorizations: Categorization, foreign_key = author_id)]
 #[has_many(named_categories: Category, through = categorizations, source = named_category)]
+#[has_many(essays: Essay, foreign_key = writer_id, primary_key = name, scope = |q| q.filter(Essay::writer_type.eq("Author")))]
+#[has_many(essay_categories: Category, through = essays, source = category)]
+#[has_many(essay_owners: Owner, through = essays, source = owner)]
+#[has_many(posts: LazyPost, foreign_key = author_id)]
+#[has_many(lazy_readers_skimmers_or_not: LazyReader, through = posts, source = lazy_readers_skimmers_or_not)]
 pub struct Author {
     pub id: Id<Author>,
     pub name: String,
@@ -89,20 +96,39 @@ crate::ser_model!(Author);
 
 // ---- people, references, jobs: `dependent: :destroy` on a through ------------------------------
 
-/// `Person`: `has_many :references`, `has_many :jobs, through: :references`, and the
-/// `dependent: :destroy` twin.
+/// `Person`: `has_many :references`, `has_many :jobs, through: :references`, `has_many :agents`
+/// (`foreign_key: "primary_contact_id"`) and `has_many :agents_of_agents, through: :agents,
+/// source: :agents`.
 #[model(table = "people")]
 #[has_many(references: Reference, foreign_key = person_id)]
 #[has_many(jobs: Job, through = references, source = job)]
 #[has_many(jobs_with_dependent_destroy: Job, through = references, source = job, dependent = delete)]
+#[has_many(agents: Person, foreign_key = primary_contact_id)]
 pub struct Person {
     pub id: Id<Person>,
     pub first_name: String,
-    pub comments: Option<String>,
+    pub primary_contact_id: Option<i64>,
+    #[column(max_len = 1)]
+    pub gender: Option<String>,
+    pub number1_fan_id: Option<i64>,
     #[column(default)]
     pub lock_version: i32,
+    pub comments: Option<String>,
+    #[column(default)]
+    pub followers_count: Option<i32>,
+    #[column(default)]
+    pub friends_too_count: Option<i32>,
+    pub best_friend_id: Option<i64>,
+    pub best_friend_of_id: Option<i64>,
     #[column(default)]
     pub insures: i32,
+    pub born_at: Option<NaiveDateTime>,
+    #[column(default)]
+    pub cars_count: Option<i32>,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
 }
 crate::ser_model!(Person);
 
@@ -221,3 +247,121 @@ pub struct ReaderPerson {
     pub updated_at: NaiveDateTime,
 }
 crate::ser_model!(ReaderPerson);
+
+// ---- essays, owners: `primary_key: :name` with `as: :writer` -----------------------------------
+
+/// `Owner`: `belongs_to :essay, primary_key: :name`.
+#[model(table = "owners")]
+pub struct Owner {
+    #[key]
+    pub owner_id: i64,
+    pub name: Option<String>,
+    #[timestamp(none)]
+    pub updated_at: Option<NaiveDateTime>,
+    pub happy_at: Option<NaiveDateTime>,
+    pub essay_id: Option<String>,
+}
+crate::ser_model!(Owner);
+
+/// `Essay`: `belongs_to :writer, primary_key: :name, polymorphic: true`, `belongs_to :category,
+/// primary_key: :name`, `has_one :owner, primary_key: :name`.
+#[model(table = "essays")]
+#[belongs_to(category: Category, foreign_key = category_id, primary_key = name)]
+#[has_one(owner: Owner, foreign_key = essay_id, primary_key = name)]
+pub struct Essay {
+    pub id: Id<Essay>,
+    pub name: Option<String>,
+    pub category_id: Option<String>,
+    pub writer_id: Option<String>,
+    pub writer_type: Option<String>,
+}
+crate::ser_model!(Essay);
+
+// ---- lazy readers: a source scope over a default scope ------------------------------------------
+
+/// `LazyReader`: `default_scope -> { where(skimmer: true) }`.
+#[model(table = "readers", default_scope = skimmers_only)]
+pub struct LazyReader {
+    pub id: Id<LazyReader>,
+    pub post_id: Option<i64>,
+    pub person_id: Option<i64>,
+    #[column(default)]
+    pub skimmer: Option<bool>,
+    pub first_post_id: Option<i64>,
+}
+crate::ser_model!(LazyReader);
+
+fn skimmers_only(q: Query<LazyReader>) -> Query<LazyReader> {
+    q.filter(LazyReader::skimmer.eq(true))
+}
+
+/// `Post`: `has_many :lazy_readers_skimmers_or_not, -> { where(skimmer: [true, false]) },
+/// class_name: "LazyReader"`.
+#[model(table = "posts")]
+#[has_many(lazy_readers_skimmers_or_not: LazyReader, foreign_key = post_id,
+    scope = |q| q.rewhere(LazyReader::skimmer.in_list([true, false])))]
+pub struct LazyPost {
+    pub id: Id<LazyPost>,
+    pub author_id: Option<Id<Author>>,
+    pub title: String,
+    pub body: String,
+}
+crate::ser_model!(LazyPost);
+
+// ---- tagged posts: `has_many :taggings, -> { rewhere(taggable_type: "TaggedPost") }, as: :taggable` ---
+
+/// The class names stored in `posts.type` of the tagged-post family.
+#[db_enum]
+pub enum WhichTagged {
+    #[stored("Post")]
+    Post,
+    #[stored("TaggedPost")]
+    TaggedPost,
+}
+
+/// `Post` (the base of `TaggedPost`).
+#[model(table = "posts", sti(column = type_))]
+pub struct TPost {
+    pub id: Id<TPost>,
+    pub title: String,
+    pub body: String,
+    #[column(name = "type")]
+    pub type_: Option<WhichTagged>,
+}
+crate::ser_model!(TPost);
+
+/// `TaggedPost < Post`: `has_many :taggings` over the stored `TaggedPost` pair, `has_many
+/// :tags, through: :taggings`.
+#[model(table = "posts", sti(column = type_, kinds = [WhichTagged::TaggedPost], within = [TPost]))]
+#[has_many(taggings: Tagging, foreign_key = taggable_id,
+    scope = |q| q.filter(Tagging::taggable_type.eq("TaggedPost")))]
+#[has_many(tags: Tag, through = taggings, source = tag)]
+pub struct TaggedPost {
+    pub id: Id<TaggedPost>,
+    pub title: String,
+    pub body: String,
+    #[column(name = "type")]
+    pub type_: WhichTagged,
+}
+crate::ser_model!(TaggedPost);
+
+/// A `tags` row.
+#[model(table = "tags")]
+pub struct Tag {
+    pub id: Id<Tag>,
+    pub name: Option<String>,
+    #[column(default)]
+    pub taggings_count: Option<i32>,
+}
+crate::ser_model!(Tag);
+
+/// A `taggings` row, `taggable` left as the two columns.
+#[model(table = "taggings")]
+#[belongs_to(tag: Tag)]
+pub struct Tagging {
+    pub id: Id<Tagging>,
+    pub tag_id: Option<Id<Tag>>,
+    pub taggable_id: Option<i32>,
+    pub taggable_type: Option<String>,
+}
+crate::ser_model!(Tagging);
