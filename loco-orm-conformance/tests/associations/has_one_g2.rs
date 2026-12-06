@@ -211,6 +211,7 @@ async fn associations__has_one_associations__test_nullify_on_polymorphic_associa
     if gap("polymorphic-optional-morph") {
         return;
     }
+    unreachable!("known gap: polymorphic-optional-morph");
 }
 
 #[tokio::test]
@@ -219,6 +220,7 @@ async fn associations__has_one_associations__test_replacing_a_polymorphic_has_on
     if gap("polymorphic-optional-morph") {
         return;
     }
+    unreachable!("known gap: polymorphic-optional-morph");
 }
 
 #[tokio::test]
@@ -226,6 +228,7 @@ async fn associations__has_one_associations__test_nullification_on_cpk_associati
     if gap("persistence-composite-key") {
         return;
     }
+    unreachable!("known gap: persistence-composite-key");
 }
 
 #[tokio::test]
@@ -234,6 +237,7 @@ async fn associations__has_one_associations__test_has_one_for_new_record_owner_w
     if gap("persistence-composite-key") {
         return;
     }
+    unreachable!("known gap: persistence-composite-key");
 }
 
 #[tokio::test]
@@ -242,6 +246,7 @@ async fn associations__has_one_associations__test_has_one_for_new_record_owner_w
     if gap("persistence-composite-key") {
         return;
     }
+    unreachable!("known gap: persistence-composite-key");
 }
 
 #[tokio::test]
@@ -250,6 +255,7 @@ async fn associations__has_one_associations__test_with_polymorphic_has_one_with_
     if gap("polymorphic-foreign-type") {
         return;
     }
+    unreachable!("known gap: polymorphic-foreign-type");
 }
 
 #[tokio::test]
@@ -258,6 +264,7 @@ async fn associations__has_one_associations__test_association_attributes_are_ava
     if gap("after-initialize-association-attrs") {
         return;
     }
+    unreachable!("known gap: after-initialize-association-attrs");
 }
 
 #[tokio::test]
@@ -265,6 +272,7 @@ async fn associations__has_one_associations__test_association_enum_works_properl
     if gap("integer-enum") {
         return;
     }
+    unreachable!("known gap: integer-enum");
 }
 
 #[tokio::test]
@@ -278,4 +286,33 @@ async fn associations__has_one_associations__test_association_enum_works_properl
         .join(SpecialBook::subscription)
         .filter(SpecialSubscription::subscriber_id.is_not_null());
     check_relation_sql("L914", &Sql::of(&relation, cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_has_one_transaction() {
+    // Rails holds the loaded target; `set` reads the owner's current one, so the recorded
+    // statement count (3) has no counterpart.
+    if gap("association-write-statement-count") {
+        return;
+    }
+    unreachable!("known gap: association-write-statement-count");
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_has_one_assignment_triggers_save_on_change_on_replacing_object(
+) {
+    if gap("association-write-statement-count") {
+        return;
+    }
+    unreachable!("known gap: association-write-statement-count");
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_polymorphic_has_one_with_touch_option_on_update_will_touch_record_by_fetching_from_database_if_needed(
+) {
+    // Rails fetches the unloaded chef to touch it (5 statements); the touch is one `UPDATE` here.
+    if gap("association-write-statement-count") {
+        return;
+    }
+    unreachable!("known gap: association-write-statement-count");
 }

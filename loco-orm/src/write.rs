@@ -1959,7 +1959,46 @@ pub(crate) async fn delete_record<M: Keyed, E: Executor>(record: &M, db: &E) -> 
     }
 }
 
+tokio::task_local! {
+    /// The rows a delete call is working on, `(table, key)`: a cascade that reaches one of
+    /// them again (`User` -> `Room` -> `User`, both `dependent`) leaves it to the outer delete.
+    static DELETING: std::cell::RefCell<Vec<(&'static str, String)>>;
+}
+
 async fn delete_in<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
+    let id = (M::TABLE, format!("{:?}", record.key().to_bind()));
+    if DELETING
+        .try_with(|rows| rows.borrow().contains(&id))
+        .unwrap_or(false)
+    {
+        return Ok(());
+    }
+    if DELETING.try_with(|_| ()).is_ok() {
+        walk_delete::<M, E>(record, db, id).await
+    } else {
+        DELETING
+            .scope(
+                std::cell::RefCell::new(Vec::new()),
+                walk_delete::<M, E>(record, db, id),
+            )
+            .await
+    }
+}
+
+async fn walk_delete<M: Keyed, E: Executor>(
+    record: &M,
+    db: &E,
+    id: (&'static str, String),
+) -> Result<()> {
+    DELETING.with(|rows| rows.borrow_mut().push(id));
+    let done = delete_body::<M, E>(record, db).await;
+    DELETING.with(|rows| {
+        rows.borrow_mut().pop();
+    });
+    done
+}
+
+async fn delete_body<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
     let mut pending = callbacks::Staged::none();
     if M::HOOKED {
         record.__before_delete()?;
@@ -1979,9 +2018,6 @@ async fn delete_in<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
     let statement = crate::render::delete(&ast, db.dialect())?;
     match db.__execute(statement).await? {
         0 if M::LOCK_VERSION.is_some() => Err(stale(record)),
-        // A cascade that came back to this row (`User` -> `Room` -> `User`, both `dependent`)
-        // has deleted it already, and its own delete ran the hooks: Rails' `destroyed?`.
-        0 if M::DEPENDENTS => Ok(()),
         0 => Err(Error::NotFound { model: M::NAME }),
         _ => {
             if M::TOUCHES {

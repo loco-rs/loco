@@ -9,12 +9,17 @@ use loco_orm_conformance::ar::assoc::g2::PostSlice;
 use loco_orm_conformance::ar::assoc::l1::StampedDeveloper;
 use loco_orm_conformance::ar::assoc::q6::Subscriber;
 use loco_orm_conformance::models::Post;
-use loco_orm_conformance::oracle::Dialect as OracleDialect;
+use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :posts, :subscribers, :developers, :cpk_orders`; the composite-key orders are not
 /// modelled.
 const FIXTURES: &[&str] = &["posts", "subscribers", "developers"];
+
+/// A row whose Rails test needs something loco-orm lacks: the port stops on both dialects.
+fn gap(slug: &str) -> bool {
+    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
+}
 
 /// Statements the walk sent inside the capture window.
 fn sent(sql: &Sql) -> usize {
@@ -266,11 +271,10 @@ async fn batches__test_in_batches_delete_all_returns_zero_when_no_batches() {
 #[tokio::test]
 async fn batches__test_in_batches_when_loaded_runs_no_queries_when_batching_over_cpk_model() {
     // `Cpk::Order` has a composite primary key; `#[model(key = (a, b))]` is not built.
-    if known_gap(OracleDialect::Sqlite, "persistence-composite-key")
-        || known_gap(OracleDialect::Postgres, "persistence-composite-key")
-    {
+    if gap("persistence-composite-key") {
         return;
     }
+    unreachable!("known gap: persistence-composite-key");
 }
 
 #[tokio::test]
@@ -400,19 +404,17 @@ async fn batches__test_in_batches_should_return_all_if_the_limit_is_greater_than
 #[tokio::test]
 async fn batches__test_find_each_iterates_over_composite_primary_key() {
     // `Cpk::Order`: a composite primary key.
-    if known_gap(OracleDialect::Sqlite, "persistence-composite-key")
-        || known_gap(OracleDialect::Postgres, "persistence-composite-key")
-    {
+    if gap("persistence-composite-key") {
         return;
     }
+    unreachable!("known gap: persistence-composite-key");
 }
 
 #[tokio::test]
 async fn batches__test_in_batches_with_scope_and_using_composite_primary_key() {
     // `Cpk::Order`: a composite primary key.
-    if known_gap(OracleDialect::Sqlite, "persistence-composite-key")
-        || known_gap(OracleDialect::Postgres, "persistence-composite-key")
-    {
+    if gap("persistence-composite-key") {
         return;
     }
+    unreachable!("known gap: persistence-composite-key");
 }

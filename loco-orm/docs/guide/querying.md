@@ -3627,10 +3627,10 @@ Shop::query().left_join(Shop::items).distinct().count(db).await?; // 2
 
 A `has_one` with `dependent = delete` whose child has a `belongs_to` with `dependent = delete` back to
 the owner is a cycle (Rails' `User has_one :let_room, dependent: :destroy` / `Room belongs_to :landlord,
-dependent: :destroy`). Deleting the owner deletes the child, the child's `belongs_to` deletes the owner
-again, and the delete that started the walk finds its row already gone. That is a delete, not
-`NotFound`: a model with `dependent` relations whose row has been removed by its own cascade answers
-`Ok(())`. A model without `dependent` relations still answers `Error::NotFound` for a missing row.
+dependent: :destroy`). A delete keeps the `(table, key)` pairs it is working on; a cascade that reaches
+one of them again leaves it to the delete that started it. So the walk ends (also for a `has_one` that
+points at itself both ways), every hook runs once, and a row that is not there is still
+`Error::NotFound`. A cascade that fails rolls the whole delete back.
 
 ```rust,ignore
 #[model(table = "users")]
@@ -3641,7 +3641,8 @@ pub struct User { pub id: Id<User>, pub name: String }
 #[belongs_to(landlord: User, foreign_key = landlord_id, dependent = delete)]
 pub struct Room { pub id: Id<Room>, pub landlord_id: Id<User> }
 
-landlord.clone().delete(db).await?;   // the room and the landlord are both gone
+landlord.clone().delete(db).await?;   // the room and the landlord are both gone, hooks once
+landlord.delete(db).await;            // Err(NotFound { model: "User" })
 ```
 
 `tests/g2_features.rs` runs this page on SQLite and Postgres (`guide_cascade_page`).
