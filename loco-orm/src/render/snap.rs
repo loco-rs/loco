@@ -63,17 +63,31 @@ impl Snap {
     }
 
     pub(crate) fn finish(self, digest: u64) {
-        let path = format!("{}/src/render/testdata/{}.head", env!("CARGO_MANIFEST_DIR"), self.name);
+        let path = format!(
+            "{}/src/render/testdata/{}.head",
+            env!("CARGO_MANIFEST_DIR"),
+            self.name
+        );
         if let (Some(dump), Some(dir)) = (&self.dump, std::env::var_os("ORM_SNAP_DUMP")) {
-            let _ = std::fs::write(std::path::Path::new(&dir).join(format!("{}.txt", self.name)), dump);
+            let _ = std::fs::write(
+                std::path::Path::new(&dir).join(format!("{}.txt", self.name)),
+                dump,
+            );
         }
         if std::env::var_os("ORM_SNAP_BLESS").is_some() {
             std::fs::write(&path, &self.head).expect("write head");
-            eprintln!("SNAP {} digest 0x{:016x} lines {}", self.name, self.hash, self.lines);
+            eprintln!(
+                "SNAP {} digest 0x{:016x} lines {}",
+                self.name, self.hash, self.lines
+            );
             return;
         }
         let want = std::fs::read_to_string(&path).unwrap_or_default();
-        assert_eq!(self.head, want, "{}: first {HEAD} lines differ from {path}", self.name);
+        assert_eq!(
+            self.head, want,
+            "{}: first {HEAD} lines differ from {path}",
+            self.name
+        );
         assert_eq!(
             self.hash, digest,
             "{}: transcript digest is 0x{:016x} over {} lines (rerun with ORM_SNAP_DUMP=<dir> to diff, \

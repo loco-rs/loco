@@ -209,7 +209,9 @@ pub(crate) fn insert_select(
     dialect: Dialect,
 ) -> Out<Statement> {
     match dialect {
-        Dialect::Sqlite => finish::<Sqlite>(|o| insert_select_into::<Sqlite, _>(table, columns, select, o)),
+        Dialect::Sqlite => {
+            finish::<Sqlite>(|o| insert_select_into::<Sqlite, _>(table, columns, select, o))
+        }
         Dialect::Postgres => {
             finish::<Postgres>(|o| insert_select_into::<Postgres, _>(table, columns, select, o))
         }

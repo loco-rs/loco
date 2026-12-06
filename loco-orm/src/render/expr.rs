@@ -875,11 +875,7 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
 }
 
 fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R {
-    let missing = || {
-        Error::Configuration(
-            "function called without an argument".to_string(),
-        )
-    };
+    let missing = || Error::Configuration("function called without an argument".to_string());
     // Legacy renders every argument, then uses the first (or all, for COALESCE) and
     // drops the rest: the dropped ones are checked for errors and written nowhere.
     let (name, distinct, used) = match func {

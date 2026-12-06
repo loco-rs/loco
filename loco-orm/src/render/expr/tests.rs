@@ -810,7 +810,10 @@ fn insert_select_snapshot() {
         }
     }
     assert!(ok > 1_500 && err > 100, "{ok} ok, {err} errors");
-    assert!(spliced > 1_500, "only {spliced} cases took the spliced path");
+    assert!(
+        spliced > 1_500,
+        "only {spliced} cases took the spliced path"
+    );
     snap.finish(DIGEST_INSERT_SELECT);
 }
 

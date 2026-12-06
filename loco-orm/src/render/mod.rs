@@ -1,16 +1,16 @@
 //! Turns Loco's AST into SQL text and binds: Loco's own SQL writer (D142), with no third-party
 //! SQL builder behind it.
 
+mod compound;
 pub mod ddl;
 pub(crate) mod dialect;
-mod compound;
 mod dml;
 mod expr;
 pub mod reflect;
 mod select;
-pub(crate) mod sql;
 #[cfg(test)]
 mod snap;
+pub(crate) mod sql;
 
 use crate::ast::{DeleteAst, InsertAst, SelectAst, Statement, UpdateAst};
 use crate::error::{Dialect, Result};

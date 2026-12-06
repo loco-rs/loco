@@ -14,7 +14,7 @@
 //! then the `WITH` clause: the `WITH` text is written first, but its error is reported last.
 
 use super::dialect::SqlDialect;
-use super::expr::{R};
+use super::expr::R;
 use super::select::{redundant_wrapper_with, statement};
 use super::sql::{Sink, SinkExt};
 use crate::ast::{LockStrength, LockWait, Node, SelectAst, SetOp};

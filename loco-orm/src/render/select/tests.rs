@@ -366,7 +366,10 @@ fn with_clauses_are_pinned() {
     body_bad.filter = Some(Node::Bind(Bind::Unencodable("x".into())));
     for dialect in [Dialect::Sqlite, Dialect::Postgres] {
         assert_eq!(ours(&late, dialect).unwrap_err().label(), "configuration");
-        assert_eq!(ours(&body_bad, dialect).unwrap_err().label(), "configuration");
+        assert_eq!(
+            ours(&body_bad, dialect).unwrap_err().label(),
+            "configuration"
+        );
     }
 }
 
