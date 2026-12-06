@@ -15,8 +15,10 @@ use crate::error::{Error, Result};
 use crate::types::{Bind, Element, LogicalType};
 
 pub mod ddl;
+pub(crate) mod dialect;
 pub mod reflect;
 pub mod reflect_table;
+pub(crate) mod sql;
 
 const fn unsupported(feature: &'static str, dialect: Dialect) -> Error {
     Error::Unsupported { feature, dialect }
