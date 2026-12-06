@@ -33,8 +33,25 @@ macro_rules! entry {
     }};
 }
 
+/// Compare the ported writer, rendered in `select::compat` mode (notes the way legacy writes
+/// them), with legacy. Goes away with legacy at S7.
+#[cfg(any(test, feature = "dual-render"))]
+macro_rules! compare {
+    ($name:literal, $dialect:expr, $ast:expr, $ported:expr, $legacy:expr) => {{
+        match $ported {
+            Ok(statement) => dual::check($name, $dialect, &$ast, &Ok(statement), || $legacy)?,
+            Err(expr::W::Fail(error)) => {
+                dual::check($name, $dialect, &$ast, &Err(error), || $legacy)?;
+            }
+            Err(expr::W::NotPorted(_)) => {}
+        }
+    }};
+}
+
 /// A ported writer with legacy as the fallback for what it does not port yet (and, with
-/// `dual-render`, as the comparison).
+/// `dual-render`, as the comparison). The six-argument form compares `$compat` (the writer with
+/// notes the way legacy writes them, D166.x) instead of the result; it goes away with legacy at
+/// S7, with `compare!`.
 macro_rules! routed {
     ($name:literal, $dialect:expr, $ast:expr, $ported:expr, $legacy:expr) => {{
         match $ported {
@@ -58,6 +75,27 @@ macro_rules! routed {
             }
         }
     }};
+    ($name:literal, $dialect:expr, $ast:expr, $ported:expr, $compat:expr, $legacy:expr) => {{
+        match $ported {
+            Ok(statement) => {
+                let ours = Ok(statement);
+                #[cfg(any(test, feature = "dual-render"))]
+                compare!($name, $dialect, $ast, $compat, $legacy);
+                ours
+            }
+            Err(expr::W::Fail(error)) => {
+                let ours = Err(error);
+                #[cfg(any(test, feature = "dual-render"))]
+                compare!($name, $dialect, $ast, $compat, $legacy);
+                ours
+            }
+            Err(expr::W::NotPorted(_what)) => {
+                #[cfg(any(test, feature = "dual-render"))]
+                dual::fallback($name, $dialect, _what);
+                $legacy
+            }
+        }
+    }};
 }
 
 /// Render a `SELECT`.
@@ -67,6 +105,7 @@ pub fn select(ast: &SelectAst, dialect: Dialect) -> Result<Statement> {
         dialect,
         ast,
         select::select(ast, dialect),
+        select::select_legacy_notes(ast, dialect),
         legacy::select(ast, dialect)
     )
 }
@@ -117,6 +156,7 @@ pub fn insert_select(
         dialect,
         &(table, columns, select),
         dml::insert_select(table, columns, select, dialect),
+        dml::insert_select_legacy_notes(table, columns, select, dialect),
         legacy::insert_select(table, columns, select, dialect)
     )
 }

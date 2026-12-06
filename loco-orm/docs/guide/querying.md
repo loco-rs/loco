@@ -3281,4 +3281,35 @@ and a parent's rows are the rows of its own key's statement.
 ```rust,ignore
 // Citation.preload(:reference_of) over 65 536 rows: seven statements, one result
 let citations = Citation::query().with(Citation::reference_of).all(db).await?;
+## 72. `annotate` and `create_many`
+
+**`annotate` writes a SQL comment.** `Query::annotate("note")` (and the same on a projected
+`Select`) adds `/* note */` after the select's own clauses and before `ORDER BY`, `LIMIT` and a lock,
+as Rails does. Repeats are dropped, `merge` appends the other query's notes, and `/*` or `*/`
+inside a note are spaced apart (`/ *`, `* /`); a note that is already a comment loses its own
+delimiters. Only selects carry the comment.
+
+```rust,ignore
+Bird::query().filter(Bird::name.eq("x")).annotate("from the aviary").order_by(Bird::id).limit(2);
+// SELECT .. FROM "birds" WHERE "birds"."name" = ? /* from the aviary */ ORDER BY "birds"."id" ASC LIMIT ?
+```
+
+A relation scope may annotate. The comment is written on every statement that reads the rows
+the relation reaches (`related`, a preload, a `has_many through` read), and not on a `join`:
+
+```rust,ignore
+#[has_many(birds_with_note: Bird, foreign_key = nest_id, scope = |q| q.annotate("that sing"))]
+nest.related(Nest::birds_with_note).all(db).await?;
+```
+
+**`create_many` is `create` over a list.** `relation.create([{..}, {..}])` in Rails is
+`query.create_many(shapes, db)`: one `create` per shape, in order, each starting with the query's
+equality conditions and `create_with` values (so a `related(..)` query sets the owner's key). It
+answers the rows created; the first error stops the loop, rows already inserted stay.
+
+```rust,ignore
+nest.related(Nest::birds)
+    .filter(Bird::color.eq("blue"))
+    .create_many([Bird::new().name("first"), Bird::new().name("second")], db)
+    .await?;
 ```

@@ -201,6 +201,26 @@ fn insert_select_into<D: SqlDialect, S: Sink>(
     Ok(())
 }
 
+/// [`insert_select`] with `annotate` notes left out, as legacy leaves them out (D166.x); the
+/// dual-render comparison uses it. Goes away with legacy at S7.
+pub(crate) fn insert_select_legacy_notes(
+    table: &str,
+    columns: &[&'static str],
+    select: &SelectAst,
+    dialect: Dialect,
+) -> Out<Statement> {
+    match dialect {
+        Dialect::Sqlite => finish::<Sqlite>(|o| {
+            o.set_legacy_notes();
+            insert_select_into::<Sqlite, _>(table, columns, select, o)
+        }),
+        Dialect::Postgres => finish::<Postgres>(|o| {
+            o.set_legacy_notes();
+            insert_select_into::<Postgres, _>(table, columns, select, o)
+        }),
+    }
+}
+
 /// Render an `INSERT .. SELECT` with the SELECT written by the select writer.
 pub(crate) fn insert_select(
     table: &str,

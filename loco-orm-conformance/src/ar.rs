@@ -408,6 +408,8 @@ pub mod assoc {
     pub mod l1;
     /// Unit Q3: the implicit-order, `composed_of` and alias models (`src/ar/assoc/q3.rs`).
     pub mod q3;
+    /// Unit H3: the annotated-association and string-keyed has_many models (`src/ar/assoc/h3.rs`).
+    pub mod h3;
 
     /// `Company` with the associations of `Firm` / `DependentFirm` (`company.rb`).
     ///

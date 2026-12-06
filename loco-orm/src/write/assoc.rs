@@ -346,6 +346,21 @@ where
         self.build(new).create(db).await
     }
 
+    /// One [`create`](Self::create) per shape, in order (`post.comments.create([{..}, {..}])`);
+    /// the first error stops the loop and the rows already inserted stay.
+    pub async fn create_many<E, N, I>(&self, rows: I, db: &E) -> Result<Vec<R::Target>>
+    where
+        E: Executor + Suits<<R::Target as Model>::Write>,
+        N: PartialRow<R::Target>,
+        I: IntoIterator<Item = N>,
+    {
+        let mut made = Vec::new();
+        for new in rows {
+            made.push(self.create(new, db).await?);
+        }
+        Ok(made)
+    }
+
     /// Make `child` this owner's (`post.comments << comment`): sets the key and saves,
     /// returning the child as stored.
     pub async fn push<E>(&self, child: &R::Target, db: &E) -> Result<R::Target>

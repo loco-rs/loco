@@ -413,6 +413,16 @@ impl<M: Model, S, L> Query<M, S, L> {
         self
     }
 
+    /// Add a comment to the statement (Rails `annotate`): `/* note */` after the select's
+    /// clauses and before `ORDER BY`. Repeats are dropped and a merge appends the other
+    /// query's notes. `/*` and `*/` inside the note are spaced apart (`/ *`, `* /`), and a
+    /// comment's own delimiters are stripped, as Rails does.
+    #[must_use]
+    pub fn annotate(mut self, note: &'static str) -> Self {
+        self.ast.annotate(note);
+        self
+    }
+
     /// Remove every join (Rails `unscope(:joins, :left_outer_joins)`); the scope is the
     /// model again.
     pub fn unscope_joins(mut self) -> Query<M, M, L> {
@@ -1332,6 +1342,22 @@ impl<M: Writable, S> Query<M, S, ()> {
         // A subtype writes its own discriminator unless the row or the query set one (D126).
         crate::write::sti_default::<M>(&mut given);
         crate::write::insert_given::<M, E>(given, db).await
+    }
+
+    /// One [`Query::create`] per shape, in order (Rails `relation.create([{..}, {..}])`);
+    /// every row starts with the query's scope. The first error stops the loop and the rows
+    /// already inserted stay (Rails runs no transaction around it either).
+    pub async fn create_many<E, N, I>(self, rows: I, db: &E) -> Result<Vec<M>>
+    where
+        E: Executor + Suits<M::Write>,
+        N: PartialRow<M>,
+        I: IntoIterator<Item = N>,
+    {
+        let mut made = Vec::new();
+        for new in rows {
+            made.push(self.clone().create(new, db).await?);
+        }
+        Ok(made)
     }
 }
 
