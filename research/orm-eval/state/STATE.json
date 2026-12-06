@@ -219,7 +219,7 @@
     "B7-P": {
       "session": "session_01GMTETfYu2fjkCXE4B6qQB9",
       "branch": "claude/orm-unit-b7p",
-      "status": "working (launched 05:55 from e94d401)"
+      "status": "done 87bfd7d; Opus review running; merging new base"
     },
     "SW2": {
       "session": "session_01GMTEThqyF7kqH59HQWMv5Y",
@@ -230,6 +230,16 @@
       "session": "session_01GMTETiVhsXBsJr416GnceP",
       "branch": "claude/orm-unit-sw6",
       "status": "working (from 2b00d7c)"
+    },
+    "Q3": {
+      "session": "session_01GMTETjPYp5kbLRZSnKzqHP",
+      "branch": "claude/orm-unit-q3",
+      "status": "working (D162, guide 68)"
+    },
+    "D2": {
+      "session": "session_01GMTETfceW6NDvhw5drVG9B",
+      "branch": "claude/orm-unit-d2",
+      "status": "working (D163, guide 69)"
     }
   },
   "parked": false,
@@ -284,5 +294,6 @@
     "slug": "becb228a-cc7c-44bd-b3f6-6107e2baf90c",
     "url": "https://claude.ai/artifact/QZUpbosLoFdNLrWmRnLazw"
   },
-  "verify_34": "failed: V4 hung 3.5h in associations (Postgres) after has_one test_create failed (pre-known_gap commit 437ef87); killed. Harness hang fix delegated as D132."
+  "verify_34": "failed: V4 hung 3.5h in associations (Postgres) after has_one test_create failed (pre-known_gap commit 437ef87); killed. Harness hang fix delegated as D132.",
+  "next_decision": "D164"
 }
