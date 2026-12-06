@@ -217,8 +217,7 @@ async fn associations__has_many_through_associations__test_has_many_through_with
         .unwrap();
     check("L1116", &relation("LazyReader", &Ok::<_, loco_orm::Error>(preloaded.lazy_readers_skimmers_or_not().to_vec())));
     let eager = t4::Author::query()
-        .join(t4::Author::lazy_readers_skimmers_or_not)
-        .with(t4::Author::lazy_readers_skimmers_or_not)
+        .eager_load(t4::Author::lazy_readers_skimmers_or_not)
         .order_by(t4::Author::id)
         .first(&tx)
         .await
@@ -233,11 +232,10 @@ async fn associations__has_many_through_associations__test_has_many_through_poly
     let tx = cx.tx().await;
     let post = t4::TaggedPost::new().title("Tagged").body("Post").create(&tx).await.unwrap();
     post.assoc(t4::TaggedPost::tags).create(t4::Tag::new().name("Tag"), &tx).await.unwrap();
-    let last = t4::TaggedPost::query().order_by(t4::TaggedPost::id).last(&tx).await.unwrap().unwrap();
-    let read = last.related(t4::TaggedPost::tags).all(&tx).await;
-    check("L1149", &relation("Tag", &read));
     let preloaded = t4::TaggedPost::query().with(t4::TaggedPost::tags).order_by(t4::TaggedPost::id).last(&tx).await.unwrap().unwrap();
-    check("L1150", &relation("Tag", &Ok::<_, loco_orm::Error>(preloaded.tags().to_vec())));
+    check("L1149", &relation("Tag", &Ok::<_, loco_orm::Error>(preloaded.tags().to_vec())));
+    let eager = t4::TaggedPost::query().eager_load(t4::TaggedPost::tags).order_by(t4::TaggedPost::id).last(&tx).await.unwrap().unwrap();
+    check("L1150", &relation("Tag", &Ok::<_, loco_orm::Error>(eager.tags().to_vec())));
 }
 
 #[tokio::test]
