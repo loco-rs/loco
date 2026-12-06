@@ -3,7 +3,6 @@ use chrono::Duration;
 use loco_rs::{auth::jwt, hash, prelude::*};
 use serde::{Deserialize, Serialize};
 use serde_json::Map;
-use uuid::Uuid;
 
 pub const MAGIC_LINK_LENGTH: i8 = 32;
 pub const MAGIC_LINK_EXPIRATION_MIN: i8 = 5;
@@ -22,26 +21,20 @@ pub struct RegisterParams {
     pub name: String,
 }
 
-// `#[validate(format = f)]` wants `fn(&String) -> bool` for a `String` column (friction B3).
-#[allow(clippy::ptr_arg)]
-fn is_email(email: &String) -> bool {
-    let Some((local, domain)) = email.split_once('@') else {
-        return false;
-    };
-    !local.is_empty()
-        && !domain.starts_with('.')
-        && !domain.ends_with('.')
-        && domain.contains('.')
-        && !email.contains(char::is_whitespace)
+/// A new user's API key: `lo-` and a random UUID.
+fn new_api_key() -> String {
+    format!("lo-{}", Uuid::new_v4())
 }
 
-#[model]
+#[model(crate = loco_rs::orm)]
 pub struct User {
     pub id: Id<User>,
+    #[column(generate = Uuid::new_v4)]
     pub pid: Uuid,
-    #[validate(format = is_email, unique)]
+    #[validate(email, unique)]
     pub email: String,
     pub password: String,
+    #[column(generate = new_api_key)]
     pub api_key: String,
     #[validate(length(min = 2))]
     pub name: String,
@@ -174,10 +167,8 @@ impl User {
         // `EntityAlreadyExists`. `transaction_as` lets the block fail with `ModelError`.
         db.transaction_as(async |tx| {
             Self::new()
-                .pid(Uuid::new_v4())
                 .email(params.email.as_str())
                 .password(password_hash)
-                .api_key(format!("lo-{}", Uuid::new_v4()))
                 .name(params.name.as_str())
                 .create(tx)
                 .await

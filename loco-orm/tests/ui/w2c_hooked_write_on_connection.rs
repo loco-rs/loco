@@ -1,12 +1,12 @@
 use loco_orm::prelude::*;
 
-#[model(hooks)]
+#[model(callbacks)]
 pub struct Note {
     pub id: Id<Note>,
     pub title: String,
 }
 
-impl Hooks for Note {}
+impl Callbacks for Note {}
 
 // The pool opens a transaction of its own for a hooked write; a `Connection` has no way
 // to begin one, so it is refused (D87).

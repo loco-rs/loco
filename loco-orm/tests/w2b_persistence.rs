@@ -18,14 +18,14 @@ use std::sync::{Arc, Mutex};
 use loco_orm::prelude::*;
 use loco_orm::{raw, ConnectOptions};
 
-#[model(table = "w2b_notes", hooks)]
+#[model(table = "w2b_notes", callbacks)]
 pub struct Note {
     pub id: Id<Note>,
     pub title: String,
 }
 
 // guide: hooks
-#[model(table = "guide_subscribers", hooks)]
+#[model(table = "guide_subscribers", callbacks)]
 pub struct Subscriber {
     pub id: Id<Subscriber>,
     pub email: String,
@@ -33,7 +33,7 @@ pub struct Subscriber {
     pub updated_at: Timestamp,
 }
 
-impl Hooks for Subscriber {
+impl Callbacks for Subscriber {
     // Normalise or reject; `Err` halts the write (Rails `throw :abort`).
     fn before_create(new: &mut Draft<'_, Self>) -> Result<()> {
         let Some(email) = new.get(Subscriber::email) else {
@@ -64,7 +64,7 @@ fn events() -> Vec<String> {
     std::mem::take(&mut *EVENTS.lock().unwrap())
 }
 
-impl Hooks for Note {
+impl Callbacks for Note {
     fn before_create(new: &mut Draft<'_, Self>) -> Result<()> {
         match new.get(Note::title).as_deref() {
             Some("abort") => Err(Error::aborted::<Self>(Op::Create)),

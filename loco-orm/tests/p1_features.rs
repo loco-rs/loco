@@ -34,13 +34,13 @@ pub struct Gadget {
 }
 
 /// The key comes from `before_create`, not from the database.
-#[model(table = "p1_numbered", hooks)]
+#[model(table = "p1_numbered", callbacks)]
 pub struct Numbered {
     pub id: Id<Numbered, i32>,
     pub label: String,
 }
 
-impl Hooks for Numbered {
+impl Callbacks for Numbered {
     fn before_create(new: &mut Draft<'_, Self>) -> Result<()> {
         new.set(Self::id, Id::<Self, i32>::new(4242));
         Ok(())

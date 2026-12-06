@@ -2,7 +2,7 @@ use loco_rs::prelude::*;
 
 use super::{posts::Post, users::User};
 
-#[model]
+#[model(crate = loco_rs::orm)]
 #[belongs_to(post: Post, counter_cache = comments_count, touch)]
 #[belongs_to(author: User)]
 pub struct Comment {

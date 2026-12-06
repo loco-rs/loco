@@ -196,7 +196,7 @@ async fn deleting_a_post_deletes_its_comments_and_join_rows() {
     post.delete(db).await.unwrap();
     assert_eq!(Comment::query().count(db).await.unwrap(), 0);
     assert_eq!(Post::query().count(db).await.unwrap(), 0);
-    let joins = loco_orm::raw::query::<(i64,)>("SELECT COUNT(*) FROM posts_tags")
+    let joins = loco_rs::orm::raw::query::<(i64,)>("SELECT COUNT(*) FROM posts_tags")
         .one(db)
         .await
         .unwrap();

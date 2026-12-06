@@ -669,15 +669,121 @@ There is no `save` / `save!` pair: one method returns `Result`, and `?` is the b
 `unique` is a `SELECT` and therefore racy, as in Rails; keep the unique index and
 handle `Error::UniqueViolation`.
 
-## 7. Hooks
+### Patching a record
 
-Rails callbacks become six functions on one trait, opted into with
-`#[model(hooks)]`:
+A PATCH request carries only the fields the client sent. `set_some` writes a column
+when the value is `Some` and leaves it out of the statement when it is `None`, so the
+handler needs no `if let` ladder:
 
 ```rust
 use loco_orm::prelude::*;
 
-#[model(table = "guide_subscribers", hooks)]
+#[model(table = "guide_profiles")]
+pub struct Profile {
+    pub id: Id<Profile>,
+    pub name: String,
+    pub bio: Option<String>,
+    pub age: i32,
+}
+
+pub struct ProfilePatch {
+    pub name: Option<String>,
+    pub bio: Option<String>,
+    pub age: Option<i32>,
+}
+
+# async fn run(db: &Db, profile: Profile, patch: ProfilePatch) -> Result<()> {
+let profile = profile
+    .change()
+    .set_some(Profile::name, patch.name)
+    .set_some(Profile::bio, patch.bio)
+    .set_some(Profile::age, patch.age)
+    .update(db)
+    .await?;
+# let _ = profile;
+# Ok(()) }
+```
+
+`set_some` cannot clear a nullable column (`None` means "not sent"); the typed setter
+`.bio(None)` does.
+
+### Generated columns
+
+A column the application fills itself, but never wants to type at every call site, is
+`#[column(generate = path)]`. `path` is a `fn() -> T`; `create` calls it when the caller
+left the column unset, before validation, and a value the caller sets wins:
+
+```rust
+use loco_orm::prelude::*;
+
+#[model(table = "guide_documents")]
+pub struct Document {
+    pub id: Id<Document>,
+    #[column(generate = Uuid::new_v4)]
+    pub pid: Uuid,
+    pub title: String,
+}
+
+# async fn run(db: &Db) -> Result<()> {
+let document = Document::new().title("Plan").create(db).await?;
+assert_ne!(document.pid, Uuid::nil());
+# Ok(()) }
+```
+
+`insert_many` and `upsert` fill the column the same way. `#[column(generate)]` with no
+path says "a callback fills this": the column is not required by the create shape, a
+`before_validation` or `before_create` callback sets it with `Draft::set` (for example a
+slug made from the title), and a row still without it when it is written fails with
+`Error::Validation` (kind `Blank`) before any statement is sent.
+
+### Built-in formats and rule messages
+
+`#[validate(email)]`, `#[validate(url)]` (`http` or `https` with a host) and
+`#[validate(uuid)]` check a `String` column (`email(message = "..")` to give a message); a NULL passes, as for every rule but
+`presence`. `format = f` takes a `fn(&str) -> bool` on a `String` column.
+
+Every rule takes `message = ".."`: the text changes and the error kind stays typed, so
+`kinds_on(Article::title)` still says `TooShort`. A rule written as `name = value`
+takes the list form to carry a message: `format(with = f, message = "..")`,
+`inclusion(list = [..], message = "..")`, `custom(with = f, message = "..")`.
+
+```rust
+use loco_orm::prelude::*;
+
+fn is_code(value: &str) -> bool {
+    value.starts_with("c-")
+}
+
+#[model(table = "guide_tickets")]
+pub struct Ticket {
+    pub id: Id<Ticket>,
+    #[validate(email(message = "needs to be a real address"))]
+    pub contact: String,
+    #[validate(length(min = 3, message = "is too short to be a title"))]
+    pub title: String,
+    #[validate(format(with = is_code, message = "starts with c-"))]
+    pub code: String,
+}
+```
+
+### The crate path
+
+`#[model]`, `#[db_enum]` and `#[sti_enum]` take `crate = path`, and `migrations!` takes
+`crate = path;` first, when the application reaches the ORM through a re-export
+(`#[model(crate = loco_rs::orm)]`). An app on `loco-rs` then has no direct `loco-orm`
+dependency. `uuid`'s `v4` feature is on, so `Uuid::new_v4()` needs no dependency of
+its own.
+
+## 7. Callbacks
+
+Rails callbacks become five functions on one trait, `Callbacks`, opted into with
+`#[model(callbacks)]` (the older spelling `#[model(hooks)]` is a compile error that
+names the new word):
+
+```rust
+use loco_orm::prelude::*;
+
+#[model(table = "guide_subscribers", callbacks)]
 pub struct Subscriber {
     pub id: Id<Subscriber>,
     pub email: String,
@@ -685,7 +791,7 @@ pub struct Subscriber {
     pub updated_at: Timestamp,
 }
 
-impl Hooks for Subscriber {
+impl Callbacks for Subscriber {
     // Normalise or reject; `Err` halts the write (Rails `throw :abort`).
     fn before_create(new: &mut Draft<'_, Self>) -> Result<()> {
         let Some(email) = new.get(Subscriber::email) else {

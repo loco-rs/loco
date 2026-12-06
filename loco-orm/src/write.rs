@@ -490,6 +490,9 @@ pub(crate) fn check_rows<M: Model>(rows: &mut [Vec<(&'static str, Bind)>]) -> Re
         if !skip {
             check_rules::<M>(&Draft::creating(row).in_contexts(contexts))?;
         }
+        if M::GENERATED {
+            M::__check_generated(&Draft::creating(row))?;
+        }
     }
     Ok(())
 }
@@ -507,6 +510,9 @@ where
         validation_phase::<M, E>(&mut Draft::creating(&mut given).in_contexts(contexts), db).await?;
     }
     let pending = begin_write::<M>(&mut given, Op::Create)?;
+    if M::GENERATED {
+        M::__check_generated(&Draft::creating(&mut given))?;
+    }
     let (columns, binds) = stored_row::<M>(given, db.now());
     let ast = InsertAst {
         table: M::TABLE,
@@ -895,6 +901,9 @@ where
     let (skip, contexts) = take_marks(&mut given);
     if !skip {
         check_rules::<M>(&Draft::creating(&mut given).in_contexts(contexts))?;
+    }
+    if M::GENERATED {
+        M::__check_generated(&Draft::creating(&mut given))?;
     }
     let (columns, binds) = stored_row::<M>(given, db.now());
     let ast = InsertAst {

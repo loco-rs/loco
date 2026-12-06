@@ -135,7 +135,8 @@ reports drift instead.
 | `#[model(key = (resource_id, slot_start))]` | composite primary key, 2–4 fields | the field named `id`, or the `#[key]` field |
 | `#[model(key = none)]` | table without a primary key: implements `Model` and `Writable`, not `Keyed`; a field named `id` is a plain column; `has_many` / `has_one` are refused | |
 | `#[model(view)]` | read-only view: implements `Model`, and `Keyed` only when a field is marked `#[key]` (a view never assumes `id`, as Rails' views); never `Writable`, so `new`, `insert_many`, setters, `change`, `update_all`, `delete_all` and `delete` do not compile | |
-| `#[model(hooks)]` | the application provides `impl Hooks for M` (§6.9) | generated empty impl |
+| `#[model(callbacks)]` | the application provides `impl Callbacks for M` (§6.9); the old spelling `hooks` is a compile error naming `callbacks` (D158) | generated empty impl |
+| `#[model(crate = loco_rs::orm)]` | the path the generated code uses for the ORM; also `#[db_enum(crate = ..)]`, `#[sti_enum(crate = ..)]` and `migrations!(crate = ..; m1, m2)` (D158) | `::loco_orm` |
 | `#[model(validate = path::to::fn)]` | model-level validation `fn(&Validator<M>) -> ()` (§6.8) | none |
 | `#[belongs_to(..)]`, `#[has_one(..)]`, `#[has_many(..)]` | relations, §5.1; must follow `#[model]` | |
 
@@ -145,6 +146,8 @@ reports drift instead.
 |---|---|
 | `#[column(name = "type")]` | exact column name (always quoted); use when the name is a Rust keyword, differs in case, or collides with a verb (§2.6) |
 | `#[column(default)]` | the database has a default; the field is optional in `M::new()` and read back after insert |
+| `#[column(generate = path)]` | `path: fn() -> T` fills the column on create (and `insert_many`, `upsert`) when the caller left it unset, before validation; a value the caller sets wins; the field is optional in `M::new()` (D158) |
+| `#[column(generate)]` | no default: a `before_validation` / `before_create` callback fills it with `Draft::set`; still unset at the INSERT is `Error::Validation` (`ErrorKind::Blank`) and no statement runs (D158) |
 | `#[column(char(8))]` | fixed-width `char(n)`; read policy §9.3 |
 | `#[column(max_len = 255)]` | declared `varchar` limit; checked before the statement is sent → `Error::ValueTooLong` |
 | `#[column(decimal(12, 2))]` | precision and scale of a `Decimal` field; checked before send → `Error::ValueOutOfRange`; required on every `Decimal` field |
@@ -292,8 +295,8 @@ pub trait Keyed: Model {
     fn key_is(key: impl Borrow<Self::Key>) -> Cond<Self>;
     fn find<E: Executor>(key: impl Borrow<Self::Key> + Send, db: &E)
         -> impl Future<Output = Result<Self>> + Send;                     // Err(NotFound)
-    fn find_many<E: Executor>(keys: impl IntoIterator<Item = Self::Key>, db: &E)
-        -> impl Future<Output = Result<Vec<Self>>> + Send;                // any iterator of keys (D69.7); input order; Err(NotFound) if any is missing; empty input ⇒ Ok(vec![]), no statement (D68.21)
+    fn find_many<E: Executor, K: Into<Self::Key>>(keys: impl IntoIterator<Item = K>, db: &E)
+        -> impl Future<Output = Result<Vec<Self>>> + Send;                // any iterator of keys or raw key values (`find_many([1, 2], &db)`, D69.7, D158); input order; Err(NotFound) if any is missing; empty input ⇒ Ok(vec![]), no statement (D68.21)
     fn ids<E: Executor>(db: &E) -> impl Future<Output = Result<Vec<Self::Key>>> + Send;   // D69.7
     fn reload<E: Executor>(&self, db: &E) -> impl Future<Output = Result<Self>> + Send;
 }
@@ -1581,6 +1584,9 @@ SQLite reads `ON CONFLICT` after `SELECT` as part of a join.
 
 ### 6.3 Update
 
+PATCH (D158): every changeset `PostChanges<..>` has `set_some(Post::title, Option<V>)` (`V: Into<C::Type>`, bound on a hidden marker so the key and the lock version, which have no typed setter, are refused at compile time): `Some` writes the column, `None` leaves it out of the statement.
+Loaded wrappers (D158): `LoadedPost<L>` implements `Serialize` when the model and every loaded value do: the model's fields flattened, then one field per loaded relation by its name. Known gap: an `inverse_of` seed and a loaded polymorphic reference (`#[morph_to]`) are omitted from the JSON (the morph record enum is not generic over the load list, so it has no bound to wait on; to be built with the loader work).
+
 `record.change()` starts a changeset bound to one row; `query.change()` one bound to
 every row the query matches. Setters are the column names:
 
@@ -1595,7 +1601,6 @@ impl<M: Record> Changes<M, OneRow> {
     pub fn is_empty(&self) -> bool;
     pub fn changed<C: Column<Model = M>>(&self, column: C) -> bool;
     pub fn no_touch(self) -> Self;                                  // leave updated_at alone
-    pub fn skip_hooks(self) -> Self;                                // run no `Hooks` function (D68.7)
     pub fn validate(&self) -> Result<()>;                           // as NewPost::validate (D68.18)
     pub async fn update<E>(self, db: &E) -> Result<M> where E: Executor + Suits<M::Write>;
 }
@@ -1789,6 +1794,7 @@ every association and `unscoped` call. Loco builds in the one case and makes any
 | `#[model(validate = f)]` | the model | `fn(&Validator<M>)`; `v.error(Post::title, "…")`, `v.base("…")` |
 
 Every rule accepts `message = "…"`; the default messages are Rails' (D68.18).
+Built (D158): `email`, `url` (`http`/`https` with a host) and `uuid` on `String` columns (`ErrorKind::Invalid`); `format = f` on a `String` column takes `fn(&str) -> bool`; `message = ".."` on every rule (`length`, `range`, `email(message = ..)`, and the list forms `inclusion(list = [..], message = ..)`, `exclusion(..)`, `format(with = f, message = ..)`, `custom(with = f, message = ..)`): the text changes, the kind stays typed (`ValidationErrors::add_kind_with`).
 
 Built (D96): `presence`, `absence`, `length(min, max, is)`, `range(min, max)`, `inclusion = [..]`,
 `exclusion = [..]`, `format = pred_fn`, `custom = fn(&T) -> Result<(), String>`, each with
@@ -1847,10 +1853,10 @@ There is no regex rule: Loco does not put a regex engine in the ORM; `with = pat
 takes any function. `skip_validation()` exists on `NewPost<Ready>` and
 `PostChanges<OneRow>`.
 
-### 6.9 Hooks
+### 6.9 Callbacks
 
 ```rust
-pub trait Hooks: Record {
+pub trait Callbacks: Record {
     fn before_create(new: &mut Draft<'_, Self>) -> Result<()> { Ok(()) }
     fn before_update(changes: &mut Draft<'_, Self>) -> Result<()> { Ok(()) }
     fn before_delete(&self) -> Result<()> { Ok(()) }
@@ -1869,14 +1875,14 @@ impl<M: Model> Draft<'_, M> {
 impl Error { pub const fn aborted<M: Model>(op: Op) -> Error; }   // Error::Aborted { model, operation }, label "aborted"
 ```
 
-- Callback chain (D127): `Hooks::callbacks(chain: &mut Chain<Self>)` registers any number of
+- Callback chain (D127): `Callbacks::callbacks(chain: &mut Chain<Self>)` registers any number of
   callbacks per point (`before|around|after_save|create|update|destroy`, `before_validation`,
   `validate`, `after_validation`, `after_initialize`, `after_find`, `after_touch`,
   `before_commit`, `after_commit`, `after_rollback`; `_on(op)` / `_on(&[Op])` for the ones Rails gives
   `on:`), in Rails' order; `after_commit` / `after_rollback` in reverse registration order
   unless `commit_in_definition_order()`. A callback halts by returning `Err`; an `around_*`
   callback returns the closure that is its after half. The five functions above run first.
-- `#[model(hooks)]` requires `impl Hooks for M` (a missing impl is a compile error)
+- `#[model(callbacks)]` requires `impl Callbacks for M` (a missing impl is a compile error)
   and makes the model's `Write` `MultiStatement`: a hooked model's write runs in a
   transaction, so that an `after_write` error can take the statement back. On a
   `Transaction` or `Savepoint` it joins the caller's; on the pool (`&Db`) it opens its
@@ -2847,7 +2853,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 |---|---|---|
 | `new` + `save`, `create` / `create` | `Post::new()….create(&db)` | required columns in the type |
 | `save`, `update(attrs)` / `update`, `save` | `post.change()….update(&db)` | changed columns only |
-| `update_column(s)` | `.change()….no_touch().skip_validation().skip_hooks().update` | no hooks, as Rails (D68.7) |
+| `update_column(s)` | `.change()….no_touch().skip_validation().update` | no hooks, as Rails (D68.7) |
 | `update_all` / query `update` | `.change()….update_all(&db)` | |
 | `increment!`, `decrement!`, `update_counters` / `increment` | `.change().col(Col + n)` | atomic in SQL |
 | `touch` / `touch` | `post.touch(&db)` | |
@@ -2865,7 +2871,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `raise ActiveRecord::Rollback` | `tx.set_rollback_only()` or return `Err` | |
 | `with_lock`, `lock!` | `Post::filter(..).for_update().one(tx)` | |
 | `validates …`, `valid?`, `errors` / — | `#[validate(..)]`, `new.validate()`, `Error::Validation` | |
-| `before_save` … `after_commit` / model events | `Hooks` (5 functions) and `Hooks::callbacks` (the chain, D127) | |
+| `before_save` … `after_commit` / model events | `Callbacks` (5 functions) and `Callbacks::callbacks` (the chain, D127) | |
 | `enum` / casts | `#[db_enum]` | closed Rust enum |
 | `discard`/paranoia gems / `SoftDeletes` | `#[soft_delete]`, `restore`, `force_delete`, `with_deleted`, `only_deleted` | built in |
 | `lock_version` / — | `#[lock_version]`, `Error::Stale` | |

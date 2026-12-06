@@ -100,7 +100,7 @@ na = ""
 [[heading]]
 guide = "active_record_basics"
 path = "Callbacks"
-anchor = "basics.md#7-hooks"
+anchor = "basics.md#7-callbacks"
 na = ""
 
 [[heading]]

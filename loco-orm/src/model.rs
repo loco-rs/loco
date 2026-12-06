@@ -54,7 +54,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// How many statements a write on this model sends (SPEC §6.6).
     type Write: WriteKind;
 
-    /// Whether the model declared `#[model(hooks)]` and so has an `impl Hooks`.
+    /// Whether the model declared `#[model(callbacks)]` and so has an `impl Callbacks`.
     #[doc(hidden)]
     const HOOKED: bool = false;
 
@@ -86,7 +86,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         None
     }
 
-    /// The callback chain of a `#[model(hooks)]` model (`None` for the others).
+    /// The callback chain of a `#[model(callbacks)]` model (`None` for the others).
     #[doc(hidden)]
     fn __chain() -> Option<&'static crate::write::callbacks::Chain<Self>> {
         None
@@ -102,6 +102,16 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
             chain.__found(&model);
         }
         Ok(model)
+    }
+    /// Whether a `#[column(generate)]` column must be filled by the time the row is sent.
+    #[doc(hidden)]
+    const GENERATED: bool = false;
+
+    /// `#[column(generate)]`: `Error::Validation` (`Blank`) for a column still unset when the
+    /// INSERT is about to be sent, whether or not validation ran.
+    #[doc(hidden)]
+    fn __check_generated(_new: &Draft<'_, Self>) -> Result<()> {
+        Ok(())
     }
     #[doc(hidden)]
     fn __before_create(_new: &mut Draft<'_, Self>) -> Result<()> {
@@ -169,10 +179,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
 
     /// Run the `dependent` options of the relations, before the record's own `DELETE`.
     #[doc(hidden)]
-    fn __dependents<E: Executor>(
-        &self,
-        _db: &E,
-    ) -> impl Future<Output = Result<()>> + Send {
+    fn __dependents<E: Executor>(&self, _db: &E) -> impl Future<Output = Result<()>> + Send {
         async { Ok(()) }
     }
 
@@ -357,15 +364,15 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     }
 }
 
-/// The five points where application code joins a write (SPEC §6.9). `#[model(hooks)]`
-/// on the struct says the application provides `impl Hooks for Post`; every function
+/// The five points where application code joins a write (SPEC §6.9). `#[model(callbacks)]`
+/// on the struct says the application provides `impl Callbacks for Post`; every function
 /// has a default that does nothing.
 ///
 /// Rails has 19 callback points; each extra one is a place where a write does
-/// something its call site does not show. A model with hooks writes only through a
+/// something its call site does not show. A model with callbacks writes only through a
 /// transaction (its `Write` is `MultiStatement`): `after_write` can fail a write whose
 /// statement has already run, and only a transaction can take that statement back.
-pub trait Hooks: Record {
+pub trait Callbacks: Record {
     /// Register callbacks: any number per point (`before_validation`, `before_save`,
     /// `around_save`, `after_commit`, ..), in Rails' order. See [`crate::write::callbacks`].
     fn callbacks(_chain: &mut crate::write::callbacks::Chain<Self>) {}
@@ -610,11 +617,11 @@ pub trait Keyed: Model {
 
     /// The rows with these keys, in the order given. Duplicate keys give the same row
     /// more than once; a missing key is `Error::NotFound`. An empty list sends no SQL.
-    fn find_many<E: Executor>(
-        keys: impl IntoIterator<Item = Self::Key>,
+    fn find_many<E: Executor, K: Into<Self::Key>>(
+        keys: impl IntoIterator<Item = K>,
         db: &E,
     ) -> impl Future<Output = Result<Vec<Self>>> + Send {
-        let keys: Vec<Self::Key> = keys.into_iter().collect();
+        let keys: Vec<Self::Key> = keys.into_iter().map(Into::into).collect();
         async move {
             if keys.is_empty() {
                 return Ok(Vec::new());
@@ -758,7 +765,6 @@ pub trait Record: Keyed {
     }
 
     /// Delete this row.
-    // TODO(spec §6.6): dependents, counter caches and touch; today this is one DELETE.
     fn delete<E>(self, db: &E) -> impl Future<Output = Result<()>> + Send
     where
         Self: Writable,

@@ -369,7 +369,6 @@ async fn unique_email_is_validated_by_the_model() {
     // `create_with_password` checks first and answers `EntityAlreadyExists`; the model's own
     // `#[validate(unique)]` is the net under every other writer.
     let res = User::new()
-        .pid(uuid::Uuid::new_v4())
         .email("user1@example.com")
         .password("x")
         .api_key("lo-other")
