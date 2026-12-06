@@ -97,3 +97,168 @@ async fn finder__test_exists_with_distinct_and_offset_and_select() {
     check("L353", &found);
     check_sql("L353", &sql);
 }
+
+// ---- first / second / .. / last, whole records -------------------------------------------
+
+mod nth {
+    use loco_orm_conformance::ar::assoc::q5b::TopicByTitle;
+    use loco_orm_conformance::ar::assoc::t3::Topic;
+    use loco_orm_conformance::prelude::*;
+
+    const TOPICS: &[&str] = &["topics"];
+
+    fn id(n: i64) -> Id<Topic> {
+        Id::new(n)
+    }
+
+    #[tokio::test]
+    async fn finder__test_second_have_primary_key_order_by_default() {
+        let cx = Cx::new(TOPICS).await;
+        let tx = cx.tx().await;
+        // `expected.touch`: PostgreSQL changes the default order if no order clause is used.
+        Topic::find(id(2), &tx).await.unwrap().touch(&tx).await.unwrap();
+        check("L899", &Topic::query().nth(1, &tx).await);
+        check("L900", &Topic::query().limit(5).nth(1, &tx).await);
+        // `order(nil)` is no order at all, the same call as the first line.
+        check("L901", &Topic::query().nth(1, &tx).await);
+    }
+
+    #[tokio::test]
+    async fn finder__test_third_have_primary_key_order_by_default() {
+        let cx = Cx::new(TOPICS).await;
+        let tx = cx.tx().await;
+        Topic::find(id(3), &tx).await.unwrap().touch(&tx).await.unwrap();
+        check("L923", &Topic::query().nth(2, &tx).await);
+        check("L924", &Topic::query().limit(5).nth(2, &tx).await);
+        check("L925", &Topic::query().nth(2, &tx).await);
+    }
+
+    #[tokio::test]
+    async fn finder__test_first_have_primary_key_order_by_default() {
+        let cx = Cx::new(TOPICS).await;
+        let tx = cx.tx().await;
+        Topic::find(id(1), &tx).await.unwrap().touch(&tx).await.unwrap();
+        check("L875", &Topic::query().first(&tx).await);
+        check("L876", &Topic::query().limit(5).first(&tx).await);
+        check("L877", &Topic::query().first(&tx).await);
+    }
+
+    #[tokio::test]
+    async fn finder__test_second_to_last_have_primary_key_order_by_default() {
+        let cx = Cx::new(TOPICS).await;
+        let tx = cx.tx().await;
+        Topic::find(id(4), &tx).await.unwrap().touch(&tx).await.unwrap();
+        check("L1002", &Topic::query().nth_last(1, &tx).await);
+    }
+
+    #[tokio::test]
+    async fn finder__test_third_to_last_have_primary_key_order_by_default() {
+        let cx = Cx::new(TOPICS).await;
+        let tx = cx.tx().await;
+        Topic::find(id(3), &tx).await.unwrap().touch(&tx).await.unwrap();
+        check("L1033", &Topic::query().nth_last(2, &tx).await);
+    }
+
+    #[tokio::test]
+    async fn finder__test_third_with_offset() {
+        let cx = Cx::new(TOPICS).await;
+        let tx = cx.tx().await;
+        check("L917", &Topic::query().offset(2).nth(2, &tx).await);
+    }
+
+    #[tokio::test]
+    async fn finder__test_fourth_with_offset() {
+        let cx = Cx::new(TOPICS).await;
+        let tx = cx.tx().await;
+        check("L941", &Topic::query().offset(1).nth(3, &tx).await);
+    }
+
+    #[tokio::test]
+    async fn finder__test_fifth_with_offset() {
+        let cx = Cx::new(TOPICS).await;
+        let tx = cx.tx().await;
+        check("L965", &Topic::query().offset(0).nth(4, &tx).await);
+    }
+
+    enum Pos {
+        First,
+        Nth(u64),
+        NthLast(u64),
+    }
+
+    async fn at(pos: &Pos, tx: &Transaction<'_>) -> Result<Topic> {
+        let row = match pos {
+            Pos::First => Topic::query().first(tx).await,
+            Pos::Nth(n) => Topic::query().nth(*n, tx).await,
+            Pos::NthLast(n) => Topic::query().nth_last(*n, tx).await,
+        };
+        row.required()
+    }
+
+    /// `Topic.<nth>!`: the row, then `RecordNotFound` once the table is empty.
+    async fn bang(pos: Pos, found: &str, missing: &str) {
+        let cx = Cx::new(TOPICS).await;
+        let tx = cx.tx().await;
+        check(found, &at(&pos, &tx).await);
+        Topic::query().all_rows().delete_all(&tx).await.unwrap();
+        check_err(missing, &at(&pos, &tx).await);
+    }
+
+    #[tokio::test]
+    async fn finder__test_model_class_responds_to_first_bang() {
+        bang(Pos::First, "L881", "L883").await;
+    }
+
+    #[tokio::test]
+    async fn finder__test_model_class_responds_to_second_bang() {
+        bang(Pos::Nth(1), "L905", "L907").await;
+    }
+
+    #[tokio::test]
+    async fn finder__test_model_class_responds_to_third_bang() {
+        bang(Pos::Nth(2), "L929", "L931").await;
+    }
+
+    #[tokio::test]
+    async fn finder__test_model_class_responds_to_fourth_bang() {
+        bang(Pos::Nth(3), "L953", "L955").await;
+    }
+
+    #[tokio::test]
+    async fn finder__test_model_class_responds_to_fifth_bang() {
+        bang(Pos::Nth(4), "L977", "L979").await;
+    }
+
+    #[tokio::test]
+    async fn finder__test_model_class_responds_to_second_to_last_bang() {
+        bang(Pos::NthLast(1), "L1006", "L1008").await;
+    }
+
+    #[tokio::test]
+    async fn finder__test_model_class_responds_to_third_to_last_bang() {
+        bang(Pos::NthLast(2), "L1037", "L1039").await;
+    }
+
+    #[tokio::test]
+    async fn finder__test_model_class_responds_to_last_bang() {
+        let cx = Cx::new(TOPICS).await;
+        let tx = cx.tx().await;
+        check(
+            "L1067",
+            &Topic::query().last(&tx).await.required(),
+        );
+        Topic::query().all_rows().delete_all(&tx).await.unwrap();
+        check_err(
+            "L1068",
+            &Topic::query().last(&tx).await.required(),
+        );
+    }
+
+    #[tokio::test]
+    async fn finder__test_implicit_order_column_is_configurable_with_a_single_value() {
+        let cx = Cx::new(TOPICS).await;
+        let tx = cx.tx().await;
+        check("L1269", &TopicByTitle::query().first(&tx).await);
+        check("L1270", &TopicByTitle::query().last(&tx).await);
+    }
+}
