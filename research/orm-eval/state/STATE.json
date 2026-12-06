@@ -2,7 +2,7 @@
  "phase": "2",
  "wave": null,
  "cycle": 0,
- "step": "14:35 verify 38 green (SW7 merged: sea-query gone); Q5 partial in review; R3 running; next S8 + render port units",
+ "step": "14:35 verify 38 green; SW8, E4, R4 launched from 62b7e7f; Q5 in review; R3 running",
  "units": {
   "J1": {
    "where": "local worktree",
@@ -308,6 +308,21 @@
    "session": "session_01GMTETjfqrFbJuVV45ftEtC",
    "branch": "claude/orm-unit-r3",
    "status": "running"
+  },
+  "SW8": {
+   "session": "session_01GMTETkGerbFCJe7NzFvEZi",
+   "branch": "claude/orm-unit-sw8",
+   "status": "running"
+  },
+  "E4": {
+   "session": "session_01GMTEThumw95xijib5v48eQ",
+   "branch": "claude/orm-unit-e4",
+   "status": "running"
+  },
+  "R4": {
+   "session": "session_01GMTETgr8t314ueUdWRK74e",
+   "branch": "claude/orm-unit-r4",
+   "status": "running"
   }
  },
  "parked": false,
@@ -363,5 +378,5 @@
   "url": "https://claude.ai/artifact/QZUpbosLoFdNLrWmRnLazw"
  },
  "verify_34": "failed: V4 hung 3.5h in associations (Postgres) after has_one test_create failed (pre-known_gap commit 437ef87); killed. Harness hang fix delegated as D132.",
- "next_decision": "D174"
+ "next_decision": "D176"
 }
