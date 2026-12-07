@@ -11,9 +11,9 @@ area = "querying"
 ruby = "test_statement_cache"
 class = "ActiveRecord::BindParameterTest"
 kind = "def"
-status = "deferred(statement-cache)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R13)"]
+tags = ["was:na(R13)", "ql:was:deferred(statement-cache)", "ql:gap:prepared-statement-registry"]
 
 [[test]]
 id = "bind_parameter__test_statement_cache_with_query_cache"
@@ -22,9 +22,9 @@ area = "querying"
 ruby = "test_statement_cache_with_query_cache"
 class = "ActiveRecord::BindParameterTest"
 kind = "def"
-status = "deferred(statement-cache)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R13)"]
+tags = ["was:na(R13)", "ql:was:deferred(statement-cache)", "ql:gap:prepared-statement-registry"]
 
 [[test]]
 id = "bind_parameter__test_statement_cache_with_find"
@@ -33,9 +33,9 @@ area = "querying"
 ruby = "test_statement_cache_with_find"
 class = "ActiveRecord::BindParameterTest"
 kind = "def"
-status = "deferred(statement-cache)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R13)"]
+tags = ["was:na(R13)", "ql:was:deferred(statement-cache)", "ql:gap:prepared-statement-registry"]
 
 [[test]]
 id = "bind_parameter__test_statement_cache_with_find_by"
@@ -44,9 +44,9 @@ area = "querying"
 ruby = "test_statement_cache_with_find_by"
 class = "ActiveRecord::BindParameterTest"
 kind = "def"
-status = "deferred(statement-cache)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R13)"]
+tags = ["was:na(R13)", "ql:was:deferred(statement-cache)", "ql:gap:prepared-statement-registry"]
 
 [[test]]
 id = "bind_parameter__test_statement_cache_with_in_clause"
@@ -55,9 +55,9 @@ area = "querying"
 ruby = "test_statement_cache_with_in_clause"
 class = "ActiveRecord::BindParameterTest"
 kind = "def"
-status = "deferred(statement-cache)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R13)"]
+tags = ["was:na(R13)", "ql:was:deferred(statement-cache)", "ql:gap:prepared-statement-registry"]
 
 [[test]]
 id = "bind_parameter__test_statement_cache_with_sql_string_literal"
@@ -66,9 +66,9 @@ area = "querying"
 ruby = "test_statement_cache_with_sql_string_literal"
 class = "ActiveRecord::BindParameterTest"
 kind = "def"
-status = "deferred(statement-cache)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R13)"]
+tags = ["was:na(R13)", "ql:was:deferred(statement-cache)", "ql:gap:prepared-statement-registry"]
 
 [[test]]
 id = "bind_parameter__test_too_many_binds"

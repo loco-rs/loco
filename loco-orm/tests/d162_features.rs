@@ -10,7 +10,7 @@
 
 use loco_orm::prelude::*;
 use loco_orm::raw;
-use loco_orm::{Composed, Dialect};
+use loco_orm::{AggregateInfo, Composed, Dialect};
 
 /// `implicit_order_column = ["title", "author"]`: `first` and `last` order by them, then the key.
 #[model(table = "q3_notes", implicit_order = [title, author])]
@@ -51,6 +51,12 @@ impl Composed<Note> for Address {
             street: row.street.clone()?,
             city: row.city.clone()?,
         })
+    }
+    fn aggregate() -> AggregateInfo {
+        AggregateInfo::new::<Note, Self>("address")
+            .map(Note::street, "street")
+            .map(Note::city, "city")
+            .allow_nil()
     }
 }
 

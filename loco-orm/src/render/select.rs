@@ -54,17 +54,26 @@ pub(crate) fn redundant_wrapper_with(ast: &SelectAst, cleared: bool) -> Option<&
     (plain && same_columns && !inner.set_ops.is_empty()).then_some(inner)
 }
 
-/// Rails `sanitize_as_sql_comment`: strip a comment's own delimiters, then space apart
-/// any `*/` or `/*` inside.
+/// Rails `sanitize_as_sql_comment` (also `QueryLogs.escape_sql_comment`): remove a leading
+/// `/*` with an optional `+` and one whitespace, and a trailing `*/` with one whitespace
+/// before it and any after (`\A\s*/\*\+?\s?|\s?\*/\s*\Z`), then space apart any `*/` or
+/// `/*` inside.
 pub(crate) fn comment_text(note: &str) -> String {
-    let mut text = note.trim_start();
-    if let Some(rest) = text.strip_prefix("/*") {
+    let mut text = note;
+    let lead = text.trim_start();
+    if let Some(rest) = lead.strip_prefix("/*") {
         let rest = rest.strip_prefix('+').unwrap_or(rest);
-        text = rest.strip_prefix(' ').unwrap_or(rest);
+        text = match rest.chars().next() {
+            Some(c) if c.is_whitespace() => &rest[c.len_utf8()..],
+            _ => rest,
+        };
     }
-    let mut text = text.trim_end();
-    if let Some(rest) = text.strip_suffix("*/") {
-        text = rest.strip_suffix(' ').unwrap_or(rest);
+    let tail = text.trim_end();
+    if let Some(rest) = tail.strip_suffix("*/") {
+        text = match rest.chars().next_back() {
+            Some(c) if c.is_whitespace() => &rest[..rest.len() - c.len_utf8()],
+            _ => rest,
+        };
     }
     text.replace("*/", "* /").replace("/*", "/ *")
 }

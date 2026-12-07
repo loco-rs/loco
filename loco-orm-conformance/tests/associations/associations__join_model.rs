@@ -1112,8 +1112,9 @@ async fn associations__join_model__test_has_many_with_pluralize_table_names_fals
 mod sti {
     use crate::common::{gap, relation};
     use loco_orm_conformance::ar::assoc::t3::{
-        Author, Post, SpecialPost, SubStiPost, Tag, Tagging, TaggingTaggable,
+        Author, Category, Post, SpecialPost, SubStiPost, Tag, Tagging, TaggingTaggable,
     };
+    use loco_orm_conformance::fixtures::{authors, categories};
     use loco_orm_conformance::prelude::*;
     use loco_orm_conformance::ser::Ser;
 
@@ -1137,15 +1138,27 @@ mod sti {
     /// unloaded relation's SQL text, which has no counterpart (GAPS-PP `relation-unloaded-sql`).
     #[tokio::test]
     async fn associations__join_model__test_has_many_inherited() {
-        if gap("relation-unloaded-sql") {
-            return;
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let mary = Author::find(Id::new(authors::MARY), &tx).await.unwrap();
+        let (found, sql) = capture(mary.related(Author::categories).all(&tx)).await;
+        check_relation_sql("L33", &sql);
+        let found = found.unwrap();
+        if !found.iter().any(|c| c.id == Id::new(categories::STI_TEST)) {
+            panic!("`mary.categories` lacks the sti_test category: {found:?}");
         }
     }
 
     #[tokio::test]
     async fn associations__join_model__test_inherited_has_many() {
-        if gap("relation-unloaded-sql") {
-            return;
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let sti_test = Category::find(Id::new(categories::STI_TEST), &tx).await.unwrap();
+        let (authors_of, sql) = capture(sti_test.related(Category::authors).all(&tx)).await;
+        check_relation_sql("L37", &sql);
+        let authors_of = authors_of.unwrap();
+        if !authors_of.iter().any(|a| a.id == Id::new(authors::MARY)) {
+            panic!("`sti_test.authors` lacks mary: {authors_of:?}");
         }
     }
 

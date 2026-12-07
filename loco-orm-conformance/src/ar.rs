@@ -14,6 +14,8 @@ use loco_orm::prelude::*;
 pub mod as_;
 /// Unit VA (D221): the validation remainders (`src/ar/va.rs`).
 pub mod va;
+/// Unit QL (D230): query logs, statement cache, index-aware uniqueness (`src/ar/ql.rs`).
+pub mod ql;
 /// Unit CD (D197): the polymorphic counter and the `Car` counters (`src/ar/cd.rs`).
 pub mod cd;
 
@@ -384,7 +386,9 @@ pub mod rq;
 pub mod ij;
 
 pub mod ab;
+pub mod js;
 
+pub mod hc;
 pub mod ds;
 pub mod au;
 pub mod cr;

@@ -366,6 +366,7 @@ impl DatabaseTasks {
                         sql: "SELECT current_database()::text".into(),
                         binds: vec![],
                         skip_cache: true,
+                        internal: false,
                         reports: Vec::new(),
                     })
                     .await?;
@@ -379,6 +380,7 @@ impl DatabaseTasks {
                         sql: "PRAGMA database_list".into(),
                         binds: vec![],
                         skip_cache: true,
+                        internal: false,
                         reports: Vec::new(),
                     })
                     .await?;
@@ -415,6 +417,7 @@ impl DatabaseTasks {
             sql: sql.into(),
             binds: vec![],
             skip_cache: true,
+            internal: false,
             reports: Vec::new(),
         };
         match db.dialect() {
@@ -556,6 +559,7 @@ impl DatabaseTasks {
                 sql: sql.into(),
                 binds: vec![],
                 skip_cache: true,
+                internal: false,
                 reports: Vec::new(),
             })
             .await;
