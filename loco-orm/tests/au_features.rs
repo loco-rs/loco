@@ -594,8 +594,12 @@ async fn association_callbacks(db: &Db) -> Result<()> {
         .detach(Post::watchers, Reader::new().skimmer(false));
     assert_eq!(draft.attached(Post::watchers), 1);
     trace_taken();
-    draft.save(db).await?;
+    let detached = draft.save(db).await?;
     assert_eq!(Reader::query().count(db).await?, kept + 1);
+    // The row that survives is the one that stayed attached: `skimmer(true)`.
+    let survivors = Reader::query().filter(Reader::post_id.eq(detached.id)).all(db).await?;
+    assert_eq!(survivors.len(), 1);
+    assert_eq!(survivors[0].skimmer, Some(true));
     trace_taken();
 
     // A `before_remove` that fails leaves the rows in place.
