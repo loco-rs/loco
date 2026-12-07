@@ -136,21 +136,19 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(Note::unscoped().count(db).await?, 5);
 
     // A composite key is compared component by component in declaration order: `(1, 2)` and
-    // `(2, 1)` are two rows, and each is found by its own key. The checks assert on `Result`
-    // values so a wrong order fails here, by assertion (class: composite-key-order-swapped).
+    // `(2, 1)` are two rows, and each is found by its own key.
     CpkBook::new().author_id(1).id(2).title("one-two").create(db).await?;
     CpkBook::new().author_id(2).id(1).title("two-one").create(db).await?;
-    let title = |found: Result<CpkBook>| found.ok().map(|b| b.title);
-    assert_eq!(title(CpkBook::find((1, 2), db).await).as_deref(), Some("one-two"));
-    assert_eq!(title(CpkBook::find((2, 1), db).await).as_deref(), Some("two-one"));
-    assert_eq!(title(CpkBook::find((2, 2), db).await), None);
-    // `find_many` and the `key > last` cursor of a batch walk use the key as a row value
-    // `(author_id, id)`; a swapped order returns the other row.
-    let many = CpkBook::find_many([(1, 2)], db).await.ok();
-    assert_eq!(
-        many.map(|rows| rows.into_iter().map(|b| b.title).collect::<Vec<_>>()),
-        Some(vec!["one-two".to_owned()])
-    );
+    assert_eq!(CpkBook::find((1, 2), db).await?.title, "one-two");
+    assert_eq!(CpkBook::find((2, 1), db).await?.title, "two-one");
+    assert!(matches!(
+        CpkBook::find((2, 2), db).await,
+        Err(Error::NotFound { .. })
+    ));
+    // `find_many` addresses rows by the same key.
+    let many = CpkBook::find_many([(1, 2)], db).await?;
+    assert_eq!(many.len(), 1);
+    assert_eq!(many[0].title, "one-two");
 
     // A batch walk of a composite key moves its cursor on `(author_id, id) > last`. The walk
     // is bounded so a wrong cursor fails by assertion instead of looping.
@@ -164,7 +162,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             Ok(())
         })
         .await;
-    assert!(walk.is_ok(), "{walk:?}");
+    walk?;
     assert_eq!(walked, [(1, 2), (2, 1)]);
 
     // A relation scope is read together with the target's default scope: pinned and not

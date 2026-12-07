@@ -49,7 +49,8 @@ suite() { # name, log, command... -> 0 pass, 1 test failure, 2 build failure
   local rc=$?
   if [ $rc -eq 124 ]; then   # a hang is a detection: the suite did not finish
     pkill -f "$CARGO_TARGET_DIR/debug/deps" 2>/dev/null
-    echo "TIMEOUT: $(grep -E 'has been running for over' "$log" | head -1)" >>"$log"
+    hung="$(grep -E 'has been running for over' "$log" | head -1)"
+    echo "TIMEOUT: ${hung:-stage timed out after ${STAGE_TIMEOUT:-${KPI8_TIMEOUT:-1500}}s}" >>"$log"
     return 1
   fi
   [ $rc -eq 0 ] && return 0
