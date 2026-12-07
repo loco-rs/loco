@@ -169,6 +169,24 @@ pub(super) fn get_i64(row: &SqliteRow, index: usize) -> Result<Option<i64>> {
         .map_err(|e| fail(index, e))
 }
 
+/// The value of a key column as a [`Bind`], by the storage class it holds (`disable_joins`,
+/// D231: the links of a chain are read without a model for the table).
+pub(super) fn get_key(row: &SqliteRow, index: usize) -> Result<Option<Bind>> {
+    use sqlx::{TypeInfo, ValueRef};
+    let raw = row.try_get_raw(index).map_err(|e| fail(index, e))?;
+    if raw.is_null() {
+        return Ok(None);
+    }
+    let name = raw.type_info().name().to_ascii_uppercase();
+    drop(raw);
+    Ok(Some(match name.as_str() {
+        "TEXT" => Bind::Text(get_string(row, index)?.unwrap_or_default()),
+        "REAL" | "FLOAT" | "DOUBLE" => Bind::F64(get_f64(row, index)?.unwrap_or_default()),
+        "BLOB" => Bind::Bytes(get_bytes(row, index)?.unwrap_or_default()),
+        _ => Bind::I64(get_i64(row, index)?.unwrap_or_default()),
+    }))
+}
+
 pub(super) fn get_bool(row: &SqliteRow, index: usize) -> Result<Option<bool>> {
     Ok(get_i64(row, index)?.map(|v| v != 0))
 }

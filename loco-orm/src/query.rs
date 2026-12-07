@@ -4,6 +4,7 @@
 mod alias;
 mod batches;
 mod compose;
+pub(crate) mod disabled;
 mod load_async;
 mod loaded;
 pub use loaded::Loaded;
@@ -98,7 +99,11 @@ fn reversed_window<M: Model>(mut ast: SelectAst, n: u64, skip: u64) -> SelectAst
 }
 
 /// Run a select whose columns are the model's and decode the rows.
-pub(crate) async fn fetch_models<M: Model, E: Executor>(ast: SelectAst, db: &E) -> Result<Vec<M>> {
+pub(crate) async fn fetch_models<M: Model, E: Executor>(
+    mut ast: SelectAst,
+    db: &E,
+) -> Result<Vec<M>> {
+    let in_memory = disabled::resolve(&mut ast, db).await?;
     if ast.is_empty_set() {
         return Ok(Vec::new());
     }
@@ -108,12 +113,16 @@ pub(crate) async fn fetch_models<M: Model, E: Executor>(ast: SelectAst, db: &E) 
     for row in &rows {
         out.push(M::__found(row, 0)?);
     }
-    Ok(out)
+    Ok(match in_memory {
+        Some(shape) => shape.arrange(out),
+        None => out,
+    })
 }
 
 /// The number of rows the query returns: `SELECT COUNT(*)`, over a derived table when
 /// the query is distinct, grouped, limited or offset.
 pub(crate) async fn count_rows<E: Executor>(mut ast: SelectAst, db: &E) -> Result<i64> {
+    disabled::resolve(&mut ast, db).await?;
     if ast.is_empty_set() {
         return Ok(0);
     }
@@ -146,6 +155,7 @@ pub(crate) async fn exists_rows<E: Executor>(
     keep_columns: bool,
     db: &E,
 ) -> Result<bool> {
+    disabled::resolve(&mut ast, db).await?;
     if ast.is_empty_set() {
         return Ok(false);
     }
@@ -1080,6 +1090,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         L: LoadSet<M>,
     {
         let mut ast = self.ast;
+        disabled::resolve(&mut ast, db).await?;
         if self.loads.eager_many() {
             ast.distinct = true;
         }
@@ -1482,6 +1493,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         L: LoadSet<M>,
     {
         let mut ast = self.ast;
+        disabled::resolve(&mut ast, db).await?;
         if ast.is_empty_set() {
             return Ok(Vec::new());
         }
@@ -1513,6 +1525,9 @@ impl<M: Keyed, S, L> Query<M, S, L> {
 /// The rows a relation reaches from the record with key `key`: the target, joined back
 /// along the links, filtered on the first link's column.
 pub(crate) fn related_query<R: Relation>(key: &R::Key) -> Query<R::Target> {
+    if R::DISABLE_JOINS {
+        return disabled_related_query::<R>(key);
+    }
     let (chain, first) = crate::load::chain_select::<R>(Vec::new());
     let mut ast = SelectAst::new(chain.table, model_columns::<R::Target>());
     ast.joins = chain.joins;
@@ -1523,6 +1538,26 @@ pub(crate) fn related_query<R: Relation>(key: &R::Key) -> Query<R::Target> {
         ast.and_filter(scopes);
     }
     crate::load::apply_scope_shape(&mut ast, &R::hops());
+    Query {
+        ast,
+        loads: (),
+        create_with: Vec::new(),
+        _marker: PhantomData,
+    }
+}
+
+/// A `disable_joins` relation (D231): the target's rows, found by the ids the links before the
+/// last produce when the query runs (`query/disabled.rs`).
+fn disabled_related_query<R: Relation>(key: &R::Key) -> Query<R::Target> {
+    let hops = R::hops();
+    let disabled = crate::load::disabled_joins(&hops, key.to_bind());
+    let mut ast = SelectAst::new(<R::Target as Model>::TABLE, model_columns::<R::Target>());
+    if let Some(last) = disabled.links.last() {
+        ast.order = last.order.clone();
+        ast.distinct = last.distinct;
+    }
+    ast.pending = hops.iter().find_map(|hop| hop.scope.pending);
+    ast.disabled = Some(Box::new(disabled));
     Query {
         ast,
         loads: (),
@@ -1822,7 +1857,8 @@ impl<S, T> Select<S, T> {
     }
 
     /// The rows.
-    pub async fn all<E: Executor>(self, db: &E) -> Result<Vec<T>> {
+    pub async fn all<E: Executor>(mut self, db: &E) -> Result<Vec<T>> {
+        disabled::resolve(&mut self.ast, db).await?;
         // A statement that is one aggregate row (`COUNT(*)` over nothing is `0`) is still sent.
         if self.ast.is_empty_set() && !self.ast.is_aggregate_row() {
             return Ok(Vec::new());
@@ -1875,7 +1911,8 @@ impl<S, T> Select<S, T> {
     /// How many of the rows this select returns have a value in its first column
     /// (Rails `limit(4).count(:firm_id)`): the select is counted as it is, limit and
     /// order included, and NULLs are not counted.
-    pub async fn count_values<E: Executor>(self, db: &E) -> Result<i64> {
+    pub async fn count_values<E: Executor>(mut self, db: &E) -> Result<i64> {
+        disabled::resolve(&mut self.ast, db).await?;
         if self.ast.is_empty_set() {
             return Ok(0);
         }
