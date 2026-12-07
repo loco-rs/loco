@@ -50,12 +50,24 @@ fn not_in_the_past(v: &Validator<Booking>) {
     }
 }
 
-const SQLITE_DDL: [&str; 1] = [
+/// A `Uuid` primary key the application generates (`#[column(generate = f)]` on a key).
+#[model(table = "va_notes")]
+pub struct Note {
+    #[key]
+    #[column(generate = Uuid::new_v4)]
+    pub id: Uuid,
+    pub body: String,
+}
+
+const SQLITE_DDL: [&str; 2] = [
+    "CREATE TABLE va_notes (id TEXT PRIMARY KEY, body TEXT NOT NULL)",
     "CREATE TABLE va_bookings (id INTEGER PRIMARY KEY AUTOINCREMENT, shop TEXT NOT NULL, \
      starts INTEGER NOT NULL, ends INTEGER NOT NULL, note TEXT)",
 ];
 
-const POSTGRES_DDL: [&str; 2] = [
+const POSTGRES_DDL: [&str; 4] = [
+    "DROP TABLE IF EXISTS va_notes",
+    "CREATE TABLE va_notes (id uuid PRIMARY KEY, body text NOT NULL)",
     "DROP TABLE IF EXISTS va_bookings",
     "CREATE TABLE va_bookings (id bigserial PRIMARY KEY, shop text NOT NULL, \
      starts bigint NOT NULL, ends bigint NOT NULL, note text)",
@@ -98,10 +110,34 @@ async fn guide_model_validate(db: &Db) -> Result<()> {
     Ok(())
 }
 
+/// A generated `Uuid` key is filled before the INSERT by `create`, `insert_many` and `upsert`;
+/// a key the caller gives is kept.
+async fn generated_uuid_key(db: &Db) -> Result<()> {
+    let a = Note::new().body("a").create(db).await?;
+    assert_ne!(a.id, Uuid::nil());
+    assert_eq!(Note::find(a.id, db).await?.body, "a");
+    let given = Uuid::from_u128(7);
+    let b = Note::new().id(given).body("b").create(db).await?;
+    assert_eq!(b.id, given);
+    let many = Note::insert_many([Note::new().body("c"), Note::new().body("d")])
+        .returning(db)
+        .await?;
+    assert_ne!(many[0].id, many[1].id);
+    assert_ne!(many[0].id, Uuid::nil());
+    Note::upsert(Note::new().body("e"))
+        .on_conflict(Note::id)
+        .ignore()
+        .run(db)
+        .await?;
+    assert_eq!(Note::query().count(db).await?, 5);
+    Ok(())
+}
+
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
+    generated_uuid_key(db).await?;
     guide_model_validate(db).await?;
     // Field rules and the model-level validator both report, field rules first.
     let both = booking!(3, 1).note("x").create(db).await.unwrap_err();
@@ -128,7 +164,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .await
         .unwrap_err();
     assert_eq!(on(&err, Booking::ends), vec!["must be after the start"]);
-    assert_eq!(Booking::find(moved.id, db).await?.ends, 1);
+    assert_eq!(Booking::find(moved.id, db).await?.ends, 9);
     assert!(moved.clone().change().note("ok").validate().is_ok());
     assert!(moved.clone().change().ends(-9).validate().is_err());
     assert!(moved
@@ -147,7 +183,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .transaction(async |tx| Booking::insert_many(rows).run(tx).await)
         .await;
     assert!(matches!(result, Err(Error::Validation(_))));
-    assert_eq!(Booking::query().count(db).await?, 2);
+    assert_eq!(Booking::query().count(db).await?, 1);
     // `upsert` and `upsert_many`.
     let up = Booking::upsert(booking!(7, 7))
         .on_conflict(Booking::id)
@@ -161,7 +197,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .run(db)
         .await;
     assert!(matches!(up, Err(Error::Validation(_))));
-    assert_eq!(Booking::query().count(db).await?, 2);
+    assert_eq!(Booking::query().count(db).await?, 1);
     Ok(())
 }
 
@@ -179,6 +215,8 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
-    raw::execute("DROP TABLE va_bookings").run(&db).await?;
+    for statement in ["DROP TABLE va_bookings", "DROP TABLE va_notes"] {
+        raw::execute(statement).run(&db).await?;
+    }
     Ok(())
 }

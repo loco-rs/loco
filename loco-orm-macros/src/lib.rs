@@ -1661,8 +1661,13 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
             ),
         ));
     }
+    // `generate = f` may fill a key (a `Uuid` primary key, D221); the bare callback form may not.
+    let key_field = key_attr || name == "id";
     if generate.is_some()
-        && (managed || key_attr || name == "id" || lock_version || morph_attr.is_some())
+        && (managed
+            || (key_field && !matches!(generate, Some(Generate::Path(_))))
+            || lock_version
+            || morph_attr.is_some())
     {
         return Err(Error::new(
             field.span(),

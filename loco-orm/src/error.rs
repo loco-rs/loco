@@ -224,6 +224,10 @@ impl ValidationErrors {
         self.errors
             .iter()
             .map(|(field, _, message)| {
+                // Rails `full_message`: an error on `:base` is the message alone.
+                if field == "base" {
+                    return message.clone();
+                }
                 let mut words = field.replace(['_', '.'], " ");
                 if let Some(first) = words.get_mut(..1) {
                     first.make_ascii_uppercase();

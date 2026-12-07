@@ -1536,7 +1536,8 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     /// differs no statement is sent. `Error::NotFound` when the row is gone. On a model
     /// with a `#[lock_version]` the statement also checks the version the record was
     /// read with and bumps it; a record that was written in between is `Error::Stale`.
-    // TODO(spec §6.8): validation.
+    // Validation (D221): changed-column rules, `unique` and model-level validators run first
+    // (`update_in`), so a failing changeset sends no statement.
     pub async fn update<E>(self, db: &E) -> Result<M>
     where
         E: Executor + Suits<M::Write>,
