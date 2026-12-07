@@ -3319,13 +3319,26 @@ pub(super) fn validate(step: &DdlOp, limit: usize, errors: &mut Vec<String>) {
         DdlOp::ValidateForeignKey(fk) => {
             check_ident(&fk.table, errors);
         }
-        DdlOp::AddUnique(u) | DdlOp::RemoveUnique(u) => {
+        DdlOp::AddUnique(u) => {
             check_ident(&u.table, errors);
             check_ident(&u.name, errors);
         }
-        DdlOp::AddExclusion(e) | DdlOp::RemoveExclusion(e) => {
+        DdlOp::RemoveUnique(u) => {
+            // An empty name means "the constraint on these columns".
+            check_ident(&u.table, errors);
+            if !u.name.is_empty() {
+                check_ident(&u.name, errors);
+            }
+        }
+        DdlOp::AddExclusion(e) => {
             check_ident(&e.table, errors);
             check_ident(&e.name, errors);
+        }
+        DdlOp::RemoveExclusion(e) => {
+            check_ident(&e.table, errors);
+            if !e.name.is_empty() {
+                check_ident(&e.name, errors);
+            }
         }
         DdlOp::SetTableComment { table, .. } | DdlOp::SetColumnComment { table, .. } => {
             check_ident(table, errors);

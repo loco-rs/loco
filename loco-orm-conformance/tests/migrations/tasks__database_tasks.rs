@@ -544,3 +544,47 @@ async fn tasks__database_tasks__test_check_dump_filename_for_fmt_format_with_non
     let path = path_text(tasks.schema_dump_path(&dev("secondary"), SchemaFormat::Source, None));
     check("L1784", &rails_name(path.unwrap_or_default()));
 }
+
+// ---- known gaps (D229) -----------------------------------------------------------------
+
+/// `check_protected_environments!` raises `ProtectedEnvironmentError` / `NoEnvironmentInSchemaError`; neither class is in `oracle/mappings.toml` (protected), so a port has no `Error` to compare (`protected-environment-mapping`).
+#[tokio::test]
+async fn tasks__database_tasks__test_raises_an_error_when_called_with_protected_environment() {
+    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "protected-environment-mapping")
+        || loco_orm_conformance::oracle::known_gap(
+            loco_orm_conformance::oracle::Dialect::Postgres,
+            "protected-environment-mapping",
+        )
+    {
+        return;
+    }
+    unreachable!("known gap: protected-environment-mapping");
+}
+
+/// `check_protected_environments!` raises `ProtectedEnvironmentError` / `NoEnvironmentInSchemaError`; neither class is in `oracle/mappings.toml` (protected), so a port has no `Error` to compare (`protected-environment-mapping`).
+#[tokio::test]
+async fn tasks__database_tasks__test_raises_an_error_when_called_with_protected_environment_which_name_is_a_symbol() {
+    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "protected-environment-mapping")
+        || loco_orm_conformance::oracle::known_gap(
+            loco_orm_conformance::oracle::Dialect::Postgres,
+            "protected-environment-mapping",
+        )
+    {
+        return;
+    }
+    unreachable!("known gap: protected-environment-mapping");
+}
+
+/// `check_protected_environments!` raises `ProtectedEnvironmentError` / `NoEnvironmentInSchemaError`; neither class is in `oracle/mappings.toml` (protected), so a port has no `Error` to compare (`protected-environment-mapping`).
+#[tokio::test]
+async fn tasks__database_tasks__test_raises_an_error_if_no_migrations_have_been_made() {
+    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "protected-environment-mapping")
+        || loco_orm_conformance::oracle::known_gap(
+            loco_orm_conformance::oracle::Dialect::Postgres,
+            "protected-environment-mapping",
+        )
+    {
+        return;
+    }
+    unreachable!("known gap: protected-environment-mapping");
+}

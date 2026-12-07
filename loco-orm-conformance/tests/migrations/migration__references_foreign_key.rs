@@ -481,7 +481,7 @@ fn dogs() -> Step {
     })
 }
 
-async fn dog_keys(names: &TableNames, table: &str) -> usize {
+async fn dog_keys(names: &TableNames, table: &str) -> (Mig, usize) {
     let mut m = Mig::new().await;
     Migrator::new(
         m.db(),
@@ -492,7 +492,8 @@ async fn dog_keys(names: &TableNames, table: &str) -> usize {
     .up()
     .await
     .unwrap_or_else(|e| panic!("migrate up: {e}"));
-    m.catalog().foreign_keys(table).await.len()
+    let keys = m.catalog().foreign_keys(table).await.len();
+    (m, keys)
 }
 
 #[tokio::test]
@@ -500,7 +501,8 @@ async fn migration__references_foreign_key__test_references_foreign_key_with_pre
     if rails_skipped() {
         return;
     }
-    check("L246", &dog_keys(&TableNames::new("p_", ""), "p_dogs").await);
+    let (_m, keys) = dog_keys(&TableNames::new("p_", ""), "p_dogs").await;
+    check("L246", &keys);
 }
 
 #[tokio::test]
@@ -508,7 +510,8 @@ async fn migration__references_foreign_key__test_references_foreign_key_with_suf
     if rails_skipped() {
         return;
     }
-    check("L256", &dog_keys(&TableNames::new("", "_s"), "dogs_s").await);
+    let (_m, keys) = dog_keys(&TableNames::new("", "_s"), "dogs_s").await;
+    check("L256", &keys);
 }
 
 #[tokio::test]

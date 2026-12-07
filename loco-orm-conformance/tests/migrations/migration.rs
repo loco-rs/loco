@@ -1183,7 +1183,8 @@ async fn migration__test_rename_table_with_prefix_and_suffix() {
     let mut m = Mig::new().await;
     // `assert_not_predicate Thing, :table_exists?` records that the assertion held.
     check("L872", &!m.catalog().table_exists("p_things_s").await);
-    let migrator = Migrator::new(m.db(), things());
+    let db = m.db().clone();
+    let migrator = Migrator::new(&db, things());
     migrator
         .up_to(1)
         .await
@@ -1223,7 +1224,8 @@ async fn migration__test_add_drop_table_with_prefix_and_suffix() {
     let migrations = Migrations::new()
         .table_names(&TableNames::new("prefix_", "_suffix"))
         .add(1, "we_need_reminders", reminders());
-    let migrator = Migrator::new(m.db(), migrations);
+    let db = m.db().clone();
+    let migrator = Migrator::new(&db, migrations);
     migrator
         .up()
         .await
@@ -1579,6 +1581,14 @@ async fn migration__test_default_functions_on_columns() {
     check_match("L1498", &uuid.0, r"\A(.+)-(.+)-(.+)-(.+)\z");
 }
 
+/// `Person.column_names.include?(name)`.
+async fn people_has(m: &mut Mig, name: &str) -> bool {
+    m.catalog()
+        .column_names("people")
+        .await
+        .contains(&name.to_owned())
+}
+
 /// `RevertBulkAlterTableMigrationsTest`'s `people` with `column1` and `column2`, then the
 /// migration that adds them in bulk, undone.
 #[tokio::test]
@@ -1603,20 +1613,16 @@ async fn migration__test_bulk_revert() {
     })
     .await
     .unwrap_or_else(|e| panic!("bulk: {e}"));
-    let has = |m: &mut Mig, name: &'static str| {
-        let columns = m.catalog().column_names("people");
-        async move { columns.await.contains(&name.to_owned()) }
-    };
-    check("L1587", &has(&mut m, "column1").await);
-    check("L1588", &has(&mut m, "column2").await);
+    check("L1587", &people_has(&mut m, "column1").await);
+    check("L1588", &people_has(&mut m, "column2").await);
     let counts = m
         .revert_counted()
         .await
         .unwrap_or_else(|e| panic!("down: {e}"));
     check("L1603", &counts.iter().sum::<u32>());
     // `assert_no_column` records that the assertion held.
-    check("L1607", &!has(&mut m, "column1").await);
-    check("L1608", &!has(&mut m, "column2").await);
+    check("L1607", &!people_has(&mut m, "column1").await);
+    check("L1608", &!people_has(&mut m, "column2").await);
 }
 
 #[tokio::test]
@@ -1647,7 +1653,8 @@ async fn migration__test_bulk_revert_with_table_name_prefix() {
                 });
             }),
         );
-    let migrator = Migrator::new(m.db(), migrations);
+    let db = m.db().clone();
+    let migrator = Migrator::new(&db, migrations);
     migrator
         .up()
         .await
@@ -1664,4 +1671,202 @@ async fn migration__test_bulk_revert_with_table_name_prefix() {
         "L1631",
         &m.catalog().column_names("prefix_testings").await.contains(&"foo".to_owned()),
     );
+}
+
+// ---- known gaps (D229) -----------------------------------------------------------------
+
+/// Rails copies migration files between directories at run time; a migration is a Rust module listed at compile time (`migration-files-runtime`).
+#[tokio::test]
+async fn migration__test_copying_migrations_without_timestamps() {
+    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "migration-files-runtime")
+        || loco_orm_conformance::oracle::known_gap(
+            loco_orm_conformance::oracle::Dialect::Postgres,
+            "migration-files-runtime",
+        )
+    {
+        return;
+    }
+    unreachable!("known gap: migration-files-runtime");
+}
+
+/// Rails copies migration files between directories at run time; a migration is a Rust module listed at compile time (`migration-files-runtime`).
+#[tokio::test]
+async fn migration__test_copying_migrations_without_timestamps_from_2_sources() {
+    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "migration-files-runtime")
+        || loco_orm_conformance::oracle::known_gap(
+            loco_orm_conformance::oracle::Dialect::Postgres,
+            "migration-files-runtime",
+        )
+    {
+        return;
+    }
+    unreachable!("known gap: migration-files-runtime");
+}
+
+/// Rails copies migration files between directories at run time; a migration is a Rust module listed at compile time (`migration-files-runtime`).
+#[tokio::test]
+async fn migration__test_copying_migrations_with_timestamps() {
+    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "migration-files-runtime")
+        || loco_orm_conformance::oracle::known_gap(
+            loco_orm_conformance::oracle::Dialect::Postgres,
+            "migration-files-runtime",
+        )
+    {
+        return;
+    }
+    unreachable!("known gap: migration-files-runtime");
+}
+
+/// Rails copies migration files between directories at run time; a migration is a Rust module listed at compile time (`migration-files-runtime`).
+#[tokio::test]
+async fn migration__test_copying_migrations_with_timestamps_from_2_sources() {
+    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "migration-files-runtime")
+        || loco_orm_conformance::oracle::known_gap(
+            loco_orm_conformance::oracle::Dialect::Postgres,
+            "migration-files-runtime",
+        )
+    {
+        return;
+    }
+    unreachable!("known gap: migration-files-runtime");
+}
+
+/// Rails copies migration files between directories at run time; a migration is a Rust module listed at compile time (`migration-files-runtime`).
+#[tokio::test]
+async fn migration__test_copying_migrations_with_timestamps_to_destination_with_timestamps_in_future() {
+    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "migration-files-runtime")
+        || loco_orm_conformance::oracle::known_gap(
+            loco_orm_conformance::oracle::Dialect::Postgres,
+            "migration-files-runtime",
+        )
+    {
+        return;
+    }
+    unreachable!("known gap: migration-files-runtime");
+}
+
+/// Rails copies migration files between directories at run time; a migration is a Rust module listed at compile time (`migration-files-runtime`).
+#[tokio::test]
+async fn migration__test_copying_migrations_preserving_magic_comments() {
+    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "migration-files-runtime")
+        || loco_orm_conformance::oracle::known_gap(
+            loco_orm_conformance::oracle::Dialect::Postgres,
+            "migration-files-runtime",
+        )
+    {
+        return;
+    }
+    unreachable!("known gap: migration-files-runtime");
+}
+
+/// Rails copies migration files between directories at run time; a migration is a Rust module listed at compile time (`migration-files-runtime`).
+#[tokio::test]
+async fn migration__test_skipping_migrations() {
+    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "migration-files-runtime")
+        || loco_orm_conformance::oracle::known_gap(
+            loco_orm_conformance::oracle::Dialect::Postgres,
+            "migration-files-runtime",
+        )
+    {
+        return;
+    }
+    unreachable!("known gap: migration-files-runtime");
+}
+
+/// Rails copies migration files between directories at run time; a migration is a Rust module listed at compile time (`migration-files-runtime`).
+#[tokio::test]
+async fn migration__test_skip_is_not_called_if_migrations_are_from_the_same_plugin() {
+    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "migration-files-runtime")
+        || loco_orm_conformance::oracle::known_gap(
+            loco_orm_conformance::oracle::Dialect::Postgres,
+            "migration-files-runtime",
+        )
+    {
+        return;
+    }
+    unreachable!("known gap: migration-files-runtime");
+}
+
+/// Rails copies migration files between directories at run time; a migration is a Rust module listed at compile time (`migration-files-runtime`).
+#[tokio::test]
+async fn migration__test_copying_migrations_to_non_existing_directory() {
+    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "migration-files-runtime")
+        || loco_orm_conformance::oracle::known_gap(
+            loco_orm_conformance::oracle::Dialect::Postgres,
+            "migration-files-runtime",
+        )
+    {
+        return;
+    }
+    unreachable!("known gap: migration-files-runtime");
+}
+
+/// Rails copies migration files between directories at run time; a migration is a Rust module listed at compile time (`migration-files-runtime`).
+#[tokio::test]
+async fn migration__test_copying_migrations_to_empty_directory() {
+    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "migration-files-runtime")
+        || loco_orm_conformance::oracle::known_gap(
+            loco_orm_conformance::oracle::Dialect::Postgres,
+            "migration-files-runtime",
+        )
+    {
+        return;
+    }
+    unreachable!("known gap: migration-files-runtime");
+}
+
+/// Rails copies migration files between directories at run time; a migration is a Rust module listed at compile time (`migration-files-runtime`).
+#[tokio::test]
+async fn migration__test_copied_migrations_at_timestamp_boundary_are_valid() {
+    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "migration-files-runtime")
+        || loco_orm_conformance::oracle::known_gap(
+            loco_orm_conformance::oracle::Dialect::Postgres,
+            "migration-files-runtime",
+        )
+    {
+        return;
+    }
+    unreachable!("known gap: migration-files-runtime");
+}
+
+/// A model names its table in full: there is no model-level `table_name_prefix` / `table_name_suffix` for `proper_table_name(model)` to read (`model-table-name-affixes`).
+#[tokio::test]
+async fn migration__test_proper_table_name_on_migration() {
+    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "model-table-name-affixes")
+        || loco_orm_conformance::oracle::known_gap(
+            loco_orm_conformance::oracle::Dialect::Postgres,
+            "model-table-name-affixes",
+        )
+    {
+        return;
+    }
+    unreachable!("known gap: model-table-name-affixes");
+}
+
+/// `assert_queries_count(n, include_schema: true)` counts Rails' own column lookup; loco-orm reads the column from the replayed catalog and sends no query for it (`bulk-schema-introspection-count`).
+#[tokio::test]
+async fn migration__test_changing_columns() {
+    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "bulk-schema-introspection-count")
+        || loco_orm_conformance::oracle::known_gap(
+            loco_orm_conformance::oracle::Dialect::Postgres,
+            "bulk-schema-introspection-count",
+        )
+    {
+        return;
+    }
+    unreachable!("known gap: bulk-schema-introspection-count");
+}
+
+/// `assert_queries_count(n, include_schema: true)` counts Rails' own column lookup; loco-orm reads the column from the replayed catalog and sends no query for it (`bulk-schema-introspection-count`).
+#[tokio::test]
+async fn migration__test_changing_column_null_with_default() {
+    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "bulk-schema-introspection-count")
+        || loco_orm_conformance::oracle::known_gap(
+            loco_orm_conformance::oracle::Dialect::Postgres,
+            "bulk-schema-introspection-count",
+        )
+    {
+        return;
+    }
+    unreachable!("known gap: bulk-schema-introspection-count");
 }

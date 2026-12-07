@@ -185,3 +185,87 @@ async fn defaults__test_default_varbinary_string_that_looks_like_hex() {
         &default_of(&m, "default_binaries", "varbinary_col_hex_looking").await,
     );
 }
+
+// ---- the schema dump of default expressions (D229) --------------------------------------
+
+/// `dump_table_schema("defaults")`.
+async fn dump_defaults(cx: &Cx) -> String {
+    cx.db()
+        .dump_schema(&loco_orm::migrate::DumpOptions::new().only(&["defaults"]))
+        .await
+        .unwrap_or_else(|e| panic!("dump: {e}"))
+        .render()
+}
+
+#[tokio::test]
+async fn defaults__test_schema_dump_includes_default_expression() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let out = dump_defaults(&cx).await;
+    check_match(
+        "L153",
+        &out,
+        r#"t\.date\("modified_date"\)[^;\n]*\.default_sql\("CURRENT_DATE"\);"#,
+    );
+    check_match(
+        "L154",
+        &out,
+        r#"t\.datetime\("modified_time"\)(?:\.precision\(6\))?[^;\n]*\.default_sql\("CURRENT_TIMESTAMP"\);"#,
+    );
+    check_match(
+        "L155",
+        &out,
+        r#"t\.datetime\("modified_time_without_precision"\)[^;\n]*\.default_sql\("CURRENT_TIMESTAMP"\);"#,
+    );
+    check_match(
+        "L156",
+        &out,
+        r#"t\.datetime\("modified_time_with_precision_0"\)\.precision\(0\)[^;\n]*\.default_sql\("CURRENT_TIMESTAMP"\);"#,
+    );
+    check_match(
+        "L163",
+        &out,
+        r#"t\.date\("modified_date_function"\)[^;\n]*\.default_sql\("now\(\)"\);"#,
+    );
+    check_match(
+        "L164",
+        &out,
+        r#"t\.datetime\("modified_time_function"\)[^;\n]*\.default_sql\("now\(\)"\);"#,
+    );
+}
+
+#[tokio::test]
+async fn defaults__test_schema_dump_includes_default_expression_3() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let out = dump_defaults(&cx).await;
+    check_match(
+        "L313",
+        &out,
+        r#"t\.date\("modified_date"\)[^;\n]*\.default_sql\("CURRENT_DATE"\);"#,
+    );
+    check_match(
+        "L314",
+        &out,
+        r#"t\.datetime\("modified_time"\)[^;\n]*\.default_sql\("CURRENT_TIMESTAMP"\);"#,
+    );
+    check_match(
+        "L315",
+        &out,
+        r#"t\.datetime\("modified_time_without_precision"\)[^;\n]*\.default_sql\("CURRENT_TIMESTAMP"\);"#,
+    );
+    check_match(
+        "L316",
+        &out,
+        r#"t\.datetime\("modified_time_with_precision_0"\)\.precision\(0\)[^;\n]*\.default_sql\("CURRENT_TIMESTAMP"\);"#,
+    );
+    check_match(
+        "L317",
+        &out,
+        r#"t\.integer\("random_number"\)[^;\n]*\.default_sql\("ABS\(RANDOM\(\)\)"\);"#,
+    );
+}

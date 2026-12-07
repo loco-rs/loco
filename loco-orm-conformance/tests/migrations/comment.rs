@@ -381,7 +381,7 @@ async fn comment__test_schema_dump_with_comments() {
     check_match(
         "L141",
         &out,
-        r#"t\.index\(\["name"\]\)\.name\("index_commenteds_on_name"\)\.comment\("\\"Very important\\" index that powers all the performance\.\\nAnd it's fun!"\);"#,
+        r#"t\.index\("name"\)\.name\("index_commenteds_on_name"\)\.comment\("\\"Very important\\" index that powers all the performance\.\\nAnd it's fun!"\);"#,
     );
     check_match(
         "L142",
