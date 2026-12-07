@@ -1,7 +1,7 @@
 diff --git a/loco-orm/src/write.rs b/loco-orm/src/write.rs
 --- a/loco-orm/src/write.rs
 +++ b/loco-orm/src/write.rs
-@@ -1904,7 +1904,7 @@
+@@ -1956,7 +1956,7 @@
          if M::HOOKED {
              M::__before_update(&mut Draft::updating(&record, &mut sets))?;
          }

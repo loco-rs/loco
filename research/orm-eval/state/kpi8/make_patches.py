@@ -170,8 +170,8 @@ C = [
 # Re-aimed after the base moved (verify 61/63 rewrote these spots): class -> (old, new).
 REAIM = {
 "autosave-fk-not-written": (
- "        let inject = link_values::<R>(&one_hop::<R>(), &key);\n        let before = child.__stored().cloned();",
- "        let _ = &key;\n        let inject = Vec::new();\n        let before = child.__stored().cloned();"),
+ "        let inject = link_values::<R>(&one_hop::<R>(), &key);\n        let before = child.__stored().cloned();\n        let shape",
+ "        let _ = &key;\n        let inject = Vec::new();\n        let before = child.__stored().cloned();\n        let shape"),
 "belongs-to-key-not-copied": (
  "                values.extend(super::assoc::linked_sets::<R>(&hop, &saved));\n                Ok(())",
  "                let _ = (&hop, &saved);\n                Ok(())"),

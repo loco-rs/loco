@@ -1,7 +1,7 @@
 diff --git a/loco-orm/src/load.rs b/loco-orm/src/load.rs
 --- a/loco-orm/src/load.rs
 +++ b/loco-orm/src/load.rs
-@@ -1965,7 +1965,9 @@
+@@ -2293,7 +2293,9 @@
              let mut groups: HashMap<R::Key, Vec<(R::Target, N::Values)>> = HashMap::new();
              for ((target, value), owner) in targets.into_iter().zip(values).zip(owners) {
                  if let Some(key) = owner {

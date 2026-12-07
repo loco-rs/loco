@@ -1,7 +1,7 @@
 diff --git a/loco-orm/src/load.rs b/loco-orm/src/load.rs
 --- a/loco-orm/src/load.rs
 +++ b/loco-orm/src/load.rs
-@@ -470,7 +470,7 @@
+@@ -474,7 +474,7 @@
  pub fn default_hop_scope<M: Model>() -> HopScope {
      // A single-table-inheritance subtype's `type IN (..)` is part of `raw()`, so a link to it
      // reads the same condition in a preload, a join and a through hop (D126).

@@ -1,7 +1,7 @@
 diff --git a/loco-orm/src/render/sql.rs b/loco-orm/src/render/sql.rs
 --- a/loco-orm/src/render/sql.rs
 +++ b/loco-orm/src/render/sql.rs
-@@ -207,7 +207,7 @@
+@@ -208,7 +208,7 @@
          self.push_char('"');
          for (i, part) in name.split('"').enumerate() {
              if i > 0 {

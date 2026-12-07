@@ -1,7 +1,7 @@
 diff --git a/loco-orm/src/exec.rs b/loco-orm/src/exec.rs
 --- a/loco-orm/src/exec.rs
 +++ b/loco-orm/src/exec.rs
-@@ -1962,7 +1962,7 @@
+@@ -2039,7 +2039,7 @@
              Ok(()) => tx.commit().await,
              Err(e) => {
                  if begun {

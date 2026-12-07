@@ -1,7 +1,7 @@
 diff --git a/loco-orm/src/query.rs b/loco-orm/src/query.rs
 --- a/loco-orm/src/query.rs
 +++ b/loco-orm/src/query.rs
-@@ -1137,7 +1137,7 @@
+@@ -1139,7 +1139,7 @@
          let total_items = u64::try_from(count_rows::<E>(whole, db).await?).unwrap_or(0);
          default_order::<M>(&mut self.ast);
          self.ast.limit = Some(page_size);

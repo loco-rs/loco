@@ -1,7 +1,7 @@
 diff --git a/loco-orm/src/render/select.rs b/loco-orm/src/render/select.rs
 --- a/loco-orm/src/render/select.rs
 +++ b/loco-orm/src/render/select.rs
-@@ -144,7 +144,7 @@
+@@ -153,7 +153,7 @@
          }
      }
      for join in &ast.joins {

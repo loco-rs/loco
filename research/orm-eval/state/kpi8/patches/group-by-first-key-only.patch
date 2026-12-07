@@ -1,7 +1,7 @@
 diff --git a/loco-orm/src/render/select.rs b/loco-orm/src/render/select.rs
 --- a/loco-orm/src/render/select.rs
 +++ b/loco-orm/src/render/select.rs
-@@ -163,7 +163,7 @@
+@@ -172,7 +172,7 @@
      }
      if !ast.group_by.is_empty() {
          out.push(" GROUP BY ");

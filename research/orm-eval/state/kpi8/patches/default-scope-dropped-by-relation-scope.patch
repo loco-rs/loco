@@ -1,7 +1,7 @@
 diff --git a/loco-orm/src/load.rs b/loco-orm/src/load.rs
 --- a/loco-orm/src/load.rs
 +++ b/loco-orm/src/load.rs
-@@ -403,7 +403,7 @@
+@@ -408,7 +408,7 @@
  
      fn merge_filter(&mut self, other: Option<Node>, replace: bool) {
          self.filter = match (self.filter.take(), other) {
