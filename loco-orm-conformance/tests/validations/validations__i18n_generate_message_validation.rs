@@ -23,7 +23,7 @@ async fn validations__i18n_generate_message_validation__test_generate_message_ta
 }
 
 #[tokio::test]
-async fn validations__i18n_generate_message_validation__test_RecordInvalid_exception_can_be_localized(
+async fn validations__i18n_generate_message_validation__test_recordinvalid_exception_can_be_localized(
 ) {
     let cx = Cx::new(&[]).await;
     let _tx = cx.tx().await;

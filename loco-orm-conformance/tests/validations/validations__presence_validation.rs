@@ -42,12 +42,12 @@ async fn validations__presence_validation__test_validations_run_on_persisted_rec
     let tx = cx.tx().await;
     // `Interest.new.save!` with no rule, then `validates_presence_of(:topic)` is added: the same
     // stored row is now invalid (`valid?` checks every column of a persisted record).
-    let saved = VaInterest::new().insert(&tx).await.unwrap();
-    let plain = VaInterestRequired::find(saved.id.get().to_owned(), &tx)
+    let saved = VaInterest::new().create(&tx).await.unwrap();
+    let plain = VaInterestRequired::find(Id::<VaInterestRequired>::new(*saved.id.get()), &tx)
         .await
         .unwrap();
     // The first `valid?` is the model before the rule: a changeset over the stored row with
     // nothing set passes.
-    check("L89", &VaInterest::find(saved.id, &tx).await.unwrap().change().validate().is_ok());
+    check("L89", &saved.change().validate().is_ok());
     check("L93", &plain.valid().is_err());
 }
