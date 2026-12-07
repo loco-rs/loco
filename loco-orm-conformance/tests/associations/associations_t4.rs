@@ -312,7 +312,11 @@ async fn associations__has_many_through_associations__test_preload_with_nested_a
 async fn associations__has_many_through_associations__test_preload_sti_middle_relation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let club = en::EnClub::new().name("Aaron cool banana club").create(&tx).await.unwrap();
+    let club = en::EnClub::new()
+        .name("Aaron cool banana club")
+        .create(&tx)
+        .await
+        .unwrap();
     let member1 = en::EnMember::new().name("Aaron").create(&tx).await.unwrap();
     let member2 = en::EnMember::new().name("Cat").create(&tx).await.unwrap();
     // The middle rows are two subtypes of one integer-discriminated family.

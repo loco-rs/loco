@@ -494,8 +494,16 @@ async fn associations__has_many_associations__test_association_enum_works_proper
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let author = EnAuthor::new().name("Test").create(&tx).await.unwrap();
-    let book = EnBook::new().last_read(LastRead::Reading).create(&tx).await.unwrap();
-    author.assoc(EnAuthor::books).push(&book, &tx).await.unwrap();
+    let book = EnBook::new()
+        .last_read(LastRead::Reading)
+        .create(&tx)
+        .await
+        .unwrap();
+    author
+        .assoc(EnAuthor::books)
+        .push(&book, &tx)
+        .await
+        .unwrap();
     // The enum value survives the association write, and a join can filter on it.
     check("L499", &book.last_read);
     let reading = EnAuthor::query()

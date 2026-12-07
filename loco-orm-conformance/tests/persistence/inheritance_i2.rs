@@ -3,10 +3,10 @@
 //! row (an unknown kind is not a variant); the rest are here.
 #![allow(non_snake_case)]
 
+use loco_orm_conformance::ar::assoc::en::EnSelectedMembership;
 use loco_orm_conformance::ar::assoc::i2::{
     Account, ProductType, RedCabbage, ShopProduct, SpecialSubscriber,
 };
-use loco_orm_conformance::ar::assoc::en::EnSelectedMembership;
 use loco_orm_conformance::ar::assoc::t2::{Company, Firm, WhichCompany};
 use loco_orm_conformance::oracle::{known_gap, Dialect};
 use loco_orm_conformance::prelude::*;

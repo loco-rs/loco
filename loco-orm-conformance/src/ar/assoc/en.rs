@@ -156,3 +156,28 @@ pub struct EnSelectedMembership {
     pub type_: MembershipKind,
 }
 crate::ser_model!(EnSelectedMembership);
+
+// ---- subscribers reading whole books ------------------------------------------------------------
+
+/// `Subscriber` (keyed on `nick`): `has_many :subscriptions`, `has_many :books, through:
+/// :subscriptions`, the books being the schema's whole `Book` (every enum column).
+#[model(table = "subscribers")]
+#[has_many(books: crate::schema::b::Book, through = subscriptions, source = book)]
+#[has_many(subscriptions: EnSubscription, foreign_key = subscriber_id)]
+pub struct EnSubscriber {
+    #[key]
+    pub nick: String,
+    pub name: Option<String>,
+}
+crate::ser_model!(EnSubscriber);
+
+/// `Subscription`: `belongs_to :subscriber`, `belongs_to :book`.
+#[model(table = "subscriptions")]
+#[belongs_to(subscriber: EnSubscriber)]
+#[belongs_to(book: crate::schema::b::Book)]
+pub struct EnSubscription {
+    pub id: Id<EnSubscription>,
+    pub subscriber_id: Option<String>,
+    pub book_id: Option<Id<crate::schema::b::Book, i32>>,
+}
+crate::ser_model!(EnSubscription);

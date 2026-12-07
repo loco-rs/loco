@@ -2942,7 +2942,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `validates …`, `valid?`, `errors` / — | `#[validate(..)]`, `new.validate()`, `Error::Validation` | shipped |  |
 | `before_save` … `after_commit` / model events | `Callbacks` (5 functions) and `Callbacks::callbacks` (the chain, D127) | shipped |  |
 | `enum` / casts | `#[db_enum]` | shipped | closed Rust enum |
-| `enum :x, { a: 0, b: 2 }` (integer-backed) | `#[db_enum(int)]` (`Reading = 2`; `DbIntEnum`) | shipped | the discriminant is the stored integer; every variant names one; an unknown stored integer is `Error::Decode`; a valid STI discriminator (D191) |
+| `enum :x, { a: 0, b: 2 }` (integer-backed) | `#[db_enum(int)]` (`Reading = 2`; `DbIntEnum`) | shipped | the discriminant is the stored integer; every variant names one; an unknown stored integer is `Error::Decode`; a valid STI discriminator; no `CHECK` constraint is generated for it yet (D191) |
 | `discard`/paranoia gems / `SoftDeletes` | `#[soft_delete]`, `restore`, `force_delete`, `with_deleted`, `only_deleted` | shipped | built in |
 | `lock_version` / — | `#[lock_version]`, `Error::Stale` | shipped |  |
 | `changed?`, `changes`, `previous_changes` / `isDirty` | `changes.is_empty()`, `changes.changed(col)` | shipped | on the changeset, not the model |

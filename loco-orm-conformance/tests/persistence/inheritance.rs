@@ -160,17 +160,15 @@ async fn inheritance__test_alt_inheritance_condition() {
 
 #[tokio::test]
 async fn inheritance__test_finding_incorrect_type_data() {
-    // The recorded row is a whole `Firm`: `status` is an integer-backed `enum` and
-    // `metadata` a virtual JSON attribute, neither of which the model has.
-    if known_gap(OracleDialect::Sqlite, "integer-enum")
-        || known_gap(OracleDialect::Postgres, "integer-enum")
+    // The recorded row is a whole `Firm`: `status` reads back by name now (D191), but
+    // `metadata` is a virtual JSON attribute (`attribute :metadata, :json`) the model has no
+    // column for.
+    if known_gap(OracleDialect::Sqlite, "virtual-json-attribute")
+        || known_gap(OracleDialect::Postgres, "virtual-json-attribute")
     {
         return;
     }
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    check_err("L403", &Firm::find(Id::new(2), &tx).await);
-    check("L404", &Firm::find(Id::new(1), &tx).await);
+    unreachable!("known gap: virtual-json-attribute");
 }
 
 #[tokio::test]

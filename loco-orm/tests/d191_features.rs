@@ -61,6 +61,13 @@ pub struct RawBook {
     pub last_read: i32,
 }
 
+/// The tallies table with the integer undecoded.
+#[model(table = "d191_tallies")]
+pub struct RawTally {
+    pub id: Id<RawTally>,
+    pub sign: i32,
+}
+
 #[model(table = "d191_members", sti(column = kind))]
 pub struct Member {
     pub id: Id<Member>,
@@ -75,13 +82,32 @@ pub struct Special {
     pub name: String,
 }
 
-const SQLITE_DDL: [&str; 2] = [
+#[model(table = "d191_tallies")]
+pub struct Tally {
+    pub id: Id<Tally>,
+    pub sign: Sign,
+}
+
+/// A `bigint` column read as the enum (an `integer` is what an integer enum maps to).
+#[model(table = "d191_bigs")]
+pub struct BigBook {
+    pub id: Id<BigBook>,
+    pub last_read: LastRead,
+}
+
+const SQLITE_DDL: [&str; 4] = [
     "CREATE TABLE d191_books (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, last_read INTEGER NOT NULL, before INTEGER)",
     "CREATE TABLE d191_members (id INTEGER PRIMARY KEY AUTOINCREMENT, kind INTEGER, name TEXT NOT NULL)",
+    "CREATE TABLE d191_tallies (id INTEGER PRIMARY KEY AUTOINCREMENT, sign INTEGER NOT NULL)",
+    "CREATE TABLE d191_bigs (id INTEGER PRIMARY KEY AUTOINCREMENT, last_read INTEGER NOT NULL)",
 ];
-const POSTGRES_DDL: [&str; 4] = [
+const POSTGRES_DDL: [&str; 8] = [
     "DROP TABLE IF EXISTS d191_books",
     "DROP TABLE IF EXISTS d191_members",
+    "DROP TABLE IF EXISTS d191_tallies",
+    "DROP TABLE IF EXISTS d191_bigs",
+    "CREATE TABLE d191_tallies (id bigserial PRIMARY KEY, sign integer NOT NULL)",
+    "CREATE TABLE d191_bigs (id bigserial PRIMARY KEY, last_read bigint NOT NULL)",
     "CREATE TABLE d191_books (id bigserial PRIMARY KEY, title text NOT NULL, last_read integer NOT NULL, before integer)",
     "CREATE TABLE d191_members (id bigserial PRIMARY KEY, kind integer, name text NOT NULL)",
 ];
@@ -98,23 +124,27 @@ fn the_discriminants_are_the_stored_integers() {
 
 #[test]
 fn filters_bind_the_integer() {
-    let sqlite = Book::filter(Book::last_read.eq(LastRead::Reading))
+    use loco_orm::Value as Bound;
+    let (sqlite, binds) = Book::filter(Book::last_read.eq(LastRead::Reading))
         .select(Book::id)
-        .to_sql(Dialect::Sqlite)
+        .to_sql_with_binds(Dialect::Sqlite)
         .unwrap();
     assert_eq!(
         sqlite,
         r#"SELECT "d191_books"."id" FROM "d191_books" WHERE "d191_books"."last_read" = ?"#
     );
-    let postgres = Book::filter(Book::last_read.in_list([LastRead::Unread, LastRead::Read]))
-        .select(Book::id)
-        .order_by(Book::last_read.desc())
-        .to_sql(Dialect::Postgres)
-        .unwrap();
+    assert_eq!(binds, [Bound::I32(2)]);
+    let (postgres, binds) =
+        Book::filter(Book::last_read.in_list([LastRead::Unread, LastRead::Read]))
+            .select(Book::id)
+            .order_by(Book::last_read.desc())
+            .to_sql_with_binds(Dialect::Postgres)
+            .unwrap();
     assert_eq!(
         postgres,
         r#"SELECT "d191_books"."id" FROM "d191_books" WHERE "d191_books"."last_read" IN ($1, $2) ORDER BY "d191_books"."last_read" DESC"#
     );
+    assert_eq!(binds, [Bound::I32(0), Bound::I32(3)]);
 }
 
 #[test]
@@ -270,12 +300,47 @@ async fn guide_int_sti(db: &Db) -> Result<()> {
     Ok(())
 }
 
+/// A negative discriminant is stored as a negative integer and read back.
+async fn guide_negative(db: &Db) -> Result<()> {
+    let below = Tally::new().sign(Sign::Below).create(db).await?;
+    Tally::new().sign(Sign::Zero).create(db).await?;
+    assert_eq!(RawTally::find(Id::new(*below.id.get()), db).await?.sign, -1);
+    assert_eq!(Tally::find(below.id, db).await?.sign, Sign::Below);
+    let signs: Vec<Sign> = Tally::filter(Tally::sign.eq(Sign::Below))
+        .select(Tally::sign)
+        .all(db)
+        .await?;
+    assert_eq!(signs, [Sign::Below]);
+    Ok(())
+}
+
+/// The stored width is part of the contract: `integer`. SQLite stores every integer the
+/// same way, so it reads; PostgreSQL refuses an `int8` column as an `i32` and says so (`Error::Decode`).
+async fn guide_bigint(db: &Db, dialect: Dialect) -> Result<()> {
+    raw::execute("INSERT INTO d191_bigs (last_read) VALUES (2)")
+        .run(db)
+        .await?;
+    let read = BigBook::query().select(BigBook::last_read).all(db).await;
+    match (dialect, read) {
+        (Dialect::Sqlite, Ok(values)) => assert_eq!(values, [LastRead::Reading]),
+        (Dialect::Postgres, Err(Error::Decode { message, .. })) => assert_eq!(
+            message,
+            "error occurred while decoding column 0: mismatched types; Rust type \
+             `core::option::Option<i32>` (as SQL type `INT4`) is not compatible with SQL type `INT8`"
+        ),
+        (_, other) => panic!("unexpected read of a bigint column: {other:?}"),
+    }
+    Ok(())
+}
+
 async fn every_check(db: &Db, ddl: &[&str], dialect: Dialect) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
     guide_int_enum(db, dialect).await?;
     guide_int_sti(db).await?;
+    guide_negative(db).await?;
+    guide_bigint(db, dialect).await?;
     Ok(())
 }
 
@@ -295,5 +360,7 @@ async fn postgres() -> Result<()> {
     every_check(&db, &POSTGRES_DDL, Dialect::Postgres).await?;
     raw::execute("DROP TABLE d191_books").run(&db).await?;
     raw::execute("DROP TABLE d191_members").run(&db).await?;
+    raw::execute("DROP TABLE d191_tallies").run(&db).await?;
+    raw::execute("DROP TABLE d191_bigs").run(&db).await?;
     Ok(())
 }
