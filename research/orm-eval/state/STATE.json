@@ -440,7 +440,7 @@
       "decision": "D198"
     },
     "RT": {
-      "status": "running session_01GMTETh5pepd1hQrPZ5LU72",
+      "status": "review round 1 sent back (find_or_create_by semantics; ruling find_by = take, no implicit order; mysql-only dialects; test strength)",
       "decision": "D199"
     },
     "AB": {
