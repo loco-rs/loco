@@ -110,7 +110,7 @@ def conformance_kpi(s, results, targets):
 
 
 def kpi_rows(rows, vdir, state):
-    results = O.load_results(vdir)
+    results = O.load_results(vdir, suite="conformance")
     stats = area_stats(rows, results)
     v = lambda f: os.path.join(vdir, f) if vdir else None  # noqa: E731
     summary = O.read_json(v("summary.json"), {}) or {}
