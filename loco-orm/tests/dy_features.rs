@@ -14,7 +14,7 @@ mod common;
 
 use loco_orm::prelude::*;
 use loco_orm::raw;
-use loco_orm::Dialect;
+use loco_orm::{Dialect, LikePattern};
 
 /// `Person`: a lock version, a name, no timestamps.
 #[model(table = "dy_people")]
@@ -186,9 +186,7 @@ async fn guide_rolled_back() {
                     .title(Some("Ruby on Rails".to_owned()))
                     .update_saved(tx)
                     .await?;
-                let second = first
-                    .clone()
-                    .into_record()
+                let second = Clone::clone(&*first)
                     .change()
                     .title(Some("Another Title".to_owned()))
                     .update_saved(tx)
@@ -225,6 +223,7 @@ async fn guide_rolled_back() {
             Some("Another Title".to_owned())
         );
         // A write put back where it began is no change at all.
+        let topic = Topic::find(topic.id, &db).await.unwrap();
         let back = db
             .transaction(async |tx| {
                 let there = topic
@@ -233,9 +232,7 @@ async fn guide_rolled_back() {
                     .title(Some("Elsewhere".to_owned()))
                     .update_saved(tx)
                     .await?;
-                let again = there
-                    .clone()
-                    .into_record()
+                let again = Clone::clone(&*there)
                     .change()
                     .title(topic.title.clone())
                     .update_saved(tx)
@@ -311,8 +308,7 @@ async fn touch_saved_reports_the_stamp_and_the_lock_version() {
 
 // ---- like escape character -------------------------------------------------------------
 
-#[tokio::test]
-async fn sanitize_like_escapes_the_wildcards_and_the_escape() {
+async fn sanitize_checks() {
     use loco_orm::sanitize_like;
     assert_eq!(sanitize_like("100%", '\\'), "100\\%");
     assert_eq!(sanitize_like("snake_cased_string", '!'), "snake!_cased!_string");
@@ -322,8 +318,7 @@ async fn sanitize_like_escapes_the_wildcards_and_the_escape() {
     assert_eq!(sanitize_like("1_000%", '%'), "1%_000%%");
 }
 
-#[tokio::test]
-async fn a_literal_pattern_matches_only_itself() {
+async fn like_checks() {
     for db in databases("dy_like").await {
         for name in ["50% off", "50x off", "snake_case", "snakeXcase"] {
             Parent::new().name(name).create(&db).await.unwrap();
@@ -342,8 +337,7 @@ async fn a_literal_pattern_matches_only_itself() {
 
 // ---- optimizer hints --------------------------------------------------------------------
 
-#[tokio::test]
-async fn optimizer_hints_render_after_select_on_both_dialects() {
+async fn hints_checks() {
     for dialect in [Dialect::Sqlite, Dialect::Postgres] {
         let sql = Parent::query()
             .optimizer_hints("**//BADHINT//**")
@@ -463,7 +457,36 @@ async fn unique_scoped_by_a_column_rejects_the_same_pair_only() {
 
 #[tokio::test]
 async fn guide_hints_and_like() {
-    optimizer_hints_render_after_select_on_both_dialects().await;
-    a_literal_pattern_matches_only_itself().await;
-    sanitize_like_escapes_the_wildcards_and_the_escape().await;
+    hints_checks().await;
+    like_checks().await;
+    sanitize_checks().await;
+}
+
+// ---- timestamps with an index ----------------------------------------------------------
+
+#[tokio::test]
+async fn timestamps_index_creates_one_index_per_column() {
+    use loco_orm::migrate::prelude::*;
+    use loco_orm::migrate::{Direction, Migrations, Migrator};
+    for dialect in [Dialect::Sqlite, Dialect::Postgres] {
+        let db = common::sqlite().await;
+        let plan = Migrator::new(
+            &db,
+            Migrations::new().add(
+                1,
+                "m",
+                common::F(|s: &mut Schema| {
+                    s.create_table("foos", |t| {
+                        t.timestamps().null().index();
+                    });
+                }),
+            ),
+        )
+        .plan(Direction::Up, dialect)
+        .unwrap();
+        let indexes: Vec<&String> = plan.iter().filter(|l| l.starts_with("CREATE INDEX")).collect();
+        assert_eq!(indexes.len(), 2, "{plan:?}");
+        assert!(indexes[0].contains(r#""index_foos_on_created_at""#), "{plan:?}");
+        assert!(indexes[1].contains(r#""index_foos_on_updated_at""#), "{plan:?}");
+    }
 }
