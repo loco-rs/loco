@@ -2492,7 +2492,7 @@ async fn associations__eager__test_preloading_has_many_through_association_assoc
 #[tokio::test]
 async fn associations__eager__test_preloading_belongs_to_cpk_model_with_one_of_the_keys_being_shared_between_models(
 ) {
-    let cx = Cx::new(&["cpk_posts", "cpk_comments"]).await;
+    let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let mut posts = Vec::new();
     for title in ["post1", "post2"] {
