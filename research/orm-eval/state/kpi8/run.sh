@@ -60,8 +60,8 @@ suite() { # name, log, command... -> 0 pass, 1 test failure, 2 build failure
 # The `ui` trybuild test fails on the unmutated base in this environment (2 of 181 compile-fail
 # cases, 208 s; the conformance crate's `ui` fails the same way, 284 s), so every mutant would count as caught by it; it is left out (and doc tests
 # with it). Every other test target of loco-orm is run.
-targets=(--lib)
-for f in "$WT"/loco-orm/tests/*.rs; do n="$(basename "$f" .rs)"; [ "$n" = ui ] || targets+=(--test "$n"); done
+targets=(--lib --test mu_features)   # the targeted assertions first, so a defect that also hangs another test is caught by assertion
+for f in "$WT"/loco-orm/tests/*.rs; do n="$(basename "$f" .rs)"; [ "$n" = ui ] || [ "$n" = mu_features ] || targets+=(--test "$n"); done
 for d in "$WT"/loco-orm/tests/*/main.rs; do [ -f "$d" ] && targets+=(--test "$(basename "$(dirname "$d")")"); done
 
 ctargets=(--lib)
