@@ -104,8 +104,13 @@ loads (the timestamps Rails fills at load time).
   this Ruby/bigdecimal (expected "2.14", got "0.214e1"). It is recorded as `fail`.
 - `railties` is a dependency only because `active_support/testing/autorun` loads
   `minitest/rails_plugin`.
-- Only the `arunit` schema is dumped, not `arunit2` (`schema/` covers what the main
-  connection holds).
+- `schema/` holds the `arunit` schema plus four tables of Rails' second test database
+  (`arunit2`): `courses`, `colleges`, `professors`, `courses_professors` (D208). `bin/dump.rb`
+  reads them back from the arunit2 connection (SQLite: `sqlite_master`; PostgreSQL: Rails'
+  `structure_dump` limited to those tables and their sequences) and appends them after the main
+  DDL. arunit2's second `dogs` (`OtherDog`) is left out: the main database already has a `dogs`
+  table of another shape and both are loaded into one schema, so the two would clash. Fixtures,
+  traces and `schema/mysql.sql` are unchanged.
 - Fixture sets that do not load alone are recorded in `_index.json` with their error:
   sets whose table comes from `set_fixture_class` or a test-local mapping, and sets
   that exist to test fixture errors (`naked/yml/*`, `primary_key_error`, ...).

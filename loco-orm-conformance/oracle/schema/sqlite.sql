@@ -710,3 +710,19 @@ CREATE TABLE "ar_internal_metadata" ("key" varchar NOT NULL PRIMARY KEY, "value"
 CREATE TABLE "defaults" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "random_number" integer DEFAULT (ABS(RANDOM())), "ruby_on_rails" varchar DEFAULT ('Ruby ' || 'on ' || 'Rails'), "modified_date" date DEFAULT CURRENT_DATE, "modified_date_function" date DEFAULT (DATE('now')), "fixed_date" date DEFAULT '2004-01-01', "modified_time" datetime(6) DEFAULT CURRENT_TIMESTAMP, "modified_time_without_precision" datetime DEFAULT CURRENT_TIMESTAMP, "modified_time_with_precision_0" datetime(0) DEFAULT CURRENT_TIMESTAMP, "modified_time_function" datetime(6) DEFAULT (DATETIME('now')), "fixed_time" datetime(6) DEFAULT '2004-01-01 00:00:00', "char1" char(1) DEFAULT 'Y', "char2" varchar(50) DEFAULT 'a varchar field', "char3" text DEFAULT 'a text field', "multiline_default" text DEFAULT '--- []
 
 ');
+
+-- arunit2 tables (Rails' second test database; `dogs` omitted: it clashes with the main `dogs`)
+
+CREATE TABLE "courses" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "name" varchar NOT NULL, "college_id" integer);
+
+CREATE INDEX "index_courses_on_college_id" ON "courses" ("college_id");
+
+CREATE TABLE "colleges" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "name" varchar NOT NULL);
+
+CREATE TABLE "professors" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "name" varchar NOT NULL);
+
+CREATE TABLE "courses_professors" ("course_id" integer, "professor_id" integer);
+
+CREATE INDEX "index_courses_professors_on_course_id" ON "courses_professors" ("course_id");
+
+CREATE INDEX "index_courses_professors_on_professor_id" ON "courses_professors" ("professor_id");

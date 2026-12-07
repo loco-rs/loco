@@ -11,8 +11,8 @@
 //! the relation's SQL, not rows, so those rows are `check_sql` over the statements it sent, or
 //! asserted without a key.
 //!
-//! Not built, recorded as gaps: a polymorphic `dependent: :nullify` (`morph-to-optional`, the
-//! morph columns are not nullable), a custom primary key on a relation (`relation-primary-key`),
+//! The polymorphic `dependent: :nullify` rows are in `associations_pl.rs` (D207). Not built, recorded
+//! as gaps: a custom primary key on a relation (`relation-primary-key`),
 //! a counter cache over a polymorphic belongs_to (`counter-cache-morph`), raw `joins`/`select`
 //! strings (`raw-sql-fragment`, `partial-select`), `size` over a counter cache
 //! (`collection-proxy`).
@@ -398,14 +398,6 @@ async fn associations__join_model__test_delete_polymorphic_has_many_with_destroy
         &welcome.related(Post::taggings).count(&tx).await.unwrap(),
     );
 }
-
-#[tokio::test]
-async fn associations__join_model__test_delete_polymorphic_has_many_with_nullify() {
-    if gap("morph-to-optional") {
-        return;
-    }
-}
-
 #[tokio::test]
 async fn associations__join_model__test_delete_polymorphic_has_one_with_destroy() {
     let cx = Cx::new(FIXTURES).await;
@@ -430,14 +422,6 @@ async fn associations__join_model__test_delete_polymorphic_has_one_with_destroy(
         &welcome.related(Post::tagging).first(&tx).await.unwrap(),
     );
 }
-
-#[tokio::test]
-async fn associations__join_model__test_delete_polymorphic_has_one_with_nullify() {
-    if gap("morph-to-optional") {
-        return;
-    }
-}
-
 #[tokio::test]
 async fn associations__join_model__test_has_many_with_piggyback() {
     if gap("partial-select") {

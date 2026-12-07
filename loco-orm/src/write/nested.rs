@@ -756,10 +756,7 @@ where
                 _ => {
                     write_columns::<R::Target, E>(
                         &old,
-                        hop.to_cols()
-                            .into_iter()
-                            .map(|c| (c, null_bind::<R::Target>(c)))
-                            .collect(),
+                        super::assoc::nullify_sets::<R::Target>(&hop),
                         true,
                         db,
                     )

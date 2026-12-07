@@ -891,7 +891,7 @@ where
                     db.dialect(),
                 )?
             } else {
-                let sets = hop
+                let mut sets: Vec<(&'static str, Node)> = hop
                     .to_cols()
                     .into_iter()
                     .map(|column| {
@@ -902,6 +902,11 @@ where
                         (column, Node::Bind(Bind::Null(logical)))
                     })
                     .collect();
+                if let Some((table, column, _)) = hop.extra
+                    && table == hop.to_table
+                {
+                    sets.push((column, Node::Bind(Bind::Null(LogicalType::Text))));
+                }
                 crate::render::update(
                     &UpdateAst {
                         table: hop.to_table,
@@ -1460,6 +1465,16 @@ impl<M: Model, T> Changes<M, T> {
     pub fn __morph<P: Morph<Model = M>>(self, stored: &str, id: Bind) -> Self {
         self.set(P::TYPE_COLUMN, Node::Bind(Bind::Text(stored.to_string())))
             .set(P::ID_COLUMN, Node::Bind(id))
+    }
+
+    /// Clear an optional polymorphic reference: kind and key both NULL (`id` is the key's type).
+    #[doc(hidden)]
+    pub fn __morph_none<P: Morph<Model = M>>(self, id: crate::types::LogicalType) -> Self {
+        self.set(
+            P::TYPE_COLUMN,
+            Node::Bind(Bind::Null(crate::types::LogicalType::Text)),
+        )
+        .set(P::ID_COLUMN, Node::Bind(Bind::Null(id)))
     }
 }
 
