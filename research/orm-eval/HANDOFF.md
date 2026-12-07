@@ -31,6 +31,15 @@ You are the coordinator of the Loco ORM build. Run `/orm-resume` and follow this
 - Deferred buckets by size: autosave 202, collection-proxy 140, nested-attributes 116, schema-reflection 109, query-cache 95, STI 89.
 
 ## Next actions
+- 00:00: LT is merged and pushed. Its verify was green at 2604/3903 sqlite and 2653/3945 pg; KPI 5 is 152/152. G2 is merged locally at dc1e281b and verifying. Run the verify in the background with timeout 7200000: at JOBS=1 it exceeds the 30 min default.
+  - When G2 is green: push, record numbered verify 46 (LT and G2), and republish the status page (base 1796596618-017a).
+  - PK (D190): finishing join-alias-name and check_relation_sql on the through-alias rows. The 2 cpk rows are done.
+  - EN (D191): accepted after small fixes (a duplicate-discriminant probe, a bind assertion, rustfmt of its own files). It will also map int enums to names in ser::record and port join_model L410 and eager L585/L653/L659.
+  - New units:
+    - TX (transactions and transaction_callbacks): D192 §94, session_01GMTETiWgQnF2LjZNLufgBu
+    - SC (default_scoping, relation_scoping and inverse_associations): D193 §95, session_01GMTEThZYHQEF9XP6SELmFE
+    - Both launched from c0b8fadf.
+  - Next: D194, §96.
 - 22:50: Verify 45 is GREEN after the CK merge (composite primary keys). KPI 2: sqlite 2573/3903 (65.9%), pg 2619/3945 (66.4%). KPI 4: 0 of 3455. KPI 5: 152/152 (9 new CK probes).
   - IMPORTANT: run verify with CARGO_BUILD_JOBS=1. Two runs were OOM-killed (SIGKILL) while cargo built the conformance lib and lib-test together. Batch-boundary item: shrink the generated conformance schema code.
   - G2 (D188): round 1 fixed. Told to merge the base and port its 6 cpk rows, then report.
