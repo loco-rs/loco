@@ -1011,7 +1011,7 @@ impl<M: Model, S, L> Query<M, S, L> {
 
     /// `SUM(expr)` over the matching rows (Rails `sum(:col)`); `None` over no rows.
     pub async fn sum<X, I, E>(
-        self,
+        mut self,
         expr: X,
         db: &E,
     ) -> Result<Option<<X::Type as crate::expr::Summable>::Sum>>
@@ -1021,6 +1021,11 @@ impl<M: Model, S, L> Query<M, S, L> {
         X::Scope: Within<S, I>,
         E: Executor,
     {
+        // Rails `distinct.sum(:col)` is `SUM(DISTINCT col)` (HT, D202).
+        if self.ast.distinct {
+            self.ast.distinct = false;
+            return self.aggregate(crate::expr::sum_distinct(expr), db).await;
+        }
         self.aggregate(crate::expr::sum(expr), db).await
     }
 
@@ -1046,13 +1051,18 @@ impl<M: Model, S, L> Query<M, S, L> {
 
     /// `AVG(expr)` over the matching rows as a double (Rails `average(:col)`); `None`
     /// over no rows.
-    pub async fn average<X, I, E>(self, expr: X, db: &E) -> Result<Option<f64>>
+    pub async fn average<X, I, E>(mut self, expr: X, db: &E) -> Result<Option<f64>>
     where
         X: IntoExpr,
         X::Type: crate::expr::Summable,
         X::Scope: Within<S, I>,
         E: Executor,
     {
+        // `distinct.average(:col)` is `AVG(DISTINCT col)`.
+        if self.ast.distinct {
+            self.ast.distinct = false;
+            return self.aggregate(crate::expr::avg_distinct(expr), db).await;
+        }
         self.aggregate(crate::expr::avg(expr), db).await
     }
 

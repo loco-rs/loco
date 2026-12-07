@@ -15,6 +15,8 @@ pub mod as_;
 /// Unit CD (D197): the polymorphic counter and the `Car` counters (`src/ar/cd.rs`).
 pub mod cd;
 
+/// Unit HT (D202): the `has_many_through_associations_test` remainder models (`src/ar/ht.rs`).
+pub mod ht;
 /// Unit HM (D201): the `has_many_associations_test` remainder models (`src/ar/hm.rs`).
 pub mod hm;
 

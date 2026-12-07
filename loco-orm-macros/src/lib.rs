@@ -3749,10 +3749,21 @@ impl<'a> Generator<'a> {
                 let dependent = dependent_tokens(&p, relation.dependent.as_ref(), "Restrict");
                 let proxy = match (&relation.through, relation.kind) {
                     (Some(through), kind) if kind != RelationKind::Habtm => {
+                        // `counter_cache = col` on a `through` names the owner's count column, which
+                        // a `dependent` unlink moves (HT, D202).
+                        let counter = match &relation.counter_cache {
+                            Some(column) => quote! {
+                                fn counter() -> ::core::option::Option<&'static str> {
+                                    ::core::option::Option::Some(#p::counter_column::<#model, _>(<#model>::#column))
+                                }
+                            },
+                            None => quote! {},
+                        };
                         items.push(quote! {
                             impl #p::ThroughJoin for #name {
                                 type Join = <#through as #p::Relation>::Target;
                                 const DEPENDENT: ::core::option::Option<#p::Dependent> = #dependent;
+                                #counter
                             }
                         });
                         Some(if kind == RelationKind::HasMany {
