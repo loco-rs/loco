@@ -2167,6 +2167,11 @@ level the transaction has (`Error::TransactionIsolation` otherwise, Rails' "cann
 in a nested transaction"), and no other option (`Error::Configuration`). `tx.isolation()` is the explicit
 level, else the handle's default, else `None`; a savepoint answers its transaction's.
 
+A handle that carries a default isolation level (`with_default_isolation`, `ConnectOptions::default_isolation`) runs every
+implicit write (a single `INSERT` / `UPDATE` / `DELETE` on the `Db`) in a transaction at that level, as Rails wraps `create!`;
+a handle without one sends the bare statement (§12.10). `Db::with_lock(&record, options, |tx, locked| ..)` is
+`record.with_lock(isolation:)`: begin with `options`, re-read the row `FOR UPDATE`, run the block.
+
 **Lazy transactions (D216).** `transaction` / `transaction_with` send `BEGIN` (and the `SET LOCAL`s
 of the options) with the block's first statement; a block that runs none, a savepoint block
 in it, and a block that raises before any statement send nothing. A savepoint block sends its `SAVEPOINT`

@@ -10,8 +10,9 @@
 //! inside an open transaction, the Rust program does not compile (ui probes). Rails'
 //! second pool (`arunit2`, `Dog`) is a second handle on the same database.
 //!
-//! `Tag.create` without a transaction is one `INSERT` here, with no `BEGIN` around it
-//! (SPEC §12.10): the one row that counts such a `BEGIN` is `na`.
+//! A write through a handle that carries a default isolation level runs in a transaction at
+//! that level (Rails' implicit transaction around `create!`); a handle without one sends a
+//! single statement, as SPEC §12.10 says.
 
 use loco_orm::{Isolation, TxOptions};
 use loco_orm_conformance::ar::to::{begins_with, record};
@@ -166,15 +167,9 @@ async fn transaction_isolation__test_with_transaction_isolation_level_explicit_t
         .transaction::<_, _, Error>(async |tx| {
             check("L135", &tx.isolation());
             Tag::new().name("jon").create(tx).await?;
-            // `Dog.create!` is a transaction on the other pool (an implicit one in Rails,
-            // an explicit block here: SPEC §12.10).
-            dog_pool
-                .transaction::<_, _, Error>(async |dog_tx| {
-                    check("L136", &dog_tx.isolation());
-                    Dog::new().create(dog_tx).await?;
-                    Ok(())
-                })
-                .await?;
+            // `Dog.create!` on the other pool: its implicit transaction takes that pool's default.
+            check("L136", &dog_pool.default_isolation());
+            Dog::new().create(&dog_pool).await?;
             Ok(())
         })
         .await
@@ -185,9 +180,29 @@ async fn transaction_isolation__test_with_transaction_isolation_level_explicit_t
     check("L298", &begins_with(&events, "READ COMMITTED"));
 }
 
-// `test_with_transaction_isolation_level_implicit_transaction`: `Tag.create!` with no
-// block is one `INSERT` and sends no `BEGIN` (SPEC §12.10), so the two `BEGIN ISOLATION
-// LEVEL` events the row counts do not exist. na(R17).
+#[tokio::test]
+async fn transaction_isolation__test_with_transaction_isolation_level_implicit_transaction() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(NONE).await;
+    check("L150", &cx.db().default_isolation());
+    let events = record(cx.db());
+    let tag_pool = cx
+        .db()
+        .with_default_isolation(Isolation::ReadCommitted)
+        .unwrap();
+    let dog_pool = cx
+        .db()
+        .with_default_isolation(Isolation::ReadCommitted)
+        .unwrap();
+    check("L158", &tag_pool.default_isolation());
+    // `Tag.create!` and `Dog.create!` with no block: each write runs in a transaction at the
+    // handle's default level.
+    Tag::new().name("jon").create(&tag_pool).await.unwrap();
+    Dog::new().create(&dog_pool).await.unwrap();
+    check("L298", &begins_with(&events, "READ COMMITTED"));
+}
 
 // The two `..cannot_be_set_within_open_transaction` / `..cannot_be_changed_within_the_block`
 // rows are compile-fail (ui probes): no method on a transaction changes the default.

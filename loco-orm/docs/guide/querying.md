@@ -4289,6 +4289,9 @@ db.transaction_with(
   or `db.with_default_isolation(level)?`, a clone of the pool that begins every transaction
   at `level` unless the options name another. A transaction has no method that sets one, so
   "a default set inside an open transaction" does not compile.
+  A write on such a handle (`Item::new().create(&scoped)`) runs in a transaction at that level, as Rails
+  wraps `create!`. `db.with_lock(&row, TxOptions::new().isolation(..), async |tx, locked| ..)` re-reads
+  the row `FOR UPDATE` in a transaction with those options (`record.with_lock(isolation:)`).
 - **Retry** re-runs the block in a new transaction on `Error::is_retryable()` (a deadlock, a
   serialization failure, a lock timeout), up to `Retry::times(n)` more attempts with jittered backoff, never
   after an outcome-unknown error. The block must be repeatable.

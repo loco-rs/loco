@@ -95,9 +95,8 @@ area = "transactions"
 ruby = "test_with_transaction_isolation_level_implicit_transaction"
 class = "TransactionIsolationTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
-tags = ["t1f:was:na(R07)", "spec:12.10", "to:was:deferred(default-isolation)"]
+status = "port"
+tags = ["t1f:was:na(R07)", "to:was:deferred(default-isolation)"]
 dialects = ["postgres"]
 
 [[test]]

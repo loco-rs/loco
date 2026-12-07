@@ -473,6 +473,31 @@ async fn postgres() -> Result<()> {
             "BEGIN"
         ]
     );
+    // An implicit write on a handle with a default runs in a transaction at that level
+    // (Rails wraps `create!`); a read does not; a handle without a default sends no BEGIN.
+    take(&log);
+    let made = Item::new().name("implicit").create(&scoped).await?;
+    Item::find(made.id, &scoped).await?;
+    let sent = take(&log);
+    assert_eq!(
+        sent.iter().filter(|s| s.starts_with("BEGIN ISOLATION LEVEL READ COMMITTED")).count(),
+        1,
+        "{sent:?}"
+    );
+    assert_eq!(starts(&sent, "COMMIT"), 1, "{sent:?}");
+    Item::new().name("plain").create(&db).await?;
+    assert_eq!(starts(&take(&log), "BEGIN"), 0);
+    // `with_lock(isolation:)`: the row is re-read FOR UPDATE inside the transaction.
+    let name = db
+        .with_lock(&made, TxOptions::new().isolation(Isolation::ReadUncommitted), async |tx, locked| {
+            assert_eq!(tx.isolation(), Some(Isolation::ReadUncommitted));
+            Ok::<_, Error>(locked.name)
+        })
+        .await?;
+    assert_eq!(name, "implicit");
+    let sent = take(&log);
+    assert!(sent[0].starts_with("BEGIN ISOLATION LEVEL READ UNCOMMITTED"), "{sent:?}");
+    assert!(sent[1].contains("FOR UPDATE"), "{sent:?}");
     // `ConnectOptions::default_isolation`.
     let pooled =
         Db::connect_with(ConnectOptions::new(&url).default_isolation(Isolation::Serializable))

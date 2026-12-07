@@ -925,8 +925,9 @@ area = "transactions"
 ruby = "test_checking_in_connection_reenables_lazy_transactions"
 class = "TransactionTest"
 kind = "def"
-status = "port"
-tags = ["t1e:was:na(R07)", "to:was:deferred(lazy-transactions)"]
+status = "na(R17)"
+decision = "D205"
+tags = ["t1e:was:na(R07)", "to:was:deferred(lazy-transactions)", "spec:type-guaranteed:no-raw-connection"]
 
 [[test]]
 id = "transactions__test_transactions_can_be_manually_materialized"
@@ -954,8 +955,9 @@ area = "transactions"
 ruby = "test_no_automatic_savepoint_for_inner_transaction"
 class = "TransactionsWithTransactionalFixturesTest"
 kind = "def"
-status = "port"
-tags = ["t1f:was:port", "to:was:deferred(joinable-transactions)"]
+status = "na(R17)"
+decision = "D205"
+tags = ["t1f:was:port", "to:was:deferred(joinable-transactions)", "spec:type-guaranteed:joined-block-is-the-parent-handle"]
 
 [[test]]
 id = "transactions__test_the_uuid_is_lazily_computed"

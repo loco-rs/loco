@@ -1043,6 +1043,40 @@ impl Db {
         }
     }
 
+    /// Rails `record.with_lock(isolation: ..) { .. }`: begin a transaction with `options`,
+    /// re-read `record`'s row `FOR UPDATE` inside it (`lock!`), and run `f` with the
+    /// transaction and the row it got back. `Ok` commits, `Err` rolls back. A lock on SQLite
+    /// is the write lock the transaction already holds (SPEC §4).
+    pub async fn with_lock<M, F, T, Er>(&self, record: &M, options: TxOptions, f: F) -> Result<T, Er>
+    where
+        M: crate::model::Keyed + Send + Sync,
+        F: AsyncFnOnce(&Transaction<'_>, M) -> Result<T, Er>,
+        Er: From<Error>,
+    {
+        let tx = self.begin_planned(&options, true).await?;
+        let locked = match crate::query::Query::<M>::new()
+            .for_update()
+            .find(record.key(), &tx)
+            .await
+        {
+            Ok(locked) => locked,
+            Err(error) => {
+                tx.rollback().await.ok();
+                return Err(error.into());
+            }
+        };
+        match f(&tx, locked).await {
+            Ok(value) => {
+                tx.finish().await?;
+                Ok(value)
+            }
+            Err(error) => {
+                tx.rollback().await.ok();
+                Err(error)
+            }
+        }
+    }
+
     /// Run `f` after the work is committed. With no transaction open the work already is,
     /// so it runs at once (Rails: `Topic.current_transaction.after_commit` outside a
     /// transaction block). Inside a block use [`Transaction::after_commit`].
@@ -1090,6 +1124,19 @@ impl Executor for Db {
     }
     fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
         async move {
+            if self.default_isolation.is_some() && writes(&statement.sql) {
+                // A handle with a default isolation level runs a write in a transaction at
+                // that level, as Rails wraps `create!` (and so `with_transaction_isolation_level`
+                // reaches implicit transactions).
+                let tx = self.begin_planned(&TxOptions::new(), false).await?;
+                return match tx.core.fetch(statement).await {
+                    Ok(rows) => tx.commit().await.map(|()| rows),
+                    Err(error) => {
+                        tx.rollback().await.ok();
+                        Err(error)
+                    }
+                };
+            }
             self.inner.hooks.report(&statement.reports)?;
             let traced = self.inner.hooks.start(&statement, self.inner.dialect);
             instrument::fetched(traced, self.inner.pool.fetch(statement).await)
@@ -1097,6 +1144,16 @@ impl Executor for Db {
     }
     fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
         async move {
+            if self.default_isolation.is_some() && writes(&statement.sql) {
+                let tx = self.begin_planned(&TxOptions::new(), false).await?;
+                return match tx.core.execute(statement).await {
+                    Ok(n) => tx.commit().await.map(|()| n),
+                    Err(error) => {
+                        tx.rollback().await.ok();
+                        Err(error)
+                    }
+                };
+            }
             self.inner.hooks.report(&statement.reports)?;
             let traced = self.inner.hooks.start(&statement, self.inner.dialect);
             instrument::executed(traced, self.inner.pool.execute(statement).await)
