@@ -256,7 +256,7 @@ ruby = "test_associations_loaded_for_all_records"
 class = "EagerAssociationTest"
 kind = "def"
 status = "na(R17)"
-decision = "D61"
+decision = "D205"
 tags = ["spec:12.6"]
 
 [[test]]
