@@ -687,26 +687,6 @@ async fn associations__has_many_associations__test_calling_empty_with_counter_ca
     }
     unreachable!("known gap: no-queries-type-guaranteed");
 }
-
-#[tokio::test]
-<<<<<<< HEAD
-async fn associations__has_many_associations__test_depends_and_nullify_on_polymorphic_assoc() {
-    // Rails L1968: morph-optional
-    if gap("morph-optional") {
-        return;
-    }
-    unreachable!("known gap: morph-optional");
-}
-
-=======
-async fn associations__has_many_associations__test_transaction_when_deleting_persisted() {
-    // Rails L1578: association-state
-    if gap("association-state") {
-        return;
-    }
-    unreachable!("known gap: association-state");
-}
->>>>>>> ab3b22adacfd514140d5d9372ecdee5d59936c79
 #[tokio::test]
 async fn associations__has_many_associations__test_restrict_with_error() {
     // Rails L1994: restrict-with-error

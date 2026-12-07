@@ -70,12 +70,8 @@ pub use expr::{
 };
 pub use insert_select::{InsertColumns, InsertSelect};
 pub use load::{
-<<<<<<< HEAD
-    has_inverse, habtm_join_table, inverse_of, Counted, Include, Nested, Relation, RelationInfo, RelationOps, With,
-=======
-    has_inverse, inverse_of, Counted, Group, Include, Nested, Participant, Preloader, Relation,
+    habtm_join_table, has_inverse, inverse_of, Counted, Group, Include, Nested, Participant, Preloader, Relation,
     RelationInfo, RelationOps, With,
->>>>>>> ab3b22adacfd514140d5d9372ecdee5d59936c79
 };
 pub use migrate::reflect;
 pub use migrate::reflect::Reflect;

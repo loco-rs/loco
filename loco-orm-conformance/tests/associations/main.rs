@@ -12,12 +12,9 @@ mod associations;
 /// `associations/belongs_to_associations_test.rb`: 177 manifest rows, 73 `port`.
 mod associations__belongs_to_associations;
 mod associations_a6;
-<<<<<<< HEAD
 mod associations_hb;
 mod associations_hb_gaps;
-=======
 mod associations_pl;
->>>>>>> ab3b22adacfd514140d5d9372ecdee5d59936c79
 mod associations_a6_gaps;
 mod associations_as;
 mod associations__has_many_h3;
