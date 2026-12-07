@@ -199,6 +199,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D229 | Unit MG: migration DDL remainders (guide §125, SPEC §10.11, `loco-orm/tests/mg_features.rs`). Built: `if_exists` / `if_not_exists` on tables, columns, checks, references and join tables (the inverse does only what the call did); unique and exclusion constraints (PostgreSQL, Rails default names, `using_index`, deferrable); table, column and index comments with reversible `change_table_comment` / `change_column_comment` and their dump; `validate_foreign_key` / `validate_constraint`; bulk `change_table` (one `ALTER TABLE` on PostgreSQL); table-name affixes, a renamable ledger table and `ar_internal_metadata` with `Migrator::environment`. Misuse that a type rules out is a compile-fail probe. Migration file copy and scan, model-level table-name affixes and the protected-environment errors are known gaps | see `decisions/D229.md` |
 | D226 | Unit BN: first measurement of KPI 17 (loco-orm / raw sqlx). `loco-orm-bench/run.sh DIR` writes bench.json; first result `kpi17/bench-1.json`, audited and corrected `kpi17/bench-2.json` (use this one). Raw sqlx is given loco-orm's SQLite settings and no ping-on-acquire so the ratio measures the ORM. Details `decisions/D226.md`. | The KPI must compare like with like; sqlx defaults (synchronous=FULL, ping per acquire) made loco-orm look 2-7x faster than the floor. |
 | D230 | Unit QL: query logs (`loco_orm::query_logs`: per-`Db` `QueryLogs`, closed `Tag` enum plus typed custom tags, context carried by a `Db` handle), `annotate` on `update_all` / `delete_all` and Rails-exact comment sanitising, `StatementCache` (render once, typed `Param` slots), index-aware `unique` (schema reflection, `Statement::internal`); annotate, query_logs, statement_cache, bind_parameter and unique-index rows (guide §126) | see `decisions/D230.md` |
+| D243 | Composite keys end to end (CK round 2): `through` writers over composite hops (`push`, `create`, `replace`, `delete`, `clear`), a key order independent of the struct's field order, nullable constraint columns read through a model keyed by the table key, `na(R17)` for the arity / scalar-id / subquery rows with trybuild probes. | the remaining composite-key rows of the Rails suite; see `decisions/D243.md`. |
 
 ## D61 — Absent is a gap, not an exclusion (supersedes D60; reopens D47 and SPEC §11/§12 exclusions)
 
@@ -1339,3 +1340,6 @@ See `research/orm-eval/state/decisions/D207.md`.
 ## D213
 
 See `research/orm-eval/state/decisions/D213.md`.
+## D243
+
+See `research/orm-eval/state/decisions/D243.md`.

@@ -2140,16 +2140,6 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
         }
         composite.push(field);
     }
-    {
-        // `first`/`last` order by the key columns in column order: the tuple names them so.
-        let at = |name: &Ident| fields.iter().position(|f| &f.ident == name);
-        if args.composite.windows(2).any(|w| at(&w[0]) > at(&w[1])) {
-            return Err(Error::new(
-                item.ident.span(),
-                "name the composite key's fields in the order the struct declares them",
-            ));
-        }
-    }
     if args.keyless && !keys.is_empty() {
         return Err(Error::new(
             keys[0].ident.span(),

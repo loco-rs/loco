@@ -877,7 +877,19 @@ fn join_target_bind<R: Relation>(to_target: &Hop, target: &R::Target) -> Bind
 where
     R::Target: Keyed,
 {
-    linked_bind::<R>(to_target.to_col, target)
+    if !to_target.is_composite() {
+        return linked_bind::<R>(to_target.to_col, target);
+    }
+    // A composite source hop (D243): the target's columns the link names, in key order.
+    let key = crate::load::split_bind(target.key().to_bind());
+    Bind::Row(
+        to_target
+            .to_cols()
+            .into_iter()
+            .enumerate()
+            .map(|(i, col)| crate::model::bind_of(target, col).unwrap_or_else(|| key[i].clone()))
+            .collect(),
+    )
 }
 
 /// What `record.assoc(Rel)` answers for a `belongs_to`.
@@ -1002,18 +1014,23 @@ where
 pub(super) fn through_hops<R: Relation>(dialect: crate::error::Dialect) -> Result<(Hop, Hop)> {
     let mut hops = R::hops().into_iter();
     match (hops.next(), hops.next(), hops.next()) {
-        (Some(to_join), Some(to_target), None) if to_join.is_composite() || to_target.is_composite() => {
-            Err(Error::Unsupported {
-                feature: "an association writer on a `through` over a composite foreign key",
-                dialect,
-            })
-        }
         (Some(to_join), Some(to_target), None) => Ok((to_join, to_target)),
         _ => Err(Error::Unsupported {
             feature: "an association writer on a nested `through`",
             dialect,
         }),
     }
+}
+
+/// The target a join row points at: the join's column of the source hop, a row of them for a
+/// composite link (D243).
+fn join_row_target<J: Joined>(row: &J, to_target: &Hop) -> Option<Bind> {
+    let mut parts = to_target
+        .from_cols()
+        .into_iter()
+        .map(|col| crate::model::bind_of::<J>(row, col))
+        .collect::<Option<Vec<Bind>>>()?;
+    Some(if parts.len() == 1 { parts.remove(0) } else { Bind::Row(parts) })
 }
 
 /// Append the `extra` columns that `values` does not set yet.
@@ -1034,7 +1051,8 @@ fn join_values<R: ThroughJoin>(
     target: Bind,
 ) -> Vec<(&'static str, Bind)> {
     let mut values = link_values::<R>(to_join, owner);
-    values.push((to_target.from_col, target));
+    // A column both links name (`blog_id` of a sharded join row) is set once.
+    extend_missing(&mut values, to_target.from_sets(target));
     // A polymorphic source (`source_type = Post`) is a join row that also stores the target's
     // type next to its id (`taggable_type = 'Post'`).
     if let Some((table, type_column, stored)) = to_target.extra {
@@ -1080,18 +1098,14 @@ where
 {
     refuse_scope_joins([to_join, to_target], db)?;
     let mut ast = crate::query::Query::<R::Join>::new().into_ast();
-    ast.and_filter(
-        Node::column(to_join.to_table, to_join.to_col).binary(BinOp::Eq, Node::Bind(owner.to_bind())),
-    );
+    ast.and_filter(to_join.to_eq(to_join.to_table, owner.to_bind()));
     if let Some((table, column, stored)) = to_join.extra {
         ast.and_filter(
             Node::column(table, column).binary(BinOp::Eq, Node::Bind(Bind::Text(stored.to_owned()))),
         );
     }
     if let Some(target) = target {
-        ast.and_filter(
-            Node::column(to_join.to_table, to_target.from_col).binary(BinOp::Eq, Node::Bind(target)),
-        );
+        ast.and_filter(to_target.from_eq(to_join.to_table, target));
     }
     // A polymorphic source reaches the join rows of its own type only.
     if let Some((table, column, stored)) = to_target.extra {
@@ -1132,11 +1146,19 @@ where
 
 async fn remove_join_rows<J: Joined, E: Executor>(
     rows: &[J],
-    column: &'static str,
+    to_target: &Hop,
     how: Option<Dependent>,
     db: &E,
 ) -> Result<()> {
-    J::__remove(rows, column, how, db).await
+    // `nullify` sets the join row's one foreign-key column NULL: a composite link would need
+    // each of them (D243: `delete_all` and `destroy` read every column).
+    if to_target.is_composite() && how == Some(Dependent::Nullify) {
+        return Err(Error::Unsupported {
+            feature: "`dependent = nullify` on a `through` over a composite foreign key",
+            dialect: db.dialect(),
+        });
+    }
+    J::__remove(rows, to_target.from_col, how, db).await
 }
 
 /// [`Joined::__remove`] for a keyed join.
@@ -1382,7 +1404,7 @@ where
             for gone in &leaving {
                 super::graph::before_remove::<R>(owner_row, super::graph::Member::Stored(gone))?;
             }
-            remove_join_rows::<R::Join, E>(&rows, hops.1.from_col, how, db).await?;
+            remove_join_rows::<R::Join, E>(&rows, &hops.1, how, db).await?;
             move_counter::<R, E>(counted, rows.len(), how, db).await?;
             for gone in &leaving {
                 super::graph::after_remove::<R>(owner_row, super::graph::Member::Stored(gone))?;
@@ -1443,7 +1465,7 @@ where
             let mut have: Vec<(Bind, usize)> = Vec::new();
             let mut leaving = Vec::new();
             for row in current {
-                let column = crate::model::bind_of::<R::Join>(&row, hops.1.from_col);
+                let column = join_row_target::<R::Join>(&row, &hops.1);
                 match column {
                     Some(bind) if wanted.contains(&bind) => {
                         match have.iter_mut().find(|(b, _)| *b == bind) {
@@ -1458,7 +1480,7 @@ where
             for target in &gone {
                 super::graph::before_remove::<R>(owner_row, super::graph::Member::Stored(target))?;
             }
-            remove_join_rows::<R::Join, E>(&leaving, hops.1.from_col, <R as ThroughJoin>::DEPENDENT, db)
+            remove_join_rows::<R::Join, E>(&leaving, &hops.1, <R as ThroughJoin>::DEPENDENT, db)
                 .await?;
             move_counter::<R, E>(counted, leaving.len(), <R as ThroughJoin>::DEPENDENT, db).await?;
             for target in &gone {
@@ -1611,6 +1633,12 @@ where
             E: Executor,
         {
             let rows = join_rows::<R, E>(&hops.0, &hops.1, owner, None, db).await?;
+            if hops.1.is_composite() && !rows.is_empty() {
+                return Err(Error::Unsupported {
+                    feature: "re-pointing the join row of a `through` over a composite foreign key",
+                    dialect: db.dialect(),
+                });
+            }
             match rows.first() {
                 Some(row) => {
                     <R::Join as Joined>::__retarget(row, hops.1.from_col, target, db).await
@@ -1651,7 +1679,7 @@ where
             E: Executor,
         {
             let rows = join_rows::<R, E>(&hops.0, &hops.1, owner, None, db).await?;
-            remove_join_rows::<R::Join, E>(&rows, hops.1.from_col, Some(Dependent::Delete), db)
+            remove_join_rows::<R::Join, E>(&rows, &hops.1, Some(Dependent::Delete), db)
                 .await?;
             Ok(!rows.is_empty())
         }
@@ -2479,17 +2507,13 @@ where
     }
     let binds: Vec<Bind> = rows
         .iter()
-        .filter_map(|row| crate::model::bind_of::<R::Join>(row, to_target.from_col))
+        .filter_map(|row| join_row_target::<R::Join>(row, to_target))
         .collect();
     if binds.is_empty() {
         return Ok(Vec::new());
     }
     let mut ast = Query::<R::Target>::new().into_ast();
-    ast.and_filter(Node::In {
-        expr: Box::new(Node::column(to_target.to_table, to_target.to_col)),
-        list: binds.into_iter().map(Node::Bind).collect(),
-        negated: false,
-    });
+    ast.and_filter(crate::load::in_keys(to_target.to_node(to_target.to_table), binds.into_iter()));
     fetch_models::<R::Target, E>(ast, db).await
 }
 
@@ -2535,5 +2559,5 @@ where
     let (to_join, to_target) = through_hops::<R>(db.dialect())?;
     let bind = join_target_bind::<R>(&to_target, target);
     let rows = join_rows::<R, E>(&to_join, &to_target, owner, Some(bind), db).await?;
-    remove_join_rows::<R::Join, E>(&rows, to_target.from_col, <R as ThroughJoin>::DEPENDENT, db).await
+    remove_join_rows::<R::Join, E>(&rows, &to_target, <R as ThroughJoin>::DEPENDENT, db).await
 }
