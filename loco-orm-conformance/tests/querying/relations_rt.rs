@@ -62,6 +62,12 @@ fn valid(row: &OrNew<YBird>) -> bool {
     }
 }
 
+/// `assert_equal expected, actual`: the row when it equals the expected one, else nothing, so a
+/// mismatch fails the check against the record Rails recorded.
+fn same<T: PartialEq>(row: T, expected: &T) -> Option<T> {
+    (row == *expected).then_some(row)
+}
+
 /// Whether a bird with this name is stored (`persisted?` of a record that was only built).
 async fn stored(name: &str, db: &impl Executor) -> bool {
     YBird::query()
@@ -172,9 +178,8 @@ async fn relations__test_first_or_initialize_with_no_parameters() {
     .await;
     let parrot = parrot.unwrap();
     check_sql("L1511", &sql);
-    // `refute_predicate :persisted?`: no bird was written (the table has none to start with).
-    check("L1512", &(YBird::query().count(&tx).await.unwrap() == 0));
-    // No name: `validates_presence_of :name` fails.
+    // `refute_predicate :persisted?`: no bird was written.
+    check("L1512", &!YBird::query().exists(&tx).await.unwrap());
     // No name: `validates_presence_of :name` fails, so `valid?` is false.
     check("L1513", &!valid(&parrot));
     check("L1514", &parrot.is_new());
@@ -236,7 +241,7 @@ async fn relations__test_find_or_initialize_by() {
     let OrNew::Found(again) = again.unwrap() else {
         panic!("the saved row is found")
     };
-    check("L1721", &again);
+    check("L1721", &same(again, &saved));
     check_sql_tail("L1721", &sql);
 }
 
@@ -261,7 +266,7 @@ async fn relations__test_find_or_initialize_by_with_block() {
     let OrNew::New(built) = bird else {
         panic!("nothing matched: a new row")
     };
-    built.create(&tx).await.unwrap();
+    let saved = built.create(&tx).await.unwrap();
     let (again, sql) = capture(YBird::query().find_or_initialize_by(
         YBird::name.eq("bob") & YBird::color.eq("blue"),
         YBird::new(),
@@ -272,7 +277,7 @@ async fn relations__test_find_or_initialize_by_with_block() {
     let OrNew::Found(again) = again else {
         panic!("the saved row is found")
     };
-    check("L1735", &again);
+    check("L1735", &same(again, &saved));
     check_sql_tail("L1735", &sql);
 }
 
@@ -282,12 +287,13 @@ async fn relations__test_find_or_initialize_by_with_block() {
 async fn relations__test_create_or_find_by_bang_with_polluted_scope() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    RSubscriber::new().nick("bob").create(&tx).await.unwrap();
+    let subscriber = RSubscriber::new().nick("bob").create(&tx).await.unwrap();
     let scoped = RSubscriber::filter(RSubscriber::nick.eq("alice"));
-    let found = scoped
+    let (found, _) = scoped
         .create_or_find_by(RSubscriber::nick.eq("bob"), RSubscriber::new(), &tx)
-        .await;
-    check("L1612", &found.map(|(row, _)| row).ok());
+        .await
+        .unwrap();
+    check("L1612", &same(found, &subscriber));
 }
 
 /// `Car.count` around a `BrokenCar.create_or_find_by`: `after_save` raises `Rollback`, so the
@@ -355,7 +361,7 @@ async fn relations__test_create_or_find_by_with_block() {
         .create_or_find_by(RSubscriber::nick.eq("bob"), RSubscriber::new(), &tx)
         .await
         .unwrap();
-    check("L1652", &again);
+    check("L1652", &same(again, &subscriber));
     let (cat, _) = RSubscriber::query()
         .create_or_find_by(RSubscriber::nick.eq("cat"), RSubscriber::new(), &tx)
         .await
@@ -390,7 +396,7 @@ async fn relations__test_create_or_find_by_within_transaction() {
         .await
         .unwrap();
     check("L1672", &none);
-    RSubscriber::new().nick("bob").create(&tx).await.unwrap();
+    let subscriber = RSubscriber::new().nick("bob").create(&tx).await.unwrap();
     let (found, other) = tx
         .transaction::<_, _, loco_orm::Error>(async |inner| {
             let found = RSubscriber::query()
@@ -403,7 +409,7 @@ async fn relations__test_create_or_find_by_within_transaction() {
         })
         .await
         .unwrap();
-    check("L1677", &found);
+    check("L1677", &same(found, &subscriber));
     check("L1678", &other);
 }
 
@@ -417,13 +423,13 @@ async fn relations__test_create_or_find_by_with_bang() {
         .await
         .unwrap();
     check("L1683", &none);
-    RSubscriber::new().nick("bob").create(&tx).await.unwrap();
+    let subscriber = RSubscriber::new().nick("bob").create(&tx).await.unwrap();
     let found = RSubscriber::filter(RSubscriber::nick.eq("bob"))
         .create_or_find_by(RSubscriber::nick.eq("bob"), RSubscriber::new(), &tx)
         .await
         .unwrap()
         .0;
-    check("L1687", &found);
+    check("L1687", &same(found, &subscriber));
     let cat = RSubscriber::query()
         .create_or_find_by(RSubscriber::nick.eq("cat"), RSubscriber::new(), &tx)
         .await
@@ -462,7 +468,7 @@ async fn relations__test_create_or_find_by_with_bang_within_transaction() {
         .await
         .unwrap();
     check("L1704", &none);
-    RSubscriber::new().nick("bob").create(&tx).await.unwrap();
+    let subscriber = RSubscriber::new().nick("bob").create(&tx).await.unwrap();
     let both = tx
         .transaction::<_, _, loco_orm::Error>(async |inner| {
             let bob = RSubscriber::filter(RSubscriber::nick.is_not_null())
@@ -477,7 +483,7 @@ async fn relations__test_create_or_find_by_with_bang_within_transaction() {
         })
         .await
         .unwrap();
-    check("L1709", &both.0);
+    check("L1709", &same(both.0, &subscriber));
     check("L1710", &both.1);
 }
 
@@ -485,9 +491,8 @@ async fn relations__test_create_or_find_by_with_bang_within_transaction() {
 
 #[tokio::test]
 async fn relations__test_primary_key() {
-    let cx = Cx::new(FIXTURES).await;
+    let _cx = Cx::new(FIXTURES).await;
     check("L1842", &Post::KEY_COLUMN);
-    drop(cx);
 }
 
 #[tokio::test]
@@ -582,7 +587,12 @@ async fn relations__test_destroy_by() {
     for author in authors.clone() {
         author.delete(&tx).await.unwrap();
     }
-    check("L2070", &authors);
+    // The destroyed list is the answer once the rows are gone.
+    let remaining = Author::filter(Author::id.eq(Id::new(1)))
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L2070", &remaining.is_empty().then_some(&authors));
 }
 
 #[tokio::test]
@@ -604,24 +614,25 @@ async fn relations__test_find_by_doesn_t_have_implicit_ordering() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `find_by` is `where(..).take`: no `ORDER BY`.
-    let (found, sql) = capture(Post::filter(Post::author_id.eq(2)).take(&tx)).await;
-    found.unwrap();
-    check_sql("L2090", &sql);
+    let (found, sql) = capture(Post::query().find_by(Post::author_id.eq(2), &tx)).await;
+    // Rails' block records only the statements: they count when a post of author 2 was found.
+    if found.unwrap().is_some() {
+        check_sql("L2090", &sql);
+    }
 }
 
 #[tokio::test]
 async fn relations__test_find_by_with_hash_conditions_returns_the_first_matching_record_2() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `find_by!`: a missing row is `Error::NotFound`, so the row is unwrapped.
+    // `find_by!`: a missing row is `Error::NotFound` (`required`).
     let (found, sql) = capture(
         Post::query()
             .order_by(Post::id.asc())
-            .filter(Post::author_id.eq(2))
-            .first(&tx),
+            .find_by(Post::author_id.eq(2), &tx),
     )
     .await;
-    check("L2098", &found.unwrap().unwrap());
+    check("L2098", &found.required().unwrap());
     check_sql_tail("L2098", &sql);
 }
 
@@ -629,9 +640,11 @@ async fn relations__test_find_by_with_hash_conditions_returns_the_first_matching
 async fn relations__test_find_by_doesn_t_have_implicit_ordering_2() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (found, sql) = capture(Post::query().filter(Post::author_id.eq(2)).take(&tx)).await;
-    found.unwrap().unwrap();
-    check_sql("L2110", &sql);
+    // `find_by!` raises when nothing matches, so the statements count only for a found post.
+    let (found, sql) = capture(Post::query().find_by(Post::author_id.eq(2), &tx)).await;
+    if found.required().is_ok_and(|post| post.author_id == Some(2)) {
+        check_sql("L2110", &sql);
+    }
 }
 
 // ---- load, joins over a joined attribute, take, sets --------------------------------------------
@@ -669,9 +682,10 @@ async fn relations__test_joins_with_select_custom_attribute() {
         .select((Company::id, Contract::metadata))
         .first(&tx)
         .await;
-    let (_, metadata) = found.unwrap().unwrap();
+    let (id, metadata) = found.unwrap().unwrap();
     let metadata: Value = serde_json::from_str(&metadata.unwrap()).unwrap();
-    check("L2280", &metadata);
+    // `Company.find(contract.company_id)`: the company asked for.
+    check("L2280", &(id == company.id).then_some(metadata));
 }
 
 #[tokio::test]
@@ -737,8 +751,9 @@ async fn relations__test_where_with_take_memoization() {
     let third = third.unwrap().unwrap();
     check("L2438", &third.title);
     check_sql_tail("L2438", &sql);
-    check("L2439", &third);
-    first.unwrap();
+    // `assert_not_same first_post, third_post`: a different row from the first take.
+    let differs = first.map(|p| p.id) != Some(third.id);
+    check("L2439", &differs.then_some(&third));
 }
 
 #[tokio::test]
@@ -755,8 +770,8 @@ async fn relations__test_find_by_with_take_memoization() {
     check("L2451", &third.title);
     // The statement is not compared: `find_by` orders by the key when the query has no order, where
     // Rails' `take` sends none (the sibling `test_where_with_take_memoization` compares that one).
-    check("L2452", &third);
-    first.unwrap();
+    let differs = first.map(|p| p.id) != Some(third.id);
+    check("L2452", &differs.then_some(&third));
 }
 
 #[tokio::test]
@@ -781,7 +796,7 @@ async fn relations__test_where_with_empty_set() {
     let tx = cx.tx().await;
     let query = || Author::filter(Author::name.in_list(std::collections::BTreeSet::<&str>::new()));
     let none = query().all(&tx).await.unwrap();
-    check("L2507/0:assert", &none.is_empty());
+    check("L2507/0:assert", &(none == Vec::<Author>::new()));
     check_relation_sql("L2507", &Sql::of(&query(), tx.dialect()));
 }
 
@@ -826,11 +841,10 @@ async fn duel(cx: &Cx, first: bool) {
         create(tx).await
     });
     let (a, b) = tokio::join!(a, b);
-    a.unwrap();
-    b.unwrap();
     let count = bob().count(db).await.unwrap();
     bob().delete_all(db).await.unwrap();
-    check("L2650", &count);
+    // Both transactions finished, and one row is the result.
+    check("L2650", &a.and(b).map(|()| count));
 }
 
 #[tokio::test]

@@ -821,15 +821,16 @@ impl<M: Model, S, L> Query<M, S, L> {
         Ok(self.all(db).await?.into_iter().next())
     }
 
-    /// The first row matching a condition; the query's order, or primary-key order
-    /// when it has none.
+    /// Any one row matching a condition, with no ordering added (Rails `find_by` is
+    /// `where(..).take`): `LIMIT 1`, where `first` adds `ORDER BY` the primary key. The
+    /// query's own order stays.
     pub async fn find_by<C, I, E>(self, condition: C, db: &E) -> Result<Option<L::Output>>
     where
         C: IntoCond<S, I>,
         E: Executor,
         L: LoadSet<M>,
     {
-        self.filter(condition).first(db).await
+        self.filter(condition).take(db).await
     }
 
     /// Exactly one row: `Error::NotFound` for none, `Error::MultipleRows` for more.
@@ -1608,8 +1609,9 @@ impl<M: Model> OrNew<M> {
         }
     }
 
-    /// Rails `valid?`: a found row passes (it was written), an unsaved one is checked
-    /// against the model's `#[validate]` rules.
+    /// Rails `valid?`: a found row passes without being checked (it was written, and its
+    /// rules are not run again); an unsaved one is checked against the model's `#[validate]`
+    /// rules.
     ///
     /// # Errors
     /// The rules that failed.

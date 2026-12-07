@@ -50,7 +50,7 @@ let some: Vec<Customer> = Customer::find_many([4, 1, 10], db).await?;
 let first: Option<Customer> = Customer::first(db).await?;
 let newest: Option<Customer> = Customer::query().order_by(Customer::created_at).last(db).await?;
 
-// find_by: the first row matching a condition.
+// find_by: any one row matching a condition (Rails `where(..).take`: LIMIT 1, no ORDER BY).
 let lifo: Option<Customer> = Customer::find_by(Customer::first_name.eq("Lifo"), db).await?;
 
 // one: exactly one row, or Err(NotFound) / Err(MultipleRows). Rails `sole`.
@@ -3948,7 +3948,7 @@ would start it (the values you give, over `create_with`, over the query's equali
 `Found(row)`, or `New(built)` when nothing matched (`is_new()` is Rails `new_record?`). `find_or_initialize_by`
 reads with no implicit order (Rails `find_by`), `first_or_initialize` orders by the key (Rails `first`).
 
-`find_or_create_by` is Rails' `find_by(..) || create_or_find_by(..)`: it reads first, and when it inserts a
+`find_or_create_by` is Rails' `find_by(..) || create_or_find_by(..)` (`relation.rb`): it reads first with no implicit order, and when it inserts a
 row that another transaction committed in between, the unique violation is answered by reading that
 row back, not an error. `Grouped::records()` reads a grouped query as whole records (Rails
 `Post.group(:id)`: `SELECT posts.* .. GROUP BY posts.id`); on PostgreSQL the grouping must cover the key.
