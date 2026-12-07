@@ -4045,6 +4045,7 @@ over an empty set.
 `tests/cd_features.rs` runs this page on SQLite and Postgres (`guide_morph_counter_page`,
 `a_merged_join_to_a_table_already_read_is_aliased`, `a_merge_takes_the_from_of_the_merged_query`).
 
+
 ## 100. A model, then the columns the statement added (FC, D198)
 
 Rails' `find_by_sql("SELECT firms.*, AVG(accounts.credit_limit) AS avg_credit_limit ..")` returns a
@@ -4154,3 +4155,27 @@ impl Callbacks for Note {
 
 `tests/fc_features.rs` runs this page on SQLite and Postgres (`guide_draft_and_hook`).
 
+## 104. A relation scope that removes the default scope (HM, D201)
+
+A model's default scope is part of every relation that reaches it. A relation scope can take a condition of it off with `unscope`, or replace it with `rewhere` (Rails `has_many :all_bulbs, -> { unscope(where: :name) }`):
+
+```rust,ignore
+fn defaulty(q: Query<Bulb>) -> Query<Bulb> { q.filter(Bulb::name.eq("defaulty")) }
+
+#[model(table = "cars")]
+#[has_many(bulbs: Bulb, foreign_key = car_id)]                                   // WHERE name = 'defaulty' AND car_id = ?
+#[has_many(all_bulbs: Bulb, foreign_key = car_id, scope = |q| q.unscope(Bulb::name))]   // WHERE car_id = ?
+#[has_many(other_bulbs: Bulb, foreign_key = car_id,
+           scope = |q| q.unscope(Bulb::name).filter(Bulb::name.eq("other")))]    // WHERE car_id = ? AND name = ?
+#[has_many(old_bulbs: Bulb, foreign_key = car_id, scope = |q| q.rewhere(Bulb::name.eq("old")))]
+pub struct Car { pub id: Id<Car> }
+
+#[model(table = "bulbs", default_scope = defaulty)]
+#[belongs_to(car: Car)]
+pub struct Bulb { pub id: Id<Bulb>, pub car_id: Option<Id<Car>>, pub name: Option<String> }
+
+car.related(Car::all_bulbs).all(db).await?;                    // every bulb, the default scope's condition is gone
+Car::query().with(Car::all_bulbs).first(db).await?;            // the preload reads the same scope
+```
+
+`unscope(column)` and `unscope(Clause::Where)` inside the scope act on the default scope under it (the owner key stays: it is the link's `ON`); the scope's own conditions are added after. `related`, `with`, `eager_load` and `join` read the same scope. `tests/hm_features.rs` runs this page on SQLite and Postgres (`guide_unscope_relation_page`).

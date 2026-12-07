@@ -217,6 +217,9 @@ impl Unscope for Clause {
 impl<C: crate::model::Column> Unscope for C {
     fn apply(self, ast: &mut SelectAst) {
         let table = <C::Model as Model>::TABLE;
+        if !ast.unscoped_columns.contains(&(table, C::NAME)) {
+            ast.unscoped_columns.push((table, C::NAME));
+        }
         if let Some(filter) = ast.filter.take() {
             ast.filter = filter.without_conditions_on(table, C::NAME);
         }

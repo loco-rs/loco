@@ -567,6 +567,9 @@ pub struct SelectAst {
     /// The clauses `unscope` took off (Rails `unscope_values`): a merge applies them to the
     /// query it merges into (D173).
     pub unscoped: Vec<Clause>,
+    /// The `(table, column)` pairs whose conditions `unscope(column)` took off: a relation's
+    /// scope applies them to the target's default scope (Rails `unscope(where: :name)`, D201).
+    pub unscoped_columns: Vec<(&'static str, &'static str)>,
 }
 
 /// A clause of a query that [`Query::unscope`] can remove (D109).
@@ -619,6 +622,7 @@ impl SelectAst {
             tableless: false,
             probe: false,
             unscoped: Vec::new(),
+            unscoped_columns: Vec::new(),
             pending: None,
             reordering: false,
             invalid: None,

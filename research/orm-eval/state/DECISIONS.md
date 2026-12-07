@@ -164,8 +164,10 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D200 | Unit AB: `autosave_association_test` (33) and `belongs_to_associations_test` (26) remainders: 9 ported, 0 na, 50 known_gap (10 re-slugged to `composite-key-relations`), plus 2 rows of other files. The morph `counter_cache` is CD's (D197). New in AB: deleting the join rows of a through relation moves the join's counter (`delete`, `replace`, `clear`), `#[validate(numericality)]` with `ErrorKind::NotANumber { value }` on number types only (guide §102) | see `decisions/D200.md` |
 | D191 | `#[db_enum(int)]`: integer-backed enums (`DbIntEnum`), usable as an STI discriminator; unknown stored integer is `Error::Decode`. | Rails `enum :x, { a: 0, b: 2 }` (SPEC §2.4); closes the `integer-enum` and `sti-integer-discriminator` gaps. |
 | D197 | Unit CD: the `counter_cache_test`, `dirty_test`, `relation_test`, `relation/merging_test` and `null_relation_test` remainders (51 rows). Built: `#[morph_to(A, B, counter_cache = col)]` (a polymorphic child moves its parent's count), `Query::merge` takes the merged query's `from`, an aggregate-only select over an empty set is still sent (one row, `COUNT(*)` is `0`). | see `decisions/D197.md` |
+| D201 | Unit HM: `has_many_associations_test` remainder (67 rows). A relation scope's `unscope(column)` / `unscope(Clause::..)` acts on the target's default scope (guide §104, `loco-orm/tests/hm_features.rs`); 16 ported, 1 na(R17) under D205 (D61 basis), 50 known_gap | see `decisions/D201.md` |
 | D196 | Unit RQ: `Query::excluding`/`excluding_query`, `in_order_of`/`in_order_of_unfiltered`, `Grouped::delete_all`, composite-key bulk delete; 45 rows of delete_all, excluding, field_ordered_values, with | see `decisions/D196.md` |
 | D198 | Unit FC: `finder_test`, `persistence_test` and `calculations_test` remainders (78 rows: 66 ported, 12 gaps); `raw::WithValues<M, (A, ..)>` (a model plus extra columns), `NewX::attribute`, `update_in_hook`; composite-key, `count_async` and counter-cache rows ported | see `decisions/D198.md` |
+| D205 | Coordinator ruling: basis for new na(R17) rows after D61. D61 has no table row, so the ratchet cannot accept `decision = "D61"`. A new na(R17) row cites `decision = "D205"` with either `spec:12.<n>` (a numbered SPEC §12 row that really covers the asserted behaviour) or `spec:type-guaranteed:<x>` (the Rust types make the Rails failure unrepresentable, as D180r). A missing feature is never R17: it is known_gap. Rows citing D60 before this ruling stay valid. | coordinator, after HM/HT reviews |
 
 ## D61 — Absent is a gap, not an exclusion (supersedes D60; reopens D47 and SPEC §11/§12 exclusions)
 
@@ -1269,3 +1271,6 @@ See `research/orm-eval/state/decisions/D193.md`.
 ## D200
 
 See `research/orm-eval/state/decisions/D200.md`.
+## D201
+
+See `research/orm-eval/state/decisions/D201.md`.

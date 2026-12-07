@@ -13,6 +13,9 @@ use loco_orm::prelude::*;
 /// Unit CD (D197): the polymorphic counter and the `Car` counters (`src/ar/cd.rs`).
 pub mod cd;
 
+/// Unit HM (D201): the `has_many_associations_test` remainder models (`src/ar/hm.rs`).
+pub mod hm;
+
 /// Unit FC (D198): the `finder_test` / `calculations_test` remainder models (`src/ar/fc.rs`).
 pub mod fc;
 /// Unit LT (D189): the `locking_test` / `timestamp_test` remainder models (`src/ar/lt.rs`).
