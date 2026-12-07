@@ -5797,3 +5797,21 @@ dialect = "postgres"
 reason = "star-vs-columns"
 rails = "SELECT \"tires\" . * FROM \"tires\" WHERE \"tires\" . \"car_id\" = ? AND \"tires\" . \"id\" = ? LIMIT ?"
 loco = "SELECT \"tires\" . \"id\" , \"tires\" . \"car_id\" FROM \"tires\" WHERE \"tires\" . \"car_id\" = ? AND \"tires\" . \"id\" = ? LIMIT ?"
+
+# D210: the pinned trace's wall-clock instant (volatile in Rails) is bound by the port;
+# the bound value must equal the recorded literal (D73).
+[[equivalent]]
+test = "arel__insert_manager__test_insert_inserts_time"
+key = "L106"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "INSERT INTO \"users\" (\"created_at\") VALUES ('2026-12-02 17:01:52 +0000')"
+loco = 'INSERT INTO "users" ("created_at") VALUES (?)'
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_datetime"
+key = "L18"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "\"users\".\"created_at\" = '2026-12-02 17:01:52'"
+loco = 'SELECT "users"."id" FROM "users" WHERE "users"."created_at" = ?'

@@ -2,7 +2,7 @@
 //! `User::new()…insert(db)` and `User::insert_many(rows).run(tx)` (D75: no `RETURNING`).
 //! The values are bound; Rails inlines them.
 
-use loco_orm_conformance::arel::User;
+use loco_orm_conformance::arel::{User, UserStamp};
 use loco_orm_conformance::prelude::*;
 
 // The PostgreSQL database outlives a test: leave `users` empty for the next insert.
@@ -65,12 +65,16 @@ async fn arel__insert_manager__test_combo_combines_columns_and_values_list_in_or
 async fn arel__insert_manager__test_insert_inserts_time() {
     let cx = Cx::arel().await;
     clear(&cx).await;
-    // Rails inserts `Time.now` and quotes it; the trace marks the value volatile, so the
-    // oracle skips the SQL comparison and the port still runs the typed statement.
+    // Rails inserts `Time.now` and quotes it; the trace marks the value volatile but pins
+    // one instant (2026-12-02 17:01:52 UTC). The port inserts that instant and
+    // `check_sql_pinned` compares the statement and the bound value.
     // `users.id` has no default in the arel schema, so the database refuses the row
     // (as in `values_accepts_sql_literals`): the result is not unwrapped.
-    let day = Date::from_ymd_opt(2026, 12, 2).expect("date");
-    let (_n, sql) = capture(User::new().created_at(day).insert(cx.db())).await;
-    check_sql("L106", &sql);
+    let at = NaiveDateTime::new(
+        Date::from_ymd_opt(2026, 12, 2).expect("date"),
+        Time::from_hms_opt(17, 1, 52).expect("time"),
+    );
+    let (_n, sql) = capture(UserStamp::new().created_at(at).insert(cx.db())).await;
+    check_sql_pinned("L106", &sql);
     clear(&cx).await;
 }

@@ -22,6 +22,83 @@ use crate::types::{Bind, SqlType};
 /// The most keys one preload statement binds (D170).
 const BIND_CHUNK: usize = 10_000;
 
+/// The statements a batch of preloaders sends, merged by shape (D207): includes whose
+/// statement differs only in its key list are one entry with the union of their keys.
+#[doc(hidden)]
+#[derive(Default)]
+pub struct Plan {
+    entries: Vec<PlanEntry>,
+}
+
+struct PlanEntry {
+    shape: SelectAst,
+    keys: Vec<Bind>,
+    seen: std::collections::HashSet<String>,
+    build: Box<dyn Fn(&[Bind]) -> SelectAst + Send + Sync>,
+}
+
+impl Plan {
+    /// Ask for the rows of `keys` read by the statement `shape` (its key list empty); `build`
+    /// makes the statement for a chunk of keys.
+    pub(crate) fn add(
+        &mut self,
+        shape: SelectAst,
+        keys: Vec<Bind>,
+        build: Box<dyn Fn(&[Bind]) -> SelectAst + Send + Sync>,
+    ) {
+        let at = match self.entries.iter().position(|entry| entry.shape == shape) {
+            Some(at) => at,
+            None => {
+                self.entries.push(PlanEntry {
+                    shape,
+                    keys: Vec::new(),
+                    seen: std::collections::HashSet::new(),
+                    build,
+                });
+                self.entries.len() - 1
+            }
+        };
+        let entry = &mut self.entries[at];
+        for key in keys {
+            if entry.seen.insert(format!("{key:?}")) {
+                entry.keys.push(key);
+            }
+        }
+    }
+
+    /// Send one statement per shape (per `BIND_CHUNK` keys).
+    pub(crate) async fn run<E: Executor>(self, db: &E) -> Result<Fetched> {
+        let mut out = Vec::with_capacity(self.entries.len());
+        for entry in self.entries {
+            let mut rows = Vec::new();
+            for chunk in entry.keys.chunks(BIND_CHUNK) {
+                let ast = (entry.build)(chunk);
+                if !ast.is_empty_set() {
+                    let statement = crate::render::select(&ast, db.dialect())?;
+                    rows.extend(db.__fetch(statement).await?);
+                }
+            }
+            out.push((entry.shape, rows));
+        }
+        Ok(Fetched { entries: out })
+    }
+}
+
+/// The rows a [`Plan`] read, by statement shape.
+#[doc(hidden)]
+pub struct Fetched {
+    entries: Vec<(SelectAst, Vec<crate::driver::Row>)>,
+}
+
+impl Fetched {
+    pub(crate) fn rows(&self, shape: &SelectAst) -> impl Iterator<Item = &crate::driver::Row> {
+        self.entries
+            .iter()
+            .filter(move |(known, _)| known == shape)
+            .flat_map(|(_, rows)| rows.iter())
+    }
+}
+
 /// How many target rows a relation reaches from one source row.
 #[doc(hidden)]
 pub trait Cardinality: Send + Sync + 'static {
@@ -862,6 +939,21 @@ pub trait Load<M: Model>: Send + Sync + 'static {
         parents: &[M],
         db: &E,
     ) -> impl Future<Output = Result<Vec<Self::Value>>> + Send;
+    /// Name the statement this load needs for `parents` so a batch can merge it with the
+    /// statements of other preloaders (D207). The default asks for nothing: the load sends
+    /// its own statements.
+    #[doc(hidden)]
+    fn plan(&self, _parents: &[M], _plan: &mut Plan) {}
+    /// As [`Load::load`], reading the rows a batch's [`Plan`] already fetched.
+    #[doc(hidden)]
+    fn load_planned<E: Executor>(
+        &self,
+        parents: &[M],
+        _fetched: &Fetched,
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self::Value>>> + Send {
+        self.load(parents, db)
+    }
     /// The columns this load adds to the parent statement (`eager_load`, D174): none for a
     /// preload.
     #[doc(hidden)]
@@ -905,6 +997,15 @@ pub trait LoadSet<M: Model>: Send + Sync + Sized + 'static {
         db: &E,
     ) -> impl Future<Output = Result<Vec<Self::Values>>> + Send;
     #[doc(hidden)]
+    fn plan(&self, parents: &[M], plan: &mut Plan);
+    #[doc(hidden)]
+    fn load_planned<E: Executor>(
+        &self,
+        parents: &[M],
+        fetched: &Fetched,
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self::Values>>> + Send;
+    #[doc(hidden)]
     fn eager_columns(&self) -> Vec<Node>;
     #[doc(hidden)]
     fn eager_many(&self) -> bool;
@@ -928,6 +1029,16 @@ impl<M: Model> LoadSet<M> for () {
     fn load<E: Executor>(
         &self,
         parents: &[M],
+        _db: &E,
+    ) -> impl Future<Output = Result<Vec<()>>> + Send {
+        let n = parents.len();
+        async move { Ok(vec![(); n]) }
+    }
+    fn plan(&self, _parents: &[M], _plan: &mut Plan) {}
+    fn load_planned<E: Executor>(
+        &self,
+        parents: &[M],
+        _fetched: &Fetched,
         _db: &E,
     ) -> impl Future<Output = Result<Vec<()>>> + Send {
         let n = parents.len();
@@ -974,6 +1085,22 @@ where
             Ok(heads.into_iter().zip(tails).collect())
         }
     }
+    fn plan(&self, parents: &[M], plan: &mut Plan) {
+        self.0.plan(parents, plan);
+        self.1.plan(parents, plan);
+    }
+    fn load_planned<E: Executor>(
+        &self,
+        parents: &[M],
+        fetched: &Fetched,
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self::Values>>> + Send {
+        async move {
+            let heads = self.0.load_planned(parents, fetched, db).await?;
+            let tails = self.1.load_planned(parents, fetched, db).await?;
+            Ok(heads.into_iter().zip(tails).collect())
+        }
+    }
     fn eager_columns(&self) -> Vec<Node> {
         let mut columns = self.0.eager_columns();
         columns.extend(self.1.eager_columns());
@@ -1004,7 +1131,7 @@ where
 
 /// A relation prepared for loading: optionally filtered, ordered and with relations
 /// of its own (`Post::comments.with(Comment::author)`).
-pub struct Include<R, N = ()> {
+pub struct Include<R: Relation, N = ()> {
     nested: N,
     /// Read soft-deleted target rows too (`with_deleted`, §6.7).
     deleted: bool,
@@ -1012,6 +1139,8 @@ pub struct Include<R, N = ()> {
     order: Vec<OrderAst>,
     /// Read from the parent statement's own JOIN (`Query::eager_load`, D174).
     joined: bool,
+    /// Target rows already in hand, reused instead of read ([`Include::available`], D207).
+    pool: Vec<R::Target>,
     _relation: PhantomData<fn() -> R>,
 }
 
@@ -1023,6 +1152,7 @@ impl<R: Relation> Include<R, ()> {
             filter: None,
             order: Vec::new(),
             joined: false,
+            pool: Vec::new(),
             _relation: PhantomData,
         }
     }
@@ -1045,6 +1175,7 @@ impl<R: Relation, N> Include<R, N> {
             filter: self.filter,
             order: self.order,
             joined: self.joined,
+            pool: self.pool,
             _relation: PhantomData,
         }
     }
@@ -1080,6 +1211,24 @@ impl<R: Relation, N> Include<R, N> {
         order.into_orders(&mut self.order);
         self
     }
+
+    /// Target rows already in hand (Rails `Preloader.new(.., available_records: pool)`): a
+    /// parent whose key matches one of them is given that row and its key is not read; when
+    /// every key is covered no statement is sent (D207).
+    ///
+    /// Only a `belongs_to` or `has_one` reaches one row, so only they take a pool. The pool is
+    /// used when the link is a single plain hop: a relation scope, a `filter` on the include,
+    /// a polymorphic type test or a `through` chain sends the statement as usual (Rails'
+    /// "queries when scoped"). The last row of a key wins.
+    #[must_use]
+    pub fn available<P>(mut self, pool: P) -> Self
+    where
+        R::Card: SingleCard,
+        P: IntoIterator<Item = R::Target>,
+    {
+        self.pool.extend(pool);
+        self
+    }
 }
 
 impl<R, N> Load<R::Source> for Include<R, N>
@@ -1094,51 +1243,199 @@ where
         parents: &[R::Source],
         db: &E,
     ) -> impl Future<Output = Result<Vec<Self::Value>>> + Send {
-        async move {
-            db.__report(&uses_of_type::<R>(crate::ast::UseContext::Preload))?;
-            let keys: Vec<Option<R::Key>> = parents.iter().map(R::source_key).collect();
-            let mut unique: Vec<R::Key> = Vec::new();
-            {
-                let mut seen = std::collections::HashSet::new();
-                for key in keys.iter().flatten() {
-                    if seen.insert(key.clone()) {
-                        unique.push(key.clone());
+        self.load_with(parents, None, db)
+    }
+
+    fn plan(&self, parents: &[R::Source], plan: &mut Plan) {
+        if self.joined {
+            return;
+        }
+        let (_, to_read) = self.split_pool(parents);
+        if to_read.is_empty() {
+            return;
+        }
+        let filter = self.filter.clone();
+        let order = self.order.clone();
+        let deleted = self.deleted;
+        plan.add(
+            self.select(&[]),
+            to_read.iter().map(SqlType::to_bind).collect(),
+            Box::new(move |chunk| select_of::<R>(filter.as_ref(), &order, deleted, chunk)),
+        );
+    }
+
+    fn load_planned<E: Executor>(
+        &self,
+        parents: &[R::Source],
+        fetched: &Fetched,
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self::Value>>> + Send {
+        self.load_with(parents, Some(fetched), db)
+    }
+
+    fn eager_columns(&self) -> Vec<Node> {
+        if !self.joined {
+            return Vec::new();
+        }
+        let mut columns = model_columns::<R::Target>();
+        columns.push(Node::IsNotNull(Box::new(joined_marker::<R>())));
+        columns
+    }
+
+    fn eager_many(&self) -> bool {
+        self.joined && !<R::Card as Cardinality>::SINGLE
+    }
+
+    fn load_rows<E: Executor>(
+        &self,
+        parents: &[R::Source],
+        groups: &[Vec<usize>],
+        rows: &[crate::driver::Row],
+        offset: usize,
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self::Value>>> + Send {
+        self.load_rows_of(parents, groups, rows, offset, db)
+    }
+}
+
+/// The statement that reads the targets of `chunk`'s keys, owner key last.
+fn select_of<R: Relation>(
+    filter: Option<&Node>,
+    order: &[OrderAst],
+    deleted: bool,
+    chunk: &[Bind],
+) -> SelectAst {
+    let mut columns = model_columns::<R::Target>();
+    let mut hops = R::hops();
+    if deleted && let Some(last) = hops.last_mut() {
+        last.scope.filter = crate::query::lift_soft_node::<R::Target>(last.scope.filter.take());
+    }
+    let (mut ast, first) =
+        chain_select_hops(&hops, <R::Target as Model>::TABLE, Vec::new());
+    columns.push(first.clone());
+    ast.columns = columns;
+    ast.and_filter(Node::In {
+        expr: Box::new(first),
+        list: chunk.iter().map(|k| Node::Bind(k.clone())).collect(),
+        negated: false,
+    });
+    if let Some(filter) = filter {
+        ast.and_filter(filter.clone());
+    }
+    apply_scope_shape(&mut ast, &R::hops());
+    ast.order.extend(order.iter().cloned());
+    ast
+}
+
+impl<R, N> Include<R, N>
+where
+    R: Relation,
+    N: LoadSet<R::Target>,
+{
+    /// The statement of this include for `chunk`'s keys.
+    fn select(&self, chunk: &[Bind]) -> SelectAst {
+        select_of::<R>(self.filter.as_ref(), &self.order, self.deleted, chunk)
+    }
+
+    /// Whether the pool may stand in for the statement: one plain link, no scope, no filter.
+    fn pool_applies(&self) -> bool {
+        if self.pool.is_empty() || self.filter.is_some() || !self.order.is_empty() {
+            return false;
+        }
+        let hops = R::hops();
+        let [hop] = hops.as_slice() else {
+            return false;
+        };
+        let scope = &hop.scope;
+        hop.extra.is_none()
+            && hop.to_table == <R::Target as Model>::TABLE
+            && scope.filter.is_none()
+            && scope.order.is_empty()
+            && !scope.distinct
+            && scope.pending.is_none()
+            && scope.limit.is_none()
+            && scope.offset.is_none()
+            && scope.joins.is_empty()
+    }
+
+    /// The pool rows that stand in for a parent's target, by key (the last row of a key
+    /// wins), and the distinct keys of `parents` they do not cover.
+    fn split_pool(&self, parents: &[R::Source]) -> (HashMap<R::Key, R::Target>, Vec<R::Key>) {
+        let mut unique: Vec<R::Key> = Vec::new();
+        let mut seen = std::collections::HashSet::new();
+        for key in parents.iter().filter_map(R::source_key) {
+            if seen.insert(key.clone()) {
+                unique.push(key);
+            }
+        }
+        let mut pooled: HashMap<R::Key, R::Target> = HashMap::new();
+        if self.pool_applies() {
+            // SINGLE-COLUMN ASSUMPTION (D207): a pool row's key is one column, `hop.to_col`.
+            // A relation over a column list reads each column's bind and matches the tuple.
+            let hops = R::hops();
+            let column = hops.first().and_then(|hop| {
+                <R::Target as Model>::COLUMNS
+                    .iter()
+                    .position(|c| c.name == hop.to_col)
+            });
+            if let Some(index) = column {
+                for row in &self.pool {
+                    let key = row
+                        .__binds()
+                        .get(index)
+                        .and_then(<R::Key as SqlType>::from_bind);
+                    if let Some(key) = key
+                        && seen.contains(&key)
+                    {
+                        pooled.insert(key, row.clone());
                     }
                 }
             }
+        }
+        unique.retain(|key| !pooled.contains_key(key));
+        (pooled, unique)
+    }
+
+    fn load_with<E: Executor>(
+        &self,
+        parents: &[R::Source],
+        fetched: Option<&Fetched>,
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<<Self as Load<R::Source>>::Value>>> + Send {
+        async move {
+            db.__report(&uses_of_type::<R>(crate::ast::UseContext::Preload))?;
+            let keys: Vec<Option<R::Key>> = parents.iter().map(R::source_key).collect();
+            let (pooled, unique) = self.split_pool(parents);
             let width = <R::Target as Model>::COLUMNS.len();
-            let mut rows: Vec<(R::Target, Option<R::Key>)> = Vec::new();
-            // One statement per `BIND_CHUNK` keys: a statement binds at most 32766 values on
-            // SQLite and 65535 on PostgreSQL. A parent's rows all come from its key's chunk.
-            for chunk in unique.chunks(BIND_CHUNK) {
-                let mut columns = model_columns::<R::Target>();
-                let mut hops = R::hops();
-                if self.deleted && let Some(last) = hops.last_mut() {
-                    last.scope.filter =
-                        crate::query::lift_soft_node::<R::Target>(last.scope.filter.take());
+            let mut rows: Vec<(R::Target, Option<R::Key>)> = pooled
+                .into_iter()
+                .map(|(key, target)| (target, Some(key)))
+                .collect();
+            if let Some(fetched) = fetched {
+                // A batch read the union of its members' keys in one statement: keep the rows
+                // of this include's own keys.
+                let wanted: std::collections::HashSet<&R::Key> = unique.iter().collect();
+                for row in fetched.rows(&self.select(&[])) {
+                    let owner = <R::Key as SqlType>::decode(row, width)?;
+                    if owner.as_ref().is_some_and(|key| wanted.contains(key)) {
+                        rows.push((<R::Target as Model>::__found(row, 0)?, owner));
+                    }
                 }
-                let (mut ast, first) =
-                    chain_select_hops(&hops, <R::Target as Model>::TABLE, Vec::new());
-                columns.push(first.clone());
-                ast.columns = columns;
-                ast.and_filter(Node::In {
-                    expr: Box::new(first),
-                    list: chunk.iter().map(|k| Node::Bind(k.to_bind())).collect(),
-                    negated: false,
-                });
-                if let Some(filter) = &self.filter {
-                    ast.and_filter(filter.clone());
-                }
-                apply_scope_shape(&mut ast, &R::hops());
-                ast.order.extend(self.order.iter().cloned());
-                if !ast.is_empty_set() {
-                    let statement = crate::render::select(&ast, db.dialect())?;
-                    let fetched = db.__fetch(statement).await?;
-                    for row in &fetched {
-                        rows.push((
-                            <R::Target as Model>::__found(row, 0)?,
-                            <R::Key as SqlType>::decode(row, width)?,
-                        ));
+            } else {
+                // One statement per `BIND_CHUNK` keys: a statement binds at most 32766 values on
+                // SQLite and 65535 on PostgreSQL. A parent's rows all come from its key's chunk.
+                for chunk in unique.chunks(BIND_CHUNK) {
+                    let binds: Vec<Bind> = chunk.iter().map(SqlType::to_bind).collect();
+                    let ast = self.select(&binds);
+                    if !ast.is_empty_set() {
+                        let statement = crate::render::select(&ast, db.dialect())?;
+                        let read = db.__fetch(statement).await?;
+                        for row in &read {
+                            rows.push((
+                                <R::Target as Model>::__found(row, 0)?,
+                                <R::Key as SqlType>::decode(row, width)?,
+                            ));
+                        }
                     }
                 }
             }
@@ -1186,27 +1483,14 @@ where
         }
     }
 
-    fn eager_columns(&self) -> Vec<Node> {
-        if !self.joined {
-            return Vec::new();
-        }
-        let mut columns = model_columns::<R::Target>();
-        columns.push(Node::IsNotNull(Box::new(joined_marker::<R>())));
-        columns
-    }
-
-    fn eager_many(&self) -> bool {
-        self.joined && !<R::Card as Cardinality>::SINGLE
-    }
-
-    fn load_rows<E: Executor>(
+    fn load_rows_of<E: Executor>(
         &self,
         parents: &[R::Source],
         groups: &[Vec<usize>],
         rows: &[crate::driver::Row],
         offset: usize,
         db: &E,
-    ) -> impl Future<Output = Result<Vec<Self::Value>>> + Send {
+    ) -> impl Future<Output = Result<Vec<<Self as Load<R::Source>>::Value>>> + Send {
         async move {
             if !self.joined {
                 return self.load(parents, db).await;
@@ -1363,6 +1647,15 @@ pub trait RelationOps: Relation {
         Self::Target: crate::model::SoftDelete,
     {
         Include::<Self, ()>::new().with_deleted()
+    }
+
+    /// Target rows already in hand, used instead of read ([`Include::available`], D207).
+    fn available<P>(self, pool: P) -> Include<Self, ()>
+    where
+        Self::Card: SingleCard,
+        P: IntoIterator<Item = Self::Target>,
+    {
+        Include::<Self, ()>::new().available(pool)
     }
 
     /// Source rows that have at least one related row (`EXISTS`).
@@ -1619,5 +1912,148 @@ impl<M: Model, L: LoadSet<M>> SameSet<M> for L {
     type Me = L;
     fn same(values: &Self::Values) -> &Self::Values {
         values
+    }
+}
+
+// ---------------------------------------------------------------------------
+// A preloader over rows already in hand (Rails `Preloader`, D207).
+//
+// `Preloader::on(rows).with(Post::author).run(&db)` loads the relations for rows the caller
+// holds with the statements `Query::with(..).preload(rows, db)` sends (D185); a relation can be
+// given target rows that are reused instead of read ([`Include::available`]). Rows of several
+// models load together with `also`: includes of different preloaders that read the same target,
+// key and scope share one statement (Rails' grouped preloader). Only the first level of each
+// preloader is grouped.
+
+/// Relations to load for rows of one model that are already in hand.
+pub struct Preloader<M: Model, L: LoadSet<M> = ()> {
+    rows: Vec<M>,
+    loads: L,
+}
+
+impl<M: Model> Preloader<M, ()> {
+    /// Preload for `rows`. The loaded rows come back in the order given.
+    #[must_use]
+    pub const fn on(rows: Vec<M>) -> Self {
+        Self { rows, loads: () }
+    }
+}
+
+impl<M: Model, L: LoadSet<M>> Preloader<M, L> {
+    /// Load a relation: a relation constant or an [`Include`](Include)
+    /// (`Post::author.available(authors)`). The result type gains its accessor, as on `Query`.
+    #[must_use]
+    pub fn with<P: Preload<M>>(self, preload: P) -> Preloader<M, (P::Spec, L)> {
+        Preloader {
+            rows: self.rows,
+            loads: (preload.into_load(), self.loads),
+        }
+    }
+
+    /// Load the relations: one statement per relation, none for a relation whose keys the
+    /// `available` rows cover, none when there are no rows.
+    ///
+    /// # Errors
+    ///
+    /// The database error of a statement, or `Error::NotFound` for a required relation
+    /// whose target is missing.
+    pub async fn run<E: Executor>(self, db: &E) -> Result<Vec<L::Output>> {
+        let mut plan = Plan::default();
+        self.plan(&mut plan);
+        let fetched = plan.run(db).await?;
+        self.fill(&fetched, db).await
+    }
+
+    /// Load this preloader's relations together with another's: includes that read the same
+    /// target, key and scope are one statement. The result is a pair of the two results
+    /// (nested for more: `((a, b), c)`).
+    #[must_use]
+    pub const fn also<P: Participant>(self, other: P) -> Group<Self, P> {
+        Group { first: self, second: other }
+    }
+}
+
+/// Something a [`Group`] loads: a preloader, or a group of them.
+pub trait Participant: Sized + Send {
+    /// What it returns.
+    type Output: Send;
+    #[doc(hidden)]
+    fn plan(&self, plan: &mut Plan);
+    #[doc(hidden)]
+    fn fill<E: Executor>(
+        self,
+        fetched: &Fetched,
+        db: &E,
+    ) -> impl Future<Output = Result<Self::Output>> + Send;
+}
+
+impl<M: Model, L: LoadSet<M>> Participant for Preloader<M, L> {
+    type Output = Vec<L::Output>;
+
+    fn plan(&self, plan: &mut Plan) {
+        self.loads.plan(&self.rows, plan);
+    }
+
+    fn fill<E: Executor>(
+        self,
+        fetched: &Fetched,
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<L::Output>>> + Send {
+        async move {
+            let values = self.loads.load_planned(&self.rows, fetched, db).await?;
+            Ok(self
+                .rows
+                .into_iter()
+                .zip(values)
+                .map(|(row, values)| L::wrap(row, values))
+                .collect())
+        }
+    }
+}
+
+/// Preloaders for rows of several models, loaded together (`Preloader::also`).
+pub struct Group<A, B> {
+    first: A,
+    second: B,
+}
+
+impl<A: Participant, B: Participant> Group<A, B> {
+    /// Load every member; includes with an equal statement shape send one statement.
+    ///
+    /// # Errors
+    ///
+    /// As [`Preloader::run`].
+    pub async fn run<E: Executor>(self, db: &E) -> Result<(A::Output, B::Output)> {
+        let mut plan = Plan::default();
+        self.plan(&mut plan);
+        let fetched = plan.run(db).await?;
+        self.fill(&fetched, db).await
+    }
+
+    /// Add another member.
+    #[must_use]
+    pub const fn also<P: Participant>(self, other: P) -> Group<Self, P> {
+        Group { first: self, second: other }
+    }
+}
+
+impl<A: Participant, B: Participant> Participant for Group<A, B> {
+    type Output = (A::Output, B::Output);
+
+    fn plan(&self, plan: &mut Plan) {
+        self.first.plan(plan);
+        self.second.plan(plan);
+    }
+
+    fn fill<E: Executor>(
+        self,
+        fetched: &Fetched,
+        db: &E,
+    ) -> impl Future<Output = Result<(A::Output, B::Output)>> + Send {
+        async move {
+            let first = self.first.fill(fetched, db).await?;
+            let second = self.second.fill(fetched, db).await?;
+            Ok((first, second))
+        }
     }
 }
