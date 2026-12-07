@@ -4649,6 +4649,71 @@ post.assoc(Post::comments).find_most_recent(db).await?;   // another relation's 
 ```
 
 `tests/hb_features.rs` runs this page on SQLite and Postgres (`guide_reflection_page`).
+## 119. Rows that cannot be written, values that tidy themselves, tokens, and touches that wait (RR, D219)
+
+Five Rails record features that a record-as-value model can state in types.
+
+**`readonly` is a row type.** `Query::readonly()` hands back `Readonly<M>` rows. A `Readonly` row can
+be read (`attribute(col)`, `Serialize`, `Debug`) and has no `change`, `delete`, `touch` or
+association writer, so Rails' `ReadOnlyRecord` is a compile error. `.writable()` is `readonly(false)`;
+`into_writable()` is Rails' `dup`, the one explicit way out.
+
+```rust,ignore
+let rows = Widget::query().order_by(Widget::id).readonly().all(db).await?;   // Vec<Readonly<Widget>>
+let code = rows[0].attribute(Widget::code);                                    // Option<String>
+rows[0].change();            // error: no method `change` on `Readonly<Widget>`
+let plain = Widget::query().readonly().writable().first(db).await?;           // readonly(false)
+```
+
+**`normalizes` is `#[column(normalize = f)]`.** `f` runs on every value a create shape or a changeset
+writes to the column (a nullable column's `f` may return `None`); `Model::normalize_<field>(v)` is the
+value a finder compares with. A row read from the database is not normalized, and neither are
+`update_all`, `insert_many` and `upsert`.
+
+```rust,ignore
+#[column(normalize = titlecase)] pub name: Option<String>,    // fn(String) -> Option<String>
+#[column(normalize = shout)]     pub code: String,            // fn(String) -> String
+
+Widget::new().name("fly HIGH").code("  ab1 ").create(db).await?;   // "Fly High", "AB1"
+Widget::query().filter(Widget::code.eq(Widget::normalize_code(" ab1"))).one(db).await?;
+```
+
+**`has_secure_token` is `#[column(secure_token)]`.** A `String` column gets a random base58 token on
+create unless the caller set one; `secure_token(length = 36)` sets the length (under 24 does not
+compile), `secure_token(initialize)` puts it in `Model::new()` already. `record.regenerate(Widget::token, db)`
+replaces it.
+
+```rust,ignore
+#[column(secure_token)]              pub token: String,       // 24 characters
+#[column(secure_token(length = 36))] pub auth_token: String,
+let again = widget.regenerate(Widget::token, db).await?;
+```
+
+**`touch(time:)` and `touch_later`.** `touch_at(time, db)` and `touch_columns_at(cols, time, db)` stamp
+`time`. `touch_later(db)` inside a transaction queues the `UPDATE`: it goes out once, just before the commit (a savepoint release sends nothing), and a rollback of the savepoint drops it; rows read meanwhile still hold the
+old stamps, the row it returns holds the new ones. `belongs_to(.., touch = happy_at)` also stamps the
+parent's `happy_at`. `touch_columns` refuses a `#[column(readonly)]` column at compile time.
+
+```rust,ignore
+let tx = db.begin().await?;
+touched.touch_later(&tx).await?;                    // no statement yet
+assert_eq!(touched.reload(&tx).await?.updated_at, then);
+tx.commit().await?;                                  // the one UPDATE
+```
+
+**Guards, not blocks.** `Model.no_touching { .. }` and `Model.suppress { .. }` are executors you hold:
+`let quiet = db.no_touching::<Widget>();` then `widget.touch(&quiet)` leaves the stamps alone, and
+`db.suppress::<Widget>()` makes a `create`/`update` through it answer `Error::Suppressed`. Code that
+holds another executor is not affected, and there is no thread state to restore.
+
+**`#[transient]` and `readonly` relations.** `#[transient] #[validate(length(min = 1))] nickname: String`
+is a field with no column: the create shape and changeset set it, the rules read it, nothing stores it.
+`#[has_many(frozen_toys: Toy, foreign_key = pet_id, readonly)]` (Rails `-> { readonly }`) loads
+`Readonly<Toy>` rows. `#[column(normalize = f)]` columns normalize in `eq`, `ne`, `in_list`, `update_all`
+and `insert_many` as well. A virtual `attribute :x, :decimal` with precision and scale, and a write from
+inside a hook, are known gaps (`transient-decimal-cast`, `hook-writes`). `tests/rr_features.rs` runs this page on SQLite and
+Postgres (`guide_record_page`); `tests/ui/rr_*.rs` are the programs that must not compile.
+
 ## 120. What loco-orm refuses that Rails refuses (SA, D220)
 
 Rails finds these mistakes when the line runs; here the compiler finds them. Each is a trybuild probe (`tests/ui/sa_*.rs`), and `tests/sa_features.rs` runs the page below on SQLite and Postgres (`guide_sa_page`).

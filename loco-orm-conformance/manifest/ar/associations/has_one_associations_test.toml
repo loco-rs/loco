@@ -561,7 +561,7 @@ area = "associations"
 ruby = "test_cant_save_readonly_association"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "deferred(readonly-records)"
+status = "port"
 tags = ["t1e:was:compile-fail"]
 
 [[test]]
@@ -836,7 +836,7 @@ area = "associations"
 ruby = "test_has_one_with_touch_option_on_create"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "deferred(touch-later)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]

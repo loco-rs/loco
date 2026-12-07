@@ -769,8 +769,7 @@ ruby = "test_find_with_readonly_option"
 class = "RelationTest"
 kind = "def"
 status = "port"
-decision = "D162"
-tags = ["spec-gap:11:readonly"]
+tags = []
 
 [[test]]
 id = "relations__test_eager_association_loading_of_stis_with_multiple_references"

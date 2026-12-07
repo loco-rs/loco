@@ -425,6 +425,22 @@ impl<E: Executor> Executor for Cached<'_, E> {
         self.inner.__in_transaction()
     }
 
+    fn __later(&self, key: String, columns: Vec<&'static str>, statement: Statement) -> bool {
+        self.inner.__later(key, columns, statement)
+    }
+
+    fn __take_later(&self, key: &str) -> Option<Vec<&'static str>> {
+        self.inner.__take_later(key)
+    }
+
+    fn __no_touch(&self, table: &str) -> bool {
+        self.inner.__no_touch(table)
+    }
+
+    fn __suppressed(&self, table: &str) -> bool {
+        self.inner.__suppressed(table)
+    }
+
     fn __bulk_pool(&self) -> Option<&Db> {
         let pool = self.inner.__bulk_pool()?;
         self.dirty();
