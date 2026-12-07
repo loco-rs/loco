@@ -101,7 +101,7 @@ async fn finder__test_find_by_with_composite_primary_key() {
     // `Cpk::Review.find_by(book: book)`: `where(book:)` over the foreign key `(author_id, number)`.
     let cx = Cx::new(CPK_BOOKS).await;
     let tx = cx.tx().await;
-    let book = CrBook::find((Id::new(GENERATED_BOOK.0), GENERATED_BOOK.1), &tx).await.unwrap();
+    let book = CrBook::find((Id::new(i64::from(GENERATED_BOOK.0)), GENERATED_BOOK.1), &tx).await.unwrap();
     let review = CrReview::query()
         .filter(CrReview::book.is(&book).unwrap())
         .first(&tx)
@@ -114,7 +114,7 @@ async fn finder__test_find_by_with_composite_primary_key() {
 async fn finder__test_find_by_with_composite_primary_key_and_query_caching() {
     let cx = Cx::new(CPK_BOOKS).await;
     let tx = cx.tx().await;
-    let book = CrBook::find((Id::new(GENERATED_BOOK.0), GENERATED_BOOK.1), &tx).await.unwrap();
+    let book = CrBook::find((Id::new(i64::from(GENERATED_BOOK.0)), GENERATED_BOOK.1), &tx).await.unwrap();
     let cache = Cached::new(&tx);
     let (_, sql) = capture(async {
         let find = || async {
