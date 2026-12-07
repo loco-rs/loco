@@ -1,0 +1,5 @@
+error[E0599]: no method named `with_default_isolation` found for reference `&loco_orm::Savepoint<'_>` in the current scope
+ --> tests/ui/transactions_transaction_isolation__test_with_transaction_isolation_level_cannot_be_changed_within_the_block.rs:8:16
+  |
+8 |             sp.with_default_isolation(Isolation::Serializable)?;
+  |                ^^^^^^^^^^^^^^^^^^^^^^ method not found in `&loco_orm::Savepoint<'_>`

@@ -1,0 +1,5 @@
+error[E0599]: no method named `with_default_isolation` found for reference `&Transaction<'_>` in the current scope
+ --> tests/ui/transactions_transaction_isolation__test_with_transaction_isolation_level_cannot_be_set_within_open_transaction.rs:7:12
+  |
+7 |         tx.with_default_isolation(Isolation::RepeatableRead)?;
+  |            ^^^^^^^^^^^^^^^^^^^^^^ method not found in `&Transaction<'_>`
