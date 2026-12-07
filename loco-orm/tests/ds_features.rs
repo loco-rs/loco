@@ -70,6 +70,20 @@ pub struct T8 {
     pub v: i32,
 }
 
+/// `belongs_to :bob_firm, -> { where name: "Bob" }`: the link's scope is the new firm's default.
+#[model(table = "ds_firms")]
+pub struct Firm {
+    pub id: Id<Firm>,
+    pub name: Option<String>,
+}
+
+#[model(table = "ds_clients")]
+#[belongs_to(bob_firm: Firm, foreign_key = firm_id, scope = |q| q.filter(Firm::name.eq("Bob")))]
+pub struct Client {
+    pub id: Id<Client>,
+    pub firm_id: Option<Id<Firm>>,
+}
+
 /// A default scope on the first table: `where(v: 5)`.
 #[model(table = "ds_t1", default_scope = five)]
 pub struct Scoped {
@@ -99,7 +113,9 @@ impl<L> Ranked for Query<T1, T1, L> {
     }
 }
 
-const SQLITE_DDL: [&str; 8] = [
+const SQLITE_DDL: [&str; 10] = [
+    "CREATE TABLE ds_firms (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT)",
+    "CREATE TABLE ds_clients (id INTEGER PRIMARY KEY AUTOINCREMENT, firm_id INTEGER)",
     "CREATE TABLE ds_t1 (id INTEGER PRIMARY KEY AUTOINCREMENT, k INTEGER NOT NULL, v INTEGER NOT NULL)",
     "CREATE TABLE ds_t2 (id INTEGER PRIMARY KEY AUTOINCREMENT, k INTEGER NOT NULL, v INTEGER NOT NULL)",
     "CREATE TABLE ds_t3 (id INTEGER PRIMARY KEY AUTOINCREMENT, k INTEGER NOT NULL, v INTEGER NOT NULL)",
@@ -110,7 +126,11 @@ const SQLITE_DDL: [&str; 8] = [
     "CREATE TABLE ds_t8 (id INTEGER PRIMARY KEY AUTOINCREMENT, k INTEGER NOT NULL, v INTEGER NOT NULL)",
 ];
 
-const POSTGRES_DDL: [&str; 16] = [
+const POSTGRES_DDL: [&str; 20] = [
+    "DROP TABLE IF EXISTS ds_firms",
+    "DROP TABLE IF EXISTS ds_clients",
+    "CREATE TABLE ds_firms (id bigserial PRIMARY KEY, name text)",
+    "CREATE TABLE ds_clients (id bigserial PRIMARY KEY, firm_id bigint)",
     "DROP TABLE IF EXISTS ds_t1",
     "DROP TABLE IF EXISTS ds_t2",
     "DROP TABLE IF EXISTS ds_t3",
@@ -229,6 +249,19 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .create(Scoped::new().k(1), db)
         .await?;
     assert_eq!(with.v, 6);
+    // A belongs_to build and create start the new row from the link's scope; an explicit value
+    // beats that default.
+    let client = Client::new().create(db).await?;
+    let proxy = client.assoc(Client::bob_firm);
+    assert_eq!(proxy.build(Firm::new()).get(Firm::name), Some("Bob".to_owned()));
+    assert_eq!(
+        proxy.build(Firm::new().name("Alice")).get(Firm::name),
+        Some("Alice".to_owned())
+    );
+    let (_, bob) = proxy.create(Firm::new(), db).await?;
+    assert_eq!(bob.name.as_deref(), Some("Bob"));
+    let (_, alice) = proxy.create(Firm::new().name("Alice"), db).await?;
+    assert_eq!(alice.name.as_deref(), Some("Alice"));
     Ok(())
 }
 
@@ -248,6 +281,9 @@ async fn postgres() -> Result<()> {
     every_check(&db, &POSTGRES_DDL).await?;
     for i in 1..=8 {
         raw::execute(&format!("DROP TABLE ds_t{i}")).run(&db).await?;
+    }
+    for table in ["ds_firms", "ds_clients"] {
+        raw::execute(&format!("DROP TABLE {table}")).run(&db).await?;
     }
     Ok(())
 }

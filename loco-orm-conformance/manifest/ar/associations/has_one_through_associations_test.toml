@@ -468,7 +468,7 @@ class = "HasOneThroughAssociationsTest"
 kind = "def"
 status = "na(R17)"
 decision = "D205"
-tags = ["was:na(R01)", "d217:was:deferred(default-scope)", "spec:12.4"]
+tags = ["was:na(R01)", "d217:was:deferred(default-scope)", "spec:type-guaranteed:no-ambient-scope"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_loading_cpk_association_with_unpersisted_owner"
