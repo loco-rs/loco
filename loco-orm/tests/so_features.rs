@@ -20,6 +20,24 @@ use std::sync::{Arc, Mutex};
 use loco_orm::prelude::*;
 use loco_orm::{raw, Clock, ConnectOptions, Dialect};
 
+/// The sorted titles of the posts a loaded author carries.
+macro_rules! posts_of {
+    ($a:expr) => {{
+        let mut v: Vec<String> = $a.posts().iter().map(|p| p.title.clone()).collect();
+        v.sort();
+        v
+    }};
+}
+
+/// The sorted bodies of the notes a loaded author carries.
+macro_rules! notes_of {
+    ($a:expr) => {{
+        let mut v: Vec<String> = $a.notes().iter().map(|n| n.body.clone()).collect();
+        v.sort();
+        v
+    }};
+}
+
 /// A clock a test moves: seconds since the epoch.
 #[derive(Clone)]
 struct Moving(Arc<AtomicI64>);
@@ -40,6 +58,7 @@ const T2: i64 = T0 + 7200;
 
 #[model(table = "so_authors")]
 #[has_many(posts: Post, dependent = delete)]
+#[has_many(notes: Note, through = posts, source = notes)]
 pub struct Author {
     pub id: Id<Author>,
     pub name: String,
@@ -83,6 +102,86 @@ pub struct Note {
     pub deleted_at: Option<Timestamp>,
 }
 
+static SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+static HISTORY: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+fn log(event: impl Into<String>) {
+    HISTORY.lock().unwrap().push(event.into());
+}
+
+fn history() -> Vec<String> {
+    std::mem::take(&mut *HISTORY.lock().unwrap())
+}
+
+#[model(table = "so_tallies")]
+#[has_many(docs: Doc)]
+pub struct Tally {
+    pub id: Id<Tally>,
+    #[column(default)]
+    pub docs_count: i32,
+}
+
+/// A soft-delete model with hooks and a counter cache.
+#[model(table = "so_docs", callbacks)]
+#[belongs_to(tally: Tally, counter_cache = docs_count)]
+pub struct Doc {
+    pub id: Id<Doc>,
+    pub tally_id: Id<Tally>,
+    pub title: String,
+    pub weight: i32,
+    #[soft_delete]
+    pub deleted_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+impl Callbacks for Doc {
+    fn before_update(changes: &mut Draft<'_, Self>) -> Result<()> {
+        let _ = changes;
+        log("before_update");
+        Ok(())
+    }
+
+    fn before_delete(&self) -> Result<()> {
+        log("before_delete");
+        Ok(())
+    }
+
+    async fn after_write<E: Executor>(&self, op: Op, _db: &E) -> Result<()> {
+        log(format!("after_write:{op:?}"));
+        Ok(())
+    }
+}
+
+/// `dependent = nullify` on a soft child, `dependent = restrict` on another.
+#[model(table = "so_pens")]
+#[has_many(inks: Ink, dependent = nullify)]
+#[has_many(caps: Cap, dependent = restrict)]
+pub struct Pen {
+    pub id: Id<Pen>,
+    pub name: String,
+    #[soft_delete]
+    pub deleted_at: Option<Timestamp>,
+}
+
+#[model(table = "so_inks")]
+#[belongs_to(pen: Pen)]
+pub struct Ink {
+    pub id: Id<Ink>,
+    pub pen_id: Option<Id<Pen>>,
+    #[soft_delete]
+    pub deleted_at: Option<Timestamp>,
+}
+
+#[model(table = "so_caps")]
+#[belongs_to(pen: Pen)]
+pub struct Cap {
+    pub id: Id<Cap>,
+    pub pen_id: Id<Pen>,
+    #[soft_delete]
+    pub deleted_at: Option<Timestamp>,
+}
+
 fn mine(q: Query<Memo>) -> Query<Memo> {
     q.filter(Memo::owner.eq("me"))
 }
@@ -97,7 +196,7 @@ pub struct Memo {
     pub deleted_at: Option<Timestamp>,
 }
 
-const SQLITE_DDL: [&str; 6] = [
+const SQLITE_DDL: &[&str] = &[
     "CREATE TABLE so_authors (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, \
      deleted_at TEXT)",
     "CREATE TABLE so_posts (id INTEGER PRIMARY KEY AUTOINCREMENT, \
@@ -110,11 +209,27 @@ const SQLITE_DDL: [&str; 6] = [
      post_id INTEGER NOT NULL REFERENCES so_posts(id), body TEXT NOT NULL, deleted_at TEXT)",
     "CREATE TABLE so_memos (id INTEGER PRIMARY KEY AUTOINCREMENT, owner TEXT NOT NULL, \
      body TEXT NOT NULL, deleted_at TEXT)",
+    "CREATE TABLE so_tallies (id INTEGER PRIMARY KEY AUTOINCREMENT, \
+     docs_count INTEGER NOT NULL DEFAULT 0)",
+    "CREATE TABLE so_docs (id INTEGER PRIMARY KEY AUTOINCREMENT, \
+     tally_id INTEGER NOT NULL REFERENCES so_tallies(id), title TEXT NOT NULL, weight INTEGER NOT NULL, \
+     deleted_at TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)",
+    "CREATE TABLE so_pens (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, \
+     deleted_at TEXT)",
+    "CREATE TABLE so_inks (id INTEGER PRIMARY KEY AUTOINCREMENT, \
+     pen_id INTEGER REFERENCES so_pens(id), deleted_at TEXT)",
+    "CREATE TABLE so_caps (id INTEGER PRIMARY KEY AUTOINCREMENT, \
+     pen_id INTEGER NOT NULL REFERENCES so_pens(id), deleted_at TEXT)",
     // The unique key that ignores deleted rows is a partial index (§10.3).
     "CREATE UNIQUE INDEX so_posts_title_live ON so_posts (title) WHERE deleted_at IS NULL",
 ];
 
-const POSTGRES_DDL: [&str; 11] = [
+const POSTGRES_DDL: &[&str] = &[
+    "DROP TABLE IF EXISTS so_caps",
+    "DROP TABLE IF EXISTS so_inks",
+    "DROP TABLE IF EXISTS so_pens",
+    "DROP TABLE IF EXISTS so_docs",
+    "DROP TABLE IF EXISTS so_tallies",
     "DROP TABLE IF EXISTS so_notes",
     "DROP TABLE IF EXISTS so_comments",
     "DROP TABLE IF EXISTS so_posts",
@@ -133,6 +248,15 @@ const POSTGRES_DDL: [&str; 11] = [
      deleted_at timestamptz)",
     "CREATE TABLE so_memos (id bigserial PRIMARY KEY, owner text NOT NULL, \
      body text NOT NULL, deleted_at timestamptz)",
+    "CREATE TABLE so_tallies (id bigserial PRIMARY KEY, docs_count integer NOT NULL DEFAULT 0)",
+    "CREATE TABLE so_docs (id bigserial PRIMARY KEY, \
+     tally_id bigint NOT NULL REFERENCES so_tallies(id), title text NOT NULL, weight integer NOT NULL, \
+     deleted_at timestamptz, created_at timestamptz NOT NULL, updated_at timestamptz NOT NULL)",
+    "CREATE TABLE so_pens (id bigserial PRIMARY KEY, name text NOT NULL, deleted_at timestamptz)",
+    "CREATE TABLE so_inks (id bigserial PRIMARY KEY, pen_id bigint REFERENCES so_pens(id), \
+     deleted_at timestamptz)",
+    "CREATE TABLE so_caps (id bigserial PRIMARY KEY, \
+     pen_id bigint NOT NULL REFERENCES so_pens(id), deleted_at timestamptz)",
     "CREATE UNIQUE INDEX so_posts_title_live ON so_posts (title) WHERE deleted_at IS NULL",
 ];
 
@@ -511,19 +635,271 @@ async fn guide_soft_delete(db: &Db, world: &World) -> Result<()> {
     Ok(())
 }
 
+/// eager_load, join_on and a `through` chain read soft rows as every other read does, and
+/// `with_deleted` / `only_deleted` reach every soft link they name.
+async fn relations(db: &Db, clock: &Moving) -> Result<()> {
+    clock.0.store(T2 + 1000, Ordering::SeqCst);
+    let yan = Author::new().name("Yan").create(db).await?;
+    let y1 = Post::new().author_id(yan.id).title("Y1").create(db).await?;
+    let y2 = Post::new().author_id(yan.id).title("Y2").create(db).await?;
+    Note::new().post_id(y1.id).body("n-y1").create(db).await?;
+    Note::new().post_id(y2.id).body("n-y2").create(db).await?;
+    clock.0.store(T2 + 2000, Ordering::SeqCst);
+    // y2 and its note are marked: the post by `delete` (which marks its note too).
+    y2.clone().delete(db).await?;
+    let by_yan = || Author::filter(Author::id.eq(yan.id));
+
+    // eager_load: the join's ON carries the filter, `with_deleted` lifts it, `only_deleted` flips it.
+    let live = by_yan().eager_load(Author::posts).one(db).await?;
+    assert_eq!(posts_of!(live), ["Y1"]);
+    let all = by_yan().eager_load(Author::posts.with_deleted()).one(db).await?;
+    assert_eq!(posts_of!(all), ["Y1", "Y2"]);
+    let only = by_yan().eager_load(Author::posts.only_deleted()).one(db).await?;
+    assert_eq!(posts_of!(only), ["Y2"]);
+    for d in [Dialect::Sqlite, Dialect::Postgres] {
+        let on = |q: String| q.split(" ON ").nth(1).and_then(|t| t.split(" WHERE ").next()).unwrap_or_default().to_owned();
+        let live = on(by_yan().eager_load(Author::posts).to_sql(d)?);
+        let all = on(by_yan().eager_load(Author::posts.with_deleted()).to_sql(d)?);
+        let only = on(by_yan().eager_load(Author::posts.only_deleted()).to_sql(d)?);
+        assert!(live.contains(r#""so_posts"."deleted_at" IS NULL"#), "{d:?} {live}");
+        assert!(!all.contains("deleted_at"), "{d:?} {all}");
+        assert!(only.contains(r#""so_posts"."deleted_at" IS NOT NULL"#), "{d:?} {only}");
+    }
+    // A filter on an eager_load relation is not a join: refused, not ignored.
+    assert!(by_yan()
+        .eager_load(Author::posts.filter(Post::title.eq("Y1")))
+        .all(db)
+        .await
+        .is_err());
+
+    // join_on / join_as on a soft model add the filter to the ON.
+    for d in [Dialect::Sqlite, Dialect::Postgres] {
+        let q = Author::query()
+            .join_on::<Post, _, _>(Post::author_id.eq(Author::id))
+            .select(Author::id)
+            .to_sql(d)?;
+        assert!(
+            q.contains(r#"ON "so_posts"."author_id" = "so_authors"."id" AND "so_posts"."deleted_at" IS NULL"#),
+            "{d:?} {q}"
+        );
+    }
+    assert_eq!(
+        Author::query()
+            .join_on::<Post, _, _>(Post::author_id.eq(Author::id))
+            .filter(Author::id.eq(yan.id))
+            .count(db)
+            .await?,
+        1,
+        "only Y1 is a live post to join"
+    );
+
+    // through chain: authors -> posts (soft) -> notes (soft).
+    let live = by_yan().with(Author::notes).one(db).await?;
+    assert_eq!(notes_of!(live), ["n-y1"]);
+    let lifted = by_yan().with(Author::notes.with_deleted()).one(db).await?;
+    assert_eq!(notes_of!(lifted), ["n-y1", "n-y2"], "both soft links lift");
+    let marked = by_yan().with(Author::notes.only_deleted()).one(db).await?;
+    assert!(notes_of!(marked).is_empty(), "only_deleted flips the target link; the post link stays live");
+    assert_eq!(
+        Author::query().join(Author::notes).filter(Author::id.eq(yan.id)).count(db).await?,
+        1
+    );
+    assert_eq!(y1.title, "Y1");
+    Ok(())
+}
+
+/// Delete and restore run the model's hooks, move the counter cache, and a record in hand
+/// is written by key whatever its marker.
+async fn hooks_and_counters(db: &Db, clock: &Moving) -> Result<()> {
+    clock.0.store(T2 + 3000, Ordering::SeqCst);
+    let tally = Tally::new().create(db).await?;
+    let a = Doc::new().tally_id(tally.id).title("a").weight(5).create(db).await?;
+    let b = Doc::new().tally_id(tally.id).title("b").weight(1000).create(db).await?;
+    let count = async || -> Result<i32> { Ok(tally.reload(db).await?.docs_count) };
+    assert_eq!(count().await?, 2);
+    history();
+
+    // delete: the delete hooks run, as for a plain delete, and the counter moves down
+    clock.0.store(T2 + 3100, Ordering::SeqCst);
+    b.clone().delete(db).await?;
+    assert_eq!(history(), ["before_delete", "after_write:Delete"]);
+    assert_eq!(count().await?, 1);
+    let marked = Doc::query().only_deleted().one(db).await?;
+    assert_eq!(marked.title, "b");
+    assert_eq!(marked.deleted_at, Some(at(T2 + 3100)));
+
+    // a record in hand is written by key: update and touch work on a marked row and leave
+    // the marker (ruling: the marker hides a row from queries, not from its own record)
+    clock.0.store(T2 + 3200, Ordering::SeqCst);
+    let renamed = marked.clone().change().title("b2").update(db).await?;
+    assert_eq!(history(), ["before_update", "after_write:Update"]);
+    assert_eq!(renamed.deleted_at, Some(at(T2 + 3100)));
+    clock.0.store(T2 + 3300, Ordering::SeqCst);
+    let touched = renamed.touch(db).await?;
+    assert_eq!(touched.updated_at, at(T2 + 3300));
+    let stored = Doc::query().with_deleted().filter(Doc::id.eq(b.id)).one(db).await?;
+    assert_eq!((stored.title.as_str(), stored.deleted_at), ("b2", Some(at(T2 + 3100))));
+    assert_eq!(stored.updated_at, at(T2 + 3300));
+    assert_eq!(count().await?, 1, "update and touch do not move the counter");
+
+    // restore: update hooks (no validation), the counter moves back up
+    history();
+    clock.0.store(T2 + 3400, Ordering::SeqCst);
+    let back = stored.restore(db).await?;
+    assert_eq!(history(), ["before_update", "after_write:Update"]);
+    assert_eq!((back.deleted_at, back.updated_at), (None, at(T2 + 3400)));
+    assert_eq!(count().await?, 2);
+    assert_eq!(Doc::find(b.id, db).await?.deleted_at, None);
+
+    // force_delete of a marked row: a real delete, the counter is not moved a second time
+    a.clone().delete(db).await?;
+    assert_eq!(count().await?, 1);
+    let marked_a = Doc::query().only_deleted().one(db).await?;
+    history();
+    marked_a.force_delete(db).await?;
+    assert_eq!(history(), ["before_delete", "after_write:Delete"]);
+    assert_eq!(count().await?, 1, "its counter moved down at the soft delete");
+    assert_eq!(Doc::query().with_deleted().filter(Doc::id.eq(a.id)).count(db).await?, 0);
+    // force_delete of a live row does move it
+    back.force_delete(db).await?;
+    assert_eq!(count().await?, 0);
+    Ok(())
+}
+
+/// What a soft delete takes with it, what `restore` leaves, `nullify` and `restrict` read live
+/// children only, and a force delete takes everything.
+async fn cascades(db: &Db, clock: &Moving) -> Result<()> {
+    // soft cascade: Yan's live post goes soft (its note too); its comment-free plain
+    // dependents go for real; restore does not bring them back
+    clock.0.store(T2 + 4000, Ordering::SeqCst);
+    let yan = Author::find_by(Author::name.eq("Yan"), db).await?.unwrap();
+    yan.clone().delete(db).await?;
+    let posts = Post::query().with_deleted().filter(Post::author_id.eq(yan.id)).order_by(Post::title).all(db).await?;
+    assert_eq!(
+        posts.iter().map(|p| (p.title.as_str(), p.deleted_at)).collect::<Vec<_>>(),
+        vec![("Y1", Some(at(T2 + 4000))), ("Y2", Some(at(T2 + 2000)))],
+        "Y1 went with its author; Y2 keeps its own, earlier marker"
+    );
+    let notes = Note::query().with_deleted().filter(Note::body.like("n-y%")).order_by(Note::body).all(db).await?;
+    assert_eq!(
+        notes.iter().map(|n| n.deleted_at).collect::<Vec<_>>(),
+        vec![Some(at(T2 + 4000)), Some(at(T2 + 2000))],
+        "n-y1 went with Y1 (grandchild), n-y2 with Y2 earlier"
+    );
+    clock.0.store(T2 + 4100, Ordering::SeqCst);
+    let restored = Author::query().only_deleted().filter(Author::id.eq(yan.id)).one(db).await?.restore(db).await?;
+    assert_eq!(restored.deleted_at, None);
+    assert_eq!(Author::find(yan.id, db).await?.name, "Yan");
+    assert_eq!(
+        Post::query().filter(Post::author_id.eq(yan.id)).count(db).await?,
+        0,
+        "restore leaves the children soft-deleted"
+    );
+    assert_eq!(Post::query().only_deleted().filter(Post::author_id.eq(yan.id)).count(db).await?, 2);
+
+    // nullify reads live children only; restrict ignores marked ones
+    clock.0.store(T2 + 4200, Ordering::SeqCst);
+    let pen = Pen::new().name("a").create(db).await?;
+    let live_ink = Ink::new().pen_id(pen.id).create(db).await?;
+    let dead_ink = Ink::new().pen_id(pen.id).create(db).await?;
+    dead_ink.clone().delete(db).await?;
+    let dead_cap = Cap::new().pen_id(pen.id).create(db).await?;
+    dead_cap.delete(db).await?;
+    pen.clone().delete(db).await?;
+    assert_eq!(Ink::query().with_deleted().filter(Ink::id.eq(live_ink.id)).one(db).await?.pen_id, None);
+    assert_eq!(
+        Ink::query().with_deleted().filter(Ink::id.eq(dead_ink.id)).one(db).await?.pen_id,
+        Some(pen.id),
+        "nullify did not reach the marked ink"
+    );
+    assert_eq!(Pen::query().only_deleted().count(db).await?, 1);
+    let busy = Pen::new().name("b").create(db).await?;
+    Cap::new().pen_id(busy.id).create(db).await?;
+    assert!(matches!(busy.clone().delete(db).await, Err(Error::ForeignKeyViolation(_))));
+    assert_eq!(busy.reload(db).await?.deleted_at, None, "a refused delete leaves the row live");
+
+    // force_delete takes every dependent for real, marked ones and grandchildren included
+    clock.0.store(T2 + 4300, Ordering::SeqCst);
+    let zed = Author::new().name("Zed").create(db).await?;
+    let z1 = Post::new().author_id(zed.id).title("Z1").create(db).await?;
+    let z2 = Post::new().author_id(zed.id).title("Z2").create(db).await?;
+    Comment::new().post_id(z1.id).body("zc1").create(db).await?;
+    Comment::new().post_id(z2.id).body("zc2").create(db).await?;
+    Note::new().post_id(z1.id).body("zn1").create(db).await?;
+    z1.delete(db).await?;
+    assert_eq!(Comment::filter(Comment::body.like("zc%")).count(db).await?, 1, "zc1 went with Z1");
+    zed.clone().force_delete(db).await?;
+    assert_eq!(Author::query().with_deleted().filter(Author::id.eq(zed.id)).count(db).await?, 0);
+    assert_eq!(Post::query().with_deleted().filter(Post::author_id.eq(zed.id)).count(db).await?, 0);
+    assert_eq!(Comment::filter(Comment::body.like("zc%")).count(db).await?, 0);
+    assert_eq!(Note::query().with_deleted().filter(Note::body.like("zn%")).count(db).await?, 0);
+    Ok(())
+}
+
+/// pluck, aggregates, `exists` and `find_by` over a table with marked rows.
+async fn read_paths(db: &Db) -> Result<()> {
+    let tally = Tally::new().create(db).await?;
+    for (title, weight) in [("p", 5), ("q", 1000), ("r", 100)] {
+        Doc::new().tally_id(tally.id).title(title).weight(weight).create(db).await?;
+    }
+    Doc::filter(Doc::title.eq("q")).delete_all(db).await?;
+    let docs = || Doc::filter(Doc::tally_id.eq(tally.id));
+    assert_eq!(docs().order_by(Doc::id).select(Doc::title).all(db).await?, ["p", "r"]);
+    assert_eq!(
+        docs().with_deleted().order_by(Doc::id).select(Doc::title).all(db).await?,
+        ["p", "q", "r"]
+    );
+    assert_eq!(docs().only_deleted().select(Doc::title).all(db).await?, ["q"]);
+    assert_eq!(docs().sum(Doc::weight, db).await?, Some(105));
+    assert_eq!(docs().with_deleted().sum(Doc::weight, db).await?, Some(1105));
+    assert_eq!(docs().only_deleted().sum(Doc::weight, db).await?, Some(1000));
+    assert_eq!(docs().minimum(Doc::weight, db).await?, Some(5));
+    assert_eq!(docs().maximum(Doc::weight, db).await?, Some(100));
+    assert_eq!(docs().with_deleted().maximum(Doc::weight, db).await?, Some(1000));
+    assert_eq!(docs().only_deleted().minimum(Doc::weight, db).await?, Some(1000));
+    assert!(!Doc::filter(Doc::title.eq("q")).exists(db).await?);
+    assert!(Doc::filter(Doc::title.eq("q")).with_deleted().exists(db).await?);
+    assert!(Doc::filter(Doc::title.eq("p")).exists(db).await?);
+    assert!(!Doc::filter(Doc::title.eq("p")).only_deleted().exists(db).await?);
+    assert!(Doc::find_by(Doc::title.eq("q"), db).await?.is_none());
+    let found = Doc::query().with_deleted().find_by(Doc::title.eq("q"), db).await?.unwrap();
+    assert_eq!((found.weight, found.deleted_at.is_some()), (1000, true));
+    assert_eq!(Doc::find_by(Doc::title.eq("r"), db).await?.unwrap().weight, 100);
+    // Grouped delete_all marks, Grouped force_delete_all deletes (the live rows of the groups).
+    let grouped = || {
+        docs().group_by(Doc::id).having(loco_orm::sql::max(Doc::weight).ge(100))
+    };
+    assert_eq!(grouped().delete_all(db).await?, 1, "r is the live row with weight >= 100");
+    assert_eq!(docs().only_deleted().count(db).await?, 2);
+    assert_eq!(docs().with_deleted().count(db).await?, 3);
+    assert_eq!(grouped().force_delete_all(db).await?, 0, "r is marked now: outside the query");
+    assert_eq!(
+        docs().with_deleted().group_by(Doc::id).having(loco_orm::sql::max(Doc::weight).ge(100)).force_delete_all(db).await?,
+        2,
+        "q and r, whatever their markers"
+    );
+    assert_eq!(docs().with_deleted().select(Doc::title).all(db).await?, ["p"]);
+    Ok(())
+}
+
 async fn every_check(db: &Db, ddl: &[&str], clock: &Moving) -> Result<()> {
     let world = seed(db, ddl, clock).await?;
     snapshots(db, &world).await?;
     behaviour(db, &world, clock).await?;
     composition(db).await?;
-    guide_soft_delete(db, &world).await
+    guide_soft_delete(db, &world).await?;
+    relations(db, clock).await?;
+    hooks_and_counters(db, clock).await?;
+    cascades(db, clock).await?;
+    read_paths(db).await
 }
 
 #[tokio::test]
 async fn sqlite() -> Result<()> {
+    let _serial = SERIAL.lock().await;
     let clock = Moving(Arc::new(AtomicI64::new(T0)));
     let db = connect("sqlite::memory:", &clock).await?;
-    every_check(&db, &SQLITE_DDL, &clock).await
+    every_check(&db, SQLITE_DDL, &clock).await
 }
 
 #[tokio::test]
@@ -532,10 +908,16 @@ async fn postgres() -> Result<()> {
         eprintln!("so_features: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());
     };
+    let _serial = SERIAL.lock().await;
     let clock = Moving(Arc::new(AtomicI64::new(T0)));
     let db = connect(&url, &clock).await?;
-    every_check(&db, &POSTGRES_DDL, &clock).await?;
+    every_check(&db, POSTGRES_DDL, &clock).await?;
     for statement in [
+        "DROP TABLE so_caps",
+        "DROP TABLE so_inks",
+        "DROP TABLE so_pens",
+        "DROP TABLE so_docs",
+        "DROP TABLE so_tallies",
         "DROP TABLE so_notes",
         "DROP TABLE so_comments",
         "DROP TABLE so_posts",

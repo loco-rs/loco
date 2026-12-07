@@ -70,7 +70,7 @@ pub use expr::{
 };
 pub use insert_select::{InsertColumns, InsertSelect};
 pub use load::{
-    has_inverse, inverse_of, Counted, Group, Include, Nested, Participant, Preloader, Relation,
+    Deleted, has_inverse, inverse_of, Counted, Group, Include, Nested, Participant, Preloader, Relation,
     RelationInfo, RelationOps, With,
 };
 pub use migrate::reflect;

@@ -254,6 +254,40 @@ pub struct HopScope {
     /// reaches (`related` and a preload), not on a join. Not part of `is_empty`: a join
     /// ignores them.
     pub annotations: Vec<&'static str>,
+    /// The `#[soft_delete]` column of the link's target: its `IS NULL` term is in `filter`
+    /// and `with_deleted` / `only_deleted` know which term to lift (D215).
+    pub soft: Option<&'static str>,
+}
+
+/// What `with_deleted` / `only_deleted` ask of a relation's load or join (D215).
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Deleted {
+    /// Soft-deleted rows too: every soft link of the chain loses `deleted_at IS NULL`.
+    With,
+    /// Soft-deleted rows only: the target link reads `deleted_at IS NOT NULL`.
+    Only,
+}
+
+/// Apply `deleted` to the links of a chain (D215).
+pub(crate) fn apply_deleted(hops: &mut [Hop], deleted: Option<Deleted>) {
+    let Some(deleted) = deleted else { return };
+    let last = hops.len().saturating_sub(1);
+    for (at, hop) in hops.iter_mut().enumerate() {
+        let Some(column) = hop.scope.soft else { continue };
+        let live = Node::IsNull(Box::new(Node::column(hop.to_table, column)));
+        if deleted == Deleted::Only && at != last {
+            continue;
+        }
+        hop.scope.filter = hop.scope.filter.take().and_then(|f| f.without_term(&live));
+        if deleted == Deleted::Only {
+            let marked = Node::IsNotNull(Box::new(Node::column(hop.to_table, column)));
+            hop.scope.filter = Some(match hop.scope.filter.take() {
+                Some(f) => f.and(marked),
+                None => marked,
+            });
+        }
+    }
 }
 
 /// Why a relation whose scope reads one owner (`limit`, `offset`, a join, an instance
@@ -371,13 +405,15 @@ pub fn scope_last<M: Model, S>(hops: &mut [Hop], f: fn(Query<M>) -> Query<M, S>)
 pub fn default_hop_scope<M: Model>() -> HopScope {
     // A single-table-inheritance subtype's `type IN (..)` is part of `raw()`, so a link to it
     // reads the same condition in a preload, a join and a through hop (D126).
-    if M::SCOPED {
+    let mut scope = if M::SCOPED {
         hop_scope_of(M::__default_scope(Query::<M>::raw()).into_ast())
     } else if M::STI || M::SOFT_DELETE.is_some() {
         hop_scope_of(Query::<M>::raw().into_ast())
     } else {
         HopScope::default()
-    }
+    };
+    scope.soft = M::SOFT_DELETE;
+    scope
 }
 
 fn hop_scope_of(ast: SelectAst) -> HopScope {
@@ -400,6 +436,7 @@ fn hop_scope_of(ast: SelectAst) -> HopScope {
         joins: ast.joins,
         unorders: false,
         annotations: ast.annotations,
+        soft: None,
     }
 }
 
@@ -516,13 +553,19 @@ fn own_use<R: Relation>(
     }
 }
 
-pub(crate) fn push_forward_joins<R: Relation>(ast: &mut SelectAst, left: bool, alias_target: bool) {
+pub(crate) fn push_forward_joins<R: Relation>(
+    ast: &mut SelectAst,
+    left: bool,
+    alias_target: bool,
+    deleted: Option<Deleted>,
+) {
     ast.reports
         .extend(uses_of_type::<R>(crate::ast::UseContext::Join));
     // A table the chain reaches again (the source table, or one a join already brought in)
     // is read under an alias, one per extra visit (`through-alias`). The target is the
     // table typed columns name, so it keeps its own name.
-    let hops = R::hops();
+    let mut hops = R::hops();
+    apply_deleted(&mut hops, deleted);
     // The relation is already joined (Rails' JoinDependency merges `joins(:posts)` and
     // `left_outer_joins(:posts)` into one join, and the inner one wins): every link is a join
     // of the query with the same table and condition, read under whatever name it has (an
@@ -1129,12 +1172,36 @@ where
     }
 }
 
+/// What `Query::eager_load` takes: a relation, or one asked for soft-deleted rows
+/// (`Author::posts.with_deleted()`).
+#[doc(hidden)]
+pub trait EagerSpec {
+    /// The relation joined.
+    type Rel: Relation;
+    /// The soft-delete ask, and whether the spec has a filter or order a join cannot hold.
+    fn __spec(&self) -> (Option<Deleted>, bool);
+}
+
+impl<R: Relation> EagerSpec for R {
+    type Rel = R;
+    fn __spec(&self) -> (Option<Deleted>, bool) {
+        (None, false)
+    }
+}
+
+impl<R: Relation> EagerSpec for Include<R, ()> {
+    type Rel = R;
+    fn __spec(&self) -> (Option<Deleted>, bool) {
+        self.join_spec()
+    }
+}
+
 /// A relation prepared for loading: optionally filtered, ordered and with relations
 /// of its own (`Post::comments.with(Comment::author)`).
 pub struct Include<R: Relation, N = ()> {
     nested: N,
     /// Read soft-deleted target rows too (`with_deleted`, §6.7).
-    deleted: bool,
+    deleted: Option<Deleted>,
     filter: Option<Node>,
     order: Vec<OrderAst>,
     /// Read from the parent statement's own JOIN (`Query::eager_load`, D174).
@@ -1148,7 +1215,7 @@ impl<R: Relation> Include<R, ()> {
     fn new() -> Self {
         Self {
             nested: (),
-            deleted: false,
+            deleted: None,
             filter: None,
             order: Vec::new(),
             joined: false,
@@ -1158,11 +1225,17 @@ impl<R: Relation> Include<R, ()> {
     }
 
     /// An include read from the parent statement's JOIN.
-    pub(crate) fn joined() -> Self {
+    pub(crate) fn joined(deleted: Option<Deleted>) -> Self {
         Self {
             joined: true,
+            deleted,
             ..Self::new()
         }
+    }
+
+    /// The soft-delete ask and whether the include carries anything a join cannot honour.
+    pub(crate) fn join_spec(&self) -> (Option<Deleted>, bool) {
+        (self.deleted, self.filter.is_some() || !self.order.is_empty())
     }
 }
 
@@ -1186,7 +1259,17 @@ impl<R: Relation, N> Include<R, N> {
     where
         R::Target: crate::model::SoftDelete,
     {
-        self.deleted = true;
+        self.deleted = Some(Deleted::With);
+        self
+    }
+
+    /// Load only the soft-deleted target rows (§6.7): `deleted_at IS NOT NULL`.
+    #[must_use]
+    pub const fn only_deleted(mut self) -> Self
+    where
+        R::Target: crate::model::SoftDelete,
+    {
+        self.deleted = Some(Deleted::Only);
         self
     }
 
@@ -1302,14 +1385,12 @@ where
 fn select_of<R: Relation>(
     filter: Option<&Node>,
     order: &[OrderAst],
-    deleted: bool,
+    deleted: Option<Deleted>,
     chunk: &[Bind],
 ) -> SelectAst {
     let mut columns = model_columns::<R::Target>();
     let mut hops = R::hops();
-    if deleted && let Some(last) = hops.last_mut() {
-        last.scope.filter = crate::query::lift_soft_node::<R::Target>(last.scope.filter.take());
-    }
+    apply_deleted(&mut hops, deleted);
     let (mut ast, first) =
         chain_select_hops(&hops, <R::Target as Model>::TABLE, Vec::new());
     columns.push(first.clone());
@@ -1656,6 +1737,14 @@ pub trait RelationOps: Relation {
         P: IntoIterator<Item = Self::Target>,
     {
         Include::<Self, ()>::new().available(pool)
+    }
+
+    /// Load only the soft-deleted target rows (§6.7).
+    fn only_deleted(self) -> Include<Self, ()>
+    where
+        Self::Target: crate::model::SoftDelete,
+    {
+        Include::<Self, ()>::new().only_deleted()
     }
 
     /// Source rows that have at least one related row (`EXISTS`).

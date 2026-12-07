@@ -4335,6 +4335,9 @@ and the aggregates, `exists`/`any`/`none`, `update_all`, `delete_all`, a `join` 
 the join's `ON`), a preload and an association load (`related`, `eager_load`, `dependent`). It is
 built where a default scope is: `Query::new`, `Query::raw` and the link a relation reads. So it
 is not repeated at call sites, and a relation to a soft-deleted model never reads marked rows.
+`eager_load(Author::posts.with_deleted())` and `.only_deleted()` change the join's `ON` the same
+way, and `join_on::<N>` / `join_as` add the filter to the `ON` you write. On a `through` relation
+`with_deleted()` lifts every soft link of the chain, `only_deleted()` flips the target link.
 `with_deleted()` removes exactly the soft-delete term (a condition of your own on `deleted_at`
 stays), and `only_deleted()` removes it and asks for `deleted_at IS NOT NULL`. On a relation,
 `Author::posts.with_deleted()` loads marked rows in a `.with(..)`; `related(..).with_deleted()`

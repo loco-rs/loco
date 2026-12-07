@@ -2250,7 +2250,8 @@ async fn delete_body<M: Keyed, E: Executor>(record: &M, db: &E, force: bool) -> 
             if M::TOUCHES {
                 record.__touch_parents(None, db).await?;
             }
-            if M::COUNTS {
+            // A force delete of a row already marked: its counters moved down at the soft delete.
+            if M::COUNTS && (soft.is_some() || !already_marked(record)) {
                 record.__count_parents(None, -1, db).await?;
             }
             if M::DEPENDENTS_AFTER {
@@ -2352,6 +2353,20 @@ where
         }
     }
     Ok(stored)
+}
+
+/// Whether a `#[soft_delete]` record in hand carries its marker.
+fn already_marked<M: Model>(record: &M) -> bool {
+    let Some(marker) = M::SOFT_DELETE else {
+        return false;
+    };
+    let Some(at) = M::COLUMNS.iter().position(|c| c.name == marker) else {
+        return false;
+    };
+    record
+        .__binds()
+        .get(at)
+        .is_some_and(|bind| !matches!(bind, Bind::Null(_)))
 }
 
 /// The `SET` of a soft delete: the marker and `updated_at` take `now` (D215).
