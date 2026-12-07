@@ -8,7 +8,7 @@
 //! explicit `entry.message(&tx).await`.
 #![allow(clippy::too_many_lines)]
 
-use loco_orm_conformance::ar::dt::{DtAccount, DtUuidEntry, DtUuidEntryEntryable, Entry, EntryEntryableClass, Message, Recipient};
+use loco_orm_conformance::ar::dt::{DtAccount, DtUuidEntry, DtUuidEntryEntryable, Entry, EntryEntryableBuilt, EntryEntryableClass, Message, Recipient};
 use loco_orm_conformance::schema::u::{UuidComment, UuidMessage};
 use loco_orm_conformance::models::{Comment, Post};
 use loco_orm_conformance::oracle::{check_instants, rails_skipped, Instants};
@@ -16,6 +16,18 @@ use loco_orm_conformance::prelude::*;
 
 /// `fixtures :comments, :accounts, :posts` (`delegated_type_test.rb:13`).
 const FIXTURES: &[&str] = &["comments", "accounts", "posts"];
+
+/// The class (Rails `record.class`) of a stored delegate, as the oracle records it.
+struct ClassOf(&'static str);
+impl loco_orm_conformance::ser::Ser for ClassOf {
+    fn ser(&self) -> serde_json::Value {
+        serde_json::json!({ "__class": self.0 })
+    }
+}
+
+fn class_of<M: loco_orm::Model>(_record: &M) -> ClassOf {
+    ClassOf(M::NAME)
+}
 
 /// The three entries of `setup`.
 struct Setup {
@@ -257,12 +269,24 @@ async fn delegated_type__test_builder_method() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     setup(&tx).await;
-    check(
-        "L114",
-        &Entry::DELEGATED.iter().any(|d| d.role == "entryable"),
-    );
-    check(
-        "L115",
-        &Entry::build_entryable(EntryEntryableClass::Message).class(),
-    );
+    // `assert_respond_to Entry.new, :build_entryable`: every type of the `entryable` declaration
+    // has a builder, and the builder's delegate is that class.
+    let buildable = Entry::DELEGATED
+        .iter()
+        .find(|d| d.role == "entryable")
+        .map(|d| {
+            d.types.iter().all(|stored| {
+                EntryEntryableClass::from_stored(stored)
+                    .is_some_and(|class| Entry::build_entryable(class).class().name() == *stored)
+            })
+        });
+    check("L114", &buildable);
+    // `Entry.new(entryable_type: "Message").build_entryable.class`: the delegate itself, created
+    // from the built shape, is a `Message`.
+    let class = match Entry::build_entryable(EntryEntryableClass::Message) {
+        EntryEntryableBuilt::Message(shape) => class_of(&shape.create(&tx).await.unwrap()),
+        EntryEntryableBuilt::Comment(shape) => class_of(&shape.body("x").post_id(1).create(&tx).await.unwrap()),
+        EntryEntryableBuilt::Post(shape) => class_of(&shape.title("x").body("y").create(&tx).await.unwrap()),
+    };
+    check("L115", &class);
 }

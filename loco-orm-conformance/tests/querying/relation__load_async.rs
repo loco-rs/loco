@@ -585,6 +585,13 @@ fn watch_posts(db: &loco_orm::Db) -> Seen {
     seen
 }
 
+/// The events of statements that did not run for a `load_async` handle.
+fn foreground_events(seen: &Seen) -> usize {
+    seen.lock()
+        .map(|list| list.iter().filter(|(asynchronous, _, _)| !asynchronous).count())
+        .unwrap_or_default()
+}
+
 #[tokio::test]
 async fn relation__load_async__test_notification_forwarding() {
     let cx = Cx::isolated(FIXTURES).await;
@@ -607,10 +614,12 @@ async fn relation__load_async__test_load_async_instrumentation_is_thread_safe() 
     let db = cx.db();
     let seen = watch_posts(db);
     let pending = Post::query().count_async(db);
-    let before = seen.lock().map(|list| list.len()).unwrap_or_default();
+    // Only the synchronous statement's own event counts: the async one may publish meanwhile
+    // (Rails' latch holds it back).
+    let before = foreground_events(&seen);
     Post::query().count(db).await.unwrap();
-    let after = seen.lock().map(|list| list.len()).unwrap_or_default();
-    check("L189", &(after > before));
+    let after = foreground_events(&seen);
+    check("L189", &(after == before + 1));
     pending.wait().await.unwrap();
 }
 
@@ -622,8 +631,8 @@ async fn relation__load_async__test_execute_or_skip_does_not_contaminate_caller_
     let db = cx.db();
     let seen = watch_posts(db);
     Post::query().count_async(db).wait().await.unwrap();
-    let before = seen.lock().map(|list| list.len()).unwrap_or_default();
+    let before = foreground_events(&seen);
     Post::query().count(db).await.unwrap();
-    let after = seen.lock().map(|list| list.len()).unwrap_or_default();
-    check("L221", &(after > before));
+    let after = foreground_events(&seen);
+    check("L221", &(after == before + 1));
 }
