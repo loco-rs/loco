@@ -11,13 +11,13 @@ use loco_orm_conformance::prelude::*;
 /// `sharded_comments(:great_comment_blog_post_one)` and `(:great_comment_blog_post_two)`:
 /// `(blog_id, id)`, and the post they belong to.
 const GREAT_COMMENT_BLOG: i32 = 969_142_904;
-const GREAT_COMMENT: i32 = 798_232_039;
+const GREAT_COMMENT: i64 = 798_232_039;
 const GREAT_COMMENT_BLOG_TWO: i32 = 308_674_288;
-const GREAT_COMMENT_TWO: i32 = 70_386_037;
+const GREAT_COMMENT_TWO: i64 = 70_386_037;
 const GREAT_POST_BLOG: i32 = 969_142_904;
-const GREAT_POST: i32 = 357_271_355;
+const GREAT_POST: i64 = 357_271_355;
 /// `cpk_orders(:cpk_groceries_order_1)`: its `id`.
-const GROCERIES_ORDER: i32 = 885_633_525;
+const GROCERIES_ORDER: i64 = 885_633_525;
 
 #[tokio::test]
 async fn associations__test_belongs_to_a_model_with_composite_foreign_key_finds_associated_record()
@@ -71,7 +71,7 @@ async fn associations__test_querying_by_whole_associated_records_using_query_con
         .all(&tx)
         .await
         .unwrap();
-    let mut ids: Vec<i32> = posts.iter().map(|post| post.id).collect();
+    let mut ids: Vec<i64> = posts.iter().map(|post| post.id).collect();
     ids.sort_unstable();
     check("L203", &ids);
 }
@@ -87,7 +87,7 @@ async fn associations__test_querying_by_single_associated_record_works_using_que
         .all(&tx)
         .await
         .unwrap();
-    let mut ids: Vec<i32> = posts.iter().map(|post| post.id).collect();
+    let mut ids: Vec<i64> = posts.iter().map(|post| post.id).collect();
     ids.sort_unstable();
     check("L212", &ids);
 }
@@ -101,7 +101,7 @@ async fn associations__test_querying_by_relation_with_composite_key() {
         .all(&tx)
         .await
         .unwrap();
-    let mut ids: Vec<i32> = posts.iter().map(|post| post.id).collect();
+    let mut ids: Vec<i64> = posts.iter().map(|post| post.id).collect();
     ids.sort_unstable();
     check("L220", &ids);
 }

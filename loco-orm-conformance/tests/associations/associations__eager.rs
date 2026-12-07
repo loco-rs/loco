@@ -41,8 +41,8 @@ use loco_orm_conformance::ser::record;
 /// and `sharded_comments(:great_comment_blog_post_one)`.
 const SHARDED_BLOG_ONE: i32 = 969_142_904;
 const SHARDED_BLOG_TWO: i32 = 308_674_288;
-const SHARDED_GREAT_POST: i32 = 357_271_355;
-const SHARDED_GREAT_COMMENT: i32 = 798_232_039;
+const SHARDED_GREAT_POST: i64 = 357_271_355;
+const SHARDED_GREAT_COMMENT: i64 = 798_232_039;
 
 const FIXTURES: &[&str] = &[
     "posts",

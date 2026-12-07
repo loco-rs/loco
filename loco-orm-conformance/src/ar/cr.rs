@@ -28,7 +28,7 @@ pub struct CrBook {
     pub id: i32,
     pub title: Option<String>,
     pub revision: Option<i32>,
-    pub order_id: Option<i32>,
+    pub order_id: Option<i64>,
     pub shop_id: Option<i32>,
 }
 crate::ser_model!(CrBook);
@@ -53,7 +53,7 @@ crate::ser_model!(CrChapter);
 #[has_many(order_agreements: CrOrderAgreement, foreign_key = order_id, primary_key = id)]
 pub struct CrOrder {
     pub shop_id: i32,
-    pub id: i32,
+    pub id: i64,
     pub status: Option<String>,
     #[column(default)]
     pub books_count: Option<i32>,
@@ -69,7 +69,7 @@ crate::ser_model!(CrOrder);
 #[belongs_to(order: CrOrder, primary_key = id)]
 pub struct CrOrderAgreement {
     pub id: Id<CrOrderAgreement>,
-    pub order_id: Option<i32>,
+    pub order_id: Option<i64>,
     pub signature: Option<String>,
 }
 crate::ser_model!(CrOrderAgreement);
@@ -103,7 +103,7 @@ crate::ser_model!(CrCarReview);
 #[has_many(delete_comments: ShComment, foreign_key = (blog_id, blog_post_id), dependent = delete_all)]
 pub struct ShBlogPost {
     pub blog_id: i32,
-    pub id: i32,
+    pub id: i64,
     pub title: Option<String>,
     pub parent_type: Option<String>,
     pub parent_id: Option<i32>,
@@ -118,9 +118,9 @@ crate::ser_model!(ShBlogPost);
 #[belongs_to(blog_post_by_id: ShBlogPost, foreign_key = blog_post_id, primary_key = id)]
 pub struct ShComment {
     pub blog_id: i32,
-    pub id: i32,
+    pub id: i64,
     pub body: Option<String>,
-    pub blog_post_id: Option<i32>,
+    pub blog_post_id: Option<i64>,
 }
 crate::ser_model!(ShComment);
 
