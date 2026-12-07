@@ -766,7 +766,7 @@ where
     /// owner, with its callbacks, counter caches and `touch`. Answers the owner as stored.
     pub async fn set<E>(&self, target: &R::Target, db: &E) -> Result<R::Source>
     where
-        E: Executor,
+        E: Executor + Suits<<R::Source as Model>::Write>,
     {
         report_method::<R, E>(db, crate::ast::MethodKind::Assign)?;
         let hop = one_hop::<R>();
@@ -785,7 +785,7 @@ where
     pub async fn create<E, N>(&self, new: N, db: &E) -> Result<(R::Source, R::Target)>
     where
         R::Target: Writable,
-        E: Executor + Suits<<R::Target as Model>::Write>,
+        E: Executor + Suits<<R::Source as Model>::Write> + Suits<<R::Target as Model>::Write>,
         N: NewRow<R::Target>,
     {
         report_method::<R, E>(db, crate::ast::MethodKind::Create)?;
@@ -822,7 +822,7 @@ where
     /// only). Answers the owner as stored.
     pub async fn clear<E>(&self, db: &E) -> Result<R::Source>
     where
-        E: Executor,
+        E: Executor + Suits<<R::Source as Model>::Write>,
     {
         let hop = one_hop::<R>();
         let sets = vec![(hop.from_col, null_bind::<R::Source>(hop.from_col))];
@@ -1037,7 +1037,7 @@ where
     /// The join model's other required columns need defaults.
     pub async fn push<E>(&self, target: &R::Target, db: &E) -> Result<R::Join>
     where
-        E: Executor + Suits<<R::Join as Model>::Write>,
+        E: Executor + Suits<<R::Join as Model>::Write> + Suits<<R::Source as Model>::Write>,
     {
         let (to_join, to_target) = through_hops::<R>(db.dialect())?;
         let join = join_values::<R>(&to_join, &to_target, &self.key(), join_target_bind::<R>(&to_target, target));
@@ -1049,7 +1049,7 @@ where
     /// join): `join` is the join model's shape, completed with the two keys.
     pub async fn push_with<E, N>(&self, target: &R::Target, join: N, db: &E) -> Result<R::Join>
     where
-        E: Executor + Suits<<R::Join as Model>::Write>,
+        E: Executor + Suits<<R::Join as Model>::Write> + Suits<<R::Source as Model>::Write>,
         N: PartialRow<R::Join>,
     {
         let (to_join, to_target) = through_hops::<R>(db.dialect())?;
@@ -1094,7 +1094,7 @@ where
     /// them, otherwise they are deleted. The target row stays. Answers how many join rows.
     pub async fn delete<E>(&self, target: &R::Target, db: &E) -> Result<u64>
     where
-        E: Executor + Suits<<R::Join as Model>::Write>,
+        E: Executor + Suits<<R::Join as Model>::Write> + Suits<<R::Source as Model>::Write>,
     {
         self.unlink(db, Some(target), <R as ThroughJoin>::DEPENDENT).await
     }
@@ -1103,7 +1103,7 @@ where
     /// `dependent` says (`collection.destroy`).
     pub async fn destroy<E>(&self, target: &R::Target, db: &E) -> Result<u64>
     where
-        E: Executor + Suits<<R::Join as Model>::Write>,
+        E: Executor + Suits<<R::Join as Model>::Write> + Suits<<R::Source as Model>::Write>,
     {
         self.unlink(db, Some(target), Some(Dependent::Delete)).await
     }
@@ -1111,7 +1111,7 @@ where
     /// Unlink every target (`collection.clear`): the join rows are deleted.
     pub async fn clear<E>(&self, db: &E) -> Result<u64>
     where
-        E: Executor + Suits<<R::Join as Model>::Write>,
+        E: Executor + Suits<<R::Join as Model>::Write> + Suits<<R::Source as Model>::Write>,
     {
         let how = match <R as ThroughJoin>::DEPENDENT {
             Some(Dependent::Nullify) => Some(Dependent::Nullify),
@@ -1160,7 +1160,7 @@ where
     /// inserted. Answers how many join rows were added.
     pub async fn replace<E>(&self, targets: &[R::Target], db: &E) -> Result<u64>
     where
-        E: Executor + Suits<<R::Join as Model>::Write>,
+        E: Executor + Suits<<R::Join as Model>::Write> + Suits<<R::Source as Model>::Write>,
     {
         report_method::<R, E>(db, crate::ast::MethodKind::Assign)?;
         let (to_join, to_target) = through_hops::<R>(db.dialect())?;
@@ -1237,7 +1237,7 @@ where
         db: &E,
     ) -> Result<u64>
     where
-        E: Executor + Suits<<R::Join as Model>::Write>,
+        E: Executor + Suits<<R::Join as Model>::Write> + Suits<<R::Source as Model>::Write>,
         C: crate::model::Column<Model = R::Target> + crate::expr::IntoExpr,
         V: crate::expr::Value<C, <C as crate::expr::IntoExpr>::Type>,
     {
@@ -1273,7 +1273,7 @@ where
         db: &E,
     ) -> Result<u64>
     where
-        E: Executor + Suits<<R::Join as Model>::Write>,
+        E: Executor + Suits<<R::Join as Model>::Write> + Suits<<R::Source as Model>::Write>,
         K: Into<<R::Target as Keyed>::Key>,
     {
         report_method::<R, E>(db, crate::ast::MethodKind::SetIds)?;

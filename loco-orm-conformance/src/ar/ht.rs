@@ -355,6 +355,8 @@ crate::ser_model!(HtMember);
 
 /// A `clubs` row.
 #[model(table = "clubs")]
+#[has_many(distinct_memberships: HtMembership, foreign_key = club_id, scope = |q| q.distinct())]
+#[has_many(special_favorites: HtMember, through = distinct_memberships, source = member)]
 pub struct HtClub {
     pub id: Id<HtClub>,
     pub name: Option<String>,
@@ -430,3 +432,13 @@ pub struct HtToy {
     pub updated_at: NaiveDateTime,
 }
 crate::ser_model!(HtToy);
+
+/// `Membership`: `belongs_to :member`.
+#[model(table = "memberships")]
+#[belongs_to(member: HtMember)]
+pub struct HtMembership {
+    pub id: Id<HtMembership>,
+    pub club_id: Option<Id<HtClub>>,
+    pub member_id: Option<Id<HtMember>>,
+}
+crate::ser_model!(HtMembership);

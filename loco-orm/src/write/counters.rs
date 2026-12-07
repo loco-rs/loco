@@ -185,10 +185,26 @@ where
     M: Keyed + Writable,
     E: Executor,
 {
-    write::<M, E>(&[(column, by)], &[], None, db.now(), Some(key_filter::<M>(key)), db).await
+    // The caller is a through writer whose public method already requires `Suits<M::Write>`
+    // (the guard that a replica cannot write); the transaction it runs in is a primary.
+    write_unchecked::<M, E>(&[(column, by)], &[], None, db.now(), Some(key_filter::<M>(key)), db).await
 }
 
 async fn write<M: Writable, E>(
+    deltas: &[(&'static str, i64)],
+    resets: &[(&'static str, i64)],
+    touch: Option<&[&'static str]>,
+    now: Timestamp,
+    filter: Option<Node>,
+    db: &E,
+) -> Result<u64>
+where
+    E: Executor + Suits<M::Write>,
+{
+    write_unchecked::<M, E>(deltas, resets, touch, now, filter, db).await
+}
+
+async fn write_unchecked<M: Writable, E>(
     deltas: &[(&'static str, i64)],
     resets: &[(&'static str, i64)],
     touch: Option<&[&'static str]>,

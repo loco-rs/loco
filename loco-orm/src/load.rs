@@ -329,11 +329,15 @@ fn hop_scope_of(ast: SelectAst) -> HopScope {
 /// Order, `DISTINCT` and annotations of the scopes along `hops`, target link first.
 pub(crate) fn apply_scope_shape(ast: &mut SelectAst, hops: &[Hop]) {
     let mut ordered = true;
-    for hop in hops.iter().rev() {
+    for (at, hop) in hops.iter().enumerate().rev() {
         if ordered {
             ast.order.extend(hop.scope.order.iter().cloned());
         }
-        ast.distinct |= hop.scope.distinct;
+        // Rails' `add_constraints` takes `distinct` from the chain's head (the relation's own
+        // scope) only; a link before it contributes where, order, joins and includes.
+        if at + 1 == hops.len() {
+            ast.distinct |= hop.scope.distinct;
+        }
         for note in &hop.scope.annotations {
             ast.annotate(note);
         }

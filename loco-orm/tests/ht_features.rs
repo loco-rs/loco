@@ -22,6 +22,9 @@ use loco_orm::Dialect;
     counter_cache = tags_with_destroy_count)]
 #[has_many(tags_with_nullify: Tag, through = taggings, source = tag, dependent = nullify,
     counter_cache = tags_with_nullify_count)]
+#[has_many(distinct_taggings: Tagging, as = taggable, scope = |q| q.distinct())]
+#[has_many(tags_via_distinct: Tag, through = distinct_taggings, source = tag)]
+#[has_many(distinct_tags: Tag, through = taggings, source = tag, scope = |q| q.distinct())]
 #[has_many(newest_taggings: Tagging, as = taggable, scope = |q| q.order_by(Tagging::id.desc()))]
 #[has_many(tags_by_name: Tag, through = newest_taggings, source = tag, scope = |q| q.reorder(Tag::name.asc()))]
 #[has_many(tags_unordered: Tag, through = newest_taggings, source = tag, scope = |q| q.unscope(loco_orm::Clause::Order))]
@@ -125,6 +128,20 @@ fn the_orders_of_a_through_chain() {
         |d| post.related(Post::tags_by_name).to_sql(d),
         r#"SELECT "ht_tags"."id", "ht_tags"."name" FROM "ht_tags" INNER JOIN "ht_taggings" ON "ht_tags"."id" = "ht_taggings"."tag_id" WHERE "ht_taggings"."taggable_id" = ? AND "ht_taggings"."taggable_type" = ? ORDER BY "ht_tags"."name" ASC, "ht_taggings"."id" DESC"#,
         r#"SELECT "ht_tags"."id", "ht_tags"."name" FROM "ht_tags" INNER JOIN "ht_taggings" ON "ht_tags"."id" = "ht_taggings"."tag_id" WHERE "ht_taggings"."taggable_id" = $1 AND "ht_taggings"."taggable_type" = $2 ORDER BY "ht_tags"."name" ASC, "ht_taggings"."id" DESC"#,
+    );
+    // `distinct` comes from the head of the chain (the relation's own scope), not from a link
+    // before it (Rails `add_constraints`).
+    snapshot(
+        "distinct on a link before the head",
+        |d| post.related(Post::tags_via_distinct).to_sql(d),
+        r#"SELECT "ht_tags"."id", "ht_tags"."name" FROM "ht_tags" INNER JOIN "ht_taggings" ON "ht_tags"."id" = "ht_taggings"."tag_id" WHERE "ht_taggings"."taggable_id" = ? AND "ht_taggings"."taggable_type" = ?"#,
+        r#"SELECT "ht_tags"."id", "ht_tags"."name" FROM "ht_tags" INNER JOIN "ht_taggings" ON "ht_tags"."id" = "ht_taggings"."tag_id" WHERE "ht_taggings"."taggable_id" = $1 AND "ht_taggings"."taggable_type" = $2"#,
+    );
+    snapshot(
+        "distinct on the head",
+        |d| post.related(Post::distinct_tags).to_sql(d),
+        r#"SELECT DISTINCT "ht_tags"."id", "ht_tags"."name" FROM "ht_tags" INNER JOIN "ht_taggings" ON "ht_tags"."id" = "ht_taggings"."tag_id" WHERE "ht_taggings"."taggable_id" = ? AND "ht_taggings"."taggable_type" = ?"#,
+        r#"SELECT DISTINCT "ht_tags"."id", "ht_tags"."name" FROM "ht_tags" INNER JOIN "ht_taggings" ON "ht_tags"."id" = "ht_taggings"."tag_id" WHERE "ht_taggings"."taggable_id" = $1 AND "ht_taggings"."taggable_type" = $2"#,
     );
     // `unscope(:order)` in the last hop drops the earlier links' order.
     snapshot(
