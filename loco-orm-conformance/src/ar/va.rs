@@ -149,3 +149,11 @@ pub struct VaCompany {
     #[validate(presence)]
     pub name: Option<String>,
 }
+
+/// `Subscriber` (`subscriber.rb`), keyed on `nick`.
+#[model(table = "subscribers")]
+pub struct Subscriber {
+    #[key]
+    pub nick: String,
+    pub name: Option<String>,
+}

@@ -54,3 +54,13 @@ async fn associations__belongs_to_associations__test_runs_parent_presence_check_
     }
     unreachable!("known gap: belongs-to-required-fk");
 }
+
+#[tokio::test]
+async fn associations__has_one_associations__test_restrict_with_error_with_locale() {
+    // Rails L292: `Messages` renames an attribute in validation messages only; the restrict
+    // error is `Error::Restricted`, which takes no catalog.
+    if gap("i18n-restrict-attribute-name") {
+        return;
+    }
+    unreachable!("known gap: i18n-restrict-attribute-name");
+}

@@ -163,3 +163,20 @@ async fn validations__association_validation__test_validates_associated_with_cre
     check("L118", &t.valid().is_ok());
     check("L119", &r.valid().is_ok());
 }
+
+#[tokio::test]
+async fn validations__association_validation__test_validates_associated_without_marked_for_destruction(
+) {
+    // Rails L50: `validates_associated` over a stand-in whose `valid?` is stubbed; needs the
+    // declarative relation rule over loaded children (`associated-declarative`).
+    if loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Sqlite,
+        "associated-declarative",
+    ) || loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Postgres,
+        "associated-declarative",
+    ) {
+        return;
+    }
+    unreachable!("known gap: associated-declarative");
+}

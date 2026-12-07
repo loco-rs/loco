@@ -22,9 +22,9 @@ area = "validations"
 ruby = "test_generate_message_invalid_with_custom_message"
 class = "I18nGenerateMessageValidationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["spec:type-guaranteed:i18n-backend", "was:na(R14)"]
+status = "port"
+decision = "D221"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "validations__i18n_generate_message_validation__test_generate_message_taken_with_default_message"
@@ -44,9 +44,9 @@ area = "validations"
 ruby = "test_generate_message_taken_with_custom_message"
 class = "I18nGenerateMessageValidationTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["spec:type-guaranteed:i18n-backend", "was:na(R14)"]
+status = "port"
+decision = "D221"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "validations__i18n_generate_message_validation__test_recordinvalid_exception_can_be_localized"
@@ -55,9 +55,9 @@ area = "validations"
 ruby = "test_RecordInvalid_exception_can_be_localized"
 class = "I18nGenerateMessageValidationTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
-tags = ["spec:type-guaranteed:i18n-backend", "was:na(R14)"]
+status = "port"
+decision = "D221"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "validations__i18n_generate_message_validation__test_recordinvalid_exception_translation_falls_back_to_the_errors_namespace"
@@ -66,9 +66,9 @@ area = "validations"
 ruby = "test_RecordInvalid_exception_translation_falls_back_to_the_:errors_namespace"
 class = "I18nGenerateMessageValidationTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
-tags = ["spec:type-guaranteed:i18n-backend", "was:na(R14)"]
+status = "port"
+decision = "D221"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "validations__i18n_generate_message_validation__test_translation_for_taken_can_be_overridden"
@@ -77,9 +77,9 @@ area = "validations"
 ruby = "test_translation_for_'taken'_can_be_overridden"
 class = "I18nGenerateMessageValidationTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
-tags = ["spec:type-guaranteed:i18n-backend", "was:na(R14)"]
+status = "port"
+decision = "D221"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "validations__i18n_generate_message_validation__test_translation_for_taken_can_be_overridden_in_activerecord_scope"
@@ -88,9 +88,9 @@ area = "validations"
 ruby = "test_translation_for_'taken'_can_be_overridden_in_activerecord_scope"
 class = "I18nGenerateMessageValidationTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
-tags = ["spec:type-guaranteed:i18n-backend", "was:na(R14)"]
+status = "port"
+decision = "D221"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "validations__i18n_generate_message_validation__test_translation_for_taken_can_be_overridden_in_activerecord_model_scope"
@@ -99,9 +99,9 @@ area = "validations"
 ruby = "test_translation_for_'taken'_can_be_overridden_in_activerecord_model_scope"
 class = "I18nGenerateMessageValidationTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
-tags = ["spec:type-guaranteed:i18n-backend", "was:na(R14)"]
+status = "port"
+decision = "D221"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "validations__i18n_generate_message_validation__test_translation_for_taken_can_be_overridden_in_activerecord_attributes_scope"
@@ -110,9 +110,9 @@ area = "validations"
 ruby = "test_translation_for_'taken'_can_be_overridden_in_activerecord_attributes_scope"
 class = "I18nGenerateMessageValidationTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
-tags = ["spec:type-guaranteed:i18n-backend", "was:na(R14)"]
+status = "port"
+decision = "D221"
+tags = ["was:na(R14)"]
 
 [[test]]
 id = "validations__i18n_generate_message_validation__test_activerecord_attributes_scope_falls_back_to_parent_locale_before_it_falls_back_to_the_errors_namespace"
@@ -121,6 +121,6 @@ area = "validations"
 ruby = "test_activerecord_attributes_scope_falls_back_to_parent_locale_before_it_falls_back_to_the_:errors_namespace"
 class = "I18nGenerateMessageValidationTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
-tags = ["spec:type-guaranteed:i18n-backend", "was:na(R14)"]
+status = "port"
+decision = "D221"
+tags = ["was:na(R14)"]
