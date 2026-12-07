@@ -1403,7 +1403,6 @@ async fn associations__has_and_belongs_to_many_associations__test_consider_type(
     if specials.iter().any(|p| *p.id.get() == *other.id.get()) {
         panic!("`developer.special_projects` holds the other project");
     }
-    unreachable!("known gap: relation-unloaded-sql");
 }
 
 // ---- singular/collection writers over a join table (W2, D122) ---------------------------------
