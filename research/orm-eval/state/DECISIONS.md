@@ -165,6 +165,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D197 | Unit CD: the `counter_cache_test`, `dirty_test`, `relation_test`, `relation/merging_test` and `null_relation_test` remainders (51 rows). Built: `#[morph_to(A, B, counter_cache = col)]` (a polymorphic child moves its parent's count), `Query::merge` takes the merged query's `from`, an aggregate-only select over an empty set is still sent (one row, `COUNT(*)` is `0`). | see `decisions/D197.md` |
 | D196 | Unit RQ: `Query::excluding`/`excluding_query`, `in_order_of`/`in_order_of_unfiltered`, `Grouped::delete_all`, composite-key bulk delete; 45 rows of delete_all, excluding, field_ordered_values, with | see `decisions/D196.md` |
 | D198 | Unit FC: `finder_test`, `persistence_test` and `calculations_test` remainders (78 rows: 66 ported, 12 gaps); `raw::WithValues<M, (A, ..)>` (a model plus extra columns), `NewX::attribute`, `update_in_hook`; composite-key, `count_async` and counter-cache rows ported | see `decisions/D198.md` |
+| D204 | Unit AS: `associations_test.rb` remainder (68 rows): 2 ported (`preload_through`, `preload_group_with_klass`), 66 known_gap (composite keys, grouped and available-records preloaders, owner-reading scopes, annotation SQL), no framework change (guide §107). | see `decisions/D204.md` |
 
 ## D61 — Absent is a gap, not an exclusion (supersedes D60; reopens D47 and SPEC §11/§12 exclusions)
 
