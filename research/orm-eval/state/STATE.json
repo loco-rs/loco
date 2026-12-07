@@ -440,7 +440,7 @@
       "decision": "D198"
     },
     "RT": {
-      "status": "merged locally 6d95792 (accepted round 2), verifying",
+      "status": "merged 6d95792 (verify 53 green)",
       "decision": "D199"
     },
     "AB": {
@@ -462,7 +462,7 @@
   },
   "parked": false,
   "fix_rounds": {},
-  "last_green": 52,
+  "last_green": 53,
   "batch_size": 1000,
   "open_decisions": [],
   "probes": {
