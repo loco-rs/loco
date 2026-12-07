@@ -60,6 +60,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     {
         self.ast.joins.push(JoinAst {
             left: false,
+            assoc: None,
             table: <A::Model as Model>::TABLE,
             alias: Some(A::NAME),
             on: crate::query::with_soft_term::<A::Model>(condition.node(), A::NAME),
@@ -77,6 +78,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     {
         self.ast.joins.push(JoinAst {
             left: true,
+            assoc: None,
             table: <A::Model as Model>::TABLE,
             alias: Some(A::NAME),
             on: crate::query::with_soft_term::<A::Model>(condition.node(), A::NAME),
@@ -128,6 +130,30 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.rescope()
     }
 
+    /// `eager_load` of a relation whose target is a table the query already reads (a
+    /// self-join, D214): the target is joined under the alias `A` and its rows are read from
+    /// it. `Comment::query().eager_load_as::<ChildrenComments, _, _>(Comment::children)` is
+    /// `.. LEFT JOIN "comments" AS "children_comments" ON ..`; filter and order the joined rows
+    /// with `ChildrenComments::col(Comment::label)`. The relation must be a single link.
+    pub fn eager_load_as<A, R, I>(
+        mut self,
+        _relation: R,
+    ) -> Query<M, S::Plus<Opt<A>>, (crate::load::Include<R, ()>, L)>
+    where
+        A: TableAlias<Model = R::Target>,
+        R: Relation,
+        R::Source: Within<S, I>,
+        S: Scope,
+    {
+        alias_join::<R>(&mut self.ast, <R::Source as Model>::TABLE, A::NAME, true);
+        Query {
+            ast: self.ast,
+            loads: (crate::load::Include::joined_as(A::NAME), self.loads),
+            create_with: self.create_with,
+            _marker: std::marker::PhantomData,
+        }
+    }
+
     /// `LEFT JOIN` along a relation, from an aliased table, under an alias.
     pub fn left_join_alias_from<F, A, R, I>(mut self, _relation: R) -> Query<M, S::Plus<Opt<A>>, L>
     where
@@ -157,15 +183,17 @@ fn alias_join<R: Relation>(
         ast.pending = Some(why);
         return;
     }
-    // The scope's condition names the target table; under the alias it names the alias.
-    let mut on = hop.on_as(from, to);
-    if let Some(filter) = &hop.scope.filter {
-        let Some(filter) = filter.retable(hop.to_table, to) else {
-            ast.pending = Some("an aliased join along a relation whose scope this does not rewrite");
+    // The scope's condition names the target table; under the alias it names the alias, and
+    // the joins the scope adds follow the link (D214).
+    let mut taken: Vec<&'static str> = vec![ast.table];
+    taken.extend(ast.joins.iter().map(|j| j.alias.unwrap_or(j.table)));
+    let (on, scope_joins) = match crate::load::aliased_link(hop, from, to, &mut taken) {
+        Ok(link) => link,
+        Err(why) => {
+            ast.pending = Some(why);
             return;
-        };
-        on = on.and(filter);
-    }
+        }
+    };
     // Joined already under this alias, along the same condition: the first join stands, and an
     // inner join over a left one makes it inner (Rails merges the two, the inner one wins).
     if let Some(join) = ast
@@ -178,8 +206,10 @@ fn alias_join<R: Relation>(
     }
     ast.joins.push(JoinAst {
         left,
+        assoc: None,
         table: hop.to_table,
         alias: Some(to),
         on,
     });
+    ast.joins.extend(scope_joins);
 }

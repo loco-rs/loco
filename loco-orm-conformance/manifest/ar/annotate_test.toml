@@ -11,8 +11,8 @@ area = "querying"
 ruby = "test_annotate_wraps_content_in_an_inline_comment"
 class = "AnnotateTest"
 kind = "def"
-status = "deferred(annotate)"
-tags = ["spec-gap:11:annotate"]
+status = "port"
+tags = ["spec-gap:11:annotate", "ql:was:deferred(annotate)"]
 
 [[test]]
 id = "annotate__test_annotate_is_sanitized"
@@ -21,5 +21,5 @@ area = "querying"
 ruby = "test_annotate_is_sanitized"
 class = "AnnotateTest"
 kind = "def"
-status = "deferred(annotate)"
-tags = ["spec-gap:11:annotate"]
+status = "port"
+tags = ["spec-gap:11:annotate", "ql:was:deferred(annotate)"]

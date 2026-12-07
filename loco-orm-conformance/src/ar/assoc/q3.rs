@@ -10,7 +10,7 @@
 #![allow(missing_docs, non_upper_case_globals)]
 
 use loco_orm::prelude::*;
-use loco_orm::Composed;
+use loco_orm::{AggregateInfo, Composed};
 
 /// `class OrderedEdge < Edge; self.implicit_order_column = "source_id"` (no primary key).
 #[model(table = "edges", key = none, implicit_order = [source_id])]
@@ -120,6 +120,13 @@ impl Composed<Customer> for Address {
             country: row.address_country.clone()?,
         })
     }
+    fn aggregate() -> AggregateInfo {
+        AggregateInfo::new::<Customer, Self>("address")
+            .map(Customer::address_street, "street")
+            .map(Customer::address_city, "city")
+            .map(Customer::address_country, "country")
+            .allow_nil()
+    }
 }
 
 /// `Money` (`customer.rb`): `composed_of :balance, class_name: "Money", mapping: %i(balance amount)`.
@@ -137,6 +144,9 @@ impl Composed<Customer> for Money {
     }
     fn compose(row: &Customer) -> Option<Self> {
         row.balance.map(|amount| Self { amount })
+    }
+    fn aggregate() -> AggregateInfo {
+        AggregateInfo::new::<Customer, Self>("balance").map(Customer::balance, "amount")
     }
 }
 
@@ -157,6 +167,11 @@ impl Composed<Customer> for GpsLocation {
         row.gps_location
             .clone()
             .map(|gps_location| Self { gps_location })
+    }
+    fn aggregate() -> AggregateInfo {
+        AggregateInfo::new::<Customer, Self>("gps_location")
+            .map(Customer::gps_location, "gps_location")
+            .allow_nil()
     }
 }
 

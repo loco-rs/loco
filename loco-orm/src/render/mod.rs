@@ -7,7 +7,7 @@ pub(crate) mod dialect;
 mod dml;
 mod expr;
 pub mod reflect;
-mod select;
+pub(crate) mod select;
 #[cfg(test)]
 mod snap;
 pub(crate) mod sql;
