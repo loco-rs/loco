@@ -57,8 +57,8 @@ async fn locking__test_with_lock_rolls_back_transaction() {
             Err(Oops::Raised)
         })
         .await;
-    // `rescue nil`: the error is expected, and what is checked is what was kept.
-    let _ = block;
+    // `rescue nil`: the block's own error is expected, and what is checked is what was kept.
+    block.unwrap_err();
     let person = People::find(Id::new(1), &tx).await;
     check("L776", &person.map(|p| p.first_name));
 }
@@ -96,11 +96,14 @@ async fn locking__test_lock_destroy() {
     let destroyed = p2.delete(&tx).await;
     check_err("L104", &destroyed);
 
-    // `assert p1.destroy`; `frozen?` and `destroyed?` hold by construction, since `delete`
-    // consumes the record. L106 compares a record and is left out.
-    let gone = p1.delete(&tx).await.is_ok();
-    check("L107", &gone);
-    check("L108", &gone);
+    // `assert p1.destroy` is the destroyed record: the row as it stood.
+    let snapshot = People::find(Id::new(1), &tx).await.unwrap();
+    check("L106", &snapshot);
+    p1.delete(&tx).await.unwrap();
+    // `frozen?` (L107) holds by construction, `delete` consumes the record; `destroyed?` is
+    // the row being gone.
+    let remaining = People::filter(People::id.eq(Id::new(1))).count(&tx).await;
+    check("L108", &remaining.map(|n| n == 0));
     let found = Person::find(Id::new(1), &tx).await;
     check_err("L109", &found);
 }
@@ -303,13 +306,19 @@ async fn locking__test_lock_with_custom_column_without_default_queries_count() {
 
 #[tokio::test]
 async fn locking__test_explicit_update_lock_column_raise_error() {
-    // `person.lock_version = 42`: the version has no setter on a changeset, so there is
-    // no way to write a stale one on purpose (`GAPS-PP.md`, `lock-version-residual`).
-    if known_gap(OracleDialect::Sqlite, "lock-version-residual")
-        || known_gap(OracleDialect::Postgres, "lock-version-residual")
-    {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let person = Person::find(Id::new(1), &tx).await.unwrap();
+    // `person.lock_version = 42; person.save`: the assigned version is the one the row must
+    // hold, and it holds 0, so the write is stale. `lock_version_changed?` (L248) is dirty
+    // tracking.
+    let saved = person
+        .change()
+        .first_name("Douglas Adams")
+        .expect_lock_version(42)
+        .update(&tx)
+        .await;
+    check_err("L244", &saved);
 }
 
 #[tokio::test]
@@ -340,8 +349,8 @@ async fn locking__test_destroy_stale_object() {
     let destroyed = stale.delete(&tx).await;
     check_err("L665", &destroyed);
     // `assert_not_predicate stale_object, :destroyed?`: the row is still there.
-    let still = LockedWithoutDefault::find(stale_id, &tx).await.is_ok();
-    check("L669", &still);
+    let still = LockedWithoutDefault::find(stale_id, &tx).await;
+    check("L669", &still.map(|_| true));
 }
 
 async fn find_locked(tx: &Transaction<'_>) -> Result<People> {
@@ -373,4 +382,412 @@ async fn locking__test_lock_does_not_raise_when_the_object_is_not_dirty() {
     let tx = cx.tx().await;
     // `person.lock!`: the `FOR UPDATE` re-read of a row nothing has changed.
     check("L735", &find_locked(&tx).await);
+}
+
+// ---- unit LT (D189) ---------------------------------------------------------------------------
+
+use loco_orm::raw;
+use loco_orm_conformance::ar::lt::{
+    LtCar, LtCountedPerson, LtDependentPerson, LtLegacyThing, LtReference, LtStringKey, LtWheel,
+    LtWheelWheelable,
+};
+use loco_orm_conformance::fixtures::{references, string_key_objects};
+
+#[tokio::test]
+async fn locking__test_quote_value_passed_lock_col() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let p1 = Person::find(Id::new(1), &tx).await.unwrap();
+    check("L36", &p1.lock_version);
+    let p1 = p1
+        .change()
+        .first_name("anika2")
+        .update(&tx)
+        .await
+        .unwrap();
+    check("L41", &p1.lock_version);
+}
+
+#[tokio::test]
+async fn locking__test_non_integer_lock_existing() {
+    let cx = Cx::new(&["string_key_objects"]).await;
+    let tx = cx.tx().await;
+    let key = string_key_objects::FIRST.to_owned();
+    let s1 = LtStringKey::find(key.clone(), &tx).await.unwrap();
+    let s2 = LtStringKey::find(key, &tx).await.unwrap();
+    check("L47", &s1.lock_version);
+    check("L48", &s2.lock_version);
+
+    let s1 = s1
+        .change()
+        .name("updated record")
+        .update(&tx)
+        .await
+        .unwrap();
+    check("L52", &s1.lock_version);
+    check("L53", &s2.lock_version);
+
+    let stale = s2.change().name("doubly updated record").update(&tx).await;
+    check_err("L56", &stale);
+}
+
+#[tokio::test]
+async fn locking__test_non_integer_lock_destroy() {
+    let cx = Cx::new(&["string_key_objects"]).await;
+    let tx = cx.tx().await;
+    let key = string_key_objects::FIRST.to_owned();
+    let s1 = LtStringKey::find(key.clone(), &tx).await.unwrap();
+    let s2 = LtStringKey::find(key.clone(), &tx).await.unwrap();
+    check("L62", &s1.lock_version);
+    check("L63", &s2.lock_version);
+
+    let s1 = s1
+        .change()
+        .name("updated record")
+        .update(&tx)
+        .await
+        .unwrap();
+    check("L67", &s1.lock_version);
+    check("L68", &s2.lock_version);
+    let stale = s2.delete(&tx).await;
+    check_err("L69", &stale);
+
+    // `frozen?` and `destroyed?` (L72, L73) hold by construction: `delete` consumes the record.
+    // `assert s1.destroy` is the destroyed record: the row as it stood.
+    let snapshot = s1.clone();
+    s1.delete(&tx).await.unwrap();
+    check("L71", &snapshot);
+    let found = LtStringKey::find(key, &tx).await;
+    check_err("L74", &found);
+}
+
+#[tokio::test]
+async fn locking__test_quote_table_name_reserved_word_references() {
+    let cx = Cx::new(&["references"]).await;
+    let tx = cx.tx().await;
+    let reference = LtReference::find(Id::new(references::MICHAEL_MAGICIAN), &tx)
+        .await
+        .unwrap();
+    // `ref.favorite = !ref.favorite`
+    let flipped = !reference.favorite.unwrap_or(false);
+    let saved = reference
+        .change()
+        .favorite(Some(flipped))
+        .update(&tx)
+        .await
+        .map(|_| true);
+    check("L498", &saved);
+}
+
+#[tokio::test]
+async fn locking__test_polymorphic_destroy_with_dependencies_and_lock_version() {
+    let cx = Cx::new(&["cars"]).await;
+    let tx = cx.tx().await;
+    let car = LtCar::new().create(&tx).await.unwrap();
+    // `assert_difference "car.wheels.count" { car.wheels.create }`: the count after.
+    LtWheel::new()
+        .wheelable(LtWheelWheelable::from(car.id))
+        .create(&tx)
+        .await
+        .unwrap();
+    let made = LtWheel::filter(LtWheel::wheelable.eq(LtWheelWheelable::from(car.id)))
+        .count(&tx)
+        .await;
+    check("L562/1:assert_equal", &made);
+
+    // `assert_difference "car.wheels.count", -1 { car.reload.destroy }`
+    let car = car.reload(&tx).await.unwrap();
+    let id = car.id;
+    car.delete(&tx).await.unwrap();
+    let left = LtWheel::filter(LtWheel::wheelable.eq(LtWheelWheelable::from(id)))
+        .count(&tx)
+        .await;
+    check("L565/1:assert_equal", &left);
+    // `assert_predicate car, :destroyed?` (L568) holds by construction: `delete` consumes the record.
+}
+
+/// `counter_test` before the block: `add_column :people, :test_count`, the first person, and
+/// the counter and lock it starts with.
+async fn counter_setup(tx: &Transaction<'_>) -> LtCountedPerson {
+    raw::execute("alter table people add column test_count integer not null default 0")
+        .run(tx)
+        .await
+        .unwrap();
+    let object = LtCountedPerson::first(tx).await.unwrap().unwrap();
+    check("L686", &object.test_count);
+    check("L687", &object.lock_version);
+    object
+}
+
+/// `counter_test` after the block: the reloaded counter and lock.
+async fn counter_after(tx: &Transaction<'_>, object: LtCountedPerson) {
+    let object = object.reload(tx).await.unwrap();
+    check("L690", &object.test_count);
+    check("L691", &object.lock_version);
+}
+
+/// `model.increment_counter :test_count, id` (the counters of a table other than `people` are
+/// the `custom_lock_version` expansion; the first expansion, `Person`, serves the row).
+#[tokio::test]
+async fn locking__test_increment_counter_updates_name() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let object = counter_setup(&tx).await;
+    LtCountedPerson::counters([object.id])
+        .add(LtCountedPerson::test_count, 1)
+        .update(&tx)
+        .await
+        .unwrap();
+    counter_after(&tx, object).await;
+}
+
+/// `model.decrement_counter :test_count, id`.
+#[tokio::test]
+async fn locking__test_decrement_counter_updates_name() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let object = counter_setup(&tx).await;
+    LtCountedPerson::counters([object.id])
+        .add(LtCountedPerson::test_count, -1)
+        .update(&tx)
+        .await
+        .unwrap();
+    counter_after(&tx, object).await;
+}
+
+/// `model.update_counters id, test_count: 1`.
+#[tokio::test]
+async fn locking__test_update_counters_updates_name() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let object = counter_setup(&tx).await;
+    LtCountedPerson::counters(vec![object.id])
+        .add(LtCountedPerson::test_count, 1)
+        .update(&tx)
+        .await
+        .unwrap();
+    counter_after(&tx, object).await;
+}
+
+#[tokio::test]
+async fn locking__test_destroy_dependents() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    raw::execute("alter table people add column personal_legacy_things_count integer not null default 0")
+        .run(&tx)
+        .await
+        .unwrap();
+    let p1 = LtDependentPerson::new()
+        .first_name("fjord")
+        .create(&tx)
+        .await
+        .unwrap();
+    let thing = LtLegacyThing::new()
+        .person_id(Some(p1.id))
+        .create(&tx)
+        .await
+        .unwrap();
+    let p1 = p1.reload(&tx).await.unwrap();
+    check("L637", &p1.personal_legacy_things_count);
+    let (person_id, thing_id) = (p1.id, thing.id);
+    // `assert p1.destroy`; `frozen?` (L639) holds by construction, `delete` consumes the record.
+    let snapshot = p1.clone();
+    p1.delete(&tx).await.unwrap();
+    check("L638", &snapshot);
+    check_err("L640", &LtDependentPerson::find(person_id, &tx).await);
+    check_err("L641", &LtLegacyThing::find(thing_id, &tx).await);
+}
+
+/// `Person.last!`, the row the `PessimisticLockingWhilePreventingWritesTest` rows lock.
+async fn last_person(tx: &Transaction<'_>) -> People {
+    People::last(tx).await.unwrap().unwrap()
+}
+
+/// `person.lock!`: the `FOR UPDATE` re-read of that row (what `assert_nothing_raised` returns).
+async fn lock_person(tx: &Transaction<'_>, person: &People) -> Result<People> {
+    tx.transaction(async |sp| People::query().for_update().find(person.id, sp).await)
+        .await
+}
+
+/// `person.with_lock { }`: the same re-read in a transaction, and an empty block (`nil`).
+async fn with_lock_person(tx: &Transaction<'_>, person: &People) -> Result<Option<People>> {
+    tx.transaction(async |sp| {
+        People::query().for_update().find(person.id, sp).await?;
+        Ok(None)
+    })
+    .await
+}
+
+// `ActiveRecord::Base.while_preventing_writes` has no equivalent: a write is refused by the
+// type of the executor, not by a flag (the `*_when_preventing_writes` rows are compile-fail), so
+// the nested `while_preventing_writes(false)` rows are the plain rows.
+
+#[tokio::test]
+async fn locking__test_lock_when_not_preventing_writes() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let person = last_person(&tx).await;
+    check("L871", &lock_person(&tx, &person).await);
+}
+
+#[tokio::test]
+async fn locking__test_lock_when_not_preventing_writes_nested() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let person = last_person(&tx).await;
+    // `while_preventing_writes { while_preventing_writes(false) { person.lock! } }`
+    let locked = lock_person(&tx, &person).await;
+    check("L889", &locked);
+}
+
+#[tokio::test]
+async fn locking__test_with_lock_when_not_preventing_writes() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let person = last_person(&tx).await;
+    check("L907", &with_lock_person(&tx, &person).await);
+}
+
+#[tokio::test]
+async fn locking__test_with_lock_when_not_preventing_writes_nested() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let person = last_person(&tx).await;
+    let nested = with_lock_person(&tx, &person).await;
+    check("L927", &nested);
+}
+
+#[tokio::test]
+async fn locking__test_relation_lock_when_not_preventing_writes() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Person.lock.find_by id: 1`
+    let found = People::query()
+        .filter(People::id.eq(Id::new(1)))
+        .for_update()
+        .first(&tx)
+        .await;
+    check("L946", &found);
+}
+
+#[tokio::test]
+async fn locking__test_relation_lock_when_not_preventing_writes_nested() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let found = People::filter(People::id.eq(Id::new(1)))
+        .for_update()
+        .first(&tx)
+        .await;
+    check("L962", &found);
+}
+
+// PostgreSQL only: SQLite has no `FOR UPDATE` and Rails skips both.
+
+#[tokio::test]
+async fn locking__test_lock_sending_custom_lock_statement() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `person.lock!("FOR SHARE NOWAIT")`
+    let (locked, sql) = capture(tx.transaction(async |sp| {
+        People::query()
+            .for_share()
+            .nowait()
+            .find(Id::new(1), sp)
+            .await
+    }))
+    .await;
+    locked.unwrap();
+    // Rails' window also holds the fixture load, so its statements are volatile; what the
+    // assertion says is that one statement matches `/LIMIT \$?\d FOR SHARE NOWAIT/`.
+    check_match("L796", &sql.statements.join("\n"), r"LIMIT \$?\d+ FOR SHARE NOWAIT");
+}
+
+#[tokio::test]
+async fn locking__test_with_lock_locks_with_no_args() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let person = People::find(Id::new(1), &tx).await.unwrap();
+    let (locked, sql) = capture(with_lock_person(&tx, &person)).await;
+    locked.unwrap();
+    check_match("L812", &sql.statements.join("\n"), r"(?i)LIMIT \$?\d+ FOR UPDATE");
+}
+
+/// `Frog`'s `after_save { with_lock { } }`: a hook receives a generic `Executor`, and a row lock
+/// needs a `Lockable` one (`Db`, `Transaction`, `Savepoint`), so the hook cannot name
+/// `for_update` (`GAPS-PP.md`, `lock-in-hook`).
+#[tokio::test]
+async fn locking__test_locking_in_after_save_callback() {
+    if known_gap(OracleDialect::Sqlite, "lock-in-hook")
+        || known_gap(OracleDialect::Postgres, "lock-in-hook")
+    {
+        return;
+    }
+    unreachable!("known gap: lock-in-hook");
+}
+
+/// PostgreSQL only (Rails skips an in-memory database): one transaction reads a row and waits
+/// while a second reads it without a lock; the second finishes first, and the waits are timed
+/// on the clock (`std::time::Instant`) with the same four orderings Rails asserts.
+#[tokio::test]
+async fn locking__test_no_locks_no_wait() {
+    if rails_skipped() {
+        return;
+    }
+    // SQLite: the harness database is one in-memory connection, so two transactions cannot overlap.
+    if known_gap(OracleDialect::Sqlite, "single-connection-memory") {
+        return;
+    }
+    let cx = Cx::isolated(FIXTURES).await;
+    let db = cx.db();
+    let a_wakeup = tokio::sync::Notify::new();
+    let b_wakeup = tokio::sync::Notify::new();
+    let a = async {
+        let t0 = std::time::Instant::now();
+        db.transaction(async |tx| -> Result<()> {
+            People::find(Id::new(1), tx).await?;
+            b_wakeup.notify_one();
+            a_wakeup.notified().await;
+            Ok(())
+        })
+        .await
+        .unwrap();
+        (t0, std::time::Instant::now())
+    };
+    let b = async {
+        b_wakeup.notified().await;
+        let t2 = std::time::Instant::now();
+        db.transaction(async |tx| -> Result<()> {
+            People::find(Id::new(1), tx).await?;
+            Ok(())
+        })
+        .await
+        .unwrap();
+        a_wakeup.notify_one();
+        (t2, std::time::Instant::now())
+    };
+    let ((t0, t1), (t2, t3)) = tokio::join!(a, b);
+    check("L852", &(t1 > t0));
+    check("L853", &(t2 > t0));
+    check("L854", &(t3 > t2));
+    check("L821", &(t1 > t3));
+}
+
+/// `Wheel`'s `belongs_to :wheelable, polymorphic: true, counter_cache: true, touch:
+/// :wheels_owned_at` keeps the car's `wheels_count`, lock and a named touch column in step;
+/// `#[morph_to]` has no `counter_cache` and no named touch column (`GAPS-PP.md`,
+/// `counter-cache-morph`).
+#[tokio::test]
+async fn locking__test_counter_cache_with_touch_and_lock_version() {
+    if known_gap(OracleDialect::Sqlite, "counter-cache-morph")
+        || known_gap(OracleDialect::Postgres, "counter-cache-morph")
+    {
+        return;
+    }
+    unreachable!("known gap: counter-cache-morph");
 }
