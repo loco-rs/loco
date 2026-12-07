@@ -22,7 +22,7 @@ pub mod dirty;
 
 use std::marker::PhantomData;
 
-use crate::ast::{BinOp, DeleteAst, Func, InsertAst, Node, SelectAst, UpdateAst};
+use crate::ast::{BinOp, DeleteAst, Func, InsertAst, Node, SelectAst, Statement, UpdateAst};
 use crate::error::Dialect;
 use crate::error::{Error, Result};
 use crate::exec::{Deferred, Executor, MultiStatement, Suits};
@@ -546,13 +546,23 @@ pub async fn unique_taken<M: Model, E: Executor>(
     if spec.allow_null && matches!(value, Bind::Null(_)) {
         return Ok(false);
     }
-    // Rails (`validation_needed?`) re-checks an unchanged `NULL` too: a unique index does
-    // not make two `NULL`s collide, so the query is the only check there is.
-    let changed = std::iter::once(&spec.column)
-        .chain(spec.scope)
-        .any(|name| draft.__sets(name));
-    if !changed && !matches!(value, Bind::Null(_)) {
-        return Ok(false);
+    // Rails (`validation_needed?`): a persisted record is left unchecked only when no
+    // validated column (the attribute and its scope) changed or is `NULL`, the rule has no
+    // `conditions` / `case_sensitive` option, and a unique, non-partial index over a subset
+    // of those columns already guards the table (`covered_by_unique_index?`). An unchanged
+    // `NULL` is re-checked: a unique index does not make two `NULL`s collide.
+    let always = spec.conditions.is_some() || spec.case_option || spec.case_insensitive;
+    if draft.record().is_some() && !always {
+        let mut settled = true;
+        for name in std::iter::once(&spec.column).chain(spec.scope) {
+            let filled = matches!(draft.__effective(name), Some(bind) if !matches!(bind, Bind::Null(_)));
+            if draft.__sets(name) || !filled {
+                settled = false;
+            }
+        }
+        if settled && covered_by_unique_index::<M, E>(db, spec).await? {
+            return Ok(false);
+        }
     }
     let same = |name: &'static str, bind: Bind, lowered: bool| {
         let column = Node::column(M::TABLE, name);
@@ -592,6 +602,40 @@ pub fn normalize_binds<M: Model>(values: &mut [(&'static str, Bind)]) {
             *bind = M::__normalize(name, bind.clone());
         }
     }
+}
+
+/// Rails' `covered_by_unique_index?`: a unique, non-partial index on the table whose columns are all
+/// among the validated column and its scope. The table's indexes are read once per pool
+/// through schema reflection (an internal read, left out of the statement hooks).
+async fn covered_by_unique_index<M: Model, E: Executor>(
+    db: &E,
+    spec: &crate::validate::UniqueSpec<'_>,
+) -> Result<bool> {
+    let indexes = match db.__hooks().and_then(|hooks| hooks.cached_indexes(M::TABLE)) {
+        Some(indexes) => indexes,
+        None => {
+            // Only the shapes that can make a check unnecessary are kept: unique, with no
+            // predicate and no expression key.
+            let read: Vec<Vec<String>> = crate::migrate::reflect::SchemaReader::internal(db)
+                .indexes(M::TABLE)
+                .await?
+                .into_iter()
+                .filter(|i| i.unique && i.where_clause.is_none() && i.expressions.is_empty())
+                .map(|i| i.columns)
+                .collect();
+            let read = std::sync::Arc::new(read);
+            if let Some(hooks) = db.__hooks() {
+                hooks.store_indexes(M::TABLE, read.clone());
+            }
+            read
+        }
+    };
+    let attributes: Vec<&str> = std::iter::once(spec.column)
+        .chain(spec.scope.iter().copied())
+        .collect();
+    Ok(indexes
+        .iter()
+        .any(|columns| !columns.is_empty() && columns.iter().all(|c| attributes.contains(&c.as_str()))))
 }
 
 /// The rules over every row of a bulk write (Rails' `insert_all` runs none; D96 runs the
@@ -2086,6 +2130,7 @@ impl<M: Writable> Changes<M, ManyRows> {
                 }
             }
         }
+        let notes = query.annotations.clone();
         let never = query.filter.as_ref().and_then(Node::truth) == Some(false);
         // Joins alone (no limit, offset or grouping) are written as Rails does: `UPDATE t AS
         // alias SET .. FROM t JOIN .. WHERE .. AND t.key = alias.key`, so a SET value can read
@@ -2161,7 +2206,7 @@ impl<M: Writable> Changes<M, ManyRows> {
                 sets,
                 select,
             };
-            let statement = crate::render::update_from(&ast, db.dialect())?;
+            let statement = annotated(crate::render::update_from(&ast, db.dialect())?, &notes);
             return db.__execute(statement).await;
         }
         let ast = UpdateAst {
@@ -2170,9 +2215,25 @@ impl<M: Writable> Changes<M, ManyRows> {
             filter,
             returning: Vec::new(),
         };
-        let statement = crate::render::update(&ast, db.dialect())?;
+        let statement = annotated(crate::render::update(&ast, db.dialect())?, &notes);
         db.__execute(statement).await
     }
+}
+
+/// Rails writes an `annotate` comment at the end of an `UPDATE` or `DELETE` (a select puts it
+/// before `ORDER BY`): ` /* note */` for each note, in order.
+fn annotated(mut statement: Statement, notes: &[&'static str]) -> Statement {
+    if notes.is_empty() {
+        return statement;
+    }
+    let mut sql = statement.sql.as_str().to_owned();
+    for note in notes {
+        sql.push_str(" /* ");
+        sql.push_str(&crate::render::select::comment_text(note));
+        sql.push_str(" */");
+    }
+    statement.sql = sql.into();
+    statement
 }
 
 /// The `WHERE` of a bulk write (SPEC §6.3). A plain query gives its own filter. A
@@ -2623,6 +2684,7 @@ async fn delete_matching_mode<M: Model, E: Executor>(
     force: bool,
 ) -> Result<u64> {
     db.__report(&query.reports)?;
+    let notes = query.annotations.clone();
     let never = query.filter.as_ref().and_then(Node::truth) == Some(false);
     let filter = bulk_filter::<M>(query, "delete_all", db.dialect())?;
     if never {
@@ -2652,7 +2714,7 @@ async fn delete_matching_mode<M: Model, E: Executor>(
             db.dialect(),
         )?,
     };
-    db.__execute(statement).await
+    db.__execute(annotated(statement, &notes)).await
 }
 
 /// `restore`: an update that clears the marker (D215). Its hooks run (`before_update`,

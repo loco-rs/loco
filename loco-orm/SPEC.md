@@ -2345,6 +2345,30 @@ the ambient connection (R07) and have no counterpart.
 
 ---
 
+### 7.10 Query logs, the statement cache and index-aware uniqueness (D230)
+
+- **Query logs** (`loco_orm::query_logs`): `db.set_query_logs(QueryLogs)` / `clear_query_logs()` /
+  `ConnectOptions::query_logs(..)` configure a pool; `QueryLogs { tags, format: TagFormat::{Legacy |
+  SqlCommenter}, prepend, cache, application }`. `Tag` is a closed enum (`Application`, `Controller`,
+  `Action`, `Job`) plus typed custom tags (`Tag::fixed | call | from_context | context`, each named by a
+  `TagName` constant). Tags sort by name, a `None` value drops the tag, an empty comment is not written,
+  and the text is Rails' `escape_sql_comment` (`escape_comment`). The context (`QueryContext`: controller
+  and action, or job, plus typed values) is carried by a handle: `db.with_query_context(ctx) -> Db`; a
+  transaction, connection or replica from it keeps it. No thread-local state. The driver's own `BEGIN` /
+  `COMMIT` / `SAVEPOINT` are not commented (gap `query-log-control-statements`).
+- **annotate** is written at the end of a select's clauses, before `ORDER BY`, and at the end of
+  `update_all` / `delete_all`; Rails' sanitiser strips a note's own delimiters and spaces apart `*/` and
+  `/*` (`escape_comment` is the one implementation).
+- **Statement cache** (`loco_orm::statement_cache::StatementCache<M, (A, ..)>`): the query is built once
+  with typed `Param` slots (`String`, `i16`/`i32`/`i64`, `Uuid`, `Id`), rendered once per dialect, and
+  `execute(args, &db)` sends the shared text with the caller's values (`renders()` counts renders). A
+  slot the query does not use is `Error::Configuration`.
+- **Index-aware `unique`**: a stored record whose column and scope did not change and are not `NULL` is
+  not queried only when a unique, non-partial, non-expression index over a subset of those columns exists
+  (schema reflection, §10.7, read once per pool, forgotten by `db.clear_schema_cache()`). `conditions`,
+  `case_insensitive` and `case_sensitive` always query. The read is `Statement::internal`: not reported to
+  `on_statement`, as Rails' `SCHEMA` statements are left out of query counts; query logs still comment it (Rails does). A migration run clears the schema cache after each migration.
+
 ## 8. Errors
 
 `Error` is `Clone`. `is_not_found()`, `is_unique_violation()` and `validation()` answer the

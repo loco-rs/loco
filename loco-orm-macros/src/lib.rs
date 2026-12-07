@@ -1385,6 +1385,9 @@ fn parse_validate(
                 query = true;
                 let mut scope: Vec<Ident> = Vec::new();
                 let (mut ci, mut allow_null, mut message) = (false, false, None);
+                // `case_sensitive`: Rails' explicit `case_sensitive: true`, which keeps the check
+                // from being skipped on an unchanged record (D230).
+                let mut explicit_case = false;
                 // `conditions = f` (D221): `f: fn(&Draft<Self>) -> Cond<Self>` limits the rows
                 // that count (Rails `conditions: -> { where(approved: true) }`).
                 let mut conditions: Option<syn::Path> = None;
@@ -1394,6 +1397,9 @@ fn parse_validate(
                     for pair in pairs {
                         match &pair {
                             Meta::Path(path) if path.is_ident("case_insensitive") => ci = true,
+                            Meta::Path(path) if path.is_ident("case_sensitive") => {
+                                explicit_case = true;
+                            }
                             Meta::Path(path) if path.is_ident("allow_null") => allow_null = true,
                             Meta::NameValue(pair) if pair.path.is_ident("message") => {
                                 message = Some(string_value(&pair.value)?);
@@ -1430,7 +1436,7 @@ fn parse_validate(
                                 return Err(Error::new(
                                     pair.span(),
                                     "expected `scope = column`, `scope = (a, b)`, \
-                                     `case_insensitive`, `allow_null`, `conditions = f` or `message = \"..\"`",
+                                     `case_insensitive`, `case_sensitive`, `allow_null`, `conditions = f` or `message = \"..\"`",
                                 ));
                             }
                         }
@@ -1453,6 +1459,7 @@ fn parse_validate(
                         column: #p::validate::column_name(#col),
                         scope: &[#(#p::validate::column_name(Self::#scope)),*],
                         case_insensitive: #ci,
+                        case_option: #explicit_case,
                         allow_null: #allow_null,
                         conditions: #conditions_tokens,
                     };

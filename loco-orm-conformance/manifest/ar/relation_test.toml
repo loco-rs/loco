@@ -402,8 +402,8 @@ area = "querying"
 ruby = "test_relation_with_annotation_includes_comment_in_to_sql"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "deferred(annotate)"
-tags = ["spec-gap:11:annotate"]
+status = "port"
+tags = ["spec-gap:11:annotate", "ql:was:deferred(annotate)"]
 
 [[test]]
 id = "relation__test_relation_with_annotation_includes_comment_in_sql"
@@ -412,8 +412,8 @@ area = "querying"
 ruby = "test_relation_with_annotation_includes_comment_in_sql"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "deferred(annotate)"
-tags = ["spec-gap:11:annotate"]
+status = "port"
+tags = ["spec-gap:11:annotate", "ql:was:deferred(annotate)"]
 
 [[test]]
 id = "relation__test_relation_with_annotation_chains_sql_comments"
@@ -422,8 +422,8 @@ area = "querying"
 ruby = "test_relation_with_annotation_chains_sql_comments"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "deferred(annotate)"
-tags = ["spec-gap:11:annotate"]
+status = "port"
+tags = ["spec-gap:11:annotate", "ql:was:deferred(annotate)"]
 
 [[test]]
 id = "relation__test_relation_with_annotation_filters_sql_comment_delimiters"
@@ -432,8 +432,8 @@ area = "querying"
 ruby = "test_relation_with_annotation_filters_sql_comment_delimiters"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "deferred(annotate)"
-tags = ["spec-gap:11:annotate"]
+status = "port"
+tags = ["spec-gap:11:annotate", "ql:was:deferred(annotate)"]
 
 [[test]]
 id = "relation__test_relation_with_annotation_includes_comment_in_count_query"
@@ -442,8 +442,8 @@ area = "querying"
 ruby = "test_relation_with_annotation_includes_comment_in_count_query"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "deferred(annotate)"
-tags = ["spec-gap:11:annotate"]
+status = "port"
+tags = ["spec-gap:11:annotate", "ql:was:deferred(annotate)"]
 
 [[test]]
 id = "relation__test_relation_with_annotation_includes_comment_in_update_all_query"
@@ -452,8 +452,8 @@ area = "querying"
 ruby = "test_relation_with_annotation_includes_comment_in_update_all_query"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "deferred(annotate)"
-tags = ["spec-gap:11:annotate"]
+status = "port"
+tags = ["spec-gap:11:annotate", "ql:was:deferred(annotate)"]
 
 [[test]]
 id = "relation__test_relation_with_annotation_includes_comment_in_delete_all_query"
@@ -462,8 +462,8 @@ area = "querying"
 ruby = "test_relation_with_annotation_includes_comment_in_delete_all_query"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "deferred(annotate)"
-tags = ["spec-gap:11:annotate"]
+status = "port"
+tags = ["spec-gap:11:annotate", "ql:was:deferred(annotate)"]
 
 [[test]]
 id = "relation__test_relation_without_annotation_does_not_include_an_empty_comment"
@@ -472,8 +472,8 @@ area = "querying"
 ruby = "test_relation_without_annotation_does_not_include_an_empty_comment"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "deferred(annotate)"
-tags = ["spec-gap:11:annotate"]
+status = "port"
+tags = ["spec-gap:11:annotate", "ql:was:deferred(annotate)"]
 
 [[test]]
 id = "relation__test_relation_with_optimizer_hints_filters_sql_comment_delimiters"

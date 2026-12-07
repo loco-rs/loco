@@ -34,6 +34,8 @@ pub mod load;
 pub mod migrate;
 pub mod model;
 pub mod query;
+pub mod query_logs;
+pub mod statement_cache;
 pub mod raw;
 
 /// The guide's bookstore models, for its doctests. Hidden, not public API.

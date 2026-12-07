@@ -1,0 +1,27 @@
+warning: unused imports: `QueryContext` and `TagName`
+ --> tests/ui/ql_tag_name_is_a_constant.rs:4:28
+  |
+4 | use loco_orm::query_logs::{QueryContext, QueryLogs, Tag, TagName};
+  |                            ^^^^^^^^^^^^                  ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `loco_orm::statement_cache::StatementCache`
+ --> tests/ui/ql_tag_name_is_a_constant.rs:5:5
+  |
+5 | use loco_orm::statement_cache::StatementCache;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0308]: mismatched types
+  --> tests/ui/ql_tag_name_is_a_constant.rs:14:37
+   |
+14 |     QueryLogs::new().tag(Tag::fixed("request_id", "9f2"));
+   |                          ---------- ^^^^^^^^^^^^ expected `TagName`, found `&str`
+   |                          |
+   |                          arguments to this function are incorrect
+   |
+note: associated function defined here
+  --> src/query_logs.rs
+   |
+   |     pub fn fixed(name: TagName, value: impl Into<TagValue>) -> Self {
+   |            ^^^^^
