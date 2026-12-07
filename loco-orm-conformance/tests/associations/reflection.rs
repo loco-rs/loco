@@ -96,7 +96,8 @@ async fn reflection__test_human_name_for_column() {
 /// `:blog_post` the columns in key order (`RelationInfo::foreign_key_columns`).
 #[tokio::test]
 async fn reflection__test_belongs_to_reflection_with_query_constraints_infers_correct_foreign_key() {
-    let _cx = Cx::new(&[]).await;
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
     let blog = RelationInfo::foreign_key_columns(DtShComment::blog);
     let blog_post = RelationInfo::foreign_key_columns(DtShComment::blog_post);
     check(
