@@ -183,6 +183,38 @@ impl Cardinality for OptionalOne {
     }
 }
 
+/// A relation declared `readonly` (Rails `-> { readonly }`, D219): it reaches what `C` reaches,
+/// and every row it loads is a [`Readonly`](crate::Readonly) one. No inverse slot is seeded.
+#[derive(Clone, Copy, Debug)]
+#[doc(hidden)]
+pub struct Frozen<C>(std::marker::PhantomData<fn() -> C>);
+
+impl<C: Cardinality> Cardinality for Frozen<C> {
+    const SINGLE: bool = C::SINGLE;
+    type Wrap<T: Clone + Debug + Send + Sync + 'static> = C::Wrap<crate::query::Readonly<T>>;
+    fn single<T: Clone + Debug + Send + Sync + 'static>(item: T) -> Self::Wrap<T> {
+        C::single(crate::query::Readonly::new(item))
+    }
+    type Seed<I: Relation<Card = Self>, N: LoadSet<I::Source>> = N;
+    fn seed<I: Relation<Card = Self>, N: LoadSet<I::Source>>(
+        _owner: &I::Target,
+        nested: N::Values,
+    ) -> N::Values {
+        nested
+    }
+    fn collect<T: Clone + Debug + Send + Sync>(
+        items: Vec<T>,
+        model: &'static str,
+    ) -> Result<Self::Wrap<T>> {
+        C::collect(
+            items.into_iter().map(crate::query::Readonly::new).collect(),
+            model,
+        )
+    }
+}
+
+impl<C: SingleCard> SingleCard for Frozen<C> {}
+
 impl Cardinality for Many {
     const SINGLE: bool = false;
     type Wrap<T: Clone + Debug + Send + Sync + 'static> = Vec<T>;

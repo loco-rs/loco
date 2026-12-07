@@ -413,7 +413,10 @@ area = "associations"
 ruby = "test_dynamic_find_all_should_respect_readonly_access"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "port"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:readonly-association-write"]
+
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_new_with_values_in_collection"

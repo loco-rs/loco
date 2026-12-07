@@ -21,8 +21,16 @@ use crate::model::{Column, Keyed, Model};
 pub struct Readonly<T>(T);
 
 impl<T> Readonly<T> {
-    pub(crate) const fn new(row: T) -> Self {
+    #[doc(hidden)]
+    pub const fn new(row: T) -> Self {
         Self(row)
+    }
+
+    /// The row, for a harness that serializes it (never a way to write it).
+    #[doc(hidden)]
+    #[must_use]
+    pub const fn __row(&self) -> &T {
+        &self.0
     }
 
     /// The value a column holds, at its Rust type; `None` for `NULL`.

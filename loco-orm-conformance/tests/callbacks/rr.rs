@@ -1,56 +1,146 @@
-//! Unit RR (D219): `suppressor_test.rb`. `Model.suppress { .. }` is a scope on the class that
-//! every save inside it consults; here a write goes through the executor it is given, so the
-//! block has nothing to switch (GAPS-PP `suppress`).
+//! Unit RR (D219): `suppressor_test.rb`. `Model.suppress { .. }` is `db.suppress::<Model>()`: an
+//! executor on which a `create` or `update` of that model writes nothing and answers
+//! `Error::Suppressed` (Rails answers the unsaved record). The guard is a value; code that does
+//! not go through it is not suppressed.
+use loco_orm_conformance::ar::rr::{RrNotification, RrUser};
 use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
+use loco_orm_conformance::prelude::*;
 
-fn gap(slug: &str) -> bool {
-    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
+const NO_FIXTURES: &[&str] = &[];
+
+async fn notifications(db: &impl Executor) -> i64 {
+    RrNotification::query().count(db).await.unwrap()
 }
 
 #[tokio::test]
 async fn suppressor__test_suppresses_create() {
-    if gap("suppress") {
-        return;
-    }
-    unreachable!("known gap: suppress");
+    let cx = Cx::new(NO_FIXTURES).await;
+    let tx = cx.tx().await;
+    let before = notifications(&tx).await;
+    let quiet = tx.suppress::<RrNotification>();
+    // `Notification.create; create!; new.save; new.save!`
+    RrNotification::new()
+        .create(&quiet)
+        .await
+        .expect_err("suppressed");
+    RrNotification::new()
+        .message("x")
+        .create(&quiet)
+        .await
+        .expect_err("suppressed");
+    RrNotification::new()
+        .create(&quiet)
+        .await
+        .expect_err("suppressed");
+    RrNotification::new()
+        .message("y")
+        .create(&quiet)
+        .await
+        .expect_err("suppressed");
+    check("L9", &(notifications(&tx).await - before));
 }
 
 #[tokio::test]
 async fn suppressor__test_suppresses_update() {
-    if gap("suppress") {
-        return;
-    }
-    unreachable!("known gap: suppress");
+    let cx = Cx::new(NO_FIXTURES).await;
+    let tx = cx.tx().await;
+    let user = RrUser::new().token("asdf").create(&tx).await.unwrap();
+    let quiet = tx.suppress::<RrUser>();
+    // `user.update token: ..; update!; token = ..; save; save!`
+    user.clone()
+        .change()
+        .token("ghjkl")
+        .update(&quiet)
+        .await
+        .expect_err("suppressed");
+    check("L24", &user.reload(&tx).await.unwrap().token);
+    user.clone()
+        .change()
+        .token("zxcvbnm")
+        .update(&quiet)
+        .await
+        .expect_err("suppressed");
+    check("L27", &user.reload(&tx).await.unwrap().token);
+    user.clone()
+        .change()
+        .token("qwerty")
+        .update(&quiet)
+        .await
+        .expect_err("suppressed");
+    check("L31", &user.reload(&tx).await.unwrap().token);
+    user.clone()
+        .change()
+        .token("uiop")
+        .update(&quiet)
+        .await
+        .expect_err("suppressed");
+    check("L35", &user.reload(&tx).await.unwrap().token);
 }
 
 #[tokio::test]
 async fn suppressor__test_suppresses_create_in_callback() {
-    if gap("suppress") {
+    if known_gap(OracleDialect::Sqlite, "hook-writes")
+        || known_gap(OracleDialect::Postgres, "hook-writes")
+    {
         return;
     }
-    unreachable!("known gap: suppress");
+    unreachable!("known gap: hook-writes");
 }
 
 #[tokio::test]
 async fn suppressor__test_resumes_saving_after_suppression_complete() {
-    if gap("suppress") {
-        return;
+    let cx = Cx::new(NO_FIXTURES).await;
+    let tx = cx.tx().await;
+    {
+        // `Notification.suppress { UserWithNotification.create! }`: the suppressed write is dropped
+        // with the guard.
+        let quiet = tx.suppress::<RrNotification>();
+        RrNotification::new()
+            .message("hidden")
+            .create(&quiet)
+            .await
+            .expect_err("suppressed");
     }
-    unreachable!("known gap: suppress");
+    let before = notifications(&tx).await;
+    RrNotification::new()
+        .message("New Comment")
+        .create(&tx)
+        .await
+        .unwrap();
+    check("L50", &(notifications(&tx).await - before));
 }
 
 #[tokio::test]
 async fn suppressor__test_suppresses_validations_on_create() {
-    if gap("suppress") {
-        return;
-    }
-    unreachable!("known gap: suppress");
+    let cx = Cx::new(NO_FIXTURES).await;
+    let tx = cx.tx().await;
+    let before = notifications(&tx).await;
+    let quiet = tx.suppress::<RrNotification>();
+    // `User.create; create!; new.save; new.save!` inside `Notification.suppress`: users are not suppressed.
+    RrUser::new().create(&quiet).await.unwrap();
+    RrUser::new().create(&quiet).await.unwrap();
+    check("L56", &(notifications(&tx).await - before));
 }
 
 #[tokio::test]
 async fn suppressor__test_suppresses_when_nested_multiple_times() {
-    if gap("suppress") {
-        return;
-    }
-    unreachable!("known gap: suppress");
+    let cx = Cx::new(NO_FIXTURES).await;
+    let tx = cx.tx().await;
+    let before = notifications(&tx).await;
+    let outer = tx.suppress::<RrNotification>();
+    let inner = outer.suppress::<RrNotification>();
+    RrNotification::new()
+        .create(&inner)
+        .await
+        .expect_err("suppressed");
+    RrNotification::new()
+        .create(&outer)
+        .await
+        .expect_err("suppressed");
+    RrNotification::new()
+        .message("z")
+        .create(&inner)
+        .await
+        .expect_err("suppressed");
+    check("L67", &(notifications(&tx).await - before));
 }

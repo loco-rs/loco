@@ -277,6 +277,9 @@ impl Cx {
             // depend on which tests ran before in this database.
             run(&tx, RESET_SEQUENCES).await;
         }
+        // Rails' fixture transaction is not joinable: a user transaction inside it is the
+        // outermost one for `touch_later` (D219).
+        tx.__fixture();
         tx
     }
 }

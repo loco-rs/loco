@@ -8,8 +8,9 @@ use crate::common::gap;
 use loco_orm_conformance::ar::assoc::h1::Project;
 use loco_orm_conformance::ar::eg::EgFirm;
 use loco_orm_conformance::ar::ht::{HtPost, HtTag};
-use loco_orm_conformance::ar::ij::{Author, Post};
 use loco_orm_conformance::ar::rr::ReadonlyP;
+use loco_orm_conformance::ar::rr::{RrAuthor, RrClient, RrFirm, RrPost, RrProject};
+use loco_orm_conformance::fixtures::companies;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :authors, :author_addresses, :essays, :posts, :comments, :categories,
@@ -30,55 +31,6 @@ const INNER_JOIN: &[&str] = &[
     "sharded_comments",
     "sharded_blog_posts",
 ];
-
-#[tokio::test]
-async fn associations__belongs_to_associations__test_cant_save_readonly_association() {
-    if gap("readonly-association") {
-        return;
-    }
-    unreachable!("known gap: readonly-association");
-}
-
-#[tokio::test]
-async fn associations__has_one_associations__test_cant_save_readonly_association() {
-    if gap("readonly-association") {
-        return;
-    }
-    unreachable!("known gap: readonly-association");
-}
-
-#[tokio::test]
-async fn associations__has_and_belongs_to_many_associations__test_dynamic_find_all_should_respect_readonly_access(
-) {
-    if gap("readonly-association") {
-        return;
-    }
-    unreachable!("known gap: readonly-association");
-}
-
-#[tokio::test]
-async fn associations__eager__test_loading_associations_dont_leak_instance_state() {
-    if gap("readonly-association") {
-        return;
-    }
-    unreachable!("known gap: readonly-association");
-}
-
-#[tokio::test]
-async fn associations__eager__test_preloading_readonly_association() {
-    if gap("readonly-association") {
-        return;
-    }
-    unreachable!("known gap: readonly-association");
-}
-
-#[tokio::test]
-async fn associations__eager__test_eager_loading_readonly_association() {
-    if gap("readonly-association") {
-        return;
-    }
-    unreachable!("known gap: readonly-association");
-}
 
 #[tokio::test]
 async fn associations__has_one_associations__test_has_one_with_touch_option_on_create() {
@@ -152,3 +104,182 @@ const EAGER: &[&str] = &[
     "subscriptions",
     "books",
 ];
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_cant_save_readonly_association() {
+    let cx = Cx::new(EAGER).await;
+    let tx = cx.tx().await;
+    // `companies(:first_client).readonly_firm`: a write through it does not compile
+    // (`tests/ui/rr_readonly_relation.rs`); the row it reads is readonly.
+    let client = RrClient::query()
+        .filter(RrClient::id.eq(Id::new(companies::FIRST_CLIENT)))
+        .with(RrClient::readonly_firm)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L1091",
+        &client.readonly_firm().is_some_and(ReadonlyP::readonly_p),
+    );
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_cant_save_readonly_association() {
+    let cx = Cx::new(EAGER).await;
+    let tx = cx.tx().await;
+    let firm = RrFirm::query()
+        .filter(RrFirm::id.eq(Id::new(companies::FIRST_FIRM)))
+        .with(RrFirm::readonly_account)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L537",
+        &firm.readonly_account().is_some_and(ReadonlyP::readonly_p),
+    );
+}
+
+#[tokio::test]
+async fn associations__eager__test_loading_associations_dont_leak_instance_state() {
+    let cx = Cx::new(EAGER).await;
+    let tx = cx.tx().await;
+    // `Firm.preload(..).first` and `Firm.eager_load(..).first`: both are `with` here.
+    for at in 0..2 {
+        let firm = RrFirm::query()
+            .with(RrFirm::readonly_account)
+            .with(RrFirm::accounts)
+            .first(&tx)
+            .await
+            .unwrap()
+            .unwrap();
+        check(&format!("L171#{at}"), &*firm);
+        check(
+            &format!("L176#{at}"),
+            &firm.readonly_account().map(|account| wide(account.ser())),
+        );
+        check(
+            &format!("L177#{at}"),
+            &serde_json::json!({
+                "__relation": "Account",
+                "records": firm.accounts().iter().map(|account| wide(account.ser())).collect::<Vec<_>>(),
+            }),
+        );
+        check(
+            &format!("L179#{at}"),
+            &firm.readonly_account().is_some_and(ReadonlyP::readonly_p),
+        );
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_preloading_readonly_association() {
+    let cx = Cx::new(EAGER).await;
+    let tx = cx.tx().await;
+    // has-one: `Firm.where(id: "1").preload(:readonly_account).first!`
+    let firm = RrFirm::query()
+        .filter(RrFirm::id.eq(Id::new(1)))
+        .with(RrFirm::readonly_account)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L1566",
+        &firm.readonly_account().is_some_and(ReadonlyP::readonly_p),
+    );
+    // has_and_belongs_to_many: `Project.where(id: "2").preload(:readonly_developers).first!`
+    let project = RrProject::query()
+        .filter(RrProject::id.eq(Id::new(2)))
+        .with(RrProject::readonly_developers)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L1570",
+        &project
+            .readonly_developers()
+            .first()
+            .is_some_and(ReadonlyP::readonly_p),
+    );
+    // has-many :through: `Author.where(id: "1").preload(:readonly_comments).first!`
+    let david = RrAuthor::query()
+        .filter(RrAuthor::id.eq(Id::new(1)))
+        .with(RrAuthor::readonly_comments)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L1574",
+        &david
+            .readonly_comments()
+            .first()
+            .is_some_and(ReadonlyP::readonly_p),
+    );
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_loading_readonly_association() {
+    let cx = Cx::new(EAGER).await;
+    let tx = cx.tx().await;
+    let firm = RrFirm::query()
+        .filter(RrFirm::id.eq(Id::new(1)))
+        .with(RrFirm::readonly_account)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L1598",
+        &firm.readonly_account().is_some_and(ReadonlyP::readonly_p),
+    );
+    let project = RrProject::query()
+        .filter(RrProject::id.eq(Id::new(2)))
+        .with(RrProject::readonly_developers)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L1602",
+        &project
+            .readonly_developers()
+            .first()
+            .is_some_and(ReadonlyP::readonly_p),
+    );
+    let david = RrAuthor::query()
+        .filter(RrAuthor::id.eq(Id::new(1)))
+        .with(RrAuthor::readonly_comments)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L1606",
+        &david
+            .readonly_comments()
+            .first()
+            .is_some_and(ReadonlyP::readonly_p),
+    );
+    let post = RrPost::query()
+        .filter(RrPost::id.eq(Id::new(1)))
+        .with(RrPost::readonly_author)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L1610",
+        &post.readonly_author().is_some_and(ReadonlyP::readonly_p),
+    );
+}
+
+/// `accounts` has a 63-character column the model leaves out (`ar::assoc::Account`); Rails reads
+/// it as NULL.
+fn wide(mut record: serde_json::Value) -> serde_json::Value {
+    record["attributes"]["a".repeat(63)] = serde_json::Value::Null;
+    record
+}

@@ -60,13 +60,40 @@ pub struct Widget {
     pub created_at: Timestamp,
 }
 
-const SQLITE_DDL: [&str; 1] = [
+/// `Pet.attr_accessor(:nickname); validates_length_of(:nickname, minimum: 1)`.
+#[model(table = "rr_pets")]
+#[has_many(toys: Toy, foreign_key = pet_id)]
+#[has_many(frozen_toys: Toy, foreign_key = pet_id, readonly)]
+pub struct Pet {
+    pub id: Id<Pet>,
+    #[validate(length(min = 1))]
+    pub name: String,
+    #[transient]
+    #[validate(length(min = 1))]
+    pub nickname: String,
+}
+
+#[model(table = "rr_toys")]
+#[belongs_to(pet: Pet, readonly)]
+pub struct Toy {
+    pub id: Id<Toy>,
+    pub pet_id: Id<Pet>,
+    pub name: String,
+}
+
+const SQLITE_DDL: [&str; 3] = [
+    "CREATE TABLE rr_toys (id INTEGER PRIMARY KEY AUTOINCREMENT, pet_id INTEGER NOT NULL, name TEXT NOT NULL)",
+    "CREATE TABLE rr_pets (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
     "CREATE TABLE rr_widgets (id INTEGER PRIMARY KEY AUTOINCREMENT, \
      name TEXT, code TEXT NOT NULL, token TEXT NOT NULL, auth_token TEXT NOT NULL, \
      updated_at DATETIME NOT NULL, created_at DATETIME NOT NULL)",
 ];
 
-const POSTGRES_DDL: [&str; 2] = [
+const POSTGRES_DDL: [&str; 6] = [
+    "DROP TABLE IF EXISTS rr_toys",
+    "CREATE TABLE rr_toys (id bigserial PRIMARY KEY, pet_id bigint NOT NULL, name text NOT NULL)",
+    "DROP TABLE IF EXISTS rr_pets",
+    "CREATE TABLE rr_pets (id bigserial PRIMARY KEY, name text NOT NULL)",
     "DROP TABLE IF EXISTS rr_widgets",
     "CREATE TABLE rr_widgets (id bigserial PRIMARY KEY, name text, code text NOT NULL, \
      token text NOT NULL, auth_token text NOT NULL, \
@@ -136,10 +163,53 @@ async fn guide_record_page(db: &Db) -> Result<()> {
     assert_eq!(Widget::normalize_name(""), None);
     assert_eq!(Widget::normalize_code(" x "), "X");
     let found = Widget::query()
-        .filter(Widget::code.eq(Widget::normalize_code(" ab1")))
+        .filter(Widget::code.eq(" ab1"))
         .one(db)
         .await?;
     assert_eq!(found.id, widget.id);
+    // A blank value that normalizes to nothing is `IS NULL`, in `eq`, `ne` and `in_list`.
+    for d in [Dialect::Sqlite, Dialect::Postgres] {
+        assert_eq!(
+            Widget::filter(Widget::name.eq("")).to_sql(d)?,
+            Widget::filter(Widget::name.is_null()).to_sql(d)?
+        );
+        assert_eq!(
+            Widget::filter(Widget::name.ne(" ")).to_sql(d)?,
+            Widget::filter(Widget::name.is_not_null()).to_sql(d)?
+        );
+        assert!(Widget::filter(Widget::name.in_list(["fly higher", ""]))
+            .to_sql(d)?
+            .contains("IS NULL"));
+    }
+    let by_name = Widget::query()
+        .filter(Widget::name.eq("FLY higher"))
+        .one(db)
+        .await?;
+    assert_eq!(by_name.id, widget.id);
+    // Bulk writes normalize too.
+    let n = Widget::filter(Widget::id.eq(widget.id))
+        .change()
+        .name(" bulk NAME ")
+        .update_all(db)
+        .await?;
+    assert_eq!(n, 1);
+    assert_eq!(widget.reload(db).await?.name.as_deref(), Some("Bulk Name"));
+    let widget = widget
+        .reload(db)
+        .await?
+        .change()
+        .name("fly HIGHER")
+        .update(db)
+        .await?;
+    Widget::insert_many([Widget::new().code(" bulk ")])
+        .run(db)
+        .await?;
+    let bulk = Widget::query()
+        .filter(Widget::code.eq("BULK"))
+        .one(db)
+        .await?;
+    assert_eq!(bulk.code, "BULK");
+    bulk.delete(db).await?;
 
     // `has_secure_token`: generated on create, kept when given, replaced by `regenerate`.
     assert_eq!(widget.token.len(), 24);
@@ -239,6 +309,79 @@ async fn guide_record_page(db: &Db) -> Result<()> {
     let rb = b.reload(db).await?;
     assert_ne!(rb.updated_at, then, "b: {rb:?}");
     assert_eq!(c.reload(db).await?.updated_at, then);
+    // A savepoint release does not send it: only the transaction's commit does.
+    let held = stored.touch_at(then, db).await?;
+    let tx = db.begin().await?;
+    let sp = tx.begin_savepoint().await?;
+    held.touch_later(&sp).await?;
+    sp.commit().await?;
+    assert_eq!(held.reload(&tx).await?.updated_at, then);
+    tx.commit().await?;
+    assert_ne!(held.reload(db).await?.updated_at, then);
+    // `#[transient]`: validated, never stored.
+    assert_eq!(<Pet as loco_orm::Model>::COLUMNS.len(), 2);
+    let pet = Pet::new()
+        .name("Fancy Pants")
+        .nickname("Fancy")
+        .create(db)
+        .await?;
+    assert_eq!(pet.name, "Fancy Pants");
+    assert_eq!(pet.nickname, "");
+    Toy::new().pet_id(pet.id).name("bone").create(db).await?;
+    // `has_many :frozen_toys, -> { readonly }`: the loaded rows cannot be written.
+    let loaded = Pet::query()
+        .with(Pet::frozen_toys)
+        .with(Pet::toys)
+        .first(db)
+        .await?
+        .unwrap();
+    assert_eq!(
+        loaded.frozen_toys()[0].attribute(Toy::name).as_deref(),
+        Some("bone")
+    );
+    assert_eq!(loaded.toys()[0].name, "bone");
+    let toy = Toy::query().with(Toy::pet).first(db).await?.unwrap();
+    assert_eq!(
+        toy.pet().attribute(Pet::name).as_deref(),
+        Some("Fancy Pants")
+    );
+    assert!(Pet::new()
+        .name("Fancy Pants")
+        .nickname("")
+        .create(db)
+        .await
+        .is_err());
+    assert!(pet.clone().change().nickname("").validate().is_err());
+    assert!(pet.change().nickname("Fancy").validate().is_ok());
+    // `no_touching`: a guard value, not a block over class state.
+    let quiet = db.no_touching::<Widget>();
+    assert!(quiet.no_touching_for::<Widget>());
+    assert!(!db.no_touching_for::<Widget>());
+    let held = held.touch_at(then, db).await?;
+    assert_eq!(held.touch(&quiet).await?.updated_at, then);
+    held.touch_later(&quiet).await?;
+    assert_eq!(
+        held.touch_columns(Widget::created_at, &quiet)
+            .await?
+            .updated_at,
+        then
+    );
+    assert_ne!(held.touch(db).await?.updated_at, then);
+    // `suppress`: create and update through the guard write nothing.
+    let before = Widget::query().count(db).await?;
+    let silent = db.suppress::<Widget>();
+    assert!(matches!(
+        Widget::new().code("silent").create(&silent).await,
+        Err(Error::Suppressed { .. })
+    ));
+    assert!(matches!(
+        held.clone().change().code("silent").update(&silent).await,
+        Err(Error::Suppressed { .. })
+    ));
+    assert_eq!(Widget::query().count(db).await?, before);
+    assert_ne!(held.reload(db).await?.code, "SILENT");
+    Widget::new().code("loud").create(db).await?;
+    assert_eq!(Widget::query().count(db).await?, before + 1);
     // Outside a transaction it is `touch`.
     stored.touch_later(db).await?;
     assert_ne!(stored.reload(db).await?.updated_at, then);
@@ -258,5 +401,7 @@ async fn sqlite_then_postgres() -> Result<()> {
     seed(&db, &POSTGRES_DDL).await?;
     guide_record_page(&db).await?;
     raw::execute("DROP TABLE rr_widgets").run(&db).await?;
+    raw::execute("DROP TABLE rr_toys").run(&db).await?;
+    raw::execute("DROP TABLE rr_pets").run(&db).await?;
     Ok(())
 }

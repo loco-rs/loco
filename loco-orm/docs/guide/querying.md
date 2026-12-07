@@ -4291,8 +4291,7 @@ let again = widget.regenerate(Widget::token, db).await?;
 ```
 
 **`touch(time:)` and `touch_later`.** `touch_at(time, db)` and `touch_columns_at(cols, time, db)` stamp
-`time`. `touch_later(db)` inside a transaction queues the `UPDATE`: it goes out once, when the savepoint
-block ends well or just before the commit, and a rollback drops it; rows read meanwhile still hold the
+`time`. `touch_later(db)` inside a transaction queues the `UPDATE`: it goes out once, just before the commit (a savepoint release sends nothing), and a rollback of the savepoint drops it; rows read meanwhile still hold the
 old stamps, the row it returns holds the new ones. `belongs_to(.., touch = happy_at)` also stamps the
 parent's `happy_at`. `touch_columns` refuses a `#[column(readonly)]` column at compile time.
 
@@ -4303,9 +4302,17 @@ assert_eq!(touched.reload(&tx).await?.updated_at, then);
 tx.commit().await?;                                  // the one UPDATE
 ```
 
-`Model::suppress { .. }`, `no_touching { .. }`, attributes declared on a class at run time (virtual
-attributes) and a `readonly` in a relation scope are known gaps (`suppress`, `no-touching`,
-`virtual-attributes`, `readonly-association`). `tests/rr_features.rs` runs this page on SQLite and
+**Guards, not blocks.** `Model.no_touching { .. }` and `Model.suppress { .. }` are executors you hold:
+`let quiet = db.no_touching::<Widget>();` then `widget.touch(&quiet)` leaves the stamps alone, and
+`db.suppress::<Widget>()` makes a `create`/`update` through it answer `Error::Suppressed`. Code that
+holds another executor is not affected, and there is no thread state to restore.
+
+**`#[transient]` and `readonly` relations.** `#[transient] #[validate(length(min = 1))] nickname: String`
+is a field with no column: the create shape and changeset set it, the rules read it, nothing stores it.
+`#[has_many(frozen_toys: Toy, foreign_key = pet_id, readonly)]` (Rails `-> { readonly }`) loads
+`Readonly<Toy>` rows. `#[column(normalize = f)]` columns normalize in `eq`, `ne`, `in_list`, `update_all`
+and `insert_many` as well. A virtual `attribute :x, :decimal` with precision and scale, and a write from
+inside a hook, are known gaps (`transient-decimal-cast`, `hook-writes`). `tests/rr_features.rs` runs this page on SQLite and
 Postgres (`guide_record_page`); `tests/ui/rr_*.rs` are the programs that must not compile.
 
 ## 109. A preloader over rows you hold, and an optional polymorphic reference (PL, D207)

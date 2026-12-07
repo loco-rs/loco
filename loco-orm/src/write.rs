@@ -585,6 +585,9 @@ where
     M: Model,
     E: Executor,
 {
+    if db.__suppressed(M::TABLE) {
+        return Err(Error::Suppressed { model: M::NAME });
+    }
     let (skip, contexts) = take_marks(&mut given);
     if M::HOOKED {
         // Rails stamps `created_at` / `updated_at` before `before_create` runs, so a hook
@@ -693,7 +696,7 @@ where
     P: Model,
     E: Executor,
 {
-    if P::UPDATED_AT.is_empty() && extra.is_empty() {
+    if (P::UPDATED_AT.is_empty() && extra.is_empty()) || db.__no_touch(P::TABLE) {
         return Ok(());
     }
     let now = db.now();
@@ -1170,6 +1173,10 @@ pub(crate) fn stored_row<M: Model>(
 ) -> (Vec<&'static str>, Vec<Bind>) {
     let mut values: Vec<(&'static str, Bind)> = Vec::with_capacity(given.len());
     for (name, bind) in given {
+        // A `#[transient]` value is read by the validations and stored nowhere.
+        if name.starts_with('~') {
+            continue;
+        }
         match values.iter_mut().find(|(seen, _)| *seen == name) {
             Some(slot) => slot.1 = bind,
             None => values.push((name, bind)),
@@ -1779,6 +1786,9 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         let Target::Record(record) = target else {
             return Err(Error::NotFound { model: M::NAME });
         };
+        if db.__suppressed(M::TABLE) {
+            return Err(Error::Suppressed { model: M::NAME });
+        }
         // A version the column cannot hold is one the row cannot have: stale.
         if let (Some(version), Some(lock)) = (expect_lock, M::LOCK_VERSION)
             && i32::try_from(version).is_err()
@@ -1805,6 +1815,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             )
             .await?;
         }
+        sets.retain(|(name, _)| !name.starts_with('~'));
         let pending = match if M::HOOKED { M::__chain() } else { None } {
             Some(chain) => chain.begin(&mut Draft::updating(&record, &mut sets), Op::Update)?,
             None => callbacks::Staged::none(),
@@ -1964,6 +1975,13 @@ impl<M: Writable> Changes<M, ManyRows> {
             });
         };
         db.__report(&query.reports)?;
+        if M::NORMALIZES {
+            for (name, node) in &mut sets {
+                if let Node::Bind(bind) = node {
+                    *bind = M::__normalize(name, bind.clone());
+                }
+            }
+        }
         let never = query.filter.as_ref().and_then(Node::truth) == Some(false);
         // Joins alone (no limit, offset or grouping) are written as Rails does: `UPDATE t AS
         // alias SET .. FROM t JOIN .. WHERE .. AND t.key = alias.key`, so a SET value can read
@@ -2288,6 +2306,9 @@ where
     M: Keyed + Writable,
     E: Executor + Suits<M::Write>,
 {
+    if db.__no_touch(M::TABLE) {
+        return Ok(record.clone());
+    }
     let now = time.unwrap_or_else(|| db.now());
     // A `touch_later` of this record still waiting stamps what it named with this touch.
     let mut named = named;
@@ -2349,6 +2370,9 @@ where
     M: Keyed + Writable,
     E: Executor + Suits<M::Write>,
 {
+    if db.__no_touch(M::TABLE) {
+        return Ok(record.clone());
+    }
     if !db.__in_transaction() {
         return touch_record_at(record, named, None, db).await;
     }

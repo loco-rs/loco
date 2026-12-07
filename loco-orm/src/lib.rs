@@ -62,7 +62,7 @@ pub use error::{Error, Result};
 pub use exec::{
     CacheHit, CacheStats, Cached, Clock, ConnectOptions, Connection, Db, DeprecatedAssociations,
     DeprecationMode, Dialect, Executor, ExplainRegistry, FixedClock, InTransaction, Primary,
-    Replica, Savepoint, StatementEvent, SystemClock, Transact, Transaction, TransactionEvent,
+    NoTouch, Replica, Savepoint, StatementEvent, Suppressed, SystemClock, Transact, Transaction, TransactionEvent,
     TransactionKind, TransactionOutcome,
 };
 pub use expr::{
@@ -140,6 +140,8 @@ pub mod sql {
 pub mod __private {
     pub use crate::model::{secure_token, SecureToken};
     pub use crate::write::Assignable;
+    pub use crate::load::Frozen;
+    pub use crate::query::Readonly;
     pub use crate::write::touch_parent_cols;
     pub use crate::write::normalize_binds;
     pub use crate::ast::{AssociationUse, UseContext};

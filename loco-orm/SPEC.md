@@ -147,8 +147,9 @@ reports drift instead.
 | `#[column(default)]` | the database has a default; the field is optional in `M::new()` and read back after insert |
 | `#[column(generate = path)]` | `path: fn() -> T` fills the column on create (and `insert_many`, `upsert`) when the caller left it unset, before validation; a value the caller sets wins; the field is optional in `M::new()` (D158) |
 | `#[column(generate)]` | no default: a `before_validation` / `before_create` callback fills it with `Draft::set`; still unset at the INSERT is `Error::Validation` (`ErrorKind::Blank`) and no statement runs (D158) |
-| `#[column(normalize = f)]` | Rails `normalizes` (D219): `f: fn(T) -> T` (a nullable column: `fn(T) -> Option<T>`; `NULL` is left alone) runs on the value the create shape or a changeset writes to the column, before validation and hooks; `Model::normalize_<field>(v)` is the value a finder compares with (`Aircraft::name.eq(..)`). It does not run on a value read from the database, or on `update_all`, `insert_many` and `upsert` (guide §119) |
+| `#[column(normalize = f)]` | Rails `normalizes` (D219): `f: fn(T) -> T` (a nullable column: `fn(T) -> Option<T>`; `NULL` is left alone) runs on the value the create shape or a changeset writes to the column, before validation and hooks; `Model::normalize_<field>(v)` is the value a finder compares with (`Aircraft::name.eq(..)`). `eq`, `ne` and `in_list` on the column apply `f` to the value they compare with (a value that normalizes to nothing is `IS NULL`; they take values, so `Compare::eq` is the spelling for an expression); the create shape (so `insert_many` and `upsert`), a changeset and `update_all` write the normalized value. It does not run on a value read from the database (guide §119) |
 | `#[column(secure_token)]`, `secure_token(length = 36)`, `secure_token(initialize)` | Rails `has_secure_token` (D219): a `String` column filled on create with a random base58 token of 24 (or `length`) characters unless the caller set one; `record.regenerate(Model::token, db)` replaces it. A length under 24 does not compile (Rails `MinimumLengthError`); `initialize` puts the token in `Model::new()` already (`on: :initialize`) |
+| `#[transient]` | Rails `attr_accessor` / `attribute :x` on a model (D219): a field that is not a column. `COLUMNS`, SQL and decode leave it out (`Default` on decode); the create shape and the changeset have a setter, `#[validate(..)]` rules on it run, nothing is stored and the row a write returns holds the default |
 | `#[column(char(8))]` | fixed-width `char(n)`; read policy §9.3 |
 | `#[column(max_len = 255)]` | declared `varchar` limit; checked before the statement is sent → `Error::ValueTooLong` |
 | `#[column(decimal(12, 2))]` | precision and scale of a `Decimal` field; checked before send → `Error::ValueOutOfRange`; required on every `Decimal` field |
@@ -1792,10 +1793,12 @@ row as stored; on a model with no update timestamp it sends nothing and returns 
 record (Rails: touching a record without timestamps is unexceptional).
 `record.touch_at(time, db)` and `touch_columns_at(cols, time, db)` (D219, `touch(time: t)`) stamp `time`
 instead of the clock. `record.touch_later(db)` / `touch_columns_later(cols, db)` (D219) queue the touch on a
-transaction or savepoint: one `UPDATE` per record, sent when the savepoint block ends well or just before the
-transaction's commit, dropped by a rollback; rows read meanwhile still hold the old stamps, the row it returns holds
+transaction or savepoint: one `UPDATE` per record, sent just before the transaction's
+commit (releasing a savepoint sends nothing; a test harness's fixture transaction, Rails' non-joinable one, makes a
+savepoint opened directly on it the outermost user-level transaction, which does send), dropped by the rollback of the
+savepoint that queued it; rows read meanwhile still hold the old stamps, the row it returns holds
 the new ones, and an immediate `touch` of the same record takes the queued columns with it (`touch_later` on a
-pool executor is `touch`). `touch_columns` takes only columns a write may set: a `#[column(readonly)]` one does not
+pool executor is `touch`). `db.no_touching::<M>()` / `db.no_touching_all()` (D219, `Model.no_touching { }` as a guard value: `NoTouch`, an executor) make `touch`, `touch_later` and the touches of `belongs_to`/`has_one` leave those tables alone while the write goes through it; `guard.no_touching_for::<M>()` is `no_touching?` and a plain executor answers `false`; a guard has no effect on code that holds another executor. `db.suppress::<M>()` (`Suppressed`) makes a `create` or `update` of `M` through it send nothing and answer `Error::Suppressed` (Rails answers the unsaved record; the callback chain the write belongs to decides whether that is an error). A relation declared `readonly` (`#[has_many(.., readonly)]`, any kind) loads `Readonly<T>` rows. `touch_columns` takes only columns a write may set: a `#[column(readonly)]` one does not
 compile (Rails: `ActiveRecordError`). `#[belongs_to(owner: Owner, touch = happy_at)]` also stamps the parent's `happy_at`.
 `record.touch_columns(Post::read_at, db)` (or a tuple of up to five) also sets those
 timestamp columns, all to the same clock reading; a column that is not `Timestamp` or
@@ -3066,7 +3069,6 @@ The methods of the types above that no row of §§11.1–11.3 spells out, groupe
 | 28 | operator names `where("votes >= ?")` | `ge`, `le` | Rust's `PartialOrd` names |
 | 29 | regex validations (`format:`) | `with = fn` | no regex engine inside the ORM |
 | 30 | `find_each` ignores order silently | `find_each` / `find_in_batches` go in key order and require a key | same behaviour, typed precondition |
-| 31 | `touch_later` flushes at the outermost real commit; a `requires_new` savepoint under a non-joinable parent also runs `before_committed!` | `touch_later` flushes when its savepoint block is released (the transaction's own commit flushes the rest); a rollback of the block drops what it queued (D219) | the conformance harness runs every test in one never-committed transaction, as Rails' non-joinable test transaction; flushing at the block is what makes a queued touch observable there. A pooled application transaction with one savepoint level sees no difference, a deeper nest sends the touch earlier than Rails would |
 
 ---
 

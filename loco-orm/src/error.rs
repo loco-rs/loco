@@ -89,6 +89,8 @@ pub enum ErrorKind {
     Blank,
     /// `absence`: a value was given.
     Present,
+    /// `acceptance`: the value is not an accepted one (Rails `:accepted`).
+    Accepted,
     /// `length(min)`: shorter than `count`.
     TooShort { count: usize },
     /// `length(max)`: longer than `count`.
@@ -123,6 +125,7 @@ impl ErrorKind {
         match self {
             Self::Blank => "blank",
             Self::Present => "present",
+            Self::Accepted => "accepted",
             Self::TooShort { .. } => "too_short",
             Self::TooLong { .. } => "too_long",
             Self::WrongLength { .. } => "wrong_length",
@@ -143,6 +146,7 @@ impl ErrorKind {
         match self {
             Self::Blank => "can't be blank".into(),
             Self::Present => "must be blank".into(),
+            Self::Accepted => "must be accepted".into(),
             Self::TooShort { count } => format!(
                 "is too short (minimum is {count} character{})",
                 if *count == 1 { "" } else { "s" }
@@ -478,6 +482,9 @@ pub enum Error {
     TransactionAborted,
     /// A write reached a read-only connection.
     ReadOnly,
+    /// A `create` or `update` through a [`Suppressed`](crate::Suppressed) executor: Rails'
+    /// `Model.suppress { .. }` makes the save a no-op, and here the write is not made.
+    Suppressed { model: &'static str },
     /// `commit` was called after `set_rollback_only`; the work was rolled back.
     RolledBack,
     /// The connection was lost.
@@ -614,6 +621,7 @@ impl Error {
             Self::StatementTimeout { .. } => "statement_timeout",
             Self::TransactionAborted => "transaction_aborted",
             Self::ReadOnly => "read_only",
+            Self::Suppressed { .. } => "suppressed",
             Self::DeprecatedAssociation(_) => "deprecated_association",
             Self::RolledBack => "rolled_back",
             Self::ConnectionLost { .. } => "connection_lost",
@@ -686,6 +694,7 @@ impl fmt::Display for Error {
             Self::StatementTimeout { by } => write!(f, "statement timeout ({by:?})"),
             Self::TransactionAborted => f.write_str("transaction is aborted"),
             Self::ReadOnly => f.write_str("connection is read-only"),
+            Self::Suppressed { model } => write!(f, "{model}: saving is suppressed"),
             Self::DeprecatedAssociation(used) => f.write_str(&used.message()),
             Self::RolledBack => f.write_str("marked rollback-only: rolled back, not committed"),
             Self::ConnectionLost { phase } => write!(f, "connection lost ({phase:?})"),

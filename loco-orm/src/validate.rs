@@ -64,6 +64,12 @@ pub fn presence<T: Blank>(value: Option<&T>) -> Option<ErrorKind> {
         .then_some(ErrorKind::Blank)
 }
 
+/// `acceptance` (Rails `validates_acceptance_of`, D219): `NULL` or `true`; `false` is refused.
+#[must_use]
+pub fn acceptance(value: Option<&bool>) -> Option<ErrorKind> {
+    (value == Some(&false)).then_some(ErrorKind::Accepted)
+}
+
 /// A column type `numericality` accepts: a number. A text column is refused at compile time
 /// (it would pass any text).
 pub trait Numeric {}

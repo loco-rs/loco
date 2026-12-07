@@ -166,3 +166,172 @@ pub struct RrReadonlyNameShip {
     pub name: Option<String>,
 }
 crate::ser_model!(RrReadonlyNameShip);
+
+// ---- readonly relations (`-> { readonly }`, D219) ---------------------------------------------
+
+impl<T: crate::ser::Ser> crate::ser::Ser for loco_orm::Readonly<T> {
+    fn ser(&self) -> serde_json::Value {
+        self.__row().ser()
+    }
+}
+
+use crate::ar::assoc::t2::WhichCompany;
+
+/// `Firm`: `has_one :readonly_account, -> { readonly }` and `has_many :accounts`.
+#[model(table = "companies", sti(column = type_, kinds = [WhichCompany::Firm]))]
+#[has_one(readonly_account: crate::ar::assoc::Account, foreign_key = firm_id, readonly)]
+#[has_many(accounts: crate::ar::assoc::Account, foreign_key = firm_id)]
+pub struct RrFirm {
+    pub id: Id<RrFirm>,
+    #[column(name = "type")]
+    pub type_: WhichCompany,
+    pub firm_id: Option<i64>,
+    pub firm_name: Option<String>,
+    pub name: Option<String>,
+    pub client_of: Option<i64>,
+    #[column(default)]
+    pub rating: Option<i64>,
+    pub account_id: Option<i32>,
+    #[column(default)]
+    pub description: Option<String>,
+    #[column(default)]
+    pub status: Option<i32>,
+}
+impl crate::ser::Ser for RrFirm {
+    fn ser(&self) -> serde_json::Value {
+        // `Firm` declares a `metadata` attribute over no column (`company.rb`).
+        let mut v = crate::ser::record(self);
+        v["attributes"]["metadata"] = serde_json::Value::Null;
+        v
+    }
+}
+
+/// `Client`: `belongs_to :readonly_firm, -> { readonly }, class_name: "Firm", foreign_key: "firm_id"`.
+#[model(
+    table = "companies",
+    sti(column = type_, kinds = [WhichCompany::Client, WhichCompany::VerySpecialClient])
+)]
+#[belongs_to(readonly_firm: RrFirm, foreign_key = firm_id, readonly)]
+pub struct RrClient {
+    pub id: Id<RrClient>,
+    #[column(name = "type")]
+    pub type_: WhichCompany,
+    pub firm_id: Option<Id<RrFirm>>,
+}
+
+/// `Project`: `has_and_belongs_to_many :readonly_developers, -> { readonly }, class_name: "Developer"`.
+#[model(table = "projects")]
+#[has_and_belongs_to_many(
+    readonly_developers: crate::ar::assoc::h1::Developer,
+    join_table = "developers_projects",
+    foreign_key = "project_id",
+    readonly
+)]
+pub struct RrProject {
+    pub id: Id<RrProject>,
+    pub name: Option<String>,
+}
+
+/// `Author`: `has_many :readonly_comments, -> { readonly }, through: :posts, source: :comments`.
+#[model(table = "authors")]
+#[has_many(posts: crate::ar::ij::Post, foreign_key = author_id)]
+#[has_many(readonly_comments: crate::ar::ij::Comment, through = posts, source = comments, readonly)]
+pub struct RrAuthor {
+    pub id: Id<RrAuthor>,
+    pub name: String,
+}
+
+/// `Post`: `belongs_to :readonly_author, -> { readonly }, class_name: "Author", foreign_key: :author_id`.
+#[model(table = "posts")]
+#[belongs_to(readonly_author: crate::ar::ij::Author, foreign_key = author_id, readonly)]
+pub struct RrPost {
+    pub id: Id<RrPost>,
+    pub author_id: Option<Id<crate::ar::ij::Author>>,
+    pub title: String,
+}
+
+// ---- no_touching and suppress ------------------------------------------------------------------
+
+thread_local! {
+    /// `klass.after_touch_called`: set by `RrHookedDeveloper`'s `after_touch`.
+    static AFTER_TOUCH: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// `developer.after_touch_called`: `Some(true)` once `after_touch` ran, else nil.
+#[must_use]
+pub fn after_touch_called() -> Option<bool> {
+    AFTER_TOUCH.with(std::cell::Cell::get).then_some(true)
+}
+
+/// `Class.new(ActiveRecord::Base) { self.table_name = "developers"; after_touch { .. } }`.
+#[model(table = "developers", callbacks)]
+pub struct RrHookedDeveloper {
+    pub id: Id<RrHookedDeveloper>,
+    pub name: Option<String>,
+    #[timestamp(updated)]
+    pub legacy_updated_at: Option<NaiveDateTime>,
+}
+
+impl Callbacks for RrHookedDeveloper {
+    fn callbacks(chain: &mut loco_orm::write::callbacks::Chain<Self>) {
+        chain.after_touch(|_| {
+            AFTER_TOUCH.with(|called| called.set(true));
+            Ok(())
+        });
+    }
+}
+
+/// `Notification`: `validates_presence_of :message`.
+#[model(table = "notifications")]
+pub struct RrNotification {
+    pub id: Id<RrNotification>,
+    #[validate(presence)]
+    pub message: Option<String>,
+}
+
+// ---- virtual attributes (`#[transient]`, D219) ----------------------------------------------------
+
+/// `Pet.attr_accessor(:nickname)`, `validates_length_of :name, :nickname, minimum: 1`.
+#[model(table = "pets")]
+pub struct RrVirtualPet {
+    #[key]
+    pub pet_id: Id<RrVirtualPet>,
+    #[validate(length(min = 1))]
+    pub name: Option<String>,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+    #[transient]
+    #[validate(length(min = 1))]
+    pub nickname: String,
+}
+
+/// `Interest.attr_accessor(:abbreviation)`, `validates_presence_of :topic, :abbreviation`.
+#[model(table = "interests")]
+pub struct RrPresentInterest {
+    pub id: Id<RrPresentInterest>,
+    #[validate(presence)]
+    pub topic: Option<String>,
+    #[transient]
+    #[validate(presence)]
+    pub abbreviation: String,
+}
+
+/// `Interest.attr_accessor(:token)`, `validates_absence_of :token`.
+#[model(table = "interests")]
+pub struct RrAbsentInterest {
+    pub id: Id<RrAbsentInterest>,
+    pub topic: Option<String>,
+    #[transient]
+    #[validate(absence)]
+    pub token: String,
+}
+
+/// `klass.validates_acceptance_of(:approved)` over the `topics.approved` column.
+#[model(table = "topics")]
+pub struct RrAcceptedTopic {
+    pub id: Id<RrAcceptedTopic>,
+    #[validate(acceptance)]
+    pub approved: Option<bool>,
+}

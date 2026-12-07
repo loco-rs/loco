@@ -18,12 +18,14 @@ use crate::error::{Error, Result};
 use crate::types::{truncate_micros, Timestamp};
 
 mod cache;
+mod guard;
 mod explain;
 pub use explain::{explainable, ExplainPayload, ExplainRegistry, IGNORED_NAMES};
 mod instrument;
 #[doc(hidden)]
 pub use cache::Skipping;
 pub use cache::{CacheHit, CacheStats, Cached, DEFAULT_CAPACITY};
+pub use guard::{NoTouch, Suppressed};
 pub use instrument::{
     DeprecatedAssociations, DeprecationMode, StatementEvent, TransactionEvent, TransactionKind,
     TransactionOutcome,
@@ -320,6 +322,48 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     fn __in_transaction(&self) -> bool {
         false
     }
+    /// Whether a [`NoTouch`] guard over this executor covers `table`.
+    #[doc(hidden)]
+    fn __no_touch(&self, _table: &str) -> bool {
+        false
+    }
+    /// Whether a [`Suppressed`] guard over this executor covers `table`.
+    #[doc(hidden)]
+    fn __suppressed(&self, _table: &str) -> bool {
+        false
+    }
+
+    /// Rails `Model.no_touching { .. }` as a value (D219): an executor on which `touch`,
+    /// `touch_later` and `belongs_to(.., touch)` leave `M`'s table alone. Nothing else about
+    /// writing changes, and executors that do not go through the guard are not affected.
+    fn no_touching<M: crate::model::Model>(&self) -> NoTouch<'_, Self>
+    where
+        Self: Sized,
+    {
+        NoTouch::over(self, vec![M::TABLE], false)
+    }
+
+    /// `ActiveRecord::Base.no_touching { .. }`: no table is touched through the guard.
+    fn no_touching_all(&self) -> NoTouch<'_, Self>
+    where
+        Self: Sized,
+    {
+        NoTouch::over(self, Vec::new(), true)
+    }
+
+    /// Rails `Model.no_touching?`: whether a guard on this executor covers `M`.
+    fn no_touching_for<M: crate::model::Model>(&self) -> bool {
+        self.__no_touch(M::TABLE)
+    }
+
+    /// Rails `Model.suppress { .. }` as a value (D219): `create` and `update` of `M` through
+    /// the returned executor write nothing and answer `Error::Suppressed`.
+    fn suppress<M: crate::model::Model>(&self) -> Suppressed<'_, Self>
+    where
+        Self: Sized,
+    {
+        Suppressed::over(self, vec![M::TABLE], false)
+    }
     /// A savepoint of the open transaction, for a statement that may fail without ending
     /// the transaction (`create_or_find_by`); `None` when no transaction is open (a failed
     /// statement then ends nothing). The guard rolls back on drop and reports its events
@@ -463,7 +507,7 @@ impl Transact for Transaction<'_> {
         F: AsyncFnOnce(&Savepoint<'_>) -> Result<T, Er>,
         Er: From<Error>,
     {
-        self.core.savepoint(f)
+        self.core.savepoint(f, 1)
     }
 }
 
@@ -475,7 +519,7 @@ impl Transact for Savepoint<'_> {
         F: AsyncFnOnce(&Savepoint<'_>) -> Result<T, Er>,
         Er: From<Error>,
     {
-        self.core.savepoint(f)
+        self.core.savepoint(f, self.depth + 1)
     }
 }
 
@@ -900,6 +944,7 @@ impl Db {
                 pending: StdMutex::new(Vec::new()),
                 later: StdMutex::new(Vec::new()),
                 later_seq: AtomicU64::new(0),
+                fixture: AtomicBool::new(false),
                 counter: AtomicU64::new(0),
                 rollback_only: AtomicBool::new(false),
                 deferred: StdMutex::new(Vec::new()),
@@ -1094,6 +1139,9 @@ pub(crate) struct TxCore {
     later: StdMutex<Vec<Later>>,
     /// The sequence number the next queued touch takes; a savepoint remembers it when it opens.
     later_seq: AtomicU64,
+    /// A test harness's transaction (Rails' non-joinable fixture transaction): a savepoint opened
+    /// directly on it is a user-level transaction and flushes `touch_later`s when it ends.
+    fixture: AtomicBool,
     counter: AtomicU64,
     rollback_only: AtomicBool,
     deferred: StdMutex<Vec<Deferred>>,
@@ -1241,14 +1289,14 @@ impl TxCore {
         self.traced_execute(&mut tx, statement).await
     }
 
-    async fn begin_savepoint(&self) -> Result<Savepoint<'_>> {
+    async fn begin_savepoint(&self, depth: u32) -> Result<Savepoint<'_>> {
         let n = self.counter.fetch_add(1, Ordering::Relaxed) + 1;
-        self.open_savepoint(format!("loco_sp_{n}")).await
+        self.open_savepoint(format!("loco_sp_{n}"), depth).await
     }
 
     /// A savepoint under a name the caller chose. The name is a plain identifier, so it
     /// is written without quoting, and it stays out of the `loco_sp_` names the blocks use.
-    async fn begin_named(&self, name: &'static str) -> Result<Savepoint<'_>> {
+    async fn begin_named(&self, name: &'static str, depth: u32) -> Result<Savepoint<'_>> {
         let mut chars = name.chars();
         let plain = chars
             .next()
@@ -1261,10 +1309,10 @@ impl TxCore {
                  with a digit or `loco_sp_`)"
             )));
         }
-        self.open_savepoint(name.to_owned()).await
+        self.open_savepoint(name.to_owned(), depth).await
     }
 
-    async fn open_savepoint(&self, name: String) -> Result<Savepoint<'_>> {
+    async fn open_savepoint(&self, name: String, depth: u32) -> Result<Savepoint<'_>> {
         self.execute(bare(format!("SAVEPOINT {name}"))).await?;
         Ok(Savepoint {
             frame: self.events.open_savepoint(),
@@ -1274,16 +1322,17 @@ impl TxCore {
             releasing: false,
             mark: lock(&self.deferred).len(),
             later_mark: self.later_seq.load(Ordering::Relaxed),
+            depth,
             rollback_only: AtomicBool::new(false),
         })
     }
 
-    async fn savepoint<F, T, Er>(&self, f: F) -> Result<T, Er>
+    async fn savepoint<F, T, Er>(&self, f: F, depth: u32) -> Result<T, Er>
     where
         F: AsyncFnOnce(&Savepoint<'_>) -> Result<T, Er>,
         Er: From<Error>,
     {
-        let savepoint = self.begin_savepoint().await?;
+        let savepoint = self.begin_savepoint(depth).await?;
         match f(&savepoint).await {
             Ok(value) => {
                 if savepoint.rollback_only.load(Ordering::Relaxed) {
@@ -1329,16 +1378,24 @@ pub struct Transaction<'a> {
 }
 
 impl Transaction<'_> {
+    /// Mark this transaction as a harness's fixture transaction (Rails' non-joinable test
+    /// transaction): a savepoint opened directly on it flushes its `touch_later`s when it is
+    /// released. Any other transaction flushes them when it commits.
+    #[doc(hidden)]
+    pub fn __fixture(&self) {
+        self.core.fixture.store(true, Ordering::Relaxed);
+    }
+
     /// Open a savepoint and return its guard. Dropping the guard rolls back to it.
     pub async fn begin_savepoint(&self) -> Result<Savepoint<'_>> {
-        self.core.begin_savepoint().await
+        self.core.begin_savepoint(1).await
     }
 
     /// Open a savepoint under a name (Rails `create_savepoint("first")`). The guard's
     /// [`Savepoint::rollback_to`] goes back to it and keeps it open, and
     /// [`Savepoint::release`] ends it.
     pub async fn savepoint(&self, name: &'static str) -> Result<Savepoint<'_>> {
-        self.core.begin_named(name).await
+        self.core.begin_named(name, 1).await
     }
 
     /// Make the transaction block roll back while still returning its `Ok` value.
@@ -1377,7 +1434,7 @@ impl Transaction<'_> {
         F: AsyncFnOnce(&Savepoint<'_>) -> Result<T, Er>,
         Er: From<Error>,
     {
-        self.core.savepoint(f).await
+        self.core.savepoint(f, 1).await
     }
 
     /// Commit. After `set_rollback_only` this rolls back instead and returns
@@ -1578,18 +1635,20 @@ pub struct Savepoint<'a> {
     mark: usize,
     /// How many `touch_later`s were queued when this opened.
     later_mark: u64,
+    /// 1 for a savepoint opened on the transaction itself, one more for each level inside it.
+    depth: u32,
     rollback_only: AtomicBool,
 }
 
 impl Savepoint<'_> {
     /// Open a nested savepoint and return its guard.
     pub async fn begin_savepoint(&self) -> Result<Savepoint<'_>> {
-        self.core.begin_savepoint().await
+        self.core.begin_savepoint(self.depth + 1).await
     }
 
     /// Open a nested savepoint under a name, see [`Transaction::savepoint`].
     pub async fn savepoint(&self, name: &'static str) -> Result<Savepoint<'_>> {
-        self.core.begin_named(name).await
+        self.core.begin_named(name, self.depth + 1).await
     }
 
     /// `ROLLBACK TO SAVEPOINT`: undo what was written since this savepoint opened and
@@ -1622,7 +1681,7 @@ impl Savepoint<'_> {
         F: AsyncFnOnce(&Savepoint<'_>) -> Result<T, Er>,
         Er: From<Error>,
     {
-        self.core.savepoint(f).await
+        self.core.savepoint(f, self.depth + 1).await
     }
 
     /// Run `f` after the enclosing transaction commits. The callback is dropped when
@@ -1674,8 +1733,12 @@ impl Savepoint<'_> {
         self.core
             .events
             .close(self.frame, TransactionOutcome::Commit);
-        // The block ended well: its `touch_later`s go out now (Rails `before_committed!`).
-        self.core.flush_later(self.later_mark).await?;
+        // A user-level transaction under a harness's fixture transaction ends here, and its
+        // `touch_later`s go out (Rails `before_committed!`); any other savepoint leaves them
+        // for the outermost commit.
+        if self.depth == 1 && self.core.fixture.load(Ordering::Relaxed) {
+            self.core.flush_later(self.later_mark).await?;
+        }
         Ok(())
     }
 

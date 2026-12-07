@@ -5,6 +5,9 @@
 //! (`ar::assoc::v1`, guide §68). A virtual attribute (`attr_accessor`, `attribute :x, :decimal`
 //! declared on a class at run time) has no counterpart: a model field is a column (GAPS-PP).
 use loco_orm_conformance::ar::assoc::v1::{UniqReply, UniqTopic};
+use loco_orm_conformance::ar::rr::{
+    RrAbsentInterest, RrAcceptedTopic, RrPresentInterest, RrVirtualPet,
+};
 use loco_orm_conformance::models::Topic;
 use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
@@ -71,98 +74,129 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_alias
 }
 
 #[tokio::test]
-async fn validations__absence_validation__test_validates_absence_of_virtual_attribute_on_model() {
-    if gap("virtual-attributes") {
-        return;
-    }
-    unreachable!("known gap: virtual-attributes");
-}
-
-#[tokio::test]
-async fn validations__length_validation__test_validates_length_of_virtual_attribute_on_model() {
-    if gap("virtual-attributes") {
-        return;
-    }
-    unreachable!("known gap: virtual-attributes");
-}
-
-#[tokio::test]
-async fn validations__presence_validation__test_validates_presence_of_virtual_attribute_on_model() {
-    if gap("virtual-attributes") {
-        return;
-    }
-    unreachable!("known gap: virtual-attributes");
-}
-
-#[tokio::test]
 async fn validations__numericality_validation__test_virtual_attribute() {
-    if gap("virtual-attributes") {
+    if gap("transient-decimal-cast") {
         return;
     }
-    unreachable!("known gap: virtual-attributes");
+    unreachable!("known gap: transient-decimal-cast");
 }
 
 #[tokio::test]
 async fn validations__numericality_validation__test_virtual_attribute_with_precision_and_scale() {
-    if gap("virtual-attributes") {
+    if gap("transient-decimal-cast") {
         return;
     }
-    unreachable!("known gap: virtual-attributes");
+    unreachable!("known gap: transient-decimal-cast");
 }
 
 #[tokio::test]
 async fn validations__numericality_validation__test_virtual_attribute_with_precision_round_down() {
-    if gap("virtual-attributes") {
+    if gap("transient-decimal-cast") {
         return;
     }
-    unreachable!("known gap: virtual-attributes");
+    unreachable!("known gap: transient-decimal-cast");
 }
 
 #[tokio::test]
 async fn validations__numericality_validation__test_virtual_attribute_with_precision_round_half_even(
 ) {
-    if gap("virtual-attributes") {
+    if gap("transient-decimal-cast") {
         return;
     }
-    unreachable!("known gap: virtual-attributes");
+    unreachable!("known gap: transient-decimal-cast");
 }
 
 #[tokio::test]
 async fn validations__numericality_validation__test_virtual_attribute_with_precision_round_up() {
-    if gap("virtual-attributes") {
+    if gap("transient-decimal-cast") {
         return;
     }
-    unreachable!("known gap: virtual-attributes");
+    unreachable!("known gap: transient-decimal-cast");
 }
 
 #[tokio::test]
 async fn validations__numericality_validation__test_virtual_attribute_with_scale() {
-    if gap("virtual-attributes") {
+    if gap("transient-decimal-cast") {
         return;
     }
-    unreachable!("known gap: virtual-attributes");
+    unreachable!("known gap: transient-decimal-cast");
 }
 
 #[tokio::test]
 async fn validations__numericality_validation__test_virtual_attribute_without_precision() {
-    if gap("virtual-attributes") {
+    if gap("transient-decimal-cast") {
         return;
     }
-    unreachable!("known gap: virtual-attributes");
+    unreachable!("known gap: transient-decimal-cast");
+}
+
+#[tokio::test]
+async fn validations__length_validation__test_validates_length_of_virtual_attribute_on_model() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Pet.create!(name: "Fancy Pants", nickname: "Fancy")`; `pet.valid?`
+    let pet = RrVirtualPet::new()
+        .name("Fancy Pants")
+        .nickname("Fancy")
+        .create(&tx)
+        .await
+        .unwrap();
+    check(
+        "L73",
+        &pet.clone().change().nickname("Fancy").validate().is_ok(),
+    );
+    // `pet.nickname = ""`
+    check("L77", &pet.change().nickname("").validate().is_err());
+}
+
+#[tokio::test]
+async fn validations__presence_validation__test_validates_presence_of_virtual_attribute_on_model() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let interest = RrPresentInterest::new()
+        .topic("Thought Leadering")
+        .abbreviation("tl")
+        .create(&tx)
+        .await
+        .unwrap();
+    check(
+        "L77",
+        &interest
+            .clone()
+            .change()
+            .abbreviation("tl")
+            .validate()
+            .is_ok(),
+    );
+    check(
+        "L81",
+        &interest.change().abbreviation("").validate().is_err(),
+    );
+}
+
+#[tokio::test]
+async fn validations__absence_validation__test_validates_absence_of_virtual_attribute_on_model() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let interest = RrAbsentInterest::new()
+        .topic("Thought Leadering")
+        .create(&tx)
+        .await
+        .unwrap();
+    check("L68", &interest.clone().change().validate().is_ok());
+    // `interest.token = "tl"`
+    check("L72", &interest.change().token("tl").validate().is_err());
 }
 
 #[tokio::test]
 async fn validations__test_validates_acceptance_of_as_database_column() {
-    if gap("virtual-attributes") {
-        return;
-    }
-    unreachable!("known gap: virtual-attributes");
-}
-
-#[tokio::test]
-async fn validations__test_acceptance_validator_doesnt_require_db_connection() {
-    if gap("virtual-attributes") {
-        return;
-    }
-    unreachable!("known gap: virtual-attributes");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `klass.create("approved" => true)`
+    let topic = RrAcceptedTopic::new()
+        .approved(true)
+        .create(&tx)
+        .await
+        .unwrap();
+    check("L159", &topic.approved);
 }

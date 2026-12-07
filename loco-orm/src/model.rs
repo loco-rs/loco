@@ -983,8 +983,8 @@ pub trait Record: Keyed {
         async move { crate::write::touch_record_at::<Self, E>(self, names, Some(time), db).await }
     }
 
-    /// `touch_later` (D219): inside a transaction the touch is queued and sent once, when the
-    /// savepoint block or the transaction ends well, however many times it was asked for; the
+    /// `touch_later` (D219): inside a transaction the touch is queued and sent once, just before
+    /// the transaction's commit (releasing a savepoint sends nothing), however many times it was asked for; the
     /// rows read meanwhile still hold the old stamps, and a rollback drops it. The row it returns
     /// holds the new stamps in memory (Rails reads them from the touched record). Outside a
     /// transaction it is `touch`. No statement is sent when it is called.

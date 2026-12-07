@@ -6,9 +6,10 @@ use loco_orm_conformance::ar::assoc::c2::CPost;
 use loco_orm_conformance::ar::assoc::r2::TouchDeveloper;
 use loco_orm_conformance::ar::assoc::t1::hmt::Person as FullPerson;
 use loco_orm_conformance::ar::hm::HmWelcomePost;
+use loco_orm_conformance::ar::lt::{LtOwner, LtPet};
 use loco_orm_conformance::ar::rr::{
-    ReadonlyP, RrHappyOwner, RrHappyPet, RrInitUser, RrInvoice, RrNormalizedAircraft,
-    RrReadonlyNameShip, RrTopic, RrUnstampedDeveloper, RrUser,
+    after_touch_called, ReadonlyP, RrHappyOwner, RrHappyPet, RrHookedDeveloper, RrInitUser,
+    RrInvoice, RrNormalizedAircraft, RrReadonlyNameShip, RrTopic, RrUnstampedDeveloper, RrUser,
 };
 use loco_orm_conformance::models::Aircraft;
 use loco_orm_conformance::models::{Developer, Task};
@@ -184,9 +185,9 @@ async fn normalized_attribute__test_finds_record_by_normalized_value() {
     let tx = cx.tx().await;
     let made = aircraft(&tx).await;
     check("L46", &made.manufactured_at);
-    let wanted = RrNormalizedAircraft::normalize_manufactured_at(time()).unwrap();
+    // `find_by(manufactured_at: @time.to_s)`: the raw value; the column's normalizer makes it noon.
     let found =
-        RrNormalizedAircraft::find_by(RrNormalizedAircraft::manufactured_at.eq(wanted), &tx)
+        RrNormalizedAircraft::find_by(RrNormalizedAircraft::manufactured_at.eq(time()), &tx)
             .await
             .unwrap();
     check("L47", &found);
@@ -201,12 +202,8 @@ async fn normalized_attribute__test_uses_the_same_query_when_finding_record_by_n
     let (nil, nil_sql) =
         capture(RrNormalizedAircraft::filter(RrNormalizedAircraft::name.is_null()).all(&tx)).await;
     nil.expect("runs");
-    let blank = RrNormalizedAircraft::normalize_name("");
-    let blank_query = match blank {
-        Some(name) => RrNormalizedAircraft::filter(RrNormalizedAircraft::name.eq(name)),
-        None => RrNormalizedAircraft::filter(RrNormalizedAircraft::name.is_null()),
-    };
-    let (blank, blank_sql) = capture(blank_query.all(&tx)).await;
+    let (blank, blank_sql) =
+        capture(RrNormalizedAircraft::filter(RrNormalizedAircraft::name.eq("")).all(&tx)).await;
     blank.expect("runs");
     check_relation_sql("L51#0", &nil_sql);
     check_relation_sql("L51#0", &blank_sql);
@@ -683,54 +680,6 @@ async fn readonly__test_association_collection_method_missing_scoping_not_readon
 // ---- gaps of the touch family --------------------------------------------------------------
 
 #[tokio::test]
-async fn timestamp__test_touching_a_no_touching_object() {
-    if gap("no-touching") {
-        return;
-    }
-    unreachable!("known gap: no-touching");
-}
-
-#[tokio::test]
-async fn timestamp__test_touching_related_objects() {
-    if gap("no-touching") {
-        return;
-    }
-    unreachable!("known gap: no-touching");
-}
-
-#[tokio::test]
-async fn timestamp__test_global_no_touching() {
-    if gap("no-touching") {
-        return;
-    }
-    unreachable!("known gap: no-touching");
-}
-
-#[tokio::test]
-async fn timestamp__test_no_touching_threadsafe() {
-    if gap("no-touching") {
-        return;
-    }
-    unreachable!("known gap: no-touching");
-}
-
-#[tokio::test]
-async fn timestamp__test_no_touching_with_callbacks() {
-    if gap("no-touching") {
-        return;
-    }
-    unreachable!("known gap: no-touching");
-}
-
-#[tokio::test]
-async fn touch_later__test_touch_later_respects_no_touching_policy() {
-    if gap("no-touching") {
-        return;
-    }
-    unreachable!("known gap: no-touching");
-}
-
-#[tokio::test]
 async fn touch_later__test_touch_later_an_association_dont_autosave_parent() {
     if gap("touch-later-belongs-to") {
         return;
@@ -778,4 +727,122 @@ async fn locking__test_readonly_attributes() {
     // `assert_raises(ReadonlyAttributeError) { s.update(name: "changed name") }`: the changeset has
     // no `name` setter (tests/ui/rr_readonly_attribute.rs); the row is unchanged.
     check("L492", &ship.reload(&tx).await.unwrap().name);
+}
+
+// ---- no_touching: a guard value, not a block over class state ----------------------------------
+
+#[tokio::test]
+async fn timestamp__test_touching_a_no_touching_object() {
+    let cx = Cx::at(TIMESTAMP_FIXTURES, now()).await;
+    let tx = cx.tx().await;
+    let developer = stale_developer(&tx).await;
+    let previously_updated_at = stamp(developer.legacy_updated_at);
+    {
+        // `Developer.no_touching do .. end`
+        let guard = tx.no_touching::<TouchDeveloper>();
+        check("L157", &guard.no_touching_for::<TouchDeveloper>());
+        check("L158", &!guard.no_touching_for::<LtOwner>());
+        developer.touch(&guard).await.expect("touch");
+    }
+    check("L162", &!tx.no_touching_for::<TouchDeveloper>());
+    check("L163", &!tx.no_touching_for::<LtOwner>());
+    let after = developer.reload(&tx).await.unwrap();
+    check_instants(
+        "L164",
+        Instants::Equal,
+        previously_updated_at,
+        stamp(after.legacy_updated_at),
+    );
+}
+
+#[tokio::test]
+async fn timestamp__test_touching_related_objects() {
+    let cx = Cx::at(TIMESTAMP_FIXTURES, now()).await;
+    let tx = cx.tx().await;
+    let owner = LtOwner::first(&tx).await.unwrap().unwrap();
+    let previously_updated_at = stamp(owner.updated_at);
+    let pet = LtPet::filter(LtPet::owner_id.eq(owner.owner_id))
+        .order_by(LtPet::pet_id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    // `Owner.no_touching { @owner.pets.first.touch }`
+    pet.touch(&tx.no_touching::<LtOwner>())
+        .await
+        .expect("touch");
+    let after = owner.reload(&tx).await.unwrap();
+    check_instants(
+        "L175",
+        Instants::Equal,
+        previously_updated_at,
+        stamp(after.updated_at),
+    );
+}
+
+#[tokio::test]
+async fn timestamp__test_global_no_touching() {
+    let cx = Cx::at(TIMESTAMP_FIXTURES, now()).await;
+    let tx = cx.tx().await;
+    let developer = stale_developer(&tx).await;
+    let previously_updated_at = stamp(developer.legacy_updated_at);
+    {
+        // `ActiveRecord::Base.no_touching do .. end`
+        let guard = tx.no_touching_all();
+        check("L180", &guard.no_touching_for::<TouchDeveloper>());
+        check("L181", &guard.no_touching_for::<LtOwner>());
+        developer.touch(&guard).await.expect("touch");
+    }
+    check("L185", &!tx.no_touching_for::<TouchDeveloper>());
+    check("L186", &!tx.no_touching_for::<LtOwner>());
+    let after = developer.reload(&tx).await.unwrap();
+    check_instants(
+        "L187",
+        Instants::Equal,
+        previously_updated_at,
+        stamp(after.legacy_updated_at),
+    );
+}
+
+#[tokio::test]
+async fn timestamp__test_no_touching_threadsafe() {
+    let cx = Cx::at(TIMESTAMP_FIXTURES, now()).await;
+    let tx = cx.tx().await;
+    // Rails holds the block in another thread. Here the guard is a value one task holds; the
+    // executor every other task uses is not guarded.
+    let guard = tx.no_touching::<TouchDeveloper>();
+    check("L193", &guard.no_touching_for::<TouchDeveloper>());
+    check("L199", &!tx.no_touching_for::<TouchDeveloper>());
+}
+
+#[tokio::test]
+async fn timestamp__test_no_touching_with_callbacks() {
+    let cx = Cx::at(TIMESTAMP_FIXTURES, now()).await;
+    let tx = cx.tx().await;
+    let developer = RrHookedDeveloper::first(&tx).await.unwrap().unwrap();
+    // `klass.no_touching do developer.touch; assert_not developer.after_touch_called end`
+    developer
+        .touch(&tx.no_touching::<RrHookedDeveloper>())
+        .await
+        .expect("touch");
+    check("L217", &after_touch_called());
+}
+
+#[tokio::test]
+async fn touch_later__test_touch_later_respects_no_touching_policy() {
+    let cx = Cx::at(TOUCH_LATER, now()).await;
+    let tx = cx.tx().await;
+    let time = long_ago();
+    let topic = RrTopic::new()
+        .updated_at(time)
+        .created_at(time)
+        .create(&tx)
+        .await
+        .unwrap();
+    // `Topic.no_touching do topic.touch_later end`
+    let touched = topic
+        .touch_later(&tx.no_touching::<RrTopic>())
+        .await
+        .unwrap();
+    check_instants("L37", Instants::Equal, time, stamp(touched.updated_at));
 }
