@@ -464,11 +464,11 @@
       "decision": "D204"
     },
     "CR": {
-      "status": "stalled 08:57-10:04 (build killed by 30-min background limit); woken 10:04",
+      "status": "resumed 10:05; merges after PL and extends split_pool/nullify_sets/write.rs to column lists",
       "decision": "D206"
     },
     "PL": {
-      "status": "reported done (17 ported/0 na/6 gap) at 3ccdc250; Sonnet review running",
+      "status": "round 1 sent back (test strength: L-already-loaded re-gap, invented same() check, unwrap_or(0), tautology, half-NULL kind-only); lands BEFORE CR",
       "decision": "D207"
     },
     "SD": {
