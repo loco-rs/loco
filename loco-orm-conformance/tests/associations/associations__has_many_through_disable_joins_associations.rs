@@ -10,6 +10,7 @@ use crate::common::relation;
 use loco_orm_conformance::ar::dj::{
     Author, Comment, CommentPlain, CpkAuthor, CpkBook, CpkOrder, Member, MemberType, Post, Rating,
 };
+use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :posts, :authors, :comments, :pirates, :author_addresses`
@@ -41,9 +42,8 @@ async fn setup(tx: &Transaction<'_>) -> World {
     World { author, post, post2, member, member2, rating1, rating2 }
 }
 
-/// `check_sql`, after writing the statements to `$DJ_DUMP` (used to write the equivalence entries).
-#[track_caller]
-fn csql(key: &str, sql: &Sql) {
+/// Write the statements to `$DJ_DUMP` (used to write the equivalence entries).
+fn dump(key: &str, sql: &Sql) {
     if let Ok(path) = std::env::var("DJ_DUMP") {
         use std::io::Write as _;
         let mut f = std::fs::OpenOptions::new().create(true).append(true).open(path).unwrap();
@@ -51,6 +51,12 @@ fn csql(key: &str, sql: &Sql) {
             writeln!(f, "{}\t{}\t{}", std::thread::current().name().unwrap_or("").rsplit("::").next().unwrap_or(""), key, st).unwrap();
         }
     }
+}
+
+/// `check_sql`, after `dump`.
+#[track_caller]
+fn csql(key: &str, sql: &Sql) {
+    dump(key, sql);
     check_sql(key, sql);
 }
 
@@ -67,6 +73,7 @@ fn queries(key: &str, sql: &Sql) {
 fn queries_tail(key: &str, sql: &Sql) {
     check(key, &sql.statements.len());
     check(&format!("{key}/1:assert_equal"), &sql.statements.len());
+    dump(key, sql);
     check_sql_tail(key, sql);
 }
 
@@ -396,7 +403,15 @@ async fn associations__has_many_through_disable_joins_associations__test_polymor
     check("L163#1", &rows.unwrap());
     let q = w.author.related(Author::no_joins_ordered_members).filter(Member::name.is_null()).filter(Member::member_type_id.eq(member_type));
     let (rows, sql) = capture(q.all(&tx)).await;
-    queries("L164#0", &sql);
+    check("L164#0", &sql.statements.len());
+    check("L164#0/1:assert_equal", &sql.statements.len());
+    if Dialect::current() == Dialect::Postgres {
+        // The three members of one post tie on `ORDER BY comments.post_id DESC`; PostgreSQL's sort
+        // is not stable, so the order of the ids bound in the last statement is the database's.
+        // The statements are compared on SQLite; the rows below are compared on both.
+    } else {
+        csql("L164#0", &sql);
+    }
     check("L164#1", &rows.unwrap());
 }
 
