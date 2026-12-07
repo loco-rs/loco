@@ -3767,3 +3767,23 @@ fn before_create(new: &mut Draft<'_, Self>) -> Result<()> {
 
 A `counter_cache` count (up or down) also moves the parent's lock version, and a parent deleted with its `dependent` children checks its own version first. `tests/lt_features.rs` runs this page on SQLite and Postgres (`guide_lt_page`).
 
+
+
+## 95. `unscope` of annotations and grouping, `HAVING` on a plain query (SC, D193)
+
+`unscope(Clause::Annotate)` takes the `annotate` comments off a query (Rails `unscope(:annotate)`),
+`Query::having` is a `HAVING` on a query that is not grouped (Rails `Model.having(..)`; `unscope(Clause::Having)`
+takes it off again), and `Grouped::unscope_group` turns a grouped query back into the rows it was built from
+(Rails `unscope(:group)`): its conditions, order and `HAVING` stay. A merged query that unscoped its notes takes
+the receiver's notes off too.
+
+```rust,ignore
+// `Item.annotate("note").unscope(:annotate)`
+let rows = Item::query().annotate("note").unscope(Clause::Annotate).all(db).await?;
+// `Item.having("name = 'x'").unscope(:having)`
+let rows = Item::query().having(Item::name.eq("x")).unscope(Clause::Having).all(db).await?;
+// `Item.group(:name).unscope(:group)`
+let rows = Item::query().group_by(Item::name).unscope_group().all(db).await?;
+```
+
+`tests/sc_features.rs` runs this page on SQLite and, with `ORM_PG_URL`, on PostgreSQL.

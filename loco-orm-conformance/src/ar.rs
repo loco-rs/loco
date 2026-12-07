@@ -13,6 +13,9 @@ use loco_orm::prelude::*;
 /// Unit LT (D189): the `locking_test` / `timestamp_test` remainder models (`src/ar/lt.rs`).
 pub mod lt;
 
+/// Unit SC (D193): scoping and inverse remainders (`src/ar/sc.rs`).
+pub mod sc;
+
 /// `accounts`, without the 63-character `aaaa…` column.
 ///
 /// The SQLite schema spells it with 64, so the skeleton's `SELECT` fails there. Rails' `Account` has no

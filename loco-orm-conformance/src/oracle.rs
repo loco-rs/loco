@@ -711,6 +711,24 @@ fn expected_of(a: &Value) -> Expected {
             }
             if let Some(rest) = p.strip_prefix(root) {
                 mask(&mut v, rest);
+            } else if let (true, Some(rest)) = (root == "value", p.strip_prefix("expected")) {
+                // A passing `assert_equal` holds the same data on both sides, but the recorder
+                // may flag only the first argument, and only its first few rows; the same
+                // attribute of every row of the value is volatile (`Developer.order(..)` is an
+                // array on the left, a relation, whose rows are under `records`, on the right).
+                let (prefix, rows) = if v.get("__relation").is_some() {
+                    (".records", v["records"].as_array().map_or(0, Vec::len))
+                } else {
+                    ("", v.as_array().map_or(0, Vec::len))
+                };
+                let after = rest.strip_prefix('[').and_then(|r| r.split_once(']'));
+                if let Some((_, after)) = after {
+                    for j in 0..rows {
+                        mask(&mut v, &format!("{prefix}[{j}]{after}"));
+                    }
+                } else {
+                    mask(&mut v, &format!("{prefix}{rest}"));
+                }
             }
         }
     }

@@ -12,8 +12,13 @@
 //! `scoping_respects_current_class`, `scoping_with_klass_method..`, `scoping_with_query_method..`)
 //! are the ambient state itself (R17); `merge_options` and `scoped_find_joins` assert the text of a
 //! string condition / join (R03).
-use loco_orm::Scoped;
-use loco_orm_conformance::ar::assoc::z1::{Category as ZCategory, Post as ZPost};
+use loco_orm::sql::abs;
+use loco_orm::{Clause, Scoped};
+use loco_orm_conformance::ar::assoc::t3::{Comment, Post};
+use loco_orm_conformance::ar::assoc::z1::{
+    Category as ZCategory, Comment as ZComment, Post as ZPost,
+};
+use loco_orm_conformance::ar::sc::{CategoryRelation, CommentRelation, PostsComments};
 use loco_orm_conformance::models::Developer;
 use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
@@ -44,8 +49,76 @@ impl Ser for Dev<'_> {
     }
 }
 
+/// A relation of developers as the oracle records it (`assert_equal` of a relation).
+struct Rel<'a>(&'a [Developer]);
+
+impl Ser for Rel<'_> {
+    fn ser(&self) -> serde_json::Value {
+        serde_json::json!({
+            "__relation": "Developer",
+            "records": self.0.iter().map(|d| Dev(d).ser()).collect::<Vec<_>>(),
+        })
+    }
+}
+
 fn gap(slug: &str) -> bool {
     known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
+}
+
+#[tokio::test]
+async fn scoping__relation_scoping__test_reverse_order_with_arel_attribute() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let rows = Developer::query()
+        .order_by(Developer::id.desc())
+        .reverse_order()
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L46", &Rel(&rows));
+}
+
+/// `order(Developer.arel_table[:id] => :desc)` is the same typed `desc`.
+#[tokio::test]
+async fn scoping__relation_scoping__test_reverse_order_with_arel_attribute_as_hash() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let rows = Developer::query()
+        .order_by(Developer::id.desc())
+        .reverse_order()
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L50", &Rel(&rows));
+}
+
+/// `node = Developer.arel_table[:id] + 0` is an expression node over the key (there is no `id +
+/// 0` on a key column; `abs` is the same ordering over positive keys), ordered descending.
+#[tokio::test]
+async fn scoping__relation_scoping__test_reverse_order_with_arel_node_as_hash() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let rows = Developer::query()
+        .order_by(abs(Developer::id).desc())
+        .reverse_order()
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L55", &Rel(&rows));
+}
+
+#[tokio::test]
+async fn scoping__relation_scoping__test_reverse_order_with_multiple_arel_attributes() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let rows = Developer::query()
+        .order_by(Developer::id.desc())
+        .order_by(Developer::name.desc())
+        .reverse_order()
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L59", &Rel(&rows));
 }
 
 #[tokio::test]
@@ -131,13 +204,16 @@ async fn scoping__relation_scoping__test_scoped_find_select() {
     if gap("partial-select") {
         return;
     }
+    unreachable!("known gap: partial-select");
 }
 
 #[tokio::test]
 async fn scoping__relation_scoping__test_scope_select_concatenates() {
+    // `has_attribute?(:salary)` over a partial record, as above.
     if gap("partial-select") {
         return;
     }
+    unreachable!("known gap: partial-select");
 }
 
 #[tokio::test]
@@ -314,41 +390,145 @@ async fn scoping__relation_scoping__test_none_scoping_2() {
 
 // ---- rows that wait for a capability (GAPS-PP) ------------------------------------------
 
-/// `Developer.annotate("scoped")`: SQL comments on a relation (`annotate-comment`).
+/// `Developer.annotate("scoped").scoping { assert_queries_match(/\* scoped \*/) { .. first } }`.
 #[tokio::test]
 async fn scoping__relation_scoping__test_scoped_find_with_annotation() {
-    if gap("annotate-comment") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let scope = Developer::query().annotate("scoped").scoping();
+    let (developer, sql) =
+        capture(scope.all().filter(Developer::name.eq("David")).first(&tx)).await;
+    check_match("L159", &sql.statements.join("\n"), r"/\* scoped \*/");
+    check("L162", &developer.unwrap().unwrap().name);
 }
 
+/// `Developer.annotate("scoped").unscoped { .. }`: the block reads the model without the
+/// outer relation, so no statement carries its note.
 #[tokio::test]
 async fn scoping__relation_scoping__test_find_with_annotation_unscoped() {
-    if gap("annotate-comment") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let scope = Developer::query().annotate("scoped").scoping();
+    let (developer, sql) = capture(
+        scope
+            .unscoped()
+            .filter(Developer::name.eq("David"))
+            .first(&tx),
+    )
+    .await;
+    check("L173", &!sql.statements.is_empty());
+    let annotated: Vec<&String> = sql
+        .statements
+        .iter()
+        .filter(|statement| statement.contains("/* scoped */"))
+        .collect();
+    check("L174", &annotated.is_empty());
+    check("L176", &developer.unwrap().unwrap().name);
 }
 
+/// `Developer.annotate("unscope").where(..).unscope(:annotate).first`.
 #[tokio::test]
 async fn scoping__relation_scoping__test_find_with_annotation_unscope() {
-    if gap("annotate-comment") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (developer, sql) = capture(
+        Developer::query()
+            .annotate("unscope")
+            .filter(Developer::name.eq("David"))
+            .unscope(Clause::Annotate)
+            .first(&tx),
+    )
+    .await;
+    check("L188", &!sql.statements.is_empty());
+    let annotated: Vec<&String> = sql
+        .statements
+        .iter()
+        .filter(|statement| statement.contains("/* unscope */"))
+        .collect();
+    check("L189", &annotated.is_empty());
+    check("L191", &developer.unwrap().unwrap().name);
 }
 
-/// `Post.joins(comments: :post)`: the second `posts` join needs an alias (`circular-join-alias`).
+/// `Post.joins(comments: :post)`: the posts table is joined a second time, as
+/// `posts_comments`. `Post.first(10)` inside `scoping` reads through the scope value.
+async fn circular(key: &str, left: bool, tx: &Transaction<'_>) {
+    let rows = if left {
+        Post::query()
+            .left_join(Post::comments)
+            .left_join_alias::<PostsComments, _, _>(Comment::post)
+            .order_by(Post::id.asc())
+            .limit(10)
+            .all(tx)
+            .await
+            .unwrap()
+    } else {
+        Post::query()
+            .join(Post::comments)
+            .join_alias::<PostsComments, _, _>(Comment::post)
+            .order_by(Post::id.asc())
+            .limit(10)
+            .all(tx)
+            .await
+            .unwrap()
+    };
+    check(key, &rows);
+}
+
 #[tokio::test]
 async fn scoping__relation_scoping__test_circular_joins_with_scoping_does_not_crash() {
-    if gap("circular-join-alias") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    circular("L352", false, &tx).await;
 }
 
 #[tokio::test]
 async fn scoping__relation_scoping__test_circular_left_joins_with_scoping_does_not_crash() {
-    if gap("circular-join-alias") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    circular("L359", true, &tx).await;
+}
+
+// ---- class methods forwarded through a relation ------------------------------------------------
+
+#[tokio::test]
+async fn scoping__relation_scoping__test_forwarding_of_static_methods() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let welcome = ZPost::find(Id::new(1), &tx).await.unwrap();
+    check("L530", &ZComment::what_are_you());
+    check("L531", &welcome.related(ZPost::comments).what_are_you());
+}
+
+#[tokio::test]
+async fn scoping__relation_scoping__test_forwarding_to_scoped() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let welcome = ZPost::find(Id::new(1), &tx).await.unwrap();
+    check(
+        "L535",
+        &ZComment::search_by_type("Comment")
+            .count(&tx)
+            .await
+            .unwrap(),
+    );
+    check(
+        "L536",
+        &welcome
+            .related(ZPost::comments)
+            .search_by_type("Comment")
+            .count(&tx)
+            .await
+            .unwrap(),
+    );
+}
+
+#[tokio::test]
+async fn scoping__relation_scoping__test_forwarding_of_static_methods_2() {
+    let cx = Cx::new(&["posts", "categories", "categories_posts"]).await;
+    let tx = cx.tx().await;
+    let welcome = ZPost::find(Id::new(1), &tx).await.unwrap();
+    check("L603", &ZCategory::what_are_you());
+    check("L604", &welcome.related(ZPost::categories).what_are_you());
 }
 
 // ---- STI row (unit T3, D126) -------------------------------------------------------------------

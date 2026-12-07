@@ -299,6 +299,7 @@ impl<M: Model, S, L> Query<M, S, L> {
             Clause::Distinct,
             Clause::Lock,
             Clause::Having,
+            Clause::Annotate,
         ] {
             if !keep.contains(&clause) {
                 clause.apply(&mut self.ast);
