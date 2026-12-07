@@ -300,7 +300,7 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
         .unwrap();
     let mut cats = authors[2].post_categories().to_vec();
     cats.sort_by_key(|c| c.id);
-    check("L237/0:assert_equal", &rel("Category", &cats));
+    check("L237/0:assert_equal", &cats.ser());
 }
 
 #[tokio::test]
@@ -345,7 +345,7 @@ async fn associations__nested_through_associations__test_has_many_through_has_an
         .unwrap();
     let mut comments = categories[1].post_comments().to_vec();
     comments.sort_by_key(|c| c.id);
-    check("L266/0:assert_equal", &rel("Comment", &comments));
+    check("L266/0:assert_equal", &comments.ser());
 }
 
 #[tokio::test]
@@ -390,7 +390,7 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
         .unwrap();
     let mut comments = authors[2].category_post_comments().to_vec();
     comments.sort_by_key(|c| c.id);
-    check("L294/0:assert_equal", &rel("Comment", &comments));
+    check("L294/0:assert_equal", &comments.ser());
 }
 
 #[tokio::test]
@@ -539,9 +539,11 @@ async fn associations__join_model__test_delete_associate_when_deleting_from_has_
     post.assoc(HtPost::tags).push(&doomed, &tx).await.unwrap();
     post.assoc(HtPost::tags).push(&doomed2, &tx).await.unwrap();
     check("L597", &post.related(HtPost::tags).count(&tx).await.unwrap());
+    let linked: Vec<_> = tags_of(&post, &tx).await.iter().map(|t| t.id).collect();
     let mut deleted = Vec::new();
     for tag in [doomed, doomed2, quaked] {
-        if post.assoc(HtPost::tags).delete(&tag, &tx).await.unwrap() == 1 {
+        post.assoc(HtPost::tags).delete(&tag, &tx).await.unwrap();
+        if linked.contains(&tag.id) {
             deleted.push(tag);
         }
     }

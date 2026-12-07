@@ -812,7 +812,7 @@ async fn associations__has_many_associations__test_delete_all_when_not_loaded_do
 
 #[tokio::test]
 async fn associations__has_many_associations__test_association_with_extend_option() {
-    let cx = Cx::new(&[]).await;
+    let cx = Cx::new(&["posts", "comments"]).await;
     let tx = cx.tx().await;
     let post = ExtPost::find(1, &tx).await.unwrap();
     let comments = post.assoc(ExtPost::comments_with_extend);
@@ -823,7 +823,7 @@ async fn associations__has_many_associations__test_association_with_extend_optio
 #[tokio::test]
 async fn associations__has_many_associations__test_association_with_extend_option_with_multiple_extensions(
 ) {
-    let cx = Cx::new(&[]).await;
+    let cx = Cx::new(&["posts", "comments"]).await;
     let tx = cx.tx().await;
     let post = ExtPost::find(1, &tx).await.unwrap();
     let comments = post.assoc(ExtPost::comments_with_extend_2);
@@ -833,7 +833,7 @@ async fn associations__has_many_associations__test_association_with_extend_optio
 
 #[tokio::test]
 async fn associations__has_many_associations__test_extend_option_affects_per_association() {
-    let cx = Cx::new(&[]).await;
+    let cx = Cx::new(&["posts", "comments"]).await;
     let tx = cx.tx().await;
     let post = ExtPost::find(1, &tx).await.unwrap();
     let extend = post.assoc(ExtPost::comments_with_extend);

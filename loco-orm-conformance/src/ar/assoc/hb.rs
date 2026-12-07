@@ -360,7 +360,7 @@ crate::ser_model!(HabtmAuthor);
 
 /// `Post` with `has_and_belongs_to_many :categories`.
 #[model(table = "posts")]
-#[has_and_belongs_to_many(categories: n1::Category, join_table = "categories_posts")]
+#[has_and_belongs_to_many(categories: n1::Category, join_table = "categories_posts", foreign_key = "post_id")]
 pub struct HabtmPost {
     pub id: Id<HabtmPost>,
     pub author_id: Option<Id<HabtmAuthor>>,
@@ -380,20 +380,23 @@ use loco_orm::Relation;
 /// `Developer`: `has_and_belongs_to_many :projects` (with the `find_most_recent` block) and the
 /// three extended by name.
 #[model(table = "developers")]
-#[has_and_belongs_to_many(projects: h1::Project, join_table = "developers_projects")]
+#[has_and_belongs_to_many(projects: h1::Project, join_table = "developers_projects", foreign_key = "developer_id")]
 #[has_and_belongs_to_many(
     projects_extended_by_name: h1::Project,
     join_table = "developers_projects",
+    foreign_key = "developer_id",
     association_foreign_key = "project_id"
 )]
 #[has_and_belongs_to_many(
     projects_extended_by_name_twice: h1::Project,
     join_table = "developers_projects",
+    foreign_key = "developer_id",
     association_foreign_key = "project_id"
 )]
 #[has_and_belongs_to_many(
     projects_extended_by_name_and_block: h1::Project,
     join_table = "developers_projects",
+    foreign_key = "developer_id",
     association_foreign_key = "project_id"
 )]
 pub struct ExtDeveloper {
@@ -404,7 +407,7 @@ crate::ser_model!(ExtDeveloper);
 
 /// `DeveloperWithExtendOption`: `has_and_belongs_to_many :projects, extend: ProjectsCategory`.
 #[model(table = "developers")]
-#[has_and_belongs_to_many(projects: h1::Project, join_table = "developers_projects")]
+#[has_and_belongs_to_many(projects: h1::Project, join_table = "developers_projects", foreign_key = "developer_id")]
 pub struct DeveloperWithExtendOption {
     pub id: Id<DeveloperWithExtendOption>,
     pub name: Option<String>,
@@ -489,7 +492,7 @@ impl<R: loco_orm::write::Owns + Relation<Target = F1Comment>> CommentsExtension
 
 /// `Student`: `has_and_belongs_to_many :lessons`, `belongs_to :college` (the column only).
 #[model(table = "students")]
-#[has_and_belongs_to_many(lessons: HbLesson, join_table = "lessons_students")]
+#[has_and_belongs_to_many(lessons: HbLesson, join_table = "lessons_students", foreign_key = "student_id", association_foreign_key = "lesson_id")]
 pub struct HbStudent {
     pub id: Id<HbStudent>,
     pub name: Option<String>,
@@ -500,7 +503,7 @@ crate::ser_model!(HbStudent);
 
 /// `Lesson`: `has_and_belongs_to_many :students`.
 #[model(table = "lessons")]
-#[has_and_belongs_to_many(students: HbStudent, join_table = "lessons_students")]
+#[has_and_belongs_to_many(students: HbStudent, join_table = "lessons_students", foreign_key = "lesson_id", association_foreign_key = "student_id")]
 pub struct HbLesson {
     pub id: Id<HbLesson>,
     pub name: Option<String>,
@@ -511,7 +514,7 @@ crate::ser_model!(HbLesson);
 
 /// `Post`: `has_and_belongs_to_many :categories`.
 #[model(table = "posts")]
-#[has_and_belongs_to_many(categories: DeepCategory, join_table = "categories_posts")]
+#[has_and_belongs_to_many(categories: DeepCategory, join_table = "categories_posts", foreign_key = "post_id", association_foreign_key = "category_id")]
 pub struct DeepPost {
     pub id: Id<DeepPost>,
 }
