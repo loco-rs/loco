@@ -394,20 +394,39 @@ fn own_use<R: Relation>(
     }
 }
 
-pub(crate) fn push_forward_joins<R: Relation>(ast: &mut SelectAst, left: bool) {
+pub(crate) fn push_forward_joins<R: Relation>(ast: &mut SelectAst, left: bool, alias_target: bool) {
     ast.reports
         .extend(uses_of_type::<R>(crate::ast::UseContext::Join));
     // A table the chain reaches again (the source table, or one a join already brought in)
     // is read under an alias, one per extra visit (`through-alias`). The target is the
     // table typed columns name, so it keeps its own name.
     let hops = R::hops();
+    // The relation is already joined (Rails dedupes `joins(:posts).left_outer_joins(:posts)`
+    // to the first): every link is a join of the query with the same table and condition.
+    if hops.iter().all(|hop| {
+        let on = hop.on();
+        ast.joins
+            .iter()
+            .any(|j| j.alias.is_none() && j.table == hop.to_table && j.on == on)
+    }) {
+        return;
+    }
     let mut used: Vec<&'static str> = vec![ast.table];
     used.extend(ast.joins.iter().map(|j| j.alias.unwrap_or(j.table)));
     // The target keeps its own name; going back from it, a link's table that is taken by the
     // source, an earlier join or a later link is read under an alias, as Rails aliases the
     // `through` tables (`member_details_members_join`).
     let mut names: Vec<&'static str> = hops.iter().map(|hop| hop.to_table).collect();
-    let target_taken = names.last().is_some_and(|last| used.contains(last));
+    let mut target_taken = names.last().is_some_and(|last| used.contains(last));
+    // A join (not the source table) already reads the target's table: `join` and `left_join`
+    // read this one under an alias, as Rails does (`follower_favorite_reference_jobs_friendships`).
+    // The source table cannot be aliased (typed columns name it), nor can an eager load's.
+    if target_taken && alias_target && names.last().is_some_and(|last| *last != ast.table) {
+        if let Some(at) = names.len().checked_sub(1) {
+            names[at] = fresh_alias(hops[at].to_table, &used);
+        }
+        target_taken = false;
+    }
     if let Some(last) = names.last() {
         used.push(last);
     }
@@ -431,10 +450,10 @@ pub(crate) fn push_forward_joins<R: Relation>(ast: &mut SelectAst, left: bool) {
         let on = if aliased {
             let mut on = hop.on_as(from_name, name);
             if let Some(filter) = &hop.scope.filter {
-                if name == hop.to_table {
-                    on = on.and(filter.clone());
-                } else {
-                    ast.pending = Some(ALIASED_SCOPE);
+                // A scope on a link read under an alias names the alias.
+                match filter.retable(hop.to_table, name) {
+                    Some(filter) => on = on.and(filter),
+                    None => ast.pending = Some(ALIASED_SCOPE),
                 }
             }
             on
@@ -1033,6 +1052,13 @@ where
                         ));
                     }
                 }
+            }
+            // A relation that reaches one row from an owner (`has_one`, `belongs_to`) keeps the
+            // first row read for each owner, so the nested loads read that row's relations
+            // only (Rails instantiates no record the `has_one` did not pick).
+            if <R::Card as Cardinality>::SINGLE {
+                let mut seen = std::collections::HashSet::new();
+                rows.retain(|(_, owner)| owner.as_ref().is_none_or(|key| seen.insert(key.clone())));
             }
             let (targets, owners): (Vec<R::Target>, Vec<Option<R::Key>>) = rows.into_iter().unzip();
             let values = self.nested.load(&targets, db).await?;

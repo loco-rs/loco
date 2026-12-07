@@ -9,6 +9,7 @@ use loco_orm_conformance::ar::assoc::f1::{
     Author as F1Author, Category, Comment as F1Comment, Post as F1Post, Vertex,
 };
 use loco_orm_conformance::ar::assoc::{Author, Post};
+use loco_orm_conformance::ar::ij;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :authors, :author_addresses, :author_address_extras, :posts, :categories,
@@ -123,13 +124,22 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
     check("L35", &authors[1].categorizations().len());
 }
 
+/// `Author.joins(:posts).eager_load(:comments).where(posts: { tags_count: 1 })`: the `posts` the query joins and the `posts` the `comments` go through are two reads of one table; the eager load reads its through table under an alias.
 #[tokio::test]
 async fn associations__cascaded_eager_loading__test_eager_association_loading_with_hmt_does_not_table_name_collide_when_joining_associations(
 ) {
-    // Rails L38: eager-load-join
-    if gap("eager-load-join") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let authors = ij::Author::query()
+        .join(ij::Author::posts)
+        .eager_load(ij::Author::comments)
+        .filter(ij::Post::tags_count.eq(1))
+        .order_by(ij::Author::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L40#1", &authors.len());
+    check("L41#1", &authors[0].comments().len());
 }
 
 #[tokio::test]
@@ -150,31 +160,43 @@ async fn associations__cascaded_eager_loading__test_cascaded_eager_association_l
     check("L54", &ids.len());
 }
 
+/// `includes(:categorizations).includes(categorizations: :author)` with a `where` on `categorizations`: both includes are one JOINed statement; `eager_load` does not nest (GAPS-PP `eager-load-nested`).
 #[tokio::test]
 async fn associations__cascaded_eager_loading__test_cascaded_eager_association_loading_with_duplicated_includes(
 ) {
-    // Rails L57: eager-load-join
-    if gap("eager-load-join") {
+    if gap("eager-load-nested") {
         return;
     }
+    unreachable!("known gap: eager-load-nested");
 }
 
+/// `includes(categorizations: :author).includes(categorizations: :post)` with a `where` on `posts`: one JOINed statement over two nested includes; `eager_load` does not nest (GAPS-PP `eager-load-nested`).
 #[tokio::test]
 async fn associations__cascaded_eager_loading__test_cascaded_eager_association_loading_with_twice_includes_edge_cases(
 ) {
-    // Rails L65: eager-load-join
-    if gap("eager-load-join") {
+    if gap("eager-load-nested") {
         return;
     }
+    unreachable!("known gap: eager-load-nested");
 }
 
+/// `Author.joins(:special_posts).includes([:posts, :categorizations])`: the count ignores the includes, and the load is the authors plus one statement per include.
 #[tokio::test]
-async fn associations__cascaded_eager_loading__test_eager_association_loading_with_join_for_count()
-{
-    // Rails L73: sti
-    if gap("sti") {
-        return;
-    }
+async fn associations__cascaded_eager_loading__test_eager_association_loading_with_join_for_count(
+) {
+    use loco_orm_conformance::ar::assoc::t3::Author as T3Author;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let authors = || {
+        T3Author::query()
+            .join(T3Author::special_posts)
+            .with(T3Author::posts)
+            .with(T3Author::categorizations)
+    };
+    check("L76", &authors().count(&tx).await.unwrap());
+    let (rows, sql) = capture(authors().all(&tx)).await;
+    rows.unwrap();
+    check("L77/1:assert_equal", &sql.statements.len());
 }
 
 #[tokio::test]
@@ -205,22 +227,39 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
     );
 }
 
+/// `Firm.includes(account: { firm: :account })`: the account of the first firm is the account of its account's firm, read from memory at the third level.
 #[tokio::test]
 async fn associations__cascaded_eager_loading__test_eager_association_loading_with_cascaded_three_levels_by_ping_pong(
 ) {
-    // Rails L113: sti
-    if gap("sti") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firms = ij::Firm::query()
+        .with(ij::Firm::account.with(ij::Account::firm.with(ij::Firm::account)))
+        .order_by(ij::Firm::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L115", &firms.len());
+    let ping_pong = firms[0].account().and_then(|a| a.firm()).and_then(|f| f.account());
+    check("L116", &ping_pong);
+    check("L117#1", &ping_pong);
+    check("L118#1", &ping_pong);
 }
 
+/// `Author.includes(post_about_thinking: :comments)`: an author with no such post has a nil first level, and the second level is not read for it.
 #[tokio::test]
 async fn associations__cascaded_eager_loading__test_eager_association_loading_where_first_level_returns_nil(
 ) {
-    // Rails L166: association-scope
-    if gap("association-scope") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let authors = ij::Author::query()
+        .with(ij::Author::post_about_thinking.with(ij::Post::comments))
+        .order_by(ij::Author::id.desc())
+        .all(&tx)
+        .await
+        .unwrap();
+    let plain: Vec<&ij::Author> = authors.iter().map(|a| &**a).collect();
+    check("L168", &plain);
 }
 
 #[tokio::test]
@@ -271,13 +310,26 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
     check("L186", &**reached);
 }
 
+/// `Vertex.includes(sources: { sources: { sources: :sources } })` (habtm over `edges`), four levels deep, read from memory.
 #[tokio::test]
 async fn associations__cascaded_eager_loading__test_eager_association_loading_with_recursive_cascading_four_levels_has_and_belongs_to_many(
 ) {
-    // Rails L189: relation-habtm
-    if gap("relation-habtm") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let sink = ij::Vertex::query()
+        .with(ij::Vertex::sources.with(ij::Vertex::sources.with(ij::Vertex::sources.with(ij::Vertex::sources))))
+        .order_by(ij::Vertex::id.desc())
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let reached = sink
+        .sources()
+        .first()
+        .and_then(|v| v.sources().first())
+        .and_then(|v| v.sources().first())
+        .and_then(|v| v.sources().first());
+    check("L191#1", &reached);
 }
 
 #[tokio::test]
@@ -307,30 +359,89 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
     );
 }
 
+/// `author.posts.includes(author: :first_posts)`: each post reaches its author once, and the author's `first_posts` (a `default_scope { where(id: 1) }`) is that one row, not repeated per post.
 #[tokio::test]
-async fn associations__cascaded_eager_loading__test_preloaded_records_are_not_duplicated() {
-    // Rails L205: sti
-    if gap("sti") {
-        return;
-    }
+async fn associations__cascaded_eager_loading__test_preloaded_records_are_not_duplicated(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let author = ij::Author::query()
+        .order_by(ij::Author::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let posts = author
+        .related(ij::Author::posts)
+        .with(ij::Post::author.with(ij::Author::first_posts))
+        .order_by(ij::Post::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    let sizes: Vec<usize> = posts
+        .iter()
+        .map(|p| p.author().map_or(0, |a| a.first_posts().len()))
+        .collect();
+    check("L212", &sizes);
 }
 
+/// `author.preload(recent_post: :comments)` over a `has_one` ordered by `id DESC`: only the comments of the post the `has_one` picked are instantiated.
 #[tokio::test]
 async fn associations__cascaded_eager_loading__test_preloading_across_has_one_constrains_loaded_records(
 ) {
-    // Rails L215: association-scope
-    if gap("association-scope") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = ij::HookedAuthor::find(Id::new(1), &tx).await.unwrap();
+    let mary = ij::HookedAuthor::find(Id::new(2), &tx).await.unwrap();
+    let bob = ij::HookedAuthor::find(Id::new(3), &tx).await.unwrap();
+    let old_post = ij::HookedPost::new()
+        .author_id(david.id)
+        .title("first post")
+        .body("test")
+        .create(&tx)
+        .await
+        .unwrap();
+    ij::HookedComment::new()
+        .post_id(old_post.id)
+        .body("a response")
+        .author(ij::HookedCommentAuthor::HookedAuthor(mary.id))
+        .create(&tx)
+        .await
+        .unwrap();
+    let recent_post = ij::HookedPost::new()
+        .author_id(david.id)
+        .title("first post")
+        .body("test")
+        .create(&tx)
+        .await
+        .unwrap();
+    ij::HookedComment::new()
+        .post_id(recent_post.id)
+        .body("a response")
+        .author(ij::HookedCommentAuthor::HookedAuthor(bob.id))
+        .create(&tx)
+        .await
+        .unwrap();
+    ij::reset_recorded();
+    ij::HookedAuthor::query()
+        .filter(ij::HookedAuthor::id.eq(david.id))
+        .with(ij::HookedAuthor::recent_post.with(ij::HookedPost::comments))
+        .all(&tx)
+        .await
+        .unwrap();
+    let retrieved = ij::recorded_comments();
+    check("L232", &retrieved.len());
+    check("L233", &retrieved);
 }
 
+/// `has_one :recent_response, through: :recent_post, source: :comments`: a `has_one` through a `has_one` whose source is a `has_many` (GAPS-PP `has-one-through-many`).
 #[tokio::test]
 async fn associations__cascaded_eager_loading__test_preloading_across_has_one_through_constrains_loaded_records(
 ) {
-    // Rails L236: association-scope
-    if gap("association-scope") {
+    if gap("has-one-through-many") {
         return;
     }
+    unreachable!("known gap: has-one-through-many");
 }
 
 // ---- STI rows (unit T3, D126): `Topic` / `Reply` and `Post` / `SpecialComment` -------------------

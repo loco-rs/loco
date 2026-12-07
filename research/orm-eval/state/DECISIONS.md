@@ -155,6 +155,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D186 | Unit I3: `record_timestamps` (`#[model(record_timestamps = false)]`, `.record_timestamps(bool)` on bulk writes), `sql::greatest` / `least`, `insert_many` / `upsert_many` on a has_many proxy and on `Query` (`create_with`), `Graph::belongs_to_both` and `belongs_to_morph`; 24 `insert_all_test` and 6 `autosave_association_test` rows ported, 13 `na` (3 MySQL-only R15; 10 R17: through bulk insert with ui probes, instrumentation names, unique-by columns, in-memory state), the rest `known_gap` | see `decisions/D186.md` |
 | D187 | Composite primary keys: `#[model(key = (a, b))]` with `Key = CompositeKey<(A, B)>` (tuple newtype, `Bind::Row`, `Keyed::KEY_COLUMNS`); relations over a composite key and `query_constraints` stay unbuilt. | SPEC §2.2 specified it, the macro refused it; many Rails rows address `Cpk::Book` / `Cpk::Order`. See `decisions/D187.md`. |
 | D188 | Unit G2: `batches_test` (27) and `has_one_associations_test` (23) remainders: 33 ported, 5 na(R17) under D60 (`spec:12.7/12.8`), 12 known_gap; a `dependent` cycle compiles (boxed cascade) and the walk's in-flight `(table, key)` set ends it, a missing row is still `NotFound`; `in_batches` over a composite key (order per column, OR-of-AND relation) | see `decisions/D188.md` |
+| D195 | Unit IJ: `inner_join_association_test`, `left_outer_join_association_test` and the `cascaded_eager_loading_test` remainder (36 rows). A relation scope joined under an alias names the alias (`join_alias`, `left_join_alias`, and a scoped link of a `through` chain read twice); a relation joined again with the same table and condition is one join (Rails' `joins(:posts).left_outer_joins(:posts)`); `join` / `left_join` read a target an earlier join already reads under `<table>_<n>` (the source table and `eager_load` still refuse); a `has_one` / `belongs_to` preload keeps the first row read for each owner, so nested loads read that row's relations only | see `decisions/D195.md` |
 
 ## D61 — Absent is a gap, not an exclusion (supersedes D60; reopens D47 and SPEC §11/§12 exclusions)
 
@@ -1232,3 +1233,7 @@ See `research/orm-eval/state/decisions/D186.md`.
 ## D187
 
 See `research/orm-eval/state/decisions/D187.md`.
+
+## D195
+
+See `research/orm-eval/state/decisions/D195.md`.

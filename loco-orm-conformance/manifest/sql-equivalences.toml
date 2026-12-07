@@ -4717,3 +4717,163 @@ dialect = "postgres"
 reason = "star-vs-columns+explicit-as+join-alias-name"
 rails = "SELECT \"members\" . * FROM \"members\" INNER JOIN \"member_details\" ON \"member_details\" . \"member_id\" = \"members\" . \"id\" INNER JOIN \"members\" \"members_members_join\" ON \"members_members_join\" . \"id\" = \"member_details\" . \"member_id\" INNER JOIN \"member_types\" ON \"member_types\" . \"id\" = \"members_members_join\" . \"member_type_id\" WHERE \"member_types\" . \"id\" = ? ORDER BY \"members\" . \"id\" ASC"
 loco = "SELECT \"members\" . \"id\" , \"members\" . \"name\" , \"members\" . \"member_type_id\" , \"members\" . \"admittable_type\" , \"members\" . \"admittable_id\" FROM \"members\" INNER JOIN \"member_details\" ON \"member_details\" . \"member_id\" = \"members\" . \"id\" INNER JOIN \"members\" AS \"members_1\" ON \"members_1\" . \"id\" = \"member_details\" . \"member_id\" INNER JOIN \"member_types\" ON \"member_types\" . \"id\" = \"members_1\" . \"member_type_id\" WHERE \"member_types\" . \"id\" = ? ORDER BY \"members\" . \"id\" ASC"
+
+[[equivalent]]
+test = "associations__inner_join_association__test_construct_finder_sql_does_not_table_name_collide_on_duplicate_associations_with_left_outer_joins"
+key = "L37"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"people\" . * FROM \"people\" INNER JOIN \"people\" AS \"agents_people\" ON \"agents_people\" . \"primary_contact_id\" = \"people\" . \"id\" INNER JOIN \"people\" AS \"agents_people_2\" ON \"agents_people_2\" . \"primary_contact_id\" = \"agents_people\" . \"id\""
+loco = "SELECT \"people\" . \"id\" , \"people\" . \"first_name\" , \"people\" . \"primary_contact_id\" , \"people\" . \"gender\" , \"people\" . \"number1_fan_id\" , \"people\" . \"lock_version\" , \"people\" . \"comments\" , \"people\" . \"followers_count\" , \"people\" . \"friends_too_count\" , \"people\" . \"best_friend_id\" , \"people\" . \"best_friend_of_id\" , \"people\" . \"insures\" , \"people\" . \"born_at\" , \"people\" . \"cars_count\" , \"people\" . \"created_at\" , \"people\" . \"updated_at\" FROM \"people\" INNER JOIN \"people\" AS \"agents_people\" ON \"agents_people\" . \"primary_contact_id\" = \"people\" . \"id\" INNER JOIN \"people\" AS \"agents_people_2\" ON \"agents_people_2\" . \"primary_contact_id\" = \"agents_people\" . \"id\""
+
+[[equivalent]]
+test = "associations__inner_join_association__test_join_with_reserved_word"
+key = "L131"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"categories_posts\" . * FROM \"categories_posts\" INNER JOIN \"categories\" AS \"group\" ON \"group\" . \"id\" = \"categories_posts\" . \"category_id\" WHERE \"group\" . \"id\" = ?"
+loco = "SELECT \"categories_posts\" . \"id\" , \"categories_posts\" . \"category_id\" , \"categories_posts\" . \"post_id\" FROM \"categories_posts\" INNER JOIN \"categories\" AS \"group\" ON \"group\" . \"id\" = \"categories_posts\" . \"category_id\" WHERE \"group\" . \"id\" = ?"
+
+[[equivalent]]
+test = "associations__left_outer_join_association__test_construct_finder_sql_does_not_table_name_collide_on_duplicate_associations"
+key = "L33"
+dialect = "sqlite"
+reason = "star-vs-columns+outer-join-spelling"
+rails = "SELECT \"people\" . * FROM \"people\" LEFT OUTER JOIN \"people\" AS \"agents_people\" ON \"agents_people\" . \"primary_contact_id\" = \"people\" . \"id\" LEFT OUTER JOIN \"people\" AS \"agents_people_2\" ON \"agents_people_2\" . \"primary_contact_id\" = \"agents_people\" . \"id\" LEFT OUTER JOIN \"people\" AS \"agents_people_3\" ON \"agents_people_3\" . \"primary_contact_id\" = \"agents_people_2\" . \"id\" LEFT OUTER JOIN \"people\" AS \"primary_contacts_people\" ON \"primary_contacts_people\" . \"id\" = \"agents_people_2\" . \"primary_contact_id\" LEFT OUTER JOIN \"people\" AS \"agents_people_4\" ON \"agents_people_4\" . \"primary_contact_id\" = \"primary_contacts_people\" . \"id\""
+loco = "SELECT \"people\" . \"id\" , \"people\" . \"first_name\" , \"people\" . \"primary_contact_id\" , \"people\" . \"gender\" , \"people\" . \"number1_fan_id\" , \"people\" . \"lock_version\" , \"people\" . \"comments\" , \"people\" . \"followers_count\" , \"people\" . \"friends_too_count\" , \"people\" . \"best_friend_id\" , \"people\" . \"best_friend_of_id\" , \"people\" . \"insures\" , \"people\" . \"born_at\" , \"people\" . \"cars_count\" , \"people\" . \"created_at\" , \"people\" . \"updated_at\" FROM \"people\" LEFT JOIN \"people\" AS \"agents_people\" ON \"agents_people\" . \"primary_contact_id\" = \"people\" . \"id\" LEFT JOIN \"people\" AS \"agents_people_2\" ON \"agents_people_2\" . \"primary_contact_id\" = \"agents_people\" . \"id\" LEFT JOIN \"people\" AS \"agents_people_3\" ON \"agents_people_3\" . \"primary_contact_id\" = \"agents_people_2\" . \"id\" LEFT JOIN \"people\" AS \"primary_contacts_people\" ON \"primary_contacts_people\" . \"id\" = \"agents_people_2\" . \"primary_contact_id\" LEFT JOIN \"people\" AS \"agents_people_4\" ON \"agents_people_4\" . \"primary_contact_id\" = \"primary_contacts_people\" . \"id\""
+
+[[equivalent]]
+test = "associations__left_outer_join_association__test_left_joins_aliases_left_outer_joins"
+key = "L52"
+dialect = "sqlite"
+reason = "star-vs-columns+outer-join-spelling"
+rails = "SELECT \"posts\" . * FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
+loco = "SELECT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" LEFT JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
+
+[[equivalent]]
+test = "associations__left_outer_join_association__test_left_outer_joins_actually_does_a_left_outer_join"
+key = "L62"
+dialect = "sqlite"
+reason = "star-vs-columns+outer-join-spelling"
+rails = "SELECT \"authors\" . * FROM \"authors\" LEFT OUTER JOIN \"posts\" ON \"posts\" . \"author_id\" = \"authors\" . \"id\""
+loco = "SELECT \"authors\" . \"id\" , \"authors\" . \"name\" , \"authors\" . \"author_address_id\" , \"authors\" . \"author_address_extra_id\" , \"authors\" . \"organization_id\" , \"authors\" . \"owned_essay_id\" , \"authors\" . \"published_author_id\" FROM \"authors\" LEFT JOIN \"posts\" ON \"posts\" . \"author_id\" = \"authors\" . \"id\""
+
+[[equivalent]]
+test = "associations__left_outer_join_association__test_left_outer_joins_count_is_same_as_size_of_loaded_results"
+key = "L44"
+dialect = "sqlite"
+reason = "outer-join-spelling"
+rails = "SELECT COUNT ( * ) FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
+loco = "SELECT COUNT ( * ) FROM \"posts\" LEFT JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
+
+[[equivalent]]
+test = "associations__left_outer_join_association__test_left_outer_joins_is_deduped_when_same_association_is_joined"
+key = "L67"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"authors\" . * FROM \"authors\" INNER JOIN \"posts\" ON \"posts\" . \"author_id\" = \"authors\" . \"id\""
+loco = "SELECT \"authors\" . \"id\" , \"authors\" . \"name\" , \"authors\" . \"author_address_id\" , \"authors\" . \"author_address_extra_id\" , \"authors\" . \"organization_id\" , \"authors\" . \"owned_essay_id\" , \"authors\" . \"published_author_id\" FROM \"authors\" INNER JOIN \"posts\" ON \"posts\" . \"author_id\" = \"authors\" . \"id\""
+
+[[equivalent]]
+test = "associations__inner_join_association__test_construct_finder_sql_does_not_table_name_collide_on_duplicate_associations_with_left_outer_joins"
+key = "L38"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"people\" . * FROM \"people\" INNER JOIN \"people\" AS \"agents_people\" ON \"agents_people\" . \"primary_contact_id\" = \"people\" . \"id\" INNER JOIN \"people\" AS \"agents_people_2\" ON \"agents_people_2\" . \"primary_contact_id\" = \"agents_people\" . \"id\""
+loco = "SELECT \"people\" . \"id\" , \"people\" . \"first_name\" , \"people\" . \"primary_contact_id\" , \"people\" . \"gender\" , \"people\" . \"number1_fan_id\" , \"people\" . \"lock_version\" , \"people\" . \"comments\" , \"people\" . \"followers_count\" , \"people\" . \"friends_too_count\" , \"people\" . \"best_friend_id\" , \"people\" . \"best_friend_of_id\" , \"people\" . \"insures\" , \"people\" . \"born_at\" , \"people\" . \"cars_count\" , \"people\" . \"created_at\" , \"people\" . \"updated_at\" FROM \"people\" INNER JOIN \"people\" AS \"agents_people\" ON \"agents_people\" . \"primary_contact_id\" = \"people\" . \"id\" INNER JOIN \"people\" AS \"agents_people_2\" ON \"agents_people_2\" . \"primary_contact_id\" = \"agents_people\" . \"id\""
+
+[[equivalent]]
+test = "associations__inner_join_association__test_construct_finder_sql_does_not_table_name_collide_on_duplicate_associations_with_left_outer_joins"
+key = "L39"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"people\" . * FROM \"people\" INNER JOIN \"people\" AS \"agents_people\" ON \"agents_people\" . \"primary_contact_id\" = \"people\" . \"id\" INNER JOIN \"people\" AS \"agents_people_2\" ON \"agents_people_2\" . \"primary_contact_id\" = \"agents_people\" . \"id\""
+loco = "SELECT \"people\" . \"id\" , \"people\" . \"first_name\" , \"people\" . \"primary_contact_id\" , \"people\" . \"gender\" , \"people\" . \"number1_fan_id\" , \"people\" . \"lock_version\" , \"people\" . \"comments\" , \"people\" . \"followers_count\" , \"people\" . \"friends_too_count\" , \"people\" . \"best_friend_id\" , \"people\" . \"best_friend_of_id\" , \"people\" . \"insures\" , \"people\" . \"born_at\" , \"people\" . \"cars_count\" , \"people\" . \"created_at\" , \"people\" . \"updated_at\" FROM \"people\" INNER JOIN \"people\" AS \"agents_people\" ON \"agents_people\" . \"primary_contact_id\" = \"people\" . \"id\" INNER JOIN \"people\" AS \"agents_people_2\" ON \"agents_people_2\" . \"primary_contact_id\" = \"agents_people\" . \"id\""
+
+[[equivalent]]
+test = "associations__inner_join_association__test_construct_finder_sql_does_not_table_name_collide_on_duplicate_associations_with_left_outer_joins"
+key = "L40"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"people\" . * FROM \"people\" INNER JOIN \"people\" AS \"agents_people\" ON \"agents_people\" . \"primary_contact_id\" = \"people\" . \"id\" INNER JOIN \"people\" AS \"agents_people_2\" ON \"agents_people_2\" . \"primary_contact_id\" = \"agents_people\" . \"id\""
+loco = "SELECT \"people\" . \"id\" , \"people\" . \"first_name\" , \"people\" . \"primary_contact_id\" , \"people\" . \"gender\" , \"people\" . \"number1_fan_id\" , \"people\" . \"lock_version\" , \"people\" . \"comments\" , \"people\" . \"followers_count\" , \"people\" . \"friends_too_count\" , \"people\" . \"best_friend_id\" , \"people\" . \"best_friend_of_id\" , \"people\" . \"insures\" , \"people\" . \"born_at\" , \"people\" . \"cars_count\" , \"people\" . \"created_at\" , \"people\" . \"updated_at\" FROM \"people\" INNER JOIN \"people\" AS \"agents_people\" ON \"agents_people\" . \"primary_contact_id\" = \"people\" . \"id\" INNER JOIN \"people\" AS \"agents_people_2\" ON \"agents_people_2\" . \"primary_contact_id\" = \"agents_people\" . \"id\""
+
+[[equivalent]]
+test = "associations__inner_join_association__test_construct_finder_sql_does_not_table_name_collide_on_duplicate_associations_with_left_outer_joins"
+key = "L37"
+dialect = "postgres"
+reason = "star-vs-columns+explicit-as"
+rails = "SELECT \"people\" . * FROM \"people\" INNER JOIN \"people\" \"agents_people\" ON \"agents_people\" . \"primary_contact_id\" = \"people\" . \"id\" INNER JOIN \"people\" \"agents_people_2\" ON \"agents_people_2\" . \"primary_contact_id\" = \"agents_people\" . \"id\""
+loco = "SELECT \"people\" . \"id\" , \"people\" . \"first_name\" , \"people\" . \"primary_contact_id\" , \"people\" . \"gender\" , \"people\" . \"number1_fan_id\" , \"people\" . \"lock_version\" , \"people\" . \"comments\" , \"people\" . \"followers_count\" , \"people\" . \"friends_too_count\" , \"people\" . \"best_friend_id\" , \"people\" . \"best_friend_of_id\" , \"people\" . \"insures\" , \"people\" . \"born_at\" , \"people\" . \"cars_count\" , \"people\" . \"created_at\" , \"people\" . \"updated_at\" FROM \"people\" INNER JOIN \"people\" AS \"agents_people\" ON \"agents_people\" . \"primary_contact_id\" = \"people\" . \"id\" INNER JOIN \"people\" AS \"agents_people_2\" ON \"agents_people_2\" . \"primary_contact_id\" = \"agents_people\" . \"id\""
+
+[[equivalent]]
+test = "associations__inner_join_association__test_join_with_reserved_word"
+key = "L131"
+dialect = "postgres"
+reason = "star-vs-columns+explicit-as"
+rails = "SELECT \"categories_posts\" . * FROM \"categories_posts\" INNER JOIN \"categories\" \"group\" ON \"group\" . \"id\" = \"categories_posts\" . \"category_id\" WHERE \"group\" . \"id\" = ?"
+loco = "SELECT \"categories_posts\" . \"id\" , \"categories_posts\" . \"category_id\" , \"categories_posts\" . \"post_id\" FROM \"categories_posts\" INNER JOIN \"categories\" AS \"group\" ON \"group\" . \"id\" = \"categories_posts\" . \"category_id\" WHERE \"group\" . \"id\" = ?"
+
+[[equivalent]]
+test = "associations__left_outer_join_association__test_construct_finder_sql_does_not_table_name_collide_on_duplicate_associations"
+key = "L33"
+dialect = "postgres"
+reason = "star-vs-columns+outer-join-spelling+explicit-as"
+rails = "SELECT \"people\" . * FROM \"people\" LEFT OUTER JOIN \"people\" \"agents_people\" ON \"agents_people\" . \"primary_contact_id\" = \"people\" . \"id\" LEFT OUTER JOIN \"people\" \"agents_people_2\" ON \"agents_people_2\" . \"primary_contact_id\" = \"agents_people\" . \"id\" LEFT OUTER JOIN \"people\" \"agents_people_3\" ON \"agents_people_3\" . \"primary_contact_id\" = \"agents_people_2\" . \"id\" LEFT OUTER JOIN \"people\" \"primary_contacts_people\" ON \"primary_contacts_people\" . \"id\" = \"agents_people_2\" . \"primary_contact_id\" LEFT OUTER JOIN \"people\" \"agents_people_4\" ON \"agents_people_4\" . \"primary_contact_id\" = \"primary_contacts_people\" . \"id\""
+loco = "SELECT \"people\" . \"id\" , \"people\" . \"first_name\" , \"people\" . \"primary_contact_id\" , \"people\" . \"gender\" , \"people\" . \"number1_fan_id\" , \"people\" . \"lock_version\" , \"people\" . \"comments\" , \"people\" . \"followers_count\" , \"people\" . \"friends_too_count\" , \"people\" . \"best_friend_id\" , \"people\" . \"best_friend_of_id\" , \"people\" . \"insures\" , \"people\" . \"born_at\" , \"people\" . \"cars_count\" , \"people\" . \"created_at\" , \"people\" . \"updated_at\" FROM \"people\" LEFT JOIN \"people\" AS \"agents_people\" ON \"agents_people\" . \"primary_contact_id\" = \"people\" . \"id\" LEFT JOIN \"people\" AS \"agents_people_2\" ON \"agents_people_2\" . \"primary_contact_id\" = \"agents_people\" . \"id\" LEFT JOIN \"people\" AS \"agents_people_3\" ON \"agents_people_3\" . \"primary_contact_id\" = \"agents_people_2\" . \"id\" LEFT JOIN \"people\" AS \"primary_contacts_people\" ON \"primary_contacts_people\" . \"id\" = \"agents_people_2\" . \"primary_contact_id\" LEFT JOIN \"people\" AS \"agents_people_4\" ON \"agents_people_4\" . \"primary_contact_id\" = \"primary_contacts_people\" . \"id\""
+
+[[equivalent]]
+test = "associations__left_outer_join_association__test_left_joins_aliases_left_outer_joins"
+key = "L52"
+dialect = "postgres"
+reason = "star-vs-columns+outer-join-spelling"
+rails = "SELECT \"posts\" . * FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
+loco = "SELECT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" LEFT JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
+
+[[equivalent]]
+test = "associations__left_outer_join_association__test_left_outer_joins_actually_does_a_left_outer_join"
+key = "L62"
+dialect = "postgres"
+reason = "star-vs-columns+outer-join-spelling"
+rails = "SELECT \"authors\" . * FROM \"authors\" LEFT OUTER JOIN \"posts\" ON \"posts\" . \"author_id\" = \"authors\" . \"id\""
+loco = "SELECT \"authors\" . \"id\" , \"authors\" . \"name\" , \"authors\" . \"author_address_id\" , \"authors\" . \"author_address_extra_id\" , \"authors\" . \"organization_id\" , \"authors\" . \"owned_essay_id\" , \"authors\" . \"published_author_id\" FROM \"authors\" LEFT JOIN \"posts\" ON \"posts\" . \"author_id\" = \"authors\" . \"id\""
+
+[[equivalent]]
+test = "associations__left_outer_join_association__test_left_outer_joins_count_is_same_as_size_of_loaded_results"
+key = "L44"
+dialect = "postgres"
+reason = "outer-join-spelling"
+rails = "SELECT COUNT ( * ) FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
+loco = "SELECT COUNT ( * ) FROM \"posts\" LEFT JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
+
+[[equivalent]]
+test = "associations__left_outer_join_association__test_left_outer_joins_is_deduped_when_same_association_is_joined"
+key = "L67"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"authors\" . * FROM \"authors\" INNER JOIN \"posts\" ON \"posts\" . \"author_id\" = \"authors\" . \"id\""
+loco = "SELECT \"authors\" . \"id\" , \"authors\" . \"name\" , \"authors\" . \"author_address_id\" , \"authors\" . \"author_address_extra_id\" , \"authors\" . \"organization_id\" , \"authors\" . \"owned_essay_id\" , \"authors\" . \"published_author_id\" FROM \"authors\" INNER JOIN \"posts\" ON \"posts\" . \"author_id\" = \"authors\" . \"id\""
+
+[[equivalent]]
+test = "associations__inner_join_association__test_construct_finder_sql_does_not_table_name_collide_on_duplicate_associations_with_left_outer_joins"
+key = "L38"
+dialect = "postgres"
+reason = "star-vs-columns+explicit-as"
+rails = "SELECT \"people\" . * FROM \"people\" INNER JOIN \"people\" \"agents_people\" ON \"agents_people\" . \"primary_contact_id\" = \"people\" . \"id\" INNER JOIN \"people\" \"agents_people_2\" ON \"agents_people_2\" . \"primary_contact_id\" = \"agents_people\" . \"id\""
+loco = "SELECT \"people\" . \"id\" , \"people\" . \"first_name\" , \"people\" . \"primary_contact_id\" , \"people\" . \"gender\" , \"people\" . \"number1_fan_id\" , \"people\" . \"lock_version\" , \"people\" . \"comments\" , \"people\" . \"followers_count\" , \"people\" . \"friends_too_count\" , \"people\" . \"best_friend_id\" , \"people\" . \"best_friend_of_id\" , \"people\" . \"insures\" , \"people\" . \"born_at\" , \"people\" . \"cars_count\" , \"people\" . \"created_at\" , \"people\" . \"updated_at\" FROM \"people\" INNER JOIN \"people\" AS \"agents_people\" ON \"agents_people\" . \"primary_contact_id\" = \"people\" . \"id\" INNER JOIN \"people\" AS \"agents_people_2\" ON \"agents_people_2\" . \"primary_contact_id\" = \"agents_people\" . \"id\""
+
+[[equivalent]]
+test = "associations__inner_join_association__test_construct_finder_sql_does_not_table_name_collide_on_duplicate_associations_with_left_outer_joins"
+key = "L39"
+dialect = "postgres"
+reason = "star-vs-columns+explicit-as"
+rails = "SELECT \"people\" . * FROM \"people\" INNER JOIN \"people\" \"agents_people\" ON \"agents_people\" . \"primary_contact_id\" = \"people\" . \"id\" INNER JOIN \"people\" \"agents_people_2\" ON \"agents_people_2\" . \"primary_contact_id\" = \"agents_people\" . \"id\""
+loco = "SELECT \"people\" . \"id\" , \"people\" . \"first_name\" , \"people\" . \"primary_contact_id\" , \"people\" . \"gender\" , \"people\" . \"number1_fan_id\" , \"people\" . \"lock_version\" , \"people\" . \"comments\" , \"people\" . \"followers_count\" , \"people\" . \"friends_too_count\" , \"people\" . \"best_friend_id\" , \"people\" . \"best_friend_of_id\" , \"people\" . \"insures\" , \"people\" . \"born_at\" , \"people\" . \"cars_count\" , \"people\" . \"created_at\" , \"people\" . \"updated_at\" FROM \"people\" INNER JOIN \"people\" AS \"agents_people\" ON \"agents_people\" . \"primary_contact_id\" = \"people\" . \"id\" INNER JOIN \"people\" AS \"agents_people_2\" ON \"agents_people_2\" . \"primary_contact_id\" = \"agents_people\" . \"id\""
+
+[[equivalent]]
+test = "associations__inner_join_association__test_construct_finder_sql_does_not_table_name_collide_on_duplicate_associations_with_left_outer_joins"
+key = "L40"
+dialect = "postgres"
+reason = "star-vs-columns+explicit-as"
+rails = "SELECT \"people\" . * FROM \"people\" INNER JOIN \"people\" \"agents_people\" ON \"agents_people\" . \"primary_contact_id\" = \"people\" . \"id\" INNER JOIN \"people\" \"agents_people_2\" ON \"agents_people_2\" . \"primary_contact_id\" = \"agents_people\" . \"id\""
+loco = "SELECT \"people\" . \"id\" , \"people\" . \"first_name\" , \"people\" . \"primary_contact_id\" , \"people\" . \"gender\" , \"people\" . \"number1_fan_id\" , \"people\" . \"lock_version\" , \"people\" . \"comments\" , \"people\" . \"followers_count\" , \"people\" . \"friends_too_count\" , \"people\" . \"best_friend_id\" , \"people\" . \"best_friend_of_id\" , \"people\" . \"insures\" , \"people\" . \"born_at\" , \"people\" . \"cars_count\" , \"people\" . \"created_at\" , \"people\" . \"updated_at\" FROM \"people\" INNER JOIN \"people\" AS \"agents_people\" ON \"agents_people\" . \"primary_contact_id\" = \"people\" . \"id\" INNER JOIN \"people\" AS \"agents_people_2\" ON \"agents_people_2\" . \"primary_contact_id\" = \"agents_people\" . \"id\""

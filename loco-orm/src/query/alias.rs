@@ -153,14 +153,31 @@ fn alias_join<R: Relation>(
         ast.pending = Some("an aliased join along a `through` relation");
         return;
     };
-    if !hop.scope.is_empty() {
-        ast.pending = Some("an aliased join along a scoped relation");
+    if let Some(why) = hop.scope.pending {
+        ast.pending = Some(why);
+        return;
+    }
+    // The scope's condition names the target table; under the alias it names the alias.
+    let mut on = hop.on_as(from, to);
+    if let Some(filter) = &hop.scope.filter {
+        let Some(filter) = filter.retable(hop.to_table, to) else {
+            ast.pending = Some("an aliased join along a relation whose scope this does not rewrite");
+            return;
+        };
+        on = on.and(filter);
+    }
+    // Joined already under this alias, along the same condition: the first join stands.
+    if ast
+        .joins
+        .iter()
+        .any(|j| j.alias == Some(to) && j.table == hop.to_table && j.on == on)
+    {
         return;
     }
     ast.joins.push(JoinAst {
         left,
         table: hop.to_table,
         alias: Some(to),
-        on: hop.on_as(from, to),
+        on,
     });
 }
