@@ -198,10 +198,10 @@ async fn instrumentation(db: &Db) -> Result<()> {
             .push((event.model().to_owned(), event.record_count()));
     });
 
-    Message::query().all(db).await?;
+    let rows = Message::query().all(db).await?;
     assert_eq!(
         instantiated.lock().unwrap().last(),
-        Some(&("Message".to_owned(), 1))
+        Some(&("Message".to_owned(), rows.len()))
     );
     // A foreground read on the pool: a `Select`, not async, with a lock wait.
     assert_eq!(
