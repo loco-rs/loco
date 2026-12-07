@@ -941,12 +941,6 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
             "`as` names the polymorphic field, which fixes both columns; drop `foreign_key`",
         ));
     }
-    if decl.morph_as.is_some() && decl.dependent.as_ref().is_some_and(|d| d == "nullify") {
-        return Err(Error::new(
-            decl.name.span(),
-            "`dependent = nullify` cannot clear a polymorphic reference (its columns are not nullable)",
-        ));
-    }
     Ok(decl)
 }
 
@@ -1631,16 +1625,8 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
         }
     }
     let kind = match morph_attr {
-        Some(attr) => {
-            if nullable {
-                // TODO(spec §5.5): `Option<Morph>` (both columns nullable together).
-                return Err(Error::new(
-                    field.ty.span(),
-                    "an optional `#[morph_to]` field is not supported yet",
-                ));
-            }
-            FieldKind::Morph(parse_morph(&attr, &ty)?)
-        }
+        // `Option<Morph>`: both columns are NULL together (SPEC §5.5, D207).
+        Some(attr) => FieldKind::Morph(parse_morph(&attr, &ty)?),
         None => FieldKind::Plain,
     };
     Ok(FieldInfo {
@@ -2138,7 +2124,7 @@ impl<'a> Generator<'a> {
                             name: #type_column,
                             field: #field_name,
                             logical: #p::LogicalType::Text,
-                            nullable: false,
+                            nullable: #nullable,
                             has_default: false,
                             primary_key: false,
                             readonly: false,
@@ -2149,7 +2135,7 @@ impl<'a> Generator<'a> {
                             name: #id_column,
                             field: #field_name,
                             logical: <<#first as #p::Keyed>::Key as #p::SqlType>::LOGICAL,
-                            nullable: false,
+                            nullable: #nullable,
                             has_default: false,
                             primary_key: false,
                             readonly: false,
@@ -2166,23 +2152,72 @@ impl<'a> Generator<'a> {
                             >(row, start + #id_offset, #model_name, #id_column)?)
                         }
                     });
-                    decodes.push(quote! {
-                        #ident: {
-                            let stored = #p::decode_required::<::std::string::String>(
-                                row, start + #offset, #model_name, #type_column,
-                            )?;
-                            match stored.as_str() {
-                                #(#arms,)*
-                                other => {
-                                    return ::core::result::Result::Err(#p::Error::Decode {
-                                        model: #model_name,
-                                        column: ::std::string::String::from(#type_column),
-                                        message: ::std::format!("`{}` is not one of the declared targets", other),
-                                    });
+                    let arms: Vec<Tokens> = arms.collect();
+                    let unknown = quote! {
+                        other => {
+                            return ::core::result::Result::Err(#p::Error::Decode {
+                                model: #model_name,
+                                column: ::std::string::String::from(#type_column),
+                                message: ::std::format!("`{}` is not one of the declared targets", other),
+                            });
+                        }
+                    };
+                    if nullable {
+                        let first_key = quote!(<#first as #p::Keyed>::Key);
+                        decodes.push(quote! {
+                            #ident: {
+                                let stored = #p::decode_nullable::<::std::string::String>(
+                                    row, start + #offset, #model_name, #type_column,
+                                )?;
+                                match stored {
+                                    ::core::option::Option::None => {
+                                        // Both columns are NULL together: a key without a kind
+                                        // is a half-set reference.
+                                        if #p::decode_nullable::<#first_key>(
+                                            row, start + #id_offset, #model_name, #id_column,
+                                        ).is_ok_and(|id| id.is_some()) {
+                                            return ::core::result::Result::Err(#p::Error::Decode {
+                                                model: #model_name,
+                                                column: ::std::string::String::from(#id_column),
+                                                message: ::std::string::String::from(
+                                                    "the key is set but the type is NULL",
+                                                ),
+                                            });
+                                        }
+                                        ::core::option::Option::None
+                                    }
+                                    // An empty kind with no key is no reference either (Rails reads
+                                    // `sponsorable_type: ""` as nil).
+                                    ::core::option::Option::Some(stored)
+                                        if stored.is_empty()
+                                            && #p::decode_nullable::<#first_key>(
+                                                row, start + #id_offset, #model_name, #id_column,
+                                            ).is_ok_and(|id| id.is_none()) =>
+                                    {
+                                        ::core::option::Option::None
+                                    }
+                                    ::core::option::Option::Some(stored) => {
+                                        ::core::option::Option::Some(match stored.as_str() {
+                                            #(#arms,)*
+                                            #unknown
+                                        })
+                                    }
                                 }
                             }
-                        }
-                    });
+                        });
+                    } else {
+                        decodes.push(quote! {
+                            #ident: {
+                                let stored = #p::decode_required::<::std::string::String>(
+                                    row, start + #offset, #model_name, #type_column,
+                                )?;
+                                match stored.as_str() {
+                                    #(#arms,)*
+                                    #unknown
+                                }
+                            }
+                        });
+                    }
                     let type_arms = morph.targets.iter().map(|target| {
                         let stored = &target.stored;
                         let variant = &target.variant;
@@ -2196,8 +2231,25 @@ impl<'a> Generator<'a> {
                         let variant = &target.variant;
                         quote! { #key_enum::#variant(id) => #p::SqlType::to_bind(id) }
                     });
-                    binds.push(quote! { match &self.#ident { #(#type_arms,)* } });
-                    binds.push(quote! { match &self.#ident { #(#id_arms,)* } });
+                    if nullable {
+                        binds.push(quote! {
+                            match &self.#ident {
+                                ::core::option::Option::Some(__morph) => match __morph { #(#type_arms,)* },
+                                ::core::option::Option::None => #p::Bind::Null(#p::LogicalType::Text),
+                            }
+                        });
+                        binds.push(quote! {
+                            match &self.#ident {
+                                ::core::option::Option::Some(__morph) => match __morph { #(#id_arms,)* },
+                                ::core::option::Option::None => #p::Bind::Null(
+                                    <<#first as #p::Keyed>::Key as #p::SqlType>::LOGICAL,
+                                ),
+                            }
+                        });
+                    } else {
+                        binds.push(quote! { match &self.#ident { #(#type_arms,)* } });
+                        binds.push(quote! { match &self.#ident { #(#id_arms,)* } });
+                    }
                 }
             }
             offset += field.width();
@@ -2321,11 +2373,20 @@ impl<'a> Generator<'a> {
                 }
                 let ident = &field.ident;
                 let key_enum = &morph.key_enum;
+                // The reference as `Option<&Key>` of this row and of the stored one.
+                let (current, previous) = if field.nullable {
+                    (quote!(self.#ident.as_ref()), quote!(__old.and_then(|old| old.#ident.as_ref())))
+                } else {
+                    (
+                        quote!(::core::option::Option::Some(&self.#ident)),
+                        quote!(__old.map(|old| &old.#ident)),
+                    )
+                };
                 let touched = morph.targets.iter().map(|target| {
                     let (variant, ty) = (&target.variant, &target.ty);
                     quote! {
-                        #key_enum::#variant(__id) => {
-                            let __was = match __old.map(|old| &old.#ident) {
+                        ::core::option::Option::Some(#key_enum::#variant(__id)) => {
+                            let __was = match __previous {
                                 ::core::option::Option::Some(#key_enum::#variant(__was)) => {
                                     ::core::option::Option::Some(::core::clone::Clone::clone(__was))
                                 }
@@ -2344,7 +2405,7 @@ impl<'a> Generator<'a> {
                     let (variant, ty) = (&target.variant, &target.ty);
                     quote! {
                         ::core::option::Option::Some(#key_enum::#variant(__was))
-                            if !::core::matches!(&self.#ident, #key_enum::#variant(_)) =>
+                            if !::core::matches!(__current, ::core::option::Option::Some(#key_enum::#variant(_))) =>
                         {
                             #p::touch_parent::<#ty, _>(
                                 ::core::option::Option::None,
@@ -2356,12 +2417,17 @@ impl<'a> Generator<'a> {
                     }
                 });
                 Some(quote! {
-                    match &self.#ident {
-                        #(#touched)*
-                    }
-                    match __old.map(|old| &old.#ident) {
-                        #(#moved)*
-                        _ => {}
+                    {
+                        let __current = #current;
+                        let __previous = #previous;
+                        match __current {
+                            #(#touched)*
+                            _ => {}
+                        }
+                        match __previous {
+                            #(#moved)*
+                            _ => {}
+                        }
                     }
                 })
             }))
@@ -2451,22 +2517,38 @@ impl<'a> Generator<'a> {
                         .collect::<Vec<_>>()
                 };
                 let (down, up, signed) = (arms(quote!(-1)), arms(quote!(1)), arms(quote!(i64::from(__sign))));
+                let (current, previous) = if field.nullable {
+                    (quote!(self.#ident.as_ref()), quote!(__old.#ident.as_ref()))
+                } else {
+                    (
+                        quote!(::core::option::Option::Some(&self.#ident)),
+                        quote!(::core::option::Option::Some(&__old.#ident)),
+                    )
+                };
                 Some(quote! {
                     match (__delta, __old) {
                         (0, ::core::option::Option::Some(__old)) => {
                             if __old.#ident != self.#ident {
-                                match &__old.#ident {
-                                    #(#down)*
+                                if let ::core::option::Option::Some(__was) = #previous {
+                                    match __was {
+                                        #(#down)*
+                                    }
                                 }
-                                match &self.#ident {
-                                    #(#up)*
+                                if let ::core::option::Option::Some(__now) = #current {
+                                    match __now {
+                                        #(#up)*
+                                    }
                                 }
                             }
                         }
                         (0, ::core::option::Option::None) => {}
-                        (__sign, _) => match &self.#ident {
-                            #(#signed)*
-                        },
+                        (__sign, _) => {
+                            if let ::core::option::Option::Some(__now) = #current {
+                                match __now {
+                                    #(#signed)*
+                                }
+                            }
+                        }
                     }
                 })
             }))
@@ -3117,10 +3199,16 @@ impl<'a> Generator<'a> {
                         quote!(#p::One),
                         {
                             let record = &morph.record_enum;
-                            quote!(#record)
+                            if field.nullable {
+                                // An optional reference loads as `Option<Record>`: NULL, or a
+                                // target that is gone, is `None` (D207).
+                                quote!(::core::option::Option<#record>)
+                            } else {
+                                quote!(#record)
+                            }
                         },
                     ));
-                    {
+                    if !field.nullable {
                         let has = format_ident!("__has_{}", ident.unraw());
                         let optional_ident = format_ident!("{}_optional", ident.unraw());
                         let record = &morph.record_enum;
@@ -3328,8 +3416,18 @@ impl<'a> Generator<'a> {
                             quote!(#p::OptionalOne)
                         };
                         let hops = if let Some(field) = &relation.morph_as {
+                            // `dependent = nullify` clears the reference: its field must be
+                            // an optional `#[morph_to]` (D207).
+                            let nullifies = relation
+                                .dependent
+                                .as_ref()
+                                .is_some_and(|d| d == "nullify")
+                                .then(|| quote!(#p::require_optional_morph(<#target>::#field);));
                             quote! {
-                                ::std::vec![#p::morph_hop::<#model, _>(<#target>::#field)]
+                                {
+                                    #nullifies
+                                    ::std::vec![#p::morph_hop::<#model, _>(<#target>::#field)]
+                                }
                             }
                         } else {
                             let fk = relation
@@ -3896,7 +3994,7 @@ impl<'a> Generator<'a> {
                     }
                 }
             }
-        });
+        }).collect::<Vec<_>>();
 
         let optional_ident = format_ident!("{}_optional", ident.unraw());
         let attach_optional = morph.targets.iter().zip(&maps).map(|(target, map)| {
@@ -3906,35 +4004,74 @@ impl<'a> Generator<'a> {
                     .get(__id)
                     .map(|__row| #record_enum::#variant(::core::clone::Clone::clone(__row)))
             }
-        });
+        }).collect::<Vec<_>>();
 
-        quote! {
-            #[derive(Clone, Copy, Debug)]
-            pub struct #ident;
-
-            #[doc(hidden)]
-            pub trait #target_trait {
-                const STORED: &'static str;
-            }
-            #(#target_impls)*
-
-            #(#morph_to_impls)*
-
-            impl #p::Morph for #ident {
-                type Model = #model;
-                const TYPE_COLUMN: &'static str = #type_column;
-                const ID_COLUMN: &'static str = #id_column;
-            }
-
-            impl #ident {
-                /// Rows that refer to exactly this record.
-                pub fn eq(self, __value: impl ::core::convert::Into<#key_enum>) -> #p::Cond<#model> {
-                    let (__stored, __id) = match ::core::convert::Into::<#key_enum>::into(__value) {
-                        #(#eq_arms,)*
-                    };
-                    #p::morph_eq::<Self>(__stored, __id)
+        let nullable = field.nullable;
+        let value_ty = if nullable {
+            quote!(::core::option::Option<#record_enum>)
+        } else {
+            quote!(#record_enum)
+        };
+        let collect_parent = if nullable {
+            quote! {
+                if let ::core::option::Option::Some(__morph) = &__parent.#ident {
+                    match __morph { #(#collect,)* }
                 }
+            }
+        } else {
+            quote! { match &__parent.#ident { #(#collect,)* } }
+        };
+        let attach_parent = if nullable {
+            quote! {
+                match &__parent.#ident {
+                    ::core::option::Option::Some(__morph) => match __morph { #(#attach_optional,)* },
+                    ::core::option::Option::None => ::core::option::Option::None,
+                }
+            }
+        } else {
+            quote! { match &__parent.#ident { #(#attach,)* } }
+        };
+        // The conditions on a NULL reference exist for an optional field only.
+        let null_conds = nullable.then(|| {
+            quote! {
+                impl #p::OptionalMorph for #ident {}
 
+                impl #ident {
+                    /// Rows with no reference: kind and key are both NULL (Rails
+                    /// `where(field: nil)`).
+                    pub fn none(self) -> #p::Cond<#model> {
+                        #p::morph_none::<Self>()
+                    }
+
+                    /// Rows that refer to a record: kind and key are both set.
+                    pub fn some(self) -> #p::Cond<#model> {
+                        #p::morph_some::<Self>()
+                    }
+                }
+            }
+        });
+        let any_of = if nullable {
+            quote! {
+                /// Rows that refer to any of these records, or to none for a `None` (Rails
+                /// `where(field: [a, nil])`).
+                pub fn any_of<__I, __W, __V>(self, __values: __I) -> #p::Cond<#model>
+                where
+                    __I: ::core::iter::IntoIterator<Item = __V>,
+                    __V: #p::MorphAssign<#key_enum, __W>,
+                {
+                    let __refs = __values
+                        .into_iter()
+                        .map(|__value| {
+                            #p::MorphAssign::<#key_enum, __W>::into_morph(__value).map(|__key| match __key {
+                                #(#eq_arms,)*
+                            })
+                        })
+                        .collect();
+                    #p::morph_any_opt::<Self>(__refs)
+                }
+            }
+        } else {
+            quote! {
                 /// Rows that refer to any of these records (Rails `where(field: [a, b])`).
                 pub fn any_of<__I>(self, __values: __I) -> #p::Cond<#model>
                 where
@@ -3949,30 +4086,12 @@ impl<'a> Generator<'a> {
                         .collect();
                     #p::morph_any::<Self>(__refs)
                 }
-
-                /// Rows that refer to a row of model `M` picked by a one-column select of its
-                /// keys (Rails `where(field: Target.where(..))`).
-                pub fn in_query<M, __Q, __I>(self, __query: __Q) -> #p::Cond<#model>
-                where
-                    M: #target_trait + #p::Keyed,
-                    __Q: #p::ValuesOf<<M as #p::Keyed>::Key, __I>,
-                {
-                    #p::morph_in_query::<Self>(<M as #target_trait>::STORED, __query.into_values())
-                }
-
-                /// Rows that refer to a record of model `M`.
-                pub fn is_a<M: #target_trait>(self) -> #p::Cond<#model> {
-                    #p::morph_is::<Self>(<M as #target_trait>::STORED)
-                }
             }
-
-            impl #p::Preload<#model> for #ident {
-                type Spec = #ident;
-                fn into_load(self) -> #ident {
-                    self
-                }
-            }
-
+        };
+        let optional_items = if nullable {
+            quote!()
+        } else {
+            quote! {
             /// The preload of the same reference that tolerates a target that is gone:
             /// the accessor answers `None` for it (D170).
             #[derive(Clone, Copy, Debug)]
@@ -4022,28 +4141,84 @@ impl<'a> Generator<'a> {
                 }
             }
 
+
+            }
+        };
+
+        quote! {
+            #[derive(Clone, Copy, Debug)]
+            pub struct #ident;
+
+            #[doc(hidden)]
+            pub trait #target_trait {
+                const STORED: &'static str;
+            }
+            #(#target_impls)*
+
+            #(#morph_to_impls)*
+
+            #null_conds
+
+            impl #p::Morph for #ident {
+                type Model = #model;
+                const TYPE_COLUMN: &'static str = #type_column;
+                const ID_COLUMN: &'static str = #id_column;
+            }
+
+            impl #ident {
+                /// Rows that refer to exactly this record.
+                pub fn eq(self, __value: impl ::core::convert::Into<#key_enum>) -> #p::Cond<#model> {
+                    let (__stored, __id) = match ::core::convert::Into::<#key_enum>::into(__value) {
+                        #(#eq_arms,)*
+                    };
+                    #p::morph_eq::<Self>(__stored, __id)
+                }
+
+                #any_of
+
+                /// Rows that refer to a row of model `M` picked by a one-column select of its
+                /// keys (Rails `where(field: Target.where(..))`).
+                pub fn in_query<M, __Q, __I>(self, __query: __Q) -> #p::Cond<#model>
+                where
+                    M: #target_trait + #p::Keyed,
+                    __Q: #p::ValuesOf<<M as #p::Keyed>::Key, __I>,
+                {
+                    #p::morph_in_query::<Self>(<M as #target_trait>::STORED, __query.into_values())
+                }
+
+                /// Rows that refer to a record of model `M`.
+                pub fn is_a<M: #target_trait>(self) -> #p::Cond<#model> {
+                    #p::morph_is::<Self>(<M as #target_trait>::STORED)
+                }
+            }
+
+            impl #p::Preload<#model> for #ident {
+                type Spec = #ident;
+                fn into_load(self) -> #ident {
+                    self
+                }
+            }
+
+            #optional_items
+
             impl #p::Load<#model> for #ident {
-                type Value = #record_enum;
+                type Value = #value_ty;
 
                 fn load<E: #p::Executor>(
                     &self,
                     __parents: &[#model],
                     __db: &E,
-                ) -> impl #p::Future<Output = #p::Result<::std::vec::Vec<#record_enum>>> + ::core::marker::Send
+                ) -> impl #p::Future<Output = #p::Result<::std::vec::Vec<#value_ty>>> + ::core::marker::Send
                 {
                     async move {
                         #(#declare)*
                         for __parent in __parents {
-                            match &__parent.#ident {
-                                #(#collect,)*
-                            }
+                            #collect_parent
                         }
                         #(#fetch)*
                         let mut __out = ::std::vec::Vec::with_capacity(__parents.len());
                         for __parent in __parents {
-                            __out.push(match &__parent.#ident {
-                                #(#attach,)*
-                            });
+                            __out.push(#attach_parent);
                         }
                         ::core::result::Result::Ok(__out)
                     }
@@ -4221,6 +4396,48 @@ impl<'a> Generator<'a> {
             let ident = &field.ident;
             let ty = &field.ty;
             let column = &field.column;
+            if let FieldKind::Morph(morph) = &field.kind {
+                // An optional `#[morph_to]`: the key enum, a model key, `Some(..)` or `None`.
+                let key_enum = &morph.key_enum;
+                let first = &morph.targets[0].ty;
+                let type_column = format!("{}_type", field.column);
+                let id_column = format!("{}_id", field.column);
+                let arms = morph.targets.iter().map(|target| {
+                    let variant = &target.variant;
+                    let stored = &target.stored;
+                    quote! { #key_enum::#variant(id) => (#stored, #p::SqlType::to_bind(&id)) }
+                });
+                optional.push(quote! {
+                    pub fn #ident<W, V: #p::MorphAssign<#key_enum, W>>(mut self, value: V) -> Self {
+                        match #p::MorphAssign::<#key_enum, W>::into_morph(value) {
+                            ::core::option::Option::Some(key) => {
+                                let (stored, id) = match key {
+                                    #(#arms,)*
+                                };
+                                self.values.push((
+                                    #type_column,
+                                    #p::Bind::Text(::std::string::String::from(stored)),
+                                ));
+                                self.values.push((#id_column, id));
+                            }
+                            ::core::option::Option::None => {
+                                self.values.push((
+                                    #type_column,
+                                    #p::Bind::Null(#p::LogicalType::Text),
+                                ));
+                                self.values.push((
+                                    #id_column,
+                                    #p::Bind::Null(
+                                        <<#first as #p::Keyed>::Key as #p::SqlType>::LOGICAL,
+                                    ),
+                                ));
+                            }
+                        }
+                        self
+                    }
+                });
+                continue;
+            }
             if field.nullable {
                 optional.push(quote! {
                     pub fn #ident<W, V: #p::Assign<#module::#ident, W>>(mut self, value: V) -> Self {
@@ -4572,15 +4789,37 @@ impl<'a> Generator<'a> {
                         let stored = &target.stored;
                         quote! { #key_enum::#variant(id) => (#stored, #p::SqlType::to_bind(&id)) }
                     });
-                    setters.push(quote! {
-                        #[doc = #doc]
-                        pub fn #ident(self, value: impl ::core::convert::Into<#key_enum>) -> Self {
-                            let (stored, id) = match ::core::convert::Into::<#key_enum>::into(value) {
-                                #(#arms,)*
-                            };
-                            Self(self.0.__morph::<#module::#ident>(stored, id))
-                        }
-                    });
+                    if field.nullable {
+                        let first = &morph.targets[0].ty;
+                        setters.push(quote! {
+                            #[doc = #doc]
+                            pub fn #ident<W, V: #p::MorphAssign<#key_enum, W>>(self, value: V) -> Self {
+                                match #p::MorphAssign::<#key_enum, W>::into_morph(value) {
+                                    ::core::option::Option::Some(key) => {
+                                        let (stored, id) = match key {
+                                            #(#arms,)*
+                                        };
+                                        Self(self.0.__morph::<#module::#ident>(stored, id))
+                                    }
+                                    ::core::option::Option::None => Self(
+                                        self.0.__morph_none::<#module::#ident>(
+                                            <<#first as #p::Keyed>::Key as #p::SqlType>::LOGICAL,
+                                        ),
+                                    ),
+                                }
+                            }
+                        });
+                    } else {
+                        setters.push(quote! {
+                            #[doc = #doc]
+                            pub fn #ident(self, value: impl ::core::convert::Into<#key_enum>) -> Self {
+                                let (stored, id) = match ::core::convert::Into::<#key_enum>::into(value) {
+                                    #(#arms,)*
+                                };
+                                Self(self.0.__morph::<#module::#ident>(stored, id))
+                            }
+                        });
+                    }
                 }
             }
         }

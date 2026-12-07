@@ -7,8 +7,10 @@ use loco_orm_conformance::prelude::*;
 async fn arel__visitors__sqlite__test_does_not_support_locking() {
     let cx = Cx::arel().await;
     // Rails compiles the lock to `""` on SQLite and `FOR UPDATE` on PostgreSQL. loco-orm
-    // refuses the lock on SQLite (`Error::Unsupported`), so the result is not unwrapped.
-    let (_rows, sql) = capture(User::query().for_update().all(cx.db())).await;
+    // renders the clause as nothing on SQLite (SPEC §4.8): there the oracle checks that
+    // the statement ran with no lock clause, and on PostgreSQL it matches `FOR UPDATE`.
+    let (rows, sql) = capture(User::query().for_update().all(cx.db())).await;
+    rows.expect("locked select");
     check_sql("L25", &sql);
 }
 
