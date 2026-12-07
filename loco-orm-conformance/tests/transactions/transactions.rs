@@ -853,3 +853,298 @@ async fn transactions__test_cancellation_from_before_filters_rollbacks_in_filter
     }
     unreachable!("known gap: before-hook-write");
 }
+
+// ---- unit TO (D216): lazy transactions, after_rollback, joinable blocks ------------------
+
+use loco_orm::TxOptions;
+use loco_orm_conformance::ar::to::{self as to_ar};
+
+/// The statements a pool sent, by index, for `check_match`.
+fn statement(seen: &to_ar::Statements, at: usize) -> String {
+    seen.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .get(at)
+        .cloned()
+        .unwrap_or_default()
+}
+
+fn sent(seen: &to_ar::Statements) -> usize {
+    seen.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .len()
+}
+
+#[tokio::test]
+async fn transactions__test_transaction_after_rollback_callback() {
+    use std::sync::{atomic::AtomicUsize, Arc};
+    let cx = Cx::isolated(FIXTURES).await;
+    let called = Arc::new(AtomicUsize::new(0));
+    let reset = || called.store(0, std::sync::atomic::Ordering::SeqCst);
+    // `Topic.current_transaction.after_rollback { .. }` with no transaction open: there is no
+    // transaction to roll back, so it is never called (a `Db` has no `after_rollback`).
+    check("L147", &seen(&called));
+
+    reset();
+    cx.db()
+        .transaction::<_, _, Error>(async |tx| {
+            tx.after_rollback(called_by(&called));
+            Ok(())
+        })
+        .await
+        .unwrap();
+    check("L154", &seen(&called));
+
+    reset();
+    let mut inside = 0;
+    cx.db()
+        .transaction::<_, _, Error>(async |tx| {
+            tx.after_rollback(called_by(&called));
+            inside = seen(&called);
+            tx.set_rollback_only();
+            Ok(())
+        })
+        .await
+        .unwrap();
+    check("L152", &inside);
+    check("L162", &seen(&called));
+
+    // A savepoint that rolls back does not run the callback of the transaction around it.
+    reset();
+    cx.db()
+        .transaction::<_, _, Error>(async |tx| {
+            tx.after_rollback(called_by(&called));
+            tx.transaction::<_, _, Error>(async |sp| {
+                sp.set_rollback_only();
+                Ok(())
+            })
+            .await
+        })
+        .await
+        .unwrap();
+    check("L171", &seen(&called));
+
+    // A callback registered in the savepoint runs when the savepoint rolls back.
+    reset();
+    let (mut value, mut after_block) = (Some(0u8), 0);
+    cx.db()
+        .transaction::<_, _, Error>(async |tx| {
+            value = tx
+                .transaction::<_, _, Error>(async |sp| {
+                    sp.after_rollback(called_by(&called));
+                    sp.set_rollback_only();
+                    Ok(None::<u8>)
+                })
+                .await?;
+            after_block = seen(&called);
+            Ok(())
+        })
+        .await
+        .unwrap();
+    check("L175", &value);
+    check("L181", &after_block);
+    check("L183", &seen(&called));
+    // L189 (`assert_raises ActiveRecordError` on `after_rollback` of a committed transaction)
+    // has no statement to write: `commit` consumes the handle (type-guaranteed, D61/D192).
+}
+
+#[tokio::test]
+async fn transactions__test_empty_transaction_is_not_materialized() {
+    let cx = Cx::isolated(FIXTURES).await;
+    let seen = to_ar::record(cx.db());
+    let mut ran = false;
+    cx.db()
+        .transaction::<_, _, Error>(async |_| {
+            ran = true;
+            Ok(())
+        })
+        .await
+        .unwrap();
+    check("L1448/0:assert", &ran);
+    check("L1448/1:assert_equal", &sent(&seen));
+    check("L1448/2:assert", &(sent(&seen) == 0));
+}
+
+#[tokio::test]
+async fn transactions__test_nested_transactions_skip_excess_savepoints() {
+    let cx = Cx::isolated(FIXTURES).await;
+    let seen = to_ar::record(cx.db());
+    // RealTransaction (begin..commit); the blocks that open in a transaction that has
+    // written nothing restart it instead of taking a savepoint of their own.
+    cx.db()
+        .transaction::<_, _, Error>(async |tx| {
+            tx.transaction::<_, _, Error>(async |a| {
+                Topic::query().all_rows().delete_all(a).await?;
+                a.transaction::<_, _, Error>(async |b| {
+                    b.transaction::<_, _, Error>(async |c| {
+                        Topic::query().all_rows().delete_all(c).await?;
+                        Ok(())
+                    })
+                    .await
+                })
+                .await
+            })
+            .await?;
+            Topic::query().all_rows().delete_all(tx).await?;
+            Ok(())
+        })
+        .await
+        .unwrap();
+    check("L1488", &sent(&seen));
+    let expected = [
+        "(?i)BEGIN",
+        "(?i)DELETE",
+        "(?i)^SAVEPOINT",
+        "(?i)DELETE",
+        "(?i)^RELEASE",
+        "(?i)DELETE",
+        "(?i)COMMIT",
+    ];
+    for (at, pattern) in expected.iter().enumerate() {
+        let key = if at == 0 { "L1490".to_owned() } else { format!("L1490#{at}") };
+        check_match(&key, &statement(&seen, at), pattern);
+    }
+}
+
+#[tokio::test]
+async fn transactions__test_nested_transactions_after_disable_lazy_transactions() {
+    let cx = Cx::isolated(FIXTURES).await;
+    let seen = to_ar::record(cx.db());
+    // `disable_lazy_transactions!`: the `BEGIN` goes out at once, and a block that is not a
+    // restart of its parent sends its `SAVEPOINT` even with nothing inside.
+    cx.db()
+        .transaction_with(TxOptions::new().eager(), async |tx| {
+            tx.transaction::<_, _, Error>(async |a| {
+                Topic::query().all_rows().delete_all(a).await?;
+                a.transaction::<_, _, Error>(async |b| {
+                    b.transaction::<_, _, Error>(async |_| Ok(())).await
+                })
+                .await
+            })
+            .await?;
+            Topic::query().all_rows().delete_all(tx).await?;
+            Ok::<_, Error>(())
+        })
+        .await
+        .unwrap();
+    check("L1524", &sent(&seen));
+    let expected = [
+        "(?i)BEGIN",
+        "(?i)DELETE",
+        "(?i)^SAVEPOINT",
+        "(?i)^RELEASE",
+        "(?i)DELETE",
+        "(?i)COMMIT",
+    ];
+    for (at, pattern) in expected.iter().enumerate() {
+        let key = if at == 0 { "L1526".to_owned() } else { format!("L1526#{at}") };
+        check_match(&key, &statement(&seen, at), pattern);
+    }
+}
+
+#[tokio::test]
+async fn transactions__test_savepoint_does_not_materialize_transaction() {
+    let cx = Cx::isolated(FIXTURES).await;
+    let seen = to_ar::record(cx.db());
+    let mut ran = false;
+    cx.db()
+        .transaction::<_, _, Error>(async |tx| {
+            tx.transaction::<_, _, Error>(async |_| {
+                ran = true;
+                Ok(())
+            })
+            .await
+        })
+        .await
+        .unwrap();
+    check("L1541/0:assert", &ran);
+    check("L1541/1:assert_equal", &sent(&seen));
+    check("L1541/2:assert", &(sent(&seen) == 0));
+}
+
+#[tokio::test]
+async fn transactions__test_raising_does_not_materialize_transaction() {
+    let cx = Cx::isolated(FIXTURES).await;
+    let seen = to_ar::record(cx.db());
+    let mut ran = false;
+    let block: std::result::Result<(), Raised> = cx
+        .db()
+        .transaction(async |_| {
+            ran = true;
+            Err(Raised::Bad)
+        })
+        .await;
+    check("L1549/0:assert", &matches!(block, Err(Raised::Bad)));
+    check("L1549/1:assert", &ran);
+    check("L1549/2:assert_equal", &sent(&seen));
+    check("L1549/3:assert", &(sent(&seen) == 0));
+}
+
+#[tokio::test]
+async fn transactions__test_checking_in_connection_reenables_lazy_transactions() {
+    let cx = Cx::isolated(FIXTURES).await;
+    // `connection.raw_connection` then `checkin`: a connection used and handed back.
+    let conn = cx.db().acquire().await.unwrap();
+    Topic::query().count(&conn).await.unwrap();
+    drop(conn);
+    let seen = to_ar::record(cx.db());
+    let mut ran = false;
+    cx.db()
+        .transaction::<_, _, Error>(async |_| {
+            ran = true;
+            Ok(())
+        })
+        .await
+        .unwrap();
+    check("L1575/0:assert", &ran);
+    check("L1575/1:assert_equal", &sent(&seen));
+    check("L1575/2:assert", &(sent(&seen) == 0));
+}
+
+#[tokio::test]
+async fn transactions__test_transactions_can_be_manually_materialized() {
+    let cx = Cx::isolated(FIXTURES).await;
+    let seen = record_statements(cx.db());
+    let mut ran = false;
+    cx.db()
+        .transaction::<_, _, Error>(async |tx| {
+            tx.materialize().await?;
+            ran = true;
+            Ok(())
+        })
+        .await
+        .unwrap();
+    check("L1581", &matched(&seen, &["begin", "commit"]));
+    check("L1581/0:assert", &ran);
+    check(
+        "L1581/1:assert_operator",
+        &seen
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .len(),
+    );
+}
+
+#[tokio::test]
+async fn transactions__test_no_automatic_savepoint_for_inner_transaction() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Topic.transaction { .. }` is a savepoint of the test's transaction (the fixtures
+    // transaction is not joinable); the inner `Topic.transaction` joins it, so it is the same
+    // handle: its `raise` is rescued with the first's write kept (no savepoint of its own).
+    tx.transaction::<_, _, Error>(async |sp| {
+        let first = Topic::find(Id::new(topics::FIRST), sp).await?;
+        first.change().approved(true).update(sp).await?;
+        let inner = async {
+            first.change().approved(false).update(sp).await?;
+            Err::<(), Raised>(Raised::Bad)
+        }
+        .await;
+        match inner {
+            Err(Raised::Bad) => Ok(()),
+            other => panic!("the joined block's `raise`: {other:?}"),
+        }
+    })
+    .await
+    .unwrap();
+    check("L1641", &approved(&tx, topics::FIRST).await.map(|a| !a));
+}

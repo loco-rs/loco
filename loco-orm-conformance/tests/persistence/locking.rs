@@ -791,3 +791,24 @@ async fn locking__test_counter_cache_with_touch_and_lock_version() {
     }
     unreachable!("known gap: touch-named-column");
 }
+
+/// `person.with_lock(isolation: :read_uncommitted) { .. }`: the lock's own transaction
+/// begins at that level (`transaction_with`), and the row is re-read `FOR UPDATE` inside it.
+#[tokio::test]
+async fn locking__test_with_lock_sets_isolation() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(FIXTURES).await;
+    cx.db()
+        .transaction_with(
+            loco_orm::TxOptions::new().isolation(loco_orm::Isolation::ReadUncommitted),
+            async |tx| {
+                People::query().for_update().find(Id::new(1), tx).await?;
+                check("L806", &tx.isolation());
+                Ok::<_, Error>(())
+            },
+        )
+        .await
+        .unwrap();
+}

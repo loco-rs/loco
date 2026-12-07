@@ -1,0 +1,284 @@
+//! Transaction options (SPEC §7.3): isolation level, read-only, deferrable, per-transaction
+//! timeouts, laziness and retry. A [`TxOptions`] turns into the `BEGIN` text and the `SET
+//! LOCAL` statements that follow it; nothing here talks to a driver.
+
+use std::time::Duration;
+
+use crate::error::{Dialect, Error, Result};
+
+/// A transaction isolation level (Rails `isolation: :read_committed`, ..). A closed set: a
+/// level that does not exist (Rails `:unknown_level`, a `TransactionIsolationError` at run
+/// time) does not compile.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Isolation {
+    /// PostgreSQL runs it as `ReadCommitted`, as the standard allows.
+    ReadUncommitted,
+    ReadCommitted,
+    RepeatableRead,
+    Serializable,
+}
+
+impl Isolation {
+    /// The SQL spelling: `READ COMMITTED`.
+    #[must_use]
+    pub const fn sql(self) -> &'static str {
+        match self {
+            Self::ReadUncommitted => "READ UNCOMMITTED",
+            Self::ReadCommitted => "READ COMMITTED",
+            Self::RepeatableRead => "REPEATABLE READ",
+            Self::Serializable => "SERIALIZABLE",
+        }
+    }
+}
+
+/// How often and how patiently [`Db::transaction_with`](crate::Db::transaction_with) runs a
+/// block again after a retryable error (`Error::is_retryable`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Retry {
+    times: u32,
+    base: Duration,
+    max: Duration,
+}
+
+impl Retry {
+    /// `n` more attempts after the first.
+    #[must_use]
+    pub const fn times(n: u32) -> Self {
+        Self {
+            times: n,
+            base: Duration::from_millis(10),
+            max: Duration::from_secs(1),
+        }
+    }
+
+    /// Wait a random time up to `base * 2^attempt` (at most `max`) between attempts
+    /// (full jitter). Default 10 ms .. 1 s.
+    #[must_use]
+    pub const fn backoff(mut self, base: Duration, max: Duration) -> Self {
+        self.base = base;
+        self.max = max;
+        self
+    }
+
+    pub(crate) const fn attempts_after_first(&self) -> u32 {
+        self.times
+    }
+
+    /// The pause before attempt `attempt` (1 is the first retry).
+    pub(crate) fn pause(&self, attempt: u32) -> Duration {
+        let ceiling = self
+            .base
+            .saturating_mul(1u32.checked_shl(attempt.min(20)).unwrap_or(u32::MAX))
+            .min(self.max);
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| u64::from(d.subsec_nanos()))
+            ^ u64::from(attempt).wrapping_mul(0x9E37_79B9);
+        let ceiling_nanos = u64::try_from(ceiling.as_nanos()).unwrap_or(u64::MAX).max(1);
+        Duration::from_nanos(nanos % ceiling_nanos)
+    }
+}
+
+/// The error type of a [`Db::transaction_with`](crate::Db::transaction_with) block can say
+/// whether it carries a database error that may be retried.
+pub trait AsDbError {
+    /// The database error inside, if any.
+    fn as_db_error(&self) -> Option<&Error>;
+}
+
+impl AsDbError for Error {
+    fn as_db_error(&self) -> Option<&Error> {
+        Some(self)
+    }
+}
+
+/// What a transaction starts with. `TxOptions::new()` is a plain transaction.
+///
+/// ```
+/// use loco_orm::{Isolation, TxOptions};
+/// let options = TxOptions::new().isolation(Isolation::Serializable).read_only();
+/// # let _ = options;
+/// ```
+#[derive(Clone, Debug, Default)]
+pub struct TxOptions {
+    isolation: Option<Isolation>,
+    read_only: bool,
+    deferrable: bool,
+    immediate: bool,
+    lock_timeout: Option<Duration>,
+    statement_timeout: Option<Duration>,
+    retry: Option<Retry>,
+    lazy: Option<bool>,
+}
+
+impl TxOptions {
+    /// A plain transaction.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// The isolation level (PostgreSQL). On SQLite, which is always serializable and has
+    /// no shared cache here, any level is `Error::TransactionIsolation` (as in Rails).
+    /// Inside a transaction, `transaction_with` accepts only the level it already has.
+    #[must_use]
+    pub const fn isolation(mut self, level: Isolation) -> Self {
+        self.isolation = Some(level);
+        self
+    }
+
+    /// `READ ONLY` (PostgreSQL; `Error::Unsupported` on SQLite): a write fails with
+    /// `Error::ReadOnly`.
+    #[must_use]
+    pub const fn read_only(mut self) -> Self {
+        self.read_only = true;
+        self
+    }
+
+    /// `DEFERRABLE` (PostgreSQL, with `Serializable` and `read_only`; `Error::Unsupported`
+    /// on SQLite).
+    #[must_use]
+    pub const fn deferrable(mut self) -> Self {
+        self.deferrable = true;
+        self
+    }
+
+    /// Take the write lock at `BEGIN`. SQLite does that for every transaction already
+    /// (`BEGIN IMMEDIATE`); PostgreSQL writers do not exclude each other at `BEGIN`, so it
+    /// changes nothing there. Spelled out so portable code can say what it needs.
+    #[must_use]
+    pub const fn immediate(mut self) -> Self {
+        self.immediate = true;
+        self
+    }
+
+    /// `SET LOCAL lock_timeout` for this transaction (PostgreSQL; `Error::Unsupported`
+    /// on SQLite). A statement that waits longer fails with `Error::LockTimeout`.
+    #[must_use]
+    pub const fn lock_timeout(mut self, d: Duration) -> Self {
+        self.lock_timeout = Some(d);
+        self
+    }
+
+    /// `SET LOCAL statement_timeout` for this transaction (PostgreSQL; `Error::Unsupported`
+    /// on SQLite). A statement that runs longer fails with `Error::StatementTimeout`.
+    #[must_use]
+    pub const fn statement_timeout(mut self, d: Duration) -> Self {
+        self.statement_timeout = Some(d);
+        self
+    }
+
+    /// Run the block again, in a new transaction, when it fails with a retryable error.
+    /// Only `transaction_with` honours it.
+    #[must_use]
+    pub const fn retry(mut self, policy: Retry) -> Self {
+        self.retry = Some(policy);
+        self
+    }
+
+    /// Send `BEGIN` now, and `SAVEPOINT` when a nested block opens (Rails
+    /// `disable_lazy_transactions!`). The default of `begin` and `begin_with`.
+    #[must_use]
+    pub const fn eager(mut self) -> Self {
+        self.lazy = Some(false);
+        self
+    }
+
+    /// Send `BEGIN` with the first statement, and nothing at all for a block that runs none
+    /// (Rails' lazy transactions). The default of `transaction` and `transaction_with`.
+    #[must_use]
+    pub const fn lazy(mut self) -> Self {
+        self.lazy = Some(true);
+        self
+    }
+
+    pub(crate) const fn retry_policy(&self) -> Option<Retry> {
+        self.retry
+    }
+
+    /// Any option other than the isolation level and laziness.
+    pub(crate) const fn has_session_options(&self) -> bool {
+        self.read_only
+            || self.deferrable
+            || self.lock_timeout.is_some()
+            || self.statement_timeout.is_some()
+            || self.retry.is_some()
+    }
+
+    pub(crate) const fn requested_isolation(&self) -> Option<Isolation> {
+        self.isolation
+    }
+
+    /// The `BEGIN` this transaction sends and what follows it, for `dialect`.
+    /// `default` is the pool's default isolation, `lazy` the call's own default.
+    pub(crate) fn plan(
+        &self,
+        dialect: Dialect,
+        default: Option<Isolation>,
+        lazy: bool,
+    ) -> Result<BeginPlan> {
+        let isolation = self.isolation.or(default);
+        let lazy = self.lazy.unwrap_or(lazy);
+        match dialect {
+            Dialect::Sqlite => {
+                if isolation.is_some() {
+                    return Err(Error::TransactionIsolation(
+                        "SQLite transactions are serializable; an isolation level cannot be set",
+                    ));
+                }
+                for (set, feature) in [
+                    (self.read_only, "read_only"),
+                    (self.deferrable, "deferrable"),
+                    (self.lock_timeout.is_some(), "lock_timeout"),
+                    (self.statement_timeout.is_some(), "statement_timeout"),
+                ] {
+                    if set {
+                        return Err(Error::Unsupported { feature, dialect });
+                    }
+                }
+                Ok(BeginPlan {
+                    sql: "BEGIN IMMEDIATE".to_owned(),
+                    setup: Vec::new(),
+                    isolation: None,
+                    lazy,
+                })
+            }
+            _ => {
+                let mut sql = String::from("BEGIN");
+                if let Some(level) = isolation {
+                    sql.push_str(" ISOLATION LEVEL ");
+                    sql.push_str(level.sql());
+                }
+                if self.read_only {
+                    sql.push_str(" READ ONLY");
+                }
+                if self.deferrable {
+                    sql.push_str(" DEFERRABLE");
+                }
+                let mut setup = Vec::new();
+                if let Some(d) = self.lock_timeout {
+                    setup.push(format!("SET LOCAL lock_timeout = '{}ms'", d.as_millis()));
+                }
+                if let Some(d) = self.statement_timeout {
+                    setup.push(format!("SET LOCAL statement_timeout = '{}ms'", d.as_millis()));
+                }
+                Ok(BeginPlan {
+                    sql,
+                    setup,
+                    isolation,
+                    lazy,
+                })
+            }
+        }
+    }
+}
+
+/// A transaction's `BEGIN` and the statements that follow it.
+#[derive(Clone, Debug)]
+pub(crate) struct BeginPlan {
+    pub sql: String,
+    /// `SET LOCAL ..`, run right after the `BEGIN`.
+    pub setup: Vec<String>,
+    pub isolation: Option<Isolation>,
+    pub lazy: bool,
+}

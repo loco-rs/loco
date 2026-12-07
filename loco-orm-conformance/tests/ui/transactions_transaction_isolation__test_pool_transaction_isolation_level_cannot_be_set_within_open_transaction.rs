@@ -1,0 +1,13 @@
+// transaction_isolation_test.rb:93 `test_pool_transaction_isolation_level_cannot_be_set_within_open_transaction`: Rails raises
+// `ActiveRecord::TransactionIsolationError` (pool default set inside an open transaction). A default belongs to a `Db` handle; a `Transaction` has no `with_default_isolation`, so the state cannot be written.
+use loco_orm::prelude::*;
+
+async fn run(db: &Db) -> Result<()> {
+    db.transaction::<_, _, Error>(async |tx| {
+        tx.with_default_isolation(Isolation::ReadCommitted)?;
+        Ok(())
+    })
+    .await
+}
+
+fn main() {}

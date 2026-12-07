@@ -679,7 +679,6 @@ database), so the same code runs on both; to take the write lock up front, start
 transaction with `TxOptions::immediate()`. `transaction_with`
 takes the options first and the same block as `transaction`:
 
-> Not yet implemented — planned (deferred: tx-options).
 ```rust,ignore
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, id: Id<Book>) -> Result<()> {
@@ -4249,3 +4248,57 @@ target's own type: two models over one table stay two types.
 A preloader that groups statements across record classes, takes an `available_records` pool, or
 reads a composite key is not built; those rows are known gaps (`preload-grouped-statements`,
 `preload-available-records`, `persistence-composite-key`).
+
+## 116. Transaction options, timeouts, lazy transactions (TO, D216)
+
+`Db::transaction_with(options, block)` and `Db::begin_with(options)` take a `TxOptions`. The
+isolation level is the closed enum `Isolation` (`ReadUncommitted`, `ReadCommitted`,
+`RepeatableRead`, `Serializable`), so Rails' `isolation: :unknown_level` does not compile.
+
+```rust,ignore
+use std::time::Duration;
+use loco_orm::{Isolation, Retry, TxOptions};
+
+db.transaction_with(
+    TxOptions::new()
+        .isolation(Isolation::RepeatableRead)
+        .lock_timeout(Duration::from_millis(250))     // SET LOCAL lock_timeout
+        .statement_timeout(Duration::from_secs(2))    // SET LOCAL statement_timeout
+        .retry(Retry::times(3)),                      // the whole block again on a retryable error
+    async |tx| {
+        assert_eq!(tx.isolation(), Some(Isolation::RepeatableRead));
+        Ok::<_, Error>(())
+    },
+).await?;
+```
+
+- **PostgreSQL** sends `BEGIN ISOLATION LEVEL .. [READ ONLY] [DEFERRABLE]`. `read_only` makes a
+  write fail with `Error::ReadOnly`. A statement that outwaits `lock_timeout` is
+  `Error::LockTimeout`; one that outruns `statement_timeout` is `Error::StatementTimeout`.
+  `ConnectOptions::lock_timeout` (default 5 s) and `statement_timeout` (default 30 s) are set on every
+  connection; a transaction narrows them with `SET LOCAL`, which ends with it.
+- **SQLite** is serializable and has no shared cache here: any `isolation(..)` is
+  `Error::TransactionIsolation` (Rails raises `TransactionIsolationError` too), and `read_only`,
+  `deferrable` and the timeouts are `Error::Unsupported`. `immediate()` is what SQLite does anyway.
+- **Inside a transaction** a block cannot change the level: `tx.transaction_with(isolation(x), ..)`
+  is `Error::TransactionIsolation` unless `x` is the level the transaction already has.
+  `tx.isolation()` / `savepoint.isolation()` answer `Option<Isolation>`.
+- **A default level** lives on a handle, never in ambient state: `ConnectOptions::default_isolation`,
+  or `db.with_default_isolation(level)?`, a clone of the pool that begins every transaction
+  at `level` unless the options name another. A transaction has no method that sets one, so
+  "a default set inside an open transaction" does not compile.
+- **Retry** re-runs the block in a new transaction on `Error::is_retryable()` (a deadlock, a
+  serialization failure, a lock timeout), up to `Retry::times(n)` more attempts with jittered backoff, never
+  after an outcome-unknown error. The block must be repeatable.
+
+### Lazy transactions
+
+A `transaction` block sends its `BEGIN` with its first statement: a block that runs none sends
+nothing, and neither does a savepoint block inside it. A nested block opened while its parent has
+written nothing takes no savepoint; if it rolls back, the parent restarts (Rails'
+`RestartParentTransaction`). `begin()` and `TxOptions::eager()` send the `BEGIN` at once
+(`disable_lazy_transactions!`), `TxOptions::lazy()` makes a guard wait, and `tx.materialize()`
+sends it now. A block that joins its parent in Rails is the parent's handle here; a block you
+want undone separately is `tx.transaction(..)`.
+
+`tests/to_features.rs` runs this page on SQLite and PostgreSQL (`guide_options_page`).

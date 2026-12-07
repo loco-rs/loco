@@ -64,6 +64,7 @@ pub use exec::{
     Replica, Savepoint, StatementEvent, SystemClock, Transact, Transaction, TransactionEvent,
     TransactionKind, TransactionOutcome,
 };
+pub use exec::{AsDbError, Isolation, Retry, TxOptions};
 pub use expr::{
     Alias, Array, Bits, Bound, Compare, Cond, Expr, Frame, JsonDoc, LikePattern, RawKey,
     RowCompare, Sort, Text, Window,
@@ -98,7 +99,7 @@ pub use write::{
 /// (`use loco_orm::sql::*`); everything else is at the crate root (`loco_orm::Savepoint`).
 pub mod prelude {
     pub use crate::error::{Error, Result};
-    pub use crate::exec::{Db, Executor, Transaction};
+    pub use crate::exec::{Db, Executor, Isolation, Transaction, TxOptions};
     pub use crate::expr::{Cond, Expr};
     pub use crate::load::Nested;
     pub use crate::model::{Callbacks, Draft, Op};
