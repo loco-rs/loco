@@ -1,0 +1,17 @@
+// persistence_test.rb:149 `Topic.update(Topic.first, "content" => "1 updated")` raises
+// `ArgumentError` ("You are passing an instance of ActiveRecord::Base to `update`. Please pass
+// the id"). Finding the row to update takes an `Id<Topic>`, not a record.
+
+use loco_orm::prelude::*;
+
+#[model(table = "topics")]
+pub struct Topic {
+    pub id: Id<Topic>,
+    pub content: Option<String>,
+}
+
+async fn update(first: Topic, db: &Db) -> Result<Topic> {
+    Topic::find(first, db).await?.change().content("1 updated").update(db).await
+}
+
+fn main() {}

@@ -1,0 +1,43 @@
+error[E0425]: cannot find type `Region` in this scope
+  --> tests/ui/associations__belongs_to_associations__test_raises_type_mismatch_with_namespaced_class.rs:13:34
+   |
+13 |         pub region_id: Option<Id<Region>>,
+   |                                  ^^^^^^ not found in this scope
+   |
+help: consider importing this struct
+   |
+ 7 +     use crate::Region;
+   |
+
+error[E0425]: cannot find type `Region` in this scope
+  --> tests/ui/associations__belongs_to_associations__test_raises_type_mismatch_with_namespaced_class.rs:13:34
+   |
+ 9 |     #[model(table = "admin_users")]
+   |     ------------------------------- similarly named struct `region` defined here
+...
+13 |         pub region_id: Option<Id<Region>>,
+   |                                  ^^^^^^
+   |
+   = help: consider importing this struct:
+           crate::Region
+help: a struct with a similar name exists
+   |
+13 -         pub region_id: Option<Id<Region>>,
+13 +         pub region_id: Option<Id<region>>,
+   |
+
+error[E0425]: cannot find type `Region` in this scope
+  --> tests/ui/associations__belongs_to_associations__test_raises_type_mismatch_with_namespaced_class.rs:10:26
+   |
+ 9 |     #[model(table = "admin_users")]
+   |     ------------------------------- similarly named struct `region` defined here
+10 |     #[belongs_to(region: Region)]
+   |                          ^^^^^^
+   |
+   = help: consider importing this struct:
+           crate::Region
+help: a struct with a similar name exists
+   |
+10 -     #[belongs_to(region: Region)]
+10 +     #[belongs_to(region: region)]
+   |

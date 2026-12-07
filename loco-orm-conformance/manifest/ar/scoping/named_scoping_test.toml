@@ -218,7 +218,9 @@ area = "querying"
 ruby = "test_scopes_name_is_relation_method"
 class = "NamedScopingTest"
 kind = "def"
-status = "compile-fail"
+status = "na(R17)"
+decision = "D205"
+tags = ["d212:was:compile-fail", "spec:type-guaranteed:scope-is-an-inherent-fn"]
 
 [[test]]
 id = "scoping__named_scoping__test_active_records_have_scope_named_all"
@@ -433,7 +435,9 @@ area = "querying"
 ruby = "test_reserved_scope_names"
 class = "NamedScopingTest"
 kind = "def"
-status = "compile-fail"
+status = "na(R17)"
+decision = "D205"
+tags = ["d212:was:compile-fail", "spec:type-guaranteed:scope-is-an-inherent-fn"]
 
 [[test]]
 id = "scoping__named_scoping__test_spaces_in_scope_names"

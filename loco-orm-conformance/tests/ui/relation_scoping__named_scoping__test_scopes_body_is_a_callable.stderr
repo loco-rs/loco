@@ -1,0 +1,5 @@
+error: `default_scope` takes the path of a `fn(Query<Self>) -> Query<Self>`
+ --> tests/ui/relation_scoping__named_scoping__test_scopes_body_is_a_callable.rs:6:42
+  |
+6 | #[model(table = "posts", default_scope = 5)]
+  |                                          ^

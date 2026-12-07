@@ -1,0 +1,136 @@
+error[E0277]: the trait bound `essay::writer: Relation` is not satisfied
+  --> tests/ui/associations__eager__test_eager_loading_with_a_polymorphic_association_won_t_work_consistently.rs:19:31
+   |
+19 |     Essay::query().eager_load(Essay::writer).all(db).await
+   |                    ---------- ^^^^^^^^^^^^^ unsatisfied trait bound
+   |                    |
+   |                    required by a bound introduced by this call
+   |
+help: the trait `Relation` is not implemented for `essay::writer`
+  --> tests/ui/associations__eager__test_eager_loading_with_a_polymorphic_association_won_t_work_consistently.rs:11:1
+   |
+11 | #[model(table = "essays")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `Query::<M, S, L>::eager_load`
+  --> $WORKSPACE/loco-orm/src/query.rs
+   |
+   |     pub fn eager_load<R, I>(
+   |            ---------- required by a bound in this associated function
+...
+   |         R: Relation,
+   |            ^^^^^^^^ required by this bound in `Query::<M, S, L>::eager_load`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `essay::writer: Relation` is not satisfied
+  --> tests/ui/associations__eager__test_eager_loading_with_a_polymorphic_association_won_t_work_consistently.rs:19:46
+   |
+19 |     Essay::query().eager_load(Essay::writer).all(db).await
+   |                                              ^^^ unsatisfied trait bound
+   |
+help: the trait `Relation` is not implemented for `essay::writer`
+  --> tests/ui/associations__eager__test_eager_loading_with_a_polymorphic_association_won_t_work_consistently.rs:11:1
+   |
+11 | #[model(table = "essays")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+help: the following other types implement trait `loco_orm::load::LoadSet<M>`
+  --> $WORKSPACE/loco-orm/src/load.rs
+   |
+   |   impl<M: Model> LoadSet<M> for () {
+   |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `()`
+...
+   | / impl<M, H, T> LoadSet<M> for (H, T)
+   | | where
+   | |     M: Model,
+   | |     H: Load<M>,
+   | |     T: LoadSet<M>,
+   | |__________________^ `(H, T)`
+   = note: required for `Include<essay::writer>` to implement `loco_orm::load::Load<Essay>`
+   = note: required for `(Include<essay::writer>, ())` to implement `loco_orm::load::LoadSet<Essay>`
+note: required by a bound in `Query::<M, S, L>::all`
+  --> $WORKSPACE/loco-orm/src/query.rs
+   |
+   |     pub async fn all<E: Executor>(self, db: &E) -> Result<Vec<L::Output>>
+   |                  --- required by a bound in this associated function
+   |     where
+   |         L: LoadSet<M>,
+   |            ^^^^^^^^^^ required by this bound in `Query::<M, S, L>::all`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `essay::writer: Relation` is not satisfied
+  --> tests/ui/associations__eager__test_eager_loading_with_a_polymorphic_association_won_t_work_consistently.rs:19:5
+   |
+19 |     Essay::query().eager_load(Essay::writer).all(db).await
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ unsatisfied trait bound
+   |
+help: the trait `Relation` is not implemented for `essay::writer`
+  --> tests/ui/associations__eager__test_eager_loading_with_a_polymorphic_association_won_t_work_consistently.rs:11:1
+   |
+11 | #[model(table = "essays")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+help: the following other types implement trait `loco_orm::load::LoadSet<M>`
+  --> $WORKSPACE/loco-orm/src/load.rs
+   |
+   |   impl<M: Model> LoadSet<M> for () {
+   |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `()`
+...
+   | / impl<M, H, T> LoadSet<M> for (H, T)
+   | | where
+   | |     M: Model,
+   | |     H: Load<M>,
+   | |     T: LoadSet<M>,
+   | |__________________^ `(H, T)`
+   = note: required for `Include<essay::writer>` to implement `loco_orm::load::Load<Essay>`
+   = note: required for `(Include<essay::writer>, ())` to implement `loco_orm::load::LoadSet<Essay>`
+note: required by a bound in `Query::<M, S, L>::all`
+  --> $WORKSPACE/loco-orm/src/query.rs
+   |
+   |     pub async fn all<E: Executor>(self, db: &E) -> Result<Vec<L::Output>>
+   |                  --- required by a bound in this associated function
+   |     where
+   |         L: LoadSet<M>,
+   |            ^^^^^^^^^^ required by this bound in `Query::<M, S, L>::all`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `essay::writer: Relation` is not satisfied
+  --> tests/ui/associations__eager__test_eager_loading_with_a_polymorphic_association_won_t_work_consistently.rs:19:54
+   |
+19 |     Essay::query().eager_load(Essay::writer).all(db).await
+   |                                                      ^^^^^ unsatisfied trait bound
+   |
+help: the trait `Relation` is not implemented for `essay::writer`
+  --> tests/ui/associations__eager__test_eager_loading_with_a_polymorphic_association_won_t_work_consistently.rs:11:1
+   |
+11 | #[model(table = "essays")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+help: the following other types implement trait `loco_orm::load::LoadSet<M>`
+  --> $WORKSPACE/loco-orm/src/load.rs
+   |
+   |   impl<M: Model> LoadSet<M> for () {
+   |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `()`
+...
+   | / impl<M, H, T> LoadSet<M> for (H, T)
+   | | where
+   | |     M: Model,
+   | |     H: Load<M>,
+   | |     T: LoadSet<M>,
+   | |__________________^ `(H, T)`
+   = note: required for `Include<essay::writer>` to implement `loco_orm::load::Load<Essay>`
+   = note: required for `(Include<essay::writer>, ())` to implement `loco_orm::load::LoadSet<Essay>`
+note: required by a bound in `Query::<M, S, L>::all`
+  --> $WORKSPACE/loco-orm/src/query.rs
+   |
+   |     pub async fn all<E: Executor>(self, db: &E) -> Result<Vec<L::Output>>
+   |                  --- required by a bound in this associated function
+   |     where
+   |         L: LoadSet<M>,
+   |            ^^^^^^^^^^ required by this bound in `Query::<M, S, L>::all`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0308]: mismatched types
+  --> tests/ui/associations__eager__test_eager_loading_with_a_polymorphic_association_won_t_work_consistently.rs:19:5
+   |
+19 |     Essay::query().eager_load(Essay::writer).all(db).await
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Result<Vec<Essay>, Error>`, found `Result<Vec<LoadedEssay<(..., ())>>, ...>`
+   |
+   = note: expected enum `std::result::Result<Vec<Essay>, loco_orm::Error>`
+              found enum `std::result::Result<Vec<LoadedEssay<(Include<essay::writer>, ())>>, loco_orm::Error>`

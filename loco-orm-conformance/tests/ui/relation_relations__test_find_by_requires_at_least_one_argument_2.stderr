@@ -1,0 +1,86 @@
+error[E0277]: the trait bound `&loco_orm::Db: loco_orm::expr::IntoCond<Post, _>` is not satisfied
+  --> tests/ui/relation_relations__test_find_by_requires_at_least_one_argument_2.rs:20:27
+   |
+20 |     Post::query().find_by(db).await.required()
+   |                   ------- ^^ the trait `loco_orm::expr::IntoCond<Post, _>` is not implemented for `&loco_orm::Db`
+   |                   |
+   |                   required by a bound introduced by this call
+   |
+help: the following other types implement trait `loco_orm::expr::IntoCond<S, I>`
+  --> $WORKSPACE/loco-orm/src/expr.rs
+   |
+   | impl<S, I, T: Within<S, I>> IntoCond<S, I> for Cond<T> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Cond<T>` implements `loco_orm::expr::IntoCond<S, I>`
+...
+   | impl<S, I, T: Within<S, I>> IntoCond<S, Maybe<I>> for Option<Cond<T>> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<Cond<T>>` implements `loco_orm::expr::IntoCond<S, loco_orm::expr::Maybe<I>>`
+note: required by a bound in `Query::<M, S, L>::find_by`
+  --> $WORKSPACE/loco-orm/src/query.rs
+   |
+   |     pub async fn find_by<C, I, E>(self, condition: C, db: &E) -> Result<Option<L::Output>>
+   |                  ------- required by a bound in this associated function
+   |     where
+   |         C: IntoCond<S, I>,
+   |            ^^^^^^^^^^^^^^ required by this bound in `Query::<M, S, L>::find_by`
+
+error[E0061]: this method takes 2 arguments but 1 argument was supplied
+  --> tests/ui/relation_relations__test_find_by_requires_at_least_one_argument_2.rs:20:19
+   |
+20 |     Post::query().find_by(db).await.required()
+   |                   ^^^^^^^---- argument #2 of type `&_` is missing
+   |
+note: method defined here
+  --> $WORKSPACE/loco-orm/src/query.rs
+   |
+   |     pub async fn find_by<C, I, E>(self, condition: C, db: &E) -> Result<Option<L::Output>>
+   |                  ^^^^^^^
+help: provide the argument
+   |
+20 |     Post::query().find_by(db, /* db */).await.required()
+   |                             ++++++++++
+
+error[E0277]: the trait bound `&loco_orm::Db: loco_orm::expr::IntoCond<Post, _>` is not satisfied
+  --> tests/ui/relation_relations__test_find_by_requires_at_least_one_argument_2.rs:20:5
+   |
+20 |     Post::query().find_by(db).await.required()
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `loco_orm::expr::IntoCond<Post, _>` is not implemented for `&loco_orm::Db`
+   |
+help: the following other types implement trait `loco_orm::expr::IntoCond<S, I>`
+  --> $WORKSPACE/loco-orm/src/expr.rs
+   |
+   | impl<S, I, T: Within<S, I>> IntoCond<S, I> for Cond<T> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Cond<T>` implements `loco_orm::expr::IntoCond<S, I>`
+...
+   | impl<S, I, T: Within<S, I>> IntoCond<S, Maybe<I>> for Option<Cond<T>> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<Cond<T>>` implements `loco_orm::expr::IntoCond<S, loco_orm::expr::Maybe<I>>`
+note: required by a bound in `Query::<M, S, L>::find_by`
+  --> $WORKSPACE/loco-orm/src/query.rs
+   |
+   |     pub async fn find_by<C, I, E>(self, condition: C, db: &E) -> Result<Option<L::Output>>
+   |                  ------- required by a bound in this associated function
+   |     where
+   |         C: IntoCond<S, I>,
+   |            ^^^^^^^^^^^^^^ required by this bound in `Query::<M, S, L>::find_by`
+
+error[E0277]: the trait bound `&loco_orm::Db: loco_orm::expr::IntoCond<Post, _>` is not satisfied
+  --> tests/ui/relation_relations__test_find_by_requires_at_least_one_argument_2.rs:20:31
+   |
+20 |     Post::query().find_by(db).await.required()
+   |                               ^^^^^ the trait `loco_orm::expr::IntoCond<Post, _>` is not implemented for `&loco_orm::Db`
+   |
+help: the following other types implement trait `loco_orm::expr::IntoCond<S, I>`
+  --> $WORKSPACE/loco-orm/src/expr.rs
+   |
+   | impl<S, I, T: Within<S, I>> IntoCond<S, I> for Cond<T> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Cond<T>` implements `loco_orm::expr::IntoCond<S, I>`
+...
+   | impl<S, I, T: Within<S, I>> IntoCond<S, Maybe<I>> for Option<Cond<T>> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<Cond<T>>` implements `loco_orm::expr::IntoCond<S, loco_orm::expr::Maybe<I>>`
+note: required by a bound in `Query::<M, S, L>::find_by`
+  --> $WORKSPACE/loco-orm/src/query.rs
+   |
+   |     pub async fn find_by<C, I, E>(self, condition: C, db: &E) -> Result<Option<L::Output>>
+   |                  ------- required by a bound in this associated function
+   |     where
+   |         C: IntoCond<S, I>,
+   |            ^^^^^^^^^^^^^^ required by this bound in `Query::<M, S, L>::find_by`

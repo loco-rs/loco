@@ -1,0 +1,5 @@
+error[E0609]: no field `author_id` on type `Option<String>`
+  --> tests/ui/persistence_primary_keys__test_reading_composite_primary_key_after_partial_select_returns_nil.rs:16:18
+   |
+16 |     Ok(titles[0].author_id)
+   |                  ^^^^^^^^^ unknown field

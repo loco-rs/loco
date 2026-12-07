@@ -707,9 +707,9 @@ area = "associations"
 ruby = "test_automatic_inverse_suppresses_name_error_for_association"
 class = "ReflectionTest"
 kind = "def"
-status = "compile-fail"
-decision = "D61"
-tags = ["was:na(R10)"]
+status = "na(R17)"
+decision = "D205"
+tags = ["was:na(R10)", "d212:was:compile-fail", "spec:type-guaranteed:relation-target-resolved-at-compile-time"]
 
 [[test]]
 id = "reflection__test_automatic_inverse_does_not_suppress_name_error_from_incidental_code"

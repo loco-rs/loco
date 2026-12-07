@@ -1,0 +1,73 @@
+error[E0277]: expected an `Fn(&loco_orm_conformance::models::Topic)` closure, found `[loco_orm_conformance::prelude::Op; 1]`
+ --> tests/ui/callbacks__test_after_save_doesnt_allow_on_option.rs:8:23
+  |
+8 |     chain.after_save(&[Op::Create], |_| Ok(()));
+  |           ----------  ^^^^^^^^^^^^ expected an `Fn(&loco_orm_conformance::models::Topic)` closure, found `[loco_orm_conformance::prelude::Op; 1]`
+  |           |
+  |           required by a bound introduced by this call
+  |
+  = help: the trait `for<'a> Fn(&'a loco_orm_conformance::models::Topic)` is not implemented for `[loco_orm_conformance::prelude::Op; 1]`
+  = note: required for `&[loco_orm_conformance::prelude::Op; 1]` to implement `for<'a> Fn(&'a loco_orm_conformance::models::Topic)`
+note: required by a bound in `loco_orm_conformance::prelude::Chain::<M>::after_save`
+ --> $WORKSPACE/loco-orm/src/write/callbacks.rs
+  |
+  |               callback: impl Fn($ty) -> Result<()> + Send + Sync + 'static,
+  |                              ^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Chain::<M>::after_save`
+...
+  | /     register! {
+  | |         /// `before_save`: a create and an update, before `before_create` / `before_update`.
+  | |         before_save: before_save, &mut Draft<'_, M>;
+  | |         /// `before_create`.
+... |
+  | |         after_save: after_save, &M;
+  | |         ---------- required by a bound in this associated function
+... |
+  | |         after_destroy: after_destroy, &M;
+  | |     }
+  | |_____- in this macro invocation
+  = note: this error originates in the macro `register` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: expected an `FnOnce(&loco_orm_conformance::models::Topic)` closure, found `[loco_orm_conformance::prelude::Op; 1]`
+ --> tests/ui/callbacks__test_after_save_doesnt_allow_on_option.rs:8:22
+  |
+8 |     chain.after_save(&[Op::Create], |_| Ok(()));
+  |           ---------- ^^^^^^^^^^^^^ expected an `FnOnce(&loco_orm_conformance::models::Topic)` closure, found `[loco_orm_conformance::prelude::Op; 1]`
+  |           |
+  |           required by a bound introduced by this call
+  |
+  = help: the trait `for<'a> FnOnce(&'a loco_orm_conformance::models::Topic)` is not implemented for `[loco_orm_conformance::prelude::Op; 1]`
+note: required by a bound in `loco_orm_conformance::prelude::Chain::<M>::after_save`
+ --> $WORKSPACE/loco-orm/src/write/callbacks.rs
+  |
+  |               callback: impl Fn($ty) -> Result<()> + Send + Sync + 'static,
+  |                                         ^^^^^^^^^^ required by this bound in `Chain::<M>::after_save`
+...
+  | /     register! {
+  | |         /// `before_save`: a create and an update, before `before_create` / `before_update`.
+  | |         before_save: before_save, &mut Draft<'_, M>;
+  | |         /// `before_create`.
+... |
+  | |         after_save: after_save, &M;
+  | |         ---------- required by a bound in this associated function
+... |
+  | |         after_destroy: after_destroy, &M;
+  | |     }
+  | |_____- in this macro invocation
+  = note: this error originates in the macro `register` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0061]: this method takes 1 argument but 2 arguments were supplied
+ --> tests/ui/callbacks__test_after_save_doesnt_allow_on_option.rs:8:11
+  |
+8 |     chain.after_save(&[Op::Create], |_| Ok(()));
+  |           ^^^^^^^^^^                ---------- unexpected argument #2 of type `{closure@$DIR/tests/ui/callbacks__test_after_save_doesnt_allow_on_option.rs:8:37: 8:40}`
+  |
+note: method defined here
+ --> $WORKSPACE/loco-orm/src/write/callbacks.rs
+  |
+  |         after_save: after_save, &M;
+  |         ^^^^^^^^^^
+help: remove the extra argument
+  |
+8 -     chain.after_save(&[Op::Create], |_| Ok(()));
+8 +     chain.after_save(&[Op::Create]);
+  |

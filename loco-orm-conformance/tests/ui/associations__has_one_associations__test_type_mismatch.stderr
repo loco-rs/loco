@@ -1,0 +1,15 @@
+error[E0308]: mismatched types
+  --> tests/ui/associations__has_one_associations__test_type_mismatch.rs:24:35
+   |
+24 |     firm.assoc(Firm::account).set(&project, db).await
+   |                               --- ^^^^^^^^ expected `&Account`, found `&Project`
+   |                               |
+   |                               arguments to this method are incorrect
+   |
+   = note: expected reference `&Account`
+              found reference `&Project`
+note: method defined here
+  --> $WORKSPACE/loco-orm/src/write/assoc.rs
+   |
+   |     pub async fn set<E>(&self, target: &R::Target, db: &E) -> Result<R::Target>
+   |                  ^^^

@@ -1,0 +1,14 @@
+error[E0599]: no associated function or constant named `non_existent` found for struct `Topic` in the current scope
+  --> tests/ui/relation_calculations__test_pluck_with_hash_argument_containing_non_existent_field.rs:21:34
+   |
+15 | pub struct Topic {
+   | ---------------- associated function or constant `non_existent` not found for this struct
+...
+21 |     Topic::query().select(Topic::non_existent).all(db).await
+   |                                  ^^^^^^^^^^^^ associated function or constant not found in `Topic`
+   |
+help: there is an associated function `exists` with a similar name
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   |     fn exists<E: Executor>(db: &E) -> impl Future<Output = Result<bool>> + Send {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

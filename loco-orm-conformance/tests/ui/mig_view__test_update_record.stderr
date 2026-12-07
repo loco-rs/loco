@@ -1,0 +1,27 @@
+error[E0599]: the method `change` exists for struct `Query<PrintedBook>`, but its trait bounds were not satisfied
+  --> tests/ui/mig_view__test_update_record.rs:13:60
+   |
+ 7 | pub struct PrintedBook {
+   | ---------------------- doesn't satisfy `PrintedBook: Writable`
+...
+13 |     let _ = PrintedBook::filter(PrintedBook::status.eq(2)).change();
+   |                                                            ^^^^^^ method cannot be called on `Query<PrintedBook>` due to unsatisfied trait bounds
+   |
+  ::: $WORKSPACE/loco-orm/src/query.rs
+   |
+   | pub struct Query<M, S = M, L = ()> {
+   | ---------------------------------- doesn't satisfy `Query<PrintedBook>: Keyed` or `Query<PrintedBook>: Record`
+   |
+   = note: the following trait bounds were not satisfied:
+           `PrintedBook: Writable`
+           `Query<PrintedBook>: Keyed`
+           which is required by `Query<PrintedBook>: Record`
+           `&Query<PrintedBook>: Keyed`
+           which is required by `&Query<PrintedBook>: Record`
+           `&mut Query<PrintedBook>: Keyed`
+           which is required by `&mut Query<PrintedBook>: Record`
+note: the trait `Writable` must be implemented
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   | pub trait Writable: Model {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^
