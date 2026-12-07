@@ -8,6 +8,7 @@ use loco_orm_conformance::ar::assoc::{
     Account, AsRails, Author, Client, ColumnRow, Company, Invoice, LineItem, Post, RecordRow, Ship,
     Treasure,
 };
+use loco_orm_conformance::ar::cr::{CrBook, CrChapter};
 use loco_orm_conformance::ar::assoc::e3::{self, EAddress, EAuthor, PkAuthor, PkClient, PkReply};
 use loco_orm_conformance::schema::e::Essay;
 use loco_orm_conformance::ar::assoc::i2::{Reply, Topic};
@@ -318,10 +319,10 @@ async fn associations__belongs_to_associations__test_where_on_polymorphic_associ
 #[tokio::test]
 async fn associations__belongs_to_associations__test_where_on_polymorphic_association_with_cpk() {
     // Rails L74: assoc-fixture-models
-    if gap("composite-key-relations") {
+    if gap("composite-key-polymorphic") {
         return;
     }
-    unreachable!("known gap: composite-key-relations");
+    unreachable!("known gap: composite-key-polymorphic");
 }
 
 #[tokio::test]
@@ -659,11 +660,12 @@ async fn associations__belongs_to_associations__test_self_referential_belongs_to
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_belongs_to_with_inverse_association_for_composite_primary_key() {
-    // `belongs_to :car, query_constraints: [..]` over a composite key (GAPS-PP `inverse-of-composite-key`).
-    if gap("composite-key-relations") {
+    // `author.books.build(id: [nil, 1])`, `Cpk::Order.new(book: book)`, `author.save!`: a graph of unsaved
+    // owners that no stored row anchors (GAPS-PP `unsaved-owner-relation`).
+    if gap("unsaved-owner-relation") {
         return;
     }
-    unreachable!("known gap: composite-key-relations");
+    unreachable!("known gap: unsaved-owner-relation");
 }
 
 #[tokio::test]
@@ -758,18 +760,39 @@ mod tracking {
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_should_set_composite_foreign_key_on_association_when_key_changes_on_associated_record() {
-    if gap("composite-key-relations") {
+    if gap("composite-key-key-change-cascade") {
         return;
     }
-    unreachable!("known gap: composite-key-relations");
+    unreachable!("known gap: composite-key-key-change-cascade");
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_clearing_optional_cpk_belongs_to_should_preserve_shared_pk() {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
+    let cx = Cx::new(&["cpk_books"]).await;
+    let tx = cx.tx().await;
+    let book = CrBook::new()
+        .author_id(Id::new(1))
+        .id(2)
+        .title("The Well-Grounded Rubyist")
+        .create(&tx)
+        .await
+        .unwrap();
+    // `Cpk::OptionalChapter.create!(id: [1, 2], book: book)`: `(author_id, book_id)` is the book's key.
+    let chapter = CrChapter::new()
+        .author_id(Id::new(1))
+        .id(2)
+        .book_id(Some(2))
+        .create(&tx)
+        .await
+        .unwrap();
+    let found = chapter.related(CrChapter::book).first(&tx).await.unwrap();
+    check("L415", &found);
+    check("L416", &vec![i64::from(*chapter.author_id.get()), i64::from(chapter.id)]);
+    let chapter = chapter.assoc(CrChapter::book).clear(&tx).await.unwrap();
+    let chapter = chapter.reload(&tx).await.unwrap();
+    check("L420", &vec![i64::from(*chapter.author_id.get()), i64::from(chapter.id)]);
+    check("L421", &chapter.book_id);
+    check("L422", &i64::from(*chapter.author_id.get()));
 }
 
 #[tokio::test]
@@ -791,10 +814,10 @@ async fn associations__belongs_to_associations__test_polymorphic_assignment_with
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_association_with_query_constraints_assigns_id_on_replacement() {
-    if gap("composite-key-relations") {
+    if gap("query-constraints") {
         return;
     }
-    unreachable!("known gap: composite-key-relations");
+    unreachable!("known gap: query-constraints");
 }
 
 // `citibank.firm = apple` is `citibank.assoc(BAccount::firm).set(&apple, &db)` (W2, D122). The row

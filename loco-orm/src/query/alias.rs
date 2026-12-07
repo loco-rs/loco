@@ -63,7 +63,7 @@ impl<M: Model, S, L> Query<M, S, L> {
             assoc: None,
             table: <A::Model as Model>::TABLE,
             alias: Some(A::NAME),
-            on: condition.node(),
+            on: crate::query::with_soft_term::<A::Model>(condition.node(), A::NAME),
         });
         self.rescope()
     }
@@ -81,7 +81,7 @@ impl<M: Model, S, L> Query<M, S, L> {
             assoc: None,
             table: <A::Model as Model>::TABLE,
             alias: Some(A::NAME),
-            on: condition.node(),
+            on: crate::query::with_soft_term::<A::Model>(condition.node(), A::NAME),
         });
         self.rescope()
     }

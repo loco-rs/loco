@@ -278,8 +278,9 @@ area = "associations"
 ruby = "test_restrict_with_error"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "deferred(restrict-with-error)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D218"
+tags = ["t1e:was:port", "hb:was:deferred(restrict-with-error)"]
 
 [[test]]
 id = "associations__has_one_associations__test_restrict_with_error_with_locale"
@@ -288,8 +289,8 @@ area = "associations"
 ruby = "test_restrict_with_error_with_locale"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "deferred(i18n-messages)"
-decision = "D61"
+status = "port"
+decision = "D221"
 tags = ["was:na(R14)"]
 
 [[test]]

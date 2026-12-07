@@ -1,0 +1,11 @@
+error[E0618]: expected function, found `i32`
+ --> tests/ui/va_unique_conditions_not_callable.rs:9:36
+  |
+4 | const ONLY: i32 = 1;
+  | --------------- `ONLY` defined here
+5 |
+6 | #[model(table = "va_topics")]
+  | ----------------------------- call expression requires function
+...
+9 |     #[validate(unique(conditions = ONLY))]
+  |                                    ^^^^

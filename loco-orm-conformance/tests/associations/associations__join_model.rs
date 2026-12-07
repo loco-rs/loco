@@ -19,6 +19,7 @@
 use crate::common::{gap, relation};
 use loco_orm_conformance::ar::assoc::f1::{Edge, Vertex};
 use loco_orm_conformance::ar::assoc::j1::*;
+use loco_orm_conformance::ar::cr::CrPost;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :posts, :authors, :author_addresses, :categories, :categorizations, :comments,
@@ -248,6 +249,7 @@ async fn associations__join_model__test_polymorphic_has_many_going_through_join_
     if gap("raw-sql-fragment") {
         return;
     }
+    unreachable!("known gap: raw-sql-fragment");
 }
 
 #[tokio::test]
@@ -426,6 +428,7 @@ async fn associations__join_model__test_has_many_with_piggyback() {
     if gap("partial-select") {
         return;
     }
+    unreachable!("known gap: partial-select");
 }
 
 // ---- eager loading --------------------------------------------------------------------------
@@ -540,25 +543,46 @@ async fn associations__join_model__test_has_many_going_through_join_model_with_c
 #[tokio::test]
 async fn associations__join_model__test_has_many_going_through_join_model_with_custom_primary_key()
 {
-    if gap("relation-primary-key") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = CrPost::query()
+        .filter(CrPost::title.eq("So I was thinking"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let authors = post.related(CrPost::authors_using_author_id).all(&tx).await;
+    check("L317", &relation("Author", &authors));
 }
 
 #[tokio::test]
 async fn associations__join_model__test_has_many_going_through_polymorphic_join_model_with_custom_primary_key(
 ) {
-    if gap("relation-primary-key") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = CrPost::query()
+        .filter(CrPost::title.eq("eager loading with OR'd conditions"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let tags = post.related(CrPost::tags_using_author_id).all(&tx).await;
+    check("L321", &relation("Tag", &tags));
 }
 
 #[tokio::test]
 async fn associations__join_model__test_has_many_through_with_custom_primary_key_on_belongs_to_source(
 ) {
-    if gap("relation-primary-key") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = CrPost::query()
+        .filter(CrPost::title.eq("So I was thinking"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let authors = post.related(CrPost::author_using_custom_pk).all(&tx).await;
+    check("L325", &relation("Author", &authors));
 }
 
 #[tokio::test]
@@ -889,14 +913,6 @@ async fn associations__join_model__test_has_many_through_collection_size_doesnt_
         &author.related(Author::comments).count(&tx).await.unwrap(),
     );
     not_loaded!("L539", author.related(Author::comments));
-}
-
-#[tokio::test]
-async fn associations__join_model__test_has_many_through_collection_size_uses_counter_cache_if_it_exists(
-) {
-    if gap("collection-proxy") {
-        return;
-    }
 }
 
 #[tokio::test]

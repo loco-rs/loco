@@ -31,8 +31,9 @@ area = "querying"
 ruby = "test_delete_all_return_value_ignores_cascades"
 class = "DeleteAllTest"
 kind = "def"
-status = "deferred(habtm)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D218"
+tags = ["t1e:was:port", "hb:was:deferred(habtm)"]
 
 [[test]]
 id = "relation__delete_all__test_delete_all_with_index_hint"

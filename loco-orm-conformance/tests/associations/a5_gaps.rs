@@ -2,13 +2,29 @@
 //! dialects and the report records the gap (`research/orm-eval/state/GAPS-PP.md`).
 #![allow(non_snake_case)]
 use crate::common::gap;
+use loco_orm_conformance::ar::au::{seed_next_id, take_ship_log, AuBird, AuParrot, AuPirate};
+use loco_orm_conformance::oracle::Dialect;
+use loco_orm_conformance::prelude::*;
+
+const CATCH: &str = "Don' botharrr talkin' like one, savvy?";
+use loco_orm_conformance::ar::cr::{CrBook, CrOrder};
 
 #[tokio::test]
 async fn autosave_association__test_composite_primary_key_autosave() {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
+    let cx = Cx::new(&["cpk_orders", "cpk_books"]).await;
+    let tx = cx.tx().await;
+    // `Cpk::Order.create!(id: [1, 2], book: Cpk::Book.new(title: "Book", id: [3, 4]))`: the child
+    // takes the owner's whole key, `(shop_id, order_id)`, and the counter cache counts it.
+    let order = Graph::create(CrOrder::new().shop_id(1).id(2))
+        .has_one(
+            CrOrder::book,
+            CrBook::new().author_id(Id::new(3)).id(4).title("Book"),
+        )
+        .save(&tx)
+        .await
+        .unwrap();
+    let order = order.reload(&tx).await.unwrap();
+    check("L570", &order);
 }
 
 #[tokio::test]
@@ -39,26 +55,38 @@ async fn autosave_association__test_indexed_errors_on_base_attribute_should_be_p
 
 #[tokio::test]
 async fn autosave_association__test_assign_ids_with_belongs_to_cpk_model() {
-    if gap("composite-key-relations") {
+    if gap("unloaded-relation-value") {
         return;
     }
-    unreachable!("known gap: composite-key-relations");
+    unreachable!("known gap: unloaded-relation-value");
 }
 
 #[tokio::test]
 async fn autosave_association__test_assign_ids_with_cpk_for_two_models() {
-    if gap("composite-key-relations") {
+    if gap("unloaded-relation-value") {
         return;
     }
-    unreachable!("known gap: composite-key-relations");
+    unreachable!("known gap: unloaded-relation-value");
 }
 
 #[tokio::test]
 async fn autosave_association__test_has_one_cpk_has_one_autosave_with_id() {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
+    let cx = Cx::new(&["cpk_orders", "cpk_books"]).await;
+    let tx = cx.tx().await;
+    // `OrderWithPrimaryKeyAssociatedBook.create!(book: book, shop_id: 2)`: `has_one :book,
+    // foreign_key: :order_id` reads the owner's `id` column; the order's `id` is generated.
+    let book = CrBook::new()
+        .author_id(Id::new(1))
+        .id(3)
+        .shop_id(Some(2))
+        .create(&tx)
+        .await
+        .unwrap();
+    let order = CrOrder::new().shop_id(2).create(&tx).await.unwrap();
+    order.assoc(CrOrder::book_by_id).set(&book, &tx).await.unwrap();
+    let book = book.reload(&tx).await.unwrap();
+    let owner = book.related(CrBook::order).first(&tx).await.unwrap().unwrap();
+    check("L1018", &vec![i64::from(owner.shop_id), owner.id]);
 }
 
 #[tokio::test]
@@ -72,42 +100,88 @@ async fn autosave_association__test_assign_ids_for_through_a_belongs_to() {
 #[tokio::test]
 async fn autosave_association__test_autosave_cpk_association_should_destroy_parent_association_when_marked_for_destruction(
 ) {
-    if gap("composite-key-relations") {
+    if gap("marked-for-destruction-flag") {
         return;
     }
-    unreachable!("known gap: composite-key-relations");
+    unreachable!("known gap: marked-for-destruction-flag");
 }
 
 #[tokio::test]
 async fn autosave_association__test_should_run_add_callback_callback_type_s_for_has_many() {
-    if gap("association-callbacks") {
-        return;
-    }
-    unreachable!("known gap: association-callbacks");
+    // `Pirate.new(..).birds_with_method_callbacks.build(name:)`: both callbacks run at the attach
+    // on the new owner, where the bird has no id (`<new>`), before anything is written (D209).
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    take_ship_log();
+    Graph::create(AuPirate::new().catchphrase("Arr"))
+        .has_many(
+            AuPirate::birds_with_method_callbacks,
+            AuBird::new().name("Crowe the One-Eyed"),
+        )
+        .save(&tx)
+        .await
+        .expect("saved");
+    check("L1460", &take_ship_log());
 }
 
 #[tokio::test]
 async fn autosave_association__test_should_run_remove_callback_callback_type_s_for_has_many() {
-    if gap("association-callbacks") {
-        return;
-    }
-    unreachable!("known gap: association-callbacks");
+    // `pirate.birds_with_method_callbacks.each(&:mark_for_destruction); pirate.save`: the autosave
+    // destroys the marked bird between `before_remove` and `after_remove` (D209).
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // The recorder's `birds` sequence stood at 2 on SQLite and at 1 on PostgreSQL.
+    let next = if Dialect::current() == Dialect::Sqlite { 2 } else { 1 };
+    seed_next_id(&tx, "birds", next).await;
+    let pirate = AuPirate::new().catchphrase(CATCH).create(&tx).await.expect("ok");
+    let bird = pirate
+        .assoc(AuPirate::birds_with_method_callbacks)
+        .create(AuBird::new().name("Crowe the One-Eyed"), &tx)
+        .await
+        .expect("ok");
+    take_ship_log();
+    Graph::of(&pirate)
+        .has_many(AuPirate::birds_with_method_callbacks, Destroy(bird))
+        .save(&tx)
+        .await
+        .expect("ok");
+    check("L1478", &take_ship_log());
 }
 
 #[tokio::test]
 async fn autosave_association__test_should_run_add_callback_callback_type_s_for_habtm() {
-    if gap("association-callbacks") {
-        return;
-    }
-    unreachable!("known gap: association-callbacks");
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    take_ship_log();
+    Graph::create(AuPirate::new().catchphrase("Arr"))
+        .habtm(
+            AuPirate::parrots_with_method_callbacks,
+            AuParrot::new().name("Crowe the One-Eyed"),
+        )
+        .save(&tx)
+        .await
+        .expect("saved");
+    check("L1644", &take_ship_log());
 }
 
 #[tokio::test]
 async fn autosave_association__test_should_run_remove_callback_callback_type_s_for_habtm() {
-    if gap("association-callbacks") {
-        return;
-    }
-    unreachable!("known gap: association-callbacks");
+    // The marked parrot leaves the join table; the parrot row stays.
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let pirate = AuPirate::new().catchphrase(CATCH).create(&tx).await.expect("ok");
+    let parrot = pirate
+        .assoc(AuPirate::parrots_with_method_callbacks)
+        .create(AuParrot::new().name("Crowe the One-Eyed"), &tx)
+        .await
+        .expect("ok");
+    take_ship_log();
+    Graph::of(&pirate)
+        .habtm(AuPirate::parrots_with_method_callbacks, Destroy(parrot))
+        .save(&tx)
+        .await
+        .expect("ok");
+    check("L1662", &take_ship_log());
 }
 
 #[tokio::test]

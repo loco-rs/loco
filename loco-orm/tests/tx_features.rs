@@ -179,7 +179,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let seen = std::sync::Arc::new(Mutex::new(Vec::<String>::new()));
     let sink = seen.clone();
     db.on_statement(move |event| sink.lock().unwrap().push(event.sql().trim().to_owned()));
-    db.transaction::<_, _, Error>(async |_| Ok(())).await?;
+    // `begin()` sends its `BEGIN` at once (a `transaction` block waits for its first statement).
+    db.begin().await?.rollback().await?;
     let first = seen.lock().unwrap()[0].clone();
     match db.dialect() {
         Dialect::Sqlite => assert_eq!(first, "BEGIN IMMEDIATE"),

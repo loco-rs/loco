@@ -310,10 +310,10 @@ async fn associations__has_one_through_associations__test_has_one_through_with_p
 async fn associations__has_one_through_associations__test_loading_cpk_association_with_unpersisted_owner() {
     // `Cpk::OrderAgreement` belongs to `Cpk::Order` over `(shop_id, id)`, and the book reads it
     // through a composite foreign key: a relation has one key column.
-    if gap("composite-key-relations") {
+    if gap("unsaved-owner-relation") {
         return;
     }
-    unreachable!("known gap: composite-key-relations");
+    unreachable!("known gap: unsaved-owner-relation");
 }
 
 // ---- through writers (W2, D122) ---------------------------------------------------------------

@@ -679,7 +679,6 @@ database), so the same code runs on both; to take the write lock up front, start
 transaction with `TxOptions::immediate()`. `transaction_with`
 takes the options first and the same block as `transaction`:
 
-> Not yet implemented — planned (deferred: tx-options).
 ```rust,ignore
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, id: Id<Book>) -> Result<()> {
@@ -4252,6 +4251,38 @@ A preloader that groups statements across record classes, takes an `available_re
 reads a composite key is not built; those rows are known gaps (`preload-grouped-statements`,
 `preload-available-records`, `persistence-composite-key`).
 
+## 108. Relations over a composite key (CR, D206)
+
+A foreign key of several columns is a tuple (Rails `foreign_key: [:shop_id, :order_id]`). On a `belongs_to` the fields
+are the owner's and map onto the target's key in key order; on a `has_many` / `has_one` they are columns of the target
+and map onto the owner's key. The number of fields must equal the width of the key and each field must have the key
+component's type, or the model does not compile:
+
+```rust,ignore
+#[model(table = "orders", key = (shop_id, id))]
+#[has_many(items: Item, foreign_key = (shop_id, order_id), dependent = nullify)]
+#[has_one(receipt: Receipt, foreign_key = (shop_id, order_id))]
+pub struct Order { pub shop_id: i32, pub id: i32, pub status: Option<String> }
+
+#[model(table = "items")]
+#[belongs_to(order: Order, foreign_key = (shop_id, order_id))]   // nullable fields: an optional relation
+pub struct Item { pub id: Id<Item>, pub shop_id: Option<i32>, pub order_id: Option<i32>, pub name: String }
+
+Order::query().with(Order::items).all(db).await?;          // WHERE (shop_id = ? AND order_id = ?) OR (..): one statement
+Item::query().join(Item::order).all(db).await?;            // ON orders.shop_id = items.shop_id AND orders.id = items.order_id
+Order::query().filter(Order::items.missing()).all(db).await?;
+order.related(Order::items).all(db).await?;                // WHERE shop_id = ? AND order_id = ?
+item.assoc(Item::order).set(&other, db).await?;            // sets both columns; `.clear(db)` nulls both
+order.assoc(Order::items).create(Item::new().name("x"), db).await?;
+```
+
+An item with a NULL component reaches no order. `primary_key = (a, b)` names the owner fields a `has_many` link
+reads instead of the key (Rails `primary_key: [..]`): `#[has_many(tags: Tag, foreign_key = (note_shop, note_code),
+primary_key = (shop, code))]`. `touch` and `counter_cache` on the `belongs_to` move the parent addressed by both
+columns, and `clear` on a `belongs_to` keeps a column the owner's own key shares with the link (Rails keeps the shared
+primary-key column when the target is nil). A writer on a `through` relation over a composite link is
+`Error::Unsupported`; `query_constraints` stays the model's `key = (..)` declaration (D187).
+`tests/cr_features.rs` runs this page on SQLite and Postgres (`guide_composite_relations`).
 ## 109. A preloader over rows you hold, and an optional polymorphic reference (PL, D207)
 
 `Query::preload` (§87) loads a query's relations for rows already in hand. `Preloader` is the same call without a query (Rails `Preloader.new(records:, associations:, available_records:).call`), and a relation can be given target rows that stand in for the statement:
@@ -4339,6 +4370,212 @@ statements. A `default_scope` that joins (`includes(..).references(..)`) is not 
 (`scope-includes-filter`: the join would have to appear in the scope type of every
 `Model::query()`).
 
+## 110. `through` in a graph, where an autosave runs, association callbacks (AU, D209)
+
+A parent saved after children were built in memory is a `Graph` carrying the unsaved children (§51): a record is a row and an
+association is a query, so there is no in-memory target for `save` to discover, and the caller says which children belong to the
+save. A `has_many … through` over one plain link is attached with `Graph::through`. The target is saved as `has_many` saves it
+(a new one is inserted, a stored one is linked as it is, or saved with its changes under a new owner or an `autosave` relation), and
+the join row that links the two is written in the same save with both keys:
+
+```rust,ignore
+// post.people = [person]; post.save
+let post = Graph::create(Post::new().title("Hello"))
+    .through(Post::people, Person::new().name("Sean"))
+    .save(db)
+    .await?;                      // INSERT posts, INSERT people, INSERT readers (post_id, person_id)
+
+Graph::of(&post).through(Post::people, Graph::of(&sean)).save(db).await?;   // linked once, however often it is saved
+Graph::of(&post).through_with(Post::people, Person::new().name("Bob"), Reader::new().skimmer(true)).save(db).await?;
+Graph::of(&post).through(Post::people, Destroy(sean)).save(db).await?;     // the join rows go, the person stays
+```
+
+The join record's own rules count: when `Reader` (or `Categorization`) is invalid the save fails with `Error::Validation` and
+`ValidationErrors` says `Readers is invalid` (Rails' `RecordInvalid`, `Categorizations is invalid`); nothing is written. What a
+graph does not say is in memory: the size of an unsaved `categorizations`, a through read from an owner that has no row, or a
+callback that builds a child for the save to insert. Those rows are known gaps (`association-target-memory`,
+`through-unsaved-owner`, `callback-built-children`), not a different spelling.
+
+**Where an autosave runs.** Rails saves a `has_one` / `has_many` as an `after_create` / `after_update` callback at the position the
+association is declared, so a callback declared before it sees the child unsaved and one declared after sees it saved. A chain
+callback is sync and has no executor, so the position is a marker: `Chain::autosave(Eye::iris)` stands where `has_one :iris` stands,
+and a `Graph` save runs that relation's attached records there. A relation with no marker is saved after the whole chain, and
+`after_save` always follows the autosave.
+
+```rust,ignore
+impl Callbacks for Eye {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain
+            .after_create(|_| { trace("create: before iris"); Ok(()) })
+            .autosave(Eye::iris)
+            .after_create(|_| { trace("create: after iris"); Ok(()) });
+    }
+}
+// create: before iris, (the iris is inserted), create: after iris
+```
+
+**Association callbacks.** `before_add`, `after_add`, `before_remove` and `after_remove` of a `has_many` (and a habtm) are typed
+functions on the relation, `fn(Owner<Source>, Member<Target>) -> Result<()>`. `Owner::New` is an owner that has no row yet (the owner of a
+`Graph::create` attachment) and `Member::New` a record that has no row yet; `Owner::Stored(&row)` / `Member::Stored(&row)` are stored ones (Rails
+tells them apart by `id.nil?`). A `before_*` that returns `Err` aborts that operation, and the transaction it runs in is undone; so does
+an `after_add` that fails, because the write and its `after_add` are one transaction. They run on the writers (`create`, `push`, `delete`,
+`destroy`, `destroy_many`, `destroy_all`, `clear`, `replace`, `set_ids`, on `has_many`, through and habtm) and on a `Graph`
+(`has_many`, `through`, `habtm`; a `Destroy` under an `autosave` relation is a remove).
+
+```rust,ignore
+#[has_many(watchers: Reader, foreign_key = post_id, autosave, before_add = note_before_add, after_remove = note_after_remove)]
+fn note_before_add(owner: Owner<'_, Post>, member: Member<'_, Reader>) -> Result<()> { /* Err(Error::aborted::<Post>(Op::Create)) vetoes */ }
+```
+
+Rails runs the add callbacks at `build`. A `Graph::create` attachment under a new owner runs both at the attach, at the start of `save`
+and before anything is written, with `Owner::New` and `Member::New` (a stored record attached is `Member::Stored`); under a stored owner
+`before_add` runs before the child's insert and `after_add` after it. `Graph::attached(rel)` counts what a graph holds under a relation
+(`category.categorizations.size` of the join records a through attach builds) before it is saved.
+
+`tests/au_features.rs` runs this page on SQLite and Postgres (`guide_example` and the checks around it), with the statements as sent snapshotted.
+## 115. Soft delete (SO, D215)
+
+A model with one `#[soft_delete] deleted_at: Option<Timestamp>` field is soft-deleted: `delete`
+sets the marker instead of removing the row, and every query leaves marked rows out. Rails has no
+soft delete (people reach for `default_scope`, which leaks into every association); here it is
+built in, and a default scope you write stays a separate, explicit thing.
+
+```rust,ignore
+#[model(table = "posts")]
+#[belongs_to(author: Author)]
+#[has_many(comments: Comment, dependent = delete)]
+pub struct Post {
+    pub id: Id<Post>,
+    pub author_id: Id<Author>,
+    pub title: String,
+    #[soft_delete]
+    pub deleted_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+post.delete(db).await?;                          // UPDATE posts SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL
+Post::find(id, db).await;                        // Err(NotFound): WHERE deleted_at IS NULL AND id = ?
+Post::query().with_deleted().count(db).await?;   // no filter
+Post::query().only_deleted().all(db).await?;     // deleted_at IS NOT NULL
+let back = Post::query().only_deleted().one(db).await?.restore(db).await?;   // deleted_at = NULL, updated_at = now
+back.force_delete(db).await?;                    // DELETE FROM posts WHERE id = ?
+Post::filter(Post::author_id.eq(1)).delete_all(db).await?;        // one UPDATE of the rows still live
+Post::filter(Post::author_id.eq(1)).force_delete_all(db).await?;  // DELETE of the rows still live
+```
+
+**Where the filter applies.** On every read and bulk write of the model: `find`, `query`, `count`
+and the aggregates, `exists`/`any`/`none`, `update_all`, `delete_all`, a `join` (the filter is in
+the join's `ON`), a preload and an association load (`related`, `eager_load`, `dependent`). It is
+built where a default scope is: `Query::new`, `Query::raw` and the link a relation reads. So it
+is not repeated at call sites, and a relation to a soft-deleted model never reads marked rows.
+`eager_load(Author::posts.with_deleted())` and `.only_deleted()` change the join's `ON` the same
+way, and `join_on::<N>` / `join_as` add the filter to the `ON` you write. On a `through` relation
+`with_deleted()` lifts every soft link of the chain, `only_deleted()` flips the target link.
+`eager_load` reads one join, so a `filter`, `order_by` or `available` on its relation
+(`eager_load(Author::posts.filter(..))`) is `Error::Configuration` ("`eager_load` reads the
+join .."); use `with(..)` for those.
+`with_deleted()` removes exactly the soft-delete term (a condition of your own on `deleted_at`
+stays), and `only_deleted()` removes it and asks for `deleted_at IS NOT NULL`. On a relation,
+`Author::posts.with_deleted()` loads marked rows in a `.with(..)`; `related(..).with_deleted()`
+reads them from a record.
+
+**What does not change.**
+- `Model::unscoped()` and `unscope(..)` lift a `default_scope`, **not** the soft-delete filter
+  (as a single-table-inheritance `type` condition survives them, D116): the only way to read
+  marked rows is to say so with `with_deleted()` or `only_deleted()`. A model with
+  `default_scope = mine` and `#[soft_delete]` reads `owner = 'me' AND deleted_at IS NULL`;
+  `unscoped().with_deleted()` reads everything.
+- A reload is by key: `record.reload(db)` finds the row whatever its marker.
+- The unfiltered-write guard still holds: `Post::query().delete_all(db)` is
+  `Error::UnfilteredWrite` even though the soft term is on the query; `.all_rows()` says it is meant.
+
+**Writes.** `delete` is one `UPDATE` setting `deleted_at` and `updated_at` to the connection's
+clock (`ConnectOptions::clock`, the one `created_at` uses), checked against `#[lock_version]` and
+bumping it. A row already marked is not stamped again (a second `delete` is `NotFound`/`Stale`,
+as deleting a deleted row is). `delete_all` does the same in bulk, and `restore` is an update
+that clears the marker and sets `updated_at`: its update hooks run, no validation does.
+`restore` moves a `counter_cache` back up by one, as `delete` moved it down. `force_delete` and
+`force_delete_all` really delete; `force_delete_all` keeps the query's own filter, so a marked
+row is outside it unless the query says `with_deleted()`.
+`restore`, `force_delete`, `force_delete_all` and `delete_all` need the primary: they do not
+compile on a `Replica`. `restore` and `with_deleted` exist only on a model with `#[soft_delete]`.
+
+**Callbacks and `dependent`.** A soft `delete` runs the delete callbacks (`before_delete`,
+`after_delete`, commit hooks) and the `dependent` options, exactly like a plain delete, with one
+difference: a child that is itself soft-deleted is soft-deleted too (`dependent = delete` runs
+the child's `delete`, `dependent = delete_all` is one `UPDATE`), and `nullify` and `restrict`
+read live children only. `force_delete`, and the delete of a model that is not soft, take the
+children with them for real (marked ones included), so a foreign key never points at a missing
+parent. `restore` does not restore the children: they were soft-deleted by their own marker, and
+restoring them is a decision for the caller.
+
+**Unique keys that ignore deleted rows** are partial indexes (§10.3), which the migration DSL
+builds with `where_`: a deleted post's title can be used again, a live one's cannot.
+
+```rust,ignore
+s.add_index("posts", ["title"]).unique().where_("deleted_at IS NULL");
+// CREATE UNIQUE INDEX index_posts_on_title ON posts (title) WHERE deleted_at IS NULL
+```
+
+`tests/so_features.rs` runs this page on SQLite and Postgres (`guide_soft_delete`), and
+`tests/ui/so_*.rs` are the compile-fail probes.
+## 116. Transaction options, timeouts, lazy transactions (TO, D216)
+
+`Db::transaction_with(options, block)` and `Db::begin_with(options)` take a `TxOptions`. The
+isolation level is the closed enum `Isolation` (`ReadUncommitted`, `ReadCommitted`,
+`RepeatableRead`, `Serializable`), so Rails' `isolation: :unknown_level` does not compile.
+
+```rust,ignore
+use std::time::Duration;
+use loco_orm::{Isolation, Retry, TxOptions};
+
+db.transaction_with(
+    TxOptions::new()
+        .isolation(Isolation::RepeatableRead)
+        .lock_timeout(Duration::from_millis(250))     // SET LOCAL lock_timeout
+        .statement_timeout(Duration::from_secs(2))    // SET LOCAL statement_timeout
+        .retry(Retry::times(3)),                      // the whole block again on a retryable error
+    async |tx| {
+        assert_eq!(tx.isolation(), Some(Isolation::RepeatableRead));
+        Ok::<_, Error>(())
+    },
+).await?;
+```
+
+- **PostgreSQL** sends `BEGIN ISOLATION LEVEL .. [READ ONLY] [DEFERRABLE]`. `read_only` makes a
+  write fail with `Error::ReadOnly`. A statement that outwaits `lock_timeout` is
+  `Error::LockTimeout`; one that outruns `statement_timeout` is `Error::StatementTimeout`.
+  `ConnectOptions::lock_timeout` (default 5 s) and `statement_timeout` (default 30 s) are set on every
+  connection; a transaction narrows them with `SET LOCAL`, which ends with it.
+- **SQLite** is serializable and has no shared cache here: any `isolation(..)` is
+  `Error::TransactionIsolation` (Rails raises `TransactionIsolationError` too), and `read_only`,
+  `deferrable` and the timeouts are `Error::Unsupported`. `immediate()` is what SQLite does anyway.
+- **Inside a transaction** a block cannot change the level: `tx.transaction_with(isolation(x), ..)`
+  is `Error::TransactionIsolation` unless `x` is the level the transaction already has.
+  `tx.isolation()` / `savepoint.isolation()` answer `Option<Isolation>`.
+- **A default level** lives on a handle, never in ambient state: `ConnectOptions::default_isolation`,
+  or `db.with_default_isolation(level)?`, a clone of the pool that begins every transaction
+  at `level` unless the options name another. A transaction has no method that sets one, so
+  "a default set inside an open transaction" does not compile.
+  A write on such a handle (`Item::new().create(&scoped)`) runs in a transaction at that level, as Rails
+  wraps `create!`. `db.with_lock(&row, TxOptions::new().isolation(..), async |tx, locked| ..)` re-reads
+  the row `FOR UPDATE` in a transaction with those options (`record.with_lock(isolation:)`).
+- **Retry** re-runs the block in a new transaction on `Error::is_retryable()` (a deadlock, a
+  serialization failure, a lock timeout), up to `Retry::times(n)` more attempts with jittered backoff, never
+  after an outcome-unknown error. The block must be repeatable.
+
+### Lazy transactions
+
+A `transaction` block sends its `BEGIN` with its first statement: a block that runs none sends
+nothing, and neither does a savepoint block inside it. A nested block opened while its parent has
+written nothing takes no savepoint; if it rolls back, the parent restarts (Rails'
+`RestartParentTransaction`). `begin()` and `TxOptions::eager()` send the `BEGIN` at once
+(`disable_lazy_transactions!`), `TxOptions::lazy()` makes a guard wait, and `tx.materialize()`
+sends it now. A block that joins its parent in Rails is the parent's handle here; a block you
+want undone separately is `tx.transaction(..)`.
+
+`tests/to_features.rs` runs this page on SQLite and PostgreSQL (`guide_options_page`).
 ## 117. Default scopes, `create_with`, `rewhere`, `unscope` and `extending` (DS, D217)
 
 The relation surface of Rails is a handful of methods on one value. Here each is a method on
@@ -4398,6 +4635,58 @@ is read: `Developer::query().with(Developer::projects)`.
 
 `tests/ds_features.rs` runs this page on SQLite and Postgres (`guide_ds_page`).
 
+## 118. Reflection is a value, and an extension is a trait (HB, D218)
+
+Rails' `reflect_on_association(:posts)` returns an object. Here the same question is asked of the
+relation marker and answered with a plain value: `RelationInfo::describe(Author::posts)`.
+
+```rust,ignore
+let posts = RelationInfo::describe(Author::posts);
+posts.kind;                        // "has_many"        (reflection.macro)
+posts.target;                      // "Post"            (reflection.klass)
+posts.target_table;                // "hb_posts"        (reflection.table_name)
+posts.foreign_key;                 // Some("author_id") (reflection.foreign_key)
+posts.association_primary_key;     // Some("id")
+posts.active_record_primary_key;   // Some("id")
+posts.collection;                  // true              (reflection.collection?)
+
+let comments = RelationInfo::describe(Author::comments);   // has_many :comments, through: :posts
+comments.through;                  // true              (a ThroughReflection)
+comments.foreign_key;              // None: a through has one per link
+chain_of(Author::comments);        // [comments, posts]  (reflection.chain)
+
+RelationInfo::describe(Post::tags).join_table;      // Some("hb_posts_tags")
+habtm_join_table("catalog_categories", "catalog_products");  // "catalog_categories_products"
+```
+
+`has_and_belongs_to_many(posts: Post)` without `join_table` takes the name Rails derives from the
+two table names (`habtm_join_table`: lexical order, a shared `prefix_` or `prefix.` written once);
+`join_table = ".."` names it. `foreign_key` and `association_foreign_key` of a reflection are
+`RelColumn` values (`.table()`, `.name()`), `counter_cache` on a `has_many` defaults to
+`<assoc>_count`, and `post.assoc(Post::comments).size(db)` reads that counter column when it holds
+a number. `RelationInfo::nested` is a `through` over more than two links, a habtm counting two. A row that builds a
+reflection from a hash of options (`Reflection.create(:has_many, :x, nil, { class_name: .. })`),
+passes a class where a string belongs, or asks a model without a key for its primary key has no
+Rust form: a target is a type, a relation is a marker and a link needs a key.
+
+An association extension (`has_many :comments do def find_most_recent .. end`, `extend: Mod`,
+`-> { extending(Mod) }`) is a trait implemented for the proxy of that one relation. The proxy gives
+the collection as a query:
+
+```rust,ignore
+trait CommentsExtension {
+    async fn find_most_recent<E: Executor>(&self, db: &E) -> Result<Option<Comment>>;
+}
+impl CommentsExtension for HasManyOf<'_, post::comments> {
+    async fn find_most_recent<E: Executor>(&self, db: &E) -> Result<Option<Comment>> {
+        self.query().order_by(Comment::id.desc()).first(db).await
+    }
+}
+
+post.assoc(Post::comments).find_most_recent(db).await?;   // another relation's proxy has no such method
+```
+
+`tests/hb_features.rs` runs this page on SQLite and Postgres (`guide_reflection_page`).
 ## 120. What loco-orm refuses that Rails refuses (SA, D220)
 
 Rails finds these mistakes when the line runs; here the compiler finds them. Each is a trybuild probe (`tests/ui/sa_*.rs`), and `tests/sa_features.rs` runs the page below on SQLite and Postgres (`guide_sa_page`).
@@ -4446,3 +4735,69 @@ pub struct Shop { pub id: Id<Shop>, pub name: String }
 Book::upsert(row).on_conflict(Book::name).update(Book::hits).run(db).await;   // Err(Configuration("No unique index found for name"))
 Book::upsert(row).on_conflict(Book::isbn).update(Book::name).run(db).await?;   // `isbn` is UNIQUE
 ```
+
+### Messages, interpolation and human names
+
+`message = "%{attribute} needs %{count}"` interpolates `%{attribute}` and `%{count}`. `Topic::human_name()`
+is `model_name.human`, `Topic::title.human_name()` is `human_attribute_name` (`Price estimate`,
+`Author name`). `loco_orm::messages::Messages` is the typed form of Rails' translation lookup: build
+overrides keyed by `ErrorKind`, model, column or relation and pass it where you render errors:
+
+```rust,ignore
+let messages = Messages::new()
+    .message(&ErrorKind::Taken, "is already used")                         // every model
+    .model_message::<Topic>(&ErrorKind::Taken, "is a duplicate topic")      // one model
+    .attribute_message(Topic::title, &ErrorKind::Taken, "title is taken");  // one column
+let errors = messages.translate::<Topic>(&errors);   // attribute, model, record-wide, global, built-in
+```
+
+`messages_and_human_names` in `tests/va_features.rs` runs it. One `Messages` is one locale; locale
+fallback (`en-US` to `en`) is a known gap (`i18n-locale`).
+
+### `validates_associated` and `validates_size_of` on a relation
+
+`size(min, max)` and `validate` are options of the relation. The owner is checked together with the
+children it holds, built or loaded; no association is read behind your back:
+
+```rust,ignore
+#[has_many(pets: Pet, foreign_key = owner_id, size(min = 1, max = 2))]   // validates_size_of
+#[belongs_to(topic: Topic, validate)]                                     // validates_associated
+
+owner.valid_with(Owner::pets.holding(&pets))?;                  // a stored owner
+shape.validate_children(Owner::pets.holding(&pets))?;           // a new one
+```
+
+A failure is filed under the relation: `is invalid`, `too_short`, `too_long`. A `Graph` checks `size(..)`
+over what is attached when it validates. `declarative_children` in `tests/va_features.rs` runs it.
+## 121. Model-level validation, `valid()` and `validates_associated` (VA, D221)
+
+`#[model(validate = f)]` is Rails' `validate :check`: a function over the whole record, for a rule that
+reads two columns or is about no column. `f` takes a `Validator<Self>`; it sees the record as the write
+leaves it (the value the write sets, else the stored one) and files errors with `error`, `error_kind`
+and `base`. It runs wherever the field rules run (create, update, `insert_many`, `upsert`,
+`upsert_many`, `validate()`), after them, and on every update. `validate(with = f, on = create)` limits
+it to a context.
+
+```rust,ignore
+#[model(table = "bookings", validate = ends_after_start, validate(with = not_in_the_past, on = create))]
+pub struct Booking { pub id: Id<Booking>, pub starts: i64, pub ends: i64 }
+
+fn ends_after_start(v: &Validator<Booking>) {
+    if let (Some(starts), Some(ends)) = (v.get(Booking::starts), v.get(Booking::ends)) {
+        if ends <= starts { v.error(Booking::ends, "must be after the start"); }
+    }
+}
+```
+
+`record.valid()` is `valid?` on a loaded record: every rule over every column (a changeset checks only
+the columns it sets). `errors.associated(Owner::items, results)` files one `is invalid` under the
+relation when any of the associated records' own `validate()` / `valid()` failed (Rails
+`validates_associated`); `associated_with(.., "message")` is `message:`. A `Uuid` key the application
+generates is `#[key] #[column(generate = Uuid::new_v4)] pub id: Uuid`.
+
+`tests/va_features.rs` runs this page on SQLite and Postgres (`guide_model_validate`,
+`associated_validation`, `generated_uuid_key`).
+
+`unique(conditions = f)` is Rails' `conditions: -> { where(approved: true) }`: `f` takes the draft
+(`fn(&Draft<Topic>) -> Cond<Topic>`) and only the rows it selects can make the value taken.
+`unique_conditions` in `tests/va_features.rs` runs it.

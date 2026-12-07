@@ -12,6 +12,8 @@ use loco_orm::prelude::*;
 
 /// Unit AS (D204): the `associations_test` preloader-by-class models (`src/ar/as_.rs`).
 pub mod as_;
+/// Unit VA (D221): the validation remainders (`src/ar/va.rs`).
+pub mod va;
 /// Unit CD (D197): the polymorphic counter and the `Car` counters (`src/ar/cd.rs`).
 pub mod cd;
 
@@ -36,6 +38,7 @@ pub mod na;
 pub mod rt;
 /// Unit SC (D193): scoping and inverse remainders (`src/ar/sc.rs`).
 pub mod sc;
+pub mod to;
 pub mod tx;
 
 /// `accounts`, without the 63-character `aaaa…` column.
@@ -382,6 +385,8 @@ pub mod ab;
 pub mod js;
 
 pub mod ds;
+pub mod au;
+pub mod cr;
 
 /// Rails models with associations (unit Q5), over the same tables as the skeletons.
 ///
@@ -396,6 +401,8 @@ pub mod assoc {
     use loco_orm::Model;
 
     pub mod a3;
+    /// Unit HB: reflection and habtm models (`src/ar/assoc/hb.rs`).
+    pub mod hb;
     pub mod a5;
     /// Unit O1: the nested-oracle through-preload models (`src/ar/assoc/o1.rs`).
     pub mod o1;

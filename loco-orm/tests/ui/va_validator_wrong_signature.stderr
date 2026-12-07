@@ -1,0 +1,17 @@
+error[E0308]: mismatched types
+  --> tests/ui/va_validator_wrong_signature.rs:4:1
+   |
+ 4 | #[model(table = "va_notes", validate = check)]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^-----^^
+   | |                                      |
+   | |                                      arguments to this function are incorrect
+   | expected `&String`, found `&Validator<'_, Note>`
+   |
+   = note: expected reference `&String`
+              found reference `&Validator<'_, Note>`
+note: function defined here
+  --> tests/ui/va_validator_wrong_signature.rs:10:4
+   |
+10 | fn check(_: &String) {}
+   |    ^^^^^ ----------
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

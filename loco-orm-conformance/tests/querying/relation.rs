@@ -215,6 +215,7 @@ async fn relation__test_relation_merging_with_merged_joins_as_strings() {
     if gap("merge-special-comment") {
         return;
     }
+    unreachable!("known gap: merge-special-comment");
 }
 
 #[tokio::test]

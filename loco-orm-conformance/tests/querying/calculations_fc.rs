@@ -141,10 +141,10 @@ async fn calculations__test_count_for_a_composite_primary_key_model_with_include
 async fn calculations__test_group_by_a_belongs_to_association_with_a_composite_primary_key_model() {
     // `Cpk::Book.group(:order)` over `belongs_to :order, foreign_key: [:shop_id, :order_id]`: a
     // relation over a composite foreign key is a compile error (D187).
-    if gap("composite-key-relations") {
+    if gap("group-by-association") {
         return;
     }
-    unreachable!("known gap: composite-key-relations");
+    unreachable!("known gap: group-by-association");
 }
 
 #[tokio::test]

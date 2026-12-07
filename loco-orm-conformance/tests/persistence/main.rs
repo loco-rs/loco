@@ -5,6 +5,7 @@
 //! (`tests/persistence/<module>.rs`) when porting its first test.
 #![allow(non_snake_case)]
 
+mod hb_gaps;
 mod fcp;
 mod p3b;
 

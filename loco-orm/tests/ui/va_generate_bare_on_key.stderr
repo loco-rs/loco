@@ -1,0 +1,5 @@
+error: `#[column(generate)]` is for a plain column (a key takes `generate = f`), not a managed timestamp, a lock version or a `#[morph_to]`
+ --> tests/ui/va_generate_bare_on_key.rs:8:5
+  |
+8 |     pub id: Uuid,
+  |     ^^^

@@ -1,0 +1,12 @@
+error[E0308]: mismatched types
+  --> tests/ui/cr_component.rs:10:1
+   |
+10 | #[model(table = "ui_items")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | expected `Option<CompositeKey<(i64, i64)>>`, found `Option<CompositeKey<(i64, String)>>`
+   | expected `Option<CompositeKey<(i64, i64)>>` because of return type
+   |
+   = note: expected enum `Option<CompositeKey<(i64, i64)>>`
+              found enum `Option<CompositeKey<(i64, String)>>`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

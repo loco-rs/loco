@@ -6,9 +6,10 @@
 #![allow(non_snake_case)]
 
 /// `transaction_instrumentation_test.rb`: 21 manifest rows, 0 `port`.
+mod hb_gaps;
 mod transaction_instrumentation;
 /// `transaction_isolation_test.rb`: 26 manifest rows, 8 `port`.
-mod transaction_isolation {}
+mod transaction_isolation;
 /// `transactions_test.rb`: 100 manifest rows, 28 `port`.
 mod transactions;
 /// Rows D212 re-triaged to `port` + `known_gap`.
