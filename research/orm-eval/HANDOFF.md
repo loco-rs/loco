@@ -31,6 +31,10 @@ You are the coordinator of the Loco ORM build. Run `/orm-resume` and follow this
 - Deferred buckets by size: autosave 202, collection-proxy 140, nested-attributes 116, schema-reflection 109, query-cache 95, STI 89.
 
 ## Next actions
+- 01:05: EN accepted and merged locally (c86ece63). EN's branch had committed conflict markers into GAPS-PP.md; I removed them. Its verify is task bonuqtq5h (scratchpad v-en.txt); when green, push and record verify 48.
+  - New: IJ (inner_join, left_outer_join, cascaded_eager), D195 §97, session_01GMTEThC6RfnZTgALgqbP7X, launched from 1ea41371.
+  - Running: TX D192, SC D193, NA D194, IJ D195. Next: D196, §98.
+  - Merge-check addition: grep MERGE_HEAD files for committed conflict markers.
 - 00:55: Verify 47 is GREEN after the PK merge. KPI 2: sqlite 2677/3898 (68.7%), pg 2726/3940 (69.2%). KPI 4: 0 of 3519. KPI 5: 152/152. The status page is republished (1796604787-793a).
   - Running: EN (D191, review fixes), TX (D192), SC (D193), NA (D194). Next: D195, §97.
 - 00:30: Verify 46 is GREEN after the LT and G2 merges. KPI 2: sqlite 2637/3898 (67.7%), pg 2686/3940 (68.2%). KPI 4: 0 of 3496. The status page is republished (1796602867-af65).
