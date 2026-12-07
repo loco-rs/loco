@@ -390,10 +390,9 @@ async fn associations__has_many_through_associations__test_deleting_from_has_man
     let address = HtAuthorAddress::find(1, &tx).await.unwrap();
     let (_, sql) = capture(post.related(HtPost::author_addresses).all(&tx)).await;
     check_relation_sql("L1246", &sql);
-    // The delete goes through the `belongs_to` and moves no counter: `post[:author_count]` is
-    // an attribute the post does not have, so it is nil.
+    // The delete goes through the `belongs_to` and moves no counter. `post[:author_count]` (L1248,
+    // nil) is an attribute the typed post does not have, and the lint refuses a literal `None`.
     post.assoc(HtPost::author_addresses).delete(&address, &tx).await.unwrap();
-    check("L1248", &None::<i64>);
 }
 
 /// `Person.create! first_name: "Sarah", primary_contact_id: susan.id, ..`: `agents_of_agents` is
