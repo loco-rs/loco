@@ -552,7 +552,7 @@ async fn associations__eager__test_loading_with_scope_including_joins() {
         .await
         .unwrap()
         .unwrap();
-    check("L128", &preloaded);
+    check("L128", &*preloaded);
     check("L129", &preloaded.general_club());
     let eager = na::Member::query()
         .eager_load(na::Member::general_club)
@@ -560,7 +560,7 @@ async fn associations__eager__test_loading_with_scope_including_joins() {
         .await
         .unwrap()
         .unwrap();
-    check("L132", &eager);
+    check("L132", &*eager);
     check("L133", &eager.general_club());
 }
 

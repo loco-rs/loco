@@ -499,7 +499,7 @@ async fn associations__has_many_through_associations__test_has_many_through_with
 }
 
 #[tokio::test]
-associations__has_many_through_associations__test_has_many_through_with_through_scope_with_joins() {
+async fn associations__has_many_through_associations__test_has_many_through_with_through_scope_with_joins() {
     // `posts_with_no_comments_2`'s scope joins the comments (`-> { left_joins(:comments).where("comments.id": nil) }`): read through a `through` by `related`, `with` and `eager_load`.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
