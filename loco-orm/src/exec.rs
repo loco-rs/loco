@@ -948,7 +948,7 @@ impl Db {
         })
     }
 
-    async fn begin_planned(&self, options: &TxOptions, lazy: bool) -> Result<Transaction<'_>> {
+    pub(crate) async fn begin_planned(&self, options: &TxOptions, lazy: bool) -> Result<Transaction<'_>> {
         let inner = &self.inner;
         let plan = options.plan(inner.dialect, self.default_isolation, lazy)?;
         let tx = inner.pool.begin_pending().await?;
@@ -1040,40 +1040,6 @@ impl Db {
             };
             attempt += 1;
             tokio::time::sleep(policy.pause(attempt)).await;
-        }
-    }
-
-    /// Rails `record.with_lock(isolation: ..) { .. }`: begin a transaction with `options`,
-    /// re-read `record`'s row `FOR UPDATE` inside it (`lock!`), and run `f` with the
-    /// transaction and the row it got back. `Ok` commits, `Err` rolls back. A lock on SQLite
-    /// is the write lock the transaction already holds (SPEC §4).
-    pub async fn with_lock<M, F, T, Er>(&self, record: &M, options: TxOptions, f: F) -> Result<T, Er>
-    where
-        M: crate::model::Keyed + Send + Sync,
-        F: AsyncFnOnce(&Transaction<'_>, M) -> Result<T, Er>,
-        Er: From<Error>,
-    {
-        let tx = self.begin_planned(&options, true).await?;
-        let locked = match crate::query::Query::<M>::new()
-            .for_update()
-            .find(record.key(), &tx)
-            .await
-        {
-            Ok(locked) => locked,
-            Err(error) => {
-                tx.rollback().await.ok();
-                return Err(error.into());
-            }
-        };
-        match f(&tx, locked).await {
-            Ok(value) => {
-                tx.finish().await?;
-                Ok(value)
-            }
-            Err(error) => {
-                tx.rollback().await.ok();
-                Err(error)
-            }
         }
     }
 
@@ -1826,7 +1792,7 @@ impl Transaction<'_> {
     }
 
     /// Commit, or roll back when `set_rollback_only` was called.
-    async fn finish(self) -> Result<()> {
+    pub(crate) async fn finish(self) -> Result<()> {
         if self.core.rollback_only.load(Ordering::Relaxed) {
             self.rollback().await
         } else {
