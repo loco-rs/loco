@@ -1122,9 +1122,9 @@ area = "associations"
 ruby = "test_numeric_column_changes_from_zero_to_no_empty_string"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
-status = "port"
-decision = "D164"
-tags = ["was:na(R18)"]
+status = "na(R17)"
+decision = "D60"
+tags = ["was:na(R18)", "spec:11:assign_attributes", "na:was:port"]
 
 [[test]]
 id = "nested_attributes__test_assigning_nested_attributes_target"
@@ -1408,9 +1408,9 @@ area = "associations"
 ruby = "test_should_build_a_new_record_based_on_the_delegated_type"
 class = "TestNestedAttributesForDelegatedType"
 kind = "def"
-status = "port"
-decision = "D164"
-tags = ["was:na(R05)"]
+status = "na(R17)"
+decision = "D60"
+tags = ["was:na(R05)", "spec:11:delegated_type", "na:was:port"]
 
 [[test]]
 id = "nested_attributes__test_has_many"

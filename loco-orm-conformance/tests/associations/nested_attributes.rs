@@ -7,7 +7,11 @@
 //! "nothing is written until the parent is saved" is a count before `save`. Rows that need
 //! Ruby-only state (`respond_to?`, class option hashes, `stub`, object identity) are `na`;
 //! nested attributes on `has_and_belongs_to_many` wait for H1.
+use loco_orm::load::inverse_of;
 use loco_orm_conformance::ar::assoc::n2::*;
+use loco_orm_conformance::ar::na;
+use loco_orm_conformance::mig::Sym;
+use loco_orm_conformance::oracle::check_relation_sql;
 use loco_orm_conformance::prelude::*;
 
 use crate::common::gap;
@@ -97,24 +101,40 @@ const FALSY: [&str; 5] = ["null", "\"0\"", "0", "\"false\"", "false"];
 // ---- in general ------------------------------------------------------------------------------
 
 #[tokio::test]
-async fn nested_attributes__test_should_not_build_a_new_record_using_reject_all_even_if_destroy_is_given(
-) {
-    // Rails asserts `assert_empty` on a relation nobody loaded, recorded as its SQL (`SELECT t.*`); the
-    // oracle compares it as a value, not through `check_sql`. The write path is covered by
-    // the sibling rows.
-    if gap("unloaded-relation-value") {
-        return;
-    }
+async fn nested_attributes__test_should_not_build_a_new_record_using_reject_all_even_if_destroy_is_given() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let pirate = Pirate::new().catchphrase(CATCH).create(&tx).await.unwrap();
+    Graph::of(&pirate)
+        .nested(
+            Pirate::birds_all_blank,
+            birds(r#"[{"name": "", "color": "", "_destroy": "0"}]"#),
+        )
+        .save(&tx)
+        .await
+        .unwrap();
+    // `assert_empty pirate.birds_with_reject_all_blank` records the relation, unloaded.
+    let (rows, sql) = capture(pirate.related(Pirate::birds_all_blank).all(&tx)).await;
+    rows.unwrap();
+    check_relation_sql("L46", &sql);
 }
 
 #[tokio::test]
 async fn nested_attributes__test_should_not_build_a_new_record_if_reject_all_blank_returns_false() {
-    // Rails asserts `assert_empty` on a relation nobody loaded, recorded as its SQL (`SELECT t.*`); the
-    // oracle compares it as a value, not through `check_sql`. The write path is covered by
-    // the sibling rows.
-    if gap("unloaded-relation-value") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let pirate = Pirate::new().catchphrase(CATCH).create(&tx).await.unwrap();
+    Graph::of(&pirate)
+        .nested(
+            Pirate::birds_all_blank,
+            birds(r#"[{"name": "", "color": ""}]"#),
+        )
+        .save(&tx)
+        .await
+        .unwrap();
+    let (rows, sql) = capture(pirate.related(Pirate::birds_all_blank).all(&tx)).await;
+    rows.unwrap();
+    check_relation_sql("L54", &sql);
 }
 
 #[tokio::test]
@@ -219,12 +239,27 @@ async fn nested_attributes__test_reject_if_with_a_proc_which_returns_true_always
 
 #[tokio::test]
 async fn nested_attributes__test_destroy_works_independent_of_reject_if() {
-    // Rails asserts `assert_empty` on a relation nobody loaded, recorded as its SQL (`SELECT t.*`); the
-    // oracle compares it as a value, not through `check_sql`. The write path is covered by
-    // the sibling rows.
-    if gap("unloaded-relation-value") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let human = na::Human::new().name("Jon").create(&tx).await.unwrap();
+    let interest = human
+        .assoc(na::Human::interests)
+        .create(na::Interest::new().topic("the ladies"), &tx)
+        .await
+        .unwrap();
+    let params: na::InterestParams = serde_json::from_str(&format!(
+        r#"{{"_destroy": "1", "id": {}}}"#,
+        interest.id.get()
+    ))
+    .unwrap();
+    Graph::of(&human)
+        .nested(na::Human::interests_rejected_destroy, params)
+        .save(&tx)
+        .await
+        .unwrap();
+    let (rows, sql) = capture(human.related(na::Human::interests).all(&tx)).await;
+    rows.unwrap();
+    check_relation_sql("L162", &sql);
 }
 
 #[tokio::test]
@@ -1479,4 +1514,195 @@ async fn nested_attributes__test_should_sort_the_hash_by_the_keys_before_buildin
     let names = bird_names(&pirate, &tx).await;
     check_unordered("L800", &serde_json::json!({"__set": names}));
     // Despite the test's name Rails keeps the hash's own order (`values`), as does `NestedMany`.
+}
+
+// ---- unit NA (D194) ---------------------------------------------------------------------------
+
+#[tokio::test]
+async fn nested_attributes__test_should_not_create_duplicates_with_create_with() {
+    // `Human.create_with(interests_attributes: [..]).find_or_create_by!(name: ..)`: the nested
+    // params ride on the relation's create shape; a relation holds columns, not a graph.
+    if gap("create-with-nested-attributes") {
+        return;
+    }
+    unreachable!("known gap: create-with-nested-attributes");
+}
+
+#[tokio::test]
+async fn nested_attributes__test_updating_models_with_cpk_provided_as_strings() {
+    // `Cpk::Book.chapters` is a has_many over the composite foreign key `(author_id, book_id)`.
+    if gap("composite-key-relations") {
+        return;
+    }
+    unreachable!("known gap: composite-key-relations");
+}
+
+#[tokio::test]
+async fn nested_attributes__test_validate_presence_of_parent_works_with_inverse_of() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    check(
+        "L863",
+        &Sym::new(inverse_of(na::Human::interests).unwrap().name),
+    );
+    check(
+        "L864",
+        &Sym::new(inverse_of(na::Interest::human).unwrap().name),
+    );
+    let humans = na::Human::query().count(&tx).await.unwrap();
+    let interests = na::Interest::query().count(&tx).await.unwrap();
+    let params: NestedMany<na::InterestParams> =
+        serde_json::from_str(r#"[{"topic": "Cars"}, {"topic": "Sports"}]"#).unwrap();
+    let human = Graph::create(na::Human::new().name("John"))
+        .nested(na::Human::interests, params)
+        .save(&tx)
+        .await
+        .unwrap();
+    check(
+        "L868/0:assert_equal",
+        &human
+            .related(na::Human::interests)
+            .count(&tx)
+            .await
+            .unwrap(),
+    );
+    check(
+        "L868/3:assert_equal",
+        &(na::Interest::query().count(&tx).await.unwrap() - interests),
+    );
+    check(
+        "L868/6:assert_equal",
+        &(na::Human::query().count(&tx).await.unwrap() - humans),
+    );
+}
+
+#[tokio::test]
+async fn nested_attributes__test_can_use_symbols_as_object_identifier() {
+    // `Pirate has_and_belongs_to_many :parrots` with `accepts_nested_attributes_for :parrots`.
+    if gap("nested-habtm") {
+        return;
+    }
+    unreachable!("known gap: nested-habtm");
+}
+
+#[tokio::test]
+async fn nested_attributes__test_limit_with_less_records() {
+    if gap("nested-habtm") {
+        return;
+    }
+    unreachable!("known gap: nested-habtm");
+}
+
+#[tokio::test]
+async fn nested_attributes__test_limit_with_number_exact_records() {
+    if gap("nested-habtm") {
+        return;
+    }
+    unreachable!("known gap: nested-habtm");
+}
+
+#[tokio::test]
+async fn nested_attributes__test_limit_with_exceeding_records() {
+    if gap("nested-habtm") {
+        return;
+    }
+    unreachable!("known gap: nested-habtm");
+}
+
+#[tokio::test]
+async fn nested_attributes__test_limit_does_not_count_the_attributes_of_a_single_record_hash() {
+    if gap("nested-habtm") {
+        return;
+    }
+    unreachable!("known gap: nested-habtm");
+}
+
+#[tokio::test]
+async fn nested_attributes__test_circular_references_do_not_perform_unnecessary_queries() {
+    // `ship.parts.build(..)` and `ship.treasures.build(looter: part)` hold the same unsaved
+    // part twice (ship -> part -> treasure -> part); a `Graph` is a tree.
+    if gap("circular-graph-save") {
+        return;
+    }
+    unreachable!("known gap: circular-graph-save");
+}
+
+/// What `Graph::save` answered when it failed validation: the attribute of each error, once,
+/// in the order they were filed.
+fn error_keys(saved: loco_orm::Result<na::Guitar>) -> Vec<Sym> {
+    let mut keys: Vec<Sym> = Vec::new();
+    if let Err(loco_orm::Error::Validation(errors)) = saved {
+        for (name, _) in errors.iter() {
+            let key = Sym::new(name);
+            if !keys.contains(&key) {
+                keys.push(key);
+            }
+        }
+    }
+    keys
+}
+
+#[tokio::test]
+async fn nested_attributes__test_index_in_nested_attributes_order_order() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let guitar = na::Guitar::new().create(&tx).await.unwrap();
+    guitar
+        .assoc(na::Guitar::tuning_pegs)
+        .create(na::TuningPeg::new().pitch(1.0), &tx)
+        .await
+        .unwrap();
+    let peg2 = guitar
+        .assoc(na::Guitar::tuning_pegs)
+        .create(na::TuningPeg::new().pitch(2.0), &tx)
+        .await
+        .unwrap();
+    let pegs = |json: String| -> NestedMany<na::TuningPegParams> {
+        serde_json::from_str(&json).unwrap()
+    };
+    // `guitar.valid?` with its stored pegs: an update that keeps the pitch saves.
+    let kept = Graph::of(&guitar)
+        .nested(
+            na::Guitar::tuning_pegs,
+            pegs(format!(r#"[{{"id": {}, "pitch": 2}}]"#, peg2.id.get())),
+        )
+        .save(&tx)
+        .await;
+    check("L1195", &kept.err().is_none());
+    let failed = Graph::of(&guitar)
+        .nested(
+            na::Guitar::tuning_pegs,
+            pegs(format!(r#"[{{"id": {}, "pitch": null}}]"#, peg2.id.get())),
+        )
+        .save(&tx)
+        .await;
+    let keys = error_keys(failed);
+    check("L1199", &!keys.is_empty());
+    check("L1200", &keys);
+}
+
+#[tokio::test]
+async fn nested_attributes__test_index_unaffected_by_reject_if() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let guitar = na::Guitar::new().create(&tx).await.unwrap();
+    let pegs: NestedMany<na::TuningPegParams> =
+        serde_json::from_str(r#"[{"pitch": 1}, {"pitch": null}]"#).unwrap();
+    let failed = Graph::of(&guitar)
+        .nested(na::Guitar::tuning_pegs, pegs)
+        .save(&tx)
+        .await;
+    let keys = error_keys(failed);
+    check("L1213", &!keys.is_empty());
+    check("L1214", &keys);
+}
+
+#[tokio::test]
+async fn nested_attributes__test_extend_affects_nested_attributes() {
+    // `has_many :treasures, as: :looter, extend: PostTreasuresExtension` overrides `build`;
+    // an association extension module is not declared on a relation.
+    if gap("relation-extending") {
+        return;
+    }
+    unreachable!("known gap: relation-extending");
 }

@@ -40,9 +40,9 @@ area = "associations"
 ruby = "test_association_create_constructor_creates_through_record"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "port"
-decision = "D122"
-tags = ["was:na(R18)"]
+status = "na(R17)"
+decision = "D60"
+tags = ["was:na(R18)", "spec:12.7", "na:was:port"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_creating_association_builds_through_record"
@@ -73,9 +73,9 @@ area = "associations"
 ruby = "test_creating_association_builds_through_record_for_new"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "port"
-decision = "D122"
-tags = ["was:na(R18)"]
+status = "na(R17)"
+decision = "D60"
+tags = ["was:na(R18)", "spec:12.7", "na:was:port"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_building_multiple_associations_builds_through_record"
@@ -84,9 +84,9 @@ area = "associations"
 ruby = "test_building_multiple_associations_builds_through_record"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "port"
-decision = "D122"
-tags = ["was:na(R18)"]
+status = "na(R17)"
+decision = "D60"
+tags = ["was:na(R18)", "spec:12.7", "na:was:port"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_building_works_with_has_one_through_belongs_to"
@@ -106,9 +106,9 @@ area = "associations"
 ruby = "test_creating_multiple_associations_creates_through_record"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "port"
-decision = "D122"
-tags = ["was:na(R18)"]
+status = "na(R17)"
+decision = "D60"
+tags = ["was:na(R18)", "spec:12.7", "na:was:port"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_creating_association_sets_both_parent_ids_for_new"
@@ -117,9 +117,9 @@ area = "associations"
 ruby = "test_creating_association_sets_both_parent_ids_for_new"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "port"
-decision = "D122"
-tags = ["was:na(R18)"]
+status = "na(R17)"
+decision = "D60"
+tags = ["was:na(R18)", "spec:12.7", "na:was:port"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_replace_target_record"
@@ -429,9 +429,9 @@ area = "associations"
 ruby = "test_assigning_has_one_through_belongs_to_with_new_record_owner"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "port"
-decision = "D122"
-tags = ["was:na(R18)"]
+status = "na(R17)"
+decision = "D60"
+tags = ["was:na(R18)", "spec:12.7", "na:was:port"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_has_one_through_with_custom_select_on_join_model_default_scope"

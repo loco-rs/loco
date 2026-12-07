@@ -12,6 +12,8 @@ use loco_orm::prelude::*;
 
 /// Unit LT (D189): the `locking_test` / `timestamp_test` remainder models (`src/ar/lt.rs`).
 pub mod lt;
+/// Unit NA (D194): the `has_one_through_associations_test` / `nested_attributes_test` remainder models (`src/ar/na.rs`).
+pub mod na;
 
 /// `accounts`, without the 63-character `aaaa…` column.
 ///

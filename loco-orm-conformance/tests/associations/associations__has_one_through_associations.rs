@@ -13,6 +13,11 @@ use crate::common::gap;
 use loco_orm_conformance::ar::assoc::t1::{
     Club, Dashboard, Member, MemberDetail, MemberType, Minivan, Organization,
 };
+use loco_orm_conformance::ar::assoc::t4::{Category, Owner};
+use loco_orm_conformance::ar::na::{
+    Author as NaAuthor, Club as NaClub, Member as Na, Membership as NaMembership,
+};
+use loco_orm_conformance::fixtures::{clubs, memberships};
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :member_types, :members, :clubs, :memberships, :sponsors, :organizations,
@@ -39,18 +44,23 @@ const FIXTURES: &[&str] = &[
 
 #[tokio::test]
 async fn associations__has_one_through_associations__test_has_one_through_with_has_one() {
-    // `has_one :club, through: :current_membership`: `current_membership` is `type = 1`.
-    if gap("association-scope") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let member = Na::find(1, &tx).await.unwrap();
+    check(
+        "L38",
+        &member.related(Na::club).first(&tx).await.unwrap(),
+    );
 }
 
 #[tokio::test]
 async fn associations__has_one_through_associations__test_has_one_through_executes_limited_query() {
-    // `general_club`: a scope on the through (`left_joins(:category).where(...)`) and `type = 1`.
-    if gap("association-scope") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let member = Na::find(1, &tx).await.unwrap();
+    let (club, sql) = capture(member.related(Na::general_club).first(&tx)).await;
+    check("L43/0:assert_equal", &club.unwrap());
+    check_match("L43", &sql.statements.join("\n"), "LIMIT");
 }
 
 #[tokio::test]
@@ -68,10 +78,16 @@ async fn associations__has_one_through_associations__test_has_one_through_polymo
 
 #[tokio::test]
 async fn associations__has_one_through_associations__test_has_one_through_eager_loading() {
-    // `has_one :club, through: :current_membership` (STI).
-    if gap("association-scope") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let members = Na::query()
+        .filter(Na::name.eq("Groucho Marx"))
+        .with(Na::club)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L173", &members.len());
+    check("L174#1", &members[0].club());
 }
 
 #[tokio::test]
@@ -90,12 +106,53 @@ async fn associations__has_one_through_associations__test_has_one_through_eager_
 }
 
 #[tokio::test]
-async fn associations__has_one_through_associations__test_has_one_through_with_conditions_eager_loading(
-) {
-    // `favorite_club` / `hairy_club`: `has_one .. -> { where .. }, through: :membership`.
-    if gap("association-scope") {
-        return;
-    }
+async fn associations__has_one_through_associations__test_has_one_through_with_conditions_eager_loading() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // conditions on the through table
+    let groucho = Na::find(1, &tx).await.unwrap().id;
+    let favorite = |tx| async move {
+        let member = Na::query()
+            .filter(Na::id.eq(groucho))
+            .with(Na::favorite_club)
+            .first(tx)
+            .await
+            .unwrap()
+            .unwrap();
+        member.favorite_club().cloned()
+    };
+    check("L187", &favorite(&tx).await);
+    NaMembership::find(memberships::MEMBERSHIP_OF_FAVORITE_CLUB, &tx)
+        .await
+        .unwrap()
+        .change()
+        .favorite(false)
+        .update(&tx)
+        .await
+        .unwrap();
+    check("L189", &favorite(&tx).await);
+
+    // conditions on the source table
+    let hairy = |tx| async move {
+        let member = Na::query()
+            .filter(Na::id.eq(groucho))
+            .with(Na::hairy_club)
+            .first(tx)
+            .await
+            .unwrap()
+            .unwrap();
+        member.hairy_club().cloned()
+    };
+    check("L192", &hairy(&tx).await);
+    NaClub::find(clubs::MOUSTACHE_CLUB, &tx)
+        .await
+        .unwrap()
+        .change()
+        .name("Association of Clean-Shaven Persons")
+        .update(&tx)
+        .await
+        .unwrap();
+    check("L194", &hairy(&tx).await);
 }
 
 #[tokio::test]
@@ -181,29 +238,79 @@ async fn associations__has_one_through_associations__test_value_is_properly_quot
 }
 
 #[tokio::test]
-async fn associations__has_one_through_associations__test_has_one_through_polymorphic_with_primary_key_option(
-) {
-    // `has_one :essay, primary_key: :name, as: :writer`: the key is another column, not the key.
-    if gap("relation-primary-key") {
-        return;
-    }
+async fn associations__has_one_through_associations__test_has_one_through_polymorphic_with_primary_key_option() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = NaAuthor::find(1, &tx).await.unwrap();
+    let general = Category::query()
+        .filter(Category::name.eq("General"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L349",
+        &david.related(NaAuthor::essay_category).first(&tx).await.unwrap(),
+    );
+    let by_category = NaAuthor::query()
+        .join(NaAuthor::essay_category)
+        .filter(Category::id.eq(general.id))
+        .order_by(NaAuthor::id)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L352", &by_category);
+    check(
+        "L354",
+        &david.related(NaAuthor::essay_owner).first(&tx).await.unwrap(),
+    );
+    let by_owner = NaAuthor::query()
+        .join(NaAuthor::essay_owner)
+        .filter(Owner::name.eq("blackbeard"))
+        .order_by(NaAuthor::id)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L357", &by_owner);
 }
 
 #[tokio::test]
-async fn associations__has_one_through_associations__test_has_one_through_with_primary_key_option()
-{
-    if gap("relation-primary-key") {
-        return;
-    }
+async fn associations__has_one_through_associations__test_has_one_through_with_primary_key_option() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = NaAuthor::find(1, &tx).await.unwrap();
+    let general = Category::query()
+        .filter(Category::name.eq("General"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L361",
+        &david
+            .related(NaAuthor::essay_category_2)
+            .first(&tx)
+            .await
+            .unwrap(),
+    );
+    let by_category = NaAuthor::query()
+        .join(NaAuthor::essay_category_2)
+        .filter(Category::id.eq(general.id))
+        .order_by(NaAuthor::id)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L364", &by_category);
 }
 
 #[tokio::test]
-async fn associations__has_one_through_associations__test_loading_cpk_association_with_unpersisted_owner(
-) {
-    // `Cpk::Order` / `Cpk::BookWithOrderAgreements`: composite primary keys.
-    if gap("persistence-composite-key") {
+async fn associations__has_one_through_associations__test_loading_cpk_association_with_unpersisted_owner() {
+    // `Cpk::OrderAgreement` belongs to `Cpk::Order` over `(shop_id, id)`, and the book reads it
+    // through a composite foreign key: a relation has one key column.
+    if gap("composite-key-relations") {
         return;
     }
+    unreachable!("known gap: composite-key-relations");
 }
 
 // ---- through writers (W2, D122) ---------------------------------------------------------------
@@ -318,95 +425,83 @@ async fn associations__has_one_through_associations__test_reassigning_has_one_th
 // ---- rows W2 leaves as gaps (D122, GAPS-PP): each slug names what is missing -----------------
 
 #[tokio::test]
-async fn associations__has_one_through_associations__test_creating_association_creates_through_record(
-) {
-    if gap("sti-join-row") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_one_through_associations__test_association_create_constructor_creates_through_record(
-) {
-    if gap("sti-join-row") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_one_through_associations__test_creating_association_builds_through_record_for_new(
-) {
-    if gap("association-writers-memory") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_one_through_associations__test_building_multiple_associations_builds_through_record(
-) {
-    if gap("association-writers-memory") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_one_through_associations__test_creating_multiple_associations_creates_through_record(
-) {
-    if gap("association-writers-memory") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_one_through_associations__test_creating_association_sets_both_parent_ids_for_new(
-) {
-    if gap("association-writers-memory") {
-        return;
-    }
+async fn associations__has_one_through_associations__test_creating_association_creates_through_record() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let member = Na::new().name("Chris").create(&tx).await.unwrap();
+    let club = NaClub::new().name("LRUG").create(&tx).await.unwrap();
+    member.assoc(Na::club).set(&club, &tx).await.unwrap();
+    check(
+        "L51",
+        &member
+            .related(Na::current_membership)
+            .first(&tx)
+            .await
+            .unwrap(),
+    );
+    check("L52", &member.related(Na::club).first(&tx).await.unwrap());
 }
 
 #[tokio::test]
 async fn associations__has_one_through_associations__test_replace_target_record() {
-    if gap("sti-join-row") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let member = Na::find(1, &tx).await.unwrap();
+    let marx = NaClub::new().name("Marx Bros").create(&tx).await.unwrap();
+    member.assoc(Na::club).set(&marx, &tx).await.unwrap();
+    let member = Na::find(1, &tx).await.unwrap();
+    check("L140", &member.related(Na::club).first(&tx).await.unwrap());
 }
 
 #[tokio::test]
-async fn associations__has_one_through_associations__test_replacing_target_record_deletes_old_association(
-) {
-    if gap("sti-join-row") {
-        return;
-    }
+async fn associations__has_one_through_associations__test_replacing_target_record_deletes_old_association() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let member = Na::find(1, &tx).await.unwrap();
+    let before = NaMembership::query().count(&tx).await.unwrap();
+    let bananarama = NaClub::new().name("Bananarama").create(&tx).await.unwrap();
+    member.assoc(Na::club).set(&bananarama, &tx).await.unwrap();
+    let after = NaMembership::query().count(&tx).await.unwrap();
+    check("L144", &(after - before));
 }
 
 #[tokio::test]
-async fn associations__has_one_through_associations__test_set_record_to_nil_should_delete_association(
-) {
-    if gap("sti-join-row") {
-        return;
-    }
+async fn associations__has_one_through_associations__test_set_record_to_nil_should_delete_association() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let member = Na::find(1, &tx).await.unwrap();
+    member.assoc(Na::club).clear(&tx).await.unwrap();
+    let member = Na::find(1, &tx).await.unwrap();
+    check(
+        "L154",
+        &member
+            .related(Na::current_membership)
+            .first(&tx)
+            .await
+            .unwrap(),
+    );
+    check("L155", &member.related(Na::club).first(&tx).await.unwrap());
 }
 
 #[tokio::test]
 async fn associations__has_one_through_associations__test_set_record_after_delete_association() {
-    if gap("sti-join-row") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let member = Na::find(1, &tx).await.unwrap();
+    member.assoc(Na::club).clear(&tx).await.unwrap();
+    let moustache = NaClub::find(clubs::MOUSTACHE_CLUB, &tx).await.unwrap();
+    member.assoc(Na::club).set(&moustache, &tx).await.unwrap();
+    let member = Na::find(1, &tx).await.unwrap();
+    check("L162", &member.related(Na::club).first(&tx).await.unwrap());
 }
 
 #[tokio::test]
-async fn associations__has_one_through_associations__test_assigning_association_correctly_assigns_target(
-) {
-    if gap("association-writers-memory") {
-        return;
-    }
+async fn associations__has_one_through_associations__test_assigning_association_correctly_assigns_target() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let member = Na::new().name("Chris").create(&tx).await.unwrap();
+    let club = NaClub::new().name("LRUG").create(&tx).await.unwrap();
+    member.assoc(Na::club).set(&club, &tx).await.unwrap();
+    check("L240", &member.related(Na::club).first(&tx).await.unwrap());
 }
 
-#[tokio::test]
-async fn associations__has_one_through_associations__test_assigning_has_one_through_belongs_to_with_new_record_owner(
-) {
-    if gap("association-writers-memory") {
-        return;
-    }
-}

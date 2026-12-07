@@ -29,7 +29,7 @@ use super::{delete_record, insert_in, validate_new, Dependent, Graph};
 use crate::ast::Node;
 use crate::error::{Error, Result, ValidationErrors};
 use crate::exec::Executor;
-use crate::load::Relation;
+use crate::load::{Inverse, Relation};
 use crate::model::{Keyed, Model, Writable};
 use crate::query::{fetch_models, related_query};
 use crate::types::{Bind, SqlType};
@@ -303,6 +303,20 @@ where
         R::REJECT.is_some_and(|reject| reject(params))
     }
 
+    /// The values of a new record as its rules see them. A `has_one` / `has_many` declared
+    /// with `inverse_of` hands the child its owner before `valid?` (Rails sets the inverse
+    /// while building), so the link's own column counts as present although the owner's key
+    /// is not known until it is written.
+    fn as_validated(mut values: Vec<(&'static str, Bind)>) -> Vec<(&'static str, Bind)> {
+        if R::KIND != "belongs_to" && <R::Inv as Inverse<R>>::info().is_some() {
+            let column = one_hop::<R>().to_col;
+            if !values.iter().any(|(name, _)| *name == column) {
+                values.push((column, Bind::I64(0)));
+            }
+        }
+        values
+    }
+
     fn will_destroy(params: &<R::Target as NestedModel>::Params) -> bool {
         R::ALLOW_DESTROY && params.__destroy()
     }
@@ -416,7 +430,9 @@ where
     ) {
         for (index, op) in ops {
             let own = match op {
-                Op::Create(values) if creates => validate_new::<R::Target>(values),
+                Op::Create(values) if creates => {
+                    validate_new::<R::Target>(&Self::as_validated(values.clone()))
+                }
                 Op::Create(_) => continue,
                 Op::Update(record, values) => {
                     let mut changes =
@@ -581,7 +597,7 @@ where
             if !blank_id || Self::rejected(params) {
                 continue;
             }
-            if let Err(own) = validate_new::<R::Target>(&params.__values()) {
+            if let Err(own) = validate_new::<R::Target>(&Self::as_validated(params.__values())) {
                 let at = (R::INDEX_ERRORS && R::KIND == "has_many").then_some(index);
                 errors.nest(R::NAME, at, &own);
             }
