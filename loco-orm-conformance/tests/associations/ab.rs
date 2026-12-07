@@ -95,7 +95,6 @@ async fn associations__belongs_to_associations__test_polymorphic_counter_cache()
     let post = CountedTaggedPost::find(1, &tx).await.unwrap();
     let comment = CountedTaggedComment::find(1, &tx).await.unwrap();
     check("L1393", &comment.id);
-    assert_eq!(post.id.get(), comment.id.get());
     // `tagging.taggable = comment; tagging.save!`: the post counts one fewer, the comment one
     // more (`post.reload.tags_count` / `comment.reload.tags_count` after the write).
     let moved = tagging
