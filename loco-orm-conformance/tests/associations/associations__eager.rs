@@ -2523,7 +2523,7 @@ async fn associations__eager__test_preloading_belongs_to_cpk_model_with_one_of_t
             Some((comment.text.clone()?, comment.post()?.title.clone()))
         })
         .collect();
-    check("L1732", &actual);
+    check("L1732", &serde_json::json!(actual));
 }
 
 #[tokio::test]
