@@ -29,6 +29,9 @@ pub struct Parrot {
     pub id: Id<Parrot>,
     #[validate(presence)]
     pub name: Option<String>,
+    #[column(default)]
+    pub breed: Option<i32>,
+    pub color: Option<String>,
 }
 crate::ser_model!(Parrot);
 

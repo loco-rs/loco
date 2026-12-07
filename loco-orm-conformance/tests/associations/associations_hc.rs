@@ -257,8 +257,9 @@ async fn associations__eager_singularization__test_eager_no_extra_singularizatio
     }
     let loaded = async {
         hc::Crisis::query().with(hc::Crisis::messes).all(cx.db()).await?;
-        hc::Mess::query().with(hc::Mess::crises).all(cx.db()).await?;
-        Ok::<_, loco_orm::Error>(true)
+        // the value of the block is the last `to_a`
+        let messes = hc::Mess::query().with(hc::Mess::crises).all(cx.db()).await?;
+        Ok::<_, loco_orm::Error>(messes.iter().map(|m| m.id.get().to_owned()).collect::<Vec<i64>>())
     }
     .await;
     for table in ["crises_messes", "messes", "crises"] {
