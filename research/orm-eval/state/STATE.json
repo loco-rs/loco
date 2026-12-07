@@ -424,7 +424,7 @@
       "decision": "D194"
     },
     "IJ": {
-      "status": "merged 2176a19 (verify green 2778/2825, pushed)",
+      "status": "merged 2176a19 (verify 50 green)",
       "decision": "D195"
     },
     "RQ": {
@@ -432,7 +432,7 @@
       "decision": "D196"
     },
     "CD": {
-      "status": "merged locally 3def7a7, verifying (verify 50 = IJ+CD)",
+      "status": "merged 3def7a7 (verify 50 green)",
       "decision": "D197"
     },
     "FC": {
@@ -450,7 +450,7 @@
   },
   "parked": false,
   "fix_rounds": {},
-  "last_green": 49,
+  "last_green": 50,
   "batch_size": 1000,
   "open_decisions": [],
   "probes": {
