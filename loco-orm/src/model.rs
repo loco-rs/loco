@@ -71,6 +71,23 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     const HOOKED: bool = false;
 
+    /// The `#[validate(..)]` rules the fields declare, in field order.
+    #[doc(hidden)]
+    const RULES: &'static [crate::validate::RuleInfo] = &[];
+
+    /// Every rule the model's fields declare (Rails `Model.validators`); a model-level
+    /// `validate = f` is not a validator.
+    #[must_use]
+    fn validators() -> &'static [crate::validate::RuleInfo] {
+        Self::RULES
+    }
+
+    /// The rules declared on one column (Rails `Model.validators_on(:name)`).
+    #[must_use]
+    fn validators_on<C: Column<Model = Self>>(_column: C) -> Vec<&'static crate::validate::RuleInfo> {
+        Self::RULES.iter().filter(|r| r.column == C::NAME).collect()
+    }
+
     /// Whether a field declares `#[validate(..)]`.
     #[doc(hidden)]
     const VALIDATED: bool = false;
@@ -460,6 +477,8 @@ pub struct Draft<'a, M: Model> {
     record: Option<&'a M>,
     /// The validation contexts asked for (a set of bits); 0 is the write's own.
     contexts: u64,
+    /// `valid?` of a stored record: every column's rules apply, not only the changed ones.
+    full: bool,
 }
 
 pub(crate) enum DraftSlot<'a> {
@@ -473,6 +492,7 @@ impl<'a, M: Model> Draft<'a, M> {
             slot: DraftSlot::Create(values),
             record: None,
             contexts: 0,
+            full: false,
         }
     }
 
@@ -533,7 +553,14 @@ impl<'a, M: Model> Draft<'a, M> {
             slot: DraftSlot::Update(sets),
             record: Some(record),
             contexts: 0,
+            full: false,
         }
+    }
+
+    /// Check every column's rules, as `valid?` does on a stored record.
+    pub(crate) const fn in_full(mut self) -> Self {
+        self.full = true;
+        self
     }
 
     /// The stored row an update applies to; `None` while creating.
@@ -565,7 +592,7 @@ impl<'a, M: Model> Draft<'a, M> {
     #[doc(hidden)]
     #[must_use]
     pub fn __applies<C: Column<Model = M>>(&self, column: C) -> bool {
-        self.record.is_none() || self.is_set(column)
+        self.full || self.record.is_none() || self.is_set(column)
     }
 
     /// Whether this write sets the column (to a value, an expression or NULL).
@@ -581,6 +608,11 @@ impl<'a, M: Model> Draft<'a, M> {
     /// (in an update) sets an expression such as `views + 1`.
     #[must_use]
     pub fn get<C: Column<Model = M>>(&self, _column: C) -> Option<C::Type> {
+        if self.full {
+            return self
+                .__effective(C::NAME)
+                .and_then(|bind| <C::Type as SqlType>::from_bind(&bind));
+        }
         self.bind_of(C::NAME)
             .and_then(<C::Type as SqlType>::from_bind)
     }
@@ -894,6 +926,52 @@ pub trait Record: Keyed {
         Self: Sized,
     {
         R::__proxy(self)
+    }
+
+    /// Whether the stored record passes every `#[validate]` rule and model-level validator
+    /// (Rails `valid?` on a loaded record: all columns, not only the changed ones). Rules that
+    /// query (`unique`) are not run.
+    ///
+    /// # Errors
+    /// The rules that failed.
+    fn valid(&self) -> std::result::Result<(), crate::error::ValidationErrors>
+    where
+        Self: Writable,
+    {
+        crate::write::valid_record(self)
+    }
+
+    /// `valid` and the owner's children (Rails `valid?` with `validates_associated` and
+    /// `validates_size_of` over the loaded or built children): the record's own failures, then the
+    /// children's filed under their relation.
+    ///
+    /// # Errors
+    /// Everything that failed.
+    fn valid_with(
+        &self,
+        children: impl crate::validate::ChildCheck,
+    ) -> std::result::Result<(), crate::error::ValidationErrors>
+    where
+        Self: Writable,
+    {
+        let mut errors = self.valid().err().unwrap_or_default();
+        errors.children(children);
+        if errors.is_empty() { Ok(()) } else { Err(errors) }
+    }
+
+    /// [`valid`](Self::valid) in a named context (Rails `valid?(:name)`): the rules without
+    /// `on` and the rules of that context.
+    ///
+    /// # Errors
+    /// The rules that failed.
+    fn valid_in(
+        &self,
+        context: impl crate::validate::ValidationContext,
+    ) -> std::result::Result<(), crate::error::ValidationErrors>
+    where
+        Self: Writable,
+    {
+        crate::write::valid_record_in(self, crate::validate::ValidationContext::mask(context))
     }
 
     /// Start a changeset for this record.

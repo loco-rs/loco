@@ -11,6 +11,7 @@ pub use assoc::{
     BelongsToOf, Built, Collection, HabtmOf, HasManyOf, HasOneOf, Joined, Owns, PartialRow,
     MorphVia, RelOf, ThroughJoin, ThroughManyOf, ThroughOneOf, ThroughSource,
 };
+pub(crate) use graph::validates as validates_children;
 pub use graph::{Belongs, BelongsBoth, BelongsMorph, Destroy, Graph, HabtmKid, Has, IntoChild, Kid, Kids, Parent, Pending};
 pub use nested::{
     nested_flag, nested_key, nested_nullable, IntoEntries, Nested, NestedMany, NestedModel,
@@ -397,6 +398,26 @@ pub fn validate_new_rules<M: Model>(
     }
 }
 
+/// Rails `valid?` on a stored record: every rule over every column (no query rules).
+pub(crate) fn valid_record<M: Model>(
+    record: &M,
+) -> Result<(), crate::error::ValidationErrors> {
+    valid_record_in(record, 0)
+}
+
+/// [`valid_record`] in the contexts of `mask` (0: the update context).
+pub(crate) fn valid_record_in<M: Model>(
+    record: &M,
+    mask: u64,
+) -> Result<(), crate::error::ValidationErrors> {
+    let mut sets = Vec::new();
+    rules_phase::<M>(
+        &mut Draft::updating(record, &mut sets)
+            .in_full()
+            .in_contexts(mask),
+    )
+}
+
 /// Like [`validate_new`], and the `unique` rules run their `SELECT` on `db`.
 #[doc(hidden)]
 pub async fn validate_new_with<M: Model, E: Executor>(
@@ -551,6 +572,9 @@ pub async fn unique_taken<M: Model, E: Executor>(
             return Ok(false);
         };
         ast.and_filter(same(name, value, false));
+    }
+    if let Some(conditions) = &spec.conditions {
+        ast.and_filter(conditions.clone());
     }
     crate::query::exists_rows::<E>(ast, false, db).await
 }
@@ -1553,7 +1577,8 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     /// differs no statement is sent. `Error::NotFound` when the row is gone. On a model
     /// with a `#[lock_version]` the statement also checks the version the record was
     /// read with and bumps it; a record that was written in between is `Error::Stale`.
-    // TODO(spec §6.8): validation.
+    // Validation (D221): changed-column rules, `unique` and model-level validators run first
+    // (`update_in`), so a failing changeset sends no statement.
     pub async fn update<E>(self, db: &E) -> Result<M>
     where
         E: Executor + Suits<M::Write>,

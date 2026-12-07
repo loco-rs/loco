@@ -51,6 +51,7 @@ pub mod guide {
 pub mod scope;
 pub mod types;
 pub mod upsert;
+pub mod messages;
 pub mod validate;
 pub mod write;
 
@@ -104,6 +105,7 @@ pub mod prelude {
     pub use crate::expr::{Cond, Expr};
     pub use crate::load::Nested;
     pub use crate::model::{Callbacks, Draft, Op};
+    pub use crate::validate::Validator;
     pub use crate::load::Preloader;
     pub use crate::query::{OrNew, Page, Query, Writes};
     pub use crate::types::{CompositeKey, Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid};
@@ -118,6 +120,7 @@ pub mod prelude {
         RowCompare as _, Text as _,
     };
     pub use crate::load::RelationOps as _;
+    pub use crate::validate::Holding as _;
     pub use crate::migrate::reflect::Reflect as _;
     pub use crate::model::{Keyed as _, Model as _, Ordered as _, Record as _, Required as _, Writable as _};
     pub use crate::query::{Composed as _, InQuery as _, TableAlias as _};
@@ -169,7 +172,7 @@ pub mod __private {
         DbIntEnum, LogicalType, NotNull, Nullability, Nullable, SqlType,
     };
     pub use crate::upsert::{Bulk, Single, Upsert};
-    pub use crate::validate::{ValidationContext, CONTEXT};
+    pub use crate::validate::{ChildCheck, ValidationContext, Valid, Validator, CONTEXT};
     pub use crate::write::callbacks::Chain;
     pub use crate::write::StampColumns;
     pub use crate::write::{

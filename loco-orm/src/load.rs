@@ -799,6 +799,12 @@ pub trait Relation: Copy + Send + Sync + 'static {
     /// `validate` / `validate = false` on the declaration (D114); `None` when not written.
     #[doc(hidden)]
     const VALIDATE: Option<bool> = None;
+    /// `size(min = n, max = m)` on the declaration (D221): `validates_size_of` bounds.
+    #[doc(hidden)]
+    const SIZE_MIN: Option<usize> = None;
+    /// The upper bound of `size(..)`.
+    #[doc(hidden)]
+    const SIZE_MAX: Option<usize> = None;
     /// What `inverse_of = ..` declared: [`NoInverse`] or [`InverseOf`] (D110).
     #[doc(hidden)]
     type Inv: Inverse<Self>;

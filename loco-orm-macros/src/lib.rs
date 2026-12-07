@@ -318,6 +318,9 @@ struct ModelArgs {
     implicit_only: bool,
     /// `#[model(record_timestamps = false)]`: the managed timestamps are not set unless a write asks.
     no_record_timestamps: bool,
+    /// `#[model(validate = f)]` / `validate(with = f, on = ..)` (D221): model-level validators in
+    /// the order written, each with the contexts it runs in (empty: every context).
+    validators: Vec<(syn::Path, Vec<Ident>)>,
     /// `#[model(sti(column = field, kinds = [E::A, E::B]))]`: a single-table-inheritance
     /// subtype (D116).
     sti: Option<StiArgs>,
@@ -426,6 +429,54 @@ fn string_value(expr: &Expr) -> Result<String> {
     }
 }
 
+/// `validate(with = f, on = create)`, `validate(with = f, on = [create, special])` (D221).
+fn parse_model_validator(list: &syn::MetaList) -> Result<(syn::Path, Vec<Ident>)> {
+    let metas = list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
+    let mut with = None;
+    let mut contexts = Vec::new();
+    for meta in &metas {
+        let Meta::NameValue(pair) = meta else {
+            return Err(Error::new(
+                meta.span(),
+                "expected `with = f` or `on = context`",
+            ));
+        };
+        if pair.path.is_ident("with") {
+            let Expr::Path(path) = &pair.value else {
+                return Err(Error::new(pair.value.span(), "`with` takes a function path"));
+            };
+            with = Some(path.path.clone());
+        } else if pair.path.is_ident("on") {
+            let names: Vec<&Expr> = match &pair.value {
+                Expr::Array(array) => array.elems.iter().collect(),
+                other => vec![other],
+            };
+            for name in names {
+                let id = match name {
+                    Expr::Path(path) => path.path.get_ident(),
+                    _ => None,
+                };
+                let Some(id) = id else {
+                    return Err(Error::new(
+                        name.span(),
+                        "expected a context name such as `create`",
+                    ));
+                };
+                contexts.push(context_variant(id));
+            }
+        } else {
+            return Err(Error::new(
+                pair.path.span(),
+                "`#[model(validate(..))]` takes `with = f` and `on = ..`",
+            ));
+        }
+    }
+    let Some(with) = with else {
+        return Err(Error::new(list.span(), "`validate(..)` needs `with = f`"));
+    };
+    Ok((with, contexts))
+}
+
 fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
     let mut out = ModelArgs {
         table: None,
@@ -439,6 +490,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
         implicit: Vec::new(),
         implicit_only: false,
         no_record_timestamps: false,
+        validators: Vec::new(),
         sti: None,
     };
     if args.is_empty() {
@@ -552,8 +604,18 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
                     "`#[model(key = ..)]` takes `none` or a tuple of fields `(a, b)`; for one key, name a field `id` or mark it `#[key]`",
                 ));
             }
-            ("schema" | "validate", _) => {
-                // TODO(spec §2.2): schema, validate.
+            ("validate", Meta::NameValue(pair)) => {
+                let Expr::Path(path) = &pair.value else {
+                    return Err(Error::new(
+                        pair.value.span(),
+                        "`validate` takes the path of a `fn(&Validator<Self>)`",
+                    ));
+                };
+                out.validators.push((path.path.clone(), Vec::new()));
+            }
+            ("validate", Meta::List(list)) => out.validators.push(parse_model_validator(list)?),
+            ("schema", _) => {
+                // TODO(spec §2.2): schema.
                 return Err(Error::new(
                     meta.span(),
                     format!("`#[model({name})]` is not supported yet"),
@@ -607,6 +669,9 @@ struct RelationDecl {
     autosave: Option<bool>,
     /// `validate` / `validate = false`: whether the graph validates the associated records (D114).
     validate: Option<bool>,
+    /// `size(min = n, max = m)` (D221): `validates_size_of` over the association; checked by
+    /// `valid_with(Relation.holding(..))`.
+    size: Option<(Option<Expr>, Option<Expr>)>,
     /// `nested(allow_destroy, limit = n, reject_if = f, update_only, index_errors)` (D124).
     nested: Option<NestedDecl>,
     /// `counter_cache = field`: the parent's count column (§6.6).
@@ -716,6 +781,7 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
         dependent: None,
         autosave: None,
         validate: None,
+        size: None,
         nested: None,
         counter_cache: None,
         scope: None,
@@ -832,6 +898,34 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                 } else {
                     decl.validate = Some(flag);
                 }
+            }
+            "size" => {
+                let Expr::Tuple(args) = &value else {
+                    return Err(Error::new(
+                        value.span(),
+                        "write `size(min = n)`, `size(max = n)` or `size(min = n, max = m)`",
+                    ));
+                };
+                let (mut min, mut max) = (None, None);
+                for arg in &args.elems {
+                    match arg {
+                        Expr::Assign(assign) => match &*assign.left {
+                            Expr::Path(left) if left.path.is_ident("min") => {
+                                min = Some((*assign.right).clone());
+                            }
+                            Expr::Path(left) if left.path.is_ident("max") => {
+                                max = Some((*assign.right).clone());
+                            }
+                            other => {
+                                return Err(Error::new(other.span(), "`size` takes `min = n` and `max = n`"))
+                            }
+                        },
+                        other => {
+                            return Err(Error::new(other.span(), "`size` takes `min = n` and `max = n`"))
+                        }
+                    }
+                }
+                decl.size = Some((min, max));
             }
             "nested" if kind != RelationKind::Habtm => {
                 let bare =
@@ -1015,6 +1109,8 @@ enum Generate {
 
 /// One `#[validate]` rule, as the statement the model's check runs.
 struct Rule {
+    /// The rule's name as written (`presence`, `length`, `unique`, ..), for `validators`.
+    name: String,
     /// A statement over `__d` (the draft), `__v` and `__e`; a `query` rule one over `__d`,
     /// `__db` and `__e` that may `.await`.
     stmt: Tokens,
@@ -1084,7 +1180,7 @@ fn parse_validate(
     let p = krate.clone();
     let col = quote!(Self::#ident);
     let metas = attr.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
-    let mut out: Vec<(Tokens, bool)> = Vec::new();
+    let mut out: Vec<(Tokens, bool, String)> = Vec::new();
     // `on = create`, `on = [create, special_case]`: the contexts of every rule of this
     // attribute (Rails' `validates :a, x, y, on: :create`).
     let mut contexts = Vec::new();
@@ -1126,6 +1222,9 @@ fn parse_validate(
                 query = true;
                 let mut scope: Vec<Ident> = Vec::new();
                 let (mut ci, mut allow_null, mut message) = (false, false, None);
+                // `conditions = f` (D221): `f: fn(&Draft<Self>) -> Cond<Self>` limits the rows
+                // that count (Rails `conditions: -> { where(approved: true) }`).
+                let mut conditions: Option<syn::Path> = None;
                 if let Meta::List(list) = &meta {
                     let pairs =
                         list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
@@ -1135,6 +1234,15 @@ fn parse_validate(
                             Meta::Path(path) if path.is_ident("allow_null") => allow_null = true,
                             Meta::NameValue(pair) if pair.path.is_ident("message") => {
                                 message = Some(string_value(&pair.value)?);
+                            }
+                            Meta::NameValue(pair) if pair.path.is_ident("conditions") => {
+                                let Expr::Path(path) = &pair.value else {
+                                    return Err(Error::new(
+                                        pair.value.span(),
+                                        "`conditions` takes the path of a `fn(&Draft<Self>) -> Cond<Self>`",
+                                    ));
+                                };
+                                conditions = Some(path.path.clone());
                             }
                             Meta::NameValue(pair) if pair.path.is_ident("scope") => {
                                 let items: Vec<&Expr> = match &pair.value {
@@ -1159,12 +1267,18 @@ fn parse_validate(
                                 return Err(Error::new(
                                     pair.span(),
                                     "expected `scope = column`, `scope = (a, b)`, \
-                                     `case_insensitive`, `allow_null` or `message = \"..\"`",
+                                     `case_insensitive`, `allow_null`, `conditions = f` or `message = \"..\"`",
                                 ));
                             }
                         }
                     }
                 }
+                let conditions_tokens = match &conditions {
+                    Some(path) => quote! {
+                        ::core::option::Option::Some(#p::validate::cond_node(#path(__d)))
+                    },
+                    None => quote!(::core::option::Option::None),
+                };
                 let add = match message {
                     Some(message) => {
                         quote! { __e.add_kind_with(#col, #p::error::ErrorKind::Taken, #message); }
@@ -1177,6 +1291,7 @@ fn parse_validate(
                         scope: &[#(#p::validate::column_name(Self::#scope)),*],
                         case_insensitive: #ci,
                         allow_null: #allow_null,
+                        conditions: #conditions_tokens,
                     };
                     if #p::__private::unique_taken::<Self, _>(__d, __db, &__spec).await? {
                         #add
@@ -1382,13 +1497,15 @@ fn parse_validate(
                 ));
             }
         };
-        out.push((rule, query));
+        out.push((rule, query, name.clone()));
     }
     Ok(out
         .into_iter()
-        .map(|(stmt, query)| Rule {
+        .filter(|(_, _, name)| name != "on")
+        .map(|(stmt, query, name)| Rule {
             stmt,
             query,
+            name,
             contexts: contexts.clone(),
         })
         .collect())
@@ -1613,12 +1730,17 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
             ),
         ));
     }
+    // `generate = f` may fill a key (a `Uuid` primary key, D221); the bare callback form may not.
+    let key_field = key_attr || name == "id";
     if generate.is_some()
-        && (managed || key_attr || name == "id" || lock_version || morph_attr.is_some())
+        && (managed
+            || (key_field && !matches!(generate, Some(Generate::Path(_))))
+            || lock_version
+            || morph_attr.is_some())
     {
         return Err(Error::new(
             field.span(),
-            "`#[column(generate)]` is for a plain column: not the key, a managed timestamp, a lock version or a `#[morph_to]`",
+            "`#[column(generate)]` is for a plain column (a key takes `generate = f`), not a managed timestamp, a lock version or a `#[morph_to]`",
         ));
     }
     if matches!(generate, Some(Generate::Callback)) {
@@ -1857,6 +1979,7 @@ struct Generator<'a> {
     implicit: Vec<Ident>,
     implicit_only: bool,
     no_record_timestamps: bool,
+    validators: Vec<(syn::Path, Vec<Ident>)>,
     params: bool,
     sti: Option<(&'a Ident, &'a [Expr])>,
     sti_within: Vec<syn::Path>,
@@ -1896,6 +2019,7 @@ impl<'a> Generator<'a> {
             implicit: args.implicit.clone(),
             implicit_only: args.implicit_only,
             no_record_timestamps: args.no_record_timestamps,
+            validators: args.validators.clone(),
             params: args.params,
             sti,
             sti_within: args
@@ -1944,18 +2068,22 @@ impl<'a> Generator<'a> {
     /// The names `on = name` rules give, besides `Create` and `Update`.
     fn named_contexts(&self) -> Vec<Ident> {
         let mut names: Vec<Ident> = Vec::new();
-        for rule in self.fields.iter().flat_map(|f| f.rules.iter()) {
-            for c in &rule.contexts {
-                if c != "Create" && c != "Update" && !names.contains(c) {
-                    names.push(c.clone());
-                }
+        let validator_contexts = self.validators.iter().flat_map(|(_, c)| c.iter());
+        let rule_contexts = self
+            .fields
+            .iter()
+            .flat_map(|f| f.rules.iter())
+            .flat_map(|r| r.contexts.iter());
+        for c in rule_contexts.chain(validator_contexts) {
+            if c != "Create" && c != "Update" && !names.contains(c) {
+                names.push(c.clone());
             }
         }
         names
     }
 
     fn has_rules(&self) -> bool {
-        self.fields.iter().any(|f| !f.rules.is_empty())
+        self.fields.iter().any(|f| !f.rules.is_empty()) || !self.validators.is_empty()
     }
 
     /// `<Model>Context`: the contexts a write of this model can run its rules in.
@@ -2683,7 +2811,7 @@ impl<'a> Generator<'a> {
                 }
             }
         });
-        let validated = self.fields.iter().any(|f| !f.rules.is_empty()).then(|| {
+        let validated = self.has_rules().then(|| {
             let ctx_enum = self.context_enum_name();
             let blocks_of = |query: bool| -> Vec<Tokens> {
                 self.fields
@@ -2723,7 +2851,31 @@ impl<'a> Generator<'a> {
                     })
                     .collect()
             };
-            let sync_blocks = blocks_of(false);
+            let rule_infos: Vec<Tokens> = self
+                .fields
+                .iter()
+                .flat_map(|f| f.rules.iter().map(move |r| (&f.column, &r.name)))
+                .map(|(column, rule)| quote!(#krate::validate::RuleInfo { column: #column, rule: #rule }))
+                .collect();
+            let mut sync_blocks = blocks_of(false);
+            // Model-level validators (D221): after the field rules, in the order written.
+            for (path, contexts) in &self.validators {
+                let call = quote! {
+                    {
+                        let __v = #p::Validator::new(__d);
+                        #path(&__v);
+                        __v.finish(__e);
+                    }
+                };
+                sync_blocks.push(if contexts.is_empty() {
+                    call
+                } else {
+                    let masks = contexts
+                        .iter()
+                        .map(|c| quote!(| #p::ValidationContext::mask(#ctx_enum::#c)));
+                    quote! { if __d.__in_context(0u64 #(#masks)*) #call }
+                });
+            }
             let query_blocks = blocks_of(true);
             let queries = (!query_blocks.is_empty()).then(|| {
                 quote! {
@@ -2742,6 +2894,7 @@ impl<'a> Generator<'a> {
             });
             quote! {
                 const VALIDATED: bool = true;
+                const RULES: &'static [#krate::validate::RuleInfo] = &[#(#rule_infos),*];
                 fn __validate(
                     __d: &#p::Draft<'_, Self>,
                     __e: &mut #krate::error::ValidationErrors,
@@ -3617,6 +3770,14 @@ impl<'a> Generator<'a> {
             let deprecated = relation.deprecated;
             let autosave_opt = opt(relation.autosave);
             let validate_opt = opt(relation.validate);
+            let size_bound = |bound: &Option<Expr>| match bound {
+                Some(expr) => quote!(::core::option::Option::Some((#expr) as usize)),
+                None => quote!(::core::option::Option::None),
+            };
+            let (size_min, size_max) = match &relation.size {
+                Some((min, max)) => (size_bound(min), size_bound(max)),
+                None => (size_bound(&None), size_bound(&None)),
+            };
             // D165: a `has_many`'s `counter_cache = col` names the owner's count column; only such
             // a relation is `Counted`, so `reset(relation)` of any other is a compile error.
             let counter_fn = match (&relation.counter_cache, relation.kind == RelationKind::HasMany) {
@@ -3660,6 +3821,8 @@ impl<'a> Generator<'a> {
                     #chain_fn
                     const AUTOSAVE: ::core::option::Option<bool> = #autosave_opt;
                     const VALIDATE: ::core::option::Option<bool> = #validate_opt;
+                    const SIZE_MIN: ::core::option::Option<usize> = #size_min;
+                    const SIZE_MAX: ::core::option::Option<usize> = #size_max;
                     fn hops() -> ::std::vec::Vec<#p::Hop> {
                         #hops
                     }
@@ -4583,6 +4746,16 @@ impl<'a> Generator<'a> {
                 }
             }
         });
+        let record_valid = self.has_key().then(|| {
+            quote! {
+                impl #p::Valid for #model {
+                    type Model = #model;
+                    fn __valid(&self) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
+                        #krate::Record::valid(self)
+                    }
+                }
+            }
+        });
         let validate_with_new = (self.has_rules() || self.callbacks).then(|| {
             quote! {
                 /// Like `validate`, and also the rules that query the database
@@ -4671,6 +4844,22 @@ impl<'a> Generator<'a> {
 
                 #validate_with_new
 
+                /// `validate` and the children this record would be saved with, checked against
+                /// their relations' `validate` and `size(..)` (`valid?` with
+                /// `validates_associated` / `validates_size_of`).
+                pub fn validate_children(
+                    &self,
+                    children: impl #p::ChildCheck,
+                ) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
+                    let mut errors = self.validate().err().unwrap_or_default();
+                    errors.children(children);
+                    if errors.is_empty() {
+                        ::core::result::Result::Ok(())
+                    } else {
+                        ::core::result::Result::Err(errors)
+                    }
+                }
+
                 /// Insert the row without reading it back: the number of rows
                 /// inserted, which is 1.
                 pub async fn insert<E>(self, db: &E) -> #p::Result<u64>
@@ -4690,6 +4879,18 @@ impl<'a> Generator<'a> {
                     Self::__generated(self.values)
                 }
             }
+
+            impl<#(#slots,)*> #p::Valid for #new_shape<(#(#slots,)*)>
+            where
+                #(#bounds,)*
+            {
+                type Model = #model;
+                fn __valid(&self) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
+                    #p::validate_new::<#model>(&Self::__generated(self.values.clone()))
+                }
+            }
+
+            #record_valid
 
             impl<State> #p::PartialRow<#model> for #new_shape<State> {
                 fn __partial(self) -> ::std::vec::Vec<(&'static str, #p::Bind)> {

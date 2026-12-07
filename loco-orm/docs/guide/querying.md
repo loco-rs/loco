@@ -4515,3 +4515,69 @@ pub struct Shop { pub id: Id<Shop>, pub name: String }
 Book::upsert(row).on_conflict(Book::name).update(Book::hits).run(db).await;   // Err(Configuration("No unique index found for name"))
 Book::upsert(row).on_conflict(Book::isbn).update(Book::name).run(db).await?;   // `isbn` is UNIQUE
 ```
+
+### Messages, interpolation and human names
+
+`message = "%{attribute} needs %{count}"` interpolates `%{attribute}` and `%{count}`. `Topic::human_name()`
+is `model_name.human`, `Topic::title.human_name()` is `human_attribute_name` (`Price estimate`,
+`Author name`). `loco_orm::messages::Messages` is the typed form of Rails' translation lookup: build
+overrides keyed by `ErrorKind`, model, column or relation and pass it where you render errors:
+
+```rust,ignore
+let messages = Messages::new()
+    .message(&ErrorKind::Taken, "is already used")                         // every model
+    .model_message::<Topic>(&ErrorKind::Taken, "is a duplicate topic")      // one model
+    .attribute_message(Topic::title, &ErrorKind::Taken, "title is taken");  // one column
+let errors = messages.translate::<Topic>(&errors);   // attribute, model, record-wide, global, built-in
+```
+
+`messages_and_human_names` in `tests/va_features.rs` runs it. One `Messages` is one locale; locale
+fallback (`en-US` to `en`) is a known gap (`i18n-locale`).
+
+### `validates_associated` and `validates_size_of` on a relation
+
+`size(min, max)` and `validate` are options of the relation. The owner is checked together with the
+children it holds, built or loaded; no association is read behind your back:
+
+```rust,ignore
+#[has_many(pets: Pet, foreign_key = owner_id, size(min = 1, max = 2))]   // validates_size_of
+#[belongs_to(topic: Topic, validate)]                                     // validates_associated
+
+owner.valid_with(Owner::pets.holding(&pets))?;                  // a stored owner
+NewOwner::validate_children(&shape, Owner::pets.holding(&pets))?; // a new one
+```
+
+A failure is filed under the relation: `is invalid`, `too_short`, `too_long`. A `Graph` checks `size(..)`
+over what is attached when it validates. `declarative_children` in `tests/va_features.rs` runs it.
+## 121. Model-level validation, `valid()` and `validates_associated` (VA, D221)
+
+`#[model(validate = f)]` is Rails' `validate :check`: a function over the whole record, for a rule that
+reads two columns or is about no column. `f` takes a `Validator<Self>`; it sees the record as the write
+leaves it (the value the write sets, else the stored one) and files errors with `error`, `error_kind`
+and `base`. It runs wherever the field rules run (create, update, `insert_many`, `upsert`,
+`upsert_many`, `validate()`), after them, and on every update. `validate(with = f, on = create)` limits
+it to a context.
+
+```rust,ignore
+#[model(table = "bookings", validate = ends_after_start, validate(with = not_in_the_past, on = create))]
+pub struct Booking { pub id: Id<Booking>, pub starts: i64, pub ends: i64 }
+
+fn ends_after_start(v: &Validator<Booking>) {
+    if let (Some(starts), Some(ends)) = (v.get(Booking::starts), v.get(Booking::ends)) {
+        if ends <= starts { v.error(Booking::ends, "must be after the start"); }
+    }
+}
+```
+
+`record.valid()` is `valid?` on a loaded record: every rule over every column (a changeset checks only
+the columns it sets). `errors.associated(Owner::items, results)` files one `is invalid` under the
+relation when any of the associated records' own `validate()` / `valid()` failed (Rails
+`validates_associated`); `associated_with(.., "message")` is `message:`. A `Uuid` key the application
+generates is `#[key] #[column(generate = Uuid::new_v4)] pub id: Uuid`.
+
+`tests/va_features.rs` runs this page on SQLite and Postgres (`guide_model_validate`,
+`associated_validation`, `generated_uuid_key`).
+
+`unique(conditions = f)` is Rails' `conditions: -> { where(approved: true) }`: `f` takes the draft
+(`fn(&Draft<Topic>) -> Cond<Topic>`) and only the rows it selects can make the value taken.
+`unique_conditions` in `tests/va_features.rs` runs it.

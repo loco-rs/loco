@@ -60,7 +60,7 @@ fn is_collection<R: Relation>() -> bool {
 }
 
 /// Rails' `reflection.validate?`.
-fn validates<R: Relation>() -> bool {
+pub(crate) fn validates<R: Relation>() -> bool {
     R::VALIDATE.unwrap_or(R::AUTOSAVE == Some(true) || is_collection::<R>())
 }
 
@@ -360,6 +360,22 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         }
         self.kids
             .__validate(&mut errors, self.indexed, &mut Vec::new());
+        // `size(min, max)` over the records attached to a relation (D221).
+        let mut sizes = Vec::new();
+        self.kids.__sizes(&mut sizes);
+        let mut done: Vec<&'static str> = Vec::new();
+        for (name, min, max) in &sizes {
+            if done.contains(name) {
+                continue;
+            }
+            done.push(name);
+            let len = sizes.iter().filter(|(n, _, _)| n == name).count();
+            if let Some(count) = min.filter(|c| len < *c) {
+                errors.push_named(name, ErrorKind::TooShort { count });
+            } else if let Some(count) = max.filter(|c| len > *c) {
+                errors.push_named(name, ErrorKind::TooLong { count });
+            }
+        }
         if errors.is_empty() {
             Ok(())
         } else {
@@ -495,10 +511,50 @@ impl ValidationErrors {
         }
     }
 
+    /// `validates_associated` (D221): file `is invalid` under `relation` when any of the
+    /// associated records' own validations failed (one error however many failed, Rails'
+    /// `validates_associated`). Each item is what `valid()` / `validate()` of the associated
+    /// record answered.
+    pub fn associated<R: Relation, I>(&mut self, _relation: R, results: I)
+    where
+        I: IntoIterator<Item = Result<(), ValidationErrors>>,
+    {
+        if results.into_iter().any(|r| r.is_err()) {
+            self.push_named(R::NAME, ErrorKind::Invalid);
+        }
+    }
+
+    /// `validates_size_of :items, within: 1..2` (D221): the association holds `len` records;
+    /// outside `min..=max` files `too_short` / `too_long` under the relation (Rails counts the
+    /// association target, built records included).
+    pub fn size_of<R: Relation>(&mut self, _relation: R, len: usize, min: Option<usize>, max: Option<usize>) {
+        if let Some(count) = min.filter(|c| len < *c) {
+            self.push_named(R::NAME, ErrorKind::TooShort { count });
+        } else if let Some(count) = max.filter(|c| len > *c) {
+            self.push_named(R::NAME, ErrorKind::TooLong { count });
+        }
+    }
+
+    /// [`associated`](Self::associated) with a message of your own (`message: ".."`).
+    pub fn associated_with<R: Relation, I>(&mut self, _relation: R, results: I, message: &str)
+    where
+        I: IntoIterator<Item = Result<(), ValidationErrors>>,
+    {
+        if results.into_iter().any(|r| r.is_err()) {
+            self.push_entry(R::NAME.to_owned(), ErrorKind::Invalid, message.to_owned());
+        }
+    }
+
     /// The messages filed under a relation of the graph (Rails `errors["account"]`: `is
     /// invalid`, for a relation without `autosave`).
     pub fn on_relation<R: Relation>(&self, _relation: R) -> impl Iterator<Item = &str> {
         self.under(R::NAME).map(|(_, message)| message)
+    }
+
+    /// The kinds filed under a relation of the graph (`too_short` / `too_long` of `size(..)`,
+    /// `invalid` of `validates_associated`).
+    pub fn kinds_on_relation<R: Relation>(&self, _relation: R) -> impl Iterator<Item = &ErrorKind> {
+        self.under(R::NAME).map(|(kind, _)| kind)
     }
 
     /// The messages filed under `relation.column` (Rails `errors["ship.name"]`).
@@ -553,6 +609,9 @@ pub trait Kids<M: Keyed + Writable>: Send {
     fn __precheck(&self) -> Result<()> {
         Ok(())
     }
+    /// One entry per attached record of a relation with `size(..)`: name, min, max (D221).
+    #[doc(hidden)]
+    fn __sizes(&self, _out: &mut Vec<(&'static str, Option<usize>, Option<usize>)>) {}
     #[doc(hidden)]
     fn __validate(
         &self,
@@ -639,6 +698,10 @@ where
     fn __reads(&self) -> bool {
         self.0.__reads() || self.1.__reads()
     }
+    fn __sizes(&self, out: &mut Vec<(&'static str, Option<usize>, Option<usize>)>) {
+        self.1.__sizes(out);
+        self.0.__sizes(out);
+    }
     fn __precheck(&self) -> Result<()> {
         self.1.__precheck()?;
         self.0.__precheck()
@@ -671,6 +734,9 @@ pub trait Kid<M: Keyed + Writable>: Send {
     fn __precheck(&self) -> Result<()> {
         Ok(())
     }
+    /// One entry for a relation with `size(..)`: name, min, max (D221).
+    #[doc(hidden)]
+    fn __sizes(&self, _out: &mut Vec<(&'static str, Option<usize>, Option<usize>)>) {}
     #[doc(hidden)]
     fn __validate(
         &self,
@@ -789,6 +855,11 @@ where
     R::Target: Keyed + Writable,
     G: Pending<R::Target>,
 {
+    fn __sizes(&self, out: &mut Vec<(&'static str, Option<usize>, Option<usize>)>) {
+        if R::SIZE_MIN.is_some() || R::SIZE_MAX.is_some() {
+            out.push((R::NAME, R::SIZE_MIN, R::SIZE_MAX));
+        }
+    }
     fn __validate(
         &self,
         errors: &mut ValidationErrors,
