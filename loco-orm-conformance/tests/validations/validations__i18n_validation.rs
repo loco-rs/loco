@@ -41,8 +41,7 @@ async fn validations__i18n_validation__test_validates_associated_on_generated_me
 #[tokio::test]
 async fn validations__i18n_validation__test_validates_associated_finds_custom_model_key_translation(
 ) {
-    let cx = Cx::new(&[]).await;
-    let _tx = cx.tx().await;
+    let _cx = Cx::new(&[]).await;
     // The model-scope `replies.invalid` wins over the record-wide `invalid`.
     let m = Messages::new()
         .relation_message(VaTopic::replies, &ErrorKind::Invalid, "custom message")
@@ -54,8 +53,7 @@ async fn validations__i18n_validation__test_validates_associated_finds_custom_mo
 #[tokio::test]
 async fn validations__i18n_validation__test_validates_associated_finds_global_default_translation()
 {
-    let cx = Cx::new(&[]).await;
-    let _tx = cx.tx().await;
+    let _cx = Cx::new(&[]).await;
     let m = Messages::new().message(&ErrorKind::Invalid, "global message");
     let errors = m.translate::<VaTopic>(&replied_topic_errors());
     check("L85", &errors.on_relation(VaTopic::replies).collect::<Vec<_>>());

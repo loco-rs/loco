@@ -463,6 +463,17 @@ fn messages_and_human_names() {
     let rewritten = attribute.translate::<Topic>(&errs);
     assert_eq!(rewritten.on(Topic::title).collect::<Vec<_>>(), ["attribute taken Title"]);
     assert_eq!(rewritten.on(Topic::approved).collect::<Vec<_>>(), ["mine"]);
+    // A rule's own message is kept even when it equals the built-in text, and `translate` names
+    // attributes the way `generate_message` does.
+    let mut same = ValidationErrors::new();
+    same.add_kind_with(Topic::title, ErrorKind::Taken, "has already been taken");
+    same.add_kind(Topic::approved, ErrorKind::Taken);
+    let renamed = Messages::new()
+        .default_message(&ErrorKind::Taken, "%{attribute} is used")
+        .attribute_name(Topic::approved, "active flag");
+    let out = renamed.translate::<Topic>(&same);
+    assert_eq!(out.on(Topic::title).collect::<Vec<_>>(), ["has already been taken"]);
+    assert_eq!(out.on(Topic::approved).collect::<Vec<_>>(), ["active flag is used"]);
     let named = Messages::new().attribute_name(Topic::title, "headline");
     assert_eq!(named.human_attribute_name(Topic::title), "headline");
     assert_eq!(

@@ -188,6 +188,9 @@ impl ErrorKind {
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct ValidationErrors {
     errors: Vec<(String, ErrorKind, String)>,
+    /// Indices of the entries whose message the rule or caller wrote (`message = ".."`, `add`):
+    /// a message catalog leaves those alone.
+    explicit: Vec<usize>,
 }
 
 impl ValidationErrors {
@@ -204,6 +207,7 @@ impl ValidationErrors {
             ErrorKind::Custom,
             message.into(),
         ));
+        self.explicit.push(self.errors.len() - 1);
     }
 
     /// Record a typed failure for a column with the kind's default message
@@ -227,6 +231,7 @@ impl ValidationErrors {
             None,
         );
         self.errors.push((key.to_string(), kind, message));
+        self.explicit.push(self.errors.len() - 1);
     }
 
     /// The kinds recorded for a column: `errors.kinds_on(Topic::title)`
@@ -318,7 +323,17 @@ impl ValidationErrors {
 
     /// Move another set's failures in, after these (Rails `errors.merge!`).
     pub fn append(&mut self, mut other: Self) {
+        let base = self.errors.len();
+        self.explicit.extend(other.explicit.iter().map(|i| i + base));
         self.errors.append(&mut other.errors);
+    }
+
+    /// Every failure with whether its message was written by the rule or caller (not the
+    /// kind's built-in text): name, kind, message, explicit.
+    pub fn details_flagged(&self) -> impl Iterator<Item = (&str, &ErrorKind, &str, bool)> {
+        self.errors.iter().enumerate().map(|(i, (name, kind, message))| {
+            (name.as_str(), kind, message.as_str(), self.explicit.contains(&i))
+        })
     }
 
     /// How many failures are recorded (Rails `errors.count`).

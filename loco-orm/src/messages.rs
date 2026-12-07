@@ -137,14 +137,19 @@ impl Messages {
             .or_else(|| self.global.iter().rev().find_map(later))
     }
 
-    /// `human_attribute_name`: the override, else the humanised column name.
-    #[must_use]
-    pub fn human_attribute_name<C: Column>(&self, column: C) -> String {
+    /// The name a message calls an attribute: the override, else the humanised name.
+    fn attribute_label(&self, model: &str, attribute: &str) -> String {
         self.names
             .iter()
             .rev()
-            .find(|(m, a, _)| *m == <C::Model as Model>::NAME && *a == C::NAME)
-            .map_or_else(|| column.human_name(), |(_, _, n)| n.clone())
+            .find(|(m, a, _)| *m == model && *a == attribute)
+            .map_or_else(|| humanize(attribute), |(_, _, n)| n.clone())
+    }
+
+    /// `human_attribute_name`: the override, else the humanised column name.
+    #[must_use]
+    pub fn human_attribute_name<C: Column>(&self, _column: C) -> String {
+        self.attribute_label(<C::Model as Model>::NAME, C::NAME)
     }
 
     /// Rails `errors.generate_message(:title, :taken, message: .., value: ..)`: `message` when
@@ -171,11 +176,11 @@ impl Messages {
     #[must_use]
     pub fn translate<M: Model>(&self, errors: &ValidationErrors) -> ValidationErrors {
         let mut out = ValidationErrors::new();
-        for (name, kind, message) in errors.details() {
+        for (name, kind, message, explicit) in errors.details_flagged() {
             let text = match self.pick(M::NAME, name, kind.code()) {
-                Some(text) if message == kind.message() => interpolate(
+                Some(text) if !explicit => interpolate(
                     text,
-                    Some(&humanize(name)),
+                    Some(&self.attribute_label(M::NAME, name)),
                     kind.count().as_deref(),
                     None,
                 ),

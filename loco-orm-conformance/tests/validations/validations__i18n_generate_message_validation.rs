@@ -16,24 +16,27 @@ fn gap(slug: &str) -> bool {
 #[tokio::test]
 async fn validations__i18n_generate_message_validation__test_generate_message_invalid_with_default_message(
 ) {
-    let cx = Cx::new(&[]).await;
-    let _tx = cx.tx().await;
-    check("L29", &ErrorKind::Invalid.message());
+    let _cx = Cx::new(&[]).await;
+    check(
+        "L29",
+        &Messages::new().generate_message(VaTopic::title, &ErrorKind::Invalid, None, Some("title")),
+    );
 }
 
 #[tokio::test]
 async fn validations__i18n_generate_message_validation__test_generate_message_taken_with_default_message(
 ) {
-    let cx = Cx::new(&[]).await;
-    let _tx = cx.tx().await;
-    check("L38", &ErrorKind::Taken.message());
+    let _cx = Cx::new(&[]).await;
+    check(
+        "L38",
+        &Messages::new().generate_message(VaTopic::title, &ErrorKind::Taken, None, Some("title")),
+    );
 }
 
 #[tokio::test]
 async fn validations__i18n_generate_message_validation__test_recordinvalid_exception_can_be_localized(
 ) {
-    let cx = Cx::new(&[]).await;
-    let _tx = cx.tx().await;
+    let _cx = Cx::new(&[]).await;
     let mut errors = ValidationErrors::new();
     errors.add_kind(VaTopic::title, ErrorKind::Invalid);
     errors.add_kind(VaTopic::title, ErrorKind::Blank);
@@ -42,8 +45,7 @@ async fn validations__i18n_generate_message_validation__test_recordinvalid_excep
 
 #[tokio::test]
 async fn validations__i18n_generate_message_validation__test_generate_message_invalid_with_custom_message() {
-    let cx = Cx::new(&[]).await;
-    let _tx = cx.tx().await;
+    let _cx = Cx::new(&[]).await;
     let m = Messages::new();
     check(
         "L33",
@@ -53,8 +55,7 @@ async fn validations__i18n_generate_message_validation__test_generate_message_in
 
 #[tokio::test]
 async fn validations__i18n_generate_message_validation__test_generate_message_taken_with_custom_message() {
-    let cx = Cx::new(&[]).await;
-    let _tx = cx.tx().await;
+    let _cx = Cx::new(&[]).await;
     let m = Messages::new();
     check(
         "L42",
@@ -64,8 +65,7 @@ async fn validations__i18n_generate_message_validation__test_generate_message_ta
 
 #[tokio::test]
 async fn validations__i18n_generate_message_validation__test_recordinvalid_exception_translation_falls_back_to_the_errors_namespace() {
-    let cx = Cx::new(&[]).await;
-    let _tx = cx.tx().await;
+    let _cx = Cx::new(&[]).await;
     let mut errors = ValidationErrors::new();
     errors.add_kind(VaTopic::title, ErrorKind::Blank);
     let m = Messages::new().record_invalid("fallback message");
@@ -74,32 +74,28 @@ async fn validations__i18n_generate_message_validation__test_recordinvalid_excep
 
 #[tokio::test]
 async fn validations__i18n_generate_message_validation__test_translation_for_taken_can_be_overridden() {
-    let cx = Cx::new(&[]).await;
-    let _tx = cx.tx().await;
+    let _cx = Cx::new(&[]).await;
     let m = Messages::new().default_message(&ErrorKind::Taken, "Custom taken message");
     check("L66", &m.generate_message(VaTopic::title, &ErrorKind::Taken, None, Some("title")));
 }
 
 #[tokio::test]
 async fn validations__i18n_generate_message_validation__test_translation_for_taken_can_be_overridden_in_activerecord_scope() {
-    let cx = Cx::new(&[]).await;
-    let _tx = cx.tx().await;
+    let _cx = Cx::new(&[]).await;
     let m = Messages::new().message(&ErrorKind::Taken, "Custom taken message");
     check("L73", &m.generate_message(VaTopic::title, &ErrorKind::Taken, None, Some("title")));
 }
 
 #[tokio::test]
 async fn validations__i18n_generate_message_validation__test_translation_for_taken_can_be_overridden_in_activerecord_model_scope() {
-    let cx = Cx::new(&[]).await;
-    let _tx = cx.tx().await;
+    let _cx = Cx::new(&[]).await;
     let m = Messages::new().model_message::<VaTopic>(&ErrorKind::Taken, "Custom taken message");
     check("L80", &m.generate_message(VaTopic::title, &ErrorKind::Taken, None, Some("title")));
 }
 
 #[tokio::test]
 async fn validations__i18n_generate_message_validation__test_translation_for_taken_can_be_overridden_in_activerecord_attributes_scope() {
-    let cx = Cx::new(&[]).await;
-    let _tx = cx.tx().await;
+    let _cx = Cx::new(&[]).await;
     let m = Messages::new().attribute_message(VaTopic::title, &ErrorKind::Taken, "Custom taken message");
     check("L87", &m.generate_message(VaTopic::title, &ErrorKind::Taken, None, Some("title")));
 }
