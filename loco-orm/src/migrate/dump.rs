@@ -11,7 +11,8 @@
 use std::fmt::Write as _;
 
 use super::reflect::{
-    DbAction, DbCheck, DbColumn, DbEnum, DbForeignKey, DbIndex, DbTable, DbVirtualTable, Reflect as _,
+    DbAction, DbCheck, DbColumn, DbEnum, DbForeignKey, DbIndex, DbTable, DbVirtualTable,
+    Reflect as _,
 };
 use crate::ast::Statement;
 use crate::error::{Dialect, Result};

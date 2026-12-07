@@ -1933,6 +1933,10 @@ async fn migration__test_add_and_remove_index() {
         return;
     }
     let mut m = Mig::new().await;
+    // The schema is database-wide, not in the scratch search path: clear a stale one.
+    m.execute("DROP SCHEMA IF EXISTS my_schema CASCADE")
+        .await
+        .unwrap_or_else(|e| panic!("drop_schema: {e}"));
     m.apply(|s| s.create_schema("my_schema"))
         .await
         .unwrap_or_else(|e| panic!("create_schema: {e}"));
@@ -1958,6 +1962,10 @@ async fn migration__test_add_and_remove_index() {
     .unwrap_or_else(|e| panic!("remove_index: {e}"));
     let exists = m.catalog().index_exists("my_schema.values", &["value"]).await;
     check("L1235", &exists);
+    // `ensure connection.drop_schema("my_schema")`.
+    m.apply(|s| s.drop_schema("my_schema"))
+        .await
+        .unwrap_or_else(|e| panic!("drop_schema: {e}"));
 }
 
 /// `people (id)` with the one row `Person.where(id: 1)` finds.
