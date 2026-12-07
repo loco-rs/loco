@@ -792,6 +792,7 @@ impl<M: Model, S, L> Query<M, S, L> {
                 binds: statement.binds,
                 reports: Vec::new(),
                 skip_cache: true,
+                internal: false,
             })
             .await?;
         let mut plan = String::new();
