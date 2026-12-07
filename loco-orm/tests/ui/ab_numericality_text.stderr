@@ -1,0 +1,18 @@
+error[E0277]: the trait bound `String: loco_orm::validate::Numeric` is not satisfied
+ --> tests/ui/ab_numericality_text.rs:4:1
+  |
+4 | #[model(table = "ab_notes")]
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `loco_orm::validate::Numeric` is not implemented for `String`
+  |
+  = help: the following other types implement trait `loco_orm::validate::Numeric`:
+            f32
+            f64
+            i16
+            i32
+            i64
+note: required by a bound in `numericality`
+ --> src/validate.rs
+  |
+  | pub fn numericality<T: Numeric>(value: Option<&T>) -> Option<ErrorKind> {
+  |                        ^^^^^^^ required by this bound in `numericality`
+  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

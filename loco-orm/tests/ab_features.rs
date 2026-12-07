@@ -139,6 +139,17 @@ async fn guide_through_counter_page(db: &Db, ddl: &[&str]) -> Result<()> {
     );
     assert_eq!(Post::find(post.id, db).await?.tags_count, Some(0));
 
+    // `clear` and `replace` delete join rows the same way.
+    let a = post.assoc(Post::tags).create(Tag::new().name("a"), db).await?;
+    let b = post.assoc(Post::tags).create(Tag::new().name("b"), db).await?;
+    assert_eq!(Post::find(post.id, db).await?.tags_count, Some(2));
+    post.assoc(Post::tags).replace(&[a.clone()], db).await?;
+    assert_eq!(Post::find(post.id, db).await?.tags_count, Some(1));
+    post.assoc(Post::tags).replace(&[a, b], db).await?;
+    assert_eq!(Post::find(post.id, db).await?.tags_count, Some(2));
+    post.assoc(Post::tags).clear(db).await?;
+    assert_eq!(Post::find(post.id, db).await?.tags_count, Some(0));
+
     // `validates_numericality_of :pitch`: a missing number is `not_a_number`.
     let missing = TuningPeg::new().create(db).await.unwrap_err();
     assert_eq!(
@@ -147,8 +158,8 @@ async fn guide_through_counter_page(db: &Db, ddl: &[&str]) -> Result<()> {
     );
     let peg = TuningPeg::new().pitch(440.0).create(db).await?;
     assert_eq!(peg.pitch, Some(440.0));
-    assert_eq!(ErrorKind::NotANumber.code(), "not_a_number");
-    assert_eq!(ErrorKind::NotANumber.message(), "is not a number");
+    assert_eq!(ErrorKind::NotANumber { value: None }.code(), "not_a_number");
+    assert_eq!(ErrorKind::NotANumber { value: None }.message(), "is not a number");
     Ok(())
 }
 

@@ -64,11 +64,19 @@ pub fn presence<T: Blank>(value: Option<&T>) -> Option<ErrorKind> {
         .then_some(ErrorKind::Blank)
 }
 
+/// A column type `numericality` accepts: a number. A text column is refused at compile time
+/// (it would pass any text).
+pub trait Numeric {}
+macro_rules! numeric {
+    ($($t:ty),*) => {$(impl Numeric for $t {})*};
+}
+numeric!(i16, i32, i64, f32, f64);
+
 /// `numericality`: the column holds a number. A typed number column cannot hold anything
 /// else, so only NULL fails (Rails' `not_a_number` with a `nil` value).
 #[must_use]
-pub fn numericality<T>(value: Option<&T>) -> Option<ErrorKind> {
-    value.is_none().then_some(ErrorKind::NotANumber)
+pub fn numericality<T: Numeric>(value: Option<&T>) -> Option<ErrorKind> {
+    value.is_none().then_some(ErrorKind::NotANumber { value: None })
 }
 
 /// `absence`: NULL or blank.

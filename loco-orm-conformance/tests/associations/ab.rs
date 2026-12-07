@@ -347,13 +347,13 @@ fn peg_kinds(
 
 #[tokio::test]
 async fn autosave_association__test_errors_should_be_indexed_when_passed_as_array() {
-    let cx = Cx::new(&[]).await;
-    let _tx = cx.tx().await;
-    use loco_orm::error::ErrorKind::NotANumber;
+    // `check` needs a test in progress; `Graph::validate` takes no database.
+    let _cx = Cx::new(&[]).await;
+    let not_a_number = loco_orm::error::ErrorKind::NotANumber { value: None };
     // `tuning_peg_invalid.valid?` is false for `not_a_number`; the valid one passes.
     check(
         "L604",
-        &(peg_kinds(Graph::create(TuningPeg::new()).validate()) == Some(vec![NotANumber])),
+        &(peg_kinds(Graph::create(TuningPeg::new()).validate()) == Some(vec![not_a_number.clone()])),
     );
     check(
         "L605",
@@ -383,25 +383,31 @@ async fn autosave_association__test_errors_should_be_indexed_when_passed_as_arra
     );
 }
 
-/// `errors.details`: Rails adds the offending value, `nil` for a missing number.
+/// `errors.details`: Rails adds the rejected value (`nil` for a missing number), which the
+/// error carries.
 fn details_with_value<'a>(
     kinds: impl Iterator<Item = &'a loco_orm::error::ErrorKind>,
 ) -> serde_json::Value {
     serde_json::Value::Array(
         kinds
-            .map(|k| serde_json::json!({ ":error": { "__sym": k.code() }, ":value": null }))
+            .map(|k| match k {
+                loco_orm::error::ErrorKind::NotANumber { value } => {
+                    serde_json::json!({ ":error": { "__sym": k.code() }, ":value": value })
+                }
+                other => serde_json::json!({ ":error": { "__sym": other.code() } }),
+            })
             .collect(),
     )
 }
 
 #[tokio::test]
 async fn autosave_association__test_errors_details_should_be_indexed_when_passed_as_array() {
-    let cx = Cx::new(&[]).await;
-    let _tx = cx.tx().await;
-    use loco_orm::error::ErrorKind::NotANumber;
+    // `check` needs a test in progress; `Graph::validate` takes no database.
+    let _cx = Cx::new(&[]).await;
+    let not_a_number = loco_orm::error::ErrorKind::NotANumber { value: None };
     check(
         "L651",
-        &(peg_kinds(Graph::create(TuningPeg::new()).validate()) == Some(vec![NotANumber])),
+        &(peg_kinds(Graph::create(TuningPeg::new()).validate()) == Some(vec![not_a_number.clone()])),
     );
     check(
         "L652",

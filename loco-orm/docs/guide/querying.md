@@ -3964,8 +3964,6 @@ owner, so a nested load reads that row's relations only: `Author::query().with(A
 decodes the newest post's comments, not every post's.
 
 `tests/ij_features.rs` runs this page on SQLite and Postgres (`guide_join_page`), with the statements as sent snapshotted.
-
-
 ## 98. `excluding`, `in_order_of`, and a composite-key bulk delete (RQ, D196)
 
 `excluding` leaves records out (Rails `excluding` / `without`): `id != ?` for one, `id NOT IN (..)`
@@ -4046,10 +4044,9 @@ over an empty set.
 `tests/cd_features.rs` runs this page on SQLite and Postgres (`guide_morph_counter_page`,
 `a_merged_join_to_a_table_already_read_is_aliased`, `a_merge_takes_the_from_of_the_merged_query`).
 
-
 ## 102. Deleting join rows moves the join's counter, `numericality` (AB, D200)
 
-Rails' `post.tags.delete(tag)` deletes the join rows in one `DELETE` and still moves the counter the join model keeps on
+Rails' `post.tags.delete(tag)` (and `clear`, `replace`) deletes the join rows in one `DELETE` and still moves the counter the join model keeps on
 its owner (`tags_count`). The join row is deleted by key and counted down, as `has_many ... dependent: :delete_all` does:
 
 ```rust,ignore
@@ -4059,7 +4056,8 @@ post.assoc(Post::tags).delete(&tag, db).await?;                                 
 ```
 
 `#[validate(numericality)]` is `validates_numericality_of` for a typed number column: a number column holds nothing but a
-number, so the rule fails on `NULL` only, as `ErrorKind::NotANumber` (`not_a_number`, "is not a number"). Used on a child of
+number, so the rule fails on `NULL` only, as `ErrorKind::NotANumber { value: None }` (`not_a_number`, "is not a number"). The
+rule takes number types only (`i16`, `i32`, `i64`, `f32`, `f64`); on a `String` field the model does not compile. Used on a child of
 an indexed `has_many`, it files under `tuning_pegs[1].pitch`.
 
 ```rust,ignore
