@@ -199,6 +199,25 @@ impl HopScope {
     /// The relation's own scope over the target's default scope (Rails `scope.merge!`): a
     /// condition on a column the default scope also tests replaces it, so
     /// `-> { where(skimmer: [true, false]) }` reads past `default_scope { where(skimmer: true) }`.
+    fn unscope(&mut self, clauses: &[crate::ast::Clause], columns: &[(&'static str, &'static str)]) {
+        use crate::ast::Clause;
+        for clause in clauses {
+            match clause {
+                Clause::Where => self.filter = None,
+                Clause::Order => self.order.clear(),
+                Clause::Limit => self.limit = None,
+                Clause::Offset => self.offset = None,
+                Clause::Distinct => self.distinct = false,
+                _ => {}
+            }
+        }
+        for (table, column) in columns {
+            if let Some(filter) = self.filter.take() {
+                self.filter = filter.without_conditions_on(table, column);
+            }
+        }
+    }
+
     fn merge_over(&mut self, other: Self) {
         self.merge_filter(other.filter.clone(), true);
         self.merge_rest(other);
@@ -247,8 +266,13 @@ pub(crate) fn apply_owner_shape(ast: &mut SelectAst, hops: &[Hop]) {
 #[doc(hidden)]
 pub fn scope_last<M: Model, S>(hops: &mut [Hop], f: fn(Query<M>) -> Query<M, S>) {
     // The default scope is already on the link (`default_hop_scope`).
-    let scope = hop_scope_of(f(Query::<M>::raw()).into_ast());
+    let ast = f(Query::<M>::raw()).into_ast();
+    let (clauses, columns) = (ast.unscoped.clone(), ast.unscoped_columns.clone());
+    let scope = hop_scope_of(ast);
     if let Some(last) = hops.last_mut() {
+        // An `unscope` inside the scope acts on the default scope under it (Rails'
+        // `Merger` applies the scope's `unscope_values` first, D201).
+        last.scope.unscope(&clauses, &columns);
         last.scope.merge_over(scope);
     }
 }
