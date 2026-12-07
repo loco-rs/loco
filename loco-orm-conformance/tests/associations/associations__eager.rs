@@ -864,7 +864,7 @@ async fn associations__eager__test_finding_with_includes_on_null_composite_belon
     let (found, sql) = capture(
         CrBook::query()
             .with(CrBook::order)
-            .find((*book.author_id.get(), book.id), &tx),
+            .find((book.author_id, book.id), &tx),
     )
     .await;
     check("L349/1:assert_equal", &sql.statements.len());
