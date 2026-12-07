@@ -4639,7 +4639,7 @@ children it holds, built or loaded; no association is read behind your back:
 #[belongs_to(topic: Topic, validate)]                                     // validates_associated
 
 owner.valid_with(Owner::pets.holding(&pets))?;                  // a stored owner
-NewOwner::validate_children(&shape, Owner::pets.holding(&pets))?; // a new one
+shape.validate_children(Owner::pets.holding(&pets))?;           // a new one
 ```
 
 A failure is filed under the relation: `is invalid`, `too_short`, `too_long`. A `Graph` checks `size(..)`

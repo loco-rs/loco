@@ -68,6 +68,10 @@ pub(crate) fn validates<R: Relation>() -> bool {
     R::VALIDATE.unwrap_or(R::AUTOSAVE == Some(true) || is_collection::<R>())
 }
 
+/// One attached record of a relation with `size(..)`: name, min, max, whether it counts (not
+/// marked for destruction).
+type Sized = (&'static str, Option<usize>, Option<usize>, bool);
+
 /// A `belongs_to` relation (emitted by `#[model]`).
 pub trait Parent: Relation {}
 
@@ -506,12 +510,12 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         let mut sizes = Vec::new();
         self.kids.__sizes(&mut sizes);
         let mut done: Vec<&'static str> = Vec::new();
-        for (name, min, max) in &sizes {
+        for (name, min, max, _) in &sizes {
             if done.contains(name) {
                 continue;
             }
             done.push(name);
-            let len = sizes.iter().filter(|(n, _, _)| n == name).count();
+            let len = sizes.iter().filter(|(n, _, _, counted)| n == name && *counted).count();
             if let Some(count) = min.filter(|c| len < *c) {
                 errors.push_named(name, ErrorKind::TooShort { count });
             } else if let Some(count) = max.filter(|c| len > *c) {
@@ -827,7 +831,7 @@ pub trait Kids<M: Keyed + Writable>: Send {
     }
     /// One entry per attached record of a relation with `size(..)`: name, min, max (D221).
     #[doc(hidden)]
-    fn __sizes(&self, _out: &mut Vec<(&'static str, Option<usize>, Option<usize>)>) {}
+    fn __sizes(&self, _out: &mut Vec<Sized>) {}
     #[doc(hidden)]
     fn __validate(
         &self,
@@ -914,7 +918,7 @@ where
     fn __reads(&self) -> bool {
         self.0.__reads() || self.1.__reads()
     }
-    fn __sizes(&self, out: &mut Vec<(&'static str, Option<usize>, Option<usize>)>) {
+    fn __sizes(&self, out: &mut Vec<Sized>) {
         self.1.__sizes(out);
         self.0.__sizes(out);
     }
@@ -1014,7 +1018,7 @@ pub trait Kid<M: Keyed + Writable>: Send {
     }
     /// One entry for a relation with `size(..)`: name, min, max (D221).
     #[doc(hidden)]
-    fn __sizes(&self, _out: &mut Vec<(&'static str, Option<usize>, Option<usize>)>) {}
+    fn __sizes(&self, _out: &mut Vec<Sized>) {}
     #[doc(hidden)]
     fn __validate(
         &self,
@@ -1135,9 +1139,11 @@ where
     R::Target: Keyed + Writable,
     G: Pending<R::Target>,
 {
-    fn __sizes(&self, out: &mut Vec<(&'static str, Option<usize>, Option<usize>)>) {
+    fn __sizes(&self, out: &mut Vec<Sized>) {
         if R::SIZE_MIN.is_some() || R::SIZE_MAX.is_some() {
-            out.push((R::NAME, R::SIZE_MIN, R::SIZE_MAX));
+            // A record marked for destruction does not count (Rails' LengthValidator).
+            let counted = self.child.as_ref().is_some_and(|c| !c.__marked());
+            out.push((R::NAME, R::SIZE_MIN, R::SIZE_MAX, counted));
         }
     }
     fn __count(&self, name: &str) -> usize {

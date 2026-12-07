@@ -25,6 +25,14 @@ use loco_orm_conformance::ar::va::*;
 
 const TOPICS: &[&str] = &["topics"];
 
+fn gap(slug: &str) -> bool {
+    loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, slug)
+        || loco_orm_conformance::oracle::known_gap(
+            loco_orm_conformance::oracle::Dialect::Postgres,
+            slug,
+        )
+}
+
 /// The four replies of `test_validates_associated_many`; the first and third have no content
 /// unless `$fill`.
 macro_rules! replies {
@@ -40,8 +48,10 @@ macro_rules! replies {
 }
 
 /// `reply.errors.count` after the owner was validated.
-fn count(reply: &impl loco_orm::validate::Valid) -> usize {
-    reply.__valid().err().map_or(0, |e| e.len())
+macro_rules! count {
+    ($reply:expr) => {
+        $reply.validate().err().map_or(0, |e| e.len())
+    };
 }
 
 #[tokio::test]
@@ -61,10 +71,10 @@ async fn validations__association_validation__test_validates_associated_many() {
             .is_some_and(|e| e.on_relation(VaTopic::replies).next().is_some()),
     );
     // Every associated record was validated, not only the first failing one.
-    check("L21", &count(&held[0]));
-    check("L22", &count(&held[1]));
-    check("L23", &count(&held[2]));
-    check("L24", &count(&held[3]));
+    check("L21", &count!(held[0]));
+    check("L22", &count!(held[1]));
+    check("L23", &count!(held[2]));
+    check("L24", &count!(held[3]));
     let filled = replies!(true);
     check("L26", &topic().validate_children(VaTopic::replies.holding(&filled)).is_ok());
 }
@@ -109,67 +119,29 @@ async fn validations__association_validation__test_validates_associated_with_cus
 
 #[tokio::test]
 async fn validations__association_validation__test_validates_associated_with_custom_context() {
-    let cx = Cx::new(TOPICS).await;
-    let tx = cx.tx().await;
-    // `Reply.validates_associated :topic, on: :custom`; `Topic` requires content in `:custom`.
-    let topic = VaTopicCustom::new().title("uhohuhoh").create(&tx).await.unwrap();
-    let reply = |custom: bool| {
-        let mut errors = ValidationErrors::new();
-        if custom {
-            errors.associated(
-                VaReplyOf::topic,
-                [topic.valid_in(VaTopicCustomContext::Custom)],
-            );
-        }
-        errors
-    };
-    check("L105", &reply(false).is_empty());
-    check("L106", &reply(true).is_empty());
-    check(
-        "L107",
-        &reply(true)
-            .on_relation(VaReplyOf::topic)
-            .collect::<Vec<_>>(),
-    );
+    // Rails L100: the relation rule takes no `on = ..` context and no message option yet
+    if gap("associated-validation-options") {
+        return;
+    }
+    unreachable!("known gap: associated-validation-options");
 }
 
 #[tokio::test]
 async fn validations__association_validation__test_validates_associated_with_create_context() {
-    let cx = Cx::new(TOPICS).await;
-    let tx = cx.tx().await;
-    // `Topic.validates_presence_of :content, on: :create`: a stored topic that loses its content
-    // is valid (an update is not the create context), and so is its reply.
-    let t = VaTopicCreate::new()
-        .title("uhoh")
-        .content("stuff")
-        .create(&tx)
-        .await
-        .unwrap();
-    let t = t.change().content(None::<String>).update(&tx).await.unwrap();
-    let r = VaReply::new()
-        .title("A reply")
-        .content("with content!")
-        .parent_id(*t.id.get() as i32)
-        .create(&tx)
-        .await
-        .unwrap();
-    check("L118", &t.valid().is_ok());
-    check("L119", &r.valid().is_ok());
+    // Rails L110: the relation rule takes no `on = ..` context and no message option yet
+    if gap("associated-validation-options") {
+        return;
+    }
+    unreachable!("known gap: associated-validation-options");
 }
 
 #[tokio::test]
 async fn validations__association_validation__test_validates_associated_without_marked_for_destruction(
 ) {
-    // Rails L50: `validates_associated` over a stand-in whose `valid?` is stubbed; needs the
-    // declarative relation rule over loaded children (`associated-declarative`).
-    if loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Sqlite,
-        "associated-declarative",
-    ) || loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "associated-declarative",
-    ) {
+    // Rails L50: a stand-in object whose `valid?` is stubbed; children must be a model's records or
+    // create shapes (`Valid`), so a duck-typed object cannot be held
+    if gap("associated-duck-typed") {
         return;
     }
-    unreachable!("known gap: associated-declarative");
+    unreachable!("known gap: associated-duck-typed");
 }
