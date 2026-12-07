@@ -4223,7 +4223,7 @@ pub struct Pin {
 Pin::new().note("loose").create(db).await?;                   // both columns NULL: `target` is None
 Pin::new().note("on a post").target(post.id).create(db).await?;
 pin.change().target(None).update(db).await?;                  // clears kind and key together
-Pin::filter(Pin::target.none()).all(db).await?;               // WHERE target_type IS NULL AND target_id IS NULL
+Pin::filter(Pin::target.none()).all(db).await?;               // WHERE target_id IS NULL
 Pin::query().with(Pin::target).all(db).await?;                // pin.target(): Option<&SubjectRecord>; a gone target is None too
 ```
 

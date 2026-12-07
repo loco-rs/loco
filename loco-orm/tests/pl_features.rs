@@ -252,6 +252,13 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let some_ids = Pin::filter(Pin::target.some()).order_by(Pin::id.asc()).all(db).await?;
     let some_notes: Vec<&str> = some_ids.iter().map(|p| p.note.as_str()).collect();
     assert_eq!(some_notes, ["post", "book"]);
+    // `where(target: [nil, a])`: the key column is NULL, or the kind and key of `a`.
+    let either = Pin::filter(Pin::target.any_of([None, Some(Subject::Book(b_ann.id))]))
+        .order_by(Pin::id.asc())
+        .all(db)
+        .await?;
+    let either_notes: Vec<&str> = either.iter().map(|p| p.note.as_str()).collect();
+    assert_eq!(either_notes, ["loose", "book", "cleared"]);
     take(&log);
 
     // A preload: NULL is `None`, a stored reference its record, a dangling one `None`.

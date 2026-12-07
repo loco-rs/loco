@@ -1884,26 +1884,21 @@ where
     Cond::from_node(left.into_node().binary(op.op(), right.comparand_node().0))
 }
 
-/// `type_column IS NULL AND id_column IS NULL`: the rows with no polymorphic reference.
+/// `id_column IS NULL`: the rows with no polymorphic reference (Rails `where(field: nil)`
+/// tests the key column only).
 #[doc(hidden)]
 #[must_use]
 pub fn morph_none<P: Morph>() -> Cond<P::Model> {
     let table = <P::Model as Model>::TABLE;
-    Cond::from_node(
-        Node::IsNull(Box::new(Node::column(table, P::TYPE_COLUMN)))
-            .and(Node::IsNull(Box::new(Node::column(table, P::ID_COLUMN)))),
-    )
+    Cond::from_node(Node::IsNull(Box::new(Node::column(table, P::ID_COLUMN))))
 }
 
-/// `type_column IS NOT NULL AND id_column IS NOT NULL`: the rows that have a reference.
+/// `id_column IS NOT NULL`: the rows that have a reference.
 #[doc(hidden)]
 #[must_use]
 pub fn morph_some<P: Morph>() -> Cond<P::Model> {
     let table = <P::Model as Model>::TABLE;
-    Cond::from_node(
-        Node::IsNotNull(Box::new(Node::column(table, P::TYPE_COLUMN)))
-            .and(Node::IsNotNull(Box::new(Node::column(table, P::ID_COLUMN)))),
-    )
+    Cond::from_node(Node::IsNotNull(Box::new(Node::column(table, P::ID_COLUMN))))
 }
 
 /// What the setter of an optional polymorphic reference accepts (D207): the key enum or a
@@ -1948,16 +1943,31 @@ pub fn morph_eq<P: Morph>(stored: &str, id: Bind) -> Cond<P::Model> {
 #[doc(hidden)]
 #[must_use]
 pub fn morph_any<P: Morph>(refs: Vec<(&'static str, Bind)>) -> Cond<P::Model> {
-    let mut groups: Vec<(&'static str, Vec<Bind>)> = Vec::new();
-    for (stored, id) in refs {
-        match groups.iter_mut().find(|(kind, _)| *kind == stored) {
-            Some((_, ids)) => ids.push(id),
-            None => groups.push((stored, vec![id])),
+    morph_any_opt::<P>(refs.into_iter().map(Some).collect())
+}
+
+/// [`morph_any`] over references that may be `nil` (an optional `#[morph_to]`, D207): a `nil`
+/// is `id_column IS NULL` (Rails `where(field: [nil, a])`), in the order first seen.
+#[doc(hidden)]
+#[must_use]
+pub fn morph_any_opt<P: Morph>(refs: Vec<Option<(&'static str, Bind)>>) -> Cond<P::Model> {
+    let mut groups: Vec<(Option<&'static str>, Vec<Bind>)> = Vec::new();
+    for entry in refs {
+        let (kind, id) = match entry {
+            Some((stored, id)) => (Some(stored), Some(id)),
+            None => (None, None),
+        };
+        match groups.iter_mut().find(|(known, _)| *known == kind) {
+            Some((_, ids)) => ids.extend(id),
+            None => groups.push((kind, id.into_iter().collect())),
         }
     }
     let table = <P::Model as Model>::TABLE;
     let mut terms = groups.into_iter().map(|(stored, mut ids)| {
         let key = Node::column(table, P::ID_COLUMN);
+        let Some(stored) = stored else {
+            return Node::IsNull(Box::new(key));
+        };
         let ids = if ids.len() == 1 {
             key.binary(BinOp::Eq, Node::Bind(ids.remove(0)))
         } else {

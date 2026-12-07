@@ -142,7 +142,7 @@ pub mod __private {
     pub use crate::error::{Error, Result};
     pub use crate::exec::{Executor, MultiStatement, SingleStatement, Suits};
     pub use crate::expr::{
-        arithmetic, compare, compare_ordered, morph_any, morph_eq, morph_in_query, morph_is, morph_none,
+        arithmetic, compare, compare_ordered, morph_any, morph_any_opt, morph_eq, morph_in_query, morph_is, morph_none,
         morph_some, Arith, MorphAssign,
         Assign, AssignExpr, Cmp, Comparand, Compare, Cond, Expr, Fragment, IntoExpr, Operand,
         Present, Value,
