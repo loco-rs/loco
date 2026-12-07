@@ -169,25 +169,6 @@ pub fn topic_written_on() -> NaiveDateTime {
 }
 pub const TOPIC_EMAIL: &str = "test@test.com";
 
-/// `College`: `has_many :students, -> { where(active: true) }, dependent: :destroy` (the
-/// `colleges` table is the second database's in Rails; the harness has it beside the others).
-#[model(table = "colleges")]
-#[has_many(students: HmStudent, foreign_key = college_id, dependent = delete, scope = |q| q.filter(HmStudent::active.eq(true)))]
-pub struct HmCollege {
-    pub id: Id<HmCollege>,
-    pub name: String,
-}
-crate::ser_model!(HmCollege);
-
-#[model(table = "students")]
-pub struct HmStudent {
-    pub id: Id<HmStudent>,
-    pub name: Option<String>,
-    pub active: Option<bool>,
-    pub college_id: Option<i32>,
-}
-crate::ser_model!(HmStudent);
-
 /// `Developer#audit_logs`; `AuditLog#message` is NOT NULL in the table and read as nullable here,
 /// so the test can ask `where(message: nil)` as Rails does.
 #[model(table = "developers")]

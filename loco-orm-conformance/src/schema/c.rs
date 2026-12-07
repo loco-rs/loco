@@ -181,14 +181,6 @@ pub struct Collection {
 }
 crate::ser_model!(Collection);
 
-/// Table `colleges` (postgres+sqlite).
-#[model(table = "colleges")]
-pub struct College {
-    pub id: Id<College>,
-    pub name: String,
-}
-crate::ser_model!(College);
-
 /// Table `colnametests` (postgres+sqlite).
 #[model(table = "colnametests")]
 pub struct Colnametest {
