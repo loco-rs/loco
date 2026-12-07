@@ -693,9 +693,13 @@ async fn associations__has_many_associations__test_transaction_when_deleting_per
         .unwrap();
     // `Client.new(name: "Bad", raise_on_destroy: true)`: this client's destroy raises.
     RAISING_CLIENT.store(*bad.id.get(), Ordering::SeqCst);
-    let destroyed = firm
-        .assoc(HmFirm::clients)
-        .destroy_many(&[good, bad], &tx)
+    // `destroy(good, bad)` is its own transaction (a savepoint inside the test's)
+    let destroyed: Result<Vec<HmClient>> = tx
+        .transaction(async |inner| {
+            firm.assoc(HmFirm::clients)
+                .destroy_many(&[good, bad], inner)
+                .await
+        })
         .await;
     RAISING_CLIENT.store(0, Ordering::SeqCst);
     let failure = destroyed.unwrap_err();
