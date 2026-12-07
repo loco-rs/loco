@@ -3817,7 +3817,7 @@ member.assoc(Member::club).clear(&db).await?;     // the kind-1 row is gone, the
 A nested child of a relation declared with `inverse_of` already has its owner when its rules
 run (Rails sets the inverse while building), so `#[validate(presence)]` on the child's
 foreign key holds although the owner has no key yet; the same relation without `inverse_of`
-fails with `items.owner_id can't be blank`. A key (`Id<M>`) is never blank, only a missing one.
+fails with `plain_items.owner_id can't be blank` (filed under the relation's name). A key (`Id<M>`) is never blank, only a missing one.
 
 `tests/na_features.rs` runs this page on SQLite and Postgres (`guide_na_page`).
 

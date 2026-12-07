@@ -13,7 +13,7 @@ use crate::common::gap;
 use loco_orm_conformance::ar::assoc::t1::{
     Club, Dashboard, Member, MemberDetail, MemberType, Minivan, Organization,
 };
-use loco_orm_conformance::ar::assoc::t1::{Member as TMember, MemberDetail, MemberType};
+use loco_orm_conformance::ar::assoc::t1::Member as TMember;
 use loco_orm_conformance::ar::assoc::t4::{Category, Owner};
 use loco_orm_conformance::ar::na::{
     Author as NaAuthor, Club as NaClub, Member as Na, Membership as NaMembership,
