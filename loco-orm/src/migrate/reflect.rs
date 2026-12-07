@@ -535,7 +535,34 @@ impl<E: Executor> SchemaReader<'_, E> {
         self.load_indexes(Some(table)).await
     }
 
+    /// The unique indexes an `ON CONFLICT` target can name, SQLite's automatic ones for an
+    /// inline `UNIQUE` included (`indexes` leaves them out, as Rails does).
+    pub(crate) async fn conflict_indexes(&self, table: &str) -> Result<Vec<DbIndex>> {
+        let mut all = self.load_indexes_with(Some(table), true).await?;
+        all.retain(|index| index.unique);
+        // PostgreSQL lists a `UNIQUE` constraint apart from its index; a conflict target may name it.
+        for unique in self.load_uniques(Some(table)).await? {
+            all.push(DbIndex {
+                name: unique.name,
+                table: unique.table,
+                columns: unique.columns,
+                expressions: Vec::new(),
+                unique: true,
+                where_clause: None,
+                comment: None,
+                using: None,
+                desc: Vec::new(),
+                nulls_not_distinct: unique.nulls_not_distinct,
+            });
+        }
+        Ok(all)
+    }
+
     async fn load_indexes(&self, filter: Option<&str>) -> Result<Vec<DbIndex>> {
+        self.load_indexes_with(filter, false).await
+    }
+
+    async fn load_indexes_with(&self, filter: Option<&str>, automatic: bool) -> Result<Vec<DbIndex>> {
         let rows = self.rows(Read::Indexes, &[filter]).await?;
         let mut out = Vec::new();
         if self.postgres() {
@@ -604,7 +631,7 @@ impl<E: Executor> SchemaReader<'_, E> {
         let mut found: Vec<Found> = Vec::new();
         for r in &rows {
             let (table, name) = (st(r, 0)?, st(r, 1)?);
-            if st(r, 4)? == "pk" || name.starts_with("sqlite_autoindex") {
+            if st(r, 4)? == "pk" || (!automatic && name.starts_with("sqlite_autoindex")) {
                 continue;
             }
             if found

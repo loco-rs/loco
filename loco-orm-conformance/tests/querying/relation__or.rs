@@ -374,3 +374,63 @@ mod sti {
         check("L125", &rows);
     }
 }
+
+// ---- `or` over `unscope` (unit DS, D217) ------------------------------------------------------
+
+#[tokio::test]
+async fn relation__or__test_or_with_unscope_where() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let partial = || Post::filter(Post::id.eq(Id::new(1)) & Post::id.ne(Id::new(2)));
+    let mut rows = partial()
+        .or(partial()
+            .unscope(loco_orm::Clause::Where)
+            .filter(Post::id.eq(Id::new(2))))
+        .all(&tx)
+        .await
+        .unwrap();
+    rows.sort_by_key(|p| p.id);
+    check("L84", &rows);
+}
+
+#[tokio::test]
+async fn relation__or__test_or_with_unscope_where_column() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let partial = || Post::filter(Post::id.eq(Id::new(1))).filter(Post::id.ne(Id::new(2)));
+    let mut rows = partial()
+        .or(partial().unscope(Post::id).filter(Post::id.eq(Id::new(2))))
+        .all(&tx)
+        .await
+        .unwrap();
+    rows.sort_by_key(|p| p.id);
+    check("L90", &rows);
+}
+
+#[tokio::test]
+async fn relation__or__test_or_with_unscope_order() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut rows = Post::query()
+        .order_by(Post::body.asc())
+        .filter(Post::id.eq(Id::new(1)))
+        .unscope(loco_orm::Clause::Order)
+        .or(Post::filter(Post::id.eq(Id::new(2))))
+        .all(&tx)
+        .await
+        .unwrap();
+    rows.sort_by_key(|p| p.id);
+    check("L95", &rows);
+    let mut rows = Post::query()
+        .order_by(Post::id.asc())
+        .filter(Post::id.eq(Id::new(1)))
+        .or(Post::query()
+            .order_by(Post::id.asc())
+            .filter(Post::id.eq(Id::new(2)))
+            .unscope(loco_orm::Clause::Order))
+        .all(&tx)
+        .await
+        .unwrap();
+    rows.sort_by_key(|p| p.id);
+    check("L96", &rows);
+}

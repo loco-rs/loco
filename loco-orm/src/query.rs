@@ -28,7 +28,7 @@ use crate::error::{Error, Result};
 use crate::exec::{Executor, Suits};
 use crate::expr::{ByExpr, Cond, IntoCond, IntoExpr, IntoOrder};
 use crate::load::{LoadSet, Preload, Relation};
-use crate::model::{Keyed, Model, Writable};
+use crate::model::{Keyed, Model, Ordered, Writable};
 use crate::scope::{Opt, Scope, Within};
 use crate::types::{Bind, Nullability, SqlType};
 use crate::write::{Changes, ManyRows, PartialRow};
@@ -836,8 +836,19 @@ impl<M: Model, S, L> Query<M, S, L> {
         }
     }
 
-    /// The first row; in primary-key order when the query has no order.
-    pub async fn first<E: Executor>(mut self, db: &E) -> Result<Option<L::Output>>
+    /// The first row; in primary-key order when the query has no order. A model with no
+    /// key and no `implicit_order` has no such order and is not [`Ordered`]: Rails raises
+    /// `MissingRequiredOrderError` at run time, here the call does not compile. Read such a
+    /// model with [`Query::first_in_order`].
+    pub async fn first<E: Executor>(self, db: &E) -> Result<Option<L::Output>>
+    where
+        L: LoadSet<M>,
+        M: Ordered,
+    {
+        self.first_unchecked(db).await
+    }
+
+    async fn first_unchecked<E: Executor>(mut self, db: &E) -> Result<Option<L::Output>>
     where
         L: LoadSet<M>,
     {
@@ -846,14 +857,45 @@ impl<M: Model, S, L> Query<M, S, L> {
         Ok(self.all(db).await?.into_iter().next())
     }
 
+    /// The first row in the given order, after the query's own order terms. The form of
+    /// `first` for a model with no key (`key = none`, a view): the order is an argument,
+    /// so the query is never unordered.
+    pub async fn first_in_order<O, I, E>(self, order: O, db: &E) -> Result<Option<L::Output>>
+    where
+        O: IntoOrder<S, I>,
+        E: Executor,
+        L: LoadSet<M>,
+    {
+        self.order_by(order).first_unchecked(db).await
+    }
+
+    /// The last row in the given order (see [`Query::first_in_order`]): the order read
+    /// backwards, NULL placement included.
+    pub async fn last_in_order<O, I, E>(self, order: O, db: &E) -> Result<Option<L::Output>>
+    where
+        O: IntoOrder<S, I>,
+        E: Executor,
+        L: LoadSet<M>,
+    {
+        self.order_by(order).last_unchecked(db).await
+    }
+
     /// The last row: the first one with every ordering term reversed, NULL placement
     /// included. A limit or offset is applied first, so this is the last row of that
     /// window.
     pub async fn last<E: Executor>(self, db: &E) -> Result<Option<L::Output>>
     where
         L: LoadSet<M>,
+        M: Ordered,
     {
-        Ok(self.last_n(1, db).await?.pop())
+        self.last_unchecked(db).await
+    }
+
+    async fn last_unchecked<E: Executor>(self, db: &E) -> Result<Option<L::Output>>
+    where
+        L: LoadSet<M>,
+    {
+        Ok(self.last_n_unchecked(1, db).await?.pop())
     }
 
     /// The first `n` rows, in primary-key order when the query has no order
@@ -861,6 +903,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     pub async fn first_n<E: Executor>(mut self, n: u64, db: &E) -> Result<Vec<L::Output>>
     where
         L: LoadSet<M>,
+        M: Ordered,
     {
         default_order::<M>(&mut self.ast);
         self.ast.cap(n);
@@ -870,7 +913,15 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// The last `n` rows, in the order the query returns them (`last(n)`): read
     /// backwards with a `LIMIT`, then put back in order. A limit or offset is applied
     /// first, so these are the last rows of that window.
-    pub async fn last_n<E: Executor>(mut self, n: u64, db: &E) -> Result<Vec<L::Output>>
+    pub async fn last_n<E: Executor>(self, n: u64, db: &E) -> Result<Vec<L::Output>>
+    where
+        L: LoadSet<M>,
+        M: Ordered,
+    {
+        self.last_n_unchecked(n, db).await
+    }
+
+    async fn last_n_unchecked<E: Executor>(mut self, n: u64, db: &E) -> Result<Vec<L::Output>>
     where
         L: LoadSet<M>,
     {
@@ -888,6 +939,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     pub async fn nth<E: Executor>(mut self, index: u64, db: &E) -> Result<Option<L::Output>>
     where
         L: LoadSet<M>,
+        M: Ordered,
     {
         default_order::<M>(&mut self.ast);
         // A limit is the window the row is counted in: past its end there is no row.
@@ -904,6 +956,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     pub async fn nth_last<E: Executor>(mut self, index: u64, db: &E) -> Result<Option<L::Output>>
     where
         L: LoadSet<M>,
+        M: Ordered,
     {
         default_order::<M>(&mut self.ast);
         self.ast = reversed_window::<M>(self.ast, 1, index);
@@ -1524,6 +1577,19 @@ impl<S, M: Writable> Grouped<S, M> {
 }
 
 impl<S, M> Grouped<S, M> {
+    /// Replace the grouping (Rails `regroup`): `group_by(a).regroup(b)` groups by `b` only.
+    /// `HAVING` stays.
+    #[must_use]
+    pub fn regroup<G, I>(mut self, keys: G) -> Self
+    where
+        G: Projection<S, I>,
+    {
+        let mut nodes = Vec::new();
+        keys.nodes(&mut nodes);
+        self.ast.group_by = nodes;
+        self
+    }
+
     /// The query without its grouping (Rails `unscope(:group)`): the rows again, with the
     /// conditions, order and `HAVING` it had.
     #[must_use]
@@ -1590,6 +1656,26 @@ impl<S, T> Clone for Select<S, T> {
         Self {
             ast: self.ast.clone(),
             decode: self.decode,
+            _marker: PhantomData,
+        }
+    }
+}
+
+impl<S, T> Select<S, T> {
+    /// Replace the select list (Rails `reselect`): `select((a, b)).reselect(a)` reads `a` only.
+    /// Conditions, order and grouping stay.
+    #[must_use]
+    pub fn reselect<P, I>(self, projection: P) -> Select<S, P::Output>
+    where
+        P: Projection<S, I>,
+    {
+        let mut ast = self.ast;
+        let mut nodes = Vec::new();
+        projection.nodes(&mut nodes);
+        ast.columns = nodes;
+        Select {
+            ast,
+            decode: decode_row::<S, I, P>,
             _marker: PhantomData,
         }
     }

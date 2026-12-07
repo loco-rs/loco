@@ -76,8 +76,9 @@ area = "querying"
 ruby = "test_rewhere_on_root"
 class = "ActiveRecord::WhereTest"
 kind = "def"
-status = "deferred(rewhere)"
-tags = ["spec-gap:11:rewhere"]
+status = "port"
+decision = "D217"
+tags = ["spec-gap:11:rewhere", "d217:was:deferred(rewhere)"]
 
 [[test]]
 id = "relation__where__test_where_with_tuple_syntax"

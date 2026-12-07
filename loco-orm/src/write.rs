@@ -9,7 +9,7 @@ mod nested;
 pub use assoc::{
     remove_keyed_rows, remove_unkeyed_rows, retarget_keyed_row, retarget_unkeyed_row, Assoc,
     BelongsToOf, Built, Collection, HabtmOf, HasManyOf, HasOneOf, Joined, Owns, PartialRow,
-    ThroughJoin, ThroughManyOf, ThroughOneOf,
+    MorphVia, RelOf, ThroughJoin, ThroughManyOf, ThroughOneOf, ThroughSource,
 };
 pub use graph::{Belongs, BelongsBoth, BelongsMorph, Destroy, Graph, HabtmKid, Has, IntoChild, Kid, Kids, Parent, Pending};
 pub use nested::{

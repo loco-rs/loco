@@ -139,7 +139,34 @@ within_opt!(6, 2, [A, B, C, D, E, F], C, (A, B, Opt<C>, D, E, F));
 within_opt!(6, 3, [A, B, C, D, E, F], D, (A, B, C, Opt<D>, E, F));
 within_opt!(6, 4, [A, B, C, D, E, F], E, (A, B, C, D, Opt<E>, F));
 within_opt!(6, 5, [A, B, C, D, E, F], F, (A, B, C, D, E, Opt<F>));
-// TODO(spec §3.4): scopes of 7 and 8 tables.
+within_pos!(7, 0, [A, B, C, D, E, F, G], A);
+within_pos!(7, 1, [A, B, C, D, E, F, G], B);
+within_pos!(7, 2, [A, B, C, D, E, F, G], C);
+within_pos!(7, 3, [A, B, C, D, E, F, G], D);
+within_pos!(7, 4, [A, B, C, D, E, F, G], E);
+within_pos!(7, 5, [A, B, C, D, E, F, G], F);
+within_pos!(7, 6, [A, B, C, D, E, F, G], G);
+within_opt!(7, 1, [A, B, C, D, E, F, G], B, (A, Opt<B>, C, D, E, F, G));
+within_opt!(7, 2, [A, B, C, D, E, F, G], C, (A, B, Opt<C>, D, E, F, G));
+within_opt!(7, 3, [A, B, C, D, E, F, G], D, (A, B, C, Opt<D>, E, F, G));
+within_opt!(7, 4, [A, B, C, D, E, F, G], E, (A, B, C, D, Opt<E>, F, G));
+within_opt!(7, 5, [A, B, C, D, E, F, G], F, (A, B, C, D, E, Opt<F>, G));
+within_opt!(7, 6, [A, B, C, D, E, F, G], G, (A, B, C, D, E, F, Opt<G>));
+within_pos!(8, 0, [A, B, C, D, E, F, G, H], A);
+within_pos!(8, 1, [A, B, C, D, E, F, G, H], B);
+within_pos!(8, 2, [A, B, C, D, E, F, G, H], C);
+within_pos!(8, 3, [A, B, C, D, E, F, G, H], D);
+within_pos!(8, 4, [A, B, C, D, E, F, G, H], E);
+within_pos!(8, 5, [A, B, C, D, E, F, G, H], F);
+within_pos!(8, 6, [A, B, C, D, E, F, G, H], G);
+within_pos!(8, 7, [A, B, C, D, E, F, G, H], H);
+within_opt!(8, 1, [A, B, C, D, E, F, G, H], B, (A, Opt<B>, C, D, E, F, G, H));
+within_opt!(8, 2, [A, B, C, D, E, F, G, H], C, (A, B, Opt<C>, D, E, F, G, H));
+within_opt!(8, 3, [A, B, C, D, E, F, G, H], D, (A, B, C, Opt<D>, E, F, G, H));
+within_opt!(8, 4, [A, B, C, D, E, F, G, H], E, (A, B, C, D, Opt<E>, F, G, H));
+within_opt!(8, 5, [A, B, C, D, E, F, G, H], F, (A, B, C, D, E, Opt<F>, G, H));
+within_opt!(8, 6, [A, B, C, D, E, F, G, H], G, (A, B, C, D, E, F, Opt<G>, H));
+within_opt!(8, 7, [A, B, C, D, E, F, G, H], H, (A, B, C, D, E, F, G, Opt<H>));
 
 macro_rules! scope_plus {
     ([$($all:ident),+]) => {
@@ -153,6 +180,8 @@ scope_plus!([A, B]);
 scope_plus!([A, B, C]);
 scope_plus!([A, B, C, D]);
 scope_plus!([A, B, C, D, E]);
+scope_plus!([A, B, C, D, E, F]);
+scope_plus!([A, B, C, D, E, F, G]);
 
 // -- Scope keys (D71.1) ------------------------------------------------------
 //

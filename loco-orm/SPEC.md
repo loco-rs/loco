@@ -672,7 +672,7 @@ pub trait IntoCond<S, I> { fn into_cond(self) -> Cond<S>; }
 
 `T: Within<S, I>` holds when every model in `T` is in scope `S`; `I` is an inferred
 position witness and is never written. A query over `Post` has scope `Post`; each
-join appends a model: `(Post, User)`, `(Post, User, Comment)`, up to 8. A
+join appends a model: `(Post, User)`, `(Post, User, Comment)`, up to 8 (D217: the `Within` witnesses and `Scope::Plus` cover seven and eight tables; a ninth join does not compile). A
 left-joined model is recorded as `Opt<User>` so that projecting one of its columns
 yields `Option<T>`. `filter`, `order_by`, `group_by`, `having`, `select` all take
 arguments bounded by `Within<S, I>`.
@@ -838,6 +838,8 @@ A default scope is typed and named on the model: `#[model(default_scope = f)]`, 
 
 Single-table inheritance is typed (D116): a `#[db_enum]` of class names (`#[stored("Firm")]`), a base model with `#[model(sti(column = type_))]`, one model per subtype with `sti(column = type_, kinds = [Own, Descendants..])` and a closed `#[sti_enum(base = B, kind = Kind, column = f)]` family. A subtype's queries carry `WHERE type IN (..)` (also `unscoped()`), its create writes its own kind, `becomes::<T>()` / `becomes_as::<T>()` read a row as a sibling, and an unknown discriminator is `Error::Decode`.
 STI second pass (D126): a link to a subtype (join, preload, through hop) carries the subtype's `type IN (..)` as part of its scope, not only `related`; `Query::widen::<N>()` reads a query of a subtype as a query of a model over the same table (`Post::filter(..).or(SpecialPost::query().widen())`); `Query::create`, `insert_many` and `upsert` write the subtype's own discriminator unless the row sets one.
+
+Relation surface (D217): `rewhere(cond)` replaces every earlier condition on the columns `cond` tests; `create_with` / `scope_for_create` start a new row; `related(rel).unscope(Target::col)` reads a link without the target's default-scope condition on `col`; `regroup(keys)` replaces a grouping; `extending(Module)` is a pattern, not an API: a trait the application implements for `Query<M, S, L>`. A default scope is `fn(Query<M>) -> Query<M>`, so it cannot add a preload, a join or a `select`: those stay at the call site (guide §117).
 
 ### 4.6 Projections and grouping
 
@@ -2899,7 +2901,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `sql.active_record` explain subscriber, `collecting_queries_for_explain` | `db.collect_explainable(&registry)`, `ExplainRegistry::{set_collect, queries, reset}` | shipped | Rails' ignore rules for `SCHEMA`, `SHOW`, … (D131) |
 | `scope`, `default_scope`, `unscoped` / scopes | functions; `.scope(f)`; `#[model(default_scope = f)]`, `unscoped()`, `unscope(..)` (D109) | shipped |  |
 | `merge`, `rewhere`, `only`, `and`, `or`, `unscope` | `q.merge(other)`, `q.merge_joined(other_model_query)`, `q.rewhere(cond)`, `q.only([Clause::..])`, `q.and(other)`, `q.or(other)`, `unscope(..)` (D118, D109) | shipped | a later equality on a column replaces earlier conditions on it, as Rails' `WhereClause#merge`; `and` / `or` take queries that differ only in their conditions, else `Error::Configuration` |
-| `regroup`, `extending` | not provided | not provided — queries are values; build the one you want | |
+| `regroup`, `extending` | `grouped.regroup(keys)`; `extending(Module)` has no framework API: it is a trait the application implements for `Query<M, S, L>` and brings into scope | shipped (`regroup`); documented pattern (`extending`) | the module is chosen at compile time; `relation.is_a?(Module)` and `extending_values` of a run-time module have no typed form, and an extension that overrides a relation method (`destroy_all`) is a gap (`extension-override`) (D217) |
 | `find_by_sql`, `select_all` / `DB::select` | `raw::query(..)` | shipped |  |
 | `explain` | `.explain(&db)` | planned (deferred: explain) |  |
 | `find_each` / `chunk`, `lazy` | `.find_each(n, &db, \|row\| ..)`, `.find_in_batches(n, &db, \|rows\| ..)` | shipped | keyset on the key, in key order; the block is async |
@@ -3208,3 +3210,5 @@ A `has_many … through` that names `counter_cache = col` keeps that count of th
 A relation scope that calls `reorder` replaces the order the link already has (the target's default scope) in `related`, `with` and every other reader of the link; `order_by` in a scope still adds a term after it (D203, guide §106).
 
 `Query::eager_load_as::<A, R, _>(rel)` (D214, guide §114) is `eager_load` of a single-link relation whose target table the query already reads: the target is `LEFT JOIN`ed under the alias type `A` (`A: TableAlias<Model = R::Target>`), its columns and match marker are read from the alias, and `A::col(..)` names it in filters. A relation scope that joins is read by `with`, `related`, `exists`, `join` and `eager_load` (D214): preload and `exists` keep the scope's conditions in `WHERE`; `join` / `eager_load` keep the conditions on the link's table in its `ON` and write the rest in the `ON` of the scope's last join (Rails `JoinAssociation`); a scope join over a table the statement already reads is `Unsupported`; `dependent` / write paths refuse scope joins.
+
+What Rails refuses, loco-orm refuses (SA, D220, guide §120): `first`, `last`, `first_n`, `last_n`, `nth`, `nth_last` and `Model::first` / `last` need `M: Ordered` (a key or an `implicit_order`), so `Edge.all.first` on a `key = none` model does not compile and `first_in_order(order, db)` / `last_in_order` name the order; the writers of a `through` (`push`, `create`, `replace`, `delete`, `clear`, `set`, ..) need `R::Via: ThroughSource` (a `belongs_to` source, a polymorphic `source_type` or a nested through, which answers `Error::Unsupported`), so a `has_many` / `has_one` source has none; an upsert is `Copying` (`update(cols)`, `update_only:`) or `Setting` (`set`, `on_duplicate:`), never both; a `has_one` / `has_many` `foreign_key` (and the default `<owner>_id`) is the target's typed column constant, so a column the target lacks does not compile; a relation named like a model verb (`becomes`, `unscoped`, `touch`, `assoc`, ..) is refused by the macro. an upsert's `on_conflict` target must be the primary key or a unique index or constraint (read once per pool): otherwise `Error::Configuration("No unique index found for ..")` before any statement.

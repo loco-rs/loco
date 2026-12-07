@@ -674,3 +674,16 @@ async fn relation__where__test_where_with_nil_cpk_association() {
         return;
     }
 }
+
+#[tokio::test]
+async fn relation__where__test_rewhere_on_root() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Post.rewhere(title: ..)`: `rewhere` on a relation with no condition is a `where`.
+    let first = Post::query()
+        .rewhere(Post::title.eq("Welcome to the weblog"))
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L92", &first);
+}

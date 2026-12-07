@@ -164,9 +164,9 @@ area = "associations"
 ruby = "test_default"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(association-default)"
-decision = "D61"
-tags = ["was:na(R14)"]
+status = "port"
+decision = "D217"
+tags = ["was:na(R14)", "d217:was:deferred(association-default)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_default_with_lambda"
@@ -175,9 +175,9 @@ area = "associations"
 ruby = "test_default_with_lambda"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(association-default)"
-decision = "D61"
-tags = ["was:na(R14)"]
+status = "port"
+decision = "D217"
+tags = ["was:na(R14)", "d217:was:deferred(association-default)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_default_scope_on_relations_is_not_cached"
@@ -186,9 +186,9 @@ area = "associations"
 ruby = "test_default_scope_on_relations_is_not_cached"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(default-scope)"
-decision = "D61"
-tags = ["was:na(R06)"]
+status = "port"
+decision = "D217"
+tags = ["was:na(R06)", "d217:was:deferred(default-scope)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_proxy_assignment"
@@ -1083,9 +1083,9 @@ area = "associations"
 ruby = "test_attributes_are_being_set_when_initialized_from_belongs_to_association_with_where_clause"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(create-with)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D217"
+tags = ["was:na(R18)", "d217:was:deferred(create-with)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_attributes_are_set_without_error_when_initialized_from_belongs_to_association_with_array_in_where_clause"
@@ -1094,9 +1094,9 @@ area = "associations"
 ruby = "test_attributes_are_set_without_error_when_initialized_from_belongs_to_association_with_array_in_where_clause"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(create-with)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D217"
+tags = ["was:na(R18)", "d217:was:deferred(create-with)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_reassigning_the_parent_id_updates_the_object"
@@ -1240,9 +1240,9 @@ area = "associations"
 ruby = "test_create_with_conditions"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(create-with)"
-decision = "D61"
-tags = ["was:na(R18)", "t1e:was:port"]
+status = "port"
+decision = "D217"
+tags = ["was:na(R18)", "t1e:was:port", "d217:was:deferred(create-with)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_create_bang_with_conditions"
@@ -1251,9 +1251,9 @@ area = "associations"
 ruby = "test_create_bang_with_conditions"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(create-with)"
-decision = "D61"
-tags = ["was:na(R18)", "t1e:was:port"]
+status = "port"
+decision = "D217"
+tags = ["was:na(R18)", "t1e:was:port", "d217:was:deferred(create-with)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_build_with_block"

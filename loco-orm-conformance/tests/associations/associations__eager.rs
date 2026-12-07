@@ -681,7 +681,7 @@ async fn associations__eager__test_eager_loaded_has_one_association_without_prim
         .unwrap();
     let attacker_matey = pirate
         .related(e4::Pirate::attacker_matey)
-        .first(&tx)
+        .take(&tx)
         .await
         .unwrap()
         .unwrap();

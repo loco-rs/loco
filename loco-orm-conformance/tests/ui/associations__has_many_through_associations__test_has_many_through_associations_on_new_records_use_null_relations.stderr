@@ -1,8 +1,8 @@
 error[E0599]: no method named `posts` found for struct `NewPerson<State>` in the current scope
-  --> tests/ui/associations__has_many_through_associations__test_has_many_through_associations_on_new_records_use_null_relations.rs:18:27
+  --> tests/ui/associations__has_many_through_associations__test_has_many_through_associations_on_new_records_use_null_relations.rs:19:27
    |
-11 | #[model(table = "people")]
+12 | #[model(table = "people")]
    | -------------------------- method `posts` not found for this struct
 ...
-18 |     let _ = Person::new().posts();
+19 |     let _ = Person::new().posts();
    |                           ^^^^^ method not found in `NewPerson<()>`

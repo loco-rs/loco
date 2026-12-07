@@ -1268,6 +1268,19 @@ pub struct Include<R: Relation, N = ()> {
     _relation: PhantomData<fn() -> R>,
 }
 
+impl<R: Relation, N: Clone> Clone for Include<R, N> {
+    fn clone(&self) -> Self {
+        Self {
+            nested: self.nested.clone(),
+            filter: self.filter.clone(),
+            order: self.order.clone(),
+            joined: self.joined,
+            pool: self.pool.clone(),
+            _relation: PhantomData,
+        }
+    }
+}
+
 impl<R: Relation> Include<R, ()> {
     fn new() -> Self {
         Self {
@@ -1950,6 +1963,13 @@ impl<T> MorphView for Option<T> {
 /// The name of a column (`primary_key = Target::col` on a relation, D170).
 #[doc(hidden)]
 pub fn column_name<C: crate::model::Column>(_column: C) -> &'static str {
+    C::NAME
+}
+
+/// The target column a `has_one` / `has_many` names as its `foreign_key` (or the default
+/// `<owner>_id`): a name the target does not have is a compile error (D220).
+#[doc(hidden)]
+pub fn foreign_key_column<C: crate::model::Column>(_column: C) -> &'static str {
     C::NAME
 }
 

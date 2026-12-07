@@ -77,8 +77,9 @@ area = "querying"
 ruby = "test_associated_unscoped_merged_joined_extended_early_with_scope_on_association"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "deferred(relation-extending)"
-tags = ["spec-gap:11:extending"]
+status = "port"
+decision = "D217"
+tags = ["spec-gap:11:extending", "d217:was:deferred(relation-extending)"]
 
 [[test]]
 id = "relation__where_chain__test_associated_unscoped_merged_joined_extended_late_with_scope_on_association"
@@ -87,8 +88,9 @@ area = "querying"
 ruby = "test_associated_unscoped_merged_joined_extended_late_with_scope_on_association"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "deferred(relation-extending)"
-tags = ["spec-gap:11:extending"]
+status = "port"
+decision = "D217"
+tags = ["spec-gap:11:extending", "d217:was:deferred(relation-extending)"]
 
 [[test]]
 id = "relation__where_chain__test_associated_ordered_merged_with_scope_on_association"
@@ -147,8 +149,9 @@ area = "querying"
 ruby = "test_associated_with_enum_extended_early"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "deferred(relation-extending)"
-tags = ["spec-gap:11:extending"]
+status = "port"
+decision = "D217"
+tags = ["spec-gap:11:extending", "d217:was:deferred(relation-extending)"]
 
 [[test]]
 id = "relation__where_chain__test_associated_with_enum_extended_late"
@@ -157,8 +160,9 @@ area = "querying"
 ruby = "test_associated_with_enum_extended_late"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "deferred(relation-extending)"
-tags = ["spec-gap:11:extending"]
+status = "port"
+decision = "D217"
+tags = ["spec-gap:11:extending", "d217:was:deferred(relation-extending)"]
 
 [[test]]
 id = "relation__where_chain__test_associated_with_add_joins_before"
@@ -289,8 +293,9 @@ area = "querying"
 ruby = "test_missing_unscoped_merged_joined_extended_early_with_scope_on_association"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "deferred(relation-extending)"
-tags = ["spec-gap:11:extending"]
+status = "port"
+decision = "D217"
+tags = ["spec-gap:11:extending", "d217:was:deferred(relation-extending)"]
 
 [[test]]
 id = "relation__where_chain__test_missing_unscoped_merged_joined_extended_late_with_scope_on_association"
@@ -299,8 +304,9 @@ area = "querying"
 ruby = "test_missing_unscoped_merged_joined_extended_late_with_scope_on_association"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "deferred(relation-extending)"
-tags = ["spec-gap:11:extending"]
+status = "port"
+decision = "D217"
+tags = ["spec-gap:11:extending", "d217:was:deferred(relation-extending)"]
 
 [[test]]
 id = "relation__where_chain__test_missing_with_enum"
@@ -339,8 +345,9 @@ area = "querying"
 ruby = "test_missing_with_enum_extended_early"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "deferred(relation-extending)"
-tags = ["spec-gap:11:extending"]
+status = "port"
+decision = "D217"
+tags = ["spec-gap:11:extending", "d217:was:deferred(relation-extending)"]
 
 [[test]]
 id = "relation__where_chain__test_missing_with_enum_extended_late"
@@ -349,8 +356,9 @@ area = "querying"
 ruby = "test_missing_with_enum_extended_late"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "deferred(relation-extending)"
-tags = ["spec-gap:11:extending"]
+status = "port"
+decision = "D217"
+tags = ["spec-gap:11:extending", "d217:was:deferred(relation-extending)"]
 
 [[test]]
 id = "relation__where_chain__test_missing_with_composite_primary_key"
@@ -422,8 +430,9 @@ area = "querying"
 ruby = "test_rewhere_with_one_condition"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "deferred(rewhere)"
-tags = ["spec-gap:11:rewhere"]
+status = "port"
+decision = "D217"
+tags = ["spec-gap:11:rewhere", "d217:was:deferred(rewhere)"]
 
 [[test]]
 id = "relation__where_chain__test_rewhere_with_multiple_overwriting_conditions"
@@ -432,8 +441,9 @@ area = "querying"
 ruby = "test_rewhere_with_multiple_overwriting_conditions"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "deferred(rewhere)"
-tags = ["spec-gap:11:rewhere"]
+status = "port"
+decision = "D217"
+tags = ["spec-gap:11:rewhere", "d217:was:deferred(rewhere)"]
 
 [[test]]
 id = "relation__where_chain__test_rewhere_with_one_overwriting_condition_and_one_unrelated"
@@ -442,8 +452,9 @@ area = "querying"
 ruby = "test_rewhere_with_one_overwriting_condition_and_one_unrelated"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "deferred(rewhere)"
-tags = ["spec-gap:11:rewhere"]
+status = "port"
+decision = "D217"
+tags = ["spec-gap:11:rewhere", "d217:was:deferred(rewhere)"]
 
 [[test]]
 id = "relation__where_chain__test_rewhere_with_alias_condition"
@@ -452,8 +463,9 @@ area = "querying"
 ruby = "test_rewhere_with_alias_condition"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "deferred(rewhere)"
-tags = ["spec-gap:11:rewhere"]
+status = "port"
+decision = "D217"
+tags = ["spec-gap:11:rewhere", "d217:was:deferred(rewhere)"]
 
 [[test]]
 id = "relation__where_chain__test_rewhere_with_nested_condition"
@@ -462,8 +474,9 @@ area = "querying"
 ruby = "test_rewhere_with_nested_condition"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "deferred(rewhere)"
-tags = ["spec-gap:11:rewhere"]
+status = "port"
+decision = "D217"
+tags = ["spec-gap:11:rewhere", "d217:was:deferred(rewhere)"]
 
 [[test]]
 id = "relation__where_chain__test_rewhere_with_polymorphic_association"
@@ -472,8 +485,9 @@ area = "querying"
 ruby = "test_rewhere_with_polymorphic_association"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "deferred(rewhere)"
-tags = ["spec-gap:11:rewhere"]
+status = "port"
+decision = "D217"
+tags = ["spec-gap:11:rewhere", "d217:was:deferred(rewhere)"]
 
 [[test]]
 id = "relation__where_chain__test_rewhere_with_range"
@@ -482,8 +496,9 @@ area = "querying"
 ruby = "test_rewhere_with_range"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "deferred(rewhere)"
-tags = ["spec-gap:11:rewhere"]
+status = "port"
+decision = "D217"
+tags = ["spec-gap:11:rewhere", "d217:was:deferred(rewhere)"]
 
 [[test]]
 id = "relation__where_chain__test_rewhere_with_infinite_upper_bound_range"
@@ -492,8 +507,9 @@ area = "querying"
 ruby = "test_rewhere_with_infinite_upper_bound_range"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "deferred(rewhere)"
-tags = ["spec-gap:11:rewhere"]
+status = "port"
+decision = "D217"
+tags = ["spec-gap:11:rewhere", "d217:was:deferred(rewhere)"]
 
 [[test]]
 id = "relation__where_chain__test_rewhere_with_infinite_lower_bound_range"
@@ -502,8 +518,9 @@ area = "querying"
 ruby = "test_rewhere_with_infinite_lower_bound_range"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "deferred(rewhere)"
-tags = ["spec-gap:11:rewhere"]
+status = "port"
+decision = "D217"
+tags = ["spec-gap:11:rewhere", "d217:was:deferred(rewhere)"]
 
 [[test]]
 id = "relation__where_chain__test_rewhere_with_infinite_range"
@@ -512,8 +529,9 @@ area = "querying"
 ruby = "test_rewhere_with_infinite_range"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "deferred(rewhere)"
-tags = ["spec-gap:11:rewhere"]
+status = "port"
+decision = "D217"
+tags = ["spec-gap:11:rewhere", "d217:was:deferred(rewhere)"]
 
 [[test]]
 id = "relation__where_chain__test_rewhere_with_nil"
@@ -522,5 +540,6 @@ area = "querying"
 ruby = "test_rewhere_with_nil"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
-status = "deferred(rewhere)"
-tags = ["spec-gap:11:rewhere"]
+status = "port"
+decision = "D217"
+tags = ["spec-gap:11:rewhere", "d217:was:deferred(rewhere)"]

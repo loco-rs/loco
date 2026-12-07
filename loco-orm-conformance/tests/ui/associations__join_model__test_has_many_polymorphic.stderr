@@ -1,3 +1,18 @@
+error[E0277]: the `source` of a `through` relation is not a relation of `Tagging`
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:11:1
+   |
+11 | #[model(table = "tags")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^ `through` names a relation of the join model with `source = ..`; a `#[morph_to]` field needs `source_type`
+   |
+   = note: a `has_many ... through` looks for `source` (default: the singular relation name) on the join model
+help: the trait `RelOf<16913222229232800036>` is not implemented for `Tagging`
+      but trait `RelOf<6257658332262737139>` is implemented for it
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:18:1
+   |
+18 | #[model(table = "taggings")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
 error[E0277]: the trait bound `tagging::taggable: Relation` is not satisfied
   --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:11:1
    |
