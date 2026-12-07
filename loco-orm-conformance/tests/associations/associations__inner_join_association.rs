@@ -121,7 +121,14 @@ async fn associations__inner_join_association__test_join_conditions_added_to_joi
     let sql = Sql::of(&Author::query().join(Author::essays), cx.db().dialect());
     // Rails writes the `writer_type` test before the key; the relation filter is written after
     // it, so the text is not compared, only what the two regexps assert.
-    check("L116/0:assert", &sql.only().contains("writer_type"));
+    // Rails' `/writer_type.*?=.*?Author/`: the test, an `=` after it, `Author` after that.
+    let text = sql.only();
+    let writer_type = text.find("writer_type").and_then(|at| {
+        let rest = &text[at..];
+        let eq = rest.find('=')?;
+        rest[eq..].find("Author").map(|_| ())
+    });
+    check("L116/0:assert", &writer_type.is_some());
     check(
         "L117/1:assert",
         &!sql.only().to_uppercase().contains("WHERE"),
@@ -250,7 +257,7 @@ async fn associations__inner_join_association__test_find_with_sti_join() {
             .filter(StiPost::id.eq(Id::<StiPost>::new(4)))
     };
     macro_rules! row {
-        ($key:literal, $inner:literal, $kind:expr) => {{
+        ($inner:literal, $kind:expr) => {{
             let found = scope()
                 .filter(SpecialComment::type_.eq($kind))
                 .exists(&tx)
@@ -259,9 +266,9 @@ async fn associations__inner_join_association__test_find_with_sti_join() {
             check($inner, &!found.unwrap());
         }};
     }
-    row!("L179", "L179/1:assert", WhichComment::Comment);
-    row!("L180", "L180/1:refute", WhichComment::SpecialComment);
-    row!("L181", "L181/1:refute", WhichComment::SubSpecialComment);
+    row!("L179/1:assert", WhichComment::Comment);
+    row!("L180/1:refute", WhichComment::SpecialComment);
+    row!("L181/1:refute", WhichComment::SubSpecialComment);
 }
 
 /// `posts(:welcome).comments` is not empty, but `Post.joins(:nonexistent_comments)` over the same

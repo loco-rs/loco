@@ -95,7 +95,6 @@ async fn associations__left_outer_join_association__test_construct_finder_sql_do
     rows.unwrap();
     check_sql("L33", &sql);
     let named = sql.statements.iter().any(|s| s.contains("agents_people_4"));
-    check("L33", &named);
     check("L33/0:assert", &named);
 }
 
@@ -151,9 +150,7 @@ async fn associations__left_outer_join_association__test_left_outer_joins_actual
     check_sql("L62", &sql);
     check(
         "L62",
-        &sql.statements
-            .iter()
-            .any(|s| s.contains("LEFT JOIN") || s.contains("LEFT OUTER JOIN")),
+        &sql.statements.iter().any(|s| s.contains("LEFT JOIN")),
     );
 }
 
@@ -251,7 +248,7 @@ async fn associations__left_outer_join_association__test_find_with_sti_join() {
             .filter(StiPost::id.eq(Id::<StiPost>::new(4)))
     };
     macro_rules! row {
-        ($key:literal, $inner:literal, $kind:expr, $value:expr) => {{
+        ($inner:literal, $kind:expr, $value:expr) => {{
             // Rails writes the STI type test last in the `ON`, after the key; the order differs.
             let found = scope()
                 .filter(SpecialComment::type_.eq($kind))
@@ -260,15 +257,9 @@ async fn associations__left_outer_join_association__test_find_with_sti_join() {
             check($inner, &$value(found.unwrap()));
         }};
     }
-    row!("L108", "L108/1:assert", WhichComment::Comment, |f: bool| !f);
+    row!("L108/1:assert", WhichComment::Comment, |f: bool| !f);
+    row!("L109/1:refute", WhichComment::SpecialComment, |f: bool| !f);
     row!(
-        "L109",
-        "L109/1:refute",
-        WhichComment::SpecialComment,
-        |f: bool| !f
-    );
-    row!(
-        "L110",
         "L110/1:refute",
         WhichComment::SubSpecialComment,
         |f: bool| !f

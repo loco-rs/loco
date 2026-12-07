@@ -166,12 +166,14 @@ fn alias_join<R: Relation>(
         };
         on = on.and(filter);
     }
-    // Joined already under this alias, along the same condition: the first join stands.
-    if ast
+    // Joined already under this alias, along the same condition: the first join stands, and an
+    // inner join over a left one makes it inner (Rails merges the two, the inner one wins).
+    if let Some(join) = ast
         .joins
-        .iter()
-        .any(|j| j.alias == Some(to) && j.table == hop.to_table && j.on == on)
+        .iter_mut()
+        .find(|j| j.alias == Some(to) && j.table == hop.to_table && j.on == on)
     {
+        join.left &= left;
         return;
     }
     ast.joins.push(JoinAst {

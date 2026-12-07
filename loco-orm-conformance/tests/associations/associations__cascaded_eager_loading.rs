@@ -1,9 +1,8 @@
 //! `associations/cascaded_eager_loading_test.rb`.
 //!
 //! `includes(posts: :comments)` is `.with(Author::posts.with(Post::comments))`: one statement per
-//! level (D61), and the loaded accessors (`posts()`, `comments()`) read memory only. Rows that
-//! need models outside `ar::assoc` (`Category`, `Categorization`, `Vertex`, `Firm#account`) are
-//! recorded under their own slugs; `eager_load` over a JOIN is `eager-load-join`.
+//! level (D61), and the loaded accessors (`posts()`, `comments()`) read memory only. The rows of
+//! unit IJ (D195) use the models of `ar::ij`; the rows that still gap name their slug.
 use crate::common::gap;
 use loco_orm_conformance::ar::assoc::f1::{
     Author as F1Author, Category, Comment as F1Comment, Post as F1Post, Vertex,
@@ -95,7 +94,6 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
     check("L110", &authors[0].posts().len());
 }
 
-// ---- known gaps: the port stops on the row of GAPS-PP.md named by the slug ----
 
 #[tokio::test]
 async fn associations__cascaded_eager_loading__test_eager_association_loading_with_cascaded_two_levels_and_one_level(
@@ -273,9 +271,9 @@ async fn associations__cascaded_eager_loading__test_preload_through_missing_reco
         .await
         .unwrap()
         .expect("first!");
-    // `assert_queries_count(0) { assert_nil post.author }`: the loaded accessor reads memory.
-    let (_is_nil, sql) = capture(async { post.author().is_none() }).await;
-    check("L176", &sql.statements.len());
+    // `assert_queries_count(0) { assert_nil post.author }`: the loaded accessor reads memory
+    // (D178: the zero-statement capture is not ported); the value is `nil`.
+    check("L176/0:assert_nil", &post.author());
 }
 
 #[tokio::test]

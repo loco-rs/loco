@@ -424,3 +424,9 @@ impl Callbacks for HookedComment {
         });
     }
 }
+
+loco_orm::alias!(
+    /// Rails' `unread_listing`: the second read of `books` in
+    /// `Author.joins(:reading_listing).where.missing(:unread_listing)`.
+    pub UnreadListing = crate::ar::assoc::r3::RBook as "unread_listing"
+);

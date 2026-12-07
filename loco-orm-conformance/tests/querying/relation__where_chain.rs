@@ -136,6 +136,7 @@ missing_after_join!(
 // ---- the relation-valued and enum rows (unit R3, D173) -----------------------------------------
 mod r3 {
     use loco_orm_conformance::ar::assoc::r3::{Children, RAuthor, RBook, RComment};
+    use loco_orm_conformance::ar::ij::UnreadListing;
     use loco_orm_conformance::ar::assoc::{Author, Comment, Post};
     use loco_orm_conformance::oracle::Dialect as OracleDialect;
     use loco_orm_conformance::prelude::*;
@@ -318,28 +319,35 @@ mod r3 {
     }
 
     /// `Author.joins(:reading_listing).where.missing(:unread_listing).first`: a second join of
-    /// `books` under the alias Rails gives it, over a relation that carries a scope.
-    async fn enum_missing() {
-        if known_gap(OracleDialect::Sqlite, "association-scope-alias")
-            || known_gap(OracleDialect::Postgres, "association-scope-alias")
-        {
-            return;
-        }
+    /// `books` under the alias Rails gives it (`unread_listing`), over a relation that carries a
+    /// scope. Rails writes the scope's enum test before the key in each `ON`, so the statement
+    /// text is not compared; the author read is.
+    async fn enum_missing(key: &str, query: Query<RAuthor>) {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let first = query
+            .join(RAuthor::reading_listing)
+            .left_join_alias::<UnreadListing, _, _>(RAuthor::unread_listing)
+            .filter(UnreadListing::col(RBook::id).is_null())
+            .first(&tx)
+            .await
+            .unwrap();
+        check(key, &first);
     }
 
     #[tokio::test]
     async fn relation__where_chain__test_missing_with_enum() {
-        enum_missing().await;
+        enum_missing("L180", RAuthor::query()).await;
     }
 
     #[tokio::test]
     async fn relation__where_chain__test_missing_with_enum_ordered() {
-        enum_missing().await;
+        enum_missing("L184", RAuthor::query().order_by(RAuthor::id.desc())).await;
     }
 
     #[tokio::test]
     async fn relation__where_chain__test_missing_with_enum_unscoped() {
-        enum_missing().await;
+        enum_missing("L188", RAuthor::query().unscope(loco_orm::Clause::Where)).await;
     }
 
     #[tokio::test]

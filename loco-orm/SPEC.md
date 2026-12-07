@@ -1192,8 +1192,7 @@ rows, so they apply to `record.related(..)` only and `join`, `with` and `exists`
 `Unsupported`. `scope_with = |q, owner| ..` (Rails `->(owner) { .. }`) also receives the owner
 record and is read through `record.related(..)` only; scope functions may return a query over a wider
 scope (a join), which `related` hands back as the target's rows. On a `through`
-chain the scope of each named relation applies to its own link. An aliased join along a scoped
-relation is `Unsupported`. `has_and_belongs_to_many` takes `join_table = "<table>"` (the one string
+chain the scope of each named relation applies to its own link. `has_and_belongs_to_many` takes `join_table = "<table>"` (the one string
 name, there is no join model), optional `foreign_key = ".."` / `association_foreign_key = ".."`;
 `record.assoc(Rel).push(&target, db)` inserts a join row, `.delete(&target, db)` deletes it (§5.2.4),
 and deleting the record deletes its join rows (Rails), never the other side.

@@ -145,6 +145,51 @@ fn a_target_the_query_already_joined_is_read_under_an_alias() {
     );
 }
 
+#[test]
+fn an_inner_join_over_a_left_join_of_the_same_relation_makes_it_inner() {
+    // `Author.left_outer_joins(:posts).joins(:posts)`: Rails merges the two, the inner one wins,
+    // whichever came first.
+    let text = sql(|d| {
+        Author::query()
+            .left_join(Author::posts)
+            .join(Author::posts)
+            .select(Author::id)
+            .to_sql_inline(d)
+    });
+    both(
+        &text,
+        r#"SELECT "ij_authors"."id" FROM "ij_authors" INNER JOIN "ij_posts" ON "ij_posts"."author_id" = "ij_authors"."id""#,
+    );
+    let text = sql(|d| {
+        Author::query()
+            .join(Author::posts)
+            .left_join(Author::posts)
+            .select(Author::id)
+            .to_sql_inline(d)
+    });
+    both(
+        &text,
+        r#"SELECT "ij_authors"."id" FROM "ij_authors" INNER JOIN "ij_posts" ON "ij_posts"."author_id" = "ij_authors"."id""#,
+    );
+}
+
+#[test]
+fn a_relation_joined_under_an_alias_is_found_again_by_its_condition() {
+    // `joins(:posts, :welcome_posts, :welcome_posts)`: the third call finds `ij_posts_1`.
+    let text = sql(|d| {
+        Author::query()
+            .join(Author::posts)
+            .join(Author::welcome_posts)
+            .join(Author::welcome_posts)
+            .select(Author::id)
+            .to_sql_inline(d)
+    });
+    both(
+        &text,
+        r#"SELECT "ij_authors"."id" FROM "ij_authors" INNER JOIN "ij_posts" ON "ij_posts"."author_id" = "ij_authors"."id" INNER JOIN "ij_posts" AS "ij_posts_1" ON "ij_posts_1"."author_id" = "ij_authors"."id" AND "ij_posts_1"."title" = 'Welcome'"#,
+    );
+}
+
 /// Ann wrote "Welcome" (1 comment) and then "Draft" (2 comments); Bob wrote nothing.
 async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
@@ -206,6 +251,17 @@ async fn guide_join_page(db: &Db) -> Result<()> {
         .count(db)
         .await?;
     assert_eq!(pairs, 2);
+
+    // `eager_load` of a relation the query already joined reuses that join (Rails keeps the
+    // inner join): Bob, with no post, is not in the result.
+    let eager = Author::query()
+        .join(Author::posts)
+        .eager_load(Author::posts)
+        .order_by(Author::id)
+        .all(db)
+        .await?;
+    assert_eq!(eager.len(), 1);
+    assert_eq!(eager[0].posts().len(), 2);
 
     // A `has_one` picks one row per owner, and its nested loads read that row only: Ann's
     // newest post is "Draft" and only its two comments are decoded, not "Welcome"'s.
