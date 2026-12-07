@@ -167,6 +167,29 @@ C = [
  "an RFC 3339 timestamp with an offset is read as UTC, ignoring the offset"),
 ]
 
+# Re-aimed after the base moved (verify 61/63 rewrote these spots): class -> (old, new).
+REAIM = {
+"autosave-fk-not-written": (
+ "        let inject = link_values::<R>(&one_hop::<R>(), &key);\n        let before = child.__stored().cloned();",
+ "        let _ = &key;\n        let inject = Vec::new();\n        let before = child.__stored().cloned();"),
+"belongs-to-key-not-copied": (
+ "                values.extend(super::assoc::linked_sets::<R>(&hop, &saved));\n                Ok(())",
+ "                let _ = (&hop, &saved);\n                Ok(())"),
+"touch-parent-new-only-skipped": (
+ "    let moved = old.filter(|old| new.as_ref() != Some(old));\n    for key in new.into_iter().chain(moved) {\n        touch_rows_with::<P, E>",
+ "    let moved = old.filter(|old| new.as_ref() != Some(old));\n    for key in moved {\n        touch_rows_with::<P, E>"),
+"savepoint-error-released": (
+ "                savepoint.rollback().await.ok();\n                Err(error)",
+ "                savepoint.commit().await.ok();\n                Err(error)"),
+"transaction-commits-after-error": (
+ "                if begun {\n                    open.close(\"ROLLBACK\", tx.rollback()).await.ok();\n                }\n                Err(e)",
+ "                if begun {\n                    open.close(\"COMMIT\", tx.commit()).await.ok();\n                }\n                Err(e)"),
+"default-scope-not-on-relations": (
+ "    let mut scope = if M::SCOPED {\n        hop_scope_of(M::__default_scope",
+ "    let mut scope = if false && M::SCOPED {\n        hop_scope_of(M::__default_scope"),
+}
+C = [(c, f, *REAIM.get(c, (o, n)), st) for (c, f, o, n, st) in C]
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     for old in OUT.glob("*.patch"):
@@ -177,7 +200,7 @@ def main():
         text = (ROOT / path).read_text()
         n = text.count(old)
         if n != 1:
-            sys.exit(f"{cls}: old text occurs {n} times in {path}")
+            print(f"STALE {cls}: old text occurs {n} times in {path}"); continue
         mutated = text.replace(old, new)
         diff = "".join(difflib.unified_diff(text.splitlines(True), mutated.splitlines(True),
                                             f"a/{path}", f"b/{path}", n=3))

@@ -1,7 +1,7 @@
 diff --git a/loco-orm/src/query.rs b/loco-orm/src/query.rs
 --- a/loco-orm/src/query.rs
 +++ b/loco-orm/src/query.rs
-@@ -1046,8 +1046,6 @@
+@@ -1132,8 +1132,6 @@
          let page_size = page_size.max(1);
          // The page owns limit and offset; the total is of the query without them.
          let mut whole = self.ast.clone();

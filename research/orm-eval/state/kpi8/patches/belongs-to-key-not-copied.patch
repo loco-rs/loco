@@ -1,12 +1,12 @@
 diff --git a/loco-orm/src/write/graph.rs b/loco-orm/src/write/graph.rs
 --- a/loco-orm/src/write/graph.rs
 +++ b/loco-orm/src/write/graph.rs
-@@ -898,7 +898,7 @@
-             .await
-         {
+@@ -1303,7 +1303,7 @@
              Ok(Some(saved)) => {
--                values.push((hop.from_col, saved.key().to_bind()));
-+                let _ = (&saved, hop.from_col);
+                 // The owner takes the target column the link names (`primary_key = col`), else
+                 // the target's key, component by component for a composite link.
+-                values.extend(super::assoc::linked_sets::<R>(&hop, &saved));
++                let _ = (&hop, &saved);
                  Ok(())
              }
              Ok(None) => Ok(()),

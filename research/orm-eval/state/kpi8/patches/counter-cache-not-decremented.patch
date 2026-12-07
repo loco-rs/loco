@@ -1,7 +1,7 @@
 diff --git a/loco-orm/src/write.rs b/loco-orm/src/write.rs
 --- a/loco-orm/src/write.rs
 +++ b/loco-orm/src/write.rs
-@@ -787,7 +787,7 @@
+@@ -868,7 +868,7 @@
      } else {
          base
      };

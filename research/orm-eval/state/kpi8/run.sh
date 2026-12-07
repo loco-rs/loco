@@ -42,7 +42,7 @@ first_fail() { # log -> first failing test name, or a compile error marker
 }
 suite() { # name, log, command... -> 0 pass, 1 test failure, 2 build failure
   local log="$1"; shift
-  timeout "${KPI8_TIMEOUT:-900}" "$@" >"$log" 2>&1
+  timeout "${STAGE_TIMEOUT:-${KPI8_TIMEOUT:-1500}}" "$@" >"$log" 2>&1
   local rc=$?
   if [ $rc -eq 124 ]; then   # a hang is a detection: the suite did not finish
     pkill -f "$CARGO_TARGET_DIR/debug/deps" 2>/dev/null
@@ -65,6 +65,33 @@ ctargets=(--lib)
 for f in "$WT"/loco-orm-conformance/tests/*.rs; do n="$(basename "$f" .rs)"; [ "$n" = ui ] || ctargets+=(--test "$n"); done
 for d in "$WT"/loco-orm-conformance/tests/*/main.rs; do ctargets+=(--test "$(basename "$(dirname "$d")")"); done
 
+# Base control: the unpatched tree through the same stages, with each stage's duration. If it is
+# not green apart from the excluded targets, every "caught" below is suspect.
+if ! grep -q '"class": "__base__"' "$rows"; then
+  git -C "$WT" reset -q --hard "$BASE"; git -C "$WT" clean -qfd -e target
+  stage_json=""
+  stage() { # name log timeout cmd...  (conformance gets ORM_DIALECT=sqlite from the caller)
+    local name="$1" log="$2" to="$3"; shift 3
+    local t0=$SECONDS rc
+    ( cd "$WT"; [ "$name" = conformance ] && export ORM_DIALECT=sqlite; STAGE_TIMEOUT="$to" suite "$log" "$@" ); rc=$?
+    stage_json="$stage_json${stage_json:+,}\"$name\":{\"seconds\":$((SECONDS-t0)),\"pass\":$([ $rc -eq 0 ] && echo true || echo false),\"exit\":$rc}"
+    return $rc
+  }
+  ok=true
+  stage lib "$LOGS/__base__.lib.log" 3000 cargo test -p loco-orm --lib || ok=false
+  stage loco-orm "$LOGS/__base__.loco-orm.log" 3000 cargo test -p loco-orm "${targets[@]}" || ok=false
+  stage conformance "$LOGS/__base__.conformance.log" 6000 cargo test -p loco-orm-conformance "${ctargets[@]}" || ok=false
+  python3 - "$rows" "$ok" "{$stage_json}" <<'PY'
+import json, sys
+rows, ok, stages = sys.argv[1:4]
+print(json.dumps({"class": "__base__", "status": "green" if ok == "true" else "red", "caught": None,
+                  "first_failing_test": None, "stage": "", "stages": json.loads(stages),
+                  "excluded": {"ui (loco-orm and loco-orm-conformance trybuild targets)":
+                               "fail on the unmutated base in this environment (2 of 181 cases; compiler-output drift); doc tests are not run"}}),
+      file=open(rows, "a"))
+PY
+fi
+
 for c in "${classes[@]}"; do
   if grep -q "\"class\": \"$c\", \"status\": \"\(caught\|missed\)\"" "$rows"; then continue; fi
   p="$here/patches/$c.patch"
@@ -82,7 +109,7 @@ for c in "${classes[@]}"; do
   elif [ "$rc1" = 2 ]; then status=invalid; stage=loco-orm; ff="$(grep -m1 -E '^error' "$LOGS/$c.loco-orm.log")"
   elif [ "$rc1" != 0 ]; then status=invalid; stage=loco-orm; ff="unexpected exit $rc1"
   else
-    ( cd "$WT"; export ORM_DIALECT=sqlite; suite "$LOGS/$c.conformance.log" cargo test -p loco-orm-conformance "${ctargets[@]}"; echo $? >"$LOGS/$c.rc2" )
+    ( cd "$WT"; export ORM_DIALECT=sqlite STAGE_TIMEOUT="${KPI8_CONF_TIMEOUT:-3000}"; suite "$LOGS/$c.conformance.log" cargo test -p loco-orm-conformance "${ctargets[@]}"; echo $? >"$LOGS/$c.rc2" )
     rc2="$(cat "$LOGS/$c.rc2" 2>/dev/null || echo 9)"
     if [ "$rc2" = 1 ]; then status=caught; caught=true; stage=conformance; ff="$(first_fail "$LOGS/$c.conformance.log")"
     elif [ "$rc2" = 2 ]; then status=invalid; stage=conformance; ff="$(grep -m1 -E '^error' "$LOGS/$c.conformance.log")"
@@ -101,15 +128,19 @@ done
 python3 - "$rows" "$RESULT" "$BASE" <<'PY'
 import json, sys
 rows, out, base = sys.argv[1:4]
-res, valid, caught = {}, 0, 0
+res, valid, caught, base_row = {}, 0, 0, None
 for line in open(rows):
     r = json.loads(line)
+    if r["class"] == "__base__":
+        base_row = {k: r[k] for k in ("status", "stages", "excluded")}
+        continue
     res[r["class"]] = {"caught": r["caught"], "first_failing_test": r["first_failing_test"],
                        "stage": r["stage"], "status": r["status"]}
     if r["status"] != "invalid":
         valid += 1
         caught += bool(r["caught"])
-res["_summary"] = {"base": base, "classes": len(res), "valid": valid, "caught": caught,
+res["_base"] = base_row
+res["_summary"] = {"base": base, "classes": len(res) - 1, "valid": valid, "caught": caught,
                    "rate": round(caught / valid, 4) if valid else None}
 json.dump(res, open(out, "w"), indent=2, sort_keys=True)
 print(json.dumps(res["_summary"]))

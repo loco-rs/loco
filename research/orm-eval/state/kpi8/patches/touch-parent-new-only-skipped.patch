@@ -1,12 +1,12 @@
 diff --git a/loco-orm/src/write.rs b/loco-orm/src/write.rs
 --- a/loco-orm/src/write.rs
 +++ b/loco-orm/src/write.rs
-@@ -622,7 +622,7 @@
+@@ -694,7 +694,7 @@
      E: Executor,
  {
      let moved = old.filter(|old| new.as_ref() != Some(old));
 -    for key in new.into_iter().chain(moved) {
 +    for key in moved {
-         touch_rows::<P, E>(key_filter::<P>(&key), db).await?;
+         touch_rows_with::<P, E>(key_filter::<P>(&key), extra, db).await?;
      }
      Ok(())

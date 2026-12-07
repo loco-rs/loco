@@ -1,8 +1,8 @@
 diff --git a/loco-orm/src/write.rs b/loco-orm/src/write.rs
 --- a/loco-orm/src/write.rs
 +++ b/loco-orm/src/write.rs
-@@ -1789,7 +1789,7 @@
-             settle::<M, E>(&record, Op::Update, db, pending).await?;
+@@ -1939,7 +1939,7 @@
+             settle_with::<M, E, K>(&record, Op::Update, db, pending, kids).await?;
              return Ok((record, Vec::new()));
          }
 -        if !no_touch && M::RECORD_TIMESTAMPS {

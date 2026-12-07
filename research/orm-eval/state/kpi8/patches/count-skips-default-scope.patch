@@ -1,7 +1,7 @@
 diff --git a/loco-orm/src/model.rs b/loco-orm/src/model.rs
 --- a/loco-orm/src/model.rs
 +++ b/loco-orm/src/model.rs
-@@ -395,7 +395,7 @@
+@@ -433,7 +433,7 @@
  
      /// The number of rows.
      fn count<E: Executor>(db: &E) -> impl Future<Output = Result<i64>> + Send {

@@ -1,7 +1,7 @@
 diff --git a/loco-orm/src/write.rs b/loco-orm/src/write.rs
 --- a/loco-orm/src/write.rs
 +++ b/loco-orm/src/write.rs
-@@ -541,7 +541,7 @@
+@@ -567,7 +567,7 @@
      };
      let mut ast = SelectAst::new(M::TABLE, Vec::new());
      ast.and_filter(same(spec.column, value, spec.case_insensitive));

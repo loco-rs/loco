@@ -1,7 +1,7 @@
 diff --git a/loco-orm/src/query.rs b/loco-orm/src/query.rs
 --- a/loco-orm/src/query.rs
 +++ b/loco-orm/src/query.rs
-@@ -93,7 +93,7 @@
+@@ -95,7 +95,7 @@
          ast.order = reversed;
      }
      ast.limit = Some(n);
