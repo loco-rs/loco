@@ -393,14 +393,14 @@ let q = Author::query().order_by(Author::id).reverse_order();
 # Ok(()) }
 ```
 
-A fixed order of values (Rails `in_order_of`):
+A fixed order of values (Rails `in_order_of`) is `Query::in_order_of(column, values)`: only
+the rows whose column is one of the values, in that order (§98).
 
-> Not yet implemented — planned (deferred: date-functions).
 ```rust,ignore
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 let orders = Order::query()
-    .order_by(in_order_of(Order::status, [OrderStatus::BeingPackaged, OrderStatus::Shipped, OrderStatus::Complete]))
+    .in_order_of(Order::status, [OrderStatus::BeingPackaged, OrderStatus::Shipped, OrderStatus::Complete])
     .all(db).await?;
 # let _ = orders;
 # Ok(()) }

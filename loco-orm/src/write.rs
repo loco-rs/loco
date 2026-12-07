@@ -2012,17 +2012,27 @@ fn bulk_filter<M: Model>(
     if !limited && !grouped && query.joins.is_empty() {
         return Ok(query.filter);
     }
-    let mut keys = M::COLUMNS.iter().filter(|column| column.primary_key);
-    let (Some(key), None) = (keys.next(), keys.next()) else {
+    // The key as one expression: the column, or the row value `(a, b)` of a composite key
+    // (D196: `(shop_id, id) IN (SELECT shop_id, id FROM ..)`).
+    let keys: Vec<Node> = M::COLUMNS
+        .iter()
+        .filter(|column| column.primary_key)
+        .map(|column| Node::column(M::TABLE, column.name))
+        .collect();
+    if keys.is_empty() {
         let feature = if update {
-            "update_all with a limit, an offset or joins on a model without a single-column primary key"
+            "update_all with a limit, an offset or joins on a model without a primary key"
         } else {
-            "delete_all with a limit, an offset or joins on a model without a single-column primary key"
+            "delete_all with a limit, an offset or joins on a model without a primary key"
         };
         return Err(Error::Unsupported { feature, dialect });
+    }
+    let key = if keys.len() == 1 {
+        keys[0].clone()
+    } else {
+        Node::Row(keys.clone())
     };
-    let key = Node::column(M::TABLE, key.name);
-    query.columns = vec![key.clone()];
+    query.columns = keys;
     query.lock = None;
     Ok(Some(Node::InQuery {
         expr: Box::new(key),

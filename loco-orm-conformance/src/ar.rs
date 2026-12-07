@@ -348,6 +348,7 @@ pub struct LockedWithCustomColumn {
 crate::ser_model!(LockedWithCustomColumn);
 
 pub mod pk;
+pub mod rq;
 
 /// Rails models with associations (unit Q5), over the same tables as the skeletons.
 ///

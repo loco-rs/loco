@@ -1,0 +1,272 @@
+//! `relation/delete_all_test.rb` (unit RQ, D196): `delete_all` over a relation that groups, joins
+//! or limits (`DELETE .. WHERE key IN (SELECT key ..)`), and over a composite key.
+
+use loco_orm_conformance::ar::rq::*;
+use loco_orm_conformance::fixtures;
+use loco_orm_conformance::oracle::check_match;
+use loco_orm_conformance::prelude::*;
+
+const FIXTURES: &[&str] = &[
+    "authors",
+    "author_addresses",
+    "comments",
+    "posts",
+    "pets",
+    "toys",
+    "cpk_orders",
+    "cpk_order_agreements",
+];
+
+fn n(v: impl TryInto<i64>) -> i64 {
+    v.try_into().ok().unwrap()
+}
+
+/// `Author.where(name: "David")`.
+fn davids() -> Query<RqAuthor, RqAuthor, ()> {
+    RqAuthor::filter(RqAuthor::name.eq("David"))
+}
+
+/// `Author.count`.
+async fn authors(tx: &Transaction<'_>) -> loco_orm::Result<i64> {
+    RqAuthor::query().count(tx).await
+}
+
+/// `Post.count`.
+async fn posts(tx: &Transaction<'_>) -> loco_orm::Result<i64> {
+    RqPost::query().count(tx).await
+}
+
+/// `Post.most_commented(n)`: `joins(:comments).group("posts.id").having("count(comments.id) >= ?", n)`.
+fn most_commented(count: i64) -> loco_orm::Grouped<RqPost, RqPost> {
+    RqPost::query()
+        .join(RqPost::comments)
+        .group_by(RqPost::id)
+        .having(count_of(RqComment::id).ge(count))
+}
+
+#[tokio::test]
+async fn relation__delete_all__test_destroy_all() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `davids.to_a` loads the relation: `loaded?` (L21, L30) is a state a Rust query has no
+    // handle on (D60), each `all` is its own read.
+    check("L20", &davids().order_by(RqAuthor::id).all(&tx).await);
+    let before = authors(&tx).await.unwrap();
+    // `davids.destroy_all` loads the rows and destroys each through its own `delete`.
+    let destroyed = davids().order_by(RqAuthor::id).all(&tx).await.unwrap();
+    for author in destroyed.clone() {
+        author.delete(&tx).await.unwrap();
+    }
+    let after = authors(&tx).await.unwrap();
+    check("L23/0:assert_equal", &destroyed);
+    check("L23", &(after - before));
+    check("L29", &davids().order_by(RqAuthor::id).all(&tx).await);
+}
+
+#[tokio::test]
+async fn relation__delete_all__test_delete_all() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let before = authors(&tx).await.unwrap();
+    let deleted = davids().delete_all(&tx).await;
+    let after = authors(&tx).await.unwrap();
+    check("L36/0:assert_equal", &deleted.map(n));
+    check("L36", &(after - before));
+}
+
+#[tokio::test]
+async fn relation__delete_all__test_delete_all_loaded() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    check("L60", &davids().order_by(RqAuthor::id).all(&tx).await);
+    let before = authors(&tx).await.unwrap();
+    let deleted = davids().delete_all(&tx).await;
+    let after = authors(&tx).await.unwrap();
+    check("L63/1:assert_equal", &deleted.map(n));
+    check("L63", &(after - before));
+    // `davids.to_a` after `delete_all` reads again (a loaded relation stays loaded, L66).
+    check("L65", &davids().order_by(RqAuthor::id).all(&tx).await);
+}
+
+#[tokio::test]
+async fn relation__delete_all__test_delete_all_with_group_by_and_having() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let to_delete = RqPost::query()
+        .join(RqPost::comments)
+        .group_by(RqPost::id)
+        .having(count_of(RqComment::id).ge(2))
+        .select(RqPost::id)
+        .order_by(RqPost::id.asc())
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L72", &n(to_delete.len() as u64));
+    let before = posts(&tx).await.unwrap();
+    let deleted = most_commented(2).delete_all(&tx).await;
+    let after = posts(&tx).await.unwrap();
+    check("L74/1:assert_equal", &deleted.map(n));
+    check("L74", &(after - before));
+    // `deleted_post.reload` raises `RecordNotFound` for each of the three.
+    check_err("L79#0", &RqPost::find(to_delete[0], &tx).await);
+    check_err("L79#1", &RqPost::find(to_delete[1], &tx).await);
+    check_err("L79#2", &RqPost::find(to_delete[2], &tx).await);
+}
+
+#[tokio::test]
+async fn relation__delete_all__test_delete_all_with_group_by_and_having_without_joins() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut created = Vec::new();
+    for (title, count) in [("low", 0), ("mid", 3), ("high", 9)] {
+        created.push(
+            RqPost::new()
+                .title(title)
+                .body("x")
+                .legacy_comments_count(count)
+                .create(&tx)
+                .await
+                .unwrap(),
+        );
+    }
+    let relation = RqPost::filter(RqPost::id.in_list(created.iter().map(|p| p.id)))
+        .group_by(RqPost::id)
+        .having(max(RqPost::legacy_comments_count).ge(3));
+    // Only the rows that survive the HAVING filter are deleted, not every row.
+    check("L92", &relation.delete_all(&tx).await.map(n));
+    for (line, post) in [("L94", &created[0]), ("L95", &created[1]), ("L96", &created[2])] {
+        check(line, &RqPost::filter(RqPost::id.eq(post.id)).exists(&tx).await);
+    }
+}
+
+#[tokio::test]
+async fn relation__delete_all__test_delete_all_with_joins_and_where_part_is_hash() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Pet.joins(:toys).where(toys: { name: "Bone" })`.
+    let pets = || {
+        RqPet::query()
+            .join(RqPet::toys)
+            .filter(RqToy::name.eq("Bone"))
+    };
+    check("L107", &pets().exists(&tx).await);
+    let (done, sql) = capture(async {
+        let count = pets().count(&tx).await?;
+        let deleted = pets().delete_all(&tx).await?;
+        Ok::<_, loco_orm::Error>((count, deleted))
+    })
+    .await;
+    let (count, deleted) = done.unwrap();
+    check("L109#0", &count);
+    check("L109#0", &n(deleted));
+    // `assert_match %r/SELECT "pets"."pet_id"/, sqls.last`: the last statement is the `DELETE`
+    // whose subquery selects the key.
+    check_match(
+        "L115",
+        sql.statements.last().unwrap(),
+        r#"SELECT "pets"\."pet_id""#,
+    );
+}
+
+#[tokio::test]
+async fn relation__delete_all__test_delete_all_with_joins_and_where_part_is_not_hash() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `where("toys.name = ?", "Bone")`, as a typed condition on the joined table.
+    let pets = || {
+        RqPet::query()
+            .join(RqPet::toys)
+            .filter(RqToy::name.eq("Bone"))
+    };
+    check("L122", &pets().exists(&tx).await);
+    let count = pets().count(&tx).await;
+    let deleted = pets().delete_all(&tx).await;
+    check("L123", &count);
+    check("L123", &deleted.map(n));
+}
+
+#[tokio::test]
+async fn relation__delete_all__test_delete_all_with_left_joins() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let pets = || {
+        RqPet::query()
+            .left_join(RqPet::toys)
+            .filter(RqToy::name.eq("Bone"))
+    };
+    check("L129", &pets().exists(&tx).await);
+    let count = pets().count(&tx).await;
+    let deleted = pets().delete_all(&tx).await;
+    check("L130", &count);
+    check("L130", &deleted.map(n));
+}
+
+#[tokio::test]
+async fn relation__delete_all__test_delete_all_with_includes() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Pet.includes(:toys).where(toys: { name: "Bone" })` references the table, so it is an
+    // `eager_load`: the same `LEFT OUTER JOIN`, and a `DELETE` that selects the pets' keys.
+    let pets = || {
+        RqPet::query()
+            .eager_load(RqPet::toys)
+            .filter(RqToy::name.eq("Bone"))
+    };
+    check("L136", &pets().exists(&tx).await);
+    let count = pets().count(&tx).await;
+    let deleted = pets().delete_all(&tx).await;
+    check("L137", &count);
+    check("L137", &deleted.map(n));
+}
+
+#[tokio::test]
+async fn relation__delete_all__test_delete_all_with_order_and_limit_deletes_subset_only() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Post.where(author: author).order(:id).limit(1)`.
+    let limited = || {
+        RqPost::filter(RqPost::author_id.eq(Id::new(fixtures::authors::DAVID)))
+            .order_by(RqPost::id.asc())
+            .limit(1)
+    };
+    check("L143", &limited().size(&tx).await.map(n));
+    check("L144", &limited().limit(2).size(&tx).await.map(n));
+    check("L145", &limited().delete_all(&tx).await.map(n));
+    check_err("L146", &RqPost::find(Id::new(fixtures::posts::WELCOME), &tx).await);
+    check("L147", &RqPost::find(Id::new(fixtures::posts::THINKING), &tx).await);
+}
+
+#[tokio::test]
+async fn relation__delete_all__test_delete_all_with_order_and_limit_and_offset_deletes_subset_only()
+{
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let limited = || {
+        RqPost::filter(RqPost::author_id.eq(Id::new(fixtures::authors::DAVID)))
+            .order_by(RqPost::id.asc())
+            .limit(1)
+            .offset(1)
+    };
+    check("L153", &limited().size(&tx).await.map(n));
+    check("L154", &limited().limit(2).size(&tx).await.map(n));
+    check("L155", &limited().delete_all(&tx).await.map(n));
+    check_err("L156", &RqPost::find(Id::new(fixtures::posts::THINKING), &tx).await);
+    check("L157", &RqPost::find(Id::new(fixtures::posts::WELCOME), &tx).await);
+}
+
+#[tokio::test]
+async fn relation__delete_all__test_delete_all_composite_model_with_join_subquery() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let agreement = RqOrderAgreement::find(
+        Id::new(fixtures::cpk_order_agreements::ORDER_AGREEMENT_THREE),
+        &tx,
+    )
+    .await
+    .unwrap();
+    // `Cpk::Order.joins(:order_agreements).where(order_agreements: { signature: .. })`.
+    let join_scope = RqCpkOrder::query()
+        .join_on::<RqOrderAgreement, _, _>(RqOrderAgreement::order_id.eq(RqCpkOrder::id))
+        .filter(RqOrderAgreement::signature.eq(agreement.signature.clone().unwrap()));
+    check("L163", &join_scope.delete_all(&tx).await.map(n));
+}
