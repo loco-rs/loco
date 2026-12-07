@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "FG+UP batch verify bm28jfws3 (scratchpad v-b58.txt); then record verify 58",
+  "step": "Verify 58 green (FG+UP+D222). Next: merge DS @e48737ee in the next batch. Out for rework: VA r2, JS r2, SO r2, HB r2, CR r3, RR r3. Running: AU, TO, SA (re-verify on b25d190a). Watchdog trig_017k7eiMHxUCaZFQDJsMrHUd at 13:50.",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -544,7 +544,7 @@
   },
   "parked": false,
   "fix_rounds": {},
-  "last_green": 57,
+  "last_green": 58,
   "batch_size": 1000,
   "open_decisions": [],
   "probes": {
