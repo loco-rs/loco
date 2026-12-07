@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "Verify 61 green (HB+TO+VA+AU+CR+SO). Batch 62: BN b256b63 (wire KPI 17), RR after exec.rs resolution, HC r2, JS r4, AU r4, MU when reported. Burn-down per D228. New units on 53d85af6: MG D229 (migration DDL, ~170 deferred rows), QL D230 (annotate, query logs, statement cache, unique index), DJ D231 (disable_joins, association scope).",
+  "step": "Verify 62 green (RR r4 + BN + D232). Batch 63: AU a4044d3, HC fd64bf9 (+UnknownPrimaryKey mapping D233), JS e943e6d, QL 61bf201 (+layers ranks D234). MG verifying; DJ, DT D235, BX D236, PF D237, MU running.",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -530,7 +530,8 @@
       "session": "session_01GMTETj9bfmw5nPZcDN1xh7",
       "decision": "D219",
       "guide": 119,
-      "status": "running"
+      "status": "running",
+      "merged": true
     },
     "VA": {
       "branch": "claude/orm-unit-va",
@@ -579,11 +580,26 @@
       "where": "cloud session_01GMTETihHdyqdbwGGYrC8yw",
       "decision": "D231",
       "merged": false
+    },
+    "DT": {
+      "where": "cloud session_01GMTEThPsrTnTSnpkfgkez9",
+      "decision": "D235",
+      "merged": false
+    },
+    "BX": {
+      "where": "cloud session_01GMTETfUUNhQXCuj422Acpk",
+      "decision": "D236",
+      "merged": false
+    },
+    "PF": {
+      "where": "cloud session_01GMTETgb71N78y8rcSzBCAM",
+      "decision": "D237",
+      "merged": false
     }
   },
   "parked": false,
   "fix_rounds": {},
-  "last_green": "61",
+  "last_green": "62",
   "batch_size": 1000,
   "open_decisions": [],
   "probes": {
@@ -634,6 +650,6 @@
     "url": "https://claude.ai/artifact/QZUpbosLoFdNLrWmRnLazw"
   },
   "verify_34": "failed: V4 hung 3.5h in associations (Postgres) after has_one test_create failed (pre-known_gap commit 437ef87); killed. Harness hang fix delegated as D132.",
-  "next_decision": "D233",
+  "next_decision": "D238",
   "verify_note": "Verify needs CARGO_BUILD_JOBS=1 since CK: conformance lib + lib-test compiled concurrently exceed 15GB (SIGKILL). Shrinking the conformance crate is a batch-boundary item."
 }
