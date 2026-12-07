@@ -155,25 +155,25 @@ async fn associations__has_many_associations__test_build_and_create_from_associa
     let created = exotic().create(hc::CountBulb::new(), &tx).await.unwrap();
     check("L243", &created.name);
     check("L244", &count_after_create());
-    let named = hc::CountBulb::new().name("exotic");
-    let built = car.assoc(hc::CountCar::bulbs).build(named.clone());
+    let named = || hc::CountBulb::new().name("exotic");
+    let built = car.assoc(hc::CountCar::bulbs).build(named());
     check("L247", &built.get(hc::CountBulb::name));
-    let created = car.assoc(hc::CountCar::bulbs).create(named.clone(), &tx).await.unwrap();
+    let created = car.assoc(hc::CountCar::bulbs).create(named(), &tx).await.unwrap();
     check("L250", &created.name);
-    let created = car.assoc(hc::CountCar::bulbs).create(named, &tx).await.unwrap();
+    let created = car.assoc(hc::CountCar::bulbs).create(named(), &tx).await.unwrap();
     check("L253", &created.name);
-    let not_awesome = hc::CountBulb::new().frickinawesome(false);
-    let built = car.assoc(hc::CountCar::awesome_bulbs).build(not_awesome.clone());
+    let not_awesome = || hc::CountBulb::new().frickinawesome(false);
+    let built = car.assoc(hc::CountCar::awesome_bulbs).build(not_awesome());
     check("L256", &built.get(hc::CountBulb::frickinawesome));
     let created = car
         .assoc(hc::CountCar::awesome_bulbs)
-        .create(not_awesome.clone(), &tx)
+        .create(not_awesome(), &tx)
         .await
         .unwrap();
     check("L259", &created.frickinawesome);
     let created = car
         .assoc(hc::CountCar::awesome_bulbs)
-        .create(not_awesome, &tx)
+        .create(not_awesome(), &tx)
         .await
         .unwrap();
     check("L262", &created.frickinawesome);
