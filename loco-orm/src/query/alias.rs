@@ -128,6 +128,30 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.rescope()
     }
 
+    /// `eager_load` of a relation whose target is a table the query already reads (a
+    /// self-join, D214): the target is joined under the alias `A` and its rows are read from
+    /// it. `Comment::query().eager_load_as::<ChildrenComments, _, _>(Comment::children)` is
+    /// `.. LEFT JOIN "comments" AS "children_comments" ON ..`; filter and order the joined rows
+    /// with `ChildrenComments::col(Comment::label)`. The relation must be a single link.
+    pub fn eager_load_as<A, R, I>(
+        mut self,
+        _relation: R,
+    ) -> Query<M, S::Plus<Opt<A>>, (crate::load::Include<R, ()>, L)>
+    where
+        A: TableAlias<Model = R::Target>,
+        R: Relation,
+        R::Source: Within<S, I>,
+        S: Scope,
+    {
+        alias_join::<R>(&mut self.ast, <R::Source as Model>::TABLE, A::NAME, true);
+        Query {
+            ast: self.ast,
+            loads: (crate::load::Include::joined_as(A::NAME), self.loads),
+            create_with: self.create_with,
+            _marker: std::marker::PhantomData,
+        }
+    }
+
     /// `LEFT JOIN` along a relation, from an aliased table, under an alias.
     pub fn left_join_alias_from<F, A, R, I>(mut self, _relation: R) -> Query<M, S::Plus<Opt<A>>, L>
     where

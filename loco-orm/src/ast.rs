@@ -359,7 +359,7 @@ impl Node {
     }
 
     /// Every column reference inside this node, in order, without descending into subqueries.
-    fn columns_of(&self) -> Vec<Self> {
+    pub(crate) fn columns_of(&self) -> Vec<Self> {
         let mut out = Vec::new();
         self.collect_columns(&mut out);
         out

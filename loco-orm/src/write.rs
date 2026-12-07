@@ -869,7 +869,11 @@ where
             };
             let mut filter =
                 Node::column(hop.to_table, hop.to_col).binary(BinOp::Eq, Node::Bind(key.to_bind()));
-            if let Some(why) = hop.scope.pending {
+            if let Some(why) = hop
+                .scope
+                .pending
+                .or((!hop.scope.joins.is_empty()).then_some(crate::load::OWNER_ONLY))
+            {
                 return Err(Error::Unsupported {
                     feature: why,
                     dialect: db.dialect(),
@@ -945,7 +949,11 @@ where
             dialect: db.dialect(),
         });
     };
-    if let Some(why) = join.scope.pending {
+    if let Some(why) = join
+        .scope
+        .pending
+        .or((!join.scope.joins.is_empty()).then_some(crate::load::OWNER_ONLY))
+    {
         return Err(Error::Unsupported {
             feature: why,
             dialect: db.dialect(),

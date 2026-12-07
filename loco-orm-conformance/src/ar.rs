@@ -374,6 +374,7 @@ pub mod rq;
 pub mod ij;
 
 pub mod ab;
+pub mod js;
 
 /// Rails models with associations (unit Q5), over the same tables as the skeletons.
 ///

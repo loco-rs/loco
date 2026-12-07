@@ -20,7 +20,9 @@ use loco_orm_conformance::ar::assoc::i2::{Subscriber, Subscription};
 use loco_orm_conformance::ar::assoc::j1;
 use loco_orm_conformance::ar::assoc::k1 as k;
 use loco_orm_conformance::ar::assoc::t1::hmt::Pet;
+use loco_orm_conformance::ar::assoc::r3::{Children, RComment};
 use loco_orm_conformance::ar::assoc::t3;
+use loco_orm_conformance::ar::js::{CitationsCitations, JsCitation};
 use loco_orm_conformance::ar::assoc::{
     Account, Author, Client, Comment, Company, Developer, DevelopersProject, Post,
 };
@@ -29,7 +31,7 @@ use loco_orm_conformance::ar::eg::{
     TaggingsTags,
 };
 use loco_orm_conformance::ar::na;
-use loco_orm_conformance::fixtures::{authors, jobs, people, pirates, posts};
+use loco_orm_conformance::fixtures::{authors, comments, jobs, people, pirates, posts};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::record;
 
@@ -422,11 +424,17 @@ async fn associations__eager__test_preloading_too_many_ids() {
 
 #[tokio::test]
 async fn associations__eager__test_eager_loading_too_many_ids() {
-    // Rails L46: `Citation.eager_load(:citations)` joins `citations` to itself; the self-join is not aliased (GAPS-PP eager-load-self-join)
-    if gap("eager-load-self-join") {
-        return;
-    }
-    unreachable!("known gap: eager-load-self-join");
+    // Rails L47: `Citation.count == Citation.eager_load(:citations).offset(0).size`; the second read of
+    // `citations` is the alias `citations_citations`.
+    let cx = Cx::new(&["citations"]).await;
+    let tx = cx.tx().await;
+    let size = JsCitation::query()
+        .eager_load_as::<CitationsCitations, _, _>(JsCitation::citations)
+        .offset(0)
+        .count(&tx)
+        .await
+        .unwrap();
+    check("L47", &size);
 }
 
 #[tokio::test]
@@ -667,11 +675,34 @@ async fn associations__eager__test_eager_loaded_has_many_association_without_pri
 
 #[tokio::test]
 async fn associations__eager__test_type_cast_in_where_references_association_name() {
-    // Rails L230: `Comment.includes(:children).where("children.label": ..)` eager-loads `comments` through itself
-    if gap("eager-load-self-join") {
-        return;
-    }
-    unreachable!("known gap: eager-load-self-join");
+    // `children.label` is the enum `child`: the alias `children` is the second read of `comments`.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let parent = RComment::find(Id::new(comments::GREETINGS), &tx).await.unwrap();
+    let child_id = RComment::new()
+        .post_id(parent.post_id)
+        .body("hi")
+        .label(Some(1))
+        .parent_id(Some(parent.id))
+        .create(&tx)
+        .await
+        .unwrap()
+        .id;
+    let comment = RComment::query()
+        .eager_load_as::<Children, _, _>(RComment::children)
+        .filter(Children::col(RComment::label).eq(1))
+        .last(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L236", &comment);
+    let children: Vec<_> = comment
+        .children()
+        .iter()
+        .filter(|c| c.id == child_id)
+        .cloned()
+        .collect();
+    check("L237", &children);
 }
 
 #[tokio::test]

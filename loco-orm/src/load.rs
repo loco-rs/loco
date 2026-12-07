@@ -180,7 +180,7 @@ pub struct HopScope {
 /// scope) cannot be joined, preloaded or used in `exists` (K1, D121).
 #[doc(hidden)]
 pub const OWNER_ONLY: &str =
-    "a relation scope with limit, offset, a join or an owner argument reads one owner: use `record.related(..)`";
+    "a relation scope with limit, offset or an owner argument (or a join, for a write) reads one owner: use `record.related(..)`";
 
 impl HopScope {
     /// Whether the scope changes nothing.
@@ -262,7 +262,6 @@ pub(crate) fn apply_owner_shape(ast: &mut SelectAst, hops: &[Hop]) {
     for hop in hops {
         ast.limit = hop.scope.limit.or(ast.limit);
         ast.offset = hop.scope.offset.or(ast.offset);
-        ast.joins.extend(hop.scope.joins.iter().cloned());
     }
 }
 
@@ -298,7 +297,7 @@ pub fn default_hop_scope<M: Model>() -> HopScope {
 }
 
 fn hop_scope_of(ast: SelectAst) -> HopScope {
-    let owner_shaped = ast.limit.is_some() || ast.offset.is_some() || !ast.joins.is_empty();
+    let owner_shaped = ast.limit.is_some() || ast.offset.is_some();
     let pending = ast.pending.or_else(|| {
         (ast.lock.is_some()
             || !ast.set_ops.is_empty()
@@ -490,13 +489,21 @@ pub(crate) fn push_forward_joins<R: Relation>(ast: &mut SelectAst, left: bool, a
     if target_taken {
         // The target is the table the query reads (or one it already joined) and cannot be
         // aliased: typed columns name it by its own name (GAPS-PP `self-join-alias`).
-        ast.pending = Some("a join to a table the query already reads needs an alias");
+        ast.pending = Some("a join to a table the query already reads needs an alias: `eager_load_as` or `join_alias`");
     }
     for (hop, name) in hops.iter().zip(names) {
         if let Some(why) = hop.scope.pending {
             ast.pending = Some(why);
         }
-        let on = on_named(hop, from_name, name).unwrap_or_else(|| {
+        // A scope that joins (D214): Rails keeps the conditions on the link's own table in its
+        // `ON`, then reads the scope's joins, and the conditions on their tables go to the `ON`
+        // of the last of them.
+        let (on, tail) = if hop.scope.joins.is_empty() {
+            (None, None)
+        } else {
+            scope_join_on(hop, from_name, name)
+        };
+        let on = on.or_else(|| on_named(hop, from_name, name)).unwrap_or_else(|| {
             ast.pending = Some(ALIASED_SCOPE);
             hop.on_as(from_name, name)
         });
@@ -506,6 +513,21 @@ pub(crate) fn push_forward_joins<R: Relation>(ast: &mut SelectAst, left: bool, a
             alias: (name != hop.to_table).then_some(name),
             on,
         });
+        if !hop.scope.joins.is_empty() {
+            let from = ast.joins.len();
+            for join in &hop.scope.joins {
+                let taken = join.alias.unwrap_or(join.table);
+                if ast.table == taken
+                    || ast.joins.iter().any(|j| j.alias.unwrap_or(j.table) == taken)
+                {
+                    ast.pending = Some(SCOPE_JOIN_TAKEN);
+                }
+            }
+            ast.joins.extend(hop.scope.joins.iter().cloned());
+            if let (Some(tail), Some(last)) = (tail, ast.joins[from..].last_mut()) {
+                last.on = std::mem::replace(&mut last.on, Node::Const(true)).and(tail);
+            }
+        }
         from_name = name;
     }
 }
@@ -522,6 +544,42 @@ fn on_named(hop: &Hop, from: &'static str, name: &'static str) -> Option<Node> {
     }
     Some(on)
 }
+
+/// The `ON` of a link whose scope joins (D214), and the conditions of the scope that name other
+/// tables than the link's target: the first is `key AND <own conditions>`, the second goes to the
+/// `ON` of the scope's last join. `(None, None)` when the link is read under an alias.
+fn scope_join_on(
+    hop: &Hop,
+    from: &'static str,
+    name: &'static str,
+) -> (Option<Node>, Option<Node>) {
+    if name != hop.to_table || from != hop.from_table {
+        return (None, None);
+    }
+    let mut on = hop.on_as(from, name);
+    let mut others: Option<Node> = None;
+    if let Some(filter) = &hop.scope.filter {
+        for term in filter.clone().terms() {
+            let own = term
+                .columns_of()
+                .iter()
+                .all(|c| matches!(c, Node::Column { table, .. } if *table == hop.to_table));
+            if own {
+                on = on.and(term);
+            } else {
+                others = Some(match others {
+                    Some(o) => o.and(term),
+                    None => term,
+                });
+            }
+        }
+    }
+    (Some(on), others)
+}
+
+/// A table a relation scope joins that the statement already reads (Rails aliases it; a typed
+/// scope names its tables, so it is refused, D214).
+const SCOPE_JOIN_TAKEN: &str = "a relation scope joins a table the statement already reads";
 
 /// A link whose condition names a table the chain reads under an alias cannot be spelled.
 const ALIASED_SCOPE: &str =
@@ -616,12 +674,30 @@ pub(crate) fn chain_select_in(
         if let Some(filter) = &hop.scope.filter {
             if names[j + 1] == hop.to_table {
                 ast.and_filter(filter.clone());
+            } else if let Some(filter) = filter.retable(hop.to_table, names[j + 1]) {
+                // A link read under an alias names the alias in its scope (D214).
+                ast.and_filter(filter);
             } else {
                 ast.pending = Some(ALIASED_SCOPE);
             }
         }
         if let Some(why) = hop.scope.pending {
             ast.pending = Some(why);
+        }
+    }
+    // The joins a scope adds (`-> { left_joins(:tag).where(..) }`, D214): read by `related`, a
+    // preload and `exists`, after the links back to the owner.
+    // `names[0]` is the owner's table: read only when the caller joins it or correlates with it.
+    let mut taken: Vec<&'static str> = names[1..].to_vec();
+    taken.extend(outer);
+    for hop in hops.iter().rev() {
+        for join in &hop.scope.joins {
+            let name = join.alias.unwrap_or(join.table);
+            if taken.contains(&name) {
+                ast.pending = Some(SCOPE_JOIN_TAKEN);
+            }
+            taken.push(name);
+            ast.joins.push(join.clone());
         }
     }
     if outer == Some(table) {
@@ -994,6 +1070,8 @@ pub struct Include<R, N = ()> {
     order: Vec<OrderAst>,
     /// Read from the parent statement's own JOIN (`Query::eager_load`, D174).
     joined: bool,
+    /// The alias the joined target is read under (`Query::eager_load_as`, D214).
+    alias: Option<&'static str>,
     _relation: PhantomData<fn() -> R>,
 }
 
@@ -1004,7 +1082,17 @@ impl<R: Relation> Include<R, ()> {
             filter: None,
             order: Vec::new(),
             joined: false,
+            alias: None,
             _relation: PhantomData,
+        }
+    }
+
+    /// An include read from the parent statement's JOIN of the target under an alias.
+    pub(crate) fn joined_as(alias: &'static str) -> Self {
+        Self {
+            joined: true,
+            alias: Some(alias),
+            ..Self::new()
         }
     }
 
@@ -1025,6 +1113,7 @@ impl<R: Relation, N> Include<R, N> {
             filter: self.filter,
             order: self.order,
             joined: self.joined,
+            alias: self.alias,
             _relation: PhantomData,
         }
     }
@@ -1155,7 +1244,13 @@ where
             return Vec::new();
         }
         let mut columns = model_columns::<R::Target>();
-        columns.push(Node::IsNotNull(Box::new(joined_marker::<R>())));
+        if let Some(alias) = self.alias {
+            columns = <R::Target as Model>::COLUMNS
+                .iter()
+                .map(|c| Node::column(alias, c.name))
+                .collect();
+        }
+        columns.push(Node::IsNotNull(Box::new(joined_marker::<R>(self.alias))));
         columns
     }
 
@@ -1220,11 +1315,11 @@ where
 
 /// The column of the last link's target that is non-null exactly when the `LEFT JOIN`
 /// matched a row (the marker `eager_load` reads, D174).
-fn joined_marker<R: Relation>() -> Node {
+fn joined_marker<R: Relation>(alias: Option<&'static str>) -> Node {
     let hops = R::hops();
     hops.last().map_or_else(
         || Node::column(<R::Target as Model>::TABLE, "id"),
-        |hop| Node::column(hop.to_table, hop.to_col),
+        |hop| Node::column(alias.unwrap_or(hop.to_table), hop.to_col),
     )
 }
 
