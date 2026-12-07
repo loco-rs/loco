@@ -123,7 +123,10 @@ async fn associations__belongs_to_associations__test_destroying_polymorphic_chil
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let toy = Toy::new().create(&tx).await.unwrap();
+    // An explicit key leaves the table's PostgreSQL sequence where it was (a sequence is not
+    // rolled back with the transaction, and `test_polymorphic_with_custom_primary_key` reads the
+    // first value of the same one).
+    let toy = Toy::new().toy_id(Id::new(900)).create(&tx).await.unwrap();
     let sponsor = SponsorWithTouchInverse::new()
         .sponsorable(toy.toy_id)
         .create(&tx)
