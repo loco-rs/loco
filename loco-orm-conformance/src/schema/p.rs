@@ -310,6 +310,14 @@ pub struct Product {
 }
 crate::ser_model!(Product);
 
+/// Table `professors` (postgres+sqlite).
+#[model(table = "professors")]
+pub struct Professor {
+    pub id: Id<Professor>,
+    pub name: String,
+}
+crate::ser_model!(Professor);
+
 /// Table `program_offerings` (postgres+sqlite).
 #[model(table = "program_offerings")]
 pub struct ProgramOffering {

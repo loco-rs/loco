@@ -1400,7 +1400,7 @@ ruby = "test_deleting_updates_counter_cache_without_dependent_option"
 class = "HasManyAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D166"
+decision = "D207"
 tags = ["t1e:was:port", "h3:was:deferred(counter-cache-morph)"]
 
 [[test]]

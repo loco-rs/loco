@@ -11977,3 +11977,167 @@ ALTER TABLE ONLY public.fk_pointing_to_non_existent_objects
 
 SET search_path TO "$user", public;
 
+-- arunit2 tables (Rails' second test database; `dogs` omitted: it clashes with the main `dogs`)
+
+--
+-- Name: colleges; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.colleges (
+    id bigint NOT NULL,
+    name character varying NOT NULL
+);
+
+
+--
+-- Name: colleges_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.colleges_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: colleges_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.colleges_id_seq OWNED BY public.colleges.id;
+
+
+--
+-- Name: courses; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.courses (
+    id bigint NOT NULL,
+    name character varying NOT NULL,
+    college_id integer
+);
+
+
+--
+-- Name: courses_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.courses_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: courses_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.courses_id_seq OWNED BY public.courses.id;
+
+
+--
+-- Name: courses_professors; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.courses_professors (
+    course_id bigint,
+    professor_id bigint
+);
+
+
+--
+-- Name: professors; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.professors (
+    id bigint NOT NULL,
+    name character varying NOT NULL
+);
+
+
+--
+-- Name: professors_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.professors_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: professors_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.professors_id_seq OWNED BY public.professors.id;
+
+
+--
+-- Name: colleges id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.colleges ALTER COLUMN id SET DEFAULT nextval('public.colleges_id_seq'::regclass);
+
+
+--
+-- Name: courses id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.courses ALTER COLUMN id SET DEFAULT nextval('public.courses_id_seq'::regclass);
+
+
+--
+-- Name: professors id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.professors ALTER COLUMN id SET DEFAULT nextval('public.professors_id_seq'::regclass);
+
+
+--
+-- Name: colleges colleges_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.colleges
+    ADD CONSTRAINT colleges_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: courses courses_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.courses
+    ADD CONSTRAINT courses_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: professors professors_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.professors
+    ADD CONSTRAINT professors_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: index_courses_on_college_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_courses_on_college_id ON public.courses USING btree (college_id);
+
+
+--
+-- Name: index_courses_professors_on_course_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_courses_professors_on_course_id ON public.courses_professors USING btree (course_id);
+
+
+--
+-- Name: index_courses_professors_on_professor_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_courses_professors_on_professor_id ON public.courses_professors USING btree (professor_id);

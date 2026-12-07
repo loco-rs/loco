@@ -8,9 +8,9 @@ use loco_orm_conformance::prelude::*;
 #[tokio::test]
 async fn arel__visitors__postgres__test_locking_defaults_to_for_update() {
     let cx = Cx::arel().await;
-    // On SQLite loco-orm refuses the lock (`Error::Unsupported`) and the oracle
-    // skips, so the result is not unwrapped.
-    let (_rows, sql) = capture(User::query().for_update().all(cx.db())).await;
+    // On SQLite the clause renders as nothing, as in Rails, and the oracle checks that.
+    let (rows, sql) = capture(User::query().for_update().all(cx.db())).await;
+    rows.expect("locked select");
     check_sql("L15", &sql);
 }
 
@@ -18,7 +18,8 @@ async fn arel__visitors__postgres__test_locking_defaults_to_for_update() {
 async fn arel__visitors__postgres__test_locking_allows_a_custom_string_to_be_used_as_a_lock() {
     let cx = Cx::arel().await;
     // Rails passes the string "FOR SHARE"; the typed builder spells it `for_share`.
-    let (_rows, sql) = capture(User::query().for_share().all(cx.db())).await;
+    let (rows, sql) = capture(User::query().for_share().all(cx.db())).await;
+    rows.expect("locked select");
     check_sql("L15", &sql);
 }
 

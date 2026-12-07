@@ -852,26 +852,6 @@ async fn associations__eager__test_finding_with_includes_on_null_composite_belon
     }
     unreachable!("known gap: composite-key-relations");
 }
-
-#[tokio::test]
-async fn associations__eager__test_finding_with_includes_on_null_belongs_to_polymorphic_association(
-) {
-    // Rails L355: `sponsor.update!(sponsorable: nil)` needs an optional morph
-    if gap("morph-to-optional") {
-        return;
-    }
-    unreachable!("known gap: morph-to-optional");
-}
-
-#[tokio::test]
-async fn associations__eager__test_finding_with_includes_on_empty_polymorphic_type_column() {
-    // Rails L364: a NULL `sponsorable_type`/`sponsorable_id` pair needs an optional morph
-    if gap("morph-to-optional") {
-        return;
-    }
-    unreachable!("known gap: morph-to-optional");
-}
-
 #[tokio::test]
 async fn associations__eager__test_loading_from_an_association_that_has_a_hash_of_conditions() {
     // Rails L380: the recorded value is an unloaded relation with its own SQL text

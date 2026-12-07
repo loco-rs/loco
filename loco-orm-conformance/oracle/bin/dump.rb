@@ -53,6 +53,51 @@ ddl = case adapter
       when /postgres/ then ddl_postgres(conn)
       else ddl_mysql(conn)
       end
+
+# Rails' second test database (arunit2, schema.rb "Course.lease_connection.create_table ...")
+# holds courses, colleges, professors, courses_professors and a second `dogs`.
+# The first four are appended to the schema (D208) so models over them can be
+# ported (has_many_associations_test#test_has_many_build_with_options).
+# `dogs` is left out on purpose: the main database already has a `dogs` table
+# (a different shape), and the harness loads both databases into ONE schema, so
+# a second CREATE TABLE dogs would clash.
+# The DDL is read back from the arunit2 connection exactly as for the main one
+# (SQLite: sqlite_master; PostgreSQL: Rails' structure_dump, i.e. pg_dump).
+ARUNIT2_TABLES = %w[courses colleges professors courses_professors].freeze
+
+def ddl_arunit2_sqlite(c2)
+  list = ARUNIT2_TABLES.map { |t| c2.quote(t) }.join(", ")
+  c2.select_rows("SELECT sql FROM sqlite_master WHERE sql IS NOT NULL AND tbl_name IN (#{list}) ORDER BY rowid")
+    .map { |(sql)| sql.strip + ";\n" }.join("\n")
+end
+
+def ddl_arunit2_postgres(c2)
+  require "tempfile"
+  f = Tempfile.new(["schema2", ".sql"])
+  db_config = c2.pool.db_config
+  tasks = ActiveRecord::Tasks::DatabaseTasks
+  saved = tasks.structure_dump_flags
+  # sequences are listed too: pg_dump -t does not follow serial ownership
+  tasks.structure_dump_flags = ARUNIT2_TABLES.flat_map { |t| ["-t", t, "-t", "#{t}_id_seq"] }
+  begin
+    tasks.structure_dump(db_config, f.path)
+  ensure
+    tasks.structure_dump_flags = saved
+  end
+  body = File.read(f.path)
+  start = body.index("--\n-- Name:") or raise "arunit2 dump has no objects"
+  stop = body.index("--\n-- PostgreSQL database dump complete") || body.size
+  body[start...stop].rstrip + "\n"
+end
+
+c2 = ARUnit2Model.lease_connection
+extra = case adapter
+        when /sqlite/ then ddl_arunit2_sqlite(c2)
+        when /postgres/ then ddl_arunit2_postgres(c2)
+        end
+if extra
+  ddl = ddl.rstrip + "\n\n-- arunit2 tables (Rails' second test database; `dogs` omitted: it clashes with the main `dogs`)\n\n" + extra
+end
 header = "-- Rails test schema (activerecord/test/schema/schema.rb + #{adapter} specific schema)\n" \
          "-- loaded by Rails #{ActiveRecord::VERSION::STRING} on #{adapter}; produced by loco-orm-conformance/oracle/bin/dump.rb\n\n"
 File.write(schema_out, header + ddl)

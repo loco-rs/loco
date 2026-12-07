@@ -829,6 +829,18 @@ pub trait Morph: Copy + Send + Sync + 'static {
     const ID_COLUMN: &'static str;
 }
 
+/// A `#[morph_to]` field declared `Option<..>`: kind and key may both be NULL (D207).
+#[doc(hidden)]
+#[diagnostic::on_unimplemented(
+    message = "`dependent = nullify` on a `has_many(.., as = ..)` clears the target's polymorphic reference, which must be optional",
+    label = "declare this field `Option<..>`"
+)]
+pub trait OptionalMorph: Morph {}
+
+/// Compile-time check of [`OptionalMorph`].
+#[doc(hidden)]
+pub const fn require_optional_morph<P: OptionalMorph>(_field: P) {}
+
 /// A `#[morph_to]` reference that can point at `T`: the type string it stores for `T`,
 /// and the key it holds when it does.
 #[doc(hidden)]
