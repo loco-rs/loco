@@ -452,11 +452,11 @@
       "decision": "D201"
     },
     "HT": {
-      "status": "review round 1 sent back; overlap plan: AB line kept, HM canonical for unscope, HT ports unorders after HM merges; na -> D61",
+      "status": "round 1 fixes done; waits for HM+EG on base, then unorders from Clause::Order (not probe), reorder test, D205",
       "decision": "D202"
     },
     "EG": {
-      "status": "running session_01GMTETjnPEtHRtnhbWvwXzq",
+      "status": "accepted round 1 @6edfa46 (coordinator rustfmts associations__eager.rs at merge); merge after HM verify, before HT",
       "decision": "D203"
     },
     "AS": {
