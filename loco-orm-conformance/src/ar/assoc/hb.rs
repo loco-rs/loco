@@ -668,3 +668,48 @@ pub struct CounterBook {
     pub author_id: Option<Id<CounterTrueAuthor>>,
 }
 crate::ser_model!(CounterBook);
+
+// ---- a client whose destroy raises (`has_many_associations_test.rb`) ------------------------------
+
+/// The `Client::raise_on_destroy` instance: the one client whose destroy raises.
+pub static RAISING_RCLIENT: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
+
+/// `Firm`: `has_many :clients_of_firm, -> { order "id" }, class_name: "Client", foreign_key: "client_of"`.
+#[model(table = "companies")]
+#[has_many(clients_of_firm: RClient, foreign_key = client_of, scope = |q| q.filter(RClient::type_.eq("Client")).order_by(RClient::id.asc()))]
+pub struct RFirm {
+    pub id: Id<RFirm>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub name: Option<String>,
+}
+crate::ser_model!(RFirm);
+
+/// `Client` with `raise_on_destroy`: `before_destroy` raises for the marked instance.
+#[model(table = "companies", callbacks)]
+pub struct RClient {
+    pub id: Id<RClient>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub firm_id: Option<i64>,
+    pub firm_name: Option<String>,
+    pub name: Option<String>,
+    pub client_of: Option<Id<RFirm>>,
+    #[column(default)]
+    pub rating: Option<i64>,
+    pub account_id: Option<i32>,
+    #[column(default)]
+    pub description: Option<String>,
+    #[column(default)]
+    pub status: Option<crate::int_enums::CompanyStatus>,
+}
+crate::ser_model!(RClient);
+
+impl Callbacks for RClient {
+    fn before_delete(&self) -> Result<()> {
+        if *self.id.get() == RAISING_RCLIENT.load(std::sync::atomic::Ordering::SeqCst) {
+            return Err(Error::aborted::<Self>(Op::Delete));
+        }
+        Ok(())
+    }
+}

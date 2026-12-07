@@ -8,7 +8,6 @@ use loco_orm::load::chain_of;
 use loco_orm::{RelColumn, RelationInfo};
 use loco_orm_conformance::ar::assoc::a2;
 use loco_orm_conformance::ar::assoc::f1::Comment;
-use loco_orm_conformance::ar::hm::{HmClient, HmFirm, RAISING_CLIENT};
 use std::sync::atomic::Ordering;
 use loco_orm_conformance::ar::assoc::hb::*;
 use loco_orm_conformance::ar::assoc::n1;
@@ -674,34 +673,34 @@ async fn associations__belongs_to_associations__test_failing_create() {
 async fn associations__has_many_associations__test_transaction_when_deleting_persisted() {
     let cx = Cx::new(&["companies"]).await;
     let tx = cx.tx().await;
-    let firm = HmFirm::find(1, &tx).await.unwrap();
-    let good = HmClient::new()
+    let firm = RFirm::find(1, &tx).await.unwrap();
+    let good = RClient::new()
         .name("Good")
         .type_("Client")
         .create(&tx)
         .await
         .unwrap();
-    let bad = HmClient::new()
+    let bad = RClient::new()
         .name("Bad")
         .type_("Client")
         .create(&tx)
         .await
         .unwrap();
-    firm.assoc(HmFirm::clients)
+    firm.assoc(RFirm::clients_of_firm)
         .replace(&[good.clone(), bad.clone()], &tx)
         .await
         .unwrap();
     // `Client.new(name: "Bad", raise_on_destroy: true)`: this client's destroy raises.
-    RAISING_CLIENT.store(*bad.id.get(), Ordering::SeqCst);
+    RAISING_RCLIENT.store(*bad.id.get(), Ordering::SeqCst);
     // `destroy(good, bad)` is its own transaction (a savepoint inside the test's)
-    let destroyed: Result<Vec<HmClient>> = tx
+    let destroyed: Result<Vec<RClient>> = tx
         .transaction(async |inner| {
-            firm.assoc(HmFirm::clients)
+            firm.assoc(RFirm::clients_of_firm)
                 .destroy_many(&[good, bad], inner)
                 .await
         })
         .await;
-    RAISING_CLIENT.store(0, Ordering::SeqCst);
+    RAISING_RCLIENT.store(0, Ordering::SeqCst);
     let failure = destroyed.unwrap_err();
     if !matches!(
         failure,
@@ -713,8 +712,7 @@ async fn associations__has_many_associations__test_transaction_when_deleting_per
         panic!("the destroy of the raising client ended with {failure:?}, not an aborted delete");
     }
     let clients = firm
-        .related(HmFirm::clients)
-        .order_by(HmClient::id)
+        .related(RFirm::clients_of_firm)
         .all(&tx)
         .await
         .unwrap();
