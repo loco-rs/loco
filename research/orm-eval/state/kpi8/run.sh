@@ -47,11 +47,15 @@ suite() { # name, log, command... -> 0 pass, 1 test failure, 2 build failure
 }
 
 # The `ui` trybuild test fails on the unmutated base in this environment (2 of 181 compile-fail
-# cases, 208 s), so every mutant would count as caught by it; it is left out (and doc tests
+# cases, 208 s; the conformance crate's `ui` fails the same way, 284 s), so every mutant would count as caught by it; it is left out (and doc tests
 # with it). Every other test target of loco-orm is run.
 targets=(--lib)
 for f in "$WT"/loco-orm/tests/*.rs; do n="$(basename "$f" .rs)"; [ "$n" = ui ] || targets+=(--test "$n"); done
 for d in "$WT"/loco-orm/tests/*/main.rs; do [ -f "$d" ] && targets+=(--test "$(basename "$(dirname "$d")")"); done
+
+ctargets=(--lib)
+for f in "$WT"/loco-orm-conformance/tests/*.rs; do n="$(basename "$f" .rs)"; [ "$n" = ui ] || ctargets+=(--test "$n"); done
+for d in "$WT"/loco-orm-conformance/tests/*/main.rs; do ctargets+=(--test "$(basename "$(dirname "$d")")"); done
 
 for c in "${classes[@]}"; do
   p="$here/patches/$c.patch"
@@ -65,7 +69,7 @@ for c in "${classes[@]}"; do
   if [ "$rc1" = 1 ]; then status=caught; caught=true; stage=loco-orm; ff="$(first_fail "$LOGS/$c.loco-orm.log")"
   elif [ "$rc1" = 2 ]; then status=invalid; stage=loco-orm; ff="$(grep -m1 -E '^error' "$LOGS/$c.loco-orm.log")"
   else
-    ( cd "$WT"; export ORM_DIALECT=sqlite; suite "$LOGS/$c.conformance.log" cargo test -p loco-orm-conformance; echo $? >"$LOGS/$c.rc2" )
+    ( cd "$WT"; export ORM_DIALECT=sqlite; suite "$LOGS/$c.conformance.log" cargo test -p loco-orm-conformance "${ctargets[@]}"; echo $? >"$LOGS/$c.rc2" )
     rc2="$(cat "$LOGS/$c.rc2")"
     if [ "$rc2" = 1 ]; then status=caught; caught=true; stage=conformance; ff="$(first_fail "$LOGS/$c.conformance.log")"
     elif [ "$rc2" = 2 ]; then status=invalid; stage=conformance; ff="$(grep -m1 -E '^error' "$LOGS/$c.conformance.log")"; fi
