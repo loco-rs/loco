@@ -4,6 +4,7 @@
 //! A module still written `mod x {}` has no ports yet; give it a file
 //! (`tests/associations/<module>.rs`) when porting its first test.
 #![allow(non_snake_case)]
+#![recursion_limit = "512"]
 
 mod common;
 
