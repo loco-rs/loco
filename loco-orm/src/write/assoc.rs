@@ -248,6 +248,30 @@ pub(super) fn link_values<R: Relation>(hop: &Hop, key: &R::Key) -> Vec<(&'static
     values
 }
 
+/// The values a new target starts with from the relation's own scope (Rails
+/// `association.scope.scope_for_create`): the equality conditions of the link's scope and of the
+/// target's default scope, e.g. `belongs_to :bob_firm, -> { where name: "Bob" }` starts a firm
+/// named Bob. A column the new row already has is left alone (D217).
+pub(super) fn scope_defaults<R: Relation>() -> Vec<(&'static str, Bind)> {
+    let (chain, _) = crate::load::chain_select::<R>(Vec::new());
+    chain
+        .filter
+        .map(crate::write::equalities::<R::Target>)
+        .unwrap_or_default()
+}
+
+/// `values` plus the scope defaults of columns it does not set.
+pub(super) fn with_scope_defaults<R: Relation>(
+    mut values: Vec<(&'static str, Bind)>,
+) -> Vec<(&'static str, Bind)> {
+    for (column, bind) in scope_defaults::<R>() {
+        if !values.iter().any(|(name, _)| *name == column) {
+            values.push((column, bind));
+        }
+    }
+    values
+}
+
 pub(super) fn one_hop<R: Relation>() -> Hop {
     R::hops().into_iter().next().expect("a relation has a link")
 }
@@ -374,7 +398,7 @@ where
     pub fn build<N: PartialRow<R::Target>>(&self, new: N) -> Built<R::Target> {
         let mut values = new.__partial();
         values.extend(link_values::<R>(&one_hop::<R>(), &self.key()));
-        Built::new(values)
+        Built::new(with_scope_defaults::<R>(values))
     }
 
     /// Insert a child of this owner (`post.comments.create(..)`): the shape plus the key.
@@ -636,7 +660,7 @@ where
     pub fn build<N: PartialRow<R::Target>>(&self, new: N) -> Built<R::Target> {
         let mut values = new.__partial();
         values.extend(link_values::<R>(&one_hop::<R>(), &self.key()));
-        Built::new(values)
+        Built::new(with_scope_defaults::<R>(values))
     }
 
     /// Insert the new target (`create_account`), then take the old one out as `dependent`
@@ -763,7 +787,7 @@ where
     /// owner keeps pointing where it did; `.create(db)` stores the target, and
     /// [`set`](Self::set) then points the owner at it.
     pub fn build<N: PartialRow<R::Target>>(&self, new: N) -> Built<R::Target> {
-        Built::new(new.__partial())
+        Built::new(with_scope_defaults::<R>(new.__partial()))
     }
 
     /// `comment.reload_post`: the owner's current target, read again (`None` when the key is
@@ -820,7 +844,7 @@ where
             let owner = write_columns::<R::Source, E>(owner, sets, false, db).await?;
             Ok((owner, target))
         }
-        let values = new.__values();
+        let values = with_scope_defaults::<R>(new.__values());
         in_tx!(db, run::<R, _>; &hop, self.owner, values)
     }
 }

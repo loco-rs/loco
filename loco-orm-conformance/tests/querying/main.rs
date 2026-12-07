@@ -112,3 +112,5 @@ mod table_metadata {}
 mod unsafe_raw_sql {}
 /// Rows D212 re-triaged to `port` + `known_gap`.
 mod up;
+/// Unit DS (D217): default-scope, `create_with` and `unscope` rows that wait on a framework limit.
+mod relation_ds;

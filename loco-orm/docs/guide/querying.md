@@ -30,7 +30,7 @@ an executor, and can be cloned, stored, passed to functions, or used as a subque
 | `find_each`, `find_in_batches`, `in_batches` | `find_each`, `find_in_batches`, `in_batches` (§2.2) |
 | `unscope` | `unscope(Clause::Where)`, `unscope(Note::archived)` (§48); `only`, `rewhere`, `regroup`: not yet implemented, today see §9 |
 | `readonly` | not yet implemented — planned (deferred: readonly-records); today see §11 |
-| `extending` | not yet implemented — planned (deferred: relation-extending); today a function that takes and returns a `Query` (§15) |
+| `extending` | an extension trait the application implements for `Query<M>` (§117); no framework API |
 | dynamic finders (`find_by_name`) | not provided (see §16) |
 
 ## 2. Retrieving records
@@ -4301,3 +4301,61 @@ Pin::query().with(Pin::target).all(db).await?;                // pin.target(): O
 
 A key without a kind, or a kind without a key, is `Error::Decode`; an empty kind with a NULL key reads as no reference (Rails reads `sponsorable_type: ""` as nil). `#[has_many(pins: Pin, as = target, dependent = nullify)]` clears both columns of the target's pins when the owner is deleted; it needs the target's field to be optional, which the compiler checks. `tests/pl_features.rs` runs this page on SQLite and Postgres (`guide_preloader_page`, `guide_optional_morph_page`).
 
+## 117. Default scopes, `create_with`, `rewhere`, `unscope` and `extending` (DS, D217)
+
+The relation surface of Rails is a handful of methods on one value. Here each is a method on
+`Query<M>` and the rows it reads are the ones you ask for; nothing is ambient.
+
+**A query reads up to eight tables.** `join_on::<N, _, _>(cond)` and `left_join_on` extend the
+scope one table at a time and the type of the query is the tuple of what it reads, up to
+`(T1, .., T8)`. A condition or a projection naming a table outside that tuple does not compile,
+and a ninth join does not either.
+
+```rust,ignore
+let q = T1::query()
+    .join_on::<T2, _, _>(T2::id.eq(T1::id))
+    .join_on::<T3, _, _>(T3::id.eq(T2::id))
+    /* .. up to T8 */
+    .filter(T8::v.eq(8));
+```
+
+**`rewhere` and `unscope`.** `q.rewhere(cond)` is `unscope(where: columns of cond).where(cond)`:
+every earlier condition on a column the new one tests goes, whether it was `=`, `BETWEEN`, `>=`
+or `IN`, and a condition on an alias of the column (`alias_attribute`) is the same column.
+`rewhere(nil)` is `unscope(Clause::Where)`. `unscope(Model::column)` removes the conditions on one
+column, `unscope(Clause::Order)` and the other clauses remove a clause. On an association read,
+`related(rel).unscope(Target::col)` reads the link without the target's default scope condition
+on `col` (Rails `Target.unscoped { owner.rel }`), because the scope is part of the value, not of
+the thread.
+
+**`create_with`.** `q.create_with(shape)` sets the defaults of a row `q.create(..)` starts;
+equality conditions of `q` (and of a default scope) are defaults too, and `create_with` wins over
+them; `scope_for_create()` reads them back. `scoping()` (§43) keeps a relation as a value you
+pass, so `VerySpecialComment.where(post_id: 1).scoping { create }` is
+`Comment::filter(..).scoping().all().create(..)`.
+
+**`regroup`.** `Grouped::regroup(keys)` replaces the grouping: `.group_by(a).regroup(b)` groups
+by `b`.
+
+**`extending`.** A Rails extension is a module mixed into one relation. Here it is a trait
+implemented for the query of one model, in scope where the extension is wanted:
+
+```rust,ignore
+pub trait Ranked: Sized {
+    fn above_one(self) -> Self;
+}
+impl<S, L> Ranked for Query<T1, S, L> {
+    fn above_one(self) -> Self { self.filter(T1::v.gt(1)) }
+}
+let rows = T1::query().above_one().all(&db).await?;
+```
+
+`relation.is_a?(Module)` and `extending_values` of a module made at run time have no typed form.
+
+**What a default scope cannot do.** It is `fn(Query<M>) -> Query<M>`: it can filter and order, and
+it cannot add a preload (the load list is in the query's type, `known_gap`:
+`default-scope-includes`), a join (the table list is in the type, `default-scope-joins`) or a
+`select` (it would no longer be a query of rows, `scope-select`). Name the preload where the row
+is read: `Developer::query().with(Developer::projects)`.
+
+`tests/ds_features.rs` runs this page on SQLite and Postgres (`guide_ds_page`).
