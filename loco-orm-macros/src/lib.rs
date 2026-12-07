@@ -3514,6 +3514,7 @@ impl<'a> Generator<'a> {
                         items.push(quote! {
                             impl #p::ThroughJoin for #name {
                                 type Join = <#through as #p::Relation>::Target;
+                                const THROUGH: &'static str = <#through as #p::Relation>::NAME;
                                 const DEPENDENT: ::core::option::Option<#p::Dependent> = #dependent;
                             }
                         });

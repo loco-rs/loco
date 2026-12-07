@@ -110,6 +110,9 @@ pub trait Owns: Relation {
 pub trait ThroughJoin: Relation {
     /// The join model.
     type Join: Joined;
+    /// The name of the relation that leads to the join model (`categorizations`).
+    #[doc(hidden)]
+    const THROUGH: &'static str;
     /// The relation's `dependent`, when it has one.
     const DEPENDENT: Option<Dependent>;
 }
@@ -1957,4 +1960,49 @@ where
             None => Ok((self.create(new, db).await?, true)),
         }
     }
+}
+
+// ---- graph helpers for a `has_many … through` attachment (D209) --------------------------------
+
+/// Whether a join row between `owner` and `target` exists (a graph save links a pair once).
+pub(super) async fn join_exists<R, E>(owner: &R::Key, target: &R::Target, db: &E) -> Result<bool>
+where
+    R: ThroughJoin,
+    R::Target: Keyed,
+    E: Executor,
+{
+    let (to_join, to_target) = through_hops::<R>(db.dialect())?;
+    let bind = join_target_bind::<R>(&to_target, target);
+    Ok(!join_rows::<R, E>(&to_join, &to_target, owner, Some(bind), db).await?.is_empty())
+}
+
+/// Insert the join row of `owner` and `target`; `extra` are the join record's own columns.
+pub(super) async fn join_insert<R, E>(
+    owner: &R::Key,
+    target: &R::Target,
+    mut extra: Vec<(&'static str, Bind)>,
+    db: &E,
+) -> Result<()>
+where
+    R: ThroughJoin,
+    R::Target: Keyed,
+    E: Executor,
+{
+    let (to_join, to_target) = through_hops::<R>(db.dialect())?;
+    let bind = join_target_bind::<R>(&to_target, target);
+    extend_missing(&mut extra, join_values::<R>(&to_join, &to_target, owner, bind));
+    insert_in::<R::Join, E>(extra, db).await.map(|_| ())
+}
+
+/// Take the join rows of `owner` and `target` out as the relation's `dependent` says.
+pub(super) async fn join_remove<R, E>(owner: &R::Key, target: &R::Target, db: &E) -> Result<()>
+where
+    R: ThroughJoin,
+    R::Target: Keyed,
+    E: Executor,
+{
+    let (to_join, to_target) = through_hops::<R>(db.dialect())?;
+    let bind = join_target_bind::<R>(&to_target, target);
+    let rows = join_rows::<R, E>(&to_join, &to_target, owner, Some(bind), db).await?;
+    remove_join_rows::<R::Join, E>(&rows, to_target.from_col, <R as ThroughJoin>::DEPENDENT, db).await
 }

@@ -24,9 +24,13 @@
 use std::future::Future;
 use std::marker::PhantomData;
 
-use super::assoc::{habtm_ensure, habtm_remove, link_values, null_bind, one_hop, Owns, PartialRow};
+use super::assoc::{
+    habtm_ensure, habtm_remove, join_exists, join_insert, join_remove, link_values, null_bind, one_hop,
+    Owns, PartialRow, ThroughJoin,
+};
 use super::{
-    delete_record, insert_in, validate_new_rules, Changes, OneRow, Writable, SKIP_VALIDATION,
+    delete_record, insert_in, saved_of_insert, validate_new_rules, Changes, OneRow, Saved, Writable,
+    SKIP_VALIDATION,
 };
 use crate::ast::Node;
 use crate::error::{Error, ErrorKey, ErrorKind, Result, ValidationErrors};
@@ -81,6 +85,11 @@ pub trait Pending<T: Keyed + Writable>: Send {
     /// The key of the stored record this is (a destroy, or a graph over a stored record).
     #[doc(hidden)]
     fn __key(&self) -> Option<Bind> {
+        None
+    }
+    /// The stored record this is (a destroy, or a graph over a stored record).
+    #[doc(hidden)]
+    fn __stored(&self) -> Option<&T> {
         None
     }
     /// Save it: `inject` is the key of the owner, `mode` what the relation saves. Answers the
@@ -176,6 +185,10 @@ impl<T: Keyed + Writable> Pending<T> for Destroy<T> {
         Some(self.0.key().to_bind())
     }
 
+    fn __stored(&self) -> Option<&T> {
+        Some(&self.0)
+    }
+
     async fn __persist<E: Executor>(
         self,
         _inject: Vec<(&'static str, Bind)>,
@@ -246,6 +259,35 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
     pub const fn index_errors(mut self) -> Self {
         self.indexed = true;
         self
+    }
+
+    /// Attach a record to a `has_many … through` over one plain link (D209): the target is
+    /// saved as `has_many` saves it, then the join row that links the two is written with
+    /// both keys in the same save. The join record's own rules are checked first.
+    pub fn through<R, G, I>(self, _relation: R, child: G) -> Graph<M, (Through<R, G::Child>, K)>
+    where
+        R: ThroughJoin + Relation<Source = M, Card = Many>,
+        R::Target: Keyed + Writable,
+        G: IntoChild<R::Target, I>,
+    {
+        self.__push(Through::new(child.__into_child(), Vec::new()))
+    }
+
+    /// [`through`](Self::through) with attributes on the join record
+    /// (`post.people.where(readers: { skimmer: true })`).
+    pub fn through_with<R, G, I, J>(
+        self,
+        _relation: R,
+        child: G,
+        join: J,
+    ) -> Graph<M, (Through<R, G::Child>, K)>
+    where
+        R: ThroughJoin + Relation<Source = M, Card = Many>,
+        R::Target: Keyed + Writable,
+        G: IntoChild<R::Target, I>,
+        J: PartialRow<R::Join>,
+    {
+        self.__push(Through::new(child.__into_child(), join.__partial()))
     }
 
     /// Attach a record to a `has_many`.
@@ -377,6 +419,18 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     where
         E: Executor + Suits<MultiStatement> + crate::exec::Transact,
     {
+        self.save_saved(db).await.map(Saved::into_record)
+    }
+
+    /// [`save`](Self::save), and the result also says what the write changed
+    /// (Rails `saved_change_to_name` after `car.save`).
+    ///
+    /// # Errors
+    /// As [`save`](Self::save).
+    pub async fn save_saved<E>(self, db: &E) -> Result<Saved<M>>
+    where
+        E: Executor + Suits<MultiStatement> + crate::exec::Transact,
+    {
         self.kids.__precheck()?;
         if !self.skip && !self.kids.__reads() {
             // Nothing to read: a failure is known before a transaction is opened.
@@ -390,7 +444,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
 
     /// Validate the owner and what is attached (reading what the attached records need), then
     /// write. Nothing is written before every failure is known.
-    async fn checked<E: Executor>(mut self, db: &E) -> Result<M> {
+    async fn checked<E: Executor>(mut self, db: &E) -> Result<Saved<M>> {
         let skip = self.skip;
         let mut errors = match self.validate() {
             Err(errors) if !skip => errors,
@@ -406,7 +460,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         if !skip && !errors.is_empty() {
             return Err(Error::Validation(errors));
         }
-        self.persist_with(Vec::new(), skip, db).await
+        self.persist_saved(Vec::new(), skip, db).await
     }
 
     async fn persist_with<E: Executor>(
@@ -415,6 +469,17 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         skip: bool,
         db: &E,
     ) -> Result<M> {
+        self.persist_saved(inject, skip, db)
+            .await
+            .map(Saved::into_record)
+    }
+
+    async fn persist_saved<E: Executor>(
+        self,
+        inject: Vec<(&'static str, Bind)>,
+        skip: bool,
+        db: &E,
+    ) -> Result<Saved<M>> {
         let Self {
             root,
             mut kids,
@@ -429,13 +494,19 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
             Root::New(_) => None,
         };
         kids.__before(current, &mut extra, skip, db).await?;
-        let record = match root {
+        let saved = match root {
             Root::New(mut values) => {
                 values.extend(extra);
                 if skip {
                     values.push((SKIP_VALIDATION, Bind::Bool(true)));
                 }
-                insert_in::<M, E>(values, db).await?
+                let names: Vec<&'static str> = values
+                    .iter()
+                    .map(|(name, _)| *name)
+                    .filter(|name| *name != SKIP_VALIDATION)
+                    .collect();
+                let stored = insert_in::<M, E>(values, db).await?;
+                saved_of_insert::<M>(&names, stored)
             }
             Root::Existing(mut changes) => {
                 for (column, bind) in extra {
@@ -444,11 +515,12 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
                 if skip {
                     changes = changes.skip_validation();
                 }
-                changes.update_in(db).await?.0
+                let (record, changed) = changes.update_in(db).await?;
+                Saved::new(record, changed)
             }
         };
-        kids.__after(&record, fresh, skip, db).await?;
-        Ok(record)
+        kids.__after(&saved, fresh, skip, db).await?;
+        Ok(saved)
     }
 }
 
@@ -466,6 +538,13 @@ where
     fn __key(&self) -> Option<Bind> {
         match &self.root {
             Root::Existing(changes) => changes.__record().map(|r| r.key().to_bind()),
+            Root::New(_) => None,
+        }
+    }
+
+    fn __stored(&self) -> Option<&M> {
+        match &self.root {
+            Root::Existing(changes) => changes.__record(),
             Root::New(_) => None,
         }
     }
@@ -1109,5 +1188,99 @@ where
             Some(target) => habtm_ensure::<R, E>(&owner, target, fresh, db).await,
             None => Ok(()),
         }
+    }
+}
+
+/// A `has_many … through` attachment (D209): the target is saved like a `has_many` child, then
+/// one join row links it to the owner.
+pub struct Through<R, G> {
+    child: Option<G>,
+    join: Vec<(&'static str, Bind)>,
+    _relation: PhantomData<fn() -> R>,
+}
+
+impl<R, G> Through<R, G> {
+    const fn new(child: G, join: Vec<(&'static str, Bind)>) -> Self {
+        Self {
+            child: Some(child),
+            join,
+            _relation: PhantomData,
+        }
+    }
+}
+
+impl<M, R, G> Kid<M> for Through<R, G>
+where
+    M: Keyed + Writable,
+    R: ThroughJoin + Relation<Source = M>,
+    R::Target: Keyed + Writable,
+    G: Pending<R::Target>,
+{
+    fn __validate(
+        &self,
+        errors: &mut ValidationErrors,
+        indexed: bool,
+        seen: &mut Vec<(&'static str, usize)>,
+    ) {
+        let Some(child) = &self.child else { return };
+        let index = next_index::<R>(seen);
+        check_validity::<R, R::Target, G>(child, errors, indexed.then_some(index));
+        if validates::<R>()
+            && !child.__marked()
+            && validate_new_rules::<R::Join>(&self.join).is_err()
+        {
+            // The join record is invalid: Rails files `is invalid` under the join association.
+            errors.push_named(R::THROUGH, ErrorKind::Invalid);
+        }
+    }
+
+    async fn __before<E: Executor>(
+        &mut self,
+        _: Option<&M>,
+        _: &mut Vec<(&'static str, Bind)>,
+        _: bool,
+        _: &E,
+    ) -> Result<()> {
+        Ok(())
+    }
+
+    async fn __after<E: Executor>(
+        &mut self,
+        record: &M,
+        fresh: bool,
+        skip: bool,
+        db: &E,
+    ) -> Result<()> {
+        let Some(child) = self.child.take() else {
+            return Ok(());
+        };
+        let Some(owner) = R::source_key(record) else {
+            return Ok(());
+        };
+        let before = child.__stored().cloned();
+        if child.__marked() {
+            // As a habtm, a destroy takes the join rows out and leaves the target.
+            return match before {
+                Some(target) => join_remove::<R, E>(&owner, &target, db).await,
+                None => Ok(()),
+            };
+        }
+        let saved = match child
+            .__persist(Vec::new(), owned_mode::<R>(fresh), skip, db)
+            .await
+        {
+            Ok(saved) => saved,
+            Err(error) if leaves_invalid_unsaved::<R>(&error) => return Ok(()),
+            Err(error) => return Err(nested_failure::<R>(error)),
+        };
+        let Some(target) = saved.or(before) else {
+            return Ok(());
+        };
+        let join = std::mem::take(&mut self.join);
+        // A new owner has no join rows: nothing is read.
+        if !fresh && join_exists::<R, E>(&owner, &target, db).await? {
+            return Ok(());
+        }
+        join_insert::<R, E>(&owner, &target, join, db).await
     }
 }

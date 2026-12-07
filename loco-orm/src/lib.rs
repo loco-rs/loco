@@ -173,7 +173,7 @@ pub mod __private {
         remove_unkeyed_rows, retarget_keyed_row, retarget_unkeyed_row, run_dependent,
         run_dependent_habtm, run_dependent_through, touch_children, touch_parent, touch_parent_on,
         unique_taken, validate_new, validate_new_with, Assoc, Belongs, BelongsBoth, BelongsMorph, BelongsToOf, Built, Changes,
-        Collection, Dependent, Destroy, Graph, HabtmKid, HabtmOf, Has, HasManyOf, HasOneOf,
+        Collection, Dependent, Destroy, Graph, HabtmKid, HabtmOf, Has, HasManyOf, HasOneOf, Through,
         InsertMany, IntoChild, Joined, Kid, Kids, ManyRows, NewRow, OneRow, Owns, Parent,
         PartialRow, Pending, Set, ThroughJoin, ThroughManyOf, ThroughOneOf, Unset, SKIP_VALIDATION,
     };

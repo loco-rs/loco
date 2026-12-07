@@ -11,7 +11,7 @@ pub use assoc::{
     BelongsToOf, Built, Collection, HabtmOf, HasManyOf, HasOneOf, Joined, Owns, PartialRow,
     ThroughJoin, ThroughManyOf, ThroughOneOf,
 };
-pub use graph::{Belongs, BelongsBoth, BelongsMorph, Destroy, Graph, HabtmKid, Has, IntoChild, Kid, Kids, Parent, Pending};
+pub use graph::{Belongs, BelongsBoth, BelongsMorph, Destroy, Graph, HabtmKid, Has, IntoChild, Kid, Kids, Parent, Pending, Through};
 pub use nested::{
     nested_flag, nested_key, nested_nullable, IntoEntries, Nested, NestedMany, NestedModel,
     NestedParams, NestedRel,
@@ -179,6 +179,11 @@ where
 {
     let names: Vec<&'static str> = given.iter().map(|(name, _)| *name).collect();
     let stored = insert::<M, E>(given, db).await?;
+    Ok(saved_of_insert::<M>(&names, stored))
+}
+
+/// What an insert of a row given `names` changed (Rails `saved_changes` after `create`).
+pub(crate) fn saved_of_insert<M: Model>(names: &[&'static str], stored: M) -> Saved<M> {
     let nulls: Vec<Bind> = M::COLUMNS.iter().map(|c| Bind::Null(c.logical)).collect();
     let now = stored.__binds();
     let changes = dirty::diff::<M>(
@@ -194,7 +199,7 @@ where
             })
             .map(|(c, bind)| (c.name, Some(bind))),
     );
-    Ok(Saved::new(stored, changes))
+    Saved::new(stored, changes)
 }
 
 /// [`insert`] without the default scope's values: the caller has settled every column

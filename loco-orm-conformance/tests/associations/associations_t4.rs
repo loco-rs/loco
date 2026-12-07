@@ -2,7 +2,7 @@
 use crate::common::{gap, relation};
 use loco_orm_conformance::ar::assoc::c2::CPost;
 use loco_orm_conformance::ar::assoc::t1::hmt::Person as HmtPerson;
-use loco_orm_conformance::ar::assoc::{en, o1, t3, t4};
+use loco_orm_conformance::ar::assoc::{en, f1, o1, t3, t4};
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :posts, :readers, :people, :comments, :authors, :categories, :taggings, :tags,
@@ -353,10 +353,33 @@ async fn associations__has_many_through_associations__test_preload_multiple_inst
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_both_parent_ids_set_when_saving_new() {
-    // `post.people = [person]` on a new post then `save`: `Graph::has_many` takes a relation that is `Owns` (`write/graph.rs`), and the macro emits `Owns` only for a relation without `through` (`loco-orm-macros` `ThroughJoin` arm), so a through collection cannot join a graph.
-    if gap("autosave-through") {
-        return;
-    }
+    // `post.people = [person]` on a new post, then `save`: `Graph::through` writes the post, the
+    // person and the join row with both keys in one save (D209).
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = Graph::create(f1::Post::new().title("Hello").body("world"))
+        .through(f1::Post::people, f1::Person::new().first_name("Sean"))
+        .save(&tx)
+        .await
+        .unwrap();
+    check("L411", &post.id);
+    let person = f1::Person::query()
+        .filter(f1::Person::first_name.eq("Sean"))
+        .order_by(f1::Person::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L412", &person.id);
+    let reader = post
+        .related(f1::Post::readers)
+        .order_by(f1::Reader::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L413", &reader.post_id);
+    check("L414", &reader.person_id);
 }
 
 #[tokio::test]
@@ -486,34 +509,38 @@ async fn associations__has_many_through_associations__test_duplicated_has_many_t
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_associate_new_by_building() {
-    // `posts(:thinking).people.build(..)` then `post.save`: a built through record saved with its owner is the `autosave` graph (a through collection cannot join one, GAPS-PP `autosave-through`).
-    if gap("autosave") {
+    // the row builds into the owner's in-memory target (`people.build`, then `delete` of a built record, `person.save` reaching the owner through the inverse) and asserts it before and after the save; there is no unsaved target on a stored owner.
+    if gap("association-target-memory") {
         return;
     }
+    unreachable!("known gap: association-target-memory");
 }
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_build_then_save_with_has_many_inverse() {
-    // `post.people.build` then `person.save`: the join row comes from the owner's autosave of a built through record (`autosave`).
-    if gap("autosave") {
+    // the row builds into the owner's in-memory target (`people.build`, then `delete` of a built record, `person.save` reaching the owner through the inverse) and asserts it before and after the save; there is no unsaved target on a stored owner.
+    if gap("association-target-memory") {
         return;
     }
+    unreachable!("known gap: association-target-memory");
 }
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_build_then_save_with_has_one_inverse() {
-    // As `test_build_then_save_with_has_many_inverse` over `single_people`.
-    if gap("autosave") {
+    // the row builds into the owner's in-memory target (`people.build`, then `delete` of a built record, `person.save` reaching the owner through the inverse) and asserts it before and after the save; there is no unsaved target on a stored owner.
+    if gap("association-target-memory") {
         return;
     }
+    unreachable!("known gap: association-target-memory");
 }
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_build_then_remove_then_save() {
-    // `people.build`, `people.delete(built)` then `post.save!`: an in-memory target saved with its owner (`autosave`).
-    if gap("autosave") {
+    // the row builds into the owner's in-memory target (`people.build`, then `delete` of a built record, `person.save` reaching the owner through the inverse) and asserts it before and after the save; there is no unsaved target on a stored owner.
+    if gap("association-target-memory") {
         return;
     }
+    unreachable!("known gap: association-target-memory");
 }
 
 #[tokio::test]
