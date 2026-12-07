@@ -452,7 +452,7 @@
       "decision": "D201"
     },
     "HT": {
-      "status": "round 2 pushed (24 ported/12 na/24 gap), Sonnet review running",
+      "status": "round 2 sent back: restore Suits replica bounds, L404 na->autosave-through, L1470 port + head-only distinct, test strength, dup body with ab.rs",
       "decision": "D202"
     },
     "EG": {

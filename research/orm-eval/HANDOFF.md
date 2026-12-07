@@ -63,7 +63,8 @@ You are the coordinator of the Loco ORM build. Run `/orm-resume` and follow this
   - 08:15: verify 54 green (AB+HM; 2970/3021, KPI4 0/3697, KPI5 160/160), pushed, status page 1796630108-76da. Next: merge EG (origin/claude/orm-unit-eg @6edfa46; rustfmt associations__eager.rs), verify, push; then tell HT to merge base, use Clause::Order probe, add reorder-in-last-hop test, D205 na rows, full verify.
   - 08:25: AS accepted (2 ported, 66 real gaps). New feature units: CR D206 §108 (composite-key relations, relation primary_key, query_constraints) session_01GMTEThTFVzSTFAdN54Eg4z; PL D207 §109 (standalone preloader, available_records, grouping, optional morphs) session_01GMTETfrk5P69kVUhkXD6bZ. Briefs in scratchpad cr.txt/pl.txt (common-tail.txt).
   - 09:45: EG verified green and pushed; AS merged and verified; numbered verify 55 (EG+AS; 2984/3035, KPI4 0/3707, KPI5 160/160), status page 1796635417-396a. HT round 2 reported (24 ported/12 na/24 gap), Sonnet review running.
-  - Running: HT (review), CR, PL. Next: D208, §110.
+  - 09:55: HT round 2 sent back (review: dropped Suits replica-write bounds in assoc.rs/counters::write; L404 na is a missing feature; L1470 exposes non-head `distinct` merged in apply_scope_shape; sentinel/unwrap_or(0) checks; duplicate body with ab.rs).
+  - Running: HT (round 3), CR, PL. Next: D208, §110.
 - 01:35: Verify 48 is GREEN after the EN merge. KPI 2: sqlite 2690/3898 (69.0%), pg 2738/3940 (69.5%). KPI 4: 0 of 3519. KPI 5: 159/159. The status page is republished (1796625037-92b5).
   - SC (D193) is sent back. The oracle expected_of masking must be gated: a timestamp attribute, on a flagged row, with a non-null string value. SC also owes oracle unit tests and a full-suite tally against verify 47. The rest is test fixes plus 3-4 cheap inverse ports.
   - NA (D194) is sent back: the assert_empty value checks, the negative presence case, and the na justifications.
