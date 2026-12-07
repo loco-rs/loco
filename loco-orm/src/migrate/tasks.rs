@@ -138,6 +138,7 @@ pub struct CreateReport {
 #[derive(Clone, Debug)]
 pub struct DatabaseTasks {
     db_dir: PathBuf,
+    protected: Vec<String>,
 }
 
 /// `(\d)(_?\d)*`, optionally followed by `_name.rb`.
@@ -179,7 +180,101 @@ impl DatabaseTasks {
     pub fn new(db_dir: impl Into<PathBuf>) -> Self {
         Self {
             db_dir: db_dir.into(),
+            protected: vec!["production".to_owned()],
         }
+    }
+
+    /// The environments a destructive task refuses to touch (Rails `protected_environments`,
+    /// default `["production"]`).
+    #[must_use]
+    pub fn protected_environments(mut self, names: &[&str]) -> Self {
+        self.protected = names.iter().map(|n| (*n).to_owned()).collect();
+        self
+    }
+
+    /// The environments a destructive task refuses to touch.
+    #[must_use]
+    pub fn protected_environment_names(&self) -> &[String] {
+        &self.protected
+    }
+
+    /// Rails `check_protected_environments!` for one database: read the environment stored in
+    /// `ar_internal_metadata` and refuse when it is protected
+    /// (`Error::ProtectedEnvironment`) or is not `current`
+    /// (`Error::EnvironmentMismatch`). A database with no migrations has no stored
+    /// environment and passes; one that has migrations but no stored environment is
+    /// `Error::NoEnvironmentInSchema`.
+    ///
+    /// # Errors
+    /// The three above, or the database error.
+    pub async fn check_protected_environments(&self, db: &Db, current: &str) -> Result<()> {
+        let metadata = super::InternalMetadata::new();
+        if !metadata.is_enabled() {
+            return Ok(());
+        }
+        let applied = Migrator::new(db, Migrations::new())
+            .current_version()
+            .await?;
+        if applied.is_none_or(|v| v == 0) {
+            return Ok(());
+        }
+        if !metadata.table_exists(db).await? {
+            return Err(Error::NoEnvironmentInSchema);
+        }
+        let Some(stored) = metadata.get(db, "environment").await? else {
+            return Err(Error::NoEnvironmentInSchema);
+        };
+        if self.protected.iter().any(|p| *p == stored) {
+            return Err(Error::ProtectedEnvironment {
+                environment: stored,
+            });
+        }
+        if stored != current {
+            return Err(Error::EnvironmentMismatch {
+                current: current.to_owned(),
+                stored,
+            });
+        }
+        Ok(())
+    }
+
+    /// The check against the database `config` names. A database that does not exist yet has
+    /// nothing to protect (Rails rescues `NoDatabaseError`).
+    async fn check_config(&self, config: &DbConfig, current: &str) -> Result<()> {
+        if config.url.starts_with("sqlite:") {
+            let file = config.database();
+            if file != ":memory:" && !file.is_empty() && !Path::new(&file).exists() {
+                return Ok(());
+            }
+        }
+        let db = match Db::connect_with(
+            crate::exec::ConnectOptions::new(config.url.clone()).max_connections(1),
+        )
+        .await
+        {
+            Ok(db) => db,
+            Err(e) if e.to_string().contains("does not exist") => return Ok(()),
+            Err(e) => return Err(e),
+        };
+        self.check_protected_environments(&db, current).await
+    }
+
+    /// `db:drop`: the protected-environment check, then [`drop`](Self::drop).
+    ///
+    /// # Errors
+    /// The check's errors, or the database error.
+    pub async fn drop_checked(&self, config: &DbConfig, current: &str) -> Result<()> {
+        self.check_config(config, current).await?;
+        Self::drop(config).await
+    }
+
+    /// `db:purge`: the protected-environment check, then [`purge`](Self::purge).
+    ///
+    /// # Errors
+    /// The check's errors, or the database error.
+    pub async fn purge_checked(&self, config: &DbConfig, current: &str) -> Result<()> {
+        self.check_config(config, current).await?;
+        Self::purge(config).await
     }
 
     /// The database directory.

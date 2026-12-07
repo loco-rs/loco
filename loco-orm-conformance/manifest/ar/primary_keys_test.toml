@@ -404,7 +404,7 @@ area = "persistence"
 ruby = "test_schema_dump_primary_key_includes_type_and_options"
 class = "PrimaryKeyAnyTypeTest"
 kind = "test"
-status = "deferred(schema-dump)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R10)"]
 
@@ -519,7 +519,7 @@ area = "persistence"
 ruby = "test_collectly_dump_composite_primary_key"
 class = "CompositePrimaryKeyTest"
 kind = "def"
-status = "deferred(schema-dump)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R10)"]
 
@@ -530,7 +530,7 @@ area = "persistence"
 ruby = "test_dumping_composite_primary_key_out_of_order"
 class = "CompositePrimaryKeyTest"
 kind = "def"
-status = "deferred(schema-dump)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R10)"]
 
@@ -563,7 +563,7 @@ area = "persistence"
 ruby = "test_schema_dump_primary_key_integer_with_default_nil"
 class = "PrimaryKeyIntegerNilDefaultTest"
 kind = "def"
-status = "deferred(schema-dump)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R10)"]
 
@@ -574,7 +574,7 @@ area = "persistence"
 ruby = "test_schema_dump_primary_key_bigint_with_default_nil"
 class = "PrimaryKeyIntegerNilDefaultTest"
 kind = "def"
-status = "deferred(schema-dump)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R10)"]
 
@@ -605,7 +605,7 @@ area = "persistence"
 ruby = "test_schema_dump_primary_key_with_serial/integer"
 class = "PrimaryKeyIntegerTest"
 kind = "test"
-status = "deferred(schema-dump)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R10)"]
 

@@ -85,7 +85,7 @@ area = "migrations"
 ruby = "test_create_table_with_if_not_exists_true"
 class = "MigrationTest"
 kind = "def"
-status = "deferred(ddl-if-exists)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -113,7 +113,7 @@ area = "migrations"
 ruby = "test_create_table_with_indexes_and_if_not_exists_true"
 class = "MigrationTest"
 kind = "def"
-status = "deferred(ddl-if-exists)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -123,7 +123,7 @@ area = "migrations"
 ruby = "test_create_table_with_force_true_does_not_drop_nonexisting_table"
 class = "MigrationTest"
 kind = "def"
-status = "deferred(ddl-if-exists)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -142,7 +142,7 @@ area = "migrations"
 ruby = "test_remove_column_with_if_exists_set"
 class = "MigrationTest"
 kind = "def"
-status = "deferred(ddl-if-exists)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -161,7 +161,7 @@ area = "migrations"
 ruby = "test_add_column_with_if_not_exists_set_to_true"
 class = "MigrationTest"
 kind = "def"
-status = "deferred(ddl-if-exists)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -171,7 +171,7 @@ area = "migrations"
 ruby = "test_add_column_with_casted_type_if_not_exists_set_to_true"
 class = "MigrationTest"
 kind = "def"
-status = "deferred(ddl-if-exists)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -181,7 +181,7 @@ area = "migrations"
 ruby = "test_add_column_with_if_not_exists_set_to_true_does_not_raise_if_type_is_different"
 class = "MigrationTest"
 kind = "def"
-status = "deferred(ddl-if-exists)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -282,7 +282,7 @@ area = "migrations"
 ruby = "test_schema_migrations_table_name"
 class = "MigrationTest"
 kind = "def"
-status = "deferred(table-name-prefix)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
@@ -293,7 +293,7 @@ area = "migrations"
 ruby = "test_internal_metadata_table_name"
 class = "MigrationTest"
 kind = "def"
-status = "deferred(internal-metadata)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R14)"]
 
@@ -304,7 +304,7 @@ area = "migrations"
 ruby = "test_internal_metadata_stores_environment"
 class = "MigrationTest"
 kind = "def"
-status = "deferred(internal-metadata)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R14)"]
 
@@ -315,7 +315,7 @@ area = "migrations"
 ruby = "test_internal_metadata_stores_environment_when_migration_fails"
 class = "MigrationTest"
 kind = "def"
-status = "deferred(internal-metadata)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R14)"]
 
@@ -326,7 +326,7 @@ area = "migrations"
 ruby = "test_internal_metadata_stores_environment_when_other_data_exists"
 class = "MigrationTest"
 kind = "def"
-status = "deferred(internal-metadata)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R14)"]
 
@@ -337,7 +337,7 @@ area = "migrations"
 ruby = "test_internal_metadata_not_used_when_not_enabled"
 class = "MigrationTest"
 kind = "def"
-status = "deferred(internal-metadata)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R14)"]
 
@@ -348,7 +348,7 @@ area = "migrations"
 ruby = "test_inserting_a_new_entry_into_internal_metadata"
 class = "MigrationTest"
 kind = "def"
-status = "deferred(internal-metadata)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R14)"]
 
@@ -359,7 +359,7 @@ area = "migrations"
 ruby = "test_updating_an_existing_entry_into_internal_metadata"
 class = "MigrationTest"
 kind = "def"
-status = "deferred(internal-metadata)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R14)"]
 
@@ -370,7 +370,7 @@ area = "migrations"
 ruby = "test_internal_metadata_create_table_wont_be_affected_by_schema_cache"
 class = "MigrationTest"
 kind = "def"
-status = "deferred(internal-metadata)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R14)"]
 
@@ -392,7 +392,7 @@ area = "migrations"
 ruby = "test_proper_table_name_on_migration"
 class = "MigrationTest"
 kind = "def"
-status = "deferred(table-name-prefix)"
+status = "port"
 
 [[test]]
 id = "migration__test_rename_table_with_prefix_and_suffix"
@@ -401,7 +401,7 @@ area = "migrations"
 ruby = "test_rename_table_with_prefix_and_suffix"
 class = "MigrationTest"
 kind = "def"
-status = "deferred(table-name-prefix)"
+status = "port"
 
 [[test]]
 id = "migration__test_add_drop_table_with_prefix_and_suffix"
@@ -410,7 +410,7 @@ area = "migrations"
 ruby = "test_add_drop_table_with_prefix_and_suffix"
 class = "MigrationTest"
 kind = "def"
-status = "deferred(table-name-prefix)"
+status = "port"
 
 [[test]]
 id = "migration__test_create_table_with_binary_column"
@@ -600,7 +600,7 @@ area = "migrations"
 ruby = "test_adding_multiple_columns"
 class = "BulkAlterTableMigrationsTest"
 kind = "def"
-status = "deferred(change-table-bulk)"
+status = "port"
 
 [[test]]
 id = "migration__test_rename_columns"
@@ -609,7 +609,7 @@ area = "migrations"
 ruby = "test_rename_columns"
 class = "BulkAlterTableMigrationsTest"
 kind = "def"
-status = "deferred(change-table-bulk)"
+status = "port"
 
 [[test]]
 id = "migration__test_removing_columns"
@@ -618,7 +618,7 @@ area = "migrations"
 ruby = "test_removing_columns"
 class = "BulkAlterTableMigrationsTest"
 kind = "def"
-status = "deferred(change-table-bulk)"
+status = "port"
 
 [[test]]
 id = "migration__test_adding_timestamps"
@@ -627,7 +627,7 @@ area = "migrations"
 ruby = "test_adding_timestamps"
 class = "BulkAlterTableMigrationsTest"
 kind = "def"
-status = "deferred(change-table-bulk)"
+status = "port"
 
 [[test]]
 id = "migration__test_removing_timestamps"
@@ -636,7 +636,7 @@ area = "migrations"
 ruby = "test_removing_timestamps"
 class = "BulkAlterTableMigrationsTest"
 kind = "def"
-status = "deferred(change-table-bulk)"
+status = "port"
 
 [[test]]
 id = "migration__test_adding_indexes"
@@ -645,7 +645,7 @@ area = "migrations"
 ruby = "test_adding_indexes"
 class = "BulkAlterTableMigrationsTest"
 kind = "def"
-status = "deferred(change-table-bulk)"
+status = "port"
 
 [[test]]
 id = "migration__test_removing_index"
@@ -654,7 +654,7 @@ area = "migrations"
 ruby = "test_removing_index"
 class = "BulkAlterTableMigrationsTest"
 kind = "def"
-status = "deferred(change-table-bulk)"
+status = "port"
 
 [[test]]
 id = "migration__test_changing_columns"
@@ -663,7 +663,7 @@ area = "migrations"
 ruby = "test_changing_columns"
 class = "BulkAlterTableMigrationsTest"
 kind = "def"
-status = "deferred(change-table-bulk)"
+status = "port"
 
 [[test]]
 id = "migration__test_changing_column_null_with_default"
@@ -672,7 +672,7 @@ area = "migrations"
 ruby = "test_changing_column_null_with_default"
 class = "BulkAlterTableMigrationsTest"
 kind = "def"
-status = "deferred(change-table-bulk)"
+status = "port"
 
 [[test]]
 id = "migration__test_default_functions_on_columns"
@@ -681,7 +681,7 @@ area = "migrations"
 ruby = "test_default_functions_on_columns"
 class = "BulkAlterTableMigrationsTest"
 kind = "def"
-status = "deferred(change-table-bulk)"
+status = "port"
 
 [[test]]
 id = "migration__test_updating_auto_increment"
@@ -699,7 +699,7 @@ area = "migrations"
 ruby = "test_changing_index"
 class = "BulkAlterTableMigrationsTest"
 kind = "def"
-status = "deferred(change-table-bulk)"
+status = "port"
 
 [[test]]
 id = "migration__test_bulk_revert"
@@ -708,7 +708,7 @@ area = "migrations"
 ruby = "test_bulk_revert"
 class = "RevertBulkAlterTableMigrationsTest"
 kind = "def"
-status = "deferred(change-table-bulk)"
+status = "port"
 
 [[test]]
 id = "migration__test_bulk_revert_with_table_name_prefix"
@@ -717,7 +717,7 @@ area = "migrations"
 ruby = "test_bulk_revert_with_table_name_prefix"
 class = "RevertBulkAlterTableMigrationsTest"
 kind = "def"
-status = "deferred(table-name-prefix)"
+status = "port"
 
 [[test]]
 id = "migration__test_copying_migrations_without_timestamps"
@@ -726,7 +726,7 @@ area = "migrations"
 ruby = "test_copying_migrations_without_timestamps"
 class = "CopyMigrationsTest"
 kind = "def"
-status = "deferred(migration-copy)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R14)"]
 
@@ -737,7 +737,7 @@ area = "migrations"
 ruby = "test_copying_migrations_without_timestamps_from_2_sources"
 class = "CopyMigrationsTest"
 kind = "def"
-status = "deferred(migration-copy)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R14)"]
 
@@ -748,7 +748,7 @@ area = "migrations"
 ruby = "test_copying_migrations_with_timestamps"
 class = "CopyMigrationsTest"
 kind = "def"
-status = "deferred(migration-copy)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R14)"]
 
@@ -759,7 +759,7 @@ area = "migrations"
 ruby = "test_copying_migrations_with_timestamps_from_2_sources"
 class = "CopyMigrationsTest"
 kind = "def"
-status = "deferred(migration-copy)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R14)"]
 
@@ -770,7 +770,7 @@ area = "migrations"
 ruby = "test_copying_migrations_with_timestamps_to_destination_with_timestamps_in_future"
 class = "CopyMigrationsTest"
 kind = "def"
-status = "deferred(migration-copy)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R14)"]
 
@@ -781,7 +781,7 @@ area = "migrations"
 ruby = "test_copying_migrations_preserving_magic_comments"
 class = "CopyMigrationsTest"
 kind = "def"
-status = "deferred(migration-copy)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R14)"]
 
@@ -792,7 +792,7 @@ area = "migrations"
 ruby = "test_skipping_migrations"
 class = "CopyMigrationsTest"
 kind = "def"
-status = "deferred(migration-copy)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R14)"]
 
@@ -803,7 +803,7 @@ area = "migrations"
 ruby = "test_skip_is_not_called_if_migrations_are_from_the_same_plugin"
 class = "CopyMigrationsTest"
 kind = "def"
-status = "deferred(migration-copy)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R14)"]
 
@@ -814,7 +814,7 @@ area = "migrations"
 ruby = "test_copying_migrations_to_non_existing_directory"
 class = "CopyMigrationsTest"
 kind = "def"
-status = "deferred(migration-copy)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R14)"]
 
@@ -825,7 +825,7 @@ area = "migrations"
 ruby = "test_copying_migrations_to_empty_directory"
 class = "CopyMigrationsTest"
 kind = "def"
-status = "deferred(migration-copy)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R14)"]
 
@@ -907,6 +907,6 @@ area = "migrations"
 ruby = "test_copied_migrations_at_timestamp_boundary_are_valid"
 class = "CopyMigrationsTest::MigrationValidationTest"
 kind = "def"
-status = "deferred(migration-copy)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R14)"]

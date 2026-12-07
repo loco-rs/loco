@@ -604,6 +604,15 @@ pub enum Error {
     Irreversible { version: i64, operation: String },
     /// Another process holds the migration lock.
     MigrationLocked,
+    /// A destructive task against a database whose stored environment is protected
+    /// (Rails `ProtectedEnvironmentError`, D229).
+    ProtectedEnvironment { environment: String },
+    /// A destructive task against a database last run in another environment than the
+    /// current one (Rails `EnvironmentMismatchError`, D229).
+    EnvironmentMismatch { current: String, stored: String },
+    /// The database has migrations but no stored environment
+    /// (Rails `NoEnvironmentInSchemaError`, D229).
+    NoEnvironmentInSchema,
     /// A migration stopped half way.
     MigrationDirty {
         version: i64,
@@ -718,6 +727,9 @@ impl Error {
             Self::Unsupported { .. } => "unsupported",
             Self::Irreversible { .. } => "irreversible",
             Self::MigrationLocked => "migration_locked",
+            Self::ProtectedEnvironment { .. } => "protected_environment",
+            Self::EnvironmentMismatch { .. } => "environment_mismatch",
+            Self::NoEnvironmentInSchema => "no_environment_in_schema",
             Self::MigrationDirty { .. } => "migration_dirty",
             Self::UnknownMigrationVersion { .. } => "unknown_migration_version",
             Self::PendingMigrations { .. } => "pending_migrations",
@@ -815,6 +827,17 @@ impl fmt::Display for Error {
                 write!(f, "migration {version} cannot be reversed: {operation}")
             }
             Self::MigrationLocked => f.write_str("another process holds the migration lock"),
+            Self::ProtectedEnvironment { environment } => write!(
+                f,
+                "You are attempting to run a destructive action against your '{environment}' database"
+            ),
+            Self::EnvironmentMismatch { current, stored } => write!(
+                f,
+                "You are attempting to modify a database that was last run in `{stored}` environment; you are running in `{current}`"
+            ),
+            Self::NoEnvironmentInSchema => f.write_str(
+                "Environment data not found in the schema; store the environment with `InternalMetadata::record_environment`",
+            ),
             Self::MigrationDirty {
                 version,
                 completed_operations,

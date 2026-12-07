@@ -2950,6 +2950,27 @@ on a remote host alone with Rails' warning. `Migrator::verbose(true)` collects t
 
 One reader, one type family (D160): `table(name) -> Option<DbTable>` and `all_tables() -> Vec<DbTable>` return `DbTable { name, comment, columns, indexes, foreign_keys, checks, uniques, exclusions }` (`primary_key()` in column order) and `enums()` / `extensions()` the PostgreSQL types; the schema dump (§10.9) is built from the same values. `DbColumn` also has `identity` (identity, `serial`, `AUTOINCREMENT`), `generated: Option<String>` (the expression; SQLite reports `Some("")`) and `default_sql` (the catalog's text of the default); `DbIndex` has `using`, `desc` and `nulls_not_distinct`; `DbExclusion` is an exclusion constraint. `all_tables()` sends one catalog statement per kind of object, not one per table, and a per-table read sends the same statements with the table name bound.
 
+### 10.11 Conditional DDL, constraints, comments, bulk alters and table names (D229)
+
+| Rails | loco-orm |
+|---|---|
+| `create_table(t, if_not_exists: true)` / `force: true` | `create_table_if_not_exists(t, \|t\| ..)` / `create_table_force(t, \|t\| ..)` |
+| `drop_table(t, if_exists: true)`, `drop_table(a, b, if_exists: true)` | `drop_table_if_exists(t)`, `drop_tables_if_exists([a, b])`; reversible `drop_table_with_if_exists(t, \|t\| ..)` |
+| `add_column(.., if_not_exists: true)` / `remove_column(.., if_exists: true)` | `add_column_if_not_exists(t, c, \|c\| ..)` / `remove_column_if_exists(t, c)` |
+| `add_check_constraint(.., if_not_exists: true)` | `add_check_if_not_exists(t, name, sql)` |
+| `add_reference(.., if_not_exists: true)`, `remove_reference(.., if_exists: true)`, `drop_join_table(.., if_exists: true)` | `.if_not_exists()` / `.if_exists()` on the reference and morph builders, `join_table(a, b).if_exists().drop(..)` |
+| `t.remove :c, if_exists: true`, `t.string :c, if_not_exists: true` (`ArgumentError`) | do not compile |
+| `add_unique_constraint` / `remove_unique_constraint` (PostgreSQL) | `add_unique_constraint(t, cols)` (`name`, `deferrable`, `deferrable_immediate`, `nulls_not_distinct`), `add_unique_constraint_using_index(t, index)`, `remove_unique_constraint(t, cols)`, `remove_unique_constraint_named(t, name)`; `deferrable: true` and columns with `using_index` do not compile |
+| `add_exclusion_constraint` / `remove_exclusion_constraint` (PostgreSQL) | `add_exclusion_constraint(t, expr)` (`using`, `where_`, `name`, `deferrable`, `deferrable_immediate`), `remove_exclusion_constraint(t, expr)`, `remove_exclusion_constraint_named(t, name)`; `change_table` has the `t.` forms |
+| `validate_foreign_key`, `validate_constraint` | `validate_foreign_key_to(t, ref)` (`column`, `name`), `validate_foreign_key_named(t, name)`, `validate_constraint(t, name)`; nothing on SQLite |
+| `create_table(.., comment:)`, `add_index(.., comment:)`, `change_column(.., comment: nil)`, `change_table_comment`, `change_column_comment` | `t.comment(..)`, `.comment(..)` on an index, `c.no_comment()`, `change_table_comment(t, from, to)`, `change_column_comment(t, c, from, to)` (`Option<&str>`; the one-value forms do not compile) |
+| `change_table(t, bulk: true)` | `change_table_bulk(t, \|t\| ..)`: one `ALTER TABLE` on PostgreSQL where the steps allow, one by one on SQLite; `add_timestamps` is one statement on PostgreSQL |
+| `table_name_prefix` / `table_name_suffix`, `schema_migrations_table_name`, `ar_internal_metadata` | `Migrations::table_names(&TableNames)` / `Migrator::table_names`, `Migrator::ledger_table(..)`, `InternalMetadata` and `Migrator::environment(..)` |
+
+The inverse of a conditional call does only what the call did (a skipped `add_column_if_not_exists` is
+not undone). Not built, and why: scanning or copying migration files at run time (migrations are a
+compile-time list, §10.1), a model-level table name affix, schema-qualified table names.
+
 ## 11. The verb table
 
 Closed list. A public method not in this table is a bug in the implementation or in

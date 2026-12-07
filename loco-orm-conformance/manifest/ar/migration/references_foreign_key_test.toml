@@ -169,7 +169,7 @@ area = "migrations"
 ruby = "test_foreign_key_methods_respect_pluralize_table_names"
 class = "ActiveRecord::Migration::ReferencesForeignKeyTest"
 kind = "test"
-status = "deferred(table-name-prefix)"
+status = "port"
 tags = ["g2:was:deferred(change-table)"]
 
 [[test]]
@@ -179,7 +179,7 @@ area = "migrations"
 ruby = "test_remove_reference_responds_to_if_exists_option"
 class = "ActiveRecord::Migration::ReferencesForeignKeyTest"
 kind = "test"
-status = "deferred(ddl-if-exists)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -189,7 +189,7 @@ area = "migrations"
 ruby = "test_add_reference_responds_to_if_not_exists_option"
 class = "ActiveRecord::Migration::ReferencesForeignKeyTest"
 kind = "test"
-status = "deferred(ddl-if-exists)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -199,7 +199,7 @@ area = "migrations"
 ruby = "test_references_foreign_key_with_prefix"
 class = "ActiveRecord::Migration::ReferencesForeignKeyTest"
 kind = "def"
-status = "deferred(table-name-prefix)"
+status = "port"
 
 [[test]]
 id = "migration__references_foreign_key__test_references_foreign_key_with_suffix"
@@ -208,7 +208,7 @@ area = "migrations"
 ruby = "test_references_foreign_key_with_suffix"
 class = "ActiveRecord::Migration::ReferencesForeignKeyTest"
 kind = "def"
-status = "deferred(table-name-prefix)"
+status = "port"
 
 [[test]]
 id = "migration__references_foreign_key__test_multiple_foreign_keys_can_be_added_to_the_same_table"

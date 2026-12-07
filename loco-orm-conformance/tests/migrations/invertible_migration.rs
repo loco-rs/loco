@@ -8,6 +8,7 @@ use loco_orm::migrate::{Change, Migrations, Migrator, Schema};
 use loco_orm::raw;
 use loco_orm_conformance::mig::{Mig, Sym};
 use loco_orm_conformance::mig_rec::Rec;
+use loco_orm::reflect::Reflect;
 use loco_orm_conformance::prelude::*;
 
 /// `InvertibleMigration#change`.
@@ -694,4 +695,139 @@ async fn invertible_migration__test_up_only() {
         "L567",
         &m.catalog().column("horses", "oldie").await.is_some(),
     );
+}
+
+/// `connection.unique_constraints(:horses)`.
+async fn horse_uniques(m: &Mig) -> Vec<loco_orm::reflect::DbUnique> {
+    m.db()
+        .schema()
+        .unique_constraints("horses")
+        .await
+        .unwrap_or_else(|e| panic!("unique_constraints: {e}"))
+}
+
+#[tokio::test]
+async fn invertible_migration__test_migrate_revert_add_unique_constraint_with_invalid_option() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = with_horses().await;
+    // `add_unique_constraint :horses, :place_id, invalid: :option`: loco-orm has no
+    // free-form options to be invalid.
+    m.apply(|s| {
+        s.add_unique_constraint("horses", ["place_id"]);
+    })
+    .await
+    .unwrap_or_else(|e| panic!("up: {e}"));
+    check("L577", &horse_uniques(&m).await.len());
+    m.revert_last()
+        .await
+        .unwrap_or_else(|e| panic!("down: {e}"));
+    let left: Vec<String> = horse_uniques(&m)
+        .await
+        .into_iter()
+        .map(|c| c.name)
+        .collect();
+    check("L580", &left);
+}
+
+/// `Horse.columns_hash["name"].comment`.
+async fn name_comment(m: &Mig) -> Option<String> {
+    m.db()
+        .schema()
+        .column("horses", "name")
+        .await
+        .unwrap_or_else(|e| panic!("column: {e}"))
+        .and_then(|c| c.comment)
+}
+
+/// `connection.table_comment("horses")`.
+async fn table_comment(m: &Mig) -> Option<String> {
+    m.db()
+        .schema()
+        .table("horses")
+        .await
+        .unwrap_or_else(|e| panic!("table: {e}"))
+        .and_then(|t| t.comment)
+}
+
+#[tokio::test]
+async fn invertible_migration__test_migrate_revert_change_column_comment() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("horses", |t| {
+            t.id();
+            t.string("name").null().comment("Sekitoba");
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("up: {e}"));
+    check("L391", &name_comment(&m).await);
+    m.apply(|s| s.change_column_comment("horses", "name", Some("Sekitoba"), Some("Diomed")))
+        .await
+        .unwrap_or_else(|e| panic!("up: {e}"));
+    check("L396", &name_comment(&m).await);
+    m.revert_last()
+        .await
+        .unwrap_or_else(|e| panic!("down: {e}"));
+    check("L400", &name_comment(&m).await);
+}
+
+#[tokio::test]
+async fn invertible_migration__test_migrate_revert_change_table_comment() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("horses", |t| {
+            t.comment("Sekitoba");
+            t.id();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("up: {e}"));
+    check("L407", &table_comment(&m).await);
+    m.apply(|s| s.change_table_comment("horses", Some("Sekitoba"), Some("Diomed")))
+        .await
+        .unwrap_or_else(|e| panic!("up: {e}"));
+    check("L411", &table_comment(&m).await);
+    m.revert_last()
+        .await
+        .unwrap_or_else(|e| panic!("down: {e}"));
+    check("L414", &table_comment(&m).await);
+}
+
+// ---- a table name prefix and suffix (D229) -----------------------------------------------
+
+#[tokio::test]
+async fn invertible_migration__test_migrate_down_with_table_name_prefix() {
+    use loco_orm::migrate::{Migrations, Migrator, TableNames};
+    use loco_orm_conformance::mig::Step;
+    let mut m = Mig::new().await;
+    let names = TableNames::new("p_", "_s");
+    let migrator = Migrator::new(
+        m.db(),
+        Migrations::new()
+            .table_names(&names)
+            .add(1, "invertible", Step::new(horses)),
+    );
+    migrator
+        .up()
+        .await
+        .unwrap_or_else(|e| panic!("migrate up: {e}"));
+    migrator
+        .down(1)
+        .await
+        .unwrap_or_else(|e| panic!("migrate down: {e}"));
+    // `assert_nothing_raised { migration.migrate(:down) }` records `nil`.
+    let gone = !m.catalog().table_exists("p_horses_s").await;
+    check(
+        "L509",
+        &loco_orm_conformance::mig::returned(gone, serde_json::Value::Null),
+    );
+    check("L510", &m.catalog().table_exists("p_horses_s").await);
 }

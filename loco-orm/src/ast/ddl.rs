@@ -132,6 +132,8 @@ pub struct IndexDef {
     /// Per-column prefix lengths. Recorded only: MySQL is the one database that
     /// uses them, and Rails ignores them on PostgreSQL and SQLite (D76.4).
     pub lengths: Vec<(String, u32)>,
+    /// `COMMENT ON INDEX` (PostgreSQL; ignored on SQLite).
+    pub comment: Option<String>,
     /// Removing: skip when the table has no such index.
     pub if_exists: bool,
     /// Set on the inverse of a conditional operation: it does nothing when the
@@ -199,15 +201,61 @@ impl TableDef {
     }
 }
 
+/// Rails' `if_exists:` / `if_not_exists:` on a table or column operation (D229).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Presence {
+    /// Creating or adding: skip when the object is already there. Dropping or
+    /// removing: skip when it is not.
+    pub skip: bool,
+    /// Set on the inverse of a conditional operation: it does nothing when the
+    /// operation it reverses did nothing.
+    pub undo: bool,
+}
+
+/// `DEFERRABLE INITIALLY IMMEDIATE` or `DEFERRABLE INITIALLY DEFERRED` (Rails `deferrable:
+/// :immediate` / `:deferred`); no value is `NOT DEFERRABLE`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Deferral {
+    Immediate,
+    Deferred,
+}
+
+/// A `UNIQUE` table constraint (PostgreSQL; D229).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UniqueDef {
+    pub table: String,
+    pub name: String,
+    pub columns: Vec<String>,
+    /// `UNIQUE USING INDEX <index>`: promote an existing unique index.
+    pub using_index: Option<String>,
+    pub nulls_not_distinct: bool,
+    pub deferrable: Option<Deferral>,
+}
+
+/// An exclusion constraint, `EXCLUDE USING <using> (<expression>) [WHERE (<where_>)]`
+/// (PostgreSQL; D229).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ExclusionDef {
+    pub table: String,
+    pub name: String,
+    /// `daterange(start_date, end_date) WITH &&`.
+    pub expression: String,
+    pub using: Option<String>,
+    pub where_: Option<String>,
+    pub deferrable: Option<Deferral>,
+}
+
 /// One schema operation, resolved and ready to render.
 #[derive(Clone, Debug, PartialEq)]
 pub enum DdlOp {
     CreateTable {
         def: TableDef,
         indexes: Vec<IndexDef>,
+        cond: Presence,
     },
     DropTable {
         name: String,
+        cond: Presence,
     },
     RenameTable {
         from: String,
@@ -216,10 +264,12 @@ pub enum DdlOp {
     AddColumn {
         table: String,
         column: ColumnDef,
+        cond: Presence,
     },
     RemoveColumn {
         table: String,
         name: String,
+        cond: Presence,
     },
     RenameColumn {
         table: String,
@@ -249,6 +299,32 @@ pub enum DdlOp {
         column: String,
         value: Bind,
     },
+    /// PostgreSQL only.
+    AddUnique(UniqueDef),
+    /// PostgreSQL only.
+    RemoveUnique(UniqueDef),
+    /// PostgreSQL only.
+    AddExclusion(ExclusionDef),
+    /// PostgreSQL only.
+    RemoveExclusion(ExclusionDef),
+    /// `change_table(.., bulk: true)` (D229): the steps of one table block. PostgreSQL joins
+    /// the neighbouring `ALTER TABLE` actions into one statement; SQLite runs them one by one
+    /// (it has no bulk alter).
+    Bulk {
+        table: String,
+        ops: Vec<DdlOp>,
+    },
+    /// `COMMENT ON TABLE .. IS ..`; `None` is `IS NULL` (PostgreSQL; nothing on SQLite).
+    SetTableComment {
+        table: String,
+        comment: Option<String>,
+    },
+    /// `COMMENT ON COLUMN .. IS ..`; `None` is `IS NULL` (PostgreSQL; nothing on SQLite).
+    SetColumnComment {
+        table: String,
+        column: String,
+        comment: Option<String>,
+    },
     AddIndex(IndexDef),
     RemoveIndex(IndexDef),
     /// An index whose derived name follows a renamed column or table. Made by
@@ -257,6 +333,14 @@ pub enum DdlOp {
     RenameIndex {
         from: String,
         to: IndexDef,
+    },
+    /// `ALTER TABLE .. VALIDATE CONSTRAINT` of a foreign key added `NOT VALID`; resolved
+    /// to the key the table has. Nothing on SQLite, which has no unvalidated keys (D229).
+    ValidateForeignKey(ForeignKeyDef),
+    /// `ALTER TABLE .. VALIDATE CONSTRAINT <name>` (PostgreSQL; nothing on SQLite).
+    ValidateConstraint {
+        table: String,
+        name: String,
     },
     /// PostgreSQL only; SQLite rebuilds.
     AddForeignKey(ForeignKeyDef),
