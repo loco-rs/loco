@@ -151,6 +151,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D183 | Unit C3: 49 `calculations_test` rows (32 ported, 16 gapped in `calculations_c3.rs`, one kept S2 gap); `Query::count` / `Query::ids` count and list each parent once over an `eager_load` of a `has_many`, a distinct count is `COUNT(DISTINCT key)`; new oracle `check_inner` reads an `assert_equal` inside a block assertion. | see `decisions/D183.md` |
 | D184 | Unit B2: `belongs_to_associations_test` remainder (56 rows). A delete that runs dependents inside an open transaction runs in a savepoint (a halting dependent takes the owner's `DELETE` back; guide §86, `loco-orm/tests/b2_features.rs`). Rulings: required-ness of a `belongs_to` is the key's type, so the `belongs_to_required_by_default` rows are compile-fail probes and an `Option` key is Rails' `optional: true` (ported); 24 ported, 3 na(R17) (in-memory association changes before a touch, a no-op option), 3 compile-fail, 26 known_gap. | see `decisions/D184.md` |
 | D189 | Unit LT: `locking_test` / `timestamp_test` remainder; `expect_lock_version`, `touch` on `#[morph_to]`, timestamps stamped before `before_create`, `check_instant_set` | see `decisions/D189.md` |
+| D190 | Unit PK: `primary_keys_test` remainder (27 rows) and `nested_through_associations_test` remainder (24 rows). A `through` chain that visits one table twice reads the earlier visit under an alias (`related`, `with`, `join`, `left_join`, `exists`); the target keeps its name; SQL equivalence reason `join-alias-name` (only the alias identifier of a `JOIN "t" [AS] "alias"` differs) | see `decisions/D190.md` |
 | D186 | Unit I3: `record_timestamps` (`#[model(record_timestamps = false)]`, `.record_timestamps(bool)` on bulk writes), `sql::greatest` / `least`, `insert_many` / `upsert_many` on a has_many proxy and on `Query` (`create_with`), `Graph::belongs_to_both` and `belongs_to_morph`; 24 `insert_all_test` and 6 `autosave_association_test` rows ported, 13 `na` (3 MySQL-only R15; 10 R17: through bulk insert with ui probes, instrumentation names, unique-by columns, in-memory state), the rest `known_gap` | see `decisions/D186.md` |
 | D187 | Composite primary keys: `#[model(key = (a, b))]` with `Key = CompositeKey<(A, B)>` (tuple newtype, `Bind::Row`, `Keyed::KEY_COLUMNS`); relations over a composite key and `query_constraints` stay unbuilt. | SPEC §2.2 specified it, the macro refused it; many Rails rows address `Cpk::Book` / `Cpk::Order`. See `decisions/D187.md`. |
 | D188 | Unit G2: `batches_test` (27) and `has_one_associations_test` (23) remainders: 33 ported, 5 na(R17) under D60 (`spec:12.7/12.8`), 12 known_gap; a `dependent` cycle compiles (boxed cascade) and the walk's in-flight `(table, key)` set ends it, a missing row is still `NotFound`; `in_batches` over a composite key (order per column, OR-of-AND relation) | see `decisions/D188.md` |
@@ -1221,6 +1222,9 @@ See `research/orm-eval/state/decisions/D184.md`.
 ## D189
 
 See `research/orm-eval/state/decisions/D189.md`.
+## D190
+
+See `research/orm-eval/state/decisions/D190.md`.
 ## D186
 
 See `research/orm-eval/state/decisions/D186.md`.

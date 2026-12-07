@@ -264,6 +264,37 @@ pub fn is_fragment(toks: &[Tok]) -> bool {
     )
 }
 
+/// `JOIN "t" [AS] "alias"`: every alias renamed to `"~j<n>"` (n by position), and the
+/// original names in order.
+fn canon_join_aliases(toks: &[Tok]) -> (Vec<Tok>, Vec<String>) {
+    let mut names: Vec<String> = Vec::new();
+    let mut note = |alias: &String| {
+        if !names.contains(alias) {
+            names.push(alias.clone());
+        }
+    };
+    for w in toks.windows(4) {
+        match w {
+            [Tok::Word(j), Tok::Ident(_), Tok::Word(a), Tok::Ident(alias)] if j == "JOIN" && a == "AS" => {
+                note(alias);
+            }
+            [Tok::Word(j), Tok::Ident(_), Tok::Ident(alias), _] if j == "JOIN" => note(alias),
+            _ => {}
+        }
+    }
+    let out = toks
+        .iter()
+        .map(|t| match t {
+            Tok::Ident(n) => names
+                .iter()
+                .position(|x| x == n)
+                .map_or_else(|| t.clone(), |i| Tok::Ident(format!("~j{i}"))),
+            _ => t.clone(),
+        })
+        .collect();
+    (out, names)
+}
+
 /// The closed list of §5.4 `equivalent` reasons, each with the structural check
 /// that must hold between the two token streams.
 ///
@@ -308,6 +339,7 @@ pub fn reason_holds(
     let (mut star, mut not_equal, mut cast) = (false, false, false);
     let (mut bare, mut exists, mut derived) = (false, false, false);
     let mut outer = false;
+    let mut join_alias = false;
     for r in reason.split('+') {
         match r.trim() {
             "redundant-parentheses" => drop_paren = true,
@@ -321,6 +353,7 @@ pub fn reason_holds(
             "exists-select-list" => exists = true,
             "count-derived-table" => derived = true,
             "outer-join-spelling" => outer = true,
+            "join-alias-name" => join_alias = true,
             _ => return None,
         }
     }
@@ -369,6 +402,18 @@ pub fn reason_holds(
             return Some(false);
         }
         rails.retain(|t| !word(t));
+    }
+    if join_alias {
+        // Only the identifier of a `JOIN "t" AS "alias"` differs (D190): rename every
+        // alias to its place in the statement on both sides. Both must have aliases,
+        // under names that differ.
+        let (r, rn) = canon_join_aliases(&rails);
+        let (l, ln) = canon_join_aliases(&loco);
+        if rn.is_empty() || rn.len() != ln.len() || rn == ln {
+            return Some(false);
+        }
+        rails = r;
+        loco = l;
     }
     if not_equal {
         let bang = |t: &[Tok]| t.iter().filter(|t| **t == Tok::Op("!=".into())).count();

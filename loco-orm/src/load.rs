@@ -397,17 +397,86 @@ fn own_use<R: Relation>(
 pub(crate) fn push_forward_joins<R: Relation>(ast: &mut SelectAst, left: bool) {
     ast.reports
         .extend(uses_of_type::<R>(crate::ast::UseContext::Join));
-    for hop in R::hops() {
+    // A table the chain reaches again (the source table, or one a join already brought in)
+    // is read under an alias, one per extra visit (`through-alias`). The target is the
+    // table typed columns name, so it keeps its own name.
+    let hops = R::hops();
+    let mut used: Vec<&'static str> = vec![ast.table];
+    used.extend(ast.joins.iter().map(|j| j.alias.unwrap_or(j.table)));
+    // The target keeps its own name; going back from it, a link's table that is taken by the
+    // source, an earlier join or a later link is read under an alias, as Rails aliases the
+    // `through` tables (`member_details_members_join`).
+    let mut names: Vec<&'static str> = hops.iter().map(|hop| hop.to_table).collect();
+    let target_taken = names.last().is_some_and(|last| used.contains(last));
+    if let Some(last) = names.last() {
+        used.push(last);
+    }
+    for at in (0..hops.len().saturating_sub(1)).rev() {
+        if used.contains(&hops[at].to_table) {
+            names[at] = fresh_alias(hops[at].to_table, &used);
+        }
+        used.push(names[at]);
+    }
+    let mut from_name = hops.first().map_or(ast.table, |hop| hop.from_table);
+    if target_taken {
+        // The target is the table the query reads (or one it already joined) and cannot be
+        // aliased: typed columns name it by its own name (GAPS-PP `self-join-alias`).
+        ast.pending = Some("a join to a table the query already reads needs an alias");
+    }
+    for (hop, name) in hops.iter().zip(names) {
         if let Some(why) = hop.scope.pending {
             ast.pending = Some(why);
         }
+        let aliased = name != hop.to_table || from_name != hop.from_table;
+        let on = if aliased {
+            let mut on = hop.on_as(from_name, name);
+            if let Some(filter) = &hop.scope.filter {
+                if name == hop.to_table {
+                    on = on.and(filter.clone());
+                } else {
+                    ast.pending = Some(ALIASED_SCOPE);
+                }
+            }
+            on
+        } else {
+            hop.on()
+        };
         ast.joins.push(JoinAst {
             left,
             table: hop.to_table,
-            alias: None,
-            on: hop.on(),
+            alias: (name != hop.to_table).then_some(name),
+            on,
         });
+        from_name = name;
     }
+}
+
+/// A link whose condition names a table the chain reads under an alias cannot be spelled.
+const ALIASED_SCOPE: &str =
+    "a relation scope on a table that a `through` chain reads twice needs an alias";
+
+/// `table` under a name `used` does not hold: `table_1`, `table_2`, ...
+fn fresh_alias(table: &'static str, used: &[&'static str]) -> &'static str {
+    static NAMES: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<&'static str>>> =
+        std::sync::OnceLock::new();
+    let mut n = 1;
+    let name = loop {
+        let candidate = format!("{table}_{n}");
+        if !used.contains(&candidate.as_str()) {
+            break candidate;
+        }
+        n += 1;
+    };
+    let mut names = NAMES
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(existing) = names.get(name.as_str()) {
+        return existing;
+    }
+    let leaked: &'static str = Box::leak(name.into_boxed_str());
+    names.insert(leaked);
+    leaked
 }
 
 /// `SELECT <columns> FROM <target> JOIN <the links back to the first table>`, where
@@ -423,38 +492,74 @@ pub(crate) fn chain_select_hops(
     target: &'static str,
     columns: Vec<Node>,
 ) -> (SelectAst, Node) {
+    chain_select_in(hops, target, columns, None)
+}
+
+/// [`chain_select_hops`] inside a correlated subquery of a row of `outer`: no table of the
+/// chain is read under that name, so the outer reference stays the outer row's.
+pub(crate) fn chain_select_in(
+    hops: &[Hop],
+    target: &'static str,
+    columns: Vec<Node>,
+    outer: Option<&'static str>,
+) -> (SelectAst, Node) {
     let table = hops.last().map_or(target, |hop| hop.to_table);
     let mut ast = SelectAst::new(table, columns);
-    for hop in hops.iter().skip(1).rev() {
+    // `names[j]` is the name the table link `j - 1` reaches goes by (link `j` starts from
+    // it): the target keeps its own name, an earlier visit of one table is read under an alias.
+    let mut names: Vec<&'static str> = vec![table; hops.len() + 1];
+    let mut used: Vec<&'static str> = vec![table];
+    used.extend(outer);
+    for j in (1..hops.len()).rev() {
+        let t = hops[j].from_table;
+        names[j] = if used.contains(&t) {
+            fresh_alias(t, &used)
+        } else {
+            t
+        };
+        used.push(names[j]);
+    }
+    if let Some(first) = hops.first() {
+        names[0] = first.from_table;
+    }
+    for j in (1..hops.len()).rev() {
+        let hop = &hops[j];
         ast.joins.push(JoinAst {
             left: false,
             table: hop.from_table,
-            alias: None,
-            on: Node::column(hop.to_table, hop.to_col)
-                .binary(BinOp::Eq, Node::column(hop.from_table, hop.from_col)),
+            alias: (names[j] != hop.from_table).then_some(names[j]),
+            on: Node::column(names[j + 1], hop.to_col)
+                .binary(BinOp::Eq, Node::column(names[j], hop.from_col)),
         });
     }
-    let mut seen = vec![table];
-    for hop in hops.iter().skip(1) {
-        if seen.contains(&hop.from_table) {
-            ast.pending = Some("a `through` relation that reaches one table twice needs an alias");
-        }
-        seen.push(hop.from_table);
-    }
-    for hop in hops {
+    for (j, hop) in hops.iter().enumerate() {
         if let Some(extra) = hop.extra {
-            ast.and_filter(extra_node(extra));
+            let holder = if extra.0 == hop.to_table {
+                names[j + 1]
+            } else {
+                names[j]
+            };
+            ast.and_filter(extra_node((holder, extra.1, extra.2)));
         }
         if let Some(filter) = &hop.scope.filter {
-            ast.and_filter(filter.clone());
+            if names[j + 1] == hop.to_table {
+                ast.and_filter(filter.clone());
+            } else {
+                ast.pending = Some(ALIASED_SCOPE);
+            }
         }
         if let Some(why) = hop.scope.pending {
             ast.pending = Some(why);
         }
     }
+    if outer == Some(table) {
+        // The outer row and the target are one table: the target cannot be aliased, and the
+        // correlation would name the target instead of the outer row (GAPS-PP `self-join-alias`).
+        ast.pending = Some("a `through` relation that ends in its own table needs an alias");
+    }
     let first = hops.first().map_or_else(
         || Node::column(table, "id"),
-        |hop| Node::column(hop.to_table, hop.to_col),
+        |hop| Node::column(names[1], hop.to_col),
     );
     (ast, first)
 }
@@ -462,7 +567,12 @@ pub(crate) fn chain_select_hops(
 /// The `EXISTS` of the rows the links `hops` reach from one row of the table the first
 /// link starts from (the source side stays an outer reference).
 pub(crate) fn reaches(hops: &[Hop], target: &'static str) -> Node {
-    let (mut ast, first) = chain_select_hops(hops, target, Vec::new());
+    let (mut ast, first) = chain_select_in(
+        hops,
+        target,
+        Vec::new(),
+        hops.first().map(|hop| hop.from_table),
+    );
     if let Some(hop) = hops.first() {
         ast.and_filter(first.binary(BinOp::Eq, Node::column(hop.from_table, hop.from_col)));
     }
@@ -1186,8 +1296,14 @@ pub trait RelationOps: Relation {
 impl<R: Relation> RelationOps for R {}
 
 fn subquery<R: Relation>(filter: Option<Node>) -> SelectAst {
-    // TODO(spec §4.4): a self-referential relation needs an alias here.
-    let (mut ast, first) = chain_select::<R>(Vec::new());
+    // A chain that ends in the outer row's own table is refused by `chain_select_in`.
+    let hops = R::hops();
+    let (mut ast, first) = chain_select_in(
+        &hops,
+        <R::Target as Model>::TABLE,
+        Vec::new(),
+        hops.first().map(|hop| hop.from_table),
+    );
     let source = R::hops()
         .first()
         .map(|hop| Node::column(hop.from_table, hop.from_col));

@@ -36,6 +36,7 @@ mod persistence;
 mod persistence__reload_association_cache {}
 /// `primary_keys_test.rb`: 61 manifest rows, 23 `port`.
 mod primary_keys;
+mod primary_keys_pk;
 /// `readonly_test.rb`: 14 manifest rows, 0 `port`.
 mod readonly {}
 /// `secure_token_test.rb`: 9 manifest rows, 0 `port`.

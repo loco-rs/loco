@@ -9,13 +9,19 @@
 //! (GAPS-PP `eager-load-join`), left out. Rails' `assert_empty` on an unloaded relation records
 //! the statement, not rows, and is asserted here without an oracle key.
 //!
-//! Conditions on an intermediate table of a chain (`misc_post_first_blue_tags_2`) are
-//! `association-scope`; a table repeated in a chain (`similar_posts`) is `through-alias`;
-//! `membership.type` is an integer column so the STI rows are `sti`; a through over a string
-//! key (`organizations.name`) is `relation-primary-key`.
+//! A table a chain visits twice (`similar_posts`, `Job#agents`, `Member#nested_sponsors`) is read
+//! under an alias (D190); the target keeps its own name, so a typed filter names the target and
+//! not an intermediate table. Conditions on an intermediate table of a chain
+//! (`misc_post_first_blue_tags_2`) are `association-scope`; the STI rows over `comments.type`
+//! are `relation-unloaded-sql`; a through over a string key (`organizations.name`, with
+//! `as: :writer`) is `relation-primary-key`.
 use crate::common::{gap, relation};
-use loco_orm_conformance::ar::assoc::f1::{Comment, Tag};
+use loco_orm_conformance::ar::assoc::f1::{Author as F1Author, Comment, Post as F1Post, Tag};
 use loco_orm_conformance::ar::assoc::n1::*;
+use loco_orm_conformance::ar::pk::{PkAuthor, PkMember};
+use loco_orm_conformance::fixtures::{
+    categories, jobs, member_details, people, posts, references, sponsors,
+};
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :authors, :author_addresses, :books, :posts, :subscriptions, :subscribers, :tags,
@@ -69,6 +75,20 @@ macro_rules! joins_equal {
     }};
 }
 
+/// `joins_equal!` for a chain that reads a table twice: its statement is compared with Rails'
+/// (`join-alias-name`).
+macro_rules! joins_equal_alias {
+    ($tx:expr, $query:expr) => {{
+        let (rows, sql) = capture($query.all($tx)).await;
+        check("L665", &sql.statements.len());
+        // The join statement itself; the fixture accessors before it are setup.
+        check_sql_tail("L665", &sql);
+        let mut rows = rows.unwrap();
+        rows.dedup_by_key(|r| r.id);
+        check("L666", &rows);
+    }};
+}
+
 /// Unrecorded in the oracle (Rails records the statement, not rows): fail the port directly.
 fn same<T: PartialEq + std::fmt::Debug>(a: T, b: T) {
     if a != b {
@@ -106,7 +126,10 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
     let david = Author::find(DAVID, &tx).await.unwrap();
     check(
         "L61",
-        &relation("Tag", &david.related(Author::tags).all(&tx).await),
+        &relation(
+            "Tag",
+            &david.related(Author::tags).order_by(Tag::id).all(&tx).await,
+        ),
     );
 }
 
@@ -122,15 +145,9 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
         .await
         .unwrap()
         .unwrap();
-    let tags = no_queries!(
-        "L68",
-        author
-            .tags()
-            .iter()
-            .map(|t| t.id.into_inner())
-            .collect::<Vec<_>>()
-    );
-    same(tags, vec![GENERAL_TAG, GENERAL_TAG]);
+    let mut tags = author.tags().to_vec();
+    tags.sort_by_key(|t| t.id);
+    check("L68/0:assert_equal", &relation("Tag", &loaded(&tags)));
 }
 
 #[tokio::test]
@@ -145,11 +162,6 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
             .filter(Tag::id.eq(Id::<Tag>::new(GENERAL_TAG)))
             .order_by(Author::id)
     );
-    // `where("taggings.taggable_type" => "FakeModel")`: the join reads the taggings of posts only.
-    let none = Author::query()
-        .join(Author::taggings)
-        .filter(PostTagging::id.eq(Id::<PostTagging>::new(-1)));
-    is_true(none.all(&tx).await.unwrap().is_empty());
 }
 
 #[tokio::test]
@@ -158,7 +170,11 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let david = Author::find(DAVID, &tx).await.unwrap();
-    let subscribers = david.related(Author::subscribers).all(&tx).await;
+    let subscribers = david
+        .related(Author::subscribers)
+        .order_by(Subscriber::nick)
+        .all(&tx)
+        .await;
     check("L100", &relation("Subscriber", &subscribers));
 }
 
@@ -174,15 +190,7 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
         .await
         .unwrap()
         .unwrap();
-    let nicks = no_queries!(
-        "L106",
-        author
-            .subscribers()
-            .iter()
-            .map(|s| s.nick.clone())
-            .collect::<Vec<_>>()
-    );
-    same(nicks.len(), 3);
+    check("L106/0:assert_equal", &author.subscribers().to_vec());
 }
 
 #[tokio::test]
@@ -209,7 +217,11 @@ async fn associations__nested_through_associations__test_has_many_through_has_on
         "L123",
         &relation(
             "MemberType",
-            &groucho.related(Member::nested_member_types).all(&tx).await,
+            &groucho
+                .related(Member::nested_member_types)
+                .order_by(MemberType::id)
+                .all(&tx)
+                .await,
         ),
     );
 }
@@ -226,115 +238,193 @@ async fn associations__nested_through_associations__test_has_many_through_has_on
         .await
         .unwrap()
         .unwrap();
-    let ids = no_queries!(
-        "L129",
-        member
-            .nested_member_types()
-            .iter()
-            .map(|t| t.id.into_inner())
-            .collect::<Vec<_>>()
+    check(
+        "L129/0:assert_equal",
+        &relation("MemberType", &loaded(member.nested_member_types())),
     );
-    same(ids, vec![FOUNDING]);
 }
 
 #[tokio::test]
 async fn associations__nested_through_associations__test_has_many_through_has_one_with_has_one_through_source_reflection_preload_via_joins(
 ) {
-    // The chain reaches one table twice (`members`, `member_details` or `sponsors`): a through
-    // over a repeated table needs an alias (`Unsupported`, GAPS-PP `through-alias`).
-    if gap("through-alias") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    joins_equal_alias!(
+        &tx,
+        Member::query()
+            .join(Member::nested_member_types)
+            .filter(MemberType::id.eq(Id::<MemberType>::new(FOUNDING)))
+            .order_by(Member::id)
+    );
 }
 
 #[tokio::test]
 async fn associations__nested_through_associations__test_has_many_through_has_one_through_with_has_one_source_reflection(
 ) {
-    // The chain reaches one table twice (`members`, `member_details` or `sponsors`): a through
-    // over a repeated table needs an alias (`Unsupported`, GAPS-PP `through-alias`).
-    if gap("through-alias") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let groucho = Member::find(GROUCHO, &tx).await.unwrap();
+    check(
+        "L145",
+        &relation(
+            "Sponsor",
+            &groucho
+                .related(Member::nested_sponsors)
+                .order_by(Sponsor::id)
+                .all(&tx)
+                .await,
+        ),
+    );
 }
 
 #[tokio::test]
 async fn associations__nested_through_associations__test_has_many_through_has_one_through_with_has_one_source_reflection_preload(
 ) {
-    // The chain reaches one table twice (`members`, `member_details` or `sponsors`): a through
-    // over a repeated table needs an alias (`Unsupported`, GAPS-PP `through-alias`).
-    if gap("through-alias") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let member = Member::query()
+        .with(Member::nested_sponsors)
+        .order_by(Member::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L151/0:assert_equal",
+        &relation("Sponsor", &loaded(member.nested_sponsors())),
+    );
 }
 
 #[tokio::test]
 async fn associations__nested_through_associations__test_has_many_through_has_one_through_with_has_one_source_reflection_preload_via_joins(
 ) {
-    // The chain reaches one table twice (`members`, `member_details` or `sponsors`): a through
-    // over a repeated table needs an alias (`Unsupported`, GAPS-PP `through-alias`).
-    if gap("through-alias") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    joins_equal_alias!(
+        &tx,
+        Member::query()
+            .join(Member::nested_sponsors)
+            .filter(Sponsor::id.eq(Id::<Sponsor>::new(
+                sponsors::MOUSTACHE_CLUB_SPONSOR_FOR_GROUCHO
+            )))
+            .order_by(Member::id)
+    );
 }
 
 #[tokio::test]
 async fn associations__nested_through_associations__test_has_many_through_has_one_with_has_many_through_source_reflection(
 ) {
-    // The chain reaches one table twice (`members`, `member_details` or `sponsors`): a through
-    // over a repeated table needs an alias (`Unsupported`, GAPS-PP `through-alias`).
-    if gap("through-alias") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let groucho = Member::find(GROUCHO, &tx).await.unwrap();
+    check(
+        "L169",
+        &relation(
+            "MemberDetail",
+            &groucho
+                .related(Member::organization_member_details)
+                .order_by(MemberDetail::id)
+                .all(&tx)
+                .await,
+        ),
+    );
 }
 
 #[tokio::test]
 async fn associations__nested_through_associations__test_has_many_through_has_one_with_has_many_through_source_reflection_preload(
 ) {
-    // The chain reaches one table twice (`members`, `member_details` or `sponsors`): a through
-    // over a repeated table needs an alias (`Unsupported`, GAPS-PP `through-alias`).
-    if gap("through-alias") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let member = Member::query()
+        .with(Member::organization_member_details)
+        .order_by(Member::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let mut details = member.organization_member_details().to_vec();
+    details.sort_by_key(|d| d.id);
+    check("L178/0:assert_equal", &details);
 }
 
 #[tokio::test]
 async fn associations__nested_through_associations__test_has_many_through_has_one_with_has_many_through_source_reflection_preload_via_joins(
 ) {
-    // The chain reaches one table twice (`members`, `member_details` or `sponsors`): a through
-    // over a repeated table needs an alias (`Unsupported`, GAPS-PP `through-alias`).
-    if gap("through-alias") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    joins_equal!(
+        &tx,
+        Member::query()
+            .join(Member::organization_member_details)
+            .filter(MemberDetail::id.eq(Id::<MemberDetail>::new(member_details::GROUCHO)))
+            .order_by(MemberDetail::id)
+            .order_by(Member::id)
+    );
+    let none = Member::query()
+        .join(Member::organization_member_details)
+        .filter(MemberDetail::id.eq(Id::<MemberDetail>::new(9)))
+        .all(&tx)
+        .await
+        .unwrap();
+    is_true(none.is_empty());
 }
 
 #[tokio::test]
 async fn associations__nested_through_associations__test_has_many_through_has_one_through_with_has_many_source_reflection(
 ) {
-    // The chain reaches one table twice (`members`, `member_details` or `sponsors`): a through
-    // over a repeated table needs an alias (`Unsupported`, GAPS-PP `through-alias`).
-    if gap("through-alias") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let groucho = Member::find(GROUCHO, &tx).await.unwrap();
+    check(
+        "L199",
+        &relation(
+            "MemberDetail",
+            &groucho
+                .related(Member::organization_member_details_2)
+                .order_by(MemberDetail::id)
+                .all(&tx)
+                .await,
+        ),
+    );
 }
 
 #[tokio::test]
 async fn associations__nested_through_associations__test_has_many_through_has_one_through_with_has_many_source_reflection_preload(
 ) {
-    // The chain reaches one table twice (`members`, `member_details` or `sponsors`): a through
-    // over a repeated table needs an alias (`Unsupported`, GAPS-PP `through-alias`).
-    if gap("through-alias") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let member = Member::query()
+        .with(Member::organization_member_details_2)
+        .order_by(Member::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let mut details = member.organization_member_details_2().to_vec();
+    details.sort_by_key(|d| d.id);
+    check("L209/0:assert_equal", &details);
 }
 
 #[tokio::test]
 async fn associations__nested_through_associations__test_has_many_through_has_one_through_with_has_many_source_reflection_preload_via_joins(
 ) {
-    // The chain reaches one table twice (`members`, `member_details` or `sponsors`): a through
-    // over a repeated table needs an alias (`Unsupported`, GAPS-PP `through-alias`).
-    if gap("through-alias") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    joins_equal!(
+        &tx,
+        Member::query()
+            .join(Member::organization_member_details_2)
+            .filter(MemberDetail::id.eq(Id::<MemberDetail>::new(member_details::GROUCHO)))
+            .order_by(MemberDetail::id)
+            .order_by(Member::id)
+    );
+    let none = Member::query()
+        .join(Member::organization_member_details_2)
+        .filter(MemberDetail::id.eq(Id::<MemberDetail>::new(9)))
+        .all(&tx)
+        .await
+        .unwrap();
+    is_true(none.is_empty());
 }
 
 #[tokio::test]
@@ -345,7 +435,14 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
     let david = Author::find(DAVID, &tx).await.unwrap();
     check(
         "L313",
-        &relation("Tag", &david.related(Author::tagging_tags).all(&tx).await),
+        &relation(
+            "Tag",
+            &david
+                .related(Author::tagging_tags)
+                .order_by(Tag::id)
+                .all(&tx)
+                .await,
+        ),
     );
 }
 
@@ -361,15 +458,9 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
         .await
         .unwrap()
         .unwrap();
-    let ids = no_queries!(
-        "L320",
-        author
-            .tagging_tags()
-            .iter()
-            .map(|t| t.id.into_inner())
-            .collect::<Vec<_>>()
-    );
-    same(ids, vec![GENERAL_TAG, GENERAL_TAG]);
+    let mut tags = author.tagging_tags().to_vec();
+    tags.sort_by_key(|t| t.id);
+    check("L320/0:assert_equal", &relation("Tag", &loaded(&tags)));
     // L328/L329 are `Tagging.reflect_on_association(:tag).scope`: reflection metadata, no
     // counterpart.
 }
@@ -414,8 +505,9 @@ async fn associations__nested_through_associations__test_has_many_through_belong
         .await
         .unwrap()
         .unwrap();
-    let n = no_queries!("L357", categorization.post_taggings().len());
-    same(n, 2);
+    let mut taggings = categorization.post_taggings().to_vec();
+    taggings.sort_by_key(|t| t.id);
+    check("L357/0:assert_equal", &taggings);
 }
 
 #[tokio::test]
@@ -463,47 +555,63 @@ async fn associations__nested_through_associations__test_has_one_through_has_one
         .await
         .unwrap()
         .unwrap();
-    let found = no_queries!(
-        "L380",
-        member.nested_member_type().map(|t| t.id.into_inner())
-    );
-    same(found, Some(FOUNDING));
+    check("L380/0:assert_equal", &member.nested_member_type().cloned());
 }
 
 #[tokio::test]
 async fn associations__nested_through_associations__test_has_one_through_has_one_with_has_one_through_source_reflection_preload_via_joins(
 ) {
-    // The chain reaches one table twice (`members`, `member_details` or `sponsors`): a through
-    // over a repeated table needs an alias (`Unsupported`, GAPS-PP `through-alias`).
-    if gap("through-alias") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    joins_equal_alias!(
+        &tx,
+        Member::query()
+            .join(Member::nested_member_type)
+            .filter(MemberType::id.eq(Id::<MemberType>::new(FOUNDING)))
+            .order_by(Member::id)
+    );
 }
 
 #[tokio::test]
 async fn associations__nested_through_associations__test_has_one_through_has_one_through_with_belongs_to_source_reflection(
 ) {
-    // `has_one :club_category, through: :club, source: :category`; `club` goes through
-    // `current_membership`, a `memberships` STI subclass whose `type` is an integer column here.
-    if gap("sti") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let groucho = PkMember::find(GROUCHO, &tx).await.unwrap();
+    check(
+        "L396",
+        &groucho.related(PkMember::club_category).first(&tx).await,
+    );
 }
 
 #[tokio::test]
 async fn associations__nested_through_associations__test_has_one_through_has_one_through_with_belongs_to_source_reflection_preload(
 ) {
-    if gap("sti") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let member = PkMember::query()
+        .with(PkMember::club_category)
+        .order_by(PkMember::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L414/0:assert_equal", &member.club_category());
 }
 
 #[tokio::test]
 async fn associations__nested_through_associations__test_has_one_through_has_one_through_with_belongs_to_source_reflection_preload_via_joins(
 ) {
-    if gap("sti") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let blarpy = PkMember::query()
+        .join(PkMember::club_category)
+        .filter(Category::id.eq(Id::<Category>::new(categories::TECHNOLOGY)))
+        .order_by(PkMember::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L666", &blarpy);
 }
 
 // ---- distinct, repeated tables, foreign keys --------------------------------------------------
@@ -516,7 +624,14 @@ async fn associations__nested_through_associations__test_distinct_has_many_throu
     let david = Author::find(DAVID, &tx).await.unwrap();
     check(
         "L428",
-        &relation("Tag", &david.related(Author::distinct_tags).all(&tx).await),
+        &relation(
+            "Tag",
+            &david
+                .related(Author::distinct_tags)
+                .order_by(Tag::name)
+                .all(&tx)
+                .await,
+        ),
     );
 }
 
@@ -526,44 +641,115 @@ async fn associations__nested_through_associations__test_distinct_has_many_throu
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let david = Author::find(DAVID, &tx).await.unwrap();
-    let subscribers = david.related(Author::distinct_subscribers).all(&tx).await;
+    let subscribers = david
+        .related(Author::distinct_subscribers)
+        .order_by(Subscriber::nick)
+        .all(&tx)
+        .await;
     check("L433", &relation("Subscriber", &subscribers));
 }
 
 #[tokio::test]
 async fn associations__nested_through_associations__test_nested_has_many_through_with_a_table_referenced_multiple_times(
 ) {
-    // `similar_posts` goes posts, taggings, tags, taggings, posts: `taggings` and `posts` twice.
-    if gap("through-alias") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let bob = PkAuthor::find(BOB, &tx).await.unwrap();
+    // `author.similar_posts.sort_by(&:id)`.
+    let similar = bob
+        .related(PkAuthor::similar_posts)
+        .order_by(F1Post::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L439", &similar);
+    // `Author.joins(:similar_posts).where("posts.id" => ..)`: the posts the chain ends in.
+    // The `taggings` tables it passes cannot be named by a typed column (L448, L450).
+    let authors = PkAuthor::query()
+        .join(PkAuthor::similar_posts)
+        .filter(F1Post::id.eq(Id::<F1Post>::new(posts::MISC_BY_BOB)))
+        .distinct()
+        .order_by(PkAuthor::id);
+    let authors = authors.all(&tx).await;
+    let authors = authors.unwrap();
+    check("L444", &authors);
 }
 
 #[tokio::test]
 async fn associations__nested_through_associations__test_nested_has_many_through_with_scope_on_polymorphic_reflection(
 ) {
-    // `ordered_posts` goes through `ordered_tags` and back to `posts`: a repeated table.
-    if gap("through-alias") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let authors = PkAuthor::query()
+        .join(PkAuthor::ordered_posts)
+        .filter(F1Post::id.eq(Id::<F1Post>::new(posts::MISC_BY_BOB)))
+        .distinct()
+        .order_by(PkAuthor::id);
+    let authors = authors.all(&tx).await;
+    let authors = authors.unwrap();
+    check("L455", &authors);
 }
 
 #[tokio::test]
 async fn associations__nested_through_associations__test_has_many_through_with_foreign_key_option_on_through_reflection(
 ) {
-    // `agents_posts` goes through `agents`, a `people` self reference: `people` twice.
-    if gap("through-alias") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = Person::find(people::DAVID, &tx).await.unwrap();
+    check(
+        "L459",
+        &relation(
+            "Post",
+            &david
+                .related(Person::agents_posts)
+                .order_by(F1Post::id)
+                .all(&tx)
+                .await,
+        ),
+    );
+    let unicyclist = Reference::find(references::DAVID_UNICYCLIST, &tx)
+        .await
+        .unwrap();
+    check(
+        "L460",
+        &relation(
+            "Author",
+            &unicyclist
+                .related(Reference::agents_posts_authors)
+                .order_by(F1Author::id)
+                .all(&tx)
+                .await,
+        ),
+    );
+    let references = Reference::query()
+        .join(Reference::agents_posts_authors)
+        .filter(F1Author::id.eq(Id::<F1Author>::new(DAVID)))
+        .order_by(Reference::id);
+    let references = references.all(&tx).await;
+    check("L463", &relation("Reference", &references));
 }
 
 #[tokio::test]
 async fn associations__nested_through_associations__test_has_many_through_with_foreign_key_option_on_source_reflection(
 ) {
-    // `Job#agents`: `people` through `people`.
-    if gap("through-alias") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let unicyclist = Job::find(jobs::UNICYCLIST, &tx).await.unwrap();
+    check(
+        "L467",
+        &relation(
+            "Person",
+            &unicyclist
+                .related(Job::agents)
+                .order_by(Person::id)
+                .all(&tx)
+                .await,
+        ),
+    );
+    // `Job.joins(:agents)`: one row per agent, the job twice.
+    let joined = Job::query().join(Job::agents).order_by(Job::id);
+    let joined = joined.all(&tx).await;
+    check("L470", &relation("Job", &joined));
 }
 
 // ---- conditions on through and source associations --------------------------------------------
@@ -579,6 +765,7 @@ async fn associations__nested_through_associations__test_nested_has_many_through
         &relation(
             "Tag",
             &bob.related(Author::misc_post_first_blue_tags)
+                .order_by(Tag::id)
                 .all(&tx)
                 .await,
         ),
@@ -593,6 +780,7 @@ async fn associations__nested_through_associations__test_nested_has_many_through
     if gap("association-scope") {
         return;
     }
+    unreachable!("known gap: association-scope");
 }
 
 #[tokio::test]
@@ -603,6 +791,7 @@ async fn associations__nested_through_associations__test_nested_has_many_through
     if gap("relation-primary-key") {
         return;
     }
+    unreachable!("known gap: relation-primary-key");
 }
 
 // ---- polymorphic source -----------------------------------------------------------------------
@@ -682,10 +871,19 @@ async fn associations__nested_through_associations__test_polymorphic_has_many_th
 #[tokio::test]
 async fn associations__nested_through_associations__test_polymorphic_has_many_through_joined_different_table_twice(
 ) {
-    // `Hotel.joins(:cake_designers, :drink_designers)`: `chefs` and `departments` joined twice.
-    if gap("through-alias") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    hotel(&tx).await;
+    // `Hotel.joins(:cake_designers, :drink_designers).take`: both chains read `departments`
+    // and `chefs`, the second under aliases.
+    let found = Hotel::query()
+        .join(Hotel::cake_designers)
+        .join(Hotel::drink_designers)
+        .order_by(Hotel::id)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L639", &found);
 }
 
 #[tokio::test]
@@ -694,6 +892,7 @@ async fn associations__nested_through_associations__test_has_many_through_polymo
     if gap("relation-primary-key") {
         return;
     }
+    unreachable!("known gap: relation-primary-key");
 }
 
 #[tokio::test]
@@ -711,6 +910,7 @@ async fn associations__nested_through_associations__test_has_many_through_reset_
     let original = Category::find(2, &tx).await.unwrap();
     let ids = original
         .related(Category::ordered_post_comments)
+        .order_by(Comment::id.desc())
         .all(&tx)
         .await
         .unwrap();
@@ -732,6 +932,7 @@ async fn associations__nested_through_associations__test_has_many_through_with_s
     if gap("relation-unloaded-sql") {
         return;
     }
+    unreachable!("known gap: relation-unloaded-sql");
 }
 
 /// As above, over a nested through.
@@ -741,4 +942,5 @@ async fn associations__nested_through_associations__test_has_many_through_with_s
     if gap("relation-unloaded-sql") {
         return;
     }
+    unreachable!("known gap: relation-unloaded-sql");
 }
