@@ -87,3 +87,102 @@ async fn reflection__test_human_name_for_column() {
     let _cx = Cx::new(&[]).await;
     check("L97", &Topic::author_name.human_name());
 }
+
+// ---- unit HY (D242): the `Hotel` rows -----------------------------------------------------------
+
+use loco_orm_conformance::ar::assoc::n1::{
+    CakeDesigner, Chef, Department, DrinkDesigner, Employable, Hotel,
+};
+use loco_orm_conformance::oracle::Dialect as HyDialect;
+
+/// `gap("assoc-fixture-models")` on both dialects.
+fn hy_gap(slug: &str) -> bool {
+    known_gap(HyDialect::Sqlite, slug) || known_gap(HyDialect::Postgres, slug)
+}
+
+#[tokio::test]
+async fn reflection__test_scope_chain_does_not_interfere_with_hmt_with_polymorphic_case() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let hotel = Hotel::new().create(&tx).await.unwrap();
+    let department = Department::new()
+        .hotel_id(hotel.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    // `department.chefs.create!(employable: CakeDesigner.create!)`, then a `DrinkDesigner`.
+    let cake = CakeDesigner::new().create(&tx).await.unwrap();
+    let drink = DrinkDesigner::new().create(&tx).await.unwrap();
+    for employable in [Employable::from(cake.id), Employable::from(drink.id)] {
+        Chef::new()
+            .employable(employable)
+            .department_id(department.id)
+            .create(&tx)
+            .await
+            .unwrap();
+    }
+    // `size` reads the records, `count` counts them in the database.
+    let cakes = || hotel.related(Hotel::cake_designers);
+    check("L379", &cakes().all(&tx).await.unwrap().len());
+    check("L380", &cakes().count(&tx).await);
+    let drinks = || hotel.related(Hotel::drink_designers);
+    check("L381", &drinks().all(&tx).await.unwrap().len());
+    check("L382", &drinks().count(&tx).await);
+    let chefs = || hotel.related(Hotel::chefs);
+    check("L383", &chefs().all(&tx).await.unwrap().len());
+    check("L384", &chefs().count(&tx).await);
+}
+
+#[tokio::test]
+async fn reflection__test_scope_chain_of_polymorphic_association_does_not_leak_into_other_hmt_associations(
+) {
+    // `Hotel.reflect_on_association(:recipes)`: a `recipes` through `chefs` and a `Recipe` model
+    // are not in any model set, and loco-orm has no association scope cache to clear. It is a
+    // model set to write, not a missing feature.
+    if hy_gap("assoc-fixture-models") {
+        return;
+    }
+    unreachable!("known gap: assoc-fixture-models");
+}
+
+#[tokio::test]
+async fn reflection__test_includes_accepts_symbols() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let hotel = Hotel::new().create(&tx).await.unwrap();
+    let department = Department::new()
+        .hotel_id(hotel.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    Chef::new()
+        .employable(Employable::from(
+            CakeDesigner::new().create(&tx).await.unwrap().id,
+        ))
+        .department_id(department.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    // `Hotel.includes([departments: :chefs]).first.chefs` against `department.chefs`.
+    let included = Hotel::query()
+        .with(Hotel::departments.with(Department::chefs))
+        .order_by(Hotel::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let preloaded: Vec<i64> = included
+        .departments()
+        .iter()
+        .flat_map(|d| d.chefs().iter().map(|c| *c.id.get()))
+        .collect();
+    let direct: Vec<i64> = department
+        .related(Department::chefs)
+        .all(&tx)
+        .await
+        .unwrap()
+        .iter()
+        .map(|c| *c.id.get())
+        .collect();
+    check("L613", &(preloaded == direct));
+}

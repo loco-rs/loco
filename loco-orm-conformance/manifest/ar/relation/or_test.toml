@@ -262,3 +262,4 @@ ruby = "test_too_many_or"
 class = "ActiveRecord::TooManyOrTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]

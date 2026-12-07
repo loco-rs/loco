@@ -1005,3 +1005,4 @@ ruby = "test_transaction_isolation__read_committed"
 class = "ConcurrentTransactionTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]

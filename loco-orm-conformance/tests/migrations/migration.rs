@@ -1940,3 +1940,20 @@ async fn migration__test_changing_column_null_with_default() {
     check("L1473", &birthdate.map(|c| Sym::new(rails_type(c.ty))));
     check("L1474", &age.map(|c| c.null));
 }
+
+#[tokio::test]
+async fn migration__test_add_table_with_decimals() {
+    // `GiveMeBigNumbers.up` declares `value_of_e` as a `decimal` with no precision and scale
+    // (`numeric` on PostgreSQL), which `t.decimal` here cannot spell and a model cannot declare
+    // (SPEC §2.3 requires `decimal(p, s)`); the assertions on the other columns need the table.
+    if loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Sqlite,
+        "unconstrained-numeric-column",
+    ) || loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Postgres,
+        "unconstrained-numeric-column",
+    ) {
+        return;
+    }
+    unreachable!("known gap: unconstrained-numeric-column");
+}

@@ -821,6 +821,21 @@ impl LikePattern {
     }
 }
 
+/// `literal` with its `LIKE` wildcards escaped by a backslash (`%`, `_` and the backslash itself),
+/// for a pattern passed to [`Text::like`] with `LikePattern::new(..).escape('\\')`
+/// (Rails' `sanitize_sql_like`).
+#[must_use]
+pub fn escape_like(literal: &str) -> String {
+    let mut out = String::with_capacity(literal.len());
+    for c in literal.chars() {
+        if c == '\\' || c == '%' || c == '_' {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out
+}
+
 impl From<&str> for LikePattern {
     fn from(text: &str) -> Self {
         Self::new(text)

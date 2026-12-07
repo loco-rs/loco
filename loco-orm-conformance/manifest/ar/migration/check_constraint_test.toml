@@ -23,6 +23,7 @@ ruby = "test_check_constraints_scoped_to_schemas"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 decision = "D61"
 tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
@@ -92,6 +93,7 @@ ruby = "test_validate_check_constraint_by_name"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 decision = "D61"
 tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
@@ -103,6 +105,7 @@ ruby = "test_validated_check_constraint_exists"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 decision = "D61"
 tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
@@ -124,6 +127,7 @@ ruby = "test_schema_dumping_with_validate_false"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 decision = "D61"
 tags = ["was:na(R10)"]
 
@@ -135,6 +139,7 @@ ruby = "test_schema_dumping_with_validate_true"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 decision = "D61"
 tags = ["was:na(R10)"]
 
@@ -146,6 +151,7 @@ ruby = "test_add_invalid_check_constraint"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
 status = "port"
+dialects = ["sqlite"]
 decision = "D61"
 tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 

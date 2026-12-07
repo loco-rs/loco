@@ -775,3 +775,32 @@ async fn migration__command_recorder__test_bulk_invert_change_table() {
         .collect();
     check("L133", &commands);
 }
+
+// ---- unit HY (D242): the two rows with Rails' placeholder options ------------------------------
+
+use loco_orm_conformance::oracle::Dialect as HyDialect;
+
+/// A gap on both dialects.
+fn hy_gap(slug: &str) -> bool {
+    known_gap(HyDialect::Sqlite, slug) || known_gap(HyDialect::Postgres, slug)
+}
+
+#[tokio::test]
+async fn migration__command_recorder__test_invert_remove_index_with_positional_column() {
+    // `inverse_of :remove_index, [:table, [:one, :two], { options: true }]`: the recorded
+    // inverse carries `options: true`, a placeholder no index option is named. A typed
+    // `remove_index` takes only options an index has, so the command cannot be built.
+    if hy_gap("recorder-placeholder-options") {
+        return;
+    }
+    unreachable!("known gap: recorder-placeholder-options");
+}
+
+#[tokio::test]
+async fn migration__command_recorder__test_invert_remove_index_with_column() {
+    // The same placeholder, keyed (`{ column: [:one, :two], options: true }`).
+    if hy_gap("recorder-placeholder-options") {
+        return;
+    }
+    unreachable!("known gap: recorder-placeholder-options");
+}

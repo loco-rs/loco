@@ -101,3 +101,31 @@ async fn bind_parameter__test_bind_params_to_sql_with_prepared_statements() {
     check_sql("L231", &sql);
     rows.unwrap();
 }
+
+// ---- more binds than a statement takes (unit HY, D242) -------------------------------------------
+
+/// A gap on both dialects.
+fn hy_gap(slug: &str) -> bool {
+    Dialect::ALL.iter().any(|d| known_gap(*d, slug))
+}
+
+#[tokio::test]
+async fn bind_parameter__test_too_many_binds() {
+    // `Topic.where(id: (1 .. bind_params_length).to_a << 2**63)`: past `bind_params_length` Rails
+    // writes the values into the statement instead of binding them. loco-orm always binds, so a
+    // list of more than 32766 (SQLite) or 65535 (PostgreSQL) values is refused by the database
+    // (`too many SQL variables`).
+    if hy_gap("in-list-bind-limit") {
+        return;
+    }
+    unreachable!("known gap: in-list-bind-limit");
+}
+
+#[tokio::test]
+async fn bind_parameter__test_too_many_binds_with_query_cache() {
+    // The same list read through `enable_query_cache!`.
+    if hy_gap("in-list-bind-limit") {
+        return;
+    }
+    unreachable!("known gap: in-list-bind-limit");
+}

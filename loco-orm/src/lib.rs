@@ -70,7 +70,7 @@ pub use exec::{
 };
 pub use exec::{AsDbError, Isolation, Retry, TxOptions};
 pub use expr::{
-    Alias, Array, Bits, Bound, Compare, Cond, Expr, Frame, JsonDoc, LikePattern, RawKey,
+    escape_like, Alias, Array, Bits, Bound, Compare, Cond, Expr, Frame, JsonDoc, LikePattern, RawKey,
     RowCompare, Sort, Text, Window,
 };
 pub use insert_select::{InsertColumns, InsertSelect};

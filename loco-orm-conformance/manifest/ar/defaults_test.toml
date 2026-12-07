@@ -144,6 +144,7 @@ ruby = "test_schema_dump_includes_default_expression"
 class = "PostgresqlDefaultExpressionTest"
 kind = "test"
 status = "port"
+dialects = ["postgres"]
 decision = "D61"
 tags = ["was:na(R10)"]
 
@@ -254,6 +255,7 @@ ruby = "test_schema_dump_includes_default_expression"
 class = "Sqlite3DefaultExpressionTest"
 kind = "test"
 status = "port"
+dialects = ["sqlite"]
 decision = "D61"
 tags = ["was:na(R10)"]
 

@@ -739,7 +739,9 @@ where
 {
     let moved = old.filter(|old| new.as_ref() != Some(old));
     for key in new.into_iter().chain(moved) {
-        touch_rows_with::<P, E>(key_filter::<P>(&key), extra, db).await?;
+        // Boxed: a `belongs_to .. touch` over the model's own table (Rails' `Node#parent`) makes
+        // this call recursive through the touched rows' own `touch` parents.
+        Box::pin(touch_rows_with::<P, E>(key_filter::<P>(&key), extra, db)).await?;
     }
     Ok(())
 }

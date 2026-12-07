@@ -51,6 +51,6 @@ mod timestamp;
 /// `token_for_test.rb`: 18 manifest rows, 0 `port`.
 mod token_for {}
 /// `touch_later_test.rb`: 11 manifest rows, 1 `port`.
-mod touch_later {}
+mod touch_later;
 /// Rows D212 re-triaged to `port` + `known_gap`.
 mod up;

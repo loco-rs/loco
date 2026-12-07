@@ -184,3 +184,4 @@ ruby = "test_create_join_table_with_uuid"
 class = "ActiveRecord::Migration::CreateJoinTableTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]

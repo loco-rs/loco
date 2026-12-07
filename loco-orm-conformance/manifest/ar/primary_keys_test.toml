@@ -586,6 +586,7 @@ ruby = "test_primary_key_column_type_with_serial/integer"
 class = "PrimaryKeyIntegerTest"
 kind = "test"
 status = "port"
+dialects = ["postgres"]
 decision = "D61"
 tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
@@ -597,6 +598,7 @@ ruby = "test_primary_key_with_serial/integer_are_automatically_numbered"
 class = "PrimaryKeyIntegerTest"
 kind = "test"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "primary_keys__test_schema_dump_primary_key_with_serial_integer"
@@ -606,6 +608,7 @@ ruby = "test_schema_dump_primary_key_with_serial/integer"
 class = "PrimaryKeyIntegerTest"
 kind = "test"
 status = "port"
+dialects = ["postgres"]
 decision = "D61"
 tags = ["was:na(R10)"]
 

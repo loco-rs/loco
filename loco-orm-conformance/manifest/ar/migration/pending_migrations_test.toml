@@ -12,6 +12,7 @@ ruby = "test_errors_if_pending"
 class = "ActiveRecord::Migration::PendingMigrationsTest"
 kind = "def"
 status = "port"
+dialects = ["sqlite"]
 
 [[test]]
 id = "migration__pending_migrations__test_checks_if_supported"
@@ -21,6 +22,7 @@ ruby = "test_checks_if_supported"
 class = "ActiveRecord::Migration::PendingMigrationsTest"
 kind = "def"
 status = "port"
+dialects = ["sqlite"]
 
 [[test]]
 id = "migration__pending_migrations__test_okay_with_no_migrations"
@@ -30,6 +32,7 @@ ruby = "test_okay_with_no_migrations"
 class = "ActiveRecord::Migration::PendingMigrationsTest"
 kind = "def"
 status = "port"
+dialects = ["sqlite"]
 
 [[test]]
 id = "migration__pending_migrations__test_understands_migrations_created_out_of_order"
@@ -39,6 +42,7 @@ ruby = "test_understands_migrations_created_out_of_order"
 class = "ActiveRecord::Migration::PendingMigrationsTest"
 kind = "def"
 status = "port"
+dialects = ["sqlite"]
 
 [[test]]
 id = "migration__pending_migrations__test_with_multiple_database"
