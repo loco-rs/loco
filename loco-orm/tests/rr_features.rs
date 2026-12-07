@@ -1,0 +1,217 @@
+//! Unit RR (D219): record-level persistence features. `Query::readonly()` rows that cannot be
+//! written, `#[column(normalize = f)]`, `#[column(secure_token)]` with `regenerate`, `touch_at`
+//! and `touch_later`. SQL snapshots run for both dialects; behaviour runs on SQLite always and on
+//! Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md` §119 is `guide_record_page`.
+
+#![allow(
+    clippy::panic,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::too_many_lines
+)]
+
+use loco_orm::prelude::*;
+use loco_orm::{raw, secure_token, ConnectOptions, Dialect, FixedClock};
+
+fn at(text: &str) -> Timestamp {
+    text.parse().unwrap()
+}
+
+async fn connect(url: &str) -> Result<Db> {
+    Db::connect_with(ConnectOptions::new(url).clock(FixedClock(at("2026-01-01T00:00:00Z")))).await
+}
+
+/// `normalizes :name, with: -> name { name.presence&.titlecase }`.
+fn titlecase(name: String) -> Option<String> {
+    let name = name.trim();
+    if name.is_empty() {
+        return None;
+    }
+    Some(
+        name.split(' ')
+            .map(|word| {
+                let mut chars = word.chars();
+                chars.next().map_or_else(String::new, |first| {
+                    first.to_uppercase().collect::<String>() + &chars.as_str().to_lowercase()
+                })
+            })
+            .collect::<Vec<_>>()
+            .join(" "),
+    )
+}
+
+/// `normalizes :code, with: -> code { code.strip.upcase }`.
+fn shout(code: String) -> String {
+    code.trim().to_uppercase()
+}
+
+#[model(table = "rr_widgets")]
+pub struct Widget {
+    pub id: Id<Widget>,
+    #[column(normalize = titlecase)]
+    pub name: Option<String>,
+    #[column(normalize = shout)]
+    pub code: String,
+    #[column(secure_token)]
+    pub token: String,
+    #[column(secure_token(length = 36))]
+    pub auth_token: String,
+    pub updated_at: Timestamp,
+    pub created_at: Timestamp,
+}
+
+const SQLITE_DDL: [&str; 1] = ["CREATE TABLE rr_widgets (id INTEGER PRIMARY KEY AUTOINCREMENT, \
+     name TEXT, code TEXT NOT NULL, token TEXT NOT NULL, auth_token TEXT NOT NULL, \
+     updated_at DATETIME NOT NULL, created_at DATETIME NOT NULL)"];
+
+const POSTGRES_DDL: [&str; 2] = [
+    "DROP TABLE IF EXISTS rr_widgets",
+    "CREATE TABLE rr_widgets (id bigserial PRIMARY KEY, name text, code text NOT NULL, \
+     token text NOT NULL, auth_token text NOT NULL, \
+     updated_at timestamptz NOT NULL, created_at timestamptz NOT NULL)",
+];
+
+#[track_caller]
+fn snap(name: &str, build: impl Fn(Dialect) -> Result<String>, sqlite: &str, postgres: &str) {
+    let [s, p] = [Dialect::Sqlite, Dialect::Postgres].map(|d| match build(d) {
+        Ok(text) => text,
+        Err(other) => format!("error: {other}"),
+    });
+    assert!(
+        s == sqlite && p == postgres,
+        "{name}\n  sqlite:   {s}\n  postgres: {p}"
+    );
+}
+
+#[test]
+fn a_readonly_query_sends_the_plain_select() {
+    let columns = r#""rr_widgets"."id", "rr_widgets"."name", "rr_widgets"."code", "rr_widgets"."token", "rr_widgets"."auth_token", "rr_widgets"."updated_at", "rr_widgets"."created_at""#;
+    let plain = format!(r#"SELECT {columns} FROM "rr_widgets""#);
+    snap(
+        "readonly",
+        |d| Widget::query().readonly().to_sql(d),
+        &plain,
+        &plain,
+    );
+    snap(
+        "writable again",
+        |d| Widget::query().readonly().writable().to_sql(d),
+        &plain,
+        &plain,
+    );
+}
+
+#[test]
+fn a_secure_token_is_base58_of_its_length() {
+    let token = secure_token::<24>();
+    assert_eq!(token.len(), 24);
+    assert!(token.chars().all(|c| c.is_ascii_alphanumeric() && !"0OIl".contains(c)));
+    assert_eq!(secure_token::<36>().len(), 36);
+    assert_ne!(secure_token::<24>(), secure_token::<24>());
+}
+
+async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
+    for statement in ddl {
+        raw::execute(statement).run(db).await?;
+    }
+    Ok(())
+}
+
+/// The guide page: readonly rows, normalized writes, secure tokens, deferred touches.
+async fn guide_record_page(db: &Db) -> Result<()> {
+    // `normalizes`: create and update write the normalized value; the finder normalizes too.
+    let widget = Widget::new()
+        .name("fly HIGH")
+        .code("  ab1 ")
+        .create(db)
+        .await?;
+    assert_eq!(widget.name.as_deref(), Some("Fly High"));
+    assert_eq!(widget.code, "AB1");
+    let widget = widget.change().name("fly HIGHER").update(db).await?;
+    assert_eq!(widget.name.as_deref(), Some("Fly Higher"));
+    assert_eq!(Widget::normalize_name(""), None);
+    assert_eq!(Widget::normalize_code(" x "), "X");
+    let found = Widget::query()
+        .filter(Widget::code.eq(Widget::normalize_code(" ab1")))
+        .one(db)
+        .await?;
+    assert_eq!(found.id, widget.id);
+
+    // `has_secure_token`: generated on create, kept when given, replaced by `regenerate`.
+    assert_eq!(widget.token.len(), 24);
+    assert_eq!(widget.auth_token.len(), 36);
+    let custom = Widget::new()
+        .code("c")
+        .token("custom-secure-token")
+        .create(db)
+        .await?;
+    assert_eq!(custom.token, "custom-secure-token");
+    let again = widget.regenerate(Widget::token, db).await?;
+    assert_ne!(again.token, widget.token);
+    assert_eq!(again.token.len(), 24);
+    assert_eq!(again.auth_token, widget.auth_token);
+    assert_eq!(again.reload(db).await?.token, again.token);
+    let again = again.regenerate(Widget::auth_token, db).await?;
+    assert_ne!(again.auth_token, widget.auth_token);
+    assert_eq!(again.auth_token.len(), 36);
+
+    // `readonly`: the rows read, and have no write verbs (see the compile-fail probes).
+    let rows = Widget::query()
+        .order_by(Widget::id)
+        .readonly()
+        .all(db)
+        .await?;
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0].attribute(Widget::code).as_deref(), Some("AB1"));
+    let writable = rows.into_iter().next().unwrap().into_writable();
+    assert_eq!(writable.code, "AB1");
+    let found = Widget::query().readonly().find(widget.id, db).await?;
+    assert_eq!(found.attribute(Widget::name), Some("Fly Higher".to_owned()));
+    // `readonly(false)`.
+    let plain = Widget::query().readonly().writable().first(db).await?.unwrap();
+    assert_eq!(plain.code, "AB1");
+
+    // `touch(time:)`.
+    let then = at("2015-02-16T00:00:00Z");
+    let touched = widget.touch_at(then, db).await?;
+    assert_eq!(touched.updated_at, then);
+    assert_eq!(touched.created_at, widget.created_at);
+    let touched = touched.touch_columns_at(Widget::created_at, then, db).await?;
+    assert_eq!(touched.created_at, then);
+
+    // `touch_later`: queued until the commit, one `UPDATE` for any number of asks.
+    let tx = db.begin().await?;
+    touched.touch_later(&tx).await?;
+    touched.touch_later(&tx).await?;
+    assert_eq!(touched.reload(&tx).await?.updated_at, then);
+    tx.commit().await?;
+    let stored = touched.reload(db).await?;
+    assert_ne!(stored.updated_at, then);
+    assert_eq!(stored.created_at, then);
+    // A rolled-back transaction drops it.
+    let stored = stored.touch_at(then, db).await?;
+    let tx = db.begin().await?;
+    stored.touch_columns_later(Widget::created_at, &tx).await?;
+    tx.rollback().await?;
+    assert_eq!(stored.reload(db).await?.updated_at, then);
+    // Outside a transaction it is `touch`.
+    stored.touch_later(db).await?;
+    assert_ne!(stored.reload(db).await?.updated_at, then);
+    Ok(())
+}
+
+#[tokio::test]
+async fn sqlite_then_postgres() -> Result<()> {
+    let db = connect("sqlite::memory:").await?;
+    seed(&db, &SQLITE_DDL).await?;
+    guide_record_page(&db).await?;
+    let Ok(url) = std::env::var("ORM_PG_URL") else {
+        eprintln!("rr_features: ORM_PG_URL is not set; the Postgres run is skipped");
+        return Ok(());
+    };
+    let db = connect(&url).await?;
+    seed(&db, &POSTGRES_DDL).await?;
+    guide_record_page(&db).await?;
+    raw::execute("DROP TABLE rr_widgets").run(&db).await?;
+    Ok(())
+}
