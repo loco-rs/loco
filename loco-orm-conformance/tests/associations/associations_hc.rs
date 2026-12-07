@@ -199,9 +199,13 @@ async fn associations__has_many_associations__test_create_children_could_be_roll
     // `cli.rollback_on_save = true; assert_not cli.rollback_on_create_called`
     hc::ROLLBACK_ON_SAVE.store(true, Ordering::SeqCst);
     check("L3179/0:refute", &called());
-    let created = firm
-        .assoc(hc::RollbackFirm::clients)
-        .create(hc::RollbackClient::new().name("New Client"), &tx)
+    // `create` runs in a transaction of its own: a savepoint of the test's.
+    let created = tx
+        .transaction::<_, _, loco_orm::Error>(async |sp| {
+            firm.assoc(hc::RollbackFirm::clients)
+                .create(hc::RollbackClient::new().name("New Client"), sp)
+                .await
+        })
         .await;
     hc::ROLLBACK_ON_SAVE.store(false, Ordering::SeqCst);
     if let Ok(client) = created {
@@ -215,7 +219,9 @@ async fn associations__has_many_associations__test_create_children_could_be_roll
 
 #[tokio::test]
 async fn associations__join_model__test_delete_associate_when_deleting_from_has_many_through_with_nonstandard_id() {
-    let cx = Cx::new(&["books", "citations", "posts"]).await;
+    // Rails ran this at 2026-12-02 17:02:33 UTC; `updated_on` is the day it stamped.
+    let now = loco_orm::Timestamp::from_timestamp(1796230953, 0).unwrap_or_default();
+    let cx = Cx::at(&["books", "citations", "posts"], now).await;
     let tx = cx.tx().await;
     let awdr = hc::EnumBook::find(books::AWDR, &tx).await.unwrap();
     let references = || awdr.related(hc::EnumBook::references).order_by(hc::EnumBook::id).all(&tx);
@@ -258,7 +264,7 @@ async fn associations__eager_singularization__test_eager_no_extra_singularizatio
     for table in ["crises_messes", "messes", "crises"] {
         loco_orm::raw::execute(&format!("DROP TABLE {table}")).run(cx.db()).await.unwrap();
     }
-    check("L125", &loaded);
+    check("L126", &loaded);
 }
 
 /// `assert_equal_after_sort`'s sort: by id.

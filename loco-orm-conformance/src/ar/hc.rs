@@ -317,10 +317,11 @@ pub struct EnumBook {
     pub boolean_status: Option<bool>,
     #[column(default)]
     pub tags_count: Option<i32>,
-    #[timestamp(none)]
+    #[timestamp(created)]
     pub created_at: Option<NaiveDateTime>,
-    #[timestamp(none)]
+    #[timestamp(updated)]
     pub updated_at: Option<NaiveDateTime>,
+    #[timestamp(updated)]
     pub updated_on: Option<Date>,
 }
 crate::ser_model!(EnumBook);
@@ -408,9 +409,9 @@ crate::ser_model!(EagerAuthor);
 /// `Category`: `has_and_belongs_to_many :posts`, `:special_posts` and `:other_posts`, each
 /// `class_name: "Post"` over `categories_posts`.
 #[model(table = "categories")]
-#[has_and_belongs_to_many(posts: EagerPost, join_table = "categories_posts")]
-#[has_and_belongs_to_many(special_posts: EagerPost, join_table = "categories_posts")]
-#[has_and_belongs_to_many(other_posts: EagerPost, join_table = "categories_posts")]
+#[has_and_belongs_to_many(posts: EagerPost, join_table = "categories_posts", foreign_key = "category_id", association_foreign_key = "post_id")]
+#[has_and_belongs_to_many(special_posts: EagerPost, join_table = "categories_posts", foreign_key = "category_id", association_foreign_key = "post_id")]
+#[has_and_belongs_to_many(other_posts: EagerPost, join_table = "categories_posts", foreign_key = "category_id", association_foreign_key = "post_id")]
 pub struct EagerCategory {
     pub id: Id<EagerCategory>,
     pub name: String,

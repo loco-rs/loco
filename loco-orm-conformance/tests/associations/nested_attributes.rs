@@ -1700,7 +1700,7 @@ async fn nested_attributes__test_limit_does_not_count_the_attributes_of_a_single
             hc::Pirate::parrots_limited,
             hc_parrots(&format!(
                 r#"{{"id": {}, "name": "New Name", "color": "green", "breed": 1}}"#,
-                parrot.id
+                parrot.id.get()
             )),
         )
         .save(&tx)
