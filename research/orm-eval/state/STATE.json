@@ -412,11 +412,11 @@
       "guide": 93
     },
     "TX": {
-      "status": "merged locally 6beb2c3, verifying",
+      "status": "merged 6beb2c3 (verify 49 green)",
       "decision": "D192"
     },
     "SC": {
-      "status": "merged locally e19772f, verifying with TX",
+      "status": "merged e19772f (verify 49 green)",
       "decision": "D193"
     },
     "NA": {
@@ -446,7 +446,7 @@
   },
   "parked": false,
   "fix_rounds": {},
-  "last_green": 48,
+  "last_green": 49,
   "batch_size": 1000,
   "open_decisions": [],
   "probes": {
