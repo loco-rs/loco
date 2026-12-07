@@ -201,7 +201,40 @@ pub(crate) async fn resolve<E: Executor>(
         Some(own) => keyed.and(own),
         None => keyed,
     });
-    if !disabled.memory_order || window == Window::Sql {
+    if !disabled.memory_order {
+        return Ok(None);
+    }
+    if window == Window::Sql {
+        // Rows are not read, but a `limit` or `offset` still picks rows: order them by the
+        // position of their key among the ids, as the in-memory order does, so the window holds
+        // the same rows as Rails' (which loads, orders by the ids, then cuts).
+        let arms: Vec<(Node, Node)> = ids
+            .iter()
+            .enumerate()
+            .map(|(at, id)| {
+                let parts = match id {
+                    Bind::Row(parts) => parts.clone(),
+                    one => vec![one.clone()],
+                };
+                let test = last
+                    .key_cols
+                    .iter()
+                    .zip(parts)
+                    .map(|(c, b)| Node::column(ast.table, c).binary(crate::ast::BinOp::Eq, Node::Bind(b)))
+                    .reduce(Node::and)
+                    .unwrap_or(Node::Const(false));
+                (test, Node::Bind(Bind::I64(at as i64 + 1)))
+            })
+            .collect();
+        ast.order.push(crate::ast::OrderAst {
+            expr: Node::Case {
+                operand: None,
+                arms,
+                otherwise: None,
+            },
+            desc: false,
+            nulls: None,
+        });
         return Ok(None);
     }
     let shape = InMemory {

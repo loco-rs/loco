@@ -264,7 +264,6 @@ pub(super) fn get_i32(row: &PgRow, index: usize) -> Result<Option<i32>> {
     }
 }
 
-/// `bigint`, or a narrower integer widened.
 /// The value of a key column as a [`Bind`], by its PostgreSQL type (`disable_joins`, D231).
 pub(super) fn get_key(row: &PgRow, index: usize) -> Result<Option<Bind>> {
     use sqlx::{TypeInfo, ValueRef};
@@ -286,6 +285,7 @@ pub(super) fn get_key(row: &PgRow, index: usize) -> Result<Option<Bind>> {
     }))
 }
 
+/// `bigint`, or a narrower integer widened.
 pub(super) fn get_i64(row: &PgRow, index: usize) -> Result<Option<i64>> {
     match row.try_get::<Option<i64>, _>(index) {
         Ok(value) => Ok(value),
