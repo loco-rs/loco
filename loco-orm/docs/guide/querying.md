@@ -4179,3 +4179,25 @@ Car::query().with(Car::all_bulbs).first(db).await?;            // the preload re
 ```
 
 `unscope(column)` and `unscope(Clause::Where)` inside the scope act on the default scope under it (the owner key stays: it is the link's `ON`); the scope's own conditions are added after. `related`, `with`, `eager_load` and `join` read the same scope. `tests/hm_features.rs` runs this page on SQLite and Postgres (`guide_unscope_relation_page`).
+
+## 106. A scope that reorders (EG, D203)
+
+A relation scope's `order_by` adds a term after the order the link already has (the target's
+default scope). `reorder` in a scope replaces it, as Rails' `has_one :last_post, -> {
+reorder(title: :desc) }` over a `default_scope { order(:title) }`. `related`, a preload (`with`)
+and the other readers of the link all read the replaced order.
+
+```rust,ignore
+#[model(table = "posts", default_scope = by_title)]   // default_scope { order(:title) }
+pub struct Post { /* .. */ }
+
+#[has_one(post: Post, foreign_key = author_id)]                        // ORDER BY title ASC
+#[has_one(last_post: Post, foreign_key = author_id,
+    scope = |q| q.reorder(Post::title.desc()))]                        // ORDER BY title DESC
+#[has_one(newest_post: Post, foreign_key = author_id,
+    scope = |q| q.order_by(Post::id.desc()))]                          // ORDER BY title ASC, id DESC
+
+let last = david.related(Author::last_post).first(db).await?;
+```
+
+`tests/eg_features.rs` runs this page on SQLite and Postgres (`guide_reorder_page`).

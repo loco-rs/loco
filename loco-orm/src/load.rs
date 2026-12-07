@@ -158,6 +158,9 @@ pub struct HopScope {
     pub order: Vec<OrderAst>,
     /// `SELECT DISTINCT` of loaded rows.
     pub distinct: bool,
+    /// The scope calls `reorder`: its order replaces the one the link already had (a default
+    /// scope's), as Rails' `-> { reorder(..) }`.
+    pub reordering: bool,
     /// A construct a relation scope cannot hold (a join, ..).
     pub pending: Option<&'static str>,
     /// `limit` of the rows the relation reaches from one owner (K1, D121): read through
@@ -184,6 +187,7 @@ impl HopScope {
     pub fn is_empty(&self) -> bool {
         self.filter.is_none()
             && self.order.is_empty()
+            && !self.reordering
             && !self.distinct
             && self.pending.is_none()
             && self.limit.is_none()
@@ -227,7 +231,12 @@ impl HopScope {
     }
 
     fn merge_rest(&mut self, other: Self) {
-        self.order.extend(other.order);
+        if other.reordering {
+            self.order = other.order;
+            self.reordering = true;
+        } else {
+            self.order.extend(other.order);
+        }
         self.distinct |= other.distinct;
         self.pending = self.pending.or(other.pending);
         self.limit = other.limit.or(self.limit);
@@ -300,6 +309,7 @@ fn hop_scope_of(ast: SelectAst) -> HopScope {
     HopScope {
         filter: ast.filter,
         order: ast.order,
+        reordering: ast.reordering,
         distinct: ast.distinct,
         pending: pending.or(owner_shaped.then_some(OWNER_ONLY)),
         limit: ast.limit,
