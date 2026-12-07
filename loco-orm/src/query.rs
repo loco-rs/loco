@@ -105,7 +105,7 @@ pub(crate) async fn fetch_models<M: Model, E: Executor>(
     mut ast: SelectAst,
     db: &E,
 ) -> Result<Vec<M>> {
-    let in_memory = disabled::resolve(&mut ast, db).await?;
+    let in_memory = disabled::resolve(&mut ast, db, disabled::Window::Memory).await?;
     if ast.is_empty_set() {
         return Ok(Vec::new());
     }
@@ -124,7 +124,7 @@ pub(crate) async fn fetch_models<M: Model, E: Executor>(
 /// The number of rows the query returns: `SELECT COUNT(*)`, over a derived table when
 /// the query is distinct, grouped, limited or offset.
 pub(crate) async fn count_rows<E: Executor>(mut ast: SelectAst, db: &E) -> Result<i64> {
-    disabled::resolve(&mut ast, db).await?;
+    disabled::resolve(&mut ast, db, disabled::Window::Sql).await?;
     if ast.is_empty_set() {
         return Ok(0);
     }
@@ -157,7 +157,7 @@ pub(crate) async fn exists_rows<E: Executor>(
     keep_columns: bool,
     db: &E,
 ) -> Result<bool> {
-    disabled::resolve(&mut ast, db).await?;
+    disabled::resolve(&mut ast, db, disabled::Window::Sql).await?;
     if ast.is_empty_set() {
         return Ok(false);
     }
@@ -1094,7 +1094,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         L: LoadSet<M>,
     {
         let mut ast = self.ast;
-        disabled::resolve(&mut ast, db).await?;
+        disabled::resolve(&mut ast, db, disabled::Window::Sql).await?;
         if self.loads.eager_many() {
             ast.distinct = true;
         }
@@ -1497,7 +1497,18 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         L: LoadSet<M>,
     {
         let mut ast = self.ast;
-        disabled::resolve(&mut ast, db).await?;
+        if ast.disabled.is_some() {
+            // A `disable_joins` chain keeps the order of its ids: read the rows, in memory order.
+            let rows = fetch_models::<M, E>(ast, db).await?;
+            return rows
+                .iter()
+                .map(|row| {
+                    row.__key_bind()
+                        .and_then(|(_, bind)| <M::Key as SqlType>::from_bind(&bind))
+                        .ok_or_else(|| Error::decode(0, "NULL primary key"))
+                })
+                .collect();
+        }
         if ast.is_empty_set() {
             return Ok(Vec::new());
         }
@@ -1862,7 +1873,7 @@ impl<S, T> Select<S, T> {
 
     /// The rows.
     pub async fn all<E: Executor>(mut self, db: &E) -> Result<Vec<T>> {
-        disabled::resolve(&mut self.ast, db).await?;
+        disabled::resolve(&mut self.ast, db, disabled::Window::Sql).await?;
         // A statement that is one aggregate row (`COUNT(*)` over nothing is `0`) is still sent.
         if self.ast.is_empty_set() && !self.ast.is_aggregate_row() {
             return Ok(Vec::new());
@@ -1916,7 +1927,7 @@ impl<S, T> Select<S, T> {
     /// (Rails `limit(4).count(:firm_id)`): the select is counted as it is, limit and
     /// order included, and NULLs are not counted.
     pub async fn count_values<E: Executor>(mut self, db: &E) -> Result<i64> {
-        disabled::resolve(&mut self.ast, db).await?;
+        disabled::resolve(&mut self.ast, db, disabled::Window::Sql).await?;
         if self.ast.is_empty_set() {
             return Ok(0);
         }

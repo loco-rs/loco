@@ -121,9 +121,23 @@ fn key_filter(cols: &[&'static str], table: &'static str, ids: &[Bind]) -> Node 
     in_keys(first, ids.iter().cloned())
 }
 
+/// What a terminal does with the order, limit and offset of an ordered-link chain.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Window {
+    /// The terminal reads rows: they are put in the order of the ids and cut in memory.
+    Memory,
+    /// The terminal counts, tests or plucks: the window stays in the statement, which bounds the
+    /// result and does not depend on the order of the rows.
+    Sql,
+}
+
 /// Read the links before the last and rewrite `ast` to read the last. `None` when the query is
-/// not a `disable_joins` read, or the rows keep the order SQL gave them.
-pub(crate) async fn resolve<E: Executor>(ast: &mut SelectAst, db: &E) -> Result<Option<InMemory>> {
+/// not a `disable_joins` read, or the rows keep the order SQL gave them (or `window` is `Sql`).
+pub(crate) async fn resolve<E: Executor>(
+    ast: &mut SelectAst,
+    db: &E,
+    window: Window,
+) -> Result<Option<InMemory>> {
     let Some(disabled) = ast.disabled.take() else {
         return Ok(None);
     };
@@ -187,7 +201,7 @@ pub(crate) async fn resolve<E: Executor>(ast: &mut SelectAst, db: &E) -> Result<
         Some(own) => keyed.and(own),
         None => keyed,
     });
-    if !disabled.memory_order {
+    if !disabled.memory_order || window == Window::Sql {
         return Ok(None);
     }
     let shape = InMemory {

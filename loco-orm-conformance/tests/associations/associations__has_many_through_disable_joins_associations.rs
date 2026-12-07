@@ -99,37 +99,9 @@ async fn setup(tx: &Transaction<'_>) -> World {
     }
 }
 
-/// Write the statements to `$DJ_DUMP` (used to write the equivalence entries).
-fn dump(key: &str, sql: &Sql) {
-    if let Ok(path) = std::env::var("DJ_DUMP") {
-        use std::io::Write as _;
-        let mut f = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(path)
-            .unwrap();
-        for st in &sql.statements {
-            writeln!(
-                f,
-                "{}\t{}\t{}",
-                std::thread::current()
-                    .name()
-                    .unwrap_or("")
-                    .rsplit("::")
-                    .next()
-                    .unwrap_or(""),
-                key,
-                st
-            )
-            .unwrap();
-        }
-    }
-}
-
-/// `check_sql`, after `dump`.
+/// `check_sql` of the window.
 #[track_caller]
 fn csql(key: &str, sql: &Sql) {
-    dump(key, sql);
     check_sql(key, sql);
 }
 
@@ -146,7 +118,6 @@ fn queries(key: &str, sql: &Sql) {
 fn queries_tail(key: &str, sql: &Sql) {
     check(key, &sql.statements.len());
     check(&format!("{key}/1:assert_equal"), &sql.statements.len());
-    dump(key, sql);
     check_sql_tail(key, sql);
 }
 
@@ -659,8 +630,10 @@ async fn associations__has_many_through_disable_joins_associations__test_polymor
     check("L164#0/1:assert_equal", &sql.statements.len());
     if Dialect::current() == Dialect::Postgres {
         // The three members of one post tie on `ORDER BY comments.post_id DESC`; PostgreSQL's sort
-        // is not stable, so the order of the ids bound in the last statement is the database's.
-        // The statements are compared on SQLite; the rows below are compared on both.
+        // is not stable, so the ids of the last statement's `IN` list come in the order the
+        // database returned the tied rows (GAPS-PP `disable-joins-tie-order`). The first two
+        // statements are compared.
+        check_sql_head("L164#0", &Sql { statements: sql.statements[..2].to_vec(), binds: sql.binds[..2].to_vec() });
     } else {
         csql("L164#0", &sql);
     }

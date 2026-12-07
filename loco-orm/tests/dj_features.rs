@@ -225,6 +225,17 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     .await;
     assert_eq!(bodies(&limited), ["c1", "c2"]);
 
+    // A limit on an ordered chain bounds every terminal, not only the one that reads rows.
+    let ordered = || mary.related(Author::no_joins_comments_by_title);
+    assert_eq!(ordered().limit(2).count(db).await?, 2);
+    assert!(ordered().limit(1).exists(db).await?);
+    let ids = ordered().limit(2).ids(db).await?;
+    let all = ordered().all(db).await?;
+    assert_eq!(ids, [all[0].id, all[1].id]);
+    let plucked = ordered().select(Comment::id).limit(2).all(db).await?;
+    assert_eq!(plucked.len(), 2);
+    assert_eq!(ordered().limit(1).offset(1).all(db).await?.len(), 1);
+
     // Preloading reads one statement per link for every owner.
     let (loaded, sql) = selects(db, || async {
         Author::query()

@@ -275,12 +275,12 @@ pub(super) fn get_key(row: &PgRow, index: usize) -> Result<Option<Bind>> {
     let name = raw.type_info().name().to_ascii_uppercase();
     drop(raw);
     Ok(Some(match name.as_str() {
-        "INT2" => Bind::I16(get_i16(row, index)?.unwrap_or_default()),
-        "INT4" => Bind::I32(get_i32(row, index)?.unwrap_or_default()),
-        "INT8" => Bind::I64(get_i64(row, index)?.unwrap_or_default()),
-        "UUID" => Bind::Uuid(get_uuid(row, index)?.unwrap_or_default()),
+        "INT2" => Bind::I16(get_i16(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?),
+        "INT4" => Bind::I32(get_i32(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?),
+        "INT8" => Bind::I64(get_i64(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?),
+        "UUID" => Bind::Uuid(get_uuid(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?),
         "TEXT" | "VARCHAR" | "BPCHAR" | "CHAR" => {
-            Bind::Text(get_string(row, index)?.unwrap_or_default())
+            Bind::Text(get_string(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?)
         }
         other => return Err(fail(index, format!("a `{other}` column is not a key type"))),
     }))

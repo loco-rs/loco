@@ -636,8 +636,7 @@ getters! {
 impl Row {
     /// The value at `index` as a [`Bind`] of the type the column holds: a key read without a
     /// model (`disable_joins`, D231). `None` for NULL.
-    #[doc(hidden)]
-    pub fn get_key(&self, index: usize) -> Result<Option<crate::types::Bind>> {
+    pub(crate) fn get_key(&self, index: usize) -> Result<Option<crate::types::Bind>> {
         match self.inner() {
             #[cfg(feature = "sqlite")]
             RowInner::Sqlite(row) => sqlite::get_key(row, index),
