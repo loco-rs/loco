@@ -955,9 +955,8 @@ area = "transactions"
 ruby = "test_no_automatic_savepoint_for_inner_transaction"
 class = "TransactionsWithTransactionalFixturesTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["t1f:was:port", "to:was:deferred(joinable-transactions)", "spec:type-guaranteed:joined-block-is-the-parent-handle"]
+status = "port"
+tags = ["t1f:was:port", "to:was:deferred(joinable-transactions)"]
 
 [[test]]
 id = "transactions__test_the_uuid_is_lazily_computed"

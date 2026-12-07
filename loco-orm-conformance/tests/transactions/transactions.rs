@@ -1101,3 +1101,30 @@ async fn transactions__test_transactions_can_be_manually_materialized() {
     check("L1581/1:assert_operator", &matching);
 }
 
+
+#[tokio::test]
+async fn transactions__test_no_automatic_savepoint_for_inner_transaction() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Topic.transaction { .. }` is a savepoint of the test's transaction (the fixtures
+    // transaction is not joinable); the inner `Topic.transaction` joins it, so it is the same
+    // handle: its `raise` is rescued and the write it made first stays (no savepoint of its
+    // own; `loco-orm/tests/to_features.rs` counts the statements).
+    tx.transaction::<_, _, Error>(async |sp| {
+        let first = Topic::find(Id::new(topics::FIRST), sp).await?;
+        let first = first.change().approved(true).update(sp).await?;
+        let inner = async {
+            first.change().approved(false).update(sp).await?;
+            Err::<(), Raised>(Raised::Bad)
+        }
+        .await;
+        match inner {
+            Err(Raised::Bad) => Ok(()),
+            Err(Raised::Orm(e)) => Err(e),
+            Ok(()) => Ok(()),
+        }
+    })
+    .await
+    .unwrap();
+    check("L1641", &approved(&tx, topics::FIRST).await.map(|a| !a));
+}

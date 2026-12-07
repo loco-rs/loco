@@ -1003,8 +1003,35 @@ impl Db {
         }
     }
 
-    /// [`Db::transaction`] with options (SPEC §7.3). With `TxOptions::retry` the whole
-    /// block runs again, in a new transaction, when it fails with an error for which
+    /// [`Db::transaction`] with options (SPEC §7.3).
+    ///
+    /// The block's error type says whether it carries a retryable database error by
+    /// implementing [`AsDbError`]:
+    ///
+    /// ```no_run
+    /// use std::time::Duration;
+    /// use loco_orm::{AsDbError, Db, Error, Isolation, Retry, TxOptions};
+    ///
+    /// enum AppError { Db(Error), OutOfStock }
+    /// impl From<Error> for AppError { fn from(e: Error) -> Self { Self::Db(e) } }
+    /// impl AsDbError for AppError {
+    ///     fn as_db_error(&self) -> Option<&Error> {
+    ///         match self { Self::Db(e) => Some(e), Self::OutOfStock => None }
+    ///     }
+    /// }
+    ///
+    /// # async fn run(db: &Db) -> Result<(), AppError> {
+    /// db.transaction_with(
+    ///     TxOptions::new()
+    ///         .isolation(Isolation::Serializable)
+    ///         .retry(Retry::times(3).backoff(Duration::from_millis(5), Duration::from_millis(200))),
+    ///     async |_tx| Ok::<_, AppError>(()),   // re-run on a serialization failure, not on `OutOfStock`
+    /// )
+    /// .await
+    /// # }
+    /// ```
+    ///
+    /// With `TxOptions::retry` the whole block runs again, in a new transaction, when it fails with an error for which
     /// `Error::is_retryable()` holds (never after an outcome-unknown error), so it must
     /// not have effects outside the database that it cannot repeat.
     pub async fn transaction_with<F, T, Er>(&self, options: TxOptions, f: F) -> Result<T, Er>
@@ -1267,12 +1294,74 @@ enum Undo {
     Restart,
 }
 
-/// A statement that writes (a restartable parent may have run reads only).
-fn writes(sql: &str) -> bool {
-    let word = sql.split_whitespace().next().unwrap_or("");
-    ["INSERT", "UPDATE", "DELETE", "REPLACE"]
-        .iter()
-        .any(|k| word.eq_ignore_ascii_case(k))
+/// Drop the comments and blanks a statement starts with (`-- note`, `/* hint */`).
+fn without_leading_comments(mut sql: &str) -> &str {
+    loop {
+        sql = sql.trim_start();
+        if let Some(rest) = sql.strip_prefix("--") {
+            sql = rest.split_once('\n').map_or("", |(_, tail)| tail);
+        } else if let Some(rest) = sql.strip_prefix("/*") {
+            sql = rest.split_once("*/").map_or("", |(_, tail)| tail);
+        } else {
+            return sql;
+        }
+    }
+}
+
+/// Whether a statement writes: `INSERT`, `UPDATE`, `DELETE`, `REPLACE`, `MERGE`, also behind
+/// leading comments and as the body of a `WITH ..` (CTE) statement. A restartable parent may
+/// have run reads only, and a handle with a default isolation level wraps writes in a
+/// transaction.
+pub(crate) fn writes(sql: &str) -> bool {
+    let is_write = |word: &str| {
+        ["INSERT", "UPDATE", "DELETE", "REPLACE", "MERGE"]
+            .iter()
+            .any(|k| word.eq_ignore_ascii_case(k))
+    };
+    let mut words = without_leading_comments(sql)
+        .split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+        .filter(|w| !w.is_empty());
+    match words.next() {
+        Some(first) if first.eq_ignore_ascii_case("WITH") => words.any(is_write),
+        Some(first) => is_write(first),
+        None => false,
+    }
+}
+
+#[cfg(test)]
+mod classifier_tests {
+    use super::writes;
+
+    #[test]
+    fn what_writes() {
+        for sql in [
+            "INSERT INTO t VALUES (1)",
+            "  update t set a = 1",
+            "DELETE FROM t",
+            "REPLACE INTO t VALUES (1)",
+            "MERGE INTO t USING s ON t.id = s.id WHEN MATCHED THEN DELETE",
+            "-- note\nINSERT INTO t VALUES (1)",
+            "/* hint */ /* more */ UPDATE t SET a = 1",
+            "-- a\n-- b\n  /* c */ delete from t",
+            "WITH moved AS (DELETE FROM t RETURNING *) SELECT * FROM moved",
+            "with x as (select 1) insert into t select * from x",
+            "WITH x AS (SELECT 1) UPDATE t SET a = 1",
+        ] {
+            assert!(writes(sql), "{sql}");
+        }
+        for sql in [
+            "SELECT * FROM t",
+            "-- INSERT\nSELECT 1",
+            "/* DELETE */ SELECT 1",
+            "WITH x AS (SELECT 1) SELECT * FROM x",
+            "SAVEPOINT s",
+            "SET LOCAL lock_timeout = '1s'",
+            "",
+            "-- only a comment",
+        ] {
+            assert!(!writes(sql), "{sql}");
+        }
+    }
 }
 
 /// Reports the transaction's end: the `COMMIT` or `ROLLBACK` the driver sends, or

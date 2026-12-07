@@ -184,6 +184,29 @@ async fn lazy(db: &Db) -> Result<()> {
         "{words:?}"
     );
 
+    // A block that joins its parent is the parent's handle: an error inside it that the caller
+    // swallows leaves its write in, and no savepoint was taken for it
+    // (`test_no_automatic_savepoint_for_inner_transaction`).
+    take(&log);
+    db.transaction::<_, _, Error>(async |tx| {
+        tx.transaction::<_, _, Error>(async |outer| {
+            Item::new().name("joined-a").create(outer).await?;
+            let inner: Result<(), Error> = async {
+                Item::new().name("joined-b").create(outer).await?;
+                Err(Error::Configuration("expected".into()))
+            }
+            .await;
+            assert!(inner.is_err());
+            Ok(())
+        })
+        .await
+    })
+    .await?;
+    let sent = take(&log);
+    assert_eq!(starts(&sent, "SAVEPOINT"), 0, "{sent:?}");
+    let kept = Item::query().filter(Item::name.eq("joined-b")).all(db).await?;
+    assert_eq!(kept.len(), 1);
+    take(&log);
     // `begin()` is eager; `materialize` makes a lazy one send its BEGIN.
     let tx = db.begin().await?;
     assert_eq!(take(&log), [begin]);
@@ -487,10 +510,27 @@ async fn postgres() -> Result<()> {
     assert_eq!(starts(&sent, "COMMIT"), 1, "{sent:?}");
     Item::new().name("plain").create(&db).await?;
     assert_eq!(starts(&take(&log), "BEGIN"), 0);
+    // The classifier sees a write behind a comment, in a CTE and as a MERGE-less statement
+    // alike; a read behind a comment is not wrapped.
+    take(&log);
+    for sql in [
+        "-- audit\nINSERT INTO to_items (name) VALUES ('commented')",
+        "/* hint */ INSERT INTO to_items (name) VALUES ('block')",
+        "WITH n AS (SELECT 'cte' AS name) INSERT INTO to_items (name) SELECT name FROM n",
+    ] {
+        raw::execute(sql).run(&scoped).await?;
+        let sent = take(&log);
+        assert!(sent[0].starts_with("BEGIN ISOLATION LEVEL READ COMMITTED"), "{sql}: {sent:?}");
+        assert_eq!(starts(&sent, "COMMIT"), 1, "{sql}: {sent:?}");
+    }
+    raw::query::<(i64,)>("-- read\nSELECT count(*) FROM to_items").one(&scoped).await?;
+    assert_eq!(starts(&take(&log), "BEGIN"), 0);
     // `with_lock(isolation:)`: the row is re-read FOR UPDATE inside the transaction.
     let name = db
         .with_lock(&made, TxOptions::new().isolation(Isolation::ReadUncommitted), async |tx, locked| {
             assert_eq!(tx.isolation(), Some(Isolation::ReadUncommitted));
+            // PostgreSQL runs it as read committed but reports the level it was asked for.
+            assert_eq!(show(tx, "transaction_isolation").await?, "read uncommitted");
             Ok::<_, Error>(locked.name)
         })
         .await?;
