@@ -1434,7 +1434,7 @@ pub(crate) fn related_query<R: Relation>(key: &R::Key) -> Query<R::Target> {
     ast.joins = chain.joins;
     ast.pending = chain.pending;
     // Rails writes the owner's key first, then the scopes of the links.
-    ast.and_filter(first.binary(BinOp::Eq, Node::Bind(key.to_bind())));
+    ast.and_filter(crate::load::eq_key(first, key.to_bind()));
     if let Some(scopes) = chain.filter {
         ast.and_filter(scopes);
     }

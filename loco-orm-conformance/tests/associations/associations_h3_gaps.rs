@@ -3,6 +3,7 @@
 //! whose slug has a row in GAPS-PP.md; the KPIs count it as not passing.
 use crate::common::gap;
 use loco_orm_conformance::ar::au::{AuAuthor, StrictCategory};
+use loco_orm_conformance::ar::cr::{CrBook, CrOrder, CrOrderAgreement, ShBlogPost, ShComment};
 use loco_orm_conformance::prelude::*;
 
 const THROUGH_FIXTURES: &[&str] = &["authors", "categories", "categorizations"];
@@ -155,124 +156,179 @@ async fn associations__test_loading_the_association_target_should_keep_child_rec
 
 #[tokio::test]
 async fn associations__test_loading_cpk_association_when_persisted_and_in_memory_differ() {
-    if gap("persistence-composite-key") {
-        return;
-    }
-    unreachable!("known gap: persistence-composite-key");
+    let cx = Cx::new(&["cpk_orders", "cpk_books"]).await;
+    let tx = cx.tx().await;
+    let order = CrOrder::new().shop_id(1).id(2).status("paid").create(&tx).await.unwrap();
+    let book = order
+        .assoc(CrOrder::books)
+        .create(CrBook::new().author_id(Id::new(3)).id(4).title("Book"), &tx)
+        .await
+        .unwrap();
+    // Another handle writes a different title; loading the collection does not touch `book`'s key.
+    let other = CrBook::find((Id::new(3), 4), &tx).await.unwrap();
+    other.change().title("A different title").update(&tx).await.unwrap();
+    order.related(CrOrder::books).all(&tx).await.unwrap();
+    check("L95", &vec![i64::from(*book.author_id.get()), i64::from(book.id)]);
 }
 
 #[tokio::test]
 async fn associations__test_belongs_to_a_model_with_composite_primary_key_sets_inverse_of() {
-    if gap("persistence-composite-key") {
+    if gap("inverse-of-identity") {
         return;
     }
-    unreachable!("known gap: persistence-composite-key");
+    unreachable!("known gap: inverse-of-identity");
 }
 
 #[tokio::test]
 async fn associations__test_belongs_to_a_model_with_composite_association_primary_key_sets_inverse_of(
 ) {
-    if gap("persistence-composite-key") {
+    if gap("inverse-of-identity") {
         return;
     }
-    unreachable!("known gap: persistence-composite-key");
+    unreachable!("known gap: inverse-of-identity");
 }
 
 #[tokio::test]
 async fn associations__test_belongs_to_association_does_not_use_parent_query_constraints_if_not_configured_to(
 ) {
-    if gap("persistence-composite-key") {
-        return;
-    }
-    unreachable!("known gap: persistence-composite-key");
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
+    let tx = cx.tx().await;
+    let comment = ShComment::find((969_142_904, 798_232_039), &tx).await.unwrap();
+    // `comment.blog_post_by_id = BlogPost.new(blog_id: comment.blog_id, ..); comment.save`: the
+    // association names `primary_key: :id`, so the new parent's `id` alone is the foreign key.
+    Graph::of(&comment)
+        .belongs_to(
+            ShComment::blog_post_by_id,
+            ShBlogPost::new().blog_id(comment.blog_id).title("Following best practices"),
+        )
+        .save(&tx)
+        .await
+        .unwrap();
+    let persisted = ShBlogPost::query()
+        .filter(ShBlogPost::title.eq("Following best practices"))
+        .exists(&tx)
+        .await;
+    check("L299", &persisted);
+    let comment = comment.reload(&tx).await.unwrap();
+    let parent = comment.related(ShComment::blog_post_by_id).first(&tx).await.unwrap();
+    check("L300", &parent);
 }
 
 #[tokio::test]
 async fn associations__test_append_composite_foreign_key_has_many_association() {
-    if gap("persistence-composite-key") {
+    if gap("composite-key-nullable-component") {
         return;
     }
-    unreachable!("known gap: persistence-composite-key");
+    unreachable!("known gap: composite-key-nullable-component");
 }
 
 #[tokio::test]
 async fn associations__test_nullify_composite_foreign_key_has_many_association() {
-    if gap("persistence-composite-key") {
+    if gap("composite-key-nullable-component") {
         return;
     }
-    unreachable!("known gap: persistence-composite-key");
+    unreachable!("known gap: composite-key-nullable-component");
 }
 
 #[tokio::test]
 async fn associations__test_assign_persisted_composite_foreign_key_belongs_to_association() {
-    if gap("persistence-composite-key") {
-        return;
-    }
-    unreachable!("known gap: persistence-composite-key");
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
+    let tx = cx.tx().await;
+    let comment = ShComment::find((969_142_904, 798_232_039), &tx).await.unwrap();
+    let another_blog = loco_orm_conformance::schema::s::ShardedBlog::find(Id::new(308_674_288), &tx)
+        .await
+        .unwrap();
+    check("L347", &another_blog.id);
+    // `Sharded::BlogPost.new(title:, blog_id:).save`: `id` is generated.
+    let blog_post = ShBlogPost::new()
+        .blog_id(308_674_288)
+        .title("New post")
+        .create(&tx)
+        .await
+        .unwrap();
+    comment.assoc(ShComment::blog_post).set(&blog_post, &tx).await.unwrap();
+    let comment = ShComment::find((308_674_288, 798_232_039), &tx).await.unwrap();
+    let found = comment.related(ShComment::blog_post).first(&tx).await.unwrap();
+    check("L353", &found);
+    check("L354", &blog_post.blog_id);
+    check("L355", &comment.blog_id);
+    check("L356", &blog_post.id);
 }
 
 #[tokio::test]
 async fn associations__test_nullify_composite_foreign_key_belongs_to_association() {
-    if gap("persistence-composite-key") {
+    if gap("composite-key-nullable-component") {
         return;
     }
-    unreachable!("known gap: persistence-composite-key");
+    unreachable!("known gap: composite-key-nullable-component");
 }
 
 #[tokio::test]
 async fn associations__test_assign_composite_foreign_key_belongs_to_association() {
-    if gap("persistence-composite-key") {
+    if gap("unsaved-owner-relation") {
         return;
     }
-    unreachable!("known gap: persistence-composite-key");
+    unreachable!("known gap: unsaved-owner-relation");
 }
 
 #[tokio::test]
 async fn associations__test_assign_belongs_to_cpk_model_by_id_attribute() {
-    if gap("persistence-composite-key") {
-        return;
-    }
-    unreachable!("known gap: persistence-composite-key");
+    let cx = Cx::new(&["cpk_orders", "cpk_order_agreements"]).await;
+    let tx = cx.tx().await;
+    let order = CrOrder::find((979_687_674, 885_633_525), &tx).await.unwrap();
+    // `agreement.order = order; agreement.save`: the agreement names the order by its `id` alone.
+    let agreement = CrOrderAgreement::new()
+        .order_id(Some(order.id))
+        .signature("signed")
+        .create(&tx)
+        .await
+        .unwrap();
+    let agreement = agreement.reload(&tx).await.unwrap();
+    let found = agreement.related(CrOrderAgreement::order).first(&tx).await.unwrap();
+    check("L422", &found);
+    check("L423", &agreement.order_id);
+    check("L425", &found);
+    check("L427", &agreement.order_id);
 }
 
 #[tokio::test]
 async fn associations__test_append_composite_foreign_key_has_many_association_with_autosave() {
-    if gap("persistence-composite-key") {
+    if gap("composite-key-nullable-component") {
         return;
     }
-    unreachable!("known gap: persistence-composite-key");
+    unreachable!("known gap: composite-key-nullable-component");
 }
 
 #[tokio::test]
 async fn associations__test_assign_composite_foreign_key_belongs_to_association_with_autosave() {
-    if gap("persistence-composite-key") {
+    if gap("unsaved-owner-relation") {
         return;
     }
-    unreachable!("known gap: persistence-composite-key");
+    unreachable!("known gap: unsaved-owner-relation");
 }
 
 #[tokio::test]
 async fn associations__test_append_composite_has_many_through_association() {
-    if gap("persistence-composite-key") {
+    if gap("composite-key-through") {
         return;
     }
-    unreachable!("known gap: persistence-composite-key");
+    unreachable!("known gap: composite-key-through");
 }
 
 #[tokio::test]
 async fn associations__test_append_composite_has_many_through_association_with_autosave() {
-    if gap("persistence-composite-key") {
+    if gap("composite-key-through") {
         return;
     }
-    unreachable!("known gap: persistence-composite-key");
+    unreachable!("known gap: composite-key-through");
 }
 
 #[tokio::test]
 async fn associations__test_nullify_composite_has_many_through_association() {
-    if gap("persistence-composite-key") {
+    if gap("composite-key-through") {
         return;
     }
-    unreachable!("known gap: persistence-composite-key");
+    unreachable!("known gap: composite-key-through");
 }
 
 #[tokio::test]

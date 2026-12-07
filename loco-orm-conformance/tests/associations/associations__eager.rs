@@ -8,6 +8,9 @@
 //! counterpart: a loaded accessor is a compile-time guarantee (R01).
 use crate::common::{gap, relation};
 use loco_orm_conformance::ar::assoc::e3;
+use loco_orm_conformance::ar::cr::{
+    CrBook, CrCpkComment, CrCpkPost, CrOrder, CrOrderAgreement, ShBlogPost, ShComment,
+};
 use loco_orm_conformance::ar::assoc::e4::{self, Job, Person as E4Person};
 use loco_orm_conformance::ar::assoc::e4::{FirmPk, WideAccount};
 use loco_orm_conformance::ar::assoc::f1;
@@ -36,6 +39,13 @@ use loco_orm_conformance::ser::record;
 /// `fixtures :posts, :comments, :authors, :categories, :companies, :accounts, :tags, :taggings,
 /// :people, :readers, :categorizations, :owners, :pets, :jobs, :references, :developers,
 /// :projects, :developers_projects, ...` (`eager_test.rb:40`).
+/// `sharded_blogs(:sharded_blog_one, :sharded_blog_two)`, `sharded_blog_posts(:great_post_blog_one)`
+/// and `sharded_comments(:great_comment_blog_post_one)`.
+const SHARDED_BLOG_ONE: i32 = 969_142_904;
+const SHARDED_BLOG_TWO: i32 = 308_674_288;
+const SHARDED_GREAT_POST: i64 = 357_271_355;
+const SHARDED_GREAT_COMMENT: i64 = 798_232_039;
+
 const FIXTURES: &[&str] = &[
     "posts",
     "comments",
@@ -846,11 +856,23 @@ async fn associations__eager__test_finding_with_includes_on_null_belongs_to_asso
 #[tokio::test]
 async fn associations__eager__test_finding_with_includes_on_null_composite_belongs_to_association_includes_only_once(
 ) {
-    // Rails L346: `Cpk::Book belongs_to :order` over a composite foreign key
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
+    let cx = Cx::new(&["cpk_books", "cpk_orders"]).await;
+    let tx = cx.tx().await;
+    let book = CrBook::find((Id::new(550_090_038), 342_015_473), &tx).await.unwrap();
+    // `book.update_columns(shop_id: nil, order_id: nil)`.
+    let book = book.change().shop_id(None).order_id(None).update(&tx).await.unwrap();
+    // `includes(:order).find(book.id)`: a key with a NULL component reaches no order, so the
+    // preload sends nothing and the load is the one statement of `find`.
+    let (found, sql) = capture(
+        CrBook::query()
+            .with(CrBook::order)
+            .find((book.author_id, book.id), &tx),
+    )
+    .await;
+    check("L349/1:assert_equal", &sql.statements.len());
+    let book = found.unwrap();
+    // `assert_no_queries { assert_nil book.order }`: the accessor is a plain read of the loaded value.
+    check("L350/0:assert_nil", &book.order());
 }
 #[tokio::test]
 async fn associations__eager__test_loading_from_an_association_that_has_a_hash_of_conditions() {
@@ -864,7 +886,7 @@ async fn associations__eager__test_loading_from_an_association_that_has_a_hash_o
 #[tokio::test]
 async fn associations__eager__test_three_level_nested_preloading_does_not_raise_exception_when_association_does_not_exist(
 ) {
-    // Rails L395: `Comment belongs_to :author, polymorphic: true` over NULL `author_type` / `author_id` rows needs an optional morph
+    // Rails L395: morph-to-optional
     if gap("morph-to-optional") {
         return;
     }
@@ -2277,7 +2299,7 @@ async fn associations__eager__test_works_in_combination_with_order_symbol_and_re
 #[tokio::test]
 async fn associations__eager__test_preloading_with_a_polymorphic_association_and_using_the_existential_predicate_but_also_using_a_select(
 ) {
-    // Rails L1455: `Essay belongs_to :writer, primary_key: :name, polymorphic: true`: a morph names no key column
+    // Rails L1455: relation-primary-key
     if gap("relation-primary-key") {
         return;
     }
@@ -2308,11 +2330,11 @@ async fn associations__eager__test_preloading_the_same_association_twice_works()
 #[tokio::test]
 async fn associations__eager__test_preloading_with_a_polymorphic_association_and_using_the_existential_predicate(
 ) {
-    // Rails L1472: `Essay belongs_to :writer, primary_key: :name, polymorphic: true`: a morph names no key column
-    if gap("relation-primary-key") {
+    // Rails L1472: composite-key-polymorphic
+    if gap("composite-key-polymorphic") {
         return;
     }
-    unreachable!("known gap: relation-primary-key");
+    unreachable!("known gap: composite-key-polymorphic");
 }
 
 #[tokio::test]
@@ -2388,77 +2410,189 @@ async fn associations__eager__test_preloading_a_regular_association_through_a_po
 #[tokio::test]
 async fn associations__eager__test_preloading_belongs_to_association_associated_by_a_composite_query_constraints(
 ) {
-    // Rails L1665: `Sharded::BlogPost has_many :comments` over `query_constraints: [:blog_id, :blog_post_id]`
-    if gap("composite-key-relations") {
-        return;
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
+    let tx = cx.tx().await;
+    let posts = ShBlogPost::query()
+        .filter(ShBlogPost::blog_id.in_list([SHARDED_BLOG_ONE, SHARDED_BLOG_TWO]))
+        .order_by(ShBlogPost::id)
+        .with(ShBlogPost::comments.order_by(ShComment::id))
+        .all(&tx)
+        .await
+        .unwrap();
+    // Every post carries the comments of its `(blog_id, id)`: the same rows a separate read gives.
+    let mut every_post_loaded = true;
+    for post in &posts {
+        let read = post
+            .related(ShBlogPost::comments)
+            .order_by(ShComment::id)
+            .all(&tx)
+            .await
+            .unwrap();
+        every_post_loaded &= post.comments() == read.as_slice();
     }
-    unreachable!("known gap: composite-key-relations");
+    check("L1668", &every_post_loaded);
+    let post = posts.iter().find(|post| post.id == SHARDED_GREAT_POST).unwrap();
+    check("L1672", &post.comments().to_vec());
 }
 
 #[tokio::test]
 async fn associations__eager__test_preloading_belongs_to_association_sql() {
-    // Rails L1675: `Sharded::BlogPost has_many :comments` over `query_constraints: [:blog_id, :blog_post_id]`
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
+    let tx = cx.tx().await;
+    let (comments, sql) = capture(async {
+        let posts = ShBlogPost::query()
+            .filter(ShBlogPost::blog_id.in_list([SHARDED_BLOG_ONE, SHARDED_BLOG_TWO]))
+            .with(ShBlogPost::comments)
+            .all(&tx)
+            .await?;
+        Ok::<_, Error>(posts.iter().map(|post| post.comments().to_vec()).collect::<Vec<_>>())
+    })
+    .await;
+    check("L1681", &comments.unwrap().len());
+    // The preload reads the comments of every post's whole `(blog_id, blog_post_id)` pair.
+    check_match(
+        "L1686",
+        sql.statements.last().unwrap(),
+        r#"WHERE .*"sharded_comments"\."blog_id" = .* AND "sharded_comments"\."blog_post_id" = "#,
+    );
 }
 
 #[tokio::test]
 async fn associations__eager__test_preloading_has_many_association_associated_by_a_composite_query_constraints(
 ) {
-    // Rails L1689: `Sharded::Comment belongs_to :blog_post` over a composite foreign key
-    if gap("composite-key-relations") {
-        return;
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
+    let tx = cx.tx().await;
+    let comments = ShComment::query()
+        .filter(ShComment::blog_id.in_list([SHARDED_BLOG_ONE, SHARDED_BLOG_TWO]))
+        .order_by(ShComment::id)
+        .with(ShComment::blog_post)
+        .all(&tx)
+        .await
+        .unwrap();
+    let mut every_comment_loaded = true;
+    for comment in &comments {
+        let read = comment.related(ShComment::blog_post).first(&tx).await.unwrap();
+        every_comment_loaded &= comment.blog_post() == read.as_ref();
     }
-    unreachable!("known gap: composite-key-relations");
+    check("L1692", &every_comment_loaded);
+    let comment = comments.iter().find(|comment| comment.id == SHARDED_GREAT_COMMENT).unwrap();
+    check("L1695", &comment.blog_post());
 }
 
 #[tokio::test]
 async fn associations__eager__test_preloading_has_many_through_association_associated_by_a_composite_query_constraints(
 ) {
-    // Rails L1698: `Sharded::BlogPost has_many :tags, through:` over a composite foreign key
-    if gap("composite-key-relations") {
+    // Rails L1698: composite-key-through
+    if gap("composite-key-through") {
         return;
     }
-    unreachable!("known gap: composite-key-relations");
+    unreachable!("known gap: composite-key-through");
 }
 
 #[tokio::test]
 async fn associations__eager__test_preloading_belongs_to_cpk_model_with_one_of_the_keys_being_shared_between_models(
 ) {
-    // Rails L1715: `Cpk::Comment belongs_to :post` over a composite foreign key
-    if gap("composite-key-relations") {
-        return;
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let mut posts = Vec::new();
+    for title in ["post1", "post2"] {
+        let post = CrCpkPost::new()
+            .title(title)
+            .author("the_same_author")
+            .create(&tx)
+            .await
+            .unwrap();
+        CrCpkComment::new()
+            .commentable_title(Some(post.title.clone()))
+            .commentable_author(Some(post.author.clone()))
+            .text(format!("great {title}!"))
+            .create(&tx)
+            .await
+            .unwrap();
+        posts.push(post);
     }
-    unreachable!("known gap: composite-key-relations");
+    let comments = CrCpkComment::query()
+        .eager_load(CrCpkComment::post)
+        .order_by(CrCpkComment::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    let actual: std::collections::BTreeMap<String, String> = comments
+        .iter()
+        .filter_map(|comment| {
+            Some((comment.text.clone()?, comment.post()?.title.clone()))
+        })
+        .collect();
+    check("L1732", &serde_json::json!(actual));
 }
 
 #[tokio::test]
 async fn associations__eager__test_preloading_belongs_to_with_cpk() {
-    // Rails L1735: `Cpk::OrderAgreement belongs_to :order` over a composite foreign key
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
+    let cx = Cx::new(&["cpk_orders", "cpk_order_agreements"]).await;
+    let tx = cx.tx().await;
+    let order = CrOrder::new().shop_id(2).create(&tx).await.unwrap();
+    let agreement = CrOrderAgreement::new()
+        .order_id(Some(order.id))
+        .create(&tx)
+        .await
+        .unwrap();
+    let found = CrOrderAgreement::query()
+        .eager_load(CrOrderAgreement::order)
+        .filter(CrOrderAgreement::id.eq(agreement.id))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L1738", &found.order());
 }
 
 #[tokio::test]
 async fn associations__eager__test_preloading_has_many_with_cpk() {
-    // Rails L1741: `Cpk::Order has_many :order_agreements` over a composite foreign key
-    if gap("composite-key-relations") {
-        return;
+    let cx = Cx::new(&["cpk_orders", "cpk_order_agreements"]).await;
+    let tx = cx.tx().await;
+    let order_1 = CrOrder::new().shop_id(200).create(&tx).await.unwrap();
+    let order_2 = CrOrder::new().shop_id(300).create(&tx).await.unwrap();
+    for (order, signature) in [(&order_1, "A"), (&order_1, "Z"), (&order_2, "A"), (&order_2, "Z")] {
+        order
+            .assoc(CrOrder::order_agreements)
+            .create(CrOrderAgreement::new().signature(signature), &tx)
+            .await
+            .unwrap();
     }
-    unreachable!("known gap: composite-key-relations");
+    let results = CrOrder::query()
+        .filter(CrOrder::shop_id.in_list([200, 300]))
+        .order_by(CrOrder::shop_id)
+        .eager_load(CrOrder::order_agreements)
+        .order_by(CrOrderAgreement::signature)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L1752", &results.iter().map(|order| &**order).collect::<Vec<_>>());
+    check("L1753", &results[0].order_agreements().iter().collect::<Vec<_>>());
+    check("L1754", &results[1].order_agreements().iter().collect::<Vec<_>>());
 }
 
 #[tokio::test]
 async fn associations__eager__test_preloading_has_one_with_cpk() {
-    // Rails L1768: `Cpk::Order has_one :book` over a composite foreign key
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
+    let cx = Cx::new(&["cpk_orders", "cpk_books"]).await;
+    let tx = cx.tx().await;
+    let order = CrOrder::new().shop_id(2).create(&tx).await.unwrap();
+    CrBook::new()
+        .author_id(Id::new(1))
+        .id(3)
+        .order_id(Some(order.id))
+        .shop_id(Some(order.shop_id))
+        .create(&tx)
+        .await
+        .unwrap();
+    let found = CrOrder::query()
+        .eager_load(CrOrder::book)
+        .filter(CrOrder::id.eq(order.id))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L1771", &found.book());
 }
 
 // ---- STI rows (unit T3, D126) -------------------------------------------------------------------

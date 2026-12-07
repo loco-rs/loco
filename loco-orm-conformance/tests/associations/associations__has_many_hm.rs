@@ -12,6 +12,7 @@ use loco_orm_conformance::ar::assoc::h3::{HMinivan, HSpeedometer};
 use loco_orm_conformance::ar::au::{
     count_of, take_log, AuCallbackBulb, AuCar, AuContract, AuFirm, AuTire,
 };
+use loco_orm_conformance::ar::cr::{CrAuthor, CrBook};
 use loco_orm_conformance::ar::assoc::sd::{SdCollege, SdStudent};
 use loco_orm_conformance::ar::hm::*;
 use loco_orm_conformance::ar::assoc::hb::{ExtPost, NamedExtension};
@@ -647,20 +648,39 @@ async fn associations__has_many_associations__test_transactions_when_adding_to_p
 
 #[tokio::test]
 async fn associations__has_many_associations__test_deleting_models_with_composite_keys() {
-    // Rails L1296: composite-key-relations
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
+    // `Cpk::Author#books` is `has_many :books, dependent: :delete_all` over a model keyed by
+    // `(author_id, id)`.
+    let cx = Cx::new(&["cpk_authors", "cpk_books"]).await;
+    let tx = cx.tx().await;
+    let author = CrAuthor::query()
+        .filter(CrAuthor::name.eq("Alice"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let books = author
+        .related(CrAuthor::books)
+        .order_by(CrBook::author_id)
+        .order_by(CrBook::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L1300", &author.related(CrAuthor::books).count(&tx).await.unwrap());
+    author
+        .assoc(CrAuthor::books)
+        .delete(&books[0], &tx)
+        .await
+        .unwrap();
+    check("L1305", &author.related(CrAuthor::books).count(&tx).await.unwrap());
 }
 
 #[tokio::test]
 async fn associations__has_many_associations__test_sharded_deleting_models() {
-    // Rails L1308: composite-key-relations
-    if gap("composite-key-relations") {
+    // Rails L1308: has-many-delete-many
+    if gap("has-many-delete-many") {
         return;
     }
-    unreachable!("known gap: composite-key-relations");
+    unreachable!("known gap: has-many-delete-many");
 }
 #[tokio::test]
 async fn associations__has_many_associations__test_deleting_updates_counter_cache_with_dependent_delete_all(
@@ -710,31 +730,48 @@ async fn associations__has_many_associations__test_restrict_with_error_with_loca
 
 #[tokio::test]
 async fn associations__has_many_associations__test_included_in_collection_for_composite_keys() {
-    // Rails L2032: composite-key-relations
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
+    let cx = Cx::new(&["cpk_authors", "cpk_books"]).await;
+    let tx = cx.tx().await;
+    let author = CrAuthor::query()
+        .filter(CrAuthor::name.eq("Alice"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let book = author
+        .related(CrAuthor::books)
+        .order_by(CrBook::author_id)
+        .order_by(CrBook::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let included = author
+        .assoc(CrAuthor::books)
+        .contains(&book, &tx)
+        .await
+        .unwrap();
+    check("L2036", &included);
 }
 
 #[tokio::test]
 async fn associations__has_many_associations__test_collection_for_new_record_owner_with_composite_primary_key_present(
 ) {
-    // Rails L2039: composite-key-relations
-    if gap("composite-key-relations") {
+    // Rails L2039: unsaved-owner-relation
+    if gap("unsaved-owner-relation") {
         return;
     }
-    unreachable!("known gap: composite-key-relations");
+    unreachable!("known gap: unsaved-owner-relation");
 }
 
 #[tokio::test]
 async fn associations__has_many_associations__test_collection_for_new_record_owner_with_composite_primary_key_missing(
 ) {
-    // Rails L2049: composite-key-relations
-    if gap("composite-key-relations") {
+    // Rails L2049: unsaved-owner-relation
+    if gap("unsaved-owner-relation") {
         return;
     }
-    unreachable!("known gap: composite-key-relations");
+    unreachable!("known gap: unsaved-owner-relation");
 }
 
 #[tokio::test]
@@ -957,21 +994,35 @@ async fn associations__has_many_associations__test_key_ensuring_owner_was_is_val
 #[tokio::test]
 async fn associations__has_many_associations__test_ids_reader_on_preloaded_association_with_composite_primary_key(
 ) {
-    // Rails L3265: composite-key-relations
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
+    let cx = Cx::new(&["cpk_authors", "cpk_books"]).await;
+    let tx = cx.tx().await;
+    let author = CrAuthor::query()
+        .filter(CrAuthor::name.eq("Alice"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let preloaded = CrAuthor::query()
+        .with(CrAuthor::books.order_by(CrBook::id))
+        .find(author.id, &tx)
+        .await
+        .unwrap();
+    let ids: Vec<Vec<i64>> = preloaded
+        .books()
+        .iter()
+        .map(|book| vec![i64::from(*book.author_id.get()), i64::from(book.id)])
+        .collect();
+    check("L3268", &ids);
 }
 
 #[tokio::test]
 async fn associations__has_many_associations__test_ids_writer_with_composite_primary_key_and_string_ids(
 ) {
-    // Rails L3271: composite-key-relations
-    if gap("composite-key-relations") {
+    // Rails L3271: ids-writer-string-keys
+    if gap("ids-writer-string-keys") {
         return;
     }
-    unreachable!("known gap: composite-key-relations");
+    unreachable!("known gap: ids-writer-string-keys");
 }
 
 #[tokio::test]

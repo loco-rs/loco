@@ -4251,6 +4251,38 @@ A preloader that groups statements across record classes, takes an `available_re
 reads a composite key is not built; those rows are known gaps (`preload-grouped-statements`,
 `preload-available-records`, `persistence-composite-key`).
 
+## 108. Relations over a composite key (CR, D206)
+
+A foreign key of several columns is a tuple (Rails `foreign_key: [:shop_id, :order_id]`). On a `belongs_to` the fields
+are the owner's and map onto the target's key in key order; on a `has_many` / `has_one` they are columns of the target
+and map onto the owner's key. The number of fields must equal the width of the key and each field must have the key
+component's type, or the model does not compile:
+
+```rust,ignore
+#[model(table = "orders", key = (shop_id, id))]
+#[has_many(items: Item, foreign_key = (shop_id, order_id), dependent = nullify)]
+#[has_one(receipt: Receipt, foreign_key = (shop_id, order_id))]
+pub struct Order { pub shop_id: i32, pub id: i32, pub status: Option<String> }
+
+#[model(table = "items")]
+#[belongs_to(order: Order, foreign_key = (shop_id, order_id))]   // nullable fields: an optional relation
+pub struct Item { pub id: Id<Item>, pub shop_id: Option<i32>, pub order_id: Option<i32>, pub name: String }
+
+Order::query().with(Order::items).all(db).await?;          // WHERE (shop_id = ? AND order_id = ?) OR (..): one statement
+Item::query().join(Item::order).all(db).await?;            // ON orders.shop_id = items.shop_id AND orders.id = items.order_id
+Order::query().filter(Order::items.missing()).all(db).await?;
+order.related(Order::items).all(db).await?;                // WHERE shop_id = ? AND order_id = ?
+item.assoc(Item::order).set(&other, db).await?;            // sets both columns; `.clear(db)` nulls both
+order.assoc(Order::items).create(Item::new().name("x"), db).await?;
+```
+
+An item with a NULL component reaches no order. `primary_key = (a, b)` names the owner fields a `has_many` link
+reads instead of the key (Rails `primary_key: [..]`): `#[has_many(tags: Tag, foreign_key = (note_shop, note_code),
+primary_key = (shop, code))]`. `touch` and `counter_cache` on the `belongs_to` move the parent addressed by both
+columns, and `clear` on a `belongs_to` keeps a column the owner's own key shares with the link (Rails keeps the shared
+primary-key column when the target is nil). A writer on a `through` relation over a composite link is
+`Error::Unsupported`; `query_constraints` stays the model's `key = (..)` declaration (D187).
+`tests/cr_features.rs` runs this page on SQLite and Postgres (`guide_composite_relations`).
 ## 109. A preloader over rows you hold, and an optional polymorphic reference (PL, D207)
 
 `Query::preload` (§87) loads a query's relations for rows already in hand. `Preloader` is the same call without a query (Rails `Preloader.new(records:, associations:, available_records:).call`), and a relation can be given target rows that stand in for the statement:

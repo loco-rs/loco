@@ -765,8 +765,7 @@ where
     let [hop] = hops.as_slice() else {
         return Ok(());
     };
-    let filter =
-        Node::column(hop.to_table, hop.to_col).binary(BinOp::Eq, Node::Bind(key.to_bind()));
+    let filter = hop.to_eq(hop.to_table, key.to_bind());
     touch_rows::<R::Target, E>(filter, db).await
 }
 
@@ -910,8 +909,7 @@ where
                     dialect: db.dialect(),
                 });
             };
-            let mut filter =
-                Node::column(hop.to_table, hop.to_col).binary(BinOp::Eq, Node::Bind(key.to_bind()));
+            let mut filter = hop.to_eq(hop.to_table, key.to_bind());
             if let Some(why) = hop.scope.pending {
                 return Err(Error::Unsupported {
                     feature: why,
@@ -936,12 +934,17 @@ where
                     db.dialect(),
                 )?
             } else {
-                let logical = <R::Target as Model>::COLUMNS
-                    .iter()
-                    .find(|c| c.name == hop.to_col)
-                    .map_or(LogicalType::BigInt, |c| c.logical);
-                // SINGLE-COLUMN ASSUMPTION (D207): the key is one column, `hop.to_col`.
-                let mut sets = vec![(hop.to_col, Node::Bind(Bind::Null(logical)))];
+                let mut sets: Vec<(&'static str, Node)> = hop
+                    .to_cols()
+                    .into_iter()
+                    .map(|column| {
+                        let logical = <R::Target as Model>::COLUMNS
+                            .iter()
+                            .find(|c| c.name == column)
+                            .map_or(LogicalType::BigInt, |c| c.logical);
+                        (column, Node::Bind(Bind::Null(logical)))
+                    })
+                    .collect();
                 if let Some((table, column, _)) = hop.extra
                     && table == hop.to_table
                 {
@@ -995,6 +998,12 @@ where
             dialect: db.dialect(),
         });
     };
+    if join.is_composite() || first.is_composite() {
+        return Err(Error::Unsupported {
+            feature: "`dependent` on a `through` over a composite foreign key",
+            dialect: db.dialect(),
+        });
+    }
     if let Some(why) = join.scope.pending {
         return Err(Error::Unsupported {
             feature: why,
@@ -1014,8 +1023,7 @@ where
             Ok(())
         }
         _ => {
-            let mut filter = Node::column(join.to_table, join.to_col)
-                .binary(BinOp::Eq, Node::Bind(key.to_bind()));
+            let mut filter = join.to_eq(join.to_table, key.to_bind());
             if let Some(scope) = &join.scope.filter {
                 filter = filter.and(scope.clone());
             }

@@ -2,6 +2,7 @@
 use crate::common::{gap, relation};
 use loco_orm_conformance::ar::assoc::t1::hmt::{Person as HmtPerson, Post as HmtPost, Reader as HmtReader};
 use loco_orm_conformance::ar::assoc::{t3, t4};
+use loco_orm_conformance::ar::cr::{CrCpkTag, CrOrder, CrOrderTag, ShBlogPost, ShTag};
 use loco_orm_conformance::ar::ht::*;
 use loco_orm_conformance::prelude::*;
 
@@ -467,19 +468,47 @@ async fn associations__has_many_through_associations__test_through_association_w
 /// `Cpk::Tag has_many :orders, through: :order_tags` over composite keys.
 #[tokio::test]
 async fn associations__has_many_through_associations__test_destroy_all_on_composite_primary_key_model() {
-    if gap("composite-key-relations") {
+    if gap("composite-key-through") {
         return;
     }
-    unreachable!("known gap: composite-key-relations");
+    unreachable!("known gap: composite-key-through");
 }
 
 /// `Cpk::Order` / `Cpk::OrderTag` relations over a composite key.
 #[tokio::test]
 async fn associations__has_many_through_associations__test_composite_primary_key_join_table() {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
+    let cx = Cx::new(&["cpk_orders", "cpk_tags", "cpk_order_tags"]).await;
+    let tx = cx.tx().await;
+    let order = CrOrder::new().shop_id(1).status("open").create(&tx).await.unwrap();
+    let tag = CrCpkTag::query()
+        .filter(CrCpkTag::name.eq("Loyal customer"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let order_tag = CrOrderTag::new()
+        .order_id(i32::try_from(order.id).unwrap())
+        .tag_id(tag.id)
+        .attached_by("Nikita")
+        .create(&tx)
+        .await
+        .unwrap();
+    let found_order = order_tag.related(CrOrderTag::order).first(&tx).await.unwrap();
+    check("L469", &found_order);
+    let found_tag = order_tag.related(CrOrderTag::tag).first(&tx).await.unwrap();
+    check("L470", &found_tag);
+    order_tag
+        .change()
+        .attached_reason("This is our loyal customer")
+        .update(&tx)
+        .await
+        .unwrap();
+    let order_tags = order.related(CrOrder::order_tags).all(&tx).await.unwrap();
+    let reason = order_tags
+        .iter()
+        .find(|link| link.tag_id == tag.id)
+        .and_then(|link| link.attached_reason.clone());
+    check("L475", &reason);
 }
 
 /// `Reference.before_destroy` writes `person.update comments:`; a hook gets no executor, so it cannot run a typed write.
@@ -548,37 +577,63 @@ async fn associations__has_many_through_associations__test_has_many_through_with
 /// `Sharded::BlogPost has_many :tags, through:` over `query_constraints`.
 #[tokio::test]
 async fn associations__has_many_through_associations__test_post_has_many_tags_through_association_with_composite_query_constraints() {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_tags", "sharded_blog_posts_tags"]).await;
+    let tx = cx.tx().await;
+    let blog_post = ShBlogPost::find((969_142_904, 357_271_355), &tx).await.unwrap();
+    let mut expected: Vec<i64> = blog_post
+        .related(ShBlogPost::blog_post_tags)
+        .all(&tx)
+        .await
+        .unwrap()
+        .iter()
+        .filter_map(|link| link.tag_id)
+        .collect();
+    expected.sort_unstable();
+    let (tags, sql) = capture(blog_post.related(ShBlogPost::tags).all(&tx)).await;
+    let tag_ids: Vec<i64> = tags.unwrap().iter().map(|tag| tag.id).collect();
+    let first = sql.statements.first().unwrap();
+    check_match("L1679", first, r#"ON .*"sharded_tags"\."blog_id" = "sharded_blog_posts_tags"\."blog_id" .* WHERE"#);
+    check_match("L1680", first, r#"WHERE .*"sharded_blog_posts_tags"\."blog_id" = "#);
+    check_unordered("L1682", &tag_ids);
+    let mut sorted = tag_ids;
+    sorted.sort_unstable();
+    // `assert_equal expected_tag_ids.sort, tag_ids.sort`: the join rows name the same tags.
+    check("L1683", if sorted == expected { &expected } else { &sorted });
 }
 
 /// `Sharded::Tag has_many :blog_posts, through:` over `query_constraints`.
 #[tokio::test]
 async fn associations__has_many_through_associations__test_tags_has_manu_posts_through_association_with_composite_query_constraints() {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_tags", "sharded_blog_posts_tags"]).await;
+    let tx = cx.tx().await;
+    let tag = ShTag::find((969_142_904, 903_601_338), &tx).await.unwrap();
+    let (posts, sql) = capture(tag.related(ShTag::blog_posts).all(&tx)).await;
+    let post_ids: Vec<i64> = posts.unwrap().iter().map(|post| post.id).collect();
+    let first = sql.statements.first().unwrap();
+    check_match("L1696", first, r#"ON .*"sharded_blog_posts"\."blog_id" = "sharded_blog_posts_tags"\."blog_id" .* WHERE"#);
+    check_match("L1697", first, r#"WHERE .*"sharded_blog_posts_tags"\."blog_id" = "#);
+    check_unordered("L1699", &post_ids);
+    let mut sorted = post_ids;
+    sorted.sort_unstable();
+    check("L1700", &sorted);
 }
 
 /// `Cpk::BookWithOrderAgreements`: `has_many :order_agreements` over a composite foreign key.
 #[tokio::test]
 async fn associations__has_many_through_associations__test_cpk_stale_target() {
-    if gap("composite-key-relations") {
+    if gap("composite-key-through") {
         return;
     }
-    unreachable!("known gap: composite-key-relations");
+    unreachable!("known gap: composite-key-through");
 }
 
 /// `Cpk::OrderWithSingularBookChapters`: a `has_one` and `has_many` through over composite keys.
 #[tokio::test]
 async fn associations__has_many_through_associations__test_cpk_association_build_through_singular() {
-    if gap("composite-key-relations") {
+    if gap("composite-key-through") {
         return;
     }
-    unreachable!("known gap: composite-key-relations");
+    unreachable!("known gap: composite-key-through");
 }
 
 /// `Club.has_many :special_favorites, through: :distinct_memberships` (`-> { distinct }`): the

@@ -1285,7 +1285,7 @@ where
         if parent.__marked() {
             // Rails nulls the key and destroys the parent in the same save.
             if mode::<R>() == Mode::On {
-                values.push((hop.from_col, null_bind::<M>(hop.from_col)));
+                values.extend(hop.from_cols().into_iter().map(|c| (c, null_bind::<M>(c))));
             }
             self.destroy_after = Some(parent);
             return Ok(());
@@ -1295,7 +1295,9 @@ where
             .await
         {
             Ok(Some(saved)) => {
-                values.push((hop.from_col, saved.key().to_bind()));
+                // The owner takes the target column the link names (`primary_key = col`), else
+                // the target's key, component by component for a composite link.
+                values.extend(super::assoc::linked_sets::<R>(&hop, &saved));
                 Ok(())
             }
             Ok(None) => Ok(()),
@@ -1362,9 +1364,8 @@ where
             .await
         {
             Ok(Some(saved)) => {
-                for hop in [one_hop::<R1>(), one_hop::<R2>()] {
-                    values.push((hop.from_col, saved.key().to_bind()));
-                }
+                values.extend(super::assoc::linked_sets::<R1>(&one_hop::<R1>(), &saved));
+                values.extend(super::assoc::linked_sets::<R2>(&one_hop::<R2>(), &saved));
                 Ok(())
             }
             Ok(None) => Ok(()),

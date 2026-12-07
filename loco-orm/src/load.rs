@@ -22,6 +22,12 @@ use crate::types::{Bind, SqlType};
 /// The most keys one preload statement binds (D170).
 const BIND_CHUNK: usize = 10_000;
 
+/// Keys per statement for a key of `width` columns: a statement binds at most 32766 values on
+/// SQLite, so a composite key takes `30000 / width` keys (D206).
+fn chunk_of(width: usize) -> usize {
+    (30_000 / width.max(1)).clamp(1, BIND_CHUNK)
+}
+
 /// The statements a batch of preloaders sends, merged by shape (D207): includes whose
 /// statement differs only in its key list are one entry with the union of their keys.
 #[doc(hidden)]
@@ -71,7 +77,8 @@ impl Plan {
         let mut out = Vec::with_capacity(self.entries.len());
         for entry in self.entries {
             let mut rows = Vec::new();
-            for chunk in entry.keys.chunks(BIND_CHUNK) {
+            let width = entry.keys.first().map_or(1, |key| split_bind(key.clone()).len());
+            for chunk in entry.keys.chunks(chunk_of(width)) {
                 let ast = (entry.build)(chunk);
                 if !ast.is_empty_set() {
                     let statement = crate::render::select(&ast, db.dialect())?;
@@ -221,6 +228,10 @@ pub struct Hop {
     pub extra: Option<(&'static str, &'static str, &'static str)>,
     /// The relation's own scope on the rows this link reaches (SPEC §5.1, D101).
     pub scope: HopScope,
+    /// The further `(from column, to column)` pairs of a composite link (D206): the link
+    /// compares `to_col = from_col` and each pair here, in key order. Empty for a link of one
+    /// column.
+    pub rest: &'static [(&'static str, &'static str)],
 }
 
 /// The typed scope of a relation (`scope = |q| q.filter(..).order_by(..)`): a condition on
@@ -424,23 +435,63 @@ pub(crate) fn apply_scope_shape(ast: &mut SelectAst, hops: &[Hop]) {
 }
 
 impl Hop {
+    /// Whether the link compares more than one column pair (D206).
+    pub(crate) fn is_composite(&self) -> bool {
+        !self.rest.is_empty()
+    }
+
+    /// The columns read on the `from` side, in key order.
+    pub(crate) fn from_cols(&self) -> Vec<&'static str> {
+        std::iter::once(self.from_col)
+            .chain(self.rest.iter().map(|(f, _)| *f))
+            .collect()
+    }
+
+    /// The columns compared on the `to` side, in key order.
+    pub(crate) fn to_cols(&self) -> Vec<&'static str> {
+        std::iter::once(self.to_col)
+            .chain(self.rest.iter().map(|(_, t)| *t))
+            .collect()
+    }
+
+    /// The `from` columns of `table` as one expression: the column, or the row `(a, b)`.
+    pub(crate) fn from_node(&self, table: &'static str) -> Node {
+        cols_node(table, &self.from_cols())
+    }
+
+    /// The `to` columns of `table` as one expression.
+    pub(crate) fn to_node(&self, table: &'static str) -> Node {
+        cols_node(table, &self.to_cols())
+    }
+
+    /// `(to column, value)` for each component of `key` (a bound key, a row when composite).
+    pub(crate) fn to_sets(&self, key: Bind) -> Vec<(&'static str, Bind)> {
+        self.to_cols().into_iter().zip(split_bind(key)).collect()
+    }
+
+    /// `(from column, value)` for each component of `key`.
+    pub(crate) fn from_sets(&self, key: Bind) -> Vec<(&'static str, Bind)> {
+        self.from_cols().into_iter().zip(split_bind(key)).collect()
+    }
+
+    /// `to_table.to_col = key` (`AND` over the components of a composite key).
+    pub(crate) fn to_eq(&self, table: &'static str, key: Bind) -> Node {
+        eq_sets(table, self.to_sets(key))
+    }
+
+    /// `from_table.from_col = key`.
+    pub(crate) fn from_eq(&self, table: &'static str, key: Bind) -> Node {
+        eq_sets(table, self.from_sets(key))
+    }
+
     /// The `ON` condition joining `to_table` to `from_table`, target column first as Rails
     /// writes it.
     pub(crate) fn on(&self) -> Node {
-        let mut on = Node::column(self.to_table, self.to_col)
-            .binary(BinOp::Eq, Node::column(self.from_table, self.from_col));
-        if let Some(extra) = self.extra {
-            // Rails writes the type of a polymorphic `has_many as:` first.
-            on = if extra.0 == self.to_table {
-                extra_node(extra).and(on)
-            } else {
-                on.and(extra_node(extra))
-            };
+        let on = self.on_as(self.from_table, self.to_table);
+        match &self.scope.filter {
+            Some(filter) => on.and(filter.clone()),
+            None => on,
         }
-        if let Some(filter) = &self.scope.filter {
-            on = on.and(filter.clone());
-        }
-        on
     }
 }
 
@@ -448,8 +499,7 @@ impl Hop {
     /// As [`Hop::on`], with the tables read under other names: `from` for the source side,
     /// `to` for the target side (an alias, D79).
     pub(crate) fn on_as(&self, from: &'static str, to: &'static str) -> Node {
-        let mut on =
-            Node::column(to, self.to_col).binary(BinOp::Eq, Node::column(from, self.from_col));
+        let mut on = link_eq(self, from, to);
         if let Some((table, column, stored)) = self.extra {
             let holder = if table == self.to_table { to } else { from };
             on = if table == self.to_table {
@@ -459,6 +509,112 @@ impl Hop {
             };
         }
         on
+    }
+}
+
+/// `columns` of `table` as one expression: the column, or the row `(a, b)`.
+fn cols_node(table: &'static str, columns: &[&'static str]) -> Node {
+    match columns {
+        [one] => Node::column(table, one),
+        many => Node::Row(many.iter().map(|c| Node::column(table, c)).collect()),
+    }
+}
+
+/// The components of a bound key: a row's items, or the bind itself.
+pub(crate) fn split_bind(key: Bind) -> Vec<Bind> {
+    match key {
+        Bind::Row(items) => items,
+        one => vec![one],
+    }
+}
+
+/// `table.column = bind` for each pair, `AND`ed (Rails' text for a composite key).
+fn eq_sets(table: &'static str, sets: Vec<(&'static str, Bind)>) -> Node {
+    sets.into_iter()
+        .map(|(c, b)| Node::column(table, c).binary(BinOp::Eq, Node::Bind(b)))
+        .reduce(Node::and)
+        .unwrap_or(Node::Bind(Bind::Bool(true)))
+}
+
+/// `to.to_col = from.from_col` for every column pair of the link, `AND`ed in key order.
+fn link_eq(hop: &Hop, from: &'static str, to: &'static str) -> Node {
+    std::iter::once((hop.from_col, hop.to_col))
+        .chain(hop.rest.iter().copied())
+        .map(|(f, t)| Node::column(to, t).binary(BinOp::Eq, Node::column(from, f)))
+        .reduce(Node::and)
+        .unwrap_or(Node::Bind(Bind::Bool(true)))
+}
+
+/// `a OR b OR ..` as a balanced tree: SQLite refuses an expression nested deeper than 1000, and
+/// a left-deep chain of thousands of keys is that deep (and recurses that deep in the renderer).
+pub(crate) fn balanced_or(mut terms: Vec<Node>) -> Node {
+    if terms.is_empty() {
+        return Node::Bind(Bind::Bool(false));
+    }
+    while terms.len() > 1 {
+        let mut next = Vec::with_capacity(terms.len().div_ceil(2));
+        let mut it = terms.into_iter();
+        while let Some(left) = it.next() {
+            next.push(match it.next() {
+                Some(right) => left.binary(BinOp::Or, right),
+                None => left,
+            });
+        }
+        terms = next;
+    }
+    terms.remove(0)
+}
+
+/// `first IN (keys)`; for a composite `first` (a row) `(a = ? AND b = ?) OR (..)`, the text
+/// Rails writes for a composite key.
+pub(crate) fn in_keys(first: Node, keys: impl Iterator<Item = Bind>) -> Node {
+    match first {
+        Node::Row(columns) => balanced_or(
+            keys.map(|key| {
+                columns
+                    .iter()
+                    .cloned()
+                    .zip(split_bind(key))
+                    .map(|(c, b)| c.binary(BinOp::Eq, Node::Bind(b)))
+                    .reduce(Node::and)
+                    .unwrap_or(Node::Bind(Bind::Bool(true)))
+            })
+            .collect(),
+        ),
+        one => Node::In {
+            expr: Box::new(one),
+            list: keys.map(Node::Bind).collect(),
+            negated: false,
+        },
+    }
+}
+
+/// `first = key`; for a composite `first` (a row) `a = ? AND b = ?`.
+pub(crate) fn eq_key(first: Node, key: Bind) -> Node {
+    match first {
+        Node::Row(_) => in_keys(first, std::iter::once(key)),
+        one => one.binary(BinOp::Eq, Node::Bind(key)),
+    }
+}
+
+/// `left = right`; for two rows `a = x AND b = y` (the text Rails writes).
+pub(crate) fn eq_nodes(left: Node, right: Node) -> Node {
+    match (left, right) {
+        (Node::Row(l), Node::Row(r)) => l
+            .into_iter()
+            .zip(r)
+            .map(|(l, r)| l.binary(BinOp::Eq, r))
+            .reduce(Node::and)
+            .unwrap_or(Node::Bind(Bind::Bool(true))),
+        (l, r) => l.binary(BinOp::Eq, r),
+    }
+}
+
+/// The select columns an expression stands for: a row's columns, or the column.
+pub(crate) fn flat_columns(node: Node) -> Vec<Node> {
+    match node {
+        Node::Row(items) => items,
+        one => vec![one],
     }
 }
 
@@ -693,8 +849,7 @@ pub(crate) fn chain_select_in(
             left: false,
             table: hop.from_table,
             alias: (names[j] != hop.from_table).then_some(names[j]),
-            on: Node::column(names[j + 1], hop.to_col)
-                .binary(BinOp::Eq, Node::column(names[j], hop.from_col)),
+            on: link_eq(hop, names[j], names[j + 1]),
         });
     }
     for (j, hop) in hops.iter().enumerate() {
@@ -724,7 +879,7 @@ pub(crate) fn chain_select_in(
     }
     let first = hops.first().map_or_else(
         || Node::column(table, "id"),
-        |hop| Node::column(names[1], hop.to_col),
+        |hop| hop.to_node(names[1]),
     );
     (ast, first)
 }
@@ -739,7 +894,7 @@ pub(crate) fn reaches(hops: &[Hop], target: &'static str) -> Node {
         hops.first().map(|hop| hop.from_table),
     );
     if let Some(hop) = hops.first() {
-        ast.and_filter(first.binary(BinOp::Eq, Node::column(hop.from_table, hop.from_col)));
+        ast.and_filter(eq_nodes(first, hop.from_node(hop.from_table)));
     }
     Node::Exists {
         query: Box::new(ast),
@@ -1493,13 +1648,9 @@ where
 fn select_of<R: Relation>(filter: Option<&Node>, order: &[OrderAst], chunk: &[Bind]) -> SelectAst {
     let mut columns = model_columns::<R::Target>();
     let (mut ast, first) = chain_select::<R>(Vec::new());
-    columns.push(first.clone());
+    columns.extend(flat_columns(first.clone()));
     ast.columns = columns;
-    ast.and_filter(Node::In {
-        expr: Box::new(first),
-        list: chunk.iter().map(|k| Node::Bind(k.clone())).collect(),
-        negated: false,
-    });
+    ast.and_filter(in_keys(first, chunk.iter().cloned()));
     if let Some(filter) = filter {
         ast.and_filter(filter.clone());
     }
@@ -1551,20 +1702,32 @@ where
         }
         let mut pooled: HashMap<R::Key, R::Target> = HashMap::new();
         if self.pool_applies() {
-            // SINGLE-COLUMN ASSUMPTION (D207): a pool row's key is one column, `hop.to_col`.
-            // A relation over a column list reads each column's bind and matches the tuple.
+            // A pool row's key is read from every column of the link (`to_cols`), in key order,
+            // and matched as one bind (a row for a composite link).
             let hops = R::hops();
-            let column = hops.first().and_then(|hop| {
-                <R::Target as Model>::COLUMNS
-                    .iter()
-                    .position(|c| c.name == hop.to_col)
+            let indexes: Option<Vec<usize>> = hops.first().and_then(|hop| {
+                hop.to_cols()
+                    .into_iter()
+                    .map(|column| {
+                        <R::Target as Model>::COLUMNS
+                            .iter()
+                            .position(|c| c.name == column)
+                    })
+                    .collect()
             });
-            if let Some(index) = column {
+            if let Some(indexes) = indexes {
                 for row in &self.pool {
-                    let key = row
-                        .__binds()
-                        .get(index)
-                        .and_then(<R::Key as SqlType>::from_bind);
+                    let binds = row.__binds();
+                    let parts: Option<Vec<Bind>> =
+                        indexes.iter().map(|&i| binds.get(i).cloned()).collect();
+                    let key = parts.and_then(|mut parts| {
+                        let bind = if parts.len() == 1 {
+                            parts.remove(0)
+                        } else {
+                            Bind::Row(parts)
+                        };
+                        <R::Key as SqlType>::from_bind(&bind)
+                    });
                     if let Some(key) = key
                         && seen.contains(&key)
                     {
@@ -1605,7 +1768,8 @@ where
             } else {
                 // One statement per `BIND_CHUNK` keys: a statement binds at most 32766 values on
                 // SQLite and 65535 on PostgreSQL. A parent's rows all come from its key's chunk.
-                for chunk in unique.chunks(BIND_CHUNK) {
+                let key_width = R::hops().first().map_or(1, |hop| hop.to_cols().len());
+                for chunk in unique.chunks(chunk_of(key_width)) {
                     let binds: Vec<Bind> = chunk.iter().map(SqlType::to_bind).collect();
                     let ast = self.select(&binds);
                     if !ast.is_empty_set() {
@@ -1861,16 +2025,17 @@ pub trait RelationOps: Relation {
                 Self::NAME
             )));
         };
-        let value = crate::model::bind_of(target, hop.to_col).ok_or_else(|| {
-            Error::Configuration(format!(
-                "`{}::is`: the target has no column `{}`",
-                Self::NAME,
-                hop.to_col
-            ))
-        })?;
-        Ok(Cond::from_node(
-            Node::column(hop.from_table, hop.from_col).binary(BinOp::Eq, Node::Bind(value)),
-        ))
+        let mut sets = Vec::new();
+        for (to, from) in hop.to_cols().into_iter().zip(hop.from_cols()) {
+            let value = crate::model::bind_of(target, to).ok_or_else(|| {
+                Error::Configuration(format!(
+                    "`{}::is`: the target has no column `{to}`",
+                    Self::NAME
+                ))
+            })?;
+            sets.push((from, value));
+        }
+        Ok(Cond::from_node(eq_sets(hop.from_table, sets)))
     }
 
     /// Source rows that have no related row (`NOT EXISTS`).
@@ -1895,9 +2060,9 @@ fn subquery<R: Relation>(filter: Option<Node>) -> SelectAst {
     );
     let source = R::hops()
         .first()
-        .map(|hop| Node::column(hop.from_table, hop.from_col));
+        .map(|hop| hop.from_node(hop.from_table));
     if let Some(source) = source {
-        ast.and_filter(first.binary(BinOp::Eq, source));
+        ast.and_filter(eq_nodes(first, source));
     }
     if let Some(filter) = filter {
         ast.and_filter(filter);
@@ -1929,6 +2094,7 @@ pub fn morph_hop<S: Keyed, P: MorphTo<S>>(_field: P) -> Hop {
         to_col: P::ID_COLUMN,
         extra: Some((table, P::TYPE_COLUMN, P::STORED)),
         scope: default_hop_scope::<P::Model>(),
+        rest: &[],
     }
 }
 
@@ -1944,6 +2110,7 @@ pub fn morph_source_hop<T: Keyed, P: MorphTo<T>>(_field: P) -> Hop {
         to_col: T::KEY_COLUMN,
         extra: Some((table, P::TYPE_COLUMN, P::STORED)),
         scope: default_hop_scope::<T>(),
+        rest: &[],
     }
 }
 
@@ -2067,7 +2234,7 @@ pub async fn load_by_keys<M: Keyed, E: Executor>(
     if unique.is_empty() {
         return Ok(out);
     }
-    for chunk in unique.chunks(BIND_CHUNK) {
+    for chunk in unique.chunks(chunk_of(M::KEY_COLUMNS.len())) {
         let mut ast = Query::<M>::new().into_ast();
         ast.and_filter(crate::model::keys_filter::<M>(chunk.iter()));
         for row in fetch_models::<M, E>(ast, db).await? {
@@ -2235,5 +2402,46 @@ impl<A: Participant, B: Participant> Participant for Group<A, B> {
             let second = self.second.fill(fetched, db).await?;
             Ok((first, second))
         }
+    }
+}
+
+#[cfg(test)]
+mod chunk_tests {
+    use super::*;
+
+    /// A statement binds at most 32766 values on SQLite: a key of `n` columns takes
+    /// `30000 / n` keys, and never more than `BIND_CHUNK` (D206).
+    #[test]
+    fn chunk_of_keeps_the_binds_of_a_statement_under_the_limit() {
+        for width in 0..=4 {
+            let keys = chunk_of(width);
+            assert!(keys >= 1 && keys <= BIND_CHUNK);
+            assert!(keys * width.max(1) <= 30_000);
+        }
+        assert_eq!(chunk_of(1), BIND_CHUNK);
+        assert_eq!(chunk_of(4), 7_500);
+    }
+
+    /// 25 000 composite keys are three statements of at most 7 500 keys of four columns.
+    #[test]
+    fn a_long_composite_key_list_splits_into_chunks() {
+        let keys: Vec<u32> = (0..25_000).collect();
+        let sizes: Vec<usize> = keys.chunks(chunk_of(4)).map(<[u32]>::len).collect();
+        assert_eq!(sizes, [7_500, 7_500, 7_500, 2_500]);
+    }
+
+    /// The OR of many keys is a balanced tree, not a chain of that depth.
+    #[test]
+    fn a_long_key_list_is_not_a_deep_chain() {
+        fn depth(node: &Node) -> usize {
+            match node {
+                Node::Binary(left, _, right) => 1 + depth(left).max(depth(right)),
+                _ => 1,
+            }
+        }
+        let terms: Vec<Node> = (0..5_000)
+            .map(|n| Node::column("t", "a").binary(BinOp::Eq, Node::Bind(Bind::I64(n))))
+            .collect();
+        assert!(depth(&balanced_or(terms)) < 20);
     }
 }
