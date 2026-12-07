@@ -645,9 +645,9 @@ area = "querying"
 ruby = "test_scopes_are_reset_on_association_reload"
 class = "NamedScopingTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"]
+status = "na(R17)"
+decision = "D205"
+tags = ["was:na(R01)", "t1e:was:port", "hb:was:deferred(collection-proxy)", "spec:type-guaranteed:no-scope-cache"]
 
 [[test]]
 id = "scoping__named_scoping__test_scoped_are_lazy_loaded_if_table_still_does_not_exist"

@@ -199,8 +199,9 @@ area = "associations"
 ruby = "test_set_polymorphic_has_many"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D218"
+tags = ["t1e:was:port", "hb:was:deferred(association-collection-writes)"]
 
 [[test]]
 id = "associations__join_model__test_set_polymorphic_has_one"
@@ -209,8 +210,9 @@ area = "associations"
 ruby = "test_set_polymorphic_has_one"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "deferred(association-writers)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D218"
+tags = ["t1e:was:port", "hb:was:deferred(association-writers)"]
 
 [[test]]
 id = "associations__join_model__test_set_polymorphic_has_one_on_new_record"
@@ -687,8 +689,9 @@ area = "associations"
 ruby = "test_associating_unsaved_records_with_has_many_through"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
-tags = ["t1e:was:port"]
+status = "na(R17)"
+decision = "D205"
+tags = ["t1e:was:port", "hb:was:deferred(association-collection-writes)", "spec:12.7"]
 
 [[test]]
 id = "associations__join_model__test_create_associate_when_adding_to_has_many_through"
@@ -697,8 +700,9 @@ area = "associations"
 ruby = "test_create_associate_when_adding_to_has_many_through"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D218"
+tags = ["t1e:was:port", "hb:was:deferred(association-collection-writes)"]
 
 [[test]]
 id = "associations__join_model__test_add_to_join_table_with_no_id"
@@ -747,9 +751,9 @@ area = "associations"
 ruby = "test_adding_to_has_many_through_should_return_self"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
-decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"]
+status = "port"
+decision = "D218"
+tags = ["was:na(R01)", "t1e:was:port", "hb:was:deferred(association-collection-writes)"]
 
 [[test]]
 id = "associations__join_model__test_delete_associate_when_deleting_from_has_many_through_with_nonstandard_id"
@@ -758,8 +762,9 @@ area = "associations"
 ruby = "test_delete_associate_when_deleting_from_has_many_through_with_nonstandard_id"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D218"
+tags = ["t1e:was:port", "hb:was:deferred(association-collection-writes)"]
 
 [[test]]
 id = "associations__join_model__test_delete_associate_when_deleting_from_has_many_through"
@@ -768,8 +773,9 @@ area = "associations"
 ruby = "test_delete_associate_when_deleting_from_has_many_through"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D218"
+tags = ["t1e:was:port", "hb:was:deferred(association-collection-writes)"]
 
 [[test]]
 id = "associations__join_model__test_delete_associate_when_deleting_from_has_many_through_with_multiple_tags"
@@ -778,8 +784,9 @@ area = "associations"
 ruby = "test_delete_associate_when_deleting_from_has_many_through_with_multiple_tags"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D218"
+tags = ["t1e:was:port", "hb:was:deferred(association-collection-writes)"]
 
 [[test]]
 id = "associations__join_model__test_deleting_junk_from_has_many_through_should_raise_type_mismatch"
@@ -797,8 +804,9 @@ area = "associations"
 ruby = "test_deleting_by_integer_id_from_has_many_through"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D218"
+tags = ["t1e:was:port", "hb:was:deferred(association-collection-writes)"]
 
 [[test]]
 id = "associations__join_model__test_deleting_by_string_id_from_has_many_through"

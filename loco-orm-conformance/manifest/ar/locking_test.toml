@@ -358,9 +358,9 @@ area = "persistence"
 ruby = "test_removing_has_and_belongs_to_many_associations_upon_destroy"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "deferred(habtm)"
-decision = "D61"
-
+status = "port"
+decision = "D218"
+tags = ["hb:was:deferred(habtm)"]
 [[test]]
 id = "locking__test_yaml_dumping_with_lock_column"
 src = "locking_test.rb:580"

@@ -320,9 +320,9 @@ area = "associations"
 ruby = "test_building_the_belonging_object_for_composite_primary_key"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-decision = "D61"
-tags = ["was:na(R18)", "t1e:was:deferred(autosave)"]
+status = "port"
+decision = "D218"
+tags = ["was:na(R18)", "t1e:was:deferred(autosave)", "hb:was:deferred(collection-proxy)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_belongs_to_with_explicit_composite_primary_key"
@@ -331,8 +331,9 @@ area = "associations"
 ruby = "test_belongs_to_with_explicit_composite_primary_key"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D218"
+tags = ["t1e:was:port", "hb:was:deferred(collection-proxy)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_belongs_to_with_inverse_association_for_composite_primary_key"
@@ -372,8 +373,9 @@ area = "associations"
 ruby = "test_should_reload_association_on_model_with_query_constraints_when_foreign_key_changes"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D218"
+tags = ["t1e:was:port", "hb:was:deferred(collection-proxy)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_building_the_belonging_object_with_implicit_sti_base_class"

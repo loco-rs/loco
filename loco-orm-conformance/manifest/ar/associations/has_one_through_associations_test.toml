@@ -345,9 +345,9 @@ area = "associations"
 ruby = "test_through_belongs_to_after_destroy"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"]
+status = "na(R17)"
+decision = "D205"
+tags = ["was:na(R01)", "t1e:was:port", "hb:was:deferred(collection-proxy)", "spec:12.7"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_value_is_properly_quoted"
@@ -414,8 +414,9 @@ area = "associations"
 ruby = "test_has_one_through_belongs_to_should_update_when_the_through_foreign_key_changes"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-tags = ["t1e:was:port"]
+status = "na(R17)"
+decision = "D205"
+tags = ["t1e:was:port", "hb:was:deferred(collection-proxy)", "spec:12.6"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_has_one_through_belongs_to_setting_belongs_to_foreign_key_after_nil_target_loaded"
@@ -424,9 +425,9 @@ area = "associations"
 ruby = "test_has_one_through_belongs_to_setting_belongs_to_foreign_key_after_nil_target_loaded"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"]
+status = "na(R17)"
+decision = "D205"
+tags = ["was:na(R01)", "t1e:was:port", "hb:was:deferred(collection-proxy)", "spec:12.7"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_assigning_has_one_through_belongs_to_with_new_record_owner"
@@ -488,9 +489,9 @@ area = "associations"
 ruby = "test_cpk_stale_target"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "deferred(collection-proxy)"
-decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"]
+status = "na(R17)"
+decision = "D205"
+tags = ["was:na(R01)", "t1e:was:port", "hb:was:deferred(collection-proxy)", "spec:12.6"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_the_has_one_itself_is_deprecated"
