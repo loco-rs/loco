@@ -357,8 +357,8 @@ area = "persistence"
 ruby = "test_destroy_with_invalid_ids_for_a_model_that_expects_composite_keys"
 class = "PersistenceTest"
 kind = "def"
-status = "compile-fail"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "d212:was:compile-fail", "gap:composite-keys"]
 
 [[test]]
 id = "persistence__test_delete_with_single_composite_primary_key"

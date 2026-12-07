@@ -1,0 +1,19 @@
+// primary_keys_test.rb:426 `Cpk::Book.select(:title).first.author_id` is nil after a partial
+// select. A partial select is typed: it yields the selected column only, so the key columns are
+// not fields of what the query returns.
+
+use loco_orm::prelude::*;
+
+#[model(table = "cpk_books", key = (author_id, id))]
+pub struct Book {
+    pub author_id: i64,
+    pub id: i64,
+    pub title: Option<String>,
+}
+
+async fn partial(db: &Db) -> Result<i64> {
+    let titles: Vec<Option<String>> = Book::query().select(Book::title).all(db).await?;
+    Ok(titles[0].author_id)
+}
+
+fn main() {}

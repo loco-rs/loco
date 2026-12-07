@@ -1,0 +1,24 @@
+error[E0599]: the method `delete` exists for struct `NewTopic<()>`, but its trait bounds were not satisfied
+  --> tests/ui/callbacks_transaction_callbacks__test_no_after_commit_on_destroy_after_transaction_commits_for_destroyed_new_record.rs:13:37
+   |
+ 6 | #[model(table = "topics")]
+   | -------------------------- method `delete` not found for this struct because it doesn't satisfy `NewTopic<()>: Keyed` or `NewTopic<()>: Record`
+...
+13 |     Topic::new().title("New topic").delete(db).await
+   |                                     ^^^^^^ method cannot be called on `NewTopic<()>` due to unsatisfied trait bounds
+   |
+   = note: the following trait bounds were not satisfied:
+           `NewTopic<()>: Keyed`
+           which is required by `NewTopic<()>: Record`
+           `&NewTopic<()>: Keyed`
+           which is required by `&NewTopic<()>: Record`
+           `&mut NewTopic<()>: Keyed`
+           which is required by `&mut NewTopic<()>: Record`
+note: the trait `Keyed` must be implemented
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   | pub trait Keyed: Model {
+   | ^^^^^^^^^^^^^^^^^^^^^^
+   = help: items from traits can only be used if the trait is implemented and in scope
+   = note: the following trait defines an item `delete`, perhaps you need to implement it:
+           candidate #1: `Record`

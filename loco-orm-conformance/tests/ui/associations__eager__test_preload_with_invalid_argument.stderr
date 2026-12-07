@@ -1,0 +1,111 @@
+error[E0277]: the trait bound `{integer}: Relation` is not satisfied
+  --> tests/ui/associations__eager__test_preload_with_invalid_argument.rs:12:21
+   |
+12 |     Author::query().with(10).all(db).await
+   |                     ^^^^ the trait `Relation` is not implemented for `{integer}`
+   |
+help: the trait `loco_orm::load::Preload<<R as Relation>::Source>` is implemented for `Include<R, N>`
+  --> $WORKSPACE/loco-orm/src/load.rs
+   |
+   | / impl<R, N> Preload<R::Source> for Include<R, N>
+   | | where
+   | |     R: Relation,
+   | |     N: LoadSet<R::Target>,
+   | |__________________________^
+   = note: required for `{integer}` to implement `loco_orm::load::Preload<Author>`
+
+error[E0277]: the trait bound `{integer}: Relation` is not satisfied
+  --> tests/ui/associations__eager__test_preload_with_invalid_argument.rs:12:30
+   |
+12 |     Author::query().with(10).all(db).await
+   |                              ^^^ the trait `Relation` is not implemented for `{integer}`
+   |
+help: the following other types implement trait `loco_orm::load::LoadSet<M>`
+  --> $WORKSPACE/loco-orm/src/load.rs
+   |
+   |   impl<M: Model> LoadSet<M> for () {
+   |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `()`
+...
+   | / impl<M, H, T> LoadSet<M> for (H, T)
+   | | where
+   | |     M: Model,
+   | |     H: Load<M>,
+   | |     T: LoadSet<M>,
+   | |__________________^ `(H, T)`
+   = note: required for `Include<{integer}>` to implement `loco_orm::load::Load<Author>`
+   = note: required for `(Include<{integer}>, ())` to implement `loco_orm::load::LoadSet<Author>`
+note: required by a bound in `Query::<M, S, L>::all`
+  --> $WORKSPACE/loco-orm/src/query.rs
+   |
+   |     pub async fn all<E: Executor>(self, db: &E) -> Result<Vec<L::Output>>
+   |                  --- required by a bound in this associated function
+   |     where
+   |         L: LoadSet<M>,
+   |            ^^^^^^^^^^ required by this bound in `Query::<M, S, L>::all`
+
+error[E0277]: the trait bound `{integer}: Relation` is not satisfied
+  --> tests/ui/associations__eager__test_preload_with_invalid_argument.rs:12:5
+   |
+12 |     Author::query().with(10).all(db).await
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `Relation` is not implemented for `{integer}`
+   |
+help: the following other types implement trait `loco_orm::load::LoadSet<M>`
+  --> $WORKSPACE/loco-orm/src/load.rs
+   |
+   |   impl<M: Model> LoadSet<M> for () {
+   |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `()`
+...
+   | / impl<M, H, T> LoadSet<M> for (H, T)
+   | | where
+   | |     M: Model,
+   | |     H: Load<M>,
+   | |     T: LoadSet<M>,
+   | |__________________^ `(H, T)`
+   = note: required for `Include<{integer}>` to implement `loco_orm::load::Load<Author>`
+   = note: required for `(Include<{integer}>, ())` to implement `loco_orm::load::LoadSet<Author>`
+note: required by a bound in `Query::<M, S, L>::all`
+  --> $WORKSPACE/loco-orm/src/query.rs
+   |
+   |     pub async fn all<E: Executor>(self, db: &E) -> Result<Vec<L::Output>>
+   |                  --- required by a bound in this associated function
+   |     where
+   |         L: LoadSet<M>,
+   |            ^^^^^^^^^^ required by this bound in `Query::<M, S, L>::all`
+
+error[E0277]: the trait bound `{integer}: Relation` is not satisfied
+  --> tests/ui/associations__eager__test_preload_with_invalid_argument.rs:12:38
+   |
+12 |     Author::query().with(10).all(db).await
+   |                                      ^^^^^ the trait `Relation` is not implemented for `{integer}`
+   |
+help: the following other types implement trait `loco_orm::load::LoadSet<M>`
+  --> $WORKSPACE/loco-orm/src/load.rs
+   |
+   |   impl<M: Model> LoadSet<M> for () {
+   |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `()`
+...
+   | / impl<M, H, T> LoadSet<M> for (H, T)
+   | | where
+   | |     M: Model,
+   | |     H: Load<M>,
+   | |     T: LoadSet<M>,
+   | |__________________^ `(H, T)`
+   = note: required for `Include<{integer}>` to implement `loco_orm::load::Load<Author>`
+   = note: required for `(Include<{integer}>, ())` to implement `loco_orm::load::LoadSet<Author>`
+note: required by a bound in `Query::<M, S, L>::all`
+  --> $WORKSPACE/loco-orm/src/query.rs
+   |
+   |     pub async fn all<E: Executor>(self, db: &E) -> Result<Vec<L::Output>>
+   |                  --- required by a bound in this associated function
+   |     where
+   |         L: LoadSet<M>,
+   |            ^^^^^^^^^^ required by this bound in `Query::<M, S, L>::all`
+
+error[E0308]: mismatched types
+  --> tests/ui/associations__eager__test_preload_with_invalid_argument.rs:12:5
+   |
+12 |     Author::query().with(10).all(db).await
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Result<Vec<Author>, Error>`, found `Result<Vec<LoadedAuthor<...>>, ...>`
+   |
+   = note: expected enum `std::result::Result<Vec<Author>, loco_orm::Error>`
+              found enum `std::result::Result<Vec<LoadedAuthor<(Include<{integer}>, ())>>, loco_orm::Error>`

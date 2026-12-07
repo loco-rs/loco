@@ -35,6 +35,17 @@ pub struct Plan {
     pub rollback: Vec<(Option<i64>, Act)>,
     /// The ids `Act::Push` recorded, in order.
     pub log: Vec<i64>,
+    /// `def after_create_for_transaction; raise ..; end` on a subclass (D212): a create only.
+    pub raise_after_create: Option<CreateRaise>,
+}
+
+/// What a `raise` in `after_create_for_transaction` is.
+#[derive(Clone, Copy, Debug)]
+pub enum CreateRaise {
+    /// `raise ActiveRecord::RecordInvalid.new(Author.new)`.
+    Invalid,
+    /// `raise ActiveRecord::Rollback`.
+    Rollback,
 }
 
 thread_local! {
@@ -130,6 +141,17 @@ impl Callbacks for TxTopic {
     }
 
     async fn after_write<E: Executor>(&self, op: Op, _db: &E) -> Result<()> {
+        if op == Op::Create {
+            match PLAN.with(|p| p.borrow().raise_after_create) {
+                Some(CreateRaise::Invalid) => {
+                    let mut errors = loco_orm::error::ValidationErrors::new();
+                    errors.add_base("author", "is invalid");
+                    return Err(Error::Validation(errors));
+                }
+                Some(CreateRaise::Rollback) => return Err(Error::RolledBack),
+                None => {}
+            }
+        }
         if op == Op::Create || op == Op::Update {
             if let Some(message) = PLAN.with(|p| p.borrow().raise_after_save) {
                 return Err(Error::Configuration(message.to_owned()));

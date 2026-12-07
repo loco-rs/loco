@@ -1,0 +1,14 @@
+error[E0599]: no associated function or constant named `nothing_hear` found for struct `Author` in the current scope
+  --> tests/ui/associations__join_model__test_exceptions_have_suggestions_for_fix.rs:19:34
+   |
+ 8 | pub struct Author {
+   | ----------------- associated function or constant `nothing_hear` not found for this struct
+...
+19 |     Author::query().with(Author::nothing_hear).all(db).await
+   |                                  ^^^^^^^^^^^^ associated function or constant not found in `Author`
+   |
+help: there is an associated constant `nothing_here` with a similar name
+   |
+19 -     Author::query().with(Author::nothing_hear).all(db).await
+19 +     Author::query().with(Author::nothing_here).all(db).await
+   |
