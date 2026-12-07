@@ -148,11 +148,17 @@ async fn sqlite_pool(t: &Target) -> Result<sqlx::SqlitePool, sqlx::Error> {
             .pragma("journal_size_limit", "67108864")
             .pragma("cache_size", "2000");
     }
-    sqlx::SqlitePool::connect_with(o).await
+    let pool = sqlx::sqlite::SqlitePoolOptions::new();
+    // loco-orm pings an idle-for-a-while connection only (driver::VERIFY_AFTER_IDLE); sqlx pings
+    // on every acquire by default, a worker-thread round trip per call. Same policy for both.
+    let pool = if std::env::var_os("ORM_BENCH_SQLX_DEFAULTS").is_none() { pool.test_before_acquire(false) } else { pool };
+    pool.connect_with(o).await
 }
 
 async fn postgres_pool(t: &Target) -> Result<sqlx::PgPool, sqlx::Error> {
-    sqlx::PgPool::connect(&t.url).await
+    let pool = sqlx::postgres::PgPoolOptions::new();
+    let pool = if std::env::var_os("ORM_BENCH_SQLX_DEFAULTS").is_none() { pool.test_before_acquire(false) } else { pool };
+    pool.connect(&t.url).await
 }
 
 async fn sqlite_in(pool: &sqlx::SqlitePool, ids: &[i64]) -> Result<Vec<Post>, sqlx::Error> {
