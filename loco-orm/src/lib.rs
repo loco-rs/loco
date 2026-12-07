@@ -85,7 +85,7 @@ pub use model::{
     Callbacks, Column, Draft, Keyed, Model, Op, Ordered, Record, Required, SoftDelete, StiWithin, Writable,
 };
 pub use query::{
-    exists, loaded_batches, loaded_batches_by, not_exists, select, Batch, BatchOrder, Clause, Correlated, Grouped,
+    exists, loaded_batches, loaded_batches_by, not_exists, select, Batch, BatchOrder, Clause, Cursor, PrimaryKey, Correlated, Grouped,
     InQuery, Loaded, Loading, Locked, OrNew, Page, Query, Readonly, ReadonlyQuery, ScopeForCreate, Scoped, Select, TableAlias,
     Unscope,
 };

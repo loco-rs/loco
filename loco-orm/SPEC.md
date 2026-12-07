@@ -1075,8 +1075,14 @@ but the last column and each in its column's direction. A walk over a query that
 `tracing` warning (target `loco_orm::batches`), or fails with `error_on_ignore(true)`;
 `loaded_batches_by(rows, of, start, finish, &[Asc, Desc])` slices loaded rows by a direction per
 column. An invalid direction cannot be written (`BatchOrder` is an enum, §12 type-guaranteed:
-batch-order). Cursor columns other than the key (`cursor: [:author_id, :id]`) are not provided
-(gap `batches-cursor-columns`: they need the schema's unique indexes).
+batch-order). `cursor(Post::title)` / `cursor((Post::author_id, Post::id))` (D236) walks by typed unique columns
+instead of the key; `start` / `finish` then take the column's value or the tuple of values (the
+arity is the type, so Rails' ":finish must contain one value per cursor column" cannot be written).
+The columns must include the primary key or cover a full unique index read from the schema
+(partial and expression indexes do not count), else `Error::Configuration` with Rails' message.
+`Db::set_error_on_ignored_order(true)` is `ActiveRecord.error_on_ignored_order`: an ordered
+query then fails instead of warning, and a walk's own `error_on_ignore(..)` wins. `find_in_batches`
+is `in_batches(..).load(true)`. `Loaded::in_batches(of)` slices loaded rows with no executor.
 
 `load_async(db)` (D130) is Rails' `load_async`: it returns a `Loading` that is read with
 `get().await` / `wait().await`, with `is_scheduled()` (`scheduled?`), `is_loaded()`,

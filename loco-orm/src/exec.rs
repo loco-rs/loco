@@ -21,7 +21,7 @@ mod cache;
 mod guard;
 mod explain;
 pub use explain::{
-    exec_explain, explainable, inspect_binds, ExplainBind, ExplainPayload, ExplainRegistry,
+    exec_explain, explainable, inspect_binds, pretty_plan, ExplainBind, ExplainPayload, ExplainRegistry,
     IGNORED_NAMES,
 };
 mod instrument;
@@ -928,6 +928,13 @@ impl Db {
     /// `Warn` without a backtrace.
     pub fn set_deprecated_associations(&self, config: DeprecatedAssociations) {
         self.inner.hooks.set_deprecation_config(config);
+    }
+
+    /// `ActiveRecord.error_on_ignored_order =`: a batch walk over a query that has an order
+    /// fails with `Error::Configuration` instead of dropping the order with a warning. A
+    /// walk's own `error_on_ignore(..)` wins. Off by default.
+    pub fn set_error_on_ignored_order(&self, on: bool) {
+        self.inner.hooks.set_error_on_ignored_order(on);
     }
 
     /// The current `deprecated_associations_options`.

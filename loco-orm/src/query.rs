@@ -14,7 +14,9 @@ pub(crate) use merge::merge_terms;
 mod scoping;
 pub use scoping::Scoped;
 
-pub use batches::{loaded_batches, loaded_batches_by, Batch, BatchOrder, InBatches};
+pub use batches::{
+    loaded_batches, loaded_batches_by, Batch, BatchOrder, Cursor, InBatches, LoadedBatches, PrimaryKey,
+};
 pub use load_async::Loading;
 
 pub use alias::TableAlias;
@@ -770,17 +772,14 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// binds are named by position (`$1`, `$2`, ..): a bound value carries no column name.
     pub async fn explain<E: Executor>(self, db: &E) -> Result<String> {
         let statement = crate::render::select(&self.ast, db.dialect())?;
-        let binds: Vec<crate::exec::ExplainBind> = statement
-            .binds
-            .iter()
-            .enumerate()
-            .map(|(i, b)| {
-                crate::exec::ExplainBind::new(
-                    format!("${}", i + 1),
-                    b.to_value().unwrap_or(crate::types::Value::Null),
-                )
-            })
-            .collect();
+        let mut binds = Vec::with_capacity(statement.binds.len());
+        for (i, bind) in statement.binds.iter().enumerate() {
+            let value = bind.to_value().ok_or(Error::Unsupported {
+                feature: "explain over a bound array or row value",
+                dialect: db.dialect(),
+            })?;
+            binds.push(crate::exec::ExplainBind::new(format!("${}", i + 1), value));
+        }
         let sql = statement.sql.to_string();
         let prefix = match db.dialect() {
             crate::exec::Dialect::Sqlite => "EXPLAIN QUERY PLAN ",
@@ -810,12 +809,13 @@ impl<M: Model, S, L> Query<M, S, L> {
                     ));
                 }
             }
-            crate::exec::Dialect::Postgres => {
-                plan.push_str("QUERY PLAN\n");
+            _ => {
+                let mut lines = Vec::with_capacity(rows.len());
                 for row in &rows {
                     let line = <String as crate::types::SqlType>::decode(row, 0)?;
-                    plan.push_str(&format!("{}\n", line.unwrap_or_default()));
+                    lines.push(line.unwrap_or_default());
                 }
+                plan = crate::exec::pretty_plan("QUERY PLAN", &lines);
             }
         }
         Ok(crate::exec::exec_explain(db.dialect(), &[(sql, binds)], |_, _| plan.clone()))
@@ -1315,9 +1315,11 @@ impl<M: Writable, S, L> Query<M, S, L> {
 
 impl<M: Keyed, S, L> Query<M, S, L> {
     /// Hand the matching rows to `each` in batches of `size`, in key order
-    /// (Rails `find_in_batches`): every batch is its own `SELECT .. WHERE key > last ORDER BY
-    /// key LIMIT size`, so the query's own order is ignored (Rails warns and does the same).
-    /// A limit on the query bounds the total. Answers how many batches ran.
+    /// (Rails `find_in_batches`, which is `in_batches(load: true)`): every batch is its own
+    /// `SELECT .. WHERE <past the last key> ORDER BY key LIMIT size`, the cursor condition of a
+    /// composite key being Rails' `a > ? OR a = ? AND b > ?`. The query's own order is ignored
+    /// (with a warning, or an error when the `Db` has `set_error_on_ignored_order(true)`). A
+    /// limit on the query bounds the total. Answers how many batches ran.
     pub async fn find_in_batches<E>(
         self,
         size: u64,
@@ -1327,51 +1329,10 @@ impl<M: Keyed, S, L> Query<M, S, L> {
     where
         E: Executor,
     {
-        let size = size.max(1);
-        if !self.ast.order.is_empty() {
-            batches::act_on_ignored_order(false)?;
-        }
-        let mut remaining = self.ast.limit;
-        let mut base = self.ast;
-        base.limit = None;
-        base.order.clear();
-        // The walk's own statements are never served from, or kept in, the query cache.
-        base.skip_cache = true;
-        let mut after: Option<M::Key> = None;
-        let mut batches = 0;
-        loop {
-            let take = remaining.map_or(size, |r| r.min(size));
-            if take == 0 {
-                break;
-            }
-            let mut ast = base.clone();
-            if let Some(last) = &after {
-                ast.and_filter(
-                    crate::model::key_node::<M>().binary(BinOp::Gt, Node::Bind(last.to_bind())),
-                );
-            }
-            for column in crate::model::key_select_columns::<M>() {
-                ast.order.push(OrderAst {
-                    expr: column,
-                    desc: false,
-                    nulls: None,
-                });
-            }
-            ast.limit = Some(take);
-            let rows = fetch_models::<M, E>(ast, db).await?;
-            let Some(last) = rows.last() else { break };
-            after = Some(last.key());
-            let got = rows.len() as u64;
-            each(rows).await?;
-            batches += 1;
-            if let Some(r) = &mut remaining {
-                *r -= got;
-            }
-            if got < take {
-                break;
-            }
-        }
-        Ok(batches)
+        self.in_batches(size)
+            .load(true)
+            .each(db, async |batch| each(batch.all(db).await?).await)
+            .await
     }
 
     /// [`find_in_batches`](Self::find_in_batches), one row at a time (Rails `find_each`).

@@ -13,14 +13,10 @@ use loco_orm::BatchOrder;
 use loco_orm_conformance::ar::assoc::ck::CkOrder;
 use loco_orm_conformance::ar::assoc::l1::PostWithDefaultScope;
 use loco_orm_conformance::models::{CpkBook, Post};
-use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["posts", "subscribers", "developers"];
-
-fn gap(slug: &str) -> bool {
-    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
-}
 
 fn sent(sql: &Sql) -> usize {
     sql.statements.len()
@@ -121,21 +117,32 @@ async fn batches__test_find_in_batches_should_error_on_ignore_the_order() {
     check_err("L213", &walked);
 }
 
+/// `ActiveRecord.error_on_ignored_order = true`, set on the pool for one walk.
 #[tokio::test]
 async fn batches__test_find_in_batches_should_not_error_if_config_overridden() {
-    // `ActiveRecord.error_on_ignored_order = true` is a process-wide switch; a query has none.
-    if gap("batches-error-on-ignored-order") {
-        return;
-    }
-    unreachable!("known gap: batches-error-on-ignored-order");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    cx.db().set_error_on_ignored_order(true);
+    let walked = PostWithDefaultScope::query()
+        .in_batches(1000)
+        .load(true)
+        .error_on_ignore(false)
+        .each(&tx, async |_| Ok(()))
+        .await;
+    cx.db().set_error_on_ignored_order(false);
+    check("L222", &raised(&walked));
 }
 
 #[tokio::test]
 async fn batches__test_find_in_batches_should_error_on_config_specified_to_error() {
-    if gap("batches-error-on-ignored-order") {
-        return;
-    }
-    unreachable!("known gap: batches-error-on-ignored-order");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    cx.db().set_error_on_ignored_order(true);
+    let walked = PostWithDefaultScope::query()
+        .find_in_batches(1000, &tx, async |_| Ok(()))
+        .await;
+    cx.db().set_error_on_ignored_order(false);
+    check_err("L234", &walked);
 }
 
 #[tokio::test]
@@ -150,20 +157,61 @@ async fn batches__test_find_in_batches_should_not_error_by_default() {
     check("L243", &raised(&walked));
 }
 
-#[tokio::test]
-async fn batches__test_in_batches_with_custom_columns_raises_when_finish_missing_items() {
-    if gap("batches-cursor-columns") {
-        return;
-    }
-    unreachable!("known gap: batches-cursor-columns");
-}
-
+/// `Post.in_batches(cursor: :title)` over the table's indexes: a column that is not unique (or
+/// is unique only in part) is refused; the primary key and a full unique index are accepted.
 #[tokio::test]
 async fn batches__test_in_batches_with_custom_columns_raises_when_non_unique_columns() {
-    if gap("batches-cursor-columns") {
-        return;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let db = cx.db();
+    db.clear_schema_cache();
+    let by_title = |tx: &Transaction<'_>| {
+        Post::query()
+            .in_batches(1000)
+            .cursor(Post::title)
+            .each(tx, async |_| Ok(()))
+    };
+    // Non unique column.
+    check_err("L845", &by_title(&tx).await);
+    // Primary key column.
+    let by_id = Post::query()
+        .in_batches(1000)
+        .cursor(Post::id)
+        .each(&tx, async |_| Ok(()))
+        .await;
+    check("L850", &raised(&by_id));
+    loco_orm::raw::execute("CREATE INDEX index_posts_on_title ON posts (title)")
+        .run(&tx)
+        .await
+        .unwrap();
+    db.clear_schema_cache();
+    // Non unique indexed column.
+    check_err("L859", &by_title(&tx).await);
+    loco_orm::raw::execute("DROP INDEX index_posts_on_title")
+        .run(&tx)
+        .await
+        .unwrap();
+    if OracleDialect::current() == OracleDialect::Postgres {
+        loco_orm::raw::execute(
+            "CREATE UNIQUE INDEX index_posts_on_title ON posts (title) WHERE id > 5",
+        )
+        .run(&tx)
+        .await
+        .unwrap();
+        db.clear_schema_cache();
+        // Column having a unique, but partial, index.
+        check_err("L870", &by_title(&tx).await);
+        loco_orm::raw::execute("DROP INDEX index_posts_on_title")
+            .run(&tx)
+            .await
+            .unwrap();
     }
-    unreachable!("known gap: batches-cursor-columns");
+    loco_orm::raw::execute("CREATE UNIQUE INDEX index_posts_on_title ON posts (title)")
+        .run(&tx)
+        .await
+        .unwrap();
+    db.clear_schema_cache();
+    check("L879", &raised(&by_title(&tx).await));
 }
 
 // ---- composite keys ---------------------------------------------------------------------------

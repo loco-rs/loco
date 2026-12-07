@@ -278,7 +278,7 @@ async fn batches__test_in_batches_when_loaded_runs_no_queries_when_batching_over
     let loaded = CkOrder::query()
         .order_by(CkOrder::shop_id)
         .order_by(CkOrder::id.desc())
-        .all(&tx)
+        .load(&tx)
         .await
         .unwrap();
     let sorted = CkOrder::query()
@@ -291,14 +291,17 @@ async fn batches__test_in_batches_when_loaded_runs_no_queries_when_batching_over
     let start = (expected[0].shop_id, expected[0].id);
     let last = &expected[expected.len() - 1];
     let finish = (last.shop_id, last.id);
+    // `Loaded::in_batches` takes no executor: a loaded relation cannot send a statement.
     let (batches, sql) = capture(async {
-        loco_orm::loaded_batches_by(
-            loaded,
-            1,
-            Some(&start.into()),
-            Some(&finish.into()),
-            &[BatchOrder::Desc, BatchOrder::Asc],
-        )
+        loaded
+            .in_batches(1)
+            .map(|walk| {
+                walk.start(start)
+                    .finish(finish)
+                    .orders([BatchOrder::Desc, BatchOrder::Asc])
+                    .all()
+            })
+            .unwrap_or_default()
     })
     .await;
     check("L559", &sent(&sql));

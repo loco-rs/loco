@@ -195,3 +195,32 @@ pub fn exec_explain(
         .collect::<Vec<_>>()
         .join("\n")
 }
+
+/// PostgreSQL's plan as Rails' `ExplainPrettyPrinter` writes it: the header centred over a dash
+/// rule as wide as the longest line plus two, every plan line indented by one space, and an
+/// `(N rows)` footer.
+#[must_use]
+pub fn pretty_plan(header: &str, lines: &[String]) -> String {
+    let width = lines
+        .iter()
+        .map(|l| l.chars().count())
+        .chain(std::iter::once(header.chars().count()))
+        .max()
+        .unwrap_or(0)
+        + 2;
+    // Ruby's `String#center`: the odd pad goes to the right.
+    let pad = width - header.chars().count();
+    let left = pad / 2;
+    let mut out = format!("{}{header}\n", " ".repeat(left));
+    out = format!("{}\n", out.trim_end());
+    out.push_str(&"-".repeat(width));
+    out.push('\n');
+    for line in lines {
+        out.push(' ');
+        out.push_str(line);
+        out.push('\n');
+    }
+    let label = if lines.len() == 1 { "row" } else { "rows" };
+    out.push_str(&format!("({} {label})\n", lines.len()));
+    out
+}

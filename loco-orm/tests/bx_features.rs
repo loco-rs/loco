@@ -123,7 +123,10 @@ async fn guide_batches(db: &Db) -> Result<()> {
         .orders([BatchOrder::Asc, BatchOrder::Desc, BatchOrder::Asc])
         .all(db)
         .await;
-    assert!(matches!(refused, Err(Error::Configuration(_))));
+    assert_eq!(
+        refused.unwrap_err().to_string(),
+        "configuration: :order must be :asc or :desc or an array consisting of :asc or :desc, one per key column"
+    );
 
     // `error_on_ignore`: a query with an order of its own is refused instead of reordered.
     let refused = Book::query()
@@ -132,7 +135,10 @@ async fn guide_batches(db: &Db) -> Result<()> {
         .error_on_ignore(true)
         .all(db)
         .await;
-    assert!(matches!(refused, Err(Error::Configuration(_))));
+    assert_eq!(
+        refused.unwrap_err().to_string(),
+        "configuration: Scoped order is ignored, use :cursor with :order to configure custom order."
+    );
     let walked = Book::query()
         .order_by(Book::title)
         .in_batches(2)
@@ -142,30 +148,170 @@ async fn guide_batches(db: &Db) -> Result<()> {
     Ok(())
 }
 
-/// `Relation#explain`: `EXPLAIN for: <sql> [binds]`, then the database's plan.
+/// `Relation#explain`: `EXPLAIN for: <sql> [binds]`, then the database's plan, as each adapter
+/// writes it (SQLite rows `id|parent|notused|detail`; PostgreSQL's pretty-printed `QUERY PLAN`).
 async fn guide_explain(db: &Db) -> Result<()> {
     let text = Author::filter(Author::name.eq("David")).explain(db).await?;
-    assert!(
-        text.starts_with("EXPLAIN for: SELECT ") || text.starts_with("EXPLAIN SELECT "),
-        "{text}"
-    );
-    assert!(text.contains(r#"[["$1", "David"]"#), "{text}");
-    let plan = text.split_once('\n').unwrap().1;
-    assert!(!plan.trim().is_empty(), "{text}");
+    let (header, plan) = text.split_once('\n').unwrap();
+    let select = r#"SELECT "bx_authors"."id", "bx_authors"."name" FROM "bx_authors" WHERE "bx_authors"."name" = "#;
+    match db.dialect() {
+        Dialect::Sqlite => {
+            assert_eq!(header, format!(r#"EXPLAIN for: {select}? [["$1", "David"]]"#));
+            let lines: Vec<&str> = plan.lines().collect();
+            assert!(!lines.is_empty(), "{text}");
+            for line in &lines {
+                let parts: Vec<&str> = line.splitn(4, '|').collect();
+                assert_eq!(parts.len(), 4, "{line}");
+                assert!(parts[..3].iter().all(|p| p.parse::<i64>().is_ok()), "{line}");
+                assert!(parts[3].contains("bx_authors"), "{line}");
+            }
+            assert!(plan.ends_with('\n'));
+        }
+        _ => {
+            assert_eq!(header, format!(r#"EXPLAIN {select}$1 [["$1", "David"]]"#));
+            let lines: Vec<&str> = plan.lines().collect();
+            // header, rule, one or more plan lines, footer
+            assert!(lines.len() >= 4, "{text}");
+            let body = &lines[2..lines.len() - 1];
+            let widest = body.iter().map(|l| l.len() - 1).max().unwrap().max("QUERY PLAN".len());
+            assert_eq!(lines[1], "-".repeat(widest + 2), "{text}");
+            let pad = (widest + 2 - "QUERY PLAN".len()) / 2;
+            assert_eq!(lines[0], format!("{}QUERY PLAN", " ".repeat(pad)), "{text}");
+            assert!(body.iter().all(|l| l.starts_with(' ')), "{text}");
+            let footer = if body.len() == 1 { "(1 row)".to_owned() } else { format!("({} rows)", body.len()) };
+            assert_eq!(lines[lines.len() - 1], footer, "{text}");
+            assert!(plan.ends_with('\n'));
+        }
+    }
 
     // The text Rails' `exec_explain` writes for statements and plans it is given.
     let queries = vec![
         ("foo".to_owned(), Vec::new()),
-        (
-            "bar".to_owned(),
-            vec![ExplainBind::new("wadus", Value::I32(1))],
-        ),
+        ("bar".to_owned(), vec![ExplainBind::new("wadus", Value::I32(1))]),
     ];
     let text = loco_orm::exec_explain(Dialect::Sqlite, &queries, |sql, _| format!("plan {sql}"));
     assert_eq!(
         text,
         "EXPLAIN for: foo\nplan foo\nEXPLAIN for: bar [[\"wadus\", 1]]\nplan bar"
     );
+    let text = loco_orm::exec_explain(Dialect::Postgres, &queries, |sql, _| format!("plan {sql}"));
+    assert_eq!(text, "EXPLAIN foo\nplan foo\nEXPLAIN bar [[\"wadus\", 1]]\nplan bar");
+    Ok(())
+}
+
+/// `find_in_batches` over a composite key: the same cursor chain, a limit below the batch
+/// size, a limit that is not a multiple of it, and slices against rows with a direction per
+/// column.
+async fn composite_find_in_batches(db: &Db) -> Result<()> {
+    let sizes = |slices: &[Vec<Book>]| slices.iter().map(Vec::len).collect::<Vec<_>>();
+    let mut slices: Vec<Vec<Book>> = Vec::new();
+    Book::query()
+        .find_in_batches(2, db, async |rows| {
+            slices.push(rows);
+            Ok(())
+        })
+        .await?;
+    assert_eq!(sizes(&slices), [2, 2, 1]);
+    let flat: Vec<(i32, i32)> = slices.iter().flatten().map(|b| (b.author_id, b.id)).collect();
+    assert_eq!(flat, [(1, 1), (1, 2), (1, 3), (2, 1), (2, 2)]);
+    for (limit, size, want) in [(2, 3, vec![2]), (3, 2, vec![2, 1]), (4, 2, vec![2, 2])] {
+        let mut slices: Vec<Vec<Book>> = Vec::new();
+        Book::query()
+            .limit(limit)
+            .find_in_batches(size, db, async |rows| {
+                slices.push(rows);
+                Ok(())
+            })
+            .await?;
+        assert_eq!(sizes(&slices), want, "limit {limit} of {size}");
+    }
+    // `each_record` and the slices of `all()` hand over the same rows, in the same order.
+    let mut each = Vec::new();
+    Book::query()
+        .in_batches(2)
+        .orders(DIRECTIONS)
+        .each_record(db, async |b| {
+            each.push((b.author_id, b.id));
+            Ok(())
+        })
+        .await?;
+    let sliced: Vec<(i32, i32)> = Book::query()
+        .in_batches(2)
+        .orders(DIRECTIONS)
+        .load(true)
+        .all(db)
+        .await?
+        .iter()
+        .flat_map(|b| keys(b.rows().unwrap()))
+        .collect();
+    assert_eq!(each, sliced);
+    assert_eq!(each, [(1, 3), (1, 2), (1, 1), (2, 2), (2, 1)]);
+    // Loaded rows are sliced with no executor at all.
+    let loaded = Book::query().load(db).await?;
+    let by_hand: Vec<Vec<(i32, i32)>> = loaded
+        .in_batches(2)
+        .unwrap()
+        .orders(DIRECTIONS)
+        .start((1, 2))
+        .all()
+        .iter()
+        .map(|b| keys(b))
+        .collect();
+    assert_eq!(by_hand, [vec![(1, 2), (1, 1)], vec![(2, 2), (2, 1)]]);
+    Ok(())
+}
+
+/// `cursor:` columns: a unique index (or the primary key) makes a column a cursor; the
+/// walk refuses any other, with Rails' message.
+async fn custom_cursor(db: &Db) -> Result<()> {
+    let refused = Author::query()
+        .in_batches(1)
+        .cursor(Author::name)
+        .all(db)
+        .await;
+    assert_eq!(
+        refused.unwrap_err().to_string(),
+        "configuration: :cursor must include a primary key or other unique column(s)"
+    );
+    // A tuple holding the primary key is a cursor; its start and finish are tuples.
+    let names: Vec<String> = Author::query()
+        .in_batches(1)
+        .cursor((Author::name, Author::id))
+        .order(BatchOrder::Desc)
+        .load(true)
+        .all(db)
+        .await?
+        .iter()
+        .flat_map(|b| b.rows().unwrap().iter().map(|a| a.name.clone()))
+        .collect();
+    assert_eq!(names, ["Mary", "David"]);
+    raw::execute("CREATE UNIQUE INDEX bx_authors_name ON bx_authors (name)")
+        .run(db)
+        .await?;
+    db.clear_schema_cache();
+    let from_mary: Vec<String> = Author::query()
+        .in_batches(1)
+        .cursor(Author::name)
+        .start("Mary")
+        .load(true)
+        .all(db)
+        .await?
+        .iter()
+        .flat_map(|b| b.rows().unwrap().iter().map(|a| a.name.clone()))
+        .collect();
+    assert_eq!(from_mary, ["Mary"]);
+    raw::execute("DROP INDEX bx_authors_name").run(db).await?;
+    db.clear_schema_cache();
+    // `ActiveRecord.error_on_ignored_order`, as a default of the pool; a walk's own setting wins.
+    db.set_error_on_ignored_order(true);
+    let ordered = || Author::query().order_by(Author::name).in_batches(1);
+    assert_eq!(
+        ordered().all(db).await.unwrap_err().to_string(),
+        "configuration: Scoped order is ignored, use :cursor with :order to configure custom order."
+    );
+    assert_eq!(ordered().error_on_ignore(false).all(db).await?.len(), 2);
+    db.set_error_on_ignored_order(false);
+    assert_eq!(ordered().all(db).await?.len(), 2);
     Ok(())
 }
 
@@ -201,6 +347,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     guide_batches(db).await?;
     cursor_sql(db).await?;
     guide_explain(db).await?;
+    composite_find_in_batches(db).await?;
+    custom_cursor(db).await?;
     from_with_join(db).await
 }
 
