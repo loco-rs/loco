@@ -190,3 +190,109 @@ async fn primary_keys__test_primary_key_column_type_with_serial_integer() {
     // `refute_predicate :bigint?` records the negation.
     check("L561", &id.map(|c| c.ty != DbColumnType::BigInt));
 }
+
+// ---- the schema dump of primary keys (D229) ---------------------------------------------
+
+/// `dump_table_schema table`.
+async fn dump_table(m: &Mig, table: &str) -> String {
+    m.db()
+        .dump_schema(&loco_orm::migrate::DumpOptions::new().only(&[table]))
+        .await
+        .unwrap_or_else(|e| panic!("dump: {e}"))
+        .render()
+}
+
+#[tokio::test]
+async fn primary_keys__test_schema_dump_primary_key_includes_type_and_options() {
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("barcodes", |t| {
+            t.string("code").limit(42).primary_key();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    let schema = dump_table(&m, "barcodes").await;
+    check_match(
+        "L361",
+        &schema,
+        r#"s\.create_table\("barcodes", \|t\| \{\n\s+t\.string\("code"\)\.limit\(42\)\.primary_key\(\);"#,
+    );
+    check_match("L362", &schema, r#"t\.index\(\["code"\]\)"#);
+}
+
+#[tokio::test]
+async fn primary_keys__test_collectly_dump_composite_primary_key() {
+    let m = composite().await;
+    let schema = dump_table(&m, "uber_barcodes").await;
+    check_match(
+        "L487",
+        &schema,
+        r#"s\.create_table\("uber_barcodes", \|t\| \{[^}]*t\.primary_key\(\["region", "code"\]\);"#,
+    );
+}
+
+#[tokio::test]
+async fn primary_keys__test_dumping_composite_primary_key_out_of_order() {
+    let m = composite().await;
+    let schema = dump_table(&m, "barcodes_reverse").await;
+    check_match(
+        "L492",
+        &schema,
+        r#"s\.create_table\("barcodes_reverse", \|t\| \{[^}]*t\.primary_key\(\["code", "region"\]\);"#,
+    );
+}
+
+#[tokio::test]
+async fn primary_keys__test_schema_dump_primary_key_integer_with_default_nil() {
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("int_defaults", |t| {
+            t.integer("id").primary_key();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    let schema = dump_table(&m, "int_defaults").await;
+    check_match(
+        "L529",
+        &schema,
+        r#"s\.create_table\("int_defaults", \|t\| \{\n\s+t\.integer\("id"\)\.primary_key\(\);"#,
+    );
+}
+
+#[tokio::test]
+async fn primary_keys__test_schema_dump_primary_key_bigint_with_default_nil() {
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("int_defaults", |t| {
+            t.big_integer("id").primary_key();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    let schema = dump_table(&m, "int_defaults").await;
+    check_match(
+        "L535",
+        &schema,
+        r#"s\.create_table\("int_defaults", \|t\| \{\n\s+t\.big_integer\("id"\)\.primary_key\(\);"#,
+    );
+}
+
+#[tokio::test]
+async fn primary_keys__test_schema_dump_primary_key_with_serial_integer() {
+    if rails_skipped() {
+        return;
+    }
+    let m = Mig::new().await;
+    // PostgreSQL's `serial` key (`id: :serial`).
+    m.execute("CREATE TABLE widgets (id serial NOT NULL PRIMARY KEY)")
+        .await
+        .unwrap_or_else(|e| panic!("create table: {e}"));
+    let schema = dump_table(&m, "widgets").await;
+    check_match(
+        "L573",
+        &schema,
+        r#"s\.create_table\("widgets", \|t\| \{\n\s+t\.integer\("id"\)\.primary_key\(\)"#,
+    );
+}

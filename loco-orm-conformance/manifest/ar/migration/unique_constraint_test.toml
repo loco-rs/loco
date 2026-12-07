@@ -73,7 +73,7 @@ area = "migrations"
 ruby = "test_add_unique_constraint_with_deferrable_invalid"
 class = "ActiveRecord::Migration::UniqueConstraintTest"
 kind = "def"
-status = "deferred(unique-constraint)"
+status = "compile-fail"
 tags = ["t1e:was:compile-fail"]
 dialects = ["postgres"]
 
@@ -114,7 +114,7 @@ area = "migrations"
 ruby = "test_add_unique_constraint_with_columns_and_using_index"
 class = "ActiveRecord::Migration::UniqueConstraintTest"
 kind = "def"
-status = "deferred(unique-constraint)"
+status = "compile-fail"
 tags = ["t1e:was:compile-fail"]
 dialects = ["postgres"]
 

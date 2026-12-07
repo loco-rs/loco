@@ -13,7 +13,6 @@ use crate::exec::{Connection, Db, Executor};
 use crate::render::ddl::quote;
 use crate::types::{Bind, NaiveDateTime, Timestamp};
 
-const TABLE: &str = "schema_migrations";
 const LOCK_KEY: &str =
     "hashtext(current_database() || '.' || current_schema() || '.schema_migrations')";
 const POLL: Duration = Duration::from_millis(100);
@@ -161,6 +160,11 @@ pub struct Migrator<'a> {
     /// Rails' `Migration.verbose`: write the progress lines to `messages`.
     verbose: bool,
     messages: Arc<std::sync::Mutex<Vec<String>>>,
+    /// The environment this run writes to the internal metadata (D229); none, none written.
+    environment: Option<String>,
+    metadata: super::InternalMetadata,
+    /// The ledger table (`schema_migrations`), with the table-name affixes around it.
+    ledger: String,
 }
 
 impl std::fmt::Debug for Migrator<'_> {
@@ -187,6 +191,8 @@ struct Session {
     dialect: Dialect,
     /// SQLite: the `busy_timeout` to restore.
     busy_timeout: Option<i64>,
+    /// The ledger table, with the table-name affixes.
+    table: String,
 }
 
 fn stmt(sql: impl Into<String>, binds: Vec<Bind>) -> Statement {
@@ -234,11 +240,12 @@ impl Session {
     }
 
     async fn rows(&self) -> Result<BTreeMap<i64, Recorded>> {
+        let table = quote(&self.table);
         let rows = self
             .fetch(
                 format!(
                     "SELECT version, name, applied_at, dirty, completed_operations \
-                     FROM {TABLE} ORDER BY version"
+                     FROM {table} ORDER BY version"
                 ),
                 Vec::new(),
             )
@@ -267,9 +274,13 @@ impl Session {
     }
 
     async fn recorded(&self, version: i64) -> Result<bool> {
+        let table = quote(&self.table);
         let rows = self
             .fetch(
-                format!("SELECT version FROM {TABLE} WHERE version = {}", self.ph(1)),
+                format!(
+                    "SELECT version FROM {table} WHERE version = {}",
+                    self.ph(1)
+                ),
                 vec![Bind::I64(version)],
             )
             .await?;
@@ -277,6 +288,7 @@ impl Session {
     }
 
     async fn insert_row(&self, entry: &Entry, now: NaiveDateTime, dirty: bool) -> Result<()> {
+        let table = quote(&self.table);
         let dirty_sql = match (self.dialect, dirty) {
             (Dialect::Postgres, true) => "true",
             (Dialect::Postgres, _) => "false",
@@ -285,7 +297,7 @@ impl Session {
         };
         self.execute_with(
             format!(
-                "INSERT INTO {TABLE} (version, name, applied_at, dirty, completed_operations) \
+                "INSERT INTO {table} (version, name, applied_at, dirty, completed_operations) \
                  VALUES ({}, {}, {}, {dirty_sql}, 0)",
                 self.ph(1),
                 self.ph(2),
@@ -302,8 +314,9 @@ impl Session {
     }
 
     async fn delete_row(&self, version: i64) -> Result<()> {
+        let table = quote(&self.table);
         self.execute_with(
-            format!("DELETE FROM {TABLE} WHERE version = {}", self.ph(1)),
+            format!("DELETE FROM {table} WHERE version = {}", self.ph(1)),
             vec![Bind::I64(version)],
         )
         .await?;
@@ -311,6 +324,7 @@ impl Session {
     }
 
     async fn set_progress(&self, version: i64, done: u32, dirty: bool) -> Result<()> {
+        let table = quote(&self.table);
         let dirty_sql = match (self.dialect, dirty) {
             (Dialect::Postgres, true) => "true",
             (Dialect::Postgres, _) => "false",
@@ -319,7 +333,7 @@ impl Session {
         };
         self.execute_with(
             format!(
-                "UPDATE {TABLE} SET completed_operations = {}, dirty = {dirty_sql} \
+                "UPDATE {table} SET completed_operations = {}, dirty = {dirty_sql} \
                  WHERE version = {}",
                 self.ph(1),
                 self.ph(2)
@@ -415,7 +429,49 @@ impl<'a> Migrator<'a> {
             listeners: Vec::new(),
             verbose: false,
             messages: Arc::new(std::sync::Mutex::new(Vec::new())),
+            environment: None,
+            metadata: super::InternalMetadata::new(),
+            ledger: "schema_migrations".to_owned(),
         }
+    }
+
+    /// Another ledger table than `schema_migrations` (Rails `schema_migrations_table_name`).
+    #[must_use]
+    pub fn ledger_table(mut self, name: &str) -> Self {
+        name.clone_into(&mut self.ledger);
+        self
+    }
+
+    /// Put `names`' prefix and suffix around the ledger table, the internal metadata table
+    /// and every table the migrations name (Rails `table_name_prefix` / `table_name_suffix`).
+    #[must_use]
+    pub fn table_names(mut self, names: &super::TableNames) -> Self {
+        self.ledger = names.table(&self.ledger);
+        self.metadata = self.metadata.named_with_names(names);
+        self.migrations = self.migrations.table_names(names);
+        self
+    }
+
+    /// The ledger table's name: `schema_migrations` unless changed, with any affixes.
+    #[must_use]
+    pub fn ledger_table_name(&self) -> &str {
+        &self.ledger
+    }
+
+    /// The environment this database is for (Rails `env_name`): each run stores it in
+    /// `ar_internal_metadata` (key `environment`) before any migration runs, so it is there
+    /// even when a migration fails. Without it nothing is stored.
+    #[must_use]
+    pub fn environment(mut self, name: &str) -> Self {
+        self.environment = Some(name.to_owned());
+        self
+    }
+
+    /// Where the metadata lives, or that it is not kept (Rails `use_metadata_table: false`).
+    #[must_use]
+    pub fn internal_metadata(mut self, metadata: super::InternalMetadata) -> Self {
+        self.metadata = metadata;
+        self
     }
 
     /// Write Rails' progress lines (`== 1 Name: migrating ====`, `== 1 Name: migrated
@@ -512,6 +568,7 @@ impl<'a> Migrator<'a> {
             conn,
             dialect,
             busy_timeout: None,
+            table: self.ledger.clone(),
         };
         let (dirty_default, applied_type) = match dialect {
             Dialect::Postgres => ("false", "timestamp(6)"),
@@ -551,9 +608,10 @@ impl<'a> Migrator<'a> {
                 ))
                 .await?;
         }
+        let table = quote(&self.ledger);
         let created = session
             .execute(format!(
-                "CREATE TABLE IF NOT EXISTS {TABLE} (\
+                "CREATE TABLE IF NOT EXISTS {table} (\
                  version bigint NOT NULL PRIMARY KEY, \
                  name varchar(255) NOT NULL, \
                  applied_at {applied_type} NOT NULL, \
@@ -767,7 +825,8 @@ impl<'a> Migrator<'a> {
             let rows = s.rows().await?;
             let Some(row) = rows.get(&version) else {
                 return Err(Error::Configuration(format!(
-                    "migration {version} is not recorded in {TABLE}"
+                    "migration {version} is not recorded in {}",
+                    self.ledger
                 )));
             };
             match mark {
@@ -809,7 +868,20 @@ impl<'a> Migrator<'a> {
         Ok(out)
     }
 
+    /// Store the environment before anything runs (it stays when a migration fails).
+    async fn record_environment(&self, s: &Session) -> Result<()> {
+        match &self.environment {
+            Some(environment) => {
+                self.metadata
+                    .record_environment(&s.conn, environment)
+                    .await
+            }
+            None => Ok(()),
+        }
+    }
+
     async fn up_in(&self, s: &Session, target: i64, only: Option<&[i64]>) -> Result<Vec<Applied>> {
+        self.record_environment(s).await?;
         let entries = self.migrations.sorted()?;
         let rows = s.rows().await?;
         dirty_error(&rows)?;
@@ -834,6 +906,7 @@ impl<'a> Migrator<'a> {
         steps: Option<usize>,
         target: i64,
     ) -> Result<Vec<Applied>> {
+        self.record_environment(s).await?;
         let entries = self.migrations.sorted()?;
         let rows = s.rows().await?;
         dirty_error(&rows)?;
@@ -1085,8 +1158,9 @@ impl<'a> Migrator<'a> {
             s.foreign_keys(true).await?;
         }
         dropped?;
+        let table = quote(&self.ledger);
         s.execute(format!(
-            "CREATE TABLE IF NOT EXISTS {TABLE} (\
+            "CREATE TABLE IF NOT EXISTS {table} (\
              version bigint NOT NULL PRIMARY KEY, \
              name varchar(255) NOT NULL, \
              applied_at {} NOT NULL, \

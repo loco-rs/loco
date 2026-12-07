@@ -14,6 +14,8 @@ use loco_orm::prelude::*;
 pub mod as_;
 /// Unit VA (D221): the validation remainders (`src/ar/va.rs`).
 pub mod va;
+/// Unit MG (D229): the migration DDL remainders (`src/ar/mg.rs`).
+pub mod mg;
 /// Unit CD (D197): the polymorphic counter and the `Car` counters (`src/ar/cd.rs`).
 pub mod cd;
 

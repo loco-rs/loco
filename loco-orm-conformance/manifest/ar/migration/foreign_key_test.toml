@@ -363,7 +363,7 @@ area = "migrations"
 ruby = "test_add_invalid_foreign_key"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "deferred(foreign-key-validate)"
+status = "port"
 
 [[test]]
 id = "migration__foreign_key__test_validate_foreign_key_infers_column"
@@ -372,7 +372,7 @@ area = "migrations"
 ruby = "test_validate_foreign_key_infers_column"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "deferred(foreign-key-validate)"
+status = "port"
 
 [[test]]
 id = "migration__foreign_key__test_validate_foreign_key_by_column"
@@ -381,7 +381,7 @@ area = "migrations"
 ruby = "test_validate_foreign_key_by_column"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "deferred(foreign-key-validate)"
+status = "port"
 
 [[test]]
 id = "migration__foreign_key__test_validate_foreign_key_by_symbol_column"
@@ -390,7 +390,7 @@ area = "migrations"
 ruby = "test_validate_foreign_key_by_symbol_column"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "deferred(foreign-key-validate)"
+status = "port"
 
 [[test]]
 id = "migration__foreign_key__test_validate_foreign_key_by_name"
@@ -399,7 +399,7 @@ area = "migrations"
 ruby = "test_validate_foreign_key_by_name"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "deferred(foreign-key-validate)"
+status = "port"
 
 [[test]]
 id = "migration__foreign_key__test_validate_foreign_non_existing_foreign_key_raises"
@@ -408,7 +408,7 @@ area = "migrations"
 ruby = "test_validate_foreign_non_existing_foreign_key_raises"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "deferred(foreign-key-validate)"
+status = "port"
 
 [[test]]
 id = "migration__foreign_key__test_validate_constraint_by_name"
@@ -417,7 +417,7 @@ area = "migrations"
 ruby = "test_validate_constraint_by_name"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "deferred(foreign-key-validate)"
+status = "port"
 
 [[test]]
 id = "migration__foreign_key__test_schema_dumping_with_validate_false"
@@ -448,7 +448,7 @@ area = "migrations"
 ruby = "test_add_invalid_foreign_key"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
-status = "deferred(foreign-key-validate)"
+status = "port"
 
 [[test]]
 id = "migration__foreign_key__test_deferrable_foreign_key"

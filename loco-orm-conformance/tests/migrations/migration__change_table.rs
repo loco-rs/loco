@@ -538,3 +538,66 @@ async fn migration__change_table__test_check_constraint_exists() {
         return;
     }
 }
+
+// ---- `unique_constraint` / `exclusion_constraint` in `change_table` (D229) -------------
+
+#[tokio::test]
+async fn migration__change_table__test_unique_constraint_creates_unique_constraint() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let mut mock = Mock::new();
+    mock.expect("add_unique_constraint", "delete_me", "unique_constraint");
+    let ops = mig::change_table("delete_me", |t| {
+        t.unique_constraint(["foo"])
+            .deferrable()
+            .name("unique_constraint");
+    });
+    check("L13", &mock.verify(&ops));
+}
+
+#[tokio::test]
+async fn migration__change_table__test_remove_unique_constraint_removes_unique_constraint() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let mut mock = Mock::new();
+    mock.expect("remove_unique_constraint", "delete_me", "unique_constraint");
+    let ops = mig::change_table("delete_me", |t| {
+        t.remove_unique_constraint_named("unique_constraint");
+    });
+    check("L13", &mock.verify(&ops));
+}
+
+#[tokio::test]
+async fn migration__change_table__test_exclusion_constraint_creates_exclusion_constraint() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let mut mock = Mock::new();
+    mock.expect("add_exclusion_constraint", "delete_me", "date_overlap");
+    let ops = mig::change_table("delete_me", |t| {
+        t.exclusion_constraint("daterange(start_date, end_date) WITH &&")
+            .using("gist")
+            .where_("start_date IS NOT NULL AND end_date IS NOT NULL")
+            .name("date_overlap");
+    });
+    check("L13", &mock.verify(&ops));
+}
+
+#[tokio::test]
+async fn migration__change_table__test_remove_exclusion_constraint_removes_exclusion_constraint() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let mut mock = Mock::new();
+    mock.expect("remove_exclusion_constraint", "delete_me", "date_overlap");
+    let ops = mig::change_table("delete_me", |t| {
+        t.remove_exclusion_constraint_named("date_overlap");
+    });
+    check("L13", &mock.verify(&ops));
+}

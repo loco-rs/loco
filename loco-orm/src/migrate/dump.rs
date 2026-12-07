@@ -10,7 +10,7 @@
 
 use std::fmt::Write as _;
 
-use super::reflect::{DbAction, DbColumn, DbEnum, DbForeignKey, DbIndex, DbTable, Reflect as _};
+use super::reflect::{DbAction, DbCheck, DbColumn, DbEnum, DbForeignKey, DbIndex, DbTable, Reflect as _};
 use crate::ast::Statement;
 use crate::error::{Dialect, Result};
 use crate::exec::{Db, Executor};
@@ -588,7 +588,10 @@ impl DumpColumn {
             DumpType::Other(_) => return String::new(),
         };
         if call == "t.id()" {
-            return format!("{call};");
+            return match &self.comment {
+                Some(c) => format!("{call}.comment({});", rust_str(c)),
+                None => format!("{call};"),
+            };
         }
         call.push_str(&tail);
         if self.primary_key {
@@ -640,6 +643,9 @@ fn render_index(i: &DbIndex) -> String {
     }
     for c in &i.desc {
         let _ = write!(out, ".desc({})", rust_str(c));
+    }
+    if let Some(c) = i.comment.as_deref().filter(|c| !c.trim().is_empty()) {
+        let _ = write!(out, ".comment({})", rust_str(c));
     }
     out.push(';');
     out
@@ -759,6 +765,9 @@ impl SchemaDump {
         let key = table.primary_key();
         let sole = key.len() == 1;
         let _ = writeln!(out, "    s.create_table({}, |t| {{", rust_str(&table.name));
+        if let Some(c) = table.comment.as_deref().filter(|c| !c.trim().is_empty()) {
+            let _ = writeln!(out, "        t.comment({});", rust_str(c));
+        }
         for column in &columns {
             let line = column.render(sole, self.dialect);
             if !line.is_empty() {
@@ -772,20 +781,32 @@ impl SchemaDump {
         for index in &table.indexes {
             let _ = writeln!(out, "        {}", render_index(index));
         }
-        for (i, check) in table.checks.iter().enumerate() {
-            let prefix = format!("ck_{}_", table.name);
-            let name = match &check.name {
-                Some(n) => n.strip_prefix(&prefix).unwrap_or(n).to_owned(),
-                None => format!("check_{}", i + 1),
-            };
+        let check_name = |i: usize, check: &DbCheck| match &check.name {
+            Some(n) => n
+                .strip_prefix(&format!("ck_{}_", table.name))
+                .unwrap_or(n)
+                .to_owned(),
+            None => format!("check_{}", i + 1),
+        };
+        for (i, check) in table.checks.iter().enumerate().filter(|(_, c)| c.validated) {
             let _ = writeln!(
                 out,
                 "        t.check({}, {});",
-                rust_str(&name),
+                rust_str(&check_name(i, check)),
                 rust_str(&check.expression)
             );
         }
         out.push_str("    });\n");
+        // A check added `NOT VALID` is written after the table (Rails `validate: false`).
+        for (i, check) in table.checks.iter().enumerate().filter(|(_, c)| !c.validated) {
+            let _ = writeln!(
+                out,
+                "    s.add_check_not_valid({}, {}, {});",
+                rust_str(&table.name),
+                rust_str(&check_name(i, check)),
+                rust_str(&check.expression)
+            );
+        }
         for column in &columns {
             if let DumpType::Other(ty) = &column.ty {
                 let mut sql = format!(

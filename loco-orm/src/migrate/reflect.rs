@@ -934,6 +934,17 @@ impl<E: Executor> SchemaReader<'_, E> {
         self.load_uniques(Some(table)).await
     }
 
+    /// Rails' `exclusion_constraints(table)` (PostgreSQL).
+    pub async fn exclusion_constraints(&self, table: &str) -> Result<Vec<DbExclusion>> {
+        if !self.postgres() {
+            return Err(Error::Unsupported {
+                feature: "schema reflection of this kind",
+                dialect: self.exec.dialect(),
+            });
+        }
+        self.load_exclusions(Some(table)).await
+    }
+
     async fn load_uniques(&self, filter: Option<&str>) -> Result<Vec<DbUnique>> {
         if !self.postgres() {
             return Ok(Vec::new());

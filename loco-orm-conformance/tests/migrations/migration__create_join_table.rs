@@ -288,3 +288,23 @@ async fn migration__create_join_table__test_create_join_table_with_uuid() {
         .collect();
     check("L156", &types);
 }
+
+// ---- `drop_join_table(.., if_exists: true)` (D229) ---------------------------------------
+
+#[tokio::test]
+async fn migration__create_join_table__test_drop_join_table_with_drop_table_options() {
+    let mut m = Mig::new().await;
+    check("L130", &m.catalog().table_exists("artists_musics").await);
+    m.apply(|s| s.join_table("artists", "musics").if_exists().drop(|_| {}))
+        .await
+        .unwrap_or_else(|e| panic!("drop_join_table if_exists: {e}"));
+    // `assert_nothing_raised` records PostgreSQL's opaque `PG::Result`, and on SQLite the
+    // table name `drop_table` was given.
+    let gone = !m.catalog().table_exists("artists_musics").await;
+    let returned = if gone {
+        serde_json::json!([Sym::new("artists_musics").ser()])
+    } else {
+        serde_json::json!({ "__effect_missing": true })
+    };
+    check("L131", &returned);
+}

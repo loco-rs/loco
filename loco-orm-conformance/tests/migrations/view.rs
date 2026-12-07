@@ -285,3 +285,41 @@ async fn view__test_column_definitions_2() {
     view(&tx, PAPERBACKS).await;
     check("L137", &column_types(&tx, "paperbacks").await);
 }
+
+// ---- the schema dump skips a view (D229) ------------------------------------------------
+
+/// `dump_table_schema view`, with `books` and the view in a scratch database.
+async fn dump_view(sql: &str, view: &str) -> String {
+    let mut m = loco_orm_conformance::mig::Mig::new().await;
+    m.apply(|s| {
+        s.create_table("books", |t| {
+            t.id();
+            t.string("name").null();
+            t.string("cover").null();
+            t.integer("status").null();
+            t.string("format").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("books: {e}"));
+    m.execute(sql)
+        .await
+        .unwrap_or_else(|e| panic!("CREATE VIEW: {e}"));
+    m.db()
+        .dump_schema(&loco_orm::migrate::DumpOptions::new().only(&[view]))
+        .await
+        .unwrap_or_else(|e| panic!("dump: {e}"))
+        .render()
+}
+
+#[tokio::test]
+async fn view__test_does_not_dump_view_as_table() {
+    let schema = dump_view(EBOOKS, "ebooks'").await;
+    check_match("L79", &schema, r#"create_table\("ebooks'""#);
+}
+
+#[tokio::test]
+async fn view__test_does_not_dump_view_as_table_2() {
+    let schema = dump_view(PAPERBACKS, "paperbacks").await;
+    check_match("L152", &schema, r#"create_table\("paperbacks""#);
+}

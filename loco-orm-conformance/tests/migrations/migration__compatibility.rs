@@ -5,6 +5,7 @@
 //! for current behaviour. The helper's `testings` table is created first.
 //! loco-orm columns are NOT NULL unless `.null()`, and `create_table` adds no `id`.
 use crate::migration__column_attributes::declared_type;
+use loco_orm::reflect::Reflect;
 use loco_orm_conformance::mig::Mig;
 use loco_orm_conformance::prelude::*;
 
@@ -277,4 +278,79 @@ async fn migration__compatibility__test_polymorphic_add_reference_uses_all_colum
             .index_exists("testings", &["gizmo_type", "gizmo_id"])
             .await,
     );
+}
+
+// ---- `if_exists` / `if_not_exists` on `Migration[7.0]` (D229) ----------------------------
+
+#[tokio::test]
+async fn migration__compatibility__test_change_table_allows_if_exists_option_on_7_0() {
+    let mut m = setup().await;
+    // `t.remove :foo, if_exists: true`: loco-orm's `remove` takes no option, and the
+    // column is there, so the removal is the same.
+    m.apply(|s| {
+        s.change_table("testings", |t| t.remove("foo"));
+    })
+    .await
+    .unwrap_or_else(|e| panic!("change_table: {e}"));
+    check("L348", &m.catalog().column("testings", "foo").await.is_some());
+}
+
+#[tokio::test]
+async fn migration__compatibility__test_add_reference_allows_if_exists_option_on_7_0() {
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.add_reference("testings", "widget_id", "widgets")
+            .foreign_key(false)
+            .if_not_exists();
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_reference: {e}"));
+    check("L360", &m.catalog().column("testings", "widget_id").await.is_some());
+}
+
+// ---- comments reverted on `Migration[5.2]` (D229, PostgreSQL) ----------------------------
+
+#[tokio::test]
+async fn migration__compatibility__test_change_column_comment_can_be_reverted() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = setup().await;
+    // `revert { change_column_comment(:testings, :foo, "comment") }`: on 5.2 the reverted
+    // call is run as it is. loco-orm's comment change names both sides, so the same effect
+    // is the revert of "comment" to nothing.
+    m.apply(|s| {
+        s.revert(|s| s.change_column_comment("testings", "foo", Some("comment"), None));
+    })
+    .await
+    .unwrap_or_else(|e| panic!("migrate: {e}"));
+    let comment = m
+        .db()
+        .schema()
+        .column("testings", "foo")
+        .await
+        .unwrap_or_else(|e| panic!("column: {e}"))
+        .and_then(|c| c.comment);
+    check("L241", &(comment.as_deref() == Some("comment")));
+}
+
+#[tokio::test]
+async fn migration__compatibility__test_change_table_comment_can_be_reverted() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.revert(|s| s.change_table_comment("testings", Some("comment"), None));
+    })
+    .await
+    .unwrap_or_else(|e| panic!("migrate: {e}"));
+    let comment = m
+        .db()
+        .schema()
+        .table("testings")
+        .await
+        .unwrap_or_else(|e| panic!("table: {e}"))
+        .and_then(|t| t.comment);
+    check("L255", &comment);
 }

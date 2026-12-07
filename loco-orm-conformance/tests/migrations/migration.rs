@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use loco_orm::migrate::{Change, MigrationState, Migrations, Migrator, Schema};
 use loco_orm::raw;
-use loco_orm_conformance::mig::{Mig, Step};
+use loco_orm_conformance::mig::{self, Mig, Step};
 use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
@@ -680,4 +680,988 @@ async fn migration__test_create_table_raises_for_long_table_names() {
         .await;
     // L202 compares Rails' message text.
     check_err("L199", &r);
+}
+
+// ---- `if_exists` / `if_not_exists` / `force` (D229) ------------------------------------
+
+#[tokio::test]
+async fn migration__test_create_table_with_if_not_exists_true() {
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table_force("testings", |t| {
+            t.id();
+            t.string("foo").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table force: {e}"));
+    m.apply(|s| {
+        s.create_table_if_not_exists("testings", |t| {
+            t.id();
+            t.string("foo").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table if_not_exists: {e}"));
+    // `assert_nothing_raised` records `PG::Result` (opaque) and, on SQLite, `[]`.
+    let kept = names(&mut m, "testings").await == ["id", "foo"];
+    check("L179", &mig::returned(kept, mig::created(m.dialect())));
+}
+
+#[tokio::test]
+async fn migration__test_create_table_with_indexes_and_if_not_exists_true() {
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("people", |t| {
+            t.id();
+        });
+        s.create_table_force("testings", |t| {
+            t.id();
+            t.references("people_id", "people");
+            t.string("foo").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table force: {e}"));
+    m.apply(|s| {
+        s.create_table_if_not_exists("testings", |t| {
+            t.id();
+            t.references("people_id", "people");
+            t.string("foo").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table if_not_exists: {e}"));
+    let kept = names(&mut m, "testings").await == ["id", "people_id", "foo"];
+    check("L224", &mig::returned(kept, mig::created(m.dialect())));
+}
+
+#[tokio::test]
+async fn migration__test_create_table_with_force_true_does_not_drop_nonexisting_table() {
+    let mut m = Mig::new().await;
+    // A second connection (`Person.lease_connection.dup`) is not the first (L239,
+    // an opaque adapter object); the table is created without dropping anything.
+    m.apply(|s| {
+        s.create_table_force("testings2", |t| {
+            t.string("foo").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table force: {e}"));
+    check("L239", &m.catalog().table_exists("testings2").await);
+}
+
+#[tokio::test]
+async fn migration__test_remove_column_with_if_exists_set() {
+    let mut m = Mig::new().await;
+    let migrations = Migrations::new()
+        .add(1, "people", people())
+        .add(100, "a", add_last_name())
+        .add(101, "b", remove_last_name())
+        .add(
+            102,
+            "c",
+            Step::new(|s| s.remove_column_if_exists("people", "last_name")),
+        );
+    Migrator::new(m.db(), migrations.clone())
+        .up_to(100)
+        .await
+        .unwrap_or_else(|e| panic!("migration_a: {e}"));
+    check(
+        "L324",
+        &names(&mut m, "people").await.contains(&"last_name".into()),
+    );
+    Migrator::new(m.db(), migrations.clone())
+        .up_to(101)
+        .await
+        .unwrap_or_else(|e| panic!("migration_b: {e}"));
+    check(
+        "L327",
+        &!names(&mut m, "people").await.contains(&"last_name".into()),
+    );
+    Migrator::new(m.db(), migrations)
+        .up_to(102)
+        .await
+        .unwrap_or_else(|e| panic!("migration_c: {e}"));
+    check(
+        "L331",
+        &!names(&mut m, "people").await.contains(&"last_name".into()),
+    );
+}
+
+/// `migration_a` adds `people.last_name` as `a`, `migration_b` adds it again as `b`
+/// with `if_not_exists: true`.
+async fn add_twice(
+    a: impl Fn(&mut loco_orm::migrate::ColumnBuilder) + Send + Sync + 'static,
+    b: impl Fn(&mut loco_orm::migrate::ColumnBuilder) + Send + Sync + 'static,
+    keys: [&str; 2],
+) {
+    let mut m = Mig::new().await;
+    let migrations = Migrations::new()
+        .add(1, "people", people())
+        .add(
+            100,
+            "a",
+            Step::new(move |s| s.add_column("people", "last_name", &a)),
+        )
+        .add(
+            101,
+            "b",
+            Step::new(move |s| s.add_column_if_not_exists("people", "last_name", &b)),
+        );
+    Migrator::new(m.db(), migrations.clone())
+        .up_to(100)
+        .await
+        .unwrap_or_else(|e| panic!("migration_a: {e}"));
+    check(
+        keys[0],
+        &names(&mut m, "people").await.contains(&"last_name".into()),
+    );
+    Migrator::new(m.db(), migrations)
+        .up_to(101)
+        .await
+        .unwrap_or_else(|e| panic!("migration_b: {e}"));
+    check(
+        keys[1],
+        &names(&mut m, "people").await.contains(&"last_name".into()),
+    );
+}
+
+#[tokio::test]
+async fn migration__test_add_column_with_if_not_exists_set_to_true() {
+    add_twice(
+        |c| {
+            c.string().null();
+        },
+        |c| {
+            c.string().null();
+        },
+        ["L382", "L384"],
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn migration__test_add_column_with_casted_type_if_not_exists_set_to_true() {
+    // `:char` on PostgreSQL, `:blob` elsewhere.
+    if Dialect::current() == Dialect::Postgres {
+        add_twice(
+            |c| {
+                c.char(1).null();
+            },
+            |c| {
+                c.char(1).null();
+            },
+            ["L412", "L414"],
+        )
+        .await;
+    } else {
+        add_twice(
+            |c| {
+                c.binary().null();
+            },
+            |c| {
+                c.binary().null();
+            },
+            ["L412", "L414"],
+        )
+        .await;
+    }
+}
+
+#[tokio::test]
+async fn migration__test_add_column_with_if_not_exists_set_to_true_does_not_raise_if_type_is_different(
+) {
+    add_twice(
+        |c| {
+            c.string().null();
+        },
+        |c| {
+            c.boolean().null();
+        },
+        ["L440", "L442"],
+    )
+    .await;
+}
+
+// ---- the internal metadata table (D229) -------------------------------------------------
+
+use loco_orm::migrate::InternalMetadata;
+
+#[tokio::test]
+async fn migration__test_internal_metadata_table_name() {
+    let _cx = Cx::new(&[]).await;
+    // `ActiveRecord::Base.table_name_prefix = "p_"` and `internal_metadata_table_name =
+    // "changed"` are the metadata's own naming: its table, then with the affixes around it.
+    check("L691", &InternalMetadata::new().name());
+    check("L695", &InternalMetadata::new().named_with("p_", "_s").name());
+    check(
+        "L698",
+        &InternalMetadata::new()
+            .table("changed")
+            .named_with("p_", "_s")
+            .name(),
+    );
+    check("L702", &InternalMetadata::new().table("changed").name());
+}
+
+#[tokio::test]
+async fn migration__test_internal_metadata_stores_environment() {
+    let m = Mig::new().await;
+    Migrator::new(m.db(), valid())
+        .environment("arunit")
+        .up()
+        .await
+        .unwrap_or_else(|e| panic!("migrator.up: {e}"));
+    let stored = InternalMetadata::new()
+        .get(m.db(), "environment")
+        .await
+        .unwrap_or_else(|e| panic!("get: {e}"));
+    check("L714", &stored);
+}
+
+#[tokio::test]
+async fn migration__test_internal_metadata_stores_environment_when_migration_fails() {
+    let m = Mig::new().await;
+    let broken = Migrations::new().add(
+        101,
+        "broken",
+        Step::new(|s| s.execute("SELECT broken FROM no_such_table")),
+    );
+    let r = Migrator::new(m.db(), broken).environment("arunit").up().await;
+    check_err("L729", &r);
+    let stored = InternalMetadata::new()
+        .get(m.db(), "environment")
+        .await
+        .unwrap_or_else(|e| panic!("get: {e}"));
+    check("L730", &stored);
+}
+
+#[tokio::test]
+async fn migration__test_internal_metadata_stores_environment_when_other_data_exists() {
+    let m = Mig::new().await;
+    let metadata = InternalMetadata::new();
+    metadata
+        .create_table(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("create_table: {e}"));
+    metadata
+        .set(m.db(), "foo", "bar")
+        .await
+        .unwrap_or_else(|e| panic!("set: {e}"));
+    Migrator::new(m.db(), valid())
+        .environment("arunit")
+        .up()
+        .await
+        .unwrap_or_else(|e| panic!("migrator.up: {e}"));
+    let get = |key: &'static str| {
+        let metadata = metadata.clone();
+        let db = m.db();
+        async move {
+            metadata
+                .get(db, key)
+                .await
+                .unwrap_or_else(|e| panic!("get: {e}"))
+        }
+    };
+    check("L742", &get("environment").await);
+    check("L743", &get("foo").await);
+}
+
+#[tokio::test]
+async fn migration__test_internal_metadata_not_used_when_not_enabled() {
+    let m = Mig::new().await;
+    let metadata = InternalMetadata::new().enabled(false);
+    check("L752", &metadata.is_enabled());
+    check(
+        "L753",
+        &metadata
+            .table_exists(m.db())
+            .await
+            .unwrap_or_else(|e| panic!("table_exists: {e}")),
+    );
+    Migrator::new(m.db(), valid())
+        .environment("arunit")
+        .internal_metadata(metadata.clone())
+        .up()
+        .await
+        .unwrap_or_else(|e| panic!("migrator.up: {e}"));
+    check(
+        "L759",
+        &metadata
+            .get(m.db(), "environment")
+            .await
+            .unwrap_or_else(|e| panic!("get: {e}")),
+    );
+    check(
+        "L760",
+        &metadata
+            .table_exists(m.db())
+            .await
+            .unwrap_or_else(|e| panic!("table_exists: {e}")),
+    );
+}
+
+#[tokio::test]
+async fn migration__test_inserting_a_new_entry_into_internal_metadata() {
+    let m = Mig::new().await;
+    let metadata = InternalMetadata::new();
+    metadata
+        .create_table(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("create_table: {e}"));
+    metadata
+        .set(m.db(), "version", "foo")
+        .await
+        .unwrap_or_else(|e| panic!("set: {e}"));
+    check(
+        "L768",
+        &metadata
+            .get(m.db(), "version")
+            .await
+            .unwrap_or_else(|e| panic!("get: {e}")),
+    );
+}
+
+#[tokio::test]
+async fn migration__test_updating_an_existing_entry_into_internal_metadata() {
+    let m = Mig::new().await;
+    let metadata = InternalMetadata::new();
+    metadata
+        .create_table(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("create_table: {e}"));
+    let set = |value: &'static str| {
+        let metadata = metadata.clone();
+        let db = m.db();
+        async move {
+            metadata
+                .set(db, "version", value)
+                .await
+                .unwrap_or_else(|e| panic!("set: {e}"));
+        }
+    };
+    let read = || {
+        let metadata = metadata.clone();
+        let db = m.db();
+        async move {
+            let value = metadata
+                .get(db, "version")
+                .await
+                .unwrap_or_else(|e| panic!("get: {e}"));
+            let at = metadata
+                .updated_at(db, "version")
+                .await
+                .unwrap_or_else(|e| panic!("updated_at: {e}"));
+            (value, at)
+        }
+    };
+    set("foo").await;
+    let (value, updated_at) = read().await;
+    check("L776", &value);
+    // The same value does not touch the timestamp.
+    set("foo").await;
+    let (value, again) = read().await;
+    check("L780", &value);
+    check("L781", &again.map(|t| t.and_utc()));
+    // A new value does.
+    set("not_foo").await;
+    let (value, changed) = read().await;
+    check("L785", &value);
+    check("L786", &changed.map(|t| t.and_utc()));
+}
+
+#[tokio::test]
+async fn migration__test_internal_metadata_create_table_wont_be_affected_by_schema_cache() {
+    let m = Mig::new().await;
+    let metadata = InternalMetadata::new();
+    check(
+        "L793",
+        &!metadata
+            .table_exists(m.db())
+            .await
+            .unwrap_or_else(|e| panic!("table_exists: {e}")),
+    );
+    for (value, exists, got) in [("foo", "L798", "L801"), ("bar", "L807", "L810")] {
+        // `connection.transaction { .. raise ActiveRecord::Rollback }`: both rounds start
+        // from no table and end with none.
+        let tx = m
+            .db()
+            .begin()
+            .await
+            .unwrap_or_else(|e| panic!("begin: {e}"));
+        metadata
+            .create_table(&tx)
+            .await
+            .unwrap_or_else(|e| panic!("create_table: {e}"));
+        check(
+            exists,
+            &metadata
+                .table_exists(&tx)
+                .await
+                .unwrap_or_else(|e| panic!("table_exists: {e}")),
+        );
+        metadata
+            .set(&tx, "version", value)
+            .await
+            .unwrap_or_else(|e| panic!("set: {e}"));
+        check(
+            got,
+            &metadata
+                .get(&tx, "version")
+                .await
+                .unwrap_or_else(|e| panic!("get: {e}")),
+        );
+        tx.rollback()
+            .await
+            .unwrap_or_else(|e| panic!("rollback: {e}"));
+    }
+}
+
+// ---- table name prefix and suffix (D229) ------------------------------------------------
+
+use loco_orm::migrate::TableNames;
+use loco_orm_conformance::ar::mg::{AwesomeThing, Reminder, Thing};
+
+#[tokio::test]
+async fn migration__test_schema_migrations_table_name() {
+    let m = Mig::new().await;
+    let ledger = |f: fn(Migrator<'_>) -> Migrator<'_>| {
+        f(Migrator::new(m.db(), Migrations::new()))
+            .ledger_table_name()
+            .to_owned()
+    };
+    check("L671", &ledger(|migrator| migrator));
+    let affixes = TableNames::new("prefix_", "_suffix");
+    check(
+        "L675",
+        &Migrator::new(m.db(), Migrations::new())
+            .table_names(&affixes)
+            .ledger_table_name()
+            .to_owned(),
+    );
+    check(
+        "L678",
+        &Migrator::new(m.db(), Migrations::new())
+            .ledger_table("changed")
+            .table_names(&affixes)
+            .ledger_table_name()
+            .to_owned(),
+    );
+    check(
+        "L682",
+        &Migrator::new(m.db(), Migrations::new())
+            .ledger_table("changed")
+            .ledger_table_name()
+            .to_owned(),
+    );
+}
+
+/// `WeNeedThings` and `RenameThings`, under `p_` and `_s`.
+fn things() -> Migrations {
+    Migrations::new()
+        .table_names(&TableNames::new("p_", "_s"))
+        .add(
+            1,
+            "we_need_things",
+            Step::new(|s| {
+                s.create_table("things", |t| {
+                    t.id();
+                    t.text("content").null();
+                });
+            }),
+        )
+        .add(
+            2,
+            "rename_things",
+            Step::new(|s| s.rename_table("things", "awesome_things")),
+        )
+}
+
+#[tokio::test]
+async fn migration__test_rename_table_with_prefix_and_suffix() {
+    let mut m = Mig::new().await;
+    // `assert_not_predicate Thing, :table_exists?` records that the assertion held.
+    check("L872", &!m.catalog().table_exists("p_things_s").await);
+    let migrator = Migrator::new(m.db(), things());
+    migrator
+        .up_to(1)
+        .await
+        .unwrap_or_else(|e| panic!("WeNeedThings.up: {e}"));
+    check("L878", &m.catalog().table_exists("p_things_s").await);
+    let thing = Thing::new()
+        .content("hello world")
+        .create(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("Thing.create: {e}"));
+    check("L881", &thing);
+    let first = Thing::query()
+        .order_by(Thing::id.asc())
+        .first(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("Thing.first: {e}"));
+    check("L882", &first.and_then(|t| t.content));
+    migrator
+        .up()
+        .await
+        .unwrap_or_else(|e| panic!("RenameThings.up: {e}"));
+    let renamed = AwesomeThing::query()
+        .order_by(AwesomeThing::id.asc())
+        .first(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("Thing.first: {e}"));
+    check("L887", &renamed.and_then(|t| t.content));
+}
+
+#[tokio::test]
+async fn migration__test_add_drop_table_with_prefix_and_suffix() {
+    let mut m = Mig::new().await;
+    check(
+        "L894",
+        &!m.catalog().table_exists("prefix_reminders_suffix").await,
+    );
+    let migrations = Migrations::new()
+        .table_names(&TableNames::new("prefix_", "_suffix"))
+        .add(1, "we_need_reminders", reminders());
+    let migrator = Migrator::new(m.db(), migrations);
+    migrator
+        .up()
+        .await
+        .unwrap_or_else(|e| panic!("WeNeedReminders.up: {e}"));
+    check("L900", &m.catalog().table_exists("prefix_reminders_suffix").await);
+    let at = chrono::NaiveDate::from_ymd_opt(2026, 12, 2)
+        .unwrap_or_else(|| panic!("date"))
+        .and_hms_opt(17, 9, 20)
+        .unwrap_or_else(|| panic!("time"));
+    let reminder = Reminder::new()
+        .content("hello world")
+        .remind_at(at)
+        .create(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("Reminder.create: {e}"));
+    check("L902", &reminder);
+    let first = Reminder::query()
+        .order_by(Reminder::id.asc())
+        .first(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("Reminder.first: {e}"));
+    check("L903", &first.and_then(|r| r.content));
+    migrator
+        .down(1)
+        .await
+        .unwrap_or_else(|e| panic!("WeNeedReminders.down: {e}"));
+    let r = Reminder::query()
+        .order_by(Reminder::id.asc())
+        .first(m.db())
+        .await;
+    check_err("L906", &r);
+}
+
+/// `WeNeedReminders`.
+fn reminders() -> Step {
+    Step::new(|s| {
+        s.create_table("reminders", |t| {
+            t.id();
+            t.text("content").null();
+            t.datetime("remind_at").null();
+        });
+    })
+}
+
+// ---- `change_table(.., bulk: true)` (D229, PostgreSQL) ----------------------------------
+
+use loco_orm::migrate::TableBuilder;
+use loco_orm::reflect::{DbColumn, DbIndex, Reflect};
+use loco_orm_conformance::ar::assoc::s2::rails_type;
+use loco_orm_conformance::mig::Sym;
+
+/// `BulkAlterTableMigrationsTest#setup`: `create_table(:delete_me)`.
+async fn delete_me() -> Mig {
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("delete_me", |t| {
+            t.id();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    m
+}
+
+/// `with_bulk_change_table`: `change_table(:delete_me, bulk: true, &block)`; how many
+/// statements it sent.
+async fn bulk(m: &mut Mig, block: fn(&mut TableBuilder)) -> u32 {
+    m.apply_counted(move |s| s.change_table_bulk("delete_me", block))
+        .await
+        .unwrap_or_else(|e| panic!("change_table bulk: {e}"))
+        .iter()
+        .sum()
+}
+
+/// `columns`.
+async fn columns(m: &Mig) -> Vec<DbColumn> {
+    m.db()
+        .schema()
+        .columns("delete_me")
+        .await
+        .unwrap_or_else(|e| panic!("columns: {e}"))
+}
+
+/// `column(name)`'s name: `None` when there is no such column.
+async fn column(m: &Mig, name: &str) -> Option<String> {
+    columns(m).await.into_iter().find(|c| c.name == name).map(|c| c.name)
+}
+
+/// `indexes`.
+async fn indexes(m: &Mig) -> Vec<DbIndex> {
+    m.db()
+        .schema()
+        .indexes("delete_me")
+        .await
+        .unwrap_or_else(|e| panic!("indexes: {e}"))
+}
+
+#[tokio::test]
+async fn migration__test_adding_multiple_columns() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = delete_me().await;
+    let count = bulk(&mut m, |t| {
+        t.string("name").null();
+        t.string("qualification").null();
+        t.string("experience").null();
+        t.integer("age").null().default(0);
+        t.date("birthdate").null().comment("This is a comment");
+        t.timestamps().null();
+    })
+    .await;
+    // One `ALTER TABLE` for the six columns, one `COMMENT ON COLUMN`.
+    check("L1265", &count);
+    let all = columns(&m).await;
+    check("L1275", &all.len());
+    for (key, name) in [
+        ("L1276", "name"),
+        ("L1276#1", "qualification"),
+        ("L1276#2", "experience"),
+    ] {
+        let c = all.iter().find(|c| c.name == name);
+        check(key, &c.map(|c| Sym::new(rails_type(c.ty))));
+    }
+    let age = all.iter().find(|c| c.name == "age");
+    check("L1277", &age.and_then(|c| c.default_text().map(str::to_owned)));
+    let birthdate = all.iter().find(|c| c.name == "birthdate");
+    check("L1278", &birthdate.and_then(|c| c.comment.clone()));
+}
+
+#[tokio::test]
+async fn migration__test_rename_columns() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = delete_me().await;
+    bulk(&mut m, |t| {
+        t.string("qualification").null();
+    })
+    .await;
+    check("L1286", &column(&m, "qualification").await.is_some());
+    bulk(&mut m, |t| {
+        t.rename("qualification", "experience");
+        t.string("qualification_experience").null();
+    })
+    .await;
+    check("L1293", &column(&m, "qualification").await);
+    check("L1294", &column(&m, "experience").await.is_some());
+    check("L1295", &column(&m, "qualification_experience").await.is_some());
+}
+
+#[tokio::test]
+async fn migration__test_removing_columns() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = delete_me().await;
+    bulk(&mut m, |t| {
+        t.string("qualification").null();
+        t.string("experience").null();
+    })
+    .await;
+    check("L1303", &column(&m, "qualification").await.is_some());
+    check("L1303#1", &column(&m, "experience").await.is_some());
+    let count = bulk(&mut m, |t| {
+        t.remove("qualification");
+        t.remove("experience");
+        t.string("qualification_experience").null();
+    })
+    .await;
+    check("L1305", &count);
+    check("L1312", &column(&m, "qualification").await);
+    check("L1312#1", &column(&m, "experience").await);
+    check("L1313", &column(&m, "qualification_experience").await.is_some());
+}
+
+#[tokio::test]
+async fn migration__test_adding_timestamps() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = delete_me().await;
+    bulk(&mut m, |t| {
+        t.string("title").null();
+    })
+    .await;
+    check("L1321", &column(&m, "title").await.is_some());
+    let count = bulk(&mut m, |t| {
+        t.timestamps();
+        t.remove("title");
+    })
+    .await;
+    check("L1323", &count);
+    check("L1330", &column(&m, "created_at").await.is_some());
+    check("L1330#1", &column(&m, "updated_at").await.is_some());
+    check("L1331", &column(&m, "title").await);
+}
+
+#[tokio::test]
+async fn migration__test_removing_timestamps() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = delete_me().await;
+    bulk(&mut m, |t| {
+        t.timestamps();
+    })
+    .await;
+    check("L1339", &column(&m, "created_at").await.is_some());
+    check("L1339#1", &column(&m, "updated_at").await.is_some());
+    let count = bulk(&mut m, |t| {
+        t.remove("created_at");
+        t.remove("updated_at");
+        t.string("title").null();
+    })
+    .await;
+    check("L1341", &count);
+    check("L1348", &column(&m, "created_at").await);
+    check("L1348#1", &column(&m, "updated_at").await);
+    check("L1349", &column(&m, "title").await.is_some());
+}
+
+#[tokio::test]
+async fn migration__test_adding_indexes() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = delete_me().await;
+    bulk(&mut m, |t| {
+        t.string("username").null();
+        t.string("name").null();
+        t.integer("age").null();
+    })
+    .await;
+    let count = bulk(&mut m, |t| {
+        t.index("username").unique().name("awesome_username_index");
+        t.index(["name", "age"]).comment("This is a comment");
+    })
+    .await;
+    // Two `CREATE INDEX` and the `COMMENT ON INDEX`.
+    check("L1368", &count);
+    let all = indexes(&m).await;
+    check("L1375", &all.len());
+    let by_name = |name: &str| all.iter().find(|i| i.name == name);
+    let name_age = by_name("index_delete_me_on_name_and_age");
+    check(
+        "L1378",
+        &name_age.map(|i| {
+            let mut columns = i.columns.clone();
+            columns.sort();
+            columns
+        }),
+    );
+    check("L1379", &name_age.and_then(|i| i.comment.clone()));
+    check("L1380", &name_age.map(|i| i.unique));
+    check("L1382", &by_name("awesome_username_index").map(|i| i.unique));
+}
+
+#[tokio::test]
+async fn migration__test_removing_index() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = delete_me().await;
+    bulk(&mut m, |t| {
+        t.string("name").null();
+        t.index("name");
+    })
+    .await;
+    check(
+        "L1391",
+        &indexes(&m)
+            .await
+            .iter()
+            .any(|i| i.name == "index_delete_me_on_name"),
+    );
+    let count = bulk(&mut m, |t| {
+        t.remove_index("name");
+        t.index("name").name("new_name_index").unique();
+    })
+    .await;
+    check("L1402", &count);
+    let all = indexes(&m).await;
+    check(
+        "L1409",
+        &all.iter()
+            .find(|i| i.name == "index_delete_me_on_name")
+            .map(|i| i.name.clone()),
+    );
+    check(
+        "L1412",
+        &all.iter().find(|i| i.name == "new_name_index").map(|i| i.unique),
+    );
+}
+
+#[tokio::test]
+async fn migration__test_changing_index() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = delete_me().await;
+    bulk(&mut m, |t| {
+        t.string("username").null();
+        t.index("username").name("username_index");
+    })
+    .await;
+    let all = indexes(&m).await;
+    check("L1523", &all.iter().any(|i| i.name == "username_index"));
+    check(
+        "L1524",
+        &all.iter().find(|i| i.name == "username_index").map(|i| i.unique),
+    );
+    let count = bulk(&mut m, |t| {
+        t.remove_index("username").name("username_index");
+        t.index("username").name("username_index").unique();
+    })
+    .await;
+    check("L1535", &count);
+    let all = indexes(&m).await;
+    check("L1542", &all.iter().any(|i| i.name == "username_index"));
+    check(
+        "L1543",
+        &all.iter().find(|i| i.name == "username_index").map(|i| i.unique),
+    );
+}
+
+#[tokio::test]
+async fn migration__test_default_functions_on_columns() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = delete_me().await;
+    bulk(&mut m, |t| {
+        t.string("name").null().default_sql("gen_random_uuid()");
+    })
+    .await;
+    let name = columns(&m)
+        .await
+        .into_iter()
+        .find(|c| c.name == "name");
+    check("L1487", &name.as_ref().and_then(|c| c.default_text().map(str::to_owned)));
+    check(
+        "L1490",
+        &name.as_ref().and_then(|c| c.default_expression().map(str::to_owned)),
+    );
+    m.execute("INSERT INTO delete_me DEFAULT VALUES")
+        .await
+        .unwrap_or_else(|e| panic!("insert: {e}"));
+    let uuid: (String,) = raw::query("SELECT name FROM delete_me ORDER BY id")
+        .one(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("select: {e}"));
+    check_match("L1498", &uuid.0, r"\A(.+)-(.+)-(.+)-(.+)\z");
+}
+
+/// `RevertBulkAlterTableMigrationsTest`'s `people` with `column1` and `column2`, then the
+/// migration that adds them in bulk, undone.
+#[tokio::test]
+async fn migration__test_bulk_revert() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("people", |t| {
+            t.id();
+            t.string("first_name").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("people: {e}"));
+    m.apply(|s| {
+        s.change_table_bulk("people", |t| {
+            t.string("column1").null();
+            t.string("column2").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("bulk: {e}"));
+    let has = |m: &mut Mig, name: &'static str| {
+        let columns = m.catalog().column_names("people");
+        async move { columns.await.contains(&name.to_owned()) }
+    };
+    check("L1587", &has(&mut m, "column1").await);
+    check("L1588", &has(&mut m, "column2").await);
+    let counts = m
+        .revert_counted()
+        .await
+        .unwrap_or_else(|e| panic!("down: {e}"));
+    check("L1603", &counts.iter().sum::<u32>());
+    // `assert_no_column` records that the assertion held.
+    check("L1607", &!has(&mut m, "column1").await);
+    check("L1608", &!has(&mut m, "column2").await);
+}
+
+#[tokio::test]
+async fn migration__test_bulk_revert_with_table_name_prefix() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = Mig::new().await;
+    let migrations = Migrations::new()
+        .table_names(&TableNames::new("prefix_", ""))
+        .add(
+            1,
+            "create_testings",
+            Step::new(|s| {
+                s.create_table_force("testings", |t| {
+                    t.id();
+                });
+            }),
+        )
+        .add(
+            2,
+            "bulk",
+            Step::new(|s| {
+                s.change_table_bulk("testings", |t| {
+                    t.string("foo").null();
+                    t.string("bar").null();
+                    t.index("foo");
+                });
+            }),
+        );
+    let migrator = Migrator::new(m.db(), migrations);
+    migrator
+        .up()
+        .await
+        .unwrap_or_else(|e| panic!("migrate up: {e}"));
+    check(
+        "L1628",
+        &m.catalog().column_names("prefix_testings").await.contains(&"foo".to_owned()),
+    );
+    migrator
+        .down(1)
+        .await
+        .unwrap_or_else(|e| panic!("migrate down: {e}"));
+    check(
+        "L1631",
+        &m.catalog().column_names("prefix_testings").await.contains(&"foo".to_owned()),
+    );
 }

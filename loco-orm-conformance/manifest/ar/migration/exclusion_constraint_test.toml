@@ -74,7 +74,7 @@ area = "migrations"
 ruby = "test_add_exclusion_constraint_deferrable_invalid"
 class = "ActiveRecord::Migration::ExclusionConstraintTest"
 kind = "def"
-status = "deferred(exclusion-constraint)"
+status = "compile-fail"
 
 [[test]]
 id = "migration__exclusion_constraint__test_added_exclusion_constraint_ensures_valid_values"

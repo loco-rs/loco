@@ -497,7 +497,7 @@ area = "migrations"
 ruby = "test_remove_column_with_if_exists_raises_error"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(ddl-if-exists)"
+status = "compile-fail"
 tags = ["t1e:was:compile-fail", "g2:was:deferred(change-table)"]
 
 [[test]]
@@ -507,5 +507,5 @@ area = "migrations"
 ruby = "test_add_column_with_if_not_exists_raises_error"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(ddl-if-exists)"
+status = "compile-fail"
 tags = ["t1e:was:compile-fail", "g2:was:deferred(change-table)"]

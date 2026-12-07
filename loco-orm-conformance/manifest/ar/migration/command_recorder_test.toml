@@ -293,7 +293,7 @@ area = "migrations"
 ruby = "test_invert_change_column_comment"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "deferred(schema-comments)"
+status = "compile-fail"
 
 [[test]]
 id = "migration__command_recorder__test_invert_change_column_comment_with_from_and_to"
@@ -320,7 +320,7 @@ area = "migrations"
 ruby = "test_invert_change_table_comment"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "deferred(schema-comments)"
+status = "compile-fail"
 
 [[test]]
 id = "migration__command_recorder__test_invert_change_table_comment_with_from_and_to"
