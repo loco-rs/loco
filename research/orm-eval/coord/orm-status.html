@@ -69,11 +69,11 @@ ol.next li{margin-bottom:8px}
     <div class="top">
       <div>
         <h1>Verify 59 is green: default scopes, <code>create_with</code>, <code>rewhere</code> and <code>extending</code> are in</h1>
-        <p class="lede">Verify 59 passed every tier on 7 December. Since verify 58: DS added default scopes on 7- and 8-table joins, <code>regroup</code>, <code>reselect</code>, typed <code>extending</code>, and new records built through a relation now start from its scope. It passes 3,329 of Rails&#39; ActiveRecord behaviour tests on SQLite and 3,380 on Postgres, up 52 on each; the share dips to 84.8% because DS turned 85 parked tests into ported ones, and some of those wait on the next wave. SA and CR are accepted and merge next; seven units are in another round, each told to build what it had marked as out of reach.</p>
+        <p class="lede">Verify 59 passed every tier on 7 December. Since verify 58: DS added default scopes on 7- and 8-table joins, <code>regroup</code>, <code>reselect</code>, typed <code>extending</code>, and new records built through a relation now start from its scope. It passes 3,329 of Rails&#39; ActiveRecord behaviour tests on SQLite and 3,380 on Postgres, up 52 on each; the share dips to 84.8% because DS turned 85 parked tests into ported ones, and some of those wait on the next wave. Since then: SA is merged and verifying as verify 60. Five more units are reviewed and accepted, and they merge as the next batch once verify 60 is green: HB, TO, VA, AU and CR.</p>
       </div>
       <div>
         <div class="key"><b>~68%</b><span>of the whole project done (estimate: Rails tests passing are 80%, SQL matches Arel on every test, the SQL writer is done, the API audit fixes are merged, Loco runs on the ORM; the maturity rounds have not started).</span></div>
-        <p class="asof">As of 7 December 2026, 14:45 UTC. Numbers are from numbered verify 59 (every tier green). Branch claude/zen-cerf-rrf4oa.</p>
+        <p class="asof">As of 7 December 2026, 15:35 UTC. Numbers are from numbered verify 59 (every tier green); verify 60 is running. Branch claude/zen-cerf-rrf4oa.</p>
       </div>
     </div>
     <div class="route" aria-label="Phase route"><div class="stops" id="stops"></div></div>
@@ -104,10 +104,30 @@ ol.next li{margin-bottom:8px}
     <div>
       <h2>What happens next</h2>
       <ol class="next">
-        <li>Merging next, as one batch: SA (rejects what Rails rejects: keyless <code>first</code>, through writers over a has_many source, unchecked upsert targets) and CR (relations over composite keys, database-generated key parts).</li>
-        <li>In another round, each building what it had parked: VA (declarative associated validation, index-aware uniqueness), JS (automatic aliasing of scope joins), SO (soft delete through eager loading and joins), HB (typed reflection, habtm join-table default), RR (<code>no_touching</code>, <code>suppress</code>, virtual attributes), TO (default isolation on implicit writes, <code>with_lock</code>), AU (callbacks that write inside the transaction).</li>
-        <li>Next wave: joins and preloads inside default scopes, which need a model-level default load list.</li>
-        <li>A watchdog checks every unit every 20 minutes; a unit quiet for 30 minutes is woken.</li>
+        <li><b>Verifying now (verify 60):</b> SA. It rejects what Rails rejects: keyless <code>first</code>, through writers over a has_many source, and upsert targets that are not a key or unique index.</li>
+        <li><b>Next batch, all reviewed and accepted:</b>
+          <ul>
+            <li>HB: habtm and typed reflection.</li>
+            <li>TO: transaction options. Isolation levels, read-only, lock and statement timeouts, retry, default isolation on implicit writes, <code>Db::with_lock</code>, lazy <code>BEGIN</code>.</li>
+            <li>VA: declarative associated validation and <code>size(..)</code>.</li>
+            <li>AU: association callbacks. <code>clear</code> fires none, as in Rails, and three autosave-callback rows are ported.</li>
+            <li>CR: database-generated composite key parts, and a fix for composite-key parents written into single-column foreign keys.</li>
+          </ul>
+        </li>
+        <li><b>Still in progress:</b>
+          <ul>
+            <li>SO, JS and RR: verifying their next round.</li>
+            <li>HC: newly split from HB. It builds nested habtm, <code>set_ids</code>, typed polymorphic keys, aggregate reflection and counter-cache options.</li>
+            <li>AU round 4: callback ordering with draft values.</li>
+          </ul>
+        </li>
+        <li><b>Next wave:</b>
+          <ul>
+            <li>Index-aware uniqueness validation (10 rows).</li>
+            <li>Joins and preloads inside default scopes.</li>
+          </ul>
+        </li>
+        <li>A watchdog checks every unit every 20 minutes and wakes any unit that has been quiet for 30.</li>
       </ol>
       <p class="asof" style="margin-top:14px">Work now fans out to about ten Sonnet cloud sessions on their own machines and branches (D117), merged here; Sonnet floor 70% of output tokens. Every unit is read by an Opus reviewer before merge (D135).</p>
     </div>
