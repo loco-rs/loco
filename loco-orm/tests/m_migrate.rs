@@ -211,6 +211,7 @@ fn every_inverse_carries_arguments() {
     let RecordedOp::DropTable {
         name,
         definition: Some(table),
+        ..
     } = &ops[9]
     else {
         panic!("{:?}", ops[9]);

@@ -7,7 +7,7 @@
 //! `SchemaDumper.dump` is the real dump of one small table. The schema file is migration
 //! source, so Rails' `schema.rb` is `schema.rs`.
 use loco_orm::migrate::{
-    DatabaseTasks, DbConfig, DumpOptions, MigrateOptions, Migrations, SchemaFile, SchemaFormat,
+    InternalMetadata, DatabaseTasks, DbConfig, DumpOptions, MigrateOptions, Migrations, SchemaFile, SchemaFormat,
 };
 use loco_orm::{ConnectOptions, Db};
 use loco_orm_conformance::mig::{Mig, Step};
@@ -543,4 +543,101 @@ async fn tasks__database_tasks__test_check_dump_filename_for_fmt_format_with_non
     let tasks = DatabaseTasks::new("/tmp");
     let path = path_text(tasks.schema_dump_path(&dev("secondary"), SchemaFormat::Source, None));
     check("L1784", &rails_name(path.unwrap_or_default()));
+}
+
+// ---- protected environments (D229) -----------------------------------------------------
+
+/// The scratch database holds one migration and `ar_internal_metadata` with `environment` set
+/// to `default_env`, the environment the Rails run recorded.
+async fn stored_environment_db() -> Mig {
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("people", |t| {
+            t.id();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("apply: {e}"));
+    let metadata = InternalMetadata::new();
+    metadata
+        .create_table(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("create_table: {e}"));
+    metadata
+        .set(m.db(), "environment", "default_env")
+        .await
+        .unwrap_or_else(|e| panic!("set: {e}"));
+    m
+}
+
+#[tokio::test]
+async fn tasks__database_tasks__test_raises_an_error_when_called_with_protected_environment() {
+    if rails_skipped() {
+        return;
+    }
+    let m = stored_environment_db().await;
+    let tasks = DatabaseTasks::new(tmp("protected_environment"));
+    check("L109", &tasks.protected_environment_names().to_vec());
+    // Not protected: no error.
+    tasks
+        .check_protected_environments(m.db(), "default_env")
+        .await
+        .unwrap_or_else(|e| panic!("check_protected_environments: {e}"));
+    let tasks = tasks.protected_environments(&["default_env"]);
+    check_err(
+        "L115",
+        &tasks.check_protected_environments(m.db(), "default_env").await,
+    );
+}
+
+/// Rails' `[current_env.to_sym]`: a symbol and a string name the same environment.
+#[tokio::test]
+async fn tasks__database_tasks__test_raises_an_error_when_called_with_protected_environment_which_name_is_a_symbol() {
+    if rails_skipped() {
+        return;
+    }
+    let m = stored_environment_db().await;
+    let tasks = DatabaseTasks::new(tmp("protected_environment_symbol"));
+    check("L135", &tasks.protected_environment_names().to_vec());
+    tasks
+        .check_protected_environments(m.db(), "default_env")
+        .await
+        .unwrap_or_else(|e| panic!("check_protected_environments: {e}"));
+    let tasks = tasks.protected_environments(&["default_env"]);
+    check_err(
+        "L140",
+        &tasks.check_protected_environments(m.db(), "default_env").await,
+    );
+}
+
+#[tokio::test]
+async fn tasks__database_tasks__test_raises_an_error_if_no_migrations_have_been_made() {
+    if rails_skipped() {
+        return;
+    }
+    let m = stored_environment_db().await;
+    let metadata = InternalMetadata::new();
+    check(
+        "L155",
+        &metadata
+            .table_exists(m.db())
+            .await
+            .unwrap_or_else(|e| panic!("table_exists: {e}")),
+    );
+    metadata
+        .drop_table(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("drop_table: {e}"));
+    check(
+        "L157",
+        &!metadata
+            .table_exists(m.db())
+            .await
+            .unwrap_or_else(|e| panic!("table_exists: {e}")),
+    );
+    let tasks = DatabaseTasks::new(tmp("no_migrations"));
+    check_err(
+        "L159",
+        &tasks.check_protected_environments(m.db(), "default_env").await,
+    );
 }

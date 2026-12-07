@@ -11,8 +11,8 @@ use std::fmt::Write as _;
 use super::dialect::Sqlite;
 use super::sql::{Sink, SinkExt, SqlBuf};
 use crate::ast::ddl::{
-    CheckDef, ColType, CollationDef, ColumnDef, DdlOp, DefaultDef, FkAction, ForeignKeyDef,
-    IndexDef, Precision, TableDef,
+    CheckDef, ColType, CollationDef, ColumnDef, DdlOp, DefaultDef, Deferral, ExclusionDef,
+    FkAction, ForeignKeyDef, IndexDef, Precision, TableDef, UniqueDef,
 };
 use crate::error::{Dialect, Error, Result};
 use crate::types::Bind;
@@ -399,7 +399,12 @@ fn inline_foreign_key(fk: &ForeignKeyDef, dialect: Dialect) -> Result<String> {
 }
 
 /// `CREATE TABLE`, under `as_name` (the rebuild's `<table>__new`) when given.
-fn create_table(def: &TableDef, as_name: &str, dialect: Dialect) -> Result<Vec<String>> {
+fn create_table(
+    def: &TableDef,
+    as_name: &str,
+    dialect: Dialect,
+    if_not_exists: bool,
+) -> Result<Vec<String>> {
     let mut items: Vec<String> = Vec::new();
     for column in &def.columns {
         items.push(format!(
@@ -443,7 +448,11 @@ fn create_table(def: &TableDef, as_name: &str, dialect: Dialect) -> Result<Vec<S
         return Err(unsupported("a deferrable foreign key", dialect));
     }
     items.extend(inline);
-    let mut statement = format!("CREATE TABLE {}", quote_table(as_name));
+    let mut statement = format!(
+        "CREATE TABLE {}{}",
+        if if_not_exists { "IF NOT EXISTS " } else { "" },
+        quote_table(as_name)
+    );
     if !items.is_empty() {
         let mut first = true;
         statement.push_str(" ( ");
@@ -459,6 +468,14 @@ fn create_table(def: &TableDef, as_name: &str, dialect: Dialect) -> Result<Vec<S
     Ok(out)
 }
 
+/// A comment's text, or `NULL` for none; a blank one is none, as in Rails.
+fn comment_literal(text: Option<&str>) -> String {
+    match text {
+        Some(text) if !text.trim().is_empty() => text_literal(text),
+        _ => "NULL".to_owned(),
+    }
+}
+
 fn comments(table: &str, columns: &[ColumnDef], dialect: Dialect) -> Vec<String> {
     if dialect != Dialect::Postgres {
         return Vec::new();
@@ -471,14 +488,33 @@ fn comments(table: &str, columns: &[ColumnDef], dialect: Dialect) -> Vec<String>
                     "COMMENT ON COLUMN {}.{} IS {}",
                     quote_table(table),
                     quote(&c.name),
-                    text_literal(text)
+                    comment_literal(Some(text))
                 )
             })
         })
         .collect()
 }
 
-fn create_index(index: &IndexDef, dialect: Dialect) -> Result<String> {
+/// `CREATE INDEX`, and its `COMMENT ON INDEX` (PostgreSQL).
+fn create_index_with_comment(
+    index: &IndexDef,
+    dialect: Dialect,
+    if_not_exists: bool,
+) -> Result<Vec<String>> {
+    let mut out = vec![create_index(index, dialect, if_not_exists)?];
+    if dialect == Dialect::Postgres
+        && let Some(text) = &index.comment
+    {
+        out.push(format!(
+            "COMMENT ON INDEX {} IS {}",
+            quote(&index.name),
+            comment_literal(Some(text))
+        ));
+    }
+    Ok(out)
+}
+
+fn create_index(index: &IndexDef, dialect: Dialect, if_not_exists: bool) -> Result<String> {
     let pg = dialect == Dialect::Postgres;
     let mut sql = String::from("CREATE ");
     if index.unique {
@@ -487,6 +523,9 @@ fn create_index(index: &IndexDef, dialect: Dialect) -> Result<String> {
     sql.push_str("INDEX ");
     if index.concurrently && pg {
         sql.push_str("CONCURRENTLY ");
+    }
+    if if_not_exists {
+        sql.push_str("IF NOT EXISTS ");
     }
     let _ = write!(
         sql,
@@ -569,6 +608,101 @@ fn add_check(table: &str, check: &CheckDef) -> String {
     ) + if check.validate { "" } else { " NOT VALID" }
 }
 
+/// `VALIDATE CONSTRAINT`; SQLite has no `NOT VALID` state, so nothing is left to validate.
+fn validate_constraint(table: &str, name: &str, dialect: Dialect) -> Vec<String> {
+    if dialect == Dialect::Postgres {
+        vec![format!(
+            "ALTER TABLE {} VALIDATE CONSTRAINT {}",
+            quote_table(table),
+            quote(name)
+        )]
+    } else {
+        Vec::new()
+    }
+}
+
+/// The steps of a bulk `change_table`: on PostgreSQL the consecutive column changes are one
+/// `ALTER TABLE` (the other statements they bring, comments, follow it); anything else ends
+/// the group and runs as it is. Elsewhere, one statement per step.
+fn render_bulk(table: &str, ops: &[DdlOp], dialect: Dialect) -> Result<Vec<String>> {
+    let prefix = format!("ALTER TABLE {} ", quote_table(table));
+    let mut out = Vec::new();
+    let mut actions: Vec<String> = Vec::new();
+    let mut after: Vec<String> = Vec::new();
+    let flush = |out: &mut Vec<String>, actions: &mut Vec<String>, after: &mut Vec<String>| {
+        if !actions.is_empty() {
+            out.push(format!("{prefix}{}", actions.join(", ")));
+            actions.clear();
+        }
+        out.append(after);
+    };
+    for op in ops {
+        let statements = render(op, dialect)?;
+        let combinable = dialect == Dialect::Postgres
+            && matches!(
+                op,
+                DdlOp::AddColumn { .. }
+                    | DdlOp::RemoveColumn { .. }
+                    | DdlOp::ChangeColumn { .. }
+                    | DdlOp::ChangeNull { .. }
+                    | DdlOp::ChangeDefault { .. }
+            );
+        if combinable {
+            for statement in statements {
+                match statement.strip_prefix(&prefix) {
+                    Some(action) => actions.push(action.to_owned()),
+                    None => after.push(statement),
+                }
+            }
+        } else {
+            flush(&mut out, &mut actions, &mut after);
+            out.extend(statements);
+        }
+    }
+    flush(&mut out, &mut actions, &mut after);
+    Ok(out)
+}
+
+fn deferral_sql(deferrable: Option<Deferral>) -> &'static str {
+    match deferrable {
+        None => "",
+        Some(Deferral::Immediate) => " DEFERRABLE INITIALLY IMMEDIATE",
+        Some(Deferral::Deferred) => " DEFERRABLE INITIALLY DEFERRED",
+    }
+}
+
+fn add_unique(u: &UniqueDef) -> String {
+    let body = match &u.using_index {
+        Some(index) => format!("UNIQUE USING INDEX {}", quote(index)),
+        None if u.nulls_not_distinct => {
+            format!("UNIQUE NULLS NOT DISTINCT ({})", quote_list(&u.columns))
+        }
+        None => format!("UNIQUE ({})", quote_list(&u.columns)),
+    };
+    format!(
+        "ALTER TABLE {} ADD CONSTRAINT {} {body}{}",
+        quote_table(&u.table),
+        quote(&u.name),
+        deferral_sql(u.deferrable)
+    )
+}
+
+fn add_exclusion(e: &ExclusionDef) -> String {
+    let mut sql = format!(
+        "ALTER TABLE {} ADD CONSTRAINT {} EXCLUDE",
+        quote_table(&e.table),
+        quote(&e.name)
+    );
+    if let Some(using) = &e.using {
+        let _ = write!(sql, " USING {using}");
+    }
+    let _ = write!(sql, " ({})", e.expression);
+    if let Some(predicate) = &e.where_ {
+        let _ = write!(sql, " WHERE ({predicate})");
+    }
+    sql + deferral_sql(e.deferrable)
+}
+
 fn drop_constraint(table: &str, name: &str) -> String {
     format!(
         "ALTER TABLE {} DROP CONSTRAINT {}",
@@ -582,8 +716,12 @@ fn alter(table: &str, action: &str) -> String {
 }
 
 /// `DROP TABLE`, quoted per part.
-fn drop_table(name: &str) -> String {
-    format!("DROP TABLE {}", quote_table(name))
+fn drop_table(name: &str, if_exists: bool) -> String {
+    format!(
+        "DROP TABLE {}{}",
+        if if_exists { "IF EXISTS " } else { "" },
+        quote_table(name)
+    )
 }
 
 /// `ALTER TABLE a RENAME TO b`; both names are one identifier each (Q9), so a dotted
@@ -592,11 +730,17 @@ fn rename_table(from: &str, to: &str) -> String {
     format!("ALTER TABLE {} RENAME TO {}", quote(from), quote(to))
 }
 
-fn add_column(table: &str, column: &ColumnDef, dialect: Dialect) -> Result<String> {
+fn add_column(
+    table: &str,
+    column: &ColumnDef,
+    dialect: Dialect,
+    if_not_exists: bool,
+) -> Result<String> {
     Ok(alter(
         table,
         &format!(
-            "ADD COLUMN {} {} {}",
+            "ADD COLUMN {}{} {} {}",
+            if if_not_exists { "IF NOT EXISTS " } else { "" },
             quote(&column.name),
             column_type_sql(column, dialect)?,
             column_spec(table, column, dialect)?
@@ -650,7 +794,7 @@ fn rebuild(
     dialect: Dialect,
 ) -> Result<Vec<String>> {
     let temp = format!("{}__new", def.name);
-    let mut out = create_table(def, &temp, dialect)?;
+    let mut out = create_table(def, &temp, dialect, false)?;
     if !copy.is_empty() {
         let list: Vec<String> = copy.iter().map(|name| quote(name)).collect();
         let list = list.join(", ");
@@ -664,7 +808,7 @@ fn rebuild(
     out.push(format!("DROP TABLE {}", quote(&def.name)));
     out.push(rename_table(&temp, &def.name));
     for index in indexes {
-        out.push(create_index(index, dialect)?);
+        out.push(create_index(index, dialect, false)?);
     }
     Ok(out)
 }
@@ -675,22 +819,33 @@ fn rebuild(
 pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
     let pg = dialect == Dialect::Postgres;
     Ok(match op {
-        DdlOp::CreateTable { def, indexes } => {
-            let mut out = create_table(def, &def.name, dialect)?;
+        DdlOp::CreateTable { def, indexes, cond } => {
+            let mut out = create_table(def, &def.name, dialect, cond.skip)?;
             for index in indexes {
-                out.push(create_index(index, dialect)?);
+                out.extend(create_index_with_comment(index, dialect, cond.skip)?);
             }
             out
         }
-        DdlOp::DropTable { name } => vec![drop_table(name)],
+        DdlOp::DropTable { name, cond } => vec![drop_table(name, cond.skip)],
         DdlOp::RenameTable { from, to } => vec![rename_table(from, to)],
-        DdlOp::AddColumn { table, column } => {
-            let mut out = vec![add_column(table, column, dialect)?];
+        DdlOp::AddColumn {
+            table,
+            column,
+            cond,
+        } => {
+            let mut out = vec![add_column(table, column, dialect, cond.skip && pg)?];
             out.extend(comments(table, std::slice::from_ref(column), dialect));
             out
         }
-        DdlOp::RemoveColumn { table, name } => {
-            vec![alter(table, &format!("DROP COLUMN {}", quote(name)))]
+        DdlOp::RemoveColumn { table, name, cond } => {
+            vec![alter(
+                table,
+                &format!(
+                    "DROP COLUMN {}{}",
+                    if cond.skip { "IF EXISTS " } else { "" },
+                    quote(name)
+                ),
+            )]
         }
         DdlOp::RenameColumn { table, from, to } => vec![alter(
             table,
@@ -740,7 +895,7 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
             literal(value, dialect)?,
             c = quote(column)
         )],
-        DdlOp::AddIndex(index) => vec![create_index(index, dialect)?],
+        DdlOp::AddIndex(index) => create_index_with_comment(index, dialect, false)?,
         DdlOp::RemoveIndex(index) => vec![drop_index(index, dialect)],
         DdlOp::RenameIndex { from, to } if pg => vec![format!(
             "ALTER INDEX {} RENAME TO {}",
@@ -749,7 +904,7 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
         )],
         DdlOp::RenameIndex { from, to } => vec![
             format!("DROP INDEX {}", quote(from)),
-            create_index(to, dialect)?,
+            create_index(to, dialect, false)?,
         ],
         DdlOp::AddForeignKey(fk) => {
             pg_only("add_foreign_key without a rebuild", dialect)?;
@@ -758,6 +913,52 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
         DdlOp::RemoveForeignKey(fk) => {
             pg_only("remove_foreign_key without a rebuild", dialect)?;
             vec![drop_constraint(&fk.table, &fk.name)]
+        }
+        DdlOp::Bulk { table, ops } => render_bulk(table, ops, dialect)?,
+        DdlOp::SetTableComment { table, comment } => {
+            if pg {
+                vec![format!(
+                    "COMMENT ON TABLE {} IS {}",
+                    quote_table(table),
+                    comment_literal(comment.as_deref())
+                )]
+            } else {
+                Vec::new()
+            }
+        }
+        DdlOp::SetColumnComment {
+            table,
+            column,
+            comment,
+        } => {
+            if pg {
+                vec![format!(
+                    "COMMENT ON COLUMN {}.{} IS {}",
+                    quote_table(table),
+                    quote(column),
+                    comment_literal(comment.as_deref())
+                )]
+            } else {
+                Vec::new()
+            }
+        }
+        DdlOp::ValidateForeignKey(fk) => validate_constraint(&fk.table, &fk.name, dialect),
+        DdlOp::ValidateConstraint { table, name } => validate_constraint(table, name, dialect),
+        DdlOp::AddUnique(u) => {
+            pg_only("unique constraints", dialect)?;
+            vec![add_unique(u)]
+        }
+        DdlOp::RemoveUnique(u) => {
+            pg_only("unique constraints", dialect)?;
+            vec![drop_constraint(&u.table, &u.name)]
+        }
+        DdlOp::AddExclusion(e) => {
+            pg_only("exclusion constraints", dialect)?;
+            vec![add_exclusion(e)]
+        }
+        DdlOp::RemoveExclusion(e) => {
+            pg_only("exclusion constraints", dialect)?;
+            vec![drop_constraint(&e.table, &e.name)]
         }
         DdlOp::AddCheck { table, check } => {
             pg_only("add_check without a rebuild", dialect)?;
@@ -806,7 +1007,7 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
 mod tests {
     use super::render;
     use crate::ast::ddl::{
-        CheckDef, ColType, ColumnDef, DdlOp, FkAction, ForeignKeyDef, IndexDef, TableDef,
+        CheckDef, ColType, ColumnDef, DdlOp, FkAction, ForeignKeyDef, IndexDef, Presence, TableDef,
     };
     use crate::error::{Dialect, Error};
 
@@ -876,33 +1077,29 @@ mod tests {
             using: None,
             desc: Vec::new(),
             lengths: Vec::new(),
+            comment: None,
             if_exists: false,
             undo: false,
         };
         let ops = [
             DdlOp::CreateTable {
                 def: posts("posts_user_fk"),
-                indexes: Vec::new(),
-            },
+                indexes: Vec::new(), cond: Presence::default() },
             DdlOp::CreateTable {
                 def: tags(),
-                indexes: vec![index.clone()],
-            },
+                indexes: vec![index.clone()], cond: Presence::default() },
             DdlOp::DropTable {
-                name: "tags".to_owned(),
-            },
+                name: "tags".to_owned(), cond: Presence::default() },
             DdlOp::RenameTable {
                 from: "tags".to_owned(),
                 to: "labels".to_owned(),
             },
             DdlOp::AddColumn {
                 table: "posts".to_owned(),
-                column: ColumnDef::new("title", ColType::String(Some(80))),
-            },
+                column: ColumnDef::new("title", ColType::String(Some(80))), cond: Presence::default() },
             DdlOp::RemoveColumn {
                 table: "posts".to_owned(),
-                name: "title".to_owned(),
-            },
+                name: "title".to_owned(), cond: Presence::default() },
             DdlOp::RenameColumn {
                 table: "posts".to_owned(),
                 from: "title".to_owned(),
@@ -927,8 +1124,7 @@ mod tests {
         for dialect in [Dialect::Sqlite, Dialect::Postgres] {
             let op = DdlOp::CreateTable {
                 def: posts("bad\"name"),
-                indexes: Vec::new(),
-            };
+                indexes: Vec::new(), cond: Presence::default() };
             assert!(matches!(
                 render(&op, dialect),
                 Err(Error::Unsupported { .. })
@@ -943,8 +1139,7 @@ mod tests {
     fn sqlite_inline_foreign_key_name_is_dropped() {
         let op = DdlOp::CreateTable {
             def: posts("posts_user_fk"),
-            indexes: Vec::new(),
-        };
+            indexes: Vec::new(), cond: Presence::default() };
         let sqlite = render(&op, Dialect::Sqlite).unwrap_or_default().join(";");
         let pg = render(&op, Dialect::Postgres).unwrap_or_default().join(";");
         assert!(sqlite
@@ -998,8 +1193,7 @@ mod tests {
         pin(
             &DdlOp::CreateTable {
                 def: table_def("sch.t", vec![weird, full, quoted]),
-                indexes: Vec::new(),
-            },
+                indexes: Vec::new(), cond: Presence::default() },
             r#"CREATE TABLE "sch"."t" ( "we""ird" text NOT NULL DEFAULT (lower('X')), "full" text NULL GENERATED ALWAYS AS (a || b) STORED, "n" text NOT NULL DEFAULT 'it''s' )"#,
         );
     }
@@ -1012,11 +1206,10 @@ mod tests {
         pin(
             &DdlOp::CreateTable {
                 def: table_def("a.b.c", vec![col("x")]),
-                indexes: Vec::new(),
-            },
+                indexes: Vec::new(), cond: Presence::default() },
             r#"CREATE TABLE "a"."b.c" ( "x" text NOT NULL )"#,
         );
-        pin(&DdlOp::DropTable { name: t() }, r#"DROP TABLE "a"."b.c""#);
+        pin(&DdlOp::DropTable { name: t(), cond: Presence::default() }, r#"DROP TABLE "a"."b.c""#);
         pin(
             &DdlOp::RenameTable {
                 from: t(),
@@ -1027,15 +1220,13 @@ mod tests {
         pin(
             &DdlOp::AddColumn {
                 table: t(),
-                column: col("x"),
-            },
+                column: col("x"), cond: Presence::default() },
             r#"ALTER TABLE "a"."b.c" ADD COLUMN "x" text NOT NULL"#,
         );
         pin(
             &DdlOp::RemoveColumn {
                 table: t(),
-                name: "x\"y".to_owned(),
-            },
+                name: "x\"y".to_owned(), cond: Presence::default() },
             r#"ALTER TABLE "a"."b.c" DROP COLUMN "x""y""#,
         );
         pin(
@@ -1072,8 +1263,7 @@ mod tests {
         t.foreign_keys = vec![f];
         let op = DdlOp::CreateTable {
             def: t,
-            indexes: Vec::new(),
-        };
+            indexes: Vec::new(), cond: Presence::default() };
         assert!(show(&op, Dialect::Sqlite)
             .contains(r#"FOREIGN KEY ("user_id") REFERENCES "r" ("id") ON DELETE CASCADE"#));
         assert!(show(&op, Dialect::Postgres).contains(

@@ -311,7 +311,7 @@ area = "migrations"
 ruby = "test_drop_table_if_exists"
 class = "ActiveRecord::Migration::ChangeSchemaTest"
 kind = "def"
-status = "deferred(ddl-if-exists)"
+status = "port"
 
 [[test]]
 id = "migration__change_schema__test_drop_tables_if_exists"
@@ -320,7 +320,7 @@ area = "migrations"
 ruby = "test_drop_tables_if_exists"
 class = "ActiveRecord::Migration::ChangeSchemaTest"
 kind = "def"
-status = "deferred(ddl-if-exists)"
+status = "port"
 
 [[test]]
 id = "migration__change_schema__test_drop_table_if_exists_nothing_raised"
@@ -329,7 +329,7 @@ area = "migrations"
 ruby = "test_drop_table_if_exists_nothing_raised"
 class = "ActiveRecord::Migration::ChangeSchemaTest"
 kind = "def"
-status = "deferred(ddl-if-exists)"
+status = "port"
 
 [[test]]
 id = "migration__change_schema__test_drop_tables_if_exists_nothing_raised"
@@ -338,7 +338,7 @@ area = "migrations"
 ruby = "test_drop_tables_if_exists_nothing_raised"
 class = "ActiveRecord::Migration::ChangeSchemaTest"
 kind = "def"
-status = "deferred(ddl-if-exists)"
+status = "port"
 
 [[test]]
 id = "migration__change_schema__test_create_table_with_force_cascade_drops_dependent_objects"

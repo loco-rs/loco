@@ -190,7 +190,7 @@ area = "migrations"
 ruby = "test_exclusion_constraint_creates_exclusion_constraint"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(exclusion-constraint)"
+status = "port"
 dialects = ["postgres"]
 
 [[test]]
@@ -200,7 +200,7 @@ area = "migrations"
 ruby = "test_remove_exclusion_constraint_removes_exclusion_constraint"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(exclusion-constraint)"
+status = "port"
 dialects = ["postgres"]
 
 [[test]]
@@ -210,7 +210,7 @@ area = "migrations"
 ruby = "test_unique_constraint_creates_unique_constraint"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(unique-constraint)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -220,7 +220,7 @@ area = "migrations"
 ruby = "test_remove_unique_constraint_removes_unique_constraint"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(unique-constraint)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -497,7 +497,7 @@ area = "migrations"
 ruby = "test_remove_column_with_if_exists_raises_error"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(ddl-if-exists)"
+status = "compile-fail"
 tags = ["t1e:was:compile-fail", "g2:was:deferred(change-table)"]
 
 [[test]]
@@ -507,5 +507,5 @@ area = "migrations"
 ruby = "test_add_column_with_if_not_exists_raises_error"
 class = "ActiveRecord::Migration::TableTest"
 kind = "def"
-status = "deferred(ddl-if-exists)"
+status = "compile-fail"
 tags = ["t1e:was:compile-fail", "g2:was:deferred(change-table)"]

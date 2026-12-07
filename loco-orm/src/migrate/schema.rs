@@ -3,15 +3,16 @@
 //! frozen record of a past schema (§10.1, D72.1).
 
 use crate::ast::ddl::{
-    CheckDef, ColType, CollationDef, ColumnDef, DdlOp, DefaultDef, FkAction, ForeignKeyDef,
-    IndexDef, Precision, TableDef,
+    CheckDef, ColType, CollationDef, ColumnDef, DdlOp, DefaultDef, Deferral, ExclusionDef,
+    FkAction, ForeignKeyDef, IndexDef, Precision, Presence, TableDef, UniqueDef,
 };
 use crate::error::Dialect;
 
 use super::catalog::{index_name, MAX_IDENTIFIER};
 
 use super::recorded::{
-    ColumnSpec, ForeignKeySpec, IndexSpec, RecordedOp, ReferenceSpec, TableSpec,
+    ColumnSpec, ExclusionSpec, ForeignKeySpec, IndexSpec, RecordedOp, ReferenceSpec, TableSpec,
+    UniqueSpec,
 };
 use crate::render::ddl::short_name;
 use crate::types::{Bind, SqlType};
@@ -189,7 +190,7 @@ fn join_names(columns: &[String]) -> String {
 }
 
 /// Rails' index name: `index_<table>_on_<a>_and_<b>` (`catalog::index_name`).
-fn default_index_name(table: &str, def: &IndexDef) -> String {
+pub(super) fn default_index_name(table: &str, def: &IndexDef) -> String {
     index_name(table, &def.columns, def.expression.as_deref())
 }
 
@@ -197,7 +198,7 @@ fn check_name(table: &str, name: &str) -> String {
     short_name(&format!("ck_{table}_{name}"))
 }
 
-fn fk_name(table: &str, columns: &[String]) -> String {
+pub(super) fn fk_name(table: &str, columns: &[String]) -> String {
     short_name(&format!("fk_{table}_{}", join_names(columns)))
 }
 
@@ -421,6 +422,13 @@ impl ColumnBuilder {
         self
     }
 
+    /// No comment: in `change_column`, remove the one the column has (Rails
+    /// `comment: nil`). A blank comment is no comment.
+    pub fn no_comment(&mut self) -> &mut Self {
+        self.def.comment = Some(String::new());
+        self
+    }
+
     /// A column comment (PostgreSQL; ignored on SQLite).
     pub fn comment(&mut self, text: impl Into<String>) -> &mut Self {
         self.def.comment = Some(text.into());
@@ -462,6 +470,7 @@ impl ColumnBuilder {
                 using: None,
                 desc: Vec::new(),
                 lengths: Vec::new(),
+                comment: None,
                 if_exists: false,
                 undo: false,
             };
@@ -498,6 +507,7 @@ impl IndexBuilder {
                 using: None,
                 desc: Vec::new(),
                 lengths: Vec::new(),
+                comment: None,
                 if_exists: false,
                 undo: false,
             },
@@ -577,6 +587,12 @@ impl IndexBuilder {
     pub fn length(&mut self, column: &str, length: u32) -> &mut Self {
         self.def.lengths.retain(|(c, _)| c != column);
         self.def.lengths.push((column.to_owned(), length));
+        self
+    }
+
+    /// `COMMENT ON INDEX` (Rails `comment:`; PostgreSQL, ignored on SQLite).
+    pub fn comment(&mut self, text: impl Into<String>) -> &mut Self {
+        self.def.comment = Some(text.into());
         self
     }
 
@@ -737,6 +753,279 @@ impl ForeignKeyBuilder {
     }
 }
 
+/// Rails' default name of a unique constraint (PostgreSQL): `uniq_rails_` and the first
+/// ten hex digits of the SHA-256 of `<table>_<columns joined by _and_>_unique` (the
+/// index name stands in for the columns with `using_index`).
+#[must_use]
+pub fn unique_constraint_name(table: &str, columns: &[String]) -> String {
+    hashed_name("uniq_rails_", &format!("{table}_{}_unique", columns.join("_and_")))
+}
+
+/// Rails' default name of an exclusion constraint: `excl_rails_` and the first ten hex
+/// digits of the SHA-256 of `<table>_<expression>_excl`.
+#[must_use]
+pub fn exclusion_constraint_name(table: &str, expression: &str) -> String {
+    hashed_name("excl_rails_", &format!("{table}_{expression}_excl"))
+}
+
+fn hashed_name(prefix: &str, identifier: &str) -> String {
+    let digest = super::catalog::sha256(identifier.as_bytes());
+    let hex = format!("{:08x}{:08x}", digest[0], digest[1]);
+    format!("{prefix}{}", &hex[..10])
+}
+
+/// A `UNIQUE` table constraint (PostgreSQL), added or removed: `name(..)`,
+/// `deferrable()`, `deferrable_immediate()`, `nulls_not_distinct()`. Rails
+/// `add_unique_constraint` / `remove_unique_constraint`.
+#[derive(Clone, Debug)]
+pub struct UniqueBuilder {
+    table: String,
+    columns: Vec<String>,
+    using_index: Option<String>,
+    name: Option<String>,
+    deferrable: Option<Deferral>,
+    nulls_not_distinct: bool,
+}
+
+impl UniqueBuilder {
+    fn new(table: &str, columns: Vec<String>, using_index: Option<String>) -> Self {
+        Self {
+            table: table.to_owned(),
+            columns,
+            using_index,
+            name: None,
+            deferrable: None,
+            nulls_not_distinct: false,
+        }
+    }
+
+    /// The constraint's name instead of `uniq_rails_<hash>`.
+    pub fn name(&mut self, name: &str) -> &mut Self {
+        self.name = Some(name.to_owned());
+        self
+    }
+
+    /// `DEFERRABLE INITIALLY DEFERRED` (Rails `deferrable: :deferred`).
+    pub const fn deferrable(&mut self) -> &mut Self {
+        self.deferrable = Some(Deferral::Deferred);
+        self
+    }
+
+    /// `DEFERRABLE INITIALLY IMMEDIATE` (Rails `deferrable: :immediate`).
+    pub const fn deferrable_immediate(&mut self) -> &mut Self {
+        self.deferrable = Some(Deferral::Immediate);
+        self
+    }
+
+    /// `NULLS NOT DISTINCT`: a null equals another null (PostgreSQL 15).
+    pub const fn nulls_not_distinct(&mut self) -> &mut Self {
+        self.nulls_not_distinct = true;
+        self
+    }
+
+    /// The definition and what Rails' recorder would show. `named` is whether the name
+    /// was given.
+    fn finish(&self) -> (UniqueDef, bool) {
+        let by_index = self.using_index.iter().cloned().collect::<Vec<_>>();
+        let key = if self.using_index.is_some() { &by_index } else { &self.columns };
+        let name = self
+            .name
+            .clone()
+            .unwrap_or_else(|| unique_constraint_name(&self.table, key));
+        (
+            UniqueDef {
+                table: self.table.clone(),
+                name,
+                columns: self.columns.clone(),
+                using_index: self.using_index.clone(),
+                nulls_not_distinct: self.nulls_not_distinct,
+                deferrable: self.deferrable,
+            },
+            self.name.is_some(),
+        )
+    }
+}
+
+/// An exclusion constraint (PostgreSQL), added or removed: `using(..)`, `where_(..)`,
+/// `name(..)`, `deferrable()`, `deferrable_immediate()`. Rails `add_exclusion_constraint`.
+#[derive(Clone, Debug)]
+pub struct ExclusionBuilder {
+    table: String,
+    expression: String,
+    using: Option<String>,
+    where_: Option<String>,
+    name: Option<String>,
+    deferrable: Option<Deferral>,
+}
+
+impl ExclusionBuilder {
+    fn new(table: &str, expression: &str) -> Self {
+        Self {
+            table: table.to_owned(),
+            expression: expression.to_owned(),
+            using: None,
+            where_: None,
+            name: None,
+            deferrable: None,
+        }
+    }
+
+    /// The index method (`gist`).
+    pub fn using(&mut self, method: &str) -> &mut Self {
+        self.using = Some(method.to_owned());
+        self
+    }
+
+    /// A partial constraint: only the rows this predicate selects are checked.
+    pub fn where_(&mut self, sql: impl Into<String>) -> &mut Self {
+        self.where_ = Some(sql.into());
+        self
+    }
+
+    /// The constraint's name instead of `excl_rails_<hash>`.
+    pub fn name(&mut self, name: &str) -> &mut Self {
+        self.name = Some(name.to_owned());
+        self
+    }
+
+    /// `DEFERRABLE INITIALLY DEFERRED`.
+    pub const fn deferrable(&mut self) -> &mut Self {
+        self.deferrable = Some(Deferral::Deferred);
+        self
+    }
+
+    /// `DEFERRABLE INITIALLY IMMEDIATE`.
+    pub const fn deferrable_immediate(&mut self) -> &mut Self {
+        self.deferrable = Some(Deferral::Immediate);
+        self
+    }
+
+    fn finish(&self) -> (ExclusionDef, bool) {
+        let name = self
+            .name
+            .clone()
+            .unwrap_or_else(|| exclusion_constraint_name(&self.table, &self.expression));
+        (
+            ExclusionDef {
+                table: self.table.clone(),
+                name,
+                expression: self.expression.clone(),
+                using: self.using.clone(),
+                where_: self.where_.clone(),
+                deferrable: self.deferrable,
+            },
+            self.name.is_some(),
+        )
+    }
+}
+
+/// The operation of a unique constraint. `by_name` is a removal that names the
+/// constraint and nothing else: no inverse.
+fn unique_op(b: &UniqueBuilder, add: bool, by_name: bool) -> Op {
+    let (def, named) = b.finish();
+    let spec = UniqueSpec {
+        table: def.table.clone(),
+        name: def.name.clone(),
+        name_given: named,
+        columns: def.columns.clone(),
+        using_index: def.using_index.clone(),
+        nulls_not_distinct: def.nulls_not_distinct,
+        deferrable: def.deferrable,
+    };
+    let target = format!("{}.{}", def.table, def.name);
+    // A removal by columns (no name given) finds the constraint on those columns.
+    let removal = UniqueDef {
+        name: if named { def.name.clone() } else { String::new() },
+        ..def.clone()
+    };
+    if add {
+        // `using_index` promotes an index the removal would not bring back.
+        let inverse = def.using_index.is_none().then(|| {
+            (
+                RecordedOp::RemoveUniqueConstraint(spec.clone()),
+                vec![DdlOp::RemoveUnique(removal)],
+            )
+        });
+        Op::new(
+            RecordedOp::AddUniqueConstraint(spec),
+            target,
+            vec![DdlOp::AddUnique(def)],
+            inverse,
+        )
+    } else {
+        let inverse = (!by_name).then(|| {
+            (
+                RecordedOp::AddUniqueConstraint(spec.clone()),
+                vec![DdlOp::AddUnique(def)],
+            )
+        });
+        let removal = if by_name {
+            UniqueDef {
+                columns: Vec::new(),
+                ..removal
+            }
+        } else {
+            removal
+        };
+        Op::new(
+            RecordedOp::RemoveUniqueConstraint(spec),
+            target,
+            vec![DdlOp::RemoveUnique(removal)],
+            inverse,
+        )
+    }
+}
+
+fn exclusion_op(b: &ExclusionBuilder, add: bool, by_name: bool) -> Op {
+    let (def, named) = b.finish();
+    let spec = ExclusionSpec {
+        table: def.table.clone(),
+        name: def.name.clone(),
+        name_given: named,
+        expression: def.expression.clone(),
+        using: def.using.clone(),
+        where_: def.where_.clone(),
+        deferrable: def.deferrable,
+    };
+    let target = format!("{}.{}", def.table, def.name);
+    let removal = ExclusionDef {
+        name: if named { def.name.clone() } else { String::new() },
+        ..def.clone()
+    };
+    if add {
+        Op::new(
+            RecordedOp::AddExclusionConstraint(spec.clone()),
+            target,
+            vec![DdlOp::AddExclusion(def)],
+            Some((
+                RecordedOp::RemoveExclusionConstraint(spec),
+                vec![DdlOp::RemoveExclusion(removal)],
+            )),
+        )
+    } else {
+        let inverse = (!by_name).then(|| {
+            (
+                RecordedOp::AddExclusionConstraint(spec.clone()),
+                vec![DdlOp::AddExclusion(def)],
+            )
+        });
+        let removal = if by_name {
+            ExclusionDef {
+                expression: String::new(),
+                ..removal
+            }
+        } else {
+            removal
+        };
+        Op::new(
+            RecordedOp::RemoveExclusionConstraint(spec),
+            target,
+            vec![DdlOp::RemoveExclusion(removal)],
+            inverse,
+        )
+    }
+}
+
 /// A reference column (`bigint`, NOT NULL), its index and its foreign key to
 /// `<table>(id)`.
 #[derive(Clone, Debug)]
@@ -746,6 +1035,7 @@ pub struct ReferenceBuilder {
     ref_table: String,
     index: bool,
     foreign_key: bool,
+    if_exists: bool,
 }
 
 impl ReferenceBuilder {
@@ -761,7 +1051,22 @@ impl ReferenceBuilder {
             ref_table: ref_table.to_owned(),
             index: true,
             foreign_key: true,
+            if_exists: false,
         }
+    }
+
+    /// `add_reference(.., if_not_exists: true)`: every part (column, index, key) is
+    /// skipped when it is already there.
+    pub const fn if_not_exists(&mut self) -> &mut Self {
+        self.if_exists = true;
+        self
+    }
+
+    /// `remove_reference(.., if_exists: true)`: every part is skipped when it is
+    /// not there.
+    pub const fn if_exists(&mut self) -> &mut Self {
+        self.if_exists = true;
+        self
     }
 
     /// `ON DELETE`.
@@ -963,6 +1268,8 @@ enum TableItem {
     RemoveForeignKey(usize),
     Check(String, String),
     RemoveCheck(String, String),
+    Unique(usize, bool, bool),
+    Exclusion(usize, bool, bool),
     Timestamps(usize),
     Morph(usize),
     RemoveMorph(usize),
@@ -983,11 +1290,14 @@ pub struct TableBuilder {
     references: Vec<ReferenceBuilder>,
     indexes: Vec<IndexBuilder>,
     foreign_keys: Vec<ForeignKeyBuilder>,
+    uniques: Vec<UniqueBuilder>,
+    exclusions: Vec<ExclusionBuilder>,
     changes: Vec<ChangeColumnBuilder>,
     nulls: Vec<ChangeNullBuilder>,
     timestamps: Vec<TimestampsBuilder>,
     morphs: Vec<MorphBuilder>,
     primary_key: Vec<String>,
+    comment: Option<String>,
     items: Vec<TableItem>,
     errors: Vec<String>,
 }
@@ -1001,11 +1311,14 @@ impl TableBuilder {
             references: Vec::new(),
             indexes: Vec::new(),
             foreign_keys: Vec::new(),
+            uniques: Vec::new(),
+            exclusions: Vec::new(),
             changes: Vec::new(),
             nulls: Vec::new(),
             timestamps: Vec::new(),
             morphs: Vec::new(),
             primary_key: Vec::new(),
+            comment: None,
             items: Vec::new(),
             errors: Vec::new(),
         }
@@ -1220,6 +1533,69 @@ impl TableBuilder {
         &mut self.foreign_keys[at]
     }
 
+    /// A table comment (Rails `create_table .., comment: ".."`; PostgreSQL, ignored on
+    /// SQLite). `create_table` only; `Schema::change_table_comment` changes one.
+    pub fn comment(&mut self, text: impl Into<String>) {
+        self.comment = Some(text.into());
+    }
+
+    /// `change_table` only: `t.unique_constraint(cols)` (PostgreSQL).
+    pub fn unique_constraint(&mut self, columns: impl Columns) -> &mut UniqueBuilder {
+        let at = self.uniques.len();
+        self.uniques
+            .push(UniqueBuilder::new(&self.name, columns.__columns(), None));
+        self.items.push(TableItem::Unique(at, true, false));
+        &mut self.uniques[at]
+    }
+
+    /// `change_table` only: `t.remove_unique_constraint(cols)`; give the definition and
+    /// the inverse adds it back.
+    pub fn remove_unique_constraint(&mut self, columns: impl Columns) -> &mut UniqueBuilder {
+        let at = self.uniques.len();
+        self.uniques
+            .push(UniqueBuilder::new(&self.name, columns.__columns(), None));
+        self.items.push(TableItem::Unique(at, false, false));
+        &mut self.uniques[at]
+    }
+
+    /// `change_table` only: `t.remove_unique_constraint(name: "..")` (no inverse).
+    pub fn remove_unique_constraint_named(&mut self, name: &str) {
+        let at = self.uniques.len();
+        let mut b = UniqueBuilder::new(&self.name, Vec::new(), None);
+        b.name(name);
+        self.uniques.push(b);
+        self.items.push(TableItem::Unique(at, false, true));
+    }
+
+    /// `change_table` only: `t.exclusion_constraint(expression, using: .., where: ..)`
+    /// (PostgreSQL).
+    pub fn exclusion_constraint(&mut self, expression: &str) -> &mut ExclusionBuilder {
+        let at = self.exclusions.len();
+        self.exclusions
+            .push(ExclusionBuilder::new(&self.name, expression));
+        self.items.push(TableItem::Exclusion(at, true, false));
+        &mut self.exclusions[at]
+    }
+
+    /// `change_table` only: `t.remove_exclusion_constraint(expression)`; give the
+    /// definition and the inverse adds it back.
+    pub fn remove_exclusion_constraint(&mut self, expression: &str) -> &mut ExclusionBuilder {
+        let at = self.exclusions.len();
+        self.exclusions
+            .push(ExclusionBuilder::new(&self.name, expression));
+        self.items.push(TableItem::Exclusion(at, false, false));
+        &mut self.exclusions[at]
+    }
+
+    /// `change_table` only: `t.remove_exclusion_constraint(name: "..")` (no inverse).
+    pub fn remove_exclusion_constraint_named(&mut self, name: &str) {
+        let at = self.exclusions.len();
+        let mut b = ExclusionBuilder::new(&self.name, "");
+        b.name(name);
+        self.exclusions.push(b);
+        self.items.push(TableItem::Exclusion(at, false, true));
+    }
+
     /// `change_table` only: remove a named check (give its SQL, so the removal can
     /// be reverted).
     pub fn remove_check(&mut self, name: &str, sql: impl Into<String>) {
@@ -1326,6 +1702,8 @@ impl TableBuilder {
                 TableItem::RemoveIndex(_)
                 | TableItem::RemoveForeignKey(_)
                 | TableItem::RemoveCheck(..)
+                | TableItem::Unique(..)
+                | TableItem::Exclusion(..)
                 | TableItem::RemoveMorph(_)
                 | TableItem::Remove(_)
                 | TableItem::Rename(..)
@@ -1334,8 +1712,8 @@ impl TableBuilder {
                 | TableItem::Default(..) => {
                     errors.push(format!(
                         "create_table {}: remove, rename, remove_index, remove_foreign_key, \
-                         remove_check, remove_morph, change, change_null and change_default are \
-                         for change_table",
+                         remove_check, remove_morph, change, change_null, change_default, \
+                         unique_constraint and exclusion_constraint are for change_table",
                         self.name
                     ));
                 }
@@ -1373,15 +1751,15 @@ impl TableBuilder {
             let op = match item {
                 TableItem::Timestamps(i) => {
                     let [created, updated] = self.timestamps[*i].columns(table, errors);
-                    ops.push(add_column_op(table, created, None));
-                    add_column_op(table, updated, None)
+                    ops.push(add_column_op(table, created, None, false));
+                    add_column_op(table, updated, None, false)
                 }
                 TableItem::Morph(i) | TableItem::RemoveMorph(i) => {
                     let (kind, id, index) = self.morphs[*i].finish(errors);
                     let add = matches!(item, TableItem::Morph(_));
                     let mut added = vec![
-                        add_column_op(table, kind, None),
-                        add_column_op(table, id, None),
+                        add_column_op(table, kind, None, false),
+                        add_column_op(table, id, None, false),
                     ];
                     added.extend(index.map(|index| index_op(index, true)));
                     if !add {
@@ -1398,20 +1776,32 @@ impl TableBuilder {
                     fk_op(self.foreign_keys[*i].finish(errors), false)
                 }
                 TableItem::RemoveCheck(name, sql) => check_op(table, name, sql, false, false, true),
+                TableItem::Unique(i, add, by_name) => unique_op(&self.uniques[*i], *add, *by_name),
+                TableItem::Exclusion(i, add, by_name) => {
+                    exclusion_op(&self.exclusions[*i], *add, *by_name)
+                }
                 TableItem::Column(i) => {
                     let (column, index) = self.columns[*i].finish(table, errors);
-                    add_column_op(table, column, index)
+                    add_column_op(table, column, index, false)
                 }
                 TableItem::Reference(i) => {
                     let reference = &self.references[*i];
                     let (column, index, fk) = reference.finish(errors);
-                    reference_op(table, column, index, fk, &reference.ref_table, true)
+                    reference_op(
+                        table,
+                        column,
+                        index,
+                        fk,
+                        &reference.ref_table,
+                        true,
+                        reference.if_exists,
+                    )
                 }
                 TableItem::Index(i) => index_op(self.indexes[*i].finish(errors), true),
                 TableItem::RemoveIndex(i) => index_op(self.indexes[*i].finish(errors), false),
                 TableItem::ForeignKey(i) => fk_op(self.foreign_keys[*i].finish(errors), true),
                 TableItem::Check(name, sql) => check_op(table, name, sql, true, false, true),
-                TableItem::Remove(name) => remove_column_op(table, name),
+                TableItem::Remove(name) => remove_column_op(table, name, false),
                 TableItem::Rename(from, to) => rename_column_op(table, from, to),
                 TableItem::Change(i) => self.changes[*i].op(errors),
                 TableItem::Null(i) => self.nulls[*i].op(),
@@ -1423,7 +1813,7 @@ impl TableBuilder {
     }
 }
 
-fn add_column_op(table: &str, column: ColumnDef, index: Option<IndexDef>) -> Op {
+fn add_column_op(table: &str, column: ColumnDef, index: Option<IndexDef>, skip: bool) -> Op {
     let target = format!("{table}.{}", column.name);
     let spec = ColumnSpec::of(&column);
     let index_spec = index.as_ref().map(IndexSpec::of);
@@ -1431,21 +1821,32 @@ fn add_column_op(table: &str, column: ColumnDef, index: Option<IndexDef>) -> Op 
     let mut steps = vec![DdlOp::AddColumn {
         table: table.to_owned(),
         column,
+        cond: Presence { skip, undo: false },
     }];
     let mut inverse = Vec::new();
     if let Some(index) = index {
+        let index = IndexDef {
+            if_exists: skip,
+            ..index
+        };
         steps.push(DdlOp::AddIndex(index.clone()));
-        inverse.push(DdlOp::RemoveIndex(index));
+        inverse.push(DdlOp::RemoveIndex(IndexDef {
+            if_exists: false,
+            undo: skip,
+            ..index
+        }));
     }
     inverse.push(DdlOp::RemoveColumn {
         table: table.to_owned(),
         name: name.clone(),
+        cond: Presence { skip: false, undo: skip },
     });
     Op::new(
         RecordedOp::AddColumn {
             table: table.to_owned(),
             column: spec.clone(),
             index: index_spec.clone(),
+            if_not_exists: skip,
         },
         target,
         steps,
@@ -1455,27 +1856,58 @@ fn add_column_op(table: &str, column: ColumnDef, index: Option<IndexDef>) -> Op 
                 name,
                 column: Some(spec),
                 index: index_spec,
+                if_exists: skip,
             },
             inverse,
         )),
     )
 }
 
-fn remove_column_op(table: &str, name: &str) -> Op {
+fn remove_column_op(table: &str, name: &str, skip: bool) -> Op {
     Op::new(
         RecordedOp::RemoveColumn {
             table: table.to_owned(),
             name: name.to_owned(),
             column: None,
             index: None,
+            if_exists: skip,
         },
         format!("{table}.{name}"),
         vec![DdlOp::RemoveColumn {
             table: table.to_owned(),
             name: name.to_owned(),
+            cond: Presence { skip, undo: false },
         }],
         None,
     )
+}
+
+/// An operation built as an `if_not_exists` add, run the other way as an `if_exists`
+/// removal: what was "skip when there" becomes "undo only what was done", and the
+/// other way round.
+pub(super) fn modes_swapped(mut op: Op) -> Op {
+    fn swap(steps: &mut [DdlOp]) {
+        for step in steps {
+            match step {
+                DdlOp::CreateTable { cond, .. }
+                | DdlOp::DropTable { cond, .. }
+                | DdlOp::AddColumn { cond, .. }
+                | DdlOp::RemoveColumn { cond, .. } => std::mem::swap(&mut cond.skip, &mut cond.undo),
+                DdlOp::AddIndex(i) | DdlOp::RemoveIndex(i) => {
+                    std::mem::swap(&mut i.if_exists, &mut i.undo);
+                }
+                DdlOp::AddForeignKey(f) | DdlOp::RemoveForeignKey(f) => {
+                    std::mem::swap(&mut f.if_exists, &mut f.undo);
+                }
+                _ => {}
+            }
+        }
+    }
+    swap(&mut op.steps);
+    if let Some((_, inverse)) = &mut op.inverse {
+        swap(inverse);
+    }
+    op
 }
 
 fn reference_op(
@@ -1485,6 +1917,7 @@ fn reference_op(
     fk: Option<ForeignKeyDef>,
     ref_table: &str,
     add: bool,
+    skip: bool,
 ) -> Op {
     let target = format!("{table}.{}", column.name);
     let spec = ReferenceSpec {
@@ -1493,33 +1926,61 @@ fn reference_op(
         ref_table: ref_table.to_owned(),
         index: index.as_ref().map(IndexSpec::of),
         foreign_key: fk.as_ref().map(ForeignKeySpec::of),
+        if_exists: skip,
     };
     let name = column.name.clone();
+    // Built as an add; every step is conditional, and the inverse undoes only what
+    // the add did.
     let mut up = vec![DdlOp::AddColumn {
         table: table.to_owned(),
         column,
+        cond: Presence { skip, undo: false },
     }];
     let mut down = Vec::new();
     if let Some(fk) = &fk {
-        down.push(DdlOp::RemoveForeignKey(fk.clone()));
+        down.push(DdlOp::RemoveForeignKey(ForeignKeyDef {
+            if_exists: false,
+            undo: skip,
+            ..fk.clone()
+        }));
     }
     if let Some(index) = index {
+        let index = IndexDef {
+            if_exists: skip,
+            undo: false,
+            ..index
+        };
         up.push(DdlOp::AddIndex(index.clone()));
-        down.push(DdlOp::RemoveIndex(index));
+        down.push(DdlOp::RemoveIndex(IndexDef {
+            if_exists: false,
+            undo: skip,
+            ..index
+        }));
     }
     if let Some(fk) = fk {
-        up.push(DdlOp::AddForeignKey(fk));
+        up.push(DdlOp::AddForeignKey(ForeignKeyDef {
+            if_exists: skip,
+            undo: false,
+            ..fk
+        }));
     }
     down.push(DdlOp::RemoveColumn {
         table: table.to_owned(),
         name,
+        cond: Presence {
+            skip: false,
+            undo: skip,
+        },
     });
     let added = RecordedOp::AddReference(spec.clone());
     let removed = RecordedOp::RemoveReference(spec);
+    let op = Op::new(added, target, up, Some((removed, down)));
     if add {
-        Op::new(added, target, up, Some((removed, down)))
+        op
+    } else if skip {
+        modes_swapped(op.invert())
     } else {
-        Op::new(removed, target, down, Some((added, up)))
+        op.invert()
     }
 }
 
@@ -1586,6 +2047,7 @@ fn check_op(table: &str, name: &str, sql: &str, add: bool, if_exists: bool, vali
             table: table.to_owned(),
             name: check.name.clone(),
             sql: sql.to_owned(),
+            if_not_exists: if_exists,
         },
         vec![DdlOp::AddCheck {
             table: table.to_owned(),
@@ -1600,10 +2062,14 @@ fn check_op(table: &str, name: &str, sql: &str, add: bool, if_exists: bool, vali
             table: table.to_owned(),
             name: check.name.clone(),
             sql: sql.to_owned(),
+            if_exists,
         },
         vec![DdlOp::RemoveCheck {
             table: table.to_owned(),
-            check,
+            check: CheckDef {
+                undo: if_exists && add,
+                ..check
+            },
         }],
     );
     let (this, inverse) = if add {
@@ -1612,6 +2078,17 @@ fn check_op(table: &str, name: &str, sql: &str, add: bool, if_exists: bool, vali
         (removed, added)
     };
     Op::new(this.0, target, this.1, Some(inverse))
+}
+
+fn validate_fk_op(def: ForeignKeyDef) -> Op {
+    let spec = ForeignKeySpec::of(&def);
+    let target = format!("{}.{}", def.table, def.name);
+    Op::new(
+        RecordedOp::ValidateForeignKey(spec),
+        target,
+        vec![DdlOp::ValidateForeignKey(def)],
+        None,
+    )
 }
 
 fn validate_check_op(table: &str, name: &str) -> Op {
@@ -1821,6 +2298,9 @@ enum Item {
     Op(Box<Op>),
     Index(usize, bool),
     ForeignKey(usize, bool),
+    ValidateForeignKey(usize),
+    Unique(usize, bool, bool),
+    Exclusion(usize, bool, bool),
     Reference(usize, bool),
     Change(usize),
     Null(usize),
@@ -1833,6 +2313,8 @@ pub struct Schema {
     items: Vec<Item>,
     indexes: Vec<IndexBuilder>,
     foreign_keys: Vec<ForeignKeyBuilder>,
+    uniques: Vec<UniqueBuilder>,
+    exclusions: Vec<ExclusionBuilder>,
     references: Vec<ReferenceBuilder>,
     changes: Vec<ChangeColumnBuilder>,
     nulls: Vec<ChangeNullBuilder>,
@@ -1864,21 +2346,71 @@ impl Schema {
 
     /// `create_table(name, |t| …)`; inverse `drop_table`.
     pub fn create_table(&mut self, name: &str, f: impl FnOnce(&mut TableBuilder)) {
+        self.create_table_cond(name, f, false, false);
+    }
+
+    /// `create_table(name, force: true)`: drops the table first when there is one
+    /// (`DROP TABLE IF EXISTS`), then creates it; inverse `drop_table`.
+    pub fn create_table_force(&mut self, name: &str, f: impl FnOnce(&mut TableBuilder)) {
+        self.create_table_cond(name, f, false, true);
+    }
+
+    /// `create_table(name, if_not_exists: true)`: does nothing when the table is
+    /// there, and so does its inverse then (D229).
+    pub fn create_table_if_not_exists(&mut self, name: &str, f: impl FnOnce(&mut TableBuilder)) {
+        self.create_table_cond(name, f, true, false);
+    }
+
+    fn create_table_cond(
+        &mut self,
+        name: &str,
+        f: impl FnOnce(&mut TableBuilder),
+        skip: bool,
+        force: bool,
+    ) {
         let mut t = TableBuilder::new(name, false);
         f(&mut t);
         let (def, indexes) = t.definition(&mut self.errors);
-        let spec = TableSpec::of(&def, &indexes);
+        let mut spec = TableSpec::of(&def, &indexes);
+        spec.comment.clone_from(&t.comment);
+        let comment = t.comment.clone().map(|text| DdlOp::SetTableComment {
+            table: name.to_owned(),
+            comment: Some(text),
+        });
         self.push(Op::new(
-            RecordedOp::CreateTable(spec.clone()),
+            RecordedOp::CreateTable(TableSpec {
+                if_not_exists: skip,
+                ..spec.clone()
+            }),
             name,
-            vec![DdlOp::CreateTable { def, indexes }],
+            force
+                .then(|| DdlOp::DropTable {
+                    name: name.to_owned(),
+                    cond: Presence {
+                        skip: true,
+                        undo: false,
+                    },
+                })
+                .into_iter()
+                .chain([DdlOp::CreateTable {
+                    def,
+                    indexes,
+                    cond: Presence { skip, undo: false },
+                }])
+                .chain(comment)
+                .collect(),
             Some((
                 RecordedOp::DropTable {
                     name: name.to_owned(),
                     definition: Some(spec),
+                    if_exists: false,
                 },
                 vec![DdlOp::DropTable {
                     name: name.to_owned(),
+                    cond: Presence {
+                        skip: false,
+                        undo: skip,
+                    },
                 }],
             )),
         ));
@@ -1886,14 +2418,33 @@ impl Schema {
 
     /// Drop a table. Irreversible; `drop_table_with` is reversible.
     pub fn drop_table(&mut self, name: &str) {
+        self.drop_table_cond(name, false);
+    }
+
+    /// `drop_table(name, if_exists: true)`: does nothing when there is no such table
+    /// (`DROP TABLE IF EXISTS`). Irreversible.
+    pub fn drop_table_if_exists(&mut self, name: &str) {
+        self.drop_table_cond(name, true);
+    }
+
+    /// `drop_table(a, b, .., if_exists: true)`: one `drop_table_if_exists` each.
+    pub fn drop_tables_if_exists<'n>(&mut self, names: impl IntoIterator<Item = &'n str>) {
+        for name in names {
+            self.drop_table_cond(name, true);
+        }
+    }
+
+    fn drop_table_cond(&mut self, name: &str, skip: bool) {
         self.push(Op::new(
             RecordedOp::DropTable {
                 name: name.to_owned(),
                 definition: None,
+                if_exists: skip,
             },
             name,
             vec![DdlOp::DropTable {
                 name: name.to_owned(),
+                cond: Presence { skip, undo: false },
             }],
             None,
         ));
@@ -1901,6 +2452,15 @@ impl Schema {
 
     /// Drop a table whose definition is given, so the drop can be reverted.
     pub fn drop_table_with(&mut self, name: &str, f: impl FnOnce(&mut TableBuilder)) {
+        self.drop_table_with_cond(name, f, false);
+    }
+
+    /// `drop_table(name, if_exists: true) { … }`: reversible, and `IF EXISTS`.
+    pub fn drop_table_with_if_exists(&mut self, name: &str, f: impl FnOnce(&mut TableBuilder)) {
+        self.drop_table_with_cond(name, f, true);
+    }
+
+    fn drop_table_with_cond(&mut self, name: &str, f: impl FnOnce(&mut TableBuilder), skip: bool) {
         let mut t = TableBuilder::new(name, false);
         f(&mut t);
         let (def, indexes) = t.definition(&mut self.errors);
@@ -1909,14 +2469,20 @@ impl Schema {
             RecordedOp::DropTable {
                 name: name.to_owned(),
                 definition: Some(spec.clone()),
+                if_exists: skip,
             },
             name,
             vec![DdlOp::DropTable {
                 name: name.to_owned(),
+                cond: Presence { skip, undo: false },
             }],
             Some((
                 RecordedOp::CreateTable(spec),
-                vec![DdlOp::CreateTable { def, indexes }],
+                vec![DdlOp::CreateTable {
+                    def,
+                    indexes,
+                    cond: Presence::default(),
+                }],
             )),
         ));
     }
@@ -1956,18 +2522,72 @@ impl Schema {
         }
     }
 
+    /// `change_table(name, bulk: true)`: the calls of the block run as one `ALTER TABLE` on
+    /// PostgreSQL where they can (column additions, removals and changes, changes of null and
+    /// default); an index, rename or other statement ends the group. SQLite has no bulk
+    /// alter and runs them one by one. One operation, whose inverse is the block's inverses
+    /// in reverse order.
+    pub fn change_table_bulk(&mut self, name: &str, f: impl FnOnce(&mut TableBuilder)) {
+        let mut t = TableBuilder::new(name, true);
+        f(&mut t);
+        let ops = t.change_ops(&mut self.errors);
+        let recorded = RecordedOp::ChangeTable {
+            table: name.to_owned(),
+            ops: ops.iter().map(|op| op.recorded.clone()).collect(),
+        };
+        let steps = vec![DdlOp::Bulk {
+            table: name.to_owned(),
+            ops: ops.iter().flat_map(|op| op.steps.clone()).collect(),
+        }];
+        let undone: Option<Vec<(RecordedOp, Vec<DdlOp>)>> =
+            ops.iter().rev().map(|op| op.inverse.clone()).collect();
+        let inverse = undone.map(|undone| {
+            (
+                RecordedOp::ChangeTable {
+                    table: name.to_owned(),
+                    ops: undone.iter().map(|(r, _)| r.clone()).collect(),
+                },
+                vec![DdlOp::Bulk {
+                    table: name.to_owned(),
+                    ops: undone.into_iter().flat_map(|(_, s)| s).collect(),
+                }],
+            )
+        });
+        self.push(Op::new(recorded, name, steps, inverse));
+    }
+
     /// `add_column(table, name, |c| { c.integer().default(0); })`; inverse
     /// `remove_column`.
     pub fn add_column(&mut self, table: &str, name: &str, f: impl FnOnce(&mut ColumnBuilder)) {
         let mut c = ColumnBuilder::untyped(name);
         f(&mut c);
         let (column, index) = c.finish(table, &mut self.errors);
-        self.push(add_column_op(table, column, index));
+        self.push(add_column_op(table, column, index, false));
+    }
+
+    /// `add_column(.., if_not_exists: true)`: does nothing when the column is there
+    /// (PostgreSQL `ADD COLUMN IF NOT EXISTS`), and so does its inverse then.
+    pub fn add_column_if_not_exists(
+        &mut self,
+        table: &str,
+        name: &str,
+        f: impl FnOnce(&mut ColumnBuilder),
+    ) {
+        let mut c = ColumnBuilder::untyped(name);
+        f(&mut c);
+        let (column, index) = c.finish(table, &mut self.errors);
+        self.push(add_column_op(table, column, index, true));
     }
 
     /// Remove a column. Irreversible; `remove_column_with` is reversible.
     pub fn remove_column(&mut self, table: &str, name: &str) {
-        self.push(remove_column_op(table, name));
+        self.push(remove_column_op(table, name, false));
+    }
+
+    /// `remove_column(.., if_exists: true)`: does nothing when the column is not
+    /// there. Irreversible.
+    pub fn remove_column_if_exists(&mut self, table: &str, name: &str) {
+        self.push(remove_column_op(table, name, true));
     }
 
     /// Remove a column whose definition is given, so the removal can be reverted.
@@ -1980,7 +2600,7 @@ impl Schema {
         let mut c = ColumnBuilder::untyped(name);
         f(&mut c);
         let (column, index) = c.finish(table, &mut self.errors);
-        let mut op = add_column_op(table, column, index);
+        let mut op = add_column_op(table, column, index, false);
         op = op.invert();
         self.push(op);
     }
@@ -2112,6 +2732,185 @@ impl Schema {
         &mut self.foreign_keys[at]
     }
 
+    /// `change_table_comment(table, from: .., to: ..)` (PostgreSQL; ignored on SQLite):
+    /// `None` is no comment. Reversible: the inverse swaps `from` and `to`. (Rails'
+    /// one-value form has no inverse; it does not exist here.)
+    pub fn change_table_comment(&mut self, table: &str, from: Option<&str>, to: Option<&str>) {
+        let step = |comment: Option<&str>| {
+            vec![DdlOp::SetTableComment {
+                table: table.to_owned(),
+                comment: comment.map(str::to_owned),
+            }]
+        };
+        let recorded = |from: Option<&str>, to: Option<&str>| RecordedOp::ChangeTableComment {
+            table: table.to_owned(),
+            from: from.map(str::to_owned),
+            to: to.map(str::to_owned),
+        };
+        self.push(Op::new(
+            recorded(from, to),
+            table,
+            step(to),
+            Some((recorded(to, from), step(from))),
+        ));
+    }
+
+    /// `change_column_comment(table, column, from: .., to: ..)`; see
+    /// `change_table_comment`.
+    pub fn change_column_comment(
+        &mut self,
+        table: &str,
+        column: &str,
+        from: Option<&str>,
+        to: Option<&str>,
+    ) {
+        let step = |comment: Option<&str>| {
+            vec![DdlOp::SetColumnComment {
+                table: table.to_owned(),
+                column: column.to_owned(),
+                comment: comment.map(str::to_owned),
+            }]
+        };
+        let recorded = |from: Option<&str>, to: Option<&str>| RecordedOp::ChangeColumnComment {
+            table: table.to_owned(),
+            column: column.to_owned(),
+            from: from.map(str::to_owned),
+            to: to.map(str::to_owned),
+        };
+        self.push(Op::new(
+            recorded(from, to),
+            format!("{table}.{column}"),
+            step(to),
+            Some((recorded(to, from), step(from))),
+        ));
+    }
+
+    /// Rails' `validate_foreign_key table, ref_table` (PostgreSQL): validate a key added
+    /// with `validate(false)`. Columns are inferred as for `add_foreign_key_to`;
+    /// `.column(..)` and `.name(..)` pick another key. One the table does not have is
+    /// `Error::Configuration`. Nothing on SQLite, which has no unvalidated keys.
+    pub fn validate_foreign_key_to(
+        &mut self,
+        table: &str,
+        ref_table: &str,
+    ) -> &mut ForeignKeyBuilder {
+        let at = self.foreign_keys.len();
+        self.foreign_keys
+            .push(ForeignKeyBuilder::inferred(table, ref_table));
+        self.items.push(Item::ValidateForeignKey(at));
+        &mut self.foreign_keys[at]
+    }
+
+    /// `validate_foreign_key table, name: ".."`: the key of that name.
+    pub fn validate_foreign_key_named(&mut self, table: &str, name: &str) {
+        let at = self.foreign_keys.len();
+        let mut fk = ForeignKeyBuilder::new(table, Vec::new(), "", Vec::new());
+        fk.name(name);
+        self.foreign_keys.push(fk);
+        self.items.push(Item::ValidateForeignKey(at));
+    }
+
+    /// Rails' `validate_constraint table, name` (PostgreSQL): any named constraint.
+    pub fn validate_constraint(&mut self, table: &str, name: &str) {
+        self.push(Op::new(
+            RecordedOp::ValidateConstraint {
+                table: table.to_owned(),
+                name: name.to_owned(),
+            },
+            format!("{table}.{name}"),
+            vec![DdlOp::ValidateConstraint {
+                table: table.to_owned(),
+                name: name.to_owned(),
+            }],
+            None,
+        ));
+    }
+
+    /// `add_unique_constraint(table, [cols])` (PostgreSQL): `ADD CONSTRAINT .. UNIQUE
+    /// (cols)`; inverse `remove_unique_constraint`.
+    pub fn add_unique_constraint(&mut self, table: &str, columns: impl Columns) -> &mut UniqueBuilder {
+        self.push_unique(UniqueBuilder::new(table, columns.__columns(), None), true, false)
+    }
+
+    /// `add_unique_constraint(table, using_index: "idx")`: promote an existing unique
+    /// index to a constraint (so it can be deferrable). No inverse: removing the
+    /// constraint does not give the index back.
+    pub fn add_unique_constraint_using_index(
+        &mut self,
+        table: &str,
+        index: &str,
+    ) -> &mut UniqueBuilder {
+        self.push_unique(
+            UniqueBuilder::new(table, Vec::new(), Some(index.to_owned())),
+            true,
+            false,
+        )
+    }
+
+    /// `remove_unique_constraint(table, [cols])`: the constraint on these columns, or
+    /// the one `.name(..)` names. Give the definition (`deferrable()`, `name(..)`) and
+    /// the inverse adds it back.
+    pub fn remove_unique_constraint(
+        &mut self,
+        table: &str,
+        columns: impl Columns,
+    ) -> &mut UniqueBuilder {
+        self.push_unique(UniqueBuilder::new(table, columns.__columns(), None), false, false)
+    }
+
+    /// `remove_unique_constraint(table, name: "..")`: no columns, so no inverse.
+    pub fn remove_unique_constraint_named(&mut self, table: &str, name: &str) {
+        let at = self.uniques.len();
+        let mut b = UniqueBuilder::new(table, Vec::new(), None);
+        b.name(name);
+        self.uniques.push(b);
+        self.items.push(Item::Unique(at, false, true));
+    }
+
+    fn push_unique(&mut self, b: UniqueBuilder, add: bool, by_name: bool) -> &mut UniqueBuilder {
+        let at = self.uniques.len();
+        self.uniques.push(b);
+        self.items.push(Item::Unique(at, add, by_name));
+        &mut self.uniques[at]
+    }
+
+    /// `add_exclusion_constraint(table, expression, using: :gist, ..)` (PostgreSQL);
+    /// inverse `remove_exclusion_constraint`.
+    pub fn add_exclusion_constraint(&mut self, table: &str, expression: &str) -> &mut ExclusionBuilder {
+        self.push_exclusion(ExclusionBuilder::new(table, expression), true, false)
+    }
+
+    /// `remove_exclusion_constraint(table, expression)`: give the definition and the
+    /// inverse adds it back.
+    pub fn remove_exclusion_constraint(
+        &mut self,
+        table: &str,
+        expression: &str,
+    ) -> &mut ExclusionBuilder {
+        self.push_exclusion(ExclusionBuilder::new(table, expression), false, false)
+    }
+
+    /// `remove_exclusion_constraint(table, name: "..")`: no expression, so no inverse.
+    pub fn remove_exclusion_constraint_named(&mut self, table: &str, name: &str) {
+        let at = self.exclusions.len();
+        let mut b = ExclusionBuilder::new(table, "");
+        b.name(name);
+        self.exclusions.push(b);
+        self.items.push(Item::Exclusion(at, false, true));
+    }
+
+    fn push_exclusion(
+        &mut self,
+        b: ExclusionBuilder,
+        add: bool,
+        by_name: bool,
+    ) -> &mut ExclusionBuilder {
+        let at = self.exclusions.len();
+        self.exclusions.push(b);
+        self.items.push(Item::Exclusion(at, add, by_name));
+        &mut self.exclusions[at]
+    }
+
     /// Column + index + foreign key; inverse `remove_reference`.
     pub fn add_reference(
         &mut self,
@@ -2164,6 +2963,12 @@ impl Schema {
     /// inverse.
     pub fn validate_check(&mut self, table: &str, name: &str) {
         self.push(validate_check_op(table, name));
+    }
+
+    /// `add_check`, or nothing when the table already has the check (Rails
+    /// `if_not_exists: true`); its inverse removes it only when this added it.
+    pub fn add_check_if_not_exists(&mut self, table: &str, name: &str, sql: &str) {
+        self.push(check_op(table, name, sql, true, true, true));
     }
 
     /// Remove a named check (give its SQL); inverse `add_check`. One the table does
@@ -2313,6 +3118,13 @@ impl Schema {
                 Item::Op(op) => (**op).clone(),
                 Item::Index(i, add) => index_op(self.indexes[*i].finish(&mut errors), *add),
                 Item::ForeignKey(i, add) => fk_op(self.foreign_keys[*i].finish(&mut errors), *add),
+                Item::ValidateForeignKey(i) => {
+                    validate_fk_op(self.foreign_keys[*i].finish(&mut errors))
+                }
+                Item::Unique(i, add, by_name) => unique_op(&self.uniques[*i], *add, *by_name),
+                Item::Exclusion(i, add, by_name) => {
+                    exclusion_op(&self.exclusions[*i], *add, *by_name)
+                }
                 Item::Reference(i, add) => {
                     let reference = &self.references[*i];
                     let (column, index, fk) = reference.finish(&mut errors);
@@ -2323,6 +3135,7 @@ impl Schema {
                         fk,
                         &reference.ref_table,
                         *add,
+                        reference.if_exists,
                     )
                 }
                 Item::Change(i) => self.changes[*i].op(&mut errors),
@@ -2444,7 +3257,7 @@ pub(super) fn validate(step: &DdlOp, limit: usize, errors: &mut Vec<String>) {
     let check_ident = |name: &str, errors: &mut Vec<String>| check_ident(name, limit, errors);
     let check_name = |name: &str, errors: &mut Vec<String>| check_table_name(name, limit, errors);
     match step {
-        DdlOp::CreateTable { def, indexes } | DdlOp::Rebuild { def, indexes, .. } => {
+        DdlOp::CreateTable { def, indexes, .. } | DdlOp::Rebuild { def, indexes, .. } => {
             check_table(def, limit, errors);
             for index in indexes {
                 check_ident(&index.name, errors);
@@ -2454,7 +3267,7 @@ pub(super) fn validate(step: &DdlOp, limit: usize, errors: &mut Vec<String>) {
             check_ident(from, errors);
             check_ident(&to.name, errors);
         }
-        DdlOp::DropTable { name } => check_name(name, errors),
+        DdlOp::DropTable { name, .. } => check_name(name, errors),
         DdlOp::CreateEnum { name, .. }
         | DdlOp::DropEnum { name }
         | DdlOp::AddEnumValue { name, .. }
@@ -2464,11 +3277,11 @@ pub(super) fn validate(step: &DdlOp, limit: usize, errors: &mut Vec<String>) {
             check_name(from, errors);
             check_name(to, errors);
         }
-        DdlOp::AddColumn { table, column } | DdlOp::ChangeColumn { table, column } => {
+        DdlOp::AddColumn { table, column, .. } | DdlOp::ChangeColumn { table, column } => {
             check_name(table, errors);
             check_ident(&column.name, errors);
         }
-        DdlOp::RemoveColumn { table, name } => {
+        DdlOp::RemoveColumn { table, name, .. } => {
             check_ident(table, errors);
             check_ident(name, errors);
         }
@@ -2499,9 +3312,42 @@ pub(super) fn validate(step: &DdlOp, limit: usize, errors: &mut Vec<String>) {
             check_ident(table, errors);
             check_ident(&check.name, errors);
         }
-        DdlOp::ValidateCheck { table, name } => {
+        DdlOp::ValidateCheck { table, name } | DdlOp::ValidateConstraint { table, name } => {
             check_ident(table, errors);
             check_ident(name, errors);
+        }
+        DdlOp::ValidateForeignKey(fk) => {
+            check_ident(&fk.table, errors);
+        }
+        DdlOp::AddUnique(u) => {
+            check_ident(&u.table, errors);
+            check_ident(&u.name, errors);
+        }
+        DdlOp::RemoveUnique(u) => {
+            // An empty name means "the constraint on these columns".
+            check_ident(&u.table, errors);
+            if !u.name.is_empty() {
+                check_ident(&u.name, errors);
+            }
+        }
+        DdlOp::AddExclusion(e) => {
+            check_ident(&e.table, errors);
+            check_ident(&e.name, errors);
+        }
+        DdlOp::RemoveExclusion(e) => {
+            check_ident(&e.table, errors);
+            if !e.name.is_empty() {
+                check_ident(&e.name, errors);
+            }
+        }
+        DdlOp::SetTableComment { table, .. } | DdlOp::SetColumnComment { table, .. } => {
+            check_ident(table, errors);
+        }
+        DdlOp::Bulk { table, ops } => {
+            check_ident(table, errors);
+            for op in ops {
+                validate(op, limit, errors);
+            }
         }
         DdlOp::Execute(_) => {}
     }
