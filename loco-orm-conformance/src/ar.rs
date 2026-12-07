@@ -384,6 +384,7 @@ pub mod rq;
 pub mod ij;
 
 pub mod ab;
+pub mod js;
 
 pub mod hc;
 pub mod ds;

@@ -683,6 +683,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     {
         self.ast.joins.push(JoinAst {
             left: false,
+            assoc: None,
             table: N::TABLE,
             alias: None,
             on: with_soft_term::<N>(condition.node(), N::TABLE),
@@ -699,6 +700,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     {
         self.ast.joins.push(JoinAst {
             left: true,
+            assoc: None,
             table: N::TABLE,
             alias: None,
             on: with_soft_term::<N>(condition.node(), N::TABLE),

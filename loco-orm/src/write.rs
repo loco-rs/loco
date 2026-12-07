@@ -955,7 +955,11 @@ where
                 });
             };
             let mut filter = hop.to_eq(hop.to_table, key.to_bind());
-            if let Some(why) = hop.scope.pending {
+            if let Some(why) = hop
+                .scope
+                .pending
+                .or((!hop.scope.joins.is_empty()).then_some(crate::load::WRITE_SCOPE_JOINS))
+            {
                 return Err(Error::Unsupported {
                     feature: why,
                     dialect: db.dialect(),
@@ -1067,7 +1071,11 @@ where
             dialect: db.dialect(),
         });
     }
-    if let Some(why) = join.scope.pending {
+    if let Some(why) = join
+        .scope
+        .pending
+        .or((!join.scope.joins.is_empty()).then_some(crate::load::WRITE_SCOPE_JOINS))
+    {
         return Err(Error::Unsupported {
             feature: why,
             dialect: db.dialect(),
