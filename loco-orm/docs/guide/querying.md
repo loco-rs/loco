@@ -4830,3 +4830,54 @@ generates is `#[key] #[column(generate = Uuid::new_v4)] pub id: Uuid`.
 `unique(conditions = f)` is Rails' `conditions: -> { where(approved: true) }`: `f` takes the draft
 (`fn(&Draft<Topic>) -> Cond<Topic>`) and only the rows it selects can make the value taken.
 `unique_conditions` in `tests/va_features.rs` runs it.
+
+## 122. Nested habtm, `set_ids` in the update, polymorphic columns, aggregates (HC, D223)
+
+**Nested attributes over a `has_and_belongs_to_many`.** `nested(..)` takes the options it takes on a
+`has_many` (`allow_destroy`, `limit`, `reject_if`, `reject_all_blank`, `index_errors`; `update_only`
+is for a single record). A new entry inserts the target and its join row; an `id` updates that
+target among the owner's own linked ones (another owner's target is `Error::NestedNotFound`);
+`_destroy` removes the join row and leaves the target.
+
+```rust,ignore
+#[model(table = "crews", params)]
+#[has_and_belongs_to_many(members: Member, join_table = "crews_members", nested(allow_destroy, limit = 2))]
+pub struct Crew { pub id: Id<Crew>, pub name: String }
+
+// `crew.update(members_attributes: [{name: "Ann"}, {id: 3, name: "Bo"}, {id: 4, _destroy: "1"}])`
+Graph::of(&crew).nested(Crew::members, form.members).save(db).await?;
+```
+
+**`set_ids` with the update.** `author.update(name: .., post_ids: [..])` is one transaction in Rails;
+here it is `Graph::update(..).set_ids(..)`. The row is validated first; the collection is replaced
+inside the graph's transaction, so a missing key undoes the row update as well.
+
+```rust,ignore
+Graph::update(author.change().name("Dave"))
+    .set_ids(Author::posts, [post.id])   // a has_many, a through or a habtm
+    .save(db)
+    .await?;
+```
+
+**`foreign_type` and `foreign_key` on a polymorphic reference.** A `#[morph_to]` field owns two
+columns, `<field>_type` and `<field>_id`; name others with `foreign_type = col, foreign_key = col`.
+The `as` side may state them again, and a disagreement is a compile error. `foreign_type_of(field)`
+and `foreign_key_of(field)` are Rails' `reflection.foreign_type` / `foreign_key` of the reference;
+`RelationInfo::type_column` is `type` of the `as` link.
+
+```rust,ignore
+#[morph_to(Doc, foreign_type = imageable_class, foreign_key = imageable_identifier)]
+pub imageable: Imageable,
+// on Doc: has_many(images: Image, as = imageable, foreign_type = imageable_class, foreign_key = imageable_identifier)
+```
+
+**Aggregates and counter caches.** `Composed::aggregate()` is the reflection of a `composed_of`
+(`aggregate_of::<Model, Value>()`): its name, the value class, the `(column, attribute)` mapping
+and `allow_nil`. `counter_cache(column = col, active = false)` on a `has_many` is
+`counter_cache: { column:, active: false }`: `RelationInfo::counter_cache` names the column,
+`counter_cache_active` is false, and `size` counts rows. `RelationInfo::try_association_primary_key()`
+and `try_active_record_primary_key()` raise `Error::UnknownPrimaryKey { model, table }` for a model
+without a key, as Rails' readers do.
+
+`tests/hc_features.rs` runs this page on SQLite and Postgres (`guide_nested_habtm`,
+`guide_set_ids`, `guide_foreign_type`, `aggregates_and_counter_caches_and_keyless_targets_are_reflected`).

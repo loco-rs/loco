@@ -1304,6 +1304,10 @@ other reads are `record.related(Rel).<verb>` (`count`, `exists`, `first`, `last`
 `remove`); no proxy holds or fills one. `Query::find_each` / `find_in_batches` walk the key
 in batches. `Dependent` is in the prelude.
 
+### 5.2.4 Nested habtm, `set_ids` in the update, polymorphic columns, aggregates (D223)
+
+- `nested(..)` on a `has_and_belongs_to_many` (D223): a new entry inserts the target and its join row, an `id` updates that target among the owner's linked ones (`Error::NestedNotFound` otherwise), `_destroy` (`allow_destroy`) deletes the join row only; `limit`, `reject_if`, `index_errors` as for a `has_many`, `update_only` is refused. `Graph::update(..).set_ids(Rel, ids)` replaces a `has_many`, `through` or habtm inside the graph's transaction (`CollectionIds`). `#[morph_to(.., foreign_type = col, foreign_key = col)]` names the reference's two columns, `has_many(.., as = f, foreign_type = col, foreign_key = col)` repeats them and is checked at compile time; `foreign_type_of(f)` / `foreign_key_of(f)` read them. `Composed::aggregate() -> AggregateInfo` and `aggregate_of::<M, V>()` reflect a `composed_of`. `counter_cache(column = c, active = false)` (`RelationInfo::counter_cache_active`; `size` counts rows). `Error::UnknownPrimaryKey { model, table }` is returned by `RelationInfo::try_association_primary_key` / `try_active_record_primary_key` (guide §122).
+
 ### 5.2.4 Collection writes and `has_and_belongs_to_many` (D128)
 
 `record.assoc(Rel)` on a `has_and_belongs_to_many` answers `HabtmOf` (reads as the other proxies):

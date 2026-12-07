@@ -15,7 +15,7 @@ use crate::ast::{BinOp, JoinAst, Node, OrderAst, SelectAst};
 use crate::error::{Error, Result};
 use crate::exec::Executor;
 use crate::expr::{Cond, IntoCond, IntoOrder};
-use crate::model::{Keyed, Model, MorphTo};
+use crate::model::{Keyed, Model, Morph, MorphTo};
 use crate::query::{fetch_models, model_columns, Query};
 use crate::types::{Bind, SqlType};
 
@@ -1029,11 +1029,20 @@ pub trait Relation: Copy + Send + Sync + 'static {
     /// target's key, a `belongs_to`'s `primary_key = ..`, or, for a `through`, its source link's.
     #[doc(hidden)]
     fn association_primary_key() -> Option<RelColumn>;
+    /// The key column of the model the relation is declared on, when it has one (D223).
+    #[doc(hidden)]
+    fn source_primary_key() -> Option<RelColumn> {
+        None
+    }
     /// The owner's count column of a `has_many` declared with `counter_cache` (HB, D218).
     #[doc(hidden)]
     fn counter_cache() -> Option<RelColumn> {
         None
     }
+    /// `false` for `counter_cache(active = false)`: the column is named but the association
+    /// neither reads nor keeps it (Rails `has_active_cached_counter?`, D223).
+    #[doc(hidden)]
+    const COUNTER_ACTIVE: bool = true;
     /// The links Rails' `reflection.chain` lists: the relation itself, then (for a `through`)
     /// its source link's chain without the source link, then the `through` link's chain.
     #[doc(hidden)]
@@ -1179,6 +1188,10 @@ pub struct RelationInfo {
     pub name: &'static str,
     /// The model the relation is declared on.
     pub model: &'static str,
+    /// The table of that model.
+    pub model_table: &'static str,
+    /// The key column of that model, when it has one.
+    pub source_primary_key: Option<RelColumn>,
     /// Declared `deprecated` (Rails `reflection.deprecated?`).
     pub deprecated: bool,
     /// The model the relation reaches (Rails `reflection.klass`, by name).
@@ -1208,6 +1221,8 @@ pub struct RelationInfo {
     pub join_table: Option<&'static str>,
     /// The owner's count column of a `counter_cache` declaration (Rails `reflection.counter_cache_column`).
     pub counter_cache: Option<RelColumn>,
+    /// Whether the counter column is in use (`false` for `counter_cache(active = false)`).
+    pub counter_cache_active: bool,
     /// The scope of the link filters or orders the target (Rails `reflection.scope.present?`).
     pub scoped: bool,
 }
@@ -1223,6 +1238,8 @@ impl RelationInfo {
             kind: R::KIND,
             name: R::NAME,
             model: <R::Source as Model>::NAME,
+            model_table: <R::Source as Model>::TABLE,
+            source_primary_key: R::source_primary_key(),
             deprecated: R::DEPRECATED,
             target: <R::Target as Model>::NAME,
             target_table: <R::Target as Model>::TABLE,
@@ -1246,8 +1263,36 @@ impl RelationInfo {
                 .filter(|_| direct),
             join_table: first.filter(|_| habtm).map(|h| h.to_table),
             counter_cache: R::counter_cache(),
+            counter_cache_active: R::COUNTER_ACTIVE,
             scoped: hops.iter().any(|h| !h.scope.is_empty()),
         }
+    }
+
+    /// Rails `reflection.association_primary_key`, which raises when the target has no
+    /// primary key: `Error::UnknownPrimaryKey` naming the target (D223).
+    ///
+    /// # Errors
+    /// `Error::UnknownPrimaryKey` when the target (a `through`'s source target) is keyless.
+    pub fn try_association_primary_key(&self) -> Result<RelColumn> {
+        self.association_primary_key.ok_or(Error::UnknownPrimaryKey {
+            model: self.target,
+            table: self.target_table,
+        })
+    }
+
+    /// Rails `reflection.active_record_primary_key`, which raises when the model the relation
+    /// is declared on has no primary key: the owner's column the link starts from, or, for a
+    /// `belongs_to`, the owner's key.
+    ///
+    /// # Errors
+    /// `Error::UnknownPrimaryKey` when the owner is keyless.
+    pub fn try_active_record_primary_key(&self) -> Result<RelColumn> {
+        self.active_record_primary_key
+            .or(self.source_primary_key)
+            .ok_or(Error::UnknownPrimaryKey {
+                model: self.model,
+                table: self.model_table,
+            })
     }
 
     /// The description of `relation` itself.
@@ -1267,7 +1312,7 @@ pub fn habtm_join_table(left: &str, right: &str) -> String {
     let (a, b) = if left <= right { (left, right) } else { (right, left) };
     // `^(.*_)(.+)\0\1(.+)`: the longest shared prefix that ends in `_` and leaves both a rest.
     let shared = a
-        .match_indices(['_', '.'])
+        .match_indices('_')
         .map(|(i, _)| i + 1)
         .filter(|&n| n < a.len() && n < b.len() && b.starts_with(&a[..n]))
         .max();
@@ -2283,6 +2328,48 @@ pub fn morph_hop<S: Keyed, P: MorphTo<S>>(_field: P) -> Hop {
     }
 }
 
+/// The kind column of a `#[morph_to]` field (Rails `reflection.foreign_type` / `type`).
+#[doc(hidden)]
+pub const fn morph_type_column<S: Keyed, P: MorphTo<S>>(_field: P) -> &'static str {
+    P::TYPE_COLUMN
+}
+
+/// The key column of a `#[morph_to]` field.
+#[doc(hidden)]
+pub const fn morph_id_column<S: Keyed, P: MorphTo<S>>(_field: P) -> &'static str {
+    P::ID_COLUMN
+}
+
+/// `a == b`, for a compile-time check.
+#[doc(hidden)]
+pub const fn same_str(a: &str, b: &str) -> bool {
+    let (a, b) = (a.as_bytes(), b.as_bytes());
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut at = 0;
+    while at < a.len() {
+        if a[at] != b[at] {
+            return false;
+        }
+        at += 1;
+    }
+    true
+}
+
+/// The kind column of the polymorphic reference `field` (Rails `reflect_on_association(:x)
+/// .foreign_type`): `<field>_type`, or the `foreign_type = col` the field names.
+#[must_use]
+pub fn foreign_type_of<P: Morph>(_field: P) -> RelColumn {
+    RelColumn::new(<P::Model as Model>::TABLE, P::TYPE_COLUMN)
+}
+
+/// The key column of the polymorphic reference `field` (Rails `.foreign_key`).
+#[must_use]
+pub fn foreign_key_of<P: Morph>(_field: P) -> RelColumn {
+    RelColumn::new(<P::Model as Model>::TABLE, P::ID_COLUMN)
+}
+
 /// The link from a `#[morph_to]` field to the model `T` it can point at (the `source`
 /// of a `through` with `source_type = T`).
 #[doc(hidden)]
@@ -2329,6 +2416,9 @@ where
 /// A `has_many` declared with `counter_cache = col`: the owner's count column (D165). Only
 /// such a relation can be `reset` by `Model::counters`, so a missing option is a compile error.
 pub trait Counted: Relation {
+    /// `false` when declared `counter_cache(active = false)`: `size` counts rows.
+    #[doc(hidden)]
+    const ACTIVE: bool = true;
     /// The count column on the owner.
     #[doc(hidden)]
     fn counter() -> &'static str;

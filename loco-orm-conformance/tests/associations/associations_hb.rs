@@ -737,7 +737,7 @@ async fn associations__join_model__test_has_many_through_collection_size_uses_co
     let proxy = general.assoc(CountedCategory::categorizations);
     check("L545", &proxy.size(&tx).await.unwrap());
     // `assert_not_predicate c.categorizations, :loaded?`: `size` read no rows
-    check("L546", &proxy.collection().as_slice().is_empty());
+    check("L546", &!proxy.collection().is_loaded());
 }
 
 #[tokio::test]

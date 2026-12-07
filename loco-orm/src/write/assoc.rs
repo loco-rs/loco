@@ -621,14 +621,14 @@ where
     }
 
     /// [`replace`](Self::replace) with the number of children that were added; `read_back` reads the collection again.
-    async fn replace_counting<E>(
+    pub(super) async fn replace_counting<E>(
         &self,
         children: &[R::Target],
         read_back: bool,
         db: &E,
     ) -> Result<(u64, Vec<R::Target>)>
     where
-        E: Executor + Suits<<R::Target as Model>::Write>,
+        E: Executor,
     {
         report_method::<R, E>(db, crate::ast::MethodKind::Assign)?;
         async fn run<R, E>(
@@ -686,6 +686,17 @@ where
     {
         report_method::<R, E>(db, crate::ast::MethodKind::SetIds)?;
         let rows = <R::Target as Keyed>::find_many(ids.into_iter().map(Into::into), db).await?;
+        Ok(self.replace_counting(&rows, false, db).await?.0)
+    }
+
+    /// [`set_ids`](Self::set_ids) on the executor a graph already holds (its transaction).
+    pub(super) async fn set_ids_in<E: Executor>(
+        &self,
+        ids: Vec<<R::Target as Keyed>::Key>,
+        db: &E,
+    ) -> Result<u64> {
+        report_method::<R, E>(db, crate::ast::MethodKind::SetIds)?;
+        let rows = <R::Target as Keyed>::find_many(ids, db).await?;
         Ok(self.replace_counting(&rows, false, db).await?.0)
     }
 }
@@ -988,7 +999,7 @@ where
 // ---- has_many / has_one through ---------------------------------------------------------------
 
 /// The two links of a `through` over one plain link: owner to join row, join row to target.
-fn through_hops<R: Relation>(dialect: crate::error::Dialect) -> Result<(Hop, Hop)> {
+pub(super) fn through_hops<R: Relation>(dialect: crate::error::Dialect) -> Result<(Hop, Hop)> {
     let mut hops = R::hops().into_iter();
     match (hops.next(), hops.next(), hops.next()) {
         (Some(to_join), Some(to_target), None) if to_join.is_composite() || to_target.is_composite() => {
@@ -1374,6 +1385,21 @@ where
     where
         E: Executor + Suits<<R::Join as Model>::Write> + Suits<<R::Source as Model>::Write>,
     {
+        self.replace_in(targets, db).await
+    }
+
+    /// [`set_ids`](Self::set_ids) on the executor a graph already holds (its transaction).
+    pub(super) async fn set_ids_in<E: Executor>(
+        &self,
+        ids: Vec<<R::Target as Keyed>::Key>,
+        db: &E,
+    ) -> Result<u64> {
+        report_method::<R, E>(db, crate::ast::MethodKind::SetIds)?;
+        let rows = <R::Target as Keyed>::find_many(ids, db).await?;
+        self.replace_in(&rows, db).await
+    }
+
+    async fn replace_in<E: Executor>(&self, targets: &[R::Target], db: &E) -> Result<u64> {
         report_method::<R, E>(db, crate::ast::MethodKind::Assign)?;
         let (to_join, to_target) = through_hops::<R>(db.dialect())?;
         async fn run<R, E>(
@@ -1833,7 +1859,7 @@ where
     /// `counter_cache = col` and the column holds a number, without reading the children;
     /// otherwise a `COUNT`.
     pub async fn size<E: Executor>(&self, db: &E) -> Result<i64> {
-        match crate::model::bind_of(self.owner, R::counter()) {
+        match crate::model::bind_of(self.owner, R::counter()).filter(|_| R::ACTIVE) {
             Some(Bind::I16(n)) => Ok(i64::from(n)),
             Some(Bind::I32(n)) => Ok(i64::from(n)),
             Some(Bind::I64(n)) => Ok(n),
@@ -1968,7 +1994,7 @@ impl<'a, R: Relation> HabtmOf<'a, R> {
 collection_reads!(HabtmOf);
 
 /// One join row per target.
-async fn habtm_link<E: Executor>(
+pub(super) async fn habtm_link<E: Executor>(
     hops: &(Hop, Hop),
     owner: &Bind,
     targets: Vec<Bind>,
@@ -2058,7 +2084,7 @@ where
 }
 
 /// Delete the join rows of `owner`, only those of `targets` when given.
-async fn habtm_unlink<E: Executor>(
+pub(super) async fn habtm_unlink<E: Executor>(
     hops: &(Hop, Hop),
     owner: &Bind,
     targets: Option<Vec<Bind>>,
@@ -2233,6 +2259,21 @@ where
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
+        self.replace_in(targets, db).await
+    }
+
+    /// [`set_ids`](Self::set_ids) on the executor a graph already holds (its transaction).
+    pub(super) async fn set_ids_in<E: Executor>(
+        &self,
+        ids: Vec<<R::Target as Keyed>::Key>,
+        db: &E,
+    ) -> Result<u64> {
+        report_method::<R, E>(db, crate::ast::MethodKind::SetIds)?;
+        let rows = <R::Target as Keyed>::find_many(ids, db).await?;
+        self.replace_in(&rows, db).await
+    }
+
+    async fn replace_in<E: Executor>(&self, targets: &[R::Target], db: &E) -> Result<u64> {
         report_method::<R, E>(db, crate::ast::MethodKind::Assign)?;
         let hops = through_hops::<R>(db.dialect())?;
         async fn run<R, E>(
@@ -2342,6 +2383,66 @@ where
             Some(found) => Ok((found, false)),
             None => Ok((self.create(new, db).await?, true)),
         }
+    }
+}
+
+// ---- set_ids inside a graph's transaction (HC, D223) ----------------------------------------------
+
+/// A collection proxy that can be set from keys on the executor a graph already holds:
+/// `Graph::update(..).set_ids(Rel, ids)` (Rails `author.update(post_ids: [..])`).
+pub trait CollectionIds<R: Relation>: Send + Sync {
+    /// Replace the collection with the rows of these keys (`NotFound` when one has no row).
+    #[doc(hidden)]
+    fn __set_ids<E: Executor>(
+        &self,
+        ids: Vec<<R::Target as Keyed>::Key>,
+        db: &E,
+    ) -> impl std::future::Future<Output = Result<u64>> + Send
+    where
+        R::Target: Keyed;
+}
+
+impl<R> CollectionIds<R> for HasManyOf<'_, R>
+where
+    R: Owns,
+    R::Target: Keyed + Writable,
+{
+    fn __set_ids<E: Executor>(
+        &self,
+        ids: Vec<<R::Target as Keyed>::Key>,
+        db: &E,
+    ) -> impl std::future::Future<Output = Result<u64>> + Send {
+        self.set_ids_in(ids, db)
+    }
+}
+
+impl<R> CollectionIds<R> for ThroughManyOf<'_, R>
+where
+    R: ThroughJoin,
+    R::Via: ThroughSource,
+    R::Source: Keyed + Writable,
+    R::Target: Keyed + Writable,
+{
+    fn __set_ids<E: Executor>(
+        &self,
+        ids: Vec<<R::Target as Keyed>::Key>,
+        db: &E,
+    ) -> impl std::future::Future<Output = Result<u64>> + Send {
+        self.set_ids_in(ids, db)
+    }
+}
+
+impl<R> CollectionIds<R> for HabtmOf<'_, R>
+where
+    R: crate::load::Habtm,
+    R::Target: Keyed + Writable,
+{
+    fn __set_ids<E: Executor>(
+        &self,
+        ids: Vec<<R::Target as Keyed>::Key>,
+        db: &E,
+    ) -> impl std::future::Future<Output = Result<u64>> + Send {
+        self.set_ids_in(ids, db)
     }
 }
 
