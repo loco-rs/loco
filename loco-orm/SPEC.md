@@ -1303,6 +1303,16 @@ once (a through proxy links it twice, as Rails does) and adds only the missing l
 true) }`) are written on every join row it creates. `has_many` `clear` / `delete_all` move the
 owner's counter cache (`COUNTS` children go one row at a time).
 
+**Reflection and extensions (D218, guide §118).** Rails' `reflect_on_association` is typed relation
+metadata: `RelationInfo::describe(Model::rel)` answers `kind` (`macro`), `target` / `target_table`
+(`klass` / `table_name`), `collection`, `through`, `nested`, `foreign_key`, `association_primary_key`,
+`active_record_primary_key`, `type_column`, `join_table` and `chain`; `chain_of(rel)` lists the links
+of a `through`, and `habtm_join_table(a, b)` is the join table Rails would derive from two table names.
+A `RelationInfo` is a value (no run-time registry); a relation is a marker, so a name or class passed
+as a string is not a question it can be asked. An association extension (`extend:`, `extending`, a
+block) is a trait implemented for the proxy of one relation (`impl Ext for HabtmOf<'_, post::tags>`),
+reading the collection through `query()` on `HasManyOf`, `HabtmOf` and `ThroughManyOf`.
+
 `Model::counters(keys)` (D165, guide §71) is Rails' `update_counters` / `increment_counter` / `decrement_counter` / `reset_counters`: `.add(col, n)`, `.reset(relation | (a, b))` (a `has_many(.., counter_cache = col)` names the count column), `.touch()` / `.touch_columns(cols)` / `.touch_at(t)`, `.update(db)`; one `UPDATE col = COALESCE(col, 0) + n` per call, no `updated_at` unless touched.
 
 ### 5.3 Preloading and typed loaded state

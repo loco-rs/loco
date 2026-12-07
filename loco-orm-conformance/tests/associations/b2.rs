@@ -566,16 +566,6 @@ async fn associations__belongs_to_associations__test_optional_relation() {
 }
 
 #[tokio::test]
-async fn associations__belongs_to_associations__test_failing_create() {
-    // Rails: `create_account!` raises `RecordInvalid`, then `client.account` is the unsaved
-    // record (`new_record?`): in-memory state.
-    if gap("association-state") {
-        return;
-    }
-    unreachable!("known gap: association-state");
-}
-
-#[tokio::test]
 async fn associations__belongs_to_associations__test_belongs_to_with_touch_option_on_destroy_with_destroyed_parent(
 ) {
     // Loco sends the parent `UPDATE` when the parent row is gone; Rails sends none.

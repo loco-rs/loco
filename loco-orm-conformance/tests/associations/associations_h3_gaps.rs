@@ -298,21 +298,21 @@ async fn associations__test_preload_with_available_records_queries_when_incomple
 
 #[tokio::test]
 async fn associations__test_preload_with_unpersisted_records_with_composite_foreign_key_no_ops() {
-    if gap("collection-proxy") {
+    if gap("composite-key-relations") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__test_preload_loaded_belongs_to_association_with_composite_foreign_key() {
-    if gap("collection-proxy") {
+    if gap("composite-key-relations") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__test_preload_keeps_built_has_many_records_with_composite_key_no_ops() {
-    if gap("collection-proxy") {
+    if gap("composite-key-relations") {
         return;
     }
 }

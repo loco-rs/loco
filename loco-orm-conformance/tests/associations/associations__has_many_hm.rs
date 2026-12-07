@@ -10,6 +10,7 @@ use loco_orm::has_inverse;
 use loco_orm_conformance::ar::assoc::f1::{Post as F1Post, Reader as F1Reader};
 use loco_orm_conformance::ar::assoc::h3::{HMinivan, HSpeedometer};
 use loco_orm_conformance::ar::hm::*;
+use loco_orm_conformance::ar::assoc::hb::{ExtPost, NamedExtension};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::schema::c::Comment as SComment;
 use loco_orm_conformance::schema::e::Essay;
@@ -558,16 +559,6 @@ async fn associations__has_many_associations__test_default_scope_on_relations_is
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_build_and_create_from_association_should_respect_passed_attributes_over_default_scope(
-) {
-    // Rails L231: association-state
-    if gap("association-state") {
-        return;
-    }
-    unreachable!("known gap: association-state");
-}
-
-#[tokio::test]
 async fn associations__has_many_associations__test_build_from_association_should_respect_scope() {
     // Rails L287: create-with
     if gap("create-with") {
@@ -708,15 +699,6 @@ async fn associations__has_many_associations__test_calling_empty_with_counter_ca
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_transaction_when_deleting_persisted() {
-    // Rails L1578: association-state
-    if gap("association-state") {
-        return;
-    }
-    unreachable!("known gap: association-state");
-}
-
-#[tokio::test]
 async fn associations__has_many_associations__test_depends_and_nullify_on_polymorphic_assoc() {
     // Rails L1968: morph-optional
     if gap("morph-optional") {
@@ -830,30 +812,36 @@ async fn associations__has_many_associations__test_delete_all_when_not_loaded_do
 
 #[tokio::test]
 async fn associations__has_many_associations__test_association_with_extend_option() {
-    // Rails L2801: association-extensions
-    if gap("association-extensions") {
-        return;
-    }
-    unreachable!("known gap: association-extensions");
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let post = ExtPost::find(1, &tx).await.unwrap();
+    let comments = post.assoc(ExtPost::comments_with_extend);
+    check("L2803", &comments.author());
+    check("L2804", &comments.greeting());
 }
 
 #[tokio::test]
 async fn associations__has_many_associations__test_association_with_extend_option_with_multiple_extensions(
 ) {
-    // Rails L2807: association-extensions
-    if gap("association-extensions") {
-        return;
-    }
-    unreachable!("known gap: association-extensions");
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let post = ExtPost::find(1, &tx).await.unwrap();
+    let comments = post.assoc(ExtPost::comments_with_extend_2);
+    check("L2809", &comments.author());
+    check("L2810", &comments.greeting());
 }
 
 #[tokio::test]
 async fn associations__has_many_associations__test_extend_option_affects_per_association() {
-    // Rails L2813: association-extensions
-    if gap("association-extensions") {
-        return;
-    }
-    unreachable!("known gap: association-extensions");
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let post = ExtPost::find(1, &tx).await.unwrap();
+    let extend = post.assoc(ExtPost::comments_with_extend);
+    let extend_2 = post.assoc(ExtPost::comments_with_extend_2);
+    check("L2815", &extend.author());
+    check("L2816", &extend_2.author());
+    check("L2817", &extend.greeting());
+    check("L2818", &extend_2.greeting());
 }
 
 #[tokio::test]
@@ -946,16 +934,6 @@ async fn associations__has_many_associations__test_destroy_does_not_raise_when_a
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_create_children_could_be_rolled_back_by_after_save(
-) {
-    // Rails L3177: association-state
-    if gap("association-state") {
-        return;
-    }
-    unreachable!("known gap: association-state");
-}
-
-#[tokio::test]
 async fn associations__has_many_associations__test_key_ensuring_owner_was_is_valid_when_dependent_option_is_destroy_async(
 ) {
     // Rails L3231: dependent-destroy-async
@@ -992,16 +970,6 @@ async fn associations__has_many_associations__test_async_load_has_many() {
         return;
     }
     unreachable!("known gap: async-load");
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_first_or_initialize_adds_the_record_to_the_association(
-) {
-    // Rails L2741: association-state
-    if gap("association-state") {
-        return;
-    }
-    unreachable!("known gap: association-state");
 }
 
 #[tokio::test]

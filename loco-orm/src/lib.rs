@@ -70,7 +70,7 @@ pub use expr::{
 };
 pub use insert_select::{InsertColumns, InsertSelect};
 pub use load::{
-    has_inverse, inverse_of, Counted, Include, Nested, Relation, RelationInfo, RelationOps, With,
+    has_inverse, habtm_join_table, inverse_of, Counted, Include, Nested, Relation, RelationInfo, RelationOps, With,
 };
 pub use migrate::reflect;
 pub use migrate::reflect::Reflect;
@@ -146,7 +146,7 @@ pub mod __private {
     };
     pub use crate::load::{
         check_inverse, check_single, check_through, check_through_morph, column_name,
-        counter_column, default_hop_scope, hops_of, load_by_keys, morph_hop, morph_source_hop,
+        association_primary_key_of, chain_of, counter_column, KeyProbe, RelationInfo, ViaKeyed, ViaNone, default_hop_scope, hops_of, load_by_keys, morph_hop, morph_source_hop,
         owner_only_last, scope_last, uses_inside, uses_of_type, Cardinality, Counted, Habtm, Here,
         Hop, HopScope, Include, Inverse, InverseOf, KeyField, Load, LoadSet, Many, MorphView,
         NoInverse, One, OptionalOne, Preload, Reached, Relation, SameSet, Seeded, SingleCard,

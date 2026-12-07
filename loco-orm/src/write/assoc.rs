@@ -1541,6 +1541,13 @@ macro_rules! collection_reads {
                 related_query::<R>(&self.owner_key())
             }
 
+            /// The collection as a query, for an extension trait implemented on the proxy
+            /// (Rails' `has_many :x, extend: Mod`; HB, D218): `self.query().order_by(..).last(db)`.
+            #[must_use]
+            pub fn query(&self) -> Query<R::Target> {
+                self.related()
+            }
+
             /// Read the collection into a [`Collection`] value (`post.comments.load`).
             pub async fn load<E: Executor>(&self, db: &E) -> Result<Collection<R>> {
                 let key = self.owner_key();

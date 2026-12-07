@@ -693,6 +693,19 @@ pub trait Relation: Copy + Send + Sync + 'static {
     /// `deprecated` on the declaration: every use of the relation is reported (D131).
     #[doc(hidden)]
     const DEPRECATED: bool = false;
+    /// Declared with `through = ..` (HB, D218).
+    #[doc(hidden)]
+    const THROUGH: bool = false;
+    /// The column of the target the link finds it by (Rails `association_primary_key`): the
+    /// target's key, a `belongs_to`'s `primary_key = ..`, or, for a `through`, its source link's.
+    #[doc(hidden)]
+    fn association_primary_key() -> Option<&'static str>;
+    /// The links Rails' `reflection.chain` lists: the relation itself, then (for a `through`)
+    /// its source link's chain without the source link, then the `through` link's chain.
+    #[doc(hidden)]
+    fn chain() -> Vec<RelationInfo> {
+        vec![RelationInfo::of::<Self>()]
+    }
     /// The deprecated relations a `through` chain passes over (D131).
     #[doc(hidden)]
     fn nested_uses(_outer: Option<crate::ast::UseContext>) -> Vec<crate::ast::AssociationUse> {
@@ -812,15 +825,67 @@ pub struct RelationInfo {
     pub model: &'static str,
     /// Declared `deprecated` (Rails `reflection.deprecated?`).
     pub deprecated: bool,
+    /// The model the relation reaches (Rails `reflection.klass`, by name).
+    pub target: &'static str,
+    /// The table of the target (Rails `reflection.table_name`).
+    pub target_table: &'static str,
+    /// Declared with `through = ..` (Rails `ThroughReflection`).
+    pub through: bool,
+    /// Reaches many rows (Rails `reflection.collection?`).
+    pub collection: bool,
+    /// How many links the relation walks (Rails `reflection.chain.length`).
+    pub chain: usize,
+    /// A `through` over more than one link: its source or its through is itself a `through`,
+    /// or a `has_and_belongs_to_many` (Rails `reflection.nested?`).
+    pub nested: bool,
+    /// The foreign-key column of a direct link (Rails `reflection.foreign_key`); `None` for a
+    /// `through`, which has one per link.
+    pub foreign_key: Option<&'static str>,
+    /// Rails `reflection.association_primary_key`.
+    pub association_primary_key: Option<&'static str>,
+    /// The owner's column the link starts from (Rails `reflection.active_record_primary_key`);
+    /// `None` for a `belongs_to`, whose own column is `foreign_key`.
+    pub active_record_primary_key: Option<&'static str>,
+    /// The type column of a polymorphic `as = ..` link (Rails `reflection.type`).
+    pub type_column: Option<&'static str>,
+    /// The join table of a `has_and_belongs_to_many` (Rails `reflection.join_table`).
+    pub join_table: Option<&'static str>,
+    /// The scope of the link filters or orders the target (Rails `reflection.scope.present?`).
+    pub scoped: bool,
 }
 
 impl RelationInfo {
-    fn of<R: Relation>() -> Self {
+    #[doc(hidden)]
+    pub fn of<R: Relation>() -> Self {
+        let hops = R::hops();
+        let first = hops.first();
+        let habtm = R::KIND == "has_and_belongs_to_many";
+        let direct = !R::THROUGH;
         Self {
             kind: R::KIND,
             name: R::NAME,
             model: <R::Source as Model>::NAME,
             deprecated: R::DEPRECATED,
+            target: <R::Target as Model>::NAME,
+            target_table: <R::Target as Model>::TABLE,
+            through: R::THROUGH,
+            collection: R::KIND == "has_many" || habtm,
+            chain: hops.len(),
+            nested: R::THROUGH && hops.len() > 2,
+            foreign_key: first.filter(|_| direct).map(|h| {
+                if R::KIND == "belongs_to" {
+                    h.from_col
+                } else {
+                    h.to_col
+                }
+            }),
+            association_primary_key: R::association_primary_key(),
+            active_record_primary_key: first
+                .filter(|_| R::KIND != "belongs_to")
+                .map(|h| h.from_col),
+            type_column: first.and_then(|h| h.extra.map(|(_, col, _)| col)).filter(|_| direct),
+            join_table: first.filter(|_| habtm).map(|h| h.to_table),
+            scoped: hops.iter().any(|h| !h.scope.is_empty()),
         }
     }
 
@@ -829,6 +894,75 @@ impl RelationInfo {
     pub fn describe<R: Relation>(_relation: R) -> Self {
         Self::of::<R>()
     }
+}
+
+/// The join table Rails derives for a `has_and_belongs_to_many` between two tables: their
+/// names in lexical order joined by `_`, where a prefix both share (ending in `_`) is written
+/// once (`catalog_categories` + `catalog_products` = `catalog_categories_products`).
+/// `has_and_belongs_to_many(.., join_table = "..")` names the table; this is the name Rails
+/// would have picked (HB, D218).
+#[must_use]
+pub fn habtm_join_table(left: &str, right: &str) -> String {
+    let (a, b) = if left <= right { (left, right) } else { (right, left) };
+    // `^(.*_)(.+)\0\1(.+)`: the longest shared prefix that ends in `_` and leaves both a rest.
+    let shared = a
+        .match_indices('_')
+        .map(|(i, _)| i + 1)
+        .filter(|&n| n < a.len() && n < b.len() && b.starts_with(&a[..n]))
+        .max();
+    match shared {
+        Some(n) => format!("{}{}_{}", &a[..n], &a[n..], &b[n..]),
+        None => format!("{a}_{b}"),
+    }
+}
+
+/// The key column of a target that has one, read without requiring it (autoref specialisation,
+/// HB D218): `(&KeyProbe::<T>::new()).key_column()` is `Some(T::KEY_COLUMN)` when `T: Keyed`.
+#[doc(hidden)]
+pub struct KeyProbe<T>(std::marker::PhantomData<T>);
+
+impl<T> KeyProbe<T> {
+    /// A probe of `T`.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self(std::marker::PhantomData)
+    }
+}
+
+/// The preferred probe: `T` is `Keyed`.
+#[doc(hidden)]
+pub trait ViaKeyed {
+    /// The target's key column.
+    fn key_column(&self) -> Option<&'static str>;
+}
+
+impl<T: Keyed> ViaKeyed for KeyProbe<T> {
+    fn key_column(&self) -> Option<&'static str> {
+        Some(T::KEY_COLUMN)
+    }
+}
+
+/// The fallback probe: `T` has no key.
+#[doc(hidden)]
+pub trait ViaNone {
+    /// No key column.
+    fn key_column(&self) -> Option<&'static str> {
+        None
+    }
+}
+
+impl<T> ViaNone for &KeyProbe<T> {}
+
+/// Rails' `reflection.chain` of `relation` (HB, D218).
+#[must_use]
+pub fn chain_of<R: Relation>(_relation: R) -> Vec<RelationInfo> {
+    R::chain()
+}
+
+/// The column a link of `relation` finds its target by (the `through` source's, HB D218).
+#[doc(hidden)]
+pub fn association_primary_key_of<R: Relation>(_relation: R) -> Option<&'static str> {
+    R::association_primary_key()
 }
 
 /// Whether the relation was declared with `inverse_of` (Rails `reflection.has_inverse?`).

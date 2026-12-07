@@ -3134,6 +3134,19 @@ impl<'a> Generator<'a> {
             let relation_name = name.to_string();
             decoys.push(quote! { pub enum #name {} });
             let mut nested = quote!();
+            let mut chain_fn = quote!();
+            // `association_primary_key` (HB, D218): the target's key unless a `belongs_to`
+            // names `primary_key = ..`; a `through` asks its source link.
+            let mut assoc_pk = quote! {{
+                #[allow(unused_imports)]
+                use #p::{KeyProbe, ViaKeyed, ViaNone};
+                (&KeyProbe::<#target>::new()).key_column()
+            }};
+            if relation.kind == RelationKind::BelongsTo && relation.through.is_none() {
+                if let Some(pk) = &relation.primary_key {
+                    assoc_pk = quote!(::core::option::Option::Some(#p::column_name(<#target>::#pk)));
+                }
+            }
             let (card, key, hops, source_key) = if let Some(through) = &relation.through {
                 let hop_card = if relation.kind == RelationKind::HasMany {
                     quote!(#p::Many)
@@ -3193,6 +3206,27 @@ impl<'a> Generator<'a> {
                             let mut __uses = #p::uses_inside(#through, __context);
                             __uses.extend(#p::uses_inside(#via, __context));
                             __uses
+                        }
+                    }
+                };
+                if relation.source_type.is_none() {
+                    assoc_pk = quote!(#p::association_primary_key_of(#via));
+                }
+                chain_fn = if relation.source_type.is_none() {
+                    quote! {
+                        fn chain() -> ::std::vec::Vec<#p::RelationInfo> {
+                            let mut __chain = ::std::vec![#p::RelationInfo::of::<Self>()];
+                            __chain.extend(#p::chain_of(#via).into_iter().skip(1));
+                            __chain.extend(#p::chain_of(#through));
+                            __chain
+                        }
+                    }
+                } else {
+                    quote! {
+                        fn chain() -> ::std::vec::Vec<#p::RelationInfo> {
+                            let mut __chain = ::std::vec![#p::RelationInfo::of::<Self>()];
+                            __chain.extend(#p::chain_of(#through));
+                            __chain
                         }
                     }
                 };
@@ -3402,6 +3436,7 @@ impl<'a> Generator<'a> {
                     }
                 }
             });
+            let through_flag = relation.through.is_some();
             let kind_name = match (relation.kind, relation.through.is_some()) {
                 (RelationKind::BelongsTo, _) => "belongs_to",
                 (RelationKind::HasOne, _) => "has_one",
@@ -3460,6 +3495,11 @@ impl<'a> Generator<'a> {
                     const NAME: &'static str = #relation_name;
                     const KIND: &'static str = #kind_name;
                     const DEPRECATED: bool = #deprecated;
+                    const THROUGH: bool = #through_flag;
+                    fn association_primary_key() -> ::core::option::Option<&'static str> {
+                        #assoc_pk
+                    }
+                    #chain_fn
                     const AUTOSAVE: ::core::option::Option<bool> = #autosave_opt;
                     const VALIDATE: ::core::option::Option<bool> = #validate_opt;
                     fn hops() -> ::std::vec::Vec<#p::Hop> {
