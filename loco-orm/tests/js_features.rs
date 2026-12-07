@@ -38,6 +38,9 @@ pub struct Kind {
 #[has_many(items: Item, foreign_key = shop_id)]
 #[has_many(hot_items: Item, foreign_key = shop_id,
     scope = |q| q.left_join(Item::kind).filter(Kind::name.eq("hot")))]
+#[has_many(hot_kinds: Kind, through = hot_items, source = kind)]
+#[has_and_belongs_to_many(tagged: Tag, join_table = "js_shops_tags",
+    scope = |q| q.left_join(Tag::kind).filter(Kind::name.eq("hot")))]
 pub struct Shop {
     pub id: Id<Shop>,
     pub name: String,
@@ -49,6 +52,14 @@ pub struct Shop {
 pub struct Item {
     pub id: Id<Item>,
     pub shop_id: Id<Shop>,
+    pub kind_id: Option<Id<Kind>>,
+    pub name: String,
+}
+
+#[model(table = "js_tags")]
+#[belongs_to(kind: Kind)]
+pub struct Tag {
+    pub id: Id<Tag>,
     pub kind_id: Option<Id<Kind>>,
     pub name: String,
 }
@@ -306,23 +317,46 @@ fn scope_joins_follow_an_aliased_link() {
     }
 }
 
-/// A writer along a relation whose scope joins refuses and names the write, not `related`.
+/// A writer along a relation whose scope joins refuses and names the write, not `related`:
+/// `dependent` (`delete_all` and `nullify`), a through writer and a habtm writer.
 #[tokio::test]
 async fn a_write_along_a_scope_join_is_refused() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
     seed(&db, &SQLITE_DDL).await?;
+    for statement in [
+        "CREATE TABLE js_tags (id INTEGER PRIMARY KEY AUTOINCREMENT, \
+         kind_id INTEGER REFERENCES js_kinds(id), name TEXT NOT NULL)",
+        "CREATE TABLE js_shops_tags (shop_id INTEGER NOT NULL, tag_id INTEGER NOT NULL)",
+    ] {
+        raw::execute(statement).run(&db).await?;
+    }
     let shop = Shop::query().order_by(Shop::id).first(&db).await?.unwrap();
-    let refused = delete_dependents(Shop::hot_items, &shop, &db).await;
-    assert!(
-        matches!(&refused, Err(Error::Unsupported { feature, .. }) if feature.contains("a write along")),
-        "{refused:?}"
+    let kind = Kind::query().order_by(Kind::id).first(&db).await?.unwrap();
+    let tag = Tag::new().name("t").create(&db).await?;
+    let refused = |what: &str, got: Result<()>| {
+        assert!(
+            matches!(&got, Err(Error::Unsupported { feature, .. }) if *feature == loco_orm::load::WRITE_SCOPE_JOINS),
+            "{what}: {got:?}"
+        );
+    };
+    refused("delete_all", delete_dependents(Shop::hot_items, Dependent::DeleteAll, &shop, &db).await);
+    refused("nullify", delete_dependents(Shop::hot_items, Dependent::Nullify, &shop, &db).await);
+    refused(
+        "through writer",
+        shop.assoc(Shop::hot_kinds).delete(&kind, &db).await.map(|_| ()),
     );
+    refused("habtm writer", shop.assoc(Shop::tagged).push(&tag, &db).await);
     Ok(())
 }
 
-async fn delete_dependents<R: loco_orm::load::Relation>(_relation: R, owner: &R::Source, db: &Db) -> Result<()>
+async fn delete_dependents<R: loco_orm::load::Relation>(
+    _relation: R,
+    how: Dependent,
+    owner: &R::Source,
+    db: &Db,
+) -> Result<()>
 where
     R::Target: loco_orm::Keyed,
 {
-    loco_orm::write::run_dependent::<R, _>(Dependent::DeleteAll, owner, db).await
+    loco_orm::write::run_dependent::<R, _>(how, owner, db).await
 }
