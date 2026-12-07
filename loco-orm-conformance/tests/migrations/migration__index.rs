@@ -98,6 +98,15 @@ fn name_length(m: &Mig) -> usize {
     loco_orm::migrate::identifier_limit(m.db().dialect())
 }
 
+/// What Rails records for `refute index_name_exists?`: SQLite answers `nil`, not `false`.
+fn refuted(m: &Mig, exists: bool) -> serde_json::Value {
+    if exists || m.dialect() != loco_orm_conformance::oracle::Dialect::Sqlite {
+        serde_json::json!(exists)
+    } else {
+        serde_json::Value::Null
+    }
+}
+
 /// `connection.index_name_exists?(testings, name)`.
 async fn name_exists(m: &mut Mig, name: &str) -> bool {
     m.catalog()
@@ -362,7 +371,7 @@ async fn migration__index__test_rename_index() {
         .await
         .unwrap_or_else(|e| panic!("rename_index: {e}"));
     let old_exists = name_exists(&mut m, "old_idx").await;
-    check("L36", &old_exists);
+    check("L36", &refuted(&m, old_exists));
     let new_exists = name_exists(&mut m, "new_idx").await;
     check("L37", &new_exists);
 }
@@ -384,7 +393,7 @@ async fn migration__index__test_rename_index_with_symbol() {
         .await
         .unwrap_or_else(|e| panic!("rename_index: {e}"));
     let old_exists = name_exists(&mut m, &old).await;
-    check("L45", &old_exists);
+    check("L45", &refuted(&m, old_exists));
     let new_exists = name_exists(&mut m, &new).await;
     check("L46", &new_exists);
 }

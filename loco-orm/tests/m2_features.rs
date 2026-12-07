@@ -95,7 +95,18 @@ async fn guide_rename_index() {
         // An index the table lacks is a configuration error.
         let err = Migrator::new(
             &db,
-            Migrations::new().add(3, "missing", F(|s| s.rename_index("tags", "nope", "other"))),
+            Migrations::new()
+                .add(
+                    1,
+                    "base",
+                    F(|s| {
+                        s.create_table("tags", |t| {
+                            t.id();
+                            t.string("name").null();
+                        });
+                    }),
+                )
+                .add(3, "missing", F(|s| s.rename_index("tags", "nope", "other"))),
         )
         .up()
         .await
@@ -262,6 +273,10 @@ async fn guide_extensions_and_schemas() {
     let Some(db) = common::pg("m2_extensions").await else {
         return;
     };
+    raw::execute("DROP SCHEMA IF EXISTS m2_schema CASCADE")
+        .run(&db)
+        .await
+        .unwrap();
     Migrator::new(
         &db,
         Migrations::new().add(
@@ -269,12 +284,12 @@ async fn guide_extensions_and_schemas() {
             "schemas",
             F(|s| {
                 s.enable_extension("citext");
-                s.create_schema("my_schema");
-                s.create_table("my_schema.values", |t| {
+                s.create_schema("m2_schema");
+                s.create_table("m2_schema.values", |t| {
                     t.id();
                     t.integer("value").null();
                 });
-                s.add_index("my_schema.values", "value");
+                s.add_index("m2_schema.values", "value");
             }),
         ),
     )
@@ -297,12 +312,12 @@ async fn guide_extensions_and_schemas() {
             "schemas",
             F(|s| {
                 s.enable_extension("citext");
-                s.create_schema("my_schema");
-                s.create_table("my_schema.values", |t| {
+                s.create_schema("m2_schema");
+                s.create_table("m2_schema.values", |t| {
                     t.id();
                     t.integer("value").null();
                 });
-                s.add_index("my_schema.values", "value");
+                s.add_index("m2_schema.values", "value");
             }),
         ),
     )
@@ -506,7 +521,7 @@ async fn guide_reference_key_type() {
                         });
                     s.change_table("taggings", |t| {
                         t.morph("taggable").null().key(|c| {
-                            c.integer().limit(2);
+                            c.small_integer();
                         });
                     });
                 }),
@@ -715,13 +730,19 @@ async fn guide_primary_key_prefix() {
 #[tokio::test]
 async fn guide_migration_filter() {
     for db in dbs("m2_filter").await {
-        raw::execute("CREATE TABLE people (id integer primary key, first_name varchar(40))")
-            .run(&db)
-            .await
-            .unwrap();
         let migrator = Migrator::new(
             &db,
             Migrations::new()
+                .add(
+                    0,
+                    "people",
+                    F(|s| {
+                        s.create_table("people", |t| {
+                            t.id();
+                            t.string("first_name").null();
+                        });
+                    }),
+                )
                 .add(
                     1,
                     "valid_people_have_last_names",
@@ -741,6 +762,7 @@ async fn guide_migration_filter() {
                     }),
                 ),
         );
+        migrator.up_matching(|_, name| name == "people").await.unwrap();
         let only_first = |_: i64, name: &str| name == "valid_people_have_last_names";
         migrator.up_matching(only_first).await.unwrap();
         assert!(db.schema().column_exists("people", "last_name").await.unwrap());

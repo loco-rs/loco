@@ -5090,7 +5090,7 @@ no definition and is irreversible.
 `schema().indexes("t")` returns them as `DbIndex::include`.
 
 **Typed references.** `s.add_reference("taggings", "user_id", "users").key(|c| { c.string(); })` is Rails'
-`type: :string`; `t.morph("taggable").key(|c| { c.integer().limit(2); })` types the polymorphic id.
+`type: :string`; `t.morph("taggable").key(|c| { c.small_integer(); })` (Rails `limit: 2`) types the polymorphic id.
 
 **Tables from a query.** `s.create_table_as("first_person", "SELECT id FROM people WHERE id = 1")` or
 `s.create_table_as_query("first_person", &Person::query().filter(..).select(Person::id))`, which writes the

@@ -179,7 +179,7 @@ async fn migration__references_statements__test_does_not_share_options_with_refe
     m.apply(|s| {
         s.change_table(TABLE, |t| {
             t.morph("taggable").null().key(|c| {
-                c.integer().limit(2);
+                c.small_integer();
             });
         });
     })

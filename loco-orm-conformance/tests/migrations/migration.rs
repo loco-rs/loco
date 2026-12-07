@@ -1993,19 +1993,21 @@ async fn check_table_from_query(m: &mut Mig, keys: [&str; 3]) {
 #[tokio::test]
 async fn migration__test_filtering_migrations() {
     let mut m = Mig::new().await;
-    // The `people` fixture table, without `last_name`.
-    m.execute("CREATE TABLE people (id integer primary key, first_name varchar(40))")
-        .await
-        .unwrap_or_else(|e| panic!("people: {e}"));
+    let db = m.db().clone();
+    let migrator = Migrator::new(&db, Migrations::new().add(1, "people", people()));
+    migrator.up().await.unwrap_or_else(|e| panic!("people: {e}"));
     let absent = !people_has(&mut m, "last_name").await;
     check("L544", &absent);
     let reminders = !m.catalog().table_exists("reminders").await;
     check("L545", &reminders);
 
+    // The `people` fixture table (without `last_name`) is the first migration: SQLite
+    // rebuilds a table only when a migration made it.
     let migrations = Migrations::new()
-        .add(1, "valid_people_have_last_names", add_last_name())
+        .add(1, "people", people())
+        .add(2, "valid_people_have_last_names", add_last_name())
         .add(
-            2,
+            3,
             "we_need_reminders",
             Step::new(|s| {
                 s.create_table("reminders", |t| {
@@ -2014,7 +2016,6 @@ async fn migration__test_filtering_migrations() {
                 });
             }),
         );
-    let db = m.db().clone();
     let migrator = Migrator::new(&db, migrations);
     let name_filter = |_: i64, name: &str| name == "valid_people_have_last_names";
     migrator
