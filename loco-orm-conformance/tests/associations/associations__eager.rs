@@ -2086,14 +2086,16 @@ async fn associations__eager__test_include_has_many_using_primary_key() {
     // (the alias `clients_using_primary_keys_companies`), then `find(1)`.
     let cx = Cx::new(FIXTURES_EG).await;
     let tx = cx.tx().await;
-    let firm = FirmPk::query()
+    let firms = FirmPk::query()
         .eager_load_as::<ClientsUsingPrimaryKeysCompanies, _, _>(FirmPk::clients_using_primary_key)
         .order_by(ClientsUsingPrimaryKeysCompanies::col(e3::PkClient::name))
         .filter(FirmPk::id.eq(Id::new(1)))
-        .first(&tx)
+        .all(&tx)
         .await
-        .unwrap()
         .unwrap();
+    let [firm] = firms.as_slice() else {
+        panic!("find(1) reads one firm, got {}", firms.len());
+    };
     let loaded = firm.clients_using_primary_key().to_vec();
     check(
         "L1279/0:assert_equal",
