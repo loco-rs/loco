@@ -759,10 +759,7 @@ pub(crate) fn keys_filter<'k, M: Keyed>(keys: impl IntoIterator<Item = &'k M::Ke
             negated: false,
         };
     }
-    keys.into_iter()
-        .map(|k| key_filter::<M>(k))
-        .reduce(|any, next| any.binary(crate::ast::BinOp::Or, next))
-        .unwrap_or(Node::Bind(Bind::Bool(false)))
+    crate::load::balanced_or(keys.into_iter().map(|k| key_filter::<M>(k)).collect())
 }
 
 /// `key_column = key`; for a composite key `a = ? AND b = ?` (the text Rails writes, and the

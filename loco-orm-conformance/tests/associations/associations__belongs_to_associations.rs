@@ -811,6 +811,7 @@ async fn associations__belongs_to_associations__test_clearing_optional_cpk_belon
     let chapter = chapter.reload(&tx).await.unwrap();
     check("L420", &vec![i64::from(*chapter.author_id.get()), i64::from(chapter.id)]);
     check("L421", &chapter.book_id);
+    check("L422", &i64::from(*chapter.author_id.get()));
     check("L422", &i64::from(*book.author_id.get()));
 }
 

@@ -14,10 +14,12 @@ use std::sync::{Arc, Mutex};
 use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Dialect;
+use loco_orm::Graph;
 
 /// Rails `Cpk::Purchase`: keyed by `(shop_id, id)`.
 #[model(table = "cr_orders", key = (shop_id, id))]
 #[has_many(items: Item, foreign_key = (shop_id, order_id), dependent = nullify)]
+#[has_many(nitems: NItem, foreign_key = (shop_id, order_id), inverse_of = order, nested(allow_destroy))]
 #[has_one(receipt: Receipt, foreign_key = (shop_id, order_id))]
 pub struct Purchase {
     pub shop_id: i32,
@@ -31,6 +33,19 @@ pub struct Purchase {
 pub struct Item {
     pub id: Id<Item>,
     pub shop_id: Option<i32>,
+    pub order_id: Option<i32>,
+    pub name: String,
+}
+
+/// A child written through nested attributes: both foreign-key columns must be present, and the
+/// owner is handed to it before `valid?` (`inverse_of`).
+#[model(table = "cr_nitems", params)]
+#[belongs_to(order: Purchase, foreign_key = (shop_id, order_id), inverse_of = nitems)]
+pub struct NItem {
+    pub id: Id<NItem>,
+    #[validate(presence)]
+    pub shop_id: Option<i32>,
+    #[validate(presence)]
     pub order_id: Option<i32>,
     pub name: String,
 }
@@ -62,14 +77,17 @@ pub struct Tag {
     pub label: String,
 }
 
-const SQLITE_DDL: [&str; 4] = [
+const SQLITE_DDL: [&str; 5] = [
+    "CREATE TABLE cr_nitems (id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER, order_id INTEGER, name TEXT NOT NULL)",
     "CREATE TABLE cr_orders (shop_id INTEGER NOT NULL, id INTEGER NOT NULL, status TEXT, PRIMARY KEY (shop_id, id))",
     "CREATE TABLE cr_items (id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER, order_id INTEGER, name TEXT NOT NULL)",
     "CREATE TABLE cr_receipts (id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER NOT NULL, order_id INTEGER NOT NULL, total INTEGER NOT NULL)",
     "CREATE TABLE cr_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, shop INTEGER NOT NULL, code TEXT NOT NULL)",
 ];
 const SQLITE_TAGS: &str = "CREATE TABLE cr_tags (id INTEGER PRIMARY KEY AUTOINCREMENT, note_shop INTEGER NOT NULL, note_code TEXT NOT NULL, label TEXT NOT NULL)";
-const POSTGRES_DDL: [&str; 10] = [
+const POSTGRES_DDL: [&str; 12] = [
+    "DROP TABLE IF EXISTS cr_nitems",
+    "CREATE TABLE cr_nitems (id bigserial PRIMARY KEY, shop_id integer, order_id integer, name text NOT NULL)",
     "DROP TABLE IF EXISTS cr_items",
     "DROP TABLE IF EXISTS cr_receipts",
     "DROP TABLE IF EXISTS cr_orders",
@@ -331,6 +349,37 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
         [2, 0]
     );
     let _ = (n1, n2);
+
+    // Nested attributes over a composite link with `inverse_of`: both columns of the link count
+    // as present before `valid?`, and both are written from the owner's key.
+    let nested_owner = Purchase::new().shop_id(5).id(50).create(db).await?;
+    Graph::of(&nested_owner)
+        .nested(Purchase::nitems, NItemParams::new().name("n1"))
+        .save(db)
+        .await?;
+    let written = nested_owner.related(Purchase::nitems).all(db).await?;
+    assert_eq!(written.len(), 1);
+    assert_eq!((written[0].shop_id, written[0].order_id), (Some(5), Some(50)));
+
+    // More owners than one statement takes: SQLite refuses an expression nested deeper than
+    // 1000, so the preload reads the keys in chunks (D206).
+    for n in 0..1200 {
+        let owner = Purchase::new().shop_id(9).id(n).create(db).await?;
+        Item::new().shop_id(9).order_id(n).name("bulk").create(db).await?;
+        if n % 400 == 0 {
+            Item::new().shop_id(9).order_id(n).name("bulk 2").create(db).await?;
+        }
+        let _ = owner;
+    }
+    let owners = Purchase::query()
+        .filter(Purchase::shop_id.eq(9))
+        .order_by(Purchase::id.asc())
+        .with(Purchase::items)
+        .all(db)
+        .await?;
+    assert_eq!(owners.len(), 1200);
+    assert_eq!(owners.iter().map(|o| o.items().len()).sum::<usize>(), 1203);
+    assert_eq!(owners[800].items().len(), 2);
     Ok(())
 }
 
@@ -348,7 +397,7 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     guide_composite_relations(&db, &POSTGRES_DDL, Dialect::Postgres).await?;
-    for table in ["cr_items", "cr_receipts", "cr_orders", "cr_notes", "cr_tags"] {
+    for table in ["cr_nitems", "cr_items", "cr_receipts", "cr_orders", "cr_notes", "cr_tags"] {
         raw::execute(&format!("DROP TABLE {table}")).run(&db).await?;
     }
     Ok(())

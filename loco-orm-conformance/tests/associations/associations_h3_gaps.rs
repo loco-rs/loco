@@ -2,6 +2,8 @@
 //! and `associations_test` that need a feature loco-orm does not have. Each stops on a `known_gap`
 //! whose slug has a row in GAPS-PP.md; the KPIs count it as not passing.
 use crate::common::gap;
+use loco_orm_conformance::ar::cr::{CrBook, CrOrder, CrOrderAgreement};
+use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_has_many_through_with_default_scope_on_join_model(
@@ -37,9 +39,19 @@ async fn associations__test_loading_the_association_target_should_keep_child_rec
 
 #[tokio::test]
 async fn associations__test_loading_cpk_association_when_persisted_and_in_memory_differ() {
-    if gap("composite-key-autoincrement") {
-        return;
-    }
+    let cx = Cx::new(&["cpk_orders", "cpk_books"]).await;
+    let tx = cx.tx().await;
+    let order = CrOrder::new().shop_id(1).id(2).status("paid").create(&tx).await.unwrap();
+    let book = order
+        .assoc(CrOrder::books)
+        .create(CrBook::new().author_id(Id::new(3)).id(4).title("Book"), &tx)
+        .await
+        .unwrap();
+    // Another handle writes a different title; loading the collection does not touch `book`'s key.
+    let other = CrBook::find((Id::new(3), 4), &tx).await.unwrap();
+    other.change().title("A different title").update(&tx).await.unwrap();
+    order.related(CrOrder::books).all(&tx).await.unwrap();
+    check("L95", &vec![i64::from(*book.author_id.get()), i64::from(book.id)]);
 }
 
 #[tokio::test]
@@ -102,9 +114,22 @@ async fn associations__test_assign_composite_foreign_key_belongs_to_association(
 
 #[tokio::test]
 async fn associations__test_assign_belongs_to_cpk_model_by_id_attribute() {
-    if gap("composite-key-autoincrement") {
-        return;
-    }
+    let cx = Cx::new(&["cpk_orders", "cpk_order_agreements"]).await;
+    let tx = cx.tx().await;
+    let order = CrOrder::find((979_687_674, 885_633_525), &tx).await.unwrap();
+    // `agreement.order = order; agreement.save`: the agreement names the order by its `id` alone.
+    let agreement = CrOrderAgreement::new()
+        .order_id(Some(order.id))
+        .signature("signed")
+        .create(&tx)
+        .await
+        .unwrap();
+    let agreement = agreement.reload(&tx).await.unwrap();
+    let found = agreement.related(CrOrderAgreement::order).first(&tx).await.unwrap();
+    check("L422", &found);
+    check("L423", &agreement.order_id);
+    check("L425", &found);
+    check("L427", &agreement.order_id);
 }
 
 #[tokio::test]

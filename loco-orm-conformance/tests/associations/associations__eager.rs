@@ -854,11 +854,23 @@ async fn associations__eager__test_finding_with_includes_on_null_belongs_to_asso
 #[tokio::test]
 async fn associations__eager__test_finding_with_includes_on_null_composite_belongs_to_association_includes_only_once(
 ) {
-    // Rails L346: eager-load-order-limit
-    if gap("eager-load-order-limit") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
+    let cx = Cx::new(&["cpk_books", "cpk_orders"]).await;
+    let tx = cx.tx().await;
+    let book = CrBook::find((Id::new(550_090_038), 342_015_473), &tx).await.unwrap();
+    // `book.update_columns(shop_id: nil, order_id: nil)`.
+    let book = book.change().shop_id(None).order_id(None).update(&tx).await.unwrap();
+    // `includes(:order).find(book.id)`: a key with a NULL component reaches no order, so the
+    // preload sends nothing and the load is the one statement of `find`.
+    let (found, sql) = capture(
+        CrBook::query()
+            .with(CrBook::order)
+            .find((*book.author_id.get(), book.id), &tx),
+    )
+    .await;
+    check("L349/1:assert_equal", &sql.statements.len());
+    let book = found.unwrap();
+    // `assert_no_queries { assert_nil book.order }`: the accessor is a plain read of the loaded value.
+    check("L350/0:assert_nil", &book.order());
 }
 
 #[tokio::test]
@@ -892,8 +904,8 @@ async fn associations__eager__test_loading_from_an_association_that_has_a_hash_o
 #[tokio::test]
 async fn associations__eager__test_three_level_nested_preloading_does_not_raise_exception_when_association_does_not_exist(
 ) {
-    // Rails L395: eager-load-nested
-    if gap("eager-load-nested") {
+    // Rails L395: morph-to-optional
+    if gap("morph-to-optional") {
         return;
     }
     unreachable!("known gap: morph-to-optional");
@@ -2305,8 +2317,8 @@ async fn associations__eager__test_works_in_combination_with_order_symbol_and_re
 #[tokio::test]
 async fn associations__eager__test_preloading_with_a_polymorphic_association_and_using_the_existential_predicate_but_also_using_a_select(
 ) {
-    // Rails L1455: composite-key-polymorphic
-    if gap("composite-key-polymorphic") {
+    // Rails L1455: relation-primary-key
+    if gap("relation-primary-key") {
         return;
     }
     unreachable!("known gap: relation-primary-key");
@@ -2340,7 +2352,7 @@ async fn associations__eager__test_preloading_with_a_polymorphic_association_and
     if gap("composite-key-polymorphic") {
         return;
     }
-    unreachable!("known gap: relation-primary-key");
+    unreachable!("known gap: composite-key-polymorphic");
 }
 
 #[tokio::test]
@@ -2492,7 +2504,7 @@ async fn associations__eager__test_preloading_has_many_through_association_assoc
     if gap("composite-key-through") {
         return;
     }
-    unreachable!("known gap: composite-key-relations");
+    unreachable!("known gap: composite-key-through");
 }
 
 #[tokio::test]
@@ -2502,7 +2514,7 @@ async fn associations__eager__test_preloading_belongs_to_cpk_model_with_one_of_t
     if gap("composite-key-autoincrement") {
         return;
     }
-    unreachable!("known gap: composite-key-relations");
+    unreachable!("known gap: composite-key-autoincrement");
 }
 
 #[tokio::test]
@@ -2511,7 +2523,7 @@ async fn associations__eager__test_preloading_belongs_to_with_cpk() {
     if gap("composite-key-autoincrement") {
         return;
     }
-    unreachable!("known gap: composite-key-relations");
+    unreachable!("known gap: composite-key-autoincrement");
 }
 
 #[tokio::test]
@@ -2520,7 +2532,7 @@ async fn associations__eager__test_preloading_has_many_with_cpk() {
     if gap("composite-key-autoincrement") {
         return;
     }
-    unreachable!("known gap: composite-key-relations");
+    unreachable!("known gap: composite-key-autoincrement");
 }
 
 #[tokio::test]
@@ -2529,7 +2541,7 @@ async fn associations__eager__test_preloading_has_one_with_cpk() {
     if gap("composite-key-autoincrement") {
         return;
     }
-    unreachable!("known gap: composite-key-relations");
+    unreachable!("known gap: composite-key-autoincrement");
 }
 
 // ---- STI rows (unit T3, D126) -------------------------------------------------------------------

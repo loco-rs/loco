@@ -225,10 +225,10 @@ async fn associations__has_one_associations__test_replacing_a_polymorphic_has_on
 
 #[tokio::test]
 async fn associations__has_one_associations__test_nullification_on_cpk_association() {
-    if gap("composite-key-autoincrement") {
+    if gap("composite-key-nullable-component") {
         return;
     }
-    unreachable!("known gap: composite-key-autoincrement");
+    unreachable!("known gap: composite-key-nullable-component");
 }
 
 #[tokio::test]

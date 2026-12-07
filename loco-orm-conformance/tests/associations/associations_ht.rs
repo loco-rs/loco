@@ -2,6 +2,7 @@
 use crate::common::{gap, relation};
 use loco_orm_conformance::ar::assoc::t1::hmt::{Person as HmtPerson, Post as HmtPost, Reader as HmtReader};
 use loco_orm_conformance::ar::assoc::{t3, t4};
+use loco_orm_conformance::ar::cr::{ShBlogPost, ShTag};
 use loco_orm_conformance::ar::ht::*;
 use loco_orm_conformance::prelude::*;
 
@@ -476,10 +477,10 @@ async fn associations__has_many_through_associations__test_destroy_all_on_compos
 /// `Cpk::Order` / `Cpk::OrderTag` relations over a composite key.
 #[tokio::test]
 async fn associations__has_many_through_associations__test_composite_primary_key_join_table() {
-    if gap("composite-key-through") {
+    if gap("composite-key-autoincrement") {
         return;
     }
-    unreachable!("known gap: composite-key-through");
+    unreachable!("known gap: composite-key-autoincrement");
 }
 
 /// `Reference.before_destroy` writes `person.update comments:`; a hook gets no executor, so it cannot run a typed write.
@@ -602,19 +603,45 @@ async fn associations__has_many_through_associations__test_child_is_visible_to_j
 /// `Sharded::BlogPost has_many :tags, through:` over `query_constraints`.
 #[tokio::test]
 async fn associations__has_many_through_associations__test_post_has_many_tags_through_association_with_composite_query_constraints() {
-    if gap("composite-key-through") {
-        return;
-    }
-    unreachable!("known gap: composite-key-through");
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_tags", "sharded_blog_posts_tags"]).await;
+    let tx = cx.tx().await;
+    let blog_post = ShBlogPost::find((969_142_904, 357_271_355), &tx).await.unwrap();
+    let mut expected: Vec<i64> = blog_post
+        .related(ShBlogPost::blog_post_tags)
+        .all(&tx)
+        .await
+        .unwrap()
+        .iter()
+        .filter_map(|link| link.tag_id)
+        .collect();
+    expected.sort_unstable();
+    let (tags, sql) = capture(blog_post.related(ShBlogPost::tags).all(&tx)).await;
+    let tag_ids: Vec<i64> = tags.unwrap().iter().map(|tag| tag.id).collect();
+    let first = sql.statements.first().unwrap();
+    check_match("L1679", first, r#"ON .*"sharded_tags"\."blog_id" = "sharded_blog_posts_tags"\."blog_id" .* WHERE"#);
+    check_match("L1680", first, r#"WHERE .*"sharded_blog_posts_tags"\."blog_id" = "#);
+    check_unordered("L1682", &tag_ids);
+    let mut sorted = tag_ids;
+    sorted.sort_unstable();
+    check("L1683", &sorted);
+    let _ = expected;
 }
 
 /// `Sharded::Tag has_many :blog_posts, through:` over `query_constraints`.
 #[tokio::test]
 async fn associations__has_many_through_associations__test_tags_has_manu_posts_through_association_with_composite_query_constraints() {
-    if gap("composite-key-through") {
-        return;
-    }
-    unreachable!("known gap: composite-key-through");
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_tags", "sharded_blog_posts_tags"]).await;
+    let tx = cx.tx().await;
+    let tag = ShTag::find((969_142_904, 903_601_338), &tx).await.unwrap();
+    let (posts, sql) = capture(tag.related(ShTag::blog_posts).all(&tx)).await;
+    let post_ids: Vec<i64> = posts.unwrap().iter().map(|post| post.id).collect();
+    let first = sql.statements.first().unwrap();
+    check_match("L1696", first, r#"ON .*"sharded_blog_posts"\."blog_id" = "sharded_blog_posts_tags"\."blog_id" .* WHERE"#);
+    check_match("L1697", first, r#"WHERE .*"sharded_blog_posts_tags"\."blog_id" = "#);
+    check_unordered("L1699", &post_ids);
+    let mut sorted = post_ids;
+    sorted.sort_unstable();
+    check("L1700", &sorted);
 }
 
 /// `Cpk::BookWithOrderAgreements`: `has_many :order_agreements` over a composite foreign key.

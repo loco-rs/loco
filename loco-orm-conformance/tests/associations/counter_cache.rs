@@ -193,7 +193,7 @@ async fn counter_cache__test_decrement_counter_for_cpk_model() {
 }
 
 /// `Cpk::Order.reset_counters(id, :books)` counts a `has_many :books` over the composite foreign key
-/// `[shop_id, order_id]`; a relation over a composite key is not built (`composite-key-relations`).
+/// `[shop_id, order_id]`.
 #[tokio::test]
 async fn counter_cache__test_reset_counters_for_cpk_model() {
     let cx = Cx::new(FIXTURES).await;
@@ -222,7 +222,7 @@ async fn counter_cache__test_reset_counters_for_cpk_model() {
     check("L198", &(after - off));
 }
 
-/// The same reset with the key given as strings (`composite-key-relations`).
+/// The same reset with the key given as strings (`ids-writer-string-keys`).
 #[tokio::test]
 async fn counter_cache__test_reset_counters_for_cpk_model_with_string_ids() {
     if gap("ids-writer-string-keys") {

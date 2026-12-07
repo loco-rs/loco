@@ -101,6 +101,8 @@ crate::ser_model!(CrCarReview);
 #[model(table = "sharded_blog_posts", key = (blog_id, id))]
 #[has_many(comments: ShComment, foreign_key = (blog_id, blog_post_id))]
 #[has_many(delete_comments: ShComment, foreign_key = (blog_id, blog_post_id), dependent = delete_all)]
+#[has_many(blog_post_tags: ShBlogPostTag, foreign_key = (blog_id, blog_post_id))]
+#[has_many(tags: ShTag, through = blog_post_tags, source = tag)]
 pub struct ShBlogPost {
     pub blog_id: i32,
     pub id: i64,
@@ -226,3 +228,26 @@ pub struct CrCategorization {
     pub special: Option<bool>,
 }
 crate::ser_model!(CrCategorization);
+
+/// `Sharded::BlogPostTag`: `query_constraints :blog_id, :id`; `belongs_to :blog_post`, `:tag`.
+#[model(table = "sharded_blog_posts_tags", key = (blog_id, id))]
+#[belongs_to(blog_post: ShBlogPost, foreign_key = (blog_id, blog_post_id))]
+#[belongs_to(tag: ShTag, foreign_key = (blog_id, tag_id))]
+pub struct ShBlogPostTag {
+    pub blog_id: i32,
+    pub id: i64,
+    pub blog_post_id: Option<i64>,
+    pub tag_id: Option<i64>,
+}
+crate::ser_model!(ShBlogPostTag);
+
+/// `Sharded::Tag`: `query_constraints :blog_id, :id`; `has_many :blog_post_tags`, `:blog_posts through`.
+#[model(table = "sharded_tags", key = (blog_id, id))]
+#[has_many(blog_post_tags: ShBlogPostTag, foreign_key = (blog_id, tag_id))]
+#[has_many(blog_posts: ShBlogPost, through = blog_post_tags, source = blog_post)]
+pub struct ShTag {
+    pub blog_id: i32,
+    pub id: i64,
+    pub name: Option<String>,
+}
+crate::ser_model!(ShTag);

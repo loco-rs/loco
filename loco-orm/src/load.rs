@@ -22,6 +22,12 @@ use crate::types::{Bind, SqlType};
 /// The most keys one preload statement binds (D170).
 const BIND_CHUNK: usize = 10_000;
 
+/// Keys per statement for a key of `width` columns: a statement binds at most 32766 values on
+/// SQLite, so a composite key takes `30000 / width` keys (D206).
+fn chunk_of(width: usize) -> usize {
+    (30_000 / width.max(1)).clamp(1, BIND_CHUNK)
+}
+
 /// How many target rows a relation reaches from one source row.
 #[doc(hidden)]
 pub trait Cardinality: Send + Sync + 'static {
@@ -461,12 +467,32 @@ fn link_eq(hop: &Hop, from: &'static str, to: &'static str) -> Node {
         .unwrap_or(Node::Bind(Bind::Bool(true)))
 }
 
+/// `a OR b OR ..` as a balanced tree: SQLite refuses an expression nested deeper than 1000, and
+/// a left-deep chain of thousands of keys is that deep (and recurses that deep in the renderer).
+pub(crate) fn balanced_or(mut terms: Vec<Node>) -> Node {
+    if terms.is_empty() {
+        return Node::Bind(Bind::Bool(false));
+    }
+    while terms.len() > 1 {
+        let mut next = Vec::with_capacity(terms.len().div_ceil(2));
+        let mut it = terms.into_iter();
+        while let Some(left) = it.next() {
+            next.push(match it.next() {
+                Some(right) => left.binary(BinOp::Or, right),
+                None => left,
+            });
+        }
+        terms = next;
+    }
+    terms.remove(0)
+}
+
 /// `first IN (keys)`; for a composite `first` (a row) `(a = ? AND b = ?) OR (..)`, the text
 /// Rails writes for a composite key.
 pub(crate) fn in_keys(first: Node, keys: impl Iterator<Item = Bind>) -> Node {
     match first {
-        Node::Row(columns) => keys
-            .map(|key| {
+        Node::Row(columns) => balanced_or(
+            keys.map(|key| {
                 columns
                     .iter()
                     .cloned()
@@ -475,8 +501,8 @@ pub(crate) fn in_keys(first: Node, keys: impl Iterator<Item = Bind>) -> Node {
                     .reduce(Node::and)
                     .unwrap_or(Node::Bind(Bind::Bool(true)))
             })
-            .reduce(|any, next| any.binary(BinOp::Or, next))
-            .unwrap_or(Node::Bind(Bind::Bool(false))),
+            .collect(),
+        ),
         one => Node::In {
             expr: Box::new(one),
             list: keys.map(Node::Bind).collect(),
@@ -1224,7 +1250,8 @@ where
             let mut rows: Vec<(R::Target, Option<R::Key>)> = Vec::new();
             // One statement per `BIND_CHUNK` keys: a statement binds at most 32766 values on
             // SQLite and 65535 on PostgreSQL. A parent's rows all come from its key's chunk.
-            for chunk in unique.chunks(BIND_CHUNK) {
+            let key_width = R::hops().first().map_or(1, |hop| hop.to_cols().len());
+            for chunk in unique.chunks(chunk_of(key_width)) {
                 let mut columns = model_columns::<R::Target>();
                 let (mut ast, first) = chain_select::<R>(Vec::new());
                 columns.extend(flat_columns(first.clone()));
@@ -1693,7 +1720,7 @@ pub async fn load_by_keys<M: Keyed, E: Executor>(
     if unique.is_empty() {
         return Ok(out);
     }
-    for chunk in unique.chunks(BIND_CHUNK) {
+    for chunk in unique.chunks(chunk_of(M::KEY_COLUMNS.len())) {
         let mut ast = Query::<M>::new().into_ast();
         ast.and_filter(crate::model::keys_filter::<M>(chunk.iter()));
         for row in fetch_models::<M, E>(ast, db).await? {

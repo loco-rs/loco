@@ -310,9 +310,22 @@ where
     /// a presence rule accepts it, a rule on the key's value (`range`, `format`) is not meaningful here.
     fn as_validated(mut values: Vec<(&'static str, Bind)>) -> Vec<(&'static str, Bind)> {
         if R::KIND != "belongs_to" && <R::Inv as Inverse<R>>::info().is_some() {
-            let column = one_hop::<R>().to_col;
-            if !values.iter().any(|(name, _)| *name == column) {
-                values.push((column, Bind::I64(0)));
+            for column in one_hop::<R>().to_cols() {
+                if !values.iter().any(|(name, _)| *name == column) {
+                    // The stand-in has the column's own width: a rule reads the value back as the field's type.
+                    let logical = <R::Target as Model>::COLUMNS
+                        .iter()
+                        .find(|c| c.name == column)
+                        .map(|c| c.logical);
+                    values.push((
+                        column,
+                        match logical {
+                            Some(crate::types::LogicalType::Integer) => Bind::I32(0),
+                            Some(crate::types::LogicalType::SmallInt) => Bind::I16(0),
+                            _ => Bind::I64(0),
+                        },
+                    ));
+                }
             }
         }
         values
@@ -685,6 +698,8 @@ where
                 }
                 Op::Update(record, vals) => {
                     let saved = write_columns::<R::Target, E>(&record, vals, skip, db).await?;
+                    // Latent: a `belongs_to` with `primary_key = col` takes the target's key here, not
+                    // that column (the autosave of a new parent reads `saved.key()`, D170).
                     values.extend(hop.from_sets(saved.key().to_bind()));
                 }
                 Op::Destroy(record) => {

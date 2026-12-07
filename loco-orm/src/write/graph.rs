@@ -898,6 +898,8 @@ where
             .await
         {
             Ok(Some(saved)) => {
+                // Latent: with `primary_key = col` on the `belongs_to` the owner should take that
+                // column of `saved`, not its key (D170); the composite case follows the key order.
                 values.extend(hop.from_sets(saved.key().to_bind()));
                 Ok(())
             }
@@ -966,7 +968,7 @@ where
         {
             Ok(Some(saved)) => {
                 for hop in [one_hop::<R1>(), one_hop::<R2>()] {
-                    values.push((hop.from_col, saved.key().to_bind()));
+                    values.extend(hop.from_sets(saved.key().to_bind()));
                 }
                 Ok(())
             }
