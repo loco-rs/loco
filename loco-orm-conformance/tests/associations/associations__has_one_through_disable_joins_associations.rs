@@ -56,7 +56,8 @@ async fn associations__has_one_through_disable_joins_associations__test_preload_
     let tx = cx.tx().await;
     let _member = setup(&tx).await;
     let members = Member::query()
-        .with((Member::organization, Member::organization_without_joins))
+        .with(Member::organization)
+        .with(Member::organization_without_joins)
         .order_by(Member::id)
         .all(&tx)
         .await
