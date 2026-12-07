@@ -183,7 +183,7 @@ fn ids_one_five_six(q: Query<SpecialPostDs>) -> Query<SpecialPostDs> {
 #[has_one(first_post: FirstPost, foreign_key = author_id)]
 #[has_many(special_posts_with_default_scope: SpecialPostDs, foreign_key = author_id)]
 #[has_many(posts: DsPost, foreign_key = author_id)]
-#[has_one(comment_on_first_post: FirstComment, through = first_post, source = comments,
+#[has_many(comment_on_first_post: FirstComment, through = first_post, source = comments,
     scope = |q| q.order_by(FirstComment::id.asc()))]
 pub struct DsAuthor {
     pub id: Id<DsAuthor>,
