@@ -4131,3 +4131,15 @@ impl Callbacks for Note {
 
 `tests/fc_features.rs` runs this page on SQLite and Postgres (`guide_draft_and_hook`).
 
+
+## 107. Preloading rows you already hold, and what a preloader here does not do (AS, D204)
+
+`Query::preload(rows, db)` runs a query's `.with(..)` relations over rows already read, one
+statement per relation per level, so Rails' `Preloader.new(records:, associations:).call` over
+one model is `Model::query().with(a).with(b).preload(rows, &db)`. A nested include is
+`.with(Author::published_author.with(PublishedAuthor::books))`, and each relation reads its
+target's own type: two models over one table stay two types.
+
+A preloader that groups statements across record classes, takes an `available_records` pool, or
+reads a composite key is not built; those rows are known gaps (`preload-grouped-statements`,
+`preload-available-records`, `persistence-composite-key`).

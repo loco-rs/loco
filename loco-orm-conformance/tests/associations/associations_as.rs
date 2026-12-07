@@ -81,6 +81,7 @@ async fn associations__test_preload_group_with_klass() {
         .unwrap();
     let classes: Vec<serde_json::Value> = result
         .published_author()
+        .unwrap()
         .books()
         .iter()
         .map(|_| serde_json::json!({ "__class": PublishedBook::NAME }))
@@ -147,7 +148,8 @@ async fn associations__test_preload_belongs_to_association_with_composite_foreig
 }
 
 #[tokio::test]
-async fn associations__test_preload_has_many_through_association_with_composite_query_constraints() {
+async fn associations__test_preload_has_many_through_association_with_composite_query_constraints()
+{
     // `Sharded::BlogPost` through `Sharded::Tag` with two-column `query_constraints`.
     if gap("persistence-composite-key") {
         return;
@@ -156,7 +158,8 @@ async fn associations__test_preload_has_many_through_association_with_composite_
 }
 
 #[tokio::test]
-async fn associations__test_preloads_has_many_on_model_with_a_composite_primary_key_through_id_attribute() {
+async fn associations__test_preloads_has_many_on_model_with_a_composite_primary_key_through_id_attribute(
+) {
     // `Cpk::Order` has a composite primary key.
     if gap("persistence-composite-key") {
         return;
@@ -165,7 +168,8 @@ async fn associations__test_preloads_has_many_on_model_with_a_composite_primary_
 }
 
 #[tokio::test]
-async fn associations__test_preloads_belongs_to_a_composite_primary_key_model_through_id_attribute() {
+async fn associations__test_preloads_belongs_to_a_composite_primary_key_model_through_id_attribute()
+{
     // `Cpk::Order` has a composite primary key.
     if gap("persistence-composite-key") {
         return;
