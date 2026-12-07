@@ -681,14 +681,14 @@ where
                         vals.push((super::SKIP_VALIDATION, Bind::Bool(true)));
                     }
                     let saved = insert_in::<R::Target, E>(vals, db).await?;
-                    values.push((hop.from_col, saved.key().to_bind()));
+                    values.extend(hop.from_sets(saved.key().to_bind()));
                 }
                 Op::Update(record, vals) => {
                     let saved = write_columns::<R::Target, E>(&record, vals, skip, db).await?;
-                    values.push((hop.from_col, saved.key().to_bind()));
+                    values.extend(hop.from_sets(saved.key().to_bind()));
                 }
                 Op::Destroy(record) => {
-                    values.push((hop.from_col, null_bind::<M>(hop.from_col)));
+                    values.extend(hop.from_cols().into_iter().map(|c| (c, null_bind::<M>(c))));
                     self.doomed = Some(record);
                 }
             }
@@ -741,7 +741,10 @@ where
                 _ => {
                     write_columns::<R::Target, E>(
                         &old,
-                        vec![(hop.to_col, null_bind::<R::Target>(hop.to_col))],
+                        hop.to_cols()
+                            .into_iter()
+                            .map(|c| (c, null_bind::<R::Target>(c)))
+                            .collect(),
                         true,
                         db,
                     )

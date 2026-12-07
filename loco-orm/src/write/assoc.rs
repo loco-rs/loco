@@ -222,7 +222,7 @@ macro_rules! in_tx {
 }
 
 pub(super) fn link_values<R: Relation>(hop: &Hop, key: &R::Key) -> Vec<(&'static str, Bind)> {
-    let mut values = vec![(hop.to_col, key.to_bind())];
+    let mut values = hop.to_sets(key.to_bind());
     if let Some((_, type_column, stored)) = hop.extra {
         values.push((type_column, Bind::Text(stored.to_owned())));
     }
@@ -269,14 +269,7 @@ where
         if keys.is_empty() {
             return Ok(Vec::new());
         }
-        ast.and_filter(Node::In {
-            expr: Box::new(Node::column(
-                <R::Target as Model>::TABLE,
-                <R::Target as Keyed>::KEY_COLUMN,
-            )),
-            list: keys.iter().map(|k| Node::Bind(k.to_bind())).collect(),
-            negated: false,
-        });
+        ast.and_filter(crate::model::keys_filter::<R::Target>(keys.iter()));
     }
     fetch_models::<R::Target, E>(ast, db).await
 }
@@ -314,7 +307,11 @@ where
                 }
             }
             _ => {
-                let sets = vec![(hop.to_col, null_bind::<R::Target>(hop.to_col))];
+                let sets = hop
+                    .to_cols()
+                    .into_iter()
+                    .map(|c| (c, null_bind::<R::Target>(c)))
+                    .collect();
                 write_columns::<R::Target, E>(child, sets, true, db).await?;
             }
         }
@@ -712,6 +709,24 @@ where
     crate::model::bind_of(target, to_col).unwrap_or_else(|| target.key().to_bind())
 }
 
+/// `(owner column, value)` for each column of a `belongs_to` link that points at `target`:
+/// the target's `primary_key` column, component by component for a composite link (D206).
+fn linked_sets<R: Relation>(hop: &Hop, target: &R::Target) -> Vec<(&'static str, Bind)>
+where
+    R::Target: Keyed,
+{
+    if !hop.is_composite() {
+        return vec![(hop.from_col, linked_bind::<R>(hop.to_col, target))];
+    }
+    let key = crate::load::split_bind(target.key().to_bind());
+    let mut sets = Vec::new();
+    for (i, (from, to)) in hop.from_cols().into_iter().zip(hop.to_cols()).enumerate() {
+        let bind = crate::model::bind_of(target, to).unwrap_or_else(|| key[i].clone());
+        sets.push((from, bind));
+    }
+    sets
+}
+
 /// The value a join row stores for `target`: the column the through link's source hop
 /// references (the target's key, or its `primary_key` column: `belongs_to :named_category,
 /// primary_key: :name`).
@@ -764,7 +779,7 @@ where
     {
         report_method::<R, E>(db, crate::ast::MethodKind::Assign)?;
         let hop = one_hop::<R>();
-        let sets = vec![(hop.from_col, linked_bind::<R>(hop.to_col, target))];
+        let sets = linked_sets::<R>(&hop, target);
         match db.__pool() {
             Some(pool) => {
                 pool.transaction(async |tx| write_columns(self.owner, sets, false, tx).await)
@@ -797,7 +812,7 @@ where
             E: Executor,
         {
             let target = insert_in::<R::Target, E>(values, db).await?;
-            let sets = vec![(hop.from_col, linked_bind::<R>(hop.to_col, &target))];
+            let sets = linked_sets::<R>(hop, &target);
             let owner = write_columns::<R::Source, E>(owner, sets, false, db).await?;
             Ok((owner, target))
         }
@@ -819,7 +834,11 @@ where
         E: Executor + Suits<<R::Source as Model>::Write>,
     {
         let hop = one_hop::<R>();
-        let sets = vec![(hop.from_col, null_bind::<R::Source>(hop.from_col))];
+        let sets = hop
+            .from_cols()
+            .into_iter()
+            .map(|c| (c, null_bind::<R::Source>(c)))
+            .collect::<Vec<_>>();
         match db.__pool() {
             Some(pool) => {
                 pool.transaction(async |tx| write_columns(self.owner, sets, false, tx).await)

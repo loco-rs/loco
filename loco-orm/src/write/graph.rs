@@ -888,7 +888,7 @@ where
         if parent.__marked() {
             // Rails nulls the key and destroys the parent in the same save.
             if mode::<R>() == Mode::On {
-                values.push((hop.from_col, null_bind::<M>(hop.from_col)));
+                values.extend(hop.from_cols().into_iter().map(|c| (c, null_bind::<M>(c))));
             }
             self.destroy_after = Some(parent);
             return Ok(());
@@ -898,7 +898,7 @@ where
             .await
         {
             Ok(Some(saved)) => {
-                values.push((hop.from_col, saved.key().to_bind()));
+                values.extend(hop.from_sets(saved.key().to_bind()));
                 Ok(())
             }
             Ok(None) => Ok(()),
