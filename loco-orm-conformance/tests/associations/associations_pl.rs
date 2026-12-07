@@ -59,9 +59,6 @@ async fn associations__test_preload_groups_queries_with_same_scope() {
     check("L888", &sql.statements.len());
     check("L888/1:assert_equal", &sql.statements.len());
     // `assert_no_queries { book.author; post.author }` reads loaded accessors: no value of ours.
-        books[0].author().map(|a| a.id),
-        posts[0].author().map(|a| a.id),
-    );
 }
 
 #[tokio::test]

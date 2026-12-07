@@ -106,7 +106,9 @@ fn keys_in(sql: &str) -> usize {
 /// The column and message of the decode error reading the pin with this note.
 async fn decode_failure(db: &Db, note: &str) -> (String, String) {
     match Pin::filter(Pin::note.eq(note)).first(db).await {
-        Err(Error::Decode { column, message, .. }) => (column, message),
+        Err(Error::Decode {
+            column, message, ..
+        }) => (column, message),
         other => panic!("expected a decode error, got {other:?}"),
     }
 }
@@ -323,15 +325,23 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .await?;
     assert_eq!(
         decode_failure(db, "half").await,
-        ("target_id".to_owned(), "the key is set but the type is NULL".to_owned())
+        (
+            "target_id".to_owned(),
+            "the key is set but the type is NULL".to_owned()
+        )
     );
     // A kind with no key is half-set too.
-    raw::execute("INSERT INTO pl_pins (target_type, target_id, note) VALUES ('Post', NULL, 'half2')")
-        .run(db)
-        .await?;
+    raw::execute(
+        "INSERT INTO pl_pins (target_type, target_id, note) VALUES ('Post', NULL, 'half2')",
+    )
+    .run(db)
+    .await?;
     assert_eq!(
         decode_failure(db, "half2").await,
-        ("target_id".to_owned(), "NULL in a column declared NOT NULL".to_owned())
+        (
+            "target_id".to_owned(),
+            "NULL in a column declared NOT NULL".to_owned()
+        )
     );
     raw::execute("DELETE FROM pl_pins WHERE note IN ('half', 'half2')")
         .run(db)
