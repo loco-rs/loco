@@ -161,14 +161,14 @@ fn eight_table_scope_sql() {
 #[test]
 fn regroup_replaces_the_grouping() {
     let regrouped = T1::query()
-        .select((T1::v, count_of(T1::id)))
         .group_by(T1::id)
         .regroup(T1::v)
+        .select((T1::v, count_of(T1::id)))
         .to_sql(Dialect::Sqlite)
         .unwrap();
     let direct = T1::query()
-        .select((T1::v, count_of(T1::id)))
         .group_by(T1::v)
+        .select((T1::v, count_of(T1::id)))
         .to_sql(Dialect::Sqlite)
         .unwrap();
     assert_eq!(regrouped, direct);
@@ -208,9 +208,9 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // `regroup`: the last grouping is the grouping.
     let groups = T1::query()
-        .select((T1::v, count_of(T1::id)))
         .group_by(T1::id)
         .regroup(T1::v)
+        .select((T1::v, count_of(T1::id)))
         .all(db)
         .await?;
     assert_eq!(groups, vec![(1, 1)]);
