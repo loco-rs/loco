@@ -3733,6 +3733,33 @@ renamed.delete(db).await?;
 (`has_many`, `has_one`, `belongs_to`), `reset_pk_sequence` and Rails' `query_constraints`
 declaration are not built: they are compile errors, not silent single-column queries.
 `tests/d187_features.rs` runs this page on SQLite and Postgres (`guide_composite_keys`).
+## 90. Dependent cascades that come back, and batches with a bound (G2, D188)
+
+A `has_one` with `dependent = delete` whose child has a `belongs_to` with `dependent = delete` back to
+the owner is a cycle (Rails' `User has_one :let_room, dependent: :destroy` / `Room belongs_to :landlord,
+dependent: :destroy`). A delete keeps the `(table, key)` pairs it is working on; a cascade that reaches
+one of them again leaves it to the delete that started it. So the walk ends (also for a `has_one` that
+points at itself both ways), every hook runs once, and a row that is not there is still
+`Error::NotFound`. A cascade that fails rolls the whole delete back.
+
+```rust,ignore
+#[model(table = "users")]
+#[has_one(room: Room, foreign_key = landlord_id, dependent = delete)]
+pub struct User { pub id: Id<User>, pub name: String }
+
+#[model(table = "rooms")]
+#[belongs_to(landlord: User, foreign_key = landlord_id, dependent = delete)]
+pub struct Room { pub id: Id<Room>, pub landlord_id: Id<User> }
+
+landlord.clone().delete(db).await?;   // the room and the landlord are both gone, hooks once
+landlord.delete(db).await;            // Err(NotFound { model: "User" })
+```
+
+`tests/g2_features.rs` runs this page on SQLite and Postgres (`guide_cascade_page`).
+
+Rails' `find_in_batches(start:, finish:)` is `in_batches(load: true)` yielding each batch's rows: a bound on
+the walk is `in_batches(n).load(true).start(key).finish(key)`, and `batch.rows()` holds the batch.
+`find_each` and `find_in_batches` take no bound and answer in key order. Over a composite key (§89) the walk orders by every key column and a batch's relation reads `(a = ? AND b = ?) OR ..`.
 ## 91. An explicit lock version, `touch` on a polymorphic reference, stamps before hooks (LT, D189)
 
 Rails lets a record say which lock version the row must hold (`car.lock_version = 42; car.save`):
@@ -3766,6 +3793,75 @@ fn before_create(new: &mut Draft<'_, Self>) -> Result<()> {
 ```
 
 A `counter_cache` count (up or down) also moves the parent's lock version, and a parent deleted with its `dependent` children checks its own version first. `tests/lt_features.rs` runs this page on SQLite and Postgres (`guide_lt_page`).
+
+
+
+## 92. A table the chain reads twice (PK, D190)
+
+Rails reads a table a `through` chain visits twice under an alias (`members` and again
+`member_details_members_join`): `Member.has_many :organization_member_details, through: :member_detail`
+walks `members -> member_details -> members -> ...`. A relation here does the same: the target keeps
+its own name, so a typed filter (`Post::title.eq(..)`) names the target, and an earlier visit of a table
+(the source, an earlier join, or a link of the chain) is read as `<table>_<n>`. `related`, `with`, `join`,
+`left_join` and `exists` all read the chain this way.
+
+```rust,ignore
+// people -> people (reports) -> posts: `pk_people` is the source and a link of the chain
+Person::query().join(Person::report_posts).filter(Post::title.eq("mid post")).all(db).await?;
+// SELECT "pk_people".* FROM "pk_people" INNER JOIN "pk_people" AS "pk_people_1" ON ... INNER JOIN "pk_posts" ON ...
+boss.related(Person::reports_of_reports).all(db).await?;   // the target and a link are both pk_people
+```
+
+The statement differs from Rails' only in the alias identifier (`member_details_members_join` there, `member_details_1` here): the conformance suite treats that as an equivalence (`join-alias-name`).
+
+A column of an *intermediate* table has no typed name in the query (Rails' `where("taggings.taggable_type" => ..)`),
+a relation scope on an aliased link is refused, and a subquery (`exists`, `any`, `missing`) of a chain that
+ends in its own source table is refused: the outer row and the target would share a name.
+
+`tests/pk_features.rs` runs this page on SQLite and Postgres (`guide_repeated_table_page`).
+
+## 93. Integer-backed enums (EN, D191)
+
+Rails' `enum :last_read, { unread: 0, reading: 2, read: 3 }` is `#[db_enum(int)]`: a unit enum
+whose explicit discriminants are the stored integers. Every variant names its integer; a
+missing, non-literal or repeated discriminant is a compile error.
+
+```rust,ignore
+#[db_enum(int)]
+pub enum LastRead {
+    Unread = 0,
+    Reading = 2,
+    Read = 3,
+}
+
+#[model(table = "books")]
+pub struct Book {
+    pub id: Id<Book>,
+    pub title: String,
+    pub last_read: LastRead,
+    pub before: Option<LastRead>,        // Rails' `forgotten: nil` is NULL
+}
+
+Book::new().title("A").last_read(LastRead::Reading).create(db).await?;   // INSERT .. last_read = 2
+Book::filter(Book::last_read.eq(LastRead::Reading)).count(db).await?;    // WHERE last_read = ?  [2]
+Book::filter(Book::last_read.in_list([LastRead::Unread, LastRead::Read])); // IN (?, ?)  [0, 3]
+let states: Vec<LastRead> = Book::query()
+    .select(Book::last_read)
+    .order_by(Book::last_read.desc())                                    // ORDER BY last_read DESC (by integer)
+    .all(db)
+    .await?;
+```
+
+Comparing the column to a string (`Book::last_read.eq("read")`) does not compile, and neither does
+a name Rails would have cast: the enum is the only value the column accepts. A stored integer no
+variant has is `Error::Decode` naming it (`` `7` is not a value of `LastRead` ``), on `find`, on
+`select` and on a join's `pluck`; it is never a panic and never a default. The enum's
+`DbIntEnum::VALUES`, `as_int` and `from_int` give the mapping to code that needs it.
+
+An integer enum is also an STI discriminator (`sti(column = kind)` on the base and
+`kinds = [Kind::Special]` on a subtype): the subtype's `WHERE kind = ?` binds the integer, its
+`create` writes it, and an integer outside the enum is `Error::Decode`.
+`tests/d191_features.rs` runs this page on SQLite and Postgres (`guide_int_enum`, `guide_int_sti`).
 
 ## 94. Commit and rollback callbacks that fail, `BEGIN IMMEDIATE` (TX, D192)
 

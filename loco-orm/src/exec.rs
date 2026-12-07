@@ -297,6 +297,12 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     fn __defer(&self, deferred: Deferred) -> Result<()> {
         deferred.committed()
     }
+    /// The rows a delete is working on, for an executor that is one transaction: a cascade
+    /// that reaches a row again leaves it to the delete that began it. `None` elsewhere.
+    #[doc(hidden)]
+    fn __deleting(&self) -> Option<&DeletingRows> {
+        None
+    }
     /// Whether statements run inside a transaction or savepoint.
     #[doc(hidden)]
     fn __in_transaction(&self) -> bool {
@@ -885,6 +891,7 @@ impl Db {
                 counter: AtomicU64::new(0),
                 rollback_only: AtomicBool::new(false),
                 deferred: StdMutex::new(Vec::new()),
+                deleting: StdMutex::new(Vec::new()),
                 events: TxEvents::new(inner.hooks.clone()),
                 clock: inner.clock.clone(),
                 dialect: inner.dialect,
@@ -1047,6 +1054,9 @@ impl Executor for Connection {
 }
 impl Primary for Connection {}
 
+/// The rows a delete call chain is deleting: `(table, key)`.
+pub(crate) type DeletingRows = StdMutex<Vec<(&'static str, String)>>;
+
 pub(crate) struct TxCore {
     tx: Mutex<driver::Tx>,
     /// SQL queued by savepoints that were dropped without being finished; it runs
@@ -1055,6 +1065,8 @@ pub(crate) struct TxCore {
     counter: AtomicU64,
     rollback_only: AtomicBool,
     deferred: StdMutex<Vec<Deferred>>,
+    /// The `(table, key)` rows a delete is working on (see [`Executor::__deleting`]).
+    deleting: DeletingRows,
     events: TxEvents,
     clock: Arc<dyn Clock>,
     dialect: Dialect,
@@ -1417,6 +1429,9 @@ impl Executor for Transaction<'_> {
         self.core.defer(deferred);
         Ok(())
     }
+    fn __deleting(&self) -> Option<&DeletingRows> {
+        Some(&self.core.deleting)
+    }
 }
 impl InTransaction for Transaction<'_> {}
 impl Primary for Transaction<'_> {}
@@ -1595,6 +1610,9 @@ impl Executor for Savepoint<'_> {
     fn __defer(&self, deferred: Deferred) -> Result<()> {
         self.core.defer(deferred);
         Ok(())
+    }
+    fn __deleting(&self) -> Option<&DeletingRows> {
+        Some(&self.core.deleting)
     }
 }
 impl InTransaction for Savepoint<'_> {}

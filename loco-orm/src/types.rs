@@ -505,6 +505,17 @@ pub trait DbEnum: Sized + Clone + Send + Sync + 'static {
     fn from_db(value: &str) -> Option<Self>;
 }
 
+/// An enum stored as an integer (`#[db_enum(int)]`): each variant's discriminant is the
+/// stored value, as in Rails' `enum :status, { active: 0, archived: 2 }`.
+pub trait DbIntEnum: Sized + Clone + Send + Sync + 'static {
+    /// The stored integer of every variant, in declaration order.
+    const VALUES: &'static [i32];
+    /// The stored integer of this variant.
+    fn as_int(&self) -> i32;
+    /// The variant for a stored integer; `None` when no variant has it.
+    fn from_int(value: i32) -> Option<Self>;
+}
+
 /// Whether an expression can be NULL.
 #[doc(hidden)]
 pub trait Nullability: Send + Sync + 'static {

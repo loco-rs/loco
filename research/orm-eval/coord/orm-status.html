@@ -68,12 +68,12 @@ ol.next li{margin-bottom:8px}
   <div class="wrap">
     <div class="top">
       <div>
-        <h1>Verify 45 is green: composite primary keys</h1>
-        <p class="lede">Verify 45 passed every tier on 6 December. CK added composite primary keys: <code>#[model(key = (a, b))]</code> with 2–4 key fields, and find, find_many, update (including changing a key column), reload, delete, batches and <code>filter_keys</code> all work by the full key. Relations on a composite-key model are refused at compile time for now, with nine new compile-fail probes. It passes 2,573 of Rails' ActiveRecord behaviour tests on SQLite and 2,619 on Postgres, up from 2,562 and 2,608, and the three units in review now port their composite-key rows on top. The conformance crate has grown large enough that the verify builds one crate at a time to stay inside memory.</p>
+        <h1>Verify 48 is green: integer-backed enums</h1>
+        <p class="lede">Verify 48 passed every tier on 7 December. Since verify 47: EN added integer-backed enums — <code>#[db_enum(int)]</code> on a Rust enum with explicit discriminants, matching Rails' <code>enum :x, { a: 0, b: 2 }</code>. The stored integer is bound and decoded on both databases, an unknown stored value is a typed error naming the value, filters, ordering and plucks are typed, and the enum works as a single-table-inheritance type column. The test oracle now prints integer enums by name, as Rails records them. Thirteen Rails tests moved from gap to passing, and seven new compile-fail probes reject misuse. It passes 2,690 of Rails' ActiveRecord behaviour tests on SQLite and 2,738 on Postgres, up from 2,677 and 2,726.</p>
       </div>
       <div>
-        <div class="key"><b>~54%</b><span>of the whole project done (estimate: Rails tests passing are 66%, the SQL writer is done, the API audit fixes are merged, Loco runs on the ORM; the maturity rounds have not started).</span></div>
-        <p class="asof">As of 6 December 2026, 22:50 UTC. Numbers are from numbered verify 45 (every tier green). Branch claude/zen-cerf-rrf4oa.</p>
+        <div class="key"><b>~56%</b><span>of the whole project done (estimate: Rails tests passing are 69%, the SQL writer is done, the API audit fixes are merged, Loco runs on the ORM; the maturity rounds have not started).</span></div>
+        <p class="asof">As of 7 December 2026, 01:55 UTC. Numbers are from numbered verify 48 (every tier green). Branch claude/zen-cerf-rrf4oa.</p>
       </div>
     </div>
     <div class="route" aria-label="Phase route"><div class="stops" id="stops"></div></div>
@@ -98,16 +98,16 @@ ol.next li{margin-bottom:8px}
 <section class="band soft">
   <div class="wrap cols">
     <div>
-      <h2>KPIs at verify 45</h2>
+      <h2>KPIs at verify 48</h2>
       <div class="scroll"><table><thead><tr><th>#</th><th>KPI</th><th>Now</th><th></th></tr></thead><tbody id="kpis"></tbody></table></div>
     </div>
     <div>
       <h2>What happens next</h2>
       <ol class="next">
-        <li>G2 (batches, has_one): review fixes done — a delete no longer hides a missing row, and cascade cycles run each hook once. Porting its composite-key rows, then merge.</li>
-        <li>LT (locking, timestamps) and PK (primary keys, nested through; a table visited twice in a through chain is now aliased): sent back after review; also porting composite-key rows.</li>
-        <li>Recurring gaps worth a build unit: composite-key associations, integer-backed enums.</li>
-        <li>Batch boundary: shrink the conformance crate's generated code, format the ORM crates, split the guide into pages, run clippy.</li>
+        <li>SC (scoping, inverse associations): sent back — its change to the shared test oracle was too broad and would have stopped comparing ids on some rows; narrowing it to timestamp columns, with a full-suite before/after count.</li>
+        <li>NA (has_one through, nested attributes): sent back for stronger emptiness and validation checks.</li>
+        <li>Port units in flight: TX (transactions, transaction callbacks), IJ (inner and left joins, cascaded eager loading).</li>
+        <li>Batch boundary: shrink the conformance crate's generated code (the verify now builds one crate at a time), format the ORM crates, split the guide, run clippy.</li>
       </ol>
       <p class="asof" style="margin-top:14px">Work now fans out to about ten Sonnet cloud sessions on their own machines and branches (D117), merged here; Sonnet floor 70% of output tokens. Every unit is read by an Opus reviewer before merge (D135).</p>
     </div>
@@ -142,16 +142,16 @@ ol.next li{margin-bottom:8px}
   ];
   document.getElementById("stops").innerHTML=stops.map(s=>`<div class="stop ${s[2]||""}"><i></i><b>${s[0]}</b><span>${s[1]}</span></div>`).join("");
 
-  const hist=[[16,258,277],[17,274,302],[18,350,368],[20,400,419],[21,443,460],[22,464,481],[23,508,525],[24,532,549],[25,581,null],[27,582,599],[29,614,629],[30,673,688],[31,692,707],[32,703,718],[33,787,804],[35,1223,1238],[36,1699,1743],[37,1963,2008],[38,2088,2133],[39,2238,2284],[40,2307,2353],[41,2407,2453],[42,2478,2524],[43,2518,2564],[44,2562,2608],[45,2573,2619]];
+  const hist=[[16,258,277],[17,274,302],[18,350,368],[20,400,419],[21,443,460],[22,464,481],[23,508,525],[24,532,549],[25,581,null],[27,582,599],[29,614,629],[30,673,688],[31,692,707],[32,703,718],[33,787,804],[35,1223,1238],[36,1699,1743],[37,1963,2008],[38,2088,2133],[39,2238,2284],[40,2307,2353],[41,2407,2453],[42,2478,2524],[43,2518,2564],[44,2562,2608],[45,2573,2619],[46,2637,2686],[47,2677,2726],[48,2690,2738]];
   const W=560,H=240,pl=40,pr=12,pt=12,pb=28,maxY=3000;
-  const x=v=>pl+(v-16)/(46-16)*(W-pl-pr), y=v=>pt+(1-v/maxY)*(H-pt-pb);
-  let g=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="KPI 2 passing tests per verify, rising from 258 at verify 16 to 2,573 SQLite and 2,619 Postgres at verify 45">`;
+  const x=v=>pl+(v-16)/(50-16)*(W-pl-pr), y=v=>pt+(1-v/maxY)*(H-pt-pb);
+  let g=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="KPI 2 passing tests per verify, rising from 258 at verify 16 to 2,690 SQLite and 2,738 Postgres at verify 48">`;
   for(const t of [0,1000,2000,3000]) g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(t)}" y2="${y(t)}" stroke="var(--rule)"/><text x="${pl-6}" y="${y(t)+4}" text-anchor="end">${t}</text>`;
   for(const v of [16,22,28,34,40]) g+=`<text x="${x(v)}" y="${H-8}" text-anchor="middle">v${v}</text>`;
   const line=(i,c)=>`<polyline fill="none" stroke="${c}" stroke-width="2.5" points="${hist.filter(h=>h[i]!=null).map(h=>x(h[0])+","+y(h[i])).join(" ")}"/>`;
   g+=line(1,"var(--now)")+line(2,"var(--go)");
-  g+=`<text x="${x(45)}" y="${H-8}" text-anchor="middle">6 Dec</text>`;
-  g+=`<text x="${x(45)-4}" y="${y(2619)-8}" text-anchor="end" style="fill:var(--ink);font-weight:700">2,619 / 2,573</text></svg>`;
+  g+=`<text x="${x(48)}" y="${H-8}" text-anchor="middle">7 Dec</text>`;
+  g+=`<text x="${x(48)-4}" y="${y(2738)-8}" text-anchor="end" style="fill:var(--ink);font-weight:700">2,738 / 2,690</text></svg>`;
   document.getElementById("chart").innerHTML=g;
 
   const areas=[
@@ -168,10 +168,10 @@ ol.next li{margin-bottom:8px}
 
   const kpis=[
     [1,"SQL matches Arel","SQLite 92.4%, Postgres 94.4%","not"],
-    [2,"Behaviour matches ActiveRecord","SQLite 2,573/3,903 (65.9%), Postgres 2,619/3,945 (66.4%)","not"],
+    [2,"Behaviour matches ActiveRecord","SQLite 2,690/3,898 (69.0%), Postgres 2,738/3,940 (69.5%)","not"],
     [3,"“Not applicable” is honest","7/167 disagree (4.2%), target ≤5%","met"],
-    [4,"No hollow tests","0 of 3,455 pass on corrupted recordings","met"],
-    [5,"Mistakes are compile errors","152/152 rejected, each for its own reason (a lint checks the error, D167)","met"],
+    [4,"No hollow tests","0 of 3,519 pass on corrupted recordings","met"],
+    [5,"Mistakes are compile errors","159/159 rejected, each for its own reason (a lint checks the error, D167)","met"],
     [10,"Stable and ratcheted","Ratchet ok: baseline set at verify 31, every guard change has a decision","met"],
     ["6–9, 11–16","Ruby idioms, guide, mutation, newcomer, end state, maturity","Measured at later gates","nm"]
   ];
@@ -187,6 +187,10 @@ ol.next li{margin-bottom:8px}
     ["C2c — many-to-many writes","One writer for has_and_belongs_to_many links (D146).","merged"],
     ["Q3, D2 — ports","Finders, relations, update_all, insert_all (66 rows); dirty tracking, persistence and transaction callbacks.","merged"],
     ["D155 — faster verify","Prebuild, then parallel test processes: a unit check takes about 5 minutes instead of 17. A Forge compiler trial gave no speed-up.","merged"],
+    ["EN — integer enums","<code>#[db_enum(int)]</code>: integer storage with explicit discriminants, typed decode errors, typed filters and plucks, STI type column; oracle prints int enums by name.","13 rows"],
+    ["PK — keys and nested through","A table read twice in a through chain is aliased; unaliasable self-joins are refused, not misrendered; primary_keys and nested_through ports, join SQL compared with Rails.","44 rows"],
+    ["LT — locking and timestamps","Expected lock version on update, <code>#[morph_to(.., touch)]</code>, stamps before <code>before_create</code>, counter caches bump the parent lock both ways.","34 rows"],
+    ["G2 — batches and has_one","Delete cascades that loop back run each hook once and still report a missing row; batches over composite keys order by every key column.","33 rows"],
     ["CK — composite primary keys","<code>#[model(key = (a, b))]</code>; find, update (old key in WHERE), reload, delete, batches and <code>filter_keys</code> by the full key; relations on composite models refused at compile time.","11 rows"],
     ["I3 — bulk writes and autosave","<code>insert_all</code>/<code>upsert_all</code> through a has_many relation; <code>record_timestamps = false</code> skips created_at and updated_at; autosave of a parent shared by two relations.","30 rows"],
     ["A6 — associations","<code>Query::preload</code> onto rows already loaded; associations_test remainder; 28 rows wait on composite-key associations.","15 rows"],
@@ -222,6 +226,9 @@ ol.next li{margin-bottom:8px}
   document.getElementById("units").innerHTML=units.map(u=>`<div class="unit"><h3>${u[0]}</h3><span class="st met">${u[2]}</span><p>${u[1]}</p></div>`).join("");
 
   const log=[
+    ["verify 48","Green. EN (D191) merged after one review round; its branch had committed conflict markers into the gaps list, removed at merge. KPI 2: 2,690 / 2,738 (69.0% / 69.5%). KPI 4: 0 of 3,519 hollow. KPI 5: 159/159. SC and NA sent back; TX and IJ porting."],
+    ["verify 47","Green. PK (D190) merged after two review rounds; new SQL equivalence reason join-alias-name (only the alias identifier differs). KPI 2: 2,677 / 2,726 (68.7% / 69.2%). KPI 4: 0 of 3,519 hollow. KPI 5: 152/152. In flight: EN, TX, SC, NA."],
+    ["verify 46","Green. LT (D189) and G2 (D188) merged after one review round each; the verify now runs with a two-hour limit because it builds one crate at a time. KPI 2: 2,637 / 2,686 (67.7% / 68.2%). KPI 4: 0 of 3,496 hollow. KPI 5: 152/152. PK accepted; EN in review; TX and SC launched."],
     ["verify 45","Green. CK (composite primary keys, D187) merged after one review round. Two verify runs were killed for memory while compiling the conformance crate; the verify now builds one crate at a time. KPI 2: 2,573 / 2,619 (65.9% / 66.4%). KPI 4: 0 of 3,455 hollow. KPI 5: 152/152. G2, LT, PK in review."],
     ["verify 44","Green. I3 (insert_all and autosave, D186) and A6 (associations, D185) merged after review. KPI 2: 2,562 / 2,608 (65.6% / 66.1%). KPI 4: 0 of 3,455 hollow. KPI 5: 143/143. CK (composite keys) accepted after one review round. Launched LT (locking, timestamps) and PK (primary keys, nested through)."],
     ["verify 43","Green. O1 (nested assertion keys, D182) and B2 (belongs_to; dependent deletes in a savepoint, D184) merged after review. KPI 2: 2,518 / 2,564 (64.3% / 64.7%). KPI 4: 0 of 3,439 hollow. KPI 5: 143/143. In flight: I3 (merging), A6, CK (composite keys), G2."],

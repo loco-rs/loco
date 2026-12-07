@@ -184,7 +184,7 @@ never guessed: `created_on` is an ordinary column until it says `#[timestamp(cre
 | `Uuid` | uuid | `uuid` | `char(36)` text, lowercase hyphenated |
 | `Json<T>` | json | `jsonb` | `json` (TEXT) |
 | `Id<M, K = i64>` | typed key or foreign key | type of `K` | type of `K` |
-| `#[db_enum]` enum | enum | `varchar` + `CHECK`, `smallint` + `CHECK`, or a native type | `varchar` + `CHECK` or `integer` + `CHECK` (native renders as text + `CHECK`) |
+| `#[db_enum]` enum | enum | `varchar` + `CHECK`, `smallint` + `CHECK`, or a native type (`#[db_enum(int)]`: `integer`, binds `i32`, D191) | `varchar` + `CHECK` or `integer` + `CHECK` (native renders as text + `CHECK`) |
 | `Vec<T>` (`T`: `bool`, `i16`, `i32`, `i64`, `f64`, `String`, `Uuid`) | array of non-null elements (D75.10) | `boolean[]`, `smallint[]`, `integer[]`, `bigint[]`, `double precision[]`, `text[]`, `uuid[]` | `Unsupported` at `check_schema`, at render of any statement binding one, and at decode |
 | `Option<T>` | nullable `T` | | |
 
@@ -1692,6 +1692,7 @@ query is dropped from the subquery.
   (not joins). `Query::create_many(shapes, db) -> Vec<M>` is one `create` per shape (guide §72).
 - `destroy` on a has_many (D176): `rec.assoc(R).destroy(&child, db)`, `destroy_many(&[..], db)` and `destroy_all(db)` (Rails `collection.destroy`) each answer the destroyed records (`Vec<Child>`, by value; Rails' `frozen?` has no counterpart) and delete each child through its own `DELETE` and callbacks whatever `dependent` says, in one transaction; `delete` still honours `dependent` (no `dependent` clears the key). A record that is not a member is skipped; `destroy_all` reads and destroys inside one transaction (guide §80). `HasManyOf::replace(&[..], db)` answers the collection as it now is (`Vec<Child>`, Rails returns the target; `set_ids` still answers how many were added).
 - Preload rows in hand (D185): `Model::query().with(rel)..preload(rows, db)` loads the query's `with(..)` relations for rows already held (Rails `Preloader.new(records:, associations:).call`): one statement per relation, the query's own conditions are not run, rows come back wrapped in the order given; an `Include` filter is the preload's scope (guide §87).
+- Dependent cascades (D188): the recursion is boxed, and a delete keeps the `(table, key)` pairs it is walking on the transaction: a cascade that reaches one again leaves it to the outer delete (each hook runs once, a `dependent` cycle ends, a missing row is still `NotFound`; guide §90).
 
 - `Composed` and `implicit_order` (D162): `impl Composed<M> for Value` (`matches`, `blank`, `compose`) is Rails'
   `composed_of`; `filter(v.matches())`, `filter(V::blank())` and `filter(Cond::any_of(values.iter().map(Composed::matches)))` are
@@ -2945,6 +2946,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `validates …`, `valid?`, `errors` / — | `#[validate(..)]`, `new.validate()`, `Error::Validation` | shipped |  |
 | `before_save` … `after_commit` / model events | `Callbacks` (5 functions) and `Callbacks::callbacks` (the chain, D127) | shipped |  |
 | `enum` / casts | `#[db_enum]` | shipped | closed Rust enum |
+| `enum :x, { a: 0, b: 2 }` (integer-backed) | `#[db_enum(int)]` (`Reading = 2`; `DbIntEnum`) | shipped | the discriminant is the stored integer; every variant names one; an unknown stored integer is `Error::Decode`; a valid STI discriminator; no `CHECK` constraint is generated for it yet (D191) |
 | `discard`/paranoia gems / `SoftDeletes` | `#[soft_delete]`, `restore`, `force_delete`, `with_deleted`, `only_deleted` | shipped | built in |
 | `lock_version` / — | `#[lock_version]`, `Error::Stale` | shipped |  |
 | `changed?`, `changes`, `previous_changes` / `isDirty` | `changes.is_empty()`, `changes.changed(col)` | shipped | on the changeset, not the model |
@@ -3183,3 +3185,5 @@ what follows is what no test covers. Each risk is owned by a proof or cell.
 
 `Query::count` and `Query::ids` over a query that eager-loads a `has_many` (`eager_load`) count and list each parent once, and a distinct `count` without a window or grouping is `COUNT(DISTINCT key)` (D183, guide §85).
 A delete that runs dependents (`dependent` on a `has_one`/`has_many`/`belongs_to`) inside an open transaction runs in a savepoint (D184, guide §86): a dependent that halts or fails takes the owner's own `DELETE` back, as Rails' `destroy` returns false and leaves every row as it was. On a pool the delete opens its own transaction, as before.
+
+A `through` chain that visits one table twice (the source table, a link visited again, or the target's table as a link) reads the earlier visits under the alias `<table>_<n>` in `related`, `with`, `join`, `left_join` and `exists`; the target keeps its own name (D190, guide §92). A scope on an aliased link, and an `exists` over a chain that ends in the outer row's own table, report `Unsupported`.

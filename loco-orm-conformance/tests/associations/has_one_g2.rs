@@ -1,0 +1,318 @@
+//! `associations/has_one_associations_test.rb`, unit G2 (D188): the remainder of the
+//! `has_one` writers, `belongs_to ... dependent` and the polymorphic `touch` row.
+//!
+//! In-memory association state (a record held after a failed assignment, `pirate.ship.name =
+//! nil` before the assignment, `Author.new(id:)`) has no counterpart in Loco (SPEC §12 rows
+//! 6-8): those rows are `na`; the rows with a stored effect are ported on it.
+use crate::common::gap;
+use loco_orm_conformance::ar::assoc::g2::*;
+use loco_orm_conformance::ar::assoc::AsRails;
+use loco_orm_conformance::oracle::check_relation_sql;
+use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::ser::Ser;
+
+const FIXTURES: &[&str] = &[
+    "accounts",
+    "companies",
+    "developers",
+    "pirates",
+    "ships",
+    "parrots",
+    "drink_designers",
+    "chefs",
+];
+
+/// Rails counts the `SAVEPOINT` / `RELEASE` of a write's transaction; `capture` leaves it out.
+const WRAP: usize = 2;
+
+/// `record.attributes.size`: the columns a record carries.
+fn attributes<T: Ser>(record: &T) -> usize {
+    record.ser()["attributes"]
+        .as_object()
+        .map_or(0, serde_json::Map::len)
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_with_select() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `account_with_select` reads `id, firm_id`: a model of those two columns.
+    let firm = SelFirm::find(1, &tx).await.unwrap();
+    let account = firm
+        .related(SelFirm::account_with_select)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L70", &attributes(&account));
+    let loaded = SelFirm::query()
+        .with(SelFirm::account_with_select)
+        .find(1, &tx)
+        .await
+        .unwrap();
+    check("L71", &attributes(loaded.account_with_select().unwrap()));
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_nullification_on_destroyed_association() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let developer = Developer::new().name("Someone").create(&tx).await.unwrap();
+    let ship = Ship::new()
+        .name("Planet Caravan")
+        .developer_id(developer.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    ship.clone().delete(&tx).await.unwrap();
+    let ship_left = Ship::query()
+        .filter(Ship::id.eq(ship.id))
+        .exists(&tx)
+        .await
+        .unwrap();
+    let developer_left = Developer::query()
+        .filter(Developer::id.eq(developer.id))
+        .exists(&tx)
+        .await
+        .unwrap();
+    // `assert_not_predicate x, :persisted?` records the bool asserted.
+    check("L171", &!ship_left);
+    check("L172", &!developer_left);
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_save_still_works_after_accessing_nil_has_one() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `jp.dummy_account.nil?` on a new record reads nothing; the save is the block.
+    let saved = G2Firm::new().name("Jaded Pixel").create(&tx).await.unwrap();
+    // `jp.save!` answers true: the row is there.
+    let present = G2Firm::query()
+        .filter(G2Firm::id.eq(saved.id))
+        .exists(&tx)
+        .await
+        .unwrap();
+    check("L530", &present);
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_create_association_with_bang_failing() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = G2Firm::new()
+        .name("GlobalMegaCorp")
+        .create(&tx)
+        .await
+        .unwrap();
+    let failed = firm
+        .assoc(G2Firm::account)
+        .create(Account::new(), &tx)
+        .await;
+    check_err("L395", &failed);
+    // The unsaved record Rails keeps in the association is not held here: the account is
+    // created with its limit, then read back through the firm.
+    firm.assoc(G2Firm::account)
+        .create(Account::new().credit_limit(5), &tx)
+        .await
+        .unwrap();
+    let account = firm
+        .related(G2Firm::account)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L402", &AsRails(&account));
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_creation_failure_replaces_existing_without_dependent_option(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let pirate = Pirate::find(loco_orm_conformance::fixtures::pirates::BLACKBEARD, &tx)
+        .await
+        .unwrap();
+    let orig = pirate
+        .related(Pirate::ship)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L590", &orig);
+    let created = pirate.assoc(Pirate::ship).create(Ship::new(), &tx).await;
+    // `assert_predicate new_ship, :invalid?`: the create failed validation.
+    check(
+        "L595",
+        &created
+            .as_ref()
+            .err()
+            .is_some_and(|e| matches!(e, loco_orm::Error::Validation(_))),
+    );
+    let reloaded = Ship::find(orig.id, &tx).await.unwrap();
+    check("L596", &reloaded.pirate_id);
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_has_one_double_belongs_to_destroys_both_from_either_end(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    async fn destroyed(tx: &Transaction<'_>, room: &Room, a: &User, b: &User) -> [bool; 3] {
+        let room = Room::query()
+            .filter(Room::id.eq(room.id))
+            .exists(tx)
+            .await
+            .unwrap();
+        let a = User::query()
+            .filter(User::id.eq(a.id))
+            .exists(tx)
+            .await
+            .unwrap();
+        let b = User::query()
+            .filter(User::id.eq(b.id))
+            .exists(tx)
+            .await
+            .unwrap();
+        [!room, !a, !b]
+    }
+    let landlord = User::new().create(&tx).await.unwrap();
+    let tenant = User::new().create(&tx).await.unwrap();
+    let room = Room::new()
+        .landlord_id(landlord.id)
+        .tenant_id(tenant.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    landlord.clone().delete(&tx).await.unwrap();
+    let [r, l, t] = destroyed(&tx, &room, &landlord, &tenant).await;
+    check("L866", &r);
+    check("L867", &l);
+    check("L868", &t);
+    let landlord = User::new().create(&tx).await.unwrap();
+    let tenant = User::new().create(&tx).await.unwrap();
+    let room = Room::new()
+        .landlord_id(landlord.id)
+        .tenant_id(tenant.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    tenant.clone().delete(&tx).await.unwrap();
+    let [r, t, l] = destroyed(&tx, &room, &tenant, &landlord).await;
+    check("L876", &r);
+    check("L877", &t);
+    check("L878", &l);
+}
+
+// ---- rows with no counterpart (the manifest rows are `na`) and recorded gaps -------------------
+
+#[tokio::test]
+async fn associations__has_one_associations__test_nullify_on_polymorphic_association() {
+    // `#[morph_to]` on `Chef.employable` is NOT NULL: `nullify` cannot clear the type column.
+    if gap("polymorphic-optional-morph") {
+        return;
+    }
+    unreachable!("known gap: polymorphic-optional-morph");
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_replacing_a_polymorphic_has_one_nullifies_the_type_column(
+) {
+    if gap("polymorphic-optional-morph") {
+        return;
+    }
+    unreachable!("known gap: polymorphic-optional-morph");
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_nullification_on_cpk_association() {
+    if gap("composite-key-relations") {
+        return;
+    }
+    unreachable!("known gap: composite-key-relations");
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_has_one_for_new_record_owner_with_composite_primary_key_present(
+) {
+    if gap("composite-key-relations") {
+        return;
+    }
+    unreachable!("known gap: composite-key-relations");
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_has_one_for_new_record_owner_with_composite_primary_key_missing(
+) {
+    if gap("composite-key-relations") {
+        return;
+    }
+    unreachable!("known gap: composite-key-relations");
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_with_polymorphic_has_one_with_custom_columns_name(
+) {
+    if gap("polymorphic-foreign-type") {
+        return;
+    }
+    unreachable!("known gap: polymorphic-foreign-type");
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_association_attributes_are_available_to_after_initialize(
+) {
+    if gap("after-initialize-association-attrs") {
+        return;
+    }
+    unreachable!("known gap: after-initialize-association-attrs");
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_association_enum_works_properly() {
+    if gap("integer-enum") {
+        return;
+    }
+    unreachable!("known gap: integer-enum");
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_association_enum_works_properly_with_nested_join()
+{
+    let cx = Cx::new(FIXTURES).await;
+    // `joins(book: :subscription).where.not(books: { subscriptions: { subscriber_id: nil } })`
+    // builds a relation and runs nothing: the SQL it renders is the value Rails recorded.
+    let relation = SpecialAuthor::query()
+        .join(SpecialAuthor::book)
+        .join(SpecialBook::subscription)
+        .filter(SpecialSubscription::subscriber_id.is_not_null());
+    check_relation_sql("L914", &Sql::of(&relation, cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_has_one_transaction() {
+    // Rails holds the loaded target; `set` reads the owner's current one, so the recorded
+    // statement count (3) has no counterpart.
+    if gap("association-write-statement-count") {
+        return;
+    }
+    unreachable!("known gap: association-write-statement-count");
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_has_one_assignment_triggers_save_on_change_on_replacing_object(
+) {
+    if gap("association-write-statement-count") {
+        return;
+    }
+    unreachable!("known gap: association-write-statement-count");
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_polymorphic_has_one_with_touch_option_on_update_will_touch_record_by_fetching_from_database_if_needed(
+) {
+    // Rails fetches the unloaded chef to touch it (5 statements); the touch is one `UPDATE` here.
+    if gap("association-write-statement-count") {
+        return;
+    }
+    unreachable!("known gap: association-write-statement-count");
+}

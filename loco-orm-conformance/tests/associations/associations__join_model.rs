@@ -674,18 +674,17 @@ async fn associations__join_model__test_eager_has_many_polymorphic_with_source_t
 
 #[tokio::test]
 async fn associations__join_model__test_has_many_through_has_many_find_by_id() {
-    // `comments.label` is an integer enum in Rails (`default`), serialised by name.
-    if gap("integer-enum") {
-        return;
-    }
+    // `comments.label` is an integer enum: the comment is the `k1` model, whose `label` is the
+    // column's integer, read back by name.
+    use loco_orm_conformance::ar::assoc::k1 as k;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = Author::find(DAVID, &tx).await.unwrap();
+    let david = k::Author::find(1, &tx).await.unwrap();
     check(
         "L410",
         &david
-            .related(Author::comments)
-            .filter(Comment::id.eq(id::<Comment>(2)))
+            .related(k::Author::comments)
+            .filter(k::Comment::id.eq(Id::new(2)))
             .first(&tx)
             .await
             .unwrap(),

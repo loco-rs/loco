@@ -56,14 +56,6 @@ async fn associations__has_one_associations__test_has_one_does_not_use_order_by(
 }
 
 #[tokio::test]
-async fn associations__has_one_associations__test_with_select() {
-    // `-> { select(:id, :firm_id) }` reads two attributes; a typed record always has them all.
-    if gap("partial-select") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn associations__has_one_associations__test_create_association() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
@@ -264,31 +256,6 @@ async fn associations__has_one_associations__test_dependence_with_missing_associ
 }
 
 #[tokio::test]
-async fn associations__has_one_associations__test_save_still_works_after_accessing_nil_has_one() {
-    // Rails L526: association-state
-    if gap("association-state") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_one_associations__test_has_one_loading_for_new_record() {
-    // Rails L772: association-state
-    if gap("association-state") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_one_associations__test_polymorphic_has_one_with_touch_option_on_update_will_touch_record_by_fetching_from_database_if_needed(
-) {
-    // Rails L822: touch-relation
-    if gap("touch-relation") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn associations__has_one_associations__test_has_one_with_touch_option_on_update() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
@@ -322,32 +289,6 @@ async fn associations__has_one_associations__test_has_one_with_touch_option_on_e
     let club = club_with_membership(&tx).await;
     let (_, sql) = capture(club.change().update(&tx)).await;
     check("L856", &sql.statements.len());
-}
-
-#[tokio::test]
-async fn associations__has_one_associations__test_has_one_double_belongs_to_destroys_both_from_either_end(
-) {
-    // Rails L859: assoc-fixture-models
-    if gap("assoc-fixture-models") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_one_associations__test_association_enum_works_properly() {
-    // Rails L899: assoc-fixture-models
-    if gap("assoc-fixture-models") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_one_associations__test_association_enum_works_properly_with_nested_join()
-{
-    // Rails L908: nested-join
-    if gap("nested-join") {
-        return;
-    }
 }
 
 // ---- unit W1 (D111): the has_one writers -------------------------------------------------------
@@ -603,51 +544,6 @@ async fn associations__has_one_associations__test_dependency_should_halt_parent_
 // ---- rows W2 leaves as gaps (D122, GAPS-PP): each slug names what is missing -----------------
 
 #[tokio::test]
-async fn associations__has_one_associations__test_nullify_on_polymorphic_association() {
-    if gap("polymorphic-optional-morph") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_one_associations__test_replacing_a_polymorphic_has_one_nullifies_the_type_column(
-) {
-    if gap("polymorphic-optional-morph") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_one_associations__test_nullification_on_destroyed_association() {
-    if gap("association-writers-memory") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_one_associations__test_nullification_on_cpk_association() {
-    if gap("composite-key-writer") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_one_associations__test_has_one_for_new_record_owner_with_composite_primary_key_present(
-) {
-    if gap("composite-key-writer") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_one_associations__test_has_one_for_new_record_owner_with_composite_primary_key_missing(
-) {
-    if gap("composite-key-writer") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn associations__has_one_associations__test_association_change_calls_delete() {
     use loco_orm_conformance::ar::assoc::w2::{HAccount, HFirm, DESTROYED_ACCOUNT_IDS};
     let cx = Cx::new(FIXTURES).await;
@@ -687,45 +583,6 @@ async fn associations__has_one_associations__test_association_change_calls_destr
         .map(|(_, a)| *a)
         .collect();
     check("L223", &ids);
-}
-
-#[tokio::test]
-async fn associations__has_one_associations__test_create_association_with_bang_failing() {
-    if gap("association-writers-memory") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_one_associations__test_creation_failure_replaces_existing_without_dependent_option(
-) {
-    if gap("association-writers-memory") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_one_associations__test_creation_failure_due_to_new_record_should_raise_error(
-) {
-    if gap("association-writers-memory") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_one_associations__test_replacement_failure_due_to_existing_record_should_raise_error(
-) {
-    if gap("association-writers-memory") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_one_associations__test_replacement_failure_due_to_new_record_should_raise_error(
-) {
-    if gap("association-writers-memory") {
-        return;
-    }
 }
 
 #[tokio::test]
@@ -770,37 +627,6 @@ async fn associations__has_one_associations__test_create_bang_with_block() {
         .await
         .unwrap();
     check("L706", &bulb.color);
-}
-
-#[tokio::test]
-async fn associations__has_one_associations__test_has_one_transaction() {
-    if gap("association-writers-memory") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_one_associations__test_has_one_assignment_dont_trigger_save_on_change_of_same_object(
-) {
-    if gap("association-writers-memory") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_one_associations__test_has_one_assignment_triggers_save_on_change_on_replacing_object(
-) {
-    if gap("association-writers-memory") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_one_associations__test_with_polymorphic_has_one_with_custom_columns_name(
-) {
-    if gap("polymorphic-foreign-type") {
-        return;
-    }
 }
 
 /// `pirate.becomes(DestructivePirate).create_dependent_ship` fails validation, and the existing

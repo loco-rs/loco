@@ -279,7 +279,19 @@ pub fn bind(b: &Bind) -> Value {
 pub fn record<M: Model>(m: &M) -> Value {
     let mut attrs = Map::new();
     for (col, b) in M::COLUMNS.iter().zip(m.__binds()) {
-        attrs.insert(col.name.to_owned(), bind(&b));
+        // An integer enum attribute is its name, as Rails reads it.
+        let stored = match b {
+            Bind::I16(v) => Some(i64::from(v)),
+            Bind::I32(v) => Some(i64::from(v)),
+            Bind::I64(v) => Some(v),
+            // `enum :boolean_status, { enabled: true, disabled: false }`
+            Bind::Bool(v) => Some(i64::from(v)),
+            _ => None,
+        };
+        let value = stored
+            .and_then(|n| crate::int_enums::enum_name(M::TABLE, col.name, n))
+            .map_or_else(|| bind(&b), |name| Value::String(name.to_owned()));
+        attrs.insert(col.name.to_owned(), value);
     }
     json!({ "__record": M::NAME, "attributes": attrs })
 }

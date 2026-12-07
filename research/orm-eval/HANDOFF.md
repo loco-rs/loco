@@ -31,6 +31,33 @@ You are the coordinator of the Loco ORM build. Run `/orm-resume` and follow this
 - Deferred buckets by size: autosave 202, collection-proxy 140, nested-attributes 116, schema-reflection 109, query-cache 95, STI 89.
 
 ## Next actions
+- 01:35: Verify 48 is GREEN after the EN merge. KPI 2: sqlite 2690/3898 (69.0%), pg 2738/3940 (69.5%). KPI 4: 0 of 3519. KPI 5: 159/159. The status page is republished (1796607318-d361).
+  - SC (D193) is sent back. The oracle expected_of masking must be gated: a timestamp attribute, on a flagged row, with a non-null string value. SC also owes oracle unit tests and a full-suite tally against verify 47. The rest is test fixes plus 3-4 cheap inverse ports.
+  - NA (D194) is sent back: the assert_empty value checks, the negative presence case, and the na justifications.
+  - TX (D192) and IJ (D195) are porting. Next: D196, §98.
+- 01:05: EN accepted and merged locally (c86ece63). EN's branch had committed conflict markers into GAPS-PP.md; I removed them. Its verify is task bonuqtq5h (scratchpad v-en.txt); when green, push and record verify 48.
+  - New: IJ (inner_join, left_outer_join, cascaded_eager), D195 §97, session_01GMTEThC6RfnZTgALgqbP7X, launched from 1ea41371.
+  - Running: TX D192, SC D193, NA D194, IJ D195. Next: D196, §98.
+  - Merge-check addition: grep MERGE_HEAD files for committed conflict markers.
+- 00:55: Verify 47 is GREEN after the PK merge. KPI 2: sqlite 2677/3898 (68.7%), pg 2726/3940 (69.2%). KPI 4: 0 of 3519. KPI 5: 152/152. The status page is republished (1796604787-793a).
+  - Running: EN (D191, review fixes), TX (D192), SC (D193), NA (D194). Next: D195, §97.
+- 00:30: Verify 46 is GREEN after the LT and G2 merges. KPI 2: sqlite 2637/3898 (67.7%), pg 2686/3940 (68.2%). KPI 4: 0 of 3496. The status page is republished (1796602867-af65).
+  - PK was accepted after round 2 and is merged locally (7c6f010e). In the merge, lib.rs prelude imports were resolved by hand and a missing [[equivalent]] header was restored (586 entries, none lost). Its verify is task bamzzux3w (scratchpad v-pk.txt). When green: push, then record verify 47 later together with EN.
+  - Running:
+    - EN (D191): review fixes
+    - TX (D192)
+    - SC (D193)
+  - NA (has_one_through + nested_attributes): D194 §96, session_01GMTEThnpFAqyKvwYa2TY8X, launched from dd3dba07.
+  - Next: D195, §97.
+- 00:00: LT is merged and pushed. Its verify was green at 2604/3903 sqlite and 2653/3945 pg; KPI 5 is 152/152. G2 is merged locally at dc1e281b and verifying. Run the verify in the background with timeout 7200000: at JOBS=1 it exceeds the 30 min default.
+  - When G2 is green: push, record numbered verify 46 (LT and G2), and republish the status page (base 1796596618-017a).
+  - PK (D190): finishing join-alias-name and check_relation_sql on the through-alias rows. The 2 cpk rows are done.
+  - EN (D191): accepted after small fixes (a duplicate-discriminant probe, a bind assertion, rustfmt of its own files). It will also map int enums to names in ser::record and port join_model L410 and eager L585/L653/L659.
+  - New units:
+    - TX (transactions and transaction_callbacks): D192 §94, session_01GMTETiWgQnF2LjZNLufgBu
+    - SC (default_scoping, relation_scoping and inverse_associations): D193 §95, session_01GMTEThZYHQEF9XP6SELmFE
+    - Both launched from c0b8fadf.
+  - Next: D194, §96.
 - 22:50: Verify 45 is GREEN after the CK merge (composite primary keys). KPI 2: sqlite 2573/3903 (65.9%), pg 2619/3945 (66.4%). KPI 4: 0 of 3455. KPI 5: 152/152 (9 new CK probes).
   - IMPORTANT: run verify with CARGO_BUILD_JOBS=1. Two runs were OOM-killed (SIGKILL) while cargo built the conformance lib and lib-test together. Batch-boundary item: shrink the generated conformance schema code.
   - G2 (D188): round 1 fixed. Told to merge the base and port its 6 cpk rows, then report.
