@@ -170,6 +170,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D198 | Unit FC: `finder_test`, `persistence_test` and `calculations_test` remainders (78 rows: 66 ported, 12 gaps); `raw::WithValues<M, (A, ..)>` (a model plus extra columns), `NewX::attribute`, `update_in_hook`; composite-key, `count_async` and counter-cache rows ported | see `decisions/D198.md` |
 | D205 | Coordinator ruling: basis for new na(R17) rows after D61. D61 has no table row, so the ratchet cannot accept `decision = "D61"`. A new na(R17) row cites `decision = "D205"` with either `spec:12.<n>` (a numbered SPEC §12 row that really covers the asserted behaviour) or `spec:type-guaranteed:<x>` (the Rust types make the Rails failure unrepresentable, as D180r). A missing feature is never R17: it is known_gap. Rows citing D60 before this ruling stay valid. | coordinator, after HM/HT reviews |
 | D203 | Unit EG: the `eager_test.rb` remainder (45 rows: 12 ported, 1 na, 32 gaps); a `reorder` inside a relation scope replaces the link's default order (`HopScope.reordering`); stale gap slugs re-judged | see `decisions/D203.md` |
+| D204 | Unit AS: `associations_test.rb` remainder (68 rows): 2 ported (`preload_through`, `preload_group_with_klass`), 66 known_gap (composite keys, grouped and available-records preloaders, owner-reading scopes, annotation SQL), no framework change (guide §107). | see `decisions/D204.md` |
 
 ## D61 — Absent is a gap, not an exclusion (supersedes D60; reopens D47 and SPEC §11/§12 exclusions)
 
