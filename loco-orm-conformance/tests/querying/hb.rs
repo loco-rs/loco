@@ -32,5 +32,8 @@ async fn relation__delete_all__test_delete_all_return_value_ignores_cascades() {
         .push(&lesson, &tx)
         .await
         .unwrap();
-    check("L46", &h1::Student::query().delete_all(&tx).await.unwrap());
+    check(
+        "L46",
+        &h1::Student::query().all_rows().delete_all(&tx).await.unwrap(),
+    );
 }
