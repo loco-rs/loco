@@ -1,0 +1,5 @@
+error: setting `query_constraints` on a relation is not allowed. To get the same behavior, use `foreign_key = (a, b)` instead
+  --> tests/ui/associations_reflection__test_using_query_constraints_warns_about_changing_behavior.rs:16:29
+   |
+16 | #[has_many(clients: Client, query_constraints = (firm_id, firm_name))]
+   |                             ^^^^^^^^^^^^^^^^^
