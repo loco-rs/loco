@@ -5477,6 +5477,8 @@ dialect = "postgres"
 reason = "star-vs-columns+bind-vs-literal"
 rails = 'SELECT "author_addresses" . * FROM "author_addresses" INNER JOIN "authors" ON "author_addresses" . "id" = "authors" . "author_address_extra_id" WHERE "authors" . "id" = 1'
 loco = 'SELECT "author_addresses" . "id" FROM "author_addresses" INNER JOIN "authors" ON "author_addresses" . "id" = "authors" . "author_address_extra_id" WHERE "authors" . "id" = ?'
+
+[[equivalent]]
 test = "finder__test_find_by_on_a_scope_does_not_perform_statement_caching"
 key = "L2014"
 dialect = "sqlite"

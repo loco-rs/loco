@@ -246,8 +246,11 @@ async fn associations__has_many_through_associations__test_explicitly_joining_jo
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let blackbeard = HtOwner::find(1, &tx).await.unwrap();
-    let toys = blackbeard.related(HtOwner::toys).join(HtToy::pet).all(&tx).await;
-    check("L1323", &relation("Toy", &toys));
+    let plain = blackbeard.related(HtOwner::toys).all(&tx).await.unwrap();
+    let joined = blackbeard.related(HtOwner::toys).join(HtToy::pet).all(&tx).await.unwrap();
+    // `assert_equal owner.toys, owner.toys.with_pet`: two lists that differ are no list at all.
+    let same = plain.iter().map(|t| *t.toy_id.get()).eq(joined.iter().map(|t| *t.toy_id.get()));
+    check("L1323", &relation("Toy", &Ok(if same { joined } else { Vec::new() })));
 }
 
 // ---- the other scopes and writers -----------------------------------------------------------------------
@@ -353,9 +356,12 @@ async fn associations__has_many_through_associations__test_has_many_through_asso
             .filter(HmtPost::title.eq("active"))
     };
     let loaded = active().all(&tx).await.unwrap();
-    check("L1367", &loaded.iter().map(|p| i64::from(p.followers_count.unwrap_or(0))).sum::<i64>());
-    check("L1368", &active().sum(HmtPerson::followers_count, &tx).await.unwrap());
-    check("L1369", &active().sum(HmtPerson::followers_count, &tx).await.unwrap());
+    let mapped = loaded.iter().map(|p| i64::from(p.followers_count.unwrap_or(0))).sum::<i64>();
+    check("L1367", &mapped);
+    let summed = active().sum(HmtPerson::followers_count, &tx).await.unwrap();
+    check("L1368", &summed);
+    // `assert_equal sum, map.reduce(:+)`: two totals that differ are no total at all.
+    check("L1369", &if summed == Some(mapped) { Some(mapped) } else { None });
 }
 
 #[tokio::test]
