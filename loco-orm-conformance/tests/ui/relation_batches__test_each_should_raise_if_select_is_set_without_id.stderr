@@ -1,7 +1,0 @@
-error[E0599]: no method named `find_each` found for struct `loco_orm::Select<S, T>` in the current scope
-  --> tests/ui/relation_batches__test_each_should_raise_if_select_is_set_without_id.rs:21:39
-   |
-21 |     Post::query().select(Post::title).find_each(1, db, |_| Ok(())).await
-   |     -------------                     ^^^^^^^^^ method not found in `loco_orm::Select<Post, Option<String>>`
-   |     |
-   |     method `find_each` is available on `Query<Post>`
