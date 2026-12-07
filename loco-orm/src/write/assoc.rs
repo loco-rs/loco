@@ -956,14 +956,14 @@ fn join_values<R: ThroughJoin>(
 /// refused rather than written without the join (D214).
 use crate::load::WRITE_SCOPE_JOINS;
 
-fn refuse_scope_joins<'a>(
+fn refuse_scope_joins<'a, E: Executor>(
     hops: impl IntoIterator<Item = &'a Hop>,
-    dialect: crate::Dialect,
+    db: &E,
 ) -> Result<()> {
     if hops.into_iter().any(|hop| !hop.scope.joins.is_empty()) {
         return Err(Error::Unsupported {
             feature: WRITE_SCOPE_JOINS,
-            dialect,
+            dialect: db.dialect(),
         });
     }
     Ok(())
@@ -981,7 +981,7 @@ where
     R: ThroughJoin,
     E: Executor,
 {
-    refuse_scope_joins([to_join, to_target], db.dialect())?;
+    refuse_scope_joins([to_join, to_target], db)?;
     let mut ast = crate::query::Query::<R::Join>::new().into_ast();
     ast.and_filter(
         Node::column(to_join.to_table, to_join.to_col).binary(BinOp::Eq, Node::Bind(owner.to_bind())),
@@ -1811,7 +1811,7 @@ async fn habtm_link<E: Executor>(
     targets: Vec<Bind>,
     db: &E,
 ) -> Result<()> {
-    refuse_scope_joins([&hops.0, &hops.1], db.dialect())?;
+    refuse_scope_joins([&hops.0, &hops.1], db)?;
     if targets.is_empty() {
         return Ok(());
     }
@@ -1837,7 +1837,7 @@ where
     R::Target: Keyed,
     E: Executor,
 {
-    refuse_scope_joins([&hops.0, &hops.1], db.dialect())?;
+    refuse_scope_joins([&hops.0, &hops.1], db)?;
     let ast = habtm_keys_ast(hops, owner);
     let rows = db.__fetch(crate::render::select(&ast, db.dialect())?).await?;
     let mut out = Vec::with_capacity(rows.len());
