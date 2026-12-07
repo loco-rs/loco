@@ -229,7 +229,11 @@ impl InternalMetadata {
     }
 
     /// What a run does when it starts: create the table and store the environment.
-    pub(super) async fn record_environment<E: Primary>(&self, db: &E, environment: &str) -> Result<()> {
+    pub(super) async fn record_environment<E: Primary>(
+        &self,
+        db: &E,
+        environment: &str,
+    ) -> Result<()> {
         self.create_table(db).await?;
         self.set(db, "environment", environment).await
     }

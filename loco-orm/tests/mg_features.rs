@@ -66,7 +66,11 @@ async fn conditional_ddl_sql() {
             dialect,
         )
         .await;
-        assert_eq!(up[0].matches("CREATE TABLE IF NOT EXISTS").count(), 1, "{up:?}");
+        assert_eq!(
+            up[0].matches("CREATE TABLE IF NOT EXISTS").count(),
+            1,
+            "{up:?}"
+        );
         assert!(up[1].starts_with("CREATE INDEX IF NOT EXISTS"), "{up:?}");
         assert_eq!(up[2], r#"DROP TABLE IF EXISTS "old_tags""#);
     }
@@ -282,9 +286,12 @@ async fn guide_constraints() {
                     s.add_unique_constraint("sections", ["position"])
                         .deferrable_immediate()
                         .name("unique_position");
-                    s.add_exclusion_constraint("invoices", "daterange(start_date, end_date) WITH &&")
-                        .using("gist")
-                        .name("invoices_date_overlap");
+                    s.add_exclusion_constraint(
+                        "invoices",
+                        "daterange(start_date, end_date) WITH &&",
+                    )
+                    .using("gist")
+                    .name("invoices_date_overlap");
                 }),
             ),
     );
@@ -309,8 +316,18 @@ async fn guide_constraints() {
     assert!(matches!(r, Err(Error::ExclusionViolation(_))), "{r:?}");
     // Reverting removes both.
     migrator.down(1).await.unwrap();
-    assert!(db.schema().unique_constraints("sections").await.unwrap().is_empty());
-    assert!(db.schema().exclusion_constraints("invoices").await.unwrap().is_empty());
+    assert!(db
+        .schema()
+        .unique_constraints("sections")
+        .await
+        .unwrap()
+        .is_empty());
+    assert!(db
+        .schema()
+        .exclusion_constraints("invoices")
+        .await
+        .unwrap()
+        .is_empty());
     // A name no table has is a configuration error, before any statement.
     let r = Migrator::new(
         &db,
@@ -386,7 +403,10 @@ async fn guide_comments() {
     let table = db.schema().table("posts").await.unwrap().unwrap();
     assert_eq!(table.comment.as_deref(), Some("A table with comment"));
     assert_eq!(table.indexes[0].comment.as_deref(), Some("Looks things up"));
-    assert_eq!(table.columns[0].comment.as_deref(), Some("Primary key comment"));
+    assert_eq!(
+        table.columns[0].comment.as_deref(),
+        Some("Primary key comment")
+    );
     migrator.up().await.unwrap();
     let table = db.schema().table("posts").await.unwrap().unwrap();
     assert_eq!(table.comment.as_deref(), Some("Edited"));
@@ -395,15 +415,24 @@ async fn guide_comments() {
     migrator.down(1).await.unwrap();
     let table = db.schema().table("posts").await.unwrap().unwrap();
     assert_eq!(table.comment.as_deref(), Some("A table with comment"));
-    assert_eq!(table.columns[1].comment.as_deref(), Some("What it is called"));
+    assert_eq!(
+        table.columns[1].comment.as_deref(),
+        Some("What it is called")
+    );
     // The dump writes them back.
     let dump = db
         .dump_schema(&loco_orm::migrate::DumpOptions::new().only(&["posts"]))
         .await
         .unwrap()
         .render();
-    assert!(dump.contains(r#"t.comment("A table with comment");"#), "{dump}");
-    assert!(dump.contains(r#"t.id().comment("Primary key comment");"#), "{dump}");
+    assert!(
+        dump.contains(r#"t.comment("A table with comment");"#),
+        "{dump}"
+    );
+    assert!(
+        dump.contains(r#"t.id().comment("Primary key comment");"#),
+        "{dump}"
+    );
 }
 
 // -- 4. validating a foreign key ------------------------------------------------------
@@ -420,7 +449,8 @@ async fn guide_validate_foreign_key() {
                 t.id();
                 t.big_integer("rocket_id").null().index();
             });
-            s.add_foreign_key_to("astronauts", "rockets").validate(false);
+            s.add_foreign_key_to("astronauts", "rockets")
+                .validate(false);
         })
     };
     for db in dbs("mg_validate_fk").await {
@@ -483,7 +513,10 @@ async fn guide_bulk_change_table() {
     )
     .await;
     assert_eq!(pg.len(), 1, "{pg:?}");
-    assert!(pg[0].starts_with(r#"ALTER TABLE "people" ADD COLUMN "first""#), "{pg:?}");
+    assert!(
+        pg[0].starts_with(r#"ALTER TABLE "people" ADD COLUMN "first""#),
+        "{pg:?}"
+    );
     assert!(pg[0].contains(r#", DROP COLUMN "legacy""#), "{pg:?}");
     // SQLite has no bulk alter: one statement per call.
     let lite = plan(
@@ -512,7 +545,10 @@ async fn guide_bulk_change_table() {
     )
     .await;
     assert_eq!(down.len(), 1, "{down:?}");
-    assert!(down[0].contains(r#"DROP COLUMN "last", DROP COLUMN "first""#), "{down:?}");
+    assert!(
+        down[0].contains(r#"DROP COLUMN "last", DROP COLUMN "first""#),
+        "{down:?}"
+    );
     for db in dbs("mg_bulk").await {
         let migrator = Migrator::new(
             &db,
@@ -559,18 +595,18 @@ async fn guide_table_names_and_metadata() {
     for db in dbs("mg_names").await {
         let names = TableNames::new("p_", "_s");
         let migrations = Migrations::new().add(
-                1,
-                "schools",
-                F(|s| {
-                    s.create_table("schools", |t| {
-                        t.id();
-                    });
-                    s.create_table("classes", |t| {
-                        t.id();
-                        t.references("school_id", "schools");
-                    });
-                }),
-            );
+            1,
+            "schools",
+            F(|s| {
+                s.create_table("schools", |t| {
+                    t.id();
+                });
+                s.create_table("classes", |t| {
+                    t.id();
+                    t.references("school_id", "schools");
+                });
+            }),
+        );
         let migrator = Migrator::new(&db, migrations)
             .table_names(&names)
             .environment("arunit");
@@ -589,7 +625,10 @@ async fn guide_table_names_and_metadata() {
             Some("arunit")
         );
         metadata.set(&db, "foo", "bar").await.unwrap();
-        assert_eq!(metadata.get(&db, "foo").await.unwrap().as_deref(), Some("bar"));
+        assert_eq!(
+            metadata.get(&db, "foo").await.unwrap().as_deref(),
+            Some("bar")
+        );
         // The same value leaves `updated_at` alone; another moves it.
         let at = metadata.updated_at(&db, "foo").await.unwrap();
         metadata.set(&db, "foo", "bar").await.unwrap();

@@ -69,11 +69,7 @@ impl TableNames {
     fn step(&self, op: DdlOp) -> DdlOp {
         let t = |name: String| self.table(&name);
         match op {
-            DdlOp::CreateTable {
-                def,
-                indexes,
-                cond,
-            } => DdlOp::CreateTable {
+            DdlOp::CreateTable { def, indexes, cond } => DdlOp::CreateTable {
                 def: self.definition(def),
                 indexes: indexes.into_iter().map(|i| self.index(i)).collect(),
                 cond,
