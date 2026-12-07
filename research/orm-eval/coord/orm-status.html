@@ -68,12 +68,12 @@ ol.next li{margin-bottom:8px}
   <div class="wrap">
     <div class="top">
       <div>
-        <h1>Verify 48 is green: integer-backed enums</h1>
-        <p class="lede">Verify 48 passed every tier on 7 December. Since verify 47: EN added integer-backed enums — <code>#[db_enum(int)]</code> on a Rust enum with explicit discriminants, matching Rails' <code>enum :x, { a: 0, b: 2 }</code>. The stored integer is bound and decoded on both databases, an unknown stored value is a typed error naming the value, filters, ordering and plucks are typed, and the enum works as a single-table-inheritance type column. The test oracle now prints integer enums by name, as Rails records them. Thirteen Rails tests moved from gap to passing, and seven new compile-fail probes reject misuse. It passes 2,690 of Rails' ActiveRecord behaviour tests on SQLite and 2,738 on Postgres, up from 2,677 and 2,726.</p>
+        <h1>Verify 49 is green: transaction callbacks, scoping, has_one through</h1>
+        <p class="lede">Verify 49 passed every tier on 7 December. Since verify 48, three units merged. TX made commit and rollback callbacks fallible (<code>try_after_commit</code> and friends), so a failing callback surfaces as an error instead of being lost, also inside savepoints, and SQLite write transactions can start with <code>BEGIN IMMEDIATE</code>. SC added query annotations, <code>HAVING</code> on a plain query and <code>unscope</code> of grouping, and finished the scoping and inverse-association remainders; its change to the shared test oracle was narrowed to timestamp columns only. NA made a has_one through writer touch only the link rows its scope reaches, and finished the nested-attributes remainder. It passes 2,744 of Rails&#39; ActiveRecord behaviour tests on SQLite and 2,791 on Postgres, up from 2,690 and 2,738.</p>
       </div>
       <div>
-        <div class="key"><b>~56%</b><span>of the whole project done (estimate: Rails tests passing are 69%, the SQL writer is done, the API audit fixes are merged, Loco runs on the ORM; the maturity rounds have not started).</span></div>
-        <p class="asof">As of 7 December 2026, 01:55 UTC. Numbers are from numbered verify 48 (every tier green). Branch claude/zen-cerf-rrf4oa.</p>
+        <div class="key"><b>~57%</b><span>of the whole project done (estimate: Rails tests passing are 71%, the SQL writer is done, the API audit fixes are merged, Loco runs on the ORM; the maturity rounds have not started).</span></div>
+        <p class="asof">As of 7 December 2026, 03:00 UTC. Numbers are from numbered verify 49 (every tier green). Branch claude/zen-cerf-rrf4oa.</p>
       </div>
     </div>
     <div class="route" aria-label="Phase route"><div class="stops" id="stops"></div></div>
@@ -98,16 +98,15 @@ ol.next li{margin-bottom:8px}
 <section class="band soft">
   <div class="wrap cols">
     <div>
-      <h2>KPIs at verify 48</h2>
+      <h2>KPIs at verify 49</h2>
       <div class="scroll"><table><thead><tr><th>#</th><th>KPI</th><th>Now</th><th></th></tr></thead><tbody id="kpis"></tbody></table></div>
     </div>
     <div>
       <h2>What happens next</h2>
       <ol class="next">
-        <li>SC (scoping, inverse associations): sent back — its change to the shared test oracle was too broad and would have stopped comparing ids on some rows; narrowing it to timestamp columns, with a full-suite before/after count.</li>
-        <li>NA (has_one through, nested attributes): sent back for stronger emptiness and validation checks.</li>
-        <li>Port units in flight: TX (transactions, transaction callbacks), IJ (inner and left joins, cascaded eager loading).</li>
-        <li>Batch boundary: shrink the conformance crate's generated code (the verify now builds one crate at a time), format the ORM crates, split the guide, run clippy.</li>
+        <li>IJ (inner and left joins, cascaded eager loading): sent back. A left join followed by an inner join of the same relation must become one inner join, as in Rails; repeated auto-aliased joins must be merged; one Rails nil check was dropped.</li>
+        <li>Port units in flight: RQ (delete_all, excluding, field ordering, WITH), CD (counter caches, dirty, relation, merging, null relation), FC (finders, persistence, calculations).</li>
+        <li>Batch boundary: shrink the conformance crate&#39;s generated code (the verify now builds one crate at a time), format the ORM crates, split the guide, run clippy.</li>
       </ol>
       <p class="asof" style="margin-top:14px">Work now fans out to about ten Sonnet cloud sessions on their own machines and branches (D117), merged here; Sonnet floor 70% of output tokens. Every unit is read by an Opus reviewer before merge (D135).</p>
     </div>
@@ -142,7 +141,7 @@ ol.next li{margin-bottom:8px}
   ];
   document.getElementById("stops").innerHTML=stops.map(s=>`<div class="stop ${s[2]||""}"><i></i><b>${s[0]}</b><span>${s[1]}</span></div>`).join("");
 
-  const hist=[[16,258,277],[17,274,302],[18,350,368],[20,400,419],[21,443,460],[22,464,481],[23,508,525],[24,532,549],[25,581,null],[27,582,599],[29,614,629],[30,673,688],[31,692,707],[32,703,718],[33,787,804],[35,1223,1238],[36,1699,1743],[37,1963,2008],[38,2088,2133],[39,2238,2284],[40,2307,2353],[41,2407,2453],[42,2478,2524],[43,2518,2564],[44,2562,2608],[45,2573,2619],[46,2637,2686],[47,2677,2726],[48,2690,2738]];
+  const hist=[[16,258,277],[17,274,302],[18,350,368],[20,400,419],[21,443,460],[22,464,481],[23,508,525],[24,532,549],[25,581,null],[27,582,599],[29,614,629],[30,673,688],[31,692,707],[32,703,718],[33,787,804],[35,1223,1238],[36,1699,1743],[37,1963,2008],[38,2088,2133],[39,2238,2284],[40,2307,2353],[41,2407,2453],[42,2478,2524],[43,2518,2564],[44,2562,2608],[45,2573,2619],[46,2637,2686],[47,2677,2726],[48,2690,2738],[49,2744,2791]];
   const W=560,H=240,pl=40,pr=12,pt=12,pb=28,maxY=3000;
   const x=v=>pl+(v-16)/(50-16)*(W-pl-pr), y=v=>pt+(1-v/maxY)*(H-pt-pb);
   let g=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="KPI 2 passing tests per verify, rising from 258 at verify 16 to 2,690 SQLite and 2,738 Postgres at verify 48">`;
@@ -150,8 +149,8 @@ ol.next li{margin-bottom:8px}
   for(const v of [16,22,28,34,40]) g+=`<text x="${x(v)}" y="${H-8}" text-anchor="middle">v${v}</text>`;
   const line=(i,c)=>`<polyline fill="none" stroke="${c}" stroke-width="2.5" points="${hist.filter(h=>h[i]!=null).map(h=>x(h[0])+","+y(h[i])).join(" ")}"/>`;
   g+=line(1,"var(--now)")+line(2,"var(--go)");
-  g+=`<text x="${x(48)}" y="${H-8}" text-anchor="middle">7 Dec</text>`;
-  g+=`<text x="${x(48)-4}" y="${y(2738)-8}" text-anchor="end" style="fill:var(--ink);font-weight:700">2,738 / 2,690</text></svg>`;
+  g+=`<text x="${x(49)}" y="${H-8}" text-anchor="middle">7 Dec</text>`;
+  g+=`<text x="${x(49)-4}" y="${y(2791)-8}" text-anchor="end" style="fill:var(--ink);font-weight:700">2,791 / 2,744</text></svg>`;
   document.getElementById("chart").innerHTML=g;
 
   const areas=[
@@ -168,9 +167,9 @@ ol.next li{margin-bottom:8px}
 
   const kpis=[
     [1,"SQL matches Arel","SQLite 92.4%, Postgres 94.4%","not"],
-    [2,"Behaviour matches ActiveRecord","SQLite 2,690/3,898 (69.0%), Postgres 2,738/3,940 (69.5%)","not"],
+    [2,"Behaviour matches ActiveRecord","SQLite 2,744/3,885 (70.6%), Postgres 2,791/3,927 (71.1%)","not"],
     [3,"“Not applicable” is honest","7/167 disagree (4.2%), target ≤5%","met"],
-    [4,"No hollow tests","0 of 3,519 pass on corrupted recordings","met"],
+    [4,"No hollow tests","0 of 3,535 pass on corrupted recordings","met"],
     [5,"Mistakes are compile errors","159/159 rejected, each for its own reason (a lint checks the error, D167)","met"],
     [10,"Stable and ratcheted","Ratchet ok: baseline set at verify 31, every guard change has a decision","met"],
     ["6–9, 11–16","Ruby idioms, guide, mutation, newcomer, end state, maturity","Measured at later gates","nm"]
@@ -179,6 +178,9 @@ ol.next li{margin-bottom:8px}
   document.getElementById("kpis").innerHTML=kpis.map(k=>`<tr><td class="n">${k[0]}</td><td>${k[1]}<div style="font-size:14px;color:var(--mute)">${k[2]}</div></td><td></td><td><span class="st ${k[3]}">${lab[k[3]]}</span></td></tr>`).join("");
 
   const units=[
+    ["TX — transaction callbacks","Fallible <code>try_before_commit</code>/<code>try_after_commit</code>/<code>try_after_rollback</code>: a failing callback is an error, also in savepoints; <code>BEGIN IMMEDIATE</code> on SQLite.","19 rows"],
+    ["SC — scoping and inverse","Query annotations, <code>HAVING</code> on a plain query, <code>unscope</code> of annotations and grouping; default and relation scoping, inverse associations remainders.","17 rows"],
+    ["NA — has_one through, nested attributes","A through writer reads its link with the link&#39;s scope; a nested child passes the owner presence check before the owner has a key.","18 rows"],
     ["SW7 — sea-query removed","The old SQL builder, the side-by-side comparison and its fallbacks are deleted; the comparison tests became pinned snapshots over the same seeded statements, with their binds.","merged"],
     ["R2, Q4, E3 — ports","Relation state (<code>size</code>, <code>many</code>, <code>load</code>), <code>first_or_create</code> forms, <code>find_many</code>, <code>exists</code> as Rails writes it, <code>primary_key:</code> on relations, touch cascades. Each went through one to three review rounds for weak tests.","merged"],
     ["A5, I2, H3 — ports","Autosave and nested attributes; counter caches (<code>Model::counters</code>) and inheritance; has_many and has_many through, with query annotations on every SELECT as Rails writes them.","merged"],
@@ -226,6 +228,7 @@ ol.next li{margin-bottom:8px}
   document.getElementById("units").innerHTML=units.map(u=>`<div class="unit"><h3>${u[0]}</h3><span class="st met">${u[2]}</span><p>${u[1]}</p></div>`).join("");
 
   const log=[
+    ["verify 49","Green. NA (D194), SC (D193) and TX (D192) merged after one review round each; NA verified alone first, then SC and TX together. Two SC rows cited a decision with no row in the log, and the ratchet caught it; they now cite D193. KPI 2: 2,744 / 2,791 (70.6% / 71.1%). KPI 4: 0 of 3,535 hollow. KPI 5: 159/159. IJ sent back; RQ, CD, FC porting."],
     ["verify 48","Green. EN (D191) merged after one review round; its branch had committed conflict markers into the gaps list, removed at merge. KPI 2: 2,690 / 2,738 (69.0% / 69.5%). KPI 4: 0 of 3,519 hollow. KPI 5: 159/159. SC and NA sent back; TX and IJ porting."],
     ["verify 47","Green. PK (D190) merged after two review rounds; new SQL equivalence reason join-alias-name (only the alias identifier differs). KPI 2: 2,677 / 2,726 (68.7% / 69.2%). KPI 4: 0 of 3,519 hollow. KPI 5: 152/152. In flight: EN, TX, SC, NA."],
     ["verify 46","Green. LT (D189) and G2 (D188) merged after one review round each; the verify now runs with a two-hour limit because it builds one crate at a time. KPI 2: 2,637 / 2,686 (67.7% / 68.2%). KPI 4: 0 of 3,496 hollow. KPI 5: 152/152. PK accepted; EN in review; TX and SC launched."],

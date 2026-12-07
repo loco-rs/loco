@@ -711,10 +711,49 @@ fn expected_of(a: &Value) -> Expected {
             }
             if let Some(rest) = p.strip_prefix(root) {
                 mask(&mut v, rest);
+            } else if root == "value" {
+                mask_timestamps_like_expected(&mut v, p);
             }
         }
     }
     Expected::Value(v)
+}
+
+/// A passing `assert_equal` holds the same data on both sides, but the recorder flags the
+/// volatile attributes of the *first* argument only, and only its first few rows
+/// (`expected[0].attributes.legacy_created_at`). When the value is a relation (rows under
+/// `records`) or an array of the same rows, the same timestamp attribute of every row is
+/// volatile. Deliberately narrow (D193): only `expected[n].attributes.<attr>` where `attr` is a
+/// timestamp column (`*_at`, `*_on`), and only on rows whose value holds a non-null string there.
+/// A whole row, a whole value, a bare `expected`, ids and foreign keys are never masked here.
+fn mask_timestamps_like_expected(v: &mut Value, path: &str) {
+    let Some(rest) = path.strip_prefix("expected[") else {
+        return;
+    };
+    let Some((_, after)) = rest.split_once("].attributes.") else {
+        return;
+    };
+    if after.is_empty()
+        || after.contains(['.', '['])
+        || !(after.ends_with("_at") || after.ends_with("_on"))
+    {
+        return;
+    }
+    let rows = if v.get("__relation").is_some() {
+        &mut v["records"]
+    } else {
+        v
+    };
+    let Some(rows) = rows.as_array_mut() else {
+        return;
+    };
+    for row in rows {
+        if let Some(cell) = row.get_mut("attributes").and_then(|a| a.get_mut(after)) {
+            if cell.is_string() {
+                *cell = json!({ "__masked": true });
+            }
+        }
+    }
 }
 
 /// Replace the part of `v` at the recorder's path (`[0].attributes.updated_at`)
@@ -767,6 +806,9 @@ fn perturb(v: &Value) -> Value {
             }
             if let Some(Value::String(c)) = o.get("__exception") {
                 o.insert("__exception".into(), json!(format!("{c}Perturbed")));
+            } else if o.get("__exception") == Some(&Value::Null) {
+                // An anonymous exception class (`Class.new(StandardError)`) is recorded as null.
+                o.insert("__exception".into(), json!("AnonymousPerturbed"));
             } else if let Some(Value::String(d)) = o.get("__decimal") {
                 o.insert("__decimal".into(), json!(format!("{d}1")));
             } else if let Some(attrs) = o
@@ -1484,6 +1526,43 @@ fn mode(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn expected_timestamps_mask_every_row_of_a_relation_value() {
+        let row = |id: i64, t: &str| json!({"__record": "D", "attributes": {"id": id, "created_at": t}});
+        let mut v = json!({"__relation": "D", "records": [row(1, "a"), row(2, "b"), row(3, "c")]});
+        mask_timestamps_like_expected(&mut v, "expected[0].attributes.created_at");
+        for i in 0..3 {
+            assert_eq!(v["records"][i]["attributes"]["created_at"], json!({"__masked": true}));
+        }
+        // A stable value on row 3 stays compared, and `id` is never masked.
+        assert_eq!(v["records"][2]["attributes"]["id"], json!(3));
+    }
+
+    #[test]
+    fn expected_ids_whole_rows_and_bare_expected_are_not_masked() {
+        let orig = json!([{"attributes": {"id": 1, "created_at": "a", "token": "x"}}]);
+        for p in [
+            "expected[0].attributes.id",
+            "expected[0].attributes.token",
+            "expected[0]",
+            "expected",
+            "expected.attributes.created_at",
+            "expected[0].attributes.created_at.x",
+        ] {
+            let mut v = orig.clone();
+            mask_timestamps_like_expected(&mut v, p);
+            assert_eq!(v, orig, "{p}");
+        }
+    }
+
+    #[test]
+    fn expected_timestamps_skip_null_cells() {
+        let mut v = json!([{"attributes": {"deleted_at": null}}, {"attributes": {"deleted_at": "t"}}]);
+        mask_timestamps_like_expected(&mut v, "expected[0].attributes.deleted_at");
+        assert_eq!(v[0]["attributes"]["deleted_at"], json!(null));
+        assert_eq!(v[1]["attributes"]["deleted_at"], json!({"__masked": true}));
+    }
+
     use super::*;
 
     #[test]

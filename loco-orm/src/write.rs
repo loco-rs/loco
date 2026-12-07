@@ -693,7 +693,7 @@ where
     for row in db.__fetch(statement).await? {
         let touched = P::__from_row(&row, 0)?;
         if P::HOOKED {
-            defer_settled::<P, E>(&touched, Op::Update, db);
+            defer_settled::<P, E>(&touched, Op::Update, db)?;
             if let Some(chain) = P::__chain() {
                 chain.__touched(&touched)?;
             }
@@ -1040,7 +1040,7 @@ async fn settle<M: Model, E: Executor>(
     }
     // Queued first: the statement has run, so a failing `after_write` still has the
     // write undone with the transaction and `after_rollback` reports it.
-    defer_settled::<M, E>(record, op, db);
+    defer_settled::<M, E>(record, op, db)?;
     if let Some(chain) = M::__chain() {
         match op {
             Op::Delete => chain.finish_destroy(record, pending)?,
@@ -1052,7 +1052,7 @@ async fn settle<M: Model, E: Executor>(
 
 /// Queue what a write wants done when its transaction ends: one shared copy of the row for
 /// the commit and rollback callbacks, and a `before_commit` closure only when the chain has one.
-fn defer_settled<M: Model, E: Executor>(record: &M, op: Op, db: &E) {
+fn defer_settled<M: Model, E: Executor>(record: &M, op: Op, db: &E) -> Result<()> {
     let shared = std::sync::Arc::new(record.clone());
     let (committed, undone) = (shared.clone(), shared.clone());
     let mut deferred = Deferred::new(
@@ -1062,7 +1062,7 @@ fn defer_settled<M: Model, E: Executor>(record: &M, op: Op, db: &E) {
     if M::__chain().is_some_and(callbacks::Chain::has_before_commit) {
         deferred = deferred.before(move || shared.__before_commit(op));
     }
-    db.__defer(deferred);
+    db.__defer(deferred)
 }
 
 /// `before_save`, `around_save`, `before_create|update`, `around_create|update`.
@@ -2234,7 +2234,7 @@ where
     }
     if M::HOOKED {
         // `touch` runs no save callbacks, but the commit ones (as an update) and `after_touch`.
-        defer_settled::<M, E>(&stored, Op::Update, db);
+        defer_settled::<M, E>(&stored, Op::Update, db)?;
         if let Some(chain) = M::__chain() {
             chain.__touched(&stored)?;
         }
