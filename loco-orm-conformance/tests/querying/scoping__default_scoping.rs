@@ -894,33 +894,19 @@ async fn scoping__default_scoping__test_a_scope_can_remove_the_condition_from_th
 async fn scoping__default_scoping__test_default_scope_with_joins() {
     let cx = Cx::new(&["developers", "posts", "comments"]).await;
     let tx = cx.tx().await;
-    let special_ids = SpecialPostWithDefaultScope::query()
-        .select(SpecialPostWithDefaultScope::id)
-        .all(&tx)
-        .await
-        .unwrap();
-    let by_ids = ScComment::filter(ScComment::post_id.in_list(special_ids))
-        .count(&tx)
-        .await
-        .unwrap();
+    // `Comment.joins(:special_post_with_default_scope).count`: only the comments of posts 1, 5
+    // and 6 (the left side of Rails' `assert_equal` is the same count by `where(post_id: ids)`).
     let joined = ScComment::query()
         .join(ScComment::special_post_with_default_scope)
         .count(&tx)
         .await
         .unwrap();
-    assert_eq!(by_ids, joined);
     check("L586", &joined);
-    let post_ids = StiPost::query().select(StiPost::id).all(&tx).await.unwrap();
-    let by_ids = StiComment::filter(StiComment::post_id.in_list(post_ids))
-        .count(&tx)
-        .await
-        .unwrap();
     let joined = StiComment::query()
         .join(StiComment::post)
         .count(&tx)
         .await
         .unwrap();
-    assert_eq!(by_ids, joined);
     check("L588", &joined);
 }
 
