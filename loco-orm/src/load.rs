@@ -1235,7 +1235,10 @@ impl<R: Relation> Include<R, ()> {
 
     /// The soft-delete ask and whether the include carries anything a join cannot honour.
     pub(crate) fn join_spec(&self) -> (Option<Deleted>, bool) {
-        (self.deleted, self.filter.is_some() || !self.order.is_empty())
+        (
+            self.deleted,
+            self.filter.is_some() || !self.order.is_empty() || !self.pool.is_empty(),
+        )
     }
 }
 

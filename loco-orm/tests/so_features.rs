@@ -635,6 +635,52 @@ async fn guide_soft_delete(db: &Db, world: &World) -> Result<()> {
     Ok(())
 }
 
+alias!(pub Wrote = Post as "wrote_posts");
+
+/// The statements of the join forms, in order: `join_on`, `left_join_on`, `join_as`,
+/// `left_join_as`, `eager_load` plain / `with_deleted` / `only_deleted`.
+fn join_statements(d: Dialect) -> Result<Vec<String>> {
+    Ok(vec![
+        Author::query()
+            .join_on::<Post, _, _>(Post::author_id.eq(Author::id))
+            .select(Author::id)
+            .to_sql(d)?,
+        Author::query()
+            .left_join_on::<Post, _, _>(Post::author_id.eq(Author::id))
+            .select(Author::id)
+            .to_sql(d)?,
+        Author::query()
+            .join_as::<Wrote, _, _>(Author::id.eq(Wrote::col(Post::author_id)))
+            .select(Author::id)
+            .to_sql(d)?,
+        Author::query()
+            .left_join_as::<Wrote, _, _>(Author::id.eq(Wrote::col(Post::author_id)))
+            .select(Author::id)
+            .to_sql(d)?,
+        Author::query().eager_load(Author::posts).to_sql(d)?,
+        Author::query().eager_load(Author::posts.with_deleted()).to_sql(d)?,
+        Author::query().eager_load(Author::posts.only_deleted()).to_sql(d)?,
+    ])
+}
+
+/// The join forms' statements, exactly; the same text on both dialects (no placeholders).
+const JOIN_STATEMENTS: [&str; 7] = [
+    r#"SELECT "so_authors"."id" FROM "so_authors" INNER JOIN "so_posts" ON "so_posts"."author_id" = "so_authors"."id" AND "so_posts"."deleted_at" IS NULL WHERE "so_authors"."deleted_at" IS NULL"#,
+    r#"SELECT "so_authors"."id" FROM "so_authors" LEFT JOIN "so_posts" ON "so_posts"."author_id" = "so_authors"."id" AND "so_posts"."deleted_at" IS NULL WHERE "so_authors"."deleted_at" IS NULL"#,
+    r#"SELECT "so_authors"."id" FROM "so_authors" INNER JOIN "so_posts" AS "wrote_posts" ON "so_authors"."id" = "wrote_posts"."author_id" AND "wrote_posts"."deleted_at" IS NULL WHERE "so_authors"."deleted_at" IS NULL"#,
+    r#"SELECT "so_authors"."id" FROM "so_authors" LEFT JOIN "so_posts" AS "wrote_posts" ON "so_authors"."id" = "wrote_posts"."author_id" AND "wrote_posts"."deleted_at" IS NULL WHERE "so_authors"."deleted_at" IS NULL"#,
+    r#"SELECT "so_authors"."id", "so_authors"."name", "so_authors"."deleted_at" FROM "so_authors" LEFT JOIN "so_posts" ON "so_posts"."author_id" = "so_authors"."id" AND "so_posts"."deleted_at" IS NULL WHERE "so_authors"."deleted_at" IS NULL"#,
+    r#"SELECT "so_authors"."id", "so_authors"."name", "so_authors"."deleted_at" FROM "so_authors" LEFT JOIN "so_posts" ON "so_posts"."author_id" = "so_authors"."id" WHERE "so_authors"."deleted_at" IS NULL"#,
+    r#"SELECT "so_authors"."id", "so_authors"."name", "so_authors"."deleted_at" FROM "so_authors" LEFT JOIN "so_posts" ON "so_posts"."author_id" = "so_authors"."id" AND "so_posts"."deleted_at" IS NOT NULL WHERE "so_authors"."deleted_at" IS NULL"#,
+];
+
+#[test]
+fn join_statements_snapshot() {
+    for d in [Dialect::Sqlite, Dialect::Postgres] {
+        assert_eq!(join_statements(d).unwrap(), JOIN_STATEMENTS, "{d:?}");
+    }
+}
+
 /// eager_load, join_on and a `through` chain read soft rows as every other read does, and
 /// `with_deleted` / `only_deleted` reach every soft link they name.
 async fn relations(db: &Db, clock: &Moving) -> Result<()> {
@@ -656,33 +702,20 @@ async fn relations(db: &Db, clock: &Moving) -> Result<()> {
     assert_eq!(posts_of!(all), ["Y1", "Y2"]);
     let only = by_yan().eager_load(Author::posts.only_deleted()).one(db).await?;
     assert_eq!(posts_of!(only), ["Y2"]);
-    for d in [Dialect::Sqlite, Dialect::Postgres] {
-        let on = |q: String| q.split(" ON ").nth(1).and_then(|t| t.split(" WHERE ").next()).unwrap_or_default().to_owned();
-        let live = on(by_yan().eager_load(Author::posts).to_sql(d)?);
-        let all = on(by_yan().eager_load(Author::posts.with_deleted()).to_sql(d)?);
-        let only = on(by_yan().eager_load(Author::posts.only_deleted()).to_sql(d)?);
-        assert!(live.contains(r#""so_posts"."deleted_at" IS NULL"#), "{d:?} {live}");
-        assert!(!all.contains("deleted_at"), "{d:?} {all}");
-        assert!(only.contains(r#""so_posts"."deleted_at" IS NOT NULL"#), "{d:?} {only}");
+    // A filter, an order or a pool on an eager_load relation is not a join: refused, not ignored.
+    for refused in [
+        by_yan().eager_load(Author::posts.filter(Post::title.eq("Y1"))).all(db).await,
+        by_yan().eager_load(Author::posts.order_by(Post::title)).all(db).await,
+    ] {
+        assert!(matches!(refused, Err(Error::Configuration(ref why)) if why.contains("`eager_load` reads the join")), "{refused:?}");
     }
-    // A filter on an eager_load relation is not a join: refused, not ignored.
-    assert!(by_yan()
-        .eager_load(Author::posts.filter(Post::title.eq("Y1")))
+    let pooled = Post::query()
+        .eager_load(Post::author.available(vec![yan.clone()]))
         .all(db)
-        .await
-        .is_err());
+        .await;
+    assert!(matches!(pooled, Err(Error::Configuration(ref why)) if why.contains("`eager_load` reads the join")), "{pooled:?}");
 
-    // join_on / join_as on a soft model add the filter to the ON.
-    for d in [Dialect::Sqlite, Dialect::Postgres] {
-        let q = Author::query()
-            .join_on::<Post, _, _>(Post::author_id.eq(Author::id))
-            .select(Author::id)
-            .to_sql(d)?;
-        assert!(
-            q.contains(r#"ON "so_posts"."author_id" = "so_authors"."id" AND "so_posts"."deleted_at" IS NULL"#),
-            "{d:?} {q}"
-        );
-    }
+    // join_on / join_as on a soft model: the statements are in `JOIN_STATEMENTS`.
     assert_eq!(
         Author::query()
             .join_on::<Post, _, _>(Post::author_id.eq(Author::id))
@@ -703,6 +736,26 @@ async fn relations(db: &Db, clock: &Moving) -> Result<()> {
     assert_eq!(
         Author::query().join(Author::notes).filter(Author::id.eq(yan.id)).count(db).await?,
         1
+    );
+    // only_deleted through a LIVE post reaches a marked note: the post link stays live.
+    let xan = Author::new().name("Xan").create(db).await?;
+    let x1 = Post::new().author_id(xan.id).title("X1").create(db).await?;
+    let x2 = Post::new().author_id(xan.id).title("X2").create(db).await?;
+    let n1 = Note::new().post_id(x1.id).body("n-x1").create(db).await?;
+    let n2 = Note::new().post_id(x2.id).body("n-x2").create(db).await?;
+    n1.delete(db).await?;
+    n2.delete(db).await?;
+    x2.delete(db).await?;
+    let of_xan = || Author::filter(Author::id.eq(xan.id));
+    assert!(notes_of!(of_xan().with(Author::notes).one(db).await?).is_empty());
+    assert_eq!(
+        notes_of!(of_xan().with(Author::notes.only_deleted()).one(db).await?),
+        ["n-x1"],
+        "the marked note of the live post; n-x2 hangs off a marked post"
+    );
+    assert_eq!(
+        notes_of!(of_xan().with(Author::notes.with_deleted()).one(db).await?),
+        ["n-x1", "n-x2"]
     );
     assert_eq!(y1.title, "Y1");
     Ok(())
