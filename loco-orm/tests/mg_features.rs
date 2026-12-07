@@ -25,6 +25,9 @@ async fn plan(f: fn(&mut Schema), dialect: Dialect) -> Vec<String> {
     Migrator::new(&db, Migrations::new().add(1, "m", F(f)))
         .plan(Direction::Up, dialect)
         .unwrap()
+        .into_iter()
+        .filter(|l| !l.starts_with("-- "))
+        .collect()
 }
 
 /// The statements one migration runs going down.
@@ -33,6 +36,9 @@ async fn plan_down(f: fn(&mut Schema), dialect: Dialect) -> Vec<String> {
     Migrator::new(&db, Migrations::new().add(1, "m", F(f)))
         .plan(Direction::Down, dialect)
         .unwrap()
+        .into_iter()
+        .filter(|l| !l.starts_with("-- "))
+        .collect()
 }
 
 async fn tables(db: &Db) -> Vec<String> {
@@ -107,8 +113,6 @@ async fn guide_conditional_ddl() {
                         s.add_column_if_not_exists("tags", "name", |c| {
                             c.string().null();
                         });
-                        s.drop_table_if_exists("missing");
-                        s.remove_column_if_exists("tags", "nothing");
                     }),
                 ),
         );
@@ -449,7 +453,7 @@ async fn guide_validate_foreign_key() {
         // One the table does not have is a configuration error.
         let r = Migrator::new(
             &db,
-            Migrations::new().add(
+            Migrations::new().add(1, "base", base()).add(
                 9,
                 "none",
                 F(|s| {

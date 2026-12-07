@@ -11,7 +11,7 @@ area = "migrations"
 ruby = "test_exclusion_constraints"
 class = "ActiveRecord::Migration::ExclusionConstraintTest"
 kind = "def"
-status = "deferred(exclusion-constraint)"
+status = "port"
 
 [[test]]
 id = "migration__exclusion_constraint__test_exclusion_constraints_scoped_to_schemas"
@@ -20,7 +20,7 @@ area = "migrations"
 ruby = "test_exclusion_constraints_scoped_to_schemas"
 class = "ActiveRecord::Migration::ExclusionConstraintTest"
 kind = "def"
-status = "deferred(exclusion-constraint)"
+status = "port"
 
 [[test]]
 id = "migration__exclusion_constraint__test_add_exclusion_constraint"
@@ -29,7 +29,7 @@ area = "migrations"
 ruby = "test_add_exclusion_constraint"
 class = "ActiveRecord::Migration::ExclusionConstraintTest"
 kind = "def"
-status = "deferred(exclusion-constraint)"
+status = "port"
 
 [[test]]
 id = "migration__exclusion_constraint__test_add_exclusion_constraint_with_multiline_expression"
@@ -38,7 +38,7 @@ area = "migrations"
 ruby = "test_add_exclusion_constraint_with_multiline_expression"
 class = "ActiveRecord::Migration::ExclusionConstraintTest"
 kind = "def"
-status = "deferred(exclusion-constraint)"
+status = "port"
 
 [[test]]
 id = "migration__exclusion_constraint__test_add_exclusion_constraint_deferrable_false"
@@ -47,7 +47,7 @@ area = "migrations"
 ruby = "test_add_exclusion_constraint_deferrable_false"
 class = "ActiveRecord::Migration::ExclusionConstraintTest"
 kind = "def"
-status = "deferred(exclusion-constraint)"
+status = "port"
 
 [[test]]
 id = "migration__exclusion_constraint__test_add_exclusion_constraint_deferrable_initially_immediate"
@@ -56,7 +56,7 @@ area = "migrations"
 ruby = "test_add_exclusion_constraint_deferrable_initially_immediate"
 class = "ActiveRecord::Migration::ExclusionConstraintTest"
 kind = "def"
-status = "deferred(exclusion-constraint)"
+status = "port"
 
 [[test]]
 id = "migration__exclusion_constraint__test_add_exclusion_constraint_deferrable_initially_deferred"
@@ -65,7 +65,7 @@ area = "migrations"
 ruby = "test_add_exclusion_constraint_deferrable_initially_deferred"
 class = "ActiveRecord::Migration::ExclusionConstraintTest"
 kind = "def"
-status = "deferred(exclusion-constraint)"
+status = "port"
 
 [[test]]
 id = "migration__exclusion_constraint__test_add_exclusion_constraint_deferrable_invalid"
@@ -83,7 +83,7 @@ area = "migrations"
 ruby = "test_added_exclusion_constraint_ensures_valid_values"
 class = "ActiveRecord::Migration::ExclusionConstraintTest"
 kind = "def"
-status = "deferred(exclusion-constraint)"
+status = "port"
 
 [[test]]
 id = "migration__exclusion_constraint__test_added_deferrable_initially_immediate_exclusion_constraint"
@@ -92,7 +92,7 @@ area = "migrations"
 ruby = "test_added_deferrable_initially_immediate_exclusion_constraint"
 class = "ActiveRecord::Migration::ExclusionConstraintTest"
 kind = "def"
-status = "deferred(exclusion-constraint)"
+status = "port"
 
 [[test]]
 id = "migration__exclusion_constraint__test_remove_exclusion_constraint"
@@ -101,7 +101,7 @@ area = "migrations"
 ruby = "test_remove_exclusion_constraint"
 class = "ActiveRecord::Migration::ExclusionConstraintTest"
 kind = "def"
-status = "deferred(exclusion-constraint)"
+status = "port"
 
 [[test]]
 id = "migration__exclusion_constraint__test_remove_non_existing_exclusion_constraint"
@@ -110,7 +110,7 @@ area = "migrations"
 ruby = "test_remove_non_existing_exclusion_constraint"
 class = "ActiveRecord::Migration::ExclusionConstraintTest"
 kind = "def"
-status = "deferred(exclusion-constraint)"
+status = "port"
 
 [[test]]
 id = "migration__exclusion_constraint__test_exclusion_constraint_violation_on_update"
@@ -119,4 +119,4 @@ area = "migrations"
 ruby = "test_exclusion_constraint_violation_on_update"
 class = "ActiveRecord::Migration::ExclusionConstraintTest"
 kind = "def"
-status = "deferred(exclusion-constraint)"
+status = "port"

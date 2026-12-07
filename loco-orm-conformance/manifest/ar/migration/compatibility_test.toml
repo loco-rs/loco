@@ -130,7 +130,7 @@ area = "migrations"
 ruby = "test_change_column_comment_can_be_reverted"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
-status = "deferred(schema-comments)"
+status = "port"
 tags = ["g2:was:na(R16)"]
 
 [[test]]
@@ -140,7 +140,7 @@ area = "migrations"
 ruby = "test_change_table_comment_can_be_reverted"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
-status = "deferred(schema-comments)"
+status = "port"
 tags = ["g2:was:na(R16)"]
 
 [[test]]
@@ -196,7 +196,7 @@ area = "migrations"
 ruby = "test_change_table_allows_if_exists_option_on_7_0"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
-status = "deferred(ddl-if-exists)"
+status = "port"
 tags = ["g2:was:na(R16)"]
 
 [[test]]
@@ -206,7 +206,7 @@ area = "migrations"
 ruby = "test_add_reference_allows_if_exists_option_on_7_0"
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
-status = "deferred(ddl-if-exists)"
+status = "port"
 tags = ["g2:was:na(R16)"]
 
 [[test]]
