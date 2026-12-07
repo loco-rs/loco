@@ -369,6 +369,7 @@ pub struct LockedWithCustomColumn {
 crate::ser_model!(LockedWithCustomColumn);
 
 pub mod pk;
+pub mod eg;
 pub mod rq;
 
 pub mod ij;

@@ -9,6 +9,7 @@
 use crate::common::{gap, relation};
 use loco_orm_conformance::ar::assoc::e3;
 use loco_orm_conformance::ar::assoc::e4::{self, Job, Person as E4Person};
+use loco_orm_conformance::ar::assoc::e4::{FirmPk, WideAccount};
 use loco_orm_conformance::ar::assoc::f1;
 use loco_orm_conformance::ar::assoc::f3::{
     AddressedAuthor, AddressedPost, AuthorAddress, AuthorFavorite, Citation, Client as F3Client,
@@ -21,8 +22,13 @@ use loco_orm_conformance::ar::assoc::k1 as k;
 use loco_orm_conformance::ar::assoc::t1::hmt::Pet;
 use loco_orm_conformance::ar::assoc::t3;
 use loco_orm_conformance::ar::assoc::{
-    Author, Client, Comment, Company, Developer, DevelopersProject, Post,
+    Account, Author, Client, Comment, Company, Developer, DevelopersProject, Post,
 };
+use loco_orm_conformance::ar::eg::{
+    ClientRow, EgClient, EgFirm, EgMember, EgRating, EgSuperMembership, EgTagging, EgTempAuthor,
+    TaggingsTags,
+};
+use loco_orm_conformance::ar::na;
 use loco_orm_conformance::fixtures::{authors, jobs, people, pirates, posts};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::record;
@@ -58,6 +64,43 @@ const FIXTURES: &[&str] = &[
     "books",
 ];
 
+/// The full `fixtures` line of `EagerAssociationTest` (`eager_test.rb:52`), for the rows ported in
+/// unit EG (the older rows read the shorter `FIXTURES`).
+const FIXTURES_EG: &[&str] = &[
+    "posts",
+    "comments",
+    "authors",
+    "essays",
+    "author_addresses",
+    "categories",
+    "categories_posts",
+    "companies",
+    "accounts",
+    "tags",
+    "taggings",
+    "ratings",
+    "people",
+    "readers",
+    "categorizations",
+    "owners",
+    "pets",
+    "author_favorites",
+    "jobs",
+    "references",
+    "subscribers",
+    "subscriptions",
+    "books",
+    "developers",
+    "projects",
+    "developers_projects",
+    "members",
+    "memberships",
+    "clubs",
+    "sponsors",
+    "pirates",
+    "mateys",
+];
+
 #[tokio::test]
 async fn associations__eager__test_loading_with_one_association() {
     let cx = Cx::new(FIXTURES).await;
@@ -82,10 +125,11 @@ async fn associations__eager__test_loading_with_one_association() {
 
 #[tokio::test]
 async fn associations__eager__test_duplicate_middle_objects() {
-    // Rails L264: assert_no_queries over a loaded accessor with no assertion inside the block (the trace's nested list holds only the capture's own); the guarantee is the type system's (D178, D182).
+    // Rails L264: assert_no_queries over a loaded accessor with no assertion inside the block (D178, D182)
     if gap("no-queries-type-guaranteed") {
         return;
     }
+    unreachable!("known gap: no-queries-type-guaranteed");
 }
 
 #[tokio::test]
@@ -378,10 +422,11 @@ async fn associations__eager__test_preloading_too_many_ids() {
 
 #[tokio::test]
 async fn associations__eager__test_eager_loading_too_many_ids() {
-    // Rails L46: eager-load-join
+    // Rails L46: `Citation.eager_load(:citations)` joins `citations` to itself; the self-join is not aliased (GAPS-PP eager-load-self-join)
     if gap("eager-load-self-join") {
         return;
     }
+    unreachable!("known gap: eager-load-self-join");
 }
 
 #[tokio::test]
@@ -444,34 +489,83 @@ async fn associations__eager__test_loading_conditions_with_or() {
 
 #[tokio::test]
 async fn associations__eager__test_loading_polymorphic_association_with_mixed_table_conditions() {
-    // Rails L100: association-scope-joins
+    // Rails L100: `with` and `eager_load` refuse a relation scope that joins (`left_joins(:tag)`); `related` reads it (checked in unit EG)
     if gap("association-scope-joins") {
         return;
     }
+    unreachable!("known gap: association-scope-joins");
 }
 
 #[tokio::test]
 async fn associations__eager__test_loading_with_scope_including_joins() {
-    // Rails L122: association-scope-joins
+    // Rails L122: `general_club` is a scope with a join: `with` and `eager_load` refuse it, `related` reads it (checked in unit EG)
     if gap("association-scope-joins") {
         return;
     }
+    unreachable!("known gap: association-scope-joins");
 }
 
 #[tokio::test]
 async fn associations__eager__test_loading_association_with_same_table_joins() {
-    // Rails L136: association-scope-joins
-    if gap("association-scope-joins") {
+    // Rails L136: `joins(:favorite_memberships).eager_load(:super_memberships)` reads `memberships` twice; `eager_load` of an aliased target is refused (checked in unit EG)
+    if gap("self-join-alias") {
         return;
     }
+    unreachable!("known gap: self-join-alias");
 }
 
 #[tokio::test]
 async fn associations__eager__test_loading_association_with_intersection_joins() {
-    // Rails L152: association-scope-joins
-    if gap("association-scope-joins") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES_EG).await;
+    let tx = cx.tx().await;
+    // `club` is `through: :current_membership`: the join and the loaded associations share the
+    // `memberships` link.
+    let member = na::Member::query()
+        .join(na::Member::current_membership)
+        .order_by(na::Member::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L154", &member);
+    check(
+        "L155",
+        &member.related(na::Member::club).first(&tx).await.unwrap(),
+    );
+    check(
+        "L156",
+        &member
+            .related(na::Member::current_membership)
+            .first(&tx)
+            .await
+            .unwrap(),
+    );
+
+    let member = na::Member::query()
+        .join(na::Member::current_membership)
+        .with(na::Member::club)
+        .with(na::Member::current_membership)
+        .order_by(na::Member::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L159", &*member);
+    check("L160", &member.club().cloned());
+    check("L161", &member.current_membership().cloned());
+
+    let member = na::Member::query()
+        .join(na::Member::current_membership)
+        .eager_load(na::Member::club)
+        .eager_load(na::Member::current_membership)
+        .order_by(na::Member::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L164", &*member);
+    check("L165", &member.club().cloned());
+    check("L166", &member.current_membership().cloned());
 }
 
 #[tokio::test]
@@ -491,10 +585,17 @@ async fn associations__eager__test_with_ordering() {
 
 #[tokio::test]
 async fn associations__eager__test_has_many_through_with_order() {
-    // Rails L196: association-scope-through-column
-    if gap("association-scope-through-column") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES_EG).await;
+    let tx = cx.tx().await;
+    // `favorite_authors` is `-> { order("name") }, through: :author_favorites`: the order is the
+    // target's own column, so the scope applies to the preload's last statement. The
+    // `assert_no_queries` block at L199 reads the loaded accessor and asserts no value (D178).
+    let authors = j1::Author::query()
+        .with(j1::Author::favorite_authors)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L198", &(!authors.is_empty()));
 }
 
 #[tokio::test]
@@ -521,8 +622,16 @@ async fn associations__eager__test_eager_loaded_has_one_association_with_referen
 async fn associations__eager__test_eager_loaded_has_one_association_without_primary_key() {
     let cx = Cx::new(&["pirates", "mateys"]).await;
     let tx = cx.tx().await;
-    let pirate = e4::Pirate::query().find(Id::new(pirates::REDBEARD), &tx).await.unwrap();
-    let attacker_matey = pirate.related(e4::Pirate::attacker_matey).first(&tx).await.unwrap().unwrap();
+    let pirate = e4::Pirate::query()
+        .find(Id::new(pirates::REDBEARD), &tx)
+        .await
+        .unwrap();
+    let attacker_matey = pirate
+        .related(e4::Pirate::attacker_matey)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     let eager_loaded = e4::Pirate::query()
         .eager_load(e4::Pirate::attacker_matey)
         .filter(e4::Pirate::id.eq(Id::new(pirates::REDBEARD)))
@@ -532,8 +641,14 @@ async fn associations__eager__test_eager_loaded_has_one_association_without_prim
         .unwrap();
     // `assert_equal attacker_matey.attributes, eager_loaded.attacker_matey.attributes`: both
     // attribute hashes are the recorded one (inner assertion 0 of the block at L214).
-    check("L214/0:assert_equal", &record(eager_loaded.attacker_matey().unwrap())["attributes"]);
-    check("L214/0:assert_equal", &record(&attacker_matey)["attributes"]);
+    check(
+        "L214/0:assert_equal",
+        &record(eager_loaded.attacker_matey().unwrap())["attributes"],
+    );
+    check(
+        "L214/0:assert_equal",
+        &record(&attacker_matey)["attributes"],
+    );
 }
 
 #[tokio::test]
@@ -552,18 +667,20 @@ async fn associations__eager__test_eager_loaded_has_many_association_without_pri
 
 #[tokio::test]
 async fn associations__eager__test_type_cast_in_where_references_association_name() {
-    // Rails L230: raw-sql-fragment
-    if gap("raw-sql-fragment") {
+    // Rails L230: `Comment.includes(:children).where("children.label": ..)` eager-loads `comments` through itself
+    if gap("eager-load-self-join") {
         return;
     }
+    unreachable!("known gap: eager-load-self-join");
 }
 
 #[tokio::test]
 async fn associations__eager__test_attribute_alias_in_where_references_association_name() {
-    // Rails L240: raw-sql-fragment
-    if gap("raw-sql-fragment") {
+    // Rails L240: `Firm.includes(:clients).where("clients.new_name": ..)` eager-loads `companies` through itself
+    if gap("eager-load-self-join") {
         return;
     }
+    unreachable!("known gap: eager-load-self-join");
 }
 
 #[tokio::test]
@@ -596,26 +713,59 @@ async fn associations__eager__test_loading_with_multiple_associations() {
 
 #[tokio::test]
 async fn associations__eager__test_including_duplicate_objects_from_belongs_to() {
-    // Rails L269: raw-sql-fragment
-    if gap("raw-sql-fragment") {
-        return;
+    let cx = Cx::new(FIXTURES_EG).await;
+    let tx = cx.tx().await;
+    let popular = f1::Post::new()
+        .title("foo")
+        .body("I like cars!")
+        .create(&tx)
+        .await
+        .unwrap();
+    f1::Comment::new()
+        .post_id(popular.id)
+        .body("lol")
+        .create(&tx)
+        .await
+        .unwrap();
+    f1::Reader::new()
+        .post_id(popular.id)
+        .person_id(Id::new(people::MICHAEL))
+        .create(&tx)
+        .await
+        .unwrap();
+    f1::Reader::new()
+        .post_id(popular.id)
+        .person_id(Id::new(people::DAVID))
+        .create(&tx)
+        .await
+        .unwrap();
+    // `includes: { post: :comments }` over the two readers of one post: each reader's post
+    // holds the one comment, the duplicated post being read once.
+    let readers = f1::Reader::query()
+        .filter(f1::Reader::post_id.eq(popular.id))
+        .with(f1::Reader::post.with(f1::Post::comments))
+        .order_by(f1::Reader::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    for reader in &readers {
+        check(
+            "L278",
+            &relation(
+                "Comment",
+                &Ok::<_, loco_orm::Error>(reader.post().comments().to_vec()),
+            ),
+        );
     }
 }
 
 #[tokio::test]
 async fn associations__eager__test_including_duplicate_objects_from_has_many() {
-    // Rails L282: relation-habtm
-    if gap("relation-habtm") {
+    // Rails L282: `includes: { posts: :comments }` with `where("posts.id" => ..)` eager-loads two levels through one filtered join; a preload would read every post of the category (GAPS-PP eager-load-nested)
+    if gap("eager-load-nested") {
         return;
     }
-}
-
-#[tokio::test]
-async fn associations__eager__test_associations_loaded_for_all_records() {
-    // Rails L295: collection-proxy
-    if gap("collection-proxy") {
-        return;
-    }
+    unreachable!("known gap: eager-load-nested");
 }
 
 #[tokio::test]
@@ -696,26 +846,29 @@ async fn associations__eager__test_finding_with_includes_on_null_belongs_to_asso
 #[tokio::test]
 async fn associations__eager__test_finding_with_includes_on_null_composite_belongs_to_association_includes_only_once(
 ) {
-    // Rails L346: persistence-composite-key
-    if gap("persistence-composite-key") {
+    // Rails L346: `Cpk::Book belongs_to :order` over a composite foreign key
+    if gap("composite-key-relations") {
         return;
     }
+    unreachable!("known gap: composite-key-relations");
 }
 #[tokio::test]
 async fn associations__eager__test_loading_from_an_association_that_has_a_hash_of_conditions() {
-    // Rails L380: relation-to-sql-value
+    // Rails L380: the recorded value is an unloaded relation with its own SQL text
     if gap("relation-to-sql-value") {
         return;
     }
+    unreachable!("known gap: relation-to-sql-value");
 }
 
 #[tokio::test]
 async fn associations__eager__test_three_level_nested_preloading_does_not_raise_exception_when_association_does_not_exist(
 ) {
-    // Rails L395: relation-primary-key
-    if gap("relation-primary-key") {
+    // Rails L395: `Comment belongs_to :author, polymorphic: true` over NULL `author_type` / `author_id` rows needs an optional morph
+    if gap("morph-to-optional") {
         return;
     }
+    unreachable!("known gap: morph-to-optional");
 }
 
 #[tokio::test]
@@ -890,7 +1043,11 @@ async fn associations__eager__test_eager_association_loading_with_belongs_to_inf
 async fn associations__eager__test_eager_load_belongs_to_quotes_table_and_column_names() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let job = Job::query().with(Job::ideal_reference).find(Id::new(jobs::UNICYCLIST), &tx).await.unwrap();
+    let job = Job::query()
+        .with(Job::ideal_reference)
+        .find(Id::new(jobs::UNICYCLIST), &tx)
+        .await
+        .unwrap();
     check("L546/0:assert_equal", job.ideal_reference().unwrap());
 }
 
@@ -898,7 +1055,11 @@ async fn associations__eager__test_eager_load_belongs_to_quotes_table_and_column
 async fn associations__eager__test_eager_load_has_one_quotes_table_and_column_names() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let michael = E4Person::query().with(E4Person::favorite_reference).find(Id::new(people::MICHAEL), &tx).await.unwrap();
+    let michael = E4Person::query()
+        .with(E4Person::favorite_reference)
+        .find(Id::new(people::MICHAEL), &tx)
+        .await
+        .unwrap();
     check("L552/0:assert_equal", michael.favorite_reference().unwrap());
 }
 
@@ -906,7 +1067,11 @@ async fn associations__eager__test_eager_load_has_one_quotes_table_and_column_na
 async fn associations__eager__test_eager_load_has_many_quotes_table_and_column_names() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let michael = E4Person::query().with(E4Person::references).find(Id::new(people::MICHAEL), &tx).await.unwrap();
+    let michael = E4Person::query()
+        .with(E4Person::references)
+        .find(Id::new(people::MICHAEL), &tx)
+        .await
+        .unwrap();
     let mut references = michael.references().to_vec();
     references.sort_by_key(|r| *r.id.get());
     check("L558/0:assert_equal", &references);
@@ -916,7 +1081,11 @@ async fn associations__eager__test_eager_load_has_many_quotes_table_and_column_n
 async fn associations__eager__test_eager_load_has_many_through_quotes_table_and_column_names() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let michael = E4Person::query().with(E4Person::jobs).find(Id::new(people::MICHAEL), &tx).await.unwrap();
+    let michael = E4Person::query()
+        .with(E4Person::jobs)
+        .find(Id::new(people::MICHAEL), &tx)
+        .await
+        .unwrap();
     let mut jobs = michael.jobs().to_vec();
     jobs.sort_by_key(|j| *j.id.get());
     check("L564/0:assert_equal", &jobs);
@@ -1041,10 +1210,11 @@ async fn associations__eager__test_eager_with_has_many_through() {
 
 #[tokio::test]
 async fn associations__eager__test_eager_with_has_many_through_a_belongs_to_association() {
-    // Rails L611: collection-proxy
-    if gap("collection-proxy") {
+    // Rails L611: assert_no_queries over a loaded accessor with no assertion inside the block (D178, D182)
+    if gap("no-queries-type-guaranteed") {
         return;
     }
+    unreachable!("known gap: no-queries-type-guaranteed");
 }
 
 #[tokio::test]
@@ -1084,10 +1254,11 @@ async fn associations__eager__test_eager_with_has_many_through_join_model_with_c
 
 #[tokio::test]
 async fn associations__eager__test_eager_with_has_many_through_join_model_with_include() {
-    // Rails L663: assert_no_queries over a loaded accessor with no assertion inside the block (the trace's nested list holds only the capture's own); the guarantee is the type system's (D178, D182).
+    // Rails L663: assert_no_queries over a loaded accessor with no assertion inside the block (D178, D182)
     if gap("no-queries-type-guaranteed") {
         return;
     }
+    unreachable!("known gap: no-queries-type-guaranteed");
 }
 
 #[tokio::test]
@@ -1414,41 +1585,130 @@ async fn associations__eager__test_eager_has_many_through_multiple_with_order() 
 
 #[tokio::test]
 async fn associations__eager__test_limited_eager_with_order() {
-    // Rails L985: raw-sql-fragment
-    if gap("raw-sql-fragment") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES_EG).await;
+    let tx = cx.tx().await;
+    // `includes: [:author, :comments]` with `where("authors.name" => "David")` references the
+    // authors table: both are joined; the order is `UPPER(posts.title)`, a typed expression.
+    let posts = t3::Post::query()
+        .eager_load(t3::Post::author)
+        .eager_load(t3::Post::comments)
+        .filter(t3::Author::name.eq("David"))
+        .order_by(upper(t3::Post::title))
+        .limit(2)
+        .offset(1)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L986", &posts.iter().map(|p| &**p).collect::<Vec<_>>());
+    let posts = t3::Post::query()
+        .eager_load(t3::Post::author)
+        .eager_load(t3::Post::comments)
+        .filter(t3::Author::name.eq("David"))
+        .order_by(upper(t3::Post::title).desc())
+        .limit(2)
+        .offset(1)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L993", &posts.iter().map(|p| &**p).collect::<Vec<_>>());
 }
 
 #[tokio::test]
 async fn associations__eager__test_limited_eager_with_multiple_order_columns() {
-    // Rails L1002: raw-sql-fragment
-    if gap("raw-sql-fragment") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES_EG).await;
+    let tx = cx.tx().await;
+    let posts = t3::Post::query()
+        .eager_load(t3::Post::author)
+        .eager_load(t3::Post::comments)
+        .filter(t3::Author::name.eq("David"))
+        .order_by(upper(t3::Post::title))
+        .order_by(t3::Post::id)
+        .limit(2)
+        .offset(1)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L1003", &posts.iter().map(|p| &**p).collect::<Vec<_>>());
+    let posts = t3::Post::query()
+        .eager_load(t3::Post::author)
+        .eager_load(t3::Post::comments)
+        .filter(t3::Author::name.eq("David"))
+        .order_by(upper(t3::Post::title).desc())
+        .order_by(t3::Post::id)
+        .limit(2)
+        .offset(1)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L1010", &posts.iter().map(|p| &**p).collect::<Vec<_>>());
 }
 
 #[tokio::test]
 async fn associations__eager__test_limited_eager_with_numeric_in_association() {
-    // Rails L1019: raw-sql-fragment
-    if gap("raw-sql-fragment") {
+    // Rails L1019: `includes: [:readers, :primary_contact, :number1_fan]` with `where "number1_fans_people.first_name like .."` eager-loads `people` through itself (`number1_fan`, `primary_contact`)
+    if gap("eager-load-self-join") {
         return;
     }
+    unreachable!("known gap: eager-load-self-join");
 }
 
 #[tokio::test]
 async fn associations__eager__test_eager_with_multiple_associations_with_same_table_has_one() {
-    // Rails L1060: sti
-    if gap("sti") {
-        return;
+    let cx = Cx::new(FIXTURES_EG).await;
+    let tx = cx.tx().await;
+    // `find_all_ordered(Firm, :account)`: each firm in id order with its account preloaded.
+    let firms = EgFirm::query()
+        .order_by(EgFirm::id)
+        .with(EgFirm::account)
+        .all(&tx)
+        .await
+        .unwrap();
+    let (mut with_account, mut without) = (0, 0);
+    for (i, firm) in firms.iter().enumerate() {
+        check(&format!("L1064#{i}"), &**firm);
+        let account = firm.account().map(WideAccount);
+        if account.is_some() {
+            check(&format!("L1068#{with_account}"), &account);
+            with_account += 1;
+        } else {
+            check(&format!("L1066#{without}"), &account);
+            without += 1;
+        }
     }
 }
 
 #[tokio::test]
 async fn associations__eager__test_eager_with_multiple_associations_with_same_table_belongs_to() {
-    // Rails L1073: sti
-    if gap("sti") {
-        return;
+    let cx = Cx::new(FIXTURES_EG).await;
+    let tx = cx.tx().await;
+    // `find_all_ordered(Client, firm_types)`: four `belongs_to` over the one `companies` table,
+    // each answering a firm or nothing (a client id is not a firm's).
+    let clients = EgClient::query()
+        .order_by(EgClient::id)
+        .with(EgClient::firm)
+        .with(EgClient::firm_with_basic_id)
+        .with(EgClient::firm_with_other_name)
+        .with(EgClient::firm_with_condition)
+        .all(&tx)
+        .await
+        .unwrap();
+    let (mut firms, mut nils) = (0, 0);
+    for (i, client) in clients.iter().enumerate() {
+        check(&format!("L1078#{i}"), &**client);
+        for firm in [
+            client.firm(),
+            client.firm_with_basic_id(),
+            client.firm_with_other_name(),
+            client.firm_with_condition(),
+        ] {
+            if firm.is_some() {
+                check(&format!("L1083#{firms}"), &firm.cloned());
+                firms += 1;
+            } else {
+                check(&format!("L1081#{nils}"), &firm.cloned());
+                nils += 1;
+            }
+        }
     }
 }
 
@@ -1472,8 +1732,15 @@ async fn associations__eager__test_preconfigured_includes_with_belongs_to() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `belongs_to :author_with_posts, -> { includes(:posts) }`: the include is explicit.
-    let post = j1::Post::query().with(j1::Post::author.with(j1::Author::posts)).find(Id::new(posts::WELCOME), &tx).await.unwrap();
-    check("L1101/0:assert_equal", &post.author().unwrap().posts().len());
+    let post = j1::Post::query()
+        .with(j1::Post::author.with(j1::Author::posts))
+        .find(Id::new(posts::WELCOME), &tx)
+        .await
+        .unwrap();
+    check(
+        "L1101/0:assert_equal",
+        &post.author().unwrap().posts().len(),
+    );
 }
 
 #[tokio::test]
@@ -1481,7 +1748,10 @@ async fn associations__eager__test_preconfigured_includes_with_has_one() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `has_one :very_special_comment_with_post, -> { includes(:post) }`.
-    let post = t3::Post::query().find(Id::new(posts::STI_COMMENTS), &tx).await.unwrap();
+    let post = t3::Post::query()
+        .find(Id::new(posts::STI_COMMENTS), &tx)
+        .await
+        .unwrap();
     let comment = post
         .related(t3::Post::very_special_comment)
         .with(t3::VerySpecialComment::post)
@@ -1513,8 +1783,16 @@ async fn associations__eager__test_preconfigured_includes_with_has_many() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `has_many :posts_with_comments, -> { includes(:comments) }`.
-    let david = t3::Author::query().find(Id::new(authors::DAVID), &tx).await.unwrap();
-    let posts = david.related(t3::Author::posts).with(t3::Post::comments).all(&tx).await.unwrap();
+    let david = t3::Author::query()
+        .find(Id::new(authors::DAVID), &tx)
+        .await
+        .unwrap();
+    let posts = david
+        .related(t3::Author::posts)
+        .with(t3::Post::comments)
+        .all(&tx)
+        .await
+        .unwrap();
     let one = posts.iter().find(|p| *p.id.get() == 1).unwrap();
     check("L1118/0:assert_equal", &posts.len());
     check("L1118/2:assert_equal", &one.comments().len());
@@ -1553,10 +1831,11 @@ async fn associations__eager__test_conditions_on_join_table_with_include_and_lim
 
 #[tokio::test]
 async fn associations__eager__test_order_on_join_table_with_include_and_limit() {
-    // Rails L1179: eager-load-join
+    // Rails L1179: an order on a joined column with a limit over a has_many (GAPS-PP eager-load-order-limit)
     if gap("eager-load-order-limit") {
         return;
     }
+    unreachable!("known gap: eager-load-order-limit");
 }
 
 #[tokio::test]
@@ -1579,10 +1858,56 @@ async fn associations__eager__test_eager_loading_with_order_on_joined_table_prel
 
 #[tokio::test]
 async fn associations__eager__test_eager_loading_with_conditions_on_joined_table_preloads() {
-    // Rails L1191: eager-load-join
-    if gap("through-alias") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES_EG).await;
+    let tx = cx.tx().await;
+    // `select: "distinct posts.*"`, `joins: [:comments]` and a condition on the joined table:
+    // the author is a preload, so the load is two statements.
+    let (posts, sql) = capture(
+        j1::Post::query()
+            .distinct()
+            .join(j1::Post::comments)
+            .filter(j1::Comment::body.like("Thank you%"))
+            .with(j1::Post::author)
+            .order_by(j1::Post::id)
+            .all(&tx),
+    )
+    .await;
+    check("L1192/1:assert_equal", &sql.statements.len());
+    let posts = posts.unwrap();
+    check("L1195", &posts.iter().map(|p| &**p).collect::<Vec<_>>());
+    check("L1196#1", &posts[0].author().cloned());
+
+    // `joins: { taggings: :tag }` with `where "tags.name = 'General'"`.
+    let (posts, sql) = capture(
+        j1::Post::query()
+            .join(j1::Post::taggings)
+            .join(j1::PostTagging::tag)
+            .filter(j1::Tag::name.eq("General"))
+            .with(j1::Post::author)
+            .order_by(j1::Post::id)
+            .all(&tx),
+    )
+    .await;
+    check("L1198/1:assert_equal", &sql.statements.len());
+    let posts = posts.unwrap();
+    check("L1201", &posts.iter().map(|p| &**p).collect::<Vec<_>>());
+
+    // `joins: { taggings: { tag: :taggings } }`: the second read of `taggings` is Rails'
+    // `taggings_tags`.
+    let (posts, sql) = capture(
+        j1::Post::query()
+            .join(j1::Post::taggings)
+            .join(j1::PostTagging::tag)
+            .join_alias::<TaggingsTags, _, _>(j1::Tag::taggings)
+            .filter(TaggingsTags::col(j1::Tagging::super_tag_id).eq(2))
+            .with(j1::Post::author)
+            .order_by(j1::Post::id)
+            .all(&tx),
+    )
+    .await;
+    check("L1203/1:assert_equal", &sql.statements.len());
+    let posts = posts.unwrap();
+    check("L1206", &posts.iter().map(|p| &**p).collect::<Vec<_>>());
 }
 
 #[tokio::test]
@@ -1650,34 +1975,69 @@ async fn associations__eager__test_preload_has_many_uses_exclusive_scope() {
 
 #[tokio::test]
 async fn associations__eager__test_preload_has_many_using_primary_key() {
-    // Rails L1268: the recorded value is whole `Client` records (`status` is a Rails enum, "active"; the `companies.status` column is an integer and `metadata` is not in the schema), so no loco model can equal it; D182
-    if gap("enum-status-record") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES_EG).await;
+    let tx = cx.tx().await;
+    // `clients_using_primary_key` joins `firm_name` to the firm's `name`: Rails' `expected` is the
+    // same rows read lazily, and the recorded value is both sides of the `assert_equal`.
+    let firm = FirmPk::query()
+        .order_by(FirmPk::id)
+        .with(FirmPk::clients_using_primary_key)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let mut loaded = firm.clients_using_primary_key().to_vec();
+    loaded.sort_by_key(|c| c.id);
+    check(
+        "L1271/0:assert_equal",
+        &loaded.iter().map(ClientRow).collect::<Vec<_>>(),
+    );
 }
 
 #[tokio::test]
 async fn associations__eager__test_include_has_many_using_primary_key() {
-    // Rails L1276: the recorded value is whole `Client` records (`status` is a Rails enum, "active"; the `companies.status` column is an integer and `metadata` is not in the schema), so no loco model can equal it; D182
-    if gap("enum-status-record") {
+    // Rails L1276: `Firm.includes(:clients_using_primary_key)` ordered by the clients' own table `companies` eager-loads through itself
+    if gap("eager-load-self-join") {
         return;
     }
+    unreachable!("known gap: eager-load-self-join");
 }
 
 #[tokio::test]
 async fn associations__eager__test_preload_has_one_using_primary_key() {
-    // Rails L1284: the recorded value is a whole `accounts` record with the 64-character column (SQLite DDL; 63 on Postgres), a static model field name cannot be both; D182
-    if gap("long-column-name") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES_EG).await;
+    let tx = cx.tx().await;
+    // `account_using_primary_key` is `-> { order("id") }, primary_key: "firm_id"`; the recorded
+    // `accounts` row carries the one column named `"a" * max_identifier_length`.
+    let firm = FirmPk::query()
+        .order_by(FirmPk::id)
+        .with(FirmPk::account_using_primary_key)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L1287/0:assert_equal",
+        &firm.account_using_primary_key().map(WideAccount),
+    );
 }
 
 #[tokio::test]
 async fn associations__eager__test_include_has_one_using_primary_key() {
-    // Rails L1292: the recorded value is a whole `accounts` record with the 64-character column (SQLite DDL; 63 on Postgres), a static model field name cannot be both; D182
-    if gap("long-column-name") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES_EG).await;
+    let tx = cx.tx().await;
+    // `includes` + `order("accounts.id")` references the table: an `eager_load`.
+    let firms = FirmPk::query()
+        .eager_load(FirmPk::account_using_primary_key)
+        .order_by(Account::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    let firm = firms.iter().find(|f| *f.id.get() == 1).unwrap();
+    check(
+        "L1295/0:assert_equal",
+        &firm.account_using_primary_key().map(WideAccount),
+    );
 }
 
 #[tokio::test]
@@ -1789,26 +2149,51 @@ async fn associations__eager__test_preloading_has_many_through_with_distinct() {
 
 #[tokio::test]
 async fn associations__eager__test_preloading_has_one_using_reorder() {
-    // Rails L1329: association-scope-reorder
-    if gap("association-scope-reorder") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES_EG).await;
+    let tx = cx.tx().await;
+    // `reordered_post` is `-> { reorder(title: :desc) }` over a `default_scope { order(:title) }`:
+    // the scope replaces the default order, on `related` and on a preload alike. L1339
+    // (`assert_not_equal author.post, author.reordered_post`) records the second operand.
+    let author = EgTempAuthor::query()
+        .order_by(EgTempAuthor::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let reordered = author
+        .related(EgTempAuthor::reordered_post)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L1339", &reordered);
+    let preloaded = EgTempAuthor::query()
+        .order_by(EgTempAuthor::id)
+        .with(EgTempAuthor::reordered_post)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let preloaded = preloaded.reordered_post().unwrap();
+    check("L1343", preloaded);
+    check("L1344", &preloaded.title);
 }
 
 #[tokio::test]
 async fn associations__eager__test_preloading_polymorphic_with_custom_foreign_type() {
-    // Rails L1347: morph-custom-type
+    // Rails L1347: `foreign_type:` names the morph type column
     if gap("morph-custom-type") {
         return;
     }
+    unreachable!("known gap: morph-custom-type");
 }
 
 #[tokio::test]
 async fn associations__eager__test_eager_load_multiple_associations_with_references() {
-    // Rails L1382: eager-load-join
+    // Rails L1382: nested joined includes (GAPS-PP eager-load-nested)
     if gap("eager-load-nested") {
         return;
     }
+    unreachable!("known gap: eager-load-nested");
 }
 
 #[tokio::test]
@@ -1841,7 +2226,10 @@ async fn associations__eager__test_preloading_does_not_cache_has_many_associatio
         .await
         .unwrap()
         .unwrap();
-    check("L1436/0:assert_equal", &author.comments_with_order_and_conditions().len());
+    check(
+        "L1436/0:assert_equal",
+        &author.comments_with_order_and_conditions().len(),
+    );
     check("L1437/0:assert_equal", &author.posts().len());
 }
 
@@ -1855,7 +2243,10 @@ async fn associations__eager__test_preloading_a_through_association_twice_does_n
         .all(&tx)
         .await
         .unwrap();
-    let clubs: Vec<_> = members.iter().map(|m| m.current_membership().unwrap().club().unwrap()).collect();
+    let clubs: Vec<_> = members
+        .iter()
+        .map(|m| m.current_membership().unwrap().club().unwrap())
+        .collect();
     check("L1442/0:assert_equal", &clubs.len());
 }
 
@@ -1886,10 +2277,11 @@ async fn associations__eager__test_works_in_combination_with_order_symbol_and_re
 #[tokio::test]
 async fn associations__eager__test_preloading_with_a_polymorphic_association_and_using_the_existential_predicate_but_also_using_a_select(
 ) {
-    // Rails L1455: relation-primary-key
+    // Rails L1455: `Essay belongs_to :writer, primary_key: :name, polymorphic: true`: a morph names no key column
     if gap("relation-primary-key") {
         return;
     }
+    unreachable!("known gap: relation-primary-key");
 }
 
 #[tokio::test]
@@ -1916,10 +2308,11 @@ async fn associations__eager__test_preloading_the_same_association_twice_works()
 #[tokio::test]
 async fn associations__eager__test_preloading_with_a_polymorphic_association_and_using_the_existential_predicate(
 ) {
-    // Rails L1472: relation-primary-key
+    // Rails L1472: `Essay belongs_to :writer, primary_key: :name, polymorphic: true`: a morph names no key column
     if gap("relation-primary-key") {
         return;
     }
+    unreachable!("known gap: relation-primary-key");
 }
 
 #[tokio::test]
@@ -1975,87 +2368,97 @@ async fn associations__eager__test_eager_loading_a_polymorphic_association_with_
 #[tokio::test]
 async fn associations__eager__test_preloading_through_a_polymorphic_association_doesn_t_require_the_association_to_exist(
 ) {
-    // Rails L1636: morph-nested-preload
+    // Rails L1636: a nested include under a polymorphic belongs_to
     if gap("morph-nested-preload") {
         return;
     }
+    unreachable!("known gap: morph-nested-preload");
 }
 
 #[tokio::test]
 async fn associations__eager__test_preloading_a_regular_association_through_a_polymorphic_association_doesn_t_require_the_association_to_exist_on_all_types(
 ) {
-    // Rails L1647: morph-nested-preload
+    // Rails L1647: a nested include under a polymorphic belongs_to
     if gap("morph-nested-preload") {
         return;
     }
+    unreachable!("known gap: morph-nested-preload");
 }
 
 #[tokio::test]
 async fn associations__eager__test_preloading_belongs_to_association_associated_by_a_composite_query_constraints(
 ) {
-    // Rails L1665: persistence-composite-key
-    if gap("persistence-composite-key") {
+    // Rails L1665: `Sharded::BlogPost has_many :comments` over `query_constraints: [:blog_id, :blog_post_id]`
+    if gap("composite-key-relations") {
         return;
     }
+    unreachable!("known gap: composite-key-relations");
 }
 
 #[tokio::test]
 async fn associations__eager__test_preloading_belongs_to_association_sql() {
-    // Rails L1675: persistence-composite-key
-    if gap("persistence-composite-key") {
+    // Rails L1675: `Sharded::BlogPost has_many :comments` over `query_constraints: [:blog_id, :blog_post_id]`
+    if gap("composite-key-relations") {
         return;
     }
+    unreachable!("known gap: composite-key-relations");
 }
 
 #[tokio::test]
 async fn associations__eager__test_preloading_has_many_association_associated_by_a_composite_query_constraints(
 ) {
-    // Rails L1689: persistence-composite-key
-    if gap("persistence-composite-key") {
+    // Rails L1689: `Sharded::Comment belongs_to :blog_post` over a composite foreign key
+    if gap("composite-key-relations") {
         return;
     }
+    unreachable!("known gap: composite-key-relations");
 }
 
 #[tokio::test]
 async fn associations__eager__test_preloading_has_many_through_association_associated_by_a_composite_query_constraints(
 ) {
-    // Rails L1698: persistence-composite-key
-    if gap("persistence-composite-key") {
+    // Rails L1698: `Sharded::BlogPost has_many :tags, through:` over a composite foreign key
+    if gap("composite-key-relations") {
         return;
     }
+    unreachable!("known gap: composite-key-relations");
 }
 
 #[tokio::test]
 async fn associations__eager__test_preloading_belongs_to_cpk_model_with_one_of_the_keys_being_shared_between_models(
 ) {
-    // Rails L1715: persistence-composite-key
-    if gap("persistence-composite-key") {
+    // Rails L1715: `Cpk::Comment belongs_to :post` over a composite foreign key
+    if gap("composite-key-relations") {
         return;
     }
+    unreachable!("known gap: composite-key-relations");
 }
 
 #[tokio::test]
 async fn associations__eager__test_preloading_belongs_to_with_cpk() {
-    // Rails L1735: persistence-composite-key
-    if gap("persistence-composite-key") {
+    // Rails L1735: `Cpk::OrderAgreement belongs_to :order` over a composite foreign key
+    if gap("composite-key-relations") {
         return;
     }
+    unreachable!("known gap: composite-key-relations");
 }
 
 #[tokio::test]
 async fn associations__eager__test_preloading_has_many_with_cpk() {
-    // Rails L1741: persistence-composite-key
-    if gap("persistence-composite-key") {
+    // Rails L1741: `Cpk::Order has_many :order_agreements` over a composite foreign key
+    if gap("composite-key-relations") {
         return;
     }
+    unreachable!("known gap: composite-key-relations");
 }
 
 #[tokio::test]
 async fn associations__eager__test_preloading_has_one_with_cpk() {
-    // Rails L1768: persistence-composite-key
-    if gap("persistence-composite-key") {
+    // Rails L1768: `Cpk::Order has_one :book` over a composite foreign key
+    if gap("composite-key-relations") {
         return;
     }
+    unreachable!("known gap: composite-key-relations");
 }
 
 // ---- STI rows (unit T3, D126) -------------------------------------------------------------------
@@ -2169,9 +2572,16 @@ mod sti {
     async fn associations__eager__test_preloading_has_many_through_with_implicit_source() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let authors = Author::query().with(Author::very_special_comments).order_by(Author::id).all(&tx).await.unwrap();
-        let special_comment_authors: Vec<(String, usize)> =
-            authors.iter().map(|a| (a.name.clone(), a.very_special_comments().len())).collect();
+        let authors = Author::query()
+            .with(Author::very_special_comments)
+            .order_by(Author::id)
+            .all(&tx)
+            .await
+            .unwrap();
+        let special_comment_authors: Vec<(String, usize)> = authors
+            .iter()
+            .map(|a| (a.name.clone(), a.very_special_comments().len()))
+            .collect();
         check("L642/0:assert_equal", &special_comment_authors);
     }
 

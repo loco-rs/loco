@@ -255,7 +255,9 @@ area = "associations"
 ruby = "test_associations_loaded_for_all_records"
 class = "EagerAssociationTest"
 kind = "def"
-status = "port"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.6"]
 
 [[test]]
 id = "associations__eager__test_finding_with_includes_on_has_many_association_with_same_include_includes_only_once"
