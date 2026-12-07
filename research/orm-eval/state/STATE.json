@@ -428,7 +428,7 @@
       "decision": "D195"
     },
     "RQ": {
-      "status": "review round 1 sent back (Unsupported test, in_order_of empty unfiltered -> none, read back after delete_all)",
+      "status": "accepted round 2, merge after CD verify",
       "decision": "D196"
     },
     "CD": {
