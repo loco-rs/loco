@@ -269,3 +269,24 @@ pub struct DsProject {
     pub name: Option<String>,
 }
 crate::ser_model!(DsProject);
+
+/// `Post::NamedExtension` / `Author::NamedExtension` (`post.rb:16`, `author.rb`): a module added to
+/// one relation with `extending(..)`. Here it is a trait implemented for the query of any model
+/// and brought into scope where the extension is wanted; `extended()` is the relation carrying
+/// it, and `author()` the method the module defines.
+pub trait NamedExtension: Sized {
+    /// `relation.extending(NamedExtension)`: the relation, now answering the module's methods.
+    #[must_use]
+    fn extended(self) -> Self;
+    /// `NamedExtension#author`.
+    fn author(&self) -> &'static str;
+}
+
+impl<M: loco_orm::Model, S, L> NamedExtension for Query<M, S, L> {
+    fn extended(self) -> Self {
+        self
+    }
+    fn author(&self) -> &'static str {
+        "lifo"
+    }
+}

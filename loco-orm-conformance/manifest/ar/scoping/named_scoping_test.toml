@@ -689,9 +689,9 @@ area = "querying"
 ruby = "test_model_class_should_respond_to_extending"
 class = "NamedScopingTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["spec-gap:11:extending", "d217:was:deferred(relation-extending)", "spec:type-guaranteed:extension-method"]
+status = "port"
+decision = "D217"
+tags = ["spec-gap:11:extending", "d217:was:deferred(relation-extending)"]
 
 [[test]]
 id = "scoping__named_scoping__test_model_class_should_respond_to_none"

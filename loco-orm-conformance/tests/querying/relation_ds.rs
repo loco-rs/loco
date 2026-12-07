@@ -89,6 +89,16 @@ async fn dup__test_dup_with_default_scope() {
     let cx = Cx::new(NULL_FIXTURES).await;
     // `Topic.default_scopes = [where(approved: true)]; Topic.new(approved: false).dup.approved?`:
     // a row's own value wins over the default scope's, and the row keeps it (a `dup` is the same values).
+    // `Built` is not `Clone` (it is the values a row will start with, not a record), so there is
+    // no `dup` to call: the row's values are what a copy would carry.
     let new = DsTopic::query().build(DsTopic::new().approved(false));
     check("L172", &new.get(DsTopic::approved));
+}
+
+#[tokio::test]
+async fn scoping__named_scoping__test_model_class_should_respond_to_extending() {
+    if gap("extension-override") {
+        return;
+    }
+    unreachable!("known gap: extension-override");
 }

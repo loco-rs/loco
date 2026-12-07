@@ -585,7 +585,7 @@ mod ds {
     async fn created(
         scope: loco_orm::Query<Comment>,
         tx: &Transaction<'_>,
-    ) -> (Comment, Sql) {
+    ) -> (Comment, Sql, bool) {
         let comment = scope
             .scoping()
             .all()
@@ -595,17 +595,19 @@ mod ds {
         // `Post.find(1).comments`: the comments of post 1.
         let (rows, sql) =
             capture(Comment::filter(Comment::post_id.eq(Id::new(1))).all(tx)).await;
-        rows.unwrap_or_else(|e| panic!("load failed: {e}"));
-        (comment, sql)
+        let rows = rows.unwrap_or_else(|e| panic!("load failed: {e}"));
+        let included = rows.iter().any(|c| c.id == comment.id);
+        (comment, sql, included)
     }
 
     #[tokio::test]
     async fn scoping__relation_scoping__test_scoped_create_with_where() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let (comment, sql) = created(Comment::filter(Comment::post_id.eq(Id::new(1))), &tx).await;
+        let (comment, sql, included) = created(Comment::filter(Comment::post_id.eq(Id::new(1))), &tx).await;
         check("L220", &comment.post_id.get());
         check_relation_sql("L221", &sql);
+        check("L221/1:assert", &included);
     }
 
     /// `new_comment.label` as the enum names it (`enum :label, [:default, :child]`).
@@ -619,7 +621,7 @@ mod ds {
     async fn scoping__relation_scoping__test_scoped_create_with_where_with_array() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let (comment, sql) = created(
+        let (comment, sql, included) = created(
             Comment::filter(Comment::label.in_list([0, 1]) & Comment::post_id.eq(Id::new(1))),
             &tx,
         )
@@ -627,13 +629,14 @@ mod ds {
         check("L229", &comment.post_id.get());
         check("L230", &label_name(&comment));
         check_relation_sql("L231", &sql);
+        check("L231/1:assert", &included);
     }
 
     #[tokio::test]
     async fn scoping__relation_scoping__test_scoped_create_with_where_with_range() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let (comment, sql) = created(
+        let (comment, sql, included) = created(
             Comment::filter(Comment::label.between(0, 1) & Comment::post_id.eq(Id::new(1))),
             &tx,
         )
@@ -641,26 +644,28 @@ mod ds {
         check("L239", &comment.post_id.get());
         check("L240", &label_name(&comment));
         check_relation_sql("L241", &sql);
+        check("L241/1:assert", &included);
     }
 
     #[tokio::test]
     async fn scoping__relation_scoping__test_scoped_create_with_create_with() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let (comment, sql) = created(
+        let (comment, sql, included) = created(
             Comment::query().create_with(Comment::new().post_id(Id::new(1))),
             &tx,
         )
         .await;
         check("L249", &comment.post_id.get());
         check_relation_sql("L250", &sql);
+        check("L250/1:assert", &included);
     }
 
     #[tokio::test]
     async fn scoping__relation_scoping__test_scoped_create_with_create_with_has_higher_priority() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let (comment, sql) = created(
+        let (comment, sql, included) = created(
             Comment::filter(Comment::post_id.eq(Id::new(2)))
                 .create_with(Comment::new().post_id(Id::new(1))),
             &tx,
@@ -668,6 +673,7 @@ mod ds {
         .await;
         check("L258", &comment.post_id.get());
         check_relation_sql("L259", &sql);
+        check("L259/1:assert", &included);
     }
 
     /// A relation as the oracle records it: its class and the rows it loads.

@@ -30,7 +30,7 @@ an executor, and can be cloned, stored, passed to functions, or used as a subque
 | `find_each`, `find_in_batches`, `in_batches` | `find_each`, `find_in_batches`, `in_batches` (§2.2) |
 | `unscope` | `unscope(Clause::Where)`, `unscope(Note::archived)` (§48); `only`, `rewhere`, `regroup`: not yet implemented, today see §9 |
 | `readonly` | not yet implemented — planned (deferred: readonly-records); today see §11 |
-| `extending` | not yet implemented — planned (deferred: relation-extending); today a function that takes and returns a `Query` (§15) |
+| `extending` | an extension trait the application implements for `Query<M>` (§117); no framework API |
 | dynamic finders (`find_by_name`) | not provided (see §16) |
 
 ## 2. Retrieving records

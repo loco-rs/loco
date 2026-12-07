@@ -1609,6 +1609,26 @@ impl<S, T> Clone for Select<S, T> {
 }
 
 impl<S, T> Select<S, T> {
+    /// Replace the select list (Rails `reselect`): `select((a, b)).reselect(a)` reads `a` only.
+    /// Conditions, order and grouping stay.
+    #[must_use]
+    pub fn reselect<P, I>(self, projection: P) -> Select<S, P::Output>
+    where
+        P: Projection<S, I>,
+    {
+        let mut ast = self.ast;
+        let mut nodes = Vec::new();
+        projection.nodes(&mut nodes);
+        ast.columns = nodes;
+        Select {
+            ast,
+            decode: decode_row::<S, I, P>,
+            _marker: PhantomData,
+        }
+    }
+}
+
+impl<S, T> Select<S, T> {
     #[doc(hidden)]
     pub(crate) fn into_ast(self) -> SelectAst {
         self.ast

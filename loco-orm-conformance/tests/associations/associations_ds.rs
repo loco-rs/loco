@@ -266,6 +266,8 @@ async fn associations__eager__test_circular_preload_does_not_modify_unscoped() {
     let tx = cx.tx().await;
     // `FirstPost.preload(comments: :first_post).find(1)`: the nested read of the default-scoped
     // post leaves `FirstPost.unscoped` alone.
+    // The oracle records no assertion for the preload itself (only the `unscoped` read after it),
+    // so the rows it loads have no key to be checked under.
     FirstPost::query()
         .with(FirstPost::comments.with(FirstComment::first_post))
         .all(&tx)
@@ -281,10 +283,20 @@ async fn associations__eager__test_circular_preload_does_not_modify_unscoped() {
 
 #[tokio::test]
 async fn associations__eager__test_scoping_with_a_circular_preload() {
-    if gap("scoping-circular-preload") {
-        return;
-    }
-    unreachable!("known gap: scoping-circular-preload");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Comment.preload(post: :comments).scoping { Comment.find(1) }`: the scope is a value; the
+    // read through it is the comment itself.
+    let scope = Comment::query()
+        .with(Comment::post.with(Post::comments))
+        .scoping();
+    let found = scope
+        .all()
+        .filter(Comment::id.eq(Id::new(1)))
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L1398", &found.as_ref().map(std::ops::Deref::deref));
 }
 
 #[tokio::test]
@@ -309,4 +321,12 @@ async fn associations__has_and_belongs_to_many_associations__test_habtm_scope_ca
         .unwrap()
         .unwrap();
     check("L951", &loaded.developers().len());
+}
+
+#[tokio::test]
+async fn associations__extension__test_association_with_default_scope() {
+    if gap("extension-override") {
+        return;
+    }
+    unreachable!("known gap: extension-override");
 }

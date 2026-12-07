@@ -1,6 +1,11 @@
 //! `relation/select_test.rb` (D118).
 
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
+
+/// A gap on both dialects.
+fn gap(slug: &str) -> bool {
+    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
+}
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -28,7 +33,9 @@ async fn relation__select__test_reselect() {
     let cx = Cx::new(&["posts", "comments"]).await;
     let tx = cx.tx().await;
     // `Post.select(:title, :body).reselect(:title)`.
-    let q = Post::query().select(Post::title);
+    let q = Post::query()
+        .select((Post::title, Post::body))
+        .reselect(Post::title);
     check("L120", &q.to_sql_inline(tx.dialect()));
 }
 
@@ -37,9 +44,7 @@ async fn relation__select__test_reselect_with_default_scope_select() {
     // `PostWithDefaultSelect`: `default_scope { select(:author_id) }`. A default scope is a
     // `fn(Query<M>) -> Query<M>`; a `select` turns a query into a projection, so a default scope
     // cannot narrow the select list.
-    if known_gap(OracleDialect::Sqlite, "scope-select")
-        || known_gap(OracleDialect::Postgres, "scope-select")
-    {
+    if gap("scope-select") {
         return;
     }
     unreachable!("known gap: scope-select");
@@ -49,8 +54,11 @@ async fn relation__select__test_reselect_with_default_scope_select() {
 async fn relation__select__test_reselect_with_hash_argument() {
     let cx = Cx::new(&["posts", "comments"]).await;
     let tx = cx.tx().await;
-    // `Post.select(:title, :body).reselect(:title, posts: { title: :post_title })`.
-    let q = Post::query().select((Post::title, Post::title.as_(TitleAs::post_title)));
+    // `Post.select(:title, :body).reselect(:title, posts: { title: :post_title })`: the table-keyed
+    // hash is the column of `Post` under a name.
+    let q = Post::query()
+        .select((Post::title, Post::body))
+        .reselect((Post::title, Post::title.as_(TitleAs::post_title)));
     check("L133", &q.to_sql_inline(tx.dialect()));
 }
 
@@ -58,7 +66,11 @@ async fn relation__select__test_reselect_with_hash_argument() {
 async fn relation__select__test_reselect_with_one_level_hash_argument() {
     let cx = Cx::new(&["posts", "comments"]).await;
     let tx = cx.tx().await;
-    // `Post.select(:title, :body).reselect(:title, title: :post_title)`.
-    let q = Post::query().select((Post::title, Post::title.as_(TitleAs::post_title)));
+    // `Post.select(:title, :body).reselect(:title, title: :post_title)`: the one-level hash names
+    // a column of the model itself; a reselect of a reselect keeps only the last list.
+    let q = Post::query()
+        .select((Post::title, Post::body))
+        .reselect(Post::title)
+        .reselect((Post::title, Post::title.as_(TitleAs::post_title)));
     check("L139", &q.to_sql_inline(tx.dialect()));
 }
