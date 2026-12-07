@@ -33,15 +33,11 @@ fn raised<T>(r: &Result<T>) -> Option<String> {
 
 /// `assert_queries_match(/ORDER BY "posts"."id" DESC/)`: `None` when a statement matches.
 fn ordered_by_id_desc(sql: &Sql) -> Option<String> {
-    if sql
+    let found = sql
         .statements
         .iter()
-        .any(|s| s.to_lowercase().contains(r#"order by "posts"."id" desc"#))
-    {
-        None
-    } else {
-        Some("no statement matched".to_owned())
-    }
+        .any(|s| s.to_lowercase().contains(r#"order by "posts"."id" desc"#));
+    (!found).then(|| "no statement matched".to_owned())
 }
 
 /// Counts the `warn` events a walk logs (Rails' `assert_called(logger, :warn)`).
@@ -219,7 +215,8 @@ async fn insert_books(tx: &Transaction<'_>, rows: [(i32, i32); 3]) {
 const DIRECTIONS: [BatchOrder; 2] = [BatchOrder::Asc, BatchOrder::Desc];
 
 #[tokio::test]
-async fn batches__test_in_batches_should_start_from_the_start_option_when_using_composite_primary_key() {
+async fn batches__test_in_batches_should_start_from_the_start_option_when_using_composite_primary_key(
+) {
     let cx = Cx::new(&["cpk_orders"]).await;
     let tx = cx.tx().await;
     let order = orders_by_key().all(&tx).await.unwrap().swap_remove(1);
@@ -235,7 +232,8 @@ async fn batches__test_in_batches_should_start_from_the_start_option_when_using_
 }
 
 #[tokio::test]
-async fn batches__test_in_batches_should_end_at_the_finish_option_when_using_composite_primary_key() {
+async fn batches__test_in_batches_should_end_at_the_finish_option_when_using_composite_primary_key()
+{
     let cx = Cx::new(&["cpk_orders"]).await;
     let tx = cx.tx().await;
     let all = orders_by_key().all(&tx).await.unwrap();

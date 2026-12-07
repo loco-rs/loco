@@ -56,15 +56,18 @@ const DIRECTIONS: [BatchOrder; 2] = [BatchOrder::Asc, BatchOrder::Desc];
 
 async fn seed(db: &Db) -> Result<()> {
     Book::insert_many(
-        [(1, 1), (1, 2), (1, 3), (2, 1), (2, 2)]
-            .map(|(a, i)| Book::new().author_id(a).id(i)),
+        [(1, 1), (1, 2), (1, 3), (2, 1), (2, 2)].map(|(a, i)| Book::new().author_id(a).id(i)),
     )
     .run(db)
     .await?;
     let david = Author::new().name("David").create(db).await?;
     let mary = Author::new().name("Mary").create(db).await?;
     for (author, kind) in [(&david, "memo"), (&david, "todo"), (&mary, "memo")] {
-        Note::new().author_id(*author.id.get()).kind(kind).create(db).await?;
+        Note::new()
+            .author_id(*author.id.get())
+            .kind(kind)
+            .create(db)
+            .await?;
     }
     Ok(())
 }
@@ -101,10 +104,7 @@ async fn guide_batches(db: &Db) -> Result<()> {
         .load(true)
         .all(db)
         .await?;
-    let rows: Vec<Vec<(i32, i32)>> = batches
-        .iter()
-        .map(|b| keys(b.rows().unwrap()))
-        .collect();
+    let rows: Vec<Vec<(i32, i32)>> = batches.iter().map(|b| keys(b.rows().unwrap())).collect();
     assert_eq!(rows, [vec![(1, 2), (1, 1)], vec![(2, 2)]]);
 
     // A descending walk over every column.
@@ -145,7 +145,10 @@ async fn guide_batches(db: &Db) -> Result<()> {
 /// `Relation#explain`: `EXPLAIN for: <sql> [binds]`, then the database's plan.
 async fn guide_explain(db: &Db) -> Result<()> {
     let text = Author::filter(Author::name.eq("David")).explain(db).await?;
-    assert!(text.starts_with("EXPLAIN for: SELECT ") || text.starts_with("EXPLAIN SELECT "), "{text}");
+    assert!(
+        text.starts_with("EXPLAIN for: SELECT ") || text.starts_with("EXPLAIN SELECT "),
+        "{text}"
+    );
     assert!(text.contains(r#"[["$1", "David"]"#), "{text}");
     let plan = text.split_once('\n').unwrap().1;
     assert!(!plan.trim().is_empty(), "{text}");
@@ -153,7 +156,10 @@ async fn guide_explain(db: &Db) -> Result<()> {
     // The text Rails' `exec_explain` writes for statements and plans it is given.
     let queries = vec![
         ("foo".to_owned(), Vec::new()),
-        ("bar".to_owned(), vec![ExplainBind::new("wadus", Value::I32(1))]),
+        (
+            "bar".to_owned(),
+            vec![ExplainBind::new("wadus", Value::I32(1))],
+        ),
     ];
     let text = loco_orm::exec_explain(Dialect::Sqlite, &queries, |sql, _| format!("plan {sql}"));
     assert_eq!(
@@ -175,7 +181,11 @@ async fn from_with_join(db: &Db) -> Result<()> {
         .await?;
     assert_eq!(count, 1);
     let none = Author::query()
-        .from_query(Author::query().join(Author::notes).filter(Author::name.eq("Mary")))
+        .from_query(
+            Author::query()
+                .join(Author::notes)
+                .filter(Author::name.eq("Mary")),
+        )
         .filter(Author::id.eq(Id::<Author>::new(1)))
         .count(db)
         .await?;
@@ -239,7 +249,11 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
-    for statement in ["DROP TABLE bx_books", "DROP TABLE bx_authors", "DROP TABLE bx_notes"] {
+    for statement in [
+        "DROP TABLE bx_books",
+        "DROP TABLE bx_authors",
+        "DROP TABLE bx_notes",
+    ] {
         raw::execute(statement).run(&db).await?;
     }
     Ok(())
