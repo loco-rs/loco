@@ -432,7 +432,7 @@
       "decision": "D196"
     },
     "CD": {
-      "status": "review round 1 sent back (drop(unwrap) as let _, bool checks, fmt hunks, use Node::retable)",
+      "status": "accepted round 2 @3a56f531, merge after IJ verify",
       "decision": "D197"
     },
     "FC": {
