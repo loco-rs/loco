@@ -14,6 +14,7 @@
 use loco_orm::error::{ErrorKind, ValidationErrors};
 use loco_orm::prelude::*;
 use loco_orm::raw;
+use loco_orm::Graph;
 use loco_orm::validate::Validator;
 
 /// A booking: the end must come after the start (a rule over two columns), a closed shop takes
@@ -484,4 +485,74 @@ fn messages_and_human_names() {
         Messages::new().record_invalid_message(&errs),
         errs.record_invalid_message()
     );
+}
+
+/// `validates_associated` and `validates_size_of` declared on the relation, checked over the
+/// children the owner holds.
+#[model(table = "va_teams")]
+#[has_many(members: Member, size(min = 1, max = 2))]
+#[has_many(guests: Member, foreign_key = team_id, validate = false)]
+pub struct Team {
+    pub id: Id<Team>,
+    #[validate(presence)]
+    pub name: String,
+}
+
+#[model(table = "va_members")]
+#[belongs_to(team: Team, validate)]
+pub struct Member {
+    pub id: Id<Member>,
+    pub team_id: Id<Team>,
+    #[validate(presence)]
+    pub nick: String,
+}
+
+#[tokio::test]
+async fn declarative_children() -> Result<()> {
+    let db = Db::connect("sqlite::memory:").await?;
+    raw::execute("CREATE TABLE va_teams (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)")
+        .run(&db)
+        .await?;
+    raw::execute(
+        "CREATE TABLE va_members (id INTEGER PRIMARY KEY AUTOINCREMENT, team_id INTEGER NOT NULL, nick TEXT NOT NULL)",
+    )
+    .run(&db)
+    .await?;
+    let team = Team::new().name("red").create(&db).await?;
+    let member = |nick: &str| Member::new().team_id(team.id).nick(nick);
+    let kinds = |result: Result<(), ValidationErrors>| -> Vec<(String, ErrorKind)> {
+        result
+            .err()
+            .map(|e| e.details().map(|(n, k, _)| (n.to_owned(), k.clone())).collect())
+            .unwrap_or_default()
+    };
+    // `size(min = 1, max = 2)`: none and too many fail under the relation.
+    assert_eq!(
+        kinds(team.valid_with(Team::members.holding(&[member("x")][..0]))),
+        [("members".to_owned(), ErrorKind::TooShort { count: 1 })]
+    );
+    assert!(team.valid_with(Team::members.holding(&[member("ann")])).is_ok());
+    assert_eq!(
+        kinds(team.valid_with(Team::members.holding(&[member("a"), member("b"), member("c")]))),
+        [("members".to_owned(), ErrorKind::TooLong { count: 2 })]
+    );
+    // A has_many validates its children by default: one blank child is one `is invalid`.
+    assert_eq!(
+        kinds(team.valid_with(Team::members.holding(&[member("ann"), member(" ")]))),
+        [("members".to_owned(), ErrorKind::Invalid)]
+    );
+    // `validate = false` skips them; the owner's own rules still run.
+    assert!(team.valid_with(Team::guests.holding(&[member(" ")])).is_ok());
+    // A graph checks `size(..)` over what is attached, with the rest of its validation.
+    let graph = Graph::create(Team::new().name("blue"))
+        .has_many(Team::members, member("a"))
+        .has_many(Team::members, member("b"))
+        .has_many(Team::members, member("c"));
+    assert_eq!(
+        graph.validate().unwrap_err().kinds_on_relation(Team::members).cloned().collect::<Vec<_>>(),
+        [ErrorKind::TooLong { count: 2 }]
+    );
+    let nameless = Team::new().name("").create(&db).await;
+    assert!(nameless.is_err());
+    Ok(())
 }

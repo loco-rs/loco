@@ -652,6 +652,9 @@ struct RelationDecl {
     autosave: Option<bool>,
     /// `validate` / `validate = false`: whether the graph validates the associated records (D114).
     validate: Option<bool>,
+    /// `size(min = n, max = m)` (D221): `validates_size_of` over the association; checked by
+    /// `valid_with(Relation.holding(..))`.
+    size: Option<(Option<Expr>, Option<Expr>)>,
     /// `nested(allow_destroy, limit = n, reject_if = f, update_only, index_errors)` (D124).
     nested: Option<NestedDecl>,
     /// `counter_cache = field`: the parent's count column (§6.6).
@@ -761,6 +764,7 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
         dependent: None,
         autosave: None,
         validate: None,
+        size: None,
         nested: None,
         counter_cache: None,
         scope: None,
@@ -877,6 +881,34 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                 } else {
                     decl.validate = Some(flag);
                 }
+            }
+            "size" => {
+                let Expr::Tuple(args) = &value else {
+                    return Err(Error::new(
+                        value.span(),
+                        "write `size(min = n)`, `size(max = n)` or `size(min = n, max = m)`",
+                    ));
+                };
+                let (mut min, mut max) = (None, None);
+                for arg in &args.elems {
+                    match arg {
+                        Expr::Assign(assign) => match &*assign.left {
+                            Expr::Path(left) if left.path.is_ident("min") => {
+                                min = Some((*assign.right).clone());
+                            }
+                            Expr::Path(left) if left.path.is_ident("max") => {
+                                max = Some((*assign.right).clone());
+                            }
+                            other => {
+                                return Err(Error::new(other.span(), "`size` takes `min = n` and `max = n`"))
+                            }
+                        },
+                        other => {
+                            return Err(Error::new(other.span(), "`size` takes `min = n` and `max = n`"))
+                        }
+                    }
+                }
+                decl.size = Some((min, max));
             }
             "nested" if kind != RelationKind::Habtm => {
                 let bare =
@@ -3655,6 +3687,14 @@ impl<'a> Generator<'a> {
             let deprecated = relation.deprecated;
             let autosave_opt = opt(relation.autosave);
             let validate_opt = opt(relation.validate);
+            let size_bound = |bound: &Option<Expr>| match bound {
+                Some(expr) => quote!(::core::option::Option::Some((#expr) as usize)),
+                None => quote!(::core::option::Option::None),
+            };
+            let (size_min, size_max) = match &relation.size {
+                Some((min, max)) => (size_bound(min), size_bound(max)),
+                None => (size_bound(&None), size_bound(&None)),
+            };
             // D165: a `has_many`'s `counter_cache = col` names the owner's count column; only such
             // a relation is `Counted`, so `reset(relation)` of any other is a compile error.
             let counted = match (&relation.counter_cache, relation.kind == RelationKind::HasMany) {
@@ -3681,6 +3721,8 @@ impl<'a> Generator<'a> {
                     const DEPRECATED: bool = #deprecated;
                     const AUTOSAVE: ::core::option::Option<bool> = #autosave_opt;
                     const VALIDATE: ::core::option::Option<bool> = #validate_opt;
+                    const SIZE_MIN: ::core::option::Option<usize> = #size_min;
+                    const SIZE_MAX: ::core::option::Option<usize> = #size_max;
                     fn hops() -> ::std::vec::Vec<#p::Hop> {
                         #hops
                     }
@@ -4588,6 +4630,16 @@ impl<'a> Generator<'a> {
                 }
             }
         });
+        let record_valid = self.has_key().then(|| {
+            quote! {
+                impl #p::Valid for #model {
+                    type Model = #model;
+                    fn __valid(&self) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
+                        #krate::Record::valid(self)
+                    }
+                }
+            }
+        });
         let validate_with_new = (self.has_rules() || self.callbacks).then(|| {
             quote! {
                 /// Like `validate`, and also the rules that query the database
@@ -4695,6 +4747,18 @@ impl<'a> Generator<'a> {
                     Self::__generated(self.values)
                 }
             }
+
+            impl<#(#slots,)*> #p::Valid for #new_shape<(#(#slots,)*)>
+            where
+                #(#bounds,)*
+            {
+                type Model = #model;
+                fn __valid(&self) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
+                    #p::validate_new::<#model>(&Self::__generated(self.values.clone()))
+                }
+            }
+
+            #record_valid
 
             impl<State> #p::PartialRow<#model> for #new_shape<State> {
                 fn __partial(self) -> ::std::vec::Vec<(&'static str, #p::Bind)> {

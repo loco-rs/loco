@@ -11,6 +11,7 @@ pub use assoc::{
     BelongsToOf, Built, Collection, HabtmOf, HasManyOf, HasOneOf, Joined, Owns, PartialRow,
     ThroughJoin, ThroughManyOf, ThroughOneOf,
 };
+pub(crate) use graph::validates as validates_children;
 pub use graph::{Belongs, BelongsBoth, BelongsMorph, Destroy, Graph, HabtmKid, Has, IntoChild, Kid, Kids, Parent, Pending};
 pub use nested::{
     nested_flag, nested_key, nested_nullable, IntoEntries, Nested, NestedMany, NestedModel,

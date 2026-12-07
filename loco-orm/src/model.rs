@@ -927,6 +927,24 @@ pub trait Record: Keyed {
         crate::write::valid_record(self)
     }
 
+    /// `valid` and the owner's children (Rails `valid?` with `validates_associated` and
+    /// `validates_size_of` over the loaded or built children): the record's own failures, then the
+    /// children's filed under their relation.
+    ///
+    /// # Errors
+    /// Everything that failed.
+    fn valid_with(
+        &self,
+        children: impl crate::validate::ChildCheck,
+    ) -> std::result::Result<(), crate::error::ValidationErrors>
+    where
+        Self: Writable,
+    {
+        let mut errors = self.valid().err().unwrap_or_default();
+        errors.children(children);
+        if errors.is_empty() { Ok(()) } else { Err(errors) }
+    }
+
     /// [`valid`](Self::valid) in a named context (Rails `valid?(:name)`): the rules without
     /// `on` and the rules of that context.
     ///

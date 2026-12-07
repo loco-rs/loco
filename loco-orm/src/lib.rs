@@ -119,6 +119,7 @@ pub mod prelude {
         RowCompare as _, Text as _,
     };
     pub use crate::load::RelationOps as _;
+    pub use crate::validate::Holding as _;
     pub use crate::migrate::reflect::Reflect as _;
     pub use crate::model::{Keyed as _, Model as _, Record as _, Required as _, Writable as _};
     pub use crate::query::{Composed as _, InQuery as _, TableAlias as _};
@@ -170,7 +171,7 @@ pub mod __private {
         DbIntEnum, LogicalType, NotNull, Nullability, Nullable, SqlType,
     };
     pub use crate::upsert::{Bulk, Single, Upsert};
-    pub use crate::validate::{ValidationContext, Validator, CONTEXT};
+    pub use crate::validate::{ValidationContext, Valid, Validator, CONTEXT};
     pub use crate::write::callbacks::Chain;
     pub use crate::write::StampColumns;
     pub use crate::write::{
