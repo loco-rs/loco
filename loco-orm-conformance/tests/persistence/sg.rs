@@ -557,7 +557,7 @@ async fn token_for__test_subclasses_can_redefine_tokens() {
     let tx = cx.tx().await;
     let w = world(&tx).await;
     // `Class.new(User) { generates_token_for :lookup }`: a second model over the same table.
-    let sub = SgUserSub::find(w.user.id.get(), &tx).await.unwrap();
+    let sub = SgUserSub::find(*w.user.id.get(), &tx).await.unwrap();
     let sub_token = sub.generate_token_for::<SubLookup, _>(&tx).unwrap();
     let found = SgUserSub::find_by_token_for::<SubLookup, _>(&sub_token, &tx).await;
     check("L133", &found.unwrap());
