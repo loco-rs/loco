@@ -209,6 +209,7 @@ impl Unscope for Clause {
             Self::Distinct => ast.distinct = false,
             Self::Lock => ast.lock = None,
             Self::Having => ast.having = None,
+            Self::Annotate => ast.annotations.clear(),
         }
     }
 }
@@ -410,6 +411,17 @@ impl<M: Model, S, L> Query<M, S, L> {
     #[must_use]
     pub fn annotate(mut self, note: &'static str) -> Self {
         self.ast.annotate(note);
+        self
+    }
+
+    /// `HAVING` on a query that is not grouped (Rails `having`): `AND` with earlier ones.
+    /// [`unscope`](Self::unscope)`(Clause::Having)` takes it off again.
+    #[must_use]
+    pub fn having<C, I>(mut self, condition: C) -> Self
+    where
+        C: IntoCond<S, I>,
+    {
+        self.ast.and_having(condition.into_cond_node());
         self
     }
 
@@ -1494,6 +1506,20 @@ impl<S, M: Writable> Grouped<S, M> {
 }
 
 impl<S, M> Grouped<S, M> {
+    /// The query without its grouping (Rails `unscope(:group)`): the rows again, with the
+    /// conditions, order and `HAVING` it had.
+    #[must_use]
+    pub fn unscope_group(self) -> Query<M, S> {
+        let mut ast = self.ast;
+        ast.group_by.clear();
+        Query {
+            ast,
+            loads: (),
+            create_with: Vec::new(),
+            _marker: PhantomData,
+        }
+    }
+
     /// `HAVING`: a condition over the groups.
     pub fn having<C, I>(mut self, condition: C) -> Self
     where

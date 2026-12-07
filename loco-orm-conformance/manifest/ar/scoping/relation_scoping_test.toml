@@ -583,7 +583,9 @@ area = "querying"
 ruby = "test_forwarding_of_static_methods"
 class = "HasManyScopingTest"
 kind = "def"
-status = "port"
+status = "na(R02)"
+decision = "D193"
+tags = ["spec:12:class-method-forwarding", "under:D61"]
 
 [[test]]
 id = "scoping__relation_scoping__test_forwarding_to_scoped"
@@ -667,7 +669,9 @@ area = "querying"
 ruby = "test_forwarding_of_static_methods"
 class = "HasAndBelongsToManyScopingTest"
 kind = "def"
-status = "port"
+status = "na(R02)"
+decision = "D193"
+tags = ["spec:12:class-method-forwarding", "under:D61"]
 
 [[test]]
 id = "scoping__relation_scoping__test_nested_scope_finder_2"

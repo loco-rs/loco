@@ -43,6 +43,7 @@ async fn associations__inverse_associations__test_has_many_and_belongs_to_should
     if gap("inverse-of-reflection-namespace") {
         return;
     }
+    unreachable!("known gap: inverse-of-reflection-namespace");
 }
 
 #[tokio::test]
@@ -119,25 +120,28 @@ async fn associations__inverse_associations__test_has_one_and_belongs_to_with_cu
 async fn associations__inverse_associations__test_has_many_and_belongs_to_with_a_scope_and_automatic_scope_inversing_should_find_inverse_automatically(
 ) {
     // `has_many :special_contracts, -> { where(..) }`: a scope on the relation (GAPS-PP).
-    if gap("association-scope") {
+    if gap("reflection-scope-proc") {
         return;
     }
+    unreachable!("known gap: reflection-scope-proc");
 }
 
 #[tokio::test]
 async fn associations__inverse_associations__test_has_one_and_belongs_to_with_a_scope_and_automatic_scope_inversing_should_find_inverse_automatically(
 ) {
-    if gap("association-scope") {
+    if gap("reflection-scope-proc") {
         return;
     }
+    unreachable!("known gap: reflection-scope-proc");
 }
 
 #[tokio::test]
 async fn associations__inverse_associations__test_has_many_with_scoped_belongs_to_does_not_find_inverse_automatically(
 ) {
-    if gap("association-scope") {
+    if gap("reflection-scope-proc") {
         return;
     }
+    unreachable!("known gap: reflection-scope-proc");
 }
 
 #[tokio::test]
@@ -147,6 +151,7 @@ async fn associations__inverse_associations__test_polymorphic_and_has_many_throu
     if gap("inverse-of-polymorphic") {
         return;
     }
+    unreachable!("known gap: inverse-of-polymorphic");
 }
 
 #[tokio::test]
@@ -155,22 +160,25 @@ async fn associations__inverse_associations__test_polymorphic_has_one_should_fin
     if gap("inverse-of-polymorphic") {
         return;
     }
+    unreachable!("known gap: inverse-of-polymorphic");
 }
 
 #[tokio::test]
 async fn associations__inverse_associations__test_has_many_inverse_of_derived_automatically_despite_of_composite_foreign_key(
 ) {
-    if gap("inverse-of-composite-key") {
+    if gap("composite-key-relations") {
         return;
     }
+    unreachable!("known gap: composite-key-relations");
 }
 
 #[tokio::test]
 async fn associations__inverse_associations__test_belongs_to_inverse_of_derived_automatically_despite_of_composite_foreign_key(
 ) {
-    if gap("inverse-of-composite-key") {
+    if gap("composite-key-relations") {
         return;
     }
+    unreachable!("known gap: composite-key-relations");
 }
 
 // ---- InverseAssociationTest ---------------------------------------------------------------
@@ -237,9 +245,10 @@ async fn associations__inverse_associations__test_associations_with_no_inverse_o
 #[tokio::test]
 async fn associations__inverse_associations__test_this_inverse_stuff() {
     // `Project.reflect_on_association(:lead_developer)`: a scoped has_one (GAPS-PP).
-    if gap("association-scope") {
+    if gap("inverse-of-through") {
         return;
     }
+    unreachable!("known gap: inverse-of-through");
 }
 
 // ---- InverseHasOneTests -------------------------------------------------------------------
@@ -436,9 +445,10 @@ async fn associations__inverse_associations__test_eager_loaded_child_instance_sh
 #[tokio::test]
 async fn associations__inverse_associations__test_inverse_should_be_set_on_composite_primary_key_child(
 ) {
-    if gap("inverse-of-composite-key") {
+    if gap("composite-key-relations") {
         return;
     }
+    unreachable!("known gap: composite-key-relations");
 }
 
 #[tokio::test]
@@ -447,6 +457,7 @@ async fn associations__inverse_associations__test_child_instance_should_be_share
     if gap("inverse-of-polymorphic") {
         return;
     }
+    unreachable!("known gap: inverse-of-polymorphic");
 }
 
 #[tokio::test]
@@ -455,38 +466,7 @@ async fn associations__inverse_associations__test_eager_loaded_child_instance_sh
     if gap("inverse-of-polymorphic") {
         return;
     }
-}
-
-#[tokio::test]
-async fn associations__inverse_associations__test_child_instance_should_be_shared_with_replaced_via_accessor_parent_3(
-) {
-    if gap("inverse-of-polymorphic") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__inverse_associations__test_should_not_try_to_set_inverse_instances_when_the_inverse_is_a_has_many_2(
-) {
-    if gap("inverse-of-polymorphic") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__inverse_associations__test_with_has_many_inversing_should_try_to_set_inverse_instances_when_the_inverse_is_a_has_many_2(
-) {
-    if gap("inverse-of-polymorphic") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__inverse_associations__test_with_has_many_inversing_does_not_trigger_association_callbacks_on_set_when_the_inverse_is_a_has_many_2(
-) {
-    if gap("inverse-of-polymorphic") {
-        return;
-    }
+    unreachable!("known gap: inverse-of-polymorphic");
 }
 
 #[tokio::test]
@@ -495,4 +475,5 @@ async fn associations__inverse_associations__test_trying_to_access_inverses_that
     if gap("inverse-of-polymorphic") {
         return;
     }
+    unreachable!("known gap: inverse-of-polymorphic");
 }

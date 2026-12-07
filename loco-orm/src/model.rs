@@ -147,11 +147,17 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         async { Ok(()) }
     }
     #[doc(hidden)]
-    fn __before_commit(&self, _op: Op) {}
+    fn __before_commit(&self, _op: Op) -> Result<()> {
+        Ok(())
+    }
     #[doc(hidden)]
-    fn __after_commit(&self, _op: Op) {}
+    fn __after_commit(&self, _op: Op) -> Result<()> {
+        Ok(())
+    }
     #[doc(hidden)]
-    fn __after_rollback(&self, _op: Op) {}
+    fn __after_rollback(&self, _op: Op) -> Result<()> {
+        Ok(())
+    }
 
     /// Whether a `belongs_to(.., touch)` relation moves a parent's `updated_at` when this
     /// model is written (SPEC §6.6).
