@@ -1,4 +1,7 @@
 {
- "ok": true,
- "failures": []
+ "ok": false,
+ "failures": [
+  "n/a grew without a decision: scoping__relation_scoping__test_forwarding_of_static_methods port -> na(R02)",
+  "n/a grew without a decision: scoping__relation_scoping__test_forwarding_of_static_methods_2 port -> na(R02)"
+ ]
 }

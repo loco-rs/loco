@@ -74,6 +74,16 @@ fn rails_form(statement: &str) -> String {
     }
 }
 
+/// The two sides of a Rails `assert_equal` that the oracle records once (it keeps the second
+/// argument): the first is computed too, and a difference fails the test before the oracle
+/// compares the recorded side.
+#[track_caller]
+fn same_as_rails_other_side<T: PartialEq + std::fmt::Debug>(other: &T, recorded_side: &T) {
+    if other != recorded_side {
+        panic!("the two sides of the Rails assertion differ: {other:?} vs {recorded_side:?}");
+    }
+}
+
 /// A relation as the oracle records it: its class and the rows it loads.
 struct Rel<'a, M>(&'a str, &'a [M]);
 
@@ -729,10 +739,7 @@ async fn scoping__default_scoping__test_unscope_having() {
         .unwrap();
     let received = names!(received);
     // Rails' assertion: the two relations load the same rows in the same order.
-    assert!(
-        expected == received,
-        "unscope(:having) changed the rows: {expected:?} vs {received:?}"
-    );
+    same_as_rails_other_side(&expected, &received);
     // The default order (`salary DESC`) leaves rows of equal salary in the database's order,
     // which Rails' own PostgreSQL run does not keep stable (`fixture_10` before `fixture_9`).
     check_unordered("L431", &received);
@@ -908,7 +915,7 @@ async fn scoping__default_scoping__test_default_scope_with_joins() {
         .count(&tx)
         .await
         .unwrap();
-    assert!(by_ids == joined, "{by_ids} comments by ids, {joined} joined");
+    same_as_rails_other_side(&by_ids, &joined);
     check("L586", &joined);
     let post_ids = StiPost::query().select(StiPost::id).all(&tx).await.unwrap();
     let by_ids = StiComment::filter(StiComment::post_id.in_list(post_ids))
@@ -920,7 +927,7 @@ async fn scoping__default_scoping__test_default_scope_with_joins() {
         .count(&tx)
         .await
         .unwrap();
-    assert!(by_ids == joined, "{by_ids} comments by ids, {joined} joined");
+    same_as_rails_other_side(&by_ids, &joined);
     check("L588", &joined);
 }
 
@@ -937,21 +944,18 @@ async fn scoping__default_scoping__test_joins_not_affected_by_scope_other_than_d
         .unwrap();
     // `Post.where(id: [1, 5, 6]).scoping { .. }`: the scope is a value held while the join runs
     // (D131); a join of another model never reads it.
-    let scope = StiPost::filter(StiPost::id.in_list([Id::new(1), Id::new(5), Id::new(6)])).scoping();
+    let scope =
+        StiPost::filter(StiPost::id.in_list([Id::new(1), Id::new(5), Id::new(6)])).scoping();
     let with_scope_on_post = StiComment::query()
         .join(StiComment::post)
         .order_by(StiComment::id.asc())
         .all(&tx)
         .await
         .unwrap();
-    assert!(
-        scope.all().count(&tx).await.unwrap() == 3
-            && without_scope_on_post
-                .iter()
-                .map(|c| c.id)
-                .eq(with_scope_on_post.iter().map(|c| c.id)),
-        "the scope on Post changed the join"
-    );
+    let ids = |rows: &[StiComment]| rows.iter().map(|c| c.id).collect::<Vec<_>>();
+    same_as_rails_other_side(&ids(&without_scope_on_post), &ids(&with_scope_on_post));
+    // The scope value was held, not dropped: it names the three posts.
+    same_as_rails_other_side(&scope.all().count(&tx).await.unwrap(), &3);
     check("L599", &with_scope_on_post);
 }
 
@@ -976,10 +980,9 @@ async fn scoping__default_scoping__test_unscoped_with_joins_should_not_have_defa
         .all(&tx)
         .await
         .unwrap();
-    assert!(
-        scoped < i64::try_from(rows.len()).unwrap(),
-        "the default scope did not narrow the join"
-    );
+    if scoped >= i64::try_from(rows.len()).unwrap() {
+        panic!("the default scope did not narrow the join");
+    }
     check("L603", &rows);
 }
 
