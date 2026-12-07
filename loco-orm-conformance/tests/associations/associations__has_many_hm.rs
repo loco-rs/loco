@@ -838,11 +838,13 @@ async fn associations__has_many_associations__test_extend_option_affects_per_ass
 
 #[tokio::test]
 async fn associations__has_many_associations__test_delete_record_with_complex_joins() {
-    // Rails L2821: association-scope-joins
-    if gap("association-scope-joins") {
+    // Rails L2821: `PostWithSpecialCategorization`'s `default_scope` joins `categorizations` and
+    // filters on `special`, and the test assigns `[]` through it: a default scope's join cannot
+    // be declared (D214, GAPS-PP `scope-includes-filter`).
+    if gap("scope-includes-filter") {
         return;
     }
-    unreachable!("known gap: association-scope-joins");
+    unreachable!("known gap: scope-includes-filter");
 }
 
 #[tokio::test]

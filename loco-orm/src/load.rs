@@ -534,7 +534,7 @@ pub(crate) fn push_forward_joins<R: Relation>(ast: &mut SelectAst, left: bool, a
             let at = ast.joins.iter().position(|j| {
                 j.table == hop.to_table
                     && (alias_target || j.alias.is_none())
-                    && on_named(hop, from_name, j.alias.unwrap_or(j.table))
+                    && hop_join_on(hop, from_name, j.alias.unwrap_or(j.table))
                         .is_some_and(|on| on == j.on)
             });
             let Some(at) = at else {
@@ -608,15 +608,12 @@ pub(crate) fn push_forward_joins<R: Relation>(ast: &mut SelectAst, left: bool, a
         });
         if !hop.scope.joins.is_empty() {
             let from = ast.joins.len();
-            for join in &hop.scope.joins {
-                let taken = join.alias.unwrap_or(join.table);
-                if ast.table == taken
-                    || ast.joins.iter().any(|j| j.alias.unwrap_or(j.table) == taken)
-                {
-                    ast.pending = Some(SCOPE_JOIN_TAKEN);
-                }
+            let mut taken: Vec<&'static str> = vec![ast.table];
+            taken.extend(ast.joins.iter().map(|j| j.alias.unwrap_or(j.table)));
+            match scope_joins_of(hop, &mut taken) {
+                Ok(joins) => ast.joins.extend(joins),
+                Err(why) => ast.pending = Some(why),
             }
-            ast.joins.extend(hop.scope.joins.iter().cloned());
             if let (Some(tail), Some(last)) = (tail, ast.joins[from..].last_mut()) {
                 last.on = std::mem::replace(&mut last.on, Node::Const(true)).and(tail);
             }
@@ -627,6 +624,15 @@ pub(crate) fn push_forward_joins<R: Relation>(ast: &mut SelectAst, left: bool, a
 
 /// The `ON` of `hop` with its source read as `from` and its target as `name`; a scope on a
 /// target under an alias names the alias. `None` when the scope is not one `retable` rewrites.
+fn hop_join_on(hop: &Hop, from: &'static str, name: &'static str) -> Option<Node> {
+    if !hop.scope.joins.is_empty() {
+        if let (Some(on), _) = scope_join_on(hop, from, name) {
+            return Some(on);
+        }
+    }
+    on_named(hop, from, name)
+}
+
 fn on_named(hop: &Hop, from: &'static str, name: &'static str) -> Option<Node> {
     if name == hop.to_table && from == hop.from_table {
         return Some(hop.on());
@@ -653,10 +659,13 @@ fn scope_join_on(
     let mut others: Option<Node> = None;
     if let Some(filter) = &hop.scope.filter {
         for term in filter.clone().terms() {
-            let own = term
-                .columns_of()
-                .iter()
-                .all(|c| matches!(c, Node::Column { table, .. } if *table == hop.to_table));
+            // Rails' `JoinAssociation` asks the term's first attribute: a term on the link's
+            // table stays in its `ON`; one on another table, a mix that starts there, and a
+            // term with no attribute at all (a constant, raw SQL) go to the scope's last join.
+            let own = matches!(
+                term.columns_of().first(),
+                Some(Node::Column { table, .. }) if *table == hop.to_table
+            );
             if own {
                 on = on.and(term);
             } else {
@@ -670,6 +679,32 @@ fn scope_join_on(
     (Some(on), others)
 }
 
+/// The joins `hop`'s scope adds, each read under a name `taken` does not hold. A table the
+/// statement already reads is joined under Rails' alias `<table>_<link table>` (`posts_comments`
+/// for a scope on `comments` that joins `posts`), with its own `ON` following; the scope's
+/// conditions keep naming the table, as Rails leaves them. `Err` when the join cannot be
+/// rewritten (D214).
+fn scope_joins_of(hop: &Hop, taken: &mut Vec<&'static str>) -> std::result::Result<Vec<JoinAst>, &'static str> {
+    let mut out = Vec::new();
+    for join in &hop.scope.joins {
+        let mut join = join.clone();
+        let name = join.alias.unwrap_or(join.table);
+        if taken.contains(&name) {
+            let base = intern(format!("{}_{}", join.table, hop.to_table));
+            let alias = if taken.contains(&base) {
+                fresh_alias(base, taken)
+            } else {
+                base
+            };
+            join.on = join.on.retable(name, alias).ok_or(SCOPE_JOIN_TAKEN)?;
+            join.alias = Some(alias);
+        }
+        taken.push(join.alias.unwrap_or(join.table));
+        out.push(join);
+    }
+    Ok(out)
+}
+
 /// A table a relation scope joins that the statement already reads (Rails aliases it; a typed
 /// scope names its tables, so it is refused, D214).
 const SCOPE_JOIN_TAKEN: &str = "a relation scope joins a table the statement already reads";
@@ -680,8 +715,6 @@ const ALIASED_SCOPE: &str =
 
 /// `table` under a name `used` does not hold: `table_1`, `table_2`, ...
 fn fresh_alias(table: &'static str, used: &[&'static str]) -> &'static str {
-    static NAMES: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<&'static str>>> =
-        std::sync::OnceLock::new();
     let mut n = 1;
     let name = loop {
         let candidate = format!("{table}_{n}");
@@ -690,6 +723,13 @@ fn fresh_alias(table: &'static str, used: &[&'static str]) -> &'static str {
         }
         n += 1;
     };
+    intern(name)
+}
+
+/// A name that lives as long as the program, one copy per spelling.
+fn intern(name: String) -> &'static str {
+    static NAMES: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<&'static str>>> =
+        std::sync::OnceLock::new();
     let mut names = NAMES
         .get_or_init(Default::default)
         .lock()
@@ -784,13 +824,9 @@ pub(crate) fn chain_select_in(
     let mut taken: Vec<&'static str> = names[1..].to_vec();
     taken.extend(outer);
     for hop in hops.iter().rev() {
-        for join in &hop.scope.joins {
-            let name = join.alias.unwrap_or(join.table);
-            if taken.contains(&name) {
-                ast.pending = Some(SCOPE_JOIN_TAKEN);
-            }
-            taken.push(name);
-            ast.joins.push(join.clone());
+        match scope_joins_of(hop, &mut taken) {
+            Ok(joins) => ast.joins.extend(joins),
+            Err(why) => ast.pending = Some(why),
         }
     }
     if outer == Some(table) {
@@ -2117,5 +2153,49 @@ impl<A: Participant, B: Participant> Participant for Group<A, B> {
             let second = self.second.fill(fetched, db).await?;
             Ok((first, second))
         }
+    }
+}
+
+#[cfg(test)]
+mod scope_join_tests {
+    use super::*;
+    use crate::types::Bind;
+
+    fn hop(filter: Node) -> Hop {
+        Hop {
+            from_table: "shops",
+            from_col: "id",
+            to_table: "items",
+            to_col: "shop_id",
+            extra: None,
+            scope: HopScope {
+                filter: Some(filter),
+                ..HopScope::default()
+            },
+        }
+    }
+
+    fn col(table: &'static str, column: &'static str) -> Node {
+        Node::column(table, column)
+    }
+
+    /// Rails' first-attribute rule: own-table terms stay in the link's `ON`; a term on another
+    /// table, a term that starts on another table and a term with no column go to the tail.
+    #[test]
+    fn terms_are_routed_by_their_first_column() {
+        let own = col("items", "name").binary(BinOp::Eq, col("items", "kind"));
+        let other = col("kinds", "name").binary(BinOp::Eq, col("items", "kind"));
+        let constant = Node::Bind(Bind::I64(1)).binary(BinOp::Eq, Node::Bind(Bind::I64(1)));
+        let filter = own.clone().and(other.clone()).and(constant.clone());
+        let (on, tail) = scope_join_on(&hop(filter), "shops", "items");
+        let on = on.expect("an unaliased link");
+        assert_eq!(on, hop(own.clone()).on_as("shops", "items").and(own));
+        assert_eq!(tail, Some(other.and(constant)));
+    }
+
+    #[test]
+    fn a_link_read_under_an_alias_is_not_split() {
+        let filter = col("items", "name").binary(BinOp::Eq, col("items", "kind"));
+        assert_eq!(scope_join_on(&hop(filter), "shops", "items_1"), (None, None));
     }
 }

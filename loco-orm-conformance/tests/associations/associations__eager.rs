@@ -21,7 +21,7 @@ use loco_orm_conformance::ar::assoc::j1;
 use loco_orm_conformance::ar::assoc::k1 as k;
 use loco_orm_conformance::ar::assoc::t1::hmt::Pet;
 use loco_orm_conformance::ar::assoc::t3;
-use loco_orm_conformance::ar::js::{CitationsCitations, ChildComments, Clients, JsComment, JsCitation, JsClient, JsFirm};
+use loco_orm_conformance::ar::js::{CitationsCitations, JsLabel, ClientsUsingPrimaryKeysCompanies, ChildComments, Clients, JsComment, JsCitation, JsClient, JsFirm};
 use loco_orm_conformance::ar::assoc::{
     Account, Author, Client, Comment, Company, Developer, DevelopersProject, Post,
 };
@@ -724,29 +724,26 @@ async fn associations__eager__test_type_cast_in_where_references_association_nam
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let parent = JsComment::find(Id::new(comments::GREETINGS), &tx).await.unwrap();
-    let child_id = JsComment::new()
+    let child = JsComment::new()
         .post_id(parent.post_id)
         .body("hi")
-        .label(Some(1))
+        .label(Some(JsLabel::Child))
         .parent_id(Some(parent.id))
         .create(&tx)
         .await
-        .unwrap()
-        .id;
+        .unwrap();
     let comment = JsComment::query()
         .eager_load_as::<ChildComments, _, _>(JsComment::children)
-        .filter(ChildComments::col(JsComment::label).eq(1))
+        .filter(ChildComments::col(JsComment::label).eq(JsLabel::Child))
         .last(&tx)
         .await
         .unwrap()
         .unwrap();
     check("L236", &*comment);
-    let children: Vec<_> = comment
-        .children()
-        .iter()
-        .filter(|c| c.id == child_id)
-        .cloned()
-        .collect();
+    let children = comment.children().to_vec();
+    if children.iter().map(|c| c.id).collect::<Vec<_>>() != [child.id] {
+        panic!("`comment.children` is not [child]: {children:?}");
+    }
     check(
         "L237",
         &relation("Comment", &Ok::<_, loco_orm::Error>(children)),
@@ -2085,11 +2082,26 @@ async fn associations__eager__test_preload_has_many_using_primary_key() {
 
 #[tokio::test]
 async fn associations__eager__test_include_has_many_using_primary_key() {
-    // Rails L1276: the self-join is `eager_load_as` now; the values sit inside `assert_no_queries` (D178).
-    if gap("no-queries-type-guaranteed") {
-        return;
-    }
-    unreachable!("known gap: no-queries-type-guaranteed");
+    // `Firm.includes(:clients_using_primary_key)` ordered by the clients' own table `companies`
+    // (the alias `clients_using_primary_keys_companies`), then `find(1)`.
+    let cx = Cx::new(FIXTURES_EG).await;
+    let tx = cx.tx().await;
+    let firm = FirmPk::query()
+        .eager_load_as::<ClientsUsingPrimaryKeysCompanies, _, _>(FirmPk::clients_using_primary_key)
+        .order_by(ClientsUsingPrimaryKeysCompanies::col(e3::PkClient::name))
+        .filter(FirmPk::id.eq(Id::new(1)))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let loaded = firm.clients_using_primary_key().to_vec();
+    check(
+        "L1279/0:assert_equal",
+        &relation(
+            "Client",
+            &Ok::<_, loco_orm::Error>(loaded.iter().map(ClientRow).collect::<Vec<_>>()),
+        ),
+    );
 }
 
 #[tokio::test]

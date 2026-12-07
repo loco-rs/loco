@@ -2,6 +2,7 @@
 use crate::common::{gap, relation};
 use loco_orm_conformance::ar::assoc::t1::hmt::{Person as HmtPerson, Post as HmtPost, Reader as HmtReader};
 use loco_orm_conformance::ar::assoc::{t3, t4};
+use loco_orm_conformance::ar::assoc::k1 as k;
 use loco_orm_conformance::ar::ht::*;
 use loco_orm_conformance::ar::js::{JsAuthor, JsFamily, JsFamilyTree, JsUser};
 use loco_orm_conformance::prelude::*;
@@ -510,7 +511,7 @@ async fn associations__has_many_through_associations__test_merge_join_associatio
     unreachable!("known gap: merge-through-proxy");
 }
 
-/// a scope with a join (`posts_with_no_comments`, `left_joins(:comments)`) reads one owner: `related` takes it, `with` (preload) and `eager_load` refuse it (`OWNER_ONLY`).
+/// `posts_with_no_comments` (`includes(:comments).where("comments.id" => nil)`, a typed `left_join` + `is_null`) read through a `through` by `related`, `with` and `eager_load`.
 #[tokio::test]
 async fn associations__has_many_through_associations__test_has_many_through_with_through_scope_with_includes() {
     // `posts_with_no_comments_2`'s scope joins the comments (`-> { where("comments.id" => nil).includes(:comments) }`
@@ -585,25 +586,93 @@ async fn associations__has_many_through_associations__test_has_many_through_with
     );
 }
 
-/// `eager_load(:general_posts, :general_categorizations)` reads `categorizations` and `categories` twice; `eager_load` has no alias for the second read (D214).
+/// `general_categorizations` (`joins(:category).where("categories.name": "General")`) is the through
+/// link of `general_posts`: two `eager_load`s over the same links share one join of each table.
 #[tokio::test]
 async fn associations__has_many_through_associations__test_duplicated_has_many_through_with_through_scope_with_joins() {
-    if gap("association-scope-joins") {
-        return;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = k::Author::find(Id::new(1), &tx).await.unwrap();
+    let thinking = k::Post::find(Id::new(2), &tx).await.unwrap();
+    let technology = k::Category::find(Id::new(2), &tx).await.unwrap();
+    let created = k::Categorization::new()
+        .author_id(Some(david.id))
+        .post_id(Some(thinking.id))
+        .category_id(Some(technology.id))
+        .create(&tx)
+        .await
+        .unwrap();
+    let preloaded = k::Author::query()
+        .with(k::Author::general_posts)
+        .with(k::Author::general_categorizations)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L1138",
+        &relation(
+            "Categorization",
+            &Ok::<_, loco_orm::Error>(preloaded.general_categorizations().to_vec()),
+        ),
+    );
+    let eager = k::Author::query()
+        .eager_load(k::Author::general_posts)
+        .eager_load(k::Author::general_categorizations)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L1139",
+        &relation(
+            "Categorization",
+            &Ok::<_, loco_orm::Error>(eager.general_categorizations().to_vec()),
+        ),
+    );
+    let preloaded = k::Author::query()
+        .with(k::Author::general_categorizations)
+        .with(k::Author::general_posts)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L1142",
+        &relation("Post", &Ok::<_, loco_orm::Error>(preloaded.general_posts().to_vec())),
+    );
+    let eager = k::Author::query()
+        .eager_load(k::Author::general_categorizations)
+        .eager_load(k::Author::general_posts)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L1143",
+        &relation("Post", &Ok::<_, loco_orm::Error>(eager.general_posts().to_vec())),
+    );
+    if created.author_id != Some(david.id) {
+        panic!("the created categorization lost its author");
     }
-    unreachable!("known gap: association-scope-joins");
 }
 
-/// `for_first_author` joins `posts`, which the through chain already reads: Rails aliases the join but leaves the scope condition on the first read; a scope join over a table the statement reads is `Unsupported` (D214).
+/// `for_first_author` joins `posts`, which the through chain already reads: the scope's join is read
+/// under the alias `posts_comments` and its condition keeps naming `posts`, as Rails writes it.
 #[tokio::test]
 async fn associations__has_many_through_associations__test_has_many_through_with_scope_that_has_joined_same_table_with_parent_relation() {
-    if gap("association-scope-joins") {
-        return;
-    }
-    unreachable!("known gap: association-scope-joins");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let found = JsAuthor::query()
+        .join(JsAuthor::comments_for_first_author)
+        .take(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L1506", &found);
 }
 
-/// `users[0].family_members`: a relation scope (`where(token: nil)`) on `family_trees`, which the chain reads twice, answers `Unsupported` on `related`.
+/// `users[0].family_members`: `family_trees` is read twice and both reads carry `where(token: nil)`; the earlier read is aliased and keeps its scope.
 #[tokio::test]
 async fn associations__has_many_through_associations__test_has_many_through_with_scope_should_respect_table_alias() {
     // `has_many :family_members, through: :family` (a `has_one` through `family_tree`) reads

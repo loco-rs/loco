@@ -1354,11 +1354,50 @@ async fn associations__has_and_belongs_to_many_associations__test_has_and_belong
     );
 }
 
-/// `assert_includes developer.projects, special_project`: the unloaded relation's SQL text is the recorded value (GAPS-PP `relation-unloaded-sql`).
+/// `assert_includes developer.projects, special_project` and the same over `special_projects`: the recorded value is the unloaded relation's SQL.
 #[tokio::test]
 async fn associations__has_and_belongs_to_many_associations__test_consider_type() {
-    if gap("relation-unloaded-sql") {
-        return;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let developer = Developer::query()
+        .order_by(Developer::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let special = Project::new()
+        .name("Special Project")
+        .type_("SpecialProject")
+        .create(&tx)
+        .await
+        .unwrap();
+    let other = developer
+        .related(Developer::projects)
+        .order_by(Project::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    developer
+        .assoc(Developer::projects)
+        .push(&special, &tx)
+        .await
+        .unwrap();
+    let (projects, sql) = capture(developer.related(Developer::projects).all(&tx)).await;
+    check_relation_sql("L646", &sql);
+    if !projects.unwrap().iter().any(|p| p.id == special.id) {
+        panic!("`developer.projects` lacks the special project");
+    }
+    let (specials, sql) = capture(developer.related(Developer::special_projects).all(&tx)).await;
+    check_relation_sql("L647", &sql);
+    let specials = specials.unwrap();
+    if !specials.iter().any(|p| *p.id.get() == *special.id.get()) {
+        panic!("`developer.special_projects` lacks the special project");
+    }
+    let (_, sql) = capture(developer.related(Developer::special_projects).all(&tx)).await;
+    check_relation_sql("L648", &sql);
+    if specials.iter().any(|p| *p.id.get() == *other.id.get()) {
+        panic!("`developer.special_projects` holds the other project");
     }
 }
 

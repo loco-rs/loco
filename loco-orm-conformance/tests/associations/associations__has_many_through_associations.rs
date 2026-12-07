@@ -25,7 +25,6 @@ use loco_orm_conformance::ar::assoc::c2::{
     CClub, CCompany, CMember, CMembership, CPerson, CPersonNullify, CPost, CReference,
 };
 use loco_orm_conformance::ar::assoc::h1::Developer as HDeveloper;
-use loco_orm_conformance::ar::js::{JsFamily, JsFamilyTree, JsUser};
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :posts, :readers, :people, :comments, :authors, :categories, :taggings, :tags,

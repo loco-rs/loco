@@ -1,5 +1,7 @@
 //! Unit JS (D214): aliases and models for `eager_load_as` over a table the query reads twice,
-//! and for relation scopes that join.
+//! and for relation scopes that join. `includes(..).where(..)` of a Rails scope is approximated
+//! by a typed `left_join` plus a condition on the joined table (D121 ruling 5); `has_many
+//! :posts_with_no_comments` reads `left_join(comments).filter(comments.id is null)`.
 #![allow(missing_docs)]
 
 use loco_orm::prelude::*;
@@ -50,6 +52,9 @@ crate::ser_model!(JsPost);
     scope = |q| q.left_join(JsPost::comments).filter(crate::ar::assoc::k1::Comment::id.is_null()))]
 #[has_many(lazy_readers_skimmers_or_not_2: crate::ar::assoc::t4::LazyReader,
     through = posts_with_no_comments, source = lazy_readers_skimmers_or_not)]
+#[has_many(comments_for_first_author: crate::ar::assoc::k1::Comment, through = posts, source = comments,
+    scope = |q| q.join(crate::ar::assoc::k1::Comment::post)
+        .filter(crate::ar::assoc::k1::Post::author_id.eq(Id::new(1))))]
 #[has_many(lazy_readers_skimmers_or_not_3: crate::ar::assoc::t4::LazyReader,
     through = posts_with_no_comments_2, source = lazy_readers_skimmers_or_not)]
 pub struct JsAuthor {
@@ -176,6 +181,13 @@ loco_orm::alias!(
     pub Clients = JsClient as "clients"
 );
 
+/// `Comment.label` (`comment.rb`: `enum :label, [:default, :child]`).
+#[db_enum(int)]
+pub enum JsLabel {
+    Default = 0,
+    Child = 1,
+}
+
 /// `Comment` (`comment.rb`): `has_many :children` and `belongs_to :parent, counter_cache: :children_count`.
 #[model(table = "comments")]
 #[has_many(children: JsComment, foreign_key = parent_id)]
@@ -187,7 +199,7 @@ pub struct JsComment {
     #[column(name = "type")]
     pub type_: Option<String>,
     #[column(default)]
-    pub label: Option<i32>,
+    pub label: Option<JsLabel>,
     #[column(default)]
     pub tags_count: Option<i32>,
     #[column(default)]
@@ -207,12 +219,9 @@ pub struct JsComment {
     pub company: Option<i32>,
 }
 impl Ser for JsComment {
-    /// `enum :label, [:default, :child]`: Rails records the name, the column holds the index.
+    /// `ser::record` prints the integer enum `label` by name, as Rails does.
     fn ser(&self) -> Value {
         let mut v = crate::ser::record(self);
-        if let Some(label) = v["attributes"]["label"].as_i64() {
-            v["attributes"]["label"] = json!(["default", "child"][label as usize]);
-        }
         v["__record"] = json!("Comment");
         v
     }
@@ -221,4 +230,9 @@ impl Ser for JsComment {
 loco_orm::alias!(
     /// Rails' `children`: the comments table read as the children of a comment.
     pub ChildComments = JsComment as "children"
+);
+
+loco_orm::alias!(
+    /// Rails' `clients_using_primary_keys_companies`: the clients of a firm read through its `name`.
+    pub ClientsUsingPrimaryKeysCompanies = crate::ar::assoc::e3::PkClient as "clients_using_primary_keys_companies"
 );
