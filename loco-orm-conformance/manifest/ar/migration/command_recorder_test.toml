@@ -104,7 +104,7 @@ area = "migrations"
 ruby = "test_bulk_invert_change_table"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "deferred(change-table-bulk)"
+status = "port"
 tags = ["g2:was:deferred(change-table)"]
 
 [[test]]
@@ -123,7 +123,7 @@ area = "migrations"
 ruby = "test_invert_create_table_with_if_not_exists"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "deferred(ddl-if-exists)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -151,7 +151,7 @@ area = "migrations"
 ruby = "test_invert_drop_table_with_if_exists"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "deferred(ddl-if-exists)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -245,7 +245,7 @@ area = "migrations"
 ruby = "test_invert_add_column_if_not_exists"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "deferred(ddl-if-exists)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -293,7 +293,7 @@ area = "migrations"
 ruby = "test_invert_change_column_comment"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "deferred(schema-comments)"
+status = "compile-fail"
 
 [[test]]
 id = "migration__command_recorder__test_invert_change_column_comment_with_from_and_to"
@@ -302,7 +302,7 @@ area = "migrations"
 ruby = "test_invert_change_column_comment_with_from_and_to"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "deferred(schema-comments)"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_change_column_comment_with_from_and_to_with_nil"
@@ -311,7 +311,7 @@ area = "migrations"
 ruby = "test_invert_change_column_comment_with_from_and_to_with_nil"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "deferred(schema-comments)"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_change_table_comment"
@@ -320,7 +320,7 @@ area = "migrations"
 ruby = "test_invert_change_table_comment"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "deferred(schema-comments)"
+status = "compile-fail"
 
 [[test]]
 id = "migration__command_recorder__test_invert_change_table_comment_with_from_and_to"
@@ -329,7 +329,7 @@ area = "migrations"
 ruby = "test_invert_change_table_comment_with_from_and_to"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "deferred(schema-comments)"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_change_table_comment_with_from_and_to_with_nil"
@@ -338,7 +338,7 @@ area = "migrations"
 ruby = "test_invert_change_table_comment_with_from_and_to_with_nil"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "deferred(schema-comments)"
+status = "port"
 
 [[test]]
 id = "migration__command_recorder__test_invert_change_column_null"
@@ -663,7 +663,7 @@ area = "migrations"
 ruby = "test_invert_remove_foreign_key_if_exists"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "deferred(ddl-if-exists)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -756,7 +756,7 @@ area = "migrations"
 ruby = "test_invert_add_check_constraint_if_not_exists"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "deferred(ddl-if-exists)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -786,7 +786,7 @@ area = "migrations"
 ruby = "test_invert_remove_check_constraint_if_exists"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "deferred(ddl-if-exists)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -796,7 +796,7 @@ area = "migrations"
 ruby = "test_invert_add_unique_constraint_constraint_with_using_index"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "deferred(unique-constraint)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -806,7 +806,7 @@ area = "migrations"
 ruby = "test_invert_remove_unique_constraint_constraint"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "deferred(unique-constraint)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -816,7 +816,7 @@ area = "migrations"
 ruby = "test_invert_remove_unique_constraint_constraint_without_options"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "deferred(unique-constraint)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -826,7 +826,7 @@ area = "migrations"
 ruby = "test_invert_remove_unique_constraint_constraint_without_columns"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "deferred(unique-constraint)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]

@@ -10,7 +10,8 @@
 //! `Proc` that stands for the block).
 
 use loco_orm::migrate::{
-    ColumnType, DefaultValue, ForeignKeySpec, IndexSpec, OnDelete, RecordedOp, Schema, TableSpec,
+    ColumnType, Deferral, DefaultValue, ForeignKeySpec, IndexSpec, OnDelete, RecordedOp, Schema,
+    TableSpec,
 };
 use serde_json::{json, Map, Value};
 
@@ -73,6 +74,13 @@ fn singular(word: &str) -> String {
 /// The name given to `add_check`: the recorded one is `ck_<table>_<name>`.
 fn check_name<'a>(table: &str, name: &'a str) -> &'a str {
     name.strip_prefix(&format!("ck_{table}_")).unwrap_or(name)
+}
+
+fn deferral(d: Deferral) -> Value {
+    opt_sym(match d {
+        Deferral::Immediate => "immediate",
+        Deferral::Deferred => "deferred",
+    })
 }
 
 fn opt_sym(name: &str) -> Value {
@@ -155,8 +163,15 @@ impl Rec {
         let keyed = self.keyed
             || !spec.primary_key.is_empty()
             || spec.columns.iter().any(|c| c.primary_key);
+        let mut options = Map::new();
         if !keyed {
-            args.push(json!({ ":id": false }));
+            options.insert(":id".into(), json!(false));
+        }
+        if spec.if_not_exists {
+            options.insert(":if_not_exists".into(), json!(true));
+        }
+        if !options.is_empty() {
+            args.push(Value::Object(options));
         }
         args
     }
@@ -177,7 +192,7 @@ impl Rec {
         o
     }
 
-    fn fk_args(&self, fk: &ForeignKeySpec) -> Vec<Value> {
+    fn fk_args(&self, fk: &ForeignKeySpec, adding: bool) -> Vec<Value> {
         let mut args = vec![self.n(&fk.table), self.n(&fk.ref_table)];
         let mut o = Map::new();
         if fk.columns != [format!("{}_id", singular(&fk.ref_table))] {
@@ -203,6 +218,10 @@ impl Rec {
         if let Some(a) = fk.on_update {
             o.insert(":on_update".into(), opt_sym(action(a)));
         }
+        if fk.if_exists {
+            let key = if adding { ":if_not_exists" } else { ":if_exists" };
+            o.insert(key.into(), json!(true));
+        }
         if !o.is_empty() {
             args.push(Value::Object(o));
         }
@@ -227,13 +246,20 @@ impl Rec {
                 self.block_of(Some(spec)),
             ),
             RecordedOp::DropTable {
-                name, definition, ..
+                name,
+                definition,
+                if_exists,
             } => {
                 let mut args = definition
                     .as_ref()
                     .map_or_else(|| vec![self.n(name)], |s| self.table_args(s));
                 if args.is_empty() {
                     args.push(self.n(name));
+                }
+                if *if_exists {
+                    args.push(json!({ ":if_exists": true }));
+                } else if self.empty_opts && args.len() == 1 {
+                    args.push(json!({}));
                 }
                 three("drop_table", args, self.block_of(definition.as_ref()))
             }
@@ -250,6 +276,11 @@ impl Rec {
                 column: Some(column),
                 ..
             } => {
+                let skip = match op {
+                    RecordedOp::AddColumn { if_not_exists, .. } => (*if_not_exists, ":if_not_exists"),
+                    RecordedOp::RemoveColumn { if_exists, .. } => (*if_exists, ":if_exists"),
+                    _ => (false, ""),
+                };
                 let verb = if matches!(op, RecordedOp::AddColumn { .. }) {
                     "add_column"
                 } else {
@@ -260,7 +291,9 @@ impl Rec {
                     self.n(&column.name),
                     opt_sym(self.ty.unwrap_or_else(|| type_name(&column.ty))),
                 ];
-                if self.empty_opts {
+                if skip.0 {
+                    args.push(json!({ skip.1: true }));
+                } else if self.empty_opts {
                     args.push(json!({}));
                 }
                 three(verb, args, Value::Null)
@@ -301,9 +334,9 @@ impl Rec {
                     three("remove_index", args, Value::Null)
                 }
             }
-            RecordedOp::AddForeignKey(fk) => two("add_foreign_key", self.fk_args(fk)),
+            RecordedOp::AddForeignKey(fk) => two("add_foreign_key", self.fk_args(fk, true)),
             RecordedOp::RemoveForeignKey(fk) => {
-                three("remove_foreign_key", self.fk_args(fk), Value::Null)
+                three("remove_foreign_key", self.fk_args(fk, false), Value::Null)
             }
             RecordedOp::AddReference(r) | RecordedOp::RemoveReference(r) => {
                 let verb = if matches!(op, RecordedOp::AddReference(_)) {
@@ -318,24 +351,116 @@ impl Rec {
                 }
                 three(verb, args, Value::Null)
             }
-            RecordedOp::AddCheck { table, name, sql } => three(
-                "add_check_constraint",
+            RecordedOp::AddCheck {
+                table,
+                name,
+                sql,
+                if_not_exists,
+            } => {
+                let mut options = Map::new();
+                options.insert(":name".into(), json!(check_name(table, name)));
+                if *if_not_exists {
+                    options.insert(":if_not_exists".into(), json!(true));
+                }
+                three(
+                    "add_check_constraint",
+                    vec![self.n(table), json!(sql), Value::Object(options)],
+                    Value::Null,
+                )
+            }
+            RecordedOp::RemoveCheck {
+                table,
+                name,
+                sql,
+                if_exists,
+            } => {
+                let mut options = Map::new();
+                options.insert(":name".into(), json!(check_name(table, name)));
+                if *if_exists {
+                    options.insert(":if_exists".into(), json!(true));
+                }
+                three(
+                    "remove_check_constraint",
+                    vec![self.n(table), json!(sql), Value::Object(options)],
+                    Value::Null,
+                )
+            }
+            RecordedOp::ChangeTable { table, .. } => {
+                three("change_table", vec![self.n(table)], Value::Null)
+            }
+            RecordedOp::ChangeTableComment { table, from, to } => two(
+                "change_table_comment",
+                vec![self.n(table), json!({ ":from": from, ":to": to })],
+            ),
+            RecordedOp::ChangeColumnComment {
+                table,
+                column,
+                from,
+                to,
+            } => two(
+                "change_column_comment",
                 vec![
                     self.n(table),
-                    json!(sql),
-                    json!({ ":name": check_name(table, name) }),
+                    self.n(column),
+                    json!({ ":from": from, ":to": to }),
                 ],
-                Value::Null,
             ),
-            RecordedOp::RemoveCheck { table, name, sql } => three(
-                "remove_check_constraint",
-                vec![
-                    self.n(table),
-                    json!(sql),
-                    json!({ ":name": check_name(table, name) }),
-                ],
-                Value::Null,
-            ),
+            RecordedOp::AddUniqueConstraint(u) | RecordedOp::RemoveUniqueConstraint(u) => {
+                let verb = if matches!(op, RecordedOp::AddUniqueConstraint(_)) {
+                    "add_unique_constraint"
+                } else {
+                    "remove_unique_constraint"
+                };
+                let mut args = vec![self.n(&u.table)];
+                if !u.columns.is_empty() {
+                    args.push(json!(u.columns));
+                }
+                let mut o = Map::new();
+                if let Some(d) = u.deferrable {
+                    o.insert(":deferrable".into(), deferral(d));
+                }
+                if u.name_given {
+                    o.insert(":name".into(), json!(u.name));
+                }
+                if u.nulls_not_distinct {
+                    o.insert(":nulls_not_distinct".into(), json!(true));
+                }
+                if let Some(index) = &u.using_index {
+                    o.insert(":using_index".into(), json!(index));
+                }
+                if !o.is_empty() {
+                    args.push(Value::Object(o));
+                }
+                three(verb, args, Value::Null)
+            }
+            RecordedOp::AddExclusionConstraint(e) | RecordedOp::RemoveExclusionConstraint(e) => {
+                let verb = if matches!(op, RecordedOp::AddExclusionConstraint(_)) {
+                    "add_exclusion_constraint"
+                } else {
+                    "remove_exclusion_constraint"
+                };
+                let mut args = vec![self.n(&e.table)];
+                if !e.expression.is_empty() {
+                    args.push(json!(e.expression));
+                }
+                let mut o = Map::new();
+                if let Some(using) = &e.using {
+                    o.insert(":using".into(), opt_sym(using));
+                }
+                if let Some(predicate) = &e.where_ {
+                    o.insert(":where".into(), json!(predicate));
+                }
+                if let Some(d) = e.deferrable {
+                    o.insert(":deferrable".into(), deferral(d));
+                }
+                if e.name_given {
+                    o.insert(":name".into(), json!(e.name));
+                }
+                if !o.is_empty() {
+                    args.push(Value::Object(o));
+                }
+                three(verb, args, Value::Null)
+            }
             RecordedOp::CreateEnum { name, values } => three(
                 "create_enum",
                 vec![opt_sym(name), json!(values)],

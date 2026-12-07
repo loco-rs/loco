@@ -7,7 +7,7 @@
 //! Not ported (GAPS-PP): the `polymorphic: { default: .. }` and
 //! `polymorphic: true, null: false` rows, because `TableBuilder::morph` has no
 //! options for the type column.
-use loco_orm_conformance::mig::Mig;
+use loco_orm_conformance::mig::{self, Mig};
 use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
@@ -335,4 +335,44 @@ async fn migration__references_statements__test_creates_reference_type_column_wi
     let kind = string_column(&mut m, "taggable_type").await && kind.is_some_and(|c| !c.null);
     check("L64", &id);
     check("L65", &kind);
+}
+
+// ---- `if_exists` / `if_not_exists` (D229) ------------------------------------------------
+
+#[tokio::test]
+async fn migration__references_statements__test_responds_to_if_exists_option() {
+    let mut m = setup().await;
+    with_polymorphic_column(&mut m).await;
+    m.apply(|s| {
+        s.remove_morph(TABLE, "nonexistent", |r| {
+            r.if_exists();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("remove_reference if_exists: {e}"));
+    // `assert_nothing_raised` records `nil` (PostgreSQL) or the rebuilt copy's name
+    // (SQLite) when nothing was there to remove.
+    let unchanged = !integer_column(&mut m, "nonexistent_id").await
+        && string_column(&mut m, "supplier_type").await;
+    check(
+        "L135",
+        &mig::returned(unchanged, mig::altered(m.dialect(), TABLE)),
+    );
+}
+
+#[tokio::test]
+async fn migration__references_statements__test_responds_to_if_not_exists_option() {
+    let mut m = setup().await;
+    with_polymorphic_column(&mut m).await;
+    m.apply(|s| {
+        s.add_morph(TABLE, "supplier", |r| {
+            r.if_not_exists();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_reference if_not_exists: {e}"));
+    // Both columns were there: `add_reference` returns `nil`.
+    let kept = integer_column(&mut m, "supplier_id").await
+        && string_column(&mut m, "supplier_type").await;
+    check("L143", &mig::returned(kept, serde_json::Value::Null));
 }

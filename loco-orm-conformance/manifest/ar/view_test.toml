@@ -97,7 +97,7 @@ area = "migrations"
 ruby = "test_does_not_dump_view_as_table"
 class = "ViewBehavior"
 kind = "def"
-status = "deferred(schema-dump)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R10)"]
 
@@ -183,7 +183,7 @@ area = "migrations"
 ruby = "test_does_not_dump_view_as_table"
 class = "ViewWithoutPrimaryKeyTest"
 kind = "def"
-status = "deferred(schema-dump)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R10)"]
 

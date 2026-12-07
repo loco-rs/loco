@@ -8,7 +8,7 @@ use crate::ast::ddl::DdlOp;
 use super::recorded::{
     ColumnSpec, IndexSpec, JoinTableSpec, MorphSpec, RecordedOp, TimestampsSpec,
 };
-use super::schema::{singular, ColumnBuilder, DefaultValue, Op, Schema, TableBuilder};
+use super::schema::{modes_swapped, singular, ColumnBuilder, DefaultValue, Op, Schema, TableBuilder};
 
 /// One `Op` from `ops`: their steps in order, and their inverse steps in reverse
 /// order (none when one of them has no inverse).
@@ -27,6 +27,19 @@ fn fold(recorded: RecordedOp, inverse: RecordedOp, target: &str, ops: &[Op]) -> 
         irreversible: false,
         only: None,
     }
+}
+
+/// The steps of `op`, and of its inverse, as one bulk `ALTER TABLE` on `table`.
+fn bulked(mut op: Op, table: &str) -> Op {
+    let wrap = |steps: Vec<DdlOp>| {
+        vec![DdlOp::Bulk {
+            table: table.to_owned(),
+            ops: steps,
+        }]
+    };
+    op.steps = wrap(op.steps);
+    op.inverse = op.inverse.map(|(recorded, steps)| (recorded, wrap(steps)));
+    op
 }
 
 /// The same operation, run the other way.
@@ -83,6 +96,7 @@ pub struct JoinTable<'s, C = fn(&mut ColumnBuilder)> {
     tables: [String; 2],
     table_name: Option<String>,
     columns: C,
+    if_exists: bool,
 }
 
 impl<C> std::fmt::Debug for JoinTable<'_, C> {
@@ -109,7 +123,15 @@ impl<'s, C: Fn(&mut ColumnBuilder)> JoinTable<'s, C> {
             tables: self.tables,
             table_name: self.table_name,
             columns: f,
+            if_exists: self.if_exists,
         }
+    }
+
+    /// `drop_join_table(.., if_exists: true)`: drops nothing when the table is not
+    /// there. Dropping only.
+    pub const fn if_exists(mut self) -> Self {
+        self.if_exists = true;
+        self
     }
 
     /// Create the table; inverse `drop`.
@@ -120,7 +142,14 @@ impl<'s, C: Fn(&mut ColumnBuilder)> JoinTable<'s, C> {
 
     /// Drop the table, given the same definition as `create`; inverse `create`.
     pub fn drop(mut self, f: impl FnOnce(&mut TableBuilder)) {
-        let op = flip(self.op(f));
+        let mut op = flip(self.op(f));
+        if self.if_exists {
+            for step in &mut op.steps {
+                if let DdlOp::DropTable { cond, .. } = step {
+                    cond.skip = true;
+                }
+            }
+        }
         self.schema.push(op);
     }
 
@@ -165,6 +194,7 @@ pub struct MorphBuilder {
     null: bool,
     index: bool,
     type_default: DefaultValue,
+    if_exists: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -181,6 +211,7 @@ impl MorphBuilder {
             null: false,
             index: true,
             type_default: DefaultValue::none(),
+            if_exists: false,
         }
     }
 
@@ -208,6 +239,20 @@ impl MorphBuilder {
         self
     }
 
+    /// `add_reference(.., polymorphic: true, if_not_exists: true)`: each column and
+    /// the index are skipped when already there.
+    pub const fn if_not_exists(&mut self) -> &mut Self {
+        self.if_exists = true;
+        self
+    }
+
+    /// `remove_reference(.., polymorphic: true, if_exists: true)`: each part is
+    /// skipped when it is not there.
+    pub const fn if_exists(&mut self) -> &mut Self {
+        self.if_exists = true;
+        self
+    }
+
     /// Whether the pair gets an index (default `true`).
     pub const fn index(&mut self, index: bool) -> &mut Self {
         self.index = index;
@@ -218,13 +263,13 @@ impl MorphBuilder {
         let kind = format!("{name}_type");
         let id = format!("{name}_id");
         let mut inner = Schema::new();
-        inner.add_column(table, &kind, |c| {
+        let kind_column = |c: &mut ColumnBuilder| {
             c.string().default(self.type_default.clone());
             if self.null {
                 c.null();
             }
-        });
-        inner.add_column(table, &id, |c| {
+        };
+        let id_column = |c: &mut ColumnBuilder| {
             match self.key {
                 Key::BigInt => c.big_integer(),
                 Key::Uuid => c.uuid(),
@@ -233,9 +278,19 @@ impl MorphBuilder {
             if self.null {
                 c.null();
             }
-        });
+        };
+        if self.if_exists {
+            inner.add_column_if_not_exists(table, &kind, kind_column);
+            inner.add_column_if_not_exists(table, &id, id_column);
+        } else {
+            inner.add_column(table, &kind, kind_column);
+            inner.add_column(table, &id, id_column);
+        }
         if self.index {
-            inner.add_index(table, [kind.as_str(), id.as_str()]);
+            let index = inner.add_index(table, [kind.as_str(), id.as_str()]);
+            if self.if_exists {
+                index.if_not_exists();
+            }
         }
         let ops = schema.absorb(&inner);
         let index = match ops.get(2).map(|op| &op.recorded) {
@@ -272,6 +327,7 @@ impl Schema {
             tables: [a.to_owned(), b.to_owned()],
             table_name: None,
             columns: |_| {},
+            if_exists: false,
         }
     }
 
@@ -331,11 +387,15 @@ impl Schema {
             created_at,
             updated_at,
         };
-        fold(
-            RecordedOp::AddTimestamps(spec.clone()),
-            RecordedOp::RemoveTimestamps(spec),
-            &format!("{table}.created_at,updated_at"),
-            &ops,
+        // Both columns in one `ALTER TABLE` where the database can (Rails `add_columns`).
+        bulked(
+            fold(
+                RecordedOp::AddTimestamps(spec.clone()),
+                RecordedOp::RemoveTimestamps(spec),
+                &format!("{table}.created_at,updated_at"),
+                &ops,
+            ),
+            table,
         )
     }
 
@@ -355,6 +415,7 @@ impl Schema {
         let mut m = MorphBuilder::new();
         f(&mut m);
         let op = flip(m.op(table, name, self));
+        let op = if m.if_exists { modes_swapped(op) } else { op };
         self.push(op);
     }
 }

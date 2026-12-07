@@ -573,7 +573,7 @@
       "where": "cloud session_01GMTETiTqGE13ubbhrxgqty",
       "decision": "D229",
       "merged": false,
-      "status": "r2 sent back (73edd7c): protected env, partial-gap ports"
+      "status": "accepted r2 805e3ed, merged for verify 64 (+D238)"
     },
     "QL": {
       "where": "cloud session_01GMTETgXetJAmuTCyMmBdWS",
@@ -600,6 +600,27 @@
       "where": "cloud session_01GMTETgb71N78y8rcSzBCAM",
       "decision": "D237",
       "merged": false
+    },
+    "M2": {
+      "where": "cloud session_01GMTETgdnjmyccDumYgCnFV",
+      "decision": "D239",
+      "guide": "130",
+      "merged": false,
+      "status": "running (migration remainders, 49 rows)"
+    },
+    "DY": {
+      "where": "cloud session_01GMTETgDnMSfYrpeCmjcPnW",
+      "decision": "D240",
+      "guide": "131",
+      "merged": false,
+      "status": "running (dirty tracking + small query features, ~39 rows)"
+    },
+    "SG": {
+      "where": "cloud session_01GMTETfnGwUkPn9TnBRJyf7",
+      "decision": "D241",
+      "guide": "132",
+      "merged": false,
+      "status": "running (signed ids + token_for, 55 rows, message verifier with hmac/sha2)"
     }
   },
   "parked": false,
@@ -655,6 +676,6 @@
     "url": "https://claude.ai/artifact/QZUpbosLoFdNLrWmRnLazw"
   },
   "verify_34": "failed: V4 hung 3.5h in associations (Postgres) after has_one test_create failed (pre-known_gap commit 437ef87); killed. Harness hang fix delegated as D132.",
-  "next_decision": "D238",
+  "next_decision": "D242",
   "verify_note": "Verify needs CARGO_BUILD_JOBS=1 since CK: conformance lib + lib-test compiled concurrently exceed 15GB (SIGKILL). Shrinking the conformance crate is a batch-boundary item."
 }

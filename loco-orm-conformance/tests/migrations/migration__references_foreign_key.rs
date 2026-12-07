@@ -11,7 +11,7 @@
 //! The two polymorphic `foreign_key: true` rows are compile-fail cases
 //! (`tests/ui/mig_migration__references_foreign_key__*`).
 use crate::catx;
-use loco_orm_conformance::mig::{Mig, Sym};
+use loco_orm_conformance::mig::{self, Mig, Sym};
 use loco_orm_conformance::prelude::*;
 
 async fn setup() -> Mig {
@@ -413,4 +413,140 @@ async fn migration__references_foreign_key__test_deferrable_and_on_delete_update
         })
         .collect();
     check("L103", &fks);
+}
+
+// ---- `if_exists` / `if_not_exists` (D229) ------------------------------------------------
+
+#[tokio::test]
+async fn migration__references_foreign_key__test_remove_reference_responds_to_if_exists_option() {
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.create_table("testings", |t| {
+            t.id();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    m.apply(|s| {
+        s.remove_reference("testings", "nonexistent_id", "nonexistents")
+            .if_exists();
+    })
+    .await
+    .unwrap_or_else(|e| panic!("remove_reference if_exists: {e}"));
+    // `assert_nothing_raised` records `nil`: the table is as it was.
+    let unchanged = m.catalog().column_names("testings").await == ["id"];
+    check("L217", &mig::returned(unchanged, serde_json::Value::Null));
+}
+
+#[tokio::test]
+async fn migration__references_foreign_key__test_add_reference_responds_to_if_not_exists_option() {
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.create_table("testings", |t| {
+            t.id();
+            t.references("testing_id", "testings");
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    m.apply(|s| {
+        s.add_reference("testings", "testing_id", "testings")
+            .if_not_exists();
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_reference if_not_exists: {e}"));
+    let once = m.catalog().column_names("testings").await == ["id", "testing_id"]
+        && m.catalog().foreign_keys("testings").await.len() == 1;
+    check(
+        "L227",
+        &mig::returned(once, mig::altered(m.dialect(), "testings")),
+    );
+}
+
+// ---- references under a table name prefix or suffix, and `pluralize_table_names` (D229) ---
+
+use loco_orm::migrate::{Migrations, Migrator, TableNames};
+use loco_orm_conformance::mig::Step;
+
+/// `CreateDogsMigration`: `dog_owners`, and `dogs` referencing it.
+fn dogs() -> Step {
+    Step::new(|s| {
+        s.create_table("dog_owners", |t| {
+            t.id();
+        });
+        s.create_table("dogs", |t| {
+            t.id();
+            t.references("dog_owner_id", "dog_owners");
+        });
+    })
+}
+
+async fn dog_keys(names: &TableNames, table: &str) -> (Mig, usize) {
+    let mut m = Mig::new().await;
+    Migrator::new(
+        m.db(),
+        Migrations::new()
+            .table_names(names)
+            .add(1, "create_dogs", dogs()),
+    )
+    .up()
+    .await
+    .unwrap_or_else(|e| panic!("migrate up: {e}"));
+    let keys = m.catalog().foreign_keys(table).await.len();
+    (m, keys)
+}
+
+#[tokio::test]
+async fn migration__references_foreign_key__test_references_foreign_key_with_prefix() {
+    if rails_skipped() {
+        return;
+    }
+    let (_m, keys) = dog_keys(&TableNames::new("p_", ""), "p_dogs").await;
+    check("L246", &keys);
+}
+
+#[tokio::test]
+async fn migration__references_foreign_key__test_references_foreign_key_with_suffix() {
+    if rails_skipped() {
+        return;
+    }
+    let (_m, keys) = dog_keys(&TableNames::new("", "_s"), "dogs_s").await;
+    check("L256", &keys);
+}
+
+#[tokio::test]
+async fn migration__references_foreign_key__test_foreign_key_methods_respect_pluralize_table_names()
+{
+    if rails_skipped() {
+        return;
+    }
+    let mut m = setup().await;
+    // `pluralize_table_names = false`: `t.references :testing` points at `testing`, not
+    // `testings`. A table is always named in full here.
+    m.apply(|s| {
+        s.create_table("testing", |t| {
+            t.id();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    m.apply(|s| {
+        s.change_table("testing_parents", |t| {
+            t.references("testing_id", "testing");
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("change_table: {e}"));
+    let fks = triples(&mut m, "testing_parents").await;
+    let fk = fks.first();
+    check("L203", &fk.map(|f| f.0.clone()));
+    check("L204", &fk.map(|f| f.1.clone()));
+    let before = triples(&mut m, "testing_parents").await.len();
+    m.apply(|s| {
+        s.remove_reference("testing_parents", "testing_id", "testing");
+    })
+    .await
+    .unwrap_or_else(|e| panic!("remove_reference: {e}"));
+    let after = triples(&mut m, "testing_parents").await.len();
+    check("L206", &(after as i64 - before as i64));
 }

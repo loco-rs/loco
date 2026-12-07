@@ -154,7 +154,13 @@ impl Mig {
         f: impl Fn(&mut Schema) + Send + Sync + 'static,
     ) -> loco_orm::Result<Vec<Applied>> {
         self.steps.push(Step::new(f));
-        Migrator::new(&self.db, self.migrations()).up().await
+        let result = Migrator::new(&self.db, self.migrations()).up().await;
+        if result.is_err() {
+            // A `connection.<op>` that raised changed nothing; the failed step must
+            // not run again with the next one (D229).
+            self.steps.pop();
+        }
+        result
     }
 
     /// [`Mig::apply`], returning how many statements each of the step's operations
@@ -186,6 +192,35 @@ impl Mig {
                 }
             })
             .up()
+            .await?;
+        let counts = std::mem::take(&mut *seen.lock().unwrap_or_else(PoisonError::into_inner));
+        Ok(counts)
+    }
+
+    /// [`Mig::revert_last`], returning how many statements each of the step's operations
+    /// sent: Rails' `assert_queries_count` around `migration.migrate(:down)`.
+    ///
+    /// # Errors
+    /// What the runner returns.
+    pub async fn revert_counted(&self) -> loco_orm::Result<Vec<u32>> {
+        let version = i64::try_from(self.steps.len()).unwrap_or(i64::MAX);
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let log = seen.clone();
+        Migrator::new(&self.db, self.migrations())
+            .on_event(move |e| {
+                if let Event::OperationFinished {
+                    version: v,
+                    statements,
+                    ..
+                } = e
+                    && *v == version
+                {
+                    log.lock()
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .push(*statements);
+                }
+            })
+            .down(1)
             .await?;
         let counts = std::mem::take(&mut *seen.lock().unwrap_or_else(PoisonError::into_inner));
         Ok(counts)
@@ -398,4 +433,38 @@ async fn pg_scratch() -> Result<String, sqlx::Error> {
         .await?;
     admin.close().await?;
     Ok(name)
+}
+
+/// What an `assert_nothing_raised { .. }` block records, given that the effect the Rails
+/// test relies on holds in the scratch database (D229): the block's own return value
+/// when it does, a marker no recording equals when it does not. Rails' return value is
+/// the adapter's (`nil`, a `PG::Result`, a list of table names), so a port reads the
+/// effect from the database and states the value Rails returns for it.
+#[must_use]
+pub fn returned(effect_held: bool, value: Value) -> Value {
+    if effect_held {
+        value
+    } else {
+        json!({ "__effect_missing": true })
+    }
+}
+
+/// What SQLite's `alter_table` returns for an `ALTER` it did by rebuilding `table`: the
+/// copy's name, `a<table>`. PostgreSQL's value is a `PG::Result` or `nil`.
+#[must_use]
+pub fn altered(dialect: Dialect, table: &str) -> Value {
+    match dialect {
+        Dialect::Sqlite => json!([format!("a{table}")]),
+        Dialect::Postgres => Value::Null,
+    }
+}
+
+/// What an `assert_nothing_raised { add_index(..) }` returns on SQLite: `[]`. (PostgreSQL's
+/// is a `PG::Result`, which the trace marks opaque.)
+#[must_use]
+pub fn created(dialect: Dialect) -> Value {
+    match dialect {
+        Dialect::Sqlite => json!([]),
+        Dialect::Postgres => Value::Null,
+    }
 }

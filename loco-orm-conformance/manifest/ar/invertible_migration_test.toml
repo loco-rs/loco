@@ -111,7 +111,7 @@ area = "migrations"
 ruby = "test_migrate_revert_change_column_comment"
 class = "ActiveRecord::InvertibleMigrationTest"
 kind = "def"
-status = "deferred(schema-comments)"
+status = "port"
 
 [[test]]
 id = "invertible_migration__test_migrate_revert_change_table_comment"
@@ -120,7 +120,7 @@ area = "migrations"
 ruby = "test_migrate_revert_change_table_comment"
 class = "ActiveRecord::InvertibleMigrationTest"
 kind = "def"
-status = "deferred(schema-comments)"
+status = "port"
 
 [[test]]
 id = "invertible_migration__test_migrate_enable_and_disable_extension"
@@ -192,7 +192,7 @@ area = "migrations"
 ruby = "test_migrate_down_with_table_name_prefix"
 class = "ActiveRecord::InvertibleMigrationTest"
 kind = "def"
-status = "deferred(table-name-prefix)"
+status = "port"
 
 [[test]]
 id = "invertible_migration__test_migrations_can_handle_foreign_keys_to_specific_tables"
@@ -237,7 +237,7 @@ area = "migrations"
 ruby = "test_migrate_revert_add_unique_constraint_with_invalid_option"
 class = "ActiveRecord::InvertibleMigrationTest"
 kind = "def"
-status = "deferred(unique-constraint)"
+status = "port"
 
 [[test]]
 id = "invertible_migration__test_migrate_revert_add_foreign_key_with_invalid_option"
