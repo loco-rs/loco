@@ -119,7 +119,7 @@ ruby = "test_singleton_has_many_through"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
 status = "na(R17)"
-decision = "D61"
+decision = "D205"
 tags = ["spec:12.1", "t4:was:port"]
 
 [[test]]
@@ -152,7 +152,7 @@ ruby = "test_no_pk_join_model_callbacks"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
 status = "na(R17)"
-decision = "D61"
+decision = "D205"
 tags = ["was:na(R18)", "h3:was:deferred(association-callbacks)", "spec:12.1", "t4:was:port"]
 
 [[test]]
@@ -227,7 +227,7 @@ ruby = "test_delete_all_on_association_clears_scope"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D61"
+decision = "D205"
 tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
@@ -291,7 +291,7 @@ ruby = "test_associate_new_by_building"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
 status = "na(R17)"
-decision = "D61"
+decision = "D205"
 tags = ["was:na(R18)", "spec:12.7", "na:was:port"]
 
 [[test]]
@@ -302,7 +302,7 @@ ruby = "test_build_then_save_with_has_many_inverse"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
 status = "na(R17)"
-decision = "D61"
+decision = "D205"
 tags = ["was:na(R18)", "spec:12.7", "na:was:port"]
 
 [[test]]
@@ -313,7 +313,7 @@ ruby = "test_build_then_save_with_has_one_inverse"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
 status = "na(R17)"
-decision = "D61"
+decision = "D205"
 tags = ["was:na(R18)", "spec:12.7", "na:was:port"]
 
 [[test]]
@@ -324,7 +324,7 @@ ruby = "test_build_then_remove_then_save"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
 status = "na(R17)"
-decision = "D61"
+decision = "D205"
 tags = ["was:na(R18)", "spec:12.7", "na:was:port"]
 
 [[test]]
@@ -335,7 +335,7 @@ ruby = "test_both_parent_ids_set_when_saving_new"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
 status = "na(R17)"
-decision = "D61"
+decision = "D205"
 tags = ["was:na(R18)", "spec:12.7", "na:was:port"]
 
 [[test]]
@@ -592,7 +592,7 @@ ruby = "test_replace_order_is_preserved"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D61"
+decision = "D205"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -603,7 +603,7 @@ ruby = "test_replace_by_id_order_is_preserved"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D61"
+decision = "D205"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -636,7 +636,7 @@ ruby = "test_associate_with_create_and_no_options"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D61"
+decision = "D205"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -801,7 +801,7 @@ ruby = "test_get_ids_for_has_many_through_with_conditions_should_not_preload"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
 status = "na(R17)"
-decision = "D61"
+decision = "D205"
 tags = ["t4:was:port", "spec:12.4"]
 
 [[test]]
@@ -812,7 +812,7 @@ ruby = "test_get_ids_for_loaded_associations"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D61"
+decision = "D205"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -823,7 +823,7 @@ ruby = "test_get_ids_for_unloaded_associations_does_not_load_them"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D61"
+decision = "D205"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -843,7 +843,7 @@ ruby = "test_has_many_through_uses_the_through_model_to_create_transactions"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
 status = "na(R17)"
-decision = "D61"
+decision = "D205"
 tags = ["was:na(R08)", "t1e:was:port", "h3:was:deferred(callback-chain)", "t4:was:port", "spec:12.10"]
 
 [[test]]
@@ -1104,7 +1104,7 @@ ruby = "test_through_association_readonly_should_be_false"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
 status = "na(R17)"
-decision = "D61"
+decision = "D205"
 tags = ["spec:type-guaranteed:no-readonly", "na:was:port"]
 
 [[test]]
@@ -1343,7 +1343,7 @@ ruby = "test_assign_array_to_new_record_builds_join_records"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
 status = "na(R17)"
-decision = "D61"
+decision = "D205"
 tags = ["was:na(R18)", "spec:12.7", "na:was:port"]
 
 [[test]]
@@ -1457,7 +1457,7 @@ ruby = "test_has_many_through_associations_on_new_records_use_null_relations"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
 status = "compile-fail"
-decision = "D61"
+decision = "D205"
 tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
@@ -1556,7 +1556,7 @@ ruby = "test_has_many_through_with_scope_that_should_not_be_fully_merged"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
 status = "na(R17)"
-decision = "D61"
+decision = "D205"
 tags = ["spec:12.7", "na:was:port"]
 
 [[test]]
@@ -1630,7 +1630,7 @@ ruby = "test_through_scope_is_affected_by_unscoping"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
 status = "na(R17)"
-decision = "D61"
+decision = "D205"
 tags = ["was:na(R06)", "spec:type-guaranteed:no-ambient-scope", "na:was:port"]
 
 [[test]]
@@ -1641,7 +1641,7 @@ ruby = "test_through_scope_isnt_affected_by_scoping"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
 status = "na(R17)"
-decision = "D61"
+decision = "D205"
 tags = ["was:na(R06)", "spec:type-guaranteed:no-ambient-scope", "na:was:port"]
 
 [[test]]
@@ -1683,7 +1683,7 @@ ruby = "test_single_has_many_through_association_with_unpersisted_parent_instanc
 class = "HasManyThroughAssociationsTest"
 kind = "def"
 status = "na(R17)"
-decision = "D61"
+decision = "D205"
 tags = ["was:na(R18)", "spec:12.7", "na:was:port"]
 
 [[test]]
@@ -1694,7 +1694,7 @@ ruby = "test_nested_has_many_through_association_with_unpersisted_parent_instanc
 class = "HasManyThroughAssociationsTest"
 kind = "def"
 status = "na(R17)"
-decision = "D61"
+decision = "D205"
 tags = ["was:na(R18)", "spec:12.7", "na:was:port"]
 
 [[test]]
@@ -1747,7 +1747,7 @@ ruby = "test_loading_cpk_association_with_unpersisted_owner"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
 status = "compile-fail"
-decision = "D61"
+decision = "D205"
 tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
