@@ -1,12 +1,12 @@
 diff --git a/loco-orm/src/load.rs b/loco-orm/src/load.rs
 --- a/loco-orm/src/load.rs
 +++ b/loco-orm/src/load.rs
-@@ -305,7 +305,7 @@
+@@ -304,7 +304,7 @@
+ 
      fn merge_filter(&mut self, other: Option<Node>, replace: bool) {
          self.filter = match (self.filter.take(), other) {
-             (a, b) if replace => crate::query::merge_terms(a, b),
--            (Some(a), Some(b)) => Some(a.and(b)),
-+            (Some(a), Some(_)) => Some(a),
+-            (a, b) if replace => crate::query::merge_terms(a, b),
++            (a, b) if replace => b.or(a),
+             (Some(a), Some(b)) => Some(a.and(b)),
              (a, b) => a.or(b),
          };
-     }

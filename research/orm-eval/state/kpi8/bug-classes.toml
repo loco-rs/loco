@@ -188,10 +188,10 @@ patch = "patches/eager-load-duplicate-parent-keys.patch"
 statement = "eager loading keeps only the last child of each parent"
 
 [[class]]
-id = "relation-scope-lost-on-merge"
+id = "default-scope-dropped-by-relation-scope"
 file = "loco-orm/src/load.rs"
-patch = "patches/relation-scope-lost-on-merge.patch"
-statement = "a relation scope is dropped when merged with the target's default scope (through hops)"
+patch = "patches/default-scope-dropped-by-relation-scope.patch"
+statement = "a relation that has a scope of its own drops the target's default scope (soft-deleted rows return)"
 
 [[class]]
 id = "default-scope-not-on-relations"
