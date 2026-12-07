@@ -23,6 +23,11 @@ AREAS = ("arel",) + IN_SCOPE
 STATUS_RE = re.compile(
     r"^(?:untriaged|port|compile-fail|na\((?P<reason>R\d\d)\)|deferred\((?P<feature>[a-z0-9_:.-]+)\))$")
 IDENT_RE = re.compile(r"^[a-z][a-z0-9_]*$")
+ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
+TRYBUILD_RE = re.compile(r"^test tests/ui/(?P<name>[A-Za-z0-9_]+)\.rs(?: \[should fail to compile\])? \.\.\. (?P<res>\S+)")
+# loco-orm-conformance/tests/ui.rs: one probe per compile-fail row, `<area prefix>_<manifest id>.rs`
+# (or the id itself when it already starts with the prefix).
+UI_PREFIXES = ("mig", "arel", "associations", "relation", "callbacks", "persistence")
 LIBTEST_RE = re.compile(r"^test (?P<name>\S+) \.\.\. (?P<res>ok|FAILED|ignored)\b")
 RESULTS_RE = re.compile(r"^tests-(?P<suite>[a-z0-9_]+)-(?P<dialect>sqlite|postgres)(?:-(?P<variant>[a-z0-9_]+))?\.txt$")
 
@@ -75,7 +80,19 @@ def parse_libtest(path):
     res = {}
     with open(path, encoding="utf-8", errors="replace") as f:
         for line in f:
-            m = LIBTEST_RE.match(line.rstrip("\n"))
+            line = ANSI_RE.sub("", line).rstrip("\n")
+            # trybuild (compile-fail probes, D211): `test tests/ui/<id>.rs [should fail to compile] ... ok`;
+            # the row id is the probe's file stem. Only `ok` (error matched its .stderr) is a pass.
+            t = TRYBUILD_RE.match(line)
+            if t:
+                v = "ok" if t.group("res") == "ok" else "FAILED"
+                stem = t.group("name")
+                res[stem] = v
+                for pre in UI_PREFIXES:
+                    if stem.startswith(pre + "_") and not stem.startswith(pre + "__"):
+                        res[stem[len(pre) + 1:]] = v
+                continue
+            m = LIBTEST_RE.match(line)
             if m and " - " not in line:  # doctests look like `path - item (line N)`
                 res[m.group("name").rsplit("::", 1)[-1]] = m.group("res")
     return res
