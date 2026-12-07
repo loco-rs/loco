@@ -893,6 +893,8 @@ impl<'a> Migrator<'a> {
                 restored?;
             }
         }
+        // Rails clears the schema cache after a migration: what an index check read is stale.
+        self.db.clear_schema_cache();
         if !ran? {
             return Ok(None);
         }

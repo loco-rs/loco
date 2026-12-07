@@ -601,14 +601,12 @@ async fn covered_by_unique_index<M: Model, E: Executor>(
     db: &E,
     spec: &crate::validate::UniqueSpec<'_>,
 ) -> Result<bool> {
-    use crate::migrate::reflect::Reflect;
     let indexes = match db.__hooks().and_then(|hooks| hooks.cached_indexes(M::TABLE)) {
         Some(indexes) => indexes,
         None => {
             // Only the shapes that can make a check unnecessary are kept: unique, with no
             // predicate and no expression key.
-            let read: Vec<Vec<String>> = db
-                .schema_internal()
+            let read: Vec<Vec<String>> = crate::migrate::reflect::SchemaReader::internal(db)
                 .indexes(M::TABLE)
                 .await?
                 .into_iter()

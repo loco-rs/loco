@@ -2351,7 +2351,7 @@ the ambient connection (R07) and have no counterpart.
   not queried only when a unique, non-partial, non-expression index over a subset of those columns exists
   (schema reflection, §10.7, read once per pool, forgotten by `db.clear_schema_cache()`). `conditions`,
   `case_insensitive` and `case_sensitive` always query. The read is `Statement::internal`: not reported to
-  `on_statement`, as Rails' `SCHEMA` statements are left out of query counts.
+  `on_statement`, as Rails' `SCHEMA` statements are left out of query counts; query logs still comment it (Rails does). A migration run clears the schema cache after each migration.
 
 ## 8. Errors
 

@@ -340,6 +340,29 @@ async fn unique_checks(db: &Db, ddl: &[&str]) -> Result<()> {
     Ok(())
 }
 
+struct AddTitleIndex;
+impl loco_orm::migrate::prelude::Change for AddTitleIndex {
+    fn change(&self, s: &mut loco_orm::migrate::prelude::Schema) {
+        s.add_index("ql_items", "title").unique();
+    }
+}
+
+/// A migration run clears the schema cache (Rails does after each migration): an index it adds
+/// changes whether the validation asks.
+async fn migration_checks(db: &Db, ddl: &[&str]) -> Result<()> {
+    reset(db, ddl).await?;
+    let seen = listen(db);
+    let one = Item::new().title("abc").create(db).await?;
+    let (_, count) = counted(&seen, one.clone().change().body("x").validate_with(db)).await;
+    assert_eq!(count, 1, "no index yet: the check asks (and the empty index list is cached)");
+    let migrations = loco_orm::migrate::prelude::Migrations::new().add(1, "add_title_index", AddTitleIndex);
+    loco_orm::migrate::Migrator::new(db, migrations).up().await?;
+    let (_, count) = counted(&seen, one.clone().change().body("x").validate_with(db)).await;
+    assert_eq!(count, 0, "the migration cleared the cache; the unique index covers the rule");
+    raw::execute("DROP TABLE schema_migrations").run(db).await.ok();
+    Ok(())
+}
+
 async fn counted<Fut, T>(seen: &Seen, run: Fut) -> (T, usize)
 where
     Fut: std::future::Future<Output = T>,
@@ -362,6 +385,12 @@ async fn guide_statement_cache() -> Result<()> {
 }
 
 #[tokio::test]
+async fn migration_clears_the_schema_cache() -> Result<()> {
+    let db = Db::connect("sqlite::memory:").await?;
+    migration_checks(&db, &SQLITE_DDL).await
+}
+
+#[tokio::test]
 async fn guide_unique_index() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
     unique_checks(&db, &SQLITE_DDL).await
@@ -377,6 +406,9 @@ async fn postgres() -> Result<()> {
     every_check(&db, &POSTGRES_DDL).await?;
     cache_checks(&db, &POSTGRES_DDL).await?;
     unique_checks(&db, &POSTGRES_DDL).await?;
+    raw::execute("DROP TABLE IF EXISTS schema_migrations").run(&db).await?;
+    migration_checks(&db, &POSTGRES_DDL).await?;
+    raw::execute("DROP TABLE IF EXISTS schema_migrations").run(&db).await?;
     raw::execute("DROP TABLE ql_items").run(&db).await?;
     Ok(())
 }

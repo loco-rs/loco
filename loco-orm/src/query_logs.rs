@@ -409,9 +409,6 @@ impl Active {
 
     /// The statement with the comment, for a handle with `slot` (or none).
     pub(crate) fn tag(&self, statement: &mut Statement, slot: Option<&ContextSlot>) {
-        if statement.internal {
-            return;
-        }
         let slot = slot.unwrap_or(&self.anonymous);
         let comment = if self.logs.cache {
             let mut cached = match slot.cached.lock() {

@@ -256,20 +256,21 @@ pub trait Reflect: Executor + Sized {
             internal: false,
         }
     }
+}
 
+impl<E: Executor> Reflect for E {}
+
+impl<'e, E: Executor> SchemaReader<'e, E> {
     /// A reader whose statements are internal: not reported to `on_statement` hooks, as
     /// Rails leaves `SCHEMA` statements out of its query counts (the schema cache read
-    /// behind a uniqueness validation, D230).
-    #[doc(hidden)]
-    fn schema_internal(&self) -> SchemaReader<'_, Self> {
-        SchemaReader {
-            exec: self,
+    /// behind a uniqueness validation, D230). Query logs still comment them, as Rails does.
+    pub(crate) fn internal(exec: &'e E) -> Self {
+        Self {
+            exec,
             internal: true,
         }
     }
 }
-
-impl<E: Executor> Reflect for E {}
 
 fn text(s: &str) -> Bind {
     Bind::Text(s.to_owned())

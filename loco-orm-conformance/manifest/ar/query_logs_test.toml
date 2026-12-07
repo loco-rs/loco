@@ -156,7 +156,7 @@ class = "QueryLogsTest"
 kind = "def"
 status = "na(R17)"
 decision = "D205"
-tags = ["was:na(R13)", "ql:was:deferred(query-logs)", "spec:type-guaranteed:no-ambient-connection"]
+tags = ["was:na(R13)", "ql:was:deferred(query-logs)", "spec:12.11"]
 
 [[test]]
 id = "query_logs__test_connection_does_not_override_already_existing_connection_in_context"
@@ -167,7 +167,7 @@ class = "QueryLogsTest"
 kind = "def"
 status = "na(R17)"
 decision = "D205"
-tags = ["was:na(R13)", "ql:was:deferred(query-logs)", "spec:type-guaranteed:no-ambient-connection"]
+tags = ["was:na(R13)", "ql:was:deferred(query-logs)", "spec:12.11"]
 
 [[test]]
 id = "query_logs__test_empty_comments_are_not_added"
