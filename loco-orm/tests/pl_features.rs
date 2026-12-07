@@ -283,6 +283,42 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     p_cy.delete(db).await?;
     let again = Pin::filter(Pin::note.eq("again")).first(db).await?.unwrap();
     assert_eq!(again.target, None);
+    guide_preloader_page(db).await?;
+    guide_optional_morph_page(db).await
+}
+
+/// The guide's §109 preloader example.
+async fn guide_preloader_page(db: &Db) -> Result<()> {
+    let authors = Author::query().order_by(Author::id.asc()).all(db).await?;
+    let posts = Post::query().order_by(Post::id.asc()).all(db).await?;
+    let books = Book::query().order_by(Book::id.asc()).all(db).await?;
+    let posts = Preloader::on(posts)
+        .with(Post::author.available(authors))
+        .with(Post::comments)
+        .run(db)
+        .await?;
+    assert_eq!(posts[0].author().name, "Ann");
+    let (books, posts) = Preloader::on(books)
+        .with(Book::author)
+        .also(Preloader::on(posts.into_iter().map(|p| p.into_model()).collect()).with(Post::author))
+        .run(db)
+        .await?;
+    assert_eq!(books[0].author().name, "Ann");
+    assert_eq!(posts.len(), 2);
+    Ok(())
+}
+
+/// The guide's §109 optional polymorphic example.
+async fn guide_optional_morph_page(db: &Db) -> Result<()> {
+    let post = Post::query().first(db).await?.unwrap();
+    Pin::new().note("loose guide").create(db).await?;
+    let pin = Pin::new().note("on a post guide").target(post.id).create(db).await?;
+    let pin = pin.change().target(None).update(db).await?;
+    assert_eq!(pin.target, None);
+    let none = Pin::filter(Pin::target.none()).all(db).await?;
+    assert!(none.iter().any(|p| p.note == "loose guide"));
+    let loaded = Pin::query().with(Pin::target).all(db).await?;
+    assert!(loaded.iter().all(|p| p.target().is_none() || p.target.is_some()));
     Ok(())
 }
 
