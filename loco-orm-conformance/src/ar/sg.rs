@@ -124,4 +124,4 @@ token_for!(pub SubLookup for SgUserSub = "lookup");
 // the custom-primary-key subclass inherits `:lookup`
 token_for!(pub KeyedLookup for SgUserByToken = "lookup");
 // `Cpk::Book`'s `generates_token_for :test`
-token_for!(pub BookTest for crate::schema::CpkBook = "test");
+token_for!(pub BookTest for crate::schema::c::CpkBook = "test");
