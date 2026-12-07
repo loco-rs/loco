@@ -106,8 +106,9 @@ area = "persistence"
 ruby = "test_has_many_with_through_is_not_implicitly_marked_readonly_while_finding_by_id"
 class = "ReadOnlyTest"
 kind = "def"
-status = "port"
-tags = []
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:plain-rows-not-readonly"]
 
 [[test]]
 id = "readonly__test_has_many_with_through_is_not_implicitly_marked_readonly_while_finding_first"
@@ -116,8 +117,9 @@ area = "persistence"
 ruby = "test_has_many_with_through_is_not_implicitly_marked_readonly_while_finding_first"
 class = "ReadOnlyTest"
 kind = "def"
-status = "port"
-tags = []
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:plain-rows-not-readonly"]
 
 [[test]]
 id = "readonly__test_has_many_with_through_is_not_implicitly_marked_readonly_while_finding_last"
@@ -126,8 +128,9 @@ area = "persistence"
 ruby = "test_has_many_with_through_is_not_implicitly_marked_readonly_while_finding_last"
 class = "ReadOnlyTest"
 kind = "def"
-status = "port"
-tags = []
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:plain-rows-not-readonly"]
 
 [[test]]
 id = "readonly__test_readonly_scoping"

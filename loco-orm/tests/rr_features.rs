@@ -205,6 +205,40 @@ async fn guide_record_page(db: &Db) -> Result<()> {
     stored.touch_columns_later(Widget::created_at, &tx).await?;
     tx.rollback().await?;
     assert_eq!(stored.reload(db).await?.updated_at, then);
+    // Repeated `touch_later`s OR their columns: the second one names `created_at` too.
+    let old = stored.touch_at(then, db).await?;
+    let old = old
+        .touch_columns_at(Widget::created_at, at("2014-01-01T00:00:00Z"), db)
+        .await?;
+    let tx = db.begin().await?;
+    old.touch_later(&tx).await?;
+    old.touch_columns_later(Widget::created_at, &tx).await?;
+    tx.commit().await?;
+    let merged = old.reload(db).await?;
+    assert_ne!(merged.updated_at, at("2014-01-01T00:00:00Z"));
+    assert_ne!(merged.created_at, at("2014-01-01T00:00:00Z"));
+    // A savepoint that rolls back drops what it queued, even after an earlier entry was taken by
+    // an immediate touch (the marks are sequence numbers, not positions).
+    let make = |code: &'static str| Widget::new().code(code).create(db);
+    let (a, b, c) = (make("a").await?, make("b").await?, make("c").await?);
+    let (a, b, c) = (
+        a.touch_at(then, db).await?,
+        b.touch_at(then, db).await?,
+        c.touch_at(then, db).await?,
+    );
+    let tx = db.begin().await?;
+    a.touch_later(&tx).await?;
+    b.touch_later(&tx).await?;
+    let sp = tx.begin_savepoint().await?;
+    c.touch_later(&sp).await?;
+    a.touch(&sp).await?;
+    sp.rollback().await?;
+    tx.commit().await?;
+    // `a`'s immediate touch ran inside the savepoint and went with it; its queued entry was taken.
+    assert_eq!(a.reload(db).await?.updated_at, then);
+    let rb = b.reload(db).await?;
+    assert_ne!(rb.updated_at, then, "b: {rb:?}");
+    assert_eq!(c.reload(db).await?.updated_at, then);
     // Outside a transaction it is `touch`.
     stored.touch_later(db).await?;
     assert_ne!(stored.reload(db).await?.updated_at, then);

@@ -3066,6 +3066,7 @@ The methods of the types above that no row of §§11.1–11.3 spells out, groupe
 | 28 | operator names `where("votes >= ?")` | `ge`, `le` | Rust's `PartialOrd` names |
 | 29 | regex validations (`format:`) | `with = fn` | no regex engine inside the ORM |
 | 30 | `find_each` ignores order silently | `find_each` / `find_in_batches` go in key order and require a key | same behaviour, typed precondition |
+| 31 | `touch_later` flushes at the outermost real commit; a `requires_new` savepoint under a non-joinable parent also runs `before_committed!` | `touch_later` flushes when its savepoint block is released (the transaction's own commit flushes the rest); a rollback of the block drops what it queued (D219) | the conformance harness runs every test in one never-committed transaction, as Rails' non-joinable test transaction; flushing at the block is what makes a queued touch observable there. A pooled application transaction with one savepoint level sees no difference, a deeper nest sends the touch earlier than Rails would |
 
 ---
 

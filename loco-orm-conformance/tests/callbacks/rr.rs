@@ -7,23 +7,50 @@ fn gap(slug: &str) -> bool {
     known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
 }
 
-macro_rules! suppress_gaps {
-    ($($name:ident),+ $(,)?) => {$(
-        #[tokio::test]
-        async fn $name() {
-            if gap("suppress") {
-                return;
-            }
-            unreachable!("known gap: suppress");
-        }
-    )+};
+#[tokio::test]
+async fn suppressor__test_suppresses_create() {
+    if gap("suppress") {
+        return;
+    }
+    unreachable!("known gap: suppress");
 }
 
-suppress_gaps!(
-    suppressor__test_suppresses_create,
-    suppressor__test_suppresses_update,
-    suppressor__test_suppresses_create_in_callback,
-    suppressor__test_resumes_saving_after_suppression_complete,
-    suppressor__test_suppresses_validations_on_create,
-    suppressor__test_suppresses_when_nested_multiple_times,
-);
+#[tokio::test]
+async fn suppressor__test_suppresses_update() {
+    if gap("suppress") {
+        return;
+    }
+    unreachable!("known gap: suppress");
+}
+
+#[tokio::test]
+async fn suppressor__test_suppresses_create_in_callback() {
+    if gap("suppress") {
+        return;
+    }
+    unreachable!("known gap: suppress");
+}
+
+#[tokio::test]
+async fn suppressor__test_resumes_saving_after_suppression_complete() {
+    if gap("suppress") {
+        return;
+    }
+    unreachable!("known gap: suppress");
+}
+
+#[tokio::test]
+async fn suppressor__test_suppresses_validations_on_create() {
+    if gap("suppress") {
+        return;
+    }
+    unreachable!("known gap: suppress");
+}
+
+#[tokio::test]
+async fn suppressor__test_suppresses_when_nested_multiple_times() {
+    if gap("suppress") {
+        return;
+    }
+    unreachable!("known gap: suppress");
+}

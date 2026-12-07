@@ -22,7 +22,9 @@ area = "persistence"
 ruby = "test_touch_later_dont_set_dirty_attributes"
 class = "TouchLaterTest"
 kind = "def"
-status = "port"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.8"]
 
 [[test]]
 id = "touch_later__test_touch_later_respects_no_touching_policy"

@@ -157,3 +157,12 @@ plain_rows!(
     crate::ar::assoc::Account,
     crate::ar::assoc::h1::Developer
 );
+
+/// `ReadonlyNameShip`: `attr_readonly :name`.
+#[model(table = "ships")]
+pub struct RrReadonlyNameShip {
+    pub id: Id<RrReadonlyNameShip>,
+    #[column(readonly)]
+    pub name: Option<String>,
+}
+crate::ser_model!(RrReadonlyNameShip);

@@ -899,6 +899,7 @@ impl Db {
                 tx: Mutex::new(tx),
                 pending: StdMutex::new(Vec::new()),
                 later: StdMutex::new(Vec::new()),
+                later_seq: AtomicU64::new(0),
                 counter: AtomicU64::new(0),
                 rollback_only: AtomicBool::new(false),
                 deferred: StdMutex::new(Vec::new()),
@@ -1078,6 +1079,7 @@ pub(crate) type DeletingRows = StdMutex<Vec<(&'static str, String)>>;
 
 /// A `touch_later` (D219) waiting for the end of its transaction or savepoint.
 struct Later {
+    seq: u64,
     key: String,
     columns: Vec<&'static str>,
     statement: Statement,
@@ -1090,6 +1092,8 @@ pub(crate) struct TxCore {
     pending: StdMutex<Vec<String>>,
     /// `touch_later` (D219): the `UPDATE`s queued by record, sent once just before the commit.
     later: StdMutex<Vec<Later>>,
+    /// The sequence number the next queued touch takes; a savepoint remembers it when it opens.
+    later_seq: AtomicU64,
     counter: AtomicU64,
     rollback_only: AtomicBool,
     deferred: StdMutex<Vec<Deferred>>,
@@ -1143,8 +1147,15 @@ fn bare(sql: String) -> Statement {
 impl TxCore {
     fn queue_later(&self, key: String, columns: Vec<&'static str>, statement: Statement) {
         let mut later = lock(&self.later);
-        if !later.iter().any(|queued| queued.key == key) {
+        // Rails ORs the attributes of repeated `touch_later`s: a touch that names nothing new is
+        // already covered, any other adds its own `UPDATE` (the same stamps, one more column).
+        let covered = later.iter().any(|queued| {
+            queued.key == key && columns.iter().all(|c| queued.columns.contains(c))
+        });
+        if !covered {
+            let seq = self.later_seq.fetch_add(1, Ordering::Relaxed);
             later.push(Later {
+                seq,
                 key,
                 columns,
                 statement,
@@ -1154,16 +1165,32 @@ impl TxCore {
 
     fn take_later(&self, key: &str) -> Option<Vec<&'static str>> {
         let mut later = lock(&self.later);
-        let at = later.iter().position(|queued| queued.key == key)?;
-        Some(later.remove(at).columns)
+        let mut columns: Vec<&'static str> = Vec::new();
+        let mut found = false;
+        later.retain(|queued| {
+            if queued.key != key {
+                return true;
+            }
+            found = true;
+            for c in &queued.columns {
+                if !columns.contains(c) {
+                    columns.push(c);
+                }
+            }
+            false
+        });
+        found.then_some(columns)
     }
 
     /// Send what a savepoint's block queued with `touch_later`, once the block ends well.
-    async fn flush_later(&self, from: usize) -> Result<()> {
+    async fn flush_later(&self, from: u64) -> Result<()> {
         let queued: Vec<Later> = {
             let mut later = lock(&self.later);
-            let from = from.min(later.len());
-            later.drain(from..).collect()
+            let (flush, keep) = std::mem::take(&mut *later)
+                .into_iter()
+                .partition(|queued| queued.seq >= from);
+            *later = keep;
+            flush
         };
         for entry in queued {
             self.execute(entry.statement).await?;
@@ -1172,8 +1199,8 @@ impl TxCore {
     }
 
     /// Drop what a rolled-back savepoint's block queued.
-    fn drop_later(&self, from: usize) {
-        lock(&self.later).truncate(from);
+    fn drop_later(&self, from: u64) {
+        lock(&self.later).retain(|queued| queued.seq < from);
     }
 
     /// Run the SQL queued by abandoned savepoints. An entry leaves the queue only
@@ -1246,7 +1273,7 @@ impl TxCore {
             open: true,
             releasing: false,
             mark: lock(&self.deferred).len(),
-            later_mark: lock(&self.later).len(),
+            later_mark: self.later_seq.load(Ordering::Relaxed),
             rollback_only: AtomicBool::new(false),
         })
     }
@@ -1550,7 +1577,7 @@ pub struct Savepoint<'a> {
     /// How many `after_commit` callbacks the transaction held when this opened.
     mark: usize,
     /// How many `touch_later`s were queued when this opened.
-    later_mark: usize,
+    later_mark: u64,
     rollback_only: AtomicBool,
 }
 
