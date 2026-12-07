@@ -10,6 +10,8 @@
 
 use loco_orm::prelude::*;
 
+/// Unit AS (D204): the `associations_test` preloader-by-class models (`src/ar/as_.rs`).
+pub mod as_;
 /// Unit CD (D197): the polymorphic counter and the `Car` counters (`src/ar/cd.rs`).
 pub mod cd;
 
