@@ -1,0 +1,14 @@
+error[E0599]: no method named `restore` found for struct `Post` in the current scope
+ --> tests/ui/so_restore_plain_model.rs:6:18
+  |
+6 |     let _ = post.restore(db).await;
+  |                  ^^^^^^^ method not found in `Post`
+  |
+ ::: tests/ui/support/models.rs
+  |
+  | pub struct Post {
+  | --------------- method `restore` not found for this struct
+  |
+  = help: items from traits can only be used if the trait is implemented and in scope
+  = note: the following trait defines an item `restore`, perhaps you need to implement it:
+          candidate #1: `SoftDelete`

@@ -1,0 +1,25 @@
+error[E0277]: the trait bound `post::id: Relation` is not satisfied
+ --> tests/ui/hb_describe_a_column.rs:6:46
+  |
+6 |     let _ = loco_orm::RelationInfo::describe(Post::id);
+  |             -------------------------------- ^^^^^^^^ unsatisfied trait bound
+  |             |
+  |             required by a bound introduced by this call
+  |
+help: the trait `Relation` is not implemented for `post::id`
+ --> tests/ui/support/models.rs
+  |
+  | #[model]
+  | ^^^^^^^^
+  = help: the following other types implement trait `Relation`:
+            comment::author
+            comment::post
+            post::comments
+            post::user
+            user::posts
+note: required by a bound in `RelationInfo::describe`
+ --> src/load.rs
+  |
+  |     pub fn describe<R: Relation>(_relation: R) -> Self {
+  |                        ^^^^^^^^ required by this bound in `RelationInfo::describe`
+  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

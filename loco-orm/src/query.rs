@@ -30,7 +30,7 @@ use crate::error::{Error, Result};
 use crate::exec::{Executor, Suits};
 use crate::expr::{ByExpr, Cond, IntoCond, IntoExpr, IntoOrder};
 use crate::load::{LoadSet, Preload, Relation};
-use crate::model::{Keyed, Model, Writable};
+use crate::model::{Keyed, Model, Ordered, Writable};
 use crate::scope::{Opt, Scope, Within};
 use crate::types::{Bind, Nullability, SqlType};
 use crate::write::{Changes, ManyRows, PartialRow};
@@ -305,11 +305,84 @@ impl<M: Model> Query<M, M, ()> {
             _marker: PhantomData,
         };
         // A single-table-inheritance subtype keeps its `type` condition even unscoped (D116).
-        if M::STI {
+        let mut query = if M::STI {
             M::__sti_scope(query)
         } else {
             query
+        };
+        // A soft-delete model keeps `deleted_at IS NULL` even unscoped: only `with_deleted`
+        // and `only_deleted` lift it (D215).
+        if let Some(term) = soft_term::<M>() {
+            query.ast.and_filter(term);
         }
+        query
+    }
+}
+
+/// `deleted_at IS NULL`, the condition every query of a `#[soft_delete]` model carries (D215).
+pub(crate) fn soft_term<M: Model>() -> Option<Node> {
+    M::SOFT_DELETE
+        .map(|column| Node::IsNull(Box::new(Node::column(M::TABLE, column))))
+}
+
+/// A join's `ON` with the soft-delete term of the joined model `N` read under `name` (an
+/// explicit-condition join: the condition is the caller's, the filter is the model's).
+pub(crate) fn with_soft_term<N: Model>(on: Node, name: &'static str) -> Node {
+    match N::SOFT_DELETE {
+        Some(column) => on.and(Node::IsNull(Box::new(Node::column(name, column)))),
+        None => on,
+    }
+}
+
+/// A query's condition without the soft-delete term.
+pub(crate) fn lift_soft_node<M: Model>(filter: Option<Node>) -> Option<Node> {
+    match (filter, soft_term::<M>()) {
+        (Some(filter), Some(term)) => filter.without_term(&term),
+        (filter, _) => filter,
+    }
+}
+
+/// Take the soft-delete term off a select (D215).
+pub(crate) fn lift_soft_delete<M: Model>(ast: &mut SelectAst) {
+    ast.filter = lift_soft_node::<M>(ast.filter.take());
+}
+
+impl<M: Model, S, L> Query<M, S, L> {
+    /// The query reading soft-deleted rows too (the internal form of `with_deleted`).
+    #[must_use]
+    pub(crate) fn lifted(mut self) -> Self {
+        lift_soft_delete::<M>(&mut self.ast);
+        self
+    }
+}
+
+impl<M: crate::model::SoftDelete, S, L> Query<M, S, L> {
+    /// Read soft-deleted rows too: the query without `deleted_at IS NULL` (§6.7).
+    #[must_use]
+    pub fn with_deleted(self) -> Self {
+        self.lifted()
+    }
+
+    /// Read only the soft-deleted rows: `deleted_at IS NOT NULL` (§6.7).
+    #[must_use]
+    pub fn only_deleted(mut self) -> Self {
+        let column = M::SOFT_DELETE.unwrap_or("deleted_at");
+        self = self.lifted();
+        self.ast
+            .and_filter(Node::IsNotNull(Box::new(Node::column(M::TABLE, column))));
+        self
+    }
+}
+
+impl<M: crate::model::SoftDelete + Writable, S, L> Query<M, S, L> {
+    /// Really delete the matching rows (§6.7): `DELETE … WHERE`, whatever `delete_all`
+    /// would do for a soft-delete model. Rows already soft-deleted stay unless the query
+    /// says `with_deleted()`.
+    pub async fn force_delete_all<E>(self, db: &E) -> Result<u64>
+    where
+        E: Executor + Suits<M::Write>,
+    {
+        crate::write::force_delete_matching::<M, E>(self.ast, db).await
     }
 }
 
@@ -585,7 +658,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         R::Source: Within<S, I>,
         S: Scope,
     {
-        crate::load::push_forward_joins::<R>(&mut self.ast, false, true);
+        crate::load::push_forward_joins::<R>(&mut self.ast, false, true, None);
         self.rescope()
     }
 
@@ -596,7 +669,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         R::Source: Within<S, I>,
         S: Scope,
     {
-        crate::load::push_forward_joins::<R>(&mut self.ast, true, true);
+        crate::load::push_forward_joins::<R>(&mut self.ast, true, true, None);
         self.rescope()
     }
 
@@ -612,7 +685,7 @@ impl<M: Model, S, L> Query<M, S, L> {
             left: false,
             table: N::TABLE,
             alias: None,
-            on: condition.node(),
+            on: with_soft_term::<N>(condition.node(), N::TABLE),
         });
         self.rescope()
     }
@@ -628,7 +701,7 @@ impl<M: Model, S, L> Query<M, S, L> {
             left: true,
             table: N::TABLE,
             alias: None,
-            on: condition.node(),
+            on: with_soft_term::<N>(condition.node(), N::TABLE),
         });
         self.rescope()
     }
@@ -820,26 +893,48 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// the join repeats is one record. A limit or offset over a `has_many` would cut the
     /// joined rows rather than the parents, so the parents' keys are picked in a subquery first
     /// (grouped by key, in the query's order: an order on a joined column needs `with`).
-    pub fn eager_load<R, I>(
+    ///
+    /// `eager_load(Author::posts.with_deleted())` (or `only_deleted()`) lifts (or flips) the
+    /// soft-delete term in the join's `ON` (§6.7); a `filter` or `order_by` on the relation
+    /// is not a join and is an error here (use `with`).
+    pub fn eager_load<E, I>(
         mut self,
-        _relation: R,
-    ) -> Query<M, S::Plus<Opt<R::Target>>, (crate::load::Include<R, ()>, L)>
+        spec: E,
+    ) -> Query<M, S::Plus<Opt<<E::Rel as Relation>::Target>>, (crate::load::Include<E::Rel, ()>, L)>
     where
-        R: Relation,
-        R::Source: Within<S, I>,
+        E: crate::load::EagerSpec,
+        <E::Rel as Relation>::Source: Within<S, I>,
         S: Scope,
     {
-        crate::load::push_forward_joins::<R>(&mut self.ast, true, false);
+        let (deleted, unsupported) = spec.__spec();
+        if unsupported {
+            self.ast.invalid = Some(
+                "`eager_load` reads the join: a `filter`, `order_by` or `available` on the relation needs `with`"
+                    .to_owned(),
+            );
+        }
+        crate::load::push_forward_joins::<E::Rel>(&mut self.ast, true, false, deleted);
         Query {
             ast: self.ast,
-            loads: (crate::load::Include::joined(), self.loads),
+            loads: (crate::load::Include::joined(deleted), self.loads),
             create_with: self.create_with,
             _marker: PhantomData,
         }
     }
 
-    /// The first row; in primary-key order when the query has no order.
-    pub async fn first<E: Executor>(mut self, db: &E) -> Result<Option<L::Output>>
+    /// The first row; in primary-key order when the query has no order. A model with no
+    /// key and no `implicit_order` has no such order and is not [`Ordered`]: Rails raises
+    /// `MissingRequiredOrderError` at run time, here the call does not compile. Read such a
+    /// model with [`Query::first_in_order`].
+    pub async fn first<E: Executor>(self, db: &E) -> Result<Option<L::Output>>
+    where
+        L: LoadSet<M>,
+        M: Ordered,
+    {
+        self.first_unchecked(db).await
+    }
+
+    async fn first_unchecked<E: Executor>(mut self, db: &E) -> Result<Option<L::Output>>
     where
         L: LoadSet<M>,
     {
@@ -848,14 +943,45 @@ impl<M: Model, S, L> Query<M, S, L> {
         Ok(self.all(db).await?.into_iter().next())
     }
 
+    /// The first row in the given order, after the query's own order terms. The form of
+    /// `first` for a model with no key (`key = none`, a view): the order is an argument,
+    /// so the query is never unordered.
+    pub async fn first_in_order<O, I, E>(self, order: O, db: &E) -> Result<Option<L::Output>>
+    where
+        O: IntoOrder<S, I>,
+        E: Executor,
+        L: LoadSet<M>,
+    {
+        self.order_by(order).first_unchecked(db).await
+    }
+
+    /// The last row in the given order (see [`Query::first_in_order`]): the order read
+    /// backwards, NULL placement included.
+    pub async fn last_in_order<O, I, E>(self, order: O, db: &E) -> Result<Option<L::Output>>
+    where
+        O: IntoOrder<S, I>,
+        E: Executor,
+        L: LoadSet<M>,
+    {
+        self.order_by(order).last_unchecked(db).await
+    }
+
     /// The last row: the first one with every ordering term reversed, NULL placement
     /// included. A limit or offset is applied first, so this is the last row of that
     /// window.
     pub async fn last<E: Executor>(self, db: &E) -> Result<Option<L::Output>>
     where
         L: LoadSet<M>,
+        M: Ordered,
     {
-        Ok(self.last_n(1, db).await?.pop())
+        self.last_unchecked(db).await
+    }
+
+    async fn last_unchecked<E: Executor>(self, db: &E) -> Result<Option<L::Output>>
+    where
+        L: LoadSet<M>,
+    {
+        Ok(self.last_n_unchecked(1, db).await?.pop())
     }
 
     /// The first `n` rows, in primary-key order when the query has no order
@@ -863,6 +989,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     pub async fn first_n<E: Executor>(mut self, n: u64, db: &E) -> Result<Vec<L::Output>>
     where
         L: LoadSet<M>,
+        M: Ordered,
     {
         default_order::<M>(&mut self.ast);
         self.ast.cap(n);
@@ -872,7 +999,15 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// The last `n` rows, in the order the query returns them (`last(n)`): read
     /// backwards with a `LIMIT`, then put back in order. A limit or offset is applied
     /// first, so these are the last rows of that window.
-    pub async fn last_n<E: Executor>(mut self, n: u64, db: &E) -> Result<Vec<L::Output>>
+    pub async fn last_n<E: Executor>(self, n: u64, db: &E) -> Result<Vec<L::Output>>
+    where
+        L: LoadSet<M>,
+        M: Ordered,
+    {
+        self.last_n_unchecked(n, db).await
+    }
+
+    async fn last_n_unchecked<E: Executor>(mut self, n: u64, db: &E) -> Result<Vec<L::Output>>
     where
         L: LoadSet<M>,
     {
@@ -890,6 +1025,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     pub async fn nth<E: Executor>(mut self, index: u64, db: &E) -> Result<Option<L::Output>>
     where
         L: LoadSet<M>,
+        M: Ordered,
     {
         default_order::<M>(&mut self.ast);
         // A limit is the window the row is counted in: past its end there is no row.
@@ -906,6 +1042,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     pub async fn nth_last<E: Executor>(mut self, index: u64, db: &E) -> Result<Option<L::Output>>
     where
         L: LoadSet<M>,
+        M: Ordered,
     {
         default_order::<M>(&mut self.ast);
         self.ast = reversed_window::<M>(self.ast, 1, index);
@@ -1383,7 +1520,7 @@ pub(crate) fn related_query<R: Relation>(key: &R::Key) -> Query<R::Target> {
     ast.joins = chain.joins;
     ast.pending = chain.pending;
     // Rails writes the owner's key first, then the scopes of the links.
-    ast.and_filter(first.binary(BinOp::Eq, Node::Bind(key.to_bind())));
+    ast.and_filter(crate::load::eq_key(first, key.to_bind()));
     if let Some(scopes) = chain.filter {
         ast.and_filter(scopes);
     }
@@ -1522,6 +1659,17 @@ impl<S, M: Writable> Grouped<S, M> {
         E: Executor + Suits<M::Write>,
     {
         crate::write::delete_matching::<M, E>(self.ast, db).await
+    }
+}
+
+impl<S, M: crate::model::SoftDelete + Writable> Grouped<S, M> {
+    /// Really delete every row of every group that survives `HAVING` (§6.7): the grouped
+    /// `delete_all` as a `DELETE`, for a soft-delete model.
+    pub async fn force_delete_all<E>(self, db: &E) -> Result<u64>
+    where
+        E: Executor + Suits<M::Write>,
+    {
+        crate::write::force_delete_matching::<M, E>(self.ast, db).await
     }
 }
 
@@ -2138,6 +2286,40 @@ pub trait Writes<M: Model>: Executor + Suits<<M as Model>::Write> {}
 impl<M: Model, E: Executor + Suits<<M as Model>::Write>> Writes<M> for E {}
 
 impl crate::exec::Db {
+    /// Rails `record.with_lock(isolation: ..) { .. }`: begin a transaction with `options`,
+    /// re-read `record`'s row `FOR UPDATE` inside it (`lock!`), and run `f` with the
+    /// transaction and the row it got back. `Ok` commits, `Err` rolls back. A lock on SQLite
+    /// is the write lock the transaction already holds (SPEC §4).
+    pub async fn with_lock<M, F, T, Er>(&self, record: &M, options: crate::exec::TxOptions, f: F) -> Result<T, Er>
+    where
+        M: crate::model::Keyed + Send + Sync,
+        F: AsyncFnOnce(&crate::exec::Transaction<'_>, M) -> Result<T, Er>,
+        Er: From<Error>,
+    {
+        let tx = self.begin_planned(&options, true).await?;
+        let locked = match crate::query::Query::<M>::new()
+            .for_update()
+            .find(record.key(), &tx)
+            .await
+        {
+            Ok(locked) => locked,
+            Err(error) => {
+                tx.rollback().await.ok();
+                return Err(error.into());
+            }
+        };
+        match f(&tx, locked).await {
+            Ok(value) => {
+                tx.finish().await?;
+                Ok(value)
+            }
+            Err(error) => {
+                tx.rollback().await.ok();
+                Err(error)
+            }
+        }
+    }
+
     /// After inserting rows with explicit keys: PostgreSQL `setval` of `M`'s key sequence
     /// to `MAX(key)` so the next default insert does not collide; SQLite does nothing
     /// (it numbers from `MAX(rowid)`).

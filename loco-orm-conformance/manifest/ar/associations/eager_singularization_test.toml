@@ -38,9 +38,9 @@ area = "associations"
 ruby = "test_eager_no_extra_singularization_has_and_belongs_to_many"
 class = "EagerSingularizationTest"
 kind = "def"
-status = "deferred(habtm)"
-decision = "D61"
-
+status = "port"
+decision = "D218"
+tags = ["hb:was:deferred(habtm)"]
 [[test]]
 id = "associations__eager_singularization__test_eager_no_extra_singularization_has_many_through_belongs_to"
 src = "associations/eager_singularization_test.rb:132"

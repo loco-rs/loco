@@ -106,9 +106,15 @@ fn snake_case(name: &str) -> String {
     out
 }
 
-/// The fixed inflector of SPEC §2.1, applied to the last word.
-/// The name a `has_many … through` looks for on the join model when `source` is not
-/// written: the relation's name, singular (`tags` reads `tag`).
+/// A relation name as the `u64` const generic of `RelOf` (FNV-1a), so a `through` can name
+/// the type of its `source` relation on the join model.
+fn rel_hash(name: &str) -> u64 {
+    name.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3))
+}
+
+/// The fixed inflector of SPEC §2.1, applied to the last word: the name a `has_many … through`
+/// looks for on the join model when `source` is not written, the relation's name, singular
+/// (`tags` reads `tag`).
 fn singular(name: &str) -> String {
     if let Some(stem) = name.strip_suffix("ies") {
         format!("{stem}y")
@@ -273,6 +279,17 @@ const RESERVED: &[&str] = &[
     "create",
     "update",
     "into_model",
+    // The rest of what `Model`, `Keyed`, `Record` and `Writable` put on a model as `Post::verb`
+    // (D220): a relation of that name would shadow the verb.
+    "becomes",
+    "becomes_as",
+    "unscoped",
+    "touch",
+    "touch_columns",
+    "reload_unscoped",
+    "assoc",
+    "insert_select",
+    "query_constraints_list",
 ];
 
 // ---------------------------------------------------------------------------
@@ -301,6 +318,9 @@ struct ModelArgs {
     implicit_only: bool,
     /// `#[model(record_timestamps = false)]`: the managed timestamps are not set unless a write asks.
     no_record_timestamps: bool,
+    /// `#[model(validate = f)]` / `validate(with = f, on = ..)` (D221): model-level validators in
+    /// the order written, each with the contexts it runs in (empty: every context).
+    validators: Vec<(syn::Path, Vec<Ident>)>,
     /// `#[model(sti(column = field, kinds = [E::A, E::B]))]`: a single-table-inheritance
     /// subtype (D116).
     sti: Option<StiArgs>,
@@ -409,6 +429,54 @@ fn string_value(expr: &Expr) -> Result<String> {
     }
 }
 
+/// `validate(with = f, on = create)`, `validate(with = f, on = [create, special])` (D221).
+fn parse_model_validator(list: &syn::MetaList) -> Result<(syn::Path, Vec<Ident>)> {
+    let metas = list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
+    let mut with = None;
+    let mut contexts = Vec::new();
+    for meta in &metas {
+        let Meta::NameValue(pair) = meta else {
+            return Err(Error::new(
+                meta.span(),
+                "expected `with = f` or `on = context`",
+            ));
+        };
+        if pair.path.is_ident("with") {
+            let Expr::Path(path) = &pair.value else {
+                return Err(Error::new(pair.value.span(), "`with` takes a function path"));
+            };
+            with = Some(path.path.clone());
+        } else if pair.path.is_ident("on") {
+            let names: Vec<&Expr> = match &pair.value {
+                Expr::Array(array) => array.elems.iter().collect(),
+                other => vec![other],
+            };
+            for name in names {
+                let id = match name {
+                    Expr::Path(path) => path.path.get_ident(),
+                    _ => None,
+                };
+                let Some(id) = id else {
+                    return Err(Error::new(
+                        name.span(),
+                        "expected a context name such as `create`",
+                    ));
+                };
+                contexts.push(context_variant(id));
+            }
+        } else {
+            return Err(Error::new(
+                pair.path.span(),
+                "`#[model(validate(..))]` takes `with = f` and `on = ..`",
+            ));
+        }
+    }
+    let Some(with) = with else {
+        return Err(Error::new(list.span(), "`validate(..)` needs `with = f`"));
+    };
+    Ok((with, contexts))
+}
+
 fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
     let mut out = ModelArgs {
         table: None,
@@ -422,6 +490,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
         implicit: Vec::new(),
         implicit_only: false,
         no_record_timestamps: false,
+        validators: Vec::new(),
         sti: None,
     };
     if args.is_empty() {
@@ -535,8 +604,18 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
                     "`#[model(key = ..)]` takes `none` or a tuple of fields `(a, b)`; for one key, name a field `id` or mark it `#[key]`",
                 ));
             }
-            ("schema" | "validate", _) => {
-                // TODO(spec §2.2): schema, validate.
+            ("validate", Meta::NameValue(pair)) => {
+                let Expr::Path(path) = &pair.value else {
+                    return Err(Error::new(
+                        pair.value.span(),
+                        "`validate` takes the path of a `fn(&Validator<Self>)`",
+                    ));
+                };
+                out.validators.push((path.path.clone(), Vec::new()));
+            }
+            ("validate", Meta::List(list)) => out.validators.push(parse_model_validator(list)?),
+            ("schema", _) => {
+                // TODO(spec §2.2): schema.
                 return Err(Error::new(
                     meta.span(),
                     format!("`#[model({name})]` is not supported yet"),
@@ -562,14 +641,47 @@ enum RelationKind {
     Habtm,
 }
 
+/// The names of `(a, b, ..)`: two to four plain identifiers.
+fn ident_tuple(tuple: &syn::ExprTuple) -> Result<Vec<Ident>> {
+    let mut names = Vec::new();
+    for item in &tuple.elems {
+        match item {
+            Expr::Path(path) if path.path.get_ident().is_some() => {
+                names.extend(path.path.get_ident().cloned());
+            }
+            other => return Err(Error::new(other.span(), "expected a field name")),
+        }
+    }
+    if !(2..=4).contains(&names.len()) {
+        return Err(Error::new(
+            tuple.span(),
+            "a composite link names two to four fields: `(shop_id, order_id)`",
+        ));
+    }
+    Ok(names)
+}
+
+/// The key a `belongs_to` over a composite foreign key reads from the record `recv`:
+/// `Some(CompositeKey((a, b)))`, `None` when a field is NULL.
+fn composite_fk_key(p: &Tokens, relation: &RelationDecl, recv: Tokens) -> Tokens {
+    let fields = relation.foreign_key.iter().chain(&relation.foreign_key_rest);
+    let parts = fields.map(|f| quote!(#p::KeyField::key_option(&#recv.#f)?));
+    quote!((|| ::core::option::Option::Some(#p::CompositeKey((#(#parts,)*))))())
+}
+
 struct RelationDecl {
     kind: RelationKind,
     name: Ident,
     target: Type,
     foreign_key: Option<Ident>,
+    /// The further fields of `foreign_key = (a, b)` (D206): the composite link's columns after
+    /// the first, in key order.
+    foreign_key_rest: Vec<Ident>,
     /// `primary_key = col`: the column the link compares on the other side (D170): a target
     /// column of a `belongs_to`, an own column of a `has_one`/`has_many`.
     primary_key: Option<Ident>,
+    /// The further fields of `primary_key = (a, b)` (D206).
+    primary_key_rest: Vec<Ident>,
     /// `touch`: the parent's `updated_at` moves when this record is written (SPEC §6.6).
     touch: bool,
     /// `touch = col` (Rails `belongs_to :x, touch: :col`): the parent's `col` moves too (D219).
@@ -594,6 +706,12 @@ struct RelationDecl {
     autosave: Option<bool>,
     /// `validate` / `validate = false`: whether the graph validates the associated records (D114).
     validate: Option<bool>,
+    /// `size(min = n, max = m)` (D221): `validates_size_of` over the association; checked by
+    /// `valid_with(Relation.holding(..))`.
+    size: Option<(Option<Expr>, Option<Expr>)>,
+    /// `before_add` / `after_add` / `before_remove` / `after_remove = f`: a typed
+    /// `fn(&Owner, Member<Target>) -> Result<()>` run around a collection's writes (D209).
+    callbacks: Vec<(&'static str, Expr)>,
     /// `nested(allow_destroy, limit = n, reject_if = f, update_only, index_errors)` (D124).
     nested: Option<NestedDecl>,
     /// `counter_cache = field`: the parent's count column (§6.6).
@@ -692,7 +810,9 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
         name: body.name,
         target: body.target,
         foreign_key: None,
+        foreign_key_rest: Vec::new(),
         primary_key: None,
+        primary_key_rest: Vec::new(),
         touch: false,
         touch_column: None,
         deprecated: false,
@@ -705,6 +825,8 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
         dependent: None,
         autosave: None,
         validate: None,
+        size: None,
+        callbacks: Vec::new(),
         nested: None,
         counter_cache: None,
         scope: None,
@@ -778,6 +900,11 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                 Expr::Path(path) if path.path.get_ident().is_some() => {
                     decl.foreign_key = path.path.get_ident().cloned();
                 }
+                Expr::Tuple(tuple) => {
+                    let names = ident_tuple(&tuple)?;
+                    decl.foreign_key = names.first().cloned();
+                    decl.foreign_key_rest = names[1..].to_vec();
+                }
                 other => {
                     return Err(Error::new(other.span(), "expected a field name"));
                 }
@@ -785,6 +912,11 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
             "primary_key" if kind != RelationKind::Habtm => match value {
                 Expr::Path(path) if path.path.get_ident().is_some() => {
                     decl.primary_key = path.path.get_ident().cloned();
+                }
+                Expr::Tuple(tuple) => {
+                    let names = ident_tuple(&tuple)?;
+                    decl.primary_key = names.first().cloned();
+                    decl.primary_key_rest = names[1..].to_vec();
                 }
                 other => return Err(Error::new(other.span(), "expected a field name")),
             },
@@ -839,6 +971,34 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                 } else {
                     decl.validate = Some(flag);
                 }
+            }
+            "size" => {
+                let Expr::Tuple(args) = &value else {
+                    return Err(Error::new(
+                        value.span(),
+                        "write `size(min = n)`, `size(max = n)` or `size(min = n, max = m)`",
+                    ));
+                };
+                let (mut min, mut max) = (None, None);
+                for arg in &args.elems {
+                    match arg {
+                        Expr::Assign(assign) => match &*assign.left {
+                            Expr::Path(left) if left.path.is_ident("min") => {
+                                min = Some((*assign.right).clone());
+                            }
+                            Expr::Path(left) if left.path.is_ident("max") => {
+                                max = Some((*assign.right).clone());
+                            }
+                            other => {
+                                return Err(Error::new(other.span(), "`size` takes `min = n` and `max = n`"))
+                            }
+                        },
+                        other => {
+                            return Err(Error::new(other.span(), "`size` takes `min = n` and `max = n`"))
+                        }
+                    }
+                }
+                decl.size = Some((min, max));
             }
             "nested" if kind != RelationKind::Habtm => {
                 let bare =
@@ -898,8 +1058,30 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                 }
                 decl.nested = Some(nested);
             }
+            "before_add" | "after_add" | "before_remove" | "after_remove"
+                if matches!(kind, RelationKind::HasMany | RelationKind::Habtm) =>
+            {
+                let which = match name.as_str() {
+                    "before_add" => "BEFORE_ADD",
+                    "after_add" => "AFTER_ADD",
+                    "before_remove" => "BEFORE_REMOVE",
+                    _ => "AFTER_REMOVE",
+                };
+                decl.callbacks.push((which, value));
+            }
             "counter_cache" if matches!(kind, RelationKind::BelongsTo | RelationKind::HasMany) => {
-                decl.counter_cache = Some(option_ident(&key, value)?);
+                // a bare `counter_cache` on a `has_many` is `counter_cache: true`: the owner's
+                // `<assoc>_count` column (HB, D218)
+                decl.counter_cache = Some(match (&value, kind) {
+                    (
+                        Expr::Lit(syn::ExprLit {
+                            lit: syn::Lit::Bool(flag),
+                            ..
+                        }),
+                        RelationKind::HasMany,
+                    ) if flag.value => format_ident!("{}_count", decl.name.unraw()),
+                    _ => option_ident(&key, value)?,
+                });
             }
             "inverse_of" | "inverse" => {
                 decl.inverse_of = Some(option_ident(&key, value)?);
@@ -917,14 +1099,6 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                 ));
             }
         }
-    }
-    if kind == RelationKind::Habtm && decl.join_table.is_none() {
-        return Err(Error::new(
-            decl.name.span(),
-            "`has_and_belongs_to_many` names its join table: `join_table = \"categories_posts\"` \
-             (columns default to `<model>_id` and `<target>_id`; `foreign_key = \"..\"` and \
-             `association_foreign_key = \"..\"` rename them)",
-        ));
     }
     if decl.through.is_some() {
         for (set, what) in [
@@ -998,6 +1172,8 @@ struct FieldInfo {
     stamp: Option<Stamp>,
     /// Marked `#[lock_version]` (SPEC §6.5).
     lock_version: bool,
+    /// Marked `#[soft_delete]` (SPEC §6.7).
+    soft_delete: bool,
     /// `#[column(readonly)]` (Rails `attr_readonly`): the changeset has no setter for it.
     readonly: bool,
     kind: FieldKind,
@@ -1029,6 +1205,8 @@ enum Generate {
 
 /// One `#[validate]` rule, as the statement the model's check runs.
 struct Rule {
+    /// The rule's name as written (`presence`, `length`, `unique`, ..), for `validators`.
+    name: String,
     /// A statement over `__d` (the draft), `__v` and `__e`; a `query` rule one over `__d`,
     /// `__db` and `__e` that may `.await`.
     stmt: Tokens,
@@ -1103,7 +1281,7 @@ fn parse_validate(
     let p = krate.clone();
     let col = quote!(Self::#ident);
     let metas = attr.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
-    let mut out: Vec<(Tokens, bool)> = Vec::new();
+    let mut out: Vec<(Tokens, bool, String)> = Vec::new();
     // `on = create`, `on = [create, special_case]`: the contexts of every rule of this
     // attribute (Rails' `validates :a, x, y, on: :create`).
     let mut contexts = Vec::new();
@@ -1145,6 +1323,9 @@ fn parse_validate(
                 query = true;
                 let mut scope: Vec<Ident> = Vec::new();
                 let (mut ci, mut allow_null, mut message) = (false, false, None);
+                // `conditions = f` (D221): `f: fn(&Draft<Self>) -> Cond<Self>` limits the rows
+                // that count (Rails `conditions: -> { where(approved: true) }`).
+                let mut conditions: Option<syn::Path> = None;
                 if let Meta::List(list) = &meta {
                     let pairs =
                         list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
@@ -1154,6 +1335,15 @@ fn parse_validate(
                             Meta::Path(path) if path.is_ident("allow_null") => allow_null = true,
                             Meta::NameValue(pair) if pair.path.is_ident("message") => {
                                 message = Some(string_value(&pair.value)?);
+                            }
+                            Meta::NameValue(pair) if pair.path.is_ident("conditions") => {
+                                let Expr::Path(path) = &pair.value else {
+                                    return Err(Error::new(
+                                        pair.value.span(),
+                                        "`conditions` takes the path of a `fn(&Draft<Self>) -> Cond<Self>`",
+                                    ));
+                                };
+                                conditions = Some(path.path.clone());
                             }
                             Meta::NameValue(pair) if pair.path.is_ident("scope") => {
                                 let items: Vec<&Expr> = match &pair.value {
@@ -1178,12 +1368,18 @@ fn parse_validate(
                                 return Err(Error::new(
                                     pair.span(),
                                     "expected `scope = column`, `scope = (a, b)`, \
-                                     `case_insensitive`, `allow_null` or `message = \"..\"`",
+                                     `case_insensitive`, `allow_null`, `conditions = f` or `message = \"..\"`",
                                 ));
                             }
                         }
                     }
                 }
+                let conditions_tokens = match &conditions {
+                    Some(path) => quote! {
+                        ::core::option::Option::Some(#p::validate::cond_node(#path(__d)))
+                    },
+                    None => quote!(::core::option::Option::None),
+                };
                 let add = match message {
                     Some(message) => {
                         quote! { __e.add_kind_with(#col, #p::error::ErrorKind::Taken, #message); }
@@ -1196,6 +1392,7 @@ fn parse_validate(
                         scope: &[#(#p::validate::column_name(Self::#scope)),*],
                         case_insensitive: #ci,
                         allow_null: #allow_null,
+                        conditions: #conditions_tokens,
                     };
                     if #p::__private::unique_taken::<Self, _>(__d, __db, &__spec).await? {
                         #add
@@ -1404,13 +1601,15 @@ fn parse_validate(
                 ));
             }
         };
-        out.push((rule, query));
+        out.push((rule, query, name.clone()));
     }
     Ok(out
         .into_iter()
-        .map(|(stmt, query)| Rule {
+        .filter(|(_, _, name)| name != "on")
+        .map(|(stmt, query, name)| Rule {
             stmt,
             query,
+            name,
             contexts: contexts.clone(),
         })
         .collect())
@@ -1520,6 +1719,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
     let mut unmanaged = false;
     let mut declared: Option<Stamp> = None;
     let mut lock_version = false;
+    let mut soft_delete = false;
     let mut readonly = false;
     let mut morph_attr = None;
     let mut rules: Vec<Rule> = Vec::new();
@@ -1616,11 +1816,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
         } else if attr.path().is_ident("validate") {
             rules.extend(parse_validate(&attr, &ident, krate, is_string(&field.ty))?);
         } else if attr.path().is_ident("soft_delete") {
-            // TODO(spec §6.7, §6.8): soft_delete.
-            return Err(Error::new(
-                attr.span(),
-                "this field attribute is not supported yet",
-            ));
+            soft_delete = true;
         } else {
             kept.push(attr);
         }
@@ -1646,6 +1842,18 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
         return Err(Error::new_spanned(
             &field.ty,
             "a managed timestamp must be `Timestamp`, `NaiveDateTime` or `Date` (or an `Option` of one)",
+        ));
+    }
+    if soft_delete && !(nullable && is_timestamp(&ty)) {
+        return Err(Error::new_spanned(
+            &field.ty,
+            "`#[soft_delete]` needs an `Option<Timestamp>` field",
+        ));
+    }
+    if soft_delete && (declared.is_some() || unmanaged || lock_version || key_attr || morph_attr.is_some()) {
+        return Err(Error::new(
+            field.span(),
+            "`#[soft_delete]` is a plain deletion marker: not a managed timestamp, the key, a lock version or a `#[morph_to]`",
         ));
     }
     if lock_version && !is_integer(&ty) {
@@ -1678,12 +1886,17 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
             ),
         ));
     }
+    // `generate = f` may fill a key (a `Uuid` primary key, D221); the bare callback form may not.
+    let key_field = key_attr || name == "id";
     if generate.is_some()
-        && (managed || key_attr || name == "id" || lock_version || morph_attr.is_some())
+        && (managed
+            || (key_field && !matches!(generate, Some(Generate::Path(_))))
+            || lock_version
+            || morph_attr.is_some())
     {
         return Err(Error::new(
             field.span(),
-            "`#[column(generate)]` is for a plain column: not the key, a managed timestamp, a lock version or a `#[morph_to]`",
+            "`#[column(generate)]` is for a plain column (a key takes `generate = f`), not a managed timestamp, a lock version or a `#[morph_to]`",
         ));
     }
     if secure_token.is_some() && (generate.is_some() || key_attr || name == "id" || managed || lock_version || morph_attr.is_some()) {
@@ -1716,6 +1929,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
         managed,
         stamp,
         lock_version,
+        soft_delete,
         readonly,
         kind,
         rules,
@@ -1780,6 +1994,18 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
                 ));
             }
         }
+    }
+    if (args.keyless || args.view) && fields.iter().any(|f| f.soft_delete) {
+        return Err(Error::new(
+            item.ident.span(),
+            "`#[soft_delete]` needs a keyed table: not a view or a `key = none` model",
+        ));
+    }
+    if fields.iter().filter(|f| f.soft_delete).count() > 1 {
+        return Err(Error::new(
+            item.ident.span(),
+            "a model has one `#[soft_delete]` field",
+        ));
     }
     if fields.iter().filter(|f| f.lock_version).count() > 1 {
         return Err(Error::new(
@@ -1856,12 +2082,17 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     if !composite.is_empty()
         && let Some(relation) = relations
             .iter()
-            .find(|r| !matches!(r.kind, RelationKind::BelongsTo))
+            .find(|r| {
+                !matches!(r.kind, RelationKind::BelongsTo)
+                    && r.foreign_key_rest.is_empty()
+                    && r.primary_key.is_none()
+                    && r.through.is_none()
+            })
     {
         return Err(Error::new(
             relation.name.span(),
-            "`has_many` and `has_one` over a composite key are not built yet (D187); \
-             query the children with `filter`",
+            "a `has_many` or `has_one` over a composite key names its foreign key as a \
+             tuple: `foreign_key = (shop_id, order_id)` (D206)",
         ));
     }
     if let Some(key) = key
@@ -1873,9 +2104,14 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
         ));
     }
     if key.is_none()
-        && let Some(relation) = relations
-            .iter()
-            .find(|r| !matches!(r.kind, RelationKind::BelongsTo))
+        && let Some(relation) = relations.iter().find(|r| {
+            !matches!(r.kind, RelationKind::BelongsTo)
+                // A composite-key model's relations carry a composite link (D206).
+                && (composite.is_empty()
+                    || (r.foreign_key_rest.is_empty()
+                        && r.primary_key.is_none()
+                        && r.through.is_none()))
+        })
     {
         return Err(Error::new(
             relation.name.span(),
@@ -1937,6 +2173,7 @@ struct Generator<'a> {
     implicit: Vec<Ident>,
     implicit_only: bool,
     no_record_timestamps: bool,
+    validators: Vec<(syn::Path, Vec<Ident>)>,
     params: bool,
     sti: Option<(&'a Ident, &'a [Expr])>,
     sti_within: Vec<syn::Path>,
@@ -1978,6 +2215,7 @@ impl<'a> Generator<'a> {
             implicit: args.implicit.clone(),
             implicit_only: args.implicit_only,
             no_record_timestamps: args.no_record_timestamps,
+            validators: args.validators.clone(),
             params: args.params,
             sti,
             sti_within: args
@@ -2026,18 +2264,23 @@ impl<'a> Generator<'a> {
     /// The names `on = name` rules give, besides `Create` and `Update`.
     fn named_contexts(&self) -> Vec<Ident> {
         let mut names: Vec<Ident> = Vec::new();
-        for rule in self.fields.iter().chain(self.transients.iter()).flat_map(|f| f.rules.iter()) {
-            for c in &rule.contexts {
-                if c != "Create" && c != "Update" && !names.contains(c) {
-                    names.push(c.clone());
-                }
+        let validator_contexts = self.validators.iter().flat_map(|(_, c)| c.iter());
+        let rule_contexts = self
+            .fields
+            .iter()
+            .chain(self.transients.iter())
+            .flat_map(|f| f.rules.iter())
+            .flat_map(|r| r.contexts.iter());
+        for c in rule_contexts.chain(validator_contexts) {
+            if c != "Create" && c != "Update" && !names.contains(c) {
+                names.push(c.clone());
             }
         }
         names
     }
 
     fn has_rules(&self) -> bool {
-        self.fields.iter().chain(self.transients.iter()).any(|f| !f.rules.is_empty())
+        self.fields.iter().chain(self.transients.iter()).any(|f| !f.rules.is_empty()) || !self.validators.is_empty()
     }
 
     /// `<Model>Context`: the contexts a write of this model can run its rules in.
@@ -2383,6 +2626,14 @@ impl<'a> Generator<'a> {
             },
         );
 
+        let soft_delete = self.fields.iter().find(|f| f.soft_delete).map_or_else(
+            || quote!(::core::option::Option::None),
+            |field| {
+                let column = &field.column;
+                quote!(::core::option::Option::Some(#column))
+            },
+        );
+
         let composite_keyed = (!self.composite.is_empty()).then(|| {
             let idents: Vec<&Ident> = self.composite.iter().map(|f| &f.ident).collect();
             let tys: Vec<&syn::Type> = self.composite.iter().map(|f| &f.ty).collect();
@@ -2400,6 +2651,8 @@ impl<'a> Generator<'a> {
                 }
             }
         });
+        let ordered = (self.key.is_some() || !self.composite.is_empty() || !self.implicit.is_empty())
+            .then(|| quote!(impl #p::Ordered for #model {}));
         let keyed = self.key.map(|key| {
             let key_ident = &key.ident;
             let key_ty = &key.ty;
@@ -2432,6 +2685,19 @@ impl<'a> Generator<'a> {
                     .unwrap_or_else(|| format_ident!("{}_id", relation.name));
                 let target = &relation.target;
                 let (module, rname) = (&self.module, &relation.name);
+                if !relation.foreign_key_rest.is_empty() {
+                    let new = composite_fk_key(&p, relation, quote!(self));
+                    let old = composite_fk_key(&p, relation, quote!(old));
+                    return quote! {
+                        db.__report(&#p::uses_of_type::<#module::#rname>(#p::UseContext::Touch))?;
+                        #p::touch_parent::<#target, _>(
+                            #new,
+                            __old.and_then(|old| #old),
+                            db,
+                        )
+                        .await?;
+                    };
+                }
                 if let Some(pk) = &relation.primary_key {
                     let fty = self.fields.iter().find(|f| f.ident == fk).map(|f| f.ty.clone());
                     if let Some(fty) = fty {
@@ -2545,6 +2811,29 @@ impl<'a> Generator<'a> {
                     .clone()
                     .unwrap_or_else(|| format_ident!("{}_id", relation.name));
                 let target = &relation.target;
+                if !relation.foreign_key_rest.is_empty() {
+                    let new = composite_fk_key(&p, relation, quote!(self));
+                    let was = composite_fk_key(&p, relation, quote!(__old));
+                    return Some(quote! {
+                        {
+                            let __column = #p::counter_column::<#target, _>(<#target>::#column);
+                            let __new = #new;
+                            match (__delta, __old) {
+                                (0, ::core::option::Option::Some(__old)) => {
+                                    let __was = #was;
+                                    if __was != __new {
+                                        #p::count_parent::<#target, _>(__column, __was, -1, db).await?;
+                                        #p::count_parent::<#target, _>(__column, __new, 1, db).await?;
+                                    }
+                                }
+                                (0, ::core::option::Option::None) => {}
+                                (__sign, _) => {
+                                    #p::count_parent::<#target, _>(__column, __new, i64::from(__sign), db).await?;
+                                }
+                            }
+                        }
+                    });
+                }
                 if let Some(pk) = &relation.primary_key {
                     let fty = self.fields.iter().find(|f| f.ident == fk).map(|f| f.ty.clone())?;
                     return Some(quote! {
@@ -2776,7 +3065,7 @@ impl<'a> Generator<'a> {
                 }
             }
         });
-        let validated = self.fields.iter().chain(self.transients.iter()).any(|f| !f.rules.is_empty()).then(|| {
+        let validated = self.has_rules().then(|| {
             let ctx_enum = self.context_enum_name();
             let blocks_of = |query: bool| -> Vec<Tokens> {
                 self.fields
@@ -2817,7 +3106,31 @@ impl<'a> Generator<'a> {
                     })
                     .collect()
             };
-            let sync_blocks = blocks_of(false);
+            let rule_infos: Vec<Tokens> = self
+                .fields
+                .iter()
+                .flat_map(|f| f.rules.iter().map(move |r| (&f.column, &r.name)))
+                .map(|(column, rule)| quote!(#krate::validate::RuleInfo { column: #column, rule: #rule }))
+                .collect();
+            let mut sync_blocks = blocks_of(false);
+            // Model-level validators (D221): after the field rules, in the order written.
+            for (path, contexts) in &self.validators {
+                let call = quote! {
+                    {
+                        let __v = #p::Validator::new(__d);
+                        #path(&__v);
+                        __v.finish(__e);
+                    }
+                };
+                sync_blocks.push(if contexts.is_empty() {
+                    call
+                } else {
+                    let masks = contexts
+                        .iter()
+                        .map(|c| quote!(| #p::ValidationContext::mask(#ctx_enum::#c)));
+                    quote! { if __d.__in_context(0u64 #(#masks)*) #call }
+                });
+            }
             let query_blocks = blocks_of(true);
             let queries = (!query_blocks.is_empty()).then(|| {
                 quote! {
@@ -2836,6 +3149,7 @@ impl<'a> Generator<'a> {
             });
             quote! {
                 const VALIDATED: bool = true;
+                const RULES: &'static [#krate::validate::RuleInfo] = &[#(#rule_infos),*];
                 fn __validate(
                     __d: &#p::Draft<'_, Self>,
                     __e: &mut #krate::error::ValidationErrors,
@@ -3109,6 +3423,8 @@ impl<'a> Generator<'a> {
         } else {
             quote!(#p::retarget_unkeyed_row::<Self, E>(row, column, value, db))
         };
+        let soft_impl = (self.fields.iter().any(|f| f.soft_delete) && self.has_key())
+            .then(|| quote!(impl #p::SoftDelete for #model {}));
         let writable = self.writable.then(|| {
             quote! {
                 impl #p::Writable for #model {
@@ -3153,6 +3469,7 @@ impl<'a> Generator<'a> {
                 const CREATED_AT: &'static [&'static str] = #created_at;
                 const UPDATED_AT: &'static [&'static str] = #updated_at;
                 const LOCK_VERSION: ::core::option::Option<&'static str> = #lock_version;
+                const SOFT_DELETE: ::core::option::Option<&'static str> = #soft_delete;
                 const IMPLICIT_ORDER: &'static [&'static str] = &[#(#implicit_names),*];
                 const IMPLICIT_ORDER_ONLY: bool = #implicit_only;
                 const RECORD_TIMESTAMPS: bool = #record_ts;
@@ -3190,8 +3507,10 @@ impl<'a> Generator<'a> {
 
             #keyed
             #composite_keyed
+            #ordered
 
             #writable
+            #soft_impl
 
             #( impl #p::StiWithin<#within> for #model {} )*
         }
@@ -3428,7 +3747,28 @@ impl<'a> Generator<'a> {
             let target = &relation.target;
             let relation_name = name.to_string();
             decoys.push(quote! { pub enum #name {} });
+            {
+                let hash = rel_hash(&name.unraw().to_string());
+                items.push(quote! {
+                    impl #p::RelOf<#hash> for #model {
+                        type Rel = #name;
+                    }
+                });
+            }
             let mut nested = quote!();
+            let mut chain_fn = quote!();
+            // `association_primary_key` (HB, D218): the target's key unless a `belongs_to`
+            // names `primary_key = ..`; a `through` asks its source link.
+            let mut assoc_pk = quote! {{
+                #[allow(unused_imports)]
+                use #p::{KeyProbe, ViaKeyed, ViaNone};
+                (&KeyProbe::<#target>::new()).key_column()
+            }};
+            if relation.kind == RelationKind::BelongsTo && relation.through.is_none() {
+                if let Some(pk) = &relation.primary_key {
+                    assoc_pk = quote!(::core::option::Option::Some(#p::RelColumn::new(<#target as #p::Model>::TABLE, #p::column_name(<#target>::#pk))));
+                }
+            }
             let (card, key, hops, source_key) = if let Some(through) = &relation.through {
                 let hop_card = if relation.kind == RelationKind::HasMany {
                     quote!(#p::Many)
@@ -3491,6 +3831,27 @@ impl<'a> Generator<'a> {
                         }
                     }
                 };
+                if relation.source_type.is_none() {
+                    assoc_pk = quote!(#p::association_primary_key_of(#via));
+                }
+                chain_fn = if relation.source_type.is_none() {
+                    quote! {
+                        fn chain() -> ::std::vec::Vec<#p::RelationInfo> {
+                            let mut __chain = ::std::vec![#p::RelationInfo::of::<Self>()];
+                            __chain.extend(#p::chain_of(#via).into_iter().skip(1));
+                            __chain.extend(#p::chain_of(#through));
+                            __chain
+                        }
+                    }
+                } else {
+                    quote! {
+                        fn chain() -> ::std::vec::Vec<#p::RelationInfo> {
+                            let mut __chain = ::std::vec![#p::RelationInfo::of::<Self>()];
+                            __chain.extend(#p::chain_of(#through));
+                            __chain
+                        }
+                    }
+                };
                 let last = if relation.source_type.is_some() {
                     quote!(__hops.push(#last);)
                 } else {
@@ -3507,6 +3868,144 @@ impl<'a> Generator<'a> {
                     },
                     quote!(#through_ty::source_key(__source)),
                 )
+            } else if !relation.foreign_key_rest.is_empty()
+                && matches!(
+                    relation.kind,
+                    RelationKind::BelongsTo | RelationKind::HasMany | RelationKind::HasOne
+                )
+            {
+                // A composite link (D206): `foreign_key = (a, b)` names the foreign-key fields in
+                // the key order of the table they point at.
+                if relation.morph_as.is_some() {
+                    return Err(Error::new(name.span(), "`foreign_key = (..)` does not combine with `as`"));
+                }
+                let mut fks = vec![relation.foreign_key.clone().expect("a composite link has a first field")];
+                fks.extend(relation.foreign_key_rest.iter().cloned());
+                let n = fks.len();
+                let arity = |what: &str, columns: Tokens| {
+                    let message = format!(
+                        "`{relation_name}`: the foreign key names {n} fields, but {what} has a different number of key columns"
+                    );
+                    quote! {
+                        const _: () = ::core::assert!(#columns.len() == #n, #message);
+                    }
+                };
+                if relation.kind == RelationKind::BelongsTo {
+                    let mut columns = Vec::new();
+                    let mut nullable = false;
+                    for fk in &fks {
+                        let Some(field) = self.fields.iter().find(|f| &f.ident == fk) else {
+                            return Err(Error::new(
+                                fk.span(),
+                                format!("`belongs_to({relation_name}: ..)` needs a field `{fk}`"),
+                            ));
+                        };
+                        nullable |= field.nullable;
+                        columns.push(field.column.clone());
+                    }
+                    if relation.primary_key.is_some() {
+                        return Err(Error::new(
+                            name.span(),
+                            "`primary_key` over a composite foreign key is not built: the link follows the target's key",
+                        ));
+                    }
+                    checks.push(arity("the target", quote!(<#target as #p::Keyed>::KEY_COLUMNS)));
+                    let card = if nullable { quote!(#p::OptionalOne) } else { quote!(#p::One) };
+                    let rest = columns[1..].iter().enumerate().map(|(i, c)| {
+                        let i = i + 1;
+                        quote!((#c, <#target as #p::Keyed>::KEY_COLUMNS[#i]))
+                    });
+                    let first = &columns[0];
+                    let parts = fks.iter().map(|fk| {
+                        quote!(#p::KeyField::key_option(&__source.#fk)?)
+                    });
+                    (
+                        card,
+                        quote!(<#target as #p::Keyed>::Key),
+                        quote! {
+                            ::std::vec![#p::Hop {
+                                from_table: <#model as #p::Model>::TABLE,
+                                from_col: #first,
+                                to_table: <#target as #p::Model>::TABLE,
+                                to_col: <#target as #p::Keyed>::KEY_COLUMNS[0],
+                                extra: ::core::option::Option::None,
+                                scope: #p::default_hop_scope::<#target>(),
+                                rest: {
+                                    const REST: &[(&str, &str)] = &[#(#rest),*];
+                                    REST
+                                },
+                            }]
+                        },
+                        quote!((|| ::core::option::Option::Some(#p::CompositeKey((#(#parts,)*))))()),
+                    )
+                } else {
+                    let card = if relation.kind == RelationKind::HasMany {
+                        quote!(#p::Many)
+                    } else {
+                        quote!(#p::OptionalOne)
+                    };
+                    // The owner's side: its key, or the `primary_key = (..)` fields.
+                    let (from_first, from_rest, key_ty, source_key) = if let Some(pk) = &relation.primary_key {
+                        let mut pks = vec![pk.clone()];
+                        pks.extend(relation.primary_key_rest.iter().cloned());
+                        if pks.len() != n {
+                            return Err(Error::new(pk.span(), "`primary_key` and `foreign_key` name a different number of fields"));
+                        }
+                        let mut columns = Vec::new();
+                        let mut types = Vec::new();
+                        for f in &pks {
+                            let Some(field) = self.fields.iter().find(|x| &x.ident == f) else {
+                                return Err(Error::new(f.span(), format!("`primary_key = {f}` needs a field `{f}` on this model")));
+                            };
+                            columns.push(field.column.clone());
+                            types.push(field.ty.clone());
+                        }
+                        let first = columns[0].clone();
+                        let rest: Vec<Tokens> = columns[1..].iter().map(|c| quote!(#c)).collect();
+                        let parts = pks.iter().zip(&types).map(|(f, ty)| {
+                            quote!(#p::KeyField::<#ty>::key_option(&__source.#f)?)
+                        });
+                        (
+                            quote!(#first),
+                            rest,
+                            quote!(#p::CompositeKey<(#(#types,)*)>),
+                            quote!((|| ::core::option::Option::Some(#p::CompositeKey((#(#parts,)*))))()),
+                        )
+                    } else {
+                        checks.push(arity("this model", quote!(<#model as #p::Keyed>::KEY_COLUMNS)));
+                        let rest: Vec<Tokens> = (1..n).map(|i| quote!(<#model as #p::Keyed>::KEY_COLUMNS[#i])).collect();
+                        (
+                            quote!(<#model as #p::Keyed>::KEY_COLUMNS[0]),
+                            rest,
+                            quote!(<#model as #p::Keyed>::Key),
+                            quote!(::core::option::Option::Some(#p::Keyed::key(__source))),
+                        )
+                    };
+                    let rest = fks[1..].iter().zip(&from_rest).map(|(fk, from)| {
+                        let to = fk.unraw().to_string();
+                        quote!((#from, #to))
+                    });
+                    let first_to = fks[0].unraw().to_string();
+                    (
+                        card,
+                        key_ty,
+                        quote! {
+                            ::std::vec![#p::Hop {
+                                from_table: <#model as #p::Model>::TABLE,
+                                from_col: #from_first,
+                                to_table: <#target as #p::Model>::TABLE,
+                                to_col: #first_to,
+                                extra: ::core::option::Option::None,
+                                scope: #p::default_hop_scope::<#target>(),
+                                rest: {
+                                    const REST: &[(&str, &str)] = &[#(#rest),*];
+                                    REST
+                                },
+                            }]
+                        },
+                        source_key,
+                    )
+                }
             } else {
                 match relation.kind {
                     RelationKind::BelongsTo => {
@@ -3547,14 +4046,30 @@ impl<'a> Generator<'a> {
                                     to_col: #to_col,
                                     extra: ::core::option::Option::None,
                                     scope: #p::default_hop_scope::<#target>(),
+                                    rest: &[],
                                 }]
                             },
                             quote!(#p::KeyField::<Self::Key>::key_option(&__source.#fk)),
                         )
                     }
                     RelationKind::Habtm => {
-                        let Some(join) = &relation.join_table else {
-                            return Err(Error::new(name.span(), "habtm needs `join_table`"));
+                        // `join_table = ".."` names the table; omitted, it is the name Rails derives
+                        // from the two table names (`habtm_join_table`, HB D218), computed once.
+                        let join = match &relation.join_table {
+                            Some(join) => quote!(#join),
+                            None => quote! {{
+                                static __JOIN: ::std::sync::OnceLock<&'static str> =
+                                    ::std::sync::OnceLock::new();
+                                *__JOIN.get_or_init(|| {
+                                    ::std::boxed::Box::leak(
+                                        #p::habtm_join_table(
+                                            <#model as #p::Model>::TABLE,
+                                            <#target as #p::Model>::TABLE,
+                                        )
+                                        .into_boxed_str(),
+                                    )
+                                })
+                            }},
                         };
                         let self_col = relation.habtm_self.as_ref().map_or_else(
                             || format!("{}_id", self.module.unraw()),
@@ -3587,6 +4102,7 @@ impl<'a> Generator<'a> {
                                         to_col: #self_col,
                                         extra: ::core::option::Option::None,
                                         scope: #p::HopScope::default(),
+                                        rest: &[],
                                     },
                                     #p::Hop {
                                         from_table: #join,
@@ -3595,6 +4111,7 @@ impl<'a> Generator<'a> {
                                         to_col: <#target as #p::Keyed>::KEY_COLUMN,
                                         extra: ::core::option::Option::None,
                                         scope: #p::default_hop_scope::<#target>(),
+                                        rest: &[],
                                     },
                                 ]
                             },
@@ -3626,26 +4143,37 @@ impl<'a> Generator<'a> {
                                 .foreign_key
                                 .clone()
                                 .unwrap_or_else(|| format_ident!("{}_id", self.module));
-                            // TODO(spec §2.3): a renamed foreign-key column on the target.
-                            let column = fk.unraw().to_string();
+                            // The target's column, by its typed constant: a name the target lacks is a
+                            // compile error (Rails: `UnknownAttributeError` at the first write), and a
+                            // renamed column (`#[column(name = ..)]`) is read by its database name.
+                            let column = quote!(#p::foreign_key_column(<#target>::#fk));
+                            // A `primary_key = field` link reads that column (a composite-key
+                            // owner has no single key column).
+                            let from_col = match relation
+                                .primary_key
+                                .as_ref()
+                                .and_then(|pk| self.fields.iter().find(|f| &f.ident == pk))
+                            {
+                                Some(field) => {
+                                    let column = &field.column;
+                                    quote!(#column)
+                                }
+                                None => quote!(<#model as #p::Keyed>::KEY_COLUMN),
+                            };
                             quote! {
                                 ::std::vec![#p::Hop {
                                     from_table: <#model as #p::Model>::TABLE,
-                                    from_col: <#model as #p::Keyed>::KEY_COLUMN,
+                                    from_col: #from_col,
                                     to_table: <#target as #p::Model>::TABLE,
                                     to_col: #column,
                                     extra: ::core::option::Option::None,
                                     scope: #p::default_hop_scope::<#target>(),
+                                    rest: &[],
                                 }]
                             }
                         };
                         if let Some(pk) = &relation.primary_key {
-                            if relation.morph_as.is_some() {
-                                return Err(Error::new(
-                                    pk.span(),
-                                    "`primary_key` does not combine with `as` yet",
-                                ));
-                            }
+                            // `as` keeps its type test; the id side reads the `primary_key` field.
                             let Some(field) = self.fields.iter().find(|f| &f.ident == pk) else {
                                 return Err(Error::new(
                                     pk.span(),
@@ -3712,6 +4240,7 @@ impl<'a> Generator<'a> {
                     }
                 }
             });
+            let through_flag = relation.through.is_some();
             let kind_name = match (relation.kind, relation.through.is_some()) {
                 (RelationKind::BelongsTo, _) => "belongs_to",
                 (RelationKind::HasOne, _) => "has_one",
@@ -3743,11 +4272,42 @@ impl<'a> Generator<'a> {
                 Some(flag) => quote!(::core::option::Option::Some(#flag)),
                 None => quote!(::core::option::Option::None),
             };
+            let callback_consts: Vec<Tokens> = relation
+                .callbacks
+                .iter()
+                .map(|(which, f)| {
+                    let which = Ident::new(which, f.span());
+                    quote! {
+                        const #which: ::core::option::Option<
+                            fn(#p::Owner<'_, #model>, #p::Member<'_, #target>) -> #p::Result<()>,
+                        > = ::core::option::Option::Some(#f);
+                    }
+                })
+                .collect();
             let deprecated = relation.deprecated;
             let autosave_opt = opt(relation.autosave);
             let validate_opt = opt(relation.validate);
+            let size_bound = |bound: &Option<Expr>| match bound {
+                Some(expr) => quote!(::core::option::Option::Some((#expr) as usize)),
+                None => quote!(::core::option::Option::None),
+            };
+            let (size_min, size_max) = match &relation.size {
+                Some((min, max)) => (size_bound(min), size_bound(max)),
+                None => (size_bound(&None), size_bound(&None)),
+            };
             // D165: a `has_many`'s `counter_cache = col` names the owner's count column; only such
             // a relation is `Counted`, so `reset(relation)` of any other is a compile error.
+            let counter_fn = match (&relation.counter_cache, relation.kind == RelationKind::HasMany) {
+                (Some(column), true) => quote! {
+                    fn counter_cache() -> ::core::option::Option<#p::RelColumn> {
+                        ::core::option::Option::Some(#p::RelColumn::new(
+                            <#model as #p::Model>::TABLE,
+                            #p::counter_column::<#model, _>(<#model>::#column),
+                        ))
+                    }
+                },
+                _ => quote! {},
+            };
             let counted = match (&relation.counter_cache, relation.kind == RelationKind::HasMany) {
                 (Some(column), true) => quote! {
                     impl #p::Counted for #name {
@@ -3770,8 +4330,17 @@ impl<'a> Generator<'a> {
                     const NAME: &'static str = #relation_name;
                     const KIND: &'static str = #kind_name;
                     const DEPRECATED: bool = #deprecated;
+                    const THROUGH: bool = #through_flag;
+                    #counter_fn
+                    fn association_primary_key() -> ::core::option::Option<#p::RelColumn> {
+                        #assoc_pk
+                    }
+                    #chain_fn
                     const AUTOSAVE: ::core::option::Option<bool> = #autosave_opt;
                     const VALIDATE: ::core::option::Option<bool> = #validate_opt;
+                    const SIZE_MIN: ::core::option::Option<usize> = #size_min;
+                    const SIZE_MAX: ::core::option::Option<usize> = #size_max;
+                    #(#callback_consts)*
                     fn hops() -> ::std::vec::Vec<#p::Hop> {
                         #hops
                     }
@@ -3831,9 +4400,25 @@ impl<'a> Generator<'a> {
                             },
                             None => quote! {},
                         };
+                        let via = if relation.source_type.is_some() {
+                            quote!(#p::MorphVia)
+                        } else {
+                            let source_name = relation.source.clone().unwrap_or_else(|| match relation.kind {
+                                RelationKind::HasMany => format_ident!("{}", singular(&name.unraw().to_string())),
+                                _ => name.clone(),
+                            });
+                            let hash = rel_hash(&source_name.unraw().to_string());
+                            quote!(<<#through as #p::Relation>::Target as #p::RelOf<#hash>>::Rel)
+                        };
                         items.push(quote! {
+                            // A `through` used as the `source` of another is nested: its writers
+                            // compile and answer `Error::Unsupported` (Rails'
+                            // `ThroughNestedAssociationsAreReadonly`).
+                            impl #p::ThroughSource for #name {}
                             impl #p::ThroughJoin for #name {
+                                type Via = #via;
                                 type Join = <#through as #p::Relation>::Target;
+                                const THROUGH: &'static str = <#through as #p::Relation>::NAME;
                                 const DEPENDENT: ::core::option::Option<#p::Dependent> = #dependent;
                                 #counter
                             }
@@ -3859,6 +4444,7 @@ impl<'a> Generator<'a> {
                     (None, RelationKind::BelongsTo) => {
                         items.push(quote! {
                             impl #p::Parent for #name {}
+                            impl #p::ThroughSource for #name {}
                         });
                         Some(quote!(#p::BelongsToOf))
                     }
@@ -4941,6 +5527,16 @@ impl<'a> Generator<'a> {
                 }
             }
         });
+        let record_valid = self.has_key().then(|| {
+            quote! {
+                impl #p::Valid for #model {
+                    type Model = #model;
+                    fn __valid(&self) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
+                        #krate::Record::valid(self)
+                    }
+                }
+            }
+        });
         let validate_with_new = (self.has_rules() || self.callbacks).then(|| {
             quote! {
                 /// Like `validate`, and also the rules that query the database
@@ -5030,6 +5626,22 @@ impl<'a> Generator<'a> {
 
                 #validate_with_new
 
+                /// `validate` and the children this record would be saved with, checked against
+                /// their relations' `validate` and `size(..)` (`valid?` with
+                /// `validates_associated` / `validates_size_of`).
+                pub fn validate_children(
+                    &self,
+                    children: impl #p::ChildCheck,
+                ) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
+                    let mut errors = self.validate().err().unwrap_or_default();
+                    errors.children(children);
+                    if errors.is_empty() {
+                        ::core::result::Result::Ok(())
+                    } else {
+                        ::core::result::Result::Err(errors)
+                    }
+                }
+
                 /// Insert the row without reading it back: the number of rows
                 /// inserted, which is 1.
                 pub async fn insert<E>(self, db: &E) -> #p::Result<u64>
@@ -5049,6 +5661,18 @@ impl<'a> Generator<'a> {
                     Self::__generated(self.values)
                 }
             }
+
+            impl<#(#slots,)*> #p::Valid for #new_shape<(#(#slots,)*)>
+            where
+                #(#bounds,)*
+            {
+                type Model = #model;
+                fn __valid(&self) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
+                    #p::validate_new::<#model>(&Self::__generated(self.values.clone()))
+                }
+            }
+
+            #record_valid
 
             impl<State> #p::PartialRow<#model> for #new_shape<State> {
                 fn __partial(self) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
@@ -5609,7 +6233,9 @@ impl<'a> Generator<'a> {
                     .foreign_key
                     .clone()
                     .unwrap_or_else(|| format_ident!("{}_id", name));
-                self.fields.iter().any(|f| f.ident == fk && f.nullable)
+                self.fields.iter().any(|f| {
+                    (f.ident == fk || relation.foreign_key_rest.contains(&f.ident)) && f.nullable
+                })
             };
             let accessor = match relation.kind {
                 RelationKind::HasMany | RelationKind::Habtm => quote! {

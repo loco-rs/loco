@@ -13,8 +13,8 @@ error[E0599]: the method `assoc` exists for struct `NewFirm<()>`, but its trait 
 note: the trait `Keyed` must be implemented
   --> $WORKSPACE/loco-orm/src/model.rs
    |
-   | pub trait Keyed: Model {
-   | ^^^^^^^^^^^^^^^^^^^^^^
+   | pub trait Keyed: Ordered {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^
    = help: items from traits can only be used if the trait is implemented and in scope
    = note: the following trait defines an item `assoc`, perhaps you need to implement it:
            candidate #1: `Record`

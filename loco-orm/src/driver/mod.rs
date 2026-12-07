@@ -30,6 +30,8 @@ pub struct PoolConfig {
     pub idle_timeout: Option<Duration>,
     pub max_lifetime: Option<Duration>,
     pub lock_timeout: Option<Duration>,
+    /// PostgreSQL `statement_timeout` for every connection; `None` is the server's own.
+    pub statement_timeout: Option<Duration>,
     /// Ping a pooled connection before handing it out (sqlx `test_before_acquire`).
     pub test_before_acquire: bool,
     /// SQLite `journal_mode`; `None` is WAL for file databases.
@@ -142,17 +144,11 @@ pub enum Tx {
         Option<sqlx::Transaction<'static, sqlx::Postgres>>,
         Option<usize>,
     ),
-}
-
-/// How a transaction begins on `dialect`: SQLite takes the write lock at once
-/// (`BEGIN IMMEDIATE`, Rails' default), so a transaction that reads and then writes cannot
-/// fail half way with `SQLITE_BUSY` on the upgrade. The traced text and the statement the
-/// driver sends both come from here.
-pub(crate) const fn begin_statement(dialect: Dialect) -> &'static str {
-match dialect {
-    Dialect::Sqlite => "BEGIN IMMEDIATE",
-    _ => "BEGIN",
-}
+    /// A connection taken out of the pool whose `BEGIN` has not been sent: nothing is open
+    /// on the database yet (lazy transactions, SPEC §7.3). Dropping it sends nothing.
+    Pending(Conn),
+    /// A `BEGIN` that failed took the connection with it.
+    Gone,
 }
 
 impl Pool {
@@ -223,27 +219,9 @@ impl Pool {
         }
     }
 
-    pub(crate) async fn begin(&self) -> Result<Tx> {
-        match self {
-            #[cfg(feature = "sqlite")]
-            // `BEGIN IMMEDIATE` (Rails' default for SQLite): the write lock is taken at the
-            // start, so a transaction that reads then writes cannot fail half way with
-            // `SQLITE_BUSY` when it tries to upgrade.
-            Self::Sqlite(pool) => Ok(Tx::Sqlite(
-                pool.begin_with(begin_statement(Dialect::Sqlite))
-                    .await
-                    .map_err(|e| translate(e, Dialect::Sqlite))?,
-            )),
-            #[cfg(feature = "postgres")]
-            Self::Postgres(pool, copy_at) => Ok(Tx::Postgres(
-                Some(
-                    pool.begin()
-                        .await
-                        .map_err(|e| translate(e, Dialect::Postgres))?,
-                ),
-                *copy_at,
-            )),
-        }
+    /// A connection whose `BEGIN` is sent later by [`Tx::materialize`].
+    pub(crate) async fn begin_pending(&self) -> Result<Tx> {
+        Ok(Tx::Pending(self.acquire().await?))
     }
 
     pub(crate) async fn close(&self) {
@@ -299,8 +277,45 @@ impl Conn {
 }
 
 impl Tx {
+    /// Whether the `BEGIN` has not been sent.
+    pub(crate) const fn is_pending(&self) -> bool {
+        matches!(self, Self::Pending(_))
+    }
+
+    /// Send the `BEGIN` of a pending transaction (`sql`: `BEGIN IMMEDIATE`, `BEGIN ISOLATION
+    /// LEVEL ..`). A transaction already begun is left alone. If the `BEGIN` fails the
+    /// connection goes with it.
+    pub(crate) async fn materialize(&mut self, sql: String) -> Result<()> {
+        let Self::Pending(_) = self else {
+            return Ok(());
+        };
+        let Self::Pending(conn) = std::mem::replace(self, Self::Gone) else {
+            return Ok(());
+        };
+        let statement = sqlx::AssertSqlSafe(sql);
+        match conn {
+            #[cfg(feature = "sqlite")]
+            Conn::Sqlite(conn) => {
+                let tx = sqlx::Transaction::begin(conn, Some(sqlx::SqlSafeStr::into_sql_str(statement)))
+                    .await
+                    .map_err(|e| translate(e, Dialect::Sqlite))?;
+                *self = Self::Sqlite(tx);
+            }
+            #[cfg(feature = "postgres")]
+            Conn::Postgres(conn, copy_at) => {
+                let conn = conn.ok_or_else(gone)?;
+                let tx = sqlx::Transaction::begin(conn, Some(sqlx::SqlSafeStr::into_sql_str(statement)))
+                    .await
+                    .map_err(|e| translate(e, Dialect::Postgres))?;
+                *self = Self::Postgres(Some(tx), copy_at);
+            }
+        }
+        Ok(())
+    }
+
     pub(crate) async fn fetch(&mut self, statement: Statement) -> Result<Vec<Row>> {
         match self {
+            Self::Pending(_) | Self::Gone => Err(not_begun()),
             #[cfg(feature = "sqlite")]
             Self::Sqlite(tx) => sqlite::fetch(&mut **tx, statement).await,
             #[cfg(feature = "postgres")]
@@ -310,6 +325,7 @@ impl Tx {
 
     pub(crate) async fn execute(&mut self, statement: Statement) -> Result<u64> {
         match self {
+            Self::Pending(_) | Self::Gone => Err(not_begun()),
             #[cfg(feature = "sqlite")]
             Self::Sqlite(tx) => sqlite::execute(&mut **tx, statement).await,
             #[cfg(feature = "postgres")]
@@ -331,6 +347,8 @@ impl Tx {
 
     pub(crate) async fn commit(self) -> Result<()> {
         match self {
+            Self::Pending(_) => Ok(()),
+            Self::Gone => Err(not_begun()),
             #[cfg(feature = "sqlite")]
             Self::Sqlite(tx) => tx
                 .commit()
@@ -347,6 +365,8 @@ impl Tx {
 
     pub(crate) async fn rollback(self) -> Result<()> {
         match self {
+            Self::Pending(_) => Ok(()),
+            Self::Gone => Err(not_begun()),
             #[cfg(feature = "sqlite")]
             Self::Sqlite(tx) => tx
                 .rollback()
@@ -359,6 +379,13 @@ impl Tx {
                 .await
                 .map_err(|e| translate(e, Dialect::Postgres)),
         }
+    }
+}
+
+/// A statement reached a transaction whose `BEGIN` was never sent or failed.
+fn not_begun() -> Error {
+    Error::ConnectionLost {
+        phase: Phase::InTransaction,
     }
 }
 

@@ -1,0 +1,52 @@
+error[E0599]: the method `replace` exists for struct `ThroughManyOf<'_, very_special_comments>`, but its trait bounds were not satisfied
+  --> tests/ui/associations__has_many_through_associations__test_modifying_has_many_through_has_one_reflection_should_raise.rs:10:56
+   |
+10 |     let _ = david.assoc(Author::very_special_comments).replace(&[gorp.clone(), eep.clone()], db).await;
+   |                                                        ^^^^^^^ method cannot be called on `ThroughManyOf<'_, very_special_comments>` due to unsatisfied trait bounds
+   |
+  ::: src/ar/assoc/t3.rs
+   |
+   |         $(#[$m])*
+   |           ----- doesn't satisfy `_: ThroughSource`
+   |
+   = note: the following trait bounds were not satisfied:
+           `loco_orm_conformance::ar::assoc::t3::post::very_special_comment: ThroughSource`
+
+error[E0599]: the method `push` exists for struct `ThroughManyOf<'_, very_special_comments>`, but its trait bounds were not satisfied
+  --> tests/ui/associations__has_many_through_associations__test_modifying_has_many_through_has_one_reflection_should_raise.rs:11:56
+   |
+11 |     let _ = david.assoc(Author::very_special_comments).push(gorp, db).await;
+   |                                                        ^^^^ method cannot be called on `ThroughManyOf<'_, very_special_comments>` due to unsatisfied trait bounds
+   |
+  ::: src/ar/assoc/t3.rs
+   |
+   |         $(#[$m])*
+   |           ----- doesn't satisfy `_: ThroughSource`
+   |
+   = note: the following trait bounds were not satisfied:
+           `loco_orm_conformance::ar::assoc::t3::post::very_special_comment: ThroughSource`
+
+error[E0599]: the method `delete` exists for struct `ThroughManyOf<'_, very_special_comments>`, but its trait bounds were not satisfied
+  --> tests/ui/associations__has_many_through_associations__test_modifying_has_many_through_has_one_reflection_should_raise.rs:12:56
+   |
+12 |     let _ = david.assoc(Author::very_special_comments).delete(gorp, db).await;
+   |                                                        ^^^^^^ method cannot be called on `ThroughManyOf<'_, very_special_comments>` due to unsatisfied trait bounds
+   |
+  ::: src/ar/assoc/t3.rs
+   |
+   |         $(#[$m])*
+   |           ----- doesn't satisfy `_: ThroughSource`
+   |
+  ::: $WORKSPACE/loco-orm/src/write/assoc.rs
+   |
+   | pub struct ThroughManyOf<'a, R: Relation> {
+   | ----------------------------------------- doesn't satisfy `ThroughManyOf<'_, very_special_comments>: Keyed` or `_: Record`
+   |
+   = note: the following trait bounds were not satisfied:
+           `ThroughManyOf<'_, very_special_comments>: Keyed`
+           which is required by `ThroughManyOf<'_, very_special_comments>: loco_orm::Record`
+           `loco_orm_conformance::ar::assoc::t3::post::very_special_comment: ThroughSource`
+           `&ThroughManyOf<'_, very_special_comments>: Keyed`
+           which is required by `&ThroughManyOf<'_, very_special_comments>: loco_orm::Record`
+           `&mut ThroughManyOf<'_, very_special_comments>: Keyed`
+           which is required by `&mut ThroughManyOf<'_, very_special_comments>: loco_orm::Record`

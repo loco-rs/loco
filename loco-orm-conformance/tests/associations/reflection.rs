@@ -69,3 +69,21 @@ async fn reflection__test_has_and_belongs_to_many() {
     not_deprecated("L799#0", RelationInfo::describe(Category::posts));
     deprecated("L803#0", RelationInfo::describe(Category::deprecated_posts));
 }
+
+#[tokio::test]
+async fn reflection__test_human_name() {
+    use loco_orm::messages::HumanName;
+    use loco_orm_conformance::ar::va::Subscriber;
+    use loco_orm_conformance::schema::p::PriceEstimate;
+    let _cx = Cx::new(&[]).await;
+    check("L49", &PriceEstimate::human_name());
+    check("L50", &Subscriber::human_name());
+}
+
+#[tokio::test]
+async fn reflection__test_human_name_for_column() {
+    use loco_orm::messages::HumanColumn;
+    use loco_orm_conformance::schema::t::Topic;
+    let _cx = Cx::new(&[]).await;
+    check("L97", &Topic::author_name.human_name());
+}

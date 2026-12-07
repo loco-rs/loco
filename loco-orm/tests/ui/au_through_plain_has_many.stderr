@@ -1,0 +1,22 @@
+error[E0277]: the trait bound `post::comments: ThroughJoin` is not satisfied
+  --> tests/ui/au_through_plain_has_many.rs:18:48
+   |
+18 |     let _ = Graph::create(Post::new()).through(Post::comments, Comment::new());
+   |                                        ------- ^^^^^^^^^^^^^^ unsatisfied trait bound
+   |                                        |
+   |                                        required by a bound introduced by this call
+   |
+help: the trait `ThroughJoin` is not implemented for `post::comments`
+  --> tests/ui/au_through_plain_has_many.rs:5:1
+   |
+ 5 | #[model(table = "au_posts")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `Graph::<M, K>::through`
+  --> src/write/graph.rs
+   |
+   |     pub fn through<R, G, I>(self, _relation: R, child: G) -> Graph<M, (Through<R, G::Child>, K)>
+   |            ------- required by a bound in this associated function
+   |     where
+   |         R: ThroughJoin + Relation<Source = M, Card = Many>,
+   |            ^^^^^^^^^^^ required by this bound in `Graph::<M, K>::through`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

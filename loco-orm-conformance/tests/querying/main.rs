@@ -6,6 +6,7 @@
 #![allow(non_snake_case)]
 
 mod rr;
+mod hb;
 mod s2_gaps;
 
 /// `annotate_test.rb`: 2 manifest rows, 0 `port`.

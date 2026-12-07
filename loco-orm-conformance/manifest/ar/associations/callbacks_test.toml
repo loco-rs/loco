@@ -112,9 +112,9 @@ area = "associations"
 ruby = "test_has_and_belongs_to_many_add_callback"
 class = "AssociationCallbacksTest"
 kind = "def"
-status = "deferred(habtm)"
-decision = "D61"
-
+status = "port"
+decision = "D218"
+tags = ["hb:was:deferred(habtm)"]
 [[test]]
 id = "associations__callbacks__test_has_and_belongs_to_many_before_add_called_before_save"
 src = "associations/callbacks_test.rb:124"
@@ -122,9 +122,9 @@ area = "associations"
 ruby = "test_has_and_belongs_to_many_before_add_called_before_save"
 class = "AssociationCallbacksTest"
 kind = "def"
-status = "deferred(habtm)"
-decision = "D61"
-
+status = "port"
+decision = "D218"
+tags = ["hb:was:deferred(habtm)"]
 [[test]]
 id = "associations__callbacks__test_has_and_belongs_to_many_after_add_called_after_save"
 src = "associations/callbacks_test.rb:145"
@@ -132,9 +132,9 @@ area = "associations"
 ruby = "test_has_and_belongs_to_many_after_add_called_after_save"
 class = "AssociationCallbacksTest"
 kind = "def"
-status = "deferred(habtm)"
-decision = "D61"
-
+status = "port"
+decision = "D218"
+tags = ["hb:was:deferred(habtm)"]
 [[test]]
 id = "associations__callbacks__test_has_and_belongs_to_many_remove_callback"
 src = "associations/callbacks_test.rb:159"
@@ -142,9 +142,9 @@ area = "associations"
 ruby = "test_has_and_belongs_to_many_remove_callback"
 class = "AssociationCallbacksTest"
 kind = "def"
-status = "deferred(habtm)"
-decision = "D61"
-
+status = "port"
+decision = "D218"
+tags = ["hb:was:deferred(habtm)"]
 [[test]]
 id = "associations__callbacks__test_has_and_belongs_to_many_does_not_fire_callbacks_on_clear"
 src = "associations/callbacks_test.rb:172"
@@ -152,9 +152,9 @@ area = "associations"
 ruby = "test_has_and_belongs_to_many_does_not_fire_callbacks_on_clear"
 class = "AssociationCallbacksTest"
 kind = "def"
-status = "deferred(habtm)"
-decision = "D61"
-
+status = "port"
+decision = "D218"
+tags = ["hb:was:deferred(habtm)"]
 [[test]]
 id = "associations__callbacks__test_has_and_belongs_to_many_callbacks_for_save_on_parent"
 src = "associations/callbacks_test.rb:186"
@@ -162,9 +162,9 @@ area = "associations"
 ruby = "test_has_and_belongs_to_many_callbacks_for_save_on_parent"
 class = "AssociationCallbacksTest"
 kind = "def"
-status = "deferred(habtm)"
-decision = "D61"
-
+status = "port"
+decision = "D218"
+tags = ["hb:was:deferred(habtm)"]
 [[test]]
 id = "associations__callbacks__test_dont_add_if_before_callback_raises_exception"
 src = "associations/callbacks_test.rb:197"

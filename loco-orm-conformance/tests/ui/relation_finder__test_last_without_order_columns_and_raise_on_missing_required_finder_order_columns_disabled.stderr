@@ -1,0 +1,71 @@
+error[E0277]: the trait bound `Edge: Ordered` is not satisfied
+  --> tests/ui/relation_finder__test_last_without_order_columns_and_raise_on_missing_required_finder_order_columns_disabled.rs:10:13
+   |
+10 |     let _ = Edge::last(db).await;
+   |             ^^^^ the trait `Ordered` is not implemented for `Edge`
+   |
+   = help: the following other types implement trait `Ordered`:
+             AHuman
+             AInterest
+             AbClient
+             AbFirm
+             AbTag
+             AbsentNameHuman
+             AddressedAuthor
+             AddressedPost
+           and $N others
+note: required by a bound in `loco_orm::Model::last`
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   |     fn last<E: Executor>(db: &E) -> impl Future<Output = Result<Option<Self>>> + Send
+   |        ---- required by a bound in this associated function
+   |     where
+   |         Self: Ordered,
+   |               ^^^^^^^ required by this bound in `Model::last`
+
+error[E0277]: the trait bound `Edge: Ordered` is not satisfied
+  --> tests/ui/relation_finder__test_last_without_order_columns_and_raise_on_missing_required_finder_order_columns_disabled.rs:10:13
+   |
+10 |     let _ = Edge::last(db).await;
+   |             ^^^^^^^^^^^^^^ the trait `Ordered` is not implemented for `Edge`
+   |
+   = help: the following other types implement trait `Ordered`:
+             AHuman
+             AInterest
+             AbClient
+             AbFirm
+             AbTag
+             AbsentNameHuman
+             AddressedAuthor
+             AddressedPost
+           and $N others
+note: required by a bound in `Model::last::{anon_assoc#0}`
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   |         Self: Ordered,
+   |               ^^^^^^^ required by this bound in `Model::last::{anon_assoc#0}`
+
+error[E0277]: the trait bound `Edge: Ordered` is not satisfied
+  --> tests/ui/relation_finder__test_last_without_order_columns_and_raise_on_missing_required_finder_order_columns_disabled.rs:10:28
+   |
+10 |     let _ = Edge::last(db).await;
+   |                            ^^^^^ the trait `Ordered` is not implemented for `Edge`
+   |
+   = help: the following other types implement trait `Ordered`:
+             AHuman
+             AInterest
+             AbClient
+             AbFirm
+             AbTag
+             AbsentNameHuman
+             AddressedAuthor
+             AddressedPost
+           and $N others
+note: required by a bound in `loco_orm::Model::last`
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   |     fn last<E: Executor>(db: &E) -> impl Future<Output = Result<Option<Self>>> + Send
+   |        ---- required by a bound in this associated function
+   |     where
+   |         Self: Ordered,
+   |               ^^^^^^^ required by this bound in `Model::last`

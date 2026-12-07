@@ -117,6 +117,20 @@ pub enum ErrorKind {
 }
 
 impl ErrorKind {
+    /// The `%{count}` of the kind, when it has one.
+    #[must_use]
+    pub fn count(&self) -> Option<String> {
+        match self {
+            Self::TooShort { count } | Self::TooLong { count } | Self::WrongLength { count } => {
+                Some(count.to_string())
+            }
+            Self::GreaterThanOrEqualTo { count } | Self::LessThanOrEqualTo { count } => {
+                Some(count.clone())
+            }
+            _ => None,
+        }
+    }
+
     /// Rails' error type, the stable name an API puts in a 422 body: `blank`, `present`,
     /// `too_short`, `too_long`, `wrong_length`, `greater_than_or_equal_to`,
     /// `less_than_or_equal_to`, `inclusion`, `exclusion`, `invalid`, `taken`, `not_a_number`, `custom`.
@@ -178,6 +192,9 @@ impl ErrorKind {
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct ValidationErrors {
     errors: Vec<(String, ErrorKind, String)>,
+    /// Indices of the entries whose message the rule or caller wrote (`message = ".."`, `add`):
+    /// a message catalog leaves those alone.
+    explicit: Vec<usize>,
 }
 
 impl ValidationErrors {
@@ -194,6 +211,7 @@ impl ValidationErrors {
             ErrorKind::Custom,
             message.into(),
         ));
+        self.explicit.push(self.errors.len() - 1);
     }
 
     /// Record a typed failure for a column with the kind's default message
@@ -207,8 +225,17 @@ impl ValidationErrors {
     /// Record a typed failure for a column with a message of your own
     /// (Rails `errors.add(:title, :blank, message: "Empty")`).
     pub fn add_kind_with<C: ErrorKey>(&mut self, column: C, kind: ErrorKind, message: &str) {
-        self.errors
-            .push((column.error_key().to_string(), kind, message.to_owned()));
+        // `%{attribute}` and `%{count}` are filled in (D221); `%{value}` only through
+        // `Messages::generate_message`, which is given the value.
+        let key = column.error_key();
+        let message = interpolate(
+            message,
+            Some(&humanize(key)),
+            kind.count().as_deref(),
+            None,
+        );
+        self.errors.push((key.to_string(), kind, message));
+        self.explicit.push(self.errors.len() - 1);
     }
 
     /// The kinds recorded for a column: `errors.kinds_on(Topic::title)`
@@ -228,6 +255,10 @@ impl ValidationErrors {
         self.errors
             .iter()
             .map(|(field, _, message)| {
+                // Rails `full_message`: an error on `:base` is the message alone.
+                if field == "base" {
+                    return message.clone();
+                }
                 let mut words = field.replace(['_', '.'], " ");
                 if let Some(first) = words.get_mut(..1) {
                     first.make_ascii_uppercase();
@@ -266,7 +297,7 @@ impl ValidationErrors {
     }
 
     /// File a failure as is.
-    pub(crate) fn push_entry(&mut self, name: String, kind: ErrorKind, message: String) {
+    pub fn push_entry(&mut self, name: String, kind: ErrorKind, message: String) {
         self.errors.push((name, kind, message));
     }
 
@@ -286,6 +317,27 @@ impl ValidationErrors {
             .iter()
             .filter(move |(n, _, _)| *n == name)
             .map(|(_, kind, message)| (kind, message.as_str()))
+    }
+
+    /// Rails' `RecordInvalid#message`: `Validation failed: ` and the full messages, joined by `, `.
+    #[must_use]
+    pub fn record_invalid_message(&self) -> String {
+        format!("Validation failed: {}", self.full_messages().join(", "))
+    }
+
+    /// Move another set's failures in, after these (Rails `errors.merge!`).
+    pub fn append(&mut self, mut other: Self) {
+        let base = self.errors.len();
+        self.explicit.extend(other.explicit.iter().map(|i| i + base));
+        self.errors.append(&mut other.errors);
+    }
+
+    /// Every failure with whether its message was written by the rule or caller (not the
+    /// kind's built-in text): name, kind, message, explicit.
+    pub fn details_flagged(&self) -> impl Iterator<Item = (&str, &ErrorKind, &str, bool)> {
+        self.errors.iter().enumerate().map(|(i, (name, kind, message))| {
+            (name.as_str(), kind, message.as_str(), self.explicit.contains(&i))
+        })
     }
 
     /// How many failures are recorded (Rails `errors.count`).
@@ -485,6 +537,10 @@ pub enum Error {
     /// A `create` or `update` through a [`Suppressed`](crate::Suppressed) executor: Rails'
     /// `Model.suppress { .. }` makes the save a no-op, and here the write is not made.
     Suppressed { model: &'static str },
+    /// A transaction isolation level cannot be applied: a block already inside a
+    /// transaction asked for another level, or the dialect has none to set (Rails
+    /// `TransactionIsolationError`).
+    TransactionIsolation(&'static str),
     /// `commit` was called after `set_rollback_only`; the work was rolled back.
     RolledBack,
     /// The connection was lost.
@@ -622,6 +678,7 @@ impl Error {
             Self::TransactionAborted => "transaction_aborted",
             Self::ReadOnly => "read_only",
             Self::Suppressed { .. } => "suppressed",
+            Self::TransactionIsolation(_) => "transaction_isolation",
             Self::DeprecatedAssociation(_) => "deprecated_association",
             Self::RolledBack => "rolled_back",
             Self::ConnectionLost { .. } => "connection_lost",
@@ -695,6 +752,7 @@ impl fmt::Display for Error {
             Self::TransactionAborted => f.write_str("transaction is aborted"),
             Self::ReadOnly => f.write_str("connection is read-only"),
             Self::Suppressed { model } => write!(f, "{model}: saving is suppressed"),
+            Self::TransactionIsolation(reason) => write!(f, "transaction isolation: {reason}"),
             Self::DeprecatedAssociation(used) => f.write_str(&used.message()),
             Self::RolledBack => f.write_str("marked rollback-only: rolled back, not committed"),
             Self::ConnectionLost { phase } => write!(f, "connection lost ({phase:?})"),
@@ -750,3 +808,52 @@ impl fmt::Display for Error {
 }
 
 impl std::error::Error for Error {}
+
+// ---- message text helpers (re-exported by `messages`; they live here so `error` stays the lowest layer)
+
+/// `"price_estimate"` / `"PriceEstimate"` as Rails' `humanize`: `"Price estimate"`; a trailing
+/// `_id` is dropped (`author_id` is `Author`).
+#[must_use]
+pub fn humanize(name: &str) -> String {
+    let mut words = String::new();
+    let mut prev_lower = false;
+    for ch in name.chars() {
+        if ch == '_' {
+            words.push(' ');
+            prev_lower = false;
+        } else if ch.is_uppercase() && prev_lower {
+            words.push(' ');
+            words.extend(ch.to_lowercase());
+            prev_lower = false;
+        } else {
+            words.extend(ch.to_lowercase());
+            prev_lower = ch.is_lowercase() || ch.is_ascii_digit();
+        }
+    }
+    let words = words.trim();
+    let words = words.strip_suffix(" id").unwrap_or(words);
+    let mut chars = words.chars();
+    chars
+        .next()
+        .map(|first| first.to_uppercase().chain(chars).collect())
+        .unwrap_or_default()
+}
+
+/// Replace `%{attribute}`, `%{count}` and `%{value}` in a message (Rails' I18n interpolation of
+/// the options `generate_message` passes). A name with no value is left as written.
+#[must_use]
+pub fn interpolate(
+    text: &str,
+    attribute: Option<&str>,
+    count: Option<&str>,
+    value: Option<&str>,
+) -> String {
+    let mut out = text.to_owned();
+    for (key, with) in [("attribute", attribute), ("count", count), ("value", value)] {
+        if let Some(with) = with {
+            out = out.replace(&format!("%{{{key}}}"), with);
+        }
+    }
+    out
+}
+

@@ -51,8 +51,8 @@ area = "transactions"
 ruby = "test_transaction_after_rollback_callback"
 class = "TransactionCallbacksTests"
 kind = "def"
-status = "deferred(transaction-callbacks)"
-tags = ["spec-gap:12.16"]
+status = "port"
+tags = ["spec-gap:12.16", "to:was:deferred(transaction-callbacks)"]
 
 [[test]]
 id = "transactions__test_blank"
@@ -341,9 +341,9 @@ area = "transactions"
 ruby = "test_update_should_rollback_on_failure"
 class = "TransactionTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
-decision = "D61"
-tags = ["was:na(R08)", "t1e:was:port"]
+status = "port"
+decision = "D218"
+tags = ["was:na(R08)", "t1e:was:port", "hb:was:deferred(association-collection-writes)"]
 
 [[test]]
 id = "transactions__test_update_should_rollback_on_failure_2"
@@ -352,9 +352,9 @@ area = "transactions"
 ruby = "test_update_should_rollback_on_failure!"
 class = "TransactionTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
-decision = "D61"
-tags = ["was:na(R08)", "t1e:was:port"]
+status = "port"
+decision = "D218"
+tags = ["was:na(R08)", "t1e:was:port", "hb:was:deferred(association-collection-writes)"]
 
 [[test]]
 id = "transactions__test_cancellation_from_before_destroy_rollbacks_in_destroy"
@@ -837,7 +837,8 @@ area = "transactions"
 ruby = "test_empty_transaction_is_not_materialized"
 class = "TransactionTest"
 kind = "def"
-status = "deferred(lazy-transactions)"
+status = "port"
+tags = ["to:was:deferred(lazy-transactions)"]
 
 [[test]]
 id = "transactions__test_unprepared_statement_materializes_transaction"
@@ -855,7 +856,8 @@ area = "transactions"
 ruby = "test_nested_transactions_skip_excess_savepoints"
 class = "TransactionTest"
 kind = "def"
-status = "deferred(lazy-transactions)"
+status = "port"
+tags = ["to:was:deferred(lazy-transactions)"]
 
 [[test]]
 id = "transactions__test_nested_transactions_after_disable_lazy_transactions"
@@ -864,8 +866,8 @@ area = "transactions"
 ruby = "test_nested_transactions_after_disable_lazy_transactions"
 class = "TransactionTest"
 kind = "def"
-status = "deferred(lazy-transactions)"
-tags = ["t1e:was:na(R07)"]
+status = "port"
+tags = ["t1e:was:na(R07)", "to:was:deferred(lazy-transactions)"]
 
 [[test]]
 id = "transactions__test_prepared_statement_materializes_transaction"
@@ -883,7 +885,8 @@ area = "transactions"
 ruby = "test_savepoint_does_not_materialize_transaction"
 class = "TransactionTest"
 kind = "def"
-status = "deferred(lazy-transactions)"
+status = "port"
+tags = ["to:was:deferred(lazy-transactions)"]
 
 [[test]]
 id = "transactions__test_raising_does_not_materialize_transaction"
@@ -892,7 +895,8 @@ area = "transactions"
 ruby = "test_raising_does_not_materialize_transaction"
 class = "TransactionTest"
 kind = "def"
-status = "deferred(lazy-transactions)"
+status = "port"
+tags = ["to:was:deferred(lazy-transactions)"]
 
 [[test]]
 id = "transactions__test_accessing_raw_connection_materializes_transaction"
@@ -921,8 +925,9 @@ area = "transactions"
 ruby = "test_checking_in_connection_reenables_lazy_transactions"
 class = "TransactionTest"
 kind = "def"
-status = "deferred(lazy-transactions)"
-tags = ["t1e:was:na(R07)"]
+status = "na(R17)"
+decision = "D205"
+tags = ["t1e:was:na(R07)", "to:was:deferred(lazy-transactions)", "spec:type-guaranteed:no-raw-connection"]
 
 [[test]]
 id = "transactions__test_transactions_can_be_manually_materialized"
@@ -931,8 +936,8 @@ area = "transactions"
 ruby = "test_transactions_can_be_manually_materialized"
 class = "TransactionTest"
 kind = "def"
-status = "deferred(lazy-transactions)"
-tags = ["t1e:was:na(R07)"]
+status = "port"
+tags = ["t1e:was:na(R07)", "to:was:deferred(lazy-transactions)"]
 
 [[test]]
 id = "transactions__test_automatic_savepoint_in_outer_transaction"
@@ -950,8 +955,8 @@ area = "transactions"
 ruby = "test_no_automatic_savepoint_for_inner_transaction"
 class = "TransactionsWithTransactionalFixturesTest"
 kind = "def"
-status = "deferred(joinable-transactions)"
-tags = ["t1f:was:port"]
+status = "port"
+tags = ["t1f:was:port", "to:was:deferred(joinable-transactions)"]
 
 [[test]]
 id = "transactions__test_the_uuid_is_lazily_computed"

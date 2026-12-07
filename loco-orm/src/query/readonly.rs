@@ -11,7 +11,7 @@ use super::Query;
 use crate::error::Result;
 use crate::exec::{Dialect, Executor};
 use crate::load::LoadSet;
-use crate::model::{Column, Keyed, Model};
+use crate::model::{Column, Keyed, Model, Ordered};
 
 /// A row read through [`Query::readonly`]. It cannot be written: it has no `change`, `delete`
 /// or `touch`, and no association writer. [`into_writable`](Self::into_writable) hands the row
@@ -108,6 +108,7 @@ impl<M: Model, S, L> ReadonlyQuery<M, S, L> {
     pub async fn first<E: Executor>(self, db: &E) -> Result<Option<Readonly<L::Output>>>
     where
         L: LoadSet<M>,
+        M: Ordered,
     {
         Ok(self.query.first(db).await?.map(Readonly::new))
     }
@@ -116,6 +117,7 @@ impl<M: Model, S, L> ReadonlyQuery<M, S, L> {
     pub async fn last<E: Executor>(self, db: &E) -> Result<Option<Readonly<L::Output>>>
     where
         L: LoadSet<M>,
+        M: Ordered,
     {
         Ok(self.query.last(db).await?.map(Readonly::new))
     }

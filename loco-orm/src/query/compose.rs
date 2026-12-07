@@ -407,6 +407,7 @@ impl<M: Model, S, L> Locked<M, S, L> {
     where
         E: Lockable,
         L: LoadSet<M>,
+        M: crate::model::Ordered,
     {
         self.query.first(db).await
     }

@@ -285,7 +285,7 @@ area = "validations"
 ruby = "test_validate_uniqueness_with_conditions"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "deferred(unique-conditions)"
+status = "port"
 
 [[test]]
 id = "validations__uniqueness_validation__test_validate_uniqueness_with_non_callable_conditions_is_not_supported"
@@ -294,8 +294,8 @@ area = "validations"
 ruby = "test_validate_uniqueness_with_non_callable_conditions_is_not_supported"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "deferred(unique-conditions)"
-tags = ["t1e:was:compile-fail"]
+status = "compile-fail"
+tags = ["va:was:deferred(unique-conditions)", "t1e:was:compile-fail"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_validate_uniqueness_with_conditions_with_record_arg"
@@ -304,7 +304,7 @@ area = "validations"
 ruby = "test_validate_uniqueness_with_conditions_with_record_arg"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "deferred(unique-conditions)"
+status = "port"
 
 [[test]]
 id = "validations__uniqueness_validation__test_validate_uniqueness_on_existing_relation"
@@ -400,9 +400,9 @@ area = "validations"
 ruby = "test_changing_non_unique_attribute"
 class = "UniquenessValidationWithIndexTest"
 kind = "def"
-status = "deferred(unique-validation-index)"
-decision = "D61"
-tags = ["was:na(R13)"]
+status = "port"
+decision = "D221"
+tags = ["va:was:deferred(unique-validation-index)", "was:na(R13)"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_changing_unique_attribute"
@@ -411,9 +411,9 @@ area = "validations"
 ruby = "test_changing_unique_attribute"
 class = "UniquenessValidationWithIndexTest"
 kind = "def"
-status = "deferred(unique-validation-index)"
-decision = "D61"
-tags = ["was:na(R13)"]
+status = "port"
+decision = "D221"
+tags = ["va:was:deferred(unique-validation-index)", "was:na(R13)"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_changing_non_unique_attribute_and_unique_attribute_is_nil"
@@ -433,9 +433,9 @@ area = "validations"
 ruby = "test_conditions"
 class = "UniquenessValidationWithIndexTest"
 kind = "def"
-status = "deferred(unique-validation-index)"
-decision = "D61"
-tags = ["was:na(R13)"]
+status = "port"
+decision = "D221"
+tags = ["va:was:deferred(unique-validation-index)", "was:na(R13)"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_case_sensitive"
@@ -444,9 +444,9 @@ area = "validations"
 ruby = "test_case_sensitive"
 class = "UniquenessValidationWithIndexTest"
 kind = "def"
-status = "deferred(unique-validation-index)"
-decision = "D61"
-tags = ["was:na(R13)"]
+status = "port"
+decision = "D221"
+tags = ["va:was:deferred(unique-validation-index)", "was:na(R13)"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_partial_index"
@@ -455,9 +455,9 @@ area = "validations"
 ruby = "test_partial_index"
 class = "UniquenessValidationWithIndexTest"
 kind = "def"
-status = "deferred(unique-validation-index)"
-decision = "D61"
-tags = ["was:na(R13)"]
+status = "port"
+decision = "D221"
+tags = ["va:was:deferred(unique-validation-index)", "was:na(R13)"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_non_unique_index"
@@ -466,9 +466,9 @@ area = "validations"
 ruby = "test_non_unique_index"
 class = "UniquenessValidationWithIndexTest"
 kind = "def"
-status = "deferred(unique-validation-index)"
-decision = "D61"
-tags = ["was:na(R13)"]
+status = "port"
+decision = "D221"
+tags = ["va:was:deferred(unique-validation-index)", "was:na(R13)"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_scope"
@@ -477,9 +477,9 @@ area = "validations"
 ruby = "test_scope"
 class = "UniquenessValidationWithIndexTest"
 kind = "def"
-status = "deferred(unique-validation-index)"
-decision = "D61"
-tags = ["was:na(R13)"]
+status = "port"
+decision = "D221"
+tags = ["va:was:deferred(unique-validation-index)", "was:na(R13)"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_uniqueness_on_relation"
@@ -488,9 +488,9 @@ area = "validations"
 ruby = "test_uniqueness_on_relation"
 class = "UniquenessValidationWithIndexTest"
 kind = "def"
-status = "deferred(unique-validation-index)"
-decision = "D61"
-tags = ["was:na(R13)"]
+status = "port"
+decision = "D221"
+tags = ["va:was:deferred(unique-validation-index)", "was:na(R13)"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_uniqueness_on_custom_relation_primary_key"
@@ -519,9 +519,9 @@ area = "validations"
 ruby = "test_index_of_columns_list_and_extra_columns"
 class = "UniquenessValidationWithIndexTest"
 kind = "def"
-status = "deferred(unique-validation-index)"
-decision = "D61"
-tags = ["was:na(R13)"]
+status = "port"
+decision = "D221"
+tags = ["va:was:deferred(unique-validation-index)", "was:na(R13)"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_expression_index"
@@ -530,9 +530,9 @@ area = "validations"
 ruby = "test_expression_index"
 class = "UniquenessValidationWithIndexTest"
 kind = "def"
-status = "deferred(unique-validation-index)"
-decision = "D61"
-tags = ["was:na(R13)"]
+status = "port"
+decision = "D221"
+tags = ["va:was:deferred(unique-validation-index)", "was:na(R13)"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_uniqueness_validation_for_model_with_composite_key"

@@ -1,0 +1,14 @@
+error[E0599]: no associated function or constant named `inexistent` found for struct `Account` in the current scope
+  --> tests/ui/associations__has_one_associations__test_create_with_inexistent_foreign_key_failing.rs:9:71
+   |
+ 9 | #[has_one(account_with_inexistent_foreign_key: Account, foreign_key = inexistent)]
+   |                                                                       ^^^^^^^^^^ associated function or constant not found in `Account`
+...
+16 | pub struct Account {
+   | ------------------ associated function or constant `inexistent` not found for this struct
+   |
+help: there is an associated function `exists` with a similar name
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   |     fn exists<E: Executor>(db: &E) -> impl Future<Output = Result<bool>> + Send {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

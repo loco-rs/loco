@@ -1331,8 +1331,8 @@ area = "querying"
 ruby = "test_first_without_order_columns"
 class = "FinderTest"
 kind = "def"
-status = "port"
-tags = ["d212:was:compile-fail", "gap:keyless-first-last-unordered"]
+status = "compile-fail"
+tags = ["d212:was:compile-fail", "d220:compile-fail-probe"]
 
 [[test]]
 id = "finder__test_first_without_order_columns_and_raise_on_missing_required_finder_order_columns_disabled"
@@ -1368,8 +1368,8 @@ area = "querying"
 ruby = "test_last_without_order_columns"
 class = "FinderTest"
 kind = "def"
-status = "port"
-tags = ["d212:was:compile-fail", "gap:keyless-first-last-unordered"]
+status = "compile-fail"
+tags = ["d212:was:compile-fail", "d220:compile-fail-probe"]
 
 [[test]]
 id = "finder__test_last_without_order_columns_and_raise_on_missing_required_finder_order_columns_disabled"
@@ -1378,8 +1378,8 @@ area = "querying"
 ruby = "test_last_without_order_columns_and_raise_on_missing_required_finder_order_columns_disabled"
 class = "FinderTest"
 kind = "def"
-status = "port"
-tags = ["t1f:was:na(R16)", "d212:was:compile-fail", "gap:keyless-first-last-unordered"]
+status = "compile-fail"
+tags = ["t1f:was:na(R16)", "d212:was:compile-fail", "d220:compile-fail-probe"]
 
 [[test]]
 id = "finder__test_last_with_at_least_primary_key"

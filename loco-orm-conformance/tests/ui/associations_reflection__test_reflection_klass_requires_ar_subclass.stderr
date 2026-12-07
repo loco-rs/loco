@@ -133,3 +133,12 @@ help: the trait `Model` is implemented for `User`
  6 | #[model(table = "users")]
    | ^^^^^^^^^^^^^^^^^^^^^^^^^
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0599]: no associated function or constant named `user_id` found for struct `AccountInvalid` in the current scope
+  --> tests/ui/associations_reflection__test_reflection_klass_requires_ar_subclass.rs:8:12
+   |
+ 8 | pub struct User {
+   |            ^^^^ associated function or constant not found in `AccountInvalid`
+...
+12 | pub struct AccountInvalid {
+   | ------------------------- associated function or constant `user_id` not found for this struct

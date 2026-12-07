@@ -11,8 +11,8 @@ area = "associations"
 ruby = "test_human_name"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(i18n-messages)"
-decision = "D61"
+status = "port"
+decision = "D221"
 tags = ["was:na(R14)"]
 
 [[test]]
@@ -99,8 +99,8 @@ area = "associations"
 ruby = "test_human_name_for_column"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(i18n-messages)"
-decision = "D61"
+status = "port"
+decision = "D221"
 tags = ["was:na(R14)"]
 
 [[test]]
@@ -143,9 +143,9 @@ area = "associations"
 ruby = "test_reflection_klass_for_nested_class_name"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(association-reflection)"
-decision = "D61"
-tags = ["was:na(R10)"]
+status = "na(R17)"
+decision = "D205"
+tags = ["was:na(R10)", "hb:was:deferred(association-reflection)", "spec:type-guaranteed:typed-target"]
 
 [[test]]
 id = "reflection__test_irregular_reflection_class_name"
@@ -154,9 +154,9 @@ area = "associations"
 ruby = "test_irregular_reflection_class_name"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(association-reflection)"
-decision = "D61"
-tags = ["was:na(R10)"]
+status = "na(R17)"
+decision = "D205"
+tags = ["was:na(R10)", "hb:was:deferred(association-reflection)", "spec:type-guaranteed:typed-target"]
 
 [[test]]
 id = "reflection__test_reflection_klass_not_found_with_no_class_name_option"
@@ -198,9 +198,9 @@ area = "associations"
 ruby = "test_reflection_klass_with_same_demodularized_name"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(association-reflection)"
-decision = "D61"
-tags = ["was:na(R10)"]
+status = "na(R17)"
+decision = "D205"
+tags = ["was:na(R10)", "hb:was:deferred(association-reflection)", "spec:type-guaranteed:typed-target"]
 
 [[test]]
 id = "reflection__test_reflection_klass_with_same_demodularized_different_modularized_name"
@@ -209,9 +209,9 @@ area = "associations"
 ruby = "test_reflection_klass_with_same_demodularized_different_modularized_name"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(association-reflection)"
-decision = "D61"
-tags = ["was:na(R10)"]
+status = "na(R17)"
+decision = "D205"
+tags = ["was:na(R10)", "hb:was:deferred(association-reflection)", "spec:type-guaranteed:typed-target"]
 
 [[test]]
 id = "reflection__test_reflection_klass_with_same_modularized_name"
@@ -220,9 +220,9 @@ area = "associations"
 ruby = "test_reflection_klass_with_same_modularized_name"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(association-reflection)"
-decision = "D61"
-tags = ["was:na(R10)"]
+status = "na(R17)"
+decision = "D205"
+tags = ["was:na(R10)", "hb:was:deferred(association-reflection)", "spec:type-guaranteed:typed-target"]
 
 [[test]]
 id = "reflection__test_reflection_klass_for_nested_association_with_top_level_module"
@@ -231,9 +231,9 @@ area = "associations"
 ruby = "test_reflection_klass_for_nested_association_with_top_level_module"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(association-reflection)"
-decision = "D61"
-tags = ["was:na(R10)"]
+status = "na(R17)"
+decision = "D205"
+tags = ["was:na(R10)", "hb:was:deferred(association-reflection)", "spec:type-guaranteed:typed-target"]
 
 [[test]]
 id = "reflection__test_aggregation_reflection"
@@ -242,9 +242,9 @@ area = "associations"
 ruby = "test_aggregation_reflection"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(association-reflection)"
-decision = "D61"
-tags = ["was:na(R10)"]
+status = "port"
+decision = "D218"
+tags = ["was:na(R10)", "hb:was:deferred(association-reflection)"]
 
 [[test]]
 id = "reflection__test_reflect_on_all_autosave_associations"
@@ -264,9 +264,9 @@ area = "associations"
 ruby = "test_has_many_reflection"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(association-reflection)"
-decision = "D61"
-tags = ["was:na(R10)"]
+status = "port"
+decision = "D218"
+tags = ["was:na(R10)", "hb:was:deferred(association-reflection)"]
 
 [[test]]
 id = "reflection__test_has_one_reflection"
@@ -275,9 +275,9 @@ area = "associations"
 ruby = "test_has_one_reflection"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(association-reflection)"
-decision = "D61"
-tags = ["was:na(R10)"]
+status = "port"
+decision = "D218"
+tags = ["was:na(R10)", "hb:was:deferred(association-reflection)"]
 
 [[test]]
 id = "reflection__test_belongs_to_inferred_foreign_key_from_assoc_name"
@@ -286,9 +286,9 @@ area = "associations"
 ruby = "test_belongs_to_inferred_foreign_key_from_assoc_name"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(association-reflection)"
-decision = "D61"
-tags = ["was:na(R10)"]
+status = "port"
+decision = "D218"
+tags = ["was:na(R10)", "hb:was:deferred(association-reflection)"]
 
 [[test]]
 id = "reflection__test_association_reflection_in_modules"
@@ -297,9 +297,9 @@ area = "associations"
 ruby = "test_association_reflection_in_modules"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(association-reflection)"
-decision = "D61"
-tags = ["was:na(R10)"]
+status = "na(R17)"
+decision = "D205"
+tags = ["was:na(R10)", "hb:was:deferred(association-reflection)", "spec:type-guaranteed:typed-target"]
 
 [[test]]
 id = "reflection__test_reflection_should_not_raise_error_when_compared_to_other_object"
@@ -308,9 +308,9 @@ area = "associations"
 ruby = "test_reflection_should_not_raise_error_when_compared_to_other_object"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(association-reflection)"
-decision = "D61"
-tags = ["was:na(R10)"]
+status = "na(R17)"
+decision = "D205"
+tags = ["was:na(R10)", "hb:was:deferred(association-reflection)", "spec:type-guaranteed:reflection-is-a-value"]
 
 [[test]]
 id = "reflection__test_reflections_should_return_keys_as_strings"
@@ -319,9 +319,9 @@ area = "associations"
 ruby = "test_reflections_should_return_keys_as_strings"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(association-reflection)"
-decision = "D61"
-tags = ["was:na(R10)"]
+status = "na(R17)"
+decision = "D205"
+tags = ["was:na(R10)", "hb:was:deferred(association-reflection)", "spec:type-guaranteed:relation-marker"]
 
 [[test]]
 id = "reflection__test_has_and_belongs_to_many_reflection"
@@ -330,9 +330,9 @@ area = "associations"
 ruby = "test_has_and_belongs_to_many_reflection"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(habtm)"
-decision = "D61"
-
+status = "port"
+decision = "D218"
+tags = ["hb:was:deferred(habtm)"]
 [[test]]
 id = "reflection__test_has_many_through_reflection"
 src = "reflection_test.rb:358"
@@ -340,9 +340,9 @@ area = "associations"
 ruby = "test_has_many_through_reflection"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(association-reflection)"
-decision = "D61"
-tags = ["was:na(R10)"]
+status = "port"
+decision = "D218"
+tags = ["was:na(R10)", "hb:was:deferred(association-reflection)"]
 
 [[test]]
 id = "reflection__test_chain"
@@ -351,9 +351,9 @@ area = "associations"
 ruby = "test_chain"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(association-reflection)"
-decision = "D61"
-tags = ["was:na(R10)"]
+status = "port"
+decision = "D218"
+tags = ["was:na(R10)", "hb:was:deferred(association-reflection)"]
 
 [[test]]
 id = "reflection__test_scope_chain_does_not_interfere_with_hmt_with_polymorphic_case"
@@ -402,9 +402,9 @@ area = "associations"
 ruby = "test_nested?"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(association-reflection)"
-decision = "D61"
-tags = ["was:na(R10)"]
+status = "port"
+decision = "D218"
+tags = ["was:na(R10)", "hb:was:deferred(association-reflection)"]
 
 [[test]]
 id = "reflection__test_association_primary_key"
@@ -413,9 +413,9 @@ area = "associations"
 ruby = "test_association_primary_key"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(association-reflection)"
-decision = "D61"
-tags = ["was:na(R10)"]
+status = "port"
+decision = "D218"
+tags = ["was:na(R10)", "hb:was:deferred(association-reflection)"]
 
 [[test]]
 id = "reflection__test_association_primary_key_raises_when_missing_primary_key"
@@ -424,9 +424,9 @@ area = "associations"
 ruby = "test_association_primary_key_raises_when_missing_primary_key"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(association-reflection)"
-decision = "D61"
-tags = ["was:na(R10)"]
+status = "port"
+decision = "D218"
+tags = ["hb:was:deferred(association-reflection)"]
 
 [[test]]
 id = "reflection__test_active_record_primary_key"
@@ -435,9 +435,9 @@ area = "associations"
 ruby = "test_active_record_primary_key"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(association-reflection)"
-decision = "D61"
-tags = ["was:na(R10)"]
+status = "port"
+decision = "D218"
+tags = ["was:na(R10)", "hb:was:deferred(association-reflection)"]
 
 [[test]]
 id = "reflection__test_active_record_primary_key_raises_when_missing_primary_key"
@@ -446,9 +446,9 @@ area = "associations"
 ruby = "test_active_record_primary_key_raises_when_missing_primary_key"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(association-reflection)"
-decision = "D61"
-tags = ["was:na(R10)"]
+status = "port"
+decision = "D218"
+tags = ["hb:was:deferred(association-reflection)"]
 
 [[test]]
 id = "reflection__test_type"
@@ -457,9 +457,9 @@ area = "associations"
 ruby = "test_type"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(association-reflection)"
-decision = "D61"
-tags = ["was:na(R10)"]
+status = "port"
+decision = "D218"
+tags = ["was:na(R10)", "hb:was:deferred(association-reflection)"]
 
 [[test]]
 id = "reflection__test_foreign_type"
@@ -468,9 +468,9 @@ area = "associations"
 ruby = "test_foreign_type"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(association-reflection)"
-decision = "D61"
-tags = ["was:na(R10)"]
+status = "port"
+decision = "D218"
+tags = ["was:na(R10)", "hb:was:deferred(association-reflection)"]
 
 [[test]]
 id = "reflection__test_collection_association"
@@ -479,9 +479,9 @@ area = "associations"
 ruby = "test_collection_association"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(association-reflection)"
-decision = "D61"
-tags = ["was:na(R10)"]
+status = "port"
+decision = "D218"
+tags = ["was:na(R10)", "hb:was:deferred(association-reflection)"]
 
 [[test]]
 id = "reflection__test_default_association_validation"
@@ -534,9 +534,9 @@ area = "associations"
 ruby = "test_foreign_key"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(association-reflection)"
-decision = "D61"
-tags = ["was:na(R10)"]
+status = "port"
+decision = "D218"
+tags = ["was:na(R10)", "hb:was:deferred(association-reflection)"]
 
 [[test]]
 id = "reflection__test_foreign_key_is_inferred_from_model_name"
@@ -545,9 +545,9 @@ area = "associations"
 ruby = "test_foreign_key_is_inferred_from_model_name"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(association-reflection)"
-decision = "D61"
-tags = ["was:na(R10)"]
+status = "port"
+decision = "D218"
+tags = ["was:na(R10)", "hb:was:deferred(association-reflection)"]
 
 [[test]]
 id = "reflection__test_symbol_for_class_name"
@@ -556,9 +556,9 @@ area = "associations"
 ruby = "test_symbol_for_class_name"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(association-reflection)"
-decision = "D61"
-tags = ["was:na(R10)"]
+status = "port"
+decision = "D218"
+tags = ["was:na(R10)", "hb:was:deferred(association-reflection)"]
 
 [[test]]
 id = "reflection__test_class_for_class_name"
@@ -567,9 +567,9 @@ area = "associations"
 ruby = "test_class_for_class_name"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(association-reflection)"
-decision = "D61"
-tags = ["was:na(R10)"]
+status = "na(R17)"
+decision = "D205"
+tags = ["was:na(R10)", "hb:was:deferred(association-reflection)", "spec:type-guaranteed:typed-target"]
 
 [[test]]
 id = "reflection__test_class_for_source_type"
@@ -578,9 +578,9 @@ area = "associations"
 ruby = "test_class_for_source_type"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(association-reflection)"
-decision = "D61"
-tags = ["was:na(R10)"]
+status = "na(R17)"
+decision = "D205"
+tags = ["was:na(R10)", "hb:was:deferred(association-reflection)", "spec:type-guaranteed:typed-target"]
 
 [[test]]
 id = "reflection__test_join_table"
@@ -589,9 +589,9 @@ area = "associations"
 ruby = "test_join_table"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(habtm)"
-decision = "D61"
-tags = ["was:na(R17)"]
+status = "port"
+decision = "D218"
+tags = ["was:na(R17)", "hb:was:deferred(habtm)"]
 
 [[test]]
 id = "reflection__test_join_table_with_common_prefix"
@@ -600,9 +600,9 @@ area = "associations"
 ruby = "test_join_table_with_common_prefix"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(habtm)"
-decision = "D61"
-tags = ["was:na(R17)"]
+status = "port"
+decision = "D218"
+tags = ["was:na(R17)", "hb:was:deferred(habtm)"]
 
 [[test]]
 id = "reflection__test_join_table_with_different_prefix"
@@ -611,9 +611,9 @@ area = "associations"
 ruby = "test_join_table_with_different_prefix"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(habtm)"
-decision = "D61"
-tags = ["was:na(R17)"]
+status = "port"
+decision = "D218"
+tags = ["was:na(R17)", "hb:was:deferred(habtm)"]
 
 [[test]]
 id = "reflection__test_join_table_can_be_overridden"
@@ -622,9 +622,9 @@ area = "associations"
 ruby = "test_join_table_can_be_overridden"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(habtm)"
-decision = "D61"
-tags = ["was:na(R17)"]
+status = "port"
+decision = "D218"
+tags = ["was:na(R17)", "hb:was:deferred(habtm)"]
 
 [[test]]
 id = "reflection__test_includes_accepts_symbols"
@@ -652,9 +652,9 @@ area = "associations"
 ruby = "test_reflect_on_association_accepts_symbols"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(association-reflection)"
-decision = "D61"
-tags = ["was:na(R10)"]
+status = "port"
+decision = "D218"
+tags = ["was:na(R10)", "hb:was:deferred(association-reflection)"]
 
 [[test]]
 id = "reflection__test_reflect_on_association_accepts_strings"
@@ -663,9 +663,9 @@ area = "associations"
 ruby = "test_reflect_on_association_accepts_strings"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(association-reflection)"
-decision = "D61"
-tags = ["was:na(R10)"]
+status = "na(R17)"
+decision = "D205"
+tags = ["was:na(R10)", "hb:was:deferred(association-reflection)", "spec:type-guaranteed:relation-marker"]
 
 [[test]]
 id = "reflection__test_reflect_on_missing_source_association"
@@ -674,9 +674,9 @@ area = "associations"
 ruby = "test_reflect_on_missing_source_association"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(association-reflection)"
-decision = "D61"
-tags = ["was:na(R10)"]
+status = "na(R17)"
+decision = "D205"
+tags = ["was:na(R10)", "hb:was:deferred(association-reflection)", "spec:type-guaranteed:through-source-checked"]
 
 [[test]]
 id = "reflection__test_reflect_on_missing_source_association_raise_exception"
@@ -729,9 +729,9 @@ area = "associations"
 ruby = "test_association_primary_key_uses_explicit_primary_key_option_as_first_priority"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(association-reflection)"
-decision = "D61"
-tags = ["was:na(R10)"]
+status = "port"
+decision = "D218"
+tags = ["was:na(R10)", "hb:was:deferred(association-reflection)"]
 
 [[test]]
 id = "reflection__test_belongs_to_reflection_with_query_constraints_infers_correct_foreign_key"
@@ -762,9 +762,9 @@ area = "associations"
 ruby = "test_counter_cache_column_defaults_when_counter_cache_is_true"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(association-reflection)"
-decision = "D61"
-tags = ["was:na(R10)"]
+status = "port"
+decision = "D218"
+tags = ["was:na(R10)", "hb:was:deferred(association-reflection)"]
 
 [[test]]
 id = "reflection__test_counter_cache_column_defaults_when_counter_cache_hash_omits_column"
@@ -773,9 +773,9 @@ area = "associations"
 ruby = "test_counter_cache_column_defaults_when_counter_cache_hash_omits_column"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(association-reflection)"
-decision = "D61"
-tags = ["was:na(R10)"]
+status = "port"
+decision = "D218"
+tags = ["was:na(R10)", "hb:was:deferred(association-reflection)"]
 
 [[test]]
 id = "reflection__test_has_many"

@@ -20,8 +20,9 @@ area = "validations"
 ruby = "test_validates_presence_of_has_one"
 class = "PresenceValidationTest"
 kind = "def"
-status = "deferred(required-has-one)"
-
+status = "na(R17)"
+decision = "D205"
+tags = ["hb:was:deferred(required-has-one)", "spec:12.7"]
 [[test]]
 id = "validations__presence_validation__test_validates_presence_of_has_one_marked_for_destruction"
 src = "validations/presence_validation_test.rb:31"
@@ -70,8 +71,8 @@ area = "validations"
 ruby = "test_validations_run_on_persisted_record"
 class = "PresenceValidationTest"
 kind = "def"
-status = "deferred(validate-changeset)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["va:was:deferred(validate-changeset)", "t1e:was:port"]
 
 [[test]]
 id = "validations__presence_validation__test_validates_presence_with_on_context"
