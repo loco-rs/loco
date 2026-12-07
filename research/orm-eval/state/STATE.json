@@ -464,16 +464,20 @@
       "decision": "D204"
     },
     "CR": {
-      "status": "running session_01GMTEThTFVzSTFAdN54Eg4z (composite-key relations, guide 108)",
+      "status": "resumed 10:05; merges after PL and extends split_pool/nullify_sets/write.rs to column lists",
       "decision": "D206"
     },
     "PL": {
-      "status": "running session_01GMTETfrk5P69kVUhkXD6bZ (standalone preloader, optional morphs, guide 109)",
+      "status": "round 1 sent back (test strength: L-already-loaded re-gap, invented same() check, unwrap_or(0), tautology, half-NULL kind-only); lands BEFORE CR",
       "decision": "D207"
     },
     "SD": {
       "status": "running session_01GMTETg53kV95gedJCsWMbz (arunit2 tables via dump.rb, colleges test)",
       "decision": "D208"
+    },
+    "AU": {
+      "status": "running session_01GMTETjqiuwY8ZZJ7SrnNEn (autosave graph, association callbacks, guide 110)",
+      "decision": "D209"
     }
   },
   "parked": false,
@@ -529,6 +533,6 @@
     "url": "https://claude.ai/artifact/QZUpbosLoFdNLrWmRnLazw"
   },
   "verify_34": "failed: V4 hung 3.5h in associations (Postgres) after has_one test_create failed (pre-known_gap commit 437ef87); killed. Harness hang fix delegated as D132.",
-  "next_decision": "D209",
+  "next_decision": "D210",
   "verify_note": "Verify needs CARGO_BUILD_JOBS=1 since CK: conformance lib + lib-test compiled concurrently exceed 15GB (SIGKILL). Shrinking the conformance crate is a batch-boundary item."
 }
