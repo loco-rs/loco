@@ -10,51 +10,7 @@
 use crate::error::{ErrorKind, ValidationErrors};
 use crate::model::{Column, Model};
 
-/// `"price_estimate"` / `"PriceEstimate"` as Rails' `humanize`: `"Price estimate"`; a trailing
-/// `_id` is dropped (`author_id` is `Author`).
-#[must_use]
-pub fn humanize(name: &str) -> String {
-    let mut words = String::new();
-    let mut prev_lower = false;
-    for ch in name.chars() {
-        if ch == '_' {
-            words.push(' ');
-            prev_lower = false;
-        } else if ch.is_uppercase() && prev_lower {
-            words.push(' ');
-            words.extend(ch.to_lowercase());
-            prev_lower = false;
-        } else {
-            words.extend(ch.to_lowercase());
-            prev_lower = ch.is_lowercase() || ch.is_ascii_digit();
-        }
-    }
-    let words = words.trim();
-    let words = words.strip_suffix(" id").unwrap_or(words);
-    let mut chars = words.chars();
-    chars
-        .next()
-        .map(|first| first.to_uppercase().chain(chars).collect())
-        .unwrap_or_default()
-}
-
-/// Replace `%{attribute}`, `%{count}` and `%{value}` in a message (Rails' I18n interpolation of
-/// the options `generate_message` passes). A name with no value is left as written.
-#[must_use]
-pub fn interpolate(
-    text: &str,
-    attribute: Option<&str>,
-    count: Option<&str>,
-    value: Option<&str>,
-) -> String {
-    let mut out = text.to_owned();
-    for (key, with) in [("attribute", attribute), ("count", count), ("value", value)] {
-        if let Some(with) = with {
-            out = out.replace(&format!("%{{{key}}}"), with);
-        }
-    }
-    out
-}
+pub use crate::error::{humanize, interpolate};
 
 impl<M: Model> HumanName for M {}
 
