@@ -171,8 +171,8 @@ ruby = "test_setting_isolation_when_joining_a_transaction_raises_an_error"
 class = "TransactionIsolationTest"
 kind = "test"
 status = "port"
-tags = ["to:was:compile-fail"]
 dialects = ["postgres"]
+tags = ["d212:was:compile-fail", "to:was:compile-fail"]
 
 [[test]]
 id = "transaction_isolation__test_setting_isolation_when_starting_a_nested_transaction_raises_error"
@@ -182,8 +182,8 @@ ruby = "test_setting_isolation_when_starting_a_nested_transaction_raises_error"
 class = "TransactionIsolationTest"
 kind = "test"
 status = "port"
-tags = ["to:was:compile-fail"]
 dialects = ["postgres"]
+tags = ["d212:was:compile-fail", "to:was:compile-fail"]
 
 [[test]]
 id = "transaction_isolation__test_current_transaction_isolation_returns_nil_when_no_transaction_2"
@@ -257,8 +257,8 @@ ruby = "test_starting_a_transaction_with_a_different_isolation_level_raises_an_e
 class = "TransactionIsolationWithTransactionalTestsTest"
 kind = "test"
 status = "port"
-tags = ["to:was:compile-fail"]
 dialects = ["postgres"]
+tags = ["d212:was:compile-fail", "to:was:compile-fail"]
 
 [[test]]
 id = "transaction_isolation__test_specifying_the_same_isolation_level_does_not_raise_an_error"
@@ -277,5 +277,6 @@ area = "transactions"
 ruby = "test_invalid_isolation_level_raises_TransactionIsolationError"
 class = "TransactionIsolationWithTransactionalTestsTest"
 kind = "test"
-status = "compile-fail"
+status = "port"
 dialects = ["postgres"]
+tags = ["d212:was:compile-fail", "to:was:compile-fail"]

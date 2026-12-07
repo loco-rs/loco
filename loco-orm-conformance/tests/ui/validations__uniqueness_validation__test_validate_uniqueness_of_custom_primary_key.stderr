@@ -1,0 +1,24 @@
+error[E0277]: `set_some` cannot write this column
+  --> tests/ui/validations__uniqueness_validation__test_validate_uniqueness_of_custom_primary_key.rs:15:53
+   |
+15 |     let _ = |key2: Keyboard| key2.change().set_some(Keyboard::key_number, Some(10));
+   |                                            -------- ^^^^^^^^^^^^^^^^^^^^ the key and the lock version have no setter
+   |                                            |
+   |                                            required by a bound introduced by this call
+   |
+help: the trait `__settable` is not implemented for `keyboard::key_number`
+  --> tests/ui/validations__uniqueness_validation__test_validate_uniqueness_of_custom_primary_key.rs:7:1
+   |
+ 7 | #[model(table = "keyboards")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+help: the trait `__settable` is implemented for `keyboard::name`
+  --> tests/ui/validations__uniqueness_validation__test_validate_uniqueness_of_custom_primary_key.rs:7:1
+   |
+ 7 | #[model(table = "keyboards")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `KeyboardChanges::<T>::set_some`
+  --> tests/ui/validations__uniqueness_validation__test_validate_uniqueness_of_custom_primary_key.rs:7:1
+   |
+ 7 | #[model(table = "keyboards")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `KeyboardChanges::<T>::set_some`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

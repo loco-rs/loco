@@ -2426,6 +2426,7 @@ Graph::of(&hook)
     .has_many(Captain::birds, Destroy(polly))
     .save(db)
     .await?;
+```
 
 ## 52. Collection operations: reading, batching, a loaded collection
 
@@ -3335,6 +3336,7 @@ and a parent's rows are the rows of its own key's statement.
 ```rust,ignore
 // Citation.preload(:reference_of) over 65 536 rows: seven statements, one result
 let citations = Citation::query().with(Citation::reference_of).all(db).await?;
+```
 
 `primary_key = field` on a relation names the column the link compares on the other side, as Rails'
 `primary_key:`. On a `belongs_to` it is a column of the target (the owner's `foreign_key` field then

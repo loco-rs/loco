@@ -1,0 +1,53 @@
+error[E0277]: expected an `Fn(&mut Draft<'_, loco_orm_conformance::models::Topic>)` closure, found `[loco_orm_conformance::prelude::Op; 1]`
+ --> tests/ui/callbacks__test_around_save_doesnt_allow_on_option.rs:8:24
+  |
+8 |     chain.around_save(&[Op::Create], |_| Ok(Box::new(|_| Ok(()))));
+  |           -----------  ^^^^^^^^^^^^ expected an `Fn(&mut Draft<'_, loco_orm_conformance::models::Topic>)` closure, found `[loco_orm_conformance::prelude::Op; 1]`
+  |           |
+  |           required by a bound introduced by this call
+  |
+  = help: the trait `for<'a, 'b> Fn(&'a mut Draft<'b, loco_orm_conformance::models::Topic>)` is not implemented for `[loco_orm_conformance::prelude::Op; 1]`
+  = note: required for `&[loco_orm_conformance::prelude::Op; 1]` to implement `for<'a, 'b> Fn(&'a mut Draft<'b, loco_orm_conformance::models::Topic>)`
+note: required by a bound in `loco_orm_conformance::prelude::Chain::<M>::around_save`
+ --> $WORKSPACE/loco-orm/src/write/callbacks.rs
+  |
+  |     pub fn around_save(
+  |            ----------- required by a bound in this associated function
+  |         &mut self,
+  |         callback: impl Fn(&mut Draft<'_, M>) -> Result<Finish<M>> + Send + Sync + 'static,
+  |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Chain::<M>::around_save`
+
+error[E0277]: expected an `FnOnce(&mut Draft<'_, loco_orm_conformance::models::Topic>)` closure, found `[loco_orm_conformance::prelude::Op; 1]`
+ --> tests/ui/callbacks__test_around_save_doesnt_allow_on_option.rs:8:23
+  |
+8 |     chain.around_save(&[Op::Create], |_| Ok(Box::new(|_| Ok(()))));
+  |           ----------- ^^^^^^^^^^^^^ expected an `FnOnce(&mut Draft<'_, loco_orm_conformance::models::Topic>)` closure, found `[loco_orm_conformance::prelude::Op; 1]`
+  |           |
+  |           required by a bound introduced by this call
+  |
+  = help: the trait `for<'a, 'b> FnOnce(&'a mut Draft<'b, loco_orm_conformance::models::Topic>)` is not implemented for `[loco_orm_conformance::prelude::Op; 1]`
+note: required by a bound in `loco_orm_conformance::prelude::Chain::<M>::around_save`
+ --> $WORKSPACE/loco-orm/src/write/callbacks.rs
+  |
+  |     pub fn around_save(
+  |            ----------- required by a bound in this associated function
+  |         &mut self,
+  |         callback: impl Fn(&mut Draft<'_, M>) -> Result<Finish<M>> + Send + Sync + 'static,
+  |                                                 ^^^^^^^^^^^^^^^^^ required by this bound in `Chain::<M>::around_save`
+
+error[E0061]: this method takes 1 argument but 2 arguments were supplied
+ --> tests/ui/callbacks__test_around_save_doesnt_allow_on_option.rs:8:11
+  |
+8 |     chain.around_save(&[Op::Create], |_| Ok(Box::new(|_| Ok(()))));
+  |           ^^^^^^^^^^^                ---------------------------- unexpected argument #2 of type `{closure@$DIR/tests/ui/callbacks__test_around_save_doesnt_allow_on_option.rs:8:38: 8:41}`
+  |
+note: method defined here
+ --> $WORKSPACE/loco-orm/src/write/callbacks.rs
+  |
+  |     pub fn around_save(
+  |            ^^^^^^^^^^^
+help: remove the extra argument
+  |
+8 -     chain.around_save(&[Op::Create], |_| Ok(Box::new(|_| Ok(()))));
+8 +     chain.around_save(&[Op::Create]);
+  |

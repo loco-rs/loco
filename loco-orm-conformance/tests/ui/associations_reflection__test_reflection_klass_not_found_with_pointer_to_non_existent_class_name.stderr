@@ -1,0 +1,5 @@
+error[E0425]: cannot find type `NotAClass` in this scope
+ --> tests/ui/associations_reflection__test_reflection_klass_not_found_with_pointer_to_non_existent_class_name.rs:7:24
+  |
+7 | #[has_one(not_a_class: NotAClass)]
+  |                        ^^^^^^^^^ not found in this scope

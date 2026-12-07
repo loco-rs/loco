@@ -1,0 +1,63 @@
+error[E0277]: the trait bound `for<'a, 'b> bool: AsyncFnOnce(&'a Transaction<'b>)` is not satisfied
+ --> tests/ui/transactions__test_invalid_keys_for_transaction.rs:8:20
+  |
+8 |     db.transaction(true, async |_tx| Ok::<(), Error>(())).await
+  |        ----------- ^^^^ the trait `for<'a, 'b> AsyncFnOnce(&'a Transaction<'b>)` is not implemented for `bool`
+  |        |
+  |        required by a bound introduced by this call
+  |
+note: required by a bound in `loco_orm_conformance::prelude::Db::transaction`
+ --> $WORKSPACE/loco-orm/src/exec.rs
+  |
+  |     pub async fn transaction<F, T, Er>(&self, f: F) -> Result<T, Er>
+  |                  ----------- required by a bound in this associated function
+  |     where
+  |         F: AsyncFnOnce(&Transaction<'_>) -> Result<T, Er>,
+  |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Db::transaction`
+
+error[E0061]: this method takes 1 argument but 2 arguments were supplied
+ --> tests/ui/transactions__test_invalid_keys_for_transaction.rs:8:8
+  |
+8 |     db.transaction(true, async |_tx| Ok::<(), Error>(())).await
+  |        ^^^^^^^^^^^       ------------------------------- unexpected argument #2 of type `{async closure@$DIR/tests/ui/transactions__test_invalid_keys_for_transaction.rs:8:26: 8:37}`
+  |
+note: method defined here
+ --> $WORKSPACE/loco-orm/src/exec.rs
+  |
+  |     pub async fn transaction<F, T, Er>(&self, f: F) -> Result<T, Er>
+  |                  ^^^^^^^^^^^
+help: remove the extra argument
+  |
+8 -     db.transaction(true, async |_tx| Ok::<(), Error>(())).await
+8 +     db.transaction(true).await
+  |
+
+error[E0277]: the trait bound `for<'a, 'b> bool: AsyncFnOnce(&'a Transaction<'b>)` is not satisfied
+ --> tests/ui/transactions__test_invalid_keys_for_transaction.rs:8:5
+  |
+8 |     db.transaction(true, async |_tx| Ok::<(), Error>(())).await
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `for<'a, 'b> AsyncFnOnce(&'a Transaction<'b>)` is not implemented for `bool`
+  |
+note: required by a bound in `loco_orm_conformance::prelude::Db::transaction`
+ --> $WORKSPACE/loco-orm/src/exec.rs
+  |
+  |     pub async fn transaction<F, T, Er>(&self, f: F) -> Result<T, Er>
+  |                  ----------- required by a bound in this associated function
+  |     where
+  |         F: AsyncFnOnce(&Transaction<'_>) -> Result<T, Er>,
+  |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Db::transaction`
+
+error[E0277]: the trait bound `for<'a, 'b> bool: AsyncFnOnce(&'a Transaction<'b>)` is not satisfied
+ --> tests/ui/transactions__test_invalid_keys_for_transaction.rs:8:59
+  |
+8 |     db.transaction(true, async |_tx| Ok::<(), Error>(())).await
+  |                                                           ^^^^^ the trait `for<'a, 'b> AsyncFnOnce(&'a Transaction<'b>)` is not implemented for `bool`
+  |
+note: required by a bound in `loco_orm_conformance::prelude::Db::transaction`
+ --> $WORKSPACE/loco-orm/src/exec.rs
+  |
+  |     pub async fn transaction<F, T, Er>(&self, f: F) -> Result<T, Er>
+  |                  ----------- required by a bound in this associated function
+  |     where
+  |         F: AsyncFnOnce(&Transaction<'_>) -> Result<T, Er>,
+  |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Db::transaction`

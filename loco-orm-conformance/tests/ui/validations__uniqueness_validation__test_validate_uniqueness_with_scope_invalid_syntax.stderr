@@ -1,0 +1,5 @@
+error: expected a column name
+  --> tests/ui/validations__uniqueness_validation__test_validate_uniqueness_with_scope_invalid_syntax.rs:10:31
+   |
+10 |     #[validate(unique(scope = false))]
+   |                               ^^^^^

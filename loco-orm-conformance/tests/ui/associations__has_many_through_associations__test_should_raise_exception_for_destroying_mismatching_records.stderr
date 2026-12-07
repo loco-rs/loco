@@ -1,0 +1,15 @@
+error[E0308]: mismatched types
+  --> tests/ui/associations__has_many_through_associations__test_should_raise_exception_for_destroying_mismatching_records.rs:28:41
+   |
+28 |     welcome.assoc(Post::people).destroy(&thinking, db).await
+   |                                 ------- ^^^^^^^^^ expected `&Person`, found `&Post`
+   |                                 |
+   |                                 arguments to this method are incorrect
+   |
+   = note: expected reference `&Person`
+              found reference `&Post`
+note: method defined here
+  --> $WORKSPACE/loco-orm/src/write/assoc.rs
+   |
+   |     pub async fn destroy<E>(&self, target: &R::Target, db: &E) -> Result<u64>
+   |                  ^^^^^^^

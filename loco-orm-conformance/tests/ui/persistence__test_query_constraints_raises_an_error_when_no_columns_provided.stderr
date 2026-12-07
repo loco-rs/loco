@@ -1,0 +1,5 @@
+error: a composite key names 2 to 4 fields: `#[model(key = (shop_id, id))]`
+ --> tests/ui/persistence__test_query_constraints_raises_an_error_when_no_columns_provided.rs:7:33
+  |
+7 | #[model(table = "topics", key = ())]
+  |                                 ^^
