@@ -3,9 +3,3 @@ error: relation `becomes` collides with a field or a model verb
   |
 7 | #[has_many(becomes: Thing)]
   |            ^^^^^^^
-
-error[E0425]: cannot find type `Author` in this scope
-  --> tests/ui/sa_relation_name_becomes.rs:15:23
-   |
-15 |     pub author_id: Id<Author>,
-   |                       ^^^^^^ not found in this scope
