@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "PL+SD+KA batch verify bt1smt5m1 running (restarted); then record verify 57",
+  "step": "verify 57 green and pushed; next batch FG+UP+mappings, then SA (D220)",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -468,11 +468,11 @@
       "decision": "D206"
     },
     "PL": {
-      "status": "accepted round 2 (aee64127); merge batch after HT verify",
+      "status": "merged (verify 57)",
       "decision": "D207"
     },
     "SD": {
-      "status": "accepted (2a8b27b; schema diff and checksums checked by coordinator); merge batch after HT verify",
+      "status": "merged (verify 57)",
       "decision": "D208"
     },
     "AU": {
@@ -480,15 +480,15 @@
       "decision": "D209"
     },
     "KA": {
-      "status": "accepted (ea4ed66c); merge batch after HT verify",
+      "status": "merged (verify 57)",
       "decision": "D210"
     },
     "UP": {
-      "status": "sent back round 2",
+      "status": "accepted fab205c1; next batch",
       "decision": "D212"
     },
     "FG": {
-      "status": "done; review running",
+      "status": "accepted bda0c3e; next batch",
       "decision": "D213"
     },
     "JS": {
@@ -537,7 +537,7 @@
   },
   "parked": false,
   "fix_rounds": {},
-  "last_green": 56,
+  "last_green": 57,
   "batch_size": 1000,
   "open_decisions": [],
   "probes": {
