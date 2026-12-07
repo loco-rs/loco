@@ -124,6 +124,11 @@ impl ThroughSource for MorphVia {}
 /// The relation a model declares under a name, found by the name's hash (a `through` names
 /// the type of its `source` relation with it). Emitted by `#[model]` for each relation.
 #[doc(hidden)]
+#[diagnostic::on_unimplemented(
+    message = "the `source` of a `through` relation is not a relation of `{Self}`",
+    label = "`through` names a relation of the join model with `source = ..`; a `#[morph_to]` field needs `source_type`",
+    note = "a `has_many ... through` looks for `source` (default: the singular relation name) on the join model"
+)]
 pub trait RelOf<const NAME: u64>: Model {
     /// The relation's type.
     type Rel: Relation;
