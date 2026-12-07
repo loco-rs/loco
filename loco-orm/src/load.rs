@@ -1019,13 +1019,13 @@ impl RelColumn {
 
     /// The table the column is on.
     #[must_use]
-    pub const fn table(&self) -> &'static str {
+    pub const fn table(self) -> &'static str {
         self.table
     }
 
     /// The column's name.
     #[must_use]
-    pub const fn name(&self) -> &'static str {
+    pub const fn name(self) -> &'static str {
         self.column
     }
 }

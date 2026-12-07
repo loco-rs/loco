@@ -99,11 +99,11 @@ async fn reflection__test_association_primary_key() {
     check("L450", &info(Author::subscribers).association_primary_key.map(RelColumn::name));
     check(
         "L451",
-        &info(Author::essay_category).association_primary_key,
+        &info(Author::essay_category).association_primary_key.map(RelColumn::name),
     );
     check(
         "L452",
-        &info(Author::tags_with_primary_key).association_primary_key,
+        &info(Author::tags_with_primary_key).association_primary_key.map(RelColumn::name),
     );
 }
 
@@ -112,7 +112,7 @@ async fn reflection__test_active_record_primary_key() {
     let _cx = Cx::new(&[]).await;
     check(
         "L466",
-        &info(Subscriber::subscriptions).active_record_primary_key,
+        &info(Subscriber::subscriptions).active_record_primary_key.map(RelColumn::name),
     );
     check("L467", &info(Author::essay).active_record_primary_key.map(RelColumn::name));
 }
