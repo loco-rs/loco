@@ -5895,3 +5895,19 @@ dialect = "all"
 reason = "bind-vs-literal"
 rails = "\"users\".\"created_at\" = '2026-12-02 17:01:52'"
 loco = 'SELECT "users"."id" FROM "users" WHERE "users"."created_at" = ?'
+
+[[equivalent]]
+test = "reflection__test_scope_chain_does_not_interfere_with_hmt_with_polymorphic_and_subclass_source_2"
+key = "L415"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "hardbacks".* FROM "hardbacks" INNER JOIN "books" ON "hardbacks"."id" = "books"."format_record_id" WHERE "books"."author_id" = 1 AND "books"."format_record_type" = ''BestHardback'''
+loco = 'SELECT "hardbacks"."id" FROM "hardbacks" INNER JOIN "books" ON "hardbacks"."id" = "books"."format_record_id" WHERE "books"."author_id" = ? AND "books"."format_record_type" = ?'
+
+[[equivalent]]
+test = "reflection__test_scope_chain_does_not_interfere_with_hmt_with_polymorphic_and_subclass_source_2"
+key = "L415"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "hardbacks".* FROM "hardbacks" INNER JOIN "books" ON "hardbacks"."id" = "books"."format_record_id" WHERE "books"."author_id" = 1 AND "books"."format_record_type" = ''BestHardback'''
+loco = 'SELECT "hardbacks"."id" FROM "hardbacks" INNER JOIN "books" ON "hardbacks"."id" = "books"."format_record_id" WHERE "books"."author_id" = $1 AND "books"."format_record_type" = $2'
