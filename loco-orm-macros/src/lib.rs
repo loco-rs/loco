@@ -1198,6 +1198,9 @@ struct MorphInfo {
     /// `touch = col`: the target column that moves with `updated_at` (Rails
     /// `belongs_to :x, polymorphic: true, touch: :wheels_owned_at`, D235).
     touch_columns: Vec<Ident>,
+    /// `no_from`: no `From<Key>` per target, for targets that share a key type (D235): the
+    /// reference is built from the enum's variants.
+    no_from: bool,
     /// `counter_cache = col`: every target's count column, moved when this record is written
     /// (Rails `belongs_to :x, polymorphic: true, counter_cache: true`).
     counter_cache: Option<Ident>,
@@ -1718,6 +1721,7 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
     let mut targets = Vec::new();
     let mut touch = false;
     let mut touch_columns: Vec<Ident> = Vec::new();
+    let mut no_from = false;
     let mut counter_cache = None;
     let mut foreign_type = None;
     let mut foreign_key = None;
@@ -1748,6 +1752,10 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
             Meta::NameValue(pair) if pair.path.is_ident("counter_cache") => {
                 let key = pair.path.get_ident().cloned().unwrap_or_else(|| Ident::new("counter_cache", pair.path.span()));
                 counter_cache = Some(option_ident(&key, pair.value.clone())?);
+                continue;
+            }
+            Meta::Path(path) if path.is_ident("no_from") => {
+                no_from = true;
                 continue;
             }
             // The lower-case flag `touch` is not a model: models are CamelCase.
@@ -1796,6 +1804,7 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
         targets,
         touch,
         touch_columns,
+        no_from,
         counter_cache,
         foreign_type,
         foreign_key,
@@ -6872,7 +6881,7 @@ impl<'a> Generator<'a> {
                 let ty = &target.ty;
                 quote! { #variant(#ty) }
             });
-            let conversions = morph.targets.iter().map(|target| {
+            let conversions = morph.targets.iter().filter(|_| !morph.no_from).map(|target| {
                 let variant = &target.variant;
                 let ty = &target.ty;
                 quote! {

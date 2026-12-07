@@ -8,7 +8,7 @@
 //! explicit `entry.message(&tx).await`.
 #![allow(clippy::too_many_lines)]
 
-use loco_orm_conformance::ar::dt::{DtAccount, DtUuidEntry, Entry, EntryEntryableClass, Message, Recipient};
+use loco_orm_conformance::ar::dt::{DtAccount, DtUuidEntry, DtUuidEntryEntryable, Entry, EntryEntryableClass, Message, Recipient};
 use loco_orm_conformance::schema::u::{UuidComment, UuidMessage};
 use loco_orm_conformance::models::{Comment, Post};
 use loco_orm_conformance::oracle::{check_instants, rails_skipped, Instants};
@@ -187,7 +187,7 @@ async fn delegated_type__test_association_uuid() {
         .unwrap();
     let with_message = DtUuidEntry::new()
         .uuid(Uuid::new_v4())
-        .entryable(message.uuid)
+        .entryable(DtUuidEntryEntryable::UuidMessage(message.uuid))
         .create(&tx)
         .await
         .unwrap();
@@ -199,7 +199,7 @@ async fn delegated_type__test_association_uuid() {
         .unwrap();
     let with_comment = DtUuidEntry::new()
         .uuid(Uuid::new_v4())
-        .entryable(comment.uuid)
+        .entryable(DtUuidEntryEntryable::UuidComment(comment.uuid))
         .create(&tx)
         .await
         .unwrap();

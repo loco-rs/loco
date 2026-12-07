@@ -1453,7 +1453,7 @@ set is `Error::Decode`.
   and on the model `<role>_types()`, `<role>_class()`, `<role>_name()`, `build_<role>(class)`, and per type
   `<plural>()` (the scope), `is_<singular>()`, `<singular>_id()`, `<singular>(db)` (one explicit load) and
   `Model::DELEGATED: &[DelegatedInfo]`. `#[morph_to(A = "stored", touch = col)]` names the target column that moves
-  with `updated_at` on the old and new target.
+  with `updated_at` on the old and new target. `#[morph_to(.., no_from)]` skips the `From<Key>` per target, for targets that share a key type (two `Uuid` keys): build the key enum from its variants.
 - Inverse: `#[has_many(comments: Comment, as = commentable)]` on `Post` and on `Page`.
 - Through a polymorphic join: `#[has_many(posts: Post, through = taggings, source =
   taggable, source_type = Post)]`.

@@ -217,7 +217,7 @@ crate::ser_model!(DtBook);
 pub struct DtUuidEntry {
     #[key]
     pub uuid: Uuid,
-    #[morph_to(UuidMessage, UuidComment, foreign_key = entryable_uuid)]
+    #[morph_to(UuidMessage, UuidComment, foreign_key = entryable_uuid, no_from)]
     pub entryable: DtUuidEntryEntryable,
 }
 crate::ser_model!(DtUuidEntry);
