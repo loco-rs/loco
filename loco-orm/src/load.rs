@@ -547,7 +547,12 @@ pub(crate) fn push_forward_joins<R: Relation>(ast: &mut SelectAst, left: bool, a
             found.push(at);
             from_name = ast.joins[at].alias.unwrap_or(ast.joins[at].table);
         }
-        if !hops.is_empty() && !found.is_empty() {
+        // A partial prefix is shared only where the link carries a scope that joins (the tree
+        // merge of `general_posts` and `general_categorizations`): two unrelated relations
+        // that happen to start with the same table read it twice, under an alias (D190).
+        let shared = found.len() == hops.len()
+            || found.iter().zip(&hops).all(|(_, hop)| !hop.scope.joins.is_empty());
+        if !hops.is_empty() && !found.is_empty() && shared {
             if !left {
                 for &at in &found {
                     ast.joins[at].left = false;

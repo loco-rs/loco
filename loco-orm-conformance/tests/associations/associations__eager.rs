@@ -21,7 +21,7 @@ use loco_orm_conformance::ar::assoc::j1;
 use loco_orm_conformance::ar::assoc::k1 as k;
 use loco_orm_conformance::ar::assoc::t1::hmt::Pet;
 use loco_orm_conformance::ar::assoc::t3;
-use loco_orm_conformance::ar::js::{CitationsCitations, JsLabel, ClientsUsingPrimaryKeysCompanies, ChildComments, Clients, JsComment, JsCitation, JsClient, JsFirm};
+use loco_orm_conformance::ar::js::{CitationsCitations, WhichLabel, ClientsUsingPrimaryKeysCompanies, ChildComments, Clients, JsComment, JsCitation, JsClient, JsFirm};
 use loco_orm_conformance::ar::assoc::{
     Account, Author, Client, Comment, Company, Developer, DevelopersProject, Post,
 };
@@ -727,14 +727,14 @@ async fn associations__eager__test_type_cast_in_where_references_association_nam
     let child = JsComment::new()
         .post_id(parent.post_id)
         .body("hi")
-        .label(Some(JsLabel::Child))
+        .label(Some(WhichLabel::Child))
         .parent_id(Some(parent.id))
         .create(&tx)
         .await
         .unwrap();
     let comment = JsComment::query()
         .eager_load_as::<ChildComments, _, _>(JsComment::children)
-        .filter(ChildComments::col(JsComment::label).eq(JsLabel::Child))
+        .filter(ChildComments::col(JsComment::label).eq(WhichLabel::Child))
         .last(&tx)
         .await
         .unwrap()

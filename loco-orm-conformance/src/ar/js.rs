@@ -183,7 +183,7 @@ loco_orm::alias!(
 
 /// `Comment.label` (`comment.rb`: `enum :label, [:default, :child]`).
 #[db_enum(int)]
-pub enum JsLabel {
+pub enum WhichLabel {
     Default = 0,
     Child = 1,
 }
@@ -199,7 +199,7 @@ pub struct JsComment {
     #[column(name = "type")]
     pub type_: Option<String>,
     #[column(default)]
-    pub label: Option<JsLabel>,
+    pub label: Option<WhichLabel>,
     #[column(default)]
     pub tags_count: Option<i32>,
     #[column(default)]
