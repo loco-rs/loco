@@ -1129,3 +1129,609 @@ Everything in the prelude is also at the crate root, where the remaining names l
 `ConnectOptions`, `Clock`, `OneRow`, `ManyRows`, `Sort`, `Page`, `Select`,
 `Grouped`, `Include`, and `loco_orm::raw`. Names starting with `__`, and items the
 API documentation does not list, are the macro's own plumbing and may change.
+
+## 14. Several databases and replicas
+
+Rails reaches a second database with `connects_to`, `connected_to(role:, shard:)` and a
+middleware that flips roles per request. Loco has no ambient connection to flip: every
+call takes the executor it runs on as its last argument, so "which database" is an
+argument you can read at the call site. Two databases are two `Db` values:
+
+```rust
+# fn main() {}
+use loco_orm::prelude::*;
+
+#[model(table = "guide_page_views")]
+pub struct PageView {
+    pub id: Id<PageView>,
+    pub path: String,
+}
+
+# async fn run() -> Result<()> {
+let primary = Db::connect("postgres://app@db.internal/bookstore").await?;
+let analytics = Db::connect("postgres://app@db.internal/analytics").await?;
+
+// The model says which table; the argument says which database.
+PageView::new().path("/books/1").create(&analytics).await?;
+let views = PageView::count(&analytics).await?;
+
+// A transaction belongs to one database, so two databases are two transactions.
+primary.transaction(async |tx| {
+    PageView::new().path("/books/2").create(tx).await?;
+    Ok(())
+}).await?;
+# let _ = views;
+# Ok(()) }
+```
+
+The Rails sections of the multiple-databases guide, in this order:
+
+- **Setting up your application.** `Db::connect(url)` per database, built from the
+  `config/<env>.yaml` entries you choose; there is no `database.yml` hash with a
+  `primary` key. A Loco app keeps the first as `ctx.db`; keep the others
+  wherever your app keeps its own state.
+- **Connecting to databases without managing schema and migrations.** A `Db` never
+  runs migrations on its own; a database you do not own (a reporting copy, a vendor's)
+  is just a `Db` that no `Migrator` is pointed at. A model over it declares the table
+  it reads (`#[model(table = ..)]`, §4) and `db.schema()` reads the catalog (§11 of the
+  querying guide).
+- **Generators and migrations.** A migration is applied to the `Db` you hand the
+  `Migrator`: `Migrator::new(&analytics, analytics_migrations).up()`. Keep one
+  `migrations!` list per database; each database records its own versions in its own
+  `schema_migrations` table, so they never see each other's.
+- **Horizontal sharding.** A shard is a `Db`; choose one the way you choose any value:
+  `shards[tenant.shard].transaction(..)`. There is no `shard:` keyword and no automatic
+  shard switching on the request, so nothing can run on the wrong shard by omission.
+- **Connection switching, granular or automatic (roles).** The read/write split is two
+  pools in one `Db`: `ConnectOptions::replica_url(..)`, and `db.replica()` is an executor
+  that reads from it and does not compile for a typed write (§11). You choose
+  per call whether a read may be stale: `Book::count(&db.replica())` against
+  `Book::count(&db)`. Rails' "wait for the replica after a write" delay and its
+  per-request role middleware are an application policy here, not a hidden default.
+- **Joins across databases and associations.** A relation lives inside one database:
+  `book.related(Book::author).one(&db)` is one statement on `db`. For rows in two
+  databases, load one side and pass its keys to the other
+  (`Review::filter(Review::book_id.in_list(ids)).all(&analytics)`); there is nothing
+  like `disable_joins` to turn on, because there is no implicit second query to disable.
+- **Schema caching.** None to configure: the ORM keeps no schema cache. Models carry
+  their columns at compile time, and `db.schema()` reads the live catalog each time you
+  ask.
+- **Caveats, load balancing replicas.** `replica_url` names one replica pool. To spread
+  reads over several, keep a `Vec<Db>` and pick one per request; a single `Db` does not
+  balance, and does not retry a read on the primary when the replica fails.
+
+`loco-orm/tests/features_multiple_databases.rs` and `features_read_replicas.rs` run
+this page on SQLite and PostgreSQL: two databases hold the same model and neither sees
+the other's rows or transactions, and a replica reads its own database while writes go
+to the primary.
+
+## 15. JSON columns
+
+A `Json<T>` field is a JSON document with a Rust type: `jsonb` on PostgreSQL, text on
+SQLite. `T` is anything `serde` can read and write, so the document is checked on
+the way in and on the way out, never handed to you as an untyped map (use
+`Json<serde_json::Value>` when you want one).
+
+```rust
+# fn main() {}
+use loco_orm::prelude::*;
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Preferences {
+    pub theme: String,
+    pub tags: Vec<String>,
+    pub limit: Option<i64>,
+}
+
+#[model(table = "guide_accounts")]
+pub struct Account {
+    pub id: Id<Account>,
+    pub name: String,
+    pub preferences: Json<Preferences>,
+}
+
+# async fn run(db: &Db) -> Result<()> {
+let prefs = Preferences { theme: "dark".into(), tags: vec!["a".into()], limit: None };
+let account = Account::new().name("ann").preferences(Json(prefs.clone())).create(db).await?;
+assert_eq!(account.preferences.0, prefs);        // `.0` is the document
+
+// An update replaces the whole document, like any other column.
+let account = account
+    .change()
+    .preferences(Json(Preferences { theme: "light".into(), ..prefs }))
+    .update(db)
+    .await?;
+assert_eq!(account.preferences.0.theme, "light");
+# Ok(()) }
+```
+
+A stored document that no longer fits `T` is `Error::Decode`, not a default.
+PostgreSQL can also filter by containment, `Account::preferences.contains(Json(doc))`
+(§35 of the querying guide); on SQLite that is `Error::Unsupported` before any statement
+is sent. `loco-orm/tests/features_json_columns.rs` runs this page on both databases,
+including a document with Unicode, a nested value and a `None` inside it.
+
+## 16. UUID keys
+
+A model keyed by a `uuid` column says so with a `Uuid` field marked `#[key]`. Rails
+lets PostgreSQL fill it (`id: :uuid`, `gen_random_uuid()`); the same works here with
+`#[column(default)]`, and anywhere else the application supplies the key. A key is never
+`#[column(generate = ..)]`: say `.id(Uuid::new_v4())` at the call.
+
+```rust
+# fn main() {}
+use loco_orm::prelude::*;
+
+#[model(table = "guide_owners")]
+#[has_many(pets: Pet)]
+pub struct Owner {
+    #[key]
+    pub id: Uuid,
+    pub name: String,
+}
+
+#[model(table = "guide_pets")]
+#[belongs_to(owner: Owner)]
+pub struct Pet {
+    #[key]
+    pub id: Uuid,
+    pub owner_id: Uuid,
+    pub name: String,
+}
+
+# async fn run(db: &Db) -> Result<()> {
+let ann = Owner::new().id(Uuid::new_v4()).name("ann").create(db).await?;
+let rex = Pet::new().id(Uuid::new_v4()).owner_id(ann.id).name("rex").create(db).await?;
+
+let owner = rex.related(Pet::owner).one(db).await?;          // follows the uuid key
+let pets = ann.related(Owner::pets).all(db).await?;
+let found = Owner::find(ann.id, db).await?;                    // `find` takes the Uuid
+assert_eq!((owner.id, pets.len(), found.id), (ann.id, 1, ann.id));
+# Ok(()) }
+```
+
+On PostgreSQL the column is `uuid`; on SQLite it is the 36-character text form, and a
+stored value that is not a UUID is `Error::Decode`. A migration declares the key with
+`t.uuid_id()` (migrations guide §3.2) and the reference with `t.references(..)` and `.uuid()`. `loco-orm/tests/features_uuid_keys.rs`
+runs this page on both databases, and on PostgreSQL also a table whose key comes from
+the column default.
+
+## 17. Pagination
+
+`paginate(page, page_size, db)` ends a query like `all` does, and answers a `Page`:
+the rows of that page, the number of the page, and the totals, from two statements (the
+page, and a count of the same query without limit and offset).
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let page = Book::query()
+    .order_by(Book::title)
+    .paginate(2, 20, db)       // page 2, 20 per page
+    .await?;
+println!("{} of {} pages, {} books", page.page, page.total_pages, page.total_items);
+for book in &page.items {
+    println!("{}", book.title);
+}
+
+// Any filter and order come first; `Model::paginate` is the whole table.
+let recent = Book::filter(Book::year_published.ge(2000))
+    .order_by(Book::year_published.desc())
+    .paginate(1, 10, db)
+    .await?;
+let everything = Book::paginate(1, 50, db).await?;
+# let _ = (recent, everything);
+# Ok(()) }
+```
+
+Pages start at 1: page 0 is page 1 and a page size of 0 is 1 (kaminari's rule), so a
+query string from a client is never an error. A page past the end has no rows and still
+reports the total. Without an `order_by`, the page is ordered by the key, so the pages
+do not overlap. `loco-orm/tests/features_pagination.rs` runs this page on both
+databases.
+
+## 18. Validations, section by section
+
+§6 shows the attributes. This section follows the Rails validations guide and says,
+for each of its sections, what the Loco spelling is. The rules below are one model:
+
+```rust
+# fn main() {}
+use loco_orm::prelude::*;
+
+fn accepted(terms: &bool) -> std::result::Result<(), String> {
+    if *terms { Ok(()) } else { Err("must be accepted".to_owned()) }
+}
+fn is_code(code: &str) -> bool {
+    code.len() == 3 && code.bytes().all(|b| b.is_ascii_uppercase())
+}
+
+#[model(table = "guide_events", callbacks)]
+pub struct Event {
+    pub id: Id<Event>,
+    #[validate(presence, length(min = 3, max = 40))]
+    pub title: String,
+    #[validate(unique(case_insensitive, message = "is already booked"))]
+    pub slug: String,
+    #[validate(range(min = 1, max = 500))]
+    pub seats: i32,
+    #[validate(inclusion = ["talk".to_string(), "workshop".to_string()])]
+    pub kind: String,
+    #[validate(format = is_code)]
+    pub room: Option<String>,
+    #[validate(email)]
+    pub contact: String,
+    #[validate(custom = accepted)]
+    pub terms: bool,
+    #[validate(presence, on = update)]
+    pub note: Option<String>,
+    pub starts_at: Timestamp,
+    pub ends_at: Timestamp,
+}
+
+impl Callbacks for Event {
+    fn callbacks(chain: &mut Chain<Self>) {
+        // A rule over two columns: it adds to the errors the declared rules fill.
+        chain.validate(|draft, errors| {
+            if let (Some(starts), Some(ends)) = (draft.get(Event::starts_at), draft.get(Event::ends_at)) {
+                if ends <= starts {
+                    errors.add(Event::ends_at, "must be after starts_at");
+                }
+            }
+        });
+    }
+}
+```
+
+`loco-orm/tests/features_validations.rs` runs this model against both databases.
+
+### 18.1 Overview: why, when, skipping, checking, inspecting
+
+*Why use validations?* The database holds what must never be false (`NOT NULL`, unique
+indexes, foreign keys, checks: migrations §3.6); validations give the user a message
+before a statement is sent. They are checked in Rust, per column, with a typed error
+kind, not parsed out of a database error.
+
+*Triggers.* `create`, `update`, `insert_many`, `upsert` and `upsert_many` validate, before
+any statement; an update checks the columns it sets. `update_all`, `delete_all`, `touch`
+and the counter calls do not (they have no row values to check).
+
+*Skipping.* `.skip_validation()` on a create shape or an update is `save(validate: false)`:
+`Event::new()…skip_validation().create(db)`.
+
+*Checking validity.* `new.validate()` is `valid?` for every rule that needs no query and
+answers `Result<(), ValidationErrors>`; `new.validate_with(db).await` also runs `unique`.
+A failed write is `Error::Validation(errors)`.
+
+*Inspecting errors.* The errors are values: `errors.on(Event::title)` the messages of one
+column, `errors.kinds_on(Event::title)` the typed kinds (`ErrorKind::TooShort { count: 3 }`),
+`errors.full_messages()` the sentences (`"Title is too short (minimum is 3 characters)"`),
+`errors.iter()` every `(column, message)`, `errors.is_empty()`.
+
+```rust
+# fn main() {}
+# use loco_orm::prelude::*;
+# use loco_orm::error::ErrorKind;
+# #[model(table = "guide_checked")]
+# pub struct Checked { pub id: Id<Checked>, #[validate(length(min = 3))] pub title: String }
+# async fn run(db: &Db) -> Result<()> {
+let errors = Checked::new().title("ab").validate().unwrap_err();
+assert_eq!(errors.kinds_on(Checked::title).collect::<Vec<_>>(), [&ErrorKind::TooShort { count: 3 }]);
+assert_eq!(errors.full_messages(), ["Title is too short (minimum is 3 characters)"]);
+
+match Checked::new().title("ab").create(db).await {
+    Err(Error::Validation(errors)) => assert!(!errors.is_empty()),
+    other => { other?; }
+}
+# Ok(()) }
+```
+
+### 18.2 The validators
+
+| Rails | Loco | Notes |
+|---|---|---|
+| `presence` | `#[validate(presence)]` | not NULL, and not blank for a `String` |
+| `absence` | `#[validate(absence)]` | the opposite |
+| `length` | `length(min = .., max = .., is = ..)` | counts characters, not bytes |
+| `numericality` | the column's number type, plus `numericality` on a number column | a NULL in a number column is `NotANumber` |
+| `comparison`, `numericality: { greater_than: }` | `range(min = .., max = ..)` for constants; a `chain.validate` rule for another column | `range` bounds are inclusive |
+| `inclusion` / `exclusion` | `inclusion = [..]` / `exclusion = [..]` | the list is typed like the column; `#[db_enum]` columns need neither |
+| `format` | `format = path` with `fn(&str) -> bool`; `email`, `url`, `uuid` built in | no regexp literal: write the predicate, or call the `regex` crate in it |
+| `uniqueness` | `unique`, `unique(scope = col \| (a, b))`, `case_insensitive`, `allow_null` | a `SELECT`, so racy: keep the unique index and handle `Error::UniqueViolation` |
+| `acceptance` | a `bool` column and `custom = accepted` (above) | a terms-of-service tick that is not stored: check it in the handler |
+| `confirmation` | compare the two form fields in the handler; there is no virtual `_confirmation` attribute | the model has no attributes that are not columns |
+| `validates_associated` | `Graph::save` validates what it attaches (§51 of the querying guide); `validate`/`validate = false` on the relation | a loaded collection is never validated implicitly |
+| `validates_each` | `custom = fn(&T) -> Result<(), String>` on each column | one function can serve many columns |
+| `validates_with` | `chain.validate(|draft, errors| ..)` | the callback sees the whole row |
+
+`inclusion` and `exclusion`:
+
+```rust
+# fn main() {}
+use loco_orm::prelude::*;
+
+#[model(table = "guide_subdomains")]
+pub struct Subdomain {
+    pub id: Id<Subdomain>,
+    #[validate(exclusion(list = ["www".to_string(), "us".to_string(), "ca".to_string()],
+                         message = "is reserved"))]
+    pub name: String,
+}
+```
+
+### 18.3 Options
+
+- `:allow_nil` / `:allow_blank`. Every rule except `presence` passes a NULL: a nullable
+  column (`Option<T>`) is "allow nil" by its type. A blank-but-present `String` is
+  checked; to allow it, test it in a `custom` rule.
+- `:message`. `message = ".."` on any rule; the text changes, the kind stays typed
+  (`errors.kinds_on(Event::slug)` still says `Taken`). Rails' default texts are the defaults.
+- `:on`. `on = create`, `on = update`, or a name of your own: `#[validate(presence, on = import)]`
+  and `new.context(EventContext::Import)` (Rails `valid?(:import)`). A write runs the
+  rules without `on` plus those of its own context, `create` or `update`.
+
+### 18.4 Conditional validations
+
+There is no `if:` / `unless:` option and no symbol or proc to pass: the condition is Rust,
+written where it is needed.
+
+- A condition on the *operation* is `on = ..` (above).
+- A condition on *other columns* is a `chain.validate` rule: `if draft.get(Event::kind).as_deref() == Some("workshop") && .. { errors.add(..) }`.
+- A group of rules that applies to some rows (`with_options if:`) is one `chain.validate`
+  block with the conditions combined by `&&` and `||`, which is also how *combining
+  conditions* reads.
+
+### 18.5 Strict validations
+
+Rails' `strict: true` raises `ActiveModel::StrictValidationFailed` instead of filling
+`errors`. A write here has one failure path already, `Error::Validation(errors)` returned
+through `?`; nothing is stored in a record that you can forget to check. A rule you want to
+be fatal rather than user-facing is a callback that returns `Err`
+(`Error::aborted::<Event>(Op::Create)`, §7).
+
+### 18.6 Custom validations
+
+*Custom validators and custom methods* are functions: a `custom = f` rule
+(`fn(&T) -> Result<(), String>`), a `format = f` predicate, or the model's
+`chain.validate(..)` rule (above), which adds to the same errors. *Custom contexts* are
+the `on = name` rules and `.context(..)` of §18.3. *Listing validators* (`Model.validators`) is
+not built: the declared rules are the attributes on the struct, and the ORM keeps no runtime
+list of them to ask.
+
+### 18.7 Working with errors
+
+The Rails calls and their typed counterparts:
+
+| Rails | Loco |
+|---|---|
+| `errors` | `Error::Validation(errors)` / `ValidationErrors` |
+| `errors[:title]` | `errors.on(Event::title)` |
+| `errors.where(:title)` and the error object (`type`, `options`) | `errors.kinds_on(Event::title)`; `ErrorKind::code()` is the stable name (`"too_short"`) for an API body |
+| `errors.add(:title, "..")` | `errors.add(Event::title, "..")` |
+| `errors[:base]` | `errors.add_base("event", "is closed")`, `errors.base()` |
+| `errors.size` / `errors.empty?` | `errors.is_empty()`, `errors.iter().count()` |
+| `errors.clear` | not needed: an error value is built by the write and not reused |
+
+A key is never a string: `errors.on("title")` does not compile.
+
+### 18.8 Showing errors to a user
+
+A view is the application's: `errors.full_messages()` and `errors.iter()` give a template
+what it needs. There is no `field_with_errors` wrapper and no form helper in the ORM;
+a Loco controller returns the errors in its response (`ErrorKind::code()` is the machine
+name, the message is the text).
+
+## 19. Callbacks, section by section
+
+§7 introduces the five single-purpose functions and `querying.md` §62 the chain. This
+section follows the Rails callbacks guide. One model carries the examples:
+
+```rust
+# fn main() {}
+use loco_orm::prelude::*;
+
+#[model(table = "guide_orders", callbacks)]
+pub struct PlacedOrder {
+    pub id: Id<PlacedOrder>,
+    pub reference: String,
+    pub total_cents: i64,
+    pub state: String,
+}
+
+fn publish(_order: &PlacedOrder) { /* enqueue a job, send a message, .. */ }
+
+impl Callbacks for PlacedOrder {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain
+            // Registration: a callback is a closure (or a plain `fn`, a "callback object").
+            .before_validation(|draft| {
+                if let Some(reference) = draft.get(PlacedOrder::reference) {
+                    draft.set(PlacedOrder::reference, reference.trim().to_uppercase());
+                }
+                Ok(())
+            })
+            // Halting: `Err` stops the write, as `throw :abort` does.
+            .before_save(|draft| match draft.get(PlacedOrder::total_cents) {
+                Some(total) if total < 0 => Err(Error::aborted::<Self>(Op::Create)),
+                _ => Ok(()),
+            })
+            // Conditional: `_on(op)` limits a callback to creates, or to updates,
+            // anything finer is an `if` in the closure.
+            .after_commit_on(&[Op::Create], |order, _| publish(order));
+    }
+}
+```
+
+### 19.1 The object life cycle, registration, running
+
+A model opts in with `#[model(callbacks)]` and `impl Callbacks`; a missing `impl` is a
+compile error, so a callback cannot be defined and never reached. They run on every
+`create`, `update`, `delete` and `Graph::save`. `callbacks(chain)` registers any number
+of callbacks per point, in Rails' order: `before_validation`, the rules and `validate`,
+`after_validation`, `before_save`, `around_save`, `before_create` / `before_update`, the
+statement, `after_create` / `after_update`, `after_save`, and when the outermost
+transaction commits, `after_commit`.
+
+### 19.2 Available callbacks
+
+| Rails | Chain method |
+|---|---|
+| `before_validation`, `after_validation`, `validate` (the validation callbacks, §18) | `before_validation`, `after_validation`, `validate`; `_on(op)` for `on: :create` |
+| `before_save`, `around_save`, `after_save` | the same names |
+| `before_create`, `around_create`, `after_create` | the same names; `before_update` … for updates |
+| `before_destroy`, `around_destroy`, `after_destroy` | `before_destroy`, `around_destroy`, `after_destroy` (and `before_delete` in the single-purpose form) |
+| `after_initialize`, `after_find` | `after_initialize`, `after_find`: for a record the ORM builds or reads |
+| `after_touch` | `after_touch`: after `touch` wrote the stamps |
+| *using a combination* (`before_save` and `after_save` that share a local) | `around_save`: its before half returns the closure that is its after half, and the local lives in the closure |
+
+An `around_*` callback is the `yield` split in two:
+
+```rust
+# fn main() {}
+# use loco_orm::prelude::*;
+# use std::time::Instant;
+# #[model(table = "guide_timed", callbacks)]
+# pub struct Timed { pub id: Id<Timed>, pub name: String }
+# fn took(_id: Id<Timed>, _since: Instant) {}
+impl Callbacks for Timed {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain.around_create(|_| {
+            let started = Instant::now();
+            Ok(Box::new(move |row| { took(row.id, started); Ok(()) }))
+        });
+    }
+}
+```
+
+### 19.3 Skipping, suppressing, halting
+
+- *Skipping.* The bulk calls `insert_many`, `update_all`, `delete_all` and `upsert_many` run no
+  callback and no validation of an update, as in Rails; `touch` runs only `after_touch`
+  and the commit callbacks. There is no `skip_callback` that unregisters one at run time:
+  the chain is fixed by the type, so a call that must not run callbacks calls the bulk
+  method.
+- *Suppressing saving.* Rails' `ActiveRecord::Base.suppress` stops a nested `save` that a
+  callback triggers. A callback here gets a `Draft`, not a record that can save itself, so
+  a callback cannot start a write unless it calls one on an executor it was given; there is
+  nothing to suppress.
+- *Halting execution.* A `before_*` or `around_*` callback returns `Err`;
+  `Error::aborted::<Self>(op)` is the typed `throw :abort`, and `create` returns that error
+  with no statement sent. An error from an `after_*` callback fails the call, so the
+  enclosing transaction rolls back.
+
+### 19.4 Conditional callbacks
+
+There is no `if:` / `unless:` with a symbol or a proc. An operation limits the points that have one
+(`before_create` against `before_update`, `before_validation_on(Op::Create, ..)`,
+`after_commit_on(&[Op::Create, Op::Update], ..)`); every other
+condition is the `if` inside the closure, where the compiler checks the names it uses:
+
+```rust
+# fn main() {}
+# use loco_orm::prelude::*;
+# #[model(table = "guide_conditional", callbacks)]
+# pub struct Conditional { pub id: Id<Conditional>, pub state: String, pub total_cents: i64 }
+impl Callbacks for Conditional {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain.before_save(|draft| {
+            // `:if` with a symbol, `:unless` with a proc, and both, in one place.
+            let shipped = draft.get(Conditional::state).as_deref() == Some("shipped");
+            let free = draft.get(Conditional::total_cents) == Some(0);
+            if shipped && !free {
+                draft.set(Conditional::state, "billed".to_owned());
+            }
+            Ok(())
+        });
+    }
+}
+```
+
+### 19.5 Association callbacks, cascading
+
+`before_add`, `after_add`, `before_remove` and `after_remove` on an association are not
+built (associations §8.1 lists the workaround: the logic goes in the function that does
+the write, inside one `db.transaction(..)`). *Cascading* is built: a relation declared
+`dependent = delete` deletes each child through its own `delete`, so each child's callbacks
+run and a child that halts takes the parent's delete back out; `dependent = delete_all`
+is one statement and runs none (§8.2).
+
+### 19.6 Transaction callbacks
+
+- `after_commit` and `after_rollback` run once the outermost transaction has ended;
+  `after_commit_on(&[Op::Create], ..)`, `after_commit_on(&[Op::Update], ..)` and
+  `after_commit_on(&[Op::Delete], ..)` are Rails' `after_create_commit`,
+  `after_update_commit` and `after_destroy_commit`, and `after_commit_on(&[Op::Create, Op::Update], ..)`
+  is `after_save_commit`.
+- *Ordering.* They run in reverse registration order, as Rails' default;
+  `chain.commit_in_definition_order()` turns that off
+  (`run_after_transaction_callbacks_in_order_defined`).
+- *Per transaction.* `tx.after_commit(|| ..)` and `tx.after_rollback(|| ..)` queue a closure
+  on one transaction; inside a savepoint they are dropped (or run as rollbacks) with it.
+- *`after_all_transactions_commit`.* `db.after_commit(|| ..)` runs the closure at
+  once when no transaction is open, and `tx.after_commit` inside one: the same "run it
+  when it is safe" contract.
+- A callback that may fail registers with `try_after_commit` / `try_before_commit`; a
+  `before_commit` error rolls the transaction back and is the write's error.
+
+```rust
+# use loco_orm::prelude::*;
+# async fn run(db: &Db) -> Result<()> {
+db.transaction(async |tx| {
+    tx.after_commit(|| println!("committed"));      // not run if the block fails
+    tx.after_rollback(|| println!("rolled back"));  // run if it does
+    Ok(())
+}).await?;
+# Ok(()) }
+```
+
+### 19.7 Callback objects
+
+A Rails callback class (`after_save PictureFileCallbacks.new`) is shared behaviour. Here
+the shared piece is a function: `fn audit<M: Model>(..)` called from several chains, or
+a `fn` item passed to `before_save(audit_title)`. A type that implements `Callbacks`
+for several models is not possible (the trait is per model); a generic function that every
+model's `callbacks` calls is the idiom.
+
+## 20. Composite keys in conditions
+
+`querying.md` §89 declares a composite-key model and finds one row with a tuple. The
+Rails composite-keys guide then asks what `where(id: ..)` means when the key has two
+columns. Here a key is always a tuple, never a column named `id`, so there is nothing
+to reinterpret:
+
+```rust
+# fn main() {}
+use loco_orm::prelude::*;
+
+#[model(table = "guide_order_lines", key = (order_id, line_no))]
+pub struct OrderLine {
+    pub order_id: i64,
+    pub line_no: i64,
+    pub sku: String,
+}
+
+# async fn run(db: &Db) -> Result<()> {
+// `#find`: one key, or a list of keys.
+let one = OrderLine::find((7, 1), db).await?;
+let some = OrderLine::find_many([(7, 1), (7, 2)], db).await?;
+
+// `#where` on the key: `filter_keys` takes tuples, composes with other conditions
+// (the key list is parenthesised) and takes an empty list as "no row".
+let rows = OrderLine::filter(OrderLine::sku.eq("A-1"))
+    .filter_keys([(7, 1), (8, 3)])
+    .all(db)
+    .await?;
+
+// `#where` on one component is an ordinary condition.
+let order_seven = OrderLine::filter(OrderLine::order_id.eq(7)).count(db).await?;
+# let _ = (one, some, rows, order_seven);
+# Ok(()) }
+```
+
+Rails' *composite key parameters* and *forms* belong to the controller and the view: a
+Loco handler deserializes the two numbers of its path (`/orders/{order_id}/lines/{line_no}`)
+into a tuple and calls `find`. *Fixtures* with composite keys are not a thing here: a test inserts its rows with the typed
+create shapes (`OrderLine::new().order_id(7).line_no(1).sku(..).create(db)`), whose key
+components are plain required columns. `loco-orm/tests/d187_features.rs` runs the key calls
+on both databases.
