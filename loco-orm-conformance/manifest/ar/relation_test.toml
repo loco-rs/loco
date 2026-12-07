@@ -502,7 +502,7 @@ area = "querying"
 ruby = "test_update_all_goes_through_normal_type_casting"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "deferred(virtual-attributes)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]

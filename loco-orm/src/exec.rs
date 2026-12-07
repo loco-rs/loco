@@ -18,6 +18,7 @@ use crate::error::{Error, Result};
 use crate::types::{truncate_micros, Timestamp};
 
 mod cache;
+mod guard;
 mod explain;
 pub use explain::{explainable, ExplainPayload, ExplainRegistry, IGNORED_NAMES};
 mod instrument;
@@ -27,6 +28,7 @@ use tx_options::BeginPlan;
 #[doc(hidden)]
 pub use cache::Skipping;
 pub use cache::{CacheHit, CacheStats, Cached, DEFAULT_CAPACITY};
+pub use guard::{NoTouch, Suppressed};
 pub use instrument::{
     DeprecatedAssociations, DeprecationMode, StatementEvent, TransactionEvent, TransactionKind,
     TransactionOutcome,
@@ -338,11 +340,34 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     fn __deleting(&self) -> Option<&DeletingRows> {
         None
     }
+    /// Queue a statement for the transaction's commit (`touch_later`): one per `key`, the
+    /// first queued wins. Without a transaction nothing is queued and the answer is `false`.
+    #[doc(hidden)]
+    fn __later(&self, _key: String, _columns: Vec<&'static str>, _statement: Statement) -> bool {
+        false
+    }
+    /// Take back what `__later` queued for `key`: the columns it was to stamp. An immediate
+    /// touch of the same record stamps them too and the queued statement is dropped.
+    #[doc(hidden)]
+    fn __take_later(&self, _key: &str) -> Option<Vec<&'static str>> {
+        None
+    }
     /// Whether statements run inside a transaction or savepoint.
     #[doc(hidden)]
     fn __in_transaction(&self) -> bool {
         false
     }
+    /// Whether a [`NoTouch`] guard over this executor covers `table`.
+    #[doc(hidden)]
+    fn __no_touch(&self, _table: &str) -> bool {
+        false
+    }
+    /// Whether a [`Suppressed`] guard over this executor covers `table`.
+    #[doc(hidden)]
+    fn __suppressed(&self, _table: &str) -> bool {
+        false
+    }
+
     /// A savepoint of the open transaction, for a statement that may fail without ending
     /// the transaction (`create_or_find_by`); `None` when no transaction is open (a failed
     /// statement then ends nothing). The guard rolls back on drop and reports its events
@@ -494,7 +519,7 @@ impl Transact for Transaction<'_> {
         F: AsyncFnOnce(&Savepoint<'_>) -> Result<T, Er>,
         Er: From<Error>,
     {
-        self.core.savepoint(f)
+        self.core.savepoint(f, 1)
     }
 }
 
@@ -506,7 +531,7 @@ impl Transact for Savepoint<'_> {
         F: AsyncFnOnce(&Savepoint<'_>) -> Result<T, Er>,
         Er: From<Error>,
     {
-        self.core.savepoint(f)
+        self.core.savepoint(f, self.depth + 1)
     }
 }
 
@@ -967,6 +992,9 @@ impl Db {
                 plan,
                 blocks: StdMutex::new(Blocks::default()),
                 pending: StdMutex::new(Vec::new()),
+                later: StdMutex::new(Vec::new()),
+                later_seq: AtomicU64::new(0),
+                fixture: AtomicBool::new(false),
                 counter: AtomicU64::new(0),
                 rollback_only: AtomicBool::new(false),
                 deferred: StdMutex::new(Vec::new()),
@@ -1258,6 +1286,14 @@ impl Primary for Connection {}
 /// The rows a delete call chain is deleting: `(table, key)`.
 pub(crate) type DeletingRows = StdMutex<Vec<(&'static str, String)>>;
 
+/// A `touch_later` (D219) waiting for the end of its transaction or savepoint.
+struct Later {
+    seq: u64,
+    key: String,
+    columns: Vec<&'static str>,
+    statement: Statement,
+}
+
 pub(crate) struct TxCore {
     tx: Mutex<driver::Tx>,
     /// The `BEGIN` text, the `SET LOCAL`s after it, the isolation level, lazy or eager.
@@ -1267,6 +1303,13 @@ pub(crate) struct TxCore {
     /// SQL queued by savepoints that were dropped without being finished; it runs
     /// before the next statement.
     pending: StdMutex<Vec<String>>,
+    /// `touch_later` (D219): the `UPDATE`s queued by record, sent once just before the commit.
+    later: StdMutex<Vec<Later>>,
+    /// The sequence number the next queued touch takes; a savepoint remembers it when it opens.
+    later_seq: AtomicU64,
+    /// A test harness's transaction (Rails' non-joinable fixture transaction): a savepoint opened
+    /// directly on it is a user-level transaction and flushes `touch_later`s when it ends.
+    fixture: AtomicBool,
     counter: AtomicU64,
     rollback_only: AtomicBool,
     deferred: StdMutex<Vec<Deferred>>,
@@ -1428,6 +1471,64 @@ fn bare(sql: String) -> Statement {
 }
 
 impl TxCore {
+    fn queue_later(&self, key: String, columns: Vec<&'static str>, statement: Statement) {
+        let mut later = lock(&self.later);
+        // Rails ORs the attributes of repeated `touch_later`s: a touch that names nothing new is
+        // already covered, any other adds its own `UPDATE` (the same stamps, one more column).
+        let covered = later.iter().any(|queued| {
+            queued.key == key && columns.iter().all(|c| queued.columns.contains(c))
+        });
+        if !covered {
+            let seq = self.later_seq.fetch_add(1, Ordering::Relaxed);
+            later.push(Later {
+                seq,
+                key,
+                columns,
+                statement,
+            });
+        }
+    }
+
+    fn take_later(&self, key: &str) -> Option<Vec<&'static str>> {
+        let mut later = lock(&self.later);
+        let mut columns: Vec<&'static str> = Vec::new();
+        let mut found = false;
+        later.retain(|queued| {
+            if queued.key != key {
+                return true;
+            }
+            found = true;
+            for c in &queued.columns {
+                if !columns.contains(c) {
+                    columns.push(c);
+                }
+            }
+            false
+        });
+        found.then_some(columns)
+    }
+
+    /// Send what a savepoint's block queued with `touch_later`, once the block ends well.
+    async fn flush_later(&self, from: u64) -> Result<()> {
+        let queued: Vec<Later> = {
+            let mut later = lock(&self.later);
+            let (flush, keep) = std::mem::take(&mut *later)
+                .into_iter()
+                .partition(|queued| queued.seq >= from);
+            *later = keep;
+            flush
+        };
+        for entry in queued {
+            self.execute(entry.statement).await?;
+        }
+        Ok(())
+    }
+
+    /// Drop what a rolled-back savepoint's block queued.
+    fn drop_later(&self, from: u64) {
+        lock(&self.later).retain(|queued| queued.seq < from);
+    }
+
     /// Run the SQL queued by abandoned savepoints. An entry leaves the queue only
     /// after it has run, so a cancelled or failed call loses none.
     async fn run_pending(&self, tx: &mut driver::Tx) -> Result<()> {
@@ -1470,14 +1571,14 @@ impl TxCore {
         self.traced_execute(&mut tx, statement).await
     }
 
-    async fn begin_savepoint(&self) -> Result<Savepoint<'_>> {
+    async fn begin_savepoint(&self, depth: u32) -> Result<Savepoint<'_>> {
         let n = self.counter.fetch_add(1, Ordering::Relaxed) + 1;
-        self.open_block(format!("loco_sp_{n}"), true).await
+        self.open_block(format!("loco_sp_{n}"), true, depth).await
     }
 
     /// A savepoint under a name the caller chose. The name is a plain identifier, so it
     /// is written without quoting, and it stays out of the `loco_sp_` names the blocks use.
-    async fn begin_named(&self, name: &'static str) -> Result<Savepoint<'_>> {
+    async fn begin_named(&self, name: &'static str, depth: u32) -> Result<Savepoint<'_>> {
         let mut chars = name.chars();
         let plain = chars
             .next()
@@ -1490,7 +1591,7 @@ impl TxCore {
                  with a digit or `loco_sp_`)"
             )));
         }
-        self.open_block(name.to_owned(), true).await
+        self.open_block(name.to_owned(), true, depth).await
     }
 
     /// Send what has not gone out: the `BEGIN` and its `SET LOCAL`s, then the `SAVEPOINT` of
@@ -1540,7 +1641,7 @@ impl TxCore {
     /// Open a block. A guard (`explicit`) sends its `SAVEPOINT` at once; a block closure
     /// sends it with its first statement, and none at all when its parent has written
     /// nothing (it restarts the parent if it rolls back).
-    async fn open_block(&self, name: String, explicit: bool) -> Result<Savepoint<'_>> {
+    async fn open_block(&self, name: String, explicit: bool, depth: u32) -> Result<Savepoint<'_>> {
         {
             let mut blocks = lock(&self.blocks);
             let parent_dirty = blocks.stack.last().map_or(blocks.root_dirty, |b| b.dirty);
@@ -1558,6 +1659,8 @@ impl TxCore {
             open: true,
             releasing: false,
             mark: lock(&self.deferred).len(),
+            later_mark: self.later_seq.load(Ordering::Relaxed),
+            depth,
             rollback_only: AtomicBool::new(false),
         };
         let sends = explicit || !self.plan.lazy;
@@ -1630,13 +1733,13 @@ impl TxCore {
         Some(mine)
     }
 
-    async fn savepoint<F, T, Er>(&self, f: F) -> Result<T, Er>
+    async fn savepoint<F, T, Er>(&self, f: F, depth: u32) -> Result<T, Er>
     where
         F: AsyncFnOnce(&Savepoint<'_>) -> Result<T, Er>,
         Er: From<Error>,
     {
         let n = self.counter.fetch_add(1, Ordering::Relaxed) + 1;
-        let savepoint = self.open_block(format!("loco_sp_{n}"), false).await?;
+        let savepoint = self.open_block(format!("loco_sp_{n}"), false, depth).await?;
         match f(&savepoint).await {
             Ok(value) => {
                 if savepoint.rollback_only.load(Ordering::Relaxed) {
@@ -1700,16 +1803,24 @@ pub struct Transaction<'a> {
 }
 
 impl Transaction<'_> {
+    /// Mark this transaction as a harness's fixture transaction (Rails' non-joinable test
+    /// transaction): a savepoint opened directly on it flushes its `touch_later`s when it is
+    /// released. Any other transaction flushes them when it commits.
+    #[doc(hidden)]
+    pub fn __fixture(&self) {
+        self.core.fixture.store(true, Ordering::Relaxed);
+    }
+
     /// Open a savepoint and return its guard. Dropping the guard rolls back to it.
     pub async fn begin_savepoint(&self) -> Result<Savepoint<'_>> {
-        self.core.begin_savepoint().await
+        self.core.begin_savepoint(1).await
     }
 
     /// Open a savepoint under a name (Rails `create_savepoint("first")`). The guard's
     /// [`Savepoint::rollback_to`] goes back to it and keeps it open, and
     /// [`Savepoint::release`] ends it.
     pub async fn savepoint(&self, name: &'static str) -> Result<Savepoint<'_>> {
-        self.core.begin_named(name).await
+        self.core.begin_named(name, 1).await
     }
 
     /// The isolation level this transaction was begun with: the one `TxOptions` named, else
@@ -1736,7 +1847,7 @@ impl Transaction<'_> {
         Er: From<Error>,
     {
         self.core.check_nested(&options)?;
-        self.core.savepoint(f).await
+        self.core.savepoint(f, 1).await
     }
 
     /// Make the transaction block roll back while still returning its `Ok` value.
@@ -1775,7 +1886,7 @@ impl Transaction<'_> {
         F: AsyncFnOnce(&Savepoint<'_>) -> Result<T, Er>,
         Er: From<Error>,
     {
-        self.core.savepoint(f).await
+        self.core.savepoint(f, 1).await
     }
 
     /// Commit. After `set_rollback_only` this rolls back instead and returns
@@ -1790,6 +1901,7 @@ impl Transaction<'_> {
         let TxCore {
             tx,
             pending,
+            later,
             deferred,
             callback_error,
             open,
@@ -1814,6 +1926,22 @@ impl Transaction<'_> {
             if let Err(e) = instrument::executed(traced, tx.execute(statement).await) {
                 sent = Err(e);
                 break;
+            }
+        }
+        // `touch_later`: the queued touches go out now, once per record (Rails
+        // `before_committed!`).
+        if sent.is_ok() {
+            let later = match later.into_inner() {
+                Ok(later) => later,
+                Err(poisoned) => poisoned.into_inner(),
+            };
+            for entry in later {
+                let statement = entry.statement;
+                let traced = open.hooks.start(&statement, dialect);
+                if let Err(e) = instrument::executed(traced, tx.execute(statement).await) {
+                    sent = Err(e);
+                    break;
+                }
             }
         }
         // `before_commit` runs ahead of the `COMMIT`; an error of one takes the
@@ -1952,6 +2080,13 @@ impl Executor for Transaction<'_> {
     fn __deleting(&self) -> Option<&DeletingRows> {
         Some(&self.core.deleting)
     }
+    fn __later(&self, key: String, columns: Vec<&'static str>, statement: Statement) -> bool {
+        self.core.queue_later(key, columns, statement);
+        true
+    }
+    fn __take_later(&self, key: &str) -> Option<Vec<&'static str>> {
+        self.core.take_later(key)
+    }
 }
 impl InTransaction for Transaction<'_> {}
 impl Primary for Transaction<'_> {}
@@ -1967,18 +2102,22 @@ pub struct Savepoint<'a> {
     releasing: bool,
     /// How many `after_commit` callbacks the transaction held when this opened.
     mark: usize,
+    /// How many `touch_later`s were queued when this opened.
+    later_mark: u64,
+    /// 1 for a savepoint opened on the transaction itself, one more for each level inside it.
+    depth: u32,
     rollback_only: AtomicBool,
 }
 
 impl Savepoint<'_> {
     /// Open a nested savepoint and return its guard.
     pub async fn begin_savepoint(&self) -> Result<Savepoint<'_>> {
-        self.core.begin_savepoint().await
+        self.core.begin_savepoint(self.depth + 1).await
     }
 
     /// Open a nested savepoint under a name, see [`Transaction::savepoint`].
     pub async fn savepoint(&self, name: &'static str) -> Result<Savepoint<'_>> {
-        self.core.begin_named(name).await
+        self.core.begin_named(name, self.depth + 1).await
     }
 
     /// `ROLLBACK TO SAVEPOINT`: undo what was written since this savepoint opened and
@@ -1988,6 +2127,7 @@ impl Savepoint<'_> {
     pub async fn rollback_to(&self) -> Result<()> {
         self.core.undo(&self.name).await?;
         self.discard_callbacks();
+        self.core.drop_later(self.later_mark);
         Ok(())
     }
 
@@ -2005,7 +2145,7 @@ impl Savepoint<'_> {
         Er: From<Error>,
     {
         self.core.check_nested(&options)?;
-        self.core.savepoint(f).await
+        self.core.savepoint(f, self.depth + 1).await
     }
 
     /// `RELEASE SAVEPOINT` (Rails `release_savepoint`): what was written since stays,
@@ -2026,7 +2166,7 @@ impl Savepoint<'_> {
         F: AsyncFnOnce(&Savepoint<'_>) -> Result<T, Er>,
         Er: From<Error>,
     {
-        self.core.savepoint(f).await
+        self.core.savepoint(f, self.depth + 1).await
     }
 
     /// Run `f` after the enclosing transaction commits. The callback is dropped when
@@ -2086,6 +2226,12 @@ impl Savepoint<'_> {
         self.core
             .events
             .close(self.frame, TransactionOutcome::Commit);
+        // A user-level transaction under a harness's fixture transaction ends here, and its
+        // `touch_later`s go out (Rails `before_committed!`); any other savepoint leaves them
+        // for the outermost commit.
+        if self.depth == 1 && self.core.fixture.load(Ordering::Relaxed) {
+            self.core.flush_later(self.later_mark).await?;
+        }
         Ok(())
     }
 
@@ -2096,6 +2242,7 @@ impl Savepoint<'_> {
         self.core.undo(&self.name).await?;
         self.core.close_block(&self.name, false);
         self.discard_callbacks();
+        self.core.drop_later(self.later_mark);
         self.open = false;
         self.core
             .events
@@ -2110,6 +2257,7 @@ impl Drop for Savepoint<'_> {
             return;
         }
         self.discard_callbacks();
+        self.core.drop_later(self.later_mark);
         self.core.events.close(
             self.frame,
             if self.releasing {
@@ -2176,6 +2324,13 @@ impl Executor for Savepoint<'_> {
     }
     fn __deleting(&self) -> Option<&DeletingRows> {
         Some(&self.core.deleting)
+    }
+    fn __later(&self, key: String, columns: Vec<&'static str>, statement: Statement) -> bool {
+        self.core.queue_later(key, columns, statement);
+        true
+    }
+    fn __take_later(&self, key: &str) -> Option<Vec<&'static str>> {
+        self.core.take_later(key)
     }
 }
 impl InTransaction for Savepoint<'_> {}

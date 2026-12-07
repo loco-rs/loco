@@ -1,4 +1,4 @@
-error: `touch` is a flag: write `touch`
+error: `touch` is a flag, or on a `belongs_to` the name of a timestamp column of the parent: `touch = happy_at`
   --> tests/ui/w2c_touch_with_a_value.rs:11:34
    |
 11 | #[belongs_to(post: Post, touch = 3)]

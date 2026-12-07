@@ -4,7 +4,7 @@
 use loco_orm::prelude::*;
 use loco_orm::ConnectOptions;
 
-use crate::common::{Target, POSTS_PER_USER, SEEDED_POSTS, USERS};
+use crate::common::{users_sum, Sums, Target, POSTS_PER_USER, SEEDED_POSTS, USERS};
 use crate::timed;
 
 #[model(table = "bench_users")]
@@ -24,6 +24,14 @@ pub struct Post {
     pub body: Option<String>,
     #[column(default)]
     pub votes: i32,
+}
+
+fn sums<'a>(posts: impl Iterator<Item = &'a Post>) -> Sums {
+    let mut t = Sums::default();
+    for x in posts {
+        t.add(*x.id.get(), *x.user_id.get(), &x.title, x.body.as_deref(), x.votes);
+    }
+    t
 }
 
 pub struct Bench {
@@ -89,6 +97,23 @@ impl Bench {
         out
     }
 
+    /// The SQL loco-orm actually sends for operation `op` (D226 audit): every distinct statement of
+    /// one call, as the `Db::on_statement` hook sees it.
+    pub async fn sql_of(&mut self, op: usize) -> Result<Vec<String>, String> {
+        let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+        let sink = seen.clone();
+        self.db.on_statement(move |e| {
+            let mut v = sink.lock().unwrap();
+            let line = format!("{}  [{} binds]", e.sql(), e.binds().len());
+            if !v.contains(&line) {
+                v.push(line);
+            }
+        });
+        self.pass(op, 1).await?;
+        let out = seen.lock().unwrap().clone();
+        Ok(out)
+    }
+
     /// One pass of `iters` calls of operation `op` (0 = b1 .. 4 = b5), microseconds per call.
     pub async fn pass(&mut self, op: usize, iters: usize) -> Result<f64, String> {
         let e = |e: loco_orm::Error| e.to_string();
@@ -110,6 +135,7 @@ impl Bench {
                     .map_err(e)?;
                 assert_eq!(posts.len(), 100);
                 assert_eq!(posts[0].id.get(), &1);
+                sums(posts.iter()).assert_seeded(100, posts.first().map(|p| p.title.as_str()));
                 std::hint::black_box(posts)
             }),
             2 => timed!(iters, |i| {
@@ -147,6 +173,16 @@ impl Bench {
                 assert_eq!(
                     users.iter().map(|u| u.posts().len()).sum::<usize>(),
                     USERS * POSTS_PER_USER
+                );
+                assert!(users.iter().all(|u| u.posts().len() == POSTS_PER_USER
+                    && u.posts().iter().all(|x| x.user_id.get() == u.id.get())));
+                assert_eq!(
+                    users.iter().map(|u| u.id.get() + u.name.len() as i64 + u.email.len() as i64).sum::<i64>(),
+                    users_sum()
+                );
+                sums(users.iter().flat_map(|u| u.posts().iter())).assert_seeded(
+                    SEEDED_POSTS,
+                    users.iter().flat_map(|u| u.posts().iter()).find(|x| *x.id.get() == 1).map(|x| x.title.as_str()),
                 );
                 std::hint::black_box(users)
             }),

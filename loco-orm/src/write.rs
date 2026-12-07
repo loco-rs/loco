@@ -584,6 +584,16 @@ pub async fn unique_taken<M: Model, E: Executor>(
     crate::query::exists_rows::<E>(ast, false, db).await
 }
 
+/// `#[column(normalize = f)]` over the values a create shape holds (D219).
+#[doc(hidden)]
+pub fn normalize_binds<M: Model>(values: &mut [(&'static str, Bind)]) {
+    if M::NORMALIZES {
+        for (name, bind) in values {
+            *bind = M::__normalize(name, bind.clone());
+        }
+    }
+}
+
 /// The rules over every row of a bulk write (Rails' `insert_all` runs none; D96 runs the
 /// rules that need no query, like `insert_many` did for `NOT NULL`).
 pub(crate) fn check_rows<M: Model>(rows: &mut [Vec<(&'static str, Bind)>]) -> Result<()> {
@@ -604,6 +614,9 @@ where
     M: Model,
     E: Executor,
 {
+    if db.__suppressed(M::TABLE) {
+        return Err(Error::Suppressed { model: M::NAME });
+    }
     insert_in_with::<M, E, callbacks::NoKids>(given, db, &mut callbacks::NoKids).await
 }
 
@@ -664,9 +677,25 @@ where
     P: Keyed,
     E: Executor,
 {
+    touch_parent_cols::<P, E>(&[], new, old, db).await
+}
+
+/// [`touch_parent`] for `belongs_to :x, touch: :column` (D219): the parent's `column` takes the
+/// clock's reading with `updated_at`.
+#[doc(hidden)]
+pub async fn touch_parent_cols<P, E>(
+    extra: &[&'static str],
+    new: Option<P::Key>,
+    old: Option<P::Key>,
+    db: &E,
+) -> Result<()>
+where
+    P: Keyed,
+    E: Executor,
+{
     let moved = old.filter(|old| new.as_ref() != Some(old));
     for key in new.into_iter().chain(moved) {
-        touch_rows::<P, E>(key_filter::<P>(&key), db).await?;
+        touch_rows_with::<P, E>(key_filter::<P>(&key), extra, db).await?;
     }
     Ok(())
 }
@@ -702,14 +731,24 @@ where
     P: Model,
     E: Executor,
 {
-    if P::UPDATED_AT.is_empty() {
+    touch_rows_with::<P, E>(filter, &[], db).await
+}
+
+async fn touch_rows_with<P, E>(filter: Node, extra: &[&'static str], db: &E) -> Result<()>
+where
+    P: Model,
+    E: Executor,
+{
+    if (P::UPDATED_AT.is_empty() && extra.is_empty()) || db.__no_touch(P::TABLE) {
         return Ok(());
     }
     let now = db.now();
-    let mut sets: Vec<(&'static str, Node)> = P::UPDATED_AT
-        .iter()
-        .map(|c| (*c, Node::Bind(stamp_bind::<P>(c, now))))
-        .collect();
+    let mut sets: Vec<(&'static str, Node)> = Vec::new();
+    for c in P::UPDATED_AT.iter().chain(extra) {
+        if !sets.iter().any(|(name, _)| name == c) {
+            sets.push((*c, Node::Bind(stamp_bind::<P>(c, now))));
+        }
+    }
     if let Some(lock) = P::LOCK_VERSION {
         let wide = P::COLUMNS
             .iter()
@@ -1220,6 +1259,10 @@ pub(crate) fn stored_row<M: Model>(
 ) -> (Vec<&'static str>, Vec<Bind>) {
     let mut values: Vec<(&'static str, Bind)> = Vec::with_capacity(given.len());
     for (name, bind) in given {
+        // A `#[transient]` value is read by the validations and stored nowhere.
+        if name.starts_with('~') {
+            continue;
+        }
         match values.iter_mut().find(|(seen, _)| *seen == name) {
             Some(slot) => slot.1 = bind,
             None => values.push((name, bind)),
@@ -1839,6 +1882,9 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         let Target::Record(record) = target else {
             return Err(Error::NotFound { model: M::NAME });
         };
+        if db.__suppressed(M::TABLE) {
+            return Err(Error::Suppressed { model: M::NAME });
+        }
         // A version the column cannot hold is one the row cannot have: stale.
         if let (Some(version), Some(lock)) = (expect_lock, M::LOCK_VERSION)
             && i32::try_from(version).is_err()
@@ -1847,6 +1893,13 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                 .any(|c| c.name == lock && c.logical == LogicalType::BigInt)
         {
             return Err(stale(&record));
+        }
+        if M::NORMALIZES {
+            for (name, node) in &mut sets {
+                if let Node::Bind(bind) = node {
+                    *bind = M::__normalize(name, bind.clone());
+                }
+            }
         }
         if M::HOOKED {
             M::__before_update(&mut Draft::updating(&record, &mut sets))?;
@@ -1858,6 +1911,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             )
             .await?;
         }
+        sets.retain(|(name, _)| !name.starts_with('~'));
         let pending = match if M::HOOKED { M::__chain() } else { None } {
             Some(chain) => chain.begin(&mut Draft::updating(&record, &mut sets), Op::Update)?,
             None => callbacks::Staged::none(),
@@ -2017,6 +2071,13 @@ impl<M: Writable> Changes<M, ManyRows> {
             });
         };
         db.__report(&query.reports)?;
+        if M::NORMALIZES {
+            for (name, node) in &mut sets {
+                if let Node::Bind(bind) = node {
+                    *bind = M::__normalize(name, bind.clone());
+                }
+            }
+        }
         let never = query.filter.as_ref().and_then(Node::truth) == Some(false);
         // Joins alone (no limit, offset or grouping) are written as Rails does: `UPDATE t AS
         // alias SET .. FROM t JOIN .. WHERE .. AND t.key = alias.key`, so a SET value can read
@@ -2346,6 +2407,12 @@ pub trait StampColumns<M: Model> {
     fn __names(&self) -> Vec<&'static str>;
 }
 
+/// A column a write may set: not the key, the lock version or a `#[column(readonly)]` one. The
+/// macro implements it; `touch_columns` takes only these (Rails raises `ActiveRecordError` for
+/// `touch(:readonly_column)`).
+#[doc(hidden)]
+pub trait Assignable {}
+
 /// A column type `touch` can write the clock to.
 #[doc(hidden)]
 pub trait Stamped: SqlType {}
@@ -2354,7 +2421,7 @@ impl Stamped for crate::types::NaiveDateTime {}
 
 impl<M: Model, C> StampColumns<M> for C
 where
-    C: Column<Model = M>,
+    C: Column<Model = M> + Assignable,
     C::Type: Stamped,
 {
     fn __names(&self) -> Vec<&'static str> {
@@ -2366,7 +2433,7 @@ macro_rules! stamp_tuples {
     ($(($($c:ident),+)),+ $(,)?) => {$(
         impl<M: Model, $($c),+> StampColumns<M> for ($($c,)+)
         where
-            $($c: Column<Model = M>, $c::Type: Stamped,)+
+            $($c: Column<Model = M> + Assignable, $c::Type: Stamped,)+
         {
             fn __names(&self) -> Vec<&'static str> {
                 vec![$($c::NAME),+]
@@ -2383,7 +2450,29 @@ where
     M: Keyed + Writable,
     E: Executor + Suits<M::Write>,
 {
-    let now = db.now();
+    touch_record_at(record, named, None, db).await
+}
+
+/// `touch(time: t)` (D219): the stamps are `time` instead of the clock's reading.
+pub(crate) async fn touch_record_at<M, E>(
+    record: &M,
+    named: Vec<&'static str>,
+    time: Option<Timestamp>,
+    db: &E,
+) -> Result<M>
+where
+    M: Keyed + Writable,
+    E: Executor + Suits<M::Write>,
+{
+    if db.__no_touch(M::TABLE) {
+        return Ok(record.clone());
+    }
+    let now = time.unwrap_or_else(|| db.now());
+    // A `touch_later` of this record still waiting stamps what it named with this touch.
+    let mut named = named;
+    if let Some(waiting) = db.__take_later(&format!("{}:{:?}", M::TABLE, record.key())) {
+        named.extend(waiting.into_iter().filter(|c| !M::UPDATED_AT.contains(c)));
+    }
     let mut sets: Vec<(&'static str, Node)> = Vec::new();
     for column in M::UPDATED_AT.iter().copied().chain(named) {
         if !sets.iter().any(|(name, _)| *name == column) {
@@ -2425,6 +2514,56 @@ where
         }
     }
     Ok(stored)
+}
+
+/// `touch_later` (D219): inside a transaction the record's `UPDATE` is queued and sent once, just
+/// before the commit (Rails `touch_later` + `before_committed!`); a rollback drops it. With no
+/// transaction it is `touch`. Nothing is read back and no `after_touch` hook runs.
+pub(crate) async fn touch_later_record<M, E>(
+    record: &M,
+    named: Vec<&'static str>,
+    db: &E,
+) -> Result<M>
+where
+    M: Keyed + Writable,
+    E: Executor + Suits<M::Write>,
+{
+    if db.__no_touch(M::TABLE) {
+        return Ok(record.clone());
+    }
+    if !db.__in_transaction() {
+        return touch_record_at(record, named, None, db).await;
+    }
+    let now = db.now();
+    let mut sets: Vec<(&'static str, Node)> = Vec::new();
+    for column in M::UPDATED_AT.iter().copied().chain(named) {
+        if !sets.iter().any(|(name, _)| *name == column) {
+            sets.push((column, Node::Bind(stamp_bind::<M>(column, now))));
+        }
+    }
+    if sets.is_empty() {
+        return Ok(record.clone());
+    }
+    let stamped: Vec<(&'static str, Bind)> = sets
+        .iter()
+        .filter_map(|(name, node)| match node {
+            Node::Bind(bind) => Some((*name, bind.clone())),
+            _ => None,
+        })
+        .collect();
+    if let Some((column, current)) = lock_value(record) {
+        sets.push((column, bumped::<M>(column, &current)));
+    }
+    let columns: Vec<&'static str> = stamped.iter().map(|(name, _)| *name).collect();
+    let ast = UpdateAst {
+        table: M::TABLE,
+        sets,
+        filter: Some(record_filter(record)),
+        returning: Vec::new(),
+    };
+    let statement = crate::render::update(&ast, db.dialect())?;
+    db.__later(format!("{}:{:?}", M::TABLE, record.key()), columns, statement);
+    Ok(record.__with_binds(&stamped))
 }
 
 /// Whether a `#[soft_delete]` record in hand carries its marker.

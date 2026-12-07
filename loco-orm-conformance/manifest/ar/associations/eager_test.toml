@@ -128,7 +128,7 @@ area = "associations"
 ruby = "test_loading_associations_dont_leak_instance_state"
 class = "EagerAssociationTest"
 kind = "def"
-status = "deferred(readonly-records)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -1740,7 +1740,7 @@ area = "associations"
 ruby = "test_preloading_readonly_association"
 class = "EagerAssociationTest"
 kind = "test"
-status = "deferred(readonly-records)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -1750,8 +1750,9 @@ area = "associations"
 ruby = "test_eager-loading_non-readonly_association"
 class = "EagerAssociationTest"
 kind = "test"
-status = "deferred(readonly-records)"
-tags = ["t1e:was:port"]
+status = "na(R17)"
+decision = "D205"
+tags = ["t1e:was:port", "spec:type-guaranteed:plain-rows-not-readonly"]
 
 [[test]]
 id = "associations__eager__test_eager_loading_readonly_association"
@@ -1760,7 +1761,7 @@ area = "associations"
 ruby = "test_eager-loading_readonly_association"
 class = "EagerAssociationTest"
 kind = "test"
-status = "deferred(readonly-records)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
