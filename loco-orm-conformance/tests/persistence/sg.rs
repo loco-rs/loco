@@ -290,7 +290,6 @@ async fn signed_id__test_find_signed_record_with_bang_with_purpose_raises() {
 #[tokio::test]
 async fn signed_id__test_fail_to_work_when_signed_id_verifier_secret_lambda_is_nil() {
     let cx = Cx::new(&[]).await;
-    let _tx = cx.tx().await;
     // A secret that is not there: Rails' lambda answers `nil` and `signed_id` raises
     // `ArgumentError`; a verifier cannot be built from an empty one.
     check_err("L195", &MessageVerifier::new(""));
@@ -444,7 +443,7 @@ async fn token_for__test_raises_on_bang_when_record_is_not_found() {
 async fn token_for__test_does_not_find_record_when_token_is_invalid() {
     let cx = Cx::new(NO_FIXTURES).await;
     let tx = cx.tx().await;
-    let _w = world(&tx).await;
+    world(&tx).await;
     let found = SgUser::find_by_token_for::<Lookup, _>("bad", &tx).await;
     check("L58", &found.unwrap());
     let strict = SgUser::find_by_token_for_or_fail::<Lookup, _>("bad", &tx).await;
