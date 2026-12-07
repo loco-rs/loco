@@ -11,6 +11,7 @@
 
 use loco_orm::prelude::*;
 use loco_orm::raw;
+use loco_orm::sql::count_of;
 use loco_orm::Dialect;
 
 #[model(table = "ds_t1")]
@@ -89,7 +90,7 @@ pub trait Ranked: Sized {
     fn greeting(&self) -> &'static str;
 }
 
-impl<S, L> Ranked for Query<T1, S, L> {
+impl<L> Ranked for Query<T1, T1, L> {
     fn above_one(self) -> Self {
         self.filter(T1::v.gt(1))
     }

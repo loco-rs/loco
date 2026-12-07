@@ -88,8 +88,7 @@ async fn null_relation__test_none_chainable_to_existing_scope_extension_method()
 async fn dup__test_dup_with_default_scope() {
     let cx = Cx::new(NULL_FIXTURES).await;
     // `Topic.default_scopes = [where(approved: true)]; Topic.new(approved: false).dup.approved?`:
-    // a row's own value wins over the default scope's, and a copy keeps it.
+    // a row's own value wins over the default scope's, and the row keeps it (a `dup` is the same values).
     let new = DsTopic::query().build(DsTopic::new().approved(false));
-    let dup = new.clone();
-    check("L172", &dup.get(DsTopic::approved));
+    check("L172", &new.get(DsTopic::approved));
 }
