@@ -215,7 +215,12 @@ async fn null_relation__test_async_query_on_null_relation() {
     })
     .await;
     check("L35", &sql.statements.len());
-    check("L35/0:assert_equal", &rows.unwrap());
+    // `assert_equal [], relation.load` records the relation as `{"__relation": .., "records": []}`.
+    let rows = rows.unwrap();
+    check(
+        "L35/0:assert_equal",
+        &serde_json::json!({ "__relation": "Developer", "records": loco_orm_conformance::ser::Ser::ser(&rows) }),
+    );
 }
 
 /// `test_null_relation_#{method}_async` for `:count` (the first expansion serves the row).

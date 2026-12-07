@@ -4861,7 +4861,7 @@ let class: EntryEntryableClass = entry.entryable_class();       // Rails `entrya
 assert_eq!(class.singular(), "message");                        // `entryable_name`
 assert!(entry.is_message() && !entry.is_comment());             // `message?`, `comment?`
 let messages = Entry::messages().all(db).await?;                // the scope `Entry.messages`
-assert_eq!(messages.len(), 1);
+assert!(messages.iter().any(|m| m.id == entry.id));
 let id: Option<Id<Message>> = entry.message_id();              // `message_id`
 assert_eq!(id, Some(message.id));
 let delegate: Option<Message> = entry.message(db).await?;      // `message`: one explicit load

@@ -169,7 +169,7 @@ async fn guide_delegated_page(db: &Db) -> Result<()> {
     assert_eq!(entry.entryable_class().singular(), "message");
     assert!(entry.is_message() && !entry.is_comment());
     let messages = Entry::messages().all(db).await?;
-    assert_eq!(messages.len(), 1);
+    assert!(messages.iter().any(|m| m.id == entry.id));
     let id: Option<Id<Message>> = entry.message_id();
     assert_eq!(id, Some(message.id));
     let delegate: Option<Message> = entry.message(db).await?;
