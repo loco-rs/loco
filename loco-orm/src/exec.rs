@@ -349,8 +349,10 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     fn __deleting(&self) -> Option<&DeletingRows> {
         None
     }
-    /// Queue a statement for the transaction's commit (`touch_later`): one per `key`, the
-    /// first queued wins. Without a transaction nothing is queued and the answer is `false`.
+    /// Queue a statement for the transaction's commit (`touch_later`). Repeated touches of one
+    /// `key` OR their columns, as Rails does: a touch naming only columns already queued is
+    /// covered and adds nothing, any other queues its own `UPDATE` with the same stamps. Without a
+    /// transaction nothing is queued and the answer is `false`.
     #[doc(hidden)]
     fn __later(&self, _key: String, _columns: Vec<&'static str>, _statement: Statement) -> bool {
         false
