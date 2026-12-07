@@ -359,12 +359,18 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     }
 
     /// The first row, in primary-key order.
-    fn first<E: Executor>(db: &E) -> impl Future<Output = Result<Option<Self>>> + Send {
+    fn first<E: Executor>(db: &E) -> impl Future<Output = Result<Option<Self>>> + Send
+    where
+        Self: Ordered,
+    {
         async move { Query::<Self>::new().first(db).await }
     }
 
     /// The last row, in primary-key order.
-    fn last<E: Executor>(db: &E) -> impl Future<Output = Result<Option<Self>>> + Send {
+    fn last<E: Executor>(db: &E) -> impl Future<Output = Result<Option<Self>>> + Send
+    where
+        Self: Ordered,
+    {
         async move { Query::<Self>::new().last(db).await }
     }
 
@@ -614,9 +620,17 @@ impl Error {
     }
 }
 
+/// A model whose unordered `first`, `last`, `first_n`, `last_n`, `nth` and `nth_last` have an
+/// order to fall back on: a key (single or composite) or an `implicit_order`. A model with
+/// neither (`key = none`, a view without `#[key]`) is not `Ordered`: Rails raises
+/// `MissingRequiredOrderError` on `Edge.all.first`, here the call does not compile. Such a
+/// model is read with `Query::first_in_order` / `last_in_order`, which take the order.
+/// Implemented by `#[model]`.
+pub trait Ordered: Model {}
+
 /// A model with a single-column primary key.
 // TODO(spec §2.2): composite keys (`#[model(key = (a, b))]`) and `key = none`.
-pub trait Keyed: Model {
+pub trait Keyed: Ordered {
     /// The key type, usually `Id<Self>`.
     type Key: SqlType + Eq + Hash + Debug;
     /// The key column.

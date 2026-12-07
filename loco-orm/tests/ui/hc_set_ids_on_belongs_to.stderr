@@ -18,6 +18,7 @@ help: the following other types implement trait `CollectionIds<R>`
    | / impl<R> CollectionIds<R> for ThroughManyOf<'_, R>
    | | where
    | |     R: ThroughJoin,
+   | |     R::Via: ThroughSource,
    | |     R::Source: Keyed + Writable,
    | |     R::Target: Keyed + Writable,
    | |________________________________^ `ThroughManyOf<'_, R>`

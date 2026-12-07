@@ -135,6 +135,7 @@ crate::ser_model!(Category);
 #[has_many(subscriptions: Subscription, foreign_key = book_id)]
 pub struct Book {
     pub id: Id<Book>,
+    pub author_id: Option<i64>,
 }
 
 /// `Subscription` (`subscription.rb`): `belongs_to :subscriber`, `belongs_to :book`.

@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "Verify 59 green (DS). Next batch: SA @9a5685c9 + CR (awaiting follow-up SHA). Rework: VA r3, JS r2, SO r2, HB r2, RR r3, TO r2, AU r3. Watchdog trig_017k7eiMHxUCaZFQDJsMrHUd. Re-record trybuild with cargo +1.98 (verify's toolchain).",
+  "step": "Verify 60 green (SA). Merging batch HB+TO+VA+AU+CR+RR as verify 61; HC building; SO/JS verifying; AU r4 and RR r4 after merge.",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -540,11 +540,18 @@
       "decision": "D220",
       "guide": 120,
       "status": "running (from UP fab205c1)"
+    },
+    "HC": {
+      "decision": "D223",
+      "guide": "122",
+      "branch": "claude/orm-unit-hc",
+      "session": "session_01GMTETgZUGv3vuJouAUQy3G",
+      "status": "running (HB follow-up builds)"
     }
   },
   "parked": false,
   "fix_rounds": {},
-  "last_green": 59,
+  "last_green": 60,
   "batch_size": 1000,
   "open_decisions": [],
   "probes": {
@@ -595,6 +602,6 @@
     "url": "https://claude.ai/artifact/QZUpbosLoFdNLrWmRnLazw"
   },
   "verify_34": "failed: V4 hung 3.5h in associations (Postgres) after has_one test_create failed (pre-known_gap commit 437ef87); killed. Harness hang fix delegated as D132.",
-  "next_decision": "D223",
+  "next_decision": "D224",
   "verify_note": "Verify needs CARGO_BUILD_JOBS=1 since CK: conformance lib + lib-test compiled concurrently exceed 15GB (SIGKILL). Shrinking the conformance crate is a batch-boundary item."
 }

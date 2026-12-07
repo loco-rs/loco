@@ -1,3 +1,25 @@
+error[E0277]: the `source` of a `through` relation is not a relation of `Department`
+  --> tests/ui/associations_reflection__test_reflect_on_missing_source_association_raise_exception.rs:21:1
+   |
+21 | #[model(table = "hotels")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ `through` names a relation of the join model with `source = ..`; a `#[morph_to]` field needs `source_type`
+   |
+help: the trait `loco_orm::write::RelOf<5001110832631420061>` is not implemented for `Department`
+  --> tests/ui/associations_reflection__test_reflect_on_missing_source_association_raise_exception.rs:9:1
+   |
+ 9 | pub struct Department {
+   | ^^^^^^^^^^^^^^^^^^^^^
+   = note: a `has_many ... through` looks for `source` (default: the singular relation name) on the join model
+help: `Department` implements trait `loco_orm::write::RelOf<NAME>`
+  --> tests/ui/associations_reflection__test_reflect_on_missing_source_association_raise_exception.rs:6:1
+   |
+ 6 | #[model(table = "departments")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | `loco_orm::write::RelOf<4803915265308704093>`
+   | `loco_orm::write::RelOf<9447946695048713426>`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
 error[E0599]: no associated function or constant named `missing_source` found for struct `Department` in the current scope
   --> tests/ui/associations_reflection__test_reflect_on_missing_source_association_raise_exception.rs:23:62
    |

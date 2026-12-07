@@ -1,0 +1,66 @@
+error[E0599]: the method `replace` exists for struct `ThroughManyOf<'_, loco_orm_conformance::ar::assoc::f1::author::comments>`, but its trait bounds were not satisfied
+  --> tests/ui/associations__has_many_associations__test_modifying_a_through_a_has_many_should_raise.rs:10:42
+   |
+10 |     let _ = mary.assoc(Author::comments).replace(&[greetings.clone(), more_greetings.clone()], db).await;
+   |                                          ^^^^^^^ method cannot be called due to unsatisfied trait bounds
+   |
+  ::: src/ar/assoc/f1.rs
+   |
+   | #[model(table = "posts")]
+   | ------------------------- doesn't satisfy `_: ThroughSource`
+   |
+   = note: the following trait bounds were not satisfied:
+           `loco_orm_conformance::ar::assoc::f1::post::comments: ThroughSource`
+
+error[E0599]: the method `set_ids` exists for struct `ThroughManyOf<'_, loco_orm_conformance::ar::assoc::f1::author::comments>`, but its trait bounds were not satisfied
+  --> tests/ui/associations__has_many_associations__test_modifying_a_through_a_has_many_should_raise.rs:11:42
+   |
+11 |     let _ = mary.assoc(Author::comments).set_ids([greetings.id, more_greetings.id], db).await;
+   |                                          ^^^^^^^ method cannot be called due to unsatisfied trait bounds
+   |
+  ::: src/ar/assoc/f1.rs
+   |
+   | #[model(table = "posts")]
+   | ------------------------- doesn't satisfy `_: ThroughSource`
+   |
+   = note: the following trait bounds were not satisfied:
+           `loco_orm_conformance::ar::assoc::f1::post::comments: ThroughSource`
+
+error[E0599]: the method `push` exists for struct `ThroughManyOf<'_, loco_orm_conformance::ar::assoc::f1::author::comments>`, but its trait bounds were not satisfied
+  --> tests/ui/associations__has_many_associations__test_modifying_a_through_a_has_many_should_raise.rs:12:42
+   |
+12 |     let _ = mary.assoc(Author::comments).push(greetings, db).await;
+   |                                          ^^^^ method cannot be called due to unsatisfied trait bounds
+   |
+  ::: src/ar/assoc/f1.rs
+   |
+   | #[model(table = "posts")]
+   | ------------------------- doesn't satisfy `_: ThroughSource`
+   |
+   = note: the following trait bounds were not satisfied:
+           `loco_orm_conformance::ar::assoc::f1::post::comments: ThroughSource`
+
+error[E0599]: the method `delete` exists for struct `ThroughManyOf<'_, loco_orm_conformance::ar::assoc::f1::author::comments>`, but its trait bounds were not satisfied
+  --> tests/ui/associations__has_many_associations__test_modifying_a_through_a_has_many_should_raise.rs:13:42
+   |
+13 |     let _ = mary.assoc(Author::comments).delete(greetings, db).await;
+   |                                          ^^^^^^ method cannot be called due to unsatisfied trait bounds
+   |
+  ::: src/ar/assoc/f1.rs
+   |
+   | #[model(table = "posts")]
+   | ------------------------- doesn't satisfy `_: ThroughSource`
+   |
+  ::: $WORKSPACE/loco-orm/src/write/assoc.rs
+   |
+   | pub struct ThroughManyOf<'a, R: Relation> {
+   | ----------------------------------------- doesn't satisfy `_: Keyed` or `_: Record`
+   |
+   = note: the following trait bounds were not satisfied:
+           `ThroughManyOf<'_, loco_orm_conformance::ar::assoc::f1::author::comments>: Keyed`
+           which is required by `ThroughManyOf<'_, loco_orm_conformance::ar::assoc::f1::author::comments>: loco_orm::Record`
+           `loco_orm_conformance::ar::assoc::f1::post::comments: ThroughSource`
+           `&ThroughManyOf<'_, loco_orm_conformance::ar::assoc::f1::author::comments>: Keyed`
+           which is required by `&ThroughManyOf<'_, loco_orm_conformance::ar::assoc::f1::author::comments>: loco_orm::Record`
+           `&mut ThroughManyOf<'_, loco_orm_conformance::ar::assoc::f1::author::comments>: Keyed`
+           which is required by `&mut ThroughManyOf<'_, loco_orm_conformance::ar::assoc::f1::author::comments>: loco_orm::Record`

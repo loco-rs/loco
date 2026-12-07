@@ -41,8 +41,6 @@ crate::ser_model!(Parrot);
 #[model(table = "authors")]
 #[has_many(posts: Post, foreign_key = author_id)]
 #[has_many(edges: Edge, foreign_key = source_id)]
-#[has_many(vertices: KeyVertex, foreign_key = author_id)]
-#[has_many(vertex_edges: Edge, through = vertices, source = sink_edges)]
 pub struct Author {
     pub id: Id<Author>,
     #[validate(presence)]
@@ -50,14 +48,6 @@ pub struct Author {
 }
 crate::ser_model!(Author);
 
-/// `Vertex`: `has_many :sink_edges` over a model that has no primary key.
-#[model(table = "vertices")]
-#[has_many(sink_edges: Edge, foreign_key = source_id)]
-pub struct KeyVertex {
-    pub id: Id<KeyVertex>,
-    pub label: Option<String>,
-}
-crate::ser_model!(KeyVertex);
 
 use crate::ar::assoc::f1::Edge;
 

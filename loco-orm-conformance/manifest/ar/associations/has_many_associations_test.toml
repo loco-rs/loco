@@ -2193,8 +2193,8 @@ area = "associations"
 ruby = "test_modifying_a_through_a_has_many_should_raise"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "port"
-tags = ["d212:was:compile-fail", "gap:through-has-many-writer"]
+status = "compile-fail"
+tags = ["d212:was:compile-fail", "d220:compile-fail-probe"]
 
 [[test]]
 id = "associations__has_many_associations__test_associations_order_should_be_priority_over_throughs_order"

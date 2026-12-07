@@ -321,6 +321,14 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     fn __report(&self, _uses: &[crate::ast::AssociationUse]) -> Result<()> {
         Ok(())
     }
+    /// Whether the upsert target `key` already passed its unique-index check on this pool
+    /// (D220); `verified` records it.
+    #[doc(hidden)]
+    fn __target_verified(&self, _key: &str) -> bool {
+        false
+    }
+    #[doc(hidden)]
+    fn __verified(&self, _key: String) {}
     /// The pool, when this executor is one: a hooked model's write on a pool opens its
     /// own transaction (SPEC §6.9).
     #[doc(hidden)]
@@ -969,6 +977,12 @@ impl Executor for Db {
     fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
         self.inner.hooks.report(uses)
     }
+    fn __target_verified(&self, key: &str) -> bool {
+        self.inner.hooks.target_verified(key)
+    }
+    fn __verified(&self, key: String) {
+        self.inner.hooks.verify_target(key);
+    }
     fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
         async move {
             self.inner.hooks.report(&statement.reports)?;
@@ -1007,6 +1021,12 @@ impl Executor for Replica {
     fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
         self.db.inner.hooks.report(uses)
     }
+    fn __target_verified(&self, key: &str) -> bool {
+        self.db.inner.hooks.target_verified(key)
+    }
+    fn __verified(&self, key: String) {
+        self.db.inner.hooks.verify_target(key);
+    }
     fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
         async move {
             let inner = &self.db.inner;
@@ -1040,6 +1060,12 @@ impl Executor for Connection {
     }
     fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
         self.hooks.report(uses)
+    }
+    fn __target_verified(&self, key: &str) -> bool {
+        self.hooks.target_verified(key)
+    }
+    fn __verified(&self, key: String) {
+        self.hooks.verify_target(key);
     }
     fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
         async move {
@@ -1439,6 +1465,12 @@ impl Executor for Transaction<'_> {
     fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
         self.core.open.hooks.report(uses)
     }
+    fn __target_verified(&self, key: &str) -> bool {
+        self.core.open.hooks.target_verified(key)
+    }
+    fn __verified(&self, key: String) {
+        self.core.open.hooks.verify_target(key);
+    }
     fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
         async move { self.core.fetch(statement).await }
     }
@@ -1620,6 +1652,12 @@ impl Executor for Savepoint<'_> {
     }
     fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
         self.core.open.hooks.report(uses)
+    }
+    fn __target_verified(&self, key: &str) -> bool {
+        self.core.open.hooks.target_verified(key)
+    }
+    fn __verified(&self, key: String) {
+        self.core.open.hooks.verify_target(key);
     }
     fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
         async move { self.core.fetch(statement).await }

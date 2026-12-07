@@ -74,9 +74,16 @@ pub struct Bulk(());
 /// State: what a conflict does is not chosen yet.
 #[derive(Clone, Copy, Debug)]
 pub struct Pending(());
-/// State: a conflict updates (`update`, `update_all` or `set` was called).
+/// State: a conflict updates every column the rows set (`update_all_columns`).
 #[derive(Clone, Copy, Debug)]
 pub struct Updating(());
+/// State: a conflict copies the proposed value into the named columns and no others
+/// (`update(cols)`, Rails' `update_only:`).
+#[derive(Clone, Copy, Debug)]
+pub struct Copying(());
+/// State: a conflict runs the given assignments (`set(col, value)`, Rails' `on_duplicate:`).
+#[derive(Clone, Copy, Debug)]
+pub struct Setting(());
 /// State: a conflict is skipped (`ignore`).
 #[derive(Clone, Copy, Debug)]
 pub struct Ignoring(());
@@ -85,17 +92,44 @@ mod sealed {
     pub trait Sealed {}
     impl Sealed for super::Pending {}
     impl Sealed for super::Updating {}
+    impl Sealed for super::Copying {}
+    impl Sealed for super::Setting {}
     impl Sealed for super::Ignoring {}
 }
 
-/// A state that can still gain an update.
-pub trait CanUpdate: sealed::Sealed {}
-impl CanUpdate for Pending {}
-impl CanUpdate for Updating {}
+/// A state that can still gain an `update(cols)`: none, or `update` already. Rails raises
+/// `ArgumentError` for `update_only:` together with `on_duplicate:`; here `set` leaves
+/// `Setting`, which has no `update`, so the pair does not compile.
+#[diagnostic::on_unimplemented(
+    message = "`update(cols)` (Rails `update_only:`) cannot follow `set` or `update_all_columns` (Rails `on_duplicate:`)",
+    label = "an upsert either copies the named columns or runs assignments"
+)]
+pub trait CanCopy: sealed::Sealed {}
+impl CanCopy for Pending {}
+impl CanCopy for Copying {}
+
+/// A state that can still gain a `set(col, value)` (or `update_all_columns`): not after
+/// `update(cols)`.
+#[diagnostic::on_unimplemented(
+    message = "`set` / `update_all_columns` (Rails `on_duplicate:`) cannot follow `update(cols)` (Rails `update_only:`)",
+    label = "an upsert either copies the named columns or runs assignments"
+)]
+pub trait CanSet: sealed::Sealed {}
+impl CanSet for Pending {}
+impl CanSet for Updating {}
+impl CanSet for Setting {}
+
+/// A conflict that updates.
+pub trait Updates: sealed::Sealed {}
+impl Updates for Updating {}
+impl Updates for Copying {}
+impl Updates for Setting {}
 
 /// A state that can run.
 pub trait Ready: sealed::Sealed {}
 impl Ready for Updating {}
+impl Ready for Copying {}
+impl Ready for Setting {}
 impl Ready for Ignoring {}
 
 /// Rows to upsert, from `Post::upsert(row)` / `Post::upsert_many(rows)`. Name the unique
@@ -200,11 +234,12 @@ impl<M: Writable, S, R> UpsertOn<M, S, R> {
     }
 }
 
-impl<M: Writable, S: CanUpdate, R> UpsertOn<M, S, R> {
+impl<M: Writable, S: CanCopy, R> UpsertOn<M, S, R> {
     /// On a conflict set these columns to the proposed values (`col = excluded.col`)
-    /// and no others (Rails `update_only:`).
+    /// and no others (Rails `update_only:`). Not together with `set` or
+    /// `update_all_columns` (Rails' `on_duplicate:`): that does not compile.
     #[allow(clippy::needless_pass_by_value)]
-    pub fn update<C: ColumnSet<M>>(mut self, columns: C) -> UpsertOn<M, Updating, R> {
+    pub fn update<C: ColumnSet<M>>(mut self, columns: C) -> UpsertOn<M, Copying, R> {
         for name in columns.__names() {
             if !self.copy.contains(&name) {
                 self.copy.push(name);
@@ -212,7 +247,9 @@ impl<M: Writable, S: CanUpdate, R> UpsertOn<M, S, R> {
         }
         self.into_state()
     }
+}
 
+impl<M: Writable, S: CanSet, R> UpsertOn<M, S, R> {
     /// On a conflict set every column the rows set to its proposed value, except the
     /// conflict target, the key, `#[column(readonly)]` columns and `created_at` (Rails' default for `upsert_all`).
     pub fn update_all_columns(mut self) -> UpsertOn<M, Updating, R> {
@@ -223,7 +260,7 @@ impl<M: Writable, S: CanUpdate, R> UpsertOn<M, S, R> {
     /// On a conflict set `column` to a value, `None` (NULL) or an expression, which may read
     /// the stored row (`Counter::hits`) and the proposed one ([`excluded`]). A later call for
     /// the same column replaces the earlier.
-    pub fn set<C, V, W, I>(mut self, column: C, value: V) -> UpsertOn<M, Updating, R>
+    pub fn set<C, V, W, I>(mut self, column: C, value: V) -> UpsertOn<M, Setting, R>
     where
         C: Column<Model = M>,
         V: SetValue<C, C::Null, W>,
@@ -270,7 +307,7 @@ impl<M: Writable, R> UpsertOn<M, Pending, R> {
     }
 }
 
-impl<M: Writable, R> UpsertOn<M, Updating, R> {
+impl<M: Writable, S: Updates, R> UpsertOn<M, S, R> {
     /// Only update the stored row when the condition holds (`DO UPDATE … WHERE`); it
     /// may read the stored row and [`excluded`]. A row it rejects is left as it is.
     pub fn filter<W, I>(mut self, cond: W) -> Self
@@ -284,6 +321,49 @@ impl<M: Writable, R> UpsertOn<M, Updating, R> {
         });
         self
     }
+}
+
+/// Rails raises `ArgumentError` ("No unique index found for ..") before it sends an upsert
+/// whose conflict target is not the primary key or a unique index. The target is read once
+/// per pool and kept when it passes; a failing target is checked again on the next call, so a
+/// migration that adds the index is seen.
+async fn check_target<M: Model, E: Executor>(
+    target: &[&'static str],
+    partial: bool,
+    db: &E,
+) -> Result<()> {
+    use crate::migrate::reflect::Reflect;
+    if target.is_empty() {
+        return Ok(());
+    }
+    let key = format!("{}\u{1f}{}\u{1f}{partial}", M::TABLE, target.join(","));
+    if db.__target_verified(&key) {
+        return Ok(());
+    }
+    let mut wanted = target.to_vec();
+    wanted.sort_unstable();
+    let same = |columns: &[String]| {
+        let mut columns: Vec<&str> = columns.iter().map(String::as_str).collect();
+        columns.sort_unstable();
+        columns == wanted
+    };
+    let schema = db.schema();
+    let mut found = !partial && same(&schema.primary_key_of::<M>().await?);
+    if !found {
+        found = schema.conflict_indexes(M::TABLE).await?.iter().any(|index| {
+            index.expressions.is_empty()
+                && index.where_clause.is_some() == partial
+                && same(&index.columns)
+        });
+    }
+    if !found {
+        return Err(crate::error::Error::Configuration(format!(
+            "No unique index found for {}",
+            target.join(", ")
+        )));
+    }
+    db.__verified(key);
+    Ok(())
 }
 
 /// The key a row is deduplicated by: its target values, when it sets all of them.
@@ -415,11 +495,13 @@ impl<M: Writable, S: Ready> UpsertOn<M, S, Bulk> {
     /// their own; inside a transaction they join it.
     ///
     /// # Errors
-    /// Any database error; a target with no unique index behind it is one.
+    /// `Error::Configuration` ("No unique index found for ..", Rails' `ArgumentError`) when the
+    /// target is neither the primary key nor a unique index, before any statement; any database error.
     pub async fn run<E>(self, db: &E) -> Result<u64>
     where
         E: Executor + Suits<MultiStatement>,
     {
+        check_target::<M, E>(&self.target, self.target_where.is_some(), db).await?;
         let asts = self.statements(db.now(), bind_limit(db.dialect()), &[])?;
         crate::write::run_asts(asts, db).await
     }
@@ -433,6 +515,7 @@ impl<M: Writable, S: Ready> UpsertOn<M, S, Bulk> {
     where
         E: Executor + Suits<MultiStatement>,
     {
+        check_target::<M, E>(&self.target, self.target_where.is_some(), db).await?;
         let columns = column_names::<M>();
         let asts = self.statements(db.now(), bind_limit(db.dialect()), &columns)?;
         crate::write::fetch_asts(asts, db, |row| M::__from_row(row, 0)).await
@@ -448,6 +531,7 @@ impl<M: Writable, S: Ready> UpsertOn<M, S, Single> {
     where
         E: Executor + Suits<M::Write>,
     {
+        check_target::<M, E>(&self.target, self.target_where.is_some(), db).await?;
         let dialect = db.dialect();
         let mut written = 0;
         for ast in self.statements(db.now(), bind_limit(dialect), &[])? {
@@ -465,6 +549,7 @@ impl<M: Writable, S: Ready> UpsertOn<M, S, Single> {
     where
         E: Executor + Suits<M::Write>,
     {
+        check_target::<M, E>(&self.target, self.target_where.is_some(), db).await?;
         let dialect = db.dialect();
         let columns = column_names::<M>();
         let mut stored = None;

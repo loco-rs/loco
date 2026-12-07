@@ -2084,6 +2084,13 @@ pub fn column_name<C: crate::model::Column>(_column: C) -> &'static str {
     C::NAME
 }
 
+/// The target column a `has_one` / `has_many` names as its `foreign_key` (or the default
+/// `<owner>_id`): a name the target does not have is a compile error (D220).
+#[doc(hidden)]
+pub fn foreign_key_column<C: crate::model::Column>(_column: C) -> &'static str {
+    C::NAME
+}
+
 /// A key field as the macro sees it: `K` or `Option<K>`.
 #[doc(hidden)]
 pub trait KeyField<K> {

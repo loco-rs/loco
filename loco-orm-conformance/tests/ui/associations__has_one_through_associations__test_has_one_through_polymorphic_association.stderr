@@ -1,3 +1,18 @@
+error[E0277]: the `source` of a `through` relation is not a relation of `Membership`
+  --> tests/ui/associations__has_one_through_associations__test_has_one_through_polymorphic_association.rs:20:1
+   |
+20 | #[model(table = "members")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^ `through` names a relation of the join model with `source = ..`; a `#[morph_to]` field needs `source_type`
+   |
+   = note: a `has_many ... through` looks for `source` (default: the singular relation name) on the join model
+help: the trait `RelOf<1399853747771162797>` is not implemented for `Membership`
+      but trait `RelOf<10136940416427017539>` is implemented for it
+  --> tests/ui/associations__has_one_through_associations__test_has_one_through_polymorphic_association.rs:11:1
+   |
+11 | #[model(table = "memberships")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
 error[E0277]: the trait bound `membership::club: Relation` is not satisfied
   --> tests/ui/associations__has_one_through_associations__test_has_one_through_polymorphic_association.rs:20:1
    |

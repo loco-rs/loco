@@ -4,7 +4,7 @@
 #![allow(non_snake_case)]
 use std::sync::atomic::Ordering;
 use loco_orm::{aggregate_of, foreign_type_of, AggregateInfo, RelColumn, RelationInfo};
-use loco_orm_conformance::ar::assoc::f1::Edge;
+use loco_orm_conformance::ar::assoc::f1::{Edge, Vertex};
 use loco_orm_conformance::ar::assoc::hb::Class;
 use loco_orm_conformance::ar::assoc::q3::{Address, Customer, GpsLocation, Money};
 use loco_orm_conformance::ar::assoc::t1::Sponsor;
@@ -111,10 +111,10 @@ async fn reflection__test_association_primary_key_raises_when_missing_primary_ke
         "L457",
         &RelationInfo::describe(hc::Author::edges).try_association_primary_key(),
     );
-    // A `through` whose source reaches it.
+    // A `through` whose source reaches it (`Vertex -> sinks -> sink_edges`).
     check_err(
         "L462",
-        &RelationInfo::describe(hc::Author::vertex_edges).try_association_primary_key(),
+        &RelationInfo::describe(Vertex::sink_sink_edges).try_association_primary_key(),
     );
 }
 
@@ -219,8 +219,13 @@ async fn associations__has_many_associations__test_create_children_could_be_roll
 
 #[tokio::test]
 async fn associations__join_model__test_delete_associate_when_deleting_from_has_many_through_with_nonstandard_id() {
-    // Rails ran this at 2026-12-02 17:02:33 UTC; `updated_on` is the day it stamped.
-    let now = loco_orm::Timestamp::from_timestamp(1796230953, 0).unwrap_or_default();
+    // Rails ran this on 2026-12-02 (SQLite) and 2026-12-05 (Postgres) at 17:02:33 UTC;
+    // `updated_on` is the day it stamped.
+    let at = match Dialect::current() {
+        Dialect::Postgres => 1796490153,
+        _ => 1796230953,
+    };
+    let now = loco_orm::Timestamp::from_timestamp(at, 0).unwrap_or_default();
     let cx = Cx::at(&["books", "citations", "posts"], now).await;
     let tx = cx.tx().await;
     let awdr = hc::EnumBook::find(books::AWDR, &tx).await.unwrap();
