@@ -4360,6 +4360,58 @@ is read: `Developer::query().with(Developer::projects)`.
 
 `tests/ds_features.rs` runs this page on SQLite and Postgres (`guide_ds_page`).
 
+## 118. Reflection is a value, and an extension is a trait (HB, D218)
+
+Rails' `reflect_on_association(:posts)` returns an object. Here the same question is asked of the
+relation marker and answered with a plain value: `RelationInfo::describe(Author::posts)`.
+
+```rust,ignore
+let posts = RelationInfo::describe(Author::posts);
+posts.kind;                        // "has_many"        (reflection.macro)
+posts.target;                      // "Post"            (reflection.klass)
+posts.target_table;                // "hb_posts"        (reflection.table_name)
+posts.foreign_key;                 // Some("author_id") (reflection.foreign_key)
+posts.association_primary_key;     // Some("id")
+posts.active_record_primary_key;   // Some("id")
+posts.collection;                  // true              (reflection.collection?)
+
+let comments = RelationInfo::describe(Author::comments);   // has_many :comments, through: :posts
+comments.through;                  // true              (a ThroughReflection)
+comments.foreign_key;              // None: a through has one per link
+chain_of(Author::comments);        // [comments, posts]  (reflection.chain)
+
+RelationInfo::describe(Post::tags).join_table;      // Some("hb_posts_tags")
+habtm_join_table("catalog_categories", "catalog_products");  // "catalog_categories_products"
+```
+
+`has_and_belongs_to_many(posts: Post)` without `join_table` takes the name Rails derives from the
+two table names (`habtm_join_table`: lexical order, a shared `prefix_` or `prefix.` written once);
+`join_table = ".."` names it. `foreign_key` and `association_foreign_key` of a reflection are
+`RelColumn` values (`.table()`, `.name()`), `counter_cache` on a `has_many` defaults to
+`<assoc>_count`, and `post.assoc(Post::comments).size(db)` reads that counter column when it holds
+a number. `RelationInfo::nested` is a `through` over more than two links, a habtm counting two. A row that builds a
+reflection from a hash of options (`Reflection.create(:has_many, :x, nil, { class_name: .. })`),
+passes a class where a string belongs, or asks a model without a key for its primary key has no
+Rust form: a target is a type, a relation is a marker and a link needs a key.
+
+An association extension (`has_many :comments do def find_most_recent .. end`, `extend: Mod`,
+`-> { extending(Mod) }`) is a trait implemented for the proxy of that one relation. The proxy gives
+the collection as a query:
+
+```rust,ignore
+trait CommentsExtension {
+    async fn find_most_recent<E: Executor>(&self, db: &E) -> Result<Option<Comment>>;
+}
+impl CommentsExtension for HasManyOf<'_, post::comments> {
+    async fn find_most_recent<E: Executor>(&self, db: &E) -> Result<Option<Comment>> {
+        self.query().order_by(Comment::id.desc()).first(db).await
+    }
+}
+
+post.assoc(Post::comments).find_most_recent(db).await?;   // another relation's proxy has no such method
+```
+
+`tests/hb_features.rs` runs this page on SQLite and Postgres (`guide_reflection_page`).
 ## 120. What loco-orm refuses that Rails refuses (SA, D220)
 
 Rails finds these mistakes when the line runs; here the compiler finds them. Each is a trybuild probe (`tests/ui/sa_*.rs`), and `tests/sa_features.rs` runs the page below on SQLite and Postgres (`guide_sa_page`).

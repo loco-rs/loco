@@ -892,14 +892,6 @@ async fn associations__join_model__test_has_many_through_collection_size_doesnt_
 }
 
 #[tokio::test]
-async fn associations__join_model__test_has_many_through_collection_size_uses_counter_cache_if_it_exists(
-) {
-    if gap("collection-proxy") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn associations__join_model__test_has_many_through_sum_uses_calculations() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;

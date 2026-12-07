@@ -1622,6 +1622,13 @@ macro_rules! collection_reads {
                 related_query::<R>(&self.owner_key())
             }
 
+            /// The collection as a query, for an extension trait implemented on the proxy
+            /// (Rails' `has_many :x, extend: Mod`; HB, D218): `self.query().order_by(..).last(db)`.
+            #[must_use]
+            pub fn query(&self) -> Query<R::Target> {
+                self.related()
+            }
+
             /// Read the collection into a [`Collection`] value (`post.comments.load`).
             pub async fn load<E: Executor>(&self, db: &E) -> Result<Collection<R>> {
                 let key = self.owner_key();
@@ -1659,6 +1666,24 @@ macro_rules! collection_reads {
 
 collection_reads!(HasManyOf);
 collection_reads!(ThroughManyOf);
+
+impl<R> HasManyOf<'_, R>
+where
+    R: Relation + crate::load::Counted,
+    R::Target: Keyed,
+{
+    /// `collection.size` (HB, D218): the owner's counter column when the relation declares
+    /// `counter_cache = col` and the column holds a number, without reading the children;
+    /// otherwise a `COUNT`.
+    pub async fn size<E: Executor>(&self, db: &E) -> Result<i64> {
+        match crate::model::bind_of(self.owner, R::counter()) {
+            Some(Bind::I16(n)) => Ok(i64::from(n)),
+            Some(Bind::I32(n)) => Ok(i64::from(n)),
+            Some(Bind::I64(n)) => Ok(n),
+            _ => self.related().count(db).await,
+        }
+    }
+}
 
 impl<R> HasManyOf<'_, R>
 where

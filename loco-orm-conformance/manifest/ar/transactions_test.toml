@@ -341,9 +341,9 @@ area = "transactions"
 ruby = "test_update_should_rollback_on_failure"
 class = "TransactionTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
-decision = "D61"
-tags = ["was:na(R08)", "t1e:was:port"]
+status = "port"
+decision = "D218"
+tags = ["was:na(R08)", "t1e:was:port", "hb:was:deferred(association-collection-writes)"]
 
 [[test]]
 id = "transactions__test_update_should_rollback_on_failure_2"
@@ -352,9 +352,9 @@ area = "transactions"
 ruby = "test_update_should_rollback_on_failure!"
 class = "TransactionTest"
 kind = "def"
-status = "deferred(association-collection-writes)"
-decision = "D61"
-tags = ["was:na(R08)", "t1e:was:port"]
+status = "port"
+decision = "D218"
+tags = ["was:na(R08)", "t1e:was:port", "hb:was:deferred(association-collection-writes)"]
 
 [[test]]
 id = "transactions__test_cancellation_from_before_destroy_rollbacks_in_destroy"

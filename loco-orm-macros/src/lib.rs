@@ -892,7 +892,18 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                 decl.nested = Some(nested);
             }
             "counter_cache" if matches!(kind, RelationKind::BelongsTo | RelationKind::HasMany) => {
-                decl.counter_cache = Some(option_ident(&key, value)?);
+                // a bare `counter_cache` on a `has_many` is `counter_cache: true`: the owner's
+                // `<assoc>_count` column (HB, D218)
+                decl.counter_cache = Some(match (&value, kind) {
+                    (
+                        Expr::Lit(syn::ExprLit {
+                            lit: syn::Lit::Bool(flag),
+                            ..
+                        }),
+                        RelationKind::HasMany,
+                    ) if flag.value => format_ident!("{}_count", decl.name.unraw()),
+                    _ => option_ident(&key, value)?,
+                });
             }
             "inverse_of" | "inverse" => {
                 decl.inverse_of = Some(option_ident(&key, value)?);
@@ -910,14 +921,6 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                 ));
             }
         }
-    }
-    if kind == RelationKind::Habtm && decl.join_table.is_none() {
-        return Err(Error::new(
-            decl.name.span(),
-            "`has_and_belongs_to_many` names its join table: `join_table = \"categories_posts\"` \
-             (columns default to `<model>_id` and `<target>_id`; `foreign_key = \"..\"` and \
-             `association_foreign_key = \"..\"` rename them)",
-        ));
     }
     if decl.through.is_some() {
         for (set, what) in [
@@ -3250,6 +3253,19 @@ impl<'a> Generator<'a> {
                 });
             }
             let mut nested = quote!();
+            let mut chain_fn = quote!();
+            // `association_primary_key` (HB, D218): the target's key unless a `belongs_to`
+            // names `primary_key = ..`; a `through` asks its source link.
+            let mut assoc_pk = quote! {{
+                #[allow(unused_imports)]
+                use #p::{KeyProbe, ViaKeyed, ViaNone};
+                (&KeyProbe::<#target>::new()).key_column()
+            }};
+            if relation.kind == RelationKind::BelongsTo && relation.through.is_none() {
+                if let Some(pk) = &relation.primary_key {
+                    assoc_pk = quote!(::core::option::Option::Some(#p::RelColumn::new(<#target as #p::Model>::TABLE, #p::column_name(<#target>::#pk))));
+                }
+            }
             let (card, key, hops, source_key) = if let Some(through) = &relation.through {
                 let hop_card = if relation.kind == RelationKind::HasMany {
                     quote!(#p::Many)
@@ -3309,6 +3325,27 @@ impl<'a> Generator<'a> {
                             let mut __uses = #p::uses_inside(#through, __context);
                             __uses.extend(#p::uses_inside(#via, __context));
                             __uses
+                        }
+                    }
+                };
+                if relation.source_type.is_none() {
+                    assoc_pk = quote!(#p::association_primary_key_of(#via));
+                }
+                chain_fn = if relation.source_type.is_none() {
+                    quote! {
+                        fn chain() -> ::std::vec::Vec<#p::RelationInfo> {
+                            let mut __chain = ::std::vec![#p::RelationInfo::of::<Self>()];
+                            __chain.extend(#p::chain_of(#via).into_iter().skip(1));
+                            __chain.extend(#p::chain_of(#through));
+                            __chain
+                        }
+                    }
+                } else {
+                    quote! {
+                        fn chain() -> ::std::vec::Vec<#p::RelationInfo> {
+                            let mut __chain = ::std::vec![#p::RelationInfo::of::<Self>()];
+                            __chain.extend(#p::chain_of(#through));
+                            __chain
                         }
                     }
                 };
@@ -3374,8 +3411,23 @@ impl<'a> Generator<'a> {
                         )
                     }
                     RelationKind::Habtm => {
-                        let Some(join) = &relation.join_table else {
-                            return Err(Error::new(name.span(), "habtm needs `join_table`"));
+                        // `join_table = ".."` names the table; omitted, it is the name Rails derives
+                        // from the two table names (`habtm_join_table`, HB D218), computed once.
+                        let join = match &relation.join_table {
+                            Some(join) => quote!(#join),
+                            None => quote! {{
+                                static __JOIN: ::std::sync::OnceLock<&'static str> =
+                                    ::std::sync::OnceLock::new();
+                                *__JOIN.get_or_init(|| {
+                                    ::std::boxed::Box::leak(
+                                        #p::habtm_join_table(
+                                            <#model as #p::Model>::TABLE,
+                                            <#target as #p::Model>::TABLE,
+                                        )
+                                        .into_boxed_str(),
+                                    )
+                                })
+                            }},
                         };
                         let self_col = relation.habtm_self.as_ref().map_or_else(
                             || format!("{}_id", self.module.unraw()),
@@ -3530,6 +3582,7 @@ impl<'a> Generator<'a> {
                     }
                 }
             });
+            let through_flag = relation.through.is_some();
             let kind_name = match (relation.kind, relation.through.is_some()) {
                 (RelationKind::BelongsTo, _) => "belongs_to",
                 (RelationKind::HasOne, _) => "has_one",
@@ -3566,6 +3619,17 @@ impl<'a> Generator<'a> {
             let validate_opt = opt(relation.validate);
             // D165: a `has_many`'s `counter_cache = col` names the owner's count column; only such
             // a relation is `Counted`, so `reset(relation)` of any other is a compile error.
+            let counter_fn = match (&relation.counter_cache, relation.kind == RelationKind::HasMany) {
+                (Some(column), true) => quote! {
+                    fn counter_cache() -> ::core::option::Option<#p::RelColumn> {
+                        ::core::option::Option::Some(#p::RelColumn::new(
+                            <#model as #p::Model>::TABLE,
+                            #p::counter_column::<#model, _>(<#model>::#column),
+                        ))
+                    }
+                },
+                _ => quote! {},
+            };
             let counted = match (&relation.counter_cache, relation.kind == RelationKind::HasMany) {
                 (Some(column), true) => quote! {
                     impl #p::Counted for #name {
@@ -3588,6 +3652,12 @@ impl<'a> Generator<'a> {
                     const NAME: &'static str = #relation_name;
                     const KIND: &'static str = #kind_name;
                     const DEPRECATED: bool = #deprecated;
+                    const THROUGH: bool = #through_flag;
+                    #counter_fn
+                    fn association_primary_key() -> ::core::option::Option<#p::RelColumn> {
+                        #assoc_pk
+                    }
+                    #chain_fn
                     const AUTOSAVE: ::core::option::Option<bool> = #autosave_opt;
                     const VALIDATE: ::core::option::Option<bool> = #validate_opt;
                     fn hops() -> ::std::vec::Vec<#p::Hop> {

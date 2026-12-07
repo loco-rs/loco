@@ -11,8 +11,9 @@ area = "associations"
 ruby = "test_extension_on_has_many"
 class = "AssociationsExtensionsTest"
 kind = "def"
-status = "deferred(association-extensions)"
-tags = ["spec-gap:11:association-extensions"]
+status = "port"
+decision = "D218"
+tags = ["spec-gap:11:association-extensions", "hb:was:deferred(association-extensions)"]
 
 [[test]]
 id = "associations__extension__test_extension_on_habtm"
@@ -21,9 +22,9 @@ area = "associations"
 ruby = "test_extension_on_habtm"
 class = "AssociationsExtensionsTest"
 kind = "def"
-status = "deferred(habtm)"
-decision = "D61"
-
+status = "port"
+decision = "D218"
+tags = ["hb:was:deferred(habtm)"]
 [[test]]
 id = "associations__extension__test_named_extension_on_habtm"
 src = "associations/extension_test.rb:22"
@@ -31,9 +32,9 @@ area = "associations"
 ruby = "test_named_extension_on_habtm"
 class = "AssociationsExtensionsTest"
 kind = "def"
-status = "deferred(habtm)"
-decision = "D61"
-
+status = "port"
+decision = "D218"
+tags = ["hb:was:deferred(habtm)"]
 [[test]]
 id = "associations__extension__test_named_two_extensions_on_habtm"
 src = "associations/extension_test.rb:26"
@@ -41,9 +42,9 @@ area = "associations"
 ruby = "test_named_two_extensions_on_habtm"
 class = "AssociationsExtensionsTest"
 kind = "def"
-status = "deferred(habtm)"
-decision = "D61"
-
+status = "port"
+decision = "D218"
+tags = ["hb:was:deferred(habtm)"]
 [[test]]
 id = "associations__extension__test_named_extension_and_block_on_habtm"
 src = "associations/extension_test.rb:31"
@@ -51,9 +52,9 @@ area = "associations"
 ruby = "test_named_extension_and_block_on_habtm"
 class = "AssociationsExtensionsTest"
 kind = "def"
-status = "deferred(habtm)"
-decision = "D61"
-
+status = "port"
+decision = "D218"
+tags = ["hb:was:deferred(habtm)"]
 [[test]]
 id = "associations__extension__test_extension_with_scopes"
 src = "associations/extension_test.rb:36"
@@ -61,8 +62,9 @@ area = "associations"
 ruby = "test_extension_with_scopes"
 class = "AssociationsExtensionsTest"
 kind = "def"
-status = "deferred(association-extensions)"
-tags = ["spec-gap:11:association-extensions"]
+status = "port"
+decision = "D218"
+tags = ["spec-gap:11:association-extensions", "hb:was:deferred(association-extensions)"]
 
 [[test]]
 id = "associations__extension__test_extension_with_dirty_target"
@@ -109,8 +111,9 @@ area = "associations"
 ruby = "test_proxy_association_after_scoped"
 class = "AssociationsExtensionsTest"
 kind = "def"
-status = "deferred(association-extensions)"
-tags = ["spec-gap:11:association-extensions"]
+status = "na(R17)"
+decision = "D205"
+tags = ["spec-gap:11:association-extensions", "hb:was:deferred(association-extensions)", "spec:type-guaranteed:proxy-identity"]
 
 [[test]]
 id = "associations__extension__test_association_with_default_scope"

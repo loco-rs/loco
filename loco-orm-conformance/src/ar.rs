@@ -395,6 +395,8 @@ pub mod assoc {
     use loco_orm::Model;
 
     pub mod a3;
+    /// Unit HB: reflection and habtm models (`src/ar/assoc/hb.rs`).
+    pub mod hb;
     pub mod a5;
     /// Unit O1: the nested-oracle through-preload models (`src/ar/assoc/o1.rs`).
     pub mod o1;

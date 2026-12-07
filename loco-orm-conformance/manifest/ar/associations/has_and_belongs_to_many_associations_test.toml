@@ -443,9 +443,9 @@ area = "associations"
 ruby = "test_association_with_extend_option"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(association-extensions)"
-decision = "D61"
-
+status = "port"
+decision = "D218"
+tags = ["hb:was:deferred(association-extensions)"]
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_replace_with_less"
 src = "associations/has_and_belongs_to_many_associations_test.rb:616"

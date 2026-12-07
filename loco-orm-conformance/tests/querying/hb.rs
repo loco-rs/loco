@@ -1,0 +1,39 @@
+//! Unit HB (D218): `relation/delete_all_test.rb`, the habtm row.
+#![allow(non_snake_case)]
+use loco_orm_conformance::ar::assoc::h1;
+use loco_orm_conformance::prelude::*;
+
+#[tokio::test]
+async fn relation__delete_all__test_delete_all_return_value_ignores_cascades() {
+    let cx = Cx::new(&[
+        "authors",
+        "author_addresses",
+        "comments",
+        "posts",
+        "pets",
+        "toys",
+        "cpk_orders",
+        "cpk_order_agreements",
+    ])
+    .await;
+    let tx = cx.tx().await;
+    let student = h1::Student::new()
+        .name("Ruy Rocha")
+        .create(&tx)
+        .await
+        .unwrap();
+    let lesson = h1::Lesson::new()
+        .name("Anything Possible")
+        .create(&tx)
+        .await
+        .unwrap();
+    student
+        .assoc(h1::Student::lessons)
+        .push(&lesson, &tx)
+        .await
+        .unwrap();
+    check(
+        "L46",
+        &h1::Student::query().all_rows().delete_all(&tx).await.unwrap(),
+    );
+}
