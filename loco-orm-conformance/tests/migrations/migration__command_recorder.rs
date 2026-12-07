@@ -560,3 +560,218 @@ async fn migration__command_recorder__test_invert_remove_reference() {
     let add = inverse(SYM, |s| s.remove_morph("table", "taggable", |_| {}));
     check("L409", &add);
 }
+
+// ---- `if_exists` / `if_not_exists` inversions (D229) ------------------------------------
+
+#[tokio::test]
+async fn migration__command_recorder__test_invert_create_table_with_if_not_exists() {
+    let _cx = Cx::new(&[]).await;
+    let rec = Rec {
+        empty_opts: true,
+        ..SYM
+    };
+    // `@recorder.revert { record :create_table, [:system_settings, if_not_exists: true] }`
+    let drop_table = inverse(rec, |s| {
+        s.create_table_if_not_exists("system_settings", |t| {
+            t.id();
+        });
+    });
+    check("L153", &drop_table);
+}
+
+#[tokio::test]
+async fn migration__command_recorder__test_invert_drop_table_with_if_exists() {
+    let _cx = Cx::new(&[]).await;
+    let rec = Rec {
+        block: Some(169),
+        empty_blocks: true,
+        ..SYM
+    };
+    let create_table = inverse(rec, |s| {
+        s.drop_table_with_if_exists("people_reminders", |_| {});
+    });
+    check("L171", &create_table);
+}
+
+#[tokio::test]
+async fn migration__command_recorder__test_invert_add_column_if_not_exists() {
+    let _cx = Cx::new(&[]).await;
+    let rec = Rec {
+        ty: Some("type"),
+        ..SYM
+    };
+    let remove = inverse(rec, |s| {
+        s.add_column_if_not_exists("table", "column", |c| {
+            c.string();
+        });
+    });
+    check("L228", &remove);
+}
+
+#[tokio::test]
+async fn migration__command_recorder__test_invert_remove_foreign_key_if_exists() {
+    let _cx = Cx::new(&[]).await;
+    let enable = inverse(SYM, |s| {
+        s.remove_foreign_key("dogs", "person_id", "people", "id")
+            .if_exists();
+    });
+    check("L464", &enable);
+}
+
+#[tokio::test]
+async fn migration__command_recorder__test_invert_add_check_constraint_if_not_exists() {
+    let _cx = Cx::new(&[]).await;
+    let enable = inverse(SYM, |s| {
+        s.add_check_if_not_exists("dogs", "speed_check", "speed > 0");
+    });
+    check("L531", &enable);
+}
+
+#[tokio::test]
+async fn migration__command_recorder__test_invert_remove_check_constraint_if_exists() {
+    let _cx = Cx::new(&[]).await;
+    let enable = inverse(SYM, |s| {
+        s.remove_check_if_exists("dogs", "speed_check", "speed > 0");
+    });
+    check("L547", &enable);
+}
+
+// ---- unique constraints (D229) ----------------------------------------------------------
+
+#[tokio::test]
+async fn migration__command_recorder__test_invert_add_unique_constraint_constraint_with_using_index(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    // `inverse_of :add_unique_constraint, [:dogs, using_index: "unique_index"]`: promoting
+    // an index to a constraint does not give the index back.
+    let r = mig::check_reversible(|s| {
+        s.add_unique_constraint_using_index("dogs", "unique_index");
+    });
+    check_err("L551", &r);
+}
+
+#[tokio::test]
+async fn migration__command_recorder__test_invert_remove_unique_constraint_constraint() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let enable = inverse(SYM, |s| {
+        s.remove_unique_constraint("dogs", ["speed"])
+            .deferrable()
+            .name("uniq_speed");
+    });
+    check("L558", &enable);
+}
+
+#[tokio::test]
+async fn migration__command_recorder__test_invert_remove_unique_constraint_constraint_without_options(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let enable = inverse(SYM, |s| {
+        s.remove_unique_constraint("dogs", ["speed"]);
+    });
+    check("L563", &enable);
+}
+
+#[tokio::test]
+async fn migration__command_recorder__test_invert_remove_unique_constraint_constraint_without_columns(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    // `inverse_of :remove_unique_constraint, [:dogs, name: "uniq_speed"]`: no columns,
+    // nothing to add back.
+    let r = mig::check_reversible(|s| s.remove_unique_constraint_named("dogs", "uniq_speed"));
+    check_err("L567", &r);
+}
+
+// ---- comments (D229, PostgreSQL) --------------------------------------------------------
+
+#[tokio::test]
+async fn migration__command_recorder__test_invert_change_column_comment_with_from_and_to() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let change = inverse(SYM, |s| {
+        s.change_column_comment("table", "column", Some("old_value"), Some("new_value"));
+    });
+    check("L262", &change);
+}
+
+#[tokio::test]
+async fn migration__command_recorder__test_invert_change_column_comment_with_from_and_to_with_nil() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let change = inverse(SYM, |s| {
+        s.change_column_comment("table", "column", None, Some("new_value"));
+    });
+    check("L267", &change);
+}
+
+#[tokio::test]
+async fn migration__command_recorder__test_invert_change_table_comment_with_from_and_to() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let change = inverse(SYM, |s| {
+        s.change_table_comment("table", Some("old_value"), Some("new_value"));
+    });
+    check("L278", &change);
+}
+
+#[tokio::test]
+async fn migration__command_recorder__test_invert_change_table_comment_with_from_and_to_with_nil() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let change = inverse(SYM, |s| {
+        s.change_table_comment("table", None, Some("new_value"));
+    });
+    check("L283", &change);
+}
+
+// ---- `change_table(.., bulk: true)` (D229) ----------------------------------------------
+
+/// The block of `test_bulk_invert_change_table`.
+fn fruits(t: &mut loco_orm::migrate::TableBuilder) {
+    t.string("name");
+    t.rename("kind", "cultivar");
+}
+
+#[tokio::test]
+async fn migration__command_recorder__test_bulk_invert_change_table() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    // `@recorder.revert { change_table :fruits, bulk: true, &block }`, and the same
+    // reverted twice: each is the one `change_table` command, not the block's calls.
+    let once = reverted_ops(|s| s.change_table_bulk("fruits", fruits));
+    let twice = reverted_ops(|s| s.revert(|s| s.change_table_bulk("fruits", fruits)));
+    let commands: Vec<serde_json::Value> = once
+        .iter()
+        .chain(twice.iter())
+        .map(|op| {
+            // `command[0...-1]`: the block is not compared.
+            let serde_json::Value::Array(mut parts) = SYM.cmd(op) else {
+                panic!("a command is a list");
+            };
+            parts.truncate(2);
+            serde_json::Value::Array(parts)
+        })
+        .collect();
+    check("L133", &commands);
+}

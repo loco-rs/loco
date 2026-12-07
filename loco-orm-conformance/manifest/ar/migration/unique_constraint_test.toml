@@ -33,7 +33,7 @@ area = "migrations"
 ruby = "test_add_unique_constraint_without_deferrable"
 class = "ActiveRecord::Migration::UniqueConstraintTest"
 kind = "def"
-status = "deferred(unique-constraint)"
+status = "port"
 dialects = ["postgres"]
 
 [[test]]
@@ -43,7 +43,7 @@ area = "migrations"
 ruby = "test_add_unique_constraint_with_deferrable_false"
 class = "ActiveRecord::Migration::UniqueConstraintTest"
 kind = "def"
-status = "deferred(unique-constraint)"
+status = "port"
 dialects = ["postgres"]
 
 [[test]]
@@ -53,7 +53,7 @@ area = "migrations"
 ruby = "test_add_unique_constraint_with_deferrable_immediate"
 class = "ActiveRecord::Migration::UniqueConstraintTest"
 kind = "def"
-status = "deferred(unique-constraint)"
+status = "port"
 dialects = ["postgres"]
 
 [[test]]
@@ -63,7 +63,7 @@ area = "migrations"
 ruby = "test_add_unique_constraint_with_deferrable_deferred"
 class = "ActiveRecord::Migration::UniqueConstraintTest"
 kind = "def"
-status = "deferred(unique-constraint)"
+status = "port"
 dialects = ["postgres"]
 
 [[test]]
@@ -73,7 +73,7 @@ area = "migrations"
 ruby = "test_add_unique_constraint_with_deferrable_invalid"
 class = "ActiveRecord::Migration::UniqueConstraintTest"
 kind = "def"
-status = "deferred(unique-constraint)"
+status = "compile-fail"
 tags = ["t1e:was:compile-fail"]
 dialects = ["postgres"]
 
@@ -84,7 +84,7 @@ area = "migrations"
 ruby = "test_added_deferrable_initially_immediate_unique_constraint"
 class = "ActiveRecord::Migration::UniqueConstraintTest"
 kind = "def"
-status = "deferred(unique-constraint)"
+status = "port"
 dialects = ["postgres"]
 
 [[test]]
@@ -94,7 +94,7 @@ area = "migrations"
 ruby = "test_add_unique_constraint_with_name_and_using_index"
 class = "ActiveRecord::Migration::UniqueConstraintTest"
 kind = "def"
-status = "deferred(unique-constraint)"
+status = "port"
 dialects = ["postgres"]
 
 [[test]]
@@ -104,7 +104,7 @@ area = "migrations"
 ruby = "test_add_unique_constraint_with_only_using_index"
 class = "ActiveRecord::Migration::UniqueConstraintTest"
 kind = "def"
-status = "deferred(unique-constraint)"
+status = "port"
 dialects = ["postgres"]
 
 [[test]]
@@ -114,7 +114,7 @@ area = "migrations"
 ruby = "test_add_unique_constraint_with_columns_and_using_index"
 class = "ActiveRecord::Migration::UniqueConstraintTest"
 kind = "def"
-status = "deferred(unique-constraint)"
+status = "compile-fail"
 tags = ["t1e:was:compile-fail"]
 dialects = ["postgres"]
 
@@ -125,7 +125,7 @@ area = "migrations"
 ruby = "test_remove_unique_constraint"
 class = "ActiveRecord::Migration::UniqueConstraintTest"
 kind = "def"
-status = "deferred(unique-constraint)"
+status = "port"
 dialects = ["postgres"]
 
 [[test]]
@@ -135,7 +135,7 @@ area = "migrations"
 ruby = "test_remove_unique_constraint_by_column"
 class = "ActiveRecord::Migration::UniqueConstraintTest"
 kind = "def"
-status = "deferred(unique-constraint)"
+status = "port"
 dialects = ["postgres"]
 
 [[test]]
@@ -145,7 +145,7 @@ area = "migrations"
 ruby = "test_remove_non_existing_unique_constraint"
 class = "ActiveRecord::Migration::UniqueConstraintTest"
 kind = "def"
-status = "deferred(unique-constraint)"
+status = "port"
 dialects = ["postgres"]
 
 [[test]]
@@ -155,6 +155,6 @@ area = "migrations"
 ruby = "test_renamed_unique_constraint"
 class = "ActiveRecord::Migration::UniqueConstraintTest"
 kind = "def"
-status = "deferred(unique-constraint)"
+status = "port"
 dialects = ["postgres"]
 

@@ -7,6 +7,7 @@ use loco_orm::migrate::{DefaultValue, Schema};
 use loco_orm::raw;
 use loco_orm_conformance::catalog::{Catalog, Column};
 use loco_orm_conformance::mig::Mig;
+use loco_orm_conformance::oracle::{known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -800,4 +801,57 @@ async fn migration__columns__test_change_column_with_long_index_name() {
     })
     .await;
     check("L263", &index_names(&mut m, "test_models").await);
+}
+
+// ---- one statement for several columns (D229) -------------------------------------------
+
+#[tokio::test]
+async fn migration__columns__test_remove_columns_single_statement() {
+    // SQLite rebuilds the table; Rails counts the 14 statements of its own copy.
+    if known_gap(Dialect::Sqlite, "sqlite-rebuild-statement-count") {
+        return;
+    }
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("my_table", |t| {
+            t.id();
+            t.integer("col_one").null();
+            t.integer("col_two").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    // `remove_columns("my_table", "col_one", "col_two")`: one block, one statement.
+    let counts = m
+        .apply_counted(|s| {
+            s.change_table_bulk("my_table", |t| {
+                t.remove("col_one");
+                t.remove("col_two");
+            });
+        })
+        .await
+        .unwrap_or_else(|e| panic!("remove_columns: {e}"));
+    check("L425", &counts.iter().sum::<u32>());
+    check("L430", &m.catalog().column_names("my_table").await);
+}
+
+#[tokio::test]
+async fn migration__columns__test_add_timestamps_single_statement() {
+    if known_gap(Dialect::Sqlite, "sqlite-rebuild-statement-count") {
+        return;
+    }
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("my_table", |t| {
+            t.id();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    let counts = m
+        .apply_counted(|s| s.add_timestamps("my_table"))
+        .await
+        .unwrap_or_else(|e| panic!("add_timestamps: {e}"));
+    check("L442", &counts.iter().sum::<u32>());
+    check("L447", &m.catalog().column_names("my_table").await);
 }

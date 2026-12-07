@@ -218,3 +218,24 @@ async fn multi_db_migrator__test_migrator_forward() {
         check(keys[2], &mig::current_version(&migrator).await);
     }
 }
+
+// ---- the internal metadata of the second database (D229) --------------------------------
+
+#[tokio::test]
+async fn multi_db_migrator__test_internal_metadata_stores_environment() {
+    let m = Mig::new().await;
+    let migrator = Migrator::new(m.db(), valid()).environment("arunit");
+    migrator
+        .up()
+        .await
+        .unwrap_or_else(|e| panic!("migrator.up: {e}"));
+    let stored = loco_orm::migrate::InternalMetadata::new()
+        .get(m.db(), "environment")
+        .await
+        .unwrap_or_else(|e| panic!("get: {e}"));
+    check("L205", &stored);
+    migrator
+        .down_to(0)
+        .await
+        .unwrap_or_else(|e| panic!("migrator.down: {e}"));
+}

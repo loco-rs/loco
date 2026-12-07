@@ -36,7 +36,7 @@ mod migration__compatibility;
 /// `migration/create_join_table_test.rb`: 20 manifest rows, 19 `port`.
 mod migration__create_join_table;
 /// `migration/exclusion_constraint_test.rb`: 13 manifest rows, 0 `port`.
-mod migration__exclusion_constraint {}
+mod migration__exclusion_constraint;
 /// `migration/foreign_key_test.rb`: 78 manifest rows, 38 `port`.
 mod migration__foreign_key;
 /// `migration/index_test.rb`: 33 manifest rows, 11 `port`.

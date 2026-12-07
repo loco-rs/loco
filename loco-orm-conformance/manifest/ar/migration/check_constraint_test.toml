@@ -43,7 +43,7 @@ area = "migrations"
 ruby = "test_add_check_constraint_with_if_not_exists_options"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "deferred(ddl-if-exists)"
+status = "port"
 
 [[test]]
 id = "migration__check_constraint__test_add_constraint_with_same_name_to_different_table"
@@ -123,7 +123,7 @@ area = "migrations"
 ruby = "test_schema_dumping_with_validate_false"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "deferred(schema-dump)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R10)"]
 
@@ -134,7 +134,7 @@ area = "migrations"
 ruby = "test_schema_dumping_with_validate_true"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "deferred(schema-dump)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R10)"]
 
@@ -199,7 +199,7 @@ area = "migrations"
 ruby = "test_removing_check_constraint_with_if_exists_option"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "deferred(ddl-if-exists)"
+status = "port"
 
 [[test]]
 id = "migration__check_constraint__test_remove_non_existing_check_constraint"

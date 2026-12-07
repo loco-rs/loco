@@ -7,7 +7,7 @@
 //! read (`catx`). `remove_check` takes the expression as well as the name, so the
 //! removal can be reversed and SQLite can rebuild the table without it.
 use crate::catx;
-use loco_orm_conformance::mig::Mig;
+use loco_orm_conformance::mig::{self, Mig};
 use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
@@ -328,4 +328,96 @@ async fn migration__check_constraint__test_validated_check_constraint_exists() {
         .await
         .unwrap_or_else(|e| panic!("validate_check: {e}"));
     check("L185", &validated_exists(&m).await);
+}
+
+// ---- `if_not_exists` / `if_exists` (D229) ------------------------------------------------
+
+#[tokio::test]
+async fn migration__check_constraint__test_add_check_constraint_with_if_not_exists_options() {
+    let mut m = setup().await;
+    m.apply(|s| s.add_check("trades", "quantity_check", "quantity > 0"))
+        .await
+        .unwrap_or_else(|e| panic!("add_check: {e}"));
+    m.apply(|s| s.add_check_if_not_exists("trades", "quantity_check", "quantity > 0"))
+        .await
+        .unwrap_or_else(|e| panic!("add_check if_not_exists: {e}"));
+    // `assert_nothing_raised` records what `add_check_constraint` returned: nothing when
+    // the constraint was there already (PostgreSQL), the rebuilt copy's name (SQLite).
+    let one = checks(&mut m, "trades").await.len() == 1;
+    check("L122", &mig::returned(one, mig::altered(m.dialect(), "trades")));
+}
+
+#[tokio::test]
+async fn migration__check_constraint__test_removing_check_constraint_with_if_exists_option() {
+    let mut m = setup().await;
+    m.apply(|s| s.add_check("trades", "quantity_check", "quantity > 0"))
+        .await
+        .unwrap_or_else(|e| panic!("add_check: {e}"));
+    m.apply(|s| s.remove_check_if_exists("trades", "quantity_check", "quantity > 0"))
+        .await
+        .unwrap_or_else(|e| panic!("remove_check if_exists: {e}"));
+    let none = checks(&mut m, "trades").await.is_empty();
+    check("L273", &mig::returned(none, mig::altered(m.dialect(), "trades")));
+    // The expression form of the same removal: nothing is left to remove, and Rails
+    // returns `nil`.
+    m.apply(|s| s.remove_check_if_exists("trades", "quantity_check", "quantity > 0"))
+        .await
+        .unwrap_or_else(|e| panic!("remove_check if_exists again: {e}"));
+    let none = checks(&mut m, "trades").await.is_empty();
+    check("L277", &mig::returned(none, serde_json::Value::Null));
+    // L285 matches Rails' message text, which is not loco-orm's.
+    let r = m
+        .apply(|s| s.remove_check("trades", "quantity_check", "quantity > 0"))
+        .await;
+    check_err("L281", &r);
+    m.apply(|s| s.remove_check_if_exists("trades", "quantity_check", "quantity > 0"))
+        .await
+        .unwrap_or_else(|e| panic!("remove_check if_exists last: {e}"));
+    let none = checks(&mut m, "trades").await.is_empty();
+    check("L287", &mig::returned(none, serde_json::Value::Null));
+}
+
+// ---- the schema dump of a check added `NOT VALID` (D229) --------------------------------
+
+/// `dump_table_schema "trades"`.
+async fn dump_trades(m: &Mig) -> String {
+    m.db()
+        .dump_schema(&loco_orm::migrate::DumpOptions::new().only(&["trades"]))
+        .await
+        .unwrap_or_else(|e| panic!("dump: {e}"))
+        .render()
+}
+
+#[tokio::test]
+async fn migration__check_constraint__test_schema_dumping_with_validate_false() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = setup().await;
+    m.apply(|s| s.add_check_not_valid("trades", "quantity_check", "quantity > 0"))
+        .await
+        .unwrap_or_else(|e| panic!("add_check: {e}"));
+    let out = dump_trades(&m).await;
+    check_match(
+        "L199",
+        &out,
+        r#"s\.add_check_not_valid\("trades", "quantity_check", "quantity > 0"\);"#,
+    );
+}
+
+#[tokio::test]
+async fn migration__check_constraint__test_schema_dumping_with_validate_true() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = setup().await;
+    m.apply(|s| s.add_check("trades", "quantity_check", "quantity > 0"))
+        .await
+        .unwrap_or_else(|e| panic!("add_check: {e}"));
+    let out = dump_trades(&m).await;
+    check_match(
+        "L207",
+        &out,
+        r#"t\.check\("quantity_check", "quantity > 0"\);"#,
+    );
 }
