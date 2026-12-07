@@ -5866,3 +5866,35 @@ dialect = "postgres"
 reason = "star-vs-columns+bind-vs-literal"
 rails = "SELECT \"authors\" . * FROM \"authors\" INNER JOIN \"categorizations\" ON \"authors\" . \"id\" = \"categorizations\" . \"author_id\" WHERE \"categorizations\" . \"category_id\" = 3"
 loco = "SELECT \"authors\" . \"id\" , \"authors\" . \"name\" , \"authors\" . \"author_address_id\" , \"authors\" . \"author_address_extra_id\" , \"authors\" . \"organization_id\" , \"authors\" . \"owned_essay_id\" , \"authors\" . \"published_author_id\" FROM \"authors\" INNER JOIN \"categorizations\" ON \"authors\" . \"id\" = \"categorizations\" . \"author_id\" WHERE \"categorizations\" . \"category_id\" = ?"
+
+[[equivalent]]
+test = "associations__has_and_belongs_to_many_associations__test_consider_type"
+key = "L647"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal+on-term-order"
+rails = "SELECT \"projects\" . * FROM \"projects\" INNER JOIN \"developers_projects\" ON \"projects\" . \"id\" = \"developers_projects\" . \"project_id\" WHERE \"projects\" . \"type\" = 'SpecialProject' AND \"developers_projects\" . \"developer_id\" = 1"
+loco = "SELECT \"projects\" . \"id\" , \"projects\" . \"name\" , \"projects\" . \"type\" , \"projects\" . \"firm_id\" , \"projects\" . \"mentor_id\" FROM \"projects\" INNER JOIN \"developers_projects\" ON \"projects\" . \"id\" = \"developers_projects\" . \"project_id\" WHERE \"developers_projects\" . \"developer_id\" = ? AND \"projects\" . \"type\" = ?"
+
+[[equivalent]]
+test = "associations__has_and_belongs_to_many_associations__test_consider_type"
+key = "L647"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal+on-term-order"
+rails = "SELECT \"projects\" . * FROM \"projects\" INNER JOIN \"developers_projects\" ON \"projects\" . \"id\" = \"developers_projects\" . \"project_id\" WHERE \"projects\" . \"type\" = 'SpecialProject' AND \"developers_projects\" . \"developer_id\" = 1"
+loco = "SELECT \"projects\" . \"id\" , \"projects\" . \"name\" , \"projects\" . \"type\" , \"projects\" . \"firm_id\" , \"projects\" . \"mentor_id\" FROM \"projects\" INNER JOIN \"developers_projects\" ON \"projects\" . \"id\" = \"developers_projects\" . \"project_id\" WHERE \"developers_projects\" . \"developer_id\" = ? AND \"projects\" . \"type\" = ?"
+
+[[equivalent]]
+test = "associations__has_and_belongs_to_many_associations__test_consider_type"
+key = "L648"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal+on-term-order"
+rails = "SELECT \"projects\" . * FROM \"projects\" INNER JOIN \"developers_projects\" ON \"projects\" . \"id\" = \"developers_projects\" . \"project_id\" WHERE \"projects\" . \"type\" = 'SpecialProject' AND \"developers_projects\" . \"developer_id\" = 1"
+loco = "SELECT \"projects\" . \"id\" , \"projects\" . \"name\" , \"projects\" . \"type\" , \"projects\" . \"firm_id\" , \"projects\" . \"mentor_id\" FROM \"projects\" INNER JOIN \"developers_projects\" ON \"projects\" . \"id\" = \"developers_projects\" . \"project_id\" WHERE \"developers_projects\" . \"developer_id\" = ? AND \"projects\" . \"type\" = ?"
+
+[[equivalent]]
+test = "associations__has_and_belongs_to_many_associations__test_consider_type"
+key = "L648"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal+on-term-order"
+rails = "SELECT \"projects\" . * FROM \"projects\" INNER JOIN \"developers_projects\" ON \"projects\" . \"id\" = \"developers_projects\" . \"project_id\" WHERE \"projects\" . \"type\" = 'SpecialProject' AND \"developers_projects\" . \"developer_id\" = 1"
+loco = "SELECT \"projects\" . \"id\" , \"projects\" . \"name\" , \"projects\" . \"type\" , \"projects\" . \"firm_id\" , \"projects\" . \"mentor_id\" FROM \"projects\" INNER JOIN \"developers_projects\" ON \"projects\" . \"id\" = \"developers_projects\" . \"project_id\" WHERE \"developers_projects\" . \"developer_id\" = ? AND \"projects\" . \"type\" = ?"
