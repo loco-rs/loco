@@ -8,14 +8,6 @@ fn gap(slug: &str) -> bool {
 }
 
 #[tokio::test]
-async fn locking__test_with_lock_sets_isolation() {
-    if gap("tx-options") {
-        return;
-    }
-    unreachable!("known gap: tx-options");
-}
-
-#[tokio::test]
 async fn insert_all__test_insert_all_and_upsert_all_raises_when_no_unique_index_found_for_composite_primary_key() {
     if gap("composite-keys") {
         return;

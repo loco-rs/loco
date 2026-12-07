@@ -1543,10 +1543,10 @@ async fn nested_attributes__test_should_not_create_duplicates_with_create_with()
 #[tokio::test]
 async fn nested_attributes__test_updating_models_with_cpk_provided_as_strings() {
     // `Cpk::Book.chapters` is a has_many over the composite foreign key `(author_id, book_id)`.
-    if gap("composite-key-relations") {
+    if gap("ids-writer-string-keys") {
         return;
     }
-    unreachable!("known gap: composite-key-relations");
+    unreachable!("known gap: ids-writer-string-keys");
 }
 
 #[tokio::test]

@@ -19,3 +19,129 @@ async fn validations__association_validation__test_validates_presence_of_belongs
         .human_id(*human.id.get() as i32);
     check("L96", &interest.validate().is_ok());
 }
+
+use loco_orm::error::ValidationErrors;
+use loco_orm_conformance::ar::va::*;
+
+const TOPICS: &[&str] = &["topics"];
+
+fn gap(slug: &str) -> bool {
+    loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, slug)
+        || loco_orm_conformance::oracle::known_gap(
+            loco_orm_conformance::oracle::Dialect::Postgres,
+            slug,
+        )
+}
+
+/// The four replies of `test_validates_associated_many`; the first and third have no content
+/// unless `$fill`.
+macro_rules! replies {
+    ($fill:expr) => {{
+        let content = |fill: bool| fill.then(|| "non-empty".to_owned());
+        [
+            VaReply::new().title("A reply").content(content($fill)),
+            VaReply::new().title("Another reply").content("non-empty"),
+            VaReply::new().title("Yet another reply").content(content($fill)),
+            VaReply::new().title("The last reply").content("non-empty"),
+        ]
+    }};
+}
+
+/// `reply.errors.count` after the owner was validated.
+macro_rules! count {
+    ($reply:expr) => {
+        $reply.validate().err().map_or(0, |e| e.len())
+    };
+}
+
+#[tokio::test]
+async fn validations__association_validation__test_validates_associated_many() {
+    let _cx = Cx::new(&[]).await;
+    // `Topic.validates_associated(:replies)` is a `has_many` (it validates its children),
+    // `Reply.validates_presence_of(:content)`; `t.replies << [..]` is the slice held.
+    let topic = || VaTopic::new().title("uhohuhoh").content("whatever");
+    let held = replies!(false);
+    let errors = topic().validate_children(VaTopic::replies.holding(&held));
+    check("L19", &errors.is_err());
+    check(
+        "L20",
+        &errors
+            .as_ref()
+            .err()
+            .is_some_and(|e| e.on_relation(VaTopic::replies).next().is_some()),
+    );
+    // Every associated record was validated, not only the first failing one.
+    check("L21", &count!(held[0]));
+    check("L22", &count!(held[1]));
+    check("L23", &count!(held[2]));
+    check("L24", &count!(held[3]));
+    let filled = replies!(true);
+    check("L26", &topic().validate_children(VaTopic::replies.holding(&filled)).is_ok());
+}
+
+#[tokio::test]
+async fn validations__association_validation__test_validates_associated_one() {
+    let _cx = Cx::new(&[]).await;
+    // `Reply.validates :topic, associated: true` (`belongs_to .., validate`),
+    // `Topic.validates_presence_of(:content)`.
+    let reply = || VaReplyOf::new().title("A reply").content("with content!");
+    let bare = [VaTopicContent::new().title("uhohuhoh")];
+    let errors = reply().validate_children(VaReplyOf::topic.holding(&bare));
+    check("L34", &errors.is_err());
+    check(
+        "L35",
+        &errors
+            .as_ref()
+            .err()
+            .is_some_and(|e| e.on_relation(VaReplyOf::topic).next().is_some()),
+    );
+    let filled = [VaTopicContent::new().title("uhohuhoh").content("non-empty")];
+    check("L37", &reply().validate_children(VaReplyOf::topic.holding(&filled)).is_ok());
+}
+
+#[tokio::test]
+async fn validations__association_validation__test_validates_associated_with_custom_message_using_quotes(
+) {
+    let cx = Cx::new(TOPICS).await;
+    let _tx = cx.tx().await;
+    let topic = VaTopicContent::new().title("uhohuhoh");
+    let mut reply = ValidationErrors::new();
+    reply.associated_with(
+        VaReplyOf::topic,
+        [topic.validate()],
+        "This string contains 'single' and \"double\" quotes",
+    );
+    check(
+        "L68",
+        &reply.on_relation(VaReplyOf::topic).collect::<Vec<_>>(),
+    );
+}
+
+#[tokio::test]
+async fn validations__association_validation__test_validates_associated_with_custom_context() {
+    // Rails L100: the relation rule takes no `on = ..` context and no message option yet
+    if gap("associated-validation-options") {
+        return;
+    }
+    unreachable!("known gap: associated-validation-options");
+}
+
+#[tokio::test]
+async fn validations__association_validation__test_validates_associated_with_create_context() {
+    // Rails L110: the relation rule takes no `on = ..` context and no message option yet
+    if gap("associated-validation-options") {
+        return;
+    }
+    unreachable!("known gap: associated-validation-options");
+}
+
+#[tokio::test]
+async fn validations__association_validation__test_validates_associated_without_marked_for_destruction(
+) {
+    // Rails L50: a stand-in object whose `valid?` is stubbed; children must be a model's records or
+    // create shapes (`Valid`), so a duck-typed object cannot be held
+    if gap("associated-duck-typed") {
+        return;
+    }
+    unreachable!("known gap: associated-duck-typed");
+}

@@ -13,7 +13,7 @@ use crate::exec::{Executor, Suits, WriteKind};
 use crate::expr::IntoCond;
 use crate::load::{LoadSet, Relation};
 use crate::query::{Page, Query};
-use crate::types::{Bind, LogicalType, SqlType};
+use crate::types::{Bind, LogicalType, SqlType, Timestamp};
 use crate::write::{Changes, OneRow};
 
 /// What Loco knows about one column.
@@ -63,6 +63,10 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     const IMPLICIT_ORDER_ONLY: bool = false;
     /// The `#[lock_version]` column, when the model has one: writes check and bump it.
     const LOCK_VERSION: Option<&'static str>;
+    /// The `#[soft_delete]` column, when the model has one (§6.7, D215): every query of the
+    /// model carries `column IS NULL`, `delete` sets the column.
+    #[doc(hidden)]
+    const SOFT_DELETE: Option<&'static str> = None;
 
     /// How many statements a write on this model sends (SPEC §6.6).
     type Write: WriteKind;
@@ -70,6 +74,23 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// Whether the model declared `#[model(callbacks)]` and so has an `impl Callbacks`.
     #[doc(hidden)]
     const HOOKED: bool = false;
+
+    /// The `#[validate(..)]` rules the fields declare, in field order.
+    #[doc(hidden)]
+    const RULES: &'static [crate::validate::RuleInfo] = &[];
+
+    /// Every rule the model's fields declare (Rails `Model.validators`); a model-level
+    /// `validate = f` is not a validator.
+    #[must_use]
+    fn validators() -> &'static [crate::validate::RuleInfo] {
+        Self::RULES
+    }
+
+    /// The rules declared on one column (Rails `Model.validators_on(:name)`).
+    #[must_use]
+    fn validators_on<C: Column<Model = Self>>(_column: C) -> Vec<&'static crate::validate::RuleInfo> {
+        Self::RULES.iter().filter(|r| r.column == C::NAME).collect()
+    }
 
     /// Whether a field declares `#[validate(..)]`.
     #[doc(hidden)]
@@ -116,6 +137,23 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         }
         Ok(model)
     }
+    /// This row with the given columns set to the given values, in memory only (what
+    /// `touch_later` hands back before its `UPDATE` is sent).
+    #[doc(hidden)]
+    fn __with_binds(&self, _sets: &[(&'static str, Bind)]) -> Self {
+        self.clone()
+    }
+
+    /// Whether a column says `#[column(normalize = f)]` (D219).
+    #[doc(hidden)]
+    const NORMALIZES: bool = false;
+
+    /// `#[column(normalize = f)]`: the value `f` makes of what is written to `column`.
+    #[doc(hidden)]
+    fn __normalize(_column: &str, bind: Bind) -> Bind {
+        bind
+    }
+
     /// Whether a `#[column(generate)]` column must be filled by the time the row is sent.
     #[doc(hidden)]
     const GENERATED: bool = false;
@@ -460,6 +498,8 @@ pub struct Draft<'a, M: Model> {
     record: Option<&'a M>,
     /// The validation contexts asked for (a set of bits); 0 is the write's own.
     contexts: u64,
+    /// `valid?` of a stored record: every column's rules apply, not only the changed ones.
+    full: bool,
 }
 
 pub(crate) enum DraftSlot<'a> {
@@ -473,6 +513,7 @@ impl<'a, M: Model> Draft<'a, M> {
             slot: DraftSlot::Create(values),
             record: None,
             contexts: 0,
+            full: false,
         }
     }
 
@@ -533,7 +574,14 @@ impl<'a, M: Model> Draft<'a, M> {
             slot: DraftSlot::Update(sets),
             record: Some(record),
             contexts: 0,
+            full: false,
         }
+    }
+
+    /// Check every column's rules, as `valid?` does on a stored record.
+    pub(crate) const fn in_full(mut self) -> Self {
+        self.full = true;
+        self
     }
 
     /// The stored row an update applies to; `None` while creating.
@@ -565,7 +613,7 @@ impl<'a, M: Model> Draft<'a, M> {
     #[doc(hidden)]
     #[must_use]
     pub fn __applies<C: Column<Model = M>>(&self, column: C) -> bool {
-        self.record.is_none() || self.is_set(column)
+        self.full || self.record.is_none() || self.is_set(column)
     }
 
     /// Whether this write sets the column (to a value, an expression or NULL).
@@ -581,6 +629,11 @@ impl<'a, M: Model> Draft<'a, M> {
     /// (in an update) sets an expression such as `views + 1`.
     #[must_use]
     pub fn get<C: Column<Model = M>>(&self, _column: C) -> Option<C::Type> {
+        if self.full {
+            return self
+                .__effective(C::NAME)
+                .and_then(|bind| <C::Type as SqlType>::from_bind(&bind));
+        }
         self.bind_of(C::NAME)
             .and_then(<C::Type as SqlType>::from_bind)
     }
@@ -773,10 +826,7 @@ pub(crate) fn keys_filter<'k, M: Keyed>(keys: impl IntoIterator<Item = &'k M::Ke
             negated: false,
         };
     }
-    keys.into_iter()
-        .map(|k| key_filter::<M>(k))
-        .reduce(|any, next| any.binary(crate::ast::BinOp::Or, next))
-        .unwrap_or(Node::Bind(Bind::Bool(false)))
+    crate::load::balanced_or(keys.into_iter().map(|k| key_filter::<M>(k)).collect())
 }
 
 /// `key_column = key`; for a composite key `a = ? AND b = ?` (the text Rails writes, and the
@@ -896,6 +946,52 @@ pub trait Record: Keyed {
         R::__proxy(self)
     }
 
+    /// Whether the stored record passes every `#[validate]` rule and model-level validator
+    /// (Rails `valid?` on a loaded record: all columns, not only the changed ones). Rules that
+    /// query (`unique`) are not run.
+    ///
+    /// # Errors
+    /// The rules that failed.
+    fn valid(&self) -> std::result::Result<(), crate::error::ValidationErrors>
+    where
+        Self: Writable,
+    {
+        crate::write::valid_record(self)
+    }
+
+    /// `valid` and the owner's children (Rails `valid?` with `validates_associated` and
+    /// `validates_size_of` over the loaded or built children): the record's own failures, then the
+    /// children's filed under their relation.
+    ///
+    /// # Errors
+    /// Everything that failed.
+    fn valid_with(
+        &self,
+        children: impl crate::validate::ChildCheck,
+    ) -> std::result::Result<(), crate::error::ValidationErrors>
+    where
+        Self: Writable,
+    {
+        let mut errors = self.valid().err().unwrap_or_default();
+        errors.children(children);
+        if errors.is_empty() { Ok(()) } else { Err(errors) }
+    }
+
+    /// [`valid`](Self::valid) in a named context (Rails `valid?(:name)`): the rules without
+    /// `on` and the rules of that context.
+    ///
+    /// # Errors
+    /// The rules that failed.
+    fn valid_in(
+        &self,
+        context: impl crate::validate::ValidationContext,
+    ) -> std::result::Result<(), crate::error::ValidationErrors>
+    where
+        Self: Writable,
+    {
+        crate::write::valid_record_in(self, crate::validate::ValidationContext::mask(context))
+    }
+
     /// Start a changeset for this record.
     fn change(self) -> Self::Changes<OneRow>
     where
@@ -936,6 +1032,78 @@ pub trait Record: Keyed {
         async move { crate::write::touch_record::<Self, E>(self, names, db).await }
     }
 
+    /// `has_secure_token`'s `regenerate_<name>` (D219): a new random token in the column,
+    /// written with one `UPDATE`, and the row as stored.
+    fn regenerate<C, E>(&self, column: C, db: &E) -> impl Future<Output = Result<Self>> + Send
+    where
+        Self: Writable,
+        C: SecureToken<Model = Self, Type = String>,
+        E: Executor + Suits<Self::Write>,
+    {
+        let _ = column;
+        let record = self.clone();
+        async move {
+            let token = random_token(C::LENGTH);
+            Changes::for_record(record)
+                .__set_bind::<C>(crate::types::SqlType::to_bind(&token))
+                .update(db)
+                .await
+        }
+    }
+
+    /// `touch(time: t)` (D219): as [`touch`](Self::touch), stamping `time`.
+    fn touch_at<E>(&self, time: Timestamp, db: &E) -> impl Future<Output = Result<Self>> + Send
+    where
+        Self: Writable,
+        E: Executor + Suits<Self::Write>,
+    {
+        async move { crate::write::touch_record_at::<Self, E>(self, Vec::new(), Some(time), db).await }
+    }
+
+    /// `touch(:col, time: t)` (D219): as [`touch_columns`](Self::touch_columns), stamping `time`.
+    fn touch_columns_at<C, E>(
+        &self,
+        columns: C,
+        time: Timestamp,
+        db: &E,
+    ) -> impl Future<Output = Result<Self>> + Send
+    where
+        Self: Writable,
+        C: crate::write::StampColumns<Self> + Send,
+        E: Executor + Suits<Self::Write>,
+    {
+        let names = columns.__names();
+        async move { crate::write::touch_record_at::<Self, E>(self, names, Some(time), db).await }
+    }
+
+    /// `touch_later` (D219): inside a transaction the touch is queued and sent once, just before
+    /// the transaction's commit (releasing a savepoint sends nothing), however many times it was asked for; the
+    /// rows read meanwhile still hold the old stamps, and a rollback drops it. The row it returns
+    /// holds the new stamps in memory (Rails reads them from the touched record). Outside a
+    /// transaction it is `touch`. No statement is sent when it is called.
+    fn touch_later<E>(&self, db: &E) -> impl Future<Output = Result<Self>> + Send
+    where
+        Self: Writable,
+        E: Executor + Suits<Self::Write>,
+    {
+        async move { crate::write::touch_later_record::<Self, E>(self, Vec::new(), db).await }
+    }
+
+    /// `touch_later(:col)`: also stamps the named columns.
+    fn touch_columns_later<C, E>(
+        &self,
+        columns: C,
+        db: &E,
+    ) -> impl Future<Output = Result<Self>> + Send
+    where
+        Self: Writable,
+        C: crate::write::StampColumns<Self> + Send,
+        E: Executor + Suits<Self::Write>,
+    {
+        let names = columns.__names();
+        async move { crate::write::touch_later_record::<Self, E>(self, names, db).await }
+    }
+
     /// Read this row again, or `Error::NotFound`.
     fn reload<E: Executor>(&self, db: &E) -> impl Future<Output = Result<Self>> + Send {
         let key = self.key();
@@ -945,6 +1113,8 @@ pub trait Record: Keyed {
             if Self::ALL_QUERIES {
                 ast = Self::__all_queries_scope(Query::raw()).into_ast();
             }
+            // A reload is by key: it reads a soft-deleted row too (D215).
+            crate::query::lift_soft_delete::<Self>(&mut ast);
             ast.and_filter(key_filter::<Self>(&key));
             ast.limit = Some(1);
             crate::query::fetch_models::<Self, E>(ast, db)
@@ -961,6 +1131,7 @@ pub trait Record: Keyed {
         let key = self.key();
         async move {
             let mut ast = Query::<Self>::raw().into_ast();
+            crate::query::lift_soft_delete::<Self>(&mut ast);
             ast.and_filter(key_filter::<Self>(&key));
             ast.limit = Some(1);
             crate::query::fetch_models::<Self, E>(ast, db)
@@ -972,18 +1143,44 @@ pub trait Record: Keyed {
     }
 
     /// A query over the rows a relation reaches from this record.
-    fn related<R>(&self, _relation: R) -> Query<R::Target>
+    fn related<R>(&self, _relation: R) -> <R::Card as crate::load::Cardinality>::Rows<R::Target>
     where
         R: Relation<Source = Self>,
     {
-        match R::source_key(self) {
+        use crate::load::Cardinality;
+        R::Card::rows(match R::source_key(self) {
             Some(key) => crate::query::related_query_of::<R>(self, &key),
             None => Query::<R::Target>::new().none(),
-        }
+        })
     }
 }
 
 impl<M: Keyed> Record for M {}
+
+/// A model with `#[soft_delete] deleted_at: Option<Timestamp>` (§6.7, D215, D68.4):
+/// `delete` and `delete_all` set the marker instead of deleting, every query filters
+/// `deleted_at IS NULL`, and these two undo or bypass it.
+pub trait SoftDelete: Record {
+    /// Clear the deletion marker and set `updated_at`, as an update: its hooks run, no
+    /// validation does. The record as stored.
+    fn restore<E>(self, db: &E) -> impl Future<Output = Result<Self>> + Send
+    where
+        Self: Writable,
+        E: Executor + Suits<Self::Write>,
+    {
+        async move { crate::write::restore_record::<Self, E>(self, db).await }
+    }
+
+    /// Really delete the row: `delete` on a plain model (hooks, dependents, lock check).
+    /// A soft-deleted row can be force-deleted too.
+    fn force_delete<E>(self, db: &E) -> impl Future<Output = Result<()>> + Send
+    where
+        Self: Writable,
+        E: Executor + Suits<Self::Write>,
+    {
+        async move { crate::write::force_delete_record::<Self, E>(&self, db).await }
+    }
+}
 
 /// The stored value of the column named `name` in a record (`None` for an unknown name).
 #[doc(hidden)]
@@ -999,3 +1196,80 @@ pub fn bind_of<M: Model>(row: &M, name: &str) -> Option<Bind> {
 pub trait StiWithin<N> {}
 
 impl<M: Model> StiWithin<M> for M {}
+
+
+// ---- secure tokens (Rails `has_secure_token`, D219) -------------------------------------------
+
+/// The 58 characters of Rails' `SecureRandom.base58`: no `0`, `O`, `I` or `l`.
+const ALPHABET: &[u8; 58] = b"123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+
+/// A random base58 token of `N` characters (24 unless the column says `secure_token(length = n)`).
+///
+/// `N` below 24 does not compile (Rails raises `MinimumLengthError`).
+#[must_use]
+pub fn secure_token<const N: usize>() -> String {
+    const { assert!(N >= 24, "a secure token is at least 24 characters") };
+    random_token(N)
+}
+
+pub(crate) fn random_token(length: usize) -> String {
+    let mut out = String::with_capacity(length);
+    while out.len() < length {
+        let id = uuid::Uuid::new_v4();
+        let bytes = id.as_bytes();
+        // Bytes 6 and 8 carry the version and variant bits: not random, so skipped.
+        for (at, byte) in bytes.iter().enumerate() {
+            // 232 = 4 * 58: a byte at or above it would favour the first characters.
+            if at != 6 && at != 8 && *byte < 232 && out.len() < length {
+                out.push(char::from(ALPHABET[usize::from(*byte) % 58]));
+            }
+        }
+    }
+    out
+}
+
+/// A `String` column declared `#[column(secure_token)]`: the token length, and the columns
+/// [`Record::regenerate`](crate::Record::regenerate) accepts.
+pub trait SecureToken: Column {
+    /// The token's length in characters.
+    const LENGTH: usize;
+}
+
+
+/// The guard constructors of an executor (D219): Rails' `Model.no_touching { .. }` and
+/// `Model.suppress { .. }` as values.
+pub trait ExecutorGuards: Executor {
+    /// Rails `Model.no_touching { .. }` as a value: an executor on which `touch`, `touch_later`
+    /// and `belongs_to(.., touch)` leave `M`'s table alone. Nothing else about writing changes,
+    /// and executors that do not go through the guard are not affected.
+    fn no_touching<M: Model>(&self) -> crate::exec::NoTouch<'_, Self>
+    where
+        Self: Sized,
+    {
+        crate::exec::NoTouch::over(self, vec![M::TABLE], false)
+    }
+
+    /// `ActiveRecord::Base.no_touching { .. }`: no table is touched through the guard.
+    fn no_touching_all(&self) -> crate::exec::NoTouch<'_, Self>
+    where
+        Self: Sized,
+    {
+        crate::exec::NoTouch::over(self, Vec::new(), true)
+    }
+
+    /// Rails `Model.no_touching?`: whether a guard on this executor covers `M`.
+    fn no_touching_for<M: Model>(&self) -> bool {
+        self.__no_touch(M::TABLE)
+    }
+
+    /// Rails `Model.suppress { .. }` as a value: `create` and `update` of `M` through the
+    /// returned executor write nothing and answer `Error::Suppressed`.
+    fn suppress<M: Model>(&self) -> crate::exec::Suppressed<'_, Self>
+    where
+        Self: Sized,
+    {
+        crate::exec::Suppressed::over(self, vec![M::TABLE], false)
+    }
+}
+
+impl<E: Executor> ExecutorGuards for E {}

@@ -172,8 +172,8 @@ ruby = "test_build_and_create_from_association_should_respect_passed_attributes_
 class = "HasManyAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D166"
-tags = ["was:na(R06)", "h3:was:deferred(default-scope)"]
+decision = "D218"
+tags = ["hb:was:gap(association-state)"]
 
 [[test]]
 id = "associations__has_many_associations__test_build_and_create_from_association_should_respect_unscope_over_default_scope"
@@ -612,7 +612,7 @@ class = "HasManyAssociationsTest"
 kind = "def"
 status = "port"
 decision = "D166"
-tags = ["spec-gap:11:readonly", "h3:was:deferred(readonly-records)"]
+tags = ["h3:was:deferred(readonly-records)"]
 
 [[test]]
 id = "associations__has_many_associations__test_finding_default_orders"
@@ -1515,8 +1515,8 @@ ruby = "test_transaction_when_deleting_persisted"
 class = "HasManyAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D61"
-tags = ["was:na(R08)", "t1e:was:port", "t1f:was:deferred(association-collection-writes)"]
+decision = "D218"
+tags = ["hb:was:gap(association-state)"]
 
 [[test]]
 id = "associations__has_many_associations__test_transaction_when_deleting_new_record"
@@ -2780,9 +2780,9 @@ area = "associations"
 ruby = "test_first_or_initialize_adds_the_record_to_the_association"
 class = "HasManyAssociationsTest"
 kind = "test"
-status = "port"
-decision = "D166"
-tags = ["was:na(R18)", "h3:was:deferred(create-with)"]
+status = "na(R17)"
+decision = "D205"
+tags = ["was:na(R18)", "h3:was:deferred(create-with)", "hb:was:gap(association-state)", "spec:12.7"]
 
 [[test]]
 id = "associations__has_many_associations__test_first_or_create_adds_the_record_to_the_association"
@@ -3189,8 +3189,8 @@ ruby = "test_create_children_could_be_rolled_back_by_after_save"
 class = "HasManyAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D61"
-tags = ["was:na(R08)", "t1e:was:port", "t1f:was:deferred(sti)"]
+decision = "D218"
+tags = ["hb:was:gap(association-state)"]
 
 [[test]]
 id = "associations__has_many_associations__test_has_many_with_out_of_range_value"

@@ -4,6 +4,7 @@
 use loco_orm_conformance::ar::assoc::r4::*;
 use loco_orm_conformance::ar::assoc::t1::hmt::{Owner, Pet, Toy};
 use loco_orm_conformance::oracle::{check_instants, known_gap, Dialect as OracleDialect, Instants};
+use loco_orm_conformance::ar::cr::{CrOrder, CrOrderAgreement};
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &[
@@ -484,6 +485,7 @@ async fn relation__update_all__test_update_all_with_string_joins_can_reference_j
     if gap("raw-string-join") {
         return;
     }
+    unreachable!("known gap: raw-string-join");
 }
 
 /// `Author.order("id DESC").update_all("id = id + 1")`: a SET of the primary key, with the order
@@ -493,13 +495,29 @@ async fn relation__update_all__test_update_all_doesnt_ignore_order() {
     if gap("update-all-order-no-limit") {
         return;
     }
+    unreachable!("known gap: update-all-order-no-limit");
 }
 
 /// `Cpk::Order.left_joins(:order_agreements)`: a composite primary key.
 #[tokio::test]
 async fn relation__update_all__test_update_all_with_left_joins_composite_primary_key_can_reference_joined_table(
 ) {
-    if gap("persistence-composite-key") {
-        return;
-    }
+    let cx = Cx::new(&["cpk_orders", "cpk_order_agreements"]).await;
+    let tx = cx.tx().await;
+    // `Cpk::Order.left_joins(:order_agreements).where(order_agreements: { order_id: nil })`: the
+    // agreements name the order by its `id` alone.
+    let orders = || {
+        CrOrder::query()
+            .left_join(CrOrder::order_agreements)
+            .filter(CrOrderAgreement::order_id.is_null())
+    };
+    check("L219", &orders().exists(&tx).await);
+    let updated = orders()
+        .change()
+        .status(joined::<CrOrder, _>(coalesce(CrOrderAgreement::signature, "orphan")))
+        .update_all(&tx)
+        .await;
+    check("L220", &updated.map(n));
+    let orphans = CrOrder::query().filter(CrOrder::status.eq("orphan")).count(&tx).await;
+    check("L221", &orphans);
 }

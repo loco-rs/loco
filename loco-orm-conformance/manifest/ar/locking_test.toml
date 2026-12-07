@@ -313,7 +313,7 @@ area = "persistence"
 ruby = "test_readonly_attributes"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "deferred(attr-readonly)"
+status = "port"
 
 [[test]]
 id = "locking__test_quote_table_name_reserved_word_references"
@@ -358,9 +358,9 @@ area = "persistence"
 ruby = "test_removing_has_and_belongs_to_many_associations_upon_destroy"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "deferred(habtm)"
-decision = "D61"
-
+status = "port"
+decision = "D218"
+tags = ["hb:was:deferred(habtm)"]
 [[test]]
 id = "locking__test_yaml_dumping_with_lock_column"
 src = "locking_test.rb:580"
@@ -518,7 +518,7 @@ ruby = "test_with_lock_sets_isolation"
 class = "PessimisticLockingTest"
 kind = "def"
 status = "port"
-tags = ["t1e:was:port", "t1f:was:na(R09)", "d212:was:compile-fail", "gap:tx-options"]
+tags = ["t1e:was:port", "t1f:was:na(R09)", "d212:was:compile-fail", "to:was:compile-fail"]
 dialects = ["postgres"]
 
 [[test]]

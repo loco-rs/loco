@@ -223,3 +223,15 @@ async fn validations__test_validate_with_bang_and_context() {
         .validate();
     check("L101", &r.is_ok());
 }
+
+#[tokio::test]
+async fn validations__test_validators() {
+    use loco_orm_conformance::ar::va::{VaCompany, VaParrot};
+    let cx = Cx::new(&[]).await;
+    let _tx = cx.tx().await;
+    // `Parrot.validators` / `validators_on(:name)`: the one `validates_presence_of :name`.
+    check("L163", &VaParrot::validators().len());
+    check("L164", &VaCompany::validators().len());
+    check("L165", &VaParrot::validators_on(VaParrot::name).len());
+    check("L166", &VaCompany::validators_on(VaCompany::name).len());
+}

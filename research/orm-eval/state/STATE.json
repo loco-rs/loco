@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "Verify 60 green (SA). Merging batch HB+TO+VA+AU+CR+RR as verify 61; HC building; SO/JS verifying; AU r4 and RR r4 after merge.",
+  "step": "Verify 62 green (RR r4 + BN + D232). Batch 63: AU a4044d3, HC fd64bf9 (+UnknownPrimaryKey mapping D233), JS e943e6d, QL 61bf201 (+layers ranks D234). MG verifying; DJ, DT D235, BX D236, PF D237, MU running.",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -465,7 +465,8 @@
     },
     "CR": {
       "status": "round 2 (review 11:55)",
-      "decision": "D206"
+      "decision": "D206",
+      "merged": true
     },
     "PL": {
       "status": "merged (verify 57)",
@@ -477,7 +478,8 @@
     },
     "AU": {
       "status": "running session_01GMTETjqiuwY8ZZJ7SrnNEn (autosave graph, association callbacks, guide 110)",
-      "decision": "D209"
+      "decision": "D209",
+      "merged": true
     },
     "KA": {
       "status": "merged (verify 57)",
@@ -497,14 +499,16 @@
     },
     "SO": {
       "status": "running session_01GMTETiEJfX8uwdh5HCHcgj (soft delete per SPEC 6.7, guide 115)",
-      "decision": "D215"
+      "decision": "D215",
+      "merged": true
     },
     "TO": {
       "branch": "claude/orm-unit-to",
       "session": "session_01GMTETj4BVUPiYzAL51FxdC",
       "decision": "D216",
       "guide": 116,
-      "status": "running"
+      "status": "running",
+      "merged": true
     },
     "DS": {
       "branch": "claude/orm-unit-ds",
@@ -518,21 +522,24 @@
       "session": "session_01GMTETfhk6E83MoQ93CQwXs",
       "decision": "D218",
       "guide": 118,
-      "status": "running"
+      "status": "running",
+      "merged": true
     },
     "RR": {
       "branch": "claude/orm-unit-rr",
       "session": "session_01GMTETj9bfmw5nPZcDN1xh7",
       "decision": "D219",
       "guide": 119,
-      "status": "running"
+      "status": "running",
+      "merged": true
     },
     "VA": {
       "branch": "claude/orm-unit-va",
       "session": "session_01GMTEThXrpWksQcoXLfwcRh",
       "decision": "D221",
       "guide": 121,
-      "status": "running"
+      "status": "running",
+      "merged": true
     },
     "SA": {
       "branch": "claude/orm-unit-sa",
@@ -547,11 +554,52 @@
       "branch": "claude/orm-unit-hc",
       "session": "session_01GMTETgZUGv3vuJouAUQy3G",
       "status": "running (HB follow-up builds)"
+    },
+    "BN": {
+      "where": "cloud",
+      "decision": "D226",
+      "merged": true,
+      "accepted": "b256b63"
+    },
+    "MU": {
+      "where": "cloud",
+      "decision": "D227",
+      "merged": false
+    },
+    "MG": {
+      "where": "cloud session_01GMTETiTqGE13ubbhrxgqty",
+      "decision": "D229",
+      "merged": false
+    },
+    "QL": {
+      "where": "cloud session_01GMTETgXetJAmuTCyMmBdWS",
+      "decision": "D230",
+      "merged": false
+    },
+    "DJ": {
+      "where": "cloud session_01GMTETihHdyqdbwGGYrC8yw",
+      "decision": "D231",
+      "merged": false
+    },
+    "DT": {
+      "where": "cloud session_01GMTEThPsrTnTSnpkfgkez9",
+      "decision": "D235",
+      "merged": false
+    },
+    "BX": {
+      "where": "cloud session_01GMTETfUUNhQXCuj422Acpk",
+      "decision": "D236",
+      "merged": false
+    },
+    "PF": {
+      "where": "cloud session_01GMTETgb71N78y8rcSzBCAM",
+      "decision": "D237",
+      "merged": false
     }
   },
   "parked": false,
   "fix_rounds": {},
-  "last_green": 60,
+  "last_green": "62",
   "batch_size": 1000,
   "open_decisions": [],
   "probes": {
@@ -602,6 +650,6 @@
     "url": "https://claude.ai/artifact/QZUpbosLoFdNLrWmRnLazw"
   },
   "verify_34": "failed: V4 hung 3.5h in associations (Postgres) after has_one test_create failed (pre-known_gap commit 437ef87); killed. Harness hang fix delegated as D132.",
-  "next_decision": "D224",
+  "next_decision": "D238",
   "verify_note": "Verify needs CARGO_BUILD_JOBS=1 since CK: conformance lib + lib-test compiled concurrently exceed 15GB (SIGKILL). Shrinking the conformance crate is a batch-boundary item."
 }

@@ -1,24 +1,19 @@
 error[E0277]: the trait bound `essay::writer: Relation` is not satisfied
-  --> tests/ui/associations__eager__test_eager_loading_with_a_polymorphic_association_won_t_work_consistently.rs:19:31
+  --> tests/ui/associations__eager__test_eager_loading_with_a_polymorphic_association_won_t_work_consistently.rs:19:20
    |
 19 |     Essay::query().eager_load(Essay::writer).all(db).await
-   |                    ---------- ^^^^^^^^^^^^^ unsatisfied trait bound
-   |                    |
-   |                    required by a bound introduced by this call
+   |                    ^^^^^^^^^^ unsatisfied trait bound
    |
 help: the trait `Relation` is not implemented for `essay::writer`
   --> tests/ui/associations__eager__test_eager_loading_with_a_polymorphic_association_won_t_work_consistently.rs:11:1
    |
 11 | #[model(table = "essays")]
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^
-note: required by a bound in `Query::<M, S, L>::eager_load`
-  --> $WORKSPACE/loco-orm/src/query.rs
+note: required by a bound in `Include`
+  --> $WORKSPACE/loco-orm/src/load.rs
    |
-   |     pub fn eager_load<R, I>(
-   |            ---------- required by a bound in this associated function
-...
-   |         R: Relation,
-   |            ^^^^^^^^ required by this bound in `Query::<M, S, L>::eager_load`
+   | pub struct Include<R: Relation, N = ()> {
+   |                       ^^^^^^^^ required by this bound in `Include`
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0277]: the trait bound `essay::writer: Relation` is not satisfied

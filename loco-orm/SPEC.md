@@ -130,7 +130,7 @@ reports drift instead.
 | `#[model]` | generate everything in §2.5 | |
 | `#[model(table = "CUSTMAST")]` | exact table name, always quoted | snake_case plural |
 | `#[model(schema = "audit")]` | schema-qualified table (PostgreSQL schema); SQLite: `Unsupported` | none |
-| `#[model(key = (resource_id, slot_start))]` | composite primary key, 2–4 plain NOT NULL fields named in struct order. `Keyed::Key` is `CompositeKey<(A, B)>` (a tuple newtype; every key-taking method also takes the plain tuple: `Slot::find((resource, start), &db)`); `a = ? AND b = ?` (Rails' text) for one key, `(a = ? AND b = ?) OR (..)` for a list (`filter_keys`, `find_many`; a row-value `IN` is `(A::a, A::b).in_list([..])`); `first`/`last` and batches order by every key column. `has_many`/`has_one`/`belongs_to` over such a model, `reset_pk_sequence` and `query_constraints` as a separate declaration are not built (D187; a compile error, never a wrong answer) | the field named `id`, or the `#[key]` field |
+| `#[model(key = (resource_id, slot_start))]` | composite primary key, 2–4 plain NOT NULL fields named in struct order. `Keyed::Key` is `CompositeKey<(A, B)>` (a tuple newtype; every key-taking method also takes the plain tuple: `Slot::find((resource, start), &db)`); `a = ? AND b = ?` (Rails' text) for one key, `(a = ? AND b = ?) OR (..)` for a list (`filter_keys`, `find_many`; a row-value `IN` is `(A::a, A::b).in_list([..])`); `first`/`last` and batches order by every key column. `belongs_to` / `has_many` / `has_one` over such a model name a composite foreign key, `foreign_key = (shop_id, order_id)`, mapped onto the key in key order (D206, §5.1); `reset_pk_sequence` and `query_constraints` as a separate declaration are not built (a compile error, never a wrong answer) | the field named `id`, or the `#[key]` field |
 | `#[model(key = none)]` | table without a primary key: implements `Model` and `Writable`, not `Keyed`; a field named `id` is a plain column; `has_many` / `has_one` are refused | |
 | `#[model(view)]` | read-only view: implements `Model`, and `Keyed` only when a field is marked `#[key]` (a view never assumes `id`, as Rails' views); never `Writable`, so `new`, `insert_many`, setters, `change`, `update_all`, `delete_all` and `delete` do not compile | |
 | `#[model(callbacks)]` | the application provides `impl Callbacks for M` (§6.9); the old spelling `hooks` is a compile error naming `callbacks` (D158) | generated empty impl |
@@ -147,6 +147,9 @@ reports drift instead.
 | `#[column(default)]` | the database has a default; the field is optional in `M::new()` and read back after insert |
 | `#[column(generate = path)]` | `path: fn() -> T` fills the column on create (and `insert_many`, `upsert`) when the caller left it unset, before validation; a value the caller sets wins; the field is optional in `M::new()` (D158) |
 | `#[column(generate)]` | no default: a `before_validation` / `before_create` callback fills it with `Draft::set`; still unset at the INSERT is `Error::Validation` (`ErrorKind::Blank`) and no statement runs (D158) |
+| `#[column(normalize = f)]` | Rails `normalizes` (D219): `f: fn(T) -> T` (a nullable column: `fn(T) -> Option<T>`; `NULL` is left alone) runs on the value the create shape or a changeset writes to the column, before validation and hooks; `Model::normalize_<field>(v)` is the value a finder compares with (`Aircraft::name.eq(..)`). `eq`, `ne` and `in_list` on the column apply `f` to the value they compare with (a value that normalizes to nothing is `IS NULL`; they take values, so `Compare::eq` is the spelling for an expression); the create shape (so `insert_many` and `upsert`), a changeset and `update_all` write the normalized value. It does not run on a value read from the database (guide §119) |
+| `#[column(secure_token)]`, `secure_token(length = 36)`, `secure_token(initialize)` | Rails `has_secure_token` (D219): a `String` column filled on create with a random base58 token of 24 (or `length`) characters unless the caller set one; `record.regenerate(Model::token, db)` replaces it. A length under 24 does not compile (Rails `MinimumLengthError`); `initialize` puts the token in `Model::new()` already (`on: :initialize`) |
+| `#[transient]` | Rails `attr_accessor` / `attribute :x` on a model (D219): a field that is not a column. `COLUMNS`, SQL and decode leave it out (`Default` on decode); the create shape and the changeset have a setter, `#[validate(..)]` rules on it run, nothing is stored and the row a write returns holds the default |
 | `#[column(char(8))]` | fixed-width `char(n)`; read policy §9.3 |
 | `#[column(max_len = 255)]` | declared `varchar` limit; checked before the statement is sent → `Error::ValueTooLong` |
 | `#[column(decimal(12, 2))]` | precision and scale of a `Decimal` field; checked before send → `Error::ValueOutOfRange`; required on every `Decimal` field |
@@ -1216,7 +1219,15 @@ detection. `has_inverse(Post::comments)` and `inverse_of(Post::comments)` intros
 A polymorphic reference is `#[morph_to]`, not a `polymorphic` option; a polymorphic `as`
 relation filters the type column in `join`, `with`, `related`, `any`/`exists`/`missing`
 and in `dependent`. A relation over a composite key
-names tuples: `foreign_key = (base, quote)`.
+names tuples (D206): `foreign_key = (shop_id, order_id)` on a `belongs_to` names the owner's fields and
+maps them onto the target's key in key order; on a `has_many` / `has_one` it names the target's columns and maps them
+onto the owner's key (`primary_key = (a, b)` names other owner fields). The arity is checked against the key's width at
+compile time and the component types by the key type (a mismatch is a compile error). `join`, `left_join`, `with`,
+`eager_load`, `exists` / `missing` / `any`, `is`, `related` and the writers (`set`, `create`, `clear`, `push`, `delete`,
+`dependent`, `touch`, `counter_cache`) address every column of the link: `a = ? AND b = ?` for one key,
+`(a = ? AND b = ?) OR (..)` for a preload. A `belongs_to` `clear` leaves a column the owner's own key shares with the
+link (Rails `replace_keys`). A writer on a `through` over a composite link and a composite `belongs_to` with
+`primary_key` are `Error::Unsupported` / a compile error, not a wrong statement.
 
 A relation needs no database foreign key; a "manual" relation between legacy tables
 is the same attribute with `foreign_key`/`primary_key` spelled out.
@@ -1280,6 +1291,8 @@ through a `has_and_belongs_to_many` (D122, D146).
 
 `Graph::habtm(rel, x)` attaches a record to a `has_and_belongs_to_many` (saved as the relation's `autosave` says, then linked once; `Destroy` unlinks and keeps the row). A new owner also saves the stored records attached to it; a relation without `autosave` leaves an invalid new `belongs_to` parent, or an invalid child of a `validate = false` collection, unsaved (D164).
 
+`Graph::through(rel, x)` / `through_with(rel, x, join)` attach a record to a `has_many … through` over one plain link: the target is saved as `has_many` saves it, then one join row with both keys is written in the same save (once per pair); the join record's rules are checked first and a failure is the join relation's `is invalid`; `Destroy` removes the join rows. `Graph::save_saved` is `save` that also answers what the write changed. `Chain::autosave(Rel)` marks where a `has_one` / `has_many` / habtm / through autosave runs among `after_create` / `after_update` (a relation without a marker runs after the chain); `#[has_many(.., before_add = f, after_add = f, before_remove = f, after_remove = f)]` (also habtm) take `fn(Owner<Source>, Member<Target>) -> Result<()>` (`Owner::New` / `Member::New` for a record with no row), run on every `has_many` / through / habtm writer (`create`, `push`, `delete`, `destroy*`, `clear`, `replace`, `set_ids`) and on `Graph` attachments (both add callbacks at the attach under a new owner), and a `before_*` `Err` aborts; an `after_add` runs in the write's transaction. `Graph::attached(rel)` counts what a graph holds under a relation (D209).
+
 ### 5.2.3 Collection operations (D115)
 
 The `has_many`, `has_many … through` and habtm proxies (`HasManyOf`, `ThroughManyOf`, `HabtmOf`)
@@ -1304,6 +1317,16 @@ once (a through proxy links it twice, as Rails does) and adds only the missing l
 (attributes of the join row, `people.where(readers: { skimmer: true }).create`); a through link's scope equalities (`favorite_memberships: -> { where(favorite:
 true) }`) are written on every join row it creates. `has_many` `clear` / `delete_all` move the
 owner's counter cache (`COUNTS` children go one row at a time).
+
+**Reflection and extensions (D218, guide §118).** Rails' `reflect_on_association` is typed relation
+metadata: `RelationInfo::describe(Model::rel)` answers `kind` (`macro`), `target` / `target_table`
+(`klass` / `table_name`), `collection`, `through`, `nested`, `foreign_key`, `association_primary_key`,
+`active_record_primary_key`, `type_column`, `join_table` and `chain`; `chain_of(rel)` lists the links
+of a `through`, and `habtm_join_table(a, b)` is the join table Rails would derive from two table names.
+A `RelationInfo` is a value (no run-time registry); a relation is a marker, so a name or class passed
+as a string is not a question it can be asked. An association extension (`extend:`, `extending`, a
+block) is a trait implemented for the proxy of one relation (`impl Ext for HabtmOf<'_, post::tags>`),
+reading the collection through `query()` on `HasManyOf`, `HabtmOf` and `ThroughManyOf`.
 
 `Model::counters(keys)` (D165, guide §71) is Rails' `update_counters` / `increment_counter` / `decrement_counter` / `reset_counters`: `.add(col, n)`, `.reset(relation | (a, b))` (a `has_many(.., counter_cache = col)` names the count column), `.touch()` / `.touch_columns(cols)` / `.touch_at(t)`, `.update(db)`; one `UPDATE col = COALESCE(col, 0) + n` per call, no `updated_at` unless touched.
 
@@ -1790,6 +1813,15 @@ only: a one-statement write sends no `BEGIN` (D87).
 `record.touch(db)` sets `updated_at` to the clock with one `UPDATE` and returns the
 row as stored; on a model with no update timestamp it sends nothing and returns the
 record (Rails: touching a record without timestamps is unexceptional).
+`record.touch_at(time, db)` and `touch_columns_at(cols, time, db)` (D219, `touch(time: t)`) stamp `time`
+instead of the clock. `record.touch_later(db)` / `touch_columns_later(cols, db)` (D219) queue the touch on a
+transaction or savepoint: one `UPDATE` per record, sent just before the transaction's
+commit (releasing a savepoint sends nothing; a test harness's fixture transaction, Rails' non-joinable one, makes a
+savepoint opened directly on it the outermost user-level transaction, which does send), dropped by the rollback of the
+savepoint that queued it; rows read meanwhile still hold the old stamps, the row it returns holds
+the new ones, and an immediate `touch` of the same record takes the queued columns with it (`touch_later` on a
+pool executor is `touch`). `db.no_touching::<M>()` / `db.no_touching_all()` (D219, `Model.no_touching { }` as a guard value: `NoTouch`, an executor) make `touch`, `touch_later` and the touches of `belongs_to`/`has_one` leave those tables alone while the write goes through it; `guard.no_touching_for::<M>()` is `no_touching?` and a plain executor answers `false`; a guard has no effect on code that holds another executor. `db.suppress::<M>()` (`Suppressed`) makes a `create` or `update` of `M` through it send nothing and answer `Error::Suppressed` (Rails answers the unsaved record; the callback chain the write belongs to decides whether that is an error). A relation declared `readonly` (`#[has_many(.., readonly)]`, any kind) loads `Readonly<T>` rows. `touch_columns` takes only columns a write may set: a `#[column(readonly)]` one does not
+compile (Rails: `ActiveRecordError`). `#[belongs_to(owner: Owner, touch = happy_at)]` also stamps the parent's `happy_at`.
 `record.touch_columns(Post::read_at, db)` (or a tuple of up to five) also sets those
 timestamp columns, all to the same clock reading; a column that is not `Timestamp` or
 `NaiveDateTime` is a compile error. Nothing else is written, no validations and no hooks
@@ -1816,6 +1848,7 @@ A model with `#[soft_delete] pub deleted_at: Option<Timestamp>` implements `Soft
           where E: Executor + Suits<Self::Write>;   // as `delete` on a plain model: hooks, dependents, lock check
   }
   ```
+- `unscoped()` and `unscope(..)` lift a default scope, not this filter; only `with_deleted()` and `only_deleted()` do (D215). A soft `delete` runs the delete hooks and `dependent` cascades softly (hard when the parent is force-deleted); `restore` does not restore children (D215);
 - unique keys that must ignore deleted rows are partial indexes (§10.3).
 
 Rails has no soft delete and people reach for `default_scope`, which then leaks into
@@ -1854,7 +1887,8 @@ leaving the record's own key out on an update; an update checks it when it sets 
 column, or the value is `NULL`. `validate_with(&db)` on a create shape and on `PostChanges<OneRow>`
 runs it without writing. Contexts: `#[validate(.., on = create | update | name)]` limits a rule; a
 write runs the rules without `on` plus its own context (`Create` on insert, `Update` on update), and
-`.context(PostContext::Name)` adds a named one (Rails `valid?(:name)`). Model-level `validate` is not built.
+`.context(PostContext::Name)` adds a named one (Rails `valid?(:name)`).
+Built (D221): `#[model(validate = f)]` and `#[model(validate(with = f, on = create | name))]` (repeatable, in the order written, after the field rules), `f: fn(&Validator<M>)`; `Validator::get(col)` is `Option<C::Type>` (the record as the write leaves it: the value set, else the stored one), plus `error`, `error_kind`, `base`, `changed`, `is_new`, `record`. It runs wherever the field rules run, on every update (not only for changed columns), and `skip_validation()` skips it. `record.valid()` is Rails `valid?` on a stored record (every column, no query rules); `ValidationErrors::associated(relation, results)` / `associated_with(.., message)` is `validates_associated` (one `is invalid` under the relation); `#[column(generate = f)]` fills a `Uuid` primary key before the INSERT. An error on `base` is its message alone in `full_messages`. `Model::human_name()` / `Column::human_name()` and `loco_orm::messages::Messages` (typed per-model and per-attribute overrides of the default messages and attribute names, resolved attribute, model, record-wide, global, built-in; applied with `translate::<M>(&errors)`; one locale, D221); `message = ".."` interpolates `%{attribute}` and `%{count}`. `unique(conditions = f)`, `f: fn(&Draft<M>) -> Cond<M>`, counts only the rows the condition selects (Rails `conditions: -> { where(..) }`; a non-function is a compile error).
 Validations run in `create`, `update` (changed columns only, plus model-level),
 `insert_many`, `upsert` and `upsert_many`, before any statement. `validate()` (on
 `NewPost<Ready>` and `PostChanges<OneRow>`) is synchronous and runs every rule except
@@ -2021,7 +2055,8 @@ impl ConnectOptions {
     pub fn acquire_timeout(self, d: Duration) -> Self;        // default 5 s → Error::PoolTimeout
     pub fn idle_timeout(self, d: Option<Duration>) -> Self;
     pub fn max_lifetime(self, d: Option<Duration>) -> Self;
-    pub fn statement_timeout(self, d: Option<Duration>) -> Self;   // §7.5; default 30 s
+    pub fn statement_timeout(self, d: Option<Duration>) -> Self;   // §7.5; default 30 s; PostgreSQL startup option, SQLite: Unsupported (D216)
+    pub fn default_isolation(self, level: Isolation) -> Self;      // §7.3
     pub fn lock_timeout(self, d: Option<Duration>) -> Self;        // §7.5; default 5 s
     pub fn statement_cache_capacity(self, n: usize) -> Self;  // per connection, LRU; default 100; 0 = off (D145)
     pub fn row_buffer_size(self, n: usize) -> Self;           // SQLite: rows a worker thread may run ahead; default 50 (D145)
@@ -2088,7 +2123,7 @@ let order = db.transaction(async |tx| {
   `db.transaction::<_, _, loco_orm::Error>(..)` or a typed `let`), guards with
   `begin` / `begin_savepoint`; `Writes<M>` (`Executor + Suits<M::Write>`) is the bound of a helper that
   writes `M` on a pool or a transaction alike (D159); there is no closure `savepoint(f)`
-  (D69.11). `transaction_with(options, f)` (§7.3) is planned.
+  (D69.11). `transaction_with(options, f)` takes a `TxOptions` (§7.3, D216).
 
 ```rust
 impl Transaction<'_> {
@@ -2127,12 +2162,14 @@ to the caller, who decides whether the outer transaction continues.
 pub struct TxOptions { /* private */ }
 impl TxOptions {
     pub fn new() -> Self;
-    pub fn isolation(self, level: Isolation) -> Self;     // ReadCommitted | RepeatableRead | Serializable
-    pub fn read_only(self) -> Self;                       // writes fail with Error::ReadOnly
-    pub fn immediate(self) -> Self;                       // take the write lock at BEGIN: SQLite BEGIN IMMEDIATE; no effect where writers do not exclude each other at BEGIN
+    pub fn isolation(self, level: Isolation) -> Self;     // ReadUncommitted | ReadCommitted | RepeatableRead | Serializable (closed enum, D216)
+    pub fn read_only(self) -> Self;                       // PostgreSQL; writes fail with Error::ReadOnly; SQLite: Unsupported
+    pub fn immediate(self) -> Self;                       // take the write lock at BEGIN: SQLite BEGIN IMMEDIATE (already the default); no effect on PostgreSQL
     pub fn deferrable(self) -> Self;                      // PostgreSQL; else Unsupported
-    pub fn lock_timeout(self, d: Duration) -> Self;
-    pub fn statement_timeout(self, d: Duration) -> Self;
+    pub fn eager(self) -> Self;                           // BEGIN at once (Rails disable_lazy_transactions!); default of begin/begin_with
+    pub fn lazy(self) -> Self;                            // BEGIN with the first statement; default of transaction/transaction_with
+    pub fn lock_timeout(self, d: Duration) -> Self;       // PostgreSQL SET LOCAL; SQLite: Unsupported
+    pub fn statement_timeout(self, d: Duration) -> Self;  // PostgreSQL SET LOCAL; SQLite: Unsupported
     pub fn retry(self, policy: Retry) -> Self;            // only honoured by transaction_with
 }
 pub struct Retry { /* private */ }
@@ -2147,8 +2184,36 @@ pub trait AsDbError { fn as_db_error(&self) -> Option<&Error>; }
 with an error for which `Error::is_retryable()` is true (§8); the block is therefore
 `AsyncFn`, not `AsyncFnOnce`, and must not have effects outside the database that it
 cannot repeat. Retry never re-runs a single statement, and never retries after an
-outcome-unknown error. Isolation on SQLite: every transaction is serializable; any
-requested level is accepted; `read_only` is enforced by `PRAGMA query_only`.
+outcome-unknown error. Isolation on SQLite (D216): every
+transaction is serializable and shared-cache mode is off, so **any** `isolation(..)` is
+`Error::TransactionIsolation` (Rails' SQLite adapter raises `TransactionIsolationError`);
+`read_only`, `deferrable` and the timeouts are `Error::Unsupported`.
+
+```rust
+impl Transaction<'_> { pub fn isolation(&self) -> Option<Isolation>; pub async fn materialize(&self) -> Result<()>;
+    pub async fn transaction_with<F, T, Er>(&self, options: TxOptions, f: F) -> Result<T, Er>; }  // Savepoint the same
+impl Savepoint<'_> { pub fn isolation(&self) -> Option<Isolation>; }
+impl Db { pub fn default_isolation(&self) -> Option<Isolation>;
+    pub fn with_default_isolation(&self, level: Isolation) -> Result<Db>; }          // a handle with a default (Rails pool_transaction_isolation_level)
+impl ConnectOptions { pub fn default_isolation(self, level: Isolation) -> Self; }    // PostgreSQL; SQLite: Unsupported at connect
+```
+
+A block inside a transaction (`tx.transaction_with`) accepts `isolation(x)` only when `x` equals the
+level the transaction has (`Error::TransactionIsolation` otherwise, Rails' "cannot set transaction isolation
+in a nested transaction"), and no other option (`Error::Configuration`). `tx.isolation()` is the explicit
+level, else the handle's default, else `None`; a savepoint answers its transaction's.
+
+A handle that carries a default isolation level (`with_default_isolation`, `ConnectOptions::default_isolation`) runs every
+implicit write (a single `INSERT` / `UPDATE` / `DELETE` on the `Db`) in a transaction at that level, as Rails wraps `create!`;
+a handle without one sends the bare statement (§12.10). `Db::with_lock(&record, options, |tx, locked| ..)` is
+`record.with_lock(isolation:)`: begin with `options`, re-read the row `FOR UPDATE`, run the block.
+
+**Lazy transactions (D216).** `transaction` / `transaction_with` send `BEGIN` (and the `SET LOCAL`s
+of the options) with the block's first statement; a block that runs none, a savepoint block
+in it, and a block that raises before any statement send nothing. A savepoint block sends its `SAVEPOINT`
+with its first statement, and none at all when its parent has written nothing: it restarts the parent
+if it rolls back (`ROLLBACK` and `BEGIN` again, or `ROLLBACK TO` the parent's savepoint), as Rails'
+`RestartParentTransaction`. `begin()` / `begin_savepoint()` and `TxOptions::eager()` send at once.
 
 ### 7.4 Cancellation
 
@@ -2168,9 +2233,11 @@ advisory lock or open transaction leaks to the next user of a connection.
 
 Every statement has a client-side deadline; when it fires the statement future is
 dropped under §7.4 rules. Per-transaction values are set with `SET LOCAL` on
-PostgreSQL and restored on SQLite at the end of the transaction; `Query::timeout`
+PostgreSQL (`TxOptions::lock_timeout` / `statement_timeout`; SQLite: `Error::Unsupported`, D216); `Query::timeout`
 sets the deadline for one statement. After any timeout the pool remains usable.
 SQLite `SQLITE_BUSY`/`SQLITE_LOCKED` is `LockTimeout` (D22), not `StatementTimeout`.
+The PostgreSQL server-side `lock_timeout` and `statement_timeout` are applied (D216); the client-side deadline
+(last table row, `Query::timeout`) is not built yet (GAPS-PP `statement-client-deadline`).
 
 ### 7.6 Replicas
 
@@ -2852,6 +2919,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `find(id)` / `find`, `findOrFail` | `Post::find(id, &db)` | shipped | `Err(NotFound)` |
 | `find([ids])` / `findMany` | `Post::find_many(ids, &db)` | shipped | input order; any missing ⇒ `NotFound` |
 | `find([a, b])` on a composite primary key | `Slot::find((a, b), &db)`, `find_many`, `Query::contains`, `ids` | shipped (D187) | `#[model(key = (a, b))]`; key type `CompositeKey<(A, B)>` |
+| `belongs_to :order, foreign_key: [:shop_id, :order_id]` (and `has_many` / `has_one` over a composite key, `primary_key: [..]`) | `#[belongs_to(order: Order, foreign_key = (shop_id, order_id))]`, `#[has_many(items: Item, foreign_key = (shop_id, order_id))]`; `join`, `with`, `eager_load`, `exists`, `related`, `assoc(..)` writers | shipped (D206) | arity and component types are compile-time checked; a `through` writer over a composite link is `Unsupported` |
 | `find_by(..)` / `firstWhere` | `Post::find_by(cond, &db)` | shipped | `Option` |
 | `find_by!` / `firstOrFail` | `Post::find_by(cond, &db).await.required()` — `.required()` works on any `Result<Option<_>>` and is the one bang spelling (D69.7) | shipped | `Error::NotFound` names the model |
 | `find_by_title` (dynamic) | not provided | not provided — dynamic finders are strings in disguise | |
@@ -2883,7 +2951,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `ActiveRecord::Associations::Preloader` / `load` | `Post::preload(rows, rel, &db)`, `rel.load_for(&rows, &db)` | shipped |  |
 | — / `withCount`, `loadCount` | `.with_count(rel)`, `rel.count_for(..)` | planned (deferred: with-count) |  |
 | `none` | `Post::none()` | shipped |  |
-| `readonly` | not provided | not provided — a model is plain data; nothing to freeze | |
+| `readonly` | `.readonly()` | shipped (D219) | rows come back as `Readonly<M>`: `attribute(col)`, `Serialize`, `into_writable()`; no `change`, `delete`, `touch` or association writer, so a write does not compile (Rails raises `ReadOnlyRecord`). `.writable()` is `readonly(false)`; `readonly_value()` is `None` until asked. A `readonly` in a relation scope is a gap (`readonly-association`) |
 | `lock`, `lock("FOR UPDATE SKIP LOCKED")` / `lockForUpdate`, `sharedLock` | `.for_update()`, `.for_share()`, `.skip_locked()`, `.nowait()` | shipped | typed |
 | `find([1, 2, 3])` / `find(1, 2, 3)` | `.find_many(keys, &db)` | shipped | rows in key order without an order (`limit`/`offset` slice the keys), the query's order with one; a missing key is `NotFound`; no keys is no rows and no statement (D169) |
 | `find_each`, `find_in_batches`, `in_batches` / `chunk`, `chunkById`, `lazy` | `.batches(n, &db)`, `.find_each(n, &db, ..)`, `.in_batches(n)` | shipped | keyset on the key; `in_batches` yields batch relations (D130) |
@@ -3059,6 +3127,7 @@ The methods of the types above that no row of §§11.1–11.3 spells out, groupe
 | 28 | operator names `where("votes >= ?")` | `ge`, `le` | Rust's `PartialOrd` names |
 | 29 | regex validations (`format:`) | `with = fn` | no regex engine inside the ORM |
 | 30 | `find_each` ignores order silently | `find_each` / `find_in_batches` go in key order and require a key | same behaviour, typed precondition |
+| 31 | `Model.suppress { .. }`: `save` returns `true` and persists nothing | `db.suppress::<M>()` is an executor; a `create` or `update` through it answers `Err(Error::Suppressed { model })` (D219) | a typed write returns the row it persisted, and cannot claim a row it never wrote; the caller (or a hook) that wants Rails' silent no-op matches the error |
 
 ---
 

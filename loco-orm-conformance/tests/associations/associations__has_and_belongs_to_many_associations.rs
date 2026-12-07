@@ -370,6 +370,7 @@ async fn associations__has_and_belongs_to_many_associations__test_habtm_distinct
     if gap("oracle-mixed-timestamp-mask") {
         return;
     }
+    unreachable!("known gap: oracle-mixed-timestamp-mask");
 }
 
 #[tokio::test]
@@ -859,6 +860,7 @@ async fn associations__has_and_belongs_to_many_associations__test_find_with_merg
     if gap("association-scope-limit") {
         return;
     }
+    unreachable!("known gap: association-scope-limit");
 }
 
 #[tokio::test]
@@ -953,6 +955,7 @@ async fn associations__has_and_belongs_to_many_associations__test_habtm_respects
     if gap("partial-select") {
         return;
     }
+    unreachable!("known gap: partial-select");
 }
 
 #[tokio::test]
@@ -1360,6 +1363,7 @@ async fn associations__has_and_belongs_to_many_associations__test_consider_type(
     if gap("relation-unloaded-sql") {
         return;
     }
+    unreachable!("known gap: relation-unloaded-sql");
 }
 
 // ---- singular/collection writers over a join table (W2, D122) ---------------------------------
@@ -1468,6 +1472,7 @@ async fn associations__has_and_belongs_to_many_associations__test_updating_attri
     if gap("association-writers-memory") {
         return;
     }
+    unreachable!("known gap: association-writers-memory");
 }
 
 #[tokio::test]
@@ -1475,6 +1480,7 @@ async fn associations__has_and_belongs_to_many_associations__test_association_2(
     if gap("association-deprecation") {
         return;
     }
+    unreachable!("known gap: association-deprecation");
 }
 
 #[tokio::test]
@@ -1482,4 +1488,5 @@ async fn associations__has_and_belongs_to_many_associations__test_singular_assoc
     if gap("association-deprecation") {
         return;
     }
+    unreachable!("known gap: association-deprecation");
 }

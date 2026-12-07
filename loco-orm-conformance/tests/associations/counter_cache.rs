@@ -6,6 +6,7 @@
 
 use crate::common::gap;
 use loco_orm_conformance::ar::assoc::ck::CkOrder;
+use loco_orm_conformance::ar::cr::CrOrder;
 use loco_orm_conformance::ar::assoc::i2::*;
 use loco_orm_conformance::ar::cd::{
     CdAircraft, CdBulb, CdCar, CdEngine, CdWheel, CdWheelWheelable,
@@ -192,22 +193,42 @@ async fn counter_cache__test_decrement_counter_for_cpk_model() {
 }
 
 /// `Cpk::Order.reset_counters(id, :books)` counts a `has_many :books` over the composite foreign key
-/// `[shop_id, order_id]`; a relation over a composite key is not built (`composite-key-relations`).
+/// `[shop_id, order_id]`.
 #[tokio::test]
 async fn counter_cache__test_reset_counters_for_cpk_model() {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let order = CrOrder::query()
+        .order_by(CrOrder::shop_id)
+        .order_by(CrOrder::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let books_of = |order: &CrOrder| i64::from(order.books_count.unwrap_or(0));
+    // Throw the count off by one, then reset it from the `has_many :books` over `(shop_id, order_id)`.
+    CrOrder::counters([order.key()])
+        .add(CrOrder::books_count, 1)
+        .update(&tx)
+        .await
+        .unwrap();
+    let off = books_of(&order.reload(&tx).await.unwrap());
+    CrOrder::counters([order.key()])
+        .reset(CrOrder::books)
+        .update(&tx)
+        .await
+        .unwrap();
+    let after = books_of(&order.reload(&tx).await.unwrap());
+    check("L198", &(after - off));
 }
 
-/// The same reset with the key given as strings (`composite-key-relations`).
+/// The same reset with the key given as strings (`ids-writer-string-keys`).
 #[tokio::test]
 async fn counter_cache__test_reset_counters_for_cpk_model_with_string_ids() {
-    if gap("composite-key-relations") {
+    if gap("ids-writer-string-keys") {
         return;
     }
-    unreachable!("known gap: composite-key-relations");
+    unreachable!("known gap: ids-writer-string-keys");
 }
 
 #[tokio::test]

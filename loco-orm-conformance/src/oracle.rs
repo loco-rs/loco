@@ -1191,6 +1191,66 @@ pub fn check_instant_set(key: &str, actual: Option<chrono::NaiveDateTime>) {
     }
 }
 
+/// Rails' `assert_not_nil` on a random value (a secure token, D219). Rails records it as
+/// volatile, so `check` would skip it; here the port's own value must be present, the recorded
+/// row must be a `refute_nil`, and perturbed the requirement flips.
+///
+/// # Panics
+/// When the recorded assertion is not a `refute_nil`, or the value is absent.
+#[track_caller]
+pub fn check_random_set(key: &str, actual: Option<&str>) {
+    let mut guard = lock(&STATE);
+    let st = guard
+        .as_mut()
+        .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
+    let rec = lookup(st, key, false);
+    assert!(
+        rec["kind"].as_str() == Some("refute_nil"),
+        "oracle: `{}`: {key} is a {} in Rails, not a refute_nil",
+        st.id,
+        rec["kind"]
+    );
+    let held = actual.is_some_and(|v| !v.is_empty());
+    let held = if perturb_on() { !held } else { held };
+    if held {
+        st.tally.checks += 1;
+    } else {
+        let id = st.id.clone();
+        drop(guard);
+        panic!("oracle: random value not set in `{id}` at {key}: {actual:?}");
+    }
+}
+
+/// Rails' `assert_not_equal` between two random values (a regenerated secure token, D219):
+/// recorded volatile, so `check` would skip it. The recorded row must be a `refute_equal`; the
+/// port's two values must differ, and perturbed they must be equal.
+///
+/// # Panics
+/// When the recorded assertion is not a `refute_equal`, or the values relate the wrong way.
+#[track_caller]
+pub fn check_random_differs(key: &str, a: &str, b: &str) {
+    let mut guard = lock(&STATE);
+    let st = guard
+        .as_mut()
+        .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
+    let rec = lookup(st, key, false);
+    assert!(
+        rec["kind"].as_str() == Some("refute_equal"),
+        "oracle: `{}`: {key} is a {} in Rails, not a refute_equal",
+        st.id,
+        rec["kind"]
+    );
+    let held = a != b;
+    let held = if perturb_on() { !held } else { held };
+    if held {
+        st.tally.checks += 1;
+    } else {
+        let id = st.id.clone();
+        drop(guard);
+        panic!("oracle: random values relate the wrong way in `{id}` at {key}: {a} / {b}");
+    }
+}
+
 /// A text assertion (`assert_match` / `assert_no_match`): Rails' own text is in Rails'
 /// dialect (`t.string "x", default: "y"`), loco-orm's dump is in the migration DSL, so
 /// the port states what the Rails regexp means for loco-orm's text as `pattern` (a
