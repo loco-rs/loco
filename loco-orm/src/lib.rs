@@ -171,7 +171,7 @@ pub mod __private {
         DbIntEnum, LogicalType, NotNull, Nullability, Nullable, SqlType,
     };
     pub use crate::upsert::{Bulk, Single, Upsert};
-    pub use crate::validate::{ValidationContext, Valid, Validator, CONTEXT};
+    pub use crate::validate::{ChildCheck, ValidationContext, Valid, Validator, CONTEXT};
     pub use crate::write::callbacks::Chain;
     pub use crate::write::StampColumns;
     pub use crate::write::{

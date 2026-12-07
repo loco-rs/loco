@@ -54,7 +54,7 @@ pub struct VaReply {
 
 /// `Reply` over `topics` with `belongs_to :topic` (the target of `validates_associated :topic`).
 #[model(table = "topics")]
-#[belongs_to(topic: VaTopicContent, foreign_key = parent_id)]
+#[belongs_to(topic: VaTopicContent, foreign_key = parent_id, validate)]
 pub struct VaReplyOf {
     pub id: Id<VaReplyOf>,
     pub title: Option<String>,
@@ -62,12 +62,21 @@ pub struct VaReplyOf {
     pub parent_id: Option<Id<VaTopicContent>>,
 }
 
-/// `Owner`: `has_many :pets` (the target of `validates_size_of :pets`).
+/// `Owner.validates_size_of :pets, minimum: 1`.
 #[model(table = "owners")]
-#[has_many(pets: VaPet, foreign_key = owner_id)]
+#[has_many(pets: VaPet, foreign_key = owner_id, size(min = 1))]
 pub struct VaOwner {
     #[key]
     pub owner_id: Id<VaOwner>,
+    pub name: Option<String>,
+}
+
+/// `Owner.validates_size_of :pets, within: 1..2`.
+#[model(table = "owners")]
+#[has_many(pets: VaPet, foreign_key = owner_id, size(min = 1, max = 2))]
+pub struct VaOwnerWithin {
+    #[key]
+    pub owner_id: Id<VaOwnerWithin>,
     pub name: Option<String>,
 }
 

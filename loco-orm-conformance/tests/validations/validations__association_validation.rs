@@ -25,75 +25,68 @@ use loco_orm_conformance::ar::va::*;
 
 const TOPICS: &[&str] = &["topics"];
 
-fn replies(fill_first_and_third: bool) -> Vec<Result<(), ValidationErrors>> {
-    let content = |fill: bool| fill.then(|| "non-empty".to_owned());
-    vec![
-        VaReply::new()
-            .title("A reply")
-            .content(content(fill_first_and_third))
-            .validate(),
-        VaReply::new()
-            .title("Another reply")
-            .content("non-empty")
-            .validate(),
-        VaReply::new()
-            .title("Yet another reply")
-            .content(content(fill_first_and_third))
-            .validate(),
-        VaReply::new()
-            .title("The last reply")
-            .content("non-empty")
-            .validate(),
-    ]
+/// The four replies of `test_validates_associated_many`; the first and third have no content
+/// unless `$fill`.
+macro_rules! replies {
+    ($fill:expr) => {{
+        let content = |fill: bool| fill.then(|| "non-empty".to_owned());
+        [
+            VaReply::new().title("A reply").content(content($fill)),
+            VaReply::new().title("Another reply").content("non-empty"),
+            VaReply::new().title("Yet another reply").content(content($fill)),
+            VaReply::new().title("The last reply").content("non-empty"),
+        ]
+    }};
 }
 
-fn count(result: &Result<(), ValidationErrors>) -> usize {
-    result.as_ref().err().map_or(0, ValidationErrors::len)
+/// `reply.errors.count` after the owner was validated.
+fn count(reply: &impl loco_orm::validate::Valid) -> usize {
+    reply.__valid().err().map_or(0, |e| e.len())
 }
 
 #[tokio::test]
 async fn validations__association_validation__test_validates_associated_many() {
-    let cx = Cx::new(TOPICS).await;
-    let tx = cx.tx().await;
-    // `Topic.validates_associated(:replies)`, `Reply.validates_presence_of(:content)`.
-    VaTopic::new()
-        .title("uhohuhoh")
-        .content("whatever")
-        .create(&tx)
-        .await
-        .unwrap();
-    let results = replies(false);
-    let mut owner = ValidationErrors::new();
-    owner.associated(VaTopic::replies, results.clone());
-    check("L19", &!owner.is_empty());
+    let _cx = Cx::new(&[]).await;
+    // `Topic.validates_associated(:replies)` is a `has_many` (it validates its children),
+    // `Reply.validates_presence_of(:content)`; `t.replies << [..]` is the slice held.
+    let topic = || VaTopic::new().title("uhohuhoh").content("whatever");
+    let held = replies!(false);
+    let errors = topic().validate_children(VaTopic::replies.holding(&held));
+    check("L19", &errors.is_err());
     check(
         "L20",
-        &owner.on_relation(VaTopic::replies).next().is_some(),
+        &errors
+            .as_ref()
+            .err()
+            .is_some_and(|e| e.on_relation(VaTopic::replies).next().is_some()),
     );
     // Every associated record was validated, not only the first failing one.
-    check("L21", &count(&results[0]));
-    check("L22", &count(&results[1]));
-    check("L23", &count(&results[2]));
-    check("L24", &count(&results[3]));
-    let mut owner = ValidationErrors::new();
-    owner.associated(VaTopic::replies, replies(true));
-    check("L26", &owner.is_empty());
+    check("L21", &count(&held[0]));
+    check("L22", &count(&held[1]));
+    check("L23", &count(&held[2]));
+    check("L24", &count(&held[3]));
+    let filled = replies!(true);
+    check("L26", &topic().validate_children(VaTopic::replies.holding(&filled)).is_ok());
 }
 
 #[tokio::test]
 async fn validations__association_validation__test_validates_associated_one() {
-    let cx = Cx::new(TOPICS).await;
-    let _tx = cx.tx().await;
-    // `Reply.validates :topic, associated: true`, `Topic.validates_presence_of(:content)`.
-    let topic = VaTopicContent::new().title("uhohuhoh");
-    let mut reply = ValidationErrors::new();
-    reply.associated(VaReplyOf::topic, [topic.validate()]);
-    check("L34", &!reply.is_empty());
-    check("L35", &reply.on_relation(VaReplyOf::topic).next().is_some());
-    let topic = VaTopicContent::new().title("uhohuhoh").content("non-empty");
-    let mut reply = ValidationErrors::new();
-    reply.associated(VaReplyOf::topic, [topic.validate()]);
-    check("L37", &reply.is_empty());
+    let _cx = Cx::new(&[]).await;
+    // `Reply.validates :topic, associated: true` (`belongs_to .., validate`),
+    // `Topic.validates_presence_of(:content)`.
+    let reply = || VaReplyOf::new().title("A reply").content("with content!");
+    let bare = [VaTopicContent::new().title("uhohuhoh")];
+    let errors = reply().validate_children(VaReplyOf::topic.holding(&bare));
+    check("L34", &errors.is_err());
+    check(
+        "L35",
+        &errors
+            .as_ref()
+            .err()
+            .is_some_and(|e| e.on_relation(VaReplyOf::topic).next().is_some()),
+    );
+    let filled = [VaTopicContent::new().title("uhohuhoh").content("non-empty")];
+    check("L37", &reply().validate_children(VaReplyOf::topic.holding(&filled)).is_ok());
 }
 
 #[tokio::test]

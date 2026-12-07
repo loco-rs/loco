@@ -1,8 +1,8 @@
-//! `validations/length_validation_test.rb`: `validates_size_of :pets` is
-//! `ValidationErrors::size_of(VaOwner::pets, pets.len(), min, max)` over the records the
-//! owner holds (loaded or built), filed under the relation.
+//! `validations/length_validation_test.rb`: `validates_size_of :pets` is `size(min, max)` on the
+//! `has_many` (`ar::va`), checked by `owner.validate_children(Owner::pets.holding(&pets))` over the
+//! built pets the owner would be saved with. Rails' `refute o.save` records the value of `o.save`
+//! (false), so `is_ok()` is checked; `errors[:pets].any?` is `any(..)`.
 
-use loco_orm::error::ValidationErrors;
 use loco_orm_conformance::ar::va::*;
 use loco_orm_conformance::prelude::*;
 
@@ -15,43 +15,66 @@ fn gap(slug: &str) -> bool {
 }
 
 
-fn sized(len: usize, min: Option<usize>, max: Option<usize>) -> ValidationErrors {
-    let mut errors = ValidationErrors::new();
-    errors.size_of(VaOwner::pets, len, min, max);
-    errors
+type Outcome = Result<(), loco_orm::error::ValidationErrors>;
+
+fn any(outcome: &Outcome) -> bool {
+    outcome
+        .as_ref()
+        .err()
+        .is_some_and(|e| e.on_relation(VaOwner::pets).next().is_some())
 }
 
-fn any(errors: &ValidationErrors) -> bool {
-    errors.on_relation(VaOwner::pets).next().is_some()
+fn any_within(outcome: &Outcome) -> bool {
+    outcome
+        .as_ref()
+        .err()
+        .is_some_and(|e| e.on_relation(VaOwnerWithin::pets).next().is_some())
 }
 
 #[tokio::test]
 async fn validations__length_validation__test_validates_size_of_association() {
     let _cx = Cx::new(&[]).await;
-    // `minimum: 1`: no pets fails, one built pet passes.
-    check("L20", &sized(0, Some(1), None).is_empty());
-    check("L21", &any(&sized(0, Some(1), None)));
-    check("L23", &sized(1, Some(1), None).is_empty());
+    // `validates_size_of :pets, minimum: 1` on `Owner.new("name" => "nopets")`.
+    let owner = || VaOwner::new().name("nopets");
+    let apet = [VaPet::new().name("apet")];
+    let o = owner().validate_children(VaOwner::pets.holding(&apet[..0]));
+    check("L20", &o.is_ok());
+    check("L21", &any(&o));
+    // `o.pets.build("name" => "apet")`.
+    check("L23", &owner().validate_children(VaOwner::pets.holding(&apet)).is_ok());
 }
 
 #[tokio::test]
 async fn validations__length_validation__test_validates_size_of_association_using_within() {
     let _cx = Cx::new(&[]).await;
     // `within: 1..2`.
-    check("L29", &sized(0, Some(1), Some(2)).is_empty());
-    check("L30", &any(&sized(0, Some(1), Some(2))));
-    check("L33", &sized(1, Some(1), Some(2)).is_empty());
-    check("L36", &sized(3, Some(1), Some(2)).is_empty());
-    check("L37", &any(&sized(3, Some(1), Some(2))));
+    let owner = || VaOwnerWithin::new().name("nopets");
+    let pets = [
+        VaPet::new().name("apet"),
+        VaPet::new().name("apet"),
+        VaPet::new().name("apet"),
+    ];
+    let none = owner().validate_children(VaOwnerWithin::pets.holding(&pets[..0]));
+    check("L29", &none.is_ok());
+    check("L30", &any_within(&none));
+    check(
+        "L33",
+        &owner().validate_children(VaOwnerWithin::pets.holding(&pets[..1])).is_ok(),
+    );
+    let three = owner().validate_children(VaOwnerWithin::pets.holding(&pets));
+    check("L36", &three.is_ok());
+    check("L37", &any_within(&three));
 }
 
 #[tokio::test]
 async fn validations__length_validation__test_validates_size_of_association_utf8() {
     let _cx = Cx::new(&[]).await;
-    // The multibyte names are the owner's and the pet's own; the association's size is a count.
-    check("L43", &sized(0, Some(1), None).is_empty());
-    check("L44", &any(&sized(0, Some(1), None)));
-    check("L46", &sized(1, Some(1), None).is_empty());
+    let owner = || VaOwner::new().name("あいうえおかきくけこ");
+    let pets = [VaPet::new().name("あいうえおかきくけこ")];
+    let none = owner().validate_children(VaOwner::pets.holding(&pets[..0]));
+    check("L43", &none.is_ok());
+    check("L44", &any(&none));
+    check("L46", &owner().validate_children(VaOwner::pets.holding(&pets)).is_ok());
 }
 
 #[tokio::test]

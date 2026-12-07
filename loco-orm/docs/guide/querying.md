@@ -4351,3 +4351,19 @@ let errors = messages.translate::<Topic>(&errors);   // attribute, model, record
 
 `messages_and_human_names` in `tests/va_features.rs` runs it. One `Messages` is one locale; locale
 fallback (`en-US` to `en`) is a known gap (`i18n-locale`).
+
+### `validates_associated` and `validates_size_of` on a relation
+
+`size(min, max)` and `validate` are options of the relation. The owner is checked together with the
+children it holds, built or loaded; no association is read behind your back:
+
+```rust,ignore
+#[has_many(pets: Pet, foreign_key = owner_id, size(min = 1, max = 2))]   // validates_size_of
+#[belongs_to(topic: Topic, validate)]                                     // validates_associated
+
+owner.valid_with(Owner::pets.holding(&pets))?;                  // a stored owner
+NewOwner::validate_children(&shape, Owner::pets.holding(&pets))?; // a new one
+```
+
+A failure is filed under the relation: `is invalid`, `too_short`, `too_long`. A `Graph` checks `size(..)`
+over what is attached when it validates. `declarative_children` in `tests/va_features.rs` runs it.

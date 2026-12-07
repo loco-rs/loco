@@ -4728,6 +4728,22 @@ impl<'a> Generator<'a> {
 
                 #validate_with_new
 
+                /// `validate` and the children this record would be saved with, checked against
+                /// their relations' `validate` and `size(..)` (`valid?` with
+                /// `validates_associated` / `validates_size_of`).
+                pub fn validate_children(
+                    &self,
+                    children: impl #p::ChildCheck,
+                ) -> ::core::result::Result<(), #krate::error::ValidationErrors> {
+                    let mut errors = self.validate().err().unwrap_or_default();
+                    errors.children(children);
+                    if errors.is_empty() {
+                        ::core::result::Result::Ok(())
+                    } else {
+                        ::core::result::Result::Err(errors)
+                    }
+                }
+
                 /// Insert the row without reading it back: the number of rows
                 /// inserted, which is 1.
                 pub async fn insert<E>(self, db: &E) -> #p::Result<u64>
