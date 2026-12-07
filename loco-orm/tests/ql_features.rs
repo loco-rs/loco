@@ -292,7 +292,7 @@ async fn unique_checks(db: &Db, ddl: &[&str]) -> Result<()> {
     taken(&seen);
 
     // No unique index: the check runs on an unchanged record (Rails queries too).
-    let (_, count) = counted(&seen, || one.clone().change().body("x").validate_with(db)).await;
+    let (_, count) = counted(&seen, one.clone().change().body("x").validate_with(db)).await;
     assert_eq!(count, 1);
 
     // A unique index on the column: unchanged means no query.
@@ -301,16 +301,16 @@ async fn unique_checks(db: &Db, ddl: &[&str]) -> Result<()> {
         .await?;
     db.clear_schema_cache();
     taken(&seen);
-    let (_, count) = counted(&seen, || one.clone().change().body("x").validate_with(db)).await;
+    let (_, count) = counted(&seen, one.clone().change().body("x").validate_with(db)).await;
     assert_eq!(count, 0);
     // changing the column, or a new record, still asks
-    let (_, count) = counted(&seen, || one.clone().change().title("abc v2").validate_with(db)).await;
+    let (_, count) = counted(&seen, one.clone().change().title("abc v2").validate_with(db)).await;
     assert_eq!(count, 1);
-    let (_, count) = counted(&seen, || Item::new().title("new").validate_with(db)).await;
+    let (_, count) = counted(&seen, Item::new().title("new").validate_with(db)).await;
     assert_eq!(count, 1);
     // an explicit `case_sensitive` always asks
     let checked = CheckedItem::find(Id::new(*one.id.get()), db).await?;
-    let (_, count) = counted(&seen, || checked.change().body("x").validate_with(db)).await;
+    let (_, count) = counted(&seen, checked.change().body("x").validate_with(db)).await;
     assert_eq!(count, 1);
 
     // A partial index does not cover the rule
@@ -320,7 +320,7 @@ async fn unique_checks(db: &Db, ddl: &[&str]) -> Result<()> {
         .await?;
     db.clear_schema_cache();
     taken(&seen);
-    let (_, count) = counted(&seen, || one.clone().change().body("x").validate_with(db)).await;
+    let (_, count) = counted(&seen, one.clone().change().body("x").validate_with(db)).await;
     assert_eq!(count, 1);
 
     // The schema read is cached until `clear_schema_cache`
@@ -328,21 +328,20 @@ async fn unique_checks(db: &Db, ddl: &[&str]) -> Result<()> {
     raw::execute("CREATE UNIQUE INDEX ql_items_title ON ql_items (title)")
         .run(db)
         .await?;
-    let (_, count) = counted(&seen, || one.clone().change().body("x").validate_with(db)).await;
+    let (_, count) = counted(&seen, one.clone().change().body("x").validate_with(db)).await;
     assert_eq!(count, 1, "the cached read still says partial");
     db.clear_schema_cache();
-    let (_, count) = counted(&seen, || one.clone().change().body("x").validate_with(db)).await;
+    let (_, count) = counted(&seen, one.clone().change().body("x").validate_with(db)).await;
     assert_eq!(count, 0);
     Ok(())
 }
 
-async fn counted<F, Fut, T>(seen: &Seen, run: F) -> (T, usize)
+async fn counted<Fut, T>(seen: &Seen, run: Fut) -> (T, usize)
 where
-    F: FnOnce() -> Fut,
     Fut: std::future::Future<Output = T>,
 {
     taken(seen);
-    let out = run().await;
+    let out = run.await;
     (out, taken(seen).len())
 }
 
