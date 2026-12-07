@@ -367,6 +367,8 @@ pub mod rq;
 
 pub mod ij;
 
+pub mod ab;
+
 /// Rails models with associations (unit Q5), over the same tables as the skeletons.
 ///
 /// Keys are typed (`Id<Company>`), not the skeleton's bare integers, because a relation joins

@@ -804,6 +804,7 @@ async fn autosave_association__test_should_not_resave_destroyed_association() {
     if gap("relation-unloaded-sql") {
         return;
     }
+    unreachable!("known gap: relation-unloaded-sql");
 }
 
 #[tokio::test]

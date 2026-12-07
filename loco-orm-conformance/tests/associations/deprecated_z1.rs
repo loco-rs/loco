@@ -149,6 +149,7 @@ async fn associations__belongs_to_associations__test_build_association() {
     if gap("deprecated-build") {
         return;
     }
+    unreachable!("known gap: deprecated-build");
 }
 
 #[tokio::test]

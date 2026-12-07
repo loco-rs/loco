@@ -572,6 +572,7 @@ async fn associations__belongs_to_associations__test_failing_create() {
     if gap("association-state") {
         return;
     }
+    unreachable!("known gap: association-state");
 }
 
 #[tokio::test]
@@ -581,6 +582,7 @@ async fn associations__belongs_to_associations__test_belongs_to_with_touch_optio
     if gap("touch-relation") {
         return;
     }
+    unreachable!("known gap: touch-relation");
 }
 
 #[tokio::test]
@@ -589,6 +591,7 @@ async fn associations__belongs_to_associations__test_new_record_with_foreign_key
     if gap("draft-no-readers") {
         return;
     }
+    unreachable!("known gap: draft-no-readers");
 }
 
 #[tokio::test]
@@ -598,6 +601,7 @@ async fn associations__belongs_to_associations__test_should_set_foreign_key_on_c
     if gap("association-writers-memory") {
         return;
     }
+    unreachable!("known gap: association-writers-memory");
 }
 
 #[tokio::test]
@@ -626,6 +630,7 @@ async fn associations__belongs_to_associations__test_polymorphic_assignment_with
     if gap("morph-string-key") {
         return;
     }
+    unreachable!("known gap: morph-string-key");
 }
 
 #[tokio::test]
@@ -667,4 +672,5 @@ async fn associations__belongs_to_associations__test_polymorphic_assignment_with
     if gap("morph-string-key") {
         return;
     }
+    unreachable!("known gap: morph-string-key");
 }

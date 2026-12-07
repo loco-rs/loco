@@ -578,13 +578,6 @@ async fn associations__join_model__test_has_many_through_with_custom_primary_key
 }
 
 #[tokio::test]
-async fn associations__join_model__test_belongs_to_polymorphic_with_counter_cache() {
-    if gap("counter-cache-morph") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn associations__join_model__test_has_many_through_join_model_with_conditions() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;

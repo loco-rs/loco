@@ -780,14 +780,14 @@ async fn locking__test_no_locks_no_wait() {
 
 /// `Wheel`'s `belongs_to :wheelable, polymorphic: true, counter_cache: true, touch:
 /// :wheels_owned_at` keeps the car's `wheels_count`, lock and a named touch column in step;
-/// `#[morph_to]` has no `counter_cache` and no named touch column (`GAPS-PP.md`,
-/// `counter-cache-morph`).
+/// `touch` is a flag on `belongs_to` and `#[morph_to]`: there is no named touch column
+/// (`GAPS-PP.md`, `touch-named-column`; `counter_cache` on a morph is built, D197).
 #[tokio::test]
 async fn locking__test_counter_cache_with_touch_and_lock_version() {
-    if known_gap(OracleDialect::Sqlite, "counter-cache-morph")
-        || known_gap(OracleDialect::Postgres, "counter-cache-morph")
+    if known_gap(OracleDialect::Sqlite, "touch-named-column")
+        || known_gap(OracleDialect::Postgres, "touch-named-column")
     {
         return;
     }
-    unreachable!("known gap: counter-cache-morph");
+    unreachable!("known gap: touch-named-column");
 }
