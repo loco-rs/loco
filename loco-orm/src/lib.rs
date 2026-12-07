@@ -51,6 +51,7 @@ pub mod guide {
 pub mod scope;
 pub mod types;
 pub mod upsert;
+pub mod messages;
 pub mod validate;
 pub mod write;
 

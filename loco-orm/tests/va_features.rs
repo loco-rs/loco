@@ -151,7 +151,7 @@ async fn guide_model_validate(db: &Db) -> Result<()> {
     Ok(())
 }
 
-/// A generated `Uuid` key is filled before the INSERT by `create`, `insert_many` and `upsert`;
+/// A generated `Uuid` key is filled before the INSERT (run with `ORM_PG_URL` for the Postgres `uuid` column) by `create`, `insert_many` and `upsert`;
 /// a key the caller gives is kept.
 async fn generated_uuid_key(db: &Db) -> Result<()> {
     let a = Note::new().body("a").create(db).await?;
@@ -349,6 +349,33 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .await;
     assert!(matches!(up, Err(Error::Validation(_))));
     assert_eq!(Booking::query().count(db).await?, base);
+    // Positive cases write, and a reload shows the rows.
+    let rows = [booking!(10, 11), booking!(12, 13)];
+    db.transaction(async |tx| Booking::insert_many(rows).run(tx).await)
+        .await?;
+    assert_eq!(
+        Booking::filter(Booking::starts.eq(12)).first(db).await?.map(|b| b.ends),
+        Some(13)
+    );
+    Booking::upsert(booking!(20, 21))
+        .on_conflict(Booking::id)
+        .ignore()
+        .run(db)
+        .await?;
+    assert_eq!(
+        Booking::filter(Booking::starts.eq(20)).first(db).await?.map(|b| b.ends),
+        Some(21)
+    );
+    Booking::upsert_many([booking!(30, 31), booking!(40, 41)])
+        .on_conflict(Booking::id)
+        .ignore()
+        .run(db)
+        .await?;
+    assert_eq!(Booking::query().count(db).await?, base + 5);
+    assert_eq!(
+        Booking::filter(Booking::starts.eq(40)).first(db).await?.map(|b| b.ends),
+        Some(41)
+    );
     Ok(())
 }
 
@@ -376,4 +403,74 @@ async fn postgres() -> Result<()> {
         raw::execute(statement).run(&db).await?;
     }
     Ok(())
+}
+
+/// `%{attribute}` / `%{count}` in `message = ".."`, human names and the typed message catalog.
+#[test]
+fn messages_and_human_names() {
+    use loco_orm::messages::{HumanColumn, HumanName, Messages};
+    assert_eq!(Booking::human_name(), "Booking");
+    assert_eq!(Item::human_name(), "Item");
+    assert_eq!(Booking::note.human_name(), "Note");
+    assert_eq!(Item::owner_id.human_name(), "Owner");
+    assert_eq!(loco_orm::messages::humanize("PriceEstimate"), "Price estimate");
+    assert_eq!(loco_orm::messages::humanize("author_name"), "Author name");
+    let mut errors = ValidationErrors::new();
+    errors.add_kind_with(
+        Booking::note,
+        ErrorKind::TooShort { count: 2 },
+        "%{attribute} needs %{count} at least",
+    );
+    assert_eq!(errors.on(Booking::note).collect::<Vec<_>>(), ["Note needs 2 at least"]);
+
+    // Resolution order: attribute, model, record-wide, global, built-in.
+    let taken = ErrorKind::Taken;
+    let value = Some("title");
+    let plain = Messages::new();
+    assert_eq!(
+        plain.generate_message(Topic::title, &taken, None, value),
+        "has already been taken"
+    );
+    assert_eq!(
+        plain.generate_message(Topic::title, &taken, Some("custom message %{value}"), value),
+        "custom message title"
+    );
+    let global = Messages::new().default_message(&taken, "global taken");
+    assert_eq!(global.generate_message(Topic::title, &taken, None, value), "global taken");
+    let record = global.clone().message(&taken, "record taken");
+    assert_eq!(record.generate_message(Topic::title, &taken, None, value), "record taken");
+    let model = record.clone().model_message::<Topic>(&taken, "model taken");
+    assert_eq!(model.generate_message(Topic::title, &taken, None, value), "model taken");
+    let attribute = model.attribute_message(Topic::title, &taken, "attribute taken %{attribute}");
+    assert_eq!(
+        attribute.generate_message(Topic::title, &taken, None, value),
+        "attribute taken Title"
+    );
+    // Another model and another column fall back down the chain.
+    assert_eq!(
+        attribute.generate_message(Item::label, &taken, None, value),
+        "record taken"
+    );
+    assert_eq!(
+        attribute.generate_message(Topic::approved, &taken, None, value),
+        "model taken"
+    );
+
+    // `translate` rewrites built-in messages, keeps a rule's own, and `attribute_name` renames.
+    let mut errs = ValidationErrors::new();
+    errs.add_kind(Topic::title, taken.clone());
+    errs.add_kind_with(Topic::approved, taken, "mine");
+    let rewritten = attribute.translate::<Topic>(&errs);
+    assert_eq!(rewritten.on(Topic::title).collect::<Vec<_>>(), ["attribute taken Title"]);
+    assert_eq!(rewritten.on(Topic::approved).collect::<Vec<_>>(), ["mine"]);
+    let named = Messages::new().attribute_name(Topic::title, "headline");
+    assert_eq!(named.human_attribute_name(Topic::title), "headline");
+    assert_eq!(
+        Messages::new().record_invalid("fallback message").record_invalid_message(&errs),
+        "fallback message"
+    );
+    assert_eq!(
+        Messages::new().record_invalid_message(&errs),
+        errs.record_invalid_message()
+    );
 }

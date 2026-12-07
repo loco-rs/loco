@@ -693,9 +693,8 @@ async fn validations__uniqueness_validation__test_validate_straight_inheritance_
 
 use loco_orm_conformance::ar::va::{VaCondTopic, VaDayTopic};
 
-fn index_gap() -> bool {
-    known_gap(Dialect::Sqlite, "unique-validation-index")
-        || known_gap(Dialect::Postgres, "unique-validation-index")
+fn gap(slug: &str) -> bool {
+    known_gap(Dialect::Sqlite, slug) || known_gap(Dialect::Postgres, slug)
 }
 
 #[tokio::test]
@@ -750,26 +749,92 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_condi
     check("L546", &tomorrows.is_ok());
 }
 
-macro_rules! index_gap_row {
-    ($name:ident, $line:literal) => {
-        #[tokio::test]
-        async fn $name() {
-            // Rails L$line: unique-validation-index
-            if index_gap() {
-                return;
-            }
-            unreachable!("known gap: unique-validation-index");
-        }
-    };
+#[tokio::test]
+async fn validations__uniqueness_validation__test_changing_non_unique_attribute() {
+    // Rails L672
+    if gap("unique-validation-index") {
+        return;
+    }
+    unreachable!("known gap: unique-validation-index");
 }
 
-index_gap_row!(validations__uniqueness_validation__test_changing_non_unique_attribute, 672);
-index_gap_row!(validations__uniqueness_validation__test_changing_unique_attribute, 683);
-index_gap_row!(validations__uniqueness_validation__test_conditions, 706);
-index_gap_row!(validations__uniqueness_validation__test_case_sensitive, 717);
-index_gap_row!(validations__uniqueness_validation__test_partial_index, 728);
-index_gap_row!(validations__uniqueness_validation__test_non_unique_index, 741);
-index_gap_row!(validations__uniqueness_validation__test_scope, 752);
-index_gap_row!(validations__uniqueness_validation__test_uniqueness_on_relation, 768);
-index_gap_row!(validations__uniqueness_validation__test_index_of_columns_list_and_extra_columns, 815);
-index_gap_row!(validations__uniqueness_validation__test_expression_index, 827);
+#[tokio::test]
+async fn validations__uniqueness_validation__test_changing_unique_attribute() {
+    // Rails L683
+    if gap("unique-validation-index") {
+        return;
+    }
+    unreachable!("known gap: unique-validation-index");
+}
+
+#[tokio::test]
+async fn validations__uniqueness_validation__test_conditions() {
+    // Rails L706
+    if gap("unique-validation-index") {
+        return;
+    }
+    unreachable!("known gap: unique-validation-index");
+}
+
+#[tokio::test]
+async fn validations__uniqueness_validation__test_case_sensitive() {
+    // Rails L717
+    if gap("unique-validation-index") {
+        return;
+    }
+    unreachable!("known gap: unique-validation-index");
+}
+
+#[tokio::test]
+async fn validations__uniqueness_validation__test_partial_index() {
+    // Rails L728
+    if gap("unique-validation-index") {
+        return;
+    }
+    unreachable!("known gap: unique-validation-index");
+}
+
+#[tokio::test]
+async fn validations__uniqueness_validation__test_non_unique_index() {
+    // Rails L741
+    if gap("unique-validation-index") {
+        return;
+    }
+    unreachable!("known gap: unique-validation-index");
+}
+
+#[tokio::test]
+async fn validations__uniqueness_validation__test_scope() {
+    // Rails L752
+    if gap("unique-validation-index") {
+        return;
+    }
+    unreachable!("known gap: unique-validation-index");
+}
+
+#[tokio::test]
+async fn validations__uniqueness_validation__test_uniqueness_on_relation() {
+    // Rails L768
+    if gap("unique-validation-index") {
+        return;
+    }
+    unreachable!("known gap: unique-validation-index");
+}
+
+#[tokio::test]
+async fn validations__uniqueness_validation__test_index_of_columns_list_and_extra_columns() {
+    // Rails L815
+    if gap("unique-validation-index") {
+        return;
+    }
+    unreachable!("known gap: unique-validation-index");
+}
+
+#[tokio::test]
+async fn validations__uniqueness_validation__test_expression_index() {
+    // Rails L827
+    if gap("unique-validation-index") {
+        return;
+    }
+    unreachable!("known gap: unique-validation-index");
+}

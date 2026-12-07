@@ -6,6 +6,14 @@ use loco_orm::error::ValidationErrors;
 use loco_orm_conformance::ar::va::*;
 use loco_orm_conformance::prelude::*;
 
+fn gap(slug: &str) -> bool {
+    loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, slug)
+        || loco_orm_conformance::oracle::known_gap(
+            loco_orm_conformance::oracle::Dialect::Postgres,
+            slug,
+        )
+}
+
 const FIXTURES: &[&str] = &["owners", "pets"];
 
 fn sized(len: usize, min: Option<usize>, max: Option<usize>) -> ValidationErrors {
@@ -53,14 +61,8 @@ async fn validations__length_validation__test_validates_size_of_association_utf8
 #[tokio::test]
 async fn validations__length_validation__test_validates_size_of_respects_records_marked_for_destruction(
 ) {
-    // Rails L49: marked-for-destruction-flag
-    if loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Sqlite,
-        "marked-for-destruction-flag",
-    ) || loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "marked-for-destruction-flag",
-    ) {
+    // Rails L49
+    if gap("marked-for-destruction-flag") {
         return;
     }
     unreachable!("known gap: marked-for-destruction-flag");

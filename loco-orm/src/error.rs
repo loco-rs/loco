@@ -115,6 +115,20 @@ pub enum ErrorKind {
 }
 
 impl ErrorKind {
+    /// The `%{count}` of the kind, when it has one.
+    #[must_use]
+    pub fn count(&self) -> Option<String> {
+        match self {
+            Self::TooShort { count } | Self::TooLong { count } | Self::WrongLength { count } => {
+                Some(count.to_string())
+            }
+            Self::GreaterThanOrEqualTo { count } | Self::LessThanOrEqualTo { count } => {
+                Some(count.clone())
+            }
+            _ => None,
+        }
+    }
+
     /// Rails' error type, the stable name an API puts in a 422 body: `blank`, `present`,
     /// `too_short`, `too_long`, `wrong_length`, `greater_than_or_equal_to`,
     /// `less_than_or_equal_to`, `inclusion`, `exclusion`, `invalid`, `taken`, `not_a_number`, `custom`.
@@ -203,8 +217,16 @@ impl ValidationErrors {
     /// Record a typed failure for a column with a message of your own
     /// (Rails `errors.add(:title, :blank, message: "Empty")`).
     pub fn add_kind_with<C: ErrorKey>(&mut self, column: C, kind: ErrorKind, message: &str) {
-        self.errors
-            .push((column.error_key().to_string(), kind, message.to_owned()));
+        // `%{attribute}` and `%{count}` are filled in (D221); `%{value}` only through
+        // `Messages::generate_message`, which is given the value.
+        let key = column.error_key();
+        let message = crate::messages::interpolate(
+            message,
+            Some(&crate::messages::humanize(key)),
+            kind.count().as_deref(),
+            None,
+        );
+        self.errors.push((key.to_string(), kind, message));
     }
 
     /// The kinds recorded for a column: `errors.kinds_on(Topic::title)`
@@ -266,7 +288,7 @@ impl ValidationErrors {
     }
 
     /// File a failure as is.
-    pub(crate) fn push_entry(&mut self, name: String, kind: ErrorKind, message: String) {
+    pub fn push_entry(&mut self, name: String, kind: ErrorKind, message: String) {
         self.errors.push((name, kind, message));
     }
 
