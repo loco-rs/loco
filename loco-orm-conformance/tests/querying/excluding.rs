@@ -33,13 +33,23 @@ async fn excluding__test_result_set_does_not_include_single_excluded_record() {
     // `Post.excluding(@post)`: the relation, then its rows as an array.
     let relation = || RqPost::query().excluding([&welcome]);
     check_relation_sql("L14", &Sql::of(&relation(), cx.db().dialect()));
-    check("L14/2:refute", &relation().contains(welcome.key(), &tx).await);
-    let records = relation().order_by(RqPost::id.asc()).all(&tx).await.unwrap();
+    check(
+        "L14/2:refute",
+        &relation().contains(welcome.key(), &tx).await,
+    );
+    let records = relation()
+        .order_by(RqPost::id.asc())
+        .all(&tx)
+        .await
+        .unwrap();
     check_unordered("L15", &records);
     check("L15/2:refute", &records.iter().any(|p| p.id == welcome.id));
     // `Post.without(@post)` is Rails' alias of `excluding`.
     check_relation_sql("L17", &Sql::of(&relation(), cx.db().dialect()));
-    check("L17/2:refute", &relation().contains(welcome.key(), &tx).await);
+    check(
+        "L17/2:refute",
+        &relation().contains(welcome.key(), &tx).await,
+    );
 }
 
 #[tokio::test]
@@ -50,9 +60,15 @@ async fn excluding__test_result_set_does_not_include_collection_of_excluded_reco
     let thinking = post(fixtures::posts::THINKING, &tx).await;
     let relation = || RqPost::query().excluding([&welcome, &thinking]);
     check_relation_sql("L22", &Sql::of(&relation(), cx.db().dialect()));
-    check("L22/2:refute", &relation().contains(welcome.key(), &tx).await);
+    check(
+        "L22/2:refute",
+        &relation().contains(welcome.key(), &tx).await,
+    );
     check_relation_sql("L23", &Sql::of(&relation(), cx.db().dialect()));
-    check("L23/2:refute", &relation().contains(thinking.key(), &tx).await);
+    check(
+        "L23/2:refute",
+        &relation().contains(thinking.key(), &tx).await,
+    );
 }
 
 #[tokio::test]
@@ -77,8 +93,8 @@ async fn excluding__test_result_set_does_not_include_collection_of_excluded_reco
 }
 
 #[tokio::test]
-async fn excluding__test_result_set_does_not_include_collection_of_excluded_records_from_a_loaded_query()
-{
+async fn excluding__test_result_set_does_not_include_collection_of_excluded_records_from_a_loaded_query(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let welcome = post(fixtures::posts::WELCOME, &tx).await;
@@ -135,14 +151,20 @@ async fn excluding__test_result_set_through_association_does_not_include_single_
     let more_greetings = comment(fixtures::comments::MORE_GREETINGS, &tx).await;
     let relation = || welcome.related(RqPost::comments).excluding([&greetings]);
     check_relation_sql("L61", &Sql::of(&relation(), cx.db().dialect()));
-    check("L61/2:refute", &relation().contains(greetings.key(), &tx).await);
+    check(
+        "L61/2:refute",
+        &relation().contains(greetings.key(), &tx).await,
+    );
     check_relation_sql("L62", &Sql::of(&relation(), cx.db().dialect()));
-    check("L62/2:assert", &relation().contains(more_greetings.key(), &tx).await);
+    check(
+        "L62/2:assert",
+        &relation().contains(more_greetings.key(), &tx).await,
+    );
 }
 
 #[tokio::test]
-async fn excluding__test_result_set_through_association_does_not_include_collection_of_excluded_records()
-{
+async fn excluding__test_result_set_through_association_does_not_include_collection_of_excluded_records(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let welcome = post(fixtures::posts::WELCOME, &tx).await;
@@ -154,14 +176,20 @@ async fn excluding__test_result_set_through_association_does_not_include_collect
             .excluding([&greetings, &more_greetings])
     };
     check_relation_sql("L69", &Sql::of(&relation(), cx.db().dialect()));
-    check("L69/2:refute", &relation().contains(greetings.key(), &tx).await);
+    check(
+        "L69/2:refute",
+        &relation().contains(greetings.key(), &tx).await,
+    );
     check_relation_sql("L70", &Sql::of(&relation(), cx.db().dialect()));
-    check("L70/2:refute", &relation().contains(more_greetings.key(), &tx).await);
+    check(
+        "L70/2:refute",
+        &relation().contains(more_greetings.key(), &tx).await,
+    );
 }
 
 #[tokio::test]
-async fn excluding__test_result_set_through_association_does_not_include_collection_of_excluded_records_from_a_relation()
-{
+async fn excluding__test_result_set_through_association_does_not_include_collection_of_excluded_records_from_a_relation(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let welcome = post(fixtures::posts::WELCOME, &tx).await;
@@ -191,8 +219,8 @@ async fn excluding__test_result_set_through_association_does_not_include_collect
 }
 
 #[tokio::test]
-async fn excluding__test_result_set_through_association_does_not_include_collection_of_excluded_records_from_a_loaded_relation()
-{
+async fn excluding__test_result_set_through_association_does_not_include_collection_of_excluded_records_from_a_loaded_relation(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let welcome = post(fixtures::posts::WELCOME, &tx).await;
@@ -251,37 +279,54 @@ async fn excluding__test_does_not_exclude_records_when_no_arguments() {
 }
 
 #[tokio::test]
-async fn excluding__test_result_set_does_not_include_excluded_records_for_a_composite_primary_key_model()
-{
+async fn excluding__test_result_set_does_not_include_excluded_records_for_a_composite_primary_key_model(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let excluded = CpkBook::find((550_090_038, 342_015_473), &tx).await.unwrap();
-    let other = CpkBook::find((550_090_038, 385_957_113), &tx).await.unwrap();
-    let relation = || {
-        CpkBook::filter(CpkBook::author_id.eq(excluded.author_id)).excluding([&excluded])
-    };
+    let excluded = CpkBook::find((550_090_038, 342_015_473), &tx)
+        .await
+        .unwrap();
+    let other = CpkBook::find((550_090_038, 385_957_113), &tx)
+        .await
+        .unwrap();
+    let relation =
+        || CpkBook::filter(CpkBook::author_id.eq(excluded.author_id)).excluding([&excluded]);
     check_relation_sql("L117", &Sql::of(&relation(), cx.db().dialect()));
-    check("L117/2:refute", &relation().contains(excluded.key(), &tx).await);
+    check(
+        "L117/2:refute",
+        &relation().contains(excluded.key(), &tx).await,
+    );
     check_relation_sql("L118", &Sql::of(&relation(), cx.db().dialect()));
-    check("L118/2:assert", &relation().contains(other.key(), &tx).await);
+    check(
+        "L118/2:assert",
+        &relation().contains(other.key(), &tx).await,
+    );
 }
 
 #[tokio::test]
-async fn excluding__test_result_set_does_not_include_excluded_records_from_a_query_for_a_composite_primary_key_model()
-{
+async fn excluding__test_result_set_does_not_include_excluded_records_from_a_query_for_a_composite_primary_key_model(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let excluded = CpkBook::find((550_090_038, 342_015_473), &tx).await.unwrap();
-    let other = CpkBook::find((550_090_038, 385_957_113), &tx).await.unwrap();
+    let excluded = CpkBook::find((550_090_038, 342_015_473), &tx)
+        .await
+        .unwrap();
+    let other = CpkBook::find((550_090_038, 385_957_113), &tx)
+        .await
+        .unwrap();
     // `Cpk::Book.where(id: excluded.id)`: on a composite key Rails reads the query's keys, then
     // writes `NOT (author_id = ? AND id = ?)`: the same two steps here.
     let query = CpkBook::query().filter_keys([excluded.key()]);
     let keys = query.all(&tx).await.unwrap();
-    let relation = || {
-        CpkBook::filter(CpkBook::author_id.eq(excluded.author_id)).excluding(&keys)
-    };
+    let relation = || CpkBook::filter(CpkBook::author_id.eq(excluded.author_id)).excluding(&keys);
     check_relation_sql("L127", &Sql::of(&relation(), cx.db().dialect()));
-    check("L127/2:refute", &relation().contains(excluded.key(), &tx).await);
+    check(
+        "L127/2:refute",
+        &relation().contains(excluded.key(), &tx).await,
+    );
     check_relation_sql("L128", &Sql::of(&relation(), cx.db().dialect()));
-    check("L128/2:assert", &relation().contains(other.key(), &tx).await);
+    check(
+        "L128/2:assert",
+        &relation().contains(other.key(), &tx).await,
+    );
 }

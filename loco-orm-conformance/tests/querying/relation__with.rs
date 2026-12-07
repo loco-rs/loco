@@ -15,13 +15,11 @@ fn raw(ids: Vec<Id<RqPost>>) -> Vec<i64> {
 
 /// `Post.where("legacy_comments_count > 0")` as the common table `posts_with_comments`.
 fn posts_with_comments() -> Query<RqPostsWithComments, RqPostsWithComments, ()> {
-    Query::<RqPostsWithComments>::cte(
-        RqPost::filter(RqPost::legacy_comments_count.gt(0)).select((
-            RqPost::id,
-            RqPost::tags_count,
-            RqPost::legacy_comments_count,
-        )),
-    )
+    Query::<RqPostsWithComments>::cte(RqPost::filter(RqPost::legacy_comments_count.gt(0)).select((
+        RqPost::id,
+        RqPost::tags_count,
+        RqPost::legacy_comments_count,
+    )))
 }
 
 /// `Post.where("tags_count > 0")` as the common table `posts_with_tags`.
@@ -43,8 +41,8 @@ async fn relation__with__test_with_when_hash_is_passed_as_an_argument() {
 }
 
 #[tokio::test]
-async fn relation__with__test_with_when_hash_with_multiple_elements_of_different_type_is_passed_as_an_argument()
-{
+async fn relation__with__test_with_when_hash_with_multiple_elements_of_different_type_is_passed_as_an_argument(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // posts_with_tags -> posts_with_tags_and_truthy (`WHERE 1=1`) -> posts_with_tags_and_comments
@@ -112,13 +110,12 @@ async fn relation__with__test_multiple_duplicate_with_calls() {
     let tx = cx.tx().await;
     // `.with(posts_with_tags: q, one_more_posts_with_tags: q).with(posts_with_tags: q)`: the
     // repeated name is one definition; the extra table is defined and not read.
-    let one_more = Query::<RqOneMoreWithTags>::cte(
-        RqPost::filter(RqPost::tags_count.gt(0)).select((
+    let one_more =
+        Query::<RqOneMoreWithTags>::cte(RqPost::filter(RqPost::tags_count.gt(0)).select((
             RqPost::id,
             RqPost::tags_count,
             RqPost::legacy_comments_count,
-        )),
-    );
+        )));
     let relation = posts_with_tags()
         .with_cte(&one_more)
         .with_cte(&posts_with_tags());
@@ -166,7 +163,11 @@ async fn relation__with__test_with_when_passing_arrays() {
     let tx = cx.tx().await;
     // Three selects under one name are a `UNION ALL`: a post in two of them is listed twice.
     let rows = |q: Query<RqPost, RqPost, ()>| {
-        q.select((RqPost::id, RqPost::tags_count, RqPost::legacy_comments_count))
+        q.select((
+            RqPost::id,
+            RqPost::tags_count,
+            RqPost::legacy_comments_count,
+        ))
     };
     let all = Query::<RqPostsSpecialOrTagsOrComments>::cte(
         rows(RqPost::filter(RqPost::type_.eq("SpecialPost")))
@@ -232,9 +233,8 @@ async fn relation__with__test_with_joins() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Post.with(commented_posts: Comment.select(:post_id).distinct).joins(:commented_posts)`.
-    let commented = Query::<RqCommentedPosts>::cte(
-        RqComment::query().distinct().select(RqComment::post_id),
-    );
+    let commented =
+        Query::<RqCommentedPosts>::cte(RqComment::query().distinct().select(RqComment::post_id));
     let ids = RqPost::query()
         .with_cte(&commented)
         .join_on::<RqCommentedPosts, _, _>(RqCommentedPosts::post_id.eq(RqPost::id))
@@ -250,9 +250,8 @@ async fn relation__with__test_with_joins() {
 async fn relation__with__test_with_left_joins() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let commented = Query::<RqCommentedPosts>::cte(
-        RqComment::query().distinct().select(RqComment::post_id),
-    );
+    let commented =
+        Query::<RqCommentedPosts>::cte(RqComment::query().distinct().select(RqComment::post_id));
     // `.left_outer_joins(:commented_posts).select("posts.*, commented_posts.post_id as has_comments")`.
     let records = RqPost::query()
         .with_cte(&commented)

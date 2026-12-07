@@ -118,7 +118,10 @@ async fn guide_excluding_page(db: &Db) -> Result<()> {
 
     // One record: `id != ?`. Several: `id NOT IN (..)`. None: every row.
     let one = Book::query().excluding([&books[0]]);
-    assert_eq!(titles(one.clone().order_by(Book::id).all(db).await?), ["B", "C", "D"]);
+    assert_eq!(
+        titles(one.clone().order_by(Book::id).all(db).await?),
+        ["B", "C", "D"]
+    );
     assert!(!one.contains(books[0].id, db).await?);
     let two = Book::query().excluding([&books[0], &books[1]]);
     assert_eq!(titles(two.order_by(Book::id).all(db).await?), ["C", "D"]);
@@ -133,7 +136,10 @@ async fn guide_excluding_page(db: &Db) -> Result<()> {
     assert_eq!(titles(rest.all(db).await?), ["A", "C", "D"]);
 
     // A composite key: `NOT (shop_id = ? AND id = ?)`.
-    let orders = Order::query().order_by((Order::shop_id, Order::id)).all(db).await?;
+    let orders = Order::query()
+        .order_by((Order::shop_id, Order::id))
+        .all(db)
+        .await?;
     let others = Order::filter(Order::shop_id.eq(1))
         .excluding([&orders[0]])
         .all(db)
@@ -191,7 +197,10 @@ async fn guide_composite_delete_page(db: &Db) -> Result<()> {
     // `(shop_id, id) IN (SELECT shop_id, id FROM .. JOIN ..)`: orders 1 of shop 1 and of shop 2
     // both match the join (it compares `id` only); every row of the key goes.
     assert_eq!(signed_by_ada().delete_all(db).await?, 2);
-    let left = Order::query().order_by((Order::shop_id, Order::id)).all(db).await?;
+    let left = Order::query()
+        .order_by((Order::shop_id, Order::id))
+        .all(db)
+        .await?;
     assert_eq!(left.len(), 1);
     assert_eq!((left[0].shop_id, left[0].id), (1, 2));
     Ok(())
@@ -233,7 +242,10 @@ async fn excluding_sql() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
     seed(&db, &SQLITE_DDL).await?;
     let books = Book::query().order_by(Book::id).all(&db).await?;
-    let orders = Order::query().order_by((Order::shop_id, Order::id)).all(&db).await?;
+    let orders = Order::query()
+        .order_by((Order::shop_id, Order::id))
+        .all(&db)
+        .await?;
     same(
         sql(|d| Book::query().excluding([&books[0]]).to_sql(d)),
         "SELECT \"rq_books\".\"id\", \"rq_books\".\"title\", \"rq_books\".\"format\" FROM \"rq_books\" WHERE \"rq_books\".\"id\" <> ?",

@@ -315,12 +315,10 @@ impl RqPost {
     /// `scope :with_tags_cte, -> { with(posts_with_tags: where("tags_count > 0")).from("posts_with_tags AS posts") }`.
     #[must_use]
     pub fn with_tags_cte() -> Query<RqPostsWithTags, RqPostsWithTags, ()> {
-        Query::<RqPostsWithTags>::cte(
-            RqPost::filter(RqPost::tags_count.gt(0)).select((
-                RqPost::id,
-                RqPost::tags_count,
-                RqPost::legacy_comments_count,
-            )),
-        )
+        Query::<RqPostsWithTags>::cte(RqPost::filter(RqPost::tags_count.gt(0)).select((
+            RqPost::id,
+            RqPost::tags_count,
+            RqPost::legacy_comments_count,
+        )))
     }
 }

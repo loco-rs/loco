@@ -134,8 +134,15 @@ async fn relation__delete_all__test_delete_all_with_group_by_and_having_without_
         .having(max(RqPost::legacy_comments_count).ge(3));
     // Only the rows that survive the HAVING filter are deleted, not every row.
     check("L92", &relation.delete_all(&tx).await.map(n));
-    for (line, post) in [("L94", &created[0]), ("L95", &created[1]), ("L96", &created[2])] {
-        check(line, &RqPost::filter(RqPost::id.eq(post.id)).exists(&tx).await);
+    for (line, post) in [
+        ("L94", &created[0]),
+        ("L95", &created[1]),
+        ("L96", &created[2]),
+    ] {
+        check(
+            line,
+            &RqPost::filter(RqPost::id.eq(post.id)).exists(&tx).await,
+        );
     }
 }
 
@@ -232,8 +239,14 @@ async fn relation__delete_all__test_delete_all_with_order_and_limit_deletes_subs
     check("L143", &limited().size(&tx).await.map(n));
     check("L144", &limited().limit(2).size(&tx).await.map(n));
     check("L145", &limited().delete_all(&tx).await.map(n));
-    check_err("L146", &RqPost::find(Id::new(fixtures::posts::WELCOME), &tx).await);
-    check("L147", &RqPost::find(Id::new(fixtures::posts::THINKING), &tx).await);
+    check_err(
+        "L146",
+        &RqPost::find(Id::new(fixtures::posts::WELCOME), &tx).await,
+    );
+    check(
+        "L147",
+        &RqPost::find(Id::new(fixtures::posts::THINKING), &tx).await,
+    );
 }
 
 #[tokio::test]
@@ -250,8 +263,14 @@ async fn relation__delete_all__test_delete_all_with_order_and_limit_and_offset_d
     check("L153", &limited().size(&tx).await.map(n));
     check("L154", &limited().limit(2).size(&tx).await.map(n));
     check("L155", &limited().delete_all(&tx).await.map(n));
-    check_err("L156", &RqPost::find(Id::new(fixtures::posts::THINKING), &tx).await);
-    check("L157", &RqPost::find(Id::new(fixtures::posts::WELCOME), &tx).await);
+    check_err(
+        "L156",
+        &RqPost::find(Id::new(fixtures::posts::THINKING), &tx).await,
+    );
+    check(
+        "L157",
+        &RqPost::find(Id::new(fixtures::posts::WELCOME), &tx).await,
+    );
 }
 
 #[tokio::test]

@@ -16,7 +16,11 @@ fn ids(posts: &[RqPost]) -> Vec<i64> {
 async fn books_with_format(formats: &[Option<&str>], tx: &Transaction<'_>) {
     RqBook::query().all_rows().delete_all(tx).await.unwrap();
     for format in formats {
-        RqBook::new().format(format.map(str::to_owned)).create(tx).await.unwrap();
+        RqBook::new()
+            .format(format.map(str::to_owned))
+            .create(tx)
+            .await
+            .unwrap();
     }
 }
 
@@ -156,9 +160,8 @@ async fn relation__field_ordered_values__test_in_order_of_with_nil() {
 async fn relation__field_ordered_values__test_in_order_of_with_filter_false() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let relation = || {
-        RqPost::query().in_order_of_unfiltered(RqPost::id, [Id::new(3), Id::new(4), Id::new(1)])
-    };
+    let relation =
+        || RqPost::query().in_order_of_unfiltered(RqPost::id, [Id::new(3), Id::new(4), Id::new(1)]);
     let (first, sql) = capture(relation().limit(3).all(&tx)).await;
     check("L117", &ids(&first.unwrap()));
     check_sql("L117", &sql);
