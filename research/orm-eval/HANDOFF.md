@@ -48,7 +48,9 @@ You are the coordinator of the Loco ORM build. Run `/orm-resume` and follow this
     - HM: has_many_associations. D201 §104, session_01GMTETfgbNgkAH8Tv23e6wj.
   - 04:36: verify 50 green (2813/2860; IJ+CD), pushed, status page 1796620132-54e9. RQ accepted round 2 and merged locally (0e8c30d), verify b4fyh1pp9 (scratchpad v-rq.txt). FC sent back round 1 (guide §100 + §103).
   - 05:20: verify 51 green (RQ; 2858/2905), pushed. RT sent back (ruling D199: find_by = take; find_or_create_by objection withdrawn, Rails 8.1 relation.rb:231).
-  - Running: FC (round 1 fixes), RT (round 1 fixes), AB, HM. Next: D202, §105.
+    - HT: has_many_through. D202 §105, session_01GMTETfg1tvUpDbwGH2o9Q9.
+  - 05:10: FC accepted round 2, merged locally (53b8909), verify b9944fkol (scratchpad v-fc.txt).
+  - Running: RT (round 1 fixes), AB, HM, HT. Next: D203, §106.
 - 01:35: Verify 48 is GREEN after the EN merge. KPI 2: sqlite 2690/3898 (69.0%), pg 2738/3940 (69.5%). KPI 4: 0 of 3519. KPI 5: 159/159. The status page is republished (1796620132-54e9).
   - SC (D193) is sent back. The oracle expected_of masking must be gated: a timestamp attribute, on a flagged row, with a non-null string value. SC also owes oracle unit tests and a full-suite tally against verify 47. The rest is test fixes plus 3-4 cheap inverse ports.
   - NA (D194) is sent back: the assert_empty value checks, the negative presence case, and the na justifications.
