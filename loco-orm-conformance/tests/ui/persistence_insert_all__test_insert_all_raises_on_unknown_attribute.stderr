@@ -1,0 +1,49 @@
+error[E0599]: no method named `unknown_attribute` found for struct `NewBook<State>` in the current scope
+  --> tests/ui/persistence_insert_all__test_insert_all_raises_on_unknown_attribute.rs:14:36
+   |
+ 7 | #[model(table = "books")]
+   | ------------------------- method `unknown_attribute` not found for this struct
+...
+14 |     Book::insert_many([Book::new().unknown_attribute("Test")], db).await?;
+   |                                    ^^^^^^^^^^^^^^^^^
+   |
+help: there is a method `attribute` with a similar name
+   |
+14 -     Book::insert_many([Book::new().unknown_attribute("Test")], db).await?;
+14 +     Book::insert_many([Book::new().attribute("Test")], db).await?;
+   |
+
+error[E0061]: this function takes 1 argument but 2 arguments were supplied
+  --> tests/ui/persistence_insert_all__test_insert_all_raises_on_unknown_attribute.rs:14:5
+   |
+14 |     Book::insert_many([Book::new().unknown_attribute("Test")], db).await?;
+   |     ^^^^^^^^^^^^^^^^^                                          -- unexpected argument #2 of type `&loco_orm::Db`
+   |
+note: associated function defined here
+  --> tests/ui/persistence_insert_all__test_insert_all_raises_on_unknown_attribute.rs:7:1
+   |
+ 7 | #[model(table = "books")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: remove the extra argument
+   |
+14 -     Book::insert_many([Book::new().unknown_attribute("Test")], db).await?;
+14 +     Book::insert_many([Book::new().unknown_attribute("Test")]).await?;
+   |
+
+error[E0277]: `InsertMany<Book>` is not a future
+  --> tests/ui/persistence_insert_all__test_insert_all_raises_on_unknown_attribute.rs:14:68
+   |
+14 |     Book::insert_many([Book::new().unknown_attribute("Test")], db).await?;
+   |     -------------------------------------------------------------- ^^^^^ `InsertMany<Book>` is not a future
+   |     |
+   |     this call returns `InsertMany<Book>`
+   |
+   = help: the trait `Future` is not implemented for `InsertMany<Book>`
+   = note: InsertMany<Book> must be a future or must implement `IntoFuture` to be awaited
+   = note: required for `InsertMany<Book>` to implement `IntoFuture`
+help: remove the `.await`
+   |
+14 -     Book::insert_many([Book::new().unknown_attribute("Test")], db).await?;
+14 +     Book::insert_many([Book::new().unknown_attribute("Test")], db)?;
+   |

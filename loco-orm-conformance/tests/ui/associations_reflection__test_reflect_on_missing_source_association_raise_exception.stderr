@@ -1,0 +1,8 @@
+error[E0599]: no associated function or constant named `missing_source` found for struct `Department` in the current scope
+  --> tests/ui/associations_reflection__test_reflect_on_missing_source_association_raise_exception.rs:23:62
+   |
+ 9 | pub struct Department {
+   | --------------------- associated function or constant `missing_source` not found for this struct
+...
+23 | #[has_many(lost_items: Chef, through = departments, source = missing_source)]
+   |                                                              ^^^^^^^^^^^^^^ associated function or constant not found in `Department`

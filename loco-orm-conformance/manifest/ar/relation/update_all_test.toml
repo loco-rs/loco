@@ -171,7 +171,9 @@ area = "querying"
 ruby = "test_update_all_with_left_joins_unqualified_set_reference_is_ambiguous"
 class = "UpdateAllTest"
 kind = "def"
-status = "compile-fail"
+status = "na(R03)"
+decision = "D212"
+tags = ["d212:was:compile-fail"]
 
 [[test]]
 id = "relation__update_all__test_update_all_with_left_joins_unqualified_where_reference_is_ambiguous"
@@ -180,7 +182,9 @@ area = "querying"
 ruby = "test_update_all_with_left_joins_unqualified_where_reference_is_ambiguous"
 class = "UpdateAllTest"
 kind = "def"
-status = "compile-fail"
+status = "na(R03)"
+decision = "D212"
+tags = ["d212:was:compile-fail"]
 
 [[test]]
 id = "relation__update_all__test_update_all_with_includes"

@@ -1,0 +1,28 @@
+error[E0277]: column `person::lock_version` is `i32` and NOT NULL; it cannot take `Option<_>`
+  --> tests/ui/persistence_locking__test_lock_new_when_explicitly_passing_nil.rs:15:52
+   |
+15 |     Person::new().first_name("anika").lock_version(None).create(db).await
+   |                                       ------------ ^^^^ expected a `i32` value
+   |                                       |
+   |                                       required by a bound introduced by this call
+   |
+   = help: the trait `loco_orm::expr::Value<person::lock_version, i32>` is not implemented for `Option<_>`
+   = help: the following other types implement trait `loco_orm::expr::Value<X, T>`:
+             `&String` implements `loco_orm::expr::Value<X, String>`
+             `&[&str]` implements `loco_orm::expr::Value<X, Vec<String>>`
+             `&[T]` implements `loco_orm::expr::Value<X, Vec<T>>`
+             `&[u8]` implements `loco_orm::expr::Value<X, Vec<u8>>`
+             `&loco_orm::Id<M, K>` implements `loco_orm::expr::Value<X, loco_orm::Id<M, K>>`
+             `&str` implements `loco_orm::expr::Value<X, String>`
+             `String` implements `loco_orm::expr::Value<X, String>`
+             `Vec<&str>` implements `loco_orm::expr::Value<X, Vec<String>>`
+           and $N others
+note: required by a bound in `NewPerson::<State>::lock_version`
+  --> tests/ui/persistence_locking__test_lock_new_when_explicitly_passing_nil.rs:6:1
+   |
+ 6 | #[model(table = "people")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `NewPerson::<State>::lock_version`
+...
+11 |     pub lock_version: i32,
+   |         ------------ required by a bound in this associated function
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

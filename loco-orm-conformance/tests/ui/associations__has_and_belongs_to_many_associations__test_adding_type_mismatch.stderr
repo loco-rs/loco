@@ -1,0 +1,15 @@
+error[E0308]: mismatched types
+  --> tests/ui/associations__has_and_belongs_to_many_associations__test_adding_type_mismatch.rs:17:43
+   |
+17 |     jamis.assoc(Developer::projects).push(&1, db).await
+   |                                      ---- ^^ expected `&Project`, found `&{integer}`
+   |                                      |
+   |                                      arguments to this method are incorrect
+   |
+   = note: expected reference `&Project`
+              found reference `&{integer}`
+note: method defined here
+  --> $WORKSPACE/loco-orm/src/write/assoc.rs
+   |
+   |     pub async fn push<E>(&self, target: &R::Target, db: &E) -> Result<()>
+   |                  ^^^^

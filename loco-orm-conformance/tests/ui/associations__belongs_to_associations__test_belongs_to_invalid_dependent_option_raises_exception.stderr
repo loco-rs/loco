@@ -1,0 +1,5 @@
+error: a `belongs_to` `dependent` is `delete` (through the target's own delete) or `delete_all` (one DELETE), run after the owner's DELETE
+  --> tests/ui/associations__belongs_to_associations__test_belongs_to_invalid_dependent_option_raises_exception.rs:12:65
+   |
+12 | #[belongs_to(special_author_address: AuthorAddress, dependent = nullify)]
+   |                                                                 ^^^^^^^

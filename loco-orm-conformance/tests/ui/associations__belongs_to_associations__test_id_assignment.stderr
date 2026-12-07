@@ -1,0 +1,21 @@
+error[E0277]: column `client::firm_id` is `loco_orm::Id<Firm>`; it cannot be compared with `Firm`
+  --> tests/ui/associations__belongs_to_associations__test_id_assignment.rs:27:5
+   |
+27 |     client.change().firm_id(apple).update(db).await
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `loco_orm::Id<Firm>` or an expression of that type
+   |
+help: the trait `loco_orm::expr::Operand<client::firm_id, loco_orm::Id<Firm>>` is not implemented for `Firm`
+  --> tests/ui/associations__belongs_to_associations__test_id_assignment.rs:8:1
+   |
+ 8 | pub struct Firm {
+   | ^^^^^^^^^^^^^^^
+   = help: the following other types implement trait `loco_orm::expr::Operand<X, T>`:
+             `&String` implements `loco_orm::expr::Operand<X, String>`
+             `&[&str]` implements `loco_orm::expr::Operand<X, Vec<String>>`
+             `&[T]` implements `loco_orm::expr::Operand<X, Vec<T>>`
+             `&[u8]` implements `loco_orm::expr::Operand<X, Vec<u8>>`
+             `&loco_orm::Id<M, K>` implements `loco_orm::expr::Operand<X, loco_orm::Id<M, K>>`
+             `&str` implements `loco_orm::expr::Operand<X, String>`
+             `Expr<S, T, N>` implements `loco_orm::expr::Operand<X, T>`
+             `String` implements `loco_orm::expr::Operand<X, String>`
+           and $N others

@@ -1,0 +1,24 @@
+error[E0277]: `set_some` cannot write this column
+  --> tests/ui/validations__uniqueness_validation__test_validate_uniqueness_ignores_itself_when_primary_key_changed.rs:15:44
+   |
+15 |     let _ = |t: Topic| t.change().set_some(Topic::id, Some(1));
+   |                                   -------- ^^^^^^^^^ the key and the lock version have no setter
+   |                                   |
+   |                                   required by a bound introduced by this call
+   |
+help: the trait `__settable` is not implemented for `topic::id`
+  --> tests/ui/validations__uniqueness_validation__test_validate_uniqueness_ignores_itself_when_primary_key_changed.rs:7:1
+   |
+ 7 | #[model(table = "topics")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+help: the trait `__settable` is implemented for `topic::title`
+  --> tests/ui/validations__uniqueness_validation__test_validate_uniqueness_ignores_itself_when_primary_key_changed.rs:7:1
+   |
+ 7 | #[model(table = "topics")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `TopicChanges::<T>::set_some`
+  --> tests/ui/validations__uniqueness_validation__test_validate_uniqueness_ignores_itself_when_primary_key_changed.rs:7:1
+   |
+ 7 | #[model(table = "topics")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `TopicChanges::<T>::set_some`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
