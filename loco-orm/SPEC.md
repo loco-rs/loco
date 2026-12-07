@@ -1926,6 +1926,7 @@ impl Error { pub const fn aborted<M: Model>(op: Op) -> Error; }   // Error::Abor
   `on:`), in Rails' order; `after_commit` / `after_rollback` in reverse registration order
   unless `commit_in_definition_order()`. A callback halts by returning `Err`; an `around_*`
   callback returns the closure that is its after half. The five functions above run first.
+  `try_before_commit`, `try_after_commit`, `try_after_rollback` register callbacks that may return `Err` (D192): a `before_commit` error rolls the transaction back and is the write's error; an `after_commit` error is returned after the commit and stops the chain; an `after_rollback` error is returned when the block itself returned `Ok`. SQLite transactions begin with `BEGIN IMMEDIATE` (Rails' default): every one, read-only included, takes the write lock at `BEGIN`, with no opt-out until `begin_with(TxOptions)`.
 - `#[model(callbacks)]` requires `impl Callbacks for M` (a missing impl is a compile error)
   and makes the model's `Write` `MultiStatement`: a hooked model's write runs in a
   transaction, so that an `after_write` error can take the statement back. On a
@@ -2904,8 +2905,11 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `second`, `third`, `offset(n).first` | `.nth(n, &db)` | shipped | zero-based, in key order |
 | `to_sql` | `.to_sql(dialect)` | shipped | the statement and its binds, not run |
 | `NamedFunction("abs", [col])`, `Arel::Nodes::NamedFunction` | `sql::abs(expr)` (D173) | shipped | type and nullability of the argument; `abs(Item::delta).eq(5)` is `ABS("items"."delta") = ?` |
+| `unscope(:annotate)`, `Model.having(..)` over an ungrouped relation, `group(..).unscope(:group)` | `unscope(Clause::Annotate)`, `Query::having`, `Grouped::unscope_group` (D193) | shipped | the notes, the `HAVING` or the grouping come off; conditions, order and the rest stay; an ungrouped `HAVING` over a plain column runs on SQLite and is error 42803 on PostgreSQL |
 | `groups.having(a).or(groups.having(b))`, `unscope` inside a merged relation, `skip_query_cache!` / `lock` across `merge` | `Grouped::or`, `q.merge(other.unscope(Clause::Where))` (the unscope applies to the receiver), `Query::skips_query_cache`, `Locked::merge` / `Locked::is_locked` (D173) | shipped | Rails `unscope_values`, `skip_query_cache_value` and `locked?` survive a merge |
 | `has_many :named_categories, through: :categorizations` over `belongs_to :named_category, primary_key: :name`; `has_many :x, -> { where(col: [..]) }` over a `default_scope { where(col: v) }` | a through writer stores and finds the join row by the source hop's referenced column; `HopScope::merge_over` lets a relation scope replace the default scope's condition on the same column (D179) | shipped | Rails `scope.merge!`: same-column terms of the older scope are replaced, as `Query::rewhere` does |
+| `has_one :current_membership, -> { where(type: 1) }` with `has_one :club, through: :current_membership`; `member.club = club`, `member.club = nil` | a through writer finds the join row through the link's own scope (`scope = |q| ..`): `set` retargets and `clear` removes only the rows the link reaches, and a new join row takes the scope's equality columns (D194) | shipped | Rails reads the through reflection with its scope; a row of another `type` is never touched |
+| `has_many :items, inverse_of: :owner` + `accepts_nested_attributes_for`, `validates_presence_of :owner` on the child | the child's rules see the link's column as present while the owner is unwritten, only for a relation declared with `inverse_of`; `Id<M>` is `Blank`-checked as never blank (D194) | shipped | Rails builds the child through the inverse, so the owner object is there; without `inverse_of` it is not |
 | `merge` of a query that may be absent | `q.merge_none(&other)` | shipped | the other query's conditions only (D118) |
 | `reload` / `refresh`, `fresh` | `post.reload(&db)` | shipped | returns a new value |
 | `with` (CTE), `with_recursive` | `#[cte]`, `X::from`, `X::recursive`; `rel.ancestors`, `rel.descendants` | shipped |  |
@@ -3028,7 +3032,7 @@ The methods of the types above that no row of §§11.1–11.3 spells out, groupe
 | 4 | associations load lazily | never; `with` or an explicit query | N+1 must be unwritable; every query shows an `.await` |
 | 5 | `includes` chooses join or separate queries | always separate statements | one predictable plan; joins are for filtering |
 | 6 | loaded-ness is run-time state | `LoadedPost<L>` | reading an unloaded relation does not compile |
-| 7 | `Post.new(hash)`, errors from the database | type-state `Post::new()` | a missing required column does not compile |
+| 7 | `Post.new(hash)`, errors from the database; an association assigned or built on an unsaved owner (`Member.new.club = club`, `MemberDetail.new(member_type: t).member`), read back as an in-memory record | type-state `Post::new()`; a record is a stored row, so an association writer is a call on a stored owner and a build is a create shape that writes nothing (§5.2.1) | a missing required column does not compile; there is no unsaved record to hold a target |
 | 8 | the record tracks dirty state | `change()` returns a changeset | the model stays plain data, comparable and constructible |
 | 9 | `save` vs `save!`, `find_by` vs `find_by!` | one method returning `Result` | `?` replaces the pair |
 | 10 | implicit transaction around every save | only a multi-statement write (hooks, touch) opens one on the pool; a one-statement write sends no `BEGIN` | no hidden round trips for plain writes (D87) |

@@ -552,6 +552,8 @@ pub enum Clause {
     Lock,
     /// `HAVING` (of a grouped query).
     Having,
+    /// The `annotate` comments.
+    Annotate,
 }
 
 /// Add an `annotate` note to `notes` unless it is there already.

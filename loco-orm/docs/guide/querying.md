@@ -3909,3 +3909,77 @@ over an empty set.
 
 `tests/cd_features.rs` runs this page on SQLite and Postgres (`guide_morph_counter_page`,
 `a_merged_join_to_a_table_already_read_is_aliased`, `a_merge_takes_the_from_of_the_merged_query`).
+
+## 94. Commit and rollback callbacks that fail, `BEGIN IMMEDIATE` (TX, D192)
+
+A Rails `after_commit { raise }` is not swallowed: the exception leaves the `save!` or the
+`transaction` block that committed. The chain registers such callbacks with
+`try_before_commit`, `try_after_commit` and `try_after_rollback`. A `before_commit` error rolls
+the transaction back and is the write's error. An `after_commit` error comes after the commit
+(the row is stored) and stops the chain: the callbacks that would run after it do not.
+An `after_rollback` error is the error of the block that rolled back (`set_rollback_only`); a
+block that returned its own `Err` keeps that error, and every `after_rollback` still runs.
+`after_commit` and `after_rollback` stay infallible for a callback that cannot fail.
+
+On SQLite a transaction begins with `BEGIN IMMEDIATE`, as Rails' SQLite adapter does, so the
+write lock is taken first and a read-then-write transaction cannot fail on the upgrade. This
+holds for **every** SQLite transaction, a read-only one included: transactions are serialised
+(a writer on another connection waits for the lock), and there is no way to ask for a deferred
+`BEGIN` until `begin_with(TxOptions)` exists. An error of a rolled-back savepoint's
+`try_after_rollback` is returned when the transaction that holds it ends.
+`db.after_commit(f)` outside a transaction runs `f` at once.
+
+```rust,ignore
+impl Callbacks for Note {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain
+            .try_before_commit(|note, _| check_budget(note)) // Err: rolled back
+            .try_after_commit(|note, _| notify(note))       // Err: after the commit
+            .try_after_rollback(|note, _| cleanup(note));   // Err: the block's error
+    }
+}
+```
+## 95. `unscope` of annotations and grouping, `HAVING` on a plain query (SC, D193)
+
+`unscope(Clause::Annotate)` takes the `annotate` comments off a query (Rails `unscope(:annotate)`),
+`Query::having` is a `HAVING` on a query that is not grouped (Rails `Model.having(..)`; a `HAVING` on a plain column is valid on SQLite and error 42803 on PostgreSQL, so send it only over an aggregate such as `count()`; `unscope(Clause::Having)`
+takes it off again), and `Grouped::unscope_group` turns a grouped query back into the rows it was built from
+(Rails `unscope(:group)`): its conditions, order and `HAVING` stay. A merged query that unscoped its notes takes
+the receiver's notes off too.
+
+```rust,ignore
+// `Item.annotate("note").unscope(:annotate)`
+let rows = Item::query().annotate("note").unscope(Clause::Annotate).all(db).await?;
+// `Item.having("name = 'x'").unscope(:having)`
+let rows = Item::query().having(Item::name.eq("x")).unscope(Clause::Having).all(db).await?;
+// `Item.group(:name).unscope(:group)`
+let rows = Item::query().group_by(Item::name).unscope_group().all(db).await?;
+```
+
+`tests/sc_features.rs` runs this page on SQLite and, with `ORM_PG_URL`, on PostgreSQL.
+## 96. A through writer reads its link with the link's scope (NA, D194)
+
+`has_one :club, through: :current_membership` where `current_membership` is `has_one
+:current_membership, -> { where(type: 1) }` reaches one of a member's several membership
+rows. The writers of §49 (`set`, `create`, `clear`) go through the link the same way a read
+does: `member.assoc(Member::club).set(&club, &db)` retargets the `kind = 1` row (or inserts one
+that carries `kind = 1`), and `clear` removes that row only; a row of another kind is never
+read, retargeted or deleted. The same holds for the `has_many … through` writers (`push`,
+`delete`, `replace`) over a scoped first link.
+
+```rust,ignore
+#[has_one(current: Membership, foreign_key = member_id, scope = |q| q.filter(Membership::kind.eq(1)))]
+#[has_one(club: Club, through = current, source = club)]
+// member has a kind-0 row and a kind-1 row
+member.assoc(Member::club).set(&b, &db).await?;   // the kind-1 row now points at b
+member.assoc(Member::club).clear(&db).await?;     // the kind-1 row is gone, the kind-0 row stays
+```
+
+A nested child of a relation declared with `inverse_of` already has its owner when its rules
+run (Rails sets the inverse while building), so `#[validate(presence)]` on the child's
+foreign key holds although the owner has no key yet; the same relation without `inverse_of`
+fails with `plain_items.owner_id can't be blank` (filed under the relation's name). A key (`Id<M>`) is never blank, only a missing one.
+
+`tests/na_features.rs` runs this page on SQLite and Postgres (`guide_na_page`).
+
+

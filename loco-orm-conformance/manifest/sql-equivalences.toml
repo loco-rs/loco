@@ -4671,6 +4671,30 @@ rails = "SELECT \"authors\" . * FROM \"authors\" INNER JOIN \"books\" ON \"books
 loco = "SELECT \"authors\" . \"id\" , \"authors\" . \"name\" , \"authors\" . \"author_address_id\" , \"authors\" . \"author_address_extra_id\" , \"authors\" . \"organization_id\" , \"authors\" . \"owned_essay_id\" , \"authors\" . \"published_author_id\" FROM \"authors\" INNER JOIN \"books\" ON \"books\" . \"author_id\" = \"authors\" . \"id\" INNER JOIN \"subscriptions\" ON \"subscriptions\" . \"subscriber_id\" = \"books\" . \"id\" WHERE \"subscriptions\" . \"subscriber_id\" IS NOT NULL"
 
 [[equivalent]]
+test = "nested_attributes__test_should_not_build_a_new_record_using_reject_all_even_if_destroy_is_given"
+key = "L46"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = "SELECT \"birds\" . * FROM \"birds\" WHERE \"birds\" . \"pirate_id\" = 1"
+loco = "SELECT \"birds\" . \"id\" , \"birds\" . \"name\" , \"birds\" . \"color\" , \"birds\" . \"pirate_id\" FROM \"birds\" WHERE \"birds\" . \"pirate_id\" = ?"
+
+[[equivalent]]
+test = "nested_attributes__test_should_not_build_a_new_record_if_reject_all_blank_returns_false"
+key = "L54"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = "SELECT \"birds\" . * FROM \"birds\" WHERE \"birds\" . \"pirate_id\" = 1"
+loco = "SELECT \"birds\" . \"id\" , \"birds\" . \"name\" , \"birds\" . \"color\" , \"birds\" . \"pirate_id\" FROM \"birds\" WHERE \"birds\" . \"pirate_id\" = ?"
+
+[[equivalent]]
+test = "nested_attributes__test_destroy_works_independent_of_reject_if"
+key = "L162"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = "SELECT \"interests\" . * FROM \"interests\" WHERE \"interests\" . \"human_id\" = 1"
+loco = "SELECT \"interests\" . \"id\" , \"interests\" . \"topic\" , \"interests\" . \"human_id\" , \"interests\" . \"polymorphic_human_id\" , \"interests\" . \"polymorphic_human_type\" , \"interests\" . \"zine_id\" FROM \"interests\" WHERE \"interests\" . \"human_id\" = ?"
+
+[[equivalent]]
 test = "associations__nested_through_associations__test_has_many_through_has_one_through_with_has_one_source_reflection_preload_via_joins"
 key = "L665"
 dialect = "sqlite"

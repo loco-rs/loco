@@ -2714,22 +2714,27 @@ impl<'a> Generator<'a> {
                 ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
                     <Self as #p::Callbacks>::after_write(self, op, db)
                 }
-                fn __before_commit(&self, op: #p::Op) {
+                fn __before_commit(&self, op: #p::Op) -> #p::Result<()> {
                     if let ::core::option::Option::Some(chain) = <Self as #p::Model>::__chain() {
-                        chain.__before_committed(self, op);
+                        chain.__before_committed(self, op)?;
                     }
+                    ::core::result::Result::Ok(())
                 }
-                fn __after_commit(&self, op: #p::Op) {
+                fn __after_commit(&self, op: #p::Op) -> #p::Result<()> {
                     if let ::core::option::Option::Some(chain) = <Self as #p::Model>::__chain() {
-                        chain.__committed(self, op);
+                        chain.__committed(self, op)?;
                     }
                     <Self as #p::Callbacks>::after_commit(self, op);
+                    ::core::result::Result::Ok(())
                 }
-                fn __after_rollback(&self, op: #p::Op) {
-                    if let ::core::option::Option::Some(chain) = <Self as #p::Model>::__chain() {
-                        chain.__rolled_back(self, op);
-                    }
+                fn __after_rollback(&self, op: #p::Op) -> #p::Result<()> {
+                    let chained = if let ::core::option::Option::Some(chain) = <Self as #p::Model>::__chain() {
+                        chain.__rolled_back(self, op)
+                    } else {
+                        ::core::result::Result::Ok(())
+                    };
                     <Self as #p::Callbacks>::after_rollback(self, op);
+                    chained
                 }
             }
         });

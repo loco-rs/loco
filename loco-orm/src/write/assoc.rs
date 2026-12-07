@@ -873,6 +873,11 @@ where
             Node::column(to_join.to_table, to_target.from_col).binary(BinOp::Eq, Node::Bind(target)),
         );
     }
+    // Rails reads the through link with its scope (`has_one :current_membership` is
+    // `type = 1`): a writer only touches the join rows the link itself reaches.
+    if let Some(filter) = to_join.scope.filter.clone() {
+        ast.and_filter(filter);
+    }
     fetch_models::<R::Join, E>(ast, db).await
 }
 

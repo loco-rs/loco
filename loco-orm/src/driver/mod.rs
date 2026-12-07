@@ -144,6 +144,17 @@ pub enum Tx {
     ),
 }
 
+/// How a transaction begins on `dialect`: SQLite takes the write lock at once
+/// (`BEGIN IMMEDIATE`, Rails' default), so a transaction that reads and then writes cannot
+/// fail half way with `SQLITE_BUSY` on the upgrade. The traced text and the statement the
+/// driver sends both come from here.
+pub(crate) const fn begin_statement(dialect: Dialect) -> &'static str {
+match dialect {
+    Dialect::Sqlite => "BEGIN IMMEDIATE",
+    _ => "BEGIN",
+}
+}
+
 impl Pool {
     pub(crate) async fn connect(config: &PoolConfig) -> Result<Self> {
         match dialect_of(&config.url)? {
@@ -215,8 +226,11 @@ impl Pool {
     pub(crate) async fn begin(&self) -> Result<Tx> {
         match self {
             #[cfg(feature = "sqlite")]
+            // `BEGIN IMMEDIATE` (Rails' default for SQLite): the write lock is taken at the
+            // start, so a transaction that reads then writes cannot fail half way with
+            // `SQLITE_BUSY` when it tries to upgrade.
             Self::Sqlite(pool) => Ok(Tx::Sqlite(
-                pool.begin()
+                pool.begin_with(begin_statement(Dialect::Sqlite))
                     .await
                     .map_err(|e| translate(e, Dialect::Sqlite))?,
             )),

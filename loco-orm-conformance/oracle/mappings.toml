@@ -59,5 +59,7 @@ Hash = "serde_json::Value | Json<T>"
 "ActiveRecord::SubclassNotFound" = "Error::Decode"
 "ArgumentError" = "Error::Configuration"
 "RuntimeError" = "Error::Configuration"
+# An anonymous `Class.new(StandardError)` raised by the test itself (recorded as a null class).
+"" = "Error::Configuration"
 "ActiveRecord::Tasks::DatabaseNotSupported" = "Error::Configuration"
 "StandardError" = "Error::Database"
