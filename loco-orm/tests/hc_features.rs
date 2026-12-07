@@ -340,6 +340,10 @@ async fn nested_habtm(db: &Db, ddl: &[&str]) -> Result<()> {
     Ok(())
 }
 
+async fn post_count(author: &HcAuthor, db: &Db) -> Result<i64> {
+    author.related(HcAuthor::posts).count(db).await
+}
+
 /// `author.update(name: nil, post_ids: [])`, `author.update(name: "Dave", post_ids: [..])`.
 async fn guide_set_ids(db: &Db) -> Result<()> {
     let seen = Seen::on(db);
@@ -353,7 +357,6 @@ async fn guide_set_ids(db: &Db) -> Result<()> {
                 .await?,
         );
     }
-    let count = |db: &Db| david.related(HcAuthor::posts).count(db);
 
     // The update fails its own validation: the collection is not touched.
     let refused = Graph::update(david.clone().change().name(None::<String>))
@@ -361,7 +364,7 @@ async fn guide_set_ids(db: &Db) -> Result<()> {
         .save(db)
         .await;
     assert!(matches!(refused, Err(Error::Validation(_))));
-    assert_eq!(count(db).await?, 2);
+    assert_eq!(post_count(&david, db).await?, 2);
 
     // A key with no row fails the collection after the row was written: both are undone.
     let unknown = Graph::update(david.clone().change().name("Dave"))
@@ -373,7 +376,7 @@ async fn guide_set_ids(db: &Db) -> Result<()> {
         HcAuthor::find(david.id, db).await?.name.as_deref(),
         Some("David")
     );
-    assert_eq!(count(db).await?, 2);
+    assert_eq!(post_count(&david, db).await?, 2);
 
     // Both land together.
     seen.take();
@@ -382,16 +385,18 @@ async fn guide_set_ids(db: &Db) -> Result<()> {
         .save(db)
         .await?;
     assert_eq!(saved.name.as_deref(), Some("Dave"));
-    assert_eq!(count(db).await?, 1);
+    assert_eq!(post_count(&david, db).await?, 1);
     let statements = plain(seen.take());
+    assert_eq!(statements.len(), 5, "{statements:#?}");
     assert_eq!(
         statements[0],
         r#"UPDATE "hcf_authors" SET "name" = ? WHERE "hcf_authors"."id" = ?"#
     );
-    assert!(statements[1].starts_with(r#"SELECT"#) && statements[1].contains(r#""hcf_posts"."id" IN (?)"#));
+    assert!(statements[1].contains(r#"WHERE "hcf_posts"."id" IN (?)"#));
+    assert!(statements[2].contains(r#"WHERE "hcf_posts"."author_id" = ?"#));
     assert_eq!(
-        statements[2],
-        r#"UPDATE "hcf_posts" SET "author_id" = NULL WHERE "hcf_posts"."author_id" = ? AND "hcf_posts"."id" NOT IN (?)"#
+        statements[3],
+        r#"UPDATE "hcf_posts" SET "author_id" = ? WHERE "hcf_posts"."id" = ?"#
     );
     Ok(())
 }

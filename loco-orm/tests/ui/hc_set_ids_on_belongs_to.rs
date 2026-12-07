@@ -1,4 +1,5 @@
 use loco_orm::prelude::*;
+use loco_orm::Graph;
 
 #[model(table = "posts")]
 #[belongs_to(author: Author)]
