@@ -1,0 +1,193 @@
+//! Unit TX (D192): the models of `transactions_test.rb` and `transaction_callbacks_test.rb`
+//! that Rails configures per instance (`def @first.after_save_for_transaction`,
+//! `@first.after_commit_block { .. }`). A callback is a function of the row, so the
+//! per-instance behaviour is a [`Plan`] the test arms for the current thread: a
+//! `#[tokio::test]` runs on its own thread and the commit callbacks run on the thread
+//! that commits, so tests cannot see each other's plans.
+#![allow(missing_docs)]
+
+use std::cell::RefCell;
+
+use loco_orm::prelude::*;
+
+/// What an armed commit or rollback callback does when it runs.
+#[derive(Clone, Copy, Debug)]
+pub enum Act {
+    /// `raise "<message>"` (Rails `fail "boom"`, `raise error_class`).
+    Raise(&'static str),
+    /// `callbacks << record.id`.
+    Push,
+}
+
+/// The per-instance callbacks of a test. `who` is the record's id; `None` is every record
+/// (Rails arms a record that has no id yet).
+#[derive(Clone, Debug, Default)]
+pub struct Plan {
+    /// `def @first.after_save_for_transaction; raise ".."; end`.
+    pub raise_after_save: Option<&'static str>,
+    /// `def @first.before_save_for_transaction; raise ActiveRecord::Rollback; end`.
+    pub rollback_before_save: bool,
+    /// `@first.before_commit_block { raise ".." }`.
+    pub raise_before_commit: Option<&'static str>,
+    /// `after_commit_block { .. }`.
+    pub commit: Vec<(Option<i64>, Act)>,
+    /// `after_rollback_block { .. }`.
+    pub rollback: Vec<(Option<i64>, Act)>,
+    /// The ids `Act::Push` recorded, in order.
+    pub log: Vec<i64>,
+}
+
+thread_local! {
+    static PLAN: RefCell<Plan> = RefCell::new(Plan::default());
+}
+
+/// Arm the current test.
+pub fn arm(plan: Plan) {
+    PLAN.with(|p| *p.borrow_mut() = plan);
+}
+
+/// The ids `Act::Push` recorded, taken (Rails' `callbacks` array).
+#[must_use]
+pub fn take_log() -> Vec<i64> {
+    PLAN.with(|p| std::mem::take(&mut p.borrow_mut().log))
+}
+
+fn run(list: &[(Option<i64>, Act)], id: i64, log: &mut Vec<i64>) -> Result<()> {
+    for (who, act) in list {
+        if who.is_none() || *who == Some(id) {
+            match act {
+                Act::Raise(message) => return Err(Error::Configuration((*message).to_owned())),
+                Act::Push => log.push(id),
+            }
+        }
+    }
+    Ok(())
+}
+
+/// `TransactionCallbacksTest::TopicWithCallbacks` and the `Topic` of `transactions_test.rb`,
+/// with every column of `topics` (the oracle compares a record by all its attributes).
+#[model(table = "topics", callbacks)]
+#[has_many(replies: TxReply, foreign_key = parent_id)]
+pub struct TxTopic {
+    pub id: Id<TxTopic>,
+    #[column(max_len = 250)]
+    pub title: Option<String>,
+    pub author_name: Option<String>,
+    pub author_email_address: Option<String>,
+    pub written_on: Option<NaiveDateTime>,
+    pub bonus_time: Option<Time>,
+    pub last_read: Option<Date>,
+    pub content: Option<String>,
+    pub important: Option<String>,
+    pub binary_content: Option<Vec<u8>>,
+    #[column(default)]
+    pub approved: Option<bool>,
+    #[column(default)]
+    pub replies_count: Option<i32>,
+    #[column(default)]
+    pub unique_replies_count: Option<i32>,
+    pub parent_id: Option<i32>,
+    pub parent_title: Option<String>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    #[column(name = "group")]
+    pub group_: Option<String>,
+    #[timestamp(none)]
+    pub created_at: Option<NaiveDateTime>,
+    #[timestamp(none)]
+    pub updated_at: Option<NaiveDateTime>,
+}
+crate::ser_model!(TxTopic);
+
+impl Callbacks for TxTopic {
+    fn callbacks(chain: &mut loco_orm::write::callbacks::Chain<Self>) {
+        chain.before_save(|_draft| {
+            if PLAN.with(|p| p.borrow().rollback_before_save) {
+                return Err(Error::RolledBack);
+            }
+            Ok(())
+        });
+        chain.try_before_commit(
+            |_row, _op| match PLAN.with(|p| p.borrow().raise_before_commit) {
+                Some(message) => Err(Error::Configuration(message.to_owned())),
+                None => Ok(()),
+            },
+        );
+        chain.try_after_commit(|row, _op| {
+            PLAN.with(|p| {
+                let mut p = p.borrow_mut();
+                let list = p.commit.clone();
+                run(&list, *row.id.get(), &mut p.log)
+            })
+        });
+        chain.try_after_rollback(|row, _op| {
+            PLAN.with(|p| {
+                let mut p = p.borrow_mut();
+                let list = p.rollback.clone();
+                run(&list, *row.id.get(), &mut p.log)
+            })
+        });
+    }
+
+    async fn after_write<E: Executor>(&self, op: Op, _db: &E) -> Result<()> {
+        if op == Op::Create || op == Op::Update {
+            if let Some(message) = PLAN.with(|p| p.borrow().raise_after_save) {
+                return Err(Error::Configuration(message.to_owned()));
+            }
+        }
+        Ok(())
+    }
+}
+
+thread_local! {
+    static EVENTS: RefCell<Vec<&'static str>> = const { RefCell::new(Vec::new()) };
+}
+
+/// What `TxReply`'s commit callback recorded (Rails' per-instance `history`), taken.
+#[must_use]
+pub fn take_events() -> Vec<&'static str> {
+    EVENTS.with(|e| std::mem::take(&mut *e.borrow_mut()))
+}
+
+/// `TransactionCallbacksTest::ReplyWithCallbacks`: `validates_presence_of :content` and
+/// `after_commit :do_after_commit, on: :create`.
+#[model(table = "topics", callbacks)]
+pub struct TxReply {
+    pub id: Id<TxReply>,
+    #[column(max_len = 250)]
+    pub title: Option<String>,
+    pub author_name: Option<String>,
+    pub author_email_address: Option<String>,
+    pub written_on: Option<NaiveDateTime>,
+    pub bonus_time: Option<Time>,
+    pub last_read: Option<Date>,
+    #[validate(presence)]
+    pub content: Option<String>,
+    pub important: Option<String>,
+    pub binary_content: Option<Vec<u8>>,
+    #[column(default)]
+    pub approved: Option<bool>,
+    #[column(default)]
+    pub replies_count: Option<i32>,
+    #[column(default)]
+    pub unique_replies_count: Option<i32>,
+    pub parent_id: Option<i32>,
+    pub parent_title: Option<String>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    #[column(name = "group")]
+    pub group_: Option<String>,
+    #[timestamp(none)]
+    pub created_at: Option<NaiveDateTime>,
+    #[timestamp(none)]
+    pub updated_at: Option<NaiveDateTime>,
+}
+crate::ser_model!(TxReply);
+
+impl Callbacks for TxReply {
+    fn after_commit(&self, op: Op) {
+        if op == Op::Create {
+            EVENTS.with(|e| e.borrow_mut().push("commit_on_create"));
+        }
+    }
+}

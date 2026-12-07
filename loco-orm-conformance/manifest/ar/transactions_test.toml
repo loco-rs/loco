@@ -42,6 +42,7 @@ ruby = "test_transaction_after_commit_callback"
 class = "TransactionCallbacksTests"
 kind = "def"
 status = "port"
+tags = ["spec:type-guaranteed:finalized-transaction"]
 
 [[test]]
 id = "transactions__test_transaction_after_rollback_callback"

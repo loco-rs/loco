@@ -17,6 +17,7 @@ pub mod na;
 
 /// Unit SC (D193): scoping and inverse remainders (`src/ar/sc.rs`).
 pub mod sc;
+pub mod tx;
 
 /// `accounts`, without the 63-character `aaaa…` column.
 ///

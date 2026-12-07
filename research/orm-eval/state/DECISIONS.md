@@ -157,6 +157,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D186 | Unit I3: `record_timestamps` (`#[model(record_timestamps = false)]`, `.record_timestamps(bool)` on bulk writes), `sql::greatest` / `least`, `insert_many` / `upsert_many` on a has_many proxy and on `Query` (`create_with`), `Graph::belongs_to_both` and `belongs_to_morph`; 24 `insert_all_test` and 6 `autosave_association_test` rows ported, 13 `na` (3 MySQL-only R15; 10 R17: through bulk insert with ui probes, instrumentation names, unique-by columns, in-memory state), the rest `known_gap` | see `decisions/D186.md` |
 | D187 | Composite primary keys: `#[model(key = (a, b))]` with `Key = CompositeKey<(A, B)>` (tuple newtype, `Bind::Row`, `Keyed::KEY_COLUMNS`); relations over a composite key and `query_constraints` stay unbuilt. | SPEC §2.2 specified it, the macro refused it; many Rails rows address `Cpk::Book` / `Cpk::Order`. See `decisions/D187.md`. |
 | D193 | Unit SC: `Clause::Annotate`, `Query::having`, `Grouped::unscope_group` (guide §95); `default_scoping_test` (16 rows: 7 ported, 9 known_gap), `relation_scoping_test` (14: 10 ported, 2 na(R02) D61 `what_are_you` forwarding (no method_missing), 2 known_gap) and `inverse_associations_test` (17: 4 na(R17) under D110, 13 known_gap) remainders. Oracle rule (narrow): when an `assert_equal` records volatile `expected[n].attributes.<attr>` and the value is a relation or array, the same attribute of every row of the value is masked only if `<attr>` ends in `_at`/`_on` and the value's cell is a non-null string; never ids, whole rows, a bare `expected` or other paths | see `decisions/D193.md` |
+| D192 | Unit TX: fallible `try_before_commit`/`try_after_commit`/`try_after_rollback` callbacks, `BEGIN IMMEDIATE` on SQLite; 19 transactions/transaction_callbacks rows ported, 1 na(R09), 13 gapped | see `decisions/D192.md` |
 | D188 | Unit G2: `batches_test` (27) and `has_one_associations_test` (23) remainders: 33 ported, 5 na(R17) under D60 (`spec:12.7/12.8`), 12 known_gap; a `dependent` cycle compiles (boxed cascade) and the walk's in-flight `(table, key)` set ends it, a missing row is still `NotFound`; `in_batches` over a composite key (order per column, OR-of-AND relation) | see `decisions/D188.md` |
 | D191 | `#[db_enum(int)]`: integer-backed enums (`DbIntEnum`), usable as an STI discriminator; unknown stored integer is `Error::Decode`. | Rails `enum :x, { a: 0, b: 2 }` (SPEC §2.4); closes the `integer-enum` and `sti-integer-discriminator` gaps. |
 
@@ -1237,6 +1238,9 @@ See `research/orm-eval/state/decisions/D186.md`.
 
 See `research/orm-eval/state/decisions/D187.md`.
 
+## D192
+
+See `research/orm-eval/state/decisions/D192.md`.
 ## D191
 
 See `research/orm-eval/state/decisions/D191.md`.

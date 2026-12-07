@@ -3862,6 +3862,35 @@ An integer enum is also an STI discriminator (`sti(column = kind)` on the base a
 `kinds = [Kind::Special]` on a subtype): the subtype's `WHERE kind = ?` binds the integer, its
 `create` writes it, and an integer outside the enum is `Error::Decode`.
 `tests/d191_features.rs` runs this page on SQLite and Postgres (`guide_int_enum`, `guide_int_sti`).
+## 94. Commit and rollback callbacks that fail, `BEGIN IMMEDIATE` (TX, D192)
+
+A Rails `after_commit { raise }` is not swallowed: the exception leaves the `save!` or the
+`transaction` block that committed. The chain registers such callbacks with
+`try_before_commit`, `try_after_commit` and `try_after_rollback`. A `before_commit` error rolls
+the transaction back and is the write's error. An `after_commit` error comes after the commit
+(the row is stored) and stops the chain: the callbacks that would run after it do not.
+An `after_rollback` error is the error of the block that rolled back (`set_rollback_only`); a
+block that returned its own `Err` keeps that error, and every `after_rollback` still runs.
+`after_commit` and `after_rollback` stay infallible for a callback that cannot fail.
+
+On SQLite a transaction begins with `BEGIN IMMEDIATE`, as Rails' SQLite adapter does, so the
+write lock is taken first and a read-then-write transaction cannot fail on the upgrade. This
+holds for **every** SQLite transaction, a read-only one included: transactions are serialised
+(a writer on another connection waits for the lock), and there is no way to ask for a deferred
+`BEGIN` until `begin_with(TxOptions)` exists. An error of a rolled-back savepoint's
+`try_after_rollback` is returned when the transaction that holds it ends.
+`db.after_commit(f)` outside a transaction runs `f` at once.
+
+```rust,ignore
+impl Callbacks for Note {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain
+            .try_before_commit(|note, _| check_budget(note)) // Err: rolled back
+            .try_after_commit(|note, _| notify(note))       // Err: after the commit
+            .try_after_rollback(|note, _| cleanup(note));   // Err: the block's error
+    }
+}
+```
 ## 95. `unscope` of annotations and grouping, `HAVING` on a plain query (SC, D193)
 
 `unscope(Clause::Annotate)` takes the `annotate` comments off a query (Rails `unscope(:annotate)`),
@@ -3904,4 +3933,5 @@ foreign key holds although the owner has no key yet; the same relation without `
 fails with `plain_items.owner_id can't be blank` (filed under the relation's name). A key (`Id<M>`) is never blank, only a missing one.
 
 `tests/na_features.rs` runs this page on SQLite and Postgres (`guide_na_page`).
+
 
