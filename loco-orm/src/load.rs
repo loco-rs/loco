@@ -1861,15 +1861,15 @@ where
 
     /// The pool rows that stand in for a parent's target, by key (the last row of a key
     /// wins), and the distinct keys of `parents` they do not cover.
-    fn split_pool(&self, parents: &[R::Source]) -> (crate::fx::FxHashMap<R::Key, R::Target>, Vec<R::Key>) {
+    fn split_pool(&self, parents: &[R::Source]) -> (crate::error::fx::FxHashMap<R::Key, R::Target>, Vec<R::Key>) {
         let mut unique: Vec<R::Key> = Vec::new();
-        let mut seen = crate::fx::FxHashSet::default();
+        let mut seen = crate::error::fx::FxHashSet::default();
         for key in parents.iter().filter_map(R::source_key) {
             if seen.insert(key.clone()) {
                 unique.push(key);
             }
         }
-        let mut pooled: crate::fx::FxHashMap<R::Key, R::Target> = Default::default();
+        let mut pooled: crate::error::fx::FxHashMap<R::Key, R::Target> = Default::default();
         if self.pool_applies() {
             // A pool row's key is read from every column of the link (`to_cols`), in key order,
             // and matched as one bind (a row for a composite link).
@@ -1927,7 +1927,7 @@ where
             if let Some(fetched) = fetched {
                 // A batch read the union of its members' keys in one statement: keep the rows
                 // of this include's own keys.
-                let wanted: crate::fx::FxHashSet<&R::Key> = unique.iter().collect();
+                let wanted: crate::error::fx::FxHashSet<&R::Key> = unique.iter().collect();
                 for row in fetched.rows(&self.select(&[])) {
                     let owner = <R::Key as SqlType>::decode(row, width)?;
                     if owner.as_ref().is_some_and(|key| wanted.contains(key)) {
@@ -1957,12 +1957,12 @@ where
             // first row read for each owner, so the nested loads read that row's relations
             // only (Rails instantiates no record the `has_one` did not pick).
             if <R::Card as Cardinality>::SINGLE {
-                let mut seen = crate::fx::FxHashSet::default();
+                let mut seen = crate::error::fx::FxHashSet::default();
                 rows.retain(|(_, owner)| owner.as_ref().is_none_or(|key| seen.insert(key.clone())));
             }
             let (targets, owners): (Vec<R::Target>, Vec<Option<R::Key>>) = rows.into_iter().unzip();
             let values = self.nested.load(&targets, db).await?;
-            let mut groups: crate::fx::FxHashMap<R::Key, Vec<(R::Target, N::Values)>> = Default::default();
+            let mut groups: crate::error::fx::FxHashMap<R::Key, Vec<(R::Target, N::Values)>> = Default::default();
             for ((target, value), owner) in targets.into_iter().zip(values).zip(owners) {
                 if let Some(key) = owner {
                     groups.entry(key).or_default().push((target, value));
@@ -2408,7 +2408,7 @@ pub async fn load_by_keys<M: Keyed, E: Executor>(
 ) -> Result<HashMap<M::Key, M>> {
     let mut unique: Vec<M::Key> = Vec::new();
     {
-        let mut seen = crate::fx::FxHashSet::default();
+        let mut seen = crate::error::fx::FxHashSet::default();
         for key in keys {
             if seen.insert(key.clone()) {
                 unique.push(key);

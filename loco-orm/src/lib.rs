@@ -24,7 +24,6 @@ extern crate self as loco_orm;
 mod ast;
 pub use ast::{AssociationUse, MethodKind, UseContext};
 mod driver;
-mod fx;
 mod render;
 
 pub mod error;

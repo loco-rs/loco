@@ -838,7 +838,7 @@ pub(crate) fn keys_filter<'k, M: Keyed>(keys: impl IntoIterator<Item = &'k M::Ke
 /// `key_column = key`; for a composite key `a = ? AND b = ?` (the text Rails writes, and the
 /// same rows as `(a, b) = (?, ?)`), so a condition on one key column still reads as one.
 type FindCache = std::sync::RwLock<
-    crate::fx::FxHashMap<(std::any::TypeId, crate::error::Dialect), Option<std::sync::Arc<(crate::ast::SqlText, Vec<Bind>)>>>,
+    crate::error::fx::FxHashMap<(std::any::TypeId, crate::error::Dialect), Option<std::sync::Arc<(crate::ast::SqlText, Vec<Bind>)>>>,
 >;
 
 /// The statement `find` sends: the SQL text of `SELECT .. WHERE key = ? LIMIT 1` is rendered
