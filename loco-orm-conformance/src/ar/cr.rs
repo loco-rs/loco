@@ -295,3 +295,12 @@ pub struct CrCpkComment {
     pub text: Option<String>,
 }
 crate::ser_model!(CrCpkComment);
+
+/// `Cpk::PostgresqlIdentityTable` (PostgreSQL only): keyed by `(another_id, id)`, `id` an identity.
+#[model(table = "cpk_postgresql_identity_table", key = (another_id, id))]
+pub struct CrIdentity {
+    pub another_id: i32,
+    #[column(default)]
+    pub id: i32,
+}
+crate::ser_model!(CrIdentity);

@@ -392,6 +392,29 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
     assert_eq!((second.shop_id, second.id), (1, 2));
     assert_eq!(Ticket::find((1, 2), db).await?.note.as_deref(), Some("two"));
 
+    // `insert_many` and `upsert` with the generated component: the rows get distinct ids back.
+    let many = Ticket::insert_many([
+        Ticket::new().shop_id(3).note("m1"),
+        Ticket::new().shop_id(3).note("m2"),
+    ])
+    .returning(db)
+    .await?;
+    assert_eq!(many.len(), 2);
+    assert!(many[0].id > 2 && many[1].id > many[0].id);
+    {
+        use loco_orm::excluded;
+        Ticket::upsert(Ticket::new().shop_id(3).id(many[0].id).note("changed"))
+            .on_conflict(Ticket::id)
+            .set(Ticket::note, excluded(Ticket::note))
+            .run(db)
+            .await?;
+    }
+    assert_eq!(
+        Ticket::find((3, many[0].id), db).await?.note.as_deref(),
+        Some("changed")
+    );
+    assert_eq!(Ticket::query().count(db).await?, 4);
+
     // Nested attributes over a composite link with `inverse_of`: both columns of the link count
     // as present before `valid?`, and both are written from the owner's key.
     let nested_owner = Purchase::new().shop_id(5).id(50).create(db).await?;

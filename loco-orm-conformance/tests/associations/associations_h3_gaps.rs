@@ -78,10 +78,27 @@ async fn associations__test_belongs_to_a_model_with_composite_association_primar
 #[tokio::test]
 async fn associations__test_belongs_to_association_does_not_use_parent_query_constraints_if_not_configured_to(
 ) {
-    if gap("unsaved-owner-relation") {
-        return;
-    }
-    unreachable!("known gap: unsaved-owner-relation");
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
+    let tx = cx.tx().await;
+    let comment = ShComment::find((969_142_904, 798_232_039), &tx).await.unwrap();
+    // `comment.blog_post_by_id = BlogPost.new(blog_id: comment.blog_id, ..); comment.save`: the
+    // association names `primary_key: :id`, so the new parent's `id` alone is the foreign key.
+    Graph::of(&comment)
+        .belongs_to(
+            ShComment::blog_post_by_id,
+            ShBlogPost::new().blog_id(comment.blog_id).title("Following best practices"),
+        )
+        .save(&tx)
+        .await
+        .unwrap();
+    let persisted = ShBlogPost::query()
+        .filter(ShBlogPost::title.eq("Following best practices"))
+        .exists(&tx)
+        .await;
+    check("L299", &persisted);
+    let comment = comment.reload(&tx).await.unwrap();
+    let parent = comment.related(ShComment::blog_post_by_id).first(&tx).await.unwrap();
+    check("L300", &parent);
 }
 
 #[tokio::test]

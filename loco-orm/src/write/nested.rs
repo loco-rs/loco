@@ -694,13 +694,11 @@ where
                         vals.push((super::SKIP_VALIDATION, Bind::Bool(true)));
                     }
                     let saved = insert_in::<R::Target, E>(vals, db).await?;
-                    values.extend(hop.from_sets(saved.key().to_bind()));
+                    values.extend(super::assoc::linked_sets::<R>(&hop, &saved));
                 }
                 Op::Update(record, vals) => {
                     let saved = write_columns::<R::Target, E>(&record, vals, skip, db).await?;
-                    // Latent: a `belongs_to` with `primary_key = col` takes the target's key here, not
-                    // that column (the autosave of a new parent reads `saved.key()`, D170).
-                    values.extend(hop.from_sets(saved.key().to_bind()));
+                    values.extend(super::assoc::linked_sets::<R>(&hop, &saved));
                 }
                 Op::Destroy(record) => {
                     values.extend(hop.from_cols().into_iter().map(|c| (c, null_bind::<M>(c))));

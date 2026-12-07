@@ -729,7 +729,7 @@ where
 
 /// `(owner column, value)` for each column of a `belongs_to` link that points at `target`:
 /// the target's `primary_key` column, component by component for a composite link (D206).
-fn linked_sets<R: Relation>(hop: &Hop, target: &R::Target) -> Vec<(&'static str, Bind)>
+pub(super) fn linked_sets<R: Relation>(hop: &Hop, target: &R::Target) -> Vec<(&'static str, Bind)>
 where
     R::Target: Keyed,
 {

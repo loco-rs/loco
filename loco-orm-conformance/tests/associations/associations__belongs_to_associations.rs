@@ -660,7 +660,8 @@ async fn associations__belongs_to_associations__test_self_referential_belongs_to
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_belongs_to_with_inverse_association_for_composite_primary_key() {
-    // `belongs_to :car, query_constraints: [..]` over a composite key (GAPS-PP `unsaved-owner-relation`).
+    // `author.books.build(id: [nil, 1])`, `Cpk::Order.new(book: book)`, `author.save!`: a graph of unsaved
+    // owners that no stored row anchors (GAPS-PP `unsaved-owner-relation`).
     if gap("unsaved-owner-relation") {
         return;
     }

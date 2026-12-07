@@ -898,9 +898,9 @@ where
             .await
         {
             Ok(Some(saved)) => {
-                // Latent: with `primary_key = col` on the `belongs_to` the owner should take that
-                // column of `saved`, not its key (D170); the composite case follows the key order.
-                values.extend(hop.from_sets(saved.key().to_bind()));
+                // The owner takes the target column the link names (`primary_key = col`), else
+                // the target's key, component by component for a composite link.
+                values.extend(super::assoc::linked_sets::<R>(&hop, &saved));
                 Ok(())
             }
             Ok(None) => Ok(()),
@@ -967,9 +967,8 @@ where
             .await
         {
             Ok(Some(saved)) => {
-                for hop in [one_hop::<R1>(), one_hop::<R2>()] {
-                    values.extend(hop.from_sets(saved.key().to_bind()));
-                }
+                values.extend(super::assoc::linked_sets::<R1>(&one_hop::<R1>(), &saved));
+                values.extend(super::assoc::linked_sets::<R2>(&one_hop::<R2>(), &saved));
                 Ok(())
             }
             Ok(None) => Ok(()),
