@@ -4069,3 +4069,59 @@ Car::query().with(Car::all_bulbs).first(db).await?;            // the preload re
 ```
 
 `unscope(column)` and `unscope(Clause::Where)` inside the scope act on the default scope under it (the owner key stays: it is the link's `ON`); the scope's own conditions are added after. `related`, `with`, `eager_load` and `join` read the same scope. `tests/hm_features.rs` runs this page on SQLite and Postgres (`guide_unscope_relation_page`).
+## 100. A model, then the columns the statement added (FC, D198)
+
+Rails' `find_by_sql("SELECT firms.*, AVG(accounts.credit_limit) AS avg_credit_limit ..")` returns a
+firm that also answers `avg_credit_limit`. A record has no field its struct does not declare, so the
+extra columns are read beside it: `raw::WithValues<M, (A,)>` is the model's columns (they come first,
+in the struct's order) followed by one to four values, by position.
+
+```rust,ignore
+use loco_orm::raw::{self, WithValues};
+
+let row = raw::query::<WithValues<Firm, (f64,)>>(
+    "SELECT firms.*, CAST(AVG(accounts.credit_limit) AS DOUBLE PRECISION) AS avg \
+     FROM firms INNER JOIN accounts ON firms.id = accounts.firm_id \
+     WHERE firms.id = ? GROUP BY firms.id",
+)
+.bind(firm.id)
+.one(db)
+.await?;
+assert_eq!(row.model, firm);   // the record
+assert_eq!(row.values.0, 52.5); // the virtual attribute
+```
+
+A value is `T` for a column that is never NULL and `Option<T>` for one that can be. An `AVG` of an
+integer column is a `NUMERIC` on Postgres and a `REAL` on SQLite: `CAST(.. AS DOUBLE PRECISION)` reads
+the same on both, or read a `Decimal`. `tests/fc_raw_features.rs` runs this page on SQLite and
+Postgres (`guide_with_values`).
+
+## 103. A draft that reads back, and a hook that writes
+
+A create draft answers `attribute(column)` with what it holds (Rails' reader on an unsaved
+record, `Topic.build(title: "x").title`); a column the draft leaves unset, or sets to NULL, is
+`None`. Nothing is sent: an unsaved record is simply one the table does not hold yet.
+
+A callback hook can write too. `after_write` runs on the executor of the write that triggered it,
+which is a transaction; the typed `update` cannot prove that to the compiler, so a hook uses
+`update_in_hook` (Rails' `update_attribute` inside `after_create` / `after_update`). A hook that
+updates its own model is called again for that update, so guard it the way Rails guards with
+`saved_change_to_title?`: write only while the stored row lacks the value.
+
+```rust,ignore
+let draft = Note::new().title("first");
+assert_eq!(draft.attribute(Note::title).as_deref(), Some("first"));
+assert_eq!(draft.attribute(Note::tag), None);
+
+impl Callbacks for Note {
+    async fn after_write<E: Executor>(&self, op: Op, db: &E) -> Result<()> {
+        if op == Op::Create {
+            self.clone().change().tag("hooked").update_in_hook(db).await?;
+        }
+        Ok(())
+    }
+}
+```
+
+`tests/fc_features.rs` runs this page on SQLite and Postgres (`guide_draft_and_hook`).
+

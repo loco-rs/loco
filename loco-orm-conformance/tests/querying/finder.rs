@@ -325,35 +325,6 @@ async fn finder__test_skip_query_cache_for_exists_with_a_limited_eager_load() {
     check("L2039", &sql.statements.len());
 }
 
-#[tokio::test]
-async fn finder__test_find_by_with_composite_primary_key_and_query_caching() {
-    // `Cpk::Review`/`Cpk::Book` have no typed model with a composite key yet.
-    if known_gap(OracleDialect::Sqlite, "query-cache-models")
-        || known_gap(OracleDialect::Postgres, "query-cache-models")
-    {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn finder__test_find_on_a_scope_does_not_perform_statement_caching() {
-    // `Car#tires` with a class-method `custom_find` scope: no `Car`/`Tire` relation models.
-    if known_gap(OracleDialect::Sqlite, "query-cache-models")
-        || known_gap(OracleDialect::Postgres, "query-cache-models")
-    {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn finder__test_find_by_on_a_scope_does_not_perform_statement_caching() {
-    if known_gap(OracleDialect::Sqlite, "query-cache-models")
-        || known_gap(OracleDialect::Postgres, "query-cache-models")
-    {
-        return;
-    }
-}
-
 // ---- STI row (unit T3, D126) -------------------------------------------------------------------
 mod sti {
     use loco_orm::raw;

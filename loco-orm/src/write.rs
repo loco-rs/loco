@@ -1560,6 +1560,20 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         Ok(Saved::new(record, changes))
     }
 
+    /// Write from inside a callback hook (`Callbacks::after_write`): the hook's executor is the
+    /// transaction the write itself runs in, which a generic hook cannot prove to the type
+    /// checker (`Suits<M::Write>`), so this skips that bound. The write is boxed because a hook
+    /// that updates its own model comes back to itself. Rails: `update_attribute` in `after_save`.
+    pub async fn update_in_hook<E>(self, db: &E) -> Result<M>
+    where
+        E: Executor + Sync,
+    {
+        let write: std::pin::Pin<
+            Box<dyn std::future::Future<Output = Result<(M, Vec<AttributeChange<M>>)>> + Send + '_>,
+        > = Box::pin(self.update_in(db));
+        write.await.map(|(record, _)| record)
+    }
+
     /// The columns this changeset would change (Rails `changed`): those set to a value that
     /// differs from the stored one, or to an expression.
     #[must_use]
