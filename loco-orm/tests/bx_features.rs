@@ -64,7 +64,7 @@ async fn seed(db: &Db) -> Result<()> {
     let david = Author::new().name("David").create(db).await?;
     let mary = Author::new().name("Mary").create(db).await?;
     for (author, kind) in [(&david, "memo"), (&david, "todo"), (&mary, "memo")] {
-        Note::new().author_id(author.id.get()).kind(kind).create(db).await?;
+        Note::new().author_id(*author.id.get()).kind(kind).create(db).await?;
     }
     Ok(())
 }
@@ -209,7 +209,7 @@ async fn cursor_sql(db: &Db) -> Result<()> {
     let statements = seen.lock().unwrap().clone();
     let p = |n: usize| match db.dialect() {
         Dialect::Sqlite => "?".to_owned(),
-        Dialect::Postgres => format!("${n}"),
+        _ => format!("${n}"),
     };
     let want = format!(
         r#"WHERE ("bx_books"."author_id" > {} OR "bx_books"."author_id" = {} AND "bx_books"."id" < {}) ORDER BY "bx_books"."author_id" ASC, "bx_books"."id" DESC LIMIT {}"#,
