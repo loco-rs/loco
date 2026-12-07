@@ -3820,6 +3820,7 @@ ends in its own source table is refused: the outer row and the target would shar
 
 `tests/pk_features.rs` runs this page on SQLite and Postgres (`guide_repeated_table_page`).
 
+
 ## 93. Integer-backed enums (EN, D191)
 
 Rails' `enum :last_read, { unread: 0, reading: 2, read: 3 }` is `#[db_enum(int)]`: a unit enum
@@ -3935,3 +3936,30 @@ fails with `plain_items.owner_id can't be blank` (filed under the relation's nam
 `tests/na_features.rs` runs this page on SQLite and Postgres (`guide_na_page`).
 
 
+## 97. Scoped relations under an alias, and a relation joined twice (IJ, D195)
+
+Rails aliases the second read of a table itself (`welcome_posts_authors`, `follower_favorite_reference_jobs_friendships`) and
+drops a join it already made. Here the alias is a type when you name it, and a relation's own scope follows it:
+
+```rust,ignore
+alias!(pub Drafts = Post as "drafts");
+// Author.joins(:welcome_posts, :draft_posts): each relation's condition is in its own ON, over its own name
+Author::query().join(Author::welcome_posts).join_alias::<Drafts, _, _>(Author::draft_posts).all(db).await?;
+// ... INNER JOIN "posts" AS "drafts" ON "drafts"."author_id" = "authors"."id" AND "drafts"."title" = 'Draft'
+
+// joins(:posts).left_outer_joins(:posts): the same relation twice is the first join
+Author::query().join(Author::posts).left_join(Author::posts).all(db).await?;
+
+// joins(:posts, :welcome_posts): a target an earlier join reads is read again as `posts_1`
+Author::query().join(Author::posts).join(Author::welcome_posts).all(db).await?;
+```
+
+The source table cannot be aliased (typed columns name it), so a join back to it is refused. `eager_load` reuses an earlier
+unaliased join of the same relation (an inner join stays inner, as in Rails) and refuses one the chain joined under an alias. A scope condition the alias rewrite does not cover (a function call, a
+subquery) is `Unsupported`.
+
+A relation that reaches one row per owner (`has_one`, `belongs_to`, `has_one … through`) keeps the first row read for each
+owner, so a nested load reads that row's relations only: `Author::query().with(Author::recent_post.with(Post::comments))`
+decodes the newest post's comments, not every post's.
+
+`tests/ij_features.rs` runs this page on SQLite and Postgres (`guide_join_page`), with the statements as sent snapshotted.
