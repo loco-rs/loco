@@ -1,0 +1,25 @@
+error[E0277]: the trait bound `(post::title, &str): loco_orm::query::Projection<Post, _>` is not satisfied
+  --> tests/ui/relation_unsafe_raw_sql__test_pluck_disallows_invalid_column_names_with_includes.rs:21:34
+   |
+21 |     let _ = Post::query().select((Post::title, "REPLACE(title, 'misc', 'zzzz')"));
+   |                           ------ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `loco_orm::query::Projection<Post, _>` is not implemented for `(post::title, &str)`
+   |                           |
+   |                           required by a bound introduced by this call
+   |
+   = help: the following other types implement trait `loco_orm::query::Projection<S, I>`:
+             `(P1, P2)` implements `loco_orm::query::Projection<S, (I1, I2)>`
+             `(P1, P2, P3)` implements `loco_orm::query::Projection<S, (I1, I2, I3)>`
+             `(P1, P2, P3, P4)` implements `loco_orm::query::Projection<S, (I1, I2, I3, I4)>`
+             `(P1, P2, P3, P4, P5)` implements `loco_orm::query::Projection<S, (I1, I2, I3, I4, I5)>`
+             `(P1, P2, P3, P4, P5, P6)` implements `loco_orm::query::Projection<S, (I1, I2, I3, I4, I5, I6)>`
+             `(P1, P2, P3, P4, P5, P6, P7)` implements `loco_orm::query::Projection<S, (I1, I2, I3, I4, I5, I6, I7)>`
+             `(P1, P2, P3, P4, P5, P6, P7, P8)` implements `loco_orm::query::Projection<S, (I1, I2, I3, I4, I5, I6, I7, I8)>`
+             `(P1,)` implements `loco_orm::query::Projection<S, (I1,)>`
+note: required by a bound in `Query::<M, S, L>::select`
+  --> $WORKSPACE/loco-orm/src/query.rs
+   |
+   |     pub fn select<P, I>(self, projection: P) -> Select<S, P::Output>
+   |            ------ required by a bound in this associated function
+   |     where
+   |         P: Projection<S, I>,
+   |            ^^^^^^^^^^^^^^^^ required by this bound in `Query::<M, S, L>::select`

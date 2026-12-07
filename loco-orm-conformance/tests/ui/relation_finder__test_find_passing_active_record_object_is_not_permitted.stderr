@@ -1,0 +1,67 @@
+error[E0277]: the trait bound `loco_orm::Id<Topic>: From<Topic>` is not satisfied
+  --> tests/ui/relation_finder__test_find_passing_active_record_object_is_not_permitted.rs:21:17
+   |
+21 |     Topic::find(last, db).await
+   |     ----------- ^^^^ the trait `From<Topic>` is not implemented for `loco_orm::Id<Topic>`
+   |     |
+   |     required by a bound introduced by this call
+   |
+help: the trait `From<Topic>` is not implemented for `loco_orm::Id<Topic>`
+      but trait `From<i64>` is implemented for it
+  --> $WORKSPACE/loco-orm/src/types.rs
+   |
+   | impl<M, K> From<K> for Id<M, K> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for that trait implementation, expected `i64`, found `Topic`
+   = note: required for `Topic` to implement `Into<loco_orm::Id<Topic>>`
+note: required by a bound in `loco_orm::Keyed::find`
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   |     fn find<E: Executor>(
+   |        ---- required by a bound in this associated function
+   |         key: impl Into<Self::Key> + Send,
+   |                   ^^^^^^^^^^^^^^^ required by this bound in `Keyed::find`
+
+error[E0277]: the trait bound `loco_orm::Id<Topic>: From<Topic>` is not satisfied
+  --> tests/ui/relation_finder__test_find_passing_active_record_object_is_not_permitted.rs:21:5
+   |
+21 |     Topic::find(last, db).await
+   |     ^^^^^^^^^^^^^^^^^^^^^ the trait `From<Topic>` is not implemented for `loco_orm::Id<Topic>`
+   |
+help: the trait `From<Topic>` is not implemented for `loco_orm::Id<Topic>`
+      but trait `From<i64>` is implemented for it
+  --> $WORKSPACE/loco-orm/src/types.rs
+   |
+   | impl<M, K> From<K> for Id<M, K> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for that trait implementation, expected `i64`, found `Topic`
+   = note: required for `Topic` to implement `Into<loco_orm::Id<Topic>>`
+note: required by a bound in `loco_orm::Keyed::find`
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   |     fn find<E: Executor>(
+   |        ---- required by a bound in this associated function
+   |         key: impl Into<Self::Key> + Send,
+   |                   ^^^^^^^^^^^^^^^ required by this bound in `Keyed::find`
+
+error[E0277]: the trait bound `loco_orm::Id<Topic>: From<Topic>` is not satisfied
+  --> tests/ui/relation_finder__test_find_passing_active_record_object_is_not_permitted.rs:21:27
+   |
+21 |     Topic::find(last, db).await
+   |                           ^^^^^ the trait `From<Topic>` is not implemented for `loco_orm::Id<Topic>`
+   |
+help: the trait `From<Topic>` is not implemented for `loco_orm::Id<Topic>`
+      but trait `From<i64>` is implemented for it
+  --> $WORKSPACE/loco-orm/src/types.rs
+   |
+   | impl<M, K> From<K> for Id<M, K> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for that trait implementation, expected `i64`, found `Topic`
+   = note: required for `Topic` to implement `Into<loco_orm::Id<Topic>>`
+note: required by a bound in `loco_orm::Keyed::find`
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   |     fn find<E: Executor>(
+   |        ---- required by a bound in this associated function
+   |         key: impl Into<Self::Key> + Send,
+   |                   ^^^^^^^^^^^^^^^ required by this bound in `Keyed::find`

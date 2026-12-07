@@ -1,0 +1,15 @@
+error[E0308]: mismatched types
+  --> tests/ui/associations__has_many_associations__test_deleting_by_string_id.rs:18:45
+   |
+18 |     david.assoc(Developer::projects).delete(&"1", db).await
+   |                                      ------ ^^^^ expected `&Project`, found `&&str`
+   |                                      |
+   |                                      arguments to this method are incorrect
+   |
+   = note: expected reference `&Project`
+              found reference `&&'static str`
+note: method defined here
+  --> $WORKSPACE/loco-orm/src/write/assoc.rs
+   |
+   |     pub async fn delete<E>(&self, child: &R::Target, db: &E) -> Result<u64>
+   |                  ^^^^^^

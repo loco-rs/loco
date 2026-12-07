@@ -111,3 +111,5 @@ mod statement_cache {}
 mod table_metadata {}
 /// `unsafe_raw_sql_test.rb`: 37 manifest rows, 10 `port`.
 mod unsafe_raw_sql {}
+/// Rows D212 re-triaged to `port` + `known_gap`.
+mod up;

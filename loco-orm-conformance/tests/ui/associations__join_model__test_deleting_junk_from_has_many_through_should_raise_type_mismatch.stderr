@@ -1,0 +1,15 @@
+error[E0308]: mismatched types
+  --> tests/ui/associations__join_model__test_deleting_junk_from_has_many_through_should_raise_type_mismatch.rs:27:35
+   |
+27 |     post.assoc(Post::tags).delete(&Object, db).await
+   |                            ------ ^^^^^^^ expected `&Tag`, found `&Object`
+   |                            |
+   |                            arguments to this method are incorrect
+   |
+   = note: expected reference `&Tag`
+              found reference `&Object`
+note: method defined here
+  --> $WORKSPACE/loco-orm/src/write/assoc.rs
+   |
+   |     pub async fn delete<E>(&self, target: &R::Target, db: &E) -> Result<u64>
+   |                  ^^^^^^

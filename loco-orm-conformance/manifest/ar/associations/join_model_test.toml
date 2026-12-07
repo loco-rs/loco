@@ -808,6 +808,7 @@ ruby = "test_deleting_by_string_id_from_has_many_through"
 class = "AssociationsJoinModelTest"
 kind = "def"
 status = "compile-fail"
+tags = ["d212:was:compile-fail"]
 
 [[test]]
 id = "associations__join_model__test_has_many_through_sum_uses_calculations"

@@ -1,0 +1,56 @@
+error[E0277]: cannot create `Child`: required column `child::parent_id` (`Id<Parent>`) is not set
+  --> tests/ui/associations__required__test_required_belongs_to_associations_have_a_correct_error_message.rs:19:18
+   |
+19 |     Child::new().create(db).await
+   |                  ^^^^^^ call `.parent_id(..)` before `.create(..)`
+   |
+   = help: the trait `__parent_id_is_set` is not implemented for `loco_orm::write::Unset`
+note: required by a bound in `NewChild::<(S0,)>::create`
+  --> tests/ui/associations__required__test_required_belongs_to_associations_have_a_correct_error_message.rs:13:12
+   |
+11 |   #[model(table = "children")]
+   |   ---------------------------- required by a bound in this associated function
+12 |   #[belongs_to(parent: Parent)]
+13 |   pub struct Child {
+   |  ____________^
+14 | |     pub id: Id<Child>,
+15 | |     pub parent_id: Id<Parent>,
+   | |_________________^ required by this bound in `NewChild::<(S0,)>::create`
+
+error[E0277]: cannot create `Child`: required column `child::parent_id` (`Id<Parent>`) is not set
+  --> tests/ui/associations__required__test_required_belongs_to_associations_have_a_correct_error_message.rs:19:5
+   |
+19 |     Child::new().create(db).await
+   |     ^^^^^^^^^^^^^^^^^^^^^^^ call `.parent_id(..)` before `.create(..)`
+   |
+   = help: the trait `__parent_id_is_set` is not implemented for `loco_orm::write::Unset`
+note: required by a bound in `NewChild::<(S0,)>::create`
+  --> tests/ui/associations__required__test_required_belongs_to_associations_have_a_correct_error_message.rs:13:12
+   |
+11 |   #[model(table = "children")]
+   |   ---------------------------- required by a bound in this associated function
+12 |   #[belongs_to(parent: Parent)]
+13 |   pub struct Child {
+   |  ____________^
+14 | |     pub id: Id<Child>,
+15 | |     pub parent_id: Id<Parent>,
+   | |_________________^ required by this bound in `NewChild::<(S0,)>::create`
+
+error[E0277]: cannot create `Child`: required column `child::parent_id` (`Id<Parent>`) is not set
+  --> tests/ui/associations__required__test_required_belongs_to_associations_have_a_correct_error_message.rs:19:29
+   |
+19 |     Child::new().create(db).await
+   |                             ^^^^^ call `.parent_id(..)` before `.create(..)`
+   |
+   = help: the trait `__parent_id_is_set` is not implemented for `loco_orm::write::Unset`
+note: required by a bound in `NewChild::<(S0,)>::create`
+  --> tests/ui/associations__required__test_required_belongs_to_associations_have_a_correct_error_message.rs:13:12
+   |
+11 |   #[model(table = "children")]
+   |   ---------------------------- required by a bound in this associated function
+12 |   #[belongs_to(parent: Parent)]
+13 |   pub struct Child {
+   |  ____________^
+14 | |     pub id: Id<Child>,
+15 | |     pub parent_id: Id<Parent>,
+   | |_________________^ required by this bound in `NewChild::<(S0,)>::create`

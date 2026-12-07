@@ -1,0 +1,13 @@
+error[E0599]: no method named `lock_version` found for struct `PersonChanges<T>` in the current scope
+  --> tests/ui/persistence_locking__test_update_bang_lock_version_to_nil_with_validation_does_not_raise_runtime_lock_version_error.rs:16:21
+   |
+ 7 | #[model(table = "people")]
+   | -------------------------- method `lock_version` not found for this struct
+...
+16 |     person.change().lock_version(None).update(db).await
+   |                     ^^^^^^^^^^^^
+   |
+help: there is a method `expect_lock_version` with a similar name
+   |
+16 |     person.change().expect_lock_version(None).update(db).await
+   |                     +++++++

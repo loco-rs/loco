@@ -1701,8 +1701,7 @@ ruby = "test_deleting_by_string_id"
 class = "HasManyAssociationsTest"
 kind = "def"
 status = "compile-fail"
-decision = "D61"
-tags = ["was:na(R17)"]
+tags = ["was:na(R17)", "d212:was:compile-fail"]
 
 [[test]]
 id = "associations__has_many_associations__test_deleting_self_type_mismatch"
@@ -2194,7 +2193,8 @@ area = "associations"
 ruby = "test_modifying_a_through_a_has_many_should_raise"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
+tags = ["d212:was:compile-fail", "gap:through-has-many-writer"]
 
 [[test]]
 id = "associations__has_many_associations__test_associations_order_should_be_priority_over_throughs_order"
@@ -2966,6 +2966,7 @@ ruby = "test_dangerous_association_name_raises_ArgumentError"
 class = "HasManyAssociationsTest"
 kind = "test"
 status = "compile-fail"
+tags = ["d212:was:compile-fail"]
 
 [[test]]
 id = "associations__has_many_associations__test_passes_custom_context_validation_to_validate_children"
@@ -3255,7 +3256,8 @@ area = "associations"
 ruby = "test_composite_primary_key_malformed_association_class"
 class = "HasManyAssociationsTest"
 kind = "test"
-status = "compile-fail"
+status = "port"
+tags = ["d212:was:compile-fail", "gap:composite-key-relations"]
 
 [[test]]
 id = "associations__has_many_associations__test_composite_primary_key_malformed_association_owner_class"
@@ -3264,7 +3266,8 @@ area = "associations"
 ruby = "test_composite_primary_key_malformed_association_owner_class"
 class = "HasManyAssociationsTest"
 kind = "test"
-status = "compile-fail"
+status = "port"
+tags = ["d212:was:compile-fail", "gap:composite-key-relations"]
 
 [[test]]
 id = "associations__has_many_associations__test_ids_reader_on_preloaded_association_with_composite_primary_key"

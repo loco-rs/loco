@@ -1,0 +1,11 @@
+error: relation option `trough` is not supported here (SPEC §5.1)
+ --> tests/ui/associations__has_many_associations__test_invalid_key_raises_with_message_including_all_default_options.rs:7:25
+  |
+7 | #[has_many(books: Book, trough = users)]
+  |                         ^^^^^^
+
+error[E0425]: cannot find type `Author` in this scope
+  --> tests/ui/associations__has_many_associations__test_invalid_key_raises_with_message_including_all_default_options.rs:15:30
+   |
+15 |     pub author_id: Option<Id<Author>>,
+   |                              ^^^^^^ not found in this scope

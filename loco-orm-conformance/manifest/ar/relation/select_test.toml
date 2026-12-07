@@ -11,7 +11,9 @@ area = "querying"
 ruby = "test_select_with_nil_argument"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "compile-fail"
+status = "na(R17)"
+decision = "D205"
+tags = ["d212:was:compile-fail", "spec:type-guaranteed:nil-is-not-an-argument"]
 
 [[test]]
 id = "relation__select__test_select_with_non_field_values"
