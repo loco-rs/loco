@@ -4998,6 +4998,7 @@ reason = "star-vs-columns"
 rails = "SELECT \"posts\" . * FROM \"posts\" WHERE \"posts\" . \"title\" = ? LIMIT ?"
 loco = "SELECT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" WHERE \"posts\" . \"title\" = ? LIMIT ?"
 
+[[equivalent]]
 test = "associations__inner_join_association__test_construct_finder_sql_does_not_table_name_collide_on_duplicate_associations_with_left_outer_joins"
 key = "L37"
 dialect = "sqlite"
