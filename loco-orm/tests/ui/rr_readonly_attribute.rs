@@ -14,3 +14,4 @@ async fn write(db: &Db, ship: Ship) -> Result<()> {
 }
 
 fn main() {}
+// probe-expects: E0599
