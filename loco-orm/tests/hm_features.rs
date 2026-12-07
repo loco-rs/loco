@@ -108,16 +108,28 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         raw::execute(statement).run(db).await?;
     }
     let car = Cart::new().create(db).await?;
-    let one = Lamp::new().car_id(car.id).name("defaulty").create(db).await?;
+    let one = Lamp::new()
+        .car_id(car.id)
+        .name("defaulty")
+        .create(db)
+        .await?;
     let two = Lamp::new().car_id(car.id).name("other").create(db).await?;
     let three = Lamp::new().car_id(car.id).name("old").create(db).await?;
     let ids = |rows: Vec<Lamp>| rows.into_iter().map(|l| l.id).collect::<Vec<_>>();
     assert_eq!(
-        ids(car.related(Cart::lamps).order_by(Lamp::id.asc()).all(db).await?),
+        ids(car
+            .related(Cart::lamps)
+            .order_by(Lamp::id.asc())
+            .all(db)
+            .await?),
         [one.id]
     );
     assert_eq!(
-        ids(car.related(Cart::all_lamps).order_by(Lamp::id.asc()).all(db).await?),
+        ids(car
+            .related(Cart::all_lamps)
+            .order_by(Lamp::id.asc())
+            .all(db)
+            .await?),
         [one.id, two.id, three.id]
     );
     assert_eq!(ids(car.related(Cart::other_lamps).all(db).await?), [two.id]);

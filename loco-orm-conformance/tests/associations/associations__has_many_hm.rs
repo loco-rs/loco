@@ -9,26 +9,54 @@ use crate::common::{gap, relation};
 use loco_orm::has_inverse;
 use loco_orm_conformance::ar::assoc::f1::{Post as F1Post, Reader as F1Reader};
 use loco_orm_conformance::ar::assoc::h3::{HMinivan, HSpeedometer};
+use loco_orm_conformance::ar::hm::*;
+use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::schema::c::Comment as SComment;
 use loco_orm_conformance::schema::e::Essay;
 use loco_orm_conformance::schema::p::Post as SPost;
-use loco_orm_conformance::ar::hm::*;
-use loco_orm_conformance::prelude::*;
 use std::sync::atomic::Ordering;
 
 /// The fixtures of `HasManyAssociationsTest` (`has_many_associations_test.rb:121`) that have a
 /// fixture file here, and `essays` (loaded by an earlier test class in the Rails run).
 const FIXTURES: &[&str] = &[
-    "accounts", "categories", "companies", "developers", "projects", "developers_projects",
-    "topics", "authors", "author_addresses", "comments", "posts", "readers", "taggings", "cars",
-    "tags", "categorizations", "zines", "interests", "humans", "essays", "people",
+    "accounts",
+    "categories",
+    "companies",
+    "developers",
+    "projects",
+    "developers_projects",
+    "topics",
+    "authors",
+    "author_addresses",
+    "comments",
+    "posts",
+    "readers",
+    "taggings",
+    "cars",
+    "tags",
+    "categorizations",
+    "zines",
+    "interests",
+    "humans",
+    "essays",
+    "people",
 ];
 
 /// `Car.create!` and its two bulbs `Bulb.create! name: "defaulty", car: car` / `name: other`.
 async fn car_with_bulbs(tx: &Transaction<'_>, other: &str) -> (HmCar, HmBulb, HmBulb) {
     let car = HmCar::new().create(tx).await.unwrap();
-    let bulb1 = HmBulb::new().car_id(car.id).name("defaulty").create(tx).await.unwrap();
-    let bulb2 = HmBulb::new().car_id(car.id).name(other).create(tx).await.unwrap();
+    let bulb1 = HmBulb::new()
+        .car_id(car.id)
+        .name("defaulty")
+        .create(tx)
+        .await
+        .unwrap();
+    let bulb2 = HmBulb::new()
+        .car_id(car.id)
+        .name(other)
+        .create(tx)
+        .await
+        .unwrap();
     (car, bulb1, bulb2)
 }
 
@@ -44,7 +72,11 @@ async fn associations__has_many_associations__test_has_many_custom_primary_key()
         .await
         .unwrap()
         .unwrap();
-    let essays = david.related(HmAuthor::essays).order_by(Essay::id).all(&tx).await;
+    let essays = david
+        .related(HmAuthor::essays)
+        .order_by(Essay::id)
+        .all(&tx)
+        .await;
     check("L88", &relation("Essay", &essays));
 }
 
@@ -54,7 +86,12 @@ async fn associations__has_many_associations__test_get_ids_ignores_include_optio
     // the include is a `.with(..)`, which the id read never carries.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let welcome = F1Post::query().filter(F1Post::title.eq("Welcome to the weblog")).first(&tx).await.unwrap().unwrap();
+    let welcome = F1Post::query()
+        .filter(F1Post::title.eq("Welcome to the weblog"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     let ids = welcome
         .related(F1Post::readers)
         .order_by(F1Reader::id)
@@ -65,33 +102,59 @@ async fn associations__has_many_associations__test_get_ids_ignores_include_optio
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_does_not_duplicate_associations_when_used_with_natural_primary_keys() {
+async fn associations__has_many_associations__test_does_not_duplicate_associations_when_used_with_natural_primary_keys(
+) {
     let cx = Cx::new(&["speedometers", "minivans"]).await;
     let tx = cx.tx().await;
-    let speedometer = HSpeedometer::new().speedometer_id("4").create(&tx).await.unwrap();
+    let speedometer = HSpeedometer::new()
+        .speedometer_id("4")
+        .create(&tx)
+        .await
+        .unwrap();
     speedometer
         .related(HSpeedometer::minivans)
         .create(
-            HMinivan::new().minivan_id("a-van-red").name("a van").color("red"),
+            HMinivan::new()
+                .minivan_id("a-van-red")
+                .name("a van")
+                .color("red"),
             &tx,
         )
         .await
         .unwrap();
-    let vans = speedometer.related(HSpeedometer::minivans).all(&tx).await.unwrap();
+    let vans = speedometer
+        .related(HSpeedometer::minivans)
+        .all(&tx)
+        .await
+        .unwrap();
     check("L2841", &vans.len());
     let again = HSpeedometer::find("4".to_owned(), &tx).await.unwrap();
-    let vans = again.related(HSpeedometer::minivans).all(&tx).await.unwrap();
+    let vans = again
+        .related(HSpeedometer::minivans)
+        .all(&tx)
+        .await
+        .unwrap();
     check("L2842", &vans.len());
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_can_unscope_the_default_scope_of_the_associated_model() {
+async fn associations__has_many_associations__test_can_unscope_the_default_scope_of_the_associated_model(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (car, _bulb1, _bulb2) = car_with_bulbs(&tx, "other").await;
-    let bulbs = car.related(HmCar::bulbs).order_by(HmBulb::id).all(&tx).await;
+    let bulbs = car
+        .related(HmCar::bulbs)
+        .order_by(HmBulb::id)
+        .all(&tx)
+        .await;
     check("L2850", &relation("Bulb", &bulbs));
-    let all = car.related(HmCar::all_bulbs).order_by(HmBulb::id).all(&tx).await.unwrap();
+    let all = car
+        .related(HmCar::all_bulbs)
+        .order_by(HmBulb::id)
+        .all(&tx)
+        .await
+        .unwrap();
     check("L2851", &all);
     let included = HmCar::query()
         .with(HmCar::all_bulbs)
@@ -112,29 +175,48 @@ async fn associations__has_many_associations__test_can_unscope_the_default_scope
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_can_unscope_and_where_the_default_scope_of_the_associated_model() {
+async fn associations__has_many_associations__test_can_unscope_and_where_the_default_scope_of_the_associated_model(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (car, _bulb1, _bulb2) = car_with_bulbs(&tx, "other").await;
-    let bulbs = car.related(HmCar::bulbs).order_by(HmBulb::id).all(&tx).await;
+    let bulbs = car
+        .related(HmCar::bulbs)
+        .order_by(HmBulb::id)
+        .all(&tx)
+        .await;
     check("L2861", &relation("Bulb", &bulbs));
-    let other = car.related(HmCar::other_bulbs).order_by(HmBulb::id).all(&tx).await;
+    let other = car
+        .related(HmCar::other_bulbs)
+        .order_by(HmBulb::id)
+        .all(&tx)
+        .await;
     check("L2862", &relation("Bulb", &other));
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_can_rewhere_the_default_scope_of_the_associated_model() {
+async fn associations__has_many_associations__test_can_rewhere_the_default_scope_of_the_associated_model(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (car, _bulb1, _bulb2) = car_with_bulbs(&tx, "old").await;
-    let bulbs = car.related(HmCar::bulbs).order_by(HmBulb::id).all(&tx).await;
+    let bulbs = car
+        .related(HmCar::bulbs)
+        .order_by(HmBulb::id)
+        .all(&tx)
+        .await;
     check("L2870", &relation("Bulb", &bulbs));
-    let old = car.related(HmCar::old_bulbs).order_by(HmBulb::id).all(&tx).await;
+    let old = car
+        .related(HmCar::old_bulbs)
+        .order_by(HmBulb::id)
+        .all(&tx)
+        .await;
     check("L2871", &relation("Bulb", &old));
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_unscopes_the_default_scope_of_associated_model_when_used_with_include() {
+async fn associations__has_many_associations__test_unscopes_the_default_scope_of_associated_model_when_used_with_include(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (car, _bulb1, _bulb2) = car_with_bulbs(&tx, "other").await;
@@ -165,23 +247,45 @@ fn sorted(bulbs: &[HmBulb]) -> Vec<HmBulb> {
 
 /// `post.reload.comments_count` (the counter column `legacy_comments_count`).
 async fn counted(tx: &Transaction<'_>, id: Id<HmPost>) -> i32 {
-    HmPost::find(id, tx).await.unwrap().legacy_comments_count.unwrap()
+    HmPost::find(id, tx)
+        .await
+        .unwrap()
+        .legacy_comments_count
+        .unwrap()
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_calling_update_changing_ids_of_inversed_association_changes_the_counter_cache() {
+async fn associations__has_many_associations__test_calling_update_changing_ids_of_inversed_association_changes_the_counter_cache(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     check("L1522", &has_inverse(HmPost::comments));
-    let posts = HmPost::query().order_by(HmPost::id).limit(2).all(&tx).await.unwrap();
+    let posts = HmPost::query()
+        .order_by(HmPost::id)
+        .limit(2)
+        .all(&tx)
+        .await
+        .unwrap();
     let (post1, post2) = (&posts[0], &posts[1]);
 
-    let first = post1.related(HmPost::comments).order_by(HmComment::id).first(&tx).await.unwrap().unwrap();
+    let first = post1
+        .related(HmPost::comments)
+        .order_by(HmComment::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     first.change().post_id(post2.id).update(&tx).await.unwrap();
     check("L1531", &counted(&tx, post1.id).await);
     check("L1532", &counted(&tx, post2.id).await);
 
-    let back = post2.related(HmPost::comments).order_by(HmComment::id).first(&tx).await.unwrap().unwrap();
+    let back = post2
+        .related(HmPost::comments)
+        .order_by(HmComment::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     back.change().post_id(post1.id).update(&tx).await.unwrap();
     check("L1535", &counted(&tx, post1.id).await);
     check("L1536", &counted(&tx, post2.id).await);
@@ -201,12 +305,22 @@ async fn associations__has_many_associations__test_three_levels_of_dependence() 
     let topic = new("neat and simple").create(&tx).await.unwrap();
     let reply = topic
         .assoc(HmTopic::replies)
-        .create(new("neat and simple").content("still digging it").type_("Reply"), &tx)
+        .create(
+            new("neat and simple")
+                .content("still digging it")
+                .type_("Reply"),
+            &tx,
+        )
         .await
         .unwrap();
     reply
         .assoc(HmTopic::replies)
-        .create(new("neat and simple").content("ain't complaining").type_("Reply"), &tx)
+        .create(
+            new("neat and simple")
+                .content("ain't complaining")
+                .type_("Reply"),
+            &tx,
+        )
         .await
         .unwrap();
     // The topic as Rails holds it after the counter cache moved `replies_count`.
@@ -216,15 +330,18 @@ async fn associations__has_many_associations__test_three_levels_of_dependence() 
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_dependence_with_transaction_support_on_failure() {
+async fn associations__has_many_associations__test_dependence_with_transaction_support_on_failure()
+{
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let firm = HmFirm::query().filter(HmFirm::type_.eq("Firm")).order_by(HmFirm::id).first(&tx).await.unwrap().unwrap();
-    let clients = firm
-        .related(HmFirm::clients)
-        .all(&tx)
+    let firm = HmFirm::query()
+        .filter(HmFirm::type_.eq("Firm"))
+        .order_by(HmFirm::id)
+        .first(&tx)
         .await
+        .unwrap()
         .unwrap();
+    let clients = firm.related(HmFirm::clients).all(&tx).await.unwrap();
     check("L1940", &clients.len());
     // `clients.last.instance_eval { def overwrite_to_raise() raise "Trigger rollback" end }`
     RAISING_CLIENT.store(*clients.last().unwrap().id.get(), Ordering::SeqCst);
@@ -301,7 +418,8 @@ async fn associations__has_many_associations__test_has_many_build_with_options()
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_build_and_create_from_association_should_respect_passed_attributes_over_default_scope() {
+async fn associations__has_many_associations__test_build_and_create_from_association_should_respect_passed_attributes_over_default_scope(
+) {
     // Rails L231: association-state
     if gap("association-state") {
         return;
@@ -319,7 +437,8 @@ async fn associations__has_many_associations__test_build_from_association_should
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_build_and_create_should_not_happen_within_scope() {
+async fn associations__has_many_associations__test_build_and_create_should_not_happen_within_scope()
+{
     // Rails L505: create-with
     if gap("create-with") {
         return;
@@ -328,7 +447,8 @@ async fn associations__has_many_associations__test_build_and_create_should_not_h
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_no_sql_should_be_fired_if_association_already_loaded() {
+async fn associations__has_many_associations__test_no_sql_should_be_fired_if_association_already_loaded(
+) {
     // Rails L519: no-queries-type-guaranteed
     if gap("no-queries-type-guaranteed") {
         return;
@@ -409,7 +529,8 @@ async fn associations__has_many_associations__test_sharded_deleting_models() {
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_deleting_updates_counter_cache_without_dependent_option() {
+async fn associations__has_many_associations__test_deleting_updates_counter_cache_without_dependent_option(
+) {
     // Rails L1449: morph-optional
     if gap("morph-optional") {
         return;
@@ -418,7 +539,8 @@ async fn associations__has_many_associations__test_deleting_updates_counter_cach
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_deleting_updates_counter_cache_with_dependent_delete_all() {
+async fn associations__has_many_associations__test_deleting_updates_counter_cache_with_dependent_delete_all(
+) {
     // Rails L1457: has-many-counter-live
     if gap("has-many-counter-live") {
         return;
@@ -427,7 +549,8 @@ async fn associations__has_many_associations__test_deleting_updates_counter_cach
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_deleting_updates_counter_cache_with_dependent_destroy() {
+async fn associations__has_many_associations__test_deleting_updates_counter_cache_with_dependent_destroy(
+) {
     // Rails L1466: has-many-counter-live
     if gap("has-many-counter-live") {
         return;
@@ -490,7 +613,8 @@ async fn associations__has_many_associations__test_included_in_collection_for_co
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_collection_for_new_record_owner_with_composite_primary_key_present() {
+async fn associations__has_many_associations__test_collection_for_new_record_owner_with_composite_primary_key_present(
+) {
     // Rails L2039: composite-key-relations
     if gap("composite-key-relations") {
         return;
@@ -499,7 +623,8 @@ async fn associations__has_many_associations__test_collection_for_new_record_own
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_collection_for_new_record_owner_with_composite_primary_key_missing() {
+async fn associations__has_many_associations__test_collection_for_new_record_owner_with_composite_primary_key_missing(
+) {
     // Rails L2049: composite-key-relations
     if gap("composite-key-relations") {
         return;
@@ -535,7 +660,8 @@ async fn associations__has_many_associations__test_get_ids_for_loaded_associatio
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_with_polymorphic_has_many_with_custom_columns_name() {
+async fn associations__has_many_associations__test_with_polymorphic_has_many_with_custom_columns_name(
+) {
     // Rails L2636: morph-custom-columns
     if gap("morph-custom-columns") {
         return;
@@ -544,7 +670,8 @@ async fn associations__has_many_associations__test_with_polymorphic_has_many_wit
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_joining_through_a_polymorphic_association_with_a_where_clause() {
+async fn associations__has_many_associations__test_joining_through_a_polymorphic_association_with_a_where_clause(
+) {
     // Rails L2646: relation-primary-key
     if gap("relation-primary-key") {
         return;
@@ -562,7 +689,8 @@ async fn associations__has_many_associations__test_dont_call_save_callbacks_twic
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_delete_all_when_not_loaded_doesn_t_load_the_records() {
+async fn associations__has_many_associations__test_delete_all_when_not_loaded_doesn_t_load_the_records(
+) {
     // Rails L2772: has-many-counter-live
     if gap("has-many-counter-live") {
         return;
@@ -580,7 +708,8 @@ async fn associations__has_many_associations__test_association_with_extend_optio
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_association_with_extend_option_with_multiple_extensions() {
+async fn associations__has_many_associations__test_association_with_extend_option_with_multiple_extensions(
+) {
     // Rails L2807: association-extensions
     if gap("association-extensions") {
         return;
@@ -607,7 +736,8 @@ async fn associations__has_many_associations__test_delete_record_with_complex_jo
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_raises_recordnotdestroyed_when_replaced_child_can_t_be_destroyed() {
+async fn associations__has_many_associations__test_raises_recordnotdestroyed_when_replaced_child_can_t_be_destroyed(
+) {
     // Rails L2883: replace-failure
     if gap("replace-failure") {
         return;
@@ -616,7 +746,8 @@ async fn associations__has_many_associations__test_raises_recordnotdestroyed_whe
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_updates_counter_cache_when_default_scope_is_given() {
+async fn associations__has_many_associations__test_updates_counter_cache_when_default_scope_is_given(
+) {
     // Rails L2895: has-many-counter-live
     if gap("has-many-counter-live") {
         return;
@@ -625,7 +756,8 @@ async fn associations__has_many_associations__test_updates_counter_cache_when_de
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_passes_custom_context_validation_to_validate_children() {
+async fn associations__has_many_associations__test_passes_custom_context_validation_to_validate_children(
+) {
     // Rails L2913: validation-contexts
     if gap("validation-contexts") {
         return;
@@ -634,7 +766,8 @@ async fn associations__has_many_associations__test_passes_custom_context_validat
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_associations_autosaves_when_object_is_already_persisted() {
+async fn associations__has_many_associations__test_associations_autosaves_when_object_is_already_persisted(
+) {
     // Rails L2932: autosave
     if gap("autosave") {
         return;
@@ -643,7 +776,8 @@ async fn associations__has_many_associations__test_associations_autosaves_when_o
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_association_size_calculation_works_with_default_scoped_selects_when_not_previously_fetched() {
+async fn associations__has_many_associations__test_association_size_calculation_works_with_default_scoped_selects_when_not_previously_fetched(
+) {
     // Rails L3028: scope-select
     if gap("scope-select") {
         return;
@@ -652,7 +786,8 @@ async fn associations__has_many_associations__test_association_size_calculation_
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_prevent_double_insertion_of_new_object_when_the_parent_association_loaded_in_the_after_save_callback() {
+async fn associations__has_many_associations__test_prevent_double_insertion_of_new_object_when_the_parent_association_loaded_in_the_after_save_callback(
+) {
     // Rails L3036: autosave
     if gap("autosave") {
         return;
@@ -661,7 +796,8 @@ async fn associations__has_many_associations__test_prevent_double_insertion_of_n
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_prevent_double_firing_the_before_save_callback_of_new_object_when_the_parent_association_saved_in_the_callback() {
+async fn associations__has_many_associations__test_prevent_double_firing_the_before_save_callback_of_new_object_when_the_parent_association_saved_in_the_callback(
+) {
     // Rails L3047: autosave
     if gap("autosave") {
         return;
@@ -670,7 +806,8 @@ async fn associations__has_many_associations__test_prevent_double_firing_the_bef
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_destroy_does_not_raise_when_association_errors_on_destroy() {
+async fn associations__has_many_associations__test_destroy_does_not_raise_when_association_errors_on_destroy(
+) {
     // Rails L3137: destroy-returns-false
     if gap("destroy-returns-false") {
         return;
@@ -679,7 +816,8 @@ async fn associations__has_many_associations__test_destroy_does_not_raise_when_a
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_create_children_could_be_rolled_back_by_after_save() {
+async fn associations__has_many_associations__test_create_children_could_be_rolled_back_by_after_save(
+) {
     // Rails L3177: association-state
     if gap("association-state") {
         return;
@@ -688,7 +826,8 @@ async fn associations__has_many_associations__test_create_children_could_be_roll
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_key_ensuring_owner_was_is_valid_when_dependent_option_is_destroy_async() {
+async fn associations__has_many_associations__test_key_ensuring_owner_was_is_valid_when_dependent_option_is_destroy_async(
+) {
     // Rails L3231: dependent-destroy-async
     if gap("dependent-destroy-async") {
         return;
@@ -697,7 +836,8 @@ async fn associations__has_many_associations__test_key_ensuring_owner_was_is_val
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_ids_reader_on_preloaded_association_with_composite_primary_key() {
+async fn associations__has_many_associations__test_ids_reader_on_preloaded_association_with_composite_primary_key(
+) {
     // Rails L3265: composite-key-relations
     if gap("composite-key-relations") {
         return;
@@ -706,7 +846,8 @@ async fn associations__has_many_associations__test_ids_reader_on_preloaded_assoc
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_ids_writer_with_composite_primary_key_and_string_ids() {
+async fn associations__has_many_associations__test_ids_writer_with_composite_primary_key_and_string_ids(
+) {
     // Rails L3271: composite-key-relations
     if gap("composite-key-relations") {
         return;
