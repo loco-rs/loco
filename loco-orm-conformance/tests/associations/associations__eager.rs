@@ -701,24 +701,6 @@ async fn associations__eager__test_finding_with_includes_on_null_composite_belon
         return;
     }
 }
-
-#[tokio::test]
-async fn associations__eager__test_finding_with_includes_on_null_belongs_to_polymorphic_association(
-) {
-    // Rails L355: morph-to-optional
-    if gap("morph-to-optional") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__eager__test_finding_with_includes_on_empty_polymorphic_type_column() {
-    // Rails L364: morph-to-optional
-    if gap("morph-to-optional") {
-        return;
-    }
-}
-
 #[tokio::test]
 async fn associations__eager__test_loading_from_an_association_that_has_a_hash_of_conditions() {
     // Rails L380: relation-to-sql-value

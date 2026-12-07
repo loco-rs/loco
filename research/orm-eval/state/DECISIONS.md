@@ -168,6 +168,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D196 | Unit RQ: `Query::excluding`/`excluding_query`, `in_order_of`/`in_order_of_unfiltered`, `Grouped::delete_all`, composite-key bulk delete; 45 rows of delete_all, excluding, field_ordered_values, with | see `decisions/D196.md` |
 | D198 | Unit FC: `finder_test`, `persistence_test` and `calculations_test` remainders (78 rows: 66 ported, 12 gaps); `raw::WithValues<M, (A, ..)>` (a model plus extra columns), `NewX::attribute`, `update_in_hook`; composite-key, `count_async` and counter-cache rows ported | see `decisions/D198.md` |
 | D205 | Coordinator ruling: basis for new na(R17) rows after D61. D61 has no table row, so the ratchet cannot accept `decision = "D61"`. A new na(R17) row cites `decision = "D205"` with either `spec:12.<n>` (a numbered SPEC §12 row that really covers the asserted behaviour) or `spec:type-guaranteed:<x>` (the Rust types make the Rails failure unrepresentable, as D180r). A missing feature is never R17: it is known_gap. Rows citing D60 before this ruling stay valid. | coordinator, after HM/HT reviews |
+| D207 | Unit PL: a standalone `Preloader::on(rows).with(rel)` with per-relation `available` pools (a `belongs_to` / `has_one` only, used when the link is one plain hop with no scope), `Preloader::also` (rows of several models share one statement per equal shape, first level), and an optional `#[morph_to]` (`Option<Morph>`: NULL together, `none()` / `some()` / `any_of` with nil, `.with` loads `Option<Record>`, `dependent = nullify` on a polymorphic `has_many`); 17 ported, 0 na, 6 known_gap | see `decisions/D207.md` |
 
 ## D61 — Absent is a gap, not an exclusion (supersedes D60; reopens D47 and SPEC §11/§12 exclusions)
 
@@ -1274,3 +1275,6 @@ See `research/orm-eval/state/decisions/D200.md`.
 ## D201
 
 See `research/orm-eval/state/decisions/D201.md`.
+## D207
+
+See `research/orm-eval/state/decisions/D207.md`.

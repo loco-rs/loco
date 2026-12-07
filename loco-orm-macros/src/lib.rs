@@ -2171,6 +2171,16 @@ impl<'a> Generator<'a> {
                                         }
                                         ::core::option::Option::None
                                     }
+                                    // An empty kind with no key is no reference either (Rails reads
+                                    // `sponsorable_type: ""` as nil).
+                                    ::core::option::Option::Some(stored)
+                                        if stored.is_empty()
+                                            && #p::decode_nullable::<#first_key>(
+                                                row, start + #id_offset, #model_name, #id_column,
+                                            ).is_ok_and(|id| id.is_none()) =>
+                                    {
+                                        ::core::option::Option::None
+                                    }
                                     ::core::option::Option::Some(stored) => {
                                         ::core::option::Option::Some(match stored.as_str() {
                                             #(#arms,)*

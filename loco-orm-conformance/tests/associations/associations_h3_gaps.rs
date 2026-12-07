@@ -323,14 +323,6 @@ async fn associations__test_save_on_parent_saves_children() {
         return;
     }
 }
-
-#[tokio::test]
-async fn associations__test_preload_groups_queries_with_same_scope() {
-    if gap("preload-grouped-statements") {
-        return;
-    }
-}
-
 #[tokio::test]
 async fn associations__test_preload_grouped_queries_with_already_loaded_records() {
     if gap("no-queries-type-guaranteed") {
@@ -340,16 +332,20 @@ async fn associations__test_preload_grouped_queries_with_already_loaded_records(
 
 #[tokio::test]
 async fn associations__test_preload_grouped_queries_of_through_records() {
-    if gap("preload-grouped-statements") {
+    // Rails L922: a through preload is one joined statement here (2 for the pair), Rails reads the middle rows level by level (3)
+    if gap("preload-through-hops") {
         return;
     }
+    unreachable!("known gap: preload-through-hops");
 }
 
 #[tokio::test]
 async fn associations__test_preload_through_records_with_already_loaded_middle_record() {
-    if gap("preload-available-records") {
+    // Rails L930: the middle record is a loaded row of Rails; a through preload here is one joined statement
+    if gap("preload-through-hops") {
         return;
     }
+    unreachable!("known gap: preload-through-hops");
 }
 
 #[tokio::test]
@@ -375,9 +371,11 @@ async fn associations__test_preload_with_through_instance_dependent_scope() {
 
 #[tokio::test]
 async fn associations__test_some_already_loaded_associations() {
-    if gap("preload-available-records") {
+    // Rails L1032: 5 statements need the discounts of both chains in one statement (only the first level is grouped), and 3 need a loaded level skipped
+    if gap("preload-grouped-levels") {
         return;
     }
+    unreachable!("known gap: preload-grouped-levels");
 }
 
 #[tokio::test]
@@ -407,70 +405,23 @@ async fn associations__test_preload_can_group_separate_levels() {
         return;
     }
 }
-
-#[tokio::test]
-async fn associations__test_preload_with_available_records() {
-    if gap("preload-available-records") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__test_preload_with_only_some_records_available() {
-    if gap("preload-available-records") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__test_preload_with_some_records_already_loaded() {
-    if gap("preload-available-records") {
-        return;
-    }
-}
-
 #[tokio::test]
 async fn associations__test_preload_with_available_records_with_through_association() {
-    if gap("preload-available-records") {
+    // Rails L1352: the middle rows are read, the source rows come from the pool; a through preload here is one joined statement
+    if gap("preload-through-hops") {
         return;
     }
+    unreachable!("known gap: preload-through-hops");
 }
 
 #[tokio::test]
 async fn associations__test_preload_with_only_some_records_available_with_through_associations() {
-    if gap("preload-available-records") {
+    // Rails L1365: as L1352, with only some source rows in the pool
+    if gap("preload-through-hops") {
         return;
     }
+    unreachable!("known gap: preload-through-hops");
 }
-
-#[tokio::test]
-async fn associations__test_preload_with_available_records_with_multiple_classes() {
-    if gap("preload-available-records") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__test_preload_with_available_records_queries_when_scoped() {
-    if gap("preload-available-records") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__test_preload_with_available_records_queries_when_collection() {
-    if gap("preload-available-records") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__test_preload_with_available_records_queries_when_incomplete() {
-    if gap("preload-available-records") {
-        return;
-    }
-}
-
 #[tokio::test]
 async fn associations__test_preload_with_unpersisted_records_with_composite_foreign_key_no_ops() {
     if gap("collection-proxy") {

@@ -667,17 +667,6 @@ async fn associations__has_many_associations__test_sharded_deleting_models() {
     }
     unreachable!("known gap: composite-key-relations");
 }
-
-#[tokio::test]
-async fn associations__has_many_associations__test_deleting_updates_counter_cache_without_dependent_option(
-) {
-    // Rails L1449: morph-optional
-    if gap("morph-optional") {
-        return;
-    }
-    unreachable!("known gap: morph-optional");
-}
-
 #[tokio::test]
 async fn associations__has_many_associations__test_deleting_updates_counter_cache_with_dependent_delete_all(
 ) {
@@ -715,16 +704,6 @@ async fn associations__has_many_associations__test_transaction_when_deleting_per
     }
     unreachable!("known gap: association-state");
 }
-
-#[tokio::test]
-async fn associations__has_many_associations__test_depends_and_nullify_on_polymorphic_assoc() {
-    // Rails L1968: morph-optional
-    if gap("morph-optional") {
-        return;
-    }
-    unreachable!("known gap: morph-optional");
-}
-
 #[tokio::test]
 async fn associations__has_many_associations__test_restrict_with_error() {
     // Rails L1994: restrict-with-error
