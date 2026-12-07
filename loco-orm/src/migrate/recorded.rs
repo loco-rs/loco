@@ -126,6 +126,8 @@ pub struct IndexSpec {
     pub lengths: Vec<(String, u32)>,
     /// `remove_index(..).if_exists()`: skipped when the table has no such index.
     pub if_exists: bool,
+    /// `comment(..)`.
+    pub comment: Option<String>,
 }
 
 impl IndexSpec {
@@ -143,6 +145,7 @@ impl IndexSpec {
             desc: def.desc.clone(),
             lengths: def.lengths.clone(),
             if_exists: def.if_exists,
+            comment: def.comment.clone(),
         }
     }
 }
@@ -206,6 +209,36 @@ pub struct CheckSpec {
     pub sql: String,
 }
 
+pub use crate::ast::ddl::Deferral;
+
+/// A `UNIQUE` constraint (PostgreSQL).
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct UniqueSpec {
+    pub table: String,
+    /// Rails' `uniq_rails_<hash>` unless `name(..)` was given.
+    pub name: String,
+    pub name_given: bool,
+    pub columns: Vec<String>,
+    pub using_index: Option<String>,
+    pub nulls_not_distinct: bool,
+    pub deferrable: Option<Deferral>,
+}
+
+/// An exclusion constraint (PostgreSQL).
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct ExclusionSpec {
+    pub table: String,
+    /// Rails' `excl_rails_<hash>` unless `name(..)` was given.
+    pub name: String,
+    pub name_given: bool,
+    pub expression: String,
+    pub using: Option<String>,
+    pub where_: Option<String>,
+    pub deferrable: Option<Deferral>,
+}
+
 /// A table: columns, composite key, foreign keys, checks and indexes.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
@@ -216,6 +249,10 @@ pub struct TableSpec {
     pub foreign_keys: Vec<ForeignKeySpec>,
     pub checks: Vec<CheckSpec>,
     pub indexes: Vec<IndexSpec>,
+    /// `create_table(.., if_not_exists: true)`.
+    pub if_not_exists: bool,
+    /// `create_table(.., comment: "..")`.
+    pub comment: Option<String>,
 }
 
 impl TableSpec {
@@ -234,6 +271,8 @@ impl TableSpec {
                 })
                 .collect(),
             indexes: indexes.iter().map(IndexSpec::of).collect(),
+            if_not_exists: false,
+            comment: None,
         }
     }
 
@@ -254,6 +293,8 @@ pub struct ReferenceSpec {
     pub ref_table: String,
     pub index: Option<IndexSpec>,
     pub foreign_key: Option<ForeignKeySpec>,
+    /// `if_not_exists: true` adding, `if_exists: true` removing.
+    pub if_exists: bool,
 }
 
 /// A join table: the two tables as given, the `table_name(..)` override, and the
@@ -298,6 +339,8 @@ pub enum RecordedOp {
     DropTable {
         name: String,
         definition: Option<TableSpec>,
+        /// `drop_table(.., if_exists: true)`.
+        if_exists: bool,
     },
     RenameTable {
         from: String,
@@ -307,6 +350,8 @@ pub enum RecordedOp {
         table: String,
         column: ColumnSpec,
         index: Option<IndexSpec>,
+        /// `add_column(.., if_not_exists: true)`.
+        if_not_exists: bool,
     },
     /// `column` is given by `remove_column_with` (or by inverting `add_column`).
     RemoveColumn {
@@ -314,6 +359,8 @@ pub enum RecordedOp {
         name: String,
         column: Option<ColumnSpec>,
         index: Option<IndexSpec>,
+        /// `remove_column(.., if_exists: true)`.
+        if_exists: bool,
     },
     RenameColumn {
         table: String,
@@ -342,6 +389,13 @@ pub enum RecordedOp {
     RemoveIndex(IndexSpec),
     AddForeignKey(ForeignKeySpec),
     RemoveForeignKey(ForeignKeySpec),
+    /// `validate_foreign_key`: no inverse.
+    ValidateForeignKey(ForeignKeySpec),
+    /// `validate_constraint`: no inverse.
+    ValidateConstraint {
+        table: String,
+        name: String,
+    },
     AddReference(ReferenceSpec),
     RemoveReference(ReferenceSpec),
     CreateJoinTable(JoinTableSpec),
@@ -350,15 +404,42 @@ pub enum RecordedOp {
     RemoveTimestamps(TimestampsSpec),
     AddMorph(MorphSpec),
     RemoveMorph(MorphSpec),
+    /// `change_table(table, bulk: true) { .. }`: the operations of the block, which run as
+    /// one statement where the database allows.
+    ChangeTable {
+        table: String,
+        ops: Vec<Self>,
+    },
+    /// `change_table_comment`: `from` and `to` (`None` is no comment).
+    ChangeTableComment {
+        table: String,
+        from: Option<String>,
+        to: Option<String>,
+    },
+    /// `change_column_comment`.
+    ChangeColumnComment {
+        table: String,
+        column: String,
+        from: Option<String>,
+        to: Option<String>,
+    },
+    AddUniqueConstraint(UniqueSpec),
+    RemoveUniqueConstraint(UniqueSpec),
+    AddExclusionConstraint(ExclusionSpec),
+    RemoveExclusionConstraint(ExclusionSpec),
     AddCheck {
         table: String,
         name: String,
         sql: String,
+        /// `add_check_constraint(.., if_not_exists: true)`.
+        if_not_exists: bool,
     },
     RemoveCheck {
         table: String,
         name: String,
         sql: String,
+        /// `remove_check_constraint(.., if_exists: true)`.
+        if_exists: bool,
     },
     /// `validate_check`: no inverse.
     ValidateCheck {
@@ -427,6 +508,8 @@ impl RecordedOp {
             Self::RemoveIndex(_) => "remove_index",
             Self::AddForeignKey(_) => "add_foreign_key",
             Self::RemoveForeignKey(_) => "remove_foreign_key",
+            Self::ValidateForeignKey(_) => "validate_foreign_key",
+            Self::ValidateConstraint { .. } => "validate_constraint",
             Self::AddReference(_) => "add_reference",
             Self::RemoveReference(_) => "remove_reference",
             Self::CreateJoinTable(_) => "create_join_table",
@@ -435,6 +518,13 @@ impl RecordedOp {
             Self::RemoveTimestamps(_) => "remove_timestamps",
             Self::AddMorph(_) => "add_morph",
             Self::RemoveMorph(_) => "remove_morph",
+            Self::ChangeTable { .. } => "change_table",
+            Self::ChangeTableComment { .. } => "change_table_comment",
+            Self::ChangeColumnComment { .. } => "change_column_comment",
+            Self::AddUniqueConstraint(_) => "add_unique_constraint",
+            Self::RemoveUniqueConstraint(_) => "remove_unique_constraint",
+            Self::AddExclusionConstraint(_) => "add_exclusion_constraint",
+            Self::RemoveExclusionConstraint(_) => "remove_exclusion_constraint",
             Self::AddCheck { .. } => "add_check",
             Self::RemoveCheck { .. } => "remove_check",
             Self::ValidateCheck { .. } => "validate_check",

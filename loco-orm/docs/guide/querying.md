@@ -4919,6 +4919,79 @@ without a key, as Rails' readers do.
 
 `tests/hc_features.rs` runs this page on SQLite and Postgres (`guide_nested_habtm`,
 `guide_set_ids`, `guide_foreign_type`, `aggregates_and_counter_caches_and_keyless_targets_are_reflected`).
+## 125. Conditional DDL, constraints, comments, bulk alters and table names in migrations (MG, D229)
+
+**`if_exists` / `if_not_exists`.** An index, a foreign key and a check already took them (§10.3). The
+rest of the migration DSL has a sibling method each, so a call that does nothing when the object is
+already (or not) there reads as it does in Rails:
+
+```rust,ignore
+s.create_table_if_not_exists("tags", |t| { t.id(); });   // CREATE TABLE IF NOT EXISTS
+s.create_table_force("tags", |t| { t.id(); });           // DROP TABLE IF EXISTS, then create (force: true)
+s.drop_table_if_exists("tags");
+s.drop_tables_if_exists(["tags", "taggings"]);
+s.add_column_if_not_exists("posts", "slug", |c| { c.string().null(); });
+s.remove_column_if_exists("posts", "slug");
+s.add_check_if_not_exists("posts", "positive", "votes >= 0");
+s.add_reference("posts", "author_id", "users").if_not_exists();
+s.join_table("artists", "musics").if_exists().drop(|_| {});
+```
+
+The inverse of a conditional call does only what the call did: going down never drops a table or
+column the migration did not make. `create_table_if_not_exists` inverts to a plain `drop_table`,
+`add_column_if_not_exists` to a `remove_column` that skips when the call skipped. On SQLite the
+column forms read the migrations' catalog (SQLite has no `ADD COLUMN IF NOT EXISTS`). Rails'
+`t.remove :c, if_exists: true` and `t.string :c, if_not_exists: true` inside `change_table` raise
+`ArgumentError`; here `remove` returns nothing and `ColumnBuilder` has no `if_not_exists`, so they do
+not compile.
+
+**Unique and exclusion constraints** (PostgreSQL; SQLite answers `Unsupported`):
+
+```rust,ignore
+s.add_unique_constraint("sections", ["position"]).deferrable_immediate().name("unique_position");
+s.add_unique_constraint_using_index("sections", "unique_index");   // promote an index
+s.remove_unique_constraint("sections", ["position"]);              // inverse: adds it back
+s.remove_unique_constraint_named("sections", "unique_position");   // no columns, no inverse
+s.add_exclusion_constraint("invoices", "daterange(start_date, end_date) WITH &&")
+    .using("gist").where_("start_date IS NOT NULL").deferrable();
+s.change_table("sections", |t| { t.unique_constraint(["position"]).deferrable(); });
+```
+
+The default names are Rails': `uniq_rails_<hash>` and `excl_rails_<hash>`. `deferrable()` takes no
+value (`deferrable: true` does not compile), and `using_index` is its own call (columns and
+`using_index` together does not compile).
+
+**Comments** (PostgreSQL; ignored on SQLite): `t.comment("..")` inside `create_table`,
+`.comment("..")` on an index, `s.change_table_comment("t", Some("old"), Some("new"))` and
+`s.change_column_comment("t", "c", from, to)` (`None` is no comment). Both name both sides, so they
+reverse; Rails' one-value form has no inverse and does not exist. `c.no_comment()` in `change_column`
+removes a column's comment. The dump writes them back (`t.comment(..)`, `.comment(..)` on columns and
+indexes, a primary key's comment on `t.id()`), and writes a check added `NOT VALID` as
+`s.add_check_not_valid(..)` after the table.
+
+**Validating a foreign key** added with `.validate(false)`: `s.validate_foreign_key_to("astronauts",
+"rockets")` (columns inferred; `.column(..)` / `.name(..)` pick another),
+`s.validate_foreign_key_named("astronauts", "fancy_fk")`, `s.validate_constraint("t", "name")`. A key
+the table does not have is `Error::Configuration`; SQLite has no unvalidated keys and sends nothing.
+
+**Bulk `change_table`.** `s.change_table_bulk("people", |t| { .. })` is Rails' `bulk: true`: on
+PostgreSQL the neighbouring column additions, removals and changes are one `ALTER TABLE` (an index, a
+rename or a backfill ends the group; comments follow it); SQLite has no bulk alter and runs them one
+by one. It records as one `change_table` operation and its inverse reverses the block. `add_timestamps`
+is one statement on PostgreSQL.
+
+**Table name affixes and the bookkeeping tables.** `Migrations::new().table_names(&TableNames::new("p_",
+"_s"))` (or `Migrator::table_names`) puts a prefix and suffix around every table the migrations name,
+foreign key targets included; an index or key named by default follows its table, a name you gave
+stays. `Migrator::ledger_table("changed")` renames `schema_migrations`. `Migrator::environment("test")`
+stores the environment in `ar_internal_metadata` (key `environment`) before any migration runs, so it
+is there when one fails; `InternalMetadata` reads and writes the table (`get`, `set`, `delete_all_entries`,
+`create_table`, `drop_table`), `.enabled(false)` keeps none, and `Migrator::internal_metadata(..)` says
+where it lives.
+
+`loco-orm/tests/mg_features.rs` runs this page on SQLite and PostgreSQL
+(`guide_conditional_ddl`, `guide_constraints`, `guide_comments`, `guide_validate_foreign_key`,
+`guide_bulk_change_table`, `guide_table_names_and_metadata`).
 ## 126. Query logs, annotate, the statement cache and index-aware uniqueness (QL, D230)
 
 **Query logs** are Rails' `ActiveRecord::QueryLogs`: a `/*key:value,..*/` comment on every statement of

@@ -143,7 +143,7 @@ area = "persistence"
 ruby = "test_schema_dump_includes_default_expression"
 class = "PostgresqlDefaultExpressionTest"
 kind = "test"
-status = "deferred(schema-dump)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R10)"]
 
@@ -253,7 +253,7 @@ area = "persistence"
 ruby = "test_schema_dump_includes_default_expression"
 class = "Sqlite3DefaultExpressionTest"
 kind = "test"
-status = "deferred(schema-dump)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R10)"]
 
