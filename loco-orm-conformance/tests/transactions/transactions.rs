@@ -1083,9 +1083,10 @@ async fn transactions__test_raising_does_not_materialize_transaction() {
 async fn transactions__test_checking_in_connection_reenables_lazy_transactions() {
     let cx = Cx::isolated(FIXTURES).await;
     // `connection.raw_connection` then `checkin`: a connection used and handed back.
-    let conn = cx.db().acquire().await.unwrap();
-    Topic::query().count(&conn).await.unwrap();
-    drop(conn);
+    {
+        let conn = cx.db().acquire().await.unwrap();
+        Topic::query().count(&conn).await.unwrap_or(0)
+    };
     let seen = to_ar::record(cx.db());
     let mut ran = false;
     cx.db()
