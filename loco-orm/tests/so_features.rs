@@ -342,6 +342,16 @@ async fn behaviour(db: &Db, world: &World, clock: &Moving) -> Result<()> {
         "`second`'s note went with it at T1, `first`'s two at T2"
     );
 
+    // -- the partial unique index (§10.3) frees a deleted post's title, and holds a live one's
+    let again = Post::new().author_id(world.ann.id).title("Second").create(db).await?;
+    assert_eq!(again.title, "Second");
+    assert!(matches!(
+        Post::new().author_id(world.ann.id).title("Second").create(db).await,
+        Err(Error::UniqueViolation(_))
+    ));
+    again.force_delete(db).await?;
+    assert_eq!(Post::query().only_deleted().filter(Post::title.eq("Second")).count(db).await?, 1);
+    assert_eq!(Post::query().with_deleted().filter(Post::title.eq("Second")).count(db).await?, 1);
     // -- restore clears the marker and sets updated_at; the version is bumped again
     clock.0.store(T2 + 60, Ordering::SeqCst);
     let restored = world.second.clone().reload(db).await?.restore(db).await?;
@@ -485,11 +495,28 @@ async fn composition(db: &Db) -> Result<()> {
     Ok(())
 }
 
+/// The guide's page (§115): delete, find, with/only deleted, restore, force delete.
+async fn guide_soft_delete(db: &Db, world: &World) -> Result<()> {
+    let note = Note::new().post_id(world.third.id).body("guide").create(db).await?;
+    note.clone().delete(db).await?;
+    assert!(matches!(Note::find(note.id, db).await, Err(Error::NotFound { .. })));
+    assert_eq!(Note::filter(Note::post_id.eq(world.third.id)).with_deleted().count(db).await?, 1);
+    let marked = Note::filter(Note::post_id.eq(world.third.id)).only_deleted().one(db).await?;
+    assert!(marked.deleted_at.is_some());
+    let back = marked.restore(db).await?;
+    assert_eq!(back.deleted_at, None);
+    assert_eq!(Note::find(note.id, db).await?.body, "guide");
+    back.force_delete(db).await?;
+    assert_eq!(Note::filter(Note::post_id.eq(world.third.id)).with_deleted().count(db).await?, 0);
+    Ok(())
+}
+
 async fn every_check(db: &Db, ddl: &[&str], clock: &Moving) -> Result<()> {
     let world = seed(db, ddl, clock).await?;
     snapshots(db, &world).await?;
     behaviour(db, &world, clock).await?;
-    composition(db).await
+    composition(db).await?;
+    guide_soft_delete(db, &world).await
 }
 
 #[tokio::test]
