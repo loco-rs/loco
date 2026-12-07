@@ -209,22 +209,25 @@ pub trait TokenFor<M: Keyed>: 'static {
 /// (`expires_in` and `data` are both optional; without `data` nothing is embedded).
 #[macro_export]
 macro_rules! token_for {
-    ($vis:vis $name:ident for $model:ty = $text:literal $(, expires_in = $expires:expr)? $(, data = |$record:ident| -> $data:ty $body:block)? $(,)?) => {
+    ($vis:vis $name:ident for $model:ty = $text:literal $(, expires_in = $expires:expr)?, data = |$record:ident| -> $data:ty $body:block $(,)?) => {
         #[derive(Clone, Copy, Debug)]
         $vis struct $name;
         impl $crate::model::TokenFor<$model> for $name {
             const NAME: &'static str = $text;
             $(const EXPIRES_IN: Option<::std::time::Duration> = Some($expires);)?
-            $crate::token_for!(@data $model, $($record, $data, $body)?);
+            type Data = $data;
+            fn data($record: &$model) -> $data $body
         }
     };
-    (@data $model:ty,) => {
-        type Data = ();
-        fn data(_record: &$model) {}
-    };
-    (@data $model:ty, $record:ident, $data:ty, $body:block) => {
-        type Data = $data;
-        fn data($record: &$model) -> $data $body
+    ($vis:vis $name:ident for $model:ty = $text:literal $(, expires_in = $expires:expr)? $(,)?) => {
+        #[derive(Clone, Copy, Debug)]
+        $vis struct $name;
+        impl $crate::model::TokenFor<$model> for $name {
+            const NAME: &'static str = $text;
+            $(const EXPIRES_IN: Option<::std::time::Duration> = Some($expires);)?
+            type Data = ();
+            fn data(_record: &$model) {}
+        }
     };
 }
 
