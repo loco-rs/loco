@@ -527,8 +527,12 @@ pub(crate) fn push_forward_joins<R: Relation>(ast: &mut SelectAst, left: bool, a
     // of the query with the same table and condition, read under whatever name it has (an
     // alias an earlier call chose included). An eager load reads the target's columns by its
     // own name, so it reuses only an unaliased join.
+    // A through chain whose first links an earlier call already joined shares them (Rails'
+    // JoinDependency merges the tree): only the links after that prefix are joined (D214).
+    let mut skip = 0;
+    let mut resume = hops.first().map_or(ast.table, |hop| hop.from_table);
     {
-        let mut from_name = hops.first().map_or(ast.table, |hop| hop.from_table);
+        let mut from_name = resume;
         let mut found: Vec<usize> = Vec::new();
         for hop in &hops {
             let at = ast.joins.iter().position(|j| {
@@ -538,19 +542,22 @@ pub(crate) fn push_forward_joins<R: Relation>(ast: &mut SelectAst, left: bool, a
                         .is_some_and(|on| on == j.on)
             });
             let Some(at) = at else {
-                found.clear();
                 break;
             };
             found.push(at);
             from_name = ast.joins[at].alias.unwrap_or(ast.joins[at].table);
         }
-        if !hops.is_empty() && found.len() == hops.len() {
+        if !hops.is_empty() && !found.is_empty() {
             if !left {
-                for at in found {
+                for &at in &found {
                     ast.joins[at].left = false;
                 }
             }
-            return;
+            if found.len() == hops.len() {
+                return;
+            }
+            skip = found.len();
+            resume = from_name;
         }
     }
     let mut used: Vec<&'static str> = vec![ast.table];
@@ -572,19 +579,19 @@ pub(crate) fn push_forward_joins<R: Relation>(ast: &mut SelectAst, left: bool, a
     if let Some(last) = names.last() {
         used.push(last);
     }
-    for at in (0..hops.len().saturating_sub(1)).rev() {
+    for at in (skip..hops.len().saturating_sub(1)).rev() {
         if used.contains(&hops[at].to_table) {
             names[at] = fresh_alias(hops[at].to_table, &used);
         }
         used.push(names[at]);
     }
-    let mut from_name = hops.first().map_or(ast.table, |hop| hop.from_table);
+    let mut from_name = resume;
     if target_taken {
         // The target is the table the query reads (or one it already joined) and cannot be
         // aliased: typed columns name it by its own name (GAPS-PP `self-join-alias`).
         ast.pending = Some("a join to a table the query already reads needs an alias: `eager_load_as` or `join_alias`");
     }
-    for (hop, name) in hops.iter().zip(names) {
+    for (hop, name) in hops.iter().zip(names).skip(skip) {
         if let Some(why) = hop.scope.pending {
             ast.pending = Some(why);
         }
