@@ -436,487 +436,487 @@ na = ""
 [[heading]]
 guide = "active_record_validations"
 path = "Validations Overview"
-anchor = ""
+anchor = "basics.md#181-overview-why-when-skipping-checking-inspecting"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Validations Overview > Why Use Validations?"
-anchor = ""
+anchor = "basics.md#181-overview-why-when-skipping-checking-inspecting"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Validations Overview > Alternate Ways to Validate"
-anchor = ""
+anchor = "basics.md#181-overview-why-when-skipping-checking-inspecting"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Validations Overview > Validation Triggers"
-anchor = ""
+anchor = "basics.md#181-overview-why-when-skipping-checking-inspecting"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Validations Overview > Skipping Validations"
-anchor = ""
+anchor = "basics.md#181-overview-why-when-skipping-checking-inspecting"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Validations Overview > Checking Validity"
-anchor = ""
+anchor = "basics.md#181-overview-why-when-skipping-checking-inspecting"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Validations Overview > Inspecting and Handling Errors"
-anchor = ""
+anchor = "basics.md#181-overview-why-when-skipping-checking-inspecting"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Validations"
-anchor = ""
+anchor = "basics.md#182-the-validators"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Validations > `absence`"
-anchor = ""
+anchor = "basics.md#182-the-validators"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Validations > `acceptance`"
-anchor = ""
+anchor = "basics.md#182-the-validators"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Validations > `confirmation`"
-anchor = ""
+anchor = "basics.md#182-the-validators"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Validations > `comparison`"
-anchor = ""
+anchor = "basics.md#182-the-validators"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Validations > `format`"
-anchor = ""
+anchor = "basics.md#182-the-validators"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Validations > `inclusion` and `exclusion`"
-anchor = ""
+anchor = "basics.md#182-the-validators"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Validations > `inclusion` and `exclusion` > Examples"
-anchor = ""
+anchor = "basics.md#182-the-validators"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Validations > `length`"
-anchor = ""
+anchor = "basics.md#182-the-validators"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Validations > `numericality`"
-anchor = ""
+anchor = "basics.md#182-the-validators"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Validations > `presence`"
-anchor = ""
+anchor = "basics.md#182-the-validators"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Validations > `uniqueness`"
-anchor = ""
+anchor = "basics.md#182-the-validators"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Validations > `validates_associated`"
-anchor = ""
+anchor = "basics.md#182-the-validators"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Validations > `validates_each`"
-anchor = ""
+anchor = "basics.md#182-the-validators"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Validations > `validates_with`"
-anchor = ""
+anchor = "basics.md#182-the-validators"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Validation Options"
-anchor = ""
+anchor = "basics.md#183-options"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Validation Options > `:allow_nil`"
-anchor = ""
+anchor = "basics.md#183-options"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Validation Options > `:allow_blank`"
-anchor = ""
+anchor = "basics.md#183-options"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Validation Options > `:message`"
-anchor = ""
+anchor = "basics.md#183-options"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Validation Options > `:on`"
-anchor = ""
+anchor = "basics.md#183-options"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Conditional Validations"
-anchor = ""
+anchor = "basics.md#184-conditional-validations"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Conditional Validations > Using a Symbol with `:if` and `:unless`"
-anchor = ""
+anchor = "basics.md#184-conditional-validations"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Conditional Validations > Using a Proc with `:if` and `:unless`"
-anchor = ""
+anchor = "basics.md#184-conditional-validations"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Conditional Validations > Grouping Conditional Validations"
-anchor = ""
+anchor = "basics.md#184-conditional-validations"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Conditional Validations > Combining Validation Conditions"
-anchor = ""
+anchor = "basics.md#184-conditional-validations"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Strict Validations"
-anchor = ""
+anchor = "basics.md#185-strict-validations"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Listing Validators"
-anchor = ""
+anchor = "basics.md#186-custom-validations"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Performing Custom Validations"
-anchor = ""
+anchor = "basics.md#186-custom-validations"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Performing Custom Validations > Custom Validators"
-anchor = ""
+anchor = "basics.md#186-custom-validations"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Performing Custom Validations > Custom Methods"
-anchor = ""
+anchor = "basics.md#186-custom-validations"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Performing Custom Validations > Custom Contexts"
-anchor = ""
+anchor = "basics.md#186-custom-validations"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Working with Validation Errors"
-anchor = ""
+anchor = "basics.md#187-working-with-errors"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Working with Validation Errors > `errors`"
-anchor = ""
+anchor = "basics.md#187-working-with-errors"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Working with Validation Errors > `errors[]`"
-anchor = ""
+anchor = "basics.md#187-working-with-errors"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Working with Validation Errors > `errors.where` and Error Object"
-anchor = ""
+anchor = "basics.md#187-working-with-errors"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Working with Validation Errors > `errors.add`"
-anchor = ""
+anchor = "basics.md#187-working-with-errors"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Working with Validation Errors > `errors[:base]`"
-anchor = ""
+anchor = "basics.md#187-working-with-errors"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Working with Validation Errors > `errors.size`"
-anchor = ""
+anchor = "basics.md#187-working-with-errors"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Working with Validation Errors > `errors.clear`"
-anchor = ""
+anchor = "basics.md#187-working-with-errors"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Displaying Validation Errors in Views"
-anchor = ""
+anchor = "basics.md#188-showing-errors-to-a-user"
 na = ""
 
 [[heading]]
 guide = "active_record_validations"
 path = "Displaying Validation Errors in Views > Customizing Error Field Wrapper"
-anchor = ""
+anchor = "basics.md#188-showing-errors-to-a-user"
 na = ""
 
 [[heading]]
 guide = "active_record_callbacks"
 path = "The Object Life Cycle"
-anchor = ""
+anchor = "basics.md#191-the-object-life-cycle-registration-running"
 na = ""
 
 [[heading]]
 guide = "active_record_callbacks"
 path = "Callback Registration"
-anchor = ""
+anchor = "basics.md#191-the-object-life-cycle-registration-running"
 na = ""
 
 [[heading]]
 guide = "active_record_callbacks"
 path = "Callback Registration > Registering Callbacks to Fire on Life Cycle Events"
-anchor = ""
+anchor = "basics.md#191-the-object-life-cycle-registration-running"
 na = ""
 
 [[heading]]
 guide = "active_record_callbacks"
 path = "Available Callbacks"
-anchor = ""
+anchor = "basics.md#192-available-callbacks"
 na = ""
 
 [[heading]]
 guide = "active_record_callbacks"
 path = "Available Callbacks > Creating an Object"
-anchor = ""
+anchor = "basics.md#192-available-callbacks"
 na = ""
 
 [[heading]]
 guide = "active_record_callbacks"
 path = "Available Callbacks > Creating an Object > Validation Callbacks"
-anchor = ""
+anchor = "basics.md#192-available-callbacks"
 na = ""
 
 [[heading]]
 guide = "active_record_callbacks"
 path = "Available Callbacks > Creating an Object > Save Callbacks"
-anchor = ""
+anchor = "basics.md#192-available-callbacks"
 na = ""
 
 [[heading]]
 guide = "active_record_callbacks"
 path = "Available Callbacks > Creating an Object > Create Callbacks"
-anchor = ""
+anchor = "basics.md#192-available-callbacks"
 na = ""
 
 [[heading]]
 guide = "active_record_callbacks"
 path = "Available Callbacks > Updating an Object"
-anchor = ""
+anchor = "basics.md#192-available-callbacks"
 na = ""
 
 [[heading]]
 guide = "active_record_callbacks"
 path = "Available Callbacks > Updating an Object > Update Callbacks"
-anchor = ""
+anchor = "basics.md#192-available-callbacks"
 na = ""
 
 [[heading]]
 guide = "active_record_callbacks"
 path = "Available Callbacks > Updating an Object > Using a Combination of Callbacks"
-anchor = ""
+anchor = "basics.md#192-available-callbacks"
 na = ""
 
 [[heading]]
 guide = "active_record_callbacks"
 path = "Available Callbacks > Destroying an Object"
-anchor = ""
+anchor = "basics.md#192-available-callbacks"
 na = ""
 
 [[heading]]
 guide = "active_record_callbacks"
 path = "Available Callbacks > Destroying an Object > Destroy Callbacks"
-anchor = ""
+anchor = "basics.md#192-available-callbacks"
 na = ""
 
 [[heading]]
 guide = "active_record_callbacks"
 path = "Available Callbacks > `after_initialize` and `after_find`"
-anchor = ""
+anchor = "basics.md#192-available-callbacks"
 na = ""
 
 [[heading]]
 guide = "active_record_callbacks"
 path = "Available Callbacks > `after_touch`"
-anchor = ""
+anchor = "basics.md#192-available-callbacks"
 na = ""
 
 [[heading]]
 guide = "active_record_callbacks"
 path = "Running Callbacks"
-anchor = ""
+anchor = "basics.md#191-the-object-life-cycle-registration-running"
 na = ""
 
 [[heading]]
 guide = "active_record_callbacks"
 path = "Conditional Callbacks"
-anchor = ""
+anchor = "basics.md#194-conditional-callbacks"
 na = ""
 
 [[heading]]
 guide = "active_record_callbacks"
 path = "Conditional Callbacks > Using `:if` and `:unless` with a `Symbol`"
-anchor = ""
+anchor = "basics.md#194-conditional-callbacks"
 na = ""
 
 [[heading]]
 guide = "active_record_callbacks"
 path = "Conditional Callbacks > Using `:if` and `:unless` with a `Proc`"
-anchor = ""
+anchor = "basics.md#194-conditional-callbacks"
 na = ""
 
 [[heading]]
 guide = "active_record_callbacks"
 path = "Conditional Callbacks > Multiple Callback Conditions"
-anchor = ""
+anchor = "basics.md#194-conditional-callbacks"
 na = ""
 
 [[heading]]
 guide = "active_record_callbacks"
 path = "Conditional Callbacks > Using Both `:if` and `:unless`"
-anchor = ""
+anchor = "basics.md#194-conditional-callbacks"
 na = ""
 
 [[heading]]
 guide = "active_record_callbacks"
 path = "Skipping Callbacks"
-anchor = ""
+anchor = "basics.md#193-skipping-suppressing-halting"
 na = ""
 
 [[heading]]
 guide = "active_record_callbacks"
 path = "Suppressing Saving"
-anchor = ""
+anchor = "basics.md#193-skipping-suppressing-halting"
 na = ""
 
 [[heading]]
 guide = "active_record_callbacks"
 path = "Halting Execution"
-anchor = ""
+anchor = "basics.md#193-skipping-suppressing-halting"
 na = ""
 
 [[heading]]
 guide = "active_record_callbacks"
 path = "Association Callbacks"
-anchor = ""
+anchor = "basics.md#195-association-callbacks-cascading"
 na = ""
 
 [[heading]]
 guide = "active_record_callbacks"
 path = "Cascading Association Callbacks"
-anchor = ""
+anchor = "basics.md#195-association-callbacks-cascading"
 na = ""
 
 [[heading]]
 guide = "active_record_callbacks"
 path = "Transaction Callbacks"
-anchor = ""
+anchor = "basics.md#196-transaction-callbacks"
 na = ""
 
 [[heading]]
 guide = "active_record_callbacks"
 path = "Transaction Callbacks > `after_commit` and `after_rollback`"
-anchor = ""
+anchor = "basics.md#196-transaction-callbacks"
 na = ""
 
 [[heading]]
 guide = "active_record_callbacks"
 path = "Transaction Callbacks > Aliases for `after_commit`"
-anchor = ""
+anchor = "basics.md#196-transaction-callbacks"
 na = ""
 
 [[heading]]
 guide = "active_record_callbacks"
 path = "Transaction Callbacks > Transactional Callback Ordering"
-anchor = ""
+anchor = "basics.md#196-transaction-callbacks"
 na = ""
 
 [[heading]]
 guide = "active_record_callbacks"
 path = "Transaction Callbacks > Per transaction callback"
-anchor = ""
+anchor = "basics.md#196-transaction-callbacks"
 na = ""
 
 [[heading]]
 guide = "active_record_callbacks"
 path = "Transaction Callbacks > `ActiveRecord.after_all_transactions_commit`"
-anchor = ""
+anchor = "basics.md#196-transaction-callbacks"
 na = ""
 
 [[heading]]
 guide = "active_record_callbacks"
 path = "Callback Objects"
-anchor = ""
+anchor = "basics.md#197-callback-objects"
 na = ""
 
 [[heading]]
@@ -1948,131 +1948,131 @@ na = ""
 [[heading]]
 guide = "active_record_composite_primary_keys"
 path = "What are Composite Primary Keys?"
-anchor = ""
+anchor = "querying.md#89-composite-primary-keys-ck-d187"
 na = ""
 
 [[heading]]
 guide = "active_record_composite_primary_keys"
 path = "Composite Primary Key Migrations"
-anchor = ""
+anchor = "migrations.md#32-primary-keys-and-composite-primary-keys"
 na = ""
 
 [[heading]]
 guide = "active_record_composite_primary_keys"
 path = "Querying Models"
-anchor = ""
+anchor = "querying.md#89-composite-primary-keys-ck-d187"
 na = ""
 
 [[heading]]
 guide = "active_record_composite_primary_keys"
 path = "Querying Models > Using `#find`"
-anchor = ""
+anchor = "querying.md#89-composite-primary-keys-ck-d187"
 na = ""
 
 [[heading]]
 guide = "active_record_composite_primary_keys"
 path = "Querying Models > Using `#where`"
-anchor = ""
+anchor = "basics.md#20-composite-keys-in-conditions"
 na = ""
 
 [[heading]]
 guide = "active_record_composite_primary_keys"
 path = "Querying Models > Using `#where` > Conditions with `:id`"
-anchor = ""
+anchor = "basics.md#20-composite-keys-in-conditions"
 na = ""
 
 [[heading]]
 guide = "active_record_composite_primary_keys"
 path = "Associations between Models with Composite Primary Keys"
-anchor = ""
+anchor = "associations.md#42-composite-primary-keys"
 na = ""
 
 [[heading]]
 guide = "active_record_composite_primary_keys"
 path = "Forms for Composite Primary Key Models"
-anchor = ""
+anchor = "basics.md#20-composite-keys-in-conditions"
 na = ""
 
 [[heading]]
 guide = "active_record_composite_primary_keys"
 path = "Composite Key Parameters"
-anchor = ""
+anchor = "basics.md#20-composite-keys-in-conditions"
 na = ""
 
 [[heading]]
 guide = "active_record_composite_primary_keys"
 path = "Composite Primary Key Fixtures"
-anchor = ""
+anchor = "basics.md#20-composite-keys-in-conditions"
 na = ""
 
 [[heading]]
 guide = "active_record_multiple_databases"
 path = "Setting up Your Application"
-anchor = ""
+anchor = "basics.md#14-several-databases-and-replicas"
 na = ""
 
 [[heading]]
 guide = "active_record_multiple_databases"
 path = "Connecting to Databases without Managing Schema and Migrations"
-anchor = ""
+anchor = "basics.md#14-several-databases-and-replicas"
 na = ""
 
 [[heading]]
 guide = "active_record_multiple_databases"
 path = "Generators and Migrations"
-anchor = ""
+anchor = "basics.md#14-several-databases-and-replicas"
 na = ""
 
 [[heading]]
 guide = "active_record_multiple_databases"
 path = "Activating Automatic Role Switching"
-anchor = ""
+anchor = "basics.md#14-several-databases-and-replicas"
 na = ""
 
 [[heading]]
 guide = "active_record_multiple_databases"
 path = "Using Manual Connection Switching"
-anchor = ""
+anchor = "basics.md#14-several-databases-and-replicas"
 na = ""
 
 [[heading]]
 guide = "active_record_multiple_databases"
 path = "Horizontal Sharding"
-anchor = ""
+anchor = "basics.md#14-several-databases-and-replicas"
 na = ""
 
 [[heading]]
 guide = "active_record_multiple_databases"
 path = "Activating Automatic Shard Switching"
-anchor = ""
+anchor = "basics.md#14-several-databases-and-replicas"
 na = ""
 
 [[heading]]
 guide = "active_record_multiple_databases"
 path = "Granular Database Connection Switching"
-anchor = ""
+anchor = "basics.md#14-several-databases-and-replicas"
 na = ""
 
 [[heading]]
 guide = "active_record_multiple_databases"
 path = "Granular Database Connection Switching > Handling Associations with Joins across Databases"
-anchor = ""
+anchor = "basics.md#14-several-databases-and-replicas"
 na = ""
 
 [[heading]]
 guide = "active_record_multiple_databases"
 path = "Granular Database Connection Switching > Schema Caching"
-anchor = ""
+anchor = "basics.md#14-several-databases-and-replicas"
 na = ""
 
 [[heading]]
 guide = "active_record_multiple_databases"
 path = "Caveats"
-anchor = ""
+anchor = "basics.md#14-several-databases-and-replicas"
 na = ""
 
 [[heading]]
 guide = "active_record_multiple_databases"
 path = "Caveats > Load Balancing Replicas"
-anchor = ""
+anchor = "basics.md#14-several-databases-and-replicas"
 na = ""

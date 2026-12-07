@@ -1,0 +1,67 @@
+error[E0277]: `Replica` cannot take row locks; `for_update` and `for_share` run on the primary (`Db`, `Connection`, `Transaction` or `Savepoint`)
+  --> tests/ui/persistence_locking__test_lock_when_preventing_writes.rs:13:59
+   |
+13 |     let _ = Person::query().for_update().find(Id::new(1), &db.replica()).await;
+   |                                          ----             ^^^^^^^^^^^^^ this executor reads a replica
+   |                                          |
+   |                                          required by a bound introduced by this call
+   |
+   = help: the trait `loco_orm::query::Lockable` is not implemented for `Replica`
+   = help: the following other types implement trait `loco_orm::query::Lockable`:
+             Cached<'_, E>
+             Connection
+             Transaction<'_>
+             loco_orm::Db
+             loco_orm::Savepoint<'_>
+note: required by a bound in `Locked::<M, S, L>::find`
+  --> $WORKSPACE/loco-orm/src/query/compose.rs
+   |
+   |     pub async fn find<E>(self, key: impl Into<M::Key>, db: &E) -> Result<L::Output>
+   |                  ---- required by a bound in this associated function
+   |     where
+   |         E: Lockable,
+   |            ^^^^^^^^ required by this bound in `Locked::<M, S, L>::find`
+
+error[E0277]: `Replica` cannot take row locks; `for_update` and `for_share` run on the primary (`Db`, `Connection`, `Transaction` or `Savepoint`)
+  --> tests/ui/persistence_locking__test_lock_when_preventing_writes.rs:13:13
+   |
+13 |     let _ = Person::query().for_update().find(Id::new(1), &db.replica()).await;
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this executor reads a replica
+   |
+   = help: the trait `loco_orm::query::Lockable` is not implemented for `Replica`
+   = help: the following other types implement trait `loco_orm::query::Lockable`:
+             Cached<'_, E>
+             Connection
+             Transaction<'_>
+             loco_orm::Db
+             loco_orm::Savepoint<'_>
+note: required by a bound in `Locked::<M, S, L>::find`
+  --> $WORKSPACE/loco-orm/src/query/compose.rs
+   |
+   |     pub async fn find<E>(self, key: impl Into<M::Key>, db: &E) -> Result<L::Output>
+   |                  ---- required by a bound in this associated function
+   |     where
+   |         E: Lockable,
+   |            ^^^^^^^^ required by this bound in `Locked::<M, S, L>::find`
+
+error[E0277]: `Replica` cannot take row locks; `for_update` and `for_share` run on the primary (`Db`, `Connection`, `Transaction` or `Savepoint`)
+  --> tests/ui/persistence_locking__test_lock_when_preventing_writes.rs:13:74
+   |
+13 |     let _ = Person::query().for_update().find(Id::new(1), &db.replica()).await;
+   |                                                                          ^^^^^ this executor reads a replica
+   |
+   = help: the trait `loco_orm::query::Lockable` is not implemented for `Replica`
+   = help: the following other types implement trait `loco_orm::query::Lockable`:
+             Cached<'_, E>
+             Connection
+             Transaction<'_>
+             loco_orm::Db
+             loco_orm::Savepoint<'_>
+note: required by a bound in `Locked::<M, S, L>::find`
+  --> $WORKSPACE/loco-orm/src/query/compose.rs
+   |
+   |     pub async fn find<E>(self, key: impl Into<M::Key>, db: &E) -> Result<L::Output>
+   |                  ---- required by a bound in this associated function
+   |     where
+   |         E: Lockable,
+   |            ^^^^^^^^ required by this bound in `Locked::<M, S, L>::find`

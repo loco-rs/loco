@@ -1,0 +1,16 @@
+error[E0061]: this method takes 1 argument but 2 arguments were supplied
+  --> tests/ui/relation_relation__with__test_relation_with_raises_when_using_block.rs:21:19
+   |
+21 |     Post::query().with_cte(&Post::query(), || ())
+   |                   ^^^^^^^^                 ----- unexpected argument #2 of type `{closure@$DIR/tests/ui/relation_relation__with__test_relation_with_raises_when_using_block.rs:21:44: 21:46}`
+   |
+note: method defined here
+  --> $WORKSPACE/loco-orm/src/query/compose.rs
+   |
+   |     pub fn with_cte<N, S2, L2>(mut self, other: &Query<N, S2, L2>) -> Self {
+   |            ^^^^^^^^
+help: remove the extra argument
+   |
+21 -     Post::query().with_cte(&Post::query(), || ())
+21 +     Post::query().with_cte(&Post::query())
+   |

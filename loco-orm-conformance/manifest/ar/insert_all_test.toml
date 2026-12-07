@@ -259,8 +259,8 @@ area = "persistence"
 ruby = "test_insert_all_and_upsert_all_raises_when_no_unique_index_found_for_composite_primary_key"
 class = "InsertAllTest"
 kind = "def"
-status = "compile-fail"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "d212:was:compile-fail", "gap:composite-keys"]
 
 [[test]]
 id = "insert_all__test_insert_all_and_upsert_all_works_with_composite_primary_keys_when_unique_by_is_not_provided"
@@ -420,8 +420,8 @@ area = "persistence"
 ruby = "test_upsert_all_updates_existing_record_by_configured_primary_key_fails_when_database_supports_insert_conflict_target"
 class = "InsertAllTest"
 kind = "def"
-status = "compile-fail"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "d212:was:compile-fail", "gap:upsert-target-unchecked"]
 
 [[test]]
 id = "insert_all__test_upsert_all_does_not_update_readonly_attributes"
@@ -450,7 +450,8 @@ area = "persistence"
 ruby = "test_upsert_all_passing_both_on_duplicate_and_update_only_will_raise_an_error"
 class = "InsertAllTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
+tags = ["d212:was:compile-fail", "gap:upsert-update-and-set"]
 
 [[test]]
 id = "insert_all__test_upsert_all_only_updates_the_column_provided_via_update_only"

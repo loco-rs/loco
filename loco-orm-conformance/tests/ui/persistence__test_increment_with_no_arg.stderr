@@ -1,0 +1,18 @@
+error[E0061]: this method takes 1 argument but 0 arguments were supplied
+  --> tests/ui/persistence__test_increment_with_no_arg.rs:14:20
+   |
+14 |     topic.change().replies_count().update(db).await
+   |                    ^^^^^^^^^^^^^-- argument #1 is missing
+   |
+note: method defined here
+  --> tests/ui/persistence__test_increment_with_no_arg.rs:10:9
+   |
+ 7 | #[model(table = "topics")]
+   | --------------------------
+...
+10 |     pub replies_count: Option<i32>,
+   |         ^^^^^^^^^^^^^
+help: provide the argument
+   |
+14 |     topic.change().replies_count(/* value */).update(db).await
+   |                                  +++++++++++

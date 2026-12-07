@@ -911,7 +911,8 @@ area = "associations"
 ruby = "test_modifying_has_many_through_has_one_reflection_should_raise"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
+tags = ["d212:was:compile-fail", "gap:through-has-many-writer"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_has_many_association_through_a_has_many_association_to_self"
@@ -1649,7 +1650,9 @@ area = "associations"
 ruby = "test_incorrectly_ordered_through_associations"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "compile-fail"
+status = "na(R17)"
+decision = "D205"
+tags = ["d212:was:compile-fail", "spec:type-guaranteed:declaration-order-irrelevant"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_has_many_through_update_ids_with_conditions"
@@ -1744,9 +1747,8 @@ area = "associations"
 ruby = "test_loading_cpk_association_with_unpersisted_owner"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "compile-fail"
-decision = "D205"
-tags = ["was:na(R01)", "t1e:was:port"]
+status = "port"
+tags = ["was:na(R01)", "t1e:was:port", "d212:was:compile-fail", "gap:composite-key-relations"]
 
 [[test]]
 id = "associations__has_many_through_associations__test_cpk_stale_target"

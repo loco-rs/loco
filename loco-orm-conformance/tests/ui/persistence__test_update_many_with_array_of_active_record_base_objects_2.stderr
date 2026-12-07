@@ -1,0 +1,59 @@
+error[E0277]: the trait bound `loco_orm::Id<Topic>: From<Topic>` is not satisfied
+  --> tests/ui/persistence__test_update_many_with_array_of_active_record_base_objects_2.rs:14:5
+   |
+14 |     Topic::find_many(first_two, db).await
+   |     ^^^^^ the trait `From<Topic>` is not implemented for `loco_orm::Id<Topic>`
+   |
+help: the trait `From<Topic>` is not implemented for `loco_orm::Id<Topic>`
+      but trait `From<i64>` is implemented for it
+  --> $WORKSPACE/loco-orm/src/types.rs
+   |
+   | impl<M, K> From<K> for Id<M, K> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for that trait implementation, expected `i64`, found `Topic`
+   = note: required for `Topic` to implement `Into<loco_orm::Id<Topic>>`
+note: required by a bound in `find_many`
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   |     fn find_many<E: Executor, K: Into<Self::Key>>(
+   |                                  ^^^^^^^^^^^^^^^ required by this bound in `Keyed::find_many`
+
+error[E0277]: the trait bound `loco_orm::Id<Topic>: From<Topic>` is not satisfied
+  --> tests/ui/persistence__test_update_many_with_array_of_active_record_base_objects_2.rs:14:5
+   |
+14 |     Topic::find_many(first_two, db).await
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `From<Topic>` is not implemented for `loco_orm::Id<Topic>`
+   |
+help: the trait `From<Topic>` is not implemented for `loco_orm::Id<Topic>`
+      but trait `From<i64>` is implemented for it
+  --> $WORKSPACE/loco-orm/src/types.rs
+   |
+   | impl<M, K> From<K> for Id<M, K> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for that trait implementation, expected `i64`, found `Topic`
+   = note: required for `Topic` to implement `Into<loco_orm::Id<Topic>>`
+note: required by a bound in `find_many`
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   |     fn find_many<E: Executor, K: Into<Self::Key>>(
+   |                                  ^^^^^^^^^^^^^^^ required by this bound in `Keyed::find_many`
+
+error[E0277]: the trait bound `loco_orm::Id<Topic>: From<Topic>` is not satisfied
+  --> tests/ui/persistence__test_update_many_with_array_of_active_record_base_objects_2.rs:14:37
+   |
+14 |     Topic::find_many(first_two, db).await
+   |                                     ^^^^^ the trait `From<Topic>` is not implemented for `loco_orm::Id<Topic>`
+   |
+help: the trait `From<Topic>` is not implemented for `loco_orm::Id<Topic>`
+      but trait `From<i64>` is implemented for it
+  --> $WORKSPACE/loco-orm/src/types.rs
+   |
+   | impl<M, K> From<K> for Id<M, K> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for that trait implementation, expected `i64`, found `Topic`
+   = note: required for `Topic` to implement `Into<loco_orm::Id<Topic>>`
+note: required by a bound in `find_many`
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   |     fn find_many<E: Executor, K: Into<Self::Key>>(
+   |                                  ^^^^^^^^^^^^^^^ required by this bound in `Keyed::find_many`

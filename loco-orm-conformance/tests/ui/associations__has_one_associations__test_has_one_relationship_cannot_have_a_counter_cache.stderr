@@ -1,0 +1,11 @@
+error: relation option `counter_cache` is not supported here (SPEC §5.1)
+ --> tests/ui/associations__has_one_associations__test_has_one_relationship_cannot_have_a_counter_cache.rs:6:25
+  |
+6 | #[has_one(thing: Thing, counter_cache = things_count)]
+  |                         ^^^^^^^^^^^^^
+
+error[E0425]: cannot find type `Owner` in this scope
+  --> tests/ui/associations__has_one_associations__test_has_one_relationship_cannot_have_a_counter_cache.rs:14:29
+   |
+14 |     pub owner_id: Option<Id<Owner>>,
+   |                             ^^^^^ not found in this scope

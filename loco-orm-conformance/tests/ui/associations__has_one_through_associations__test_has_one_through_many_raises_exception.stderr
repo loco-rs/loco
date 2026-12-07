@@ -1,0 +1,17 @@
+error[E0277]: the trait bound `loco_orm::load::Many: loco_orm::load::SingleCard` is not satisfied
+  --> tests/ui/associations__has_one_through_associations__test_has_one_through_many_raises_exception.rs:22:46
+   |
+20 | #[model(table = "members")]
+   | --------------------------- required by a bound introduced by this call
+21 | #[has_many(memberships: Membership)]
+22 | #[has_one(club_through_many: Club, through = memberships, source = club)]
+   |                                              ^^^^^^^^^^^ the trait `loco_orm::load::SingleCard` is not implemented for `loco_orm::load::Many`
+   |
+note: required by a bound in `loco_orm::load::check_single`
+  --> $WORKSPACE/loco-orm/src/load.rs
+   |
+   | pub fn check_single<A: Relation>(_relation: A)
+   |        ------------ required by a bound in this function
+   | where
+   |     A::Card: SingleCard,
+   |              ^^^^^^^^^^ required by this bound in `check_single`

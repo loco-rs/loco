@@ -426,7 +426,8 @@ area = "associations"
 ruby = "test_create_with_inexistent_foreign_key_failing"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
+tags = ["d212:was:compile-fail", "gap:relation-foreign-key-unchecked"]
 
 [[test]]
 id = "associations__has_one_associations__test_create_when_parent_is_new_raises"
@@ -686,7 +687,8 @@ area = "associations"
 ruby = "test_association_keys_bypass_attribute_protection"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
+tags = ["d212:was:compile-fail"]
 
 [[test]]
 id = "associations__has_one_associations__test_association_protect_foreign_key"
@@ -695,7 +697,8 @@ area = "associations"
 ruby = "test_association_protect_foreign_key"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
+tags = ["d212:was:compile-fail"]
 
 [[test]]
 id = "associations__has_one_associations__test_build_with_block"
@@ -823,6 +826,7 @@ ruby = "test_dangerous_association_name_raises_ArgumentError"
 class = "HasOneAssociationsTest"
 kind = "test"
 status = "compile-fail"
+tags = ["d212:was:compile-fail"]
 
 [[test]]
 id = "associations__has_one_associations__test_has_one_with_touch_option_on_create"
@@ -974,7 +978,8 @@ area = "associations"
 ruby = "test_composite_primary_key_malformed_association_class"
 class = "HasOneAssociationsTest"
 kind = "test"
-status = "compile-fail"
+status = "port"
+tags = ["d212:was:compile-fail", "gap:composite-key-relations"]
 
 [[test]]
 id = "associations__has_one_associations__test_composite_primary_key_malformed_association_owner_class"
@@ -983,7 +988,8 @@ area = "associations"
 ruby = "test_composite_primary_key_malformed_association_owner_class"
 class = "HasOneAssociationsTest"
 kind = "test"
-status = "compile-fail"
+status = "port"
+tags = ["d212:was:compile-fail", "gap:composite-key-relations"]
 
 [[test]]
 id = "associations__has_one_associations__test_async_load_has_one"

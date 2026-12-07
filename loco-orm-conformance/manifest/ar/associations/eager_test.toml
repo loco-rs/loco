@@ -358,7 +358,9 @@ area = "associations"
 ruby = "test_nested_loading_does_not_raise_exception_when_association_does_not_exist"
 class = "EagerAssociationTest"
 kind = "def"
-status = "compile-fail"
+status = "na(R17)"
+decision = "D205"
+tags = ["d212:was:compile-fail", "spec:type-guaranteed:unknown-relation-is-a-name-error"]
 
 [[test]]
 id = "associations__eager__test_three_level_nested_preloading_does_not_raise_exception_when_association_does_not_exist"
@@ -1812,7 +1814,8 @@ area = "associations"
 ruby = "test_preloading_a_regular_association_with_a_typo_through_a_polymorphic_association_still_raises"
 class = "EagerAssociationTest"
 kind = "test"
-status = "compile-fail"
+status = "port"
+tags = ["d212:was:compile-fail", "gap:morph-nested-preload"]
 
 [[test]]
 id = "associations__eager__test_preloading_belongs_to_association_associated_by_a_composite_query_constraints"

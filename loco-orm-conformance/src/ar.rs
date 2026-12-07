@@ -405,6 +405,8 @@ pub mod assoc {
     /// Unit R4: the `where_test` and `update_all_test` models (`src/ar/assoc/r4.rs`).
     pub mod r4;
     pub mod s1;
+    /// Unit UP: the `Car` / `Bulb` pair of the `has_one` build rows (`src/ar/assoc/up.rs`).
+    pub mod up;
 
     /// Unit A2: the autosave models (`src/ar/assoc/a2.rs`).
     pub mod a2;

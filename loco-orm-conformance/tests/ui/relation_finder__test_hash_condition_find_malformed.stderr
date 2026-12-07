@@ -1,0 +1,8 @@
+error[E0599]: no associated function or constant named `dhh` found for struct `Topic` in the current scope
+  --> tests/ui/relation_finder__test_hash_condition_find_malformed.rs:21:26
+   |
+15 | pub struct Topic {
+   | ---------------- associated function or constant `dhh` not found for this struct
+...
+21 |     Topic::filter(Topic::dhh.eq(true)).first(db).await
+   |                          ^^^ associated function or constant not found in `Topic`

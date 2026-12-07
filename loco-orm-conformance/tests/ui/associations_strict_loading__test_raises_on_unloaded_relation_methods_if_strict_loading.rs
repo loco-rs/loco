@@ -1,0 +1,41 @@
+// strict_loading_test.rb:442 `Developer.strict_loading.first.audit_logs.first` raises `StrictLoadingViolationError`. A relation is read only from a record loaded with it: `audit_logs` on a record whose query did
+// not ask for it with `.with(..)` does not compile ("relation ... is not loaded"), so there is no lazy load to forbid.
+
+use loco_orm::prelude::*;
+
+#[model(table = "developers")]
+#[has_many(audit_logs: AuditLog)]
+#[has_one(ship: Ship)]
+#[belongs_to(mentor: Mentor)]
+pub struct Developer {
+    pub id: Id<Developer>,
+    pub name: Option<String>,
+    pub mentor_id: Option<Id<Mentor>>,
+}
+
+#[model(table = "audit_logs")]
+#[belongs_to(developer: Developer)]
+pub struct AuditLog {
+    pub id: Id<AuditLog>,
+    pub developer_id: Id<Developer>,
+}
+
+#[model(table = "ships")]
+#[belongs_to(developer: Developer)]
+pub struct Ship {
+    pub id: Id<Ship>,
+    pub developer_id: Option<Id<Developer>>,
+}
+
+#[model(table = "mentors")]
+pub struct Mentor {
+    pub id: Id<Mentor>,
+}
+
+async fn lazy(db: &Db) -> Result<()> {
+    let dev = Developer::query().with(Developer::ship).first(db).await?.unwrap();
+    let _ = dev.audit_logs().first();
+    Ok(())
+}
+
+fn main() {}
