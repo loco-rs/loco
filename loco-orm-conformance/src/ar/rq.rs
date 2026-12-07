@@ -189,14 +189,47 @@ impl Ser for RqStatus {
     }
 }
 
-/// `Book` (`book.rb`).
+/// `Book` (`book.rb`), every column of its table.
 #[model(table = "books")]
 pub struct RqBook {
     pub id: Id<RqBook, i32>,
+    pub author_id: Option<i64>,
     pub format: Option<String>,
     pub format_record_id: Option<i32>,
+    pub format_record_type: Option<String>,
+    pub name: Option<String>,
     #[column(default)]
     pub status: Option<RqStatus>,
+    #[column(default)]
+    pub last_read: Option<crate::int_enums::LastRead>,
+    pub nullable_status: Option<i32>,
+    #[column(default)]
+    pub language: Option<i32>,
+    #[column(default)]
+    pub author_visibility: Option<i32>,
+    #[column(default)]
+    pub illustrator_visibility: Option<i32>,
+    #[column(default)]
+    pub font_size: Option<i32>,
+    #[column(default)]
+    pub difficulty: Option<i32>,
+    pub rating: Option<f64>,
+    #[column(default)]
+    pub cover: Option<String>,
+    #[column(default)]
+    pub symbol_status: Option<String>,
+    pub isbn: Option<String>,
+    pub external_id: Option<String>,
+    pub original_name: Option<String>,
+    pub published_on: Option<NaiveDateTime>,
+    pub boolean_status: Option<bool>,
+    #[column(default)]
+    pub tags_count: Option<i32>,
+    #[timestamp(none)]
+    pub created_at: Option<NaiveDateTime>,
+    #[timestamp(none)]
+    pub updated_at: Option<NaiveDateTime>,
+    pub updated_on: Option<Date>,
 }
 crate::ser_model!(RqBook);
 
