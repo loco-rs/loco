@@ -428,10 +428,8 @@
       "decision": "D195"
     },
     "RQ": {
-      "status": "running",
-      "session": "session_01GMTETgjRpGiDvacJLTceb8",
-      "decision": "D196",
-      "guide": 98
+      "status": "review round 1 sent back (Unsupported test, in_order_of empty unfiltered -> none, read back after delete_all)",
+      "decision": "D196"
     },
     "CD": {
       "status": "review round 1 sent back (drop(unwrap) as let _, bool checks, fmt hunks, use Node::retable)",
