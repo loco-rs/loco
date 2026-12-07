@@ -288,15 +288,17 @@ fn base64url_decode(text: &str) -> Option<Vec<u8>> {
     let mut bits = 0;
     for byte in text.bytes() {
         let value = URL_SAFE.iter().position(|b| *b == byte)?;
-        buffer = (buffer << 6) | u32::try_from(value).ok()?;
+        buffer = ((buffer << 6) | u32::try_from(value).ok()?) & 0xff_ffff;
         bits += 6;
         if bits >= 8 {
             bits -= 8;
             out.push(u8::try_from((buffer >> bits) & 0xff).ok()?);
         }
     }
-    // A single leftover sextet cannot be a byte.
-    (text.len() % 4 != 1).then_some(out)
+    // A single leftover sextet cannot be a byte, and the leftover bits of the last character
+    // must be zero: one byte string has one spelling.
+    let canonical = buffer & ((1u32 << bits) - 1) == 0;
+    (text.len() % 4 != 1 && canonical).then_some(out)
 }
 
 fn hex_encode(bytes: &[u8]) -> String {
@@ -304,7 +306,9 @@ fn hex_encode(bytes: &[u8]) -> String {
 }
 
 fn hex_decode(text: &str) -> Option<Vec<u8>> {
-    if text.len() % 2 != 0 || !text.is_ascii() {
+    // Only ASCII hex digits: `from_str_radix` would also take a leading `+`, giving one MAC
+    // several spellings.
+    if text.len() % 2 != 0 || !text.bytes().all(|b| b.is_ascii_hexdigit()) {
         return None;
     }
     (0..text.len())
@@ -381,5 +385,40 @@ impl MessageVerifiers {
         self.token.clone().ok_or_else(|| {
             Error::Configuration("You must set message verifiers to use generated tokens".to_owned())
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hex_has_one_spelling() {
+        assert_eq!(hex_decode("0f"), Some(vec![0x0f]));
+        assert_eq!(hex_decode("+f"), None);
+        assert_eq!(hex_decode("-f"), None);
+        assert_eq!(hex_decode(" f"), None);
+        assert_eq!(hex_decode("0F"), Some(vec![0x0f]));
+    }
+
+    #[test]
+    fn base64url_has_one_spelling() {
+        assert_eq!(base64url_decode("YQ"), Some(b"a".to_vec()));
+        // `R` carries the same byte as `Q` plus a non-zero trailing bit
+        assert_eq!(base64url_decode("YR"), None);
+        assert_eq!(base64url_decode("YWI"), Some(b"ab".to_vec()));
+        assert_eq!(base64url_decode("YWJ"), None);
+        assert_eq!(base64url_decode(&base64url_encode(b"any bytes \xff")), Some(b"any bytes \xff".to_vec()));
+    }
+
+    #[test]
+    fn a_respelled_token_is_refused() {
+        let verifier = MessageVerifier::new("s").unwrap();
+        let token = verifier.generate(&1, None, None).unwrap();
+        let now = chrono::Utc::now();
+        // an upper-case digest is the same MAC and still verifies; a `+`-prefixed one never does
+        let (body, mac) = token.rsplit_once("--").unwrap();
+        let plus = format!("{body}--+{}", &mac[1..]);
+        assert!(verifier.verify::<i32>(&plus, None, now, None).is_err());
     }
 }
