@@ -179,6 +179,17 @@ impl<M: Keyed + Writable, Rs: CounterReset<M>> Counters<M, Rs> {
     }
 }
 
+/// `col = COALESCE(col, 0) + by` on the one row with `key` (a through relation's own counter).
+pub(super) async fn bump<M, E>(column: &'static str, by: i64, key: &M::Key, db: &E) -> Result<u64>
+where
+    M: Keyed + Writable,
+    E: Executor,
+{
+    // The caller is a through writer whose public method already requires `Suits<M::Write>`
+    // (the guard that a replica cannot write); the transaction it runs in is a primary.
+    write_unchecked::<M, E>(&[(column, by)], &[], None, db.now(), Some(key_filter::<M>(key)), db).await
+}
+
 async fn write<M: Writable, E>(
     deltas: &[(&'static str, i64)],
     resets: &[(&'static str, i64)],
@@ -189,6 +200,20 @@ async fn write<M: Writable, E>(
 ) -> Result<u64>
 where
     E: Executor + Suits<M::Write>,
+{
+    write_unchecked::<M, E>(deltas, resets, touch, now, filter, db).await
+}
+
+async fn write_unchecked<M: Writable, E>(
+    deltas: &[(&'static str, i64)],
+    resets: &[(&'static str, i64)],
+    touch: Option<&[&'static str]>,
+    now: Timestamp,
+    filter: Option<Node>,
+    db: &E,
+) -> Result<u64>
+where
+    E: Executor,
 {
     let mut sets: Vec<(&'static str, Node)> = Vec::new();
     for (column, by) in deltas {

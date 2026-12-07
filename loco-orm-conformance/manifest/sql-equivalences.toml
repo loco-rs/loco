@@ -5735,6 +5735,38 @@ rails = "SELECT \"posts\" . * FROM \"posts\" WHERE \"posts\" . \"type\" = ? AND 
 loco = "SELECT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" WHERE \"posts\" . \"type\" = ? AND \"posts\" . \"id\" IN ( ? , ? , ? ) ORDER BY \"posts\" . \"type\" ASC , ( CASE WHEN ( \"posts\" . \"id\" = ? ) THEN ? WHEN ( \"posts\" . \"id\" = ? ) THEN ? WHEN ( \"posts\" . \"id\" = ? ) THEN ? END ) ASC"
 
 [[equivalent]]
+test = "associations__has_many_through_associations__test_deleting_from_has_many_through_a_belongs_to_should_not_try_to_update_counter"
+key = "L1246"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "author_addresses" . * FROM "author_addresses" INNER JOIN "authors" ON "author_addresses" . "id" = "authors" . "author_address_id" WHERE "authors" . "id" = 1'
+loco = 'SELECT "author_addresses" . "id" FROM "author_addresses" INNER JOIN "authors" ON "author_addresses" . "id" = "authors" . "author_address_id" WHERE "authors" . "id" = ?'
+
+[[equivalent]]
+test = "associations__has_many_through_associations__test_has_many_through_with_includes_in_through_association_scope"
+key = "L1393"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "author_addresses" . * FROM "author_addresses" INNER JOIN "authors" ON "author_addresses" . "id" = "authors" . "author_address_extra_id" WHERE "authors" . "id" = 1'
+loco = 'SELECT "author_addresses" . "id" FROM "author_addresses" INNER JOIN "authors" ON "author_addresses" . "id" = "authors" . "author_address_extra_id" WHERE "authors" . "id" = ?'
+
+[[equivalent]]
+test = "associations__has_many_through_associations__test_deleting_from_has_many_through_a_belongs_to_should_not_try_to_update_counter"
+key = "L1246"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "author_addresses" . * FROM "author_addresses" INNER JOIN "authors" ON "author_addresses" . "id" = "authors" . "author_address_id" WHERE "authors" . "id" = 1'
+loco = 'SELECT "author_addresses" . "id" FROM "author_addresses" INNER JOIN "authors" ON "author_addresses" . "id" = "authors" . "author_address_id" WHERE "authors" . "id" = ?'
+
+[[equivalent]]
+test = "associations__has_many_through_associations__test_has_many_through_with_includes_in_through_association_scope"
+key = "L1393"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "author_addresses" . * FROM "author_addresses" INNER JOIN "authors" ON "author_addresses" . "id" = "authors" . "author_address_extra_id" WHERE "authors" . "id" = 1'
+loco = 'SELECT "author_addresses" . "id" FROM "author_addresses" INNER JOIN "authors" ON "author_addresses" . "id" = "authors" . "author_address_extra_id" WHERE "authors" . "id" = ?'
+
+[[equivalent]]
 test = "finder__test_find_by_on_a_scope_does_not_perform_statement_caching"
 key = "L2014"
 dialect = "sqlite"
