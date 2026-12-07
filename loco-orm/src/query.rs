@@ -18,7 +18,7 @@ pub use batches::{loaded_batches, loaded_batches_by, Batch, BatchOrder, InBatche
 pub use load_async::Loading;
 
 pub use alias::TableAlias;
-pub use compose::{exists, not_exists, select, Composed, Correlated, InQuery, Locked};
+pub use compose::{aggregate_of, exists, not_exists, select, AggregateInfo, Composed, Correlated, InQuery, Locked};
 #[doc(hidden)]
 pub use compose::{Exact, Lockable, Optional, Shaped, Subquery, ValuesOf};
 
@@ -683,6 +683,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     {
         self.ast.joins.push(JoinAst {
             left: false,
+            assoc: None,
             table: N::TABLE,
             alias: None,
             on: with_soft_term::<N>(condition.node(), N::TABLE),
@@ -699,6 +700,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     {
         self.ast.joins.push(JoinAst {
             left: true,
+            assoc: None,
             table: N::TABLE,
             alias: None,
             on: with_soft_term::<N>(condition.node(), N::TABLE),

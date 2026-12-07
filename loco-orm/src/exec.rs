@@ -36,7 +36,7 @@ pub use instrument::{
     DeprecatedAssociations, DeprecationMode, StatementEvent, TransactionEvent, TransactionKind,
     TransactionOutcome,
 };
-use instrument::{Hooks, TxEvents};
+pub(crate) use instrument::{Hooks, TxEvents};
 
 type StatementHook = Arc<dyn Fn(&StatementEvent<'_>) + Send + Sync>;
 
@@ -88,6 +88,7 @@ pub struct ConnectOptions {
     replica_url: Option<String>,
     clock: Arc<dyn Clock>,
     hooks: Vec<StatementHook>,
+    query_logs: Option<crate::query_logs::QueryLogs>,
 }
 
 impl ConnectOptions {
@@ -113,6 +114,7 @@ impl ConnectOptions {
             replica_url: None,
             clock: Arc::new(SystemClock),
             hooks: Vec::new(),
+            query_logs: None,
         }
     }
 
@@ -283,6 +285,13 @@ impl ConnectOptions {
         self
     }
 
+    /// Write query-log comments from the first statement (see [`Db::set_query_logs`]).
+    #[must_use]
+    pub fn query_logs(mut self, logs: crate::query_logs::QueryLogs) -> Self {
+        self.query_logs = Some(logs);
+        self
+    }
+
     /// Read `db.replica()` from this URL. Without it the replica reads the primary.
     #[must_use]
     pub fn replica_url(mut self, url: impl Into<String>) -> Self {
@@ -392,6 +401,11 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     }
     #[doc(hidden)]
     fn __verified(&self, _key: String) {}
+    /// The hooks shared by every executor of this pool: the schema cache lives there (D230).
+    #[doc(hidden)]
+    fn __hooks(&self) -> Option<&Arc<Hooks>> {
+        None
+    }
     /// The pool, when this executor is one: a hooked model's write on a pool opens its
     /// own transaction (SPEC §6.9).
     #[doc(hidden)]
@@ -601,6 +615,7 @@ fn plain(sql: String) -> Statement {
     Statement {
         reports: Vec::new(),
         skip_cache: false,
+        internal: false,
         sql: sql.into(),
         binds: Vec::new(),
     }
@@ -630,6 +645,9 @@ struct DbInner {
 pub struct Db {
     inner: Arc<DbInner>,
     default_isolation: Option<Isolation>,
+    /// The query-log context this handle carries (D230); transactions, connections and
+    /// replicas taken from it keep it.
+    query_context: Option<Arc<crate::query_logs::ContextSlot>>,
 }
 
 /// Pool counters.
@@ -830,8 +848,10 @@ impl Db {
         for hook in options.hooks {
             hooks.add(hook);
         }
+        hooks.set_query_logs(options.query_logs);
         Ok(Self {
             default_isolation: options.default_isolation,
+            query_context: None,
             inner: Arc::new(DbInner {
                 pool,
                 replica,
@@ -948,6 +968,7 @@ impl Db {
             clock: self.inner.clock.clone(),
             dialect: self.inner.dialect,
             hooks: self.inner.hooks.clone(),
+            context: self.query_context.clone(),
         })
     }
 
@@ -981,7 +1002,35 @@ impl Db {
         Ok(Db {
             inner: self.inner.clone(),
             default_isolation: Some(level),
+            query_context: self.query_context.clone(),
         })
+    }
+
+    /// Configure query logs on this pool (Rails `ActiveRecord::QueryLogs`): every statement
+    /// the pool, and every handle, transaction and connection taken from it, sends carries
+    /// the comment [`QueryLogs::comment`](crate::query_logs::QueryLogs::comment) builds. It
+    /// replaces an earlier configuration and empties the cached comments.
+    pub fn set_query_logs(&self, logs: crate::query_logs::QueryLogs) {
+        self.inner.hooks.set_query_logs(Some(logs));
+    }
+
+    /// Stop writing query-log comments.
+    pub fn clear_query_logs(&self) {
+        self.inner.hooks.set_query_logs(None);
+    }
+
+    /// A handle to the same pool that tells the query logs what it is running for (the
+    /// controller and action of a request, or a job). The handle is the scope: the original
+    /// keeps its own context, and a transaction, connection or replica taken from the new
+    /// handle keeps this one. A context cached under `cache(true)` lives and dies with the
+    /// handle (Rails clears the cache when the execution context changes).
+    #[must_use]
+    pub fn with_query_context(&self, context: crate::query_logs::QueryContext) -> Db {
+        Db {
+            inner: self.inner.clone(),
+            default_isolation: self.default_isolation,
+            query_context: Some(Arc::new(crate::query_logs::ContextSlot::new(context))),
+        }
     }
 
     pub(crate) async fn begin_planned(&self, options: &TxOptions, lazy: bool) -> Result<Transaction<'_>> {
@@ -1008,6 +1057,7 @@ impl Db {
                 dialect: inner.dialect,
                 open: TxOpen {
                     hooks: inner.hooks.clone(),
+                    context: self.query_context.clone(),
                     dialect: inner.dialect,
                     open: AtomicBool::new(false),
                 },
@@ -1121,10 +1171,18 @@ impl Db {
         let statement = Statement {
             reports: Vec::new(),
             skip_cache: false,
+            internal: false,
             sql: "SELECT 1".into(),
             binds: Vec::new(),
         };
         self.__fetch(statement).await.map(|_| ())
+    }
+
+    /// Forget the schema the pool has read for itself (Rails `schema_cache.clear!`): the
+    /// indexes a uniqueness validation looks at are read again on the next check. Call it
+    /// after changing an index outside a migration run.
+    pub fn clear_schema_cache(&self) {
+        self.inner.hooks.clear_schema_cache();
     }
 
     /// Pool counters.
@@ -1160,7 +1218,10 @@ impl Executor for Db {
     fn __verified(&self, key: String) {
         self.inner.hooks.verify_target(key);
     }
-    fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
+    fn __hooks(&self) -> Option<&Arc<Hooks>> {
+        Some(&self.inner.hooks)
+    }
+    fn __fetch(&self, mut statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
         async move {
             if self.default_isolation.is_some() && writes(&statement.sql) {
                 // A handle with a default isolation level runs a write in a transaction at
@@ -1176,11 +1237,12 @@ impl Executor for Db {
                 };
             }
             self.inner.hooks.report(&statement.reports)?;
+            self.inner.hooks.tag(&mut statement, self.query_context.as_deref());
             let traced = self.inner.hooks.start(&statement, self.inner.dialect);
             instrument::fetched(traced, self.inner.pool.fetch(statement).await)
         }
     }
-    fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
+    fn __execute(&self, mut statement: Statement) -> impl Future<Output = Result<u64>> + Send {
         async move {
             if self.default_isolation.is_some() && writes(&statement.sql) {
                 let tx = self.begin_planned(&TxOptions::new(), false).await?;
@@ -1193,6 +1255,7 @@ impl Executor for Db {
                 };
             }
             self.inner.hooks.report(&statement.reports)?;
+            self.inner.hooks.tag(&mut statement, self.query_context.as_deref());
             let traced = self.inner.hooks.start(&statement, self.inner.dialect);
             instrument::executed(traced, self.inner.pool.execute(statement).await)
         }
@@ -1227,10 +1290,14 @@ impl Executor for Replica {
     fn __verified(&self, key: String) {
         self.db.inner.hooks.verify_target(key);
     }
-    fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
+    fn __hooks(&self) -> Option<&Arc<Hooks>> {
+        Some(&self.db.inner.hooks)
+    }
+    fn __fetch(&self, mut statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
         async move {
             let inner = &self.db.inner;
             inner.hooks.report(&statement.reports)?;
+            inner.hooks.tag(&mut statement, self.db.query_context.as_deref());
             let traced = inner.hooks.start(&statement, inner.dialect);
             let pool = inner.replica.as_ref().unwrap_or(&inner.pool);
             instrument::fetched(traced, pool.fetch(statement).await)
@@ -1248,6 +1315,7 @@ pub struct Connection {
     clock: Arc<dyn Clock>,
     dialect: Dialect,
     hooks: Arc<Hooks>,
+    context: Option<Arc<crate::query_logs::ContextSlot>>,
 }
 
 impl sealed::Sealed for Connection {}
@@ -1267,18 +1335,23 @@ impl Executor for Connection {
     fn __verified(&self, key: String) {
         self.hooks.verify_target(key);
     }
-    fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
+    fn __hooks(&self) -> Option<&Arc<Hooks>> {
+        Some(&self.hooks)
+    }
+    fn __fetch(&self, mut statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
         async move {
             let mut conn = self.conn.lock().await;
             self.hooks.report(&statement.reports)?;
+            self.hooks.tag(&mut statement, self.context.as_deref());
             let traced = self.hooks.start(&statement, self.dialect);
             instrument::fetched(traced, conn.fetch(statement).await)
         }
     }
-    fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
+    fn __execute(&self, mut statement: Statement) -> impl Future<Output = Result<u64>> + Send {
         async move {
             let mut conn = self.conn.lock().await;
             self.hooks.report(&statement.reports)?;
+            self.hooks.tag(&mut statement, self.context.as_deref());
             let traced = self.hooks.start(&statement, self.dialect);
             instrument::executed(traced, conn.execute(statement).await)
         }
@@ -1441,6 +1514,7 @@ mod classifier_tests {
 /// for a transaction whose `BEGIN` was never sent.
 struct TxOpen {
     hooks: Arc<Hooks>,
+    context: Option<Arc<crate::query_logs::ContextSlot>>,
     dialect: Dialect,
     open: AtomicBool,
 }
@@ -1468,6 +1542,7 @@ fn bare(sql: String) -> Statement {
     Statement {
         reports: Vec::new(),
         skip_cache: false,
+        internal: false,
         sql: sql.into(),
         binds: Vec::new(),
     }
@@ -1553,24 +1628,26 @@ impl TxCore {
         instrument::executed(traced, tx.execute(statement).await)
     }
 
-    async fn fetch(&self, statement: Statement) -> Result<Vec<Row>> {
+    async fn fetch(&self, mut statement: Statement) -> Result<Vec<Row>> {
         let mut tx = self.tx.lock().await;
         self.open.hooks.report(&statement.reports)?;
         self.run_pending(&mut tx).await?;
         self.materialize(&mut tx).await?;
         self.note_write(&statement.sql);
         self.events.statement(&statement.sql);
+        self.open.hooks.tag(&mut statement, self.open.context.as_deref());
         let traced = self.open.hooks.start(&statement, self.dialect);
         instrument::fetched(traced, tx.fetch(statement).await)
     }
 
-    async fn execute(&self, statement: Statement) -> Result<u64> {
+    async fn execute(&self, mut statement: Statement) -> Result<u64> {
         let mut tx = self.tx.lock().await;
         self.open.hooks.report(&statement.reports)?;
         self.run_pending(&mut tx).await?;
         self.materialize(&mut tx).await?;
         self.note_write(&statement.sql);
         self.events.statement(&statement.sql);
+        self.open.hooks.tag(&mut statement, self.open.context.as_deref());
         self.traced_execute(&mut tx, statement).await
     }
 
@@ -2070,6 +2147,9 @@ impl Executor for Transaction<'_> {
     fn __verified(&self, key: String) {
         self.core.open.hooks.verify_target(key);
     }
+    fn __hooks(&self) -> Option<&Arc<Hooks>> {
+        Some(&self.core.open.hooks)
+    }
     fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
         async move { self.core.fetch(statement).await }
     }
@@ -2314,6 +2394,9 @@ impl Executor for Savepoint<'_> {
     }
     fn __verified(&self, key: String) {
         self.core.open.hooks.verify_target(key);
+    }
+    fn __hooks(&self) -> Option<&Arc<Hooks>> {
+        Some(&self.core.open.hooks)
     }
     fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
         async move { self.core.fetch(statement).await }

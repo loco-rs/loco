@@ -375,6 +375,10 @@ impl<E: Executor> Executor for Cached<'_, E> {
         self.inner.__report(uses)
     }
 
+    fn __hooks(&self) -> Option<&std::sync::Arc<crate::exec::instrument::Hooks>> {
+        self.inner.__hooks()
+    }
+
     fn __deleting(&self) -> Option<&crate::exec::DeletingRows> {
         self.inner.__deleting()
     }
@@ -508,6 +512,10 @@ impl<E: Executor> Executor for Skipping<'_, E> {
 
     fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
         self.0.__report(uses)
+    }
+
+    fn __hooks(&self) -> Option<&std::sync::Arc<crate::exec::instrument::Hooks>> {
+        self.0.__hooks()
     }
 
     fn __deleting(&self) -> Option<&crate::exec::DeletingRows> {

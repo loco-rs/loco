@@ -199,3 +199,25 @@ async fn arel__select_manager__test_exists_can_be_aliased() {
     check_sql("L233", &sql);
     every_user(&cx, "L233").await;
 }
+
+#[tokio::test]
+async fn arel__select_manager__test_comment_appends_a_comment_to_the_generated_query() {
+    let cx = Cx::arel().await;
+    let (rows, sql) =
+        capture(User::query().select(User::id).annotate("selecting").all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L1227", &sql);
+    // `manager.comment("selecting", "with", "comment")` replaces the list; `annotate` adds and
+    // drops the repeat, so the same three comments come out in the same order.
+    let (rows, sql) = capture(
+        User::query()
+            .select(User::id)
+            .annotate("selecting")
+            .annotate("with")
+            .annotate("comment")
+            .all(cx.db()),
+    )
+    .await;
+    rows.expect("query");
+    check_sql("L1232", &sql);
+}
