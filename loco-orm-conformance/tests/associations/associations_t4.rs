@@ -269,30 +269,6 @@ async fn associations__has_many_through_associations__test_associating_new() {
 // ---- rows that stop on a recorded gap (GAPS-PP) --------------------------------------------------
 
 #[tokio::test]
-async fn associations__has_many_through_associations__test_through_association_with_joins() {
-    // `authors(:mary).comments.merge(Post.joins(:comments))`: `comments` is joined by the through relation and again by the merged query; a table is joined once (SPEC §4.4 TODO, no join alias).
-    if gap("merge-join-alias") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_through_association_with_left_joins() {
-    // As `test_through_association_with_joins`, with `left_joins`.
-    if gap("merge-join-alias") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_through_association_with_through_scope_and_nested_where() {
-    // `has_many :special_contracts, -> { includes(:special_developer).where.not("developers.id": nil) }`: a scope that joins is owner-shaped (`load.rs` `hop_scope_of`, D121) and a through read over it is refused.
-    if gap("association-scope-joins") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn associations__has_many_through_associations__test_preload_with_nested_association() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;

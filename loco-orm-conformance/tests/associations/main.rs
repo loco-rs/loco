@@ -19,6 +19,7 @@ mod associations__has_many_h3;
 mod associations_h3;
 mod associations_h3_gaps;
 mod associations_t4;
+mod associations_ht;
 mod associations__has_many_h4;
 mod associations__has_many_hm;
 mod associations_y1;
