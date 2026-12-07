@@ -1,7 +1,7 @@
 //! Relations over a composite key (unit CR, D206): `foreign_key = (a, b)` on `belongs_to`,
 //! `has_many` and `has_one` maps the foreign-key fields onto the target's (or the owner's)
 //! composite key in key order, and `primary_key = (a, b)` names the owner fields a link reads
-//! instead of its key. SQLite always, Postgres when `ORM_PG_URL` is set. Guide §108.
+//! instead of its key. SQLite always, Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md` §108 is `guide_composite_relations`.
 #![allow(
     clippy::panic,
     clippy::unwrap_used,
@@ -99,7 +99,7 @@ fn take(log: &Log) -> Vec<String> {
     std::mem::take(&mut *log.lock().unwrap())
 }
 
-async fn every_check(db: &Db, ddl: &[&str], dialect: Dialect) -> Result<()> {
+async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
@@ -337,7 +337,7 @@ async fn every_check(db: &Db, ddl: &[&str], dialect: Dialect) -> Result<()> {
 #[tokio::test]
 async fn sqlite() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
-    every_check(&db, &SQLITE_DDL, Dialect::Sqlite).await
+    guide_composite_relations(&db, &SQLITE_DDL, Dialect::Sqlite).await
 }
 
 #[tokio::test]
@@ -347,7 +347,7 @@ async fn postgres() -> Result<()> {
         return Ok(());
     };
     let db = Db::connect(&url).await?;
-    every_check(&db, &POSTGRES_DDL, Dialect::Postgres).await?;
+    guide_composite_relations(&db, &POSTGRES_DDL, Dialect::Postgres).await?;
     for table in ["cr_items", "cr_receipts", "cr_orders", "cr_notes", "cr_tags"] {
         raw::execute(&format!("DROP TABLE {table}")).run(&db).await?;
     }

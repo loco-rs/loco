@@ -2,13 +2,25 @@
 //! dialects and the report records the gap (`research/orm-eval/state/GAPS-PP.md`).
 #![allow(non_snake_case)]
 use crate::common::gap;
+use loco_orm_conformance::ar::cr::{CrBook, CrOrder};
+use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
 async fn autosave_association__test_composite_primary_key_autosave() {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
+    let cx = Cx::new(&["cpk_orders", "cpk_books"]).await;
+    let tx = cx.tx().await;
+    // `Cpk::Order.create!(id: [1, 2], book: Cpk::Book.new(title: "Book", id: [3, 4]))`: the child
+    // takes the owner's whole key, `(shop_id, order_id)`, and the counter cache counts it.
+    let order = Graph::create(CrOrder::new().shop_id(1).id(2))
+        .has_one(
+            CrOrder::book,
+            CrBook::new().author_id(Id::new(3)).id(4).title("Book"),
+        )
+        .save(&tx)
+        .await
+        .unwrap();
+    let order = order.reload(&tx).await.unwrap();
+    check("L570", &order);
 }
 
 #[tokio::test]
@@ -39,26 +51,26 @@ async fn autosave_association__test_indexed_errors_on_base_attribute_should_be_p
 
 #[tokio::test]
 async fn autosave_association__test_assign_ids_with_belongs_to_cpk_model() {
-    if gap("composite-key-relations") {
+    if gap("unloaded-relation-value") {
         return;
     }
-    unreachable!("known gap: composite-key-relations");
+    unreachable!("known gap: unloaded-relation-value");
 }
 
 #[tokio::test]
 async fn autosave_association__test_assign_ids_with_cpk_for_two_models() {
-    if gap("composite-key-relations") {
+    if gap("unloaded-relation-value") {
         return;
     }
-    unreachable!("known gap: composite-key-relations");
+    unreachable!("known gap: unloaded-relation-value");
 }
 
 #[tokio::test]
 async fn autosave_association__test_has_one_cpk_has_one_autosave_with_id() {
-    if gap("composite-key-relations") {
+    if gap("composite-key-autoincrement") {
         return;
     }
-    unreachable!("known gap: composite-key-relations");
+    unreachable!("known gap: composite-key-autoincrement");
 }
 
 #[tokio::test]
@@ -72,10 +84,10 @@ async fn autosave_association__test_assign_ids_for_through_a_belongs_to() {
 #[tokio::test]
 async fn autosave_association__test_autosave_cpk_association_should_destroy_parent_association_when_marked_for_destruction(
 ) {
-    if gap("composite-key-relations") {
+    if gap("marked-for-destruction-flag") {
         return;
     }
-    unreachable!("known gap: composite-key-relations");
+    unreachable!("known gap: marked-for-destruction-flag");
 }
 
 #[tokio::test]

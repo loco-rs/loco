@@ -13,6 +13,7 @@ use loco_orm_conformance::ar::lt::{
 };
 use loco_orm_conformance::ar::assoc::r2::TouchDeveloper;
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
+use loco_orm_conformance::ar::cr::{CrBook, CrOrder};
 use loco_orm_conformance::oracle::{check_instant_set, check_instants, Instants};
 use loco_orm_conformance::prelude::*;
 
@@ -475,36 +476,92 @@ async fn timestamp__test_timestamp_column_values_are_present_in_save_callbacks()
 
 #[tokio::test]
 async fn timestamp__test_saving_cpk_record_with_touching_should_touch_parent() {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
+    let cx = Cx::at(&["cpk_orders", "cpk_books"], now()).await;
+    let tx = cx.tx().await;
+    let order = CrOrder::new().shop_id(1).id(2).create(&tx).await.unwrap();
+    let book = CrBook::new()
+        .author_id(Id::new(3))
+        .id(4)
+        .order_id(Some(2))
+        .shop_id(Some(1))
+        .create(&tx)
+        .await
+        .unwrap();
+    let time = earlier();
+    let order = order.change().updated_at(time).update(&tx).await.unwrap();
+    book.change().title("Updated Title").update(&tx).await.unwrap();
+    let order = order.reload(&tx).await.unwrap();
+    check_instants("L585", Instants::NotEqual, time, order.updated_at);
 }
 
 #[tokio::test]
 async fn timestamp__test_destroying_cpk_record_with_touching_should_touch_parent() {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
+    let cx = Cx::at(&["cpk_orders", "cpk_books"], now()).await;
+    let tx = cx.tx().await;
+    let order = CrOrder::new().shop_id(1).id(2).create(&tx).await.unwrap();
+    let book = CrBook::new()
+        .author_id(Id::new(3))
+        .id(4)
+        .order_id(Some(2))
+        .shop_id(Some(1))
+        .create(&tx)
+        .await
+        .unwrap();
+    let time = earlier();
+    let order = order.change().updated_at(time).update(&tx).await.unwrap();
+    book.delete(&tx).await.unwrap();
+    let order = order.reload(&tx).await.unwrap();
+    check_instants("L599", Instants::NotEqual, time, order.updated_at);
 }
 
 #[tokio::test]
 async fn timestamp__test_changing_cpk_parent_touches_both_new_and_old_parent_when_one_fk_component_changes(
 ) {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
+    let cx = Cx::at(&["cpk_orders", "cpk_books"], now()).await;
+    let tx = cx.tx().await;
+    let old_order = CrOrder::new().shop_id(1).id(2).create(&tx).await.unwrap();
+    let new_order = CrOrder::new().shop_id(1).id(3).create(&tx).await.unwrap();
+    let book = CrBook::new()
+        .author_id(Id::new(3))
+        .id(4)
+        .order_id(Some(2))
+        .shop_id(Some(1))
+        .create(&tx)
+        .await
+        .unwrap();
+    let time = earlier();
+    let old_order = old_order.change().updated_at(time).update(&tx).await.unwrap();
+    let new_order = new_order.change().updated_at(time).update(&tx).await.unwrap();
+    book.assoc(CrBook::order).set(&new_order, &tx).await.unwrap();
+    let old_order = old_order.reload(&tx).await.unwrap();
+    let new_order = new_order.reload(&tx).await.unwrap();
+    check_instants("L615", Instants::NotEqual, time, old_order.updated_at);
+    check_instants("L616", Instants::NotEqual, time, new_order.updated_at);
 }
 
 #[tokio::test]
 async fn timestamp__test_changing_cpk_parent_touches_both_new_and_old_parent_when_all_fk_components_change(
 ) {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
+    let cx = Cx::at(&["cpk_orders", "cpk_books"], now()).await;
+    let tx = cx.tx().await;
+    let old_order = CrOrder::new().shop_id(1).id(2).create(&tx).await.unwrap();
+    let new_order = CrOrder::new().shop_id(3).id(4).create(&tx).await.unwrap();
+    let book = CrBook::new()
+        .author_id(Id::new(3))
+        .id(4)
+        .order_id(Some(2))
+        .shop_id(Some(1))
+        .create(&tx)
+        .await
+        .unwrap();
+    let time = earlier();
+    let old_order = old_order.change().updated_at(time).update(&tx).await.unwrap();
+    let new_order = new_order.change().updated_at(time).update(&tx).await.unwrap();
+    book.assoc(CrBook::order).set(&new_order, &tx).await.unwrap();
+    let old_order = old_order.reload(&tx).await.unwrap();
+    let new_order = new_order.reload(&tx).await.unwrap();
+    check_instants("L632", Instants::NotEqual, time, old_order.updated_at);
+    check_instants("L633", Instants::NotEqual, time, new_order.updated_at);
 }
 
 // ---- `timestamp_attributes_*_in_model` (D120): the model's declared stamp columns -----------

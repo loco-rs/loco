@@ -834,9 +834,13 @@ where
         E: Executor + Suits<<R::Source as Model>::Write>,
     {
         let hop = one_hop::<R>();
+        // A column the owner's own key shares with the link stays (Rails `replace_keys` skips
+        // the owner's primary key when the target is nil): a chapter keyed `(author_id, id)` that
+        // belongs to a book over `(author_id, book_id)` keeps `author_id`.
         let sets = hop
             .from_cols()
             .into_iter()
+            .filter(|c| !hop.is_composite() || !<R::Source as Keyed>::KEY_COLUMNS.contains(c))
             .map(|c| (c, null_bind::<R::Source>(c)))
             .collect::<Vec<_>>();
         match db.__pool() {
@@ -855,6 +859,12 @@ where
 fn through_hops<R: Relation>(dialect: crate::error::Dialect) -> Result<(Hop, Hop)> {
     let mut hops = R::hops().into_iter();
     match (hops.next(), hops.next(), hops.next()) {
+        (Some(to_join), Some(to_target), None) if to_join.is_composite() || to_target.is_composite() => {
+            Err(Error::Unsupported {
+                feature: "an association writer on a `through` over a composite foreign key",
+                dialect,
+            })
+        }
         (Some(to_join), Some(to_target), None) => Ok((to_join, to_target)),
         _ => Err(Error::Unsupported {
             feature: "an association writer on a nested `through`",

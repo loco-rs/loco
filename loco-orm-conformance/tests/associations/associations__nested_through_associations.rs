@@ -788,10 +788,10 @@ async fn associations__nested_through_associations__test_nested_has_many_through
 ) {
     // `Organization#author_essay_categories`: `authors.organization_id` is a string naming
     // `organizations.name`, not the primary key.
-    if gap("relation-primary-key") {
+    if gap("relation-primary-key-through") {
         return;
     }
-    unreachable!("known gap: relation-primary-key");
+    unreachable!("known gap: relation-primary-key-through");
 }
 
 // ---- polymorphic source -----------------------------------------------------------------------
@@ -889,10 +889,10 @@ async fn associations__nested_through_associations__test_polymorphic_has_many_th
 #[tokio::test]
 async fn associations__nested_through_associations__test_has_many_through_polymorphic_with_scope() {
     // `authors_of_essays_named_bob`: through `essays` whose `writer_id` names `authors.name`.
-    if gap("relation-primary-key") {
+    if gap("relation-primary-key-through") {
         return;
     }
-    unreachable!("known gap: relation-primary-key");
+    unreachable!("known gap: relation-primary-key-through");
 }
 
 #[tokio::test]

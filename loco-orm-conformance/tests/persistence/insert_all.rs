@@ -474,14 +474,14 @@ fn gap(slug: &str) -> bool {
 #[tokio::test]
 async fn insert_all__test_insert_all_and_upsert_all_works_with_composite_primary_keys_when_unique_by_is_provided(
 ) {
-    if gap("persistence-composite-key") {
+    if gap("composite-key-field-order") {
         return;
     }
 }
 
 #[tokio::test]
 async fn insert_all__test_insert_all_bang_does_not_require_unique_index() {
-    if gap("persistence-composite-key") {
+    if gap("composite-key-field-order") {
         return;
     }
 }

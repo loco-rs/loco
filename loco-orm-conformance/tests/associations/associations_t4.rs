@@ -362,7 +362,7 @@ async fn associations__has_many_through_associations__test_both_parent_ids_set_w
 #[tokio::test]
 async fn associations__has_many_through_associations__test_destroy_all_on_composite_primary_key_model() {
     // `Cpk::Tag` / `Cpk::Order` have composite keys; `Keyed` is a single-column key (`model.rs` TODO(spec §2.2)).
-    if gap("composite-keys") {
+    if gap("composite-key-through") {
         return;
     }
 }
@@ -370,7 +370,7 @@ async fn associations__has_many_through_associations__test_destroy_all_on_compos
 #[tokio::test]
 async fn associations__has_many_through_associations__test_composite_primary_key_join_table() {
     // `Cpk::Order` / `Cpk::OrderTag` have composite keys; `Keyed` is a single-column key (`model.rs` TODO(spec §2.2)).
-    if gap("composite-keys") {
+    if gap("composite-key-through") {
         return;
     }
 }

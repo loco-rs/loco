@@ -189,7 +189,7 @@ async fn associations__has_many_through_associations__test_circular_autosave_ass
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_cpk_stale_target() {
-    if gap("composite-keys") {
+    if gap("composite-key-through") {
         return;
     }
 }
@@ -197,7 +197,7 @@ async fn associations__has_many_through_associations__test_cpk_stale_target() {
 #[tokio::test]
 async fn associations__has_many_through_associations__test_cpk_association_build_through_singular()
 {
-    if gap("composite-keys") {
+    if gap("composite-key-through") {
         return;
     }
 }
@@ -212,14 +212,14 @@ async fn associations__test_loading_the_association_target_should_keep_child_rec
 
 #[tokio::test]
 async fn associations__test_loading_cpk_association_when_persisted_and_in_memory_differ() {
-    if gap("persistence-composite-key") {
+    if gap("composite-key-autoincrement") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__test_belongs_to_a_model_with_composite_primary_key_sets_inverse_of() {
-    if gap("persistence-composite-key") {
+    if gap("composite-key-autoincrement") {
         return;
     }
 }
@@ -227,7 +227,7 @@ async fn associations__test_belongs_to_a_model_with_composite_primary_key_sets_i
 #[tokio::test]
 async fn associations__test_belongs_to_a_model_with_composite_association_primary_key_sets_inverse_of(
 ) {
-    if gap("persistence-composite-key") {
+    if gap("composite-key-autoincrement") {
         return;
     }
 }
@@ -235,84 +235,84 @@ async fn associations__test_belongs_to_a_model_with_composite_association_primar
 #[tokio::test]
 async fn associations__test_belongs_to_association_does_not_use_parent_query_constraints_if_not_configured_to(
 ) {
-    if gap("persistence-composite-key") {
+    if gap("composite-key-autoincrement") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__test_append_composite_foreign_key_has_many_association() {
-    if gap("persistence-composite-key") {
+    if gap("composite-key-autoincrement") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__test_nullify_composite_foreign_key_has_many_association() {
-    if gap("persistence-composite-key") {
+    if gap("composite-key-nullable-component") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__test_assign_persisted_composite_foreign_key_belongs_to_association() {
-    if gap("persistence-composite-key") {
+    if gap("composite-key-autoincrement") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__test_nullify_composite_foreign_key_belongs_to_association() {
-    if gap("persistence-composite-key") {
+    if gap("composite-key-nullable-component") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__test_assign_composite_foreign_key_belongs_to_association() {
-    if gap("persistence-composite-key") {
+    if gap("unsaved-owner-relation") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__test_assign_belongs_to_cpk_model_by_id_attribute() {
-    if gap("persistence-composite-key") {
+    if gap("composite-key-autoincrement") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__test_append_composite_foreign_key_has_many_association_with_autosave() {
-    if gap("persistence-composite-key") {
+    if gap("composite-key-autoincrement") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__test_assign_composite_foreign_key_belongs_to_association_with_autosave() {
-    if gap("persistence-composite-key") {
+    if gap("unsaved-owner-relation") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__test_append_composite_has_many_through_association() {
-    if gap("persistence-composite-key") {
+    if gap("composite-key-through") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__test_append_composite_has_many_through_association_with_autosave() {
-    if gap("persistence-composite-key") {
+    if gap("composite-key-through") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__test_nullify_composite_has_many_through_association() {
-    if gap("persistence-composite-key") {
+    if gap("composite-key-through") {
         return;
     }
 }

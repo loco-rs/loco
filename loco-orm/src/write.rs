@@ -950,6 +950,12 @@ where
             dialect: db.dialect(),
         });
     };
+    if join.is_composite() || first.is_composite() {
+        return Err(Error::Unsupported {
+            feature: "`dependent` on a `through` over a composite foreign key",
+            dialect: db.dialect(),
+        });
+    }
     if let Some(why) = join.scope.pending {
         return Err(Error::Unsupported {
             feature: why,

@@ -582,6 +582,14 @@ fn ident_tuple(tuple: &syn::ExprTuple) -> Result<Vec<Ident>> {
     Ok(names)
 }
 
+/// The key a `belongs_to` over a composite foreign key reads from the record `recv`:
+/// `Some(CompositeKey((a, b)))`, `None` when a field is NULL.
+fn composite_fk_key(p: &Tokens, relation: &RelationDecl, recv: Tokens) -> Tokens {
+    let fields = relation.foreign_key.iter().chain(&relation.foreign_key_rest);
+    let parts = fields.map(|f| quote!(#p::KeyField::key_option(&#recv.#f)?));
+    quote!((|| ::core::option::Option::Some(#p::CompositeKey((#(#parts,)*))))())
+}
+
 struct RelationDecl {
     kind: RelationKind,
     name: Ident,
@@ -1810,7 +1818,11 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     if !composite.is_empty()
         && let Some(relation) = relations
             .iter()
-            .find(|r| !matches!(r.kind, RelationKind::BelongsTo) && r.foreign_key_rest.is_empty())
+            .find(|r| {
+                !matches!(r.kind, RelationKind::BelongsTo)
+                    && r.foreign_key_rest.is_empty()
+                    && r.primary_key.is_none()
+            })
     {
         return Err(Error::new(
             relation.name.span(),
@@ -1830,7 +1842,8 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
         && let Some(relation) = relations.iter().find(|r| {
             !matches!(r.kind, RelationKind::BelongsTo)
                 // A composite-key model's relations carry a composite link (D206).
-                && (composite.is_empty() || r.foreign_key_rest.is_empty())
+                && (composite.is_empty()
+                    || (r.foreign_key_rest.is_empty() && r.primary_key.is_none()))
         })
     {
         return Err(Error::new(
@@ -2309,6 +2322,19 @@ impl<'a> Generator<'a> {
                     .unwrap_or_else(|| format_ident!("{}_id", relation.name));
                 let target = &relation.target;
                 let (module, rname) = (&self.module, &relation.name);
+                if !relation.foreign_key_rest.is_empty() {
+                    let new = composite_fk_key(&p, relation, quote!(self));
+                    let old = composite_fk_key(&p, relation, quote!(old));
+                    return quote! {
+                        db.__report(&#p::uses_of_type::<#module::#rname>(#p::UseContext::Touch))?;
+                        #p::touch_parent::<#target, _>(
+                            #new,
+                            __old.and_then(|old| #old),
+                            db,
+                        )
+                        .await?;
+                    };
+                }
                 if let Some(pk) = &relation.primary_key {
                     let fty = self.fields.iter().find(|f| f.ident == fk).map(|f| f.ty.clone());
                     if let Some(fty) = fty {
@@ -2403,6 +2429,29 @@ impl<'a> Generator<'a> {
                     .clone()
                     .unwrap_or_else(|| format_ident!("{}_id", relation.name));
                 let target = &relation.target;
+                if !relation.foreign_key_rest.is_empty() {
+                    let new = composite_fk_key(&p, relation, quote!(self));
+                    let was = composite_fk_key(&p, relation, quote!(__old));
+                    return Some(quote! {
+                        {
+                            let __column = #p::counter_column::<#target, _>(<#target>::#column);
+                            let __new = #new;
+                            match (__delta, __old) {
+                                (0, ::core::option::Option::Some(__old)) => {
+                                    let __was = #was;
+                                    if __was != __new {
+                                        #p::count_parent::<#target, _>(__column, __was, -1, db).await?;
+                                        #p::count_parent::<#target, _>(__column, __new, 1, db).await?;
+                                    }
+                                }
+                                (0, ::core::option::Option::None) => {}
+                                (__sign, _) => {
+                                    #p::count_parent::<#target, _>(__column, __new, i64::from(__sign), db).await?;
+                                }
+                            }
+                        }
+                    });
+                }
                 if let Some(pk) = &relation.primary_key {
                     let fty = self.fields.iter().find(|f| f.ident == fk).map(|f| f.ty.clone())?;
                     return Some(quote! {
@@ -3503,10 +3552,23 @@ impl<'a> Generator<'a> {
                                 .unwrap_or_else(|| format_ident!("{}_id", self.module));
                             // TODO(spec §2.3): a renamed foreign-key column on the target.
                             let column = fk.unraw().to_string();
+                            // A `primary_key = field` link reads that column (a composite-key
+                            // owner has no single key column).
+                            let from_col = match relation
+                                .primary_key
+                                .as_ref()
+                                .and_then(|pk| self.fields.iter().find(|f| &f.ident == pk))
+                            {
+                                Some(field) => {
+                                    let column = &field.column;
+                                    quote!(#column)
+                                }
+                                None => quote!(<#model as #p::Keyed>::KEY_COLUMN),
+                            };
                             quote! {
                                 ::std::vec![#p::Hop {
                                     from_table: <#model as #p::Model>::TABLE,
-                                    from_col: <#model as #p::Keyed>::KEY_COLUMN,
+                                    from_col: #from_col,
                                     to_table: <#target as #p::Model>::TABLE,
                                     to_col: #column,
                                     extra: ::core::option::Option::None,
@@ -3516,12 +3578,7 @@ impl<'a> Generator<'a> {
                             }
                         };
                         if let Some(pk) = &relation.primary_key {
-                            if relation.morph_as.is_some() {
-                                return Err(Error::new(
-                                    pk.span(),
-                                    "`primary_key` does not combine with `as` yet",
-                                ));
-                            }
+                            // `as` keeps its type test; the id side reads the `primary_key` field.
                             let Some(field) = self.fields.iter().find(|f| &f.ident == pk) else {
                                 return Err(Error::new(
                                     pk.span(),
@@ -5046,7 +5103,9 @@ impl<'a> Generator<'a> {
                     .foreign_key
                     .clone()
                     .unwrap_or_else(|| format_ident!("{}_id", name));
-                self.fields.iter().any(|f| f.ident == fk && f.nullable)
+                self.fields.iter().any(|f| {
+                    (f.ident == fk || relation.foreign_key_rest.contains(&f.ident)) && f.nullable
+                })
             };
             let accessor = match relation.kind {
                 RelationKind::HasMany | RelationKind::Habtm => quote! {

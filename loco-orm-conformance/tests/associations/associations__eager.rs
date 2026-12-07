@@ -8,6 +8,7 @@
 //! counterpart: a loaded accessor is a compile-time guarantee (R01).
 use crate::common::{gap, relation};
 use loco_orm_conformance::ar::assoc::e3;
+use loco_orm_conformance::ar::cr::{ShBlogPost, ShComment};
 use loco_orm_conformance::ar::assoc::e4::{self, Job, Person as E4Person};
 use loco_orm_conformance::ar::assoc::f1;
 use loco_orm_conformance::ar::assoc::f3::{
@@ -30,6 +31,13 @@ use loco_orm_conformance::ser::record;
 /// `fixtures :posts, :comments, :authors, :categories, :companies, :accounts, :tags, :taggings,
 /// :people, :readers, :categorizations, :owners, :pets, :jobs, :references, :developers,
 /// :projects, :developers_projects, ...` (`eager_test.rb:40`).
+/// `sharded_blogs(:sharded_blog_one, :sharded_blog_two)`, `sharded_blog_posts(:great_post_blog_one)`
+/// and `sharded_comments(:great_comment_blog_post_one)`.
+const SHARDED_BLOG_ONE: i32 = 969_142_904;
+const SHARDED_BLOG_TWO: i32 = 308_674_288;
+const SHARDED_GREAT_POST: i32 = 357_271_355;
+const SHARDED_GREAT_COMMENT: i32 = 798_232_039;
+
 const FIXTURES: &[&str] = &[
     "posts",
     "comments",
@@ -696,8 +704,8 @@ async fn associations__eager__test_finding_with_includes_on_null_belongs_to_asso
 #[tokio::test]
 async fn associations__eager__test_finding_with_includes_on_null_composite_belongs_to_association_includes_only_once(
 ) {
-    // Rails L346: persistence-composite-key
-    if gap("persistence-composite-key") {
+    // Rails L346: eager-load-order-limit
+    if gap("eager-load-order-limit") {
         return;
     }
 }
@@ -730,8 +738,8 @@ async fn associations__eager__test_loading_from_an_association_that_has_a_hash_o
 #[tokio::test]
 async fn associations__eager__test_three_level_nested_preloading_does_not_raise_exception_when_association_does_not_exist(
 ) {
-    // Rails L395: relation-primary-key
-    if gap("relation-primary-key") {
+    // Rails L395: eager-load-nested
+    if gap("eager-load-nested") {
         return;
     }
 }
@@ -1904,8 +1912,8 @@ async fn associations__eager__test_works_in_combination_with_order_symbol_and_re
 #[tokio::test]
 async fn associations__eager__test_preloading_with_a_polymorphic_association_and_using_the_existential_predicate_but_also_using_a_select(
 ) {
-    // Rails L1455: relation-primary-key
-    if gap("relation-primary-key") {
+    // Rails L1455: composite-key-polymorphic
+    if gap("composite-key-polymorphic") {
         return;
     }
 }
@@ -1934,8 +1942,8 @@ async fn associations__eager__test_preloading_the_same_association_twice_works()
 #[tokio::test]
 async fn associations__eager__test_preloading_with_a_polymorphic_association_and_using_the_existential_predicate(
 ) {
-    // Rails L1472: relation-primary-key
-    if gap("relation-primary-key") {
+    // Rails L1472: composite-key-polymorphic
+    if gap("composite-key-polymorphic") {
         return;
     }
 }
@@ -2011,34 +2019,80 @@ async fn associations__eager__test_preloading_a_regular_association_through_a_po
 #[tokio::test]
 async fn associations__eager__test_preloading_belongs_to_association_associated_by_a_composite_query_constraints(
 ) {
-    // Rails L1665: persistence-composite-key
-    if gap("persistence-composite-key") {
-        return;
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
+    let tx = cx.tx().await;
+    let posts = ShBlogPost::query()
+        .filter(ShBlogPost::blog_id.in_list([SHARDED_BLOG_ONE, SHARDED_BLOG_TWO]))
+        .order_by(ShBlogPost::id)
+        .with(ShBlogPost::comments.order_by(ShComment::id))
+        .all(&tx)
+        .await
+        .unwrap();
+    // Every post carries the comments of its `(blog_id, id)`: the same rows a separate read gives.
+    let mut every_post_loaded = true;
+    for post in &posts {
+        let read = post
+            .related(ShBlogPost::comments)
+            .order_by(ShComment::id)
+            .all(&tx)
+            .await
+            .unwrap();
+        every_post_loaded &= post.comments() == read.as_slice();
     }
+    check("L1668", &every_post_loaded);
+    let post = posts.iter().find(|post| post.id == SHARDED_GREAT_POST).unwrap();
+    check("L1672", &post.comments().to_vec());
 }
 
 #[tokio::test]
 async fn associations__eager__test_preloading_belongs_to_association_sql() {
-    // Rails L1675: persistence-composite-key
-    if gap("persistence-composite-key") {
-        return;
-    }
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
+    let tx = cx.tx().await;
+    let (comments, sql) = capture(async {
+        let posts = ShBlogPost::query()
+            .filter(ShBlogPost::blog_id.in_list([SHARDED_BLOG_ONE, SHARDED_BLOG_TWO]))
+            .with(ShBlogPost::comments)
+            .all(&tx)
+            .await?;
+        Ok::<_, Error>(posts.iter().map(|post| post.comments().to_vec()).collect::<Vec<_>>())
+    })
+    .await;
+    check("L1681", &comments.unwrap().len());
+    // The preload reads the comments of every post's whole `(blog_id, blog_post_id)` pair.
+    check_match(
+        "L1686",
+        sql.statements.last().unwrap(),
+        r#"WHERE .*"sharded_comments"\."blog_id" = .* AND "sharded_comments"\."blog_post_id" = "#,
+    );
 }
 
 #[tokio::test]
 async fn associations__eager__test_preloading_has_many_association_associated_by_a_composite_query_constraints(
 ) {
-    // Rails L1689: persistence-composite-key
-    if gap("persistence-composite-key") {
-        return;
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
+    let tx = cx.tx().await;
+    let comments = ShComment::query()
+        .filter(ShComment::blog_id.in_list([SHARDED_BLOG_ONE, SHARDED_BLOG_TWO]))
+        .order_by(ShComment::id)
+        .with(ShComment::blog_post)
+        .all(&tx)
+        .await
+        .unwrap();
+    let mut every_comment_loaded = true;
+    for comment in &comments {
+        let read = comment.related(ShComment::blog_post).first(&tx).await.unwrap();
+        every_comment_loaded &= comment.blog_post() == read.as_ref();
     }
+    check("L1692", &every_comment_loaded);
+    let comment = comments.iter().find(|comment| comment.id == SHARDED_GREAT_COMMENT).unwrap();
+    check("L1695", &comment.blog_post());
 }
 
 #[tokio::test]
 async fn associations__eager__test_preloading_has_many_through_association_associated_by_a_composite_query_constraints(
 ) {
-    // Rails L1698: persistence-composite-key
-    if gap("persistence-composite-key") {
+    // Rails L1698: composite-key-through
+    if gap("composite-key-through") {
         return;
     }
 }
@@ -2046,32 +2100,32 @@ async fn associations__eager__test_preloading_has_many_through_association_assoc
 #[tokio::test]
 async fn associations__eager__test_preloading_belongs_to_cpk_model_with_one_of_the_keys_being_shared_between_models(
 ) {
-    // Rails L1715: persistence-composite-key
-    if gap("persistence-composite-key") {
+    // Rails L1715: composite-key-autoincrement
+    if gap("composite-key-autoincrement") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__eager__test_preloading_belongs_to_with_cpk() {
-    // Rails L1735: persistence-composite-key
-    if gap("persistence-composite-key") {
+    // Rails L1735: composite-key-autoincrement
+    if gap("composite-key-autoincrement") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__eager__test_preloading_has_many_with_cpk() {
-    // Rails L1741: persistence-composite-key
-    if gap("persistence-composite-key") {
+    // Rails L1741: composite-key-autoincrement
+    if gap("composite-key-autoincrement") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__eager__test_preloading_has_one_with_cpk() {
-    // Rails L1768: persistence-composite-key
-    if gap("persistence-composite-key") {
+    // Rails L1768: composite-key-autoincrement
+    if gap("composite-key-autoincrement") {
         return;
     }
 }

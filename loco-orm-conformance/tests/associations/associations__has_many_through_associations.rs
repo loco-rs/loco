@@ -20,6 +20,8 @@ use loco_orm_conformance::ar::assoc::s1::{
 };
 use loco_orm_conformance::ar::assoc::t1::hmt::Person as HmtPerson;
 use loco_orm_conformance::ar::assoc::k1 as k;
+use loco_orm_conformance::ar::assoc::t4::Category as T4Category;
+use loco_orm_conformance::ar::cr::CrAuthor2;
 use loco_orm_conformance::ar::assoc::w1::*;
 use loco_orm_conformance::ar::assoc::c2::{
     CClub, CCompany, CMember, CMembership, CPerson, CPersonNullify, CPost, CReference,
@@ -247,9 +249,19 @@ async fn associations__has_many_through_associations__test_can_update_through_as
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_has_many_through_with_primary_key_option() {
-    if gap("relation-primary-key") {
-        return;
-    }
+    let cx = Cx::new(&["authors", "essays", "categories"]).await;
+    let tx = cx.tx().await;
+    let david = CrAuthor2::find(Id::new(1), &tx).await.unwrap();
+    let general = T4Category::query().filter(T4Category::name.eq("General")).first(&tx).await.unwrap().unwrap();
+    let categories = david.related(CrAuthor2::essay_categories_2).all(&tx).await;
+    check("L1166", &relation("Category", &categories));
+    let joined = CrAuthor2::query()
+        .join(CrAuthor2::essay_categories_2)
+        .filter(T4Category::id.eq(general.id))
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L1169", &joined);
 }
 
 #[tokio::test]
@@ -312,7 +324,7 @@ async fn associations__has_many_through_associations__test_count_has_many_throug
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_primary_key_option_on_source() {
-    if gap("relation-primary-key") {
+    if gap("relation-primary-key-through") {
         return;
     }
 }
@@ -399,14 +411,14 @@ async fn associations__has_many_through_associations__test_has_many_through_with
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_post_has_many_tags_through_association_with_composite_query_constraints() {
-    if gap("persistence-composite-key") {
+    if gap("composite-key-through") {
         return;
     }
 }
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_tags_has_manu_posts_through_association_with_composite_query_constraints() {
-    if gap("persistence-composite-key") {
+    if gap("composite-key-through") {
         return;
     }
 }

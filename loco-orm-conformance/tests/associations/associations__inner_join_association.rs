@@ -9,7 +9,9 @@ use loco_orm_conformance::ar::ij::{
     AgentsPeople, AgentsPeople2, AgentsPeople3, AgentsPeople4, Author, Category, CategoryPost,
     Friendship, Group, Person, Post, PrimaryContactsPeople, TaggedPost, WelcomePostsAuthors,
 };
+use loco_orm_conformance::ar::cr::{ShBlogPost, ShComment};
 use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::schema::c::Comment as SComment;
 
 /// `fixtures :authors, :author_addresses, :essays, :posts, :comments, :categories,
 /// :categories_posts, :categorizations, :taggings, :tags, :people, :sharded_comments,
@@ -313,20 +315,36 @@ async fn associations__inner_join_association__test_find_with_conditions_on_thro
 #[tokio::test]
 async fn associations__inner_join_association__test_joins_a_belongs_to_association_with_a_composite_foreign_key(
 ) {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let first_post_comments = ShComment::query()
+        .join(ShComment::blog_post)
+        .filter(ShBlogPost::title.eq("My first post in my Blog1!"))
+        .order_by(ShComment::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    // `comments` is the fixture accessor with no names: every `Comment` fixture.
+    let comments = SComment::query().order_by(SComment::id).all(&tx).await.unwrap();
+    check("L225", &comments);
+    check("L226", &first_post_comments);
 }
 
 /// `Sharded::BlogPost.joins(:comments)` over the composite foreign key `[:blog_id, :blog_post_id]`.
 #[tokio::test]
 async fn associations__inner_join_association__test_joins_a_has_many_association_with_a_composite_foreign_key(
 ) {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let blog_posts = ShBlogPost::query()
+        .join(ShBlogPost::comments)
+        .filter(ShComment::body.eq("Your first blog post is great!"))
+        .order_by(ShBlogPost::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L234", &blog_posts);
+    check("L235", &blog_posts.first());
 }
 
 /// `Friendship.joins(:friend_favorite_reference_job, :follower_favorite_reference_job)`: both
