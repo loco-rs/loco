@@ -70,7 +70,8 @@ pub use expr::{
 };
 pub use insert_select::{InsertColumns, InsertSelect};
 pub use load::{
-    has_inverse, inverse_of, Counted, Include, Nested, Relation, RelationInfo, RelationOps, With,
+    has_inverse, inverse_of, Counted, Group, Include, Nested, Participant, Preloader, Relation,
+    RelationInfo, RelationOps, With,
 };
 pub use migrate::reflect;
 pub use migrate::reflect::Reflect;
@@ -102,6 +103,7 @@ pub mod prelude {
     pub use crate::expr::{Cond, Expr};
     pub use crate::load::Nested;
     pub use crate::model::{Callbacks, Draft, Op};
+    pub use crate::load::Preloader;
     pub use crate::query::{OrNew, Page, Query, Writes};
     pub use crate::types::{CompositeKey, Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid};
     pub use crate::write::callbacks::Chain;
