@@ -89,6 +89,7 @@ mod relations_r2;
 mod relations_r2_create;
 mod relations_r2_find;
 mod relations_r5;
+mod relations_rt;
 mod relations_y1;
 mod relations_z1;
 /// `result_test.rb`: 15 manifest rows, 0 `port`.

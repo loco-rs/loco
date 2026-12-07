@@ -15,6 +15,8 @@ pub mod lt;
 /// Unit NA (D194): the `has_one_through_associations_test` / `nested_attributes_test` remainder models (`src/ar/na.rs`).
 pub mod na;
 
+/// Unit RT (D199): the `relations_test` remainder models (`src/ar/rt.rs`).
+pub mod rt;
 /// Unit SC (D193): scoping and inverse remainders (`src/ar/sc.rs`).
 pub mod sc;
 pub mod tx;

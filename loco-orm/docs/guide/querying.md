@@ -3935,3 +3935,33 @@ fails with `plain_items.owner_id can't be blank` (filed under the relation's nam
 `tests/na_features.rs` runs this page on SQLite and Postgres (`guide_na_page`).
 
 
+
+## 101. `new`, `build` and `first_or_initialize` on a relation, `find_or_create_by` that survives a race (RT, D199)
+
+`Query::build(new)` is Rails' `relation.new(attrs)`: an unsaved row that starts as `Query::create`
+would start it (the values you give, over `create_with`, over the query's equality conditions). It is a
+`Built<M>`: it reads what it holds (`get(Model::column)`), checks the model's `#[validate]` rules
+(`validate()`, Rails `valid?`), and `create(db)` writes it. `build_many` is `relation.new([..])`.
+`first_or_initialize(new, db)` and `find_or_initialize_by(condition, new, db)` answer an `OrNew<M>`:
+`Found(row)`, or `New(built)` when nothing matched (`is_new()` is Rails `new_record?`). `find_or_initialize_by`
+reads with no implicit order (Rails `find_by`), `first_or_initialize` orders by the key (Rails `first`).
+
+`find_or_create_by` is Rails' `find_by(..) || create_or_find_by(..)`: it reads first, and when it inserts a
+row that another transaction committed in between, the unique violation is answered by reading that
+row back, not an error. `Grouped::records()` reads a grouped query as whole records (Rails
+`Post.group(:id)`: `SELECT posts.* .. GROUP BY posts.id`); on PostgreSQL the grouping must cover the key.
+
+```rust,ignore
+// `Bird.where(color: "green").new([{ name: "parrot" }, { name: "canary" }])`
+let birds = Bird::filter(Bird::color.eq("green"))
+    .build_many([Bird::new().name("parrot"), Bird::new().name("canary")]);
+assert_eq!(birds[0].get(Bird::color), Some("green".to_owned()));
+// `Bird.where(color: "green").first_or_initialize` is not valid: `validates_presence_of :name`
+let blank = Bird::filter(Bird::color.eq("green")).first_or_initialize(Bird::new(), db).await?;
+assert!(blank.is_new());
+blank.validate().unwrap_err();
+// `Post.where(title: t).having(id: 1).group(:id)`
+let rows = Post::filter(Post::title.eq(t)).having(Post::id.eq(id)).group_by(Post::id).records().all(db).await?;
+```
+
+`tests/rt_features.rs` runs this page on SQLite and, with `ORM_PG_URL`, on PostgreSQL.

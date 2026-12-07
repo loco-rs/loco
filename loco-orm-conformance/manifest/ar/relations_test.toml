@@ -2102,7 +2102,8 @@ area = "querying"
 ruby = "test_order_doesnt_trigger_eager_loading_when_ordering_using_the_owner_table_and_hash_syntax"
 class = "RelationTest"
 kind = "def"
-status = "port"
+status = "na(R03)"
+decision = "D130"
 tags = ["spec-gap:12.5", "t1f:was:deferred(eager-load-join)"]
 
 [[test]]
