@@ -5702,6 +5702,32 @@ impl<'a> Generator<'a> {
                         .and_then(|(_, __b)| <C::Type as #p::SqlType>::from_bind(__b))
                 }
 
+                /// Every column the draft sets, with the value before (NULL: a new record's
+                /// was) and the one to write (`topic.changes` of `Topic.new(title: ..)`).
+                #[must_use]
+                pub fn changes(&self) -> ::std::vec::Vec<#krate::AttributeChange<#model>> {
+                    #p::new_record_changes::<#model>(&self.values)
+                }
+
+                /// Whether the draft sets the column (`will_save_change_to_attribute?` of a
+                /// new record).
+                #[must_use]
+                pub fn will_save_change_to<C: #p::Column<Model = #model>>(&self, column: C) -> bool {
+                    self.attribute_change(column).is_some()
+                }
+
+                /// The value before (NULL) and the one the draft writes, for a column it sets.
+                #[must_use]
+                pub fn attribute_change<C: #p::Column<Model = #model>>(
+                    &self,
+                    _column: C,
+                ) -> ::core::option::Option<(
+                    ::core::option::Option<C::Type>,
+                    ::core::option::Option<C::Type>,
+                )> {
+                    #p::new_record_change_to::<#model, C>(&self.values)
+                }
+
                 /// Create without running the model's `#[validate]` rules
                 /// (Rails `save(validate: false)`).
                 pub fn skip_validation(mut self) -> Self {
@@ -6277,6 +6303,18 @@ impl<'a> Generator<'a> {
                         Self(self.0.restore_all())
                     }
 
+                    /// Assign the record's key (`person.id = 42`): the statement is
+                    /// `UPDATE .. SET key = <new> WHERE key = <stored>`.
+                    #[must_use]
+                    pub fn rekey(self, key: impl ::core::convert::Into<<#model as #p::Keyed>::Key>) -> Self {
+                        Self(self.0.rekey(key))
+                    }
+
+                    /// Whether it changes the relation's link (`parent_changed?`).
+                    pub fn association_changed<R: #p::Relation<Source = #model>>(&self, relation: R) -> bool {
+                        self.0.association_changed(relation)
+                    }
+
                     /// Skip the `#[validate]` rules for this update (`save(validate: false)`).
                     #[must_use]
                     pub fn skip_validation(self) -> Self {
@@ -6296,6 +6334,12 @@ impl<'a> Generator<'a> {
         quote! {
             /// The changeset of this model: one setter per column.
             #vis struct #changes<T>(#p::Changes<#model, T>);
+
+            impl<T> ::core::clone::Clone for #changes<T> {
+                fn clone(&self) -> Self {
+                    Self(::core::clone::Clone::clone(&self.0))
+                }
+            }
 
             impl<T> ::core::convert::From<#p::Changes<#model, T>> for #changes<T> {
                 fn from(changes: #p::Changes<#model, T>) -> Self {

@@ -1552,6 +1552,7 @@ pub struct OneRow(());
 pub struct ManyRows(());
 
 /// What a changeset writes to.
+#[derive(Clone)]
 enum Target<M> {
     Record(M),
     Query(Box<SelectAst>),
@@ -1573,6 +1574,22 @@ pub struct Changes<M, T> {
     /// The lock version this write expects the row to hold (`expect_lock_version`).
     expect_lock: Option<i64>,
     _target: PhantomData<fn() -> T>,
+}
+
+impl<M: Clone, T> Clone for Changes<M, T> {
+    fn clone(&self) -> Self {
+        Self {
+            sets: self.sets.clone(),
+            forced: self.forced.clone(),
+            accepted: self.accepted.clone(),
+            target: self.target.clone(),
+            skip_validation: self.skip_validation,
+            contexts: self.contexts,
+            no_touch: self.no_touch,
+            expect_lock: self.expect_lock,
+            _target: PhantomData,
+        }
+    }
 }
 
 impl<M: Model, T> Changes<M, T> {
@@ -1900,6 +1917,33 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         self.forced.retain(|(name, _)| *name != C::NAME);
         self.accepted.retain(|(name, _)| *name != C::NAME);
         self
+    }
+
+    /// Assign the record's key (Rails `person.id = 42`): the statement is `UPDATE .. SET
+    /// key = <new> WHERE key = <stored>`. A composite key takes the tuple. `attribute_was`
+    /// still answers the stored key and `attribute` the assigned one (D240).
+    #[must_use]
+    pub fn rekey(mut self, key: impl Into<M::Key>) -> Self {
+        let key: M::Key = key.into();
+        let binds = match key.to_bind() {
+            Bind::Row(items) => items,
+            one => vec![one],
+        };
+        for (column, bind) in M::KEY_COLUMNS.iter().zip(binds) {
+            self.sets.retain(|(name, _)| name != column);
+            self.sets.push((column, Node::Bind(bind)));
+        }
+        self
+    }
+
+    /// Whether the changeset changes the relation's link (Rails `parent_changed?` of a
+    /// `belongs_to`): its foreign-key columns, and a polymorphic one's type column.
+    #[must_use]
+    pub fn association_changed<R: crate::load::Relation<Source = M>>(&self, _relation: R) -> bool {
+        let columns = assoc::link_columns::<R>();
+        self.changes()
+            .iter()
+            .any(|c| columns.contains(&c.column().name()))
     }
 
     /// Drop every pending change (Rails `restore_attributes`).

@@ -206,6 +206,17 @@ impl<M: Model> Saved<M> {
         change_to::<M, C>(&self.changes)
     }
 
+    /// Whether the write changed the link of the relation (Rails `parent_previously_changed?`
+    /// of a `belongs_to`): its foreign-key columns, and a polymorphic one's type column.
+    #[must_use]
+    pub fn association_previously_changed<R: crate::load::Relation<Source = M>>(
+        &self,
+        _relation: R,
+    ) -> bool {
+        let names: Vec<&'static str> = self.changes.iter().map(|c| c.column.name).collect();
+        super::assoc::link_changed::<R>(&names)
+    }
+
     /// The value the column held before the write (Rails `attribute_before_last_save`).
     /// A column the write left alone still holds it, so this is the current value then.
     #[must_use]
@@ -228,4 +239,37 @@ impl<M: Model> Deref for Saved<M> {
 pub(crate) fn attribute<M: Model, C: Column<Model = M>>(record: &M, _column: C) -> Option<C::Type> {
     let at = M::COLUMNS.iter().position(|c| c.name == C::NAME)?;
     record.__binds().get(at).and_then(C::Type::from_bind)
+}
+
+/// What a create shape would change (Rails `changes` of `Model.new(..)`): each column it sets
+/// to a non-NULL value, from NULL (a new record's was) to the value. A later set of a column
+/// wins; names that are not columns (the shape's own markers) are skipped.
+#[doc(hidden)]
+#[must_use]
+pub fn new_record_changes<M: Model>(values: &[(&'static str, Bind)]) -> Vec<AttributeChange<M>> {
+    let mut out: Vec<AttributeChange<M>> = Vec::new();
+    for (name, bind) in values {
+        let Some(column) = M::COLUMNS.iter().find(|c| c.name == *name) else {
+            continue;
+        };
+        out.retain(|c| c.column.name != *name);
+        if matches!(bind, Bind::Null(_)) {
+            continue;
+        }
+        out.push(AttributeChange::new(
+            name,
+            Bind::Null(column.logical),
+            Some(bind.clone()),
+        ));
+    }
+    out
+}
+
+/// [`new_record_changes`] of one column, as the typed pair.
+#[doc(hidden)]
+#[must_use]
+pub fn new_record_change_to<M: Model, C: Column<Model = M>>(
+    values: &[(&'static str, Bind)],
+) -> Option<(Option<C::Type>, Option<C::Type>)> {
+    change_to::<M, C>(&new_record_changes::<M>(values))
 }
