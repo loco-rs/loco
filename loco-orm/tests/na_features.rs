@@ -95,22 +95,52 @@ async fn guide_na_page(db: &Db) -> Result<()> {
         );
         let member = Member::new().name("groucho").create(tx).await?;
         // A row of another kind sits beside the one `current` reaches.
-        Membership::new().member_id(*member.id.get()).club_id(a.id).kind(0).create(tx).await?;
-        Membership::new().member_id(*member.id.get()).club_id(a.id).kind(1).create(tx).await?;
+        Membership::new()
+            .member_id(*member.id.get())
+            .club_id(a.id)
+            .kind(0)
+            .create(tx)
+            .await?;
+        Membership::new()
+            .member_id(*member.id.get())
+            .club_id(a.id)
+            .kind(1)
+            .create(tx)
+            .await?;
 
         // `member.club = b` retargets the `kind = 1` row and leaves the other alone.
         member.assoc(Member::club).set(&b, tx).await?;
-        assert_eq!(kinds(&member, tx).await?, [(0, *a.id.get()), (1, *b.id.get())]);
-        assert_eq!(member.related(Member::club).first(tx).await?.map(|c| c.name), Some("b".into()));
+        assert_eq!(
+            kinds(&member, tx).await?,
+            [(0, *a.id.get()), (1, *b.id.get())]
+        );
+        assert_eq!(
+            member
+                .related(Member::club)
+                .first(tx)
+                .await?
+                .map(|c| c.name),
+            Some("b".into())
+        );
 
         // `member.club = nil` destroys the `kind = 1` row only.
         assert!(member.assoc(Member::club).clear(tx).await?);
         assert_eq!(kinds(&member, tx).await?, [(0, *a.id.get())]);
-        assert_eq!(member.related(Member::club).first(tx).await?.map(|c| c.name), None);
+        assert_eq!(
+            member
+                .related(Member::club)
+                .first(tx)
+                .await?
+                .map(|c| c.name),
+            None
+        );
 
         // A new join row carries the scope's `kind = 1`.
         member.assoc(Member::club).set(&c, tx).await?;
-        assert_eq!(kinds(&member, tx).await?, [(0, *a.id.get()), (1, *c.id.get())]);
+        assert_eq!(
+            kinds(&member, tx).await?,
+            [(0, *a.id.get()), (1, *c.id.get())]
+        );
 
         // A nested child of a relation declared with `inverse_of` has its owner before the
         // owner is stored, so `validates_presence_of :owner` holds; without `inverse_of` it
