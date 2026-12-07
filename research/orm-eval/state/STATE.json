@@ -621,7 +621,7 @@
       "decision": "D241",
       "guide": "132",
       "merged": false,
-      "status": "running (signed ids + token_for, 55 rows, message verifier with hmac/sha2)"
+      "status": "accepted b98560fa (r1 fixes: one spelling for hex/base64url); queued for verify 66; mapping InvalidSignature at merge"
     },
     "HY": {
       "where": "cloud session_01GMTETikmyuu9qJjXHRJji9",
