@@ -245,6 +245,7 @@ crate::ser_model!(Reader);
 #[model(table = "vertices")]
 #[has_many(sink_edges: Edge, foreign_key = source_id)]
 #[has_many(sinks: Vertex, through = sink_edges, source = sink)]
+#[has_many(sink_sink_edges: Edge, through = sinks, source = sink_edges)]
 pub struct Vertex {
     pub id: Id<Vertex>,
     pub label: Option<String>,

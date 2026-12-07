@@ -88,16 +88,6 @@ async fn associations__callbacks__test_has_and_belongs_to_many_callbacks_for_sav
 }
 
 #[tokio::test]
-async fn associations__eager_singularization__test_eager_no_extra_singularization_has_and_belongs_to_many(
-) {
-    // Rails L125: harness-schema-crises
-    if gap("harness-schema-crises") {
-        return;
-    }
-    unreachable!("known gap: harness-schema-crises");
-}
-
-#[tokio::test]
 async fn associations__eager__test_preconfigured_includes_with_habtm() {
     // Rails L1124: association-scope-includes
     if gap("association-scope-includes") {
@@ -123,16 +113,6 @@ async fn associations__eager__test_including_associations_with_extensions_and_an
         return;
     }
     unreachable!("known gap: association-scope-owner-preload");
-}
-
-#[tokio::test]
-async fn associations__eager__test_eager_with_multiple_associations_with_same_table_has_many_and_habtm(
-) {
-    // Rails L1037: eager-habtm-post-types
-    if gap("eager-habtm-post-types") {
-        return;
-    }
-    unreachable!("known gap: eager-habtm-post-types");
 }
 
 #[tokio::test]
@@ -199,16 +179,6 @@ async fn associations__join_model__test_deleting_by_integer_id_from_has_many_thr
 }
 
 #[tokio::test]
-async fn associations__join_model__test_delete_associate_when_deleting_from_has_many_through_with_nonstandard_id(
-) {
-    // Rails L558: harness-book-enums
-    if gap("harness-book-enums") {
-        return;
-    }
-    unreachable!("known gap: harness-book-enums");
-}
-
-#[tokio::test]
 async fn habtm_destroy_order__test_may_not_delete_a_lesson_with_students() {
     // Rails L8: hook-reads-association
     if gap("hook-reads-association") {
@@ -238,33 +208,6 @@ async fn habtm_destroy_order__test_not_destroying_a_lesson_with_students_leaves_
 }
 
 #[tokio::test]
-async fn reflection__test_aggregation_reflection() {
-    // Rails L241: aggregation-reflection
-    if gap("aggregation-reflection") {
-        return;
-    }
-    unreachable!("known gap: aggregation-reflection");
-}
-
-#[tokio::test]
-async fn reflection__test_type() {
-    // Rails L475: polymorphic-type-column-name
-    if gap("polymorphic-type-column-name") {
-        return;
-    }
-    unreachable!("known gap: polymorphic-type-column-name");
-}
-
-#[tokio::test]
-async fn reflection__test_foreign_type() {
-    // Rails L481: foreign-type-option
-    if gap("foreign-type-option") {
-        return;
-    }
-    unreachable!("known gap: foreign-type-option");
-}
-
-#[tokio::test]
 async fn reflection__test_association_primary_key_uses_explicit_primary_key_option_as_first_priority(
 ) {
     // Rails L687: relation-primary-key
@@ -272,50 +215,4 @@ async fn reflection__test_association_primary_key_uses_explicit_primary_key_opti
         return;
     }
     unreachable!("known gap: relation-primary-key");
-}
-
-
-#[tokio::test]
-async fn reflection__test_counter_cache_column_defaults_when_counter_cache_hash_omits_column() {
-    // Rails L739: counter-cache-options
-    if gap("counter-cache-options") {
-        return;
-    }
-    unreachable!("known gap: counter-cache-options");
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_build_and_create_from_association_should_respect_passed_attributes_over_default_scope() {
-    // Rails L231: callback-instance-state
-    if gap("callback-instance-state") {
-        return;
-    }
-    unreachable!("known gap: callback-instance-state");
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_create_children_could_be_rolled_back_by_after_save() {
-    // Rails L3177: callback-instance-state
-    if gap("callback-instance-state") {
-        return;
-    }
-    unreachable!("known gap: callback-instance-state");
-}
-
-#[tokio::test]
-async fn reflection__test_association_primary_key_raises_when_missing_primary_key() {
-    // Rails L455: unknown-primary-key-mapping
-    if gap("unknown-primary-key-mapping") {
-        return;
-    }
-    unreachable!("known gap: unknown-primary-key-mapping");
-}
-
-#[tokio::test]
-async fn reflection__test_active_record_primary_key_raises_when_missing_primary_key() {
-    // Rails L470: unknown-primary-key-mapping
-    if gap("unknown-primary-key-mapping") {
-        return;
-    }
-    unreachable!("known gap: unknown-primary-key-mapping");
 }

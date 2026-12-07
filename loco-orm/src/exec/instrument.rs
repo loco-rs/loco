@@ -66,6 +66,11 @@ pub struct Hooks {
     /// Upsert conflict targets already checked against the table's unique indexes (D220):
     /// a target is read once per pool, and only a target that passed is kept.
     verified_targets: std::sync::Mutex<std::collections::HashSet<String>>,
+    /// Rails' `schema_cache.indexes`: a table's indexes, read once per pool (D230).
+    /// The pool's query-log configuration (D230).
+    query_logs: RwLock<Option<Arc<crate::query_logs::Active>>>,
+    /// The column lists of a table's unique, non-partial, non-expression indexes.
+    index_cache: std::sync::Mutex<std::collections::HashMap<String, Arc<Vec<Vec<String>>>>>,
 }
 
 impl Hooks {
@@ -81,6 +86,47 @@ impl Hooks {
             Ok(mut set) => set.insert(key),
             Err(poisoned) => poisoned.into_inner().insert(key),
         };
+    }
+
+    pub fn cached_indexes(&self, table: &str) -> Option<Arc<Vec<Vec<String>>>> {
+        match self.index_cache.lock() {
+            Ok(map) => map.get(table).cloned(),
+            Err(poisoned) => poisoned.into_inner().get(table).cloned(),
+        }
+    }
+
+    pub fn store_indexes(&self, table: &str, indexes: Arc<Vec<Vec<String>>>) {
+        match self.index_cache.lock() {
+            Ok(mut map) => map.insert(table.to_owned(), indexes),
+            Err(poisoned) => poisoned.into_inner().insert(table.to_owned(), indexes),
+        };
+    }
+
+    pub fn set_query_logs(&self, logs: Option<crate::query_logs::QueryLogs>) {
+        let active = logs.map(|l| Arc::new(crate::query_logs::Active::new(l)));
+        match self.query_logs.write() {
+            Ok(mut slot) => *slot = active,
+            Err(poisoned) => *poisoned.into_inner() = active,
+        }
+    }
+
+    /// Write the query-log comment on `statement` (nothing when none is configured).
+    pub fn tag(&self, statement: &mut Statement, context: Option<&crate::query_logs::ContextSlot>) {
+        let active = match self.query_logs.read() {
+            Ok(slot) => slot.clone(),
+            Err(poisoned) => poisoned.into_inner().clone(),
+        };
+        if let Some(active) = active {
+            active.tag(statement, context);
+        }
+    }
+
+    /// Rails' `schema_cache.clear!`.
+    pub fn clear_schema_cache(&self) {
+        match self.index_cache.lock() {
+            Ok(mut map) => map.clear(),
+            Err(poisoned) => poisoned.into_inner().clear(),
+        }
     }
 
     pub fn add(&self, hook: Hook) {
@@ -179,7 +225,7 @@ impl Hooks {
     /// Start timing `statement`; `None` when nothing listens (the fast path) or a
     /// bind cannot be encoded (the driver refuses the statement before sending it).
     pub fn start(self: &Arc<Self>, statement: &Statement, dialect: Dialect) -> Option<Pending> {
-        if !self.active() {
+        if !self.active() || statement.internal {
             return None;
         }
         let binds = statement

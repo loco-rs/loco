@@ -5,6 +5,8 @@ use loco_orm_conformance::ar::assoc::en::EnCompany;
 use loco_orm_conformance::ar::cr::{CrBook, CrReview};
 use loco_orm_conformance::ar::assoc::i2::{Car, Tire};
 use loco_orm_conformance::ar::assoc::j1;
+use loco_orm_conformance::ar::hm::HmTopic;
+use loco_orm_conformance::ar::js::RepliesTopics;
 use loco_orm_conformance::fixtures;
 use loco_orm::raw;
 use loco_orm_conformance::models::{CpkBook, Post, Topic};
@@ -380,12 +382,18 @@ async fn finder__test_eager_load_for_no_has_many_with_limit_and_left_joins_for_h
 
 #[tokio::test]
 async fn finder__test_exists_with_eager_load() {
-    // `Topic.eager_load(:replies).where(replies_topics: { approved: true })`: the join reads
-    // `topics` a second time; `eager_load` renders it unaliased (`ambiguous column name`).
-    if gap("eager-load-self-join") {
-        return;
-    }
-    unreachable!("known gap: eager-load-self-join");
+    // `Topic.eager_load(:replies).where(replies_topics: { approved: true }).order("replies_topics.created_at DESC")`:
+    // the replies are the second read of `topics`, the alias `replies_topics`.
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    let exists = HmTopic::query()
+        .eager_load_as::<RepliesTopics, _, _>(HmTopic::replies)
+        .filter(RepliesTopics::col(HmTopic::approved).eq(true))
+        .order_by(RepliesTopics::col(HmTopic::created_at).desc())
+        .exists(&tx)
+        .await
+        .unwrap();
+    check("L404", &exists);
 }
 
 #[tokio::test]

@@ -429,13 +429,15 @@ async fn associations__has_many_through_associations__test_build_then_save_with_
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_build_then_remove_then_save() {
-    // `post.people.build Bob; ted = build Ted; delete(ted); post.save!`: the graph holds what stays
-    // attached, Bob; Ted was never attached, which is what `delete` of a built record undoes.
+    // `post.people.build Bob; ted = build Ted; post.people.delete(ted); post.save!`: Ted is
+    // attached to the graph and taken back (`Graph::detach`) before the save.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let post = thinking(&tx).await;
     Graph::of(&post)
         .through(f1::Post::people, f1::Person::new().first_name("Bob"))
+        .through(f1::Post::people, f1::Person::new().first_name("Ted"))
+        .detach(f1::Post::people, f1::Person::new().first_name("Ted"))
         .save(&tx)
         .await
         .expect("saved");

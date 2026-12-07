@@ -560,6 +560,12 @@ pub enum Error {
         limit: usize,
         given: usize,
     },
+    /// A reflection asked for the primary key of a model that has none (Rails
+    /// `ActiveRecord::UnknownPrimaryKey`: "Unknown primary key for table edges in model Edge.").
+    UnknownPrimaryKey {
+        model: &'static str,
+        table: &'static str,
+    },
     /// Nested attributes named an id the owner does not have (Rails `RecordNotFound`:
     /// "Couldn't find Ship with ID=1 for Pirate with ID=2").
     NestedNotFound {
@@ -696,6 +702,7 @@ impl Error {
             Self::Configuration(_) => "configuration",
             Self::UnfilteredWrite { .. } => "unfiltered_write",
             Self::TooManyRecords { .. } => "too_many_records",
+            Self::UnknownPrimaryKey { .. } => "unknown_primary_key",
             Self::NestedNotFound { .. } => "not_found",
             Self::Unsupported { .. } => "unsupported",
             Self::Irreversible { .. } => "irreversible",
@@ -786,6 +793,9 @@ impl fmt::Display for Error {
                 owner_id,
                 ..
             } => write!(f, "Couldn't find {model} with ID={id} for {owner} with ID={owner_id}"),
+            Self::UnknownPrimaryKey { model, table } => {
+                write!(f, "Unknown primary key for table {table} in model {model}.")
+            }
             Self::UnfilteredWrite { operation } => write!(
                 f,
                 "{operation} on a query with no filter would write every row; call .all_rows() to mean it"
