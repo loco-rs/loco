@@ -333,37 +333,6 @@ pub trait Executor: sealed::Sealed + Send + Sync {
         false
     }
 
-    /// Rails `Model.no_touching { .. }` as a value (D219): an executor on which `touch`,
-    /// `touch_later` and `belongs_to(.., touch)` leave `M`'s table alone. Nothing else about
-    /// writing changes, and executors that do not go through the guard are not affected.
-    fn no_touching<M: crate::model::Model>(&self) -> NoTouch<'_, Self>
-    where
-        Self: Sized,
-    {
-        NoTouch::over(self, vec![M::TABLE], false)
-    }
-
-    /// `ActiveRecord::Base.no_touching { .. }`: no table is touched through the guard.
-    fn no_touching_all(&self) -> NoTouch<'_, Self>
-    where
-        Self: Sized,
-    {
-        NoTouch::over(self, Vec::new(), true)
-    }
-
-    /// Rails `Model.no_touching?`: whether a guard on this executor covers `M`.
-    fn no_touching_for<M: crate::model::Model>(&self) -> bool {
-        self.__no_touch(M::TABLE)
-    }
-
-    /// Rails `Model.suppress { .. }` as a value (D219): `create` and `update` of `M` through
-    /// the returned executor write nothing and answer `Error::Suppressed`.
-    fn suppress<M: crate::model::Model>(&self) -> Suppressed<'_, Self>
-    where
-        Self: Sized,
-    {
-        Suppressed::over(self, vec![M::TABLE], false)
-    }
     /// A savepoint of the open transaction, for a statement that may fail without ending
     /// the transaction (`create_or_find_by`); `None` when no transaction is open (a failed
     /// statement then ends nothing). The guard rolls back on drop and reports its events

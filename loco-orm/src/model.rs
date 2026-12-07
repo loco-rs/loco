@@ -1112,3 +1112,42 @@ pub trait SecureToken: Column {
     /// The token's length in characters.
     const LENGTH: usize;
 }
+
+
+/// The guard constructors of an executor (D219): Rails' `Model.no_touching { .. }` and
+/// `Model.suppress { .. }` as values.
+pub trait ExecutorGuards: Executor {
+    /// Rails `Model.no_touching { .. }` as a value: an executor on which `touch`, `touch_later`
+    /// and `belongs_to(.., touch)` leave `M`'s table alone. Nothing else about writing changes,
+    /// and executors that do not go through the guard are not affected.
+    fn no_touching<M: Model>(&self) -> crate::exec::NoTouch<'_, Self>
+    where
+        Self: Sized,
+    {
+        crate::exec::NoTouch::over(self, vec![M::TABLE], false)
+    }
+
+    /// `ActiveRecord::Base.no_touching { .. }`: no table is touched through the guard.
+    fn no_touching_all(&self) -> crate::exec::NoTouch<'_, Self>
+    where
+        Self: Sized,
+    {
+        crate::exec::NoTouch::over(self, Vec::new(), true)
+    }
+
+    /// Rails `Model.no_touching?`: whether a guard on this executor covers `M`.
+    fn no_touching_for<M: Model>(&self) -> bool {
+        self.__no_touch(M::TABLE)
+    }
+
+    /// Rails `Model.suppress { .. }` as a value: `create` and `update` of `M` through the
+    /// returned executor write nothing and answer `Error::Suppressed`.
+    fn suppress<M: Model>(&self) -> crate::exec::Suppressed<'_, Self>
+    where
+        Self: Sized,
+    {
+        crate::exec::Suppressed::over(self, vec![M::TABLE], false)
+    }
+}
+
+impl<E: Executor> ExecutorGuards for E {}

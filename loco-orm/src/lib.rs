@@ -119,7 +119,9 @@ pub mod prelude {
     };
     pub use crate::load::RelationOps as _;
     pub use crate::migrate::reflect::Reflect as _;
-    pub use crate::model::{Keyed as _, Model as _, Record as _, Required as _, Writable as _};
+    pub use crate::model::{
+        ExecutorGuards as _, Keyed as _, Model as _, Record as _, Required as _, Writable as _,
+    };
     pub use crate::query::{Composed as _, InQuery as _, TableAlias as _};
     pub use crate::write::CounterCache as _;
 }
