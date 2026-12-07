@@ -15,6 +15,9 @@ pub mod lt;
 /// Unit NA (D194): the `has_one_through_associations_test` / `nested_attributes_test` remainder models (`src/ar/na.rs`).
 pub mod na;
 
+/// Unit SC (D193): scoping and inverse remainders (`src/ar/sc.rs`).
+pub mod sc;
+
 /// `accounts`, without the 63-character `aaaa…` column.
 ///
 /// The SQLite schema spells it with 64, so the skeleton's `SELECT` fails there. Rails' `Account` has no

@@ -888,9 +888,9 @@ area = "associations"
 ruby = "test_child_instance_should_be_shared_with_replaced_via_accessor_parent"
 class = "InversePolymorphicBelongsToTests"
 kind = "def"
-status = "port"
+status = "na(R17)"
 decision = "D110"
-tags = ["was:na(R01)"]
+tags = ["was:na(R01)", "spec:5.1:inverse-aliasing"]
 
 [[test]]
 id = "associations__inverse_associations__test_inversed_instance_should_not_be_reloaded_after_stale_state_changed"
@@ -932,9 +932,9 @@ area = "associations"
 ruby = "test_should_not_try_to_set_inverse_instances_when_the_inverse_is_a_has_many"
 class = "InversePolymorphicBelongsToTests"
 kind = "def"
-status = "port"
+status = "na(R17)"
 decision = "D110"
-tags = ["was:na(R01)"]
+tags = ["was:na(R01)", "spec:5.1:has-many-inversing"]
 
 [[test]]
 id = "associations__inverse_associations__test_with_has_many_inversing_should_try_to_set_inverse_instances_when_the_inverse_is_a_has_many_2"
@@ -943,9 +943,9 @@ area = "associations"
 ruby = "test_with_has_many_inversing_should_try_to_set_inverse_instances_when_the_inverse_is_a_has_many"
 class = "InversePolymorphicBelongsToTests"
 kind = "def"
-status = "port"
+status = "na(R17)"
 decision = "D110"
-tags = ["was:na(R01)"]
+tags = ["was:na(R01)", "spec:5.1:has-many-inversing"]
 
 [[test]]
 id = "associations__inverse_associations__test_with_has_many_inversing_does_not_trigger_association_callbacks_on_set_when_the_inverse_is_a_has_many_2"
@@ -954,9 +954,9 @@ area = "associations"
 ruby = "test_with_has_many_inversing_does_not_trigger_association_callbacks_on_set_when_the_inverse_is_a_has_many"
 class = "InversePolymorphicBelongsToTests"
 kind = "def"
-status = "port"
+status = "na(R17)"
 decision = "D110"
-tags = ["was:na(R01)"]
+tags = ["was:na(R01)", "spec:5.1:has-many-inversing"]
 
 [[test]]
 id = "associations__inverse_associations__test_trying_to_access_inverses_that_dont_exist_shouldnt_raise_an_error"

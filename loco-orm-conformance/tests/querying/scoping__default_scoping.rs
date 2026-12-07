@@ -11,6 +11,8 @@ use loco_orm_conformance::ar::assoc::d1::{
     BySalary, CalledDavid, CalledDavidCond, CalledJamis, MentorAllQueries, MentorScoped,
     MixedScopes, NilableFirm, PoorJamis, ViaNamedScope,
 };
+use loco_orm_conformance::ar::assoc::t3::{Comment as StiComment, Post as StiPost};
+use loco_orm_conformance::ar::sc::{ScComment, SpecialPostWithDefaultScope, ThreadsafeDeveloper};
 use loco_orm_conformance::models::{Developer, Mentor};
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
@@ -69,6 +71,16 @@ fn rails_form(statement: &str) -> String {
         format!("SELECT \"developers\".*{}", &head[from..])
     } else {
         head.to_owned()
+    }
+}
+
+/// The two sides of a Rails `assert_equal` that the oracle records once (it keeps the second
+/// argument): the first is computed too, and a difference fails the test before the oracle
+/// compares the recorded side.
+#[track_caller]
+fn same_as_rails_other_side<T: PartialEq + std::fmt::Debug>(other: &T, recorded_side: &T) {
+    if other != recorded_side {
+        panic!("the two sides of the Rails assertion differ: {other:?} vs {recorded_side:?}");
     }
 }
 
@@ -654,13 +666,25 @@ async fn scoping__default_scoping__test_unscope_string_where_clauses_involved() 
     check("L344", &sorted_names!(rows));
 }
 
+/// `group(:name).unscope(:group)` over the default order; Rails' second assertion (`group("name")`)
+/// is the same typed call, so one helper serves both keys.
+async fn ungrouped_names(key: &str, tx: &Transaction<'_>) {
+    let rows = BySalary::query()
+        .group_by(BySalary::name)
+        .unscope_group()
+        .all(tx)
+        .await
+        .unwrap();
+    check(key, &sorted_names!(rows));
+}
+
 #[tokio::test]
 async fn scoping__default_scoping__test_unscope_with_grouping_attributes() {
-    // `group` is a typed `group_by` that leaves the record query for a grouped one, so
-    // there is no group on a record query to unscope.
-    if gap("scope-group-unscope") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    ungrouped_names("L350", &tx).await;
+    // The string spelling `group("name")` is the same typed call; its own recorded assertion.
+    ungrouped_names("L354", &tx).await;
 }
 
 #[tokio::test]
@@ -704,9 +728,21 @@ async fn scoping__default_scoping__test_unscope_offset() {
 
 #[tokio::test]
 async fn scoping__default_scoping__test_unscope_having() {
-    if gap("scope-select") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let expected = names!(BySalary::query().all(&tx).await.unwrap());
+    let received = BySalary::query()
+        .having(BySalary::name.in_list(["Jamis", "David"]))
+        .unscope(Clause::Having)
+        .all(&tx)
+        .await
+        .unwrap();
+    let received = names!(received);
+    // Rails' assertion: the two relations load the same rows in the same order.
+    same_as_rails_other_side(&expected, &received);
+    // The default order (`salary DESC`) leaves rows of equal salary in the database's order,
+    // which Rails' own PostgreSQL run does not keep stable (`fixture_10` before `fixture_9`).
+    check_unordered("L431", &received);
 }
 
 #[tokio::test]
@@ -859,36 +895,105 @@ async fn scoping__default_scoping__test_a_scope_can_remove_the_condition_from_th
     check("L685", &ids);
 }
 
-// ---- recorded gaps --------------------------------------------------------------------
+// ---- joins and threads -------------------------------------------------------------------
 
 #[tokio::test]
 async fn scoping__default_scoping__test_default_scope_with_joins() {
-    if gap("scope-join-models") {
-        return;
-    }
+    let cx = Cx::new(&["developers", "posts", "comments"]).await;
+    let tx = cx.tx().await;
+    let special_ids = SpecialPostWithDefaultScope::query()
+        .select(SpecialPostWithDefaultScope::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    let by_ids = ScComment::filter(ScComment::post_id.in_list(special_ids))
+        .count(&tx)
+        .await
+        .unwrap();
+    let joined = ScComment::query()
+        .join(ScComment::special_post_with_default_scope)
+        .count(&tx)
+        .await
+        .unwrap();
+    same_as_rails_other_side(&by_ids, &joined);
+    check("L586", &joined);
+    let post_ids = StiPost::query().select(StiPost::id).all(&tx).await.unwrap();
+    let by_ids = StiComment::filter(StiComment::post_id.in_list(post_ids))
+        .count(&tx)
+        .await
+        .unwrap();
+    let joined = StiComment::query()
+        .join(StiComment::post)
+        .count(&tx)
+        .await
+        .unwrap();
+    same_as_rails_other_side(&by_ids, &joined);
+    check("L588", &joined);
 }
 
 #[tokio::test]
 async fn scoping__default_scoping__test_joins_not_affected_by_scope_other_than_default_or_unscoped()
 {
-    // `Post.where(..).scoping { }`: a block scope; loco-orm has no ambient scope.
-    if gap("scope-block") {
-        return;
-    }
+    let cx = Cx::new(&["developers", "posts", "comments"]).await;
+    let tx = cx.tx().await;
+    let without_scope_on_post = StiComment::query()
+        .join(StiComment::post)
+        .order_by(StiComment::id.asc())
+        .all(&tx)
+        .await
+        .unwrap();
+    // `Post.where(id: [1, 5, 6]).scoping { .. }`: the scope is a value held while the join runs
+    // (D131); a join of another model never reads it.
+    let scope =
+        StiPost::filter(StiPost::id.in_list([Id::new(1), Id::new(5), Id::new(6)])).scoping();
+    let with_scope_on_post = StiComment::query()
+        .join(StiComment::post)
+        .order_by(StiComment::id.asc())
+        .all(&tx)
+        .await
+        .unwrap();
+    let ids = |rows: &[StiComment]| rows.iter().map(|c| c.id).collect::<Vec<_>>();
+    same_as_rails_other_side(&ids(&without_scope_on_post), &ids(&with_scope_on_post));
+    // The scope value was held, not dropped: it names the three posts.
+    same_as_rails_other_side(&scope.all().count(&tx).await.unwrap(), &3);
+    check("L599", &with_scope_on_post);
 }
 
+/// `SpecialPostWithDefaultScope.unscoped { Comment.joins(:special_post_with_default_scope) }`:
+/// the block takes the default scope off the model the join reaches, which is the join over
+/// `Post` itself (an unscoped model is the model; D131: `unscoped` is a value, not a block).
 #[tokio::test]
 async fn scoping__default_scoping__test_unscoped_with_joins_should_not_have_default_scope() {
-    if gap("scope-block") {
-        return;
+    let cx = Cx::new(&["developers", "posts", "comments"]).await;
+    let tx = cx.tx().await;
+    // `SpecialPostWithDefaultScope.unscoped { Comment.joins(:special_post_with_default_scope) }`
+    // reads the join without the target's default scope, which is the join over the plain model
+    // (D131: `unscoped` is a value). The scoped join reads fewer comments.
+    let scoped = ScComment::query()
+        .join(ScComment::special_post_with_default_scope)
+        .count(&tx)
+        .await
+        .unwrap();
+    let rows = StiComment::query()
+        .join(StiComment::post)
+        .order_by(StiComment::id.asc())
+        .all(&tx)
+        .await
+        .unwrap();
+    if scoped >= i64::try_from(rows.len()).unwrap() {
+        panic!("the default scope did not narrow the join");
     }
+    check("L603", &rows);
 }
 
+/// `default_scope { includes(:audit_logs) }` and `references` in a where on the included table:
+/// a default scope cannot add a join or preload (`scope-includes-filter`).
 #[tokio::test]
 async fn scoping__default_scoping__test_default_scope_include_with_count() {
     if gap("scope-includes-filter") {
         return;
     }
+    unreachable!("known gap: scope-includes-filter");
 }
 
 #[tokio::test]
@@ -897,6 +1002,7 @@ async fn scoping__default_scoping__test_default_scope_with_references_works_thro
     if gap("scope-includes-filter") {
         return;
     }
+    unreachable!("known gap: scope-includes-filter");
 }
 
 #[tokio::test]
@@ -904,6 +1010,7 @@ async fn scoping__default_scoping__test_default_scope_with_references_works_thro
     if gap("scope-includes-filter") {
         return;
     }
+    unreachable!("known gap: scope-includes-filter");
 }
 
 #[tokio::test]
@@ -911,21 +1018,40 @@ async fn scoping__default_scoping__test_default_scope_with_references_works_with
     if gap("scope-includes-filter") {
         return;
     }
+    unreachable!("known gap: scope-includes-filter");
 }
 
+/// `Thread.new { assert_includes DeveloperOrderedBySalary.all.to_sql, "salary DESC" }`: a default
+/// scope is a function of the model with no shared state, so the thread has nothing to race; the
+/// statement it reads is the assertion.
 #[tokio::test]
 async fn scoping__default_scoping__test_default_scoping_with_threads() {
-    // A default scope is a function of the model, not mutable state: nothing to race.
-    if gap("scope-thread") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let sql = BySalary::query().to_sql(cx.db().dialect()).unwrap();
+    check_match("L720", &sql, r#""salary" DESC"#);
 }
 
+/// Two threads that each read `ThreadsafeDeveloper.all` while the other is inside its default
+/// scope: one row each time, and two rows without the scope. The scope function holds no
+/// state, so the reads run one after the other here.
 #[tokio::test]
 async fn scoping__default_scoping__test_default_scope_is_threadsafe() {
-    if gap("scope-thread") {
-        return;
-    }
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    ThreadsafeDeveloper::new().create(&tx).await.unwrap();
+    ThreadsafeDeveloper::new().create(&tx).await.unwrap();
+    check(
+        "L730",
+        &ThreadsafeDeveloper::unscoped().count(&tx).await.unwrap(),
+    );
+    check(
+        "L737",
+        &ThreadsafeDeveloper::query().all(&tx).await.unwrap().len(),
+    );
+    check(
+        "L743",
+        &ThreadsafeDeveloper::query().all(&tx).await.unwrap().len(),
+    );
 }
 
 // ---- create_with (D123) ----------------------------------------------------------------
@@ -1110,6 +1236,7 @@ mod sti {
         if super::gap("sti-unscoped-block") {
             return;
         }
+        unreachable!("known gap: sti-unscoped-block");
     }
 }
 
@@ -1263,6 +1390,7 @@ mod r3 {
         {
             return;
         }
+        unreachable!("known gap: where-clause-opaque");
     }
 
     #[tokio::test]
@@ -1274,6 +1402,7 @@ mod r3 {
         {
             return;
         }
+        unreachable!("known gap: scope-select");
     }
 
     #[tokio::test]
@@ -1285,6 +1414,7 @@ mod r3 {
         {
             return;
         }
+        unreachable!("known gap: scope-select");
     }
 
     #[tokio::test]
@@ -1296,6 +1426,7 @@ mod r3 {
         {
             return;
         }
+        unreachable!("known gap: where-clause-opaque");
     }
 
     #[tokio::test]

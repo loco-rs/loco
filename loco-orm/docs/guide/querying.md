@@ -3862,6 +3862,24 @@ An integer enum is also an STI discriminator (`sti(column = kind)` on the base a
 `kinds = [Kind::Special]` on a subtype): the subtype's `WHERE kind = ?` binds the integer, its
 `create` writes it, and an integer outside the enum is `Error::Decode`.
 `tests/d191_features.rs` runs this page on SQLite and Postgres (`guide_int_enum`, `guide_int_sti`).
+## 95. `unscope` of annotations and grouping, `HAVING` on a plain query (SC, D193)
+
+`unscope(Clause::Annotate)` takes the `annotate` comments off a query (Rails `unscope(:annotate)`),
+`Query::having` is a `HAVING` on a query that is not grouped (Rails `Model.having(..)`; a `HAVING` on a plain column is valid on SQLite and error 42803 on PostgreSQL, so send it only over an aggregate such as `count()`; `unscope(Clause::Having)`
+takes it off again), and `Grouped::unscope_group` turns a grouped query back into the rows it was built from
+(Rails `unscope(:group)`): its conditions, order and `HAVING` stay. A merged query that unscoped its notes takes
+the receiver's notes off too.
+
+```rust,ignore
+// `Item.annotate("note").unscope(:annotate)`
+let rows = Item::query().annotate("note").unscope(Clause::Annotate).all(db).await?;
+// `Item.having("name = 'x'").unscope(:having)`
+let rows = Item::query().having(Item::name.eq("x")).unscope(Clause::Having).all(db).await?;
+// `Item.group(:name).unscope(:group)`
+let rows = Item::query().group_by(Item::name).unscope_group().all(db).await?;
+```
+
+`tests/sc_features.rs` runs this page on SQLite and, with `ORM_PG_URL`, on PostgreSQL.
 ## 96. A through writer reads its link with the link's scope (NA, D194)
 
 `has_one :club, through: :current_membership` where `current_membership` is `has_one
