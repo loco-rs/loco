@@ -58,6 +58,7 @@ async fn relation__test_selecting_aliased_attribute_quotes_column_name_when_from
 
 /// `base.exec_explain(queries)` with `explain` stubbed to answer `plans` in turn.
 fn explained(
+    dialect: loco_orm::Dialect,
     queries: &[(&str, Vec<loco_orm::ExplainBind>)],
     plans: &[&str],
     stub: impl Fn(&str) -> String,
@@ -67,7 +68,7 @@ fn explained(
         .map(|(sql, binds)| ((*sql).to_owned(), binds.clone()))
         .collect();
     let mut called = 0;
-    loco_orm::exec_explain(&owned, |sql, _| {
+    loco_orm::exec_explain(dialect, &owned, |sql, _| {
         let plan = plans.get(called).map_or_else(|| stub(sql), |p| (*p).to_owned());
         called += 1;
         plan
@@ -78,7 +79,7 @@ fn explained(
 async fn explain__test_exec_explain_with_no_binds() {
     let _cx = Cx::new(&["cars"]).await;
     let queries = [("foo", Vec::new()), ("bar", Vec::new())];
-    let text = explained(&queries, &[], |sql| format!("query plan {sql}"));
+    let text = explained(loco_dialect(), &queries, &[], |sql| format!("query plan {sql}"));
     check("L135", &text);
 }
 
@@ -89,6 +90,14 @@ async fn explain__test_exec_explain_with_binds() {
         ("foo", vec![loco_orm::ExplainBind::new("wadus", loco_orm::Value::I32(1))]),
         ("bar", vec![loco_orm::ExplainBind::new("chaflan", loco_orm::Value::I32(2))]),
     ];
-    let text = explained(&queries, &["query plan foo\n", "query plan bar\n"], |_| String::new());
+    let text = explained(loco_dialect(), &queries, &["query plan foo\n", "query plan bar\n"], |_| String::new());
     check("L152", &text);
+}
+
+/// The dialect of this run as loco-orm names it.
+fn loco_dialect() -> loco_orm::Dialect {
+    match loco_orm_conformance::oracle::Dialect::current() {
+        loco_orm_conformance::oracle::Dialect::Sqlite => loco_orm::Dialect::Sqlite,
+        loco_orm_conformance::oracle::Dialect::Postgres => loco_orm::Dialect::Postgres,
+    }
 }

@@ -813,7 +813,7 @@ impl<M: Model, S, L> Query<M, S, L> {
                 }
             }
         }
-        Ok(crate::exec::exec_explain(&[(sql, binds)], |_, _| plan.clone()))
+        Ok(crate::exec::exec_explain(db.dialect(), &[(sql, binds)], |_, _| plan.clone()))
     }
 
     /// Do not answer this query, or the relations it loads, from a query cache, and do not

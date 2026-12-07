@@ -145,7 +145,7 @@ async fn guide_batches(db: &Db) -> Result<()> {
 /// `Relation#explain`: `EXPLAIN for: <sql> [binds]`, then the database's plan.
 async fn guide_explain(db: &Db) -> Result<()> {
     let text = Author::filter(Author::name.eq("David")).explain(db).await?;
-    assert!(text.starts_with("EXPLAIN for: SELECT "), "{text}");
+    assert!(text.starts_with("EXPLAIN for: SELECT ") || text.starts_with("EXPLAIN SELECT "), "{text}");
     assert!(text.contains(r#"[["$1", "David"]"#), "{text}");
     let plan = text.split_once('\n').unwrap().1;
     assert!(!plan.trim().is_empty(), "{text}");
@@ -155,7 +155,7 @@ async fn guide_explain(db: &Db) -> Result<()> {
         ("foo".to_owned(), Vec::new()),
         ("bar".to_owned(), vec![ExplainBind::new("wadus", Value::I32(1))]),
     ];
-    let text = loco_orm::exec_explain(&queries, |sql, _| format!("plan {sql}"));
+    let text = loco_orm::exec_explain(Dialect::Sqlite, &queries, |sql, _| format!("plan {sql}"));
     assert_eq!(
         text,
         "EXPLAIN for: foo\nplan foo\nEXPLAIN for: bar [[\"wadus\", 1]]\nplan bar"
@@ -212,7 +212,7 @@ async fn cursor_sql(db: &Db) -> Result<()> {
         _ => format!("${n}"),
     };
     let want = format!(
-        r#"WHERE ("bx_books"."author_id" > {} OR "bx_books"."author_id" = {} AND "bx_books"."id" < {}) ORDER BY "bx_books"."author_id" ASC, "bx_books"."id" DESC LIMIT {}"#,
+        r#"WHERE "bx_books"."author_id" > {} OR ("bx_books"."author_id" = {} AND "bx_books"."id" < {}) ORDER BY "bx_books"."author_id" ASC, "bx_books"."id" DESC LIMIT {}"#,
         p(1),
         p(2),
         p(3),

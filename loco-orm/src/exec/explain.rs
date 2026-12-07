@@ -168,16 +168,22 @@ pub fn inspect_binds(binds: &[ExplainBind]) -> String {
 }
 
 /// `exec_explain(queries)` (Rails `ActiveRecord::Explain`): one `EXPLAIN for: <sql> [binds]`
+/// (PostgreSQL: `EXPLAIN <sql> [binds]`, the adapter's `build_explain_clause`)
 /// header per statement, a newline and the plan `plan` gives for it, the entries joined by a
 /// newline. A statement with no binds prints no bind list.
 pub fn exec_explain(
+    dialect: super::Dialect,
     queries: &[(String, Vec<ExplainBind>)],
     mut plan: impl FnMut(&str, &[ExplainBind]) -> String,
 ) -> String {
     queries
         .iter()
         .map(|(sql, binds)| {
-            let mut entry = format!("EXPLAIN for: {sql}");
+            let clause = match dialect {
+                super::Dialect::Sqlite => "EXPLAIN for:",
+                _ => "EXPLAIN",
+            };
+            let mut entry = format!("{clause} {sql}");
             if !binds.is_empty() {
                 entry.push(' ');
                 entry.push_str(&inspect_binds(binds));

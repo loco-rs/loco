@@ -4789,7 +4789,7 @@ fails instead. Rows already loaded are cut in memory, no statement, with
 
 `query.explain(&db)` is `Relation#explain`: `EXPLAIN for: <sql> [["$1", "David"]]`, a newline, then the
 database's plan (SQLite `EXPLAIN QUERY PLAN`, `id|parent|notused|detail` per row; PostgreSQL `EXPLAIN`).
-Binds are named by position because a bound value carries no column name. `exec_explain(queries, plan)`
+Binds are named by position because a bound value carries no column name. `exec_explain(dialect, queries, plan)`
 writes the same text for `(sql, binds)` pairs you collected (for instance from an `ExplainRegistry`) and
 a function that answers each plan; `ExplainBind::new("wadus", Value::I32(1))` prints `[["wadus", 1]]`.
 
