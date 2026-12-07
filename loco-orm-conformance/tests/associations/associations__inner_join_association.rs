@@ -118,21 +118,20 @@ async fn associations__inner_join_association__test_construct_finder_sql_does_no
 #[tokio::test]
 async fn associations__inner_join_association__test_join_conditions_added_to_join_clause() {
     let cx = Cx::new(FIXTURES).await;
-    let sql = Sql::of(&Author::query().join(Author::essays), cx.db().dialect());
+    let text = Author::query()
+        .join(Author::essays)
+        .to_sql_inline(cx.db().dialect())
+        .unwrap();
     // Rails writes the `writer_type` test before the key; the relation filter is written after
     // it, so the text is not compared, only what the two regexps assert.
     // Rails' `/writer_type.*?=.*?Author/`: the test, an `=` after it, `Author` after that.
-    let text = sql.only();
     let writer_type = text.find("writer_type").and_then(|at| {
         let rest = &text[at..];
         let eq = rest.find('=')?;
         rest[eq..].find("Author").map(|_| ())
     });
     check("L116/0:assert", &writer_type.is_some());
-    check(
-        "L117/1:assert",
-        &!sql.only().to_uppercase().contains("WHERE"),
-    );
+    check("L117/1:assert", &!text.to_uppercase().contains("WHERE"));
 }
 
 /// `Author.joins(:welcome_posts_with_one_comment).count` is 0, `:welcome_posts_with_comments`

@@ -408,7 +408,8 @@ impl Ser for HookedComment {
         v["attributes"]["label"] = match v["attributes"]["label"].as_i64() {
             Some(0) => json!("default"),
             Some(1) => json!("child"),
-            _ => Value::Null,
+            // `ser::record` already prints an integer enum by name.
+            _ => v["attributes"]["label"].clone(),
         };
         v
     }

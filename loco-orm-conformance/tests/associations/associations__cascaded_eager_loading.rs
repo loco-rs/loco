@@ -273,7 +273,8 @@ async fn associations__cascaded_eager_loading__test_preload_through_missing_reco
         .expect("first!");
     // `assert_queries_count(0) { assert_nil post.author }`: the loaded accessor reads memory
     // (D178: the zero-statement capture is not ported); the value is `nil`.
-    check("L176/0:assert_nil", &post.author());
+    let author: Option<&F1Author> = post.author().map(|a| &**a);
+    check("L176/0:assert_nil", &author);
 }
 
 #[tokio::test]
