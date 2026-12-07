@@ -5837,3 +5837,20 @@ dialect = "all"
 reason = "star-vs-columns+bind-vs-literal"
 rails = 'SELECT "comments".* FROM "comments" WHERE "comments"."post_id" = 1'
 loco = 'SELECT "comments"."id", "comments"."post_id", "comments"."body", "comments"."type", "comments"."label", "comments"."tags_count", "comments"."children_count", "comments"."parent_id", "comments"."author_type", "comments"."author_id", "comments"."resource_id", "comments"."resource_type", "comments"."origin_id", "comments"."origin_type", "comments"."developer_id", "comments"."updated_at", "comments"."deleted_at", "comments"."comments", "comments"."company" FROM "comments" WHERE "comments"."post_id" = ?'
+# D210: the pinned trace's wall-clock instant (volatile in Rails) is bound by the port;
+# the bound value must equal the recorded literal (D73).
+[[equivalent]]
+test = "arel__insert_manager__test_insert_inserts_time"
+key = "L106"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "INSERT INTO \"users\" (\"created_at\") VALUES ('2026-12-02 17:01:52 +0000')"
+loco = 'INSERT INTO "users" ("created_at") VALUES (?)'
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_datetime"
+key = "L18"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "\"users\".\"created_at\" = '2026-12-02 17:01:52'"
+loco = 'SELECT "users"."id" FROM "users" WHERE "users"."created_at" = ?'

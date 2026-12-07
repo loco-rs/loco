@@ -183,6 +183,8 @@ cold_jokes	id	integer	bigint	no	auto	Id<ColdJoke>
 cold_jokes	cold_name	varchar	character varying	yes		Option<String>
 collections	id	integer	bigint	no	auto	Id<Collection>
 collections	name	varchar	character varying	yes		Option<String>
+colleges	id	integer	bigint	no	auto	Id<College>
+colleges	name	varchar	character varying	no		String
 colnametests	id	integer	bigint	no	auto	Id<Colnametest>
 colnametests	references	integer	integer	no		i32
 columns	id	integer	bigint	no	auto	Id<Column>
@@ -247,6 +249,11 @@ countries	country_id	varchar	character varying	no		String
 countries	name	varchar	character varying	yes		Option<String>
 countries_treaties	country_id	varchar	character varying	no		String
 countries_treaties	treaty_id	varchar	character varying	no		String
+courses	id	integer	bigint	no	auto	Id<Course>
+courses	name	varchar	character varying	no		String
+courses	college_id	integer	integer	yes		Option<i32>
+courses_professors	course_id	integer	bigint	yes		Option<i64>
+courses_professors	professor_id	integer	bigint	yes		Option<i64>
 cpk_authors	id	integer	bigint	no	auto	Id<CpkAuthor>
 cpk_authors	name	varchar	character varying	yes		Option<String>
 cpk_books	author_id	integer	integer	no		i32
@@ -755,6 +762,8 @@ products	type_id	integer	bigint	yes		Option<i64>
 products	name	varchar	character varying	yes		Option<String>
 products	price	decimal	numeric	yes		UNMAPPED(numeric without precision/scale (SPEC 2.3 requires decimal(p, s)))
 products	discounted_price	decimal	numeric	yes		UNMAPPED(numeric without precision/scale (SPEC 2.3 requires decimal(p, s)))
+professors	id	integer	bigint	no	auto	Id<Professor>
+professors	name	varchar	character varying	no		String
 program_offerings	id	integer	bigint	no	auto	Id<ProgramOffering>
 program_offerings	club_id	integer	integer	yes		Option<i32>
 program_offerings	program_id	integer	integer	yes		Option<i32>
