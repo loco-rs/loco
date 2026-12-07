@@ -2,7 +2,7 @@
 //! and `associations_test` that need a feature loco-orm does not have. Each stops on a `known_gap`
 //! whose slug has a row in GAPS-PP.md; the KPIs count it as not passing.
 use crate::common::gap;
-use loco_orm_conformance::ar::au::{AuAuthor, StrictCategory};
+use loco_orm_conformance::ar::au::{AuAuthor, AuCategorization, AuCategory, StrictCategory};
 use loco_orm_conformance::ar::cr::{CrBook, CrOrder, CrOrderAgreement, ShBlogPost, ShComment};
 use loco_orm_conformance::prelude::*;
 
@@ -39,6 +39,21 @@ async fn associations__has_many_through_associations__test_assign_array_to_new_r
     let graph = Graph::create(StrictCategory::new().name("Fishing"))
         .through(StrictCategory::authors, Graph::of(&author));
     check("L1272", &graph.attached(StrictCategory::categorizations));
+    // Saved over plain categorizations, the join row is persisted and reads back with both keys.
+    // Asserted without an oracle key (D180): Rails' test stops at the in-memory size.
+    let saved = Graph::create(AuCategory::new().name("Fishing"))
+        .through(AuCategory::authors, Graph::of(&author))
+        .save(&tx)
+        .await
+        .expect("saved");
+    let joins = AuCategorization::query()
+        .filter(AuCategorization::category_id.eq(saved.id))
+        .all(&tx)
+        .await
+        .expect("joins");
+    if joins.len() != 1 || joins[0].author_id != Some(author.id) {
+        panic!("expected one join row for the author, found {} rows", joins.len());
+    }
 }
 
 #[tokio::test]

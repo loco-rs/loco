@@ -4378,7 +4378,8 @@ impl Callbacks for Eye {
 
 **Association callbacks.** `before_add`, `after_add`, `before_remove` and `after_remove` of a `has_many` (and a habtm) are typed
 functions on the relation, `fn(Owner<Source>, Member<Target>) -> Result<()>`. `Owner::New` is an owner that has no row yet (the owner of a
-`Graph::create` attachment) and `Member::New` a record that has no row yet; `Owner::Stored(&row)` / `Member::Stored(&row)` are stored ones (Rails
+`Graph::create` attachment) and `Member::New(values)` a record that has no row yet, whose columns the callback reads by typed column
+(`values.get(Reader::skimmer)`, Rails' `record.first_name` before the insert); `Owner::Stored(&row)` / `Member::Stored(&row)` are stored ones (Rails
 tells them apart by `id.nil?`). A `before_*` that returns `Err` aborts that operation, and the transaction it runs in is undone; so does
 an `after_add` that fails, because the write and its `after_add` are one transaction. They run on the writers (`create`, `push`, `delete`,
 `destroy`, `destroy_many`, `destroy_all`, `clear`, `replace`, `set_ids`, on `has_many`, through and habtm) and on a `Graph`
@@ -4392,7 +4393,8 @@ fn note_before_add(owner: Owner<'_, Post>, member: Member<'_, Reader>) -> Result
 Rails runs the add callbacks at `build`. A `Graph::create` attachment under a new owner runs both at the attach, at the start of `save`
 and before anything is written, with `Owner::New` and `Member::New` (a stored record attached is `Member::Stored`); under a stored owner
 `before_add` runs before the child's insert and `after_add` after it. `Graph::attached(rel)` counts what a graph holds under a relation
-(`category.categorizations.size` of the join records a through attach builds) before it is saved.
+(`category.categorizations.size` of the join records a through attach builds) before it is saved, and `Graph::detach(rel, shape)` takes back a
+record that was attached as a create shape and not saved yet (Rails `post.people.delete(built)`).
 
 `tests/au_features.rs` runs this page on SQLite and Postgres (`guide_example` and the checks around it), with the statements as sent snapshotted.
 ## 115. Soft delete (SO, D215)
