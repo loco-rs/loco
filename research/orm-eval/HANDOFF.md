@@ -69,7 +69,8 @@ You are the coordinator of the Loco ORM build. Run `/orm-resume` and follow this
   - 10:15: PL sent back round 1 (test strength only). Merge-order ruling: PL before CR; CR then extends PL single-column spots (split_pool, nullify_sets, write.rs ~L897) to column lists.
   - 10:12: HT accepted round 3 (Suits bounds restored, head-only distinct, both checked), merged locally ab3a9307; verify b4qog7mj7 = numbered verify 56. KA (D210, KPI 1) started.
   - 10:14: D211 scoring fix in ormlib.py (trybuild lines were never parsed, so compile-fail rows never passed). Re-scored v55: KPI1 153/158 and 160/162; KPI2 3038/3874 and 3089/3911. 259 of 320 compile-fail rows have no probe; unit UP (D212, session_01GMTETfUzctm4Dcs14SqXTX) writes them or re-triages.
-  - Running: CR, SD, AU, PL (round 2), KA, UP. Next: D213, §112. Target: at least 5 units. Next: D210, §111.
+  - 10:58: PL accepted round 2; SD accepted (oracle diff checked); KA accepted after review (locking rows honest on both dialects). These three merge as one batch after HT's verify. KPI 7 reads 0/33 because loco-orm/docs/features.toml never existed: unit FG (D213) writes it and raises guide coverage. Unit JS (D214, §114) builds joins in relation scopes and self-join eager loading, merging after CR.
+  - Running: CR, AU, UP, FG, JS. Merge queue: HT (verifying), then PL+SD+KA. Next: D215, §115. Target: at least 5 units. Next: D210, §111.
 - 01:35: Verify 48 is GREEN after the EN merge. KPI 2: sqlite 2690/3898 (69.0%), pg 2738/3940 (69.5%). KPI 4: 0 of 3519. KPI 5: 159/159. The status page is republished (1796625037-92b5).
   - SC (D193) is sent back. The oracle expected_of masking must be gated: a timestamp attribute, on a flagged row, with a non-null string value. SC also owes oracle unit tests and a full-suite tally against verify 47. The rest is test fixes plus 3-4 cheap inverse ports.
   - NA (D194) is sent back: the assert_empty value checks, the negative presence case, and the na justifications.
