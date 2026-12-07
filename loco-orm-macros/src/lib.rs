@@ -1148,6 +1148,8 @@ struct FieldInfo {
     stamp: Option<Stamp>,
     /// Marked `#[lock_version]` (SPEC §6.5).
     lock_version: bool,
+    /// Marked `#[soft_delete]` (SPEC §6.7).
+    soft_delete: bool,
     /// `#[column(readonly)]` (Rails `attr_readonly`): the changeset has no setter for it.
     readonly: bool,
     kind: FieldKind,
@@ -1671,6 +1673,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
     let mut unmanaged = false;
     let mut declared: Option<Stamp> = None;
     let mut lock_version = false;
+    let mut soft_delete = false;
     let mut readonly = false;
     let mut morph_attr = None;
     let mut rules: Vec<Rule> = Vec::new();
@@ -1728,11 +1731,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
         } else if attr.path().is_ident("validate") {
             rules.extend(parse_validate(&attr, &ident, krate, is_string(&field.ty))?);
         } else if attr.path().is_ident("soft_delete") {
-            // TODO(spec §6.7, §6.8): soft_delete.
-            return Err(Error::new(
-                attr.span(),
-                "this field attribute is not supported yet",
-            ));
+            soft_delete = true;
         } else {
             kept.push(attr);
         }
@@ -1758,6 +1757,18 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
         return Err(Error::new_spanned(
             &field.ty,
             "a managed timestamp must be `Timestamp`, `NaiveDateTime` or `Date` (or an `Option` of one)",
+        ));
+    }
+    if soft_delete && !(nullable && is_timestamp(&ty)) {
+        return Err(Error::new_spanned(
+            &field.ty,
+            "`#[soft_delete]` needs an `Option<Timestamp>` field",
+        ));
+    }
+    if soft_delete && (declared.is_some() || unmanaged || lock_version || key_attr || morph_attr.is_some()) {
+        return Err(Error::new(
+            field.span(),
+            "`#[soft_delete]` is a plain deletion marker: not a managed timestamp, the key, a lock version or a `#[morph_to]`",
         ));
     }
     if lock_version && !is_integer(&ty) {
@@ -1827,6 +1838,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
         managed,
         stamp,
         lock_version,
+        soft_delete,
         readonly,
         kind,
         rules,
@@ -1885,6 +1897,18 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
                 ));
             }
         }
+    }
+    if (args.keyless || args.view) && fields.iter().any(|f| f.soft_delete) {
+        return Err(Error::new(
+            item.ident.span(),
+            "`#[soft_delete]` needs a keyed table: not a view or a `key = none` model",
+        ));
+    }
+    if fields.iter().filter(|f| f.soft_delete).count() > 1 {
+        return Err(Error::new(
+            item.ident.span(),
+            "a model has one `#[soft_delete]` field",
+        ));
     }
     if fields.iter().filter(|f| f.lock_version).count() > 1 {
         return Err(Error::new(
@@ -2484,6 +2508,14 @@ impl<'a> Generator<'a> {
         let created_at = managed(Stamp::Created);
         let updated_at = managed(Stamp::Updated);
         let lock_version = self.fields.iter().find(|f| f.lock_version).map_or_else(
+            || quote!(::core::option::Option::None),
+            |field| {
+                let column = &field.column;
+                quote!(::core::option::Option::Some(#column))
+            },
+        );
+
+        let soft_delete = self.fields.iter().find(|f| f.soft_delete).map_or_else(
             || quote!(::core::option::Option::None),
             |field| {
                 let column = &field.column;
@@ -3210,6 +3242,8 @@ impl<'a> Generator<'a> {
         } else {
             quote!(#p::retarget_unkeyed_row::<Self, E>(row, column, value, db))
         };
+        let soft_impl = (self.fields.iter().any(|f| f.soft_delete) && self.has_key())
+            .then(|| quote!(impl #p::SoftDelete for #model {}));
         let writable = self.writable.then(|| {
             quote! {
                 impl #p::Writable for #model {
@@ -3254,6 +3288,7 @@ impl<'a> Generator<'a> {
                 const CREATED_AT: &'static [&'static str] = #created_at;
                 const UPDATED_AT: &'static [&'static str] = #updated_at;
                 const LOCK_VERSION: ::core::option::Option<&'static str> = #lock_version;
+                const SOFT_DELETE: ::core::option::Option<&'static str> = #soft_delete;
                 const IMPLICIT_ORDER: &'static [&'static str] = &[#(#implicit_names),*];
                 const IMPLICIT_ORDER_ONLY: bool = #implicit_only;
                 const RECORD_TIMESTAMPS: bool = #record_ts;
@@ -3292,6 +3327,7 @@ impl<'a> Generator<'a> {
             #ordered
 
             #writable
+            #soft_impl
 
             #( impl #p::StiWithin<#within> for #model {} )*
         }

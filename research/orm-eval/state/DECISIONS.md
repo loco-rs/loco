@@ -183,6 +183,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D210 | Unit KA: KPI 1 closed. Volatile wall-clock Arel rows (`insert_inserts_time`, `visit_datetime`) compare the pinned instant (`check_sql_pinned`); a lock Rails renders as nothing on SQLite is checked as "ran with no lock clause" instead of skipped; compile-fail rows never scoring was the coordinator's D211 | see `decisions/D210.md` |
 | D216 | Unit TO: transaction options. `TxOptions` / closed `Isolation` / `Db::begin_with` / `transaction_with` (retry) / `Transaction::isolation`; PostgreSQL `lock_timeout` and `statement_timeout` applied (startup options, `SET LOCAL`); `with_default_isolation` handle defaults; lazy transactions with Rails' restart-parent savepoint elision; transaction_isolation_test, lazy and after_rollback rows ported | see `decisions/D216.md` |
 | D209 | Unit AU: `Graph::through` / `through_with` (join rows with both ids in one save, join validation, no double link), `Graph::save_saved`, `Chain::autosave(Rel)` (a has_one/has_many autosave runs at its declared position in the callback chain), `#[has_many(.., before_add/after_add/before_remove/after_remove = f)]` over `Member<Target>`; 11 rows ported, the rest re-slugged to `association-target-memory`, `through-unsaved-owner`, `association-callbacks-build` | see D209 |
+| D215 | Unit SO: soft delete (§6.7) built. `#[soft_delete] deleted_at: Option<Timestamp>`; filter `deleted_at IS NULL` lives in `Query::raw()` and `default_hop_scope` (the default-scope hook points); `unscoped()` does NOT lift it (only `with_deleted`/`only_deleted`); `delete`/`delete_all` are one lock-checked UPDATE of the marker and `updated_at`; delete callbacks run as for a plain delete; `dependent` cascades softly (hard when the parent is force-deleted or not soft); `restore` is an update without validation. | SPEC §6.7 described it as built while the macro refused it (found by FG). Marked rows must stay unreachable except by an explicit call, which a default-scope-style `unscoped` would defeat. |
 | D207 | Unit PL: a standalone `Preloader::on(rows).with(rel)` with per-relation `available` pools (a `belongs_to` / `has_one` only, used when the link is one plain hop with no scope), `Preloader::also` (rows of several models share one statement per equal shape, first level), and an optional `#[morph_to]` (`Option<Morph>`: NULL together, `none()` / `some()` / `any_of` with nil, `.with` loads `Option<Record>`, `dependent = nullify` on a polymorphic `has_many`); 16 ported, 0 na, 7 known_gap | see `decisions/D207.md` |
 | D210 | Unit KA: KPI 1 closed. Volatile wall-clock Arel rows (`insert_inserts_time`, `visit_datetime`) compare the pinned instant (`check_sql_pinned`); a lock Rails renders as nothing on SQLite is checked as "ran with no lock clause" instead of skipped; compile-fail rows never scoring was the coordinator's D211 | see `decisions/D210.md` |
 | D213 | Unit FG: KPI 7. `features.toml` written (33 entries; soft delete is NOT built, finding 1); seven new feature tests; guide sections 14-20; all 346 Rails-guide sections mapped. | The feature list and guide mapping were empty; the gaps found are recorded in `decisions/D213.md`. |
@@ -1308,6 +1309,10 @@ See `research/orm-eval/state/decisions/D218.md`.
 ## D206
 
 See `research/orm-eval/state/decisions/D206.md`.
+
+## D215
+
+See `research/orm-eval/state/decisions/D215.md`.
 ## D207
 
 See `research/orm-eval/state/decisions/D207.md`.

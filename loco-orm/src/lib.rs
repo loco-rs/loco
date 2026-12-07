@@ -72,13 +72,13 @@ pub use expr::{
 };
 pub use insert_select::{InsertColumns, InsertSelect};
 pub use load::{
-    habtm_join_table, has_inverse, RelColumn, inverse_of, Counted, Group, Include, Nested, Participant, Preloader, Relation,
+    habtm_join_table, has_inverse, RelColumn, inverse_of, Counted, Deleted, Group, Include, Nested, Participant, Preloader, Relation,
     RelationInfo, RelationOps, With,
 };
 pub use migrate::reflect;
 pub use migrate::reflect::Reflect;
 pub use model::{
-    Callbacks, Column, Draft, Keyed, Model, Op, Ordered, Record, Required, StiWithin, Writable,
+    Callbacks, Column, Draft, Keyed, Model, Op, Ordered, Record, Required, SoftDelete, StiWithin, Writable,
 };
 pub use query::{
     exists, loaded_batches, not_exists, select, Batch, BatchOrder, Clause, Correlated, Grouped,
@@ -122,7 +122,9 @@ pub mod prelude {
     pub use crate::load::RelationOps as _;
     pub use crate::validate::Holding as _;
     pub use crate::migrate::reflect::Reflect as _;
-    pub use crate::model::{Keyed as _, Model as _, Ordered as _, Record as _, Required as _, Writable as _};
+    pub use crate::model::{
+        Keyed as _, Model as _, Ordered as _, Record as _, Required as _, SoftDelete as _, Writable as _,
+    };
     pub use crate::query::{Composed as _, InQuery as _, TableAlias as _};
     pub use crate::write::CounterCache as _;
 }
@@ -161,7 +163,7 @@ pub mod __private {
     };
     pub use crate::model::StiWithin;
     pub use crate::model::{
-        Callbacks, Column, ColumnInfo, Draft, FoundRow, Keyed, Model, Morph, MorphTo, Op, OptionalMorph, Ordered, Writable, require_optional_morph,
+        Callbacks, Column, ColumnInfo, Draft, FoundRow, Keyed, Model, Morph, MorphTo, Op, OptionalMorph, Ordered, SoftDelete, Writable, require_optional_morph,
     };
     pub use crate::query::ValuesOf;
     pub use crate::query::{requery, Query, Shaped};

@@ -303,11 +303,84 @@ impl<M: Model> Query<M, M, ()> {
             _marker: PhantomData,
         };
         // A single-table-inheritance subtype keeps its `type` condition even unscoped (D116).
-        if M::STI {
+        let mut query = if M::STI {
             M::__sti_scope(query)
         } else {
             query
+        };
+        // A soft-delete model keeps `deleted_at IS NULL` even unscoped: only `with_deleted`
+        // and `only_deleted` lift it (D215).
+        if let Some(term) = soft_term::<M>() {
+            query.ast.and_filter(term);
         }
+        query
+    }
+}
+
+/// `deleted_at IS NULL`, the condition every query of a `#[soft_delete]` model carries (D215).
+pub(crate) fn soft_term<M: Model>() -> Option<Node> {
+    M::SOFT_DELETE
+        .map(|column| Node::IsNull(Box::new(Node::column(M::TABLE, column))))
+}
+
+/// A join's `ON` with the soft-delete term of the joined model `N` read under `name` (an
+/// explicit-condition join: the condition is the caller's, the filter is the model's).
+pub(crate) fn with_soft_term<N: Model>(on: Node, name: &'static str) -> Node {
+    match N::SOFT_DELETE {
+        Some(column) => on.and(Node::IsNull(Box::new(Node::column(name, column)))),
+        None => on,
+    }
+}
+
+/// A query's condition without the soft-delete term.
+pub(crate) fn lift_soft_node<M: Model>(filter: Option<Node>) -> Option<Node> {
+    match (filter, soft_term::<M>()) {
+        (Some(filter), Some(term)) => filter.without_term(&term),
+        (filter, _) => filter,
+    }
+}
+
+/// Take the soft-delete term off a select (D215).
+pub(crate) fn lift_soft_delete<M: Model>(ast: &mut SelectAst) {
+    ast.filter = lift_soft_node::<M>(ast.filter.take());
+}
+
+impl<M: Model, S, L> Query<M, S, L> {
+    /// The query reading soft-deleted rows too (the internal form of `with_deleted`).
+    #[must_use]
+    pub(crate) fn lifted(mut self) -> Self {
+        lift_soft_delete::<M>(&mut self.ast);
+        self
+    }
+}
+
+impl<M: crate::model::SoftDelete, S, L> Query<M, S, L> {
+    /// Read soft-deleted rows too: the query without `deleted_at IS NULL` (§6.7).
+    #[must_use]
+    pub fn with_deleted(self) -> Self {
+        self.lifted()
+    }
+
+    /// Read only the soft-deleted rows: `deleted_at IS NOT NULL` (§6.7).
+    #[must_use]
+    pub fn only_deleted(mut self) -> Self {
+        let column = M::SOFT_DELETE.unwrap_or("deleted_at");
+        self = self.lifted();
+        self.ast
+            .and_filter(Node::IsNotNull(Box::new(Node::column(M::TABLE, column))));
+        self
+    }
+}
+
+impl<M: crate::model::SoftDelete + Writable, S, L> Query<M, S, L> {
+    /// Really delete the matching rows (§6.7): `DELETE … WHERE`, whatever `delete_all`
+    /// would do for a soft-delete model. Rows already soft-deleted stay unless the query
+    /// says `with_deleted()`.
+    pub async fn force_delete_all<E>(self, db: &E) -> Result<u64>
+    where
+        E: Executor + Suits<M::Write>,
+    {
+        crate::write::force_delete_matching::<M, E>(self.ast, db).await
     }
 }
 
@@ -583,7 +656,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         R::Source: Within<S, I>,
         S: Scope,
     {
-        crate::load::push_forward_joins::<R>(&mut self.ast, false, true);
+        crate::load::push_forward_joins::<R>(&mut self.ast, false, true, None);
         self.rescope()
     }
 
@@ -594,7 +667,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         R::Source: Within<S, I>,
         S: Scope,
     {
-        crate::load::push_forward_joins::<R>(&mut self.ast, true, true);
+        crate::load::push_forward_joins::<R>(&mut self.ast, true, true, None);
         self.rescope()
     }
 
@@ -610,7 +683,7 @@ impl<M: Model, S, L> Query<M, S, L> {
             left: false,
             table: N::TABLE,
             alias: None,
-            on: condition.node(),
+            on: with_soft_term::<N>(condition.node(), N::TABLE),
         });
         self.rescope()
     }
@@ -626,7 +699,7 @@ impl<M: Model, S, L> Query<M, S, L> {
             left: true,
             table: N::TABLE,
             alias: None,
-            on: condition.node(),
+            on: with_soft_term::<N>(condition.node(), N::TABLE),
         });
         self.rescope()
     }
@@ -818,19 +891,30 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// the join repeats is one record. A limit or offset over a `has_many` would cut the
     /// joined rows rather than the parents, so the parents' keys are picked in a subquery first
     /// (grouped by key, in the query's order: an order on a joined column needs `with`).
-    pub fn eager_load<R, I>(
+    ///
+    /// `eager_load(Author::posts.with_deleted())` (or `only_deleted()`) lifts (or flips) the
+    /// soft-delete term in the join's `ON` (§6.7); a `filter` or `order_by` on the relation
+    /// is not a join and is an error here (use `with`).
+    pub fn eager_load<E, I>(
         mut self,
-        _relation: R,
-    ) -> Query<M, S::Plus<Opt<R::Target>>, (crate::load::Include<R, ()>, L)>
+        spec: E,
+    ) -> Query<M, S::Plus<Opt<<E::Rel as Relation>::Target>>, (crate::load::Include<E::Rel, ()>, L)>
     where
-        R: Relation,
-        R::Source: Within<S, I>,
+        E: crate::load::EagerSpec,
+        <E::Rel as Relation>::Source: Within<S, I>,
         S: Scope,
     {
-        crate::load::push_forward_joins::<R>(&mut self.ast, true, false);
+        let (deleted, unsupported) = spec.__spec();
+        if unsupported {
+            self.ast.invalid = Some(
+                "`eager_load` reads the join: a `filter`, `order_by` or `available` on the relation needs `with`"
+                    .to_owned(),
+            );
+        }
+        crate::load::push_forward_joins::<E::Rel>(&mut self.ast, true, false, deleted);
         Query {
             ast: self.ast,
-            loads: (crate::load::Include::joined(), self.loads),
+            loads: (crate::load::Include::joined(deleted), self.loads),
             create_with: self.create_with,
             _marker: PhantomData,
         }
@@ -1573,6 +1657,17 @@ impl<S, M: Writable> Grouped<S, M> {
         E: Executor + Suits<M::Write>,
     {
         crate::write::delete_matching::<M, E>(self.ast, db).await
+    }
+}
+
+impl<S, M: crate::model::SoftDelete + Writable> Grouped<S, M> {
+    /// Really delete every row of every group that survives `HAVING` (§6.7): the grouped
+    /// `delete_all` as a `DELETE`, for a soft-delete model.
+    pub async fn force_delete_all<E>(self, db: &E) -> Result<u64>
+    where
+        E: Executor + Suits<M::Write>,
+    {
+        crate::write::force_delete_matching::<M, E>(self.ast, db).await
     }
 }
 

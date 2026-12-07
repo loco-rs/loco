@@ -1836,6 +1836,7 @@ A model with `#[soft_delete] pub deleted_at: Option<Timestamp>` implements `Soft
           where E: Executor + Suits<Self::Write>;   // as `delete` on a plain model: hooks, dependents, lock check
   }
   ```
+- `unscoped()` and `unscope(..)` lift a default scope, not this filter; only `with_deleted()` and `only_deleted()` do (D215). A soft `delete` runs the delete hooks and `dependent` cascades softly (hard when the parent is force-deleted); `restore` does not restore children (D215);
 - unique keys that must ignore deleted rows are partial indexes (§10.3).
 
 Rails has no soft delete and people reach for `default_scope`, which then leaks into

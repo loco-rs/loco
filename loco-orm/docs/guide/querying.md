@@ -4395,6 +4395,93 @@ and before anything is written, with `Owner::New` and `Member::New` (a stored re
 (`category.categorizations.size` of the join records a through attach builds) before it is saved.
 
 `tests/au_features.rs` runs this page on SQLite and Postgres (`guide_example` and the checks around it), with the statements as sent snapshotted.
+## 115. Soft delete (SO, D215)
+
+A model with one `#[soft_delete] deleted_at: Option<Timestamp>` field is soft-deleted: `delete`
+sets the marker instead of removing the row, and every query leaves marked rows out. Rails has no
+soft delete (people reach for `default_scope`, which leaks into every association); here it is
+built in, and a default scope you write stays a separate, explicit thing.
+
+```rust,ignore
+#[model(table = "posts")]
+#[belongs_to(author: Author)]
+#[has_many(comments: Comment, dependent = delete)]
+pub struct Post {
+    pub id: Id<Post>,
+    pub author_id: Id<Author>,
+    pub title: String,
+    #[soft_delete]
+    pub deleted_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+post.delete(db).await?;                          // UPDATE posts SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL
+Post::find(id, db).await;                        // Err(NotFound): WHERE deleted_at IS NULL AND id = ?
+Post::query().with_deleted().count(db).await?;   // no filter
+Post::query().only_deleted().all(db).await?;     // deleted_at IS NOT NULL
+let back = Post::query().only_deleted().one(db).await?.restore(db).await?;   // deleted_at = NULL, updated_at = now
+back.force_delete(db).await?;                    // DELETE FROM posts WHERE id = ?
+Post::filter(Post::author_id.eq(1)).delete_all(db).await?;        // one UPDATE of the rows still live
+Post::filter(Post::author_id.eq(1)).force_delete_all(db).await?;  // DELETE of the rows still live
+```
+
+**Where the filter applies.** On every read and bulk write of the model: `find`, `query`, `count`
+and the aggregates, `exists`/`any`/`none`, `update_all`, `delete_all`, a `join` (the filter is in
+the join's `ON`), a preload and an association load (`related`, `eager_load`, `dependent`). It is
+built where a default scope is: `Query::new`, `Query::raw` and the link a relation reads. So it
+is not repeated at call sites, and a relation to a soft-deleted model never reads marked rows.
+`eager_load(Author::posts.with_deleted())` and `.only_deleted()` change the join's `ON` the same
+way, and `join_on::<N>` / `join_as` add the filter to the `ON` you write. On a `through` relation
+`with_deleted()` lifts every soft link of the chain, `only_deleted()` flips the target link.
+`eager_load` reads one join, so a `filter`, `order_by` or `available` on its relation
+(`eager_load(Author::posts.filter(..))`) is `Error::Configuration` ("`eager_load` reads the
+join .."); use `with(..)` for those.
+`with_deleted()` removes exactly the soft-delete term (a condition of your own on `deleted_at`
+stays), and `only_deleted()` removes it and asks for `deleted_at IS NOT NULL`. On a relation,
+`Author::posts.with_deleted()` loads marked rows in a `.with(..)`; `related(..).with_deleted()`
+reads them from a record.
+
+**What does not change.**
+- `Model::unscoped()` and `unscope(..)` lift a `default_scope`, **not** the soft-delete filter
+  (as a single-table-inheritance `type` condition survives them, D116): the only way to read
+  marked rows is to say so with `with_deleted()` or `only_deleted()`. A model with
+  `default_scope = mine` and `#[soft_delete]` reads `owner = 'me' AND deleted_at IS NULL`;
+  `unscoped().with_deleted()` reads everything.
+- A reload is by key: `record.reload(db)` finds the row whatever its marker.
+- The unfiltered-write guard still holds: `Post::query().delete_all(db)` is
+  `Error::UnfilteredWrite` even though the soft term is on the query; `.all_rows()` says it is meant.
+
+**Writes.** `delete` is one `UPDATE` setting `deleted_at` and `updated_at` to the connection's
+clock (`ConnectOptions::clock`, the one `created_at` uses), checked against `#[lock_version]` and
+bumping it. A row already marked is not stamped again (a second `delete` is `NotFound`/`Stale`,
+as deleting a deleted row is). `delete_all` does the same in bulk, and `restore` is an update
+that clears the marker and sets `updated_at`: its update hooks run, no validation does.
+`restore` moves a `counter_cache` back up by one, as `delete` moved it down. `force_delete` and
+`force_delete_all` really delete; `force_delete_all` keeps the query's own filter, so a marked
+row is outside it unless the query says `with_deleted()`.
+`restore`, `force_delete`, `force_delete_all` and `delete_all` need the primary: they do not
+compile on a `Replica`. `restore` and `with_deleted` exist only on a model with `#[soft_delete]`.
+
+**Callbacks and `dependent`.** A soft `delete` runs the delete callbacks (`before_delete`,
+`after_delete`, commit hooks) and the `dependent` options, exactly like a plain delete, with one
+difference: a child that is itself soft-deleted is soft-deleted too (`dependent = delete` runs
+the child's `delete`, `dependent = delete_all` is one `UPDATE`), and `nullify` and `restrict`
+read live children only. `force_delete`, and the delete of a model that is not soft, take the
+children with them for real (marked ones included), so a foreign key never points at a missing
+parent. `restore` does not restore the children: they were soft-deleted by their own marker, and
+restoring them is a decision for the caller.
+
+**Unique keys that ignore deleted rows** are partial indexes (§10.3), which the migration DSL
+builds with `where_`: a deleted post's title can be used again, a live one's cannot.
+
+```rust,ignore
+s.add_index("posts", ["title"]).unique().where_("deleted_at IS NULL");
+// CREATE UNIQUE INDEX index_posts_on_title ON posts (title) WHERE deleted_at IS NULL
+```
+
+`tests/so_features.rs` runs this page on SQLite and Postgres (`guide_soft_delete`), and
+`tests/ui/so_*.rs` are the compile-fail probes.
 ## 116. Transaction options, timeouts, lazy transactions (TO, D216)
 
 `Db::transaction_with(options, block)` and `Db::begin_with(options)` take a `TxOptions`. The

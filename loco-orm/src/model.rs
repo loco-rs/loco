@@ -63,6 +63,10 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     const IMPLICIT_ORDER_ONLY: bool = false;
     /// The `#[lock_version]` column, when the model has one: writes check and bump it.
     const LOCK_VERSION: Option<&'static str>;
+    /// The `#[soft_delete]` column, when the model has one (§6.7, D215): every query of the
+    /// model carries `column IS NULL`, `delete` sets the column.
+    #[doc(hidden)]
+    const SOFT_DELETE: Option<&'static str> = None;
 
     /// How many statements a write on this model sends (SPEC §6.6).
     type Write: WriteKind;
@@ -1020,6 +1024,8 @@ pub trait Record: Keyed {
             if Self::ALL_QUERIES {
                 ast = Self::__all_queries_scope(Query::raw()).into_ast();
             }
+            // A reload is by key: it reads a soft-deleted row too (D215).
+            crate::query::lift_soft_delete::<Self>(&mut ast);
             ast.and_filter(key_filter::<Self>(&key));
             ast.limit = Some(1);
             crate::query::fetch_models::<Self, E>(ast, db)
@@ -1036,6 +1042,7 @@ pub trait Record: Keyed {
         let key = self.key();
         async move {
             let mut ast = Query::<Self>::raw().into_ast();
+            crate::query::lift_soft_delete::<Self>(&mut ast);
             ast.and_filter(key_filter::<Self>(&key));
             ast.limit = Some(1);
             crate::query::fetch_models::<Self, E>(ast, db)
@@ -1059,6 +1066,31 @@ pub trait Record: Keyed {
 }
 
 impl<M: Keyed> Record for M {}
+
+/// A model with `#[soft_delete] deleted_at: Option<Timestamp>` (§6.7, D215, D68.4):
+/// `delete` and `delete_all` set the marker instead of deleting, every query filters
+/// `deleted_at IS NULL`, and these two undo or bypass it.
+pub trait SoftDelete: Record {
+    /// Clear the deletion marker and set `updated_at`, as an update: its hooks run, no
+    /// validation does. The record as stored.
+    fn restore<E>(self, db: &E) -> impl Future<Output = Result<Self>> + Send
+    where
+        Self: Writable,
+        E: Executor + Suits<Self::Write>,
+    {
+        async move { crate::write::restore_record::<Self, E>(self, db).await }
+    }
+
+    /// Really delete the row: `delete` on a plain model (hooks, dependents, lock check).
+    /// A soft-deleted row can be force-deleted too.
+    fn force_delete<E>(self, db: &E) -> impl Future<Output = Result<()>> + Send
+    where
+        Self: Writable,
+        E: Executor + Suits<Self::Write>,
+    {
+        async move { crate::write::force_delete_record::<Self, E>(&self, db).await }
+    }
+}
 
 /// The stored value of the column named `name` in a record (`None` for an unknown name).
 #[doc(hidden)]

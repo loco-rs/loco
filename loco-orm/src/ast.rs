@@ -321,6 +321,13 @@ impl Node {
         }
     }
 
+    /// The condition without the top-level `AND` term equal to `term` (soft delete's
+    /// `deleted_at IS NULL`, D215).
+    #[must_use]
+    pub fn without_term(self, term: &Self) -> Option<Self> {
+        Self::from_terms(self.terms().into_iter().filter(|t| t != term).collect())
+    }
+
     /// The top-level `AND` terms of a condition (a condition that is not an `AND` is one term).
     #[must_use]
     pub fn terms(self) -> Vec<Self> {
