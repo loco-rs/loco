@@ -277,9 +277,17 @@ async fn associations__eager__test_eager_loading_readonly_association() {
     );
 }
 
-/// `accounts` has a 63-character column the model leaves out (`ar::assoc::Account`); Rails reads
+/// `accounts` has a 63/64-character column the model leaves out (`ar::assoc::Account`); Rails reads
 /// it as NULL.
 fn wide(mut record: serde_json::Value) -> serde_json::Value {
-    record["attributes"]["a".repeat(63)] = serde_json::Value::Null;
+    // SQLite spells the column with 64 characters, PostgreSQL truncates it to 63.
+    let width = if loco_orm_conformance::oracle::Dialect::current()
+        == loco_orm_conformance::oracle::Dialect::Sqlite
+    {
+        64
+    } else {
+        63
+    };
+    record["attributes"]["a".repeat(width)] = serde_json::Value::Null;
     record
 }
