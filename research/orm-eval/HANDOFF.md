@@ -37,7 +37,8 @@ You are the coordinator of the Loco ORM build. Run `/orm-resume` and follow this
     - EN (D191): review fixes
     - TX (D192)
     - SC (D193)
-  - Next: D194, §96.
+  - NA (has_one_through + nested_attributes): D194 §96, session_01GMTEThnpFAqyKvwYa2TY8X, launched from dd3dba07.
+  - Next: D195, §97.
 - 00:00: LT is merged and pushed. Its verify was green at 2604/3903 sqlite and 2653/3945 pg; KPI 5 is 152/152. G2 is merged locally at dc1e281b and verifying. Run the verify in the background with timeout 7200000: at JOBS=1 it exceeds the 30 min default.
   - When G2 is green: push, record numbered verify 46 (LT and G2), and republish the status page (base 1796596618-017a).
   - PK (D190): finishing join-alias-name and check_relation_sql on the through-alias rows. The 2 cpk rows are done.
