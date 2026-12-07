@@ -14,7 +14,6 @@ fn gap(slug: &str) -> bool {
         )
 }
 
-
 type Outcome = Result<(), loco_orm::error::ValidationErrors>;
 
 fn any(outcome: &Outcome) -> bool {
@@ -41,7 +40,12 @@ async fn validations__length_validation__test_validates_size_of_association() {
     check("L20", &o.is_ok());
     check("L21", &any(&o));
     // `o.pets.build("name" => "apet")`.
-    check("L23", &owner().validate_children(VaOwner::pets.holding(&apet)).is_ok());
+    check(
+        "L23",
+        &owner()
+            .validate_children(VaOwner::pets.holding(&apet))
+            .is_ok(),
+    );
 }
 
 #[tokio::test]
@@ -59,7 +63,9 @@ async fn validations__length_validation__test_validates_size_of_association_usin
     check("L30", &any_within(&none));
     check(
         "L33",
-        &owner().validate_children(VaOwnerWithin::pets.holding(&pets[..1])).is_ok(),
+        &owner()
+            .validate_children(VaOwnerWithin::pets.holding(&pets[..1]))
+            .is_ok(),
     );
     let three = owner().validate_children(VaOwnerWithin::pets.holding(&pets));
     check("L36", &three.is_ok());
@@ -74,7 +80,12 @@ async fn validations__length_validation__test_validates_size_of_association_utf8
     let none = owner().validate_children(VaOwner::pets.holding(&pets[..0]));
     check("L43", &none.is_ok());
     check("L44", &any(&none));
-    check("L46", &owner().validate_children(VaOwner::pets.holding(&pets)).is_ok());
+    check(
+        "L46",
+        &owner()
+            .validate_children(VaOwner::pets.holding(&pets))
+            .is_ok(),
+    );
 }
 
 #[tokio::test]

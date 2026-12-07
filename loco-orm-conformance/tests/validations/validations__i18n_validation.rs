@@ -47,7 +47,10 @@ async fn validations__i18n_validation__test_validates_associated_finds_custom_mo
         .relation_message(VaTopic::replies, &ErrorKind::Invalid, "custom message")
         .message(&ErrorKind::Invalid, "global message");
     let errors = m.translate::<VaTopic>(&replied_topic_errors());
-    check("L77", &errors.on_relation(VaTopic::replies).collect::<Vec<_>>());
+    check(
+        "L77",
+        &errors.on_relation(VaTopic::replies).collect::<Vec<_>>(),
+    );
 }
 
 #[tokio::test]
@@ -56,5 +59,8 @@ async fn validations__i18n_validation__test_validates_associated_finds_global_de
     let _cx = Cx::new(&[]).await;
     let m = Messages::new().message(&ErrorKind::Invalid, "global message");
     let errors = m.translate::<VaTopic>(&replied_topic_errors());
-    check("L85", &errors.on_relation(VaTopic::replies).collect::<Vec<_>>());
+    check(
+        "L85",
+        &errors.on_relation(VaTopic::replies).collect::<Vec<_>>(),
+    );
 }

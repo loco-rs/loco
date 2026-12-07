@@ -99,8 +99,12 @@ impl Messages {
         kind: &ErrorKind,
         text: impl Into<String>,
     ) -> Self {
-        self.attributes
-            .push((<R::Source as Model>::NAME, R::NAME, kind.code(), text.into()));
+        self.attributes.push((
+            <R::Source as Model>::NAME,
+            R::NAME,
+            kind.code(),
+            text.into(),
+        ));
         self
     }
 
@@ -120,7 +124,8 @@ impl Messages {
     }
 
     fn pick<'a>(&'a self, model: &str, attribute: &str, code: &str) -> Option<&'a str> {
-        let later = |entry: &'a (&'static str, String)| (entry.0 == code).then_some(entry.1.as_str());
+        let later =
+            |entry: &'a (&'static str, String)| (entry.0 == code).then_some(entry.1.as_str());
         self.attributes
             .iter()
             .rev()
@@ -195,6 +200,8 @@ impl Messages {
     /// `record_invalid` override (`errors.messages.record_invalid`).
     #[must_use]
     pub fn record_invalid_message(&self, errors: &ValidationErrors) -> String {
-        self.record_invalid.clone().unwrap_or_else(|| errors.record_invalid_message())
+        self.record_invalid
+            .clone()
+            .unwrap_or_else(|| errors.record_invalid_message())
     }
 }

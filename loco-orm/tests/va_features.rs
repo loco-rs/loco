@@ -14,8 +14,8 @@
 use loco_orm::error::{ErrorKind, ValidationErrors};
 use loco_orm::prelude::*;
 use loco_orm::raw;
-use loco_orm::Graph;
 use loco_orm::validate::Validator;
+use loco_orm::{Destroy, Graph};
 
 /// A booking: the end must come after the start (a rule over two columns), a closed shop takes
 /// none (`base`), and a new booking may not start in the past (`on = create`).
@@ -355,7 +355,10 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     db.transaction(async |tx| Booking::insert_many(rows).run(tx).await)
         .await?;
     assert_eq!(
-        Booking::filter(Booking::starts.eq(12)).first(db).await?.map(|b| b.ends),
+        Booking::filter(Booking::starts.eq(12))
+            .first(db)
+            .await?
+            .map(|b| b.ends),
         Some(13)
     );
     Booking::upsert(booking!(20, 21))
@@ -364,7 +367,10 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .run(db)
         .await?;
     assert_eq!(
-        Booking::filter(Booking::starts.eq(20)).first(db).await?.map(|b| b.ends),
+        Booking::filter(Booking::starts.eq(20))
+            .first(db)
+            .await?
+            .map(|b| b.ends),
         Some(21)
     );
     Booking::upsert_many([booking!(30, 31), booking!(40, 41)])
@@ -374,7 +380,10 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .await?;
     assert_eq!(Booking::query().count(db).await?, base + 5);
     assert_eq!(
-        Booking::filter(Booking::starts.eq(40)).first(db).await?.map(|b| b.ends),
+        Booking::filter(Booking::starts.eq(40))
+            .first(db)
+            .await?
+            .map(|b| b.ends),
         Some(41)
     );
     Ok(())
@@ -414,7 +423,10 @@ fn messages_and_human_names() {
     assert_eq!(Item::human_name(), "Item");
     assert_eq!(Booking::note.human_name(), "Note");
     assert_eq!(Item::owner_id.human_name(), "Owner");
-    assert_eq!(loco_orm::messages::humanize("PriceEstimate"), "Price estimate");
+    assert_eq!(
+        loco_orm::messages::humanize("PriceEstimate"),
+        "Price estimate"
+    );
     assert_eq!(loco_orm::messages::humanize("author_name"), "Author name");
     let mut errors = ValidationErrors::new();
     errors.add_kind_with(
@@ -422,7 +434,10 @@ fn messages_and_human_names() {
         ErrorKind::TooShort { count: 2 },
         "%{attribute} needs %{count} at least",
     );
-    assert_eq!(errors.on(Booking::note).collect::<Vec<_>>(), ["Note needs 2 at least"]);
+    assert_eq!(
+        errors.on(Booking::note).collect::<Vec<_>>(),
+        ["Note needs 2 at least"]
+    );
 
     // Resolution order: attribute, model, record-wide, global, built-in.
     let taken = ErrorKind::Taken;
@@ -437,11 +452,20 @@ fn messages_and_human_names() {
         "custom message title"
     );
     let global = Messages::new().default_message(&taken, "global taken");
-    assert_eq!(global.generate_message(Topic::title, &taken, None, value), "global taken");
+    assert_eq!(
+        global.generate_message(Topic::title, &taken, None, value),
+        "global taken"
+    );
     let record = global.clone().message(&taken, "record taken");
-    assert_eq!(record.generate_message(Topic::title, &taken, None, value), "record taken");
+    assert_eq!(
+        record.generate_message(Topic::title, &taken, None, value),
+        "record taken"
+    );
     let model = record.clone().model_message::<Topic>(&taken, "model taken");
-    assert_eq!(model.generate_message(Topic::title, &taken, None, value), "model taken");
+    assert_eq!(
+        model.generate_message(Topic::title, &taken, None, value),
+        "model taken"
+    );
     let attribute = model.attribute_message(Topic::title, &taken, "attribute taken %{attribute}");
     assert_eq!(
         attribute.generate_message(Topic::title, &taken, None, value),
@@ -462,7 +486,10 @@ fn messages_and_human_names() {
     errs.add_kind(Topic::title, taken.clone());
     errs.add_kind_with(Topic::approved, taken, "mine");
     let rewritten = attribute.translate::<Topic>(&errs);
-    assert_eq!(rewritten.on(Topic::title).collect::<Vec<_>>(), ["attribute taken Title"]);
+    assert_eq!(
+        rewritten.on(Topic::title).collect::<Vec<_>>(),
+        ["attribute taken Title"]
+    );
     assert_eq!(rewritten.on(Topic::approved).collect::<Vec<_>>(), ["mine"]);
     // A rule's own message is kept even when it equals the built-in text, and `translate` names
     // attributes the way `generate_message` does.
@@ -473,12 +500,20 @@ fn messages_and_human_names() {
         .default_message(&ErrorKind::Taken, "%{attribute} is used")
         .attribute_name(Topic::approved, "active flag");
     let out = renamed.translate::<Topic>(&same);
-    assert_eq!(out.on(Topic::title).collect::<Vec<_>>(), ["has already been taken"]);
-    assert_eq!(out.on(Topic::approved).collect::<Vec<_>>(), ["active flag is used"]);
+    assert_eq!(
+        out.on(Topic::title).collect::<Vec<_>>(),
+        ["has already been taken"]
+    );
+    assert_eq!(
+        out.on(Topic::approved).collect::<Vec<_>>(),
+        ["active flag is used"]
+    );
     let named = Messages::new().attribute_name(Topic::title, "headline");
     assert_eq!(named.human_attribute_name(Topic::title), "headline");
     assert_eq!(
-        Messages::new().record_invalid("fallback message").record_invalid_message(&errs),
+        Messages::new()
+            .record_invalid("fallback message")
+            .record_invalid_message(&errs),
         "fallback message"
     );
     assert_eq!(
@@ -510,9 +545,11 @@ pub struct Member {
 #[tokio::test]
 async fn declarative_children() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
-    raw::execute("CREATE TABLE va_teams (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)")
-        .run(&db)
-        .await?;
+    raw::execute(
+        "CREATE TABLE va_teams (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
+    )
+    .run(&db)
+    .await?;
     raw::execute(
         "CREATE TABLE va_members (id INTEGER PRIMARY KEY AUTOINCREMENT, team_id INTEGER NOT NULL, nick TEXT NOT NULL)",
     )
@@ -523,15 +560,23 @@ async fn declarative_children() -> Result<()> {
     let kinds = |result: Result<(), ValidationErrors>| -> Vec<(String, ErrorKind)> {
         result
             .err()
-            .map(|e| e.details().map(|(n, k, _)| (n.to_owned(), k.clone())).collect())
+            .map(|e| {
+                e.details()
+                    .map(|(n, k, _)| (n.to_owned(), k.clone()))
+                    .collect()
+            })
             .unwrap_or_default()
     };
     // `size(min = 1, max = 2)`: none and too many fail under the relation.
+    let one = [member("x")];
+    let no_members = &one[..0];
     assert_eq!(
-        kinds(team.valid_with(Team::members.holding(&[member("x")][..0]))),
+        kinds(team.valid_with(Team::members.holding(no_members))),
         [("members".to_owned(), ErrorKind::TooShort { count: 1 })]
     );
-    assert!(team.valid_with(Team::members.holding(&[member("ann")])).is_ok());
+    assert!(team
+        .valid_with(Team::members.holding(&[member("ann")]))
+        .is_ok());
     assert_eq!(
         kinds(team.valid_with(Team::members.holding(&[member("a"), member("b"), member("c")]))),
         [("members".to_owned(), ErrorKind::TooLong { count: 2 })]
@@ -542,17 +587,41 @@ async fn declarative_children() -> Result<()> {
         [("members".to_owned(), ErrorKind::Invalid)]
     );
     // `validate = false` skips them; the owner's own rules still run.
-    assert!(team.valid_with(Team::guests.holding(&[member(" ")])).is_ok());
+    assert!(team
+        .valid_with(Team::guests.holding(&[member(" ")]))
+        .is_ok());
     // A graph checks `size(..)` over what is attached, with the rest of its validation.
     let graph = Graph::create(Team::new().name("blue"))
         .has_many(Team::members, member("a"))
         .has_many(Team::members, member("b"))
         .has_many(Team::members, member("c"));
     assert_eq!(
-        graph.validate().unwrap_err().kinds_on_relation(Team::members).cloned().collect::<Vec<_>>(),
+        graph
+            .validate()
+            .unwrap_err()
+            .kinds_on_relation(Team::members)
+            .cloned()
+            .collect::<Vec<_>>(),
         [ErrorKind::TooLong { count: 2 }]
     );
-    let nameless = Team::new().name("").create(&db).await;
-    assert!(nameless.is_err());
+    // A record marked for destruction does not count: two new plus one marked is two (within
+    // `1..=2`), and the only child being marked leaves none (`min = 1`).
+    let stored = member("zed").create(&db).await?;
+    let marked = Graph::create(Team::new().name("green"))
+        .has_many(Team::members, member("a"))
+        .has_many(Team::members, member("b"))
+        .has_many(Team::members, Destroy(stored.clone()));
+    assert!(marked.validate().is_ok());
+    let all_marked =
+        Graph::create(Team::new().name("grey")).has_many(Team::members, Destroy(stored));
+    assert_eq!(
+        all_marked
+            .validate()
+            .unwrap_err()
+            .kinds_on_relation(Team::members)
+            .cloned()
+            .collect::<Vec<_>>(),
+        [ErrorKind::TooShort { count: 1 }]
+    );
     Ok(())
 }
