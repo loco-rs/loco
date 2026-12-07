@@ -458,6 +458,10 @@
     "EG": {
       "status": "running session_01GMTETjnPEtHRtnhbWvwXzq",
       "decision": "D203"
+    },
+    "AS": {
+      "status": "running session_01GMTETkDP9n4wzxk3zBjtoK",
+      "decision": "D204"
     }
   },
   "parked": false,
@@ -513,6 +517,6 @@
     "url": "https://claude.ai/artifact/QZUpbosLoFdNLrWmRnLazw"
   },
   "verify_34": "failed: V4 hung 3.5h in associations (Postgres) after has_one test_create failed (pre-known_gap commit 437ef87); killed. Harness hang fix delegated as D132.",
-  "next_decision": "D204",
+  "next_decision": "D205",
   "verify_note": "Verify needs CARGO_BUILD_JOBS=1 since CK: conformance lib + lib-test compiled concurrently exceed 15GB (SIGKILL). Shrinking the conformance crate is a batch-boundary item."
 }
