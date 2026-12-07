@@ -393,14 +393,14 @@ let q = Author::query().order_by(Author::id).reverse_order();
 # Ok(()) }
 ```
 
-A fixed order of values (Rails `in_order_of`):
+A fixed order of values (Rails `in_order_of`) is `Query::in_order_of(column, values)`: only
+the rows whose column is one of the values, in that order (§98).
 
-> Not yet implemented — planned (deferred: date-functions).
 ```rust,ignore
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 let orders = Order::query()
-    .order_by(in_order_of(Order::status, [OrderStatus::BeingPackaged, OrderStatus::Shipped, OrderStatus::Complete]))
+    .in_order_of(Order::status, [OrderStatus::BeingPackaged, OrderStatus::Shipped, OrderStatus::Complete])
     .all(db).await?;
 # let _ = orders;
 # Ok(()) }
@@ -3863,6 +3863,7 @@ An integer enum is also an STI discriminator (`sti(column = kind)` on the base a
 `kinds = [Kind::Special]` on a subtype): the subtype's `WHERE kind = ?` binds the integer, its
 `create` writes it, and an integer outside the enum is `Error::Decode`.
 `tests/d191_features.rs` runs this page on SQLite and Postgres (`guide_int_enum`, `guide_int_sti`).
+
 ## 94. Commit and rollback callbacks that fail, `BEGIN IMMEDIATE` (TX, D192)
 
 A Rails `after_commit { raise }` is not swallowed: the exception leaves the `save!` or the
@@ -3965,26 +3966,83 @@ decodes the newest post's comments, not every post's.
 `tests/ij_features.rs` runs this page on SQLite and Postgres (`guide_join_page`), with the statements as sent snapshotted.
 
 
-## 102. A counter cache on a polymorphic reference (AB, D200)
+## 98. `excluding`, `in_order_of`, and a composite-key bulk delete (RQ, D196)
 
-`counter_cache = column` goes on a `#[morph_to]` field the way it goes on a `belongs_to`; every target type needs that
-column, and the reference counts itself on whichever row it names:
+`excluding` leaves records out (Rails `excluding` / `without`): `id != ?` for one, `id NOT IN (..)`
+for several, `NOT (a = ? AND b = ?)` per record of a composite key, and nothing for no records
+(`None`, an empty list). `excluding_query` takes another query and reads its keys in a subquery.
+A loaded query is its rows: pass them to `excluding`.
 
 ```rust,ignore
-#[model(table = "taggings")]
-pub struct Tagging {
-    pub id: Id<Tagging>,
-    #[morph_to(Post = "Post", Comment = "Comment", counter_cache = tags_count)]
-    pub taggable: TaggingTaggable,
-}
-
-// belongs_to :taggable, polymorphic: true, counter_cache: :tags_count
-let tagging = Tagging::new().taggable(post.id).create(db).await?;           // posts.tags_count + 1
-// Moving the reference counts the old target down and the new one up, across classes too.
-let tagging = tagging.change().taggable(TaggingTaggable::Comment(comment.id)).update(db).await?;
-tagging.delete(db).await?;                                                   // comments.tags_count - 1
+let rest = Book::query().excluding([&first, &second]).all(db).await?;      // id NOT IN (?, ?)
+let others = Book::query().excluding_query(Book::filter(Book::format.eq("ebook")));
+// WHERE id NOT IN (SELECT id FROM books WHERE format = ?)
+let siblings = Order::filter(Order::shop_id.eq(1)).excluding([&order]);   // composite key
 ```
 
-A write that leaves the reference where it is counts nothing. As with `belongs_to(.., counter_cache)`, a counter move is an
-`UPDATE` in the write's transaction and moves the target's `#[lock_version]`. `touch: true` on the same field and the counter are two
-`UPDATE`s (see `counter-touch-merge`). `tests/ab_features.rs` runs this page on SQLite and Postgres (`guide_morph_counter_page`).
+`in_order_of(column, values)` keeps the rows whose column is one of the values and orders them as
+the values are listed (`WHERE c IN (..) ORDER BY CASE WHEN c = v1 THEN 1 WHEN c = v2 THEN 2 END`),
+after any order already set. A `None` value is the NULL rows. No values match no row.
+`in_order_of_unfiltered` (Rails `filter: false`) has no `WHERE`: an unlisted row stays and sorts last; with no values it too matches no row.
+The column may be an expression (`arithmetic(Post::id, Arith::Mul, 2)`) or a column of a common table.
+A value outside the column's integer type does not compile, so Rails' out-of-range rows have no
+counterpart.
+
+```rust,ignore
+Book::query().in_order_of(Book::format, [Some("ebook"), None, Some("paperback")]);
+Post::query().in_order_of(Post::id, [Id::new(3), Id::new(4), Id::new(1)]);
+Post::query().in_order_of_unfiltered(Post::id, [Id::new(3)]);              // the rest follow
+```
+
+`delete_all` over a model with a composite key and a join, a group or a limit selects the key row
+value: `DELETE FROM t WHERE (a, b) IN (SELECT a, b FROM t JOIN ..)`. A grouped query
+(`group_by(..).having(..)`) has `delete_all` too.
+`tests/rq_features.rs` runs this page on SQLite and Postgres (`guide_excluding_page`,
+`guide_in_order_of_page`, `guide_composite_delete_page`).
+## 99. Counters on a polymorphic reference, merged `from` and aliased joins (CD, D197)
+
+A polymorphic `belongs_to` keeps its parents' count column too: `counter_cache = col` on the
+`#[morph_to]` field. Every target carries the column (a model without it is a compile error).
+
+```rust,ignore
+#[model(table = "wheels")]
+pub struct Wheel {
+    pub id: Id<Wheel>,
+    #[morph_to(Aircraft, Car, counter_cache = wheels_count)]
+    pub wheelable: WheelWheelable,
+}
+
+#[model(table = "aircraft")]
+#[has_many(wheels: Wheel, as = wheelable, counter_cache = wheels_count)]   // names the column for `reset`
+pub struct Aircraft { /* .. */ pub wheels_count: i32 }
+
+Wheel::new().wheelable(WheelWheelable::from(aircraft.id)).create(db).await?;  // aircraft.wheels_count + 1
+wheel.change().wheelable(WheelWheelable::from(car.id)).update(db).await?;     // aircraft - 1, car + 1
+wheel.delete(db).await?;                                                      // car - 1
+Aircraft::counters([aircraft.id]).reset(Aircraft::wheels).update(db).await?;  // recount
+```
+
+`Query::merge` takes the merged query's `from_query` when the left side has none (Rails
+`Post.all.merge(Post.from(..))`); `merge_joined`, which merges another model's query, never does.
+
+A merged join to a table the query already reads is read under an alias, the way Rails names it:
+
+```rust,ignore
+Post::query()
+    .join(Post::author)
+    .join(Post::categorizations)
+    .merge_joined(Categorization::query().join(Categorization::author))
+// ... INNER JOIN "authors" ON ..  INNER JOIN "categorizations" ON ..
+//     INNER JOIN "authors" AS "authors_categorizations" ON "authors_categorizations"."id" = "categorizations"."author_id"
+```
+
+A condition the merged query brings on the aliased table (`Categorization::query().join(..).filter(Author::id.eq(1))`)
+cannot be moved to the alias, so the query reports `Error::Unsupported` when it runs, never a wrong statement.
+
+An aggregate-only select over a set that is empty by construction (an empty `IN`, `none`) still runs: it is one
+row (`COUNT(*)` is `0`). `Query::sum`, `count`, `minimum`, `maximum` and `average` (Rails' `calculate`) send nothing
+over an empty set.
+
+`tests/cd_features.rs` runs this page on SQLite and Postgres (`guide_morph_counter_page`,
+`a_merged_join_to_a_table_already_read_is_aliased`, `a_merge_takes_the_from_of_the_merged_query`).
+

@@ -476,26 +476,46 @@ async fn relation__merging__test_merging_compares_symbols_and_strings_as_equal()
     check("L267", &comment.body);
 }
 
-#[tokio::test]
-async fn relation__merging__test_merging_with_from_clause() {
-    if gap("merge-from-clause") {
-        return;
-    }
+/// Whether a query reads from a derived table (`Relation#from_clause` is not empty).
+fn has_from<M: loco_orm::Model, S, L>(query: &Query<M, S, L>, dialect: loco_orm::Dialect) -> bool {
+    Sql::of(query, dialect).only().contains(" FROM (SELECT ")
 }
 
+/// `Post.all.merge(Post.from("posts"))`: the merged relation's `from` is taken (the typed
+/// spelling of a `from` is a query of the same model, `from_query`).
+#[tokio::test]
+async fn relation__merging__test_merging_with_from_clause() {
+    let cx = Cx::new(FIXTURES).await;
+    let dialect = cx.db().dialect();
+    let relation = Post::query();
+    check("L272/1:assert", &!has_from(&relation, dialect));
+    let relation = relation.merge(Post::query().from_query(Post::query()));
+    check("L274/1:refute", &!has_from(&relation, dialect));
+}
+
+/// `Comment.joins(:post).merge(Post.from("posts")).first`: another class's `from` is not taken,
+/// the statement reads `comments` as usual.
 #[tokio::test]
 async fn relation__merging__test_merging_with_from_clause_on_different_class() {
-    if gap("merge-from-clause") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (comment, sql) = capture(
+        Comment::query()
+            .join(Comment::post)
+            .merge_joined(Post::query().from_query(Post::query()))
+            .first(&tx),
+    )
+    .await;
+    check_sql("L278", &sql);
+    drop(comment.unwrap().unwrap());
 }
 
 #[tokio::test]
 async fn relation__merging__test_merging_with_order_with_binds() {
-    // `order([Arel.sql("title LIKE ?"), "%suffix"])`: raw SQL order terms.
     if gap("merge-raw-order") {
         return;
     }
+    unreachable!("known gap: merge-raw-order");
 }
 
 #[tokio::test]
@@ -503,6 +523,7 @@ async fn relation__merging__test_merging_with_order_without_binds() {
     if gap("merge-raw-order") {
         return;
     }
+    unreachable!("known gap: merge-raw-order");
 }
 
 #[tokio::test]
@@ -630,27 +651,26 @@ async fn relation__merging__test_merging_order_relations_using_a_hash_argument()
 
 #[tokio::test]
 async fn relation__merging__test_relation_merging_using_a_proc_argument() {
-    // `has_many :ratings, through: :comments, -> { merge(..) }`: an association scope lambda.
     if gap("merge-through-proc-scope") {
         return;
     }
+    unreachable!("known gap: merge-through-proc-scope");
 }
 
 #[tokio::test]
 async fn relation__merging__test_merging_where_relation_having_arel_equality_with_null_relation() {
-    // Rails' `to_sql` of a null relation merged over a condition keeps both: `WHERE (1=0) AND
-    // ABS(..) = 0`. A `none()` query here renders `WHERE FALSE` and drops the other conditions.
     if gap("none-to-sql") {
         return;
     }
+    unreachable!("known gap: none-to-sql");
 }
 
 #[tokio::test]
 async fn relation__merging__test_merging_relation_with_common_table_expression() {
-    // `Post.with(..).from("posts_with_tags AS posts")` and string joins.
     if gap("merge-cte-raw") {
         return;
     }
+    unreachable!("known gap: merge-cte-raw");
 }
 
 #[tokio::test]
@@ -658,6 +678,7 @@ async fn relation__merging__test_merging_multiple_relations_with_common_table_ex
     if gap("merge-cte-raw") {
         return;
     }
+    unreachable!("known gap: merge-cte-raw");
 }
 
 #[tokio::test]
@@ -666,6 +687,7 @@ async fn relation__merging__test_relation_merger_leaves_to_database_to_decide_wh
     if gap("merge-cte-raw") {
         return;
     }
+    unreachable!("known gap: merge-cte-raw");
 }
 
 #[tokio::test]

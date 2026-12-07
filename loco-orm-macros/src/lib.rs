@@ -948,8 +948,8 @@ struct MorphInfo {
     /// `touch`: the target row's `updated_at` moves when this record is written (Rails
     /// `belongs_to :x, polymorphic: true, touch: true`).
     touch: bool,
-    /// `counter_cache = col`: every target's count column; the target row of this record's
-    /// reference counts it (Rails `belongs_to :x, polymorphic: true, counter_cache: true`).
+    /// `counter_cache = col`: every target's count column, moved when this record is written
+    /// (Rails `belongs_to :x, polymorphic: true, counter_cache: true`).
     counter_cache: Option<Ident>,
 }
 
@@ -1400,11 +1400,10 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
     let mut counter_cache = None;
     for meta in metas {
         let (path, stored) = match &meta {
+            // `counter_cache = wheels_count`: the lower-case option names a column, not a model.
             Meta::NameValue(pair) if pair.path.is_ident("counter_cache") => {
-                counter_cache = Some(option_ident(
-                    pair.path.get_ident().unwrap_or(&format_ident!("counter_cache")),
-                    pair.value.clone(),
-                )?);
+                let key = pair.path.get_ident().cloned().unwrap_or_else(|| Ident::new("counter_cache", pair.path.span()));
+                counter_cache = Some(option_ident(&key, pair.value.clone())?);
                 continue;
             }
             // The lower-case flag `touch` is not a model: models are CamelCase.
@@ -2403,73 +2402,51 @@ impl<'a> Generator<'a> {
                     }
                 })
             })
-            .collect::<Vec<_>>();
-        let counting = counting
-            .into_iter()
             .chain(self.fields.iter().filter_map(|field| {
+                // `#[morph_to(.., counter_cache = col)]`: the count column every target shares.
                 let FieldKind::Morph(morph) = &field.kind else {
                     return None;
                 };
                 let column = morph.counter_cache.as_ref()?;
                 let ident = &field.ident;
                 let key_enum = &morph.key_enum;
-                let now = morph.targets.iter().map(|target| {
-                    let (variant, ty) = (&target.variant, &target.ty);
-                    quote! {
-                        #key_enum::#variant(__id) => {
-                            let __column = #p::counter_column::<#ty, _>(<#ty>::#column);
-                            match (__delta, __old) {
-                                (0, ::core::option::Option::Some(__old)) => {
-                                    if __old.#ident != self.#ident {
-                                        #p::count_parent::<#ty, _>(
-                                            __column,
-                                            ::core::option::Option::Some(::core::clone::Clone::clone(__id)),
-                                            1,
-                                            db,
-                                        )
-                                        .await?;
-                                    }
-                                }
-                                (0, ::core::option::Option::None) => {}
-                                (__sign, _) => {
+                let arms = |delta: Tokens| {
+                    morph
+                        .targets
+                        .iter()
+                        .map(|target| {
+                            let (variant, ty) = (&target.variant, &target.ty);
+                            quote! {
+                                #key_enum::#variant(__id) => {
                                     #p::count_parent::<#ty, _>(
-                                        __column,
+                                        #p::counter_column::<#ty, _>(<#ty>::#column),
                                         ::core::option::Option::Some(::core::clone::Clone::clone(__id)),
-                                        i64::from(__sign),
+                                        #delta,
                                         db,
                                     )
                                     .await?;
                                 }
                             }
-                        }
-                    }
-                });
-                let was = morph.targets.iter().map(|target| {
-                    let (variant, ty) = (&target.variant, &target.ty);
-                    quote! {
-                        #key_enum::#variant(__id) => {
-                            #p::count_parent::<#ty, _>(
-                                #p::counter_column::<#ty, _>(<#ty>::#column),
-                                ::core::option::Option::Some(::core::clone::Clone::clone(__id)),
-                                -1,
-                                db,
-                            )
-                            .await?;
-                        }
-                    }
-                });
+                        })
+                        .collect::<Vec<_>>()
+                };
+                let (down, up, signed) = (arms(quote!(-1)), arms(quote!(1)), arms(quote!(i64::from(__sign))));
                 Some(quote! {
-                    {
-                        if let (0, ::core::option::Option::Some(__old)) = (__delta, __old) {
+                    match (__delta, __old) {
+                        (0, ::core::option::Option::Some(__old)) => {
                             if __old.#ident != self.#ident {
                                 match &__old.#ident {
-                                    #(#was)*
+                                    #(#down)*
+                                }
+                                match &self.#ident {
+                                    #(#up)*
                                 }
                             }
                         }
-                        match &self.#ident {
-                            #(#now)*
-                        }
+                        (0, ::core::option::Option::None) => {}
+                        (__sign, _) => match &self.#ident {
+                            #(#signed)*
+                        },
                     }
                 })
             }))

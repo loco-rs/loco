@@ -7,7 +7,9 @@
 //! `Saved` that `update_saved` / `create_saved` return. A Rails test on a brand-new
 //! `Pirate.new` reads the same answers from a stored row that has not been touched.
 
+use loco_orm::types::DbIntEnum;
 use loco_orm::AttributeChange;
+use loco_orm_conformance::ar::cd::{ZdBreed, CdAircraft, CdLiveParrot, CdTopic};
 use loco_orm_conformance::ar::Person;
 use loco_orm_conformance::grouped;
 use loco_orm_conformance::models::{Parrot, Pirate};
@@ -641,56 +643,162 @@ async fn dirty__test_changed_in_after_callbacks_returns_false() {
     check("L919", &!person.change().is_changed());
 }
 
-/// `enum :breed` over an integer column: the row assigns the enum from its name (a string); a
-/// typed column takes only the enum (`enum-assign-by-name`, D191).
+/// `parrot.breed = :australian` after `create!(breed: :african)`: the change reads from African to
+/// Australian. A typed column takes the enum itself, so the three spellings Rails accepts
+/// (names as strings, symbols, integers) are the variants and `as_int`.
 #[tokio::test]
 async fn dirty__test_attribute_changed_properly_type_casts_enum_values() {
-    if known_gap(OracleDialect::Sqlite, "enum-assign-by-name")
-        || known_gap(OracleDialect::Postgres, "enum-assign-by-name")
-    {
-        return;
-    }
-    unreachable!("known gap: enum-assign-by-name");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let parrot = CdLiveParrot::new()
+        .name("Scipio")
+        .breed(Some(ZdBreed::African))
+        .create(&tx)
+        .await
+        .unwrap();
+    let change = parrot.change().breed(Some(ZdBreed::Australian));
+    let (was, now) = change.attribute_change(CdLiveParrot::breed).unwrap();
+    // Each `breed_changed?(from:, to:)` is two comparisons; a recorded `true` is held by both.
+    // By name (`from: "african", to: "australian"`): the variant's name.
+    check("L989#0", &(format!("{was:?}") == "Some(African)"));
+    check("L989#0", &(format!("{now:?}") == "Some(Australian)"));
+    // By symbol (`from: :african, to: :australian`): the variants themselves.
+    check("L990#0", &(was == Some(ZdBreed::African)));
+    check("L990#0", &(now == Some(ZdBreed::Australian)));
+    // By number (`from: 0, to: 1`): the stored integers.
+    check("L991#0", &(was.map(|b| b.as_int()) == Some(0)));
+    check("L991#0", &(now.map(|b| b.as_int()) == Some(1)));
 }
 
-/// A row that needs a gap: `$slug` has a row in `GAPS-PP.md`.
-macro_rules! gap {
-    ($name:ident, $slug:literal) => {
-        #[tokio::test]
-        async fn $name() {
-            if known_gap(OracleDialect::Sqlite, $slug) || known_gap(OracleDialect::Postgres, $slug)
-            {
-                return;
-            }
-            unreachable!($slug);
-        }
-    };
+/// `Topic.create!(content: { "a" => "a" })`: the hash is the JSON text the port keeps in `content`.
+fn doc(pairs: &[(&str, &str)]) -> String {
+    serde_json::to_string(
+        &pairs
+            .iter()
+            .copied()
+            .collect::<std::collections::BTreeMap<_, _>>(),
+    )
+    .unwrap()
 }
 
-// `serialize :content`: a column holds one typed value, no coder (`serialized-attribute`).
-gap!(
-    dirty__test_save_should_store_serialized_attributes_even_with_partial_writes,
-    "serialized-attribute"
-);
-gap!(
-    dirty__test_save_always_should_update_timestamps_when_serialized_attributes_are_present,
-    "serialized-attribute"
-);
-gap!(
-    dirty__test_save_should_not_save_serialized_attribute_with_partial_writes_if_not_present,
-    "serialized-attribute"
-);
-// `cpk_postgresql_identity_table` has a composite key (`persistence-composite-key`).
+/// `topic.content["b"]` of the stored text.
+fn content_key(topic: &CdTopic, key: &str) -> Option<String> {
+    let value: serde_json::Value = serde_json::from_str(topic.content.as_deref()?).unwrap();
+    value[key].as_str().map(str::to_owned)
+}
+
+/// `topic.content["b"] = "b"` is a change of the whole `content` (a record is a value: no
+/// in-place mutation); saved, the change is stored and read back.
+#[tokio::test]
+async fn dirty__test_save_should_store_serialized_attributes_even_with_partial_writes() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = CdTopic::new()
+        .author_email_address("test@test.com")
+        .content(doc(&[("a", "a")]))
+        .create(&tx)
+        .await
+        .unwrap();
+    check("L465", &!topic.clone().change().is_changed());
+    let change = topic.change().content(doc(&[("a", "a"), ("b", "b")]));
+    check("L469", &change.is_changed());
+    let saved = change.update(&tx).await.unwrap();
+    check("L473", &!saved.clone().change().is_changed());
+    check("L474", &content_key(&saved, "b"));
+    let reloaded = CdTopic::find(saved.id, &tx).await.unwrap();
+    check("L478", &content_key(&reloaded, "b"));
+}
+
+/// The write stamps `updated_at` as well as `content`: the stamp after the save is not the one
+/// before.
+#[tokio::test]
+async fn dirty__test_save_always_should_update_timestamps_when_serialized_attributes_are_present() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = CdTopic::new()
+        .author_email_address("test@test.com")
+        .content(doc(&[("a", "a")]))
+        .create(&tx)
+        .await
+        .unwrap();
+    // `topic.save!` with nothing changed.
+    let topic = topic.change().update(&tx).await.unwrap();
+    let updated_at = topic.updated_at.unwrap();
+    // `travel(1.second)`: the stamp the first write left is backdated a second.
+    let earlier = updated_at - chrono::Duration::seconds(1);
+    CdTopic::filter(CdTopic::id.eq(topic.id))
+        .change()
+        .updated_at(Some(earlier))
+        .update_all(&tx)
+        .await
+        .unwrap();
+    let topic = CdTopic::find(topic.id, &tx).await.unwrap();
+    let saved = topic
+        .change()
+        .content(doc(&[("a", "a"), ("hello", "world")]))
+        .update(&tx)
+        .await
+        .unwrap();
+    check_instants(
+        "L493",
+        Instants::NotEqual,
+        earlier,
+        saved.updated_at.unwrap(),
+    );
+    check("L494", &content_key(&saved, "hello"));
+}
+
+/// `Topic.select("id, author_name").find(id).update_columns(author_name: "John")`. The port
+/// differs: a model read always carries every column (`partial-select`), so there is no partial
+/// record; the write is `update_all` of `author_name` alone, which names only the columns it sets,
+/// and the check is that `content` is still there afterwards.
+#[tokio::test]
+async fn dirty__test_save_should_not_save_serialized_attribute_with_partial_writes_if_not_present()
+{
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = CdTopic::new()
+        .author_name("Bill")
+        .author_email_address("test@test.com")
+        .content(doc(&[("a", "a")]))
+        .create(&tx)
+        .await
+        .unwrap();
+    CdTopic::filter(CdTopic::id.eq(topic.id))
+        .change()
+        .author_name(Some("John".to_owned()))
+        .update_all(&tx)
+        .await
+        .unwrap();
+    let reloaded = CdTopic::find(topic.id, &tx).await.unwrap();
+    let content: serde_json::Value =
+        serde_json::from_str(reloaded.content.as_deref().unwrap()).unwrap();
+    check("L503", &content);
+}
+
+/// `Aircraft.create!` with no attributes (`partial_inserts`): every column takes its default.
+#[tokio::test]
+async fn dirty__test_partial_insert_with_empty_values() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let aircraft = CdAircraft::new().create(&tx).await.unwrap();
+    let reloaded = CdAircraft::find(aircraft.id, &tx).await.unwrap();
+    check("L662", &reloaded.id);
+}
+
+/// `klass.create!(another_id: 10)` over `cpk_postgresql_identity_table`, whose second key column
+/// `id` is a database identity: a key component left to the database is not built
+/// (`composite-key-autoincrement`).
 #[tokio::test]
 async fn dirty__test_partial_insert_off_with_changed_composite_identity_primary_key_attribute() {
     // PostgreSQL only.
     if rails_skipped() {
         return;
     }
-    if known_gap(OracleDialect::Postgres, "persistence-composite-key") {
+    if known_gap(OracleDialect::Postgres, "composite-key-autoincrement") {
         return;
     }
-    unreachable!("composite key");
+    unreachable!("known gap: composite-key-autoincrement");
 }
 
 /// With partial writes on, saving a record nobody changed sends nothing. (The partial-writes-off
@@ -739,5 +847,50 @@ async fn dirty__test_changed_attributes_should_be_preserved_if_save_failure() {
     {
         return;
     }
-    unreachable!("failed-save-state");
+    unreachable!("known gap: failed-save-state");
+}
+
+/// `pirate.catchphrase = "*hic*"` then back to the stored phrase: the change is gone.
+#[tokio::test]
+async fn dirty__test_reverted_changes_are_not_dirty() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let phrase = "shiver me timbers";
+    let pirate = Pirate::new().catchphrase(phrase).create(&tx).await.unwrap();
+    let change = pirate.change().catchphrase("*hic*");
+    check("L430", &change.is_changed());
+    let change = change.catchphrase(phrase);
+    check("L432", &!change.is_changed());
+}
+
+#[tokio::test]
+async fn dirty__test_reverted_changes_are_not_dirty_after_multiple_changes() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let phrase = "shiver me timbers";
+    let pirate = Pirate::new().catchphrase(phrase).create(&tx).await.unwrap();
+    let mut change = pirate.change();
+    for i in 0..10_usize {
+        change = change.catchphrase("*hic*".repeat(i));
+        check(&format!("L440#{i}"), &change.is_changed());
+    }
+    check("L442", &change.is_changed());
+    let change = change.catchphrase(phrase);
+    check("L444", &!change.is_changed());
+}
+
+/// `parrot_id = 1` from NULL and back to NULL: neither it nor any other column is changed.
+#[tokio::test]
+async fn dirty__test_reverted_changes_are_not_dirty_going_from_nil_to_value_and_back() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let pirate = Pirate::new().catchphrase("Yar!").create(&tx).await.unwrap();
+    let change = pirate.change().parrot_id(Some(1));
+    check("L451", &change.is_changed());
+    check("L452", &change.will_save_change_to(Pirate::parrot_id));
+    check("L453", &!change.will_save_change_to(Pirate::catchphrase));
+    let change = change.parrot_id(None);
+    check("L456", &!change.is_changed());
+    check("L457", &!change.will_save_change_to(Pirate::parrot_id));
+    check("L458", &!change.will_save_change_to(Pirate::catchphrase));
 }

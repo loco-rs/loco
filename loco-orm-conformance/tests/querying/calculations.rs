@@ -695,8 +695,9 @@ async fn calculations__test_no_queries_for_empty_relation_on_sum() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let none: [Id<Post>; 0] = [];
-    let q = Post::filter(Post::id.in_list(none)).select(sum(Post::tags_count));
-    let (_, sql) = capture(q.one(&tx)).await;
+    // Rails `sum` is `Query::sum`; `select(sum(..))` is `pick(SUM(..))`, which sends its statement.
+    let q = Post::filter(Post::id.in_list(none));
+    let (_, sql) = capture(q.sum(Post::tags_count, &tx)).await;
     check("L842", &sql.statements.len());
 }
 
@@ -705,8 +706,8 @@ async fn calculations__test_no_queries_for_empty_relation_on_average() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let none: [Id<Post>; 0] = [];
-    let q = Post::filter(Post::id.in_list(none)).select(avg(Post::tags_count));
-    let (_, sql) = capture(q.one(&tx)).await;
+    let q = Post::filter(Post::id.in_list(none));
+    let (_, sql) = capture(q.average(Post::tags_count, &tx)).await;
     check("L848", &sql.statements.len());
 }
 
@@ -715,8 +716,8 @@ async fn calculations__test_no_queries_for_empty_relation_on_minimum() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let none: [Id<Account>; 0] = [];
-    let q = Account::filter(Account::id.in_list(none)).select(min(Account::id));
-    let (_, sql) = capture(q.one(&tx)).await;
+    let q = Account::filter(Account::id.in_list(none));
+    let (_, sql) = capture(q.minimum(Account::id, &tx)).await;
     check("L854", &sql.statements.len());
 }
 
@@ -725,8 +726,8 @@ async fn calculations__test_no_queries_for_empty_relation_on_maximum() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let none: [Id<Account>; 0] = [];
-    let q = Account::filter(Account::id.in_list(none)).select(max(Account::id));
-    let (_, sql) = capture(q.one(&tx)).await;
+    let q = Account::filter(Account::id.in_list(none));
+    let (_, sql) = capture(q.maximum(Account::id, &tx)).await;
     check("L860", &sql.statements.len());
 }
 

@@ -24,7 +24,7 @@ mod calculations_c3;
 /// `column_alias_test.rb`: 1 manifest rows, 0 `port`.
 mod column_alias {}
 /// `excluding_test.rb`: 13 manifest rows, 12 `port`.
-mod excluding {}
+mod excluding;
 /// `explain_test.rb`: 14 manifest rows, 11 `port`.
 mod explain {}
 /// `explain_subscriber_test.rb`: 8 manifest rows, 0 `port`.
@@ -50,10 +50,10 @@ mod relation;
 mod relation__and {}
 /// `relation/delegation_test.rb`: 4 manifest rows, 0 `port`.
 mod relation__delegation {}
-/// `relation/delete_all_test.rb`: 15 manifest rows, 13 `port`.
-mod relation__delete_all {}
-/// `relation/field_ordered_values_test.rb`: 15 manifest rows, 12 `port`.
-mod relation__field_ordered_values {}
+/// `relation/delete_all_test.rb`: 15 manifest rows, 12 `port`.
+mod relation__delete_all;
+/// `relation/field_ordered_values_test.rb`: 15 manifest rows, 10 `port`.
+mod relation__field_ordered_values;
 /// `relation/load_async_test.rb`: 39 manifest rows, 0 `port`.
 mod relation__load_async;
 /// `relation/merging_test.rb`: 34 manifest rows, 2 `port`.
@@ -79,7 +79,7 @@ mod relation__where_chain;
 /// `relation/where_clause_test.rb`: 22 manifest rows, 0 `port`.
 mod relation__where_clause {}
 /// `relation/with_test.rb`: 17 manifest rows, 11 `port`.
-mod relation__with {}
+mod relation__with;
 mod relation__update_all_r2;
 mod relation__update_all_r4;
 /// `relations_test.rb`: 310 manifest rows, 111 `port`.

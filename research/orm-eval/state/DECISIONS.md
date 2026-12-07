@@ -162,6 +162,8 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D195 | Unit IJ: `inner_join_association_test`, `left_outer_join_association_test` and the `cascaded_eager_loading_test` remainder (36 rows). A relation scope joined under an alias names the alias (`join_alias`, `left_join_alias`, and a scoped link of a `through` chain read twice); a relation joined again with the same table and condition is one join (Rails' `joins(:posts).left_outer_joins(:posts)`); `join` / `left_join` read a target an earlier join already reads under `<table>_<n>` (the source table and `eager_load` still refuse); a `has_one` / `belongs_to` preload keeps the first row read for each owner, so nested loads read that row's relations only | see `decisions/D195.md` |
 | D200 | Unit AB: `autosave_association_test` (33) and `belongs_to_associations_test` (26) remainders; `#[morph_to(A, B, counter_cache = col)]` (guide §102, `loco-orm/tests/ab_features.rs`); 7 ported, 0 na, 52 known_gap (10 re-slugged to `composite-key-relations`) | see `decisions/D200.md` |
 | D191 | `#[db_enum(int)]`: integer-backed enums (`DbIntEnum`), usable as an STI discriminator; unknown stored integer is `Error::Decode`. | Rails `enum :x, { a: 0, b: 2 }` (SPEC §2.4); closes the `integer-enum` and `sti-integer-discriminator` gaps. |
+| D197 | Unit CD: the `counter_cache_test`, `dirty_test`, `relation_test`, `relation/merging_test` and `null_relation_test` remainders (51 rows). Built: `#[morph_to(A, B, counter_cache = col)]` (a polymorphic child moves its parent's count), `Query::merge` takes the merged query's `from`, an aggregate-only select over an empty set is still sent (one row, `COUNT(*)` is `0`). | see `decisions/D197.md` |
+| D196 | Unit RQ: `Query::excluding`/`excluding_query`, `in_order_of`/`in_order_of_unfiltered`, `Grouped::delete_all`, composite-key bulk delete; 45 rows of delete_all, excluding, field_ordered_values, with | see `decisions/D196.md` |
 
 ## D61 — Absent is a gap, not an exclusion (supersedes D60; reopens D47 and SPEC §11/§12 exclusions)
 
@@ -1249,6 +1251,10 @@ See `research/orm-eval/state/decisions/D195.md`.
 ## D191
 
 See `research/orm-eval/state/decisions/D191.md`.
+
+## D197
+
+See `research/orm-eval/state/decisions/D197.md`.
 ## D194
 
 See `research/orm-eval/state/decisions/D194.md`.

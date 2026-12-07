@@ -424,29 +424,37 @@
       "decision": "D194"
     },
     "IJ": {
-      "status": "merged locally 2176a19 (accepted round 2), verifying",
+      "status": "merged 2176a19 (verify 50 green)",
       "decision": "D195"
     },
     "RQ": {
-      "status": "review round 1 sent back (Unsupported test, in_order_of empty unfiltered -> none, read back after delete_all)",
+      "status": "merged 0e8c30d (verify 51 green)",
       "decision": "D196"
     },
     "CD": {
-      "status": "accepted round 2 @3a56f531, merge after IJ verify",
+      "status": "merged 3def7a7 (verify 50 green)",
       "decision": "D197"
     },
     "FC": {
-      "status": "running session_01GMTETjJp3vyXDvzFgRrafr",
+      "status": "review round 1 sent back (D60 na, self-compare checks, dup/dishonest equivalence, discarded writes); guide \u00a7100 + \u00a7103",
       "decision": "D198"
     },
     "RT": {
-      "status": "running session_01GMTETh5pepd1hQrPZ5LU72",
+      "status": "review round 1 sent back (find_or_create_by semantics; ruling find_by = take, no implicit order; mysql-only dialects; test strength)",
       "decision": "D199"
+    },
+    "AB": {
+      "status": "running session_01GMTETiprYfLdyRa6D2r6Jp",
+      "decision": "D200"
+    },
+    "HM": {
+      "status": "running session_01GMTETfgbNgkAH8Tv23e6wj",
+      "decision": "D201"
     }
   },
   "parked": false,
   "fix_rounds": {},
-  "last_green": 49,
+  "last_green": 51,
   "batch_size": 1000,
   "open_decisions": [],
   "probes": {
@@ -497,6 +505,6 @@
     "url": "https://claude.ai/artifact/QZUpbosLoFdNLrWmRnLazw"
   },
   "verify_34": "failed: V4 hung 3.5h in associations (Postgres) after has_one test_create failed (pre-known_gap commit 437ef87); killed. Harness hang fix delegated as D132.",
-  "next_decision": "D200",
+  "next_decision": "D202",
   "verify_note": "Verify needs CARGO_BUILD_JOBS=1 since CK: conformance lib + lib-test compiled concurrently exceed 15GB (SIGKILL). Shrinking the conformance crate is a batch-boundary item."
 }
