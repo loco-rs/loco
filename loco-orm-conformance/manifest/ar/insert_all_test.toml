@@ -450,8 +450,8 @@ area = "persistence"
 ruby = "test_upsert_all_passing_both_on_duplicate_and_update_only_will_raise_an_error"
 class = "InsertAllTest"
 kind = "def"
-status = "port"
-tags = ["d212:was:compile-fail", "gap:upsert-update-and-set"]
+status = "compile-fail"
+tags = ["d212:was:compile-fail", "d220:compile-fail-probe"]
 
 [[test]]
 id = "insert_all__test_upsert_all_only_updates_the_column_provided_via_update_only"

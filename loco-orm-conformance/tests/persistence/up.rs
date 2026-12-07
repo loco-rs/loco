@@ -39,10 +39,3 @@ async fn insert_all__test_upsert_all_updates_existing_record_by_configured_prima
     unreachable!("known gap: upsert-target-unchecked");
 }
 
-#[tokio::test]
-async fn insert_all__test_upsert_all_passing_both_on_duplicate_and_update_only_will_raise_an_error() {
-    if gap("upsert-update-and-set") {
-        return;
-    }
-    unreachable!("known gap: upsert-update-and-set");
-}

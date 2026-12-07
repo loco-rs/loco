@@ -426,8 +426,8 @@ area = "associations"
 ruby = "test_create_with_inexistent_foreign_key_failing"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "port"
-tags = ["d212:was:compile-fail", "gap:relation-foreign-key-unchecked"]
+status = "compile-fail"
+tags = ["d212:was:compile-fail", "d220:compile-fail-probe"]
 
 [[test]]
 id = "associations__has_one_associations__test_create_when_parent_is_new_raises"

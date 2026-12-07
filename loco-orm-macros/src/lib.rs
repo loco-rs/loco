@@ -107,6 +107,12 @@ fn snake_case(name: &str) -> String {
 }
 
 /// The fixed inflector of SPEC §2.1, applied to the last word.
+/// A relation name as the `u64` const generic of `RelOf` (FNV-1a), so a `through` can name
+/// the type of its `source` relation on the join model.
+fn rel_hash(name: &str) -> u64 {
+    name.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3))
+}
+
 /// The name a `has_many … through` looks for on the join model when `source` is not
 /// written: the relation's name, singular (`tags` reads `tag`).
 fn singular(name: &str) -> String {
@@ -273,6 +279,18 @@ const RESERVED: &[&str] = &[
     "create",
     "update",
     "into_model",
+    // The rest of what `Model`, `Keyed`, `Record` and `Writable` put on a model as `Post::verb`
+    // (D220): a relation of that name would shadow the verb.
+    "becomes",
+    "becomes_as",
+    "unscoped",
+    "touch",
+    "touch_columns",
+    "reload_unscoped",
+    "assoc",
+    "insert_select",
+    "query_constraints_list",
+    "required",
 ];
 
 // ---------------------------------------------------------------------------
@@ -2290,6 +2308,8 @@ impl<'a> Generator<'a> {
                 }
             }
         });
+        let ordered = (self.key.is_some() || !self.composite.is_empty() || !self.implicit.is_empty())
+            .then(|| quote!(impl #p::Ordered for #model {}));
         let keyed = self.key.map(|key| {
             let key_ident = &key.ident;
             let key_ty = &key.ty;
@@ -3008,6 +3028,7 @@ impl<'a> Generator<'a> {
 
             #keyed
             #composite_keyed
+            #ordered
 
             #writable
 
@@ -3221,6 +3242,14 @@ impl<'a> Generator<'a> {
             let target = &relation.target;
             let relation_name = name.to_string();
             decoys.push(quote! { pub enum #name {} });
+            {
+                let hash = rel_hash(&name.unraw().to_string());
+                items.push(quote! {
+                    impl #p::RelOf<#hash> for #model {
+                        type Rel = #name;
+                    }
+                });
+            }
             let mut nested = quote!();
             let (card, key, hops, source_key) = if let Some(through) = &relation.through {
                 let hop_card = if relation.kind == RelationKind::HasMany {
@@ -3419,8 +3448,10 @@ impl<'a> Generator<'a> {
                                 .foreign_key
                                 .clone()
                                 .unwrap_or_else(|| format_ident!("{}_id", self.module));
-                            // TODO(spec §2.3): a renamed foreign-key column on the target.
-                            let column = fk.unraw().to_string();
+                            // The target's column, by its typed constant: a name the target lacks is a
+                            // compile error (Rails: `UnknownAttributeError` at the first write), and a
+                            // renamed column (`#[column(name = ..)]`) is read by its database name.
+                            let column = quote!(#p::foreign_key_column(<#target>::#fk));
                             quote! {
                                 ::std::vec![#p::Hop {
                                     from_table: <#model as #p::Model>::TABLE,
@@ -3619,8 +3650,23 @@ impl<'a> Generator<'a> {
                             },
                             None => quote! {},
                         };
+                        let via = if relation.source_type.is_some() {
+                            quote!(#p::MorphVia)
+                        } else {
+                            let source_name = relation.source.clone().unwrap_or_else(|| match relation.kind {
+                                RelationKind::HasMany => format_ident!("{}", singular(&name.unraw().to_string())),
+                                _ => name.clone(),
+                            });
+                            let hash = rel_hash(&source_name.unraw().to_string());
+                            quote!(<<#through as #p::Relation>::Target as #p::RelOf<#hash>>::Rel)
+                        };
                         items.push(quote! {
+                            // A `through` used as the `source` of another is nested: its writers
+                            // compile and answer `Error::Unsupported` (Rails'
+                            // `ThroughNestedAssociationsAreReadonly`).
+                            impl #p::ThroughSource for #name {}
                             impl #p::ThroughJoin for #name {
+                                type Via = #via;
                                 type Join = <#through as #p::Relation>::Target;
                                 const DEPENDENT: ::core::option::Option<#p::Dependent> = #dependent;
                                 #counter
@@ -3647,6 +3693,7 @@ impl<'a> Generator<'a> {
                     (None, RelationKind::BelongsTo) => {
                         items.push(quote! {
                             impl #p::Parent for #name {}
+                            impl #p::ThroughSource for #name {}
                         });
                         Some(quote!(#p::BelongsToOf))
                     }

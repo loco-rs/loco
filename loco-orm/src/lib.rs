@@ -76,7 +76,7 @@ pub use load::{
 pub use migrate::reflect;
 pub use migrate::reflect::Reflect;
 pub use model::{
-    Callbacks, Column, Draft, Keyed, Model, Op, Record, Required, StiWithin, Writable,
+    Callbacks, Column, Draft, Keyed, Model, Op, Ordered, Record, Required, StiWithin, Writable,
 };
 pub use query::{
     exists, loaded_batches, not_exists, select, Batch, BatchOrder, Clause, Correlated, Grouped,
@@ -118,7 +118,7 @@ pub mod prelude {
     };
     pub use crate::load::RelationOps as _;
     pub use crate::migrate::reflect::Reflect as _;
-    pub use crate::model::{Keyed as _, Model as _, Record as _, Required as _, Writable as _};
+    pub use crate::model::{Keyed as _, Model as _, Ordered as _, Record as _, Required as _, Writable as _};
     pub use crate::query::{Composed as _, InQuery as _, TableAlias as _};
     pub use crate::write::CounterCache as _;
 }
@@ -148,7 +148,7 @@ pub mod __private {
         Present, Value,
     };
     pub use crate::load::{
-        check_inverse, check_single, check_through, check_through_morph, column_name,
+        check_inverse, check_single, check_through, check_through_morph, column_name, foreign_key_column,
         counter_column, default_hop_scope, hops_of, load_by_keys, morph_hop, morph_source_hop,
         owner_only_last, scope_last, uses_inside, uses_of_type, Cardinality, Counted, Habtm, Here,
         Hop, HopScope, Include, Inverse, InverseOf, KeyField, Load, LoadSet, Many, MorphView,
@@ -157,7 +157,7 @@ pub mod __private {
     };
     pub use crate::model::StiWithin;
     pub use crate::model::{
-        Callbacks, Column, ColumnInfo, Draft, FoundRow, Keyed, Model, Morph, MorphTo, Op, OptionalMorph, Writable, require_optional_morph,
+        Callbacks, Column, ColumnInfo, Draft, FoundRow, Keyed, Model, Morph, MorphTo, Op, OptionalMorph, Ordered, Writable, require_optional_morph,
     };
     pub use crate::query::ValuesOf;
     pub use crate::query::{requery, Query, Shaped};
@@ -178,7 +178,7 @@ pub mod __private {
         unique_taken, validate_new, validate_new_with, Assoc, Belongs, BelongsBoth, BelongsMorph, BelongsToOf, Built, Changes,
         Collection, Dependent, Destroy, Graph, HabtmKid, HabtmOf, Has, HasManyOf, HasOneOf,
         InsertMany, IntoChild, Joined, Kid, Kids, ManyRows, NewRow, OneRow, Owns, Parent,
-        PartialRow, Pending, Set, ThroughJoin, ThroughManyOf, ThroughOneOf, Unset, SKIP_VALIDATION,
+        PartialRow, Pending, Set, MorphVia, RelOf, ThroughJoin, ThroughManyOf, ThroughOneOf, ThroughSource, Unset, SKIP_VALIDATION,
     };
     pub use crate::write::{
         nested_flag, nested_key, nested_nullable, NestedModel, NestedParams, NestedRel,

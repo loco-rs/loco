@@ -138,42 +138,41 @@ async fn associations__has_one_associations__test_association_protect_foreign_ke
     check("L685", &ship.pirate_id);
 }
 
-#[tokio::test]
-async fn associations__has_many_associations__test_modifying_a_through_a_has_many_should_raise() {
-    if gap("through-has-many-writer") {
-        return;
-    }
-    unreachable!("known gap: through-has-many-writer");
-}
 
-#[tokio::test]
-async fn associations__has_many_through_associations__test_modifying_has_many_through_has_one_reflection_should_raise() {
-    if gap("through-has-many-writer") {
-        return;
-    }
-    unreachable!("known gap: through-has-many-writer");
-}
+// ---- nested through writers (D220, mapped by D222) -----------------------------------------------
 
+/// `david.subscribers = [..]`, `subscriber_ids=`, `<<`, `delete`, `clear` and `create` on
+/// `has_many :subscribers, through: :subscriptions` (itself `through: :books`): each raises
+/// `HasManyThroughNestedAssociationsAreReadonly`, `Error::Unsupported` here. `build` (L517) has
+/// no counterpart: the through proxy has no `build`, a create shape needs its join row.
 #[tokio::test]
 async fn associations__nested_through_associations__test_nested_has_many_through_writers_should_raise_error() {
-    if gap("nested-through-writer-mapping") {
-        return;
-    }
-    unreachable!("known gap: nested-through-writer-mapping");
+    use loco_orm_conformance::ar::assoc::n1::{Author, Subscriber};
+    let cx = Cx::new(&["authors", "author_addresses", "books", "subscriptions", "subscribers"]).await;
+    let tx = cx.tx().await;
+    let david = Author::find(1, &tx).await.unwrap();
+    let subscriber = Subscriber::query()
+        .filter(Subscriber::nick.eq("alterself"))
+        .one(&tx)
+        .await
+        .unwrap();
+    let subscribers = david.assoc(Author::subscribers);
+    check_err("L497", &subscribers.replace(std::slice::from_ref(&subscriber), &tx).await);
+    check_err("L501", &subscribers.set_ids([subscriber.nick.clone()], &tx).await);
+    check_err("L505", &subscribers.push(&subscriber, &tx).await);
+    check_err("L509", &subscribers.delete(&subscriber, &tx).await);
+    check_err("L513", &subscribers.clear(&tx).await);
+    check_err("L521", &subscribers.create(Subscriber::new().nick("new"), &tx).await);
 }
 
+/// `groucho.nested_member_type = founding` on `has_one :nested_member_type, through: :member_detail,
+/// source: :member_type` (`MemberDetail#member_type` is a through): `HasOneThroughNestedAssociationsAreReadonly`.
 #[tokio::test]
 async fn associations__nested_through_associations__test_nested_has_one_through_writers_should_raise_error() {
-    if gap("nested-through-writer-mapping") {
-        return;
-    }
-    unreachable!("known gap: nested-through-writer-mapping");
-}
-
-#[tokio::test]
-async fn associations__has_one_associations__test_create_with_inexistent_foreign_key_failing() {
-    if gap("relation-foreign-key-unchecked") {
-        return;
-    }
-    unreachable!("known gap: relation-foreign-key-unchecked");
+    use loco_orm_conformance::ar::assoc::n1::{Member, MemberType};
+    let cx = Cx::new(&["members", "member_details", "member_types"]).await;
+    let tx = cx.tx().await;
+    let groucho = Member::find(1, &tx).await.unwrap();
+    let founding = MemberType::find(1, &tx).await.unwrap();
+    check_err("L530", &groucho.assoc(Member::nested_member_type).set(&founding, &tx).await);
 }

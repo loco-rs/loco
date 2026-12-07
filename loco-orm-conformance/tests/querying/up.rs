@@ -15,30 +15,6 @@ async fn relations__test_find_all_using_where_with_relation_with_no_selects_and_
     unreachable!("known gap: composite-keys");
 }
 
-#[tokio::test]
-async fn finder__test_first_without_order_columns() {
-    if gap("keyless-first-last-unordered") {
-        return;
-    }
-    unreachable!("known gap: keyless-first-last-unordered");
-}
-
-#[tokio::test]
-async fn finder__test_last_without_order_columns() {
-    if gap("keyless-first-last-unordered") {
-        return;
-    }
-    unreachable!("known gap: keyless-first-last-unordered");
-}
-
-#[tokio::test]
-async fn finder__test_last_without_order_columns_and_raise_on_missing_required_finder_order_columns_disabled() {
-    if gap("keyless-first-last-unordered") {
-        return;
-    }
-    unreachable!("known gap: keyless-first-last-unordered");
-}
-
 // ---- real ports (D212) ---------------------------------------------------------------------------
 
 use loco_orm_conformance::ar::assoc::Post;
