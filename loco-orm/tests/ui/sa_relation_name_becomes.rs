@@ -12,7 +12,6 @@ pub struct Author {
 #[model(table = "sa_things")]
 pub struct Thing {
     pub id: Id<Thing>,
-    pub author_id: Id<Author>,
 }
 
 fn main() {}

@@ -63,9 +63,26 @@ pub struct Hooks {
     tx_list: RwLock<Vec<TxHook>>,
     dep_list: RwLock<Vec<DepHook>>,
     dep_config: RwLock<DeprecatedAssociations>,
+    /// Upsert conflict targets already checked against the table's unique indexes (D220):
+    /// a target is read once per pool, and only a target that passed is kept.
+    verified_targets: std::sync::Mutex<std::collections::HashSet<String>>,
 }
 
 impl Hooks {
+    pub fn target_verified(&self, key: &str) -> bool {
+        match self.verified_targets.lock() {
+            Ok(set) => set.contains(key),
+            Err(poisoned) => poisoned.into_inner().contains(key),
+        }
+    }
+
+    pub fn verify_target(&self, key: String) {
+        match self.verified_targets.lock() {
+            Ok(mut set) => set.insert(key),
+            Err(poisoned) => poisoned.into_inner().insert(key),
+        };
+    }
+
     pub fn add(&self, hook: Hook) {
         match self.list.write() {
             Ok(mut list) => list.push(hook),

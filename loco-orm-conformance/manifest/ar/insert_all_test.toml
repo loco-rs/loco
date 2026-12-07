@@ -421,7 +421,7 @@ ruby = "test_upsert_all_updates_existing_record_by_configured_primary_key_fails_
 class = "InsertAllTest"
 kind = "def"
 status = "port"
-tags = ["t1e:was:port", "d212:was:compile-fail", "gap:upsert-target-unchecked"]
+tags = ["t1e:was:port", "d212:was:compile-fail"]
 
 [[test]]
 id = "insert_all__test_upsert_all_does_not_update_readonly_attributes"

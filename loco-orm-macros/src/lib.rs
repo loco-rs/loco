@@ -106,15 +106,15 @@ fn snake_case(name: &str) -> String {
     out
 }
 
-/// The fixed inflector of SPEC §2.1, applied to the last word.
 /// A relation name as the `u64` const generic of `RelOf` (FNV-1a), so a `through` can name
 /// the type of its `source` relation on the join model.
 fn rel_hash(name: &str) -> u64 {
     name.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3))
 }
 
-/// The name a `has_many … through` looks for on the join model when `source` is not
-/// written: the relation's name, singular (`tags` reads `tag`).
+/// The fixed inflector of SPEC §2.1, applied to the last word: the name a `has_many … through`
+/// looks for on the join model when `source` is not written, the relation's name, singular
+/// (`tags` reads `tag`).
 fn singular(name: &str) -> String {
     if let Some(stem) = name.strip_suffix("ies") {
         format!("{stem}y")
@@ -290,7 +290,6 @@ const RESERVED: &[&str] = &[
     "assoc",
     "insert_select",
     "query_constraints_list",
-    "required",
 ];
 
 // ---------------------------------------------------------------------------

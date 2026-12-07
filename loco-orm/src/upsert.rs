@@ -323,6 +323,49 @@ impl<M: Writable, S: Updates, R> UpsertOn<M, S, R> {
     }
 }
 
+/// Rails raises `ArgumentError` ("No unique index found for ..") before it sends an upsert
+/// whose conflict target is not the primary key or a unique index. The target is read once
+/// per pool and kept when it passes; a failing target is checked again on the next call, so a
+/// migration that adds the index is seen.
+async fn check_target<M: Model, E: Executor>(
+    target: &[&'static str],
+    partial: bool,
+    db: &E,
+) -> Result<()> {
+    use crate::migrate::reflect::Reflect;
+    if target.is_empty() {
+        return Ok(());
+    }
+    let key = format!("{}\u{1f}{}\u{1f}{partial}", M::TABLE, target.join(","));
+    if db.__target_verified(&key) {
+        return Ok(());
+    }
+    let mut wanted = target.to_vec();
+    wanted.sort_unstable();
+    let same = |columns: &[String]| {
+        let mut columns: Vec<&str> = columns.iter().map(String::as_str).collect();
+        columns.sort_unstable();
+        columns == wanted
+    };
+    let schema = db.schema();
+    let mut found = !partial && same(&schema.primary_key_of::<M>().await?);
+    if !found {
+        found = schema.conflict_indexes(M::TABLE).await?.iter().any(|index| {
+            index.expressions.is_empty()
+                && index.where_clause.is_some() == partial
+                && same(&index.columns)
+        });
+    }
+    if !found {
+        return Err(crate::error::Error::Configuration(format!(
+            "No unique index found for {}",
+            target.join(", ")
+        )));
+    }
+    db.__verified(key);
+    Ok(())
+}
+
 /// The key a row is deduplicated by: its target values, when it sets all of them.
 fn target_key(row: &[(&'static str, Bind)], target: &[&'static str]) -> Option<String> {
     let mut key = String::new();
@@ -452,11 +495,13 @@ impl<M: Writable, S: Ready> UpsertOn<M, S, Bulk> {
     /// their own; inside a transaction they join it.
     ///
     /// # Errors
-    /// Any database error; a target with no unique index behind it is one.
+    /// `Error::Configuration` ("No unique index found for ..", Rails' `ArgumentError`) when the
+    /// target is neither the primary key nor a unique index, before any statement; any database error.
     pub async fn run<E>(self, db: &E) -> Result<u64>
     where
         E: Executor + Suits<MultiStatement>,
     {
+        check_target::<M, E>(&self.target, self.target_where.is_some(), db).await?;
         let asts = self.statements(db.now(), bind_limit(db.dialect()), &[])?;
         crate::write::run_asts(asts, db).await
     }
@@ -470,6 +515,7 @@ impl<M: Writable, S: Ready> UpsertOn<M, S, Bulk> {
     where
         E: Executor + Suits<MultiStatement>,
     {
+        check_target::<M, E>(&self.target, self.target_where.is_some(), db).await?;
         let columns = column_names::<M>();
         let asts = self.statements(db.now(), bind_limit(db.dialect()), &columns)?;
         crate::write::fetch_asts(asts, db, |row| M::__from_row(row, 0)).await
@@ -485,6 +531,7 @@ impl<M: Writable, S: Ready> UpsertOn<M, S, Single> {
     where
         E: Executor + Suits<M::Write>,
     {
+        check_target::<M, E>(&self.target, self.target_where.is_some(), db).await?;
         let dialect = db.dialect();
         let mut written = 0;
         for ast in self.statements(db.now(), bind_limit(dialect), &[])? {
@@ -502,6 +549,7 @@ impl<M: Writable, S: Ready> UpsertOn<M, S, Single> {
     where
         E: Executor + Suits<M::Write>,
     {
+        check_target::<M, E>(&self.target, self.target_where.is_some(), db).await?;
         let dialect = db.dialect();
         let columns = column_names::<M>();
         let mut stored = None;
