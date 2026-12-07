@@ -69,6 +69,7 @@ pub struct QlTopicWithEvent {
 pub struct QlPost {
     pub id: Id<QlPost>,
 }
+crate::ser_model!(QlPost);
 
 /// `Liquid` (`liquid.rb`): `has_many :molecules`.
 #[model(table = "liquid")]

@@ -13,7 +13,7 @@ use std::sync::Arc;
 
 use loco_orm::query_logs::{escape_comment, QueryContext, QueryLogs, Tag, TagFormat, TagName, TagValue};
 use loco_orm::raw;
-use loco_orm_conformance::models::Dashboard;
+use loco_orm_conformance::ar::assoc::t1::Dashboard;
 use loco_orm_conformance::oracle::{check_match, known_gap, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
 

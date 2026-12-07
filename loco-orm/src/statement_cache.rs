@@ -170,7 +170,7 @@ pub struct StatementCache<M: Model, A: Params> {
 impl<M: Model, A: Params> StatementCache<M, A> {
     /// Build the cached query. `build` runs once, now, with a slot for each value the
     /// statement will be called with.
-    pub fn new(build: impl FnOnce(A::Slots) -> Query<M>) -> Self {
+    pub fn new<S>(build: impl FnOnce(A::Slots) -> Query<M, S>) -> Self {
         Self {
             ast: build(A::slots()).into_ast(),
             templates: [Mutex::new(None), Mutex::new(None)],
