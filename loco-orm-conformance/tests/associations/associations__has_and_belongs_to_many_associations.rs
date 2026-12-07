@@ -1490,3 +1490,132 @@ async fn associations__has_and_belongs_to_many_associations__test_singular_assoc
     }
     unreachable!("known gap: association-deprecation");
 }
+
+/// `select_testing_posts` has a `select` scope adding `correctness_marker` (GAPS-PP `partial-select`).
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_habtm_respects_select() {
+    if crate::common::gap("partial-select") {
+        return;
+    }
+    unreachable!("known gap: partial-select");
+}
+
+/// `posts_grouped_by_title`: `group("title").select("title")` (GAPS-PP `partial-select`).
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_find_scoped_grouped() {
+    if crate::common::gap("partial-select") {
+        return;
+    }
+    unreachable!("known gap: partial-select");
+}
+
+/// `well_paid_salary_groups`: `group("developers.salary").having(..).select("SUM(salary) as salary")` (GAPS-PP `partial-select`).
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_find_scoped_grouped_having() {
+    if crate::common::gap("partial-select") {
+        return;
+    }
+    unreachable!("known gap: partial-select");
+}
+
+/// Rails names the second read of the join table `developers_projects_projects_join`; the alias is typed here (GAPS-PP `habtm-join-alias-name`, JS D214).
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_join_table_alias() {
+    if crate::common::gap("habtm-join-alias-name") {
+        return;
+    }
+    unreachable!("known gap: habtm-join-alias-name");
+}
+
+/// `developers_projects_projects_join` and `developers_projects_2` in a string `group` (GAPS-PP `habtm-join-alias-name`, JS D214).
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_join_with_group() {
+    if crate::common::gap("habtm-join-alias-name") {
+        return;
+    }
+    unreachable!("known gap: habtm-join-alias-name");
+}
+
+/// `project.developers << developer` on an unsaved owner, saved with it (GAPS-PP `habtm`).
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_symbols_as_keys() {
+    if crate::common::gap("habtm") {
+        return;
+    }
+    unreachable!("known gap: habtm");
+}
+
+/// `SubDeveloper.new.special_projects << ..` on an unsaved owner and a re-declared association (GAPS-PP `habtm`).
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_redefine_habtm() {
+    if crate::common::gap("habtm") {
+        return;
+    }
+    unreachable!("known gap: habtm");
+}
+
+/// `Professor`/`Course` live in the second test database (GAPS-PP `second-database`).
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_alternate_database() {
+    if crate::common::gap("second-database") {
+        return;
+    }
+    unreachable!("known gap: second-database");
+}
+
+/// `assert_includes developer.sym_special_projects, sp` records the relation SQL text (GAPS-PP `relation-unloaded-sql`).
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_symbol_join_table() {
+    if crate::common::gap("relation-unloaded-sql") {
+        return;
+    }
+    unreachable!("known gap: relation-unloaded-sql");
+}
+
+/// `assert_includes magazine.articles, article` records the relation SQL text (GAPS-PP `relation-unloaded-sql`).
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many_in_a_namespaced_model_pointing_to_a_namespaced_model() {
+    if crate::common::gap("relation-unloaded-sql") {
+        return;
+    }
+    unreachable!("known gap: relation-unloaded-sql");
+}
+
+/// `assert_includes article.tags, tag` records the relation SQL text (GAPS-PP `relation-unloaded-sql`).
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many_in_a_namespaced_model_pointing_to_a_non_namespaced_model() {
+    if crate::common::gap("relation-unloaded-sql") {
+        return;
+    }
+    unreachable!("known gap: relation-unloaded-sql");
+}
+
+/// `developers(:david).shared_computers.first` needs the `computers_developers` fixture rows, which the oracle fixtures do not hold (GAPS-PP `harness-schema-computers_developers`).
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_habtm_with_reflection_using_class_name_and_fixtures() {
+    if crate::common::gap("harness-schema-computers_developers") {
+        return;
+    }
+    unreachable!("known gap: harness-schema-computers_developers");
+}
+
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_custom_join_table() {
+    // `Vertex.reflect_on_association(:sources).join_table`.
+    let info = loco_orm::load::RelationInfo::describe(
+        loco_orm_conformance::ar::dj::habtm::Vertex::sources,
+    );
+    check("L890", &info.join_table);
+}
+
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_association_name_is_the_same_as_join_table_name() {
+    use loco_orm_conformance::ar::dj::habtm::{Job, User};
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let user = User::new().create(&tx).await.unwrap();
+    // `user.jobs_pool.clear` raises nothing and leaves the (empty) relation.
+    user.assoc(User::jobs_pool).clear(&tx).await.unwrap();
+    let rows = user.related(User::jobs_pool).all(&tx).await;
+    check("L981", &crate::common::relation::<Job>("Job", &rows));
+}

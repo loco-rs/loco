@@ -54,14 +54,14 @@ mod associations__has_many_associations;
 /// `associations/has_many_through_associations_test.rb`: 172 manifest rows, 48 `port`.
 mod associations__has_many_through_associations;
 /// `associations/has_many_through_disable_joins_associations_test.rb`: 29 manifest rows, 0 `port`.
-mod associations__has_many_through_disable_joins_associations {}
+mod associations__has_many_through_disable_joins_associations;
 /// `associations/has_one_associations_test.rb`: 105 manifest rows, 23 `port`.
 mod associations__has_one_associations;
 mod has_one_g2;
 /// `associations/has_one_through_associations_test.rb`: 52 manifest rows, 13 `port`.
 mod associations__has_one_through_associations;
 /// `associations/has_one_through_disable_joins_associations_test.rb`: 5 manifest rows, 0 `port`.
-mod associations__has_one_through_disable_joins_associations {}
+mod associations__has_one_through_disable_joins_associations;
 /// `associations/inner_join_association_test.rb`: 31 manifest rows, 15 `port`.
 mod associations__inner_join_association;
 /// `associations/inverse_associations_test.rb`: 93 manifest rows, 35 `port`.

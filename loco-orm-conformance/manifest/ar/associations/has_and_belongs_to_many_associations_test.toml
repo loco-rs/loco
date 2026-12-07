@@ -403,8 +403,7 @@ area = "associations"
 ruby = "test_find_should_append_to_association_order"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(association-scope)"
-decision = "D61"
+status = "na(R03)"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_dynamic_find_all_should_respect_readonly_access"
@@ -494,8 +493,7 @@ area = "associations"
 ruby = "test_symbol_join_table"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(association-scope)"
-decision = "D61"
+status = "port"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_update_columns_after_push_without_duplicate_join_table_rows"
@@ -524,8 +522,7 @@ area = "associations"
 ruby = "test_habtm_respects_select"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(association-scope)"
-decision = "D61"
+status = "port"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_habtm_selects_all_columns_by_default"
@@ -554,8 +551,7 @@ area = "associations"
 ruby = "test_join_middle_table_alias"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(association-scope)"
-decision = "D61"
+status = "na(R03)"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_join_table_alias"
@@ -564,8 +560,7 @@ area = "associations"
 ruby = "test_join_table_alias"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(association-scope)"
-decision = "D61"
+status = "port"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_join_with_group"
@@ -574,8 +569,7 @@ area = "associations"
 ruby = "test_join_with_group"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(association-scope)"
-decision = "D61"
+status = "port"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_find_grouped"
@@ -584,8 +578,7 @@ area = "associations"
 ruby = "test_find_grouped"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(association-scope)"
-decision = "D61"
+status = "na(R03)"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_find_scoped_grouped"
@@ -594,8 +587,7 @@ area = "associations"
 ruby = "test_find_scoped_grouped"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(association-scope)"
-decision = "D61"
+status = "port"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_find_scoped_grouped_having"
@@ -604,8 +596,7 @@ area = "associations"
 ruby = "test_find_scoped_grouped_having"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(association-scope)"
-decision = "D61"
+status = "port"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_get_ids"
@@ -684,8 +675,7 @@ area = "associations"
 ruby = "test_has_many_through_polymorphic_has_manys_works"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(association-scope)"
-decision = "D61"
+status = "na(R14)"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_symbols_as_keys"
@@ -694,8 +684,7 @@ area = "associations"
 ruby = "test_symbols_as_keys"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(association-scope)"
-decision = "D61"
+status = "port"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_dynamic_find_should_respect_association_include"
@@ -804,7 +793,7 @@ area = "associations"
 ruby = "test_custom_join_table"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(association-scope)"
+status = "port"
 decision = "D61"
 
 [[test]]
@@ -814,8 +803,7 @@ area = "associations"
 ruby = "test_has_and_belongs_to_many_in_a_namespaced_model_pointing_to_a_namespaced_model"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(association-scope)"
-decision = "D61"
+status = "port"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many_in_a_namespaced_model_pointing_to_a_non_namespaced_model"
@@ -824,8 +812,7 @@ area = "associations"
 ruby = "test_has_and_belongs_to_many_in_a_namespaced_model_pointing_to_a_non_namespaced_model"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(association-scope)"
-decision = "D61"
+status = "port"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_redefine_habtm"
@@ -834,8 +821,7 @@ area = "associations"
 ruby = "test_redefine_habtm"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(association-scope)"
-decision = "D61"
+status = "port"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_habtm_with_reflection_using_class_name_and_fixtures"
@@ -844,8 +830,7 @@ area = "associations"
 ruby = "test_habtm_with_reflection_using_class_name_and_fixtures"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(association-scope)"
-decision = "D61"
+status = "port"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_with_symbol_class_name"
@@ -854,8 +839,9 @@ area = "associations"
 ruby = "test_with_symbol_class_name"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(association-scope)"
-decision = "D61"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:class-name"]
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_alternate_database"
@@ -864,8 +850,7 @@ area = "associations"
 ruby = "test_alternate_database"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(association-scope)"
-decision = "D61"
+status = "port"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_habtm_scope_can_unscope"
@@ -905,7 +890,7 @@ area = "associations"
 ruby = "test_association_name_is_the_same_as_join_table_name"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(association-scope)"
+status = "port"
 decision = "D61"
 
 [[test]]

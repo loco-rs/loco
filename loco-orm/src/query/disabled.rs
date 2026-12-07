@@ -6,7 +6,7 @@
 //! `WHERE <key> IN (<ids>)`, so what the caller added (`filter`, `order`, `limit`, `count`,
 //! `pluck`) applies to the target as on any query.
 
-use crate::ast::{DisabledLink, SelectAst};
+use crate::ast::SelectAst;
 use crate::error::Result;
 use crate::exec::Executor;
 use crate::load::in_keys;
@@ -41,7 +41,9 @@ impl InMemory {
         };
         let mut slots: Vec<Vec<M>> = self.ids.iter().map(|_| Vec::new()).collect();
         for row in rows {
-            if let Some(at) = key_of(&row).and_then(|k| self.ids.iter().position(|i| *i == k)) {
+            if let Some(at) = key_of(&row)
+                .and_then(|k| self.ids.iter().position(|i| same_key(i, &k)))
+            {
                 slots[at].push(row);
             }
         }
@@ -57,6 +59,30 @@ impl InMemory {
     }
 }
 
+/// Two key values are the same: integers of any width compare by value (a `SMALLINT`, `INTEGER`
+/// and `BIGINT` key read from a column and from a statement agree).
+fn same_key(a: &Bind, b: &Bind) -> bool {
+    let int = |bind: &Bind| match bind {
+        Bind::I16(v) => Some(i64::from(*v)),
+        Bind::I32(v) => Some(i64::from(*v)),
+        Bind::I64(v) => Some(*v),
+        _ => None,
+    };
+    match (a, b) {
+        (Bind::Row(x), Bind::Row(y)) => {
+            x.len() == y.len() && x.iter().zip(y).all(|(l, r)| same_key(l, r))
+        }
+        _ => match (int(a), int(b)) {
+            (Some(l), Some(r)) => l == r,
+            _ => a == b,
+        },
+    }
+}
+
+fn has(list: &[Bind], bind: &Bind) -> bool {
+    list.iter().any(|item| same_key(item, bind))
+}
+
 /// `key IN (ids)`, `key = id` for one.
 fn key_filter(cols: &[&'static str], table: &'static str, ids: &[Bind]) -> Node {
     let nodes: Vec<Node> = cols.iter().map(|c| Node::column(table, c)).collect();
@@ -69,10 +95,6 @@ fn key_filter(cols: &[&'static str], table: &'static str, ids: &[Bind]) -> Node 
         return crate::load::eq_key(first, ids[0].clone());
     }
     in_keys(first, ids.iter().cloned())
-}
-
-fn is_composite(link: &DisabledLink) -> bool {
-    link.key_cols.len() > 1
 }
 
 /// Read the links before the last and rewrite `ast` to read the last. `None` when the query is
@@ -134,7 +156,6 @@ pub(crate) async fn resolve<E: Executor>(ast: &mut SelectAst, db: &E) -> Result<
         Some(own) => keyed.and(own),
         None => keyed,
     });
-    let _ = is_composite;
     if !disabled.memory_order {
         return Ok(None);
     }
@@ -179,7 +200,7 @@ pub(crate) async fn preload_rows<R: crate::load::Relation, E: Executor>(
     let mut layers: Vec<Vec<(Bind, Bind)>> = Vec::new();
     let mut current: Vec<Bind> = Vec::new();
     for key in keys {
-        if !current.contains(key) {
+        if !has(&current, key) {
             current.push(key.clone());
         }
     }
@@ -206,7 +227,7 @@ pub(crate) async fn preload_rows<R: crate::load::Relation, E: Executor>(
             ) else {
                 continue;
             };
-            if !next.contains(&to) {
+            if !has(&next, &to) {
                 next.push(to.clone());
             }
             pairs.push((from, to));
@@ -247,7 +268,7 @@ pub(crate) async fn preload_rows<R: crate::load::Relation, E: Executor>(
         for layer in &layers {
             let mut next: Vec<Bind> = Vec::new();
             for (from, to) in layer {
-                if ids.contains(from) && !next.contains(to) {
+                if has(&ids, from) && !has(&next, to) {
                     next.push(to.clone());
                 }
             }
@@ -255,7 +276,7 @@ pub(crate) async fn preload_rows<R: crate::load::Relation, E: Executor>(
         }
         let owner_key = <R::Key as SqlType>::from_bind(owner);
         for (target, key) in &targets {
-            if ids.contains(key) {
+            if has(&ids, key) {
                 out.push((target.clone(), owner_key.clone()));
             }
         }

@@ -123,8 +123,18 @@ fn bodies(rows: &[Comment]) -> Vec<&str> {
     rows.iter().map(|c| c.body.as_str()).collect()
 }
 
+/// The example of the guide page (§127).
+async fn guide_page(db: &Db, mary: &Author) -> Result<()> {
+    let rows = mary.related(Author::no_joins_comments).order_by(Comment::id.asc()).all(db).await?;
+    assert_eq!(bodies(&rows), ["c1", "c2", "c3"]);
+    let n = mary.related(Author::no_joins_comments).count(db).await?;
+    assert_eq!(n, 3);
+    Ok(())
+}
+
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let (mary, bob) = seed(db, ddl).await?;
+    guide_page(db, &mary).await?;
     let key = |sql: &str| sql.replace('"', "");
 
     // Two statements, no JOIN, the same rows as the joined read.

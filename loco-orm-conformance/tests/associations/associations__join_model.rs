@@ -1275,3 +1275,12 @@ mod sti {
         check("L106", &tagging.ser()["attributes"]["taggable_type"]);
     }
 }
+
+/// `authors_with_select` is `has_many :through` with `select("authors.*, categorizations.post_id")`: a record with a column of the join table (GAPS-PP `partial-select`).
+#[tokio::test]
+async fn associations__join_model__test_create_through_has_many_with_piggyback() {
+    if crate::common::gap("partial-select") {
+        return;
+    }
+    unreachable!("known gap: partial-select");
+}
