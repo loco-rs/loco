@@ -111,6 +111,12 @@ pub trait Cardinality: Send + Sync + 'static {
         items: Vec<T>,
         model: &'static str,
     ) -> Result<Self::Wrap<T>>;
+    /// What `record.related(rel)` answers: a [`Query`], or a [`ReadonlyQuery`](crate::ReadonlyQuery)
+    /// for a relation declared `readonly` (D219).
+    #[doc(hidden)]
+    type Rows<M: Model>;
+    #[doc(hidden)]
+    fn rows<M: Model>(query: Query<M>) -> Self::Rows<M>;
     /// The wrapped form of exactly one item.
     #[doc(hidden)]
     fn single<T: Clone + Debug + Send + Sync + 'static>(item: T) -> Self::Wrap<T>;
@@ -146,6 +152,10 @@ pub struct Many;
 
 impl Cardinality for One {
     const SINGLE: bool = true;
+    type Rows<M: Model> = Query<M>;
+    fn rows<M: Model>(query: Query<M>) -> Self::Rows<M> {
+        query
+    }
     type Wrap<T: Clone + Debug + Send + Sync + 'static> = T;
     fn single<T: Clone + Debug + Send + Sync + 'static>(item: T) -> T {
         item
@@ -164,6 +174,10 @@ impl Cardinality for One {
 
 impl Cardinality for OptionalOne {
     const SINGLE: bool = true;
+    type Rows<M: Model> = Query<M>;
+    fn rows<M: Model>(query: Query<M>) -> Self::Rows<M> {
+        query
+    }
     type Wrap<T: Clone + Debug + Send + Sync + 'static> = Option<T>;
     fn single<T: Clone + Debug + Send + Sync + 'static>(item: T) -> Option<T> {
         Some(item)
@@ -191,6 +205,10 @@ pub struct Frozen<C>(std::marker::PhantomData<fn() -> C>);
 
 impl<C: Cardinality> Cardinality for Frozen<C> {
     const SINGLE: bool = C::SINGLE;
+    type Rows<M: Model> = crate::query::ReadonlyQuery<M>;
+    fn rows<M: Model>(query: Query<M>) -> Self::Rows<M> {
+        query.readonly()
+    }
     type Wrap<T: Clone + Debug + Send + Sync + 'static> = C::Wrap<crate::query::Readonly<T>>;
     fn single<T: Clone + Debug + Send + Sync + 'static>(item: T) -> Self::Wrap<T> {
         C::single(crate::query::Readonly::new(item))
@@ -217,6 +235,10 @@ impl<C: SingleCard> SingleCard for Frozen<C> {}
 
 impl Cardinality for Many {
     const SINGLE: bool = false;
+    type Rows<M: Model> = Query<M>;
+    fn rows<M: Model>(query: Query<M>) -> Self::Rows<M> {
+        query
+    }
     type Wrap<T: Clone + Debug + Send + Sync + 'static> = Vec<T>;
     fn single<T: Clone + Debug + Send + Sync + 'static>(item: T) -> Vec<T> {
         vec![item]

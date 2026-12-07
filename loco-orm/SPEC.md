@@ -3071,6 +3071,7 @@ The methods of the types above that no row of §§11.1–11.3 spells out, groupe
 | 28 | operator names `where("votes >= ?")` | `ge`, `le` | Rust's `PartialOrd` names |
 | 29 | regex validations (`format:`) | `with = fn` | no regex engine inside the ORM |
 | 30 | `find_each` ignores order silently | `find_each` / `find_in_batches` go in key order and require a key | same behaviour, typed precondition |
+| 31 | `Model.suppress { .. }`: `save` returns `true` and persists nothing | `db.suppress::<M>()` is an executor; a `create` or `update` through it answers `Err(Error::Suppressed { model })` (D219) | a typed write returns the row it persisted, and cannot claim a row it never wrote; the caller (or a hook) that wants Rails' silent no-op matches the error |
 
 ---
 

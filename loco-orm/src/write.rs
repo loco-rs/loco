@@ -555,8 +555,6 @@ pub async fn unique_taken<M: Model, E: Executor>(
     crate::query::exists_rows::<E>(ast, false, db).await
 }
 
-/// The rules over every row of a bulk write (Rails' `insert_all` runs none; D96 runs the
-/// rules that need no query, like `insert_many` did for `NOT NULL`).
 /// `#[column(normalize = f)]` over the values a create shape holds (D219).
 #[doc(hidden)]
 pub fn normalize_binds<M: Model>(values: &mut [(&'static str, Bind)]) {
@@ -567,6 +565,8 @@ pub fn normalize_binds<M: Model>(values: &mut [(&'static str, Bind)]) {
     }
 }
 
+/// The rules over every row of a bulk write (Rails' `insert_all` runs none; D96 runs the
+/// rules that need no query, like `insert_many` did for `NOT NULL`).
 pub(crate) fn check_rows<M: Model>(rows: &mut [Vec<(&'static str, Bind)>]) -> Result<()> {
     for row in rows {
         let (skip, contexts) = take_marks(row);

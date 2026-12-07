@@ -1047,14 +1047,15 @@ pub trait Record: Keyed {
     }
 
     /// A query over the rows a relation reaches from this record.
-    fn related<R>(&self, _relation: R) -> Query<R::Target>
+    fn related<R>(&self, _relation: R) -> <R::Card as crate::load::Cardinality>::Rows<R::Target>
     where
         R: Relation<Source = Self>,
     {
-        match R::source_key(self) {
+        use crate::load::Cardinality;
+        R::Card::rows(match R::source_key(self) {
             Some(key) => crate::query::related_query_of::<R>(self, &key),
             None => Query::<R::Target>::new().none(),
-        }
+        })
     }
 }
 

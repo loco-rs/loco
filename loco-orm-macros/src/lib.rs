@@ -3275,7 +3275,7 @@ impl<'a> Generator<'a> {
                             let method = format_ident!("{}", name);
                             let op = format_ident!("{}", op);
                             let doc = format!("`self {sign} v`; see `Compare::{name}`.");
-                            if !order && field.normalize.is_some() {
+                            if field.normalize.is_some() {
                                 // `#[column(normalize = ..)]`: `eq` / `ne` are generated with the
                                 // normalizer (`normalize_cmp`).
                                 quote! {}
@@ -4577,6 +4577,36 @@ impl<'a> Generator<'a> {
                         let __blank = false;
                     }
                 };
+                let bound = if f.nullable {
+                    quote! {
+                        let ::core::option::Option::Some(__n) = #path(value.into()) else {
+                            return #p::Cond::any_of(::core::iter::empty());
+                        };
+                    }
+                } else {
+                    quote! { let __n = #path(value.into()); }
+                };
+                let like = if type_text(ty) == "String" {
+                    quote! {
+                        /// `self LIKE pattern` through the column's normalizer.
+                        #[must_use]
+                        pub fn like(self, pattern: impl ::core::convert::Into<#ty>) -> #p::Cond<<Self as #p::IntoExpr>::Scope> {
+                            let value = pattern;
+                            #bound
+                            #p::Text::like(self, __n)
+                        }
+
+                        /// `self NOT LIKE pattern` through the column's normalizer.
+                        #[must_use]
+                        pub fn not_like(self, pattern: impl ::core::convert::Into<#ty>) -> #p::Cond<<Self as #p::IntoExpr>::Scope> {
+                            let value = pattern;
+                            #bound
+                            #p::Text::not_like(self, __n)
+                        }
+                    }
+                } else {
+                    quote! {}
+                };
                 Some(quote! {
                     impl #module::#ident {
                         /// `where(col: value)` through `#[column(normalize = ..)]` (Rails normalizes
@@ -4593,6 +4623,72 @@ impl<'a> Generator<'a> {
                             let __n = #norm;
                             #one_ne
                         }
+
+                        /// `not_in_list` through the column's normalizer.
+                        #[must_use]
+                        pub fn not_in_list<I, V>(self, values: I) -> #p::Cond<<Self as #p::IntoExpr>::Scope>
+                        where
+                            I: ::core::iter::IntoIterator<Item = V>,
+                            V: ::core::convert::Into<#ty>,
+                        {
+                            #many
+                            let __out = #p::Compare::not_in_list(self, __list);
+                            if __blank {
+                                #p::Cond::all_of([__out, #p::Compare::is_not_null(self)])
+                            } else {
+                                __out
+                            }
+                        }
+
+                        /// `self > value` through the column's normalizer; a value that
+                        /// normalizes to nothing compares with NULL, which matches no row.
+                        #[must_use]
+                        pub fn gt(self, value: impl ::core::convert::Into<#ty>) -> #p::Cond<<Self as #p::IntoExpr>::Scope> {
+                            #bound
+                            #p::Compare::gt(self, __n)
+                        }
+
+                        /// `self >= value` through the column's normalizer.
+                        #[must_use]
+                        pub fn ge(self, value: impl ::core::convert::Into<#ty>) -> #p::Cond<<Self as #p::IntoExpr>::Scope> {
+                            #bound
+                            #p::Compare::ge(self, __n)
+                        }
+
+                        /// `self < value` through the column's normalizer.
+                        #[must_use]
+                        pub fn lt(self, value: impl ::core::convert::Into<#ty>) -> #p::Cond<<Self as #p::IntoExpr>::Scope> {
+                            #bound
+                            #p::Compare::lt(self, __n)
+                        }
+
+                        /// `self <= value` through the column's normalizer.
+                        #[must_use]
+                        pub fn le(self, value: impl ::core::convert::Into<#ty>) -> #p::Cond<<Self as #p::IntoExpr>::Scope> {
+                            #bound
+                            #p::Compare::le(self, __n)
+                        }
+
+                        /// `low <= self <= high` through the column's normalizer.
+                        #[must_use]
+                        pub fn between(
+                            self,
+                            low: impl ::core::convert::Into<#ty>,
+                            high: impl ::core::convert::Into<#ty>,
+                        ) -> #p::Cond<<Self as #p::IntoExpr>::Scope> {
+                            let __lo = {
+                                let value = low;
+                                #bound
+                                __n
+                            };
+                            let __hi = {
+                                let value = high;
+                                #bound
+                                __n
+                            };
+                            #p::Compare::between(self, __lo, __hi)
+                        }
+                        #like
 
                         /// `where(col: [values])` through the column's normalizer; a value that
                         /// normalizes to nothing adds `OR col IS NULL`.

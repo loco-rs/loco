@@ -154,7 +154,7 @@ pub mod __private {
         arithmetic, compare, compare_ordered, morph_any, morph_any_opt, morph_eq, morph_in_query, morph_is, morph_none,
         morph_some, Arith, MorphAssign,
         Assign, AssignExpr, Cmp, Comparand, Compare, Cond, Expr, Fragment, IntoExpr, Operand,
-        Present, Value,
+        Present, Text, Value,
     };
     pub use crate::load::{
         check_inverse, check_single, check_through, check_through_morph, column_name,
