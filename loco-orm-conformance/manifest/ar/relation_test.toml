@@ -121,8 +121,9 @@ area = "querying"
 ruby = "test_create_with_value"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "deferred(create-with)"
-tags = ["spec-gap:12.7"]
+status = "na(R17)"
+decision = "D205"
+tags = ["spec-gap:12.7", "d217:was:deferred(create-with)", "spec:type-guaranteed:create-with-key"]
 
 [[test]]
 id = "relation__test_create_with_value_with_wheres"
@@ -557,8 +558,9 @@ area = "querying"
 ruby = "test_can_unscope_empty_IN"
 class = "ActiveRecord::RelationTest"
 kind = "test"
-status = "deferred(unscope)"
-tags = ["spec-gap:11:unscope"]
+status = "port"
+decision = "D217"
+tags = ["spec-gap:11:unscope", "d217:was:deferred(unscope)"]
 
 [[test]]
 id = "relation__test_no_queries_on_empty_relation_exists"

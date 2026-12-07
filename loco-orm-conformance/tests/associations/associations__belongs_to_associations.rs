@@ -808,3 +808,70 @@ async fn associations__belongs_to_associations__test_natural_assignment() {
     }
     unreachable!("known gap: sequence-order");
 }
+
+// ---- unit DS (D217): `create_with` through a belongs_to ----------------------------------------------
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_attributes_are_being_set_when_initialized_from_belongs_to_association_with_where_clause(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `accounts(:signals37).build_firm(name: "Apple")`: the shape reads back what it was given.
+    let signals37 = Account::find(Id::new(loco_orm_conformance::fixtures::accounts::SIGNALS37), &tx)
+        .await
+        .unwrap();
+    let new_firm = signals37
+        .assoc(Account::firm)
+        .build(Company::new().name("Apple"));
+    check("L1278", &new_firm.get(Company::name));
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_attributes_are_set_without_error_when_initialized_from_belongs_to_association_with_array_in_where_clause(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Account.where(credit_limit: [50, 60]).new`: an array is no default for the new row.
+    let new_account = Account::filter(Account::credit_limit.in_list([50, 60])).build(Account::new());
+    check("L1283", &new_account.get(Account::credit_limit));
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_create_with_conditions() {
+    use loco_orm_conformance::ar::ds::DsClient;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `client.create_bob_firm`: the association's `where name: "Bob"` is the new firm's name.
+    let client = DsClient::find(
+        Id::new(loco_orm_conformance::fixtures::companies::SECOND_CLIENT),
+        &tx,
+    )
+    .await
+    .unwrap();
+    let (_, firm) = client
+        .assoc(DsClient::bob_firm)
+        .create(Company::new(), &tx)
+        .await
+        .unwrap();
+    check("L1496", &firm.name);
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_create_bang_with_conditions() {
+    use loco_orm_conformance::ar::ds::DsClient;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `create_bob_firm!` is the same create: a failed save is the `Err` of the one method.
+    let client = DsClient::find(
+        Id::new(loco_orm_conformance::fixtures::companies::SECOND_CLIENT),
+        &tx,
+    )
+    .await
+    .unwrap();
+    let (_, firm) = client
+        .assoc(DsClient::bob_firm)
+        .create(Company::new(), &tx)
+        .await
+        .unwrap();
+    check("L1503", &firm.name);
+}

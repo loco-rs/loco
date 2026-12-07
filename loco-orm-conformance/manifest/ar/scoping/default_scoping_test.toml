@@ -791,9 +791,9 @@ area = "querying"
 ruby = "test_create_with_nested_attributes"
 class = "DefaultScopingTest"
 kind = "def"
-status = "deferred(create-with)"
-decision = "D124"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D217"
+tags = ["was:na(R18)", "d217:was:deferred(create-with)"]
 
 [[test]]
 id = "scoping__default_scoping__test_create_with_empty_hash_will_not_reset"

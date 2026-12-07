@@ -1174,6 +1174,19 @@ pub struct Include<R: Relation, N = ()> {
     _relation: PhantomData<fn() -> R>,
 }
 
+impl<R: Relation, N: Clone> Clone for Include<R, N> {
+    fn clone(&self) -> Self {
+        Self {
+            nested: self.nested.clone(),
+            filter: self.filter.clone(),
+            order: self.order.clone(),
+            joined: self.joined,
+            pool: self.pool.clone(),
+            _relation: PhantomData,
+        }
+    }
+}
+
 impl<R: Relation> Include<R, ()> {
     fn new() -> Self {
         Self {

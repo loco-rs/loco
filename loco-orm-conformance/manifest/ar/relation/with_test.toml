@@ -146,8 +146,9 @@ area = "querying"
 ruby = "test_unscoping"
 class = "ActiveRecord::WithTest"
 kind = "def"
-status = "deferred(unscope)"
-tags = ["spec-gap:11:unscope"]
+status = "port"
+decision = "D217"
+tags = ["spec-gap:11:unscope", "d217:was:deferred(unscope)"]
 
 [[test]]
 id = "relation__with__test_common_table_expressions_are_unsupported"

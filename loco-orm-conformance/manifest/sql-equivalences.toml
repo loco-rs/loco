@@ -5809,6 +5809,8 @@ loco = "SELECT \"aircraft\" . \"id\" , \"aircraft\" . \"name\" , \"aircraft\" . 
 [[equivalent]]
 test = "readonly__test_has_many_find_readonly"
 key = "L99"
+test = "scoping__relation_scoping__test_scoped_create_with_where"
+key = "L221"
 dialect = "all"
 reason = "star-vs-columns+bind-vs-literal"
 rails = 'SELECT "comments".* FROM "comments" WHERE "comments"."post_id" = 1'
@@ -5821,6 +5823,36 @@ dialect = "all"
 reason = "star-vs-columns+bind-vs-literal"
 rails = 'SELECT "people".* FROM "people" INNER JOIN "readers" ON "people"."id" = "readers"."person_id" WHERE "readers"."post_id" = 1'
 loco = 'SELECT "people"."id", "people"."first_name", "people"."primary_contact_id", "people"."gender", "people"."number1_fan_id", "people"."lock_version", "people"."comments", "people"."followers_count", "people"."friends_too_count", "people"."best_friend_id", "people"."best_friend_of_id", "people"."insures", "people"."born_at", "people"."cars_count", "people"."created_at", "people"."updated_at" FROM "people" INNER JOIN "readers" ON "people"."id" = "readers"."person_id" WHERE "readers"."post_id" = ?'
+test = "scoping__relation_scoping__test_scoped_create_with_where_with_array"
+key = "L231"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "comments".* FROM "comments" WHERE "comments"."post_id" = 1'
+loco = 'SELECT "comments"."id", "comments"."post_id", "comments"."body", "comments"."type", "comments"."label", "comments"."tags_count", "comments"."children_count", "comments"."parent_id", "comments"."author_type", "comments"."author_id", "comments"."resource_id", "comments"."resource_type", "comments"."origin_id", "comments"."origin_type", "comments"."developer_id", "comments"."updated_at", "comments"."deleted_at", "comments"."comments", "comments"."company" FROM "comments" WHERE "comments"."post_id" = ?'
+
+[[equivalent]]
+test = "scoping__relation_scoping__test_scoped_create_with_where_with_range"
+key = "L241"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "comments".* FROM "comments" WHERE "comments"."post_id" = 1'
+loco = 'SELECT "comments"."id", "comments"."post_id", "comments"."body", "comments"."type", "comments"."label", "comments"."tags_count", "comments"."children_count", "comments"."parent_id", "comments"."author_type", "comments"."author_id", "comments"."resource_id", "comments"."resource_type", "comments"."origin_id", "comments"."origin_type", "comments"."developer_id", "comments"."updated_at", "comments"."deleted_at", "comments"."comments", "comments"."company" FROM "comments" WHERE "comments"."post_id" = ?'
+
+[[equivalent]]
+test = "scoping__relation_scoping__test_scoped_create_with_create_with"
+key = "L250"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "comments".* FROM "comments" WHERE "comments"."post_id" = 1'
+loco = 'SELECT "comments"."id", "comments"."post_id", "comments"."body", "comments"."type", "comments"."label", "comments"."tags_count", "comments"."children_count", "comments"."parent_id", "comments"."author_type", "comments"."author_id", "comments"."resource_id", "comments"."resource_type", "comments"."origin_id", "comments"."origin_type", "comments"."developer_id", "comments"."updated_at", "comments"."deleted_at", "comments"."comments", "comments"."company" FROM "comments" WHERE "comments"."post_id" = ?'
+
+[[equivalent]]
+test = "scoping__relation_scoping__test_scoped_create_with_create_with_has_higher_priority"
+key = "L259"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "comments".* FROM "comments" WHERE "comments"."post_id" = 1'
+loco = 'SELECT "comments"."id", "comments"."post_id", "comments"."body", "comments"."type", "comments"."label", "comments"."tags_count", "comments"."children_count", "comments"."parent_id", "comments"."author_type", "comments"."author_id", "comments"."resource_id", "comments"."resource_type", "comments"."origin_id", "comments"."origin_type", "comments"."developer_id", "comments"."updated_at", "comments"."deleted_at", "comments"."comments", "comments"."company" FROM "comments" WHERE "comments"."post_id" = ?'
 # D210: the pinned trace's wall-clock instant (volatile in Rails) is bound by the port;
 # the bound value must equal the recorded literal (D73).
 [[equivalent]]
