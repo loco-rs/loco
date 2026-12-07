@@ -6,3 +6,4 @@ fn rekey_a_whole_query() {
 }
 
 fn main() {}
+// probe-expects: E0599

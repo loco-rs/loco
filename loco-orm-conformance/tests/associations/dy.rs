@@ -6,8 +6,8 @@
 //! nothing sends no statement and answers one with no changes.
 
 use crate::common::gap;
-use loco_orm_conformance::ar::cr::{CrBook, CrOrder};
 use loco_orm_conformance::ar::assoc::Client;
+use loco_orm_conformance::ar::cr::{CrBook, CrOrder};
 use loco_orm_conformance::ar::dy::DyFirmCompany;
 use loco_orm_conformance::prelude::*;
 
@@ -27,10 +27,7 @@ async fn associations__belongs_to_associations__test_eager_loading_wont_mutate_o
         .unwrap()
         .unwrap();
     let owner: Client = Clone::clone(&*eager);
-    check(
-        "L89",
-        &!owner.change().will_save_change_to(Client::firm_id),
-    );
+    check("L89", &!owner.change().will_save_change_to(Client::firm_id));
     // `Client.preload(:firm_with_basic_id).first`.
     let preloaded = Client::query()
         .order_by(Client::id)
@@ -40,10 +37,7 @@ async fn associations__belongs_to_associations__test_eager_loading_wont_mutate_o
         .unwrap()
         .unwrap();
     let owner: Client = Clone::clone(&*preloaded);
-    check(
-        "L92",
-        &!owner.change().will_save_change_to(Client::firm_id),
-    );
+    check("L92", &!owner.change().will_save_change_to(Client::firm_id));
 }
 
 #[tokio::test]
@@ -120,7 +114,10 @@ async fn associations__belongs_to_associations__test_tracking_change_for_composi
     // `refute book.order_changed?` after the save: the stored record has nothing pending.
     check(
         "L1803",
-        &saved.into_record().change().association_changed(CrBook::order),
+        &saved
+            .into_record()
+            .change()
+            .association_changed(CrBook::order),
     );
 }
 
@@ -130,7 +127,8 @@ async fn associations__belongs_to_associations__test_tracking_change_for_composi
 // (`belongs-to-required-fk`, `GAPS-PP.md`).
 
 #[tokio::test]
-async fn associations__belongs_to_associations__test_runs_parent_presence_check_if_parent_changed_or_nil() {
+async fn associations__belongs_to_associations__test_runs_parent_presence_check_if_parent_changed_or_nil(
+) {
     if gap("belongs-to-required-fk") {
         return;
     }
@@ -138,7 +136,8 @@ async fn associations__belongs_to_associations__test_runs_parent_presence_check_
 }
 
 #[tokio::test]
-async fn associations__belongs_to_associations__test_skips_parent_presence_check_if_parent_has_not_changed() {
+async fn associations__belongs_to_associations__test_skips_parent_presence_check_if_parent_has_not_changed(
+) {
     if gap("belongs-to-required-fk") {
         return;
     }
@@ -146,7 +145,8 @@ async fn associations__belongs_to_associations__test_skips_parent_presence_check
 }
 
 #[tokio::test]
-async fn associations__belongs_to_associations__test_skips_parent_presence_check_for_composite_foreign_key_if_parent_has_not_changed() {
+async fn associations__belongs_to_associations__test_skips_parent_presence_check_for_composite_foreign_key_if_parent_has_not_changed(
+) {
     if gap("belongs-to-required-fk") {
         return;
     }
@@ -154,7 +154,8 @@ async fn associations__belongs_to_associations__test_skips_parent_presence_check
 }
 
 #[tokio::test]
-async fn associations__belongs_to_associations__test_validates_composite_foreign_key_belongs_to_when_foreign_key_column_changes() {
+async fn associations__belongs_to_associations__test_validates_composite_foreign_key_belongs_to_when_foreign_key_column_changes(
+) {
     if gap("belongs-to-required-fk") {
         return;
     }
@@ -179,7 +180,8 @@ const THROUGH_FIXTURES: &[&str] = &[
 ];
 
 #[tokio::test]
-async fn associations__has_one_through_associations__test_has_one_through_nonpreload_eagerloading() {
+async fn associations__has_one_through_associations__test_has_one_through_nonpreload_eagerloading()
+{
     let cx = Cx::new(THROUGH_FIXTURES).await;
     let tx = cx.tx().await;
     // `includes: :club, where: ["members.name = ?", "Groucho Marx"], order: "clubs.name"` is one
@@ -276,12 +278,15 @@ use loco_orm_conformance::ar::dy::DyComment;
 
 #[tokio::test]
 #[allow(unused_variables)]
-async fn reflection__test_belongs_to_reflection_with_query_constraints_infers_correct_foreign_key() {
+async fn reflection__test_belongs_to_reflection_with_query_constraints_infers_correct_foreign_key()
+{
     let cx = Cx::new(&[]).await;
     // `Sharded::Comment.reflect_on_association(:blog).foreign_key`: one column.
     check(
         "L696",
-        &RelationInfo::describe(DyComment::blog).foreign_key.map(RelColumn::name),
+        &RelationInfo::describe(DyComment::blog)
+            .foreign_key
+            .map(RelColumn::name),
     );
     // `:blog_post`'s foreign key is the pair `["blog_id", "blog_post_id"]`.
     check("L697", &foreign_key_columns(DyComment::blog_post));

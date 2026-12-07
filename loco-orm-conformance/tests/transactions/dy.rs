@@ -13,9 +13,7 @@ use loco_orm_conformance::prelude::*;
 const FIXTURES: &[&str] = &["topics"];
 
 /// `topic.changes["title"]`: `[was, now]`.
-fn title_change(
-    change: Option<(Option<String>, Option<String>)>,
-) -> Vec<Option<String>> {
+fn title_change(change: Option<(Option<String>, Option<String>)>) -> Vec<Option<String>> {
     change.map_or_else(Vec::new, |(was, now)| vec![was, now])
 }
 
@@ -43,10 +41,7 @@ async fn transactions__test_rollback_dirty_changes() {
         .await
         .unwrap();
     let dirty = saved.rolled_back(topic);
-    check(
-        "L221",
-        &title_change(dirty.attribute_change(Topic::title)),
-    );
+    check("L221", &title_change(dirty.attribute_change(Topic::title)));
 }
 
 #[tokio::test]
@@ -64,10 +59,7 @@ async fn transactions__test_rollback_dirty_changes_multiple_saves() {
         .await
         .unwrap();
     let dirty = saved.rolled_back(topic);
-    check(
-        "L348",
-        &title_change(dirty.attribute_change(Topic::title)),
-    );
+    check("L348", &title_change(dirty.attribute_change(Topic::title)));
 }
 
 #[tokio::test]
@@ -84,17 +76,11 @@ async fn transactions__test_rollback_dirty_changes_then_retry_save() {
         .await
         .unwrap();
     let dirty = saved.rolled_back(topic);
-    check(
-        "L360",
-        &title_change(dirty.attribute_change(Topic::title)),
-    );
+    check("L360", &title_change(dirty.attribute_change(Topic::title)));
     // `assert topic.save`.
     let retried = dirty.update_saved(&tx).await.unwrap();
     check("L362", &retried.has_saved_changes());
-    check(
-        "L364",
-        &title_change(retried.saved_change_to(Topic::title)),
-    );
+    check("L364", &title_change(retried.saved_change_to(Topic::title)));
     let reloaded = Topic::find(Id::new(topics::FIFTH), &tx).await.unwrap();
     check("L365", &reloaded.title);
 }
@@ -119,10 +105,7 @@ async fn transactions__test_rollback_dirty_changes_then_retry_save_on_new_record
     // `assert topic.save`.
     let created = draft().create_saved(&tx).await.unwrap();
     check("L379", &created.has_saved_changes());
-    check(
-        "L381",
-        &title_change(created.saved_change_to(Topic::title)),
-    );
+    check("L381", &title_change(created.saved_change_to(Topic::title)));
     let reloaded = Topic::find(created.id, &tx).await.unwrap();
     check("L382", &reloaded.title);
 }

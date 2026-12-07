@@ -5,7 +5,8 @@ use loco_orm_conformance::ar::dy::DyReply;
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
-async fn validations__uniqueness_validation__test_validate_uniqueness_with_composed_attribute_scope() {
+async fn validations__uniqueness_validation__test_validate_uniqueness_with_composed_attribute_scope(
+) {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
     // `ReplyWithTitleObject.create "title" => "r1", "content" => "hello world"`: valid.

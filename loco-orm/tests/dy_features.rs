@@ -135,7 +135,13 @@ async fn guide_rekey() {
 #[tokio::test]
 async fn rekey_of_a_composite_key_takes_the_tuple() {
     for db in databases("dy_rekey_cpk").await {
-        let book = Book::new().author_id(3).id(4).title("t").create(&db).await.unwrap();
+        let book = Book::new()
+            .author_id(3)
+            .id(4)
+            .title("t")
+            .create(&db)
+            .await
+            .unwrap();
         let change = book.clone().change().rekey((42, 42));
         assert_eq!(change.attribute_was(Book::id), Some(4));
         assert_eq!(change.attribute(Book::id), Some(42));
@@ -176,7 +182,11 @@ async fn a_changeset_cloned_before_a_rolled_back_write_still_holds_its_changes()
 #[tokio::test]
 async fn guide_rolled_back() {
     for db in databases("dy_rolled_back").await {
-        let topic = Topic::new().title("The Fifth Topic").create(&db).await.unwrap();
+        let topic = Topic::new()
+            .title("The Fifth Topic")
+            .create(&db)
+            .await
+            .unwrap();
         // Two saves in one transaction, rolled back.
         let saved = db
             .transaction(async |tx| {
@@ -282,9 +292,19 @@ async fn association_changed_reads_the_foreign_key() {
             .association_changed(Node::parent));
         let saved = node.assoc(Node::parent).set_saved(&a, &db).await.unwrap();
         assert!(saved.association_previously_changed(Node::parent));
-        let same = saved.into_record().assoc(Node::parent).set_saved(&a, &db).await.unwrap();
+        let same = saved
+            .into_record()
+            .assoc(Node::parent)
+            .set_saved(&a, &db)
+            .await
+            .unwrap();
         assert!(!same.association_previously_changed(Node::parent));
-        let moved = same.into_record().assoc(Node::parent).set_saved(&b, &db).await.unwrap();
+        let moved = same
+            .into_record()
+            .assoc(Node::parent)
+            .set_saved(&b, &db)
+            .await
+            .unwrap();
         assert!(moved.association_previously_changed(Node::parent));
     }
 }
@@ -297,7 +317,11 @@ async fn touch_saved_reports_the_stamp_and_the_lock_version() {
         let topic = Topic::new().title("t").create(&db).await.unwrap();
         let pending = topic.clone().change().title(Some("other".to_owned()));
         let saved = topic.touch_saved(&db).await.unwrap();
-        let mut names: Vec<_> = saved.saved_changes().iter().map(|c| c.column().name()).collect();
+        let mut names: Vec<_> = saved
+            .saved_changes()
+            .iter()
+            .map(|c| c.column().name())
+            .collect();
         names.sort_unstable();
         assert_eq!(names, ["lock_version", "updated_at"]);
         // The touch did not write the pending title, and the changeset still holds it.
@@ -311,7 +335,10 @@ async fn touch_saved_reports_the_stamp_and_the_lock_version() {
 async fn sanitize_checks() {
     use loco_orm::sanitize_like;
     assert_eq!(sanitize_like("100%", '\\'), "100\\%");
-    assert_eq!(sanitize_like("snake_cased_string", '!'), "snake!_cased!_string");
+    assert_eq!(
+        sanitize_like("snake_cased_string", '!'),
+        "snake!_cased!_string"
+    );
     assert_eq!(sanitize_like("great!", '!'), "great!!");
     // A wildcard as the escape character escapes itself and the other wildcard.
     assert_eq!(sanitize_like("1_000%", '_'), "1__000_%");
@@ -323,13 +350,16 @@ async fn like_checks() {
         for name in ["50% off", "50x off", "snake_case", "snakeXcase"] {
             Parent::new().name(name).create(&db).await.unwrap();
         }
-        let hits = |term: &str| {
-            Parent::query().filter(Parent::name.like(LikePattern::literal(term, '!')))
-        };
+        let hits =
+            |term: &str| Parent::query().filter(Parent::name.like(LikePattern::literal(term, '!')));
         let percent = hits("50% off").order_by(Parent::id).all(&db).await.unwrap();
         assert_eq!(percent.len(), 1);
         assert_eq!(percent[0].name, "50% off");
-        let under = hits("snake_case").order_by(Parent::id).all(&db).await.unwrap();
+        let under = hits("snake_case")
+            .order_by(Parent::id)
+            .all(&db)
+            .await
+            .unwrap();
         assert_eq!(under.len(), 1);
         assert_eq!(under[0].name, "snake_case");
     }
@@ -356,7 +386,10 @@ async fn hints_checks() {
             .optimizer_hints("OTHER")
             .to_sql(dialect)
             .unwrap();
-        assert!(merged.starts_with("SELECT /*+ OMGHINT OTHER */ "), "{merged}");
+        assert!(
+            merged.starts_with("SELECT /*+ OMGHINT OTHER */ "),
+            "{merged}"
+        );
         assert_eq!(merged.matches("OMGHINT").count(), 1);
     }
 }
@@ -395,7 +428,9 @@ async fn guide_raw_connection() {
     for db in databases("dy_raw").await {
         let seen = listen(&db);
         // An empty block sends nothing while transactions are lazy.
-        db.transaction::<_, _, Error>(async |_| Ok(())).await.unwrap();
+        db.transaction::<_, _, Error>(async |_| Ok(()))
+            .await
+            .unwrap();
         assert!(control(&seen).is_empty());
         // Inside a block, the connection needs the transaction to exist first.
         db.transaction::<_, _, Error>(async |tx| {
@@ -406,16 +441,23 @@ async fn guide_raw_connection() {
         .await
         .unwrap();
         let sent = control(&seen);
-        assert!(sent.first().is_some_and(|s| s.starts_with("BEGIN")), "{sent:?}");
+        assert!(
+            sent.first().is_some_and(|s| s.starts_with("BEGIN")),
+            "{sent:?}"
+        );
         assert_eq!(sent.last().map(String::as_str), Some("COMMIT"));
         // Taking the connection from the pool turns lazy transactions off.
         let _connection = db.raw_connection();
-        db.transaction::<_, _, Error>(async |_| Ok(())).await.unwrap();
+        db.transaction::<_, _, Error>(async |_| Ok(()))
+            .await
+            .unwrap();
         let eager = control(&seen);
         assert_eq!(eager.len(), 2, "{eager:?}");
         // Until they are switched back on.
         db.enable_lazy_transactions();
-        db.transaction::<_, _, Error>(async |_| Ok(())).await.unwrap();
+        db.transaction::<_, _, Error>(async |_| Ok(()))
+            .await
+            .unwrap();
         assert!(control(&seen).is_empty());
     }
 }
@@ -447,11 +489,25 @@ async fn a_json_document_in_a_text_column_plucks_back_typed() {
 #[tokio::test]
 async fn unique_scoped_by_a_column_rejects_the_same_pair_only() {
     for db in databases("dy_scope").await {
-        Reply::new().title("r1").content("hello world").create(&db).await.unwrap();
-        let again = Reply::new().title("r1").content("hello world").create(&db).await;
+        Reply::new()
+            .title("r1")
+            .content("hello world")
+            .create(&db)
+            .await
+            .unwrap();
+        let again = Reply::new()
+            .title("r1")
+            .content("hello world")
+            .create(&db)
+            .await;
         assert!(again.is_err());
         // Another scope value is another set of rows.
-        Reply::new().title("r2").content("hello world").create(&db).await.unwrap();
+        Reply::new()
+            .title("r2")
+            .content("hello world")
+            .create(&db)
+            .await
+            .unwrap();
     }
 }
 
@@ -484,9 +540,18 @@ async fn timestamps_index_creates_one_index_per_column() {
         )
         .plan(Direction::Up, dialect)
         .unwrap();
-        let indexes: Vec<&String> = plan.iter().filter(|l| l.starts_with("CREATE INDEX")).collect();
+        let indexes: Vec<&String> = plan
+            .iter()
+            .filter(|l| l.starts_with("CREATE INDEX"))
+            .collect();
         assert_eq!(indexes.len(), 2, "{plan:?}");
-        assert!(indexes[0].contains(r#""index_foos_on_created_at""#), "{plan:?}");
-        assert!(indexes[1].contains(r#""index_foos_on_updated_at""#), "{plan:?}");
+        assert!(
+            indexes[0].contains(r#""index_foos_on_created_at""#),
+            "{plan:?}"
+        );
+        assert!(
+            indexes[1].contains(r#""index_foos_on_updated_at""#),
+            "{plan:?}"
+        );
     }
 }

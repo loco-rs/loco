@@ -123,7 +123,11 @@ async fn primary_keys__test_id_was_composite() {
 
 #[tokio::test]
 async fn timestamp__test_touching_a_record_updates_its_timestamp() {
-    let cx = Cx::at(&["developers"], loco_orm::Timestamp::from_timestamp(1_800_000_000, 0).unwrap_or_default()).await;
+    let cx = Cx::at(
+        &["developers"],
+        loco_orm::Timestamp::from_timestamp(1_800_000_000, 0).unwrap_or_default(),
+    )
+    .await;
     let tx = cx.tx().await;
     // `@developer = Developer.first`: its stamps are the fixture's, older than the clock.
     let developer = DyDeveloper::first(&tx).await.unwrap().unwrap();
