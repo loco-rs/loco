@@ -322,3 +322,36 @@ impl RqPost {
         )))
     }
 }
+
+/// A read-back Rails does not record (the rows a `delete_all` left): the port compares it with
+/// what the test computed before the write. A mismatch panics with both sides.
+///
+/// # Panics
+/// When `got` differs from `want`.
+#[track_caller]
+pub fn expect_eq<T: std::fmt::Debug + PartialEq>(what: &str, got: &T, want: &T) {
+    assert!(got == want, "{what}: got {got:?}, want {want:?}");
+}
+
+/// The rows left after a bulk delete: every one of `before` except `gone`, and `gone` not empty
+/// (Rails asserts the relation `exists?` first).
+///
+/// # Panics
+/// When `after` is not `before` without `gone`, or `gone` is empty.
+#[track_caller]
+pub fn expect_survivors<T: std::fmt::Debug + PartialEq + Clone>(
+    after: &[T],
+    before: &[T],
+    gone: &[T],
+) {
+    let left: Vec<T> = before
+        .iter()
+        .filter(|x| !gone.contains(x))
+        .cloned()
+        .collect();
+    assert!(!gone.is_empty(), "the relation selected no row");
+    assert!(
+        after == left.as_slice(),
+        "survivors: got {after:?}, want {left:?}"
+    );
+}
