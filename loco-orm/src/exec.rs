@@ -878,11 +878,9 @@ impl Db {
     // TODO(spec §7.3): `begin_with(TxOptions)` (isolation, read-only, deferrable, retry).
     pub async fn begin(&self) -> Result<Transaction<'_>> {
         let inner = &self.inner;
-        let begin = match inner.dialect {
-            Dialect::Sqlite => "BEGIN IMMEDIATE",
-            _ => "BEGIN",
-        };
-        let traced = inner.hooks.start_control(begin, inner.dialect);
+        let traced = inner
+            .hooks
+            .start_control(driver::begin_statement(inner.dialect), inner.dialect);
         let tx = instrument::opened(traced, inner.pool.begin().await)?;
         Ok(Transaction {
             core: TxCore {
@@ -891,6 +889,7 @@ impl Db {
                 counter: AtomicU64::new(0),
                 rollback_only: AtomicBool::new(false),
                 deferred: StdMutex::new(Vec::new()),
+                callback_error: StdMutex::new(None),
                 deleting: StdMutex::new(Vec::new()),
                 events: TxEvents::new(inner.hooks.clone()),
                 clock: inner.clock.clone(),
@@ -923,6 +922,13 @@ impl Db {
                 Err(error)
             }
         }
+    }
+
+    /// Run `f` after the work is committed. With no transaction open the work already is,
+    /// so it runs at once (Rails: `Topic.current_transaction.after_commit` outside a
+    /// transaction block). Inside a block use [`Transaction::after_commit`].
+    pub fn after_commit<F: FnOnce()>(&self, f: F) {
+        f();
     }
 
     /// Check that the database answers.
@@ -1065,6 +1071,9 @@ pub(crate) struct TxCore {
     counter: AtomicU64,
     rollback_only: AtomicBool,
     deferred: StdMutex<Vec<Deferred>>,
+    /// The first error an `after_rollback` callback of a rolled-back savepoint returned; the
+    /// transaction's own end returns it (nothing else can: the savepoint's callbacks are gone).
+    callback_error: StdMutex<Option<Error>>,
     /// The `(table, key)` rows a delete is working on (see [`Executor::__deleting`]).
     deleting: DeletingRows,
     events: TxEvents,
@@ -1218,11 +1227,11 @@ impl TxCore {
             let at = mark.min(queue.len());
             queue.split_off(at)
         };
-        // A savepoint's rollback has no value to return the error through: the
-        // callbacks all run and an error of one is dropped (the transaction's own end
-        // reports the errors of what is still queued).
+        // Every callback runs; the first error is kept for the end of the transaction.
         for deferred in taken {
-            deferred.rolled_back().ok();
+            if let Err(e) = deferred.rolled_back() {
+                lock(&self.callback_error).get_or_insert(e);
+            }
         }
     }
 }
@@ -1287,7 +1296,9 @@ impl Transaction<'_> {
     }
 
     /// Commit. After `set_rollback_only` this rolls back instead and returns
-    /// `Error::RolledBack`.
+    /// `Error::RolledBack`. An error of a `try_before_commit` callback rolls back and is
+    /// returned; an error of a `try_after_commit` callback (or of a rolled-back savepoint's
+    /// `try_after_rollback`) is returned after the commit.
     pub async fn commit(self) -> Result<()> {
         if self.core.rollback_only.load(Ordering::Relaxed) {
             self.rollback().await?;
@@ -1297,6 +1308,7 @@ impl Transaction<'_> {
             tx,
             pending,
             deferred,
+            callback_error,
             open,
             events,
             dialect,
@@ -1349,7 +1361,13 @@ impl Transaction<'_> {
         match outcome {
             // The first `after_commit` error is the error of the commit; the
             // callbacks after it do not run (Rails: the raise unwinds the chain).
-            Ok(()) => deferred.into_iter().try_for_each(Deferred::committed),
+            Ok(()) => deferred
+                .into_iter()
+                .try_for_each(Deferred::committed)
+                .and_then(|()| match callback_error.into_inner().unwrap_or_else(|p| p.into_inner()) {
+                    Some(e) => Err(e),
+                    None => Ok(()),
+                }),
             Err(error) => {
                 deferred.into_iter().for_each(|d| {
                     d.rolled_back().ok();
@@ -1359,12 +1377,14 @@ impl Transaction<'_> {
         }
     }
 
-    /// Roll back. What the writes queued for a rollback runs after the `ROLLBACK`.
+    /// Roll back. What the writes queued for a rollback runs after the `ROLLBACK`; the first
+    /// error of a `try_after_rollback` callback is returned.
     pub async fn rollback(self) -> Result<()> {
         let TxCore {
             tx,
             open,
             deferred,
+            callback_error,
             events,
             ..
         } = self.core;
@@ -1382,7 +1402,7 @@ impl Transaction<'_> {
             Err(poisoned) => poisoned.into_inner(),
         };
         // Every `after_rollback` runs; the first error is the error of the rollback.
-        let mut first = None;
+        let mut first = callback_error.into_inner().unwrap_or_else(|p| p.into_inner());
         for d in deferred {
             if let Err(e) = d.rolled_back() {
                 first.get_or_insert(e);

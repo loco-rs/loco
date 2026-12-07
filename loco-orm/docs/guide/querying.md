@@ -3875,7 +3875,12 @@ block that returned its own `Err` keeps that error, and every `after_rollback` s
 `after_commit` and `after_rollback` stay infallible for a callback that cannot fail.
 
 On SQLite a transaction begins with `BEGIN IMMEDIATE`, as Rails' SQLite adapter does, so the
-write lock is taken first and a read-then-write transaction cannot fail on the upgrade.
+write lock is taken first and a read-then-write transaction cannot fail on the upgrade. This
+holds for **every** SQLite transaction, a read-only one included: transactions are serialised
+(a writer on another connection waits for the lock), and there is no way to ask for a deferred
+`BEGIN` until `begin_with(TxOptions)` exists. An error of a rolled-back savepoint's
+`try_after_rollback` is returned when the transaction that holds it ends.
+`db.after_commit(f)` outside a transaction runs `f` at once.
 
 ```rust,ignore
 impl Callbacks for Note {

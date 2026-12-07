@@ -139,15 +139,6 @@ impl Callbacks for TxTopic {
     }
 }
 
-/// The anonymous class of `test_transaction_rollback_with_primarykeyless_tables`. Its
-/// `after_commit` has no counterpart: a model with callbacks needs a key (`Keyed`), so a
-/// keyless table cannot reach the branch the Rails test names.
-#[model(table = "transaction_without_primary_keys", key = none)]
-pub struct TxNoKey {
-    pub thing_id: Option<i32>,
-}
-crate::ser_model!(TxNoKey);
-
 thread_local! {
     static EVENTS: RefCell<Vec<&'static str>> = const { RefCell::new(Vec::new()) };
 }

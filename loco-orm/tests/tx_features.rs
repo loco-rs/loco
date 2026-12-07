@@ -10,22 +10,34 @@
     clippy::too_many_lines
 )]
 
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::cell::{Cell, RefCell};
 use std::sync::Mutex;
 
 use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Dialect;
 
-static RAN: Mutex<Vec<&'static str>> = Mutex::new(Vec::new());
-static BOOM: AtomicUsize = AtomicUsize::new(0);
+// A test is one thread (`#[tokio::test]`) and a commit callback runs on the thread that
+// commits, so the SQLite and PostgreSQL tests, which run in parallel, do not share these.
+thread_local! {
+    static RAN: RefCell<Vec<&'static str>> = const { RefCell::new(Vec::new()) };
+    static BOOM: Cell<u8> = const { Cell::new(0) };
+}
 
 fn ran(what: &'static str) {
-    RAN.lock().unwrap().push(what);
+    RAN.with(|r| r.borrow_mut().push(what));
 }
 
 fn take() -> Vec<&'static str> {
-    std::mem::take(&mut *RAN.lock().unwrap())
+    RAN.with(|r| std::mem::take(&mut *r.borrow_mut()))
+}
+
+fn boom() -> u8 {
+    BOOM.with(Cell::get)
+}
+
+fn set_boom(n: u8) {
+    BOOM.with(|b| b.set(n));
 }
 
 #[model(table = "tx_notes", callbacks)]
@@ -39,14 +51,14 @@ impl Callbacks for Note {
         chain
             .try_before_commit(|_, _| {
                 ran("before_commit");
-                if BOOM.load(Ordering::SeqCst) == 1 {
+                if boom() == 1 {
                     return Err(Error::Configuration("before_commit raised".into()));
                 }
                 Ok(())
             })
             .try_after_commit(|_, _| {
                 ran("after_commit raising");
-                if BOOM.load(Ordering::SeqCst) == 2 {
+                if boom() == 2 {
                     return Err(Error::Configuration("after_commit raised".into()));
                 }
                 Ok(())
@@ -57,7 +69,7 @@ impl Callbacks for Note {
             })
             .try_after_rollback(|_, _| {
                 ran("after_rollback");
-                if BOOM.load(Ordering::SeqCst) == 3 {
+                if boom() == 3 {
                     return Err(Error::Configuration("after_rollback raised".into()));
                 }
                 Ok(())
@@ -85,7 +97,7 @@ async fn count(db: &Db) -> i64 {
 
 async fn guide_failing_callbacks(db: &Db) -> Result<()> {
     // A `before_commit` that raises takes the transaction back: the row is not stored.
-    BOOM.store(1, Ordering::SeqCst);
+    set_boom(1);
     let saved = Note::new().body("one").create(db).await.unwrap_err();
     assert_eq!(message(&saved), "before_commit raised");
     assert_eq!(count(db).await, 0);
@@ -93,7 +105,7 @@ async fn guide_failing_callbacks(db: &Db) -> Result<()> {
 
     // An `after_commit` that raises is the error of the write, after the commit: the row
     // is stored, and the callbacks registered after it (they run in reverse) do not run.
-    BOOM.store(2, Ordering::SeqCst);
+    set_boom(2);
     let saved = Note::new().body("two").create(db).await.unwrap_err();
     assert_eq!(message(&saved), "after_commit raised");
     assert_eq!(count(db).await, 1);
@@ -108,7 +120,7 @@ async fn guide_failing_callbacks(db: &Db) -> Result<()> {
 
     // An `after_rollback` that raises is the error of the block that rolled back, when the
     // block itself returned `Ok`; a block's own error wins over it.
-    BOOM.store(3, Ordering::SeqCst);
+    set_boom(3);
     take();
     let block = db
         .transaction::<_, _, Error>(async |tx| {
@@ -129,7 +141,27 @@ async fn guide_failing_callbacks(db: &Db) -> Result<()> {
         .unwrap_err();
     assert_eq!(message(&own), "the block's own");
     take();
-    BOOM.store(0, Ordering::SeqCst);
+
+    // A rolled-back savepoint's `after_rollback` error has no block to return it from: the
+    // transaction that holds the savepoint returns it when it ends.
+    let outer = db
+        .transaction::<_, _, Error>(async |tx| {
+            let inner = tx
+                .transaction::<_, (), Error>(async |sp| {
+                    Note::new().body("five").create(sp).await?;
+                    Err(Error::Configuration("the savepoint's own".into()))
+                })
+                .await
+                .unwrap_err();
+            assert_eq!(message(&inner), "the savepoint's own");
+            Ok(())
+        })
+        .await
+        .unwrap_err();
+    assert_eq!(message(&outer), "after_rollback raised");
+    assert_eq!(count(db).await, 1);
+    take();
+    set_boom(0);
     Ok(())
 }
 
@@ -138,6 +170,10 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         raw::execute(statement).run(db).await?;
     }
     guide_failing_callbacks(db).await?;
+    // `Db::after_commit`: nothing is open, so it runs at once.
+    let mut called = 0;
+    db.after_commit(|| called += 1);
+    assert_eq!(called, 1);
     // SQLite takes the write lock when a transaction begins (`BEGIN IMMEDIATE`, Rails'
     // default); PostgreSQL's is a plain `BEGIN`.
     let seen = std::sync::Arc::new(Mutex::new(Vec::<String>::new()));
@@ -149,6 +185,31 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         Dialect::Sqlite => assert_eq!(first, "BEGIN IMMEDIATE"),
         _ => assert_eq!(first, "BEGIN"),
     }
+    Ok(())
+}
+
+/// Every SQLite transaction takes the write lock when it begins, a read-only one included:
+/// a writer on a second connection waits for it. A deferred `BEGIN` would let it through.
+#[tokio::test]
+async fn sqlite_begin_takes_the_write_lock() -> Result<()> {
+    let path = std::env::temp_dir().join(format!("tx_features_{}.db", std::process::id()));
+    std::fs::remove_file(&path).ok();
+    let url = format!("sqlite://{}?mode=rwc", path.display());
+    let a = Db::connect(&url).await?;
+    let b = Db::connect(&url).await?;
+    raw::execute(SQLITE_DDL[0]).run(&a).await?;
+    let reader = a.begin().await?;
+    let waiting = tokio::time::timeout(
+        std::time::Duration::from_millis(300),
+        raw::execute("INSERT INTO tx_notes (body) VALUES ('from b')").run(&b),
+    )
+    .await;
+    assert!(waiting.is_err(), "the writer got through: {waiting:?}");
+    reader.rollback().await?;
+    raw::execute("INSERT INTO tx_notes (body) VALUES ('from b')")
+        .run(&b)
+        .await?;
+    std::fs::remove_file(&path).ok();
     Ok(())
 }
 

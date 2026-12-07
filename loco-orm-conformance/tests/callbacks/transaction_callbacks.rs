@@ -745,7 +745,10 @@ async fn transaction_callbacks__test_after_commit_callback_when_raise_should_not
     // The raise comes after the commit: both records stay saved, and keep their ids.
     check("L396", &first);
     check("L398", &second);
-    drop(block);
+    match block {
+        Err(Error::Configuration(_)) => {}
+        other => panic!("the commit callback's raise is the block's error: {other:?}"),
+    }
     check("L402", &first);
     check("L403", &second);
     tx::arm(Plan::default());
@@ -822,15 +825,40 @@ async fn transaction_callbacks__test_after_commit_chain_not_called_on_errors() {
     let block = cx
         .db()
         .transaction::<_, _, Error>(async |tx| {
-            record_1.change().update(tx).await?;
-            record_2.change().update(tx).await?;
-            record_3.change().update(tx).await?;
+            record_1.clone().change().update(tx).await?;
+            record_2.clone().change().update(tx).await?;
+            record_3.clone().change().update(tx).await?;
             Ok(())
         })
         .await;
     // `rescue # From record_1.after_commit`
-    drop(block);
+    match block {
+        Err(Error::Configuration(message)) if message == "raise" => {}
+        other => panic!("record_1's after_commit raises: {other:?}"),
+    }
     check("L486", &tx::take_log());
+    // Control: with record_1 not raising, the same transaction runs the other two callbacks,
+    // so the empty log above is the raise stopping the chain and not callbacks that never run.
+    tx::arm(Plan {
+        commit: vec![
+            (Some(*record_2.id.get()), Act::Push),
+            (Some(*record_3.id.get()), Act::Push),
+        ],
+        ..Plan::default()
+    });
+    cx.db()
+        .transaction::<_, _, Error>(async |tx| {
+            record_1.clone().change().update(tx).await?;
+            record_2.clone().change().update(tx).await?;
+            record_3.clone().change().update(tx).await?;
+            Ok(())
+        })
+        .await
+        .unwrap();
+    let control = tx::take_log();
+    if control != [*record_2.id.get(), *record_3.id.get()] {
+        panic!("the control run recorded {control:?}");
+    }
 }
 
 // ---- the other known gaps (unit D2, D163) -----------------------------------------------------

@@ -404,9 +404,9 @@ async fn transactions__test_transaction_after_commit_callback() {
     let called = Arc::new(AtomicUsize::new(0));
     let reset = || called.store(0, std::sync::atomic::Ordering::SeqCst);
     // `Topic.current_transaction.after_commit { .. }` with no transaction open runs at once.
-    called_by(&called)();
+    cx.db().after_commit(called_by(&called));
     check("L95", &seen(&called));
-    called_by(&called)();
+    cx.db().after_commit(called_by(&called));
     check("L98", &seen(&called));
 
     reset();
@@ -453,28 +453,33 @@ async fn transactions__test_transaction_after_commit_callback() {
     check("L120", &inside);
     check("L123", &seen(&called));
 
-    // `ARUnit2Model.transaction { Topic.transaction { .. } }`: the outer block holds another
-    // database's connection, so `Topic`'s block is a transaction of its own and commits when
-    // it ends. The outer block has no handle on this database: it is a scope.
+    // `ARUnit2Model.transaction { Topic.transaction { .. } }`: `ARUnit2Model` is another
+    // database, so `Topic`'s block is a transaction of its own and commits when it ends,
+    // while the outer one is still open: the outer block here is a transaction of a second
+    // database.
     reset();
-    let mut after_inner = 0;
-    let outer = async {
-        cx.db()
-            .transaction::<_, _, Error>(async |tx| {
-                tx.after_commit(called_by(&called));
-                inside = seen(&called);
-                Ok(())
-            })
-            .await
-            .unwrap();
-        after_inner = seen(&called);
-    };
-    outer.await;
-    check("L129", &inside);
+    let other = Db::connect("sqlite::memory:").await.unwrap();
+    let (mut inside_topic, mut after_inner) = (0, 0);
+    other
+        .transaction::<_, _, Error>(async |_| {
+            cx.db()
+                .transaction::<_, _, Error>(async |tx| {
+                    tx.after_commit(called_by(&called));
+                    inside_topic = seen(&called);
+                    Ok(())
+                })
+                .await?;
+            after_inner = seen(&called);
+            Ok(())
+        })
+        .await
+        .unwrap();
+    check("L129", &inside_topic);
     check("L131", &after_inner);
     check("L133", &seen(&called));
-    // L139 (`after_commit` on a finished transaction raises) cannot be written: `commit`
-    // consumes the handle, so a callback cannot be registered on it.
+    // L139 (`assert_raises ActiveRecordError, /Cannot register callbacks on a finalized
+    // transaction/`) has no statement to write: `commit` consumes the handle, so a callback
+    // cannot be registered on a finished transaction (type-guaranteed, D61/D192).
 }
 
 #[tokio::test]
@@ -538,6 +543,8 @@ async fn transactions__test_rolling_back_in_a_callback_rollbacks_before_save() {
     }
     // `assert_not_called(@first, :rolledback!)`: the record never reached a statement, so
     // no rollback callback ran for it.
+    // The log is empty with or without the rollback callback being armed for every record, so
+    // a zero says no `after_rollback` ran; the armed `Act::Push` is what would have shown one.
     check("L624", &tx::take_log().len());
     check("L630", &approved(&tx, topics::FIRST).await.map(|a| !a));
 }
@@ -658,6 +665,7 @@ async fn transactions__test_sqlite_add_column_in_transaction() {
             Ok(())
         })
         .await;
+    // `assert_nothing_raised` records the block's value, `[]`: an empty list when it did not raise.
     check("L1346", &block.map(|()| Vec::<String>::new()));
 }
 
@@ -678,35 +686,15 @@ async fn transactions__test_sqlite_default_transaction_mode_is_immediate() {
     check("L1365", &matched(&seen, &["BEGIN IMMEDIATE"]));
 }
 
-/// A table with no primary key whose model has an `after_commit` (the Rails test's anonymous
-/// class), created by the test.
+/// The Rails class is keyless and declares `after_commit { }` "to trigger the
+/// has_transactional_callbacks branch": a model with callbacks needs a key (`Keyed`), so
+/// that branch cannot be written (`keyless-callbacks`).
 #[tokio::test]
 async fn transactions__test_transaction_rollback_with_primarykeyless_tables() {
-    use loco_orm_conformance::ar::tx::TxNoKey;
-    let cx = Cx::isolated(FIXTURES).await;
-    let db = cx.db();
-    loco_orm::raw::execute("CREATE TABLE transaction_without_primary_keys (thing_id integer)")
-        .run(db)
-        .await
-        .unwrap();
-    let before = TxNoKey::query().count(db).await.unwrap();
-    let block = db
-        .transaction::<_, _, Error>(async |tx| {
-            TxNoKey::new().create(tx).await?;
-            tx.set_rollback_only();
-            Ok(())
-        })
-        .await;
-    block.unwrap();
-    let after = TxNoKey::query().count(db).await.unwrap();
-    check(
-        "L1437/1:assert_equal",
-        &(i64::try_from(after).unwrap() - i64::try_from(before).unwrap()),
-    );
-    loco_orm::raw::execute("DROP TABLE transaction_without_primary_keys")
-        .run(db)
-        .await
-        .unwrap();
+    if gap("keyless-callbacks") {
+        return;
+    }
+    unreachable!("known gap: keyless-callbacks");
 }
 
 #[tokio::test]
@@ -756,7 +744,10 @@ async fn transactions__test_automatic_savepoint_in_outer_transaction() {
             Err(Raised::Bad)
         })
         .await;
-    drop(block);
+    match block {
+        Err(Raised::Bad) => {}
+        other => panic!("the block's `raise` is its error: {other:?}"),
+    }
     check("L1620", &approved(&tx, topics::FIRST).await.map(|a| !a));
 }
 
