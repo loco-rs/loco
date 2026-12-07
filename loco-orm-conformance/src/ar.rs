@@ -434,6 +434,7 @@ pub mod assoc {
     /// Unit R2: the relation-state models (`src/ar/assoc/r2.rs`).
     pub mod r2;
     pub mod c3;
+    pub mod en;
     /// Unit R3: the scoping and relation-composition models (`src/ar/assoc/r3.rs`).
     pub mod r3;
     pub mod r5;
@@ -641,10 +642,11 @@ pub mod assoc {
                     attrs.insert("a".repeat(width), serde_json::Value::Null);
                     return v;
                 }
+                // `ser::record` already prints an integer enum by name.
                 let status = match attrs.get("status").and_then(serde_json::Value::as_i64) {
                     Some(0) => serde_json::json!("active"),
                     Some(1) => serde_json::json!("suspended"),
-                    _ => serde_json::Value::Null,
+                    _ => attrs.get("status").cloned().unwrap_or(serde_json::Value::Null),
                 };
                 attrs.insert("status".into(), status);
                 attrs.insert("metadata".into(), serde_json::Value::Null);

@@ -184,7 +184,7 @@ never guessed: `created_on` is an ordinary column until it says `#[timestamp(cre
 | `Uuid` | uuid | `uuid` | `char(36)` text, lowercase hyphenated |
 | `Json<T>` | json | `jsonb` | `json` (TEXT) |
 | `Id<M, K = i64>` | typed key or foreign key | type of `K` | type of `K` |
-| `#[db_enum]` enum | enum | `varchar` + `CHECK`, `smallint` + `CHECK`, or a native type | `varchar` + `CHECK` or `integer` + `CHECK` (native renders as text + `CHECK`) |
+| `#[db_enum]` enum | enum | `varchar` + `CHECK`, `smallint` + `CHECK`, or a native type (`#[db_enum(int)]`: `integer`, binds `i32`, D191) | `varchar` + `CHECK` or `integer` + `CHECK` (native renders as text + `CHECK`) |
 | `Vec<T>` (`T`: `bool`, `i16`, `i32`, `i64`, `f64`, `String`, `Uuid`) | array of non-null elements (D75.10) | `boolean[]`, `smallint[]`, `integer[]`, `bigint[]`, `double precision[]`, `text[]`, `uuid[]` | `Unsupported` at `check_schema`, at render of any statement binding one, and at decode |
 | `Option<T>` | nullable `T` | | |
 
@@ -2945,6 +2945,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `validates …`, `valid?`, `errors` / — | `#[validate(..)]`, `new.validate()`, `Error::Validation` | shipped |  |
 | `before_save` … `after_commit` / model events | `Callbacks` (5 functions) and `Callbacks::callbacks` (the chain, D127) | shipped |  |
 | `enum` / casts | `#[db_enum]` | shipped | closed Rust enum |
+| `enum :x, { a: 0, b: 2 }` (integer-backed) | `#[db_enum(int)]` (`Reading = 2`; `DbIntEnum`) | shipped | the discriminant is the stored integer; every variant names one; an unknown stored integer is `Error::Decode`; a valid STI discriminator; no `CHECK` constraint is generated for it yet (D191) |
 | `discard`/paranoia gems / `SoftDeletes` | `#[soft_delete]`, `restore`, `force_delete`, `with_deleted`, `only_deleted` | shipped | built in |
 | `lock_version` / — | `#[lock_version]`, `Error::Stale` | shipped |  |
 | `changed?`, `changes`, `previous_changes` / `isDirty` | `changes.is_empty()`, `changes.changed(col)` | shipped | on the changeset, not the model |

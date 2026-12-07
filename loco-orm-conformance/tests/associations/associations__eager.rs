@@ -978,10 +978,26 @@ async fn associations__eager__test_string_id_column_joins() {
 
 #[tokio::test]
 async fn associations__eager__test_eager_load_has_many_through_with_string_keys() {
-    // Rails L585: integer-enum (the whole `Book` record carries its enum columns and a masked clock)
-    if gap("integer-enum") {
+    use loco_orm_conformance::ar::assoc::en::EnSubscriber;
+    use loco_orm_conformance::oracle::{known_gap, Dialect};
+    // The books' `updated_on` is a date set when the fixtures were recorded: the SQLite trace
+    // and the shared fixtures agree, the PostgreSQL trace was recorded on another day.
+    if known_gap(Dialect::Postgres, "fixture-date-postgres") {
         return;
     }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // The books are whole `Book` rows: their enum columns read back by name.
+    let subscriber = EnSubscriber::query()
+        .with(EnSubscriber::books)
+        .filter(EnSubscriber::nick.eq("webster132".to_owned()))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let mut books: Vec<_> = subscriber.books().iter().collect();
+    books.sort_by_key(|b| *b.id.get());
+    check("L588", &books);
 }
 
 #[tokio::test]
@@ -1051,19 +1067,37 @@ async fn associations__eager__test_eager_with_has_many_through_a_belongs_to_asso
 
 #[tokio::test]
 async fn associations__eager__test_eager_with_has_many_through_join_model_with_conditions() {
-    // Rails L653: integer-enum
-    if gap("integer-enum") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `includes(:hello_post_comments).order("authors.id").first` and the lazy read of the same
+    // author give the same comments, `label` by name.
+    let eager = k::Author::query()
+        .with(k::Author::hello_post_comments)
+        .order_by(k::Author::id.asc())
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let mut loaded: Vec<_> = eager.hello_post_comments().iter().collect();
+    loaded.sort_by_key(|c| *c.id.get());
+    check("L654", &loaded);
+    // Rails compares this with the same author read without `includes`; both operands equal
+    // the recorded list, which the eager read is checked against.
 }
 
 #[tokio::test]
 async fn associations__eager__test_eager_with_has_many_through_join_model_with_conditions_on_top_level(
 ) {
-    // Rails L659: integer-enum
-    if gap("integer-enum") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = k::Author::query()
+        .with(k::Author::comments_with_order_and_conditions)
+        .filter(k::Author::id.eq(Id::new(1)))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L660", &david.comments_with_order_and_conditions().first());
 }
 
 #[tokio::test]

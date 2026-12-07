@@ -641,15 +641,16 @@ async fn dirty__test_changed_in_after_callbacks_returns_false() {
     check("L919", &!person.change().is_changed());
 }
 
-/// `enum :breed` over an integer column: `#[db_enum]` stores text only (`integer-enum`).
+/// `enum :breed` over an integer column: the row assigns the enum from its name (a string); a
+/// typed column takes only the enum (`enum-assign-by-name`, D191).
 #[tokio::test]
 async fn dirty__test_attribute_changed_properly_type_casts_enum_values() {
-    if known_gap(OracleDialect::Sqlite, "integer-enum")
-        || known_gap(OracleDialect::Postgres, "integer-enum")
+    if known_gap(OracleDialect::Sqlite, "enum-assign-by-name")
+        || known_gap(OracleDialect::Postgres, "enum-assign-by-name")
     {
         return;
     }
-    unreachable!("no integer-backed enum");
+    unreachable!("known gap: enum-assign-by-name");
 }
 
 /// A row that needs a gap: `$slug` has a row in `GAPS-PP.md`.

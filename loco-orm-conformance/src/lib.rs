@@ -17,6 +17,7 @@ pub mod arel;
 pub mod catalog;
 pub mod db;
 pub mod grouped;
+pub mod int_enums;
 /// The migrations-area harness: scratch database, steps, recorder projections.
 pub mod mig;
 /// Rails command shapes for recorded operations.

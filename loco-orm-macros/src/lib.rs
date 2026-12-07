@@ -4977,20 +4977,22 @@ impl<'a> Generator<'a> {
 
 fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     let mut krate = None;
+    let mut int = false;
     if !args.is_empty() {
         let metas =
             syn::parse::Parser::parse2(Punctuated::<Meta, Token![,]>::parse_terminated, args)?;
         for meta in &metas {
             match meta {
                 Meta::Path(path) if path.is_ident("text") => {}
+                Meta::Path(path) if path.is_ident("int") => int = true,
                 Meta::NameValue(pair) if pair.path.is_ident("crate") => {
                     krate = Some(crate_path(&pair.value)?);
                 }
                 _ => {
-                    // TODO(spec §2.4): `#[db_enum(int)]` and `#[db_enum(native = "..")]`.
+                    // TODO(spec §2.4): `#[db_enum(native = "..")]`.
                     return Err(Error::new(
                         meta.span(),
-                        "only `#[db_enum(text)]` (and `crate = path`) is supported yet",
+                        "only `#[db_enum(text)]`, `#[db_enum(int)]` (and `crate = path`) are supported yet",
                     ));
                 }
             }
@@ -5002,6 +5004,9 @@ fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     let name = item.ident.clone();
     let name = &name;
     let name_text = name.to_string();
+    if int {
+        return db_enum_int(item, &p);
+    }
     let mut variants = Vec::new();
     let mut stored = Vec::new();
     for variant in &mut item.variants {
@@ -5097,6 +5102,136 @@ fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
             }
         }
     })
+}
+
+/// `#[db_enum(int)]`: a unit-variant enum stored in an integer column. Every variant names
+/// its stored integer as its discriminant (`Reading = 2`), like Rails' `enum :x, { reading: 2 }`.
+fn db_enum_int(item: ItemEnum, p: &Tokens) -> Result<Tokens> {
+    let name = &item.ident;
+    let name_text = name.to_string();
+    let mut variants = Vec::new();
+    let mut values: Vec<i32> = Vec::new();
+    for variant in &item.variants {
+        if !matches!(variant.fields, Fields::Unit) {
+            return Err(Error::new(
+                variant.span(),
+                "`#[db_enum(int)]` variants cannot hold data",
+            ));
+        }
+        let Some((_, expr)) = &variant.discriminant else {
+            return Err(Error::new(
+                variant.span(),
+                "`#[db_enum(int)]` needs an explicit discriminant on every variant: `Reading = 2`",
+            ));
+        };
+        let value = int_discriminant(expr)?;
+        if values.contains(&value) {
+            return Err(Error::new(
+                expr.span(),
+                format!("the stored integer {value} is used by two variants"),
+            ));
+        }
+        values.push(value);
+        variants.push(variant.ident.clone());
+    }
+    Ok(quote! {
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+        #item
+
+        impl #p::DbIntEnum for #name {
+            const VALUES: &'static [i32] = &[#(#values,)*];
+            fn as_int(&self) -> i32 {
+                match self {
+                    #(#name::#variants => #values,)*
+                }
+            }
+            fn from_int(value: i32) -> ::core::option::Option<Self> {
+                match value {
+                    #(#values => ::core::option::Option::Some(#name::#variants),)*
+                    _ => ::core::option::Option::None,
+                }
+            }
+        }
+
+        impl #p::SqlType for #name {
+            const LOGICAL: #p::LogicalType = #p::LogicalType::Integer;
+            fn to_bind(&self) -> #p::Bind {
+                #p::Bind::I32(#p::DbIntEnum::as_int(self))
+            }
+            fn from_bind(bind: &#p::Bind) -> ::core::option::Option<Self> {
+                match bind {
+                    #p::Bind::I32(value) => <#name as #p::DbIntEnum>::from_int(*value),
+                    _ => ::core::option::Option::None,
+                }
+            }
+            fn decode(row: &#p::Row, index: usize) -> #p::Result<::core::option::Option<Self>> {
+                match row.get_i32(index)? {
+                    ::core::option::Option::None => {
+                        ::core::result::Result::Ok(::core::option::Option::None)
+                    }
+                    ::core::option::Option::Some(stored) => {
+                        match <#name as #p::DbIntEnum>::from_int(stored) {
+                            ::core::option::Option::Some(value) => {
+                                ::core::result::Result::Ok(::core::option::Option::Some(value))
+                            }
+                            ::core::option::Option::None => {
+                                ::core::result::Result::Err(#p::Error::Decode {
+                                    model: "",
+                                    column: ::std::format!("#{}", index),
+                                    message: ::std::format!(
+                                        "`{}` is not a value of `{}`", stored, #name_text
+                                    ),
+                                })
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        impl<X, T> #p::Present<X, T> for #name {}
+        impl<X: #p::IntoExpr<Type = #name>> #p::Operand<X, #name> for #name {
+            type Out = X::Scope;
+            type Null = #p::NotNull;
+            fn operand_node(self) -> #p::Fragment {
+                #p::Fragment::from(#p::SqlType::to_bind(&self))
+            }
+        }
+
+        impl<X> #p::Value<X, #name> for #name {
+            fn into_bind(self) -> #p::Bind {
+                #p::SqlType::to_bind(&self)
+            }
+        }
+    })
+}
+
+/// The `i32` of an integer literal discriminant, optionally negative.
+fn int_discriminant(expr: &Expr) -> Result<i32> {
+    let bad = || {
+        Error::new(
+            expr.span(),
+            "a `#[db_enum(int)]` discriminant is an integer literal that fits `i32`: `Reading = 2`",
+        )
+    };
+    match expr {
+        Expr::Lit(lit) => match &lit.lit {
+            syn::Lit::Int(int) => int.base10_parse::<i32>().map_err(|_| bad()),
+            _ => Err(bad()),
+        },
+        Expr::Unary(unary) if matches!(unary.op, syn::UnOp::Neg(_)) => match &*unary.expr {
+            Expr::Lit(lit) => match &lit.lit {
+                syn::Lit::Int(int) => int
+                    .base10_parse::<i64>()
+                    .ok()
+                    .and_then(|v| i32::try_from(-v).ok())
+                    .ok_or_else(bad),
+                _ => Err(bad()),
+            },
+            _ => Err(bad()),
+        },
+        _ => Err(bad()),
+    }
 }
 
 fn sti_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
@@ -5196,8 +5331,8 @@ fn sti_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
                         model: #name_text,
                         column: ::std::string::String::from(::core::stringify!(#column)),
                         message: ::std::format!(
-                            "`{}` has no variant in `{}`",
-                            #p::DbEnum::as_db(&__other),
+                            "`{:?}` has no variant in `{}`",
+                            __other,
                             #name_text
                         ),
                     }),
