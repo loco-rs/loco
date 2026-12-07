@@ -243,7 +243,6 @@ exact! {
     get_time -> Time;
     get_uuid -> Uuid;
     get_decimal -> Decimal;
-    get_json -> serde_json::Value;
     get_array_bool -> Vec<bool>;
     get_array_i16 -> Vec<i16>;
     get_array_i32 -> Vec<i32>;
@@ -251,6 +250,19 @@ exact! {
     get_array_f64 -> Vec<f64>;
     get_array_string -> Vec<String>;
     get_array_uuid -> Vec<Uuid>;
+}
+
+/// `json` or `jsonb`; or a `text` column that holds a JSON document (Rails `serialize :content,
+/// coder: JSON`), which is parsed (D240).
+pub(super) fn get_json(row: &PgRow, index: usize) -> Result<Option<serde_json::Value>> {
+    match row.try_get::<Option<serde_json::Value>, _>(index) {
+        Ok(value) => Ok(value),
+        Err(first) => match row.try_get::<Option<String>, _>(index) {
+            Ok(None) => Ok(None),
+            Ok(Some(text)) => serde_json::from_str(&text).map(Some).map_err(|_| fail(index, first)),
+            Err(_) => Err(fail(index, first)),
+        },
+    }
 }
 
 /// `integer`, or `smallint` widened.

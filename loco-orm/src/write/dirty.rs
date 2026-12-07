@@ -98,6 +98,10 @@ impl<M: Model> AttributeChange<M> {
         self.column
     }
 
+    pub(crate) const fn now_bind(&self) -> Option<&Bind> {
+        self.now.as_ref()
+    }
+
     /// Whether the new value is known (it is not when an expression sets it).
     #[must_use]
     pub const fn known(&self) -> bool {
@@ -225,6 +229,40 @@ impl<M: Model> Saved<M> {
             Some((was, _)) => was,
             None => attribute::<M, C>(&self.record, column),
         }
+    }
+}
+
+impl<M: Model + crate::model::Keyed + crate::model::Writable> Saved<M> {
+    /// The dirty state a rolled-back write leaves (Rails `test_rollback_dirty_changes`: after
+    /// `raise ActiveRecord::Rollback` the record is dirty again with the same `changes`): a
+    /// changeset over `original`, the row as it was before the write, holding each column the
+    /// write changed at the value it gave it. The managed `updated_at` columns and the lock
+    /// version are left out, since the retry stamps and bumps them itself.
+    #[must_use]
+    pub fn rolled_back(&self, original: M) -> M::Changes<crate::write::OneRow> {
+        crate::write::Changes::pending(original, &self.changes).into()
+    }
+}
+
+impl<M: Model> Saved<M> {
+    /// Two writes of one transaction taken together (Rails keeps one `changes` across `save`s
+    /// until the transaction ends): each column keeps the value the *earlier* write found and
+    /// the one the *later* write left. The record is the later write's.
+    #[must_use]
+    pub fn and_then(self, later: Saved<M>) -> Saved<M> {
+        let mut changes = self.changes;
+        for change in later.changes {
+            match changes
+                .iter_mut()
+                .find(|c| c.column.name == change.column.name)
+            {
+                Some(first) => first.now = change.now,
+                None => changes.push(change),
+            }
+        }
+        // A column the later write put back where the earlier one found it is no change.
+        changes.retain(|c| c.now.as_ref() != Some(&c.was));
+        Saved::new(later.record, changes)
     }
 }
 

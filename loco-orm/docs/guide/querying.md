@@ -5044,3 +5044,64 @@ decides from `schema_cache.indexes`. The index list is read once per pool throug
 
 `tests/ql_features.rs` runs this page on SQLite and Postgres (`guide_query_logs`,
 `guide_statement_cache`, `guide_unique_index`).
+
+## 131. Dirty-tracking remainders, raw connections, optimizer hints and `LIKE` escapes (DY, D240)
+
+A record is a stored row; what Rails keeps in the record, loco-orm keeps in the changeset (`change()`)
+or in the `Saved` a write answers. These are the remaining readers.
+
+**Assigning a key.** `person.id = 42; person.save!` is `person.change().rekey(Id::new(42)).update(db)`:
+`UPDATE people SET id = 42 .. WHERE id = <stored>`, still guarded by the lock version. A composite key
+takes its tuple (`book.change().rekey((42, 42))`). Before the write `attribute_was(Person::id)` answers
+the stored key and `attribute(Person::id)` the assigned one. Another row's key is `Error::UniqueViolation`.
+`delete` of the record deletes the stored row: the assignment lives in the changeset, which `delete` never reads.
+
+```rust,ignore
+let moved = person.change().rekey(Id::new(42)).update(&db).await?;
+```
+
+**A rolled-back write.** Rails' record is dirty again after `raise ActiveRecord::Rollback`. Take the
+`Saved` out of the block and ask it: `saved.rolled_back(original)` is the changeset over the row as it was,
+holding each column the write changed (the managed `updated_at` and the lock version are left to the retry);
+`first.and_then(second)` takes two saves of one transaction together (each column keeps the earlier `was`
+and the later `now`). A changeset and a create shape can also be cloned before the write (`Clone`).
+
+```rust,ignore
+let saved = db.transaction(async |tx| {
+    let saved = topic.clone().change().title("Ruby on Rails").update_saved(tx).await?;
+    tx.set_rollback_only();
+    Ok::<_, Error>(saved)
+}).await?;
+let dirty = saved.rolled_back(topic);                  // topic.changes["title"] == [was, now]
+let retried = dirty.update_saved(&db).await?;          // topic.save; topic.saved_changes
+```
+
+**A new record's changes.** `Topic::new().title("x")` answers `changes()`, `will_save_change_to(col)` and
+`attribute_change(col)` (`(None, Some("x"))`: a new record's `was` is NULL).
+
+**A belongs_to's changes.** `change.association_changed(Book::order)` is `book.order_changed?` (its foreign key
+columns, and a polymorphic one's type, differ); `saved.association_previously_changed(Book::order)` is
+`order_previously_changed?`. `book.assoc(Book::order).set_saved(&order, db)` assigns and saves, answering the `Saved`.
+`record.touch_saved(db)` is `touch` with `saved_changes` (the stamps and a bumped lock version).
+
+**Raw connection.** `db.raw_connection()` takes the connection: lazy transactions are switched off for the pool
+(`disable_lazy_transactions!`), so an empty `transaction` block sends `BEGIN` and `COMMIT`; `db.enable_lazy_transactions()`
+switches them back. `tx.raw_connection().await?` first sends the `BEGIN` and every `SAVEPOINT`; `.execute(sql)` runs a statement.
+
+**Optimizer hints.** `Post::query().optimizer_hints("NO_INDEX(posts)")` renders `SELECT /*+ NO_INDEX(posts) */ ..`
+right after `SELECT` (before `DISTINCT`), joined by a space, deduplicated across `merge`, and sanitised as `annotate` is
+(`**//X//**` becomes `** //X// **`, a leading `/*+` and trailing `*/` are stripped).
+
+**`LIKE` escapes.** `sanitize_like(text, escape)` puts `escape` before `%`, `_` and itself;
+`LikePattern::literal(text, escape)` is that text with `ESCAPE 'escape'`, so `Post::title.like(LikePattern::literal(term, '!'))`
+matches the term literally (Rails `sanitize_sql_like(term, "!")`).
+
+**Timestamps and indexes.** `t.timestamps().null().index()` is `t.timestamps null: true, index: true`: an index on
+`created_at` and one on `updated_at` (`index_<table>_on_created_at`, `..._on_updated_at`).
+
+**Refused at compile time.** `#[has_many(.., query_constraints = (a, b))]` and `#[has_one(..)]` with it are errors,
+with Rails' sentence: use `foreign_key = (a, b)` instead. `RelationInfo::describe(rel).foreign_key` names the one column of
+an ordinary link, and `foreign_key_columns(rel)` every column of a composite one.
+
+`tests/dy_features.rs` runs this page on SQLite and Postgres (`guide_rekey`, `guide_rolled_back`,
+`guide_raw_connection`, `guide_hints_and_like`).

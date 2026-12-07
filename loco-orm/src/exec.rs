@@ -635,6 +635,22 @@ struct DbInner {
     /// More than one connection can be open at once (not an in-memory SQLite database,
     /// not a pool of one): `load_async` can run in the background.
     concurrent: bool,
+    /// `raw_connection` was taken: transactions send their `BEGIN` at once (Rails
+    /// `disable_lazy_transactions!`, D240).
+    eager_transactions: std::sync::atomic::AtomicBool,
+}
+
+/// What `raw_connection` answers: the connection an executor runs on, as a handle that runs
+/// a statement the ORM did not build (Rails `raw_connection.exec`).
+pub struct RawConnection<'a, E> {
+    on: &'a E,
+}
+
+impl<E: Primary> RawConnection<'_, E> {
+    /// Run one statement on the connection; the number of rows it affected.
+    pub async fn execute(&self, sql: &str) -> Result<u64> {
+        self.on.__execute(bare(sql.to_owned())).await
+    }
 }
 
 /// A cloneable handle to a connection pool.
@@ -856,8 +872,25 @@ impl Db {
                 dialect,
                 hooks,
                 concurrent,
+                eager_transactions: std::sync::atomic::AtomicBool::new(false),
             }),
         })
+    }
+
+    /// The connection itself (Rails `connection.raw_connection`): taking it hands the
+    /// driver a way to write behind the ORM's back, so lazy transactions are switched off for
+    /// every transaction this pool opens from now on (Rails `disable_lazy_transactions!`).
+    /// [`Db::enable_lazy_transactions`] switches them back on.
+    #[must_use]
+    pub fn raw_connection(&self) -> RawConnection<'_, Self> {
+        self.inner.eager_transactions.store(true, Ordering::Relaxed);
+        RawConnection { on: self }
+    }
+
+    /// Lazy transactions again (Rails `enable_lazy_transactions!`): a block that sends no
+    /// statement sends no `BEGIN`.
+    pub fn enable_lazy_transactions(&self) {
+        self.inner.eager_transactions.store(false, Ordering::Relaxed);
     }
 
     /// Whether statements can run on more than one connection at once (Rails
@@ -1032,6 +1065,7 @@ impl Db {
 
     pub(crate) async fn begin_planned(&self, options: &TxOptions, lazy: bool) -> Result<Transaction<'_>> {
         let inner = &self.inner;
+        let lazy = lazy && !inner.eager_transactions.load(Ordering::Relaxed);
         let plan = options.plan(inner.dialect, self.default_isolation, lazy)?;
         let tx = inner.pool.begin_pending().await?;
         let eager = !plan.lazy;
@@ -1911,6 +1945,14 @@ impl Transaction<'_> {
     /// the `SAVEPOINT` of every open nested block.
     pub async fn materialize(&self) -> Result<()> {
         self.core.send_pending().await
+    }
+
+    /// The connection of this transaction (Rails `connection.raw_connection` inside a
+    /// block): whatever the driver does next must see the transaction, so the `BEGIN` and
+    /// every `SAVEPOINT` go out first.
+    pub async fn raw_connection(&self) -> Result<RawConnection<'_, Self>> {
+        self.materialize().await?;
+        Ok(RawConnection { on: self })
     }
 
     /// A savepoint block with options. Rails refuses an isolation level inside a

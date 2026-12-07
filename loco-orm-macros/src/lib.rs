@@ -884,6 +884,18 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                     ))
                 }
             },
+            // Rails raises `ConfigurationError` when a `has_many` / `has_one` names
+            // `query_constraints:` (D240): the same rows are `foreign_key = (a, b)`.
+            "query_constraints" if matches!(kind, RelationKind::HasMany | RelationKind::HasOne) => {
+                let shape = if kind == RelationKind::HasMany { "has_many" } else { "has_one" };
+                return Err(Error::new(
+                    key.span(),
+                    format!(
+                        "Setting `query_constraints:` option on `{shape} :{}` is not allowed. To get the same behavior, use the `foreign_key` option instead.",
+                        decl.name
+                    ),
+                ));
+            }
             "touch" if kind == RelationKind::HasMany => {
                 return Err(Error::new(
                     key.span(),

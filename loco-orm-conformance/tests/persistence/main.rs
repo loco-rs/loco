@@ -7,6 +7,7 @@
 
 mod hb_gaps;
 mod fcp;
+mod dy;
 mod p3b;
 mod rr;
 

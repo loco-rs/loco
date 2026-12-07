@@ -1677,6 +1677,19 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         }
     }
 
+    /// A changeset over `record` holding what a rolled-back write changed (`Saved::rolled_back`).
+    pub(crate) fn pending(record: M, changes: &[AttributeChange<M>]) -> Self {
+        let mut pending = Self::for_record(record);
+        for change in changes {
+            let name = change.column().name();
+            let managed = M::UPDATED_AT.contains(&name) || M::LOCK_VERSION == Some(name);
+            if let (false, Some(now)) = (managed, change.now_bind()) {
+                pending.sets.push((name, Node::Bind(now.clone())));
+            }
+        }
+        pending
+    }
+
     pub(crate) fn for_record(record: M) -> Self {
         Self {
             sets: Vec::new(),

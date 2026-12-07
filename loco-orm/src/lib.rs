@@ -68,14 +68,14 @@ pub use exec::{
     NoTouch, Replica, Savepoint, StatementEvent, Suppressed, SystemClock, Transact, Transaction, TransactionEvent,
     TransactionKind, TransactionOutcome,
 };
-pub use exec::{AsDbError, Isolation, Retry, TxOptions};
+pub use exec::{AsDbError, Isolation, RawConnection, Retry, TxOptions};
 pub use expr::{
     Alias, Array, Bits, Bound, Compare, Cond, Expr, Frame, JsonDoc, LikePattern, RawKey,
     RowCompare, Sort, Text, Window, sanitize_like,
 };
 pub use insert_select::{InsertColumns, InsertSelect};
 pub use load::{
-    foreign_key_of, foreign_type_of, habtm_join_table, has_inverse, RelColumn, inverse_of, Counted, Deleted, Group, Include, Nested, Participant, Preloader, Relation,
+    foreign_key_columns, foreign_key_of, foreign_type_of, habtm_join_table, has_inverse, RelColumn, inverse_of, Counted, Deleted, Group, Include, Nested, Participant, Preloader, Relation,
     RelationInfo, RelationOps, With,
 };
 pub use migrate::reflect;

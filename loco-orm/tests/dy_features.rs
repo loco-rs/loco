@@ -49,6 +49,22 @@ pub struct Book {
     pub title: String,
 }
 
+/// `serialize :content, coder: JSON` over a `text` column: a typed document in plain text.
+#[model(table = "dy_documents")]
+pub struct Document {
+    pub id: Id<Document>,
+    pub content: Option<Json<std::collections::BTreeMap<String, String>>>,
+}
+
+/// `Reply`: `validates_uniqueness_of :content, scope: :title`.
+#[model(table = "dy_replies")]
+pub struct Reply {
+    pub id: Id<Reply>,
+    pub title: Option<String>,
+    #[validate(unique(scope = title))]
+    pub content: Option<String>,
+}
+
 /// `Topic`: a title and a timestamp pair.
 #[model(table = "dy_topics")]
 pub struct Topic {
@@ -67,6 +83,8 @@ fn ddl(dialect: Dialect) -> Vec<&'static str> {
             "CREATE TABLE dy_parents (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
             "CREATE TABLE dy_nodes (id INTEGER PRIMARY KEY AUTOINCREMENT, parent_id INTEGER, name TEXT NOT NULL)",
             "CREATE TABLE dy_books (author_id INTEGER NOT NULL, id INTEGER NOT NULL, title TEXT NOT NULL, PRIMARY KEY (author_id, id))",
+            "CREATE TABLE dy_documents (id INTEGER PRIMARY KEY AUTOINCREMENT, content TEXT)",
+            "CREATE TABLE dy_replies (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, content TEXT)",
             "CREATE TABLE dy_topics (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, updated_at TEXT NOT NULL DEFAULT '2000-01-01 00:00:00', lock_version INTEGER NOT NULL DEFAULT 0)",
         ],
         Dialect::Postgres => vec![
@@ -74,6 +92,8 @@ fn ddl(dialect: Dialect) -> Vec<&'static str> {
             "CREATE TABLE dy_parents (id bigserial PRIMARY KEY, name text NOT NULL)",
             "CREATE TABLE dy_nodes (id bigserial PRIMARY KEY, parent_id bigint, name text NOT NULL)",
             "CREATE TABLE dy_books (author_id integer NOT NULL, id integer NOT NULL, title text NOT NULL, PRIMARY KEY (author_id, id))",
+            "CREATE TABLE dy_documents (id bigserial PRIMARY KEY, content text)",
+            "CREATE TABLE dy_replies (id bigserial PRIMARY KEY, title text, content text)",
             "CREATE TABLE dy_topics (id bigserial PRIMARY KEY, title text, updated_at timestamp NOT NULL DEFAULT '2000-01-01 00:00:00', lock_version integer NOT NULL DEFAULT 0)",
         ],
         _ => vec![],
@@ -94,7 +114,7 @@ async fn databases(name: &str) -> Vec<Db> {
 // ---- rekey ----------------------------------------------------------------------------
 
 #[tokio::test]
-async fn rekey_writes_the_new_key_where_the_stored_one() {
+async fn guide_rekey() {
     for db in databases("dy_rekey").await {
         let one = Person::new().first_name("David").create(&db).await.unwrap();
         let two = Person::new().first_name("Mary").create(&db).await.unwrap();
@@ -150,12 +170,81 @@ async fn a_changeset_cloned_before_a_rolled_back_write_still_holds_its_changes()
             pending.attribute_change(Person::first_name),
             Some((Some("David".to_owned()), Some("Ruby on Rails".to_owned())))
         );
-        // The retry saves and reports the same pair.
-        let saved = pending.update_saved(&db).await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn guide_rolled_back() {
+    for db in databases("dy_rolled_back").await {
+        let topic = Topic::new().title("The Fifth Topic").create(&db).await.unwrap();
+        // Two saves in one transaction, rolled back.
+        let saved = db
+            .transaction(async |tx| {
+                let first = topic
+                    .clone()
+                    .change()
+                    .title(Some("Ruby on Rails".to_owned()))
+                    .update_saved(tx)
+                    .await?;
+                let second = first
+                    .clone()
+                    .into_record()
+                    .change()
+                    .title(Some("Another Title".to_owned()))
+                    .update_saved(tx)
+                    .await?;
+                tx.set_rollback_only();
+                Ok::<_, Error>(first.and_then(second))
+            })
+            .await
+            .unwrap();
         assert_eq!(
-            saved.saved_change_to(Person::first_name),
-            Some((Some("David".to_owned()), Some("Ruby on Rails".to_owned())))
+            Topic::find(topic.id, &db).await.unwrap().title,
+            Some("The Fifth Topic".to_owned())
         );
+        // The record is dirty again, with the earlier `was` and the later `now`.
+        let dirty = saved.rolled_back(topic.clone());
+        assert_eq!(
+            dirty.attribute_change(Topic::title),
+            Some((
+                Some("The Fifth Topic".to_owned()),
+                Some("Another Title".to_owned())
+            ))
+        );
+        // `topic.save` after the rollback.
+        let retried = dirty.update_saved(&db).await.unwrap();
+        assert_eq!(
+            retried.saved_change_to(Topic::title),
+            Some((
+                Some("The Fifth Topic".to_owned()),
+                Some("Another Title".to_owned())
+            ))
+        );
+        assert_eq!(
+            Topic::find(topic.id, &db).await.unwrap().title,
+            Some("Another Title".to_owned())
+        );
+        // A write put back where it began is no change at all.
+        let back = db
+            .transaction(async |tx| {
+                let there = topic
+                    .clone()
+                    .change()
+                    .title(Some("Elsewhere".to_owned()))
+                    .update_saved(tx)
+                    .await?;
+                let again = there
+                    .clone()
+                    .into_record()
+                    .change()
+                    .title(topic.title.clone())
+                    .update_saved(tx)
+                    .await?;
+                Ok::<_, Error>(there.and_then(again))
+            })
+            .await
+            .unwrap();
+        assert!(back.saved_change_to(Topic::title).is_none());
     }
 }
 
@@ -218,4 +307,163 @@ async fn touch_saved_reports_the_stamp_and_the_lock_version() {
         assert_eq!(saved.title, Some("t".to_owned()));
         assert!(pending.will_save_change_to(Topic::title));
     }
+}
+
+// ---- like escape character -------------------------------------------------------------
+
+#[tokio::test]
+async fn sanitize_like_escapes_the_wildcards_and_the_escape() {
+    use loco_orm::sanitize_like;
+    assert_eq!(sanitize_like("100%", '\\'), "100\\%");
+    assert_eq!(sanitize_like("snake_cased_string", '!'), "snake!_cased!_string");
+    assert_eq!(sanitize_like("great!", '!'), "great!!");
+    // A wildcard as the escape character escapes itself and the other wildcard.
+    assert_eq!(sanitize_like("1_000%", '_'), "1__000_%");
+    assert_eq!(sanitize_like("1_000%", '%'), "1%_000%%");
+}
+
+#[tokio::test]
+async fn a_literal_pattern_matches_only_itself() {
+    for db in databases("dy_like").await {
+        for name in ["50% off", "50x off", "snake_case", "snakeXcase"] {
+            Parent::new().name(name).create(&db).await.unwrap();
+        }
+        let hits = |term: &str| {
+            Parent::query().filter(Parent::name.like(LikePattern::literal(term, '!')))
+        };
+        let percent = hits("50% off").order_by(Parent::id).all(&db).await.unwrap();
+        assert_eq!(percent.len(), 1);
+        assert_eq!(percent[0].name, "50% off");
+        let under = hits("snake_case").order_by(Parent::id).all(&db).await.unwrap();
+        assert_eq!(under.len(), 1);
+        assert_eq!(under[0].name, "snake_case");
+    }
+}
+
+// ---- optimizer hints --------------------------------------------------------------------
+
+#[tokio::test]
+async fn optimizer_hints_render_after_select_on_both_dialects() {
+    for dialect in [Dialect::Sqlite, Dialect::Postgres] {
+        let sql = Parent::query()
+            .optimizer_hints("**//BADHINT//**")
+            .to_sql(dialect)
+            .unwrap();
+        assert!(sql.starts_with("SELECT /*+ ** //BADHINT// ** */ "), "{sql}");
+        let sql = Parent::query()
+            .optimizer_hints("/*+ BADHINT */")
+            .to_sql(dialect)
+            .unwrap();
+        assert!(sql.starts_with("SELECT /*+ BADHINT */ "), "{sql}");
+        // A repeated hint is written once, also across a merge, and several are joined by a space.
+        let merged = Parent::query()
+            .optimizer_hints("OMGHINT")
+            .merge(Parent::query().optimizer_hints("OMGHINT"))
+            .optimizer_hints("OTHER")
+            .to_sql(dialect)
+            .unwrap();
+        assert!(merged.starts_with("SELECT /*+ OMGHINT OTHER */ "), "{merged}");
+        assert_eq!(merged.matches("OMGHINT").count(), 1);
+    }
+}
+
+#[tokio::test]
+async fn a_hinted_query_still_runs() {
+    for db in databases("dy_hint").await {
+        Parent::new().name("a").create(&db).await.unwrap();
+        let rows = Parent::query()
+            .optimizer_hints("NO_INDEX(dy_parents)")
+            .all(&db)
+            .await
+            .unwrap();
+        assert_eq!(rows.len(), 1);
+    }
+}
+
+// ---- raw connection ---------------------------------------------------------------------
+
+fn listen(db: &Db) -> std::sync::Arc<std::sync::Mutex<Vec<String>>> {
+    let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let sink = seen.clone();
+    db.on_statement(move |event| sink.lock().unwrap().push(event.sql().trim().to_owned()));
+    seen
+}
+
+fn control(seen: &std::sync::Mutex<Vec<String>>) -> Vec<String> {
+    std::mem::take(&mut *seen.lock().unwrap())
+        .into_iter()
+        .filter(|s| s.starts_with("BEGIN") || s == "COMMIT")
+        .collect()
+}
+
+#[tokio::test]
+async fn guide_raw_connection() {
+    for db in databases("dy_raw").await {
+        let seen = listen(&db);
+        // An empty block sends nothing while transactions are lazy.
+        db.transaction::<_, _, Error>(async |_| Ok(())).await.unwrap();
+        assert!(control(&seen).is_empty());
+        // Inside a block, the connection needs the transaction to exist first.
+        db.transaction::<_, _, Error>(async |tx| {
+            let raw = tx.raw_connection().await?;
+            raw.execute("SELECT 1").await?;
+            Ok(())
+        })
+        .await
+        .unwrap();
+        let sent = control(&seen);
+        assert!(sent.first().is_some_and(|s| s.starts_with("BEGIN")), "{sent:?}");
+        assert_eq!(sent.last().map(String::as_str), Some("COMMIT"));
+        // Taking the connection from the pool turns lazy transactions off.
+        let _connection = db.raw_connection();
+        db.transaction::<_, _, Error>(async |_| Ok(())).await.unwrap();
+        let eager = control(&seen);
+        assert_eq!(eager.len(), 2, "{eager:?}");
+        // Until they are switched back on.
+        db.enable_lazy_transactions();
+        db.transaction::<_, _, Error>(async |_| Ok(())).await.unwrap();
+        assert!(control(&seen).is_empty());
+    }
+}
+
+// ---- serialized JSON over a text column --------------------------------------------------
+
+#[tokio::test]
+async fn a_json_document_in_a_text_column_plucks_back_typed() {
+    for db in databases("dy_json").await {
+        let document: std::collections::BTreeMap<String, String> =
+            [("foo".to_owned(), "bar".to_owned())].into();
+        let stored = Document::new()
+            .content(Some(Json(document.clone())))
+            .create(&db)
+            .await
+            .unwrap();
+        let plucked = Document::query()
+            .filter(Document::id.eq(stored.id))
+            .select(Document::content)
+            .all(&db)
+            .await
+            .unwrap();
+        assert_eq!(plucked, vec![Some(Json(document))]);
+    }
+}
+
+// ---- unique with a scope column ----------------------------------------------------------
+
+#[tokio::test]
+async fn unique_scoped_by_a_column_rejects_the_same_pair_only() {
+    for db in databases("dy_scope").await {
+        Reply::new().title("r1").content("hello world").create(&db).await.unwrap();
+        let again = Reply::new().title("r1").content("hello world").create(&db).await;
+        assert!(again.is_err());
+        // Another scope value is another set of rows.
+        Reply::new().title("r2").content("hello world").create(&db).await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn guide_hints_and_like() {
+    optimizer_hints_render_after_select_on_both_dialects().await;
+    a_literal_pattern_matches_only_itself().await;
+    sanitize_like_escapes_the_wildcards_and_the_escape().await;
 }
