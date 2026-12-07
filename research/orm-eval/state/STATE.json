@@ -464,7 +464,7 @@
       "decision": "D204"
     },
     "CR": {
-      "status": "resumed 10:05; merges after PL and extends split_pool/nullify_sets/write.rs to column lists",
+      "status": "round 2 (review 11:55)",
       "decision": "D206"
     },
     "PL": {
@@ -488,7 +488,7 @@
       "decision": "D212"
     },
     "FG": {
-      "status": "running session_01GMTETidjKWPXFHqAJa1Nfx (features.toml 33 features, guide coverage)",
+      "status": "done; review running",
       "decision": "D213"
     },
     "JS": {
@@ -525,6 +525,13 @@
       "session": "session_01GMTETj9bfmw5nPZcDN1xh7",
       "decision": "D219",
       "guide": 119,
+      "status": "running"
+    },
+    "VA": {
+      "branch": "claude/orm-unit-va",
+      "session": "session_01GMTEThXrpWksQcoXLfwcRh",
+      "decision": "D221",
+      "guide": 121,
       "status": "running"
     }
   },
@@ -581,6 +588,6 @@
     "url": "https://claude.ai/artifact/QZUpbosLoFdNLrWmRnLazw"
   },
   "verify_34": "failed: V4 hung 3.5h in associations (Postgres) after has_one test_create failed (pre-known_gap commit 437ef87); killed. Harness hang fix delegated as D132.",
-  "next_decision": "D221",
+  "next_decision": "D222",
   "verify_note": "Verify needs CARGO_BUILD_JOBS=1 since CK: conformance lib + lib-test compiled concurrently exceed 15GB (SIGKILL). Shrinking the conformance crate is a batch-boundary item."
 }
