@@ -925,14 +925,14 @@ async fn transactions__test_transaction_after_rollback_callback() {
 
     // A callback registered in the savepoint runs when the savepoint rolls back.
     reset();
-    let (mut value, mut after_block) = (Some(0u8), 0);
+    let (mut value, mut after_block) = (Some(0i64), 0);
     cx.db()
         .transaction::<_, _, Error>(async |tx| {
             value = tx
                 .transaction::<_, _, Error>(async |sp| {
                     sp.after_rollback(called_by(&called));
                     sp.set_rollback_only();
-                    Ok(None::<u8>)
+                    Ok(None::<i64>)
                 })
                 .await?;
             after_block = seen(&called);
@@ -1133,7 +1133,7 @@ async fn transactions__test_no_automatic_savepoint_for_inner_transaction() {
     // handle: its `raise` is rescued with the first's write kept (no savepoint of its own).
     tx.transaction::<_, _, Error>(async |sp| {
         let first = Topic::find(Id::new(topics::FIRST), sp).await?;
-        first.change().approved(true).update(sp).await?;
+        let first = first.change().approved(true).update(sp).await?;
         let inner = async {
             first.change().approved(false).update(sp).await?;
             Err::<(), Raised>(Raised::Bad)

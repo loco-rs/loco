@@ -381,6 +381,9 @@ async fn transaction_isolation__test_starting_a_transaction_with_isolation_does_
         return;
     }
     let cx = Cx::isolated(NONE).await;
+    // The `tags` row the earlier, committing tests of Rails' run leave behind: the ids of
+    // the rows this test creates start after it.
+    Tag::new().create(cx.db()).await.unwrap();
     let created = cx
         .db()
         .transaction_with(level(Isolation::ReadCommitted), async |tx| {
@@ -436,6 +439,9 @@ async fn transaction_isolation__test_specifying_the_same_isolation_level_does_no
         return;
     }
     let cx = Cx::isolated(NONE).await;
+    // The `tags` row the earlier, committing tests of Rails' run leave behind: the ids of
+    // the rows this test creates start after it.
+    Tag::new().create(cx.db()).await.unwrap();
     let inner = cx
         .db()
         .transaction_with(level(Isolation::ReadCommitted), async |tx| {
