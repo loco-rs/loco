@@ -5,7 +5,7 @@
 //! catalog read. loco-orm's `remove_index` takes the index's definition (columns,
 //! and the name when it was given one) rather than Rails' `column:` / `name:`.
 use crate::catx;
-use loco_orm_conformance::mig::Mig;
+use loco_orm_conformance::mig::{self, Mig};
 use loco_orm_conformance::prelude::*;
 
 async fn setup() -> Mig {
@@ -369,5 +369,133 @@ async fn migration__index__test_named_index_exists() {
     check(
         "L216",
         &index_exists(db, "testings", &["foo"], Some("other_index_name"), None).await,
+    );
+}
+
+// ---- `if_not_exists` / `if_exists` (D229) ------------------------------------------------
+
+/// `connection.index_name_exists?(table, name)`.
+async fn index_named(m: &Mig, name: &str) -> bool {
+    index_exists(m.db(), "testings", &[], Some(name), None).await
+}
+
+#[tokio::test]
+async fn migration__index__test_add_index_which_already_exists_does_not_raise_error_with_option() {
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.add_index("testings", "foo");
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_index: {e}"));
+    m.apply(|s| {
+        s.add_index("testings", "foo").if_not_exists();
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_index if_not_exists: {e}"));
+    let there = index_named(&m, "index_testings_on_foo").await;
+    check("L101", &mig::returned(there, mig::created(m.dialect())));
+    check("L105", &there);
+}
+
+#[tokio::test]
+async fn migration__index__test_add_index_with_if_not_exists_matches_exact_index() {
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.add_index("testings", ["foo", "bar"])
+            .name("index_testings_on_foo_bar");
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_index: {e}"));
+    check("L111", &index_named(&m, "index_testings_on_foo_bar").await);
+    // The unique index has another (default) name, so it is not the one there.
+    m.apply(|s| {
+        s.add_index("testings", ["foo", "bar"])
+            .unique()
+            .if_not_exists();
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_index if_not_exists: {e}"));
+    let there = index_named(&m, "index_testings_on_foo_and_bar").await;
+    check("L113", &mig::returned(there, mig::created(m.dialect())));
+    check("L117", &there);
+}
+
+#[tokio::test]
+async fn migration__index__test_remove_index_which_does_not_exist_doesnt_raise_with_option() {
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.add_index("testings", "foo");
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_index: {e}"));
+    m.apply(|s| {
+        s.remove_index("testings", "foo");
+    })
+    .await
+    .unwrap_or_else(|e| panic!("remove_index: {e}"));
+    let r = m
+        .apply(|s| {
+            s.remove_index("testings", "foo");
+        })
+        .await;
+    check_err("L130", &r);
+    m.apply(|s| {
+        s.remove_index("testings", "foo").if_exists();
+    })
+    .await
+    .unwrap_or_else(|e| panic!("remove_index if_exists: {e}"));
+    let gone = !index_named(&m, "index_testings_on_foo").await;
+    check("L134", &mig::returned(gone, serde_json::Value::Null));
+}
+
+#[tokio::test]
+async fn migration__index__test_remove_index_with_name_which_does_not_exist_doesnt_raise_with_option(
+) {
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.add_index("testings", ["foo"]).name("foo");
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_index: {e}"));
+    check(
+        "L142",
+        &index_exists(m.db(), "testings", &["foo"], Some("foo"), None).await,
+    );
+    m.apply(|s| {
+        s.remove_index("testings", ["foo"]).name("foo").if_exists();
+    })
+    .await
+    .unwrap_or_else(|e| panic!("remove_index if_exists: {e}"));
+    check(
+        "L146",
+        &index_exists(m.db(), "testings", &["foo"], Some("foo"), None).await,
+    );
+}
+
+#[tokio::test]
+async fn migration__index__test_remove_index_with_column_array_which_does_not_exist_doesnt_raise_with_option(
+) {
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.add_index("testings", ["foo"]).name("foo");
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_index: {e}"));
+    check(
+        "L152",
+        &index_exists(m.db(), "testings", &["foo"], Some("foo"), None).await,
+    );
+    // No index is on `foo, bar`: nothing to remove.
+    m.apply(|s| {
+        s.remove_index("testings", ["foo", "bar"]).if_exists();
+    })
+    .await
+    .unwrap_or_else(|e| panic!("remove_index if_exists: {e}"));
+    let kept = index_exists(m.db(), "testings", &["foo"], Some("foo"), None).await;
+    check("L154", &mig::returned(kept, serde_json::Value::Null));
+    check("L158", &kept);
+    check(
+        "L159",
+        &index_exists(m.db(), "testings", &["foo", "bar"], Some("foo"), None).await,
     );
 }

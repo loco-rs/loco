@@ -20,6 +20,8 @@ mod blocks;
 mod catalog;
 mod drift;
 mod dump;
+mod internal_metadata;
+mod names;
 mod recorded;
 mod recorder;
 pub mod reflect;
@@ -37,14 +39,17 @@ pub use catalog::{identifier_limit, index_name};
 pub use drift::{Drift, DriftKind};
 pub use dump::{DumpOptions, SchemaDump};
 pub use recorded::{
-    CheckSpec, ColumnSpec, ColumnType, ForeignKeySpec, IndexSpec, JoinTableSpec, MorphSpec,
-    RecordedOp, ReferenceSpec, TableSpec, TimestampsSpec,
+    CheckSpec, ColumnSpec, ColumnType, Deferral, ExclusionSpec, ForeignKeySpec, IndexSpec,
+    JoinTableSpec, MorphSpec, RecordedOp, ReferenceSpec, TableSpec, TimestampsSpec, UniqueSpec,
 };
 pub use recorder::{JoinTable, MorphBuilder};
+pub use internal_metadata::InternalMetadata;
+pub use names::TableNames;
 pub use runner::{Applied, Event, Mark, MigrationState, Migrator, Status};
 pub use schema::{
-    ChangeColumnBuilder, ChangeNullBuilder, Collation, ColumnBuilder, Columns, DefaultValue,
-    ForeignKeyBuilder, IndexBuilder, OnDelete, ReferenceBuilder, Schema, TableBuilder,
+    exclusion_constraint_name, unique_constraint_name, ChangeColumnBuilder, ChangeNullBuilder,
+    Collation, ColumnBuilder, Columns, DefaultValue, ExclusionBuilder, ForeignKeyBuilder,
+    IndexBuilder, OnDelete, ReferenceBuilder, Schema, TableBuilder, UniqueBuilder,
 };
 pub use tasks::{
     CreateReport, DatabaseTasks, DbConfig, MigrateOptions, MigrateOutcome, SchemaFile, SchemaFormat,
@@ -105,6 +110,8 @@ struct Entry {
     /// `20240101_name.mysql.rb`).
     scope: Option<String>,
     migration: Arc<dyn Change>,
+    /// Put around every table name (D229).
+    names: TableNames,
 }
 
 impl std::fmt::Debug for Entry {
@@ -122,7 +129,7 @@ impl Entry {
         }
         let (ops, errors) = s.finish();
         if errors.is_empty() {
-            Ok(ops)
+            Ok(ops.into_iter().map(|op| self.names.op(op)).collect())
         } else {
             Err(Error::Configuration(format!(
                 "migration {} {}: {}",
@@ -161,6 +168,7 @@ impl Entry {
 #[derive(Clone, Debug, Default)]
 pub struct Migrations {
     entries: Vec<Entry>,
+    names: TableNames,
 }
 
 impl Migrations {
@@ -179,7 +187,21 @@ impl Migrations {
             name: name.to_owned(),
             scope: None,
             migration: Arc::new(migration),
+            names: self.names.clone(),
         });
+        self
+    }
+
+    /// Put `names`' prefix and suffix around every table the migrations name (Rails
+    /// `table_name_prefix` / `table_name_suffix`): `create_table("horses")` makes
+    /// `p_horses_s`, a foreign key to `schools` points at `p_schools_s`, and an index or key
+    /// named by default follows the table. A name given stays.
+    #[must_use]
+    pub fn table_names(mut self, names: &TableNames) -> Self {
+        self.names = names.clone();
+        for entry in &mut self.entries {
+            entry.names = names.clone();
+        }
         self
     }
 
@@ -197,6 +219,7 @@ impl Migrations {
             name: name.to_owned(),
             scope: Some(scope.to_owned()),
             migration: Arc::new(migration),
+            names: self.names.clone(),
         });
         self
     }
@@ -211,6 +234,7 @@ impl Migrations {
                 .filter(|e| e.scope.as_deref() == scope)
                 .cloned()
                 .collect(),
+            names: self.names.clone(),
         }
     }
 

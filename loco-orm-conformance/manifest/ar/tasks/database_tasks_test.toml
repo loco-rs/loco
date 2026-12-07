@@ -11,7 +11,7 @@ area = "migrations"
 ruby = "test_raises_an_error_when_called_with_protected_environment"
 class = "ActiveRecord::DatabaseTasksCheckProtectedEnvironmentsTest"
 kind = "def"
-status = "deferred(internal-metadata)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R14)", "t1e:was:deferred(database-tasks)"]
 
@@ -22,7 +22,7 @@ area = "migrations"
 ruby = "test_raises_an_error_when_called_with_protected_environment_which_name_is_a_symbol"
 class = "ActiveRecord::DatabaseTasksCheckProtectedEnvironmentsTest"
 kind = "def"
-status = "deferred(internal-metadata)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R14)", "t1e:was:deferred(database-tasks)"]
 
@@ -33,7 +33,7 @@ area = "migrations"
 ruby = "test_raises_an_error_if_no_migrations_have_been_made"
 class = "ActiveRecord::DatabaseTasksCheckProtectedEnvironmentsTest"
 kind = "def"
-status = "deferred(internal-metadata)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R14)", "t1e:was:deferred(database-tasks)"]
 

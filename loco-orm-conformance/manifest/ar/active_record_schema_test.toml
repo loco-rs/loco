@@ -22,8 +22,9 @@ area = "migrations"
 ruby = "test_schema_without_version_is_the_current_version_schema"
 class = "ActiveRecordSchemaTest"
 kind = "def"
-status = "deferred(schema-dump)"
-tags = ["spec-gap:12.24"]
+status = "na(R17)"
+tags = ["spec-gap:12.24", "spec:12.24"]
+decision = "D205"
 
 [[test]]
 id = "active_record_schema__test_schema_version_accessor"
@@ -32,8 +33,9 @@ area = "migrations"
 ruby = "test_schema_version_accessor"
 class = "ActiveRecordSchemaTest"
 kind = "def"
-status = "deferred(schema-dump)"
-tags = ["spec-gap:12.24"]
+status = "na(R17)"
+tags = ["spec-gap:12.24", "spec:12.24"]
+decision = "D205"
 
 [[test]]
 id = "active_record_schema__test_schema_define"
@@ -42,8 +44,9 @@ area = "migrations"
 ruby = "test_schema_define"
 class = "ActiveRecordSchemaTest"
 kind = "def"
-status = "deferred(schema-dump)"
-tags = ["spec-gap:12.24"]
+status = "na(R17)"
+tags = ["spec-gap:12.24", "spec:12.24"]
+decision = "D205"
 
 [[test]]
 id = "active_record_schema__test_schema_define_with_table_name_prefix"
@@ -52,8 +55,9 @@ area = "migrations"
 ruby = "test_schema_define_with_table_name_prefix"
 class = "ActiveRecordSchemaTest"
 kind = "def"
-status = "deferred(schema-dump)"
-tags = ["spec-gap:12.24"]
+status = "na(R17)"
+tags = ["spec-gap:12.24", "spec:12.24"]
+decision = "D205"
 
 [[test]]
 id = "active_record_schema__test_schema_raises_an_error_for_invalid_column_type"
@@ -71,8 +75,9 @@ area = "migrations"
 ruby = "test_schema_subclass"
 class = "ActiveRecordSchemaTest"
 kind = "def"
-status = "deferred(schema-dump)"
-tags = ["spec-gap:12.24"]
+status = "na(R17)"
+tags = ["spec-gap:12.24", "spec:12.24"]
+decision = "D205"
 
 [[test]]
 id = "active_record_schema__test_normalize_version"

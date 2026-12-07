@@ -463,3 +463,117 @@ async fn migrator__test_migrator_output_when_running_single_migration() {
         &result.ok().flatten().map(|a| a.version.to_string()),
     );
 }
+
+// ---- known gaps (D229) -----------------------------------------------------------------
+
+/// Rails finds migrations by scanning directories of `.rb` files; loco-orm lists them in `migrations!` at compile time (`migration-files-runtime`).
+#[tokio::test]
+async fn migrator__test_finds_migrations() {
+    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "migration-files-runtime")
+        || loco_orm_conformance::oracle::known_gap(
+            loco_orm_conformance::oracle::Dialect::Postgres,
+            "migration-files-runtime",
+        )
+    {
+        return;
+    }
+    unreachable!("known gap: migration-files-runtime");
+}
+
+/// Rails finds migrations by scanning directories of `.rb` files; loco-orm lists them in `migrations!` at compile time (`migration-files-runtime`).
+#[tokio::test]
+async fn migrator__test_finds_migrations_in_subdirectories() {
+    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "migration-files-runtime")
+        || loco_orm_conformance::oracle::known_gap(
+            loco_orm_conformance::oracle::Dialect::Postgres,
+            "migration-files-runtime",
+        )
+    {
+        return;
+    }
+    unreachable!("known gap: migration-files-runtime");
+}
+
+/// Rails finds migrations by scanning directories of `.rb` files; loco-orm lists them in `migrations!` at compile time (`migration-files-runtime`).
+#[tokio::test]
+async fn migrator__test_finds_migrations_from_two_directories() {
+    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "migration-files-runtime")
+        || loco_orm_conformance::oracle::known_gap(
+            loco_orm_conformance::oracle::Dialect::Postgres,
+            "migration-files-runtime",
+        )
+    {
+        return;
+    }
+    unreachable!("known gap: migration-files-runtime");
+}
+
+/// Rails finds migrations by scanning directories of `.rb` files; loco-orm lists them in `migrations!` at compile time (`migration-files-runtime`).
+#[tokio::test]
+async fn migrator__test_finds_migrations_in_numbered_directory() {
+    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "migration-files-runtime")
+        || loco_orm_conformance::oracle::known_gap(
+            loco_orm_conformance::oracle::Dialect::Postgres,
+            "migration-files-runtime",
+        )
+    {
+        return;
+    }
+    unreachable!("known gap: migration-files-runtime");
+}
+
+/// Rails finds migrations by scanning directories of `.rb` files; loco-orm lists them in `migrations!` at compile time (`migration-files-runtime`).
+#[tokio::test]
+async fn migrator__test_relative_migrations() {
+    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "migration-files-runtime")
+        || loco_orm_conformance::oracle::known_gap(
+            loco_orm_conformance::oracle::Dialect::Postgres,
+            "migration-files-runtime",
+        )
+    {
+        return;
+    }
+    unreachable!("known gap: migration-files-runtime");
+}
+
+/// Rails finds migrations by scanning directories of `.rb` files; loco-orm lists them in `migrations!` at compile time (`migration-files-runtime`).
+#[tokio::test]
+async fn migrator__test_migrations_status_in_subdirectories() {
+    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "migration-files-runtime")
+        || loco_orm_conformance::oracle::known_gap(
+            loco_orm_conformance::oracle::Dialect::Postgres,
+            "migration-files-runtime",
+        )
+    {
+        return;
+    }
+    unreachable!("known gap: migration-files-runtime");
+}
+
+/// Rails finds migrations by scanning directories of `.rb` files; loco-orm lists them in `migrations!` at compile time (`migration-files-runtime`).
+#[tokio::test]
+async fn migrator__test_migrations_status_with_schema_define_in_subdirectories() {
+    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "migration-files-runtime")
+        || loco_orm_conformance::oracle::known_gap(
+            loco_orm_conformance::oracle::Dialect::Postgres,
+            "migration-files-runtime",
+        )
+    {
+        return;
+    }
+    unreachable!("known gap: migration-files-runtime");
+}
+
+/// Rails finds migrations by scanning directories of `.rb` files; loco-orm lists them in `migrations!` at compile time (`migration-files-runtime`).
+#[tokio::test]
+async fn migrator__test_migrations_status_from_two_directories() {
+    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "migration-files-runtime")
+        || loco_orm_conformance::oracle::known_gap(
+            loco_orm_conformance::oracle::Dialect::Postgres,
+            "migration-files-runtime",
+        )
+    {
+        return;
+    }
+    unreachable!("known gap: migration-files-runtime");
+}

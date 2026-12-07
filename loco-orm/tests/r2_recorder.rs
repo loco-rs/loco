@@ -192,17 +192,14 @@ fn timestamps_sql() {
     };
     assert_eq!(
         plan(add, Dialect::Postgres),
+        // One statement, as Rails' bulk `add_timestamps` (D229).
         [
-            r#"ALTER TABLE "comments" ADD COLUMN "created_at" timestamp(6) with time zone NULL"#,
-            r#"ALTER TABLE "comments" ADD COLUMN "updated_at" timestamp(6) with time zone NULL"#,
+            r#"ALTER TABLE "comments" ADD COLUMN "created_at" timestamp(6) with time zone NULL, ADD COLUMN "updated_at" timestamp(6) with time zone NULL"#,
         ]
     );
     assert_eq!(
         plan_down(add, Dialect::Postgres),
-        [
-            r#"ALTER TABLE "comments" DROP COLUMN "updated_at""#,
-            r#"ALTER TABLE "comments" DROP COLUMN "created_at""#,
-        ]
+        [r#"ALTER TABLE "comments" DROP COLUMN "updated_at", DROP COLUMN "created_at""#]
     );
 }
 

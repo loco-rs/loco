@@ -831,3 +831,78 @@ async fn migration__change_schema__test_add_column_with_datetime_in_timestamptz_
     );
     check("L313", &col.map(|c| c.sql_type));
 }
+
+// ---- `drop_table(.., if_exists: true)` (D229) ------------------------------------------
+
+/// The `names` the catalog has no table for: what `assert_nothing_raised { drop_table(..,
+/// if_exists: true) }` records on SQLite (the names it was given); PostgreSQL records an
+/// opaque `PG::Result`.
+async fn absent(m: &mut Mig, names: &[&str]) -> Vec<serde_json::Value> {
+    let mut out = Vec::new();
+    for name in names {
+        if !m.catalog().table_exists(name).await {
+            out.push(loco_orm_conformance::mig::Sym::new(name).ser());
+        }
+    }
+    out
+}
+
+#[tokio::test]
+async fn migration__change_schema__test_drop_table_if_exists() {
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("testings", |t| {
+            t.id();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    check("L465", &m.catalog().table_exists("testings").await);
+    m.apply(|s| s.drop_table_if_exists("testings"))
+        .await
+        .unwrap_or_else(|e| panic!("drop_table: {e}"));
+    check("L467", &m.catalog().table_exists("testings").await);
+}
+
+#[tokio::test]
+async fn migration__change_schema__test_drop_tables_if_exists() {
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("testings", |t| {
+            t.id();
+        });
+        s.create_table("sobrinho", |t| {
+            t.id();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    check("L473", &m.catalog().table_exists("testings").await);
+    check("L474", &m.catalog().table_exists("sobrinho").await);
+    m.apply(|s| s.drop_tables_if_exists(["testings", "sobrinho"]))
+        .await
+        .unwrap_or_else(|e| panic!("drop_table: {e}"));
+    check("L476", &m.catalog().table_exists("testings").await);
+    check("L477", &m.catalog().table_exists("sobrinho").await);
+}
+
+#[tokio::test]
+async fn migration__change_schema__test_drop_table_if_exists_nothing_raised() {
+    let mut m = Mig::new().await;
+    m.apply(|s| s.drop_table_if_exists("nonexistent"))
+        .await
+        .unwrap_or_else(|e| panic!("drop_table: {e}"));
+    check("L481", &absent(&mut m, &["nonexistent"]).await);
+}
+
+#[tokio::test]
+async fn migration__change_schema__test_drop_tables_if_exists_nothing_raised() {
+    let mut m = Mig::new().await;
+    m.apply(|s| s.drop_tables_if_exists(["nonexistent", "nonexistent_sobrinho"]))
+        .await
+        .unwrap_or_else(|e| panic!("drop_table: {e}"));
+    check(
+        "L485",
+        &absent(&mut m, &["nonexistent", "nonexistent_sobrinho"]).await,
+    );
+}
