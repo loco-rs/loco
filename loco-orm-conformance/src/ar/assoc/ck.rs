@@ -51,32 +51,14 @@ pub struct CkBlogPost {
 }
 crate::ser_model!(CkBlogPost);
 
-/// `Cpk::OrderWithNullifiedBook`: `has_one :book, foreign_key: [:shop_id, :order_id], dependent:
-/// :nullify`, over an order whose `shop_id` is NULL (`Cpk::Order.create!` with no shop): the
-/// order is read by its table key and the link takes the owner's `(shop_id, id)` columns.
-#[model(table = "cpk_orders")]
-#[has_one(book: crate::ar::cr::CrBook, foreign_key = (shop_id, order_id), primary_key = (shop_id, id), dependent = nullify)]
-pub struct CkNullShopOrder {
-    pub id: Id<CkNullShopOrder>,
-    pub shop_id: Option<i32>,
-    pub status: Option<String>,
-    #[column(default)]
-    pub books_count: Option<i32>,
-    #[timestamp(created)]
-    pub created_at: NaiveDateTime,
-    #[timestamp(updated)]
-    pub updated_at: NaiveDateTime,
-}
-crate::ser_model!(CkNullShopOrder);
-
 /// `Sharded::BlogPostTag` with a database-generated `id`: `query_constraints :blog_id, :id`.
 #[model(table = "sharded_blog_posts_tags", key = (blog_id, id))]
 #[belongs_to(blog_post: CkBlogPost, foreign_key = (blog_id, blog_post_id))]
 #[belongs_to(tag: CkTag, foreign_key = (blog_id, tag_id))]
 pub struct CkBlogPostTag {
-    pub blog_id: i32,
     #[column(default)]
     pub id: i64,
+    pub blog_id: i32,
     pub blog_post_id: Option<i64>,
     pub tag_id: Option<i64>,
 }
@@ -87,10 +69,10 @@ crate::ser_model!(CkBlogPostTag);
 #[has_many(blog_post_tags: CkBlogPostTag, foreign_key = (blog_id, tag_id))]
 #[has_many(blog_posts: CkBlogPost, through = blog_post_tags, source = blog_post)]
 pub struct CkTag {
-    pub blog_id: i32,
     #[column(default)]
     pub id: i64,
     pub name: Option<String>,
+    pub blog_id: i32,
 }
 crate::ser_model!(CkTag);
 
