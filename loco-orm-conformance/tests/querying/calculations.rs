@@ -695,8 +695,9 @@ async fn calculations__test_no_queries_for_empty_relation_on_sum() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let none: [Id<Post>; 0] = [];
-    let q = Post::filter(Post::id.in_list(none)).select(sum(Post::tags_count));
-    let (_, sql) = capture(q.one(&tx)).await;
+    // Rails `sum` is `Query::sum`; `select(sum(..))` is `pick(SUM(..))`, which sends its statement.
+    let q = Post::filter(Post::id.in_list(none));
+    let (_, sql) = capture(q.sum(Post::tags_count, &tx)).await;
     check("L842", &sql.statements.len());
 }
 

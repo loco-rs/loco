@@ -10,6 +10,9 @@
 
 use loco_orm::prelude::*;
 
+/// Unit CD (D197): the polymorphic counter and the `Car` counters (`src/ar/cd.rs`).
+pub mod cd;
+
 /// Unit LT (D189): the `locking_test` / `timestamp_test` remainder models (`src/ar/lt.rs`).
 pub mod lt;
 

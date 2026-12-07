@@ -5,6 +5,8 @@
 //! An unsaved `Car.new` with built engines is two typed creates: the car, then each engine.
 
 use crate::common::gap;
+use loco_orm_conformance::ar::assoc::ck::CkOrder;
+use loco_orm_conformance::ar::cd::{CdAircraft, CdBulb, CdCar, CdEngine, CdWheel, CdWheelWheelable};
 use loco_orm_conformance::ar::assoc::i2::*;
 use loco_orm_conformance::prelude::*;
 
@@ -39,6 +41,27 @@ fn both(a: i64, b: i64) -> i64 {
 
 fn topic_id(id: i64) -> Id<Topic> {
     Id::new(id)
+}
+
+/// `Cpk::Order.first(n)`: the first `n` orders by the composite key `(shop_id, id)`.
+async fn first_orders(n: u64, tx: &Transaction<'_>) -> Vec<CkOrder> {
+    CkOrder::query()
+        .order_by(CkOrder::shop_id.asc())
+        .order_by(CkOrder::id.asc())
+        .first_n(n, tx)
+        .await
+        .unwrap()
+}
+
+/// `order.reload.books_count`.
+async fn books(order: &CkOrder, tx: &Transaction<'_>) -> i64 {
+    i64::from(
+        CkOrder::find(order.key(), tx)
+            .await
+            .unwrap()
+            .books_count
+            .unwrap_or(0),
+    )
 }
 
 /// `Topic.find(id).reload.replies_count`.
@@ -125,56 +148,78 @@ async fn counter_cache__test_increment_counter_by_specific_amount() {
 
 #[tokio::test]
 async fn counter_cache__test_increment_counter_for_cpk_model() {
-    if gap("persistence-composite-key") {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
-    let _tx = cx.tx().await;
+    let tx = cx.tx().await;
+    let order = first_orders(1, &tx).await.remove(0);
+    let before = books(&order, &tx).await;
+    CkOrder::counters([order.key()])
+        .add(CkOrder::books_count, 1)
+        .update(&tx)
+        .await
+        .unwrap();
+    check("L55", &(books(&order, &tx).await - before));
 }
 
 #[tokio::test]
 async fn counter_cache__test_increment_counter_for_multiple_cpk_model_records() {
-    if gap("persistence-composite-key") {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
-    let _tx = cx.tx().await;
+    let tx = cx.tx().await;
+    let orders = first_orders(2, &tx).await;
+    let before = (books(&orders[0], &tx).await, books(&orders[1], &tx).await);
+    CkOrder::counters([orders[0].key(), orders[1].key()])
+        .add(CkOrder::books_count, 1)
+        .update(&tx)
+        .await
+        .unwrap();
+    let after = (books(&orders[0], &tx).await, books(&orders[1], &tx).await);
+    check("L62", &both(after.0 - before.0, after.1 - before.1));
 }
 
 #[tokio::test]
 async fn counter_cache__test_decrement_counter_for_cpk_model() {
-    if gap("persistence-composite-key") {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
-    let _tx = cx.tx().await;
+    let tx = cx.tx().await;
+    let order = first_orders(1, &tx).await.remove(0);
+    let before = books(&order, &tx).await;
+    CkOrder::counters([order.key()])
+        .add(CkOrder::books_count, -1)
+        .update(&tx)
+        .await
+        .unwrap();
+    check("L81", &(books(&order, &tx).await - before));
 }
 
+/// `Cpk::Order.reset_counters(id, :books)` counts a `has_many :books` over the composite foreign key
+/// `[shop_id, order_id]`; a relation over a composite key is not built (`composite-key-relations`).
 #[tokio::test]
 async fn counter_cache__test_reset_counters_for_cpk_model() {
-    if gap("persistence-composite-key") {
+    if gap("composite-key-relations") {
         return;
     }
-    let cx = Cx::new(FIXTURES).await;
-    let _tx = cx.tx().await;
+    unreachable!("known gap: composite-key-relations");
 }
 
+/// The same reset with the key given as strings (`composite-key-relations`).
 #[tokio::test]
 async fn counter_cache__test_reset_counters_for_cpk_model_with_string_ids() {
-    if gap("persistence-composite-key") {
+    if gap("composite-key-relations") {
         return;
     }
-    let cx = Cx::new(FIXTURES).await;
-    let _tx = cx.tx().await;
+    unreachable!("known gap: composite-key-relations");
 }
 
 #[tokio::test]
 async fn counter_cache__test_update_counter_for_decrement_for_cpk_model() {
-    if gap("persistence-composite-key") {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
-    let _tx = cx.tx().await;
+    let tx = cx.tx().await;
+    let order = first_orders(1, &tx).await.remove(0);
+    let before = books(&order, &tx).await;
+    CkOrder::counters([order.key()])
+        .add(CkOrder::books_count, -3)
+        .update(&tx)
+        .await
+        .unwrap();
+    check("L247", &(books(&order, &tx).await - before));
 }
 
 #[tokio::test]
@@ -324,13 +369,25 @@ async fn counter_cache__test_reset_counters_with_modularized_and_camelized_class
     check("L143", &i64::from(count(&tx).await - before));
 }
 
+/// `Car.reset_counters(car.id, :engines)` and `:wheels` (a polymorphic `has_many`): each resets
+/// the one car row and returns (the block's `true`).
 #[tokio::test]
 async fn counter_cache__test_reset_counter_with_belongs_to_which_has_class_name() {
-    if gap("counter-cache-morph") {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
-    let _tx = cx.tx().await;
+    let tx = cx.tx().await;
+    let honda: Id<CdCar> = Id::new(loco_orm_conformance::fixtures::cars::HONDA);
+    let engines = CdCar::counters([honda])
+        .reset(CdCar::engines)
+        .update(&tx)
+        .await
+        .unwrap();
+    check("L150", &(engines == 1));
+    let wheels = CdCar::counters([honda])
+        .reset(CdCar::wheels)
+        .update(&tx)
+        .await
+        .unwrap();
+    check("L153", &(wheels == 1));
 }
 
 #[tokio::test]
@@ -557,44 +614,73 @@ async fn counter_cache__test_reset_counter_of_has_many_through_association() {
 // `test_the_passed_symbol_needs_to_be_an_association_name_or_counter_name` is the compile-fail row
 // `tests/ui/associations__counter_cache__test_the_passed_symbol_needs_to_be_an_association_name_or_counter_name.rs`.
 
+/// `has_many :lightweight_special_replies, -> { select("topics.id") }`: a select on a relation scope
+/// is not a thing (`partial-select`).
 #[tokio::test]
 async fn counter_cache__test_reset_counter_works_with_select_declared_on_association() {
     if gap("partial-select") {
         return;
     }
-    let cx = Cx::new(FIXTURES).await;
-    let _tx = cx.tx().await;
+    unreachable!("known gap: partial-select");
 }
 
+/// `Car.new(engines_count: 0)`, two built engines, `save!`. A row is a value, so the in-memory
+/// `car.engines_count` Rails reads is the stored counter here: read once after the engines are
+/// created (L299) and once after a reload (L300).
 #[tokio::test]
 async fn counter_cache__test_counters_are_updated_both_in_memory_and_in_the_database_on_create() {
-    // `car.engines_count` in memory is 2 after `save!`; a row is an immutable value, so there is
-    // no in-memory counter to read.
-    if gap("counter-cache-in-memory") {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
-    let _tx = cx.tx().await;
+    let tx = cx.tx().await;
+    let car = CdCar::new().engines_count(Some(0)).create(&tx).await.unwrap();
+    for _ in 0..2 {
+        CdEngine::new().car_id(Some(car.id)).create(&tx).await.unwrap();
+    }
+    check("L299", &CdCar::find(car.id, &tx).await.unwrap().engines_count);
+    check("L300", &car.reload(&tx).await.unwrap().engines_count);
 }
 
+/// `Car.new(engines_count: nil)`: the count column starts NULL and the first engine makes it 1.
 #[tokio::test]
 async fn counter_cache__test_counter_caches_are_updated_in_memory_when_the_default_value_is_nil() {
-    // `car.engines_count` in memory is 2 after `save!`; a row is an immutable value, so there is
-    // no in-memory counter to read.
-    if gap("counter-cache-in-memory") {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
-    let _tx = cx.tx().await;
+    let tx = cx.tx().await;
+    let car = CdCar::new().engines_count(None).create(&tx).await.unwrap();
+    for _ in 0..2 {
+        CdEngine::new().car_id(Some(car.id)).create(&tx).await.unwrap();
+    }
+    check("L308", &CdCar::find(car.id, &tx).await.unwrap().engines_count);
+    check("L309", &car.reload(&tx).await.unwrap().engines_count);
 }
 
+/// `aircraft.wheels << Wheel.create!` and `aircraft.wheels.first.destroy`: a polymorphic child
+/// moves its parent's `wheels_count` on create and on delete.
 #[tokio::test]
 async fn counter_cache__test_update_counters_in_a_polymorphic_relationship() {
-    if gap("counter-cache-morph") {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
-    let _tx = cx.tx().await;
+    let tx = cx.tx().await;
+    let aircraft = CdAircraft::new().create(&tx).await.unwrap();
+    let wheels = async |tx: &Transaction<'_>| -> i64 {
+        i64::from(CdAircraft::find(aircraft.id, tx).await.unwrap().wheels_count)
+    };
+    let before = wheels(&tx).await;
+    CdWheel::new()
+        .wheelable(CdWheelWheelable::from(aircraft.id))
+        .create(&tx)
+        .await
+        .unwrap();
+    check("L315", &(wheels(&tx).await - before));
+    let before = wheels(&tx).await;
+    aircraft
+        .related(CdAircraft::wheels)
+        .order_by(CdWheel::id.asc())
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap()
+        .delete(&tx)
+        .await
+        .unwrap();
+    check("L319", &(wheels(&tx).await - before));
 }
 
 #[tokio::test]
@@ -961,29 +1047,59 @@ async fn counter_cache__test_update_counters_of_multiple_records_with_touch_true
     touched(before, false, &tx).await;
 }
 
+/// `Person.counter_cache_column?("cars_count")`: a model does not list the count columns its
+/// children keep (`counter-cache-reflection`).
 #[tokio::test]
 async fn counter_cache__test_counter_cache_column() {
     if gap("counter-cache-reflection") {
         return;
     }
-    let cx = Cx::new(FIXTURES).await;
-    let _tx = cx.tx().await;
+    unreachable!("known gap: counter-cache-reflection");
 }
 
+/// `counter_cache: { active: false }`: the column is kept (L482) but `size`, `count`, `empty?`,
+/// `any?` and `none?` each ask the database: five statements.
 #[tokio::test]
 async fn counter_cache__test_inactive_counter_cache() {
-    if gap("counter-cache-size") {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
-    let _tx = cx.tx().await;
+    let tx = cx.tx().await;
+    let car = CdCar::new().create(&tx).await.unwrap();
+    for _ in 0..2 {
+        CdBulb::new()
+            .car_id(Some(car.id))
+            .name("defaulty")
+            .create(&tx)
+            .await
+            .unwrap();
+    }
+    check("L482", &CdCar::find(car.id, &tx).await.unwrap().bulbs_count);
+    let car = car.reload(&tx).await.unwrap();
+    let bulbs = || car.related(CdCar::bulbs);
+    let (out, sql) = capture(async {
+        (
+            bulbs().size(&tx).await,
+            bulbs().count(&tx).await,
+            bulbs().is_empty(&tx).await,
+            bulbs().exists(&tx).await,
+            bulbs().has_none(&tx).await,
+        )
+    })
+    .await;
+    check("L485", &sql.statements.len());
+    let (size, count, empty, any, none) = out;
+    check("L485/0:assert_equal", &size.unwrap());
+    check("L485/2:assert_equal", &count.unwrap());
+    check("L485/5:refute", &empty.unwrap());
+    check("L485/7:assert", &any.unwrap());
+    check("L485/10:refute", &none.unwrap());
 }
 
+/// `counter_cache: { active: true }`: `car.tires.size` answered from the column with no statement;
+/// `Collection::size` always asks the database (`counter-cache-size`).
 #[tokio::test]
 async fn counter_cache__test_active_counter_cache() {
     if gap("counter-cache-size") {
         return;
     }
-    let cx = Cx::new(FIXTURES).await;
-    let _tx = cx.tx().await;
+    unreachable!("known gap: counter-cache-size");
 }

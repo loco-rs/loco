@@ -6,6 +6,8 @@
 //! rows are compile-fail (`tests/ui/relation__test_merge*.rs`).
 
 use loco_orm_conformance::ar::assoc::r1::{Author, Comment, Post, Rating};
+use loco_orm_conformance::ar::cd::{CdAuthor, CdCategorization, CdPost, CdSpecialComment};
+use loco_orm_conformance::grouped;
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
@@ -24,21 +26,36 @@ fn gap(slug: &str) -> bool {
     known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
 }
 
+/// `relation.readonly(false)` and its merge in both directions: a query has no `readonly` state
+/// (`merge-readonly`).
 #[tokio::test]
 async fn relation__test_merging_readonly_false() {
-    // `relation.readonly(false)` and its merge in both directions: loco-orm has no
-    // `readonly` state on a query.
     if gap("merge-readonly") {
         return;
     }
+    unreachable!("known gap: merge-readonly");
 }
 
+/// `authors(:david).posts.merge(Post.group("posts.id").joins(:special_comments).merge(SpecialComment
+/// .joins(:ratings))).count`: posts counted per id over the STI association and its ratings.
 #[tokio::test]
 async fn relation__test_relation_merging_with_merged_joins_as_symbols() {
-    // `SpecialComment` is an STI subclass of `Comment`; `special_comments` is its association.
-    if gap("merge-special-comment") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = CdAuthor::find(Id::new(1), &tx).await.unwrap();
+    let special_comments_with_ratings = CdSpecialComment::query().join(CdSpecialComment::ratings);
+    let posts_with_special_comments_with_ratings = CdPost::query()
+        .join(CdPost::special_comments)
+        .merge_joined(special_comments_with_ratings);
+    // `.group("posts.id")` is applied to the merged relation (a `Grouped` is not merged).
+    let counted = david
+        .related(CdAuthor::posts)
+        .merge(posts_with_special_comments_with_ratings)
+        .group_by(CdPost::id)
+        .select((CdPost::id, count()))
+        .all(&tx)
+        .await;
+    check("L240", &counted.map(grouped::map));
 }
 
 #[tokio::test]
@@ -87,20 +104,72 @@ async fn relation__test_relation_merging_with_merged_symbol_joins_has_correct_si
     check("L259", &merged().all(&tx).await.unwrap().len());
 }
 
+/// `Post.joins(:author, :categorizations).merge(Categorization.joins(:author))`: `authors` is
+/// joined twice; the second read is aliased `authors_categorizations`. (`.merge(Author.select(:id))`
+/// has no typed spelling: a select is not merged.)
 #[tokio::test]
 async fn relation__test_relation_merging_with_merged_symbol_joins_is_aliased() {
-    // `authors` is joined twice (`joins(:author)` and `Categorization.joins(:author)`); Rails
-    // aliases the second as `authors_categorizations`. A table is joined once (D118).
-    if gap("merge-join-alias") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (rows, sql) = capture(
+        CdPost::query()
+            .join(CdPost::author)
+            .join(CdPost::categorizations)
+            .merge_joined(CdCategorization::query().join(CdCategorization::author))
+            .all(&tx),
+    )
+    .await;
+    rows.unwrap();
+    let inner: usize = sql
+        .statements
+        .iter()
+        .map(|s| s.matches("INNER JOIN").count())
+        .sum();
+    check("L267", &inner);
+    let aliased = regex::Regex::new(r#"(?i)INNER\s+JOIN\s+"authors"\s+(AS\s+)?"authors_categorizations""#).unwrap();
+    check("L270", &sql.statements.iter().any(|s| aliased.is_match(s)));
 }
 
+/// The aliased merge answers the same rows as the posts that have an author and a categorization
+/// of an author, counted and loaded.
 #[tokio::test]
 async fn relation__test_relation_with_merged_joins_aliased_works() {
-    if gap("merge-join-alias") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let merged = || {
+        CdPost::query()
+            .join(CdPost::author)
+            .join(CdPost::categorizations)
+            .merge_joined(CdCategorization::query().join(CdCategorization::author))
+    };
+    // `Author.joins(:posts).pluck(:id)`, `Categorization.joins(:author).pluck(:id)` and the posts
+    // that join a categorization among them.
+    let author_with_posts = CdAuthor::query()
+        .join(CdAuthor::posts)
+        .select(CdAuthor::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    let categorizations_with_author = CdCategorization::query()
+        .join(CdCategorization::author)
+        .select(CdCategorization::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    let posts_with_author_and_categorizations = CdPost::query()
+        .join(CdPost::categorizations)
+        .filter(CdPost::author_id.in_list(author_with_posts))
+        .filter(CdCategorization::id.in_list(categorizations_with_author))
+        .select(CdPost::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    let counted = merged().count(&tx).await.unwrap();
+    let loaded = merged().all(&tx).await.unwrap().len();
+    // The expected side of both assertions is the plain query's size.
+    assert_eq!(posts_with_author_and_categorizations.len(), loaded);
+    check("L282", &counted);
+    check("L283", &loaded);
 }
 
 #[tokio::test]
@@ -155,4 +224,86 @@ async fn relation__test_relation_merging_keeps_joining_order() {
         .join(Rating::comment)
         .merge_joined(comments());
     check("L342", &ratings.count(&tx).await.unwrap());
+}
+
+/// `Post.where(id: []).load` (`assert_queries_count(0)`): an empty `IN` sends nothing.
+#[tokio::test]
+async fn relation__test_no_queries_on_empty_in() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let none: [Id<Post>; 0] = [];
+    let (rows, sql) = capture(Post::filter(Post::id.in_list(none)).all(&tx)).await;
+    check("L458", &sql.statements.len());
+    drop(rows.unwrap());
+}
+
+/// `Post.where(id: []).pick(Arel.sql("id"))`: `nil`, no statement.
+#[tokio::test]
+async fn relation__test_no_queries_when_using_pick_with_non_aggregate_expression_and_empty_in() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let none: [Id<Post>; 0] = [];
+    let (picked, sql) = capture(Post::filter(Post::id.in_list(none)).select(Post::id).first(&tx)).await;
+    check("L464", &sql.statements.len());
+    check("L464/0:assert_nil", &picked.unwrap());
+}
+
+/// `pick(Arel.sql("id"), Arel.sql("LENGTH(title)"))`: two expressions, still `nil` and no statement.
+#[tokio::test]
+async fn relation__test_no_queries_when_using_pick_with_any_non_aggregate_expression_and_empty_in() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let none: [Id<Post>; 0] = [];
+    let (picked, sql) = capture(
+        Post::filter(Post::id.in_list(none))
+            .select((Post::id, length(Post::title)))
+            .first(&tx),
+    )
+    .await;
+    check("L470", &sql.statements.len());
+    check("L470/0:assert_nil", &picked.unwrap());
+}
+
+/// `pick(Arel.sql("COUNT(*)"))` over an empty `IN`: an aggregate still runs (one statement) and
+/// is `0`.
+#[tokio::test]
+async fn relation__test_runs_queries_when_using_pick_with_aggregate_expression_despite_empty_in() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let none: [Id<Post>; 0] = [];
+    let (picked, sql) = capture(Post::filter(Post::id.in_list(none)).select(count()).first(&tx)).await;
+    check("L476/0:assert_equal", &picked.unwrap());
+    check("L476", &sql.statements.len());
+}
+
+/// `Post.where(id: []).exists?(123)`: no statement.
+#[tokio::test]
+async fn relation__test_no_queries_on_empty_relation_exists() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let none: [Id<Post>; 0] = [];
+    let (found, sql) = capture(Post::filter(Post::id.in_list(none)).contains(Id::<Post>::new(123), &tx)).await;
+    check("L488", &sql.statements.len());
+    drop(found.unwrap());
+}
+
+/// `Post.all.exists?(id: [])`: no statement.
+#[tokio::test]
+async fn relation__test_no_queries_on_empty_condition_exists() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let none: [Id<Post>; 0] = [];
+    let (found, sql) = capture(Post::query().filter(Post::id.in_list(none)).exists(&tx)).await;
+    check("L494", &sql.statements.len());
+    drop(found.unwrap());
+}
+
+/// `Post.select(:join).from(Post.select("id as join"))`: the derived table has a column
+/// (`join`) the model has not; `from_query` keeps the model's columns (`from-derived-columns`).
+#[tokio::test]
+async fn relation__test_select_quotes_when_using_from_clause() {
+    if gap("from-derived-columns") {
+        return;
+    }
+    unreachable!("known gap: from-derived-columns");
 }
