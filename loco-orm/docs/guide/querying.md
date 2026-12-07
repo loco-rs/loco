@@ -4763,3 +4763,56 @@ generates is `#[key] #[column(generate = Uuid::new_v4)] pub id: Uuid`.
 `unique(conditions = f)` is Rails' `conditions: -> { where(approved: true) }`: `f` takes the draft
 (`fn(&Draft<Topic>) -> Cond<Topic>`) and only the rows it selects can make the value taken.
 `unique_conditions` in `tests/va_features.rs` runs it.
+
+## 126. Query logs, annotate, the statement cache and index-aware uniqueness (QL, D230)
+
+**Query logs** are Rails' `ActiveRecord::QueryLogs`: a `/*key:value,..*/` comment on every statement of
+a pool. They are configured on the `Db`, not globally, and the tags are a closed enum plus typed custom
+tags (a `TagName` constant and one of four sources), never a string map. Tags are written in name
+order, a tag whose value is `None` is dropped, and a comment with no tag is not written.
+
+```rust,ignore
+const REQUEST_ID: TagName = TagName::new("request_id");
+
+db.set_query_logs(
+    QueryLogs::new()
+        .application("blog")
+        .tag(Tag::Application)                       // application:blog
+        .tag(Tag::Controller)                        // from the context
+        .tag(Tag::Action)
+        .tag(Tag::context(REQUEST_ID))               // the context's value under that name
+        .tag(Tag::call(PID, || Some(TagValue::Int(std::process::id() as i64))))
+        .format(TagFormat::Legacy)                   // or SqlCommenter: key='url%20encoded'
+        .prepend(false)                              // true: the comment goes first
+        .cache(true),                                // build once per handle
+);
+let request = db.with_query_context(QueryContext::request("posts", "show").with(REQUEST_ID, "9f2"));
+Post::find(id, &request).await?;   // ... /*action:show,application:blog,controller:posts,request_id:9f2*/
+```
+
+A Loco app's **context** is the controller and action of the request, or the job: a `QueryContext`
+value carried by a `Db` handle (`with_query_context`). There is no thread-local; a transaction,
+connection or replica taken from the handle keeps the context. Build one per request (or job) at the
+top of the handler and pass that handle down. With `cache(true)` the comment is built once per
+handle and again after `set_query_logs`. `clear_query_logs()` turns it off.
+The driver's own `BEGIN` / `COMMIT` / `SAVEPOINT` are not commented (known gap
+`query-log-control-statements`).
+
+**annotate** writes the comment Arel writes: after the clauses of a select and before `ORDER BY`, at
+the end of an `UPDATE` or `DELETE` (`Post::query().annotate("foo").delete_all(db)` ends `/* foo */`).
+`*/` and `/*` inside a note are spaced apart; a note's own delimiters are stripped; repeats drop.
+
+**The statement cache** renders a query once. `StatementCache::<Book, (String,)>::new(|(name,)|
+Book::filter(Book::name.eq(name)))` builds it with typed slots; `cache.execute(("my book".into(),),
+&db)` sends the same SQL text with that value, and the next call's value never reaches this one.
+`cache.renders()` is how many times the SQL was rendered (once per dialect used). A slot the query
+never uses is `Error::Configuration`. A slot can be a `String`, `i16`/`i32`/`i64`, `Uuid` or an `Id`.
+
+**Index-aware uniqueness.** `#[validate(unique)]` on an unchanged, stored record sends no query only
+when a unique, non-partial index over the column and its scope already guards the table, as Rails 7.1+
+decides from `schema_cache.indexes`. The index list is read once per pool through schema reflection
+(an internal read, not reported to `on_statement`) and forgotten by `db.clear_schema_cache()`. A
+`conditions = f`, a `case_insensitive` or an explicit `case_sensitive` always asks.
+
+`tests/ql_features.rs` runs this page on SQLite and Postgres (`guide_query_logs`,
+`guide_statement_cache`, `guide_unique_index`).

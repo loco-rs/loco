@@ -88,6 +88,7 @@ impl Db {
             .__fetch(Statement {
                 reports: Vec::new(),
                 skip_cache: false,
+                internal: false,
                 sql: sql.into(),
                 binds: vec![Bind::Text(M::TABLE.to_owned())],
             })

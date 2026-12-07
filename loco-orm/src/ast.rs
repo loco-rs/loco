@@ -944,4 +944,8 @@ pub struct Statement {
     pub reports: Vec<AssociationUse>,
     /// The query cache neither answers nor remembers this read.
     pub skip_cache: bool,
+    /// An internal read (the schema cache behind a validation, D230): it is neither
+    /// reported to `on_statement` hooks nor tagged by query logs, as Rails' `SCHEMA`
+    /// statements are left out of its query counts.
+    pub internal: bool,
 }

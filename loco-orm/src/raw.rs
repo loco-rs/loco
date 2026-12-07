@@ -53,6 +53,7 @@ impl RawExecute {
         db.__execute(Statement {
             reports: Vec::new(),
             skip_cache: false,
+            internal: false,
             sql: self.sql.into(),
             binds: self.binds,
         })
@@ -200,6 +201,7 @@ impl<T: FromRow> RawQuery<T> {
             .__fetch(Statement {
                 reports: Vec::new(),
                 skip_cache: false,
+                internal: false,
                 sql: self.sql.into(),
                 binds: self.binds,
             })

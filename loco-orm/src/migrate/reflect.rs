@@ -243,13 +243,29 @@ impl DbTable {
 /// The reader behind `db.schema()`.
 pub struct SchemaReader<'e, E: Executor> {
     exec: &'e E,
+    /// The reads are the library's own (`Statement::internal`), not the caller's.
+    internal: bool,
 }
 
 /// `db.schema()` on any executor: a pool, a transaction, a connection.
 pub trait Reflect: Executor + Sized {
     /// Read the live schema.
     fn schema(&self) -> SchemaReader<'_, Self> {
-        SchemaReader { exec: self }
+        SchemaReader {
+            exec: self,
+            internal: false,
+        }
+    }
+
+    /// A reader whose statements are internal: not reported to `on_statement` hooks, as
+    /// Rails leaves `SCHEMA` statements out of its query counts (the schema cache read
+    /// behind a uniqueness validation, D230).
+    #[doc(hidden)]
+    fn schema_internal(&self) -> SchemaReader<'_, Self> {
+        SchemaReader {
+            exec: self,
+            internal: true,
+        }
     }
 }
 
@@ -290,6 +306,7 @@ impl<E: Executor> SchemaReader<'_, E> {
                     .collect(),
                 // The catalog is read live: a cached answer would hide a migration.
                 skip_cache: true,
+                internal: self.internal,
                 reports: Vec::new(),
             })
             .await

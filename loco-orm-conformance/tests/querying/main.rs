@@ -8,8 +8,8 @@
 mod hb;
 mod s2_gaps;
 
-/// `annotate_test.rb`: 2 manifest rows, 0 `port`.
-mod annotate {}
+/// `annotate_test.rb`: 2 manifest rows, 2 `port`.
+mod annotate;
 /// `asynchronous_queries_test.rb`: 11 manifest rows, 0 `port`.
 mod asynchronous_queries {}
 /// `batches_test.rb`: 110 manifest rows, 27 `port`.
@@ -45,8 +45,8 @@ mod finder_respond_to {}
 mod null_relation;
 /// `query_cache_test.rb`: 67 manifest rows, 0 `port`.
 mod query_cache;
-/// `query_logs_test.rb`: 25 manifest rows, 0 `port`.
-mod query_logs {}
+/// `query_logs_test.rb`: 25 manifest rows, 19 `port`.
+mod query_logs;
 /// `relation_test.rb`: 59 manifest rows, 7 `port`.
 mod relation;
 /// `relation/and_test.rb`: 3 manifest rows, 1 `port`.
@@ -107,6 +107,7 @@ mod scoping__named_scoping;
 mod scoping__relation_scoping;
 /// `statement_cache_test.rb`: 13 manifest rows, 2 `port`.
 mod statement_cache {}
+mod ql;
 /// `table_metadata_test.rb`: 1 manifest rows, 0 `port`.
 mod table_metadata {}
 /// `unsafe_raw_sql_test.rb`: 37 manifest rows, 10 `port`.
