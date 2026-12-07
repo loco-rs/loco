@@ -540,6 +540,21 @@ impl<E: Executor> SchemaReader<'_, E> {
     pub(crate) async fn conflict_indexes(&self, table: &str) -> Result<Vec<DbIndex>> {
         let mut all = self.load_indexes_with(Some(table), true).await?;
         all.retain(|index| index.unique);
+        // PostgreSQL lists a `UNIQUE` constraint apart from its index; a conflict target may name it.
+        for unique in self.load_uniques(Some(table)).await? {
+            all.push(DbIndex {
+                name: unique.name,
+                table: unique.table,
+                columns: unique.columns,
+                expressions: Vec::new(),
+                unique: true,
+                where_clause: None,
+                comment: None,
+                using: None,
+                desc: Vec::new(),
+                nulls_not_distinct: unique.nulls_not_distinct,
+            });
+        }
         Ok(all)
     }
 
