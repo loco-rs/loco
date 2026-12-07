@@ -6315,6 +6315,15 @@ impl<'a> Generator<'a> {
                         Self(self.0.restore_all())
                     }
 
+                    /// `touch` of the record: the stamps are written, this changeset's pending
+                    /// changes are not and stay pending.
+                    pub async fn touch_saved<E>(&self, db: &E) -> #p::Result<#krate::Saved<#model>>
+                    where
+                        E: #p::Executor + #p::Suits<<#model as #p::Model>::Write>,
+                    {
+                        self.0.touch_saved(db).await
+                    }
+
                     /// Assign the record's key (`person.id = 42`): the statement is
                     /// `UPDATE .. SET key = <new> WHERE key = <stored>`.
                     #[must_use]

@@ -1677,6 +1677,19 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         }
     }
 
+    /// `touch` of the record this changeset is for (Rails `record.touch` while `record.changed?`): the
+    /// stamps are written, the pending changes are not, and the changeset still holds them.
+    pub async fn touch_saved<E>(&self, db: &E) -> Result<Saved<M>>
+    where
+        E: Executor + Suits<M::Write>,
+    {
+        let record = self.__record().ok_or(Error::Unsupported {
+            feature: "touch of a changeset over many rows",
+            dialect: db.dialect(),
+        })?;
+        crate::model::Record::touch_saved(record, db).await
+    }
+
     /// A changeset over `record` holding what a rolled-back write changed (`Saved::rolled_back`).
     pub(crate) fn pending(record: M, changes: &[AttributeChange<M>]) -> Self {
         let mut pending = Self::for_record(record);

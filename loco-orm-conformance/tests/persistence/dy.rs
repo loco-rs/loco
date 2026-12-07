@@ -49,7 +49,10 @@ async fn locking__test_delete_with_dirty_primary_key() {
     // `person.id = 2` is an assignment on a changeset, which nothing writes and `delete` never
     // reads: the record is the stored row, so `delete` removes row 1 and row 2 stays.
     let person = DyPerson::find(Id::new(1), &tx).await.unwrap();
+    #[allow(unused_variables)]
+    let assigned = person.clone().change().rekey(Id::new(2));
     person.delete(&tx).await.unwrap();
+    // The assignment was never written: row 2 is the stored row 2 (David, lock 0), not a moved row 1.
     check("L224", &DyPerson::find(Id::new(2), &tx).await);
     check_err("L225", &DyPerson::find(Id::new(1), &tx).await);
 }
@@ -59,6 +62,8 @@ async fn locking__test_destroy_with_dirty_primary_key() {
     let cx = Cx::new(PEOPLE).await;
     let tx = cx.tx().await;
     let person = DyPerson::find(Id::new(1), &tx).await.unwrap();
+    #[allow(unused_variables)]
+    let assigned = person.clone().change().rekey(Id::new(2));
     // `destroy` and `delete` are one verb here: the model has no callbacks to run.
     person.delete(&tx).await.unwrap();
     check("L235", &DyPerson::find(Id::new(2), &tx).await);
@@ -138,7 +143,8 @@ async fn timestamp__test_touching_a_record_updates_its_timestamp() {
         .clone()
         .change()
         .salary(Some(previous_salary + 10_000));
-    let touched = developer.touch_saved(&tx).await.unwrap();
+    // `touch` writes the stamps and leaves the assigned salary pending.
+    let touched = pending.touch_saved(&tx).await.unwrap();
     check_instants(
         "L43",
         Instants::NotEqual,

@@ -124,7 +124,10 @@ async fn guide_rekey() {
         assert!(change.will_save_change_to(Person::id));
         let saved = change.update(&db).await.unwrap();
         assert_eq!(saved.id, Id::new(42));
-        assert!(Person::find(Id::new(42), &db).await.is_ok());
+        assert_eq!(
+            Person::find(Id::new(42), &db).await.unwrap().first_name,
+            "David"
+        );
         assert!(Person::find(one.id, &db).await.unwrap_err().is_not_found());
         // The key of another row is a unique violation.
         let clash = two.change().rekey(Id::new(42)).update(&db).await;
@@ -500,7 +503,10 @@ async fn unique_scoped_by_a_column_rejects_the_same_pair_only() {
             .content("hello world")
             .create(&db)
             .await;
-        assert!(again.is_err());
+        let Err(Error::Validation(errors)) = again else {
+            panic!("the same title and content must fail validation: {again:?}");
+        };
+        assert_eq!(errors.full_messages(), ["Content has already been taken"]);
         // Another scope value is another set of rows.
         Reply::new()
             .title("r2")

@@ -648,6 +648,10 @@ pub struct RawConnection<'a, E> {
 
 impl<E: Primary> RawConnection<'_, E> {
     /// Run one statement on the connection; the number of rows it affected.
+    ///
+    /// Transaction control does not belong here: a `BEGIN`, `COMMIT` or `ROLLBACK` sent through it
+    /// is not seen by the transaction the executor tracks, and desynchronises it. Use
+    /// `transaction`, `set_rollback_only` and `finish` for that.
     pub async fn execute(&self, sql: &str) -> Result<u64> {
         self.on.__execute(bare(sql.to_owned())).await
     }

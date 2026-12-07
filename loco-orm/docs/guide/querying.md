@@ -5068,7 +5068,7 @@ and the later `now`). A changeset and a create shape can also be cloned before t
 
 ```rust,ignore
 let saved = db.transaction(async |tx| {
-    let saved = topic.clone().change().title("Ruby on Rails").update_saved(tx).await?;
+    let saved = topic.clone().change().title(Some("Ruby on Rails".to_owned())).update_saved(tx).await?;
     tx.set_rollback_only();
     Ok::<_, Error>(saved)
 }).await?;
