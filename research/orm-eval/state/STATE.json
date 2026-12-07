@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "verify 46 green (LT,G2); merging PK; running EN, TX, SC",
+  "step": "verify 47 green (PK); running EN, TX, SC, NA",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -400,7 +400,7 @@
       "guide": 91
     },
     "PK": {
-      "status": "accepted, merging",
+      "status": "merged",
       "session": "session_01GMTETgjtM6UPXdPweqRdGj",
       "decision": "D190",
       "guide": 92
@@ -432,7 +432,7 @@
   },
   "parked": false,
   "fix_rounds": {},
-  "last_green": 46,
+  "last_green": 47,
   "batch_size": 1000,
   "open_decisions": [],
   "probes": {
