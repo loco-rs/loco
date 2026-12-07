@@ -31,6 +31,8 @@ You are the coordinator of the Loco ORM build. Run `/orm-resume` and follow this
 - Deferred buckets by size: autosave 202, collection-proxy 140, nested-attributes 116, schema-reflection 109, query-cache 95, STI 89.
 
 ## Next actions
+- 00:55: Verify 47 is GREEN after the PK merge. KPI 2: sqlite 2677/3898 (68.7%), pg 2726/3940 (69.2%). KPI 4: 0 of 3519. KPI 5: 152/152. The status page is republished (1796604787-793a).
+  - Running: EN (D191, review fixes), TX (D192), SC (D193), NA (D194). Next: D195, §97.
 - 00:30: Verify 46 is GREEN after the LT and G2 merges. KPI 2: sqlite 2637/3898 (67.7%), pg 2686/3940 (68.2%). KPI 4: 0 of 3496. The status page is republished (1796602867-af65).
   - PK was accepted after round 2 and is merged locally (7c6f010e). In the merge, lib.rs prelude imports were resolved by hand and a missing [[equivalent]] header was restored (586 entries, none lost). Its verify is task bamzzux3w (scratchpad v-pk.txt). When green: push, then record verify 47 later together with EN.
   - Running:
