@@ -43,7 +43,25 @@ const FIXTURES: &[&str] = &[
 ];
 
 /// `Car.create!` and its two bulbs `Bulb.create! name: "defaulty", car: car` / `name: other`.
-async fn car_with_bulbs(tx: &Transaction<'_>, other: &str) -> (HmCar, HmBulb, HmBulb) {
+///
+/// `bulbs` is keyed on `"ID"`, a sequence the recorder does not reset between tests, so on
+/// PostgreSQL the first bulb's key is where the sequence stood when Rails ran the test
+/// (`pg_first`); SQLite counts from 1 as the recording does.
+async fn car_with_bulbs(
+    tx: &Transaction<'_>,
+    other: &str,
+    pg_first: i64,
+) -> (HmCar, HmBulb, HmBulb) {
+    if loco_orm_conformance::oracle::Dialect::current()
+        == loco_orm_conformance::oracle::Dialect::Postgres
+    {
+        loco_orm::raw::execute(&format!(
+            "SELECT setval(pg_get_serial_sequence('bulbs', 'ID'), {pg_first}, false)"
+        ))
+        .run(tx)
+        .await
+        .unwrap();
+    }
     let car = HmCar::new().create(tx).await.unwrap();
     let bulb1 = HmBulb::new()
         .car_id(car.id)
@@ -142,7 +160,7 @@ async fn associations__has_many_associations__test_can_unscope_the_default_scope
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (car, _bulb1, _bulb2) = car_with_bulbs(&tx, "other").await;
+    let (car, _bulb1, _bulb2) = car_with_bulbs(&tx, "other", 18).await;
     let bulbs = car
         .related(HmCar::bulbs)
         .order_by(HmBulb::id)
@@ -179,7 +197,7 @@ async fn associations__has_many_associations__test_can_unscope_and_where_the_def
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (car, _bulb1, _bulb2) = car_with_bulbs(&tx, "other").await;
+    let (car, _bulb1, _bulb2) = car_with_bulbs(&tx, "other", 12).await;
     let bulbs = car
         .related(HmCar::bulbs)
         .order_by(HmBulb::id)
@@ -199,7 +217,7 @@ async fn associations__has_many_associations__test_can_rewhere_the_default_scope
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (car, _bulb1, _bulb2) = car_with_bulbs(&tx, "old").await;
+    let (car, _bulb1, _bulb2) = car_with_bulbs(&tx, "old", 36).await;
     let bulbs = car
         .related(HmCar::bulbs)
         .order_by(HmBulb::id)
@@ -219,7 +237,7 @@ async fn associations__has_many_associations__test_unscopes_the_default_scope_of
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (car, _bulb1, _bulb2) = car_with_bulbs(&tx, "other").await;
+    let (car, _bulb1, _bulb2) = car_with_bulbs(&tx, "other", 29).await;
     let included = HmCar::query()
         .with(HmCar::all_bulbs2)
         .filter(HmCar::id.eq(car.id))
