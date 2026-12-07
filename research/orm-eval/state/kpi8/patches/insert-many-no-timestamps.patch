@@ -1,0 +1,12 @@
+diff --git a/loco-orm/src/write.rs b/loco-orm/src/write.rs
+--- a/loco-orm/src/write.rs
++++ b/loco-orm/src/write.rs
+@@ -1297,7 +1297,7 @@
+         returning: &[&'static str],
+     ) -> Result<Vec<InsertAst>> {
+         let conflict = self.ignore_conflicts;
+-        let record = self.record_timestamps.unwrap_or(M::RECORD_TIMESTAMPS);
++        let record = self.record_timestamps.unwrap_or(false);
+         let mut rows = self.rows;
+         check_rows::<M>(&mut rows)?;
+         Ok(plan_statements::<M>(

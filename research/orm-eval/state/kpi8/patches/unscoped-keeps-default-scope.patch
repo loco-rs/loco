@@ -1,0 +1,12 @@
+diff --git a/loco-orm/src/model.rs b/loco-orm/src/model.rs
+--- a/loco-orm/src/model.rs
++++ b/loco-orm/src/model.rs
+@@ -319,7 +319,7 @@
+     /// A query over every row without the default scope (Rails `unscoped`, D109).
+     #[must_use]
+     fn unscoped() -> Query<Self> {
+-        Query::raw()
++        Query::new()
+     }
+ 
+     /// A query over the rows matching a condition.

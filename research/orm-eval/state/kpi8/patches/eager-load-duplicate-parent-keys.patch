@@ -1,0 +1,14 @@
+diff --git a/loco-orm/src/load.rs b/loco-orm/src/load.rs
+--- a/loco-orm/src/load.rs
++++ b/loco-orm/src/load.rs
+@@ -1439,7 +1439,9 @@
+             let mut groups: HashMap<R::Key, Vec<(R::Target, N::Values)>> = HashMap::new();
+             for ((target, value), owner) in targets.into_iter().zip(values).zip(owners) {
+                 if let Some(key) = owner {
+-                    groups.entry(key).or_default().push((target, value));
++                    let group = groups.entry(key).or_default();
++                    group.clear();
++                    group.push((target, value));
+                 }
+             }
+             let mut out = Vec::with_capacity(keys.len());

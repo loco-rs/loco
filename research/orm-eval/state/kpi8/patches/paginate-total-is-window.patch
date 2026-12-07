@@ -1,0 +1,12 @@
+diff --git a/loco-orm/src/query.rs b/loco-orm/src/query.rs
+--- a/loco-orm/src/query.rs
++++ b/loco-orm/src/query.rs
+@@ -1046,8 +1046,6 @@
+         let page_size = page_size.max(1);
+         // The page owns limit and offset; the total is of the query without them.
+         let mut whole = self.ast.clone();
+-        whole.limit = None;
+-        whole.offset = None;
+         let total_items = u64::try_from(count_rows::<E>(whole, db).await?).unwrap_or(0);
+         default_order::<M>(&mut self.ast);
+         self.ast.limit = Some(page_size);

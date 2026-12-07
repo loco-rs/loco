@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# KPI 8 (D227): run every hand-written defect patch against the suite.
+#
+#   research/orm-eval/state/kpi8/run.sh [class ...]        # default: every patches/*.patch
+#
+# For each patch: apply it in a scratch git worktree with its own CARGO_TARGET_DIR, run
+#   cargo test -p loco-orm                                  (SQLite; PostgreSQL tests skip without ORM_PG_URL)
+#   ORM_DIALECT=sqlite cargo test -p loco-orm-conformance
+# record caught (any test failed) or missed, then revert. A patch that does not compile is
+# recorded as `invalid` and counts as neither (fix the patch). The main tree is untouched.
+#
+# Env: KPI8_WT (worktree, default ~/kpi8-wt), KPI8_TARGET (default ~/kpi8-target),
+#      KPI8_LOGS (default ~/kpi8-logs), KPI8_RESULT (default <here>/result-1.json),
+#      KPI8_BASE (commit the worktree is reset to; default HEAD of the main tree),
+#      KPI8_PG (set to also pass ORM_PG_URL=$KPI8_PG to the loco-orm run).
+set -u
+here="$(cd "$(dirname "$0")" && pwd)"
+main="$(git -C "$here" rev-parse --show-toplevel)"
+WT="${KPI8_WT:-$HOME/kpi8-wt}"
+export CARGO_TARGET_DIR="${KPI8_TARGET:-$HOME/kpi8-target}"
+export CARGO_BUILD_JOBS=1
+LOGS="${KPI8_LOGS:-$HOME/kpi8-logs}"
+RESULT="${KPI8_RESULT:-$here/result-1.json}"
+BASE="${KPI8_BASE:-$(git -C "$main" rev-parse HEAD)}"
+mkdir -p "$LOGS"
+
+if [ ! -d "$WT" ]; then git -C "$main" worktree add --detach "$WT" "$BASE" >/dev/null || exit 1; fi
+git -C "$WT" checkout -q --detach "$BASE" && git -C "$WT" reset -q --hard "$BASE" && git -C "$WT" clean -qfd -e target || exit 1
+
+if [ $# -gt 0 ]; then classes=("$@"); else classes=($(ls "$here/patches" | sed 's/\.patch$//')); fi
+rows="$LOGS/rows.jsonl"; : > "$rows"
+
+first_fail() { # log -> first failing test name, or a compile error marker
+  local f
+  f="$(grep -m1 -E '^test .* \.\.\. FAILED' "$1" | sed -E 's/^test (.*) \.\.\. FAILED.*/\1/')"
+  [ -z "$f" ] && f="$(grep -m1 -E '^---- .* stdout ----' "$1" | sed -E 's/^---- (.*) stdout ----/\1/')"
+  [ -z "$f" ] && f="$(grep -m1 -E 'panicked at|FAILED|failures:' "$1")"
+  printf '%s' "$f"
+}
+suite() { # name, log, command... -> 0 pass, 1 test failure, 2 build failure
+  local log="$1"; shift
+  "$@" >"$log" 2>&1
+  local rc=$?
+  [ $rc -eq 0 ] && return 0
+  if grep -qE 'error(\[E[0-9]+\])?: could not compile|^error(\[E[0-9]+\])?:' "$log" && ! grep -qE '^test result: FAILED|^test .* FAILED' "$log"; then return 2; fi
+  return 1
+}
+
+for c in "${classes[@]}"; do
+  p="$here/patches/$c.patch"
+  [ -f "$p" ] || { echo "no patch $c" >&2; continue; }
+  git -C "$WT" apply "$p" || { echo "$c: does not apply" >&2; printf '{"class":"%s","status":"invalid","caught":null,"first_failing_test":"patch does not apply","stage":""}\n' "$c" >>"$rows"; continue; }
+  status=missed; caught=false; ff=""; stage=""
+  ( cd "$WT"
+    if [ -n "${KPI8_PG:-}" ]; then export ORM_PG_URL="$KPI8_PG"; fi
+    suite "$LOGS/$c.loco-orm.log" cargo test -p loco-orm; echo $? >"$LOGS/$c.rc1" )
+  rc1="$(cat "$LOGS/$c.rc1")"
+  if [ "$rc1" = 1 ]; then status=caught; caught=true; stage=loco-orm; ff="$(first_fail "$LOGS/$c.loco-orm.log")"
+  elif [ "$rc1" = 2 ]; then status=invalid; stage=loco-orm; ff="$(grep -m1 -E '^error' "$LOGS/$c.loco-orm.log")"
+  else
+    ( cd "$WT"; export ORM_DIALECT=sqlite; suite "$LOGS/$c.conformance.log" cargo test -p loco-orm-conformance; echo $? >"$LOGS/$c.rc2" )
+    rc2="$(cat "$LOGS/$c.rc2")"
+    if [ "$rc2" = 1 ]; then status=caught; caught=true; stage=conformance; ff="$(first_fail "$LOGS/$c.conformance.log")"
+    elif [ "$rc2" = 2 ]; then status=invalid; stage=conformance; ff="$(grep -m1 -E '^error' "$LOGS/$c.conformance.log")"; fi
+  fi
+  git -C "$WT" checkout -q -- . 
+  python3 - "$c" "$status" "$caught" "$stage" "$ff" >>"$rows" <<'PY'
+import json, sys
+c, status, caught, stage, ff = sys.argv[1:6]
+print(json.dumps({"class": c, "status": status, "caught": {"true": True, "false": False}[caught] if status != "invalid" else None,
+                  "first_failing_test": ff or None, "stage": stage}))
+PY
+  echo "$c: $status ${ff:+($ff)}" >&2
+done
+
+python3 - "$rows" "$RESULT" "$BASE" <<'PY'
+import json, sys
+rows, out, base = sys.argv[1:4]
+res, valid, caught = {}, 0, 0
+for line in open(rows):
+    r = json.loads(line)
+    res[r["class"]] = {"caught": r["caught"], "first_failing_test": r["first_failing_test"],
+                       "stage": r["stage"], "status": r["status"]}
+    if r["status"] != "invalid":
+        valid += 1
+        caught += bool(r["caught"])
+res["_summary"] = {"base": base, "classes": len(res), "valid": valid, "caught": caught,
+                   "rate": round(caught / valid, 4) if valid else None}
+json.dump(res, open(out, "w"), indent=2, sort_keys=True)
+print(json.dumps(res["_summary"]))
+PY

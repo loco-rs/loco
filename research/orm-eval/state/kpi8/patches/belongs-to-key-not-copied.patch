@@ -1,0 +1,12 @@
+diff --git a/loco-orm/src/write/graph.rs b/loco-orm/src/write/graph.rs
+--- a/loco-orm/src/write/graph.rs
++++ b/loco-orm/src/write/graph.rs
+@@ -898,7 +898,7 @@
+             .await
+         {
+             Ok(Some(saved)) => {
+-                values.push((hop.from_col, saved.key().to_bind()));
++                let _ = (&saved, hop.from_col);
+                 Ok(())
+             }
+             Ok(None) => Ok(()),

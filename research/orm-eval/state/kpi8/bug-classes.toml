@@ -1,0 +1,231 @@
+# KPI 8 hand-written defect classes (D227). One patch per class under patches/.
+# Regenerate: python3 research/orm-eval/state/kpi8/make_patches.py
+
+[[class]]
+id = "page-offset-off-by-one"
+file = "loco-orm/src/query.rs"
+patch = "patches/page-offset-off-by-one.patch"
+statement = "paginate skips one page too many: OFFSET is page*size instead of (page-1)*size"
+
+[[class]]
+id = "ident-quote-not-doubled"
+file = "loco-orm/src/render/sql.rs"
+patch = "patches/ident-quote-not-doubled.patch"
+statement = "an embedded double quote in an identifier is written once instead of doubled"
+
+[[class]]
+id = "null-compared-with-equals"
+file = "loco-orm/src/render/expr.rs"
+patch = "patches/null-compared-with-equals.patch"
+statement = "IS NULL / IS NOT NULL rendered as = NULL / <> NULL"
+
+[[class]]
+id = "distinct-drops-order-by"
+file = "loco-orm/src/render/select.rs"
+patch = "patches/distinct-drops-order-by.patch"
+statement = "ORDER BY is lost on a DISTINCT select"
+
+[[class]]
+id = "in-empty-list-inverted"
+file = "loco-orm/src/render/expr.rs"
+patch = "patches/in-empty-list-inverted.patch"
+statement = "IN () matches everything and NOT IN () matches nothing"
+
+[[class]]
+id = "between-bounds-swapped"
+file = "loco-orm/src/render/expr.rs"
+patch = "patches/between-bounds-swapped.patch"
+statement = "BETWEEN writes its bounds high AND low, so the range is empty"
+
+[[class]]
+id = "sqlite-offset-without-limit"
+file = "loco-orm/src/render/select.rs"
+patch = "patches/sqlite-offset-without-limit.patch"
+statement = "SQLite OFFSET without LIMIT is rendered without the LIMIT -1 SQLite needs"
+
+[[class]]
+id = "group-by-first-key-only"
+file = "loco-orm/src/render/select.rs"
+patch = "patches/group-by-first-key-only.patch"
+statement = "GROUP BY with several keys renders only the first"
+
+[[class]]
+id = "left-join-aliased-as-inner"
+file = "loco-orm/src/render/select.rs"
+patch = "patches/left-join-aliased-as-inner.patch"
+statement = "an aliased LEFT JOIN is rendered as INNER JOIN"
+
+[[class]]
+id = "lock-nowait-dropped"
+file = "loco-orm/src/render/compound.rs"
+patch = "patches/lock-nowait-dropped.patch"
+statement = "FOR UPDATE NOWAIT loses its NOWAIT and blocks (PostgreSQL)"
+
+[[class]]
+id = "lock-share-as-update"
+file = "loco-orm/src/render/compound.rs"
+patch = "patches/lock-share-as-update.patch"
+statement = "a shared lock is taken as an exclusive one (PostgreSQL)"
+
+[[class]]
+id = "upsert-conflict-target-ignored"
+file = "loco-orm/src/render/dml.rs"
+patch = "patches/upsert-conflict-target-ignored.patch"
+statement = "ON CONFLICT (cols) is written without its target"
+
+[[class]]
+id = "count-ignores-limit"
+file = "loco-orm/src/query.rs"
+patch = "patches/count-ignores-limit.patch"
+statement = "count of a limited/offset query counts the whole table"
+
+[[class]]
+id = "count-distinct-counts-duplicates"
+file = "loco-orm/src/query.rs"
+patch = "patches/count-distinct-counts-duplicates.patch"
+statement = "count of a DISTINCT query counts duplicate rows"
+
+[[class]]
+id = "paginate-total-is-window"
+file = "loco-orm/src/query.rs"
+patch = "patches/paginate-total-is-window.patch"
+statement = "paginate's total_items counts only the current page"
+
+[[class]]
+id = "last-window-offset-lost"
+file = "loco-orm/src/query.rs"
+patch = "patches/last-window-offset-lost.patch"
+statement = "reading a window backwards forgets the rows to skip"
+
+[[class]]
+id = "ids-eager-duplicates"
+file = "loco-orm/src/query.rs"
+patch = "patches/ids-eager-duplicates.patch"
+statement = "ids of a query that eager-loads a has_many repeats each key"
+
+[[class]]
+id = "autosave-fk-not-written"
+file = "loco-orm/src/write/graph.rs"
+patch = "patches/autosave-fk-not-written.patch"
+statement = "a saved has_many/has_one child is stored without its foreign key"
+
+[[class]]
+id = "belongs-to-key-not-copied"
+file = "loco-orm/src/write/graph.rs"
+patch = "patches/belongs-to-key-not-copied.patch"
+statement = "a belongs_to parent is saved but its key never reaches the child's foreign key"
+
+[[class]]
+id = "dirty-tracking-text-unchanged"
+file = "loco-orm/src/write.rs"
+patch = "patches/dirty-tracking-text-unchanged.patch"
+statement = "a changed text field is not seen as a change, so the UPDATE omits it"
+
+[[class]]
+id = "counter-cache-not-decremented"
+file = "loco-orm/src/write.rs"
+patch = "patches/counter-cache-not-decremented.patch"
+statement = "counter_cache goes up when a child is destroyed instead of down"
+
+[[class]]
+id = "touch-parent-new-only-skipped"
+file = "loco-orm/src/write.rs"
+patch = "patches/touch-parent-new-only-skipped.patch"
+statement = "touch: true does not touch the parent a child belongs to"
+
+[[class]]
+id = "insert-many-no-timestamps"
+file = "loco-orm/src/write.rs"
+patch = "patches/insert-many-no-timestamps.patch"
+statement = "insert_many leaves created_at / updated_at NULL"
+
+[[class]]
+id = "update-skips-validation"
+file = "loco-orm/src/write.rs"
+patch = "patches/update-skips-validation.patch"
+statement = "validations run on create but not on update"
+
+[[class]]
+id = "update-skips-updated-at"
+file = "loco-orm/src/write.rs"
+patch = "patches/update-skips-updated-at.patch"
+statement = "an update does not move updated_at"
+
+[[class]]
+id = "uniqueness-scope-ignored"
+file = "loco-orm/src/write.rs"
+patch = "patches/uniqueness-scope-ignored.patch"
+statement = "validates uniqueness scope: the scope column is left out of the query"
+
+[[class]]
+id = "uniqueness-includes-self"
+file = "loco-orm/src/write.rs"
+patch = "patches/uniqueness-includes-self.patch"
+statement = "the uniqueness query does not exclude the record being saved"
+
+[[class]]
+id = "savepoint-error-released"
+file = "loco-orm/src/exec.rs"
+patch = "patches/savepoint-error-released.patch"
+statement = "a nested transaction that fails is released instead of rolled back to"
+
+[[class]]
+id = "savepoint-rollback-only-ignored"
+file = "loco-orm/src/exec.rs"
+patch = "patches/savepoint-rollback-only-ignored.patch"
+statement = "a savepoint marked rollback-only is released, keeping its writes"
+
+[[class]]
+id = "transaction-commits-after-error"
+file = "loco-orm/src/exec.rs"
+patch = "patches/transaction-commits-after-error.patch"
+statement = "a transaction whose statement failed is committed, keeping the earlier writes"
+
+[[class]]
+id = "eager-load-duplicate-parent-keys"
+file = "loco-orm/src/load.rs"
+patch = "patches/eager-load-duplicate-parent-keys.patch"
+statement = "eager loading keeps only the last child of each parent"
+
+[[class]]
+id = "relation-scope-lost-on-merge"
+file = "loco-orm/src/load.rs"
+patch = "patches/relation-scope-lost-on-merge.patch"
+statement = "a relation scope is dropped when merged with the target's default scope (through hops)"
+
+[[class]]
+id = "default-scope-not-on-relations"
+file = "loco-orm/src/load.rs"
+patch = "patches/default-scope-not-on-relations.patch"
+statement = "soft-deleted rows leak through preload, join and exists on a relation"
+
+[[class]]
+id = "count-skips-default-scope"
+file = "loco-orm/src/model.rs"
+patch = "patches/count-skips-default-scope.patch"
+statement = "Model::count ignores the default scope"
+
+[[class]]
+id = "unscoped-keeps-default-scope"
+file = "loco-orm/src/model.rs"
+patch = "patches/unscoped-keeps-default-scope.patch"
+statement = "unscoped still applies the default scope"
+
+[[class]]
+id = "composite-key-order-swapped"
+file = "loco-orm/src/model.rs"
+patch = "patches/composite-key-order-swapped.patch"
+statement = "composite-key components are compared in reverse order"
+
+[[class]]
+id = "decimal-precision-lost"
+file = "loco-orm/src/driver/sqlite.rs"
+patch = "patches/decimal-precision-lost.patch"
+statement = "a decimal is rounded to two places on the way into SQLite"
+
+[[class]]
+id = "timestamp-offset-dropped"
+file = "loco-orm/src/driver/sqlite.rs"
+patch = "patches/timestamp-offset-dropped.patch"
+statement = "an RFC 3339 timestamp with an offset is read as UTC, ignoring the offset"
+

@@ -1,0 +1,12 @@
+diff --git a/loco-orm/src/render/select.rs b/loco-orm/src/render/select.rs
+--- a/loco-orm/src/render/select.rs
++++ b/loco-orm/src/render/select.rs
+@@ -178,7 +178,7 @@
+             out.push(" */");
+         }
+     }
+-    if !ast.order.is_empty() {
++    if !ast.order.is_empty() && !ast.distinct {
+         out.push(" ORDER BY ");
+         list_w(out, &ast.order, |o, order| {
+             expr::<D, S>(&order.expr, o)?;
