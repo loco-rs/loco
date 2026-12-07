@@ -152,7 +152,7 @@ async fn reflection__test_never_validate_association_if_explicit() {
 async fn associations__belongs_to_associations__test_assigning_an_association_doesn_t_result_in_duplicate_objects() {
     // `post.comments = [post.comments.build(body:)]; post.save!`: the built comment is attached to
     // one graph and saved once.
-    let cx = Cx::new(&[]).await;
+    let cx = Cx::new(&["posts", "comments", "authors", "author_addresses"]).await;
     let tx = cx.tx().await;
     let post = f1::Post::new().title("title").body("body").create(&tx).await.expect("post");
     Graph::of(&post)
