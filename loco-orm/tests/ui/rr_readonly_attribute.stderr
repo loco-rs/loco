@@ -1,0 +1,13 @@
+error[E0599]: no method named `name` found for struct `ShipChanges<T>` in the current scope
+  --> tests/ui/rr_readonly_attribute.rs:12:19
+   |
+ 4 | #[model(table = "rr_ships")]
+   | ---------------------------- method `name` not found for this struct
+...
+12 |     ship.change().name("changed name").update(db).await?;
+   |                   ^^^^ method not found in `ShipChanges<OneRow>`
+   |
+   = help: items from traits can only be used if the trait is implemented and in scope
+   = note: the following traits define an item `name`, perhaps you need to implement one of them:
+           candidate #1: `sqlx_core::column::Column`
+           candidate #2: `sqlx_core::type_info::TypeInfo`

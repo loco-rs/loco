@@ -5,6 +5,7 @@
 //! (`tests/querying/<module>.rs`) when porting its first test.
 #![allow(non_snake_case)]
 
+mod rr;
 mod hb;
 mod s2_gaps;
 

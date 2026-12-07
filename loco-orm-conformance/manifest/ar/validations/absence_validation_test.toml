@@ -53,6 +53,5 @@ area = "validations"
 ruby = "test_validates_absence_of_virtual_attribute_on_model"
 class = "AbsenceValidationTest"
 kind = "def"
-status = "deferred(virtual-attributes)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R11)"]

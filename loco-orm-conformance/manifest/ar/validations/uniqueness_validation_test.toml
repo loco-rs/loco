@@ -29,8 +29,7 @@ area = "validations"
 ruby = "test_validate_uniqueness_with_alias_attribute"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "deferred(alias-attribute)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R11)"]
 
 [[test]]
@@ -97,8 +96,7 @@ area = "validations"
 ruby = "test_validate_uniqueness_with_aliases"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "deferred(alias-attribute)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R11)"]
 
 [[test]]

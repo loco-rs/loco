@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 
-use crate::common::{Backend, Target, POSTS_PER_USER, SEEDED_POSTS, USERS};
+use crate::common::{users_sum, Backend, Sums, Target, POSTS_PER_USER, SEEDED_POSTS, USERS};
 use crate::timed;
 
 #[derive(Clone, Debug)]
@@ -25,7 +25,52 @@ struct Post {
     votes: i32,
 }
 
-/// `FromRow` by hand, decoding by column position: what the floor costs when nothing looks up a
+/// Rows first, decode after: `sqlx::query_as(..).fetch_all` decodes inside the row stream, which on SQLite
+/// ping-pongs with the worker thread per row and measured ~2x slower than fetching the rows and decoding
+/// them from the buffer (D226 audit). A competent hand-written program that cares uses this form.
+fn decode_all<R, T>(rows: &[R]) -> Result<Vec<T>, sqlx::Error>
+where
+    R: sqlx::Row,
+    T: for<'r> sqlx::FromRow<'r, R>,
+{
+    rows.iter().map(T::from_row).collect()
+}
+
+fn decode_one<R, T>(row: &R) -> Result<T, sqlx::Error>
+where
+    R: sqlx::Row,
+    T: for<'r> sqlx::FromRow<'r, R>,
+{
+    T::from_row(row)
+}
+
+fn sums(posts: &[Post]) -> Sums {
+    let mut t = Sums::default();
+    for x in posts {
+        t.add(x.id, x.user_id, &x.title, x.body.as_deref(), x.votes);
+    }
+    t
+}
+
+/// The SQL this contender sends for operation `op` (D226 audit; the IN list is shown with 3 marks).
+pub fn sql_of(backend: Backend, op: usize) -> Vec<String> {
+    let cols = "id, user_id, title, body, votes";
+    let pg = backend == Backend::Postgres;
+    let (p1, p2) = if pg { ("$1", "$2") } else { ("?1", "?2") };
+    match op {
+        0 => vec![format!("SELECT {cols} FROM bench_posts WHERE id = {p1}")],
+        1 => vec![format!("SELECT {cols} FROM bench_posts ORDER BY id LIMIT 100")],
+        2 => vec![format!("INSERT INTO bench_posts (user_id, title) VALUES ({p1}, {p2}) RETURNING {cols}")],
+        3 => vec![format!("UPDATE bench_posts SET title = {p1} WHERE id = {p2} RETURNING {cols}")],
+        _ => vec![
+            "SELECT id, name, email FROM bench_users ORDER BY id LIMIT 100".to_owned(),
+            if pg { format!("SELECT {cols} FROM bench_posts WHERE user_id = ANY($1) ORDER BY id") } else { format!("SELECT {cols} FROM bench_posts WHERE user_id IN (?,?,?, ... 100 marks) ORDER BY id") },
+        ],
+    }
+}
+
+/// `FromRow` by hand, decoding by column position and without the per-value type check
+/// (`try_get_unchecked`, what loco-orm's driver does too): what the floor costs when nothing looks up a
 /// column by name. (`#[derive(FromRow)]` decodes by name, which is measurably slower.)
 macro_rules! from_row {
     ($row:ty) => {
@@ -33,9 +78,9 @@ macro_rules! from_row {
             fn from_row(row: &'r $row) -> Result<Self, sqlx::Error> {
                 use sqlx::Row as _;
                 Ok(User {
-                    id: row.try_get(0)?,
-                    name: row.try_get(1)?,
-                    email: row.try_get(2)?,
+                    id: row.try_get_unchecked(0)?,
+                    name: row.try_get_unchecked(1)?,
+                    email: row.try_get_unchecked(2)?,
                 })
             }
         }
@@ -43,11 +88,11 @@ macro_rules! from_row {
             fn from_row(row: &'r $row) -> Result<Self, sqlx::Error> {
                 use sqlx::Row as _;
                 Ok(Post {
-                    id: row.try_get(0)?,
-                    user_id: row.try_get(1)?,
-                    title: row.try_get(2)?,
-                    body: row.try_get(3)?,
-                    votes: row.try_get(4)?,
+                    id: row.try_get_unchecked(0)?,
+                    user_id: row.try_get_unchecked(1)?,
+                    title: row.try_get_unchecked(2)?,
+                    body: row.try_get_unchecked(3)?,
+                    votes: row.try_get_unchecked(4)?,
                 })
             }
         }
@@ -77,36 +122,43 @@ macro_rules! contender {
                 Ok(match op {
                     0 => timed!(iters, |i| {
                         let id = (i % SEEDED_POSTS as usize) as i64 + 1;
-                        let post: Post = sqlx::query_as($find).bind(id).fetch_one(pool).await.map_err(e)?;
+                        let post: Post = decode_one(&sqlx::query($find).bind(id).fetch_one(pool).await.map_err(e)?).map_err(e)?;
                         assert_eq!(post.id, id);
                         std::hint::black_box(post)
                     }),
                     1 => timed!(iters, |_i| {
-                        let posts: Vec<Post> = sqlx::query_as("SELECT id, user_id, title, body, votes FROM bench_posts ORDER BY id LIMIT 100")
-                            .fetch_all(pool)
-                            .await
-                            .map_err(e)?;
+                        let posts: Vec<Post> = decode_all(
+                            &sqlx::query("SELECT id, user_id, title, body, votes FROM bench_posts ORDER BY id LIMIT 100")
+                                .fetch_all(pool)
+                                .await
+                                .map_err(e)?,
+                        )
+                        .map_err(e)?;
                         assert_eq!(posts.len(), 100);
                         assert_eq!(posts[0].id, 1);
+                        sums(&posts).assert_seeded(100, posts.first().map(|p| p.title.as_str()));
                         std::hint::black_box(posts)
                     }),
                     2 => timed!(iters, |i| {
-                        let post: Post = sqlx::query_as($insert).bind(sink).bind(format!("new {i}")).fetch_one(pool).await.map_err(e)?;
+                        let post: Post = decode_one(&sqlx::query($insert).bind(sink).bind(format!("new {i}")).fetch_one(pool).await.map_err(e)?).map_err(e)?;
                         assert!(post.id > SEEDED_POSTS);
                         std::hint::black_box(post)
                     }),
                     3 => timed!(iters, |_i| {
                         self.n += 1;
                         let title = format!("t{}", self.n);
-                        let post: Post = sqlx::query_as($update).bind(&title).bind(1_i64).fetch_one(pool).await.map_err(e)?;
+                        let post: Post = decode_one(&sqlx::query($update).bind(&title).bind(1_i64).fetch_one(pool).await.map_err(e)?).map_err(e)?;
                         assert_eq!(post.title, title);
                         std::hint::black_box(post)
                     }),
                     _ => timed!(iters, |_i| {
-                        let users: Vec<User> = sqlx::query_as("SELECT id, name, email FROM bench_users ORDER BY id LIMIT 100")
-                            .fetch_all(pool)
-                            .await
-                            .map_err(e)?;
+                        let users: Vec<User> = decode_all(
+                            &sqlx::query("SELECT id, name, email FROM bench_users ORDER BY id LIMIT 100")
+                                .fetch_all(pool)
+                                .await
+                                .map_err(e)?,
+                        )
+                        .map_err(e)?;
                         let ids: Vec<i64> = users.iter().map(|u| u.id).collect();
                         let posts: Vec<Post> = $in_list(pool, &ids).await.map_err(e)?;
                         let mut by_user: HashMap<i64, Vec<Post>> = HashMap::new();
@@ -122,6 +174,12 @@ macro_rules! contender {
                             .collect();
                         assert_eq!(loaded.len(), USERS);
                         assert_eq!(loaded.iter().map(|(_, p)| p.len()).sum::<usize>(), USERS * POSTS_PER_USER);
+                        assert!(loaded.iter().all(|(u, p)| p.len() == POSTS_PER_USER && p.iter().all(|x| x.user_id == u.id)));
+                        assert_eq!(loaded.iter().map(|(u, _)| u.id + u.name.len() as i64 + u.email.len() as i64).sum::<i64>(), users_sum());
+                        let all: Vec<&Post> = loaded.iter().flat_map(|(_, p)| p.iter()).collect();
+                        let mut t = Sums::default();
+                        for x in &all { t.add(x.id, x.user_id, &x.title, x.body.as_deref(), x.votes); }
+                        t.assert_seeded(SEEDED_POSTS, all.iter().find(|x| x.id == 1).map(|x| x.title.as_str()));
                         std::hint::black_box(loaded)
                     }),
                 })
@@ -131,28 +189,53 @@ macro_rules! contender {
 }
 
 async fn sqlite_pool(t: &Target) -> Result<sqlx::SqlitePool, sqlx::Error> {
-    sqlx::SqlitePool::connect(&t.url).await
+    use sqlx::sqlite::SqliteConnectOptions;
+    use std::str::FromStr;
+    let mut o = SqliteConnectOptions::from_str(&t.url)?;
+    // Same connection settings loco-orm applies (driver/sqlite.rs: Rails 8 pragmas, row buffer
+    // 50), so the ratio measures the ORM layer and not a tuning difference. D226.
+    // ORM_BENCH_SQLX_DEFAULTS=1 keeps sqlx's own defaults (synchronous=FULL, row buffer 10).
+    if std::env::var_os("ORM_BENCH_SQLX_DEFAULTS").is_none() {
+        o = o
+            .foreign_keys(true)
+            .row_buffer_size(50)
+            .pragma("case_sensitive_like", "ON")
+            .pragma("journal_mode", "WAL")
+            .pragma("synchronous", "NORMAL")
+            .pragma("mmap_size", "134217728")
+            .pragma("journal_size_limit", "67108864")
+            .pragma("cache_size", "2000");
+    }
+    let pool = sqlx::sqlite::SqlitePoolOptions::new();
+    // loco-orm pings an idle-for-a-while connection only (driver::VERIFY_AFTER_IDLE); sqlx pings
+    // on every acquire by default, a worker-thread round trip per call. Same policy for both.
+    let pool = if std::env::var_os("ORM_BENCH_SQLX_DEFAULTS").is_none() { pool.test_before_acquire(false) } else { pool };
+    pool.connect_with(o).await
 }
 
 async fn postgres_pool(t: &Target) -> Result<sqlx::PgPool, sqlx::Error> {
-    sqlx::PgPool::connect(&t.url).await
+    let pool = sqlx::postgres::PgPoolOptions::new();
+    let pool = if std::env::var_os("ORM_BENCH_SQLX_DEFAULTS").is_none() { pool.test_before_acquire(false) } else { pool };
+    pool.connect(&t.url).await
 }
 
 async fn sqlite_in(pool: &sqlx::SqlitePool, ids: &[i64]) -> Result<Vec<Post>, sqlx::Error> {
     let marks = vec!["?"; ids.len()].join(",");
     let sql = format!("SELECT id, user_id, title, body, votes FROM bench_posts WHERE user_id IN ({marks}) ORDER BY id");
-    let mut q = sqlx::query_as(sqlx::AssertSqlSafe(sql));
+    let mut q = sqlx::query(sqlx::AssertSqlSafe(sql));
     for id in ids {
         q = q.bind(*id);
     }
-    q.fetch_all(pool).await
+    decode_all(&q.fetch_all(pool).await?)
 }
 
 async fn postgres_in(pool: &sqlx::PgPool, ids: &[i64]) -> Result<Vec<Post>, sqlx::Error> {
-    sqlx::query_as("SELECT id, user_id, title, body, votes FROM bench_posts WHERE user_id = ANY($1) ORDER BY id")
-        .bind(ids)
-        .fetch_all(pool)
-        .await
+    decode_all(
+        &sqlx::query("SELECT id, user_id, title, body, votes FROM bench_posts WHERE user_id = ANY($1) ORDER BY id")
+            .bind(ids)
+            .fetch_all(pool)
+            .await?,
+    )
 }
 
 contender!(

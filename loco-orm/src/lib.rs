@@ -49,6 +49,7 @@ pub mod guide {
 
 #[doc(hidden)]
 pub mod scope;
+pub use model::{secure_token, SecureToken};
 pub mod types;
 pub mod upsert;
 pub mod messages;
@@ -62,7 +63,7 @@ pub use error::{Error, Result};
 pub use exec::{
     CacheHit, CacheStats, Cached, Clock, ConnectOptions, Connection, Db, DeprecatedAssociations,
     DeprecationMode, Dialect, Executor, ExplainRegistry, FixedClock, InTransaction, Primary,
-    Replica, Savepoint, StatementEvent, SystemClock, Transact, Transaction, TransactionEvent,
+    NoTouch, Replica, Savepoint, StatementEvent, Suppressed, SystemClock, Transact, Transaction, TransactionEvent,
     TransactionKind, TransactionOutcome,
 };
 pub use exec::{AsDbError, Isolation, Retry, TxOptions};
@@ -83,7 +84,7 @@ pub use model::{
 };
 pub use query::{
     exists, loaded_batches, loaded_batches_by, not_exists, select, Batch, BatchOrder, Clause, Correlated, Grouped,
-    InQuery, Loaded, Loading, Locked, OrNew, Page, Query, ScopeForCreate, Scoped, Select, TableAlias,
+    InQuery, Loaded, Loading, Locked, OrNew, Page, Query, Readonly, ReadonlyQuery, ScopeForCreate, Scoped, Select, TableAlias,
     Unscope,
 };
 pub use query::{Composed, Writes};
@@ -124,7 +125,7 @@ pub mod prelude {
     pub use crate::validate::Holding as _;
     pub use crate::migrate::reflect::Reflect as _;
     pub use crate::model::{
-        Keyed as _, Model as _, Ordered as _, Record as _, Required as _, SoftDelete as _, Writable as _,
+        ExecutorGuards as _, Keyed as _, Model as _, Ordered as _, Record as _, Required as _, SoftDelete as _, Writable as _,
     };
     pub use crate::query::{Composed as _, InQuery as _, TableAlias as _};
     pub use crate::write::CounterCache as _;
@@ -144,6 +145,12 @@ pub mod sql {
 /// Support for the code `#[model]` and `#[db_enum]` generate. Not a public API.
 #[doc(hidden)]
 pub mod __private {
+    pub use crate::model::{secure_token, SecureToken};
+    pub use crate::write::Assignable;
+    pub use crate::load::Frozen;
+    pub use crate::query::Readonly;
+    pub use crate::write::touch_parent_cols;
+    pub use crate::write::normalize_binds;
     pub use crate::ast::{AssociationUse, UseContext};
     pub use crate::driver::Row;
     pub use crate::error::{Error, Result};
@@ -152,7 +159,7 @@ pub mod __private {
         arithmetic, compare, compare_ordered, morph_any, morph_any_opt, morph_eq, morph_in_query, morph_is, morph_none,
         morph_some, Arith, MorphAssign,
         Assign, AssignExpr, Cmp, Comparand, Compare, Cond, Expr, Fragment, IntoExpr, Operand,
-        Present, Value,
+        Present, Text, Value,
     };
     pub use crate::load::{
         check_inverse, check_single, check_through, check_through_morph, column_name, foreign_key_column,

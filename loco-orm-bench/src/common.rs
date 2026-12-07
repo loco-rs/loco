@@ -221,3 +221,51 @@ pub async fn verify_seed(t: &Target) -> Result<(), String> {
     }
     Ok(())
 }
+
+/// An order-independent checksum of seeded posts, so no contender can return fewer rows or leave a
+/// column undecoded unnoticed (D226 audit).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Sums {
+    pub rows: usize,
+    pub ids: i64,
+    pub user_ids: i64,
+    pub votes: i64,
+    pub title_bytes: usize,
+    pub body_bytes: usize,
+}
+
+impl Sums {
+    pub fn add(&mut self, id: i64, user_id: i64, title: &str, body: Option<&str>, votes: i32) {
+        self.rows += 1;
+        self.ids += id;
+        self.user_ids += user_id;
+        self.votes += i64::from(votes);
+        self.title_bytes += title.len();
+        self.body_bytes += body.map_or(0, str::len);
+    }
+
+    /// Check against posts `1..=n` of the seed. b4 renames post 1, so its title is taken from what was
+    /// read (`post1_title`) rather than from the seed; every other column and post must match the seed.
+    pub fn assert_seeded(mut self, n: i64, post1_title: Option<&str>) {
+        let mut want = Sums::seeded(n);
+        if let Some(t) = post1_title {
+            want.title_bytes = want.title_bytes - "P0-0".len() + t.len();
+        }
+        assert_eq!(self, want);
+    }
+
+    /// What posts `1..=n` of the seed add up to.
+    pub fn seeded(n: i64) -> Sums {
+        let mut s = Sums::default();
+        for i in 1..=n {
+            let (u, p) = ((i - 1) / POSTS_PER_USER as i64, (i - 1) % POSTS_PER_USER as i64);
+            s.add(i, u + 1, &format!("P{u}-{p}"), Some(&format!("body {u}-{p}")), p as i32);
+        }
+        s
+    }
+}
+
+/// id + name bytes + email bytes over users 1..=100 (the eager-load check).
+pub fn users_sum() -> i64 {
+    (1..=USERS as i64).map(|u| u + format!("User {}", u - 1).len() as i64 + format!("u{}@x.test", u - 1).len() as i64).sum()
+}
