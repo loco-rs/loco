@@ -113,9 +113,21 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let p_ann = Post::new().author_id(ann.id).title("A1").create(db).await?;
     let p_bob = Post::new().author_id(bob.id).title("B1").create(db).await?;
     let p_cy = Post::new().author_id(cy.id).title("C1").create(db).await?;
-    let b_ann = Book::new().author_id(ann.id).title("Book A").create(db).await?;
-    let b_cy = Book::new().author_id(cy.id).title("Book C").create(db).await?;
-    Comment::new().post_id(p_ann.id).body("c1").create(db).await?;
+    let b_ann = Book::new()
+        .author_id(ann.id)
+        .title("Book A")
+        .create(db)
+        .await?;
+    let b_cy = Book::new()
+        .author_id(cy.id)
+        .title("Book C")
+        .create(db)
+        .await?;
+    Comment::new()
+        .post_id(p_ann.id)
+        .body("c1")
+        .create(db)
+        .await?;
     let log = record(db);
     take(&log);
 
@@ -129,7 +141,10 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(loaded[1].author().name, "Ann");
 
     // No rows: no statement.
-    let none = Preloader::on(Vec::<Post>::new()).with(Post::author).run(db).await?;
+    let none = Preloader::on(Vec::<Post>::new())
+        .with(Post::author)
+        .run(db)
+        .await?;
     assert!(none.is_empty());
     assert!(take(&log).is_empty());
 
@@ -166,7 +181,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // A scoped include reads: the pool is not used (Rails "queries when scoped").
     let scoped = Preloader::on(vec![p_ann.clone()])
-        .with(Post::author.filter(Author::name.eq("Ann")).available([local.clone()]))
+        .with(
+            Post::author
+                .filter(Author::name.eq("Ann"))
+                .available([local.clone()]),
+        )
         .run(db)
         .await?;
     assert_eq!(take(&log).len(), 1);
@@ -239,17 +258,31 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(cleared.target, None);
 
     // Clear and set again through a changeset.
-    let moved = Pin::find(on_post.id, db).await?.change().target(None).update(db).await?;
+    let moved = Pin::find(on_post.id, db)
+        .await?
+        .change()
+        .target(None)
+        .update(db)
+        .await?;
     assert_eq!(moved.target, None);
     let back = moved.change().target(p_bob.id).update(db).await?;
     assert_eq!(back.target, Some(Subject::Post(p_bob.id)));
-    assert_eq!(Pin::find(on_post.id, db).await?.target, Some(Subject::Post(p_bob.id)));
+    assert_eq!(
+        Pin::find(on_post.id, db).await?.target,
+        Some(Subject::Post(p_bob.id))
+    );
 
     // `where(target: nil)`: both columns are NULL.
-    let none_ids = Pin::filter(Pin::target.none()).order_by(Pin::id.asc()).all(db).await?;
+    let none_ids = Pin::filter(Pin::target.none())
+        .order_by(Pin::id.asc())
+        .all(db)
+        .await?;
     let none_notes: Vec<&str> = none_ids.iter().map(|p| p.note.as_str()).collect();
     assert_eq!(none_notes, ["loose", "cleared"]);
-    let some_ids = Pin::filter(Pin::target.some()).order_by(Pin::id.asc()).all(db).await?;
+    let some_ids = Pin::filter(Pin::target.some())
+        .order_by(Pin::id.asc())
+        .all(db)
+        .await?;
     let some_notes: Vec<&str> = some_ids.iter().map(|p| p.note.as_str()).collect();
     assert_eq!(some_notes, ["post", "book"]);
     // `where(target: [nil, a])`: the key column is NULL, or the kind and key of `a`.
@@ -262,14 +295,18 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     take(&log);
 
     // A preload: NULL is `None`, a stored reference its record, a dangling one `None`.
-    raw::execute("UPDATE pl_pins SET target_id = 99999 WHERE note = 'book'").run(db).await?;
+    raw::execute("UPDATE pl_pins SET target_id = 99999 WHERE note = 'book'")
+        .run(db)
+        .await?;
     let pins = Pin::query()
         .with(Pin::target)
         .order_by(Pin::id.asc())
         .all(db)
         .await?;
     assert_eq!(
-        pins.iter().map(|p| p.target().map(|r| matches!(r, SubjectRecord::Post(_)))).collect::<Vec<_>>(),
+        pins.iter()
+            .map(|p| p.target().map(|r| matches!(r, SubjectRecord::Post(_))))
+            .collect::<Vec<_>>(),
         [None, Some(true), None, None]
     );
     assert_eq!(pins[1].target(), Some(&SubjectRecord::Post(p_bob.clone())));
@@ -283,7 +320,9 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         Pin::filter(Pin::note.eq("half")).first(db).await,
         Err(Error::Decode { .. })
     ));
-    raw::execute("DELETE FROM pl_pins WHERE note = 'half'").run(db).await?;
+    raw::execute("DELETE FROM pl_pins WHERE note = 'half'")
+        .run(db)
+        .await?;
 
     // `dependent = nullify` on `has_many :pins, as: :target`: the pin stays, both columns NULL.
     Pin::new().note("again").target(p_cy.id).create(db).await?;
@@ -319,13 +358,19 @@ async fn guide_preloader_page(db: &Db) -> Result<()> {
 async fn guide_optional_morph_page(db: &Db) -> Result<()> {
     let post = Post::query().first(db).await?.unwrap();
     Pin::new().note("loose guide").create(db).await?;
-    let pin = Pin::new().note("on a post guide").target(post.id).create(db).await?;
+    let pin = Pin::new()
+        .note("on a post guide")
+        .target(post.id)
+        .create(db)
+        .await?;
     let pin = pin.change().target(None).update(db).await?;
     assert_eq!(pin.target, None);
     let none = Pin::filter(Pin::target.none()).all(db).await?;
     assert!(none.iter().any(|p| p.note == "loose guide"));
     let loaded = Pin::query().with(Pin::target).all(db).await?;
-    assert!(loaded.iter().all(|p| p.target().is_none() || p.target.is_some()));
+    assert!(loaded
+        .iter()
+        .all(|p| p.target().is_none() || p.target.is_some()));
     Ok(())
 }
 

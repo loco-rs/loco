@@ -60,7 +60,10 @@ async fn associations__test_preload_groups_queries_with_same_scope() {
     check("L888/1:assert_equal", &sql.statements.len());
     // `assert_no_queries { book.author; post.author }` reads loaded accessors: no value of ours.
     let (books, posts) = loaded;
-    same(books[0].author().map(|a| a.id), posts[0].author().map(|a| a.id));
+    same(
+        books[0].author().map(|a| a.id),
+        posts[0].author().map(|a| a.id),
+    );
 }
 
 /// A pair of values that must be equal: Rails reads both off one author.
@@ -200,7 +203,11 @@ async fn associations__test_preload_with_available_records_queries_when_scoped()
     // A scope on the preload reads the author: the pool is not used.
     let (_, sql) = capture(async {
         Preloader::on(vec![welcome])
-            .with(PlPost::author.filter(PlAuthor::name.eq("David")).available([david]))
+            .with(
+                PlPost::author
+                    .filter(PlAuthor::name.eq("David"))
+                    .available([david]),
+            )
             .run(&tx)
             .await
             .unwrap()
@@ -272,8 +279,16 @@ async fn associations__join_model__test_delete_polymorphic_has_many_with_nullify
     let cx = Cx::new(JOIN_FIXTURES).await;
     let tx = cx.tx().await;
     let welcome = Post::find(WELCOME, &tx).await.unwrap();
-    check("L200", &welcome.related(Post::taggings).count(&tx).await.unwrap());
-    let first = welcome.related(Post::taggings).first(&tx).await.unwrap().unwrap();
+    check(
+        "L200",
+        &welcome.related(Post::taggings).count(&tx).await.unwrap(),
+    );
+    let first = welcome
+        .related(Post::taggings)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     let stored = Tagging::find(first.id.into_inner(), &tx).await.unwrap();
     stored
         .change()
@@ -285,7 +300,10 @@ async fn associations__join_model__test_delete_polymorphic_has_many_with_nullify
     post.delete(&tx).await.unwrap();
     // The taggings stay, with no reference.
     check("L206", &Tagging::query().count(&tx).await.unwrap());
-    check("L207", &welcome.related(Post::taggings).count(&tx).await.unwrap());
+    check(
+        "L207",
+        &welcome.related(Post::taggings).count(&tx).await.unwrap(),
+    );
 }
 
 #[tokio::test]
@@ -295,7 +313,9 @@ async fn associations__join_model__test_delete_polymorphic_has_one_with_nullify(
     let welcome = Post::find(WELCOME, &tx).await.unwrap();
     let tagging = welcome.related(Post::tagging).first(&tx).await.unwrap();
     check("L223", &tagging);
-    let stored = Tagging::find(tagging.unwrap().id.into_inner(), &tx).await.unwrap();
+    let stored = Tagging::find(tagging.unwrap().id.into_inner(), &tx)
+        .await
+        .unwrap();
     stored
         .change()
         .taggable_type("PostWithHasOneNullify".to_string())
@@ -305,7 +325,10 @@ async fn associations__join_model__test_delete_polymorphic_has_one_with_nullify(
     let post = PlPostOne::find(WELCOME, &tx).await.unwrap();
     post.delete(&tx).await.unwrap();
     check("L229", &Tagging::query().count(&tx).await.unwrap());
-    check("L231", &welcome.related(Post::tagging).first(&tx).await.unwrap());
+    check(
+        "L231",
+        &welcome.related(Post::tagging).first(&tx).await.unwrap(),
+    );
 }
 
 /// `EagerAssociationTest`'s fixtures that the sponsor rows read (`eager_test.rb:52`).
@@ -321,7 +344,8 @@ async fn groucho_sponsor(tx: &impl Primary) -> PlSponsor {
 }
 
 #[tokio::test]
-async fn associations__eager__test_finding_with_includes_on_null_belongs_to_polymorphic_association() {
+async fn associations__eager__test_finding_with_includes_on_null_belongs_to_polymorphic_association(
+) {
     let cx = Cx::new(EAGER_FIXTURES).await;
     let tx = cx.tx().await;
     let sponsor = groucho_sponsor(&tx).await;
@@ -341,7 +365,10 @@ async fn associations__eager__test_finding_with_includes_on_null_belongs_to_poly
     .await;
     check("L358", &sql.statements.len());
     check("L358/1:assert_equal", &sql.statements.len());
-    check("L359/0:assert_nil", &found.sponsorable().map(|record| format!("{record:?}")));
+    check(
+        "L359/0:assert_nil",
+        &found.sponsorable().map(|record| format!("{record:?}")),
+    );
 }
 
 #[tokio::test]
@@ -369,7 +396,10 @@ async fn associations__eager__test_finding_with_includes_on_empty_polymorphic_ty
     .await;
     check("L367", &sql.statements.len());
     check("L367/2:assert_equal", &sql.statements.len());
-    check("L370/0:assert_nil", &found.sponsorable().map(|record| format!("{record:?}")));
+    check(
+        "L370/0:assert_nil",
+        &found.sponsorable().map(|record| format!("{record:?}")),
+    );
 }
 
 #[tokio::test]
@@ -397,14 +427,29 @@ async fn associations__belongs_to_associations__test_polymorphic_with_custom_nam
     let tx = cx.tx().await;
     let car = PlCarPoly::new().create(&tx).await.unwrap();
     let wheel = PlWheel::new().wheelable(car.id).create(&tx).await.unwrap();
-    check("L1452", &PlCarPoly::find(car.id, &tx).await.unwrap().wheels_count);
+    check(
+        "L1452",
+        &PlCarPoly::find(car.id, &tx).await.unwrap().wheels_count,
+    );
     wheel.change().wheelable(None).update(&tx).await.unwrap();
-    check("L1456", &PlCarPoly::find(car.id, &tx).await.unwrap().wheels_count);
+    check(
+        "L1456",
+        &PlCarPoly::find(car.id, &tx).await.unwrap().wheels_count,
+    );
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_deleting_updates_counter_cache_without_dependent_option() {
-    let cx = Cx::new(&["authors", "author_addresses", "posts", "comments", "taggings", "tags"]).await;
+async fn associations__has_many_associations__test_deleting_updates_counter_cache_without_dependent_option(
+) {
+    let cx = Cx::new(&[
+        "authors",
+        "author_addresses",
+        "posts",
+        "comments",
+        "taggings",
+        "tags",
+    ])
+    .await;
     let tx = cx.tx().await;
     let post = PlPostCounted::find(WELCOME, &tx).await.unwrap();
     let before = post.tags_count.unwrap_or(0);
@@ -419,7 +464,11 @@ async fn associations__has_many_associations__test_deleting_updates_counter_cach
         .delete(&tagging, &tx)
         .await
         .unwrap();
-    let after = PlPostCounted::find(WELCOME, &tx).await.unwrap().tags_count.unwrap_or(0);
+    let after = PlPostCounted::find(WELCOME, &tx)
+        .await
+        .unwrap()
+        .tags_count
+        .unwrap_or(0);
     check("L1452", &(i64::from(after) - i64::from(before)));
 }
 
@@ -438,12 +487,21 @@ async fn associations__has_many_associations__test_depends_and_nullify_on_polymo
         .await
         .unwrap()
         .unwrap();
-    let comment = comment.change().author(author.id).update(&tx).await.unwrap();
-    let plain = PlCommentPlain::find(comment.id.into_inner(), &tx).await.unwrap();
+    let comment = comment
+        .change()
+        .author(author.id)
+        .update(&tx)
+        .await
+        .unwrap();
+    let plain = PlCommentPlain::find(comment.id.into_inner(), &tx)
+        .await
+        .unwrap();
     check("L1974", &plain.author_id);
     check("L1975", &plain.author_type);
     author.delete(&tx).await.unwrap();
-    let plain = PlCommentPlain::find(comment.id.into_inner(), &tx).await.unwrap();
+    let plain = PlCommentPlain::find(comment.id.into_inner(), &tx)
+        .await
+        .unwrap();
     check("L1980", &plain.author_id);
     check("L1981", &plain.author_type);
 }
