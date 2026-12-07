@@ -68,12 +68,12 @@ ol.next li{margin-bottom:8px}
   <div class="wrap">
     <div class="top">
       <div>
-        <h1>Verify 59 is green: default scopes, <code>create_with</code>, <code>rewhere</code> and <code>extending</code> are in</h1>
-        <p class="lede">Verify 59 passed every tier on 7 December. Since verify 58: DS added default scopes on 7- and 8-table joins, <code>regroup</code>, <code>reselect</code>, typed <code>extending</code>, and new records built through a relation now start from its scope. It passes 3,329 of Rails&#39; ActiveRecord behaviour tests on SQLite and 3,380 on Postgres, up 52 on each; the share dips to 84.8% because DS turned 85 parked tests into ported ones, and some of those wait on the next wave. Since then: SA is merged and verifying as verify 60. Five more units are reviewed and accepted, and they merge as the next batch once verify 60 is green: HB, TO, VA, AU and CR.</p>
+        <h1>Verify 60 is green: SA is in, and the ORM now rejects what Rails rejects</h1>
+        <p class="lede">Verify 60 passed every tier on 7 December. SA merged in it. Keyless <code>first</code>, through-relation writers over a has_many source, and upsert targets that are not a key or unique index are now errors, as they are in Rails. 3,339 of Rails&#39; ActiveRecord behaviour tests pass on SQLite and 3,390 on Postgres, up 10 on each. 181 mistakes are now compile errors, up 14. Six more units are reviewed and accepted, and they merge as the next batch: HB, TO, VA, AU, CR and RR.</p>
       </div>
       <div>
         <div class="key"><b>~68%</b><span>of the whole project done (estimate: Rails tests passing are 80%, SQL matches Arel on every test, the SQL writer is done, the API audit fixes are merged, Loco runs on the ORM; the maturity rounds have not started).</span></div>
-        <p class="asof">As of 7 December 2026, 15:35 UTC. Numbers are from numbered verify 59 (every tier green); verify 60 is running. Branch claude/zen-cerf-rrf4oa.</p>
+        <p class="asof">As of 7 December 2026, 15:55 UTC. Numbers are from numbered verify 60 (every tier green). Branch claude/zen-cerf-rrf4oa.</p>
       </div>
     </div>
     <div class="route" aria-label="Phase route"><div class="stops" id="stops"></div></div>
@@ -98,27 +98,18 @@ ol.next li{margin-bottom:8px}
 <section class="band soft">
   <div class="wrap cols">
     <div>
-      <h2>KPIs at verify 59</h2>
+      <h2>KPIs at verify 60</h2>
       <div class="scroll"><table><thead><tr><th>#</th><th>KPI</th><th>Now</th><th></th></tr></thead><tbody id="kpis"></tbody></table></div>
     </div>
     <div>
       <h2>What happens next</h2>
       <ol class="next">
-        <li><b>Verifying now (verify 60):</b> SA. It rejects what Rails rejects: keyless <code>first</code>, through writers over a has_many source, and upsert targets that are not a key or unique index.</li>
-        <li><b>Next batch, all reviewed and accepted:</b>
-          <ul>
-            <li>HB: habtm and typed reflection.</li>
-            <li>TO: transaction options. Isolation levels, read-only, lock and statement timeouts, retry, default isolation on implicit writes, <code>Db::with_lock</code>, lazy <code>BEGIN</code>.</li>
-            <li>VA: declarative associated validation and <code>size(..)</code>.</li>
-            <li>AU: association callbacks. <code>clear</code> fires none, as in Rails, and three autosave-callback rows are ported.</li>
-            <li>CR: database-generated composite key parts, and a fix for composite-key parents written into single-column foreign keys.</li>
-          </ul>
-        </li>
+        <li><b>Merging now as one batch (verify 61):</b> HB, TO, VA, AU, CR and RR, each reviewed and accepted.</li>
         <li><b>Still in progress:</b>
           <ul>
-            <li>SO, JS and RR: verifying their next round.</li>
+            <li>SO and JS: verifying their next round.</li>
             <li>HC: newly split from HB. It builds nested habtm, <code>set_ids</code>, typed polymorphic keys, aggregate reflection and counter-cache options.</li>
-            <li>AU round 4: callback ordering with draft values.</li>
+            <li>After the merge: short follow-up rounds for AU (callback ordering with draft values) and RR (normalizing every comparison, read-only rows through <code>related()</code>).</li>
           </ul>
         </li>
         <li><b>Next wave:</b>
@@ -162,16 +153,16 @@ ol.next li{margin-bottom:8px}
   ];
   document.getElementById("stops").innerHTML=stops.map(s=>`<div class="stop ${s[2]||""}"><i></i><b>${s[0]}</b><span>${s[1]}</span></div>`).join("");
 
-  const hist=[[16,258,277],[17,274,302],[18,350,368],[20,400,419],[21,443,460],[22,464,481],[23,508,525],[24,532,549],[25,581,null],[27,582,599],[29,614,629],[30,673,688],[31,692,707],[32,703,718],[33,787,804],[35,1223,1238],[36,1699,1743],[37,1963,2008],[38,2088,2133],[39,2238,2284],[40,2307,2353],[41,2407,2453],[42,2478,2524],[43,2518,2564],[44,2562,2608],[45,2573,2619],[46,2637,2686],[47,2677,2726],[48,2690,2738],[49,2744,2791],[50,2813,2860],[51,2858,2905],[52,2909,2958],[53,2943,2994],[54,2970,3021],[55,2984,3035],[56,3061,3112],[57,3078,3129],[58,3277,3328],[59,3329,3380]];
+  const hist=[[16,258,277],[17,274,302],[18,350,368],[20,400,419],[21,443,460],[22,464,481],[23,508,525],[24,532,549],[25,581,null],[27,582,599],[29,614,629],[30,673,688],[31,692,707],[32,703,718],[33,787,804],[35,1223,1238],[36,1699,1743],[37,1963,2008],[38,2088,2133],[39,2238,2284],[40,2307,2353],[41,2407,2453],[42,2478,2524],[43,2518,2564],[44,2562,2608],[45,2573,2619],[46,2637,2686],[47,2677,2726],[48,2690,2738],[49,2744,2791],[50,2813,2860],[51,2858,2905],[52,2909,2958],[53,2943,2994],[54,2970,3021],[55,2984,3035],[56,3061,3112],[57,3078,3129],[58,3277,3328],[59,3329,3380],[60,3339,3390]];
   const W=560,H=240,pl=40,pr=12,pt=12,pb=28,maxY=3400;
-  const x=v=>pl+(v-16)/(60-16)*(W-pl-pr), y=v=>pt+(1-v/maxY)*(H-pt-pb);
+  const x=v=>pl+(v-16)/(61-16)*(W-pl-pr), y=v=>pt+(1-v/maxY)*(H-pt-pb);
   let g=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="KPI 2 passing tests per verify, rising from 258 at verify 16 to 2,690 SQLite and 2,738 Postgres at verify 48">`;
   for(const t of [0,1000,2000,3000]) g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(t)}" y2="${y(t)}" stroke="var(--rule)"/><text x="${pl-6}" y="${y(t)+4}" text-anchor="end">${t}</text>`;
   for(const v of [16,22,28,34,40]) g+=`<text x="${x(v)}" y="${H-8}" text-anchor="middle">v${v}</text>`;
   const line=(i,c)=>`<polyline fill="none" stroke="${c}" stroke-width="2.5" points="${hist.filter(h=>h[i]!=null).map(h=>x(h[0])+","+y(h[i])).join(" ")}"/>`;
   g+=line(1,"var(--now)")+line(2,"var(--go)");
-  g+=`<text x="${x(59)}" y="${H-8}" text-anchor="middle">7 Dec</text>`;
-  g+=`<text x="${x(59)-4}" y="${y(3380)-8}" text-anchor="end" style="fill:var(--ink);font-weight:700">3,380 / 3,329</text></svg>`;
+  g+=`<text x="${x(60)}" y="${H-8}" text-anchor="middle">7 Dec</text>`;
+  g+=`<text x="${x(60)-4}" y="${y(3390)-8}" text-anchor="end" style="fill:var(--ink);font-weight:700">3,390 / 3,339</text></svg>`;
   document.getElementById("chart").innerHTML=g;
 
   const areas=[
@@ -188,10 +179,10 @@ ol.next li{margin-bottom:8px}
 
   const kpis=[
     [1,"SQL matches Arel","SQLite 158/158, Postgres 162/162 (100%); KA (D210) closed the last rows","met"],
-    [2,"Behaviour matches ActiveRecord","SQLite 3,329/3,928 (84.8%), Postgres 3,380/3,965 (85.2%); up 52 on each since verify 58 (85 more tests now ported)","not"],
+    [2,"Behaviour matches ActiveRecord","SQLite 3,339/3,928 (85.0%), Postgres 3,390/3,965 (85.5%); up 10 on each since verify 59","not"],
     [3,"“Not applicable” is honest","7/167 disagree (4.2%), target ≤5%","met"],
-    [4,"No hollow tests","0 of 3,819 ported tests pass on corrupted recordings","met"],
-    [5,"Mistakes are compile errors","167/167 rejected, each for its own reason (a lint checks the error, D167)","met"],
+    [4,"No hollow tests","0 of 3,812 ported tests pass on corrupted recordings","met"],
+    [5,"Mistakes are compile errors","181/181 rejected, each for its own reason (a lint checks the error, D167)","met"],
     [7,"Features and guide","Features 32/33 built; guide sections 346/346 mapped (FG, D213)","not"],
     [10,"Stable and ratcheted","Ratchet ok: baseline set at verify 31, every guard change has a decision","met"],
     ["6, 8, 9, 11–16","Ruby idioms, guide, mutation, newcomer, end state, maturity","Measured at later gates","nm"]
@@ -200,6 +191,7 @@ ol.next li{margin-bottom:8px}
   document.getElementById("kpis").innerHTML=kpis.map(k=>`<tr><td class="n">${k[0]}</td><td>${k[1]}<div style="font-size:14px;color:var(--mute)">${k[2]}</div></td><td></td><td><span class="st ${k[3]}">${lab[k[3]]}</span></td></tr>`).join("");
 
   const units=[
+    ["SA — silent acceptances","Errors where Rails raises: keyless <code>first</code>/<code>last</code>, through writers over a has_many source, upsert conflict targets checked against the primary key and unique indexes.","14 probes"],
     ["DS — default scopes","Default scopes over 7- and 8-table joins, <code>regroup</code>, <code>reselect</code>, typed <code>extending</code>; build and create through a relation start from its scope, an explicit value wins.","52 rows"],
     ["FG — feature map","Rails&#39; 33 ORM features mapped to tests and guide sections; 32 built, every guide section mapped. KPI 7 measured.","features"],
     ["UP — compile-fail probes","A trybuild probe for every row claimed as a compile error; the four silent acceptances it found go to SA.","189 probes"],
@@ -266,6 +258,7 @@ ol.next li{margin-bottom:8px}
   document.getElementById("units").innerHTML=units.map(u=>`<div class="unit"><h3>${u[0]}</h3><span class="st met">${u[2]}</span><p>${u[1]}</p></div>`).join("");
 
   const log=[
+    ["verify 60","Green. SA (D220) merged. KPI 2: 3,339 / 3,390 (85.0% / 85.5%), up 10 each. KPI 4: 0 of 3,812 hollow. KPI 5: 181/181. HB, TO, VA, AU, CR, RR accepted and merging as one batch; HC building; SO, JS verifying."],
     ["verify 59","Green. DS (D217) merged. KPI 2: 3,329 / 3,380 (84.8% / 85.2%), up 52 each; 85 more rows now ported. KPI 4: 0 of 3,819 hollow. KPI 5: 167/167. SA and CR accepted; VA, JS, SO, HB, RR, TO, AU in another round."],
     ["verify 58","Green. FG (D213) and UP (D212) merged with D222 (error mappings for read-only nested through). KPI 2: 3,277 / 3,328 (85.3% / 85.8%), up 199 each. KPI 3 met (7/167). KPI 4: 0 of 3,735 hollow. KPI 5: 165/165. KPI 7: features 32/33, guide 346/346. DS accepted; VA, JS, SO, HB, CR, RR sent back."],
     ["verify 57","Green. PL (D207), SD (D208) and KA (D210) merged as one batch. KPI 1 met: 158/158, 162/162. KPI 2: 3,078 / 3,129 (79.5% / 80.0%), up 17 each. KPI 4: 0 of 3,696 hollow. KPI 5: 165/165. FG and UP accepted. A reviewer&#39;s checkout in the main tree spoiled one run; reviewers now use their own worktree. New units TO, DS, HB, RR, VA for features 955 parked tests wait on."],

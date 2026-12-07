@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "Verify 59 green (DS). Next batch: SA @9a5685c9 + CR (awaiting follow-up SHA). Rework: VA r3, JS r2, SO r2, HB r2, RR r3, TO r2, AU r3. Watchdog trig_017k7eiMHxUCaZFQDJsMrHUd. Re-record trybuild with cargo +1.98 (verify's toolchain).",
+  "step": "Verify 60 green (SA). Merging batch HB+TO+VA+AU+CR+RR as verify 61; HC building; SO/JS verifying; AU r4 and RR r4 after merge.",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -551,7 +551,7 @@
   },
   "parked": false,
   "fix_rounds": {},
-  "last_green": 59,
+  "last_green": 60,
   "batch_size": 1000,
   "open_decisions": [],
   "probes": {
