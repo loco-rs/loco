@@ -457,6 +457,7 @@ pub mod assoc {
     pub mod q5b;
     pub mod q6;
     pub mod h4;
+    pub mod sd;
     /// Unit R2: the relation-state models (`src/ar/assoc/r2.rs`).
     pub mod r2;
     pub mod c3;

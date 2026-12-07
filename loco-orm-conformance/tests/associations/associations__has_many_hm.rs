@@ -9,6 +9,7 @@ use crate::common::{gap, relation};
 use loco_orm::has_inverse;
 use loco_orm_conformance::ar::assoc::f1::{Post as F1Post, Reader as F1Reader};
 use loco_orm_conformance::ar::assoc::h3::{HMinivan, HSpeedometer};
+use loco_orm_conformance::ar::assoc::sd::{SdCollege, SdStudent};
 use loco_orm_conformance::ar::hm::*;
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::schema::c::Comment as SComment;
@@ -1006,9 +1007,28 @@ async fn associations__has_many_associations__test_first_or_initialize_adds_the_
 
 #[tokio::test]
 async fn associations__has_many_associations__test_has_many_build_with_options() {
-    // Rails L181: `College` reads the `colleges` table, which the oracle schema lacks
-    if gap("harness-schema-colleges") {
-        return;
-    }
-    unreachable!("known gap: harness-schema-colleges");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let college = SdCollege::new().name("UFMT").create(&tx).await.unwrap();
+    SdStudent::new()
+        .active(true)
+        .college_id(college.id)
+        .name("Sarah")
+        .create(&tx)
+        .await
+        .unwrap();
+    let through_college = college
+        .related(SdCollege::students)
+        .order_by(SdStudent::id)
+        .all(&tx)
+        .await;
+    let by_where = SdStudent::query()
+        .filter(SdStudent::active.eq(true))
+        .filter(SdStudent::college_id.eq(college.id))
+        .order_by(SdStudent::id)
+        .all(&tx)
+        .await;
+    // Rails L185: `assert_equal college.students, Student.where(active: true, college_id: ..)`
+    check("L185#0", &relation("Student", &through_college));
+    check("L185#0", &relation("Student", &by_where));
 }
