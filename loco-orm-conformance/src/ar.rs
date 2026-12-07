@@ -16,8 +16,12 @@ pub mod cd;
 /// Unit HT (D202): the `has_many_through_associations_test` remainder models (`src/ar/ht.rs`).
 pub mod ht;
 
+/// Unit FC (D198): the `finder_test` / `calculations_test` remainder models (`src/ar/fc.rs`).
+pub mod fc;
 /// Unit LT (D189): the `locking_test` / `timestamp_test` remainder models (`src/ar/lt.rs`).
 pub mod lt;
+/// Unit FC (D198): the `persistence_test` remainder models (`src/ar/fcp.rs`).
+pub mod fcp;
 /// Unit NA (D194): the `has_one_through_associations_test` / `nested_attributes_test` remainder models (`src/ar/na.rs`).
 pub mod na;
 

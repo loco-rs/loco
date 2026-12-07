@@ -1,0 +1,322 @@
+//! `persistence_test.rb`, unit FC (D198): `query_constraints` rows, a composite key with an
+//! auto-populated component, a keyless table with a trigger-filled id.
+//!
+//! `ClothingItem` declares `query_constraints :clothing_type, :color`: a row is addressed by
+//! those two columns. In loco-orm that is a composite key over the table (`FcpClothing`).
+use loco_orm_conformance::ar::fcp::{
+    FcpAfterCreateTopic, FcpAfterUpdateTopic, FcpClothing, FcpBestSeller, FcpFailBook, FcpOrder, FcpSizedClothing, FcpUsedClothing,
+    FcpTriggerRecord,
+};
+use loco_orm_conformance::fixtures::clothing_items;
+use loco_orm_conformance::models::Topic;
+use loco_orm_conformance::oracle::check_match;
+use loco_orm_conformance::prelude::*;
+
+const FIXTURES: &[&str] = &["clothing_items"];
+const FIXTURES_TOPICS: &[&str] = &["topics"];
+
+/// `clothing_items(:green_t_shirt)`.
+async fn green_t_shirt(tx: &Transaction<'_>) -> FcpClothing {
+    FcpClothing::filter(FcpClothing::id.eq(clothing_items::GREEN_T_SHIRT))
+        .first(tx)
+        .await
+        .unwrap()
+        .unwrap()
+}
+
+/// The statement Rails matched against `/WHERE .*clothing_type/` and `/WHERE .*color/`.
+fn constraint_checks(keys: [&str; 2], sql: &Sql, statement: usize) {
+    let text = &sql.statements[statement];
+    check_match(keys[0], text, r"WHERE .*clothing_type");
+    check_match(keys[1], text, r"WHERE .*color");
+}
+
+/// A write that did not take, or a read that found something else: the test fails with both values.
+fn expect<T: PartialEq + std::fmt::Debug>(what: &str, got: T, want: T) {
+    if got != want {
+        panic!("{what}: found {got:?}, expected {want:?}");
+    }
+}
+
+/// The stored `description` of the green t-shirt, read again from the table.
+async fn stored_description(tx: &Transaction<'_>) -> Option<String> {
+    green_t_shirt(tx).await.description
+}
+
+#[tokio::test]
+async fn persistence__test_update_uses_query_constraints_config() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let item = green_t_shirt(&tx).await;
+    let (updated, sql) = capture(
+        item.change()
+            .description("Lovely green t-shirt")
+            .update(&tx),
+    )
+    .await;
+    updated.unwrap();
+    constraint_checks(["L1684", "L1685"], &sql, 0);
+    expect("update", stored_description(&tx).await.as_deref(), Some("Lovely green t-shirt"));
+}
+
+#[tokio::test]
+async fn persistence__test_save_uses_query_constraints_config() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let item = green_t_shirt(&tx).await;
+    // `description = ..; save`: the changeset is the pending assignment.
+    let (saved, sql) = capture(
+        item.change()
+            .description("Lovely green t-shirt")
+            .update(&tx),
+    )
+    .await;
+    saved.unwrap();
+    constraint_checks(["L1692", "L1693"], &sql, 0);
+    expect("save", stored_description(&tx).await.as_deref(), Some("Lovely green t-shirt"));
+}
+
+#[tokio::test]
+async fn persistence__test_reload_uses_query_constraints_config() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let item = green_t_shirt(&tx).await;
+    let key = item.key();
+    let (reloaded, sql) = capture(item.reload(&tx)).await;
+    expect("reloaded key", reloaded.unwrap().key(), key);
+    constraint_checks(["L1699", "L1700"], &sql, 0);
+}
+
+#[tokio::test]
+async fn persistence__test_child_keeps_parents_query_constraints() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `assert_uses_query_constraints_on_reload`: the parent's reload, then the child's.
+    let item = green_t_shirt(&tx).await;
+    let key = item.key();
+    let (reloaded, sql) = capture(item.reload(&tx)).await;
+    expect("reloaded key", reloaded.unwrap().key(), key);
+    check_match("L1786", &sql.statements[0], r"WHERE .*clothing_type");
+    check_match("L1786#1", &sql.statements[0], r"WHERE .*color");
+    let used = FcpUsedClothing::filter(FcpUsedClothing::id.eq(clothing_items::USED_BLUE_JEANS))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let key = used.key();
+    let (reloaded, sql) = capture(used.reload(&tx)).await;
+    expect("reloaded key", reloaded.unwrap().key(), key);
+    check_match("L1786#2", &sql.statements[0], r"WHERE .*clothing_type");
+    check_match("L1786#3", &sql.statements[0], r"WHERE .*color");
+}
+
+#[tokio::test]
+async fn persistence__test_child_keeps_parents_query_constraints_derived_from_composite_pk() {
+    let _cx = Cx::new(&[]).await;
+    // `Cpk::BestSeller.query_constraints_list`: the child's list is the composite key's.
+    check("L1778", &FcpBestSeller::query_constraints_list());
+}
+
+#[tokio::test]
+async fn persistence__test_destroy_uses_query_constraints_config() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let item = green_t_shirt(&tx).await;
+    let (destroyed, sql) = capture(item.delete(&tx)).await;
+    destroyed.unwrap();
+    constraint_checks(["L1706", "L1707"], &sql, 0);
+    expect(
+        "row after the delete",
+        FcpClothing::filter(FcpClothing::id.eq(clothing_items::GREEN_T_SHIRT))
+            .first(&tx)
+            .await
+            .unwrap()
+            .map(|c| c.id),
+        None,
+    );
+}
+
+#[tokio::test]
+async fn persistence__test_delete_uses_query_constraints_config() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let item = green_t_shirt(&tx).await;
+    // `delete` skips callbacks and sends the one DELETE.
+    let (deleted, sql) = capture(item.delete(&tx)).await;
+    deleted.unwrap();
+    constraint_checks(["L1713", "L1714"], &sql, 0);
+    expect(
+        "row after the delete",
+        FcpClothing::filter(FcpClothing::id.eq(clothing_items::GREEN_T_SHIRT))
+            .first(&tx)
+            .await
+            .unwrap()
+            .map(|c| c.id),
+        None,
+    );
+}
+
+#[tokio::test]
+async fn persistence__test_update_attribute_uses_query_constraints_config() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let item = green_t_shirt(&tx).await;
+    let (updated, sql) = capture(
+        item.change()
+            .description("Lovely green t-shirt")
+            .update(&tx),
+    )
+    .await;
+    updated.unwrap();
+    constraint_checks(["L1720", "L1721"], &sql, 0);
+    expect("update_attribute", stored_description(&tx).await.as_deref(), Some("Lovely green t-shirt"));
+}
+
+#[tokio::test]
+async fn persistence__test_it_is_possible_to_update_parts_of_the_query_constraints_config() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let item = green_t_shirt(&tx).await;
+    let (updated, sql) = capture(
+        item.change()
+            .color("blue")
+            .description("Now it's a blue t-shirt")
+            .update(&tx),
+    )
+    .await;
+    updated.unwrap();
+    constraint_checks(["L1729", "L1730"], &sql, 0);
+    expect("update of parts", stored_description(&tx).await.as_deref(), Some("Now it's a blue t-shirt"));
+    let found = FcpClothing::filter(FcpClothing::id.eq(clothing_items::GREEN_T_SHIRT))
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L1732", &found.map(|c| c.color));
+}
+
+#[tokio::test]
+async fn persistence__test_child_class_with_query_constraints_overrides_parents() {
+    let _cx = Cx::new(FIXTURES).await;
+    // `ClothingItem::Sized.query_constraints_list`: the subclass's own list, three columns.
+    check(
+        "L1800",
+        &FcpSizedClothing::query_constraints_list().map(<[&str]>::to_vec),
+    );
+}
+
+/// Whether a topic of this title is stored (`persisted?`).
+async fn stored(title: &str, tx: &Transaction<'_>) -> bool {
+    Topic::filter(Topic::title.eq(title))
+        .exists(tx)
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn persistence__test_build_through_factory_with_block() {
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    let topic = Topic::new().title("New Topic").author_name("David");
+    check("L652", &topic.attribute(Topic::title));
+    check("L653", &topic.attribute(Topic::author_name));
+    check("L654", &!stored("New Topic", &tx).await);
+}
+
+#[tokio::test]
+async fn persistence__test_build_many_through_factory_with_block() {
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    // `Topic.build([{ "title" => "first" }, { "title" => "second" }]) { |t| t.author_name = "David" }`
+    let topics: Vec<_> = ["first", "second"]
+        .into_iter()
+        .map(|title| Topic::new().title(title).author_name("David"))
+        .collect();
+    check("L661", &topics.len());
+    check("L662", &!stored("first", &tx).await);
+    check("L662#1", &!stored("second", &tx).await);
+    check("L664", &topics[0].attribute(Topic::title));
+    check("L665", &topics[0].attribute(Topic::author_name));
+    check("L666", &topics[1].attribute(Topic::title));
+    check("L667", &topics[1].attribute(Topic::author_name));
+}
+
+#[tokio::test]
+async fn persistence__test_populates_non_primary_key_autoincremented_column_for_a_cpk_model() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // Rails stamps `created_at` / `updated_at`; the unmanaged columns are given here.
+    let now = tx.now().naive_utc();
+    let order = FcpOrder::new()
+        .shop_id(111_222)
+        .created_at(now)
+        .updated_at(now)
+        .create(&tx)
+        .await
+        .unwrap();
+    check("L63", &Some(order.id));
+}
+
+#[tokio::test]
+async fn persistence__test_destroy_for_a_failed_to_destroy_cpk_record() {
+    let cx = Cx::new(&["cpk_books"]).await;
+    let tx = cx.tx().await;
+    // `book.fail_destroy = true` makes `before_destroy` abort; `FcpFailBook` aborts every destroy.
+    let book = FcpFailBook::find((550_090_038, 342_015_473), &tx)
+        .await
+        .unwrap();
+    let destroyed = book.delete(&tx).await;
+    check_err("L952", &destroyed);
+}
+
+#[tokio::test]
+async fn persistence__test_update_after_create() {
+    let cx = Cx::new(FIXTURES_TOPICS).await;
+    let tx = cx.tx().await;
+    let created = FcpAfterCreateTopic::new()
+        .title("Another New Topic")
+        .create(&tx)
+        .await
+        .unwrap();
+    let reloaded = Topic::find(Id::new(created.id.into_inner()), &tx)
+        .await
+        .unwrap();
+    check("L853", &reloaded.title);
+    check("L854", &reloaded.author_name);
+}
+
+#[tokio::test]
+async fn persistence__test_update_attribute_after_update() {
+    let cx = Cx::new(FIXTURES_TOPICS).await;
+    let tx = cx.tx().await;
+    let created = FcpAfterUpdateTopic::new()
+        .title("New Topic")
+        .create(&tx)
+        .await
+        .unwrap();
+    created
+        .clone()
+        .change()
+        .title("Another Topic")
+        .update(&tx)
+        .await
+        .unwrap();
+    let reloaded = Topic::find(Id::new(created.id.into_inner()), &tx)
+        .await
+        .unwrap();
+    check("L869", &reloaded.title);
+    check("L870", &reloaded.author_name);
+}
+
+#[tokio::test]
+async fn persistence__test_model_with_no_auto_populated_fields_still_returns_primary_key_after_insert(
+) {
+    // PostgreSQL only: the trigger fills `id`.
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let record = FcpTriggerRecord::new().create(&tx).await.unwrap();
+    check("L1738", &Some(record.id));
+    check("L1739", &(record.id > 0));
+}
