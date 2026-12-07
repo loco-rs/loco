@@ -869,7 +869,7 @@ ruby = "test_preload_groups_queries_with_same_scope"
 class = "PreloaderTest"
 kind = "def"
 status = "port"
-decision = "D166"
+decision = "D207"
 tags = ["t1e:was:port", "h3:was:deferred(instrumentation)"]
 
 [[test]]
@@ -900,7 +900,7 @@ ruby = "test_preload_grouped_queries_of_through_records"
 class = "PreloaderTest"
 kind = "def"
 status = "port"
-decision = "D166"
+decision = "D207"
 tags = ["t1e:was:port", "h3:was:deferred(instrumentation)"]
 
 [[test]]
@@ -911,7 +911,7 @@ ruby = "test_preload_through_records_with_already_loaded_middle_record"
 class = "PreloaderTest"
 kind = "def"
 status = "port"
-decision = "D166"
+decision = "D207"
 tags = ["was:na(R01)", "h3:was:deferred(preload-available-records)"]
 
 [[test]]
@@ -955,7 +955,7 @@ ruby = "test_some_already_loaded_associations"
 class = "PreloaderTest"
 kind = "def"
 status = "port"
-decision = "D166"
+decision = "D207"
 tags = ["was:na(R01)", "h3:was:deferred(preload-available-records)"]
 
 [[test]]
@@ -1057,7 +1057,7 @@ ruby = "test_preload_with_available_records"
 class = "PreloaderTest"
 kind = "def"
 status = "port"
-decision = "D166"
+decision = "D207"
 tags = ["was:na(R01)", "h3:was:deferred(preload-available-records)"]
 
 [[test]]
@@ -1068,7 +1068,7 @@ ruby = "test_preload_with_available_records_sti"
 class = "PreloaderTest"
 kind = "def"
 status = "port"
-decision = "D126"
+decision = "D207"
 tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
@@ -1079,7 +1079,7 @@ ruby = "test_preload_with_only_some_records_available"
 class = "PreloaderTest"
 kind = "def"
 status = "port"
-decision = "D166"
+decision = "D207"
 tags = ["was:na(R01)", "h3:was:deferred(preload-available-records)"]
 
 [[test]]
@@ -1090,7 +1090,7 @@ ruby = "test_preload_with_some_records_already_loaded"
 class = "PreloaderTest"
 kind = "def"
 status = "port"
-decision = "D166"
+decision = "D207"
 tags = ["was:na(R01)", "h3:was:deferred(preload-available-records)"]
 
 [[test]]
@@ -1101,7 +1101,7 @@ ruby = "test_preload_with_available_records_with_through_association"
 class = "PreloaderTest"
 kind = "def"
 status = "port"
-decision = "D166"
+decision = "D207"
 tags = ["was:na(R01)", "h3:was:deferred(preload-available-records)"]
 
 [[test]]
@@ -1112,7 +1112,7 @@ ruby = "test_preload_with_only_some_records_available_with_through_associations"
 class = "PreloaderTest"
 kind = "def"
 status = "port"
-decision = "D166"
+decision = "D207"
 tags = ["was:na(R01)", "h3:was:deferred(preload-available-records)"]
 
 [[test]]
@@ -1123,7 +1123,7 @@ ruby = "test_preload_with_available_records_with_multiple_classes"
 class = "PreloaderTest"
 kind = "def"
 status = "port"
-decision = "D166"
+decision = "D207"
 tags = ["was:na(R01)", "h3:was:deferred(preload-available-records)"]
 
 [[test]]
@@ -1134,7 +1134,7 @@ ruby = "test_preload_with_available_records_queries_when_scoped"
 class = "PreloaderTest"
 kind = "def"
 status = "port"
-decision = "D166"
+decision = "D207"
 tags = ["was:na(R01)", "h3:was:deferred(preload-available-records)"]
 
 [[test]]
@@ -1145,7 +1145,7 @@ ruby = "test_preload_with_available_records_queries_when_collection"
 class = "PreloaderTest"
 kind = "def"
 status = "port"
-decision = "D166"
+decision = "D207"
 tags = ["was:na(R01)", "h3:was:deferred(preload-available-records)"]
 
 [[test]]
@@ -1156,7 +1156,7 @@ ruby = "test_preload_with_available_records_queries_when_incomplete"
 class = "PreloaderTest"
 kind = "def"
 status = "port"
-decision = "D166"
+decision = "D207"
 tags = ["was:na(R01)", "h3:was:deferred(preload-available-records)"]
 
 [[test]]
