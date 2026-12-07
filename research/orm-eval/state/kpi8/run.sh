@@ -28,7 +28,9 @@ if [ ! -d "$WT" ]; then git -C "$main" worktree add --detach "$WT" "$BASE" >/dev
 git -C "$WT" checkout -q --detach "$BASE" && git -C "$WT" reset -q --hard "$BASE" && git -C "$WT" clean -qfd -e target || exit 1
 
 if [ $# -gt 0 ]; then classes=("$@"); else classes=($(ls "$here/patches" | sed 's/\.patch$//')); fi
-rows="$LOGS/rows.jsonl"; : > "$rows"
+rows="$LOGS/rows.jsonl"; touch "$rows"   # resumable: a class already recorded (not invalid) is skipped
+# Debug info off: the link of ~120 test binaries is what makes a mutant slow.
+export CARGO_PROFILE_DEV_DEBUG=0
 
 first_fail() { # log -> first failing test name, or a compile error marker
   local f
@@ -58,13 +60,17 @@ for f in "$WT"/loco-orm-conformance/tests/*.rs; do n="$(basename "$f" .rs)"; [ "
 for d in "$WT"/loco-orm-conformance/tests/*/main.rs; do ctargets+=(--test "$(basename "$(dirname "$d")")"); done
 
 for c in "${classes[@]}"; do
+  if grep -q "\"class\": \"$c\", \"status\": \"\(caught\|missed\)\"" "$rows"; then continue; fi
   p="$here/patches/$c.patch"
   [ -f "$p" ] || { echo "no patch $c" >&2; continue; }
   git -C "$WT" apply "$p" || { echo "$c: does not apply" >&2; printf '{"class":"%s","status":"invalid","caught":null,"first_failing_test":"patch does not apply","stage":""}\n' "$c" >>"$rows"; continue; }
   status=missed; caught=false; ff=""; stage=""
   ( cd "$WT"
     if [ -n "${KPI8_PG:-}" ]; then export ORM_PG_URL="$KPI8_PG"; fi
-    suite "$LOGS/$c.loco-orm.log" cargo test -p loco-orm "${targets[@]}"; echo $? >"$LOGS/$c.rc1" )
+    # the unit tests of the crate first: one link, and the render layer's snapshots live there
+    suite "$LOGS/$c.loco-orm.log" cargo test -p loco-orm --lib; rc=$?
+    if [ $rc -eq 0 ]; then suite "$LOGS/$c.loco-orm.log" cargo test -p loco-orm "${targets[@]}"; rc=$?; fi
+    echo $rc >"$LOGS/$c.rc1" )
   rc1="$(cat "$LOGS/$c.rc1")"
   if [ "$rc1" = 1 ]; then status=caught; caught=true; stage=loco-orm; ff="$(first_fail "$LOGS/$c.loco-orm.log")"
   elif [ "$rc1" = 2 ]; then status=invalid; stage=loco-orm; ff="$(grep -m1 -E '^error' "$LOGS/$c.loco-orm.log")"
