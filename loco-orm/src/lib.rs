@@ -79,7 +79,7 @@ pub use model::{
 };
 pub use query::{
     exists, loaded_batches, not_exists, select, Batch, BatchOrder, Clause, Correlated, Grouped,
-    InQuery, Loaded, Loading, Locked, Page, Query, ScopeForCreate, Scoped, Select, TableAlias,
+    InQuery, Loaded, Loading, Locked, OrNew, Page, Query, ScopeForCreate, Scoped, Select, TableAlias,
     Unscope,
 };
 pub use query::{Composed, Writes};
@@ -102,7 +102,7 @@ pub mod prelude {
     pub use crate::expr::{Cond, Expr};
     pub use crate::load::Nested;
     pub use crate::model::{Callbacks, Draft, Op};
-    pub use crate::query::{Page, Query, Writes};
+    pub use crate::query::{OrNew, Page, Query, Writes};
     pub use crate::types::{CompositeKey, Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid};
     pub use crate::write::callbacks::Chain;
     pub use crate::write::Dependent;
