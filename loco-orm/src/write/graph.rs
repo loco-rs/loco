@@ -1585,7 +1585,7 @@ where
     G: Pending<R::Target>,
 {
     fn __count(&self, name: &str) -> usize {
-        usize::from(self.child.is_some() && (name == R::NAME || name == R::THROUGH))
+        usize::from(self.child.is_some() && (name == R::NAME || name == <R as ThroughJoin>::THROUGH))
     }
 
     fn __attach(&mut self) -> Result<()> {
@@ -1630,7 +1630,7 @@ where
             && validate_new_rules::<R::Join>(&self.join).is_err()
         {
             // The join record is invalid: Rails files `is invalid` under the join association.
-            errors.push_named(R::THROUGH, ErrorKind::Invalid);
+            errors.push_named(<R as ThroughJoin>::THROUGH, ErrorKind::Invalid);
         }
     }
 
