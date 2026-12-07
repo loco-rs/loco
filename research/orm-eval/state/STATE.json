@@ -428,7 +428,7 @@
       "decision": "D195"
     },
     "RQ": {
-      "status": "merged locally 0e8c30d, verifying",
+      "status": "merged 0e8c30d (verify 51 green)",
       "decision": "D196"
     },
     "CD": {
@@ -454,7 +454,7 @@
   },
   "parked": false,
   "fix_rounds": {},
-  "last_green": 50,
+  "last_green": 51,
   "batch_size": 1000,
   "open_decisions": [],
   "probes": {
