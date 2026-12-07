@@ -325,6 +325,11 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     /// Run a statement that returns rows.
     #[doc(hidden)]
     fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send;
+    /// Run a statement that returns at most one row and hand that row back.
+    #[doc(hidden)]
+    fn __fetch_first(&self, statement: Statement) -> impl Future<Output = Result<Option<Row>>> + Send {
+        async move { Ok(self.__fetch(statement).await?.into_iter().next()) }
+    }
     /// Run a statement and return the number of affected rows.
     #[doc(hidden)]
     fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send;
@@ -1175,6 +1180,16 @@ impl Executor for Db {
             self.inner.hooks.report(&statement.reports)?;
             let traced = self.inner.hooks.start(&statement, self.inner.dialect);
             instrument::fetched(traced, self.inner.pool.fetch(statement).await)
+        }
+    }
+    fn __fetch_first(&self, statement: Statement) -> impl Future<Output = Result<Option<Row>>> + Send {
+        async move {
+            if self.default_isolation.is_some() {
+                return Ok(self.__fetch(statement).await?.into_iter().next());
+            }
+            self.inner.hooks.report(&statement.reports)?;
+            let traced = self.inner.hooks.start(&statement, self.inner.dialect);
+            instrument::fetched_first(traced, self.inner.pool.fetch_first(statement).await)
         }
     }
     fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
