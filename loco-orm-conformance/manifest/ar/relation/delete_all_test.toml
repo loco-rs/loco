@@ -81,8 +81,9 @@ area = "querying"
 ruby = "test_delete_all_with_unpermitted_relation_raises_error"
 class = "DeleteAllTest"
 kind = "def"
-status = "port"
-tags = ["spec-ambiguous:4.2"]
+status = "na(R17)"
+decision = "D196"
+tags = ["spec-ambiguous:4.2", "spec:12:error-class"]
 
 [[test]]
 id = "relation__delete_all__test_delete_all_with_joins_and_where_part_is_hash"

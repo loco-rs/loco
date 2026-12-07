@@ -452,6 +452,92 @@ impl<M: Model, S, L> Query<M, S, L> {
         self
     }
 
+    /// Only the rows whose `column` is one of `values`, in that order (Rails
+    /// `in_order_of(column, values)`; D196): `column IN (..)` and `ORDER BY CASE WHEN column =
+    /// v1 THEN 1 WHEN column = v2 THEN 2 .. END`, after any order already set. A `None` value
+    /// is the NULL rows (`column IS NULL`). No values match no row.
+    ///
+    /// ```ignore
+    /// Post::query().in_order_of(Post::id, [3, 4, 1])
+    /// Book::query().in_order_of(Book::format, [Some("ebook"), None, Some("paperback")])
+    /// ```
+    pub fn in_order_of<X, V, W, I>(self, column: X, values: V) -> Self
+    where
+        X: IntoExpr,
+        X::Scope: Within<S, I>,
+        V: IntoIterator,
+        V::Item: crate::expr::NullSafe<X, W>,
+    {
+        self.order_values(column, values, true)
+    }
+
+    /// [`in_order_of`](Self::in_order_of) with no `WHERE`: a row whose value is not listed
+    /// stays and sorts after the listed ones (Rails `in_order_of(.., filter: false)`).
+    pub fn in_order_of_unfiltered<X, V, W, I>(self, column: X, values: V) -> Self
+    where
+        X: IntoExpr,
+        X::Scope: Within<S, I>,
+        V: IntoIterator,
+        V::Item: crate::expr::NullSafe<X, W>,
+    {
+        self.order_values(column, values, false)
+    }
+
+    fn order_values<X, V, W>(mut self, column: X, values: V, filter: bool) -> Self
+    where
+        X: IntoExpr,
+        V: IntoIterator,
+        V::Item: crate::expr::NullSafe<X, W>,
+    {
+        let column = column.into_node();
+        let values: Vec<Node> = values
+            .into_iter()
+            .map(|v| crate::expr::NullSafe::null_safe_node(v).0)
+            .collect();
+        if values.is_empty() {
+            return self.none();
+        }
+        let is_null = |node: &Node| matches!(node, Node::Bind(Bind::Null(_)));
+        if filter {
+            let listed: Vec<Node> = values.iter().filter(|v| !is_null(v)).cloned().collect();
+            let mut keep = (!listed.is_empty()).then(|| Node::In {
+                expr: Box::new(column.clone()),
+                list: listed,
+                negated: false,
+            });
+            if values.iter().any(is_null) {
+                let null = Node::IsNull(Box::new(column.clone()));
+                keep = Some(keep.map_or(null.clone(), |k| k.or(null)));
+            }
+            if let Some(keep) = keep {
+                self.ast.and_filter(keep);
+            }
+        }
+        let arms: Vec<(Node, Node)> = values
+            .iter()
+            .enumerate()
+            .map(|(i, v)| {
+                let test = if is_null(v) {
+                    Node::IsNull(Box::new(column.clone()))
+                } else {
+                    column.clone().binary(BinOp::Eq, v.clone())
+                };
+                (test, Node::Bind(Bind::I64(i as i64 + 1)))
+            })
+            .collect();
+        let otherwise = (!filter).then(|| Box::new(Node::Bind(Bind::I64(arms.len() as i64 + 1))));
+        self.ast.order.push(OrderAst {
+            expr: Node::Case {
+                operand: None,
+                arms,
+                otherwise,
+            },
+            desc: false,
+            nulls: None,
+        });
+        self
+    }
+
     /// Add ordering terms after the existing ones.
     pub fn order_by<O, I>(mut self, order: O) -> Self
     where
@@ -1111,6 +1197,37 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         self
     }
 
+    /// Leave these rows out (Rails `excluding(*records)` / `without`; D196): `key != ?` for
+    /// one, `key NOT IN (..)` for several, `NOT (a = ? AND b = ?)` per record of a composite
+    /// key. No records exclude nothing. A loaded query is its rows: pass them.
+    #[must_use]
+    pub fn excluding<'r>(mut self, records: impl IntoIterator<Item = &'r M>) -> Self
+    where
+        M: 'r,
+    {
+        let keys: Vec<M::Key> = records.into_iter().map(Keyed::key).collect();
+        let Some(filter) = crate::model::keys_excluded::<M>(&keys) else {
+            return self;
+        };
+        self.ast.and_filter(filter);
+        self
+    }
+
+    /// Leave out the rows another query selects, in one statement: `key NOT IN (SELECT key
+    /// FROM ..)` (Rails `excluding(query)`; D196).
+    #[must_use]
+    pub fn excluding_query<S2, L2>(mut self, other: Query<M, S2, L2>) -> Self {
+        let mut inner = other.ast;
+        inner.columns = crate::model::key_select_columns::<M>();
+        inner.order.clear();
+        self.ast.and_filter(Node::InQuery {
+            expr: Box::new(crate::model::key_node::<M>()),
+            query: Box::new(inner),
+            negated: true,
+        });
+        self
+    }
+
     /// The matching row with this key, or `Error::NotFound`.
     pub async fn find<E: Executor>(mut self, key: impl Into<M::Key>, db: &E) -> Result<L::Output>
     where
@@ -1381,6 +1498,17 @@ impl<S, M: Writable> Grouped<S, M> {
     /// A changeset for every row of every group that survives `HAVING`.
     pub fn change(self) -> M::Changes<ManyRows> {
         Changes::for_query(self.ast).into()
+    }
+
+    /// Delete every row of every group that survives `HAVING`, and answer how many rows
+    /// went: `DELETE FROM t WHERE key IN (SELECT key .. GROUP BY .. HAVING ..)` (D196). Group by
+    /// the key (or a column the key follows): grouping by another column selects an arbitrary
+    /// row of each group on SQLite and is refused by Postgres, as it is in Rails.
+    pub async fn delete_all<E>(self, db: &E) -> Result<u64>
+    where
+        E: Executor + Suits<M::Write>,
+    {
+        crate::write::delete_matching::<M, E>(self.ast, db).await
     }
 }
 
