@@ -6,8 +6,9 @@ use loco_orm_conformance::ar::assoc::r2::TouchDeveloper;
 use loco_orm_conformance::ar::rr::{
     ReadonlyP, RrHappyOwner, RrHappyPet, RrInitUser, RrInvoice, RrNormalizedAircraft, RrTopic, RrUnstampedDeveloper, RrUser,
 };
-use loco_orm_conformance::ar::ht::{HtPerson, HtPost};
-use loco_orm_conformance::ar::ij::{Comment, Post};
+use loco_orm_conformance::ar::assoc::c2::CPost;
+use loco_orm_conformance::ar::assoc::t1::hmt::Person as FullPerson;
+use loco_orm_conformance::ar::hm::HmWelcomePost;
 use loco_orm_conformance::models::{Developer, Task};
 use loco_orm_conformance::models::Aircraft;
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
@@ -534,8 +535,8 @@ async fn readonly__test_find_with_readonly_option() {
 async fn readonly__test_has_many_find_readonly() {
     let cx = Cx::new(READONLY).await;
     let tx = cx.tx().await;
-    let post = Post::find(Id::new(1), &tx).await.unwrap();
-    let comments = || post.related(Post::comments);
+    let post = HmWelcomePost::find(Id::new(1), &tx).await.unwrap();
+    let comments = || post.related(HmWelcomePost::comments);
     // `assert_not_empty post.comments`
     let (rows, sql) = capture(comments().all(&tx)).await;
     check_relation_sql("L99", &sql);
@@ -554,9 +555,9 @@ async fn readonly__test_has_many_find_readonly() {
 async fn readonly__test_has_many_with_through_is_not_implicitly_marked_readonly() {
     let cx = Cx::new(READONLY).await;
     let tx = cx.tx().await;
-    let post = HtPost::find(Id::new(1), &tx).await.unwrap();
+    let post = CPost::find(Id::new(1), &tx).await.unwrap();
     // `assert people = Post.find(1).people`
-    let (people, sql) = capture(post.related(HtPost::people).all(&tx)).await;
+    let (people, sql) = capture(post.related(CPost::people).all(&tx)).await;
     check_relation_sql("L106", &sql);
     // `assert_not people.any?(&:readonly?)`
     check("L107", &people.unwrap().iter().any(ReadonlyP::readonly_p));
@@ -566,8 +567,8 @@ async fn readonly__test_has_many_with_through_is_not_implicitly_marked_readonly(
 async fn readonly__test_has_many_with_through_is_not_implicitly_marked_readonly_while_finding_by_id() {
     let cx = Cx::new(READONLY).await;
     let tx = cx.tx().await;
-    let welcome = HtPost::find(Id::new(1), &tx).await.unwrap();
-    let person = welcome.related(HtPost::people).find(Id::<HtPerson>::new(1), &tx).await.unwrap();
+    let welcome = CPost::find(Id::new(1), &tx).await.unwrap();
+    let person = welcome.related(CPost::people).find(Id::<FullPerson>::new(1), &tx).await.unwrap();
     check("L111", &!person.readonly_p());
 }
 
@@ -575,8 +576,8 @@ async fn readonly__test_has_many_with_through_is_not_implicitly_marked_readonly_
 async fn readonly__test_has_many_with_through_is_not_implicitly_marked_readonly_while_finding_first() {
     let cx = Cx::new(READONLY).await;
     let tx = cx.tx().await;
-    let welcome = HtPost::find(Id::new(1), &tx).await.unwrap();
-    let person = welcome.related(HtPost::people).first(&tx).await.unwrap().unwrap();
+    let welcome = CPost::find(Id::new(1), &tx).await.unwrap();
+    let person = welcome.related(CPost::people).first(&tx).await.unwrap().unwrap();
     check("L115", &!person.readonly_p());
 }
 
@@ -584,8 +585,8 @@ async fn readonly__test_has_many_with_through_is_not_implicitly_marked_readonly_
 async fn readonly__test_has_many_with_through_is_not_implicitly_marked_readonly_while_finding_last() {
     let cx = Cx::new(READONLY).await;
     let tx = cx.tx().await;
-    let welcome = HtPost::find(Id::new(1), &tx).await.unwrap();
-    let person = welcome.related(HtPost::people).last(&tx).await.unwrap().unwrap();
+    let welcome = CPost::find(Id::new(1), &tx).await.unwrap();
+    let person = welcome.related(CPost::people).last(&tx).await.unwrap().unwrap();
     check("L119", &!person.readonly_p());
 }
 

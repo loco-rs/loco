@@ -147,4 +147,4 @@ macro_rules! plain_rows {
         }
     )+};
 }
-plain_rows!(crate::schema::d::Developer, crate::ar::ij::Comment, crate::ar::ij::Author, crate::ar::ht::HtPerson, crate::ar::assoc::Account, crate::ar::assoc::h1::Developer);
+plain_rows!(crate::schema::d::Developer, crate::ar::ij::Comment, crate::ar::ij::Author, crate::ar::ht::HtPerson, crate::schema::c::Comment, crate::ar::assoc::t1::hmt::Person, crate::ar::assoc::Account, crate::ar::assoc::h1::Developer);
