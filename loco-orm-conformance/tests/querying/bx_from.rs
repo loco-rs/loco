@@ -30,7 +30,7 @@ async fn bind_parameter__test_bind_from_join_in_subquery() {
 /// quoted (`desc` is a keyword) inside and outside the derived table.
 #[tokio::test]
 async fn relation__test_selecting_aliased_attribute_quotes_column_name_when_from_is_used() {
-    let cx = Cx::new(&["test_with_keyword_column_name"]).await;
+    let cx = Cx::new(&["posts"]).await;
     let tx = cx.tx().await;
     TestWithKeywordColumnName::new()
         .desc("foo")
@@ -76,6 +76,7 @@ fn explained(
 
 #[tokio::test]
 async fn explain__test_exec_explain_with_no_binds() {
+    let _cx = Cx::new(&["cars"]).await;
     let queries = [("foo", Vec::new()), ("bar", Vec::new())];
     let text = explained(&queries, &[], |sql| format!("query plan {sql}"));
     check("L135", &text);
@@ -83,6 +84,7 @@ async fn explain__test_exec_explain_with_no_binds() {
 
 #[tokio::test]
 async fn explain__test_exec_explain_with_binds() {
+    let _cx = Cx::new(&["cars"]).await;
     let queries = [
         ("foo", vec![loco_orm::ExplainBind::new("wadus", loco_orm::Value::I32(1))]),
         ("bar", vec![loco_orm::ExplainBind::new("chaflan", loco_orm::Value::I32(2))]),
