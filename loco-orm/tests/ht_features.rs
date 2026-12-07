@@ -1,0 +1,199 @@
+//! Unit HT (D202): a `has_many … through` that keeps a count, writes a polymorphic source and
+//! reads past the target's default scope; `distinct.sum`. Runs on SQLite always and on Postgres
+//! when `ORM_PG_URL` is set. `docs/guide/querying.md` §105 is `guide_ht_page`.
+
+#![allow(
+    clippy::panic,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::too_many_lines
+)]
+
+use loco_orm::prelude::*;
+use loco_orm::raw;
+use loco_orm::Dialect;
+
+/// `has_many :taggings, as: :taggable, counter_cache: :tags_count`; `has_many :tags, through:
+/// :taggings`; the same with `dependent: :destroy` and its own count.
+#[model(table = "ht_posts")]
+#[has_many(taggings: Tagging, as = taggable, counter_cache = tags_count)]
+#[has_many(tags: Tag, through = taggings, source = tag)]
+#[has_many(tags_with_destroy: Tag, through = taggings, source = tag, dependent = delete,
+    counter_cache = tags_with_destroy_count)]
+#[has_many(readers: Reader, foreign_key = post_id)]
+#[has_many(all_readers: Reader, foreign_key = post_id, scope = |q| q.unscope(Reader::skimmer))]
+pub struct Post {
+    pub id: Id<Post>,
+    #[column(default)]
+    pub tags_count: i32,
+    #[column(default)]
+    pub tags_with_destroy_count: i32,
+}
+
+/// `has_many :tagged_posts, through: :taggings, source: :taggable, source_type: "Post"`.
+#[model(table = "ht_tags")]
+#[has_many(taggings: Tagging, foreign_key = tag_id)]
+#[has_many(tagged_posts: Post, through = taggings, source = taggable, source_type = Post)]
+pub struct Tag {
+    pub id: Id<Tag>,
+    pub name: String,
+}
+
+/// `belongs_to :taggable, polymorphic: true, counter_cache: :tags_count`.
+#[model(table = "ht_taggings")]
+#[belongs_to(tag: Tag)]
+pub struct Tagging {
+    pub id: Id<Tagging>,
+    pub tag_id: Id<Tag>,
+    #[morph_to(Post, counter_cache = tags_count)]
+    pub taggable: TaggingTaggable,
+}
+
+/// `default_scope { where(skimmer: true) }`.
+#[model(table = "ht_readers", default_scope = skimmers)]
+pub struct Reader {
+    pub id: Id<Reader>,
+    pub post_id: Id<Post>,
+    pub skimmer: bool,
+}
+
+fn skimmers(q: Query<Reader>) -> Query<Reader> {
+    q.filter(Reader::skimmer.eq(true))
+}
+
+#[model(table = "ht_nums")]
+pub struct Num {
+    pub id: Id<Num>,
+    pub n: i32,
+}
+
+const SQLITE_DDL: [&str; 5] = [
+    "CREATE TABLE ht_posts (id INTEGER PRIMARY KEY AUTOINCREMENT, tags_count INTEGER NOT NULL DEFAULT 0, tags_with_destroy_count INTEGER NOT NULL DEFAULT 0)",
+    "CREATE TABLE ht_tags (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
+    "CREATE TABLE ht_taggings (id INTEGER PRIMARY KEY AUTOINCREMENT, tag_id INTEGER NOT NULL, taggable_id INTEGER NOT NULL, taggable_type TEXT NOT NULL)",
+    "CREATE TABLE ht_readers (id INTEGER PRIMARY KEY AUTOINCREMENT, post_id INTEGER NOT NULL, skimmer BOOLEAN NOT NULL)",
+    "CREATE TABLE ht_nums (id INTEGER PRIMARY KEY AUTOINCREMENT, n INTEGER NOT NULL)",
+];
+
+const POSTGRES_DDL: [&str; 10] = [
+    "DROP TABLE IF EXISTS ht_nums",
+    "DROP TABLE IF EXISTS ht_readers",
+    "DROP TABLE IF EXISTS ht_taggings",
+    "DROP TABLE IF EXISTS ht_tags",
+    "DROP TABLE IF EXISTS ht_posts",
+    "CREATE TABLE ht_posts (id bigserial PRIMARY KEY, tags_count integer NOT NULL DEFAULT 0, tags_with_destroy_count integer NOT NULL DEFAULT 0)",
+    "CREATE TABLE ht_tags (id bigserial PRIMARY KEY, name text NOT NULL)",
+    "CREATE TABLE ht_taggings (id bigserial PRIMARY KEY, tag_id bigint NOT NULL, taggable_id bigint NOT NULL, taggable_type text NOT NULL)",
+    "CREATE TABLE ht_readers (id bigserial PRIMARY KEY, post_id bigint NOT NULL, skimmer boolean NOT NULL)",
+    "CREATE TABLE ht_nums (id bigserial PRIMARY KEY, n integer NOT NULL)",
+];
+
+async fn counts(post: &Post, db: &Transaction<'_>) -> Result<(i32, i32)> {
+    let post = Post::find(post.id, db).await?;
+    Ok((post.tags_count, post.tags_with_destroy_count))
+}
+
+fn snapshot(name: &str, build: impl Fn(Dialect) -> Result<String>, sqlite: &str, postgres: &str) {
+    let (s, p) = (
+        build(Dialect::Sqlite).unwrap(),
+        build(Dialect::Postgres).unwrap(),
+    );
+    assert!(
+        s == sqlite && p == postgres,
+        "{name}\n  sqlite:   {s}\n  postgres: {p}"
+    );
+}
+
+#[test]
+fn a_scope_that_unscopes_reads_past_the_default_scope() {
+    let post = Post {
+        id: Id::new(1),
+        tags_count: 0,
+        tags_with_destroy_count: 0,
+    };
+    snapshot(
+        "unscope in a relation scope",
+        |d| post.related(Post::all_readers).to_sql(d),
+        r#"SELECT "ht_readers"."id", "ht_readers"."post_id", "ht_readers"."skimmer" FROM "ht_readers" WHERE "ht_readers"."post_id" = ?"#,
+        r#"SELECT "ht_readers"."id", "ht_readers"."post_id", "ht_readers"."skimmer" FROM "ht_readers" WHERE "ht_readers"."post_id" = $1"#,
+    );
+    snapshot(
+        "the default scope stays without it",
+        |d| post.related(Post::readers).to_sql(d),
+        r#"SELECT "ht_readers"."id", "ht_readers"."post_id", "ht_readers"."skimmer" FROM "ht_readers" WHERE "ht_readers"."post_id" = ? AND "ht_readers"."skimmer" = ?"#,
+        r#"SELECT "ht_readers"."id", "ht_readers"."post_id", "ht_readers"."skimmer" FROM "ht_readers" WHERE "ht_readers"."post_id" = $1 AND "ht_readers"."skimmer" = $2"#,
+    );
+}
+
+async fn guide_ht_page(db: &Db) -> Result<()> {
+    db.transaction(async |tx| {
+        let post = Post::new().create(tx).await?;
+
+        // A plain unlink takes the join rows off the join model's counter (Rails `delete_all`
+        // then `update_counter(-count, through_reflection)`).
+        let tag = post.assoc(Post::tags).create(Tag::new().name("a"), tx).await?;
+        assert_eq!(counts(&post, tx).await?, (1, 0));
+        post.assoc(Post::tags).delete(&tag, tx).await?;
+        assert_eq!(counts(&post, tx).await?, (0, 0));
+
+        // `dependent: :destroy` destroys the join row and takes the relation's own count with it.
+        let tag = post.assoc(Post::tags).create(Tag::new().name("b"), tx).await?;
+        post.clone().change().tags_with_destroy_count(1).update(tx).await?;
+        assert_eq!(counts(&post, tx).await?, (1, 1));
+        post.assoc(Post::tags_with_destroy).delete(&tag, tx).await?;
+        assert_eq!(counts(&post, tx).await?, (0, 0));
+
+        // A polymorphic source is written with its type: `tag.tagged_posts.create`.
+        let tag = Tag::new().name("c").create(tx).await?;
+        let other = tag
+            .assoc(Tag::tagged_posts)
+            .create(Post::new(), tx)
+            .await?;
+        assert_eq!(other.related(Post::tags).count(tx).await?, 1);
+        assert_eq!(counts(&other, tx).await?, (1, 0));
+        tag.assoc(Tag::tagged_posts).push(&post, tx).await?;
+        assert_eq!(tag.related(Tag::tagged_posts).count(tx).await?, 2);
+        // Replacing the targets removes the join rows and takes each target's counter down.
+        tag.assoc(Tag::tagged_posts).replace(&[], tx).await?;
+        assert_eq!(tag.related(Tag::tagged_posts).count(tx).await?, 0);
+        assert_eq!(counts(&other, tx).await?, (0, 0));
+        assert_eq!(counts(&post, tx).await?, (0, 0));
+
+        // `-> { unscope(where: :skimmer) }` reads past `default_scope { where(skimmer: true) }`.
+        Reader::new().post_id(post.id).skimmer(true).create(tx).await?;
+        Reader::new().post_id(post.id).skimmer(false).create(tx).await?;
+        assert_eq!(post.related(Post::readers).count(tx).await?, 1);
+        assert_eq!(post.related(Post::all_readers).count(tx).await?, 2);
+
+        // `distinct.sum(:n)` is `SUM(DISTINCT n)`.
+        for n in [1, 1, 2] {
+            Num::new().n(n).create(tx).await?;
+        }
+        assert_eq!(Num::query().sum(Num::n, tx).await?, Some(4));
+        assert_eq!(Num::query().distinct().sum(Num::n, tx).await?, Some(3));
+        Ok::<_, Error>(())
+    })
+    .await
+}
+
+#[tokio::test]
+async fn sqlite() -> Result<()> {
+    let db = Db::connect("sqlite::memory:").await?;
+    for statement in SQLITE_DDL {
+        raw::execute(statement).run(&db).await?;
+    }
+    guide_ht_page(&db).await
+}
+
+#[tokio::test]
+async fn postgres() -> Result<()> {
+    let Ok(url) = std::env::var("ORM_PG_URL") else {
+        eprintln!("ht_features: ORM_PG_URL is not set; the Postgres run is skipped");
+        return Ok(());
+    };
+    let db = Db::connect(&url).await?;
+    for statement in POSTGRES_DDL {
+        raw::execute(statement).run(&db).await?;
+    }
+    guide_ht_page(&db).await
+}

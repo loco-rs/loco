@@ -179,6 +179,15 @@ impl<M: Keyed + Writable, Rs: CounterReset<M>> Counters<M, Rs> {
     }
 }
 
+/// `col = COALESCE(col, 0) + by` on the one row with `key` (a through relation's own counter).
+pub(super) async fn bump<M, E>(column: &'static str, by: i64, key: &M::Key, db: &E) -> Result<u64>
+where
+    M: Keyed + Writable,
+    E: Executor,
+{
+    write::<M, E>(&[(column, by)], &[], None, db.now(), Some(key_filter::<M>(key)), db).await
+}
+
 async fn write<M: Writable, E>(
     deltas: &[(&'static str, i64)],
     resets: &[(&'static str, i64)],
@@ -188,7 +197,7 @@ async fn write<M: Writable, E>(
     db: &E,
 ) -> Result<u64>
 where
-    E: Executor + Suits<M::Write>,
+    E: Executor,
 {
     let mut sets: Vec<(&'static str, Node)> = Vec::new();
     for (column, by) in deltas {

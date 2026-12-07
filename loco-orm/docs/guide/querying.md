@@ -4044,3 +4044,40 @@ over an empty set.
 `tests/cd_features.rs` runs this page on SQLite and Postgres (`guide_morph_counter_page`,
 `a_merged_join_to_a_table_already_read_is_aliased`, `a_merge_takes_the_from_of_the_merged_query`).
 
+
+
+## 105. A through that keeps a count, writes a polymorphic source, and unscopes (HT, D202)
+
+`has_many :tags, through: :taggings` moves the counters the way Rails does when its join rows go.
+A plain unlink (`delete`, `clear`, `replace`) takes the join model's own counter caches down
+(`Tagging belongs_to :taggable, polymorphic: true, counter_cache: :tags_count`). A through that
+names `counter_cache = col` and a `dependent` keeps its own count as well: `dependent = delete`
+(Rails `dependent: :destroy`) and `dependent = nullify` take the removed rows off `col`.
+
+A through over a polymorphic source writes the target's type with its key, so `create`, `push`,
+`replace` and `delete` work and find only the join rows of that type.
+
+```rust,ignore
+#[has_many(taggings: Tagging, as = taggable, counter_cache = tags_count)]
+#[has_many(tags: Tag, through = taggings, source = tag)]
+#[has_many(tags_with_destroy: Tag, through = taggings, source = tag, dependent = delete,
+    counter_cache = tags_with_destroy_count)]
+#[has_many(all_readers: Reader, foreign_key = post_id, scope = |q| q.unscope(Reader::skimmer))]
+pub struct Post { /* .. */ }
+#[has_many(tagged_posts: Post, through = taggings, source = taggable, source_type = Post)]
+pub struct Tag { /* .. */ }
+
+post.assoc(Post::tags).delete(&tag, db).await?;              // tags_count - 1
+post.assoc(Post::tags_with_destroy).delete(&tag, db).await?; // tags_count - 1 and tags_with_destroy_count - 1
+tag.assoc(Tag::tagged_posts).create(Post::new(), db).await?; // taggable_type = 'Post', taggable_id = the post
+tag.assoc(Tag::tagged_posts).replace(&[], db).await?;        // every post's tags_count - 1
+post.related(Post::all_readers).all(db).await?;              // reads past `default_scope { where(skimmer: true) }`
+Num::query().distinct().sum(Num::n, db).await?;              // SUM(DISTINCT n)
+```
+
+A relation scope that unscopes a column takes the target's default-scope conditions on it off the
+link; one that unscopes `Clause::Order` drops the order of the links before it (a `DISTINCT`
+through over an ordered first link would otherwise sort by a column that is not selected).
+
+`tests/ht_features.rs` runs this page on SQLite and Postgres (`guide_ht_page`,
+`a_scope_that_unscopes_reads_past_the_default_scope`).

@@ -167,6 +167,9 @@ pub struct HopScope {
     pub offset: Option<u64>,
     /// Joins the scope adds (`-> { left_joins(:comments).where(..) }`), as `limit`.
     pub joins: Vec<crate::ast::JoinAst>,
+    /// `unscope(:order)` ran in the scope (HT, D202): the order of the links before this one
+    /// goes, as Rails' `-> { unscope(:order) }` on a `through` does.
+    pub unorders: bool,
     /// `annotate` notes (D166): written on the statements that read the rows the link
     /// reaches (`related` and a preload), not on a join. Not part of `is_empty`: a join
     /// ignores them.
@@ -219,6 +222,7 @@ impl HopScope {
         self.limit = other.limit.or(self.limit);
         self.offset = other.offset.or(self.offset);
         self.joins.extend(other.joins);
+        self.unorders |= other.unorders;
         for note in other.annotations {
             crate::ast::add_note(&mut self.annotations, note);
         }
@@ -247,8 +251,38 @@ pub(crate) fn apply_owner_shape(ast: &mut SelectAst, hops: &[Hop]) {
 #[doc(hidden)]
 pub fn scope_last<M: Model, S>(hops: &mut [Hop], f: fn(Query<M>) -> Query<M, S>) {
     // The default scope is already on the link (`default_hop_scope`).
-    let scope = hop_scope_of(f(Query::<M>::raw()).into_ast());
+    let mut scope = hop_scope_of(f(Query::<M>::raw()).into_ast());
+    // `unscope(:order)`: a scope run over an ordered query that comes back unordered.
+    let mut ordered = Query::<M>::raw().into_ast();
+    let marker = crate::ast::OrderAst {
+        expr: Node::Const(true),
+        desc: false,
+        nulls: None,
+    };
+    ordered.order.push(marker.clone());
+    scope.unorders = !f(Query::<M>::from_ast(ordered)).into_ast().order.contains(&marker);
+    // A scope that unscopes what the default scope tests (`-> { unscope(where: :skimmer) }`)
+    // takes those conditions off the link: the scope run over the default scope shows which
+    // of the default's terms are gone.
+    let removed: Vec<Node> = match hops.last() {
+        Some(last) if M::SCOPED => {
+            let kept = f(Query::<M>::new()).into_ast().filter.map(Node::terms).unwrap_or_default();
+            last.scope
+                .filter
+                .clone()
+                .map(Node::terms)
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|term| !kept.contains(term))
+                .collect()
+        }
+        _ => Vec::new(),
+    };
     if let Some(last) = hops.last_mut() {
+        if !removed.is_empty() {
+            let left = last.scope.filter.take().map(Node::terms).unwrap_or_default();
+            last.scope.filter = Node::from_terms(left.into_iter().filter(|t| !removed.contains(t)).collect());
+        }
         last.scope.merge_over(scope);
     }
 }
@@ -286,6 +320,7 @@ fn hop_scope_of(ast: SelectAst) -> HopScope {
         limit: ast.limit,
         offset: ast.offset,
         joins: ast.joins,
+        unorders: false,
         annotations: ast.annotations,
     }
 }
@@ -294,6 +329,10 @@ fn hop_scope_of(ast: SelectAst) -> HopScope {
 pub(crate) fn apply_scope_shape(ast: &mut SelectAst, hops: &[Hop]) {
     for hop in hops.iter().rev() {
         ast.order.extend(hop.scope.order.iter().cloned());
+        if hop.scope.unorders {
+            // The order of the links before this one is unscoped.
+            break;
+        }
         ast.distinct |= hop.scope.distinct;
         for note in &hop.scope.annotations {
             ast.annotate(note);
