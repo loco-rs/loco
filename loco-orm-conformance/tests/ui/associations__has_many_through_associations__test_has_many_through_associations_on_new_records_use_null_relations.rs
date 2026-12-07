@@ -6,6 +6,7 @@ use loco_orm::prelude::*;
 #[model(table = "posts")]
 pub struct Post {
     pub id: Id<Post>,
+    pub person_id: Option<i64>,
 }
 
 #[model(table = "people")]

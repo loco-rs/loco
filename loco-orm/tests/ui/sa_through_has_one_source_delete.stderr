@@ -1,0 +1,27 @@
+error[E0599]: the method `delete` exists for struct `ThroughManyOf<'_, author::specials>`, but its trait bounds were not satisfied
+  --> tests/ui/sa_through_has_one_source_delete.rs:29:44
+   |
+14 | #[model(table = "sa_posts")]
+   | ---------------------------- doesn't satisfy `post::special: ThroughSource`
+...
+29 |     let _ = author.assoc(Author::specials).delete(special, db).await;
+   |                                            ^^^^^^ method cannot be called on `ThroughManyOf<'_, author::specials>` due to unsatisfied trait bounds
+   |
+  ::: src/write/assoc.rs
+   |
+   | pub struct ThroughManyOf<'a, R: Relation> {
+   | ----------------------------------------- doesn't satisfy `ThroughManyOf<'_, author::specials>: Keyed` or `ThroughManyOf<'_, author::specials>: Record`
+   |
+   = note: the following trait bounds were not satisfied:
+           `ThroughManyOf<'_, author::specials>: Keyed`
+           which is required by `ThroughManyOf<'_, author::specials>: Record`
+           `post::special: ThroughSource`
+           `&ThroughManyOf<'_, author::specials>: Keyed`
+           which is required by `&ThroughManyOf<'_, author::specials>: Record`
+           `&mut ThroughManyOf<'_, author::specials>: Keyed`
+           which is required by `&mut ThroughManyOf<'_, author::specials>: Record`
+note: the trait `ThroughSource` must be implemented
+  --> src/write/assoc.rs
+   |
+   | pub trait ThroughSource {}
+   | ^^^^^^^^^^^^^^^^^^^^^^^

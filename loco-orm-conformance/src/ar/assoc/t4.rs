@@ -274,6 +274,7 @@ pub struct Essay {
     pub category_id: Option<String>,
     pub writer_id: Option<String>,
     pub writer_type: Option<String>,
+    pub author_id: Option<String>,
 }
 crate::ser_model!(Essay);
 

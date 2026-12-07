@@ -124,7 +124,7 @@ async fn view__test_attributes_2() {
     view(&tx, PAPERBACKS).await;
     // `take`: `first` on a model without a key adds no order.
     let taken = Paperback::query()
-        .first(&tx)
+        .take(&tx)
         .await
         .required()
         .unwrap_or_else(|e| panic!("Paperback.take: {e}"));

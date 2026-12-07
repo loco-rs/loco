@@ -23,7 +23,7 @@ use loco_orm::{raw, ConnectOptions, Nested, Writes};
 use loco_orm::{Dialect, Include};
 
 #[model(table = "b7e_people")]
-#[has_many(posts: Post)]
+#[has_many(posts: Post, foreign_key = author_id)]
 pub struct Person {
     pub id: Id<Person>,
     pub name: String,

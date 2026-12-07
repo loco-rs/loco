@@ -106,8 +106,40 @@ pub trait Owns: Relation {
     const DEPENDENT: Option<Dependent>;
 }
 
+/// A `source` a `has_one` / `has_many … through` can write through: a `belongs_to` of the
+/// join model (or a polymorphic one with `source_type`) or a `through` of its own (a nested
+/// through, whose writers answer `Error::Unsupported` at run time). Rails raises
+/// `HasManyThroughCantAssociateThroughHasOneOrManyReflection` (`HasOneThrough…`) for a
+/// `has_many` / `has_one` source and `…NestedAssociationsAreReadonly` for a `source` that is
+/// itself a `through`; here the writers (`push`, `create`, `replace`, `delete`, `clear`, `set`
+/// ..) are bounded by it, so they do not compile for a `has_many` / `has_one` source (D220).
+/// Emitted by `#[model]` next to [`Parent`](crate::write::Parent).
+pub trait ThroughSource {}
+
+/// The source of a polymorphic `source_type` through: always writable.
+#[derive(Clone, Copy, Debug)]
+pub struct MorphVia;
+impl ThroughSource for MorphVia {}
+
+/// The relation a model declares under a name, found by the name's hash (a `through` names
+/// the type of its `source` relation with it). Emitted by `#[model]` for each relation.
+#[doc(hidden)]
+#[diagnostic::on_unimplemented(
+    message = "the `source` of a `through` relation is not a relation of `{Self}`",
+    label = "`through` names a relation of the join model with `source = ..`; a `#[morph_to]` field needs `source_type`",
+    note = "a `has_many ... through` looks for `source` (default: the singular relation name) on the join model"
+)]
+pub trait RelOf<const NAME: u64>: Model {
+    /// The relation's type.
+    type Rel: Relation;
+}
+
 /// A `has_one` / `has_many … through` over one plain link to a join model.
 pub trait ThroughJoin: Relation {
+    /// The `source` relation on the join model, which decides whether writers exist
+    /// ([`ThroughSource`]).
+    #[doc(hidden)]
+    type Via;
     /// The join model.
     type Join: Joined;
     /// The relation's `dependent`, when it has one.
@@ -1033,6 +1065,7 @@ impl<'a, R: Relation> ThroughManyOf<'a, R> {
 impl<R> ThroughManyOf<'_, R>
 where
     R: ThroughJoin,
+    R::Via: ThroughSource,
     R::Source: Keyed + Writable,
     R::Target: Keyed + Writable,
 {
@@ -1344,6 +1377,17 @@ where
     pub async fn reload<E: Executor>(&self, db: &E) -> Result<Option<R::Target>> {
         crate::query::related_query::<R>(&self.key()).first(db).await
     }
+}
+
+impl<R> ThroughOneOf<'_, R>
+where
+    R: ThroughJoin,
+    R::Via: ThroughSource,
+    R::Target: Keyed + Writable,
+{
+    fn writer_key(&self) -> R::Key {
+        R::source_key(self.owner).expect("an owner has a key")
+    }
 
     /// Point the owner's join row at `target` (`member.club = club`): an existing join row is
     /// updated (so a join row with extra columns is kept), else one is inserted. Answers the
@@ -1377,7 +1421,7 @@ where
         }
         let target = join_target_bind::<R>(&to_target, target);
         let hops = (to_join, to_target);
-        let key = self.key();
+        let key = self.writer_key();
         in_tx!(db, run::<R, _>; &hops, &key, target)
     }
 
@@ -1410,7 +1454,7 @@ where
             Ok(!rows.is_empty())
         }
         let hops = (to_join, to_target);
-        let key = self.key();
+        let key = self.writer_key();
         in_tx!(db, run::<R, _>; &hops, &key)
     }
 }
@@ -1678,6 +1722,7 @@ where
 impl<R> ThroughManyOf<'_, R>
 where
     R: ThroughJoin,
+    R::Via: ThroughSource,
     R::Source: Keyed + Writable,
     R::Target: Keyed + Writable,
 {

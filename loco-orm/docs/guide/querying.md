@@ -4359,3 +4359,52 @@ it cannot add a preload (the load list is in the query's type, `known_gap`:
 is read: `Developer::query().with(Developer::projects)`.
 
 `tests/ds_features.rs` runs this page on SQLite and Postgres (`guide_ds_page`).
+
+## 120. What loco-orm refuses that Rails refuses (SA, D220)
+
+Rails finds these mistakes when the line runs; here the compiler finds them. Each is a trybuild probe (`tests/ui/sa_*.rs`), and `tests/sa_features.rs` runs the page below on SQLite and Postgres (`guide_sa_page`).
+
+**A first or last with no order.** `Edge.all.first` raises `MissingRequiredOrderError` when `Edge` has no key and no `implicit_order`. A model with neither (`key = none`, a view without `#[key]`) is not `Ordered`, and `first`, `last`, `first_n`, `last_n`, `nth` and `nth_last` (and `Edge::first(db)`) do not compile for it. Name the order instead: `first_in_order(order, db)` and `last_in_order(order, db)` add it to the query's own and read one row.
+
+```rust,ignore
+#[model(table = "edges", key = none)]
+pub struct Edge { pub source_id: i64, pub sink_id: i64 }
+
+Edge::query().first_in_order(Edge::source_id, db).await?;            // Edge.order(:source_id).first
+Edge::query().last_in_order(Edge::source_id, db).await?;             // Edge.order(:source_id).last
+Edge::filter(Edge::source_id.gt(1)).first_in_order(Edge::sink_id.desc(), db).await?;
+// Edge::query().first(db)                                           // does not compile: `Edge` is not `Ordered`
+```
+
+**A writer through a collection.** `has_many :comments, through: :posts` writes nothing when the source (`Post#comments`) is a `has_many` or a `has_one`: Rails raises `HasManyThroughCantAssociateThroughHasOneOrManyReflection`. The writers of a through (`push`, `push_with`, `create`, `create_with`, `delete`, `destroy`, `clear`, `replace`, `set_ids`, `set_ids_by`, `first_or_create`, `find_or_create_by`, `delete_all`, and `set` of a `has_one`) only exist when the source is a `belongs_to` (or a polymorphic `source_type`); reading the relation is unchanged. A nested through (a through whose link is itself a through) keeps its writers, which answer `Error::Unsupported`: Rails' `ThroughNestedAssociationsAreReadonly`.
+
+```rust,ignore
+owner.assoc(Owner::tags).push(&red, db).await?;                      // tags through links, source `Link::tag` is a belongs_to
+owner.assoc(Owner::tags).delete(&red, db).await?;
+// author.assoc(Author::comments).push(&comment, db)                 // does not compile: `Post::comments` is a has_many
+```
+
+**An upsert that copies and sets.** `update(cols)` is Rails' `update_only:` and `set(col, value)` is `on_duplicate:`; Rails raises `ArgumentError` for both. An upsert is in one state or the other, so `update(..).set(..)` and `set(..).update(..)` do not compile. `update` may follow `update`, `set` may follow `set` (or `update_all_columns`).
+
+```rust,ignore
+Book::upsert(row).on_conflict(Book::isbn).update(Book::name).update(Book::hits).run(db).await?;
+Book::upsert(row).on_conflict(Book::isbn).set(Book::hits, Book::hits + excluded(Book::hits)).run(db).await?;
+// Book::upsert(row).on_conflict(Book::isbn).update(Book::name).set(Book::hits, 1)   // does not compile
+```
+
+**A foreign key the target does not have.** `#[has_one(account: Account, foreign_key = inexistent)]` raises `UnknownAttributeError` on the first write in Rails. The macro reads the key as the target's column (`Account::inexistent`), so a name the target lacks is a compile error; the default `<owner>_id` is checked the same way. A renamed column (`#[column(name = "shop_id")] pub shop_ref: ..`) is found by its database name.
+
+```rust,ignore
+#[model(table = "shops")]
+#[has_many(items: Item, foreign_key = shop_ref)]                     // Item::shop_ref, column `shop_id`
+pub struct Shop { pub id: Id<Shop>, pub name: String }
+```
+
+**Relation names.** A relation expands to an associated constant of the model, so it may not be named like a verb the model already has (`new`, `find`, `create`, `becomes`, `unscoped`, `touch`, `assoc`, ..): the macro says so. Rails' own examples `errors` and `save` shadow nothing here (no model or record method has either name) and are accepted.
+
+**An upsert target that is not unique.** `on_conflict(columns)` must name the primary key or a unique index or constraint (`ON CONFLICT` needs one). Rails raises `ArgumentError` ("No unique index found for ..") before it sends anything; here `run` and `returning` answer `Error::Configuration` with the same message, also before any statement. The table's key and unique indexes are read once per pool and a target that passed is remembered; one that failed is read again, so a migration that adds the index is seen. A partial index is a target only with `target_where`.
+
+```rust,ignore
+Book::upsert(row).on_conflict(Book::name).update(Book::hits).run(db).await;   // Err(Configuration("No unique index found for name"))
+Book::upsert(row).on_conflict(Book::isbn).update(Book::name).run(db).await?;   // `isbn` is UNIQUE
+```
