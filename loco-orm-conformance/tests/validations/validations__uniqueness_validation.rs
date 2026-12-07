@@ -7,12 +7,22 @@
 //! compared: the conditions are the same, in another order.
 
 use loco_orm::error::ErrorKey;
+use loco_orm::raw;
 use loco_orm_conformance::ar::assoc::v1::*;
+use loco_orm_conformance::ar::ql::*;
 use loco_orm_conformance::models::Topic;
-use loco_orm_conformance::oracle::{known_gap, Dialect};
+use loco_orm_conformance::oracle::{known_gap, rails_skipped, Dialect};
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["topics", "warehouse-things"];
+
+/// `@connection.add_index(..)` of the Rails setup: DDL the test runs itself, on its own database.
+async fn ddl(db: &Db, sql: &str) {
+    raw::execute(sql)
+        .run(db)
+        .await
+        .unwrap_or_else(|e| panic!("{sql}: {e}"));
+}
 
 const TAKEN: &str = "has already been taken";
 
@@ -494,24 +504,22 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_regular_id
 
 #[tokio::test]
 async fn validations__uniqueness_validation__test_new_record() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let (valid, sql) =
-        capture(async { UniqTopic::new().title("abc").validate_with(&tx).await }).await;
-    drop(valid);
+    let cx = Cx::isolated(&[]).await;
+    let db = cx.db();
+    ddl(db, "CREATE UNIQUE INDEX topics_index ON topics (title)").await;
+    let (_, sql) = capture(async { QlTopic::new().title("abc").validate_with(db).await }).await;
     check("L667", &sql.statements.len());
 }
 
 #[tokio::test]
-async fn validations__uniqueness_validation__test_changing_non_unique_attribute_and_unique_attribute_is_nil(
-) {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let t = UniqTopic::new().create(&tx).await.unwrap();
+async fn validations__uniqueness_validation__test_changing_non_unique_attribute_and_unique_attribute_is_nil() {
+    let cx = Cx::isolated(&[]).await;
+    let db = cx.db();
+    ddl(db, "CREATE UNIQUE INDEX topics_index ON topics (title)").await;
+    let t = QlTopic::new().create(db).await.unwrap();
     check("L699", &t.title);
-    // The unchanged `NULL` title is checked again on an update (it is no unique key).
-    let (valid, sql) =
-        capture(async { t.change().author_name("John").validate_with(&tx).await }).await;
+    // The unchanged `NULL` title is checked again: a unique index lets two `NULL`s through.
+    let (_, sql) = capture(async { t.change().author_name("John").validate_with(db).await }).await;
     check("L701", &sql.statements.len());
 }
 
@@ -541,29 +549,13 @@ async fn validations__uniqueness_validation__test_uniqueness_on_custom_relation_
 
 #[tokio::test]
 async fn validations__uniqueness_validation__test_index_of_sublist_of_columns() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    // Rails knows the unique index and skips the query while `title` and its scope are
-    // untouched; loco-orm checks only what the update sets.
-    let t = UniqReplyScopedTitle::new()
-        .title("abc")
-        .author_name("John")
-        .create(&tx)
-        .await
-        .unwrap();
-    let (unchanged, sql) = capture(async {
-        t.clone()
-            .change()
-            .content("hello world")
-            .validate_with(&tx)
-            .await
-    })
-    .await;
-    drop(unchanged);
+    let cx = Cx::isolated(&[]).await;
+    let db = cx.db();
+    ddl(db, "CREATE UNIQUE INDEX topics_index ON topics (author_name)").await;
+    let t = QlTopicScoped::new().title("abc").author_name("John").create(db).await.unwrap();
+    let (_, sql) = capture(async { t.clone().change().content("hello world").validate_with(db).await }).await;
     check("L805", &sql.statements.len());
-    let (changed, sql) =
-        capture(async { t.change().author_name("Amy").validate_with(&tx).await }).await;
-    drop(changed);
+    let (_, sql) = capture(async { t.change().author_name("Amy").validate_with(db).await }).await;
     check("L810", &sql.statements.len());
 }
 
@@ -751,90 +743,110 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_condi
 
 #[tokio::test]
 async fn validations__uniqueness_validation__test_changing_non_unique_attribute() {
-    // Rails L672
-    if gap("unique-validation-index") {
-        return;
-    }
-    unreachable!("known gap: unique-validation-index");
+    let cx = Cx::isolated(&[]).await;
+    let db = cx.db();
+    ddl(db, "CREATE UNIQUE INDEX topics_index ON topics (title)").await;
+    let t = QlTopic::new().title("abc").create(db).await.unwrap();
+    let (_, sql) = capture(async { t.change().author_name("John").validate_with(db).await }).await;
+    check("L678", &sql.statements.len());
 }
 
 #[tokio::test]
 async fn validations__uniqueness_validation__test_changing_unique_attribute() {
-    // Rails L683
-    if gap("unique-validation-index") {
-        return;
-    }
-    unreachable!("known gap: unique-validation-index");
+    let cx = Cx::isolated(&[]).await;
+    let db = cx.db();
+    ddl(db, "CREATE UNIQUE INDEX topics_index ON topics (title)").await;
+    let t = QlTopic::new().title("abc").create(db).await.unwrap();
+    let (_, sql) = capture(async { t.change().title("abc v2").validate_with(db).await }).await;
+    check("L689", &sql.statements.len());
 }
 
 #[tokio::test]
 async fn validations__uniqueness_validation__test_conditions() {
-    // Rails L706
-    if gap("unique-validation-index") {
-        return;
-    }
-    unreachable!("known gap: unique-validation-index");
+    let cx = Cx::isolated(&[]).await;
+    let db = cx.db();
+    ddl(db, "CREATE UNIQUE INDEX topics_index ON topics (title)").await;
+    let t = QlTopicConditions::new().title("abc").create(db).await.unwrap();
+    let (_, sql) = capture(async { t.change().title("abc v2").validate_with(db).await }).await;
+    check("L712", &sql.statements.len());
 }
 
 #[tokio::test]
 async fn validations__uniqueness_validation__test_case_sensitive() {
-    // Rails L717
-    if gap("unique-validation-index") {
-        return;
-    }
-    unreachable!("known gap: unique-validation-index");
+    let cx = Cx::isolated(&[]).await;
+    let db = cx.db();
+    ddl(db, "CREATE UNIQUE INDEX topics_index ON topics (title)").await;
+    let t = QlTopicCaseSensitive::new().title("abc").create(db).await.unwrap();
+    let (_, sql) = capture(async { t.change().title("abc v2").validate_with(db).await }).await;
+    check("L723", &sql.statements.len());
 }
 
 #[tokio::test]
 async fn validations__uniqueness_validation__test_partial_index() {
-    // Rails L728
-    if gap("unique-validation-index") {
-        return;
-    }
-    unreachable!("known gap: unique-validation-index");
+    let cx = Cx::isolated(&[]).await;
+    let db = cx.db();
+    ddl(db, "CREATE UNIQUE INDEX topics_index ON topics (title) WHERE approved").await;
+    let t = QlTopic::new().title("abc").create(db).await.unwrap();
+    let (_, sql) = capture(async { t.change().author_name("John").validate_with(db).await }).await;
+    check("L736", &sql.statements.len());
 }
 
 #[tokio::test]
 async fn validations__uniqueness_validation__test_non_unique_index() {
-    // Rails L741
-    if gap("unique-validation-index") {
-        return;
-    }
-    unreachable!("known gap: unique-validation-index");
+    let cx = Cx::isolated(&[]).await;
+    let db = cx.db();
+    ddl(db, "CREATE INDEX topics_index ON topics (title)").await;
+    let t = QlTopic::new().title("abc").create(db).await.unwrap();
+    let (_, sql) = capture(async { t.change().author_name("John").validate_with(db).await }).await;
+    check("L747", &sql.statements.len());
 }
 
 #[tokio::test]
 async fn validations__uniqueness_validation__test_scope() {
-    // Rails L752
-    if gap("unique-validation-index") {
-        return;
-    }
-    unreachable!("known gap: unique-validation-index");
+    let cx = Cx::isolated(&[]).await;
+    let db = cx.db();
+    ddl(db, "CREATE UNIQUE INDEX topics_index ON topics (author_name, title)").await;
+    let t = QlTopicScoped::new().title("abc").author_name("John").create(db).await.unwrap();
+    let (_, sql) = capture(async { t.clone().change().content("hello world").validate_with(db).await }).await;
+    check("L758", &sql.statements.len());
+    let (_, sql) = capture(async { t.change().author_name("Amy").validate_with(db).await }).await;
+    check("L763", &sql.statements.len());
 }
 
 #[tokio::test]
 async fn validations__uniqueness_validation__test_uniqueness_on_relation() {
-    // Rails L768
-    if gap("unique-validation-index") {
-        return;
-    }
-    unreachable!("known gap: unique-validation-index");
+    let cx = Cx::isolated(&[]).await;
+    let db = cx.db();
+    ddl(db, "CREATE UNIQUE INDEX topics_index ON topics (parent_id)").await;
+    let e1 = QlEvent::new().title("abc").create(db).await.unwrap();
+    let e2 = QlEvent::new().title("cde").create(db).await.unwrap();
+    let t = QlTopicWithEvent::new().parent_id(*e1.id.get() as i32).create(db).await.unwrap();
+    let (_, sql) = capture(async { t.clone().change().content("hello world").validate_with(db).await }).await;
+    check("L777", &sql.statements.len());
+    let (_, sql) = capture(async { t.change().parent_id(*e2.id.get() as i32).validate_with(db).await }).await;
+    check("L782", &sql.statements.len());
 }
 
 #[tokio::test]
 async fn validations__uniqueness_validation__test_index_of_columns_list_and_extra_columns() {
-    // Rails L815
-    if gap("unique-validation-index") {
-        return;
-    }
-    unreachable!("known gap: unique-validation-index");
+    let cx = Cx::isolated(&[]).await;
+    let db = cx.db();
+    ddl(db, "CREATE UNIQUE INDEX topics_index ON topics (title, author_name)").await;
+    let t = QlTopic::new().title("abc").author_name("John").create(db).await.unwrap();
+    let (_, sql) = capture(async { t.change().content("hello world").validate_with(db).await }).await;
+    check("L821", &sql.statements.len());
 }
 
 #[tokio::test]
 async fn validations__uniqueness_validation__test_expression_index() {
-    // Rails L827
-    if gap("unique-validation-index") {
+    // Rails runs this row on PostgreSQL only.
+    if rails_skipped() {
         return;
     }
-    unreachable!("known gap: unique-validation-index");
+    let cx = Cx::isolated(&[]).await;
+    let db = cx.db();
+    ddl(db, "CREATE UNIQUE INDEX topics_index ON topics ((LOWER(title)))").await;
+    let t = QlTopic::new().title("abc").author_name("John").create(db).await.unwrap();
+    let (_, sql) = capture(async { t.change().content("hello world").validate_with(db).await }).await;
+    check("L834", &sql.statements.len());
 }

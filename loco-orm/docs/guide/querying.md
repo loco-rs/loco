@@ -4378,7 +4378,8 @@ impl Callbacks for Eye {
 
 **Association callbacks.** `before_add`, `after_add`, `before_remove` and `after_remove` of a `has_many` (and a habtm) are typed
 functions on the relation, `fn(Owner<Source>, Member<Target>) -> Result<()>`. `Owner::New` is an owner that has no row yet (the owner of a
-`Graph::create` attachment) and `Member::New` a record that has no row yet; `Owner::Stored(&row)` / `Member::Stored(&row)` are stored ones (Rails
+`Graph::create` attachment) and `Member::New(values)` a record that has no row yet, whose columns the callback reads by typed column
+(`values.get(Reader::skimmer)`, Rails' `record.first_name` before the insert); `Owner::Stored(&row)` / `Member::Stored(&row)` are stored ones (Rails
 tells them apart by `id.nil?`). A `before_*` that returns `Err` aborts that operation, and the transaction it runs in is undone; so does
 an `after_add` that fails, because the write and its `after_add` are one transaction. They run on the writers (`create`, `push`, `delete`,
 `destroy`, `destroy_many`, `destroy_all`, `clear`, `replace`, `set_ids`, on `has_many`, through and habtm) and on a `Graph`
@@ -4392,9 +4393,48 @@ fn note_before_add(owner: Owner<'_, Post>, member: Member<'_, Reader>) -> Result
 Rails runs the add callbacks at `build`. A `Graph::create` attachment under a new owner runs both at the attach, at the start of `save`
 and before anything is written, with `Owner::New` and `Member::New` (a stored record attached is `Member::Stored`); under a stored owner
 `before_add` runs before the child's insert and `after_add` after it. `Graph::attached(rel)` counts what a graph holds under a relation
-(`category.categorizations.size` of the join records a through attach builds) before it is saved.
+(`category.categorizations.size` of the join records a through attach builds) before it is saved, and `Graph::detach(rel, shape)` takes back a
+record that was attached as a create shape and not saved yet (Rails `post.people.delete(built)`).
 
 `tests/au_features.rs` runs this page on SQLite and Postgres (`guide_example` and the checks around it), with the statements as sent snapshotted.
+## 114. A table read twice by `eager_load`, and joins inside relation scopes (JS, D214)
+
+`eager_load(rel)` joins the target under its own table name, so a relation whose target is the
+owner's table (`Comment.children`, `Citation.citations`, `Firm.clients`) would read `nodes LEFT
+JOIN nodes`. `eager_load_as::<Alias, _, _>(rel)` joins the target under a declared alias, reads
+the target's rows from it, and puts the alias in the query's scope, so a condition or an order on
+the joined rows is `Alias::col(Node::label)`. Name the alias as Rails does (`children_comments`);
+the relation must be a single link.
+
+A relation scope that joins (`-> { left_joins(:kind).where(kinds: { name: "hot" }) }`) is read by
+`with`, `related`, `exists`, `join` and `eager_load`. As Rails does, a preload and `exists` write
+the scope's conditions in the `WHERE`, while `join` and `eager_load` write the conditions on the
+joined tables into the `ON` of the scope's last join: over a `LEFT JOIN` they narrow the joined
+`kinds`, not the items. A scope that joins a table the statement already reads, and a write path
+(`dependent`) over such a relation, are `Unsupported`.
+
+```rust,ignore
+loco_orm::alias!(pub ChildNodes = Node as "children_js_nodes");
+
+let nodes = Node::query()
+    .eager_load_as::<ChildNodes, _, _>(Node::children)   // LEFT JOIN js_nodes AS children_js_nodes
+    .filter(ChildNodes::col(Node::label).eq("a"))        // a condition on the joined rows
+    .all(db)
+    .await?;
+let kids = nodes[0].children();
+
+#[has_many(hot_items: Item, foreign_key = shop_id,
+    scope = |q| q.left_join(Item::kind).filter(Kind::name.eq("hot")))]
+let preloaded = Shop::query().with(Shop::hot_items).all(db).await?;         // JOIN in the preload
+let eager = Shop::query().eager_load(Shop::hot_items).all(db).await?;       // kinds.name in the ON
+let any = Shop::query().filter(Shop::hot_items.exists()).all(db).await?;
+```
+
+`tests/js_features.rs` runs this page on SQLite and Postgres (`guide_js_page`) and snapshots the
+statements. A `default_scope` that joins (`includes(..).references(..)`) is not built
+(`scope-includes-filter`: the join would have to appear in the scope type of every
+`Model::query()`).
+
 ## 115. Soft delete (SO, D215)
 
 A model with one `#[soft_delete] deleted_at: Option<Timestamp>` field is soft-deleted: `delete`
@@ -4828,3 +4868,106 @@ generates is `#[key] #[column(generate = Uuid::new_v4)] pub id: Uuid`.
 `unique(conditions = f)` is Rails' `conditions: -> { where(approved: true) }`: `f` takes the draft
 (`fn(&Draft<Topic>) -> Cond<Topic>`) and only the rows it selects can make the value taken.
 `unique_conditions` in `tests/va_features.rs` runs it.
+
+## 122. Nested habtm, `set_ids` in the update, polymorphic columns, aggregates (HC, D223)
+
+**Nested attributes over a `has_and_belongs_to_many`.** `nested(..)` takes the options it takes on a
+`has_many` (`allow_destroy`, `limit`, `reject_if`, `reject_all_blank`, `index_errors`; `update_only`
+is for a single record). A new entry inserts the target and its join row; an `id` updates that
+target among the owner's own linked ones (another owner's target is `Error::NestedNotFound`);
+`_destroy` removes the join row and leaves the target.
+
+```rust,ignore
+#[model(table = "crews", params)]
+#[has_and_belongs_to_many(members: Member, join_table = "crews_members", nested(allow_destroy, limit = 2))]
+pub struct Crew { pub id: Id<Crew>, pub name: String }
+
+// `crew.update(members_attributes: [{name: "Ann"}, {id: 3, name: "Bo"}, {id: 4, _destroy: "1"}])`
+Graph::of(&crew).nested(Crew::members, form.members).save(db).await?;
+```
+
+**`set_ids` with the update.** `author.update(name: .., post_ids: [..])` is one transaction in Rails;
+here it is `Graph::update(..).set_ids(..)`. The row is validated first; the collection is replaced
+inside the graph's transaction, so a missing key undoes the row update as well.
+
+```rust,ignore
+Graph::update(author.change().name("Dave"))
+    .set_ids(Author::posts, [post.id])   // a has_many, a through or a habtm
+    .save(db)
+    .await?;
+```
+
+**`foreign_type` and `foreign_key` on a polymorphic reference.** A `#[morph_to]` field owns two
+columns, `<field>_type` and `<field>_id`; name others with `foreign_type = col, foreign_key = col`.
+The `as` side may state them again, and a disagreement is a compile error. `foreign_type_of(field)`
+and `foreign_key_of(field)` are Rails' `reflection.foreign_type` / `foreign_key` of the reference;
+`RelationInfo::type_column` is `type` of the `as` link.
+
+```rust,ignore
+#[morph_to(Doc, foreign_type = imageable_class, foreign_key = imageable_identifier)]
+pub imageable: Imageable,
+// on Doc: has_many(images: Image, as = imageable, foreign_type = imageable_class, foreign_key = imageable_identifier)
+```
+
+**Aggregates and counter caches.** `Composed::aggregate()` is the reflection of a `composed_of`
+(`aggregate_of::<Model, Value>()`): its name, the value class, the `(column, attribute)` mapping
+and `allow_nil`. `counter_cache(column = col, active = false)` on a `has_many` is
+`counter_cache: { column:, active: false }`: `RelationInfo::counter_cache` names the column,
+`counter_cache_active` is false, and `size` counts rows. `RelationInfo::try_association_primary_key()`
+and `try_active_record_primary_key()` raise `Error::UnknownPrimaryKey { model, table }` for a model
+without a key, as Rails' readers do.
+
+`tests/hc_features.rs` runs this page on SQLite and Postgres (`guide_nested_habtm`,
+`guide_set_ids`, `guide_foreign_type`, `aggregates_and_counter_caches_and_keyless_targets_are_reflected`).
+## 126. Query logs, annotate, the statement cache and index-aware uniqueness (QL, D230)
+
+**Query logs** are Rails' `ActiveRecord::QueryLogs`: a `/*key:value,..*/` comment on every statement of
+a pool. They are configured on the `Db`, not globally, and the tags are a closed enum plus typed custom
+tags (a `TagName` constant and one of four sources), never a string map. Tags are written in name
+order, a tag whose value is `None` is dropped, and a comment with no tag is not written.
+
+```rust,ignore
+const REQUEST_ID: TagName = TagName::new("request_id");
+
+db.set_query_logs(
+    QueryLogs::new()
+        .application("blog")
+        .tag(Tag::Application)                       // application:blog
+        .tag(Tag::Controller)                        // from the context
+        .tag(Tag::Action)
+        .tag(Tag::context(REQUEST_ID))               // the context's value under that name
+        .tag(Tag::call(PID, || Some(TagValue::Int(std::process::id() as i64))))
+        .format(TagFormat::Legacy)                   // or SqlCommenter: key='url%20encoded'
+        .prepend(false)                              // true: the comment goes first
+        .cache(true),                                // build once per handle
+);
+let request = db.with_query_context(QueryContext::request("posts", "show").with(REQUEST_ID, "9f2"));
+Post::find(id, &request).await?;   // ... /*action:show,application:blog,controller:posts,request_id:9f2*/
+```
+
+A Loco app's **context** is the controller and action of the request, or the job: a `QueryContext`
+value carried by a `Db` handle (`with_query_context`). There is no thread-local; a transaction,
+connection or replica taken from the handle keeps the context. Build one per request (or job) at the
+top of the handler and pass that handle down. With `cache(true)` the comment is built once per
+handle and again after `set_query_logs`. `clear_query_logs()` turns it off.
+The driver's own `BEGIN` / `COMMIT` / `SAVEPOINT` are not commented (known gap
+`query-log-control-statements`).
+
+**annotate** writes the comment Arel writes: after the clauses of a select and before `ORDER BY`, at
+the end of an `UPDATE` or `DELETE` (`Post::query().annotate("foo").delete_all(db)` ends `/* foo */`).
+`*/` and `/*` inside a note are spaced apart; a note's own delimiters are stripped; repeats drop.
+
+**The statement cache** renders a query once. `StatementCache::<Book, (String,)>::new(|(name,)|
+Book::filter(Book::name.eq(name)))` builds it with typed slots; `cache.execute(("my book".into(),),
+&db)` sends the same SQL text with that value, and the next call's value never reaches this one.
+`cache.renders()` is how many times the SQL was rendered (once per dialect used). A slot the query
+never uses is `Error::Configuration`. A slot can be a `String`, `i16`/`i32`/`i64`, `Uuid` or an `Id`.
+
+**Index-aware uniqueness.** `#[validate(unique)]` on an unchanged, stored record sends no query only
+when a unique, non-partial index over the column and its scope already guards the table, as Rails 7.1+
+decides from `schema_cache.indexes`. The index list is read once per pool through schema reflection
+(an internal read, not reported to `on_statement`) and forgotten by `db.clear_schema_cache()`. A
+`conditions = f`, a `case_insensitive` or an explicit `case_sensitive` always asks.
+
+`tests/ql_features.rs` runs this page on SQLite and Postgres (`guide_query_logs`,
+`guide_statement_cache`, `guide_unique_index`).

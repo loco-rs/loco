@@ -892,6 +892,7 @@ fn find_statement<M: Keyed>(
         binds,
         reports: Vec::new(),
         skip_cache: false,
+        internal: false,
     }))
 }
 

@@ -276,6 +276,9 @@ pub struct UniqueSpec<'a> {
     pub scope: &'a [&'static str],
     /// `case_insensitive`: compare `LOWER(column)`.
     pub case_insensitive: bool,
+    /// `case_sensitive` was given (D230): an unchanged record is checked even when a unique
+    /// index covers the columns (Rails `options.key?(:case_sensitive)`).
+    pub case_option: bool,
     /// `allow_null`: a NULL value is not checked.
     pub allow_null: bool,
     /// `conditions = f` (D221): only rows matching this count.
