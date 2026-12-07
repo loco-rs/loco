@@ -872,7 +872,7 @@ where
             if let Some(why) = hop
                 .scope
                 .pending
-                .or((!hop.scope.joins.is_empty()).then_some(crate::load::OWNER_ONLY))
+                .or((!hop.scope.joins.is_empty()).then_some(crate::load::WRITE_SCOPE_JOINS))
             {
                 return Err(Error::Unsupported {
                     feature: why,
@@ -959,7 +959,7 @@ where
     if let Some(why) = join
         .scope
         .pending
-        .or((!join.scope.joins.is_empty()).then_some(crate::load::OWNER_ONLY))
+        .or((!join.scope.joins.is_empty()).then_some(crate::load::WRITE_SCOPE_JOINS))
     {
         return Err(Error::Unsupported {
             feature: why,

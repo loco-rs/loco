@@ -477,6 +477,9 @@ pub struct JoinAst {
     pub table: &'static str,
     /// `table AS alias`: the name the joined table goes by (D79).
     pub alias: Option<&'static str>,
+    /// The plural name of the relation this join follows, as Rails' `reflection.plural_name`
+    /// (`None` for an explicit `join_on`); an alias for a taken table is built from it (D214).
+    pub assoc: Option<&'static str>,
     pub on: Node,
 }
 

@@ -256,11 +256,16 @@ pub struct HopScope {
     pub annotations: Vec<&'static str>,
 }
 
-/// Why a relation whose scope reads one owner (`limit`, `offset`, a join, an instance
-/// scope) cannot be joined, preloaded or used in `exists` (K1, D121).
+/// Why a relation whose scope reads one owner (`limit`, `offset`, an instance scope) cannot be joined, preloaded or used in `exists` (K1, D121).
 #[doc(hidden)]
 pub const OWNER_ONLY: &str =
-    "a relation scope with limit, offset or an owner argument (or a join, for a write) reads one owner: use `record.related(..)`";
+    "a relation scope with limit, offset or an owner argument reads one owner: use `record.related(..)`";
+
+/// Why a write (`dependent`, a through or habtm writer) refuses a link whose scope joins another
+/// table: the write would drop the join and touch rows the read never reaches (D214).
+#[doc(hidden)]
+pub const WRITE_SCOPE_JOINS: &str =
+    "a write along a relation whose scope joins another table would drop the join: read the rows with `record.related(..)` and write them yourself";
 
 impl HopScope {
     /// Whether the scope changes nothing.
@@ -528,7 +533,9 @@ pub(crate) fn push_forward_joins<R: Relation>(ast: &mut SelectAst, left: bool, a
     // alias an earlier call chose included). An eager load reads the target's columns by its
     // own name, so it reuses only an unaliased join.
     // A through chain whose first links an earlier call already joined shares them (Rails'
-    // JoinDependency merges the tree): only the links after that prefix are joined (D214).
+    // JoinDependency merges the tree): only the links after that prefix are joined. Only a chain
+    // whose links carry scope joins shares a prefix: two unrelated relations over one table keep
+    // their own joins, which D190's table-name collisions rely on (D214).
     let mut skip = 0;
     let mut resume = hops.first().map_or(ast.table, |hop| hop.from_table);
     {
@@ -596,7 +603,7 @@ pub(crate) fn push_forward_joins<R: Relation>(ast: &mut SelectAst, left: bool, a
         // aliased: typed columns name it by its own name (GAPS-PP `self-join-alias`).
         ast.pending = Some("a join to a table the query already reads needs an alias: `eager_load_as` or `join_alias`");
     }
-    for (hop, name) in hops.iter().zip(names).skip(skip) {
+    for (hop_at, (hop, name)) in hops.iter().zip(names).enumerate().skip(skip) {
         if let Some(why) = hop.scope.pending {
             ast.pending = Some(why);
         }
@@ -614,6 +621,7 @@ pub(crate) fn push_forward_joins<R: Relation>(ast: &mut SelectAst, left: bool, a
         });
         ast.joins.push(JoinAst {
             left,
+            assoc: (hop_at + 1 == hops.len()).then(|| plural_name::<R>()),
             table: hop.to_table,
             alias: (name != hop.to_table).then_some(name),
             on,
@@ -645,6 +653,7 @@ fn hop_join_on(hop: &Hop, from: &'static str, name: &'static str) -> Option<Node
     on_named(hop, from, name)
 }
 
+/// The `ON` of a link read under `name`: its key and its whole scope condition (no scope joins).
 fn on_named(hop: &Hop, from: &'static str, name: &'static str) -> Option<Node> {
     if name == hop.to_table && from == hop.from_table {
         return Some(hop.on());
@@ -692,22 +701,18 @@ fn scope_join_on(
 }
 
 /// The joins `hop`'s scope adds, each read under a name `taken` does not hold. A table the
-/// statement already reads is joined under Rails' alias `<table>_<link table>` (`posts_comments`
-/// for a scope on `comments` that joins `posts`), with its own `ON` following; the scope's
-/// conditions keep naming the table, as Rails leaves them. `Err` when the join cannot be
-/// rewritten (D214).
+/// statement already reads is joined under Rails' alias (`alias_tracker.rb`): the second read is
+/// `<plural association name>_<link table>` (`posts_comments`), the third `..._2`, the fourth
+/// `..._3`, cut to 63 bytes. The scope's conditions keep naming the table, as Rails leaves them,
+/// and the join's own `ON` follows the alias. `Err` when the join cannot be rewritten (D214).
 fn scope_joins_of(hop: &Hop, taken: &mut Vec<&'static str>) -> std::result::Result<Vec<JoinAst>, &'static str> {
     let mut out = Vec::new();
     for join in &hop.scope.joins {
         let mut join = join.clone();
         let name = join.alias.unwrap_or(join.table);
         if taken.contains(&name) {
-            let base = intern(format!("{}_{}", join.table, hop.to_table));
-            let alias = if taken.contains(&base) {
-                fresh_alias(base, taken)
-            } else {
-                base
-            };
+            let base = format!("{}_{}", join.assoc.unwrap_or(join.table), hop.to_table);
+            let alias = rails_alias(&base, taken);
             join.on = join.on.retable(name, alias).ok_or(SCOPE_JOIN_TAKEN)?;
             join.alias = Some(alias);
         }
@@ -715,6 +720,91 @@ fn scope_joins_of(hop: &Hop, taken: &mut Vec<&'static str>) -> std::result::Resu
         out.push(join);
     }
     Ok(out)
+}
+
+/// The `ON` of `hop` read from `from` into `to`, an alias the caller chose, and the joins its scope
+/// adds after it (D214). Conditions on the link's own table stay in its `ON` under the alias; the
+/// others go to the `ON` of the scope's last join, as in an unaliased link. `Err` names what the
+/// statement cannot spell.
+pub(crate) fn aliased_link(
+    hop: &Hop,
+    from: &'static str,
+    to: &'static str,
+    taken: &mut Vec<&'static str>,
+) -> std::result::Result<(Node, Vec<JoinAst>), &'static str> {
+    const UNREWRITTEN: &str = "an aliased join along a relation whose scope this does not rewrite";
+    let mut on = hop.on_as(from, to);
+    let mut tail: Option<Node> = None;
+    if let Some(filter) = &hop.scope.filter {
+        for term in filter.clone().terms() {
+            let own = hop.scope.joins.is_empty()
+                || matches!(
+                    term.columns_of().first(),
+                    Some(Node::Column { table, .. }) if *table == hop.to_table
+                );
+            let term = term.retable(hop.to_table, to).ok_or(UNREWRITTEN)?;
+            if own {
+                on = on.and(term);
+            } else {
+                tail = Some(match tail {
+                    Some(t) => t.and(term),
+                    None => term,
+                });
+            }
+        }
+    }
+    taken.push(to);
+    let mut joins = scope_joins_of(hop, taken)?;
+    for join in &mut joins {
+        // The scope's own joins reach from the link's table, which is now read as `to`.
+        join.on = join.on.retable(hop.to_table, to).ok_or(UNREWRITTEN)?;
+    }
+    if let (Some(tail), Some(last)) = (tail, joins.last_mut()) {
+        last.on = std::mem::replace(&mut last.on, Node::Const(true)).and(tail);
+    }
+    Ok((on, joins))
+}
+
+/// The longest alias Postgres accepts (`table_alias_length`); SQLite takes more, but one spelling
+/// serves both dialects.
+const ALIAS_LENGTH: usize = 63;
+
+/// Rails' `AliasTracker#aliased_table_for` name for a table read again: `base` cut to the alias
+/// length the first time, then `<base cut to length - 2>_<count>` from the second.
+fn rails_alias(base: &str, taken: &[&'static str]) -> &'static str {
+    let cut = |text: &str, len: usize| text.chars().take(len).collect::<String>().replace('.', "_");
+    let first = cut(base, ALIAS_LENGTH);
+    if !taken.contains(&first.as_str()) {
+        return intern(first);
+    }
+    let mut count = 2;
+    loop {
+        let candidate = format!("{}_{count}", cut(base, ALIAS_LENGTH - 2));
+        if !taken.contains(&candidate.as_str()) {
+            return intern(candidate);
+        }
+        count += 1;
+    }
+}
+
+/// Rails' `reflection.plural_name` of `R`: a collection's name is plural already, a singular
+/// relation's is pluralized.
+pub(crate) fn plural_name<R: Relation>() -> &'static str {
+    let name = R::NAME;
+    if matches!(R::KIND, "has_many" | "has_and_belongs_to_many") {
+        return name;
+    }
+    let plural = if let Some(stem) = name
+        .strip_suffix('y')
+        .filter(|stem| stem.ends_with(|c: char| !"aeiou".contains(c)))
+    {
+        format!("{stem}ies")
+    } else if ["s", "x", "z", "ch", "sh"].iter().any(|end| name.ends_with(end)) {
+        format!("{name}es")
+    } else {
+        format!("{name}s")
+    };
+    intern(plural)
 }
 
 /// A table a relation scope joins that the statement already reads (Rails aliases it; a typed
@@ -801,6 +891,7 @@ pub(crate) fn chain_select_in(
         let hop = &hops[j];
         ast.joins.push(JoinAst {
             left: false,
+            assoc: None,
             table: hop.from_table,
             alias: (names[j] != hop.from_table).then_some(names[j]),
             on: Node::column(names[j + 1], hop.to_col)
@@ -2230,5 +2321,32 @@ mod scope_join_tests {
     fn a_link_read_under_an_alias_is_not_split() {
         let filter = col("items", "name").binary(BinOp::Eq, col("items", "kind"));
         assert_eq!(scope_join_on(&hop(filter), "shops", "items_1"), (None, None));
+    }
+
+    /// Rails' `AliasTracker`: the second read of a name is the base, the third `_2`, the fourth `_3`.
+    #[test]
+    fn a_table_read_again_is_aliased_by_count() {
+        let mut taken: Vec<&'static str> = vec!["shops", "items"];
+        let second = rails_alias("shops_items", &taken);
+        assert_eq!(second, "shops_items");
+        taken.push(second);
+        let third = rails_alias("shops_items", &taken);
+        assert_eq!(third, "shops_items_2");
+        taken.push(third);
+        assert_eq!(rails_alias("shops_items", &taken), "shops_items_3");
+    }
+
+    /// The alias is cut to Postgres' 63 bytes (and the count to 61 plus `_n`).
+    #[test]
+    fn a_long_alias_is_cut_to_the_alias_length() {
+        let base = "a_very_long_association_name_that_goes_on_and_on_and_on_and_on_parent_table";
+        let mut taken: Vec<&'static str> = Vec::new();
+        let first = rails_alias(base, &taken);
+        assert_eq!(first.len(), 63);
+        assert_eq!(first, &base[..63]);
+        taken.push(first);
+        let second = rails_alias(base, &taken);
+        assert_eq!(second.len(), 63);
+        assert_eq!(second, format!("{}_2", &base[..61]));
     }
 }

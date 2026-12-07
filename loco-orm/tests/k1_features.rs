@@ -104,14 +104,14 @@ fn join_scope_sql() {
     );
 }
 
-/// A scope that joins the table the statement reads (D214): Rails' alias `k1_shops_k1_items`.
+/// A scope that joins the table the statement reads (D214): Rails' alias `shops_k1_items`.
 #[test]
 fn a_scope_join_over_the_source_table_is_aliased() {
     snap(
         "aliased scope join",
         |d| Shop::query().join(Shop::north_items).select(Shop::id).to_sql(d),
-        r#"SELECT "k1_shops"."id" FROM "k1_shops" INNER JOIN "k1_items" ON "k1_items"."shop_id" = "k1_shops"."id" INNER JOIN "k1_shops" AS "k1_shops_k1_items" ON "k1_shops_k1_items"."id" = "k1_items"."shop_id" AND "k1_shops"."name" = ?"#,
-        r#"SELECT "k1_shops"."id" FROM "k1_shops" INNER JOIN "k1_items" ON "k1_items"."shop_id" = "k1_shops"."id" INNER JOIN "k1_shops" AS "k1_shops_k1_items" ON "k1_shops_k1_items"."id" = "k1_items"."shop_id" AND "k1_shops"."name" = $1"#,
+        r#"SELECT "k1_shops"."id" FROM "k1_shops" INNER JOIN "k1_items" ON "k1_items"."shop_id" = "k1_shops"."id" INNER JOIN "k1_shops" AS "shops_k1_items" ON "shops_k1_items"."id" = "k1_items"."shop_id" AND "k1_shops"."name" = ?"#,
+        r#"SELECT "k1_shops"."id" FROM "k1_shops" INNER JOIN "k1_items" ON "k1_items"."shop_id" = "k1_shops"."id" INNER JOIN "k1_shops" AS "shops_k1_items" ON "shops_k1_items"."id" = "k1_items"."shop_id" AND "k1_shops"."name" = $1"#,
     );
 }
 

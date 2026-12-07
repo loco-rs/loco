@@ -26,6 +26,7 @@ pub struct Node {
 }
 
 loco_orm::alias!(pub ChildNodes = Node as "children_js_nodes");
+loco_orm::alias!(pub HotItems = Item as "hot_js_items");
 
 #[model(table = "js_kinds")]
 pub struct Kind {
@@ -280,4 +281,48 @@ fn scope_join_sql() {
             exists
         );
     }
+}
+
+/// An aliased join along a relation whose scope joins (`join_alias`, `left_join_alias`,
+/// `eager_load_as`) keeps the scope's join: the join of `js_kinds` follows the aliased link, and
+/// the scope's condition on it stays in that join's `ON`.
+#[test]
+fn scope_joins_follow_an_aliased_link() {
+    let tail = r#" LEFT JOIN "js_kinds" ON "js_kinds"."id" = "hot_js_items"."kind_id" AND "js_kinds"."name" = "#;
+    for (d, bind) in [(Dialect::Sqlite, "?"), (Dialect::Postgres, "$1")] {
+        let link = r#""js_items" AS "hot_js_items" ON "hot_js_items"."shop_id" = "js_shops"."id""#;
+        assert_eq!(
+            Shop::query().join_alias::<HotItems, _, _>(Shop::hot_items).select(Shop::id).to_sql(d).unwrap(),
+            format!(r#"SELECT "js_shops"."id" FROM "js_shops" INNER JOIN {link}{tail}{bind}"#),
+        );
+        assert_eq!(
+            Shop::query().left_join_alias::<HotItems, _, _>(Shop::hot_items).select(Shop::id).to_sql(d).unwrap(),
+            format!(r#"SELECT "js_shops"."id" FROM "js_shops" LEFT JOIN {link}{tail}{bind}"#),
+        );
+        assert_eq!(
+            Shop::query().eager_load_as::<HotItems, _, _>(Shop::hot_items).to_sql(d).unwrap(),
+            format!(r#"SELECT "js_shops"."id", "js_shops"."name" FROM "js_shops" LEFT JOIN {link}{tail}{bind}"#),
+        );
+    }
+}
+
+/// A writer along a relation whose scope joins refuses and names the write, not `related`.
+#[tokio::test]
+async fn a_write_along_a_scope_join_is_refused() -> Result<()> {
+    let db = Db::connect("sqlite::memory:").await?;
+    seed(&db, &SQLITE_DDL).await?;
+    let shop = Shop::query().order_by(Shop::id).first(&db).await?.unwrap();
+    let refused = delete_dependents(Shop::hot_items, &shop, &db).await;
+    assert!(
+        matches!(&refused, Err(Error::Unsupported { feature, .. }) if feature.contains("a write along")),
+        "{refused:?}"
+    );
+    Ok(())
+}
+
+async fn delete_dependents<R: loco_orm::load::Relation>(_relation: R, owner: &R::Source, db: &Db) -> Result<()>
+where
+    R::Target: loco_orm::Keyed,
+{
+    loco_orm::write::run_dependent::<R, _>(Dependent::DeleteAll, owner, db).await
 }

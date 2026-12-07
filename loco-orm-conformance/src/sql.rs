@@ -1307,6 +1307,26 @@ mod tests {
     /// No tables: the reasons that do not read the schema.
     const S: &Schema = &Schema { tables: Vec::new() };
 
+    /// `on-term-order` reorders `AND` terms only where the order cannot change the meaning.
+    #[test]
+    fn and_terms_reorder_only_when_the_order_is_free() {
+        let re = |r: &str, l: &str| reorder_and_terms(&tokens(r), &tokens(l)).is_some();
+        // Plain `AND` terms: any order.
+        assert!(re("SELECT 1 WHERE a = 1 AND b = 2", "SELECT 1 WHERE b = 2 AND a = 1"));
+        // A top-level `OR` binds looser than `AND`: `a AND b OR c` is not `b OR c AND a`.
+        assert!(!re("SELECT 1 WHERE a = 1 AND b = 2 OR c = 3", "SELECT 1 WHERE b = 2 OR c = 3 AND a = 1"));
+        // The `AND` of a `BETWEEN` stays in its term, and the term still moves as one.
+        let toks = tokens("SELECT 1 WHERE x BETWEEN 1 AND 2 AND y = 3");
+        let span = condition_spans(&toks)[0];
+        assert_eq!(and_terms(&toks, span).map(|terms| terms.len()), Some(2));
+        assert!(re(
+            "SELECT 1 WHERE x BETWEEN 1 AND 2 AND y = 3",
+            "SELECT 1 WHERE y = 3 AND x BETWEEN 1 AND 2"
+        ));
+        // A parenthesised `OR` is one term.
+        assert!(re("SELECT 1 WHERE (a = 1 OR b = 2) AND c = 3", "SELECT 1 WHERE c = 3 AND (a = 1 OR b = 2)"));
+    }
+
     #[test]
     fn normalises_quotes_case_and_placeholders() {
         let a = tokens("select `users`.`id` from users where id = $1");
@@ -1884,23 +1904,32 @@ fn condition_spans(toks: &[Tok]) -> Vec<(usize, usize)> {
     spans
 }
 
-/// `toks[span]` split at the top-level `AND`s.
-fn and_terms(toks: &[Tok], (start, end): (usize, usize)) -> Vec<Vec<Tok>> {
+/// `toks[span]` split at the top-level `AND`s. The `AND` of a `BETWEEN a AND b` is part of its
+/// term; `None` when the condition has a top-level `OR`, whose precedence makes the order of the
+/// other terms matter (`a AND b OR c` is not `b OR c AND a`).
+fn and_terms(toks: &[Tok], (start, end): (usize, usize)) -> Option<Vec<Vec<Tok>>> {
     let mut terms = vec![Vec::new()];
     let mut depth = 0usize;
+    let mut between = false;
     for t in &toks[start..end] {
         match t {
             Tok::Op(o) if o == "(" => depth += 1,
             Tok::Op(o) if o == ")" => depth = depth.saturating_sub(1),
+            Tok::Word(w) if depth == 0 && w == "OR" => return None,
+            Tok::Word(w) if depth == 0 && w == "BETWEEN" => between = true,
             Tok::Word(w) if depth == 0 && w == "AND" => {
-                terms.push(Vec::new());
-                continue;
+                if between {
+                    between = false;
+                } else {
+                    terms.push(Vec::new());
+                    continue;
+                }
             }
             _ => {}
         }
         terms.last_mut().map(|term| term.push(t.clone()));
     }
-    terms
+    Some(terms)
 }
 
 /// A term with every literal read as a placeholder, to match a Rails literal with loco-orm's bind.
@@ -1924,9 +1953,9 @@ fn reorder_and_terms(rails: &[Tok], loco: &[Tok]) -> Option<Vec<Tok>> {
     let mut at = 0;
     for (&r, &l) in rs.iter().zip(&ls) {
         out.extend_from_slice(&rails[at..r.0]);
-        let mut pool = and_terms(rails, r);
+        let mut pool = and_terms(rails, r)?;
         let mut ordered: Vec<Vec<Tok>> = Vec::new();
-        for want in and_terms(loco, l) {
+        for want in and_terms(loco, l)? {
             let key = term_key(&want);
             let found = pool.iter().position(|t| term_key(t) == key)?;
             ordered.push(pool.remove(found));
