@@ -508,6 +508,17 @@ impl ValidationErrors {
         }
     }
 
+    /// `validates_size_of :items, within: 1..2` (D221): the association holds `len` records;
+    /// outside `min..=max` files `too_short` / `too_long` under the relation (Rails counts the
+    /// association target, built records included).
+    pub fn size_of<R: Relation>(&mut self, _relation: R, len: usize, min: Option<usize>, max: Option<usize>) {
+        if let Some(count) = min.filter(|c| len < *c) {
+            self.push_named(R::NAME, ErrorKind::TooShort { count });
+        } else if let Some(count) = max.filter(|c| len > *c) {
+            self.push_named(R::NAME, ErrorKind::TooLong { count });
+        }
+    }
+
     /// [`associated`](Self::associated) with a message of your own (`message: ".."`).
     pub fn associated_with<R: Relation, I>(&mut self, _relation: R, results: I, message: &str)
     where

@@ -1063,6 +1063,8 @@ enum Generate {
 
 /// One `#[validate]` rule, as the statement the model's check runs.
 struct Rule {
+    /// The rule's name as written (`presence`, `length`, `unique`, ..), for `validators`.
+    name: String,
     /// A statement over `__d` (the draft), `__v` and `__e`; a `query` rule one over `__d`,
     /// `__db` and `__e` that may `.await`.
     stmt: Tokens,
@@ -1132,7 +1134,7 @@ fn parse_validate(
     let p = krate.clone();
     let col = quote!(Self::#ident);
     let metas = attr.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
-    let mut out: Vec<(Tokens, bool)> = Vec::new();
+    let mut out: Vec<(Tokens, bool, String)> = Vec::new();
     // `on = create`, `on = [create, special_case]`: the contexts of every rule of this
     // attribute (Rails' `validates :a, x, y, on: :create`).
     let mut contexts = Vec::new();
@@ -1449,13 +1451,15 @@ fn parse_validate(
                 ));
             }
         };
-        out.push((rule, query));
+        out.push((rule, query, name.clone()));
     }
     Ok(out
         .into_iter()
-        .map(|(stmt, query)| Rule {
+        .filter(|(_, _, name)| name != "on")
+        .map(|(stmt, query, name)| Rule {
             stmt,
             query,
+            name,
             contexts: contexts.clone(),
         })
         .collect())
@@ -2711,6 +2715,12 @@ impl<'a> Generator<'a> {
                     })
                     .collect()
             };
+            let rule_infos: Vec<Tokens> = self
+                .fields
+                .iter()
+                .flat_map(|f| f.rules.iter().map(move |r| (&f.column, &r.name)))
+                .map(|(column, rule)| quote!(#krate::validate::RuleInfo { column: #column, rule: #rule }))
+                .collect();
             let mut sync_blocks = blocks_of(false);
             // Model-level validators (D221): after the field rules, in the order written.
             for (path, contexts) in &self.validators {
@@ -2748,6 +2758,7 @@ impl<'a> Generator<'a> {
             });
             quote! {
                 const VALIDATED: bool = true;
+                const RULES: &'static [#krate::validate::RuleInfo] = &[#(#rule_infos),*];
                 fn __validate(
                     __d: &#p::Draft<'_, Self>,
                     __e: &mut #krate::error::ValidationErrors,

@@ -71,6 +71,23 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     const HOOKED: bool = false;
 
+    /// The `#[validate(..)]` rules the fields declare, in field order.
+    #[doc(hidden)]
+    const RULES: &'static [crate::validate::RuleInfo] = &[];
+
+    /// Every rule the model's fields declare (Rails `Model.validators`); a model-level
+    /// `validate = f` is not a validator.
+    #[must_use]
+    fn validators() -> &'static [crate::validate::RuleInfo] {
+        Self::RULES
+    }
+
+    /// The rules declared on one column (Rails `Model.validators_on(:name)`).
+    #[must_use]
+    fn validators_on<C: Column<Model = Self>>(_column: C) -> Vec<&'static crate::validate::RuleInfo> {
+        Self::RULES.iter().filter(|r| r.column == C::NAME).collect()
+    }
+
     /// Whether a field declares `#[validate(..)]`.
     #[doc(hidden)]
     const VALIDATED: bool = false;
@@ -896,6 +913,21 @@ pub trait Record: Keyed {
         Self: Writable,
     {
         crate::write::valid_record(self)
+    }
+
+    /// [`valid`](Self::valid) in a named context (Rails `valid?(:name)`): the rules without
+    /// `on` and the rules of that context.
+    ///
+    /// # Errors
+    /// The rules that failed.
+    fn valid_in(
+        &self,
+        context: impl crate::validate::ValidationContext,
+    ) -> std::result::Result<(), crate::error::ValidationErrors>
+    where
+        Self: Writable,
+    {
+        crate::write::valid_record_in(self, crate::validate::ValidationContext::mask(context))
     }
 
     /// Start a changeset for this record.

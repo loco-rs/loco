@@ -208,6 +208,24 @@ async fn associated_validation(db: &Db) -> Result<()> {
     let mut custom = ValidationErrors::new();
     custom.associated_with(Owner::items, results, "has bad items");
     assert_eq!(custom.on_relation(Owner::items).collect::<Vec<_>>(), ["has bad items"]);
+    // `validates_size_of :items, within: 1..2`.
+    for (len, expected) in [(0, Some(ErrorKind::TooShort { count: 1 })), (1, None), (2, None), (3, Some(ErrorKind::TooLong { count: 2 }))] {
+        let mut sized = ValidationErrors::new();
+        sized.size_of(Owner::items, len, Some(1), Some(2));
+        assert_eq!(sized.details().next().map(|(_, k, _)| k.clone()), expected, "len {len}");
+    }
+    // `validators` / `validators_on`, and `RecordInvalid#message`.
+    assert_eq!(Item::validators().len(), 1);
+    assert_eq!(Item::validators_on(Item::label).len(), 1);
+    assert_eq!(Item::validators_on(Item::owner_id).len(), 0);
+    assert_eq!(Booking::validators().len(), 1);
+    let mut two = ValidationErrors::new();
+    two.add_kind(Item::label, ErrorKind::Invalid);
+    two.add_kind(Item::label, ErrorKind::Blank);
+    assert_eq!(
+        two.record_invalid_message(),
+        "Validation failed: Label is invalid, Label can't be blank"
+    );
     let mut clean = ValidationErrors::new();
     clean.associated(Owner::items, [items[0].validate()]);
     assert!(clean.is_empty());

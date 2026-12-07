@@ -364,3 +364,12 @@ impl<'a, M: crate::model::Model> Validator<'a, M> {
         self.errors.borrow_mut().add_base("base", message);
     }
 }
+
+/// One declared `#[validate(..)]` rule (Rails `Model.validators`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RuleInfo {
+    /// The column's database name.
+    pub column: &'static str,
+    /// The rule: `presence`, `absence`, `length`, `range`, `unique`, `email`, ..
+    pub rule: &'static str,
+}

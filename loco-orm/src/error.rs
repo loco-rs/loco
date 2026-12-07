@@ -288,6 +288,12 @@ impl ValidationErrors {
             .map(|(_, kind, message)| (kind, message.as_str()))
     }
 
+    /// Rails' `RecordInvalid#message`: `Validation failed: ` and the full messages, joined by `, `.
+    #[must_use]
+    pub fn record_invalid_message(&self) -> String {
+        format!("Validation failed: {}", self.full_messages().join(", "))
+    }
+
     /// Move another set's failures in, after these (Rails `errors.merge!`).
     pub fn append(&mut self, mut other: Self) {
         self.errors.append(&mut other.errors);

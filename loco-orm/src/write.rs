@@ -401,8 +401,20 @@ pub fn validate_new_rules<M: Model>(
 pub(crate) fn valid_record<M: Model>(
     record: &M,
 ) -> Result<(), crate::error::ValidationErrors> {
+    valid_record_in(record, 0)
+}
+
+/// [`valid_record`] in the contexts of `mask` (0: the update context).
+pub(crate) fn valid_record_in<M: Model>(
+    record: &M,
+    mask: u64,
+) -> Result<(), crate::error::ValidationErrors> {
     let mut sets = Vec::new();
-    rules_phase::<M>(&mut Draft::updating(record, &mut sets).in_full())
+    rules_phase::<M>(
+        &mut Draft::updating(record, &mut sets)
+            .in_full()
+            .in_contexts(mask),
+    )
 }
 
 /// Like [`validate_new`], and the `unique` rules run their `SELECT` on `db`.
