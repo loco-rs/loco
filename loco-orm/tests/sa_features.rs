@@ -130,7 +130,12 @@ fn foreign_key_is_the_targets_database_column() {
     // `foreign_key = shop_ref` is a field of the target; the join reads its column, `shop_id`.
     snap(
         "has_many over a renamed column",
-        |d| Shop::query().left_join(Shop::items).select(Shop::id).to_sql(d),
+        |d| {
+            Shop::query()
+                .left_join(Shop::items)
+                .select(Shop::id)
+                .to_sql(d)
+        },
         r#"SELECT "sa_shops"."id" FROM "sa_shops" LEFT JOIN "sa_items" ON "sa_items"."shop_id" = "sa_shops"."id""#,
         r#"SELECT "sa_shops"."id" FROM "sa_shops" LEFT JOIN "sa_items" ON "sa_items"."shop_id" = "sa_shops"."id""#,
     );
@@ -139,7 +144,11 @@ fn foreign_key_is_the_targets_database_column() {
 /// `Edge.order(:source_id).first` and `.last`: the order is an argument of a keyless read.
 async fn guide_keyless_page(db: &Db) -> Result<()> {
     for (source, sink) in [(3, 1), (1, 2), (2, 3)] {
-        Edge::new().source_id(source).sink_id(sink).create(db).await?;
+        Edge::new()
+            .source_id(source)
+            .sink_id(sink)
+            .create(db)
+            .await?;
     }
     let first = Edge::query().first_in_order(Edge::source_id, db).await?;
     assert_eq!(first.map(|e| (e.source_id, e.sink_id)), Some((1, 2)));
@@ -158,7 +167,10 @@ async fn guide_through_page(db: &Db) -> Result<()> {
     let owner = Owner::new().name("o").create(db).await?;
     let red = Tag::new().label("red").create(db).await?;
     owner.assoc(Owner::tags).push(&red, db).await?;
-    let blue = owner.assoc(Owner::tags).create(Tag::new().label("blue"), db).await?;
+    let blue = owner
+        .assoc(Owner::tags)
+        .create(Tag::new().label("blue"), db)
+        .await?;
     let mut labels: Vec<String> = Owner::query()
         .with(Owner::tags)
         .one(db)
@@ -246,8 +258,18 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
-    for table in ["sa_items", "sa_shops", "sa_books", "sa_links", "sa_tags", "sa_owners", "sa_edges"] {
-        raw::execute(&format!("DROP TABLE {table}")).run(&db).await?;
+    for table in [
+        "sa_items",
+        "sa_shops",
+        "sa_books",
+        "sa_links",
+        "sa_tags",
+        "sa_owners",
+        "sa_edges",
+    ] {
+        raw::execute(&format!("DROP TABLE {table}"))
+            .run(&db)
+            .await?;
     }
     Ok(())
 }
