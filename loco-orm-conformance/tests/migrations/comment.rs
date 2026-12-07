@@ -1,7 +1,7 @@
-//! `comment_test.rb`, the reflection rows (D120). Comments exist on PostgreSQL only; a blank
-//! comment is no comment. loco-orm comments columns (`comment(..)`), not tables or indexes, so
-//! the table and index comments of the setup are left out; the rows below read column comments
-//! and the (comment-less) indexes back through `db.schema()`.
+//! `comment_test.rb`, the reflection rows (D120, D229). Comments exist on PostgreSQL only; a
+//! blank comment is no comment. loco-orm comments columns (`comment(..)`), tables
+//! (`t.comment(..)`, `change_table_comment`) and indexes (`IndexBuilder::comment`); the rows
+//! below read them back through `db.schema()` and the schema dump.
 use loco_orm::reflect::Reflect;
 use loco_orm_conformance::ar::assoc::s2::rails_type;
 use loco_orm_conformance::mig::{Mig, Sym};

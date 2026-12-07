@@ -1,10 +1,11 @@
 //! `migration/unique_constraint_test.rb` (PostgreSQL only).
 //!
-//! loco-orm has no `UNIQUE` *constraint* DDL (`add_unique_constraint`, `t.unique_constraint`,
-//! deferrable constraints): a unique key is a unique index (`IndexBuilder::unique`). The
-//! reflection side exists (`db.schema().unique_constraints`), and the PostgreSQL fixture
-//! `test_unique_constraints` already carries the four constraints, so `test_unique_constraints`
-//! reads them. The schema-scoped row is a gap (`reflect-schema-qualified`).
+//! `add_unique_constraint` / `remove_unique_constraint` (D229) add and drop a named `UNIQUE`
+//! constraint, with `deferrable` (`Deferral::Immediate` or `Deferral::Deferred`) and
+//! `using_index`; `t.unique_constraint` does the same inside `create_table`. Reflection reads
+//! them back through `db.schema().unique_constraints`. SQLite has no such DDL, so the
+//! operations are `Error::Unsupported` there. The schema-scoped row is a gap
+//! (`reflect-schema-qualified`).
 use loco_orm_conformance::mig::Sym;
 use loco_orm_conformance::ser::Ser;
 use loco_orm_conformance::oracle::Dialect;

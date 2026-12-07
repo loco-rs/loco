@@ -1829,44 +1829,114 @@ async fn migration__test_copied_migrations_at_timestamp_boundary_are_valid() {
     unreachable!("known gap: migration-files-runtime");
 }
 
-/// A model names its table in full: there is no model-level `table_name_prefix` / `table_name_suffix` for `proper_table_name(model)` to read (`model-table-name-affixes`).
+/// `proper_table_name(name)` through `TableNames`. Only the model-class form
+/// (`proper_table_name(reminder_class)`, which reads the model's own `table_name_prefix`) is a gap
+/// (`model-table-name-affixes`): a loco-orm model names its table in full, so L848, L850 and L858
+/// have no equivalent call and stay unchecked.
 #[tokio::test]
 async fn migration__test_proper_table_name_on_migration() {
-    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "model-table-name-affixes")
-        || loco_orm_conformance::oracle::known_gap(
-            loco_orm_conformance::oracle::Dialect::Postgres,
-            "model-table-name-affixes",
-        )
-    {
-        return;
-    }
-    unreachable!("known gap: model-table-name-affixes");
+    let _cx = Cx::new(&[]).await;
+    // No prefix or suffix: `"table"` and `:table` (one string in Rust) come back unchanged.
+    let plain = TableNames::new("", "");
+    check("L846", &plain.table("table"));
+    check("L847", &plain.table("table"));
+    // `ActiveRecord::Base.table_name_prefix = "prefix_"`, `table_name_suffix = "_suffix"`.
+    let affixed = TableNames::new("prefix_", "_suffix");
+    check("L867", &affixed.table("table"));
+    check("L868", &affixed.table("table"));
 }
 
-/// `assert_queries_count(n, include_schema: true)` counts Rails' own column lookup; loco-orm reads the column from the replayed catalog and sends no query for it (`bulk-schema-introspection-count`).
+/// The behaviour of the bulk `change`s. Only `assert_queries_count(3, include_schema: true)`
+/// (L1433) is a gap (`bulk-schema-introspection-count`): Rails counts its own column lookup,
+/// loco-orm reads the column from the replayed catalog and sends no query for it.
 #[tokio::test]
 async fn migration__test_changing_columns() {
-    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "bulk-schema-introspection-count")
-        || loco_orm_conformance::oracle::known_gap(
-            loco_orm_conformance::oracle::Dialect::Postgres,
-            "bulk-schema-introspection-count",
-        )
-    {
+    if rails_skipped() {
         return;
     }
-    unreachable!("known gap: bulk-schema-introspection-count");
+    let mut m = delete_me().await;
+    bulk(&mut m, |t| {
+        t.string("name").null();
+        t.date("birthdate").null();
+    })
+    .await;
+    let before = columns(&m).await;
+    check(
+        "L1421",
+        &before
+            .iter()
+            .find(|c| c.name == "name")
+            .and_then(|c| c.default_text().map(str::to_owned)),
+    );
+    check(
+        "L1422",
+        &before
+            .iter()
+            .find(|c| c.name == "birthdate")
+            .map(|c| Sym::new(rails_type(c.ty))),
+    );
+    bulk(&mut m, |t| {
+        t.change("name", |c| {
+            c.string().null().default("NONAME");
+        });
+        t.change("birthdate", |c| {
+            c.datetime().null().comment("This is a comment");
+        });
+    })
+    .await;
+    let after = columns(&m).await;
+    let name = after.iter().find(|c| c.name == "name");
+    let birthdate = after.iter().find(|c| c.name == "birthdate");
+    check("L1440", &name.and_then(|c| c.default_text().map(str::to_owned)));
+    check("L1441", &birthdate.map(|c| Sym::new(rails_type(c.ty))));
+    check("L1442", &birthdate.and_then(|c| c.comment.clone()));
 }
 
-/// `assert_queries_count(n, include_schema: true)` counts Rails' own column lookup; loco-orm reads the column from the replayed catalog and sends no query for it (`bulk-schema-introspection-count`).
+/// The behaviour of the bulk `change`s and `change_null(.., false, 0)`. Only
+/// `assert_queries_count(5, include_schema: true)` (L1464) is a gap
+/// (`bulk-schema-introspection-count`), as in `test_changing_columns`.
 #[tokio::test]
 async fn migration__test_changing_column_null_with_default() {
-    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "bulk-schema-introspection-count")
-        || loco_orm_conformance::oracle::known_gap(
-            loco_orm_conformance::oracle::Dialect::Postgres,
-            "bulk-schema-introspection-count",
-        )
-    {
+    if rails_skipped() {
         return;
     }
-    unreachable!("known gap: bulk-schema-introspection-count");
+    let mut m = delete_me().await;
+    bulk(&mut m, |t| {
+        t.string("name").null();
+        t.integer("age").null();
+        t.date("birthdate").null();
+    })
+    .await;
+    let before = columns(&m).await;
+    check(
+        "L1452",
+        &before
+            .iter()
+            .find(|c| c.name == "name")
+            .and_then(|c| c.default_text().map(str::to_owned)),
+    );
+    check(
+        "L1453",
+        &before
+            .iter()
+            .find(|c| c.name == "birthdate")
+            .map(|c| Sym::new(rails_type(c.ty))),
+    );
+    bulk(&mut m, |t| {
+        t.change("name", |c| {
+            c.string().null().default("NONAME");
+        });
+        t.change("birthdate", |c| {
+            c.datetime().null();
+        });
+        t.change_null("age", false).backfill(0);
+    })
+    .await;
+    let after = columns(&m).await;
+    let name = after.iter().find(|c| c.name == "name");
+    let birthdate = after.iter().find(|c| c.name == "birthdate");
+    let age = after.iter().find(|c| c.name == "age");
+    check("L1472", &name.and_then(|c| c.default_text().map(str::to_owned)));
+    check("L1473", &birthdate.map(|c| Sym::new(rails_type(c.ty))));
+    check("L1474", &age.map(|c| c.null));
 }
