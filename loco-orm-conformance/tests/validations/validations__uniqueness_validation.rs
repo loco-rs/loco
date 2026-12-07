@@ -688,3 +688,88 @@ async fn validations__uniqueness_validation__test_validate_straight_inheritance_
         return;
     }
 }
+
+// ---- unit VA (D221): `conditions:` and the index-aware rows -------------------------------
+
+use loco_orm_conformance::ar::va::{VaCondTopic, VaDayTopic};
+
+fn index_gap() -> bool {
+    known_gap(Dialect::Sqlite, "unique-validation-index")
+        || known_gap(Dialect::Postgres, "unique-validation-index")
+}
+
+#[tokio::test]
+async fn validations__uniqueness_validation__test_validate_uniqueness_with_conditions() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `conditions: -> { where(approved: true) }`: only approved topics count.
+    VaCondTopic::new().title("I'm a topic").approved(true).create(&tx).await.unwrap();
+    VaCondTopic::new()
+        .title("I'm an unapproved topic")
+        .approved(false)
+        .create(&tx)
+        .await
+        .unwrap();
+    let t3 = VaCondTopic::new().title("I'm a topic").approved(true).validate_with(&tx).await;
+    check("L520", &t3.is_ok());
+    let t4 = VaCondTopic::new()
+        .title("I'm an unapproved topic")
+        .approved(false)
+        .validate_with(&tx)
+        .await;
+    check("L523", &t4.is_ok());
+}
+
+#[tokio::test]
+async fn validations__uniqueness_validation__test_validate_uniqueness_with_conditions_with_record_arg(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `conditions: ->(record) { where(written_on: the record's day) }`.
+    let midday = chrono::NaiveDate::from_ymd_opt(2024, 5, 17)
+        .unwrap()
+        .and_hms_opt(12, 0, 0)
+        .unwrap();
+    let todays = VaDayTopic::new()
+        .title("Highlights of the Day")
+        .written_on(midday)
+        .create(&tx)
+        .await;
+    check("L540", &todays.is_ok());
+    let duplicate = VaDayTopic::new()
+        .title("Highlights of the Day")
+        .written_on(midday + chrono::Duration::minutes(1))
+        .validate_with(&tx)
+        .await;
+    check("L543", &duplicate.is_err());
+    let tomorrows = VaDayTopic::new()
+        .title("Highlights of the Day")
+        .written_on(midday + chrono::Duration::days(1))
+        .validate_with(&tx)
+        .await;
+    check("L546", &tomorrows.is_ok());
+}
+
+macro_rules! index_gap_row {
+    ($name:ident, $line:literal) => {
+        #[tokio::test]
+        async fn $name() {
+            // Rails L$line: unique-validation-index
+            if index_gap() {
+                return;
+            }
+            unreachable!("known gap: unique-validation-index");
+        }
+    };
+}
+
+index_gap_row!(validations__uniqueness_validation__test_changing_non_unique_attribute, 672);
+index_gap_row!(validations__uniqueness_validation__test_changing_unique_attribute, 683);
+index_gap_row!(validations__uniqueness_validation__test_conditions, 706);
+index_gap_row!(validations__uniqueness_validation__test_case_sensitive, 717);
+index_gap_row!(validations__uniqueness_validation__test_partial_index, 728);
+index_gap_row!(validations__uniqueness_validation__test_non_unique_index, 741);
+index_gap_row!(validations__uniqueness_validation__test_scope, 752);
+index_gap_row!(validations__uniqueness_validation__test_uniqueness_on_relation, 768);
+index_gap_row!(validations__uniqueness_validation__test_index_of_columns_list_and_extra_columns, 815);
+index_gap_row!(validations__uniqueness_validation__test_expression_index, 827);

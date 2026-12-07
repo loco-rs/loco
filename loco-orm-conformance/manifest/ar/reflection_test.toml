@@ -11,9 +11,9 @@ area = "associations"
 ruby = "test_human_name"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(i18n-messages)"
-decision = "D61"
-tags = ["was:na(R14)"]
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:i18n-backend", "was:na(R14)"]
 
 [[test]]
 id = "reflection__test_read_attribute_names"
@@ -99,9 +99,9 @@ area = "associations"
 ruby = "test_human_name_for_column"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(i18n-messages)"
-decision = "D61"
-tags = ["was:na(R14)"]
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:i18n-backend", "was:na(R14)"]
 
 [[test]]
 id = "reflection__test_integer_columns"

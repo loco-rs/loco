@@ -12,11 +12,11 @@ mod validations__absence_validation;
 /// `validations/association_validation_test.rb`: 10 manifest rows, 1 `port`.
 mod validations__association_validation;
 /// `validations/i18n_generate_message_validation_test.rb`: 11 manifest rows, 0 `port`.
-mod validations__i18n_generate_message_validation {}
+mod validations__i18n_generate_message_validation;
 /// `validations/i18n_validation_test.rb`: 4 manifest rows, 0 `port`.
 mod validations__i18n_validation {}
 /// `validations/length_validation_test.rb`: 5 manifest rows, 0 `port`.
-mod validations__length_validation {}
+mod validations__length_validation;
 /// `validations/numericality_validation_test.rb`: 14 manifest rows, 1 `port`.
 mod validations__numericality_validation;
 /// `validations/presence_validation_test.rb`: 8 manifest rows, 2 `port`.

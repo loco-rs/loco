@@ -11,9 +11,9 @@ area = "validations"
 ruby = "test_validates_associated_many"
 class = "AssociationValidationTest"
 kind = "def"
-status = "deferred(validates-associated)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D221"
+tags = ["va:was:deferred(validates-associated)", "was:na(R18)"]
 
 [[test]]
 id = "validations__association_validation__test_validates_associated_one"
@@ -22,9 +22,9 @@ area = "validations"
 ruby = "test_validates_associated_one"
 class = "AssociationValidationTest"
 kind = "def"
-status = "deferred(validates-associated)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D221"
+tags = ["va:was:deferred(validates-associated)", "was:na(R18)"]
 
 [[test]]
 id = "validations__association_validation__test_validates_associated_marked_for_destruction"
@@ -44,9 +44,9 @@ area = "validations"
 ruby = "test_validates_associated_without_marked_for_destruction"
 class = "AssociationValidationTest"
 kind = "def"
-status = "deferred(validates-associated)"
-decision = "D61"
-tags = ["was:na(R18)", "t1e:was:deferred(autosave)"]
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:associated-takes-results", "va:was:deferred(validates-associated)", "was:na(R18)", "t1e:was:deferred(autosave)"]
 
 [[test]]
 id = "validations__association_validation__test_validates_associated_with_custom_message_using_quotes"
@@ -55,9 +55,9 @@ area = "validations"
 ruby = "test_validates_associated_with_custom_message_using_quotes"
 class = "AssociationValidationTest"
 kind = "def"
-status = "deferred(validates-associated)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D221"
+tags = ["va:was:deferred(validates-associated)", "was:na(R18)"]
 
 [[test]]
 id = "validations__association_validation__test_validates_associated_missing"
@@ -96,9 +96,9 @@ area = "validations"
 ruby = "test_validates_associated_with_custom_context"
 class = "AssociationValidationTest"
 kind = "def"
-status = "deferred(validation-contexts)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D221"
+tags = ["va:was:deferred(validation-contexts)", "was:na(R18)"]
 
 [[test]]
 id = "validations__association_validation__test_validates_associated_with_create_context"
@@ -107,6 +107,6 @@ area = "validations"
 ruby = "test_validates_associated_with_create_context"
 class = "AssociationValidationTest"
 kind = "def"
-status = "deferred(validation-contexts)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D221"
+tags = ["va:was:deferred(validation-contexts)", "was:na(R18)"]
