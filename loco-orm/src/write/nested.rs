@@ -322,9 +322,22 @@ where
     /// a presence rule accepts it, a rule on the key's value (`range`, `format`) is not meaningful here.
     fn as_validated(mut values: Vec<(&'static str, Bind)>) -> Vec<(&'static str, Bind)> {
         if R::KIND != "belongs_to" && <R::Inv as Inverse<R>>::info().is_some() {
-            let column = one_hop::<R>().to_col;
-            if !values.iter().any(|(name, _)| *name == column) {
-                values.push((column, Bind::I64(0)));
+            for column in one_hop::<R>().to_cols() {
+                if !values.iter().any(|(name, _)| *name == column) {
+                    // The stand-in has the column's own width: a rule reads the value back as the field's type.
+                    let logical = <R::Target as Model>::COLUMNS
+                        .iter()
+                        .find(|c| c.name == column)
+                        .map(|c| c.logical);
+                    values.push((
+                        column,
+                        match logical {
+                            Some(crate::types::LogicalType::Integer) => Bind::I32(0),
+                            Some(crate::types::LogicalType::SmallInt) => Bind::I16(0),
+                            _ => Bind::I64(0),
+                        },
+                    ));
+                }
             }
         }
         values
@@ -706,14 +719,14 @@ where
                         vals.push((super::SKIP_VALIDATION, Bind::Bool(true)));
                     }
                     let saved = insert_in::<R::Target, E>(vals, db).await?;
-                    values.push((hop.from_col, saved.key().to_bind()));
+                    values.extend(super::assoc::linked_sets::<R>(&hop, &saved));
                 }
                 Op::Update(record, vals) => {
                     let saved = write_columns::<R::Target, E>(&record, vals, skip, db).await?;
-                    values.push((hop.from_col, saved.key().to_bind()));
+                    values.extend(super::assoc::linked_sets::<R>(&hop, &saved));
                 }
                 Op::Destroy(record) => {
-                    values.push((hop.from_col, null_bind::<M>(hop.from_col)));
+                    values.extend(hop.from_cols().into_iter().map(|c| (c, null_bind::<M>(c))));
                     self.doomed = Some(record);
                 }
             }

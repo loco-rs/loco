@@ -1,0 +1,18 @@
+error[E0271]: type mismatch resolving `<iris as Relation>::Source == Post`
+  --> tests/ui/au_autosave_marker_other_model.rs:23:24
+   |
+23 |         chain.autosave(Eye::iris);
+   |               -------- ^^^^^^^^^ type mismatch resolving `<iris as Relation>::Source == Post`
+   |               |
+   |               required by a bound introduced by this call
+   |
+note: expected this to be `Post`
+  --> tests/ui/au_autosave_marker_other_model.rs:11:12
+   |
+11 | pub struct Eye {
+   |            ^^^
+note: required by a bound in `loco_orm::Chain::<M>::autosave`
+  --> src/write/callbacks.rs
+   |
+   |     pub fn autosave<R: crate::load::Relation<Source = M>>(&mut self, _relation: R) -> &mut Self {
+   |                                              ^^^^^^^^^^ required by this bound in `Chain::<M>::autosave`

@@ -20,6 +20,8 @@ use loco_orm_conformance::ar::assoc::s1::{
 };
 use loco_orm_conformance::ar::assoc::t1::hmt::Person as HmtPerson;
 use loco_orm_conformance::ar::assoc::k1 as k;
+use loco_orm_conformance::ar::assoc::t4::Category as T4Category;
+use loco_orm_conformance::ar::cr::CrAuthor2;
 use loco_orm_conformance::ar::assoc::w1::*;
 use loco_orm_conformance::ar::assoc::c2::{
     CClub, CCompany, CMember, CMembership, CPerson, CPersonNullify, CPost, CReference,

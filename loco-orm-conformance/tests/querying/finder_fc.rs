@@ -2,6 +2,7 @@
 //! eager-load rows, and the raw-connection reads of the remainder.
 
 use loco_orm_conformance::ar::assoc::en::EnCompany;
+use loco_orm_conformance::ar::cr::{CrBook, CrReview};
 use loco_orm_conformance::ar::assoc::i2::{Car, Tire};
 use loco_orm_conformance::ar::assoc::j1;
 use loco_orm_conformance::fixtures;
@@ -20,6 +21,8 @@ const CPK_BOOKS: &[&str] = &["cpk_books", "cpk_reviews"];
 /// `cpk_books(:cpk_great_author_first_book)` and `(:cpk_great_author_second_book)`.
 const FIRST_BOOK: (i32, i32) = (550_090_038, 342_015_473);
 const SECOND_BOOK: (i32, i32) = (550_090_038, 385_957_113);
+/// `cpk_books(:cpk_book_with_generated_pk)`.
+const GENERATED_BOOK: (i32, i32) = (737_290_635, 400_839_447);
 
 #[tokio::test]
 async fn finder__test_find_with_a_single_composite_primary_key() {
@@ -95,21 +98,36 @@ async fn finder__test_find_with_a_multiple_sets_of_composite_primary_key_wrapped
 
 #[tokio::test]
 async fn finder__test_find_by_with_composite_primary_key() {
-    // `Cpk::Review.find_by(book: book)`: `belongs_to :book` over the composite foreign key
-    // `[:author_id, :number]`; a relation over a composite key is a compile error (D187).
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
+    // `Cpk::Review.find_by(book: book)`: `where(book:)` over the foreign key `(author_id, number)`.
+    let cx = Cx::new(CPK_BOOKS).await;
+    let tx = cx.tx().await;
+    let book = CrBook::find((Id::new(i64::from(GENERATED_BOOK.0)), GENERATED_BOOK.1), &tx).await.unwrap();
+    let review = CrReview::query()
+        .filter(CrReview::book.is(&book).unwrap())
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L2112", &review);
 }
 
 #[tokio::test]
 async fn finder__test_find_by_with_composite_primary_key_and_query_caching() {
-    // The same `find_by(book:)` inside `Cpk::Review.cache`.
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
+    let cx = Cx::new(CPK_BOOKS).await;
+    let tx = cx.tx().await;
+    let book = CrBook::find((Id::new(i64::from(GENERATED_BOOK.0)), GENERATED_BOOK.1), &tx).await.unwrap();
+    let cache = Cached::new(&tx);
+    let (_, sql) = capture(async {
+        let find = || async {
+            CrReview::query()
+                .filter(CrReview::book.is(&book)?)
+                .first(&cache)
+                .await
+        };
+        find().await?;
+        find().await
+    })
+    .await;
+    check("L2119", &sql.statements.len());
 }
 
 /// `honda.tires.create!` and `zyke.tires.create!`: the tires the scope finders look for.

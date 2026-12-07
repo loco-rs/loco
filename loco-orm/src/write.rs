@@ -11,7 +11,8 @@ pub use assoc::{
     BelongsToOf, Built, Collection, CollectionIds, HabtmOf, HasManyOf, HasOneOf, Joined, Owns, PartialRow,
     MorphVia, RelOf, ThroughJoin, ThroughManyOf, ThroughOneOf, ThroughSource,
 };
-pub use graph::{Belongs, BelongsBoth, BelongsMorph, Destroy, Graph, HabtmKid, Has, IntoChild, Kid, Kids, Parent, Pending, SetIds};
+pub(crate) use graph::validates as validates_children;
+pub use graph::{Belongs, BelongsBoth, BelongsMorph, Destroy, Graph, HabtmKid, Has, IntoChild, Kid, Kids, Member, Owner, Parent, Pending, SetIds, Through};
 pub use nested::{
     nested_flag, nested_key, nested_nullable, IntoEntries, Nested, NestedMany, NestedModel,
     NestedParams, NestedRel,
@@ -179,6 +180,11 @@ where
 {
     let names: Vec<&'static str> = given.iter().map(|(name, _)| *name).collect();
     let stored = insert::<M, E>(given, db).await?;
+    Ok(saved_of_insert::<M>(&names, stored))
+}
+
+/// What an insert of a row given `names` changed (Rails `saved_changes` after `create`).
+pub(crate) fn saved_of_insert<M: Model>(names: &[&'static str], stored: M) -> Saved<M> {
     let nulls: Vec<Bind> = M::COLUMNS.iter().map(|c| Bind::Null(c.logical)).collect();
     let now = stored.__binds();
     let changes = dirty::diff::<M>(
@@ -194,7 +200,7 @@ where
             })
             .map(|(c, bind)| (c.name, Some(bind))),
     );
-    Ok(Saved::new(stored, changes))
+    Saved::new(stored, changes)
 }
 
 /// [`insert`] without the default scope's values: the caller has settled every column
@@ -397,6 +403,26 @@ pub fn validate_new_rules<M: Model>(
     }
 }
 
+/// Rails `valid?` on a stored record: every rule over every column (no query rules).
+pub(crate) fn valid_record<M: Model>(
+    record: &M,
+) -> Result<(), crate::error::ValidationErrors> {
+    valid_record_in(record, 0)
+}
+
+/// [`valid_record`] in the contexts of `mask` (0: the update context).
+pub(crate) fn valid_record_in<M: Model>(
+    record: &M,
+    mask: u64,
+) -> Result<(), crate::error::ValidationErrors> {
+    let mut sets = Vec::new();
+    rules_phase::<M>(
+        &mut Draft::updating(record, &mut sets)
+            .in_full()
+            .in_contexts(mask),
+    )
+}
+
 /// Like [`validate_new`], and the `unique` rules run their `SELECT` on `db`.
 #[doc(hidden)]
 pub async fn validate_new_with<M: Model, E: Executor>(
@@ -552,6 +578,9 @@ pub async fn unique_taken<M: Model, E: Executor>(
         };
         ast.and_filter(same(name, value, false));
     }
+    if let Some(conditions) = &spec.conditions {
+        ast.and_filter(conditions.clone());
+    }
     crate::query::exists_rows::<E>(ast, false, db).await
 }
 
@@ -570,10 +599,24 @@ pub(crate) fn check_rows<M: Model>(rows: &mut [Vec<(&'static str, Bind)>]) -> Re
     Ok(())
 }
 
-async fn insert_in<M, E>(mut given: Vec<(&'static str, Bind)>, db: &E) -> Result<M>
+async fn insert_in<M, E>(given: Vec<(&'static str, Bind)>, db: &E) -> Result<M>
 where
     M: Model,
     E: Executor,
+{
+    insert_in_with::<M, E, callbacks::NoKids>(given, db, &mut callbacks::NoKids).await
+}
+
+/// [`insert_in`], handing `kids` control at each `autosave(relation)` marker of the model's chain.
+async fn insert_in_with<M, E, K>(
+    mut given: Vec<(&'static str, Bind)>,
+    db: &E,
+    kids: &mut K,
+) -> Result<M>
+where
+    M: Model,
+    E: Executor,
+    K: callbacks::Interleaved<M>,
 {
     let (skip, contexts) = take_marks(&mut given);
     if M::HOOKED {
@@ -607,7 +650,7 @@ where
     if M::COUNTS {
         record.__count_parents(None, 1, db).await?;
     }
-    settle::<M, E>(&record, Op::Create, db, pending).await?;
+    settle_with::<M, E, K>(&record, Op::Create, db, pending, kids).await?;
     Ok(record)
 }
 
@@ -722,8 +765,7 @@ where
     let [hop] = hops.as_slice() else {
         return Ok(());
     };
-    let filter =
-        Node::column(hop.to_table, hop.to_col).binary(BinOp::Eq, Node::Bind(key.to_bind()));
+    let filter = hop.to_eq(hop.to_table, key.to_bind());
     touch_rows::<R::Target, E>(filter, db).await
 }
 
@@ -836,11 +878,17 @@ where
     let Some(key) = R::source_key(source) else {
         return Ok(());
     };
-    let query = crate::query::related_query::<R>(&key);
+    let mut query = crate::query::related_query::<R>(&key);
+    // The parent is really deleted (or force-deleted): so are its children, soft-deleted
+    // ones too. A soft-deleted parent soft-deletes its soft children (D215).
+    let really = forcing(db);
+    if really {
+        query = query.lifted();
+    }
     match how {
         Dependent::Delete => {
             for child in query.all(db).await? {
-                delete_record::<R::Target, E>(&child, db).await?;
+                delete_mode::<R::Target, E>(&child, db, really).await?;
             }
             Ok(())
         }
@@ -867,16 +915,20 @@ where
                     dialect: db.dialect(),
                 });
             };
-            let mut filter =
-                Node::column(hop.to_table, hop.to_col).binary(BinOp::Eq, Node::Bind(key.to_bind()));
+            let mut filter = hop.to_eq(hop.to_table, key.to_bind());
             if let Some(why) = hop.scope.pending {
                 return Err(Error::Unsupported {
                     feature: why,
                     dialect: db.dialect(),
                 });
             }
-            if let Some(scope) = &hop.scope.filter {
-                filter = filter.and(scope.clone());
+            let scope = if really {
+                crate::query::lift_soft_node::<R::Target>(hop.scope.filter.clone())
+            } else {
+                hop.scope.filter.clone()
+            };
+            if let Some(scope) = scope {
+                filter = filter.and(scope);
             }
             if let Some((table, column, stored)) = hop.extra {
                 filter = filter.and(
@@ -884,7 +936,20 @@ where
                         .binary(BinOp::Eq, Node::Bind(Bind::Text(stored.to_owned()))),
                 );
             }
-            let statement = if how == Dependent::DeleteAll {
+            let soft = <R::Target as Model>::SOFT_DELETE.filter(|_| !really);
+            let statement = if let (Dependent::DeleteAll, Some(marker)) = (how, soft) {
+                // `delete_all` on a soft target sets the marker, as the target's own
+                // `delete_all` does.
+                crate::render::update(
+                    &UpdateAst {
+                        table: hop.to_table,
+                        sets: soft_sets::<R::Target>(marker, db.now()),
+                        filter: Some(filter),
+                        returning: Vec::new(),
+                    },
+                    db.dialect(),
+                )?
+            } else if how == Dependent::DeleteAll {
                 crate::render::delete(
                     &DeleteAst {
                         table: hop.to_table,
@@ -893,12 +958,17 @@ where
                     db.dialect(),
                 )?
             } else {
-                let logical = <R::Target as Model>::COLUMNS
-                    .iter()
-                    .find(|c| c.name == hop.to_col)
-                    .map_or(LogicalType::BigInt, |c| c.logical);
-                // SINGLE-COLUMN ASSUMPTION (D207): the key is one column, `hop.to_col`.
-                let mut sets = vec![(hop.to_col, Node::Bind(Bind::Null(logical)))];
+                let mut sets: Vec<(&'static str, Node)> = hop
+                    .to_cols()
+                    .into_iter()
+                    .map(|column| {
+                        let logical = <R::Target as Model>::COLUMNS
+                            .iter()
+                            .find(|c| c.name == column)
+                            .map_or(LogicalType::BigInt, |c| c.logical);
+                        (column, Node::Bind(Bind::Null(logical)))
+                    })
+                    .collect();
                 if let Some((table, column, _)) = hop.extra
                     && table == hop.to_table
                 {
@@ -952,6 +1022,12 @@ where
             dialect: db.dialect(),
         });
     };
+    if join.is_composite() || first.is_composite() {
+        return Err(Error::Unsupported {
+            feature: "`dependent` on a `through` over a composite foreign key",
+            dialect: db.dialect(),
+        });
+    }
     if let Some(why) = join.scope.pending {
         return Err(Error::Unsupported {
             feature: why,
@@ -971,8 +1047,7 @@ where
             Ok(())
         }
         _ => {
-            let mut filter = Node::column(join.to_table, join.to_col)
-                .binary(BinOp::Eq, Node::Bind(key.to_bind()));
+            let mut filter = join.to_eq(join.to_table, key.to_bind());
             if let Some(scope) = &join.scope.filter {
                 filter = filter.and(scope.clone());
             }
@@ -1042,6 +1117,17 @@ async fn settle<M: Model, E: Executor>(
     db: &E,
     pending: callbacks::Staged<M>,
 ) -> Result<()> {
+    settle_with::<M, E, callbacks::NoKids>(record, op, db, pending, &mut callbacks::NoKids).await
+}
+
+/// [`settle`], with `kids` saved where the chain says (D209).
+async fn settle_with<M: Model, E: Executor, K: callbacks::Interleaved<M>>(
+    record: &M,
+    op: Op,
+    db: &E,
+    pending: callbacks::Staged<M>,
+    kids: &mut K,
+) -> Result<()> {
     if !M::HOOKED {
         return Ok(());
     }
@@ -1051,7 +1137,7 @@ async fn settle<M: Model, E: Executor>(
     if let Some(chain) = M::__chain() {
         match op {
             Op::Delete => chain.finish_destroy(record, pending)?,
-            _ => chain.finish(record, op, pending)?,
+            _ => chain.finish_with(record, op, pending, kids, db).await?,
         }
     }
     record.__after_write(op, db).await
@@ -1553,7 +1639,8 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     /// differs no statement is sent. `Error::NotFound` when the row is gone. On a model
     /// with a `#[lock_version]` the statement also checks the version the record was
     /// read with and bumps it; a record that was written in between is `Error::Stale`.
-    // TODO(spec §6.8): validation.
+    // Validation (D221): changed-column rules, `unique` and model-level validators run first
+    // (`update_in`), so a failing changeset sends no statement.
     pub async fn update<E>(self, db: &E) -> Result<M>
     where
         E: Executor + Suits<M::Write>,
@@ -1730,6 +1817,15 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     }
 
     async fn update_in<E: Executor>(self, db: &E) -> Result<(M, Vec<AttributeChange<M>>)> {
+        self.update_in_with(db, &mut callbacks::NoKids).await
+    }
+
+    /// [`update_in`](Self::update_in), handing `kids` control at each `autosave(relation)` marker.
+    async fn update_in_with<E: Executor, K: callbacks::Interleaved<M>>(
+        self,
+        db: &E,
+        kids: &mut K,
+    ) -> Result<(M, Vec<AttributeChange<M>>)> {
         let Self {
             mut sets,
             target,
@@ -1786,7 +1882,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         if sets.is_empty() {
             // Nothing differs: no statement, but the write still happened as far as
             // the hooks are concerned (Rails runs the save callbacks too).
-            settle::<M, E>(&record, Op::Update, db, pending).await?;
+            settle_with::<M, E, K>(&record, Op::Update, db, pending, kids).await?;
             return Ok((record, Vec::new()));
         }
         if !no_touch && M::RECORD_TIMESTAMPS {
@@ -1822,7 +1918,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         if M::COUNTS {
             stored.__count_parents(Some(&record), 0, db).await?;
         }
-        settle::<M, E>(&stored, Op::Update, db, pending).await?;
+        settle_with::<M, E, K>(&stored, Op::Update, db, pending, kids).await?;
         let changes = dirty::diff::<M>(
             &record.__binds(),
             M::COLUMNS
@@ -2038,7 +2134,10 @@ fn bulk_filter<M: Model>(
     // A limit says how many rows are meant, as a filter does.
     let limited = query.limit.is_some() || query.offset.is_some();
     if !limited {
-        filtered(&query, operation)?;
+        // The soft-delete term is on every query: it does not say which rows are meant.
+        let mut asked = query.clone();
+        crate::query::lift_soft_delete::<M>(&mut asked);
+        filtered(&asked, operation)?;
     }
     if !limited && !grouped && query.joins.is_empty() {
         return Ok(query.filter);
@@ -2088,9 +2187,34 @@ const fn filtered(query: &SelectAst, operation: &'static str) -> Result<()> {
 }
 
 pub(crate) async fn delete_record<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
+    delete_mode::<M, E>(record, db, false).await
+}
+
+/// `force_delete`: a real `DELETE` on a `#[soft_delete]` model, and for its `dependent`
+/// children too (D215).
+pub(crate) async fn force_delete_record<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
+    delete_mode::<M, E>(record, db, true).await
+}
+
+/// The table name a force delete leaves in the transaction's `deleting` list, so the
+/// `dependent` cascade under it really deletes (D215).
+const FORCING: &str = "\0force";
+
+/// Whether the cascade this executor runs belongs to a delete that removes rows for real:
+/// a `force_delete`, or the delete of a model that is not soft (D215).
+fn forcing<E: Executor>(db: &E) -> bool {
+    db.__deleting().is_some_and(|rows| {
+        rows.lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .iter()
+            .any(|(table, _)| *table == FORCING)
+    })
+}
+
+async fn delete_mode<M: Keyed, E: Executor>(record: &M, db: &E, force: bool) -> Result<()> {
     match pool_of::<M, E>(db) {
         Some(pool) => {
-            pool.transaction(async |tx| delete_in::<M, _>(record, tx).await)
+            pool.transaction(async |tx| delete_in::<M, _>(record, tx, force).await)
                 .await
         }
         // A delete that runs dependents is several statements: inside an open transaction it
@@ -2098,7 +2222,7 @@ pub(crate) async fn delete_record<M: Keyed, E: Executor>(record: &M, db: &E) -> 
         // (Rails' `destroy` returns false and leaves every row as it was).
         None if M::DEPENDENTS || M::DEPENDENTS_AFTER => match db.__savepoint().await? {
             Some(savepoint) => {
-                let outcome = delete_in::<M, _>(record, &savepoint).await;
+                let outcome = delete_in::<M, _>(record, &savepoint, force).await;
                 if outcome.is_ok() {
                     savepoint.commit().await?;
                 } else {
@@ -2107,15 +2231,15 @@ pub(crate) async fn delete_record<M: Keyed, E: Executor>(record: &M, db: &E) -> 
                 }
                 outcome
             }
-            None => delete_in::<M, E>(record, db).await,
+            None => delete_in::<M, E>(record, db, force).await,
         },
-        None => delete_in::<M, E>(record, db).await,
+        None => delete_in::<M, E>(record, db, force).await,
     }
 }
 
-async fn delete_in<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
+async fn delete_in<M: Keyed, E: Executor>(record: &M, db: &E, force: bool) -> Result<()> {
     let Some(rows) = db.__deleting() else {
-        return delete_body::<M, E>(record, db).await;
+        return delete_body::<M, E>(record, db, force).await;
     };
     // A cascade that reaches a row this delete is already working on leaves it to the outer one.
     let id = (M::TABLE, format!("{:?}", record.key().to_bind()));
@@ -2124,12 +2248,22 @@ async fn delete_in<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
         return Ok(());
     }
     lock().push(id);
-    let done = delete_body::<M, E>(record, db).await;
+    // A model that is not soft, or a forced delete, takes its `dependent` rows with it for
+    // real; the marker stays while the cascade runs.
+    let really = force || M::SOFT_DELETE.is_none();
+    if really {
+        lock().push((FORCING, String::new()));
+    }
+    let done = delete_body::<M, E>(record, db, force).await;
+    if really {
+        lock().pop();
+    }
     lock().pop();
     done
 }
 
-async fn delete_body<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
+async fn delete_body<M: Keyed, E: Executor>(record: &M, db: &E, force: bool) -> Result<()> {
+    let soft = M::SOFT_DELETE.filter(|_| !force);
     let mut pending = callbacks::Staged::none();
     if M::HOOKED {
         record.__before_delete()?;
@@ -2153,11 +2287,34 @@ async fn delete_body<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
         // async fn cannot contain itself.
         Box::pin(record.__dependents(db)).await?;
     }
-    let ast = DeleteAst {
-        table: M::TABLE,
-        filter: Some(filter_of(record, None, !checked)),
+    let statement = match soft {
+        // A soft delete is one lock-checked `UPDATE`: the marker and `updated_at` take the
+        // clock (D215). A row already marked is not stamped again.
+        Some(marker) => {
+            let now = db.now();
+            let mut sets = soft_sets::<M>(marker, now);
+            if let Some((column, held)) = lock_value(record) {
+                sets.push((column, bumped::<M>(column, &held)));
+            }
+            let alive = Node::IsNull(Box::new(Node::column(M::TABLE, marker)));
+            crate::render::update(
+                &UpdateAst {
+                    table: M::TABLE,
+                    sets,
+                    filter: Some(filter_of(record, None, !checked).and(alive)),
+                    returning: Vec::new(),
+                },
+                db.dialect(),
+            )?
+        }
+        None => crate::render::delete(
+            &DeleteAst {
+                table: M::TABLE,
+                filter: Some(filter_of(record, None, !checked)),
+            },
+            db.dialect(),
+        )?,
     };
-    let statement = crate::render::delete(&ast, db.dialect())?;
     match db.__execute(statement).await? {
         0 if M::LOCK_VERSION.is_some() => Err(stale(record)),
         0 => Err(Error::NotFound { model: M::NAME }),
@@ -2165,7 +2322,8 @@ async fn delete_body<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
             if M::TOUCHES {
                 record.__touch_parents(None, db).await?;
             }
-            if M::COUNTS {
+            // A force delete of a row already marked: its counters moved down at the soft delete.
+            if M::COUNTS && (soft.is_some() || !already_marked(record)) {
                 record.__count_parents(None, -1, db).await?;
             }
             if M::DEPENDENTS_AFTER {
@@ -2269,9 +2427,53 @@ where
     Ok(stored)
 }
 
+/// Whether a `#[soft_delete]` record in hand carries its marker.
+fn already_marked<M: Model>(record: &M) -> bool {
+    let Some(marker) = M::SOFT_DELETE else {
+        return false;
+    };
+    let Some(at) = M::COLUMNS.iter().position(|c| c.name == marker) else {
+        return false;
+    };
+    record
+        .__binds()
+        .get(at)
+        .is_some_and(|bind| !matches!(bind, Bind::Null(_)))
+}
+
+/// The `SET` of a soft delete: the marker and `updated_at` take `now` (D215).
+fn soft_sets<M: Model>(marker: &'static str, now: Timestamp) -> Vec<(&'static str, Node)> {
+    let mut sets = vec![(marker, Node::Bind(stamp_bind::<M>(marker, now)))];
+    if M::RECORD_TIMESTAMPS {
+        for updated_at in M::UPDATED_AT.iter().copied() {
+            sets.push((updated_at, Node::Bind(stamp_bind::<M>(updated_at, now))));
+        }
+    }
+    sets
+}
+
+/// `delete_all`: `DELETE … WHERE`, or on a `#[soft_delete]` model one `UPDATE` setting
+/// the marker (and `updated_at`, and bumping a lock version) of the rows not yet marked.
 pub(crate) async fn delete_matching<M: Model, E: Executor>(
     query: SelectAst,
     db: &E,
+) -> Result<u64> {
+    delete_matching_mode::<M, E>(query, db, false).await
+}
+
+/// `force_delete_all`: a real `DELETE` on a `#[soft_delete]` model. The query's own
+/// soft-delete filter stays, so it removes the live rows; add `with_deleted()` for all.
+pub(crate) async fn force_delete_matching<M: Model, E: Executor>(
+    query: SelectAst,
+    db: &E,
+) -> Result<u64> {
+    delete_matching_mode::<M, E>(query, db, true).await
+}
+
+async fn delete_matching_mode<M: Model, E: Executor>(
+    query: SelectAst,
+    db: &E,
+    force: bool,
 ) -> Result<u64> {
     db.__report(&query.reports)?;
     let never = query.filter.as_ref().and_then(Node::truth) == Some(false);
@@ -2279,10 +2481,58 @@ pub(crate) async fn delete_matching<M: Model, E: Executor>(
     if never {
         return Ok(0);
     }
-    let ast = DeleteAst {
-        table: M::TABLE,
-        filter,
+    let statement = match M::SOFT_DELETE.filter(|_| !force) {
+        Some(marker) => {
+            let mut sets = soft_sets::<M>(marker, db.now());
+            if let Some(column) = M::LOCK_VERSION {
+                sets.push((column, bumped::<M>(column, &Bind::I32(0))));
+            }
+            crate::render::update(
+                &UpdateAst {
+                    table: M::TABLE,
+                    sets,
+                    filter,
+                    returning: Vec::new(),
+                },
+                db.dialect(),
+            )?
+        }
+        None => crate::render::delete(
+            &DeleteAst {
+                table: M::TABLE,
+                filter,
+            },
+            db.dialect(),
+        )?,
     };
-    let statement = crate::render::delete(&ast, db.dialect())?;
     db.__execute(statement).await
+}
+
+/// `restore`: an update that clears the marker (D215). Its hooks run (`before_update`,
+/// the update callbacks, commit hooks), validation does not; `updated_at` takes the clock,
+/// a lock version is checked and bumped, and a `counter_cache` counts the row in again.
+pub(crate) async fn restore_record<M, E>(record: M, db: &E) -> Result<M>
+where
+    M: Keyed + Writable,
+    E: Executor + Suits<M::Write>,
+{
+    let Some(marker) = M::SOFT_DELETE else {
+        return Err(Error::Configuration(format!(
+            "`{}` has no `#[soft_delete]` field",
+            M::NAME
+        )));
+    };
+    let logical = M::COLUMNS
+        .iter()
+        .find(|c| c.name == marker)
+        .map_or(LogicalType::Timestamp, |c| c.logical);
+    let mut changes = Changes::<M, OneRow>::for_record(record);
+    changes.skip_validation = true;
+    changes.sets.push((marker, Node::Bind(Bind::Null(logical))));
+    let counts = M::COUNTS;
+    let (stored, _) = changes.update_in(db).await?;
+    if counts {
+        stored.__count_parents(None, 1, db).await?;
+    }
+    Ok(stored)
 }

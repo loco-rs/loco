@@ -2,7 +2,7 @@
 use crate::common::{gap, relation};
 use loco_orm_conformance::ar::assoc::c2::CPost;
 use loco_orm_conformance::ar::assoc::t1::hmt::Person as HmtPerson;
-use loco_orm_conformance::ar::assoc::{en, o1, t3, t4};
+use loco_orm_conformance::ar::assoc::{en, f1, o1, t3, t4};
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :posts, :readers, :people, :comments, :authors, :categories, :taggings, :tags,
@@ -14,6 +14,26 @@ const FIXTURES: &[&str] = &[
     "books", "subscriptions", "developers", "categorizations", "essays", "categories_posts",
     "clubs", "memberships", "organizations", "author_favorites",
 ];
+
+async fn thinking(tx: &Transaction<'_>) -> f1::Post {
+    f1::Post::query()
+        .filter(f1::Post::title.eq("So I was thinking"))
+        .first(tx)
+        .await
+        .unwrap()
+        .unwrap()
+}
+
+async fn people_names(post: &f1::Post, tx: &Transaction<'_>) -> Vec<String> {
+    post.related(f1::Post::people)
+        .order_by(f1::Person::id)
+        .all(tx)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|p| p.first_name)
+        .collect()
+}
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_has_many_through_create_record() {
@@ -317,6 +337,109 @@ async fn associations__has_many_through_associations__test_preload_sti_middle_re
     let mut members = club1.members().to_vec();
     members.sort_by_key(|m| m.id.into_inner());
     check("L116", &members);
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_both_parent_ids_set_when_saving_new() {
+    // `post.people = [person]` on a new post, then `save`: `Graph::through` writes the post, the
+    // person and the join row with both keys in one save (D209).
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // The recorder had already handed out a person id beyond the fixtures.
+    loco_orm_conformance::ar::au::seed_next_id(&tx, "people", 5).await;
+    let post = Graph::create(f1::Post::new().title("Hello").body("world"))
+        .through(f1::Post::people, f1::Person::new().first_name("Sean"))
+        .save(&tx)
+        .await
+        .expect("ok");
+    check("L411", &post.id);
+    let person = f1::Person::query()
+        .filter(f1::Person::first_name.eq("Sean"))
+        .order_by(f1::Person::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .expect("ok");
+    check("L412", &person.id);
+    let reader = post
+        .related(f1::Post::readers)
+        .order_by(f1::Reader::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .expect("ok");
+    check("L413", &reader.post_id);
+    check("L414", &reader.person_id);
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_association_callback_ordering() {
+    // the callbacks are asserted after `build` on a stored owner (a record built and not saved), which has no typed form: there is no unsaved target to add to; `<<`, `push`, `create` and `=` fire them.
+    if gap("association-callbacks-build") {
+        return;
+    }
+    unreachable!("known gap: association-callbacks-build");
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_through_association_readonly_should_be_false() {
+    // `record.readonly?`: a row is plain data with no readonly state (SPEC §11).
+    if gap("readonly-records") {
+        return;
+    }
+    unreachable!("known gap: readonly-records");
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_associate_new_by_building() {
+    // The saved outcome of two built people: the post is saved with both, and a reload reads both.
+    // The statement counts of the in-memory `build` / `collect` steps (L350-L366) have no typed
+    // counterpart and are not asserted.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = thinking(&tx).await;
+    Graph::update(post.clone().change().body(format!("{}-changed", post.body)))
+        .through(f1::Post::people, f1::Person::new().first_name("Bob"))
+        .through(f1::Post::people, f1::Person::new().first_name("Ted"))
+        .save(&tx)
+        .await
+        .expect("saved");
+    let names = people_names(&thinking(&tx).await, &tx).await;
+    check("L371", &names);
+    check("L372", &names);
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_build_then_save_with_has_many_inverse() {
+    // the recorded value is the unloaded relation `post.people` with its SQL (`assert_includes post.people, person`), and the row builds then saves the child alone, reaching the owner through the inverse.
+    if gap("association-target-memory") {
+        return;
+    }
+    unreachable!("known gap: association-target-memory");
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_build_then_save_with_has_one_inverse() {
+    // the recorded value is the unloaded relation with its SQL (`relation-unloaded-sql`), and the child is saved alone, reaching the owner through the inverse.
+    if gap("association-target-memory") {
+        return;
+    }
+    unreachable!("known gap: association-target-memory");
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_build_then_remove_then_save() {
+    // `post.people.build Bob; ted = build Ted; delete(ted); post.save!`: the graph holds what stays
+    // attached, Bob; Ted was never attached, which is what `delete` of a built record undoes.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = thinking(&tx).await;
+    Graph::of(&post)
+        .through(f1::Post::people, f1::Person::new().first_name("Bob"))
+        .save(&tx)
+        .await
+        .expect("saved");
+    check("L401", &people_names(&post, &tx).await);
 }
 
 #[tokio::test]

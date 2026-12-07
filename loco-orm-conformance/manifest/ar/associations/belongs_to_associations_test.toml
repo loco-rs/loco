@@ -1582,9 +1582,9 @@ area = "associations"
 ruby = "test_validates_composite_foreign_key_belongs_to_when_foreign_key_column_is_nil"
 class = "BelongsToAssociationsTest"
 kind = "test"
-status = "deferred(association-validation)"
-decision = "D61"
-tags = ["was:na(R18)", "t1e:was:port"]
+status = "port"
+decision = "D221"
+tags = ["va:was:deferred(association-validation)", "was:na(R18)", "t1e:was:port"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_validates_composite_foreign_key_belongs_to_when_foreign_key_column_changes"
@@ -1604,9 +1604,9 @@ area = "associations"
 ruby = "test_runs_parent_presence_check_if_parent_has_not_changed_and_belongs_to_required_validates_foreign_key_is_set"
 class = "BelongsToAssociationsTest"
 kind = "test"
-status = "deferred(association-validation)"
-decision = "D61"
-tags = ["was:na(R18)", "t1e:was:port"]
+status = "port"
+decision = "D221"
+tags = ["va:was:deferred(association-validation)", "was:na(R18)", "t1e:was:port"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_composite_primary_key_malformed_association_class"

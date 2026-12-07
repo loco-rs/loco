@@ -1,112 +1,207 @@
 //! Rows of unit A6 (D185) that need a composite primary key or `query_constraints`: the
 //! fixtures are `Cpk::Order` / `Cpk::Book` / `Sharded::BlogPost` (two-column keys), and a
-//! `#[model]` has exactly one key (`persistence-composite-key`, GAPS-PP).
+//! `#[model]` has exactly one key (`persistence-composite-key`, GAPS-PP). D206 ports the rows over
+//! composite foreign keys; two stay gapped (`query-constraints`, `composite-key-polymorphic`).
 use crate::common::gap;
+use loco_orm_conformance::ar::cr::{
+    CrCar, CrCarReview, CrOrder, CrOrderAgreement, ShBlogPost, ShComment,
+};
+use loco_orm_conformance::prelude::*;
+
+/// `sharded_comments(:great_comment_blog_post_one)` and `(:great_comment_blog_post_two)`:
+/// `(blog_id, id)`, and the post they belong to.
+const GREAT_COMMENT_BLOG: i32 = 969_142_904;
+const GREAT_COMMENT: i64 = 798_232_039;
+const GREAT_COMMENT_BLOG_TWO: i32 = 308_674_288;
+const GREAT_COMMENT_TWO: i64 = 70_386_037;
+const GREAT_POST_BLOG: i32 = 969_142_904;
+const GREAT_POST: i64 = 357_271_355;
+/// `cpk_orders(:cpk_groceries_order_1)`: its `id`.
+const GROCERIES_ORDER: i64 = 885_633_525;
 
 #[tokio::test]
 async fn associations__test_belongs_to_a_model_with_composite_foreign_key_finds_associated_record()
 {
-    if gap("persistence-composite-key") {
-        return;
-    }
-    unreachable!("known gap: persistence-composite-key");
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
+    let tx = cx.tx().await;
+    let comment = ShComment::find((GREAT_COMMENT_BLOG, GREAT_COMMENT), &tx).await.unwrap();
+    let blog_post = comment.related(ShComment::blog_post).first(&tx).await.unwrap();
+    check("L155", &blog_post);
 }
 
 #[tokio::test]
 async fn associations__test_belongs_to_a_cpk_model_by_id_attribute() {
-    if gap("persistence-composite-key") {
-        return;
-    }
-    unreachable!("known gap: persistence-composite-key");
+    let cx = Cx::new(&["cpk_orders", "cpk_order_agreements"]).await;
+    let tx = cx.tx().await;
+    // `cpk_groceries_order_1`; the agreement names the order by its `id` alone.
+    let agreement = CrOrderAgreement::new()
+        .order_id(Some(GROCERIES_ORDER))
+        .signature("signed")
+        .create(&tx)
+        .await
+        .unwrap();
+    let found = agreement.related(CrOrderAgreement::order).first(&tx).await.unwrap();
+    check("L183", &found);
 }
 
 #[tokio::test]
 async fn associations__test_belongs_to_a_model_with_composite_primary_key_uses_composite_pk_in_sql()
 {
-    if gap("persistence-composite-key") {
-        return;
-    }
-    unreachable!("known gap: persistence-composite-key");
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
+    let tx = cx.tx().await;
+    let comment = ShComment::find((GREAT_COMMENT_BLOG, GREAT_COMMENT), &tx).await.unwrap();
+    let (_post, sql) = capture(comment.related(ShComment::blog_post).first(&tx)).await;
+    let first = sql.statements.first().unwrap();
+    check_match("L193", first, r#""sharded_blog_posts"\."blog_id" ="#);
+    check_match("L194", first, r#""sharded_blog_posts"\."id" ="#);
 }
 
 #[tokio::test]
 async fn associations__test_querying_by_whole_associated_records_using_query_constraints() {
-    if gap("persistence-composite-key") {
-        return;
-    }
-    unreachable!("known gap: persistence-composite-key");
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
+    let tx = cx.tx().await;
+    // `where(comments: [c1, c2])`: the posts with a comment among these keys.
+    let posts = ShBlogPost::query()
+        .filter(ShBlogPost::comments.any(
+            (ShComment::blog_id, ShComment::id).in_list([
+                (GREAT_COMMENT_BLOG, GREAT_COMMENT),
+                (GREAT_COMMENT_BLOG_TWO, GREAT_COMMENT_TWO),
+            ]),
+        ))
+        .all(&tx)
+        .await
+        .unwrap();
+    let mut ids: Vec<i64> = posts.iter().map(|post| post.id).collect();
+    ids.sort_unstable();
+    check("L203", &ids);
 }
 
 #[tokio::test]
 async fn associations__test_querying_by_single_associated_record_works_using_query_constraints() {
-    if gap("persistence-composite-key") {
-        return;
-    }
-    unreachable!("known gap: persistence-composite-key");
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
+    let tx = cx.tx().await;
+    let posts = ShBlogPost::query()
+        .filter(ShBlogPost::comments.any(
+            (ShComment::blog_id, ShComment::id).in_list([(GREAT_COMMENT_BLOG_TWO, GREAT_COMMENT_TWO)]),
+        ))
+        .all(&tx)
+        .await
+        .unwrap();
+    let mut ids: Vec<i64> = posts.iter().map(|post| post.id).collect();
+    ids.sort_unstable();
+    check("L212", &ids);
 }
 
 #[tokio::test]
 async fn associations__test_querying_by_relation_with_composite_key() {
-    if gap("persistence-composite-key") {
-        return;
-    }
-    unreachable!("known gap: persistence-composite-key");
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
+    let tx = cx.tx().await;
+    let posts = ShBlogPost::query()
+        .filter(ShBlogPost::comments.any(ShComment::body.eq("I really enjoyed the post!")))
+        .all(&tx)
+        .await
+        .unwrap();
+    let mut ids: Vec<i64> = posts.iter().map(|post| post.id).collect();
+    ids.sort_unstable();
+    check("L220", &ids);
 }
 
 #[tokio::test]
 async fn associations__test_has_many_association_with_composite_foreign_key_loads_records() {
-    if gap("persistence-composite-key") {
-        return;
-    }
-    unreachable!("known gap: persistence-composite-key");
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
+    let tx = cx.tx().await;
+    let blog_post = ShBlogPost::find((GREAT_POST_BLOG, GREAT_POST), &tx).await.unwrap();
+    let comments = blog_post
+        .related(ShBlogPost::comments)
+        .order_by(ShComment::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L227", &comments);
+    check("L228", &comments);
 }
 
 #[tokio::test]
 async fn associations__test_belongs_to_with_explicit_composite_foreign_key() {
-    if gap("persistence-composite-key") {
-        return;
-    }
-    unreachable!("known gap: persistence-composite-key");
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    CrCar::new().make("Tesla").model("Model S").create(&tx).await.unwrap();
+    let review = CrCarReview::new()
+        .car_make("Tesla")
+        .car_model("Model S")
+        .comment("Great car!")
+        .rating(5)
+        .create(&tx)
+        .await
+        .unwrap();
+    let review = review.reload(&tx).await.unwrap();
+    let (found, sql) = capture(review.related(CrCarReview::car).first(&tx)).await;
+    check("L238", &found);
+    let first = sql.statements.first().unwrap();
+    check_match("L241", first, r#""cpk_cars"\."make" ="#);
+    check_match("L242", first, r#""cpk_cars"\."model" ="#);
 }
 
 #[tokio::test]
 async fn associations__test_cpk_model_has_many_records_by_id_attribute() {
-    if gap("persistence-composite-key") {
-        return;
+    let cx = Cx::new(&["cpk_orders", "cpk_order_agreements"]).await;
+    let tx = cx.tx().await;
+    let order = CrOrder::find((979_687_674, GROCERIES_ORDER), &tx).await.unwrap();
+    for _ in 0..2 {
+        CrOrderAgreement::new()
+            .order_id(Some(GROCERIES_ORDER))
+            .signature("signed")
+            .create(&tx)
+            .await
+            .unwrap();
     }
-    unreachable!("known gap: persistence-composite-key");
+    let found = order
+        .related(CrOrder::order_agreements)
+        .order_by(CrOrderAgreement::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L250", &found);
 }
 
 #[tokio::test]
 async fn associations__test_has_many_association_from_a_model_with_query_constraints_different_from_the_association(
 ) {
-    if gap("persistence-composite-key") {
+    if gap("query-constraints") {
         return;
     }
-    unreachable!("known gap: persistence-composite-key");
+    unreachable!("known gap: query-constraints");
 }
 
 #[tokio::test]
 async fn associations__test_model_with_composite_query_constraints_has_many_association_sql() {
-    if gap("persistence-composite-key") {
-        return;
-    }
-    unreachable!("known gap: persistence-composite-key");
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
+    let tx = cx.tx().await;
+    let blog_post = ShBlogPost::find((GREAT_POST_BLOG, GREAT_POST), &tx).await.unwrap();
+    let (_comments, sql) = capture(blog_post.related(ShBlogPost::comments).all(&tx)).await;
+    let first = sql.statements.first().unwrap();
+    check_match("L287", first, r#""sharded_comments"\."blog_post_id" ="#);
+    check_match("L288", first, r#""sharded_comments"\."blog_id" ="#);
 }
 
 #[tokio::test]
 async fn associations__test_polymorphic_belongs_to_uses_parent_query_constraints() {
-    if gap("persistence-composite-key") {
+    if gap("composite-key-polymorphic") {
         return;
     }
-    unreachable!("known gap: persistence-composite-key");
+    unreachable!("known gap: composite-key-polymorphic");
 }
 
 #[tokio::test]
 async fn associations__test_preloads_model_with_query_constraints_by_explicitly_configured_fk_and_pk(
 ) {
-    if gap("persistence-composite-key") {
-        return;
-    }
-    unreachable!("known gap: persistence-composite-key");
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_comments"]).await;
+    let tx = cx.tx().await;
+    let comments = ShComment::query()
+        .filter(ShComment::id.eq(GREAT_COMMENT))
+        .with(ShComment::blog_post_by_id)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L315", &comments[0].blog_post_by_id());
 }

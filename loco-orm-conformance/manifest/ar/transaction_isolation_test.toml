@@ -51,8 +51,9 @@ area = "transactions"
 ruby = "test_pool_transaction_isolation_level"
 class = "TransactionIsolationTest"
 kind = "test"
-status = "deferred(pool-isolation)"
-tags = ["t1f:was:na(R07)"]
+status = "port"
+tags = ["t1f:was:na(R07)", "to:was:deferred(pool-isolation)"]
+dialects = ["postgres"]
 
 [[test]]
 id = "transaction_isolation__test_pool_transaction_isolation_level_cannot_be_set_within_open_transaction"
@@ -61,8 +62,9 @@ area = "transactions"
 ruby = "test_pool_transaction_isolation_level_cannot_be_set_within_open_transaction"
 class = "TransactionIsolationTest"
 kind = "test"
-status = "deferred(pool-isolation)"
-tags = ["t1f:was:na(R07)"]
+status = "compile-fail"
+tags = ["t1f:was:na(R07)", "to:was:deferred(pool-isolation)"]
+dialects = ["postgres"]
 
 [[test]]
 id = "transaction_isolation__test_pool_transaction_isolation_level_but_transaction_overrides_isolation"
@@ -71,8 +73,9 @@ area = "transactions"
 ruby = "test_pool_transaction_isolation_level_but_transaction_overrides_isolation"
 class = "TransactionIsolationTest"
 kind = "test"
-status = "deferred(pool-isolation)"
-tags = ["t1f:was:na(R07)"]
+status = "port"
+tags = ["t1f:was:na(R07)", "to:was:deferred(pool-isolation)"]
+dialects = ["postgres"]
 
 [[test]]
 id = "transaction_isolation__test_with_transaction_isolation_level_explicit_transaction"
@@ -81,8 +84,9 @@ area = "transactions"
 ruby = "test_with_transaction_isolation_level_explicit_transaction"
 class = "TransactionIsolationTest"
 kind = "test"
-status = "deferred(default-isolation)"
-tags = ["t1f:was:na(R07)"]
+status = "port"
+tags = ["t1f:was:na(R07)", "to:was:deferred(default-isolation)"]
+dialects = ["postgres"]
 
 [[test]]
 id = "transaction_isolation__test_with_transaction_isolation_level_implicit_transaction"
@@ -91,8 +95,9 @@ area = "transactions"
 ruby = "test_with_transaction_isolation_level_implicit_transaction"
 class = "TransactionIsolationTest"
 kind = "test"
-status = "deferred(default-isolation)"
-tags = ["t1f:was:na(R07)"]
+status = "port"
+tags = ["t1f:was:na(R07)", "to:was:deferred(default-isolation)"]
+dialects = ["postgres"]
 
 [[test]]
 id = "transaction_isolation__test_with_transaction_isolation_level_cannot_be_set_within_open_transaction"
@@ -101,8 +106,9 @@ area = "transactions"
 ruby = "test_with_transaction_isolation_level_cannot_be_set_within_open_transaction"
 class = "TransactionIsolationTest"
 kind = "test"
-status = "deferred(default-isolation)"
-tags = ["t1f:was:na(R07)"]
+status = "compile-fail"
+tags = ["t1f:was:na(R07)", "to:was:deferred(default-isolation)"]
+dialects = ["postgres"]
 
 [[test]]
 id = "transaction_isolation__test_with_transaction_isolation_level_cannot_be_changed_within_the_block"
@@ -111,8 +117,9 @@ area = "transactions"
 ruby = "test_with_transaction_isolation_level_cannot_be_changed_within_the_block"
 class = "TransactionIsolationTest"
 kind = "test"
-status = "deferred(default-isolation)"
-tags = ["t1f:was:na(R07)"]
+status = "compile-fail"
+tags = ["t1f:was:na(R07)", "to:was:deferred(default-isolation)"]
+dialects = ["postgres"]
 
 [[test]]
 id = "transaction_isolation__test_with_transaction_isolation_level_but_transaction_overrides_isolation"
@@ -121,8 +128,9 @@ area = "transactions"
 ruby = "test_with_transaction_isolation_level_but_transaction_overrides_isolation"
 class = "TransactionIsolationTest"
 kind = "test"
-status = "deferred(default-isolation)"
-tags = ["t1f:was:na(R07)"]
+status = "port"
+tags = ["t1f:was:na(R07)", "to:was:deferred(default-isolation)"]
+dialects = ["postgres"]
 
 [[test]]
 id = "transaction_isolation__test_specifying_the_same_isolation_level_should_not_raise_an_error"
@@ -163,7 +171,7 @@ class = "TransactionIsolationTest"
 kind = "test"
 status = "port"
 dialects = ["postgres"]
-tags = ["d212:was:compile-fail", "gap:tx-options"]
+tags = ["d212:was:compile-fail", "to:was:compile-fail"]
 
 [[test]]
 id = "transaction_isolation__test_setting_isolation_when_starting_a_nested_transaction_raises_error"
@@ -174,7 +182,7 @@ class = "TransactionIsolationTest"
 kind = "test"
 status = "port"
 dialects = ["postgres"]
-tags = ["d212:was:compile-fail", "gap:tx-options"]
+tags = ["d212:was:compile-fail", "to:was:compile-fail"]
 
 [[test]]
 id = "transaction_isolation__test_current_transaction_isolation_returns_nil_when_no_transaction_2"
@@ -193,8 +201,9 @@ area = "transactions"
 ruby = "test_current_transaction.isolation_returns_explicitly_set_isolation_level"
 class = "TransactionIsolationTest"
 kind = "test"
-status = "na(R09)"
-tags = ["t1e:was:na(R07)"]
+status = "port"
+tags = ["t1e:was:na(R07)", "to:was:na(R09)"]
+dialects = ["postgres"]
 
 [[test]]
 id = "transaction_isolation__test_current_transaction_isolation_returns_parent_isolation_for_nested_transactions"
@@ -203,8 +212,9 @@ area = "transactions"
 ruby = "test_current_transaction.isolation_returns_parent_isolation_for_nested_transactions"
 class = "TransactionIsolationTest"
 kind = "test"
-status = "na(R09)"
-tags = ["t1e:was:na(R07)"]
+status = "port"
+tags = ["t1e:was:na(R07)", "to:was:na(R09)"]
+dialects = ["postgres"]
 
 [[test]]
 id = "transaction_isolation__test_current_transaction_isolation_returns_nil_for_transactions_without_explicit_isolation"
@@ -213,8 +223,9 @@ area = "transactions"
 ruby = "test_current_transaction.isolation_returns_nil_for_transactions_without_explicit_isolation"
 class = "TransactionIsolationTest"
 kind = "test"
-status = "na(R09)"
-tags = ["t1e:was:na(R07)"]
+status = "port"
+tags = ["t1e:was:na(R07)", "to:was:na(R09)"]
+dialects = ["postgres"]
 
 [[test]]
 id = "transaction_isolation__test_starting_a_transaction_with_isolation_does_not_raise_an_error"
@@ -233,8 +244,9 @@ area = "transactions"
 ruby = "test_starting_a_transaction_with_isolation_sets_the_isolation_level"
 class = "TransactionIsolationWithTransactionalTestsTest"
 kind = "test"
-status = "na(R09)"
-tags = ["t1e:was:na(R07)"]
+status = "port"
+tags = ["t1e:was:na(R07)", "to:was:na(R09)"]
+dialects = ["postgres"]
 
 [[test]]
 id = "transaction_isolation__test_starting_a_transaction_with_a_different_isolation_level_raises_an_error"
@@ -245,7 +257,7 @@ class = "TransactionIsolationWithTransactionalTestsTest"
 kind = "test"
 status = "port"
 dialects = ["postgres"]
-tags = ["d212:was:compile-fail", "gap:tx-options"]
+tags = ["d212:was:compile-fail", "to:was:compile-fail"]
 
 [[test]]
 id = "transaction_isolation__test_specifying_the_same_isolation_level_does_not_raise_an_error"
@@ -266,4 +278,4 @@ class = "TransactionIsolationWithTransactionalTestsTest"
 kind = "test"
 status = "port"
 dialects = ["postgres"]
-tags = ["d212:was:compile-fail", "gap:tx-options"]
+tags = ["d212:was:compile-fail", "to:was:compile-fail"]

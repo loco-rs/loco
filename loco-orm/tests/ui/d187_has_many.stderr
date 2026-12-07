@@ -1,4 +1,4 @@
-error: `has_many` and `has_one` over a composite key are not built yet (D187); query the children with `filter`
+error: a `has_many` or `has_one` over a composite key names its foreign key as a tuple: `foreign_key = (shop_id, order_id)` (D206)
   --> tests/ui/d187_has_many.rs:11:12
    |
 11 | #[has_many(pages: Page)]

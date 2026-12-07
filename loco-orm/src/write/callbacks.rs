@@ -18,7 +18,10 @@
 //! An `around_*` callback is the Rails `yield` split in two: it runs its before half and
 //! returns the closure that is the after half.
 
+use std::future::Future;
+
 use crate::error::{Op, Result, ValidationErrors};
+use crate::exec::Executor;
 use crate::model::{Draft, Model};
 
 /// A callback that may read and change what a write sets.
@@ -66,6 +69,32 @@ pub struct Chain<M: Model> {
     after_commit: Vec<(Vec<Op>, Settled<M>)>,
     after_rollback: Vec<(Vec<Op>, Settled<M>)>,
     commit_in_order: bool,
+    /// Where `autosave(relation)` was written: the number of callbacks registered before it.
+    marks_create: Vec<(usize, &'static str)>,
+    marks_update: Vec<(usize, &'static str)>,
+}
+
+/// What a write's after callbacks hand control to at an `autosave(relation)` marker: the
+/// attached records of that relation (a graph's kids), saved in the write's transaction.
+#[doc(hidden)]
+pub trait Interleaved<M: Model>: Send {
+    /// Save the attached records of `relation`, if any are still pending.
+    fn __at<E: Executor>(
+        &mut self,
+        relation: &'static str,
+        record: &M,
+        db: &E,
+    ) -> impl Future<Output = Result<()>> + Send;
+}
+
+/// A write with no graph attached.
+#[doc(hidden)]
+pub struct NoKids;
+
+impl<M: Model> Interleaved<M> for NoKids {
+    async fn __at<E: Executor>(&mut self, _: &'static str, _: &M, _: &E) -> Result<()> {
+        Ok(())
+    }
 }
 
 impl<M: Model> Default for Chain<M> {
@@ -93,6 +122,8 @@ impl<M: Model> Default for Chain<M> {
             after_commit: Vec::new(),
             after_rollback: Vec::new(),
             commit_in_order: false,
+            marks_create: Vec::new(),
+            marks_update: Vec::new(),
         }
     }
 }
@@ -115,6 +146,18 @@ impl<M: Model> Chain<M> {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Where the autosave of a `has_one` / `has_many` runs among the callbacks (D209).
+    ///
+    /// Rails registers it as an `after_create` / `after_update` callback at the position the
+    /// association is declared, so a callback registered before this call sees the attached
+    /// records unsaved and one registered after it sees them saved. A [`Graph`](crate::Graph)
+    /// save honours the position; a relation with no marker is saved after the whole chain.
+    pub fn autosave<R: crate::load::Relation<Source = M>>(&mut self, _relation: R) -> &mut Self {
+        self.marks_create.push((self.after_create.len(), R::NAME));
+        self.marks_update.push((self.after_update.len(), R::NAME));
+        self
     }
 
     /// `after_initialize`: after a record is built (`None`) and after a row is loaded.
@@ -465,17 +508,34 @@ impl<M: Model> Chain<M> {
         Ok(pending)
     }
 
-    /// The after half of a write.
-    pub(crate) fn finish(&self, row: &M, op: Op, pending: Staged<M>) -> Result<()> {
+    /// The after half of a write: the around callbacks' after halves, `after_create|update`
+    /// (the attached records of a marked relation are saved where its marker stands),
+    /// the `around_save` after half, `after_save`.
+    pub(crate) async fn finish_with<K: Interleaved<M>, E: Executor>(
+        &self,
+        row: &M,
+        op: Op,
+        pending: Staged<M>,
+        kids: &mut K,
+        db: &E,
+    ) -> Result<()> {
         let Staged { save, write } = pending;
         for finish in write.into_iter().rev() {
             finish(row)?;
         }
-        let after = match op {
-            Op::Create => &self.after_create,
-            _ => &self.after_update,
+        let (after, marks) = match op {
+            Op::Create => (&self.after_create, &self.marks_create),
+            _ => (&self.after_update, &self.marks_update),
         };
-        for callback in after {
+        let mut done = 0;
+        for (at, relation) in marks {
+            for callback in &after[done..*at] {
+                callback(row)?;
+            }
+            done = *at;
+            kids.__at(relation, row, db).await?;
+        }
+        for callback in &after[done..] {
             callback(row)?;
         }
         for finish in save.into_iter().rev() {

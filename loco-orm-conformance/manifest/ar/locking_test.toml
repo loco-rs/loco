@@ -518,7 +518,7 @@ ruby = "test_with_lock_sets_isolation"
 class = "PessimisticLockingTest"
 kind = "def"
 status = "port"
-tags = ["t1e:was:port", "t1f:was:na(R09)", "d212:was:compile-fail", "gap:tx-options"]
+tags = ["t1e:was:port", "t1f:was:na(R09)", "d212:was:compile-fail", "to:was:compile-fail"]
 dialects = ["postgres"]
 
 [[test]]

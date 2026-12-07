@@ -63,6 +63,10 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     const IMPLICIT_ORDER_ONLY: bool = false;
     /// The `#[lock_version]` column, when the model has one: writes check and bump it.
     const LOCK_VERSION: Option<&'static str>;
+    /// The `#[soft_delete]` column, when the model has one (§6.7, D215): every query of the
+    /// model carries `column IS NULL`, `delete` sets the column.
+    #[doc(hidden)]
+    const SOFT_DELETE: Option<&'static str> = None;
 
     /// How many statements a write on this model sends (SPEC §6.6).
     type Write: WriteKind;
@@ -70,6 +74,23 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// Whether the model declared `#[model(callbacks)]` and so has an `impl Callbacks`.
     #[doc(hidden)]
     const HOOKED: bool = false;
+
+    /// The `#[validate(..)]` rules the fields declare, in field order.
+    #[doc(hidden)]
+    const RULES: &'static [crate::validate::RuleInfo] = &[];
+
+    /// Every rule the model's fields declare (Rails `Model.validators`); a model-level
+    /// `validate = f` is not a validator.
+    #[must_use]
+    fn validators() -> &'static [crate::validate::RuleInfo] {
+        Self::RULES
+    }
+
+    /// The rules declared on one column (Rails `Model.validators_on(:name)`).
+    #[must_use]
+    fn validators_on<C: Column<Model = Self>>(_column: C) -> Vec<&'static crate::validate::RuleInfo> {
+        Self::RULES.iter().filter(|r| r.column == C::NAME).collect()
+    }
 
     /// Whether a field declares `#[validate(..)]`.
     #[doc(hidden)]
@@ -460,6 +481,8 @@ pub struct Draft<'a, M: Model> {
     record: Option<&'a M>,
     /// The validation contexts asked for (a set of bits); 0 is the write's own.
     contexts: u64,
+    /// `valid?` of a stored record: every column's rules apply, not only the changed ones.
+    full: bool,
 }
 
 pub(crate) enum DraftSlot<'a> {
@@ -473,6 +496,7 @@ impl<'a, M: Model> Draft<'a, M> {
             slot: DraftSlot::Create(values),
             record: None,
             contexts: 0,
+            full: false,
         }
     }
 
@@ -533,7 +557,14 @@ impl<'a, M: Model> Draft<'a, M> {
             slot: DraftSlot::Update(sets),
             record: Some(record),
             contexts: 0,
+            full: false,
         }
+    }
+
+    /// Check every column's rules, as `valid?` does on a stored record.
+    pub(crate) const fn in_full(mut self) -> Self {
+        self.full = true;
+        self
     }
 
     /// The stored row an update applies to; `None` while creating.
@@ -565,7 +596,7 @@ impl<'a, M: Model> Draft<'a, M> {
     #[doc(hidden)]
     #[must_use]
     pub fn __applies<C: Column<Model = M>>(&self, column: C) -> bool {
-        self.record.is_none() || self.is_set(column)
+        self.full || self.record.is_none() || self.is_set(column)
     }
 
     /// Whether this write sets the column (to a value, an expression or NULL).
@@ -581,6 +612,11 @@ impl<'a, M: Model> Draft<'a, M> {
     /// (in an update) sets an expression such as `views + 1`.
     #[must_use]
     pub fn get<C: Column<Model = M>>(&self, _column: C) -> Option<C::Type> {
+        if self.full {
+            return self
+                .__effective(C::NAME)
+                .and_then(|bind| <C::Type as SqlType>::from_bind(&bind));
+        }
         self.bind_of(C::NAME)
             .and_then(<C::Type as SqlType>::from_bind)
     }
@@ -773,10 +809,7 @@ pub(crate) fn keys_filter<'k, M: Keyed>(keys: impl IntoIterator<Item = &'k M::Ke
             negated: false,
         };
     }
-    keys.into_iter()
-        .map(|k| key_filter::<M>(k))
-        .reduce(|any, next| any.binary(crate::ast::BinOp::Or, next))
-        .unwrap_or(Node::Bind(Bind::Bool(false)))
+    crate::load::balanced_or(keys.into_iter().map(|k| key_filter::<M>(k)).collect())
 }
 
 /// `key_column = key`; for a composite key `a = ? AND b = ?` (the text Rails writes, and the
@@ -896,6 +929,52 @@ pub trait Record: Keyed {
         R::__proxy(self)
     }
 
+    /// Whether the stored record passes every `#[validate]` rule and model-level validator
+    /// (Rails `valid?` on a loaded record: all columns, not only the changed ones). Rules that
+    /// query (`unique`) are not run.
+    ///
+    /// # Errors
+    /// The rules that failed.
+    fn valid(&self) -> std::result::Result<(), crate::error::ValidationErrors>
+    where
+        Self: Writable,
+    {
+        crate::write::valid_record(self)
+    }
+
+    /// `valid` and the owner's children (Rails `valid?` with `validates_associated` and
+    /// `validates_size_of` over the loaded or built children): the record's own failures, then the
+    /// children's filed under their relation.
+    ///
+    /// # Errors
+    /// Everything that failed.
+    fn valid_with(
+        &self,
+        children: impl crate::validate::ChildCheck,
+    ) -> std::result::Result<(), crate::error::ValidationErrors>
+    where
+        Self: Writable,
+    {
+        let mut errors = self.valid().err().unwrap_or_default();
+        errors.children(children);
+        if errors.is_empty() { Ok(()) } else { Err(errors) }
+    }
+
+    /// [`valid`](Self::valid) in a named context (Rails `valid?(:name)`): the rules without
+    /// `on` and the rules of that context.
+    ///
+    /// # Errors
+    /// The rules that failed.
+    fn valid_in(
+        &self,
+        context: impl crate::validate::ValidationContext,
+    ) -> std::result::Result<(), crate::error::ValidationErrors>
+    where
+        Self: Writable,
+    {
+        crate::write::valid_record_in(self, crate::validate::ValidationContext::mask(context))
+    }
+
     /// Start a changeset for this record.
     fn change(self) -> Self::Changes<OneRow>
     where
@@ -945,6 +1024,8 @@ pub trait Record: Keyed {
             if Self::ALL_QUERIES {
                 ast = Self::__all_queries_scope(Query::raw()).into_ast();
             }
+            // A reload is by key: it reads a soft-deleted row too (D215).
+            crate::query::lift_soft_delete::<Self>(&mut ast);
             ast.and_filter(key_filter::<Self>(&key));
             ast.limit = Some(1);
             crate::query::fetch_models::<Self, E>(ast, db)
@@ -961,6 +1042,7 @@ pub trait Record: Keyed {
         let key = self.key();
         async move {
             let mut ast = Query::<Self>::raw().into_ast();
+            crate::query::lift_soft_delete::<Self>(&mut ast);
             ast.and_filter(key_filter::<Self>(&key));
             ast.limit = Some(1);
             crate::query::fetch_models::<Self, E>(ast, db)
@@ -984,6 +1066,31 @@ pub trait Record: Keyed {
 }
 
 impl<M: Keyed> Record for M {}
+
+/// A model with `#[soft_delete] deleted_at: Option<Timestamp>` (§6.7, D215, D68.4):
+/// `delete` and `delete_all` set the marker instead of deleting, every query filters
+/// `deleted_at IS NULL`, and these two undo or bypass it.
+pub trait SoftDelete: Record {
+    /// Clear the deletion marker and set `updated_at`, as an update: its hooks run, no
+    /// validation does. The record as stored.
+    fn restore<E>(self, db: &E) -> impl Future<Output = Result<Self>> + Send
+    where
+        Self: Writable,
+        E: Executor + Suits<Self::Write>,
+    {
+        async move { crate::write::restore_record::<Self, E>(self, db).await }
+    }
+
+    /// Really delete the row: `delete` on a plain model (hooks, dependents, lock check).
+    /// A soft-deleted row can be force-deleted too.
+    fn force_delete<E>(self, db: &E) -> impl Future<Output = Result<()>> + Send
+    where
+        Self: Writable,
+        E: Executor + Suits<Self::Write>,
+    {
+        async move { crate::write::force_delete_record::<Self, E>(&self, db).await }
+    }
+}
 
 /// The stored value of the column named `name` in a record (`None` for an unknown name).
 #[doc(hidden)]

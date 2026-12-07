@@ -51,6 +51,7 @@ pub mod guide {
 pub mod scope;
 pub mod types;
 pub mod upsert;
+pub mod messages;
 pub mod validate;
 pub mod write;
 
@@ -64,19 +65,20 @@ pub use exec::{
     Replica, Savepoint, StatementEvent, SystemClock, Transact, Transaction, TransactionEvent,
     TransactionKind, TransactionOutcome,
 };
+pub use exec::{AsDbError, Isolation, Retry, TxOptions};
 pub use expr::{
     Alias, Array, Bits, Bound, Compare, Cond, Expr, Frame, JsonDoc, LikePattern, RawKey,
     RowCompare, Sort, Text, Window,
 };
 pub use insert_select::{InsertColumns, InsertSelect};
 pub use load::{
-    foreign_key_of, foreign_type_of, habtm_join_table, has_inverse, RelColumn, inverse_of, Counted, Group, Include, Nested, Participant, Preloader, Relation,
+    foreign_key_of, foreign_type_of, habtm_join_table, has_inverse, RelColumn, inverse_of, Counted, Deleted, Group, Include, Nested, Participant, Preloader, Relation,
     RelationInfo, RelationOps, With,
 };
 pub use migrate::reflect;
 pub use migrate::reflect::Reflect;
 pub use model::{
-    Callbacks, Column, Draft, Keyed, Model, Op, Ordered, Record, Required, StiWithin, Writable,
+    Callbacks, Column, Draft, Keyed, Model, Op, Ordered, Record, Required, SoftDelete, StiWithin, Writable,
 };
 pub use query::{
     exists, loaded_batches, not_exists, select, Batch, BatchOrder, Clause, Correlated, Grouped,
@@ -89,7 +91,7 @@ pub use upsert::{excluded, Bulk, Single, Upsert, UpsertOn};
 pub use write::callbacks::Chain;
 pub use write::dirty::{AttributeChange, ColumnRef, Saved};
 pub use write::{
-    Collection, CounterCache, Counters, Dependent, Destroy, Graph, InsertMany, ManyRows,
+    Collection, CounterCache, Counters, Dependent, Destroy, Graph, InsertMany, Member, Owner, ManyRows,
     NestedMany, NewRow, OneRow,
 };
 
@@ -99,10 +101,11 @@ pub use write::{
 /// (`use loco_orm::sql::*`); everything else is at the crate root (`loco_orm::Savepoint`).
 pub mod prelude {
     pub use crate::error::{Error, Result};
-    pub use crate::exec::{Db, Executor, Transaction};
+    pub use crate::exec::{Db, Executor, Isolation, Transaction, TxOptions};
     pub use crate::expr::{Cond, Expr};
     pub use crate::load::Nested;
     pub use crate::model::{Callbacks, Draft, Op};
+    pub use crate::validate::Validator;
     pub use crate::load::Preloader;
     pub use crate::query::{OrNew, Page, Query, Writes};
     pub use crate::types::{CompositeKey, Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid};
@@ -117,8 +120,11 @@ pub mod prelude {
         RowCompare as _, Text as _,
     };
     pub use crate::load::RelationOps as _;
+    pub use crate::validate::Holding as _;
     pub use crate::migrate::reflect::Reflect as _;
-    pub use crate::model::{Keyed as _, Model as _, Ordered as _, Record as _, Required as _, Writable as _};
+    pub use crate::model::{
+        Keyed as _, Model as _, Ordered as _, Record as _, Required as _, SoftDelete as _, Writable as _,
+    };
     pub use crate::query::{Composed as _, InQuery as _, TableAlias as _};
     pub use crate::write::CounterCache as _;
 }
@@ -157,7 +163,7 @@ pub mod __private {
     };
     pub use crate::model::StiWithin;
     pub use crate::model::{
-        Callbacks, Column, ColumnInfo, Draft, FoundRow, Keyed, Model, Morph, MorphTo, Op, OptionalMorph, Ordered, Writable, require_optional_morph,
+        Callbacks, Column, ColumnInfo, Draft, FoundRow, Keyed, Model, Morph, MorphTo, Op, OptionalMorph, Ordered, SoftDelete, Writable, require_optional_morph,
     };
     pub use crate::query::ValuesOf;
     pub use crate::query::{requery, Query, Shaped};
@@ -168,7 +174,7 @@ pub mod __private {
         DbIntEnum, LogicalType, NotNull, Nullability, Nullable, SqlType,
     };
     pub use crate::upsert::{Bulk, Single, Upsert};
-    pub use crate::validate::{ValidationContext, CONTEXT};
+    pub use crate::validate::{ChildCheck, ValidationContext, Valid, Validator, CONTEXT};
     pub use crate::write::callbacks::Chain;
     pub use crate::write::StampColumns;
     pub use crate::write::{
@@ -176,7 +182,7 @@ pub mod __private {
         remove_unkeyed_rows, retarget_keyed_row, retarget_unkeyed_row, run_dependent,
         run_dependent_habtm, run_dependent_through, touch_children, touch_parent, touch_parent_on,
         unique_taken, validate_new, validate_new_with, Assoc, Belongs, BelongsBoth, BelongsMorph, BelongsToOf, Built, Changes,
-        Collection, Dependent, Destroy, Graph, HabtmKid, HabtmOf, Has, HasManyOf, HasOneOf,
+        Collection, Dependent, Destroy, Graph, HabtmKid, HabtmOf, Has, HasManyOf, HasOneOf, Member, Owner, Through,
         InsertMany, IntoChild, Joined, Kid, Kids, ManyRows, NewRow, OneRow, Owns, Parent,
         PartialRow, Pending, Set, MorphVia, RelOf, ThroughJoin, ThroughManyOf, ThroughOneOf, ThroughSource, Unset, SKIP_VALIDATION,
     };

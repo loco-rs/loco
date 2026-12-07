@@ -14,6 +14,7 @@ use loco_orm_conformance::ar::Person;
 use loco_orm_conformance::grouped;
 use loco_orm_conformance::models::{Parrot, Pirate};
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
+use loco_orm_conformance::ar::cr::CrIdentity;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :pirates, :parrots, :treasures, :people, ...` (`dirty_test.rb:15`).
@@ -787,18 +788,19 @@ async fn dirty__test_partial_insert_with_empty_values() {
 }
 
 /// `klass.create!(another_id: 10)` over `cpk_postgresql_identity_table`, whose second key column
-/// `id` is a database identity: a key component left to the database is not built
-/// (`composite-key-autoincrement`).
+/// `id` is a database identity: `#[column(default)]` leaves the component to the database.
 #[tokio::test]
 async fn dirty__test_partial_insert_off_with_changed_composite_identity_primary_key_attribute() {
     // PostgreSQL only.
     if rails_skipped() {
         return;
     }
-    if known_gap(OracleDialect::Postgres, "composite-key-autoincrement") {
-        return;
-    }
-    unreachable!("known gap: composite-key-autoincrement");
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `klass.create!(another_id: 10)`: `id` is an identity the database fills in.
+    let record = CrIdentity::new().another_id(10).create(&tx).await.unwrap();
+    check("L978", &record.another_id);
+    check("L979", &vec![i64::from(record.another_id), i64::from(record.id)]);
 }
 
 /// With partial writes on, saving a record nobody changed sends nothing. (The partial-writes-off

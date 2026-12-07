@@ -17,7 +17,17 @@ use loco_orm_conformance::ar::assoc::i1::{
     reflection, Bulb, Car, Club, Comment, Face, Human, Interest, MixedCaseMonkey, Post, Room,
     Sponsor, User,
 };
+use loco_orm_conformance::ar::cr::{CrCar, CrCarReview};
 use loco_orm_conformance::prelude::*;
+
+/// A reflection of a `Cpk::` model: the conformance models are `Cr*`, Rails' are `Cpk::*`.
+fn cpk_reflection(info: Option<RelationInfo>) -> serde_json::Value {
+    let mut value = reflection(info);
+    if let Some(name) = value["active_record"].as_str().map(|n| n.replacen("Cr", "Cpk::", 1)) {
+        value["active_record"] = serde_json::Value::String(name);
+    }
+    value
+}
 
 /// `fixtures :humans, :faces, :interests` (the shape of the tests that read them).
 const FIXTURES: &[&str] = &["humans", "faces", "interests"];
@@ -166,19 +176,19 @@ async fn associations__inverse_associations__test_polymorphic_has_one_should_fin
 #[tokio::test]
 async fn associations__inverse_associations__test_has_many_inverse_of_derived_automatically_despite_of_composite_foreign_key(
 ) {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
+    // `Cpk::Car#car_reviews` has the inverse `Cpk::CarReview#car`: the pair is declared with
+    // `inverse_of` over the composite foreign key `(car_make, car_model)`.
+    let _cx = Cx::new(&[]).await;
+    check("L234", &has_inverse(CrCar::car_reviews));
+    check("L235", &cpk_reflection(inverse_of(CrCar::car_reviews)));
 }
 
 #[tokio::test]
 async fn associations__inverse_associations__test_belongs_to_inverse_of_derived_automatically_despite_of_composite_foreign_key(
 ) {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
+    let _cx = Cx::new(&[]).await;
+    check("L241", &has_inverse(CrCarReview::car));
+    check("L242", &cpk_reflection(inverse_of(CrCarReview::car)));
 }
 
 // ---- InverseAssociationTest ---------------------------------------------------------------
@@ -445,10 +455,10 @@ async fn associations__inverse_associations__test_eager_loaded_child_instance_sh
 #[tokio::test]
 async fn associations__inverse_associations__test_inverse_should_be_set_on_composite_primary_key_child(
 ) {
-    if gap("composite-key-relations") {
+    if gap("unsaved-owner-relation") {
         return;
     }
-    unreachable!("known gap: composite-key-relations");
+    unreachable!("known gap: unsaved-owner-relation");
 }
 
 #[tokio::test]

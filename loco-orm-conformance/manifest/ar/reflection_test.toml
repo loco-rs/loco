@@ -11,8 +11,8 @@ area = "associations"
 ruby = "test_human_name"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(i18n-messages)"
-decision = "D61"
+status = "port"
+decision = "D221"
 tags = ["was:na(R14)"]
 
 [[test]]
@@ -99,8 +99,8 @@ area = "associations"
 ruby = "test_human_name_for_column"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(i18n-messages)"
-decision = "D61"
+status = "port"
+decision = "D221"
 tags = ["was:na(R14)"]
 
 [[test]]

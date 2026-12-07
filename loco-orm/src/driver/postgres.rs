@@ -14,10 +14,22 @@ use crate::types::{
 };
 
 pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::PgPool> {
+    // `lock_timeout` and `statement_timeout` are startup options, so every connection has
+    // them from its first statement (SPEC §7.5); a transaction narrows them with `SET LOCAL`.
+    let mut startup = vec![
+        ("TimeZone".to_owned(), "UTC".to_owned()),
+        ("standard_conforming_strings".to_owned(), "on".to_owned()),
+    ];
+    if let Some(d) = config.lock_timeout {
+        startup.push(("lock_timeout".to_owned(), d.as_millis().to_string()));
+    }
+    if let Some(d) = config.statement_timeout {
+        startup.push(("statement_timeout".to_owned(), d.as_millis().to_string()));
+    }
     let options = PgConnectOptions::from_str(&config.url)
         .map_err(|e| Error::Configuration(e.to_string()))?
         .statement_cache_capacity(config.statement_cache_capacity)
-        .options([("TimeZone", "UTC"), ("standard_conforming_strings", "on")]);
+        .options(startup);
     PgPoolOptions::new()
         .acquire_timeout(config.acquire_timeout)
         .test_before_acquire(config.test_before_acquire)

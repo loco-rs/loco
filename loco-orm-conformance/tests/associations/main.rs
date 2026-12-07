@@ -4,6 +4,7 @@
 //! A module still written `mod x {}` has no ports yet; give it a file
 //! (`tests/associations/<module>.rs`) when porting its first test.
 #![allow(non_snake_case)]
+#![recursion_limit = "512"]
 
 mod common;
 
@@ -12,10 +13,10 @@ mod associations;
 /// `associations/belongs_to_associations_test.rb`: 177 manifest rows, 73 `port`.
 mod associations__belongs_to_associations;
 mod associations_a6;
+mod associations_ds;
 mod associations_hb;
 mod associations_hb_gaps;
 mod associations_hc;
-mod associations_ds;
 mod associations_pl;
 mod associations_a6_gaps;
 mod associations_as;
@@ -27,6 +28,7 @@ mod associations_ht;
 mod associations__has_many_h4;
 mod associations__has_many_hm;
 mod associations_y1;
+mod associations_va_gaps;
 /// `associations/bidirectional_destroy_dependencies_test.rb`: 3 manifest rows, 2 `port`.
 mod associations__bidirectional_destroy_dependencies {}
 /// `associations/callbacks_test.rb`: 18 manifest rows, 0 `port`.
