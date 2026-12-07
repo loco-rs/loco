@@ -231,8 +231,9 @@ area = "associations"
 ruby = "test_has_one_through_nonpreload_eagerloading"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "deferred(eager-load-join)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D235"
+tags = ["t1e:was:port", "dt:was:deferred(eager-load-join)"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_has_one_through_nonpreload_eager_loading_through_polymorphic"
@@ -241,8 +242,9 @@ area = "associations"
 ruby = "test_has_one_through_nonpreload_eager_loading_through_polymorphic"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "deferred(eager-load-join)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D235"
+tags = ["t1e:was:port", "dt:was:deferred(eager-load-join)"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_has_one_through_nonpreload_eager_loading_through_polymorphic_with_more_than_one_through_record"
@@ -251,8 +253,9 @@ area = "associations"
 ruby = "test_has_one_through_nonpreload_eager_loading_through_polymorphic_with_more_than_one_through_record"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "deferred(eager-load-join)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D235"
+tags = ["t1e:was:port", "dt:was:deferred(eager-load-join)"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_uninitialized_has_one_through_should_return_nil_for_unsaved_record"

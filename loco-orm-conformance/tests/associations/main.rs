@@ -29,6 +29,9 @@ mod associations__has_many_h4;
 mod associations__has_many_hm;
 mod associations_y1;
 mod associations_va_gaps;
+/// `delegated_type_test.rb` (unit DT, D235).
+mod delegated_type;
+mod associations_dt;
 /// `associations/bidirectional_destroy_dependencies_test.rb`: 3 manifest rows, 2 `port`.
 mod associations__bidirectional_destroy_dependencies {}
 /// `associations/callbacks_test.rb`: 18 manifest rows, 0 `port`.
@@ -88,8 +91,6 @@ mod a5_nested;
 mod autosave_association;
 /// `counter_cache_test.rb`: 58 manifest rows, 22 `port`.
 mod counter_cache;
-/// `delegated_type_test.rb`: 13 manifest rows, 0 `port`.
-mod delegated_type {}
 /// `habtm_destroy_order_test.rb`: 4 manifest rows, 0 `port`.
 mod habtm_destroy_order {}
 /// `nested_attributes_test.rb`: 130 manifest rows, 0 `port`.

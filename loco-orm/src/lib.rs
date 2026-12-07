@@ -62,7 +62,7 @@ pub use driver::{JournalMode, Synchronous};
 pub use error::{Error, Result};
 pub use exec::{
     CacheHit, CacheStats, Cached, Clock, ConnectOptions, Connection, Db, DeprecatedAssociations,
-    DeprecationMode, Dialect, Executor, ExplainRegistry, FixedClock, InTransaction, Primary,
+    DeprecationMode, Dialect, Executor, ExplainRegistry, FixedClock, InTransaction, InstantiationEvent, Operation, Primary,
     NoTouch, Replica, Savepoint, StatementEvent, Suppressed, SystemClock, Transact, Transaction, TransactionEvent,
     TransactionKind, TransactionOutcome,
 };
@@ -79,7 +79,7 @@ pub use load::{
 pub use migrate::reflect;
 pub use migrate::reflect::Reflect;
 pub use model::{
-    Callbacks, Column, Draft, Keyed, Model, Op, Ordered, Record, Required, SoftDelete, StiWithin, Writable,
+    Callbacks, Column, DelegatedInfo, Draft, Keyed, Model, Op, Ordered, Record, Required, SoftDelete, StiWithin, Writable,
 };
 pub use query::{
     exists, loaded_batches, not_exists, select, Batch, BatchOrder, Clause, Correlated, Grouped,
@@ -170,7 +170,7 @@ pub mod __private {
     };
     pub use crate::model::StiWithin;
     pub use crate::model::{
-        Callbacks, Column, ColumnInfo, Draft, FoundRow, Keyed, Model, Morph, MorphTo, Op, OptionalMorph, Ordered, SoftDelete, Writable, require_optional_morph,
+        Blank, Callbacks, Column, ColumnInfo, Draft, FoundRow, Keyed, Model, Morph, MorphTo, Op, OptionalMorph, Ordered, SoftDelete, Writable, require_optional_morph,
     };
     pub use crate::query::ValuesOf;
     pub use crate::query::{requery, Query, Shaped};

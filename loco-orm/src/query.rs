@@ -110,6 +110,7 @@ pub(crate) async fn fetch_models<M: Model, E: Executor>(ast: SelectAst, db: &E) 
     for row in &rows {
         out.push(M::__found(row, 0)?);
     }
+    db.__instantiated(M::NAME, rows.len());
     Ok(out)
 }
 
@@ -851,6 +852,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.ast.columns = columns;
         let statement = crate::render::select(&self.ast, db.dialect())?;
         let rows = db.__fetch(statement).await?;
+        db.__instantiated(M::NAME, rows.len());
         let mut parents: Vec<M> = Vec::new();
         let mut groups: Vec<Vec<usize>> = Vec::new();
         let mut keys: Vec<crate::types::Bind> = Vec::new();

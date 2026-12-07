@@ -1298,9 +1298,9 @@ area = "querying"
 ruby = "test_async_pluck_none_relation"
 class = "CalculationsTest"
 kind = "def"
-status = "deferred(async-load)"
-decision = "D61"
-tags = ["was:na(R13)"]
+status = "port"
+decision = "D235"
+tags = ["was:na(R13)", "dt:was:deferred(async-load)"]
 
 [[test]]
 id = "calculations__test_pluck_with_empty_in"
@@ -1587,9 +1587,9 @@ area = "querying"
 ruby = "test_ids_async_on_loaded_relation"
 class = "CalculationsTest"
 kind = "def"
-status = "deferred(async-load)"
-decision = "D61"
-tags = ["was:na(R13)"]
+status = "port"
+decision = "D235"
+tags = ["was:na(R13)", "dt:was:deferred(async-load)"]
 
 [[test]]
 id = "calculations__test_ids_with_contradicting_scope"

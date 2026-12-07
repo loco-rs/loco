@@ -944,4 +944,6 @@ pub struct Statement {
     pub reports: Vec<AssociationUse>,
     /// The query cache neither answers nor remembers this read.
     pub skip_cache: bool,
+    /// The statement runs for a `load_async` handle: its event says `is_async()` (D235).
+    pub asynchronous: bool,
 }

@@ -236,6 +236,7 @@ impl Db {
                 sql: sql.into(),
                 binds: vec![],
                 skip_cache: true,
+                asynchronous: false,
                 reports: Vec::new(),
             })
             .await?;

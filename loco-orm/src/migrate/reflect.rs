@@ -290,6 +290,7 @@ impl<E: Executor> SchemaReader<'_, E> {
                     .collect(),
                 // The catalog is read live: a cached answer would hide a migration.
                 skip_cache: true,
+                asynchronous: false,
                 reports: Vec::new(),
             })
             .await

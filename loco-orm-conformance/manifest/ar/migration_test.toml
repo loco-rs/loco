@@ -836,9 +836,9 @@ area = "migrations"
 ruby = "test_check_pending_with_stdlib_logger"
 class = "CopyMigrationsTest"
 kind = "def"
-status = "deferred(instrumentation)"
-decision = "D61"
-tags = ["was:na(R14)"]
+status = "port"
+decision = "D235"
+tags = ["was:na(R14)", "dt:was:deferred(instrumentation)"]
 
 [[test]]
 id = "migration__test_unknown_migration_version_should_raise_an_argument_error"

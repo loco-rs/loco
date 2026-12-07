@@ -1273,3 +1273,28 @@ pub trait ExecutorGuards: Executor {
 }
 
 impl<E: Executor> ExecutorGuards for E {}
+
+/// A model whose empty create shape has a name the macros can write (D235). `#[delegated_type]`
+/// builds a delegate of a class chosen at run time: the variant of its `Built` enum holds this
+/// shape.
+#[doc(hidden)]
+pub trait Blank: Model {
+    /// The create shape with nothing set (`Model::new()`).
+    type Shape;
+    /// `Model::new()`.
+    fn blank() -> Self::Shape;
+}
+
+/// One `#[delegated_type]` declaration, as reflection reads it (D235): the role, the typed set
+/// of delegate class names, and the two columns that store the reference.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DelegatedInfo {
+    /// The role (`entryable`).
+    pub role: &'static str,
+    /// The class names of the delegates, in declaration order (Rails `entryable_types`).
+    pub types: &'static [&'static str],
+    /// The column holding the delegate's class (Rails `foreign_type`).
+    pub foreign_type: &'static str,
+    /// The column holding the delegate's key (Rails `foreign_key`).
+    pub foreign_key: &'static str,
+}

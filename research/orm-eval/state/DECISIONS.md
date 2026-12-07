@@ -195,6 +195,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D225 | Protected change (coordinator, at TO's merge, reviewed alone): `loco-orm-conformance/oracle/mappings.toml` maps `ActiveRecord::TransactionIsolationError` to `Error::TransactionIsolation`, the error loco-orm's `transaction_with`/`begin_with` return when a nested block asks for an isolation level different from the open transaction's, or for any level on SQLite (D216). No trace or schema changes; TRACES.sha256 untouched. | this row |
 | D224 | Layer rank (coordinator, at VA's merge): `scripts/orm/layers.py` places the `messages` module (validation message catalog, D221) at rank 6 beside `validate`, which it serves; validate and messages may call each other, higher layers call them. | this row |
 | D226 | Unit BN: first measurement of KPI 17 (loco-orm / raw sqlx). `loco-orm-bench/run.sh DIR` writes bench.json; first result `kpi17/bench-1.json`, audited and corrected `kpi17/bench-2.json` (use this one). Raw sqlx is given loco-orm's SQLite settings and no ping-on-acquire so the ratio measures the ORM. Details `decisions/D226.md`. | The KPI must compare like with like; sqlx defaults (synchronous=FULL, ping per acquire) made loco-orm look 2-7x faster than the floor. |
+| D235 | Unit DT: delegated types and association remainders. Built: `#[delegated_type(role(A, B), over = field)]` over a `#[morph_to]` field (typed `<Key>Class`/`<Key>Built`, `<role>_types/_class/_name/build_<role>`, per type scope, `is_x`, `x_id`, `x(db)`, `Model::DELEGATED`); typed instrumentation (`StatementEvent::operation/is_async/lock_wait`, `Db::on_instantiation`, `exec::AsyncLoad` wrapper executor, no task-local); `#[morph_to(.., touch = col)]`; `RelationInfo::foreign_key_columns`; `query_constraints` on a relation is Rails' error at compile time. Rows: delegated_type 13, async-load 7, instrumentation 8, eager-load-join 4, query-constraints 2, polymorphic 5, inverse-of 2; gaps `morph-custom-columns`, `polymorphic-alias`, `callback-instance-state`. See `research/orm-eval/state/decisions/D235.md`. | Unit DT brief |
 
 ## D61 — Absent is a gap, not an exclusion (supersedes D60; reopens D47 and SPEC §11/§12 exclusions)
 
@@ -1329,3 +1330,7 @@ See `research/orm-eval/state/decisions/D207.md`.
 ## D213
 
 See `research/orm-eval/state/decisions/D213.md`.
+
+## D235
+
+See `research/orm-eval/state/decisions/D235.md`.

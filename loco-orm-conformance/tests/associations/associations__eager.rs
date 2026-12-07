@@ -2879,3 +2879,88 @@ mod sti_taggings {
         );
     }
 }
+
+// ---- unit DT (D235): `includes` + `joins` read through the JOIN -------------------------------
+
+#[tokio::test]
+async fn associations__eager__test_joins_with_includes_should_preload_via_joins() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Post.includes(:comments).joins(:comments)`: Rails' JoinDependency reads the comments
+    // through the INNER JOIN `joins` already made. `join(..)` then `eager_load(..)` is the typed
+    // spelling of the same decision (the existing join is reused, one statement).
+    let (list, sql) = capture(
+        Post::query()
+            .join(Post::comments)
+            .eager_load(Post::comments)
+            .order_by(Post::id.desc())
+            .all(&tx),
+    )
+    .await;
+    check("L1358", &sql.statements.len());
+    let list = list.unwrap();
+    let post = &list[0];
+    check("L1360/0:refute_equal", &post.comments().len());
+}
+
+// ---- unit DT (D235): `instantiation.active_record` -------------------------------------------------
+
+/// The `(model, record_count)` of every instantiation event the database reports.
+type Instantiated = std::sync::Arc<std::sync::Mutex<Vec<(String, usize)>>>;
+
+fn watch_instantiation(db: &loco_orm::Db) -> Instantiated {
+    let seen: Instantiated = std::sync::Arc::default();
+    let sink = std::sync::Arc::clone(&seen);
+    db.on_instantiation(move |event| {
+        if let Ok(mut list) = sink.lock() {
+            list.push((event.model().to_owned(), event.record_count()));
+        }
+    });
+    seen
+}
+
+/// The events of one model, in order.
+fn of_model(seen: &Instantiated, model: &str) -> Vec<usize> {
+    seen.lock()
+        .map(|list| {
+            list.iter()
+                .filter(|(name, _)| name == model)
+                .map(|(_, count)| *count)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+#[tokio::test]
+async fn associations__eager__test_association_loading_notification() {
+    let cx = Cx::new(FIXTURES).await;
+    let seen = watch_instantiation(cx.db());
+    let tx = cx.tx().await;
+    let eager = || {
+        Developer::query()
+            .eager_load(Developer::developers_projects)
+            .filter(DevelopersProject::access_level.eq(1))
+            .limit(5)
+    };
+    eager().all(&tx).await.unwrap();
+    // `assert_notification("instantiation.active_record", class_name: "Developer")`: an event, and
+    // its payload (an opaque `Event` in the trace, so only its count is a value).
+    let events = of_model(&seen, "Developer");
+    check("L1148#0", &events.len());
+    check("L1148#1", &events.first());
+    // The joined rows outnumber the developers: `record_count > count`.
+    check("L1155", &events.first().copied());
+}
+
+#[tokio::test]
+async fn associations__eager__test_base_messages() {
+    let cx = Cx::new(FIXTURES).await;
+    let seen = watch_instantiation(cx.db());
+    let tx = cx.tx().await;
+    let developers = Developer::query().all(&tx).await.unwrap();
+    // `{ record_count: Developer.all.to_a.count, class_name: "Developer" }`: the event carries the
+    // count of the rows read (an opaque `Event` in the trace).
+    let events = of_model(&seen, "Developer");
+    check("L1160#0", &events.iter().filter(|n| **n == developers.len()).count());
+    check("L1160#1", &events.last());
+}

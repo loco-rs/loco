@@ -1252,9 +1252,9 @@ area = "associations"
 ruby = "test_association_loading_notification"
 class = "EagerAssociationTest"
 kind = "def"
-status = "deferred(instrumentation)"
-decision = "D61"
-tags = ["was:na(R13)"]
+status = "port"
+decision = "D235"
+tags = ["was:na(R13)", "dt:was:deferred(instrumentation)"]
 
 [[test]]
 id = "associations__eager__test_base_messages"
@@ -1263,9 +1263,9 @@ area = "associations"
 ruby = "test_base_messages"
 class = "EagerAssociationTest"
 kind = "def"
-status = "deferred(instrumentation)"
-decision = "D61"
-tags = ["was:na(R13)"]
+status = "port"
+decision = "D235"
+tags = ["was:na(R13)", "dt:was:deferred(instrumentation)"]
 
 [[test]]
 id = "associations__eager__test_load_with_sti_sharing_association"
@@ -1480,8 +1480,9 @@ area = "associations"
 ruby = "test_joins_with_includes_should_preload_via_joins"
 class = "EagerAssociationTest"
 kind = "def"
-status = "deferred(eager-load-join)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D235"
+tags = ["t1e:was:port", "dt:was:deferred(eager-load-join)"]
 
 [[test]]
 id = "associations__eager__test_join_eager_with_empty_order_should_generate_valid_sql"

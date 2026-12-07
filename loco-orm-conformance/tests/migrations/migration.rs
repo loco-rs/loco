@@ -681,3 +681,26 @@ async fn migration__test_create_table_raises_for_long_table_names() {
     // L202 compares Rails' message text.
     check_err("L199", &r);
 }
+
+// ---- unit DT (D235): a logger on the database ----------------------------------------------------
+
+/// `ActiveRecord::Base.logger = ::Logger.new($stdout)`: the check runs with a statement hook
+/// that writes every statement it sees (the typed logger of SPEC §7.8).
+#[tokio::test]
+async fn migration__test_check_pending_with_stdlib_logger() {
+    if rails_skipped() {
+        return;
+    }
+    let m = Mig::new().await;
+    let lines = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    let sink = Arc::clone(&lines);
+    m.db().on_statement(move |event| {
+        if let Ok(mut out) = sink.lock() {
+            out.push(event.sql().to_owned());
+        }
+    });
+    let migrator = Migrator::new(m.db(), Migrations::new());
+    // `assert_nothing_raised { CheckPending.new(Proc.new { }).call({}) }`
+    let raised = migrator.check_pending().await.err().map(|e| e.to_string());
+    check("L1845", &raised);
+}

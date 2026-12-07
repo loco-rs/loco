@@ -40,6 +40,8 @@ pub mod rt;
 pub mod sc;
 pub mod to;
 pub mod tx;
+/// Unit DT (D235): delegated types (`src/ar/dt.rs`).
+pub mod dt;
 /// Unit RR (D219): record-level persistence models (`src/ar/rr.rs`).
 pub mod rr;
 

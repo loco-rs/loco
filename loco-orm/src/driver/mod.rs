@@ -177,6 +177,35 @@ impl Pool {
         }
     }
 
+    /// [`Pool::fetch`] on a connection acquired first, with the time the acquire took (Rails
+    /// `payload[:lock_wait]`, D235). Only the statement-event path asks for it.
+    pub(crate) async fn fetch_waited(
+        &self,
+        statement: Statement,
+    ) -> Result<(Vec<Row>, Duration)> {
+        let started = std::time::Instant::now();
+        match self {
+            #[cfg(feature = "sqlite")]
+            Self::Sqlite(pool) => {
+                let mut conn = pool
+                    .acquire()
+                    .await
+                    .map_err(|e| translate(e, Dialect::Sqlite))?;
+                let waited = started.elapsed();
+                Ok((sqlite::fetch(&mut *conn, statement).await?, waited))
+            }
+            #[cfg(feature = "postgres")]
+            Self::Postgres(pool, _) => {
+                let mut conn = pool
+                    .acquire()
+                    .await
+                    .map_err(|e| translate(e, Dialect::Postgres))?;
+                let waited = started.elapsed();
+                Ok((postgres::fetch(&mut *conn, statement).await?, waited))
+            }
+        }
+    }
+
     pub(crate) async fn execute(&self, statement: Statement) -> Result<u64> {
         match self {
             #[cfg(feature = "sqlite")]

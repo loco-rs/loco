@@ -4828,3 +4828,68 @@ generates is `#[key] #[column(generate = Uuid::new_v4)] pub id: Uuid`.
 `unique(conditions = f)` is Rails' `conditions: -> { where(approved: true) }`: `f` takes the draft
 (`fn(&Draft<Topic>) -> Cond<Topic>`) and only the rows it selects can make the value taken.
 `unique_conditions` in `tests/va_features.rs` runs it.
+
+## 128. Delegated types, typed events, and what Rails reads from strings (DT, D235)
+
+**`delegated_type`.** Rails' `delegated_type :entryable, types: %w[Message Comment]` is a polymorphic
+`belongs_to` plus a set of methods over a string type column. Here the set is typed: the `#[morph_to]`
+field is the closed key enum, and `#[delegated_type(role(A, B), over = field)]` on the model names which
+of its targets a role delegates to. The two columns are the morph field's (Rails'
+`foreign_type:`/`foreign_key:`); a second declaration over the same field is Rails' second
+`delegated_type` over the same columns.
+
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
+# #[model(table = "messages")]
+# pub struct Message { pub id: Id<Message>, pub subject: String }
+# #[model(table = "comments")]
+# pub struct Comment { pub id: Id<Comment>, pub body: String }
+# #[model(table = "posts")]
+# pub struct Post { pub id: Id<Post>, pub title: String }
+#[model(table = "entries")]
+#[delegated_type(entryable(Message, Comment))]
+#[delegated_type(thing(Post), over = entryable)]
+pub struct Entry {
+    pub id: Id<Entry>,
+    #[morph_to(Message, Comment, Post)]
+    pub entryable: EntryEntryable,
+}
+# async fn guide_delegated_page(db: &Db, message: Message) -> Result<()> {
+let entry = Entry::new().entryable(message.id).create(db).await?;
+let class: EntryEntryableClass = entry.entryable_class();       // Rails `entryable_class`
+assert_eq!(class.singular(), "message");                        // `entryable_name`
+assert!(entry.is_message() && !entry.is_comment());             // `message?`, `comment?`
+let messages = Entry::messages().all(db).await?;                // the scope `Entry.messages`
+assert_eq!(messages.len(), 1);
+let id: Option<Id<Message>> = entry.message_id();              // `message_id`
+assert_eq!(id, Some(message.id));
+let delegate: Option<Message> = entry.message(db).await?;      // `message`: one explicit load
+assert_eq!(delegate.map(|m| m.id), Some(message.id));
+let types: &[EntryEntryableClass] = Entry::entryable_types();  // `entryable_types`
+assert_eq!(types.len(), 2);
+let built = Entry::build_entryable(EntryEntryableClass::Message); // `build_entryable`
+assert_eq!(built.class(), EntryEntryableClass::Message);
+# Ok(()) }
+```
+
+`<role>_class()` is the class of whatever the column holds (so `thing_class()` of a message entry is
+`Message`: the types of a declaration limit its predicates and scopes, not the class). `<Key>Class` is a
+fieldless enum with `name()` (the stored class name), `singular()` and one `is_<singular>()` per target
+(Rails' `StringInquirer`). A type that is not a target of the morph field does not compile. `Entry::DELEGATED`
+lists the declarations (`DelegatedInfo { role, types, foreign_type, foreign_key }`). `delegated_type` does not
+take `scope:`; the loaded accessor is an explicit `entry.message(db)`, never an implicit load.
+
+**Typed events.** `Db::on_statement` events carry `operation()` (`Select`, `Insert`, `Update`, `Delete`,
+`Transaction`, `Other`), `is_async()` (the statement ran for a `load_async` handle) and `lock_wait()` (the
+time spent taking a pooled connection, `None` on a connection you hold). `Db::on_instantiation` is Rails'
+`instantiation.active_record`: `model()` and `record_count()` per result set, an eager-load JOIN
+counting every joined row. A query is already a future, so Rails' `async_*` promises are the
+`Future` itself; `load_async` is the handle that starts the query early.
+
+**Rows Rails reads through strings.** `includes` + `joins` that Rails turns into one JOIN is
+`.join(Post::comments).eager_load(Post::comments)` (the INNER JOIN is reused). `#[morph_to(A = "polymorphic_a", touch = col)]`
+touches `col` on the old and the new target. `RelationInfo::foreign_key_columns(Comment::blog_post)` lists every
+column of a composite link; `query_constraints = (..)` on a relation does not compile, with Rails' own
+advice (use `foreign_key = (a, b)`). `tests/dt_features.rs` runs this page on SQLite and Postgres
+(`guide_delegated_page`).

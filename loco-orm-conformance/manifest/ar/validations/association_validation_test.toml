@@ -75,9 +75,9 @@ area = "validations"
 ruby = "test_validates_presence_of_belongs_to_association__parent_is_new_record"
 class = "AssociationValidationTest"
 kind = "def"
-status = "deferred(inverse-of)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D235"
+tags = ["was:na(R18)", "dt:was:deferred(inverse-of)"]
 
 [[test]]
 id = "validations__association_validation__test_validates_presence_of_belongs_to_association_existing_parent"

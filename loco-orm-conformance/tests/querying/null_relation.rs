@@ -197,3 +197,73 @@ async fn null_relation__test_null_relation_in_where_condition() {
         .await;
     check("L115", &n.unwrap());
 }
+
+// ---- the async rows (unit DT, D235) ------------------------------------------------------------
+//
+// Rails' `async_*` calculations return an `ActiveRecord::Promise` (the `assert_async_equal` flag
+// is the first nested assertion of each pair) and read `value`. A loco-orm query is already a
+// future: `count(&tx)` is the promise and `.await` is `value` (SPEC §4.8), so the flag is
+// type-guaranteed and only the values are checked, as `calculations_c3` does.
+
+#[tokio::test]
+async fn null_relation__test_async_query_on_null_relation() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (rows, sql) = capture(async {
+        let mut loading = Developer::query().none().load_async(&tx);
+        loading.get().await.map(<[Developer]>::to_vec)
+    })
+    .await;
+    check("L35", &sql.statements.len());
+    check("L35/0:assert_equal", &rows.unwrap());
+}
+
+/// `test_null_relation_#{method}_async` for `:count` (the first expansion serves the row).
+#[tokio::test]
+async fn null_relation__test_null_relation_method_async() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (out, sql) = capture(async {
+        (
+            Comment::query().none().count(&tx).await,
+            Comment::query()
+                .none()
+                .group_by(Comment::post_id)
+                .select((Comment::post_id, count()))
+                .all(&tx)
+                .await,
+        )
+    })
+    .await;
+    check("L90", &sql.statements.len());
+    let (total, grouped) = out;
+    check("L90/2:assert_equal", &total.unwrap());
+    check("L90/6:assert_equal", &grouped.map(grouped::map));
+}
+
+/// `test_null_relation_#{method}_async` for `:average`; `post_id` stands for `:id`, as in the
+/// synchronous row above.
+#[tokio::test]
+async fn null_relation__test_null_relation_method_async_2() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (out, sql) = capture(async {
+        (
+            RawComment::query()
+                .none()
+                .average(RawComment::post_id, &tx)
+                .await,
+            RawComment::query()
+                .none()
+                .group_by(RawComment::post_id)
+                .select((RawComment::post_id, avg(RawComment::post_id)))
+                .all(&tx)
+                .await,
+        )
+    })
+    .await;
+    check("L106", &sql.statements.len());
+    let (average, grouped) = out;
+    check("L106/2:assert_nil", &average.unwrap());
+    check("L106/6:assert_equal", &grouped.map(grouped::map));
+}
