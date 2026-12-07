@@ -47,7 +47,15 @@ pub struct RqPost {
     pub tags_with_nullify_count: Option<i32>,
     pub deleted_at: Option<NaiveDateTime>,
 }
-crate::ser_model!(RqPost);
+/// Rails reads a row as the class its `type` names (`SpecialPost`), `Post` without one; the
+/// oracle sorts an unordered list by that name too.
+impl Ser for RqPost {
+    fn ser(&self) -> Value {
+        let mut value = crate::ser::record(self);
+        value["__record"] = json!(self.type_.clone().unwrap_or_else(|| "Post".to_owned()));
+        value
+    }
+}
 
 /// `Comment` (`comment.rb`): `belongs_to :post`.
 #[model(table = "comments")]
@@ -78,7 +86,15 @@ pub struct RqComment {
     pub comments: Option<i32>,
     pub company: Option<i32>,
 }
-crate::ser_model!(RqComment);
+/// Rails reads a row as the class its `type` names (`SpecialPost`), `Comment` without one; the
+/// oracle sorts an unordered list by that name too.
+impl Ser for RqComment {
+    fn ser(&self) -> Value {
+        let mut value = crate::ser::record(self);
+        value["__record"] = json!(self.type_.clone().unwrap_or_else(|| "Comment".to_owned()));
+        value
+    }
+}
 
 /// `Pet` (`pet.rb`), keyed on `pet_id`: `has_many :toys`.
 #[model(table = "pets")]
