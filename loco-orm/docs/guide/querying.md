@@ -3799,7 +3799,7 @@ A `counter_cache` count (up or down) also moves the parent's lock version, and a
 ## 95. `unscope` of annotations and grouping, `HAVING` on a plain query (SC, D193)
 
 `unscope(Clause::Annotate)` takes the `annotate` comments off a query (Rails `unscope(:annotate)`),
-`Query::having` is a `HAVING` on a query that is not grouped (Rails `Model.having(..)`; `unscope(Clause::Having)`
+`Query::having` is a `HAVING` on a query that is not grouped (Rails `Model.having(..)`; a `HAVING` on a plain column is valid on SQLite and error 42803 on PostgreSQL, so send it only over an aggregate such as `count()`; `unscope(Clause::Having)`
 takes it off again), and `Grouped::unscope_group` turns a grouped query back into the rows it was built from
 (Rails `unscope(:group)`): its conditions, order and `HAVING` stay. A merged query that unscoped its notes takes
 the receiver's notes off too.

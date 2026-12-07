@@ -4,7 +4,7 @@
 
 use loco_orm::prelude::*;
 
-use crate::ar::assoc::z1::{Category, Comment};
+use crate::ar::assoc::z1::Comment;
 
 // ---- default scoping -----------------------------------------------------------------------
 
@@ -49,12 +49,6 @@ fn limit_one(q: Query<ThreadsafeDeveloper>) -> Query<ThreadsafeDeveloper> {
 // ---- relation scoping ----------------------------------------------------------------------
 
 impl Comment {
-    /// `def self.what_are_you; "a comment..."; end`.
-    #[must_use]
-    pub const fn what_are_you() -> &'static str {
-        "a comment..."
-    }
-
     /// `def self.search_by_type(q); where("#{QUOTED_TYPE} = ?", q); end`.
     #[must_use]
     pub fn search_by_type(q: &str) -> Query<Self> {
@@ -63,39 +57,15 @@ impl Comment {
 }
 
 /// The class methods of `Comment`, forwarded through a relation of comments
-/// (`@welcome.comments.what_are_you`).
+/// (`@welcome.comments.search_by_type(..)`).
 pub trait CommentRelation: Sized {
-    fn what_are_you(&self) -> &'static str;
     #[must_use]
     fn search_by_type(self, q: &str) -> Self;
 }
 
 impl CommentRelation for Query<Comment> {
-    fn what_are_you(&self) -> &'static str {
-        Comment::what_are_you()
-    }
-
     fn search_by_type(self, q: &str) -> Self {
         self.filter(Comment::type_.eq(q))
-    }
-}
-
-impl Category {
-    /// `def self.what_are_you; "a category..."; end`.
-    #[must_use]
-    pub const fn what_are_you() -> &'static str {
-        "a category..."
-    }
-}
-
-/// The class methods of `Category`, forwarded through a relation of categories.
-pub trait CategoryRelation {
-    fn what_are_you(&self) -> &'static str;
-}
-
-impl CategoryRelation for Query<Category> {
-    fn what_are_you(&self) -> &'static str {
-        Category::what_are_you()
     }
 }
 

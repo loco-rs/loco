@@ -13,7 +13,7 @@
 )]
 
 use loco_orm::prelude::*;
-use loco_orm::{raw, Clause, Dialect};
+use loco_orm::{raw, sql, Clause, Dialect};
 
 #[model(table = "sc_items")]
 pub struct Item {
@@ -95,6 +95,35 @@ fn unscope_sql() {
     );
 }
 
+#[test]
+fn unscope_keeps_the_rest_sql() {
+    snap(
+        "unscope_group keeps filter and order",
+        |d| {
+            Item::filter(Item::delta.gt(0))
+                .order_by(Item::id.desc())
+                .group_by(Item::name)
+                .unscope_group()
+                .to_sql(d)
+        },
+        r#"SELECT "sc_items"."id", "sc_items"."name", "sc_items"."delta" FROM "sc_items" WHERE "sc_items"."delta" > ? ORDER BY "sc_items"."id" DESC"#,
+        r#"SELECT "sc_items"."id", "sc_items"."name", "sc_items"."delta" FROM "sc_items" WHERE "sc_items"."delta" > $1 ORDER BY "sc_items"."id" DESC"#,
+    );
+    // `only(..)` drops the notes unless `Annotate` is kept.
+    for d in [Dialect::Sqlite, Dialect::Postgres] {
+        let noted = || Item::query().annotate("n").order_by(Item::id.asc());
+        assert!(noted().to_sql(d).unwrap().contains("/* n */"));
+        assert!(!noted().only([Clause::Order]).to_sql(d).unwrap().contains("/*"));
+        assert!(noted()
+            .only([Clause::Order, Clause::Annotate])
+            .to_sql(d)
+            .unwrap()
+            .contains("/* n */"));
+        // `unscope(Annotate)` removes the note from the statement.
+        assert!(!noted().unscope(Clause::Annotate).to_sql(d).unwrap().contains("/*"));
+    }
+}
+
 async fn guide_unscope(db: &Db) -> Result<()> {
     for (name, delta) in [("a", 5), ("b", -5), ("a", 1)] {
         Item::new().name(name).delta(delta).create(db).await?;
@@ -115,6 +144,20 @@ async fn guide_unscope(db: &Db) -> Result<()> {
         .count(db)
         .await?;
     assert_eq!(all, 3);
+    // An ungrouped `HAVING` over an aggregate runs on both dialects (a non-aggregate one, as in
+    // `Item.having("name = 'x'")`, is valid on SQLite and error 42803 on PostgreSQL).
+    let counted: Vec<i64> = Item::query()
+        .having(sql::count().gt(2))
+        .select(sql::count())
+        .all(db)
+        .await?;
+    assert_eq!(counted, [3]);
+    let none: Vec<i64> = Item::query()
+        .having(sql::count().gt(5))
+        .select(sql::count())
+        .all(db)
+        .await?;
+    assert!(none.is_empty());
     // `unscope_group` turns a grouped query back into rows.
     let rows = Item::query()
         .group_by(Item::name)

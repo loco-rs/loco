@@ -656,26 +656,25 @@ async fn scoping__default_scoping__test_unscope_string_where_clauses_involved() 
     check("L344", &sorted_names!(rows));
 }
 
+/// `group(:name).unscope(:group)` over the default order; Rails' second assertion (`group("name")`)
+/// is the same typed call, so one helper serves both keys.
+async fn ungrouped_names(key: &str, tx: &Transaction<'_>) {
+    let rows = BySalary::query()
+        .group_by(BySalary::name)
+        .unscope_group()
+        .all(tx)
+        .await
+        .unwrap();
+    check(key, &sorted_names!(rows));
+}
+
 #[tokio::test]
 async fn scoping__default_scoping__test_unscope_with_grouping_attributes() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `group(:name).unscope(:group)`: the grouping is gone, the default order stays.
-    let rows = BySalary::query()
-        .group_by(BySalary::name)
-        .unscope_group()
-        .all(&tx)
-        .await
-        .unwrap();
-    check("L350", &sorted_names!(rows));
-    // `group("name")` is the same typed grouping.
-    let rows = BySalary::query()
-        .group_by(BySalary::name)
-        .unscope_group()
-        .all(&tx)
-        .await
-        .unwrap();
-    check("L354", &sorted_names!(rows));
+    ungrouped_names("L350", &tx).await;
+    // The string spelling `group("name")` is the same typed call; its own recorded assertion.
+    ungrouped_names("L354", &tx).await;
 }
 
 #[tokio::test]
@@ -721,19 +720,22 @@ async fn scoping__default_scoping__test_unscope_offset() {
 async fn scoping__default_scoping__test_unscope_having() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let rows = BySalary::query()
-        .order_by(BySalary::id.asc())
+    let expected = names!(BySalary::query().all(&tx).await.unwrap());
+    let received = BySalary::query()
         .having(BySalary::name.in_list(["Jamis", "David"]))
         .unscope(Clause::Having)
         .all(&tx)
         .await
         .unwrap();
-    // The default order (`salary DESC`) leaves the rows of equal salary in the database's order,
-    // which Rails' own PostgreSQL run does not keep stable (`fixture_10` before `fixture_9`).
-    check_unordered(
-        "L431",
-        &rows.into_iter().map(|d| d.name).collect::<Vec<_>>(),
+    let received = names!(received);
+    // Rails' assertion: the two relations load the same rows in the same order.
+    assert!(
+        expected == received,
+        "unscope(:having) changed the rows: {expected:?} vs {received:?}"
     );
+    // The default order (`salary DESC`) leaves rows of equal salary in the database's order,
+    // which Rails' own PostgreSQL run does not keep stable (`fixture_10` before `fixture_9`).
+    check_unordered("L431", &received);
 }
 
 #[tokio::test]
@@ -888,44 +890,68 @@ async fn scoping__default_scoping__test_a_scope_can_remove_the_condition_from_th
 
 // ---- joins and threads -------------------------------------------------------------------
 
-/// `Comment.where(post_id: SpecialPostWithDefaultScope.pluck(:id)).count` against the join:
-/// the join reads the default scope of the model it reaches.
 #[tokio::test]
 async fn scoping__default_scoping__test_default_scope_with_joins() {
     let cx = Cx::new(&["developers", "posts", "comments"]).await;
     let tx = cx.tx().await;
-    // `Comment.joins(:special_post_with_default_scope).count`: only the comments of posts 1, 5
-    // and 6 (the left side of Rails' `assert_equal` is the same count by `where(post_id: ids)`).
+    let special_ids = SpecialPostWithDefaultScope::query()
+        .select(SpecialPostWithDefaultScope::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    let by_ids = ScComment::filter(ScComment::post_id.in_list(special_ids))
+        .count(&tx)
+        .await
+        .unwrap();
     let joined = ScComment::query()
         .join(ScComment::special_post_with_default_scope)
         .count(&tx)
         .await
         .unwrap();
+    assert!(by_ids == joined, "{by_ids} comments by ids, {joined} joined");
     check("L586", &joined);
+    let post_ids = StiPost::query().select(StiPost::id).all(&tx).await.unwrap();
+    let by_ids = StiComment::filter(StiComment::post_id.in_list(post_ids))
+        .count(&tx)
+        .await
+        .unwrap();
     let joined = StiComment::query()
         .join(StiComment::post)
         .count(&tx)
         .await
         .unwrap();
+    assert!(by_ids == joined, "{by_ids} comments by ids, {joined} joined");
     check("L588", &joined);
 }
 
-/// `Post.where(id: [1, 5, 6]).scoping { Comment.joins(:post) }`: the scope value belongs to
-/// `Post` reads made through it; a join of another model never reads it (D131: no ambient scope).
 #[tokio::test]
 async fn scoping__default_scoping__test_joins_not_affected_by_scope_other_than_default_or_unscoped()
 {
     let cx = Cx::new(&["developers", "posts", "comments"]).await;
     let tx = cx.tx().await;
-    let scope =
-        StiPost::filter(StiPost::id.in_list([Id::new(1), Id::new(5), Id::new(6)])).scoping();
+    let without_scope_on_post = StiComment::query()
+        .join(StiComment::post)
+        .order_by(StiComment::id.asc())
+        .all(&tx)
+        .await
+        .unwrap();
+    // `Post.where(id: [1, 5, 6]).scoping { .. }`: the scope is a value held while the join runs
+    // (D131); a join of another model never reads it.
+    let scope = StiPost::filter(StiPost::id.in_list([Id::new(1), Id::new(5), Id::new(6)])).scoping();
     let with_scope_on_post = StiComment::query()
         .join(StiComment::post)
         .order_by(StiComment::id.asc())
         .all(&tx)
         .await
         .unwrap();
-    drop(scope);
+    assert!(
+        scope.all().count(&tx).await.unwrap() == 3
+            && without_scope_on_post
+                .iter()
+                .map(|c| c.id)
+                .eq(with_scope_on_post.iter().map(|c| c.id)),
+        "the scope on Post changed the join"
+    );
     check("L599", &with_scope_on_post);
 }
 
@@ -936,12 +962,24 @@ async fn scoping__default_scoping__test_joins_not_affected_by_scope_other_than_d
 async fn scoping__default_scoping__test_unscoped_with_joins_should_not_have_default_scope() {
     let cx = Cx::new(&["developers", "posts", "comments"]).await;
     let tx = cx.tx().await;
+    // `SpecialPostWithDefaultScope.unscoped { Comment.joins(:special_post_with_default_scope) }`
+    // reads the join without the target's default scope, which is the join over the plain model
+    // (D131: `unscoped` is a value). The scoped join reads fewer comments.
+    let scoped = ScComment::query()
+        .join(ScComment::special_post_with_default_scope)
+        .count(&tx)
+        .await
+        .unwrap();
     let rows = StiComment::query()
         .join(StiComment::post)
         .order_by(StiComment::id.asc())
         .all(&tx)
         .await
         .unwrap();
+    assert!(
+        scoped < i64::try_from(rows.len()).unwrap(),
+        "the default scope did not narrow the join"
+    );
     check("L603", &rows);
 }
 

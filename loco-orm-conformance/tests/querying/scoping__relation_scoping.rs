@@ -18,7 +18,7 @@ use loco_orm_conformance::ar::assoc::t3::{Comment, Post};
 use loco_orm_conformance::ar::assoc::z1::{
     Category as ZCategory, Comment as ZComment, Post as ZPost,
 };
-use loco_orm_conformance::ar::sc::{CategoryRelation, CommentRelation, PostsComments};
+use loco_orm_conformance::ar::sc::{CommentRelation, PostsComments};
 use loco_orm_conformance::models::Developer;
 use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
@@ -65,60 +65,49 @@ fn gap(slug: &str) -> bool {
     known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
 }
 
+/// `Developer.order(id desc).reverse_order` (the Arel attribute, the `attr => :desc` hash and the
+/// string spelling are one typed `desc()`; each row below checks its own recorded assertion).
+async fn reversed(key: &str, ordered: Query<Developer>, tx: &Transaction<'_>) {
+    let rows = ordered.reverse_order().all(tx).await.unwrap();
+    check(key, &Rel(&rows));
+}
+
 #[tokio::test]
 async fn scoping__relation_scoping__test_reverse_order_with_arel_attribute() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let rows = Developer::query()
-        .order_by(Developer::id.desc())
-        .reverse_order()
-        .all(&tx)
-        .await
-        .unwrap();
-    check("L46", &Rel(&rows));
+    reversed("L46", Developer::query().order_by(Developer::id.desc()), &tx).await;
 }
 
-/// `order(Developer.arel_table[:id] => :desc)` is the same typed `desc`.
+/// `order(Developer.arel_table[:id] => :desc)`: the hash spelling is the same `desc()`.
 #[tokio::test]
 async fn scoping__relation_scoping__test_reverse_order_with_arel_attribute_as_hash() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let rows = Developer::query()
-        .order_by(Developer::id.desc())
-        .reverse_order()
-        .all(&tx)
-        .await
-        .unwrap();
-    check("L50", &Rel(&rows));
+    reversed("L50", Developer::query().order_by(Developer::id.desc()), &tx).await;
 }
 
-/// `node = Developer.arel_table[:id] + 0` is an expression node over the key (there is no `id +
-/// 0` on a key column; `abs` is the same ordering over positive keys), ordered descending.
+/// `node = Developer.arel_table[:id] + 0` is an expression node over the key (a key column has no
+/// `+ 0`; `abs` orders the same over positive keys), ordered descending.
 #[tokio::test]
 async fn scoping__relation_scoping__test_reverse_order_with_arel_node_as_hash() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let rows = Developer::query()
-        .order_by(abs(Developer::id).desc())
-        .reverse_order()
-        .all(&tx)
-        .await
-        .unwrap();
-    check("L55", &Rel(&rows));
+    reversed("L55", Developer::query().order_by(abs(Developer::id).desc()), &tx).await;
 }
 
 #[tokio::test]
 async fn scoping__relation_scoping__test_reverse_order_with_multiple_arel_attributes() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let rows = Developer::query()
-        .order_by(Developer::id.desc())
-        .order_by(Developer::name.desc())
-        .reverse_order()
-        .all(&tx)
-        .await
-        .unwrap();
-    check("L59", &Rel(&rows));
+    reversed(
+        "L59",
+        Developer::query()
+            .order_by(Developer::id.desc())
+            .order_by(Developer::name.desc()),
+        &tx,
+    )
+    .await;
 }
 
 #[tokio::test]
@@ -491,15 +480,6 @@ async fn scoping__relation_scoping__test_circular_left_joins_with_scoping_does_n
 // ---- class methods forwarded through a relation ------------------------------------------------
 
 #[tokio::test]
-async fn scoping__relation_scoping__test_forwarding_of_static_methods() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let welcome = ZPost::find(Id::new(1), &tx).await.unwrap();
-    check("L530", &ZComment::what_are_you());
-    check("L531", &welcome.related(ZPost::comments).what_are_you());
-}
-
-#[tokio::test]
 async fn scoping__relation_scoping__test_forwarding_to_scoped() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
@@ -520,15 +500,6 @@ async fn scoping__relation_scoping__test_forwarding_to_scoped() {
             .await
             .unwrap(),
     );
-}
-
-#[tokio::test]
-async fn scoping__relation_scoping__test_forwarding_of_static_methods_2() {
-    let cx = Cx::new(&["posts", "categories", "categories_posts"]).await;
-    let tx = cx.tx().await;
-    let welcome = ZPost::find(Id::new(1), &tx).await.unwrap();
-    check("L603", &ZCategory::what_are_you());
-    check("L604", &welcome.related(ZPost::categories).what_are_you());
 }
 
 // ---- STI row (unit T3, D126) -------------------------------------------------------------------

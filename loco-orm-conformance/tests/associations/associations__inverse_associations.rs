@@ -120,28 +120,28 @@ async fn associations__inverse_associations__test_has_one_and_belongs_to_with_cu
 async fn associations__inverse_associations__test_has_many_and_belongs_to_with_a_scope_and_automatic_scope_inversing_should_find_inverse_automatically(
 ) {
     // `has_many :special_contracts, -> { where(..) }`: a scope on the relation (GAPS-PP).
-    if gap("association-scope") {
+    if gap("reflection-scope-proc") {
         return;
     }
-    unreachable!("known gap: association-scope");
+    unreachable!("known gap: reflection-scope-proc");
 }
 
 #[tokio::test]
 async fn associations__inverse_associations__test_has_one_and_belongs_to_with_a_scope_and_automatic_scope_inversing_should_find_inverse_automatically(
 ) {
-    if gap("association-scope") {
+    if gap("reflection-scope-proc") {
         return;
     }
-    unreachable!("known gap: association-scope");
+    unreachable!("known gap: reflection-scope-proc");
 }
 
 #[tokio::test]
 async fn associations__inverse_associations__test_has_many_with_scoped_belongs_to_does_not_find_inverse_automatically(
 ) {
-    if gap("association-scope") {
+    if gap("reflection-scope-proc") {
         return;
     }
-    unreachable!("known gap: association-scope");
+    unreachable!("known gap: reflection-scope-proc");
 }
 
 #[tokio::test]
