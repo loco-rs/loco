@@ -45,7 +45,9 @@ You are the coordinator of the Loco ORM build. Run `/orm-resume` and follow this
   - 03:28: IJ accepted after round 2 and merged locally (2176a19); verify ba71g5hwh (scratchpad v-ij.txt) for numbered verify 50.
     - AB: autosave, belongs_to. D200 §102, session_01GMTETiprYfLdyRa6D2r6Jp.
   - 04:03: IJ verify green (2778/2825) and pushed; CD accepted round 2 and merged locally (3def7a7), verify bex9uh157 (scratchpad v-cd.txt) = numbered verify 50 (IJ+CD). RQ sent back round 1.
-  - Running: RQ (round 1 fixes), FC, RT, AB. Next: D201, §104 (§103 given to FC's second section).
+    - HM: has_many_associations. D201 §104, session_01GMTETfgbNgkAH8Tv23e6wj.
+  - 04:36: verify 50 green (2813/2860; IJ+CD), pushed, status page 1796618126-a0ad. RQ accepted round 2 and merged locally (0e8c30d), verify b4fyh1pp9 (scratchpad v-rq.txt). FC sent back round 1 (guide §100 + §103).
+  - Running: FC (round 1 fixes), RT, AB, HM. Next: D202, §105.
 - 01:35: Verify 48 is GREEN after the EN merge. KPI 2: sqlite 2690/3898 (69.0%), pg 2738/3940 (69.5%). KPI 4: 0 of 3519. KPI 5: 159/159. The status page is republished (1796618126-a0ad).
   - SC (D193) is sent back. The oracle expected_of masking must be gated: a timestamp attribute, on a flagged row, with a non-null string value. SC also owes oracle unit tests and a full-suite tally against verify 47. The rest is test fixes plus 3-4 cheap inverse ports.
   - NA (D194) is sent back: the assert_empty value checks, the negative presence case, and the na justifications.
