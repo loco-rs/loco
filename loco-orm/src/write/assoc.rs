@@ -548,11 +548,6 @@ where
             Some(Dependent::Delete | Dependent::DeleteAll) => Dependent::DeleteAll,
             _ => Dependent::Nullify,
         };
-        if R::BEFORE_REMOVE.is_some() || R::AFTER_REMOVE.is_some() {
-            // The collection's remove callbacks hear about each child (D209).
-            let removed = self.take(db, None, Some(how)).await?;
-            return Ok(removed.len() as u64);
-        }
         if <R::Target as Model>::COUNTS {
             // A child that keeps a counter cache on its owner moves it: one row at a time.
             return self.delete_all(how, db).await;
@@ -1253,6 +1248,7 @@ where
             counted: &<R::Source as Keyed>::Key,
             target: Option<Bind>,
             how: Option<Dependent>,
+            named: bool,
             db: &E,
         ) -> Result<u64>
         where
@@ -1262,7 +1258,12 @@ where
             E: Executor,
         {
             let rows = join_rows::<R, E>(&hops.0, &hops.1, owner, target, db).await?;
-            let leaving = leaving_targets::<R, E>(&hops.1, &rows, db).await?;
+            // `clear` is Rails' `delete_all`: it fires no remove callbacks.
+            let leaving = if named {
+                leaving_targets::<R, E>(&hops.1, &rows, db).await?
+            } else {
+                Vec::new()
+            };
             for gone in &leaving {
                 super::graph::before_remove::<R>(owner_row, super::graph::Member::Stored(gone))?;
             }
@@ -1273,11 +1274,12 @@ where
             }
             Ok(rows.len() as u64)
         }
+        let named = target.is_some();
         let target = target.map(|t| join_target_bind::<R>(&to_target, t));
         let hops = (to_join, to_target);
         let key = self.key();
         let counted = Keyed::key(self.owner);
-        in_tx!(db, run::<R, _>; self.owner, &hops, &key, &counted, target, how)
+        in_tx!(db, run::<R, _>; self.owner, &hops, &key, &counted, target, how, named)
     }
 
     /// Make the collection exactly `targets` (`post.tags = [..]`): join rows of targets that
@@ -2099,12 +2101,6 @@ where
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
-        if R::BEFORE_REMOVE.is_some() || R::AFTER_REMOVE.is_some() {
-            // The remove callbacks hear about each target (D209).
-            let all = self.related().all(db).await?;
-            self.delete_all_of(&all, db).await?;
-            return Ok(all.len() as u64);
-        }
         let hops = through_hops::<R>(db.dialect())?;
         habtm_unlink(&hops, &self.key().to_bind(), None, db).await
     }

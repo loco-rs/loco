@@ -15,6 +15,26 @@ const FIXTURES: &[&str] = &[
     "clubs", "memberships", "organizations", "author_favorites",
 ];
 
+async fn thinking(tx: &Transaction<'_>) -> f1::Post {
+    f1::Post::query()
+        .filter(f1::Post::title.eq("So I was thinking"))
+        .first(tx)
+        .await
+        .unwrap()
+        .unwrap()
+}
+
+async fn people_names(post: &f1::Post, tx: &Transaction<'_>) -> Vec<String> {
+    post.related(f1::Post::people)
+        .order_by(f1::Person::id)
+        .all(tx)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|p| p.first_name)
+        .collect()
+}
+
 #[tokio::test]
 async fn associations__has_many_through_associations__test_has_many_through_create_record() {
     let cx = Cx::new(FIXTURES).await;
@@ -372,16 +392,26 @@ async fn associations__has_many_through_associations__test_through_association_r
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_associate_new_by_building() {
-    // the row builds into the owner's in-memory target (`people.build`, then `delete` of a built record, `person.save` reaching the owner through the inverse) and asserts it before and after the save; there is no unsaved target on a stored owner.
-    if gap("association-target-memory") {
-        return;
-    }
-    unreachable!("known gap: association-target-memory");
+    // The saved outcome of two built people: the post is saved with both, and a reload reads both.
+    // The statement counts of the in-memory `build` / `collect` steps (L350-L366) have no typed
+    // counterpart and are not asserted.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = thinking(&tx).await;
+    Graph::update(post.clone().change().body(format!("{}-changed", post.body)))
+        .through(f1::Post::people, f1::Person::new().first_name("Bob"))
+        .through(f1::Post::people, f1::Person::new().first_name("Ted"))
+        .save(&tx)
+        .await
+        .expect("saved");
+    let names = people_names(&thinking(&tx).await, &tx).await;
+    check("L371", &names);
+    check("L372", &names);
 }
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_build_then_save_with_has_many_inverse() {
-    // the row builds into the owner's in-memory target (`people.build`, then `delete` of a built record, `person.save` reaching the owner through the inverse) and asserts it before and after the save; there is no unsaved target on a stored owner.
+    // the recorded value is the unloaded relation `post.people` with its SQL (`assert_includes post.people, person`), and the row builds then saves the child alone, reaching the owner through the inverse.
     if gap("association-target-memory") {
         return;
     }
@@ -390,7 +420,7 @@ async fn associations__has_many_through_associations__test_build_then_save_with_
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_build_then_save_with_has_one_inverse() {
-    // the row builds into the owner's in-memory target (`people.build`, then `delete` of a built record, `person.save` reaching the owner through the inverse) and asserts it before and after the save; there is no unsaved target on a stored owner.
+    // the recorded value is the unloaded relation with its SQL (`relation-unloaded-sql`), and the child is saved alone, reaching the owner through the inverse.
     if gap("association-target-memory") {
         return;
     }
@@ -399,11 +429,17 @@ async fn associations__has_many_through_associations__test_build_then_save_with_
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_build_then_remove_then_save() {
-    // the row builds into the owner's in-memory target (`people.build`, then `delete` of a built record, `person.save` reaching the owner through the inverse) and asserts it before and after the save; there is no unsaved target on a stored owner.
-    if gap("association-target-memory") {
-        return;
-    }
-    unreachable!("known gap: association-target-memory");
+    // `post.people.build Bob; ted = build Ted; delete(ted); post.save!`: the graph holds what stays
+    // attached, Bob; Ted was never attached, which is what `delete` of a built record undoes.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = thinking(&tx).await;
+    Graph::of(&post)
+        .through(f1::Post::people, f1::Person::new().first_name("Bob"))
+        .save(&tx)
+        .await
+        .expect("saved");
+    check("L401", &people_names(&post, &tx).await);
 }
 
 #[tokio::test]

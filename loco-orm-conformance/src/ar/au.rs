@@ -59,6 +59,7 @@ impl Callbacks for StrictCategorization {
 #[model(table = "cars")]
 #[has_many(bulbs: crate::ar::hm::HmBulb, foreign_key = car_id)]
 #[has_many(tires: AuTire, foreign_key = car_id)]
+#[has_many(callback_bulbs: AuCallbackBulb, foreign_key = car_id)]
 pub struct AuCar {
     pub id: Id<AuCar>,
     pub name: Option<String>,
@@ -369,4 +370,84 @@ impl Callbacks for AuContract {
 /// How many times `event` was logged (Rails' `hi_count` / `bye_count`).
 pub fn count_of(log: &[&'static str], event: &'static str) -> usize {
     log.iter().filter(|e| **e == event).count()
+}
+
+// ---- `after_create { update_attribute(:author_id, comments.first.id) }` ------------------------
+
+/// `PostWithAfterCreateCallback`: `has_many :comments`, then the callback that reads the saved
+/// comment and writes the post (`Chain::autosave` stands where `has_many` stands).
+#[model(table = "posts", callbacks)]
+#[has_many(comments: AuComment, foreign_key = post_id)]
+pub struct PostWithAfterCreate {
+    pub id: Id<PostWithAfterCreate>,
+    pub author_id: Option<i64>,
+    pub title: String,
+    pub body: String,
+}
+crate::ser_model!(PostWithAfterCreate);
+
+#[model(table = "comments")]
+pub struct AuComment {
+    pub id: Id<AuComment>,
+    pub post_id: Id<PostWithAfterCreate>,
+    pub body: String,
+}
+crate::ser_model!(AuComment);
+
+impl Callbacks for PostWithAfterCreate {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain.autosave(PostWithAfterCreate::comments);
+    }
+
+    async fn after_write<E: Executor>(&self, op: Op, db: &E) -> Result<()> {
+        if op == Op::Create {
+            let first = self
+                .related(PostWithAfterCreate::comments)
+                .order_by(AuComment::id)
+                .first(db)
+                .await?;
+            if let Some(comment) = first {
+                self.clone()
+                    .change()
+                    .author_id(comment.id.into_inner())
+                    .update_in_hook(db)
+                    .await?;
+            }
+        }
+        Ok(())
+    }
+}
+
+// ---- a bulb whose `after_save` reads and saves its car ----------------------------------------
+
+fn defaulty(q: Query<AuCallbackBulb>) -> Query<AuCallbackBulb> {
+    q.filter(AuCallbackBulb::name.eq("defaulty"))
+}
+
+/// `Bulb` with `after_save { |record| record.car.bulbs.load }` /
+/// `before_save { |record| record.car.save && count += 1 }`: the hook reads the car's bulbs
+/// and saves the car, in the write's transaction (`after_write`).
+#[model(table = "bulbs", callbacks, default_scope = defaulty)]
+#[belongs_to(car: AuCar, foreign_key = car_id)]
+pub struct AuCallbackBulb {
+    #[column(name = "ID")]
+    pub id: Id<AuCallbackBulb>,
+    pub car_id: Option<Id<AuCar>>,
+    pub name: Option<String>,
+}
+crate::ser_model!(AuCallbackBulb);
+
+impl Callbacks for AuCallbackBulb {
+    async fn after_write<E: Executor>(&self, op: Op, db: &E) -> Result<()> {
+        let Some(car_id) = self.car_id else {
+            return Ok(());
+        };
+        if op == Op::Create {
+            let car = AuCar::find(car_id, db).await?;
+            car.related(AuCar::callback_bulbs).all(db).await?;
+            car.change().update_in_hook(db).await?;
+            log("bulb saved the car");
+        }
+        Ok(())
+    }
 }

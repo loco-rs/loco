@@ -42,14 +42,46 @@ fn note_after_add(owner: Owner<'_, Post>, member: Member<'_, Reader>) -> Result<
     Ok(())
 }
 
-fn note_before_remove(_: Owner<'_, Post>, _: Member<'_, Reader>) -> Result<()> {
+fn note_before_remove(owner: Owner<'_, Post>, _: Member<'_, Reader>) -> Result<()> {
     trace("before_remove");
+    if owner.stored().is_some_and(|post| post.title.as_deref() == Some("keep")) {
+        return Err(Error::aborted::<Post>(Op::Delete));
+    }
     Ok(())
 }
 
 fn note_after_remove(_: Owner<'_, Post>, _: Member<'_, Reader>) -> Result<()> {
     trace("after_remove");
     Ok(())
+}
+
+fn person_added(_: Owner<'_, Post>, member: Member<'_, Person>) -> Result<()> {
+    trace(match member {
+        Member::New => "person add new",
+        Member::Stored(_) => "person add stored",
+    });
+    Ok(())
+}
+
+fn person_removed(_: Owner<'_, Post>, _: Member<'_, Person>) -> Result<()> {
+    trace("person remove");
+    Ok(())
+}
+
+fn tag_added(_: Owner<'_, Post>, _: Member<'_, Tag>) -> Result<()> {
+    trace("tag add");
+    Ok(())
+}
+
+fn tag_removed(_: Owner<'_, Post>, _: Member<'_, Tag>) -> Result<()> {
+    trace("tag remove");
+    Ok(())
+}
+
+#[model(table = "au_tags")]
+pub struct Tag {
+    pub id: Id<Tag>,
+    pub name: Option<String>,
 }
 
 #[model(table = "au_posts")]
@@ -64,6 +96,23 @@ fn note_after_remove(_: Owner<'_, Post>, _: Member<'_, Reader>) -> Result<()> {
     after_remove = note_after_remove
 )]
 #[has_many(people: Person, through = readers, source = person)]
+#[has_many(
+    tracked_people: Person,
+    through = readers,
+    source = person,
+    before_add = person_added,
+    before_remove = person_removed,
+    after_remove = person_removed
+)]
+#[has_and_belongs_to_many(
+    tags: Tag,
+    join_table = "au_posts_tags",
+    foreign_key = "post_id",
+    association_foreign_key = "tag_id",
+    after_add = tag_added,
+    before_remove = tag_removed,
+    after_remove = tag_removed
+)]
 pub struct Post {
     pub id: Id<Post>,
     pub title: Option<String>,
@@ -194,7 +243,9 @@ impl Callbacks for Lens {
     }
 }
 
-const SQLITE_DDL: [&str; 6] = [
+const SQLITE_DDL: [&str; 8] = [
+    "CREATE TABLE au_tags (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT)",
+    "CREATE TABLE au_posts_tags (post_id INTEGER NOT NULL, tag_id INTEGER NOT NULL)",
     "CREATE TABLE au_eyes (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT)",
     "CREATE TABLE au_irises (id INTEGER PRIMARY KEY AUTOINCREMENT, eye_id INTEGER, color TEXT)",
     "CREATE TABLE au_lenses (id INTEGER PRIMARY KEY AUTOINCREMENT, eye_id INTEGER)",
@@ -203,7 +254,11 @@ const SQLITE_DDL: [&str; 6] = [
     "CREATE TABLE au_readers (id INTEGER PRIMARY KEY AUTOINCREMENT, post_id INTEGER, person_id INTEGER, skimmer INTEGER)",
 ];
 
-const POSTGRES_DDL: [&str; 12] = [
+const POSTGRES_DDL: [&str; 16] = [
+    "DROP TABLE IF EXISTS au_posts_tags",
+    "DROP TABLE IF EXISTS au_tags",
+    "CREATE TABLE au_tags (id bigserial PRIMARY KEY, name text)",
+    "CREATE TABLE au_posts_tags (post_id bigint NOT NULL, tag_id bigint NOT NULL)",
     "DROP TABLE IF EXISTS au_lenses",
     "DROP TABLE IF EXISTS au_irises",
     "DROP TABLE IF EXISTS au_eyes",
@@ -434,9 +489,9 @@ async fn association_callbacks(db: &Db) -> Result<()> {
         ["before_add stored", "after_add stored"]
     );
 
-    // `clear` and `replace` tell the callbacks about each child.
+    // `clear` is Rails' `delete_all`: no remove callbacks. `replace` tells them about each child.
     post.assoc(Post::watchers).clear(db).await?;
-    assert_eq!(trace_taken(), ["before_remove", "after_remove"]);
+    assert_eq!(trace_taken(), Vec::<&str>::new());
     let again = Reader::new().post_id(post.id).create(db).await?;
     post.assoc(Post::watchers).replace(&[], db).await?;
     assert_eq!(trace_taken(), ["before_remove", "after_remove"]);
@@ -458,6 +513,59 @@ async fn association_callbacks(db: &Db) -> Result<()> {
         .await?;
     assert_eq!(trace_taken(), ["before_remove", "after_remove"]);
     assert!(Reader::find(reader.id, db).await.is_err());
+
+    // Several records: every `before_remove`, the deletes, then every `after_remove`.
+    let a = Reader::new().post_id(post.id).create(db).await?;
+    let b = Reader::new().post_id(post.id).create(db).await?;
+    let c = Reader::new().post_id(post.id).create(db).await?;
+    trace_taken();
+    post.assoc(Post::watchers).destroy_many(&[a.clone(), b.clone()], db).await?;
+    assert_eq!(
+        trace_taken(),
+        ["before_remove", "before_remove", "after_remove", "after_remove"]
+    );
+    assert!(Reader::find(a.id, db).await.is_err());
+    assert!(Reader::find(b.id, db).await.is_err());
+    post.assoc(Post::watchers).destroy_all(db).await?;
+    assert_eq!(trace_taken(), ["before_remove", "after_remove"]);
+    assert!(Reader::find(c.id, db).await.is_err());
+    let d = Reader::new().post_id(post.id).create(db).await?;
+    let e = Reader::new().post_id(post.id).create(db).await?;
+    trace_taken();
+    post.assoc(Post::watchers).set_ids([e.id], db).await?;
+    assert_eq!(trace_taken(), ["before_remove", "after_remove"]);
+    assert_eq!(Reader::find(d.id, db).await?.post_id, None);
+
+    // A `before_remove` that fails leaves the rows in place.
+    let keeper = Post::new().title("keep").create(db).await?;
+    let held = Reader::new().post_id(keeper.id).create(db).await?;
+    trace_taken();
+    let refused = keeper.assoc(Post::watchers).destroy(&held, db).await;
+    assert!(matches!(refused, Err(Error::Aborted { .. })));
+    assert_eq!(trace_taken(), ["before_remove"]);
+    assert_eq!(Reader::find(held.id, db).await?.post_id, Some(keeper.id));
+
+    // The through and habtm writers run them too.
+    let ann = Person::new().name("Ann").create(db).await?;
+    let host = Post::new().title("host").create(db).await?;
+    trace_taken();
+    host.assoc(Post::tracked_people).push(&ann, db).await?;
+    assert_eq!(trace_taken(), ["person add stored"]);
+    host.assoc(Post::tracked_people).delete(&ann, db).await?;
+    assert_eq!(trace_taken(), ["person remove", "person remove"]);
+    assert_eq!(Reader::query().filter(Reader::post_id.eq(host.id)).count(db).await?, 0);
+    let tag = Tag::new().name("red").create(db).await?;
+    host.assoc(Post::tags).push(&tag, db).await?;
+    assert_eq!(trace_taken(), ["tag add"]);
+    host.assoc(Post::tags).delete(&tag, db).await?;
+    assert_eq!(trace_taken(), ["tag remove", "tag remove"]);
+    host.assoc(Post::tags).push(&tag, db).await?;
+    host.assoc(Post::tags).clear(db).await?;
+    assert_eq!(trace_taken(), ["tag add"]);
+    host.assoc(Post::tags).replace(std::slice::from_ref(&tag), db).await?;
+    assert_eq!(trace_taken(), ["tag add"]);
+    host.assoc(Post::tags).replace(&[], db).await?;
+    assert_eq!(trace_taken(), ["tag remove", "tag remove"]);
 
     // A `before_add` that fails aborts the add: no row is written.
     let vetoing = Post::new().title("veto").create(db).await?;
@@ -487,6 +595,8 @@ async fn postgres() -> Result<()> {
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
     for statement in [
+        "DROP TABLE au_posts_tags",
+        "DROP TABLE au_tags",
         "DROP TABLE au_lenses",
         "DROP TABLE au_irises",
         "DROP TABLE au_eyes",

@@ -9,7 +9,9 @@ use crate::common::{gap, relation};
 use loco_orm::has_inverse;
 use loco_orm_conformance::ar::assoc::f1::{Post as F1Post, Reader as F1Reader};
 use loco_orm_conformance::ar::assoc::h3::{HMinivan, HSpeedometer};
-use loco_orm_conformance::ar::au::{count_of, take_log, AuCar, AuContract, AuFirm, AuTire};
+use loco_orm_conformance::ar::au::{
+    count_of, take_log, AuCallbackBulb, AuCar, AuContract, AuFirm, AuTire,
+};
 use loco_orm_conformance::ar::assoc::sd::{SdCollege, SdStudent};
 use loco_orm_conformance::ar::hm::*;
 use loco_orm_conformance::prelude::*;
@@ -917,21 +919,31 @@ async fn associations__has_many_associations__test_association_size_calculation_
 #[tokio::test]
 async fn associations__has_many_associations__test_prevent_double_insertion_of_new_object_when_the_parent_association_loaded_in_the_after_save_callback(
 ) {
-    // the child's `after_save` / `before_save` callback loads or saves the parent's association (`record.car.bulbs.load`, `record.car.save`); a chain callback is sync and has no executor.
-    if gap("callback-writes") {
-        return;
-    }
-    unreachable!("known gap: callback-writes");
+    // The bulb's `after_save` hook reads the car's bulbs (`record.car.bulbs.load`) inside the
+    // write; the bulb is inserted once.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let car = AuCar::new().create(&tx).await.expect("car");
+    car.assoc(AuCar::callback_bulbs)
+        .create(AuCallbackBulb::new(), &tx)
+        .await
+        .expect("bulb");
+    check("L3043", &car.related(AuCar::callback_bulbs).count(&tx).await.expect("count"));
 }
 
 #[tokio::test]
 async fn associations__has_many_associations__test_prevent_double_firing_the_before_save_callback_of_new_object_when_the_parent_association_saved_in_the_callback(
 ) {
-    // the child's `after_save` / `before_save` callback loads or saves the parent's association (`record.car.bulbs.load`, `record.car.save`); a chain callback is sync and has no executor.
-    if gap("callback-writes") {
-        return;
-    }
-    unreachable!("known gap: callback-writes");
+    // The bulb's hook saves its car; `car.bulbs.create!` runs the hook once.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let car = AuCar::new().create(&tx).await.expect("car");
+    take_log();
+    car.assoc(AuCar::callback_bulbs)
+        .create(AuCallbackBulb::new(), &tx)
+        .await
+        .expect("bulb");
+    check("L3055", &count_of(&take_log(), "bulb saved the car"));
 }
 
 #[tokio::test]

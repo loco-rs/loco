@@ -2,7 +2,9 @@
 //! dialects and the report records the gap (`research/orm-eval/state/GAPS-PP.md`).
 #![allow(non_snake_case)]
 use crate::common::gap;
-use loco_orm_conformance::ar::au::{before_iris, take_log, AuEye, AuIris};
+use loco_orm_conformance::ar::au::{
+    before_iris, take_log, AuComment, AuEye, AuIris, PostWithAfterCreate,
+};
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -80,12 +82,17 @@ async fn autosave_association__test_callbacks_firing_order_on_save() {
 
 #[tokio::test]
 async fn autosave_association__test_autosave_new_record_with_after_create_callback() {
-    // `after_create { update_attribute(:author_id, comments.first.id) }`: the callback reads the
-    // saved child and writes the owner; a chain callback is sync and has no executor.
-    if gap("callback-writes") {
-        return;
-    }
-    unreachable!("known gap: callback-writes");
+    // `post.comments.build; post.save!`: the comment is saved where `has_many` stands, so the
+    // `after_create` callback (an `after_write` hook) reads it and writes `author_id`.
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let post = Graph::create(PostWithAfterCreate::new().title("Captain Murphy").body("is back"))
+        .has_many(PostWithAfterCreate::comments, AuComment::new().body("foo"))
+        .save(&tx)
+        .await
+        .expect("saved");
+    let stored = PostWithAfterCreate::find(post.id, &tx).await.expect("stored");
+    check("L1171", &stored.author_id);
 }
 
 #[tokio::test]
