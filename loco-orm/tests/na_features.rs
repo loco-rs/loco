@@ -156,7 +156,18 @@ async fn guide_na_page(db: &Db) -> Result<()> {
             .save(tx)
             .await
             .unwrap_err();
-        assert_eq!(blank.label(), "validation");
+        let Error::Validation(errors) = blank else {
+            panic!("expected a validation error");
+        };
+        assert_eq!(
+            errors.iter().collect::<Vec<_>>(),
+            [("items.owner_id", "can't be blank")]
+        );
+        // A child with no owner and no parent is blank on its own key.
+        let Error::Validation(errors) = Item::new().label("x").create(tx).await.unwrap_err() else {
+            panic!("expected a validation error");
+        };
+        assert_eq!(errors.iter().collect::<Vec<_>>(), [("owner_id", "can't be blank")]);
         Ok::<_, Error>(())
     })
     .await

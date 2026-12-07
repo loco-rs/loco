@@ -13,6 +13,7 @@ use crate::common::gap;
 use loco_orm_conformance::ar::assoc::t1::{
     Club, Dashboard, Member, MemberDetail, MemberType, Minivan, Organization,
 };
+use loco_orm_conformance::ar::assoc::t1::{Member as TMember, MemberDetail, MemberType};
 use loco_orm_conformance::ar::assoc::t4::{Category, Owner};
 use loco_orm_conformance::ar::na::{
     Author as NaAuthor, Club as NaClub, Member as Na, Membership as NaMembership,
@@ -88,6 +89,8 @@ async fn associations__has_one_through_associations__test_has_one_through_eager_
         .unwrap();
     check("L173", &members.len());
     check("L174#1", &members[0].club());
+    // `assert_queries_count(3)` (L170) is Rails' preload plan; loco-orm reads the relation in
+    // one statement (D95), so the count is waived.
 }
 
 #[tokio::test]
@@ -505,3 +508,60 @@ async fn associations__has_one_through_associations__test_assigning_association_
     check("L240", &member.related(Na::club).first(&tx).await.unwrap());
 }
 
+#[tokio::test]
+async fn associations__has_one_through_associations__test_association_create_constructor_creates_through_record(
+) {
+    // `new_member.create_club` on a stored member leaves the through record unsaved in Rails
+    // (L58 records `id: nil`); `ThroughOneOf::create` stores the join row, and a built but
+    // unsaved through record has no value in loco-orm.
+    if gap("through-record-unsaved") {
+        return;
+    }
+    unreachable!("known gap: through-record-unsaved");
+}
+
+#[tokio::test]
+async fn associations__has_one_through_associations__test_creating_multiple_associations_creates_through_record(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let member_type = MemberType::new().create(&tx).await.unwrap();
+    let member = TMember::new().create(&tx).await.unwrap();
+    // `MemberDetail.create!(member_type: member_type)` creates the member it goes through.
+    let one = Graph::create(MemberDetail::new())
+        .belongs_to(
+            MemberDetail::member,
+            TMember::new().member_type_id(member_type.id),
+        )
+        .save(&tx)
+        .await
+        .unwrap();
+    check(
+        "L117",
+        &one.related(MemberDetail::member)
+            .first(&tx)
+            .await
+            .unwrap()
+            .is_some(),
+    );
+    // `MemberDetail.create!(member_type: member_type, admittable: member)`.
+    let two = Graph::create(MemberDetail::new())
+        .belongs_to(
+            MemberDetail::member,
+            TMember::new()
+                .member_type_id(member_type.id)
+                .admittable_type("Member")
+                .admittable_id(*member.id.get()),
+        )
+        .save(&tx)
+        .await
+        .unwrap();
+    check(
+        "L119",
+        &two.related(MemberDetail::member)
+            .first(&tx)
+            .await
+            .unwrap()
+            .is_some(),
+    );
+}

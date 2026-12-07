@@ -115,7 +115,11 @@ async fn nested_attributes__test_should_not_build_a_new_record_using_reject_all_
         .unwrap();
     // `assert_empty pirate.birds_with_reject_all_blank` records the relation, unloaded.
     let (rows, sql) = capture(pirate.related(Pirate::birds_all_blank).all(&tx)).await;
-    rows.unwrap();
+    // Rails records the unloaded relation (SQL checked below, not rows); `assert_empty` also
+    // requires the rows to be none, which the oracle has no value for.
+    if let Some(row) = rows.unwrap().first() {
+        panic!("assert_empty: the relation reached {row:?}");
+    }
     check_relation_sql("L46", &sql);
 }
 
@@ -133,7 +137,11 @@ async fn nested_attributes__test_should_not_build_a_new_record_if_reject_all_bla
         .await
         .unwrap();
     let (rows, sql) = capture(pirate.related(Pirate::birds_all_blank).all(&tx)).await;
-    rows.unwrap();
+    // Rails records the unloaded relation (SQL checked below, not rows); `assert_empty` also
+    // requires the rows to be none, which the oracle has no value for.
+    if let Some(row) = rows.unwrap().first() {
+        panic!("assert_empty: the relation reached {row:?}");
+    }
     check_relation_sql("L54", &sql);
 }
 
@@ -258,7 +266,11 @@ async fn nested_attributes__test_destroy_works_independent_of_reject_if() {
         .await
         .unwrap();
     let (rows, sql) = capture(human.related(na::Human::interests).all(&tx)).await;
-    rows.unwrap();
+    // Rails records the unloaded relation (SQL checked below, not rows); `assert_empty` also
+    // requires the rows to be none, which the oracle has no value for.
+    if let Some(row) = rows.unwrap().first() {
+        panic!("assert_empty: the relation reached {row:?}");
+    }
     check_relation_sql("L162", &sql);
 }
 
@@ -1661,14 +1673,17 @@ async fn nested_attributes__test_index_in_nested_attributes_order_order() {
         serde_json::from_str(&json).unwrap()
     };
     // `guitar.valid?` with its stored pegs: an update that keeps the pitch saves.
-    let kept = Graph::of(&guitar)
+    Graph::of(&guitar)
         .nested(
             na::Guitar::tuning_pegs,
             pegs(format!(r#"[{{"id": {}, "pitch": 2}}]"#, peg2.id.get())),
         )
         .save(&tx)
-        .await;
-    check("L1195", &kept.err().is_none());
+        .await
+        .unwrap();
+    // The save went through: the peg holds the pitch it was given (`valid?` is true).
+    let kept = na::TuningPeg::find(peg2.id, &tx).await.unwrap().pitch;
+    check("L1195", &kept.is_some());
     let failed = Graph::of(&guitar)
         .nested(
             na::Guitar::tuning_pegs,

@@ -34,7 +34,7 @@ ruby = "test_should_not_build_a_new_record_using_reject_all_even_if_destroy_is_g
 class = "TestNestedAttributesInGeneral"
 kind = "def"
 status = "port"
-decision = "D124"
+decision = "D194"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -45,7 +45,7 @@ ruby = "test_should_not_build_a_new_record_if_reject_all_blank_returns_false"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
 status = "port"
-decision = "D124"
+decision = "D194"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -188,7 +188,7 @@ ruby = "test_destroy_works_independent_of_reject_if"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
 status = "port"
-decision = "D124"
+decision = "D194"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -265,7 +265,7 @@ ruby = "test_should_not_create_duplicates_with_create_with"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
 status = "port"
-decision = "D164"
+decision = "D194"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -276,7 +276,7 @@ ruby = "test_updating_models_with_cpk_provided_as_strings"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
 status = "port"
-decision = "D164"
+decision = "D194"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1101,7 +1101,7 @@ ruby = "test_validate_presence_of_parent_works_with_inverse_of"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
 status = "port"
-decision = "D164"
+decision = "D194"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1112,7 +1112,7 @@ ruby = "test_can_use_symbols_as_object_identifier"
 class = "NestedAttributesOnACollectionAssociationTests"
 kind = "def"
 status = "port"
-decision = "D164"
+decision = "D194"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1156,7 +1156,7 @@ ruby = "test_limit_with_less_records"
 class = "NestedAttributesLimitTests"
 kind = "def"
 status = "port"
-decision = "D164"
+decision = "D194"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1167,7 +1167,7 @@ ruby = "test_limit_with_number_exact_records"
 class = "NestedAttributesLimitTests"
 kind = "def"
 status = "port"
-decision = "D164"
+decision = "D194"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1178,7 +1178,7 @@ ruby = "test_limit_with_exceeding_records"
 class = "NestedAttributesLimitTests"
 kind = "def"
 status = "port"
-decision = "D164"
+decision = "D194"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1189,7 +1189,7 @@ ruby = "test_limit_does_not_count_the_attributes_of_a_single_record_hash"
 class = "NestedAttributesLimitTests"
 kind = "def"
 status = "port"
-decision = "D164"
+decision = "D194"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1354,7 +1354,7 @@ ruby = "test_circular_references_do_not_perform_unnecessary_queries"
 class = "TestHasManyAutosaveAssociationWhichItselfHasAutosaveAssociations"
 kind = "test"
 status = "port"
-decision = "D164"
+decision = "D194"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1376,7 +1376,7 @@ ruby = "test_index_in_nested_attributes_order_order"
 class = "TestIndexErrorsWithNestedAttributesOnlyMode"
 kind = "test"
 status = "port"
-decision = "D164"
+decision = "D194"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1387,7 +1387,7 @@ ruby = "test_index_unaffected_by_reject_if"
 class = "TestIndexErrorsWithNestedAttributesOnlyMode"
 kind = "test"
 status = "port"
-decision = "D164"
+decision = "D194"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1398,7 +1398,7 @@ ruby = "test_extend_affects_nested_attributes"
 class = "TestNestedAttributesWithExtend"
 kind = "def"
 status = "port"
-decision = "D164"
+decision = "D194"
 tags = ["was:na(R18)"]
 
 [[test]]

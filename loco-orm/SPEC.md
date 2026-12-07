@@ -3029,7 +3029,7 @@ The methods of the types above that no row of §§11.1–11.3 spells out, groupe
 | 4 | associations load lazily | never; `with` or an explicit query | N+1 must be unwritable; every query shows an `.await` |
 | 5 | `includes` chooses join or separate queries | always separate statements | one predictable plan; joins are for filtering |
 | 6 | loaded-ness is run-time state | `LoadedPost<L>` | reading an unloaded relation does not compile |
-| 7 | `Post.new(hash)`, errors from the database | type-state `Post::new()` | a missing required column does not compile |
+| 7 | `Post.new(hash)`, errors from the database; an association assigned or built on an unsaved owner (`Member.new.club = club`, `MemberDetail.new(member_type: t).member`), read back as an in-memory record | type-state `Post::new()`; a record is a stored row, so an association writer is a call on a stored owner and a build is a create shape that writes nothing (§5.2.1) | a missing required column does not compile; there is no unsaved record to hold a target |
 | 8 | the record tracks dirty state | `change()` returns a changeset | the model stays plain data, comparable and constructible |
 | 9 | `save` vs `save!`, `find_by` vs `find_by!` | one method returning `Result` | `?` replaces the pair |
 | 10 | implicit transaction around every save | only a multi-statement write (hooks, touch) opens one on the pool; a one-statement write sends no `BEGIN` | no hidden round trips for plain writes (D87) |

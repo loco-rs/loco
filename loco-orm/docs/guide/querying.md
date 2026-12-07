@@ -3803,7 +3803,8 @@ A `counter_cache` count (up or down) also moves the parent's lock version, and a
 rows. The writers of §49 (`set`, `create`, `clear`) go through the link the same way a read
 does: `member.assoc(Member::club).set(&club, &db)` retargets the `kind = 1` row (or inserts one
 that carries `kind = 1`), and `clear` removes that row only; a row of another kind is never
-read, retargeted or deleted.
+read, retargeted or deleted. The same holds for the `has_many … through` writers (`push`,
+`delete`, `replace`) over a scoped first link.
 
 ```rust,ignore
 #[has_one(current: Membership, foreign_key = member_id, scope = |q| q.filter(Membership::kind.eq(1)))]

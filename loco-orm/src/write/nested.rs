@@ -306,7 +306,8 @@ where
     /// The values of a new record as its rules see them. A `has_one` / `has_many` declared
     /// with `inverse_of` hands the child its owner before `valid?` (Rails sets the inverse
     /// while building), so the link's own column counts as present although the owner's key
-    /// is not known until it is written.
+    /// is not known until it is written. The stand-in is the integer 0, meant for integer keys:
+    /// a presence rule accepts it, a rule on the key's value (`range`, `format`) is not meaningful here.
     fn as_validated(mut values: Vec<(&'static str, Bind)>) -> Vec<(&'static str, Bind)> {
         if R::KIND != "belongs_to" && <R::Inv as Inverse<R>>::info().is_some() {
             let column = one_hop::<R>().to_col;
