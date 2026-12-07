@@ -59,10 +59,10 @@ fn listen(db: &Db) -> Seen {
     seen
 }
 
-/// The statements seen since the last call, the driver's own `BEGIN` left out (not commented).
+/// The statements seen since the last call, the driver's own transaction control left out (not commented).
 fn taken(seen: &Seen) -> Vec<String> {
     let mut all = std::mem::take(&mut *seen.lock().unwrap());
-    all.retain(|s| !s.starts_with("BEGIN"));
+    all.retain(|s| !["BEGIN", "COMMIT", "ROLLBACK", "SAVEPOINT", "RELEASE"].iter().any(|p| s.starts_with(p)));
     all
 }
 
