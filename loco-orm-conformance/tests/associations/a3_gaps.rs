@@ -52,14 +52,6 @@ async fn autosave_association__test_autosave_new_record_with_after_create_callba
 }
 
 #[tokio::test]
-async fn associations__has_one_associations__test_association_attributes_are_available_to_after_initialize() {
-    if gap("after-initialize-association-attrs") {
-        return;
-    }
-    unreachable!("known gap: after-initialize-association-attrs");
-}
-
-#[tokio::test]
 async fn associations__has_one_associations__test_destroyed_by_association_set_in_child_destroy_callback_on_parent_destroy() {
     if gap("destroyed-by-association") {
         return;

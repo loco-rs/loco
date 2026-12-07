@@ -2073,6 +2073,22 @@ pub(crate) async fn delete_record<M: Keyed, E: Executor>(record: &M, db: &E) -> 
 }
 
 async fn delete_in<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
+    let Some(rows) = db.__deleting() else {
+        return delete_body::<M, E>(record, db).await;
+    };
+    // A cascade that reaches a row this delete is already working on leaves it to the outer one.
+    let id = (M::TABLE, format!("{:?}", record.key().to_bind()));
+    let lock = || rows.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if lock().contains(&id) {
+        return Ok(());
+    }
+    lock().push(id);
+    let done = delete_body::<M, E>(record, db).await;
+    lock().pop();
+    done
+}
+
+async fn delete_body<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
     let mut pending = callbacks::Staged::none();
     if M::HOOKED {
         record.__before_delete()?;
@@ -2092,7 +2108,9 @@ async fn delete_in<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
         }
     }
     if M::DEPENDENTS {
-        record.__dependents(db).await?;
+        // Boxed: a cascade can come back to this model (`User` -> `Room` -> `User`), and an
+        // async fn cannot contain itself.
+        Box::pin(record.__dependents(db)).await?;
     }
     let ast = DeleteAst {
         table: M::TABLE,
@@ -2110,7 +2128,7 @@ async fn delete_in<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
                 record.__count_parents(None, -1, db).await?;
             }
             if M::DEPENDENTS_AFTER {
-                record.__dependents_after(db).await?;
+                Box::pin(record.__dependents_after(db)).await?;
             }
             settle::<M, E>(record, Op::Delete, db, pending).await
         }
