@@ -68,12 +68,12 @@ ol.next li{margin-bottom:8px}
   <div class="wrap">
     <div class="top">
       <div>
-        <h1>Verify 53 is green: <code>build</code>, <code>first_or_initialize</code>, <code>find_by</code> without an order</h1>
-        <p class="lede">Verify 53 passed every tier on 7 December. Since verify 52: RT finished the relations_test remainder after two review rounds. It added <code>build</code> on a relation (a typed draft carrying the relation&#39;s conditions), <code>first_or_initialize</code> and <code>find_or_initialize_by</code> returning an explicit found-or-new value, and <code>records</code> on a grouped query. <code>find_by</code> no longer adds an implicit <code>ORDER BY</code>, as in Rails; no existing test changed. <code>find_or_create_by</code> is <code>find_by</code> then <code>create_or_find_by</code>, as Rails 8.1 defines it. Rails tests that exist only for MySQL are counted as skipped. It passes 2,943 of Rails&#39; ActiveRecord behaviour tests on SQLite and 2,994 on Postgres, up from 2,909 and 2,958.</p>
+        <h1>Verify 54 is green: autosave and <code>belongs_to</code>, <code>has_many</code> scopes</h1>
+        <p class="lede">Verify 54 passed every tier on 7 December. Since verify 53: AB finished the autosave and <code>belongs_to</code> remainders, and HM the <code>has_many</code> remainder, each after review rounds. Deleting, replacing or clearing the join rows of a through relation now moves the counter cache. A new <code>numericality</code> validation works on number types only and reports the value it rejected. A relation&#39;s scope can <code>unscope</code> a column or clause of the target&#39;s default scope. A new ruling (D205) says what a &ldquo;not applicable&rdquo; row must cite. It passes 2,970 of Rails&#39; ActiveRecord behaviour tests on SQLite and 3,021 on Postgres, up from 2,943 and 2,994.</p>
       </div>
       <div>
-        <div class="key"><b>~61%</b><span>of the whole project done (estimate: Rails tests passing are 76%, the SQL writer is done, the API audit fixes are merged, Loco runs on the ORM; the maturity rounds have not started).</span></div>
-        <p class="asof">As of 7 December 2026, 06:40 UTC. Numbers are from numbered verify 53 (every tier green). Branch claude/zen-cerf-rrf4oa.</p>
+        <div class="key"><b>~62%</b><span>of the whole project done (estimate: Rails tests passing are 77%, the SQL writer is done, the API audit fixes are merged, Loco runs on the ORM; the maturity rounds have not started).</span></div>
+        <p class="asof">As of 7 December 2026, 08:15 UTC. Numbers are from numbered verify 54 (every tier green). Branch claude/zen-cerf-rrf4oa.</p>
       </div>
     </div>
     <div class="route" aria-label="Phase route"><div class="stops" id="stops"></div></div>
@@ -98,15 +98,15 @@ ol.next li{margin-bottom:8px}
 <section class="band soft">
   <div class="wrap cols">
     <div>
-      <h2>KPIs at verify 53</h2>
+      <h2>KPIs at verify 54</h2>
       <div class="scroll"><table><thead><tr><th>#</th><th>KPI</th><th>Now</th><th></th></tr></thead><tbody id="kpis"></tbody></table></div>
     </div>
     <div>
       <h2>What happens next</h2>
       <ol class="next">
-        <li>HM (has_many associations): sent back. Some not-applicable rows were really missing features; a test table was missing from the harness. Ruling: new not-applicable rows cite D61, which replaced D60.</li>
-        <li>AB (autosave, belongs_to): duplicate counter cache folded into CD&#39;s; sent back again for an untyped numericality check and claims its tests do not cover.</li>
-        <li>Porting: HT (has_many through), EG (eager loading).</li>
+        <li>EG (eager loading): accepted; merging next, then verify.</li>
+        <li>HT (has_many through): waits for HM and EG on the base, then adopts HM&#39;s <code>unscope</code> and adds a test for <code>reorder</code> in the last hop of a through chain.</li>
+        <li>AS porting. Owner decision pending: one <code>has_many</code> test needs a <code>colleges</code> table, which changes the protected recording checksums.</li>
         <li>Batch boundary next: shrink the conformance crate&#39;s generated code, format the ORM crates, split the guide, run clippy.</li>
       </ol>
       <p class="asof" style="margin-top:14px">Work now fans out to about ten Sonnet cloud sessions on their own machines and branches (D117), merged here; Sonnet floor 70% of output tokens. Every unit is read by an Opus reviewer before merge (D135).</p>
@@ -142,16 +142,16 @@ ol.next li{margin-bottom:8px}
   ];
   document.getElementById("stops").innerHTML=stops.map(s=>`<div class="stop ${s[2]||""}"><i></i><b>${s[0]}</b><span>${s[1]}</span></div>`).join("");
 
-  const hist=[[16,258,277],[17,274,302],[18,350,368],[20,400,419],[21,443,460],[22,464,481],[23,508,525],[24,532,549],[25,581,null],[27,582,599],[29,614,629],[30,673,688],[31,692,707],[32,703,718],[33,787,804],[35,1223,1238],[36,1699,1743],[37,1963,2008],[38,2088,2133],[39,2238,2284],[40,2307,2353],[41,2407,2453],[42,2478,2524],[43,2518,2564],[44,2562,2608],[45,2573,2619],[46,2637,2686],[47,2677,2726],[48,2690,2738],[49,2744,2791],[50,2813,2860],[51,2858,2905],[52,2909,2958],[53,2943,2994]];
-  const W=560,H=240,pl=40,pr=12,pt=12,pb=28,maxY=3000;
-  const x=v=>pl+(v-16)/(54-16)*(W-pl-pr), y=v=>pt+(1-v/maxY)*(H-pt-pb);
+  const hist=[[16,258,277],[17,274,302],[18,350,368],[20,400,419],[21,443,460],[22,464,481],[23,508,525],[24,532,549],[25,581,null],[27,582,599],[29,614,629],[30,673,688],[31,692,707],[32,703,718],[33,787,804],[35,1223,1238],[36,1699,1743],[37,1963,2008],[38,2088,2133],[39,2238,2284],[40,2307,2353],[41,2407,2453],[42,2478,2524],[43,2518,2564],[44,2562,2608],[45,2573,2619],[46,2637,2686],[47,2677,2726],[48,2690,2738],[49,2744,2791],[50,2813,2860],[51,2858,2905],[52,2909,2958],[53,2943,2994],[54,2970,3021]];
+  const W=560,H=240,pl=40,pr=12,pt=12,pb=28,maxY=3100;
+  const x=v=>pl+(v-16)/(55-16)*(W-pl-pr), y=v=>pt+(1-v/maxY)*(H-pt-pb);
   let g=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="KPI 2 passing tests per verify, rising from 258 at verify 16 to 2,690 SQLite and 2,738 Postgres at verify 48">`;
   for(const t of [0,1000,2000,3000]) g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(t)}" y2="${y(t)}" stroke="var(--rule)"/><text x="${pl-6}" y="${y(t)+4}" text-anchor="end">${t}</text>`;
   for(const v of [16,22,28,34,40]) g+=`<text x="${x(v)}" y="${H-8}" text-anchor="middle">v${v}</text>`;
   const line=(i,c)=>`<polyline fill="none" stroke="${c}" stroke-width="2.5" points="${hist.filter(h=>h[i]!=null).map(h=>x(h[0])+","+y(h[i])).join(" ")}"/>`;
   g+=line(1,"var(--now)")+line(2,"var(--go)");
-  g+=`<text x="${x(53)}" y="${H-8}" text-anchor="middle">7 Dec</text>`;
-  g+=`<text x="${x(53)-4}" y="${y(2994)-8}" text-anchor="end" style="fill:var(--ink);font-weight:700">2,994 / 2,943</text></svg>`;
+  g+=`<text x="${x(54)}" y="${H-8}" text-anchor="middle">7 Dec</text>`;
+  g+=`<text x="${x(54)-4}" y="${y(3021)-8}" text-anchor="end" style="fill:var(--ink);font-weight:700">3,021 / 2,970</text></svg>`;
   document.getElementById("chart").innerHTML=g;
 
   const areas=[
@@ -168,10 +168,10 @@ ol.next li{margin-bottom:8px}
 
   const kpis=[
     [1,"SQL matches Arel","SQLite 92.4%, Postgres 94.4%","not"],
-    [2,"Behaviour matches ActiveRecord","SQLite 2,943/3,886 (75.7%), Postgres 2,994/3,923 (76.3%)","not"],
+    [2,"Behaviour matches ActiveRecord","SQLite 2,970/3,885 (76.4%), Postgres 3,021/3,922 (77.0%)","not"],
     [3,"“Not applicable” is honest","7/167 disagree (4.2%), target ≤5%","met"],
-    [4,"No hollow tests","0 of 3,696 pass on corrupted recordings","met"],
-    [5,"Mistakes are compile errors","159/159 rejected, each for its own reason (a lint checks the error, D167)","met"],
+    [4,"No hollow tests","0 of 3,697 pass on corrupted recordings","met"],
+    [5,"Mistakes are compile errors","160/160 rejected, each for its own reason (a lint checks the error, D167)","met"],
     [10,"Stable and ratcheted","Ratchet ok: baseline set at verify 31, every guard change has a decision","met"],
     ["6–9, 11–16","Ruby idioms, guide, mutation, newcomer, end state, maturity","Measured at later gates","nm"]
   ];
@@ -179,6 +179,8 @@ ol.next li{margin-bottom:8px}
   document.getElementById("kpis").innerHTML=kpis.map(k=>`<tr><td class="n">${k[0]}</td><td>${k[1]}<div style="font-size:14px;color:var(--mute)">${k[2]}</div></td><td></td><td><span class="st ${k[3]}">${lab[k[3]]}</span></td></tr>`).join("");
 
   const units=[
+    ["HM — has_many","A relation scope&#39;s <code>unscope</code> of a column or clause acts on the target&#39;s default scope.","17 rows"],
+    ["AB — autosave, belongs_to","Through-relation join deletes (<code>delete</code>, <code>replace</code>, <code>clear</code>) move the counter cache; <code>numericality</code> validation on number types with the rejected value.","11 rows"],
     ["RT — relations","<code>build</code> and <code>first_or_initialize</code> on a relation, explicit found-or-new, grouped <code>records</code>; <code>find_by</code> without an implicit order.","36 rows"],
     ["FC — finders, persistence, calculations","<code>raw::WithValues</code> (a model plus typed extra columns), <code>attribute</code> on an unsaved draft, update from a callback; related <code>take</code> without ORDER BY.","66 rows"],
     ["RQ — excluding, ordering, bulk deletes","<code>excluding</code>, <code>in_order_of</code> (filtered and not), grouped <code>delete_all</code>, composite-key bulk delete and update; refused bulk deletes are typed errors.","45 rows"],
@@ -234,6 +236,7 @@ ol.next li{margin-bottom:8px}
   document.getElementById("units").innerHTML=units.map(u=>`<div class="unit"><h3>${u[0]}</h3><span class="st met">${u[2]}</span><p>${u[1]}</p></div>`).join("");
 
   const log=[
+    ["verify 54","Green. AB (D200) and HM (D201) merged after review rounds; ruling D205 on what a not-applicable row cites. KPI 2: 2,970 / 3,021 (76.4% / 77.0%). KPI 4: 0 of 3,697 hollow. KPI 5: 160/160. EG accepted; HT waiting on HM and EG; AS porting."],
     ["verify 53","Green. RT (D199) merged after two review rounds; a reviewer objection to <code>find_or_create_by</code> was withdrawn after checking Rails 8.1. KPI 2: 2,943 / 2,994 (75.7% / 76.3%). KPI 4: 0 of 3,696 hollow. KPI 5: 159/159. AB and HM sent back; HT and EG porting."],
     ["verify 52","Green. FC (D198) merged after two review rounds. KPI 2: 2,909 / 2,958 (74.9% / 75.4%). KPI 4: 0 of 3,664 hollow. KPI 5: 159/159. RT, HM and AB sent back; HT porting."],
     ["verify 51","Green. RQ (D196) merged after two review rounds. KPI 2: 2,858 / 2,905 (73.6% / 74.0%). KPI 4: 0 of 3,622 hollow. KPI 5: 159/159. FC and RT sent back; AB and HM porting."],

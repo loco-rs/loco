@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "verify 48 green; NA verifying, SC next; running TX, IJ, RQ, CD",
+  "step": "verify 54 green (AB+HM); EG merge next, then HT; AS porting",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -466,7 +466,7 @@
   },
   "parked": false,
   "fix_rounds": {},
-  "last_green": 53,
+  "last_green": 54,
   "batch_size": 1000,
   "open_decisions": [],
   "probes": {
