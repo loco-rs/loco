@@ -989,6 +989,11 @@ struct FieldInfo {
     /// `#[column(generate)]` / `#[column(generate = path)]`: a column the create shape does
     /// not require.
     generate: Option<Generate>,
+    /// `#[column(normalize = path)]` (Rails `normalizes`, D219): `path` runs on every value the
+    /// create shape or a changeset writes to the column.
+    normalize: Option<syn::Path>,
+    /// `#[column(secure_token)]` / `secure_token(length = n)` (Rails `has_secure_token`, D219).
+    secure_token: Option<usize>,
 }
 
 /// How a `#[column(generate ..)]` column gets its value on create.
@@ -1012,7 +1017,12 @@ struct Rule {
 
 impl FieldInfo {
     const fn required(&self) -> bool {
-        !self.nullable && !self.has_default && !self.managed && !self.key && self.generate.is_none()
+        !self.nullable
+            && !self.has_default
+            && !self.managed
+            && !self.key
+            && self.generate.is_none()
+            && self.secure_token.is_none()
     }
 
     const fn width(&self) -> usize {
@@ -1477,6 +1487,8 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
     let mut key_attr = false;
     let mut has_default = false;
     let mut generate: Option<Generate> = None;
+    let mut normalize: Option<syn::Path> = None;
+    let mut secure_token: Option<usize> = None;
     let mut unmanaged = false;
     let mut declared: Option<Stamp> = None;
     let mut lock_version = false;
@@ -1505,6 +1517,33 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
                             ));
                         };
                         generate = Some(Generate::Path(path.path.clone()));
+                    }
+                    ("normalize", Meta::NameValue(pair)) => {
+                        let Expr::Path(path) = &pair.value else {
+                            return Err(Error::new(
+                                pair.value.span(),
+                                "`normalize` takes the path of a function, for example `normalize = str::trim`-like `fn(String) -> String`",
+                            ));
+                        };
+                        normalize = Some(path.path.clone());
+                    }
+                    ("secure_token", Meta::Path(_)) => secure_token = Some(24),
+                    ("secure_token", Meta::List(list)) => {
+                        let inner: Meta = list.parse_args()?;
+                        let Meta::NameValue(pair) = &inner else {
+                            return Err(Error::new(list.span(), "`secure_token(length = 36)` names its length"));
+                        };
+                        let Expr::Lit(syn::ExprLit { lit: syn::Lit::Int(n), .. }) = &pair.value else {
+                            return Err(Error::new(pair.value.span(), "the token length is an integer"));
+                        };
+                        let n: usize = n.base10_parse()?;
+                        if n < 24 {
+                            return Err(Error::new(
+                                pair.value.span(),
+                                "a secure token is at least 24 characters (Rails `MinimumLengthError`)",
+                            ));
+                        }
+                        secure_token = Some(n);
                     }
                     ("name", Meta::NameValue(pair)) => column = string_value(&pair.value)?,
                     // TODO(spec §2.3, §9): char(n), max_len and decimal(p, s) are accepted
@@ -1607,6 +1646,12 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
             "`#[column(generate)]` is for a plain column: not the key, a managed timestamp, a lock version or a `#[morph_to]`",
         ));
     }
+    if secure_token.is_some() && (generate.is_some() || key_attr || name == "id" || managed || lock_version || morph_attr.is_some()) {
+        return Err(Error::new(
+            field.span(),
+            "`#[column(secure_token)]` is for a plain `String` column that does not also say `generate`",
+        ));
+    }
     if matches!(generate, Some(Generate::Callback)) {
         if nullable {
             return Err(Error::new(
@@ -1643,6 +1688,8 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
         kind,
         rules,
         generate,
+        normalize,
+        secure_token,
     })
 }
 
@@ -2691,6 +2738,40 @@ impl<'a> Generator<'a> {
                 }
             }
         });
+        let normalizers: Vec<&FieldInfo> =
+            self.fields.iter().filter(|f| f.normalize.is_some()).collect();
+        let normalized = (!normalizers.is_empty()).then(|| {
+            let arms = normalizers.iter().map(|f| {
+                let column = &f.column;
+                let ty = &f.ty;
+                let path = f.normalize.as_ref();
+                let rebind = if f.nullable {
+                    quote! {
+                        match #path(__v) {
+                            ::core::option::Option::Some(__n) => #p::SqlType::to_bind(&__n),
+                            ::core::option::Option::None => #p::Bind::Null(<#ty as #p::SqlType>::LOGICAL),
+                        }
+                    }
+                } else {
+                    quote! { #p::SqlType::to_bind(&#path(__v)) }
+                };
+                quote! {
+                    #column => match <#ty as #p::SqlType>::from_bind(&__bind) {
+                        ::core::option::Option::Some(__v) => #rebind,
+                        ::core::option::Option::None => __bind,
+                    },
+                }
+            });
+            quote! {
+                const NORMALIZES: bool = true;
+                fn __normalize(__column: &str, __bind: #p::Bind) -> #p::Bind {
+                    match __column {
+                        #(#arms)*
+                        _ => __bind,
+                    }
+                }
+            }
+        });
         let model = self.model;
         let hooked = self.callbacks.then(|| {
             quote! {
@@ -2901,6 +2982,7 @@ impl<'a> Generator<'a> {
                 #hooked
                 #validated
                 #generated_check
+                #normalized
                 #key_bind
                 #touches
                 #counts
@@ -4089,7 +4171,50 @@ impl<'a> Generator<'a> {
                 }
             }
         });
+        let module = &self.module;
+        let normalize_fns: Vec<Tokens> = self
+            .fields
+            .iter()
+            .filter_map(|f| {
+                let path = f.normalize.as_ref()?;
+                let ident = f.ident.unraw();
+                let name = format_ident!("normalize_{}", ident);
+                let ty = &f.ty;
+                let doc = format!(
+                    "`{ident}` as `#[column(normalize = ..)]` writes it (Rails `normalizes`): the value a finder compares with."
+                );
+                let (out, body) = if f.nullable {
+                    (quote!(::core::option::Option<#ty>), quote!(#path(value.into())))
+                } else {
+                    (quote!(#ty), quote!(#path(value.into())))
+                };
+                Some(quote! {
+                    #[doc = #doc]
+                    #[must_use]
+                    pub fn #name(value: impl ::core::convert::Into<#ty>) -> #out {
+                        #body
+                    }
+                })
+            })
+            .collect();
+        let tokens: Vec<Tokens> = self
+            .fields
+            .iter()
+            .filter_map(|f| {
+                let length = f.secure_token?;
+                let ident = &f.ident;
+                Some(quote! {
+                    impl #p::SecureToken for #module::#ident {
+                        const LENGTH: usize = #length;
+                    }
+                })
+            })
+            .collect();
+        let normalize_impl = (!normalize_fns.is_empty()).then(|| quote! { impl #model { #(#normalize_fns)* } });
         quote! {
+            #normalize_impl
+            #(#tokens)*
+
             #[allow(non_upper_case_globals, clippy::new_ret_no_self)]
             impl #model {
                 #(#consts)*
@@ -4235,7 +4360,18 @@ impl<'a> Generator<'a> {
                 }
             })
         });
-        let generated: Vec<Tokens> = generated.collect();
+        let tokens = self.fields.iter().filter_map(|f| {
+            let length = f.secure_token?;
+            let column = &f.column;
+            Some(quote! {
+                if !values.iter().any(|(__n, _)| *__n == #column) {
+                    values.push((#column, #p::SqlType::to_bind(&#p::secure_token::<#length>())));
+                }
+            })
+        });
+        let generated: Vec<Tokens> = generated.chain(tokens).collect();
+        let normalizes = self.fields.iter().any(|f| f.normalize.is_some());
+        let normalized_values = normalizes.then(|| quote! { #p::normalize_binds::<#model>(&mut values); });
         let ctx_enum = self.context_enum_name();
         let context_new = self.has_rules().then(|| {
             quote! {
@@ -4285,6 +4421,7 @@ impl<'a> Generator<'a> {
                     mut values: ::std::vec::Vec<(&'static str, #p::Bind)>,
                 ) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
                     #(#generated)*
+                    #normalized_values
                     values
                 }
 

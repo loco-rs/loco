@@ -13,7 +13,7 @@ use crate::exec::{Executor, Suits, WriteKind};
 use crate::expr::IntoCond;
 use crate::load::{LoadSet, Relation};
 use crate::query::{Page, Query};
-use crate::types::{Bind, LogicalType, SqlType};
+use crate::types::{Bind, LogicalType, SqlType, Timestamp};
 use crate::write::{Changes, OneRow};
 
 /// What Loco knows about one column.
@@ -116,6 +116,16 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         }
         Ok(model)
     }
+    /// Whether a column says `#[column(normalize = f)]` (D219).
+    #[doc(hidden)]
+    const NORMALIZES: bool = false;
+
+    /// `#[column(normalize = f)]`: the value `f` makes of what is written to `column`.
+    #[doc(hidden)]
+    fn __normalize(_column: &str, bind: Bind) -> Bind {
+        bind
+    }
+
     /// Whether a `#[column(generate)]` column must be filled by the time the row is sent.
     #[doc(hidden)]
     const GENERATED: bool = false;
@@ -908,6 +918,77 @@ pub trait Record: Keyed {
     {
         let names = columns.__names();
         async move { crate::write::touch_record::<Self, E>(self, names, db).await }
+    }
+
+    /// `has_secure_token`'s `regenerate_<name>` (D219): a new random token in the column,
+    /// written with one `UPDATE`, and the row as stored.
+    fn regenerate<C, E>(&self, column: C, db: &E) -> impl Future<Output = Result<Self>> + Send
+    where
+        Self: Writable,
+        C: crate::token::SecureToken<Model = Self, Type = String>,
+        E: Executor + Suits<Self::Write>,
+    {
+        let _ = column;
+        let record = self.clone();
+        async move {
+            let token = crate::token::random(C::LENGTH);
+            Changes::for_record(record)
+                .__set_bind::<C>(crate::types::SqlType::to_bind(&token))
+                .update(db)
+                .await
+        }
+    }
+
+    /// `touch(time: t)` (D219): as [`touch`](Self::touch), stamping `time`.
+    fn touch_at<E>(&self, time: Timestamp, db: &E) -> impl Future<Output = Result<Self>> + Send
+    where
+        Self: Writable,
+        E: Executor + Suits<Self::Write>,
+    {
+        async move { crate::write::touch_record_at::<Self, E>(self, Vec::new(), Some(time), db).await }
+    }
+
+    /// `touch(:col, time: t)` (D219): as [`touch_columns`](Self::touch_columns), stamping `time`.
+    fn touch_columns_at<C, E>(
+        &self,
+        columns: C,
+        time: Timestamp,
+        db: &E,
+    ) -> impl Future<Output = Result<Self>> + Send
+    where
+        Self: Writable,
+        C: crate::write::StampColumns<Self> + Send,
+        E: Executor + Suits<Self::Write>,
+    {
+        let names = columns.__names();
+        async move { crate::write::touch_record_at::<Self, E>(self, names, Some(time), db).await }
+    }
+
+    /// `touch_later` (D219): inside a transaction the touch is queued and sent once, just before
+    /// the commit, however many times it was asked for; the rows read meanwhile still hold the
+    /// old stamps, and a rollback drops it. Outside a transaction it is `touch`. No statement is
+    /// sent when it is called.
+    fn touch_later<E>(&self, db: &E) -> impl Future<Output = Result<()>> + Send
+    where
+        Self: Writable,
+        E: Executor + Suits<Self::Write>,
+    {
+        async move { crate::write::touch_later_record::<Self, E>(self, Vec::new(), db).await }
+    }
+
+    /// `touch_later(:col)`: also stamps the named columns.
+    fn touch_columns_later<C, E>(
+        &self,
+        columns: C,
+        db: &E,
+    ) -> impl Future<Output = Result<()>> + Send
+    where
+        Self: Writable,
+        C: crate::write::StampColumns<Self> + Send,
+        E: Executor + Suits<Self::Write>,
+    {
+        let names = columns.__names();
+        async move { crate::write::touch_later_record::<Self, E>(self, names, db).await }
     }
 
     /// Read this row again, or `Error::NotFound`.

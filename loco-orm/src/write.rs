@@ -557,6 +557,16 @@ pub async fn unique_taken<M: Model, E: Executor>(
 
 /// The rules over every row of a bulk write (Rails' `insert_all` runs none; D96 runs the
 /// rules that need no query, like `insert_many` did for `NOT NULL`).
+/// `#[column(normalize = f)]` over the values a create shape holds (D219).
+#[doc(hidden)]
+pub fn normalize_binds<M: Model>(values: &mut [(&'static str, Bind)]) {
+    if M::NORMALIZES {
+        for (name, bind) in values {
+            *bind = M::__normalize(name, bind.clone());
+        }
+    }
+}
+
 pub(crate) fn check_rows<M: Model>(rows: &mut [Vec<(&'static str, Bind)>]) -> Result<()> {
     for row in rows {
         let (skip, contexts) = take_marks(row);
@@ -1735,6 +1745,13 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         {
             return Err(stale(&record));
         }
+        if M::NORMALIZES {
+            for (name, node) in &mut sets {
+                if let Node::Bind(bind) = node {
+                    *bind = M::__normalize(name, bind.clone());
+                }
+            }
+        }
         if M::HOOKED {
             M::__before_update(&mut Draft::updating(&record, &mut sets))?;
         }
@@ -2208,7 +2225,21 @@ where
     M: Keyed + Writable,
     E: Executor + Suits<M::Write>,
 {
-    let now = db.now();
+    touch_record_at(record, named, None, db).await
+}
+
+/// `touch(time: t)` (D219): the stamps are `time` instead of the clock's reading.
+pub(crate) async fn touch_record_at<M, E>(
+    record: &M,
+    named: Vec<&'static str>,
+    time: Option<Timestamp>,
+    db: &E,
+) -> Result<M>
+where
+    M: Keyed + Writable,
+    E: Executor + Suits<M::Write>,
+{
+    let now = time.unwrap_or_else(|| db.now());
     let mut sets: Vec<(&'static str, Node)> = Vec::new();
     for column in M::UPDATED_AT.iter().copied().chain(named) {
         if !sets.iter().any(|(name, _)| *name == column) {
@@ -2250,6 +2281,45 @@ where
         }
     }
     Ok(stored)
+}
+
+/// `touch_later` (D219): inside a transaction the record's `UPDATE` is queued and sent once, just
+/// before the commit (Rails `touch_later` + `before_committed!`); a rollback drops it. With no
+/// transaction it is `touch`. Nothing is read back and no `after_touch` hook runs.
+pub(crate) async fn touch_later_record<M, E>(
+    record: &M,
+    named: Vec<&'static str>,
+    db: &E,
+) -> Result<()>
+where
+    M: Keyed + Writable,
+    E: Executor + Suits<M::Write>,
+{
+    if !db.__in_transaction() {
+        return touch_record_at(record, named, None, db).await.map(|_| ());
+    }
+    let now = db.now();
+    let mut sets: Vec<(&'static str, Node)> = Vec::new();
+    for column in M::UPDATED_AT.iter().copied().chain(named) {
+        if !sets.iter().any(|(name, _)| *name == column) {
+            sets.push((column, Node::Bind(stamp_bind::<M>(column, now))));
+        }
+    }
+    if sets.is_empty() {
+        return Ok(());
+    }
+    if let Some((column, current)) = lock_value(record) {
+        sets.push((column, bumped::<M>(column, &current)));
+    }
+    let ast = UpdateAst {
+        table: M::TABLE,
+        sets,
+        filter: Some(record_filter(record)),
+        returning: Vec::new(),
+    };
+    let statement = crate::render::update(&ast, db.dialect())?;
+    db.__later(format!("{}:{:?}", M::TABLE, record.key()), statement);
+    Ok(())
 }
 
 pub(crate) async fn delete_matching<M: Model, E: Executor>(

@@ -49,6 +49,8 @@ pub mod guide {
 
 #[doc(hidden)]
 pub mod scope;
+pub mod token;
+pub use token::{secure_token, SecureToken};
 pub mod types;
 pub mod upsert;
 pub mod validate;
@@ -79,7 +81,7 @@ pub use model::{
 };
 pub use query::{
     exists, loaded_batches, not_exists, select, Batch, BatchOrder, Clause, Correlated, Grouped,
-    InQuery, Loaded, Loading, Locked, OrNew, Page, Query, ScopeForCreate, Scoped, Select, TableAlias,
+    InQuery, Loaded, Loading, Locked, OrNew, Page, Query, Readonly, ReadonlyQuery, ScopeForCreate, Scoped, Select, TableAlias,
     Unscope,
 };
 pub use query::{Composed, Writes};
@@ -135,6 +137,8 @@ pub mod sql {
 /// Support for the code `#[model]` and `#[db_enum]` generate. Not a public API.
 #[doc(hidden)]
 pub mod __private {
+    pub use crate::token::{secure_token, SecureToken};
+    pub use crate::write::normalize_binds;
     pub use crate::ast::{AssociationUse, UseContext};
     pub use crate::driver::Row;
     pub use crate::error::{Error, Result};
