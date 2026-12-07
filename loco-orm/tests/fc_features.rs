@@ -1,7 +1,7 @@
 //! Unit FC (D198): a create draft reads back what it was given (`NewX::attribute`, Rails' reader on
 //! an unsaved record) and a callback hook writes through its own executor (`update_in_hook`,
 //! Rails' `update_attribute` inside `after_create`). SQLite always, Postgres when `ORM_PG_URL` is set.
-//! `docs/guide/querying.md` §101 is `guide_draft_and_hook`.
+//! `docs/guide/querying.md` §103 is `guide_draft_and_hook`.
 
 // Tests fail by panicking.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

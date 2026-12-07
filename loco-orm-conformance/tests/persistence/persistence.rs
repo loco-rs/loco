@@ -1569,4 +1569,3 @@ async fn persistence__test_query_constraints_list_equals_to_composite_primary_ke
     check("L1765", &CkOrder::query_constraints_list());
     check("L1766", &CpkBook::query_constraints_list());
 }
-

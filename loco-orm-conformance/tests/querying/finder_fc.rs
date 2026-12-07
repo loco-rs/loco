@@ -252,6 +252,14 @@ fn without_order(sql: &Sql) -> Option<String> {
     sql.statements.iter().find(|s| s.contains("ORDER")).cloned()
 }
 
+/// The block's value in Rails (`nil`): `None` when the read found its row and no statement orders.
+fn found_without_order(found: &loco_orm::Result<Option<Post>>, sql: &Sql) -> Option<String> {
+    match found {
+        Ok(Some(_)) => without_order(sql),
+        other => Some(format!("find_by answered {:?}", other.as_ref().map(|p| p.as_ref().map(|p| p.id)))),
+    }
+}
+
 const POSTS: &[&str] = &["posts", "authors", "author_addresses"];
 
 fn eager_other() -> Id<Post> {
@@ -264,8 +272,7 @@ async fn finder__test_find_by_doesn_t_have_implicit_ordering() {
     let tx = cx.tx().await;
     // `find_by` is `take`: `LIMIT 1` with no `ORDER BY`.
     let (found, sql) = capture(Post::filter(Post::id.eq(eager_other())).take(&tx)).await;
-    found.unwrap().unwrap();
-    check("L1971", &without_order(&sql));
+    check("L1971", &found_without_order(&found, &sql));
     check_sql_tail("L1971", &sql);
 }
 
@@ -284,8 +291,7 @@ async fn finder__test_find_by_doesn_t_have_implicit_ordering_2() {
     let tx = cx.tx().await;
     // `find_by!` is the same `LIMIT 1` read.
     let (found, sql) = capture(Post::filter(Post::id.eq(eager_other())).take(&tx)).await;
-    found.unwrap().unwrap();
-    check("L1987", &without_order(&sql));
+    check("L1987", &found_without_order(&found, &sql));
     check_sql_tail("L1987", &sql);
 }
 
@@ -412,4 +418,14 @@ async fn finder__test_custom_select_takes_precedence_over_original_value() {
         return;
     }
     unreachable!("known gap: select-with-loads");
+}
+
+#[tokio::test]
+async fn finder__test_last_with_irreversible_order_value() {
+    // `order(Arel.sql("coalesce(author_name, title)")).last` raises `IrreversibleOrderError` because the
+    // order is raw text; loco-orm has no raw order form, and a typed `coalesce(..)` order reverses.
+    if gap("raw-sql-fragment") {
+        return;
+    }
+    unreachable!("known gap: raw-sql-fragment");
 }

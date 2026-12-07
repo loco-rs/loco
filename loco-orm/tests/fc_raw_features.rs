@@ -28,14 +28,14 @@ const POSTGRES_DDL: [&str; 4] = [
 async fn guide_with_values(db: &Db, numbered: bool) -> Result<()> {
     let ph = |n: usize| if numbered { format!("${n}") } else { "?".to_owned() };
     let firm = Firm::new().name("RailsCore").create(db).await?;
-    for limit in [50_i64, 55] {
+    for limit in [50_i32, 55] {
         raw::execute(&format!(
             "INSERT INTO fcr_accounts (firm_id, credit_limit) VALUES ({}, {})",
             ph(1),
             ph(2)
         ))
         .bind(firm.id)
-        .bind(limit as i32)
+        .bind(limit)
         .run(db)
         .await?;
     }

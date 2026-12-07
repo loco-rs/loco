@@ -494,7 +494,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         R::Source: Within<S, I>,
         S: Scope,
     {
-        crate::load::push_forward_joins::<R>(&mut self.ast, false);
+        crate::load::push_forward_joins::<R>(&mut self.ast, false, true);
         self.rescope()
     }
 
@@ -505,7 +505,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         R::Source: Within<S, I>,
         S: Scope,
     {
-        crate::load::push_forward_joins::<R>(&mut self.ast, true);
+        crate::load::push_forward_joins::<R>(&mut self.ast, true, true);
         self.rescope()
     }
 
@@ -738,7 +738,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         R::Source: Within<S, I>,
         S: Scope,
     {
-        crate::load::push_forward_joins::<R>(&mut self.ast, true);
+        crate::load::push_forward_joins::<R>(&mut self.ast, true, false);
         Query {
             ast: self.ast,
             loads: (crate::load::Include::joined(), self.loads),

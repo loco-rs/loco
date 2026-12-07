@@ -159,8 +159,9 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D193 | Unit SC: `Clause::Annotate`, `Query::having`, `Grouped::unscope_group` (guide §95); `default_scoping_test` (16 rows: 7 ported, 9 known_gap), `relation_scoping_test` (14: 10 ported, 2 na(R02) D61 `what_are_you` forwarding (no method_missing), 2 known_gap) and `inverse_associations_test` (17: 4 na(R17) under D110, 13 known_gap) remainders. Oracle rule (narrow): when an `assert_equal` records volatile `expected[n].attributes.<attr>` and the value is a relation or array, the same attribute of every row of the value is masked only if `<attr>` ends in `_at`/`_on` and the value's cell is a non-null string; never ids, whole rows, a bare `expected` or other paths | see `decisions/D193.md` |
 | D192 | Unit TX: fallible `try_before_commit`/`try_after_commit`/`try_after_rollback` callbacks, `BEGIN IMMEDIATE` on SQLite; 19 transactions/transaction_callbacks rows ported, 1 na(R09), 13 gapped | see `decisions/D192.md` |
 | D188 | Unit G2: `batches_test` (27) and `has_one_associations_test` (23) remainders: 33 ported, 5 na(R17) under D60 (`spec:12.7/12.8`), 12 known_gap; a `dependent` cycle compiles (boxed cascade) and the walk's in-flight `(table, key)` set ends it, a missing row is still `NotFound`; `in_batches` over a composite key (order per column, OR-of-AND relation) | see `decisions/D188.md` |
+| D195 | Unit IJ: `inner_join_association_test`, `left_outer_join_association_test` and the `cascaded_eager_loading_test` remainder (36 rows). A relation scope joined under an alias names the alias (`join_alias`, `left_join_alias`, and a scoped link of a `through` chain read twice); a relation joined again with the same table and condition is one join (Rails' `joins(:posts).left_outer_joins(:posts)`); `join` / `left_join` read a target an earlier join already reads under `<table>_<n>` (the source table and `eager_load` still refuse); a `has_one` / `belongs_to` preload keeps the first row read for each owner, so nested loads read that row's relations only | see `decisions/D195.md` |
 | D191 | `#[db_enum(int)]`: integer-backed enums (`DbIntEnum`), usable as an STI discriminator; unknown stored integer is `Error::Decode`. | Rails `enum :x, { a: 0, b: 2 }` (SPEC §2.4); closes the `integer-enum` and `sti-integer-discriminator` gaps. |
-| D198 | Unit FC: `finder_test`, `persistence_test` and `calculations_test` remainders (78 rows: 66 ported, 1 `na(R17)`, 11 gaps); `raw::WithValues<M, (A, ..)>` (a model plus extra columns), `NewX::attribute`, `update_in_hook`; composite-key, `count_async` and counter-cache rows ported | see `decisions/D198.md` |
+| D198 | Unit FC: `finder_test`, `persistence_test` and `calculations_test` remainders (78 rows: 66 ported, 12 gaps); `raw::WithValues<M, (A, ..)>` (a model plus extra columns), `NewX::attribute`, `update_in_hook`; composite-key, `count_async` and counter-cache rows ported | see `decisions/D198.md` |
 
 ## D61 — Absent is a gap, not an exclusion (supersedes D60; reopens D47 and SPEC §11/§12 exclusions)
 
@@ -1242,6 +1243,9 @@ See `research/orm-eval/state/decisions/D187.md`.
 ## D192
 
 See `research/orm-eval/state/decisions/D192.md`.
+## D195
+
+See `research/orm-eval/state/decisions/D195.md`.
 ## D191
 
 See `research/orm-eval/state/decisions/D191.md`.

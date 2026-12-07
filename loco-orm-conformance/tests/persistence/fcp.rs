@@ -31,6 +31,18 @@ fn constraint_checks(keys: [&str; 2], sql: &Sql, statement: usize) {
     check_match(keys[1], text, r"WHERE .*color");
 }
 
+/// A write that did not take, or a read that found something else: the test fails with both values.
+fn expect<T: PartialEq + std::fmt::Debug>(what: &str, got: T, want: T) {
+    if got != want {
+        panic!("{what}: found {got:?}, expected {want:?}");
+    }
+}
+
+/// The stored `description` of the green t-shirt, read again from the table.
+async fn stored_description(tx: &Transaction<'_>) -> Option<String> {
+    green_t_shirt(tx).await.description
+}
+
 #[tokio::test]
 async fn persistence__test_update_uses_query_constraints_config() {
     let cx = Cx::new(FIXTURES).await;
@@ -44,6 +56,7 @@ async fn persistence__test_update_uses_query_constraints_config() {
     .await;
     updated.unwrap();
     constraint_checks(["L1684", "L1685"], &sql, 0);
+    expect("update", stored_description(&tx).await.as_deref(), Some("Lovely green t-shirt"));
 }
 
 #[tokio::test]
@@ -60,6 +73,7 @@ async fn persistence__test_save_uses_query_constraints_config() {
     .await;
     saved.unwrap();
     constraint_checks(["L1692", "L1693"], &sql, 0);
+    expect("save", stored_description(&tx).await.as_deref(), Some("Lovely green t-shirt"));
 }
 
 #[tokio::test]
@@ -67,8 +81,9 @@ async fn persistence__test_reload_uses_query_constraints_config() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let item = green_t_shirt(&tx).await;
+    let key = item.key();
     let (reloaded, sql) = capture(item.reload(&tx)).await;
-    reloaded.unwrap();
+    expect("reloaded key", reloaded.unwrap().key(), key);
     constraint_checks(["L1699", "L1700"], &sql, 0);
 }
 
@@ -78,8 +93,9 @@ async fn persistence__test_child_keeps_parents_query_constraints() {
     let tx = cx.tx().await;
     // `assert_uses_query_constraints_on_reload`: the parent's reload, then the child's.
     let item = green_t_shirt(&tx).await;
+    let key = item.key();
     let (reloaded, sql) = capture(item.reload(&tx)).await;
-    reloaded.unwrap();
+    expect("reloaded key", reloaded.unwrap().key(), key);
     check_match("L1786", &sql.statements[0], r"WHERE .*clothing_type");
     check_match("L1786#1", &sql.statements[0], r"WHERE .*color");
     let used = FcpUsedClothing::filter(FcpUsedClothing::id.eq(clothing_items::USED_BLUE_JEANS))
@@ -87,18 +103,18 @@ async fn persistence__test_child_keeps_parents_query_constraints() {
         .await
         .unwrap()
         .unwrap();
+    let key = used.key();
     let (reloaded, sql) = capture(used.reload(&tx)).await;
-    reloaded.unwrap();
+    expect("reloaded key", reloaded.unwrap().key(), key);
     check_match("L1786#2", &sql.statements[0], r"WHERE .*clothing_type");
     check_match("L1786#3", &sql.statements[0], r"WHERE .*color");
 }
 
 #[tokio::test]
 async fn persistence__test_child_keeps_parents_query_constraints_derived_from_composite_pk() {
-    let cx = Cx::new(&[]).await;
+    let _cx = Cx::new(&[]).await;
     // `Cpk::BestSeller.query_constraints_list`: the child's list is the composite key's.
     check("L1778", &FcpBestSeller::query_constraints_list());
-    drop(cx);
 }
 
 #[tokio::test]
@@ -109,6 +125,15 @@ async fn persistence__test_destroy_uses_query_constraints_config() {
     let (destroyed, sql) = capture(item.delete(&tx)).await;
     destroyed.unwrap();
     constraint_checks(["L1706", "L1707"], &sql, 0);
+    expect(
+        "row after the delete",
+        FcpClothing::filter(FcpClothing::id.eq(clothing_items::GREEN_T_SHIRT))
+            .first(&tx)
+            .await
+            .unwrap()
+            .map(|c| c.id),
+        None,
+    );
 }
 
 #[tokio::test]
@@ -120,6 +145,15 @@ async fn persistence__test_delete_uses_query_constraints_config() {
     let (deleted, sql) = capture(item.delete(&tx)).await;
     deleted.unwrap();
     constraint_checks(["L1713", "L1714"], &sql, 0);
+    expect(
+        "row after the delete",
+        FcpClothing::filter(FcpClothing::id.eq(clothing_items::GREEN_T_SHIRT))
+            .first(&tx)
+            .await
+            .unwrap()
+            .map(|c| c.id),
+        None,
+    );
 }
 
 #[tokio::test]
@@ -135,6 +169,7 @@ async fn persistence__test_update_attribute_uses_query_constraints_config() {
     .await;
     updated.unwrap();
     constraint_checks(["L1720", "L1721"], &sql, 0);
+    expect("update_attribute", stored_description(&tx).await.as_deref(), Some("Lovely green t-shirt"));
 }
 
 #[tokio::test]
@@ -151,6 +186,7 @@ async fn persistence__test_it_is_possible_to_update_parts_of_the_query_constrain
     .await;
     updated.unwrap();
     constraint_checks(["L1729", "L1730"], &sql, 0);
+    expect("update of parts", stored_description(&tx).await.as_deref(), Some("Now it's a blue t-shirt"));
     let found = FcpClothing::filter(FcpClothing::id.eq(clothing_items::GREEN_T_SHIRT))
         .first(&tx)
         .await
@@ -160,13 +196,12 @@ async fn persistence__test_it_is_possible_to_update_parts_of_the_query_constrain
 
 #[tokio::test]
 async fn persistence__test_child_class_with_query_constraints_overrides_parents() {
-    let cx = Cx::new(FIXTURES).await;
+    let _cx = Cx::new(FIXTURES).await;
     // `ClothingItem::Sized.query_constraints_list`: the subclass's own list, three columns.
     check(
         "L1800",
         &FcpSizedClothing::query_constraints_list().map(<[&str]>::to_vec),
     );
-    drop(cx);
 }
 
 /// Whether a topic of this title is stored (`persisted?`).
@@ -198,7 +233,7 @@ async fn persistence__test_build_many_through_factory_with_block() {
         .collect();
     check("L661", &topics.len());
     check("L662", &!stored("first", &tx).await);
-    check("L662", &!stored("second", &tx).await);
+    check("L662#1", &!stored("second", &tx).await);
     check("L664", &topics[0].attribute(Topic::title));
     check("L665", &topics[0].attribute(Topic::author_name));
     check("L666", &topics[1].attribute(Topic::title));

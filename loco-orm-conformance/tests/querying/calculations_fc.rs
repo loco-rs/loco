@@ -133,7 +133,8 @@ async fn calculations__test_count_for_a_composite_primary_key_model_with_include
     .await;
     // `assert_equal Cpk::Book.count, <the joined count>`: both sides are the recorded value.
     let (all, joined) = counts.unwrap();
-    check("L460", &Some(joined).filter(|n| *n == all));
+    check("L460#0", &all);
+    check("L460#0", &joined);
 }
 
 #[tokio::test]
@@ -183,7 +184,8 @@ async fn calculations__test_should_sum_scoped_field_with_from() {
     })
     .await;
     let (all, from) = counts.unwrap();
-    check("L618", &Some(all).filter(|n| *n == from));
+    check("L618#0", &all);
+    check("L618#0", &from);
     check_sql("L618", &sql);
 }
 
@@ -386,7 +388,8 @@ async fn calculations__test_pluck_with_multiple_columns_and_includes() {
     }
     .await;
     let (rows, total) = read.unwrap();
-    check("L1297", &Some(total).filter(|n| usize::try_from(*n) == Ok(rows.len())));
+    check("L1297#0", &total);
+    check("L1297#0", &rows.len());
     check("L1298", &rows.first());
     check("L1299", &rows.last());
 }
@@ -416,7 +419,8 @@ async fn calculations__test_calculation_with_query_cache() {
     let (count, asked) = first.unwrap();
     // Rails' `async_count` skips the query cache (two `COUNT` statements); a `Cached` handle
     // answers the second read from memory (one), so only the values are compared.
-    check("L1370#1", &Some(asked).filter(|n| *n == count));
+    check("L1370#1", &count);
+    check("L1370#1", &asked);
     // `count = ShipPart.async_count; assert_async_equal count.value, ShipPart.async_count`
     let second = tx
         .cached(async |cache| {
@@ -427,7 +431,8 @@ async fn calculations__test_calculation_with_query_cache() {
         })
         .await;
     let (value, asked) = second.unwrap();
-    check("L1375#1", &Some(asked).filter(|n| *n == value));
+    check("L1375#1", &value);
+    check("L1375#1", &asked);
 }
 
 #[tokio::test]
@@ -634,7 +639,7 @@ async fn calculations__test_select_avg_with_joins_and_group_by_as_virtual_attrib
     let firm = DependentFirm::find(row.0, &tx).await.unwrap();
     let avg = row.2.map(avg_f64_as_rails);
     let record = AsClass(&firm).ser();
-    check("L1710", &with_virtual(record, "avg_credit_limit", avg.clone().unwrap_or_default()));
+    check("L1710", &with_virtual(record, "avg_credit_limit", avg.clone().expect("the group has an average")));
     check("L1711", &row.1);
     check("L1714", &avg);
 }

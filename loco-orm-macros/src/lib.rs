@@ -4647,7 +4647,8 @@ impl<'a> Generator<'a> {
                     }
 
                     /// `update` from inside a callback hook (`Callbacks::after_write`), on the
-                    /// hook's own executor (the transaction the write runs in).
+                    /// hook's own executor (the transaction the write runs in). It skips the
+                    /// `Suits<M::Write>` check, so call it only from a hook.
                     pub async fn update_in_hook<E>(self, db: &E) -> #p::Result<#model>
                     where
                         E: #p::Executor + ::core::marker::Sync,
