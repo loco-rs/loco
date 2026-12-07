@@ -1278,6 +1278,8 @@ through a `has_and_belongs_to_many` (D122, D146).
 
 `Graph::habtm(rel, x)` attaches a record to a `has_and_belongs_to_many` (saved as the relation's `autosave` says, then linked once; `Destroy` unlinks and keeps the row). A new owner also saves the stored records attached to it; a relation without `autosave` leaves an invalid new `belongs_to` parent, or an invalid child of a `validate = false` collection, unsaved (D164).
 
+`Graph::through(rel, x)` / `through_with(rel, x, join)` attach a record to a `has_many … through` over one plain link: the target is saved as `has_many` saves it, then one join row with both keys is written in the same save (once per pair); the join record's rules are checked first and a failure is the join relation's `is invalid`; `Destroy` removes the join rows. `Graph::save_saved` is `save` that also answers what the write changed. `Chain::autosave(Rel)` marks where a `has_one` / `has_many` / habtm / through autosave runs among `after_create` / `after_update` (a relation without a marker runs after the chain); `#[has_many(.., before_add = f, after_add = f, before_remove = f, after_remove = f)]` (also habtm) take `fn(&Owner, Member<Target>) -> Result<()>`, run on `create`, `push`, `delete`, `destroy` and `Graph` attachments, and a `before_*` `Err` aborts (D209).
+
 ### 5.2.3 Collection operations (D115)
 
 The `has_many`, `has_many … through` and habtm proxies (`HasManyOf`, `ThroughManyOf`, `HabtmOf`)

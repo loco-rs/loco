@@ -569,10 +569,10 @@ async fn associations__belongs_to_associations__test_optional_relation() {
 async fn associations__belongs_to_associations__test_failing_create() {
     // Rails: `create_account!` raises `RecordInvalid`, then `client.account` is the unsaved
     // record (`new_record?`): in-memory state.
-    if gap("association-state") {
+    if gap("association-target-memory") {
         return;
     }
-    unreachable!("known gap: association-state");
+    unreachable!("known gap: association-target-memory");
 }
 
 #[tokio::test]

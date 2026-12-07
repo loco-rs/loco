@@ -9,7 +9,7 @@ use crate::common::{gap, relation};
 use loco_orm::has_inverse;
 use loco_orm_conformance::ar::assoc::f1::{Post as F1Post, Reader as F1Reader};
 use loco_orm_conformance::ar::assoc::h3::{HMinivan, HSpeedometer};
-use loco_orm_conformance::ar::au::{AuCar, AuTire};
+use loco_orm_conformance::ar::au::{count_of, take_log, AuCar, AuContract, AuFirm, AuTire};
 use loco_orm_conformance::ar::hm::*;
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::schema::c::Comment as SComment;
@@ -561,11 +561,11 @@ async fn associations__has_many_associations__test_default_scope_on_relations_is
 #[tokio::test]
 async fn associations__has_many_associations__test_build_and_create_from_association_should_respect_passed_attributes_over_default_scope(
 ) {
-    // Rails L231: association-state
-    if gap("association-state") {
+    // `bulb.count_after_create` is read by the bulb's `after_create` callback (a query), which a sync chain callback cannot run.
+    if gap("callback-writes") {
         return;
     }
-    unreachable!("known gap: association-state");
+    unreachable!("known gap: callback-writes");
 }
 
 #[tokio::test]
@@ -811,12 +811,20 @@ async fn associations__has_many_associations__test_with_polymorphic_has_many_wit
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_dont_call_save_callbacks_twice_on_has_many() {
-    // Rails L2669: association-state
-    if gap("association-state") {
-        return;
-    }
-    unreachable!("known gap: association-state");
+async fn associations__has_many_associations__test_dont_call_save_callbacks_twice_on_has_many(
+) {
+    // `firm.contracts.create!`: the contract's `before_save` and `after_save` run once each.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = AuFirm::find(1, &tx).await.expect("ok");
+    take_log();
+    firm.assoc(AuFirm::contracts)
+        .create(AuContract::new(), &tx)
+        .await
+        .expect("ok");
+    let ran = take_log();
+    check("L2673", &count_of(&ran, "hi"));
+    check("L2674", &count_of(&ran, "bye"));
 }
 
 #[tokio::test]
@@ -903,14 +911,14 @@ async fn associations__has_many_associations__test_associations_autosaves_when_o
     // attached to a new owner are linked and saved by the one save (D209).
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let bulb = HmBulb::new().name("defaulty").create(&tx).await.unwrap();
-    let tire = AuTire::new().create(&tx).await.unwrap();
+    let bulb = HmBulb::new().name("defaulty").create(&tx).await.expect("ok");
+    let tire = AuTire::new().create(&tx).await.expect("ok");
     let car = Graph::create(AuCar::new().name("honda"))
         .has_many(AuCar::bulbs, Graph::of(&bulb))
         .has_many(AuCar::tires, Graph::of(&tire))
         .save_saved(&tx)
         .await
-        .unwrap();
+        .expect("ok");
     check("L2941", &car.saved_change_to(AuCar::name));
     check("L2943", &car.related(AuCar::bulbs).count(&tx).await.unwrap());
     check("L2944", &car.related(AuCar::tires).count(&tx).await.unwrap());
@@ -1008,11 +1016,11 @@ async fn associations__has_many_associations__test_async_load_has_many() {
 #[tokio::test]
 async fn associations__has_many_associations__test_first_or_initialize_adds_the_record_to_the_association(
 ) {
-    // Rails L2741: association-state
-    if gap("association-state") {
+    // `first_or_initialize` builds into the in-memory target and the row asserts that the record is in `association.target`; there is no target.
+    if gap("association-target-memory") {
         return;
     }
-    unreachable!("known gap: association-state");
+    unreachable!("known gap: association-target-memory");
 }
 
 #[tokio::test]

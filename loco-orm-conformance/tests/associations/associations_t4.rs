@@ -361,7 +361,7 @@ async fn associations__has_many_through_associations__test_both_parent_ids_set_w
         .through(f1::Post::people, f1::Person::new().first_name("Sean"))
         .save(&tx)
         .await
-        .unwrap();
+        .expect("ok");
     check("L411", &post.id);
     let person = f1::Person::query()
         .filter(f1::Person::first_name.eq("Sean"))
@@ -369,7 +369,7 @@ async fn associations__has_many_through_associations__test_both_parent_ids_set_w
         .first(&tx)
         .await
         .unwrap()
-        .unwrap();
+        .expect("ok");
     check("L412", &person.id);
     let reader = post
         .related(f1::Post::readers)
@@ -377,7 +377,7 @@ async fn associations__has_many_through_associations__test_both_parent_ids_set_w
         .first(&tx)
         .await
         .unwrap()
-        .unwrap();
+        .expect("ok");
     check("L413", &reader.post_id);
     check("L414", &reader.person_id);
 }
@@ -453,10 +453,11 @@ async fn associations__has_many_through_associations__test_update_counter_caches
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_association_callback_ordering() {
-    // `before_add` / `after_add` / `before_remove` / `after_remove` on a collection are not declared (no such option in `loco-orm-macros`, none in `loco-orm/src`).
-    if gap("association-callbacks") {
+    // the callbacks are asserted after `<<`, `push`, `build`, `create` and a `=` that replaces the collection, `build` and `<<` of an unsaved person among them: there is no unsaved target to add to.
+    if gap("association-callbacks-build") {
         return;
     }
+    unreachable!("known gap: association-callbacks-build");
 }
 
 #[tokio::test]

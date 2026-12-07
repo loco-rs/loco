@@ -2,6 +2,8 @@
 //! dialects and the report records the gap (`research/orm-eval/state/GAPS-PP.md`).
 #![allow(non_snake_case)]
 use crate::common::gap;
+use loco_orm_conformance::ar::au::{before_iris, take_log, AuEye, AuIris};
+use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
 async fn autosave_association__test_autosave_works_even_when_other_callbacks_update_the_parent_model() {
@@ -21,34 +23,69 @@ async fn autosave_association__test_parent_should_save_children_record_with_fore
 
 #[tokio::test]
 async fn autosave_association__test_callbacks_firing_order_on_create() {
-    if gap("autosave-callback-interleave") {
-        return;
-    }
-    unreachable!("known gap: autosave-callback-interleave");
+    // `Eye.create(iris_attributes: { color: "honey" })`: the iris is written between the two
+    // `after_create` callbacks of the eye (`Chain::autosave`, D209).
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    take_log();
+    Graph::create(AuEye::new())
+        .has_one(AuEye::iris, AuIris::new().color("honey"))
+        .save(&tx)
+        .await
+        .expect("ok");
+    check("L299", &before_iris(&take_log(), "eye:create", "iris:create"));
 }
 
 #[tokio::test]
 async fn autosave_association__test_callbacks_firing_order_on_update() {
-    if gap("autosave-callback-interleave") {
-        return;
-    }
-    unreachable!("known gap: autosave-callback-interleave");
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let eye = Graph::create(AuEye::new())
+        .has_one(AuEye::iris, AuIris::new().color("honey"))
+        .save(&tx)
+        .await
+        .expect("ok");
+    let iris = eye.related(AuEye::iris).first(&tx).await.unwrap().expect("ok");
+    take_log();
+    Graph::of(&eye)
+        .has_one(AuEye::iris, Graph::update(iris.change().color("green")))
+        .save(&tx)
+        .await
+        .expect("ok");
+    check("L305", &before_iris(&take_log(), "eye:update", "iris:update"));
 }
 
 #[tokio::test]
 async fn autosave_association__test_callbacks_firing_order_on_save() {
-    if gap("autosave-callback-interleave") {
-        return;
-    }
-    unreachable!("known gap: autosave-callback-interleave");
+    // `after_save` always follows the autosave: the iris has nothing left to save at either one.
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    take_log();
+    let eye = Graph::create(AuEye::new())
+        .has_one(AuEye::iris, AuIris::new().color("honey"))
+        .save(&tx)
+        .await
+        .expect("ok");
+    let mut stack = before_iris(&take_log(), "eye:save", "iris:create");
+    check("L310", &stack);
+    let iris = eye.related(AuEye::iris).first(&tx).await.unwrap().expect("ok");
+    Graph::of(&eye)
+        .has_one(AuEye::iris, Graph::update(iris.change().color("blue")))
+        .save(&tx)
+        .await
+        .expect("ok");
+    stack.extend(before_iris(&take_log(), "eye:save", "iris:update"));
+    check("L313", &stack);
 }
 
 #[tokio::test]
 async fn autosave_association__test_autosave_new_record_with_after_create_callback() {
-    if gap("autosave-callback-interleave") {
+    // `after_create { update_attribute(:author_id, comments.first.id) }`: the callback reads the
+    // saved child and writes the owner; a chain callback is sync and has no executor.
+    if gap("callback-writes") {
         return;
     }
-    unreachable!("known gap: autosave-callback-interleave");
+    unreachable!("known gap: callback-writes");
 }
 
 #[tokio::test]

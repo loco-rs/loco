@@ -215,9 +215,11 @@ async fn associations__has_many_through_associations__test_nested_has_many_throu
 #[tokio::test]
 async fn associations__has_many_through_associations__test_child_is_visible_to_join_model_in_add_association_callbacks(
 ) {
-    if gap("association-callbacks") {
+    // `treasure.pets << pet` on a `SentientTreasure.new`: both add callbacks run at the `<<`, before the treasure is saved.
+    if gap("association-callbacks-build") {
         return;
     }
+    unreachable!("known gap: association-callbacks-build");
 }
 
 #[tokio::test]
@@ -248,9 +250,13 @@ async fn associations__has_many_through_associations__test_cpk_association_build
 #[tokio::test]
 async fn associations__test_loading_the_association_target_should_keep_child_records_marked_for_destruction(
 ) {
-    if gap("marked-for-destruction-flag") {
+    // `part.mark_for_destruction` then `ship.parts[0].marked_for_destruction?`: the flag is the
+    // state of one object held in the association target. `Destroy(part)` is the type-level
+    // form of the flag, and a target to look it up in does not exist.
+    if gap("association-target-memory") {
         return;
     }
+    unreachable!("known gap: association-target-memory");
 }
 
 #[tokio::test]
@@ -362,9 +368,12 @@ async fn associations__test_nullify_composite_has_many_through_association() {
 
 #[tokio::test]
 async fn associations__test_save_on_parent_saves_children() {
+    // `before_create { audit_logs.build .. }`: the callback builds a child that the same save
+    // inserts. A chain callback is sync and returns a draft: it cannot add a record to the write.
     if gap("callback-built-children") {
         return;
     }
+    unreachable!("known gap: callback-built-children");
 }
 
 #[tokio::test]

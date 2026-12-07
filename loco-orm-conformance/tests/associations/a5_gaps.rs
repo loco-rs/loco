@@ -2,6 +2,10 @@
 //! dialects and the report records the gap (`research/orm-eval/state/GAPS-PP.md`).
 #![allow(non_snake_case)]
 use crate::common::gap;
+use loco_orm_conformance::ar::au::{seed_next_id, take_ship_log, AuBird, AuParrot, AuPirate};
+use loco_orm_conformance::prelude::*;
+
+const CATCH: &str = "Don' botharrr talkin' like one, savvy?";
 
 #[tokio::test]
 async fn autosave_association__test_composite_primary_key_autosave() {
@@ -80,34 +84,62 @@ async fn autosave_association__test_autosave_cpk_association_should_destroy_pare
 
 #[tokio::test]
 async fn autosave_association__test_should_run_add_callback_callback_type_s_for_has_many() {
-    if gap("association-callbacks") {
+    // Rails runs both callbacks at `build` on a `Pirate.new`, where the bird has no id; a graph
+    // runs them when the bird is written, and `after_add` then sees the stored row.
+    if gap("association-callbacks-build") {
         return;
     }
-    unreachable!("known gap: association-callbacks");
+    unreachable!("known gap: association-callbacks-build");
 }
 
 #[tokio::test]
 async fn autosave_association__test_should_run_remove_callback_callback_type_s_for_has_many() {
-    if gap("association-callbacks") {
-        return;
-    }
-    unreachable!("known gap: association-callbacks");
+    // `pirate.birds_with_method_callbacks.each(&:mark_for_destruction); pirate.save`: the autosave
+    // destroys the marked bird between `before_remove` and `after_remove` (D209).
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    seed_next_id(&tx, "birds", 2).await;
+    let pirate = AuPirate::new().catchphrase(CATCH).create(&tx).await.expect("ok");
+    let bird = pirate
+        .assoc(AuPirate::birds_with_method_callbacks)
+        .create(AuBird::new().name("Crowe the One-Eyed"), &tx)
+        .await
+        .expect("ok");
+    take_ship_log();
+    Graph::of(&pirate)
+        .has_many(AuPirate::birds_with_method_callbacks, Destroy(bird))
+        .save(&tx)
+        .await
+        .expect("ok");
+    check("L1478", &take_ship_log());
 }
 
 #[tokio::test]
 async fn autosave_association__test_should_run_add_callback_callback_type_s_for_habtm() {
-    if gap("association-callbacks") {
+    if gap("association-callbacks-build") {
         return;
     }
-    unreachable!("known gap: association-callbacks");
+    unreachable!("known gap: association-callbacks-build");
 }
 
 #[tokio::test]
 async fn autosave_association__test_should_run_remove_callback_callback_type_s_for_habtm() {
-    if gap("association-callbacks") {
-        return;
-    }
-    unreachable!("known gap: association-callbacks");
+    // The marked parrot leaves the join table; the parrot row stays.
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let pirate = AuPirate::new().catchphrase(CATCH).create(&tx).await.expect("ok");
+    let parrot = pirate
+        .assoc(AuPirate::parrots_with_method_callbacks)
+        .create(AuParrot::new().name("Crowe the One-Eyed"), &tx)
+        .await
+        .expect("ok");
+    take_ship_log();
+    Graph::of(&pirate)
+        .habtm(AuPirate::parrots_with_method_callbacks, Destroy(parrot))
+        .save(&tx)
+        .await
+        .expect("ok");
+    check("L1662", &take_ship_log());
 }
 
 #[tokio::test]

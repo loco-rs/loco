@@ -3,6 +3,7 @@
 #![allow(missing_docs)]
 
 use loco_orm::prelude::*;
+use loco_orm::{Keyed, Member};
 
 /// `Author` as `category.rb` reads it.
 #[model(table = "authors")]
@@ -81,3 +82,288 @@ pub struct AuTire {
     pub car_id: Option<Id<AuCar>>,
 }
 crate::ser_model!(AuTire);
+
+// ---- the position of a has_one autosave among the model's callbacks ---------------------------
+
+static LOG: std::sync::Mutex<Vec<&'static str>> = std::sync::Mutex::new(Vec::new());
+
+/// Record that a callback ran (Rails keeps these on the instance: `after_create_callbacks_stack`).
+pub fn log(event: &'static str) {
+    LOG.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .push(event);
+}
+
+/// The callbacks that ran since the last call, in order.
+pub fn take_log() -> Vec<&'static str> {
+    std::mem::take(
+        &mut *LOG
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner),
+    )
+}
+
+/// `Eye` (`eye.rb`): callbacks registered before `has_one :iris`, the association's own autosave
+/// (`Chain::autosave`), then callbacks registered after it.
+#[model(table = "eyes", callbacks)]
+#[has_one(iris: AuIris, foreign_key = eye_id, autosave)]
+pub struct AuEye {
+    pub id: Id<AuEye>,
+}
+crate::ser_model!(AuEye);
+
+impl Callbacks for AuEye {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain
+            .after_create(|_| {
+                log("eye:create");
+                Ok(())
+            })
+            .after_update(|_| {
+                log("eye:update");
+                Ok(())
+            })
+            .after_save(|_| {
+                log("eye:save");
+                Ok(())
+            })
+            .autosave(AuEye::iris)
+            .after_create(|_| {
+                log("eye:create");
+                Ok(())
+            })
+            .after_update(|_| {
+                log("eye:update");
+                Ok(())
+            })
+            .after_save(|_| {
+                log("eye:save");
+                Ok(())
+            });
+    }
+}
+
+/// `Iris` (`eye.rb`): `belongs_to :eye`.
+#[model(table = "iris", callbacks)]
+#[belongs_to(eye: AuEye, foreign_key = eye_id)]
+pub struct AuIris {
+    pub id: Id<AuIris>,
+    pub eye_id: Option<Id<AuEye>>,
+    pub color: Option<String>,
+}
+crate::ser_model!(AuIris);
+
+impl Callbacks for AuIris {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain
+            .after_create(|_| {
+                log("iris:create");
+                Ok(())
+            })
+            .after_update(|_| {
+                log("iris:update");
+                Ok(())
+            });
+    }
+}
+
+/// For each time `trace` ran, whether the iris write (`written`) had not happened yet: Rails'
+/// `!iris.persisted?` / `iris.has_changes_to_save?` read at that point.
+pub fn before_iris(log: &[&'static str], trace: &'static str, written: &'static str) -> Vec<bool> {
+    let mut pending = true;
+    let mut stack = Vec::new();
+    for event in log {
+        if *event == written {
+            pending = false;
+        } else if *event == trace {
+            stack.push(pending);
+        }
+    }
+    stack
+}
+
+// ---- association callbacks on a pirate's birds and parrots -------------------------------------
+
+static SHIP_LOG: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+fn ship_log(entry: String) {
+    SHIP_LOG
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .push(entry);
+}
+
+/// `pirate.ship_log`, cleared by the read.
+pub fn take_ship_log() -> Vec<String> {
+    std::mem::take(
+        &mut *SHIP_LOG
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner),
+    )
+}
+
+/// `"#{callback}_#{record.class.name.downcase}_#{record.id || '<new>'}"` (`pirate.rb#log`).
+fn logged<T: Keyed>(callback: &str, class: &str, member: Member<'_, T>) -> String {
+    let id = member
+        .stored()
+        .map_or_else(|| "<new>".to_owned(), |row| crate::ser::bind(&row.key().to_bind()).to_string());
+    format!("{callback}_{class}_{id}")
+}
+
+fn bird_before_add(_: &AuPirate, bird: Member<'_, AuBird>) -> Result<()> {
+    ship_log(logged("before_adding_method", "bird", bird));
+    Ok(())
+}
+
+fn bird_after_add(_: &AuPirate, bird: Member<'_, AuBird>) -> Result<()> {
+    ship_log(logged("after_adding_method", "bird", bird));
+    Ok(())
+}
+
+fn bird_before_remove(_: &AuPirate, bird: Member<'_, AuBird>) -> Result<()> {
+    ship_log(logged("before_removing_method", "bird", bird));
+    Ok(())
+}
+
+fn bird_after_remove(_: &AuPirate, bird: Member<'_, AuBird>) -> Result<()> {
+    ship_log(logged("after_removing_method", "bird", bird));
+    Ok(())
+}
+
+fn parrot_before_add(_: &AuPirate, parrot: Member<'_, AuParrot>) -> Result<()> {
+    ship_log(logged("before_adding_method", "parrot", parrot));
+    Ok(())
+}
+
+fn parrot_after_add(_: &AuPirate, parrot: Member<'_, AuParrot>) -> Result<()> {
+    ship_log(logged("after_adding_method", "parrot", parrot));
+    Ok(())
+}
+
+fn parrot_before_remove(_: &AuPirate, parrot: Member<'_, AuParrot>) -> Result<()> {
+    ship_log(logged("before_removing_method", "parrot", parrot));
+    Ok(())
+}
+
+fn parrot_after_remove(_: &AuPirate, parrot: Member<'_, AuParrot>) -> Result<()> {
+    ship_log(logged("after_removing_method", "parrot", parrot));
+    Ok(())
+}
+
+/// `Pirate`: `birds_with_method_callbacks` and `parrots_with_method_callbacks`, both with
+/// `accepts_nested_attributes_for` (so autosave).
+#[model(table = "pirates")]
+#[has_many(
+    birds_with_method_callbacks: AuBird,
+    foreign_key = pirate_id,
+    autosave,
+    before_add = bird_before_add,
+    after_add = bird_after_add,
+    before_remove = bird_before_remove,
+    after_remove = bird_after_remove
+)]
+#[has_and_belongs_to_many(
+    parrots_with_method_callbacks: AuParrot,
+    join_table = "parrots_pirates",
+    autosave,
+    before_add = parrot_before_add,
+    after_add = parrot_after_add,
+    before_remove = parrot_before_remove,
+    after_remove = parrot_after_remove
+)]
+pub struct AuPirate {
+    pub id: Id<AuPirate>,
+    #[validate(presence)]
+    pub catchphrase: Option<String>,
+    pub parrot_id: Option<i64>,
+    pub non_validated_parrot_id: Option<i64>,
+}
+crate::ser_model!(AuPirate);
+
+#[model(table = "birds")]
+#[belongs_to(pirate: AuPirate, foreign_key = pirate_id)]
+pub struct AuBird {
+    pub id: Id<AuBird>,
+    #[validate(presence)]
+    pub name: Option<String>,
+    pub pirate_id: Option<Id<AuPirate>>,
+}
+crate::ser_model!(AuBird);
+
+#[model(table = "parrots")]
+pub struct AuParrot {
+    pub id: Id<AuParrot>,
+    #[validate(presence)]
+    pub name: Option<String>,
+    #[column(default)]
+    pub updated_count: Option<i32>,
+}
+crate::ser_model!(AuParrot);
+
+/// The next id a table hands out: the Rails recorder's sequences are not reset between tests
+/// (`use_transactional_tests = false`), so a recorded id depends on the run before it.
+pub async fn seed_next_id(tx: &Transaction<'_>, table: &str, next: i64) {
+    match crate::oracle::Dialect::current() {
+        crate::oracle::Dialect::Postgres => {
+            loco_orm::raw::execute(&format!(
+                "SELECT setval(pg_get_serial_sequence('{table}', 'id'), {next}, false)"
+            ))
+            .run(tx)
+            .await
+            .expect("ok");
+        }
+        _ => {
+            loco_orm::raw::execute(&format!("DELETE FROM sqlite_sequence WHERE name = '{table}'"))
+                .run(tx)
+                .await
+                .expect("ok");
+            loco_orm::raw::execute(&format!(
+                "INSERT INTO sqlite_sequence (name, seq) VALUES ('{table}', {})",
+                next - 1
+            ))
+            .run(tx)
+            .await
+            .expect("ok");
+        }
+    }
+}
+
+// ---- `before_save :hi`, `after_save :bye` on a firm's contracts ---------------------------------
+
+/// `Firm`: `has_many :contracts`.
+#[model(table = "companies")]
+#[has_many(contracts: AuContract, foreign_key = company_id)]
+pub struct AuFirm {
+    pub id: Id<AuFirm>,
+    pub name: Option<String>,
+}
+crate::ser_model!(AuFirm);
+
+/// `Contract`: `before_save :hi, :update_metadata`, `after_save :bye`; the counters are the log.
+#[model(table = "contracts", callbacks)]
+#[belongs_to(firm: AuFirm, foreign_key = company_id)]
+pub struct AuContract {
+    pub id: Id<AuContract>,
+    pub developer_id: Option<i64>,
+    pub company_id: Option<Id<AuFirm>>,
+}
+crate::ser_model!(AuContract);
+
+impl Callbacks for AuContract {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain
+            .before_save(|_| {
+                log("hi");
+                Ok(())
+            })
+            .after_save(|_| {
+                log("bye");
+                Ok(())
+            });
+    }
+}
+
+/// How many times `event` was logged (Rails' `hi_count` / `bye_count`).
+pub fn count_of(log: &[&'static str], event: &'static str) -> usize {
+    log.iter().filter(|e| **e == event).count()
+}
