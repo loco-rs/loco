@@ -71,14 +71,16 @@ for c in "${classes[@]}"; do
     suite "$LOGS/$c.loco-orm.log" cargo test -p loco-orm --lib; rc=$?
     if [ $rc -eq 0 ]; then suite "$LOGS/$c.loco-orm.log" cargo test -p loco-orm "${targets[@]}"; rc=$?; fi
     echo $rc >"$LOGS/$c.rc1" )
-  rc1="$(cat "$LOGS/$c.rc1")"
+  rc1="$(cat "$LOGS/$c.rc1" 2>/dev/null || echo 9)"
   if [ "$rc1" = 1 ]; then status=caught; caught=true; stage=loco-orm; ff="$(first_fail "$LOGS/$c.loco-orm.log")"
   elif [ "$rc1" = 2 ]; then status=invalid; stage=loco-orm; ff="$(grep -m1 -E '^error' "$LOGS/$c.loco-orm.log")"
+  elif [ "$rc1" != 0 ]; then status=invalid; stage=loco-orm; ff="unexpected exit $rc1"
   else
     ( cd "$WT"; export ORM_DIALECT=sqlite; suite "$LOGS/$c.conformance.log" cargo test -p loco-orm-conformance "${ctargets[@]}"; echo $? >"$LOGS/$c.rc2" )
-    rc2="$(cat "$LOGS/$c.rc2")"
+    rc2="$(cat "$LOGS/$c.rc2" 2>/dev/null || echo 9)"
     if [ "$rc2" = 1 ]; then status=caught; caught=true; stage=conformance; ff="$(first_fail "$LOGS/$c.conformance.log")"
-    elif [ "$rc2" = 2 ]; then status=invalid; stage=conformance; ff="$(grep -m1 -E '^error' "$LOGS/$c.conformance.log")"; fi
+    elif [ "$rc2" = 2 ]; then status=invalid; stage=conformance; ff="$(grep -m1 -E '^error' "$LOGS/$c.conformance.log")"
+    elif [ "$rc2" != 0 ]; then status=invalid; stage=conformance; ff="unexpected exit $rc2"; fi
   fi
   git -C "$WT" checkout -q -- . 
   python3 - "$c" "$status" "$caught" "$stage" "$ff" >>"$rows" <<'PY'
