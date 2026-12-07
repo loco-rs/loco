@@ -667,4 +667,63 @@ pub trait Composed<M: Model>: Sized {
     /// The value stored in `row`; `None` when every mapped column is `NULL` and the
     /// object allows nil (Rails `allow_nil: true`).
     fn compose(row: &M) -> Option<Self>;
+    /// What Rails' `reflect_on_aggregation(:name)` answers: the aggregate's name, the columns
+    /// that hold its parts and whether it allows nil (D223).
+    fn aggregate() -> AggregateInfo;
+}
+
+/// Rails' `AggregateReflection` of one `composed_of` (D223): `Customer.reflect_on_aggregation(:address)`
+/// is `<Address as Composed<Customer>>::aggregate()`. Typed, as [`RelationInfo`](crate::RelationInfo)
+/// is: the columns are columns of the model, not strings, and the value class is a type.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AggregateInfo {
+    /// `name`: the aggregate's name (`address`).
+    pub name: &'static str,
+    /// `active_record`: the model the columns belong to.
+    pub model: &'static str,
+    /// `klass`: the value type (`Address`).
+    pub class: &'static str,
+    /// `mapping`: each model column and the value's attribute it holds, in order.
+    pub mapping: Vec<(crate::load::RelColumn, &'static str)>,
+    /// `allow_nil`.
+    pub allow_nil: bool,
+}
+
+impl AggregateInfo {
+    /// The aggregate `name` of `M`, held by the value type `V`.
+    #[must_use]
+    pub fn new<M: Model, V>(name: &'static str) -> Self {
+        let full = std::any::type_name::<V>();
+        let class = full.rsplit("::").next().unwrap_or(full);
+        Self {
+            name,
+            model: M::NAME,
+            class,
+            mapping: Vec::new(),
+            allow_nil: false,
+        }
+    }
+
+    /// `mapping: [column, attribute]`: `column` holds the value's `attribute`.
+    #[must_use]
+    pub fn map<C: crate::model::Column>(mut self, _column: C, attribute: &'static str) -> Self {
+        self.mapping.push((
+            crate::load::RelColumn::new(<C::Model as Model>::TABLE, C::NAME),
+            attribute,
+        ));
+        self
+    }
+
+    /// `allow_nil: true`.
+    #[must_use]
+    pub const fn allow_nil(mut self) -> Self {
+        self.allow_nil = true;
+        self
+    }
+}
+
+/// Rails' `Model.reflect_on_aggregation(:name)` for the value type `V`.
+#[must_use]
+pub fn aggregate_of<M: Model, V: Composed<M>>() -> AggregateInfo {
+    V::aggregate()
 }

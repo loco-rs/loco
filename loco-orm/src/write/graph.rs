@@ -24,7 +24,10 @@
 use std::future::Future;
 use std::marker::PhantomData;
 
-use super::assoc::{habtm_ensure, habtm_remove, link_values, null_bind, one_hop, Owns, PartialRow};
+use super::assoc::{
+    habtm_ensure, habtm_remove, link_values, null_bind, one_hop, Assoc, CollectionIds, Owns,
+    PartialRow,
+};
 use super::{
     delete_record, insert_in, validate_new_rules, Changes, OneRow, Writable, SKIP_VALIDATION,
 };
@@ -277,6 +280,24 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
         G: IntoChild<R::Target, I>,
     {
         self.__push(HabtmKid::new(child.__into_child()))
+    }
+
+    /// Set a collection from keys (Rails `author.update(name: .., post_ids: [..])`): after the
+    /// row is written, the relation's members become the rows of `ids` (a `has_many`, a
+    /// `through` or a `has_and_belongs_to_many`; `Error::NotFound` when one has no row). It runs
+    /// in the graph's transaction, so a failure here or in the row's own write undoes both.
+    pub fn set_ids<R, I>(self, _relation: R, ids: I) -> Graph<M, (SetIds<R>, K)>
+    where
+        R: Assoc<Source = M>,
+        R::Target: Keyed,
+        for<'a> R::Proxy<'a>: CollectionIds<R>,
+        I: IntoIterator,
+        I::Item: Into<<R::Target as Keyed>::Key>,
+    {
+        self.__push(SetIds {
+            ids: Some(ids.into_iter().map(Into::into).collect()),
+            _relation: PhantomData,
+        })
     }
 
     /// Attach the record a `belongs_to` points at: it is saved first and its key becomes the
@@ -1109,5 +1130,41 @@ where
             Some(target) => habtm_ensure::<R, E>(&owner, target, fresh, db).await,
             None => Ok(()),
         }
+    }
+}
+
+/// A collection set from keys, after the parent is written.
+pub struct SetIds<R: Relation>
+where
+    R::Target: Keyed,
+{
+    ids: Option<Vec<<R::Target as Keyed>::Key>>,
+    _relation: PhantomData<fn() -> R>,
+}
+
+impl<M, R> Kid<M> for SetIds<R>
+where
+    M: Keyed + Writable,
+    R: Assoc<Source = M>,
+    R::Target: Keyed,
+    for<'a> R::Proxy<'a>: CollectionIds<R>,
+{
+    fn __validate(&self, _: &mut ValidationErrors, _: bool, _: &mut Vec<(&'static str, usize)>) {}
+
+    async fn __before<E: Executor>(
+        &mut self,
+        _: Option<&M>,
+        _: &mut Vec<(&'static str, Bind)>,
+        _: bool,
+        _: &E,
+    ) -> Result<()> {
+        Ok(())
+    }
+
+    async fn __after<E: Executor>(&mut self, record: &M, _: bool, _: bool, db: &E) -> Result<()> {
+        let Some(ids) = self.ids.take() else {
+            return Ok(());
+        };
+        R::__proxy(record).__set_ids(ids, db).await.map(|_| ())
     }
 }

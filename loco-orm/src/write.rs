@@ -8,10 +8,10 @@ mod graph;
 mod nested;
 pub use assoc::{
     remove_keyed_rows, remove_unkeyed_rows, retarget_keyed_row, retarget_unkeyed_row, Assoc,
-    BelongsToOf, Built, Collection, HabtmOf, HasManyOf, HasOneOf, Joined, Owns, PartialRow,
+    BelongsToOf, Built, Collection, CollectionIds, HabtmOf, HasManyOf, HasOneOf, Joined, Owns, PartialRow,
     ThroughJoin, ThroughManyOf, ThroughOneOf,
 };
-pub use graph::{Belongs, BelongsBoth, BelongsMorph, Destroy, Graph, HabtmKid, Has, IntoChild, Kid, Kids, Parent, Pending};
+pub use graph::{Belongs, BelongsBoth, BelongsMorph, Destroy, Graph, HabtmKid, Has, IntoChild, Kid, Kids, Parent, Pending, SetIds};
 pub use nested::{
     nested_flag, nested_key, nested_nullable, IntoEntries, Nested, NestedMany, NestedModel,
     NestedParams, NestedRel,

@@ -23,10 +23,13 @@ use std::marker::PhantomData;
 use serde::de::{DeserializeOwned, Deserializer, Error as _};
 use serde::Deserialize;
 
-use super::assoc::{link_values, null_bind, one_hop, write_columns};
+use super::assoc::{
+    habtm_link, habtm_unlink, link_values, null_bind, one_hop, through_hops, write_columns,
+};
 use super::graph::Kid;
 use super::{delete_record, insert_in, validate_new, Dependent, Graph};
 use crate::ast::Node;
+use crate::load::Hop;
 use crate::error::{Error, Result, ValidationErrors};
 use crate::exec::Executor;
 use crate::load::{Inverse, Relation};
@@ -254,6 +257,15 @@ where
 
 // ---- applying them -------------------------------------------------------------------------
 
+/// A relation that reaches many records: a `has_many` or a `has_and_belongs_to_many`.
+fn many<R: Relation>() -> bool {
+    R::KIND == "has_many" || R::KIND == "has_and_belongs_to_many"
+}
+
+/// The join table of a `has_and_belongs_to_many` and the owner's key: its target rows are
+/// linked by join rows, not by a foreign key (nested attributes over a habtm, D223).
+type JoinRows = ((Hop, Hop), Bind);
+
 /// What one entry turned into.
 enum Op<T> {
     Create(Vec<(&'static str, Bind)>),
@@ -460,7 +472,7 @@ where
         owner_key: &str,
         db: &E,
     ) -> Result<Prepared<R::Target>> {
-        if R::KIND != "has_many" {
+        if !many::<R>() {
             let base = || key.map(|key| related_query::<R>(key).into_ast());
             return self.resolve_one(owner_key, base, db).await;
         }
@@ -535,6 +547,7 @@ where
         &self,
         ops: Vec<(usize, Op<R::Target>)>,
         inject: &[(&'static str, Bind)],
+        join: Option<&JoinRows>,
         skip: bool,
         db: &E,
     ) -> Result<()> {
@@ -543,7 +556,16 @@ where
             .partition(|(_, op)| matches!(op, Op::Destroy(_)));
         for (_, op) in destroys {
             if let Op::Destroy(record) = op {
-                delete_record::<R::Target, E>(&record, db).await?;
+                match join {
+                    // A habtm destroys the join row only (Rails: `association.destroy(record)`
+                    // on the has-many-through behind it).
+                    Some((hops, owner)) => {
+                        habtm_unlink(hops, owner, Some(vec![record.key().to_bind()]), db).await?;
+                    }
+                    None => {
+                        delete_record::<R::Target, E>(&record, db).await?;
+                    }
+                }
             }
         }
         for (_, op) in rest {
@@ -554,7 +576,10 @@ where
                     if skip {
                         values.push((super::SKIP_VALIDATION, Bind::Bool(true)));
                     }
-                    insert_in::<R::Target, E>(values, db).await?;
+                    let saved = insert_in::<R::Target, E>(values, db).await?;
+                    if let Some((hops, owner)) = join {
+                        habtm_link(hops, owner, vec![saved.key().to_bind()], db).await?;
+                    }
                 }
                 Op::Update(record, mut values) => {
                     values.retain(|(column, _)| !inject.iter().any(|(c, _)| c == column));
@@ -717,8 +742,17 @@ where
                 R::NAME
             )));
         };
+        let join: Option<JoinRows> = if R::KIND == "has_and_belongs_to_many" {
+            Some((through_hops::<R>(db.dialect())?, key.to_bind()))
+        } else {
+            None
+        };
         let hop = one_hop::<R>();
-        let inject = link_values::<R>(&hop, &key);
+        let inject = if join.is_some() {
+            Vec::new()
+        } else {
+            link_values::<R>(&hop, &key)
+        };
         let (ops, replaced) = match self.prepared.take() {
             Some(prepared) => prepared,
             None => {
@@ -749,6 +783,6 @@ where
                 }
             }
         }
-        self.write_has(ops, &inject, skip, db).await
+        self.write_has(ops, &inject, join.as_ref(), skip, db).await
     }
 }

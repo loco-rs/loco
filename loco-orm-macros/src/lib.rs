@@ -582,6 +582,10 @@ struct RelationDecl {
     source_type: Option<Type>,
     /// `as = field`: the target's `#[morph_to]` field that points back here (§5.5).
     morph_as: Option<Ident>,
+    /// `as = field, foreign_type = col`: the field's kind column, checked at compile time (D223).
+    morph_type: Option<Ident>,
+    /// `as = field, foreign_key = col`: the field's key column, checked at compile time (D223).
+    morph_key: Option<Ident>,
     /// `inverse_of = relation`: the target's relation that points back here (D110).
     inverse_of: Option<Ident>,
     /// `dependent = delete | delete_all | nullify | restrict` (§6.6).
@@ -594,6 +598,9 @@ struct RelationDecl {
     nested: Option<NestedDecl>,
     /// `counter_cache = field`: the parent's count column (§6.6).
     counter_cache: Option<Ident>,
+    /// `counter_cache(active = false)`: the column is named but not read or kept by the
+    /// association (Rails `counter_cache: { active: false }`, D223).
+    counter_inactive: bool,
     /// `scope = |q| ..` or `scope = Model::named_scope`: a typed `fn(Query<Target>) -> Query<Target>`
     /// applied wherever the relation is read (D101).
     scope: Option<Expr>,
@@ -695,12 +702,15 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
         source: None,
         source_type: None,
         morph_as: None,
+        morph_type: None,
+        morph_key: None,
         inverse_of: None,
         dependent: None,
         autosave: None,
         validate: None,
         nested: None,
         counter_cache: None,
+        counter_inactive: false,
         scope: None,
         scope_with: None,
         join_table: None,
@@ -778,6 +788,7 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                 other => return Err(Error::new(other.span(), "expected a model type")),
             },
             "as" if has => decl.morph_as = Some(option_ident(&key, value)?),
+            "foreign_type" if has => decl.morph_type = Some(option_ident(&key, value)?),
             "dependent" if has || kind == RelationKind::BelongsTo => {
                 let how = option_ident(&key, value)?;
                 if kind == RelationKind::BelongsTo && !["delete", "delete_all"].contains(&how.to_string().as_str()) {
@@ -816,7 +827,7 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                     decl.validate = Some(flag);
                 }
             }
-            "nested" if kind != RelationKind::Habtm => {
+            "nested" => {
                 let bare =
                     matches!(&value, Expr::Lit(ExprLit { lit: Lit::Bool(flag), .. }) if flag.value);
                 let elems = match &value {
@@ -863,10 +874,10 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                         }
                     }
                 }
-                if nested.update_only && decl.kind == RelationKind::HasMany {
+                if nested.update_only && matches!(decl.kind, RelationKind::HasMany | RelationKind::Habtm) {
                     return Err(Error::new(
                         key.span(),
-                        "`update_only` is for a `has_one` or `belongs_to`",
+                        "`update_only` is for a `has_one` or `belongs_to`: a collection has no single record to update",
                     ));
                 }
                 if decl.autosave.is_none() {
@@ -877,6 +888,37 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
             "counter_cache" if matches!(kind, RelationKind::BelongsTo | RelationKind::HasMany) => {
                 // a bare `counter_cache` on a `has_many` is `counter_cache: true`: the owner's
                 // `<assoc>_count` column (HB, D218)
+                // the hash form: `counter_cache(column = books_total, active = false)`
+                if let (Expr::Tuple(args), RelationKind::HasMany) = (&value, kind) {
+                    let mut column = format_ident!("{}_count", decl.name.unraw());
+                    for arg in &args.elems {
+                        match arg {
+                            Expr::Assign(assign) => match (&*assign.left, &*assign.right) {
+                                (Expr::Path(left), right) if left.path.is_ident("column") => {
+                                    column = option_ident(&key, right.clone())?;
+                                }
+                                (
+                                    Expr::Path(left),
+                                    Expr::Lit(syn::ExprLit { lit: syn::Lit::Bool(flag), .. }),
+                                ) if left.path.is_ident("active") => decl.counter_inactive = !flag.value,
+                                (other, _) => {
+                                    return Err(Error::new(
+                                        other.span(),
+                                        "`counter_cache(..)` takes `column = col` and `active = bool`",
+                                    ))
+                                }
+                            },
+                            other => {
+                                return Err(Error::new(
+                                    other.span(),
+                                    "`counter_cache(..)` takes `column = col` and `active = bool`",
+                                ))
+                            }
+                        }
+                    }
+                    decl.counter_cache = Some(column);
+                    continue;
+                }
                 decl.counter_cache = Some(match (&value, kind) {
                     (
                         Expr::Lit(syn::ExprLit {
@@ -923,10 +965,15 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
             "`source` and `source_type` go with `through`",
         ));
     }
-    if decl.morph_as.is_some() && decl.foreign_key.is_some() {
+    if decl.morph_as.is_some() {
+        // `as` names the polymorphic field, which fixes both columns; `foreign_type` and
+        // `foreign_key` here only state them (Rails spells them out on both sides), and a
+        // mismatch with the field is a compile error (D223).
+        decl.morph_key = decl.foreign_key.take();
+    } else if decl.morph_type.is_some() {
         return Err(Error::new(
             decl.name.span(),
-            "`as` names the polymorphic field, which fixes both columns; drop `foreign_key`",
+            "`foreign_type` goes with `as`: it names the kind column of the polymorphic field",
         ));
     }
     Ok(decl)
@@ -948,6 +995,21 @@ struct MorphInfo {
     /// `counter_cache = col`: every target's count column, moved when this record is written
     /// (Rails `belongs_to :x, polymorphic: true, counter_cache: true`).
     counter_cache: Option<Ident>,
+    /// `foreign_type = col`: the column holding the target's kind (Rails `foreign_type:`);
+    /// `<field>_type` otherwise (D223).
+    foreign_type: Option<String>,
+    /// `foreign_key = col`: the column holding the target's key; `<field>_id` otherwise.
+    foreign_key: Option<String>,
+}
+
+impl MorphInfo {
+    /// The kind and key columns of the field named `column`.
+    fn columns(&self, column: &str) -> (String, String) {
+        (
+            self.foreign_type.clone().unwrap_or_else(|| format!("{column}_type")),
+            self.foreign_key.clone().unwrap_or_else(|| format!("{column}_id")),
+        )
+    }
 }
 
 enum FieldKind {
@@ -1400,8 +1462,24 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
     let mut targets = Vec::new();
     let mut touch = false;
     let mut counter_cache = None;
+    let mut foreign_type = None;
+    let mut foreign_key = None;
     for meta in metas {
         let (path, stored) = match &meta {
+            // `foreign_type = imageable_class`, `foreign_key = imageable_identifier`: the two
+            // columns when they are not `<field>_type` and `<field>_id` (D223).
+            Meta::NameValue(pair)
+                if pair.path.is_ident("foreign_type") || pair.path.is_ident("foreign_key") =>
+            {
+                let key = pair.path.get_ident().cloned().unwrap_or_else(|| Ident::new("foreign_key", pair.path.span()));
+                let column = option_ident(&key, pair.value.clone())?.unraw().to_string();
+                if key == "foreign_type" {
+                    foreign_type = Some(column);
+                } else {
+                    foreign_key = Some(column);
+                }
+                continue;
+            }
             // `counter_cache = wheels_count`: the lower-case option names a column, not a model.
             Meta::NameValue(pair) if pair.path.is_ident("counter_cache") => {
                 let key = pair.path.get_ident().cloned().unwrap_or_else(|| Ident::new("counter_cache", pair.path.span()));
@@ -1454,6 +1532,8 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
         targets,
         touch,
         counter_cache,
+        foreign_type,
+        foreign_key,
     })
 }
 
@@ -2103,8 +2183,7 @@ impl<'a> Generator<'a> {
                     }
                 }
                 FieldKind::Morph(morph) => {
-                    let type_column = format!("{column}_type");
-                    let id_column = format!("{column}_id");
+                    let (type_column, id_column) = morph.columns(&column);
                     let key_enum = &morph.key_enum;
                     let first = &morph.targets[0].ty;
                     infos.push(quote! {
@@ -3452,6 +3531,26 @@ impl<'a> Generator<'a> {
                         } else {
                             quote!(#p::OptionalOne)
                         };
+                        if let Some(field) = &relation.morph_as {
+                            for (stated, getter, what) in [
+                                (&relation.morph_type, quote!(morph_type_column), "kind"),
+                                (&relation.morph_key, quote!(morph_id_column), "key"),
+                            ] {
+                                if let Some(column) = stated {
+                                    let text = column.unraw().to_string();
+                                    let message = format!(
+                                        "`{}`: `{column}` is not the {what} column the `#[morph_to]` field `{field}` stores",
+                                        relation.name,
+                                    );
+                                    checks.push(quote! {
+                                        const _: () = ::core::assert!(
+                                            #p::same_str(#p::#getter::<#model, _>(<#target>::#field), #text),
+                                            #message
+                                        );
+                                    });
+                                }
+                            }
+                        }
                         let hops = if let Some(field) = &relation.morph_as {
                             // `dependent = nullify` clears the reference: its field must be
                             // an optional `#[morph_to]` (D207).
@@ -3589,8 +3688,10 @@ impl<'a> Generator<'a> {
             let validate_opt = opt(relation.validate);
             // D165: a `has_many`'s `counter_cache = col` names the owner's count column; only such
             // a relation is `Counted`, so `reset(relation)` of any other is a compile error.
+            let active_flag = !relation.counter_inactive;
             let counter_fn = match (&relation.counter_cache, relation.kind == RelationKind::HasMany) {
                 (Some(column), true) => quote! {
+                    const COUNTER_ACTIVE: bool = #active_flag;
                     fn counter_cache() -> ::core::option::Option<#p::RelColumn> {
                         ::core::option::Option::Some(#p::RelColumn::new(
                             <#model as #p::Model>::TABLE,
@@ -3600,9 +3701,11 @@ impl<'a> Generator<'a> {
                 },
                 _ => quote! {},
             };
+            let active = !relation.counter_inactive;
             let counted = match (&relation.counter_cache, relation.kind == RelationKind::HasMany) {
                 (Some(column), true) => quote! {
                     impl #p::Counted for #name {
+                        const ACTIVE: bool = #active;
                         fn counter() -> &'static str {
                             #p::counter_column::<#model, _>(<#model>::#column)
                         }
@@ -3626,6 +3729,11 @@ impl<'a> Generator<'a> {
                     #counter_fn
                     fn association_primary_key() -> ::core::option::Option<#p::RelColumn> {
                         #assoc_pk
+                    }
+                    fn source_primary_key() -> ::core::option::Option<#p::RelColumn> {
+                        #[allow(unused_imports)]
+                        use #p::{KeyProbe, ViaKeyed, ViaNone};
+                        (&KeyProbe::<#model>::new()).key_column()
                     }
                     #chain_fn
                     const AUTOSAVE: ::core::option::Option<bool> = #autosave_opt;
@@ -3967,8 +4075,7 @@ impl<'a> Generator<'a> {
         let p = quote!(#krate::__private);
         let model = self.model;
         let ident = &field.ident;
-        let type_column = format!("{}_type", field.column);
-        let id_column = format!("{}_id", field.column);
+        let (type_column, id_column) = morph.columns(&field.column);
         let key_enum = &morph.key_enum;
         let record_enum = &morph.record_enum;
         let target_trait = format_ident!("__{}_target", ident.unraw());
@@ -4400,8 +4507,7 @@ impl<'a> Generator<'a> {
                 }
                 FieldKind::Morph(morph) => {
                     let key_enum = &morph.key_enum;
-                    let type_column = format!("{}_type", field.column);
-                    let id_column = format!("{}_id", field.column);
+                    let (type_column, id_column) = morph.columns(&field.column);
                     let arms = morph.targets.iter().map(|target| {
                         let variant = &target.variant;
                         let stored = &target.stored;
@@ -4441,8 +4547,7 @@ impl<'a> Generator<'a> {
                 // An optional `#[morph_to]`: the key enum, a model key, `Some(..)` or `None`.
                 let key_enum = &morph.key_enum;
                 let first = &morph.targets[0].ty;
-                let type_column = format!("{}_type", field.column);
-                let id_column = format!("{}_id", field.column);
+                let (type_column, id_column) = morph.columns(&field.column);
                 let arms = morph.targets.iter().map(|target| {
                     let variant = &target.variant;
                     let stored = &target.stored;

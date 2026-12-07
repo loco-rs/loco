@@ -1,0 +1,421 @@
+//! Unit HC models (D223): what HB (D218) left. Rails models over fixture tables, one section
+//! per feature the unit built.
+#![allow(missing_docs)]
+
+use loco_orm::prelude::*;
+
+// ---- nested attributes on a has_and_belongs_to_many (D223) -------------------------------------
+
+/// `Pirate`: `has_and_belongs_to_many :parrots` with `accepts_nested_attributes_for :parrots,
+/// allow_destroy: true, reject_if: proc(&:empty?)`; `parrots_limited` is the `limit: 2` the
+/// limit tests re-declare.
+#[model(table = "pirates")]
+#[has_and_belongs_to_many(parrots: Parrot, join_table = "parrots_pirates", nested(allow_destroy, reject_empty))]
+#[has_and_belongs_to_many(parrots_limited: Parrot, join_table = "parrots_pirates", nested(limit = 2, allow_destroy, reject_empty))]
+pub struct Pirate {
+    pub id: Id<Pirate>,
+    #[validate(presence)]
+    pub catchphrase: Option<String>,
+    #[timestamp(none)]
+    pub created_on: Option<NaiveDateTime>,
+    #[timestamp(none)]
+    pub updated_on: Option<NaiveDateTime>,
+}
+crate::ser_model!(Pirate);
+
+#[model(table = "parrots", params)]
+#[has_and_belongs_to_many(pirates: Pirate, join_table = "parrots_pirates")]
+pub struct Parrot {
+    pub id: Id<Parrot>,
+    #[validate(presence)]
+    pub name: Option<String>,
+}
+crate::ser_model!(Parrot);
+
+// ---- set_ids in the update's transaction (D223) ----------------------------------------------------
+
+/// `Author`: `validates_presence_of :name`, `has_many :posts`.
+#[model(table = "authors")]
+#[has_many(posts: Post, foreign_key = author_id)]
+#[has_many(edges: Edge, foreign_key = source_id)]
+#[has_many(vertices: KeyVertex, foreign_key = author_id)]
+#[has_many(vertex_edges: Edge, through = vertices, source = sink_edges)]
+pub struct Author {
+    pub id: Id<Author>,
+    #[validate(presence)]
+    pub name: Option<String>,
+}
+crate::ser_model!(Author);
+
+/// `Vertex`: `has_many :sink_edges` over a model that has no primary key.
+#[model(table = "vertices")]
+#[has_many(sink_edges: Edge, foreign_key = source_id)]
+pub struct KeyVertex {
+    pub id: Id<KeyVertex>,
+    pub label: Option<String>,
+}
+crate::ser_model!(KeyVertex);
+
+use crate::ar::assoc::f1::Edge;
+
+/// `Post`: `belongs_to :author`.
+#[model(table = "posts")]
+#[belongs_to(author: Author)]
+pub struct Post {
+    pub id: Id<Post>,
+    pub author_id: Option<Id<Author>>,
+    pub title: Option<String>,
+}
+crate::ser_model!(Post);
+
+// ---- foreign_type / foreign_key on `as` and `morph_to` (D223) ----------------------------------------
+
+/// `Sponsor` over `belongs_to :thing, polymorphic: true, foreign_type: :sponsorable_type,
+/// foreign_key: :sponsorable_id` (`sponsor.rb`): the same two columns as `sponsorable`, named
+/// by the options. A Rust model field is one pair of columns, so the second reference over
+/// them is a second model over the table.
+#[model(table = "sponsors")]
+pub struct SponsorThing {
+    pub id: Id<SponsorThing>,
+    #[morph_to(
+        crate::ar::assoc::t1::Member,
+        crate::ar::assoc::t1::Author,
+        foreign_type = sponsorable_type,
+        foreign_key = sponsorable_id
+    )]
+    pub thing: Thing,
+}
+crate::ser_model!(SponsorThing);
+
+/// `Image`: `belongs_to :imageable, polymorphic: true, foreign_key: :imageable_identifier,
+/// foreign_type: :imageable_class`.
+#[model(table = "images")]
+pub struct Image {
+    pub id: Id<Image>,
+    #[morph_to(ImagePost, foreign_type = imageable_class, foreign_key = imageable_identifier)]
+    pub imageable: Imageable,
+}
+crate::ser_model!(Image);
+
+/// `Post`: `has_many :taggings, as: :taggable`, `has_many :images, as: :imageable,
+/// foreign_key: :imageable_identifier, foreign_type: :imageable_class`, `has_many :readers`.
+#[model(table = "posts")]
+#[has_many(taggings: Tagging, as = taggable)]
+#[has_many(images: Image, as = imageable, foreign_type = imageable_class, foreign_key = imageable_identifier)]
+#[has_many(readers: Reader, foreign_key = post_id)]
+pub struct ImagePost {
+    pub id: Id<ImagePost>,
+    pub title: Option<String>,
+}
+crate::ser_model!(ImagePost);
+
+/// `Tagging`: `belongs_to :taggable, polymorphic: true`.
+#[model(table = "taggings")]
+pub struct Tagging {
+    pub id: Id<Tagging>,
+    #[morph_to(ImagePost)]
+    pub taggable: Taggable,
+}
+crate::ser_model!(Tagging);
+
+#[model(table = "readers")]
+pub struct Reader {
+    pub id: Id<Reader>,
+    pub post_id: Id<ImagePost>,
+}
+crate::ser_model!(Reader);
+
+// ---- counter_cache: { active: false } (D223) ----------------------------------------------------------
+
+/// `has_many :books, foreign_key: "author_id", counter_cache: { active: false }`: the column
+/// is named (`books_count`) and not in use.
+#[model(table = "authors")]
+#[has_many(books: InactiveBook, foreign_key = author_id, counter_cache(active = false))]
+pub struct CounterInactiveAuthor {
+    pub id: Id<CounterInactiveAuthor>,
+    pub name: String,
+    #[column(default)]
+    pub books_count: i32,
+}
+crate::ser_model!(CounterInactiveAuthor);
+
+#[model(table = "books")]
+pub struct InactiveBook {
+    pub id: Id<InactiveBook>,
+    pub author_id: Option<Id<CounterInactiveAuthor>>,
+}
+crate::ser_model!(InactiveBook);
+
+impl crate::ser::Ser for loco_orm::AggregateInfo {
+    fn ser(&self) -> serde_json::Value {
+        serde_json::json!({
+            "__aggregate": self.name,
+            "class": self.class,
+            "allow_nil": self.allow_nil,
+            "mapping": self
+                .mapping
+                .iter()
+                .map(|(column, attribute)| serde_json::json!([column.name(), attribute]))
+                .collect::<Vec<_>>(),
+        })
+    }
+}
+
+// ---- hooks that record database state (`callback-instance-state`, D223) ---------------------------
+
+use std::sync::atomic::{AtomicI64, Ordering};
+
+/// `Bulb#count_after_create`: the number of the car's bulbs a hook counted inside `after_create`
+/// (`-1`: the hook did not run). A record here is a stored row, so what Rails keeps on the
+/// instance is kept in a static; the harness runs one test at a time.
+pub static COUNT_AFTER_CREATE: AtomicI64 = AtomicI64::new(-1);
+
+fn defaulty(query: Query<CountBulb>) -> Query<CountBulb> {
+    query.filter(CountBulb::name.eq("defaulty"))
+}
+
+/// `Car`: `has_many :bulbs`, `has_many :awesome_bulbs, -> { awesome }`.
+#[model(table = "cars")]
+#[has_many(bulbs: CountBulb, foreign_key = car_id)]
+#[has_many(awesome_bulbs: CountBulb, foreign_key = car_id, scope = |q| q.filter(CountBulb::frickinawesome.eq(true)))]
+pub struct CountCar {
+    pub id: Id<CountCar>,
+    pub name: Option<String>,
+    pub engines_count: Option<i32>,
+    pub bulbs_count: Option<i32>,
+    #[column(default)]
+    pub wheels_count: i32,
+    #[column(default)]
+    pub lock_version: i32,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+crate::ser_model!(CountCar);
+
+/// `Bulb`: `default_scope { where(name: "defaulty") }` and `after_create :record_count_after_create`,
+/// which counts the car's bulbs (`Bulb.unscoped { car&.bulbs&.count }`) as the database holds them
+/// inside the create.
+#[model(table = "bulbs", callbacks, default_scope = defaulty)]
+#[belongs_to(car: CountCar)]
+pub struct CountBulb {
+    #[column(name = "ID")]
+    pub id: Id<CountBulb>,
+    pub car_id: Option<Id<CountCar>>,
+    #[column(default)]
+    pub name: Option<String>,
+    #[column(default)]
+    pub frickinawesome: Option<bool>,
+    pub color: Option<String>,
+}
+crate::ser_model!(CountBulb);
+
+impl Callbacks for CountBulb {
+    async fn after_write<E: Executor>(&self, op: Op, db: &E) -> Result<()> {
+        if op == Op::Create {
+            if let Some(car) = self.car_id {
+                let count = CountBulb::unscoped()
+                    .filter(CountBulb::car_id.eq(car))
+                    .count(db)
+                    .await?;
+                COUNT_AFTER_CREATE.store(count, Ordering::SeqCst);
+            }
+        }
+        Ok(())
+    }
+}
+
+/// `Client#rollback_on_save`: set by the `create` block; `after_save` then rolls the save back.
+pub static ROLLBACK_ON_SAVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// `Client#rollback_on_create_called`: `-1` nil, `0` false, `1` true (set by `after_rollback(on: :create)`).
+pub static ROLLBACK_ON_CREATE_CALLED: std::sync::atomic::AtomicI8 = std::sync::atomic::AtomicI8::new(-1);
+
+/// `Firm`: `has_many :clients`.
+#[model(table = "companies")]
+#[has_many(clients: RollbackClient, foreign_key = client_of, scope = |q| q.filter(RollbackClient::type_.eq("Client")))]
+pub struct RollbackFirm {
+    pub id: Id<RollbackFirm>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub name: Option<String>,
+}
+crate::ser_model!(RollbackFirm);
+
+/// `Client`: `after_save { raise ActiveRecord::Rollback if rollback_on_save }` and
+/// `after_rollback(on: :create) { |client| client.rollback_on_create_called = true }`.
+#[model(table = "companies", callbacks)]
+pub struct RollbackClient {
+    pub id: Id<RollbackClient>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub firm_id: Option<i64>,
+    pub name: Option<String>,
+    pub client_of: Option<Id<RollbackFirm>>,
+    #[column(default)]
+    pub rating: Option<i64>,
+    #[column(default)]
+    pub description: Option<String>,
+}
+crate::ser_model!(RollbackClient);
+
+impl Callbacks for RollbackClient {
+    async fn after_write<E: Executor>(&self, _op: Op, _db: &E) -> Result<()> {
+        if ROLLBACK_ON_SAVE.load(Ordering::SeqCst) {
+            return Err(Error::RolledBack);
+        }
+        Ok(())
+    }
+
+    fn after_rollback(&self, op: Op) {
+        if op == Op::Create {
+            ROLLBACK_ON_CREATE_CALLED.store(1, Ordering::SeqCst);
+        }
+    }
+}
+
+// ---- the models the harness lacked (D223) -----------------------------------------------------------
+
+/// `Book` (`book.rb`) over every column of `books`, with `has_many :citations` and
+/// `has_many :references, -> { distinct }, through: :citations, source: :reference_of`. The ten
+/// `enum` attributes are stored as the integers and strings the table holds; a record is
+/// serialised through the harness's enum table, which names each by its Rails name.
+#[model(table = "books")]
+#[has_many(citations: BookCitation, foreign_key = book1_id)]
+#[has_many(references: EnumBook, through = citations, source = reference_of, scope = |q| q.distinct())]
+pub struct EnumBook {
+    pub id: Id<EnumBook>,
+    pub author_id: Option<i64>,
+    pub format: Option<String>,
+    pub format_record_id: Option<i32>,
+    pub format_record_type: Option<String>,
+    pub name: Option<String>,
+    #[column(default)]
+    pub status: Option<i32>,
+    #[column(default)]
+    pub last_read: Option<crate::int_enums::LastRead>,
+    pub nullable_status: Option<i32>,
+    #[column(default)]
+    pub language: Option<i32>,
+    #[column(default)]
+    pub author_visibility: Option<i32>,
+    #[column(default)]
+    pub illustrator_visibility: Option<i32>,
+    #[column(default)]
+    pub font_size: Option<i32>,
+    #[column(default)]
+    pub difficulty: Option<i32>,
+    pub rating: Option<f64>,
+    #[column(default)]
+    pub cover: Option<String>,
+    #[column(default)]
+    pub symbol_status: Option<String>,
+    pub isbn: Option<String>,
+    pub external_id: Option<String>,
+    pub original_name: Option<String>,
+    pub published_on: Option<NaiveDateTime>,
+    pub boolean_status: Option<bool>,
+    #[column(default)]
+    pub tags_count: Option<i32>,
+    #[timestamp(none)]
+    pub created_at: Option<NaiveDateTime>,
+    #[timestamp(none)]
+    pub updated_at: Option<NaiveDateTime>,
+    pub updated_on: Option<Date>,
+}
+crate::ser_model!(EnumBook);
+
+/// `Citation`: `belongs_to :reference_of, class_name: "Book", foreign_key: :book2_id`.
+#[model(table = "citations")]
+#[belongs_to(reference_of: EnumBook, foreign_key = book2_id)]
+pub struct BookCitation {
+    pub id: Id<BookCitation>,
+    pub book1_id: Option<i64>,
+    pub book2_id: Option<Id<EnumBook>>,
+    pub citation_id: Option<i64>,
+}
+crate::ser_model!(BookCitation);
+
+/// `Crisis` (`eager_singularization_test.rb`): `has_and_belongs_to_many :messes`. The tables
+/// are made by the test, as Rails' `setup` makes them.
+#[model(table = "crises")]
+#[has_and_belongs_to_many(messes: Mess, join_table = "crises_messes")]
+pub struct Crisis {
+    pub id: Id<Crisis>,
+    pub name: Option<String>,
+}
+crate::ser_model!(Crisis);
+
+/// `Mess`: `has_and_belongs_to_many :crises`.
+#[model(table = "messes")]
+#[has_and_belongs_to_many(crises: Crisis, join_table = "crises_messes")]
+pub struct Mess {
+    pub id: Id<Mess>,
+    pub name: Option<String>,
+}
+crate::ser_model!(Mess);
+
+/// `Post` over every column of `posts`: a record is named by its stored class
+/// (`SpecialPost`), as Rails builds the instance.
+#[model(table = "posts")]
+pub struct EagerPost {
+    pub id: Id<EagerPost>,
+    pub author_id: Option<i64>,
+    pub title: String,
+    pub body: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    #[column(default)]
+    pub legacy_comments_count: Option<i32>,
+    #[column(default)]
+    pub taggings_with_delete_all_count: Option<i32>,
+    #[column(default)]
+    pub taggings_with_destroy_count: Option<i32>,
+    #[column(default)]
+    pub tags_count: Option<i32>,
+    #[column(default)]
+    pub indestructible_tags_count: Option<i32>,
+    #[column(default)]
+    pub tags_with_destroy_count: Option<i32>,
+    #[column(default)]
+    pub tags_with_nullify_count: Option<i32>,
+    pub deleted_at: Option<NaiveDateTime>,
+}
+
+impl crate::ser::Ser for EagerPost {
+    fn ser(&self) -> serde_json::Value {
+        crate::ar::assoc::t3::as_class(self)
+    }
+}
+
+/// `Author`: `has_many :posts`, `has_many :other_posts, class_name: "Post"` and
+/// `has_many :special_posts` (`SpecialPost < Post`: the rows stored as that class).
+#[model(table = "authors")]
+#[has_many(posts: EagerPost, foreign_key = author_id)]
+#[has_many(other_posts: EagerPost, foreign_key = author_id)]
+#[has_many(special_posts: EagerPost, foreign_key = author_id, scope = |q| q.filter(EagerPost::type_.eq("SpecialPost")))]
+pub struct EagerAuthor {
+    pub id: Id<EagerAuthor>,
+    pub name: String,
+    pub author_address_id: Option<i64>,
+    pub author_address_extra_id: Option<i64>,
+    pub organization_id: Option<String>,
+    pub owned_essay_id: Option<String>,
+    pub published_author_id: Option<i32>,
+}
+crate::ser_model!(EagerAuthor);
+
+/// `Category`: `has_and_belongs_to_many :posts`, `:special_posts` and `:other_posts`, each
+/// `class_name: "Post"` over `categories_posts`.
+#[model(table = "categories")]
+#[has_and_belongs_to_many(posts: EagerPost, join_table = "categories_posts")]
+#[has_and_belongs_to_many(special_posts: EagerPost, join_table = "categories_posts")]
+#[has_and_belongs_to_many(other_posts: EagerPost, join_table = "categories_posts")]
+pub struct EagerCategory {
+    pub id: Id<EagerCategory>,
+    pub name: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub categorizations_count: Option<i32>,
+}
+crate::ser_model!(EagerCategory);

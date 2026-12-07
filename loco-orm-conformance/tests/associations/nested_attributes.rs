@@ -9,6 +9,7 @@
 //! nested attributes on `has_and_belongs_to_many` wait for H1.
 use loco_orm::load::inverse_of;
 use loco_orm_conformance::ar::assoc::n2::*;
+use loco_orm_conformance::ar::hc;
 use loco_orm_conformance::ar::na;
 use loco_orm_conformance::mig::Sym;
 use loco_orm_conformance::oracle::check_relation_sql;
@@ -1588,45 +1589,127 @@ async fn nested_attributes__test_validate_presence_of_parent_works_with_inverse_
     );
 }
 
+/// `Pirate.create!(..)` with two parrots, `@pirate.parrots.create!(name: ..)` (the habtm setup of
+/// `TestNestedAttributesOnAHasAndBelongsToManyAssociation`).
+async fn hc_pirate_with_parrots(tx: &Transaction<'_>) -> hc::Pirate {
+    let pirate = hc::Pirate::new().catchphrase(CATCH).create(tx).await.unwrap();
+    for name in ["Posideons Killer", "Killer bandita Dionne"] {
+        pirate
+            .assoc(hc::Pirate::parrots)
+            .create(hc::Parrot::new().name(name), tx)
+            .await
+            .unwrap();
+    }
+    pirate
+}
+
+fn hc_parrots(json: &str) -> NestedMany<hc::ParrotParams> {
+    serde_json::from_str(json).unwrap()
+}
+
 #[tokio::test]
 async fn nested_attributes__test_can_use_symbols_as_object_identifier() {
-    // `Pirate has_and_belongs_to_many :parrots` with `accepts_nested_attributes_for :parrots`.
-    if gap("nested-habtm") {
-        return;
-    }
-    unreachable!("known gap: nested-habtm");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let pirate = hc_pirate_with_parrots(&tx).await;
+    // `Pirate has_and_belongs_to_many :parrots` with `accepts_nested_attributes_for :parrots`:
+    // the position keys (`foo`, `bar`) are only labels.
+    let saved = Graph::of(&pirate)
+        .nested(
+            hc::Pirate::parrots,
+            hc_parrots(r#"{"foo": {"name": "Lovely Day"}, "bar": {"name": "Blown Away"}}"#),
+        )
+        .save(&tx)
+        .await
+        .map(|_| true);
+    check("L880", &saved);
 }
 
 #[tokio::test]
 async fn nested_attributes__test_limit_with_less_records() {
-    if gap("nested-habtm") {
-        return;
-    }
-    unreachable!("known gap: nested-habtm");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let pirate = hc::Pirate::new().catchphrase(CATCH).create(&tx).await.unwrap();
+    let before = hc::Parrot::query().count(&tx).await.unwrap();
+    Graph::of(&pirate)
+        .nested(
+            hc::Pirate::parrots_limited,
+            hc_parrots(r#"{"foo": {"name": "Big Big Love"}}"#),
+        )
+        .save(&tx)
+        .await
+        .unwrap();
+    check(
+        "L971/1:assert_equal",
+        &(hc::Parrot::query().count(&tx).await.unwrap() - before),
+    );
 }
 
 #[tokio::test]
 async fn nested_attributes__test_limit_with_number_exact_records() {
-    if gap("nested-habtm") {
-        return;
-    }
-    unreachable!("known gap: nested-habtm");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let pirate = hc::Pirate::new().catchphrase(CATCH).create(&tx).await.unwrap();
+    let before = hc::Parrot::query().count(&tx).await.unwrap();
+    Graph::of(&pirate)
+        .nested(
+            hc::Pirate::parrots_limited,
+            hc_parrots(r#"{"foo": {"name": "Lovely Day"}, "bar": {"name": "Blown Away"}}"#),
+        )
+        .save(&tx)
+        .await
+        .unwrap();
+    check(
+        "L976/1:assert_equal",
+        &(hc::Parrot::query().count(&tx).await.unwrap() - before),
+    );
 }
 
 #[tokio::test]
 async fn nested_attributes__test_limit_with_exceeding_records() {
-    if gap("nested-habtm") {
-        return;
-    }
-    unreachable!("known gap: nested-habtm");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let pirate = hc::Pirate::new().catchphrase(CATCH).create(&tx).await.unwrap();
+    // Rails raises on the assignment, `Graph` on `save`, before anything is written.
+    let saved = Graph::of(&pirate)
+        .nested(
+            hc::Pirate::parrots_limited,
+            hc_parrots(
+                r#"{"foo": {"name": "Lovely Day"}, "bar": {"name": "Blown Away"}, "car": {"name": "The Happening"}}"#,
+            ),
+        )
+        .save(&tx)
+        .await;
+    check_err("L980", &saved);
 }
 
 #[tokio::test]
 async fn nested_attributes__test_limit_does_not_count_the_attributes_of_a_single_record_hash() {
-    if gap("nested-habtm") {
-        return;
-    }
-    unreachable!("known gap: nested-habtm");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let pirate = hc::Pirate::new().catchphrase(CATCH).create(&tx).await.unwrap();
+    let parrot = pirate
+        .assoc(hc::Pirate::parrots_limited)
+        .create(hc::Parrot::new().name("Polly"), &tx)
+        .await
+        .unwrap();
+    // One record's attributes (`id`, `name`, and the `color` and `breed` the params do not
+    // carry) are one entry, not four.
+    Graph::of(&pirate)
+        .nested(
+            hc::Pirate::parrots_limited,
+            hc_parrots(&format!(
+                r#"{{"id": {}, "name": "New Name", "color": "green", "breed": 1}}"#,
+                parrot.id
+            )),
+        )
+        .save(&tx)
+        .await
+        .unwrap();
+    check(
+        "L991",
+        &hc::Parrot::find(parrot.id, &tx).await.unwrap().name,
+    );
 }
 
 #[tokio::test]
