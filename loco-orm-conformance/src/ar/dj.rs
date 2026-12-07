@@ -88,7 +88,7 @@ pub struct Comment {
     pub resource_id: Option<String>,
     pub resource_type: Option<String>,
     #[morph_to(Member)]
-    pub origin: CommentOrigin,
+    pub origin: Option<CommentOrigin>,
     pub developer_id: Option<i32>,
     #[timestamp(none)]
     pub updated_at: Option<NaiveDateTime>,
