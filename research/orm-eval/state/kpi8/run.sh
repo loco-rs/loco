@@ -11,7 +11,7 @@
 #
 # A hang or a stage timeout counts as caught but is labelled "weak" in the result file.
 # Env: KPI8_WT (worktree, default ~/kpi8-wt), KPI8_TARGET (default ~/kpi8-target),
-#      KPI8_LOGS (default ~/kpi8-logs), KPI8_RESULT (default <here>/result-1.json),
+#      KPI8_LOGS (default ~/kpi8-logs), KPI8_RESULT (default <here>/result-2.json),
 #      KPI8_BASE (commit the worktree is reset to; default HEAD of the main tree),
 #      KPI8_PG (set to also pass ORM_PG_URL=$KPI8_PG to the loco-orm run).
 set -u
@@ -21,7 +21,7 @@ WT="${KPI8_WT:-$HOME/kpi8-wt}"
 export CARGO_TARGET_DIR="${KPI8_TARGET:-$HOME/kpi8-target}"
 export CARGO_BUILD_JOBS=1
 LOGS="${KPI8_LOGS:-$HOME/kpi8-logs}"
-RESULT="${KPI8_RESULT:-$here/result-1.json}"
+RESULT="${KPI8_RESULT:-$here/result-2.json}"
 BASE="${KPI8_BASE:-$(git -C "$main" rev-parse HEAD)}"
 mkdir -p "$LOGS"
 
@@ -31,7 +31,7 @@ git -C "$WT" checkout -q --detach "$BASE" && git -C "$WT" reset -q --hard "$BASE
 if [ $# -gt 0 ]; then classes=("$@"); else classes=($(ls "$here/patches" | sed 's/\.patch$//')); fi
 rows="$LOGS/rows.jsonl"; touch "$rows"   # resumable: a class already recorded (not invalid) is skipped
 # Debug info off: the link of ~120 test binaries is what makes a mutant slow.
-export CARGO_PROFILE_DEV_DEBUG=0
+export CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0   # incremental off: the conformance crate compile was OOM-killed with it on
 
 first_fail() { # log -> "<test target>::<first failing test>" (or a TIMEOUT / panic marker)
   local f
@@ -60,7 +60,7 @@ suite() { # name, log, command... -> 0 pass, 1 test failure, 2 build failure
 # The `ui` trybuild test fails on the unmutated base in this environment (2 of 181 compile-fail
 # cases, 208 s; the conformance crate's `ui` fails the same way, 284 s), so every mutant would count as caught by it; it is left out (and doc tests
 # with it). Every other test target of loco-orm is run.
-targets=(--lib --test mu_features)   # the targeted assertions first, so a defect that also hangs another test is caught by assertion
+targets=(--lib)
 for f in "$WT"/loco-orm/tests/*.rs; do n="$(basename "$f" .rs)"; [ "$n" = ui ] || [ "$n" = mu_features ] || targets+=(--test "$n"); done
 for d in "$WT"/loco-orm/tests/*/main.rs; do [ -f "$d" ] && targets+=(--test "$(basename "$(dirname "$d")")"); done
 
@@ -105,6 +105,9 @@ for c in "${classes[@]}"; do
     if [ -n "${KPI8_PG:-}" ]; then export ORM_PG_URL="$KPI8_PG"; fi
     # the unit tests of the crate first: one link, and the render layer's snapshots live there
     suite "$LOGS/$c.loco-orm.log" cargo test -p loco-orm --lib; rc=$?
+    # then the targeted assertions of this unit alone (cargo runs targets in its own order, so a
+    # defect that also hangs an older test is still caught by assertion), then everything else
+    if [ $rc -eq 0 ]; then suite "$LOGS/$c.loco-orm.log" cargo test -p loco-orm --test mu_features; rc=$?; fi
     if [ $rc -eq 0 ]; then suite "$LOGS/$c.loco-orm.log" cargo test -p loco-orm "${targets[@]}"; rc=$?; fi
     echo $rc >"$LOGS/$c.rc1" )
   rc1="$(cat "$LOGS/$c.rc1" 2>/dev/null || echo 9)"
@@ -131,7 +134,7 @@ done
 python3 - "$rows" "$RESULT" "$BASE" <<'PY'
 import json, sys
 rows, out, base = sys.argv[1:4]
-res, valid, caught, base_row = {}, 0, 0, None
+res, base_row = {}, None
 for line in open(rows):
     r = json.loads(line)
     if r["class"] == "__base__":
@@ -142,11 +145,11 @@ for line in open(rows):
                        "stage": r["stage"], "status": r["status"], "measured_on": r.get("base", "ac49267")}
     if ff.startswith("TIMEOUT"):
         res[r["class"]]["weak"] = "caught by a hang or a stage timeout, not by an assertion"
-    if r["status"] != "invalid":
-        valid += 1
-        caught += bool(r["caught"])
+classes = [v for k, v in res.items()]
+valid = sum(1 for v in classes if v["status"] != "invalid")
+caught = sum(1 for v in classes if v["status"] != "invalid" and v["caught"])
 res["_base"] = base_row
-res["_summary"] = {"base": base, "classes": len(res) - 1, "valid": valid, "caught": caught,
+res["_summary"] = {"base": base, "measured_on": sorted({v["measured_on"] for v in classes}), "classes": len(classes), "valid": valid, "caught": caught,
                    "rate": round(caught / valid, 4) if valid else None}
 json.dump(res, open(out, "w"), indent=2, sort_keys=True)
 print(json.dumps(res["_summary"]))
