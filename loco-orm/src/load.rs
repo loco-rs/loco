@@ -1275,6 +1275,7 @@ impl<R: Relation, N: Clone> Clone for Include<R, N> {
             filter: self.filter.clone(),
             order: self.order.clone(),
             joined: self.joined,
+            alias: self.alias,
             pool: self.pool.clone(),
             _relation: PhantomData,
         }
