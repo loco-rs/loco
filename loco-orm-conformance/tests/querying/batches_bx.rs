@@ -157,6 +157,15 @@ async fn batches__test_find_in_batches_should_not_error_by_default() {
     check("L243", &raised(&walked));
 }
 
+/// `Post.in_batches(cursor: :title) { }`.
+async fn by_title(tx: &Transaction<'_>) -> Result<u64> {
+    Post::query()
+        .in_batches(1000)
+        .cursor(Post::title)
+        .each(tx, async |_| Ok(()))
+        .await
+}
+
 /// `Post.in_batches(cursor: :title)` over the table's indexes: a column that is not unique (or
 /// is unique only in part) is refused; the primary key and a full unique index are accepted.
 #[tokio::test]
@@ -165,12 +174,6 @@ async fn batches__test_in_batches_with_custom_columns_raises_when_non_unique_col
     let tx = cx.tx().await;
     let db = cx.db();
     db.clear_schema_cache();
-    let by_title = |tx: &Transaction<'_>| {
-        Post::query()
-            .in_batches(1000)
-            .cursor(Post::title)
-            .each(tx, async |_| Ok(()))
-    };
     // Non unique column.
     check_err("L845", &by_title(&tx).await);
     // Primary key column.
