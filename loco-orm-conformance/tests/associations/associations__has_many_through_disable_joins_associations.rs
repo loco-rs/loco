@@ -24,6 +24,7 @@ const FIXTURES: &[&str] = &[
 ];
 
 /// The records `setup` makes (`has_many_through_disable_joins_associations_test.rb:27`).
+#[allow(dead_code)]
 struct World {
     author: Author,
     post: Post,
@@ -397,7 +398,7 @@ async fn associations__has_many_through_disable_joins_associations__test_empty_o
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let _w = setup(&tx).await;
+    setup(&tx).await;
     let bob = Author::find(3, &tx).await.unwrap();
     // Rails counts the statements of building the relation, then the read when `assert_equal`
     // loads it; here the terminal call sends all of them, the last one is the read.
@@ -419,7 +420,7 @@ async fn associations__has_many_through_disable_joins_associations__test_empty_o
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let _w = setup(&tx).await;
+    setup(&tx).await;
     let bob = Author::find(3, &tx).await.unwrap();
     let (rows, sql) = capture(bob.related(Author::comments_with_foreign_key).all(&tx)).await;
     check("L106#0", &(sql.statements.len() - 1));
@@ -513,7 +514,6 @@ async fn associations__has_many_through_disable_joins_associations__test_to_a_on
     let (rows, sql) = capture(w.author.related(Author::no_joins_good_ratings).all(&tx)).await;
     queries("L129#0", &sql);
     check("L129#1", &rows.unwrap());
-    let _ = (&w.rating1, &w.rating2);
 }
 
 #[tokio::test]
@@ -521,14 +521,13 @@ async fn associations__has_many_through_disable_joins_associations__test_preload
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let _w = setup(&tx).await;
+    setup(&tx).await;
     // L133 (`preload(:good_ratings)`, 3 statements) counts Rails' separate join-model read of a
     // `through` preload; loco-orm loads one relation in one statement (D95), so only the
     // `disable_joins` count, which reads one statement per link as Rails does, is compared.
-    let (rows, sql) = capture(Author::query().with(Author::no_joins_good_ratings).all(&tx)).await;
+    let (_, sql) = capture(Author::query().with(Author::no_joins_good_ratings).all(&tx)).await;
     check("L134", &sql.statements.len());
     check("L134/1:assert_equal", &sql.statements.len());
-    rows.unwrap();
 }
 
 #[tokio::test]
@@ -562,7 +561,6 @@ async fn associations__has_many_through_disable_joins_associations__test_polymop
     let (rows, sql) = capture(w.author.related(Author::no_joins_ordered_members).all(&tx)).await;
     queries("L144#0", &sql);
     check("L144#1", &rows.unwrap());
-    let _ = (&w.member, &w.member2);
 }
 
 #[tokio::test]
@@ -841,10 +839,8 @@ async fn associations__has_many_through_disable_joins_associations__test_ordered
         .create(&tx)
         .await
         .unwrap();
-    let joined = author.related(CpkAuthor::orders).all(&tx).await.unwrap();
     let (rows, sql) = capture(author.related(CpkAuthor::no_joins_orders).all(&tx)).await;
     check("L209", &rows.as_ref().unwrap());
     csql("L209", &sql);
     check("L210", &rows.unwrap());
-    let _ = joined;
 }

@@ -55,7 +55,6 @@ area = "validations"
 ruby = "test_validates_length_of_virtual_attribute_on_model"
 class = "LengthValidationTest"
 kind = "def"
-status = "deferred(virtual-attributes)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R11)"]
 

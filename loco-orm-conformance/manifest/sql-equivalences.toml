@@ -6613,3 +6613,43 @@ reason = "star-vs-columns"
 rails = 'SELECT "comments".* FROM "comments" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = $1'
 loco = 'SELECT "comments"."id", "comments"."post_id", "comments"."body", "comments"."type", "comments"."label", "comments"."tags_count", "comments"."children_count", "comments"."parent_id", "comments"."author_type", "comments"."author_id", "comments"."resource_id", "comments"."resource_type", "comments"."origin_id", "comments"."origin_type", "comments"."developer_id", "comments"."updated_at", "comments"."deleted_at", "comments"."comments", "comments"."company" FROM "comments" INNER JOIN "posts" ON "comments"."post_id" = "posts"."id" WHERE "posts"."author_id" = $1'
 
+
+test = "normalized_attribute__test_uses_the_same_query_when_finding_record_by_nil_and_normalized_nil_values"
+key = "L51#0"
+dialect = "all"
+reason = "star-vs-columns"
+rails = "SELECT \"aircraft\" . * FROM \"aircraft\" WHERE \"aircraft\" . \"name\" IS NULL"
+loco = "SELECT \"aircraft\" . \"id\" , \"aircraft\" . \"name\" , \"aircraft\" . \"wheels_count\" , \"aircraft\" . \"wheels_owned_at\" , \"aircraft\" . \"manufactured_at\" FROM \"aircraft\" WHERE \"aircraft\" . \"name\" IS NULL"
+
+[[equivalent]]
+test = "readonly__test_has_many_find_readonly"
+key = "L99"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "comments".* FROM "comments" WHERE "comments"."post_id" = 1'
+loco = 'SELECT "comments"."id", "comments"."post_id", "comments"."body", "comments"."type", "comments"."label", "comments"."tags_count", "comments"."children_count", "comments"."parent_id", "comments"."author_type", "comments"."author_id", "comments"."resource_id", "comments"."resource_type", "comments"."origin_id", "comments"."origin_type", "comments"."developer_id", "comments"."updated_at", "comments"."deleted_at", "comments"."comments", "comments"."company" FROM "comments" WHERE "comments"."post_id" = ?'
+
+[[equivalent]]
+test = "readonly__test_has_many_with_through_is_not_implicitly_marked_readonly"
+key = "L106"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "people".* FROM "people" INNER JOIN "readers" ON "people"."id" = "readers"."person_id" WHERE "readers"."post_id" = 1'
+loco = 'SELECT "people"."id", "people"."first_name", "people"."primary_contact_id", "people"."gender", "people"."number1_fan_id", "people"."lock_version", "people"."comments", "people"."followers_count", "people"."friends_too_count", "people"."best_friend_id", "people"."best_friend_of_id", "people"."insures", "people"."born_at", "people"."cars_count", "people"."created_at", "people"."updated_at" FROM "people" INNER JOIN "readers" ON "people"."id" = "readers"."person_id" WHERE "readers"."post_id" = ?'
+# D210: the pinned trace's wall-clock instant (volatile in Rails) is bound by the port;
+# the bound value must equal the recorded literal (D73).
+[[equivalent]]
+test = "arel__insert_manager__test_insert_inserts_time"
+key = "L106"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "INSERT INTO \"users\" (\"created_at\") VALUES ('2026-12-02 17:01:52 +0000')"
+loco = 'INSERT INTO "users" ("created_at") VALUES (?)'
+
+[[equivalent]]
+test = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_datetime"
+key = "L18"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = "\"users\".\"created_at\" = '2026-12-02 17:01:52'"
+loco = 'SELECT "users"."id" FROM "users" WHERE "users"."created_at" = ?'

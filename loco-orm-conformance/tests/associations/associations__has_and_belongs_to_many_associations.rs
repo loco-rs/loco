@@ -1601,7 +1601,8 @@ async fn associations__has_and_belongs_to_many_associations__test_habtm_with_ref
 
 #[tokio::test]
 async fn associations__has_and_belongs_to_many_associations__test_custom_join_table() {
-    let _cx = Cx::new(&[]).await;
+    #[allow(unused_variables)]
+    let cx = Cx::new(&[]).await;
     // `Vertex.reflect_on_association(:sources).join_table`.
     let info = loco_orm::load::RelationInfo::describe(
         loco_orm_conformance::ar::dj::habtm::Vertex::sources,
@@ -1616,7 +1617,7 @@ async fn associations__has_and_belongs_to_many_associations__test_association_na
     let tx = cx.tx().await;
     let user = User::new().create(&tx).await.unwrap();
     // `user.jobs_pool.clear` raises nothing and leaves the (empty) relation.
-    user.assoc(User::jobs_pool).clear(&tx).await.unwrap();
+    user.assoc(User::jobs_pool).clear(&tx).await.expect("jobs_pool.clear");
     let rows = user.related(User::jobs_pool).all(&tx).await;
     check("L981", &crate::common::relation::<Job>("Job", &rows));
 }

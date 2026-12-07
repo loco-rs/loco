@@ -1,0 +1,109 @@
+//! Scoped, explicit write guards (D219): [`NoTouch`] is Rails' `Model.no_touching { .. }` and
+//! [`Suppressed`] is `Model.suppress { .. }`, as values instead of a block over class state.
+//!
+//! A guard wraps one executor and answers for the tables it names. Nothing is ambient: a
+//! statement that does not go through the guard is not affected by it, another task holding
+//! the plain executor is not either (Rails' `no_touching` is thread-local for the same reason).
+//! Guards nest: a guard over a guard answers for both tables sets.
+
+use std::future::Future;
+
+use super::{sealed, Db, Deferred, Dialect, Executor, InTransaction, Primary, Savepoint, Suits};
+use super::{DeletingRows, MultiStatement};
+use crate::ast::Statement;
+use crate::driver::Row;
+use crate::error::Result;
+use crate::types::Timestamp;
+
+macro_rules! guard {
+    ($(#[$meta:meta])* $name:ident, $field:ident) => {
+        $(#[$meta])*
+        pub struct $name<'a, E> {
+            inner: &'a E,
+            tables: Vec<&'static str>,
+            all: bool,
+        }
+
+        impl<'a, E: Executor> $name<'a, E> {
+            pub(crate) fn over(inner: &'a E, tables: Vec<&'static str>, all: bool) -> Self {
+                Self { inner, tables, all }
+            }
+
+            fn covers(&self, table: &str) -> bool {
+                self.all || self.tables.contains(&table)
+            }
+        }
+
+        impl<E: Executor> sealed::Sealed for $name<'_, E> {}
+
+        impl<E: Executor> Executor for $name<'_, E> {
+            fn dialect(&self) -> Dialect {
+                self.inner.dialect()
+            }
+            fn now(&self) -> Timestamp {
+                self.inner.now()
+            }
+            fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
+                self.inner.__fetch(statement)
+            }
+            fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
+                self.inner.__execute(statement)
+            }
+            fn __defer(&self, deferred: Deferred) -> Result<()> {
+                self.inner.__defer(deferred)
+            }
+            fn __deleting(&self) -> Option<&DeletingRows> {
+                self.inner.__deleting()
+            }
+            fn __later(&self, key: String, columns: Vec<&'static str>, statement: Statement) -> bool {
+                self.inner.__later(key, columns, statement)
+            }
+            fn __take_later(&self, key: &str) -> Option<Vec<&'static str>> {
+                self.inner.__take_later(key)
+            }
+            fn __in_transaction(&self) -> bool {
+                self.inner.__in_transaction()
+            }
+            fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
+                self.inner.__savepoint()
+            }
+            fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
+                self.inner.__report(uses)
+            }
+            fn __pool(&self) -> Option<&Db> {
+                self.inner.__pool()
+            }
+            fn __bulk_pool(&self) -> Option<&Db> {
+                self.inner.__bulk_pool()
+            }
+            fn __no_touch(&self, table: &str) -> bool {
+                guard!(@touch $field, self, table)
+            }
+            fn __suppressed(&self, table: &str) -> bool {
+                guard!(@suppress $field, self, table)
+            }
+        }
+
+        impl<E: Primary> Primary for $name<'_, E> {}
+        impl<E: InTransaction> InTransaction for $name<'_, E> {}
+        impl Suits<MultiStatement> for $name<'_, Db> {}
+    };
+    (@touch no_touch, $s:ident, $t:ident) => { $s.covers($t) || $s.inner.__no_touch($t) };
+    (@touch suppress, $s:ident, $t:ident) => { $s.inner.__no_touch($t) };
+    (@suppress suppress, $s:ident, $t:ident) => { $s.covers($t) || $s.inner.__suppressed($t) };
+    (@suppress no_touch, $s:ident, $t:ident) => { $s.inner.__suppressed($t) };
+}
+
+guard!(
+    /// `Model.no_touching { .. }` as a value (D219): `touch`, `touch_later` and the touches a
+    /// `belongs_to(.., touch)` makes leave the named tables alone while a write goes through
+    /// this executor. Made by [`Executor::no_touching`] / [`Executor::no_touching_all`].
+    NoTouch, no_touch
+);
+
+guard!(
+    /// `Model.suppress { .. }` as a value (D219): a `create` or `update` of the named tables
+    /// through this executor writes nothing and answers `Error::Suppressed`. Reads, deletes and
+    /// every other table go through. Made by [`Executor::suppress`].
+    Suppressed, suppress
+);

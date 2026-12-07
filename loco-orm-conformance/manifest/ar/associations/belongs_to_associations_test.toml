@@ -939,7 +939,7 @@ area = "associations"
 ruby = "test_cant_save_readonly_association"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "deferred(readonly-records)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]

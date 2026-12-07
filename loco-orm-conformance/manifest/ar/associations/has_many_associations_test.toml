@@ -612,7 +612,7 @@ class = "HasManyAssociationsTest"
 kind = "def"
 status = "port"
 decision = "D166"
-tags = ["spec-gap:11:readonly", "h3:was:deferred(readonly-records)"]
+tags = ["h3:was:deferred(readonly-records)"]
 
 [[test]]
 id = "associations__has_many_associations__test_finding_default_orders"

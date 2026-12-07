@@ -684,10 +684,14 @@ struct RelationDecl {
     primary_key_rest: Vec<Ident>,
     /// `touch`: the parent's `updated_at` moves when this record is written (SPEC §6.6).
     touch: bool,
+    /// `touch = col` (Rails `belongs_to :x, touch: :col`): the parent's `col` moves too (D219).
+    touch_column: Option<Ident>,
     /// `deprecated`: using the association is reported (D131).
     deprecated: bool,
     /// `disable_joins` (DJ, D231): a `through` read one statement per link, no JOIN.
     disable_joins: bool,
+    /// `readonly` (Rails `-> { readonly }`): the rows the relation loads are `Readonly<T>` (D219).
+    readonly: bool,
     /// `through = relation`: a relation of this model that leads to the join model (§5.1).
     through: Option<Ident>,
     /// `source = relation`: the join model's relation that reaches the target.
@@ -812,8 +816,10 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
         primary_key: None,
         primary_key_rest: Vec::new(),
         touch: false,
+        touch_column: None,
         deprecated: false,
         disable_joins: false,
+        readonly: false,
         through: None,
         source: None,
         source_type: None,
@@ -862,6 +868,15 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                     ))
                 }
             },
+            "readonly" => match value {
+                Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Bool(flag),
+                    ..
+                }) => decl.readonly = flag.value,
+                other => {
+                    return Err(Error::new(other.span(), "`readonly` is a flag: write `readonly`"))
+                }
+            },
             "deprecated" => match value {
                 Expr::Lit(syn::ExprLit {
                     lit: syn::Lit::Bool(flag),
@@ -885,7 +900,16 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                     lit: syn::Lit::Bool(flag),
                     ..
                 }) => decl.touch = flag.value,
-                other => return Err(Error::new(other.span(), "`touch` is a flag: write `touch`")),
+                Expr::Path(path) if kind == RelationKind::BelongsTo && path.path.get_ident().is_some() => {
+                    decl.touch = true;
+                    decl.touch_column = path.path.get_ident().cloned();
+                }
+                other => {
+                    return Err(Error::new(
+                        other.span(),
+                        "`touch` is a flag, or on a `belongs_to` the name of a timestamp column of the parent: `touch = happy_at`",
+                    ))
+                }
             },
             "foreign_key" => match value {
                 Expr::Path(path) if path.path.get_ident().is_some() => {
@@ -1180,6 +1204,16 @@ struct FieldInfo {
     /// `#[column(generate)]` / `#[column(generate = path)]`: a column the create shape does
     /// not require.
     generate: Option<Generate>,
+    /// `#[column(normalize = path)]` (Rails `normalizes`, D219): `path` runs on every value the
+    /// create shape or a changeset writes to the column.
+    normalize: Option<syn::Path>,
+    /// `#[column(secure_token)]` / `secure_token(length = n)` (Rails `has_secure_token`, D219).
+    secure_token: Option<usize>,
+    /// `secure_token(initialize)` (Rails `has_secure_token on: :initialize`): `new()` already holds it.
+    secure_initialize: bool,
+    /// `#[transient]` (D219): an attribute that is not a column. It is defaulted on decode, set
+    /// on the create shape and the changeset, and read by validators; nothing is stored.
+    transient: bool,
 }
 
 /// How a `#[column(generate ..)]` column gets its value on create.
@@ -1205,7 +1239,12 @@ struct Rule {
 
 impl FieldInfo {
     const fn required(&self) -> bool {
-        !self.nullable && !self.has_default && !self.managed && !self.key && self.generate.is_none()
+        !self.nullable
+            && !self.has_default
+            && !self.managed
+            && !self.key
+            && self.generate.is_none()
+            && self.secure_token.is_none()
     }
 
     const fn width(&self) -> usize {
@@ -1412,6 +1451,9 @@ fn parse_validate(
                     None => add.clone(),
                 };
                 quote! { let __r = #call; #add }
+            }
+            ("acceptance", Meta::Path(_)) => {
+                quote! { let __r = #p::validate::acceptance(__v); #add }
             }
             ("numericality", Meta::Path(_)) => {
                 // A typed number is a number: the rule fails on NULL (`validates_numericality_of`
@@ -1691,6 +1733,10 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
     let mut key_attr = false;
     let mut has_default = false;
     let mut generate: Option<Generate> = None;
+    let mut normalize: Option<syn::Path> = None;
+    let mut secure_token: Option<usize> = None;
+    let mut secure_initialize = false;
+    let mut transient = false;
     let mut unmanaged = false;
     let mut declared: Option<Stamp> = None;
     let mut lock_version = false;
@@ -1721,6 +1767,43 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
                         };
                         generate = Some(Generate::Path(path.path.clone()));
                     }
+                    ("normalize", Meta::NameValue(pair)) => {
+                        let Expr::Path(path) = &pair.value else {
+                            return Err(Error::new(
+                                pair.value.span(),
+                                "`normalize` takes the path of a function, for example `normalize = str::trim`-like `fn(String) -> String`",
+                            ));
+                        };
+                        normalize = Some(path.path.clone());
+                    }
+                    ("secure_token", Meta::Path(_)) => secure_token = Some(24),
+                    ("secure_token", Meta::List(list)) => {
+                        let mut length = 24usize;
+                        for inner in list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)? {
+                            match &inner {
+                                Meta::Path(path) if path.is_ident("initialize") => secure_initialize = true,
+                                Meta::NameValue(pair) if pair.path.is_ident("length") => {
+                                    let Expr::Lit(syn::ExprLit { lit: syn::Lit::Int(n), .. }) = &pair.value else {
+                                        return Err(Error::new(pair.value.span(), "the token length is an integer"));
+                                    };
+                                    length = n.base10_parse()?;
+                                    if length < 24 {
+                                        return Err(Error::new(
+                                            pair.value.span(),
+                                            "a secure token is at least 24 characters (Rails `MinimumLengthError`)",
+                                        ));
+                                    }
+                                }
+                                _ => {
+                                    return Err(Error::new(
+                                        inner.span(),
+                                        "`secure_token` takes `length = n` and `initialize`",
+                                    ))
+                                }
+                            }
+                        }
+                        secure_token = Some(length);
+                    }
                     ("name", Meta::NameValue(pair)) => column = string_value(&pair.value)?,
                     // TODO(spec §2.3, §9): char(n), max_len and decimal(p, s) are accepted
                     // and not yet checked before send.
@@ -1730,6 +1813,8 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
                     }
                 }
             }
+        } else if attr.path().is_ident("transient") {
+            transient = true;
         } else if attr.path().is_ident("key") {
             key_attr = true;
         } else if attr.path().is_ident("morph_to") {
@@ -1835,6 +1920,12 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
             "`#[column(generate)]` is for a plain column (a key takes `generate = f`), not a managed timestamp, a lock version or a `#[morph_to]`",
         ));
     }
+    if secure_token.is_some() && (generate.is_some() || key_attr || name == "id" || managed || lock_version || morph_attr.is_some()) {
+        return Err(Error::new(
+            field.span(),
+            "`#[column(secure_token)]` is for a plain `String` column that does not also say `generate`",
+        ));
+    }
     if matches!(generate, Some(Generate::Callback)) {
         if nullable {
             return Err(Error::new(
@@ -1864,6 +1955,10 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
         kind,
         rules,
         generate,
+        normalize,
+        secure_token,
+        secure_initialize,
+        transient,
     })
 }
 
@@ -1903,10 +1998,12 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
             "`#[model]` needs a struct with named fields",
         ));
     };
-    let mut fields = Vec::new();
+    let mut parsed = Vec::new();
     for field in &mut named.named {
-        fields.push(parse_field(field, &crate_tokens(args.krate.as_ref()))?);
+        parsed.push(parse_field(field, &crate_tokens(args.krate.as_ref()))?);
     }
+    let (mut fields, transients): (Vec<FieldInfo>, Vec<FieldInfo>) =
+        parsed.into_iter().partition(|f| !f.transient);
     if let Some(sti) = &args.sti {
         match fields.iter_mut().find(|f| f.ident == sti.column) {
             // The subtype writes its own kind on create: the field is optional there.
@@ -2056,6 +2153,7 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
         &item,
         &args,
         &fields,
+        &transients,
         &relations,
         key,
         composite,
@@ -2080,6 +2178,8 @@ struct Generator<'a> {
     changes_trait: Ident,
     loaded: Ident,
     fields: &'a [FieldInfo],
+    /// `#[transient]` fields: not columns.
+    transients: &'a [FieldInfo],
     relations: &'a [RelationDecl],
     key: Option<&'a FieldInfo>,
     /// The fields of a composite key (`key = (a, b)`), empty for any other model.
@@ -2105,6 +2205,7 @@ impl<'a> Generator<'a> {
         item: &'a ItemStruct,
         args: &ModelArgs,
         fields: &'a [FieldInfo],
+        transients: &'a [FieldInfo],
         relations: &'a [RelationDecl],
         key: Option<&'a FieldInfo>,
         composite: Vec<&'a FieldInfo>,
@@ -2124,6 +2225,7 @@ impl<'a> Generator<'a> {
             changes_trait: format_ident!("{}Changes", model_name),
             loaded: format_ident!("Loaded{}", model_name),
             fields,
+            transients,
             relations,
             key,
             composite,
@@ -2187,6 +2289,7 @@ impl<'a> Generator<'a> {
         let rule_contexts = self
             .fields
             .iter()
+            .chain(self.transients.iter())
             .flat_map(|f| f.rules.iter())
             .flat_map(|r| r.contexts.iter());
         for c in rule_contexts.chain(validator_contexts) {
@@ -2198,7 +2301,7 @@ impl<'a> Generator<'a> {
     }
 
     fn has_rules(&self) -> bool {
-        self.fields.iter().any(|f| !f.rules.is_empty()) || !self.validators.is_empty()
+        self.fields.iter().chain(self.transients.iter()).any(|f| !f.rules.is_empty()) || !self.validators.is_empty()
     }
 
     /// `<Model>Context`: the contexts a write of this model can run its rules in.
@@ -2509,12 +2612,20 @@ impl<'a> Generator<'a> {
             .any(|f| matches!(f.kind, FieldKind::Morph(_)));
         // Only a hierarchy member is a `becomes` target: other models keep the default, which
         // adds no further bound check to an unsupported column type.
+        let transient_defaults: Vec<Tokens> = self
+            .transients
+            .iter()
+            .map(|f| {
+                let ident = &f.ident;
+                quote! { #ident: ::core::default::Default::default() }
+            })
+            .collect();
         let from_named = (!has_morph && self.sti.is_some()).then(|| {
             quote! {
                 fn __from_named(
                     __get: &dyn ::core::ops::Fn(&str) -> ::core::option::Option<#p::Bind>,
                 ) -> #p::Result<Self> {
-                    ::core::result::Result::Ok(Self { #(#named,)* })
+                    ::core::result::Result::Ok(Self { #(#named,)* #(#transient_defaults,)* })
                 }
             }
         });
@@ -2623,9 +2734,14 @@ impl<'a> Generator<'a> {
                         };
                     }
                 }
+                let named = relation.touch_column.as_ref().map(|col| {
+                    quote! { &[#p::column_name(<#target>::#col)] }
+                });
+                let named = named.unwrap_or_else(|| quote! { &[] });
                 quote! {
                     db.__report(&#p::uses_of_type::<#module::#rname>(#p::UseContext::Touch))?;
-                    #p::touch_parent::<#target, _>(
+                    #p::touch_parent_cols::<#target, _>(
+                        #named,
                         #p::KeyField::<<#target as #p::Keyed>::Key>::key_option(&self.#fk),
                         __old.and_then(|old| {
                             #p::KeyField::<<#target as #p::Keyed>::Key>::key_option(&old.#fk)
@@ -2975,6 +3091,7 @@ impl<'a> Generator<'a> {
             let blocks_of = |query: bool| -> Vec<Tokens> {
                 self.fields
                     .iter()
+                    .chain(self.transients.iter())
                     .filter(|f| f.rules.iter().any(|r| r.query == query))
                     .map(|f| {
                         let ident = &f.ident;
@@ -3107,6 +3224,70 @@ impl<'a> Generator<'a> {
                 }
             }
         });
+        let normalizers: Vec<&FieldInfo> =
+            self.fields.iter().filter(|f| f.normalize.is_some()).collect();
+        let normalized = (!normalizers.is_empty()).then(|| {
+            let arms = normalizers.iter().map(|f| {
+                let column = &f.column;
+                let ty = &f.ty;
+                let path = f.normalize.as_ref();
+                let rebind = if f.nullable {
+                    quote! {
+                        match #path(__v) {
+                            ::core::option::Option::Some(__n) => #p::SqlType::to_bind(&__n),
+                            ::core::option::Option::None => #p::Bind::Null(<#ty as #p::SqlType>::LOGICAL),
+                        }
+                    }
+                } else {
+                    quote! { #p::SqlType::to_bind(&#path(__v)) }
+                };
+                quote! {
+                    #column => match <#ty as #p::SqlType>::from_bind(&__bind) {
+                        ::core::option::Option::Some(__v) => #rebind,
+                        ::core::option::Option::None => __bind,
+                    },
+                }
+            });
+            quote! {
+                const NORMALIZES: bool = true;
+                fn __normalize(__column: &str, __bind: #p::Bind) -> #p::Bind {
+                    match __column {
+                        #(#arms)*
+                        _ => __bind,
+                    }
+                }
+            }
+        });
+        let with_binds = {
+            let arms = self.fields.iter().filter(|f| matches!(f.kind, FieldKind::Plain)).map(|f| {
+                let ident = &f.ident;
+                let column = &f.column;
+                let ty = &f.ty;
+                if f.nullable {
+                    quote! { #column => { __row.#ident = <#ty as #p::SqlType>::from_bind(__bind); } }
+                } else {
+                    quote! {
+                        #column => {
+                            if let ::core::option::Option::Some(__v) = <#ty as #p::SqlType>::from_bind(__bind) {
+                                __row.#ident = __v;
+                            }
+                        }
+                    }
+                }
+            });
+            quote! {
+                fn __with_binds(&self, __sets: &[(&'static str, #p::Bind)]) -> Self {
+                    let mut __row = ::core::clone::Clone::clone(self);
+                    for (__name, __bind) in __sets {
+                        match *__name {
+                            #(#arms)*
+                            _ => {}
+                        }
+                    }
+                    __row
+                }
+            }
+        };
         let model = self.model;
         let hooked = self.callbacks.then(|| {
             quote! {
@@ -3320,6 +3501,8 @@ impl<'a> Generator<'a> {
                 #hooked
                 #validated
                 #generated_check
+                #normalized
+                #with_binds
                 #key_bind
                 #touches
                 #counts
@@ -3333,7 +3516,7 @@ impl<'a> Generator<'a> {
                 }
 
                 fn __from_row(row: &#p::Row, start: usize) -> #p::Result<Self> {
-                    ::core::result::Result::Ok(Self { #(#decodes,)* })
+                    ::core::result::Result::Ok(Self { #(#decodes,)* #(#transient_defaults,)* })
                 }
 
                 #from_named
@@ -3366,6 +3549,27 @@ impl<'a> Generator<'a> {
         let mut items = Vec::new();
         let mut decoys = Vec::new();
 
+        for field in self.transients {
+            let ident = &field.ident;
+            let ty = &field.ty;
+            let column = format!("~{}", field.ident.unraw());
+            let null = if field.nullable {
+                quote!(#p::Nullable)
+            } else {
+                quote!(#p::NotNull)
+            };
+            decoys.push(quote! { pub enum #ident {} });
+            items.push(quote! {
+                #[derive(Clone, Copy, Debug)]
+                pub struct #ident;
+                impl #p::Column for #ident {
+                    type Model = #model;
+                    type Type = #ty;
+                    type Null = #null;
+                    const NAME: &'static str = #column;
+                }
+            });
+        }
         for field in self.fields {
             let ident = &field.ident;
             let ty = &field.ty;
@@ -3411,7 +3615,11 @@ impl<'a> Generator<'a> {
                             let method = format_ident!("{}", name);
                             let op = format_ident!("{}", op);
                             let doc = format!("`self {sign} v`; see `Compare::{name}`.");
-                            if order {
+                            if field.normalize.is_some() {
+                                // `#[column(normalize = ..)]`: `eq` / `ne` are generated with the
+                                // normalizer (`normalize_cmp`).
+                                quote! {}
+                            } else if order {
                                 quote! {
                                     #[doc = #doc]
                                     #[allow(clippy::should_implement_trait)]
@@ -4015,6 +4223,11 @@ impl<'a> Generator<'a> {
                         }
                     }
                 }
+            };
+            let card = if relation.readonly {
+                quote!(#p::Frozen<#card>)
+            } else {
+                card
             };
             let hops = match &relation.scope {
                 Some(scope) => quote! {
@@ -4818,6 +5031,7 @@ impl<'a> Generator<'a> {
             .fields
             .iter()
             .map(|f| &f.ident)
+            .chain(self.transients.iter().map(|f| &f.ident))
             .chain(self.relations.iter().map(|r| &r.name));
         let consts = names.map(|name| {
             quote! { pub const #name: #module::#name = #module::#name; }
@@ -4834,12 +5048,22 @@ impl<'a> Generator<'a> {
                 }
             }
         });
+        let initial_tokens: Vec<Tokens> = self
+            .fields
+            .iter()
+            .filter(|f| f.secure_initialize)
+            .filter_map(|f| {
+                let length = f.secure_token?;
+                let column = &f.column;
+                Some(quote! { (#column, #p::SqlType::to_bind(&#p::secure_token::<#length>())) })
+            })
+            .collect();
         let create = self.writable.then(|| {
             quote! {
                 /// The create shape with nothing set.
                 pub fn new() -> #new_shape<(#(#state,)*)> {
                     #init
-                    #new_shape { values: ::std::vec::Vec::new(), state: ::core::marker::PhantomData }
+                    #new_shape { values: ::std::vec![#(#initial_tokens),*], state: ::core::marker::PhantomData }
                 }
 
                 /// A bulk insert of finished create shapes: `.run(tx)` sends them in
@@ -4872,7 +5096,234 @@ impl<'a> Generator<'a> {
                 }
             }
         });
+        let module = &self.module;
+        let normalize_fns: Vec<Tokens> = self
+            .fields
+            .iter()
+            .filter_map(|f| {
+                let path = f.normalize.as_ref()?;
+                let ident = f.ident.unraw();
+                let name = format_ident!("normalize_{}", ident);
+                let ty = &f.ty;
+                let doc = format!(
+                    "`{ident}` as `#[column(normalize = ..)]` writes it (Rails `normalizes`): the value a finder compares with."
+                );
+                let (out, body) = if f.nullable {
+                    (quote!(::core::option::Option<#ty>), quote!(#path(value.into())))
+                } else {
+                    (quote!(#ty), quote!(#path(value.into())))
+                };
+                Some(quote! {
+                    #[doc = #doc]
+                    #[must_use]
+                    pub fn #name(value: impl ::core::convert::Into<#ty>) -> #out {
+                        #body
+                    }
+                })
+            })
+            .collect();
+        let tokens: Vec<Tokens> = self
+            .fields
+            .iter()
+            .filter_map(|f| {
+                let length = f.secure_token?;
+                let ident = &f.ident;
+                Some(quote! {
+                    impl #p::SecureToken for #module::#ident {
+                        const LENGTH: usize = #length;
+                    }
+                })
+            })
+            .collect();
+        let normalize_cmp: Vec<Tokens> = self
+            .fields
+            .iter()
+            .filter_map(|f| {
+                let path = f.normalize.as_ref()?;
+                let ident = &f.ident;
+                let ty = &f.ty;
+                // `Some(v)` is a value to compare with; `None` (a blank value normalized away) is NULL.
+                let (norm, one_eq, one_ne) = if f.nullable {
+                    (
+                        quote!(#path(value.into())),
+                        quote! {
+                            match __n {
+                                ::core::option::Option::Some(__v) => #p::Compare::eq(self, __v),
+                                ::core::option::Option::None => #p::Compare::is_null(self),
+                            }
+                        },
+                        quote! {
+                            match __n {
+                                ::core::option::Option::Some(__v) => #p::Compare::ne(self, __v),
+                                ::core::option::Option::None => #p::Compare::is_not_null(self),
+                            }
+                        },
+                    )
+                } else {
+                    (
+                        quote!(#path(value.into())),
+                        quote!(#p::Compare::eq(self, __n)),
+                        quote!(#p::Compare::ne(self, __n)),
+                    )
+                };
+                let many = if f.nullable {
+                    quote! {
+                        let mut __list = ::std::vec::Vec::new();
+                        let mut __blank = false;
+                        for __v in values {
+                            match #path(::core::convert::Into::<#ty>::into(__v)) {
+                                ::core::option::Option::Some(__n) => __list.push(__n),
+                                ::core::option::Option::None => __blank = true,
+                            }
+                        }
+                    }
+                } else {
+                    quote! {
+                        let __list: ::std::vec::Vec<#ty> = values
+                            .into_iter()
+                            .map(|__v| #path(::core::convert::Into::<#ty>::into(__v)))
+                            .collect();
+                        let __blank = false;
+                    }
+                };
+                let bound = if f.nullable {
+                    quote! {
+                        let ::core::option::Option::Some(__n) = #path(value.into()) else {
+                            return #p::Cond::any_of(::core::iter::empty());
+                        };
+                    }
+                } else {
+                    quote! { let __n = #path(value.into()); }
+                };
+                let like = if type_text(ty) == "String" {
+                    quote! {
+                        /// `self LIKE pattern` through the column's normalizer.
+                        #[must_use]
+                        pub fn like(self, pattern: impl ::core::convert::Into<#ty>) -> #p::Cond<<Self as #p::IntoExpr>::Scope> {
+                            let value = pattern;
+                            #bound
+                            #p::Text::like(self, __n)
+                        }
+
+                        /// `self NOT LIKE pattern` through the column's normalizer.
+                        #[must_use]
+                        pub fn not_like(self, pattern: impl ::core::convert::Into<#ty>) -> #p::Cond<<Self as #p::IntoExpr>::Scope> {
+                            let value = pattern;
+                            #bound
+                            #p::Text::not_like(self, __n)
+                        }
+                    }
+                } else {
+                    quote! {}
+                };
+                Some(quote! {
+                    impl #module::#ident {
+                        /// `where(col: value)` through `#[column(normalize = ..)]` (Rails normalizes
+                        /// the value of a finder): a blank value that normalizes to nothing is `IS NULL`.
+                        #[must_use]
+                        pub fn eq(self, value: impl ::core::convert::Into<#ty>) -> #p::Cond<<Self as #p::IntoExpr>::Scope> {
+                            let __n = #norm;
+                            #one_eq
+                        }
+
+                        /// `where.not(col: value)` through the column's normalizer.
+                        #[must_use]
+                        pub fn ne(self, value: impl ::core::convert::Into<#ty>) -> #p::Cond<<Self as #p::IntoExpr>::Scope> {
+                            let __n = #norm;
+                            #one_ne
+                        }
+
+                        /// `not_in_list` through the column's normalizer.
+                        #[must_use]
+                        pub fn not_in_list<I, V>(self, values: I) -> #p::Cond<<Self as #p::IntoExpr>::Scope>
+                        where
+                            I: ::core::iter::IntoIterator<Item = V>,
+                            V: ::core::convert::Into<#ty>,
+                        {
+                            #many
+                            let __out = #p::Compare::not_in_list(self, __list);
+                            if __blank {
+                                #p::Cond::all_of([__out, #p::Compare::is_not_null(self)])
+                            } else {
+                                __out
+                            }
+                        }
+
+                        /// `self > value` through the column's normalizer; a value that
+                        /// normalizes to nothing compares with NULL, which matches no row.
+                        #[must_use]
+                        pub fn gt(self, value: impl ::core::convert::Into<#ty>) -> #p::Cond<<Self as #p::IntoExpr>::Scope> {
+                            #bound
+                            #p::Compare::gt(self, __n)
+                        }
+
+                        /// `self >= value` through the column's normalizer.
+                        #[must_use]
+                        pub fn ge(self, value: impl ::core::convert::Into<#ty>) -> #p::Cond<<Self as #p::IntoExpr>::Scope> {
+                            #bound
+                            #p::Compare::ge(self, __n)
+                        }
+
+                        /// `self < value` through the column's normalizer.
+                        #[must_use]
+                        pub fn lt(self, value: impl ::core::convert::Into<#ty>) -> #p::Cond<<Self as #p::IntoExpr>::Scope> {
+                            #bound
+                            #p::Compare::lt(self, __n)
+                        }
+
+                        /// `self <= value` through the column's normalizer.
+                        #[must_use]
+                        pub fn le(self, value: impl ::core::convert::Into<#ty>) -> #p::Cond<<Self as #p::IntoExpr>::Scope> {
+                            #bound
+                            #p::Compare::le(self, __n)
+                        }
+
+                        /// `low <= self <= high` through the column's normalizer.
+                        #[must_use]
+                        pub fn between(
+                            self,
+                            low: impl ::core::convert::Into<#ty>,
+                            high: impl ::core::convert::Into<#ty>,
+                        ) -> #p::Cond<<Self as #p::IntoExpr>::Scope> {
+                            let __lo = {
+                                let value = low;
+                                #bound
+                                __n
+                            };
+                            let __hi = {
+                                let value = high;
+                                #bound
+                                __n
+                            };
+                            #p::Compare::between(self, __lo, __hi)
+                        }
+                        #like
+
+                        /// `where(col: [values])` through the column's normalizer; a value that
+                        /// normalizes to nothing adds `OR col IS NULL`.
+                        #[must_use]
+                        pub fn in_list<I, V>(self, values: I) -> #p::Cond<<Self as #p::IntoExpr>::Scope>
+                        where
+                            I: ::core::iter::IntoIterator<Item = V>,
+                            V: ::core::convert::Into<#ty>,
+                        {
+                            #many
+                            let __in = #p::Compare::in_list(self, __list);
+                            if __blank {
+                                #p::Cond::any_of([__in, #p::Compare::is_null(self)])
+                            } else {
+                                __in
+                            }
+                        }
+                    }
+                })
+            })
+            .collect();
+        let normalize_impl = (!normalize_fns.is_empty()).then(|| quote! { impl #model { #(#normalize_fns)* } #(#normalize_cmp)* });
         quote! {
+            #normalize_impl
+            #(#tokens)*
+
             #[allow(non_upper_case_globals, clippy::new_ret_no_self)]
             impl #model {
                 #(#consts)*
@@ -5040,6 +5491,19 @@ impl<'a> Generator<'a> {
             }
         }
 
+        for field in self.transients {
+            let ident = &field.ident;
+            let ty = &field.ty;
+            let column = format!("~{}", field.ident.unraw());
+            optional.push(quote! {
+                /// `#[transient]`: read by the validations, never stored.
+                pub fn #ident(mut self, value: impl ::core::convert::Into<#ty>) -> Self {
+                    self.values.push((#column, #p::SqlType::to_bind(&::core::convert::Into::<#ty>::into(value))));
+                    self
+                }
+            });
+        }
+
         let bounds = required
             .iter()
             .zip(&slots)
@@ -5060,7 +5524,18 @@ impl<'a> Generator<'a> {
                 }
             })
         });
-        let generated: Vec<Tokens> = generated.collect();
+        let tokens = self.fields.iter().filter_map(|f| {
+            let length = f.secure_token?;
+            let column = &f.column;
+            Some(quote! {
+                if !values.iter().any(|(__n, _)| *__n == #column) {
+                    values.push((#column, #p::SqlType::to_bind(&#p::secure_token::<#length>())));
+                }
+            })
+        });
+        let generated: Vec<Tokens> = generated.chain(tokens).collect();
+        let normalizes = self.fields.iter().any(|f| f.normalize.is_some());
+        let normalized_values = normalizes.then(|| quote! { #p::normalize_binds::<#model>(&mut values); });
         let ctx_enum = self.context_enum_name();
         let context_new = self.has_rules().then(|| {
             quote! {
@@ -5120,6 +5595,7 @@ impl<'a> Generator<'a> {
                     mut values: ::std::vec::Vec<(&'static str, #p::Bind)>,
                 ) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
                     #(#generated)*
+                    #normalized_values
                     values
                 }
 
@@ -5441,6 +5917,18 @@ impl<'a> Generator<'a> {
             }
         }
         if self.writable {
+            for field in self.transients {
+                let ident = &field.ident;
+                let ty = &field.ty;
+                setters.push(quote! {
+                    /// `#[transient]`: read by the validations, never stored.
+                    pub fn #ident(self, value: impl ::core::convert::Into<#ty>) -> Self {
+                        Self(self.0.__set_bind::<#module::#ident>(
+                            #p::SqlType::to_bind(&::core::convert::Into::<#ty>::into(value)),
+                        ))
+                    }
+                });
+            }
             setters.push(quote! {
                 /// Set the column when the value is `Some`; `None` leaves it untouched (the
                 /// PATCH setter: `changes.set_some(Post::title, params.title)`).
@@ -5471,7 +5959,10 @@ impl<'a> Generator<'a> {
             })
             .map(|f| {
                 let ident = &f.ident;
-                quote! { impl #module::__settable for #module::#ident {} }
+                quote! {
+                    impl #module::__settable for #module::#ident {}
+                    impl #p::Assignable for #module::#ident {}
+                }
             })
             .collect();
         let update_all = self.writable.then(|| {
@@ -5754,7 +6245,11 @@ impl<'a> Generator<'a> {
         for relation in self.relations {
             let name = &relation.name;
             let has = format_ident!("__has_{}", name.unraw());
-            let item = quote!(<W as #module::#has<I>>::Item);
+            let item = if relation.readonly {
+                quote!(#p::Readonly<<W as #module::#has<I>>::Item>)
+            } else {
+                quote!(<W as #module::#has<I>>::Item)
+            };
             let get = quote!(<W as #module::#has<I>>::__get(<L as #p::SameSet<#model>>::same(&self.values)));
             let nullable_key = relation.kind == RelationKind::BelongsTo && {
                 let fk = relation

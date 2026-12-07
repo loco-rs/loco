@@ -289,6 +289,15 @@ BENCH_OPS = [("b1_find_by_pk", "b1"), ("b2_list_100", "b2"), ("b3_insert", "b3")
 def bench_kpi(bench_path, compile_path):
     """KPI 17 (D136): loco-orm's time per operation as a multiple of raw sqlx's. Measured, no target yet."""
     b = O.read_json(bench_path) if bench_path else None
+    if b and not b.get("results") and b.get("ratio"):
+        # loco-orm-bench/run.sh's summary (D226, D232): ratios already taken, compile time inline.
+        text = [f"{dialect} loco-orm/sqlx: " + ", ".join(f"{short} {r[k]:.2f}x" for k, short in BENCH_OPS if r.get(k))
+                for dialect, r in sorted(b["ratio"].items()) if r]
+        if not text:
+            return (NYM, NYM)
+        if b.get("compile_time_s") is not None:
+            text.append(f"clean build of 30 models {b['compile_time_s']:.1f}s")
+        return ("; ".join(text), "measured")
     if not b or not b.get("results"):
         return (NYM, NYM)
     text = []
@@ -379,6 +388,12 @@ def self_test():
             json.dump(bench, f)
         kpis, _ = run(os.path.join(fx, "manifest"), vdir, state, "2026-12-02", history=False)
         assert kpis[17] == ("sqlite loco-orm/sqlx: b1 1.50x, b2 1.25x, b3 1.00x, b4 2.00x, b5 1.50x", "measured"), kpis[17]
+        with open(os.path.join(vdir, "bench.json"), "w") as f:
+            json.dump({"ratio": {"sqlite": {"b1_find_by_pk": 1.553, "b2_list_100": 0.846}, "postgres": {"b3_insert": 1.068}},
+                       "compile_time_s": 10.71}, f)
+        kpis, _ = run(os.path.join(fx, "manifest"), vdir, state, "2026-12-02", history=False)
+        assert kpis[17] == ("postgres loco-orm/sqlx: b3 1.07x; sqlite loco-orm/sqlx: b1 1.55x, b2 0.85x; "
+                            "clean build of 30 models 10.7s", "measured"), kpis[17]
         assert entry["pass_counts"]["arel/postgres"] == 2 and entry["triage"]["associations"]["untriaged"] == 1
         assert "| associations | 3 | 1 | 0 | 2 | 0 | 1/2 | 2/2 |" in md1, md1
     print("kpi.py self-test: ok")

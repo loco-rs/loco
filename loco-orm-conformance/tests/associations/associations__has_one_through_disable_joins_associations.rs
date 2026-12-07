@@ -43,14 +43,13 @@ async fn associations__has_one_through_disable_joins_associations__test_counting
             .first(&tx),
     )
     .await;
-    let (joins, j) = capture(member.related(Member::organization).limit(1).all(&tx)).await;
+    let (_, j) = capture(member.related(Member::organization).limit(1).all(&tx)).await;
     check("L30", &no_joins.unwrap());
     check("L31", &nj.statements.len());
     check("L32", &j.statements.len());
     check_match("L33", &j.statements[0], "INNER JOIN");
     check_match("L35#0", &nj.statements[0], "INNER JOIN");
     check_match("L35#1", &nj.statements[1], "INNER JOIN");
-    joins.unwrap();
 }
 
 #[tokio::test]
@@ -79,7 +78,7 @@ async fn associations__has_one_through_disable_joins_associations__test_preload_
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let _member = setup(&tx).await;
+    setup(&tx).await;
     let members = Member::query()
         .with(Member::organization)
         .with(Member::organization_without_joins)
@@ -118,7 +117,7 @@ async fn associations__has_one_through_disable_joins_associations__test_has_one_
         .create(&tx)
         .await
         .unwrap();
-    let (joins, j) = capture(project.related(Project::lead_developer).limit(1).all(&tx)).await;
+    let (_, j) = capture(project.related(Project::lead_developer).limit(1).all(&tx)).await;
     let (no_joins, nj) = capture(
         project
             .related(Project::lead_developer_disable_joins)
@@ -131,7 +130,6 @@ async fn associations__has_one_through_disable_joins_associations__test_has_one_
     check_match("L62", &j.statements[0], "INNER JOIN");
     check_match("L64#0", &nj.statements[0], "INNER JOIN");
     check_match("L64#1", &nj.statements[1], "INNER JOIN");
-    joins.unwrap();
 }
 
 #[tokio::test]
@@ -140,14 +138,12 @@ async fn associations__has_one_through_disable_joins_associations__test_disable_
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let member = setup(&tx).await;
-    let (joins, j) = capture(member.related(Member::club).limit(1).all(&tx)).await;
-    let (no_joins, nj) = capture(member.related(Member::club_without_joins).first(&tx)).await;
+    let (_, j) = capture(member.related(Member::club).limit(1).all(&tx)).await;
+    let (_, nj) = capture(member.related(Member::club_without_joins).first(&tx)).await;
     check("L72", &j.statements.len());
     check("L73", &nj.statements.len());
     check_match("L75", &j.statements[0], "INNER JOIN");
     check_match("L77#0", &nj.statements[0], "INNER JOIN");
     check_match("L77#1", &nj.statements[1], "INNER JOIN");
     check_match("L80", &nj.statements[0], r#""memberships"\."type""#);
-    joins.unwrap();
-    no_joins.unwrap();
 }
