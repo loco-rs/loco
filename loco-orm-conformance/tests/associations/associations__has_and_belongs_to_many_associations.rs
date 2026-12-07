@@ -1601,6 +1601,7 @@ async fn associations__has_and_belongs_to_many_associations__test_habtm_with_ref
 
 #[tokio::test]
 async fn associations__has_and_belongs_to_many_associations__test_custom_join_table() {
+    let _cx = Cx::new(&[]).await;
     // `Vertex.reflect_on_association(:sources).join_table`.
     let info = loco_orm::load::RelationInfo::describe(
         loco_orm_conformance::ar::dj::habtm::Vertex::sources,

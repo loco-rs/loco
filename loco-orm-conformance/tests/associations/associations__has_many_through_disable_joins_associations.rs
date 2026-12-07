@@ -41,12 +41,25 @@ async fn setup(tx: &Transaction<'_>) -> World {
     World { author, post, post2, member, member2, rating1, rating2 }
 }
 
+/// `check_sql`, after writing the statements to `$DJ_DUMP` (used to write the equivalence entries).
+#[track_caller]
+fn csql(key: &str, sql: &Sql) {
+    if let Ok(path) = std::env::var("DJ_DUMP") {
+        use std::io::Write as _;
+        let mut f = std::fs::OpenOptions::new().create(true).append(true).open(path).unwrap();
+        for st in &sql.statements {
+            writeln!(f, "{}\t{}\t{}", std::thread::current().name().unwrap_or("").rsplit("::").next().unwrap_or(""), key, st).unwrap();
+        }
+    }
+    check_sql(key, sql);
+}
+
 /// `assert_queries_count(n) { .. }`: how many statements the block sent, and which.
 #[track_caller]
 fn queries(key: &str, sql: &Sql) {
     check(key, &sql.statements.len());
     check(&format!("{key}/1:assert_equal"), &sql.statements.len());
-    check_sql(key, sql);
+    csql(key, sql);
 }
 
 fn ids(rows: &[Comment]) -> Vec<i64> {
@@ -201,13 +214,13 @@ async fn associations__has_many_through_disable_joins_associations__test_empty_o
     let (rows, sql) = capture(bob.related(Author::comments).all(&tx)).await;
     check("L100#0", &(sql.statements.len() - 1));
     check("L100#0/1:assert_equal", &(sql.statements.len() - 1));
-    check_sql("L100#1", &sql.nth(sql.statements.len() - 1));
+    csql("L100#1", &sql.nth(sql.statements.len() - 1));
     check("L100#1", &relation("Comment", &rows));
     let (rows, sql) = capture(bob.related(Author::no_joins_comments).all(&tx)).await;
     check("L101#0", &(sql.statements.len() - 1));
     check("L101#0/1:assert_equal", &(sql.statements.len() - 1));
-    check_sql("L101#0", &sql.nth(0));
-    check_sql("L101#1", &sql.nth(sql.statements.len() - 1));
+    csql("L101#0", &sql.nth(0));
+    csql("L101#1", &sql.nth(sql.statements.len() - 1));
     check("L101#1", &relation("Comment", &rows));
 }
 
@@ -220,13 +233,13 @@ async fn associations__has_many_through_disable_joins_associations__test_empty_o
     let (rows, sql) = capture(bob.related(Author::comments_with_foreign_key).all(&tx)).await;
     check("L106#0", &(sql.statements.len() - 1));
     check("L106#0/1:assert_equal", &(sql.statements.len() - 1));
-    check_sql("L106#1", &sql.nth(sql.statements.len() - 1));
+    csql("L106#1", &sql.nth(sql.statements.len() - 1));
     check("L106#1", &relation("Comment", &rows));
     let (rows, sql) = capture(bob.related(Author::no_joins_comments_with_foreign_key).all(&tx)).await;
     check("L107#0", &(sql.statements.len() - 1));
     check("L107#0/1:assert_equal", &(sql.statements.len() - 1));
-    check_sql("L107#0", &sql.nth(0));
-    check_sql("L107#1", &sql.nth(sql.statements.len() - 1));
+    csql("L107#0", &sql.nth(0));
+    csql("L107#1", &sql.nth(sql.statements.len() - 1));
     check("L107#1", &relation("Comment", &rows));
 }
 
@@ -243,12 +256,12 @@ async fn associations__has_many_through_disable_joins_associations__test_pluck_o
     let (rows, sql) = capture(w.author.related(Author::ratings).select(Rating::id).all(&tx)).await;
     check("L112#0", &sql.statements.len());
     check("L112#0/1:assert_equal", &sql.statements.len());
-    check_sql("L112#0", &sql);
+    csql("L112#0", &sql);
     check("L112#1", &pluck(rows.unwrap()));
     let (rows, sql) = capture(w.author.related(Author::no_joins_ratings).select(Rating::id).all(&tx)).await;
     check("L113#0", &sql.statements.len());
     check("L113#0/1:assert_equal", &sql.statements.len());
-    check_sql("L113#0", &sql);
+    csql("L113#0", &sql);
     check("L113#1", &pluck(rows.unwrap()));
 }
 
@@ -490,7 +503,7 @@ async fn associations__has_many_through_disable_joins_associations__test_ordered
     let joined = author.related(CpkAuthor::orders).all(&tx).await.unwrap();
     let (rows, sql) = capture(author.related(CpkAuthor::no_joins_orders).all(&tx)).await;
     check("L209", &rows.as_ref().unwrap());
-    check_sql("L209", &sql);
+    csql("L209", &sql);
     check("L210", &rows.unwrap());
     let _ = joined;
 }
