@@ -265,7 +265,7 @@ async fn unique_conditions(db: &Db) -> Result<()> {
         .create(db)
         .await?;
     let taken = Topic::new().title("I'm a topic").approved(true);
-    assert_eq!(taken.validate_with(db).await.is_err(), true);
+    assert!(taken.validate_with(db).await.is_err());
     let unapproved = Topic::new()
         .title("I'm an unapproved topic")
         .approved(false);

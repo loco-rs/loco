@@ -134,8 +134,8 @@ pub struct VaDayTopic {
 fn same_day(record: &Draft<'_, VaDayTopic>) -> Cond<VaDayTopic> {
     let day = record
         .get(VaDayTopic::written_on)
-        .map_or_else(|| NaiveDateTime::UNIX_EPOCH, |at| at)
-        .date();
+        .map(|at| at.date())
+        .unwrap_or_default();
     VaDayTopic::written_on.between(
         day.and_hms_opt(0, 0, 0).unwrap_or_default(),
         day.and_hms_micro_opt(23, 59, 59, 999_999)
