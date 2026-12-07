@@ -204,6 +204,7 @@ pub async fn remove_unkeyed_rows<M: Model + Writable, E: Executor>(
 
 /// The columns a `nullify` of the rows `hop` reaches clears: the key, and for a polymorphic
 /// `has_many as:` the type column too (an optional `#[morph_to]` on the target, D207).
+// SINGLE-COLUMN ASSUMPTION (D207): the key is one column, `hop.to_col`.
 pub(crate) fn nullify_sets<M: Model>(hop: &Hop) -> Vec<(&'static str, Bind)> {
     let mut sets = vec![(hop.to_col, null_bind::<M>(hop.to_col))];
     if let Some((table, column, _)) = hop.extra

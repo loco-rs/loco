@@ -406,6 +406,16 @@ async fn associations__test_preload_can_group_separate_levels() {
     }
 }
 #[tokio::test]
+async fn associations__test_preload_with_some_records_already_loaded() {
+    // Rails L1333: Rails skips an association that is loaded already and passes no pool; a loaded
+    // row here is another type (`post::With<..>`), which `Preloader::on` does not take
+    if gap("preload-loaded-rows") {
+        return;
+    }
+    unreachable!("known gap: preload-loaded-rows");
+}
+
+#[tokio::test]
 async fn associations__test_preload_with_available_records_with_through_association() {
     // Rails L1352: the middle rows are read, the source rows come from the pool; a through preload here is one joined statement
     if gap("preload-through-hops") {

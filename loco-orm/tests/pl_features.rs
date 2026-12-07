@@ -103,6 +103,14 @@ fn keys_in(sql: &str) -> usize {
     list.split(',').filter(|k| !k.trim().is_empty()).count()
 }
 
+/// The column and message of the decode error reading the pin with this note.
+async fn decode_failure(db: &Db, note: &str) -> (String, String) {
+    match Pin::filter(Pin::note.eq(note)).first(db).await {
+        Err(Error::Decode { column, message, .. }) => (column, message),
+        other => panic!("expected a decode error, got {other:?}"),
+    }
+}
+
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
@@ -304,23 +312,28 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .all(db)
         .await?;
     assert_eq!(
-        pins.iter()
-            .map(|p| p.target().map(|r| matches!(r, SubjectRecord::Post(_))))
-            .collect::<Vec<_>>(),
-        [None, Some(true), None, None]
+        pins.iter().map(|p| p.target().cloned()).collect::<Vec<_>>(),
+        [None, Some(SubjectRecord::Post(p_bob.clone())), None, None]
     );
-    assert_eq!(pins[1].target(), Some(&SubjectRecord::Post(p_bob.clone())));
 
     // A reference with a kind and no key (or a key and no kind) is a half-set row: a decode
     // error, not a guess.
     raw::execute("INSERT INTO pl_pins (target_type, target_id, note) VALUES (NULL, 1, 'half')")
         .run(db)
         .await?;
-    assert!(matches!(
-        Pin::filter(Pin::note.eq("half")).first(db).await,
-        Err(Error::Decode { .. })
-    ));
-    raw::execute("DELETE FROM pl_pins WHERE note = 'half'")
+    assert_eq!(
+        decode_failure(db, "half").await,
+        ("target_id".to_owned(), "the key is set but the type is NULL".to_owned())
+    );
+    // A kind with no key is half-set too.
+    raw::execute("INSERT INTO pl_pins (target_type, target_id, note) VALUES ('Post', NULL, 'half2')")
+        .run(db)
+        .await?;
+    assert_eq!(
+        decode_failure(db, "half2").await,
+        ("target_id".to_owned(), "NULL in a column declared NOT NULL".to_owned())
+    );
+    raw::execute("DELETE FROM pl_pins WHERE note IN ('half', 'half2')")
         .run(db)
         .await?;
 
@@ -367,10 +380,13 @@ async fn guide_optional_morph_page(db: &Db) -> Result<()> {
     assert_eq!(pin.target, None);
     let none = Pin::filter(Pin::target.none()).all(db).await?;
     assert!(none.iter().any(|p| p.note == "loose guide"));
-    let loaded = Pin::query().with(Pin::target).all(db).await?;
-    assert!(loaded
-        .iter()
-        .all(|p| p.target().is_none() || p.target.is_some()));
+    let loaded = Pin::query()
+        .with(Pin::target)
+        .filter(Pin::note.eq("loose guide"))
+        .first(db)
+        .await?
+        .unwrap();
+    assert_eq!(loaded.target().cloned(), None);
     Ok(())
 }
 

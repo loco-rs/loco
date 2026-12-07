@@ -1329,6 +1329,8 @@ where
         }
         let mut pooled: HashMap<R::Key, R::Target> = HashMap::new();
         if self.pool_applies() {
+            // SINGLE-COLUMN ASSUMPTION (D207): a pool row's key is one column, `hop.to_col`.
+            // A relation over a column list reads each column's bind and matches the tuple.
             let hops = R::hops();
             let column = hops.first().and_then(|hop| {
                 <R::Target as Model>::COLUMNS

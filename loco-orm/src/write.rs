@@ -897,6 +897,7 @@ where
                     .iter()
                     .find(|c| c.name == hop.to_col)
                     .map_or(LogicalType::BigInt, |c| c.logical);
+                // SINGLE-COLUMN ASSUMPTION (D207): the key is one column, `hop.to_col`.
                 let mut sets = vec![(hop.to_col, Node::Bind(Bind::Null(logical)))];
                 if let Some((table, column, _)) = hop.extra
                     && table == hop.to_table
