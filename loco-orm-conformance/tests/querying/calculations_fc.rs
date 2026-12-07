@@ -179,13 +179,13 @@ async fn calculations__test_should_sum_scoped_field_with_from() {
     // `Organization.clubs` is `from("clubs")`: the same table read through a raw `FROM`.
     let (counts, sql) = capture(async {
         let all = Club::query().count(&tx).await?;
-        let (from,) = raw::query::<(i64,)>("SELECT COUNT(*) FROM clubs").one(&tx).await?;
-        Ok::<_, loco_orm::Error>((all, from))
+        let (via_from,) = raw::query::<(i64,)>("SELECT COUNT(*) FROM clubs").one(&tx).await?;
+        Ok::<_, loco_orm::Error>((all, via_from))
     })
     .await;
-    let (all, from) = counts.unwrap();
+    let (all, via_from) = counts.unwrap();
     check("L618#0", &all);
-    check("L618#0", &from);
+    check("L618#0", &via_from);
     check_sql("L618", &sql);
 }
 
