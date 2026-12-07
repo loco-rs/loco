@@ -173,6 +173,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D211 | Measurement fix (found by unit KA): `scripts/orm/ormlib.py` `parse_libtest` never matched trybuild lines (ANSI colour codes; probe files named `<area prefix>_<id>.rs`), so no compile-fail row ever counted as passing. It now strips ANSI, reads `test tests/ui/<stem>.rs [should fail to compile]? ... ok` and maps the stem to the row id (with or without the `tests/ui.rs` prefix). Only `ok` (the error matched its reviewed `.stderr`) is a pass. Re-scored verify 55: KPI 1 sqlite 146 to 153/158, pg 153 to 160/162; KPI 2 sqlite 2984/3884 to 3038/3874, pg 3035/3921 to 3089/3911. This is a scoring correction, not new behaviour. Finding: 259 of 320 compile-fail rows have NO probe; their claim is unproven and they correctly stay unpassed. Unit UP (D212) writes one probe per row or re-triages it. Second fix (found by unit FG): `RESULTS_RE` in `scripts/orm/ormlib.py` did not accept a `-` in the suite name, so `tests-loco-orm-{sqlite,postgres}.txt` were never read and no loco-orm test could count toward a KPI 7 feature. `load_results` now takes `suite=`, and `scripts/orm/kpi.py` reads only `conformance` (its rows are conformance ids; a file of another suite never runs them), so the KPI 1/2 numbers are unchanged. Third: KPI 4 (`scripts/orm/kpi.py`) now counts only `port` rows, since compile-fail probes (and probes kept for na rows) never read the oracle, so perturbing it cannot fail them; without this the D211 fix reported them as 63 hollow tests. | coordinator |
 | D203 | Unit EG: the `eager_test.rb` remainder (45 rows: 12 ported, 1 na, 32 gaps); a `reorder` inside a relation scope replaces the link's default order (`HopScope.reordering`); stale gap slugs re-judged | see `decisions/D203.md` |
 | D204 | Unit AS: `associations_test.rb` remainder (68 rows): 2 ported (`preload_through`, `preload_group_with_klass`), 66 known_gap (composite keys, grouped and available-records preloaders, owner-reading scopes, annotation SQL), no framework change (guide §107). | see `decisions/D204.md` |
+| D207 | Unit PL: a standalone `Preloader::on(rows).with(rel)` with per-relation `available` pools (a `belongs_to` / `has_one` only, used when the link is one plain hop with no scope), `Preloader::also` (rows of several models share one statement per equal shape, first level), and an optional `#[morph_to]` (`Option<Morph>`: NULL together, `none()` / `some()` / `any_of` with nil, `.with` loads `Option<Record>`, `dependent = nullify` on a polymorphic `has_many`); 16 ported, 0 na, 7 known_gap | see `decisions/D207.md` |
 
 ## D61 — Absent is a gap, not an exclusion (supersedes D60; reopens D47 and SPEC §11/§12 exclusions)
 
@@ -1282,3 +1283,6 @@ See `research/orm-eval/state/decisions/D201.md`.
 ## D203
 
 See `research/orm-eval/state/decisions/D203.md`.
+## D207
+
+See `research/orm-eval/state/decisions/D207.md`.
