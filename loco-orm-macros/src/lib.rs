@@ -1822,6 +1822,7 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
                 !matches!(r.kind, RelationKind::BelongsTo)
                     && r.foreign_key_rest.is_empty()
                     && r.primary_key.is_none()
+                    && r.through.is_none()
             })
     {
         return Err(Error::new(
@@ -1843,7 +1844,9 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
             !matches!(r.kind, RelationKind::BelongsTo)
                 // A composite-key model's relations carry a composite link (D206).
                 && (composite.is_empty()
-                    || (r.foreign_key_rest.is_empty() && r.primary_key.is_none()))
+                    || (r.foreign_key_rest.is_empty()
+                        && r.primary_key.is_none()
+                        && r.through.is_none()))
         })
     {
         return Err(Error::new(
