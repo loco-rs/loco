@@ -836,11 +836,17 @@ where
     let Some(key) = R::source_key(source) else {
         return Ok(());
     };
-    let query = crate::query::related_query::<R>(&key);
+    let mut query = crate::query::related_query::<R>(&key);
+    // The parent is really deleted (or force-deleted): so are its children, soft-deleted
+    // ones too. A soft-deleted parent soft-deletes its soft children (D215).
+    let really = forcing(db);
+    if really {
+        query = query.lifted();
+    }
     match how {
         Dependent::Delete => {
             for child in query.all(db).await? {
-                delete_record::<R::Target, E>(&child, db).await?;
+                delete_mode::<R::Target, E>(&child, db, really).await?;
             }
             Ok(())
         }
@@ -875,8 +881,13 @@ where
                     dialect: db.dialect(),
                 });
             }
-            if let Some(scope) = &hop.scope.filter {
-                filter = filter.and(scope.clone());
+            let scope = if really {
+                crate::query::lift_soft_node::<R::Target>(hop.scope.filter.clone())
+            } else {
+                hop.scope.filter.clone()
+            };
+            if let Some(scope) = scope {
+                filter = filter.and(scope);
             }
             if let Some((table, column, stored)) = hop.extra {
                 filter = filter.and(
@@ -884,7 +895,20 @@ where
                         .binary(BinOp::Eq, Node::Bind(Bind::Text(stored.to_owned()))),
                 );
             }
-            let statement = if how == Dependent::DeleteAll {
+            let soft = <R::Target as Model>::SOFT_DELETE.filter(|_| !really);
+            let statement = if let (Dependent::DeleteAll, Some(marker)) = (how, soft) {
+                // `delete_all` on a soft target sets the marker, as the target's own
+                // `delete_all` does.
+                crate::render::update(
+                    &UpdateAst {
+                        table: hop.to_table,
+                        sets: soft_sets::<R::Target>(marker, db.now()),
+                        filter: Some(filter),
+                        returning: Vec::new(),
+                    },
+                    db.dialect(),
+                )?
+            } else if how == Dependent::DeleteAll {
                 crate::render::delete(
                     &DeleteAst {
                         table: hop.to_table,
@@ -2021,7 +2045,10 @@ fn bulk_filter<M: Model>(
     // A limit says how many rows are meant, as a filter does.
     let limited = query.limit.is_some() || query.offset.is_some();
     if !limited {
-        filtered(&query, operation)?;
+        // The soft-delete term is on every query: it does not say which rows are meant.
+        let mut asked = query.clone();
+        crate::query::lift_soft_delete::<M>(&mut asked);
+        filtered(&asked, operation)?;
     }
     if !limited && !grouped && query.joins.is_empty() {
         return Ok(query.filter);
@@ -2071,9 +2098,34 @@ const fn filtered(query: &SelectAst, operation: &'static str) -> Result<()> {
 }
 
 pub(crate) async fn delete_record<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
+    delete_mode::<M, E>(record, db, false).await
+}
+
+/// `force_delete`: a real `DELETE` on a `#[soft_delete]` model, and for its `dependent`
+/// children too (D215).
+pub(crate) async fn force_delete_record<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
+    delete_mode::<M, E>(record, db, true).await
+}
+
+/// The table name a force delete leaves in the transaction's `deleting` list, so the
+/// `dependent` cascade under it really deletes (D215).
+const FORCING: &str = "\0force";
+
+/// Whether the cascade this executor runs belongs to a delete that removes rows for real:
+/// a `force_delete`, or the delete of a model that is not soft (D215).
+fn forcing<E: Executor>(db: &E) -> bool {
+    db.__deleting().is_some_and(|rows| {
+        rows.lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .iter()
+            .any(|(table, _)| *table == FORCING)
+    })
+}
+
+async fn delete_mode<M: Keyed, E: Executor>(record: &M, db: &E, force: bool) -> Result<()> {
     match pool_of::<M, E>(db) {
         Some(pool) => {
-            pool.transaction(async |tx| delete_in::<M, _>(record, tx).await)
+            pool.transaction(async |tx| delete_in::<M, _>(record, tx, force).await)
                 .await
         }
         // A delete that runs dependents is several statements: inside an open transaction it
@@ -2081,7 +2133,7 @@ pub(crate) async fn delete_record<M: Keyed, E: Executor>(record: &M, db: &E) -> 
         // (Rails' `destroy` returns false and leaves every row as it was).
         None if M::DEPENDENTS || M::DEPENDENTS_AFTER => match db.__savepoint().await? {
             Some(savepoint) => {
-                let outcome = delete_in::<M, _>(record, &savepoint).await;
+                let outcome = delete_in::<M, _>(record, &savepoint, force).await;
                 if outcome.is_ok() {
                     savepoint.commit().await?;
                 } else {
@@ -2090,15 +2142,15 @@ pub(crate) async fn delete_record<M: Keyed, E: Executor>(record: &M, db: &E) -> 
                 }
                 outcome
             }
-            None => delete_in::<M, E>(record, db).await,
+            None => delete_in::<M, E>(record, db, force).await,
         },
-        None => delete_in::<M, E>(record, db).await,
+        None => delete_in::<M, E>(record, db, force).await,
     }
 }
 
-async fn delete_in<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
+async fn delete_in<M: Keyed, E: Executor>(record: &M, db: &E, force: bool) -> Result<()> {
     let Some(rows) = db.__deleting() else {
-        return delete_body::<M, E>(record, db).await;
+        return delete_body::<M, E>(record, db, force).await;
     };
     // A cascade that reaches a row this delete is already working on leaves it to the outer one.
     let id = (M::TABLE, format!("{:?}", record.key().to_bind()));
@@ -2107,12 +2159,22 @@ async fn delete_in<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
         return Ok(());
     }
     lock().push(id);
-    let done = delete_body::<M, E>(record, db).await;
+    // A model that is not soft, or a forced delete, takes its `dependent` rows with it for
+    // real; the marker stays while the cascade runs.
+    let really = force || M::SOFT_DELETE.is_none();
+    if really {
+        lock().push((FORCING, String::new()));
+    }
+    let done = delete_body::<M, E>(record, db, force).await;
+    if really {
+        lock().pop();
+    }
     lock().pop();
     done
 }
 
-async fn delete_body<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
+async fn delete_body<M: Keyed, E: Executor>(record: &M, db: &E, force: bool) -> Result<()> {
+    let soft = M::SOFT_DELETE.filter(|_| !force);
     let mut pending = callbacks::Staged::none();
     if M::HOOKED {
         record.__before_delete()?;
@@ -2136,11 +2198,34 @@ async fn delete_body<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
         // async fn cannot contain itself.
         Box::pin(record.__dependents(db)).await?;
     }
-    let ast = DeleteAst {
-        table: M::TABLE,
-        filter: Some(filter_of(record, None, !checked)),
+    let statement = match soft {
+        // A soft delete is one lock-checked `UPDATE`: the marker and `updated_at` take the
+        // clock (D215). A row already marked is not stamped again.
+        Some(marker) => {
+            let now = db.now();
+            let mut sets = soft_sets::<M>(marker, now);
+            if let Some((column, held)) = lock_value(record) {
+                sets.push((column, bumped::<M>(column, &held)));
+            }
+            let alive = Node::IsNull(Box::new(Node::column(M::TABLE, marker)));
+            crate::render::update(
+                &UpdateAst {
+                    table: M::TABLE,
+                    sets,
+                    filter: Some(filter_of(record, None, !checked).and(alive)),
+                    returning: Vec::new(),
+                },
+                db.dialect(),
+            )?
+        }
+        None => crate::render::delete(
+            &DeleteAst {
+                table: M::TABLE,
+                filter: Some(filter_of(record, None, !checked)),
+            },
+            db.dialect(),
+        )?,
     };
-    let statement = crate::render::delete(&ast, db.dialect())?;
     match db.__execute(statement).await? {
         0 if M::LOCK_VERSION.is_some() => Err(stale(record)),
         0 => Err(Error::NotFound { model: M::NAME }),
@@ -2252,9 +2337,39 @@ where
     Ok(stored)
 }
 
+/// The `SET` of a soft delete: the marker and `updated_at` take `now` (D215).
+fn soft_sets<M: Model>(marker: &'static str, now: Timestamp) -> Vec<(&'static str, Node)> {
+    let mut sets = vec![(marker, Node::Bind(stamp_bind::<M>(marker, now)))];
+    if M::RECORD_TIMESTAMPS {
+        for updated_at in M::UPDATED_AT.iter().copied() {
+            sets.push((updated_at, Node::Bind(stamp_bind::<M>(updated_at, now))));
+        }
+    }
+    sets
+}
+
+/// `delete_all`: `DELETE … WHERE`, or on a `#[soft_delete]` model one `UPDATE` setting
+/// the marker (and `updated_at`, and bumping a lock version) of the rows not yet marked.
 pub(crate) async fn delete_matching<M: Model, E: Executor>(
     query: SelectAst,
     db: &E,
+) -> Result<u64> {
+    delete_matching_mode::<M, E>(query, db, false).await
+}
+
+/// `force_delete_all`: a real `DELETE` on a `#[soft_delete]` model. The query's own
+/// soft-delete filter stays, so it removes the live rows; add `with_deleted()` for all.
+pub(crate) async fn force_delete_matching<M: Model, E: Executor>(
+    query: SelectAst,
+    db: &E,
+) -> Result<u64> {
+    delete_matching_mode::<M, E>(query, db, true).await
+}
+
+async fn delete_matching_mode<M: Model, E: Executor>(
+    query: SelectAst,
+    db: &E,
+    force: bool,
 ) -> Result<u64> {
     db.__report(&query.reports)?;
     let never = query.filter.as_ref().and_then(Node::truth) == Some(false);
@@ -2262,10 +2377,58 @@ pub(crate) async fn delete_matching<M: Model, E: Executor>(
     if never {
         return Ok(0);
     }
-    let ast = DeleteAst {
-        table: M::TABLE,
-        filter,
+    let statement = match M::SOFT_DELETE.filter(|_| !force) {
+        Some(marker) => {
+            let mut sets = soft_sets::<M>(marker, db.now());
+            if let Some(column) = M::LOCK_VERSION {
+                sets.push((column, bumped::<M>(column, &Bind::I32(0))));
+            }
+            crate::render::update(
+                &UpdateAst {
+                    table: M::TABLE,
+                    sets,
+                    filter,
+                    returning: Vec::new(),
+                },
+                db.dialect(),
+            )?
+        }
+        None => crate::render::delete(
+            &DeleteAst {
+                table: M::TABLE,
+                filter,
+            },
+            db.dialect(),
+        )?,
     };
-    let statement = crate::render::delete(&ast, db.dialect())?;
     db.__execute(statement).await
+}
+
+/// `restore`: an update that clears the marker (D215). Its hooks run (`before_update`,
+/// the update callbacks, commit hooks), validation does not; `updated_at` takes the clock,
+/// a lock version is checked and bumped, and a `counter_cache` counts the row in again.
+pub(crate) async fn restore_record<M, E>(record: M, db: &E) -> Result<M>
+where
+    M: Keyed + Writable,
+    E: Executor + Suits<M::Write>,
+{
+    let Some(marker) = M::SOFT_DELETE else {
+        return Err(Error::Configuration(format!(
+            "`{}` has no `#[soft_delete]` field",
+            M::NAME
+        )));
+    };
+    let logical = M::COLUMNS
+        .iter()
+        .find(|c| c.name == marker)
+        .map_or(LogicalType::Timestamp, |c| c.logical);
+    let mut changes = Changes::<M, OneRow>::for_record(record);
+    changes.skip_validation = true;
+    changes.sets.push((marker, Node::Bind(Bind::Null(logical))));
+    let counts = M::COUNTS;
+    let (stored, _) = changes.update_in(db).await?;
+    if counts {
+        stored.__count_parents(None, 1, db).await?;
+    }
+    Ok(stored)
 }

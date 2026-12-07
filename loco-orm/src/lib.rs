@@ -75,7 +75,7 @@ pub use load::{
 pub use migrate::reflect;
 pub use migrate::reflect::Reflect;
 pub use model::{
-    Callbacks, Column, Draft, Keyed, Model, Op, Record, Required, StiWithin, Writable,
+    Callbacks, Column, Draft, Keyed, Model, Op, Record, Required, SoftDelete, StiWithin, Writable,
 };
 pub use query::{
     exists, loaded_batches, not_exists, select, Batch, BatchOrder, Clause, Correlated, Grouped,
@@ -116,7 +116,9 @@ pub mod prelude {
     };
     pub use crate::load::RelationOps as _;
     pub use crate::migrate::reflect::Reflect as _;
-    pub use crate::model::{Keyed as _, Model as _, Record as _, Required as _, Writable as _};
+    pub use crate::model::{
+        Keyed as _, Model as _, Record as _, Required as _, SoftDelete as _, Writable as _,
+    };
     pub use crate::query::{Composed as _, InQuery as _, TableAlias as _};
     pub use crate::write::CounterCache as _;
 }
@@ -154,7 +156,7 @@ pub mod __private {
     };
     pub use crate::model::StiWithin;
     pub use crate::model::{
-        Callbacks, Column, ColumnInfo, Draft, FoundRow, Keyed, Model, Morph, MorphTo, Op, Writable,
+        Callbacks, Column, ColumnInfo, Draft, FoundRow, Keyed, Model, Morph, MorphTo, Op, SoftDelete, Writable,
     };
     pub use crate::query::ValuesOf;
     pub use crate::query::{requery, Query, Shaped};

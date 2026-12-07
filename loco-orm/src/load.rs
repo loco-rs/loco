@@ -290,7 +290,7 @@ pub fn default_hop_scope<M: Model>() -> HopScope {
     // reads the same condition in a preload, a join and a through hop (D126).
     if M::SCOPED {
         hop_scope_of(M::__default_scope(Query::<M>::raw()).into_ast())
-    } else if M::STI {
+    } else if M::STI || M::SOFT_DELETE.is_some() {
         hop_scope_of(Query::<M>::raw().into_ast())
     } else {
         HopScope::default()
@@ -990,6 +990,8 @@ where
 /// of its own (`Post::comments.with(Comment::author)`).
 pub struct Include<R, N = ()> {
     nested: N,
+    /// Read soft-deleted target rows too (`with_deleted`, §6.7).
+    deleted: bool,
     filter: Option<Node>,
     order: Vec<OrderAst>,
     /// Read from the parent statement's own JOIN (`Query::eager_load`, D174).
@@ -1001,6 +1003,7 @@ impl<R: Relation> Include<R, ()> {
     fn new() -> Self {
         Self {
             nested: (),
+            deleted: false,
             filter: None,
             order: Vec::new(),
             joined: false,
@@ -1022,11 +1025,22 @@ impl<R: Relation, N> Include<R, N> {
     pub fn with<P: Preload<R::Target>>(self, preload: P) -> Include<R, (P::Spec, N)> {
         Include {
             nested: (preload.into_load(), self.nested),
+            deleted: self.deleted,
             filter: self.filter,
             order: self.order,
             joined: self.joined,
             _relation: PhantomData,
         }
+    }
+
+    /// Load the soft-deleted target rows too (§6.7): the load without `deleted_at IS NULL`.
+    #[must_use]
+    pub const fn with_deleted(mut self) -> Self
+    where
+        R::Target: crate::model::SoftDelete,
+    {
+        self.deleted = true;
+        self
     }
 
     /// Load only the target rows matching a condition.
@@ -1082,7 +1096,13 @@ where
             // SQLite and 65535 on PostgreSQL. A parent's rows all come from its key's chunk.
             for chunk in unique.chunks(BIND_CHUNK) {
                 let mut columns = model_columns::<R::Target>();
-                let (mut ast, first) = chain_select::<R>(Vec::new());
+                let mut hops = R::hops();
+                if self.deleted && let Some(last) = hops.last_mut() {
+                    last.scope.filter =
+                        crate::query::lift_soft_node::<R::Target>(last.scope.filter.take());
+                }
+                let (mut ast, first) =
+                    chain_select_hops(&hops, <R::Target as Model>::TABLE, Vec::new());
                 columns.push(first.clone());
                 ast.columns = columns;
                 ast.and_filter(Node::In {
@@ -1319,6 +1339,14 @@ pub trait RelationOps: Relation {
         O: IntoOrder<Self::Target, I>,
     {
         Include::<Self, ()>::new().order_by(order)
+    }
+
+    /// Load the soft-deleted target rows too (§6.7).
+    fn with_deleted(self) -> Include<Self, ()>
+    where
+        Self::Target: crate::model::SoftDelete,
+    {
+        Include::<Self, ()>::new().with_deleted()
     }
 
     /// Source rows that have at least one related row (`EXISTS`).
