@@ -153,6 +153,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D189 | Unit LT: `locking_test` / `timestamp_test` remainder; `expect_lock_version`, `touch` on `#[morph_to]`, timestamps stamped before `before_create`, `check_instant_set` | see `decisions/D189.md` |
 | D186 | Unit I3: `record_timestamps` (`#[model(record_timestamps = false)]`, `.record_timestamps(bool)` on bulk writes), `sql::greatest` / `least`, `insert_many` / `upsert_many` on a has_many proxy and on `Query` (`create_with`), `Graph::belongs_to_both` and `belongs_to_morph`; 24 `insert_all_test` and 6 `autosave_association_test` rows ported, 13 `na` (3 MySQL-only R15; 10 R17: through bulk insert with ui probes, instrumentation names, unique-by columns, in-memory state), the rest `known_gap` | see `decisions/D186.md` |
 | D187 | Composite primary keys: `#[model(key = (a, b))]` with `Key = CompositeKey<(A, B)>` (tuple newtype, `Bind::Row`, `Keyed::KEY_COLUMNS`); relations over a composite key and `query_constraints` stay unbuilt. | SPEC §2.2 specified it, the macro refused it; many Rails rows address `Cpk::Book` / `Cpk::Order`. See `decisions/D187.md`. |
+| D192 | Unit TX: fallible `try_before_commit`/`try_after_commit`/`try_after_rollback` callbacks, `BEGIN IMMEDIATE` on SQLite; 20 transactions/transaction_callbacks rows ported, 1 na(R09), 12 gapped | see `decisions/D192.md` |
 
 ## D61 — Absent is a gap, not an exclusion (supersedes D60; reopens D47 and SPEC §11/§12 exclusions)
 
@@ -1227,3 +1228,7 @@ See `research/orm-eval/state/decisions/D186.md`.
 ## D187
 
 See `research/orm-eval/state/decisions/D187.md`.
+
+## D192
+
+See `research/orm-eval/state/decisions/D192.md`.

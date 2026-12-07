@@ -767,6 +767,9 @@ fn perturb(v: &Value) -> Value {
             }
             if let Some(Value::String(c)) = o.get("__exception") {
                 o.insert("__exception".into(), json!(format!("{c}Perturbed")));
+            } else if o.get("__exception") == Some(&Value::Null) {
+                // An anonymous exception class (`Class.new(StandardError)`) is recorded as null.
+                o.insert("__exception".into(), json!("AnonymousPerturbed"));
             } else if let Some(Value::String(d)) = o.get("__decimal") {
                 o.insert("__decimal".into(), json!(format!("{d}1")));
             } else if let Some(attrs) = o

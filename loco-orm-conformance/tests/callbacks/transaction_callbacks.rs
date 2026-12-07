@@ -666,27 +666,199 @@ macro_rules! after_commit_dedupe {
 after_commit_dedupe!(transaction_callbacks__test_created_callback_called_on_last_to_save_of_separate_instances_in_a_transaction);
 after_commit_dedupe!(transaction_callbacks__test_updated_callback_called_on_last_to_save_of_separate_instances_in_a_transaction);
 
-/// Commit and rollback callbacks cannot fail (`fn(&M, Op)`): a callback that raises, and the
-/// state a raise leaves behind, are not expressible (`commit-callback-writes`).
-macro_rules! fallible_callbacks {
-    ($($name:ident),*) => {$(
+// ---- raising commit and rollback callbacks (unit TX, D192) -----------------------------------
+//
+// `Chain::try_before_commit` / `try_after_commit` / `try_after_rollback` register callbacks that
+// may raise. The per-instance blocks of Rails (`@first.after_commit_block { fail "boom" }`) are
+// the plan `ar::tx::arm` sets for this test's thread; `who` is the record's id.
+
+use loco_orm_conformance::ar::tx::{self, Act, Plan, TxReply, TxTopic};
+
+async fn hooked_first(db: &Db) -> TxTopic {
+    TxTopic::find(Id::new(topics::FIRST), db).await.unwrap()
+}
+
+#[tokio::test]
+async fn transaction_callbacks__test_only_call_after_commit_on_create_after_transaction_commits_for_new_record_if_create_succeeds_creating_through_association(
+) {
+    let cx = Cx::isolated(FIXTURES).await;
+    drop(tx::take_events());
+    let topic = TxTopic::new()
+        .title("New topic")
+        .create(cx.db())
+        .await
+        .unwrap();
+    // `topic.replies.create` has no content: the reply is invalid and nothing commits.
+    let reply = topic
+        .assoc(TxTopic::replies)
+        .build(TxReply::new())
+        .create(cx.db())
+        .await;
+    match reply {
+        Err(Error::Validation(_)) => {}
+        other => panic!("a reply without content is invalid: {other:?}"),
+    }
+    check("L204", &tx::take_events());
+}
+
+#[tokio::test]
+async fn transaction_callbacks__test_after_commit_callback_should_not_swallow_errors() {
+    let cx = Cx::isolated(FIXTURES).await;
+    let first = hooked_first(cx.db()).await;
+    tx::arm(Plan {
+        commit: vec![(Some(topics::FIRST), Act::Raise("boom"))],
+        ..Plan::default()
+    });
+    // `Topic.transaction { @first.save! }`: the commit callback's error is the block's.
+    let block = cx
+        .db()
+        .transaction::<_, _, Error>(async |tx| first.change().update(tx).await)
+        .await;
+    check_err("L380", &block);
+}
+
+/// `first.save!; second.save!` of two new records inside one block, returning their ids as
+/// the block saw them (`assert_not_nil first.id`).
+async fn save_two_new(db: &Db, rollback: bool) -> (Option<i64>, Option<i64>, Result<(), Error>) {
+    let (mut first, mut second) = (None, None);
+    let block = db
+        .transaction::<_, _, Error>(async |tx| {
+            first = Some(*TxTopic::new().create(tx).await?.id.get());
+            second = Some(*TxTopic::new().create(tx).await?.id.get());
+            if rollback {
+                tx.set_rollback_only();
+            }
+            Ok(())
+        })
+        .await;
+    (first, second, block)
+}
+
+#[tokio::test]
+async fn transaction_callbacks__test_after_commit_callback_when_raise_should_not_restore_state() {
+    let cx = Cx::isolated(FIXTURES).await;
+    tx::arm(Plan {
+        commit: vec![(None, Act::Raise("boom"))],
+        ..Plan::default()
+    });
+    let (first, second, block) = save_two_new(cx.db(), false).await;
+    // The raise comes after the commit: both records stay saved, and keep their ids.
+    check("L396", &first);
+    check("L398", &second);
+    drop(block);
+    check("L402", &first);
+    check("L403", &second);
+    tx::arm(Plan::default());
+    let reloaded = TxTopic::find(Id::new(first.unwrap()), cx.db())
+        .await
+        .unwrap();
+    check("L404", &reloaded);
+}
+
+#[tokio::test]
+async fn transaction_callbacks__test_after_rollback_callback_should_not_swallow_errors_when_set_to_raise(
+) {
+    let cx = Cx::isolated(FIXTURES).await;
+    let first = hooked_first(cx.db()).await;
+    tx::arm(Plan {
+        rollback: vec![(Some(topics::FIRST), Act::Raise("error_class"))],
+        ..Plan::default()
+    });
+    let block = cx
+        .db()
+        .transaction::<_, _, Error>(async |tx| {
+            first.change().update(tx).await?;
+            // `raise ActiveRecord::Rollback`
+            tx.set_rollback_only();
+            Ok(())
+        })
+        .await;
+    check_err("L410", &block);
+}
+
+#[tokio::test]
+async fn transaction_callbacks__test_after_rollback_callback_when_raise_should_restore_state() {
+    let cx = Cx::isolated(FIXTURES).await;
+    tx::arm(Plan {
+        rollback: vec![(None, Act::Raise("error_class"))],
+        ..Plan::default()
+    });
+    let (first, second, block) = save_two_new(cx.db(), true).await;
+    check("L446", &first);
+    check("L448", &second);
+    match block {
+        Err(Error::Configuration(_)) => {}
+        other => panic!("the rollback callback's error ends the block: {other:?}"),
+    }
+    tx::arm(Plan::default());
+    // `assert_nil first.id`: a record is a value and keeps no state to restore, so the
+    // rolled-back save is observed as the row that is not there.
+    let db = cx.db();
+    let gone = async |id: Option<i64>| {
+        TxTopic::query()
+            .filter(TxTopic::id.eq(Id::new(id.unwrap())))
+            .first(db)
+            .await
+            .unwrap()
+            .map(|t| *t.id.get())
+    };
+    check("L453", &gone(first).await);
+    check("L454", &gone(second).await);
+}
+
+#[tokio::test]
+async fn transaction_callbacks__test_after_commit_chain_not_called_on_errors() {
+    let cx = Cx::isolated(FIXTURES).await;
+    let make = async || TxTopic::new().create(cx.db()).await.unwrap();
+    let (record_1, record_2, record_3) = (make().await, make().await, make().await);
+    tx::arm(Plan {
+        commit: vec![
+            (Some(*record_1.id.get()), Act::Raise("raise")),
+            (Some(*record_2.id.get()), Act::Push),
+            (Some(*record_3.id.get()), Act::Push),
+        ],
+        ..Plan::default()
+    });
+    let block = cx
+        .db()
+        .transaction::<_, _, Error>(async |tx| {
+            record_1.change().update(tx).await?;
+            record_2.change().update(tx).await?;
+            record_3.change().update(tx).await?;
+            Ok(())
+        })
+        .await;
+    // `rescue # From record_1.after_commit`
+    drop(block);
+    check("L486", &tx::take_log());
+}
+
+// ---- the other known gaps (unit D2, D163) -----------------------------------------------------
+
+/// A commit callback that saves (`commit-callback-writes`), and the `after_create { save! }` of
+/// `ReplyWithCallbacks`, whose hook has no executor to write with (`callback-writes`).
+macro_rules! known_gap_row {
+    ($slug:literal, $($name:ident),*) => {$(
         #[tokio::test]
         async fn $name() {
-            if known_gap(OracleDialect::Sqlite, "commit-callback-writes")
-                || known_gap(OracleDialect::Postgres, "commit-callback-writes")
-            {
+            if known_gap(OracleDialect::Sqlite, $slug) || known_gap(OracleDialect::Postgres, $slug) {
                 return;
             }
-            unreachable!("a commit callback cannot fail");
+            unreachable!(concat!("known gap: ", $slug));
         }
     )*};
 }
 
-fallible_callbacks!(
-    transaction_callbacks__test_before_commit_exception_should_pop_transaction_stack,
-    transaction_callbacks__test_after_commit_callback_should_not_swallow_errors,
-    transaction_callbacks__test_after_commit_callback_when_raise_should_not_restore_state,
-    transaction_callbacks__test_after_rollback_callback_should_not_swallow_errors_when_set_to_raise,
-    transaction_callbacks__test_after_rollback_callback_when_raise_should_restore_state,
-    transaction_callbacks__test_after_commit_chain_not_called_on_errors
+known_gap_row!(
+    "commit-callback-writes",
+    transaction_callbacks__test_after_commit_callback_should_not_rollback_state_that_already_been_succeeded
+);
+known_gap_row!(
+    "callback-writes",
+    transaction_callbacks__test_only_call_after_commit_on_create_and_doesnt_leaky
+);
+known_gap_row!(
+    "after-commit-dedupe",
+    transaction_callbacks__test_destroyed_callback_called_on_destroyed_instance_when_preceded_in_transaction_by_save_from_separate_instance,
+    transaction_callbacks__test_destroyed_callbacks_called_on_destroyed_instance_even_when_followed_by_update_from_separate_instances_in_a_transaction
 );

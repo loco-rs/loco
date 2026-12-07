@@ -413,8 +413,8 @@ impl<E: Executor> Executor for Cached<'_, E> {
         }
     }
 
-    fn __defer(&self, deferred: Deferred) {
-        self.inner.__defer(deferred);
+    fn __defer(&self, deferred: Deferred) -> Result<()> {
+        self.inner.__defer(deferred)
     }
 
     fn __in_transaction(&self) -> bool {

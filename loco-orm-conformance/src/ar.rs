@@ -12,6 +12,7 @@ use loco_orm::prelude::*;
 
 /// Unit LT (D189): the `locking_test` / `timestamp_test` remainder models (`src/ar/lt.rs`).
 pub mod lt;
+pub mod tx;
 
 /// `accounts`, without the 63-character `aaaa…` column.
 ///

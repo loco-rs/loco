@@ -3767,3 +3767,27 @@ fn before_create(new: &mut Draft<'_, Self>) -> Result<()> {
 
 A `counter_cache` count (up or down) also moves the parent's lock version, and a parent deleted with its `dependent` children checks its own version first. `tests/lt_features.rs` runs this page on SQLite and Postgres (`guide_lt_page`).
 
+## 94. Commit and rollback callbacks that fail, `BEGIN IMMEDIATE` (TX, D192)
+
+A Rails `after_commit { raise }` is not swallowed: the exception leaves the `save!` or the
+`transaction` block that committed. The chain registers such callbacks with
+`try_before_commit`, `try_after_commit` and `try_after_rollback`. A `before_commit` error rolls
+the transaction back and is the write's error. An `after_commit` error comes after the commit
+(the row is stored) and stops the chain: the callbacks that would run after it do not.
+An `after_rollback` error is the error of the block that rolled back (`set_rollback_only`); a
+block that returned its own `Err` keeps that error, and every `after_rollback` still runs.
+`after_commit` and `after_rollback` stay infallible for a callback that cannot fail.
+
+On SQLite a transaction begins with `BEGIN IMMEDIATE`, as Rails' SQLite adapter does, so the
+write lock is taken first and a read-then-write transaction cannot fail on the upgrade.
+
+```rust,ignore
+impl Callbacks for Note {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain
+            .try_before_commit(|note, _| check_budget(note)) // Err: rolled back
+            .try_after_commit(|note, _| notify(note))       // Err: after the commit
+            .try_after_rollback(|note, _| cleanup(note));   // Err: the block's error
+    }
+}
+```

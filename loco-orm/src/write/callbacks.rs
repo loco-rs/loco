@@ -40,7 +40,7 @@ pub type Gate<M> = Box<dyn Fn(&M) -> Result<()> + Send + Sync>;
 /// An `around_destroy` callback.
 pub type AroundDestroy<M> = Box<dyn Fn(&M) -> Result<Finish<M>> + Send + Sync>;
 /// An `after_commit` / `after_rollback` callback.
-pub type Settled<M> = Box<dyn Fn(&M, Op) + Send + Sync>;
+pub type Settled<M> = Box<dyn Fn(&M, Op) -> Result<()> + Send + Sync>;
 
 /// The callbacks of one model, built once by [`Callbacks::callbacks`](crate::model::Callbacks::callbacks).
 pub struct Chain<M: Model> {
@@ -251,6 +251,18 @@ impl<M: Model> Chain<M> {
         &mut self,
         callback: impl Fn(&M, Op) + Send + Sync + 'static,
     ) -> &mut Self {
+        self.try_before_commit(move |row, op| {
+            callback(row, op);
+            Ok(())
+        })
+    }
+
+    /// `before_commit` that may raise: an `Err` rolls the transaction back and is the
+    /// error of the write (or of the transaction block) that was committing.
+    pub fn try_before_commit(
+        &mut self,
+        callback: impl Fn(&M, Op) -> Result<()> + Send + Sync + 'static,
+    ) -> &mut Self {
         self.before_commit.push((Vec::new(), Box::new(callback)));
         self
     }
@@ -261,12 +273,31 @@ impl<M: Model> Chain<M> {
         on: &[Op],
         callback: impl Fn(&M, Op) + Send + Sync + 'static,
     ) -> &mut Self {
-        self.before_commit.push((on.to_vec(), Box::new(callback)));
+        self.before_commit.push((
+            on.to_vec(),
+            Box::new(move |row, op| {
+                callback(row, op);
+                Ok(())
+            }),
+        ));
         self
     }
 
     /// `after_commit`, for every write: the order is the reverse of the registration.
     pub fn after_commit(&mut self, callback: impl Fn(&M, Op) + Send + Sync + 'static) -> &mut Self {
+        self.try_after_commit(move |row, op| {
+            callback(row, op);
+            Ok(())
+        })
+    }
+
+    /// `after_commit` that may raise: the transaction has committed, and the error is the
+    /// error of the write or block that committed it. The callbacks after it do not run
+    /// (Rails: the exception unwinds the chain).
+    pub fn try_after_commit(
+        &mut self,
+        callback: impl Fn(&M, Op) -> Result<()> + Send + Sync + 'static,
+    ) -> &mut Self {
         self.after_commit.push((Vec::new(), Box::new(callback)));
         self
     }
@@ -278,7 +309,13 @@ impl<M: Model> Chain<M> {
         on: &[Op],
         callback: impl Fn(&M, Op) + Send + Sync + 'static,
     ) -> &mut Self {
-        self.after_commit.push((on.to_vec(), Box::new(callback)));
+        self.after_commit.push((
+            on.to_vec(),
+            Box::new(move |row, op| {
+                callback(row, op);
+                Ok(())
+            }),
+        ));
         self
     }
 
@@ -287,8 +324,16 @@ impl<M: Model> Chain<M> {
         &mut self,
         callback: impl Fn(&M, Op) + Send + Sync + 'static,
     ) -> &mut Self {
-        self.after_commit
-            .insert(0, (Vec::new(), Box::new(callback)));
+        self.after_commit.insert(
+            0,
+            (
+                Vec::new(),
+                Box::new(move |row, op| {
+                    callback(row, op);
+                    Ok(())
+                }),
+            ),
+        );
         self
     }
 
@@ -296,6 +341,18 @@ impl<M: Model> Chain<M> {
     pub fn after_rollback(
         &mut self,
         callback: impl Fn(&M, Op) + Send + Sync + 'static,
+    ) -> &mut Self {
+        self.try_after_rollback(move |row, op| {
+            callback(row, op);
+            Ok(())
+        })
+    }
+
+    /// `after_rollback` that may raise: every callback still runs, and the first error is
+    /// the error of the block that rolled back (a block's own error wins over it).
+    pub fn try_after_rollback(
+        &mut self,
+        callback: impl Fn(&M, Op) -> Result<()> + Send + Sync + 'static,
     ) -> &mut Self {
         self.after_rollback.push((Vec::new(), Box::new(callback)));
         self
@@ -307,7 +364,13 @@ impl<M: Model> Chain<M> {
         on: &[Op],
         callback: impl Fn(&M, Op) + Send + Sync + 'static,
     ) -> &mut Self {
-        self.after_rollback.push((on.to_vec(), Box::new(callback)));
+        self.after_rollback.push((
+            on.to_vec(),
+            Box::new(move |row, op| {
+                callback(row, op);
+                Ok(())
+            }),
+        ));
         self
     }
 
@@ -459,34 +522,38 @@ impl<M: Model> Chain<M> {
     }
 
     #[doc(hidden)]
-    pub fn __committed(&self, row: &M, op: Op) {
-        self.settled(&self.after_commit, row, op);
+    pub fn __committed(&self, row: &M, op: Op) -> Result<()> {
+        self.settled(&self.after_commit, row, op)
     }
 
     #[doc(hidden)]
-    pub fn __rolled_back(&self, row: &M, op: Op) {
-        self.settled(&self.after_rollback, row, op);
+    pub fn __rolled_back(&self, row: &M, op: Op) -> Result<()> {
+        self.settled(&self.after_rollback, row, op)
     }
 
     #[doc(hidden)]
-    pub fn __before_committed(&self, row: &M, op: Op) {
+    pub fn __before_committed(&self, row: &M, op: Op) -> Result<()> {
         for (on, callback) in &self.before_commit {
             if on.is_empty() || on.contains(&op) {
-                callback(row, op);
+                callback(row, op)?;
             }
         }
+        Ok(())
     }
 
-    fn settled(&self, list: &[(Vec<Op>, Settled<M>)], row: &M, op: Op) {
+    /// Run the list in Rails' order. The first error stops the chain.
+    fn settled(&self, list: &[(Vec<Op>, Settled<M>)], row: &M, op: Op) -> Result<()> {
         let run = |(on, callback): &(Vec<Op>, Settled<M>)| {
             if on.is_empty() || on.contains(&op) {
-                callback(row, op);
+                callback(row, op)
+            } else {
+                Ok(())
             }
         };
         if self.commit_in_order {
-            list.iter().for_each(run);
+            list.iter().try_for_each(run)
         } else {
-            list.iter().rev().for_each(run);
+            list.iter().rev().try_for_each(run)
         }
     }
 }

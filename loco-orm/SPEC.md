@@ -1925,6 +1925,7 @@ impl Error { pub const fn aborted<M: Model>(op: Op) -> Error; }   // Error::Abor
   `on:`), in Rails' order; `after_commit` / `after_rollback` in reverse registration order
   unless `commit_in_definition_order()`. A callback halts by returning `Err`; an `around_*`
   callback returns the closure that is its after half. The five functions above run first.
+  `try_before_commit`, `try_after_commit`, `try_after_rollback` register callbacks that may return `Err` (D192): a `before_commit` error rolls the transaction back and is the write's error; an `after_commit` error is returned after the commit and stops the chain; an `after_rollback` error is returned when the block itself returned `Ok`. SQLite transactions begin with `BEGIN IMMEDIATE` (Rails' default).
 - `#[model(callbacks)]` requires `impl Callbacks for M` (a missing impl is a compile error)
   and makes the model's `Write` `MultiStatement`: a hooked model's write runs in a
   transaction, so that an `after_write` error can take the statement back. On a
