@@ -212,7 +212,7 @@ async fn guide_foreign_key_page(db: &Db) -> Result<()> {
     Item::new().shop_ref(shop.id).name("i").create(db).await?;
     let found = Shop::query().with(Shop::items).one(db).await?;
     assert_eq!(found.items().len(), 1);
-    assert_eq!(shop.assoc(Shop::items).all(db).await?.len(), 1);
+    assert_eq!(Shop::query().with(Shop::items).all(db).await?.len(), 1);
     Ok(())
 }
 
