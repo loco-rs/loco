@@ -68,12 +68,12 @@ ol.next li{margin-bottom:8px}
   <div class="wrap">
     <div class="top">
       <div>
-        <h1>Verify 55 is green: <code>reorder</code> inside a relation scope, preloading rows you hold</h1>
-        <p class="lede">Verify 55 passed every tier on 7 December. Since verify 54: EG finished the eager-loading remainder; a <code>reorder</code> inside a relation&#39;s scope now replaces the link&#39;s default order, as in Rails. AS finished the associations remainder: the rows left there need relations over a composite key or a preloader that reuses records already loaded, and two new units are building exactly those. It passes 2,984 of Rails&#39; ActiveRecord behaviour tests on SQLite and 3,035 on Postgres, up from 2,970 and 3,021.</p>
+        <h1>Verify 56 is green: has_many through finished, and a scoring bug fixed</h1>
+        <p class="lede">Verify 56 passed every tier on 7 December. Since verify 55: HT finished the has_many-through remainder after three review rounds. A through relation can keep a counter cache and write a polymorphic source; <code>reorder</code> and <code>unscope</code> work inside a through chain; <code>DISTINCT</code> is taken only from the chain&#39;s head, as in Rails; and writes through a read replica still do not compile. Separately, the scoring script never counted the probes that prove a misuse does not compile (decision D211). That is fixed, which raised the recorded numbers without any new behaviour; the KPI table and log show both. It passes 3,061 of Rails&#39; ActiveRecord behaviour tests on SQLite and 3,112 on Postgres.</p>
       </div>
       <div>
-        <div class="key"><b>~62%</b><span>of the whole project done (estimate: Rails tests passing are 77%, the SQL writer is done, the API audit fixes are merged, Loco runs on the ORM; the maturity rounds have not started).</span></div>
-        <p class="asof">As of 7 December 2026, 09:45 UTC. Numbers are from numbered verify 55 (every tier green). Branch claude/zen-cerf-rrf4oa.</p>
+        <div class="key"><b>~64%</b><span>of the whole project done (estimate: Rails tests passing are 79%, the SQL writer is done, the API audit fixes are merged, Loco runs on the ORM; the maturity rounds have not started).</span></div>
+        <p class="asof">As of 7 December 2026, 11:15 UTC. Numbers are from numbered verify 56 (every tier green). Branch claude/zen-cerf-rrf4oa.</p>
       </div>
     </div>
     <div class="route" aria-label="Phase route"><div class="stops" id="stops"></div></div>
@@ -98,16 +98,15 @@ ol.next li{margin-bottom:8px}
 <section class="band soft">
   <div class="wrap cols">
     <div>
-      <h2>KPIs at verify 55</h2>
+      <h2>KPIs at verify 56</h2>
       <div class="scroll"><table><thead><tr><th>#</th><th>KPI</th><th>Now</th><th></th></tr></thead><tbody id="kpis"></tbody></table></div>
     </div>
     <div>
       <h2>What happens next</h2>
       <ol class="next">
-        <li>HT (has_many through): round 2 in review. It uses HM&#39;s <code>unscope</code> and EG&#39;s reordering, and adds a test for <code>reorder</code> in the last hop of a through chain.</li>
-        <li>CR (new): <code>belongs_to</code> and <code>has_many</code> over a composite key, and <code>primary_key:</code> on a relation. About 95 gapped rows wait on these.</li>
-        <li>PL (new): a standalone preloader that reuses records already loaded, statement grouping across models, and polymorphic links that may be empty.</li>
-        <li>Owner decision pending: one <code>has_many</code> test needs a <code>colleges</code> table, which changes the protected recording checksums.</li>
+        <li>Merging next, as one batch: PL (a preloader that reuses rows already loaded, optional polymorphic links), SD (Rails&#39; second test database in the harness, the <code>colleges</code> test), KA (the last Arel rows).</li>
+        <li>Running: CR (relations over a composite key), AU (autosave of unsaved children, association callbacks), UP (a probe for each of 259 unproven &ldquo;does not compile&rdquo; claims), FG (the 33-feature map and guide coverage), JS (joins inside relation scopes), SO (soft delete, specified but never built).</li>
+        <li>A watchdog checks every unit every 20 minutes; a unit quiet for 30 minutes is woken.</li>
       </ol>
       <p class="asof" style="margin-top:14px">Work now fans out to about ten Sonnet cloud sessions on their own machines and branches (D117), merged here; Sonnet floor 70% of output tokens. Every unit is read by an Opus reviewer before merge (D135).</p>
     </div>
@@ -142,16 +141,16 @@ ol.next li{margin-bottom:8px}
   ];
   document.getElementById("stops").innerHTML=stops.map(s=>`<div class="stop ${s[2]||""}"><i></i><b>${s[0]}</b><span>${s[1]}</span></div>`).join("");
 
-  const hist=[[16,258,277],[17,274,302],[18,350,368],[20,400,419],[21,443,460],[22,464,481],[23,508,525],[24,532,549],[25,581,null],[27,582,599],[29,614,629],[30,673,688],[31,692,707],[32,703,718],[33,787,804],[35,1223,1238],[36,1699,1743],[37,1963,2008],[38,2088,2133],[39,2238,2284],[40,2307,2353],[41,2407,2453],[42,2478,2524],[43,2518,2564],[44,2562,2608],[45,2573,2619],[46,2637,2686],[47,2677,2726],[48,2690,2738],[49,2744,2791],[50,2813,2860],[51,2858,2905],[52,2909,2958],[53,2943,2994],[54,2970,3021],[55,2984,3035]];
-  const W=560,H=240,pl=40,pr=12,pt=12,pb=28,maxY=3100;
-  const x=v=>pl+(v-16)/(56-16)*(W-pl-pr), y=v=>pt+(1-v/maxY)*(H-pt-pb);
+  const hist=[[16,258,277],[17,274,302],[18,350,368],[20,400,419],[21,443,460],[22,464,481],[23,508,525],[24,532,549],[25,581,null],[27,582,599],[29,614,629],[30,673,688],[31,692,707],[32,703,718],[33,787,804],[35,1223,1238],[36,1699,1743],[37,1963,2008],[38,2088,2133],[39,2238,2284],[40,2307,2353],[41,2407,2453],[42,2478,2524],[43,2518,2564],[44,2562,2608],[45,2573,2619],[46,2637,2686],[47,2677,2726],[48,2690,2738],[49,2744,2791],[50,2813,2860],[51,2858,2905],[52,2909,2958],[53,2943,2994],[54,2970,3021],[55,2984,3035],[56,3061,3112]];
+  const W=560,H=240,pl=40,pr=12,pt=12,pb=28,maxY=3200;
+  const x=v=>pl+(v-16)/(57-16)*(W-pl-pr), y=v=>pt+(1-v/maxY)*(H-pt-pb);
   let g=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="KPI 2 passing tests per verify, rising from 258 at verify 16 to 2,690 SQLite and 2,738 Postgres at verify 48">`;
   for(const t of [0,1000,2000,3000]) g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(t)}" y2="${y(t)}" stroke="var(--rule)"/><text x="${pl-6}" y="${y(t)+4}" text-anchor="end">${t}</text>`;
   for(const v of [16,22,28,34,40]) g+=`<text x="${x(v)}" y="${H-8}" text-anchor="middle">v${v}</text>`;
   const line=(i,c)=>`<polyline fill="none" stroke="${c}" stroke-width="2.5" points="${hist.filter(h=>h[i]!=null).map(h=>x(h[0])+","+y(h[i])).join(" ")}"/>`;
   g+=line(1,"var(--now)")+line(2,"var(--go)");
-  g+=`<text x="${x(55)}" y="${H-8}" text-anchor="middle">7 Dec</text>`;
-  g+=`<text x="${x(55)-4}" y="${y(3035)-8}" text-anchor="end" style="fill:var(--ink);font-weight:700">3,035 / 2,984</text></svg>`;
+  g+=`<text x="${x(56)}" y="${H-8}" text-anchor="middle">7 Dec</text>`;
+  g+=`<text x="${x(56)-4}" y="${y(3112)-8}" text-anchor="end" style="fill:var(--ink);font-weight:700">3,112 / 3,061</text></svg>`;
   document.getElementById("chart").innerHTML=g;
 
   const areas=[
@@ -167,11 +166,11 @@ ol.next li{margin-bottom:8px}
   document.getElementById("areas").innerHTML=areas.map(a=>`<tr><td><b>${a[0]}</b><div style="font-size:14px;color:var(--mute)">${a[2]}</div></td><td style="white-space:nowrap">${a[1]}</td><td><div class="bar"><div style="width:${a[3]}%"></div></div></td></tr>`).join("");
 
   const kpis=[
-    [1,"SQL matches Arel","SQLite 92.4%, Postgres 94.4%","not"],
-    [2,"Behaviour matches ActiveRecord","SQLite 2,984/3,884 (76.8%), Postgres 3,035/3,921 (77.4%)","not"],
+    [1,"SQL matches Arel","SQLite 153/158 (96.8%), Postgres 160/162 (98.8%); was 92.4% / 94.4% before the D211 scoring fix","not"],
+    [2,"Behaviour matches ActiveRecord","SQLite 3,061/3,874 (79.0%), Postgres 3,112/3,911 (79.6%); verify 55 re-scored under D211 was 3,038 / 3,089, so HT added 23 on each","not"],
     [3,"“Not applicable” is honest","7/167 disagree (4.2%), target ≤5%","met"],
-    [4,"No hollow tests","0 of 3,707 pass on corrupted recordings","met"],
-    [5,"Mistakes are compile errors","160/160 rejected, each for its own reason (a lint checks the error, D167)","met"],
+    [4,"No hollow tests","0 of 3,696 ported tests pass on corrupted recordings","met"],
+    [5,"Mistakes are compile errors","162/162 rejected, each for its own reason (a lint checks the error, D167)","met"],
     [10,"Stable and ratcheted","Ratchet ok: baseline set at verify 31, every guard change has a decision","met"],
     ["6–9, 11–16","Ruby idioms, guide, mutation, newcomer, end state, maturity","Measured at later gates","nm"]
   ];
@@ -179,6 +178,7 @@ ol.next li{margin-bottom:8px}
   document.getElementById("kpis").innerHTML=kpis.map(k=>`<tr><td class="n">${k[0]}</td><td>${k[1]}<div style="font-size:14px;color:var(--mute)">${k[2]}</div></td><td></td><td><span class="st ${k[3]}">${lab[k[3]]}</span></td></tr>`).join("");
 
   const units=[
+    ["HT — has_many through","Through counter cache with <code>dependent</code>, polymorphic source writers, <code>SUM</code>/<code>AVG(DISTINCT)</code>, <code>reorder</code>/<code>unscope</code> in a through chain, <code>DISTINCT</code> from the head only.","24 rows"],
     ["AS — associations","Preloading rows already held, documented with what it does not yet do; the rest wait on CR and PL.","2 rows"],
     ["EG — eager loading","A <code>reorder</code> in a relation&#39;s scope replaces the link&#39;s default order; eager-loading remainders.","13 rows"],
     ["HM — has_many","A relation scope&#39;s <code>unscope</code> of a column or clause acts on the target&#39;s default scope.","17 rows"],
@@ -238,6 +238,7 @@ ol.next li{margin-bottom:8px}
   document.getElementById("units").innerHTML=units.map(u=>`<div class="unit"><h3>${u[0]}</h3><span class="st met">${u[2]}</span><p>${u[1]}</p></div>`).join("");
 
   const log=[
+    ["verify 56","Green. HT (D202) merged after three review rounds. Scoring fix D211: compile-fail probes were never read as passing (colour codes, file names); loco-orm test results were never read for the feature list; KPI 4 now counts only ported tests. KPI 1: 153/158, 160/162. KPI 2: 3,061 / 3,112 (+23 each over 55 re-scored). KPI 4: 0 of 3,696. KPI 5: 162/162. PL, SD and KA accepted; FG, JS and SO started."],
     ["verify 55","Green. EG (D203) and AS (D204) merged, each verified on its own. KPI 2: 2,984 / 3,035 (76.8% / 77.4%). KPI 4: 0 of 3,707 hollow. KPI 5: 160/160. HT round 2 in review; CR (D206) and PL (D207) started."],
     ["verify 54","Green. AB (D200) and HM (D201) merged after review rounds; ruling D205 on what a not-applicable row cites. KPI 2: 2,970 / 3,021 (76.4% / 77.0%). KPI 4: 0 of 3,697 hollow. KPI 5: 160/160. EG accepted; HT waiting on HM and EG; AS porting."],
     ["verify 53","Green. RT (D199) merged after two review rounds; a reviewer objection to <code>find_or_create_by</code> was withdrawn after checking Rails 8.1. KPI 2: 2,943 / 2,994 (75.7% / 76.3%). KPI 4: 0 of 3,696 hollow. KPI 5: 159/159. AB and HM sent back; HT and EG porting."],

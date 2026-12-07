@@ -144,8 +144,12 @@ def kpi_rows(rows, vdir, state):
     if v("perturb.txt") and os.path.exists(v("perturb.txt")):
         res = O.parse_libtest(v("perturb.txt"))
         skipped = O.oracle_skips(v("oracle-perturb.jsonl"))  # skip-only tests check nothing to corrupt
-        hollow = sorted(n for n, r in res.items() if r == "ok" and n in ids and n not in skipped)
-        out[4] = (f"{len(hollow)} of {sum(n in ids for n in res)} still pass", verdict([not hollow]))
+        # Only ported rows read the oracle; compile-fail probes (and the probes of na rows) never do,
+        # so perturbing it cannot fail them (D211). KPI 4 is about the ported tests.
+        ported = {r["id"] for r in rows if (O.parse_status(r["status"]) or ("",))[0] == "port"}
+        live = {n for n in res if n in ported}
+        hollow = sorted(n for n in live if res[n] == "ok" and n not in skipped)
+        out[4] = (f"{len(hollow)} of {len(live)} still pass", verdict([not hollow]))
     else:
         out[4] = (NYM, NYM)
 

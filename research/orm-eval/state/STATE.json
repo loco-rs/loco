@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "verify 55 green (EG+AS); HT round 2 in review; CR D206, PL D207 running",
+  "step": "verify 56 green (HT + D211 scoring); next: merge PL+SD+KA batch",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -452,7 +452,7 @@
       "decision": "D201"
     },
     "HT": {
-      "status": "accepted round 3 (b3517595), merged locally ab3a9307, verifying (verify 56)",
+      "status": "merged ab3a9307 (verify 56 green)",
       "decision": "D202"
     },
     "EG": {
@@ -494,11 +494,15 @@
     "JS": {
       "status": "running session_01GMTEThr5w8ZCiXXyk5Tt4J (scope joins, self-join eager load, guide 114)",
       "decision": "D214"
+    },
+    "SO": {
+      "status": "running session_01GMTETiEJfX8uwdh5HCHcgj (soft delete per SPEC 6.7, guide 115)",
+      "decision": "D215"
     }
   },
   "parked": false,
   "fix_rounds": {},
-  "last_green": 55,
+  "last_green": 56,
   "batch_size": 1000,
   "open_decisions": [],
   "probes": {
@@ -549,6 +553,6 @@
     "url": "https://claude.ai/artifact/QZUpbosLoFdNLrWmRnLazw"
   },
   "verify_34": "failed: V4 hung 3.5h in associations (Postgres) after has_one test_create failed (pre-known_gap commit 437ef87); killed. Harness hang fix delegated as D132.",
-  "next_decision": "D215",
+  "next_decision": "D216",
   "verify_note": "Verify needs CARGO_BUILD_JOBS=1 since CK: conformance lib + lib-test compiled concurrently exceed 15GB (SIGKILL). Shrinking the conformance crate is a batch-boundary item."
 }
