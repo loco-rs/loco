@@ -8,7 +8,7 @@
 //! counterpart: a loaded accessor is a compile-time guarantee (R01).
 use crate::common::{gap, relation};
 use loco_orm_conformance::ar::assoc::e3;
-use loco_orm_conformance::ar::cr::{ShBlogPost, ShComment};
+use loco_orm_conformance::ar::cr::{CrBook, ShBlogPost, ShComment};
 use loco_orm_conformance::ar::assoc::e4::{self, Job, Person as E4Person};
 use loco_orm_conformance::ar::assoc::e4::{FirmPk, WideAccount};
 use loco_orm_conformance::ar::assoc::f1;
