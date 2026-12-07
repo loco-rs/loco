@@ -424,9 +424,9 @@ area = "associations"
 ruby = "test_association_primary_key_raises_when_missing_primary_key"
 class = "ReflectionTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["was:na(R10)", "hb:was:deferred(association-reflection)", "spec:type-guaranteed:keyed-target"]
+status = "port"
+decision = "D218"
+tags = ["hb:was:deferred(association-reflection)"]
 
 [[test]]
 id = "reflection__test_active_record_primary_key"
@@ -446,9 +446,9 @@ area = "associations"
 ruby = "test_active_record_primary_key_raises_when_missing_primary_key"
 class = "ReflectionTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["was:na(R10)", "hb:was:deferred(association-reflection)", "spec:type-guaranteed:keyed-target"]
+status = "port"
+decision = "D218"
+tags = ["hb:was:deferred(association-reflection)"]
 
 [[test]]
 id = "reflection__test_type"

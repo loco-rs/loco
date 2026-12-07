@@ -4,10 +4,12 @@
 //! `foreign_key`, `association_primary_key`, `active_record_primary_key` and `join_table` the
 //! link's columns; a `refute_predicate` records the negation.
 #![allow(non_snake_case)]
-use loco_orm::habtm_join_table;
 use loco_orm::load::chain_of;
-use loco_orm::RelationInfo;
+use loco_orm::{RelColumn, RelationInfo};
+use loco_orm_conformance::ar::assoc::a2;
 use loco_orm_conformance::ar::assoc::f1::Comment;
+use loco_orm_conformance::ar::hm::{HmClient, HmFirm, RAISING_CLIENT};
+use std::sync::atomic::Ordering;
 use loco_orm_conformance::ar::assoc::hb::*;
 use loco_orm_conformance::ar::assoc::n1;
 use loco_orm_conformance::ar::assoc::n1::Hotel;
@@ -45,9 +47,9 @@ async fn reflection__test_has_one_reflection() {
 #[tokio::test]
 async fn reflection__test_belongs_to_inferred_foreign_key_from_assoc_name() {
     let _cx = Cx::new(&[]).await;
-    check("L296", &info(Company::foo).foreign_key);
-    check("L298", &info(Company::bar).foreign_key);
-    check("L300", &info(Company::baz).foreign_key);
+    check("L296", &info(Company::foo).foreign_key.map(RelColumn::name));
+    check("L298", &info(Company::bar).foreign_key.map(RelColumn::name));
+    check("L300", &info(Company::baz).foreign_key.map(RelColumn::name));
 }
 
 #[tokio::test]
@@ -91,10 +93,10 @@ async fn reflection__test_nested() {
 #[tokio::test]
 async fn reflection__test_association_primary_key() {
     let _cx = Cx::new(&[]).await;
-    check("L445", &info(Author::posts).association_primary_key);
-    check("L446", &info(Author::essay).association_primary_key);
-    check("L447", &info(Essay::writer).association_primary_key);
-    check("L450", &info(Author::subscribers).association_primary_key);
+    check("L445", &info(Author::posts).association_primary_key.map(RelColumn::name));
+    check("L446", &info(Author::essay).association_primary_key.map(RelColumn::name));
+    check("L447", &info(Essay::writer).association_primary_key.map(RelColumn::name));
+    check("L450", &info(Author::subscribers).association_primary_key.map(RelColumn::name));
     check(
         "L451",
         &info(Author::essay_category).association_primary_key,
@@ -112,7 +114,7 @@ async fn reflection__test_active_record_primary_key() {
         "L466",
         &info(Subscriber::subscriptions).active_record_primary_key,
     );
-    check("L467", &info(Author::essay).active_record_primary_key);
+    check("L467", &info(Author::essay).active_record_primary_key.map(RelColumn::name));
 }
 
 #[tokio::test]
@@ -127,15 +129,15 @@ async fn reflection__test_collection_association() {
 #[tokio::test]
 async fn reflection__test_foreign_key() {
     let _cx = Cx::new(&[]).await;
-    check("L521", &info(Author::posts).foreign_key);
-    check("L522", &info(Post::categorizations).foreign_key);
-    check("L523", &info(FirstPost::comment_with_inverse).foreign_key);
+    check("L521", &info(Author::posts).foreign_key.map(RelColumn::name));
+    check("L522", &info(Post::categorizations).foreign_key.map(RelColumn::name));
+    check("L523", &info(FirstPost::comment_with_inverse).foreign_key.map(RelColumn::name));
 }
 
 #[tokio::test]
 async fn reflection__test_foreign_key_is_inferred_from_model_name() {
     let _cx = Cx::new(&[]).await;
-    check("L527", &info(Post::comments).foreign_key);
+    check("L527", &info(Post::comments).foreign_key.map(RelColumn::name));
 }
 
 #[tokio::test]
@@ -150,34 +152,22 @@ async fn reflection__test_symbol_for_class_name() {
 #[tokio::test]
 async fn reflection__test_join_table() {
     let _cx = Cx::new(&[]).await;
-    check("L554", &habtm_join_table("categories", "products"));
-    check("L559", &habtm_join_table("products", "categories"));
+    check("L554", &info(JtProduct::categories).join_table);
+    check("L559", &info(JtCategory::products).join_table);
 }
 
 #[tokio::test]
 async fn reflection__test_join_table_with_common_prefix() {
     let _cx = Cx::new(&[]).await;
-    check(
-        "L569",
-        &habtm_join_table("catalog_categories", "catalog_products"),
-    );
-    check(
-        "L574",
-        &habtm_join_table("catalog_products", "catalog_categories"),
-    );
+    check("L569", &info(PrefixProduct::categories).join_table);
+    check("L574", &info(PrefixCategory::products).join_table);
 }
 
 #[tokio::test]
 async fn reflection__test_join_table_with_different_prefix() {
     let _cx = Cx::new(&[]).await;
-    check(
-        "L584",
-        &habtm_join_table("catalog_categories", "content_pages"),
-    );
-    check(
-        "L589",
-        &habtm_join_table("content_pages", "catalog_categories"),
-    );
+    check("L584", &info(ContentPage::categories).join_table);
+    check("L589", &info(CatalogCategory::pages).join_table);
 }
 
 #[tokio::test]
@@ -511,6 +501,14 @@ async fn associations__has_and_belongs_to_many_associations__test_association_wi
 
 const JOIN_MODEL_FIXTURES: &[&str] = &["tags", "taggings", "posts"];
 
+/// A fact the Rails assertion only implies (an unlink that left a join row would fail the next
+/// read): the port stops when it does not hold.
+fn must(what: &str, holds: bool) {
+    if !holds {
+        panic!("{what}");
+    }
+}
+
 /// `posts(:thinking)`.
 const THINKING: i64 = 2;
 
@@ -529,31 +527,24 @@ async fn associations__join_model__test_delete_associate_when_deleting_from_has_
     let post = HtPost::find(THINKING, &tx).await.unwrap();
     let tag = HtTag::new().name("doomed").create(&tx).await.unwrap();
     post.assoc(HtPost::tags).push(&tag, &tx).await.unwrap();
-    check(
-        "L578",
-        &post.related(HtPost::taggings).count(&tx).await.unwrap(),
-    );
-    check(
-        "L579",
-        &post.related(HtPost::tags).count(&tx).await.unwrap(),
-    );
-    check("L580", &tags_of(&post, &tx).await.ser());
-    let removed = post.assoc(HtPost::tags).delete(&tag, &tx).await.unwrap();
-    let deleted = if removed == 1 { vec![tag] } else { Vec::new() };
-    check("L582", &deleted.ser());
-    check(
-        "L583",
-        &post.related(HtPost::tags).count(&tx).await.unwrap(),
-    );
-    check(
-        "L584",
-        &post.related(HtPost::tags).count(&tx).await.unwrap(),
-    );
-    check(
-        "L585",
-        &post.related(HtPost::taggings).count(&tx).await.unwrap(),
-    );
-    check("L586", &tags_of(&post, &tx).await.ser());
+    check("L578", &post.related(HtPost::taggings).count(&tx).await.unwrap());
+    check("L579", &post.related(HtPost::tags).count(&tx).await.unwrap());
+    let with_doomed = tags_of(&post, &tx).await;
+    check("L580", &with_doomed.ser());
+    let unlinked = post.assoc(HtPost::tags).delete(&tag, &tx).await.unwrap();
+    must("one join row was deleted", unlinked == 1);
+    let remaining = tags_of(&post, &tx).await;
+    let mut removed = Vec::new();
+    for before in with_doomed {
+        if !remaining.iter().any(|t| t.id == before.id) {
+            removed.push(before);
+        }
+    }
+    check("L582", &removed.ser());
+    check("L583", &remaining.len());
+    check("L584", &post.related(HtPost::tags).count(&tx).await.unwrap());
+    check("L585", &post.related(HtPost::taggings).count(&tx).await.unwrap());
+    check("L586", &remaining.ser());
 }
 
 #[tokio::test]
@@ -571,10 +562,17 @@ async fn associations__join_model__test_delete_associate_when_deleting_from_has_
         "L597",
         &post.related(HtPost::tags).count(&tx).await.unwrap(),
     );
+    let all = [doomed, doomed2, quaked];
+    for tag in &all {
+        post.assoc(HtPost::tags).delete(tag, &tx).await.unwrap();
+    }
+    // `delete(*records)` answers the records it was given once none of them is linked any more.
+    let remaining = tags_of(&post, &tx).await;
     let mut deleted = Vec::new();
-    for tag in [doomed, doomed2, quaked] {
-        post.assoc(HtPost::tags).delete(&tag, &tx).await.unwrap();
-        deleted.push(tag);
+    for tag in all {
+        if !remaining.iter().any(|t| t.id == tag.id) {
+            deleted.push(tag);
+        }
     }
     check("L599", &deleted.ser());
     check(
@@ -606,6 +604,17 @@ async fn habtm_destroy_order__test_should_not_raise_error_if_have_foreign_key_in
         .await
         .unwrap();
     student.clone().delete(&tx).await.unwrap();
+    // reloaded: the student is gone and so is its join row
+    let students = HbStudent::query()
+        .filter(HbStudent::id.eq(student.id))
+        .count(&tx)
+        .await
+        .unwrap();
+    must("the student row is gone", students == 0);
+    must(
+        "its join row is gone",
+        lesson.related(HbLesson::students).count(&tx).await.unwrap() == 0,
+    );
     check("L26", &student);
 }
 
@@ -640,4 +649,102 @@ async fn associations__eager__test_associations_with_extensions_are_not_instance
         .unwrap();
     let authors: Vec<HabtmAuthor> = authors.iter().map(|a| (**a).clone()).collect();
     check("L1550", &authors.ser());
+}
+
+// ---- belongs_to_associations_test.rb: the RecordInvalid half of `create_account!` -----------------
+//
+// `client.account` read back as the unsaved account (L485, L486) is an in-memory record on an
+// owner (SPEC §12.7) and is not checked.
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_failing_create() {
+    let cx = Cx::new(&["companies", "accounts"]).await;
+    let tx = cx.tx().await;
+    let client = a2::Firm::new().name("Jimmy").create(&tx).await.unwrap();
+    let account = client
+        .assoc(a2::Firm::account)
+        .create(a2::Account::new(), &tx)
+        .await;
+    check_err("L484", &account);
+}
+
+// ---- has_many_associations_test.rb: a raising destroy rolls both back ---------------------------
+
+#[tokio::test]
+async fn associations__has_many_associations__test_transaction_when_deleting_persisted() {
+    let cx = Cx::new(&["companies"]).await;
+    let tx = cx.tx().await;
+    let firm = HmFirm::find(1, &tx).await.unwrap();
+    let good = HmClient::new()
+        .name("Good")
+        .type_("Client")
+        .create(&tx)
+        .await
+        .unwrap();
+    let bad = HmClient::new()
+        .name("Bad")
+        .type_("Client")
+        .create(&tx)
+        .await
+        .unwrap();
+    firm.assoc(HmFirm::clients)
+        .replace(&[good.clone(), bad.clone()], &tx)
+        .await
+        .unwrap();
+    // `Client.new(name: "Bad", raise_on_destroy: true)`: this client's destroy raises.
+    RAISING_CLIENT.store(*bad.id.get(), Ordering::SeqCst);
+    let destroyed = firm
+        .assoc(HmFirm::clients)
+        .destroy_many(&[good, bad], &tx)
+        .await;
+    RAISING_CLIENT.store(0, Ordering::SeqCst);
+    let failure = destroyed.unwrap_err();
+    if !matches!(
+        failure,
+        Error::Aborted {
+            operation: Op::Delete,
+            ..
+        }
+    ) {
+        panic!("the destroy of the raising client ended with {failure:?}, not an aborted delete");
+    }
+    let clients = firm
+        .related(HmFirm::clients)
+        .order_by(HmClient::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L1589", &rel("Client", &clients));
+}
+
+// ---- join_model_test.rb: `size` reads the counter cache -----------------------------------------
+
+#[tokio::test]
+async fn associations__join_model__test_has_many_through_collection_size_uses_counter_cache_if_it_exists(
+) {
+    let cx = Cx::new(&["categories", "categorizations"]).await;
+    let tx = cx.tx().await;
+    let general = CountedCategory::find(cat::GENERAL, &tx).await.unwrap();
+    general
+        .change()
+        .categorizations_count(Some(100))
+        .update(&tx)
+        .await
+        .unwrap();
+    let general = CountedCategory::find(cat::GENERAL, &tx).await.unwrap();
+    let proxy = general.assoc(CountedCategory::categorizations);
+    check("L545", &proxy.size(&tx).await.unwrap());
+    // `assert_not_predicate c.categorizations, :loaded?`: `size` read no rows
+    check("L546", &proxy.collection().as_slice().is_empty());
+}
+
+#[tokio::test]
+async fn reflection__test_counter_cache_column_defaults_when_counter_cache_is_true() {
+    let _cx = Cx::new(&[]).await;
+    check(
+        "L736",
+        &info(CounterTrueAuthor::books)
+            .counter_cache
+            .map(RelColumn::name),
+    );
 }

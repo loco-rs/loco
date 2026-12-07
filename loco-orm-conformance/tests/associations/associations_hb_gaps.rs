@@ -274,20 +274,48 @@ async fn reflection__test_association_primary_key_uses_explicit_primary_key_opti
     unreachable!("known gap: relation-primary-key");
 }
 
-#[tokio::test]
-async fn reflection__test_counter_cache_column_defaults_when_counter_cache_is_true() {
-    // Rails L729: counter-cache-default-column
-    if gap("counter-cache-default-column") {
-        return;
-    }
-    unreachable!("known gap: counter-cache-default-column");
-}
 
 #[tokio::test]
 async fn reflection__test_counter_cache_column_defaults_when_counter_cache_hash_omits_column() {
-    // Rails L739: counter-cache-default-column
-    if gap("counter-cache-default-column") {
+    // Rails L739: counter-cache-options
+    if gap("counter-cache-options") {
         return;
     }
-    unreachable!("known gap: counter-cache-default-column");
+    unreachable!("known gap: counter-cache-options");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_build_and_create_from_association_should_respect_passed_attributes_over_default_scope() {
+    // Rails L231: callback-instance-state
+    if gap("callback-instance-state") {
+        return;
+    }
+    unreachable!("known gap: callback-instance-state");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_create_children_could_be_rolled_back_by_after_save() {
+    // Rails L3177: callback-instance-state
+    if gap("callback-instance-state") {
+        return;
+    }
+    unreachable!("known gap: callback-instance-state");
+}
+
+#[tokio::test]
+async fn reflection__test_association_primary_key_raises_when_missing_primary_key() {
+    // Rails L455: unknown-primary-key-mapping
+    if gap("unknown-primary-key-mapping") {
+        return;
+    }
+    unreachable!("known gap: unknown-primary-key-mapping");
+}
+
+#[tokio::test]
+async fn reflection__test_active_record_primary_key_raises_when_missing_primary_key() {
+    // Rails L470: unknown-primary-key-mapping
+    if gap("unknown-primary-key-mapping") {
+        return;
+    }
+    unreachable!("known gap: unknown-primary-key-mapping");
 }

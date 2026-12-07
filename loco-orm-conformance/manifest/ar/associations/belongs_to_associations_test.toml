@@ -461,9 +461,9 @@ area = "associations"
 ruby = "test_failing_create!"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["was:na(R18)", "hb:was:gap(association-state)", "spec:12.7"]
+status = "port"
+decision = "D218"
+tags = ["was:na(R18)", "hb:was:gap(association-state)"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_reloading_the_belonging_object"

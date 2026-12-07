@@ -4323,9 +4323,12 @@ RelationInfo::describe(Post::tags).join_table;      // Some("hb_posts_tags")
 habtm_join_table("catalog_categories", "catalog_products");  // "catalog_categories_products"
 ```
 
-`habtm_join_table` is the name Rails derives from two table names (lexical order, a shared
-`prefix_` written once); `has_and_belongs_to_many(.., join_table = "..")` always names the table, so
-the function answers "what would Rails have called it" and nothing else. A row that builds a
+`has_and_belongs_to_many(posts: Post)` without `join_table` takes the name Rails derives from the
+two table names (`habtm_join_table`: lexical order, a shared `prefix_` or `prefix.` written once);
+`join_table = ".."` names it. `foreign_key` and `association_foreign_key` of a reflection are
+`RelColumn` values (`.table()`, `.name()`), `counter_cache` on a `has_many` defaults to
+`<assoc>_count`, and `post.assoc(Post::comments).size(db)` reads that counter column when it holds
+a number. `RelationInfo::nested` is a `through` over more than two links, a habtm counting two. A row that builds a
 reflection from a hash of options (`Reflection.create(:has_many, :x, nil, { class_name: .. })`),
 passes a class where a string belongs, or asks a model without a key for its primary key has no
 Rust form: a target is a type, a relation is a marker and a link needs a key.

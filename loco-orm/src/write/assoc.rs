@@ -1601,6 +1601,24 @@ collection_reads!(ThroughManyOf);
 
 impl<R> HasManyOf<'_, R>
 where
+    R: Relation + crate::load::Counted,
+    R::Target: Keyed,
+{
+    /// `collection.size` (HB, D218): the owner's counter column when the relation declares
+    /// `counter_cache = col` and the column holds a number, without reading the children;
+    /// otherwise a `COUNT`.
+    pub async fn size<E: Executor>(&self, db: &E) -> Result<i64> {
+        match crate::model::bind_of(self.owner, R::counter()) {
+            Some(Bind::I16(n)) => Ok(i64::from(n)),
+            Some(Bind::I32(n)) => Ok(i64::from(n)),
+            Some(Bind::I64(n)) => Ok(n),
+            _ => self.related().count(db).await,
+        }
+    }
+}
+
+impl<R> HasManyOf<'_, R>
+where
     R: Owns,
     R::Target: Keyed + Writable,
 {

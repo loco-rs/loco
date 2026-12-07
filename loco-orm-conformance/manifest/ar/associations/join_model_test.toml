@@ -731,9 +731,9 @@ area = "associations"
 ruby = "test_has_many_through_collection_size_uses_counter_cache_if_it_exists"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["was:na(R01)", "spec-ambiguous:6.6", "hb:was:gap(collection-proxy)", "spec:12.8"]
+status = "port"
+decision = "D218"
+tags = ["hb:was:gap(collection-proxy)"]
 
 [[test]]
 id = "associations__join_model__test_adding_junk_to_has_many_through_should_raise_type_mismatch"

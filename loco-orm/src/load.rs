@@ -776,7 +776,12 @@ pub trait Relation: Copy + Send + Sync + 'static {
     /// The column of the target the link finds it by (Rails `association_primary_key`): the
     /// target's key, a `belongs_to`'s `primary_key = ..`, or, for a `through`, its source link's.
     #[doc(hidden)]
-    fn association_primary_key() -> Option<&'static str>;
+    fn association_primary_key() -> Option<RelColumn>;
+    /// The owner's count column of a `has_many` declared with `counter_cache` (HB, D218).
+    #[doc(hidden)]
+    fn counter_cache() -> Option<RelColumn> {
+        None
+    }
     /// The links Rails' `reflection.chain` lists: the relation itself, then (for a `through`)
     /// its source link's chain without the source link, then the `through` link's chain.
     #[doc(hidden)]
@@ -917,16 +922,18 @@ pub struct RelationInfo {
     pub nested: bool,
     /// The foreign-key column of a direct link (Rails `reflection.foreign_key`); `None` for a
     /// `through`, which has one per link.
-    pub foreign_key: Option<&'static str>,
+    pub foreign_key: Option<RelColumn>,
     /// Rails `reflection.association_primary_key`.
-    pub association_primary_key: Option<&'static str>,
+    pub association_primary_key: Option<RelColumn>,
     /// The owner's column the link starts from (Rails `reflection.active_record_primary_key`);
     /// `None` for a `belongs_to`, whose own column is `foreign_key`.
-    pub active_record_primary_key: Option<&'static str>,
+    pub active_record_primary_key: Option<RelColumn>,
     /// The type column of a polymorphic `as = ..` link (Rails `reflection.type`).
-    pub type_column: Option<&'static str>,
+    pub type_column: Option<RelColumn>,
     /// The join table of a `has_and_belongs_to_many` (Rails `reflection.join_table`).
     pub join_table: Option<&'static str>,
+    /// The owner's count column of a `counter_cache` declaration (Rails `reflection.counter_cache_column`).
+    pub counter_cache: Option<RelColumn>,
     /// The scope of the link filters or orders the target (Rails `reflection.scope.present?`).
     pub scoped: bool,
 }
@@ -951,17 +958,20 @@ impl RelationInfo {
             nested: R::THROUGH && hops.len() > 2,
             foreign_key: first.filter(|_| direct).map(|h| {
                 if R::KIND == "belongs_to" {
-                    h.from_col
+                    RelColumn::new(h.from_table, h.from_col)
                 } else {
-                    h.to_col
+                    RelColumn::new(h.to_table, h.to_col)
                 }
             }),
             association_primary_key: R::association_primary_key(),
             active_record_primary_key: first
                 .filter(|_| R::KIND != "belongs_to")
-                .map(|h| h.from_col),
-            type_column: first.and_then(|h| h.extra.map(|(_, col, _)| col)).filter(|_| direct),
+                .map(|h| RelColumn::new(h.from_table, h.from_col)),
+            type_column: first
+                .and_then(|h| h.extra.map(|(table, col, _)| RelColumn::new(table, col)))
+                .filter(|_| direct),
             join_table: first.filter(|_| habtm).map(|h| h.to_table),
+            counter_cache: R::counter_cache(),
             scoped: hops.iter().any(|h| !h.scope.is_empty()),
         }
     }
@@ -983,13 +993,40 @@ pub fn habtm_join_table(left: &str, right: &str) -> String {
     let (a, b) = if left <= right { (left, right) } else { (right, left) };
     // `^(.*_)(.+)\0\1(.+)`: the longest shared prefix that ends in `_` and leaves both a rest.
     let shared = a
-        .match_indices('_')
+        .match_indices(['_', '.'])
         .map(|(i, _)| i + 1)
         .filter(|&n| n < a.len() && n < b.len() && b.starts_with(&a[..n]))
         .max();
     match shared {
         Some(n) => format!("{}{}_{}", &a[..n], &a[n..], &b[n..]),
         None => format!("{a}_{b}"),
+    }
+}
+
+/// A column a relation names: its table and its name (HB, D218). `name()` is the text for display.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct RelColumn {
+    table: &'static str,
+    column: &'static str,
+}
+
+impl RelColumn {
+    #[doc(hidden)]
+    #[must_use]
+    pub const fn new(table: &'static str, column: &'static str) -> Self {
+        Self { table, column }
+    }
+
+    /// The table the column is on.
+    #[must_use]
+    pub const fn table(&self) -> &'static str {
+        self.table
+    }
+
+    /// The column's name.
+    #[must_use]
+    pub const fn name(&self) -> &'static str {
+        self.column
     }
 }
 
@@ -1010,12 +1047,12 @@ impl<T> KeyProbe<T> {
 #[doc(hidden)]
 pub trait ViaKeyed {
     /// The target's key column.
-    fn key_column(&self) -> Option<&'static str>;
+    fn key_column(&self) -> Option<RelColumn>;
 }
 
 impl<T: Keyed> ViaKeyed for KeyProbe<T> {
-    fn key_column(&self) -> Option<&'static str> {
-        Some(T::KEY_COLUMN)
+    fn key_column(&self) -> Option<RelColumn> {
+        Some(RelColumn::new(T::TABLE, T::KEY_COLUMN))
     }
 }
 
@@ -1023,7 +1060,7 @@ impl<T: Keyed> ViaKeyed for KeyProbe<T> {
 #[doc(hidden)]
 pub trait ViaNone {
     /// No key column.
-    fn key_column(&self) -> Option<&'static str> {
+    fn key_column(&self) -> Option<RelColumn> {
         None
     }
 }
@@ -1038,7 +1075,7 @@ pub fn chain_of<R: Relation>(_relation: R) -> Vec<RelationInfo> {
 
 /// The column a link of `relation` finds its target by (the `through` source's, HB D218).
 #[doc(hidden)]
-pub fn association_primary_key_of<R: Relation>(_relation: R) -> Option<&'static str> {
+pub fn association_primary_key_of<R: Relation>(_relation: R) -> Option<RelColumn> {
     R::association_primary_key()
 }
 

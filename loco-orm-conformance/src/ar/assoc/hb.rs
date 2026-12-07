@@ -579,3 +579,92 @@ pub struct AuthorCategorization {
     pub category_id: Option<Id<n1::Category>>,
 }
 crate::ser_model!(AuthorCategorization);
+
+// ---- derived join tables (`reflection_test.rb` `test_join_table*`, D218) ---------------------------
+//
+// `has_and_belongs_to_many` without `join_table` takes the name Rails derives from the two tables.
+
+/// `categories` / `products`.
+#[model(table = "categories")]
+#[has_and_belongs_to_many(products: JtProduct)]
+pub struct JtCategory {
+    pub id: Id<JtCategory>,
+}
+crate::ser_model!(JtCategory);
+
+#[model(table = "products")]
+#[has_and_belongs_to_many(categories: JtCategory)]
+pub struct JtProduct {
+    pub id: Id<JtProduct>,
+}
+crate::ser_model!(JtProduct);
+
+/// `catalog_categories` / `catalog_products` (a common prefix).
+#[model(table = "catalog_categories")]
+#[has_and_belongs_to_many(products: PrefixProduct)]
+pub struct PrefixCategory {
+    pub id: Id<PrefixCategory>,
+}
+crate::ser_model!(PrefixCategory);
+
+#[model(table = "catalog_products")]
+#[has_and_belongs_to_many(categories: PrefixCategory)]
+pub struct PrefixProduct {
+    pub id: Id<PrefixProduct>,
+}
+crate::ser_model!(PrefixProduct);
+
+/// `catalog_categories` / `content_pages` (different prefixes).
+#[model(table = "catalog_categories")]
+#[has_and_belongs_to_many(pages: ContentPage)]
+pub struct CatalogCategory {
+    pub id: Id<CatalogCategory>,
+}
+crate::ser_model!(CatalogCategory);
+
+#[model(table = "content_pages")]
+#[has_and_belongs_to_many(categories: CatalogCategory)]
+pub struct ContentPage {
+    pub id: Id<ContentPage>,
+}
+crate::ser_model!(ContentPage);
+
+// ---- `size` reads the counter cache (`join_model_test.rb`) -----------------------------------------
+
+/// `Category`: `has_many :categorizations` with the counter cache `categorizations_count`.
+#[model(table = "categories")]
+#[has_many(categorizations: CountedCategorization, foreign_key = category_id, counter_cache = categorizations_count)]
+pub struct CountedCategory {
+    pub id: Id<CountedCategory>,
+    pub name: Option<String>,
+    #[column(default)]
+    pub categorizations_count: Option<i32>,
+}
+crate::ser_model!(CountedCategory);
+
+#[model(table = "categorizations")]
+pub struct CountedCategorization {
+    pub id: Id<CountedCategorization>,
+    pub category_id: Option<Id<CountedCategory>>,
+}
+crate::ser_model!(CountedCategorization);
+
+// ---- `has_many :books, counter_cache: true` (`reflection_test.rb`) --------------------------------
+
+/// `CounterCacheTrueAuthor`: the counter cache column defaults to `books_count`.
+#[model(table = "authors")]
+#[has_many(books: CounterBook, foreign_key = author_id, counter_cache)]
+pub struct CounterTrueAuthor {
+    pub id: Id<CounterTrueAuthor>,
+    pub name: String,
+    #[column(default)]
+    pub books_count: i32,
+}
+crate::ser_model!(CounterTrueAuthor);
+
+#[model(table = "books")]
+pub struct CounterBook {
+    pub id: Id<CounterBook>,
+    pub author_id: Option<Id<CounterTrueAuthor>>,
+}
+crate::ser_model!(CounterBook);

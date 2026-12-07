@@ -171,9 +171,9 @@ area = "associations"
 ruby = "test_build_and_create_from_association_should_respect_passed_attributes_over_default_scope"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["was:na(R06)", "h3:was:deferred(default-scope)", "hb:was:gap(association-state)", "spec:12.7"]
+status = "port"
+decision = "D218"
+tags = ["hb:was:gap(association-state)"]
 
 [[test]]
 id = "associations__has_many_associations__test_build_and_create_from_association_should_respect_unscope_over_default_scope"
@@ -1514,9 +1514,9 @@ area = "associations"
 ruby = "test_transaction_when_deleting_persisted"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["was:na(R08)", "t1e:was:port", "t1f:was:deferred(association-collection-writes)", "hb:was:gap(association-state)", "spec:12.7"]
+status = "port"
+decision = "D218"
+tags = ["hb:was:gap(association-state)"]
 
 [[test]]
 id = "associations__has_many_associations__test_transaction_when_deleting_new_record"
@@ -3187,9 +3187,9 @@ area = "associations"
 ruby = "test_create_children_could_be_rolled_back_by_after_save"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["was:na(R08)", "t1e:was:port", "t1f:was:deferred(sti)", "hb:was:gap(association-state)", "spec:12.7"]
+status = "port"
+decision = "D218"
+tags = ["hb:was:gap(association-state)"]
 
 [[test]]
 id = "associations__has_many_associations__test_has_many_with_out_of_range_value"
