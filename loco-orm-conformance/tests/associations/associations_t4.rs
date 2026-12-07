@@ -320,14 +320,6 @@ async fn associations__has_many_through_associations__test_preload_sti_middle_re
 }
 
 #[tokio::test]
-async fn associations__has_many_through_associations__test_preload_multiple_instances_of_the_same_record() {
-    // Only `assert_no_queries { preloaded_clubs.each(&:membership) }` is recorded and nothing is asserted inside the block (the trace's nested list holds only the capture's own): a loaded accessor is sync by type (D178, D182).
-    if gap("no-queries-type-guaranteed") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn associations__has_many_through_associations__test_both_parent_ids_set_when_saving_new() {
     // `post.people = [person]` on a new post, then `save`: `Graph::through` writes the post, the
     // person and the join row with both keys in one save (D209).
@@ -361,97 +353,12 @@ async fn associations__has_many_through_associations__test_both_parent_ids_set_w
 }
 
 #[tokio::test]
-async fn associations__has_many_through_associations__test_destroy_all_on_composite_primary_key_model() {
-    // `Cpk::Tag` / `Cpk::Order` have composite keys; `Keyed` is a single-column key (`model.rs` TODO(spec §2.2)).
-    if gap("composite-keys") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_composite_primary_key_join_table() {
-    // `Cpk::Order` / `Cpk::OrderTag` have composite keys; `Keyed` is a single-column key (`model.rs` TODO(spec §2.2)).
-    if gap("composite-keys") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_delete_through_belongs_to_with_dependent_destroy() {
-    // `Reference.before_destroy` writes `person.update comments:`; a hook gets a bare `Executor` (`Callbacks::after_write<E: Executor>`), which cannot run a typed write (`Primary` + `InTransaction`).
-    if gap("callback-chain") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_update_counter_caches_on_delete_with_dependent_destroy() {
-    // As `test_update_counter_caches_on_delete` (`tags_with_destroy_count`).
-    if gap("has-many-counter-cache") {
-        return;
-    }
-    unreachable!("known gap: has-many-counter-cache");
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_update_counter_caches_on_delete_with_dependent_nullify() {
-    // As `test_update_counter_caches_on_delete` (`tags_with_nullify_count`).
-    if gap("has-many-counter-cache") {
-        return;
-    }
-    unreachable!("known gap: has-many-counter-cache");
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_update_counter_caches_on_replace_association() {
-    // As `test_update_counter_caches_on_delete` (`tags_count` after `tagged_posts = []`).
-    if gap("through-polymorphic-source") {
-        return;
-    }
-    unreachable!("known gap: through-polymorphic-source");
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_update_counter_caches_on_destroy() {
-    // As `test_update_counter_caches_on_delete` (`tag.tagged_posts.destroy(post)`).
-    if gap("through-polymorphic-source") {
-        return;
-    }
-    unreachable!("known gap: through-polymorphic-source");
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_update_counter_caches_on_destroy_with_indestructible_through_record() {
-    // As `test_update_counter_caches_on_delete` (`indestructible_tags_count`).
-    if gap("has-many-counter-cache") {
-        return;
-    }
-    unreachable!("known gap: has-many-counter-cache");
-}
-
-#[tokio::test]
 async fn associations__has_many_through_associations__test_association_callback_ordering() {
-    // the callbacks are asserted after `<<`, `push`, `build`, `create` and a `=` that replaces the collection, `build` and `<<` of an unsaved person among them: there is no unsaved target to add to.
+    // the callbacks are asserted after `build` on a stored owner (a record built and not saved), which has no typed form: there is no unsaved target to add to; `<<`, `push`, `create` and `=` fire them.
     if gap("association-callbacks-build") {
         return;
     }
     unreachable!("known gap: association-callbacks-build");
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_merge_join_association_with_has_many_through_association_proxy() {
-    // `author.comments.ratings.to_sql`: a relation chained off a through proxy (`related` answers a `Query` of the through target, which has no association of its own).
-    if gap("merge-through-proxy") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_has_many_association_through_a_has_many_association_to_self() {
-    // `agents_of_agents` visits `people` twice along one chain: probed, the read answers `Unsupported { feature: "a `through` relation that reaches one table twice needs an alias" }`.
-    if gap("through-alias") {
-        return;
-    }
 }
 
 #[tokio::test]
@@ -460,30 +367,7 @@ async fn associations__has_many_through_associations__test_through_association_r
     if gap("readonly-records") {
         return;
     }
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_has_many_through_with_through_scope_with_includes() {
-    // `has_many :posts_with_no_comments, -> { where("comments.id" => nil).includes(:comments) }` read by preload and eager load: a scope that joins is owner-shaped (`load.rs` `hop_scope_of`) and refused by `with`.
-    if gap("association-scope-joins") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_has_many_through_with_through_scope_with_joins() {
-    // `-> { left_joins(:comments).where("comments.id": nil) }` read by preload and eager load: a scope that joins is owner-shaped (`load.rs` `hop_scope_of`) and refused by `with`.
-    if gap("association-scope-joins") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_duplicated_has_many_through_with_through_scope_with_joins() {
-    // `general_categorizations` scopes `joins(:category)`, then `general_posts` goes through it: a scope that joins is owner-shaped (`load.rs` `hop_scope_of`) and refused by `with`.
-    if gap("association-scope-joins") {
-        return;
-    }
+    unreachable!("known gap: readonly-records");
 }
 
 #[tokio::test]
@@ -520,30 +404,6 @@ async fn associations__has_many_through_associations__test_build_then_remove_the
         return;
     }
     unreachable!("known gap: association-target-memory");
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_build_a_model_from_hm_through_association_with_where_clause() {
-    // `books(:awdr).subscribers.where(nick: ..).build`: `ThroughManyOf` has no `build`, and a `where(..)` over a relation carries no attributes into a built record.
-    if gap("through-build") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_attributes_are_being_set_when_initialized_from_hm_through_association_with_where_clause() {
-    // As `test_build_a_model_from_hm_through_association_with_where_clause`; the built record keeps `nick`.
-    if gap("through-build") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_attributes_are_being_set_when_initialized_from_hm_through_association_with_multiple_where_clauses() {
-    // As `test_build_a_model_from_hm_through_association_with_where_clause`; the built record keeps `nick` and `name`.
-    if gap("through-build") {
-        return;
-    }
 }
 
 #[tokio::test]

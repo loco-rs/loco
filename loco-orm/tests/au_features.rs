@@ -16,33 +16,38 @@ use std::sync::{Arc, Mutex};
 
 use loco_orm::prelude::*;
 use loco_orm::raw;
-use loco_orm::{Destroy, Graph, Member};
+use loco_orm::{Destroy, Graph, Member, Owner};
 
-fn note_before_add(post: &Post, member: Member<'_, Reader>) -> Result<()> {
-    trace(match member {
-        Member::New => "before_add new",
-        Member::Stored(_) => "before_add stored",
+fn note_before_add(owner: Owner<'_, Post>, member: Member<'_, Reader>) -> Result<()> {
+    trace(match (owner, member) {
+        (Owner::New, _) => "before_add new owner",
+        (_, Member::New) => "before_add new",
+        (_, Member::Stored(_)) => "before_add stored",
     });
-    if post.title.as_deref() == Some("veto") {
+    if owner.stored().is_some_and(|post| post.title.as_deref() == Some("veto")) {
         return Err(Error::aborted::<Post>(Op::Create));
     }
     Ok(())
 }
 
-fn note_after_add(_: &Post, member: Member<'_, Reader>) -> Result<()> {
-    trace(match member {
-        Member::New => "after_add new",
-        Member::Stored(_) => "after_add stored",
+fn note_after_add(owner: Owner<'_, Post>, member: Member<'_, Reader>) -> Result<()> {
+    trace(match (owner, member) {
+        (Owner::New, _) => "after_add new owner",
+        (_, Member::New) => "after_add new",
+        (_, Member::Stored(_)) => "after_add stored",
     });
+    if owner.stored().is_some_and(|post| post.title.as_deref() == Some("after veto")) {
+        return Err(Error::aborted::<Post>(Op::Create));
+    }
     Ok(())
 }
 
-fn note_before_remove(_: &Post, _: Member<'_, Reader>) -> Result<()> {
+fn note_before_remove(_: Owner<'_, Post>, _: Member<'_, Reader>) -> Result<()> {
     trace("before_remove");
     Ok(())
 }
 
-fn note_after_remove(_: &Post, _: Member<'_, Reader>) -> Result<()> {
+fn note_after_remove(_: Owner<'_, Post>, _: Member<'_, Reader>) -> Result<()> {
     trace("after_remove");
     Ok(())
 }
@@ -396,16 +401,24 @@ async fn association_callbacks(db: &Db) -> Result<()> {
         .has_many(Post::watchers, Reader::new())
         .save(db)
         .await?;
-    assert_eq!(
-        trace_taken(),
-        ["before_add new", "after_add stored"]
-    );
+    // The owner is new: Rails runs both callbacks at `build`, before anything is written.
+    assert_eq!(trace_taken(), ["before_add new owner", "after_add new owner"]);
     let reader = Reader::query()
         .order_by(Reader::id)
         .last(db)
         .await?
         .expect("a reader");
     assert_eq!(reader.post_id, Some(post.id));
+
+    // The attachments of a graph are counted before anything is saved.
+    let draft = Graph::create(Post::new().title("calm"))
+        .has_many(Post::watchers, Reader::new())
+        .has_many(Post::watchers, Reader::new());
+    assert_eq!(draft.attached(Post::watchers), 2);
+    assert_eq!(draft.attached(Post::readers), 0);
+    let through = Graph::create(Post::new().title("calm")).through(Post::people, Person::new().name("Ann"));
+    assert_eq!(through.attached(Post::readers), 1);
+    assert_eq!(through.attached(Post::people), 1);
 
     // The explicit writers run them too.
     let made = post.assoc(Post::watchers).create(Reader::new(), db).await?;
@@ -421,6 +434,23 @@ async fn association_callbacks(db: &Db) -> Result<()> {
         ["before_add stored", "after_add stored"]
     );
 
+    // `clear` and `replace` tell the callbacks about each child.
+    post.assoc(Post::watchers).clear(db).await?;
+    assert_eq!(trace_taken(), ["before_remove", "after_remove"]);
+    let again = Reader::new().post_id(post.id).create(db).await?;
+    post.assoc(Post::watchers).replace(&[], db).await?;
+    assert_eq!(trace_taken(), ["before_remove", "after_remove"]);
+    post.assoc(Post::watchers).replace(std::slice::from_ref(&again), db).await?;
+    assert_eq!(trace_taken(), ["before_add stored", "after_add stored"]);
+
+    // An `after_add` that fails undoes the row it follows.
+    let strict = Post::new().title("after veto").create(db).await?;
+    let before_rows = Reader::query().count(db).await?;
+    let failed = strict.assoc(Post::watchers).create(Reader::new(), db).await;
+    assert!(matches!(failed, Err(Error::Aborted { .. })));
+    assert_eq!(Reader::query().count(db).await?, before_rows);
+    trace_taken();
+
     // `Destroy` under an `autosave` relation is a remove.
     Graph::of(&post)
         .has_many(Post::watchers, Destroy(reader.clone()))
@@ -429,20 +459,16 @@ async fn association_callbacks(db: &Db) -> Result<()> {
     assert_eq!(trace_taken(), ["before_remove", "after_remove"]);
     assert!(Reader::find(reader.id, db).await.is_err());
 
-    // A `before_add` that fails aborts the add: no row, and the owner's save is undone.
+    // A `before_add` that fails aborts the add: no row is written.
+    let vetoing = Post::new().title("veto").create(db).await?;
     let before = Reader::query().count(db).await?;
-    let vetoed = Graph::create(Post::new().title("veto"))
+    let vetoed = Graph::of(&vetoing)
         .has_many(Post::watchers, Reader::new())
         .save(db)
         .await;
     assert!(matches!(vetoed, Err(Error::Aborted { .. })));
     assert_eq!(trace_taken(), ["before_add new"]);
     assert_eq!(Reader::query().count(db).await?, before);
-    assert!(Post::query()
-        .filter(Post::title.eq("veto"))
-        .first(db)
-        .await?
-        .is_none());
     Ok(())
 }
 

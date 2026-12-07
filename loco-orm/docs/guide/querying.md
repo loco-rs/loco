@@ -4295,19 +4295,22 @@ impl Callbacks for Eye {
 ```
 
 **Association callbacks.** `before_add`, `after_add`, `before_remove` and `after_remove` of a `has_many` (and a habtm) are typed
-functions on the relation, `fn(&Owner, Member<Target>) -> Result<()>`. `Member::New` is a record that has no row yet (`before_add` of
-a created child), `Member::Stored(&row)` a stored one; Rails tells them apart by `id.nil?`. A `before_*` that returns `Err`
-aborts that operation, and the transaction it runs in is undone. They run on the writers (`create`, `push`, `delete`, `destroy`) and
-on a `Graph` (`has_many`, `through`, `habtm`; a `Destroy` under an `autosave` relation is a remove).
+functions on the relation, `fn(Owner<Source>, Member<Target>) -> Result<()>`. `Owner::New` is an owner that has no row yet (the owner of a
+`Graph::create` attachment) and `Member::New` a record that has no row yet; `Owner::Stored(&row)` / `Member::Stored(&row)` are stored ones (Rails
+tells them apart by `id.nil?`). A `before_*` that returns `Err` aborts that operation, and the transaction it runs in is undone; so does
+an `after_add` that fails, because the write and its `after_add` are one transaction. They run on the writers (`create`, `push`, `delete`,
+`destroy`, `destroy_many`, `destroy_all`, `clear`, `replace`, `set_ids`, on `has_many`, through and habtm) and on a `Graph`
+(`has_many`, `through`, `habtm`; a `Destroy` under an `autosave` relation is a remove).
 
 ```rust,ignore
 #[has_many(watchers: Reader, foreign_key = post_id, autosave, before_add = note_before_add, after_remove = note_after_remove)]
-fn note_before_add(post: &Post, member: Member<'_, Reader>) -> Result<()> { /* Err(Error::aborted::<Post>(Op::Create)) vetoes */ }
+fn note_before_add(owner: Owner<'_, Post>, member: Member<'_, Reader>) -> Result<()> { /* Err(Error::aborted::<Post>(Op::Create)) vetoes */ }
 ```
 
-Rails runs the add callbacks at `build` on an unsaved owner, where the child has no id; a graph runs them when the child is written
-(owner stored), `before_add` before the insert and `after_add` after it. A row that asserts the callback at `build` is the gap
-`association-callbacks-build`.
+Rails runs the add callbacks at `build`. A `Graph::create` attachment under a new owner runs both at the attach, at the start of `save`
+and before anything is written, with `Owner::New` and `Member::New` (a stored record attached is `Member::Stored`); under a stored owner
+`before_add` runs before the child's insert and `after_add` after it. `Graph::attached(rel)` counts what a graph holds under a relation
+(`category.categorizations.size` of the join records a through attach builds) before it is saved.
 
 `tests/au_features.rs` runs this page on SQLite and Postgres (`guide_example` and the checks around it), with the statements as sent snapshotted.
 ## 109. A preloader over rows you hold, and an optional polymorphic reference (PL, D207)

@@ -103,11 +103,45 @@ impl<'a, T> Member<'a, T> {
     }
 }
 
+/// The owner an association callback is told about: a record that is not written yet (the
+/// owner of a [`Graph::create`] attachment, where Rails runs the callbacks at `build`), or a
+/// stored row (D209).
+#[derive(Debug)]
+pub enum Owner<'a, S> {
+    /// The owner has no row yet.
+    New,
+    /// A stored owner.
+    Stored(&'a S),
+}
+
+impl<S> Clone for Owner<'_, S> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<S> Copy for Owner<'_, S> {}
+
+impl<'a, S> Owner<'a, S> {
+    /// The stored row, when there is one.
+    #[must_use]
+    pub const fn stored(&self) -> Option<&'a S> {
+        match self {
+            Self::New => None,
+            Self::Stored(row) => Some(row),
+        }
+    }
+}
+
 type Callback<R> = Option<
-    fn(&<R as Relation>::Source, Member<'_, <R as Relation>::Target>) -> Result<()>,
+    fn(Owner<'_, <R as Relation>::Source>, Member<'_, <R as Relation>::Target>) -> Result<()>,
 >;
 
-fn fire<R: Relation>(slot: Callback<R>, owner: &R::Source, member: Member<'_, R::Target>) -> Result<()> {
+fn fire<R: Relation>(
+    slot: Callback<R>,
+    owner: Owner<'_, R::Source>,
+    member: Member<'_, R::Target>,
+) -> Result<()> {
     match slot {
         Some(callback) => callback(owner, member),
         None => Ok(()),
@@ -116,16 +150,16 @@ fn fire<R: Relation>(slot: Callback<R>, owner: &R::Source, member: Member<'_, R:
 
 /// The four association callbacks of a collection (D209).
 pub(super) fn before_add<R: Relation>(owner: &R::Source, member: Member<'_, R::Target>) -> Result<()> {
-    fire::<R>(R::BEFORE_ADD, owner, member)
+    fire::<R>(R::BEFORE_ADD, Owner::Stored(owner), member)
 }
 pub(super) fn after_add<R: Relation>(owner: &R::Source, member: Member<'_, R::Target>) -> Result<()> {
-    fire::<R>(R::AFTER_ADD, owner, member)
+    fire::<R>(R::AFTER_ADD, Owner::Stored(owner), member)
 }
 pub(super) fn before_remove<R: Relation>(owner: &R::Source, member: Member<'_, R::Target>) -> Result<()> {
-    fire::<R>(R::BEFORE_REMOVE, owner, member)
+    fire::<R>(R::BEFORE_REMOVE, Owner::Stored(owner), member)
 }
 pub(super) fn after_remove<R: Relation>(owner: &R::Source, member: Member<'_, R::Target>) -> Result<()> {
-    fire::<R>(R::AFTER_REMOVE, owner, member)
+    fire::<R>(R::AFTER_REMOVE, Owner::Stored(owner), member)
 }
 
 /// Whether `__persist` of an attached record with this mode writes it (a new record always,
@@ -475,6 +509,13 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         }
     }
 
+    /// How many records are attached under `relation` (a `through` relation also counts under
+    /// its join relation: Rails' `category.categorizations.size` of the join records the
+    /// assignment builds). Nothing is read.
+    pub fn attached<R: Relation>(&self, _relation: R) -> usize {
+        self.kids.__count(R::NAME)
+    }
+
     /// Save the record and what is attached, atomically: a transaction on a pool, a savepoint
     /// inside an open transaction.
     ///
@@ -559,6 +600,9 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
             Root::Existing(changes) => changes.__record(),
             Root::New(_) => None,
         };
+        if fresh {
+            kids.__attach()?;
+        }
         kids.__before(current, &mut extra, skip, db).await?;
         let mut hook = Hook {
             kids: &mut kids,
@@ -698,6 +742,16 @@ impl ValidationErrors {
 
 /// The cons list of what is attached to a graph.
 pub trait Kids<M: Keyed + Writable>: Send {
+    /// How many records are attached under the relation called `name`.
+    #[doc(hidden)]
+    fn __count(&self, _name: &str) -> usize {
+        0
+    }
+    /// See [`Kid::__attach`].
+    #[doc(hidden)]
+    fn __attach(&mut self) -> Result<()> {
+        Ok(())
+    }
     /// See [`Kid::__after_at`].
     #[doc(hidden)]
     fn __after_at<E: Executor>(
@@ -825,6 +879,15 @@ where
         self.1.__after(record, fresh, skip, db).await?;
         self.0.__after(record, fresh, skip, db).await
     }
+    fn __attach(&mut self) -> Result<()> {
+        self.1.__attach()?;
+        self.0.__attach()
+    }
+
+    fn __count(&self, name: &str) -> usize {
+        self.0.__count(name) + self.1.__count(name)
+    }
+
     async fn __after_at<E: Executor>(
         &mut self,
         relation: &'static str,
@@ -859,6 +922,16 @@ impl<M: Keyed + Writable, K: Kids<M>> Interleaved<M> for Hook<'_, K> {
 
 /// One attachment.
 pub trait Kid<M: Keyed + Writable>: Send {
+    /// How many records this attachment holds under the relation called `name`.
+    #[doc(hidden)]
+    fn __count(&self, _name: &str) -> usize {
+        0
+    }
+    /// The owner is new: run the add callbacks now, as Rails does at `build` (D209).
+    #[doc(hidden)]
+    fn __attach(&mut self) -> Result<()> {
+        Ok(())
+    }
     /// Save the attached records of `relation` now (its `autosave` marker was reached); a
     /// kid of another relation does nothing.
     #[doc(hidden)]
@@ -975,6 +1048,7 @@ fn leaves_invalid_unsaved<R: Relation>(error: &Error) -> bool {
 /// A `has_one` / `has_many` attachment: saved after the parent, with the parent's key.
 pub struct Has<R, G> {
     child: Option<G>,
+    attached: bool,
     _relation: PhantomData<fn() -> R>,
 }
 
@@ -982,6 +1056,7 @@ impl<R, G> Has<R, G> {
     const fn new(child: G) -> Self {
         Self {
             child: Some(child),
+            attached: false,
             _relation: PhantomData,
         }
     }
@@ -994,6 +1069,24 @@ where
     R::Target: Keyed + Writable,
     G: Pending<R::Target>,
 {
+    fn __count(&self, name: &str) -> usize {
+        usize::from(self.child.is_some() && name == R::NAME)
+    }
+
+    fn __attach(&mut self) -> Result<()> {
+        let Some(child) = &self.child else {
+            return Ok(());
+        };
+        if child.__marked() {
+            return Ok(());
+        }
+        let member = child.__stored().map_or(Member::New, Member::Stored);
+        fire::<R>(R::BEFORE_ADD, Owner::New, member)?;
+        fire::<R>(R::AFTER_ADD, Owner::New, member)?;
+        self.attached = R::BEFORE_ADD.is_some() || R::AFTER_ADD.is_some();
+        Ok(())
+    }
+
     async fn __after_at<E: Executor>(
         &mut self,
         relation: &'static str,
@@ -1057,7 +1150,7 @@ where
             }
             return child.__persist(inject, mode_, skip, db).await.map(|_| ());
         }
-        let adds = writes(before.is_some(), mode_);
+        let adds = writes(before.is_some(), mode_) && !self.attached;
         if adds {
             before_add::<R>(record, before.as_ref().map_or(Member::New, Member::Stored))?;
         }
@@ -1268,6 +1361,7 @@ where
 /// A `has_and_belongs_to_many` attachment: saved after the parent, then linked by a join row.
 pub struct HabtmKid<R, G> {
     child: Option<G>,
+    attached: bool,
     _relation: PhantomData<fn() -> R>,
 }
 
@@ -1275,6 +1369,7 @@ impl<R, G> HabtmKid<R, G> {
     const fn new(child: G) -> Self {
         Self {
             child: Some(child),
+            attached: false,
             _relation: PhantomData,
         }
     }
@@ -1287,6 +1382,24 @@ where
     R::Target: Keyed + Writable,
     G: Pending<R::Target>,
 {
+    fn __count(&self, name: &str) -> usize {
+        usize::from(self.child.is_some() && name == R::NAME)
+    }
+
+    fn __attach(&mut self) -> Result<()> {
+        let Some(child) = &self.child else {
+            return Ok(());
+        };
+        if child.__marked() {
+            return Ok(());
+        }
+        let member = child.__stored().map_or(Member::New, Member::Stored);
+        fire::<R>(R::BEFORE_ADD, Owner::New, member)?;
+        fire::<R>(R::AFTER_ADD, Owner::New, member)?;
+        self.attached = R::BEFORE_ADD.is_some() || R::AFTER_ADD.is_some();
+        Ok(())
+    }
+
     async fn __after_at<E: Executor>(
         &mut self,
         relation: &'static str,
@@ -1352,7 +1465,9 @@ where
             };
         }
         let mode_ = owned_mode::<R>(fresh);
-        before_add::<R>(record, before.as_ref().map_or(Member::New, Member::Stored))?;
+        if !self.attached {
+            before_add::<R>(record, before.as_ref().map_or(Member::New, Member::Stored))?;
+        }
         let saved = match child.__persist(Vec::new(), mode_, skip, db).await {
             Ok(saved) => saved,
             // An invalid new record is left unsaved and unlinked, as for `Has`.
@@ -1363,6 +1478,9 @@ where
             return Ok(());
         };
         habtm_ensure::<R, E>(&owner, row.key().to_bind(), fresh, db).await?;
+        if self.attached {
+            return Ok(());
+        }
         after_add::<R>(record, Member::Stored(&row))
     }
 }
@@ -1371,6 +1489,7 @@ where
 /// one join row links it to the owner.
 pub struct Through<R, G> {
     child: Option<G>,
+    attached: bool,
     join: Vec<(&'static str, Bind)>,
     _relation: PhantomData<fn() -> R>,
 }
@@ -1379,6 +1498,7 @@ impl<R, G> Through<R, G> {
     const fn new(child: G, join: Vec<(&'static str, Bind)>) -> Self {
         Self {
             child: Some(child),
+            attached: false,
             join,
             _relation: PhantomData,
         }
@@ -1392,6 +1512,24 @@ where
     R::Target: Keyed + Writable,
     G: Pending<R::Target>,
 {
+    fn __count(&self, name: &str) -> usize {
+        usize::from(self.child.is_some() && (name == R::NAME || name == R::THROUGH))
+    }
+
+    fn __attach(&mut self) -> Result<()> {
+        let Some(child) = &self.child else {
+            return Ok(());
+        };
+        if child.__marked() {
+            return Ok(());
+        }
+        let member = child.__stored().map_or(Member::New, Member::Stored);
+        fire::<R>(R::BEFORE_ADD, Owner::New, member)?;
+        fire::<R>(R::AFTER_ADD, Owner::New, member)?;
+        self.attached = R::BEFORE_ADD.is_some() || R::AFTER_ADD.is_some();
+        Ok(())
+    }
+
     async fn __after_at<E: Executor>(
         &mut self,
         relation: &'static str,
@@ -1457,7 +1595,9 @@ where
             join_remove::<R, E>(&owner, &target, db).await?;
             return after_remove::<R>(record, Member::Stored(&target));
         }
-        before_add::<R>(record, before.as_ref().map_or(Member::New, Member::Stored))?;
+        if !self.attached {
+            before_add::<R>(record, before.as_ref().map_or(Member::New, Member::Stored))?;
+        }
         let saved = match child
             .__persist(Vec::new(), owned_mode::<R>(fresh), skip, db)
             .await
@@ -1475,6 +1615,9 @@ where
             return Ok(());
         }
         join_insert::<R, E>(&owner, &target, join, db).await?;
+        if self.attached {
+            return Ok(());
+        }
         after_add::<R>(record, Member::Stored(&target))
     }
 }

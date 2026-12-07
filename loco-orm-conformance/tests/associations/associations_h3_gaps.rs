@@ -18,30 +18,6 @@ async fn first_author(tx: &Transaction<'_>) -> AuAuthor {
 }
 
 #[tokio::test]
-async fn associations__has_many_through_associations__test_has_many_through_with_default_scope_on_join_model(
-) {
-    if gap("default-scope") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_create_has_many_through_with_default_scope_on_join_model(
-) {
-    if gap("default-scope-through-writer") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_deleting_from_has_many_through_a_belongs_to_should_not_try_to_update_counter(
-) {
-    if gap("in-memory-counter") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn associations__has_many_through_associations__test_create_should_not_raise_exception_when_join_record_has_errors(
 ) {
     // Rails asserts the unsaved record itself (`Category.create` answers the invalid draft, `c.categorizations.size` counts the unbuilt join records); a draft is not a record (D93), so only the save's outcome is expressible and that is another row.
@@ -54,11 +30,14 @@ async fn associations__has_many_through_associations__test_create_should_not_rai
 #[tokio::test]
 async fn associations__has_many_through_associations__test_assign_array_to_new_record_builds_join_records(
 ) {
-    // Rails asserts the unsaved record itself (`Category.create` answers the invalid draft, `c.categorizations.size` counts the unbuilt join records); a draft is not a record (D93), so only the save's outcome is expressible and that is another row.
-    if gap("association-target-memory") {
-        return;
-    }
-    unreachable!("known gap: association-target-memory");
+    // `Category.new(name:, authors: [Author.first])`: the graph holds the join record the
+    // assignment builds; `Graph::attached` counts it before any save (D209).
+    let cx = Cx::new(THROUGH_FIXTURES).await;
+    let tx = cx.tx().await;
+    let author = first_author(&tx).await;
+    let graph = Graph::create(StrictCategory::new().name("Fishing"))
+        .through(StrictCategory::authors, Graph::of(&author));
+    check("L1272", &graph.attached(StrictCategory::categorizations));
 }
 
 #[tokio::test]
@@ -105,75 +84,12 @@ async fn associations__has_many_through_associations__test_save_returns_falsy_wh
 }
 
 #[tokio::test]
-async fn associations__has_many_through_associations__test_has_many_through_with_polymorphic_source(
-) {
-    if gap("through-polymorphic-source") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_has_many_through_with_polymorhic_join_model(
-) {
-    if gap("through-polymorphic-source") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_has_many_through_with_default_scope_on_the_target(
-) {
-    if gap("default-scope") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_has_many_through_unscope_default_scope()
-{
-    if gap("unscope") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_has_many_through_unscope_respects_join_model_default_scope(
-) {
-    if gap("unscope") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_has_many_through_with_scope_that_should_not_be_fully_merged(
-) {
-    if gap("association-scope") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_has_many_through_do_not_cache_association_reader_if_the_though_method_has_default_scopes(
-) {
-    if gap("scope-thread") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_has_many_through_with_unscope_should_affect_to_through_scope(
-) {
-    if gap("unscope") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn associations__has_many_through_associations__test_through_scope_is_affected_by_unscoping()
 {
     if gap("scoping") {
         return;
     }
+    unreachable!("known gap: scoping");
 }
 
 #[tokio::test]
@@ -182,14 +98,7 @@ async fn associations__has_many_through_associations__test_through_scope_isnt_af
     if gap("scoping") {
         return;
     }
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_has_many_through_update_ids_with_conditions(
-) {
-    if gap("association-scope-through-column") {
-        return;
-    }
+    unreachable!("known gap: scoping");
 }
 
 #[tokio::test]
@@ -215,7 +124,7 @@ async fn associations__has_many_through_associations__test_nested_has_many_throu
 #[tokio::test]
 async fn associations__has_many_through_associations__test_child_is_visible_to_join_model_in_add_association_callbacks(
 ) {
-    // `treasure.pets << pet` on a `SentientTreasure.new`: both add callbacks run at the `<<`, before the treasure is saved.
+    // the callback is on the join association (`has_many :pet_treasures, before_add:`) and reads `added.pet` of the join record a through `<<` builds; a through attach fires the through relation's callbacks, not the join relation's.
     if gap("association-callbacks-build") {
         return;
     }
@@ -230,21 +139,6 @@ async fn associations__has_many_through_associations__test_circular_autosave_ass
         return;
     }
     unreachable!("known gap: shared-new-target");
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_cpk_stale_target() {
-    if gap("composite-keys") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_cpk_association_build_through_singular()
-{
-    if gap("composite-keys") {
-        return;
-    }
 }
 
 #[tokio::test]
@@ -264,6 +158,7 @@ async fn associations__test_loading_cpk_association_when_persisted_and_in_memory
     if gap("persistence-composite-key") {
         return;
     }
+    unreachable!("known gap: persistence-composite-key");
 }
 
 #[tokio::test]
@@ -271,6 +166,7 @@ async fn associations__test_belongs_to_a_model_with_composite_primary_key_sets_i
     if gap("persistence-composite-key") {
         return;
     }
+    unreachable!("known gap: persistence-composite-key");
 }
 
 #[tokio::test]
@@ -279,6 +175,7 @@ async fn associations__test_belongs_to_a_model_with_composite_association_primar
     if gap("persistence-composite-key") {
         return;
     }
+    unreachable!("known gap: persistence-composite-key");
 }
 
 #[tokio::test]
@@ -287,6 +184,7 @@ async fn associations__test_belongs_to_association_does_not_use_parent_query_con
     if gap("persistence-composite-key") {
         return;
     }
+    unreachable!("known gap: persistence-composite-key");
 }
 
 #[tokio::test]
@@ -294,6 +192,7 @@ async fn associations__test_append_composite_foreign_key_has_many_association() 
     if gap("persistence-composite-key") {
         return;
     }
+    unreachable!("known gap: persistence-composite-key");
 }
 
 #[tokio::test]
@@ -301,6 +200,7 @@ async fn associations__test_nullify_composite_foreign_key_has_many_association()
     if gap("persistence-composite-key") {
         return;
     }
+    unreachable!("known gap: persistence-composite-key");
 }
 
 #[tokio::test]
@@ -308,6 +208,7 @@ async fn associations__test_assign_persisted_composite_foreign_key_belongs_to_as
     if gap("persistence-composite-key") {
         return;
     }
+    unreachable!("known gap: persistence-composite-key");
 }
 
 #[tokio::test]
@@ -315,6 +216,7 @@ async fn associations__test_nullify_composite_foreign_key_belongs_to_association
     if gap("persistence-composite-key") {
         return;
     }
+    unreachable!("known gap: persistence-composite-key");
 }
 
 #[tokio::test]
@@ -322,6 +224,7 @@ async fn associations__test_assign_composite_foreign_key_belongs_to_association(
     if gap("persistence-composite-key") {
         return;
     }
+    unreachable!("known gap: persistence-composite-key");
 }
 
 #[tokio::test]
@@ -329,6 +232,7 @@ async fn associations__test_assign_belongs_to_cpk_model_by_id_attribute() {
     if gap("persistence-composite-key") {
         return;
     }
+    unreachable!("known gap: persistence-composite-key");
 }
 
 #[tokio::test]
@@ -336,6 +240,7 @@ async fn associations__test_append_composite_foreign_key_has_many_association_wi
     if gap("persistence-composite-key") {
         return;
     }
+    unreachable!("known gap: persistence-composite-key");
 }
 
 #[tokio::test]
@@ -343,6 +248,7 @@ async fn associations__test_assign_composite_foreign_key_belongs_to_association_
     if gap("persistence-composite-key") {
         return;
     }
+    unreachable!("known gap: persistence-composite-key");
 }
 
 #[tokio::test]
@@ -350,6 +256,7 @@ async fn associations__test_append_composite_has_many_through_association() {
     if gap("persistence-composite-key") {
         return;
     }
+    unreachable!("known gap: persistence-composite-key");
 }
 
 #[tokio::test]
@@ -357,6 +264,7 @@ async fn associations__test_append_composite_has_many_through_association_with_a
     if gap("persistence-composite-key") {
         return;
     }
+    unreachable!("known gap: persistence-composite-key");
 }
 
 #[tokio::test]
@@ -364,6 +272,7 @@ async fn associations__test_nullify_composite_has_many_through_association() {
     if gap("persistence-composite-key") {
         return;
     }
+    unreachable!("known gap: persistence-composite-key");
 }
 
 #[tokio::test]
@@ -380,6 +289,7 @@ async fn associations__test_preload_grouped_queries_with_already_loaded_records(
     if gap("no-queries-type-guaranteed") {
         return;
     }
+    unreachable!("known gap: no-queries-type-guaranteed");
 }
 
 #[tokio::test]
@@ -405,6 +315,7 @@ async fn associations__test_preload_with_instance_dependent_scope() {
     if gap("association-scope") {
         return;
     }
+    unreachable!("known gap: association-scope");
 }
 
 #[tokio::test]
@@ -412,6 +323,7 @@ async fn associations__test_preload_with_instance_dependent_through_scope() {
     if gap("association-scope") {
         return;
     }
+    unreachable!("known gap: association-scope");
 }
 
 #[tokio::test]
@@ -419,6 +331,7 @@ async fn associations__test_preload_with_through_instance_dependent_scope() {
     if gap("association-scope") {
         return;
     }
+    unreachable!("known gap: association-scope");
 }
 
 #[tokio::test]
@@ -435,6 +348,7 @@ async fn associations__test_preload_groups_queries_with_same_scope_at_second_lev
     if gap("instrumentation") {
         return;
     }
+    unreachable!("known gap: instrumentation");
 }
 
 #[tokio::test]
@@ -442,6 +356,7 @@ async fn associations__test_preload_groups_queries_with_same_sql_at_second_level
     if gap("instrumentation") {
         return;
     }
+    unreachable!("known gap: instrumentation");
 }
 
 #[tokio::test]
@@ -449,6 +364,7 @@ async fn associations__test_preload_with_grouping_sets_inverse_association() {
     if gap("inverse-of") {
         return;
     }
+    unreachable!("known gap: inverse-of");
 }
 
 #[tokio::test]
@@ -456,6 +372,7 @@ async fn associations__test_preload_can_group_separate_levels() {
     if gap("instrumentation") {
         return;
     }
+    unreachable!("known gap: instrumentation");
 }
 #[tokio::test]
 async fn associations__test_preload_with_some_records_already_loaded() {
@@ -489,6 +406,7 @@ async fn associations__test_preload_with_unpersisted_records_with_composite_fore
     if gap("collection-proxy") {
         return;
     }
+    unreachable!("known gap: collection-proxy");
 }
 
 #[tokio::test]
@@ -496,6 +414,7 @@ async fn associations__test_preload_loaded_belongs_to_association_with_composite
     if gap("collection-proxy") {
         return;
     }
+    unreachable!("known gap: collection-proxy");
 }
 
 #[tokio::test]
@@ -503,4 +422,5 @@ async fn associations__test_preload_keeps_built_has_many_records_with_composite_
     if gap("collection-proxy") {
         return;
     }
+    unreachable!("known gap: collection-proxy");
 }

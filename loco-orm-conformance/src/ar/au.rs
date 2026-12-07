@@ -4,7 +4,7 @@
 
 use loco_orm::prelude::*;
 use loco_orm::__private::SqlType;
-use loco_orm::{Keyed, Member};
+use loco_orm::{Keyed, Member, Owner};
 
 /// `Author` as `category.rb` reads it.
 #[model(table = "authors")]
@@ -211,42 +211,42 @@ fn logged<T: Keyed>(callback: &str, class: &str, member: Member<'_, T>) -> Strin
     format!("{callback}_{class}_{id}")
 }
 
-fn bird_before_add(_: &AuPirate, bird: Member<'_, AuBird>) -> Result<()> {
+fn bird_before_add(_: Owner<'_, AuPirate>, bird: Member<'_, AuBird>) -> Result<()> {
     ship_log(logged("before_adding_method", "bird", bird));
     Ok(())
 }
 
-fn bird_after_add(_: &AuPirate, bird: Member<'_, AuBird>) -> Result<()> {
+fn bird_after_add(_: Owner<'_, AuPirate>, bird: Member<'_, AuBird>) -> Result<()> {
     ship_log(logged("after_adding_method", "bird", bird));
     Ok(())
 }
 
-fn bird_before_remove(_: &AuPirate, bird: Member<'_, AuBird>) -> Result<()> {
+fn bird_before_remove(_: Owner<'_, AuPirate>, bird: Member<'_, AuBird>) -> Result<()> {
     ship_log(logged("before_removing_method", "bird", bird));
     Ok(())
 }
 
-fn bird_after_remove(_: &AuPirate, bird: Member<'_, AuBird>) -> Result<()> {
+fn bird_after_remove(_: Owner<'_, AuPirate>, bird: Member<'_, AuBird>) -> Result<()> {
     ship_log(logged("after_removing_method", "bird", bird));
     Ok(())
 }
 
-fn parrot_before_add(_: &AuPirate, parrot: Member<'_, AuParrot>) -> Result<()> {
+fn parrot_before_add(_: Owner<'_, AuPirate>, parrot: Member<'_, AuParrot>) -> Result<()> {
     ship_log(logged("before_adding_method", "parrot", parrot));
     Ok(())
 }
 
-fn parrot_after_add(_: &AuPirate, parrot: Member<'_, AuParrot>) -> Result<()> {
+fn parrot_after_add(_: Owner<'_, AuPirate>, parrot: Member<'_, AuParrot>) -> Result<()> {
     ship_log(logged("after_adding_method", "parrot", parrot));
     Ok(())
 }
 
-fn parrot_before_remove(_: &AuPirate, parrot: Member<'_, AuParrot>) -> Result<()> {
+fn parrot_before_remove(_: Owner<'_, AuPirate>, parrot: Member<'_, AuParrot>) -> Result<()> {
     ship_log(logged("before_removing_method", "parrot", parrot));
     Ok(())
 }
 
-fn parrot_after_remove(_: &AuPirate, parrot: Member<'_, AuParrot>) -> Result<()> {
+fn parrot_after_remove(_: Owner<'_, AuPirate>, parrot: Member<'_, AuParrot>) -> Result<()> {
     ship_log(logged("after_removing_method", "parrot", parrot));
     Ok(())
 }

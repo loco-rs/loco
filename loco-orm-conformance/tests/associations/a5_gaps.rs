@@ -85,12 +85,20 @@ async fn autosave_association__test_autosave_cpk_association_should_destroy_pare
 
 #[tokio::test]
 async fn autosave_association__test_should_run_add_callback_callback_type_s_for_has_many() {
-    // Rails runs both callbacks at `build` on a `Pirate.new`, where the bird has no id; a graph
-    // runs them when the bird is written, and `after_add` then sees the stored row.
-    if gap("association-callbacks-build") {
-        return;
-    }
-    unreachable!("known gap: association-callbacks-build");
+    // `Pirate.new(..).birds_with_method_callbacks.build(name:)`: both callbacks run at the attach
+    // on the new owner, where the bird has no id (`<new>`), before anything is written (D209).
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    take_ship_log();
+    Graph::create(AuPirate::new().catchphrase("Arr"))
+        .has_many(
+            AuPirate::birds_with_method_callbacks,
+            AuBird::new().name("Crowe the One-Eyed"),
+        )
+        .save(&tx)
+        .await
+        .expect("saved");
+    check("L1460", &take_ship_log());
 }
 
 #[tokio::test]
@@ -119,10 +127,18 @@ async fn autosave_association__test_should_run_remove_callback_callback_type_s_f
 
 #[tokio::test]
 async fn autosave_association__test_should_run_add_callback_callback_type_s_for_habtm() {
-    if gap("association-callbacks-build") {
-        return;
-    }
-    unreachable!("known gap: association-callbacks-build");
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    take_ship_log();
+    Graph::create(AuPirate::new().catchphrase("Arr"))
+        .habtm(
+            AuPirate::parrots_with_method_callbacks,
+            AuParrot::new().name("Crowe the One-Eyed"),
+        )
+        .save(&tx)
+        .await
+        .expect("saved");
+    check("L1644", &take_ship_log());
 }
 
 #[tokio::test]

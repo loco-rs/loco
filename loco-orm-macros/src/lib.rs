@@ -3553,7 +3553,7 @@ impl<'a> Generator<'a> {
                     let which = Ident::new(which, f.span());
                     quote! {
                         const #which: ::core::option::Option<
-                            fn(&#model, #p::Member<'_, #target>) -> #p::Result<()>,
+                            fn(#p::Owner<'_, #model>, #p::Member<'_, #target>) -> #p::Result<()>,
                         > = ::core::option::Option::Some(#f);
                     }
                 })
