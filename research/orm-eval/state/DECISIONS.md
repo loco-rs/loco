@@ -174,6 +174,8 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D203 | Unit EG: the `eager_test.rb` remainder (45 rows: 12 ported, 1 na, 32 gaps); a `reorder` inside a relation scope replaces the link's default order (`HopScope.reordering`); stale gap slugs re-judged | see `decisions/D203.md` |
 | D204 | Unit AS: `associations_test.rb` remainder (68 rows): 2 ported (`preload_through`, `preload_group_with_klass`), 66 known_gap (composite keys, grouped and available-records preloaders, owner-reading scopes, annotation SQL), no framework change (guide §107). | see `decisions/D204.md` |
 | D219 | Unit RR: record-level persistence (`readonly`, `normalizes`, `has_secure_token`, `touch(time:)` / `touch_later`, `touch: :column`). `Query::readonly()` returns `Readonly<M>` rows with no write API; `#[column(normalize = f)]`, `#[column(secure_token)]` + `regenerate`; `touch_at`, `touch_later` queued on the transaction / savepoint; `touch_columns` refuses a readonly column; `belongs_to(.., touch = col)` | see `decisions/D219.md` |
+| D207 | Unit PL: a standalone `Preloader::on(rows).with(rel)` with per-relation `available` pools (a `belongs_to` / `has_one` only, used when the link is one plain hop with no scope), `Preloader::also` (rows of several models share one statement per equal shape, first level), and an optional `#[morph_to]` (`Option<Morph>`: NULL together, `none()` / `some()` / `any_of` with nil, `.with` loads `Option<Record>`, `dependent = nullify` on a polymorphic `has_many`); 16 ported, 0 na, 7 known_gap | see `decisions/D207.md` |
+| D210 | Unit KA: KPI 1 closed. Volatile wall-clock Arel rows (`insert_inserts_time`, `visit_datetime`) compare the pinned instant (`check_sql_pinned`); a lock Rails renders as nothing on SQLite is checked as "ran with no lock clause" instead of skipped; compile-fail rows never scoring was the coordinator's D211 | see `decisions/D210.md` |
 
 ## D61 — Absent is a gap, not an exclusion (supersedes D60; reopens D47 and SPEC §11/§12 exclusions)
 
@@ -1287,3 +1289,7 @@ See `research/orm-eval/state/decisions/D203.md`.
 ## D219
 
 See `research/orm-eval/state/decisions/D219.md`.
+
+## D207
+
+See `research/orm-eval/state/decisions/D207.md`.

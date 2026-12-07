@@ -1351,24 +1351,34 @@ pub fn check_err<T: std::fmt::Debug>(key: &str, result: &loco_orm::Result<T>) {
     reason = "one linear match ladder over the equivalence kinds"
 )]
 pub fn check_sql(key: &str, sql: &Sql) {
-    check_sql_as(key, sql, false, false);
+    check_sql_as(key, sql, false, false, false);
+}
+
+/// Like [`check_sql`], for a statement whose recorded text holds an instant Rails took
+/// from the wall clock (`Time.now`, `DateTime.now`). Such a trace is marked volatile and
+/// `check_sql` skips it. The pinned trace still records one definite instant, so the port
+/// binds exactly that instant and the whole statement is compared, the bound value
+/// against the recorded literal included (D73), as for `Date.today`. Re-recording
+/// the trace changes the instant and fails the check, which `TRACES.sha256` guards anyway.
+pub fn check_sql_pinned(key: &str, sql: &Sql) {
+    check_sql_as(key, sql, false, false, true);
 }
 
 /// Like [`check_sql`], but only the last `sql.statements.len()` statements Rails recorded
 /// are compared: for an assertion whose window also holds setup statements (the finds a
 /// fixture accessor sends) before the statement under test.
 pub fn check_sql_tail(key: &str, sql: &Sql) {
-    check_sql_as(key, sql, false, true);
+    check_sql_as(key, sql, false, true, false);
 }
 
 /// Like [`check_sql`], for an assertion whose value is an unloaded relation
 /// (`{"__relation": class, "unloaded_sql": ..}`) or a `to_sql` text: the one statement the port's query sends is
 /// compared with the relation's SQL text.
 pub fn check_relation_sql(key: &str, sql: &Sql) {
-    check_sql_as(key, sql, true, false);
+    check_sql_as(key, sql, true, false, false);
 }
 
-fn check_sql_as(key: &str, sql: &Sql, unloaded: bool, tail: bool) {
+fn check_sql_as(key: &str, sql: &Sql, unloaded: bool, tail: bool, pinned: bool) {
     let mut guard = lock(&STATE);
     let st = guard
         .as_mut()
@@ -1389,18 +1399,37 @@ fn check_sql_as(key: &str, sql: &Sql, unloaded: bool, tail: bool) {
                 let want = format!("dialects.{}.sql", st.dialect.arel_key());
                 paths.iter().any(|p| p.as_str() == Some(want.as_str()))
             });
-        if volatile && !perturb_on() {
+        if volatile && !pinned && !perturb_on() {
             return skip(st, key, "Rails recorded a volatile value (the wall clock)");
         }
         if s.trim().is_empty() && !perturb_on() {
-            // Arel's SQLite visitor drops a `Lock` node; loco-orm refuses the lock
-            // instead (`Error::Unsupported`), so there is nothing to compare.
-            // Perturbed, the empty text is corrupted like any other and must fail.
-            return skip(
-                st,
-                key,
-                "Rails renders this node as nothing on this dialect",
+            // Arel's SQLite visitor renders a `Lock` node as nothing, and so does loco-orm
+            // (SPEC §4.8): there is no text to compare, but the claim is checkable. The
+            // statement must have run and carry no lock clause. Perturbed, the empty text is
+            // corrupted like any other and must fail.
+            const LOCKS: [&str; 6] = [
+                "FOR UPDATE",
+                "FOR SHARE",
+                "FOR NO KEY UPDATE",
+                "FOR KEY SHARE",
+                "NOWAIT",
+                "SKIP LOCKED",
+            ];
+            let sent: Vec<String> = sql
+                .statements
+                .iter()
+                .map(|t| t.to_ascii_uppercase())
+                .collect();
+            let locked = sent.iter().any(|t| LOCKS.iter().any(|l| t.contains(l)));
+            assert!(
+                !sent.is_empty() && !locked,
+                "oracle: SQL mismatch in `{}` at {key}: Rails renders the lock as nothing on this \
+                 dialect, loco-orm sent {:?}",
+                st.id,
+                sql.statements
             );
+            st.tally.checks += 1;
+            return;
         }
         vec![(s.to_owned(), None)]
     } else if unloaded {
