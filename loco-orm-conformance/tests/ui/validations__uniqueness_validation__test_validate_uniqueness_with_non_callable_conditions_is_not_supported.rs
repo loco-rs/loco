@@ -2,7 +2,6 @@
 // ArgumentError (not callable). `unique(conditions = ..)` takes a function, so a relation is
 // rejected by the compiler.
 use loco_orm::prelude::*;
-use loco_orm_conformance::ar::*;
 
 #[model(table = "topics")]
 pub struct Topic {

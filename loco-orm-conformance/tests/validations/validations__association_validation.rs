@@ -56,13 +56,12 @@ async fn validations__association_validation__test_validates_associated_many() {
     let cx = Cx::new(TOPICS).await;
     let tx = cx.tx().await;
     // `Topic.validates_associated(:replies)`, `Reply.validates_presence_of(:content)`.
-    let t = VaTopic::new()
+    VaTopic::new()
         .title("uhohuhoh")
         .content("whatever")
         .create(&tx)
         .await
         .unwrap();
-    let _ = t;
     let results = replies(false);
     let mut owner = ValidationErrors::new();
     owner.associated(VaTopic::replies, results.clone());
