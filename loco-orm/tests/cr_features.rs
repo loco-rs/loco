@@ -301,6 +301,29 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
         .await?;
     assert_eq!(of_o1.iter().map(|i| i.id).collect::<Vec<_>>(), [a.id, b.id]);
 
+    // `available`: the rows of a pool stand in for the statement when they cover the keys; the
+    // pool row is matched on both columns of the link (D207 over a composite key).
+    take(&log);
+    let pooled = Item::query()
+        .filter(Item::order.is(&o1)?)
+        .order_by(Item::id.asc())
+        .with(Item::order.available([o1.clone(), o3.clone()]))
+        .all(db)
+        .await?;
+    assert_eq!(take(&log).len(), 1);
+    assert_eq!(
+        pooled.iter().map(|i| i.order().map(|o| (o.shop_id, o.id))).collect::<Vec<_>>(),
+        [Some((1, 10)), Some((1, 10))]
+    );
+    // A pool that holds only the order of another shop with the same `id` covers nothing.
+    let uncovered = Item::query()
+        .filter(Item::order.is(&o1)?)
+        .with(Item::order.available([o3.clone()]))
+        .all(db)
+        .await?;
+    assert_eq!(take(&log).len(), 2);
+    assert!(uncovered.iter().all(|i| i.order().map(|o| o.shop_id) == Some(1)));
+
     // Writers. belongs_to assign sets both columns, clear nulls both.
     let moved = c.assoc(Item::order).set(&o2, db).await?;
     assert_eq!((moved.shop_id, moved.order_id), (Some(1), Some(11)));
