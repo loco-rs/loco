@@ -434,10 +434,8 @@
       "guide": 98
     },
     "CD": {
-      "status": "running",
-      "session": "session_01GMTETgQr7pWvwqryLupvzy",
-      "decision": "D197",
-      "guide": 99
+      "status": "review round 1 sent back (drop(unwrap) as let _, bool checks, fmt hunks, use Node::retable)",
+      "decision": "D197"
     },
     "FC": {
       "status": "running session_01GMTETjJp3vyXDvzFgRrafr",
