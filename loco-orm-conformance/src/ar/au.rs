@@ -451,3 +451,29 @@ impl Callbacks for AuCallbackBulb {
         Ok(())
     }
 }
+
+// ---- a category over plain categorizations (the rows a through graph persists) ----------------
+
+#[model(table = "categories")]
+#[has_many(categorizations: AuCategorization, foreign_key = category_id)]
+#[has_many(authors: AuAuthor, through = categorizations, source = author)]
+pub struct AuCategory {
+    pub id: Id<AuCategory>,
+    pub name: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub categorizations_count: Option<i32>,
+}
+crate::ser_model!(AuCategory);
+
+#[model(table = "categorizations")]
+#[belongs_to(author: AuAuthor, foreign_key = author_id)]
+pub struct AuCategorization {
+    pub id: Id<AuCategorization>,
+    pub category_id: Option<Id<AuCategory>>,
+    pub named_category_name: Option<String>,
+    pub post_id: Option<i32>,
+    pub author_id: Option<Id<AuAuthor>>,
+    pub special: Option<bool>,
+}
+crate::ser_model!(AuCategorization);

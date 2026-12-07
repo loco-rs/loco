@@ -144,7 +144,7 @@ pub trait ThroughJoin: Relation {
     type Join: Joined;
     /// The name of the relation that leads to the join model (`categorizations`).
     #[doc(hidden)]
-    const THROUGH: &'static str;
+    const JOIN_NAME: &'static str;
     /// The relation's `dependent`, when it has one.
     const DEPENDENT: Option<Dependent>;
     /// The owner's count column (`counter_cache = col` on the relation): an unlink with a
@@ -445,9 +445,9 @@ where
             R::Target: Keyed + Writable,
             E: Executor,
         {
-            super::graph::before_add::<R>(owner, super::graph::Member::New)?;
             let mut values = built.values;
             super::scope_defaults::<R::Target>(&mut values);
+            super::graph::before_add::<R>(owner, super::graph::Member::New(super::graph::NewValues::of(&values)))?;
             let made = insert_in::<R::Target, E>(values, db).await?;
             super::graph::after_add::<R>(owner, super::graph::Member::Stored(&made))?;
             Ok(made)
@@ -1179,7 +1179,7 @@ where
             R::Target: Keyed + Writable,
             E: Executor,
         {
-            super::graph::before_add::<R>(owner_row, super::graph::Member::New)?;
+            super::graph::before_add::<R>(owner_row, super::graph::Member::New(super::graph::NewValues::of(&values)))?;
             let target = insert_in::<R::Target, E>(values, db).await?;
             let join = join_values::<R>(&hops.0, &hops.1, owner, join_target_bind::<R>(&hops.1, &target));
             insert_in::<R::Join, E>(join, db).await?;
@@ -1272,7 +1272,7 @@ where
             R::Target: Keyed + Writable,
             E: Executor,
         {
-            super::graph::before_add::<R>(owner_row, super::graph::Member::New)?;
+            super::graph::before_add::<R>(owner_row, super::graph::Member::New(super::graph::NewValues::of(&values)))?;
             let target = insert_in::<R::Target, E>(values, db).await?;
             extend_missing(&mut join, join_values::<R>(&hops.0, &hops.1, owner, join_target_bind::<R>(&hops.1, &target)));
             insert_in::<R::Join, E>(join, db).await?;
@@ -2114,9 +2114,9 @@ where
             E: Executor,
             N: PartialRow<R::Target>,
         {
-            super::graph::before_add::<R>(owner_row, super::graph::Member::New)?;
             let mut values = new.__partial();
             extend_missing(&mut values, related_query::<R>(key).scope_for_create().into_values());
+            super::graph::before_add::<R>(owner_row, super::graph::Member::New(super::graph::NewValues::of(&values)))?;
             let target = insert_in::<R::Target, E>(values, db).await?;
             habtm_link(hops, &key.to_bind(), vec![target.key().to_bind()], db).await?;
             super::graph::after_add::<R>(owner_row, super::graph::Member::Stored(&target))?;

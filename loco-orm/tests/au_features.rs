@@ -21,7 +21,8 @@ use loco_orm::{Destroy, Graph, Member, Owner};
 fn note_before_add(owner: Owner<'_, Post>, member: Member<'_, Reader>) -> Result<()> {
     trace(match (owner, member) {
         (Owner::New, _) => "before_add new owner",
-        (_, Member::New) => "before_add new",
+        (_, Member::New(values)) if values.get(Reader::skimmer) == Some(true) => "before_add new skimmer",
+        (_, Member::New(_)) => "before_add new",
         (_, Member::Stored(_)) => "before_add stored",
     });
     if owner.stored().is_some_and(|post| post.title.as_deref() == Some("veto")) {
@@ -33,7 +34,7 @@ fn note_before_add(owner: Owner<'_, Post>, member: Member<'_, Reader>) -> Result
 fn note_after_add(owner: Owner<'_, Post>, member: Member<'_, Reader>) -> Result<()> {
     trace(match (owner, member) {
         (Owner::New, _) => "after_add new owner",
-        (_, Member::New) => "after_add new",
+        (_, Member::New(_)) => "after_add new",
         (_, Member::Stored(_)) => "after_add stored",
     });
     if owner.stored().is_some_and(|post| post.title.as_deref() == Some("after veto")) {
@@ -57,7 +58,7 @@ fn note_after_remove(_: Owner<'_, Post>, _: Member<'_, Reader>) -> Result<()> {
 
 fn person_added(_: Owner<'_, Post>, member: Member<'_, Person>) -> Result<()> {
     trace(match member {
-        Member::New => "person add new",
+        Member::New(_) => "person add new",
         Member::Stored(_) => "person add stored",
     });
     Ok(())
@@ -78,6 +79,32 @@ fn tag_removed(_: Owner<'_, Post>, _: Member<'_, Tag>) -> Result<()> {
     Ok(())
 }
 
+fn audited_before_remove(_: Owner<'_, Post>, _: Member<'_, AuditedReader>) -> Result<()> {
+    trace("before_remove");
+    Ok(())
+}
+
+fn audited_after_remove(_: Owner<'_, Post>, _: Member<'_, AuditedReader>) -> Result<()> {
+    trace("after_remove");
+    Ok(())
+}
+
+/// A reader whose own delete is observable: its hook logs when the row goes.
+#[model(table = "au_readers", callbacks)]
+pub struct AuditedReader {
+    pub id: Id<AuditedReader>,
+    pub post_id: Option<i64>,
+}
+
+impl Callbacks for AuditedReader {
+    async fn after_write<E: Executor>(&self, op: Op, _: &E) -> Result<()> {
+        if op == Op::Delete {
+            trace("row deleted");
+        }
+        Ok(())
+    }
+}
+
 #[model(table = "au_tags")]
 pub struct Tag {
     pub id: Id<Tag>,
@@ -96,6 +123,12 @@ pub struct Tag {
     after_remove = note_after_remove
 )]
 #[has_many(people: Person, through = readers, source = person)]
+#[has_many(
+    audited: AuditedReader,
+    foreign_key = post_id,
+    before_remove = audited_before_remove,
+    after_remove = audited_after_remove
+)]
 #[has_many(
     tracked_people: Person,
     through = readers,
@@ -535,6 +568,35 @@ async fn association_callbacks(db: &Db) -> Result<()> {
     post.assoc(Post::watchers).set_ids([e.id], db).await?;
     assert_eq!(trace_taken(), ["before_remove", "after_remove"]);
     assert_eq!(Reader::find(d.id, db).await?.post_id, None);
+
+    // The delete happens between the callbacks: before-all, each row's delete, after-all.
+    let audited_post = Post::new().title("audited").create(db).await?;
+    let x = AuditedReader::new().post_id(audited_post.id.into_inner()).create(db).await?;
+    let y = AuditedReader::new().post_id(audited_post.id.into_inner()).create(db).await?;
+    trace_taken();
+    audited_post.assoc(Post::audited).destroy_many(&[x, y], db).await?;
+    assert_eq!(
+        trace_taken(),
+        ["before_remove", "before_remove", "row deleted", "row deleted", "after_remove", "after_remove"]
+    );
+
+    // A `before_add` reads the columns of a record that has no row yet.
+    let reading = Post::new().title("reading").create(db).await?;
+    trace_taken();
+    reading.assoc(Post::watchers).create(Reader::new().skimmer(true), db).await?;
+    assert_eq!(trace_taken(), ["before_add new skimmer", "after_add stored"]);
+
+    // A record attached and taken back before the save is not written.
+    let kept = Reader::query().count(db).await?;
+    let draft = Graph::create(Post::new().title("detached"))
+        .has_many(Post::watchers, Reader::new().skimmer(true))
+        .has_many(Post::watchers, Reader::new().skimmer(false))
+        .detach(Post::watchers, Reader::new().skimmer(false));
+    assert_eq!(draft.attached(Post::watchers), 1);
+    trace_taken();
+    draft.save(db).await?;
+    assert_eq!(Reader::query().count(db).await?, kept + 1);
+    trace_taken();
 
     // A `before_remove` that fails leaves the rows in place.
     let keeper = Post::new().title("keep").create(db).await?;
