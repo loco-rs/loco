@@ -33,7 +33,8 @@ mod associations_va_gaps;
 /// `associations/bidirectional_destroy_dependencies_test.rb`: 3 manifest rows, 2 `port`.
 mod associations__bidirectional_destroy_dependencies {}
 /// `associations/callbacks_test.rb`: 18 manifest rows, 0 `port`.
-mod associations__callbacks {}
+mod associations__callbacks;
+mod associations_au_gaps;
 /// `associations/cascaded_eager_loading_test.rb`: 27 manifest rows, 20 `port`.
 mod associations__cascaded_eager_loading;
 /// `associations/deprecation_test.rb`: 21 manifest rows, 0 `port`.

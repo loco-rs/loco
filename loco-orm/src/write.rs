@@ -31,6 +31,7 @@ use crate::model::{key_filter, Column, Draft, Keyed, Model, Morph, Op, Writable}
 use crate::scope::Within;
 use crate::types::{Bind, LogicalType, NotNull, SqlType, Timestamp};
 use dirty::{AttributeChange, ColumnRef, Saved};
+use graph::Member;
 
 /// Create-shape state: the required column has a value.
 #[derive(Clone, Copy, Debug)]
@@ -971,7 +972,10 @@ where
     match how {
         Dependent::Delete => {
             for child in query.all(db).await? {
+                // The owner's delete takes each child out through its remove callbacks (D209).
+                graph::before_remove::<R>(source, Member::Stored(&child))?;
                 delete_mode::<R::Target, E>(&child, db, really).await?;
+                graph::after_remove::<R>(source, Member::Stored(&child))?;
             }
             Ok(())
         }

@@ -227,9 +227,9 @@ area = "persistence"
 ruby = "test_saving_a_new_record_belonging_to_invalid_parent_with_touch_should_not_raise_exception"
 class = "TimestampTest"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
-tags = ["was:na(R18)", "t1e:was:port"]
+status = "port"
+decision = "D209"
+tags = ["was:na(R18)", "t1e:was:port", "au:was:deferred(autosave)"]
 
 [[test]]
 id = "timestamp__test_saving_a_record_with_a_belongs_to_that_specifies_touching_a_specific_attribute_the_parent_should_update_that_attribute"

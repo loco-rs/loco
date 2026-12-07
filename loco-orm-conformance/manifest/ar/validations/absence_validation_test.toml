@@ -20,9 +20,9 @@ area = "validations"
 ruby = "test_has_one_marked_for_destruction"
 class = "AbsenceValidationTest"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D209"
+tags = ["was:na(R18)", "au:was:deferred(autosave)"]
 
 [[test]]
 id = "validations__absence_validation__test_has_many_marked_for_destruction"
@@ -31,9 +31,9 @@ area = "validations"
 ruby = "test_has_many_marked_for_destruction"
 class = "AbsenceValidationTest"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D209"
+tags = ["was:na(R18)", "au:was:deferred(autosave)"]
 
 [[test]]
 id = "validations__absence_validation__test_does_not_call_to_a_on_associations"

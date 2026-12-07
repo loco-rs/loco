@@ -323,8 +323,9 @@ area = "associations"
 ruby = "test_destroy_associations_destroys_multiple_associations"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(association-callbacks)"
-decision = "D61"
+status = "port"
+decision = "D209"
+tags = ["au:was:deferred(association-callbacks)"]
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_associations_with_conditions"
@@ -785,8 +786,9 @@ area = "associations"
 ruby = "test_association_with_validate_false_does_not_run_associated_validation_callbacks_on_create"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
+status = "port"
+decision = "D209"
+tags = ["au:was:deferred(autosave)"]
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_association_with_validate_false_does_not_run_associated_validation_callbacks_on_update"
@@ -795,8 +797,9 @@ area = "associations"
 ruby = "test_association_with_validate_false_does_not_run_associated_validation_callbacks_on_update"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
+status = "port"
+decision = "D209"
+tags = ["au:was:deferred(autosave)"]
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_custom_join_table"
