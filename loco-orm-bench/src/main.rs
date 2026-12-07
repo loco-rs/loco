@@ -148,6 +148,31 @@ async fn main() -> ExitCode {
     if std::env::args().any(|a| a == "--allocs") {
         return allocs().await;
     }
+    // `--sql`: print the SQL loco-orm and raw sqlx send for every operation, then exit.
+    if std::env::args().any(|a| a == "--sql") {
+        let dir = std::env::temp_dir().join(format!("loco-orm-sql-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let mut targets = vec![common::prepare_sqlite(&dir, "sql").await.expect("sqlite")];
+        if let Some(url) = std::env::var("ORM_PG_URL").ok().filter(|s| !s.is_empty()) {
+            targets.push(common::prepare_postgres(&url).await.expect("pg"));
+        }
+        for t in targets {
+            let mut b = loco::Bench::connect(&t).await.expect("connect");
+            println!("== {}", t.backend.name());
+            for (k, (_, label, _)) in OPS.iter().enumerate() {
+                println!("-- {label}\n loco-orm:");
+                for l in b.sql_of(k).await.expect("sql_of") {
+                    println!("    {l}");
+                }
+                println!(" sqlx:");
+                for l in raw_sqlx::sql_of(t.backend, k) {
+                    println!("    {l}");
+                }
+            }
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+        return ExitCode::SUCCESS;
+    }
     // `--profile CONTENDER:OP_INDEX:ITERS` (sqlite, or postgres with `--pg`): one contender, one op, one
     // pass, for callgrind/perf. No JSON.
     if let Some(spec) = arg("--profile") {
