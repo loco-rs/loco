@@ -42,8 +42,10 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_alias
         .content("hello world")
         .parent_id(parent(&t))
         .create(&tx)
-        .await;
-    check("L190", &r1.is_ok());
+        .await
+        .unwrap();
+    // `assert_predicate r1, :valid?`
+    check("L190", &r1.valid().is_ok());
     let r2 = UniqReply::new()
         .title("r2")
         .content("hello world")
@@ -69,8 +71,9 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_alias
         .content("hello world")
         .parent_id(parent(&t2))
         .create(&tx)
-        .await;
-    check("L200", &r3.is_ok());
+        .await
+        .unwrap();
+    check("L200", &r3.valid().is_ok());
 }
 
 #[tokio::test]
