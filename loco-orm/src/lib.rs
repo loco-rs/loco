@@ -142,7 +142,8 @@ pub mod __private {
     pub use crate::error::{Error, Result};
     pub use crate::exec::{Executor, MultiStatement, SingleStatement, Suits};
     pub use crate::expr::{
-        arithmetic, compare, compare_ordered, morph_any, morph_eq, morph_in_query, morph_is, Arith,
+        arithmetic, compare, compare_ordered, morph_any, morph_eq, morph_in_query, morph_is, morph_none,
+        morph_some, Arith, MorphAssign,
         Assign, AssignExpr, Cmp, Comparand, Compare, Cond, Expr, Fragment, IntoExpr, Operand,
         Present, Value,
     };
@@ -156,7 +157,7 @@ pub mod __private {
     };
     pub use crate::model::StiWithin;
     pub use crate::model::{
-        Callbacks, Column, ColumnInfo, Draft, FoundRow, Keyed, Model, Morph, MorphTo, Op, Writable,
+        Callbacks, Column, ColumnInfo, Draft, FoundRow, Keyed, Model, Morph, MorphTo, Op, OptionalMorph, Writable, require_optional_morph,
     };
     pub use crate::query::ValuesOf;
     pub use crate::query::{requery, Query, Shaped};

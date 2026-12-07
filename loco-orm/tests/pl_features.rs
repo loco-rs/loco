@@ -17,6 +17,7 @@ pub struct Author {
 #[model(table = "pl_posts")]
 #[belongs_to(author: Author)]
 #[has_many(comments: Comment)]
+#[has_many(pins: Pin, as = target, dependent = nullify)]
 pub struct Post {
     pub id: Id<Post>,
     pub author_id: Id<Author>,
@@ -31,6 +32,16 @@ pub struct Book {
     pub title: String,
 }
 
+/// A pin points at a post, a book, or nothing: `belongs_to :target, polymorphic: true,
+/// optional: true`.
+#[model(table = "pl_pins")]
+pub struct Pin {
+    pub id: Id<Pin>,
+    #[morph_to(Post, Book)]
+    pub target: Option<Subject>,
+    pub note: String,
+}
+
 #[model(table = "pl_comments")]
 #[belongs_to(post: Post)]
 pub struct Comment {
@@ -39,7 +50,7 @@ pub struct Comment {
     pub body: String,
 }
 
-const SQLITE_DDL: [&str; 4] = [
+const SQLITE_DDL: [&str; 5] = [
     "CREATE TABLE pl_authors (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
     "CREATE TABLE pl_posts (id INTEGER PRIMARY KEY AUTOINCREMENT, \
      author_id INTEGER NOT NULL REFERENCES pl_authors(id), title TEXT NOT NULL)",
@@ -47,9 +58,12 @@ const SQLITE_DDL: [&str; 4] = [
      author_id INTEGER NOT NULL REFERENCES pl_authors(id), title TEXT NOT NULL)",
     "CREATE TABLE pl_comments (id INTEGER PRIMARY KEY AUTOINCREMENT, \
      post_id INTEGER NOT NULL REFERENCES pl_posts(id), body TEXT NOT NULL)",
+    "CREATE TABLE pl_pins (id INTEGER PRIMARY KEY AUTOINCREMENT, \
+     target_type TEXT, target_id INTEGER, note TEXT NOT NULL)",
 ];
 
-const POSTGRES_DDL: [&str; 8] = [
+const POSTGRES_DDL: [&str; 10] = [
+    "DROP TABLE IF EXISTS pl_pins",
     "DROP TABLE IF EXISTS pl_comments",
     "DROP TABLE IF EXISTS pl_books",
     "DROP TABLE IF EXISTS pl_posts",
@@ -61,6 +75,8 @@ const POSTGRES_DDL: [&str; 8] = [
      author_id bigint NOT NULL REFERENCES pl_authors(id), title text NOT NULL)",
     "CREATE TABLE pl_comments (id bigserial PRIMARY KEY, \
      post_id bigint NOT NULL REFERENCES pl_posts(id), body text NOT NULL)",
+    "CREATE TABLE pl_pins (id bigserial PRIMARY KEY, \
+     target_type text, target_id bigint, note text NOT NULL)",
 ];
 
 type Log = Arc<Mutex<Vec<String>>>;
@@ -199,6 +215,74 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(keys_in(&sql[0]), 1);
     assert_eq!(books[0].author().name, "Ann (held)");
     assert_eq!(posts[0].author().name, "Bob");
+
+    // --- an optional `#[morph_to]` -------------------------------------------------------
+    // Created with no reference: both columns are NULL and the field reads `None`.
+    let loose = Pin::new().note("loose").create(db).await?;
+    assert_eq!(loose.target, None);
+    let columns = raw::query::<(Option<String>, Option<i64>)>(
+        "SELECT target_type, target_id FROM pl_pins WHERE note = 'loose'",
+    )
+    .all(db)
+    .await?;
+    assert_eq!(columns, [(None, None)]);
+    // With a reference, as a model key, the key enum or `Some(..)`.
+    let on_post = Pin::new().note("post").target(p_ann.id).create(db).await?;
+    assert_eq!(on_post.target, Some(Subject::Post(p_ann.id)));
+    let on_book = Pin::new()
+        .note("book")
+        .target(Some(Subject::Book(b_ann.id)))
+        .create(db)
+        .await?;
+    assert_eq!(on_book.target, Some(Subject::Book(b_ann.id)));
+    let cleared = Pin::new().note("cleared").target(None).create(db).await?;
+    assert_eq!(cleared.target, None);
+
+    // Clear and set again through a changeset.
+    let moved = Pin::find(on_post.id, db).await?.change().target(None).update(db).await?;
+    assert_eq!(moved.target, None);
+    let back = moved.change().target(p_bob.id).update(db).await?;
+    assert_eq!(back.target, Some(Subject::Post(p_bob.id)));
+    assert_eq!(Pin::find(on_post.id, db).await?.target, Some(Subject::Post(p_bob.id)));
+
+    // `where(target: nil)`: both columns are NULL.
+    let none_ids = Pin::filter(Pin::target.none()).order_by(Pin::id.asc()).all(db).await?;
+    let none_notes: Vec<&str> = none_ids.iter().map(|p| p.note.as_str()).collect();
+    assert_eq!(none_notes, ["loose", "cleared"]);
+    let some_ids = Pin::filter(Pin::target.some()).order_by(Pin::id.asc()).all(db).await?;
+    let some_notes: Vec<&str> = some_ids.iter().map(|p| p.note.as_str()).collect();
+    assert_eq!(some_notes, ["post", "book"]);
+    take(&log);
+
+    // A preload: NULL is `None`, a stored reference its record, a dangling one `None`.
+    raw::execute("UPDATE pl_pins SET target_id = 99999 WHERE note = 'book'").run(db).await?;
+    let pins = Pin::query()
+        .with(Pin::target)
+        .order_by(Pin::id.asc())
+        .all(db)
+        .await?;
+    assert_eq!(
+        pins.iter().map(|p| p.target().map(|r| matches!(r, SubjectRecord::Post(_)))).collect::<Vec<_>>(),
+        [None, Some(true), None, None]
+    );
+    assert_eq!(pins[1].target(), Some(&SubjectRecord::Post(p_bob.clone())));
+
+    // A reference with a kind and no key (or a key and no kind) is a half-set row: a decode
+    // error, not a guess.
+    raw::execute("INSERT INTO pl_pins (target_type, target_id, note) VALUES (NULL, 1, 'half')")
+        .run(db)
+        .await?;
+    assert!(matches!(
+        Pin::filter(Pin::note.eq("half")).first(db).await,
+        Err(Error::Decode { .. })
+    ));
+    raw::execute("DELETE FROM pl_pins WHERE note = 'half'").run(db).await?;
+
+    // `dependent = nullify` on `has_many :pins, as: :target`: the pin stays, both columns NULL.
+    Pin::new().note("again").target(p_cy.id).create(db).await?;
+    p_cy.delete(db).await?;
+    let again = Pin::filter(Pin::note.eq("again")).first(db).await?.unwrap();
+    assert_eq!(again.target, None);
     Ok(())
 }
 
@@ -217,6 +301,7 @@ async fn postgres() -> Result<()> {
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
     for statement in [
+        "DROP TABLE pl_pins",
         "DROP TABLE pl_comments",
         "DROP TABLE pl_books",
         "DROP TABLE pl_posts",

@@ -741,7 +741,7 @@ where
                 _ => {
                     write_columns::<R::Target, E>(
                         &old,
-                        vec![(hop.to_col, null_bind::<R::Target>(hop.to_col))],
+                        super::assoc::nullify_sets::<R::Target>(&hop),
                         true,
                         db,
                     )

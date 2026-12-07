@@ -1884,6 +1884,48 @@ where
     Cond::from_node(left.into_node().binary(op.op(), right.comparand_node().0))
 }
 
+/// `type_column IS NULL AND id_column IS NULL`: the rows with no polymorphic reference.
+#[doc(hidden)]
+#[must_use]
+pub fn morph_none<P: Morph>() -> Cond<P::Model> {
+    let table = <P::Model as Model>::TABLE;
+    Cond::from_node(
+        Node::IsNull(Box::new(Node::column(table, P::TYPE_COLUMN)))
+            .and(Node::IsNull(Box::new(Node::column(table, P::ID_COLUMN)))),
+    )
+}
+
+/// `type_column IS NOT NULL AND id_column IS NOT NULL`: the rows that have a reference.
+#[doc(hidden)]
+#[must_use]
+pub fn morph_some<P: Morph>() -> Cond<P::Model> {
+    let table = <P::Model as Model>::TABLE;
+    Cond::from_node(
+        Node::IsNotNull(Box::new(Node::column(table, P::TYPE_COLUMN)))
+            .and(Node::IsNotNull(Box::new(Node::column(table, P::ID_COLUMN)))),
+    )
+}
+
+/// What the setter of an optional polymorphic reference accepts (D207): the key enum or a
+/// model key, `Some(..)`, or `None`. `W` is an inferred witness, as for [`Assign`].
+#[doc(hidden)]
+pub trait MorphAssign<K, W> {
+    #[doc(hidden)]
+    fn into_morph(self) -> Option<K>;
+}
+
+impl<K, V: Into<K>> MorphAssign<K, Plain> for V {
+    fn into_morph(self) -> Option<K> {
+        Some(self.into())
+    }
+}
+
+impl<K> MorphAssign<K, Optional> for Option<K> {
+    fn into_morph(self) -> Option<K> {
+        self
+    }
+}
+
 /// `type_column = stored`: the rows whose polymorphic reference is of one kind.
 #[doc(hidden)]
 #[must_use]

@@ -202,6 +202,18 @@ pub async fn remove_unkeyed_rows<M: Model + Writable, E: Executor>(
 
 // ---- shared helpers ---------------------------------------------------------------------------
 
+/// The columns a `nullify` of the rows `hop` reaches clears: the key, and for a polymorphic
+/// `has_many as:` the type column too (an optional `#[morph_to]` on the target, D207).
+pub(crate) fn nullify_sets<M: Model>(hop: &Hop) -> Vec<(&'static str, Bind)> {
+    let mut sets = vec![(hop.to_col, null_bind::<M>(hop.to_col))];
+    if let Some((table, column, _)) = hop.extra
+        && table == hop.to_table
+    {
+        sets.push((column, Bind::Null(LogicalType::Text)));
+    }
+    sets
+}
+
 pub(super) fn null_bind<M: Model>(column: &'static str) -> Bind {
     Bind::Null(
         M::COLUMNS
@@ -314,7 +326,7 @@ where
                 }
             }
             _ => {
-                let sets = vec![(hop.to_col, null_bind::<R::Target>(hop.to_col))];
+                let sets = nullify_sets::<R::Target>(hop);
                 write_columns::<R::Target, E>(child, sets, true, db).await?;
             }
         }
