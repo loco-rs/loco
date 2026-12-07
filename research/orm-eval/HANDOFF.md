@@ -57,7 +57,8 @@ You are the coordinator of the Loco ORM build. Run `/orm-resume` and follow this
   - 06:40: verify 53 green (RT; 2943/2994), pushed. AB sent back round 2.
   - 06:35: HT reported; it overlaps AB (through-unlink counter) and HM (relation-scope unscope). Review picks the canonical version; AB/HM told to hold those items. Lesson: parallel units add framework features independently; briefs should list open units' framework work.
   - 06:37: OWNER DECISION PENDING: adding a `colleges` table to oracle/schema/*.sql changes protected oracle/TRACES.sha256 (HM's session was refused the edit; coordinator did not do it either). HM re-gaps the row as harness-schema-colleges until the owner approves.
-  - Running: AB (round 2 fixes), HM (round 1 fixes), HT (review), EG. Next: D204, §107.
+  - 06:45: AB accepted round 3, merged locally 174a9b0, verify b9rf2i9yj (scratchpad v-ab.txt). HT sent back; order: AB -> HM -> HT (HT ports unorders onto HM's unscope).
+  - Running: HM (round 1 fixes), HT (round 1 fixes), EG. Launch one more (D204, §107). Next: D204, §107.
 - 01:35: Verify 48 is GREEN after the EN merge. KPI 2: sqlite 2690/3898 (69.0%), pg 2738/3940 (69.5%). KPI 4: 0 of 3519. KPI 5: 159/159. The status page is republished (1796625037-92b5).
   - SC (D193) is sent back. The oracle expected_of masking must be gated: a timestamp attribute, on a flagged row, with a non-null string value. SC also owes oracle unit tests and a full-suite tally against verify 47. The rest is test fixes plus 3-4 cheap inverse ports.
   - NA (D194) is sent back: the assert_empty value checks, the negative presence case, and the na justifications.

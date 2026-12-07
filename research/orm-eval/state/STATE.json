@@ -444,15 +444,15 @@
       "decision": "D199"
     },
     "AB": {
-      "status": "review round 2 sent back (numericality untyped, fabricated :value, clear/replace untested, D200 tallies)",
+      "status": "merged locally 174a9b0 (accepted round 3), verifying",
       "decision": "D200"
     },
     "HM": {
-      "status": "review round 1 sent back (na rows -> D61 ruling, second-database harness, seq reset in harness, order/relation reads)",
+      "status": "round 1 fixes, colleges reverted (owner approval pending for TRACES.sha256); canonical unscope; merge before HT",
       "decision": "D201"
     },
     "HT": {
-      "status": "reported 23/14/23; in review (overlaps AB through-unlink counter, HM relation-scope unscope; na cite D60)",
+      "status": "review round 1 sent back; overlap plan: AB line kept, HM canonical for unscope, HT ports unorders after HM merges; na -> D61",
       "decision": "D202"
     },
     "EG": {
