@@ -1,0 +1,15 @@
+error[E0277]: the trait bound `&str: Column` is not satisfied
+  --> tests/ui/relation_unsafe_raw_sql__test_pluck_disallows_invalid_column_name.rs:21:27
+   |
+21 |     let _ = Post::query().select("REPLACE(title, 'misc', 'zzzz')");
+   |                           ^^^^^^ the trait `Column` is not implemented for `&str`
+   |
+   = help: the following other types implement trait `Column`:
+             post::author_id
+             post::body
+             post::id
+             post::title
+             topic::id
+             topic::title
+   = note: required for `&str` to implement `loco_orm::expr::IntoExpr`
+   = note: required for `&str` to implement `loco_orm::query::Projection<Post, loco_orm::expr::ByExpr<_>>`

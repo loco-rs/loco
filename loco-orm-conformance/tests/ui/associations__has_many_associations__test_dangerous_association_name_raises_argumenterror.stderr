@@ -1,0 +1,11 @@
+error: relation `new` collides with a field or a model verb
+ --> tests/ui/associations__has_many_associations__test_dangerous_association_name_raises_argumenterror.rs:6:12
+  |
+6 | #[has_many(new: Thing)]
+  |            ^^^
+
+error[E0425]: cannot find type `Author` in this scope
+  --> tests/ui/associations__has_many_associations__test_dangerous_association_name_raises_argumenterror.rs:14:30
+   |
+14 |     pub author_id: Option<Id<Author>>,
+   |                              ^^^^^^ not found in this scope

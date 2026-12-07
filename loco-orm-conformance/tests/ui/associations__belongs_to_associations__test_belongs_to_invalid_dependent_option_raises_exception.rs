@@ -1,0 +1,18 @@
+// belongs_to_associations_test.rb:1229 `belongs_to :special_author_address, dependent: :nullify` raises `ArgumentError` ("The :dependent option must be one of
+// [:destroy, :delete, :destroy_async]"). The macro accepts `delete` or `delete_all` on a `belongs_to` and nothing else.
+
+use loco_orm::prelude::*;
+
+#[model(table = "author_addresses")]
+pub struct AuthorAddress {
+    pub id: Id<AuthorAddress>,
+}
+
+#[model(table = "authors")]
+#[belongs_to(special_author_address: AuthorAddress, dependent = nullify)]
+pub struct Author {
+    pub id: Id<Author>,
+    pub special_author_address_id: Option<Id<AuthorAddress>>,
+}
+
+fn main() {}
