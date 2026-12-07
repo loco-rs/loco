@@ -1,7 +1,8 @@
-//! `associations/left_outer_join_association_test.rb`: the merge rows (D118).
+//! `associations/left_outer_join_association_test.rb`: the merge rows (D118) and the join rows (D195).
 
-use crate::common::gap;
-use loco_orm_conformance::ar::assoc::r1::{Author, Comment, Post, Rating};
+use loco_orm_conformance::ar::assoc::r1::{Author as MergeAuthor, Comment, Post as MergePost};
+use loco_orm_conformance::ar::ij;
+use loco_orm_conformance::ar::ij::{Author, Post};
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :authors, :author_addresses, :essays, :posts, :comments, :ratings,
@@ -24,14 +25,16 @@ async fn associations__left_outer_join_association__test_merging_multiple_left_j
     let tx = cx.tx().await;
     let comments_with_ratings = || Comment::query().left_join(Comment::ratings);
     let posts = || {
-        Post::query()
-            .left_join(Post::comments)
+        MergePost::query()
+            .left_join(MergePost::comments)
             .merge_joined(comments_with_ratings())
     };
-    let inner = Author::query().join(Author::posts).merge_joined(posts());
+    let inner = MergeAuthor::query()
+        .join(MergeAuthor::posts)
+        .merge_joined(posts());
     check("L21", &inner.count(&tx).await.unwrap());
-    let outer = Author::query()
-        .left_join(Author::posts)
+    let outer = MergeAuthor::query()
+        .left_join(MergeAuthor::posts)
         .merge_joined(posts());
     check("L24", &outer.count(&tx).await.unwrap());
 }
@@ -41,24 +44,224 @@ async fn associations__left_outer_join_association__test_merging_left_joins_shou
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Post.no_comments` is `left_joins(:comments).where(comments: { id: nil })`.
-    let no_comments = Post::query()
-        .left_join(Post::comments)
+    let no_comments = MergePost::query()
+        .left_join(MergePost::comments)
         .filter(Comment::id.is_null());
-    let merged = Author::query()
-        .left_join(Author::posts)
+    let merged = MergeAuthor::query()
+        .left_join(MergeAuthor::posts)
         .merge_joined(no_comments);
     check("L48", &merged.count(&tx).await.unwrap());
 }
 
-#[allow(dead_code)]
-fn unused(_: Rating) {
-    let _ = gap;
+/// `Author.left_outer_joins(:thinking_posts, :welcome_posts).first`: the second read of `posts`
+/// is the alias `welcome_posts_authors`, and each filtered relation's condition is in its own `ON`.
+#[tokio::test]
+async fn associations__left_outer_join_association__test_construct_finder_sql_applies_aliases_tables_on_association_conditions(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = Author::query()
+        .left_join(Author::thinking_posts)
+        .left_join_alias::<ij::WelcomePostsAuthors, _, _>(Author::welcome_posts)
+        .order_by(Author::id)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L29", &david);
 }
 
-/// `assert_empty scope.where("comments.type" => "Comment")` (GAPS-PP `relation-unloaded-sql`).
+/// `Person.left_outer_joins(agents: { agents: :agents }).left_outer_joins(agents: { agents: {
+/// primary_contact: :agents } })`: the shared prefix is joined once, the fifth `people` read is
+/// `agents_people_4`.
+#[tokio::test]
+async fn associations__left_outer_join_association__test_construct_finder_sql_does_not_table_name_collide_on_duplicate_associations(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (rows, sql) = capture(
+        ij::Person::query()
+            .left_join_alias::<ij::AgentsPeople, _, _>(ij::Person::agents)
+            .left_join_alias_from::<ij::AgentsPeople, ij::AgentsPeople2, _, _>(ij::Person::agents)
+            .left_join_alias_from::<ij::AgentsPeople2, ij::AgentsPeople3, _, _>(ij::Person::agents)
+            .left_join_alias_from::<ij::AgentsPeople2, ij::PrimaryContactsPeople, _, _>(
+                ij::Person::primary_contact,
+            )
+            .left_join_alias_from::<ij::PrimaryContactsPeople, ij::AgentsPeople4, _, _>(
+                ij::Person::agents,
+            )
+            .all(&tx),
+    )
+    .await;
+    rows.unwrap();
+    check_sql("L33", &sql);
+    let named = sql.statements.iter().any(|s| s.contains("agents_people_4"));
+    check("L33/0:assert", &named);
+}
+
+/// `Post.left_outer_joins(:comments)`: one row per comment, and a post with none still once.
+#[tokio::test]
+async fn associations__left_outer_join_association__test_left_outer_joins_count_is_same_as_size_of_loaded_results(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (rows, sql) = capture(Post::query().left_join(Post::comments).all(&tx)).await;
+    check("L43", &rows.unwrap().len());
+    check_sql("L43", &sql);
+    let (count, sql) = capture(Post::query().left_join(Post::comments).count(&tx)).await;
+    check("L44", &count.unwrap());
+    check_sql("L44", &sql);
+}
+
+/// `Post.left_outer_joins(:comments).to_sql` is `Post.left_joins(:comments).to_sql`: loco-orm has
+/// one verb, `left_join`, so the text is compared with the one Rails rendered.
+#[tokio::test]
+async fn associations__left_outer_join_association__test_left_joins_aliases_left_outer_joins() {
+    let cx = Cx::new(FIXTURES).await;
+    let sql = Sql::of(&Post::query().left_join(Post::comments), cx.db().dialect());
+    check_relation_sql("L52", &sql);
+}
+
+/// `all_post_ids & Post.left_outer_joins(:comments).pluck(:id)`: every post id is read through the
+/// join (the intersection keeps the first operand's order, so the comparison is a set).
+#[tokio::test]
+async fn associations__left_outer_join_association__test_left_outer_joins_return_has_value_for_every_comment(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let all_ids = Post::query().order_by(Post::id).ids(&tx).await.unwrap();
+    let joined = Post::query()
+        .left_join(Post::comments)
+        .order_by(Post::id)
+        .ids(&tx)
+        .await
+        .unwrap();
+    let present: Vec<_> = all_ids.iter().filter(|id| joined.contains(id)).collect();
+    check_unordered("L57", &present);
+}
+
+/// `Author.left_outer_joins(:posts).to_a` sends a `LEFT OUTER JOIN`.
+#[tokio::test]
+async fn associations__left_outer_join_association__test_left_outer_joins_actually_does_a_left_outer_join(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (rows, sql) = capture(Author::query().left_join(Author::posts).all(&tx)).await;
+    rows.unwrap();
+    check_sql("L62", &sql);
+    check(
+        "L62",
+        &sql.statements.iter().any(|s| s.contains("LEFT JOIN")),
+    );
+}
+
+/// `Author.joins(:posts).left_outer_joins(:posts)`: the association is joined once, as the inner
+/// join it was first.
+#[tokio::test]
+async fn associations__left_outer_join_association__test_left_outer_joins_is_deduped_when_same_association_is_joined(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (rows, sql) = capture(
+        Author::query()
+            .join(Author::posts)
+            .left_join(Author::posts)
+            .all(&tx),
+    )
+    .await;
+    rows.unwrap();
+    check_sql("L67", &sql);
+    check(
+        "L67",
+        &sql.statements
+            .iter()
+            .any(|s| s.to_uppercase().contains("INNER JOIN")),
+    );
+    check(
+        "L68",
+        &sql.statements
+            .iter()
+            .all(|s| !s.contains("LEFT JOIN") && !s.contains("LEFT OUTER JOIN")),
+    );
+}
+
+/// `Author.left_outer_joins(:essays)`: the polymorphic `writer_type` test is in the `ON`, and the
+/// statement has no `WHERE`.
+#[tokio::test]
+async fn associations__left_outer_join_association__test_join_conditions_added_to_join_clause() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (rows, sql) = capture(ij::Author::query().left_join(ij::Author::essays).all(&tx)).await;
+    rows.unwrap();
+    // Rails writes the `writer_type` test before the key in the `ON`; the order differs.
+    check(
+        "L100",
+        &sql.statements.iter().any(|s| s.contains("writer_type")),
+    );
+    check(
+        "L101",
+        &sql.statements
+            .iter()
+            .all(|s| !s.to_uppercase().contains("WHERE")),
+    );
+}
+
+/// `Friendship.left_outer_joins(:friend_favorite_reference_job, :follower_favorite_reference_job)`:
+/// both `has_one .. through` chains are in the statement, the second under aliases.
+#[tokio::test]
+async fn associations__left_outer_join_association__test_left_outer_joins_includes_all_nested_associations(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (rows, sql) = capture(
+        ij::Friendship::query()
+            .left_join(ij::Friendship::friend_favorite_reference_job)
+            .left_join(ij::Friendship::follower_favorite_reference_job)
+            .all(&tx),
+    )
+    .await;
+    rows.unwrap();
+    // Rails writes the `favorite` test before the key in the `ON`; the order differs.
+    check(
+        "L130/0:assert",
+        &sql.statements
+            .iter()
+            .any(|s| s.contains("\"friendships\".\"friend_id\"")),
+    );
+    check(
+        "L131/0:assert",
+        &sql.statements
+            .iter()
+            .any(|s| s.contains("\"friendships\".\"follower_id\"")),
+    );
+}
+
+/// `Post.left_outer_joins(:special_comments).where(id: posts(:sti_comments).id)`: the join matches
+/// `SpecialComment` and its subclasses only, so a `comments.type` of `Comment` finds nothing.
 #[tokio::test]
 async fn associations__left_outer_join_association__test_find_with_sti_join() {
-    if gap("relation-unloaded-sql") {
-        return;
+    use loco_orm_conformance::ar::assoc::t3::{Post as StiPost, SpecialComment, WhichComment};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let scope = || {
+        StiPost::query()
+            .left_join(StiPost::special_comments)
+            .filter(StiPost::id.eq(Id::<StiPost>::new(4)))
+    };
+    macro_rules! row {
+        ($inner:literal, $kind:expr, $value:expr) => {{
+            // Rails writes the STI type test last in the `ON`, after the key; the order differs.
+            let found = scope()
+                .filter(SpecialComment::type_.eq($kind))
+                .exists(&tx)
+                .await;
+            check($inner, &$value(found.unwrap()));
+        }};
     }
+    row!("L108/1:assert", WhichComment::Comment, |f: bool| !f);
+    row!("L109/1:refute", WhichComment::SpecialComment, |f: bool| !f);
+    row!(
+        "L110/1:refute",
+        WhichComment::SubSpecialComment,
+        |f: bool| !f
+    );
 }

@@ -1192,8 +1192,7 @@ rows, so they apply to `record.related(..)` only and `join`, `with` and `exists`
 `Unsupported`. `scope_with = |q, owner| ..` (Rails `->(owner) { .. }`) also receives the owner
 record and is read through `record.related(..)` only; scope functions may return a query over a wider
 scope (a join), which `related` hands back as the target's rows. On a `through`
-chain the scope of each named relation applies to its own link. An aliased join along a scoped
-relation is `Unsupported`. `has_and_belongs_to_many` takes `join_table = "<table>"` (the one string
+chain the scope of each named relation applies to its own link. `has_and_belongs_to_many` takes `join_table = "<table>"` (the one string
 name, there is no join model), optional `foreign_key = ".."` / `association_foreign_key = ".."`;
 `record.assoc(Rel).push(&target, db)` inserts a join row, `.delete(&target, db)` deletes it (§5.2.4),
 and deleting the record deletes its join rows (Rails), never the other side.
@@ -3192,3 +3191,5 @@ A delete that runs dependents (`dependent` on a `has_one`/`has_many`/`belongs_to
 A `through` chain that visits one table twice (the source table, a link visited again, or the target's table as a link) reads the earlier visits under the alias `<table>_<n>` in `related`, `with`, `join`, `left_join` and `exists`; the target keeps its own name (D190, guide §92). A scope on an aliased link, and an `exists` over a chain that ends in the outer row's own table, report `Unsupported`.
 
 `Query::build` / `build_many` start an unsaved `Built<M>` over the query's scope (Rails `relation.new`); `Built::get` reads a value and `Built::validate` is `valid?`. `first_or_initialize` and `find_or_initialize_by` answer `OrNew<M>` (`Found` or `New`); `find_or_create_by` is `find_by || create_or_find_by`, so a row committed between its read and its insert is read back. `Grouped::records()` reads a grouped query as whole records (D199, guide §101).
+
+A relation scope joined under an alias (`join_alias`, `left_join_alias`, a scoped link of a `through` chain read twice) names the alias in its `ON`; a relation joined again with the same table, alias and condition is one join; `join` / `left_join` read a target an earlier join already reads as `<table>_<n>`; a `has_one` / `belongs_to` preload keeps the first row per owner before its nested loads (D195, guide §97).
