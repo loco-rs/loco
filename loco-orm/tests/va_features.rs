@@ -75,13 +75,15 @@ fn full(error: &Error) -> Vec<String> {
     }
 }
 
-fn booking(starts: i64, ends: i64) -> NewBooking<impl Sized> {
-    Booking::new().shop("open").starts(starts).ends(ends)
+macro_rules! booking {
+    ($starts:expr, $ends:expr) => {
+        Booking::new().shop("open").starts($starts).ends($ends)
+    };
 }
 
 /// Rails `validate :ends_after_start`, `errors.add(:base, ..)`, `valid?`.
 async fn guide_model_validate(db: &Db) -> Result<()> {
-    let bad = booking(5, 5).create(db).await.unwrap_err();
+    let bad = booking!(5, 5).create(db).await.unwrap_err();
     assert_eq!(on(&bad, Booking::ends), vec!["must be after the start"]);
     assert_eq!(full(&bad), vec!["Ends must be after the start"]);
     let closed = Booking::new()
@@ -92,7 +94,7 @@ async fn guide_model_validate(db: &Db) -> Result<()> {
         .await
         .unwrap_err();
     assert_eq!(full(&closed), vec!["the shop is closed"]);
-    assert!(booking(1, 2).validate().is_ok());
+    assert!(booking!(1, 2).validate().is_ok());
     Ok(())
 }
 
@@ -102,7 +104,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     }
     guide_model_validate(db).await?;
     // Field rules and the model-level validator both report, field rules first.
-    let both = booking(3, 1).note("x").create(db).await.unwrap_err();
+    let both = booking!(3, 1).note("x").create(db).await.unwrap_err();
     assert_eq!(
         full(&both),
         vec![
@@ -111,9 +113,9 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         ]
     );
     // `on = create`: the past is refused on a create only.
-    let past = booking(-4, 1).create(db).await.unwrap_err();
+    let past = booking!(-4, 1).create(db).await.unwrap_err();
     assert_eq!(on(&past, Booking::starts), vec!["is invalid"]);
-    let ok = booking(1, 9).create(db).await?;
+    let ok = booking!(1, 9).create(db).await?;
     let moved = ok.clone().change().starts(-4).update(db).await?;
     assert_eq!(moved.starts, -4);
     // Update: the validator sees the stored row with the changeset applied, so changing
@@ -140,20 +142,20 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let skipped = moved.change().ends(-10).skip_validation().update(db).await?;
     assert_eq!(skipped.ends, -10);
     // `insert_many` checks every row before the first statement.
-    let rows = [booking(1, 2), booking(4, 4)];
+    let rows = [booking!(1, 2), booking!(4, 4)];
     let result = db
         .transaction(async |tx| Booking::insert_many(rows).run(tx).await)
         .await;
     assert!(matches!(result, Err(Error::Validation(_))));
     assert_eq!(Booking::query().count(db).await?, 2);
     // `upsert` and `upsert_many`.
-    let up = Booking::upsert(booking(7, 7))
+    let up = Booking::upsert(booking!(7, 7))
         .on_conflict(Booking::id)
         .ignore()
         .run(db)
         .await;
     assert!(matches!(up, Err(Error::Validation(_))));
-    let up = Booking::upsert_many([booking(7, 8), booking(9, 9)])
+    let up = Booking::upsert_many([booking!(7, 8), booking!(9, 9)])
         .on_conflict(Booking::id)
         .ignore()
         .run(db)
