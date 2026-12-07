@@ -59,7 +59,8 @@ You are the coordinator of the Loco ORM build. Run `/orm-resume` and follow this
   - 06:37: OWNER DECISION PENDING: adding a `colleges` table to oracle/schema/*.sql changes protected oracle/TRACES.sha256 (HM's session was refused the edit; coordinator did not do it either). HM re-gaps the row as harness-schema-colleges until the owner approves.
   - 06:45: AB accepted round 3, merged locally 174a9b0, verify b9rf2i9yj (scratchpad v-ab.txt). HT sent back; order: AB -> HM -> HT (HT ports unorders onto HM's unscope).
     - AS: associations_test. D204 §107, session_01GMTETkDP9n4wzxk3zBjtoK (brief lists open units' framework work to avoid overlap; protected-schema rows gap as harness-schema-<table>).
-  - Running: HM (round 1 fixes), HT (round 1 fixes), EG, AS. Next: D205, §108. Next: D204, §107.
+  - 07:10: AB verify green (2954/3005) and pushed. HM accepted round 2 and merged locally (5ef7d05); verify b4dz80dl4 (scratchpad v-hm.txt) = numbered verify 54 (AB+HM). D205 added: new na(R17) rows cite D205 (D61 has no table row; ratchet rejected it). HT/EG/AS told. After HM green: tell HT to merge base and port unorders.
+  - Running: HT (round 1, waiting on HM), EG, AS. Next: D206, §108. Next: D204, §107.
 - 01:35: Verify 48 is GREEN after the EN merge. KPI 2: sqlite 2690/3898 (69.0%), pg 2738/3940 (69.5%). KPI 4: 0 of 3519. KPI 5: 159/159. The status page is republished (1796625037-92b5).
   - SC (D193) is sent back. The oracle expected_of masking must be gated: a timestamp attribute, on a flagged row, with a non-null string value. SC also owes oracle unit tests and a full-suite tally against verify 47. The rest is test fixes plus 3-4 cheap inverse ports.
   - NA (D194) is sent back: the assert_empty value checks, the negative presence case, and the na justifications.
