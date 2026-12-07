@@ -447,22 +447,6 @@ async fn associations__has_many_associations__test_has_many_preloading_with_dupl
 // ---- known gaps: the port stops on the row of GAPS-PP.md named by the slug ----
 
 #[tokio::test]
-async fn associations__has_many_associations__test_should_generate_valid_sql() {
-    // Rails L53: raw-sql-fragment
-    if gap("raw-sql-fragment") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_has_many_custom_primary_key() {
-    // Rails L86: relation-primary-key
-    if gap("relation-primary-key") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn associations__has_many_associations__test_do_not_call_callbacks_for_delete_all() {
     // Rails L314: `delete_all` is one DELETE, so the `before_delete` hook of FunkyBulb never runs.
     let cx = Cx::new(FIXTURES_F2).await;
@@ -515,54 +499,6 @@ async fn associations__has_many_associations__test_association_enum_works_proper
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_find_should_append_to_association_order() {
-    // Rails L673: sti
-    if gap("sti") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_find_all_with_include_and_conditions() {
-    // Rails L971: raw-sql-fragment
-    if gap("raw-sql-fragment") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_find_scoped_grouped() {
-    // Rails L989: raw-sql-fragment
-    if gap("raw-sql-fragment") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_find_scoped_grouped_having() {
-    // Rails L996: collection-proxy
-    if gap("collection-proxy") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_default_select() {
-    // Rails L1001: partial-select
-    if gap("partial-select") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_select_query_method() {
-    // Rails L1005: partial-select
-    if gap("partial-select") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn associations__has_many_associations__test_has_many_without_counter_cache_option() {
     // Rails L1333: no `counter_cache` option, so `treasures_count` is never maintained. The
     // reflection check (L1338) has no counterpart.
@@ -580,14 +516,6 @@ async fn associations__has_many_associations__test_has_many_without_counter_cach
     }
     let last = Ship::find(ship.id, &tx).await.unwrap().treasures_count.unwrap();
     check("L1347", &(last - after));
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_calling_empty_with_counter_cache() {
-    // Rails L1475: collection-proxy
-    if gap("collection-proxy") {
-        return;
-    }
 }
 
 #[tokio::test]
@@ -622,22 +550,6 @@ async fn associations__has_many_associations__test_calling_update_changing_ids_c
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_calling_update_changing_ids_of_inversed_association_changes_the_counter_cache() {
-    // Rails L1521: assoc-fixture-models
-    if gap("assoc-fixture-models") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_transaction_when_deleting_persisted() {
-    // Rails L1578: association-state
-    if gap("association-state") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn associations__has_many_associations__test_dependence_for_associations_with_hash_condition() {
     // `has_many :thinking_posts, -> { where(title: "So I was thinking") }, dependent: :delete_all`:
     // destroying the author deletes only the rows the scope reaches.
@@ -651,60 +563,12 @@ async fn associations__has_many_associations__test_dependence_for_associations_w
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_three_levels_of_dependence() {
-    // Rails L1929: serialized-attribute
-    if gap("serialized-attribute") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_dependence_with_transaction_support_on_failure() {
-    // Rails L1937: singleton-method
-    if gap("singleton-method") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_depends_and_nullify_on_polymorphic_assoc() {
-    // Rails L1968: morph-optional
-    if gap("morph-optional") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_included_in_collection_for_composite_keys() {
-    // Rails L2032: persistence-composite-key
-    if gap("persistence-composite-key") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_get_ids_for_loaded_associations() {
-    // Rails L2147: collection-proxy
-    if gap("collection-proxy") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn associations__has_many_associations__test_counter_cache_on_unloaded_association() {
     // Rails L2163: `size` on an unloaded association is a COUNT.
     let cx = Cx::new(FIXTURES_F2).await;
     let tx = cx.tx().await;
     let car = Car::new().name("My AppliCar").create(&tx).await.unwrap();
     check("L2165", &car.related(Car::engines).count(&tx).await.unwrap());
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_get_ids_ignores_include_option() {
-    // Rails L2183: assoc-fixture-models
-    if gap("assoc-fixture-models") {
-        return;
-    }
 }
 
 #[tokio::test]
@@ -739,38 +603,6 @@ async fn associations__has_many_associations__test_has_many_through_respects_has
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_with_polymorphic_has_many_with_custom_columns_name() {
-    // Rails L2636: morph-custom-columns
-    if gap("morph-custom-columns") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_joining_through_a_polymorphic_association_with_a_where_clause() {
-    // Rails L2646: relation-primary-key
-    if gap("relation-primary-key") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_dont_call_save_callbacks_twice_on_has_many() {
-    // Rails L2669: association-state
-    if gap("association-state") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_does_not_duplicate_associations_when_used_with_natural_primary_keys() {
-    // Rails L2837: assoc-fixture-models
-    if gap("assoc-fixture-models") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn associations__has_many_associations__test_association_with_instance_dependent_scope() {
     // `has_many :posts_with_signature, ->(record) { where("posts.title LIKE ?", "%by #{record.name.downcase}%") }`:
     // `scope_with = |q, author| ..` reads the owner (D121).
@@ -788,22 +620,6 @@ async fn associations__has_many_associations__test_association_with_instance_dep
     let titles: Vec<String> =
         david.related(k::Author::posts_with_signature).all(&tx).await.unwrap().into_iter().map(|p| p.title).collect();
     check("L2929", &titles);
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_create_children_could_be_rolled_back_by_after_save() {
-    // Rails L3177: association-state
-    if gap("association-state") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_ids_reader_on_preloaded_association_with_composite_primary_key() {
-    // Rails L3265: persistence-composite-key
-    if gap("persistence-composite-key") {
-        return;
-    }
 }
 
 // ---- unit W1 (D111): the has_many writers ------------------------------------------------------

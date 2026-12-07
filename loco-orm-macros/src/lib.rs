@@ -1201,6 +1201,11 @@ fn parse_validate(
                 };
                 quote! { let __r = #call; #add }
             }
+            ("numericality", Meta::Path(_)) => {
+                // A typed number is a number: the rule fails on NULL (`validates_numericality_of`
+                // without `allow_nil`), which Rails reports as `not_a_number`.
+                quote! { let __r = #p::validate::numericality(__v); #add }
+            }
             ("length", Meta::List(list)) => {
                 let mut bounds = [quote!(None), quote!(None), quote!(None)];
                 let mut message = None;

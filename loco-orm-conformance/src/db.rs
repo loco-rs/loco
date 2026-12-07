@@ -108,19 +108,22 @@ pub(crate) fn test_id() -> String {
     id.to_owned()
 }
 
-/// Sets every integer-id sequence of the current schema to `MAX(id) + 1` of its table.
+/// Sets the sequence of every single-column integer primary key of the current schema (whatever
+/// the column is called: `id`, `"ID"`) to `MAX(key) + 1` of its table.
 const RESET_SEQUENCES: &str = r#"DO $$
 DECLARE r record;
 BEGIN
   FOR r IN
-    SELECT c.relname FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid
+    SELECT c.relname, a.attname FROM pg_class c
+    JOIN pg_index i ON i.indrelid = c.oid AND i.indisprimary AND i.indnatts = 1
+    JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = i.indkey[0]
     WHERE c.relkind IN ('r', 'p') AND c.relnamespace = current_schema()::regnamespace
-      AND a.attname = 'id' AND a.attnum > 0 AND NOT a.attisdropped
+      AND NOT a.attisdropped
       AND a.atttypid IN ('int2'::regtype, 'int4'::regtype, 'int8'::regtype)
   LOOP
     EXECUTE format(
-      'SELECT setval(pg_get_serial_sequence(%L, ''id''), (SELECT COALESCE(MAX(id), 0) + 1 FROM %I), false)',
-      quote_ident(r.relname), r.relname);
+      'SELECT setval(pg_get_serial_sequence(%L, %L), (SELECT COALESCE(MAX(%I), 0) + 1 FROM %I), false)',
+      quote_ident(r.relname), r.attname, r.attname, r.relname);
   END LOOP;
 END $$"#;
 

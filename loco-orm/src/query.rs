@@ -217,6 +217,9 @@ impl Unscope for Clause {
 impl<C: crate::model::Column> Unscope for C {
     fn apply(self, ast: &mut SelectAst) {
         let table = <C::Model as Model>::TABLE;
+        if !ast.unscoped_columns.contains(&(table, C::NAME)) {
+            ast.unscoped_columns.push((table, C::NAME));
+        }
         if let Some(filter) = ast.filter.take() {
             ast.filter = filter.without_conditions_on(table, C::NAME);
         }
@@ -907,15 +910,16 @@ impl<M: Model, S, L> Query<M, S, L> {
         Ok(self.all(db).await?.into_iter().next())
     }
 
-    /// The first row matching a condition; the query's order, or primary-key order
-    /// when it has none.
+    /// Any one row matching a condition, with no ordering added (Rails `find_by` is
+    /// `where(..).take`): `LIMIT 1`, where `first` adds `ORDER BY` the primary key. The
+    /// query's own order stays.
     pub async fn find_by<C, I, E>(self, condition: C, db: &E) -> Result<Option<L::Output>>
     where
         C: IntoCond<S, I>,
         E: Executor,
         L: LoadSet<M>,
     {
-        self.filter(condition).first(db).await
+        self.filter(condition).take(db).await
     }
 
     /// Exactly one row: `Error::NotFound` for none, `Error::MultipleRows` for more.
@@ -1534,6 +1538,20 @@ impl<S, M> Grouped<S, M> {
         }
     }
 
+    /// The grouped query as a query of whole records (Rails `Post.group(:id)`: `SELECT
+    /// posts.* .. GROUP BY posts.id`). The grouping and `HAVING` stay; a database that
+    /// needs every selected column grouped (PostgreSQL) accepts it only when the grouping
+    /// covers the key.
+    #[must_use]
+    pub fn records(self) -> Query<M, S> {
+        Query {
+            ast: self.ast,
+            loads: (),
+            create_with: Vec::new(),
+            _marker: PhantomData,
+        }
+    }
+
     /// `HAVING`: a condition over the groups.
     pub fn having<C, I>(mut self, condition: C) -> Self
     where
@@ -1701,6 +1719,51 @@ impl<S, T> Select<S, T> {
     }
 }
 
+/// What `first_or_initialize` / `find_or_initialize_by` return: the row found, or an unsaved
+/// row to fill and save (Rails returns a record that is persisted or not).
+#[must_use = "an unsaved row does nothing until `.create(db)` is awaited"]
+pub enum OrNew<M: Model> {
+    /// A row matched.
+    Found(M),
+    /// Nothing matched; the row starts as the query would create it.
+    New(crate::write::Built<M>),
+}
+
+impl<M: Model> OrNew<M> {
+    /// Whether nothing matched (Rails `new_record?`).
+    #[must_use]
+    pub const fn is_new(&self) -> bool {
+        matches!(self, Self::New(_))
+    }
+
+    /// The value the row holds for the column; `None` when it holds NULL or the unsaved
+    /// row sets none.
+    #[must_use]
+    pub fn get<C: crate::model::Column<Model = M>>(&self, column: C) -> Option<C::Type> {
+        match self {
+            Self::Found(found) => M::COLUMNS
+                .iter()
+                .position(|c| c.name == C::NAME)
+                .and_then(|at| found.__binds().into_iter().nth(at))
+                .and_then(|bind| <C::Type as SqlType>::from_bind(&bind)),
+            Self::New(built) => built.get(column),
+        }
+    }
+
+    /// Rails `valid?`: a found row passes without being checked (it was written, and its
+    /// rules are not run again); an unsaved one is checked against the model's `#[validate]`
+    /// rules.
+    ///
+    /// # Errors
+    /// The rules that failed.
+    pub fn validate(&self) -> std::result::Result<(), crate::error::ValidationErrors> {
+        match self {
+            Self::Found(_) => Ok(()),
+            Self::New(built) => built.validate(),
+        }
+    }
+}
+
 /// The column values a new row of a query starts with (Rails `scope_for_create`): the
 /// query's equality conditions, then its `create_with` values over them.
 pub struct ScopeForCreate<M> {
@@ -1839,6 +1902,26 @@ impl<M: Writable, S> Query<M, S, ()> {
         crate::upsert::Upsert::__new(self.scoped_rows(rows))
     }
 
+    /// An unsaved row that starts as [`Query::create`] would start it (Rails `relation.new`
+    /// / `build`): `new`'s values over the `create_with` values over the query's equality
+    /// conditions. Nothing is written; `Built::create` inserts it.
+    #[must_use]
+    pub fn build<N: PartialRow<M>>(&self, new: N) -> crate::write::Built<M> {
+        self.scoped_rows([new])
+            .pop()
+            .unwrap_or_else(|| crate::write::Built::new(Vec::new()))
+    }
+
+    /// One [`Query::build`] per shape, in order (Rails `relation.new([{..}, {..}])`).
+    #[must_use]
+    pub fn build_many<N, I>(&self, rows: I) -> Vec<crate::write::Built<M>>
+    where
+        N: PartialRow<M>,
+        I: IntoIterator<Item = N>,
+    {
+        self.scoped_rows(rows)
+    }
+
     /// One [`Query::create`] per shape, in order (Rails `relation.create([{..}, {..}])`);
     /// every row starts with the query's scope. The first error stops the loop and the rows
     /// already inserted stay (Rails runs no transaction around it either).
@@ -1881,10 +1964,56 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
     ) -> Result<(M, bool)>
     where
         E: Writes<M>,
+        for<'s> crate::exec::Savepoint<'s>: Suits<M::Write>,
         C: IntoCond<S, I>,
         N: PartialRow<M>,
     {
-        self.filter(condition).first_or_create(new, db).await
+        // Rails: `find_by(attributes) || create_or_find_by(attributes, &block)`: a row another
+        // transaction commits between the read and the insert is read back, not an error (D199).
+        let node = condition.into_cond_node();
+        let mut found = self.clone();
+        found.ast.and_filter(node.clone());
+        if let Some(row) = found.take(db).await? {
+            return Ok((row, false));
+        }
+        self.create_or_find_node(node, new, db).await
+    }
+
+    /// The first matching row, or an unsaved row [`Query::build`] makes from `new`
+    /// (Rails `first_or_initialize`).
+    pub async fn first_or_initialize<E, N>(self, new: N, db: &E) -> Result<OrNew<M>>
+    where
+        E: Executor + Suits<M::Write>,
+        N: PartialRow<M>,
+    {
+        let built = self.build(new);
+        match self.first(db).await? {
+            Some(found) => Ok(OrNew::Found(found)),
+            None => Ok(OrNew::New(built)),
+        }
+    }
+
+    /// The first row matching `condition`, or an unsaved row built from `new` over the
+    /// condition's equalities (Rails `find_or_initialize_by`).
+    pub async fn find_or_initialize_by<E, N, C, I>(
+        self,
+        condition: C,
+        new: N,
+        db: &E,
+    ) -> Result<OrNew<M>>
+    where
+        E: Writes<M>,
+        C: IntoCond<S, I>,
+        N: PartialRow<M>,
+    {
+        // Rails: `find_by(attributes) || new(attributes, &block)`; `find_by` takes a row with no
+        // implicit order, where `first_or_initialize` orders by the key.
+        let filtered = self.filter(condition);
+        let built = filtered.build(new);
+        match filtered.take(db).await? {
+            Some(found) => Ok(OrNew::Found(found)),
+            None => Ok(OrNew::New(built)),
+        }
     }
 
     /// Rails `create_or_find_by`: insert first, and when the row exists (a unique index or
@@ -1905,10 +2034,20 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
         C: IntoCond<S, I>,
         N: PartialRow<M>,
     {
+        self.create_or_find_node(condition.into_cond_node(), new, db)
+            .await
+    }
+
+    /// [`Query::create_or_find_by`] over a condition already built.
+    async fn create_or_find_node<E, N>(self, node: Node, new: N, db: &E) -> Result<(M, bool)>
+    where
+        E: Writes<M>,
+        for<'s> crate::exec::Savepoint<'s>: Suits<M::Write>,
+        N: PartialRow<M>,
+    {
         // Rails reads the row back with `rewhere(attributes)`: the condition replaces the
         // query's own conditions on the same columns (D181), so a scope that pins `nick =
         // 'alice'` does not hide the `nick = 'bob'` row the insert collided with.
-        let node = condition.into_cond_node();
         let reread = self.clone().rewhere_node(node.clone());
         let mut scope = self;
         scope.ast.and_filter(node);

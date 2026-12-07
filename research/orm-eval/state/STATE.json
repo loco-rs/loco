@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "verify 48 green; NA verifying, SC next; running TX, IJ, RQ, CD",
+  "step": "verify 54 green (AB+HM); EG merge next, then HT; AS porting",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -440,25 +440,33 @@
       "decision": "D198"
     },
     "RT": {
-      "status": "review round 1 sent back (find_or_create_by semantics; ruling find_by = take, no implicit order; mysql-only dialects; test strength)",
+      "status": "merged 6d95792 (verify 53 green)",
       "decision": "D199"
     },
     "AB": {
-      "status": "reported 7/0/52; sent back to merge base and reconcile duplicate morph counter_cache with CD, port counter-cache-morph stubs, recheck cheap gaps",
+      "status": "merged 174a9b0 (verify green 2954/3005, pushed)",
       "decision": "D200"
     },
     "HM": {
-      "status": "review round 1 sent back (na rows -> D61 ruling, second-database harness, seq reset in harness, order/relation reads)",
+      "status": "merged locally 5ef7d05, verifying (verify 54 = AB+HM)",
       "decision": "D201"
     },
     "HT": {
-      "status": "running session_01GMTETfg1tvUpDbwGH2o9Q9",
+      "status": "round 1 fixes done; waits for HM+EG on base, then unorders from Clause::Order (not probe), reorder test, D205",
       "decision": "D202"
+    },
+    "EG": {
+      "status": "accepted round 1 @6edfa46 (coordinator rustfmts associations__eager.rs at merge); merge after HM verify, before HT",
+      "decision": "D203"
+    },
+    "AS": {
+      "status": "running session_01GMTETkDP9n4wzxk3zBjtoK",
+      "decision": "D204"
     }
   },
   "parked": false,
   "fix_rounds": {},
-  "last_green": 52,
+  "last_green": 54,
   "batch_size": 1000,
   "open_decisions": [],
   "probes": {
@@ -509,6 +517,6 @@
     "url": "https://claude.ai/artifact/QZUpbosLoFdNLrWmRnLazw"
   },
   "verify_34": "failed: V4 hung 3.5h in associations (Postgres) after has_one test_create failed (pre-known_gap commit 437ef87); killed. Harness hang fix delegated as D132.",
-  "next_decision": "D203",
+  "next_decision": "D206",
   "verify_note": "Verify needs CARGO_BUILD_JOBS=1 since CK: conformance lib + lib-test compiled concurrently exceed 15GB (SIGKILL). Shrinking the conformance crate is a batch-boundary item."
 }

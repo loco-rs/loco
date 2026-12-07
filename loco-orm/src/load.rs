@@ -158,6 +158,9 @@ pub struct HopScope {
     pub order: Vec<OrderAst>,
     /// `SELECT DISTINCT` of loaded rows.
     pub distinct: bool,
+    /// The scope calls `reorder`: its order replaces the one the link already had (a default
+    /// scope's), as Rails' `-> { reorder(..) }`.
+    pub reordering: bool,
     /// A construct a relation scope cannot hold (a join, ..).
     pub pending: Option<&'static str>,
     /// `limit` of the rows the relation reaches from one owner (K1, D121): read through
@@ -187,6 +190,7 @@ impl HopScope {
     pub fn is_empty(&self) -> bool {
         self.filter.is_none()
             && self.order.is_empty()
+            && !self.reordering
             && !self.distinct
             && self.pending.is_none()
             && self.limit.is_none()
@@ -197,6 +201,20 @@ impl HopScope {
     fn merge(&mut self, other: Self) {
         self.merge_filter(other.filter.clone(), false);
         self.merge_rest(other);
+    }
+
+    /// What the relation scope's `unscope` took off (Rails `unscope_values`) leaves the default
+    /// scope under it: every condition for `Clause::Where` (the owner key is the link's `ON`,
+    /// not a scope condition), the conditions on a column for `unscope(column)`.
+    fn unscope(&mut self, clauses: &[crate::ast::Clause], columns: &[(&'static str, &'static str)]) {
+        if clauses.contains(&crate::ast::Clause::Where) {
+            self.filter = None;
+        }
+        for (table, column) in columns {
+            if let Some(filter) = self.filter.take() {
+                self.filter = filter.without_conditions_on(table, column);
+            }
+        }
     }
 
     /// The relation's own scope over the target's default scope (Rails `scope.merge!`): a
@@ -216,7 +234,12 @@ impl HopScope {
     }
 
     fn merge_rest(&mut self, other: Self) {
-        self.order.extend(other.order);
+        if other.reordering {
+            self.order = other.order;
+            self.reordering = true;
+        } else {
+            self.order.extend(other.order);
+        }
         self.distinct |= other.distinct;
         self.pending = self.pending.or(other.pending);
         self.limit = other.limit.or(self.limit);
@@ -251,38 +274,15 @@ pub(crate) fn apply_owner_shape(ast: &mut SelectAst, hops: &[Hop]) {
 #[doc(hidden)]
 pub fn scope_last<M: Model, S>(hops: &mut [Hop], f: fn(Query<M>) -> Query<M, S>) {
     // The default scope is already on the link (`default_hop_scope`).
-    let mut scope = hop_scope_of(f(Query::<M>::raw()).into_ast());
-    // `unscope(:order)`: a scope run over an ordered query that comes back unordered.
-    let mut ordered = Query::<M>::raw().into_ast();
-    let marker = crate::ast::OrderAst {
-        expr: Node::Const(true),
-        desc: false,
-        nulls: None,
-    };
-    ordered.order.push(marker.clone());
-    scope.unorders = !f(Query::<M>::from_ast(ordered)).into_ast().order.contains(&marker);
-    // A scope that unscopes what the default scope tests (`-> { unscope(where: :skimmer) }`)
-    // takes those conditions off the link: the scope run over the default scope shows which
-    // of the default's terms are gone.
-    let removed: Vec<Node> = match hops.last() {
-        Some(last) if M::SCOPED => {
-            let kept = f(Query::<M>::new()).into_ast().filter.map(Node::terms).unwrap_or_default();
-            last.scope
-                .filter
-                .clone()
-                .map(Node::terms)
-                .unwrap_or_default()
-                .into_iter()
-                .filter(|term| !kept.contains(term))
-                .collect()
-        }
-        _ => Vec::new(),
-    };
+    let ast = f(Query::<M>::raw()).into_ast();
+    let (clauses, columns) = (ast.unscoped.clone(), ast.unscoped_columns.clone());
+    let mut scope = hop_scope_of(ast);
+    // `unscope(:order)` drops the order of the links before this one (HT, D202).
+    scope.unorders = clauses.contains(&crate::ast::Clause::Order);
     if let Some(last) = hops.last_mut() {
-        if !removed.is_empty() {
-            let left = last.scope.filter.take().map(Node::terms).unwrap_or_default();
-            last.scope.filter = Node::from_terms(left.into_iter().filter(|t| !removed.contains(t)).collect());
-        }
+        // An `unscope` inside the scope acts on the default scope under it (Rails'
+        // `Merger` applies the scope's `unscope_values` first, D201).
+        last.scope.unscope(&clauses, &columns);
         last.scope.merge_over(scope);
     }
 }
@@ -315,6 +315,7 @@ fn hop_scope_of(ast: SelectAst) -> HopScope {
     HopScope {
         filter: ast.filter,
         order: ast.order,
+        reordering: ast.reordering,
         distinct: ast.distinct,
         pending: pending.or(owner_shaped.then_some(OWNER_ONLY)),
         limit: ast.limit,
@@ -327,16 +328,17 @@ fn hop_scope_of(ast: SelectAst) -> HopScope {
 
 /// Order, `DISTINCT` and annotations of the scopes along `hops`, target link first.
 pub(crate) fn apply_scope_shape(ast: &mut SelectAst, hops: &[Hop]) {
+    let mut ordered = true;
     for hop in hops.iter().rev() {
-        ast.order.extend(hop.scope.order.iter().cloned());
-        if hop.scope.unorders {
-            // The order of the links before this one is unscoped.
-            break;
+        if ordered {
+            ast.order.extend(hop.scope.order.iter().cloned());
         }
         ast.distinct |= hop.scope.distinct;
         for note in &hop.scope.annotations {
             ast.annotate(note);
         }
+        // `unscope(:order)` in this link's scope drops the order of the links before it (HT, D202).
+        ordered &= !hop.scope.unorders;
     }
 }
 

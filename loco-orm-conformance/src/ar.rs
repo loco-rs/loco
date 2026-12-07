@@ -15,6 +15,8 @@ pub mod cd;
 
 /// Unit HT (D202): the `has_many_through_associations_test` remainder models (`src/ar/ht.rs`).
 pub mod ht;
+/// Unit HM (D201): the `has_many_associations_test` remainder models (`src/ar/hm.rs`).
+pub mod hm;
 
 /// Unit FC (D198): the `finder_test` / `calculations_test` remainder models (`src/ar/fc.rs`).
 pub mod fc;
@@ -25,6 +27,8 @@ pub mod fcp;
 /// Unit NA (D194): the `has_one_through_associations_test` / `nested_attributes_test` remainder models (`src/ar/na.rs`).
 pub mod na;
 
+/// Unit RT (D199): the `relations_test` remainder models (`src/ar/rt.rs`).
+pub mod rt;
 /// Unit SC (D193): scoping and inverse remainders (`src/ar/sc.rs`).
 pub mod sc;
 pub mod tx;
@@ -364,9 +368,12 @@ pub struct LockedWithCustomColumn {
 crate::ser_model!(LockedWithCustomColumn);
 
 pub mod pk;
+pub mod eg;
 pub mod rq;
 
 pub mod ij;
+
+pub mod ab;
 
 /// Rails models with associations (unit Q5), over the same tables as the skeletons.
 ///

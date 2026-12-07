@@ -4,35 +4,11 @@
 use crate::common::gap;
 
 #[tokio::test]
-async fn autosave_association__test_not_resaved_when_unchanged() {
-    if gap("autosave-statement-trace") {
-        return;
-    }
-    unreachable!("known gap: autosave-statement-trace");
-}
-
-#[tokio::test]
 async fn autosave_association__test_composite_primary_key_autosave() {
-    if gap("persistence-composite-key") {
+    if gap("composite-key-relations") {
         return;
     }
-    unreachable!("known gap: persistence-composite-key");
-}
-
-#[tokio::test]
-async fn autosave_association__test_errors_should_be_indexed_when_passed_as_array() {
-    if gap("numericality-rule") {
-        return;
-    }
-    unreachable!("known gap: numericality-rule");
-}
-
-#[tokio::test]
-async fn autosave_association__test_errors_details_should_be_indexed_when_passed_as_array() {
-    if gap("numericality-rule") {
-        return;
-    }
-    unreachable!("known gap: numericality-rule");
+    unreachable!("known gap: composite-key-relations");
 }
 
 #[tokio::test]
@@ -63,26 +39,26 @@ async fn autosave_association__test_indexed_errors_on_base_attribute_should_be_p
 
 #[tokio::test]
 async fn autosave_association__test_assign_ids_with_belongs_to_cpk_model() {
-    if gap("persistence-composite-key") {
+    if gap("composite-key-relations") {
         return;
     }
-    unreachable!("known gap: persistence-composite-key");
+    unreachable!("known gap: composite-key-relations");
 }
 
 #[tokio::test]
 async fn autosave_association__test_assign_ids_with_cpk_for_two_models() {
-    if gap("persistence-composite-key") {
+    if gap("composite-key-relations") {
         return;
     }
-    unreachable!("known gap: persistence-composite-key");
+    unreachable!("known gap: composite-key-relations");
 }
 
 #[tokio::test]
 async fn autosave_association__test_has_one_cpk_has_one_autosave_with_id() {
-    if gap("persistence-composite-key") {
+    if gap("composite-key-relations") {
         return;
     }
-    unreachable!("known gap: persistence-composite-key");
+    unreachable!("known gap: composite-key-relations");
 }
 
 #[tokio::test]
@@ -96,19 +72,10 @@ async fn autosave_association__test_assign_ids_for_through_a_belongs_to() {
 #[tokio::test]
 async fn autosave_association__test_autosave_cpk_association_should_destroy_parent_association_when_marked_for_destruction(
 ) {
-    if gap("persistence-composite-key") {
+    if gap("composite-key-relations") {
         return;
     }
-    unreachable!("known gap: persistence-composite-key");
-}
-
-#[tokio::test]
-async fn autosave_association__test_should_save_new_record_that_has_same_value_as_existing_record_marked_for_destruction_on_field_that_has_unique_index(
-) {
-    if gap("unique-index-ddl") {
-        return;
-    }
-    unreachable!("known gap: unique-index-ddl");
+    unreachable!("known gap: composite-key-relations");
 }
 
 #[tokio::test]

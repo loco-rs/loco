@@ -50,7 +50,7 @@ let some: Vec<Customer> = Customer::find_many([4, 1, 10], db).await?;
 let first: Option<Customer> = Customer::first(db).await?;
 let newest: Option<Customer> = Customer::query().order_by(Customer::created_at).last(db).await?;
 
-// find_by: the first row matching a condition.
+// find_by: any one row matching a condition (Rails `where(..).take`: LIMIT 1, no ORDER BY).
 let lifo: Option<Customer> = Customer::find_by(Customer::first_name.eq("Lifo"), db).await?;
 
 // one: exactly one row, or Err(NotFound) / Err(MultipleRows). Rails `sole`.
@@ -3937,6 +3937,7 @@ fails with `plain_items.owner_id can't be blank` (filed under the relation's nam
 `tests/na_features.rs` runs this page on SQLite and Postgres (`guide_na_page`).
 
 
+
 ## 97. Scoped relations under an alias, and a relation joined twice (IJ, D195)
 
 Rails aliases the second read of a table itself (`welcome_posts_authors`, `follower_favorite_reference_jobs_friendships`) and
@@ -4044,6 +4045,7 @@ over an empty set.
 `tests/cd_features.rs` runs this page on SQLite and Postgres (`guide_morph_counter_page`,
 `a_merged_join_to_a_table_already_read_is_aliased`, `a_merge_takes_the_from_of_the_merged_query`).
 
+
 ## 100. A model, then the columns the statement added (FC, D198)
 
 Rails' `find_by_sql("SELECT firms.*, AVG(accounts.credit_limit) AS avg_credit_limit ..")` returns a
@@ -4070,6 +4072,59 @@ A value is `T` for a column that is never NULL and `Option<T>` for one that can 
 integer column is a `NUMERIC` on Postgres and a `REAL` on SQLite: `CAST(.. AS DOUBLE PRECISION)` reads
 the same on both, or read a `Decimal`. `tests/fc_raw_features.rs` runs this page on SQLite and
 Postgres (`guide_with_values`).
+
+## 101. `new`, `build` and `first_or_initialize` on a relation, `find_or_create_by` that survives a race (RT, D199)
+
+`Query::build(new)` is Rails' `relation.new(attrs)`: an unsaved row that starts as `Query::create`
+would start it (the values you give, over `create_with`, over the query's equality conditions). It is a
+`Built<M>`: it reads what it holds (`get(Model::column)`), checks the model's `#[validate]` rules
+(`validate()`, Rails `valid?`), and `create(db)` writes it. `build_many` is `relation.new([..])`.
+`first_or_initialize(new, db)` and `find_or_initialize_by(condition, new, db)` answer an `OrNew<M>`:
+`Found(row)`, or `New(built)` when nothing matched (`is_new()` is Rails `new_record?`). `find_or_initialize_by`
+reads with no implicit order (Rails `find_by`), `first_or_initialize` orders by the key (Rails `first`).
+
+`find_or_create_by` is Rails' `find_by(..) || create_or_find_by(..)` (`relation.rb`): it reads first with no implicit order, and when it inserts a
+row that another transaction committed in between, the unique violation is answered by reading that
+row back, not an error. `Grouped::records()` reads a grouped query as whole records (Rails
+`Post.group(:id)`: `SELECT posts.* .. GROUP BY posts.id`); on PostgreSQL the grouping must cover the key.
+
+```rust,ignore
+// `Bird.where(color: "green").new([{ name: "parrot" }, { name: "canary" }])`
+let birds = Bird::filter(Bird::color.eq("green"))
+    .build_many([Bird::new().name("parrot"), Bird::new().name("canary")]);
+assert_eq!(birds[0].get(Bird::color), Some("green".to_owned()));
+// `Bird.where(color: "green").first_or_initialize` is not valid: `validates_presence_of :name`
+let blank = Bird::filter(Bird::color.eq("green")).first_or_initialize(Bird::new(), db).await?;
+assert!(blank.is_new());
+blank.validate().unwrap_err();
+// `Post.where(title: t).having(id: 1).group(:id)`
+let rows = Post::filter(Post::title.eq(t)).having(Post::id.eq(id)).group_by(Post::id).records().all(db).await?;
+```
+
+`tests/rt_features.rs` runs this page on SQLite and, with `ORM_PG_URL`, on PostgreSQL.
+
+## 102. Deleting join rows moves the join's counter, `numericality` (AB, D200)
+
+Rails' `post.tags.delete(tag)` (and `clear`, `replace`) deletes the join rows in one `DELETE` and still moves the counter the join model keeps on
+its owner (`tags_count`). The join row is deleted by key and counted down, as `has_many ... dependent: :delete_all` does:
+
+```rust,ignore
+// Tagging: #[morph_to(Post, counter_cache = tags_count)] taggable   (or belongs_to(.., counter_cache))
+let tag = post.assoc(Post::tags).create(Tag::new().name("doomed"), db).await?;   // posts.tags_count + 1
+post.assoc(Post::tags).delete(&tag, db).await?;                                  // DELETE taggings; posts.tags_count - 1
+```
+
+`#[validate(numericality)]` is `validates_numericality_of` for a typed number column: a number column holds nothing but a
+number, so the rule fails on `NULL` only, as `ErrorKind::NotANumber { value: None }` (`not_a_number`, "is not a number"). The
+rule takes number types only (`i16`, `i32`, `i64`, `f32`, `f64`); on a `String` field the model does not compile. Used on a child of
+an indexed `has_many`, it files under `tuning_pegs[1].pitch`.
+
+```rust,ignore
+#[validate(numericality)]
+pub pitch: Option<f64>,
+```
+
+`tests/ab_features.rs` runs this page on SQLite and Postgres (`guide_through_counter_page`), with the statements as sent snapshotted.
 
 ## 103. A draft that reads back, and a hook that writes
 
@@ -4100,7 +4155,30 @@ impl Callbacks for Note {
 
 `tests/fc_features.rs` runs this page on SQLite and Postgres (`guide_draft_and_hook`).
 
+## 104. A relation scope that removes the default scope (HM, D201)
 
+A model's default scope is part of every relation that reaches it. A relation scope can take a condition of it off with `unscope`, or replace it with `rewhere` (Rails `has_many :all_bulbs, -> { unscope(where: :name) }`):
+
+```rust,ignore
+fn defaulty(q: Query<Bulb>) -> Query<Bulb> { q.filter(Bulb::name.eq("defaulty")) }
+
+#[model(table = "cars")]
+#[has_many(bulbs: Bulb, foreign_key = car_id)]                                   // WHERE name = 'defaulty' AND car_id = ?
+#[has_many(all_bulbs: Bulb, foreign_key = car_id, scope = |q| q.unscope(Bulb::name))]   // WHERE car_id = ?
+#[has_many(other_bulbs: Bulb, foreign_key = car_id,
+           scope = |q| q.unscope(Bulb::name).filter(Bulb::name.eq("other")))]    // WHERE car_id = ? AND name = ?
+#[has_many(old_bulbs: Bulb, foreign_key = car_id, scope = |q| q.rewhere(Bulb::name.eq("old")))]
+pub struct Car { pub id: Id<Car> }
+
+#[model(table = "bulbs", default_scope = defaulty)]
+#[belongs_to(car: Car)]
+pub struct Bulb { pub id: Id<Bulb>, pub car_id: Option<Id<Car>>, pub name: Option<String> }
+
+car.related(Car::all_bulbs).all(db).await?;                    // every bulb, the default scope's condition is gone
+Car::query().with(Car::all_bulbs).first(db).await?;            // the preload reads the same scope
+```
+
+`unscope(column)` and `unscope(Clause::Where)` inside the scope act on the default scope under it (the owner key stays: it is the link's `ON`); the scope's own conditions are added after. `related`, `with`, `eager_load` and `join` read the same scope. `tests/hm_features.rs` runs this page on SQLite and Postgres (`guide_unscope_relation_page`).
 
 ## 105. A through that keeps a count, writes a polymorphic source, and unscopes (HT, D202)
 
@@ -4137,3 +4215,25 @@ through over an ordered first link would otherwise sort by a column that is not 
 
 `tests/ht_features.rs` runs this page on SQLite and Postgres (`guide_ht_page`,
 `a_scope_that_unscopes_reads_past_the_default_scope`).
+
+## 106. A scope that reorders (EG, D203)
+
+A relation scope's `order_by` adds a term after the order the link already has (the target's
+default scope). `reorder` in a scope replaces it, as Rails' `has_one :last_post, -> {
+reorder(title: :desc) }` over a `default_scope { order(:title) }`. `related`, a preload (`with`)
+and the other readers of the link all read the replaced order.
+
+```rust,ignore
+#[model(table = "posts", default_scope = by_title)]   // default_scope { order(:title) }
+pub struct Post { /* .. */ }
+
+#[has_one(post: Post, foreign_key = author_id)]                        // ORDER BY title ASC
+#[has_one(last_post: Post, foreign_key = author_id,
+    scope = |q| q.reorder(Post::title.desc()))]                        // ORDER BY title DESC
+#[has_one(newest_post: Post, foreign_key = author_id,
+    scope = |q| q.order_by(Post::id.desc()))]                          // ORDER BY title ASC, id DESC
+
+let last = david.related(Author::last_post).first(db).await?;
+```
+
+`tests/eg_features.rs` runs this page on SQLite and Postgres (`guide_reorder_page`).

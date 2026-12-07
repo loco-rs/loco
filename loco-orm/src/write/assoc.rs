@@ -47,6 +47,28 @@ impl<M: Model> Built<M> {
     }
 }
 
+impl<M: Model> Built<M> {
+    /// The value the unsaved row holds for the column (Rails reading an attribute of a
+    /// record from `new`); `None` when the shape gives none, or NULL.
+    #[must_use]
+    pub fn get<C: crate::model::Column<Model = M>>(&self, _column: C) -> Option<C::Type> {
+        self.values
+            .iter()
+            .rev()
+            .find(|(name, _)| *name == C::NAME)
+            .and_then(|(_, bind)| <C::Type as SqlType>::from_bind(bind))
+    }
+
+    /// Whether the unsaved row passes the model's `#[validate]` rules (Rails `valid?` on a
+    /// new record); rules that need a query (`unique`) are not run.
+    ///
+    /// # Errors
+    /// The rules that failed.
+    pub fn validate(&self) -> std::result::Result<(), crate::error::ValidationErrors> {
+        super::validate_new::<M>(&self.values)
+    }
+}
+
 impl<M: Writable> Built<M> {
     /// Insert the row and return it as stored.
     pub async fn create<E>(self, db: &E) -> Result<M>
@@ -949,8 +971,7 @@ pub async fn remove_keyed_rows<J: Keyed + Writable, E: Executor>(
             }
             _ => {
                 delete_row::<J, E>(row, db).await?;
-                // Rails' `delete_all` skips the callbacks but takes the counters off: the owner's
-                // (`update_counter(-count, through_reflection)`) and the source's.
+                // Rails' `delete_all` of join rows moves the counter the join keeps on the owner.
                 if J::COUNTS {
                     row.__count_parents(None, -1, db).await?;
                 }

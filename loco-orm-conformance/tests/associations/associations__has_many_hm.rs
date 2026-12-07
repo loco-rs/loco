@@ -1,0 +1,1014 @@
+//! `associations/has_many_associations_test.rb`: the rows of unit HM (D201).
+//!
+//! `has_many :all_bulbs, -> { unscope(where: :name) }` is a relation `scope` whose `unscope`
+//! acts on the default scope under it (D201); `includes` is `.with(..)` (D61); `post.comments`
+//! is `post.related(..)`. A relation read whose statement Rails writes with the scope before
+//! the owner key (`WHERE bulbs.name = ? AND bulbs.car_id = ?`) is checked by value (D195 note
+//! on term order).
+use crate::common::{gap, relation};
+use loco_orm::has_inverse;
+use loco_orm_conformance::ar::assoc::f1::{Post as F1Post, Reader as F1Reader};
+use loco_orm_conformance::ar::assoc::h3::{HMinivan, HSpeedometer};
+use loco_orm_conformance::ar::hm::*;
+use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::schema::c::Comment as SComment;
+use loco_orm_conformance::schema::e::Essay;
+use std::sync::atomic::Ordering;
+
+/// The fixtures of `HasManyAssociationsTest` (`has_many_associations_test.rb:121`) that have a
+/// fixture file here, and `essays` (loaded by an earlier test class in the Rails run).
+const FIXTURES: &[&str] = &[
+    "accounts",
+    "categories",
+    "companies",
+    "developers",
+    "projects",
+    "developers_projects",
+    "topics",
+    "authors",
+    "author_addresses",
+    "comments",
+    "posts",
+    "readers",
+    "taggings",
+    "cars",
+    "tags",
+    "categorizations",
+    "zines",
+    "interests",
+    "humans",
+    "essays",
+    "people",
+];
+
+/// `Car.create!` and its two bulbs `Bulb.create! name: "defaulty", car: car` / `name: other`.
+///
+/// The harness resets every integer key's sequence per test (`RESET_SEQUENCES`), `"ID"` of
+/// `bulbs` included. Rails' recorder did not reset it, and the recorded keys of one test are
+/// stable (`ID: 18`, not volatile), so that test seeds the sequence where the recorder had it.
+async fn car_with_bulbs(tx: &Transaction<'_>, other: &str) -> (HmCar, HmBulb, HmBulb) {
+    car_with_bulbs_from(tx, other, None).await
+}
+
+async fn car_with_bulbs_from(
+    tx: &Transaction<'_>,
+    other: &str,
+    pg_first: Option<i64>,
+) -> (HmCar, HmBulb, HmBulb) {
+    let on_postgres = loco_orm_conformance::oracle::Dialect::current()
+        == loco_orm_conformance::oracle::Dialect::Postgres;
+    if let (Some(first), true) = (pg_first, on_postgres) {
+        loco_orm::raw::execute(&format!(
+            "SELECT setval(pg_get_serial_sequence('bulbs', 'ID'), {first}, false)"
+        ))
+        .run(tx)
+        .await
+        .unwrap();
+    }
+    let car = HmCar::new().create(tx).await.unwrap();
+    let bulb1 = HmBulb::new()
+        .car_id(car.id)
+        .name("defaulty")
+        .create(tx)
+        .await
+        .unwrap();
+    let bulb2 = HmBulb::new()
+        .car_id(car.id)
+        .name(other)
+        .create(tx)
+        .await
+        .unwrap();
+    (car, bulb1, bulb2)
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_has_many_custom_primary_key() {
+    // `Author#essays` is `has_many :essays, primary_key: :name, as: :writer`: `essays.writer_id`
+    // is the author's name, and the `writer_type` test is the relation's own filter.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = HmAuthor::query()
+        .filter(HmAuthor::name.eq("David"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let essays = david
+        .related(HmAuthor::essays)
+        .order_by(Essay::id)
+        .all(&tx)
+        .await;
+    check("L88", &relation("Essay", &essays));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_get_ids_ignores_include_option() {
+    // `readers_with_person_ids` of `has_many :readers_with_person, -> { includes(:person) }`:
+    // the include is a `.with(..)`, which the id read never carries.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let welcome = F1Post::query()
+        .filter(F1Post::title.eq("Welcome to the weblog"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let ids = welcome
+        .related(F1Post::readers)
+        .order_by(F1Reader::id)
+        .ids(&tx)
+        .await
+        .map(|ids| ids.iter().map(|id| *id.get()).collect::<Vec<_>>());
+    check("L2184", &ids);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_does_not_duplicate_associations_when_used_with_natural_primary_keys(
+) {
+    let cx = Cx::new(&["speedometers", "minivans"]).await;
+    let tx = cx.tx().await;
+    let speedometer = HSpeedometer::new()
+        .speedometer_id("4")
+        .create(&tx)
+        .await
+        .unwrap();
+    speedometer
+        .related(HSpeedometer::minivans)
+        .create(
+            HMinivan::new()
+                .minivan_id("a-van-red")
+                .name("a van")
+                .color("red"),
+            &tx,
+        )
+        .await
+        .unwrap();
+    let vans = speedometer
+        .related(HSpeedometer::minivans)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L2841", &vans.len());
+    let again = HSpeedometer::find("4".to_owned(), &tx).await.unwrap();
+    let vans = again
+        .related(HSpeedometer::minivans)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L2842", &vans.len());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_can_unscope_the_default_scope_of_the_associated_model(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (car, _bulb1, _bulb2) = car_with_bulbs_from(&tx, "other", Some(18)).await;
+    let bulbs = car
+        .related(HmCar::bulbs)
+        .order_by(HmBulb::id)
+        .all(&tx)
+        .await;
+    check("L2850", &relation("Bulb", &bulbs));
+    let all = car
+        .related(HmCar::all_bulbs)
+        .order_by(HmBulb::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L2851", &all);
+    let included = HmCar::query()
+        .with(HmCar::all_bulbs)
+        .filter(HmCar::id.eq(car.id))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L2852", &sorted(included.all_bulbs()));
+    let eager = HmCar::query()
+        .eager_load(HmCar::all_bulbs)
+        .filter(HmCar::id.eq(car.id))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L2853", &sorted(eager.all_bulbs()));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_can_unscope_and_where_the_default_scope_of_the_associated_model(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (car, _bulb1, _bulb2) = car_with_bulbs(&tx, "other").await;
+    let bulbs = car
+        .related(HmCar::bulbs)
+        .order_by(HmBulb::id)
+        .all(&tx)
+        .await;
+    check("L2861", &relation("Bulb", &bulbs));
+    let other = car
+        .related(HmCar::other_bulbs)
+        .order_by(HmBulb::id)
+        .all(&tx)
+        .await;
+    check("L2862", &relation("Bulb", &other));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_can_rewhere_the_default_scope_of_the_associated_model(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (car, _bulb1, _bulb2) = car_with_bulbs(&tx, "old").await;
+    let bulbs = car
+        .related(HmCar::bulbs)
+        .order_by(HmBulb::id)
+        .all(&tx)
+        .await;
+    check("L2870", &relation("Bulb", &bulbs));
+    let old = car
+        .related(HmCar::old_bulbs)
+        .order_by(HmBulb::id)
+        .all(&tx)
+        .await;
+    check("L2871", &relation("Bulb", &old));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_unscopes_the_default_scope_of_associated_model_when_used_with_include(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (car, _bulb1, _bulb2) = car_with_bulbs(&tx, "other").await;
+    let included = HmCar::query()
+        .with(HmCar::all_bulbs2)
+        .filter(HmCar::id.eq(car.id))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L2879", &sorted(included.all_bulbs2()));
+    let eager = HmCar::query()
+        .eager_load(HmCar::all_bulbs2)
+        .filter(HmCar::id.eq(car.id))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L2880", &sorted(eager.all_bulbs2()));
+}
+
+/// `.sort_by(&:id)`.
+fn sorted(bulbs: &[HmBulb]) -> Vec<HmBulb> {
+    let mut bulbs = bulbs.to_vec();
+    bulbs.sort_by_key(|b| *b.id.get());
+    bulbs
+}
+
+/// `post.reload.comments_count` (the counter column `legacy_comments_count`).
+async fn counted(tx: &Transaction<'_>, id: Id<HmPost>) -> i32 {
+    HmPost::find(id, tx)
+        .await
+        .unwrap()
+        .legacy_comments_count
+        .unwrap()
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_calling_update_changing_ids_of_inversed_association_changes_the_counter_cache(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    check("L1522", &has_inverse(HmPost::comments));
+    let posts = HmPost::query()
+        .order_by(HmPost::id)
+        .limit(2)
+        .all(&tx)
+        .await
+        .unwrap();
+    let (post1, post2) = (&posts[0], &posts[1]);
+
+    let first = post1
+        .related(HmPost::comments)
+        .order_by(HmComment::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    first.change().post_id(post2.id).update(&tx).await.unwrap();
+    check("L1531", &counted(&tx, post1.id).await);
+    check("L1532", &counted(&tx, post2.id).await);
+
+    let back = post2
+        .related(HmPost::comments)
+        .order_by(HmComment::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    back.change().post_id(post1.id).update(&tx).await.unwrap();
+    check("L1535", &counted(&tx, post1.id).await);
+    check("L1536", &counted(&tx, post2.id).await);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_three_levels_of_dependence() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Topic#author_email_address` defaults to `test@test.com` (`topic.rb`).
+    let new = |title: &str| {
+        HmTopic::new()
+            .title(title)
+            .author_email_address(TOPIC_EMAIL)
+            .written_on(topic_written_on())
+    };
+    let topic = new("neat and simple").create(&tx).await.unwrap();
+    let reply = topic
+        .assoc(HmTopic::replies)
+        .create(
+            new("neat and simple")
+                .content("still digging it")
+                .type_("Reply"),
+            &tx,
+        )
+        .await
+        .unwrap();
+    reply
+        .assoc(HmTopic::replies)
+        .create(
+            new("neat and simple")
+                .content("ain't complaining")
+                .type_("Reply"),
+            &tx,
+        )
+        .await
+        .unwrap();
+    // The topic as Rails holds it after the counter cache moved `replies_count`.
+    let stored = HmTopic::find(topic.id, &tx).await.unwrap();
+    let destroyed = stored.clone().delete(&tx).await.map(|()| stored);
+    check("L1934", &destroyed);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_dependence_with_transaction_support_on_failure()
+{
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = HmFirm::query()
+        .filter(HmFirm::type_.eq("Firm"))
+        .order_by(HmFirm::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let clients = firm.related(HmFirm::clients).all(&tx).await.unwrap();
+    check("L1940", &clients.len());
+    // `clients.last.instance_eval { def overwrite_to_raise() raise "Trigger rollback" end }`
+    RAISING_CLIENT.store(*clients.last().unwrap().id.get(), Ordering::SeqCst);
+    // `firm.destroy rescue "do nothing"`: the destroy of the last client raises, and the
+    // deletes of the first two go back with the owner's.
+    let destroyed = firm.clone().delete(&tx).await;
+    RAISING_CLIENT.store(0, Ordering::SeqCst);
+    let failure = destroyed.unwrap_err();
+    if !matches!(
+        failure,
+        Error::Aborted {
+            operation: Op::Delete,
+            ..
+        }
+    ) {
+        panic!("the destroy of the raising client ended with {failure:?}, not an aborted delete");
+    }
+    let left = HmClient::query()
+        .filter(HmClient::firm_id.eq(firm.id))
+        .filter(HmClient::type_.eq("Client"))
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L1945", &left.len());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_default_select() {
+    // `posts(:welcome).comments.first.attributes.keys.sort`: a record read through the
+    // relation carries every column of the table.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let welcome = HmWelcomePost::query()
+        .filter(HmWelcomePost::title.eq("Welcome to the weblog"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let first = welcome
+        .related(HmWelcomePost::comments)
+        .order_by(SComment::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let mut keys: Vec<String> = loco_orm_conformance::ser::record(&first)["attributes"]
+        .as_object()
+        .unwrap()
+        .keys()
+        .cloned()
+        .collect();
+    keys.sort();
+    check("L1002", &keys);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_find_all_with_include_and_conditions() {
+    // `Developer.all.merge!(joins: :audit_logs, where: { "audit_logs.message" => nil, name: "Smith" })`
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let found = HmDeveloper::query()
+        .join(HmDeveloper::audit_logs)
+        .filter(HmAuditLog::message.is_null())
+        .filter(HmDeveloper::name.eq("Smith"))
+        .all(&tx)
+        .await;
+    check("L972", &found);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_joining_through_a_polymorphic_association_with_a_where_clause(
+) {
+    // `Category.joins(:human_writers_of_typed_essays).count` after
+    // `TypedEssay.create! category: category, writer: writer`.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let writer = HmHuman::query()
+        .filter(HmHuman::name.eq("Gordon"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let category = HmCategory::query()
+        .filter(HmCategory::name.eq("General"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    HmEssay::new()
+        .type_("TypedEssay")
+        .category_id(category.name.clone())
+        .writer_id(writer.name.clone().unwrap())
+        .writer_type("Human")
+        .create(&tx)
+        .await
+        .unwrap();
+    let joined = HmCategory::query()
+        .join(HmCategory::human_writers_of_typed_essays)
+        .count(&tx)
+        .await;
+    check("L2651", &joined);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_attributes_are_set_when_initialized_from_has_many_null_relationship(
+) {
+    // Rails builds on an unsaved `Car` and reads the name the `where` gave; the owner is stored
+    // here and the row `first_or_create` makes reads it back.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let car = HmCar::new().name("honda").create(&tx).await.unwrap();
+    let (bulb, _) = car
+        .related(HmCar::all_bulbs)
+        .filter(HmBulb::name.eq("headlight"))
+        .first_or_create(HmBulb::new(), &tx)
+        .await
+        .unwrap();
+    check("L2687", &bulb.name.clone().unwrap());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_attributes_are_set_when_initialized_from_polymorphic_has_many_null_relationship(
+) {
+    // As above on a stored `Post`: `post.taggings.where(tag: tag).first_or_initialize`.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = HmTaggedPost::new()
+        .title("title")
+        .body("bar")
+        .create(&tx)
+        .await
+        .unwrap();
+    let tag = loco_orm_conformance::schema::t::Tag::new()
+        .name("foo")
+        .create(&tx)
+        .await
+        .unwrap();
+    let (tagging, _) = post
+        .related(HmTaggedPost::taggings)
+        .filter(HmTagging::tag_id.eq(*tag.id.get() as i32))
+        .first_or_create(HmTagging::new(), &tx)
+        .await
+        .unwrap();
+    check("L2696", &tagging.tag_id.unwrap());
+    check(
+        "L2697",
+        &loco_orm_conformance::ser::record(&tagging)["attributes"]["taggable_type"],
+    );
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_build_with_polymorphic_has_many_does_not_allow_to_override_type_and_id(
+) {
+    // The shape of a tagging has no `taggable_id` / `taggable_type` to override (a morph
+    // field is the pair); the row made through the relation carries the owner's.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let welcome = HmTaggedPost::query()
+        .filter(HmTaggedPost::title.eq("Welcome to the weblog"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let tagging = welcome
+        .assoc(HmTaggedPost::taggings)
+        .create(HmTagging::new(), &tx)
+        .await
+        .unwrap();
+    let stored =
+        loco_orm_conformance::ser::record(&HmTagging::find(tagging.id, &tx).await.unwrap());
+    check("L2658", &stored["attributes"]["taggable_id"]);
+    check("L2659", &stored["attributes"]["taggable_type"]);
+}
+
+// ---- known gaps: each stops on the GAPS-PP.md row its slug names -------------------
+
+#[tokio::test]
+async fn associations__has_many_associations__test_should_generate_valid_sql() {
+    // Rails L53: raw-sql-fragment
+    if gap("raw-sql-fragment") {
+        return;
+    }
+    unreachable!("known gap: raw-sql-fragment");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_default_scope_on_relations_is_not_cached() {
+    // Rails L155: default-scope-closure-state
+    if gap("default-scope-closure-state") {
+        return;
+    }
+    unreachable!("known gap: default-scope-closure-state");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_build_and_create_from_association_should_respect_passed_attributes_over_default_scope(
+) {
+    // Rails L231: association-state
+    if gap("association-state") {
+        return;
+    }
+    unreachable!("known gap: association-state");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_build_from_association_should_respect_scope() {
+    // Rails L287: create-with
+    if gap("create-with") {
+        return;
+    }
+    unreachable!("known gap: create-with");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_build_and_create_should_not_happen_within_scope()
+{
+    // Rails L505: create-with
+    if gap("create-with") {
+        return;
+    }
+    unreachable!("known gap: create-with");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_no_sql_should_be_fired_if_association_already_loaded(
+) {
+    // Rails L519: no-queries-type-guaranteed
+    if gap("no-queries-type-guaranteed") {
+        return;
+    }
+    unreachable!("known gap: no-queries-type-guaranteed");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_find_should_append_to_association_order() {
+    // Rails L673: sti
+    if gap("sti") {
+        return;
+    }
+    unreachable!("known gap: sti");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_cant_save_has_many_readonly_association() {
+    // Rails L734: readonly-records
+    if gap("readonly-records") {
+        return;
+    }
+    unreachable!("known gap: readonly-records");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_find_scoped_grouped() {
+    // Rails L989: partial-select
+    if gap("partial-select") {
+        return;
+    }
+    unreachable!("known gap: partial-select");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_find_scoped_grouped_having() {
+    // Rails L996: partial-select
+    if gap("partial-select") {
+        return;
+    }
+    unreachable!("known gap: partial-select");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_select_query_method() {
+    // Rails L1005: partial-select
+    if gap("partial-select") {
+        return;
+    }
+    unreachable!("known gap: partial-select");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_transactions_when_adding_to_persisted() {
+    // Rails L1097: callback-chain
+    if gap("callback-chain") {
+        return;
+    }
+    unreachable!("known gap: callback-chain");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_deleting_models_with_composite_keys() {
+    // Rails L1296: composite-key-relations
+    if gap("composite-key-relations") {
+        return;
+    }
+    unreachable!("known gap: composite-key-relations");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_sharded_deleting_models() {
+    // Rails L1308: composite-key-relations
+    if gap("composite-key-relations") {
+        return;
+    }
+    unreachable!("known gap: composite-key-relations");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_deleting_updates_counter_cache_without_dependent_option(
+) {
+    // Rails L1449: morph-optional
+    if gap("morph-optional") {
+        return;
+    }
+    unreachable!("known gap: morph-optional");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_deleting_updates_counter_cache_with_dependent_delete_all(
+) {
+    // Rails L1457: has-many-counter-live
+    if gap("has-many-counter-live") {
+        return;
+    }
+    unreachable!("known gap: has-many-counter-live");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_deleting_updates_counter_cache_with_dependent_destroy(
+) {
+    // Rails L1466: has-many-counter-live
+    if gap("has-many-counter-live") {
+        return;
+    }
+    unreachable!("known gap: has-many-counter-live");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_calling_empty_with_counter_cache() {
+    // Rails L1475: no-queries-type-guaranteed
+    if gap("no-queries-type-guaranteed") {
+        return;
+    }
+    unreachable!("known gap: no-queries-type-guaranteed");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_transaction_when_deleting_persisted() {
+    // Rails L1578: association-state
+    if gap("association-state") {
+        return;
+    }
+    unreachable!("known gap: association-state");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_depends_and_nullify_on_polymorphic_assoc() {
+    // Rails L1968: morph-optional
+    if gap("morph-optional") {
+        return;
+    }
+    unreachable!("known gap: morph-optional");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_restrict_with_error() {
+    // Rails L1994: restrict-with-error
+    if gap("restrict-with-error") {
+        return;
+    }
+    unreachable!("known gap: restrict-with-error");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_restrict_with_error_with_locale() {
+    // Rails L2009: i18n-messages
+    if gap("i18n-messages") {
+        return;
+    }
+    unreachable!("known gap: i18n-messages");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_included_in_collection_for_composite_keys() {
+    // Rails L2032: composite-key-relations
+    if gap("composite-key-relations") {
+        return;
+    }
+    unreachable!("known gap: composite-key-relations");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_collection_for_new_record_owner_with_composite_primary_key_present(
+) {
+    // Rails L2039: composite-key-relations
+    if gap("composite-key-relations") {
+        return;
+    }
+    unreachable!("known gap: composite-key-relations");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_collection_for_new_record_owner_with_composite_primary_key_missing(
+) {
+    // Rails L2049: composite-key-relations
+    if gap("composite-key-relations") {
+        return;
+    }
+    unreachable!("known gap: composite-key-relations");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_replace_failure() {
+    // Rails L2094: replace-failure
+    if gap("replace-failure") {
+        return;
+    }
+    unreachable!("known gap: replace-failure");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_transactions_when_replacing_on_persisted() {
+    // Rails L2122: callback-chain
+    if gap("callback-chain") {
+        return;
+    }
+    unreachable!("known gap: callback-chain");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_get_ids_for_loaded_associations() {
+    // Rails L2147: no-queries-type-guaranteed
+    if gap("no-queries-type-guaranteed") {
+        return;
+    }
+    unreachable!("known gap: no-queries-type-guaranteed");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_with_polymorphic_has_many_with_custom_columns_name(
+) {
+    // Rails L2636: morph-custom-columns
+    if gap("morph-custom-columns") {
+        return;
+    }
+    unreachable!("known gap: morph-custom-columns");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_dont_call_save_callbacks_twice_on_has_many() {
+    // Rails L2669: association-state
+    if gap("association-state") {
+        return;
+    }
+    unreachable!("known gap: association-state");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_delete_all_when_not_loaded_doesn_t_load_the_records(
+) {
+    // Rails L2772: has-many-counter-live
+    if gap("has-many-counter-live") {
+        return;
+    }
+    unreachable!("known gap: has-many-counter-live");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_association_with_extend_option() {
+    // Rails L2801: association-extensions
+    if gap("association-extensions") {
+        return;
+    }
+    unreachable!("known gap: association-extensions");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_association_with_extend_option_with_multiple_extensions(
+) {
+    // Rails L2807: association-extensions
+    if gap("association-extensions") {
+        return;
+    }
+    unreachable!("known gap: association-extensions");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_extend_option_affects_per_association() {
+    // Rails L2813: association-extensions
+    if gap("association-extensions") {
+        return;
+    }
+    unreachable!("known gap: association-extensions");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_delete_record_with_complex_joins() {
+    // Rails L2821: association-scope-joins
+    if gap("association-scope-joins") {
+        return;
+    }
+    unreachable!("known gap: association-scope-joins");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_raises_recordnotdestroyed_when_replaced_child_can_t_be_destroyed(
+) {
+    // Rails L2883: replace-failure
+    if gap("replace-failure") {
+        return;
+    }
+    unreachable!("known gap: replace-failure");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_updates_counter_cache_when_default_scope_is_given(
+) {
+    // Rails L2895: has-many-counter-live
+    if gap("has-many-counter-live") {
+        return;
+    }
+    unreachable!("known gap: has-many-counter-live");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_passes_custom_context_validation_to_validate_children(
+) {
+    // Rails L2913: validation-contexts
+    if gap("validation-contexts") {
+        return;
+    }
+    unreachable!("known gap: validation-contexts");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_associations_autosaves_when_object_is_already_persisted(
+) {
+    // Rails L2932: autosave
+    if gap("autosave") {
+        return;
+    }
+    unreachable!("known gap: autosave");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_association_size_calculation_works_with_default_scoped_selects_when_not_previously_fetched(
+) {
+    // Rails L3028: scope-select
+    if gap("scope-select") {
+        return;
+    }
+    unreachable!("known gap: scope-select");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_prevent_double_insertion_of_new_object_when_the_parent_association_loaded_in_the_after_save_callback(
+) {
+    // Rails L3036: autosave
+    if gap("autosave") {
+        return;
+    }
+    unreachable!("known gap: autosave");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_prevent_double_firing_the_before_save_callback_of_new_object_when_the_parent_association_saved_in_the_callback(
+) {
+    // Rails L3047: autosave
+    if gap("autosave") {
+        return;
+    }
+    unreachable!("known gap: autosave");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_destroy_does_not_raise_when_association_errors_on_destroy(
+) {
+    // Rails L3137: destroy-returns-false
+    if gap("destroy-returns-false") {
+        return;
+    }
+    unreachable!("known gap: destroy-returns-false");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_create_children_could_be_rolled_back_by_after_save(
+) {
+    // Rails L3177: association-state
+    if gap("association-state") {
+        return;
+    }
+    unreachable!("known gap: association-state");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_key_ensuring_owner_was_is_valid_when_dependent_option_is_destroy_async(
+) {
+    // Rails L3231: dependent-destroy-async
+    if gap("dependent-destroy-async") {
+        return;
+    }
+    unreachable!("known gap: dependent-destroy-async");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_ids_reader_on_preloaded_association_with_composite_primary_key(
+) {
+    // Rails L3265: composite-key-relations
+    if gap("composite-key-relations") {
+        return;
+    }
+    unreachable!("known gap: composite-key-relations");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_ids_writer_with_composite_primary_key_and_string_ids(
+) {
+    // Rails L3271: composite-key-relations
+    if gap("composite-key-relations") {
+        return;
+    }
+    unreachable!("known gap: composite-key-relations");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_async_load_has_many() {
+    // Rails L3295: async-load
+    if gap("async-load") {
+        return;
+    }
+    unreachable!("known gap: async-load");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_first_or_initialize_adds_the_record_to_the_association(
+) {
+    // Rails L2741: association-state
+    if gap("association-state") {
+        return;
+    }
+    unreachable!("known gap: association-state");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_has_many_build_with_options() {
+    // Rails L181: `College` reads the `colleges` table, which the oracle schema lacks
+    if gap("harness-schema-colleges") {
+        return;
+    }
+    unreachable!("known gap: harness-schema-colleges");
+}

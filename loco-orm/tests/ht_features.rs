@@ -22,6 +22,9 @@ use loco_orm::Dialect;
     counter_cache = tags_with_destroy_count)]
 #[has_many(tags_with_nullify: Tag, through = taggings, source = tag, dependent = nullify,
     counter_cache = tags_with_nullify_count)]
+#[has_many(newest_taggings: Tagging, as = taggable, scope = |q| q.order_by(Tagging::id.desc()))]
+#[has_many(tags_by_name: Tag, through = newest_taggings, source = tag, scope = |q| q.reorder(Tag::name.asc()))]
+#[has_many(tags_unordered: Tag, through = newest_taggings, source = tag, scope = |q| q.unscope(loco_orm::Clause::Order))]
 #[has_many(readers: Reader, foreign_key = post_id)]
 #[has_many(all_readers: Reader, foreign_key = post_id, scope = |q| q.unscope(Reader::skimmer))]
 pub struct Post {
@@ -105,6 +108,30 @@ fn snapshot(name: &str, build: impl Fn(Dialect) -> Result<String>, sqlite: &str,
     assert!(
         s == sqlite && p == postgres,
         "{name}\n  sqlite:   {s}\n  postgres: {p}"
+    );
+}
+
+#[test]
+fn the_orders_of_a_through_chain() {
+    let post = Post {
+        id: Id::new(1),
+        tags_count: 0,
+        tags_with_destroy_count: 0,
+        tags_with_nullify_count: 0,
+    };
+    // `reorder` in the last hop replaces the target's own order only: the earlier link's order stays.
+    snapshot(
+        "reorder in the last hop",
+        |d| post.related(Post::tags_by_name).to_sql(d),
+        r#"SELECT "ht_tags"."id", "ht_tags"."name" FROM "ht_tags" INNER JOIN "ht_taggings" ON "ht_tags"."id" = "ht_taggings"."tag_id" WHERE "ht_taggings"."taggable_id" = ? AND "ht_taggings"."taggable_type" = ? ORDER BY "ht_tags"."name" ASC, "ht_taggings"."id" DESC"#,
+        r#"SELECT "ht_tags"."id", "ht_tags"."name" FROM "ht_tags" INNER JOIN "ht_taggings" ON "ht_tags"."id" = "ht_taggings"."tag_id" WHERE "ht_taggings"."taggable_id" = $1 AND "ht_taggings"."taggable_type" = $2 ORDER BY "ht_tags"."name" ASC, "ht_taggings"."id" DESC"#,
+    );
+    // `unscope(:order)` in the last hop drops the earlier links' order.
+    snapshot(
+        "unscope order in the last hop",
+        |d| post.related(Post::tags_unordered).to_sql(d),
+        r#"SELECT "ht_tags"."id", "ht_tags"."name" FROM "ht_tags" INNER JOIN "ht_taggings" ON "ht_tags"."id" = "ht_taggings"."tag_id" WHERE "ht_taggings"."taggable_id" = ? AND "ht_taggings"."taggable_type" = ?"#,
+        r#"SELECT "ht_tags"."id", "ht_tags"."name" FROM "ht_tags" INNER JOIN "ht_taggings" ON "ht_tags"."id" = "ht_taggings"."tag_id" WHERE "ht_taggings"."taggable_id" = $1 AND "ht_taggings"."taggable_type" = $2"#,
     );
 }
 

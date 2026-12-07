@@ -4967,6 +4967,262 @@ rails = "SELECT FIRM_ID , AVG ( CREDIT_LIMIT ) AS \"avg_credit_limit\" FROM ACCO
 loco = "SELECT FIRM_ID , AVG ( CREDIT_LIMIT ) AS \"avg_credit_limit\" FROM ACCOUNTS WHERE FIRM_ID = ? GROUP BY FIRM_ID LIMIT 1"
 
 [[equivalent]]
+test = "relations__test_find_or_initialize_by"
+key = "L1715"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"birds\" . * FROM \"birds\" WHERE \"birds\" . \"name\" = ? LIMIT ?"
+loco = "SELECT \"birds\" . \"id\" , \"birds\" . \"name\" , \"birds\" . \"color\" , \"birds\" . \"pirate_id\" FROM \"birds\" WHERE \"birds\" . \"name\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "relations__test_find_or_initialize_by_with_block"
+key = "L1735"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"birds\" . * FROM \"birds\" WHERE \"birds\" . \"name\" = ? AND \"birds\" . \"color\" = ? LIMIT ?"
+loco = "SELECT \"birds\" . \"id\" , \"birds\" . \"name\" , \"birds\" . \"color\" , \"birds\" . \"pirate_id\" FROM \"birds\" WHERE \"birds\" . \"name\" = ? AND \"birds\" . \"color\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "relations__test_first_or_initialize"
+key = "L1497"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"birds\" . * FROM \"birds\" WHERE \"birds\" . \"color\" = ? ORDER BY \"birds\" . \"id\" ASC LIMIT ?"
+loco = "SELECT \"birds\" . \"id\" , \"birds\" . \"name\" , \"birds\" . \"color\" , \"birds\" . \"pirate_id\" FROM \"birds\" WHERE \"birds\" . \"color\" = ? ORDER BY \"birds\" . \"id\" ASC LIMIT ?"
+
+[[equivalent]]
+test = "relations__test_first_or_initialize_with_no_parameters"
+key = "L1511"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"birds\" . * FROM \"birds\" WHERE \"birds\" . \"color\" = ? ORDER BY \"birds\" . \"id\" ASC LIMIT ?"
+loco = "SELECT \"birds\" . \"id\" , \"birds\" . \"name\" , \"birds\" . \"color\" , \"birds\" . \"pirate_id\" FROM \"birds\" WHERE \"birds\" . \"color\" = ? ORDER BY \"birds\" . \"id\" ASC LIMIT ?"
+
+[[equivalent]]
+test = "relations__test_find_or_initialize_by"
+key = "L1715"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"birds\" . * FROM \"birds\" WHERE \"birds\" . \"name\" = ? LIMIT ?"
+loco = "SELECT \"birds\" . \"id\" , \"birds\" . \"name\" , \"birds\" . \"color\" , \"birds\" . \"pirate_id\" FROM \"birds\" WHERE \"birds\" . \"name\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "relations__test_find_or_initialize_by_with_block"
+key = "L1735"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"birds\" . * FROM \"birds\" WHERE \"birds\" . \"name\" = ? AND \"birds\" . \"color\" = ? LIMIT ?"
+loco = "SELECT \"birds\" . \"id\" , \"birds\" . \"name\" , \"birds\" . \"color\" , \"birds\" . \"pirate_id\" FROM \"birds\" WHERE \"birds\" . \"name\" = ? AND \"birds\" . \"color\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "relations__test_first_or_initialize"
+key = "L1497"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"birds\" . * FROM \"birds\" WHERE \"birds\" . \"color\" = ? ORDER BY \"birds\" . \"id\" ASC LIMIT ?"
+loco = "SELECT \"birds\" . \"id\" , \"birds\" . \"name\" , \"birds\" . \"color\" , \"birds\" . \"pirate_id\" FROM \"birds\" WHERE \"birds\" . \"color\" = ? ORDER BY \"birds\" . \"id\" ASC LIMIT ?"
+
+[[equivalent]]
+test = "relations__test_first_or_initialize_with_no_parameters"
+key = "L1511"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"birds\" . * FROM \"birds\" WHERE \"birds\" . \"color\" = ? ORDER BY \"birds\" . \"id\" ASC LIMIT ?"
+loco = "SELECT \"birds\" . \"id\" , \"birds\" . \"name\" , \"birds\" . \"color\" , \"birds\" . \"pirate_id\" FROM \"birds\" WHERE \"birds\" . \"color\" = ? ORDER BY \"birds\" . \"id\" ASC LIMIT ?"
+
+[[equivalent]]
+test = "relations__test_find_or_initialize_by"
+key = "L1721"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"birds\" . * FROM \"birds\" WHERE \"birds\" . \"name\" = ? LIMIT ?"
+loco = "SELECT \"birds\" . \"id\" , \"birds\" . \"name\" , \"birds\" . \"color\" , \"birds\" . \"pirate_id\" FROM \"birds\" WHERE \"birds\" . \"name\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "relations__test_first_or_initialize"
+key = "L1505"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal"
+rails = "SELECT \"birds\" . * FROM \"birds\" WHERE \"birds\" . \"color\" IS NOT 'green' ORDER BY \"birds\" . \"id\" ASC LIMIT ?"
+loco = "SELECT \"birds\" . \"id\" , \"birds\" . \"name\" , \"birds\" . \"color\" , \"birds\" . \"pirate_id\" FROM \"birds\" WHERE \"birds\" . \"color\" IS NOT ? ORDER BY \"birds\" . \"id\" ASC LIMIT ?"
+
+[[equivalent]]
+test = "relations__test_find_or_initialize_by"
+key = "L1721"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"birds\" . * FROM \"birds\" WHERE \"birds\" . \"name\" = ? LIMIT ?"
+loco = "SELECT \"birds\" . \"id\" , \"birds\" . \"name\" , \"birds\" . \"color\" , \"birds\" . \"pirate_id\" FROM \"birds\" WHERE \"birds\" . \"name\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "relations__test_first_or_initialize"
+key = "L1505"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal"
+rails = "SELECT \"birds\" . * FROM \"birds\" WHERE \"birds\" . \"color\" IS DISTINCT FROM 'green' ORDER BY \"birds\" . \"id\" ASC LIMIT ?"
+loco = "SELECT \"birds\" . \"id\" , \"birds\" . \"name\" , \"birds\" . \"color\" , \"birds\" . \"pirate_id\" FROM \"birds\" WHERE \"birds\" . \"color\" IS DISTINCT FROM ? ORDER BY \"birds\" . \"id\" ASC LIMIT ?"
+
+[[equivalent]]
+test = "relations__test_find_by_doesn_t_have_implicit_ordering"
+key = "L2090"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"posts\" . * FROM \"posts\" WHERE \"posts\" . \"author_id\" = ? LIMIT ?"
+loco = "SELECT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" WHERE \"posts\" . \"author_id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "relations__test_find_by_doesn_t_have_implicit_ordering_2"
+key = "L2110"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"posts\" . * FROM \"posts\" WHERE \"posts\" . \"author_id\" = ? LIMIT ?"
+loco = "SELECT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" WHERE \"posts\" . \"author_id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "relations__test_find_by_with_hash_conditions_returns_the_first_matching_record"
+key = "L2074"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"posts\" . * FROM \"posts\" WHERE \"posts\" . \"author_id\" = ? ORDER BY \"posts\" . \"id\" ASC LIMIT ?"
+loco = "SELECT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" WHERE \"posts\" . \"author_id\" = ? ORDER BY \"posts\" . \"id\" ASC LIMIT ?"
+
+[[equivalent]]
+test = "relations__test_find_by_with_hash_conditions_returns_the_first_matching_record_2"
+key = "L2098"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"posts\" . * FROM \"posts\" WHERE \"posts\" . \"author_id\" = ? ORDER BY \"posts\" . \"id\" ASC LIMIT ?"
+loco = "SELECT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" WHERE \"posts\" . \"author_id\" = ? ORDER BY \"posts\" . \"id\" ASC LIMIT ?"
+
+[[equivalent]]
+test = "relations__test_find_by_doesn_t_have_implicit_ordering"
+key = "L2090"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"posts\" . * FROM \"posts\" WHERE \"posts\" . \"author_id\" = ? LIMIT ?"
+loco = "SELECT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" WHERE \"posts\" . \"author_id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "relations__test_find_by_doesn_t_have_implicit_ordering_2"
+key = "L2110"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"posts\" . * FROM \"posts\" WHERE \"posts\" . \"author_id\" = ? LIMIT ?"
+loco = "SELECT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" WHERE \"posts\" . \"author_id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "relations__test_find_by_with_hash_conditions_returns_the_first_matching_record"
+key = "L2074"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"posts\" . * FROM \"posts\" WHERE \"posts\" . \"author_id\" = ? ORDER BY \"posts\" . \"id\" ASC LIMIT ?"
+loco = "SELECT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" WHERE \"posts\" . \"author_id\" = ? ORDER BY \"posts\" . \"id\" ASC LIMIT ?"
+
+[[equivalent]]
+test = "relations__test_find_by_with_hash_conditions_returns_the_first_matching_record_2"
+key = "L2098"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"posts\" . * FROM \"posts\" WHERE \"posts\" . \"author_id\" = ? ORDER BY \"posts\" . \"id\" ASC LIMIT ?"
+loco = "SELECT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" WHERE \"posts\" . \"author_id\" = ? ORDER BY \"posts\" . \"id\" ASC LIMIT ?"
+
+[[equivalent]]
+test = "relations__test_having_with_binds_for_both_where_and_having"
+key = "L1878"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"posts\" . * FROM \"posts\" WHERE \"posts\" . \"title\" = ? GROUP BY \"posts\" . \"id\" HAVING \"posts\" . \"id\" = ?"
+loco = "SELECT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" WHERE \"posts\" . \"title\" = ? GROUP BY \"posts\" . \"id\" HAVING \"posts\" . \"id\" = ?"
+
+[[equivalent]]
+test = "relations__test_multiple_where_and_having_clauses"
+key = "L1887"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"posts\" . * FROM \"posts\" WHERE \"posts\" . \"title\" = ? AND \"posts\" . \"title\" = ? GROUP BY \"posts\" . \"id\" HAVING \"posts\" . \"id\" = ? AND \"posts\" . \"id\" = ?"
+loco = "SELECT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" WHERE \"posts\" . \"title\" = ? AND \"posts\" . \"title\" = ? GROUP BY \"posts\" . \"id\" HAVING \"posts\" . \"id\" = ? AND \"posts\" . \"id\" = ?"
+
+[[equivalent]]
+test = "relations__test_having_with_binds_for_both_where_and_having"
+key = "L1878"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"posts\" . * FROM \"posts\" WHERE \"posts\" . \"title\" = ? GROUP BY \"posts\" . \"id\" HAVING \"posts\" . \"id\" = ?"
+loco = "SELECT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" WHERE \"posts\" . \"title\" = ? GROUP BY \"posts\" . \"id\" HAVING \"posts\" . \"id\" = ?"
+
+[[equivalent]]
+test = "relations__test_multiple_where_and_having_clauses"
+key = "L1887"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"posts\" . * FROM \"posts\" WHERE \"posts\" . \"title\" = ? AND \"posts\" . \"title\" = ? GROUP BY \"posts\" . \"id\" HAVING \"posts\" . \"id\" = ? AND \"posts\" . \"id\" = ?"
+loco = "SELECT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" WHERE \"posts\" . \"title\" = ? AND \"posts\" . \"title\" = ? GROUP BY \"posts\" . \"id\" HAVING \"posts\" . \"id\" = ? AND \"posts\" . \"id\" = ?"
+
+[[equivalent]]
+test = "relations__test_having_with_binds_for_both_where_and_having"
+key = "L1879"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"posts\" . * FROM \"posts\" WHERE \"posts\" . \"title\" = ? GROUP BY \"posts\" . \"id\" HAVING \"posts\" . \"id\" = ?"
+loco = "SELECT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" WHERE \"posts\" . \"title\" = ? GROUP BY \"posts\" . \"id\" HAVING \"posts\" . \"id\" = ?"
+
+[[equivalent]]
+test = "relations__test_having_with_binds_for_both_where_and_having"
+key = "L1879"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"posts\" . * FROM \"posts\" WHERE \"posts\" . \"title\" = ? GROUP BY \"posts\" . \"id\" HAVING \"posts\" . \"id\" = ?"
+loco = "SELECT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" WHERE \"posts\" . \"title\" = ? GROUP BY \"posts\" . \"id\" HAVING \"posts\" . \"id\" = ?"
+
+[[equivalent]]
+test = "relations__test_where_with_empty_set"
+key = "L2507"
+dialect = "sqlite"
+reason = "star-vs-columns+redundant-parentheses"
+rails = "SELECT \"authors\" . * FROM \"authors\" WHERE 1 = 0"
+loco = "SELECT \"authors\" . \"id\" , \"authors\" . \"name\" , \"authors\" . \"author_address_id\" , \"authors\" . \"author_address_extra_id\" , \"authors\" . \"organization_id\" , \"authors\" . \"owned_essay_id\" , \"authors\" . \"published_author_id\" FROM \"authors\" WHERE ( 1 = 0 )"
+
+[[equivalent]]
+test = "relations__test_where_with_set"
+key = "L2502"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"authors\" . * FROM \"authors\" WHERE \"authors\" . \"name\" IN ( ? , ? ) ORDER BY \"authors\" . \"id\" ASC"
+loco = "SELECT \"authors\" . \"id\" , \"authors\" . \"name\" , \"authors\" . \"author_address_id\" , \"authors\" . \"author_address_extra_id\" , \"authors\" . \"organization_id\" , \"authors\" . \"owned_essay_id\" , \"authors\" . \"published_author_id\" FROM \"authors\" WHERE \"authors\" . \"name\" IN ( ? , ? ) ORDER BY \"authors\" . \"id\" ASC"
+
+[[equivalent]]
+test = "relations__test_where_with_take_memoization"
+key = "L2438"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"posts\" . * FROM \"posts\" WHERE \"posts\" . \"title\" = ? LIMIT ?"
+loco = "SELECT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" WHERE \"posts\" . \"title\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "relations__test_where_with_empty_set"
+key = "L2507"
+dialect = "postgres"
+reason = "star-vs-columns+redundant-parentheses"
+rails = "SELECT \"authors\" . * FROM \"authors\" WHERE 1 = 0"
+loco = "SELECT \"authors\" . \"id\" , \"authors\" . \"name\" , \"authors\" . \"author_address_id\" , \"authors\" . \"author_address_extra_id\" , \"authors\" . \"organization_id\" , \"authors\" . \"owned_essay_id\" , \"authors\" . \"published_author_id\" FROM \"authors\" WHERE ( 1 = 0 )"
+
+[[equivalent]]
+test = "relations__test_where_with_set"
+key = "L2502"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"authors\" . * FROM \"authors\" WHERE \"authors\" . \"name\" IN ( ? , ? ) ORDER BY \"authors\" . \"id\" ASC"
+loco = "SELECT \"authors\" . \"id\" , \"authors\" . \"name\" , \"authors\" . \"author_address_id\" , \"authors\" . \"author_address_extra_id\" , \"authors\" . \"organization_id\" , \"authors\" . \"owned_essay_id\" , \"authors\" . \"published_author_id\" FROM \"authors\" WHERE \"authors\" . \"name\" IN ( ? , ? ) ORDER BY \"authors\" . \"id\" ASC"
+
+[[equivalent]]
+test = "relations__test_where_with_take_memoization"
+key = "L2438"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"posts\" . * FROM \"posts\" WHERE \"posts\" . \"title\" = ? LIMIT ?"
+loco = "SELECT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" WHERE \"posts\" . \"title\" = ? LIMIT ?"
+
+[[equivalent]]
 test = "associations__inner_join_association__test_construct_finder_sql_does_not_table_name_collide_on_duplicate_associations_with_left_outer_joins"
 key = "L37"
 dialect = "sqlite"
@@ -5125,6 +5381,38 @@ dialect = "postgres"
 reason = "star-vs-columns+explicit-as"
 rails = "SELECT \"people\" . * FROM \"people\" INNER JOIN \"people\" \"agents_people\" ON \"agents_people\" . \"primary_contact_id\" = \"people\" . \"id\" INNER JOIN \"people\" \"agents_people_2\" ON \"agents_people_2\" . \"primary_contact_id\" = \"agents_people\" . \"id\""
 loco = "SELECT \"people\" . \"id\" , \"people\" . \"first_name\" , \"people\" . \"primary_contact_id\" , \"people\" . \"gender\" , \"people\" . \"number1_fan_id\" , \"people\" . \"lock_version\" , \"people\" . \"comments\" , \"people\" . \"followers_count\" , \"people\" . \"friends_too_count\" , \"people\" . \"best_friend_id\" , \"people\" . \"best_friend_of_id\" , \"people\" . \"insures\" , \"people\" . \"born_at\" , \"people\" . \"cars_count\" , \"people\" . \"created_at\" , \"people\" . \"updated_at\" FROM \"people\" INNER JOIN \"people\" AS \"agents_people\" ON \"agents_people\" . \"primary_contact_id\" = \"people\" . \"id\" INNER JOIN \"people\" AS \"agents_people_2\" ON \"agents_people_2\" . \"primary_contact_id\" = \"agents_people\" . \"id\""
+
+[[equivalent]]
+test = "associations__belongs_to_associations__test_belongs_to_with_primary_key_joins_on_correct_column"
+key = "L115"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal"
+rails = "SELECT \"companies\" . * FROM \"companies\" INNER JOIN \"companies\" AS \"firm_with_primary_keys_companies\" ON \"firm_with_primary_keys_companies\" . \"name\" = \"companies\" . \"firm_name\" AND \"firm_with_primary_keys_companies\" . \"type\" IN ( 'Firm' , 'Agency' ) WHERE \"companies\" . \"type\" IN ( 'Client' , 'SpecialClient' , 'LargeClient' , 'VerySpecialClient' )"
+loco = "SELECT \"companies\" . \"id\" , \"companies\" . \"type\" , \"companies\" . \"firm_id\" , \"companies\" . \"firm_name\" , \"companies\" . \"name\" , \"companies\" . \"client_of\" , \"companies\" . \"rating\" , \"companies\" . \"account_id\" , \"companies\" . \"description\" , \"companies\" . \"status\" FROM \"companies\" INNER JOIN \"companies\" AS \"firm_with_primary_keys_companies\" ON \"firm_with_primary_keys_companies\" . \"name\" = \"companies\" . \"firm_name\" AND \"firm_with_primary_keys_companies\" . \"type\" IN ( ? , ? ) WHERE \"companies\" . \"type\" IN ( ? , ? , ? , ? )"
+
+[[equivalent]]
+test = "associations__belongs_to_associations__test_belongs_to_with_primary_key_joins_on_correct_column"
+key = "L116"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal"
+rails = "SELECT \"companies\" . * FROM \"companies\" INNER JOIN \"companies\" AS \"firm_with_primary_keys_companies\" ON \"firm_with_primary_keys_companies\" . \"name\" = \"companies\" . \"firm_name\" AND \"firm_with_primary_keys_companies\" . \"type\" IN ( 'Firm' , 'Agency' ) WHERE \"companies\" . \"type\" IN ( 'Client' , 'SpecialClient' , 'LargeClient' , 'VerySpecialClient' )"
+loco = "SELECT \"companies\" . \"id\" , \"companies\" . \"type\" , \"companies\" . \"firm_id\" , \"companies\" . \"firm_name\" , \"companies\" . \"name\" , \"companies\" . \"client_of\" , \"companies\" . \"rating\" , \"companies\" . \"account_id\" , \"companies\" . \"description\" , \"companies\" . \"status\" FROM \"companies\" INNER JOIN \"companies\" AS \"firm_with_primary_keys_companies\" ON \"firm_with_primary_keys_companies\" . \"name\" = \"companies\" . \"firm_name\" AND \"firm_with_primary_keys_companies\" . \"type\" IN ( ? , ? ) WHERE \"companies\" . \"type\" IN ( ? , ? , ? , ? )"
+
+[[equivalent]]
+test = "associations__belongs_to_associations__test_belongs_to_with_primary_key_joins_on_correct_column"
+key = "L115"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal+explicit-as"
+rails = "SELECT \"companies\" . * FROM \"companies\" INNER JOIN \"companies\" \"firm_with_primary_keys_companies\" ON \"firm_with_primary_keys_companies\" . \"name\" = \"companies\" . \"firm_name\" AND \"firm_with_primary_keys_companies\" . \"type\" IN ( 'Firm' , 'Agency' ) WHERE \"companies\" . \"type\" IN ( 'Client' , 'SpecialClient' , 'LargeClient' , 'VerySpecialClient' )"
+loco = "SELECT \"companies\" . \"id\" , \"companies\" . \"type\" , \"companies\" . \"firm_id\" , \"companies\" . \"firm_name\" , \"companies\" . \"name\" , \"companies\" . \"client_of\" , \"companies\" . \"rating\" , \"companies\" . \"account_id\" , \"companies\" . \"description\" , \"companies\" . \"status\" FROM \"companies\" INNER JOIN \"companies\" AS \"firm_with_primary_keys_companies\" ON \"firm_with_primary_keys_companies\" . \"name\" = \"companies\" . \"firm_name\" AND \"firm_with_primary_keys_companies\" . \"type\" IN ( ? , ? ) WHERE \"companies\" . \"type\" IN ( ? , ? , ? , ? )"
+
+[[equivalent]]
+test = "associations__belongs_to_associations__test_belongs_to_with_primary_key_joins_on_correct_column"
+key = "L116"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal+explicit-as"
+rails = "SELECT \"companies\" . * FROM \"companies\" INNER JOIN \"companies\" \"firm_with_primary_keys_companies\" ON \"firm_with_primary_keys_companies\" . \"name\" = \"companies\" . \"firm_name\" AND \"firm_with_primary_keys_companies\" . \"type\" IN ( 'Firm' , 'Agency' ) WHERE \"companies\" . \"type\" IN ( 'Client' , 'SpecialClient' , 'LargeClient' , 'VerySpecialClient' )"
+loco = "SELECT \"companies\" . \"id\" , \"companies\" . \"type\" , \"companies\" . \"firm_id\" , \"companies\" . \"firm_name\" , \"companies\" . \"name\" , \"companies\" . \"client_of\" , \"companies\" . \"rating\" , \"companies\" . \"account_id\" , \"companies\" . \"description\" , \"companies\" . \"status\" FROM \"companies\" INNER JOIN \"companies\" AS \"firm_with_primary_keys_companies\" ON \"firm_with_primary_keys_companies\" . \"name\" = \"companies\" . \"firm_name\" AND \"firm_with_primary_keys_companies\" . \"type\" IN ( ? , ? ) WHERE \"companies\" . \"type\" IN ( ? , ? , ? , ? )"
 
 [[equivalent]]
 test = "relation__merging__test_merging_with_from_clause_on_different_class"
