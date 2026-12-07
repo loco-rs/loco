@@ -133,9 +133,86 @@ missing_after_join!(
     Post::query().join(Post::author).order_by(Post::id.desc())
 );
 
+// ---- `extending(NamedExtension)` (D217): the extension is a trait in scope on `Query<Post>`
+// (`ar::ds::NamedExtension`); `extended()` is `extending(..)`, written first ("early") or last
+// ("late") in the chain.
+mod extended {
+    use loco_orm::Clause;
+    use loco_orm_conformance::ar::assoc::{Author, Post};
+    use loco_orm_conformance::ar::ds::NamedExtension;
+    use loco_orm_conformance::prelude::*;
+
+    const FIXTURES: &[&str] = &["posts", "authors", "author_addresses", "comments"];
+
+    #[tokio::test]
+    async fn relation__where_chain__test_associated_unscoped_merged_joined_extended_early_with_scope_on_association() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let n = Post::query()
+            .extended()
+            .join(Post::author)
+            .unscope(Clause::Where)
+            .filter(Author::id.is_not_null())
+            .merge_joined(Author::filter(Author::id.eq(Id::new(1))))
+            .count(&tx)
+            .await
+            .unwrap();
+        check("L61", &n);
+    }
+
+    #[tokio::test]
+    async fn relation__where_chain__test_associated_unscoped_merged_joined_extended_late_with_scope_on_association() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let n = Post::query()
+            .join(Post::author)
+            .unscope(Clause::Where)
+            .filter(Author::id.is_not_null())
+            .merge_joined(Author::filter(Author::id.eq(Id::new(1))))
+            .extended()
+            .count(&tx)
+            .await
+            .unwrap();
+        check("L65", &n);
+    }
+
+    #[tokio::test]
+    async fn relation__where_chain__test_missing_unscoped_merged_joined_extended_early_with_scope_on_association() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let n = Post::query()
+            .extended()
+            .unscope(Clause::Where)
+            .left_join(Post::author)
+            .filter(Author::id.is_null())
+            .merge_joined(Author::filter(Author::id.eq(Id::new(1))))
+            .count(&tx)
+            .await
+            .unwrap();
+        check("L172", &n);
+    }
+
+    #[tokio::test]
+    async fn relation__where_chain__test_missing_unscoped_merged_joined_extended_late_with_scope_on_association() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let n = Post::query()
+            .unscope(Clause::Where)
+            .left_join(Post::author)
+            .filter(Author::id.is_null())
+            .merge_joined(Author::filter(Author::id.eq(Id::new(1))))
+            .extended()
+            .count(&tx)
+            .await
+            .unwrap();
+        check("L176", &n);
+    }
+}
+
 // ---- the relation-valued and enum rows (unit R3, D173) -----------------------------------------
 mod r3 {
     use loco_orm_conformance::ar::assoc::r3::{Children, RAuthor, RBook, RComment};
+    use loco_orm_conformance::ar::ds::NamedExtension;
     use loco_orm_conformance::ar::ij::UnreadListing;
     use loco_orm_conformance::ar::assoc::{Author, Comment, Post};
     use loco_orm_conformance::oracle::Dialect as OracleDialect;
@@ -336,6 +413,32 @@ mod r3 {
     }
 
     #[tokio::test]
+    async fn relation__where_chain__test_associated_with_enum_extended_early() {
+        // `Author.extending(NamedExtension).order(id: :desc).joins(..)`: the extension first.
+        enum_associated(
+            "L89",
+            RAuthor::query().extended().order_by(RAuthor::id.desc()),
+        )
+        .await;
+    }
+
+    #[tokio::test]
+    async fn relation__where_chain__test_associated_with_enum_extended_late() {
+        // `.. .where.associated(:reading_listing).extending(NamedExtension).first`: the extension last.
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let first = RAuthor::query()
+            .order_by(RAuthor::id.desc())
+            .join(RAuthor::reading_listing)
+            .filter(RBook::id.is_not_null())
+            .extended()
+            .first(&tx)
+            .await
+            .unwrap();
+        check("L93", &first);
+    }
+
+    #[tokio::test]
     async fn relation__where_chain__test_missing_with_enum() {
         enum_missing("L180", RAuthor::query()).await;
     }
@@ -348,6 +451,31 @@ mod r3 {
     #[tokio::test]
     async fn relation__where_chain__test_missing_with_enum_unscoped() {
         enum_missing("L188", RAuthor::query().unscope(loco_orm::Clause::Where)).await;
+    }
+
+    #[tokio::test]
+    async fn relation__where_chain__test_missing_with_enum_extended_early() {
+        enum_missing(
+            "L192",
+            RAuthor::query().extended().order_by(RAuthor::id.desc()),
+        )
+        .await;
+    }
+
+    #[tokio::test]
+    async fn relation__where_chain__test_missing_with_enum_extended_late() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let first = RAuthor::query()
+            .order_by(RAuthor::id.desc())
+            .join(RAuthor::reading_listing)
+            .left_join_alias::<UnreadListing, _, _>(RAuthor::unread_listing)
+            .filter(UnreadListing::col(RBook::id).is_null())
+            .extended()
+            .first(&tx)
+            .await
+            .unwrap();
+        check("L196", &first);
     }
 
     #[tokio::test]
@@ -366,5 +494,192 @@ mod r3 {
         {
             return;
         }
+    }
+}
+
+// ---- `rewhere` (unit DS, D217) -------------------------------------------------------------------
+//
+// Rails `rewhere(conds)` is `unscope(where: conds.keys).where(conds)`: every earlier condition on
+// a column the new one tests goes, whatever its form (`=`, `BETWEEN`, `>=`). `Query::rewhere`
+// does that on typed columns. The rows assert `relation.to_a == expected.to_a`; the oracle keeps
+// the relation's rows, which are read in key order.
+mod rewhere {
+    use loco_orm::Clause;
+    use loco_orm_conformance::ar::assoc::{Comment, Post};
+    use loco_orm_conformance::ar::ds::{DsEssay, DsPost};
+    use loco_orm_conformance::prelude::*;
+
+    /// `fixtures :posts, :comments, :authors, :humans, :essays, :author_addresses, :books`
+    /// (`where_chain_test.rb:12`).
+    const FIXTURES: &[&str] = &[
+        "posts",
+        "comments",
+        "authors",
+        "humans",
+        "essays",
+        "author_addresses",
+        "books",
+    ];
+
+    #[tokio::test]
+    async fn relation__where_chain__test_rewhere_with_one_condition() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let rows = DsPost::filter(DsPost::body.eq("hello"))
+            .filter(DsPost::body.eq("world"))
+            .rewhere(DsPost::body.eq("hullo"))
+            .order_by(DsPost::id.asc())
+            .all(&tx)
+            .await
+            .unwrap();
+        check("L255", &rows);
+    }
+
+    #[tokio::test]
+    async fn relation__where_chain__test_rewhere_with_multiple_overwriting_conditions() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let rows = DsPost::filter(DsPost::body.eq("hello"))
+            .filter(DsPost::type_.eq("StiPost"))
+            .rewhere(DsPost::body.eq("hullo") & DsPost::type_.eq("Post"))
+            .order_by(DsPost::id.asc())
+            .all(&tx)
+            .await
+            .unwrap();
+        check("L262", &rows);
+    }
+
+    #[tokio::test]
+    async fn relation__where_chain__test_rewhere_with_one_overwriting_condition_and_one_unrelated() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let rows = DsPost::filter(DsPost::body.eq("hello"))
+            .filter(DsPost::type_.eq("Post"))
+            .rewhere(DsPost::body.eq("hullo"))
+            .order_by(DsPost::id.asc())
+            .all(&tx)
+            .await
+            .unwrap();
+        check("L269", &rows);
+    }
+
+    #[tokio::test]
+    async fn relation__where_chain__test_rewhere_with_alias_condition() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        // `alias_attribute :text, :body`: the alias is the same column, so it is replaced too.
+        let rows = DsPost::filter(DsPost::text.eq("hello"))
+            .filter(DsPost::text.eq("world"))
+            .rewhere(DsPost::text.eq("hullo"))
+            .order_by(DsPost::id.asc())
+            .all(&tx)
+            .await
+            .unwrap();
+        check("L276", &rows);
+    }
+
+    #[tokio::test]
+    async fn relation__where_chain__test_rewhere_with_nested_condition() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        // `where.missing(:comments)` is a left join and `comments.id IS NULL`; the rewhere
+        // replaces that test with `comments.id = <does_it_hurt>`.
+        let rows = Post::query()
+            .left_join(Post::comments)
+            .filter(Comment::id.is_null())
+            .rewhere(Comment::id.eq(Id::new(3)))
+            .order_by(Post::id.asc())
+            .all(&tx)
+            .await
+            .unwrap();
+        check("L283", &rows);
+    }
+
+    #[tokio::test]
+    async fn relation__where_chain__test_rewhere_with_polymorphic_association() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        // `where(writer: author)` is the pair `writer_type = 'Author' AND writer_id = '1'`;
+        // both columns are replaced by the human's.
+        let rows = DsEssay::filter(
+            DsEssay::writer_type.eq("Author") & DsEssay::writer_id.eq("1"),
+        )
+        .rewhere(
+            DsEssay::writer_type.eq("Human") & DsEssay::writer_id.eq("Steve"),
+        )
+        .order_by(DsEssay::id.asc())
+        .all(&tx)
+        .await
+        .unwrap();
+        check("L290", &rows);
+    }
+
+    #[tokio::test]
+    async fn relation__where_chain__test_rewhere_with_range() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let rows = DsPost::filter(DsPost::comments_count.between(1, 3))
+            .rewhere(DsPost::comments_count.between(3, 5))
+            .order_by(DsPost::id.asc())
+            .all(&tx)
+            .await
+            .unwrap();
+        check("L297", &rows);
+    }
+
+    #[tokio::test]
+    async fn relation__where_chain__test_rewhere_with_infinite_upper_bound_range() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        // `1..Float::INFINITY` is `>= 1`.
+        let rows = DsPost::filter(DsPost::comments_count.ge(1))
+            .rewhere(DsPost::comments_count.between(3, 5))
+            .order_by(DsPost::id.asc())
+            .all(&tx)
+            .await
+            .unwrap();
+        check("L304", &rows);
+    }
+
+    #[tokio::test]
+    async fn relation__where_chain__test_rewhere_with_infinite_lower_bound_range() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        // `-Float::INFINITY..1` is `<= 1`.
+        let rows = DsPost::filter(DsPost::comments_count.le(1))
+            .rewhere(DsPost::comments_count.between(3, 5))
+            .order_by(DsPost::id.asc())
+            .all(&tx)
+            .await
+            .unwrap();
+        check("L311", &rows);
+    }
+
+    #[tokio::test]
+    async fn relation__where_chain__test_rewhere_with_infinite_range() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        // `-Float::INFINITY..Float::INFINITY` bounds nothing: every non-null count.
+        let rows = DsPost::filter(DsPost::comments_count.is_not_null())
+            .rewhere(DsPost::comments_count.between(3, 5))
+            .order_by(DsPost::id.asc())
+            .all(&tx)
+            .await
+            .unwrap();
+        check("L318", &rows);
+    }
+
+    #[tokio::test]
+    async fn relation__where_chain__test_rewhere_with_nil() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        // `rewhere(nil)` is `unscope(:where)`.
+        let rows = DsPost::filter(DsPost::comments_count.eq(16))
+            .unscope(Clause::Where)
+            .order_by(DsPost::id.asc())
+            .all(&tx)
+            .await
+            .unwrap();
+        check("L325", &rows);
     }
 }

@@ -320,3 +320,16 @@ async fn relation__test_select_quotes_when_using_from_clause() {
     }
     unreachable!("known gap: from-derived-columns");
 }
+
+/// `Post.where(id: []).unscope(where: :id).load` (`assert_queries_count(1)`): the `IN ()` is gone
+/// with the column's conditions, so the load is one plain `SELECT`.
+#[tokio::test]
+async fn relation__test_can_unscope_empty_in() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let none: [Id<Post>; 0] = [];
+    let (rows, sql) =
+        capture(Post::filter(Post::id.in_list(none)).unscope(Post::id).all(&tx)).await;
+    check("L482", &sql.statements.len());
+    rows.unwrap_or_else(|e| panic!("load failed: {e}"));
+}

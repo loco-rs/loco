@@ -874,8 +874,9 @@ area = "associations"
 ruby = "test_habtm_scope_can_unscope"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(unscope)"
-decision = "D61"
+status = "port"
+decision = "D217"
+tags = ["d217:was:deferred(unscope)"]
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_preloaded_associations_size"

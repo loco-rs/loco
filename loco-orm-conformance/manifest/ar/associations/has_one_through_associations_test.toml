@@ -385,9 +385,9 @@ area = "associations"
 ruby = "test_has_one_through_with_default_scope_on_join_model"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "deferred(default-scope)"
-decision = "D61"
-tags = ["was:na(R06)"]
+status = "port"
+decision = "D217"
+tags = ["was:na(R06)", "d217:was:deferred(default-scope)"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_has_one_through_many_raises_exception"
@@ -447,9 +447,9 @@ area = "associations"
 ruby = "test_has_one_through_with_custom_select_on_join_model_default_scope"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "deferred(default-scope)"
-decision = "D61"
-tags = ["was:na(R06)"]
+status = "port"
+decision = "D217"
+tags = ["was:na(R06)", "d217:was:deferred(default-scope)"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_has_one_through_relationship_cannot_have_a_counter_cache"
@@ -467,9 +467,9 @@ area = "associations"
 ruby = "test_has_one_through_do_not_cache_association_reader_if_the_though_method_has_default_scopes"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "deferred(default-scope)"
-decision = "D61"
-tags = ["was:na(R01)"]
+status = "na(R17)"
+decision = "D205"
+tags = ["was:na(R01)", "d217:was:deferred(default-scope)", "spec:type-guaranteed:no-ambient-scope"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_loading_cpk_association_with_unpersisted_owner"

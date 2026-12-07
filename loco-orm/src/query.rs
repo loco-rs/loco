@@ -1524,6 +1524,19 @@ impl<S, M: Writable> Grouped<S, M> {
 }
 
 impl<S, M> Grouped<S, M> {
+    /// Replace the grouping (Rails `regroup`): `group_by(a).regroup(b)` groups by `b` only.
+    /// `HAVING` stays.
+    #[must_use]
+    pub fn regroup<G, I>(mut self, keys: G) -> Self
+    where
+        G: Projection<S, I>,
+    {
+        let mut nodes = Vec::new();
+        keys.nodes(&mut nodes);
+        self.ast.group_by = nodes;
+        self
+    }
+
     /// The query without its grouping (Rails `unscope(:group)`): the rows again, with the
     /// conditions, order and `HAVING` it had.
     #[must_use]
@@ -1590,6 +1603,26 @@ impl<S, T> Clone for Select<S, T> {
         Self {
             ast: self.ast.clone(),
             decode: self.decode,
+            _marker: PhantomData,
+        }
+    }
+}
+
+impl<S, T> Select<S, T> {
+    /// Replace the select list (Rails `reselect`): `select((a, b)).reselect(a)` reads `a` only.
+    /// Conditions, order and grouping stay.
+    #[must_use]
+    pub fn reselect<P, I>(self, projection: P) -> Select<S, P::Output>
+    where
+        P: Projection<S, I>,
+    {
+        let mut ast = self.ast;
+        let mut nodes = Vec::new();
+        projection.nodes(&mut nodes);
+        ast.columns = nodes;
+        Select {
+            ast,
+            decode: decode_row::<S, I, P>,
             _marker: PhantomData,
         }
     }

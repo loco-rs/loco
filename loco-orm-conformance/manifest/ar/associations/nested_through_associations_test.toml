@@ -381,9 +381,9 @@ area = "associations"
 ruby = "test_joins_and_includes_from_through_models_not_included_in_association"
 class = "NestedThroughAssociationsTest"
 kind = "def"
-status = "deferred(default-scope)"
-decision = "D61"
-tags = ["was:na(R06)"]
+status = "port"
+decision = "D217"
+tags = ["was:na(R06)", "d217:was:deferred(default-scope)"]
 
 [[test]]
 id = "associations__nested_through_associations__test_has_one_through_has_one_through_with_belongs_to_source_reflection_preload"

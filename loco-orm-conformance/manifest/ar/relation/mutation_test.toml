@@ -56,8 +56,9 @@ area = "querying"
 ruby = "test_extending!"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
-status = "deferred(relation-extending)"
-tags = ["spec-gap:11:extending"]
+status = "na(R09)"
+decision = "D217"
+tags = ["spec-gap:11:extending", "d217:was:deferred(relation-extending)"]
 
 [[test]]
 id = "relation__mutation__test_extending_with_empty_args"
@@ -66,8 +67,9 @@ area = "querying"
 ruby = "test_extending!_with_empty_args"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
-status = "deferred(relation-extending)"
-tags = ["spec-gap:11:extending"]
+status = "na(R09)"
+decision = "D217"
+tags = ["spec-gap:11:extending", "d217:was:deferred(relation-extending)"]
 
 [[test]]
 id = "relation__mutation__test_limit"
@@ -139,8 +141,9 @@ area = "querying"
 ruby = "test_create_with!"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
-status = "deferred(create-with)"
-tags = ["spec-gap:12.7"]
+status = "na(R09)"
+decision = "D217"
+tags = ["spec-gap:12.7", "d217:was:deferred(create-with)"]
 
 [[test]]
 id = "relation__mutation__test_merge"
@@ -209,5 +212,6 @@ area = "querying"
 ruby = "test_#regroup!"
 class = "ActiveRecord::RelationMutationTest"
 kind = "test"
-status = "deferred(regroup)"
-tags = ["spec-gap:11:regroup"]
+status = "na(R09)"
+decision = "D217"
+tags = ["spec-gap:11:regroup", "d217:was:deferred(regroup)"]
