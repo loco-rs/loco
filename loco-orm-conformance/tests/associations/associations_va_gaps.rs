@@ -19,10 +19,22 @@ macro_rules! gap_row {
     };
 }
 
-gap_row!(associations__nested_error__test_index_in_association_order, "nested-error-objects");
-gap_row!(associations__nested_error__test_index_in_nested_attributes_order, "nested-error-objects");
-gap_row!(associations__nested_error__test_index_unaffected_by_reject_if, "nested-error-objects");
-gap_row!(associations__nested_error__test_no_index_when_singular_association, "nested-error-objects");
+gap_row!(
+    associations__nested_error__test_index_in_association_order,
+    "nested-error-objects"
+);
+gap_row!(
+    associations__nested_error__test_index_in_nested_attributes_order,
+    "nested-error-objects"
+);
+gap_row!(
+    associations__nested_error__test_index_unaffected_by_reject_if,
+    "nested-error-objects"
+);
+gap_row!(
+    associations__nested_error__test_no_index_when_singular_association,
+    "nested-error-objects"
+);
 gap_row!(
     associations__belongs_to_associations__test_validates_composite_foreign_key_belongs_to_when_foreign_key_column_is_nil,
     "persistence-composite-key"

@@ -180,7 +180,11 @@ async fn associated_validation(db: &Db) -> Result<()> {
     let ok = booking!(1, 9).create(db).await?;
     assert!(ok.valid().is_ok());
     // Written around the rules, then read back: only a full check sees it.
-    let bad = booking!(1, 9).note("x").skip_validation().create(db).await?;
+    let bad = booking!(1, 9)
+        .note("x")
+        .skip_validation()
+        .create(db)
+        .await?;
     // A changeset checks the changed columns only; `valid()` checks them all.
     assert!(bad.clone().change().shop("s").validate().is_ok());
     let errors = bad.valid().unwrap_err();
@@ -204,15 +208,30 @@ async fn associated_validation(db: &Db) -> Result<()> {
     );
     let mut owner = ValidationErrors::new();
     owner.associated(Owner::items, results.clone());
-    assert_eq!(owner.on_relation(Owner::items).collect::<Vec<_>>(), ["is invalid"]);
+    assert_eq!(
+        owner.on_relation(Owner::items).collect::<Vec<_>>(),
+        ["is invalid"]
+    );
     let mut custom = ValidationErrors::new();
     custom.associated_with(Owner::items, results, "has bad items");
-    assert_eq!(custom.on_relation(Owner::items).collect::<Vec<_>>(), ["has bad items"]);
+    assert_eq!(
+        custom.on_relation(Owner::items).collect::<Vec<_>>(),
+        ["has bad items"]
+    );
     // `validates_size_of :items, within: 1..2`.
-    for (len, expected) in [(0, Some(ErrorKind::TooShort { count: 1 })), (1, None), (2, None), (3, Some(ErrorKind::TooLong { count: 2 }))] {
+    for (len, expected) in [
+        (0, Some(ErrorKind::TooShort { count: 1 })),
+        (1, None),
+        (2, None),
+        (3, Some(ErrorKind::TooLong { count: 2 })),
+    ] {
         let mut sized = ValidationErrors::new();
         sized.size_of(Owner::items, len, Some(1), Some(2));
-        assert_eq!(sized.details().next().map(|(_, k, _)| k.clone()), expected, "len {len}");
+        assert_eq!(
+            sized.details().next().map(|(_, k, _)| k.clone()),
+            expected,
+            "len {len}"
+        );
     }
     // `validators` / `validators_on`, and `RecordInvalid#message`.
     assert_eq!(Item::validators().len(), 1);
@@ -234,11 +253,21 @@ async fn associated_validation(db: &Db) -> Result<()> {
 
 /// `unique(conditions = f)`: the rows that count are those the condition selects.
 async fn unique_conditions(db: &Db) -> Result<()> {
-    Topic::new().title("I'm a topic").approved(true).create(db).await?;
-    Topic::new().title("I'm an unapproved topic").approved(false).create(db).await?;
+    Topic::new()
+        .title("I'm a topic")
+        .approved(true)
+        .create(db)
+        .await?;
+    Topic::new()
+        .title("I'm an unapproved topic")
+        .approved(false)
+        .create(db)
+        .await?;
     let taken = Topic::new().title("I'm a topic").approved(true);
     assert_eq!(taken.validate_with(db).await.is_err(), true);
-    let unapproved = Topic::new().title("I'm an unapproved topic").approved(false);
+    let unapproved = Topic::new()
+        .title("I'm an unapproved topic")
+        .approved(false);
     assert!(unapproved.validate_with(db).await.is_ok());
     // The condition is the rule's, not the new row's: an unapproved duplicate of an approved
     // title is still taken.
@@ -291,7 +320,12 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .await
         .is_err());
     // `skip_validation` skips the model-level validator too.
-    let skipped = moved.change().ends(-10).skip_validation().update(db).await?;
+    let skipped = moved
+        .change()
+        .ends(-10)
+        .skip_validation()
+        .update(db)
+        .await?;
     assert_eq!(skipped.ends, -10);
     let base = Booking::query().count(db).await?;
     // `insert_many` checks every row before the first statement.
