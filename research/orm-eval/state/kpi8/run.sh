@@ -9,6 +9,7 @@
 # record caught (any test failed) or missed, then revert. A patch that does not compile is
 # recorded as `invalid` and counts as neither (fix the patch). The main tree is untouched.
 #
+# A hang or a stage timeout counts as caught but is labelled "weak" in the result file.
 # Env: KPI8_WT (worktree, default ~/kpi8-wt), KPI8_TARGET (default ~/kpi8-target),
 #      KPI8_LOGS (default ~/kpi8-logs), KPI8_RESULT (default <here>/result-1.json),
 #      KPI8_BASE (commit the worktree is reset to; default HEAD of the main tree),
@@ -32,10 +33,12 @@ rows="$LOGS/rows.jsonl"; touch "$rows"   # resumable: a class already recorded (
 # Debug info off: the link of ~120 test binaries is what makes a mutant slow.
 export CARGO_PROFILE_DEV_DEBUG=0
 
-first_fail() { # log -> first failing test name, or a compile error marker
+first_fail() { # log -> "<test target>::<first failing test>" (or a TIMEOUT / panic marker)
   local f
   f="$(grep -m1 -E '^TIMEOUT' "$1")"
-  [ -z "$f" ] && f="$(grep -m1 -E '^test .* \.\.\. FAILED' "$1" | sed -E 's/^test (.*) \.\.\. FAILED.*/\1/')"
+  [ -z "$f" ] && f="$(awk '/^ *Running /{ t=$2; if (t=="unittests") t="lib"
+        else { n=split(t,p,"/"); t=p[n]; if (t=="main.rs") t=p[n-1]; sub(/\.rs$/,"",t) } }
+      /^test .* \.\.\. FAILED/{ sub(/^test /,""); sub(/ \.\.\. FAILED.*/,""); print t "::" $0; exit }' "$1")"
   [ -z "$f" ] && f="$(grep -m1 -E '^---- .* stdout ----' "$1" | sed -E 's/^---- (.*) stdout ----/\1/')"
   [ -z "$f" ] && f="$(grep -m1 -E 'panicked at|FAILED|failures:' "$1")"
   printf '%s' "$f"
@@ -116,10 +119,10 @@ for c in "${classes[@]}"; do
     elif [ "$rc2" != 0 ]; then status=invalid; stage=conformance; ff="unexpected exit $rc2"; fi
   fi
   git -C "$WT" checkout -q -- . 
-  python3 - "$c" "$status" "$caught" "$stage" "$ff" >>"$rows" <<'PY'
+  python3 - "$c" "$status" "$caught" "$stage" "$ff" "$BASE" >>"$rows" <<'PY'
 import json, sys
-c, status, caught, stage, ff = sys.argv[1:6]
-print(json.dumps({"class": c, "status": status, "caught": {"true": True, "false": False}[caught] if status != "invalid" else None,
+c, status, caught, stage, ff, base = sys.argv[1:7]
+print(json.dumps({"class": c, "base": base, "status": status, "caught": {"true": True, "false": False}[caught] if status != "invalid" else None,
                   "first_failing_test": ff or None, "stage": stage}))
 PY
   echo "$c: $status ${ff:+($ff)}" >&2
@@ -134,8 +137,11 @@ for line in open(rows):
     if r["class"] == "__base__":
         base_row = {k: r[k] for k in ("status", "stages", "excluded")}
         continue
+    ff = r["first_failing_test"] or ""
     res[r["class"]] = {"caught": r["caught"], "first_failing_test": r["first_failing_test"],
-                       "stage": r["stage"], "status": r["status"]}
+                       "stage": r["stage"], "status": r["status"], "measured_on": r.get("base", "ac49267")}
+    if ff.startswith("TIMEOUT"):
+        res[r["class"]]["weak"] = "caught by a hang or a stage timeout, not by an assertion"
     if r["status"] != "invalid":
         valid += 1
         caught += bool(r["caught"])

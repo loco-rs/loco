@@ -41,22 +41,33 @@ pub struct Price {
     pub amount: Decimal,
 }
 
+/// Rails `Cpk::Book`: keyed by `(author_id, id)`.
+#[model(table = "mu_cpk_books", key = (author_id, id))]
+pub struct CpkBook {
+    pub author_id: i64,
+    pub id: i64,
+    pub title: String,
+}
+
 #[model(table = "mu_events")]
 pub struct Event {
     pub id: Id<Event>,
     pub at: Timestamp,
 }
 
-const SQLITE_DDL: [&str; 4] = [
+const SQLITE_DDL: [&str; 5] = [
     "CREATE TABLE mu_shelves (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
     "CREATE TABLE mu_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, \
      shelf_id INTEGER NOT NULL REFERENCES mu_shelves(id), title TEXT NOT NULL, \
      archived BOOLEAN NOT NULL, pinned BOOLEAN NOT NULL)",
     "CREATE TABLE mu_prices (id INTEGER PRIMARY KEY AUTOINCREMENT, amount NUMERIC NOT NULL)",
     "CREATE TABLE mu_events (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL)",
+    "CREATE TABLE mu_cpk_books (author_id INTEGER NOT NULL, id INTEGER NOT NULL, \
+     title TEXT NOT NULL, PRIMARY KEY (author_id, id))",
 ];
 
-const POSTGRES_DDL: [&str; 8] = [
+const POSTGRES_DDL: [&str; 10] = [
+    "DROP TABLE IF EXISTS mu_cpk_books",
     "DROP TABLE IF EXISTS mu_notes",
     "DROP TABLE IF EXISTS mu_shelves",
     "DROP TABLE IF EXISTS mu_prices",
@@ -67,6 +78,8 @@ const POSTGRES_DDL: [&str; 8] = [
      archived boolean NOT NULL, pinned boolean NOT NULL)",
     "CREATE TABLE mu_prices (id bigserial PRIMARY KEY, amount numeric(14,6) NOT NULL)",
     "CREATE TABLE mu_events (id bigserial PRIMARY KEY, at timestamptz NOT NULL)",
+    "CREATE TABLE mu_cpk_books (author_id bigint NOT NULL, id bigint NOT NULL, \
+     title text NOT NULL, PRIMARY KEY (author_id, id))",
 ];
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
@@ -117,8 +130,45 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(page.total_items, 4, "total_items counts every live note");
     assert_eq!(page.items.len(), 3);
 
+    // `Model::count` reads through the default scope like every other finder
+    // (class: count-skips-default-scope); `unscoped` sees the archived note too.
+    assert_eq!(Note::count(db).await?, 4);
+    assert_eq!(Note::unscoped().count(db).await?, 5);
+
+    // A composite key is compared component by component in declaration order: `(1, 2)` and
+    // `(2, 1)` are two rows, and each is found by its own key. The checks assert on `Result`
+    // values so a wrong order fails here, by assertion (class: composite-key-order-swapped).
+    CpkBook::new().author_id(1).id(2).title("one-two").create(db).await?;
+    CpkBook::new().author_id(2).id(1).title("two-one").create(db).await?;
+    let title = |found: Result<CpkBook>| found.ok().map(|b| b.title);
+    assert_eq!(title(CpkBook::find((1, 2), db).await).as_deref(), Some("one-two"));
+    assert_eq!(title(CpkBook::find((2, 1), db).await).as_deref(), Some("two-one"));
+    assert_eq!(title(CpkBook::find((2, 2), db).await), None);
+    // `find_many` and the `key > last` cursor of a batch walk use the key as a row value
+    // `(author_id, id)`; a swapped order returns the other row.
+    let many = CpkBook::find_many([(1, 2)], db).await.ok();
+    assert_eq!(
+        many.map(|rows| rows.into_iter().map(|b| b.title).collect::<Vec<_>>()),
+        Some(vec!["one-two".to_owned()])
+    );
+
+    // A batch walk of a composite key moves its cursor on `(author_id, id) > last`. The walk
+    // is bounded so a wrong cursor fails by assertion instead of looping.
+    let mut walked = Vec::new();
+    let walk = CpkBook::query()
+        .find_each(1, db, async |book| {
+            walked.push((book.author_id, book.id));
+            if walked.len() > 6 {
+                return Err(Error::Configuration("the batch walk did not end".to_owned()));
+            }
+            Ok(())
+        })
+        .await;
+    assert!(walk.is_ok(), "{walk:?}");
+    assert_eq!(walked, [(1, 2), (2, 1)]);
+
     // A relation scope is read together with the target's default scope: pinned and not
-    // archived, in a preload and through `related` (class: relation-scope-lost-on-merge).
+    // archived, in a preload and through `related` (class: default-scope-dropped-by-relation-scope).
     let titles = |rows: Vec<Note>| rows.into_iter().map(|n| n.title).collect::<Vec<_>>();
     assert_eq!(
         titles(
@@ -159,6 +209,7 @@ async fn postgres() -> Result<()> {
         "DROP TABLE mu_shelves",
         "DROP TABLE mu_prices",
         "DROP TABLE mu_events",
+        "DROP TABLE mu_cpk_books",
     ] {
         raw::execute(statement).run(&db).await?;
     }
