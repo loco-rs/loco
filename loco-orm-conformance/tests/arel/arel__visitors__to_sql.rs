@@ -481,11 +481,15 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_sh
 #[tokio::test]
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_datetime() {
     let cx = Cx::arel().await;
-    // Rails compares with `DateTime.now`, which the trace marks volatile: the oracle skips
-    // the SQL comparison. The typed `Date` column takes a `Date`.
-    let day = Date::from_ymd_opt(2026, 12, 2).expect("date");
-    let q = User::filter(User::created_at.eq(day)).select(User::id);
+    // Rails compares with `DateTime.now`, which the trace marks volatile. The pinned trace
+    // recorded 2026-12-02 17:01:52; the port binds that instant, and `check_sql_pinned`
+    // compares the statement and the bound value against the recorded literal.
+    let at = NaiveDateTime::new(
+        Date::from_ymd_opt(2026, 12, 2).expect("date"),
+        Time::from_hms_opt(17, 1, 52).expect("time"),
+    );
+    let q = UserStamp::filter(UserStamp::created_at.eq(at)).select(UserStamp::id);
     let (rows, sql) = capture(q.all(cx.db())).await;
     rows.expect("query");
-    check_sql("L18", &sql);
+    check_sql_pinned("L18", &sql);
 }

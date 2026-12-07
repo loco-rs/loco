@@ -1269,6 +1269,7 @@ fn instant(s: &str) -> String {
     let s = s.trim();
     let s = s
         .strip_suffix(" UTC")
+        .or_else(|| s.strip_suffix(" +0000"))
         .or_else(|| s.strip_suffix("+00:00"))
         .or_else(|| s.strip_suffix('Z'))
         .unwrap_or(s);
