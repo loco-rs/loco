@@ -1272,7 +1272,12 @@ pub trait ViaKeyed {
 
 impl<T: Keyed> ViaKeyed for KeyProbe<T> {
     fn key_column(&self) -> Option<RelColumn> {
-        Some(RelColumn::new(T::TABLE, T::KEY_COLUMN))
+        // Read through `KEY_COLUMNS`: a composite key has no single column, and its
+        // `KEY_COLUMN` is a compile-time error (D187).
+        match T::KEY_COLUMNS {
+            [column] => Some(RelColumn::new(T::TABLE, column)),
+            _ => None,
+        }
     }
 }
 
