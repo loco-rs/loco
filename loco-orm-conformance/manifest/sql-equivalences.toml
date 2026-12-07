@@ -6430,14 +6430,6 @@ rails = 'SELECT "comments"."origin_id" FROM "comments" WHERE "comments"."post_id
 loco = 'SELECT "comments"."origin_id" FROM "comments" WHERE "comments"."post_id" IN ($1, $2, $3, $4, $5) AND "comments"."origin_type" = $6 ORDER BY "comments"."post_id" DESC'
 
 [[equivalent]]
-test = "associations__has_many_through_disable_joins_associations__test_polymorphic_disable_joins_through_ordered_chained_scopes"
-key = "L164#0"
-dialect = "postgres"
-reason = "star-vs-columns+redundant-parentheses"
-rails = 'SELECT "members".* FROM "members" WHERE "members"."id" IN ($1, $2, $3, $4) AND "members"."name" IS NULL AND "members"."member_type_id" = $5 ORDER BY "members"."id" DESC'
-loco = 'SELECT "members"."id", "members"."name", "members"."member_type_id", "members"."admittable_type", "members"."admittable_id" FROM "members" WHERE "members"."id" IN ($1, $2, $3, $4) AND ("members"."name" IS NULL AND "members"."member_type_id" = $5) ORDER BY "members"."id" DESC'
-
-[[equivalent]]
 test = "associations__has_many_through_disable_joins_associations__test_polymorphic_disable_joins_through_ordered_scope_first"
 key = "L173#0"
 dialect = "postgres"
