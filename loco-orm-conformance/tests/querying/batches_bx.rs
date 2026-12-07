@@ -1,0 +1,340 @@
+//! `batches_test.rb`, unit BX (D236): the `start:` / `order:` / `error_on_ignore:` rows and the
+//! composite-key walks with a direction per key column (`order: [:asc, :desc]`).
+//!
+//! Rails' `find_in_batches` is `in_batches(load: true)` handing over the rows, so the rows
+//! that pass a bound or an order walk `in_batches(..).load(true)`. Custom `cursor:` columns
+//! and the `ActiveRecord.error_on_ignored_order` switch are gapped (`batches-cursor-columns`,
+//! `batches-error-on-ignored-order`).
+
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
+
+use loco_orm::BatchOrder;
+use loco_orm_conformance::ar::assoc::ck::CkOrder;
+use loco_orm_conformance::ar::assoc::l1::PostWithDefaultScope;
+use loco_orm_conformance::models::{CpkBook, Post};
+use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
+use loco_orm_conformance::prelude::*;
+
+const FIXTURES: &[&str] = &["posts", "subscribers", "developers"];
+
+fn gap(slug: &str) -> bool {
+    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
+}
+
+fn sent(sql: &Sql) -> usize {
+    sql.statements.len()
+}
+
+/// `assert_nothing_raised`: Rails records `nil`; an `Err` is its message.
+fn raised<T>(r: &Result<T>) -> Option<String> {
+    r.as_ref().err().map(ToString::to_string)
+}
+
+/// `assert_queries_match(/ORDER BY "posts"."id" DESC/)`: `None` when a statement matches.
+fn ordered_by_id_desc(sql: &Sql) -> Option<String> {
+    if sql
+        .statements
+        .iter()
+        .any(|s| s.to_lowercase().contains(r#"order by "posts"."id" desc"#))
+    {
+        None
+    } else {
+        Some("no statement matched".to_owned())
+    }
+}
+
+/// Counts the `warn` events a walk logs (Rails' `assert_called(logger, :warn)`).
+struct Warnings(Arc<AtomicU64>);
+
+impl tracing::Subscriber for Warnings {
+    fn enabled(&self, _: &tracing::Metadata<'_>) -> bool {
+        true
+    }
+    fn new_span(&self, _: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+        tracing::span::Id::from_u64(1)
+    }
+    fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
+    fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
+    fn event(&self, event: &tracing::Event<'_>) {
+        if *event.metadata().level() == tracing::Level::WARN {
+            self.0.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+    fn enter(&self, _: &tracing::span::Id) {}
+    fn exit(&self, _: &tracing::span::Id) {}
+}
+
+#[tokio::test]
+async fn batches__test_warn_if_order_scope_is_set() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let warnings = Arc::new(AtomicU64::new(0));
+    let guard = tracing::subscriber::set_default(Warnings(warnings.clone()));
+    Post::query()
+        .order_by(Post::title)
+        .find_each(1000, &tx, async |_| Ok(()))
+        .await
+        .unwrap();
+    drop(guard);
+    check("L99", &warnings.load(Ordering::SeqCst));
+}
+
+#[tokio::test]
+async fn batches__test_find_in_batches_should_start_from_the_start_option() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (walked, sql) = capture(
+        Post::query()
+            .in_batches(1)
+            .load(true)
+            .start(2)
+            .each(&tx, async |_| Ok(())),
+    )
+    .await;
+    walked.unwrap();
+    check("L126", &sent(&sql));
+}
+
+#[tokio::test]
+async fn batches__test_find_in_batches_should_quote_batch_order_with_desc_order() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (walked, sql) = capture(
+        Post::query()
+            .in_batches(1)
+            .load(true)
+            .order(BatchOrder::Desc)
+            .each(&tx, async |_| Ok(())),
+    )
+    .await;
+    walked.unwrap();
+    check("L163", &ordered_by_id_desc(&sql));
+}
+
+#[tokio::test]
+async fn batches__test_find_in_batches_should_error_on_ignore_the_order() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let walked = PostWithDefaultScope::query()
+        .in_batches(1000)
+        .load(true)
+        .error_on_ignore(true)
+        .each(&tx, async |_| Ok(()))
+        .await;
+    check_err("L213", &walked);
+}
+
+#[tokio::test]
+async fn batches__test_find_in_batches_should_not_error_if_config_overridden() {
+    // `ActiveRecord.error_on_ignored_order = true` is a process-wide switch; a query has none.
+    if gap("batches-error-on-ignored-order") {
+        return;
+    }
+    unreachable!("known gap: batches-error-on-ignored-order");
+}
+
+#[tokio::test]
+async fn batches__test_find_in_batches_should_error_on_config_specified_to_error() {
+    if gap("batches-error-on-ignored-order") {
+        return;
+    }
+    unreachable!("known gap: batches-error-on-ignored-order");
+}
+
+#[tokio::test]
+async fn batches__test_find_in_batches_should_not_error_by_default() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let walked = PostWithDefaultScope::query()
+        .in_batches(1000)
+        .load(true)
+        .each(&tx, async |_| Ok(()))
+        .await;
+    check("L243", &raised(&walked));
+}
+
+#[tokio::test]
+async fn batches__test_in_batches_with_custom_columns_raises_when_finish_missing_items() {
+    if gap("batches-cursor-columns") {
+        return;
+    }
+    unreachable!("known gap: batches-cursor-columns");
+}
+
+#[tokio::test]
+async fn batches__test_in_batches_with_custom_columns_raises_when_non_unique_columns() {
+    if gap("batches-cursor-columns") {
+        return;
+    }
+    unreachable!("known gap: batches-cursor-columns");
+}
+
+// ---- composite keys ---------------------------------------------------------------------------
+
+/// A `Cpk::Order` as Rails records it.
+struct AsOrder<'a>(&'a CkOrder);
+
+impl Ser for AsOrder<'_> {
+    fn ser(&self) -> serde_json::Value {
+        let mut v = loco_orm_conformance::ser::record(self.0);
+        v["__record"] = serde_json::json!("Cpk::Order");
+        v
+    }
+}
+
+/// A `Cpk::Book` as Rails records it.
+struct AsBook<'a>(&'a CpkBook);
+
+impl Ser for AsBook<'_> {
+    fn ser(&self) -> serde_json::Value {
+        let mut v = loco_orm_conformance::ser::record(self.0);
+        v["__record"] = serde_json::json!("Cpk::Book");
+        v
+    }
+}
+
+/// `Cpk::Order.order(*Cpk::Order.primary_key)`.
+fn orders_by_key() -> Query<CkOrder> {
+    CkOrder::query()
+        .order_by(CkOrder::shop_id)
+        .order_by(CkOrder::id)
+}
+
+/// `Cpk::Book.order(author_id: :asc, id: :desc)`.
+fn books_by_key() -> Query<CpkBook> {
+    CpkBook::query()
+        .order_by(CpkBook::author_id)
+        .order_by(CpkBook::id.desc())
+}
+
+/// The three books of `Cpk::Book.insert_all!([{ author_id: 1, id: 1 }, ..])`.
+async fn insert_books(tx: &Transaction<'_>, rows: [(i32, i32); 3]) {
+    CpkBook::insert_many(rows.map(|(author_id, id)| CpkBook::new().author_id(author_id).id(id)))
+        .run(tx)
+        .await
+        .unwrap();
+}
+
+const DIRECTIONS: [BatchOrder; 2] = [BatchOrder::Asc, BatchOrder::Desc];
+
+#[tokio::test]
+async fn batches__test_in_batches_should_start_from_the_start_option_when_using_composite_primary_key() {
+    let cx = Cx::new(&["cpk_orders"]).await;
+    let tx = cx.tx().await;
+    let order = orders_by_key().all(&tx).await.unwrap().swap_remove(1);
+    let batch = CkOrder::query()
+        .in_batches(1)
+        .start((order.shop_id, order.id))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let first = batch.relation().first(&tx).await.unwrap().unwrap();
+    check("L1067", &AsOrder(&first));
+}
+
+#[tokio::test]
+async fn batches__test_in_batches_should_end_at_the_finish_option_when_using_composite_primary_key() {
+    let cx = Cx::new(&["cpk_orders"]).await;
+    let tx = cx.tx().await;
+    let all = orders_by_key().all(&tx).await.unwrap();
+    let order = &all[all.len() - 2];
+    let batches = CkOrder::query()
+        .in_batches(1)
+        .finish((order.shop_id, order.id))
+        .all(&tx)
+        .await
+        .unwrap();
+    let last = batches.last().unwrap().relation().all(&tx).await.unwrap();
+    check("L1073", &AsOrder(last.last().unwrap()));
+}
+
+#[tokio::test]
+async fn batches__test_find_each_with_multiple_column_ordering_and_using_composite_primary_key() {
+    let cx = Cx::new(&["posts"]).await;
+    let tx = cx.tx().await;
+    insert_books(&tx, [(1, 1), (2, 1), (2, 2)]).await;
+    let mut seen: Vec<CpkBook> = Vec::new();
+    CpkBook::query()
+        .in_batches(1)
+        .orders(DIRECTIONS)
+        .each_record(&tx, async |book| {
+            seen.push(book);
+            Ok(())
+        })
+        .await
+        .unwrap();
+    for (i, book) in seen.iter().enumerate() {
+        check(&format!("L1093#{i}"), &AsBook(book));
+    }
+    check("L1096", &seen.len());
+}
+
+#[tokio::test]
+async fn batches__test_in_batches_should_start_from_the_start_option_when_using_composite_primary_key_with_multiple_column_ordering(
+) {
+    let cx = Cx::new(&["posts"]).await;
+    let tx = cx.tx().await;
+    insert_books(&tx, [(1, 1), (1, 2), (1, 3)]).await;
+    let second = books_by_key().all(&tx).await.unwrap().swap_remove(1);
+    let batch = CpkBook::query()
+        .in_batches(1)
+        .start((second.author_id, second.id))
+        .orders(DIRECTIONS)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let first = batch.relation().first(&tx).await.unwrap().unwrap();
+    check("L1107", &AsBook(&first));
+}
+
+#[tokio::test]
+async fn batches__test_in_batches_should_end_at_the_finish_option_when_using_composite_primary_key_with_multiple_column_ordering(
+) {
+    let cx = Cx::new(&["posts"]).await;
+    let tx = cx.tx().await;
+    insert_books(&tx, [(1, 1), (1, 2), (1, 3)]).await;
+    let second = books_by_key().all(&tx).await.unwrap().swap_remove(1);
+    let batches = CpkBook::query()
+        .in_batches(1)
+        .finish((second.author_id, second.id))
+        .orders(DIRECTIONS)
+        .all(&tx)
+        .await
+        .unwrap();
+    let first = batches
+        .last()
+        .unwrap()
+        .relation()
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L1118", &AsBook(&first));
+}
+
+#[tokio::test]
+async fn batches__test_in_batches_with_scope_and_multiple_column_ordering_and_using_composite_primary_key(
+) {
+    let cx = Cx::new(&["posts"]).await;
+    let tx = cx.tx().await;
+    insert_books(&tx, [(1, 1), (1, 2), (1, 3)]).await;
+    let firsts = books_by_key().limit(2).all(&tx).await.unwrap();
+    let book1 = &firsts[0];
+    // `where("author_id >= ? AND id < ?", author_id, id)`
+    let scope = CpkBook::filter(Cond::all_of([
+        CpkBook::author_id.ge(book1.author_id),
+        CpkBook::id.lt(book1.id),
+    ]));
+    let batch = scope
+        .in_batches(1)
+        .orders(DIRECTIONS)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let first = batch.relation().first(&tx).await.unwrap().unwrap();
+    check("L1130", &AsBook(&first));
+}

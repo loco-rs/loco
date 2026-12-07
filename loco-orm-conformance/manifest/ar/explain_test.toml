@@ -121,9 +121,7 @@ area = "querying"
 ruby = "test_exec_explain_with_no_binds"
 class = "ExplainTest"
 kind = "def"
-status = "deferred(explain)"
-decision = "D61"
-tags = ["was:na(R13)", "t1e:was:deferred(explain)", "t1f:was:na(R09)"]
+status = "port"
 
 [[test]]
 id = "explain__test_exec_explain_with_binds"
@@ -132,6 +130,5 @@ area = "querying"
 ruby = "test_exec_explain_with_binds"
 class = "ExplainTest"
 kind = "def"
-status = "deferred(explain)"
-decision = "D61"
-tags = ["was:na(R13)", "t1e:was:deferred(explain)", "t1f:was:na(R09)"]
+status = "port"
+

@@ -12,7 +12,7 @@ pub(crate) use merge::merge_terms;
 mod scoping;
 pub use scoping::Scoped;
 
-pub use batches::{loaded_batches, Batch, BatchOrder, InBatches};
+pub use batches::{loaded_batches, loaded_batches_by, Batch, BatchOrder, InBatches};
 pub use load_async::Loading;
 
 pub use alias::TableAlias;
@@ -759,6 +759,63 @@ impl<M: Model, S, L> Query<M, S, L> {
         self
     }
 
+    /// The database's plan for this query (Rails `relation.explain`): `EXPLAIN for: <sql>
+    /// [[bind, value], ..]` and a newline, then the plan the database gives for the statement
+    /// the query sends. SQLite answers `EXPLAIN QUERY PLAN` (`id|parent|notused|detail` per
+    /// row); PostgreSQL answers `EXPLAIN` (`QUERY PLAN`, then one line per plan row). The
+    /// binds are named by position (`$1`, `$2`, ..): a bound value carries no column name.
+    pub async fn explain<E: Executor>(self, db: &E) -> Result<String> {
+        let statement = crate::render::select(&self.ast, db.dialect())?;
+        let binds: Vec<crate::exec::ExplainBind> = statement
+            .binds
+            .iter()
+            .enumerate()
+            .map(|(i, b)| {
+                crate::exec::ExplainBind::new(
+                    format!("${}", i + 1),
+                    b.to_value().unwrap_or(crate::types::Value::Null),
+                )
+            })
+            .collect();
+        let sql = statement.sql.to_string();
+        let prefix = match db.dialect() {
+            crate::exec::Dialect::Sqlite => "EXPLAIN QUERY PLAN ",
+            crate::exec::Dialect::Postgres => "EXPLAIN ",
+        };
+        let rows = db
+            .__fetch(crate::ast::Statement {
+                sql: format!("{prefix}{sql}").into(),
+                binds: statement.binds,
+                reports: Vec::new(),
+                skip_cache: true,
+            })
+            .await?;
+        let mut plan = String::new();
+        match db.dialect() {
+            crate::exec::Dialect::Sqlite => {
+                for row in &rows {
+                    let int = |i| <i64 as crate::types::SqlType>::decode(row, i);
+                    let detail = <String as crate::types::SqlType>::decode(row, 3)?;
+                    plan.push_str(&format!(
+                        "{}|{}|{}|{}\n",
+                        int(0)?.unwrap_or_default(),
+                        int(1)?.unwrap_or_default(),
+                        int(2)?.unwrap_or_default(),
+                        detail.unwrap_or_default()
+                    ));
+                }
+            }
+            crate::exec::Dialect::Postgres => {
+                plan.push_str("QUERY PLAN\n");
+                for row in &rows {
+                    let line = <String as crate::types::SqlType>::decode(row, 0)?;
+                    plan.push_str(&format!("{}\n", line.unwrap_or_default()));
+                }
+            }
+        }
+        Ok(crate::exec::exec_explain(&[(sql, binds)], |_, _| plan.clone()))
+    }
+
     /// Do not answer this query, or the relations it loads, from a query cache, and do not
     /// remember them (Rails' `skip_query_cache!`). Without a cache it changes nothing.
     pub fn skip_query_cache(mut self) -> Self {
@@ -1266,6 +1323,9 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         E: Executor,
     {
         let size = size.max(1);
+        if !self.ast.order.is_empty() {
+            batches::act_on_ignored_order(false)?;
+        }
         let mut remaining = self.ast.limit;
         let mut base = self.ast;
         base.limit = None;

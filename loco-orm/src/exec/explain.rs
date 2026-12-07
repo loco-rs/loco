@@ -122,3 +122,70 @@ pub fn explainable(sql: &str) -> bool {
                     .is_some_and(|c| c.is_alphanumeric() || c == '_')
         })
 }
+
+/// One bound value of an explained statement with its name (Rails' `[["name", "honda"]]`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct ExplainBind {
+    /// The bind's name: the column or `LIMIT`; `$1`, `$2`, .. when only the position is known.
+    pub name: String,
+    /// The bound value.
+    pub value: Value,
+}
+
+impl ExplainBind {
+    /// A named bind.
+    pub fn new(name: impl Into<String>, value: Value) -> Self {
+        Self {
+            name: name.into(),
+            value,
+        }
+    }
+}
+
+/// A bound value as Ruby's `inspect` writes it: `1`, `"honda"`, `nil`, `true`.
+fn inspect(value: &Value) -> String {
+    match value {
+        Value::Null => "nil".to_owned(),
+        Value::Bool(b) => b.to_string(),
+        Value::I16(n) => n.to_string(),
+        Value::I32(n) => n.to_string(),
+        Value::I64(n) => n.to_string(),
+        Value::F32(n) => n.to_string(),
+        Value::F64(n) => n.to_string(),
+        Value::Text(t) => format!("{t:?}"),
+        other => format!("{other:?}"),
+    }
+}
+
+/// `[["name", value], ..]`, the binds as Rails' `exec_explain` prints them after the SQL.
+#[must_use]
+pub fn inspect_binds(binds: &[ExplainBind]) -> String {
+    let items: Vec<String> = binds
+        .iter()
+        .map(|b| format!("[{:?}, {}]", b.name, inspect(&b.value)))
+        .collect();
+    format!("[{}]", items.join(", "))
+}
+
+/// `exec_explain(queries)` (Rails `ActiveRecord::Explain`): one `EXPLAIN for: <sql> [binds]`
+/// header per statement, a newline and the plan `plan` gives for it, the entries joined by a
+/// newline. A statement with no binds prints no bind list.
+pub fn exec_explain(
+    queries: &[(String, Vec<ExplainBind>)],
+    mut plan: impl FnMut(&str, &[ExplainBind]) -> String,
+) -> String {
+    queries
+        .iter()
+        .map(|(sql, binds)| {
+            let mut entry = format!("EXPLAIN for: {sql}");
+            if !binds.is_empty() {
+                entry.push(' ');
+                entry.push_str(&inspect_binds(binds));
+            }
+            entry.push('\n');
+            entry.push_str(&plan(sql, binds));
+            entry
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}

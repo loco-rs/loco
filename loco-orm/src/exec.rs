@@ -19,7 +19,10 @@ use crate::types::{truncate_micros, Timestamp};
 
 mod cache;
 mod explain;
-pub use explain::{explainable, ExplainPayload, ExplainRegistry, IGNORED_NAMES};
+pub use explain::{
+    exec_explain, explainable, inspect_binds, ExplainBind, ExplainPayload, ExplainRegistry,
+    IGNORED_NAMES,
+};
 mod instrument;
 mod tx_options;
 pub use tx_options::{AsDbError, Isolation, Retry, TxOptions};

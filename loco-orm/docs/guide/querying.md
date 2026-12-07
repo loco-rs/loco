@@ -4763,3 +4763,38 @@ generates is `#[key] #[column(generate = Uuid::new_v4)] pub id: Uuid`.
 `unique(conditions = f)` is Rails' `conditions: -> { where(approved: true) }`: `f` takes the draft
 (`fn(&Draft<Topic>) -> Cond<Topic>`) and only the rows it selects can make the value taken.
 `unique_conditions` in `tests/va_features.rs` runs it.
+
+## 129. Batches ordered per column, `explain`, a join inside `from_query` (BX, D236)
+
+A batch walk over a composite key gives each key column its own direction. `order(o)` is one
+direction for every column; `orders([..])` is one per column (`order: [:asc, :desc]`). A different
+count is `Error::Configuration` before any statement is sent, and a direction that is not
+`BatchOrder::Asc` / `Desc` does not compile (Rails' `order: :invalid` is a runtime `ArgumentError`).
+
+```rust,ignore
+// (author_id, id) walked author ascending, id descending, two rows at a time.
+Book::query().in_batches(2).orders([BatchOrder::Asc, BatchOrder::Desc])
+    .each_record(&db, async |book| { /* .. */ Ok(()) }).await?;
+
+// `start:` and `finish:` are keys, inclusive, in walk order.
+Book::query().in_batches(2).orders([BatchOrder::Asc, BatchOrder::Desc])
+    .start((1, 2)).finish((2, 2)).load(true).all(&db).await?;
+```
+
+The condition for the next batch is Rails' own: `a > ? OR a = ? AND b < ?` (strict on every column
+but the last, each in its column's direction), on both databases. A query that carries an order of its
+own has it dropped by the walk, with a `tracing` warning (target `loco_orm::batches`); `error_on_ignore(true)`
+fails instead. Rows already loaded are cut in memory, no statement, with
+`loaded_batches_by(rows, of, start, finish, &[BatchOrder::Desc, BatchOrder::Asc])`.
+
+`query.explain(&db)` is `Relation#explain`: `EXPLAIN for: <sql> [["$1", "David"]]`, a newline, then the
+database's plan (SQLite `EXPLAIN QUERY PLAN`, `id|parent|notused|detail` per row; PostgreSQL `EXPLAIN`).
+Binds are named by position because a bound value carries no column name. `exec_explain(queries, plan)`
+writes the same text for `(sql, binds)` pairs you collected (for instance from an `ExplainRegistry`) and
+a function that answers each plan; `ExplainBind::new("wadus", Value::I32(1))` prints `[["wadus", 1]]`.
+
+`from_query` keeps the order of binds when its subquery has a join and conditions of its own: the join's
+condition, the subquery's `WHERE`, then the outer `WHERE`.
+
+`tests/bx_features.rs` runs this page on SQLite and Postgres (`guide_batches`, `cursor_sql`,
+`guide_explain`, `from_with_join`).

@@ -372,8 +372,7 @@ area = "querying"
 ruby = "test_selecting_aliased_attribute_quotes_column_name_when_from_is_used"
 class = "ActiveRecord::RelationTest"
 kind = "def"
-status = "deferred(from-subquery)"
-tags = ["t1e:was:port"]
+status = "port"
 
 [[test]]
 id = "relation__test_relation_merging_with_merged_joins_as_strings"
