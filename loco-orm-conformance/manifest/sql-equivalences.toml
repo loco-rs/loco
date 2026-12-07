@@ -5901,7 +5901,7 @@ test = "reflection__test_scope_chain_does_not_interfere_with_hmt_with_polymorphi
 key = "L415"
 dialect = "sqlite"
 reason = "star-vs-columns+bind-vs-literal"
-rails = 'SELECT "hardbacks".* FROM "hardbacks" INNER JOIN "books" ON "hardbacks"."id" = "books"."format_record_id" WHERE "books"."author_id" = 1 AND "books"."format_record_type" = ''BestHardback'''
+rails = "SELECT \"hardbacks\".* FROM \"hardbacks\" INNER JOIN \"books\" ON \"hardbacks\".\"id\" = \"books\".\"format_record_id\" WHERE \"books\".\"author_id\" = 1 AND \"books\".\"format_record_type\" = 'BestHardback'"
 loco = 'SELECT "hardbacks"."id" FROM "hardbacks" INNER JOIN "books" ON "hardbacks"."id" = "books"."format_record_id" WHERE "books"."author_id" = ? AND "books"."format_record_type" = ?'
 
 [[equivalent]]
@@ -5909,5 +5909,5 @@ test = "reflection__test_scope_chain_does_not_interfere_with_hmt_with_polymorphi
 key = "L415"
 dialect = "postgres"
 reason = "star-vs-columns+bind-vs-literal"
-rails = 'SELECT "hardbacks".* FROM "hardbacks" INNER JOIN "books" ON "hardbacks"."id" = "books"."format_record_id" WHERE "books"."author_id" = 1 AND "books"."format_record_type" = ''BestHardback'''
+rails = "SELECT \"hardbacks\".* FROM \"hardbacks\" INNER JOIN \"books\" ON \"hardbacks\".\"id\" = \"books\".\"format_record_id\" WHERE \"books\".\"author_id\" = 1 AND \"books\".\"format_record_type\" = 'BestHardback'"
 loco = 'SELECT "hardbacks"."id" FROM "hardbacks" INNER JOIN "books" ON "hardbacks"."id" = "books"."format_record_id" WHERE "books"."author_id" = $1 AND "books"."format_record_type" = $2'

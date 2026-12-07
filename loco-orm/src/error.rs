@@ -296,6 +296,26 @@ impl ValidationErrors {
             .map(|(name, kind, message)| (name.as_str(), kind, message.as_str()))
     }
 
+    /// Drop the failures of `kind` filed under `name`: a graph's child is not blank on the
+    /// foreign key its owner is about to give it (D235).
+    pub(crate) fn forgive(&mut self, name: &str, kind: &ErrorKind) {
+        let mut kept = 0;
+        let mut explicit = Vec::new();
+        let mut errors = Vec::new();
+        for (at, entry) in std::mem::take(&mut self.errors).into_iter().enumerate() {
+            if entry.0 == name && &entry.1 == kind {
+                continue;
+            }
+            if self.explicit.contains(&at) {
+                explicit.push(kept);
+            }
+            errors.push(entry);
+            kept += 1;
+        }
+        self.errors = errors;
+        self.explicit = explicit;
+    }
+
     /// File a failure as is.
     pub fn push_entry(&mut self, name: String, kind: ErrorKind, message: String) {
         self.errors.push((name, kind, message));

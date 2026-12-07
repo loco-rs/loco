@@ -33,5 +33,11 @@ async fn explain__test_collecting_queries_for_explain() {
         },
     );
     check("L31", &binds.len());
-    check("L32", &binds.last().cloned());
+    check(
+        "L32",
+        &binds.last().and_then(|bind| match bind {
+            loco_orm::Value::Text(text) => Some(text.clone()),
+            _ => None,
+        }),
+    );
 }
