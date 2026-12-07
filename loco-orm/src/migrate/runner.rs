@@ -160,6 +160,10 @@ pub struct Migrator<'a> {
     /// Rails' `Migration.verbose`: write the progress lines to `messages`.
     verbose: bool,
     messages: Arc<std::sync::Mutex<Vec<String>>>,
+    /// Rails' `ActiveRecord.timestamped_migrations` and `validate_migration_timestamps`
+    /// (D239): a version must be a `YYYYMMDDHHMMSS` below tomorrow's when both are on.
+    timestamped: bool,
+    validate_timestamps: bool,
     /// The environment this run writes to the internal metadata (D229); none, none written.
     environment: Option<String>,
     metadata: super::InternalMetadata,
@@ -430,10 +434,50 @@ impl<'a> Migrator<'a> {
             listeners: Vec::new(),
             verbose: false,
             messages: Arc::new(std::sync::Mutex::new(Vec::new())),
+            timestamped: true,
+            validate_timestamps: true,
             environment: None,
             metadata: super::InternalMetadata::new(),
             ledger: "schema_migrations".to_owned(),
         }
+    }
+
+    /// Rails' `ActiveRecord.timestamped_migrations = false`: versions are plain numbers, so
+    /// none is checked as a timestamp.
+    #[must_use]
+    pub const fn timestamped_migrations(mut self, on: bool) -> Self {
+        self.timestamped = on;
+        self
+    }
+
+    /// Rails' `ActiveRecord.validate_migration_timestamps = false`: a version in the
+    /// future, or one that is not 14 digits, is accepted.
+    #[must_use]
+    pub const fn validate_migration_timestamps(mut self, on: bool) -> Self {
+        self.validate_timestamps = on;
+        self
+    }
+
+    /// The migrations in version order, each checked as a timestamp when the runner
+    /// validates them: `Error::InvalidMigrationTimestamp` for a version at or past
+    /// tomorrow's `YYYYMMDDHHMMSS` (Rails `valid_migration_timestamp?`).
+    fn entries(&self) -> Result<Vec<&Entry>> {
+        let entries = self.migrations.sorted()?;
+        if self.timestamped && self.validate_timestamps {
+            let limit: i64 = (self.db.now() + chrono::Duration::days(1))
+                .format("%Y%m%d%H%M%S")
+                .to_string()
+                .parse()
+                .unwrap_or(i64::MAX);
+            if let Some(entry) = entries.iter().find(|e| e.version >= limit) {
+                return Err(Error::InvalidMigrationTimestamp {
+                    version: entry.version,
+                    name: entry.name.clone(),
+                    limit,
+                });
+            }
+        }
+        Ok(entries)
     }
 
     /// Another ledger table than `schema_migrations` (Rails `schema_migrations_table_name`).
@@ -659,9 +703,37 @@ impl<'a> Migrator<'a> {
             .await
     }
 
+    /// Apply the pending migrations `keep(version, name)` accepts, in version order, and
+    /// no others (Rails `migrator.up(&filter)`).
+    pub async fn up_matching(&self, keep: impl Fn(i64, &str) -> bool) -> Result<Vec<Applied>> {
+        let versions = self.matching(keep)?;
+        self.with_session(async |s| self.up_in(s, i64::MAX, Some(&versions)).await)
+            .await
+    }
+
+    /// Revert the applied migrations `keep(version, name)` accepts, newest first, and no
+    /// others (Rails `migrator.down(&filter)`).
+    pub async fn down_matching(&self, keep: impl Fn(i64, &str) -> bool) -> Result<Vec<Applied>> {
+        let versions = self.matching(keep)?;
+        self.with_session(async |s| {
+            self.down_in(s, None, i64::MIN, Some(&versions)).await
+        })
+        .await
+    }
+
+    /// The versions of the migrations `keep` accepts.
+    fn matching(&self, keep: impl Fn(i64, &str) -> bool) -> Result<Vec<i64>> {
+        Ok(self
+            .entries()?
+            .iter()
+            .filter(|e| keep(e.version, &e.name))
+            .map(|e| e.version)
+            .collect())
+    }
+
     /// Revert the last `steps` applied migrations.
     pub async fn down(&self, steps: u32) -> Result<Vec<Applied>> {
-        self.with_session(async |s| self.down_in(s, Some(steps as usize), i64::MIN).await)
+        self.with_session(async |s| self.down_in(s, Some(steps as usize), i64::MIN, None).await)
             .await
     }
 
@@ -670,7 +742,7 @@ impl<'a> Migrator<'a> {
     /// `Error::UnknownMigrationVersion`.
     pub async fn down_to(&self, version: i64) -> Result<Vec<Applied>> {
         self.target(version)?;
-        self.with_session(async |s| self.down_in(s, None, version).await)
+        self.with_session(async |s| self.down_in(s, None, version, None).await)
             .await
     }
 
@@ -679,7 +751,7 @@ impl<'a> Migrator<'a> {
     /// already in that state. A version that is not in the code, `0` included, is
     /// `Error::UnknownMigrationVersion`.
     pub async fn run(&self, version: i64, direction: Direction) -> Result<Option<Applied>> {
-        let entries = self.migrations.sorted()?;
+        let entries = self.entries()?;
         let Some(entry) = entries.iter().find(|e| e.version == version) else {
             return Err(Error::UnknownMigrationVersion { version });
         };
@@ -698,7 +770,7 @@ impl<'a> Migrator<'a> {
     /// `ActiveRecord::Migration.check_all_pending!`); a dirty row is
     /// `Error::MigrationDirty`. Call it at boot to refuse to serve on an old schema.
     pub async fn check_pending(&self) -> Result<()> {
-        let entries = self.migrations.sorted()?;
+        let entries = self.entries()?;
         self.with_session(async |s| {
             let rows = s.rows().await?;
             dirty_error(&rows)?;
@@ -728,7 +800,7 @@ impl<'a> Migrator<'a> {
     /// Revert the last `steps` migrations, then apply them again.
     pub async fn redo(&self, steps: u32) -> Result<Vec<Applied>> {
         self.with_session(async |s| {
-            let mut out = self.down_in(s, Some(steps as usize), i64::MIN).await?;
+            let mut out = self.down_in(s, Some(steps as usize), i64::MIN, None).await?;
             let versions: Vec<i64> = out.iter().map(|a| a.version).collect();
             out.extend(self.up_in(s, i64::MAX, Some(&versions)).await?);
             Ok(out)
@@ -760,7 +832,7 @@ impl<'a> Migrator<'a> {
 
     /// Every migration in the code or the database, in version order.
     pub async fn status(&self) -> Result<Vec<Status>> {
-        let entries = self.migrations.sorted()?;
+        let entries = self.entries()?;
         self.with_session(async |s| {
             let rows = s.rows().await?;
             let mut out: Vec<Status> = entries
@@ -845,7 +917,7 @@ impl<'a> Migrator<'a> {
     /// them in order, `Down` reverts all of them in reverse order. Each migration
     /// starts with a `-- <version> <name>` line.
     pub fn plan(&self, direction: Direction, dialect: Dialect) -> Result<Vec<String>> {
-        let mut entries = self.migrations.sorted()?;
+        let mut entries = self.entries()?;
         let mut catalog = if direction == Direction::Up || dialect != Dialect::Sqlite {
             super::catalog::Catalog::default()
         } else {
@@ -883,7 +955,7 @@ impl<'a> Migrator<'a> {
 
     async fn up_in(&self, s: &Session, target: i64, only: Option<&[i64]>) -> Result<Vec<Applied>> {
         self.record_environment(s).await?;
-        let entries = self.migrations.sorted()?;
+        let entries = self.entries()?;
         let rows = s.rows().await?;
         dirty_error(&rows)?;
         let mut out = Vec::new();
@@ -906,12 +978,17 @@ impl<'a> Migrator<'a> {
         s: &Session,
         steps: Option<usize>,
         target: i64,
+        only: Option<&[i64]>,
     ) -> Result<Vec<Applied>> {
         self.record_environment(s).await?;
-        let entries = self.migrations.sorted()?;
+        let entries = self.entries()?;
         let rows = s.rows().await?;
         dirty_error(&rows)?;
-        let mut versions: Vec<i64> = rows.keys().copied().filter(|v| *v > target).collect();
+        let mut versions: Vec<i64> = rows
+            .keys()
+            .copied()
+            .filter(|v| *v > target && only.is_none_or(|o| o.contains(v)))
+            .collect();
         versions.reverse();
         if let Some(steps) = steps {
             versions.truncate(steps);

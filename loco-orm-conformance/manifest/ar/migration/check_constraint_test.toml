@@ -81,7 +81,7 @@ area = "migrations"
 ruby = "test_not_valid_check_constraint"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "deferred(check-validate)"
+status = "port"
 dialects = ["postgres"]
 
 [[test]]
@@ -113,7 +113,7 @@ area = "migrations"
 ruby = "test_validate_non_existing_check_constraint_raises"
 class = "ActiveRecord::Migration::CheckConstraintTest"
 kind = "def"
-status = "deferred(check-validate)"
+status = "port"
 dialects = ["postgres"]
 
 [[test]]

@@ -601,6 +601,13 @@ pub enum Error {
     /// `up_to`, `down_to` or `Migrator::run` named a version that is not in the code
     /// (Rails `UnknownMigrationVersionError`).
     UnknownMigrationVersion { version: i64 },
+    /// A migration's version is not a `YYYYMMDDHHMMSS` timestamp below tomorrow's (Rails
+    /// `InvalidMigrationTimestampError`, D239). `limit` is that bound as a number.
+    InvalidMigrationTimestamp {
+        version: i64,
+        name: String,
+        limit: i64,
+    },
     /// `Migrator::check_pending` found migrations that are not applied (Rails
     /// `PendingMigrationError`); `versions` in order.
     PendingMigrations { versions: Vec<i64> },
@@ -712,6 +719,7 @@ impl Error {
             Self::NoEnvironmentInSchema => "no_environment_in_schema",
             Self::MigrationDirty { .. } => "migration_dirty",
             Self::UnknownMigrationVersion { .. } => "unknown_migration_version",
+            Self::InvalidMigrationTimestamp { .. } => "invalid_migration_timestamp",
             Self::PendingMigrations { .. } => "pending_migrations",
             Self::Database(_) => "database",
         }
@@ -828,6 +836,15 @@ impl fmt::Display for Error {
             Self::UnknownMigrationVersion { version } => {
                 write!(f, "no migration with version number {version}")
             }
+            Self::InvalidMigrationTimestamp {
+                version,
+                name,
+                limit,
+            } => write!(
+                f,
+                "Invalid timestamp {version} for migration file: {name}. Timestamp must be in \
+                 form YYYYMMDDHHMMSS, and less than {limit}."
+            ),
             Self::PendingMigrations { versions } => {
                 f.write_str("migrations are pending; run them before continuing:")?;
                 for version in versions {

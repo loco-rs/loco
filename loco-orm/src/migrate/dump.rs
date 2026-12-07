@@ -10,7 +10,9 @@
 
 use std::fmt::Write as _;
 
-use super::reflect::{DbAction, DbCheck, DbColumn, DbEnum, DbForeignKey, DbIndex, DbTable, Reflect as _};
+use super::reflect::{
+    DbAction, DbCheck, DbColumn, DbEnum, DbForeignKey, DbIndex, DbTable, DbVirtualTable, Reflect as _,
+};
 use crate::ast::Statement;
 use crate::error::{Dialect, Result};
 use crate::exec::{Db, Executor};
@@ -175,6 +177,8 @@ pub struct SchemaDump {
     pub dialect: Dialect,
     pub extensions: Vec<String>,
     pub enums: Vec<DbEnum>,
+    /// SQLite virtual tables (written as `create_virtual_table`).
+    pub virtual_tables: Vec<DbVirtualTable>,
     pub tables: Vec<DbTable>,
 }
 
@@ -187,6 +191,7 @@ impl Db {
             dialect: self.dialect(),
             extensions: schema.extensions().await?,
             enums: schema.enums().await?,
+            virtual_tables: schema.virtual_tables().await?,
             tables: schema
                 .all_tables()
                 .await?
@@ -636,6 +641,9 @@ fn render_index(i: &DbIndex) -> String {
     if i.nulls_not_distinct {
         out.push_str(".nulls_not_distinct()");
     }
+    if !i.include.is_empty() {
+        let _ = write!(out, ".include({})", list(&i.include));
+    }
     if let Some(w) = &i.where_clause {
         let _ = write!(out, ".where_({})", rust_str(w));
     }
@@ -724,11 +732,7 @@ impl SchemaDump {
             let mut names = self.extensions.clone();
             names.sort();
             for name in names {
-                let _ = writeln!(
-                    out,
-                    "    s.execute({});",
-                    rust_str(&format!("CREATE EXTENSION IF NOT EXISTS \"{name}\""))
-                );
+                let _ = writeln!(out, "    s.enable_extension({});", rust_str(&name));
             }
             out.push('\n');
         }
@@ -741,6 +745,18 @@ impl SchemaDump {
             );
         }
         if !self.enums.is_empty() {
+            out.push('\n');
+        }
+        for v in &self.virtual_tables {
+            let _ = writeln!(
+                out,
+                "    s.create_virtual_table({}, {}, {});",
+                rust_str(&v.name),
+                rust_str(&v.module),
+                list_array(&v.values)
+            );
+        }
+        if !self.virtual_tables.is_empty() {
             out.push('\n');
         }
         let enum_names: Vec<String> = self.enums.iter().map(|e| e.name.clone()).collect();

@@ -738,12 +738,12 @@ async fn schema_dumper__test_schema_dump_includes_extensions() {
     check_match(
         "L405",
         &out,
-        r#"CREATE EXTENSION IF NOT EXISTS \\"hstore\\""#,
+        r#"s\.enable_extension\("hstore"\)"#,
     );
     dump.extensions = Vec::new();
     let out = dump.render();
     check_match("L410", &out, "// These are extensions that must be enabled");
-    check_match("L411", &out, "CREATE EXTENSION");
+    check_match("L411", &out, "enable_extension");
 }
 
 #[tokio::test]
@@ -757,7 +757,7 @@ async fn schema_dumper__test_schema_dump_includes_extensions_in_alphabetic_order
         .dump_schema(&DumpOptions::new())
         .await
         .unwrap_or_else(|e| panic!("dump: {e}"));
-    let re = regex::Regex::new(r#"CREATE EXTENSION IF NOT EXISTS \\"(.+?)\\""#)
+    let re = regex::Regex::new(r#"s\.enable_extension\("(.+?)"\)"#)
         .unwrap_or_else(|e| panic!("{e}"));
     let enabled =
         |text: &str| -> Vec<String> { re.captures_iter(text).map(|c| c[1].to_owned()).collect() };

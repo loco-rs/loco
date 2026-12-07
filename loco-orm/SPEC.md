@@ -2955,6 +2955,24 @@ The inverse of a conditional call does only what the call did (a skipped `add_co
 not undone). Not built, and why: scanning or copying migration files at run time (migrations are a
 compile-time list, §10.1), a model-level table name affix, schema-qualified table names.
 
+### 10.12 Index and enum renames, extensions, schemas, virtual tables and the rest of the DDL (D239)
+
+| Rails | loco-orm |
+|---|---|
+| `rename_index(t, from, to)`, `t.rename_index` | `rename_index(t, from, to)`: `ALTER INDEX` on PostgreSQL, drop and create on SQLite, so the columns and `WHERE` stay; the inverse swaps the names; an index the table lacks is `Error::Configuration` |
+| `rename_enum(a, to: b)`, `rename_enum_value(e, from:, to:)` (PostgreSQL) | `rename_enum(a, b)`, `rename_enum_value(e, from, to)` (both values required: Rails' two "without from / to" errors do not compile); invert by swapping |
+| `enable_extension`, `disable_extension(.., force: :cascade)`, `create_schema`, `drop_schema` (PostgreSQL) | `enable_extension`, `disable_extension`, `disable_extension_cascade`, `create_schema`, `drop_schema`; `Unsupported` on SQLite; the dump writes `s.enable_extension(..)` |
+| `create_virtual_table(t, :fts5, [..])`, `drop_virtual_table` (SQLite) | `create_virtual_table(t, module, values)`; `drop_virtual_table_with(t, module, values)` is its inverse, a bare `drop_virtual_table(t)` has none |
+| `t.check_constraint(.., validate: false)`, `t.validate_check_constraint`, `t.validate_constraint` | `t.check_not_valid(name, sql)`, `t.validate_check(name)`, `t.validate_constraint(name)` |
+| `add_index(.., include: [..])` (PostgreSQL) | `.include(cols)` on the index builder; `DbIndex::include`; SQLite `Unsupported` |
+| `add_reference(.., type: :string, limit: 2)` | `.key(\|c\| ..)` on the reference builder (as on `morph`) |
+| `create_table(t, as: "SELECT ..")` / `as: relation` | `create_table_as(t, sql)` / `create_table_as_query(t, &query)` |
+| `create_table(t, force: :cascade)` | `create_table_force_cascade(t, \|t\| ..)` (PostgreSQL `CASCADE`; SQLite drops the table alone) |
+| `t.xml` (PostgreSQL) | `t.xml(name)`; SQLite `Unsupported` |
+| `primary_key_prefix_type = :table_name` | `Schema::primary_key_prefix(PrimaryKeyPrefix::TableName)` names the key `t.id()` makes (`testingid`, `testing_id`); the ledger's key stays `version`; a model's key is its declared field (§12.32) |
+| `InvalidMigrationTimestampError`, `timestamped_migrations`, `validate_migration_timestamps` | `Migrator` refuses a version at or past tomorrow's `YYYYMMDDHHMMSS` with `Error::InvalidMigrationTimestamp`; `timestamped_migrations(false)` and `validate_migration_timestamps(false)` turn it off |
+| `migrator.up(&filter)`, `migrator.down(&filter)` | `Migrator::up_matching(\|version, name\| ..)`, `down_matching(..)` |
+
 ## 11. The verb table
 
 Closed list. A public method not in this table is a bug in the implementation or in
@@ -3116,7 +3134,7 @@ The methods of the types above that no row of §§11.1–11.3 spells out, groupe
 | collection reads and writes of an association | HabtmOf, HasManyOf, ThroughManyOf: `collection`, `load` | shipped | |
 | `InsertMany` methods | InsertMany: `on_conflict_ignore` | shipped | |
 | `InsertMany, UpsertOn` methods | InsertMany, UpsertOn: `returning` | shipped | |
-| `ActiveRecord::Migrator` | Migrator: `check_pending`, `current_version`, `down_to`, `lock_timeout`, `messages`, `on_event`, `plan`, `repair`, `status_table`, `take_messages`, `up_to`, `verbose` | shipped | |
+| `ActiveRecord::Migrator` | Migrator: `check_pending`, `current_version`, `down_matching`, `down_to`, `lock_timeout`, `messages`, `on_event`, `plan`, `repair`, `status_table`, `take_messages`, `timestamped_migrations`, `up_matching`, `up_to`, `validate_migration_timestamps`, `verbose` | shipped | |
 | `Page` methods | Page: `map` | shipped | |
 | `union`, `except`, `joins("AS")`, `with`, `maximum`, `average`, `reorder`, `reverse_order`, `lock` | Query: `all_rows`, `average`, `correlate`, `except`, `for_key_share`, `for_no_key_update`, `intersect`, `join_alias`, `join_alias_from`, `join_as`, `left_join_alias`, `left_join_alias_from`, `left_join_as`, `maximum`, `minimum`, `nth_last`, `recursive_cte`, `recursive_cte_distinct`, `reorder`, `reverse_order`, `scope_for_create`, `skip_query_cache`, `skips_query_cache`, `to_sql_with_binds`, `union`, `union_all`, `unscope_joins`, `unscope_loads`, `widen`, `with_cte`, `without_create_with` | shipped | |
 | `Savepoint` methods | Savepoint: `release`, `rollback_to` | shipped | |
@@ -3177,6 +3195,7 @@ The methods of the types above that no row of §§11.1–11.3 spells out, groupe
 | 29 | regex validations (`format:`) | `with = fn` | no regex engine inside the ORM |
 | 30 | `find_each` ignores order silently | `find_each` / `find_in_batches` go in key order and require a key | same behaviour, typed precondition |
 | 31 | `Model.suppress { .. }`: `save` returns `true` and persists nothing | `db.suppress::<M>()` is an executor; a `create` or `update` through it answers `Err(Error::Suppressed { model })` (D219) | a typed write returns the row it persisted, and cannot claim a row it never wrote; the caller (or a hook) that wants Rails' silent no-op matches the error |
+| 32 | `primary_key_prefix_type` names every model's key from its table (`topicid`, `topic_id`), read through a global | a model declares its key field; `Schema::primary_key_prefix` names only the column a migration's `t.id()` makes (D239) | the key is part of the type, and no global is read |
 
 ---
 
