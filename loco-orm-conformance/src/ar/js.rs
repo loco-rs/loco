@@ -236,3 +236,54 @@ loco_orm::alias!(
     /// Rails' `clients_using_primary_keys_companies`: the clients of a firm read through its `name`.
     pub ClientsUsingPrimaryKeysCompanies = crate::ar::assoc::e3::PkClient as "clients_using_primary_keys_companies"
 );
+
+/// The class names stored in `projects.type` (`SpecialProject < Project`).
+#[db_enum]
+pub enum WhichProject {
+    #[stored("SpecialProject")]
+    SpecialProject,
+}
+
+/// `Project` (`project.rb`).
+#[model(table = "projects")]
+pub struct JsProject {
+    pub id: Id<JsProject>,
+    pub name: Option<String>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub firm_id: Option<i64>,
+    pub mentor_id: Option<i32>,
+}
+crate::ser_model!(JsProject);
+
+/// `SpecialProject < Project`: its `type` test is part of every read of it.
+#[model(table = "projects", sti(column = type_, kinds = [WhichProject::SpecialProject]))]
+pub struct JsSpecialProject {
+    pub id: Id<JsSpecialProject>,
+    pub name: Option<String>,
+    #[column(name = "type")]
+    pub type_: WhichProject,
+    pub firm_id: Option<i64>,
+    pub mentor_id: Option<i32>,
+}
+crate::ser_model!(JsSpecialProject);
+
+/// `Developer` (`developer.rb`): `has_and_belongs_to_many :projects` and `:special_projects`
+/// (the same join table, the second read through the STI subclass).
+#[model(table = "developers")]
+#[has_and_belongs_to_many(projects: JsProject, join_table = "developers_projects", foreign_key = "developer_id", association_foreign_key = "project_id")]
+#[has_and_belongs_to_many(
+    special_projects: JsSpecialProject,
+    join_table = "developers_projects",
+    foreign_key = "developer_id",
+    association_foreign_key = "project_id"
+)]
+pub struct JsDeveloper {
+    pub id: Id<JsDeveloper>,
+    pub name: Option<String>,
+    #[column(default)]
+    pub salary: Option<i32>,
+    pub firm_id: Option<i64>,
+    pub mentor_id: Option<i32>,
+}
+crate::ser_model!(JsDeveloper);
