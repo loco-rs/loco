@@ -7,3 +7,4 @@ async fn case(db: &Db, post: Post) {
 }
 
 fn main() {}
+// probe-expects: E0599

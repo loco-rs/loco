@@ -7,3 +7,4 @@ fn case() {
 }
 
 fn main() {}
+// probe-expects: E0599
