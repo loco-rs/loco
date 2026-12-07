@@ -70,6 +70,12 @@ macro_rules! guard {
             fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
                 self.inner.__report(uses)
             }
+            fn __target_verified(&self, key: &str) -> bool {
+                self.inner.__target_verified(key)
+            }
+            fn __verified(&self, key: String) {
+                self.inner.__verified(key);
+            }
             fn __pool(&self) -> Option<&Db> {
                 self.inner.__pool()
             }
