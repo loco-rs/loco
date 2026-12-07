@@ -590,6 +590,9 @@ struct RelationDecl {
     autosave: Option<bool>,
     /// `validate` / `validate = false`: whether the graph validates the associated records (D114).
     validate: Option<bool>,
+    /// `before_add` / `after_add` / `before_remove` / `after_remove = f`: a typed
+    /// `fn(&Owner, Member<Target>) -> Result<()>` run around a collection's writes (D209).
+    callbacks: Vec<(&'static str, Expr)>,
     /// `nested(allow_destroy, limit = n, reject_if = f, update_only, index_errors)` (D124).
     nested: Option<NestedDecl>,
     /// `counter_cache = field`: the parent's count column (§6.6).
@@ -699,6 +702,7 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
         dependent: None,
         autosave: None,
         validate: None,
+        callbacks: Vec::new(),
         nested: None,
         counter_cache: None,
         scope: None,
@@ -873,6 +877,17 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                     decl.autosave = Some(true);
                 }
                 decl.nested = Some(nested);
+            }
+            "before_add" | "after_add" | "before_remove" | "after_remove"
+                if matches!(kind, RelationKind::HasMany | RelationKind::Habtm) =>
+            {
+                let which = match name.as_str() {
+                    "before_add" => "BEFORE_ADD",
+                    "after_add" => "AFTER_ADD",
+                    "before_remove" => "BEFORE_REMOVE",
+                    _ => "AFTER_REMOVE",
+                };
+                decl.callbacks.push((which, value));
             }
             "counter_cache" if matches!(kind, RelationKind::BelongsTo | RelationKind::HasMany) => {
                 decl.counter_cache = Some(option_ident(&key, value)?);
@@ -3433,6 +3448,18 @@ impl<'a> Generator<'a> {
                 Some(flag) => quote!(::core::option::Option::Some(#flag)),
                 None => quote!(::core::option::Option::None),
             };
+            let callback_consts: Vec<Tokens> = relation
+                .callbacks
+                .iter()
+                .map(|(which, f)| {
+                    let which = Ident::new(which, f.span());
+                    quote! {
+                        const #which: ::core::option::Option<
+                            fn(&#model, #p::Member<'_, #target>) -> #p::Result<()>,
+                        > = ::core::option::Option::Some(#f);
+                    }
+                })
+                .collect();
             let deprecated = relation.deprecated;
             let autosave_opt = opt(relation.autosave);
             let validate_opt = opt(relation.validate);
@@ -3462,6 +3489,7 @@ impl<'a> Generator<'a> {
                     const DEPRECATED: bool = #deprecated;
                     const AUTOSAVE: ::core::option::Option<bool> = #autosave_opt;
                     const VALIDATE: ::core::option::Option<bool> = #validate_opt;
+                    #(#callback_consts)*
                     fn hops() -> ::std::vec::Vec<#p::Hop> {
                         #hops
                     }

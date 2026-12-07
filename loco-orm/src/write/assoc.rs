@@ -368,7 +368,10 @@ where
         E: Executor + Suits<<R::Target as Model>::Write>,
         N: PartialRow<R::Target>,
     {
-        self.build(new).create(db).await
+        super::graph::before_add::<R>(self.owner, super::graph::Member::New)?;
+        let made = self.build(new).create(db).await?;
+        super::graph::after_add::<R>(self.owner, super::graph::Member::Stored(&made))?;
+        Ok(made)
     }
 
     /// Rails `author.books.insert_all!(rows)`: one bulk insert whose rows all carry this
@@ -413,13 +416,16 @@ where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
         let sets = link_values::<R>(&one_hop::<R>(), &self.key());
-        match db.__pool() {
+        super::graph::before_add::<R>(self.owner, super::graph::Member::Stored(child))?;
+        let saved = match db.__pool() {
             Some(pool) => {
                 pool.transaction(async |tx| write_columns(child, sets, false, tx).await)
                     .await
             }
             None => write_columns(child, sets, false, db).await,
-        }
+        }?;
+        super::graph::after_add::<R>(self.owner, super::graph::Member::Stored(&saved))?;
+        Ok(saved)
     }
 
     /// Take `child` out of the collection as `dependent` says (Rails `collection.delete`):
@@ -429,7 +435,11 @@ where
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
+        super::graph::before_remove::<R>(self.owner, super::graph::Member::Stored(child))?;
         let taken = self.take(db, Some(&[child.key()]), R::DEPENDENT).await?;
+        if !taken.is_empty() {
+            super::graph::after_remove::<R>(self.owner, super::graph::Member::Stored(child))?;
+        }
         Ok(taken.len() as u64)
     }
 
@@ -442,7 +452,12 @@ where
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
-        self.take(db, Some(&[child.key()]), Some(Dependent::Delete)).await
+        super::graph::before_remove::<R>(self.owner, super::graph::Member::Stored(child))?;
+        let taken = self.take(db, Some(&[child.key()]), Some(Dependent::Delete)).await?;
+        if !taken.is_empty() {
+            super::graph::after_remove::<R>(self.owner, super::graph::Member::Stored(child))?;
+        }
+        Ok(taken)
     }
 
     /// Destroy each of `children` (`collection.destroy([a, b])`), in one transaction, and answer

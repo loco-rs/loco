@@ -29,7 +29,7 @@ use super::assoc::{
     Owns, PartialRow, ThroughJoin,
 };
 use super::{
-    delete_record, insert_in, saved_of_insert, validate_new_rules, Changes, OneRow, Saved, Writable,
+    callbacks::Interleaved, delete_record, insert_in_with, saved_of_insert, validate_new_rules, Changes, OneRow, Saved, Writable,
     SKIP_VALIDATION,
 };
 use crate::ast::Node;
@@ -70,6 +70,72 @@ fn validates<R: Relation>() -> bool {
 
 /// A `belongs_to` relation (emitted by `#[model]`).
 pub trait Parent: Relation {}
+
+/// The record an association callback (`before_add`, `after_add`, `before_remove`,
+/// `after_remove`, D209) is told about: a new record that has no row yet, or a stored one.
+///
+/// Rails passes the record itself, new or stored, and a callback tells them apart by
+/// `id.nil?`. A draft is not a record here (D93), so the two are a type.
+#[derive(Debug)]
+pub enum Member<'a, T> {
+    /// A record about to be written: `before_add` of a created child.
+    New,
+    /// A stored row.
+    Stored(&'a T),
+}
+
+impl<T> Clone for Member<'_, T> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<T> Copy for Member<'_, T> {}
+
+impl<'a, T> Member<'a, T> {
+    /// The stored row, when there is one.
+    #[must_use]
+    pub const fn stored(&self) -> Option<&'a T> {
+        match self {
+            Self::New => None,
+            Self::Stored(row) => Some(row),
+        }
+    }
+}
+
+type Callback<R> = Option<
+    fn(&<R as Relation>::Source, Member<'_, <R as Relation>::Target>) -> Result<()>,
+>;
+
+fn fire<R: Relation>(slot: Callback<R>, owner: &R::Source, member: Member<'_, R::Target>) -> Result<()> {
+    match slot {
+        Some(callback) => callback(owner, member),
+        None => Ok(()),
+    }
+}
+
+/// The four association callbacks of a collection (D209).
+pub(super) fn before_add<R: Relation>(owner: &R::Source, member: Member<'_, R::Target>) -> Result<()> {
+    fire::<R>(R::BEFORE_ADD, owner, member)
+}
+pub(super) fn after_add<R: Relation>(owner: &R::Source, member: Member<'_, R::Target>) -> Result<()> {
+    fire::<R>(R::AFTER_ADD, owner, member)
+}
+pub(super) fn before_remove<R: Relation>(owner: &R::Source, member: Member<'_, R::Target>) -> Result<()> {
+    fire::<R>(R::BEFORE_REMOVE, owner, member)
+}
+pub(super) fn after_remove<R: Relation>(owner: &R::Source, member: Member<'_, R::Target>) -> Result<()> {
+    fire::<R>(R::AFTER_REMOVE, owner, member)
+}
+
+/// Whether `__persist` of an attached record with this mode writes it (a new record always,
+/// a stored one when the mode saves stored records).
+const fn writes(stored: bool, mode_: u8) -> bool {
+    match (stored, mode_) {
+        (_, MODE_OFF) | (true, MODE_NEW) => false,
+        _ => true,
+    }
+}
 
 /// Something that can be attached to a graph as a record of `T`: a create shape, a nested
 /// [`Graph`], or a [`Destroy`].
@@ -494,6 +560,11 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
             Root::New(_) => None,
         };
         kids.__before(current, &mut extra, skip, db).await?;
+        let mut hook = Hook {
+            kids: &mut kids,
+            fresh,
+            skip,
+        };
         let saved = match root {
             Root::New(mut values) => {
                 values.extend(extra);
@@ -505,7 +576,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
                     .map(|(name, _)| *name)
                     .filter(|name| *name != SKIP_VALIDATION)
                     .collect();
-                let stored = insert_in::<M, E>(values, db).await?;
+                let stored = insert_in_with::<M, E, Hook<'_, K>>(values, db, &mut hook).await?;
                 saved_of_insert::<M>(&names, stored)
             }
             Root::Existing(mut changes) => {
@@ -515,7 +586,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
                 if skip {
                     changes = changes.skip_validation();
                 }
-                let (record, changed) = changes.update_in(db).await?;
+                let (record, changed) = changes.update_in_with(db, &mut hook).await?;
                 Saved::new(record, changed)
             }
         };
@@ -627,6 +698,18 @@ impl ValidationErrors {
 
 /// The cons list of what is attached to a graph.
 pub trait Kids<M: Keyed + Writable>: Send {
+    /// See [`Kid::__after_at`].
+    #[doc(hidden)]
+    fn __after_at<E: Executor>(
+        &mut self,
+        _relation: &'static str,
+        _record: &M,
+        _fresh: bool,
+        _skip: bool,
+        _db: &E,
+    ) -> impl Future<Output = Result<()>> + Send {
+        async { Ok(()) }
+    }
     /// Checks that need no query and run before anything is written (a `limit`).
     #[doc(hidden)]
     fn __precheck(&self) -> Result<()> {
@@ -742,10 +825,53 @@ where
         self.1.__after(record, fresh, skip, db).await?;
         self.0.__after(record, fresh, skip, db).await
     }
+    async fn __after_at<E: Executor>(
+        &mut self,
+        relation: &'static str,
+        record: &M,
+        fresh: bool,
+        skip: bool,
+        db: &E,
+    ) -> Result<()> {
+        self.1.__after_at(relation, record, fresh, skip, db).await?;
+        self.0.__after_at(relation, record, fresh, skip, db).await
+    }
+}
+
+/// A graph's kids, handed to the write so a marked relation is saved where the chain says.
+struct Hook<'a, K> {
+    kids: &'a mut K,
+    fresh: bool,
+    skip: bool,
+}
+
+impl<M: Keyed + Writable, K: Kids<M>> Interleaved<M> for Hook<'_, K> {
+    fn __at<E: Executor>(
+        &mut self,
+        relation: &'static str,
+        record: &M,
+        db: &E,
+    ) -> impl Future<Output = Result<()>> + Send {
+        self.kids
+            .__after_at(relation, record, self.fresh, self.skip, db)
+    }
 }
 
 /// One attachment.
 pub trait Kid<M: Keyed + Writable>: Send {
+    /// Save the attached records of `relation` now (its `autosave` marker was reached); a
+    /// kid of another relation does nothing.
+    #[doc(hidden)]
+    fn __after_at<E: Executor>(
+        &mut self,
+        _relation: &'static str,
+        _record: &M,
+        _fresh: bool,
+        _skip: bool,
+        _db: &E,
+    ) -> impl Future<Output = Result<()>> + Send {
+        async { Ok(()) }
+    }
     #[doc(hidden)]
     fn __precheck(&self) -> Result<()> {
         Ok(())
@@ -868,6 +994,20 @@ where
     R::Target: Keyed + Writable,
     G: Pending<R::Target>,
 {
+    async fn __after_at<E: Executor>(
+        &mut self,
+        relation: &'static str,
+        record: &M,
+        fresh: bool,
+        skip: bool,
+        db: &E,
+    ) -> Result<()> {
+        if relation == R::NAME {
+            Kid::<M>::__after(self, record, fresh, skip, db).await?;
+        }
+        Ok(())
+    }
+
     fn __validate(
         &self,
         errors: &mut ValidationErrors,
@@ -907,13 +1047,27 @@ where
             return Ok(());
         };
         let inject = link_values::<R>(&one_hop::<R>(), &key);
-        match child
-            .__persist(inject, owned_mode::<R>(fresh), skip, db)
-            .await
-        {
+        let before = child.__stored().cloned();
+        let mode_ = owned_mode::<R>(fresh);
+        if child.__marked() {
+            if mode_ == MODE_ON && let Some(row) = &before {
+                before_remove::<R>(record, Member::Stored(row))?;
+                child.__persist(inject, mode_, skip, db).await?;
+                return after_remove::<R>(record, Member::Stored(row));
+            }
+            return child.__persist(inject, mode_, skip, db).await.map(|_| ());
+        }
+        let adds = writes(before.is_some(), mode_);
+        if adds {
+            before_add::<R>(record, before.as_ref().map_or(Member::New, Member::Stored))?;
+        }
+        match child.__persist(inject, mode_, skip, db).await {
             Err(error) if leaves_invalid_unsaved::<R>(&error) => Ok(()),
             Err(error) => Err(nested_failure::<R>(error)),
-            Ok(_) => Ok(()),
+            Ok(saved) => match (adds, saved) {
+                (true, Some(row)) => after_add::<R>(record, Member::Stored(&row)),
+                _ => Ok(()),
+            },
         }
     }
 }
@@ -1133,6 +1287,20 @@ where
     R::Target: Keyed + Writable,
     G: Pending<R::Target>,
 {
+    async fn __after_at<E: Executor>(
+        &mut self,
+        relation: &'static str,
+        record: &M,
+        fresh: bool,
+        skip: bool,
+        db: &E,
+    ) -> Result<()> {
+        if relation == R::NAME {
+            Kid::<M>::__after(self, record, fresh, skip, db).await?;
+        }
+        Ok(())
+    }
+
     fn __validate(
         &self,
         errors: &mut ValidationErrors,
@@ -1168,26 +1336,34 @@ where
             return Ok(());
         };
         let stored = child.__key();
+        let before = child.__stored().cloned();
         if child.__marked() {
             // A habtm destroys the join row only.
-            return match stored {
-                Some(target) => habtm_remove::<R, E>(&owner, target, db).await,
+            let Some(target) = stored else {
+                return Ok(());
+            };
+            if let Some(row) = &before {
+                before_remove::<R>(record, Member::Stored(row))?;
+            }
+            habtm_remove::<R, E>(&owner, target, db).await?;
+            return match &before {
+                Some(row) => after_remove::<R>(record, Member::Stored(row)),
                 None => Ok(()),
             };
         }
-        let saved = match child
-            .__persist(Vec::new(), owned_mode::<R>(fresh), skip, db)
-            .await
-        {
+        let mode_ = owned_mode::<R>(fresh);
+        before_add::<R>(record, before.as_ref().map_or(Member::New, Member::Stored))?;
+        let saved = match child.__persist(Vec::new(), mode_, skip, db).await {
             Ok(saved) => saved,
             // An invalid new record is left unsaved and unlinked, as for `Has`.
             Err(error) if leaves_invalid_unsaved::<R>(&error) => return Ok(()),
             Err(error) => return Err(nested_failure::<R>(error)),
         };
-        match saved.map(|s| s.key().to_bind()).or(stored) {
-            Some(target) => habtm_ensure::<R, E>(&owner, target, fresh, db).await,
-            None => Ok(()),
-        }
+        let Some(row) = saved.or(before) else {
+            return Ok(());
+        };
+        habtm_ensure::<R, E>(&owner, row.key().to_bind(), fresh, db).await?;
+        after_add::<R>(record, Member::Stored(&row))
     }
 }
 
@@ -1216,6 +1392,20 @@ where
     R::Target: Keyed + Writable,
     G: Pending<R::Target>,
 {
+    async fn __after_at<E: Executor>(
+        &mut self,
+        relation: &'static str,
+        record: &M,
+        fresh: bool,
+        skip: bool,
+        db: &E,
+    ) -> Result<()> {
+        if relation == R::NAME {
+            Kid::<M>::__after(self, record, fresh, skip, db).await?;
+        }
+        Ok(())
+    }
+
     fn __validate(
         &self,
         errors: &mut ValidationErrors,
@@ -1260,11 +1450,14 @@ where
         let before = child.__stored().cloned();
         if child.__marked() {
             // As a habtm, a destroy takes the join rows out and leaves the target.
-            return match before {
-                Some(target) => join_remove::<R, E>(&owner, &target, db).await,
-                None => Ok(()),
+            let Some(target) = before else {
+                return Ok(());
             };
+            before_remove::<R>(record, Member::Stored(&target))?;
+            join_remove::<R, E>(&owner, &target, db).await?;
+            return after_remove::<R>(record, Member::Stored(&target));
         }
+        before_add::<R>(record, before.as_ref().map_or(Member::New, Member::Stored))?;
         let saved = match child
             .__persist(Vec::new(), owned_mode::<R>(fresh), skip, db)
             .await
@@ -1281,6 +1474,7 @@ where
         if !fresh && join_exists::<R, E>(&owner, &target, db).await? {
             return Ok(());
         }
-        join_insert::<R, E>(&owner, &target, join, db).await
+        join_insert::<R, E>(&owner, &target, join, db).await?;
+        after_add::<R>(record, Member::Stored(&target))
     }
 }

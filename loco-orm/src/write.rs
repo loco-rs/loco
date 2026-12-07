@@ -11,7 +11,7 @@ pub use assoc::{
     BelongsToOf, Built, Collection, HabtmOf, HasManyOf, HasOneOf, Joined, Owns, PartialRow,
     ThroughJoin, ThroughManyOf, ThroughOneOf,
 };
-pub use graph::{Belongs, BelongsBoth, BelongsMorph, Destroy, Graph, HabtmKid, Has, IntoChild, Kid, Kids, Parent, Pending, Through};
+pub use graph::{Belongs, BelongsBoth, BelongsMorph, Destroy, Graph, HabtmKid, Has, IntoChild, Kid, Kids, Member, Parent, Pending, Through};
 pub use nested::{
     nested_flag, nested_key, nested_nullable, IntoEntries, Nested, NestedMany, NestedModel,
     NestedParams, NestedRel,
@@ -575,10 +575,24 @@ pub(crate) fn check_rows<M: Model>(rows: &mut [Vec<(&'static str, Bind)>]) -> Re
     Ok(())
 }
 
-async fn insert_in<M, E>(mut given: Vec<(&'static str, Bind)>, db: &E) -> Result<M>
+async fn insert_in<M, E>(given: Vec<(&'static str, Bind)>, db: &E) -> Result<M>
 where
     M: Model,
     E: Executor,
+{
+    insert_in_with::<M, E, callbacks::NoKids>(given, db, &mut callbacks::NoKids).await
+}
+
+/// [`insert_in`], handing `kids` control at each `autosave(relation)` marker of the model's chain.
+async fn insert_in_with<M, E, K>(
+    mut given: Vec<(&'static str, Bind)>,
+    db: &E,
+    kids: &mut K,
+) -> Result<M>
+where
+    M: Model,
+    E: Executor,
+    K: callbacks::Interleaved<M>,
 {
     let (skip, contexts) = take_marks(&mut given);
     if M::HOOKED {
@@ -612,7 +626,7 @@ where
     if M::COUNTS {
         record.__count_parents(None, 1, db).await?;
     }
-    settle::<M, E>(&record, Op::Create, db, pending).await?;
+    settle_with::<M, E, K>(&record, Op::Create, db, pending, kids).await?;
     Ok(record)
 }
 
@@ -1040,6 +1054,17 @@ async fn settle<M: Model, E: Executor>(
     db: &E,
     pending: callbacks::Staged<M>,
 ) -> Result<()> {
+    settle_with::<M, E, callbacks::NoKids>(record, op, db, pending, &mut callbacks::NoKids).await
+}
+
+/// [`settle`], with `kids` saved where the chain says (D209).
+async fn settle_with<M: Model, E: Executor, K: callbacks::Interleaved<M>>(
+    record: &M,
+    op: Op,
+    db: &E,
+    pending: callbacks::Staged<M>,
+    kids: &mut K,
+) -> Result<()> {
     if !M::HOOKED {
         return Ok(());
     }
@@ -1049,7 +1074,7 @@ async fn settle<M: Model, E: Executor>(
     if let Some(chain) = M::__chain() {
         match op {
             Op::Delete => chain.finish_destroy(record, pending)?,
-            _ => chain.finish(record, op, pending)?,
+            _ => chain.finish_with(record, op, pending, kids, db).await?,
         }
     }
     record.__after_write(op, db).await
@@ -1718,6 +1743,15 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     }
 
     async fn update_in<E: Executor>(self, db: &E) -> Result<(M, Vec<AttributeChange<M>>)> {
+        self.update_in_with(db, &mut callbacks::NoKids).await
+    }
+
+    /// [`update_in`](Self::update_in), handing `kids` control at each `autosave(relation)` marker.
+    async fn update_in_with<E: Executor, K: callbacks::Interleaved<M>>(
+        self,
+        db: &E,
+        kids: &mut K,
+    ) -> Result<(M, Vec<AttributeChange<M>>)> {
         let Self {
             mut sets,
             target,
@@ -1774,7 +1808,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         if sets.is_empty() {
             // Nothing differs: no statement, but the write still happened as far as
             // the hooks are concerned (Rails runs the save callbacks too).
-            settle::<M, E>(&record, Op::Update, db, pending).await?;
+            settle_with::<M, E, K>(&record, Op::Update, db, pending, kids).await?;
             return Ok((record, Vec::new()));
         }
         if !no_touch && M::RECORD_TIMESTAMPS {
@@ -1810,7 +1844,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         if M::COUNTS {
             stored.__count_parents(Some(&record), 0, db).await?;
         }
-        settle::<M, E>(&stored, Op::Update, db, pending).await?;
+        settle_with::<M, E, K>(&stored, Op::Update, db, pending, kids).await?;
         let changes = dirty::diff::<M>(
             &record.__binds(),
             M::COLUMNS

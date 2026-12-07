@@ -16,10 +16,48 @@ use std::sync::{Arc, Mutex};
 
 use loco_orm::prelude::*;
 use loco_orm::raw;
-use loco_orm::{Destroy, Graph};
+use loco_orm::{Destroy, Graph, Member};
+
+fn note_before_add(post: &Post, member: Member<'_, Reader>) -> Result<()> {
+    trace(match member {
+        Member::New => "before_add new",
+        Member::Stored(_) => "before_add stored",
+    });
+    if post.title.as_deref() == Some("veto") {
+        return Err(Error::aborted::<Post>(Op::Create));
+    }
+    Ok(())
+}
+
+fn note_after_add(_: &Post, member: Member<'_, Reader>) -> Result<()> {
+    trace(match member {
+        Member::New => "after_add new",
+        Member::Stored(_) => "after_add stored",
+    });
+    Ok(())
+}
+
+fn note_before_remove(_: &Post, _: Member<'_, Reader>) -> Result<()> {
+    trace("before_remove");
+    Ok(())
+}
+
+fn note_after_remove(_: &Post, _: Member<'_, Reader>) -> Result<()> {
+    trace("after_remove");
+    Ok(())
+}
 
 #[model(table = "au_posts")]
 #[has_many(readers: Reader, foreign_key = post_id)]
+#[has_many(
+    watchers: Reader,
+    foreign_key = post_id,
+    autosave,
+    before_add = note_before_add,
+    after_add = note_after_add,
+    before_remove = note_before_remove,
+    after_remove = note_after_remove
+)]
 #[has_many(people: Person, through = readers, source = person)]
 pub struct Post {
     pub id: Id<Post>,
@@ -62,13 +100,111 @@ pub struct StrictPost {
     pub title: Option<String>,
 }
 
-const SQLITE_DDL: [&str; 3] = [
+// ---- the position of an autosave in the chain (D209) -------------------------------------------
+
+static TRACE: Mutex<Vec<&'static str>> = Mutex::new(Vec::new());
+/// One run at a time: both dialects share the trace.
+static SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+fn trace(event: &'static str) {
+    TRACE.lock().unwrap().push(event);
+}
+
+fn trace_taken() -> Vec<&'static str> {
+    std::mem::take(&mut *TRACE.lock().unwrap())
+}
+
+/// `after_create :before_iris; has_one :iris; after_create :after_iris`, as `eye.rb`.
+#[model(table = "au_eyes", callbacks)]
+#[has_one(iris: Iris, foreign_key = eye_id, autosave)]
+#[has_one(lens: Lens, foreign_key = eye_id, autosave)]
+pub struct Eye {
+    pub id: Id<Eye>,
+    pub name: Option<String>,
+}
+
+impl Callbacks for Eye {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain
+            .after_create(|_| {
+                trace("create: before iris");
+                Ok(())
+            })
+            .after_update(|_| {
+                trace("update: before iris");
+                Ok(())
+            })
+            .autosave(Eye::iris)
+            .after_create(|_| {
+                trace("create: after iris");
+                Ok(())
+            })
+            .after_update(|_| {
+                trace("update: after iris");
+                Ok(())
+            })
+            .after_save(|_| {
+                trace("save");
+                Ok(())
+            });
+    }
+}
+
+#[model(table = "au_irises", callbacks)]
+#[belongs_to(eye: Eye, foreign_key = eye_id)]
+pub struct Iris {
+    pub id: Id<Iris>,
+    pub eye_id: Option<Id<Eye>>,
+    pub color: Option<String>,
+}
+
+impl Callbacks for Iris {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain
+            .after_create(|_| {
+                trace("iris created");
+                Ok(())
+            })
+            .after_update(|_| {
+                trace("iris updated");
+                Ok(())
+            });
+    }
+}
+
+/// A relation of `Eye` with no marker: saved after the whole chain.
+#[model(table = "au_lenses", callbacks)]
+#[belongs_to(eye: Eye, foreign_key = eye_id)]
+pub struct Lens {
+    pub id: Id<Lens>,
+    pub eye_id: Option<Id<Eye>>,
+}
+
+impl Callbacks for Lens {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain.after_create(|_| {
+            trace("lens created");
+            Ok(())
+        });
+    }
+}
+
+const SQLITE_DDL: [&str; 6] = [
+    "CREATE TABLE au_eyes (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT)",
+    "CREATE TABLE au_irises (id INTEGER PRIMARY KEY AUTOINCREMENT, eye_id INTEGER, color TEXT)",
+    "CREATE TABLE au_lenses (id INTEGER PRIMARY KEY AUTOINCREMENT, eye_id INTEGER)",
     "CREATE TABLE au_posts (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT)",
     "CREATE TABLE au_people (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT)",
     "CREATE TABLE au_readers (id INTEGER PRIMARY KEY AUTOINCREMENT, post_id INTEGER, person_id INTEGER, skimmer INTEGER)",
 ];
 
-const POSTGRES_DDL: [&str; 6] = [
+const POSTGRES_DDL: [&str; 12] = [
+    "DROP TABLE IF EXISTS au_lenses",
+    "DROP TABLE IF EXISTS au_irises",
+    "DROP TABLE IF EXISTS au_eyes",
+    "CREATE TABLE au_eyes (id bigserial PRIMARY KEY, name text)",
+    "CREATE TABLE au_irises (id bigserial PRIMARY KEY, eye_id bigint, color text)",
+    "CREATE TABLE au_lenses (id bigserial PRIMARY KEY, eye_id bigint)",
     "DROP TABLE IF EXISTS au_readers",
     "DROP TABLE IF EXISTS au_people",
     "DROP TABLE IF EXISTS au_posts",
@@ -139,7 +275,9 @@ async fn names(post: &Post, db: &Db) -> Result<Vec<Option<String>>> {
         .collect())
 }
 
+#[allow(unused_variables)]
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
+    let serial = SERIAL.lock().await;
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
@@ -212,6 +350,99 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert!(matches!(strict.save(db).await, Err(Error::Validation(_))));
     assert_eq!(Post::query().count(db).await?, posts);
     assert_eq!(Person::query().count(db).await?, 2);
+
+    // The autosave of `iris` runs where the chain marks it; `lens` has no marker and runs last.
+    trace_taken();
+    let eye = Graph::create(Eye::new().name("Argus"))
+        .has_one(Eye::iris, Iris::new().color("honey"))
+        .has_one(Eye::lens, Lens::new())
+        .save(db)
+        .await?;
+    assert_eq!(
+        trace_taken(),
+        [
+            "create: before iris",
+            "iris created",
+            "create: after iris",
+            "save",
+            "lens created"
+        ]
+    );
+    let iris = Iris::query().first(db).await?.expect("an iris");
+    assert_eq!(iris.eye_id, Some(eye.id));
+
+    // The same on update: the iris changes between the two callbacks.
+    Graph::of(&eye)
+        .has_one(Eye::iris, Graph::update(iris.change().color("green")))
+        .save(db)
+        .await?;
+    assert_eq!(
+        trace_taken(),
+        [
+            "update: before iris",
+            "iris updated",
+            "update: after iris",
+            "save"
+        ]
+    );
+    association_callbacks(db).await
+}
+
+/// `before_add`, `after_add`, `before_remove` and `after_remove` of a collection (D209).
+async fn association_callbacks(db: &Db) -> Result<()> {
+    trace_taken();
+    // A graph: the callbacks run around the child's write, `before_add` has no row to show.
+    let post = Graph::create(Post::new().title("calm"))
+        .has_many(Post::watchers, Reader::new())
+        .save(db)
+        .await?;
+    assert_eq!(
+        trace_taken(),
+        ["before_add new", "after_add stored"]
+    );
+    let reader = Reader::query()
+        .order_by(Reader::id)
+        .last(db)
+        .await?
+        .expect("a reader");
+    assert_eq!(reader.post_id, Some(post.id));
+
+    // The explicit writers run them too.
+    let made = post.assoc(Post::watchers).create(Reader::new(), db).await?;
+    assert_eq!(
+        trace_taken(),
+        ["before_add new", "after_add stored"]
+    );
+    post.assoc(Post::watchers).delete(&made, db).await?;
+    assert_eq!(trace_taken(), ["before_remove", "after_remove"]);
+    post.assoc(Post::watchers).push(&reader, db).await?;
+    assert_eq!(
+        trace_taken(),
+        ["before_add stored", "after_add stored"]
+    );
+
+    // `Destroy` under an `autosave` relation is a remove.
+    Graph::of(&post)
+        .has_many(Post::watchers, Destroy(reader.clone()))
+        .save(db)
+        .await?;
+    assert_eq!(trace_taken(), ["before_remove", "after_remove"]);
+    assert!(Reader::find(reader.id, db).await.is_err());
+
+    // A `before_add` that fails aborts the add: no row, and the owner's save is undone.
+    let before = Reader::query().count(db).await?;
+    let vetoed = Graph::create(Post::new().title("veto"))
+        .has_many(Post::watchers, Reader::new())
+        .save(db)
+        .await;
+    assert!(matches!(vetoed, Err(Error::Aborted { .. })));
+    assert_eq!(trace_taken(), ["before_add new"]);
+    assert_eq!(Reader::query().count(db).await?, before);
+    assert!(Post::query()
+        .filter(Post::title.eq("veto"))
+        .first(db)
+        .await?
+        .is_none());
     Ok(())
 }
 
@@ -230,6 +461,9 @@ async fn postgres() -> Result<()> {
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
     for statement in [
+        "DROP TABLE au_lenses",
+        "DROP TABLE au_irises",
+        "DROP TABLE au_eyes",
         "DROP TABLE au_readers",
         "DROP TABLE au_people",
         "DROP TABLE au_posts",
