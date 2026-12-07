@@ -31,7 +31,6 @@ use crate::model::{key_filter, Column, Draft, Keyed, Model, Morph, Op, Writable}
 use crate::scope::Within;
 use crate::types::{Bind, LogicalType, NotNull, SqlType, Timestamp};
 use dirty::{AttributeChange, ColumnRef, Saved};
-use graph::Member;
 
 /// Create-shape state: the required column has a value.
 #[derive(Clone, Copy, Debug)]
