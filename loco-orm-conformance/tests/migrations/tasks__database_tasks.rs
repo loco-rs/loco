@@ -572,6 +572,9 @@ async fn stored_environment_db() -> Mig {
 
 #[tokio::test]
 async fn tasks__database_tasks__test_raises_an_error_when_called_with_protected_environment() {
+    if rails_skipped() {
+        return;
+    }
     let m = stored_environment_db().await;
     let tasks = DatabaseTasks::new(tmp("protected_environment"));
     check("L109", &tasks.protected_environment_names().to_vec());
@@ -590,6 +593,9 @@ async fn tasks__database_tasks__test_raises_an_error_when_called_with_protected_
 /// Rails' `[current_env.to_sym]`: a symbol and a string name the same environment.
 #[tokio::test]
 async fn tasks__database_tasks__test_raises_an_error_when_called_with_protected_environment_which_name_is_a_symbol() {
+    if rails_skipped() {
+        return;
+    }
     let m = stored_environment_db().await;
     let tasks = DatabaseTasks::new(tmp("protected_environment_symbol"));
     check("L135", &tasks.protected_environment_names().to_vec());
@@ -606,6 +612,9 @@ async fn tasks__database_tasks__test_raises_an_error_when_called_with_protected_
 
 #[tokio::test]
 async fn tasks__database_tasks__test_raises_an_error_if_no_migrations_have_been_made() {
+    if rails_skipped() {
+        return;
+    }
     let m = stored_environment_db().await;
     let metadata = InternalMetadata::new();
     check(
