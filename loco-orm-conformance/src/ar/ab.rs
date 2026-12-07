@@ -48,7 +48,7 @@ crate::ser_model!(SponsorWithTouchInverse);
 /// The class names of `companies.type` that `Firm` and `Client` read (Rails' `Firm` has the
 /// descendant `Agency`; `Client` has `SpecialClient`, `LargeClient` and `VerySpecialClient`).
 #[db_enum]
-pub enum AbCompanyKind {
+pub enum WhichAbCompany {
     #[stored("Firm")]
     Firm,
     #[stored("Agency")]
@@ -66,12 +66,12 @@ pub enum AbCompanyKind {
 /// `Firm < Company` with every column of `companies` (the SQL rows compare the select list).
 #[model(
     table = "companies",
-    sti(column = type_, kinds = [AbCompanyKind::Firm, AbCompanyKind::Agency])
+    sti(column = type_, kinds = [WhichAbCompany::Firm, WhichAbCompany::Agency])
 )]
 pub struct AbFirm {
     pub id: Id<AbFirm>,
     #[column(name = "type")]
-    pub type_: AbCompanyKind,
+    pub type_: WhichAbCompany,
     pub firm_id: Option<i64>,
     pub firm_name: Option<String>,
     pub name: Option<String>,
@@ -93,10 +93,10 @@ crate::ser_model!(AbFirm);
     sti(
         column = type_,
         kinds = [
-            AbCompanyKind::Client,
-            AbCompanyKind::SpecialClient,
-            AbCompanyKind::LargeClient,
-            AbCompanyKind::VerySpecialClient
+            WhichAbCompany::Client,
+            WhichAbCompany::SpecialClient,
+            WhichAbCompany::LargeClient,
+            WhichAbCompany::VerySpecialClient
         ]
     )
 )]
@@ -104,7 +104,7 @@ crate::ser_model!(AbFirm);
 pub struct AbClient {
     pub id: Id<AbClient>,
     #[column(name = "type")]
-    pub type_: AbCompanyKind,
+    pub type_: WhichAbCompany,
     pub firm_id: Option<i64>,
     pub firm_name: Option<String>,
     pub name: Option<String>,
