@@ -34,15 +34,21 @@ export CARGO_PROFILE_DEV_DEBUG=0
 
 first_fail() { # log -> first failing test name, or a compile error marker
   local f
-  f="$(grep -m1 -E '^test .* \.\.\. FAILED' "$1" | sed -E 's/^test (.*) \.\.\. FAILED.*/\1/')"
+  f="$(grep -m1 -E '^TIMEOUT' "$1")"
+  [ -z "$f" ] && f="$(grep -m1 -E '^test .* \.\.\. FAILED' "$1" | sed -E 's/^test (.*) \.\.\. FAILED.*/\1/')"
   [ -z "$f" ] && f="$(grep -m1 -E '^---- .* stdout ----' "$1" | sed -E 's/^---- (.*) stdout ----/\1/')"
   [ -z "$f" ] && f="$(grep -m1 -E 'panicked at|FAILED|failures:' "$1")"
   printf '%s' "$f"
 }
 suite() { # name, log, command... -> 0 pass, 1 test failure, 2 build failure
   local log="$1"; shift
-  "$@" >"$log" 2>&1
+  timeout "${KPI8_TIMEOUT:-900}" "$@" >"$log" 2>&1
   local rc=$?
+  if [ $rc -eq 124 ]; then   # a hang is a detection: the suite did not finish
+    pkill -f "$CARGO_TARGET_DIR/debug/deps" 2>/dev/null
+    echo "TIMEOUT: $(grep -E 'has been running for over' "$log" | head -1)" >>"$log"
+    return 1
+  fi
   [ $rc -eq 0 ] && return 0
   if grep -qE 'error(\[E[0-9]+\])?: could not compile|^error(\[E[0-9]+\])?:' "$log" && ! grep -qE '^test result: FAILED|^test .* FAILED' "$log"; then return 2; fi
   return 1
