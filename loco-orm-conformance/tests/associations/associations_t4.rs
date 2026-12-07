@@ -1,6 +1,7 @@
 //! `associations/has_many_through_associations_test.rb`: the rows of unit T4 (D179).
 use crate::common::{gap, relation};
 use loco_orm_conformance::ar::assoc::c2::CPost;
+use loco_orm_conformance::ar::js::JsAuthor;
 use loco_orm_conformance::ar::assoc::t1::hmt::Person as HmtPerson;
 use loco_orm_conformance::ar::assoc::{en, o1, t3, t4};
 use loco_orm_conformance::prelude::*;
@@ -462,18 +463,75 @@ async fn associations__has_many_through_associations__test_through_association_r
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_has_many_through_with_through_scope_with_includes() {
-    // `has_many :posts_with_no_comments, -> { where("comments.id" => nil).includes(:comments) }` read by preload and eager load: a scope that joins is owner-shaped (`load.rs` `hop_scope_of`) and refused by `with`.
-    if gap("association-scope-joins") {
-        return;
-    }
+    // `posts_with_no_comments_2`'s scope joins the comments (`-> { where("comments.id" => nil).includes(:comments) }`
+    // reads the same rows): read through a `through` by `related`, `with` and `eager_load`.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let author = JsAuthor::query().last(&tx).await.unwrap().unwrap();
+    let related = author.related(JsAuthor::lazy_readers_skimmers_or_not_2).all(&tx).await;
+    check("L1122", &relation("LazyReader", &related));
+    let preloaded = JsAuthor::query()
+        .with(JsAuthor::lazy_readers_skimmers_or_not_2)
+        .last(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L1123",
+        &relation(
+            "LazyReader",
+            &Ok::<_, loco_orm::Error>(preloaded.lazy_readers_skimmers_or_not_2().to_vec()),
+        ),
+    );
+    let eager = JsAuthor::query()
+        .eager_load(JsAuthor::lazy_readers_skimmers_or_not_2)
+        .last(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L1124",
+        &relation(
+            "LazyReader",
+            &Ok::<_, loco_orm::Error>(eager.lazy_readers_skimmers_or_not_2().to_vec()),
+        ),
+    );
 }
 
 #[tokio::test]
-async fn associations__has_many_through_associations__test_has_many_through_with_through_scope_with_joins() {
-    // `-> { left_joins(:comments).where("comments.id": nil) }` read by preload and eager load: a scope that joins is owner-shaped (`load.rs` `hop_scope_of`) and refused by `with`.
-    if gap("association-scope-joins") {
-        return;
-    }
+associations__has_many_through_associations__test_has_many_through_with_through_scope_with_joins() {
+    // `posts_with_no_comments_2`'s scope joins the comments (`-> { left_joins(:comments).where("comments.id": nil) }`): read through a `through` by `related`, `with` and `eager_load`.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let author = JsAuthor::query().last(&tx).await.unwrap().unwrap();
+    let related = author.related(JsAuthor::lazy_readers_skimmers_or_not_3).all(&tx).await;
+    check("L1129", &relation("LazyReader", &related));
+    let preloaded = JsAuthor::query()
+        .with(JsAuthor::lazy_readers_skimmers_or_not_3)
+        .last(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L1130",
+        &relation(
+            "LazyReader",
+            &Ok::<_, loco_orm::Error>(preloaded.lazy_readers_skimmers_or_not_3().to_vec()),
+        ),
+    );
+    let eager = JsAuthor::query()
+        .eager_load(JsAuthor::lazy_readers_skimmers_or_not_3)
+        .last(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L1131",
+        &relation(
+            "LazyReader",
+            &Ok::<_, loco_orm::Error>(eager.lazy_readers_skimmers_or_not_3().to_vec()),
+        ),
+    );
 }
 
 #[tokio::test]

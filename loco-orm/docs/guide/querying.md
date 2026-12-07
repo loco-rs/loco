@@ -4213,3 +4213,41 @@ target's own type: two models over one table stay two types.
 A preloader that groups statements across record classes, takes an `available_records` pool, or
 reads a composite key is not built; those rows are known gaps (`preload-grouped-statements`,
 `preload-available-records`, `persistence-composite-key`).
+
+## 114. A table read twice by `eager_load`, and joins inside relation scopes (JS, D214)
+
+`eager_load(rel)` joins the target under its own table name, so a relation whose target is the
+owner's table (`Comment.children`, `Citation.citations`, `Firm.clients`) would read `nodes LEFT
+JOIN nodes`. `eager_load_as::<Alias, _, _>(rel)` joins the target under a declared alias, reads
+the target's rows from it, and puts the alias in the query's scope, so a condition or an order on
+the joined rows is `Alias::col(Node::label)`. Name the alias as Rails does (`children_comments`);
+the relation must be a single link.
+
+A relation scope that joins (`-> { left_joins(:kind).where(kinds: { name: "hot" }) }`) is read by
+`with`, `related`, `exists`, `join` and `eager_load`. As Rails does, a preload and `exists` write
+the scope's conditions in the `WHERE`, while `join` and `eager_load` write the conditions on the
+joined tables into the `ON` of the scope's last join: over a `LEFT JOIN` they narrow the joined
+`kinds`, not the items. A scope that joins a table the statement already reads, and a write path
+(`dependent`) over such a relation, are `Unsupported`.
+
+```rust,ignore
+loco_orm::alias!(pub ChildNodes = Node as "children_js_nodes");
+
+let nodes = Node::query()
+    .eager_load_as::<ChildNodes, _, _>(Node::children)   // LEFT JOIN js_nodes AS children_js_nodes
+    .filter(ChildNodes::col(Node::label).eq("a"))        // a condition on the joined rows
+    .all(db)
+    .await?;
+let kids = nodes[0].children();
+
+#[has_many(hot_items: Item, foreign_key = shop_id,
+    scope = |q| q.left_join(Item::kind).filter(Kind::name.eq("hot")))]
+let preloaded = Shop::query().with(Shop::hot_items).all(db).await?;         // JOIN in the preload
+let eager = Shop::query().eager_load(Shop::hot_items).all(db).await?;       // kinds.name in the ON
+let any = Shop::query().filter(Shop::hot_items.exists()).all(db).await?;
+```
+
+`tests/js_features.rs` runs this page on SQLite and Postgres (`guide_js_page`) and snapshots the
+statements. A `default_scope` that joins (`includes(..).references(..)`) is not built
+(`scope-includes-filter`: the join would have to appear in the scope type of every
+`Model::query()`).

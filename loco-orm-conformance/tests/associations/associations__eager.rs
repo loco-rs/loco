@@ -22,7 +22,7 @@ use loco_orm_conformance::ar::assoc::k1 as k;
 use loco_orm_conformance::ar::assoc::t1::hmt::Pet;
 use loco_orm_conformance::ar::assoc::r3::{Children, RComment};
 use loco_orm_conformance::ar::assoc::t3;
-use loco_orm_conformance::ar::js::{CitationsCitations, JsCitation};
+use loco_orm_conformance::ar::js::{CitationsCitations, Clients, JsCitation, JsClient, JsFirm};
 use loco_orm_conformance::ar::assoc::{
     Account, Author, Client, Comment, Company, Developer, DevelopersProject, Post,
 };
@@ -497,20 +497,71 @@ async fn associations__eager__test_loading_conditions_with_or() {
 
 #[tokio::test]
 async fn associations__eager__test_loading_polymorphic_association_with_mixed_table_conditions() {
-    // Rails L100: `with` and `eager_load` refuse a relation scope that joins (`left_joins(:tag)`); `related` reads it (checked in unit EG)
-    if gap("association-scope-joins") {
-        return;
-    }
-    unreachable!("known gap: association-scope-joins");
+    // `left_joins(:tag).where("tags.id": [nil, 0])` in the relation's scope: `related`, `with` and
+    // `eager_load` read the same rows.
+    let cx = Cx::new(FIXTURES_EG).await;
+    let tx = cx.tx().await;
+    let rating = EgRating::query().first(&tx).await.unwrap().unwrap();
+    let related = rating.related(EgRating::taggings_without_tag).all(&tx).await;
+    check("L102", &relation("Tagging", &related));
+    let preloaded = EgRating::query()
+        .with(EgRating::taggings_without_tag)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L105",
+        &relation(
+            "Tagging",
+            &Ok::<_, loco_orm::Error>(preloaded.taggings_without_tag().to_vec()),
+        ),
+    );
+    let eager = EgRating::query()
+        .eager_load(EgRating::taggings_without_tag)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L108",
+        &relation(
+            "Tagging",
+            &Ok::<_, loco_orm::Error>(eager.taggings_without_tag().to_vec()),
+        ),
+    );
 }
 
 #[tokio::test]
 async fn associations__eager__test_loading_with_scope_including_joins() {
-    // Rails L122: `general_club` is a scope with a join: `with` and `eager_load` refuse it, `related` reads it (checked in unit EG)
-    if gap("association-scope-joins") {
-        return;
-    }
-    unreachable!("known gap: association-scope-joins");
+    // `general_club` (`-> { general }`, `left_joins(:category).where(categories: { name: "General" })`)
+    // over the `current_membership` link: read by `related`, `with` and `eager_load`.
+    let fixtures: Vec<&str> = FIXTURES_EG
+        .iter()
+        .copied()
+        .chain(["member_types", "members", "clubs", "memberships"])
+        .collect();
+    let cx = Cx::new(&fixtures).await;
+    let tx = cx.tx().await;
+    let member = na::Member::query().first(&tx).await.unwrap().unwrap();
+    check("L124", &member);
+    check("L125", &member.related(na::Member::general_club).first(&tx).await.unwrap());
+    let preloaded = na::Member::query()
+        .with(na::Member::general_club)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L128", &preloaded);
+    check("L129", &preloaded.general_club());
+    let eager = na::Member::query()
+        .eager_load(na::Member::general_club)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L132", &eager);
+    check("L133", &eager.general_club());
 }
 
 #[tokio::test]
@@ -707,11 +758,18 @@ async fn associations__eager__test_type_cast_in_where_references_association_nam
 
 #[tokio::test]
 async fn associations__eager__test_attribute_alias_in_where_references_association_name() {
-    // Rails L240: `Firm.includes(:clients).where("clients.new_name": ..)` eager-loads `companies` through itself
-    if gap("eager-load-self-join") {
-        return;
-    }
-    unreachable!("known gap: eager-load-self-join");
+    // `clients.new_name` is `alias_attribute :new_name, :name`: the alias `clients` is the second read of `companies`.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = JsFirm::query()
+        .eager_load_as::<Clients, _, _>(JsFirm::clients)
+        .filter(Clients::col(JsClient::name).eq("Summit"))
+        .last(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L242", &firm);
+    check("L243", &firm.clients().to_vec());
 }
 
 #[tokio::test]

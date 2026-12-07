@@ -44,9 +44,13 @@ crate::ser_model!(JsPost);
 /// rows through `includes` and `where("comments.id" => nil)`), and the readers through it.
 #[model(table = "authors")]
 #[has_many(posts: JsPost, foreign_key = author_id)]
+#[has_many(posts_with_no_comments: JsPost, foreign_key = author_id,
+    scope = |q| q.left_join(JsPost::comments).filter(crate::ar::assoc::k1::Comment::id.is_null()))]
 #[has_many(posts_with_no_comments_2: JsPost, foreign_key = author_id,
     scope = |q| q.left_join(JsPost::comments).filter(crate::ar::assoc::k1::Comment::id.is_null()))]
 #[has_many(lazy_readers_skimmers_or_not_2: crate::ar::assoc::t4::LazyReader,
+    through = posts_with_no_comments, source = lazy_readers_skimmers_or_not)]
+#[has_many(lazy_readers_skimmers_or_not_3: crate::ar::assoc::t4::LazyReader,
     through = posts_with_no_comments_2, source = lazy_readers_skimmers_or_not)]
 pub struct JsAuthor {
     pub id: Id<JsAuthor>,
@@ -58,3 +62,116 @@ pub struct JsAuthor {
     pub published_author_id: Option<i32>,
 }
 crate::ser_model!(JsAuthor);
+
+/// `User` (`user.rb`): `has_one :family_tree, -> { where(token: nil) }`, `has_one :family, through:
+/// :family_tree` and `has_many :family_members, through: :family, source: :members` (the
+/// `family_trees` table is read twice and both reads carry the scope).
+#[model(table = "users")]
+#[has_one(family_tree: JsFamilyTree, foreign_key = member_id,
+    scope = |q| q.filter(JsFamilyTree::token.is_null()))]
+#[has_one(family: JsFamily, through = family_tree, source = family)]
+#[has_many(family_members: JsUser, through = family, source = members)]
+pub struct JsUser {
+    pub id: Id<JsUser>,
+    pub token: Option<String>,
+    pub auth_token: Option<String>,
+    pub password_digest: Option<String>,
+    pub recovery_password_digest: Option<String>,
+    #[timestamp(created)]
+    pub created_at: Option<NaiveDateTime>,
+    #[timestamp(updated)]
+    pub updated_at: Option<NaiveDateTime>,
+}
+crate::ser_model!(JsUser);
+
+/// `Family` (`family.rb`): `has_many :family_trees, -> { where(token: nil) }` and `members` through it.
+#[model(table = "families")]
+#[has_many(family_trees: JsFamilyTree, foreign_key = family_id,
+    scope = |q| q.filter(JsFamilyTree::token.is_null()))]
+#[has_many(members: JsUser, through = family_trees, source = member)]
+pub struct JsFamily {
+    pub id: Id<JsFamily>,
+}
+crate::ser_model!(JsFamily);
+
+/// `FamilyTree` (`family_tree.rb`).
+#[model(table = "family_trees")]
+#[belongs_to(member: JsUser, foreign_key = member_id)]
+#[belongs_to(family: JsFamily)]
+pub struct JsFamilyTree {
+    pub id: Id<JsFamilyTree>,
+    pub family_id: Option<Id<JsFamily>>,
+    pub member_id: Option<Id<JsUser>>,
+    pub token: Option<String>,
+}
+crate::ser_model!(JsFamilyTree);
+
+use crate::ar::assoc::t2::WhichCompany;
+use crate::ser::Ser;
+use serde_json::{json, Value};
+
+/// `Firm < Company` with `has_many :clients, -> { order "id" }`.
+#[model(table = "companies", sti(column = type_, kinds = [WhichCompany::Firm]))]
+#[has_many(clients: JsClient, foreign_key = firm_id, scope = |q| q.order_by(JsClient::id))]
+pub struct JsFirm {
+    pub id: Id<JsFirm>,
+    #[column(name = "type")]
+    pub type_: WhichCompany,
+    pub firm_id: Option<i64>,
+    pub firm_name: Option<String>,
+    pub name: Option<String>,
+    pub client_of: Option<i64>,
+    #[column(default)]
+    pub rating: Option<i64>,
+    pub account_id: Option<i32>,
+    #[column(default)]
+    pub description: Option<String>,
+    #[column(default)]
+    pub status: Option<i32>,
+}
+
+/// `Client < Company`: the rows `Firm#clients` reads (`firm_id` is the key).
+#[model(
+    table = "companies",
+    sti(column = type_, kinds = [WhichCompany::Client, WhichCompany::VerySpecialClient])
+)]
+pub struct JsClient {
+    pub id: Id<JsClient>,
+    #[column(name = "type")]
+    pub type_: WhichCompany,
+    pub firm_id: Option<Id<JsFirm>>,
+    pub firm_name: Option<String>,
+    pub name: Option<String>,
+    pub client_of: Option<i64>,
+    #[column(default)]
+    pub rating: Option<i64>,
+    pub account_id: Option<i32>,
+    #[column(default)]
+    pub description: Option<String>,
+    #[column(default)]
+    pub status: Option<i32>,
+}
+
+fn company_row<M: loco_orm::Model>(m: &M, class: &str) -> Value {
+    let mut v = crate::ser::record(m);
+    v["__record"] = json!(class);
+    v["attributes"]["metadata"] = Value::Null;
+    v
+}
+
+impl Ser for JsFirm {
+    fn ser(&self) -> Value {
+        company_row(self, "Firm")
+    }
+}
+
+impl Ser for JsClient {
+    fn ser(&self) -> Value {
+        company_row(self, "Client")
+    }
+}
+
+loco_orm::alias!(
+    /// Rails' `clients` (the alias a `where("clients.new_name": ..)` reference names).
+    pub Clients = JsClient as "clients"
+);

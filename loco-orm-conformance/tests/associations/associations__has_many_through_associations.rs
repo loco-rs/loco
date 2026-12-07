@@ -25,6 +25,7 @@ use loco_orm_conformance::ar::assoc::c2::{
     CClub, CCompany, CMember, CMembership, CPerson, CPersonNullify, CPost, CReference,
 };
 use loco_orm_conformance::ar::assoc::h1::Developer as HDeveloper;
+use loco_orm_conformance::ar::js::{JsFamily, JsFamilyTree, JsUser};
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :posts, :readers, :people, :comments, :authors, :categories, :taggings, :tags,
@@ -390,11 +391,31 @@ async fn associations__has_many_through_associations__test_has_many_through_with
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_has_many_through_with_scope_should_respect_table_alias() {
-    // `has_many :family_members, -> { where(token: nil) }, through: :family_trees` over `users`
-    // twice.
-    if gap("association-scope-joins") {
-        return;
+    // `has_many :family_members, through: :family` (a `has_one` through `family_tree`) reads
+    // `family_trees` twice, and both reads carry `where(token: nil)`: the earlier read is aliased.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let family = JsFamily::new().create(&tx).await.unwrap();
+    let mut users = Vec::new();
+    for _ in 0..3 {
+        users.push(JsUser::new().create(&tx).await.unwrap());
     }
+    let mut trees = Vec::new();
+    for (user, token) in [(0, None), (1, None), (2, Some("wat".to_owned()))] {
+        trees.push(
+            JsFamilyTree::new()
+                .member_id(Some(users[user].id))
+                .family_id(Some(family.id))
+                .token(token)
+                .create(&tx)
+                .await
+                .unwrap(),
+        );
+    }
+    let first = users[0].related(JsUser::family_members).all(&tx).await.unwrap();
+    check("L1528", &first.len());
+    let third = users[2].related(JsUser::family_members).all(&tx).await.unwrap();
+    check("L1529", &third.len());
 }
 
 #[tokio::test]
