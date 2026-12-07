@@ -671,8 +671,13 @@ async fn dirty__test_attribute_changed_properly_type_casts_enum_values() {
 
 /// `Topic.create!(content: { "a" => "a" })`: the hash is the JSON text the port keeps in `content`.
 fn doc(pairs: &[(&str, &str)]) -> String {
-    serde_json::to_string(&pairs.iter().copied().collect::<std::collections::BTreeMap<_, _>>())
-        .unwrap()
+    serde_json::to_string(
+        &pairs
+            .iter()
+            .copied()
+            .collect::<std::collections::BTreeMap<_, _>>(),
+    )
+    .unwrap()
 }
 
 /// `topic.content["b"]` of the stored text.
@@ -745,7 +750,8 @@ async fn dirty__test_save_always_should_update_timestamps_when_serialized_attrib
 /// `Topic.select("id, author_name").find(id).update_columns(author_name: "John")`: a write names
 /// only the columns it sets, so a column the caller did not load keeps its value.
 #[tokio::test]
-async fn dirty__test_save_should_not_save_serialized_attribute_with_partial_writes_if_not_present() {
+async fn dirty__test_save_should_not_save_serialized_attribute_with_partial_writes_if_not_present()
+{
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = CdTopic::new()
@@ -762,7 +768,8 @@ async fn dirty__test_save_should_not_save_serialized_attribute_with_partial_writ
         .await
         .unwrap();
     let reloaded = CdTopic::find(topic.id, &tx).await.unwrap();
-    let content: serde_json::Value = serde_json::from_str(reloaded.content.as_deref().unwrap()).unwrap();
+    let content: serde_json::Value =
+        serde_json::from_str(reloaded.content.as_deref().unwrap()).unwrap();
     check("L503", &content);
 }
 

@@ -256,7 +256,10 @@ impl Node {
     fn tests_column(&self, table: &str, column: &str) -> bool {
         fn is_col(node: &Node, table: &str, column: &str) -> bool {
             match node {
-                Node::Column { table: t, column: c } => *t == table && *c == column,
+                Node::Column {
+                    table: t,
+                    column: c,
+                } => *t == table && *c == column,
                 Node::Row(items) => items.iter().any(|i| is_col(i, table, column)),
                 _ => false,
             }

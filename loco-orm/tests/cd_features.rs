@@ -13,8 +13,8 @@
 use std::sync::{Arc, Mutex};
 
 use loco_orm::prelude::*;
-use loco_orm::sql::count;
 use loco_orm::raw;
+use loco_orm::sql::count;
 use loco_orm::Dialect;
 
 /// `has_many :wheels, as: :wheelable`.
@@ -112,7 +112,10 @@ fn a_merged_join_to_a_table_already_read_is_aliased() {
             .select(Entry::id)
             .to_sql(d)
     });
-    assert!(s.starts_with("error:") && p.starts_with("error:"), "{s} / {p}");
+    assert!(
+        s.starts_with("error:") && p.starts_with("error:"),
+        "{s} / {p}"
+    );
 }
 
 /// `Post.all.merge(Post.from(..))` takes the merged query's `from`; another model's is not taken.

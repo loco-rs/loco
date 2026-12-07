@@ -126,7 +126,9 @@ async fn relation__test_relation_merging_with_merged_symbol_joins_is_aliased() {
         .map(|s| s.matches("INNER JOIN").count())
         .sum();
     check("L267", &inner);
-    let aliased = regex::Regex::new(r#"(?i)INNER\s+JOIN\s+"authors"\s+(AS\s+)?"authors_categorizations""#).unwrap();
+    let aliased =
+        regex::Regex::new(r#"(?i)INNER\s+JOIN\s+"authors"\s+(AS\s+)?"authors_categorizations""#)
+            .unwrap();
     check("L270", &sql.statements.iter().any(|s| aliased.is_match(s)));
 }
 
@@ -166,10 +168,12 @@ async fn relation__test_relation_with_merged_joins_aliased_works() {
         .unwrap();
     let counted = merged().count(&tx).await.unwrap();
     let loaded = merged().all(&tx).await.unwrap().len();
-    // The expected side of both assertions is the plain query's size.
-    assert_eq!(posts_with_author_and_categorizations.len(), loaded);
-    check("L282", &counted);
-    check("L283", &loaded);
+    // Both sides of each assertion are the recorded `3`: the plain query's size and the merged
+    // query's count (L282) and row count (L283).
+    check("L282#0", &posts_with_author_and_categorizations.len());
+    check("L282#0", &counted);
+    check("L283#0", &posts_with_author_and_categorizations.len());
+    check("L283#0", &loaded);
 }
 
 #[tokio::test]
@@ -243,14 +247,20 @@ async fn relation__test_no_queries_when_using_pick_with_non_aggregate_expression
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let none: [Id<Post>; 0] = [];
-    let (picked, sql) = capture(Post::filter(Post::id.in_list(none)).select(Post::id).first(&tx)).await;
+    let (picked, sql) = capture(
+        Post::filter(Post::id.in_list(none))
+            .select(Post::id)
+            .first(&tx),
+    )
+    .await;
     check("L464", &sql.statements.len());
     check("L464/0:assert_nil", &picked.unwrap());
 }
 
 /// `pick(Arel.sql("id"), Arel.sql("LENGTH(title)"))`: two expressions, still `nil` and no statement.
 #[tokio::test]
-async fn relation__test_no_queries_when_using_pick_with_any_non_aggregate_expression_and_empty_in() {
+async fn relation__test_no_queries_when_using_pick_with_any_non_aggregate_expression_and_empty_in()
+{
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let none: [Id<Post>; 0] = [];
@@ -271,7 +281,12 @@ async fn relation__test_runs_queries_when_using_pick_with_aggregate_expression_d
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let none: [Id<Post>; 0] = [];
-    let (picked, sql) = capture(Post::filter(Post::id.in_list(none)).select(count()).first(&tx)).await;
+    let (picked, sql) = capture(
+        Post::filter(Post::id.in_list(none))
+            .select(count())
+            .first(&tx),
+    )
+    .await;
     check("L476/0:assert_equal", &picked.unwrap());
     check("L476", &sql.statements.len());
 }
@@ -282,7 +297,8 @@ async fn relation__test_no_queries_on_empty_relation_exists() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let none: [Id<Post>; 0] = [];
-    let (found, sql) = capture(Post::filter(Post::id.in_list(none)).contains(Id::<Post>::new(123), &tx)).await;
+    let (found, sql) =
+        capture(Post::filter(Post::id.in_list(none)).contains(Id::<Post>::new(123), &tx)).await;
     check("L488", &sql.statements.len());
     drop(found.unwrap());
 }

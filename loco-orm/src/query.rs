@@ -631,7 +631,11 @@ impl<M: Model, S, L> Query<M, S, L> {
         L: LoadSet<M>,
     {
         let values = self.loads.load(&rows, db).await?;
-        Ok(rows.into_iter().zip(values).map(|(m, v)| L::wrap(m, v)).collect())
+        Ok(rows
+            .into_iter()
+            .zip(values)
+            .map(|(m, v)| L::wrap(m, v))
+            .collect())
     }
 
     /// `all` for a query with `eager_load`s: one statement whose rows carry the parent and
@@ -1220,8 +1224,9 @@ impl<M: Keyed, S, L> Query<M, S, L> {
                     }
                 }
                 Ok(None) => {
-                    return Err(Error::decode(0, "NULL primary key")
-                        .in_column(M::NAME, M::KEY_COLUMNS[0]));
+                    return Err(
+                        Error::decode(0, "NULL primary key").in_column(M::NAME, M::KEY_COLUMNS[0])
+                    );
                 }
                 Err(e) => return Err(e.in_column(M::NAME, M::KEY_COLUMNS[0])),
             }

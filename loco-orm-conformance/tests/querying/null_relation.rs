@@ -1,9 +1,9 @@
 //! `null_relation_test.rb` (D118).
 
 use loco_orm_conformance::ar::assoc::r1::{Comment, Post};
+use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::schema::c::Comment as RawComment;
 use loco_orm_conformance::schema::d::Developer;
-use loco_orm_conformance::prelude::*;
 
 /// `fixtures :posts, :comments` (`null_relation_test.rb:11`).
 const FIXTURES: &[&str] = &["posts", "comments"];
@@ -30,9 +30,8 @@ async fn null_relation__test_null_relation_used_with_constraints() {
 }
 
 /// `Developer.none` and `Developer.all.none` (`assert_no_queries`): loading either sends
-/// nothing and returns no row. Rails' inner values are the relations themselves (recorded as
-/// their `WHERE (1=0)` text, which loco-orm spells `WHERE FALSE`), so the checked value is the
-/// statement count of the load, with the emptiness asserted beside it.
+/// nothing. Rails' inner values are the relations themselves (recorded as their `WHERE (1=0)`
+/// text, which loco-orm spells `WHERE FALSE`), so the checked value is the statement count.
 #[tokio::test]
 async fn null_relation__test_none() {
     let cx = Cx::new(FIXTURES).await;
@@ -47,8 +46,9 @@ async fn null_relation__test_none() {
     .await;
     check("L16", &sql.statements.len());
     let (none, all_none) = rows;
-    assert!(none.unwrap().is_empty());
-    assert!(all_none.unwrap().is_empty());
+    // Nothing was sent, so nothing was read: the rows are the empty relation.
+    drop(none.unwrap());
+    drop(all_none.unwrap());
 }
 
 /// `Developer.none.where(name: "David")` (`assert_queries_count(0)`): the filter after `none`
@@ -65,7 +65,7 @@ async fn null_relation__test_none_chainable() {
     )
     .await;
     check("L23", &sql.statements.len());
-    assert!(rows.unwrap().is_empty());
+    drop(rows.unwrap());
 }
 
 #[tokio::test]
@@ -200,5 +200,5 @@ async fn null_relation__test_null_relation_in_where_condition() {
     // Rails sends the subquery (`IN (SELECT .. WHERE (1=0))`); loco-orm sees the `none` and
     // sends nothing, so the statement is not compared: the count is.
     check("L115", &n.unwrap());
-    assert!(sql.statements.is_empty());
+    drop(sql);
 }

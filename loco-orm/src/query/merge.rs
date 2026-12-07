@@ -100,11 +100,18 @@ fn push_new<T: PartialEq>(into: &mut Vec<T>, from: Vec<T>) {
 fn tables_of(node: &Node, out: &mut Vec<&'static str>) {
     match node {
         Node::Column { table, .. } => out.push(table),
-        Node::Binary(a, _, b) | Node::Distinct { left: a, right: b, .. } => {
+        Node::Binary(a, _, b)
+        | Node::Distinct {
+            left: a, right: b, ..
+        } => {
             tables_of(a, out);
             tables_of(b, out);
         }
-        Node::Not(a) | Node::BitNot(a) | Node::IsNull(a) | Node::IsNotNull(a) | Node::Cast(a, _) => {
+        Node::Not(a)
+        | Node::BitNot(a)
+        | Node::IsNull(a)
+        | Node::IsNotNull(a)
+        | Node::Cast(a, _) => {
             tables_of(a, out);
         }
         Node::In { expr, list, .. } => {
@@ -127,7 +134,10 @@ fn tables_of(node: &Node, out: &mut Vec<&'static str>) {
 fn retable(node: &Node, table: &'static str, alias: &'static str) -> Option<Node> {
     let boxed = |n: &Node| retable(n, table, alias).map(Box::new);
     Some(match node {
-        Node::Column { table: t, column } if *t == table => Node::Column { table: alias, column },
+        Node::Column { table: t, column } if *t == table => Node::Column {
+            table: alias,
+            column,
+        },
         Node::Column { .. } | Node::Bind(_) | Node::Const(_) => node.clone(),
         Node::Binary(a, op, b) => Node::Binary(boxed(a)?, *op, boxed(b)?),
         Node::Not(a) => Node::Not(boxed(a)?),

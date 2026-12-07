@@ -6,8 +6,10 @@
 
 use crate::common::gap;
 use loco_orm_conformance::ar::assoc::ck::CkOrder;
-use loco_orm_conformance::ar::cd::{CdAircraft, CdBulb, CdCar, CdEngine, CdWheel, CdWheelWheelable};
 use loco_orm_conformance::ar::assoc::i2::*;
+use loco_orm_conformance::ar::cd::{
+    CdAircraft, CdBulb, CdCar, CdEngine, CdWheel, CdWheelWheelable,
+};
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :topics, :categories, :categorizations, :cars, :dogs, :dog_lovers, :people,
@@ -631,11 +633,22 @@ async fn counter_cache__test_reset_counter_works_with_select_declared_on_associa
 async fn counter_cache__test_counters_are_updated_both_in_memory_and_in_the_database_on_create() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let car = CdCar::new().engines_count(Some(0)).create(&tx).await.unwrap();
+    let car = CdCar::new()
+        .engines_count(Some(0))
+        .create(&tx)
+        .await
+        .unwrap();
     for _ in 0..2 {
-        CdEngine::new().car_id(Some(car.id)).create(&tx).await.unwrap();
+        CdEngine::new()
+            .car_id(Some(car.id))
+            .create(&tx)
+            .await
+            .unwrap();
     }
-    check("L299", &CdCar::find(car.id, &tx).await.unwrap().engines_count);
+    check(
+        "L299",
+        &CdCar::find(car.id, &tx).await.unwrap().engines_count,
+    );
     check("L300", &car.reload(&tx).await.unwrap().engines_count);
 }
 
@@ -646,9 +659,16 @@ async fn counter_cache__test_counter_caches_are_updated_in_memory_when_the_defau
     let tx = cx.tx().await;
     let car = CdCar::new().engines_count(None).create(&tx).await.unwrap();
     for _ in 0..2 {
-        CdEngine::new().car_id(Some(car.id)).create(&tx).await.unwrap();
+        CdEngine::new()
+            .car_id(Some(car.id))
+            .create(&tx)
+            .await
+            .unwrap();
     }
-    check("L308", &CdCar::find(car.id, &tx).await.unwrap().engines_count);
+    check(
+        "L308",
+        &CdCar::find(car.id, &tx).await.unwrap().engines_count,
+    );
     check("L309", &car.reload(&tx).await.unwrap().engines_count);
 }
 
@@ -660,7 +680,12 @@ async fn counter_cache__test_update_counters_in_a_polymorphic_relationship() {
     let tx = cx.tx().await;
     let aircraft = CdAircraft::new().create(&tx).await.unwrap();
     let wheels = async |tx: &Transaction<'_>| -> i64 {
-        i64::from(CdAircraft::find(aircraft.id, tx).await.unwrap().wheels_count)
+        i64::from(
+            CdAircraft::find(aircraft.id, tx)
+                .await
+                .unwrap()
+                .wheels_count,
+        )
     };
     let before = wheels(&tx).await;
     CdWheel::new()
