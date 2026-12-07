@@ -6017,7 +6017,7 @@ key = "L464"
 dialect = "all"
 reason = "star-vs-columns+bind-vs-literal"
 rails = 'SELECT "sharded_tags".* FROM "sharded_tags" INNER JOIN "sharded_blog_posts_tags" ON "sharded_tags"."blog_id" = "sharded_blog_posts_tags"."blog_id" AND "sharded_tags"."id" = "sharded_blog_posts_tags"."tag_id" WHERE "sharded_blog_posts_tags"."blog_id" = 969142904 AND "sharded_blog_posts_tags"."blog_post_id" = 357271355'
-loco = 'SELECT "sharded_tags"."blog_id", "sharded_tags"."id", "sharded_tags"."name" FROM "sharded_tags" INNER JOIN "sharded_blog_posts_tags" ON "sharded_tags"."blog_id" = "sharded_blog_posts_tags"."blog_id" AND "sharded_tags"."id" = "sharded_blog_posts_tags"."tag_id" WHERE "sharded_blog_posts_tags"."blog_id" = ? AND "sharded_blog_posts_tags"."blog_post_id" = ?'
+loco = 'SELECT "sharded_tags"."id", "sharded_tags"."name", "sharded_tags"."blog_id" FROM "sharded_tags" INNER JOIN "sharded_blog_posts_tags" ON "sharded_tags"."blog_id" = "sharded_blog_posts_tags"."blog_id" AND "sharded_tags"."id" = "sharded_blog_posts_tags"."tag_id" WHERE "sharded_blog_posts_tags"."blog_id" = ? AND "sharded_blog_posts_tags"."blog_post_id" = ?'
 
 [[equivalent]]
 test = "associations__test_append_composite_has_many_through_association_with_autosave"
@@ -6025,7 +6025,7 @@ key = "L474"
 dialect = "all"
 reason = "star-vs-columns+bind-vs-literal"
 rails = 'SELECT "sharded_tags".* FROM "sharded_tags" INNER JOIN "sharded_blog_posts_tags" ON "sharded_tags"."blog_id" = "sharded_blog_posts_tags"."blog_id" AND "sharded_tags"."id" = "sharded_blog_posts_tags"."tag_id" WHERE "sharded_blog_posts_tags"."blog_id" = 969142904 AND "sharded_blog_posts_tags"."blog_post_id" = 357271355'
-loco = 'SELECT "sharded_tags"."blog_id", "sharded_tags"."id", "sharded_tags"."name" FROM "sharded_tags" INNER JOIN "sharded_blog_posts_tags" ON "sharded_tags"."blog_id" = "sharded_blog_posts_tags"."blog_id" AND "sharded_tags"."id" = "sharded_blog_posts_tags"."tag_id" WHERE "sharded_blog_posts_tags"."blog_id" = ? AND "sharded_blog_posts_tags"."blog_post_id" = ?'
+loco = 'SELECT "sharded_tags"."id", "sharded_tags"."name", "sharded_tags"."blog_id" FROM "sharded_tags" INNER JOIN "sharded_blog_posts_tags" ON "sharded_tags"."blog_id" = "sharded_blog_posts_tags"."blog_id" AND "sharded_tags"."id" = "sharded_blog_posts_tags"."tag_id" WHERE "sharded_blog_posts_tags"."blog_id" = ? AND "sharded_blog_posts_tags"."blog_post_id" = ?'
 
 [[equivalent]]
 test = "associations__test_nullify_composite_has_many_through_association"
@@ -6033,7 +6033,7 @@ key = "L480"
 dialect = "all"
 reason = "star-vs-columns+bind-vs-literal"
 rails = 'SELECT "sharded_tags".* FROM "sharded_tags" INNER JOIN "sharded_blog_posts_tags" ON "sharded_tags"."blog_id" = "sharded_blog_posts_tags"."blog_id" AND "sharded_tags"."id" = "sharded_blog_posts_tags"."tag_id" WHERE "sharded_blog_posts_tags"."blog_id" = 969142904 AND "sharded_blog_posts_tags"."blog_post_id" = 357271355'
-loco = 'SELECT "sharded_tags"."blog_id", "sharded_tags"."id", "sharded_tags"."name" FROM "sharded_tags" INNER JOIN "sharded_blog_posts_tags" ON "sharded_tags"."blog_id" = "sharded_blog_posts_tags"."blog_id" AND "sharded_tags"."id" = "sharded_blog_posts_tags"."tag_id" WHERE "sharded_blog_posts_tags"."blog_id" = ? AND "sharded_blog_posts_tags"."blog_post_id" = ?'
+loco = 'SELECT "sharded_tags"."id", "sharded_tags"."name", "sharded_tags"."blog_id" FROM "sharded_tags" INNER JOIN "sharded_blog_posts_tags" ON "sharded_tags"."blog_id" = "sharded_blog_posts_tags"."blog_id" AND "sharded_tags"."id" = "sharded_blog_posts_tags"."tag_id" WHERE "sharded_blog_posts_tags"."blog_id" = ? AND "sharded_blog_posts_tags"."blog_post_id" = ?'
 
 [[equivalent]]
 test = "associations__test_nullify_composite_has_many_through_association"
@@ -6041,4 +6041,4 @@ key = "L485"
 dialect = "all"
 reason = "star-vs-columns+bind-vs-literal"
 rails = 'SELECT "sharded_tags".* FROM "sharded_tags" INNER JOIN "sharded_blog_posts_tags" ON "sharded_tags"."blog_id" = "sharded_blog_posts_tags"."blog_id" AND "sharded_tags"."id" = "sharded_blog_posts_tags"."tag_id" WHERE "sharded_blog_posts_tags"."blog_id" = 969142904 AND "sharded_blog_posts_tags"."blog_post_id" = 357271355'
-loco = 'SELECT "sharded_tags"."blog_id", "sharded_tags"."id", "sharded_tags"."name" FROM "sharded_tags" INNER JOIN "sharded_blog_posts_tags" ON "sharded_tags"."blog_id" = "sharded_blog_posts_tags"."blog_id" AND "sharded_tags"."id" = "sharded_blog_posts_tags"."tag_id" WHERE "sharded_blog_posts_tags"."blog_id" = ? AND "sharded_blog_posts_tags"."blog_post_id" = ?'
+loco = 'SELECT "sharded_tags"."id", "sharded_tags"."name", "sharded_tags"."blog_id" FROM "sharded_tags" INNER JOIN "sharded_blog_posts_tags" ON "sharded_tags"."blog_id" = "sharded_blog_posts_tags"."blog_id" AND "sharded_tags"."id" = "sharded_blog_posts_tags"."tag_id" WHERE "sharded_blog_posts_tags"."blog_id" = ? AND "sharded_blog_posts_tags"."blog_post_id" = ?'

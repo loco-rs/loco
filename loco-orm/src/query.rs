@@ -55,12 +55,15 @@ pub(crate) fn default_order<M: Model>(ast: &mut SelectAst) {
                 nulls: None,
             });
         }
-        let keys = M::COLUMNS
-            .iter()
-            .filter(|c| c.primary_key && !M::IMPLICIT_ORDER.contains(&c.name));
-        for column in keys.filter(|_| !M::IMPLICIT_ORDER_ONLY) {
+        let mut keys: Vec<&'static str> = if M::COMPOSITE_ORDER.is_empty() {
+            M::COLUMNS.iter().filter(|c| c.primary_key).map(|c| c.name).collect()
+        } else {
+            M::COMPOSITE_ORDER.to_vec()
+        };
+        keys.retain(|name| !M::IMPLICIT_ORDER.contains(name));
+        for name in keys.into_iter().filter(|_| !M::IMPLICIT_ORDER_ONLY) {
             ast.order.push(crate::ast::OrderAst {
-                expr: Node::column(M::TABLE, column.name),
+                expr: Node::column(M::TABLE, name),
                 desc: false,
                 nulls: None,
             });

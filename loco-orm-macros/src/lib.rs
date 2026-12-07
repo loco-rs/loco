@@ -2727,6 +2727,7 @@ impl<'a> Generator<'a> {
                 }
             }
         });
+        let composite_columns: Vec<&String> = self.composite.iter().map(|f| &f.column).collect();
         let ordered = (self.key.is_some() || !self.composite.is_empty() || !self.implicit.is_empty())
             .then(|| quote!(impl #p::Ordered for #model {}));
         let keyed = self.key.map(|key| {
@@ -3548,6 +3549,7 @@ impl<'a> Generator<'a> {
                 const SOFT_DELETE: ::core::option::Option<&'static str> = #soft_delete;
                 const IMPLICIT_ORDER: &'static [&'static str] = &[#(#implicit_names),*];
                 const IMPLICIT_ORDER_ONLY: bool = #implicit_only;
+                const COMPOSITE_ORDER: &'static [&'static str] = &[#(#composite_columns),*];
                 const RECORD_TIMESTAMPS: bool = #record_ts;
 
                 type Write = #write_kind;

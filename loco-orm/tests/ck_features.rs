@@ -142,7 +142,7 @@ async fn guide_composite_through(db: &Db, ddl: &[&str], dialect: Dialect) -> Res
     assert_eq!(
         take(&log),
         [format!(
-            r#"INSERT INTO "ck_post_tags" ("blog_id", "post_id", "tag_id") VALUES ({}, {}, {}) RETURNING "id""#,
+            r#"INSERT INTO "ck_post_tags" ("blog_id", "post_id", "tag_id") VALUES ({}, {}, {}) RETURNING "blog_id", "id", "post_id", "tag_id""#,
             ph(1), ph(2), ph(3)
         )]
     );

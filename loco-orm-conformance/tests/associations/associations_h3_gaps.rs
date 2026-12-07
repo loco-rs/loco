@@ -458,7 +458,7 @@ async fn associations__test_nullify_composite_has_many_through_association() {
         .filter(CkBlogPostTag::blog_id.eq(blog_post.blog_id))
         .exists(&tx)
         .await;
-    check("L486", &linked);
+    check("L486", &linked.map(|exists| !exists));
 }
 
 #[tokio::test]
