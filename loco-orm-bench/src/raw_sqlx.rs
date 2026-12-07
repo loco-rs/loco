@@ -25,7 +25,8 @@ struct Post {
     votes: i32,
 }
 
-/// `FromRow` by hand, decoding by column position: what the floor costs when nothing looks up a
+/// `FromRow` by hand, decoding by column position and without the per-value type check
+/// (`try_get_unchecked`, what loco-orm's driver does too): what the floor costs when nothing looks up a
 /// column by name. (`#[derive(FromRow)]` decodes by name, which is measurably slower.)
 macro_rules! from_row {
     ($row:ty) => {
@@ -33,9 +34,9 @@ macro_rules! from_row {
             fn from_row(row: &'r $row) -> Result<Self, sqlx::Error> {
                 use sqlx::Row as _;
                 Ok(User {
-                    id: row.try_get(0)?,
-                    name: row.try_get(1)?,
-                    email: row.try_get(2)?,
+                    id: row.try_get_unchecked(0)?,
+                    name: row.try_get_unchecked(1)?,
+                    email: row.try_get_unchecked(2)?,
                 })
             }
         }
@@ -43,11 +44,11 @@ macro_rules! from_row {
             fn from_row(row: &'r $row) -> Result<Self, sqlx::Error> {
                 use sqlx::Row as _;
                 Ok(Post {
-                    id: row.try_get(0)?,
-                    user_id: row.try_get(1)?,
-                    title: row.try_get(2)?,
-                    body: row.try_get(3)?,
-                    votes: row.try_get(4)?,
+                    id: row.try_get_unchecked(0)?,
+                    user_id: row.try_get_unchecked(1)?,
+                    title: row.try_get_unchecked(2)?,
+                    body: row.try_get_unchecked(3)?,
+                    votes: row.try_get_unchecked(4)?,
                 })
             }
         }
