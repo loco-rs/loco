@@ -4,7 +4,7 @@
 #   research/orm-eval/state/kpi8/run.sh [class ...]        # default: every patches/*.patch
 #
 # For each patch: apply it in a scratch git worktree with its own CARGO_TARGET_DIR, run
-#   cargo test -p loco-orm                                  (SQLite; PostgreSQL tests skip without ORM_PG_URL)
+#   cargo test -p loco-orm --lib --test <every target but ui>  (SQLite; PostgreSQL tests skip without ORM_PG_URL)
 #   ORM_DIALECT=sqlite cargo test -p loco-orm-conformance
 # record caught (any test failed) or missed, then revert. A patch that does not compile is
 # recorded as `invalid` and counts as neither (fix the patch). The main tree is untouched.
@@ -46,6 +46,13 @@ suite() { # name, log, command... -> 0 pass, 1 test failure, 2 build failure
   return 1
 }
 
+# The `ui` trybuild test fails on the unmutated base in this environment (2 of 181 compile-fail
+# cases, 208 s), so every mutant would count as caught by it; it is left out (and doc tests
+# with it). Every other test target of loco-orm is run.
+targets=(--lib)
+for f in "$WT"/loco-orm/tests/*.rs; do n="$(basename "$f" .rs)"; [ "$n" = ui ] || targets+=(--test "$n"); done
+for d in "$WT"/loco-orm/tests/*/main.rs; do [ -f "$d" ] && targets+=(--test "$(basename "$(dirname "$d")")"); done
+
 for c in "${classes[@]}"; do
   p="$here/patches/$c.patch"
   [ -f "$p" ] || { echo "no patch $c" >&2; continue; }
@@ -53,7 +60,7 @@ for c in "${classes[@]}"; do
   status=missed; caught=false; ff=""; stage=""
   ( cd "$WT"
     if [ -n "${KPI8_PG:-}" ]; then export ORM_PG_URL="$KPI8_PG"; fi
-    suite "$LOGS/$c.loco-orm.log" cargo test -p loco-orm; echo $? >"$LOGS/$c.rc1" )
+    suite "$LOGS/$c.loco-orm.log" cargo test -p loco-orm "${targets[@]}"; echo $? >"$LOGS/$c.rc1" )
   rc1="$(cat "$LOGS/$c.rc1")"
   if [ "$rc1" = 1 ]; then status=caught; caught=true; stage=loco-orm; ff="$(first_fail "$LOGS/$c.loco-orm.log")"
   elif [ "$rc1" = 2 ]; then status=invalid; stage=loco-orm; ff="$(grep -m1 -E '^error' "$LOGS/$c.loco-orm.log")"
