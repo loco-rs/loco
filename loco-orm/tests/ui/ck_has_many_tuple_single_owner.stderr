@@ -1,0 +1,21 @@
+error[E0080]: index out of bounds: the length is 1 but the index is 1
+ --> tests/ui/ck_has_many_tuple_single_owner.rs:4:1
+  |
+4 | #[model(table = "ui_orders")]
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `<order::items as loco_orm::Relation>::hops::REST` failed here
+  |
+  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0080]: evaluation panicked: `items`: the foreign key names 2 fields, but this model has a different number of key columns
+ --> tests/ui/ck_has_many_tuple_single_owner.rs:4:1
+  |
+4 | #[model(table = "ui_orders")]
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `order::__check_relations::_` failed here
+
+note: erroneous constant encountered
+ --> tests/ui/ck_has_many_tuple_single_owner.rs:4:1
+  |
+4 | #[model(table = "ui_orders")]
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: this note originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
