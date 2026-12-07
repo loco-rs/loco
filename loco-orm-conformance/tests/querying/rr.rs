@@ -20,7 +20,9 @@ async fn calculations__test_should_resolve_aliased_attributes() {
     let cx = Cx::new(ACCOUNTS).await;
     let tx = cx.tx().await;
     // `Account.sum(:available_credit)`
-    let total = AliasedAccount::query().sum(AliasedAccount::available_credit, &tx).await;
+    let total = AliasedAccount::query()
+        .sum(AliasedAccount::available_credit, &tx)
+        .await;
     check("L91", &total);
 }
 
@@ -105,12 +107,21 @@ async fn relations__test_find_with_readonly_option() {
     let cx = Cx::new(&["developers"]).await;
     let tx = cx.tx().await;
     // `Developer.all.each { |d| assert_not d.readonly? }`
-    let all = Developer::query().order_by(Developer::id).all(&tx).await.unwrap();
+    let all = Developer::query()
+        .order_by(Developer::id)
+        .all(&tx)
+        .await
+        .unwrap();
     for (at, developer) in all.iter().enumerate() {
         check(&format!("L618#{at}"), &developer.readonly_p());
     }
     // `Developer.all.readonly.each { |d| assert_predicate d, :readonly? }`
-    let frozen = Developer::query().order_by(Developer::id).readonly().all(&tx).await.unwrap();
+    let frozen = Developer::query()
+        .order_by(Developer::id)
+        .readonly()
+        .all(&tx)
+        .await
+        .unwrap();
     for (at, developer) in frozen.iter().enumerate() {
         check(&format!("L619#{at}"), &developer.readonly_p());
     }

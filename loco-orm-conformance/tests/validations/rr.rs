@@ -56,7 +56,11 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_alias
         .create(&tx)
         .await;
     check("L196", &r2_again.is_ok());
-    let t2 = Topic::new().title("I'm unique too!").create(&tx).await.unwrap();
+    let t2 = Topic::new()
+        .title("I'm unique too!")
+        .create(&tx)
+        .await
+        .unwrap();
     let r3 = UniqReply::new()
         .title("r3")
         .content("hello world")

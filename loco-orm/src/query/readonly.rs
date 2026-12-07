@@ -13,7 +13,6 @@ use crate::exec::{Dialect, Executor};
 use crate::load::LoadSet;
 use crate::model::{Column, Keyed, Model};
 
-
 /// A row read through [`Query::readonly`]. It cannot be written: it has no `change`, `delete`
 /// or `touch`, and no association writer. [`into_writable`](Self::into_writable) hands the row
 /// back as a plain value (Rails `dup`: a copy of a readonly record is not readonly).
@@ -88,7 +87,13 @@ impl<M: Model, S, L> ReadonlyQuery<M, S, L> {
     where
         L: LoadSet<M>,
     {
-        Ok(self.query.all(db).await?.into_iter().map(Readonly::new).collect())
+        Ok(self
+            .query
+            .all(db)
+            .await?
+            .into_iter()
+            .map(Readonly::new)
+            .collect())
     }
 
     /// The first row, readonly; primary-key order when the query has none.
@@ -129,4 +134,3 @@ impl<M: Keyed, S, L> ReadonlyQuery<M, S, L> {
         self.query.find(key, db).await.map(Readonly::new)
     }
 }
-

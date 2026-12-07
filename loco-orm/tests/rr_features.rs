@@ -60,9 +60,11 @@ pub struct Widget {
     pub created_at: Timestamp,
 }
 
-const SQLITE_DDL: [&str; 1] = ["CREATE TABLE rr_widgets (id INTEGER PRIMARY KEY AUTOINCREMENT, \
+const SQLITE_DDL: [&str; 1] = [
+    "CREATE TABLE rr_widgets (id INTEGER PRIMARY KEY AUTOINCREMENT, \
      name TEXT, code TEXT NOT NULL, token TEXT NOT NULL, auth_token TEXT NOT NULL, \
-     updated_at DATETIME NOT NULL, created_at DATETIME NOT NULL)"];
+     updated_at DATETIME NOT NULL, created_at DATETIME NOT NULL)",
+];
 
 const POSTGRES_DDL: [&str; 2] = [
     "DROP TABLE IF EXISTS rr_widgets",
@@ -105,7 +107,9 @@ fn a_readonly_query_sends_the_plain_select() {
 fn a_secure_token_is_base58_of_its_length() {
     let token = secure_token::<24>();
     assert_eq!(token.len(), 24);
-    assert!(token.chars().all(|c| c.is_ascii_alphanumeric() && !"0OIl".contains(c)));
+    assert!(token
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() && !"0OIl".contains(c)));
     assert_eq!(secure_token::<36>().len(), 36);
     assert_ne!(secure_token::<24>(), secure_token::<24>());
 }
@@ -168,7 +172,12 @@ async fn guide_record_page(db: &Db) -> Result<()> {
     let found = Widget::query().readonly().find(widget.id, db).await?;
     assert_eq!(found.attribute(Widget::name), Some("Fly Higher".to_owned()));
     // `readonly(false)`.
-    let plain = Widget::query().readonly().writable().first(db).await?.unwrap();
+    let plain = Widget::query()
+        .readonly()
+        .writable()
+        .first(db)
+        .await?
+        .unwrap();
     assert_eq!(plain.code, "AB1");
 
     // `touch(time:)`.
@@ -176,7 +185,9 @@ async fn guide_record_page(db: &Db) -> Result<()> {
     let touched = widget.touch_at(then, db).await?;
     assert_eq!(touched.updated_at, then);
     assert_eq!(touched.created_at, widget.created_at);
-    let touched = touched.touch_columns_at(Widget::created_at, then, db).await?;
+    let touched = touched
+        .touch_columns_at(Widget::created_at, then, db)
+        .await?;
     assert_eq!(touched.created_at, then);
 
     // `touch_later`: queued until the commit, one `UPDATE` for any number of asks.

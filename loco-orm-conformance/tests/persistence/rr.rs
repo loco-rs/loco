@@ -2,15 +2,16 @@
 //! touch rows, `touch_later_test.rb`, `readonly_test.rb` and `locking_test.rb`'s readonly row.
 //!
 //! A test's id is its function name, so the rows of several Rails files live in this one module.
-use loco_orm_conformance::ar::assoc::r2::TouchDeveloper;
-use loco_orm_conformance::ar::rr::{
-    ReadonlyP, RrHappyOwner, RrHappyPet, RrInitUser, RrInvoice, RrNormalizedAircraft, RrTopic, RrUnstampedDeveloper, RrUser,
-};
 use loco_orm_conformance::ar::assoc::c2::CPost;
+use loco_orm_conformance::ar::assoc::r2::TouchDeveloper;
 use loco_orm_conformance::ar::assoc::t1::hmt::Person as FullPerson;
 use loco_orm_conformance::ar::hm::HmWelcomePost;
-use loco_orm_conformance::models::{Developer, Task};
+use loco_orm_conformance::ar::rr::{
+    ReadonlyP, RrHappyOwner, RrHappyPet, RrInitUser, RrInvoice, RrNormalizedAircraft, RrTopic,
+    RrUnstampedDeveloper, RrUser,
+};
 use loco_orm_conformance::models::Aircraft;
+use loco_orm_conformance::models::{Developer, Task};
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
@@ -27,12 +28,18 @@ fn size(text: &Option<String>) -> usize {
 const NO_FIXTURES: &[&str] = &[];
 
 #[tokio::test]
-async fn secure_token__test_token_values_are_generated_for_specified_attributes_and_persisted_on_save()
-{
+async fn secure_token__test_token_values_are_generated_for_specified_attributes_and_persisted_on_save(
+) {
     let cx = Cx::new(NO_FIXTURES).await;
     let tx = cx.tx().await;
     // `@user = User.new; @user.save`
-    let user = RrUser::new().create(&tx).await.unwrap().reload(&tx).await.unwrap();
+    let user = RrUser::new()
+        .create(&tx)
+        .await
+        .unwrap()
+        .reload(&tx)
+        .await
+        .unwrap();
     check_random_set("L13", user.token.as_deref());
     check_random_set("L14", user.auth_token.as_deref());
     check("L15", &size(&user.token));
@@ -68,7 +75,10 @@ async fn secure_token__test_regenerating_the_secure_token() {
     let tx = cx.tx().await;
     let user = RrUser::new().create(&tx).await.unwrap();
     let regenerated = user.regenerate(RrUser::token, &tx).await.unwrap();
-    let regenerated = regenerated.regenerate(RrUser::auth_token, &tx).await.unwrap();
+    let regenerated = regenerated
+        .regenerate(RrUser::auth_token, &tx)
+        .await
+        .unwrap();
     let was = |text: &Option<String>| text.clone().unwrap_or_default();
     check_random_differs("L69", &was(&regenerated.token), &was(&user.token));
     check_random_differs("L70", &was(&regenerated.auth_token), &was(&user.auth_token));
@@ -80,7 +90,11 @@ async fn secure_token__test_regenerating_the_secure_token() {
 async fn secure_token__test_token_value_not_overwritten_when_present() {
     let cx = Cx::new(NO_FIXTURES).await;
     let tx = cx.tx().await;
-    let user = RrUser::new().token("custom-secure-token").create(&tx).await.unwrap();
+    let user = RrUser::new()
+        .token("custom-secure-token")
+        .create(&tx)
+        .await
+        .unwrap();
     check("L80", &user.reload(&tx).await.unwrap().token);
 }
 
@@ -150,10 +164,15 @@ async fn normalized_attribute__test_normalizes_value_from_update() {
 async fn normalized_attribute__test_does_not_automatically_normalize_value_from_database() {
     let cx = Cx::new(AIRCRAFT).await;
     let tx = cx.tx().await;
-    let plain = Aircraft::new().name("NOT titlecase").create(&tx).await.unwrap();
-    let found = RrNormalizedAircraft::find(Id::<RrNormalizedAircraft>::new(plain.id.into_inner()), &tx)
+    let plain = Aircraft::new()
+        .name("NOT titlecase")
+        .create(&tx)
         .await
         .unwrap();
+    let found =
+        RrNormalizedAircraft::find(Id::<RrNormalizedAircraft>::new(plain.id.into_inner()), &tx)
+            .await
+            .unwrap();
     check("L42", &found.name);
 }
 
@@ -164,19 +183,21 @@ async fn normalized_attribute__test_finds_record_by_normalized_value() {
     let made = aircraft(&tx).await;
     check("L46", &made.manufactured_at);
     let wanted = RrNormalizedAircraft::normalize_manufactured_at(time()).unwrap();
-    let found = RrNormalizedAircraft::find_by(RrNormalizedAircraft::manufactured_at.eq(wanted), &tx)
-        .await
-        .unwrap();
+    let found =
+        RrNormalizedAircraft::find_by(RrNormalizedAircraft::manufactured_at.eq(wanted), &tx)
+            .await
+            .unwrap();
     check("L47", &found);
 }
 
 #[tokio::test]
-async fn normalized_attribute__test_uses_the_same_query_when_finding_record_by_nil_and_normalized_nil_values()
-{
+async fn normalized_attribute__test_uses_the_same_query_when_finding_record_by_nil_and_normalized_nil_values(
+) {
     let cx = Cx::new(AIRCRAFT).await;
     let tx = cx.tx().await;
     // `where(name: nil)` and `where(name: "")` (which normalizes to nil) send the same statement.
-    let (nil, nil_sql) = capture(RrNormalizedAircraft::filter(RrNormalizedAircraft::name.is_null()).all(&tx)).await;
+    let (nil, nil_sql) =
+        capture(RrNormalizedAircraft::filter(RrNormalizedAircraft::name.is_null()).all(&tx)).await;
     nil.expect("runs");
     let blank = RrNormalizedAircraft::normalize_name("");
     let blank_query = match blank {
@@ -188,7 +209,6 @@ async fn normalized_attribute__test_uses_the_same_query_when_finding_record_by_n
     check_relation_sql("L51#0", &nil_sql);
     check_relation_sql("L51#0", &blank_sql);
 }
-
 
 // ---- timestamp_test.rb: touch rows ---------------------------------------------------------
 
@@ -238,8 +258,18 @@ async fn timestamp__test_touching_updates_timestamp_with_given_time() {
     let previously_updated_at = stamp(developer.legacy_updated_at);
     let new_time = utc(0, 0);
     let touched = developer.touch_at(new_time, &tx).await.unwrap();
-    check_instants("L93", Instants::NotEqual, previously_updated_at, stamp(touched.legacy_updated_at));
-    check_instants("L94", Instants::Equal, new_time.naive_utc(), stamp(touched.legacy_updated_at));
+    check_instants(
+        "L93",
+        Instants::NotEqual,
+        previously_updated_at,
+        stamp(touched.legacy_updated_at),
+    );
+    check_instants(
+        "L94",
+        Instants::Equal,
+        new_time.naive_utc(),
+        stamp(touched.legacy_updated_at),
+    );
 }
 
 #[tokio::test]
@@ -254,10 +284,26 @@ async fn timestamp__test_touching_an_attribute_updates_timestamp() {
         .touch_columns(TouchDeveloper::legacy_created_at, &tx)
         .await
         .unwrap();
-    check("L103", &touched.clone().change().will_save_change_to(TouchDeveloper::legacy_created_at));
+    check(
+        "L103",
+        &touched
+            .clone()
+            .change()
+            .will_save_change_to(TouchDeveloper::legacy_created_at),
+    );
     check("L104", &touched.clone().change().is_changed());
-    check_instants("L105", Instants::NotEqual, previously_created_at, stamp(touched.legacy_created_at));
-    check_instants("L106", Instants::NotEqual, previously_updated_at, stamp(touched.legacy_updated_at));
+    check_instants(
+        "L105",
+        Instants::NotEqual,
+        previously_created_at,
+        stamp(touched.legacy_created_at),
+    );
+    check_instants(
+        "L106",
+        Instants::NotEqual,
+        previously_updated_at,
+        stamp(touched.legacy_updated_at),
+    );
 }
 
 #[tokio::test]
@@ -271,9 +317,20 @@ async fn timestamp__test_touching_update_at_attribute_as_symbol_updates_timestam
         .touch_columns(TouchDeveloper::legacy_updated_at, &tx)
         .await
         .unwrap();
-    check("L114", &touched.clone().change().will_save_change_to(TouchDeveloper::legacy_updated_at));
+    check(
+        "L114",
+        &touched
+            .clone()
+            .change()
+            .will_save_change_to(TouchDeveloper::legacy_updated_at),
+    );
     check("L115", &touched.clone().change().is_changed());
-    check_instants("L116", Instants::NotEqual, previously_updated_at, stamp(touched.legacy_updated_at));
+    check_instants(
+        "L116",
+        Instants::NotEqual,
+        previously_updated_at,
+        stamp(touched.legacy_updated_at),
+    );
 }
 
 #[tokio::test]
@@ -283,7 +340,12 @@ async fn timestamp__test_touching_an_attribute_updates_it() {
     let task = Task::first(&tx).await.unwrap().unwrap();
     let previous_value = stamp(task.ending);
     let touched = task.touch_columns(Task::ending, &tx).await.unwrap();
-    check_instants("L123", Instants::NotEqual, previous_value, stamp(touched.ending));
+    check_instants(
+        "L123",
+        Instants::NotEqual,
+        previous_value,
+        stamp(touched.ending),
+    );
     check_in_delta("L124", now().naive_utc(), stamp(touched.ending), 1.0);
 }
 
@@ -299,10 +361,30 @@ async fn timestamp__test_touching_an_attribute_updates_timestamp_with_given_time
         .touch_columns_at(TouchDeveloper::legacy_created_at, new_time, &tx)
         .await
         .unwrap();
-    check_instants("L133", Instants::NotEqual, previously_created_at, stamp(touched.legacy_created_at));
-    check_instants("L134", Instants::NotEqual, previously_updated_at, stamp(touched.legacy_updated_at));
-    check_instants("L135", Instants::Equal, new_time.naive_utc(), stamp(touched.legacy_created_at));
-    check_instants("L136", Instants::Equal, new_time.naive_utc(), stamp(touched.legacy_updated_at));
+    check_instants(
+        "L133",
+        Instants::NotEqual,
+        previously_created_at,
+        stamp(touched.legacy_created_at),
+    );
+    check_instants(
+        "L134",
+        Instants::NotEqual,
+        previously_updated_at,
+        stamp(touched.legacy_updated_at),
+    );
+    check_instants(
+        "L135",
+        Instants::Equal,
+        new_time.naive_utc(),
+        stamp(touched.legacy_created_at),
+    );
+    check_instants(
+        "L136",
+        Instants::Equal,
+        new_time.naive_utc(),
+        stamp(touched.legacy_updated_at),
+    );
 }
 
 #[tokio::test]
@@ -316,23 +398,43 @@ async fn timestamp__test_touching_many_attributes_updates_them() {
         .touch_columns((Task::starting, Task::ending), &tx)
         .await
         .unwrap();
-    check_instants("L145", Instants::NotEqual, previous_starting, stamp(touched.starting));
-    check_instants("L146", Instants::NotEqual, previous_ending, stamp(touched.ending));
+    check_instants(
+        "L145",
+        Instants::NotEqual,
+        previous_starting,
+        stamp(touched.starting),
+    );
+    check_instants(
+        "L146",
+        Instants::NotEqual,
+        previous_ending,
+        stamp(touched.ending),
+    );
     check_in_delta("L147", now().naive_utc(), stamp(touched.starting), 1.0);
     check_in_delta("L148", now().naive_utc(), stamp(touched.ending), 1.0);
 }
 
 #[tokio::test]
-async fn timestamp__test_saving_a_record_with_a_belongs_to_that_specifies_touching_a_specific_attribute_the_parent_should_update_that_attribute()
-{
+async fn timestamp__test_saving_a_record_with_a_belongs_to_that_specifies_touching_a_specific_attribute_the_parent_should_update_that_attribute(
+) {
     let cx = Cx::at(TIMESTAMP_FIXTURES, now()).await;
     let tx = cx.tx().await;
     let pet = RrHappyPet::first(&tx).await.unwrap().unwrap();
     let owner_id = pet.owner_id.unwrap();
-    let previously_owner_happy_at = stamp(RrHappyOwner::find(owner_id, &tx).await.unwrap().happy_at);
-    pet.change().name("Fluffy the Third").update(&tx).await.expect("runs");
+    let previously_owner_happy_at =
+        stamp(RrHappyOwner::find(owner_id, &tx).await.unwrap().happy_at);
+    pet.change()
+        .name("Fluffy the Third")
+        .update(&tx)
+        .await
+        .expect("runs");
     let owner = RrHappyOwner::find(owner_id, &tx).await.unwrap();
-    check_instants("L353", Instants::NotEqual, previously_owner_happy_at, stamp(owner.happy_at));
+    check_instants(
+        "L353",
+        Instants::NotEqual,
+        previously_owner_happy_at,
+        stamp(owner.happy_at),
+    );
 }
 
 #[tokio::test]
@@ -360,12 +462,17 @@ async fn timestamp__test_saving_when_record_timestamps_is_false_doesnt_update_it
         .reload(&tx)
         .await
         .unwrap();
-    check_instants("L73", Instants::Equal, previously_updated_at, stamp(saved.legacy_updated_at));
+    check_instants(
+        "L73",
+        Instants::Equal,
+        previously_updated_at,
+        stamp(saved.legacy_updated_at),
+    );
 }
 
 #[tokio::test]
-async fn timestamp__test_saving_when_instance_record_timestamps_is_false_doesnt_update_its_timestamp()
-{
+async fn timestamp__test_saving_when_instance_record_timestamps_is_false_doesnt_update_its_timestamp(
+) {
     let cx = Cx::at(TIMESTAMP_FIXTURES, now()).await;
     let tx = cx.tx().await;
     let developer = stale_developer(&tx).await;
@@ -383,7 +490,12 @@ async fn timestamp__test_saving_when_instance_record_timestamps_is_false_doesnt_
         .reload(&tx)
         .await
         .unwrap();
-    check_instants("L85", Instants::Equal, previously_updated_at, stamp(saved.legacy_updated_at));
+    check_instants(
+        "L85",
+        Instants::Equal,
+        previously_updated_at,
+        stamp(saved.legacy_updated_at),
+    );
 }
 
 // ---- touch_later_test.rb -------------------------------------------------------------------
@@ -429,7 +541,10 @@ async fn touch_later__test_touch_later_update_the_attributes() {
     check_instants("L44", Instants::Equal, time, stamp(topic.created_at));
     // `Topic.transaction do .. end`
     let block = tx.begin_savepoint().await.unwrap();
-    let touched = topic.touch_columns_later(RrTopic::created_at, &block).await.unwrap();
+    let touched = topic
+        .touch_columns_later(RrTopic::created_at, &block)
+        .await
+        .unwrap();
     check_instants("L48", Instants::NotEqual, time, stamp(touched.updated_at));
     check_instants("L49", Instants::NotEqual, time, stamp(touched.created_at));
     let inside = topic.reload(&block).await.unwrap();
@@ -455,7 +570,10 @@ async fn touch_later__test_touch_touches_immediately() {
     check_instants("L61", Instants::Equal, time, stamp(topic.updated_at));
     check_instants("L62", Instants::Equal, time, stamp(topic.created_at));
     let block = tx.begin_savepoint().await.unwrap();
-    topic.touch_columns_later(RrTopic::created_at, &block).await.expect("runs");
+    topic
+        .touch_columns_later(RrTopic::created_at, &block)
+        .await
+        .expect("runs");
     topic.touch(&block).await.expect("runs");
     let inside = topic.reload(&block).await.unwrap();
     check_instants("L68", Instants::NotEqual, time, stamp(inside.updated_at));
@@ -477,12 +595,25 @@ async fn touch_later__test_touch_touches_immediately_with_a_custom_time() {
     check_instants("L90", Instants::Equal, time, stamp(topic.updated_at));
     check_instants("L91", Instants::Equal, time, stamp(topic.created_at));
     let block = tx.begin_savepoint().await.unwrap();
-    topic.touch_columns_later(RrTopic::created_at, &block).await.expect("runs");
+    topic
+        .touch_columns_later(RrTopic::created_at, &block)
+        .await
+        .expect("runs");
     let two_days_ago = now() - chrono::Duration::days(2);
     topic.touch_at(two_days_ago, &block).await.expect("runs");
     let inside = topic.reload(&block).await.unwrap();
-    check_instants("L98", Instants::Equal, two_days_ago.naive_utc(), stamp(inside.updated_at));
-    check_instants("L99", Instants::Equal, two_days_ago.naive_utc(), stamp(inside.created_at));
+    check_instants(
+        "L98",
+        Instants::Equal,
+        two_days_ago.naive_utc(),
+        stamp(inside.updated_at),
+    );
+    check_instants(
+        "L99",
+        Instants::Equal,
+        two_days_ago.naive_utc(),
+        stamp(inside.created_at),
+    );
     block.commit().await.expect("runs");
 }
 
@@ -528,7 +659,10 @@ async fn readonly__test_find_with_readonly_option() {
         check(&format!("L85#{at}"), &developer.readonly_p());
     }
     // `Developer.readonly.tap { |rel| assert_predicate rel, :readonly? }`
-    check("L86", &(ordered().readonly().readonly_value() == Some(true)));
+    check(
+        "L86",
+        &(ordered().readonly().readonly_value() == Some(true)),
+    );
 }
 
 #[tokio::test]
@@ -564,29 +698,46 @@ async fn readonly__test_has_many_with_through_is_not_implicitly_marked_readonly(
 }
 
 #[tokio::test]
-async fn readonly__test_has_many_with_through_is_not_implicitly_marked_readonly_while_finding_by_id() {
+async fn readonly__test_has_many_with_through_is_not_implicitly_marked_readonly_while_finding_by_id(
+) {
     let cx = Cx::new(READONLY).await;
     let tx = cx.tx().await;
     let welcome = CPost::find(Id::new(1), &tx).await.unwrap();
-    let person = welcome.related(CPost::people).find(Id::<FullPerson>::new(1), &tx).await.unwrap();
+    let person = welcome
+        .related(CPost::people)
+        .find(Id::<FullPerson>::new(1), &tx)
+        .await
+        .unwrap();
     check("L111", &!person.readonly_p());
 }
 
 #[tokio::test]
-async fn readonly__test_has_many_with_through_is_not_implicitly_marked_readonly_while_finding_first() {
+async fn readonly__test_has_many_with_through_is_not_implicitly_marked_readonly_while_finding_first(
+) {
     let cx = Cx::new(READONLY).await;
     let tx = cx.tx().await;
     let welcome = CPost::find(Id::new(1), &tx).await.unwrap();
-    let person = welcome.related(CPost::people).first(&tx).await.unwrap().unwrap();
+    let person = welcome
+        .related(CPost::people)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     check("L115", &!person.readonly_p());
 }
 
 #[tokio::test]
-async fn readonly__test_has_many_with_through_is_not_implicitly_marked_readonly_while_finding_last() {
+async fn readonly__test_has_many_with_through_is_not_implicitly_marked_readonly_while_finding_last()
+{
     let cx = Cx::new(READONLY).await;
     let tx = cx.tx().await;
     let welcome = CPost::find(Id::new(1), &tx).await.unwrap();
-    let person = welcome.related(CPost::people).last(&tx).await.unwrap().unwrap();
+    let person = welcome
+        .related(CPost::people)
+        .last(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     check("L119", &!person.readonly_p());
 }
 
