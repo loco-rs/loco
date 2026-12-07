@@ -116,6 +116,13 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         }
         Ok(model)
     }
+    /// This row with the given columns set to the given values, in memory only (what
+    /// `touch_later` hands back before its `UPDATE` is sent).
+    #[doc(hidden)]
+    fn __with_binds(&self, _sets: &[(&'static str, Bind)]) -> Self {
+        self.clone()
+    }
+
     /// Whether a column says `#[column(normalize = f)]` (D219).
     #[doc(hidden)]
     const NORMALIZES: bool = false;
@@ -964,11 +971,12 @@ pub trait Record: Keyed {
         async move { crate::write::touch_record_at::<Self, E>(self, names, Some(time), db).await }
     }
 
-    /// `touch_later` (D219): inside a transaction the touch is queued and sent once, just before
-    /// the commit, however many times it was asked for; the rows read meanwhile still hold the
-    /// old stamps, and a rollback drops it. Outside a transaction it is `touch`. No statement is
-    /// sent when it is called.
-    fn touch_later<E>(&self, db: &E) -> impl Future<Output = Result<()>> + Send
+    /// `touch_later` (D219): inside a transaction the touch is queued and sent once, when the
+    /// savepoint block or the transaction ends well, however many times it was asked for; the
+    /// rows read meanwhile still hold the old stamps, and a rollback drops it. The row it returns
+    /// holds the new stamps in memory (Rails reads them from the touched record). Outside a
+    /// transaction it is `touch`. No statement is sent when it is called.
+    fn touch_later<E>(&self, db: &E) -> impl Future<Output = Result<Self>> + Send
     where
         Self: Writable,
         E: Executor + Suits<Self::Write>,
@@ -981,7 +989,7 @@ pub trait Record: Keyed {
         &self,
         columns: C,
         db: &E,
-    ) -> impl Future<Output = Result<()>> + Send
+    ) -> impl Future<Output = Result<Self>> + Send
     where
         Self: Writable,
         C: crate::write::StampColumns<Self> + Send,

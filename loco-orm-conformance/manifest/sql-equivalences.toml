@@ -5797,3 +5797,11 @@ dialect = "postgres"
 reason = "star-vs-columns"
 rails = "SELECT \"tires\" . * FROM \"tires\" WHERE \"tires\" . \"car_id\" = ? AND \"tires\" . \"id\" = ? LIMIT ?"
 loco = "SELECT \"tires\" . \"id\" , \"tires\" . \"car_id\" FROM \"tires\" WHERE \"tires\" . \"car_id\" = ? AND \"tires\" . \"id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "normalized_attribute__test_uses_the_same_query_when_finding_record_by_nil_and_normalized_nil_values"
+key = "L51#0"
+dialect = "all"
+reason = "star-vs-columns"
+rails = "SELECT \"aircraft\" . * FROM \"aircraft\" WHERE \"aircraft\" . \"name\" IS NULL"
+loco = "SELECT \"aircraft\" . \"id\" , \"aircraft\" . \"name\" , \"aircraft\" . \"wheels_count\" , \"aircraft\" . \"wheels_owned_at\" , \"aircraft\" . \"manufactured_at\" FROM \"aircraft\" WHERE \"aircraft\" . \"name\" IS NULL"

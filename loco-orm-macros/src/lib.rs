@@ -572,6 +572,8 @@ struct RelationDecl {
     primary_key: Option<Ident>,
     /// `touch`: the parent's `updated_at` moves when this record is written (SPEC §6.6).
     touch: bool,
+    /// `touch = col` (Rails `belongs_to :x, touch: :col`): the parent's `col` moves too (D219).
+    touch_column: Option<Ident>,
     /// `deprecated`: using the association is reported (D131).
     deprecated: bool,
     /// `through = relation`: a relation of this model that leads to the join model (§5.1).
@@ -690,6 +692,7 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
         foreign_key: None,
         primary_key: None,
         touch: false,
+        touch_column: None,
         deprecated: false,
         through: None,
         source: None,
@@ -748,7 +751,16 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                     lit: syn::Lit::Bool(flag),
                     ..
                 }) => decl.touch = flag.value,
-                other => return Err(Error::new(other.span(), "`touch` is a flag: write `touch`")),
+                Expr::Path(path) if kind == RelationKind::BelongsTo && path.path.get_ident().is_some() => {
+                    decl.touch = true;
+                    decl.touch_column = path.path.get_ident().cloned();
+                }
+                other => {
+                    return Err(Error::new(
+                        other.span(),
+                        "`touch` is a flag, or on a `belongs_to` the name of a timestamp column of the parent: `touch = happy_at`",
+                    ))
+                }
             },
             "foreign_key" => match value {
                 Expr::Path(path) if path.path.get_ident().is_some() => {
@@ -994,6 +1006,8 @@ struct FieldInfo {
     normalize: Option<syn::Path>,
     /// `#[column(secure_token)]` / `secure_token(length = n)` (Rails `has_secure_token`, D219).
     secure_token: Option<usize>,
+    /// `secure_token(initialize)` (Rails `has_secure_token on: :initialize`): `new()` already holds it.
+    secure_initialize: bool,
 }
 
 /// How a `#[column(generate ..)]` column gets its value on create.
@@ -1489,6 +1503,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
     let mut generate: Option<Generate> = None;
     let mut normalize: Option<syn::Path> = None;
     let mut secure_token: Option<usize> = None;
+    let mut secure_initialize = false;
     let mut unmanaged = false;
     let mut declared: Option<Stamp> = None;
     let mut lock_version = false;
@@ -1529,21 +1544,31 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
                     }
                     ("secure_token", Meta::Path(_)) => secure_token = Some(24),
                     ("secure_token", Meta::List(list)) => {
-                        let inner: Meta = list.parse_args()?;
-                        let Meta::NameValue(pair) = &inner else {
-                            return Err(Error::new(list.span(), "`secure_token(length = 36)` names its length"));
-                        };
-                        let Expr::Lit(syn::ExprLit { lit: syn::Lit::Int(n), .. }) = &pair.value else {
-                            return Err(Error::new(pair.value.span(), "the token length is an integer"));
-                        };
-                        let n: usize = n.base10_parse()?;
-                        if n < 24 {
-                            return Err(Error::new(
-                                pair.value.span(),
-                                "a secure token is at least 24 characters (Rails `MinimumLengthError`)",
-                            ));
+                        let mut length = 24usize;
+                        for inner in list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)? {
+                            match &inner {
+                                Meta::Path(path) if path.is_ident("initialize") => secure_initialize = true,
+                                Meta::NameValue(pair) if pair.path.is_ident("length") => {
+                                    let Expr::Lit(syn::ExprLit { lit: syn::Lit::Int(n), .. }) = &pair.value else {
+                                        return Err(Error::new(pair.value.span(), "the token length is an integer"));
+                                    };
+                                    length = n.base10_parse()?;
+                                    if length < 24 {
+                                        return Err(Error::new(
+                                            pair.value.span(),
+                                            "a secure token is at least 24 characters (Rails `MinimumLengthError`)",
+                                        ));
+                                    }
+                                }
+                                _ => {
+                                    return Err(Error::new(
+                                        inner.span(),
+                                        "`secure_token` takes `length = n` and `initialize`",
+                                    ))
+                                }
+                            }
                         }
-                        secure_token = Some(n);
+                        secure_token = Some(length);
                     }
                     ("name", Meta::NameValue(pair)) => column = string_value(&pair.value)?,
                     // TODO(spec §2.3, §9): char(n), max_len and decimal(p, s) are accepted
@@ -1690,6 +1715,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
         generate,
         normalize,
         secure_token,
+        secure_initialize,
     })
 }
 
@@ -2332,9 +2358,14 @@ impl<'a> Generator<'a> {
                         };
                     }
                 }
+                let named = relation.touch_column.as_ref().map(|col| {
+                    quote! { &[#p::column_name(<#target>::#col)] }
+                });
+                let named = named.unwrap_or_else(|| quote! { &[] });
                 quote! {
                     db.__report(&#p::uses_of_type::<#module::#rname>(#p::UseContext::Touch))?;
-                    #p::touch_parent::<#target, _>(
+                    #p::touch_parent_cols::<#target, _>(
+                        #named,
                         #p::KeyField::<<#target as #p::Keyed>::Key>::key_option(&self.#fk),
                         __old.and_then(|old| {
                             #p::KeyField::<<#target as #p::Keyed>::Key>::key_option(&old.#fk)
@@ -2772,6 +2803,36 @@ impl<'a> Generator<'a> {
                 }
             }
         });
+        let with_binds = {
+            let arms = self.fields.iter().filter(|f| matches!(f.kind, FieldKind::Plain)).map(|f| {
+                let ident = &f.ident;
+                let column = &f.column;
+                let ty = &f.ty;
+                if f.nullable {
+                    quote! { #column => { __row.#ident = <#ty as #p::SqlType>::from_bind(__bind); } }
+                } else {
+                    quote! {
+                        #column => {
+                            if let ::core::option::Option::Some(__v) = <#ty as #p::SqlType>::from_bind(__bind) {
+                                __row.#ident = __v;
+                            }
+                        }
+                    }
+                }
+            });
+            quote! {
+                fn __with_binds(&self, __sets: &[(&'static str, #p::Bind)]) -> Self {
+                    let mut __row = ::core::clone::Clone::clone(self);
+                    for (__name, __bind) in __sets {
+                        match *__name {
+                            #(#arms)*
+                            _ => {}
+                        }
+                    }
+                    __row
+                }
+            }
+        };
         let model = self.model;
         let hooked = self.callbacks.then(|| {
             quote! {
@@ -2983,6 +3044,7 @@ impl<'a> Generator<'a> {
                 #validated
                 #generated_check
                 #normalized
+                #with_binds
                 #key_bind
                 #touches
                 #counts
@@ -4133,12 +4195,22 @@ impl<'a> Generator<'a> {
                 }
             }
         });
+        let initial_tokens: Vec<Tokens> = self
+            .fields
+            .iter()
+            .filter(|f| f.secure_initialize)
+            .filter_map(|f| {
+                let length = f.secure_token?;
+                let column = &f.column;
+                Some(quote! { (#column, #p::SqlType::to_bind(&#p::secure_token::<#length>())) })
+            })
+            .collect();
         let create = self.writable.then(|| {
             quote! {
                 /// The create shape with nothing set.
                 pub fn new() -> #new_shape<(#(#state,)*)> {
                     #init
-                    #new_shape { values: ::std::vec::Vec::new(), state: ::core::marker::PhantomData }
+                    #new_shape { values: ::std::vec![#(#initial_tokens),*], state: ::core::marker::PhantomData }
                 }
 
                 /// A bulk insert of finished create shapes: `.run(tx)` sends them in
@@ -4723,7 +4795,10 @@ impl<'a> Generator<'a> {
             })
             .map(|f| {
                 let ident = &f.ident;
-                quote! { impl #module::__settable for #module::#ident {} }
+                quote! {
+                    impl #module::__settable for #module::#ident {}
+                    impl #p::Assignable for #module::#ident {}
+                }
             })
             .collect();
         let update_all = self.writable.then(|| {

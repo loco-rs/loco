@@ -138,6 +138,8 @@ pub mod sql {
 #[doc(hidden)]
 pub mod __private {
     pub use crate::token::{secure_token, SecureToken};
+    pub use crate::write::Assignable;
+    pub use crate::write::touch_parent_cols;
     pub use crate::write::normalize_binds;
     pub use crate::ast::{AssociationUse, UseContext};
     pub use crate::driver::Row;

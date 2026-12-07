@@ -631,9 +631,25 @@ where
     P: Keyed,
     E: Executor,
 {
+    touch_parent_cols::<P, E>(&[], new, old, db).await
+}
+
+/// [`touch_parent`] for `belongs_to :x, touch: :column` (D219): the parent's `column` takes the
+/// clock's reading with `updated_at`.
+#[doc(hidden)]
+pub async fn touch_parent_cols<P, E>(
+    extra: &[&'static str],
+    new: Option<P::Key>,
+    old: Option<P::Key>,
+    db: &E,
+) -> Result<()>
+where
+    P: Keyed,
+    E: Executor,
+{
     let moved = old.filter(|old| new.as_ref() != Some(old));
     for key in new.into_iter().chain(moved) {
-        touch_rows::<P, E>(key_filter::<P>(&key), db).await?;
+        touch_rows_with::<P, E>(key_filter::<P>(&key), extra, db).await?;
     }
     Ok(())
 }
@@ -669,14 +685,24 @@ where
     P: Model,
     E: Executor,
 {
-    if P::UPDATED_AT.is_empty() {
+    touch_rows_with::<P, E>(filter, &[], db).await
+}
+
+async fn touch_rows_with<P, E>(filter: Node, extra: &[&'static str], db: &E) -> Result<()>
+where
+    P: Model,
+    E: Executor,
+{
+    if P::UPDATED_AT.is_empty() && extra.is_empty() {
         return Ok(());
     }
     let now = db.now();
-    let mut sets: Vec<(&'static str, Node)> = P::UPDATED_AT
-        .iter()
-        .map(|c| (*c, Node::Bind(stamp_bind::<P>(c, now))))
-        .collect();
+    let mut sets: Vec<(&'static str, Node)> = Vec::new();
+    for c in P::UPDATED_AT.iter().chain(extra) {
+        if !sets.iter().any(|(name, _)| name == c) {
+            sets.push((*c, Node::Bind(stamp_bind::<P>(c, now))));
+        }
+    }
     if let Some(lock) = P::LOCK_VERSION {
         let wide = P::COLUMNS
             .iter()
@@ -2188,6 +2214,12 @@ pub trait StampColumns<M: Model> {
     fn __names(&self) -> Vec<&'static str>;
 }
 
+/// A column a write may set: not the key, the lock version or a `#[column(readonly)]` one. The
+/// macro implements it; `touch_columns` takes only these (Rails raises `ActiveRecordError` for
+/// `touch(:readonly_column)`).
+#[doc(hidden)]
+pub trait Assignable {}
+
 /// A column type `touch` can write the clock to.
 #[doc(hidden)]
 pub trait Stamped: SqlType {}
@@ -2196,7 +2228,7 @@ impl Stamped for crate::types::NaiveDateTime {}
 
 impl<M: Model, C> StampColumns<M> for C
 where
-    C: Column<Model = M>,
+    C: Column<Model = M> + Assignable,
     C::Type: Stamped,
 {
     fn __names(&self) -> Vec<&'static str> {
@@ -2208,7 +2240,7 @@ macro_rules! stamp_tuples {
     ($(($($c:ident),+)),+ $(,)?) => {$(
         impl<M: Model, $($c),+> StampColumns<M> for ($($c,)+)
         where
-            $($c: Column<Model = M>, $c::Type: Stamped,)+
+            $($c: Column<Model = M> + Assignable, $c::Type: Stamped,)+
         {
             fn __names(&self) -> Vec<&'static str> {
                 vec![$($c::NAME),+]
@@ -2240,6 +2272,11 @@ where
     E: Executor + Suits<M::Write>,
 {
     let now = time.unwrap_or_else(|| db.now());
+    // A `touch_later` of this record still waiting stamps what it named with this touch.
+    let mut named = named;
+    if let Some(waiting) = db.__take_later(&format!("{}:{:?}", M::TABLE, record.key())) {
+        named.extend(waiting.into_iter().filter(|c| !M::UPDATED_AT.contains(c)));
+    }
     let mut sets: Vec<(&'static str, Node)> = Vec::new();
     for column in M::UPDATED_AT.iter().copied().chain(named) {
         if !sets.iter().any(|(name, _)| *name == column) {
@@ -2290,13 +2327,13 @@ pub(crate) async fn touch_later_record<M, E>(
     record: &M,
     named: Vec<&'static str>,
     db: &E,
-) -> Result<()>
+) -> Result<M>
 where
     M: Keyed + Writable,
     E: Executor + Suits<M::Write>,
 {
     if !db.__in_transaction() {
-        return touch_record_at(record, named, None, db).await.map(|_| ());
+        return touch_record_at(record, named, None, db).await;
     }
     let now = db.now();
     let mut sets: Vec<(&'static str, Node)> = Vec::new();
@@ -2306,11 +2343,19 @@ where
         }
     }
     if sets.is_empty() {
-        return Ok(());
+        return Ok(record.clone());
     }
+    let stamped: Vec<(&'static str, Bind)> = sets
+        .iter()
+        .filter_map(|(name, node)| match node {
+            Node::Bind(bind) => Some((*name, bind.clone())),
+            _ => None,
+        })
+        .collect();
     if let Some((column, current)) = lock_value(record) {
         sets.push((column, bumped::<M>(column, &current)));
     }
+    let columns: Vec<&'static str> = stamped.iter().map(|(name, _)| *name).collect();
     let ast = UpdateAst {
         table: M::TABLE,
         sets,
@@ -2318,8 +2363,8 @@ where
         returning: Vec::new(),
     };
     let statement = crate::render::update(&ast, db.dialect())?;
-    db.__later(format!("{}:{:?}", M::TABLE, record.key()), statement);
-    Ok(())
+    db.__later(format!("{}:{:?}", M::TABLE, record.key()), columns, statement);
+    Ok(record.__with_binds(&stamped))
 }
 
 pub(crate) async fn delete_matching<M: Model, E: Executor>(

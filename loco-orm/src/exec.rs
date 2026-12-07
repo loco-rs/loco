@@ -306,8 +306,14 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     /// Queue a statement for the transaction's commit (`touch_later`): one per `key`, the
     /// first queued wins. Without a transaction nothing is queued and the answer is `false`.
     #[doc(hidden)]
-    fn __later(&self, _key: String, _statement: Statement) -> bool {
+    fn __later(&self, _key: String, _columns: Vec<&'static str>, _statement: Statement) -> bool {
         false
+    }
+    /// Take back what `__later` queued for `key`: the columns it was to stamp. An immediate
+    /// touch of the same record stamps them too and the queued statement is dropped.
+    #[doc(hidden)]
+    fn __take_later(&self, _key: &str) -> Option<Vec<&'static str>> {
+        None
     }
     /// Whether statements run inside a transaction or savepoint.
     #[doc(hidden)]
@@ -1070,13 +1076,20 @@ impl Primary for Connection {}
 /// The rows a delete call chain is deleting: `(table, key)`.
 pub(crate) type DeletingRows = StdMutex<Vec<(&'static str, String)>>;
 
+/// A `touch_later` (D219) waiting for the end of its transaction or savepoint.
+struct Later {
+    key: String,
+    columns: Vec<&'static str>,
+    statement: Statement,
+}
+
 pub(crate) struct TxCore {
     tx: Mutex<driver::Tx>,
     /// SQL queued by savepoints that were dropped without being finished; it runs
     /// before the next statement.
     pending: StdMutex<Vec<String>>,
     /// `touch_later` (D219): the `UPDATE`s queued by record, sent once just before the commit.
-    later: StdMutex<Vec<(String, Statement)>>,
+    later: StdMutex<Vec<Later>>,
     counter: AtomicU64,
     rollback_only: AtomicBool,
     deferred: StdMutex<Vec<Deferred>>,
@@ -1128,11 +1141,39 @@ fn bare(sql: String) -> Statement {
 }
 
 impl TxCore {
-    fn queue_later(&self, key: String, statement: Statement) {
+    fn queue_later(&self, key: String, columns: Vec<&'static str>, statement: Statement) {
         let mut later = lock(&self.later);
-        if !later.iter().any(|(queued, _)| *queued == key) {
-            later.push((key, statement));
+        if !later.iter().any(|queued| queued.key == key) {
+            later.push(Later {
+                key,
+                columns,
+                statement,
+            });
         }
+    }
+
+    fn take_later(&self, key: &str) -> Option<Vec<&'static str>> {
+        let mut later = lock(&self.later);
+        let at = later.iter().position(|queued| queued.key == key)?;
+        Some(later.remove(at).columns)
+    }
+
+    /// Send what a savepoint's block queued with `touch_later`, once the block ends well.
+    async fn flush_later(&self, from: usize) -> Result<()> {
+        let queued: Vec<Later> = {
+            let mut later = lock(&self.later);
+            let from = from.min(later.len());
+            later.drain(from..).collect()
+        };
+        for entry in queued {
+            self.execute(entry.statement).await?;
+        }
+        Ok(())
+    }
+
+    /// Drop what a rolled-back savepoint's block queued.
+    fn drop_later(&self, from: usize) {
+        lock(&self.later).truncate(from);
     }
 
     /// Run the SQL queued by abandoned savepoints. An entry leaves the queue only
@@ -1205,6 +1246,7 @@ impl TxCore {
             open: true,
             releasing: false,
             mark: lock(&self.deferred).len(),
+            later_mark: lock(&self.later).len(),
             rollback_only: AtomicBool::new(false),
         })
     }
@@ -1356,7 +1398,8 @@ impl Transaction<'_> {
                 Ok(later) => later,
                 Err(poisoned) => poisoned.into_inner(),
             };
-            for (_, statement) in later {
+            for entry in later {
+                let statement = entry.statement;
                 let traced = open.hooks.start(&statement, dialect);
                 if let Err(e) = instrument::executed(traced, tx.execute(statement).await) {
                     sent = Err(e);
@@ -1484,9 +1527,12 @@ impl Executor for Transaction<'_> {
     fn __deleting(&self) -> Option<&DeletingRows> {
         Some(&self.core.deleting)
     }
-    fn __later(&self, key: String, statement: Statement) -> bool {
-        self.core.queue_later(key, statement);
+    fn __later(&self, key: String, columns: Vec<&'static str>, statement: Statement) -> bool {
+        self.core.queue_later(key, columns, statement);
         true
+    }
+    fn __take_later(&self, key: &str) -> Option<Vec<&'static str>> {
+        self.core.take_later(key)
     }
 }
 impl InTransaction for Transaction<'_> {}
@@ -1503,6 +1549,8 @@ pub struct Savepoint<'a> {
     releasing: bool,
     /// How many `after_commit` callbacks the transaction held when this opened.
     mark: usize,
+    /// How many `touch_later`s were queued when this opened.
+    later_mark: usize,
     rollback_only: AtomicBool,
 }
 
@@ -1525,6 +1573,7 @@ impl Savepoint<'_> {
         let back = format!("ROLLBACK TO SAVEPOINT {}", self.name);
         self.core.execute(bare(back)).await?;
         self.discard_callbacks();
+        self.core.drop_later(self.later_mark);
         Ok(())
     }
 
@@ -1598,6 +1647,8 @@ impl Savepoint<'_> {
         self.core
             .events
             .close(self.frame, TransactionOutcome::Commit);
+        // The block ended well: its `touch_later`s go out now (Rails `before_committed!`).
+        self.core.flush_later(self.later_mark).await?;
         Ok(())
     }
 
@@ -1608,6 +1659,7 @@ impl Savepoint<'_> {
         let back = format!("ROLLBACK TO SAVEPOINT {}", self.name);
         self.core.execute(bare(back)).await?;
         self.discard_callbacks();
+        self.core.drop_later(self.later_mark);
         self.open = false;
         self.core
             .events
@@ -1622,6 +1674,7 @@ impl Drop for Savepoint<'_> {
             return;
         }
         self.discard_callbacks();
+        self.core.drop_later(self.later_mark);
         self.core.events.close(
             self.frame,
             if self.releasing {
@@ -1670,9 +1723,12 @@ impl Executor for Savepoint<'_> {
     fn __deleting(&self) -> Option<&DeletingRows> {
         Some(&self.core.deleting)
     }
-    fn __later(&self, key: String, statement: Statement) -> bool {
-        self.core.queue_later(key, statement);
+    fn __later(&self, key: String, columns: Vec<&'static str>, statement: Statement) -> bool {
+        self.core.queue_later(key, columns, statement);
         true
+    }
+    fn __take_later(&self, key: &str) -> Option<Vec<&'static str>> {
+        self.core.take_later(key)
     }
 }
 impl InTransaction for Savepoint<'_> {}

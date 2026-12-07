@@ -34,6 +34,8 @@ pub mod rt;
 /// Unit SC (D193): scoping and inverse remainders (`src/ar/sc.rs`).
 pub mod sc;
 pub mod tx;
+/// Unit RR (D219): record-level persistence models (`src/ar/rr.rs`).
+pub mod rr;
 
 /// `accounts`, without the 63-character `aaaa…` column.
 ///

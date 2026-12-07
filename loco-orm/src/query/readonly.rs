@@ -46,6 +46,12 @@ impl<T> Readonly<T> {
 }
 
 impl<M: Model, S, L> Query<M, S, L> {
+    /// Rails `readonly_value`: `None` for a query that never said `readonly`.
+    #[must_use]
+    pub const fn readonly_value(&self) -> Option<bool> {
+        None
+    }
+
     /// Rails `relation.readonly`: the rows come back as [`Readonly`] values, which cannot be
     /// written. `readonly(false)` is [`ReadonlyQuery::writable`] (or not calling this).
     #[must_use]
@@ -64,6 +70,12 @@ impl<M: Model, S, L> ReadonlyQuery<M, S, L> {
     #[must_use]
     pub fn writable(self) -> Query<M, S, L> {
         self.query
+    }
+
+    /// Rails `readonly_value`: `Some(true)`.
+    #[must_use]
+    pub const fn readonly_value(&self) -> Option<bool> {
+        Some(true)
     }
 
     /// The statement the query sends; a readonly query sends the plain `SELECT`.
