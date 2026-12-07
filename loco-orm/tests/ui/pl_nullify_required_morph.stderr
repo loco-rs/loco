@@ -1,0 +1,17 @@
+error[E0277]: `dependent = nullify` on a `has_many(.., as = ..)` clears the target's polymorphic reference, which must be optional
+  --> tests/ui/pl_nullify_required_morph.rs:5:1
+   |
+ 5 | #[model(table = "pl_posts")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ declare this field `Option<..>`
+   |
+help: the trait `loco_orm::model::OptionalMorph` is not implemented for `pin::target`
+  --> tests/ui/pl_nullify_required_morph.rs:11:1
+   |
+11 | #[model(table = "pl_pins")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `loco_orm::model::require_optional_morph`
+  --> src/model.rs
+   |
+   | pub const fn require_optional_morph<P: OptionalMorph>(_field: P) {}
+   |                                        ^^^^^^^^^^^^^ required by this bound in `require_optional_morph`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
