@@ -254,7 +254,7 @@ pub struct Company {
     #[column(default)]
     pub description: Option<String>,
     #[column(default)]
-    pub status: Option<i32>,
+    pub status: Option<crate::int_enums::CompanyStatus>,
 }
 crate::ser_model!(Company);
 

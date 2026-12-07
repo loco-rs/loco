@@ -12,6 +12,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCHEMA_IN = os.path.join(ROOT, "oracle", "schema")
 OUT = os.path.join(ROOT, "src", "schema")
 
+# Integer columns Rails declares as `enum :col, {..}`: (table, column) -> enum in src/int_enums.rs.
+INT_ENUMS = {("books", "last_read"): "LastRead", ("companies", "status"): "CompanyStatus"}
+
 RUST_KW = set("""as break const continue crate else enum extern false fn for if impl in let loop match mod move mut pub ref
 return self Self static struct super trait true type unsafe use where while async await dyn abstract become box do final
 macro override priv typeof unsized virtual yield try gen""".split())
@@ -378,6 +381,10 @@ def main():
                 attrs_line = []
             if is_key and len(pk) > 1:
                 ty = rust
+            if (tb, cn) in INT_ENUMS and not is_key:
+                # Rails `enum :last_read, { unread: 0, .. }` is a `#[db_enum(int)]` (D191).
+                enum_ty = "crate::int_enums::" + INT_ENUMS[(tb, cn)]
+                ty = f"Option<{enum_ty}>" if nullable else enum_ty
             colattrs = list(attrs)
             if renamed:
                 colattrs.insert(0, f'name = "{rs(cn)}"')

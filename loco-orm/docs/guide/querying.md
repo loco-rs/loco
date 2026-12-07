@@ -3848,3 +3848,70 @@ owner, so a nested load reads that row's relations only: `Author::query().with(A
 decodes the newest post's comments, not every post's.
 
 `tests/ij_features.rs` runs this page on SQLite and Postgres (`guide_join_page`), with the statements as sent snapshotted.
+## 93. Integer-backed enums (EN, D191)
+
+Rails' `enum :last_read, { unread: 0, reading: 2, read: 3 }` is `#[db_enum(int)]`: a unit enum
+whose explicit discriminants are the stored integers. Every variant names its integer; a
+missing, non-literal or repeated discriminant is a compile error.
+
+```rust,ignore
+#[db_enum(int)]
+pub enum LastRead {
+    Unread = 0,
+    Reading = 2,
+    Read = 3,
+}
+
+#[model(table = "books")]
+pub struct Book {
+    pub id: Id<Book>,
+    pub title: String,
+    pub last_read: LastRead,
+    pub before: Option<LastRead>,        // Rails' `forgotten: nil` is NULL
+}
+
+Book::new().title("A").last_read(LastRead::Reading).create(db).await?;   // INSERT .. last_read = 2
+Book::filter(Book::last_read.eq(LastRead::Reading)).count(db).await?;    // WHERE last_read = ?  [2]
+Book::filter(Book::last_read.in_list([LastRead::Unread, LastRead::Read])); // IN (?, ?)  [0, 3]
+let states: Vec<LastRead> = Book::query()
+    .select(Book::last_read)
+    .order_by(Book::last_read.desc())                                    // ORDER BY last_read DESC (by integer)
+    .all(db)
+    .await?;
+```
+
+Comparing the column to a string (`Book::last_read.eq("read")`) does not compile, and neither does
+a name Rails would have cast: the enum is the only value the column accepts. A stored integer no
+variant has is `Error::Decode` naming it (`` `7` is not a value of `LastRead` ``), on `find`, on
+`select` and on a join's `pluck`; it is never a panic and never a default. The enum's
+`DbIntEnum::VALUES`, `as_int` and `from_int` give the mapping to code that needs it.
+
+An integer enum is also an STI discriminator (`sti(column = kind)` on the base and
+`kinds = [Kind::Special]` on a subtype): the subtype's `WHERE kind = ?` binds the integer, its
+`create` writes it, and an integer outside the enum is `Error::Decode`.
+`tests/d191_features.rs` runs this page on SQLite and Postgres (`guide_int_enum`, `guide_int_sti`).
+## 96. A through writer reads its link with the link's scope (NA, D194)
+
+`has_one :club, through: :current_membership` where `current_membership` is `has_one
+:current_membership, -> { where(type: 1) }` reaches one of a member's several membership
+rows. The writers of §49 (`set`, `create`, `clear`) go through the link the same way a read
+does: `member.assoc(Member::club).set(&club, &db)` retargets the `kind = 1` row (or inserts one
+that carries `kind = 1`), and `clear` removes that row only; a row of another kind is never
+read, retargeted or deleted. The same holds for the `has_many … through` writers (`push`,
+`delete`, `replace`) over a scoped first link.
+
+```rust,ignore
+#[has_one(current: Membership, foreign_key = member_id, scope = |q| q.filter(Membership::kind.eq(1)))]
+#[has_one(club: Club, through = current, source = club)]
+// member has a kind-0 row and a kind-1 row
+member.assoc(Member::club).set(&b, &db).await?;   // the kind-1 row now points at b
+member.assoc(Member::club).clear(&db).await?;     // the kind-1 row is gone, the kind-0 row stays
+```
+
+A nested child of a relation declared with `inverse_of` already has its owner when its rules
+run (Rails sets the inverse while building), so `#[validate(presence)]` on the child's
+foreign key holds although the owner has no key yet; the same relation without `inverse_of`
+fails with `plain_items.owner_id can't be blank` (filed under the relation's name). A key (`Id<M>`) is never blank, only a missing one.
+
+`tests/na_features.rs` runs this page on SQLite and Postgres (`guide_na_page`).
+

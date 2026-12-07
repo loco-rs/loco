@@ -31,6 +31,23 @@ You are the coordinator of the Loco ORM build. Run `/orm-resume` and follow this
 - Deferred buckets by size: autosave 202, collection-proxy 140, nested-attributes 116, schema-reflection 109, query-cache 95, STI 89.
 
 ## Next actions
+- 02:05: NA is accepted and merged locally (83f8ddb8). Its verify is task bmn3flpq0 (scratchpad v-na.txt).
+  - SC is accepted at 259b408. Its oracle masking is narrowed to `_at`/`_on` attributes on flagged rows with a non-null string, plus unit tests; the full tally was unchanged apart from SC's 17 rows.
+  - Merge SC after NA is pushed. Its guide §95 must be re-sorted.
+  - TX (D192) is sent back: the savepoint after_rollback error is swallowed, BEGIN IMMEDIATE needs a behavioural test, there are vacuous drop(block) checks, and tx_features uses shared statics.
+  - New units:
+    - RQ: delete_all, excluding, field_ordered_values, with. D196 §98, session_01GMTETgjRpGiDvacJLTceb8.
+    - CD: counter_cache, dirty, relation_test, merging, null_relation. D197 §99, session_01GMTETgQr7pWvwqryLupvzy.
+    - Both launched from b52ce12f.
+  - Running: TX, IJ, RQ, CD. Next: D198, §100.
+- 01:35: Verify 48 is GREEN after the EN merge. KPI 2: sqlite 2690/3898 (69.0%), pg 2738/3940 (69.5%). KPI 4: 0 of 3519. KPI 5: 159/159. The status page is republished (1796607318-d361).
+  - SC (D193) is sent back. The oracle expected_of masking must be gated: a timestamp attribute, on a flagged row, with a non-null string value. SC also owes oracle unit tests and a full-suite tally against verify 47. The rest is test fixes plus 3-4 cheap inverse ports.
+  - NA (D194) is sent back: the assert_empty value checks, the negative presence case, and the na justifications.
+  - TX (D192) and IJ (D195) are porting. Next: D196, §98.
+- 01:05: EN accepted and merged locally (c86ece63). EN's branch had committed conflict markers into GAPS-PP.md; I removed them. Its verify is task bonuqtq5h (scratchpad v-en.txt); when green, push and record verify 48.
+  - New: IJ (inner_join, left_outer_join, cascaded_eager), D195 §97, session_01GMTEThC6RfnZTgALgqbP7X, launched from 1ea41371.
+  - Running: TX D192, SC D193, NA D194, IJ D195. Next: D196, §98.
+  - Merge-check addition: grep MERGE_HEAD files for committed conflict markers.
 - 00:55: Verify 47 is GREEN after the PK merge. KPI 2: sqlite 2677/3898 (68.7%), pg 2726/3940 (69.2%). KPI 4: 0 of 3519. KPI 5: 152/152. The status page is republished (1796604787-793a).
   - Running: EN (D191, review fixes), TX (D192), SC (D193), NA (D194). Next: D195, §97.
 - 00:30: Verify 46 is GREEN after the LT and G2 merges. KPI 2: sqlite 2637/3898 (67.7%), pg 2686/3940 (68.2%). KPI 4: 0 of 3496. The status page is republished (1796602867-af65).

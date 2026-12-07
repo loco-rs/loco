@@ -32,6 +32,14 @@ macro_rules! never_blank {
 }
 never_blank!(i16, i32, i64, f32, f64);
 
+/// A key is never blank (`validates_presence_of :human` on the key of a `belongs_to`: only a
+/// missing key fails).
+impl<M, K> Blank for crate::types::Id<M, K> {
+    fn is_blank(&self) -> bool {
+        false
+    }
+}
+
 /// What `length` counts.
 pub trait Measure {
     /// Characters of a string, items of a list.

@@ -2,7 +2,7 @@
 use crate::common::{gap, relation};
 use loco_orm_conformance::ar::assoc::c2::CPost;
 use loco_orm_conformance::ar::assoc::t1::hmt::Person as HmtPerson;
-use loco_orm_conformance::ar::assoc::{o1, t3, t4};
+use loco_orm_conformance::ar::assoc::{en, o1, t3, t4};
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :posts, :readers, :people, :comments, :authors, :categories, :taggings, :tags,
@@ -310,10 +310,37 @@ async fn associations__has_many_through_associations__test_preload_with_nested_a
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_preload_sti_middle_relation() {
-    // `Membership` stores an integer enum in `type`; a discriminator is a text `#[db_enum]`.
-    if gap("sti-integer-discriminator") {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let club = en::EnClub::new()
+        .name("Aaron cool banana club")
+        .create(&tx)
+        .await
+        .unwrap();
+    let member1 = en::EnMember::new().name("Aaron").create(&tx).await.unwrap();
+    let member2 = en::EnMember::new().name("Cat").create(&tx).await.unwrap();
+    // The middle rows are two subtypes of one integer-discriminated family.
+    en::EnSuperMembership::new()
+        .club_id(club.id.into_inner())
+        .member_id(member1.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    en::EnCurrentMembership::new()
+        .club_id(club.id)
+        .member_id(member2.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    let club1 = en::EnClub::filter(en::EnClub::id.eq(club.id))
+        .with(en::EnClub::members)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let mut members = club1.members().to_vec();
+    members.sort_by_key(|m| m.id.into_inner());
+    check("L116", &members);
 }
 
 #[tokio::test]
