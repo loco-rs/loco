@@ -15,6 +15,7 @@
 
 use loco_orm::prelude::*;
 use loco_orm::raw;
+use loco_orm::sql::max;
 use loco_orm::Dialect;
 
 #[model(table = "rq_books")]
