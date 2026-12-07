@@ -3863,6 +3863,7 @@ An integer enum is also an STI discriminator (`sti(column = kind)` on the base a
 `kinds = [Kind::Special]` on a subtype): the subtype's `WHERE kind = ?` binds the integer, its
 `create` writes it, and an integer outside the enum is `Error::Decode`.
 `tests/d191_features.rs` runs this page on SQLite and Postgres (`guide_int_enum`, `guide_int_sti`).
+
 ## 94. Commit and rollback callbacks that fail, `BEGIN IMMEDIATE` (TX, D192)
 
 A Rails `after_commit { raise }` is not swallowed: the exception leaves the `save!` or the
@@ -3963,3 +3964,50 @@ owner, so a nested load reads that row's relations only: `Author::query().with(A
 decodes the newest post's comments, not every post's.
 
 `tests/ij_features.rs` runs this page on SQLite and Postgres (`guide_join_page`), with the statements as sent snapshotted.
+## 99. Counters on a polymorphic reference, merged `from` and aliased joins (CD, D197)
+
+A polymorphic `belongs_to` keeps its parents' count column too: `counter_cache = col` on the
+`#[morph_to]` field. Every target carries the column (a model without it is a compile error).
+
+```rust,ignore
+#[model(table = "wheels")]
+pub struct Wheel {
+    pub id: Id<Wheel>,
+    #[morph_to(Aircraft, Car, counter_cache = wheels_count)]
+    pub wheelable: WheelWheelable,
+}
+
+#[model(table = "aircraft")]
+#[has_many(wheels: Wheel, as = wheelable, counter_cache = wheels_count)]   // names the column for `reset`
+pub struct Aircraft { /* .. */ pub wheels_count: i32 }
+
+Wheel::new().wheelable(WheelWheelable::from(aircraft.id)).create(db).await?;  // aircraft.wheels_count + 1
+wheel.change().wheelable(WheelWheelable::from(car.id)).update(db).await?;     // aircraft - 1, car + 1
+wheel.delete(db).await?;                                                      // car - 1
+Aircraft::counters([aircraft.id]).reset(Aircraft::wheels).update(db).await?;  // recount
+```
+
+`Query::merge` takes the merged query's `from_query` when the left side has none (Rails
+`Post.all.merge(Post.from(..))`); `merge_joined`, which merges another model's query, never does.
+
+A merged join to a table the query already reads is read under an alias, the way Rails names it:
+
+```rust,ignore
+Post::query()
+    .join(Post::author)
+    .join(Post::categorizations)
+    .merge_joined(Categorization::query().join(Categorization::author))
+// ... INNER JOIN "authors" ON ..  INNER JOIN "categorizations" ON ..
+//     INNER JOIN "authors" AS "authors_categorizations" ON "authors_categorizations"."id" = "categorizations"."author_id"
+```
+
+A condition the merged query brings on the aliased table (`Categorization::query().join(..).filter(Author::id.eq(1))`)
+cannot be moved to the alias, so the query reports `Error::Unsupported` when it runs, never a wrong statement.
+
+An aggregate-only select over a set that is empty by construction (an empty `IN`, `none`) still runs: it is one
+row (`COUNT(*)` is `0`). `Query::sum`, `count`, `minimum`, `maximum` and `average` (Rails' `calculate`) send nothing
+over an empty set.
+
+`tests/cd_features.rs` runs this page on SQLite and Postgres (`guide_morph_counter_page`,
+`a_merged_join_to_a_table_already_read_is_aliased`, `a_merge_takes_the_from_of_the_merged_query`).
+

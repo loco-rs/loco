@@ -4901,3 +4901,19 @@ dialect = "postgres"
 reason = "star-vs-columns+explicit-as"
 rails = "SELECT \"people\" . * FROM \"people\" INNER JOIN \"people\" \"agents_people\" ON \"agents_people\" . \"primary_contact_id\" = \"people\" . \"id\" INNER JOIN \"people\" \"agents_people_2\" ON \"agents_people_2\" . \"primary_contact_id\" = \"agents_people\" . \"id\""
 loco = "SELECT \"people\" . \"id\" , \"people\" . \"first_name\" , \"people\" . \"primary_contact_id\" , \"people\" . \"gender\" , \"people\" . \"number1_fan_id\" , \"people\" . \"lock_version\" , \"people\" . \"comments\" , \"people\" . \"followers_count\" , \"people\" . \"friends_too_count\" , \"people\" . \"best_friend_id\" , \"people\" . \"best_friend_of_id\" , \"people\" . \"insures\" , \"people\" . \"born_at\" , \"people\" . \"cars_count\" , \"people\" . \"created_at\" , \"people\" . \"updated_at\" FROM \"people\" INNER JOIN \"people\" AS \"agents_people\" ON \"agents_people\" . \"primary_contact_id\" = \"people\" . \"id\" INNER JOIN \"people\" AS \"agents_people_2\" ON \"agents_people_2\" . \"primary_contact_id\" = \"agents_people\" . \"id\""
+
+[[equivalent]]
+test = "relation__merging__test_merging_with_from_clause_on_different_class"
+key = "L278"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"comments\" . * FROM \"comments\" INNER JOIN \"posts\" ON \"posts\" . \"id\" = \"comments\" . \"post_id\" ORDER BY \"comments\" . \"id\" ASC LIMIT ?"
+loco = "SELECT \"comments\" . \"id\" , \"comments\" . \"post_id\" , \"comments\" . \"body\" , \"comments\" . \"type\" , \"comments\" . \"label\" , \"comments\" . \"tags_count\" , \"comments\" . \"children_count\" , \"comments\" . \"parent_id\" , \"comments\" . \"author_type\" , \"comments\" . \"author_id\" , \"comments\" . \"resource_id\" , \"comments\" . \"resource_type\" , \"comments\" . \"origin_id\" , \"comments\" . \"origin_type\" , \"comments\" . \"developer_id\" , \"comments\" . \"updated_at\" , \"comments\" . \"deleted_at\" , \"comments\" . \"comments\" , \"comments\" . \"company\" FROM \"comments\" INNER JOIN \"posts\" ON \"posts\" . \"id\" = \"comments\" . \"post_id\" ORDER BY \"comments\" . \"id\" ASC LIMIT ?"
+
+[[equivalent]]
+test = "relation__merging__test_merging_with_from_clause_on_different_class"
+key = "L278"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"comments\" . * FROM \"comments\" INNER JOIN \"posts\" ON \"posts\" . \"id\" = \"comments\" . \"post_id\" ORDER BY \"comments\" . \"id\" ASC LIMIT ?"
+loco = "SELECT \"comments\" . \"id\" , \"comments\" . \"post_id\" , \"comments\" . \"body\" , \"comments\" . \"type\" , \"comments\" . \"label\" , \"comments\" . \"tags_count\" , \"comments\" . \"children_count\" , \"comments\" . \"parent_id\" , \"comments\" . \"author_type\" , \"comments\" . \"author_id\" , \"comments\" . \"resource_id\" , \"comments\" . \"resource_type\" , \"comments\" . \"origin_id\" , \"comments\" . \"origin_type\" , \"comments\" . \"developer_id\" , \"comments\" . \"updated_at\" , \"comments\" . \"deleted_at\" , \"comments\" . \"comments\" , \"comments\" . \"company\" FROM \"comments\" INNER JOIN \"posts\" ON \"posts\" . \"id\" = \"comments\" . \"post_id\" ORDER BY \"comments\" . \"id\" ASC LIMIT ?"

@@ -982,6 +982,10 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.ast.order.clear();
         self.ast.limit = None;
         self.ast.offset = None;
+        // Rails `calculate` over a relation that matches nothing sends no statement.
+        if self.ast.is_empty_set() {
+            return Ok(None);
+        }
         let row = self.select((agg,)).first(db).await?;
         Ok(row.and_then(|(value,)| value))
     }
@@ -1482,7 +1486,8 @@ impl<S, T> Select<S, T> {
 
     /// The rows.
     pub async fn all<E: Executor>(self, db: &E) -> Result<Vec<T>> {
-        if self.ast.is_empty_set() {
+        // A statement that is one aggregate row (`COUNT(*)` over nothing is `0`) is still sent.
+        if self.ast.is_empty_set() && !self.ast.is_aggregate_row() {
             return Ok(Vec::new());
         }
         let statement = crate::render::select(&self.ast, db.dialect())?;
