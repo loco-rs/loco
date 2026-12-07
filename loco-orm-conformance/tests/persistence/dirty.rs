@@ -9,7 +9,7 @@
 
 use loco_orm::types::DbIntEnum;
 use loco_orm::AttributeChange;
-use loco_orm_conformance::ar::cd::{Breed, CdAircraft, CdLiveParrot, CdTopic};
+use loco_orm_conformance::ar::cd::{ZdBreed, CdAircraft, CdLiveParrot, CdTopic};
 use loco_orm_conformance::ar::Person;
 use loco_orm_conformance::grouped;
 use loco_orm_conformance::models::{Parrot, Pirate};
@@ -652,14 +652,14 @@ async fn dirty__test_attribute_changed_properly_type_casts_enum_values() {
     let tx = cx.tx().await;
     let parrot = CdLiveParrot::new()
         .name("Scipio")
-        .breed(Some(Breed::African))
+        .breed(Some(ZdBreed::African))
         .create(&tx)
         .await
         .unwrap();
-    let change = parrot.change().breed(Some(Breed::Australian));
+    let change = parrot.change().breed(Some(ZdBreed::Australian));
     let (was, now) = change.attribute_change(CdLiveParrot::breed).unwrap();
     // `breed_changed?(from: "african", to: "australian")` and the symbol form.
-    let by_name = was == Some(Breed::African) && now == Some(Breed::Australian);
+    let by_name = was == Some(ZdBreed::African) && now == Some(ZdBreed::Australian);
     check("L989", &by_name);
     check("L990", &by_name);
     // `breed_changed?(from: 0, to: 1)`.

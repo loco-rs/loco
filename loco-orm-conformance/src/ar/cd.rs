@@ -91,7 +91,7 @@ pub struct CdTopic {
 
 /// `enum :breed, { african: 0, australian: 1 }` of `LiveParrot`.
 #[db_enum(int)]
-pub enum Breed {
+pub enum ZdBreed {
     African = 0,
     Australian = 1,
 }
@@ -101,14 +101,14 @@ pub enum Breed {
 pub struct CdLiveParrot {
     pub id: Id<CdLiveParrot>,
     pub name: Option<String>,
-    pub breed: Option<Breed>,
+    pub breed: Option<ZdBreed>,
 }
 
 // ---- relation_test.rb: merged joins over an STI association ----------------------------------
 
 /// The class names stored in `comments.type`.
 #[db_enum]
-pub enum CdKind {
+pub enum ZdKind {
     #[stored("Comment")]
     Comment,
     #[stored("SpecialComment")]
@@ -147,7 +147,7 @@ pub struct CdComment {
     pub post_id: Id<CdPost>,
     pub body: String,
     #[column(name = "type")]
-    pub type_: Option<CdKind>,
+    pub type_: Option<ZdKind>,
     pub deleted_at: Option<NaiveDateTime>,
 }
 crate::ser_model!(CdComment);
@@ -161,7 +161,7 @@ fn live(q: Query<CdSpecialComment>) -> Query<CdSpecialComment> {
 #[model(
     table = "comments",
     default_scope = live,
-    sti(column = type_, kinds = [CdKind::SpecialComment, CdKind::SubSpecialComment], within = [CdComment])
+    sti(column = type_, kinds = [ZdKind::SpecialComment, ZdKind::SubSpecialComment], within = [CdComment])
 )]
 #[belongs_to(post: CdPost)]
 #[has_many(ratings: CdRating, foreign_key = comment_id)]
@@ -170,7 +170,7 @@ pub struct CdSpecialComment {
     pub post_id: Id<CdPost>,
     pub body: String,
     #[column(name = "type")]
-    pub type_: CdKind,
+    pub type_: ZdKind,
     pub deleted_at: Option<NaiveDateTime>,
 }
 crate::ser_model!(CdSpecialComment);
