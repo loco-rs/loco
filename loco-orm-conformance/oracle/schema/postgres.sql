@@ -6577,6 +6577,35 @@ CREATE TABLE public.string_key_objects (
 
 
 --
+-- Name: colleges; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.colleges (
+    id bigint NOT NULL,
+    name character varying NOT NULL
+);
+
+
+--
+-- Name: colleges_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.colleges_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: colleges_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.colleges_id_seq OWNED BY public.colleges.id;
+
+
+--
 -- Name: students; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -8959,6 +8988,13 @@ ALTER TABLE ONLY public.strict_zines ALTER COLUMN id SET DEFAULT nextval('public
 
 
 --
+-- Name: colleges id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.colleges ALTER COLUMN id SET DEFAULT nextval('public.colleges_id_seq'::regclass);
+
+
+--
 -- Name: students id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -10839,6 +10875,14 @@ ALTER TABLE ONLY public.squeaks
 
 ALTER TABLE ONLY public.strict_zines
     ADD CONSTRAINT strict_zines_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: colleges colleges_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.colleges
+    ADD CONSTRAINT colleges_pkey PRIMARY KEY (id);
 
 
 --

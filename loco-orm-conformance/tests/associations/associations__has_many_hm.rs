@@ -13,7 +13,6 @@ use loco_orm_conformance::ar::hm::*;
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::schema::c::Comment as SComment;
 use loco_orm_conformance::schema::e::Essay;
-use loco_orm_conformance::schema::p::Post as SPost;
 use std::sync::atomic::Ordering;
 
 /// The fixtures of `HasManyAssociationsTest` (`has_many_associations_test.rb:121`) that have a
@@ -44,19 +43,23 @@ const FIXTURES: &[&str] = &[
 
 /// `Car.create!` and its two bulbs `Bulb.create! name: "defaulty", car: car` / `name: other`.
 ///
-/// `bulbs` is keyed on `"ID"`, a sequence the recorder does not reset between tests, so on
-/// PostgreSQL the first bulb's key is where the sequence stood when Rails ran the test
-/// (`pg_first`); SQLite counts from 1 as the recording does.
-async fn car_with_bulbs(
+/// The harness resets every integer key's sequence per test (`RESET_SEQUENCES`), `"ID"` of
+/// `bulbs` included. Rails' recorder did not reset it, and the recorded keys of one test are
+/// stable (`ID: 18`, not volatile), so that test seeds the sequence where the recorder had it.
+async fn car_with_bulbs(tx: &Transaction<'_>, other: &str) -> (HmCar, HmBulb, HmBulb) {
+    car_with_bulbs_from(tx, other, None).await
+}
+
+async fn car_with_bulbs_from(
     tx: &Transaction<'_>,
     other: &str,
-    pg_first: i64,
+    pg_first: Option<i64>,
 ) -> (HmCar, HmBulb, HmBulb) {
-    if loco_orm_conformance::oracle::Dialect::current()
-        == loco_orm_conformance::oracle::Dialect::Postgres
-    {
+    let on_postgres = loco_orm_conformance::oracle::Dialect::current()
+        == loco_orm_conformance::oracle::Dialect::Postgres;
+    if let (Some(first), true) = (pg_first, on_postgres) {
         loco_orm::raw::execute(&format!(
-            "SELECT setval(pg_get_serial_sequence('bulbs', 'ID'), {pg_first}, false)"
+            "SELECT setval(pg_get_serial_sequence('bulbs', 'ID'), {first}, false)"
         ))
         .run(tx)
         .await
@@ -160,7 +163,7 @@ async fn associations__has_many_associations__test_can_unscope_the_default_scope
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (car, _bulb1, _bulb2) = car_with_bulbs(&tx, "other", 18).await;
+    let (car, _bulb1, _bulb2) = car_with_bulbs_from(&tx, "other", Some(18)).await;
     let bulbs = car
         .related(HmCar::bulbs)
         .order_by(HmBulb::id)
@@ -197,7 +200,7 @@ async fn associations__has_many_associations__test_can_unscope_and_where_the_def
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (car, _bulb1, _bulb2) = car_with_bulbs(&tx, "other", 12).await;
+    let (car, _bulb1, _bulb2) = car_with_bulbs(&tx, "other").await;
     let bulbs = car
         .related(HmCar::bulbs)
         .order_by(HmBulb::id)
@@ -217,7 +220,7 @@ async fn associations__has_many_associations__test_can_rewhere_the_default_scope
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (car, _bulb1, _bulb2) = car_with_bulbs(&tx, "old", 36).await;
+    let (car, _bulb1, _bulb2) = car_with_bulbs(&tx, "old").await;
     let bulbs = car
         .related(HmCar::bulbs)
         .order_by(HmBulb::id)
@@ -237,7 +240,7 @@ async fn associations__has_many_associations__test_unscopes_the_default_scope_of
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (car, _bulb1, _bulb2) = car_with_bulbs(&tx, "other", 29).await;
+    let (car, _bulb1, _bulb2) = car_with_bulbs(&tx, "other").await;
     let included = HmCar::query()
         .with(HmCar::all_bulbs2)
         .filter(HmCar::id.eq(car.id))
@@ -317,8 +320,8 @@ async fn associations__has_many_associations__test_three_levels_of_dependence() 
     let new = |title: &str| {
         HmTopic::new()
             .title(title)
-            .author_email_address("test@test.com")
-            .written_on(chrono::Utc::now().naive_utc())
+            .author_email_address(TOPIC_EMAIL)
+            .written_on(topic_written_on())
     };
     let topic = new("neat and simple").create(&tx).await.unwrap();
     let reply = topic
@@ -367,7 +370,16 @@ async fn associations__has_many_associations__test_dependence_with_transaction_s
     // deletes of the first two go back with the owner's.
     let destroyed = firm.clone().delete(&tx).await;
     RAISING_CLIENT.store(0, Ordering::SeqCst);
-    destroyed.unwrap_err();
+    let failure = destroyed.unwrap_err();
+    if !matches!(
+        failure,
+        Error::Aborted {
+            operation: Op::Delete,
+            ..
+        }
+    ) {
+        panic!("the destroy of the raising client ended with {failure:?}, not an aborted delete");
+    }
     let left = HmClient::query()
         .filter(HmClient::firm_id.eq(firm.id))
         .filter(HmClient::type_.eq("Client"))
@@ -383,14 +395,14 @@ async fn associations__has_many_associations__test_default_select() {
     // relation carries every column of the table.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let welcome = SPost::query()
-        .filter(SPost::title.eq("Welcome to the weblog"))
+    let welcome = HmWelcomePost::query()
+        .filter(HmWelcomePost::title.eq("Welcome to the weblog"))
         .first(&tx)
         .await
         .unwrap()
         .unwrap();
-    let first = SComment::query()
-        .filter(SComment::post_id.eq(*welcome.id.get() as i32))
+    let first = welcome
+        .related(HmWelcomePost::comments)
         .order_by(SComment::id)
         .first(&tx)
         .await
@@ -404,6 +416,146 @@ async fn associations__has_many_associations__test_default_select() {
         .collect();
     keys.sort();
     check("L1002", &keys);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_has_many_build_with_options() {
+    // `College has_many :students, -> { where(active: true) }`.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let college = HmCollege::new().name("UFMT").create(&tx).await.unwrap();
+    HmStudent::new()
+        .active(true)
+        .college_id(*college.id.get() as i32)
+        .name("Sarah")
+        .create(&tx)
+        .await
+        .unwrap();
+    let students = college
+        .related(HmCollege::students)
+        .order_by(HmStudent::id)
+        .all(&tx)
+        .await;
+    check("L185", &relation("Student", &students));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_find_all_with_include_and_conditions() {
+    // `Developer.all.merge!(joins: :audit_logs, where: { "audit_logs.message" => nil, name: "Smith" })`
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let found = HmDeveloper::query()
+        .join(HmDeveloper::audit_logs)
+        .filter(HmAuditLog::message.is_null())
+        .filter(HmDeveloper::name.eq("Smith"))
+        .all(&tx)
+        .await;
+    check("L972", &found);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_joining_through_a_polymorphic_association_with_a_where_clause(
+) {
+    // `Category.joins(:human_writers_of_typed_essays).count` after
+    // `TypedEssay.create! category: category, writer: writer`.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let writer = HmHuman::query()
+        .filter(HmHuman::name.eq("Gordon"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let category = HmCategory::query()
+        .filter(HmCategory::name.eq("General"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    HmEssay::new()
+        .type_("TypedEssay")
+        .category_id(category.name.clone())
+        .writer_id(writer.name.clone().unwrap())
+        .writer_type("Human")
+        .create(&tx)
+        .await
+        .unwrap();
+    let joined = HmCategory::query()
+        .join(HmCategory::human_writers_of_typed_essays)
+        .count(&tx)
+        .await;
+    check("L2651", &joined);
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_attributes_are_set_when_initialized_from_has_many_null_relationship(
+) {
+    // Rails builds on an unsaved `Car` and reads the name the `where` gave; the owner is stored
+    // here and the row `first_or_create` makes reads it back.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let car = HmCar::new().name("honda").create(&tx).await.unwrap();
+    let (bulb, _) = car
+        .related(HmCar::all_bulbs)
+        .filter(HmBulb::name.eq("headlight"))
+        .first_or_create(HmBulb::new(), &tx)
+        .await
+        .unwrap();
+    check("L2687", &bulb.name.clone().unwrap());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_attributes_are_set_when_initialized_from_polymorphic_has_many_null_relationship(
+) {
+    // As above on a stored `Post`: `post.taggings.where(tag: tag).first_or_initialize`.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = HmTaggedPost::new()
+        .title("title")
+        .body("bar")
+        .create(&tx)
+        .await
+        .unwrap();
+    let tag = loco_orm_conformance::schema::t::Tag::new()
+        .name("foo")
+        .create(&tx)
+        .await
+        .unwrap();
+    let (tagging, _) = post
+        .related(HmTaggedPost::taggings)
+        .filter(HmTagging::tag_id.eq(*tag.id.get() as i32))
+        .first_or_create(HmTagging::new(), &tx)
+        .await
+        .unwrap();
+    check("L2696", &tagging.tag_id.unwrap());
+    check(
+        "L2697",
+        &loco_orm_conformance::ser::record(&tagging)["attributes"]["taggable_type"],
+    );
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_build_with_polymorphic_has_many_does_not_allow_to_override_type_and_id(
+) {
+    // The shape of a tagging has no `taggable_id` / `taggable_type` to override (a morph
+    // field is the pair); the row made through the relation carries the owner's.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let welcome = HmTaggedPost::query()
+        .filter(HmTaggedPost::title.eq("Welcome to the weblog"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let tagging = welcome
+        .assoc(HmTaggedPost::taggings)
+        .create(HmTagging::new(), &tx)
+        .await
+        .unwrap();
+    let stored =
+        loco_orm_conformance::ser::record(&HmTagging::find(tagging.id, &tx).await.unwrap());
+    check("L2658", &stored["attributes"]["taggable_id"]);
+    check("L2659", &stored["attributes"]["taggable_type"]);
 }
 
 // ---- known gaps: each stops on the GAPS-PP.md row its slug names -------------------
@@ -424,15 +576,6 @@ async fn associations__has_many_associations__test_default_scope_on_relations_is
         return;
     }
     unreachable!("known gap: default-scope-closure-state");
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_has_many_build_with_options() {
-    // Rails L181: second-database
-    if gap("second-database") {
-        return;
-    }
-    unreachable!("known gap: second-database");
 }
 
 #[tokio::test]
@@ -688,16 +831,6 @@ async fn associations__has_many_associations__test_with_polymorphic_has_many_wit
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_joining_through_a_polymorphic_association_with_a_where_clause(
-) {
-    // Rails L2646: relation-primary-key
-    if gap("relation-primary-key") {
-        return;
-    }
-    unreachable!("known gap: relation-primary-key");
-}
-
-#[tokio::test]
 async fn associations__has_many_associations__test_dont_call_save_callbacks_twice_on_has_many() {
     // Rails L2669: association-state
     if gap("association-state") {
@@ -880,4 +1013,14 @@ async fn associations__has_many_associations__test_async_load_has_many() {
         return;
     }
     unreachable!("known gap: async-load");
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_first_or_initialize_adds_the_record_to_the_association(
+) {
+    // Rails L2741: association-state
+    if gap("association-state") {
+        return;
+    }
+    unreachable!("known gap: association-state");
 }

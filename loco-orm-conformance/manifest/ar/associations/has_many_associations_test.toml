@@ -870,9 +870,8 @@ area = "associations"
 ruby = "test_find_all_with_include_and_conditions"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["t1e:was:port", "t1f:was:deferred(relation-merge)", "spec:12.3"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(relation-merge)"]
 
 [[test]]
 id = "associations__has_many_associations__test_find_in_collection"
@@ -1021,8 +1020,8 @@ ruby = "test_create_with_bang_on_habtm_when_parent_is_new_raises"
 class = "HasManyAssociationsTest"
 kind = "def"
 status = "na(R17)"
-decision = "D60"
-tags = ["h3:was:deferred(habtm)", "spec:12.7"]
+decision = "D61"
+tags = ["h3:was:deferred(habtm)", "spec:type-guaranteed:unsaved-owner-has-no-key"]
 
 [[test]]
 id = "associations__has_many_associations__test_adding_a_mismatch_class"
@@ -2663,9 +2662,9 @@ area = "associations"
 ruby = "test_build_with_polymorphic_has_many_does_not_allow_to_override_type_and_id"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["was:na(R18)", "h3:was:deferred(morph-has-many-build)", "spec:12.14"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R18)", "h3:was:deferred(morph-has-many-build)"]
 
 [[test]]
 id = "associations__has_many_associations__test_build_from_polymorphic_association_sets_inverse_instance"
@@ -2706,9 +2705,9 @@ area = "associations"
 ruby = "test_attributes_are_set_when_initialized_from_has_many_null_relationship"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["was:na(R18)", "h3:was:deferred(create-with)", "spec:12.7"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R18)", "h3:was:deferred(create-with)"]
 
 [[test]]
 id = "associations__has_many_associations__test_attributes_are_set_when_initialized_from_polymorphic_has_many_null_relationship"
@@ -2717,9 +2716,9 @@ area = "associations"
 ruby = "test_attributes_are_set_when_initialized_from_polymorphic_has_many_null_relationship"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
-decision = "D60"
-tags = ["was:na(R18)", "h3:was:deferred(create-with)", "spec:12.7"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R18)", "h3:was:deferred(create-with)"]
 
 [[test]]
 id = "associations__has_many_associations__test_replace"
@@ -2781,9 +2780,9 @@ area = "associations"
 ruby = "test_first_or_initialize_adds_the_record_to_the_association"
 class = "HasManyAssociationsTest"
 kind = "test"
-status = "na(R17)"
-decision = "D60"
-tags = ["was:na(R18)", "h3:was:deferred(create-with)", "spec:12.7"]
+status = "port"
+decision = "D166"
+tags = ["was:na(R18)", "h3:was:deferred(create-with)"]
 
 [[test]]
 id = "associations__has_many_associations__test_first_or_create_adds_the_record_to_the_association"

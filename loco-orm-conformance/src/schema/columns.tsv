@@ -183,6 +183,8 @@ cold_jokes	id	integer	bigint	no	auto	Id<ColdJoke>
 cold_jokes	cold_name	varchar	character varying	yes		Option<String>
 collections	id	integer	bigint	no	auto	Id<Collection>
 collections	name	varchar	character varying	yes		Option<String>
+colleges	id	integer	bigint	no	auto	Id<College>
+colleges	name	varchar	character varying	no		String
 colnametests	id	integer	bigint	no	auto	Id<Colnametest>
 colnametests	references	integer	integer	no		i32
 columns	id	integer	bigint	no	auto	Id<Column>

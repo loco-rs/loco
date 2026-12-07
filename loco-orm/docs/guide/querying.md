@@ -4068,4 +4068,4 @@ car.related(Car::all_bulbs).all(db).await?;                    // every bulb, th
 Car::query().with(Car::all_bulbs).first(db).await?;            // the preload reads the same scope
 ```
 
-`unscope(column)` and `unscope(Clause::Where | Order | Limit | Offset | Distinct)` inside the scope act on the default scope under it; the scope's own conditions are added after. `tests/hm_features.rs` runs this page on SQLite and Postgres (`guide_unscope_relation_page`).
+`unscope(column)` and `unscope(Clause::Where)` inside the scope act on the default scope under it (the owner key stays: it is the link's `ON`); the scope's own conditions are added after. `related`, `with`, `eager_load` and `join` read the same scope. `tests/hm_features.rs` runs this page on SQLite and Postgres (`guide_unscope_relation_page`).

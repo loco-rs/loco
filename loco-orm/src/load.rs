@@ -196,20 +196,12 @@ impl HopScope {
         self.merge_rest(other);
     }
 
-    /// The relation's own scope over the target's default scope (Rails `scope.merge!`): a
-    /// condition on a column the default scope also tests replaces it, so
-    /// `-> { where(skimmer: [true, false]) }` reads past `default_scope { where(skimmer: true) }`.
+    /// What the relation scope's `unscope` took off (Rails `unscope_values`) leaves the default
+    /// scope under it: every condition for `Clause::Where` (the owner key is the link's `ON`,
+    /// not a scope condition), the conditions on a column for `unscope(column)`.
     fn unscope(&mut self, clauses: &[crate::ast::Clause], columns: &[(&'static str, &'static str)]) {
-        use crate::ast::Clause;
-        for clause in clauses {
-            match clause {
-                Clause::Where => self.filter = None,
-                Clause::Order => self.order.clear(),
-                Clause::Limit => self.limit = None,
-                Clause::Offset => self.offset = None,
-                Clause::Distinct => self.distinct = false,
-                _ => {}
-            }
+        if clauses.contains(&crate::ast::Clause::Where) {
+            self.filter = None;
         }
         for (table, column) in columns {
             if let Some(filter) = self.filter.take() {
@@ -218,6 +210,9 @@ impl HopScope {
         }
     }
 
+    /// The relation's own scope over the target's default scope (Rails `scope.merge!`): a
+    /// condition on a column the default scope also tests replaces it, so
+    /// `-> { where(skimmer: [true, false]) }` reads past `default_scope { where(skimmer: true) }`.
     fn merge_over(&mut self, other: Self) {
         self.merge_filter(other.filter.clone(), true);
         self.merge_rest(other);

@@ -160,3 +160,116 @@ pub struct HmAuthor {
     pub published_author_id: Option<i32>,
 }
 crate::ser_model!(HmAuthor);
+
+/// `Topic#written_on` as Rails fills it (a `before_save` default) and the email a new topic gets
+/// (`Topic.new.author_email_address`).
+#[must_use]
+pub fn topic_written_on() -> NaiveDateTime {
+    chrono::Utc::now().naive_utc()
+}
+pub const TOPIC_EMAIL: &str = "test@test.com";
+
+/// `College`: `has_many :students, -> { where(active: true) }, dependent: :destroy` (the
+/// `colleges` table is the second database's in Rails; the harness has it beside the others).
+#[model(table = "colleges")]
+#[has_many(students: HmStudent, foreign_key = college_id, dependent = delete, scope = |q| q.filter(HmStudent::active.eq(true)))]
+pub struct HmCollege {
+    pub id: Id<HmCollege>,
+    pub name: String,
+}
+crate::ser_model!(HmCollege);
+
+#[model(table = "students")]
+pub struct HmStudent {
+    pub id: Id<HmStudent>,
+    pub name: Option<String>,
+    pub active: Option<bool>,
+    pub college_id: Option<i32>,
+}
+crate::ser_model!(HmStudent);
+
+/// `Developer#audit_logs`; `AuditLog#message` is NOT NULL in the table and read as nullable here,
+/// so the test can ask `where(message: nil)` as Rails does.
+#[model(table = "developers")]
+#[has_many(audit_logs: HmAuditLog, foreign_key = developer_id)]
+pub struct HmDeveloper {
+    pub id: Id<HmDeveloper>,
+    pub name: Option<String>,
+}
+crate::ser_model!(HmDeveloper);
+
+#[model(table = "audit_logs")]
+#[belongs_to(developer: HmDeveloper)]
+pub struct HmAuditLog {
+    pub id: Id<HmAuditLog>,
+    pub message: Option<String>,
+    pub developer_id: Id<HmDeveloper>,
+}
+crate::ser_model!(HmAuditLog);
+
+/// `Post#taggings` (`as: :taggable`) and `Tagging#taggable`.
+#[model(table = "posts")]
+#[has_many(taggings: HmTagging, as = taggable)]
+pub struct HmTaggedPost {
+    pub id: Id<HmTaggedPost>,
+    pub title: String,
+    pub body: String,
+}
+crate::ser_model!(HmTaggedPost);
+
+#[model(table = "taggings")]
+pub struct HmTagging {
+    pub id: Id<HmTagging>,
+    pub tag_id: Option<i32>,
+    #[morph_to(HmTaggedPost = "Post")]
+    pub taggable: HmTaggingTaggable,
+}
+crate::ser_model!(HmTagging);
+
+/// `Category#human_writers_of_typed_essays`: `has_many :essays, primary_key: :name` (typed
+/// essays whose writer is a `Human`), then `source: :writer, source_type: "Human"` (the writer's
+/// name is `essays.writer_id`). The polymorphic `writer` is read as a plain `belongs_to` over
+/// `humans.name`, the `writer_type` test being the `essays` link's filter.
+#[model(table = "categories")]
+#[has_many(essays_of_humans: HmEssay, foreign_key = category_id, primary_key = name, scope = |q| q.filter(HmEssay::type_.eq("TypedEssay")).filter(HmEssay::writer_type.eq("Human")))]
+#[has_many(human_writers_of_typed_essays: HmHuman, through = essays_of_humans, source = human_writer)]
+pub struct HmCategory {
+    pub id: Id<HmCategory>,
+    pub name: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub categorizations_count: Option<i32>,
+}
+crate::ser_model!(HmCategory);
+
+#[model(table = "essays")]
+#[belongs_to(human_writer: HmHuman, foreign_key = writer_id, primary_key = name)]
+pub struct HmEssay {
+    pub id: Id<HmEssay>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub name: Option<String>,
+    pub writer_id: Option<String>,
+    pub writer_type: Option<String>,
+    pub category_id: Option<String>,
+    pub author_id: Option<String>,
+    pub book_id: Option<i64>,
+}
+crate::ser_model!(HmEssay);
+
+#[model(table = "humans")]
+pub struct HmHuman {
+    pub id: Id<HmHuman>,
+    pub name: Option<String>,
+}
+crate::ser_model!(HmHuman);
+
+/// `posts(:welcome).comments`: the comments with every column of their table.
+#[model(table = "posts")]
+#[has_many(comments: crate::schema::c::Comment, foreign_key = post_id)]
+pub struct HmWelcomePost {
+    pub id: Id<HmWelcomePost>,
+    pub title: String,
+    pub body: String,
+}
+crate::ser_model!(HmWelcomePost);

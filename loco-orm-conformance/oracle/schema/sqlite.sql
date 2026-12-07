@@ -340,6 +340,8 @@ CREATE TABLE "legacy_things" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "
 
 CREATE TABLE "lessons" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "name" varchar);
 
+CREATE TABLE "colleges" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "name" varchar NOT NULL);
+
 CREATE TABLE "students" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "name" varchar, "active" boolean, "college_id" integer);
 
 CREATE TABLE "lessons_students" ("lesson_id" integer, "student_id" integer, CONSTRAINT "fk_rails_2d8a694165"
