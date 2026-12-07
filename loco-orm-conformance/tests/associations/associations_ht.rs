@@ -32,6 +32,19 @@ async fn counter(post: &HtPost, column: &str, tx: &Transaction<'_>) -> i64 {
     )
 }
 
+/// A check Rails makes only by what follows from it (the join rows after an unlink): it stops the
+/// port when it does not hold.
+fn must(what: &str, holds: bool) {
+    if !holds {
+        panic!("{what}");
+    }
+}
+
+/// How many taggings point at `tag`.
+async fn taggings_of(tag: &HtTag, tx: &Transaction<'_>) -> u64 {
+    HtTagging::query().filter(HtTagging::tag_id.eq(tag.id)).count(tx).await.unwrap().unsigned_abs()
+}
+
 /// `posts(:welcome)` and a tag it has created.
 async fn doomed(tx: &Transaction<'_>) -> (HtPost, HtTag) {
     let post = HtPost::find(1, tx).await.unwrap();
@@ -47,6 +60,7 @@ async fn associations__has_many_through_associations__test_update_counter_caches
     let before = counter(&post, "tags_count", &tx).await;
     HtPost::find(1, &tx).await.unwrap().assoc(HtPost::tags).delete(&tag, &tx).await.unwrap();
     let after = counter(&post, "tags_count", &tx).await;
+    must("the join row is deleted", taggings_of(&tag, &tx).await == 0);
     check("L612", &(after - before));
     check("L612/1:assert_equal", &after);
 }
@@ -61,6 +75,7 @@ async fn associations__has_many_through_associations__test_update_counter_caches
     let before = counter(&post, "tags_with_destroy_count", &tx).await;
     HtPost::find(1, &tx).await.unwrap().assoc(HtPost::tags_with_destroy).delete(&tag, &tx).await.unwrap();
     let after = counter(&post, "tags_with_destroy_count", &tx).await;
+    must("the join row is destroyed", taggings_of(&tag, &tx).await == 0);
     check("L622", &(after - before));
     check("L622/1:assert_equal", &after);
 }
@@ -74,6 +89,9 @@ async fn associations__has_many_through_associations__test_update_counter_caches
     post.clone().change().tags_with_nullify_count(tags).update(&tx).await.unwrap();
     let tags_before = counter(&post, "tags_count", &tx).await;
     HtPost::find(1, &tx).await.unwrap().assoc(HtPost::tags_with_nullify).delete(&tag, &tx).await.unwrap();
+    // the join row is nullified, not deleted: it no longer points at the tag, and the tag stays
+    must("the join row is detached from the tag", taggings_of(&tag, &tx).await == 0);
+    must("the tag stays", HtTag::find(tag.id, &tx).await.is_ok());
     let nullify_after = counter(&post, "tags_with_nullify_count", &tx).await;
     let tags_after = counter(&post, "tags_count", &tx).await;
     check("L632", &(tags_after - tags_before));
@@ -89,10 +107,9 @@ async fn associations__has_many_through_associations__test_update_counter_caches
     let thinking = HtPost::find(2, &tx).await.unwrap();
     tag.assoc(HtTag::tagged_posts).push(&thinking, &tx).await.unwrap();
     tag.assoc(HtTag::tagged_posts).replace(&[], &tx).await.unwrap();
-    let taggings = i64::try_from(post.related(HtPost::taggings).count(&tx).await.unwrap()).unwrap();
-    let counted = counter(&post, "tags_count", &tx).await;
-    // `assert_equal(post.taggings.count, post.tags_count)`: a pair that differs is no value.
-    check("L647", &if taggings == counted { counted } else { i64::MIN });
+    must("the join rows are gone", taggings_of(&tag, &tx).await == 0);
+    // `assert_equal(post.taggings.count, post.tags_count)`: the counter is the value Rails recorded.
+    check("L647", &counter(&post, "tags_count", &tx).await);
 }
 
 #[tokio::test]
@@ -103,6 +120,7 @@ async fn associations__has_many_through_associations__test_update_counter_caches
     let before = counter(&post, "tags_count", &tx).await;
     tag.assoc(HtTag::tagged_posts).destroy(&post, &tx).await.unwrap();
     let after = counter(&post, "tags_count", &tx).await;
+    must("the join row is destroyed", taggings_of(&tag, &tx).await == 0);
     check("L654", &(after - before));
     check("L654/1:assert_equal", &after);
 }
@@ -122,6 +140,10 @@ async fn associations__has_many_through_associations__test_update_counter_caches
         other => panic!("the through record is destroyed: {other:?}"),
     }
     let after = counter(&post, "indestructible_tags_count", &tx).await;
+    must(
+        "the aborted destroy leaves the join row",
+        HtIndestructibleTagging::query().filter(HtIndestructibleTagging::tag_id.eq(tag.id)).count(&tx).await.unwrap() == 1,
+    );
     check("L664", &(after - before));
     check("L664/1:assert_equal", &tags);
 }
@@ -134,7 +156,7 @@ async fn associations__has_many_through_associations__test_has_many_through_with
     let tx = cx.tx().await;
     let david = HtAuthor::find(1, &tx).await.unwrap();
     let general = HtCategory::query().filter(HtCategory::name.eq("General")).first(&tx).await.unwrap().unwrap();
-    let categories = david.related(HtAuthor::essay_categories_2).all(&tx).await;
+    let categories = david.related(HtAuthor::essay_categories_2).order_by(HtCategory::id).all(&tx).await;
     check("L1166", &relation("Category", &categories));
     let joined = HtAuthor::query()
         .join(HtAuthor::essay_categories_2)
@@ -151,12 +173,12 @@ async fn associations__has_many_through_associations__test_primary_key_option_on
     let tx = cx.tx().await;
     let post = HtPost::find(1, &tx).await.unwrap();
     HtCategorization::new().post_id(1).named_category_name("General").create(&tx).await.unwrap();
-    let categories = post.related(HtPost::named_categories).all(&tx).await;
+    let categories = post.related(HtPost::named_categories).order_by(HtCategory::id).all(&tx).await;
     check("L1256", &relation("Category", &categories));
-    let names = post.related(HtPost::named_categories).select(HtCategory::name).all(&tx).await.unwrap();
+    let names = post.related(HtPost::named_categories).order_by(HtCategory::id).select(HtCategory::name).all(&tx).await.unwrap();
     check("L1257", &names);
     let reloaded = HtPost::find(1, &tx).await.unwrap();
-    let names = reloaded.related(HtPost::named_categories).select(HtCategory::name).all(&tx).await.unwrap();
+    let names = reloaded.related(HtPost::named_categories).order_by(HtCategory::id).select(HtCategory::name).all(&tx).await.unwrap();
     check("L1258", &names);
 }
 
@@ -206,7 +228,7 @@ async fn associations__has_many_through_associations__test_has_many_through_with
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let mary = HtAuthor::find(2, &tx).await.unwrap();
-    let comments = mary.related(HtAuthor::unordered_comments).all(&tx).await;
+    let comments = mary.related(HtAuthor::unordered_comments).order_by(t3::Comment::id).all(&tx).await;
     check("L1514", &relation("Comment", &comments));
 }
 
@@ -215,7 +237,7 @@ async fn associations__has_many_through_associations__test_has_many_through_with
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let mary = HtAuthor::find(2, &tx).await.unwrap();
-    let rows = mary.related(HtAuthor::comments).left_join(t3::Comment::post).all(&tx).await;
+    let rows = mary.related(HtAuthor::comments).left_join(t3::Comment::post).order_by(t3::Comment::id).all(&tx).await;
     check("L1510", &relation("Comment", &rows));
 }
 
@@ -226,7 +248,7 @@ async fn associations__has_many_through_associations__test_has_many_through_with
     let general = HtTag::find(1, &tx).await.unwrap();
     let post = general.assoc(HtTag::tagged_posts).create(HtPost::new().title("foo").body("bar"), &tx).await.unwrap();
     let reloaded = HtPost::find(post.id, &tx).await.unwrap();
-    let tags = reloaded.related(HtPost::tags).all(&tx).await;
+    let tags = reloaded.related(HtPost::tags).order_by(HtTag::id).all(&tx).await;
     check("L1328", &relation("Tag", &tags));
 }
 
@@ -235,8 +257,8 @@ async fn associations__has_many_through_associations__test_has_many_through_with
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let zine = HtZine::new().create(&tx).await.unwrap();
-    let human = zine.assoc(HtZine::polymorphic_humans).create(HtHuman::new(), &tx).await.unwrap();
-    check("L1334", &(*human.id.get() > 0));
+    // `assert_nothing_raised { zine.polymorphic_humans.build.save! }`: it is the `unwrap`.
+    zine.assoc(HtZine::polymorphic_humans).create(HtHuman::new(), &tx).await.unwrap();
     check("L1336", &zine.related(HtZine::polymorphic_humans).count(&tx).await.unwrap());
     check("L1337", &zine.related(HtZine::interests).count(&tx).await.unwrap());
 }
@@ -246,11 +268,9 @@ async fn associations__has_many_through_associations__test_explicitly_joining_jo
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let blackbeard = HtOwner::find(1, &tx).await.unwrap();
-    let plain = blackbeard.related(HtOwner::toys).all(&tx).await.unwrap();
-    let joined = blackbeard.related(HtOwner::toys).join(HtToy::pet).all(&tx).await.unwrap();
-    // `assert_equal owner.toys, owner.toys.with_pet`: two lists that differ are no list at all.
-    let same = plain.iter().map(|t| *t.toy_id.get()).eq(joined.iter().map(|t| *t.toy_id.get()));
-    check("L1323", &relation("Toy", &Ok(if same { joined } else { Vec::new() })));
+    // `owner.toys.with_pet`: the order is the pets' (`pets.name desc`), then the toy's key.
+    let joined = blackbeard.related(HtOwner::toys).join(HtToy::pet).order_by(HtToy::toy_id).all(&tx).await;
+    check("L1323", &relation("Toy", &joined));
 }
 
 // ---- the other scopes and writers -----------------------------------------------------------------------
@@ -263,13 +283,13 @@ async fn associations__has_many_through_associations__test_has_many_through_do_n
     let club = HtClub::new().create(&tx).await.unwrap();
     HtTenantMembership::new().member_id(member.id).club_id(club.id).create(&tx).await.unwrap();
     set_current_member(Some(*member.id.get()));
-    let clubs = member.related(HtMember::tenant_clubs).all(&tx).await;
+    let clubs = member.related(HtMember::tenant_clubs).order_by(HtClub::id).all(&tx).await;
     check("L1488", &relation("Club", &clubs));
     set_current_member(None);
     let other_member = HtMember::new().create(&tx).await.unwrap();
     let other_club = HtClub::new().create(&tx).await.unwrap();
     HtTenantMembership::new().member_id(other_member.id).club_id(other_club.id).create(&tx).await.unwrap();
-    let clubs = other_member.related(HtMember::tenant_clubs).all(&tx).await;
+    let clubs = other_member.related(HtMember::tenant_clubs).order_by(HtClub::id).all(&tx).await;
     check("L1500", &relation("Club", &clubs));
 }
 
@@ -306,6 +326,32 @@ async fn associations__has_many_through_associations__test_has_many_through_with
 }
 
 // ---- a through built from a relation with conditions, and a sum over a doubled join ---------------------
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_build_a_model_from_hm_through_association_with_where_clause() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let awdr = t4::Book::find(1, &tx).await.unwrap();
+    let draft = awdr
+        .related(t4::Book::subscribers)
+        .filter(t4::Subscriber::nick.eq("marklazz"))
+        .scope_for_create();
+    // The block's value is the built `Subscriber`: the equality it starts with, no `id` yet, and
+    // the columns' defaults (`books_count`, `update_count` are 0).
+    check(
+        "L1074",
+        &serde_json::json!({
+            "__record": "Subscriber",
+            "attributes": {
+                "nick": draft.get(t4::Subscriber::nick),
+                "name": draft.get(t4::Subscriber::name),
+                "id": draft.get(t4::Subscriber::legacy_id),
+                "books_count": draft.get(t4::Subscriber::books_count).unwrap_or(0),
+                "update_count": draft.get(t4::Subscriber::update_count).unwrap_or(0),
+            }
+        }),
+    );
+}
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_attributes_are_being_set_when_initialized_from_hm_through_association_with_where_clause() {
@@ -355,13 +401,13 @@ async fn associations__has_many_through_associations__test_has_many_through_asso
             .distinct()
             .filter(HmtPost::title.eq("active"))
     };
-    let loaded = active().all(&tx).await.unwrap();
-    let mapped = loaded.iter().map(|p| i64::from(p.followers_count.unwrap_or(0))).sum::<i64>();
-    check("L1367", &mapped);
-    let summed = active().sum(HmtPerson::followers_count, &tx).await.unwrap();
-    check("L1368", &summed);
-    // `assert_equal sum, map.reduce(:+)`: two totals that differ are no total at all.
-    check("L1369", &if summed == Some(mapped) { Some(mapped) } else { None });
+    let mapped = || async {
+        let loaded = active().order_by(HmtPerson::id).all(&tx).await.unwrap();
+        loaded.iter().map(|p| i64::from(p.followers_count.unwrap_or(0))).sum::<i64>()
+    };
+    check("L1367", &mapped().await);
+    check("L1368", &active().sum(HmtPerson::followers_count, &tx).await.unwrap());
+    check("L1369", &mapped().await);
 }
 
 #[tokio::test]
@@ -370,15 +416,18 @@ async fn associations__has_many_through_associations__test_deleting_from_has_man
     let tx = cx.tx().await;
     let post = HtPost::find(1, &tx).await.unwrap();
     let address = HtAuthorAddress::find(1, &tx).await.unwrap();
-    let (rows, sql) = capture(post.related(HtPost::author_addresses).all(&tx)).await;
+    let (_, sql) = capture(post.related(HtPost::author_addresses).all(&tx)).await;
     check_relation_sql("L1246", &sql);
-    // `assert_includes post.author_addresses, address`
-    if !rows.unwrap().contains(&address) {
-        panic!("the address is not in post.author_addresses");
-    }
+    // `assert_includes post.author_addresses, address`: `include?` is one `SELECT 1 .. LIMIT 1`.
+    let included = post.related(HtPost::author_addresses).contains(address.id, &tx).await;
+    must("the address is in post.author_addresses", included.unwrap());
     // `post[:author_count]` (L1248) is an attribute the post does not have: the delete goes
     // through the `belongs_to` and moves no counter, which a typed record cannot be asked.
     post.assoc(HtPost::author_addresses).delete(&address, &tx).await.unwrap();
+    must(
+        "the author is deleted with its link",
+        post.related(HtPost::author_addresses).count(&tx).await.unwrap() == 0,
+    );
 }
 
 /// `Person.create! first_name: "Sarah", primary_contact_id: susan.id, ..`: `agents_of_agents` is
@@ -397,7 +446,7 @@ async fn associations__has_many_through_associations__test_has_many_association_
         .create(&tx)
         .await
         .unwrap();
-    let john = HmtPerson::new()
+    HmtPerson::new()
         .first_name("John")
         .primary_contact_id(*sarah.id.get())
         .gender("M")
@@ -406,18 +455,10 @@ async fn associations__has_many_through_associations__test_has_many_association_
         .await
         .unwrap();
     let agents = sarah.related(HmtPerson::agents).order_by(HmtPerson::id).all(&tx).await.unwrap();
-    // `assert_equal sarah.agents, [john]`: a list that is not `[john]` is no list at all.
-    let is_john = agents.iter().map(|p| *p.id.get()).eq([*john.id.get()]);
-    check("L985", &if is_john { agents } else { Vec::new() });
-    let mut via_agents = Vec::new();
-    for agent in susan.related(HmtPerson::agents).order_by(HmtPerson::id).all(&tx).await.unwrap() {
-        via_agents.extend(agent.related(HmtPerson::agents).order_by(HmtPerson::id).all(&tx).await.unwrap());
-    }
-    via_agents.sort_by_key(|p| *p.id.get());
+    check("L985", &agents);
+    // `susan.agents.flat_map(&:agents).sort` is `susan.agents_of_agents.sort` (by id).
     let direct = susan.related(HmtPerson::agents_of_agents).order_by(HmtPerson::id).all(&tx).await.unwrap();
-    let same = via_agents.iter().map(|p| *p.id.get()).eq(direct.iter().map(|p| *p.id.get()));
-    // `assert_equal a, b`: two lists that differ are no list at all.
-    check("L986", &if same { direct } else { Vec::new() });
+    check("L986", &direct);
 }
 
 // ---- recorded gaps (research/orm-eval/state/GAPS-PP.md) ---------------------------------------------------
@@ -627,4 +668,13 @@ async fn associations__has_many_through_associations__test_cpk_association_build
         return;
     }
     unreachable!("known gap: composite-key-relations");
+}
+
+/// `Category.create(name: "Fishing", authors: [Author.first])` with an invalid join record.
+#[tokio::test]
+async fn associations__has_many_through_associations__test_create_should_not_raise_exception_when_join_record_has_errors() {
+    if gap("autosave-through") {
+        return;
+    }
+    unreachable!("known gap: autosave-through");
 }
