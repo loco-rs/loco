@@ -50,7 +50,7 @@ let some: Vec<Customer> = Customer::find_many([4, 1, 10], db).await?;
 let first: Option<Customer> = Customer::first(db).await?;
 let newest: Option<Customer> = Customer::query().order_by(Customer::created_at).last(db).await?;
 
-// find_by: the first row matching a condition.
+// find_by: any one row matching a condition (Rails `where(..).take`: LIMIT 1, no ORDER BY).
 let lifo: Option<Customer> = Customer::find_by(Customer::first_name.eq("Lifo"), db).await?;
 
 // one: exactly one row, or Err(NotFound) / Err(MultipleRows). Rails `sole`.
@@ -3937,6 +3937,7 @@ fails with `plain_items.owner_id can't be blank` (filed under the relation's nam
 `tests/na_features.rs` runs this page on SQLite and Postgres (`guide_na_page`).
 
 
+
 ## 97. Scoped relations under an alias, and a relation joined twice (IJ, D195)
 
 Rails aliases the second read of a table itself (`welcome_posts_authors`, `follower_favorite_reference_jobs_friendships`) and
@@ -4095,6 +4096,36 @@ A value is `T` for a column that is never NULL and `Option<T>` for one that can 
 integer column is a `NUMERIC` on Postgres and a `REAL` on SQLite: `CAST(.. AS DOUBLE PRECISION)` reads
 the same on both, or read a `Decimal`. `tests/fc_raw_features.rs` runs this page on SQLite and
 Postgres (`guide_with_values`).
+
+## 101. `new`, `build` and `first_or_initialize` on a relation, `find_or_create_by` that survives a race (RT, D199)
+
+`Query::build(new)` is Rails' `relation.new(attrs)`: an unsaved row that starts as `Query::create`
+would start it (the values you give, over `create_with`, over the query's equality conditions). It is a
+`Built<M>`: it reads what it holds (`get(Model::column)`), checks the model's `#[validate]` rules
+(`validate()`, Rails `valid?`), and `create(db)` writes it. `build_many` is `relation.new([..])`.
+`first_or_initialize(new, db)` and `find_or_initialize_by(condition, new, db)` answer an `OrNew<M>`:
+`Found(row)`, or `New(built)` when nothing matched (`is_new()` is Rails `new_record?`). `find_or_initialize_by`
+reads with no implicit order (Rails `find_by`), `first_or_initialize` orders by the key (Rails `first`).
+
+`find_or_create_by` is Rails' `find_by(..) || create_or_find_by(..)` (`relation.rb`): it reads first with no implicit order, and when it inserts a
+row that another transaction committed in between, the unique violation is answered by reading that
+row back, not an error. `Grouped::records()` reads a grouped query as whole records (Rails
+`Post.group(:id)`: `SELECT posts.* .. GROUP BY posts.id`); on PostgreSQL the grouping must cover the key.
+
+```rust,ignore
+// `Bird.where(color: "green").new([{ name: "parrot" }, { name: "canary" }])`
+let birds = Bird::filter(Bird::color.eq("green"))
+    .build_many([Bird::new().name("parrot"), Bird::new().name("canary")]);
+assert_eq!(birds[0].get(Bird::color), Some("green".to_owned()));
+// `Bird.where(color: "green").first_or_initialize` is not valid: `validates_presence_of :name`
+let blank = Bird::filter(Bird::color.eq("green")).first_or_initialize(Bird::new(), db).await?;
+assert!(blank.is_new());
+blank.validate().unwrap_err();
+// `Post.where(title: t).having(id: 1).group(:id)`
+let rows = Post::filter(Post::title.eq(t)).having(Post::id.eq(id)).group_by(Post::id).records().all(db).await?;
+```
+
+`tests/rt_features.rs` runs this page on SQLite and, with `ORM_PG_URL`, on PostgreSQL.
 
 ## 103. A draft that reads back, and a hook that writes
 

@@ -46,14 +46,19 @@ You are the coordinator of the Loco ORM build. Run `/orm-resume` and follow this
     - AB: autosave, belongs_to. D200 §102, session_01GMTETiprYfLdyRa6D2r6Jp.
   - 04:03: IJ verify green (2778/2825) and pushed; CD accepted round 2 and merged locally (3def7a7), verify bex9uh157 (scratchpad v-cd.txt) = numbered verify 50 (IJ+CD). RQ sent back round 1.
     - HM: has_many_associations. D201 §104, session_01GMTETfgbNgkAH8Tv23e6wj.
-  - 04:36: verify 50 green (2813/2860; IJ+CD), pushed, status page 1796622227-c7d6. RQ accepted round 2 and merged locally (0e8c30d), verify b4fyh1pp9 (scratchpad v-rq.txt). FC sent back round 1 (guide §100 + §103).
+  - 04:36: verify 50 green (2813/2860; IJ+CD), pushed, status page 1796625037-92b5. RQ accepted round 2 and merged locally (0e8c30d), verify b4fyh1pp9 (scratchpad v-rq.txt). FC sent back round 1 (guide §100 + §103).
   - 05:20: verify 51 green (RQ; 2858/2905), pushed. RT sent back (ruling D199: find_by = take; find_or_create_by objection withdrawn, Rails 8.1 relation.rb:231).
     - HT: has_many_through. D202 §105, session_01GMTETfg1tvUpDbwGH2o9Q9.
   - 05:10: FC accepted round 2, merged locally (53b8909), verify b9944fkol (scratchpad v-fc.txt).
   - 05:35: HM sent back round 1. Ruling: new na(R17) rows cite D61 (D60 superseded) with spec:12.<n> or spec:type-guaranteed:<x>. AB sent back to reconcile its duplicate morph counter_cache with CD.
   - 05:55: verify 52 green (FC; 2909/2958), pushed.
-  - Running: RT, AB, HM (round 1 fixes), HT. Next: D203, §106.
-- 01:35: Verify 48 is GREEN after the EN merge. KPI 2: sqlite 2690/3898 (69.0%), pg 2738/3940 (69.5%). KPI 4: 0 of 3519. KPI 5: 159/159. The status page is republished (1796622227-c7d6).
+    - EG: eager_test. D203 §106, session_01GMTETjnPEtHRtnhbWvwXzq.
+  - 05:53: RT accepted round 2 (oracle rails_skipped narrowed to tag adapter:other-only), merged locally 6d95792, verify bcqgclz9e (scratchpad v-rt.txt).
+  - 06:40: verify 53 green (RT; 2943/2994), pushed. AB sent back round 2.
+  - 06:35: HT reported; it overlaps AB (through-unlink counter) and HM (relation-scope unscope). Review picks the canonical version; AB/HM told to hold those items. Lesson: parallel units add framework features independently; briefs should list open units' framework work.
+  - 06:37: OWNER DECISION PENDING: adding a `colleges` table to oracle/schema/*.sql changes protected oracle/TRACES.sha256 (HM's session was refused the edit; coordinator did not do it either). HM re-gaps the row as harness-schema-colleges until the owner approves.
+  - Running: AB (round 2 fixes), HM (round 1 fixes), HT (review), EG. Next: D204, §107.
+- 01:35: Verify 48 is GREEN after the EN merge. KPI 2: sqlite 2690/3898 (69.0%), pg 2738/3940 (69.5%). KPI 4: 0 of 3519. KPI 5: 159/159. The status page is republished (1796625037-92b5).
   - SC (D193) is sent back. The oracle expected_of masking must be gated: a timestamp attribute, on a flagged row, with a non-null string value. SC also owes oracle unit tests and a full-suite tally against verify 47. The rest is test fixes plus 3-4 cheap inverse ports.
   - NA (D194) is sent back: the assert_empty value checks, the negative presence case, and the na justifications.
   - TX (D192) and IJ (D195) are porting. Next: D196, §98.
