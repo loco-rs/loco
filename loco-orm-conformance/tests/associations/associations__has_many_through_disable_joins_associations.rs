@@ -8,7 +8,7 @@
 //! plucks from the load as Rails did (statements before the final read, then the read).
 use crate::common::relation;
 use loco_orm_conformance::ar::dj::{
-    Author, Comment, CpkAuthor, CpkBook, CpkOrder, Member, MemberType, Post, Rating,
+    Author, Comment, CommentPlain, CpkAuthor, CpkBook, CpkOrder, Member, MemberType, Post, Rating,
 };
 use loco_orm_conformance::prelude::*;
 
@@ -36,8 +36,8 @@ async fn setup(tx: &Transaction<'_>) -> World {
     let post2 = Post::new().author_id(author.id).title("title").body("body").create(tx).await.unwrap();
     let member2 = Member::new().member_type_id(member_type.id).create(tx).await.unwrap();
     Comment::new().post_id(post2.id).body("text").origin(member2.id).create(tx).await.unwrap();
-    let rating1 = Rating::new().comment_id(Some(comment.id)).value(8).create(tx).await.unwrap();
-    let rating2 = Rating::new().comment_id(Some(comment.id)).value(9).create(tx).await.unwrap();
+    let rating1 = Rating::new().comment_id(Some(Id::new(*comment.id.get()))).value(8).create(tx).await.unwrap();
+    let rating2 = Rating::new().comment_id(Some(Id::new(*comment.id.get()))).value(9).create(tx).await.unwrap();
     World { author, post, post2, member, member2, rating1, rating2 }
 }
 
@@ -60,12 +60,6 @@ fn queries(key: &str, sql: &Sql) {
     check(key, &sql.statements.len());
     check(&format!("{key}/1:assert_equal"), &sql.statements.len());
     csql(key, sql);
-}
-
-fn ids(rows: &[Comment]) -> Vec<i64> {
-    let mut ids: Vec<i64> = rows.iter().map(|c| *c.id.get()).collect();
-    ids.sort_unstable();
-    ids
 }
 
 #[tokio::test]
@@ -97,15 +91,15 @@ async fn associations__has_many_through_disable_joins_associations__test_pluck_o
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let w = setup(&tx).await;
-    let pluck = |rows: Vec<Id<Comment>>| {
+    let pluck = |rows: Vec<Id<CommentPlain>>| {
         let mut ids: Vec<i64> = rows.iter().map(|i| *i.get()).collect();
         ids.sort_unstable();
         ids
     };
-    let (rows, sql) = capture(w.author.related(Author::no_joins_comments).select(Comment::id).all(&tx)).await;
+    let (rows, sql) = capture(w.author.related(Author::no_joins_comments).select(CommentPlain::id).all(&tx)).await;
     check("L52", &pluck(rows.unwrap()));
     queries("L53", &sql);
-    let (_, sql) = capture(w.author.related(Author::comments).select(Comment::id).all(&tx)).await;
+    let (_, sql) = capture(w.author.related(Author::comments).select(CommentPlain::id).all(&tx)).await;
     queries("L54", &sql);
 }
 
@@ -114,16 +108,16 @@ async fn associations__has_many_through_disable_joins_associations__test_pluck_o
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let w = setup(&tx).await;
-    let pluck = |rows: Vec<Id<Comment>>| {
+    let pluck = |rows: Vec<Id<CommentPlain>>| {
         let mut ids: Vec<i64> = rows.iter().map(|i| *i.get()).collect();
         ids.sort_unstable();
         ids
     };
-    let q = w.author.related(Author::no_joins_comments_with_foreign_key).select(Comment::id);
+    let q = w.author.related(Author::no_joins_comments_with_foreign_key).select(CommentPlain::id);
     let (rows, sql) = capture(q.all(&tx)).await;
     check("L58", &pluck(rows.unwrap()));
     queries("L59", &sql);
-    let (_, sql) = capture(w.author.related(Author::comments_with_foreign_key).select(Comment::id).all(&tx)).await;
+    let (_, sql) = capture(w.author.related(Author::comments_with_foreign_key).select(CommentPlain::id).all(&tx)).await;
     queries("L60", &sql);
 }
 

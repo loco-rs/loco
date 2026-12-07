@@ -8,10 +8,10 @@ use loco_orm::prelude::*;
 /// `Author` (`author.rb`): the joined and the `disable_joins` through relations.
 #[model(table = "authors")]
 #[has_many(posts: Post, foreign_key = author_id)]
-#[has_many(comments: Comment, through = posts, source = comments)]
-#[has_many(no_joins_comments: Comment, through = posts, source = comments, disable_joins)]
-#[has_many(comments_with_foreign_key: Comment, through = posts, source = comments)]
-#[has_many(no_joins_comments_with_foreign_key: Comment, through = posts, source = comments, disable_joins)]
+#[has_many(comments: CommentPlain, through = posts, source = plain_comments)]
+#[has_many(no_joins_comments: CommentPlain, through = posts, source = plain_comments, disable_joins)]
+#[has_many(comments_with_foreign_key: CommentPlain, through = posts, source = plain_comments)]
+#[has_many(no_joins_comments_with_foreign_key: CommentPlain, through = posts, source = plain_comments, disable_joins)]
 #[has_many(comments_with_order: Comment, through = posts, source = comments,
     scope = |q| q.order_by(Comment::post_id.desc()))]
 #[has_many(members: Member, through = comments_with_order, source = origin, source_type = Member)]
@@ -41,6 +41,7 @@ crate::ser_model!(Author);
 #[model(table = "posts")]
 #[belongs_to(author: Author)]
 #[has_many(comments: Comment, foreign_key = post_id)]
+#[has_many(plain_comments: CommentPlain, foreign_key = post_id)]
 pub struct Post {
     pub id: Id<Post>,
     pub author_id: Option<Id<Author>>,
@@ -69,7 +70,6 @@ crate::ser_model!(Post);
 /// `Comment` (`comment.rb`): `belongs_to :origin, polymorphic: true`, `has_many :ratings`.
 #[model(table = "comments")]
 #[belongs_to(post: Post)]
-#[has_many(ratings: Rating, foreign_key = comment_id)]
 pub struct Comment {
     pub id: Id<Comment>,
     pub post_id: Id<Post>,
@@ -98,12 +98,46 @@ pub struct Comment {
 }
 crate::ser_model!(Comment);
 
+
+/// `Comment` read without its polymorphic `origin`: the columns in the schema's order
+/// (`origin_id`, `origin_type`), which is what a `SELECT comments.*` of Rails means.
+#[model(table = "comments")]
+#[belongs_to(post: Post)]
+#[has_many(ratings: Rating, foreign_key = comment_id)]
+pub struct CommentPlain {
+    pub id: Id<CommentPlain>,
+    pub post_id: Id<Post>,
+    pub body: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    #[column(default)]
+    pub label: Option<i32>,
+    #[column(default)]
+    pub tags_count: Option<i32>,
+    #[column(default)]
+    pub children_count: Option<i32>,
+    pub parent_id: Option<i32>,
+    pub author_type: Option<String>,
+    pub author_id: Option<i64>,
+    pub resource_id: Option<String>,
+    pub resource_type: Option<String>,
+    pub origin_id: Option<i32>,
+    pub origin_type: Option<String>,
+    pub developer_id: Option<i32>,
+    #[timestamp(none)]
+    pub updated_at: Option<NaiveDateTime>,
+    pub deleted_at: Option<NaiveDateTime>,
+    pub comments: Option<i32>,
+    pub company: Option<i32>,
+}
+crate::ser_model!(CommentPlain);
+
 /// `Rating` (`rating.rb`).
 #[model(table = "ratings")]
-#[belongs_to(comment: Comment)]
+#[belongs_to(comment: CommentPlain)]
 pub struct Rating {
     pub id: Id<Rating>,
-    pub comment_id: Option<Id<Comment>>,
+    pub comment_id: Option<Id<CommentPlain>>,
     pub value: Option<i32>,
 }
 crate::ser_model!(Rating);
