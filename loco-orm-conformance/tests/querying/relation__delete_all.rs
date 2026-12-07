@@ -31,6 +31,41 @@ async fn authors(tx: &Transaction<'_>) -> loco_orm::Result<i64> {
     RqAuthor::query().count(tx).await
 }
 
+/// The ids of every author, in id order.
+async fn author_ids(tx: &Transaction<'_>) -> Vec<i64> {
+    let rows = RqAuthor::query()
+        .order_by(RqAuthor::id.asc())
+        .all(tx)
+        .await
+        .unwrap();
+    rows.iter().map(|a| *a.id.get()).collect()
+}
+
+/// The ids of every pet, in id order.
+async fn pet_ids(tx: &Transaction<'_>) -> Vec<i64> {
+    let rows = RqPet::query()
+        .order_by(RqPet::pet_id.asc())
+        .all(tx)
+        .await
+        .unwrap();
+    rows.iter().map(|p| *p.pet_id.get()).collect()
+}
+
+/// The ids of every post, in id order.
+async fn post_ids(tx: &Transaction<'_>) -> Vec<i64> {
+    let rows = RqPost::query()
+        .order_by(RqPost::id.asc())
+        .all(tx)
+        .await
+        .unwrap();
+    rows.iter().map(|p| *p.id.get()).collect()
+}
+
+/// `all` without the rows in `gone`.
+fn without<T: PartialEq + Clone>(all: &[T], gone: &[T]) -> Vec<T> {
+    all.iter().filter(|x| !gone.contains(x)).cloned().collect()
+}
+
 /// `Post.count`.
 async fn posts(tx: &Transaction<'_>) -> loco_orm::Result<i64> {
     RqPost::query().count(tx).await
@@ -68,10 +103,14 @@ async fn relation__delete_all__test_delete_all() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let before = authors(&tx).await.unwrap();
+    let ids_before = author_ids(&tx).await;
     let deleted = davids().delete_all(&tx).await;
     let after = authors(&tx).await.unwrap();
     check("L36/0:assert_equal", &deleted.map(n));
     check("L36", &(after - before));
+    // The rows left are every author but David.
+    let david = vec![fixtures::authors::DAVID];
+    assert_eq!(author_ids(&tx).await, without(&ids_before, &david));
 }
 
 #[tokio::test]
@@ -82,7 +121,7 @@ async fn relation__delete_all__test_delete_all_loaded() {
     let before = authors(&tx).await.unwrap();
     let deleted = davids().delete_all(&tx).await;
     let after = authors(&tx).await.unwrap();
-    deleted.unwrap();
+    assert_eq!(deleted.unwrap(), 1);
     check("L63", &(after - before));
     // `davids.to_a` after `delete_all` reads again (a loaded relation stays loaded, L66).
     check("L65", &davids().order_by(RqAuthor::id).all(&tx).await);
@@ -103,10 +142,13 @@ async fn relation__delete_all__test_delete_all_with_group_by_and_having() {
         .unwrap();
     check("L72", &n(to_delete.len() as u64));
     let before = posts(&tx).await.unwrap();
+    let ids_before = post_ids(&tx).await;
     let deleted = most_commented(2).delete_all(&tx).await;
     let after = posts(&tx).await.unwrap();
-    deleted.unwrap();
+    assert_eq!(deleted.unwrap(), to_delete.len() as u64);
     check("L74", &(after - before));
+    let gone: Vec<i64> = to_delete.iter().map(|id| *id.get()).collect();
+    assert_eq!(post_ids(&tx).await, without(&ids_before, &gone));
     // `deleted_post.reload` raises `RecordNotFound` for each of the three.
     check_err("L79#0", &RqPost::find(to_delete[0], &tx).await);
     check_err("L79#1", &RqPost::find(to_delete[1], &tx).await);
@@ -157,6 +199,14 @@ async fn relation__delete_all__test_delete_all_with_joins_and_where_part_is_hash
             .filter(RqToy::name.eq("Bone"))
     };
     check("L107", &pets().exists(&tx).await);
+    let ids_before = pet_ids(&tx).await;
+    let gone: Vec<i64> = pets()
+        .all(&tx)
+        .await
+        .unwrap()
+        .iter()
+        .map(|p| *p.pet_id.get())
+        .collect();
     let (done, sql) = capture(async {
         let count = pets().count(&tx).await?;
         let deleted = pets().delete_all(&tx).await?;
@@ -173,6 +223,9 @@ async fn relation__delete_all__test_delete_all_with_joins_and_where_part_is_hash
         sql.statements.last().unwrap(),
         r#"SELECT "pets"\."pet_id""#,
     );
+    // Only the pets with a "Bone" are gone.
+    assert_eq!(pet_ids(&tx).await, without(&ids_before, &gone));
+    assert!(!gone.is_empty());
 }
 
 #[tokio::test]
@@ -186,10 +239,20 @@ async fn relation__delete_all__test_delete_all_with_joins_and_where_part_is_not_
             .filter(RqToy::name.eq("Bone"))
     };
     check("L122", &pets().exists(&tx).await);
+    let ids_before = pet_ids(&tx).await;
+    let gone: Vec<i64> = pets()
+        .all(&tx)
+        .await
+        .unwrap()
+        .iter()
+        .map(|p| *p.pet_id.get())
+        .collect();
     let count = pets().count(&tx).await;
     let deleted = pets().delete_all(&tx).await;
     check("L123#0", &count);
     check("L123#0", &deleted.map(n));
+    assert_eq!(pet_ids(&tx).await, without(&ids_before, &gone));
+    assert!(!gone.is_empty());
 }
 
 #[tokio::test]
@@ -202,10 +265,20 @@ async fn relation__delete_all__test_delete_all_with_left_joins() {
             .filter(RqToy::name.eq("Bone"))
     };
     check("L129", &pets().exists(&tx).await);
+    let ids_before = pet_ids(&tx).await;
+    let gone: Vec<i64> = pets()
+        .all(&tx)
+        .await
+        .unwrap()
+        .iter()
+        .map(|p| *p.pet_id.get())
+        .collect();
     let count = pets().count(&tx).await;
     let deleted = pets().delete_all(&tx).await;
     check("L130#0", &count);
     check("L130#0", &deleted.map(n));
+    assert_eq!(pet_ids(&tx).await, without(&ids_before, &gone));
+    assert!(!gone.is_empty());
 }
 
 #[tokio::test]
@@ -220,10 +293,23 @@ async fn relation__delete_all__test_delete_all_with_includes() {
             .filter(RqToy::name.eq("Bone"))
     };
     check("L136", &pets().exists(&tx).await);
+    let ids_before = pet_ids(&tx).await;
+    // The pets the relation selects (the eager load's join, read as a plain left join).
+    let gone: Vec<i64> = RqPet::query()
+        .left_join(RqPet::toys)
+        .filter(RqToy::name.eq("Bone"))
+        .all(&tx)
+        .await
+        .unwrap()
+        .iter()
+        .map(|p| *p.pet_id.get())
+        .collect();
     let count = pets().count(&tx).await;
     let deleted = pets().delete_all(&tx).await;
     check("L137#0", &count);
     check("L137#0", &deleted.map(n));
+    assert_eq!(pet_ids(&tx).await, without(&ids_before, &gone));
+    assert!(!gone.is_empty());
 }
 
 #[tokio::test]
@@ -287,5 +373,25 @@ async fn relation__delete_all__test_delete_all_composite_model_with_join_subquer
     let join_scope = RqCpkOrder::query()
         .join_on::<RqOrderAgreement, _, _>(RqOrderAgreement::order_id.eq(RqCpkOrder::id))
         .filter(RqOrderAgreement::signature.eq(agreement.signature.clone().unwrap()));
+    let keys = || async {
+        let rows = RqCpkOrder::query()
+            .order_by((RqCpkOrder::shop_id.asc(), RqCpkOrder::id.asc()))
+            .all(&tx)
+            .await
+            .unwrap();
+        rows.iter().map(|o| (o.shop_id, o.id)).collect::<Vec<_>>()
+    };
+    let keys_before = keys().await;
+    let gone: Vec<(i32, i64)> = join_scope
+        .clone()
+        .all(&tx)
+        .await
+        .unwrap()
+        .iter()
+        .map(|o| (o.shop_id, o.id))
+        .collect();
     check("L163", &join_scope.delete_all(&tx).await.map(n));
+    // Every order the join selects (whole keys) is gone, the others stay.
+    assert_eq!(keys().await, without(&keys_before, &gone));
+    assert!(!gone.is_empty());
 }

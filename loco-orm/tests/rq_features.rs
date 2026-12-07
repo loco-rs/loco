@@ -177,6 +177,12 @@ async fn guide_in_order_of_page(db: &Db) -> Result<()> {
         .all(db)
         .await?;
     assert_eq!(titles(all), ["D", "A", "B", "C"]);
+    // Unfiltered with no values: Rails returns `none` before it looks at the filter.
+    let nothing = Book::query()
+        .in_order_of_unfiltered(Book::format, Vec::<String>::new())
+        .all(db)
+        .await?;
+    assert!(nothing.is_empty());
     // After an order that is already set.
     let after = Book::query()
         .order_by(Book::title.desc())
@@ -203,6 +209,48 @@ async fn guide_composite_delete_page(db: &Db) -> Result<()> {
         .await?;
     assert_eq!(left.len(), 1);
     assert_eq!((left[0].shop_id, left[0].id), (1, 2));
+    Ok(())
+}
+
+/// `Author.distinct.delete_all` and a CTE relation's `delete_all` select rows that are not rows of
+/// the table: refused as `Unsupported` (Rails: `ActiveRecordError`).
+async fn guide_unpermitted_delete_page(db: &Db) -> Result<()> {
+    let distinct = Book::query().distinct().delete_all(db).await;
+    assert!(
+        matches!(distinct, Err(Error::Unsupported { .. })),
+        "distinct: {distinct:?}"
+    );
+    let cte = Query::<Book>::cte(Book::query().select((Book::id, Book::title, Book::format)));
+    let from_cte = cte.delete_all(db).await;
+    assert!(
+        matches!(from_cte, Err(Error::Unsupported { .. })),
+        "cte: {from_cte:?}"
+    );
+    assert_eq!(Book::query().count(db).await?, 4);
+    Ok(())
+}
+
+/// `update_all` over a composite key through a join, then `group_by(..).having(..).delete_all`
+/// (run after `guide_composite_delete_page`, which leaves the order `(1, 2)`).
+async fn guide_grouped_and_composite_page(db: &Db) -> Result<()> {
+    // `(shop_id, id) IN (SELECT shop_id, id FROM .. JOIN ..)` writes the one order bob signed.
+    let updated = Order::query()
+        .join_on::<Agreement, _, _>(Agreement::order_id.eq(Order::id))
+        .filter(Agreement::signature.eq("bob"))
+        .change()
+        .status("shipped")
+        .update_all(db)
+        .await?;
+    assert_eq!(updated, 1);
+    let after = Order::query().all(db).await?;
+    assert_eq!(after.len(), 1);
+    assert_eq!(after[0].status, "shipped");
+    // Grouped by the whole key and kept when `MAX(id) >= 2`: that order goes.
+    let grouped = Order::query()
+        .group_by((Order::shop_id, Order::id))
+        .having(max(Order::id).ge(2));
+    assert_eq!(grouped.delete_all(db).await?, 1);
+    assert_eq!(Order::query().count(db).await?, 0);
     Ok(())
 }
 
@@ -279,7 +327,9 @@ async fn sqlite() -> Result<()> {
     seed(&db, &SQLITE_DDL).await?;
     guide_excluding_page(&db).await?;
     guide_in_order_of_page(&db).await?;
-    guide_composite_delete_page(&db).await
+    guide_unpermitted_delete_page(&db).await?;
+    guide_composite_delete_page(&db).await?;
+    guide_grouped_and_composite_page(&db).await
 }
 
 #[tokio::test]
@@ -292,7 +342,9 @@ async fn postgres() -> Result<()> {
     seed(&db, &POSTGRES_DDL).await?;
     guide_excluding_page(&db).await?;
     guide_in_order_of_page(&db).await?;
+    guide_unpermitted_delete_page(&db).await?;
     guide_composite_delete_page(&db).await?;
+    guide_grouped_and_composite_page(&db).await?;
     for statement in [
         "DROP TABLE rq_agreements",
         "DROP TABLE rq_orders",

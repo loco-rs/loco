@@ -50,9 +50,9 @@ mod relation;
 mod relation__and {}
 /// `relation/delegation_test.rb`: 4 manifest rows, 0 `port`.
 mod relation__delegation {}
-/// `relation/delete_all_test.rb`: 15 manifest rows, 13 `port`.
+/// `relation/delete_all_test.rb`: 15 manifest rows, 12 `port`.
 mod relation__delete_all;
-/// `relation/field_ordered_values_test.rb`: 15 manifest rows, 12 `port`.
+/// `relation/field_ordered_values_test.rb`: 15 manifest rows, 10 `port`.
 mod relation__field_ordered_values;
 /// `relation/load_async_test.rb`: 39 manifest rows, 0 `port`.
 mod relation__load_async;

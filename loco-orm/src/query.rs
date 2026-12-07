@@ -480,7 +480,7 @@ impl<M: Model, S, L> Query<M, S, L> {
             .map(|v| crate::expr::NullSafe::null_safe_node(v).0)
             .collect();
         if values.is_empty() {
-            return if filter { self.none() } else { self };
+            return self.none();
         }
         let is_null = |node: &Node| matches!(node, Node::Bind(Bind::Null(_)));
         if filter {
@@ -1482,7 +1482,9 @@ impl<S, M: Writable> Grouped<S, M> {
     }
 
     /// Delete every row of every group that survives `HAVING`, and answer how many rows
-    /// went: `DELETE FROM t WHERE key IN (SELECT key .. GROUP BY .. HAVING ..)` (D196).
+    /// went: `DELETE FROM t WHERE key IN (SELECT key .. GROUP BY .. HAVING ..)` (D196). Group by
+    /// the key (or a column the key follows): grouping by another column selects an arbitrary
+    /// row of each group on SQLite and is refused by Postgres, as it is in Rails.
     pub async fn delete_all<E>(self, db: &E) -> Result<u64>
     where
         E: Executor + Suits<M::Write>,

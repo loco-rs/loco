@@ -3880,7 +3880,7 @@ let siblings = Order::filter(Order::shop_id.eq(1)).excluding([&order]);   // com
 `in_order_of(column, values)` keeps the rows whose column is one of the values and orders them as
 the values are listed (`WHERE c IN (..) ORDER BY CASE WHEN c = v1 THEN 1 WHEN c = v2 THEN 2 END`),
 after any order already set. A `None` value is the NULL rows. No values match no row.
-`in_order_of_unfiltered` (Rails `filter: false`) has no `WHERE`: an unlisted row stays and sorts last.
+`in_order_of_unfiltered` (Rails `filter: false`) has no `WHERE`: an unlisted row stays and sorts last; with no values it too matches no row.
 The column may be an expression (`arithmetic(Post::id, Arith::Mul, 2)`) or a column of a common table.
 A value outside the column's integer type does not compile, so Rails' out-of-range rows have no
 counterpart.
