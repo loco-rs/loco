@@ -1098,5 +1098,5 @@ area = "arel"
 ruby = "test_comment appends a comment to the generated query"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "deferred(annotate)"
-tags = ["g2:was:na(R12)"]
+status = "port"
+tags = ["g2:was:na(R12)", "ql:was:deferred(annotate)"]

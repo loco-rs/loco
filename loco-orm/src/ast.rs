@@ -366,7 +366,7 @@ impl Node {
     }
 
     /// Every column reference inside this node, in order, without descending into subqueries.
-    fn columns_of(&self) -> Vec<Self> {
+    pub(crate) fn columns_of(&self) -> Vec<Self> {
         let mut out = Vec::new();
         self.collect_columns(&mut out);
         out
@@ -484,6 +484,9 @@ pub struct JoinAst {
     pub table: &'static str,
     /// `table AS alias`: the name the joined table goes by (D79).
     pub alias: Option<&'static str>,
+    /// The plural name of the relation this join follows, as Rails' `reflection.plural_name`
+    /// (`None` for an explicit `join_on`); an alias for a taken table is built from it (D214).
+    pub assoc: Option<&'static str>,
     pub on: Node,
 }
 
@@ -946,4 +949,8 @@ pub struct Statement {
     pub skip_cache: bool,
     /// The statement runs for a `load_async` handle: its event says `is_async()` (D235).
     pub asynchronous: bool,
+    /// An internal read (the schema cache behind a validation, D230): it is neither
+    /// reported to `on_statement` hooks nor tagged by query logs, as Rails' `SCHEMA`
+    /// statements are left out of its query counts.
+    pub internal: bool,
 }

@@ -54,6 +54,7 @@ impl RawExecute {
             reports: Vec::new(),
             skip_cache: false,
             asynchronous: false,
+            internal: false,
             sql: self.sql.into(),
             binds: self.binds,
         })
@@ -202,6 +203,7 @@ impl<T: FromRow> RawQuery<T> {
                 reports: Vec::new(),
                 skip_cache: false,
                 asynchronous: false,
+                internal: false,
                 sql: self.sql.into(),
                 binds: self.binds,
             })

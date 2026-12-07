@@ -194,6 +194,7 @@ fn stmt(sql: impl Into<String>, binds: Vec<Bind>) -> Statement {
         reports: Vec::new(),
         skip_cache: false,
         asynchronous: false,
+        internal: false,
         sql: crate::ast::SqlText::from(sql.into()),
         binds,
     }
@@ -893,6 +894,8 @@ impl<'a> Migrator<'a> {
                 restored?;
             }
         }
+        // Rails clears the schema cache after a migration: what an index check read is stale.
+        self.db.clear_schema_cache();
         if !ran? {
             return Ok(None);
         }

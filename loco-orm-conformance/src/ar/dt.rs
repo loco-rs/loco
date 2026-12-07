@@ -207,3 +207,19 @@ pub struct DtBook {
     pub format_record: DtBookFormat,
 }
 crate::ser_model!(DtBook);
+
+// ---- delegated type over uuid keys and custom columns (PostgreSQL only) ----------------------------
+
+/// `UuidEntry`: `delegated_type :entryable, types: %w[UuidMessage UuidComment], primary_key: :uuid,
+/// foreign_key: :entryable_uuid`.
+#[model(table = "uuid_entries")]
+#[delegated_type(entryable(UuidMessage, UuidComment))]
+pub struct DtUuidEntry {
+    #[key]
+    pub uuid: Uuid,
+    #[morph_to(UuidMessage, UuidComment, foreign_key = entryable_uuid)]
+    pub entryable: DtUuidEntryEntryable,
+}
+crate::ser_model!(DtUuidEntry);
+
+use crate::schema::u::{UuidComment, UuidMessage};

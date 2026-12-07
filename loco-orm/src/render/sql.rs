@@ -69,6 +69,7 @@ impl<D: SqlDialect> SqlBuf<D> {
             reports: Vec::new(),
             skip_cache: false,
             asynchronous: false,
+            internal: false,
         }
     }
 

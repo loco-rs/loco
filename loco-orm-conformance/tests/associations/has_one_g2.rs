@@ -252,10 +252,41 @@ async fn associations__has_one_associations__test_has_one_for_new_record_owner_w
 #[tokio::test]
 async fn associations__has_one_associations__test_with_polymorphic_has_one_with_custom_columns_name(
 ) {
-    if gap("polymorphic-foreign-type") {
-        return;
+    use loco_orm_conformance::ar::hc;
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let post = hc::ImagePost::new()
+        .title("foo")
+        .body("bar")
+        .create(&tx)
+        .await
+        .unwrap();
+    let image = hc::Image::new().create(&tx).await.unwrap();
+    post.assoc(hc::ImagePost::main_image)
+        .set(&image, &tx)
+        .await
+        .unwrap();
+    let post = hc::ImagePost::find(post.id, &tx).await.unwrap();
+    check(
+        "L793",
+        &post
+            .related(hc::ImagePost::main_image)
+            .first(&tx)
+            .await
+            .unwrap(),
+    );
+    let image = hc::Image::query()
+        .with(hc::Image::imageable)
+        .filter(hc::Image::id.eq(image.id))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    // The loaded reference answers the post (a missing one is the value `null`, a mismatch).
+    match image.imageable() {
+        Some(hc::img::ImageableRecord::Post(post)) => check("L794", post),
+        None => check("L794", &Option::<i64>::None),
     }
-    unreachable!("known gap: polymorphic-foreign-type");
 }
 
 #[tokio::test]

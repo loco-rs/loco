@@ -1291,7 +1291,7 @@ through a `has_and_belongs_to_many` (D122, D146).
 
 `Graph::habtm(rel, x)` attaches a record to a `has_and_belongs_to_many` (saved as the relation's `autosave` says, then linked once; `Destroy` unlinks and keeps the row). A new owner also saves the stored records attached to it; a relation without `autosave` leaves an invalid new `belongs_to` parent, or an invalid child of a `validate = false` collection, unsaved (D164).
 
-`Graph::through(rel, x)` / `through_with(rel, x, join)` attach a record to a `has_many … through` over one plain link: the target is saved as `has_many` saves it, then one join row with both keys is written in the same save (once per pair); the join record's rules are checked first and a failure is the join relation's `is invalid`; `Destroy` removes the join rows. `Graph::save_saved` is `save` that also answers what the write changed. `Chain::autosave(Rel)` marks where a `has_one` / `has_many` / habtm / through autosave runs among `after_create` / `after_update` (a relation without a marker runs after the chain); `#[has_many(.., before_add = f, after_add = f, before_remove = f, after_remove = f)]` (also habtm) take `fn(Owner<Source>, Member<Target>) -> Result<()>` (`Owner::New` / `Member::New` for a record with no row), run on every `has_many` / through / habtm writer (`create`, `push`, `delete`, `destroy*`, `clear`, `replace`, `set_ids`) and on `Graph` attachments (both add callbacks at the attach under a new owner), and a `before_*` `Err` aborts; an `after_add` runs in the write's transaction. `Graph::attached(rel)` counts what a graph holds under a relation (D209).
+`Graph::through(rel, x)` / `through_with(rel, x, join)` attach a record to a `has_many … through` over one plain link: the target is saved as `has_many` saves it, then one join row with both keys is written in the same save (once per pair); the join record's rules are checked first and a failure is the join relation's `is invalid`; `Destroy` removes the join rows. `Graph::save_saved` is `save` that also answers what the write changed. `Chain::autosave(Rel)` marks where a `has_one` / `has_many` / habtm / through autosave runs among `after_create` / `after_update` (a relation without a marker runs after the chain); `#[has_many(.., before_add = f, after_add = f, before_remove = f, after_remove = f)]` (also habtm) take `fn(Owner<Source>, Member<Target>) -> Result<()>` (`Owner::New` / `Member::New` for a record with no row), run on every `has_many` / through / habtm writer (`create`, `push`, `delete`, `destroy*`, `clear`, `replace`, `set_ids`) and on `Graph` attachments (both add callbacks at the attach under a new owner), and a `before_*` `Err` aborts; an `after_add` runs in the write's transaction. `Graph::attached(rel)` counts what a graph holds under a relation, `Graph::detach(rel, shape)` takes back an unsaved attached create shape; `Member::New(values)` carries the columns of a record with no row (`values.get(Column)`) (D209).
 
 ### 5.2.3 Collection operations (D115)
 
@@ -1303,6 +1303,10 @@ other reads are `record.related(Rel).<verb>` (`count`, `exists`, `first`, `last`
 `Collection<R>` (was `Loaded<R>`) is the explicit loaded collection (`load`, `reload`, `reset`, `size`, `append`,
 `remove`); no proxy holds or fills one. `Query::find_each` / `find_in_batches` walk the key
 in batches. `Dependent` is in the prelude.
+
+### 5.2.4 Nested habtm, `set_ids` in the update, polymorphic columns, aggregates (D223)
+
+- `nested(..)` on a `has_and_belongs_to_many` (D223): a new entry inserts the target and its join row, an `id` updates that target among the owner's linked ones (`Error::NestedNotFound` otherwise), `_destroy` (`allow_destroy`) deletes the join row only; `limit`, `reject_if`, `index_errors` as for a `has_many`, `update_only` is refused. `Graph::update(..).set_ids(Rel, ids)` replaces a `has_many`, `through` or habtm inside the graph's transaction (`CollectionIds`). `#[morph_to(.., foreign_type = col, foreign_key = col)]` names the reference's two columns, `has_many(.., as = f, foreign_type = col, foreign_key = col)` repeats them and is checked at compile time; `foreign_type_of(f)` / `foreign_key_of(f)` read them. `Composed::aggregate() -> AggregateInfo` and `aggregate_of::<M, V>()` reflect a `composed_of`. `counter_cache(column = c, active = false)` (`RelationInfo::counter_cache_active`; `size` counts rows). `Error::UnknownPrimaryKey { model, table }` is returned by `RelationInfo::try_association_primary_key` / `try_active_record_primary_key` (guide §122).
 
 ### 5.2.4 Collection writes and `has_and_belongs_to_many` (D128)
 
@@ -2357,6 +2361,30 @@ the ambient connection (R07) and have no counterpart.
 
 ---
 
+### 7.10 Query logs, the statement cache and index-aware uniqueness (D230)
+
+- **Query logs** (`loco_orm::query_logs`): `db.set_query_logs(QueryLogs)` / `clear_query_logs()` /
+  `ConnectOptions::query_logs(..)` configure a pool; `QueryLogs { tags, format: TagFormat::{Legacy |
+  SqlCommenter}, prepend, cache, application }`. `Tag` is a closed enum (`Application`, `Controller`,
+  `Action`, `Job`) plus typed custom tags (`Tag::fixed | call | from_context | context`, each named by a
+  `TagName` constant). Tags sort by name, a `None` value drops the tag, an empty comment is not written,
+  and the text is Rails' `escape_sql_comment` (`escape_comment`). The context (`QueryContext`: controller
+  and action, or job, plus typed values) is carried by a handle: `db.with_query_context(ctx) -> Db`; a
+  transaction, connection or replica from it keeps it. No thread-local state. The driver's own `BEGIN` /
+  `COMMIT` / `SAVEPOINT` are not commented (gap `query-log-control-statements`).
+- **annotate** is written at the end of a select's clauses, before `ORDER BY`, and at the end of
+  `update_all` / `delete_all`; Rails' sanitiser strips a note's own delimiters and spaces apart `*/` and
+  `/*` (`escape_comment` is the one implementation).
+- **Statement cache** (`loco_orm::statement_cache::StatementCache<M, (A, ..)>`): the query is built once
+  with typed `Param` slots (`String`, `i16`/`i32`/`i64`, `Uuid`, `Id`), rendered once per dialect, and
+  `execute(args, &db)` sends the shared text with the caller's values (`renders()` counts renders). A
+  slot the query does not use is `Error::Configuration`.
+- **Index-aware `unique`**: a stored record whose column and scope did not change and are not `NULL` is
+  not queried only when a unique, non-partial, non-expression index over a subset of those columns exists
+  (schema reflection, §10.7, read once per pool, forgotten by `db.clear_schema_cache()`). `conditions`,
+  `case_insensitive` and `case_sensitive` always query. The read is `Statement::internal`: not reported to
+  `on_statement`, as Rails' `SCHEMA` statements are left out of query counts; query logs still comment it (Rails does). A migration run clears the schema cache after each migration.
+
 ## 8. Errors
 
 `Error` is `Clone`. `is_not_found()`, `is_unique_violation()` and `validation()` answer the
@@ -3293,5 +3321,7 @@ A relation scope's `unscope(column)` / `unscope(Clause::Where)` acts on the targ
 
 A `has_many … through` that names `counter_cache = col` keeps that count of the owner for a `dependent` unlink (HT, D202, guide §105): a `delete` / `destroy` with `dependent = delete` (Rails `dependent: :destroy`) or `dependent = nullify` takes the join rows off `col`; any other unlink (`delete`, `clear`, `replace`) takes the join model's own `belongs_to` / `#[morph_to]` counters down, as Rails' `delete_all` plus `update_counter` does. A through over a polymorphic source (`source_type`) writes the target's type next to its key in the join row (`create`, `push`, `replace`, `delete` find only the join rows of that type); a relation scope that unscopes a column (`-> { unscope(where: :skimmer) }`) takes the target's default-scope conditions on it off the link, and one that unscopes `:order` drops the order of the links before it; `distinct.sum(col)` / `distinct.average(col)` are `SUM(DISTINCT col)` / `AVG(DISTINCT col)`.
 A relation scope that calls `reorder` replaces the order the link already has (the target's default scope) in `related`, `with` and every other reader of the link; `order_by` in a scope still adds a term after it (D203, guide §106).
+
+`Query::eager_load_as::<A, R, _>(rel)` (D214, guide §114) is `eager_load` of a single-link relation whose target table the query already reads: the target is `LEFT JOIN`ed under the alias type `A` (`A: TableAlias<Model = R::Target>`), its columns and match marker are read from the alias, and `A::col(..)` names it in filters. A relation scope that joins is read by `with`, `related`, `exists`, `join` and `eager_load` (D214): preload and `exists` keep the scope's conditions in `WHERE`; `join` / `eager_load` keep the conditions on the link's table in its `ON` and write the rest in the `ON` of the scope's last join (Rails `JoinAssociation`); a scope join over a table the statement already reads is `Unsupported`; `dependent` / write paths refuse scope joins.
 
 What Rails refuses, loco-orm refuses (SA, D220, guide §120): `first`, `last`, `first_n`, `last_n`, `nth`, `nth_last` and `Model::first` / `last` need `M: Ordered` (a key or an `implicit_order`), so `Edge.all.first` on a `key = none` model does not compile and `first_in_order(order, db)` / `last_in_order` name the order; the writers of a `through` (`push`, `create`, `replace`, `delete`, `clear`, `set`, ..) need `R::Via: ThroughSource` (a `belongs_to` source, a polymorphic `source_type` or a nested through, which answers `Error::Unsupported`), so a `has_many` / `has_one` source has none; an upsert is `Copying` (`update(cols)`, `update_only:`) or `Setting` (`set`, `on_duplicate:`), never both; a `has_one` / `has_many` `foreign_key` (and the default `<owner>_id`) is the target's typed column constant, so a column the target lacks does not compile; a relation named like a model verb (`becomes`, `unscoped`, `touch`, `assoc`, ..) is refused by the macro. an upsert's `on_conflict` target must be the primary key or a unique index or constraint (read once per pool): otherwise `Error::Configuration("No unique index found for ..")` before any statement.

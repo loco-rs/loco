@@ -1,0 +1,312 @@
+//! `query_logs_test.rb` (unit QL, D230): Rails' `ActiveRecord::QueryLogs` is `loco_orm::query_logs`,
+//! configured on the test's own `Db` (`Db::set_query_logs`). Rails sets `QueryLogs.tags`,
+//! `tags_formatter`, `prepend_comment` and `cache_query_log_tags` globally; here each test sets
+//! them on its database. `ExecutionContext[:foo] = ..` is a `QueryContext` carried by a handle
+//! (`Db::with_query_context`). `connection.execute(sql)` is `raw::execute(sql).run(&db)`.
+//!
+//! `assert_queries_match(pattern) { .. }` is two checks: the outer `check_match` of the
+//! statements the block sent, and the helper's own `assert_operator matched.size >= 1`
+//! (inner 1), whose value is how many statements matched.
+
+use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::Arc;
+
+use loco_orm::query_logs::{escape_comment, QueryContext, QueryLogs, Tag, TagFormat, TagName, TagValue};
+use loco_orm::raw;
+use loco_orm_conformance::ar::assoc::t1::Dashboard;
+use loco_orm_conformance::oracle::{check_match, known_gap, Dialect as OracleDialect};
+use loco_orm_conformance::prelude::*;
+
+/// `fixtures :dashboards` (`query_logs_test.rb:6`).
+const FIXTURES: &[&str] = &["dashboards"];
+
+const FOO: TagName = TagName::new("foo");
+const CUSTOM_STRING: TagName = TagName::new("custom_string");
+const CUSTOM_PROC: TagName = TagName::new("custom_proc");
+const ANOTHER_PROC: TagName = TagName::new("another_proc");
+const CUSTOM_CONTEXT_PROC: TagName = TagName::new("custom_context_proc");
+const TRACESTATE: TagName = TagName::new("tracestate");
+const STRING: TagName = TagName::new("string");
+const QUERY_COUNTER: TagName = TagName::new("query_counter");
+const TEMPORARY: TagName = TagName::new("temporary");
+const TEMPORARY_TAG: TagName = TagName::new("temporary_tag");
+const EMPTY: TagName = TagName::new("empty");
+
+/// A row the logs cannot comment yet: the report records the gap on whichever dialect runs.
+fn gap(slug: &str) -> bool {
+    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
+}
+
+/// The test `setup`: `taggings = { application: -> { "active_record" } }`; the tags are the
+/// caller's.
+fn logs() -> QueryLogs {
+    QueryLogs::new().application("active_record")
+}
+
+/// `assert_queries_match(pattern)`: the statements the block sent must match, and the matching
+/// count is the helper's recorded `assert_operator`.
+#[track_caller]
+fn matched(key: &str, sql: &Sql, pattern: &str) {
+    check_match(key, &sql.statements.join("\n"), pattern);
+    let re = regex::RegexBuilder::new(pattern)
+        .multi_line(true)
+        .build()
+        .unwrap_or_else(|e| panic!("bad pattern {pattern}: {e}"));
+    let count = sql.statements.iter().filter(|s| re.is_match(s)).count();
+    check(&format!("{key}/1:assert_operator"), &count);
+}
+
+#[tokio::test]
+async fn query_logs__test_escaping_good_comment() {
+    let cx = Cx::new(FIXTURES).await;
+    cx.db().clear_query_logs();
+    check("L44", &escape_comment("app:foo"));
+}
+
+#[tokio::test]
+async fn query_logs__test_escaping_good_comment_with_custom_separator() {
+    let cx = Cx::new(FIXTURES).await;
+    cx.db().clear_query_logs();
+    check("L50", &escape_comment("app='foo'"));
+}
+
+#[tokio::test]
+async fn query_logs__test_escaping_bad_comments() {
+    let cx = Cx::new(FIXTURES).await;
+    cx.db().clear_query_logs();
+    check("L54", &escape_comment("*/; DROP TABLE USERS;/*"));
+    check("L55", &escape_comment("**//; DROP TABLE USERS;/*"));
+    check("L56", &escape_comment("* *//; DROP TABLE USERS;//* *"));
+}
+
+#[tokio::test]
+async fn query_logs__test_basic_commenting() {
+    let cx = Cx::new(FIXTURES).await;
+    let db = cx.db();
+    db.set_query_logs(logs().tag(Tag::Application));
+    let (_, sql) = capture(raw::execute("select id from posts").run(db)).await;
+    matched("L62", &sql, r"select id from posts /\*application:active_record\*/$");
+}
+
+#[tokio::test]
+async fn query_logs__test_add_comments_to_beginning_of_query() {
+    let cx = Cx::new(FIXTURES).await;
+    let db = cx.db();
+    db.set_query_logs(logs().tag(Tag::Application).prepend(true));
+    let (_, sql) = capture(raw::execute("select id from posts").run(db)).await;
+    matched("L71", &sql, r"/\*application:active_record\*/ select id from posts$");
+}
+
+#[tokio::test]
+async fn query_logs__test_exists_is_commented() {
+    let cx = Cx::isolated(FIXTURES).await;
+    let db = cx.db();
+    db.set_query_logs(logs().tag(Tag::Application));
+    let (_, sql) = capture(Dashboard::query().exists(db)).await;
+    matched("L78", &sql, r"/\*application:active_record\*/");
+}
+
+#[tokio::test]
+async fn query_logs__test_delete_is_commented() {
+    // Rails comments the `BEGIN` and `COMMIT` of the destroy as well (3 matching statements);
+    // the driver sends loco-orm's own.
+    if gap("query-log-control-statements") {
+        return;
+    }
+    unreachable!("known gap: query-log-control-statements");
+}
+
+#[tokio::test]
+async fn query_logs__test_update_is_commented() {
+    if gap("query-log-control-statements") {
+        return;
+    }
+    unreachable!("known gap: query-log-control-statements");
+}
+
+#[tokio::test]
+async fn query_logs__test_create_is_commented() {
+    if gap("query-log-control-statements") {
+        return;
+    }
+    unreachable!("known gap: query-log-control-statements");
+}
+
+#[tokio::test]
+async fn query_logs__test_select_is_commented() {
+    let cx = Cx::isolated(FIXTURES).await;
+    let db = cx.db();
+    db.set_query_logs(logs().tag(Tag::Application));
+    let (_, sql) = capture(Dashboard::query().all(db)).await;
+    matched("L113", &sql, r"/\*application:active_record\*/");
+}
+
+#[tokio::test]
+async fn query_logs__test_retrieves_comment_from_cache_when_enabled_and_set() {
+    let cx = Cx::new(FIXTURES).await;
+    let db = cx.db();
+    let counter = Arc::new(AtomicI64::new(0));
+    let tag_counter = counter.clone();
+    db.set_query_logs(logs().cache(true).tag(Tag::call(QUERY_COUNTER, move || {
+        Some(TagValue::Int(tag_counter.fetch_add(1, Ordering::Relaxed) + 1))
+    })));
+    let (_, sql) = capture(raw::execute("SELECT 1").run(db)).await;
+    matched("L123", &sql, r"^SELECT 1 /\*query_counter:1\*/$");
+    let (_, sql) = capture(raw::execute("SELECT 1").run(db)).await;
+    matched("L127", &sql, r"^SELECT 1 /\*query_counter:1\*/$");
+}
+
+#[tokio::test]
+async fn query_logs__test_resets_cache_on_context_update() {
+    let cx = Cx::new(FIXTURES).await;
+    cx.db().set_query_logs(logs().cache(true).tag(Tag::from_context(TEMPORARY_TAG, |context| {
+        context.get(TEMPORARY).cloned()
+    })));
+    // `ExecutionContext[:temporary] = "value"`, then `= "new_value"`: each is a new handle.
+    let first = cx.db().with_query_context(QueryContext::new().with(TEMPORARY, "value"));
+    let (_, sql) = capture(raw::execute("SELECT 1").run(&first)).await;
+    matched("L137", &sql, r"^SELECT 1 /\*temporary_tag:value\*/$");
+    let second = cx.db().with_query_context(QueryContext::new().with(TEMPORARY, "new_value"));
+    let (_, sql) = capture(raw::execute("SELECT 1").run(&second)).await;
+    matched("L143", &sql, r"^SELECT 1 /\*temporary_tag:new_value\*/$");
+}
+
+#[tokio::test]
+async fn query_logs__test_default_tag_behavior() {
+    let cx = Cx::isolated(FIXTURES).await;
+    cx.db().set_query_logs(logs().tag(Tag::Application).tag(Tag::context(FOO)));
+    // `ExecutionContext.set(foo: "bar") do .. end`: the handle that carries it.
+    let with_foo = cx.db().with_query_context(QueryContext::new().with(FOO, "bar"));
+    let (_, sql) = capture(Dashboard::query().first(&with_foo)).await;
+    matched("L151", &sql, r"/\*application:active_record,foo:bar\*/");
+    let (_, sql) = capture(Dashboard::query().first(cx.db())).await;
+    matched("L155", &sql, r"/\*application:active_record\*/");
+}
+
+#[tokio::test]
+async fn query_logs__test_empty_comments_are_not_added() {
+    let cx = Cx::new(FIXTURES).await;
+    let db = cx.db();
+    db.set_query_logs(logs().tag(Tag::call(EMPTY, || None)));
+    let (_, sql) = capture(raw::execute("select id from posts").run(db)).await;
+    matched("L181", &sql, r"select id from posts$");
+}
+
+#[tokio::test]
+async fn query_logs__test_sql_commenter_format() {
+    let cx = Cx::isolated(FIXTURES).await;
+    let db = cx.db();
+    db.set_query_logs(logs().format(TagFormat::SqlCommenter).tag(Tag::Application));
+    let (_, sql) = capture(Dashboard::query().first(db)).await;
+    matched("L190", &sql, r"/\*application='active_record'\*/");
+}
+
+#[tokio::test]
+async fn query_logs__test_custom_basic_tags() {
+    let cx = Cx::isolated(FIXTURES).await;
+    let db = cx.db();
+    db.set_query_logs(
+        logs()
+            .tag(Tag::Application)
+            .tag(Tag::fixed(CUSTOM_STRING, "test content")),
+    );
+    let (_, sql) = capture(Dashboard::query().first(db)).await;
+    matched("L198", &sql, r"/\*application:active_record,custom_string:test content\*/");
+}
+
+#[tokio::test]
+async fn query_logs__test_custom_proc_tags() {
+    let cx = Cx::isolated(FIXTURES).await;
+    let db = cx.db();
+    db.set_query_logs(
+        logs()
+            .tag(Tag::Application)
+            .tag(Tag::call(CUSTOM_PROC, || Some("test content".into()))),
+    );
+    let (_, sql) = capture(Dashboard::query().first(db)).await;
+    matched("L206", &sql, r"/\*application:active_record,custom_proc:test content\*/");
+}
+
+#[tokio::test]
+async fn query_logs__test_multiple_custom_tags() {
+    let cx = Cx::isolated(FIXTURES).await;
+    let db = cx.db();
+    db.set_query_logs(
+        logs()
+            .tag(Tag::Application)
+            .tag(Tag::call(CUSTOM_PROC, || Some("test content".into())))
+            .tag(Tag::call(ANOTHER_PROC, || Some("more test content".into()))),
+    );
+    let (_, sql) = capture(Dashboard::query().first(db)).await;
+    matched(
+        "L217",
+        &sql,
+        r"/\*another_proc:more test content,application:active_record,custom_proc:test content\*/",
+    );
+}
+
+#[tokio::test]
+async fn query_logs__test_sqlcommenter_format_value() {
+    let cx = Cx::isolated(FIXTURES).await;
+    let db = cx.db();
+    db.set_query_logs(
+        logs()
+            .format(TagFormat::SqlCommenter)
+            .tag(Tag::Application)
+            .tag(Tag::fixed(TRACESTATE, "congo=t61rcWkgMzE,rojo=00f067aa0ba902b7"))
+            .tag(Tag::call(CUSTOM_PROC, || Some("Joe's Shack".into()))),
+    );
+    let (_, sql) = capture(Dashboard::query().first(db)).await;
+    matched(
+        "L230",
+        &sql,
+        r"custom_proc='Joe%27s%20Shack',tracestate='congo%3Dt61rcWkgMzE%2Crojo%3D00f067aa0ba902b7'\*/",
+    );
+}
+
+#[tokio::test]
+async fn query_logs__test_sqlcommenter_format_allows_string_keys() {
+    let cx = Cx::isolated(FIXTURES).await;
+    let db = cx.db();
+    // `"string" => "value"` is a tag like any other: names are typed, not symbols or strings.
+    db.set_query_logs(
+        logs()
+            .format(TagFormat::SqlCommenter)
+            .tag(Tag::Application)
+            .tag(Tag::fixed(STRING, "value"))
+            .tag(Tag::fixed(TRACESTATE, "congo=t61rcWkgMzE,rojo=00f067aa0ba902b7"))
+            .tag(Tag::call(CUSTOM_PROC, || Some("Joe's Shack".into()))),
+    );
+    let (_, sql) = capture(Dashboard::query().first(db)).await;
+    matched(
+        "L247",
+        &sql,
+        r"custom_proc='Joe%27s%20Shack',string='value',tracestate='congo%3Dt61rcWkgMzE%2Crojo%3D00f067aa0ba902b7'\*/",
+    );
+}
+
+#[tokio::test]
+async fn query_logs__test_sqlcommenter_format_value_string_coercible() {
+    let cx = Cx::isolated(FIXTURES).await;
+    let db = cx.db();
+    db.set_query_logs(
+        logs()
+            .format(TagFormat::SqlCommenter)
+            .tag(Tag::Application)
+            .tag(Tag::call(CUSTOM_PROC, || Some(TagValue::Int(1234)))),
+    );
+    let (_, sql) = capture(Dashboard::query().first(db)).await;
+    matched("L260", &sql, r"custom_proc='1234'\*/");
+}
+
+#[tokio::test]
+async fn query_logs__test_custom_proc_context_tags() {
+    let cx = Cx::isolated(FIXTURES).await;
+    cx.db().set_query_logs(logs().tag(Tag::Application).tag(Tag::from_context(
+        CUSTOM_CONTEXT_PROC,
+        |context| context.get(FOO).cloned(),
+    )));
+    let db = cx.db().with_query_context(QueryContext::new().with(FOO, "bar"));
+    let (_, sql) = capture(Dashboard::query().first(&db)).await;
+    matched("L279", &sql, r"/\*application:active_record,custom_context_proc:bar\*/");
+}

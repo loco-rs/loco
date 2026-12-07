@@ -237,6 +237,7 @@ impl Db {
                 binds: vec![],
                 skip_cache: true,
                 asynchronous: false,
+                internal: false,
                 reports: Vec::new(),
             })
             .await?;

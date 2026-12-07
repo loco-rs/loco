@@ -378,6 +378,10 @@ impl<E: Executor> Executor for Cached<'_, E> {
         self.inner.__instantiated(model, count);
     }
 
+    fn __hooks(&self) -> Option<&std::sync::Arc<crate::exec::instrument::Hooks>> {
+        self.inner.__hooks()
+    }
+
     fn __deleting(&self) -> Option<&crate::exec::DeletingRows> {
         self.inner.__deleting()
     }
@@ -514,6 +518,10 @@ impl<E: Executor> Executor for Skipping<'_, E> {
     }
     fn __instantiated(&self, model: &'static str, count: usize) {
         self.0.__instantiated(model, count);
+    }
+
+    fn __hooks(&self) -> Option<&std::sync::Arc<crate::exec::instrument::Hooks>> {
+        self.0.__hooks()
     }
 
     fn __deleting(&self) -> Option<&crate::exec::DeletingRows> {

@@ -367,6 +367,7 @@ impl DatabaseTasks {
                         binds: vec![],
                         skip_cache: true,
                         asynchronous: false,
+                        internal: false,
                         reports: Vec::new(),
                     })
                     .await?;
@@ -381,6 +382,7 @@ impl DatabaseTasks {
                         binds: vec![],
                         skip_cache: true,
                         asynchronous: false,
+                        internal: false,
                         reports: Vec::new(),
                     })
                     .await?;
@@ -418,6 +420,7 @@ impl DatabaseTasks {
             binds: vec![],
             skip_cache: true,
             asynchronous: false,
+            internal: false,
             reports: Vec::new(),
         };
         match db.dialect() {
@@ -560,6 +563,7 @@ impl DatabaseTasks {
                 binds: vec![],
                 skip_cache: true,
                 asynchronous: false,
+                internal: false,
                 reports: Vec::new(),
             })
             .await;

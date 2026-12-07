@@ -8,7 +8,8 @@
 //! explicit `entry.message(&tx).await`.
 #![allow(clippy::too_many_lines)]
 
-use loco_orm_conformance::ar::dt::{DtAccount, Entry, EntryEntryableClass, Message, Recipient};
+use loco_orm_conformance::ar::dt::{DtAccount, DtUuidEntry, Entry, EntryEntryableClass, Message, Recipient};
+use loco_orm_conformance::schema::u::{UuidComment, UuidMessage};
 use loco_orm_conformance::models::{Comment, Post};
 use loco_orm_conformance::oracle::{check_instants, rails_skipped, Instants};
 use loco_orm_conformance::prelude::*;
@@ -172,18 +173,40 @@ async fn delegated_type__test_association_id() {
 
 #[tokio::test]
 async fn delegated_type__test_association_uuid() {
-    // Rails skips it unless the adapter is PostgreSQL; its `UuidEntry` reads the key from
-    // `entryable_uuid`, a column the morph field does not name (gap `delegated-type-custom-columns`).
+    // Rails skips it unless the adapter is PostgreSQL (`uuid_*` tables).
     if rails_skipped() {
         return;
     }
-    if loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "delegated-type-custom-columns",
-    ) {
-        return;
-    }
-    unreachable!("known gap: delegated-type-custom-columns");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let message = UuidMessage::new()
+        .uuid(Uuid::new_v4())
+        .subject("Hello world!")
+        .create(&tx)
+        .await
+        .unwrap();
+    let with_message = DtUuidEntry::new()
+        .uuid(Uuid::new_v4())
+        .entryable(message.uuid)
+        .create(&tx)
+        .await
+        .unwrap();
+    let comment = UuidComment::new()
+        .uuid(Uuid::new_v4())
+        .content("comment")
+        .create(&tx)
+        .await
+        .unwrap();
+    let with_comment = DtUuidEntry::new()
+        .uuid(Uuid::new_v4())
+        .entryable(comment.uuid)
+        .create(&tx)
+        .await
+        .unwrap();
+    check("L92", &with_message.uuid_message_id());
+    check("L93", &with_message.uuid_comment_id());
+    check("L95", &with_comment.uuid_comment_id());
+    check("L96", &with_comment.uuid_message_id());
 }
 
 #[tokio::test]
