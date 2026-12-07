@@ -1,0 +1,322 @@
+//! Unit DS (D217): the association rows of the default-scope, `create_with` and `extending`
+//! families that wait on a framework limit (GAPS-PP.md, slugs in each stub).
+#![allow(non_snake_case)]
+
+use crate::common::gap;
+
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_default() {
+    if gap("belongs-to-default") {
+        return;
+    }
+    unreachable!("known gap: belongs-to-default");
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_default_with_lambda() {
+    if gap("belongs-to-default") {
+        return;
+    }
+    unreachable!("known gap: belongs-to-default");
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_default_scope_on_relations_is_not_cached() {
+    if gap("default-scope-lambda-sql") {
+        return;
+    }
+    unreachable!("known gap: default-scope-lambda-sql");
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_with_has_many_through_join_model_ignores_default_includes() {
+    if gap("default-scope-includes") {
+        return;
+    }
+    unreachable!("known gap: default-scope-includes");
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_with_default_scope() {
+    if gap("default-scope-includes") {
+        return;
+    }
+    unreachable!("known gap: default-scope-includes");
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_with_default_scope_as_class_method() {
+    if gap("default-scope-includes") {
+        return;
+    }
+    unreachable!("known gap: default-scope-includes");
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_with_default_scope_as_class_method_using_find_method() {
+    if gap("default-scope-includes") {
+        return;
+    }
+    unreachable!("known gap: default-scope-includes");
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_with_default_scope_as_class_method_using_find_by_method() {
+    if gap("default-scope-includes") {
+        return;
+    }
+    unreachable!("known gap: default-scope-includes");
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_with_default_scope_as_lambda() {
+    if gap("default-scope-includes") {
+        return;
+    }
+    unreachable!("known gap: default-scope-includes");
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_with_default_scope_as_block() {
+    if gap("default-scope-includes") {
+        return;
+    }
+    unreachable!("known gap: default-scope-includes");
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_with_default_scope_as_callable() {
+    if gap("default-scope-includes") {
+        return;
+    }
+    unreachable!("known gap: default-scope-includes");
+}
+
+#[tokio::test]
+async fn associations__nested_through_associations__test_joins_and_includes_from_through_models_not_included_in_association() {
+    if gap("default-scope-includes") {
+        return;
+    }
+    unreachable!("known gap: default-scope-includes");
+}
+
+#[tokio::test]
+async fn associations__eager__test_preloading_of_instance_dependent_associations_is_supported() {
+    if gap("owner-scope-preload") {
+        return;
+    }
+    unreachable!("known gap: owner-scope-preload");
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_loading_of_instance_dependent_associations_is_not_supported() {
+    if gap("owner-scope-preload") {
+        return;
+    }
+    unreachable!("known gap: owner-scope-preload");
+}
+
+#[tokio::test]
+async fn associations__eager__test_preloading_of_optional_instance_dependent_associations_is_supported() {
+    if gap("owner-scope-preload") {
+        return;
+    }
+    unreachable!("known gap: owner-scope-preload");
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_loading_of_optional_instance_dependent_associations_is_not_supported() {
+    if gap("owner-scope-preload") {
+        return;
+    }
+    unreachable!("known gap: owner-scope-preload");
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_build_and_create_should_not_happen_within_scope() {
+    if gap("scope-after-initialize") {
+        return;
+    }
+    unreachable!("known gap: scope-after-initialize");
+}
+
+#[tokio::test]
+async fn associations__extension__test_extension_with_dirty_target() {
+    if gap("collection-proxy") {
+        return;
+    }
+    unreachable!("known gap: collection-proxy");
+}
+
+#[tokio::test]
+async fn associations__has_one_through_associations__test_has_one_through_with_custom_select_on_join_model_default_scope() {
+    if gap("scope-select") {
+        return;
+    }
+    unreachable!("known gap: scope-select");
+}
+
+#[tokio::test]
+async fn associations__inner_join_association__test_the_default_scope_of_the_target_is_applied_when_joining_associations() {
+    if gap("default-scope-join-on") {
+        return;
+    }
+    unreachable!("known gap: default-scope-join-on");
+}
+
+#[tokio::test]
+async fn associations__inner_join_association__test_the_default_scope_of_the_target_is_correctly_aliased_when_joining_associations() {
+    if gap("default-scope-join-on") {
+        return;
+    }
+    unreachable!("known gap: default-scope-join-on");
+}
+
+#[tokio::test]
+async fn associations__inner_join_association__test_the_correct_records_are_loaded_when_including_an_aliased_association() {
+    if gap("default-scope-join-on") {
+        return;
+    }
+    unreachable!("known gap: default-scope-join-on");
+}
+
+#[tokio::test]
+async fn associations__left_outer_join_association__test_the_default_scope_of_the_target_is_applied_when_joining_associations() {
+    if gap("default-scope-join-on") {
+        return;
+    }
+    unreachable!("known gap: default-scope-join-on");
+}
+
+// ---- ported rows ---------------------------------------------------------------------------------
+
+use loco_orm_conformance::ar::assoc::t4::LazyReader;
+use loco_orm_conformance::ar::assoc::{Comment, Post};
+use loco_orm_conformance::ar::ds::{DsAuthor, DsLazyPost, FirstComment, FirstPost};
+use loco_orm_conformance::prelude::*;
+
+const FIXTURES: &[&str] = &["posts", "comments", "authors", "author_addresses", "people", "readers"];
+
+#[tokio::test]
+async fn associations__eager__test_preload_has_many_with_association_condition_and_default_scope() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = DsLazyPost::new()
+        .title("Beaches")
+        .body("I like beaches!")
+        .create(&tx)
+        .await
+        .unwrap();
+    // `Reader.create! person: david, post: post`: a reader that is not a skimmer.
+    LazyReader::new()
+        .post_id(post.id.into_inner())
+        .person_id(2)
+        .skimmer(false)
+        .create(&tx)
+        .await
+        .unwrap();
+    // `LazyReader.create! person: susan, post: post`: a skimmer.
+    LazyReader::new()
+        .post_id(post.id.into_inner())
+        .person_id(3)
+        .skimmer(true)
+        .create(&tx)
+        .await
+        .unwrap();
+    let lazy = post.related(DsLazyPost::lazy_readers).all(&tx).await.unwrap();
+    check("L1214", &lazy.len());
+    let both = post
+        .related(DsLazyPost::lazy_readers_skimmers_or_not)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L1215", &both.len());
+    let loaded = DsLazyPost::filter(DsLazyPost::id.eq(post.id))
+        .with(DsLazyPost::lazy_readers_skimmers_or_not)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L1218", &loaded.lazy_readers_skimmers_or_not().len());
+}
+
+#[tokio::test]
+async fn associations__has_one_through_associations__test_has_one_through_with_default_scope_on_join_model() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `authors(:david).comment_on_first_post`: through `FirstPost`, whose default scope is
+    // `where(id: 1)`.
+    let david = DsAuthor::filter(DsAuthor::name.eq("David"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let comment = david
+        .related(DsAuthor::comment_on_first_post)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L368", &comment);
+}
+
+#[tokio::test]
+async fn associations__eager__test_circular_preload_does_not_modify_unscoped() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `FirstPost.preload(comments: :first_post).find(1)`: the nested read of the default-scoped
+    // post leaves `FirstPost.unscoped` alone.
+    FirstPost::query()
+        .with(FirstPost::comments.with(FirstComment::first_post))
+        .all(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("preload failed: {e}"));
+    let after = FirstPost::unscoped()
+        .filter(FirstPost::id.eq(Id::new(2)))
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L1404", &after);
+}
+
+#[tokio::test]
+async fn associations__eager__test_scoping_with_a_circular_preload() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Comment.preload(post: :comments).scoping { Comment.find(1) }`: the scope is a value; the
+    // read through it is the comment itself.
+    let scope = Comment::query()
+        .with(Comment::post.with(Post::comments))
+        .scoping();
+    let found = scope
+        .all()
+        .filter(Comment::id.eq(Id::new(1)))
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L1398", &found.as_ref().map(std::ops::Deref::deref));
+}
+
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_habtm_scope_can_unscope() {
+    use loco_orm_conformance::ar::assoc::d1::CalledDavid;
+    use loco_orm_conformance::ar::ds::DsProject;
+    let cx = Cx::new(&["projects", "developers", "developers_projects"]).await;
+    let tx = cx.tx().await;
+    let project = DsProject::new().create(&tx).await.unwrap();
+    // `LazyBlockDeveloperCalledDavid.new(name: "Not David")`: the row's own name wins over the
+    // default scope's.
+    let developer = CalledDavid::new().name("Not David").create(&tx).await.unwrap();
+    project
+        .assoc(DsProject::developers)
+        .push(&developer, &tx)
+        .await
+        .unwrap();
+    let loaded = DsProject::filter(DsProject::id.eq(project.id))
+        .with(DsProject::developers)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L951", &loaded.developers().len());
+}

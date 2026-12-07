@@ -667,9 +667,9 @@ area = "querying"
 ruby = "test_eager_default_scope_relations_are_remove"
 class = "NamedScopingTest"
 kind = "def"
-status = "deferred(default-scope)"
-decision = "D61"
-tags = ["was:na(R06)"]
+status = "compile-fail"
+decision = "D217"
+tags = ["was:na(R06)", "d217:was:deferred(default-scope)"]
 
 [[test]]
 id = "scoping__named_scoping__test_subclass_merges_scopes_properly"
@@ -689,8 +689,9 @@ area = "querying"
 ruby = "test_model_class_should_respond_to_extending"
 class = "NamedScopingTest"
 kind = "def"
-status = "deferred(relation-extending)"
-tags = ["spec-gap:11:extending"]
+status = "na(R17)"
+decision = "D205"
+tags = ["spec-gap:11:extending", "d217:was:deferred(relation-extending)", "spec:type-guaranteed:extension-method"]
 
 [[test]]
 id = "scoping__named_scoping__test_model_class_should_respond_to_none"

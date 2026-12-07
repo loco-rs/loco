@@ -757,9 +757,9 @@ area = "associations"
 ruby = "test_eager_with_has_many_through_join_model_ignores_default_includes"
 class = "EagerAssociationTest"
 kind = "def"
-status = "deferred(default-scope)"
-decision = "D61"
-tags = ["was:na(R06)"]
+status = "port"
+decision = "D217"
+tags = ["was:na(R06)", "d217:was:deferred(default-scope)"]
 
 [[test]]
 id = "associations__eager__test_eager_with_has_many_and_limit"
@@ -1017,9 +1017,9 @@ area = "associations"
 ruby = "test_eager_with_default_scope"
 class = "EagerAssociationTest"
 kind = "def"
-status = "deferred(default-scope)"
-decision = "D61"
-tags = ["was:na(R06)"]
+status = "port"
+decision = "D217"
+tags = ["was:na(R06)", "d217:was:deferred(default-scope)"]
 
 [[test]]
 id = "associations__eager__test_eager_with_default_scope_as_class_method"
@@ -1028,9 +1028,9 @@ area = "associations"
 ruby = "test_eager_with_default_scope_as_class_method"
 class = "EagerAssociationTest"
 kind = "def"
-status = "deferred(default-scope)"
-decision = "D61"
-tags = ["was:na(R06)"]
+status = "port"
+decision = "D217"
+tags = ["was:na(R06)", "d217:was:deferred(default-scope)"]
 
 [[test]]
 id = "associations__eager__test_eager_with_default_scope_as_class_method_using_find_method"
@@ -1039,9 +1039,9 @@ area = "associations"
 ruby = "test_eager_with_default_scope_as_class_method_using_find_method"
 class = "EagerAssociationTest"
 kind = "def"
-status = "deferred(default-scope)"
-decision = "D61"
-tags = ["was:na(R06)"]
+status = "port"
+decision = "D217"
+tags = ["was:na(R06)", "d217:was:deferred(default-scope)"]
 
 [[test]]
 id = "associations__eager__test_eager_with_default_scope_as_class_method_using_find_by_method"
@@ -1050,9 +1050,9 @@ area = "associations"
 ruby = "test_eager_with_default_scope_as_class_method_using_find_by_method"
 class = "EagerAssociationTest"
 kind = "def"
-status = "deferred(default-scope)"
-decision = "D61"
-tags = ["was:na(R06)"]
+status = "port"
+decision = "D217"
+tags = ["was:na(R06)", "d217:was:deferred(default-scope)"]
 
 [[test]]
 id = "associations__eager__test_eager_with_default_scope_as_lambda"
@@ -1061,9 +1061,9 @@ area = "associations"
 ruby = "test_eager_with_default_scope_as_lambda"
 class = "EagerAssociationTest"
 kind = "def"
-status = "deferred(default-scope)"
-decision = "D61"
-tags = ["was:na(R06)"]
+status = "port"
+decision = "D217"
+tags = ["was:na(R06)", "d217:was:deferred(default-scope)"]
 
 [[test]]
 id = "associations__eager__test_eager_with_default_scope_as_block"
@@ -1072,9 +1072,9 @@ area = "associations"
 ruby = "test_eager_with_default_scope_as_block"
 class = "EagerAssociationTest"
 kind = "def"
-status = "deferred(default-scope)"
-decision = "D61"
-tags = ["was:na(R06)"]
+status = "port"
+decision = "D217"
+tags = ["was:na(R06)", "d217:was:deferred(default-scope)"]
 
 [[test]]
 id = "associations__eager__test_eager_with_default_scope_as_callable"
@@ -1083,9 +1083,9 @@ area = "associations"
 ruby = "test_eager_with_default_scope_as_callable"
 class = "EagerAssociationTest"
 kind = "def"
-status = "deferred(default-scope)"
-decision = "D61"
-tags = ["was:na(R06)"]
+status = "port"
+decision = "D217"
+tags = ["was:na(R06)", "d217:was:deferred(default-scope)"]
 
 [[test]]
 id = "associations__eager__test_limited_eager_with_order"
@@ -1328,9 +1328,9 @@ area = "associations"
 ruby = "test_preload_has_many_with_association_condition_and_default_scope"
 class = "EagerAssociationTest"
 kind = "def"
-status = "deferred(default-scope)"
-decision = "D61"
-tags = ["was:na(R06)"]
+status = "port"
+decision = "D217"
+tags = ["was:na(R06)", "d217:was:deferred(default-scope)"]
 
 [[test]]
 id = "associations__eager__test_eager_loading_with_conditions_on_string_joined_table_preloads"
@@ -1526,9 +1526,9 @@ area = "associations"
 ruby = "test_scoping_with_a_circular_preload"
 class = "EagerAssociationTest"
 kind = "test"
-status = "deferred(default-scope)"
-decision = "D61"
-tags = ["was:na(R06)"]
+status = "port"
+decision = "D217"
+tags = ["was:na(R06)", "d217:was:deferred(default-scope)"]
 
 [[test]]
 id = "associations__eager__test_circular_preload_does_not_modify_unscoped"
@@ -1537,9 +1537,9 @@ area = "associations"
 ruby = "test_circular_preload_does_not_modify_unscoped"
 class = "EagerAssociationTest"
 kind = "test"
-status = "deferred(unscope)"
-decision = "D61"
-tags = ["was:na(R06)"]
+status = "port"
+decision = "D217"
+tags = ["was:na(R06)", "d217:was:deferred(unscope)"]
 
 [[test]]
 id = "associations__eager__test_belongs_to_association_ignores_the_scoping"
@@ -1548,9 +1548,9 @@ area = "associations"
 ruby = "test_belongs_to_association_ignores_the_scoping"
 class = "EagerAssociationTest"
 kind = "test"
-status = "deferred(default-scope)"
-decision = "D61"
-tags = ["was:na(R06)"]
+status = "na(R17)"
+decision = "D205"
+tags = ["was:na(R06)", "d217:was:deferred(default-scope)", "spec:type-guaranteed:no-ambient-scope"]
 
 [[test]]
 id = "associations__eager__test_has_many_association_ignores_the_scoping"
@@ -1559,9 +1559,9 @@ area = "associations"
 ruby = "test_has_many_association_ignores_the_scoping"
 class = "EagerAssociationTest"
 kind = "test"
-status = "deferred(default-scope)"
-decision = "D61"
-tags = ["was:na(R06)"]
+status = "na(R17)"
+decision = "D205"
+tags = ["was:na(R06)", "d217:was:deferred(default-scope)", "spec:type-guaranteed:no-ambient-scope"]
 
 [[test]]
 id = "associations__eager__test_deep_preload"
@@ -1665,7 +1665,9 @@ area = "associations"
 ruby = "test_preloading_of_instance_dependent_associations_is_supported"
 class = "EagerAssociationTest"
 kind = "test"
-status = "deferred(instance-dependent-association-scope)"
+status = "port"
+decision = "D217"
+tags = ["d217:was:deferred(instance-dependent-association-scope)"]
 
 [[test]]
 id = "associations__eager__test_eager_loading_of_instance_dependent_associations_is_not_supported"
@@ -1674,7 +1676,9 @@ area = "associations"
 ruby = "test_eager_loading_of_instance_dependent_associations_is_not_supported"
 class = "EagerAssociationTest"
 kind = "test"
-status = "deferred(instance-dependent-association-scope)"
+status = "port"
+decision = "D217"
+tags = ["d217:was:deferred(instance-dependent-association-scope)"]
 
 [[test]]
 id = "associations__eager__test_preloading_of_optional_instance_dependent_associations_is_supported"
@@ -1683,7 +1687,9 @@ area = "associations"
 ruby = "test_preloading_of_optional_instance_dependent_associations_is_supported"
 class = "EagerAssociationTest"
 kind = "test"
-status = "deferred(instance-dependent-association-scope)"
+status = "port"
+decision = "D217"
+tags = ["d217:was:deferred(instance-dependent-association-scope)"]
 
 [[test]]
 id = "associations__eager__test_eager_loading_of_optional_instance_dependent_associations_is_not_supported"
@@ -1692,7 +1698,9 @@ area = "associations"
 ruby = "test_eager_loading_of_optional_instance_dependent_associations_is_not_supported"
 class = "EagerAssociationTest"
 kind = "test"
-status = "deferred(instance-dependent-association-scope)"
+status = "port"
+decision = "D217"
+tags = ["d217:was:deferred(instance-dependent-association-scope)"]
 
 [[test]]
 id = "associations__eager__test_preload_with_invalid_argument"

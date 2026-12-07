@@ -5797,3 +5797,43 @@ dialect = "postgres"
 reason = "star-vs-columns"
 rails = "SELECT \"tires\" . * FROM \"tires\" WHERE \"tires\" . \"car_id\" = ? AND \"tires\" . \"id\" = ? LIMIT ?"
 loco = "SELECT \"tires\" . \"id\" , \"tires\" . \"car_id\" FROM \"tires\" WHERE \"tires\" . \"car_id\" = ? AND \"tires\" . \"id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "scoping__relation_scoping__test_scoped_create_with_where"
+key = "L221"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "comments".* FROM "comments" WHERE "comments"."post_id" = 1'
+loco = 'SELECT "comments"."id", "comments"."post_id", "comments"."body", "comments"."type", "comments"."label", "comments"."tags_count", "comments"."children_count", "comments"."parent_id", "comments"."author_type", "comments"."author_id", "comments"."resource_id", "comments"."resource_type", "comments"."origin_id", "comments"."origin_type", "comments"."developer_id", "comments"."updated_at", "comments"."deleted_at", "comments"."comments", "comments"."company" FROM "comments" WHERE "comments"."post_id" = ?'
+
+[[equivalent]]
+test = "scoping__relation_scoping__test_scoped_create_with_where_with_array"
+key = "L231"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "comments".* FROM "comments" WHERE "comments"."post_id" = 1'
+loco = 'SELECT "comments"."id", "comments"."post_id", "comments"."body", "comments"."type", "comments"."label", "comments"."tags_count", "comments"."children_count", "comments"."parent_id", "comments"."author_type", "comments"."author_id", "comments"."resource_id", "comments"."resource_type", "comments"."origin_id", "comments"."origin_type", "comments"."developer_id", "comments"."updated_at", "comments"."deleted_at", "comments"."comments", "comments"."company" FROM "comments" WHERE "comments"."post_id" = ?'
+
+[[equivalent]]
+test = "scoping__relation_scoping__test_scoped_create_with_where_with_range"
+key = "L241"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "comments".* FROM "comments" WHERE "comments"."post_id" = 1'
+loco = 'SELECT "comments"."id", "comments"."post_id", "comments"."body", "comments"."type", "comments"."label", "comments"."tags_count", "comments"."children_count", "comments"."parent_id", "comments"."author_type", "comments"."author_id", "comments"."resource_id", "comments"."resource_type", "comments"."origin_id", "comments"."origin_type", "comments"."developer_id", "comments"."updated_at", "comments"."deleted_at", "comments"."comments", "comments"."company" FROM "comments" WHERE "comments"."post_id" = ?'
+
+[[equivalent]]
+test = "scoping__relation_scoping__test_scoped_create_with_create_with"
+key = "L250"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "comments".* FROM "comments" WHERE "comments"."post_id" = 1'
+loco = 'SELECT "comments"."id", "comments"."post_id", "comments"."body", "comments"."type", "comments"."label", "comments"."tags_count", "comments"."children_count", "comments"."parent_id", "comments"."author_type", "comments"."author_id", "comments"."resource_id", "comments"."resource_type", "comments"."origin_id", "comments"."origin_type", "comments"."developer_id", "comments"."updated_at", "comments"."deleted_at", "comments"."comments", "comments"."company" FROM "comments" WHERE "comments"."post_id" = ?'
+
+[[equivalent]]
+test = "scoping__relation_scoping__test_scoped_create_with_create_with_has_higher_priority"
+key = "L259"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "comments".* FROM "comments" WHERE "comments"."post_id" = 1'
+loco = 'SELECT "comments"."id", "comments"."post_id", "comments"."body", "comments"."type", "comments"."label", "comments"."tags_count", "comments"."children_count", "comments"."parent_id", "comments"."author_type", "comments"."author_id", "comments"."resource_id", "comments"."resource_type", "comments"."origin_id", "comments"."origin_type", "comments"."developer_id", "comments"."updated_at", "comments"."deleted_at", "comments"."comments", "comments"."company" FROM "comments" WHERE "comments"."post_id" = ?'

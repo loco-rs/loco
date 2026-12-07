@@ -138,8 +138,9 @@ area = "querying"
 ruby = "test_reselect"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "deferred(unscope)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D217"
+tags = ["t1e:was:port", "d217:was:deferred(unscope)"]
 
 [[test]]
 id = "relation__select__test_reselect_with_default_scope_select"
@@ -148,9 +149,9 @@ area = "querying"
 ruby = "test_reselect_with_default_scope_select"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "deferred(default-scope)"
-decision = "D61"
-tags = ["was:na(R06)"]
+status = "port"
+decision = "D217"
+tags = ["was:na(R06)", "d217:was:deferred(default-scope)"]
 
 [[test]]
 id = "relation__select__test_reselect_with_hash_argument"
@@ -159,8 +160,9 @@ area = "querying"
 ruby = "test_reselect_with_hash_argument"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "deferred(unscope)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D217"
+tags = ["t1e:was:port", "d217:was:deferred(unscope)"]
 
 [[test]]
 id = "relation__select__test_reselect_with_one_level_hash_argument"
@@ -169,8 +171,9 @@ area = "querying"
 ruby = "test_reselect_with_one_level_hash_argument"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "deferred(unscope)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D217"
+tags = ["t1e:was:port", "d217:was:deferred(unscope)"]
 
 [[test]]
 id = "relation__select__test_non_select_columns_wont_be_loaded"

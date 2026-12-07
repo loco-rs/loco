@@ -173,9 +173,9 @@ area = "associations"
 ruby = "test_the_default_scope_of_the_target_is_applied_when_joining_associations"
 class = "LeftOuterJoinAssociationTest"
 kind = "test"
-status = "deferred(default-scope)"
-decision = "D61"
-tags = ["was:na(R06)"]
+status = "port"
+decision = "D217"
+tags = ["was:na(R06)", "d217:was:deferred(default-scope)"]
 
 [[test]]
 id = "associations__left_outer_join_association__test_left_outer_joins_includes_all_nested_associations"

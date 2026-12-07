@@ -526,3 +526,261 @@ mod sti {
         check_err("L334", &SpecialComment::unscoped().find(1, &tx).await);
     }
 }
+
+// ---- unit DS (D217): `create_with` under `scoping`, `unscoped`, default scopes on associations ------
+
+mod ds {
+    use loco_orm_conformance::ar::assoc::d1::BySalary;
+    use loco_orm_conformance::ar::assoc::f1::Comment;
+    use loco_orm_conformance::ar::ds::{
+        BadReference, DsAuthor, DsPerson, FirstPost, SpecialPostDs,
+    };
+    use loco_orm_conformance::prelude::*;
+
+    /// `fixtures :authors, :author_addresses, :developers, :projects, :comments, :posts, :people,
+    /// :references, :companies, :accounts` (`relation_scoping_test.rb:12`), the tables these rows
+    /// read.
+    const FIXTURES: &[&str] = &[
+        "authors",
+        "author_addresses",
+        "developers",
+        "projects",
+        "comments",
+        "posts",
+        "people",
+        "references",
+    ];
+
+    /// `DeveloperOrderedBySalary.where("salary = 9000").scoping { .. }`.
+    fn scoped_dev() -> loco_orm::Scoped<BySalary> {
+        BySalary::filter(BySalary::salary.eq(9_000)).scoping()
+    }
+
+    #[tokio::test]
+    async fn scoping__relation_scoping__test_scoped_unscoped() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let scope = scoped_dev();
+        let first = scope.all().first(&tx).await.unwrap();
+        check("L109", &first.map(|d| d.id.into_inner()));
+        // `unscoped` leaves both the scoped relation and the default scope.
+        let first = scope.unscoped().first(&tx).await.unwrap();
+        check("L110", &first.map(|d| d.id.into_inner()));
+    }
+
+    #[tokio::test]
+    async fn scoping__relation_scoping__test_scoped_default_scoped() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let first = scoped_dev().all().first(&tx).await.unwrap();
+        check("L116", &first.map(|d| d.id.into_inner()));
+        // `default_scoped` is the model's own default scope, whatever the block scopes.
+        let first = BySalary::query().first(&tx).await.unwrap();
+        check("L117", &first.map(|d| d.id.into_inner()));
+    }
+
+    /// `VerySpecialComment.<scope>.scoping { VerySpecialComment.create body: "Wonderful world" }`:
+    /// the row Rails then finds in `Post.find(1).comments` is read back as the relation's SQL, as
+    /// an unloaded `assert_includes` records it (D112).
+    async fn created(
+        scope: loco_orm::Query<Comment>,
+        tx: &Transaction<'_>,
+    ) -> (Comment, Sql) {
+        let comment = scope
+            .scoping()
+            .all()
+            .create(Comment::new().body("Wonderful world".to_owned()), tx)
+            .await
+            .unwrap();
+        // `Post.find(1).comments`: the comments of post 1.
+        let (rows, sql) =
+            capture(Comment::filter(Comment::post_id.eq(Id::new(1))).all(tx)).await;
+        rows.unwrap_or_else(|e| panic!("load failed: {e}"));
+        (comment, sql)
+    }
+
+    #[tokio::test]
+    async fn scoping__relation_scoping__test_scoped_create_with_where() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let (comment, sql) = created(Comment::filter(Comment::post_id.eq(Id::new(1))), &tx).await;
+        check("L220", &comment.post_id.get());
+        check_relation_sql("L221", &sql);
+    }
+
+    /// `new_comment.label` as the enum names it (`enum :label, [:default, :child]`).
+    fn label_name(comment: &Comment) -> Option<&'static str> {
+        comment
+            .label
+            .and_then(|n| loco_orm_conformance::int_enums::enum_name("comments", "label", i64::from(n)))
+    }
+
+    #[tokio::test]
+    async fn scoping__relation_scoping__test_scoped_create_with_where_with_array() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let (comment, sql) = created(
+            Comment::filter(Comment::label.in_list([0, 1]) & Comment::post_id.eq(Id::new(1))),
+            &tx,
+        )
+        .await;
+        check("L229", &comment.post_id.get());
+        check("L230", &label_name(&comment));
+        check_relation_sql("L231", &sql);
+    }
+
+    #[tokio::test]
+    async fn scoping__relation_scoping__test_scoped_create_with_where_with_range() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let (comment, sql) = created(
+            Comment::filter(Comment::label.between(0, 1) & Comment::post_id.eq(Id::new(1))),
+            &tx,
+        )
+        .await;
+        check("L239", &comment.post_id.get());
+        check("L240", &label_name(&comment));
+        check_relation_sql("L241", &sql);
+    }
+
+    #[tokio::test]
+    async fn scoping__relation_scoping__test_scoped_create_with_create_with() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let (comment, sql) = created(
+            Comment::query().create_with(Comment::new().post_id(Id::new(1))),
+            &tx,
+        )
+        .await;
+        check("L249", &comment.post_id.get());
+        check_relation_sql("L250", &sql);
+    }
+
+    #[tokio::test]
+    async fn scoping__relation_scoping__test_scoped_create_with_create_with_has_higher_priority() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let (comment, sql) = created(
+            Comment::filter(Comment::post_id.eq(Id::new(2)))
+                .create_with(Comment::new().post_id(Id::new(1))),
+            &tx,
+        )
+        .await;
+        check("L258", &comment.post_id.get());
+        check_relation_sql("L259", &sql);
+    }
+
+    /// A relation as the oracle records it: its class and the rows it loads.
+    struct Rel<'a, M>(&'a str, &'a [M]);
+
+    impl<M: Ser> Ser for Rel<'_, M> {
+        fn ser(&self) -> serde_json::Value {
+            serde_json::json!({
+                "__relation": self.0,
+                "records": self.1.iter().map(Ser::ser).collect::<Vec<_>>(),
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn scoping__relation_scoping__test_should_maintain_default_scope_on_associations() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        // `people(:michael).bad_references`: the association keeps `BadReference`'s default
+        // scope (`favorite = false`).
+        let michael = DsPerson::find(Id::new(1), &tx).await.unwrap();
+        let mut rows = michael
+            .related(DsPerson::bad_references)
+            .all(&tx)
+            .await
+            .unwrap();
+        rows.sort_by_key(|r| r.id);
+        check("L565", &Rel("BadReference", &rows));
+    }
+
+    #[tokio::test]
+    async fn scoping__relation_scoping__test_should_default_scope_on_associations_is_overridden_by_association_conditions(
+    ) {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        // `has_many :fixed_bad_references, -> { where favorite: true }`: the association's own
+        // condition replaces the default scope's on `favorite`.
+        let michael = DsPerson::find(Id::new(1), &tx).await.unwrap();
+        let mut rows = michael
+            .related(DsPerson::fixed_bad_references)
+            .all(&tx)
+            .await
+            .unwrap();
+        rows.sort_by_key(|r| r.id);
+        check("L570", &Rel("BadReference", &rows));
+    }
+
+    #[tokio::test]
+    async fn scoping__relation_scoping__test_should_maintain_default_scope_on_eager_loaded_associations(
+    ) {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let michael = DsPerson::filter(DsPerson::id.eq(Id::new(1)))
+            .with(DsPerson::bad_references)
+            .first(&tx)
+            .await
+            .unwrap()
+            .unwrap();
+        check("L576", &Rel("BadReference", michael.bad_references()));
+    }
+
+    #[tokio::test]
+    async fn scoping__relation_scoping__test_unscoped_breaks_caching() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let mary = DsAuthor::filter(DsAuthor::name.eq("Mary"))
+            .first(&tx)
+            .await
+            .unwrap()
+            .unwrap();
+        let first = mary.related(DsAuthor::first_post).first(&tx).await.unwrap();
+        check("L23", &first);
+        // `FirstPost.unscoped { author.reload.first_post }`: the association read without the
+        // target's default scope (`unscope(column)` takes its `id` condition off the link).
+        let post = mary
+            .related(DsAuthor::first_post)
+            .unscope(FirstPost::id)
+            .first(&tx)
+            .await
+            .unwrap();
+        check("L27", &post);
+    }
+
+    #[tokio::test]
+    async fn scoping__relation_scoping__test_scope_breaks_caching_on_collections() {
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let david = DsAuthor::filter(DsAuthor::name.eq("David"))
+            .first(&tx)
+            .await
+            .unwrap()
+            .unwrap();
+        let mut ids: Vec<i64> = david
+            .related(DsAuthor::special_posts_with_default_scope)
+            .all(&tx)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|p| p.id.into_inner())
+            .collect();
+        ids.sort_unstable();
+        check("L33", &ids);
+        // `SpecialPostWithDefaultScope.unscoped { author.special_posts_with_default_scope }`.
+        let mut all: Vec<i64> = david
+            .related(DsAuthor::special_posts_with_default_scope)
+            .unscope(SpecialPostDs::id)
+            .all(&tx)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|p| p.id.into_inner())
+            .collect();
+        all.sort_unstable();
+        check("L38", &all);
+    }
+}

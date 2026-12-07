@@ -376,9 +376,9 @@ area = "associations"
 ruby = "test_build_and_create_should_not_happen_within_scope"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "deferred(create-with)"
-decision = "D61"
-tags = ["was:na(R10)"]
+status = "port"
+decision = "D217"
+tags = ["was:na(R10)", "d217:was:deferred(create-with)"]
 
 [[test]]
 id = "associations__has_one_associations__test_create_association"

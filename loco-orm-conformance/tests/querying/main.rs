@@ -110,3 +110,5 @@ mod statement_cache {}
 mod table_metadata {}
 /// `unsafe_raw_sql_test.rb`: 37 manifest rows, 10 `port`.
 mod unsafe_raw_sql {}
+/// Unit DS (D217): default-scope, `create_with` and `unscope` rows that wait on a framework limit.
+mod relation_ds;

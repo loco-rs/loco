@@ -1,0 +1,95 @@
+//! Unit DS (D217): the relation rows of the default-scope, `create_with` and `unscope` families
+//! that wait on a framework limit (GAPS-PP.md, slugs in each stub).
+#![allow(non_snake_case)]
+
+use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
+
+/// A gap on both dialects.
+fn gap(slug: &str) -> bool {
+    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
+}
+
+
+#[tokio::test]
+async fn relation__with__test_unscoping() {
+    if gap("relation-values") {
+        return;
+    }
+    unreachable!("known gap: relation-values");
+}
+
+#[tokio::test]
+async fn scoping__relation_scoping__test_default_scope_filters_on_joins() {
+    if gap("default-scope-joins") {
+        return;
+    }
+    unreachable!("known gap: default-scope-joins");
+}
+
+#[tokio::test]
+async fn scoping__relation_scoping__test_update_all_default_scope_filters_on_joins() {
+    if gap("default-scope-joins") {
+        return;
+    }
+    unreachable!("known gap: default-scope-joins");
+}
+
+#[tokio::test]
+async fn scoping__relation_scoping__test_delete_all_default_scope_filters_on_joins() {
+    if gap("default-scope-joins") {
+        return;
+    }
+    unreachable!("known gap: default-scope-joins");
+}
+
+#[tokio::test]
+async fn scoping__default_scoping__test_create_with_nested_attributes() {
+    if gap("create-with-nested") {
+        return;
+    }
+    unreachable!("known gap: create-with-nested");
+}
+
+#[tokio::test]
+async fn timestamp__test_touching_a_record_with_default_scope_that_excludes_it_updates_its_timestamp() {
+    if gap("touch-default-scope") {
+        return;
+    }
+    unreachable!("known gap: touch-default-scope");
+}
+
+// ---- ported rows ---------------------------------------------------------------------------------
+
+use loco_orm_conformance::ar::ds::{AnonymousExtension, DsTopic};
+use loco_orm_conformance::prelude::*;
+
+/// `fixtures :posts, :comments` (`null_relation_test.rb:11`).
+const NULL_FIXTURES: &[&str] = &["topics"];
+
+#[tokio::test]
+async fn null_relation__test_none_chainable_to_existing_scope_extension_method() {
+    let cx = Cx::new(NULL_FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Topic.anonymous_extension.none.one`: the extension method still answers on the empty
+    // relation, and nothing is sent.
+    let (answer, sql) = capture(async {
+        let none = DsTopic::query().none();
+        let answer = none.anonymous_one();
+        none.all(&tx).await.map(|rows| (answer, rows.len()))
+    })
+    .await;
+    let (answer, rows) = answer.unwrap();
+    check("L29", &sql.statements.len());
+    check("L29/0:assert_equal", &answer);
+    check("L29/3:assert_equal", &rows);
+}
+
+#[tokio::test]
+async fn dup__test_dup_with_default_scope() {
+    let cx = Cx::new(NULL_FIXTURES).await;
+    // `Topic.default_scopes = [where(approved: true)]; Topic.new(approved: false).dup.approved?`:
+    // a row's own value wins over the default scope's, and a copy keeps it.
+    let new = DsTopic::query().build(DsTopic::new().approved(false));
+    let dup = new.clone();
+    check("L172", &dup.get(DsTopic::approved));
+}

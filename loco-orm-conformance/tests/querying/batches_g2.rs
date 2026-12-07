@@ -453,3 +453,43 @@ async fn batches__test_in_batches_with_scope_and_using_composite_primary_key() {
     let relation = batch.relation().first(&tx).await.unwrap().unwrap();
     check("L1080", &AsCpk(&relation));
 }
+
+// ---- default scopes and batches (unit DS, D217) ----------------------------------------------
+
+#[tokio::test]
+async fn batches__test_find_in_batches_should_ignore_the_order_default_scope() {
+    use loco_orm_conformance::ar::eg::EgDefaultPost;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `PostWithDefaultScope` orders by title; the walk is in key order (`find_in_batches`
+    // ignores the order of the relation, default scope included).
+    let mut posts: Vec<EgDefaultPost> = Vec::new();
+    EgDefaultPost::query()
+        .find_in_batches(1000, &tx, async |batch| {
+            posts.extend(batch);
+            Ok(())
+        })
+        .await
+        .unwrap();
+    check("L208", &posts.first());
+    check("L209", &posts.first().map(|p| p.id.into_inner()));
+}
+
+#[tokio::test]
+async fn batches__test_find_in_batches_should_not_ignore_the_default_scope_if_it_is_other_then_order(
+) {
+    use loco_orm_conformance::ar::sc::SpecialPostWithDefaultScope;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut posts: Vec<SpecialPostWithDefaultScope> = Vec::new();
+    SpecialPostWithDefaultScope::query()
+        .find_in_batches(1000, &tx, async |batch| {
+            posts.extend(batch);
+            Ok(())
+        })
+        .await
+        .unwrap();
+    let mut ids: Vec<i64> = posts.iter().map(|p| p.id.into_inner()).collect();
+    ids.sort_unstable();
+    check("L254", &ids);
+}

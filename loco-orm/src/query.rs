@@ -1524,6 +1524,19 @@ impl<S, M: Writable> Grouped<S, M> {
 }
 
 impl<S, M> Grouped<S, M> {
+    /// Replace the grouping (Rails `regroup`): `group_by(a).regroup(b)` groups by `b` only.
+    /// `HAVING` stays.
+    #[must_use]
+    pub fn regroup<G, I>(mut self, keys: G) -> Self
+    where
+        G: Projection<S, I>,
+    {
+        let mut nodes = Vec::new();
+        keys.nodes(&mut nodes);
+        self.ast.group_by = nodes;
+        self
+    }
+
     /// The query without its grouping (Rails `unscope(:group)`): the rows again, with the
     /// conditions, order and `HAVING` it had.
     #[must_use]
