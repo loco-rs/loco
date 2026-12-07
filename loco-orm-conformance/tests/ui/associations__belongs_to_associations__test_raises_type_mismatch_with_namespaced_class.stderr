@@ -1,43 +1,23 @@
-error[E0425]: cannot find type `Region` in this scope
-  --> tests/ui/associations__belongs_to_associations__test_raises_type_mismatch_with_namespaced_class.rs:13:34
+error[E0277]: column `regional_user::region_id` is `loco_orm::Id<admin::Region>`; it cannot be compared with `loco_orm::Id<Region>`
+  --> tests/ui/associations__belongs_to_associations__test_raises_type_mismatch_with_namespaced_class.rs:28:5
    |
-13 |         pub region_id: Option<Id<Region>>,
-   |                                  ^^^^^^ not found in this scope
+28 |     user.change().region_id(region.id).update(db).await
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `loco_orm::Id<admin::Region>` or an expression of that type
    |
-help: consider importing this struct
+   = help: the trait `loco_orm::expr::Operand<regional_user::region_id, loco_orm::Id<admin::Region>>` is not implemented for `loco_orm::Id<Region>`
+help: the following other types implement trait `loco_orm::expr::Operand<X, T>`
+  --> $WORKSPACE/loco-orm/src/expr.rs
    |
- 7 +     use crate::Region;
-   |
-
-error[E0425]: cannot find type `Region` in this scope
-  --> tests/ui/associations__belongs_to_associations__test_raises_type_mismatch_with_namespaced_class.rs:13:34
-   |
- 9 |     #[model(table = "admin_users")]
-   |     ------------------------------- similarly named struct `region` defined here
+   | / impl<X, M, K> Operand<X, Self> for Id<M, K>
+   | | where
+   | |     M: 'static,
+   | |     K: SqlType,
+   | |     X: IntoExpr<Type = Self>,
+   | |_____________________________^ `loco_orm::Id<M, K>`
 ...
-13 |         pub region_id: Option<Id<Region>>,
-   |                                  ^^^^^^
-   |
-   = help: consider importing this struct:
-           crate::Region
-help: a struct with a similar name exists
-   |
-13 -         pub region_id: Option<Id<Region>>,
-13 +         pub region_id: Option<Id<region>>,
-   |
-
-error[E0425]: cannot find type `Region` in this scope
-  --> tests/ui/associations__belongs_to_associations__test_raises_type_mismatch_with_namespaced_class.rs:10:26
-   |
- 9 |     #[model(table = "admin_users")]
-   |     ------------------------------- similarly named struct `region` defined here
-10 |     #[belongs_to(region: Region)]
-   |                          ^^^^^^
-   |
-   = help: consider importing this struct:
-           crate::Region
-help: a struct with a similar name exists
-   |
-10 -     #[belongs_to(region: Region)]
-10 +     #[belongs_to(region: region)]
-   |
+   | / impl<X, M, K> Operand<X, Id<M, K>> for &Id<M, K>
+   | | where
+   | |     M: 'static,
+   | |     K: SqlType,
+   | |     X: IntoExpr<Type = Id<M, K>>,
+   | |_________________________________^ `&loco_orm::Id<M, K>`

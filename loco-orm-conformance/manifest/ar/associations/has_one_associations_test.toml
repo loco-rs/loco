@@ -825,9 +825,8 @@ area = "associations"
 ruby = "test_dangerous_association_name_raises_ArgumentError"
 class = "HasOneAssociationsTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
-tags = ["d212:was:compile-fail", "spec:type-guaranteed:relation-is-an-associated-item"]
+status = "compile-fail"
+tags = ["d212:was:compile-fail"]
 
 [[test]]
 id = "associations__has_one_associations__test_has_one_with_touch_option_on_create"

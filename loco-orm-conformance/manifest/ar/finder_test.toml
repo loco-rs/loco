@@ -157,8 +157,7 @@ area = "querying"
 ruby = "test_find_with_string"
 class = "FinderTest"
 kind = "def"
-status = "na(R04)"
-decision = "D212"
+status = "compile-fail"
 tags = ["d212:was:compile-fail"]
 
 [[test]]
@@ -2354,8 +2353,7 @@ area = "querying"
 ruby = "test_finder_with_offset_string"
 class = "FinderTest"
 kind = "def"
-status = "na(R04)"
-decision = "D212"
+status = "compile-fail"
 tags = ["d212:was:compile-fail"]
 
 [[test]]

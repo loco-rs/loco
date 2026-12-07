@@ -209,7 +209,9 @@ area = "querying"
 ruby = "test_scopes_body_is_a_callable"
 class = "NamedScopingTest"
 kind = "def"
-status = "compile-fail"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:scope-is-an-inherent-fn"]
 
 [[test]]
 id = "scoping__named_scoping__test_scopes_name_is_relation_method"

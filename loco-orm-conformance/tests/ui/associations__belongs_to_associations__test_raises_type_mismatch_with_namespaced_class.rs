@@ -1,10 +1,15 @@
-// belongs_to_associations_test.rb:274 `belongs_to(:region)` in `Admin::RegionalUser` finds no `Admin::Region` and raises `AssociationTypeMismatch`/`NameError`. The
-// target is a Rust type: a type that is not in scope does not resolve.
+// belongs_to_associations_test.rb:274 `Admin::RegionalUser belongs_to(:region)` takes an `Admin::Region`; assigning the top-level `Region` raises `AssociationTypeMismatch`. The two
+// models are two types with two `Id`s, so the foreign key of one does not take the id of the other.
 
 use loco_orm::prelude::*;
 
 mod admin {
     use loco_orm::prelude::*;
+
+    #[model(table = "admin_regions")]
+    pub struct Region {
+        pub id: Id<Region>,
+    }
 
     #[model(table = "admin_users")]
     #[belongs_to(region: Region)]
@@ -14,10 +19,13 @@ mod admin {
     }
 }
 
-#[model(table = "admin_regions")]
+#[model(table = "regions")]
 pub struct Region {
     pub id: Id<Region>,
 }
 
+async fn assign(user: admin::RegionalUser, region: Region, db: &Db) -> Result<admin::RegionalUser> {
+    user.change().region_id(region.id).update(db).await
+}
+
 fn main() {}
-// probe-expects: E0425

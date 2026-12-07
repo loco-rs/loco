@@ -1700,8 +1700,7 @@ area = "associations"
 ruby = "test_deleting_by_string_id"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R04)"
-decision = "D212"
+status = "compile-fail"
 tags = ["was:na(R17)", "d212:was:compile-fail"]
 
 [[test]]
@@ -2966,9 +2965,8 @@ area = "associations"
 ruby = "test_dangerous_association_name_raises_ArgumentError"
 class = "HasManyAssociationsTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
-tags = ["d212:was:compile-fail", "spec:type-guaranteed:relation-is-an-associated-item"]
+status = "compile-fail"
+tags = ["d212:was:compile-fail"]
 
 [[test]]
 id = "associations__has_many_associations__test_passes_custom_context_validation_to_validate_children"

@@ -1430,9 +1430,8 @@ area = "associations"
 ruby = "test_dangerous_association_name_raises_ArgumentError"
 class = "BelongsToAssociationsTest"
 kind = "test"
-status = "na(R17)"
-decision = "D205"
-tags = ["d212:was:compile-fail", "spec:type-guaranteed:relation-is-an-associated-item"]
+status = "compile-fail"
+tags = ["d212:was:compile-fail"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_belongs_to_works_with_model_called_record"

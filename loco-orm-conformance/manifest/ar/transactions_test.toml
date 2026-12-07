@@ -142,9 +142,8 @@ area = "transactions"
 ruby = "test_rollback_dirty_changes_multiple_saves"
 class = "TransactionTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["t1e:was:port", "d212:was:compile-fail", "spec:type-guaranteed:record-is-a-value"]
+status = "deferred(dirty-tracking)"
+tags = ["t1e:was:port", "d212:was:compile-fail"]
 
 [[test]]
 id = "transactions__test_rollback_dirty_changes_then_retry_save"
@@ -153,9 +152,8 @@ area = "transactions"
 ruby = "test_rollback_dirty_changes_then_retry_save"
 class = "TransactionTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["t1e:was:port", "d212:was:compile-fail", "spec:type-guaranteed:record-is-a-value"]
+status = "deferred(dirty-tracking)"
+tags = ["t1e:was:port", "d212:was:compile-fail"]
 
 [[test]]
 id = "transactions__test_rollback_dirty_changes_then_retry_save_on_new_record"
@@ -164,9 +162,8 @@ area = "transactions"
 ruby = "test_rollback_dirty_changes_then_retry_save_on_new_record"
 class = "TransactionTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["t1e:was:port", "d212:was:compile-fail", "spec:type-guaranteed:record-is-a-value"]
+status = "deferred(dirty-tracking)"
+tags = ["t1e:was:port", "d212:was:compile-fail"]
 
 [[test]]
 id = "transactions__test_rollback_dirty_changes_then_retry_save_on_new_record_with_autosave_association"
@@ -399,9 +396,8 @@ area = "transactions"
 ruby = "test_callback_rollback_in_create"
 class = "TransactionTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["was:na(R08)", "t1e:was:port", "d212:was:compile-fail", "spec:type-guaranteed:failed-create-has-no-record"]
+status = "port"
+tags = ["was:na(R08)", "t1e:was:port", "d212:was:compile-fail"]
 
 [[test]]
 id = "transactions__test_callback_rollback_in_create_with_record_invalid_exception"
@@ -410,9 +406,8 @@ area = "transactions"
 ruby = "test_callback_rollback_in_create_with_record_invalid_exception"
 class = "TransactionTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["was:na(R08)", "t1e:was:port", "d212:was:compile-fail", "spec:type-guaranteed:failed-create-has-no-record"]
+status = "port"
+tags = ["was:na(R08)", "t1e:was:port", "d212:was:compile-fail"]
 
 [[test]]
 id = "transactions__test_callback_rollback_in_create_with_rollback_exception"
@@ -421,9 +416,8 @@ area = "transactions"
 ruby = "test_callback_rollback_in_create_with_rollback_exception"
 class = "TransactionTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["was:na(R08)", "t1e:was:port", "d212:was:compile-fail", "spec:type-guaranteed:failed-create-has-no-record"]
+status = "port"
+tags = ["was:na(R08)", "t1e:was:port", "d212:was:compile-fail"]
 
 [[test]]
 id = "transactions__test_nested_explicit_transactions"
@@ -441,9 +435,8 @@ area = "transactions"
 ruby = "test_nested_transaction_with_new_transaction_applies_parent_state_on_rollback"
 class = "TransactionTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["t1e:was:na(R09)", "d212:was:compile-fail", "spec:type-guaranteed:record-is-a-value"]
+status = "port"
+tags = ["t1e:was:na(R09)", "d212:was:compile-fail"]
 
 [[test]]
 id = "transactions__test_nested_transaction_without_new_transaction_applies_parent_state_on_rollback"
@@ -452,9 +445,8 @@ area = "transactions"
 ruby = "test_nested_transaction_without_new_transaction_applies_parent_state_on_rollback"
 class = "TransactionTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["t1e:was:na(R09)", "d212:was:compile-fail", "spec:type-guaranteed:record-is-a-value"]
+status = "port"
+tags = ["t1e:was:na(R09)", "d212:was:compile-fail"]
 
 [[test]]
 id = "transactions__test_double_nested_transaction_applies_parent_state_on_rollback"
@@ -463,9 +455,8 @@ area = "transactions"
 ruby = "test_double_nested_transaction_applies_parent_state_on_rollback"
 class = "TransactionTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["t1e:was:na(R09)", "d212:was:compile-fail", "spec:type-guaranteed:record-is-a-value"]
+status = "port"
+tags = ["t1e:was:na(R09)", "d212:was:compile-fail"]
 
 [[test]]
 id = "transactions__test_manually_rolling_back_a_transaction"
@@ -756,9 +747,8 @@ area = "transactions"
 ruby = "test_rollback_for_freshly_persisted_records"
 class = "TransactionTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
-tags = ["t1e:was:na(R09)", "d212:was:compile-fail", "spec:type-guaranteed:record-is-a-value"]
+status = "port"
+tags = ["t1e:was:na(R09)", "d212:was:compile-fail"]
 
 [[test]]
 id = "transactions__test_sqlite_add_column_in_transaction"
