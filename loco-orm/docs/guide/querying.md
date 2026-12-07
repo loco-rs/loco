@@ -4331,3 +4331,21 @@ Pin::query().with(Pin::target).all(db).await?;                // pin.target(): O
 
 A key without a kind, or a kind without a key, is `Error::Decode`; an empty kind with a NULL key reads as no reference (Rails reads `sponsorable_type: ""` as nil). `#[has_many(pins: Pin, as = target, dependent = nullify)]` clears both columns of the target's pins when the owner is deleted; it needs the target's field to be optional, which the compiler checks. `tests/pl_features.rs` runs this page on SQLite and Postgres (`guide_preloader_page`, `guide_optional_morph_page`).
 
+
+### Messages, interpolation and human names
+
+`message = "%{attribute} needs %{count}"` interpolates `%{attribute}` and `%{count}`. `Topic::human_name()`
+is `model_name.human`, `Topic::title.human_name()` is `human_attribute_name` (`Price estimate`,
+`Author name`). `loco_orm::messages::Messages` is the typed form of Rails' translation lookup: build
+overrides keyed by `ErrorKind`, model, column or relation and pass it where you render errors:
+
+```rust,ignore
+let messages = Messages::new()
+    .message(&ErrorKind::Taken, "is already used")                         // every model
+    .model_message::<Topic>(&ErrorKind::Taken, "is a duplicate topic")      // one model
+    .attribute_message(Topic::title, &ErrorKind::Taken, "title is taken");  // one column
+let errors = messages.translate::<Topic>(&errors);   // attribute, model, record-wide, global, built-in
+```
+
+`messages_and_human_names` in `tests/va_features.rs` runs it. One `Messages` is one locale; locale
+fallback (`en-US` to `en`) is a known gap (`i18n-locale`).
