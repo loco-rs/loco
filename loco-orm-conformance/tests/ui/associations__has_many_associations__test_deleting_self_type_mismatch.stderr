@@ -1,0 +1,15 @@
+error[E0308]: mismatched types
+  --> tests/ui/associations__has_many_associations__test_deleting_self_type_mismatch.rs:27:38
+   |
+27 |     firm.assoc(Firm::clients).delete(&others, db).await
+   |                               ------ ^^^^^^^ expected `&Client`, found `&Vec<Client>`
+   |                               |
+   |                               arguments to this method are incorrect
+   |
+   = note: expected reference `&Client`
+              found reference `&Vec<Client>`
+note: method defined here
+  --> $WORKSPACE/loco-orm/src/write/assoc.rs
+   |
+   |     pub async fn delete<E>(&self, child: &R::Target, db: &E) -> Result<u64>
+   |                  ^^^^^^

@@ -1,0 +1,17 @@
+// persistence_test.rb:160 `Topic.update(Topic.first(2), content: "updated")` raises
+// `ArgumentError` ("You are passing an array of ActiveRecord::Base instances to `update`. Please
+// pass the ids"). Finding many rows takes ids, not records.
+
+use loco_orm::prelude::*;
+
+#[model(table = "topics")]
+pub struct Topic {
+    pub id: Id<Topic>,
+    pub content: Option<String>,
+}
+
+async fn update(first_two: Vec<Topic>, db: &Db) -> Result<Vec<Topic>> {
+    Topic::find_many(first_two, db).await
+}
+
+fn main() {}

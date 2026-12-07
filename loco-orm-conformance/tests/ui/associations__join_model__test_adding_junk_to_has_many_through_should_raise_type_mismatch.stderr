@@ -1,0 +1,15 @@
+error[E0308]: mismatched types
+  --> tests/ui/associations__join_model__test_adding_junk_to_has_many_through_should_raise_type_mismatch.rs:27:33
+   |
+27 |     post.assoc(Post::tags).push(&"Uhh what now?", db).await
+   |                            ---- ^^^^^^^^^^^^^^^^ expected `&Tag`, found `&&str`
+   |                            |
+   |                            arguments to this method are incorrect
+   |
+   = note: expected reference `&Tag`
+              found reference `&&'static str`
+note: method defined here
+  --> $WORKSPACE/loco-orm/src/write/assoc.rs
+   |
+   |     pub async fn push<E>(&self, target: &R::Target, db: &E) -> Result<R::Join>
+   |                  ^^^^

@@ -1,0 +1,8 @@
+error[E0599]: no associated function or constant named `nothings` found for struct `Author` in the current scope
+  --> tests/ui/associations__join_model__test_unavailable_through_reflection.rs:12:34
+   |
+ 7 | pub struct Author {
+   | ----------------- associated function or constant `nothings` not found for this struct
+...
+12 |     Author::query().with(Author::nothings).all(db).await
+   |                                  ^^^^^^^^ associated function or constant not found in `Author`

@@ -176,6 +176,9 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D209 | Unit AU: `Graph::through` / `through_with` (join rows with both ids in one save, join validation, no double link), `Graph::save_saved`, `Chain::autosave(Rel)` (a has_one/has_many autosave runs at its declared position in the callback chain), `#[has_many(.., before_add/after_add/before_remove/after_remove = f)]` over `Member<Target>`; 11 rows ported, the rest re-slugged to `association-target-memory`, `through-unsaved-owner`, `association-callbacks-build` | see D209 |
 | D207 | Unit PL: a standalone `Preloader::on(rows).with(rel)` with per-relation `available` pools (a `belongs_to` / `has_one` only, used when the link is one plain hop with no scope), `Preloader::also` (rows of several models share one statement per equal shape, first level), and an optional `#[morph_to]` (`Option<Morph>`: NULL together, `none()` / `some()` / `any_of` with nil, `.with` loads `Option<Record>`, `dependent = nullify` on a polymorphic `has_many`); 16 ported, 0 na, 7 known_gap | see `decisions/D207.md` |
 | D210 | Unit KA: KPI 1 closed. Volatile wall-clock Arel rows (`insert_inserts_time`, `visit_datetime`) compare the pinned instant (`check_sql_pinned`); a lock Rails renders as nothing on SQLite is checked as "ran with no lock clause" instead of skipped; compile-fail rows never scoring was the coordinator's D211 | see `decisions/D210.md` |
+| D213 | Unit FG: KPI 7. `features.toml` written (33 entries; soft delete is NOT built, finding 1); seven new feature tests; guide sections 14-20; all 346 Rails-guide sections mapped. | The feature list and guide mapping were empty; the gaps found are recorded in `decisions/D213.md`. |
+| D212 | Unit UP: every `compile-fail` row now has a trybuild probe or was re-triaged. 189 probes (first diagnostic read, `ui_probe_lint` green); 28 rows `na` (R17 under D205 with a `spec:type-guaranteed:` tag, R03/R09/R11 under D212); 10 real ports and 29 `known_gap` stubs; 3 `deferred(dirty-tracking)`. Four silent acceptances found: `first` / `last` on a keyless model with no order, a writer on a has_many through a has_many, `update` + `set` on one upsert, a `foreign_key` naming a missing column. | D211: 259 of 320 `compile-fail` rows claimed compile-time rejection with no proof; see `decisions/D212.md` |
+| D222 | Protected change (coordinator, at UP's merge, reviewed alone): `loco-orm-conformance/oracle/mappings.toml` maps `ActiveRecord::HasManyThroughNestedAssociationsAreReadonly` and `ActiveRecord::HasOneThroughNestedAssociationsAreReadonly` to `Error::Unsupported`, which is what loco-orm's nested-through writers return (`through_hops`, D212). No trace or schema changes; TRACES.sha256 untouched. The two `nested-through-writer-mapping` gap rows can now be ported (unit SA, D220). | this row |
 
 ## D61 — Absent is a gap, not an exclusion (supersedes D60; reopens D47 and SPEC §11/§12 exclusions)
 
@@ -1288,3 +1291,7 @@ See `research/orm-eval/state/decisions/D203.md`.
 ## D207
 
 See `research/orm-eval/state/decisions/D207.md`.
+
+## D213
+
+See `research/orm-eval/state/decisions/D213.md`.

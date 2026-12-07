@@ -1,0 +1,170 @@
+# The 33 features of CRITERIA.md §13 (PLAN §6, KPI 7). scripts/orm/features.py checks this file:
+# every named test must pass in every results file that ran it, and the guide anchor must resolve.
+# Tests named like Rails tests are conformance rows (run on SQLite and PostgreSQL against the oracle);
+# the others are loco-orm/tests/features_*.rs, each of which runs on SQLite always and on PostgreSQL
+# when ORM_PG_URL is set (savepoints_nest_and_roll_back_independently also runs; the Rails rows count). soft_delete is not built (D213 finding 1): it names no tests.
+
+[[feature]]
+id = "belongs_to"
+tests = ["associations__belongs_to_associations__test_belongs_to", "associations__belongs_to_associations__test_create_association", "associations__belongs_to_associations__test_creating_the_belonging_object", "associations__belongs_to_associations__test_natural_assignment_with_primary_key"]
+guide = "associations.md#21-belongsto"
+
+[[feature]]
+id = "has_one"
+tests = ["associations__has_one_associations__test_create_association", "associations__has_one_associations__test_build", "associations__has_one_associations__test_dependence", "associations__has_one_associations__test_create_before_save"]
+guide = "associations.md#22-hasone"
+
+[[feature]]
+id = "has_many"
+tests = ["associations__has_many_associations__test_adding", "associations__has_many_associations__test_adding_using_create", "associations__has_many_associations__test_clearing_an_association_collection", "associations__has_many_associations__test_counting"]
+guide = "associations.md#23-hasmany"
+
+[[feature]]
+id = "has_many_through"
+tests = ["associations__has_many_through_associations__test_associate_existing", "associations__has_many_through_associations__test_associate_with_create", "associations__has_many_through_associations__test_concat", "associations__join_model__test_has_many_through_has_many_find_by_id"]
+guide = "associations.md#24-hasmany--through"
+
+[[feature]]
+id = "many_to_many"
+tests = ["associations__has_and_belongs_to_many_associations__test_adding_single", "associations__has_and_belongs_to_many_associations__test_deleting", "associations__has_and_belongs_to_many_associations__test_destroying", "associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many"]
+guide = "associations.md#26-hasandbelongstomany"
+
+[[feature]]
+id = "polymorphic"
+tests = ["associations__belongs_to_associations__test_polymorphic_assignment_foreign_type_field_updating", "associations__belongs_to_associations__test_polymorphic_assignment_updates_foreign_id_field_for_new_and_saved_records", "associations__eager__test_polymorphic_type_condition", "associations__eager__test_preloading_empty_belongs_to_polymorphic"]
+guide = "associations.md#41-polymorphic-relations"
+
+[[feature]]
+id = "self_referential"
+tests = ["associations__join_model__test_self_referential_has_many_through", "associations__cascaded_eager_loading__test_eager_association_loading_with_cascaded_two_levels_and_self_table_reference"]
+guide = "associations.md#43-self-joins"
+
+[[feature]]
+id = "eager_loading"
+tests = ["associations__cascaded_eager_loading__test_eager_association_loading_with_cascaded_two_levels", "associations__cascaded_eager_loading__test_eager_association_loading_with_cascaded_three_levels_by_ping_pong", "associations__cascaded_eager_loading__test_eager_association_loading_with_cascaded_two_levels_with_condition"]
+guide = "querying.md#14-eager-loading"
+
+[[feature]]
+id = "scopes"
+tests = ["scoping__named_scoping__test_chaining_combines_conditions_when_searching", "scoping__named_scoping__test_has_many_associations_have_access_to_scopes", "scoping__named_scoping__test_class_method_in_scope", "scoping__default_scoping__test_default_scope"]
+guide = "querying.md#15-scopes"
+
+[[feature]]
+id = "validations"
+tests = ["validations__presence_validation__test_validates_presence_of_non_association", "validations__uniqueness_validation__test_validate_uniqueness", "validations__uniqueness_validation__test_validate_case_insensitive_uniqueness", "validations__test_validate"]
+guide = "basics.md#18-validations-section-by-section"
+
+[[feature]]
+id = "callbacks"
+tests = ["callbacks__test_create", "callbacks__test_update", "callbacks__test_before_save_throwing_abort", "transaction_callbacks__test_call_after_commit_after_transaction_commits", "transaction_callbacks__test_call_after_rollback_after_transaction_rollsback"]
+guide = "basics.md#19-callbacks-section-by-section"
+
+[[feature]]
+id = "enums"
+tests = ["calculations__test_aggregate_attribute_on_enum_type", "dirty__test_attribute_changed_properly_type_casts_enum_values", "insert_all__test_insert_all_with_enum_values", "associations__has_many_associations__test_association_enum_works_properly"]
+guide = "querying.md#17-enums"
+
+[[feature]]
+id = "timestamps"
+tests = ["timestamp__test_saving_a_changed_record_updates_its_timestamp", "timestamp__test_saving_a_unchanged_record_doesnt_update_its_timestamp", "persistence__test_create_with_custom_timestamps"]
+guide = "basics.md#timestamps-under-other-names"
+
+[[feature]]
+id = "soft_delete"
+tests = []
+guide = "basics.md#54-delete"
+
+[[feature]]
+id = "optimistic_locking"
+tests = ["locking__test_lock_existing", "locking__test_lock_new", "locking__test_lock_repeating", "locking__test_destroy_stale_object"]
+guide = "basics.md#optimistic-locking"
+
+[[feature]]
+id = "upsert"
+tests = ["insert_all__test_upsert_all_create_with", "insert_all__test_upsert_all_does_not_update_primary_keys", "insert_all__test_upsert_all_does_nothing_with_on_duplicate_skip"]
+guide = "basics.md#upsert"
+
+[[feature]]
+id = "bulk_insert"
+tests = ["insert_all__test_insert_all", "insert_all__test_insert_all_can_skip_duplicate_records", "insert_all__test_insert_all_raises_on_duplicate_records", "insert_all__test_insert_all_implicitly_sets_primary_keys_when_nil"]
+guide = "querying.md#28-inserting-without-reading-back"
+
+[[feature]]
+id = "batch_iteration"
+tests = ["batches__test_find_in_batches_should_return_batches", "batches__test_find_in_batches_should_end_at_the_finish_option", "batches__test_find_each_should_honor_limit_if_passed_a_block", "batches__test_each_should_execute_one_query_per_batch"]
+guide = "querying.md#22-many-records-in-batches"
+
+[[feature]]
+id = "pagination"
+tests = ["paginate_returns_page_total_and_page_count"]
+guide = "basics.md#17-pagination"
+
+[[feature]]
+id = "aggregates"
+tests = ["calculations__test_should_sum_field", "calculations__test_count_with_distinct", "calculations__test_should_group_by_summed_field_having_condition", "calculations__test_should_get_maximum_of_field"]
+guide = "querying.md#22-calculations"
+
+[[feature]]
+id = "subqueries"
+tests = ["relations__test_find_all_using_where_with_relation_with_select_to_build_subquery", "finder__test_find_by_association_subquery", "relations__test_finding_with_subquery_with_eager_loading_in_where"]
+guide = "querying.md#36-lists-and-subqueries"
+
+[[feature]]
+id = "typed_joins"
+tests = ["joined_columns_select_as_typed_tuples"]
+guide = "querying.md#13-joining-tables"
+
+[[feature]]
+id = "raw_sql"
+tests = ["raw_queries_bind_and_decode_typed"]
+guide = "querying.md#20-finding-by-sql"
+
+[[feature]]
+id = "savepoints"
+tests = ["transactions__test_using_named_savepoints", "transactions__test_releasing_named_savepoints", "transactions__test_nested_explicit_transactions", "transactions__test_many_savepoints"]
+guide = "basics.md#10-transactions"
+
+[[feature]]
+id = "json_columns"
+tests = ["json_documents_round_trip_typed"]
+guide = "basics.md#15-json-columns"
+
+[[feature]]
+id = "uuid_keys"
+tests = ["uuid_keys_generate_find_and_relate"]
+guide = "basics.md#16-uuid-keys"
+
+[[feature]]
+id = "composite_keys"
+tests = ["primary_keys__test_composite_primary_key", "finder__test_find_with_a_multiple_sets_of_composite_primary_key", "persistence__test_delete_with_multiple_composite_primary_keys", "batches__test_find_each_iterates_over_composite_primary_key"]
+guide = "querying.md#89-composite-primary-keys-ck-d187"
+
+[[feature]]
+id = "counter_cache"
+tests = ["counter_cache__test_counters_are_updated_both_in_memory_and_in_the_database_on_create", "counter_cache__test_increment_counter", "counter_cache__test_decrement_counter"]
+guide = "associations.md#82-counter-caches-touch-dependent--and-transactions"
+
+[[feature]]
+id = "dirty_tracking"
+tests = ["dirty__test_attribute_changes", "dirty__test_saved_changes_returns_a_hash_of_all_the_changes_that_occurred", "dirty__test_attribute_before_last_save_returns_the_original_value_before_saving"]
+guide = "querying.md#59-dirty-tracking-and-createwith"
+
+[[feature]]
+id = "migrations"
+tests = ["invertible_migration__test_up", "invertible_migration__test_down", "migration__test_migrator_one_up_with_exception_and_rollback", "migration__change_schema__test_add_column_not_null_with_default"]
+guide = "migrations.md#4-reversing"
+
+[[feature]]
+id = "multiple_databases"
+tests = ["two_databases_stay_apart"]
+guide = "basics.md#14-several-databases-and-replicas"
+
+[[feature]]
+id = "read_replicas"
+tests = ["replica_reads_its_own_pool_and_primary_writes"]
+guide = "basics.md#14-several-databases-and-replicas"
+
+[[feature]]
+id = "pool_config"
+tests = ["max_connections_and_acquire_timeout_bound_the_pool"]
+guide = "basics.md#11-connecting"

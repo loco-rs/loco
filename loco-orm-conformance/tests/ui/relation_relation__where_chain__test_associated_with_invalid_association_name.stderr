@@ -1,0 +1,8 @@
+error[E0599]: no associated function or constant named `cars` found for struct `Post` in the current scope
+  --> tests/ui/relation_relation__where_chain__test_associated_with_invalid_association_name.rs:21:30
+   |
+ 7 | pub struct Post {
+   | --------------- associated function or constant `cars` not found for this struct
+...
+21 |     Post::query().join(Post::cars).all(db).await
+   |                              ^^^^ associated function or constant not found in `Post`

@@ -29,4 +29,6 @@ area = "querying"
 ruby = "test_and_with_structurally_incompatible_scope"
 class = "ActiveRecord::AndTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
+tags = ["d212:was:compile-fail"]
+
