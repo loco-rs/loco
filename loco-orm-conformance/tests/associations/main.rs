@@ -6,6 +6,7 @@
 #![allow(non_snake_case)]
 
 mod common;
+mod rr;
 
 /// `associations_test.rb`: 136 manifest rows, 32 `port`.
 mod associations;

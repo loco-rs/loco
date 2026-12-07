@@ -11,7 +11,7 @@ area = "persistence"
 ruby = "test_normalizes_value_from_create"
 class = "NormalizedAttributeTest"
 kind = "test"
-status = "deferred(attribute-normalization)"
+status = "port"
 
 [[test]]
 id = "normalized_attribute__test_normalizes_value_from_update"
@@ -20,7 +20,7 @@ area = "persistence"
 ruby = "test_normalizes_value_from_update"
 class = "NormalizedAttributeTest"
 kind = "test"
-status = "deferred(attribute-normalization)"
+status = "port"
 
 [[test]]
 id = "normalized_attribute__test_does_not_automatically_normalize_value_from_database"
@@ -29,7 +29,7 @@ area = "persistence"
 ruby = "test_does_not_automatically_normalize_value_from_database"
 class = "NormalizedAttributeTest"
 kind = "test"
-status = "deferred(attribute-normalization)"
+status = "port"
 
 [[test]]
 id = "normalized_attribute__test_finds_record_by_normalized_value"
@@ -38,7 +38,7 @@ area = "persistence"
 ruby = "test_finds_record_by_normalized_value"
 class = "NormalizedAttributeTest"
 kind = "test"
-status = "deferred(attribute-normalization)"
+status = "port"
 
 [[test]]
 id = "normalized_attribute__test_uses_the_same_query_when_finding_record_by_nil_and_normalized_nil_values"
@@ -47,7 +47,7 @@ area = "persistence"
 ruby = "test_uses_the_same_query_when_finding_record_by_nil_and_normalized_nil_values"
 class = "NormalizedAttributeTest"
 kind = "test"
-status = "deferred(attribute-normalization)"
+status = "port"
 
 [[test]]
 id = "normalized_attribute__test_normalizes_json_attribute_changed_in_place_after_loading_from_database"
@@ -56,7 +56,9 @@ area = "persistence"
 ruby = "test_normalizes_json_attribute_changed_in_place_after_loading_from_database"
 class = "NormalizedAttributeTest"
 kind = "test"
-status = "deferred(attribute-normalization)"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.8"]
 
 [[test]]
 id = "normalized_attribute__test_minimizes_number_of_times_normalization_is_applied"
@@ -65,4 +67,7 @@ area = "persistence"
 ruby = "test_minimizes_number_of_times_normalization_is_applied"
 class = "NormalizedAttributeTest"
 kind = "test"
-status = "deferred(attribute-normalization)"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:12.8"]
+

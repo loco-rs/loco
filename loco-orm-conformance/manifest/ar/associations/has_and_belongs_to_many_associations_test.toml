@@ -413,8 +413,7 @@ area = "associations"
 ruby = "test_dynamic_find_all_should_respect_readonly_access"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(readonly-records)"
-decision = "D61"
+status = "port"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_new_with_values_in_collection"
@@ -674,8 +673,7 @@ area = "associations"
 ruby = "test_scoped_find_on_through_association_doesnt_return_read_only_records"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
-status = "deferred(readonly-records)"
-decision = "D61"
+status = "port"
 
 [[test]]
 id = "associations__has_and_belongs_to_many_associations__test_has_many_through_polymorphic_has_manys_works"

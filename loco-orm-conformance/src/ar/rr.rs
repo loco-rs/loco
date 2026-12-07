@@ -147,4 +147,4 @@ macro_rules! plain_rows {
         }
     )+};
 }
-plain_rows!(crate::schema::d::Developer);
+plain_rows!(crate::schema::d::Developer, crate::ar::ij::Comment, crate::ar::ij::Author, crate::ar::ht::HtPerson, crate::ar::assoc::Account, crate::ar::assoc::h1::Developer);

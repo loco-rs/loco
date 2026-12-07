@@ -1,0 +1,117 @@
+//! Unit RR (D219): the `alias_attribute` rows of `calculations_test.rb` and `relation/where_test.rb`,
+//! and the virtual-attribute rows of `relation/select_test.rb` / `relation_test.rb`.
+//!
+//! `alias_attribute :available_credit, :credit_limit` is a second const of the column
+//! (`AliasedAccount::available_credit`, guide §68): the SQL names the real column.
+use loco_orm_conformance::ar::assoc::q3::{AliasedAccount, AliasedTopic};
+use loco_orm_conformance::ar::rr::ReadonlyP;
+use loco_orm_conformance::models::Developer;
+use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
+use loco_orm_conformance::prelude::*;
+
+fn gap(slug: &str) -> bool {
+    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
+}
+
+const ACCOUNTS: &[&str] = &["companies", "accounts", "topics"];
+
+#[tokio::test]
+async fn calculations__test_should_resolve_aliased_attributes() {
+    let cx = Cx::new(ACCOUNTS).await;
+    let tx = cx.tx().await;
+    // `Account.sum(:available_credit)`
+    let total = AliasedAccount::query().sum(AliasedAccount::available_credit, &tx).await;
+    check("L91", &total);
+}
+
+#[tokio::test]
+async fn calculations__test_count_with_aliased_attribute() {
+    let cx = Cx::new(ACCOUNTS).await;
+    let tx = cx.tx().await;
+    // `Account.count(:available_credit)`: the rows whose `credit_limit` is not NULL.
+    let counted = AliasedAccount::query()
+        .select(count_of(AliasedAccount::available_credit))
+        .one(&tx)
+        .await;
+    check("L719", &counted);
+}
+
+#[tokio::test]
+async fn calculations__test_pluck_on_aliased_attribute() {
+    let cx = Cx::new(ACCOUNTS).await;
+    let tx = cx.tx().await;
+    // `Topic.order(:id).pluck(:heading).first`
+    let first = AliasedTopic::query()
+        .order_by(AliasedTopic::id)
+        .select(AliasedTopic::heading)
+        .first(&tx)
+        .await;
+    check("L1007", &first);
+}
+
+#[tokio::test]
+async fn relation__where__test_aliased_attribute() {
+    let cx = Cx::new(ACCOUNTS).await;
+    let tx = cx.tx().await;
+    // `Topic.where(heading: ..)` and `Topic.where(title: ..)`: the same statement.
+    let by_alias = AliasedTopic::filter(AliasedTopic::heading.eq("The First Topic"));
+    let by_column = AliasedTopic::filter(AliasedTopic::title.eq("The First Topic"));
+    check("L370#0", &by_alias.to_sql_inline(tx.dialect()));
+    check("L370#0", &by_column.to_sql_inline(tx.dialect()));
+}
+
+#[tokio::test]
+async fn calculations__test_pluck_loaded_relation_aliased_attribute() {
+    if gap("alias-loaded-relation") {
+        return;
+    }
+    unreachable!("known gap: alias-loaded-relation");
+}
+
+#[tokio::test]
+async fn calculations__test_pick_loaded_relation_aliased_attribute() {
+    if gap("alias-loaded-relation") {
+        return;
+    }
+    unreachable!("known gap: alias-loaded-relation");
+}
+
+#[tokio::test]
+async fn relation__select__test_aliased_select_using_as_with_joins_and_includes() {
+    if gap("string-select-alias") {
+        return;
+    }
+    unreachable!("known gap: string-select-alias");
+}
+
+#[tokio::test]
+async fn relation__select__test_aliased_select_not_using_as_with_joins_and_includes() {
+    if gap("string-select-alias") {
+        return;
+    }
+    unreachable!("known gap: string-select-alias");
+}
+
+#[tokio::test]
+async fn relation__test_update_all_goes_through_normal_type_casting() {
+    if gap("custom-attribute-type") {
+        return;
+    }
+    unreachable!("known gap: custom-attribute-type");
+}
+
+#[tokio::test]
+async fn relations__test_find_with_readonly_option() {
+    let cx = Cx::new(&["developers"]).await;
+    let tx = cx.tx().await;
+    // `Developer.all.each { |d| assert_not d.readonly? }`
+    let all = Developer::query().order_by(Developer::id).all(&tx).await.unwrap();
+    for (at, developer) in all.iter().enumerate() {
+        check(&format!("L618#{at}"), &developer.readonly_p());
+    }
+    // `Developer.all.readonly.each { |d| assert_predicate d, :readonly? }`
+    let frozen = Developer::query().order_by(Developer::id).readonly().all(&tx).await.unwrap();
+    for (at, developer) in frozen.iter().enumerate() {
+        check(&format!("L619#{at}"), &developer.readonly_p());
+    }
+}

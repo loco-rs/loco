@@ -6,6 +6,7 @@
 #![allow(non_snake_case)]
 
 /// `validations_test.rb`: 21 manifest rows, 12 `port`.
+mod rr;
 mod validations;
 /// `validations/absence_validation_test.rb`: 5 manifest rows, 1 `port`.
 mod validations__absence_validation;

@@ -313,7 +313,9 @@ area = "persistence"
 ruby = "test_readonly_attributes"
 class = "OptimisticLockingTest"
 kind = "def"
-status = "deferred(attr-readonly)"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:readonly-attribute-write"]
 
 [[test]]
 id = "locking__test_quote_table_name_reserved_word_references"

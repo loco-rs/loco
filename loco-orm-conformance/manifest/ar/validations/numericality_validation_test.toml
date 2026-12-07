@@ -47,8 +47,7 @@ area = "validations"
 ruby = "test_virtual_attribute"
 class = "NumericalityValidationTest"
 kind = "def"
-status = "deferred(virtual-attributes)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R11)"]
 
 [[test]]
@@ -68,8 +67,7 @@ area = "validations"
 ruby = "test_virtual_attribute_without_precision"
 class = "NumericalityValidationTest"
 kind = "def"
-status = "deferred(virtual-attributes)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R11)"]
 
 [[test]]
@@ -79,8 +77,7 @@ area = "validations"
 ruby = "test_virtual_attribute_with_precision_round_down"
 class = "NumericalityValidationTest"
 kind = "def"
-status = "deferred(virtual-attributes)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R11)"]
 
 [[test]]
@@ -90,8 +87,7 @@ area = "validations"
 ruby = "test_virtual_attribute_with_precision_round_half_even"
 class = "NumericalityValidationTest"
 kind = "def"
-status = "deferred(virtual-attributes)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R11)"]
 
 [[test]]
@@ -101,8 +97,7 @@ area = "validations"
 ruby = "test_virtual_attribute_with_precision_round_up"
 class = "NumericalityValidationTest"
 kind = "def"
-status = "deferred(virtual-attributes)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R11)"]
 
 [[test]]
@@ -112,8 +107,7 @@ area = "validations"
 ruby = "test_virtual_attribute_with_scale"
 class = "NumericalityValidationTest"
 kind = "def"
-status = "deferred(virtual-attributes)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R11)"]
 
 [[test]]
@@ -123,8 +117,7 @@ area = "validations"
 ruby = "test_virtual_attribute_with_precision_and_scale"
 class = "NumericalityValidationTest"
 kind = "def"
-status = "deferred(virtual-attributes)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R11)"]
 
 [[test]]
@@ -134,9 +127,9 @@ area = "validations"
 ruby = "test_aliased_attribute"
 class = "NumericalityValidationTest"
 kind = "def"
-status = "deferred(alias-attribute)"
-decision = "D61"
-tags = ["was:na(R11)"]
+status = "na(R17)"
+decision = "D205"
+tags = ["was:na(R11)", "spec:type-guaranteed:numericality-text"]
 
 [[test]]
 id = "validations__numericality_validation__test_allow_nil_works_for_casted_value"

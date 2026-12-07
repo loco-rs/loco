@@ -5805,3 +5805,19 @@ dialect = "all"
 reason = "star-vs-columns"
 rails = "SELECT \"aircraft\" . * FROM \"aircraft\" WHERE \"aircraft\" . \"name\" IS NULL"
 loco = "SELECT \"aircraft\" . \"id\" , \"aircraft\" . \"name\" , \"aircraft\" . \"wheels_count\" , \"aircraft\" . \"wheels_owned_at\" , \"aircraft\" . \"manufactured_at\" FROM \"aircraft\" WHERE \"aircraft\" . \"name\" IS NULL"
+
+[[equivalent]]
+test = "readonly__test_has_many_find_readonly"
+key = "L99"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "comments".* FROM "comments" WHERE "comments"."post_id" = 1'
+loco = 'SELECT "comments"."id", "comments"."post_id", "comments"."body" FROM "comments" WHERE "comments"."post_id" = ?'
+
+[[equivalent]]
+test = "readonly__test_has_many_with_through_is_not_implicitly_marked_readonly"
+key = "L106"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "people".* FROM "people" INNER JOIN "readers" ON "people"."id" = "readers"."person_id" WHERE "readers"."post_id" = 1'
+loco = 'SELECT "people"."id", "people"."first_name", "people"."created_at", "people"."updated_at" FROM "people" INNER JOIN "readers" ON "people"."id" = "readers"."person_id" WHERE "readers"."post_id" = ?'

@@ -50,7 +50,7 @@ area = "persistence"
 ruby = "test_saving_when_record_timestamps_is_false_doesnt_update_its_timestamp"
 class = "TimestampTest"
 kind = "def"
-status = "deferred(record-timestamps)"
+status = "port"
 
 [[test]]
 id = "timestamp__test_saving_when_instance_record_timestamps_is_false_doesnt_update_its_timestamp"
@@ -59,7 +59,7 @@ area = "persistence"
 ruby = "test_saving_when_instance_record_timestamps_is_false_doesnt_update_its_timestamp"
 class = "TimestampTest"
 kind = "def"
-status = "deferred(record-timestamps)"
+status = "port"
 
 [[test]]
 id = "timestamp__test_touching_updates_timestamp_with_given_time"
@@ -68,7 +68,7 @@ area = "persistence"
 ruby = "test_touching_updates_timestamp_with_given_time"
 class = "TimestampTest"
 kind = "def"
-status = "deferred(touch-columns)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -78,7 +78,7 @@ area = "persistence"
 ruby = "test_touching_an_attribute_updates_timestamp"
 class = "TimestampTest"
 kind = "def"
-status = "deferred(touch-columns)"
+status = "port"
 
 [[test]]
 id = "timestamp__test_touching_update_at_attribute_as_symbol_updates_timestamp"
@@ -87,7 +87,7 @@ area = "persistence"
 ruby = "test_touching_update_at_attribute_as_symbol_updates_timestamp"
 class = "TimestampTest"
 kind = "def"
-status = "deferred(touch-columns)"
+status = "port"
 
 [[test]]
 id = "timestamp__test_touching_an_attribute_updates_it"
@@ -96,7 +96,7 @@ area = "persistence"
 ruby = "test_touching_an_attribute_updates_it"
 class = "TimestampTest"
 kind = "def"
-status = "deferred(touch-columns)"
+status = "port"
 
 [[test]]
 id = "timestamp__test_touching_an_attribute_updates_timestamp_with_given_time"
@@ -105,7 +105,7 @@ area = "persistence"
 ruby = "test_touching_an_attribute_updates_timestamp_with_given_time"
 class = "TimestampTest"
 kind = "def"
-status = "deferred(touch-columns)"
+status = "port"
 
 [[test]]
 id = "timestamp__test_touching_many_attributes_updates_them"
@@ -114,7 +114,7 @@ area = "persistence"
 ruby = "test_touching_many_attributes_updates_them"
 class = "TimestampTest"
 kind = "def"
-status = "deferred(touch-columns)"
+status = "port"
 
 [[test]]
 id = "timestamp__test_touching_a_record_without_timestamps_is_unexceptional"
@@ -132,7 +132,7 @@ area = "persistence"
 ruby = "test_touching_a_no_touching_object"
 class = "TimestampTest"
 kind = "def"
-status = "deferred(suppress)"
+status = "port"
 tags = ["t1e:was:na(R07)"]
 
 [[test]]
@@ -142,7 +142,7 @@ area = "persistence"
 ruby = "test_touching_related_objects"
 class = "TimestampTest"
 kind = "def"
-status = "deferred(suppress)"
+status = "port"
 tags = ["t1e:was:na(R07)"]
 
 [[test]]
@@ -152,7 +152,7 @@ area = "persistence"
 ruby = "test_global_no_touching"
 class = "TimestampTest"
 kind = "def"
-status = "deferred(suppress)"
+status = "port"
 tags = ["t1e:was:na(R07)"]
 
 [[test]]
@@ -162,7 +162,7 @@ area = "persistence"
 ruby = "test_no_touching_threadsafe"
 class = "TimestampTest"
 kind = "def"
-status = "deferred(suppress)"
+status = "port"
 tags = ["t1e:was:na(R07)"]
 
 [[test]]
@@ -172,7 +172,7 @@ area = "persistence"
 ruby = "test_no_touching_with_callbacks"
 class = "TimestampTest"
 kind = "def"
-status = "deferred(suppress)"
+status = "port"
 tags = ["t1e:was:na(R07)"]
 
 [[test]]
@@ -238,7 +238,7 @@ area = "persistence"
 ruby = "test_saving_a_record_with_a_belongs_to_that_specifies_touching_a_specific_attribute_the_parent_should_update_that_attribute"
 class = "TimestampTest"
 kind = "def"
-status = "deferred(touch-columns)"
+status = "port"
 
 [[test]]
 id = "timestamp__test_touching_a_record_with_a_belongs_to_that_uses_a_counter_cache_should_update_the_parent"

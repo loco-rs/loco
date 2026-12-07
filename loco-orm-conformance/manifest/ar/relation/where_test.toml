@@ -324,8 +324,7 @@ area = "querying"
 ruby = "test_aliased_attribute"
 class = "ActiveRecord::WhereTest"
 kind = "def"
-status = "deferred(alias-attribute)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R11)"]
 
 [[test]]

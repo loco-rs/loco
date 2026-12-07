@@ -11,8 +11,9 @@ area = "persistence"
 ruby = "test_cant_save_readonly_record"
 class = "ReadOnlyTest"
 kind = "def"
-status = "deferred(readonly-records)"
-tags = ["spec-gap:11:readonly"]
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:readonly-record-write"]
 
 [[test]]
 id = "readonly__test_cant_touch_readonly_record"
@@ -21,8 +22,9 @@ area = "persistence"
 ruby = "test_cant_touch_readonly_record"
 class = "ReadOnlyTest"
 kind = "def"
-status = "deferred(readonly-records)"
-tags = ["spec-gap:11:readonly"]
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:readonly-record-write"]
 
 [[test]]
 id = "readonly__test_cant_touch_readonly_column"
@@ -31,7 +33,9 @@ area = "persistence"
 ruby = "test_cant_touch_readonly_column"
 class = "ReadOnlyTest"
 kind = "def"
-status = "deferred(attr-readonly)"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:readonly-column-touch"]
 
 [[test]]
 id = "readonly__test_cant_update_column_readonly_record"
@@ -40,8 +44,9 @@ area = "persistence"
 ruby = "test_cant_update_column_readonly_record"
 class = "ReadOnlyTest"
 kind = "def"
-status = "deferred(readonly-records)"
-tags = ["spec-gap:11:readonly"]
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:readonly-record-write"]
 
 [[test]]
 id = "readonly__test_cant_update_columns_readonly_record"
@@ -50,8 +55,9 @@ area = "persistence"
 ruby = "test_cant_update_columns_readonly_record"
 class = "ReadOnlyTest"
 kind = "def"
-status = "deferred(readonly-records)"
-tags = ["spec-gap:11:readonly"]
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:readonly-record-write"]
 
 [[test]]
 id = "readonly__test_find_with_readonly_option"
@@ -60,8 +66,8 @@ area = "persistence"
 ruby = "test_find_with_readonly_option"
 class = "ReadOnlyTest"
 kind = "def"
-status = "deferred(readonly-records)"
-tags = ["spec-gap:11:readonly"]
+status = "port"
+tags = []
 
 [[test]]
 id = "readonly__test_find_with_joins_option_does_not_imply_readonly"
@@ -70,8 +76,8 @@ area = "persistence"
 ruby = "test_find_with_joins_option_does_not_imply_readonly"
 class = "ReadOnlyTest"
 kind = "def"
-status = "deferred(readonly-records)"
-tags = ["spec-gap:11:readonly"]
+status = "port"
+tags = []
 
 [[test]]
 id = "readonly__test_has_many_find_readonly"
@@ -80,8 +86,8 @@ area = "persistence"
 ruby = "test_has_many_find_readonly"
 class = "ReadOnlyTest"
 kind = "def"
-status = "deferred(readonly-records)"
-tags = ["spec-gap:11:readonly"]
+status = "port"
+tags = []
 
 [[test]]
 id = "readonly__test_has_many_with_through_is_not_implicitly_marked_readonly"
@@ -90,8 +96,8 @@ area = "persistence"
 ruby = "test_has_many_with_through_is_not_implicitly_marked_readonly"
 class = "ReadOnlyTest"
 kind = "def"
-status = "deferred(readonly-records)"
-tags = ["spec-gap:11:readonly"]
+status = "port"
+tags = []
 
 [[test]]
 id = "readonly__test_has_many_with_through_is_not_implicitly_marked_readonly_while_finding_by_id"
@@ -100,8 +106,8 @@ area = "persistence"
 ruby = "test_has_many_with_through_is_not_implicitly_marked_readonly_while_finding_by_id"
 class = "ReadOnlyTest"
 kind = "def"
-status = "deferred(readonly-records)"
-tags = ["spec-gap:11:readonly"]
+status = "port"
+tags = []
 
 [[test]]
 id = "readonly__test_has_many_with_through_is_not_implicitly_marked_readonly_while_finding_first"
@@ -110,8 +116,8 @@ area = "persistence"
 ruby = "test_has_many_with_through_is_not_implicitly_marked_readonly_while_finding_first"
 class = "ReadOnlyTest"
 kind = "def"
-status = "deferred(readonly-records)"
-tags = ["spec-gap:11:readonly"]
+status = "port"
+tags = []
 
 [[test]]
 id = "readonly__test_has_many_with_through_is_not_implicitly_marked_readonly_while_finding_last"
@@ -120,8 +126,8 @@ area = "persistence"
 ruby = "test_has_many_with_through_is_not_implicitly_marked_readonly_while_finding_last"
 class = "ReadOnlyTest"
 kind = "def"
-status = "deferred(readonly-records)"
-tags = ["spec-gap:11:readonly"]
+status = "port"
+tags = []
 
 [[test]]
 id = "readonly__test_readonly_scoping"
@@ -130,8 +136,8 @@ area = "persistence"
 ruby = "test_readonly_scoping"
 class = "ReadOnlyTest"
 kind = "def"
-status = "deferred(readonly-records)"
-tags = ["spec-gap:11:readonly"]
+status = "port"
+tags = []
 
 [[test]]
 id = "readonly__test_association_collection_method_missing_scoping_not_readonly"
@@ -140,5 +146,5 @@ area = "persistence"
 ruby = "test_association_collection_method_missing_scoping_not_readonly"
 class = "ReadOnlyTest"
 kind = "def"
-status = "deferred(readonly-records)"
-tags = ["spec-gap:11:readonly"]
+status = "port"
+tags = []

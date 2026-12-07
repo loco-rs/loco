@@ -208,8 +208,7 @@ area = "querying"
 ruby = "test_aliased_select_using_as_with_joins_and_includes"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "deferred(virtual-attributes)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R11)", "t1e:was:deferred(alias-attribute)"]
 
 [[test]]
@@ -219,8 +218,7 @@ area = "querying"
 ruby = "test_aliased_select_not_using_as_with_joins_and_includes"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "deferred(virtual-attributes)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R11)", "t1e:was:deferred(alias-attribute)"]
 
 [[test]]

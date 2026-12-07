@@ -932,13 +932,13 @@ pub trait Record: Keyed {
     fn regenerate<C, E>(&self, column: C, db: &E) -> impl Future<Output = Result<Self>> + Send
     where
         Self: Writable,
-        C: crate::token::SecureToken<Model = Self, Type = String>,
+        C: SecureToken<Model = Self, Type = String>,
         E: Executor + Suits<Self::Write>,
     {
         let _ = column;
         let record = self.clone();
         async move {
-            let token = crate::token::random(C::LENGTH);
+            let token = random_token(C::LENGTH);
             Changes::for_record(record)
                 .__set_bind::<C>(crate::types::SqlType::to_bind(&token))
                 .update(db)
@@ -1062,3 +1062,41 @@ pub fn bind_of<M: Model>(row: &M, name: &str) -> Option<Bind> {
 pub trait StiWithin<N> {}
 
 impl<M: Model> StiWithin<M> for M {}
+
+
+// ---- secure tokens (Rails `has_secure_token`, D219) -------------------------------------------
+
+/// The 58 characters of Rails' `SecureRandom.base58`: no `0`, `O`, `I` or `l`.
+const ALPHABET: &[u8; 58] = b"123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+
+/// A random base58 token of `N` characters (24 unless the column says `secure_token(length = n)`).
+///
+/// `N` below 24 does not compile (Rails raises `MinimumLengthError`).
+#[must_use]
+pub fn secure_token<const N: usize>() -> String {
+    const { assert!(N >= 24, "a secure token is at least 24 characters") };
+    random_token(N)
+}
+
+pub(crate) fn random_token(length: usize) -> String {
+    let mut out = String::with_capacity(length);
+    while out.len() < length {
+        let id = uuid::Uuid::new_v4();
+        let bytes = id.as_bytes();
+        // Bytes 6 and 8 carry the version and variant bits: not random, so skipped.
+        for (at, byte) in bytes.iter().enumerate() {
+            // 232 = 4 * 58: a byte at or above it would favour the first characters.
+            if at != 6 && at != 8 && *byte < 232 && out.len() < length {
+                out.push(char::from(ALPHABET[usize::from(*byte) % 58]));
+            }
+        }
+    }
+    out
+}
+
+/// A `String` column declared `#[column(secure_token)]`: the token length, and the columns
+/// [`Record::regenerate`](crate::Record::regenerate) accepts.
+pub trait SecureToken: Column {
+    /// The token's length in characters.
+    const LENGTH: usize;
+}

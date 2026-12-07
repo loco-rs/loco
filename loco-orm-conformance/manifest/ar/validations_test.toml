@@ -151,7 +151,7 @@ area = "validations"
 ruby = "test_validates_acceptance_of_as_database_column"
 class = "ValidationsTest"
 kind = "def"
-status = "deferred(virtual-attributes)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -203,6 +203,5 @@ area = "validations"
 ruby = "test_acceptance_validator_doesnt_require_db_connection"
 class = "ValidationsTest"
 kind = "def"
-status = "deferred(virtual-attributes)"
-decision = "D61"
+status = "port"
 tags = ["was:na(R10)", "r17:Ruby class reopening / undefine_attribute_methods has no typed equivalent", "t1f:was:na(R17)"]

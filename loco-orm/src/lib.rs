@@ -49,8 +49,7 @@ pub mod guide {
 
 #[doc(hidden)]
 pub mod scope;
-pub mod token;
-pub use token::{secure_token, SecureToken};
+pub use model::{secure_token, SecureToken};
 pub mod types;
 pub mod upsert;
 pub mod validate;
@@ -137,7 +136,7 @@ pub mod sql {
 /// Support for the code `#[model]` and `#[db_enum]` generate. Not a public API.
 #[doc(hidden)]
 pub mod __private {
-    pub use crate::token::{secure_token, SecureToken};
+    pub use crate::model::{secure_token, SecureToken};
     pub use crate::write::Assignable;
     pub use crate::write::touch_parent_cols;
     pub use crate::write::normalize_binds;

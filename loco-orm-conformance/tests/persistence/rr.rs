@@ -4,9 +4,11 @@
 //! A test's id is its function name, so the rows of several Rails files live in this one module.
 use loco_orm_conformance::ar::assoc::r2::TouchDeveloper;
 use loco_orm_conformance::ar::rr::{
-    RrHappyOwner, RrHappyPet, RrInitUser, RrInvoice, RrNormalizedAircraft, RrTopic, RrUnstampedDeveloper, RrUser,
+    ReadonlyP, RrHappyOwner, RrHappyPet, RrInitUser, RrInvoice, RrNormalizedAircraft, RrTopic, RrUnstampedDeveloper, RrUser,
 };
-use loco_orm_conformance::models::Task;
+use loco_orm_conformance::ar::ht::{HtPerson, HtPost};
+use loco_orm_conformance::ar::ij::{Comment, Post};
+use loco_orm_conformance::models::{Developer, Task};
 use loco_orm_conformance::models::Aircraft;
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
@@ -174,14 +176,14 @@ async fn normalized_attribute__test_uses_the_same_query_when_finding_record_by_n
     let tx = cx.tx().await;
     // `where(name: nil)` and `where(name: "")` (which normalizes to nil) send the same statement.
     let (nil, nil_sql) = capture(RrNormalizedAircraft::filter(RrNormalizedAircraft::name.is_null()).all(&tx)).await;
-    nil.unwrap();
+    nil.expect("runs");
     let blank = RrNormalizedAircraft::normalize_name("");
     let blank_query = match blank {
         Some(name) => RrNormalizedAircraft::filter(RrNormalizedAircraft::name.eq(name)),
         None => RrNormalizedAircraft::filter(RrNormalizedAircraft::name.is_null()),
     };
     let (blank, blank_sql) = capture(blank_query.all(&tx)).await;
-    blank.unwrap();
+    blank.expect("runs");
     check_relation_sql("L51#0", &nil_sql);
     check_relation_sql("L51#0", &blank_sql);
 }
@@ -251,8 +253,8 @@ async fn timestamp__test_touching_an_attribute_updates_timestamp() {
         .touch_columns(TouchDeveloper::legacy_created_at, &tx)
         .await
         .unwrap();
-    check("L103", &touched.change().changed(TouchDeveloper::legacy_created_at));
-    check("L104", &touched.change().is_changed());
+    check("L103", &touched.clone().change().will_save_change_to(TouchDeveloper::legacy_created_at));
+    check("L104", &touched.clone().change().is_changed());
     check_instants("L105", Instants::NotEqual, previously_created_at, stamp(touched.legacy_created_at));
     check_instants("L106", Instants::NotEqual, previously_updated_at, stamp(touched.legacy_updated_at));
 }
@@ -268,8 +270,8 @@ async fn timestamp__test_touching_update_at_attribute_as_symbol_updates_timestam
         .touch_columns(TouchDeveloper::legacy_updated_at, &tx)
         .await
         .unwrap();
-    check("L114", &touched.change().changed(TouchDeveloper::legacy_updated_at));
-    check("L115", &touched.change().is_changed());
+    check("L114", &touched.clone().change().will_save_change_to(TouchDeveloper::legacy_updated_at));
+    check("L115", &touched.clone().change().is_changed());
     check_instants("L116", Instants::NotEqual, previously_updated_at, stamp(touched.legacy_updated_at));
 }
 
@@ -327,7 +329,7 @@ async fn timestamp__test_saving_a_record_with_a_belongs_to_that_specifies_touchi
     let pet = RrHappyPet::first(&tx).await.unwrap().unwrap();
     let owner_id = pet.owner_id.unwrap();
     let previously_owner_happy_at = stamp(RrHappyOwner::find(owner_id, &tx).await.unwrap().happy_at);
-    pet.change().name("Fluffy the Third").update(&tx).await.unwrap();
+    pet.change().name("Fluffy the Third").update(&tx).await.expect("runs");
     let owner = RrHappyOwner::find(owner_id, &tx).await.unwrap();
     check_instants("L353", Instants::NotEqual, previously_owner_happy_at, stamp(owner.happy_at));
 }
@@ -398,7 +400,7 @@ async fn touch_later__test_touch_later_dont_set_dirty_attributes() {
     let tx = cx.tx().await;
     let invoice = RrInvoice::new().create(&tx).await.unwrap();
     let touched = invoice.touch_later(&tx).await.unwrap();
-    check("L28", &!touched.change().is_changed());
+    check("L28", &!touched.clone().change().is_changed());
 }
 
 #[tokio::test]
@@ -407,7 +409,7 @@ async fn touch_later__test_touch_later_dont_hit_the_db() {
     let tx = cx.tx().await;
     let invoice = RrInvoice::new().create(&tx).await.unwrap();
     let (touched, sql) = capture(invoice.touch_later(&tx)).await;
-    touched.unwrap();
+    touched.expect("runs");
     check("L105", &sql.statements.len());
 }
 
@@ -432,7 +434,7 @@ async fn touch_later__test_touch_later_update_the_attributes() {
     let inside = topic.reload(&block).await.unwrap();
     check_instants("L51", Instants::Equal, time, stamp(inside.updated_at));
     check_instants("L52", Instants::Equal, time, stamp(inside.created_at));
-    block.commit().await.unwrap();
+    block.commit().await.expect("runs");
     let after = topic.reload(&tx).await.unwrap();
     check_instants("L54", Instants::NotEqual, time, stamp(after.updated_at));
     check_instants("L55", Instants::NotEqual, time, stamp(after.created_at));
@@ -452,12 +454,12 @@ async fn touch_later__test_touch_touches_immediately() {
     check_instants("L61", Instants::Equal, time, stamp(topic.updated_at));
     check_instants("L62", Instants::Equal, time, stamp(topic.created_at));
     let block = tx.begin_savepoint().await.unwrap();
-    topic.touch_columns_later(RrTopic::created_at, &block).await.unwrap();
-    topic.touch(&block).await.unwrap();
+    topic.touch_columns_later(RrTopic::created_at, &block).await.expect("runs");
+    topic.touch(&block).await.expect("runs");
     let inside = topic.reload(&block).await.unwrap();
     check_instants("L68", Instants::NotEqual, time, stamp(inside.updated_at));
     check_instants("L69", Instants::NotEqual, time, stamp(inside.created_at));
-    block.commit().await.unwrap();
+    block.commit().await.expect("runs");
 }
 
 #[tokio::test]
@@ -474,11 +476,165 @@ async fn touch_later__test_touch_touches_immediately_with_a_custom_time() {
     check_instants("L90", Instants::Equal, time, stamp(topic.updated_at));
     check_instants("L91", Instants::Equal, time, stamp(topic.created_at));
     let block = tx.begin_savepoint().await.unwrap();
-    topic.touch_columns_later(RrTopic::created_at, &block).await.unwrap();
+    topic.touch_columns_later(RrTopic::created_at, &block).await.expect("runs");
     let two_days_ago = now() - chrono::Duration::days(2);
-    topic.touch_at(two_days_ago, &block).await.unwrap();
+    topic.touch_at(two_days_ago, &block).await.expect("runs");
     let inside = topic.reload(&block).await.unwrap();
     check_instants("L98", Instants::Equal, two_days_ago.naive_utc(), stamp(inside.updated_at));
     check_instants("L99", Instants::Equal, two_days_ago.naive_utc(), stamp(inside.created_at));
-    block.commit().await.unwrap();
+    block.commit().await.expect("runs");
 }
+
+// ---- readonly_test.rb ----------------------------------------------------------------------
+
+const READONLY: &[&str] = &[
+    "authors",
+    "author_addresses",
+    "posts",
+    "comments",
+    "developers",
+    "projects",
+    "developers_projects",
+    "people",
+    "readers",
+];
+
+#[tokio::test]
+async fn readonly__test_find_with_readonly_option() {
+    let cx = Cx::new(READONLY).await;
+    let tx = cx.tx().await;
+    let ordered = || Developer::query().order_by(Developer::id);
+    // `Developer.all.each { |d| assert_not d.readonly? }`
+    let all = ordered().all(&tx).await.unwrap();
+    for (at, developer) in all.iter().enumerate() {
+        check(&format!("L81#{at}"), &developer.readonly_p());
+    }
+    // `Developer.all.tap { |rel| assert_not rel.readonly? }`: the relation never said `readonly`.
+    check("L82", &ordered().readonly_value());
+    // `Developer.readonly(false).each { |d| assert_not d.readonly? }`
+    let writable = ordered().readonly().writable().all(&tx).await.unwrap();
+    for (at, developer) in writable.iter().enumerate() {
+        check(&format!("L83#{at}"), &developer.readonly_p());
+    }
+    // `Developer.readonly(true).each { |d| assert_predicate d, :readonly? }`
+    let frozen = ordered().readonly().all(&tx).await.unwrap();
+    for (at, developer) in frozen.iter().enumerate() {
+        check(&format!("L84#{at}"), &developer.readonly_p());
+    }
+    // `Developer.readonly.each { |d| assert_predicate d, :readonly? }`
+    let frozen = ordered().readonly().all(&tx).await.unwrap();
+    for (at, developer) in frozen.iter().enumerate() {
+        check(&format!("L85#{at}"), &developer.readonly_p());
+    }
+    // `Developer.readonly.tap { |rel| assert_predicate rel, :readonly? }`
+    check("L86", &(ordered().readonly().readonly_value() == Some(true)));
+}
+
+#[tokio::test]
+async fn readonly__test_has_many_find_readonly() {
+    let cx = Cx::new(READONLY).await;
+    let tx = cx.tx().await;
+    let post = Post::find(Id::new(1), &tx).await.unwrap();
+    let comments = || post.related(Post::comments);
+    // `assert_not_empty post.comments`
+    let (rows, sql) = capture(comments().all(&tx)).await;
+    check_relation_sql("L99", &sql);
+    let rows = rows.unwrap();
+    // `assert_not post.comments.any?(&:readonly?)`
+    check("L100", &rows.iter().any(ReadonlyP::readonly_p));
+    // `assert_not post.comments.to_a.any?(&:readonly?)`
+    let listed = comments().all(&tx).await.unwrap();
+    check("L101", &listed.iter().any(ReadonlyP::readonly_p));
+    // `assert post.comments.readonly(true).all?(&:readonly?)`
+    let frozen = comments().readonly().all(&tx).await.unwrap();
+    check("L102", &frozen.iter().all(ReadonlyP::readonly_p));
+}
+
+#[tokio::test]
+async fn readonly__test_has_many_with_through_is_not_implicitly_marked_readonly() {
+    let cx = Cx::new(READONLY).await;
+    let tx = cx.tx().await;
+    let post = HtPost::find(Id::new(1), &tx).await.unwrap();
+    // `assert people = Post.find(1).people`
+    let (people, sql) = capture(post.related(HtPost::people).all(&tx)).await;
+    check_relation_sql("L106", &sql);
+    // `assert_not people.any?(&:readonly?)`
+    check("L107", &people.unwrap().iter().any(ReadonlyP::readonly_p));
+}
+
+#[tokio::test]
+async fn readonly__test_has_many_with_through_is_not_implicitly_marked_readonly_while_finding_by_id() {
+    let cx = Cx::new(READONLY).await;
+    let tx = cx.tx().await;
+    let welcome = HtPost::find(Id::new(1), &tx).await.unwrap();
+    let person = welcome.related(HtPost::people).find(Id::<HtPerson>::new(1), &tx).await.unwrap();
+    check("L111", &!person.readonly_p());
+}
+
+#[tokio::test]
+async fn readonly__test_has_many_with_through_is_not_implicitly_marked_readonly_while_finding_first() {
+    let cx = Cx::new(READONLY).await;
+    let tx = cx.tx().await;
+    let welcome = HtPost::find(Id::new(1), &tx).await.unwrap();
+    let person = welcome.related(HtPost::people).first(&tx).await.unwrap().unwrap();
+    check("L115", &!person.readonly_p());
+}
+
+#[tokio::test]
+async fn readonly__test_has_many_with_through_is_not_implicitly_marked_readonly_while_finding_last() {
+    let cx = Cx::new(READONLY).await;
+    let tx = cx.tx().await;
+    let welcome = HtPost::find(Id::new(1), &tx).await.unwrap();
+    let person = welcome.related(HtPost::people).last(&tx).await.unwrap().unwrap();
+    check("L119", &!person.readonly_p());
+}
+
+#[tokio::test]
+async fn readonly__test_find_with_joins_option_does_not_imply_readonly() {
+    if gap("string-join-fragment") {
+        return;
+    }
+    unreachable!("known gap: string-join-fragment");
+}
+
+#[tokio::test]
+async fn readonly__test_readonly_scoping() {
+    if gap("string-join-fragment") {
+        return;
+    }
+    unreachable!("known gap: string-join-fragment");
+}
+
+#[tokio::test]
+async fn readonly__test_association_collection_method_missing_scoping_not_readonly() {
+    if gap("association-extension-methods") {
+        return;
+    }
+    unreachable!("known gap: association-extension-methods");
+}
+
+// ---- gaps of the touch family --------------------------------------------------------------
+
+macro_rules! gaps {
+    ($($name:ident => $slug:literal),+ $(,)?) => {$(
+        #[tokio::test]
+        async fn $name() {
+            if gap($slug) {
+                return;
+            }
+            unreachable!(concat!("known gap: ", $slug));
+        }
+    )+};
+}
+
+gaps!(
+    timestamp__test_touching_a_no_touching_object => "no-touching",
+    timestamp__test_touching_related_objects => "no-touching",
+    timestamp__test_global_no_touching => "no-touching",
+    timestamp__test_no_touching_threadsafe => "no-touching",
+    timestamp__test_no_touching_with_callbacks => "no-touching",
+    touch_later__test_touch_later_respects_no_touching_policy => "no-touching",
+    touch_later__test_touch_later_an_association_dont_autosave_parent => "touch-later-belongs-to",
+    touch_later__test_touching_through_nested_attributes_without_before_committed_on_all_records => "before-committed-all-records",
+    touch_later__test_touching_through_nested_attributes_with_before_committed_on_all_records => "before-committed-all-records",
+);

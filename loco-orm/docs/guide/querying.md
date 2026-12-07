@@ -4249,3 +4249,61 @@ target's own type: two models over one table stay two types.
 A preloader that groups statements across record classes, takes an `available_records` pool, or
 reads a composite key is not built; those rows are known gaps (`preload-grouped-statements`,
 `preload-available-records`, `persistence-composite-key`).
+
+## 119. Rows that cannot be written, values that tidy themselves, tokens, and touches that wait (RR, D219)
+
+Five Rails record features that a record-as-value model can state in types.
+
+**`readonly` is a row type.** `Query::readonly()` hands back `Readonly<M>` rows. A `Readonly` row can
+be read (`attribute(col)`, `Serialize`, `Debug`) and has no `change`, `delete`, `touch` or
+association writer, so Rails' `ReadOnlyRecord` is a compile error. `.writable()` is `readonly(false)`;
+`into_writable()` is Rails' `dup`, the one explicit way out.
+
+```rust,ignore
+let rows = Widget::query().order_by(Widget::id).readonly().all(db).await?;   // Vec<Readonly<Widget>>
+let code = rows[0].attribute(Widget::code);                                    // Option<String>
+rows[0].change();            // error: no method `change` on `Readonly<Widget>`
+let plain = Widget::query().readonly().writable().first(db).await?;           // readonly(false)
+```
+
+**`normalizes` is `#[column(normalize = f)]`.** `f` runs on every value a create shape or a changeset
+writes to the column (a nullable column's `f` may return `None`); `Model::normalize_<field>(v)` is the
+value a finder compares with. A row read from the database is not normalized, and neither are
+`update_all`, `insert_many` and `upsert`.
+
+```rust,ignore
+#[column(normalize = titlecase)] pub name: Option<String>,    // fn(String) -> Option<String>
+#[column(normalize = shout)]     pub code: String,            // fn(String) -> String
+
+Widget::new().name("fly HIGH").code("  ab1 ").create(db).await?;   // "Fly High", "AB1"
+Widget::query().filter(Widget::code.eq(Widget::normalize_code(" ab1"))).one(db).await?;
+```
+
+**`has_secure_token` is `#[column(secure_token)]`.** A `String` column gets a random base58 token on
+create unless the caller set one; `secure_token(length = 36)` sets the length (under 24 does not
+compile), `secure_token(initialize)` puts it in `Model::new()` already. `record.regenerate(Widget::token, db)`
+replaces it.
+
+```rust,ignore
+#[column(secure_token)]              pub token: String,       // 24 characters
+#[column(secure_token(length = 36))] pub auth_token: String,
+let again = widget.regenerate(Widget::token, db).await?;
+```
+
+**`touch(time:)` and `touch_later`.** `touch_at(time, db)` and `touch_columns_at(cols, time, db)` stamp
+`time`. `touch_later(db)` inside a transaction queues the `UPDATE`: it goes out once, when the savepoint
+block ends well or just before the commit, and a rollback drops it; rows read meanwhile still hold the
+old stamps, the row it returns holds the new ones. `belongs_to(.., touch = happy_at)` also stamps the
+parent's `happy_at`. `touch_columns` refuses a `#[column(readonly)]` column at compile time.
+
+```rust,ignore
+let tx = db.begin().await?;
+touched.touch_later(&tx).await?;                    // no statement yet
+assert_eq!(touched.reload(&tx).await?.updated_at, then);
+tx.commit().await?;                                  // the one UPDATE
+```
+
+`Model::suppress { .. }`, `no_touching { .. }`, attributes declared on a class at run time (virtual
+attributes) and a `readonly` in a relation scope are known gaps (`suppress`, `no-touching`,
+`virtual-attributes`, `readonly-association`). `tests/rr_features.rs` runs this page on SQLite and
+Postgres (`guide_record_page`); `tests/ui/rr_*.rs` are the programs that must not compile.
