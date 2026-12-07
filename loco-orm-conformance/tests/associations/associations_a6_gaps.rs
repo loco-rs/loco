@@ -123,7 +123,7 @@ async fn associations__test_has_many_association_with_composite_foreign_key_load
 
 #[tokio::test]
 async fn associations__test_belongs_to_with_explicit_composite_foreign_key() {
-    let cx = Cx::new(&["cpk_car_reviews"]).await;
+    let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     CrCar::new().make("Tesla").model("Model S").create(&tx).await.unwrap();
     let review = CrCarReview::new()
@@ -203,5 +203,5 @@ async fn associations__test_preloads_model_with_query_constraints_by_explicitly_
         .all(&tx)
         .await
         .unwrap();
-    check("L314", &comments[0].blog_post_by_id());
+    check("L315", &comments[0].blog_post_by_id());
 }

@@ -787,7 +787,7 @@ async fn associations__belongs_to_associations__test_should_set_composite_foreig
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_clearing_optional_cpk_belongs_to_should_preserve_shared_pk() {
-    let cx = Cx::new(&["cpk_books", "cpk_chapters"]).await;
+    let cx = Cx::new(&["cpk_books"]).await;
     let tx = cx.tx().await;
     let book = CrBook::new()
         .author_id(Id::new(1))

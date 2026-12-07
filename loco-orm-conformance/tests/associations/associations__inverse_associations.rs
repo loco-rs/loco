@@ -20,6 +20,15 @@ use loco_orm_conformance::ar::assoc::i1::{
 use loco_orm_conformance::ar::cr::{CrCar, CrCarReview};
 use loco_orm_conformance::prelude::*;
 
+/// A reflection of a `Cpk::` model: the conformance models are `Cr*`, Rails' are `Cpk::*`.
+fn cpk_reflection(info: Option<RelationInfo>) -> serde_json::Value {
+    let mut value = reflection(info);
+    if let Some(name) = value["active_record"].as_str().map(|n| n.replacen("Cr", "Cpk::", 1)) {
+        value["active_record"] = serde_json::Value::String(name);
+    }
+    value
+}
+
 /// `fixtures :humans, :faces, :interests` (the shape of the tests that read them).
 const FIXTURES: &[&str] = &["humans", "faces", "interests"];
 
@@ -171,7 +180,7 @@ async fn associations__inverse_associations__test_has_many_inverse_of_derived_au
     // `inverse_of` over the composite foreign key `(car_make, car_model)`.
     let _cx = Cx::new(&[]).await;
     check("L234", &has_inverse(CrCar::car_reviews));
-    check("L235", &reflection(inverse_of(CrCar::car_reviews)));
+    check("L235", &cpk_reflection(inverse_of(CrCar::car_reviews)));
 }
 
 #[tokio::test]
@@ -179,7 +188,7 @@ async fn associations__inverse_associations__test_belongs_to_inverse_of_derived_
 ) {
     let _cx = Cx::new(&[]).await;
     check("L241", &has_inverse(CrCarReview::car));
-    check("L242", &reflection(inverse_of(CrCarReview::car)));
+    check("L242", &cpk_reflection(inverse_of(CrCarReview::car)));
 }
 
 // ---- InverseAssociationTest ---------------------------------------------------------------

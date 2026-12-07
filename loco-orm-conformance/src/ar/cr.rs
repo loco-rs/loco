@@ -198,7 +198,7 @@ crate::ser_model!(CrPost);
 pub struct CrTagging {
     pub id: Id<CrTagging>,
     pub tag_id: Option<Id<CrTag>>,
-    #[morph_to(CrPost)]
+    #[morph_to(CrPost = "Post")]
     pub taggable: CrTaggingTaggable,
 }
 crate::ser_model!(CrTagging);
