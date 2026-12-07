@@ -59,8 +59,11 @@ fn listen(db: &Db) -> Seen {
     seen
 }
 
+/// The statements seen since the last call, the driver's own `BEGIN` left out (not commented).
 fn taken(seen: &Seen) -> Vec<String> {
-    std::mem::take(&mut *seen.lock().unwrap())
+    let mut all = std::mem::take(&mut *seen.lock().unwrap());
+    all.retain(|s| !s.starts_with("BEGIN"));
+    all
 }
 
 async fn reset(db: &Db, ddl: &[&str]) -> Result<()> {
