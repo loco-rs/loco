@@ -1,0 +1,431 @@
+//! `finder_test.rb`: unit FC (D198) — the composite-key finders, the custom-select and
+//! eager-load rows, and the raw-connection reads of the remainder.
+
+use loco_orm_conformance::ar::assoc::en::EnCompany;
+use loco_orm_conformance::ar::assoc::i2::{Car, Tire};
+use loco_orm_conformance::ar::assoc::j1;
+use loco_orm_conformance::fixtures;
+use loco_orm::raw;
+use loco_orm_conformance::models::{CpkBook, Post, Topic};
+use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
+use loco_orm_conformance::prelude::*;
+
+/// A row loco-orm cannot express yet: the report records the gap on whichever dialect runs.
+fn gap(slug: &str) -> bool {
+    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
+}
+
+const CPK_BOOKS: &[&str] = &["cpk_books", "cpk_reviews"];
+
+/// `cpk_books(:cpk_great_author_first_book)` and `(:cpk_great_author_second_book)`.
+const FIRST_BOOK: (i32, i32) = (550_090_038, 342_015_473);
+const SECOND_BOOK: (i32, i32) = (550_090_038, 385_957_113);
+
+#[tokio::test]
+async fn finder__test_find_with_a_single_composite_primary_key() {
+    let cx = Cx::new(CPK_BOOKS).await;
+    let tx = cx.tx().await;
+    let book = CpkBook::find(FIRST_BOOK, &tx).await.unwrap();
+    let (found, sql) = capture(CpkBook::find(book.key(), &tx)).await;
+    check("L2067", &found);
+    check_sql_tail("L2067", &sql);
+}
+
+#[tokio::test]
+async fn finder__test_find_with_a_single_composite_primary_key_wrapped_in_an_array() {
+    let cx = Cx::new(CPK_BOOKS).await;
+    let tx = cx.tx().await;
+    let book = CpkBook::find(FIRST_BOOK, &tx).await.unwrap();
+    // Rails sends `LIMIT 1` for a one-element `find([key])`; `find_many` sends a plain key
+    // filter, so only the value is compared.
+    let found = CpkBook::find_many([book.key()], &tx).await;
+    check("L2073", &found);
+}
+
+#[tokio::test]
+async fn finder__test_find_with_an_empty_array_on_a_composite_primary_key() {
+    let cx = Cx::new(CPK_BOOKS).await;
+    let tx = cx.tx().await;
+    // `assert_not_same empty_array, result`: the result is a new `Vec` by type.
+    let none: [(i32, i32); 0] = [];
+    let found = CpkBook::find_many(none, &tx).await;
+    check("L2079", &found);
+}
+
+#[tokio::test]
+async fn finder__test_find_with_a_multiple_sets_of_composite_primary_key() {
+    let cx = Cx::new(CPK_BOOKS).await;
+    let tx = cx.tx().await;
+    let ids = [FIRST_BOOK, SECOND_BOOK];
+    let (found, sql) = capture(CpkBook::find_many(ids, &tx)).await;
+    let keys = found.map(|rows| rows.iter().map(|b| (b.author_id, b.id)).collect::<Vec<_>>());
+    check("L2088", &keys);
+    check_sql_tail("L2088", &sql);
+}
+
+#[tokio::test]
+async fn finder__test_find_with_a_multiple_sets_of_composite_primary_key_wrapped_in_an_array() {
+    let cx = Cx::new(CPK_BOOKS).await;
+    let tx = cx.tx().await;
+    let ids = [FIRST_BOOK, SECOND_BOOK];
+    let (found, sql) = capture(
+        CpkBook::filter(CpkBook::revision.eq(1)).find_many(ids, &tx),
+    )
+    .await;
+    let keys = found.map(|rows| rows.iter().map(|b| (b.author_id, b.id)).collect::<Vec<_>>());
+    check("L2094", &keys);
+    check_sql_tail("L2094", &sql);
+}
+
+#[tokio::test]
+async fn finder__test_find_with_a_multiple_sets_of_composite_primary_key_wrapped_in_an_array_ordered() {
+    let cx = Cx::new(CPK_BOOKS).await;
+    let tx = cx.tx().await;
+    let ids = [FIRST_BOOK, SECOND_BOOK];
+    let (found, sql) = capture(
+        CpkBook::query()
+            .order_by(CpkBook::author_id.asc())
+            .find_many(ids, &tx),
+    )
+    .await;
+    let keys = found.map(|rows| rows.iter().map(|b| (b.author_id, b.id)).collect::<Vec<_>>());
+    check("L2100", &keys);
+    check_sql_tail("L2100", &sql);
+}
+
+#[tokio::test]
+async fn finder__test_find_by_with_composite_primary_key() {
+    // `Cpk::Review.find_by(book: book)`: `belongs_to :book` over the composite foreign key
+    // `[:author_id, :number]`; a relation over a composite key is a compile error (D187).
+    if gap("composite-key-relations") {
+        return;
+    }
+    unreachable!("known gap: composite-key-relations");
+}
+
+#[tokio::test]
+async fn finder__test_find_by_with_composite_primary_key_and_query_caching() {
+    // The same `find_by(book:)` inside `Cpk::Review.cache`.
+    if gap("composite-key-relations") {
+        return;
+    }
+    unreachable!("known gap: composite-key-relations");
+}
+
+/// `honda.tires.create!` and `zyke.tires.create!`: the tires the scope finders look for.
+async fn two_tires(tx: &Transaction<'_>) -> (Car, Tire, Car, Tire) {
+    let honda = Car::find(Id::new(fixtures::cars::HONDA), tx).await.unwrap();
+    let zyke = Car::find(Id::new(fixtures::cars::ZYKE), tx).await.unwrap();
+    let tire = Tire::new().car_id(honda.id).create(tx).await.unwrap();
+    let tire2 = Tire::new().car_id(zyke.id).create(tx).await.unwrap();
+    (honda, tire, zyke, tire2)
+}
+
+#[tokio::test]
+async fn finder__test_find_on_a_scope_does_not_perform_statement_caching() {
+    let cx = Cx::new(&["cars"]).await;
+    let tx = cx.tx().await;
+    let (honda, tire, zyke, tire2) = two_tires(&tx).await;
+    // `honda.tires.custom_find(id)` is `find` on the owner's scope.
+    let (first, sql) = capture(honda.related(Car::tires).find(tire.id, &tx)).await;
+    check("L2004", &first);
+    check_sql_tail("L2004", &sql);
+    // The second owner's scope reads its own tire, not the first statement's bind.
+    let (second, sql) = capture(zyke.related(Car::tires).find(tire2.id, &tx)).await;
+    check("L2005", &second);
+    check_sql("L2005", &sql);
+}
+
+#[tokio::test]
+async fn finder__test_find_by_on_a_scope_does_not_perform_statement_caching() {
+    let cx = Cx::new(&["cars"]).await;
+    let tx = cx.tx().await;
+    let (honda, tire, zyke, tire2) = two_tires(&tx).await;
+    // `custom_find_by(id: id)` is `find_by` on the owner's scope.
+    let (first, sql) = capture(honda.related(Car::tires).filter(Tire::id.eq(tire.id)).take(&tx)).await;
+    check("L2014", &first);
+    check_sql_tail("L2014", &sql);
+    let (second, sql) = capture(zyke.related(Car::tires).filter(Tire::id.eq(tire2.id)).take(&tx)).await;
+    check("L2015", &second);
+    check_sql("L2015", &sql);
+}
+
+// ---- raw statements: `select_value` / `select_values` / `select_rows` / `find_by_sql` ---------
+
+/// `Topic.find_by_sql "select 1 from badtable"`.
+#[tokio::test]
+async fn finder__test_find_with_bad_sql() {
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    let (rows, sql) = capture(raw::query::<Topic>("select 1 from badtable").all(&tx)).await;
+    check_err("L1776", &rows);
+    check_sql("L1776", &sql);
+}
+
+#[tokio::test]
+async fn finder__test_select_value() {
+    let cx = Cx::new(&["companies"]).await;
+    let tx = cx.tx().await;
+    let tx = &tx;
+    let name = |text: &'static str| raw::query::<(String,)>(text).first(tx);
+    let (found, sql) = capture(name("SELECT name FROM companies WHERE id = 1")).await;
+    check("L1820", &found.map(|row| row.map(|(n,)| n)));
+    check_sql("L1820", &sql);
+    // `select_value` of no row is nil.
+    let (missing, sql) = capture(name("SELECT name FROM companies WHERE id = -1")).await;
+    check("L1821", &missing.map(|row| row.map(|(n,)| n)));
+    check_sql("L1821", &sql);
+    // `count_by_sql` is a one-column raw read.
+    let count = |text: &'static str| raw::query::<(i64,)>(text).one(tx);
+    let (none, sql) = capture(count("SELECT COUNT(*) FROM companies WHERE name = 'Halliburton'")).await;
+    check("L1823", &none.map(|(n,)| n));
+    check_sql("L1823", &sql);
+    let (one, sql) = capture(count("SELECT COUNT(*) FROM companies WHERE name = '37signals'")).await;
+    check("L1824", &one.map(|(n,)| n));
+    check_sql("L1824", &sql);
+}
+
+#[tokio::test]
+async fn finder__test_select_values() {
+    let cx = Cx::new(&["companies"]).await;
+    let tx = cx.tx().await;
+    let (ids, sql) =
+        capture(raw::query::<(i64,)>("SELECT id FROM companies ORDER BY id").all(&tx)).await;
+    // `.map!(&:to_s)`
+    check(
+        "L1828",
+        &ids.map(|rows| rows.into_iter().map(|(id,)| id.to_string()).collect::<Vec<_>>()),
+    );
+    check_sql("L1828", &sql);
+    let (names, sql) =
+        capture(raw::query::<(String,)>("SELECT name FROM companies ORDER BY id").all(&tx)).await;
+    check(
+        "L1829",
+        &names.map(|rows| rows.into_iter().map(|(n,)| n).collect::<Vec<_>>()),
+    );
+    check_sql("L1829", &sql);
+}
+
+#[tokio::test]
+async fn finder__test_select_rows() {
+    let cx = Cx::new(&["companies"]).await;
+    let tx = cx.tx().await;
+    // Every cell is read as text, nil kept (`j.to_s unless j.nil?`).
+    let (rows, sql) = capture(
+        raw::query::<(i64, Option<i64>, Option<i64>, String)>(
+            "SELECT id, firm_id, client_of, name FROM companies WHERE id IN (1,2,3) ORDER BY id",
+        )
+        .all(&tx),
+    )
+    .await;
+    let text = |n: Option<i64>| n.map(|n| n.to_string());
+    check(
+        "L1833",
+        &rows.map(|rows| {
+            rows.into_iter()
+                .map(|(id, firm, client, name)| vec![Some(id.to_string()), text(firm), text(client), Some(name)])
+                .collect::<Vec<_>>()
+        }),
+    );
+    check_sql("L1833", &sql);
+    let (pairs, sql) = capture(
+        raw::query::<(i64, String)>("SELECT id, name FROM companies WHERE id IN (1,2,3) ORDER BY id")
+            .all(&tx),
+    )
+    .await;
+    check(
+        "L1838",
+        &pairs.map(|rows| {
+            rows.into_iter()
+                .map(|(id, name)| vec![id.to_string(), name])
+                .collect::<Vec<_>>()
+        }),
+    );
+    check_sql("L1838", &sql);
+}
+
+// ---- find_by: no implicit ordering ------------------------------------------------------------
+
+/// `assert_queries_match(/^((?!ORDER).)*$/)`: `None` when no statement carries an `ORDER`, as Rails
+/// records a passing match assertion; otherwise the statement that does.
+fn without_order(sql: &Sql) -> Option<String> {
+    sql.statements.iter().find(|s| s.contains("ORDER")).cloned()
+}
+
+/// The block's value in Rails (`nil`): `None` when the read found its row and no statement orders.
+fn found_without_order(found: &loco_orm::Result<Option<Post>>, sql: &Sql) -> Option<String> {
+    match found {
+        Ok(Some(_)) => without_order(sql),
+        other => Some(format!("find_by answered {:?}", other.as_ref().map(|p| p.as_ref().map(|p| p.id)))),
+    }
+}
+
+const POSTS: &[&str] = &["posts", "authors", "author_addresses"];
+
+fn eager_other() -> Id<Post> {
+    Id::new(fixtures::posts::EAGER_OTHER)
+}
+
+#[tokio::test]
+async fn finder__test_find_by_doesn_t_have_implicit_ordering() {
+    let cx = Cx::new(POSTS).await;
+    let tx = cx.tx().await;
+    // `find_by` is `take`: `LIMIT 1` with no `ORDER BY`.
+    let (found, sql) = capture(Post::filter(Post::id.eq(eager_other())).take(&tx)).await;
+    check("L1971", &found_without_order(&found, &sql));
+    check_sql_tail("L1971", &sql);
+}
+
+#[tokio::test]
+async fn finder__test_find_by_with_hash_conditions_returns_the_first_matching_record_2() {
+    let cx = Cx::new(POSTS).await;
+    let tx = cx.tx().await;
+    // `find_by!`: the record, or `RecordNotFound`.
+    let found = Post::filter(Post::id.eq(eager_other())).take(&tx).await;
+    check("L1975", &found);
+}
+
+#[tokio::test]
+async fn finder__test_find_by_doesn_t_have_implicit_ordering_2() {
+    let cx = Cx::new(POSTS).await;
+    let tx = cx.tx().await;
+    // `find_by!` is the same `LIMIT 1` read.
+    let (found, sql) = capture(Post::filter(Post::id.eq(eager_other())).take(&tx)).await;
+    check("L1987", &found_without_order(&found, &sql));
+    check_sql_tail("L1987", &sql);
+}
+
+// ---- conditions, custom selects and eager loads ------------------------------------------------
+
+const J1_POSTS: &[&str] = &["posts", "authors", "author_addresses", "comments", "categorizations"];
+
+#[tokio::test]
+async fn finder__test_find_with_nil_inside_set_passed_for_one_attribute() {
+    let cx = Cx::new(&["companies"]).await;
+    let tx = cx.tx().await;
+    // `where(client_of: [2, 1, nil], name: [..])` is the list with `IS NULL` or-ed in; the
+    // `order("client_of DESC")` text is not compared.
+    let rows = EnCompany::filter(
+        (EnCompany::client_of.in_list([2, 1]) | EnCompany::client_of.is_null())
+            & EnCompany::name.in_list(["37signals", "Summit", "Microsoft"]),
+    )
+    .order_by(EnCompany::client_of.desc())
+    .all(&tx)
+    .await
+    .unwrap();
+    let client_of: Vec<Option<i64>> = rows.iter().map(|c| c.client_of).collect();
+    check("L1864", &client_of);
+    let mut compact: Vec<i64> = client_of.iter().flatten().copied().collect();
+    compact.sort_unstable();
+    check("L1865", &compact);
+}
+
+#[tokio::test]
+async fn finder__test_with_limiting_with_custom_select() {
+    let cx = Cx::new(J1_POSTS).await;
+    let tx = cx.tx().await;
+    // `select: 'posts.*, authors.id as "author_id"'` with `includes: :author` and a limit: the
+    // post and its author's key, three posts in order.
+    let rows = j1::Post::query()
+        .left_join(j1::Post::author)
+        .order_by(j1::Post::id.asc())
+        .limit(3)
+        .select((j1::Post::id, j1::Author::id))
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L1882", &rows.len());
+    check("L1883", &rows.iter().map(|(_, author)| *author).collect::<Vec<_>>());
+}
+
+#[tokio::test]
+async fn finder__test_eager_load_for_no_has_many_with_limit_and_joins_for_has_many() {
+    // `Post.eager_load(:author).joins(comments: :post)` under `limit(5)`: Rails windows the distinct
+    // parent keys because the join reads a `has_many`; `Query::all` windows them only when the
+    // eager load itself is a `has_many` (`eager_many`), so the limit cuts joined rows (3 posts).
+    if gap("eager-load-limit-joins") {
+        return;
+    }
+    unreachable!("known gap: eager-load-limit-joins");
+}
+
+#[tokio::test]
+async fn finder__test_eager_load_for_no_has_many_with_limit_and_left_joins_for_has_many() {
+    // The `left_joins` variant of the row above (11 rows against 5 parents).
+    if gap("eager-load-limit-joins") {
+        return;
+    }
+    unreachable!("known gap: eager-load-limit-joins");
+}
+
+// ---- rows loco-orm answers differently by design, or cannot answer yet -------------------------
+
+#[tokio::test]
+async fn finder__test_exists_with_eager_load() {
+    // `Topic.eager_load(:replies).where(replies_topics: { approved: true })`: the join reads
+    // `topics` a second time; `eager_load` renders it unaliased (`ambiguous column name`).
+    if gap("eager-load-self-join") {
+        return;
+    }
+    unreachable!("known gap: eager-load-self-join");
+}
+
+#[tokio::test]
+async fn finder__test_find_with_order_on_included_associations_with_construct_finder_sql_for_association_limiting_and_is_distinct(
+) {
+    // `includes(authors: :author_address).order("author_addresses.id DESC").limit(2)`: a limit over a
+    // `has_many` windows the parents' keys, and an order on a joined column is refused on PostgreSQL.
+    if gap("eager-load-order-limit") {
+        return;
+    }
+    unreachable!("known gap: eager-load-order-limit");
+}
+
+#[tokio::test]
+async fn finder__test_find_with_eager_loading_collection_and_ordering_by_collection_primary_key() {
+    // `eager_load(comments: :ratings).order("posts.id, ratings.id, comments.id").first`: a nested
+    // `eager_load`, ordered by joined columns; `eager_load` does not nest.
+    if gap("eager-load-nested") {
+        return;
+    }
+    unreachable!("known gap: eager-load-nested");
+}
+
+#[tokio::test]
+async fn finder__test_find_one_message_with_custom_primary_key() {
+    // `RecordNotFound`'s message names the key column and the id; `Error::NotFound` names the model.
+    if gap("record-not-found-message") {
+        return;
+    }
+    unreachable!("known gap: record-not-found-message");
+}
+
+#[tokio::test]
+async fn finder__test_find_some_message_with_custom_primary_key() {
+    // `Couldn't find all MercedesCars with 'name': (..) (found 0 results, but was looking for 2).`
+    if gap("record-not-found-message") {
+        return;
+    }
+    unreachable!("known gap: record-not-found-message");
+}
+
+#[tokio::test]
+async fn finder__test_custom_select_takes_precedence_over_original_value() {
+    // `Post.select("UPPER(title) AS title")` read as `Post` records, also under `preload(:comments)`
+    // and `eager_load(:comments)`: a typed `select` projects values and carries no loads, and a
+    // record cannot hold a column its struct does not declare.
+    if gap("select-with-loads") {
+        return;
+    }
+    unreachable!("known gap: select-with-loads");
+}
+
+#[tokio::test]
+async fn finder__test_last_with_irreversible_order_value() {
+    // `order(Arel.sql("coalesce(author_name, title)")).last` raises `IrreversibleOrderError` because the
+    // order is raw text; loco-orm has no raw order form, and a typed `coalesce(..)` order reverses.
+    if gap("raw-sql-fragment") {
+        return;
+    }
+    unreachable!("known gap: raw-sql-fragment");
+}

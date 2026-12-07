@@ -4272,6 +4272,20 @@ impl<'a> Generator<'a> {
                     values
                 }
 
+                /// The value the draft holds for a column, as a Rails reader on an unsaved
+                /// record answers it; `None` when the column is unset or set to NULL.
+                #[must_use]
+                pub fn attribute<C: #p::Column<Model = #model>>(
+                    &self,
+                    _column: C,
+                ) -> ::core::option::Option<C::Type> {
+                    self.values
+                        .iter()
+                        .rev()
+                        .find(|(__n, _)| *__n == C::NAME)
+                        .and_then(|(_, __b)| <C::Type as #p::SqlType>::from_bind(__b))
+                }
+
                 /// Create without running the model's `#[validate]` rules
                 /// (Rails `save(validate: false)`).
                 pub fn skip_validation(mut self) -> Self {
@@ -4689,6 +4703,16 @@ impl<'a> Generator<'a> {
                         E: #p::Executor + #p::Suits<<#model as #p::Model>::Write>,
                     {
                         self.0.update(db).await
+                    }
+
+                    /// `update` from inside a callback hook (`Callbacks::after_write`), on the
+                    /// hook's own executor (the transaction the write runs in). It skips the
+                    /// `Suits<M::Write>` check, so call it only from a hook.
+                    pub async fn update_in_hook<E>(self, db: &E) -> #p::Result<#model>
+                    where
+                        E: #p::Executor + ::core::marker::Sync,
+                    {
+                        self.0.update_in_hook(db).await
                     }
 
                     /// Like `update`, and the result also holds what the write changed

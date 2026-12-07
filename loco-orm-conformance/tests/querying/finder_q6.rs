@@ -632,15 +632,6 @@ async fn finder__test_count_by_sql() {
     check("L1663#1", &above(1).await.map(|(n,)| n));
 }
 
-#[tokio::test]
-async fn finder__test_exists_with_eager_load() {
-    // `Topic.eager_load(:replies)` joins `topics` to itself unaliased; the statement fails with
-    // `ambiguous column name: topics.approved` (the E4 gap, D174).
-    if gap("eager-load-self-join") {
-        return;
-    }
-}
-
 // ---- find_by / sole ----
 
 fn firm(id: i64) -> Id<Company> {
@@ -819,15 +810,6 @@ async fn finder__test_last_with_at_least_primary_key() {
         "L1190",
         &edge_order(&r, &sql, "ORDER BY edges.source_id DESC LIMIT"),
     );
-}
-
-#[tokio::test]
-async fn finder__test_last_with_irreversible_order_value() {
-    // `order(Arel.sql("coalesce(author_name, title)")).last`: a raw order fragment loco-orm cannot take; a
-    // typed `coalesce(..)` order reverses cleanly and so never raises `IrreversibleOrderError`.
-    if gap("raw-sql-fragment") {
-        return;
-    }
 }
 
 // ---- first / last with limit and offset ----

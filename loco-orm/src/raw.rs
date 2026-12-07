@@ -77,6 +77,37 @@ impl<M: Model> FromRow for M {
     }
 }
 
+/// A model followed by extra columns (Rails' virtual attributes, D198): `SELECT firms.*,
+/// AVG(accounts.credit_limit) AS avg` read as the model's columns, then the extra values by
+/// position. `raw::query::<WithValues<Firm, (f64,)>>(text)`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct WithValues<M, V> {
+    /// The row's model columns, which must come first, in the model's declaration order.
+    pub model: M,
+    /// The columns after them, as a tuple of 1 to 4 values (`T`, or `Option<T>` for NULL).
+    pub values: V,
+}
+
+macro_rules! with_values_from_row {
+    ($($t:ident $i:tt),+) => {
+        impl<M: Model, $($t: RawValue),+> FromRow for WithValues<M, ($($t,)+)> {
+            const NAME: &'static str = M::NAME;
+            fn __from_raw(row: &Row) -> Result<Self> {
+                let start = M::COLUMNS.len();
+                Ok(Self {
+                    model: M::__found(row, 0)?,
+                    values: ($($t::__read(row, start + $i)?,)+),
+                })
+            }
+        }
+    };
+}
+
+with_values_from_row!(A 0);
+with_values_from_row!(A 0, B 1);
+with_values_from_row!(A 0, B 1, C 2);
+with_values_from_row!(A 0, B 1, C 2, D 3);
+
 /// One value of a raw row: `T` for a column that is never NULL, `Option<T>` otherwise.
 #[doc(hidden)]
 pub trait RawValue: Sized {
