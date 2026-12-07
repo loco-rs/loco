@@ -10,7 +10,7 @@ use std::time::Duration;
 use loco_orm::{MessageVerifier, MessageVerifiers, Signing};
 use loco_orm_conformance::ar::cr::CrOrder;
 use loco_orm_conformance::ar::sg::{
-    BookTest, KeyedLookup, Lookup, LookupForAYear, Padded, PasswordReset, SgCallbackAccount,
+    BookTest, KeyedLookup, Lookup, LookupForAYear, Padded, PasswordReset, WithMetadata, SgCallbackAccount,
     SgUser, SgUserByToken, SgUserSub, Snapshot, SubLookup, FROM_CALLBACK, V1, V2,
 };
 use loco_orm_conformance::ar::Account;
@@ -90,7 +90,7 @@ async fn signed_id__test_find_signed_record_for_single_table_inheritance_sti_mod
     // `Company.first` is a `Firm`; the purpose is the base class's.
     let company = Company::query().first(&tx).await.unwrap().unwrap();
     let found = Company::find_signed(&company.signed_id(&tx).unwrap(), &tx).await;
-    check("L62", &found.unwrap());
+    check("L62", &found.unwrap().as_ref().map(WithMetadata));
 }
 
 #[tokio::test]
@@ -138,7 +138,7 @@ async fn signed_id__test_find_signed_record_with_a_bang_for_single_table_inherit
     let tx = cx.tx().await;
     let company = Company::query().first(&tx).await.unwrap().unwrap();
     let found = Company::find_signed_or_fail(&company.signed_id(&tx).unwrap(), &tx).await;
-    check("L93", &found.unwrap());
+    check("L93", &WithMetadata(&found.unwrap()));
 }
 
 #[tokio::test]

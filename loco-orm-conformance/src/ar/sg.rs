@@ -30,6 +30,19 @@ impl Ser for Padded<'_> {
     }
 }
 
+/// `Company` with the virtual `attribute :metadata, :json` Rails dumps (a `nil`).
+pub struct WithMetadata<'a>(pub &'a crate::schema::c::Company);
+
+impl Ser for WithMetadata<'_> {
+    fn ser(&self) -> Value {
+        let mut value = crate::ser::record(self.0);
+        value["attributes"]
+            .as_object_mut()
+            .map(|attributes| attributes.insert("metadata".to_owned(), Value::Null));
+        value
+    }
+}
+
 /// `SignedIdTest::GetSignedIDInCallback`: `after_create :set_signed_id` reads its own `signed_id`.
 #[model(table = "accounts", callbacks)]
 pub struct SgCallbackAccount {
