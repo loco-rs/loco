@@ -703,7 +703,14 @@ pub struct RClient {
     #[column(default)]
     pub status: Option<crate::int_enums::CompanyStatus>,
 }
-crate::ser_model!(RClient);
+/// The Rails `Client` record carries a `metadata` attribute no column backs (`nil` here).
+impl crate::ser::Ser for RClient {
+    fn ser(&self) -> serde_json::Value {
+        let mut v = crate::ser::record(self);
+        v["attributes"]["metadata"] = serde_json::Value::Null;
+        v
+    }
+}
 
 impl Callbacks for RClient {
     fn before_delete(&self) -> Result<()> {
