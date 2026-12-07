@@ -2,7 +2,6 @@
 //! built here: `foreign_type` / `foreign_key` on `as` and `morph_to`, and `AggregateInfo` for
 //! `composed_of`. A Rails reflection is `RelationInfo::describe(Model::relation)`.
 #![allow(non_snake_case)]
-use std::sync::atomic::Ordering;
 use loco_orm::{aggregate_of, foreign_type_of, AggregateInfo, RelColumn, RelationInfo};
 use loco_orm_conformance::ar::assoc::f1::{Edge, Vertex};
 use loco_orm_conformance::ar::assoc::hb::Class;
@@ -12,6 +11,7 @@ use loco_orm_conformance::ar::hc;
 use loco_orm_conformance::fixtures::books;
 use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
+use std::sync::atomic::Ordering;
 
 #[tokio::test]
 async fn reflection__test_type() {
@@ -91,7 +91,10 @@ async fn reflection__test_aggregation_reflection() {
     check("L254", &all.contains(&for_gps_location));
     check("L255", &all.contains(&for_balance));
     check("L256", &all.contains(&for_address));
-    check("L258", &(aggregate_of::<Customer, Address>() == for_address));
+    check(
+        "L258",
+        &(aggregate_of::<Customer, Address>() == for_address),
+    );
     check("L260", &Class(aggregate_of::<Customer, Address>().class));
     check("L262", &Class(aggregate_of::<Customer, Money>().class));
 }
@@ -137,11 +140,15 @@ fn count_after_create() -> Option<i64> {
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_build_and_create_from_association_should_respect_passed_attributes_over_default_scope() {
+async fn associations__has_many_associations__test_build_and_create_from_association_should_respect_passed_attributes_over_default_scope(
+) {
     let cx = Cx::new(&["cars"]).await;
     let tx = cx.tx().await;
     let car = hc::CountCar::new().name("honda").create(&tx).await.unwrap();
-    let exotic = || car.related(hc::CountCar::bulbs).filter(hc::CountBulb::name.eq("exotic"));
+    let exotic = || {
+        car.related(hc::CountCar::bulbs)
+            .filter(hc::CountBulb::name.eq("exotic"))
+    };
     // Each bulb is a new object: the count a hook took inside `after_create` starts unset.
     hc::COUNT_AFTER_CREATE.store(-1, Ordering::SeqCst);
     let built = exotic().build(hc::CountBulb::new());
@@ -158,9 +165,17 @@ async fn associations__has_many_associations__test_build_and_create_from_associa
     let named = || hc::CountBulb::new().name("exotic");
     let built = car.assoc(hc::CountCar::bulbs).build(named());
     check("L247", &built.get(hc::CountBulb::name));
-    let created = car.assoc(hc::CountCar::bulbs).create(named(), &tx).await.unwrap();
+    let created = car
+        .assoc(hc::CountCar::bulbs)
+        .create(named(), &tx)
+        .await
+        .unwrap();
     check("L250", &created.name);
-    let created = car.assoc(hc::CountCar::bulbs).create(named(), &tx).await.unwrap();
+    let created = car
+        .assoc(hc::CountCar::bulbs)
+        .create(named(), &tx)
+        .await
+        .unwrap();
     check("L253", &created.name);
     let not_awesome = || hc::CountBulb::new().frickinawesome(false);
     let built = car.assoc(hc::CountCar::awesome_bulbs).build(not_awesome());
@@ -180,7 +195,8 @@ async fn associations__has_many_associations__test_build_and_create_from_associa
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_create_children_could_be_rolled_back_by_after_save() {
+async fn associations__has_many_associations__test_create_children_could_be_rolled_back_by_after_save(
+) {
     let cx = Cx::new(&["companies"]).await;
     let tx = cx.tx().await;
     let firm = hc::RollbackFirm::new()
@@ -190,7 +206,11 @@ async fn associations__has_many_associations__test_create_children_could_be_roll
         .await
         .unwrap();
     // `Client.count`, as `assert_no_difference` reads it after the block.
-    let clients = || hc::RollbackClient::query().filter(hc::RollbackClient::type_.eq("Client")).count(&tx);
+    let clients = || {
+        hc::RollbackClient::query()
+            .filter(hc::RollbackClient::type_.eq("Client"))
+            .count(&tx)
+    };
     let called = || match hc::ROLLBACK_ON_CREATE_CALLED.load(Ordering::SeqCst) {
         -1 => None,
         seen => Some(seen == 1),
@@ -218,7 +238,8 @@ async fn associations__has_many_associations__test_create_children_could_be_roll
 // ---- the models the harness lacked -----------------------------------------------------------------
 
 #[tokio::test]
-async fn associations__join_model__test_delete_associate_when_deleting_from_has_many_through_with_nonstandard_id() {
+async fn associations__join_model__test_delete_associate_when_deleting_from_has_many_through_with_nonstandard_id(
+) {
     // Rails ran this on 2026-12-02 (SQLite) and 2026-12-05 (Postgres) at 17:02:33 UTC;
     // `updated_on` is the day it stamped.
     let at = match Dialect::current() {
@@ -229,24 +250,62 @@ async fn associations__join_model__test_delete_associate_when_deleting_from_has_
     let cx = Cx::at(&["books", "citations", "posts"], now).await;
     let tx = cx.tx().await;
     let awdr = hc::EnumBook::find(books::AWDR, &tx).await.unwrap();
-    let references = || awdr.related(hc::EnumBook::references).order_by(hc::EnumBook::id).all(&tx);
+    let references = || {
+        awdr.related(hc::EnumBook::references)
+            .order_by(hc::EnumBook::id)
+            .all(&tx)
+    };
     let before = references().await.unwrap();
-    let book = hc::EnumBook::new().name("Getting Real").create(&tx).await.unwrap();
-    awdr.assoc(hc::EnumBook::references).push(&book, &tx).await.unwrap();
-    check("L564", &(awdr.related(hc::EnumBook::references).count(&tx).await.unwrap()));
+    let book = hc::EnumBook::new()
+        .name("Getting Real")
+        .create(&tx)
+        .await
+        .unwrap();
+    awdr.assoc(hc::EnumBook::references)
+        .push(&book, &tx)
+        .await
+        .unwrap();
+    check(
+        "L564",
+        &(awdr
+            .related(hc::EnumBook::references)
+            .count(&tx)
+            .await
+            .unwrap()),
+    );
     let with_book = references().await.unwrap();
-    awdr.assoc(hc::EnumBook::references).delete(&book, &tx).await.unwrap();
+    awdr.assoc(hc::EnumBook::references)
+        .delete(&book, &tx)
+        .await
+        .unwrap();
     let after = references().await.unwrap();
     // `delete` answers the records it removed from the collection.
-    let removed: Vec<_> = with_book.iter().filter(|r| !after.iter().any(|a| a.id == r.id)).collect();
+    let removed: Vec<_> = with_book
+        .iter()
+        .filter(|r| !after.iter().any(|a| a.id == r.id))
+        .collect();
     check("L566", &removed);
     check("L567", &after.len());
-    check("L568", &awdr.related(hc::EnumBook::references).count(&tx).await.unwrap());
-    check("L569", &before.iter().filter(|b| !after.iter().any(|a| a.id == b.id)).collect::<Vec<_>>());
+    check(
+        "L568",
+        &awdr
+            .related(hc::EnumBook::references)
+            .count(&tx)
+            .await
+            .unwrap(),
+    );
+    check(
+        "L569",
+        &before
+            .iter()
+            .filter(|b| !after.iter().any(|a| a.id == b.id))
+            .collect::<Vec<_>>(),
+    );
 }
 
 #[tokio::test]
-async fn associations__eager_singularization__test_eager_no_extra_singularization_has_and_belongs_to_many() {
+async fn associations__eager_singularization__test_eager_no_extra_singularization_has_and_belongs_to_many(
+) {
     // The tables are the test's own (Rails' `setup` creates them, `teardown` drops them).
     let cx = Cx::isolated(&[]).await;
     let (key, int) = match Dialect::current() {
@@ -261,14 +320,28 @@ async fn associations__eager_singularization__test_eager_no_extra_singularizatio
         loco_orm::raw::execute(&sql).run(cx.db()).await.unwrap();
     }
     let loaded = async {
-        hc::Crisis::query().with(hc::Crisis::messes).all(cx.db()).await?;
+        hc::Crisis::query()
+            .with(hc::Crisis::messes)
+            .all(cx.db())
+            .await?;
         // the value of the block is the last `to_a`
-        let messes = hc::Mess::query().with(hc::Mess::crises).all(cx.db()).await?;
-        Ok::<_, loco_orm::Error>(messes.iter().map(|m| m.id.get().to_owned()).collect::<Vec<i64>>())
+        let messes = hc::Mess::query()
+            .with(hc::Mess::crises)
+            .all(cx.db())
+            .await?;
+        Ok::<_, loco_orm::Error>(
+            messes
+                .iter()
+                .map(|m| m.id.get().to_owned())
+                .collect::<Vec<i64>>(),
+        )
     }
     .await;
     for table in ["crises_messes", "messes", "crises"] {
-        loco_orm::raw::execute(&format!("DROP TABLE {table}")).run(cx.db()).await.unwrap();
+        loco_orm::raw::execute(&format!("DROP TABLE {table}"))
+            .run(cx.db())
+            .await
+            .unwrap();
     }
     check("L126", &loaded);
 }
@@ -285,7 +358,11 @@ fn by_id(mut posts: Vec<hc::EagerPost>) -> Vec<hc::EagerPost> {
 macro_rules! eager_post_types {
     ($tx:expr, $model:ident) => {{
         let tx = $tx;
-        let plain = hc::$model::query().order_by(hc::$model::id).all(tx).await.unwrap();
+        let plain = hc::$model::query()
+            .order_by(hc::$model::id)
+            .all(tx)
+            .await
+            .unwrap();
         let all = hc::$model::query()
             .order_by(hc::$model::id)
             .with(hc::$model::posts)
@@ -310,9 +387,21 @@ macro_rules! eager_post_types {
             .unwrap();
         for i in 0..plain.len() {
             check("L1047", &*all[i]);
-            let lazy_posts = |m: &hc::$model| m.related(hc::$model::posts).order_by(hc::EagerPost::id).all(tx);
-            let lazy_other = |m: &hc::$model| m.related(hc::$model::other_posts).order_by(hc::EagerPost::id).all(tx);
-            let lazy_special = |m: &hc::$model| m.related(hc::$model::special_posts).order_by(hc::EagerPost::id).all(tx);
+            let lazy_posts = |m: &hc::$model| {
+                m.related(hc::$model::posts)
+                    .order_by(hc::EagerPost::id)
+                    .all(tx)
+            };
+            let lazy_other = |m: &hc::$model| {
+                m.related(hc::$model::other_posts)
+                    .order_by(hc::EagerPost::id)
+                    .all(tx)
+            };
+            let lazy_special = |m: &hc::$model| {
+                m.related(hc::$model::special_posts)
+                    .order_by(hc::EagerPost::id)
+                    .all(tx)
+            };
             check("L1781", &by_id(all[i].posts().to_vec()));
             // `post_types[1..-1]`: `other_posts`, then `special_posts`
             check("L1052", &*with_other[i]);
@@ -329,17 +418,36 @@ macro_rules! eager_post_types {
                 lazy_other(&plain[i]).await.unwrap(),
                 lazy_special(&plain[i]).await.unwrap(),
             );
-            let ids = |posts: Vec<hc::EagerPost>| -> Vec<i64> { by_id(posts).iter().map(|p| *p.id.get()).collect() };
-            must("posts: eager and lazy agree", ids(all[i].posts().to_vec()) == ids(posts));
-            must("other_posts: eager and lazy agree", ids(all[i].other_posts().to_vec()) == ids(other));
-            must("special_posts: eager and lazy agree", ids(all[i].special_posts().to_vec()) == ids(special));
+            let ids = |posts: Vec<hc::EagerPost>| -> Vec<i64> {
+                by_id(posts).iter().map(|p| *p.id.get()).collect()
+            };
+            must(
+                "posts: eager and lazy agree",
+                ids(all[i].posts().to_vec()) == ids(posts),
+            );
+            must(
+                "other_posts: eager and lazy agree",
+                ids(all[i].other_posts().to_vec()) == ids(other),
+            );
+            must(
+                "special_posts: eager and lazy agree",
+                ids(all[i].special_posts().to_vec()) == ids(special),
+            );
         }
     }};
 }
 
 #[tokio::test]
-async fn associations__eager__test_eager_with_multiple_associations_with_same_table_has_many_and_habtm() {
-    let cx = Cx::new(&["posts", "authors", "author_addresses", "categories", "categories_posts"]).await;
+async fn associations__eager__test_eager_with_multiple_associations_with_same_table_has_many_and_habtm(
+) {
+    let cx = Cx::new(&[
+        "posts",
+        "authors",
+        "author_addresses",
+        "categories",
+        "categories_posts",
+    ])
+    .await;
     let tx = cx.tx().await;
     eager_post_types!(&tx, EagerAuthor);
     eager_post_types!(&tx, EagerCategory);

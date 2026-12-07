@@ -404,10 +404,19 @@ async fn guide_set_ids(db: &Db) -> Result<()> {
 /// `has_many :images, as: :imageable, foreign_key: :imageable_identifier, foreign_type: :imageable_class`.
 async fn guide_foreign_type(db: &Db) -> Result<()> {
     assert_eq!(foreign_type_of(Image::imageable).name(), "imageable_class");
-    assert_eq!(foreign_key_of(Image::imageable).name(), "imageable_identifier");
+    assert_eq!(
+        foreign_key_of(Image::imageable).name(),
+        "imageable_identifier"
+    );
     let info = RelationInfo::describe(Doc::images);
-    assert_eq!(info.type_column.map(RelColumn::name), Some("imageable_class"));
-    assert_eq!(info.foreign_key.map(RelColumn::name), Some("imageable_identifier"));
+    assert_eq!(
+        info.type_column.map(RelColumn::name),
+        Some("imageable_class")
+    );
+    assert_eq!(
+        info.foreign_key.map(RelColumn::name),
+        Some("imageable_identifier")
+    );
     let seen = Seen::on(db);
     let doc = Doc::new().title("Spec").create(db).await?;
     seen.take();
@@ -446,12 +455,21 @@ fn aggregates_and_counter_caches_and_keyless_targets_are_reflected() {
 
     // `counter_cache: { active: false }` names the column and does not use it.
     let inactive = RelationInfo::describe(CountedPlace::visits);
-    assert_eq!(inactive.counter_cache.map(RelColumn::name), Some("visits_count"));
+    assert_eq!(
+        inactive.counter_cache.map(RelColumn::name),
+        Some("visits_count")
+    );
     assert!(!inactive.counter_cache_active);
     let counted = RelationInfo::describe(CountedPlace::counted_visits);
-    assert_eq!(counted.counter_cache.map(RelColumn::name), Some("visits_count"));
+    assert_eq!(
+        counted.counter_cache.map(RelColumn::name),
+        Some("visits_count")
+    );
     assert!(counted.counter_cache_active);
-    assert_eq!(RelationInfo::describe(CountedPlace::plain_visits).counter_cache, None);
+    assert_eq!(
+        RelationInfo::describe(CountedPlace::plain_visits).counter_cache,
+        None
+    );
 
     // A primary key asked of a model without one raises.
     let links = RelationInfo::describe(LinkedPlace::links);
@@ -474,7 +492,11 @@ fn aggregates_and_counter_caches_and_keyless_targets_are_reflected() {
         "id"
     );
     assert_eq!(
-        Error::UnknownPrimaryKey { model: "Link", table: "hcf_links" }.to_string(),
+        Error::UnknownPrimaryKey {
+            model: "Link",
+            table: "hcf_links"
+        }
+        .to_string(),
         "Unknown primary key for table hcf_links in model Link."
     );
 }

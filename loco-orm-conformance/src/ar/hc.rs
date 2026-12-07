@@ -48,7 +48,6 @@ pub struct Author {
 }
 crate::ser_model!(Author);
 
-
 use crate::ar::assoc::f1::Edge;
 
 /// `Post`: `belongs_to :author`.
@@ -220,9 +219,11 @@ impl Callbacks for CountBulb {
 }
 
 /// `Client#rollback_on_save`: set by the `create` block; `after_save` then rolls the save back.
-pub static ROLLBACK_ON_SAVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+pub static ROLLBACK_ON_SAVE: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
 /// `Client#rollback_on_create_called`: `-1` nil, `0` false, `1` true (set by `after_rollback(on: :create)`).
-pub static ROLLBACK_ON_CREATE_CALLED: std::sync::atomic::AtomicI8 = std::sync::atomic::AtomicI8::new(-1);
+pub static ROLLBACK_ON_CREATE_CALLED: std::sync::atomic::AtomicI8 =
+    std::sync::atomic::AtomicI8::new(-1);
 
 /// `Firm`: `has_many :clients`.
 #[model(table = "companies")]
