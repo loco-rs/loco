@@ -2,6 +2,8 @@
 
 use loco_orm_conformance::ar::assoc::r1::{Comment, Post};
 use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::schema::c::Comment as RawComment;
+use loco_orm_conformance::schema::d::Developer;
 
 /// `fixtures :posts, :comments` (`null_relation_test.rb:11`).
 const FIXTURES: &[&str] = &["posts", "comments"];
@@ -25,4 +27,173 @@ async fn null_relation__test_null_relation_used_with_constraints() {
     .await;
     n.unwrap();
     check("L64", &sql.statements.len());
+}
+
+/// `Developer.none` and `Developer.all.none` (`assert_no_queries`): loading either sends
+/// nothing. Rails' inner values are the relations themselves (recorded as their `WHERE (1=0)`
+/// text, which loco-orm spells `WHERE FALSE`), so the checked value is the statement count.
+#[tokio::test]
+async fn null_relation__test_none() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (rows, sql) = capture(async {
+        (
+            Developer::query().none().all(&tx).await,
+            // `Developer.all.none`
+            Developer::query().none().all(&tx).await,
+        )
+    })
+    .await;
+    let (none, all_none) = rows;
+    // No statement and no row: both are `0`.
+    check("L16", &(sql.statements.len() + none.unwrap().len() + all_none.unwrap().len()));
+}
+
+/// `Developer.none.where(name: "David")` (`assert_queries_count(0)`): the filter after `none`
+/// still loads nothing.
+#[tokio::test]
+async fn null_relation__test_none_chainable() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (rows, sql) = capture(
+        Developer::query()
+            .none()
+            .filter(Developer::name.eq("David"))
+            .all(&tx),
+    )
+    .await;
+    check("L23", &(sql.statements.len() + rows.unwrap().len()));
+}
+
+#[tokio::test]
+async fn null_relation__test_none_chained_to_methods_firing_queries_straight_to_db() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (out, sql) = capture(async {
+        let plucked = Developer::query()
+            .none()
+            .select((Developer::id, Developer::name))
+            .all(&tx)
+            .await;
+        let deleted = Developer::query().none().delete_all(&tx).await;
+        let updated = Developer::query()
+            .none()
+            .change()
+            .name("David")
+            .update_all(&tx)
+            .await;
+        // `Developer.none.delete(1)`
+        let deleted_one = Developer::query()
+            .none()
+            .filter_keys([Id::<Developer>::new(1)])
+            .delete_all(&tx)
+            .await;
+        let exists = Developer::query()
+            .none()
+            .contains(Id::<Developer>::new(1), &tx)
+            .await;
+        (plucked, deleted, updated, deleted_one, exists)
+    })
+    .await;
+    check("L41", &sql.statements.len());
+    let (plucked, deleted, updated, deleted_one, exists) = out;
+    check("L41/0:assert_equal", &plucked.unwrap());
+    check("L41/2:assert_equal", &deleted.unwrap());
+    check("L41/4:assert_equal", &updated.unwrap());
+    check("L41/6:assert_equal", &deleted_one.unwrap());
+    check("L41/8:assert_equal", &exists.unwrap());
+}
+
+#[tokio::test]
+async fn null_relation__test_null_relation_content_size_methods() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let none = || Developer::query().none();
+    let (out, sql) = capture(async {
+        (
+            none().size(&tx).await,
+            none().count(&tx).await,
+            none().is_empty(&tx).await,
+            none().has_none(&tx).await,
+            none().exists(&tx).await,
+            none().exactly_one(&tx).await,
+            none().many(&tx).await,
+        )
+    })
+    .await;
+    check("L51", &sql.statements.len());
+    let (size, count, empty, has_none, any, one, many) = out;
+    check("L51/0:assert_equal", &size.unwrap());
+    check("L51/2:assert_equal", &count.unwrap());
+    check("L51/4:assert_equal", &empty.unwrap());
+    check("L51/6:assert_equal", &has_none.unwrap());
+    check("L51/8:assert_equal", &any.unwrap());
+    check("L51/10:assert_equal", &one.unwrap());
+    check("L51/12:assert_equal", &many.unwrap());
+}
+
+/// `test_null_relation_#{method}` for `:count` (the first expansion serves the row).
+#[tokio::test]
+async fn null_relation__test_null_relation_method() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (out, sql) = capture(async {
+        (
+            Comment::query().none().count(&tx).await,
+            Comment::query()
+                .none()
+                .group_by(Comment::post_id)
+                .select((Comment::post_id, count()))
+                .all(&tx)
+                .await,
+        )
+    })
+    .await;
+    check("L83", &sql.statements.len());
+    let (total, grouped) = out;
+    check("L83/0:assert_equal", &total.unwrap());
+    check("L83/2:assert_equal", &grouped.map(grouped::map));
+}
+
+/// `test_null_relation_#{method}` for `:average` (the first expansion of the second template).
+/// Rails L100 is `Comment.none.average(:id)` (and `.group(:post_id).average(:id)`); a typed `Id`
+/// is not a number to average (SPEC §4.8 `Summable`), so the port averages the integer column
+/// `post_id` of the generated `Comment` instead.
+#[tokio::test]
+async fn null_relation__test_null_relation_method_2() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (out, sql) = capture(async {
+        (
+            RawComment::query()
+                .none()
+                .average(RawComment::post_id, &tx)
+                .await,
+            RawComment::query()
+                .none()
+                .group_by(RawComment::post_id)
+                .select((RawComment::post_id, avg(RawComment::post_id)))
+                .all(&tx)
+                .await,
+        )
+    })
+    .await;
+    check("L99", &sql.statements.len());
+    let (average, grouped) = out;
+    check("L99/0:assert_nil", &average.unwrap());
+    check("L99/2:assert_equal", &grouped.map(grouped::map));
+}
+
+#[tokio::test]
+async fn null_relation__test_null_relation_in_where_condition() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let total = Comment::query().count(&tx).await.unwrap();
+    check("L114", &total);
+    // Rails sends the subquery (`IN (SELECT .. WHERE (1=0))`); loco-orm sees the `none` and
+    // sends nothing, so the statement is not compared: the count is.
+    let n = Comment::filter(Comment::post_id.in_query(Post::query().none().select(Post::id)))
+        .count(&tx)
+        .await;
+    check("L115", &n.unwrap());
 }

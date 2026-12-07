@@ -4,7 +4,7 @@
 use std::marker::PhantomData;
 
 use super::{Clause, Query};
-use crate::ast::{Node, OrderAst, SelectAst};
+use crate::ast::{JoinAst, Node, OrderAst, SelectAst};
 use crate::expr::IntoCond;
 use crate::model::Model;
 use crate::scope::Within;
@@ -96,15 +96,111 @@ fn push_new<T: PartialEq>(into: &mut Vec<T>, from: Vec<T>) {
     }
 }
 
+/// Every table a node names (a column's table or alias), in order.
+fn tables_of(node: &Node, out: &mut Vec<&'static str>) {
+    match node {
+        Node::Column { table, .. } => out.push(table),
+        Node::Binary(a, _, b)
+        | Node::Distinct {
+            left: a, right: b, ..
+        } => {
+            tables_of(a, out);
+            tables_of(b, out);
+        }
+        Node::Not(a)
+        | Node::BitNot(a)
+        | Node::IsNull(a)
+        | Node::IsNotNull(a)
+        | Node::Cast(a, _) => {
+            tables_of(a, out);
+        }
+        Node::In { expr, list, .. } => {
+            tables_of(expr, out);
+            for item in list {
+                tables_of(item, out);
+            }
+        }
+        Node::Func(_, args) | Node::Row(args) => {
+            for item in args {
+                tables_of(item, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// The other table an `ON` condition names: the one the joined table is joined to.
+fn joined_to(on: &Node, joined: &'static str) -> Option<&'static str> {
+    let mut tables = Vec::new();
+    tables_of(on, &mut tables);
+    tables.into_iter().find(|t| *t != joined)
+}
+
+/// Join the merged query's joins (Rails `Merger#merge_joins`). A join to a table this query
+/// already reads is read under the alias `<table>_<source table>` (Rails'
+/// `authors_categorizations`); a condition the merged query brings on that table cannot be
+/// moved to the alias, so the merge is refused when it has one.
+fn merge_joins(ast: &mut SelectAst, joins: Vec<JoinAst>, filter_tables: &[&'static str]) {
+    for mut join in joins {
+        if ast.joins.contains(&join) {
+            continue;
+        }
+        let name = join.alias.unwrap_or(join.table);
+        let taken = |ast: &SelectAst, name: &str| {
+            name == ast.table || ast.joins.iter().any(|j| j.alias.unwrap_or(j.table) == name)
+        };
+        if taken(ast, name) {
+            let source = joined_to(&join.on, name).unwrap_or("join");
+            let mut alias = alias_name(format!("{}_{source}", join.table));
+            let mut n = 1;
+            while taken(ast, alias) {
+                alias = alias_name(format!("{}_{source}_{n}", join.table));
+                n += 1;
+            }
+            match join.on.retable(name, alias) {
+                Some(on) if join.alias.is_none() && !filter_tables.contains(&name) => {
+                    join.on = on;
+                    join.alias = Some(alias);
+                }
+                _ => {
+                    ast.pending = Some("a merged join to a table this query already reads needs an alias the merge cannot build");
+                    continue;
+                }
+            }
+        }
+        ast.joins.push(join);
+    }
+}
+
+/// An alias name that lives as long as the program (one allocation per distinct name).
+fn alias_name(name: String) -> &'static str {
+    static NAMES: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<&'static str>>> =
+        std::sync::OnceLock::new();
+    let mut names = NAMES
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(existing) = names.get(name.as_str()) {
+        return existing;
+    }
+    let leaked: &'static str = Box::leak(name.into_boxed_str());
+    names.insert(leaked);
+    leaked
+}
+
 /// Merge `other` into `ast` (Rails `Relation::Merger#merge`).
 fn merge_ast(ast: &mut SelectAst, other: SelectAst) {
     // Rails `unscope_values`: what the merged relation took off is taken off here first.
     for clause in &other.unscoped {
         crate::query::Unscope::apply(*clause, ast);
     }
+    let mut other_filter_tables = Vec::new();
+    for node in other.filter.iter().chain(other.having.iter()) {
+        tables_of(node, &mut other_filter_tables);
+    }
     ast.filter = merge_terms(ast.filter.take(), other.filter);
     ast.having = merge_terms(ast.having.take(), other.having);
-    push_new(&mut ast.joins, other.joins);
+    merge_joins(ast, other.joins, &other_filter_tables);
     push_new(&mut ast.group_by, other.group_by);
     if other.reordering {
         ast.order = other.order;
@@ -226,7 +322,14 @@ impl<M: Model, S, L> Query<M, S, L> {
     where
         L: LoadJoin<L2>,
     {
-        merge_ast(&mut self.ast, other.ast);
+        // Rails `Merger#merge_single_values`: the merged relation's `from` is taken when this
+        // one has none. (`merge_joined` is another class: its `from` is never taken.)
+        let mut other_ast = other.ast;
+        let from = other_ast.from.take();
+        merge_ast(&mut self.ast, other_ast);
+        if self.ast.from.is_none() {
+            self.ast.from = from;
+        }
         // Rails: the merged relation's `create_with` values win over the receiver's.
         let mut create_with = self.create_with;
         create_with.extend(other.create_with);

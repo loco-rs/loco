@@ -657,6 +657,18 @@ impl SelectAst {
                 && self.filter.as_ref().and_then(Node::truth) == Some(false))
     }
 
+    /// True when the select list is aggregates only, with no `GROUP BY`, `HAVING` or set
+    /// operation and no limit of zero: the statement returns exactly one row whatever the
+    /// filter (`SELECT COUNT(*) .. WHERE 1=0` is `0`), so an empty set must still be sent.
+    pub fn is_aggregate_row(&self) -> bool {
+        self.limit != Some(0)
+            && self.group_by.is_empty()
+            && self.having.is_none()
+            && self.set_ops.is_empty()
+            && !self.columns.is_empty()
+            && self.columns.iter().all(Node::is_aggregate)
+    }
+
     /// Keep at most `n` rows without widening a limit the caller already set.
     pub fn cap(&mut self, n: u64) {
         self.limit = Some(self.limit.map_or(n, |own| own.min(n)));
