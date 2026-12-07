@@ -340,6 +340,7 @@ pub fn reason_holds(
     let (mut bare, mut exists, mut derived) = (false, false, false);
     let mut outer = false;
     let mut join_alias = false;
+    let mut term_order = false;
     for r in reason.split('+') {
         match r.trim() {
             "redundant-parentheses" => drop_paren = true,
@@ -354,6 +355,7 @@ pub fn reason_holds(
             "count-derived-table" => derived = true,
             "outer-join-spelling" => outer = true,
             "join-alias-name" => join_alias = true,
+            "on-term-order" => term_order = true,
             _ => return None,
         }
     }
@@ -414,6 +416,13 @@ pub fn reason_holds(
         }
         rails = r;
         loco = l;
+    }
+    if term_order {
+        // Only the order of the top-level `AND` terms of a `WHERE` / `ON` differs (D195, D214).
+        match reorder_and_terms(&rails, &loco) {
+            Some(r) if r != rails => rails = r,
+            _ => return Some(false),
+        }
     }
     if not_equal {
         let bang = |t: &[Tok]| t.iter().filter(|t| **t == Tok::Op("!=".into())).count();
@@ -1833,4 +1842,106 @@ mod tests {
         let plain = "SELECT COUNT(*) FROM \"accounts\"";
         assert_eq!(holds(plain, plain), Some(false));
     }
+}
+
+/// The spans of the `WHERE` / `ON` conditions of `toks` (after the keyword, up to the next clause
+/// keyword or the closing parenthesis that ends the enclosing group).
+fn condition_spans(toks: &[Tok]) -> Vec<(usize, usize)> {
+    let stop = |w: &str| {
+        matches!(
+            w,
+            "JOIN" | "INNER" | "LEFT" | "RIGHT" | "FULL" | "CROSS" | "WHERE" | "GROUP" | "HAVING"
+                | "ORDER" | "LIMIT" | "OFFSET" | "UNION" | "RETURNING" | "WINDOW" | "FOR"
+        )
+    };
+    let mut spans = Vec::new();
+    let mut i = 0;
+    while i < toks.len() {
+        if matches!(&toks[i], Tok::Word(w) if w == "WHERE" || w == "ON") {
+            let start = i + 1;
+            let mut depth = 0usize;
+            let mut end = start;
+            while end < toks.len() {
+                match &toks[end] {
+                    Tok::Op(o) if o == "(" => depth += 1,
+                    Tok::Op(o) if o == ")" => {
+                        if depth == 0 {
+                            break;
+                        }
+                        depth -= 1;
+                    }
+                    Tok::Word(w) if depth == 0 && stop(w) => break,
+                    _ => {}
+                }
+                end += 1;
+            }
+            spans.push((start, end));
+            i = end;
+        } else {
+            i += 1;
+        }
+    }
+    spans
+}
+
+/// `toks[span]` split at the top-level `AND`s.
+fn and_terms(toks: &[Tok], (start, end): (usize, usize)) -> Vec<Vec<Tok>> {
+    let mut terms = vec![Vec::new()];
+    let mut depth = 0usize;
+    for t in &toks[start..end] {
+        match t {
+            Tok::Op(o) if o == "(" => depth += 1,
+            Tok::Op(o) if o == ")" => depth = depth.saturating_sub(1),
+            Tok::Word(w) if depth == 0 && w == "AND" => {
+                terms.push(Vec::new());
+                continue;
+            }
+            _ => {}
+        }
+        terms.last_mut().map(|term| term.push(t.clone()));
+    }
+    terms
+}
+
+/// A term with every literal read as a placeholder, to match a Rails literal with loco-orm's bind.
+fn term_key(term: &[Tok]) -> Vec<Tok> {
+    term.iter()
+        .map(|t| match t {
+            Tok::Str(_) | Tok::Num(_) => Tok::Placeholder,
+            other => other.clone(),
+        })
+        .collect()
+}
+
+/// `rails` with the `AND` terms of each `WHERE` / `ON` put in the order `loco` has them; `None`
+/// unless every condition holds the same terms (literals read as placeholders) in both.
+fn reorder_and_terms(rails: &[Tok], loco: &[Tok]) -> Option<Vec<Tok>> {
+    let (rs, ls) = (condition_spans(rails), condition_spans(loco));
+    if rs.len() != ls.len() {
+        return None;
+    }
+    let mut out: Vec<Tok> = Vec::with_capacity(rails.len());
+    let mut at = 0;
+    for (&r, &l) in rs.iter().zip(&ls) {
+        out.extend_from_slice(&rails[at..r.0]);
+        let mut pool = and_terms(rails, r);
+        let mut ordered: Vec<Vec<Tok>> = Vec::new();
+        for want in and_terms(loco, l) {
+            let key = term_key(&want);
+            let found = pool.iter().position(|t| term_key(t) == key)?;
+            ordered.push(pool.remove(found));
+        }
+        if !pool.is_empty() {
+            return None;
+        }
+        for (n, term) in ordered.into_iter().enumerate() {
+            if n > 0 {
+                out.push(Tok::Word("AND".into()));
+            }
+            out.extend(term);
+        }
+        at = r.1;
+    }
+    out.extend_from_slice(&rails[at..]);
+    Some(out)
 }
