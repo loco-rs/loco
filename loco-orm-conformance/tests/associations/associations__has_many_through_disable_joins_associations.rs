@@ -62,6 +62,14 @@ fn queries(key: &str, sql: &Sql) {
     csql(key, sql);
 }
 
+/// `queries` for a block after a fixture read: only the block's statements are compared.
+#[track_caller]
+fn queries_tail(key: &str, sql: &Sql) {
+    check(key, &sql.statements.len());
+    check(&format!("{key}/1:assert_equal"), &sql.statements.len());
+    check_sql_tail(key, sql);
+}
+
 #[tokio::test]
 async fn associations__has_many_through_disable_joins_associations__test_counting_on_disable_joins_through() {
     let cx = Cx::new(FIXTURES).await;
@@ -156,7 +164,7 @@ async fn associations__has_many_through_disable_joins_associations__test_to_a_on
     rows.sort_by_key(|c| *c.id.get());
     check("L76", &rows);
     let (_, sql) = capture(w.author.related(Author::no_joins_comments).all(&tx)).await;
-    queries("L78", &sql);
+    queries_tail("L78", &sql);
     let (_, sql) = capture(w.author.related(Author::comments).all(&tx)).await;
     queries("L79", &sql);
 }

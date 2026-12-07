@@ -6051,7 +6051,7 @@ loco = 'SELECT "comments"."origin_id" FROM "comments" WHERE "comments"."post_id"
 test = "associations__has_many_through_disable_joins_associations__test_polymorphic_disable_joins_through_ordered_chained_scopes"
 key = "L164#0"
 dialect = "sqlite"
-reason = "star-vs-columns"
+reason = "star-vs-columns+redundant-parentheses"
 rails = 'SELECT "members".* FROM "members" WHERE "members"."id" IN (?, ?, ?, ?) AND "members"."name" IS NULL AND "members"."member_type_id" = ? ORDER BY "members"."id" DESC'
 loco = 'SELECT "members"."id", "members"."name", "members"."member_type_id", "members"."admittable_type", "members"."admittable_id" FROM "members" WHERE "members"."id" IN (?, ?, ?, ?) AND ("members"."name" IS NULL AND "members"."member_type_id" = ?) ORDER BY "members"."id" DESC'
 
@@ -6171,7 +6171,7 @@ loco = 'SELECT "ratings"."id", "ratings"."comment_id", "ratings"."value" FROM "r
 test = "associations__has_many_through_disable_joins_associations__test_to_a_on_disable_joins_with_multiple_scopes"
 key = "L129#0"
 dialect = "sqlite"
-reason = "star-vs-columns"
+reason = "star-vs-columns+redundant-parentheses+bind-vs-literal+unqualified-column"
 rails = 'SELECT "ratings".* FROM "ratings" WHERE "ratings"."comment_id" IN (?, ?, ?) AND (ratings.value > 5) ORDER BY "ratings"."id" ASC'
 loco = 'SELECT "ratings"."id", "ratings"."comment_id", "ratings"."value" FROM "ratings" WHERE "ratings"."comment_id" IN (?, ?, ?) AND "ratings"."value" > ? ORDER BY "ratings"."id" ASC'
 
