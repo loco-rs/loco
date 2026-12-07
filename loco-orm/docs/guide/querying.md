@@ -3963,3 +3963,28 @@ owner, so a nested load reads that row's relations only: `Author::query().with(A
 decodes the newest post's comments, not every post's.
 
 `tests/ij_features.rs` runs this page on SQLite and Postgres (`guide_join_page`), with the statements as sent snapshotted.
+
+
+## 102. A counter cache on a polymorphic reference (AB, D200)
+
+`counter_cache = column` goes on a `#[morph_to]` field the way it goes on a `belongs_to`; every target type needs that
+column, and the reference counts itself on whichever row it names:
+
+```rust,ignore
+#[model(table = "taggings")]
+pub struct Tagging {
+    pub id: Id<Tagging>,
+    #[morph_to(Post = "Post", Comment = "Comment", counter_cache = tags_count)]
+    pub taggable: TaggingTaggable,
+}
+
+// belongs_to :taggable, polymorphic: true, counter_cache: :tags_count
+let tagging = Tagging::new().taggable(post.id).create(db).await?;           // posts.tags_count + 1
+// Moving the reference counts the old target down and the new one up, across classes too.
+let tagging = tagging.change().taggable(TaggingTaggable::Comment(comment.id)).update(db).await?;
+tagging.delete(db).await?;                                                   // comments.tags_count - 1
+```
+
+A write that leaves the reference where it is counts nothing. As with `belongs_to(.., counter_cache)`, a counter move is an
+`UPDATE` in the write's transaction and moves the target's `#[lock_version]`. `touch: true` on the same field and the counter are two
+`UPDATE`s (see `counter-touch-merge`). `tests/ab_features.rs` runs this page on SQLite and Postgres (`guide_morph_counter_page`).

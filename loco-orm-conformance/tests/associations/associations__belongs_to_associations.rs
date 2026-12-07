@@ -313,6 +313,7 @@ async fn associations__belongs_to_associations__test_where_on_polymorphic_associ
     if gap("morph-to-optional") {
         return;
     }
+    unreachable!("known gap: morph-to-optional");
 }
 
 #[tokio::test]
@@ -321,14 +322,16 @@ async fn associations__belongs_to_associations__test_where_on_polymorphic_associ
     if gap("empty-list-false") {
         return;
     }
+    unreachable!("known gap: empty-list-false");
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_where_on_polymorphic_association_with_cpk() {
     // Rails L74: assoc-fixture-models
-    if gap("persistence-composite-key") {
+    if gap("composite-key-relations") {
         return;
     }
+    unreachable!("known gap: composite-key-relations");
 }
 
 #[tokio::test]
@@ -343,14 +346,6 @@ async fn associations__belongs_to_associations__test_belongs_to_with_primary_key
         .unwrap();
     let firm = client.related(PkClient::firm_with_primary_key).first(&tx).await.unwrap().unwrap();
     check("L106", &firm.name);
-}
-
-#[tokio::test]
-async fn associations__belongs_to_associations__test_belongs_to_with_primary_key_joins_on_correct_column() {
-    // Rails L109: self-join-alias (the joined `companies` is aliased `firm_with_primary_keys_companies`)
-    if gap("self-join-alias") {
-        return;
-    }
 }
 
 #[tokio::test]
@@ -408,6 +403,7 @@ async fn associations__belongs_to_associations__test_with_polymorphic_and_condit
     if gap("morph-second-relation") {
         return;
     }
+    unreachable!("known gap: morph-second-relation");
 }
 
 #[tokio::test]
@@ -559,6 +555,7 @@ async fn associations__belongs_to_associations__test_belongs_to_touch_with_reass
     if gap("counter-touch-merge") {
         return;
     }
+    unreachable!("known gap: counter-touch-merge");
 }
 
 #[tokio::test]
@@ -567,6 +564,7 @@ async fn associations__belongs_to_associations__test_belongs_to_with_touch_on_mu
     if gap("touch-later") {
         return;
     }
+    unreachable!("known gap: touch-later");
 }
 
 #[tokio::test]
@@ -599,6 +597,7 @@ async fn associations__belongs_to_associations__test_counter_cache() {
     if gap("counter-cache-size") {
         return;
     }
+    unreachable!("known gap: counter-cache-size");
 }
 
 #[tokio::test]
@@ -627,6 +626,7 @@ async fn associations__belongs_to_associations__test_custom_counter_cache() {
     if gap("counter-cache-size") {
         return;
     }
+    unreachable!("known gap: counter-cache-size");
 }
 
 #[tokio::test]
@@ -656,19 +656,12 @@ async fn associations__belongs_to_associations__test_dependent_delete_and_destro
 }
 
 #[tokio::test]
-async fn associations__belongs_to_associations__test_polymorphic_counter_cache() {
-    // Rails L1388: counter-cache-morph
-    if gap("counter-cache-morph") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn associations__belongs_to_associations__test_polymorphic_with_custom_name_counter_cache() {
-    // Rails L1449: counter-cache-morph
-    if gap("counter-cache-morph") {
+    // Rails L1449: `wheel.update! wheelable: nil` clears a polymorphic reference; the counter is built (D200)
+    if gap("morph-to-optional") {
         return;
     }
+    unreachable!("known gap: morph-to-optional");
 }
 
 #[tokio::test]
@@ -685,19 +678,12 @@ async fn associations__belongs_to_associations__test_self_referential_belongs_to
 }
 
 #[tokio::test]
-async fn associations__belongs_to_associations__test_destroying_polymorphic_child_with_unloaded_parent_and_touch_is_possible_with_has_many_inversing() {
-    // Rails L1611: assoc-fixture-models
-    if gap("morph-touch") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn associations__belongs_to_associations__test_belongs_to_with_inverse_association_for_composite_primary_key() {
     // `belongs_to :car, query_constraints: [..]` over a composite key (GAPS-PP `inverse-of-composite-key`).
-    if gap("inverse-of-composite-key") {
+    if gap("composite-key-relations") {
         return;
     }
+    unreachable!("known gap: composite-key-relations");
 }
 
 #[tokio::test]
@@ -792,16 +778,18 @@ mod tracking {
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_should_set_composite_foreign_key_on_association_when_key_changes_on_associated_record() {
-    if gap("composite-key-writer") {
+    if gap("composite-key-relations") {
         return;
     }
+    unreachable!("known gap: composite-key-relations");
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_clearing_optional_cpk_belongs_to_should_preserve_shared_pk() {
-    if gap("composite-key-writer") {
+    if gap("composite-key-relations") {
         return;
     }
+    unreachable!("known gap: composite-key-relations");
 }
 
 #[tokio::test]
@@ -809,6 +797,7 @@ async fn associations__belongs_to_associations__test_polymorphic_assignment_fore
     if gap("morph-string-key") {
         return;
     }
+    unreachable!("known gap: morph-string-key");
 }
 
 #[tokio::test]
@@ -816,13 +805,15 @@ async fn associations__belongs_to_associations__test_polymorphic_assignment_with
     if gap("morph-to-optional") {
         return;
     }
+    unreachable!("known gap: morph-to-optional");
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_association_with_query_constraints_assigns_id_on_replacement() {
-    if gap("composite-key-writer") {
+    if gap("composite-key-relations") {
         return;
     }
+    unreachable!("known gap: composite-key-relations");
 }
 
 // `citibank.firm = apple` is `citibank.assoc(BAccount::firm).set(&apple, &db)` (W2, D122). The row
@@ -834,4 +825,5 @@ async fn associations__belongs_to_associations__test_natural_assignment() {
     if gap("sequence-order") {
         return;
     }
+    unreachable!("known gap: sequence-order");
 }

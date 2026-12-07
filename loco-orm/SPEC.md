@@ -1731,6 +1731,8 @@ pub version: i32` and `Error::Stale` names the record by its key.
 
 `change().expect_lock_version(n)` (D189) makes an update expect the row to hold `n` instead of the version the record was read with (Rails `record.lock_version = n; record.save`); another version is `Error::Stale`. `#[morph_to(A, B, touch)]` (D189) touches the target row of a write, and the old and the new target when the reference moves, as `belongs_to(.., touch)` does. A model with hooks has its managed `created_at` / `updated_at` set before `before_create` runs (D189). A `counter_cache` count up or down moves the parent's `#[lock_version]`; a parent deleted with its `dependent` children checks its version first and is then deleted by key (D189).
 
+`#[morph_to(A, B, counter_cache = col)]` (D200) is Rails' `belongs_to :x, polymorphic: true, counter_cache: :col`: every target has the count column `col`; a create counts the target the reference names up by one, a delete counts it down, and an update that moves the reference (another row or another class) counts the old target down and the new one up. Like `belongs_to(.., counter_cache)` it moves the target's `#[lock_version]` (D189).
+
 ### 6.6 Delete, dependents, counter caches, touch — and when a transaction is required
 
 `record.delete(db)` deletes by key (and lock version). `query.delete_all(db)` deletes

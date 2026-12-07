@@ -948,6 +948,9 @@ struct MorphInfo {
     /// `touch`: the target row's `updated_at` moves when this record is written (Rails
     /// `belongs_to :x, polymorphic: true, touch: true`).
     touch: bool,
+    /// `counter_cache = col`: every target's count column; the target row of this record's
+    /// reference counts it (Rails `belongs_to :x, polymorphic: true, counter_cache: true`).
+    counter_cache: Option<Ident>,
 }
 
 enum FieldKind {
@@ -1394,8 +1397,16 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
     let metas = attr.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
     let mut targets = Vec::new();
     let mut touch = false;
+    let mut counter_cache = None;
     for meta in metas {
         let (path, stored) = match &meta {
+            Meta::NameValue(pair) if pair.path.is_ident("counter_cache") => {
+                counter_cache = Some(option_ident(
+                    pair.path.get_ident().unwrap_or(&format_ident!("counter_cache")),
+                    pair.value.clone(),
+                )?);
+                continue;
+            }
             // The lower-case flag `touch` is not a model: models are CamelCase.
             Meta::Path(path) if path.is_ident("touch") => {
                 touch = true;
@@ -1441,6 +1452,7 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
         record_enum,
         targets,
         touch,
+        counter_cache,
     })
 }
 
@@ -2391,6 +2403,76 @@ impl<'a> Generator<'a> {
                     }
                 })
             })
+            .collect::<Vec<_>>();
+        let counting = counting
+            .into_iter()
+            .chain(self.fields.iter().filter_map(|field| {
+                let FieldKind::Morph(morph) = &field.kind else {
+                    return None;
+                };
+                let column = morph.counter_cache.as_ref()?;
+                let ident = &field.ident;
+                let key_enum = &morph.key_enum;
+                let now = morph.targets.iter().map(|target| {
+                    let (variant, ty) = (&target.variant, &target.ty);
+                    quote! {
+                        #key_enum::#variant(__id) => {
+                            let __column = #p::counter_column::<#ty, _>(<#ty>::#column);
+                            match (__delta, __old) {
+                                (0, ::core::option::Option::Some(__old)) => {
+                                    if __old.#ident != self.#ident {
+                                        #p::count_parent::<#ty, _>(
+                                            __column,
+                                            ::core::option::Option::Some(::core::clone::Clone::clone(__id)),
+                                            1,
+                                            db,
+                                        )
+                                        .await?;
+                                    }
+                                }
+                                (0, ::core::option::Option::None) => {}
+                                (__sign, _) => {
+                                    #p::count_parent::<#ty, _>(
+                                        __column,
+                                        ::core::option::Option::Some(::core::clone::Clone::clone(__id)),
+                                        i64::from(__sign),
+                                        db,
+                                    )
+                                    .await?;
+                                }
+                            }
+                        }
+                    }
+                });
+                let was = morph.targets.iter().map(|target| {
+                    let (variant, ty) = (&target.variant, &target.ty);
+                    quote! {
+                        #key_enum::#variant(__id) => {
+                            #p::count_parent::<#ty, _>(
+                                #p::counter_column::<#ty, _>(<#ty>::#column),
+                                ::core::option::Option::Some(::core::clone::Clone::clone(__id)),
+                                -1,
+                                db,
+                            )
+                            .await?;
+                        }
+                    }
+                });
+                Some(quote! {
+                    {
+                        if let (0, ::core::option::Option::Some(__old)) = (__delta, __old) {
+                            if __old.#ident != self.#ident {
+                                match &__old.#ident {
+                                    #(#was)*
+                                }
+                            }
+                        }
+                        match &self.#ident {
+                            #(#now)*
+                        }
+                    }
+                })
+            }))
             .collect::<Vec<_>>();
         let dependents = self
             .relations

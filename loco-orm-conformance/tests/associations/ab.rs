@@ -1,0 +1,269 @@
+//! Unit AB (D200): the `autosave_association_test` and `belongs_to_associations_test`
+//! remainders that a feature of this unit (a counter cache on a `#[morph_to]`) or an earlier
+//! one (`touch` on a `#[morph_to]`, D189) made portable, and the two `should_not_load_the_
+//! associated_model` rows that never had a function.
+#![allow(non_snake_case)]
+use loco_orm_conformance::ar::ab::*;
+use loco_orm_conformance::ar::assoc::a5::{Account, Bird, Firm, Pirate, Ship};
+use loco_orm_conformance::ar::assoc::k1::Toy;
+use loco_orm_conformance::oracle::check_relation_sql;
+use loco_orm_conformance::prelude::*;
+
+const FIXTURES: &[&str] = &[
+    "accounts",
+    "companies",
+    "developers",
+    "projects",
+    "topics",
+    "developers_projects",
+    "computers",
+    "authors",
+    "author_addresses",
+    "essays",
+    "posts",
+    "tags",
+    "taggings",
+    "comments",
+    "sponsors",
+    "members",
+    "nodes",
+    "cpk_books",
+];
+
+const CATCH: &str = "Don' botharrr talkin' like one, savvy?";
+
+/// Rails counts the `SAVEPOINT` / `RELEASE` of a write's transaction; `capture` leaves it out.
+const WRAP: usize = 2;
+
+#[tokio::test]
+async fn autosave_association__test_should_not_load_the_associated_model_4() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let pirate = Pirate::new().catchphrase(CATCH).create(&tx).await.unwrap();
+    Ship::new()
+        .name("Nights Dirty Lightning")
+        .pirate_id(pirate.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    // `@pirate.catchphrase = "Arr"; @pirate.save!` under `assert_queries_count(3)`: the save is
+    // one `UPDATE` in its own transaction; the has_one ship is not read.
+    let (saved, sql) =
+        capture(Graph::update(pirate.clone().change().catchphrase("Arr")).save(&tx)).await;
+    saved.unwrap();
+    check("L1797", &(sql.statements.len() + WRAP));
+}
+
+#[tokio::test]
+async fn autosave_association__test_should_not_load_the_associated_model_5() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let pirate = Pirate::new().catchphrase(CATCH).create(&tx).await.unwrap();
+    let ship = Ship::new()
+        .name("Nights Dirty Lightning")
+        .pirate_id(pirate.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    // `@ship.name = "The Vile Serpent"; @ship.save!` under `assert_queries_count(3)`: one
+    // `UPDATE`; the belongs_to pirate is not read.
+    let (saved, sql) =
+        capture(Graph::update(ship.clone().change().name("The Vile Serpent")).save(&tx)).await;
+    saved.unwrap();
+    check("L1999", &(sql.statements.len() + WRAP));
+}
+
+async fn tags_of(
+    post: Id<CountedTaggedPost>,
+    comment: Id<CountedTaggedComment>,
+    tx: &Transaction<'_>,
+) -> (Option<i32>, Option<i32>) {
+    (
+        CountedTaggedPost::find(post, tx).await.unwrap().tags_count,
+        CountedTaggedComment::find(comment, tx)
+            .await
+            .unwrap()
+            .tags_count,
+    )
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_polymorphic_counter_cache() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let tagging = CountingTagging::find(1, &tx).await.unwrap();
+    let post = CountedTaggedPost::find(1, &tx).await.unwrap();
+    let comment = CountedTaggedComment::find(1, &tx).await.unwrap();
+    check("L1393", &comment.id);
+    assert_eq!(post.id.get(), comment.id.get());
+    // `tagging.taggable = comment; tagging.save!`: the post counts one fewer, the comment one
+    // more (`post.reload.tags_count` / `comment.reload.tags_count` after the write).
+    let moved = tagging
+        .change()
+        .taggable(CountingTaggingTaggable::CountedTaggedComment(comment.id))
+        .update(&tx)
+        .await
+        .unwrap();
+    let (post_tags, comment_tags) = tags_of(post.id, comment.id, &tx).await;
+    check("L1395/1:assert_equal", &comment_tags);
+    check("L1395/4:assert_equal", &post_tags);
+    // `tagging.taggable_type = "Post"; tagging.taggable_id = post.id; tagging.save!`: back.
+    moved
+        .change()
+        .taggable(CountingTaggingTaggable::CountedTaggedPost(post.id))
+        .update(&tx)
+        .await
+        .unwrap();
+    let (post_tags, comment_tags) = tags_of(post.id, comment.id, &tx).await;
+    check("L1402/1:assert_equal", &post_tags);
+    check("L1402/4:assert_equal", &comment_tags);
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_destroying_polymorphic_child_with_unloaded_parent_and_touch_is_possible_with_has_many_inversing(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let toy = Toy::new().create(&tx).await.unwrap();
+    let sponsor = SponsorWithTouchInverse::new()
+        .sponsorable(toy.toy_id)
+        .create(&tx)
+        .await
+        .unwrap();
+    let before = SponsorWithTouchInverse::query().count(&tx).await.unwrap() as i64;
+    // `SponsorWithTouchInverse.find(sponsor.id).destroy`: the touch of the parent never loaded.
+    SponsorWithTouchInverse::find(sponsor.id, &tx)
+        .await
+        .unwrap()
+        .delete(&tx)
+        .await
+        .unwrap();
+    let after = SponsorWithTouchInverse::query().count(&tx).await.unwrap() as i64;
+    check("L1616", &(after - before));
+    check("L1616/1:assert_equal", &after);
+}
+
+#[tokio::test]
+async fn autosave_association__test_not_resaved_when_unchanged() {
+    let cx = Cx::new(&["companies", "accounts"]).await;
+    let tx = cx.tx().await;
+    let firm = Firm::query()
+        .filter(Firm::type_.eq("Firm"))
+        .order_by(Firm::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let account = Account::query()
+        .order_by(Account::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    // `firm.name += "-changed"; firm.save!` with the account loaded: one `UPDATE` of the firm,
+    // the loaded account is unchanged and is not written.
+    let renamed = format!("{}-changed", firm.name.clone().unwrap());
+    let (saved, sql) = capture(
+        Graph::update(firm.clone().change().name(renamed))
+            .has_one(Firm::account, Graph::of(&account))
+            .save(&tx),
+    )
+    .await;
+    saved.unwrap();
+    check("L276", &(sql.statements.len() + WRAP));
+    // `firm.account = Account.first; firm.save!`: the account already belongs to the firm and
+    // nothing changed, so nothing is sent (no transaction either).
+    let (saved, sql) = capture(
+        Graph::of(&firm)
+            .has_one(Firm::account, Graph::of(&account))
+            .save(&tx),
+    )
+    .await;
+    saved.unwrap();
+    check("L280", &sql.statements.len());
+    // `firm = Firm.first.dup; firm.account = Account.first; firm.save!`: the new firm is
+    // inserted and the existing account moves to it.
+    let copy = || Firm::new().type_("Firm").name(firm.name.clone().unwrap());
+    let (saved, sql) = capture(
+        Graph::create(copy())
+            .has_one(Firm::account, Graph::of(&account))
+            .save(&tx),
+    )
+    .await;
+    saved.unwrap();
+    check("L284", &(sql.statements.len() + WRAP));
+    // `Account.first.dup`: a new firm and a new account.
+    let (saved, sql) = capture(
+        Graph::create(copy())
+            .has_one(
+                Firm::account,
+                Account::new().credit_limit(account.credit_limit.unwrap()),
+            )
+            .save(&tx),
+    )
+    .await;
+    saved.unwrap();
+    check("L288", &(sql.statements.len() + WRAP));
+}
+
+#[tokio::test]
+async fn autosave_association__test_should_save_new_record_that_has_same_value_as_existing_record_marked_for_destruction_on_field_that_has_unique_index(
+) {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `Bird.lease_connection.add_index :birds, :name, unique: true`
+    loco_orm::raw::execute("CREATE UNIQUE INDEX index_birds_on_name ON birds (name)")
+        .run(&tx)
+        .await
+        .unwrap();
+    let pirate = Pirate::new().catchphrase(CATCH).create(&tx).await.unwrap();
+    let mut birds = Vec::new();
+    for i in 0..3 {
+        birds.push(
+            pirate
+                .assoc(Pirate::birds)
+                .create(Bird::new().name(format!("unique_birds_{i}")), &tx)
+                .await
+                .unwrap(),
+        );
+    }
+    // `birds[0].mark_for_destruction; birds.build(name: birds[0].name); save!`: the destroy runs
+    // before the insert that reuses its name.
+    Graph::of(&pirate)
+        .has_many(Pirate::birds, Destroy(birds[0].clone()))
+        .has_many(
+            Pirate::birds,
+            Bird::new().name(birds[0].name.clone().unwrap()),
+        )
+        .save(&tx)
+        .await
+        .unwrap();
+    check(
+        "L1442",
+        &pirate
+            .related(Pirate::birds)
+            .order_by(Bird::id)
+            .all(&tx)
+            .await
+            .unwrap()
+            .len(),
+    );
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_with_primary_key_joins_on_correct_column(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Client.joins(:firm_with_primary_key).to_sql`: the join reads the firm under Rails' own
+    // alias, on the firm's `name` and not on its `id`.
+    let (rows, sql) = capture(
+        AbClient::query()
+            .join_alias::<FirmWithPrimaryKeysCompanies, _, _>(AbClient::firm_with_primary_key)
+            .all(&tx),
+    )
+    .await;
+    rows.unwrap();
+    check_relation_sql("L115", &sql);
+    check_relation_sql("L116", &sql);
+}
