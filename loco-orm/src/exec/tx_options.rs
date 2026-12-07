@@ -260,7 +260,10 @@ impl TxOptions {
                     setup.push(format!("SET LOCAL lock_timeout = '{}ms'", d.as_millis()));
                 }
                 if let Some(d) = self.statement_timeout {
-                    setup.push(format!("SET LOCAL statement_timeout = '{}ms'", d.as_millis()));
+                    setup.push(format!(
+                        "SET LOCAL statement_timeout = '{}ms'",
+                        d.as_millis()
+                    ));
                 }
                 Ok(BeginPlan {
                     sql,

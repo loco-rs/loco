@@ -117,8 +117,8 @@ async fn transaction_isolation__test_pool_transaction_isolation_level() {
 // compile-fail row (`tests/ui/transactions__..cannot_be_set_within_open_transaction.rs`).
 
 #[tokio::test]
-async fn transaction_isolation__test_pool_transaction_isolation_level_but_transaction_overrides_isolation()
-{
+async fn transaction_isolation__test_pool_transaction_isolation_level_but_transaction_overrides_isolation(
+) {
     if rails_skipped() {
         return;
     }
@@ -193,8 +193,8 @@ async fn transaction_isolation__test_with_transaction_isolation_level_explicit_t
 // rows are compile-fail (ui probes): no method on a transaction changes the default.
 
 #[tokio::test]
-async fn transaction_isolation__test_with_transaction_isolation_level_but_transaction_overrides_isolation()
-{
+async fn transaction_isolation__test_with_transaction_isolation_level_but_transaction_overrides_isolation(
+) {
     if rails_skipped() {
         return;
     }
@@ -297,8 +297,8 @@ async fn transaction_isolation__test_setting_isolation_when_joining_a_transactio
 }
 
 #[tokio::test]
-async fn transaction_isolation__test_setting_isolation_when_starting_a_nested_transaction_raises_error()
-{
+async fn transaction_isolation__test_setting_isolation_when_starting_a_nested_transaction_raises_error(
+) {
     if rails_skipped() {
         return;
     }
@@ -308,9 +308,7 @@ async fn transaction_isolation__test_setting_isolation_when_starting_a_nested_tr
             // `requires_new: true`: a savepoint block inside a savepoint block.
             tx.transaction::<_, _, Error>(async |sp| {
                 let result = sp
-                    .transaction_with(level(Isolation::Serializable), async |_| {
-                        Ok::<_, Error>(())
-                    })
+                    .transaction_with(level(Isolation::Serializable), async |_| Ok::<_, Error>(()))
                     .await;
                 check_err("L265", &result);
                 Ok(())
@@ -322,8 +320,8 @@ async fn transaction_isolation__test_setting_isolation_when_starting_a_nested_tr
 }
 
 #[tokio::test]
-async fn transaction_isolation__test_current_transaction_isolation_returns_explicitly_set_isolation_level()
-{
+async fn transaction_isolation__test_current_transaction_isolation_returns_explicitly_set_isolation_level(
+) {
     if rails_skipped() {
         return;
     }
@@ -338,8 +336,8 @@ async fn transaction_isolation__test_current_transaction_isolation_returns_expli
 }
 
 #[tokio::test]
-async fn transaction_isolation__test_current_transaction_isolation_returns_parent_isolation_for_nested_transactions()
-{
+async fn transaction_isolation__test_current_transaction_isolation_returns_parent_isolation_for_nested_transactions(
+) {
     if rails_skipped() {
         return;
     }
@@ -357,8 +355,8 @@ async fn transaction_isolation__test_current_transaction_isolation_returns_paren
 }
 
 #[tokio::test]
-async fn transaction_isolation__test_current_transaction_isolation_returns_nil_for_transactions_without_explicit_isolation()
-{
+async fn transaction_isolation__test_current_transaction_isolation_returns_nil_for_transactions_without_explicit_isolation(
+) {
     if rails_skipped() {
         return;
     }
@@ -395,8 +393,8 @@ async fn transaction_isolation__test_starting_a_transaction_with_isolation_does_
 }
 
 #[tokio::test]
-async fn transaction_isolation__test_starting_a_transaction_with_isolation_sets_the_isolation_level()
-{
+async fn transaction_isolation__test_starting_a_transaction_with_isolation_sets_the_isolation_level(
+) {
     if rails_skipped() {
         return;
     }
@@ -411,8 +409,8 @@ async fn transaction_isolation__test_starting_a_transaction_with_isolation_sets_
 }
 
 #[tokio::test]
-async fn transaction_isolation__test_starting_a_transaction_with_a_different_isolation_level_raises_an_error()
-{
+async fn transaction_isolation__test_starting_a_transaction_with_a_different_isolation_level_raises_an_error(
+) {
     if rails_skipped() {
         return;
     }
@@ -433,8 +431,7 @@ async fn transaction_isolation__test_starting_a_transaction_with_a_different_iso
 }
 
 #[tokio::test]
-async fn transaction_isolation__test_specifying_the_same_isolation_level_does_not_raise_an_error()
-{
+async fn transaction_isolation__test_specifying_the_same_isolation_level_does_not_raise_an_error() {
     if rails_skipped() {
         return;
     }

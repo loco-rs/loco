@@ -16,7 +16,8 @@ pub struct Item {
     pub name: String,
 }
 
-const SQLITE_DDL: [&str; 1] = ["CREATE TABLE to_items (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)"];
+const SQLITE_DDL: [&str; 1] =
+    ["CREATE TABLE to_items (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)"];
 const POSTGRES_DDL: [&str; 2] = [
     "DROP TABLE IF EXISTS to_items",
     "CREATE TABLE to_items (id bigserial PRIMARY KEY, name text NOT NULL)",
@@ -57,7 +58,11 @@ async fn show(tx: &impl Executor, what: &str) -> Result<String> {
 /// Lazy transactions, both dialects (Rails rows 1447-1580).
 async fn lazy(db: &Db) -> Result<()> {
     let log = record(db);
-    let begin = if db.dialect() == Dialect::Sqlite { "BEGIN IMMEDIATE" } else { "BEGIN" };
+    let begin = if db.dialect() == Dialect::Sqlite {
+        "BEGIN IMMEDIATE"
+    } else {
+        "BEGIN"
+    };
 
     // An empty block sends nothing (`test_empty_transaction_is_not_materialized`).
     db.transaction::<_, _, Error>(async |_| Ok(())).await?;
@@ -109,7 +114,15 @@ async fn lazy(db: &Db) -> Result<()> {
         .collect();
     assert_eq!(
         words,
-        ["BEGIN", "INSERT", "SAVEPOINT", "INSERT", "RELEASE", "INSERT", "COMMIT"],
+        [
+            "BEGIN",
+            "INSERT",
+            "SAVEPOINT",
+            "INSERT",
+            "RELEASE",
+            "INSERT",
+            "COMMIT"
+        ],
         "{seen:?}"
     );
 
@@ -160,7 +173,14 @@ async fn lazy(db: &Db) -> Result<()> {
         .collect();
     assert_eq!(
         words,
-        ["BEGIN", "INSERT", "SAVEPOINT", "RELEASE", "INSERT", "COMMIT"],
+        [
+            "BEGIN",
+            "INSERT",
+            "SAVEPOINT",
+            "RELEASE",
+            "INSERT",
+            "COMMIT"
+        ],
         "{words:?}"
     );
 
@@ -183,7 +203,8 @@ async fn retry(db: &Db) -> Result<()> {
     let calls = AtomicU32::new(0);
     let done: Result<u32, Error> = db
         .transaction_with(
-            TxOptions::new().retry(Retry::times(3).backoff(Duration::from_millis(1), Duration::from_millis(2))),
+            TxOptions::new()
+                .retry(Retry::times(3).backoff(Duration::from_millis(1), Duration::from_millis(2))),
             async |tx| {
                 Item::new().name("r").create(tx).await?;
                 let n = calls.fetch_add(1, Ordering::SeqCst) + 1;
@@ -203,7 +224,8 @@ async fn retry(db: &Db) -> Result<()> {
     calls.store(0, Ordering::SeqCst);
     let out: Result<(), Error> = db
         .transaction_with(
-            TxOptions::new().retry(Retry::times(1).backoff(Duration::from_millis(1), Duration::from_millis(2))),
+            TxOptions::new()
+                .retry(Retry::times(1).backoff(Duration::from_millis(1), Duration::from_millis(2))),
             async |_| {
                 calls.fetch_add(1, Ordering::SeqCst);
                 Err(Error::Deadlock)
@@ -216,13 +238,10 @@ async fn retry(db: &Db) -> Result<()> {
     // A validation error is not retryable: one call.
     calls.store(0, Ordering::SeqCst);
     let out: Result<(), Error> = db
-        .transaction_with(
-            TxOptions::new().retry(Retry::times(5)),
-            async |_| {
-                calls.fetch_add(1, Ordering::SeqCst);
-                Err(Error::Configuration("no".into()))
-            },
-        )
+        .transaction_with(TxOptions::new().retry(Retry::times(5)), async |_| {
+            calls.fetch_add(1, Ordering::SeqCst);
+            Err(Error::Configuration("no".into()))
+        })
         .await;
     assert!(out.is_err());
     assert_eq!(calls.load(Ordering::SeqCst), 1);
@@ -238,26 +257,67 @@ async fn sqlite() -> Result<()> {
 
     // SQLite is serializable and has no shared cache here: any level is refused (Rails'
     // SQLite adapter raises `TransactionIsolationError` too), and so is a default.
-    for level in [Isolation::ReadUncommitted, Isolation::ReadCommitted, Isolation::RepeatableRead, Isolation::Serializable] {
+    for level in [
+        Isolation::ReadUncommitted,
+        Isolation::ReadCommitted,
+        Isolation::RepeatableRead,
+        Isolation::Serializable,
+    ] {
         let refused = db.begin_with(TxOptions::new().isolation(level)).await;
-        assert!(matches!(refused, Err(Error::TransactionIsolation(_))), "{level:?}");
+        assert!(
+            matches!(refused, Err(Error::TransactionIsolation(_))),
+            "{level:?}"
+        );
     }
     assert!(matches!(
         db.with_default_isolation(Isolation::ReadCommitted),
         Err(Error::TransactionIsolation(_))
     ));
     let url = "sqlite::memory:";
-    let refused = Db::connect_with(ConnectOptions::new(url).default_isolation(Isolation::Serializable)).await;
-    assert!(matches!(refused, Err(Error::Unsupported { feature: "default_isolation", .. })));
+    let refused =
+        Db::connect_with(ConnectOptions::new(url).default_isolation(Isolation::Serializable)).await;
+    assert!(matches!(
+        refused,
+        Err(Error::Unsupported {
+            feature: "default_isolation",
+            ..
+        })
+    ));
     let refused = Db::connect_with(ConnectOptions::new(url).statement_timeout(None)).await;
-    assert!(matches!(refused, Err(Error::Unsupported { feature: "statement_timeout", .. })));
+    assert!(matches!(
+        refused,
+        Err(Error::Unsupported {
+            feature: "statement_timeout",
+            ..
+        })
+    ));
     // `read_only`, `deferrable` and the timeouts are PostgreSQL's.
     let refused = db.begin_with(TxOptions::new().read_only()).await;
-    assert!(matches!(refused, Err(Error::Unsupported { feature: "read_only", .. })));
+    assert!(matches!(
+        refused,
+        Err(Error::Unsupported {
+            feature: "read_only",
+            ..
+        })
+    ));
     let refused = db.begin_with(TxOptions::new().deferrable()).await;
-    assert!(matches!(refused, Err(Error::Unsupported { feature: "deferrable", .. })));
-    let refused = db.begin_with(TxOptions::new().lock_timeout(Duration::from_secs(1))).await;
-    assert!(matches!(refused, Err(Error::Unsupported { feature: "lock_timeout", .. })));
+    assert!(matches!(
+        refused,
+        Err(Error::Unsupported {
+            feature: "deferrable",
+            ..
+        })
+    ));
+    let refused = db
+        .begin_with(TxOptions::new().lock_timeout(Duration::from_secs(1)))
+        .await;
+    assert!(matches!(
+        refused,
+        Err(Error::Unsupported {
+            feature: "lock_timeout",
+            ..
+        })
+    ));
     // `immediate` is what SQLite does anyway.
     let tx = db.begin_with(TxOptions::new().immediate()).await?;
     assert_eq!(tx.isolation(), None);
@@ -279,10 +339,22 @@ async fn postgres() -> Result<()> {
 
     // The BEGIN carries the level and the modes.
     for (level, text) in [
-        (Isolation::ReadUncommitted, "BEGIN ISOLATION LEVEL READ UNCOMMITTED"),
-        (Isolation::ReadCommitted, "BEGIN ISOLATION LEVEL READ COMMITTED"),
-        (Isolation::RepeatableRead, "BEGIN ISOLATION LEVEL REPEATABLE READ"),
-        (Isolation::Serializable, "BEGIN ISOLATION LEVEL SERIALIZABLE"),
+        (
+            Isolation::ReadUncommitted,
+            "BEGIN ISOLATION LEVEL READ UNCOMMITTED",
+        ),
+        (
+            Isolation::ReadCommitted,
+            "BEGIN ISOLATION LEVEL READ COMMITTED",
+        ),
+        (
+            Isolation::RepeatableRead,
+            "BEGIN ISOLATION LEVEL REPEATABLE READ",
+        ),
+        (
+            Isolation::Serializable,
+            "BEGIN ISOLATION LEVEL SERIALIZABLE",
+        ),
     ] {
         db.transaction_with(TxOptions::new().isolation(level), async |tx| {
             assert_eq!(tx.isolation(), Some(level));
@@ -293,7 +365,10 @@ async fn postgres() -> Result<()> {
         assert_eq!(take(&log)[0], text);
     }
     db.transaction_with(
-        TxOptions::new().isolation(Isolation::Serializable).read_only().deferrable(),
+        TxOptions::new()
+            .isolation(Isolation::Serializable)
+            .read_only()
+            .deferrable(),
         async |tx| {
             // The server says what it got.
             assert_eq!(show(tx, "transaction_isolation").await?, "serializable");
@@ -303,7 +378,10 @@ async fn postgres() -> Result<()> {
         },
     )
     .await?;
-    assert_eq!(take(&log)[0], "BEGIN ISOLATION LEVEL SERIALIZABLE READ ONLY DEFERRABLE");
+    assert_eq!(
+        take(&log)[0],
+        "BEGIN ISOLATION LEVEL SERIALIZABLE READ ONLY DEFERRABLE"
+    );
 
     // A write in a read-only transaction.
     let refused: Result<(), Error> = db
@@ -315,29 +393,41 @@ async fn postgres() -> Result<()> {
     assert!(matches!(refused, Err(Error::ReadOnly)), "{refused:?}");
 
     // Inside a transaction: the level it has is fine, another is an error.
-    db.transaction_with(TxOptions::new().isolation(Isolation::ReadCommitted), async |tx| {
-        tx.transaction_with::<_, _, Error>(TxOptions::new().isolation(Isolation::ReadCommitted), async |sp| {
-            assert_eq!(sp.isolation(), Some(Isolation::ReadCommitted));
-            Item::new().name("same").create(sp).await?;
-            Ok(())
-        })
-        .await?;
-        let other = tx
-            .transaction_with::<_, _, Error>(TxOptions::new().isolation(Isolation::RepeatableRead), async |_| Ok(()))
-            .await;
-        assert!(matches!(other, Err(Error::TransactionIsolation(_))));
-        let narrowed = tx
-            .transaction_with::<_, _, Error>(TxOptions::new().read_only(), async |_| Ok(()))
-            .await;
-        assert!(matches!(narrowed, Err(Error::Configuration(_))));
-        Ok::<_, Error>(())
-    })
+    db.transaction_with(
+        TxOptions::new().isolation(Isolation::ReadCommitted),
+        async |tx| {
+            tx.transaction_with::<_, _, Error>(
+                TxOptions::new().isolation(Isolation::ReadCommitted),
+                async |sp| {
+                    assert_eq!(sp.isolation(), Some(Isolation::ReadCommitted));
+                    Item::new().name("same").create(sp).await?;
+                    Ok(())
+                },
+            )
+            .await?;
+            let other = tx
+                .transaction_with::<_, _, Error>(
+                    TxOptions::new().isolation(Isolation::RepeatableRead),
+                    async |_| Ok(()),
+                )
+                .await;
+            assert!(matches!(other, Err(Error::TransactionIsolation(_))));
+            let narrowed = tx
+                .transaction_with::<_, _, Error>(TxOptions::new().read_only(), async |_| Ok(()))
+                .await;
+            assert!(matches!(narrowed, Err(Error::Configuration(_))));
+            Ok::<_, Error>(())
+        },
+    )
     .await?;
     // A plain transaction has no level, so naming one inside it is an error.
     db.transaction::<_, _, Error>(async |tx| {
         assert_eq!(tx.isolation(), None);
         let named = tx
-            .transaction_with::<_, _, Error>(TxOptions::new().isolation(Isolation::Serializable), async |_| Ok(()))
+            .transaction_with::<_, _, Error>(
+                TxOptions::new().isolation(Isolation::Serializable),
+                async |_| Ok(()),
+            )
             .await;
         assert!(matches!(named, Err(Error::TransactionIsolation(_))));
         Ok(())
@@ -358,23 +448,35 @@ async fn postgres() -> Result<()> {
         })
         .await?;
     scoped
-        .transaction_with(TxOptions::new().isolation(Isolation::RepeatableRead), async |tx| {
-            Item::query().all(tx).await?;
-            Ok::<_, Error>(())
-        })
+        .transaction_with(
+            TxOptions::new().isolation(Isolation::RepeatableRead),
+            async |tx| {
+                Item::query().all(tx).await?;
+                Ok::<_, Error>(())
+            },
+        )
         .await?;
     db.transaction::<_, _, Error>(async |tx| {
         Item::query().all(tx).await?;
         Ok(())
     })
     .await?;
-    let begins: Vec<String> = take(&log).into_iter().filter(|s| s.starts_with("BEGIN")).collect();
+    let begins: Vec<String> = take(&log)
+        .into_iter()
+        .filter(|s| s.starts_with("BEGIN"))
+        .collect();
     assert_eq!(
         begins,
-        ["BEGIN ISOLATION LEVEL READ COMMITTED", "BEGIN ISOLATION LEVEL REPEATABLE READ", "BEGIN"]
+        [
+            "BEGIN ISOLATION LEVEL READ COMMITTED",
+            "BEGIN ISOLATION LEVEL REPEATABLE READ",
+            "BEGIN"
+        ]
     );
     // `ConnectOptions::default_isolation`.
-    let pooled = Db::connect_with(ConnectOptions::new(&url).default_isolation(Isolation::Serializable)).await?;
+    let pooled =
+        Db::connect_with(ConnectOptions::new(&url).default_isolation(Isolation::Serializable))
+            .await?;
     pooled
         .transaction::<_, _, Error>(async |tx| {
             assert_eq!(show(tx, "transaction_isolation").await?, "serializable");
@@ -418,27 +520,43 @@ async fn postgres() -> Result<()> {
         .await?;
     let started = std::time::Instant::now();
     let waited: Result<(), Error> = db
-        .transaction_with(TxOptions::new().lock_timeout(Duration::from_millis(300)), async |tx| {
-            Item::query()
-                .filter(Item::id.eq(held.id))
-                .for_update()
-                .all(tx)
-                .await?;
-            Ok(())
-        })
+        .transaction_with(
+            TxOptions::new().lock_timeout(Duration::from_millis(300)),
+            async |tx| {
+                Item::query()
+                    .filter(Item::id.eq(held.id))
+                    .for_update()
+                    .all(tx)
+                    .await?;
+                Ok(())
+            },
+        )
         .await;
     assert!(matches!(waited, Err(Error::LockTimeout)), "{waited:?}");
     assert!(started.elapsed() < Duration::from_secs(3));
     blocker.rollback().await?;
     let slow: Result<(), Error> = db
-        .transaction_with(TxOptions::new().statement_timeout(Duration::from_millis(200)), async |tx| {
-            raw::execute("SELECT pg_sleep(5)").run(tx).await?;
-            Ok(())
-        })
+        .transaction_with(
+            TxOptions::new().statement_timeout(Duration::from_millis(200)),
+            async |tx| {
+                raw::execute("SELECT pg_sleep(5)").run(tx).await?;
+                Ok(())
+            },
+        )
         .await;
-    assert!(matches!(slow, Err(Error::StatementTimeout { .. })), "{slow:?}");
+    assert!(
+        matches!(slow, Err(Error::StatementTimeout { .. })),
+        "{slow:?}"
+    );
     // The pool is still usable after a timeout.
-    assert_eq!(Item::query().filter(Item::id.eq(held.id)).all(&db).await?.len(), 1);
+    assert_eq!(
+        Item::query()
+            .filter(Item::id.eq(held.id))
+            .all(&db)
+            .await?
+            .len(),
+        1
+    );
 
     // Pool-wide: `ConnectOptions::lock_timeout` / `statement_timeout`.
     let tight = Db::connect_with(
@@ -448,7 +566,10 @@ async fn postgres() -> Result<()> {
     )
     .await?;
     let slow = raw::execute("SELECT pg_sleep(5)").run(&tight).await;
-    assert!(matches!(slow, Err(Error::StatementTimeout { .. })), "{slow:?}");
+    assert!(
+        matches!(slow, Err(Error::StatementTimeout { .. })),
+        "{slow:?}"
+    );
     assert_eq!(show(&tight, "lock_timeout").await?, "300ms");
     tight.close().await;
 
