@@ -181,6 +181,14 @@ pub struct Collection {
 }
 crate::ser_model!(Collection);
 
+/// Table `colleges` (postgres+sqlite).
+#[model(table = "colleges")]
+pub struct College {
+    pub id: Id<College>,
+    pub name: String,
+}
+crate::ser_model!(College);
+
 /// Table `colnametests` (postgres+sqlite).
 #[model(table = "colnametests")]
 pub struct Colnametest {
@@ -333,6 +341,24 @@ pub struct CountriesTreaty {
     pub treaty_id: String,
 }
 crate::ser_model!(CountriesTreaty);
+
+/// Table `courses` (postgres+sqlite).
+#[model(table = "courses")]
+pub struct Course {
+    pub id: Id<Course>,
+    pub name: String,
+    pub college_id: Option<i32>,
+}
+crate::ser_model!(Course);
+
+// Table `courses_professors` (postgres+sqlite).
+// NOT GENERATED: no primary key; loco-orm does not support `#[model(key = ..)]` yet.
+// #[model(table = "courses_professors")]
+// pub struct CoursesProfessor {
+//     pub course_id: Option<i64>,
+//     pub professor_id: Option<i64>,
+// }
+// crate::ser_model!(CoursesProfessor);
 
 /// Table `cpk_authors` (postgres+sqlite).
 #[model(table = "cpk_authors")]
