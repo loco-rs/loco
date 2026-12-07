@@ -164,6 +164,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D197 | Unit CD: the `counter_cache_test`, `dirty_test`, `relation_test`, `relation/merging_test` and `null_relation_test` remainders (51 rows). Built: `#[morph_to(A, B, counter_cache = col)]` (a polymorphic child moves its parent's count), `Query::merge` takes the merged query's `from`, an aggregate-only select over an empty set is still sent (one row, `COUNT(*)` is `0`). | see `decisions/D197.md` |
 | D196 | Unit RQ: `Query::excluding`/`excluding_query`, `in_order_of`/`in_order_of_unfiltered`, `Grouped::delete_all`, composite-key bulk delete; 45 rows of delete_all, excluding, field_ordered_values, with | see `decisions/D196.md` |
 | D198 | Unit FC: `finder_test`, `persistence_test` and `calculations_test` remainders (78 rows: 66 ported, 12 gaps); `raw::WithValues<M, (A, ..)>` (a model plus extra columns), `NewX::attribute`, `update_in_hook`; composite-key, `count_async` and counter-cache rows ported | see `decisions/D198.md` |
+| D203 | Unit EG: the `eager_test.rb` remainder (45 rows: 12 ported, 1 na, 32 gaps); a `reorder` inside a relation scope replaces the link's default order (`HopScope.reordering`); stale gap slugs re-judged | see `decisions/D203.md` |
 
 ## D61 — Absent is a gap, not an exclusion (supersedes D60; reopens D47 and SPEC §11/§12 exclusions)
 
@@ -1264,3 +1265,6 @@ See `research/orm-eval/state/decisions/D198.md`.
 ## D193
 
 See `research/orm-eval/state/decisions/D193.md`.
+## D203
+
+See `research/orm-eval/state/decisions/D203.md`.
