@@ -170,6 +170,9 @@ pub struct HopScope {
     pub offset: Option<u64>,
     /// Joins the scope adds (`-> { left_joins(:comments).where(..) }`), as `limit`.
     pub joins: Vec<crate::ast::JoinAst>,
+    /// `unscope(:order)` ran in the scope (HT, D202): the order of the links before this one
+    /// goes, as Rails' `-> { unscope(:order) }` on a `through` does.
+    pub unorders: bool,
     /// `annotate` notes (D166): written on the statements that read the rows the link
     /// reaches (`related` and a preload), not on a join. Not part of `is_empty`: a join
     /// ignores them.
@@ -242,6 +245,7 @@ impl HopScope {
         self.limit = other.limit.or(self.limit);
         self.offset = other.offset.or(self.offset);
         self.joins.extend(other.joins);
+        self.unorders |= other.unorders;
         for note in other.annotations {
             crate::ast::add_note(&mut self.annotations, note);
         }
@@ -271,7 +275,9 @@ pub fn scope_last<M: Model, S>(hops: &mut [Hop], f: fn(Query<M>) -> Query<M, S>)
     // The default scope is already on the link (`default_hop_scope`).
     let ast = f(Query::<M>::raw()).into_ast();
     let (clauses, columns) = (ast.unscoped.clone(), ast.unscoped_columns.clone());
-    let scope = hop_scope_of(ast);
+    let mut scope = hop_scope_of(ast);
+    // `unscope(:order)` drops the order of the links before this one (HT, D202).
+    scope.unorders = clauses.contains(&crate::ast::Clause::Order);
     if let Some(last) = hops.last_mut() {
         // An `unscope` inside the scope acts on the default scope under it (Rails'
         // `Merger` applies the scope's `unscope_values` first, D201).
@@ -314,18 +320,28 @@ fn hop_scope_of(ast: SelectAst) -> HopScope {
         limit: ast.limit,
         offset: ast.offset,
         joins: ast.joins,
+        unorders: false,
         annotations: ast.annotations,
     }
 }
 
 /// Order, `DISTINCT` and annotations of the scopes along `hops`, target link first.
 pub(crate) fn apply_scope_shape(ast: &mut SelectAst, hops: &[Hop]) {
-    for hop in hops.iter().rev() {
-        ast.order.extend(hop.scope.order.iter().cloned());
-        ast.distinct |= hop.scope.distinct;
+    let mut ordered = true;
+    for (at, hop) in hops.iter().enumerate().rev() {
+        if ordered {
+            ast.order.extend(hop.scope.order.iter().cloned());
+        }
+        // Rails' `add_constraints` takes `distinct` from the chain's head (the relation's own
+        // scope) only; a link before it contributes where, order, joins and includes.
+        if at + 1 == hops.len() {
+            ast.distinct |= hop.scope.distinct;
+        }
         for note in &hop.scope.annotations {
             ast.annotate(note);
         }
+        // `unscope(:order)` in this link's scope drops the order of the links before it (HT, D202).
+        ordered &= !hop.scope.unorders;
     }
 }
 

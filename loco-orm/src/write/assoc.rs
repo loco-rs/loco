@@ -112,6 +112,12 @@ pub trait ThroughJoin: Relation {
     type Join: Joined;
     /// The relation's `dependent`, when it has one.
     const DEPENDENT: Option<Dependent>;
+    /// The owner's count column (`counter_cache = col` on the relation): an unlink with a
+    /// `dependent` of `delete` (destroy) or `nullify` takes the rows it removed off it.
+    #[doc(hidden)]
+    fn counter() -> Option<&'static str> {
+        None
+    }
 }
 
 /// A model that can be the join of a `has_many … through`: keyed (its rows go one by one,
@@ -863,6 +869,13 @@ fn join_values<R: ThroughJoin>(
 ) -> Vec<(&'static str, Bind)> {
     let mut values = link_values::<R>(to_join, owner);
     values.push((to_target.from_col, target));
+    // A polymorphic source (`source_type = Post`) is a join row that also stores the target's
+    // type next to its id (`taggable_type = 'Post'`).
+    if let Some((table, type_column, stored)) = to_target.extra {
+        if table == to_join.to_table {
+            extend_missing(&mut values, vec![(type_column, Bind::Text(stored.to_owned()))]);
+        }
+    }
     if let Some(filter) = to_join.scope.filter.clone() {
         extend_missing(&mut values, super::equalities::<R::Join>(filter));
     }
@@ -895,12 +908,41 @@ where
             Node::column(to_join.to_table, to_target.from_col).binary(BinOp::Eq, Node::Bind(target)),
         );
     }
+    // A polymorphic source reaches the join rows of its own type only.
+    if let Some((table, column, stored)) = to_target.extra {
+        if table == to_join.to_table {
+            ast.and_filter(
+                Node::column(table, column).binary(BinOp::Eq, Node::Bind(Bind::Text(stored.to_owned()))),
+            );
+        }
+    }
     // Rails reads the through link with its scope (`has_one :current_membership` is
     // `type = 1`): a writer only touches the join rows the link itself reaches.
     if let Some(filter) = to_join.scope.filter.clone() {
         ast.and_filter(filter);
     }
     fetch_models::<R::Join, E>(ast, db).await
+}
+
+/// The owner's own counter of a `through` (`counter_cache = col`): Rails moves it when the join
+/// rows go by `destroy` (`dependent: :destroy`) or `nullify`.
+async fn move_counter<R, E>(
+    owner: &<R::Source as Keyed>::Key,
+    removed: usize,
+    how: Option<Dependent>,
+    db: &E,
+) -> Result<()>
+where
+    R: ThroughJoin,
+    R::Source: Keyed + Writable,
+    E: Executor,
+{
+    if let (Some(column), Some(Dependent::Delete | Dependent::Nullify), true) =
+        (R::counter(), how, removed > 0)
+    {
+        super::counters::bump::<R::Source, E>(column, -(removed as i64), owner, db).await?;
+    }
+    Ok(())
 }
 
 async fn remove_join_rows<J: Joined, E: Executor>(
@@ -954,6 +996,7 @@ impl<'a, R: Relation> ThroughManyOf<'a, R> {
 impl<R> ThroughManyOf<'_, R>
 where
     R: ThroughJoin,
+    R::Source: Keyed + Writable,
     R::Target: Keyed + Writable,
 {
     fn key(&self) -> R::Key {
@@ -994,7 +1037,7 @@ where
     /// The join model's other required columns need defaults.
     pub async fn push<E>(&self, target: &R::Target, db: &E) -> Result<R::Join>
     where
-        E: Executor + Suits<<R::Join as Model>::Write>,
+        E: Executor + Suits<<R::Join as Model>::Write> + Suits<<R::Source as Model>::Write>,
     {
         let (to_join, to_target) = through_hops::<R>(db.dialect())?;
         let join = join_values::<R>(&to_join, &to_target, &self.key(), join_target_bind::<R>(&to_target, target));
@@ -1006,7 +1049,7 @@ where
     /// join): `join` is the join model's shape, completed with the two keys.
     pub async fn push_with<E, N>(&self, target: &R::Target, join: N, db: &E) -> Result<R::Join>
     where
-        E: Executor + Suits<<R::Join as Model>::Write>,
+        E: Executor + Suits<<R::Join as Model>::Write> + Suits<<R::Source as Model>::Write>,
         N: PartialRow<R::Join>,
     {
         let (to_join, to_target) = through_hops::<R>(db.dialect())?;
@@ -1051,7 +1094,7 @@ where
     /// them, otherwise they are deleted. The target row stays. Answers how many join rows.
     pub async fn delete<E>(&self, target: &R::Target, db: &E) -> Result<u64>
     where
-        E: Executor + Suits<<R::Join as Model>::Write>,
+        E: Executor + Suits<<R::Join as Model>::Write> + Suits<<R::Source as Model>::Write>,
     {
         self.unlink(db, Some(target), <R as ThroughJoin>::DEPENDENT).await
     }
@@ -1060,7 +1103,7 @@ where
     /// `dependent` says (`collection.destroy`).
     pub async fn destroy<E>(&self, target: &R::Target, db: &E) -> Result<u64>
     where
-        E: Executor + Suits<<R::Join as Model>::Write>,
+        E: Executor + Suits<<R::Join as Model>::Write> + Suits<<R::Source as Model>::Write>,
     {
         self.unlink(db, Some(target), Some(Dependent::Delete)).await
     }
@@ -1068,7 +1111,7 @@ where
     /// Unlink every target (`collection.clear`): the join rows are deleted.
     pub async fn clear<E>(&self, db: &E) -> Result<u64>
     where
-        E: Executor + Suits<<R::Join as Model>::Write>,
+        E: Executor + Suits<<R::Join as Model>::Write> + Suits<<R::Source as Model>::Write>,
     {
         let how = match <R as ThroughJoin>::DEPENDENT {
             Some(Dependent::Nullify) => Some(Dependent::Nullify),
@@ -1077,32 +1120,39 @@ where
         self.unlink(db, None, how).await
     }
 
-    async fn unlink<E: Executor>(
+    async fn unlink<E>(
         &self,
         db: &E,
         target: Option<&R::Target>,
         how: Option<Dependent>,
-    ) -> Result<u64> {
+    ) -> Result<u64>
+    where
+        E: Executor,
+    {
         let (to_join, to_target) = through_hops::<R>(db.dialect())?;
         async fn run<R, E>(
             hops: &(Hop, Hop),
             owner: &R::Key,
+            counted: &<R::Source as Keyed>::Key,
             target: Option<Bind>,
             how: Option<Dependent>,
             db: &E,
         ) -> Result<u64>
         where
             R: ThroughJoin,
+            R::Source: Keyed + Writable,
             E: Executor,
         {
             let rows = join_rows::<R, E>(&hops.0, &hops.1, owner, target, db).await?;
             remove_join_rows::<R::Join, E>(&rows, hops.1.from_col, how, db).await?;
+            move_counter::<R, E>(counted, rows.len(), how, db).await?;
             Ok(rows.len() as u64)
         }
         let target = target.map(|t| join_target_bind::<R>(&to_target, t));
         let hops = (to_join, to_target);
         let key = self.key();
-        in_tx!(db, run::<R, _>; &hops, &key, target, how)
+        let counted = Keyed::key(self.owner);
+        in_tx!(db, run::<R, _>; &hops, &key, &counted, target, how)
     }
 
     /// Make the collection exactly `targets` (`post.tags = [..]`): join rows of targets that
@@ -1110,18 +1160,20 @@ where
     /// inserted. Answers how many join rows were added.
     pub async fn replace<E>(&self, targets: &[R::Target], db: &E) -> Result<u64>
     where
-        E: Executor + Suits<<R::Join as Model>::Write>,
+        E: Executor + Suits<<R::Join as Model>::Write> + Suits<<R::Source as Model>::Write>,
     {
         report_method::<R, E>(db, crate::ast::MethodKind::Assign)?;
         let (to_join, to_target) = through_hops::<R>(db.dialect())?;
         async fn run<R, E>(
             hops: &(Hop, Hop),
             owner: &R::Key,
+            counted: &<R::Source as Keyed>::Key,
             targets: &[R::Target],
             db: &E,
         ) -> Result<u64>
         where
             R: ThroughJoin,
+            R::Source: Keyed + Writable,
             R::Target: Keyed + Writable,
             E: Executor,
         {
@@ -1146,6 +1198,7 @@ where
             }
             remove_join_rows::<R::Join, E>(&leaving, hops.1.from_col, <R as ThroughJoin>::DEPENDENT, db)
                 .await?;
+            move_counter::<R, E>(counted, leaving.len(), <R as ThroughJoin>::DEPENDENT, db).await?;
             let mut added = 0;
             let mut seen: Vec<(Bind, usize)> = Vec::new();
             for bind in wanted {
@@ -1170,7 +1223,8 @@ where
         }
         let hops = (to_join, to_target);
         let key = self.key();
-        in_tx!(db, run::<R, _>; &hops, &key, targets)
+        let counted = Keyed::key(self.owner);
+        in_tx!(db, run::<R, _>; &hops, &key, &counted, targets)
     }
 
     /// `author.essay_category_ids = [..]` over a source `belongs_to(.., primary_key = column)`: the
@@ -1183,7 +1237,7 @@ where
         db: &E,
     ) -> Result<u64>
     where
-        E: Executor + Suits<<R::Join as Model>::Write>,
+        E: Executor + Suits<<R::Join as Model>::Write> + Suits<<R::Source as Model>::Write>,
         C: crate::model::Column<Model = R::Target> + crate::expr::IntoExpr,
         V: crate::expr::Value<C, <C as crate::expr::IntoExpr>::Type>,
     {
@@ -1219,7 +1273,7 @@ where
         db: &E,
     ) -> Result<u64>
     where
-        E: Executor + Suits<<R::Join as Model>::Write>,
+        E: Executor + Suits<<R::Join as Model>::Write> + Suits<<R::Source as Model>::Write>,
         K: Into<<R::Target as Keyed>::Key>,
     {
         report_method::<R, E>(db, crate::ast::MethodKind::SetIds)?;
@@ -1587,6 +1641,7 @@ where
 impl<R> ThroughManyOf<'_, R>
 where
     R: ThroughJoin,
+    R::Source: Keyed + Writable,
     R::Target: Keyed + Writable,
 {
     /// The first target, or a new one made from `new` with its join row

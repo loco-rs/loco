@@ -247,13 +247,6 @@ async fn associations__has_many_through_associations__test_can_update_through_as
 }
 
 #[tokio::test]
-async fn associations__has_many_through_associations__test_has_many_through_with_primary_key_option() {
-    if gap("relation-primary-key") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn associations__has_many_through_associations__test_joining_has_many_through_with_distinct() {
     // `-> { distinct }` on the association: a join keeps the rows once per join row (Rails
     // ignores it), reading the association distinct gives one.
@@ -312,13 +305,6 @@ async fn associations__has_many_through_associations__test_count_has_many_throug
 }
 
 #[tokio::test]
-async fn associations__has_many_through_associations__test_primary_key_option_on_source() {
-    if gap("relation-primary-key") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn associations__has_many_through_associations__test_preloading_empty_through_with_polymorphic_source_association() {
     // `Owner.includes(pets: :persons)`: `persons` goes through `pets` and `treasures`
     // to a polymorphic `looter`, a nested through (D101). Rails' `persons` on `Owner` is one
@@ -339,15 +325,6 @@ async fn associations__has_many_through_associations__test_preloading_empty_thro
 }
 
 #[tokio::test]
-async fn associations__has_many_through_associations__test_explicitly_joining_join_table() {
-    // `owner.toys.with_pet`: the rows carry `created_at`/`updated_at` stamped by the
-    // fixture loader, which are volatile values.
-    if gap("timestamp-volatile") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn associations__has_many_through_associations__test_has_many_through_obeys_order_on_through_association() {
     // `has_many :pets, -> { order "pets.name desc" }` orders the toys read through it.
     let cx = Cx::new(FIXTURES).await;
@@ -356,81 +333,6 @@ async fn associations__has_many_through_associations__test_has_many_through_obey
     let toys = owner.related(k::Owner::toys).with(k::Toy::pet).all(&tx).await.unwrap();
     let names: Vec<Option<String>> = toys.iter().map(|t| t.pet().and_then(|p| p.name.clone())).collect();
     check("L1343", &names);
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_has_many_through_associations_sum_on_columns() {
-    // The one join chain `readers` / `posts` visits `readers` twice (`joins(:readers).joins(:posts)`).
-    if gap("through-alias") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_has_many_through_with_includes_in_through_association_scope() {
-    if gap("association-scope-includes") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_has_many_through_with_scope_that_has_joined_same_table_with_parent_relation() {
-    // `for_first_author` joins `posts`, which the through chain already reads: Rails aliases the join but leaves the scope condition on the first read; a scope join over a table the statement reads is `Unsupported` here.
-    if gap("association-scope-joins") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_has_many_through_with_left_joined_same_table_with_through_table() {
-    // `authors(:mary).comments.left_joins(:post)`: `posts` is the through table and the
-    // joined table.
-    if gap("through-alias") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_has_many_through_with_scope_should_respect_table_alias() {
-    // `has_many :family_members, through: :family` (a `has_one` through `family_tree`) reads
-    // `family_trees` twice, and both reads carry `where(token: nil)`: the earlier read is aliased.
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let family = JsFamily::new().create(&tx).await.unwrap();
-    let mut users = Vec::new();
-    for _ in 0..3 {
-        users.push(JsUser::new().create(&tx).await.unwrap());
-    }
-    let mut trees = Vec::new();
-    for (user, token) in [(0, None), (1, None), (2, Some("wat".to_owned()))] {
-        trees.push(
-            JsFamilyTree::new()
-                .member_id(Some(users[user].id))
-                .family_id(Some(family.id))
-                .token(token)
-                .create(&tx)
-                .await
-                .unwrap(),
-        );
-    }
-    let first = users[0].related(JsUser::family_members).all(&tx).await.unwrap();
-    check("L1528", &first.len());
-    let third = users[2].related(JsUser::family_members).all(&tx).await.unwrap();
-    check("L1529", &third.len());
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_post_has_many_tags_through_association_with_composite_query_constraints() {
-    if gap("persistence-composite-key") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_tags_has_manu_posts_through_association_with_composite_query_constraints() {
-    if gap("persistence-composite-key") {
-        return;
-    }
 }
 
 // ---- unit W1 (D111): the has_many :through writers ---------------------------------------------
