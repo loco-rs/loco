@@ -4344,4 +4344,9 @@ pub struct Shop { pub id: Id<Shop>, pub name: String }
 
 **Relation names.** A relation expands to an associated constant of the model, so it may not be named like a verb the model already has (`new`, `find`, `create`, `becomes`, `unscoped`, `touch`, `assoc`, ..): the macro says so. Rails' own examples `errors` and `save` shadow nothing here (no model or record method has either name) and are accepted.
 
-Not refused: `on_conflict(columns)` takes any columns, and a target without a unique index is the database's error (`Error::Database`), where Rails' `ArgumentError` comes before the statement (GAPS-PP `upsert-target-unchecked`).
+**An upsert target that is not unique.** `on_conflict(columns)` must name the primary key or a unique index or constraint (`ON CONFLICT` needs one). Rails raises `ArgumentError` ("No unique index found for ..") before it sends anything; here `run` and `returning` answer `Error::Configuration` with the same message, also before any statement. The table's key and unique indexes are read once per pool and a target that passed is remembered; one that failed is read again, so a migration that adds the index is seen. A partial index is a target only with `target_where`.
+
+```rust,ignore
+Book::upsert(row).on_conflict(Book::name).update(Book::hits).run(db).await;   // Err(Configuration("No unique index found for name"))
+Book::upsert(row).on_conflict(Book::isbn).update(Book::name).run(db).await?;   // `isbn` is UNIQUE
+```
