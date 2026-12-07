@@ -233,6 +233,43 @@ impl Node {
         }
     }
 
+    /// This condition with every column of `from` read under the name `to` (a relation scope
+    /// joined under an alias: `welcome_posts_authors.title = ..`). `None` for a condition this
+    /// does not rewrite (a function call, a subquery, ..): the caller refuses it.
+    #[must_use]
+    pub fn retable(&self, from: &str, to: &'static str) -> Option<Self> {
+        let sub = |n: &Self| n.retable(from, to).map(Box::new);
+        Some(match self {
+            Self::Column { table, column } if *table == from => Self::Column { table: to, column },
+            Self::Column { .. } | Self::Bind(_) | Self::Const(_) => self.clone(),
+            Self::Binary(l, op, r) => Self::Binary(sub(l)?, *op, sub(r)?),
+            Self::Not(e) => Self::Not(sub(e)?),
+            Self::IsNull(e) => Self::IsNull(sub(e)?),
+            Self::IsNotNull(e) => Self::IsNotNull(sub(e)?),
+            Self::In { expr, list, negated } => Self::In {
+                expr: sub(expr)?,
+                list: list.iter().map(|n| n.retable(from, to)).collect::<Option<_>>()?,
+                negated: *negated,
+            },
+            Self::Between { expr, low, high } => Self::Between {
+                expr: sub(expr)?,
+                low: sub(low)?,
+                high: sub(high)?,
+            },
+            Self::Like { expr, pattern, negated, case_insensitive, escape } => Self::Like {
+                expr: sub(expr)?,
+                pattern: sub(pattern)?,
+                negated: *negated,
+                case_insensitive: *case_insensitive,
+                escape: *escape,
+            },
+            Self::StartsWith { expr, literal } => Self::StartsWith { expr: sub(expr)?, literal: literal.clone() },
+            Self::EndsWith { expr, literal } => Self::EndsWith { expr: sub(expr)?, literal: literal.clone() },
+            Self::Contains { expr, literal } => Self::Contains { expr: sub(expr)?, literal: literal.clone() },
+            _ => return None,
+        })
+    }
+
     /// This condition without its top-level `AND` terms that test `table.column` (Rails
     /// `unscope(where: :column)`, D109): comparisons, `IN`, `BETWEEN`, `IS NULL`, `LIKE`,
     /// and the negations of those. An `OR` is one term; it goes when every branch tests the
@@ -256,10 +293,7 @@ impl Node {
     fn tests_column(&self, table: &str, column: &str) -> bool {
         fn is_col(node: &Node, table: &str, column: &str) -> bool {
             match node {
-                Node::Column {
-                    table: t,
-                    column: c,
-                } => *t == table && *c == column,
+                Node::Column { table: t, column: c } => *t == table && *c == column,
                 Node::Row(items) => items.iter().any(|i| is_col(i, table, column)),
                 _ => false,
             }

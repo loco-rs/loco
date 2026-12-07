@@ -658,15 +658,16 @@ async fn dirty__test_attribute_changed_properly_type_casts_enum_values() {
         .unwrap();
     let change = parrot.change().breed(Some(ZdBreed::Australian));
     let (was, now) = change.attribute_change(CdLiveParrot::breed).unwrap();
-    // `breed_changed?(from: "african", to: "australian")` and the symbol form.
-    let by_name = was == Some(ZdBreed::African) && now == Some(ZdBreed::Australian);
-    check("L989", &by_name);
-    check("L990", &by_name);
-    // `breed_changed?(from: 0, to: 1)`.
-    check(
-        "L991",
-        &(was.map(|b| b.as_int()) == Some(0) && now.map(|b| b.as_int()) == Some(1)),
-    );
+    // Each `breed_changed?(from:, to:)` is two comparisons; a recorded `true` is held by both.
+    // By name (`from: "african", to: "australian"`): the variant's name.
+    check("L989#0", &(format!("{was:?}") == "Some(African)"));
+    check("L989#0", &(format!("{now:?}") == "Some(Australian)"));
+    // By symbol (`from: :african, to: :australian`): the variants themselves.
+    check("L990#0", &(was == Some(ZdBreed::African)));
+    check("L990#0", &(now == Some(ZdBreed::Australian)));
+    // By number (`from: 0, to: 1`): the stored integers.
+    check("L991#0", &(was.map(|b| b.as_int()) == Some(0)));
+    check("L991#0", &(now.map(|b| b.as_int()) == Some(1)));
 }
 
 /// `Topic.create!(content: { "a" => "a" })`: the hash is the JSON text the port keeps in `content`.
@@ -720,7 +721,7 @@ async fn dirty__test_save_always_should_update_timestamps_when_serialized_attrib
         .create(&tx)
         .await
         .unwrap();
-    // `topic.save!` with nothing changed: no statement, the stamp stays.
+    // `topic.save!` with nothing changed.
     let topic = topic.change().update(&tx).await.unwrap();
     let updated_at = topic.updated_at.unwrap();
     // `travel(1.second)`: the stamp the first write left is backdated a second.
@@ -747,8 +748,10 @@ async fn dirty__test_save_always_should_update_timestamps_when_serialized_attrib
     check("L494", &content_key(&saved, "hello"));
 }
 
-/// `Topic.select("id, author_name").find(id).update_columns(author_name: "John")`: a write names
-/// only the columns it sets, so a column the caller did not load keeps its value.
+/// `Topic.select("id, author_name").find(id).update_columns(author_name: "John")`. The port
+/// differs: a model read always carries every column (`partial-select`), so there is no partial
+/// record; the write is `update_all` of `author_name` alone, which names only the columns it sets,
+/// and the check is that `content` is still there afterwards.
 #[tokio::test]
 async fn dirty__test_save_should_not_save_serialized_attribute_with_partial_writes_if_not_present()
 {

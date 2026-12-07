@@ -129,24 +129,6 @@ fn tables_of(node: &Node, out: &mut Vec<&'static str>) {
     }
 }
 
-/// `node` with the columns of `table` read under `alias`; `None` for a shape this walk does not
-/// know (the caller then refuses the merge).
-fn retable(node: &Node, table: &'static str, alias: &'static str) -> Option<Node> {
-    let boxed = |n: &Node| retable(n, table, alias).map(Box::new);
-    Some(match node {
-        Node::Column { table: t, column } if *t == table => Node::Column {
-            table: alias,
-            column,
-        },
-        Node::Column { .. } | Node::Bind(_) | Node::Const(_) => node.clone(),
-        Node::Binary(a, op, b) => Node::Binary(boxed(a)?, *op, boxed(b)?),
-        Node::Not(a) => Node::Not(boxed(a)?),
-        Node::IsNull(a) => Node::IsNull(boxed(a)?),
-        Node::IsNotNull(a) => Node::IsNotNull(boxed(a)?),
-        _ => return None,
-    })
-}
-
 /// The other table an `ON` condition names: the one the joined table is joined to.
 fn joined_to(on: &Node, joined: &'static str) -> Option<&'static str> {
     let mut tables = Vec::new();
@@ -175,7 +157,7 @@ fn merge_joins(ast: &mut SelectAst, joins: Vec<JoinAst>, filter_tables: &[&'stat
                 alias = alias_name(format!("{}_{source}_{n}", join.table));
                 n += 1;
             }
-            match retable(&join.on, name, alias) {
+            match join.on.retable(name, alias) {
                 Some(on) if join.alias.is_none() && !filter_tables.contains(&name) => {
                     join.on = on;
                     join.alias = Some(alias);

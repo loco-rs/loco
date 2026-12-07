@@ -371,25 +371,33 @@ async fn counter_cache__test_reset_counters_with_modularized_and_camelized_class
     check("L143", &i64::from(count(&tx).await - before));
 }
 
-/// `Car.reset_counters(car.id, :engines)` and `:wheels` (a polymorphic `has_many`): each resets
-/// the one car row and returns (the block's `true`).
+/// `Car.reset_counters(car.id, :engines)` and `:wheels` (a polymorphic `has_many`). The block's
+/// value is `true`; the port reads the car back and holds the stored counter against the rows
+/// it counts.
 #[tokio::test]
 async fn counter_cache__test_reset_counter_with_belongs_to_which_has_class_name() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let honda: Id<CdCar> = Id::new(loco_orm_conformance::fixtures::cars::HONDA);
-    let engines = CdCar::counters([honda])
+    CdCar::counters([honda])
         .reset(CdCar::engines)
         .update(&tx)
         .await
         .unwrap();
-    check("L150", &(engines == 1));
-    let wheels = CdCar::counters([honda])
+    let car = CdCar::find(honda, &tx).await.unwrap();
+    let engines = car.related(CdCar::engines).count(&tx).await.unwrap();
+    check(
+        "L150",
+        &(car.engines_count.map(i64::from) == Some(engines)),
+    );
+    CdCar::counters([honda])
         .reset(CdCar::wheels)
         .update(&tx)
         .await
         .unwrap();
-    check("L153", &(wheels == 1));
+    let car = CdCar::find(honda, &tx).await.unwrap();
+    let wheels = car.related(CdCar::wheels).count(&tx).await.unwrap();
+    check("L153", &(i64::from(car.wheels_count) == wheels));
 }
 
 #[tokio::test]

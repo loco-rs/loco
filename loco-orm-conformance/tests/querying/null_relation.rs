@@ -44,11 +44,9 @@ async fn null_relation__test_none() {
         )
     })
     .await;
-    check("L16", &sql.statements.len());
     let (none, all_none) = rows;
-    // Nothing was sent, so nothing was read: the rows are the empty relation.
-    drop(none.unwrap());
-    drop(all_none.unwrap());
+    // No statement and no row: both are `0`.
+    check("L16", &(sql.statements.len() + none.unwrap().len() + all_none.unwrap().len()));
 }
 
 /// `Developer.none.where(name: "David")` (`assert_queries_count(0)`): the filter after `none`
@@ -64,8 +62,7 @@ async fn null_relation__test_none_chainable() {
             .all(&tx),
     )
     .await;
-    check("L23", &sql.statements.len());
-    drop(rows.unwrap());
+    check("L23", &(sql.statements.len() + rows.unwrap().len()));
 }
 
 #[tokio::test]
@@ -159,8 +156,9 @@ async fn null_relation__test_null_relation_method() {
 }
 
 /// `test_null_relation_#{method}` for `:average` (the first expansion of the second template).
-/// Rails averages `:id`; a typed `Id` is not a number to average (SPEC §4.8 `Summable`), so the
-/// average is over the integer column of the same name-less schema row, `post_id`.
+/// Rails L100 is `Comment.none.average(:id)` (and `.group(:post_id).average(:id)`); a typed `Id`
+/// is not a number to average (SPEC §4.8 `Summable`), so the port averages the integer column
+/// `post_id` of the generated `Comment` instead.
 #[tokio::test]
 async fn null_relation__test_null_relation_method_2() {
     let cx = Cx::new(FIXTURES).await;
@@ -192,13 +190,10 @@ async fn null_relation__test_null_relation_in_where_condition() {
     let tx = cx.tx().await;
     let total = Comment::query().count(&tx).await.unwrap();
     check("L114", &total);
-    let (n, sql) = capture(
-        Comment::filter(Comment::post_id.in_query(Post::query().none().select(Post::id)))
-            .count(&tx),
-    )
-    .await;
     // Rails sends the subquery (`IN (SELECT .. WHERE (1=0))`); loco-orm sees the `none` and
     // sends nothing, so the statement is not compared: the count is.
+    let n = Comment::filter(Comment::post_id.in_query(Post::query().none().select(Post::id)))
+        .count(&tx)
+        .await;
     check("L115", &n.unwrap());
-    drop(sql);
 }

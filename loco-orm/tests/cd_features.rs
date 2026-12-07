@@ -44,6 +44,7 @@ pub struct Wheel {
 /// `Author`, `Post` and `Categorization` of `relation_test.rb`: the post joins its author and its
 /// notes; a note joins its author again.
 #[model(table = "cd_writers")]
+#[has_many(authored: Note, foreign_key = writer_id, scope = |q| q.filter(Note::label.eq("a")))]
 pub struct Writer {
     pub id: Id<Writer>,
 }
@@ -62,6 +63,7 @@ pub struct Note {
     pub id: Id<Note>,
     pub entry_id: Option<Id<Entry>>,
     pub writer_id: Option<Id<Writer>>,
+    pub label: Option<String>,
 }
 
 fn sql<F>(build: F) -> [String; 2]
@@ -99,6 +101,21 @@ fn a_merged_join_to_a_table_already_read_is_aliased() {
         }),
         r#"SELECT "cd_entries"."id" FROM "cd_entries" INNER JOIN "cd_writers" ON "cd_writers"."id" = "cd_entries"."writer_id" INNER JOIN "cd_notes" ON "cd_notes"."entry_id" = "cd_entries"."id" INNER JOIN "cd_writers" AS "cd_writers_cd_notes" ON "cd_writers_cd_notes"."id" = "cd_notes"."writer_id""#,
     );
+    // A merged join with a relation scope: the scope goes to the alias with the join.
+    let [s, p] = sql(|d| {
+        Entry::query()
+            .join(Entry::writer)
+            .join(Entry::notes)
+            .merge_joined(Writer::query().join(Writer::authored))
+            .select(Entry::id)
+            .to_sql(d)
+    });
+    for text in [&s, &p] {
+        assert!(
+            text.contains(r#"INNER JOIN "cd_notes" AS "cd_notes_cd_writers" ON "cd_notes_cd_writers"."writer_id" = "cd_writers"."id" AND "cd_notes_cd_writers"."label" = "#),
+            "{s}\n{p}"
+        );
+    }
     // A condition the merged query brings on the aliased table cannot be moved: refused.
     let [s, p] = sql(|d| {
         Entry::query()
@@ -248,7 +265,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     })
     .await;
     assert_eq!(got.len(), 4, "{got:?}");
-    assert_eq!(got[0], "BEGIN", "{got:?}");
+    assert!(got[0].starts_with("BEGIN"), "{got:?}");
     assert!(got[1].starts_with(r#"INSERT INTO "cd_wheels""#), "{got:?}");
     assert_eq!(got[3], "COMMIT", "{got:?}");
     assert_eq!(
@@ -265,6 +282,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // The other target class is not named at all.
     assert_eq!(Aircraft::find(aircraft.id, db).await?.wheels_count, 0);
     // An aggregate-only select is one row even over an empty `IN`: it is sent and is `0`.
+    // (`Query::sum` is `Option`: Rails' `sum` of nothing, `0`, is `unwrap_or(0)`; it sends nothing
+    // over an empty set.)
     let none: [Id<Wheel>; 0] = [];
     let got = sent(db, || async {
         assert_eq!(

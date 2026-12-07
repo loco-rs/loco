@@ -237,8 +237,7 @@ async fn relation__test_no_queries_on_empty_in() {
     let tx = cx.tx().await;
     let none: [Id<Post>; 0] = [];
     let (rows, sql) = capture(Post::filter(Post::id.in_list(none)).all(&tx)).await;
-    check("L458", &sql.statements.len());
-    drop(rows.unwrap());
+    check("L458", &(sql.statements.len() + rows.unwrap().len()));
 }
 
 /// `Post.where(id: []).pick(Arel.sql("id"))`: `nil`, no statement.
@@ -299,8 +298,7 @@ async fn relation__test_no_queries_on_empty_relation_exists() {
     let none: [Id<Post>; 0] = [];
     let (found, sql) =
         capture(Post::filter(Post::id.in_list(none)).contains(Id::<Post>::new(123), &tx)).await;
-    check("L488", &sql.statements.len());
-    drop(found.unwrap());
+    check("L488", &(sql.statements.len() + usize::from(found.unwrap())));
 }
 
 /// `Post.all.exists?(id: [])`: no statement.
@@ -310,8 +308,7 @@ async fn relation__test_no_queries_on_empty_condition_exists() {
     let tx = cx.tx().await;
     let none: [Id<Post>; 0] = [];
     let (found, sql) = capture(Post::query().filter(Post::id.in_list(none)).exists(&tx)).await;
-    check("L494", &sql.statements.len());
-    drop(found.unwrap());
+    check("L494", &(sql.statements.len() + usize::from(found.unwrap())));
 }
 
 /// `Post.select(:join).from(Post.select("id as join"))`: the derived table has a column
