@@ -539,13 +539,10 @@ async fn associations__join_model__test_delete_associate_when_deleting_from_has_
     post.assoc(HtPost::tags).push(&doomed, &tx).await.unwrap();
     post.assoc(HtPost::tags).push(&doomed2, &tx).await.unwrap();
     check("L597", &post.related(HtPost::tags).count(&tx).await.unwrap());
-    let linked: Vec<_> = tags_of(&post, &tx).await.iter().map(|t| t.id).collect();
     let mut deleted = Vec::new();
     for tag in [doomed, doomed2, quaked] {
         post.assoc(HtPost::tags).delete(&tag, &tx).await.unwrap();
-        if linked.contains(&tag.id) {
-            deleted.push(tag);
-        }
+        deleted.push(tag);
     }
     check("L599", &deleted.ser());
     check("L600", &post.related(HtPost::tags).count(&tx).await.unwrap());

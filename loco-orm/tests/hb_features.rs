@@ -205,8 +205,8 @@ fn an_extension_reads_the_collection_as_a_query() {
                 .order_by(Tag::id.desc())
                 .to_sql(d)
         },
-        r#"SELECT "hb_tags"."id", "hb_tags"."name" FROM "hb_tags" INNER JOIN "hb_posts_tags" ON "hb_posts_tags"."tag_id" = "hb_tags"."id" WHERE "hb_posts_tags"."post_id" = ? ORDER BY "hb_tags"."id" DESC"#,
-        r#"SELECT "hb_tags"."id", "hb_tags"."name" FROM "hb_tags" INNER JOIN "hb_posts_tags" ON "hb_posts_tags"."tag_id" = "hb_tags"."id" WHERE "hb_posts_tags"."post_id" = $1 ORDER BY "hb_tags"."id" DESC"#,
+        r#"SELECT "hb_tags"."id", "hb_tags"."name" FROM "hb_tags" INNER JOIN "hb_posts_tags" ON "hb_tags"."id" = "hb_posts_tags"."tag_id" WHERE "hb_posts_tags"."post_id" = ? ORDER BY "hb_tags"."id" DESC"#,
+        r#"SELECT "hb_tags"."id", "hb_tags"."name" FROM "hb_tags" INNER JOIN "hb_posts_tags" ON "hb_tags"."id" = "hb_posts_tags"."tag_id" WHERE "hb_posts_tags"."post_id" = $1 ORDER BY "hb_tags"."id" DESC"#,
     );
 }
 

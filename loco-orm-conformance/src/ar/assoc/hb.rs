@@ -346,7 +346,9 @@ use crate::ar::assoc::n1;
 #[model(table = "authors")]
 #[has_many(posts: HabtmPost, foreign_key = author_id)]
 #[has_many(post_categories: n1::Category, through = posts, source = categories)]
-#[has_many(category_post_comments: F1Comment, through = post_categories, source = post_comments)]
+#[has_many(categorizations: AuthorCategorization, foreign_key = author_id)]
+#[has_many(categories: n1::Category, through = categorizations, source = category)]
+#[has_many(category_post_comments: F1Comment, through = categories, source = post_comments)]
 pub struct HabtmAuthor {
     pub id: Id<HabtmAuthor>,
     pub name: String,
@@ -560,3 +562,13 @@ impl NamedExtension for HasManyOf<'_, ext_post::comments_with_extend_2> {
         String::from("hullo :)")
     }
 }
+
+/// `Categorization`: `belongs_to :category`, `belongs_to :author`.
+#[model(table = "categorizations")]
+#[belongs_to(category: n1::Category)]
+pub struct AuthorCategorization {
+    pub id: Id<AuthorCategorization>,
+    pub author_id: Option<Id<HabtmAuthor>>,
+    pub category_id: Option<Id<n1::Category>>,
+}
+crate::ser_model!(AuthorCategorization);
