@@ -67,6 +67,7 @@ fn taken(seen: &Seen) -> Vec<String> {
 }
 
 async fn reset(db: &Db, ddl: &[&str]) -> Result<()> {
+    db.clear_schema_cache();
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
