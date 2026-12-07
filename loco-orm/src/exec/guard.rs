@@ -70,6 +70,9 @@ macro_rules! guard {
             fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
                 self.inner.__report(uses)
             }
+            fn __hooks(&self) -> Option<&std::sync::Arc<crate::exec::instrument::Hooks>> {
+                self.inner.__hooks()
+            }
             fn __pool(&self) -> Option<&Db> {
                 self.inner.__pool()
             }

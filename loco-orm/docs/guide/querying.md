@@ -5044,3 +5044,63 @@ decides from `schema_cache.indexes`. The index list is read once per pool throug
 
 `tests/ql_features.rs` runs this page on SQLite and Postgres (`guide_query_logs`,
 `guide_statement_cache`, `guide_unique_index`).
+
+## 132. Signed ids and `generates_token_for` (SG, D241)
+
+Rails' `signed_id` and `generates_token_for` hand out a short string that names a record and can
+not be forged. Both are built on one message verifier: HMAC-SHA256 over a JSON envelope (the
+message, its purpose and its expiry), base64url, compared in constant time. The secret is a value
+you pass in (the Loco app builds it from `ctx.config` and gives it to the pool); loco-orm never
+reads an environment variable. A pool with no secret answers `Error::Configuration`.
+
+```rust,ignore
+let db = Db::connect_with(
+    ConnectOptions::new(url).message_verifiers(MessageVerifiers::new(secret)?),
+).await?;
+// later, or in a test:
+db.set_message_verifiers(MessageVerifiers::new("another secret")?);
+```
+
+**Signed ids.** A stored record signs its key (a number, a string or a composite tuple). A builder has
+no `signed_id`, and a keyless model has no `find_signed`, so Rails' "Cannot get a signed_id for a new
+record" and `UnknownPrimaryKey` do not compile.
+
+```rust,ignore
+purpose!(pub Invite = "invite");                          // a purpose is a type
+
+let token = user.signed_id(db)?;
+User::find_signed(&token, db).await?;                     // Option<User>: None for a bad, expired or deleted one
+User::find_signed_or_fail(&token, db).await?;             // find_signed!: InvalidSignature / NotFound
+
+let invite = user.signed_id_with(db, Signing::new().purpose::<Invite>().expires_in(Duration::from_secs(3600)))?;
+User::find_signed_with(&invite, Signing::new().purpose::<Invite>(), db).await?;
+User::query().filter(User::active.eq(true)).find_signed(&token, db).await?;   // the relation form
+```
+
+The purpose a token carries is the model's name plus yours, so a token for one model never opens
+another. `expires_in` is measured on the pool's clock (`ConnectOptions::clock`), the one that stamps
+`updated_at`, so a test moves both with one clock; `expires_at` takes an instant. A verifier can
+rotate: `MessageVerifier::new(new)?.rotate(old)?.on_rotation(|| ..)`; `Signing::on_rotation` is
+the per-call callback. `MessageVerifiers::new(root).for_model::<User>(verifier)` is Rails'
+`User.signed_id_verifier = ..`.
+
+**Generated tokens.** A token definition is a type declared for its model; the data its block returns
+is embedded and checked again on use, so a changed password digest ends a password-reset token.
+
+```rust,ignore
+token_for!(pub Login for User = "login");
+token_for!(pub PasswordReset for User = "password_reset", expires_in = Duration::from_secs(900),
+    data = |user| -> Option<String> { user.digest.clone() });
+
+let token = user.generate_token_for::<PasswordReset, _>(db)?;
+User::find_by_token_for::<PasswordReset, _>(&token, db).await?;          // Option<User>
+User::find_by_token_for_or_fail::<PasswordReset, _>(&token, db).await?;  // find_by_token_for!
+User::query().filter(..).find_by_token_for::<Login, _>(&token, db).await?;
+```
+
+An unknown purpose, or a purpose another model declared, does not compile (Rails' `KeyError`); nor
+does a token on a keyless model. Rails' bytes (Marshal and JSON nested in base64) are not
+reproduced: a Loco token is only read by Loco.
+
+`tests/sg_features.rs` runs this page on SQLite and Postgres (`guide_signed_ids`,
+`guide_generated_tokens`); the rejected spellings are `tests/ui/sg_*.rs`.

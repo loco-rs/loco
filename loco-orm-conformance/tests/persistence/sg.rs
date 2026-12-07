@@ -1,0 +1,593 @@
+//! Unit SG (D241): `signed_id_test.rb` and `token_for_test.rb`.
+//!
+//! A test's id is its function name, so the rows of both Rails files live in this one module. The
+//! tokens themselves are not compared: their bytes are Loco's own (D241 §1); what the Rails tests
+//! assert (what a token finds, what it refuses, when it expires) is checked through the oracle.
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::time::Duration;
+
+use loco_orm::{MessageVerifier, MessageVerifiers, Signing};
+use loco_orm_conformance::ar::cr::CrOrder;
+use loco_orm_conformance::ar::sg::{
+    BookTest, KeyedLookup, Lookup, LookupForAYear, Padded, PasswordReset, SgCallbackAccount,
+    SgUser, SgUserByToken, SgUserSub, Snapshot, SubLookup, FROM_CALLBACK, V1, V2,
+};
+use loco_orm_conformance::ar::Account;
+use loco_orm_conformance::models::{Company, CpkBook, Toy};
+use loco_orm_conformance::prelude::*;
+
+const FIXTURES: &[&str] = &["accounts", "toys", "companies", "cpk_orders"];
+
+const MINUTE: Duration = Duration::from_secs(60);
+
+fn minutes(n: i64) -> chrono::Duration {
+    chrono::Duration::minutes(n)
+}
+
+async fn account(tx: &Transaction<'_>) -> Account {
+    Account::query().first(tx).await.unwrap().unwrap()
+}
+
+// ---- signed_id_test.rb ---------------------------------------------------------------------
+
+#[tokio::test]
+async fn signed_id__test_find_signed_record() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let account = account(&tx).await;
+    let found = Account::find_signed(&account.signed_id(&tx).unwrap(), &tx).await;
+    check("L38", &found.unwrap().as_ref().map(Padded));
+}
+
+#[tokio::test]
+async fn signed_id__test_find_signed_record_on_relation() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let account = account(&tx).await;
+    let token = account.signed_id(&tx).unwrap();
+    // `Account.where("1=1")`: a relation with no condition; `where("1=0")` is `none`.
+    let everything = Account::query().find_signed(&token, &tx).await.unwrap();
+    check("L42", &everything.as_ref().map(Padded));
+    let nothing = Account::query().none().find_signed(&token, &tx).await.unwrap();
+    check("L44", &nothing.as_ref().map(Padded));
+}
+
+#[tokio::test]
+async fn signed_id__test_find_signed_record_with_custom_primary_key() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let toy = Toy::query().first(&tx).await.unwrap().unwrap();
+    let found = Toy::find_signed(&toy.signed_id(&tx).unwrap(), &tx).await;
+    check("L48", &found.unwrap());
+}
+
+#[tokio::test]
+async fn signed_id__test_find_signed_record_with_composite_primary_key() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let order = CrOrder::query().first(&tx).await.unwrap().unwrap();
+    let found = CrOrder::find_signed(&order.signed_id(&tx).unwrap(), &tx).await;
+    check("L52", &found.unwrap());
+}
+
+#[tokio::test]
+async fn signed_id__test_find_signed_record_on_relation_with_composite_primary_key() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let order = CrOrder::query().first(&tx).await.unwrap().unwrap();
+    let token = order.signed_id(&tx).unwrap();
+    let everything = CrOrder::query().find_signed(&token, &tx).await;
+    check("L56", &everything.unwrap());
+    let nothing = CrOrder::query().none().find_signed(&token, &tx).await;
+    check("L58", &nothing.unwrap());
+}
+
+#[tokio::test]
+async fn signed_id__test_find_signed_record_for_single_table_inheritance_sti_models() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Company.first` is a `Firm`; the purpose is the base class's.
+    let company = Company::query().first(&tx).await.unwrap().unwrap();
+    let found = Company::find_signed(&company.signed_id(&tx).unwrap(), &tx).await;
+    check("L62", &found.unwrap());
+}
+
+#[tokio::test]
+async fn signed_id__test_find_signed_record_with_a_bang() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let account = account(&tx).await;
+    let found = Account::find_signed_or_fail(&account.signed_id(&tx).unwrap(), &tx).await;
+    check("L73", &Padded(&found.unwrap()));
+}
+
+#[tokio::test]
+async fn signed_id__test_find_signed_record_with_a_bang_on_relation() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let account = account(&tx).await;
+    let token = account.signed_id(&tx).unwrap();
+    let everything = Account::query().find_signed_or_fail(&token, &tx).await;
+    check("L77", &Padded(&everything.unwrap()));
+    let nothing = Account::query().none().find_signed_or_fail(&token, &tx).await;
+    check_err("L79", &nothing);
+}
+
+#[tokio::test]
+async fn signed_id__test_find_signed_record_with_a_bang_with_custom_primary_key() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let toy = Toy::query().first(&tx).await.unwrap().unwrap();
+    let found = Toy::find_signed_or_fail(&toy.signed_id(&tx).unwrap(), &tx).await;
+    check("L85", &found.unwrap());
+}
+
+#[tokio::test]
+async fn signed_id__test_find_signed_record_with_a_bang_with_composite_primary_key() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let order = CrOrder::query().first(&tx).await.unwrap().unwrap();
+    let found = CrOrder::find_signed_or_fail(&order.signed_id(&tx).unwrap(), &tx).await;
+    check("L89", &found.unwrap());
+}
+
+#[tokio::test]
+async fn signed_id__test_find_signed_record_with_a_bang_for_single_table_inheritance_sti_models() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let company = Company::query().first(&tx).await.unwrap().unwrap();
+    let found = Company::find_signed_or_fail(&company.signed_id(&tx).unwrap(), &tx).await;
+    check("L93", &found.unwrap());
+}
+
+#[tokio::test]
+async fn signed_id__test_fail_to_find_record_from_broken_signed_id() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let found = Account::find_signed("this won't find anything", &tx).await;
+    check("L97", &found.unwrap().as_ref().map(Padded));
+}
+
+#[tokio::test]
+async fn signed_id__test_find_signed_record_within_expiration_duration() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let account = account(&tx).await;
+    let token = account.signed_id_with(&tx, Signing::new().expires_in(MINUTE)).unwrap();
+    let found = Account::find_signed(&token, &tx).await;
+    check("L101", &found.unwrap().as_ref().map(Padded));
+}
+
+#[tokio::test]
+async fn signed_id__test_fail_to_find_signed_record_within_expiration_duration() {
+    let cx = Cx::travelling(FIXTURES).await;
+    let tx = cx.tx().await;
+    let account = account(&tx).await;
+    let token = account.signed_id_with(&tx, Signing::new().expires_in(MINUTE)).unwrap();
+    cx.travel(minutes(2));
+    let found = Account::find_signed(&token, &tx).await;
+    check("L107", &found.unwrap().as_ref().map(Padded));
+}
+
+#[tokio::test]
+async fn signed_id__test_fail_to_find_record_from_that_has_since_been_destroyed() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let account = account(&tx).await;
+    let token = account.signed_id_with(&tx, Signing::new().expires_in(MINUTE)).unwrap();
+    account.clone().delete(&tx).await.unwrap();
+    let found = Account::find_signed(&token, &tx).await;
+    check("L113", &found.unwrap().as_ref().map(Padded));
+}
+
+#[tokio::test]
+async fn signed_id__test_find_signed_record_within_expiration_time() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let account = account(&tx).await;
+    let signing = Signing::new().expires_at(tx.now() + minutes(1));
+    let found = Account::find_signed(&account.signed_id_with(&tx, signing).unwrap(), &tx).await;
+    check("L117", &found.unwrap().as_ref().map(Padded));
+}
+
+#[tokio::test]
+async fn signed_id__test_fail_to_find_signed_record_within_expiration_time() {
+    let cx = Cx::travelling(FIXTURES).await;
+    let tx = cx.tx().await;
+    let account = account(&tx).await;
+    let signing = Signing::new().expires_at(tx.now() + minutes(1));
+    let token = account.signed_id_with(&tx, signing).unwrap();
+    cx.travel(minutes(2));
+    let found = Account::find_signed(&token, &tx).await;
+    check("L123", &found.unwrap().as_ref().map(Padded));
+}
+
+#[tokio::test]
+async fn signed_id__test_find_signed_record_with_purpose() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let account = account(&tx).await;
+    let token = account.signed_id_with(&tx, Signing::new().purpose::<V1>()).unwrap();
+    let found = Account::find_signed_with(&token, Signing::new().purpose::<V1>(), &tx).await;
+    check("L127", &found.unwrap().as_ref().map(Padded));
+}
+
+#[tokio::test]
+async fn signed_id__test_fail_to_find_signed_record_with_purpose() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let account = account(&tx).await;
+    let token = account.signed_id_with(&tx, Signing::new().purpose::<V1>()).unwrap();
+    let without = Account::find_signed(&token, &tx).await;
+    check("L131", &without.unwrap().as_ref().map(Padded));
+    let other = Account::find_signed_with(&token, Signing::new().purpose::<V2>(), &tx).await;
+    check("L133", &other.unwrap().as_ref().map(Padded));
+}
+
+#[tokio::test]
+async fn signed_id__test_finding_record_from_broken_signed_id_raises_on_the_bang() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let found = Account::find_signed_or_fail("this will blow up", &tx).await;
+    check_err("L137", &found);
+}
+
+#[tokio::test]
+async fn signed_id__test_find_signed_record_with_a_bang_within_expiration_duration() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let account = account(&tx).await;
+    let token = account.signed_id_with(&tx, Signing::new().expires_in(MINUTE)).unwrap();
+    let found = Account::find_signed_or_fail(&token, &tx).await;
+    check("L143", &Padded(&found.unwrap()));
+}
+
+#[tokio::test]
+async fn signed_id__test_finding_signed_record_outside_expiration_duration_raises_on_the_bang() {
+    let cx = Cx::travelling(FIXTURES).await;
+    let tx = cx.tx().await;
+    let account = account(&tx).await;
+    let token = account.signed_id_with(&tx, Signing::new().expires_in(MINUTE)).unwrap();
+    cx.travel(minutes(2));
+    let found = Account::find_signed_or_fail(&token, &tx).await;
+    check_err("L150", &found);
+}
+
+#[tokio::test]
+async fn signed_id__test_finding_signed_record_that_has_been_destroyed_raises_on_the_bang() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let account = account(&tx).await;
+    let token = account.signed_id_with(&tx, Signing::new().expires_in(MINUTE)).unwrap();
+    account.clone().delete(&tx).await.unwrap();
+    let found = Account::find_signed_or_fail(&token, &tx).await;
+    check_err("L159", &found);
+}
+
+#[tokio::test]
+async fn signed_id__test_find_signed_record_with_bang_with_purpose() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let account = account(&tx).await;
+    let token = account.signed_id_with(&tx, Signing::new().purpose::<V1>()).unwrap();
+    let found = Account::find_signed_or_fail_with(&token, Signing::new().purpose::<V1>(), &tx).await;
+    check("L165", &Padded(&found.unwrap()));
+}
+
+#[tokio::test]
+async fn signed_id__test_find_signed_record_with_bang_with_purpose_raises() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let account = account(&tx).await;
+    let token = account.signed_id_with(&tx, Signing::new().purpose::<V1>()).unwrap();
+    let without = Account::find_signed_or_fail(&token, &tx).await;
+    check_err("L169", &without);
+    let other = Account::find_signed_or_fail_with(&token, Signing::new().purpose::<V2>(), &tx).await;
+    check_err("L173", &other);
+}
+
+#[tokio::test]
+async fn signed_id__test_fail_to_work_when_signed_id_verifier_secret_lambda_is_nil() {
+    let cx = Cx::new(&[]).await;
+    let _tx = cx.tx().await;
+    // A secret that is not there: Rails' lambda answers `nil` and `signed_id` raises
+    // `ArgumentError`; a verifier cannot be built from an empty one.
+    check_err("L195", &MessageVerifier::new(""));
+}
+
+#[tokio::test]
+async fn signed_id__test_signed_id_raises_when_activerecord_message_verifiers_has_not_been_set() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let account = account(&tx).await;
+    cx.db().set_message_verifiers(MessageVerifiers::none());
+    check_err("L211", &account.signed_id(&tx));
+}
+
+#[tokio::test]
+async fn signed_id__test_using_custom_signed_id_verifier() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let account = account(&tx).await;
+    // `model_class.signed_id_verifier = MessageVerifier.new("custom secret")`
+    let custom = MessageVerifier::new("custom secret").unwrap();
+    cx.db()
+        .set_message_verifiers(MessageVerifiers::new("secret").unwrap().for_model::<Account>(custom));
+    let found = Account::find_signed(&account.signed_id(&tx).unwrap(), &tx).await;
+    check("L218", &found.unwrap().as_ref().map(Padded));
+}
+
+#[tokio::test]
+async fn signed_id__test_on_rotation_callback_using_custom_verifier() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let account = account(&tx).await;
+    let old = MessageVerifier::new("old secret").unwrap();
+    cx.db()
+        .set_message_verifiers(MessageVerifiers::new("secret").unwrap().for_model::<Account>(old));
+    let old_signed_id = account.signed_id(&tx).unwrap();
+
+    let called = Arc::new(AtomicBool::new(false));
+    let seen = called.clone();
+    let rotated = MessageVerifier::new("new secret")
+        .unwrap()
+        .on_rotation(move || seen.store(true, Ordering::SeqCst))
+        .rotate("old secret")
+        .unwrap();
+    cx.db()
+        .set_message_verifiers(MessageVerifiers::new("secret").unwrap().for_model::<Account>(rotated));
+    if Account::find_signed(&old_signed_id, &tx).await.unwrap().is_none() {
+        panic!("the old signed id must still verify through the rotation");
+    }
+    check("L261", &called.load(Ordering::SeqCst));
+}
+
+#[tokio::test]
+async fn signed_id__test_on_rotation_callback_using_find_signed_find_signed() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let account = account(&tx).await;
+    let old = MessageVerifier::new("old secret").unwrap();
+    cx.db()
+        .set_message_verifiers(MessageVerifiers::new("secret").unwrap().for_model::<Account>(old));
+    let old_signed_id = account.signed_id(&tx).unwrap();
+    let rotated = MessageVerifier::new("new secret").unwrap().rotate("old secret").unwrap();
+    cx.db()
+        .set_message_verifiers(MessageVerifiers::new("secret").unwrap().for_model::<Account>(rotated));
+
+    let called = Arc::new(AtomicBool::new(false));
+    let seen = called.clone();
+    let signing = Signing::new().on_rotation(move || seen.store(true, Ordering::SeqCst));
+    let found = Account::find_signed_with(&old_signed_id, signing, &tx).await.unwrap();
+    check("L272", &found.as_ref().map(Padded));
+    check("L273", &called.load(Ordering::SeqCst));
+
+    called.store(false, Ordering::SeqCst);
+    let seen = called.clone();
+    let signing = Signing::new().on_rotation(move || seen.store(true, Ordering::SeqCst));
+    let found = Account::find_signed_or_fail_with(&old_signed_id, signing, &tx).await.unwrap();
+    check("L276", &Padded(&found));
+    check("L277", &called.load(Ordering::SeqCst));
+}
+
+#[tokio::test]
+async fn signed_id__test_can_get_a_signed_id_in_an_after_create() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    *FROM_CALLBACK.lock().unwrap() = None;
+    SgCallbackAccount::new().create(&tx).await.unwrap();
+    let token = FROM_CALLBACK.lock().unwrap().clone();
+    check_random_set("L287", token.as_deref());
+}
+
+// ---- token_for_test.rb ---------------------------------------------------------------------
+
+const NO_FIXTURES: &[&str] = &[];
+
+/// `User.create!(password_digest: "$2a$4$#{"x" * 22}#{"y" * 31}")`
+fn digest() -> String {
+    format!("$2a$4${}{}", "x".repeat(22), "y".repeat(31))
+}
+
+struct World {
+    user: SgUser,
+    lookup_token: String,
+    password_reset_token: String,
+}
+
+/// The test's `setup`: a user and its `:lookup` and `:password_reset` tokens.
+async fn world(tx: &Transaction<'_>) -> World {
+    let user = SgUser::new().password_digest(digest()).create(tx).await.unwrap();
+    let user = user.reload(tx).await.unwrap();
+    let lookup_token = user.generate_token_for::<Lookup, _>(tx).unwrap();
+    let password_reset_token = user.generate_token_for::<PasswordReset, _>(tx).unwrap();
+    World {
+        user,
+        lookup_token,
+        password_reset_token,
+    }
+}
+
+#[tokio::test]
+async fn token_for__test_finds_record_by_token() {
+    let cx = Cx::new(NO_FIXTURES).await;
+    let tx = cx.tx().await;
+    let w = world(&tx).await;
+    let found = SgUser::find_by_token_for::<Lookup, _>(&w.lookup_token, &tx).await;
+    check("L37", &found.unwrap());
+    let strict = SgUser::find_by_token_for_or_fail::<Lookup, _>(&w.lookup_token, &tx).await;
+    check("L38", &strict.unwrap());
+}
+
+#[tokio::test]
+async fn token_for__test_returns_nil_when_record_is_not_found() {
+    let cx = Cx::new(NO_FIXTURES).await;
+    let tx = cx.tx().await;
+    let w = world(&tx).await;
+    w.user.clone().delete(&tx).await.unwrap();
+    let found = SgUser::find_by_token_for::<Lookup, _>(&w.lookup_token, &tx).await;
+    check("L43", &found.unwrap());
+}
+
+#[tokio::test]
+async fn token_for__test_raises_on_bang_when_record_is_not_found() {
+    let cx = Cx::new(NO_FIXTURES).await;
+    let tx = cx.tx().await;
+    let w = world(&tx).await;
+    w.user.clone().delete(&tx).await.unwrap();
+    let found = SgUser::find_by_token_for_or_fail::<Lookup, _>(&w.lookup_token, &tx).await;
+    check_err("L48", &found);
+}
+
+#[tokio::test]
+async fn token_for__test_does_not_find_record_when_token_is_invalid() {
+    let cx = Cx::new(NO_FIXTURES).await;
+    let tx = cx.tx().await;
+    let _w = world(&tx).await;
+    let found = SgUser::find_by_token_for::<Lookup, _>("bad", &tx).await;
+    check("L58", &found.unwrap());
+    let strict = SgUser::find_by_token_for_or_fail::<Lookup, _>("bad", &tx).await;
+    check_err("L59", &strict);
+}
+
+#[tokio::test]
+async fn token_for__test_does_not_find_record_when_token_is_for_a_different_purpose() {
+    let cx = Cx::new(NO_FIXTURES).await;
+    let tx = cx.tx().await;
+    let w = world(&tx).await;
+    let found = SgUser::find_by_token_for::<PasswordReset, _>(&w.lookup_token, &tx).await;
+    check("L65", &found.unwrap());
+    let strict = SgUser::find_by_token_for_or_fail::<PasswordReset, _>(&w.lookup_token, &tx).await;
+    check_err("L66", &strict);
+}
+
+#[tokio::test]
+async fn token_for__test_finds_record_when_token_has_not_expired_and_embedded_data_has_not_changed() {
+    let cx = Cx::new(NO_FIXTURES).await;
+    let tx = cx.tx().await;
+    let w = world(&tx).await;
+    let found = SgUser::find_by_token_for::<PasswordReset, _>(&w.password_reset_token, &tx).await;
+    check("L72", &found.unwrap());
+}
+
+#[tokio::test]
+async fn token_for__test_does_not_find_record_when_token_has_expired() {
+    let cx = Cx::travelling(NO_FIXTURES).await;
+    let tx = cx.tx().await;
+    let w = world(&tx).await;
+    cx.travel(chrono::Duration::days(1));
+    let found = SgUser::find_by_token_for::<PasswordReset, _>(&w.password_reset_token, &tx).await;
+    check("L77", &found.unwrap());
+    let strict =
+        SgUser::find_by_token_for_or_fail::<PasswordReset, _>(&w.password_reset_token, &tx).await;
+    check_err("L78", &strict);
+}
+
+#[tokio::test]
+async fn token_for__test_tokens_do_not_expire_by_default() {
+    let cx = Cx::travelling(NO_FIXTURES).await;
+    let tx = cx.tx().await;
+    let w = world(&tx).await;
+    // `travel 1000.years`
+    cx.travel(chrono::Duration::days(365_000));
+    let found = SgUser::find_by_token_for::<Lookup, _>(&w.lookup_token, &tx).await;
+    check("L85", &found.unwrap());
+}
+
+#[tokio::test]
+async fn token_for__test_does_not_find_record_when_expires_in_is_different() {
+    let cx = Cx::new(NO_FIXTURES).await;
+    let tx = cx.tx().await;
+    let w = world(&tx).await;
+    // `User.generates_token_for :lookup, expires_in: 1.year`: the same name with another lifetime
+    // is another marker, and a token carries the lifetime it was made with.
+    let found = SgUser::find_by_token_for::<LookupForAYear, _>(&w.lookup_token, &tx).await;
+    check("L91", &found.unwrap());
+    let fresh = w.user.generate_token_for::<LookupForAYear, _>(&tx).unwrap();
+    let found = SgUser::find_by_token_for::<LookupForAYear, _>(&fresh, &tx).await;
+    check("L93", &found.unwrap());
+}
+
+#[tokio::test]
+async fn token_for__test_does_not_find_record_when_embedded_data_is_different() {
+    let cx = Cx::new(NO_FIXTURES).await;
+    let tx = cx.tx().await;
+    let w = world(&tx).await;
+    // `@user.update!(password: "new password")`: `has_secure_password` is bcrypt, which loco-orm
+    // does not do; what the row asserts is that a changed digest changes the embedded salt.
+    let new_digest = format!("$2a$4${}{}", "a".repeat(22), "b".repeat(31));
+    w.user.change().password_digest(new_digest).update(&tx).await.unwrap();
+    let found = SgUser::find_by_token_for::<PasswordReset, _>(&w.password_reset_token, &tx).await;
+    check("L100", &found.unwrap());
+    let strict =
+        SgUser::find_by_token_for_or_fail::<PasswordReset, _>(&w.password_reset_token, &tx).await;
+    check_err("L101", &strict);
+}
+
+#[tokio::test]
+async fn token_for__test_supports_json_serializable_embedded_data() {
+    let cx = Cx::new(NO_FIXTURES).await;
+    let tx = cx.tx().await;
+    let w = world(&tx).await;
+    let snapshot_token = w.user.generate_token_for::<Snapshot, _>(&tx).unwrap();
+    let found = SgUser::find_by_token_for::<Snapshot, _>(&snapshot_token, &tx).await;
+    check("L108", &found.unwrap());
+    // `@user.touch(time: @user.updated_at.advance(seconds: 1))`
+    let later = w.user.updated_at.unwrap().and_utc() + chrono::Duration::seconds(1);
+    w.user.touch_at(later, &tx).await.unwrap();
+    let found = SgUser::find_by_token_for::<Snapshot, _>(&snapshot_token, &tx).await;
+    check("L110", &found.unwrap());
+}
+
+#[tokio::test]
+async fn token_for__test_finds_record_through_relation() {
+    let cx = Cx::new(NO_FIXTURES).await;
+    let tx = cx.tx().await;
+    let w = world(&tx).await;
+    let found = SgUser::query().find_by_token_for::<Lookup, _>(&w.lookup_token, &tx).await;
+    check("L114", &found.unwrap());
+    let none = SgUser::query().none().find_by_token_for::<Lookup, _>(&w.lookup_token, &tx).await;
+    check("L115", &none.unwrap());
+}
+
+#[tokio::test]
+async fn token_for__test_subclasses_can_redefine_tokens() {
+    let cx = Cx::new(NO_FIXTURES).await;
+    let tx = cx.tx().await;
+    let w = world(&tx).await;
+    // `Class.new(User) { generates_token_for :lookup }`: a second model over the same table.
+    let sub = SgUserSub::find(w.user.id.get(), &tx).await.unwrap();
+    let sub_token = sub.generate_token_for::<SubLookup, _>(&tx).unwrap();
+    let found = SgUserSub::find_by_token_for::<SubLookup, _>(&sub_token, &tx).await;
+    check("L133", &found.unwrap());
+    let old = SgUserSub::find_by_token_for::<SubLookup, _>(&w.lookup_token, &tx).await;
+    check("L134", &old.unwrap());
+    let parent = SgUser::find_by_token_for::<Lookup, _>(&sub_token, &tx).await;
+    check("L135", &parent.unwrap());
+}
+
+#[tokio::test]
+async fn token_for__test_finds_record_with_a_custom_primary_key() {
+    let cx = Cx::new(NO_FIXTURES).await;
+    let tx = cx.tx().await;
+    let w = world(&tx).await;
+    let auth_token = w.user.auth_token.clone().unwrap();
+    let keyed = SgUserByToken::find(auth_token, &tx).await.unwrap();
+    let token = keyed.generate_token_for::<KeyedLookup, _>(&tx).unwrap();
+    let found = SgUserByToken::find_by_token_for::<KeyedLookup, _>(&token, &tx).await;
+    check("L145", &found.unwrap());
+    let other = SgUserByToken::find_by_token_for::<KeyedLookup, _>(&w.lookup_token, &tx).await;
+    check("L146", &other.unwrap());
+}
+
+#[tokio::test]
+async fn token_for__test_finds_record_with_a_composite_primary_key() {
+    let cx = Cx::new(NO_FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Cpk::Book.create!(id: [1, 3], shop_id: 2)`
+    let book = CpkBook::new().author_id(1).id(3).shop_id(2).create(&tx).await.unwrap();
+    let token = book.generate_token_for::<BookTest, _>(&tx).unwrap();
+    let found = CpkBook::find_by_token_for::<BookTest, _>(&token, &tx).await;
+    check("L153", &found.unwrap());
+}

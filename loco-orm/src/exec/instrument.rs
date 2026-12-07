@@ -71,9 +71,26 @@ pub struct Hooks {
     query_logs: RwLock<Option<Arc<crate::query_logs::Active>>>,
     /// The column lists of a table's unique, non-partial, non-expression indexes.
     index_cache: std::sync::Mutex<std::collections::HashMap<String, Arc<Vec<Vec<String>>>>>,
+    /// The pool's signing verifiers (D241).
+    verifiers: RwLock<Arc<super::MessageVerifiers>>,
 }
 
 impl Hooks {
+    pub fn set_verifiers(&self, verifiers: super::MessageVerifiers) {
+        let verifiers = Arc::new(verifiers);
+        match self.verifiers.write() {
+            Ok(mut slot) => *slot = verifiers,
+            Err(poisoned) => *poisoned.into_inner() = verifiers,
+        }
+    }
+
+    pub fn verifiers(&self) -> Arc<super::MessageVerifiers> {
+        match self.verifiers.read() {
+            Ok(slot) => slot.clone(),
+            Err(poisoned) => poisoned.into_inner().clone(),
+        }
+    }
+
     pub fn target_verified(&self, key: &str) -> bool {
         match self.verified_targets.lock() {
             Ok(set) => set.contains(key),

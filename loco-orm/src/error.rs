@@ -560,6 +560,9 @@ pub enum Error {
         limit: usize,
         given: usize,
     },
+    /// A signed message did not verify (Rails `ActiveSupport::MessageVerifier::InvalidSignature`,
+    /// D241): `mismatched digest`, `mismatched purpose`, `expired` or `invalid message`.
+    InvalidSignature(&'static str),
     /// A reflection asked for the primary key of a model that has none (Rails
     /// `ActiveRecord::UnknownPrimaryKey`: "Unknown primary key for table edges in model Edge.").
     UnknownPrimaryKey {
@@ -703,6 +706,7 @@ impl Error {
             Self::UnfilteredWrite { .. } => "unfiltered_write",
             Self::TooManyRecords { .. } => "too_many_records",
             Self::UnknownPrimaryKey { .. } => "unknown_primary_key",
+            Self::InvalidSignature(_) => "invalid_signature",
             Self::NestedNotFound { .. } => "not_found",
             Self::Unsupported { .. } => "unsupported",
             Self::Irreversible { .. } => "irreversible",
@@ -793,6 +797,7 @@ impl fmt::Display for Error {
                 owner_id,
                 ..
             } => write!(f, "Couldn't find {model} with ID={id} for {owner} with ID={owner_id}"),
+            Self::InvalidSignature(reason) => f.write_str(reason),
             Self::UnknownPrimaryKey { model, table } => {
                 write!(f, "Unknown primary key for table {table} in model {model}.")
             }
