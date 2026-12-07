@@ -1434,6 +1434,7 @@ ruby = "test_dangerous_association_name_raises_ArgumentError"
 class = "BelongsToAssociationsTest"
 kind = "test"
 status = "compile-fail"
+tags = ["d212:was:compile-fail"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_belongs_to_works_with_model_called_record"
@@ -1614,7 +1615,8 @@ area = "associations"
 ruby = "test_composite_primary_key_malformed_association_class"
 class = "BelongsToAssociationsTest"
 kind = "test"
-status = "compile-fail"
+status = "port"
+tags = ["d212:was:compile-fail", "gap:composite-key-relations"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_composite_primary_key_malformed_association_owner_class"
@@ -1623,7 +1625,8 @@ area = "associations"
 ruby = "test_composite_primary_key_malformed_association_owner_class"
 class = "BelongsToAssociationsTest"
 kind = "test"
-status = "compile-fail"
+status = "port"
+tags = ["d212:was:compile-fail", "gap:composite-key-relations"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_association_with_query_constraints_assigns_id_on_replacement"

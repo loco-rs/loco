@@ -1,0 +1,8 @@
+error[E0599]: no method named `club` found for struct `NewMember<State>` in the current scope
+  --> tests/ui/associations__has_one_through_associations__test_uninitialized_has_one_through_should_return_nil_for_unsaved_record.rs:28:27
+   |
+20 | #[model(table = "members")]
+   | --------------------------- method `club` not found for this struct
+...
+28 |     let _ = Member::new().club();
+   |                           ^^^^ method not found in `NewMember<()>`

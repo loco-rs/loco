@@ -490,7 +490,8 @@ area = "associations"
 ruby = "test_nested_has_many_through_writers_should_raise_error"
 class = "NestedThroughAssociationsTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
+tags = ["d212:was:compile-fail", "gap:nested-through-writer-mapping"]
 
 [[test]]
 id = "associations__nested_through_associations__test_nested_has_one_through_writers_should_raise_error"
@@ -499,7 +500,8 @@ area = "associations"
 ruby = "test_nested_has_one_through_writers_should_raise_error"
 class = "NestedThroughAssociationsTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
+tags = ["d212:was:compile-fail", "gap:nested-through-writer-mapping"]
 
 [[test]]
 id = "associations__nested_through_associations__test_nested_has_many_through_with_conditions_on_through_associations"

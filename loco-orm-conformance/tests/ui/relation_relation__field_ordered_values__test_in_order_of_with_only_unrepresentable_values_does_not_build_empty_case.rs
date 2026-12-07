@@ -1,0 +1,37 @@
+// relation/field_ordered_values_test.rb:155 `Book.in_order_of(:nullable_status, [:bogus])`. An enum column is ordered by values of its enum type, so a key the
+// enum does not have is not a variant.
+
+use loco_orm::prelude::*;
+
+#[model(table = "posts")]
+pub struct Post {
+    pub id: Id<Post>,
+    pub title: Option<String>,
+    pub body: Option<String>,
+    pub author_id: Option<i64>,
+}
+
+#[model(table = "topics")]
+pub struct Topic {
+    pub id: Id<Topic>,
+    pub title: Option<String>,
+}
+
+#[db_enum(int)]
+pub enum Status {
+    Single = 0,
+    Married = 1,
+}
+
+#[model(table = "books")]
+pub struct Book {
+    pub id: Id<Book>,
+    pub nullable_status: Option<Status>,
+}
+
+fn order() -> Query<Book> {
+    Book::query().in_order_of(Book::nullable_status, [Some(Status::Bogus)])
+}
+
+fn main() {}
+// probe-expects: E0599

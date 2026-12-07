@@ -1,0 +1,17 @@
+error[E0277]: column `topic::id` is `Id<Topic>`; it cannot be compared with `Topic`
+  --> tests/ui/relation_finder__test_exists_passing_active_record_object_is_not_permitted.rs:21:29
+   |
+21 |     Topic::filter(Topic::id.eq(topic)).exists(db).await
+   |                             ^^ expected `Id<Topic>` or an expression of that type
+   |
+help: the trait `topic::__id_operand<(Topic, _)>` is not implemented for `Topic`
+  --> tests/ui/relation_finder__test_exists_passing_active_record_object_is_not_permitted.rs:15:1
+   |
+15 | pub struct Topic {
+   | ^^^^^^^^^^^^^^^^
+note: required by a bound in `topic::id::eq`
+  --> tests/ui/relation_finder__test_exists_passing_active_record_object_is_not_permitted.rs:14:1
+   |
+14 | #[model(table = "topics")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `id::eq`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

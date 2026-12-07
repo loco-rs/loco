@@ -1,0 +1,25 @@
+// batches_test.rb:57 `Post.select(:title).find_each(batch_size: 1)` raises `ArgumentError` (select without the primary key). A
+// partial select is a `Select`, not a `Query`: batching is not defined on it, so the call does not compile.
+
+use loco_orm::prelude::*;
+
+#[model(table = "posts")]
+pub struct Post {
+    pub id: Id<Post>,
+    pub title: Option<String>,
+    pub body: Option<String>,
+    pub author_id: Option<i64>,
+}
+
+#[model(table = "topics")]
+pub struct Topic {
+    pub id: Id<Topic>,
+    pub title: Option<String>,
+}
+
+async fn each(db: &Db) -> Result<()> {
+    Post::query().select(Post::title).find_each(1, db, |_| Ok(())).await
+}
+
+fn main() {}
+// probe-expects: E0599

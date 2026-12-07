@@ -1,0 +1,8 @@
+error[E0599]: no associated function or constant named `monkeys` found for struct `Post` in the current scope
+  --> tests/ui/associations__eager__test_eager_with_invalid_association_reference.rs:12:30
+   |
+ 7 | pub struct Post {
+   | --------------- associated function or constant `monkeys` not found for this struct
+...
+12 |     Post::query().with(Post::monkeys).find(Id::new(6), db).await
+   |                              ^^^^^^^ associated function or constant not found in `Post`
