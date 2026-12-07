@@ -384,6 +384,7 @@ pub mod ij;
 pub mod ab;
 
 pub mod ds;
+pub mod au;
 
 /// Rails models with associations (unit Q5), over the same tables as the skeletons.
 ///

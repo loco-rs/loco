@@ -1,0 +1,20 @@
+error[E0308]: mismatched types
+  --> tests/ui/au_callback_signature.rs:10:65
+   |
+ 9 | #[model(table = "au_posts")]
+   | ---------------------------- arguments to this enum variant are incorrect
+10 | #[has_many(readers: Reader, foreign_key = post_id, before_add = note)]
+   |                                                                 ^^^^ expected fn pointer, found fn item
+   |
+   = note: expected fn pointer `for<'a, 'b> fn(Owner<'a, Post>, Member<'b, Reader>) -> std::result::Result<(), loco_orm::Error>`
+                 found fn item `for<'a, 'b> fn(&'a Post, &'b Reader) -> std::result::Result<(), loco_orm::Error> {note}`
+help: the type constructed contains `for<'a, 'b> fn(&'a Post, &'b Reader) -> std::result::Result<(), loco_orm::Error> {note}` due to the type of the argument passed
+  --> tests/ui/au_callback_signature.rs:9:1
+   |
+ 9 | #[model(table = "au_posts")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+10 | #[has_many(readers: Reader, foreign_key = post_id, before_add = note)]
+   |                                                                 ---- this argument influences the type of `Some`
+note: tuple variant defined here
+  --> $RUST/core/src/option.rs
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

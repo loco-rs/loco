@@ -4300,6 +4300,69 @@ Pin::query().with(Pin::target).all(db).await?;                // pin.target(): O
 
 A key without a kind, or a kind without a key, is `Error::Decode`; an empty kind with a NULL key reads as no reference (Rails reads `sponsorable_type: ""` as nil). `#[has_many(pins: Pin, as = target, dependent = nullify)]` clears both columns of the target's pins when the owner is deleted; it needs the target's field to be optional, which the compiler checks. `tests/pl_features.rs` runs this page on SQLite and Postgres (`guide_preloader_page`, `guide_optional_morph_page`).
 
+## 110. `through` in a graph, where an autosave runs, association callbacks (AU, D209)
+
+A parent saved after children were built in memory is a `Graph` carrying the unsaved children (§51): a record is a row and an
+association is a query, so there is no in-memory target for `save` to discover, and the caller says which children belong to the
+save. A `has_many … through` over one plain link is attached with `Graph::through`. The target is saved as `has_many` saves it
+(a new one is inserted, a stored one is linked as it is, or saved with its changes under a new owner or an `autosave` relation), and
+the join row that links the two is written in the same save with both keys:
+
+```rust,ignore
+// post.people = [person]; post.save
+let post = Graph::create(Post::new().title("Hello"))
+    .through(Post::people, Person::new().name("Sean"))
+    .save(db)
+    .await?;                      // INSERT posts, INSERT people, INSERT readers (post_id, person_id)
+
+Graph::of(&post).through(Post::people, Graph::of(&sean)).save(db).await?;   // linked once, however often it is saved
+Graph::of(&post).through_with(Post::people, Person::new().name("Bob"), Reader::new().skimmer(true)).save(db).await?;
+Graph::of(&post).through(Post::people, Destroy(sean)).save(db).await?;     // the join rows go, the person stays
+```
+
+The join record's own rules count: when `Reader` (or `Categorization`) is invalid the save fails with `Error::Validation` and
+`ValidationErrors` says `Readers is invalid` (Rails' `RecordInvalid`, `Categorizations is invalid`); nothing is written. What a
+graph does not say is in memory: the size of an unsaved `categorizations`, a through read from an owner that has no row, or a
+callback that builds a child for the save to insert. Those rows are known gaps (`association-target-memory`,
+`through-unsaved-owner`, `callback-built-children`), not a different spelling.
+
+**Where an autosave runs.** Rails saves a `has_one` / `has_many` as an `after_create` / `after_update` callback at the position the
+association is declared, so a callback declared before it sees the child unsaved and one declared after sees it saved. A chain
+callback is sync and has no executor, so the position is a marker: `Chain::autosave(Eye::iris)` stands where `has_one :iris` stands,
+and a `Graph` save runs that relation's attached records there. A relation with no marker is saved after the whole chain, and
+`after_save` always follows the autosave.
+
+```rust,ignore
+impl Callbacks for Eye {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain
+            .after_create(|_| { trace("create: before iris"); Ok(()) })
+            .autosave(Eye::iris)
+            .after_create(|_| { trace("create: after iris"); Ok(()) });
+    }
+}
+// create: before iris, (the iris is inserted), create: after iris
+```
+
+**Association callbacks.** `before_add`, `after_add`, `before_remove` and `after_remove` of a `has_many` (and a habtm) are typed
+functions on the relation, `fn(Owner<Source>, Member<Target>) -> Result<()>`. `Owner::New` is an owner that has no row yet (the owner of a
+`Graph::create` attachment) and `Member::New` a record that has no row yet; `Owner::Stored(&row)` / `Member::Stored(&row)` are stored ones (Rails
+tells them apart by `id.nil?`). A `before_*` that returns `Err` aborts that operation, and the transaction it runs in is undone; so does
+an `after_add` that fails, because the write and its `after_add` are one transaction. They run on the writers (`create`, `push`, `delete`,
+`destroy`, `destroy_many`, `destroy_all`, `clear`, `replace`, `set_ids`, on `has_many`, through and habtm) and on a `Graph`
+(`has_many`, `through`, `habtm`; a `Destroy` under an `autosave` relation is a remove).
+
+```rust,ignore
+#[has_many(watchers: Reader, foreign_key = post_id, autosave, before_add = note_before_add, after_remove = note_after_remove)]
+fn note_before_add(owner: Owner<'_, Post>, member: Member<'_, Reader>) -> Result<()> { /* Err(Error::aborted::<Post>(Op::Create)) vetoes */ }
+```
+
+Rails runs the add callbacks at `build`. A `Graph::create` attachment under a new owner runs both at the attach, at the start of `save`
+and before anything is written, with `Owner::New` and `Member::New` (a stored record attached is `Member::Stored`); under a stored owner
+`before_add` runs before the child's insert and `after_add` after it. `Graph::attached(rel)` counts what a graph holds under a relation
+(`category.categorizations.size` of the join records a through attach builds) before it is saved.
+
+`tests/au_features.rs` runs this page on SQLite and Postgres (`guide_example` and the checks around it), with the statements as sent snapshotted.
 ## 116. Transaction options, timeouts, lazy transactions (TO, D216)
 
 `Db::transaction_with(options, block)` and `Db::begin_with(options)` take a `TxOptions`. The

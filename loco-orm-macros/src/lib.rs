@@ -672,6 +672,9 @@ struct RelationDecl {
     /// `size(min = n, max = m)` (D221): `validates_size_of` over the association; checked by
     /// `valid_with(Relation.holding(..))`.
     size: Option<(Option<Expr>, Option<Expr>)>,
+    /// `before_add` / `after_add` / `before_remove` / `after_remove = f`: a typed
+    /// `fn(&Owner, Member<Target>) -> Result<()>` run around a collection's writes (D209).
+    callbacks: Vec<(&'static str, Expr)>,
     /// `nested(allow_destroy, limit = n, reject_if = f, update_only, index_errors)` (D124).
     nested: Option<NestedDecl>,
     /// `counter_cache = field`: the parent's count column (§6.6).
@@ -782,6 +785,7 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
         autosave: None,
         validate: None,
         size: None,
+        callbacks: Vec::new(),
         nested: None,
         counter_cache: None,
         scope: None,
@@ -984,6 +988,17 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                     decl.autosave = Some(true);
                 }
                 decl.nested = Some(nested);
+            }
+            "before_add" | "after_add" | "before_remove" | "after_remove"
+                if matches!(kind, RelationKind::HasMany | RelationKind::Habtm) =>
+            {
+                let which = match name.as_str() {
+                    "before_add" => "BEFORE_ADD",
+                    "after_add" => "AFTER_ADD",
+                    "before_remove" => "BEFORE_REMOVE",
+                    _ => "AFTER_REMOVE",
+                };
+                decl.callbacks.push((which, value));
             }
             "counter_cache" if matches!(kind, RelationKind::BelongsTo | RelationKind::HasMany) => {
                 // a bare `counter_cache` on a `has_many` is `counter_cache: true`: the owner's
@@ -3767,6 +3782,18 @@ impl<'a> Generator<'a> {
                 Some(flag) => quote!(::core::option::Option::Some(#flag)),
                 None => quote!(::core::option::Option::None),
             };
+            let callback_consts: Vec<Tokens> = relation
+                .callbacks
+                .iter()
+                .map(|(which, f)| {
+                    let which = Ident::new(which, f.span());
+                    quote! {
+                        const #which: ::core::option::Option<
+                            fn(#p::Owner<'_, #model>, #p::Member<'_, #target>) -> #p::Result<()>,
+                        > = ::core::option::Option::Some(#f);
+                    }
+                })
+                .collect();
             let deprecated = relation.deprecated;
             let autosave_opt = opt(relation.autosave);
             let validate_opt = opt(relation.validate);
@@ -3823,6 +3850,7 @@ impl<'a> Generator<'a> {
                     const VALIDATE: ::core::option::Option<bool> = #validate_opt;
                     const SIZE_MIN: ::core::option::Option<usize> = #size_min;
                     const SIZE_MAX: ::core::option::Option<usize> = #size_max;
+                    #(#callback_consts)*
                     fn hops() -> ::std::vec::Vec<#p::Hop> {
                         #hops
                     }
@@ -3900,6 +3928,7 @@ impl<'a> Generator<'a> {
                             impl #p::ThroughJoin for #name {
                                 type Via = #via;
                                 type Join = <#through as #p::Relation>::Target;
+                                const THROUGH: &'static str = <#through as #p::Relation>::NAME;
                                 const DEPENDENT: ::core::option::Option<#p::Dependent> = #dependent;
                                 #counter
                             }

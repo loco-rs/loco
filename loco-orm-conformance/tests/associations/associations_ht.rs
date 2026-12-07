@@ -491,15 +491,6 @@ async fn associations__has_many_through_associations__test_delete_through_belong
     unreachable!("known gap: callback-chain");
 }
 
-/// `before_add` / `after_add` / `before_remove` / `after_remove` are not declared on a collection.
-#[tokio::test]
-async fn associations__has_many_through_associations__test_association_callback_ordering() {
-    if gap("association-callbacks") {
-        return;
-    }
-    unreachable!("known gap: association-callbacks");
-}
-
 /// `author.comments.ratings.to_sql`: `related` of a through answers a `Query` of the target, which has no association of its own.
 #[tokio::test]
 async fn associations__has_many_through_associations__test_merge_join_association_with_has_many_through_association_proxy() {
@@ -554,51 +545,6 @@ async fn associations__has_many_through_associations__test_has_many_through_with
     unreachable!("known gap: through-alias");
 }
 
-/// `Category.create!(authors: [..])`: `Graph::has_many` takes `R: Owns`, the macro emits `Owns` only for a relation without `through`, so a through collection cannot join a graph.
-#[tokio::test]
-async fn associations__has_many_through_associations__test_create_bang_should_raise_exception_when_join_record_has_errors() {
-    if gap("autosave-through") {
-        return;
-    }
-    unreachable!("known gap: autosave-through");
-}
-
-/// as `..create_bang_should_raise_exception_when_join_record_has_errors`.
-#[tokio::test]
-async fn associations__has_many_through_associations__test_save_bang_should_raise_exception_when_join_record_has_errors() {
-    if gap("autosave-through") {
-        return;
-    }
-    unreachable!("known gap: autosave-through");
-}
-
-/// as `..create_bang_should_raise_exception_when_join_record_has_errors`.
-#[tokio::test]
-async fn associations__has_many_through_associations__test_save_returns_falsy_when_join_record_has_errors() {
-    if gap("autosave-through") {
-        return;
-    }
-    unreachable!("known gap: autosave-through");
-}
-
-/// two unsaved sections reached from two unsaved parents (`Seminar`, `Session`): a `Graph` is a tree, one record cannot be a child of two graphs.
-#[tokio::test]
-async fn associations__has_many_through_associations__test_circular_autosave_association_correctly_saves_multiple_records() {
-    if gap("graph-shared-parent") {
-        return;
-    }
-    unreachable!("known gap: graph-shared-parent");
-}
-
-/// `before_add` / `after_add` on a collection are not declared.
-#[tokio::test]
-async fn associations__has_many_through_associations__test_child_is_visible_to_join_model_in_add_association_callbacks() {
-    if gap("association-callbacks") {
-        return;
-    }
-    unreachable!("known gap: association-callbacks");
-}
-
 /// `Sharded::BlogPost has_many :tags, through:` over `query_constraints`.
 #[tokio::test]
 async fn associations__has_many_through_associations__test_post_has_many_tags_through_association_with_composite_query_constraints() {
@@ -635,15 +581,6 @@ async fn associations__has_many_through_associations__test_cpk_association_build
     unreachable!("known gap: composite-key-relations");
 }
 
-/// `Category.create(name: "Fishing", authors: [Author.first])` with an invalid join record.
-#[tokio::test]
-async fn associations__has_many_through_associations__test_create_should_not_raise_exception_when_join_record_has_errors() {
-    if gap("autosave-through") {
-        return;
-    }
-    unreachable!("known gap: autosave-through");
-}
-
 /// `Club.has_many :special_favorites, through: :distinct_memberships` (`-> { distinct }`): the
 /// head's scope only gives a `distinct`; a link before it does not.
 #[tokio::test]
@@ -656,11 +593,3 @@ async fn associations__has_many_through_associations__test_has_many_through_with
     check("L1474", &distinct);
 }
 
-/// `post.people = [person]` on a new post, then `post.save`.
-#[tokio::test]
-async fn associations__has_many_through_associations__test_both_parent_ids_set_when_saving_new() {
-    if gap("autosave-through") {
-        return;
-    }
-    unreachable!("known gap: autosave-through");
-}

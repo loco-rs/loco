@@ -9,6 +9,9 @@ use crate::common::{gap, relation};
 use loco_orm::has_inverse;
 use loco_orm_conformance::ar::assoc::f1::{Post as F1Post, Reader as F1Reader};
 use loco_orm_conformance::ar::assoc::h3::{HMinivan, HSpeedometer};
+use loco_orm_conformance::ar::au::{
+    count_of, take_log, AuCallbackBulb, AuCar, AuContract, AuFirm, AuTire,
+};
 use loco_orm_conformance::ar::assoc::sd::{SdCollege, SdStudent};
 use loco_orm_conformance::ar::hm::*;
 use loco_orm_conformance::ar::assoc::hb::{ExtPost, NamedExtension};
@@ -772,12 +775,20 @@ async fn associations__has_many_associations__test_with_polymorphic_has_many_wit
 }
 
 #[tokio::test]
-async fn associations__has_many_associations__test_dont_call_save_callbacks_twice_on_has_many() {
-    // Rails L2669: association-state
-    if gap("association-state") {
-        return;
-    }
-    unreachable!("known gap: association-state");
+async fn associations__has_many_associations__test_dont_call_save_callbacks_twice_on_has_many(
+) {
+    // `firm.contracts.create!`: the contract's `before_save` and `after_save` run once each.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = AuFirm::find(1, &tx).await.expect("ok");
+    take_log();
+    firm.assoc(AuFirm::contracts)
+        .create(AuContract::new(), &tx)
+        .await
+        .expect("ok");
+    let ran = take_log();
+    check("L2673", &count_of(&ran, "hi"));
+    check("L2674", &count_of(&ran, "bye"));
 }
 
 #[tokio::test]
@@ -866,11 +877,21 @@ async fn associations__has_many_associations__test_passes_custom_context_validat
 #[tokio::test]
 async fn associations__has_many_associations__test_associations_autosaves_when_object_is_already_persisted(
 ) {
-    // Rails L2932: autosave
-    if gap("autosave") {
-        return;
-    }
-    unreachable!("known gap: autosave");
+    // `Car.create!(name: "honda") { |c| c.bulbs << bulb; c.tires << tire }`: stored records
+    // attached to a new owner are linked and saved by the one save (D209).
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let bulb = HmBulb::new().name("defaulty").create(&tx).await.expect("ok");
+    let tire = AuTire::new().create(&tx).await.expect("ok");
+    let car = Graph::create(AuCar::new().name("honda"))
+        .has_many(AuCar::bulbs, Graph::of(&bulb))
+        .has_many(AuCar::tires, Graph::of(&tire))
+        .save_saved(&tx)
+        .await
+        .expect("ok");
+    check("L2941", &car.saved_change_to(AuCar::name));
+    check("L2943", &car.related(AuCar::bulbs).count(&tx).await.unwrap());
+    check("L2944", &car.related(AuCar::tires).count(&tx).await.unwrap());
 }
 
 #[tokio::test]
@@ -886,21 +907,31 @@ async fn associations__has_many_associations__test_association_size_calculation_
 #[tokio::test]
 async fn associations__has_many_associations__test_prevent_double_insertion_of_new_object_when_the_parent_association_loaded_in_the_after_save_callback(
 ) {
-    // Rails L3036: autosave
-    if gap("autosave") {
-        return;
-    }
-    unreachable!("known gap: autosave");
+    // The bulb's `after_save` hook reads the car's bulbs (`record.car.bulbs.load`) inside the
+    // write; the bulb is inserted once.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let car = AuCar::new().create(&tx).await.expect("car");
+    car.assoc(AuCar::callback_bulbs)
+        .create(AuCallbackBulb::new(), &tx)
+        .await
+        .expect("bulb");
+    check("L3043", &car.related(AuCar::callback_bulbs).count(&tx).await.expect("count"));
 }
 
 #[tokio::test]
 async fn associations__has_many_associations__test_prevent_double_firing_the_before_save_callback_of_new_object_when_the_parent_association_saved_in_the_callback(
 ) {
-    // Rails L3047: autosave
-    if gap("autosave") {
-        return;
-    }
-    unreachable!("known gap: autosave");
+    // The bulb's hook saves its car; `car.bulbs.create!` runs the hook once.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let car = AuCar::new().create(&tx).await.expect("car");
+    take_log();
+    car.assoc(AuCar::callback_bulbs)
+        .create(AuCallbackBulb::new(), &tx)
+        .await
+        .expect("bulb");
+    check("L3055", &count_of(&take_log(), "bulb saved the car"));
 }
 
 #[tokio::test]
