@@ -560,6 +560,9 @@ pub async fn unique_taken<M: Model, E: Executor>(
         };
         ast.and_filter(same(name, value, false));
     }
+    if let Some(conditions) = &spec.conditions {
+        ast.and_filter(conditions.clone());
+    }
     crate::query::exists_rows::<E>(ast, false, db).await
 }
 

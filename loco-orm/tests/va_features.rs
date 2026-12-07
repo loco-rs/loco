@@ -75,7 +75,23 @@ pub struct Item {
     pub label: String,
 }
 
-const SQLITE_DDL: [&str; 4] = [
+/// `validates_uniqueness_of :title, conditions: -> { where(approved: true) }`: only approved
+/// rows count, whatever the new row's own `approved`.
+#[model(table = "va_topics")]
+pub struct Topic {
+    pub id: Id<Topic>,
+    #[validate(unique(conditions = approved_only))]
+    pub title: String,
+    pub approved: bool,
+}
+
+fn approved_only(_: &Draft<'_, Topic>) -> Cond<Topic> {
+    Topic::approved.eq(true)
+}
+
+const SQLITE_DDL: [&str; 5] = [
+    "CREATE TABLE va_topics (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, \
+     approved INTEGER NOT NULL)",
     "CREATE TABLE va_owners (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
     "CREATE TABLE va_items (id INTEGER PRIMARY KEY AUTOINCREMENT, owner_id INTEGER NOT NULL, \
      label TEXT NOT NULL)",
@@ -84,7 +100,9 @@ const SQLITE_DDL: [&str; 4] = [
      starts INTEGER NOT NULL, ends INTEGER NOT NULL, note TEXT)",
 ];
 
-const POSTGRES_DDL: [&str; 8] = [
+const POSTGRES_DDL: [&str; 10] = [
+    "DROP TABLE IF EXISTS va_topics",
+    "CREATE TABLE va_topics (id bigserial PRIMARY KEY, title text NOT NULL, approved boolean NOT NULL)",
     "DROP TABLE IF EXISTS va_items",
     "DROP TABLE IF EXISTS va_owners",
     "CREATE TABLE va_owners (id bigserial PRIMARY KEY, name text NOT NULL)",
@@ -196,12 +214,28 @@ async fn associated_validation(db: &Db) -> Result<()> {
     Ok(())
 }
 
+/// `unique(conditions = f)`: the rows that count are those the condition selects.
+async fn unique_conditions(db: &Db) -> Result<()> {
+    Topic::new().title("I'm a topic").approved(true).create(db).await?;
+    Topic::new().title("I'm an unapproved topic").approved(false).create(db).await?;
+    let taken = Topic::new().title("I'm a topic").approved(true);
+    assert_eq!(taken.validate_with(db).await.is_err(), true);
+    let unapproved = Topic::new().title("I'm an unapproved topic").approved(false);
+    assert!(unapproved.validate_with(db).await.is_ok());
+    // The condition is the rule's, not the new row's: an unapproved duplicate of an approved
+    // title is still taken.
+    let dup = Topic::new().title("I'm a topic").approved(false);
+    assert!(dup.validate_with(db).await.is_err());
+    Ok(())
+}
+
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
     generated_uuid_key(db).await?;
     associated_validation(db).await?;
+    unique_conditions(db).await?;
     guide_model_validate(db).await?;
     // Field rules and the model-level validator both report, field rules first.
     let both = booking!(3, 1).note("x").create(db).await.unwrap_err();
@@ -285,6 +319,7 @@ async fn postgres() -> Result<()> {
         "DROP TABLE va_notes",
         "DROP TABLE va_items",
         "DROP TABLE va_owners",
+        "DROP TABLE va_topics",
     ] {
         raw::execute(statement).run(&db).await?;
     }

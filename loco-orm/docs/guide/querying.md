@@ -4278,3 +4278,7 @@ generates is `#[key] #[column(generate = Uuid::new_v4)] pub id: Uuid`.
 
 `tests/va_features.rs` runs this page on SQLite and Postgres (`guide_model_validate`,
 `associated_validation`, `generated_uuid_key`).
+
+`unique(conditions = f)` is Rails' `conditions: -> { where(approved: true) }`: `f` takes the draft
+(`fn(&Draft<Topic>) -> Cond<Topic>`) and only the rows it selects can make the value taken.
+`unique_conditions` in `tests/va_features.rs` runs it.

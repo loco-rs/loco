@@ -272,6 +272,15 @@ pub struct UniqueSpec<'a> {
     pub case_insensitive: bool,
     /// `allow_null`: a NULL value is not checked.
     pub allow_null: bool,
+    /// `conditions = f` (D221): only rows matching this count.
+    pub conditions: Option<crate::ast::Node>,
+}
+
+/// A condition as the node a [`UniqueSpec`] carries.
+#[doc(hidden)]
+#[must_use]
+pub fn cond_node<M>(cond: crate::expr::Cond<M>) -> crate::ast::Node {
+    cond.node()
 }
 
 /// The column's database name, for `unique(scope = ..)`.

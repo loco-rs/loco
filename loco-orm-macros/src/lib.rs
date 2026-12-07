@@ -1174,6 +1174,9 @@ fn parse_validate(
                 query = true;
                 let mut scope: Vec<Ident> = Vec::new();
                 let (mut ci, mut allow_null, mut message) = (false, false, None);
+                // `conditions = f` (D221): `f: fn(&Draft<Self>) -> Cond<Self>` limits the rows
+                // that count (Rails `conditions: -> { where(approved: true) }`).
+                let mut conditions: Option<syn::Path> = None;
                 if let Meta::List(list) = &meta {
                     let pairs =
                         list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
@@ -1183,6 +1186,15 @@ fn parse_validate(
                             Meta::Path(path) if path.is_ident("allow_null") => allow_null = true,
                             Meta::NameValue(pair) if pair.path.is_ident("message") => {
                                 message = Some(string_value(&pair.value)?);
+                            }
+                            Meta::NameValue(pair) if pair.path.is_ident("conditions") => {
+                                let Expr::Path(path) = &pair.value else {
+                                    return Err(Error::new(
+                                        pair.value.span(),
+                                        "`conditions` takes the path of a `fn(&Draft<Self>) -> Cond<Self>`",
+                                    ));
+                                };
+                                conditions = Some(path.path.clone());
                             }
                             Meta::NameValue(pair) if pair.path.is_ident("scope") => {
                                 let items: Vec<&Expr> = match &pair.value {
@@ -1207,12 +1219,18 @@ fn parse_validate(
                                 return Err(Error::new(
                                     pair.span(),
                                     "expected `scope = column`, `scope = (a, b)`, \
-                                     `case_insensitive`, `allow_null` or `message = \"..\"`",
+                                     `case_insensitive`, `allow_null`, `conditions = f` or `message = \"..\"`",
                                 ));
                             }
                         }
                     }
                 }
+                let conditions_tokens = match &conditions {
+                    Some(path) => quote! {
+                        ::core::option::Option::Some(#p::validate::cond_node(#path(__d)))
+                    },
+                    None => quote!(::core::option::Option::None),
+                };
                 let add = match message {
                     Some(message) => {
                         quote! { __e.add_kind_with(#col, #p::error::ErrorKind::Taken, #message); }
@@ -1225,6 +1243,7 @@ fn parse_validate(
                         scope: &[#(#p::validate::column_name(Self::#scope)),*],
                         case_insensitive: #ci,
                         allow_null: #allow_null,
+                        conditions: #conditions_tokens,
                     };
                     if #p::__private::unique_taken::<Self, _>(__d, __db, &__spec).await? {
                         #add
