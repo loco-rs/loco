@@ -8,23 +8,41 @@ use loco_orm_conformance::prelude::*;
 
 /// `fixtures :members, :organizations, :projects, :developers, :companies, :clubs, :memberships`
 /// (`has_one_through_disable_joins_associations_test.rb:15`).
-const FIXTURES: &[&str] =
-    &["members", "organizations", "projects", "developers", "companies", "clubs", "memberships"];
+const FIXTURES: &[&str] = &[
+    "members",
+    "organizations",
+    "projects",
+    "developers",
+    "companies",
+    "clubs",
+    "memberships",
+];
 
 /// `setup`: `@member.organization = organizations(:discordians); @member.save!` writes the
 /// `member_details` row (`has_one :member_detail`).
 async fn setup(tx: &Transaction<'_>) -> Member {
     let member = Member::find(1, tx).await.unwrap();
-    MemberDetail::new().member_id(Some(member.id)).organization_id(Some(Id::new(467_475_935))).create(tx).await.unwrap();
+    MemberDetail::new()
+        .member_id(Some(member.id))
+        .organization_id(Some(Id::new(467_475_935)))
+        .create(tx)
+        .await
+        .unwrap();
     member
 }
 
 #[tokio::test]
-async fn associations__has_one_through_disable_joins_associations__test_counting_on_disable_joins_through() {
+async fn associations__has_one_through_disable_joins_associations__test_counting_on_disable_joins_through(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let member = setup(&tx).await;
-    let (no_joins, nj) = capture(member.related(Member::organization_without_joins).first(&tx)).await;
+    let (no_joins, nj) = capture(
+        member
+            .related(Member::organization_without_joins)
+            .first(&tx),
+    )
+    .await;
     let (joins, j) = capture(member.related(Member::organization).limit(1).all(&tx)).await;
     check("L30", &no_joins.unwrap());
     check("L31", &nj.statements.len());
@@ -36,7 +54,8 @@ async fn associations__has_one_through_disable_joins_associations__test_counting
 }
 
 #[tokio::test]
-async fn associations__has_one_through_disable_joins_associations__test_nil_on_disable_joins_through() {
+async fn associations__has_one_through_disable_joins_associations__test_nil_on_disable_joins_through(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let member = Member::find(3, &tx).await.unwrap();
@@ -44,14 +63,20 @@ async fn associations__has_one_through_disable_joins_associations__test_nil_on_d
     check("L41#0", &sql.statements.len());
     check("L41#0/1:assert_equal", &sql.statements.len());
     check("L41#1", &joined.unwrap().into_iter().next());
-    let (no_joins, sql) = capture(member.related(Member::organization_without_joins).first(&tx)).await;
+    let (no_joins, sql) = capture(
+        member
+            .related(Member::organization_without_joins)
+            .first(&tx),
+    )
+    .await;
     check("L42#0", &sql.statements.len());
     check("L42#0/1:assert_equal", &sql.statements.len());
     check("L42#1", &no_joins.unwrap());
 }
 
 #[tokio::test]
-async fn associations__has_one_through_disable_joins_associations__test_preload_on_disable_joins_through() {
+async fn associations__has_one_through_disable_joins_associations__test_preload_on_disable_joins_through(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let _member = setup(&tx).await;
@@ -72,14 +97,34 @@ async fn associations__has_one_through_disable_joins_associations__test_preload_
 }
 
 #[tokio::test]
-async fn associations__has_one_through_disable_joins_associations__test_has_one_through_with_belongs_to_on_disable_joins() {
+async fn associations__has_one_through_disable_joins_associations__test_has_one_through_with_belongs_to_on_disable_joins(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let firm = Firm::new().name("Adequate Holdings").create(&tx).await.unwrap();
-    let project = Project::new().name("Project 1").firm_id(Some(firm.id)).create(&tx).await.unwrap();
-    Developer::new().name("Gorbypuff").firm_id(Some(firm.id)).create(&tx).await.unwrap();
+    let firm = Firm::new()
+        .name("Adequate Holdings")
+        .create(&tx)
+        .await
+        .unwrap();
+    let project = Project::new()
+        .name("Project 1")
+        .firm_id(Some(firm.id))
+        .create(&tx)
+        .await
+        .unwrap();
+    Developer::new()
+        .name("Gorbypuff")
+        .firm_id(Some(firm.id))
+        .create(&tx)
+        .await
+        .unwrap();
     let (joins, j) = capture(project.related(Project::lead_developer).limit(1).all(&tx)).await;
-    let (no_joins, nj) = capture(project.related(Project::lead_developer_disable_joins).first(&tx)).await;
+    let (no_joins, nj) = capture(
+        project
+            .related(Project::lead_developer_disable_joins)
+            .first(&tx),
+    )
+    .await;
     check("L59", &no_joins.unwrap());
     check("L60", &nj.statements.len());
     check("L61", &j.statements.len());
@@ -90,7 +135,8 @@ async fn associations__has_one_through_disable_joins_associations__test_has_one_
 }
 
 #[tokio::test]
-async fn associations__has_one_through_disable_joins_associations__test_disable_joins_through_with_enum_type() {
+async fn associations__has_one_through_disable_joins_associations__test_disable_joins_through_with_enum_type(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let member = setup(&tx).await;

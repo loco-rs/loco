@@ -125,7 +125,11 @@ fn bodies(rows: &[Comment]) -> Vec<&str> {
 
 /// The example of the guide page (§127).
 async fn guide_page(db: &Db, mary: &Author) -> Result<()> {
-    let rows = mary.related(Author::no_joins_comments).order_by(Comment::id.asc()).all(db).await?;
+    let rows = mary
+        .related(Author::no_joins_comments)
+        .order_by(Comment::id.asc())
+        .all(db)
+        .await?;
     assert_eq!(bodies(&rows), ["c1", "c2", "c3"]);
     let n = mary.related(Author::no_joins_comments).count(db).await?;
     assert_eq!(n, 3);
@@ -138,49 +142,96 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let key = |sql: &str| sql.replace('"', "");
 
     // Two statements, no JOIN, the same rows as the joined read.
-    let (rows, sql) = selects(db, || async { mary.related(Author::no_joins_comments).order_by(Comment::id.asc()).all(db).await }).await;
+    let (rows, sql) = selects(db, || async {
+        mary.related(Author::no_joins_comments)
+            .order_by(Comment::id.asc())
+            .all(db)
+            .await
+    })
+    .await;
     assert_eq!(bodies(&rows), ["c1", "c2", "c3"]);
     assert_eq!(sql.len(), 2);
     assert!(sql.iter().all(|s| !s.contains("JOIN")));
-    assert_eq!(key(&sql[0]), "SELECT dj_posts.id FROM dj_posts WHERE dj_posts.author_id = ".to_owned() + &marker(db, 1));
+    assert_eq!(
+        key(&sql[0]),
+        "SELECT dj_posts.id FROM dj_posts WHERE dj_posts.author_id = ".to_owned() + &marker(db, 1)
+    );
     assert!(key(&sql[1]).starts_with("SELECT dj_comments.id, dj_comments.post_id, dj_comments.body FROM dj_comments WHERE dj_comments.post_id IN ("));
-    let (joined, sql) = selects(db, || async { mary.related(Author::comments).order_by(Comment::id.asc()).all(db).await }).await;
+    let (joined, sql) = selects(db, || async {
+        mary.related(Author::comments)
+            .order_by(Comment::id.asc())
+            .all(db)
+            .await
+    })
+    .await;
     assert_eq!(sql.len(), 1);
     assert!(sql[0].contains("JOIN"));
     assert_eq!(bodies(&joined), bodies(&rows));
 
     // count and pluck-like reads keep two statements.
-    let (n, sql) = selects(db, || async { mary.related(Author::no_joins_comments).count(db).await }).await;
+    let (n, sql) = selects(db, || async {
+        mary.related(Author::no_joins_comments).count(db).await
+    })
+    .await;
     assert_eq!((n, sql.len()), (3, 2));
 
     // No owner rows: one statement, no rows.
-    let (none, sql) = selects(db, || async { bob.related(Author::no_joins_comments).all(db).await }).await;
+    let (none, sql) = selects(db, || async {
+        bob.related(Author::no_joins_comments).all(db).await
+    })
+    .await;
     assert!(none.is_empty());
     assert_eq!(sql.len(), 1);
 
     // A through of a disable_joins through reads one statement per link.
-    let (n, sql) = selects(db, || async { mary.related(Author::no_joins_ratings).count(db).await }).await;
+    let (n, sql) = selects(db, || async {
+        mary.related(Author::no_joins_ratings).count(db).await
+    })
+    .await;
     assert_eq!((n, sql.len()), (3, 3));
 
     // The relation's scope filters and orders the last link.
-    let (good, sql) = selects(db, || async { mary.related(Author::no_joins_good_ratings).all(db).await }).await;
+    let (good, sql) = selects(db, || async {
+        mary.related(Author::no_joins_good_ratings).all(db).await
+    })
+    .await;
     assert_eq!(good.iter().map(|r| r.value).collect::<Vec<_>>(), [8, 9]);
     assert_eq!(sql.len(), 3);
 
     // An ordered link before an unordered last one: the rows come in the ids' order, in memory,
     // so the last statement has no ORDER BY and no LIMIT.
-    let (rows, sql) = selects(db, || async { mary.related(Author::no_joins_comments_by_title).all(db).await }).await;
+    let (rows, sql) = selects(db, || async {
+        mary.related(Author::no_joins_comments_by_title)
+            .all(db)
+            .await
+    })
+    .await;
     assert_eq!(bodies(&rows), ["c1", "c2", "c3"]);
     assert!(!sql.last().unwrap().contains("ORDER BY"));
-    let (first, sql) = selects(db, || async { mary.related(Author::no_joins_comments_by_title).first(db).await }).await;
+    let (first, sql) = selects(db, || async {
+        mary.related(Author::no_joins_comments_by_title)
+            .first(db)
+            .await
+    })
+    .await;
     assert_eq!(first.unwrap().body, "c1");
     assert!(!sql.last().unwrap().contains("LIMIT"));
-    let (limited, _) = selects(db, || async { mary.related(Author::no_joins_comments_by_title).limit(2).all(db).await }).await;
+    let (limited, _) = selects(db, || async {
+        mary.related(Author::no_joins_comments_by_title)
+            .limit(2)
+            .all(db)
+            .await
+    })
+    .await;
     assert_eq!(bodies(&limited), ["c1", "c2"]);
 
     // Preloading reads one statement per link for every owner.
     let (loaded, sql) = selects(db, || async {
-        Author::query().with(Author::no_joins_comments).order_by(Author::id.asc()).all(db).await
+        Author::query()
+            .with(Author::no_joins_comments)
+            .order_by(Author::id.asc())
+            .all(db)
+            .await
     })
     .await;
     assert_eq!(sql.len(), 3);
@@ -210,7 +261,12 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
-    for statement in ["DROP TABLE dj_ratings", "DROP TABLE dj_comments", "DROP TABLE dj_posts", "DROP TABLE dj_authors"] {
+    for statement in [
+        "DROP TABLE dj_ratings",
+        "DROP TABLE dj_comments",
+        "DROP TABLE dj_posts",
+        "DROP TABLE dj_authors",
+    ] {
         raw::execute(statement).run(&db).await?;
     }
     Ok(())

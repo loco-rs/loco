@@ -98,7 +98,6 @@ pub struct Comment {
 }
 crate::ser_model!(Comment);
 
-
 /// `Comment` read without its polymorphic `origin`: the columns in the schema's order
 /// (`origin_id`, `origin_type`), which is what a `SELECT comments.*` of Rails means.
 #[model(table = "comments")]
