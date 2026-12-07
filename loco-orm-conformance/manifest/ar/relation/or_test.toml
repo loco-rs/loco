@@ -240,9 +240,9 @@ area = "querying"
 ruby = "test_or_with_annotate"
 class = "ActiveRecord::OrTest"
 kind = "def"
-status = "deferred(annotate)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R13)"]
+tags = ["was:na(R13)", "ql:was:deferred(annotate)"]
 
 [[test]]
 id = "relation__or__test_structurally_incompatible_values"

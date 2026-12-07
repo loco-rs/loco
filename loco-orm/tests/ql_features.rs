@@ -146,6 +146,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // ---- annotate on writes: the comment is last, as Rails writes it
     let updated = Item::query()
+        .all_rows()
         .annotate("foo")
         .change()
         .body("same")
