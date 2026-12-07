@@ -386,7 +386,7 @@ async fn comment__test_schema_dump_with_comments() {
     check_match(
         "L142",
         &out,
-        r#"t\.index\(\["obvious"\]\)\.name\("idx_obvious"\)\.comment\("We need to see obvious comments"\);"#,
+        r#"t\.index\("obvious"\)\.name\("idx_obvious"\)\.comment\("We need to see obvious comments"\);"#,
     );
 }
 

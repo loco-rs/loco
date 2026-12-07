@@ -226,12 +226,17 @@ pub struct DbTable {
     pub checks: Vec<DbCheck>,
     pub uniques: Vec<DbUnique>,
     pub exclusions: Vec<DbExclusion>,
+    /// The primary key columns in key order (a composite key need not follow column order).
+    pub key_order: Vec<String>,
 }
 
 impl DbTable {
-    /// The primary key columns, in column order.
+    /// The primary key columns, in key order (column order when the key order is unknown).
     #[must_use]
     pub fn primary_key(&self) -> Vec<&str> {
+        if !self.key_order.is_empty() {
+            return self.key_order.iter().map(String::as_str).collect();
+        }
         self.columns
             .iter()
             .filter(|c| c.primary_key)
@@ -390,6 +395,7 @@ impl<E: Executor> SchemaReader<'_, E> {
                     checks: Vec::new(),
                     uniques: Vec::new(),
                     exclusions: Vec::new(),
+                    key_order: Vec::new(),
                 },
             );
         }
@@ -423,7 +429,13 @@ impl<E: Executor> SchemaReader<'_, E> {
                 t.exclusions.push(e);
             }
         }
-        Ok(tables.into_values().collect())
+        let mut tables: Vec<DbTable> = tables.into_values().collect();
+        for t in &mut tables {
+            if t.columns.iter().filter(|c| c.primary_key).count() > 1 {
+                t.key_order = self.primary_key(&t.name).await?;
+            }
+        }
+        Ok(tables)
     }
 
     /// Rails' `connection.columns(table)`, in table order. Empty for an unknown table.

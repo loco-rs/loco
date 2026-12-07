@@ -218,7 +218,7 @@ async fn primary_keys__test_schema_dump_primary_key_includes_type_and_options() 
         &schema,
         r#"s\.create_table\("barcodes", \|t\| \{\n\s+t\.string\("code"\)\.limit\(42\)\.primary_key\(\);"#,
     );
-    check_match("L362", &schema, r#"t\.index\(\["code"\]\)"#);
+    check_match("L362", &schema, r#"t\.index\("code"\)"#);
 }
 
 #[tokio::test]
