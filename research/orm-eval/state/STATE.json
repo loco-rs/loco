@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "Verify 63 green and pushed (AU, HC, JS, QL + D233, D234). MU r1 and MG r2 sent back; RR r5 and AU r5 running; DJ, DT, BX, PF finishing.",
+  "step": "Verify 64 green and pushed (MG + D238). Batch 65 queue: PF 5b6fdb94, RR r5 b02805d6. DJ, DT, BX sent back; AU r5, MU r1, M2, DY, SG running.",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -572,8 +572,8 @@
     "MG": {
       "where": "cloud session_01GMTETiTqGE13ubbhrxgqty",
       "decision": "D229",
-      "merged": false,
-      "status": "accepted r2 805e3ed, merged for verify 64 (+D238)"
+      "merged": true,
+      "status": "merged v64"
     },
     "QL": {
       "where": "cloud session_01GMTETgXetJAmuTCyMmBdWS",
@@ -625,7 +625,7 @@
   },
   "parked": false,
   "fix_rounds": {},
-  "last_green": 63,
+  "last_green": 64,
   "batch_size": 1000,
   "open_decisions": [],
   "probes": {
