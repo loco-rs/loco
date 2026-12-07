@@ -1671,7 +1671,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
     {
         return Err(Error::new(
             field.span(),
-            "`#[column(generate)]` is for a plain column: not the key, a managed timestamp, a lock version or a `#[morph_to]`",
+            "`#[column(generate)]` is for a plain column (a key takes `generate = f`), not a managed timestamp, a lock version or a `#[morph_to]`",
         ));
     }
     if matches!(generate, Some(Generate::Callback)) {

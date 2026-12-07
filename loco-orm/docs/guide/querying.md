@@ -4249,3 +4249,32 @@ target's own type: two models over one table stay two types.
 A preloader that groups statements across record classes, takes an `available_records` pool, or
 reads a composite key is not built; those rows are known gaps (`preload-grouped-statements`,
 `preload-available-records`, `persistence-composite-key`).
+
+## 121. Model-level validation, `valid()` and `validates_associated` (VA, D221)
+
+`#[model(validate = f)]` is Rails' `validate :check`: a function over the whole record, for a rule that
+reads two columns or is about no column. `f` takes a `Validator<Self>`; it sees the record as the write
+leaves it (the value the write sets, else the stored one) and files errors with `error`, `error_kind`
+and `base`. It runs wherever the field rules run (create, update, `insert_many`, `upsert`,
+`upsert_many`, `validate()`), after them, and on every update. `validate(with = f, on = create)` limits
+it to a context.
+
+```rust,ignore
+#[model(table = "bookings", validate = ends_after_start, validate(with = not_in_the_past, on = create))]
+pub struct Booking { pub id: Id<Booking>, pub starts: i64, pub ends: i64 }
+
+fn ends_after_start(v: &Validator<Booking>) {
+    if let (Some(starts), Some(ends)) = (v.get(Booking::starts), v.get(Booking::ends)) {
+        if ends <= starts { v.error(Booking::ends, "must be after the start"); }
+    }
+}
+```
+
+`record.valid()` is `valid?` on a loaded record: every rule over every column (a changeset checks only
+the columns it sets). `errors.associated(Owner::items, results)` files one `is invalid` under the
+relation when any of the associated records' own `validate()` / `valid()` failed (Rails
+`validates_associated`); `associated_with(.., "message")` is `message:`. A `Uuid` key the application
+generates is `#[key] #[column(generate = Uuid::new_v4)] pub id: Uuid`.
+
+`tests/va_features.rs` runs this page on SQLite and Postgres (`guide_model_validate`,
+`associated_validation`, `generated_uuid_key`).

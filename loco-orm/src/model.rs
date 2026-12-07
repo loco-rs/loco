@@ -454,6 +454,8 @@ pub struct Draft<'a, M: Model> {
     record: Option<&'a M>,
     /// The validation contexts asked for (a set of bits); 0 is the write's own.
     contexts: u64,
+    /// `valid?` of a stored record: every column's rules apply, not only the changed ones.
+    full: bool,
 }
 
 pub(crate) enum DraftSlot<'a> {
@@ -467,6 +469,7 @@ impl<'a, M: Model> Draft<'a, M> {
             slot: DraftSlot::Create(values),
             record: None,
             contexts: 0,
+            full: false,
         }
     }
 
@@ -527,7 +530,14 @@ impl<'a, M: Model> Draft<'a, M> {
             slot: DraftSlot::Update(sets),
             record: Some(record),
             contexts: 0,
+            full: false,
         }
+    }
+
+    /// Check every column's rules, as `valid?` does on a stored record.
+    pub(crate) const fn in_full(mut self) -> Self {
+        self.full = true;
+        self
     }
 
     /// The stored row an update applies to; `None` while creating.
@@ -559,7 +569,7 @@ impl<'a, M: Model> Draft<'a, M> {
     #[doc(hidden)]
     #[must_use]
     pub fn __applies<C: Column<Model = M>>(&self, column: C) -> bool {
-        self.record.is_none() || self.is_set(column)
+        self.full || self.record.is_none() || self.is_set(column)
     }
 
     /// Whether this write sets the column (to a value, an expression or NULL).
@@ -575,6 +585,11 @@ impl<'a, M: Model> Draft<'a, M> {
     /// (in an update) sets an expression such as `views + 1`.
     #[must_use]
     pub fn get<C: Column<Model = M>>(&self, _column: C) -> Option<C::Type> {
+        if self.full {
+            return self
+                .__effective(C::NAME)
+                .and_then(|bind| <C::Type as SqlType>::from_bind(&bind));
+        }
         self.bind_of(C::NAME)
             .and_then(<C::Type as SqlType>::from_bind)
     }
@@ -868,6 +883,19 @@ pub trait Record: Keyed {
         Self: Sized,
     {
         R::__proxy(self)
+    }
+
+    /// Whether the stored record passes every `#[validate]` rule and model-level validator
+    /// (Rails `valid?` on a loaded record: all columns, not only the changed ones). Rules that
+    /// query (`unique`) are not run.
+    ///
+    /// # Errors
+    /// The rules that failed.
+    fn valid(&self) -> std::result::Result<(), crate::error::ValidationErrors>
+    where
+        Self: Writable,
+    {
+        crate::write::valid_record(self)
     }
 
     /// Start a changeset for this record.

@@ -495,6 +495,29 @@ impl ValidationErrors {
         }
     }
 
+    /// `validates_associated` (D221): file `is invalid` under `relation` when any of the
+    /// associated records' own validations failed (one error however many failed, Rails'
+    /// `validates_associated`). Each item is what `valid()` / `validate()` of the associated
+    /// record answered.
+    pub fn associated<R: Relation, I>(&mut self, _relation: R, results: I)
+    where
+        I: IntoIterator<Item = Result<(), ValidationErrors>>,
+    {
+        if results.into_iter().any(|r| r.is_err()) {
+            self.push_named(R::NAME, ErrorKind::Invalid);
+        }
+    }
+
+    /// [`associated`](Self::associated) with a message of your own (`message: ".."`).
+    pub fn associated_with<R: Relation, I>(&mut self, _relation: R, results: I, message: &str)
+    where
+        I: IntoIterator<Item = Result<(), ValidationErrors>>,
+    {
+        if results.into_iter().any(|r| r.is_err()) {
+            self.push_entry(R::NAME.to_owned(), ErrorKind::Invalid, message.to_owned());
+        }
+    }
+
     /// The messages filed under a relation of the graph (Rails `errors["account"]`: `is
     /// invalid`, for a relation without `autosave`).
     pub fn on_relation<R: Relation>(&self, _relation: R) -> impl Iterator<Item = &str> {

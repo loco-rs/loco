@@ -397,6 +397,14 @@ pub fn validate_new_rules<M: Model>(
     }
 }
 
+/// Rails `valid?` on a stored record: every rule over every column (no query rules).
+pub(crate) fn valid_record<M: Model>(
+    record: &M,
+) -> Result<(), crate::error::ValidationErrors> {
+    let mut sets = Vec::new();
+    rules_phase::<M>(&mut Draft::updating(record, &mut sets).in_full())
+}
+
 /// Like [`validate_new`], and the `unique` rules run their `SELECT` on `db`.
 #[doc(hidden)]
 pub async fn validate_new_with<M: Model, E: Executor>(

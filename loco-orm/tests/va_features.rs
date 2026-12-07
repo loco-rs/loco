@@ -1,6 +1,6 @@
 //! Unit VA (D221): model-level validation (`#[model(validate = f)]`), the single-row `update`
 //! path, association validation, a generated `Uuid` key. SQLite always, Postgres when
-//! `ORM_PG_URL` is set. `docs/guide/querying.md` §121 is `guide_model_validate`.
+//! `ORM_PG_URL` is set. `docs/guide/querying.md` §121 is `guide_model_validate`, `associated_validation` and `generated_uuid_key`.
 
 // Tests fail by panicking.
 #![allow(
@@ -11,7 +11,7 @@
     clippy::type_complexity
 )]
 
-use loco_orm::error::ErrorKind;
+use loco_orm::error::{ErrorKind, ValidationErrors};
 use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::validate::Validator;
@@ -59,13 +59,36 @@ pub struct Note {
     pub body: String,
 }
 
-const SQLITE_DDL: [&str; 2] = [
+#[model(table = "va_owners")]
+#[has_many(items: Item)]
+pub struct Owner {
+    pub id: Id<Owner>,
+    pub name: String,
+}
+
+#[model(table = "va_items")]
+#[belongs_to(owner: Owner)]
+pub struct Item {
+    pub id: Id<Item>,
+    pub owner_id: Id<Owner>,
+    #[validate(presence)]
+    pub label: String,
+}
+
+const SQLITE_DDL: [&str; 4] = [
+    "CREATE TABLE va_owners (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
+    "CREATE TABLE va_items (id INTEGER PRIMARY KEY AUTOINCREMENT, owner_id INTEGER NOT NULL, \
+     label TEXT NOT NULL)",
     "CREATE TABLE va_notes (id TEXT PRIMARY KEY, body TEXT NOT NULL)",
     "CREATE TABLE va_bookings (id INTEGER PRIMARY KEY AUTOINCREMENT, shop TEXT NOT NULL, \
      starts INTEGER NOT NULL, ends INTEGER NOT NULL, note TEXT)",
 ];
 
-const POSTGRES_DDL: [&str; 4] = [
+const POSTGRES_DDL: [&str; 8] = [
+    "DROP TABLE IF EXISTS va_items",
+    "DROP TABLE IF EXISTS va_owners",
+    "CREATE TABLE va_owners (id bigserial PRIMARY KEY, name text NOT NULL)",
+    "CREATE TABLE va_items (id bigserial PRIMARY KEY, owner_id bigint NOT NULL, label text NOT NULL)",
     "DROP TABLE IF EXISTS va_notes",
     "CREATE TABLE va_notes (id uuid PRIMARY KEY, body text NOT NULL)",
     "DROP TABLE IF EXISTS va_bookings",
@@ -133,11 +156,52 @@ async fn generated_uuid_key(db: &Db) -> Result<()> {
     Ok(())
 }
 
+/// A stored record that fails a rule is `valid()`-checked in full, and a validator files
+/// `is invalid` under the relation (Rails `validates_associated`).
+async fn associated_validation(db: &Db) -> Result<()> {
+    let ok = booking!(1, 9).create(db).await?;
+    assert!(ok.valid().is_ok());
+    // Written around the rules, then read back: only a full check sees it.
+    let bad = booking!(1, 9).note("x").skip_validation().create(db).await?;
+    // A changeset checks the changed columns only; `valid()` checks them all.
+    assert!(bad.clone().change().shop("s").validate().is_ok());
+    let errors = bad.valid().unwrap_err();
+    assert_eq!(
+        errors.on(Booking::note).collect::<Vec<_>>(),
+        ["is too short (minimum is 2 characters)"]
+    );
+    // `validates_associated :items`: every item is validated, one `is invalid` on the owner.
+    let items = [
+        Item::new().owner_id(Id::new(1)).label("fine"),
+        Item::new().owner_id(Id::new(1)).label(" "),
+        Item::new().owner_id(Id::new(1)).label(""),
+    ];
+    let results: Vec<_> = items.iter().map(|i| i.validate()).collect();
+    assert_eq!(
+        results
+            .iter()
+            .map(|r| r.as_ref().err().map_or(0, |e| e.len()))
+            .collect::<Vec<_>>(),
+        [0, 1, 1]
+    );
+    let mut owner = ValidationErrors::new();
+    owner.associated(Owner::items, results.clone());
+    assert_eq!(owner.on_relation(Owner::items).collect::<Vec<_>>(), ["is invalid"]);
+    let mut custom = ValidationErrors::new();
+    custom.associated_with(Owner::items, results, "has bad items");
+    assert_eq!(custom.on_relation(Owner::items).collect::<Vec<_>>(), ["has bad items"]);
+    let mut clean = ValidationErrors::new();
+    clean.associated(Owner::items, [items[0].validate()]);
+    assert!(clean.is_empty());
+    Ok(())
+}
+
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
     generated_uuid_key(db).await?;
+    associated_validation(db).await?;
     guide_model_validate(db).await?;
     // Field rules and the model-level validator both report, field rules first.
     let both = booking!(3, 1).note("x").create(db).await.unwrap_err();
@@ -177,13 +241,14 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // `skip_validation` skips the model-level validator too.
     let skipped = moved.change().ends(-10).skip_validation().update(db).await?;
     assert_eq!(skipped.ends, -10);
+    let base = Booking::query().count(db).await?;
     // `insert_many` checks every row before the first statement.
     let rows = [booking!(1, 2), booking!(4, 4)];
     let result = db
         .transaction(async |tx| Booking::insert_many(rows).run(tx).await)
         .await;
     assert!(matches!(result, Err(Error::Validation(_))));
-    assert_eq!(Booking::query().count(db).await?, 1);
+    assert_eq!(Booking::query().count(db).await?, base);
     // `upsert` and `upsert_many`.
     let up = Booking::upsert(booking!(7, 7))
         .on_conflict(Booking::id)
@@ -197,7 +262,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .run(db)
         .await;
     assert!(matches!(up, Err(Error::Validation(_))));
-    assert_eq!(Booking::query().count(db).await?, 1);
+    assert_eq!(Booking::query().count(db).await?, base);
     Ok(())
 }
 
@@ -215,7 +280,12 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
-    for statement in ["DROP TABLE va_bookings", "DROP TABLE va_notes"] {
+    for statement in [
+        "DROP TABLE va_bookings",
+        "DROP TABLE va_notes",
+        "DROP TABLE va_items",
+        "DROP TABLE va_owners",
+    ] {
         raw::execute(statement).run(&db).await?;
     }
     Ok(())

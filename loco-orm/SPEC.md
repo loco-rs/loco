@@ -1850,7 +1850,8 @@ leaving the record's own key out on an update; an update checks it when it sets 
 column, or the value is `NULL`. `validate_with(&db)` on a create shape and on `PostChanges<OneRow>`
 runs it without writing. Contexts: `#[validate(.., on = create | update | name)]` limits a rule; a
 write runs the rules without `on` plus its own context (`Create` on insert, `Update` on update), and
-`.context(PostContext::Name)` adds a named one (Rails `valid?(:name)`). Model-level `validate` is not built.
+`.context(PostContext::Name)` adds a named one (Rails `valid?(:name)`).
+Built (D221): `#[model(validate = f)]` and `#[model(validate(with = f, on = create | name))]` (repeatable, in the order written, after the field rules), `f: fn(&Validator<M>)`; `Validator::get(col)` is `Option<C::Type>` (the record as the write leaves it: the value set, else the stored one), plus `error`, `error_kind`, `base`, `changed`, `is_new`, `record`. It runs wherever the field rules run, on every update (not only for changed columns), and `skip_validation()` skips it. `record.valid()` is Rails `valid?` on a stored record (every column, no query rules); `ValidationErrors::associated(relation, results)` / `associated_with(.., message)` is `validates_associated` (one `is invalid` under the relation); `#[column(generate = f)]` fills a `Uuid` primary key before the INSERT. An error on `base` is its message alone in `full_messages`.
 Validations run in `create`, `update` (changed columns only, plus model-level),
 `insert_many`, `upsert` and `upsert_many`, before any statement. `validate()` (on
 `NewPost<Ready>` and `PostChanges<OneRow>`) is synchronous and runs every rule except
