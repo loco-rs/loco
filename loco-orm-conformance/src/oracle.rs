@@ -122,6 +122,8 @@ pub struct Row {
     pub class: String,
     /// The dialects the row applies to (`dialects = [..]`); empty for all.
     pub dialects: Vec<String>,
+    /// The row's `tags`.
+    pub tags: Vec<String>,
 }
 
 fn manifest() -> &'static HashMap<String, Row> {
@@ -174,6 +176,13 @@ fn read_shard(path: &Path, out: &mut HashMap<String, Row>) {
             class: s("class"),
             dialects: t
                 .get("dialects")
+                .and_then(toml::Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|d| d.as_str().map(str::to_owned))
+                .collect(),
+            tags: t
+                .get("tags")
                 .and_then(toml::Value::as_array)
                 .into_iter()
                 .flatten()
@@ -350,11 +359,17 @@ pub fn rails_skipped() -> bool {
     // A class Rails defines only for some adapters (`if supports_..?` around
     // the class) has no test at all on this dialect's line: also a Rails skip,
     // as long as another dialect did record it.
+    // A row the manifest tags `adapter:other-only` (a class Rails defines only under an adapter
+    // that is not recorded, e.g. `if current_adapter?(:Mysql2Adapter)`) is on no dialect's
+    // trace: the trace files exist, the line is absent. Any other row with no trace is a
+    // wrong manifest entry and fails.
     let skipped = recorded_on(&id, dialect).map_or_else(
         || {
             Dialect::ALL
                 .iter()
                 .any(|d| *d != dialect && recorded_on(&id, *d).is_some())
+                || (row(&id).tags.iter().any(|t| t == "adapter:other-only")
+                    && Dialect::ALL.iter().all(|d| trace_exists(&id, *d)))
         },
         |outcome| outcome == "skip",
     );
@@ -407,6 +422,15 @@ pub fn known_gap(dialect: Dialect, gap: &str) -> bool {
 
 /// The recorded outcome of test `id` on `dialect`, or `None` when the trace has
 /// no test on its line.
+/// Whether the Rails file of test `id` has a trace on `dialect` (the test itself may be absent).
+fn trace_exists(id: &str, dialect: Dialect) -> bool {
+    let row = row(id);
+    let rel = row.file.strip_suffix(".rb").unwrap_or(&row.file);
+    root()
+        .join(format!("oracle/traces/{}/{rel}.json", dialect.trace_dir()))
+        .exists()
+}
+
 fn recorded_on(id: &str, dialect: Dialect) -> Option<String> {
     let row = row(id);
     let rel = row.file.strip_suffix(".rb").unwrap_or(&row.file);

@@ -2102,7 +2102,8 @@ area = "querying"
 ruby = "test_order_doesnt_trigger_eager_loading_when_ordering_using_the_owner_table_and_hash_syntax"
 class = "RelationTest"
 kind = "def"
-status = "port"
+status = "na(R03)"
+decision = "D130"
 tags = ["spec-gap:12.5", "t1f:was:deferred(eager-load-join)"]
 
 [[test]]
@@ -2812,7 +2813,7 @@ ruby = "test_three_concurrent_find_or_create_by_within_repeatable_read_transacti
 class = "CreateOrFindByWithinTransactions"
 kind = "def"
 status = "port"
-dialects = ["postgres"]
+tags = ["adapter:other-only"]
 
 [[test]]
 id = "relations__test_three_concurrent_find_or_create_by_bang_within_repeatable_read_transactions"
@@ -2822,7 +2823,7 @@ ruby = "test_three_concurrent_find_or_create_by_bang_within_repeatable_read_tran
 class = "CreateOrFindByWithinTransactions"
 kind = "def"
 status = "port"
-dialects = ["postgres"]
+tags = ["adapter:other-only"]
 
 [[test]]
 id = "relations__test_three_concurrent_find_or_create_by_within_savepoints_in_repeatable_read_transactions"
@@ -2832,7 +2833,7 @@ ruby = "test_three_concurrent_find_or_create_by_within_savepoints_in_repeatable_
 class = "CreateOrFindByWithinTransactions"
 kind = "def"
 status = "port"
-dialects = ["postgres"]
+tags = ["adapter:other-only"]
 
 [[test]]
 id = "relations__test_three_concurrent_find_or_create_by_within_read_committed_transactions"
@@ -2842,7 +2843,7 @@ ruby = "test_three_concurrent_find_or_create_by_within_read_committed_transactio
 class = "CreateOrFindByWithinTransactions"
 kind = "def"
 status = "port"
-dialects = ["postgres"]
+tags = ["adapter:other-only"]
 
 [[test]]
 id = "relations__test_three_concurrent_find_or_create_by_bang_within_read_committed_transactions"
@@ -2852,7 +2853,7 @@ ruby = "test_three_concurrent_find_or_create_by_bang_within_read_committed_trans
 class = "CreateOrFindByWithinTransactions"
 kind = "def"
 status = "port"
-dialects = ["postgres"]
+tags = ["adapter:other-only"]
 
 [[test]]
 id = "relations__test_includes_reports_deprecated_associations"
