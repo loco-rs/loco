@@ -87,25 +87,29 @@ async fn associations__has_many_associations__test_sharded_deleting_models() {
 #[tokio::test]
 async fn associations__has_many_associations__test_deleting_updates_counter_cache_without_dependent_option(
 ) {
-    if gap("counter-cache-morph") {
+    // `post.taggings.delete(..)` nullifies `taggable_type` and `taggable_id`; a `#[morph_to]` reference is not nullable (the macro rejects `Option`), so the delete cannot clear it.
+    if gap("morph-to-optional") {
         return;
     }
+    unreachable!("known gap: morph-to-optional");
 }
 
 #[tokio::test]
 async fn associations__has_many_associations__test_deleting_updates_counter_cache_with_dependent_delete_all(
 ) {
-    if gap("counter-cache-morph") {
+    if gap("has-many-counter-cache") {
         return;
     }
+    unreachable!("known gap: has-many-counter-cache");
 }
 
 #[tokio::test]
 async fn associations__has_many_associations__test_deleting_updates_counter_cache_with_dependent_destroy(
 ) {
-    if gap("counter-cache-morph") {
+    if gap("has-many-counter-cache") {
         return;
     }
+    unreachable!("known gap: has-many-counter-cache");
 }
 
 #[tokio::test]
@@ -187,9 +191,10 @@ async fn associations__has_many_associations__test_first_or_initialize_adds_the_
 #[tokio::test]
 async fn associations__has_many_associations__test_delete_all_when_not_loaded_doesn_t_load_the_records(
 ) {
-    if gap("counter-cache-morph") {
+    if gap("has-many-counter-cache") {
         return;
     }
+    unreachable!("known gap: has-many-counter-cache");
 }
 
 #[tokio::test]

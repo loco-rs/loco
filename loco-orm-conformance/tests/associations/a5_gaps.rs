@@ -12,22 +12,6 @@ async fn autosave_association__test_composite_primary_key_autosave() {
 }
 
 #[tokio::test]
-async fn autosave_association__test_errors_should_be_indexed_when_passed_as_array() {
-    if gap("numericality-rule") {
-        return;
-    }
-    unreachable!("known gap: numericality-rule");
-}
-
-#[tokio::test]
-async fn autosave_association__test_errors_details_should_be_indexed_when_passed_as_array() {
-    if gap("numericality-rule") {
-        return;
-    }
-    unreachable!("known gap: numericality-rule");
-}
-
-#[tokio::test]
 async fn autosave_association__test_errors_details_with_error_on_base_should_be_indexed_when_passed_as_array(
 ) {
     if gap("nested-base-errors") {

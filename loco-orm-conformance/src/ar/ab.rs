@@ -6,14 +6,25 @@ use loco_orm::prelude::*;
 
 use crate::ar::assoc::k1::Toy;
 
-/// `Post` as `tagging.rb`'s polymorphic target reads it: the `tags_count` its taggings count.
+/// `Post` as `tagging.rb`'s polymorphic target reads it: the `tags_count` its taggings count,
+/// `has_many :taggings, as: :taggable` and `has_many :tags, through: :taggings`.
 #[model(table = "posts")]
+#[has_many(taggings: CountingTagging, as = taggable)]
+#[has_many(tags: AbTag, through = taggings, source = tag)]
 pub struct CountedTaggedPost {
     pub id: Id<CountedTaggedPost>,
     #[column(default)]
     pub tags_count: Option<i32>,
 }
 crate::ser_model!(CountedTaggedPost);
+
+/// A `tags` row.
+#[model(table = "tags")]
+pub struct AbTag {
+    pub id: Id<AbTag>,
+    pub name: Option<String>,
+}
+crate::ser_model!(AbTag);
 
 /// `Comment`, the second target of `Tagging#taggable`; its table has `tags_count` too.
 #[model(table = "comments")]
@@ -26,8 +37,10 @@ crate::ser_model!(CountedTaggedComment);
 
 /// `Tagging`: `belongs_to :taggable, polymorphic: true, counter_cache: :tags_count`.
 #[model(table = "taggings")]
+#[belongs_to(tag: AbTag)]
 pub struct CountingTagging {
     pub id: Id<CountingTagging>,
+    pub tag_id: Option<Id<AbTag>>,
     #[morph_to(CountedTaggedPost = "Post", CountedTaggedComment = "Comment", counter_cache = tags_count)]
     pub taggable: CountingTaggingTaggable,
 }
@@ -123,3 +136,24 @@ loco_orm::alias!(
     /// Rails' name for the firm read through `firm_with_primary_key`: the table is the owner's.
     pub FirmWithPrimaryKeysCompanies = AbFirm as "firm_with_primary_keys_companies"
 );
+
+// ---- `validates_numericality_of` on a child (`autosave_association_test`) ----------------------
+
+/// `Guitar`: `has_many :tuning_pegs, index_errors: true`.
+#[model(table = "guitars")]
+#[has_many(tuning_pegs: TuningPeg, foreign_key = guitar_id, autosave)]
+pub struct Guitar {
+    pub id: Id<Guitar>,
+    pub color: Option<String>,
+}
+crate::ser_model!(Guitar);
+
+/// `TuningPeg`: `validates_numericality_of :pitch`.
+#[model(table = "tuning_pegs")]
+pub struct TuningPeg {
+    pub id: Id<TuningPeg>,
+    pub guitar_id: Option<Id<Guitar>>,
+    #[validate(numericality)]
+    pub pitch: Option<f64>,
+}
+crate::ser_model!(TuningPeg);

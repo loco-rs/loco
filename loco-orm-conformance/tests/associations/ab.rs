@@ -269,3 +269,158 @@ async fn associations__belongs_to_associations__test_belongs_to_with_primary_key
     check_relation_sql("L115", &sql);
     check_relation_sql("L116", &sql);
 }
+
+#[tokio::test]
+async fn associations__join_model__test_belongs_to_polymorphic_with_counter_cache() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = CountedTaggedPost::find(1, &tx).await.unwrap();
+    check("L333", &post.tags_count);
+    // `posts(:welcome).taggings.create(tag: tags(:general))`
+    let tagging = post
+        .assoc(CountedTaggedPost::taggings)
+        .create(CountingTagging::new().tag_id(Id::<AbTag>::new(1)), &tx)
+        .await
+        .unwrap();
+    check(
+        "L335",
+        &CountedTaggedPost::find(post.id, &tx)
+            .await
+            .unwrap()
+            .tags_count,
+    );
+    tagging.delete(&tx).await.unwrap();
+    check(
+        "L337",
+        &CountedTaggedPost::find(post.id, &tx)
+            .await
+            .unwrap()
+            .tags_count,
+    );
+}
+
+#[tokio::test]
+async fn associations__has_many_through_associations__test_update_counter_caches_on_delete() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = CountedTaggedPost::find(1, &tx).await.unwrap();
+    // `post.tags.create!(name: "doomed")`
+    let tag = post
+        .assoc(CountedTaggedPost::tags)
+        .create(AbTag::new().name("doomed"), &tx)
+        .await
+        .unwrap();
+    let before = CountedTaggedPost::find(post.id, &tx)
+        .await
+        .unwrap()
+        .tags_count;
+    // `posts(:welcome).tags.delete(tag)`
+    post.assoc(CountedTaggedPost::tags)
+        .delete(&tag, &tx)
+        .await
+        .unwrap();
+    let after = CountedTaggedPost::find(post.id, &tx)
+        .await
+        .unwrap()
+        .tags_count;
+    check("L612", &(after.unwrap() - before.unwrap()));
+    check("L612/1:assert_equal", &after);
+}
+
+macro_rules! guitar_with_pegs {
+    () => {
+        Graph::create(Guitar::new())
+            .has_many(Guitar::tuning_pegs, TuningPeg::new().pitch(440.0))
+            .has_many(Guitar::tuning_pegs, TuningPeg::new())
+            .index_errors()
+    };
+}
+
+/// The kinds a peg without a pitch is invalid for, and whether the peg with one is valid.
+fn peg_kinds(
+    graph: Result<(), loco_orm::error::ValidationErrors>,
+) -> Option<Vec<loco_orm::error::ErrorKind>> {
+    graph
+        .err()
+        .map(|e| e.kinds_on(TuningPeg::pitch).cloned().collect())
+}
+
+#[tokio::test]
+async fn autosave_association__test_errors_should_be_indexed_when_passed_as_array() {
+    let cx = Cx::new(&[]).await;
+    let _tx = cx.tx().await;
+    use loco_orm::error::ErrorKind::NotANumber;
+    // `tuning_peg_invalid.valid?` is false for `not_a_number`; the valid one passes.
+    check(
+        "L604",
+        &(peg_kinds(Graph::create(TuningPeg::new()).validate()) == Some(vec![NotANumber])),
+    );
+    check(
+        "L605",
+        &(peg_kinds(Graph::create(TuningPeg::new().pitch(440.0)).validate()).is_none()),
+    );
+    let errors = guitar_with_pegs!().validate().unwrap_err();
+    check(
+        "L606",
+        &(errors
+            .kinds_on_assoc_at(Guitar::tuning_pegs, 1, TuningPeg::pitch)
+            .count()
+            == 1),
+    );
+    check(
+        "L607",
+        &errors
+            .on_assoc_at(Guitar::tuning_pegs, 1, TuningPeg::pitch)
+            .map(str::to_owned)
+            .collect::<Vec<_>>(),
+    );
+    check(
+        "L608",
+        &errors
+            .on_assoc(Guitar::tuning_pegs, TuningPeg::pitch)
+            .map(str::to_owned)
+            .collect::<Vec<_>>(),
+    );
+}
+
+/// `errors.details`: Rails adds the offending value, `nil` for a missing number.
+fn details_with_value<'a>(
+    kinds: impl Iterator<Item = &'a loco_orm::error::ErrorKind>,
+) -> serde_json::Value {
+    serde_json::Value::Array(
+        kinds
+            .map(|k| serde_json::json!({ ":error": { "__sym": k.code() }, ":value": null }))
+            .collect(),
+    )
+}
+
+#[tokio::test]
+async fn autosave_association__test_errors_details_should_be_indexed_when_passed_as_array() {
+    let cx = Cx::new(&[]).await;
+    let _tx = cx.tx().await;
+    use loco_orm::error::ErrorKind::NotANumber;
+    check(
+        "L651",
+        &(peg_kinds(Graph::create(TuningPeg::new()).validate()) == Some(vec![NotANumber])),
+    );
+    check(
+        "L652",
+        &(peg_kinds(Graph::create(TuningPeg::new().pitch(440.0)).validate()).is_none()),
+    );
+    let errors = guitar_with_pegs!().validate().unwrap_err();
+    check(
+        "L653",
+        &(errors
+            .kinds_on_assoc_at(Guitar::tuning_pegs, 1, TuningPeg::pitch)
+            .count()
+            == 1),
+    );
+    check(
+        "L654",
+        &details_with_value(errors.kinds_on_assoc_at(Guitar::tuning_pegs, 1, TuningPeg::pitch)),
+    );
+    check(
+        "L655",
+        &details_with_value(errors.kinds_on_assoc(Guitar::tuning_pegs, TuningPeg::pitch)),
+    );
+}

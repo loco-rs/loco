@@ -64,6 +64,13 @@ pub fn presence<T: Blank>(value: Option<&T>) -> Option<ErrorKind> {
         .then_some(ErrorKind::Blank)
 }
 
+/// `numericality`: the column holds a number. A typed number column cannot hold anything
+/// else, so only NULL fails (Rails' `not_a_number` with a `nil` value).
+#[must_use]
+pub fn numericality<T>(value: Option<&T>) -> Option<ErrorKind> {
+    value.is_none().then_some(ErrorKind::NotANumber)
+}
+
 /// `absence`: NULL or blank.
 #[must_use]
 pub fn absence<T: Blank>(value: Option<&T>) -> Option<ErrorKind> {

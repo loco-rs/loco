@@ -384,51 +384,48 @@ async fn associations__has_many_through_associations__test_delete_through_belong
 }
 
 #[tokio::test]
-async fn associations__has_many_through_associations__test_update_counter_caches_on_delete() {
-    // `Tagging belongs_to :taggable, polymorphic: true, counter_cache: :tags_count`: `counter_cache` is read from a `belongs_to` relation attribute only (`loco-orm-macros` option parser); a `#[morph_to]` field carries none.
-    if gap("counter-cache-morph") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn associations__has_many_through_associations__test_update_counter_caches_on_delete_with_dependent_destroy() {
     // As `test_update_counter_caches_on_delete` (`tags_with_destroy_count`).
-    if gap("counter-cache-morph") {
+    if gap("has-many-counter-cache") {
         return;
     }
+    unreachable!("known gap: has-many-counter-cache");
 }
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_update_counter_caches_on_delete_with_dependent_nullify() {
     // As `test_update_counter_caches_on_delete` (`tags_with_nullify_count`).
-    if gap("counter-cache-morph") {
+    if gap("has-many-counter-cache") {
         return;
     }
+    unreachable!("known gap: has-many-counter-cache");
 }
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_update_counter_caches_on_replace_association() {
     // As `test_update_counter_caches_on_delete` (`tags_count` after `tagged_posts = []`).
-    if gap("counter-cache-morph") {
+    if gap("through-polymorphic-source") {
         return;
     }
+    unreachable!("known gap: through-polymorphic-source");
 }
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_update_counter_caches_on_destroy() {
     // As `test_update_counter_caches_on_delete` (`tag.tagged_posts.destroy(post)`).
-    if gap("counter-cache-morph") {
+    if gap("through-polymorphic-source") {
         return;
     }
+    unreachable!("known gap: through-polymorphic-source");
 }
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_update_counter_caches_on_destroy_with_indestructible_through_record() {
     // As `test_update_counter_caches_on_delete` (`indestructible_tags_count`).
-    if gap("counter-cache-morph") {
+    if gap("has-many-counter-cache") {
         return;
     }
+    unreachable!("known gap: has-many-counter-cache");
 }
 
 #[tokio::test]

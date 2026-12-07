@@ -107,6 +107,8 @@ pub enum ErrorKind {
     Invalid,
     /// `unique`: another row has the value.
     Taken,
+    /// `numericality`: the value is not a number (NULL for a typed number column).
+    NotANumber,
     /// A message of the caller's own (`errors.add(column, "text")`, a `custom` rule).
     Custom,
 }
@@ -114,7 +116,7 @@ pub enum ErrorKind {
 impl ErrorKind {
     /// Rails' error type, the stable name an API puts in a 422 body: `blank`, `present`,
     /// `too_short`, `too_long`, `wrong_length`, `greater_than_or_equal_to`,
-    /// `less_than_or_equal_to`, `inclusion`, `exclusion`, `invalid`, `taken`, `custom`.
+    /// `less_than_or_equal_to`, `inclusion`, `exclusion`, `invalid`, `taken`, `not_a_number`, `custom`.
     #[must_use]
     pub const fn code(&self) -> &'static str {
         match self {
@@ -129,6 +131,7 @@ impl ErrorKind {
             Self::Exclusion => "exclusion",
             Self::Invalid => "invalid",
             Self::Taken => "taken",
+            Self::NotANumber => "not_a_number",
             Self::Custom => "custom",
         }
     }
@@ -159,6 +162,7 @@ impl ErrorKind {
             Self::Exclusion => "is reserved".into(),
             Self::Invalid => "is invalid".into(),
             Self::Taken => "has already been taken".into(),
+            Self::NotANumber => "is not a number".into(),
             Self::Custom => String::new(),
         }
     }

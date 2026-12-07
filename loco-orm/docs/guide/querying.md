@@ -4046,3 +4046,26 @@ over an empty set.
 `tests/cd_features.rs` runs this page on SQLite and Postgres (`guide_morph_counter_page`,
 `a_merged_join_to_a_table_already_read_is_aliased`, `a_merge_takes_the_from_of_the_merged_query`).
 
+
+## 102. Deleting join rows moves the join's counter, `numericality` (AB, D200)
+
+Rails' `post.tags.delete(tag)` deletes the join rows in one `DELETE` and still moves the counter the join model keeps on
+its owner (`tags_count`). The join row is deleted by key and counted down, as `has_many ... dependent: :delete_all` does:
+
+```rust,ignore
+// Tagging: #[morph_to(Post, counter_cache = tags_count)] taggable   (or belongs_to(.., counter_cache))
+let tag = post.assoc(Post::tags).create(Tag::new().name("doomed"), db).await?;   // posts.tags_count + 1
+post.assoc(Post::tags).delete(&tag, db).await?;                                  // DELETE taggings; posts.tags_count - 1
+```
+
+`#[validate(numericality)]` is `validates_numericality_of` for a typed number column: a number column holds nothing but a
+number, so the rule fails on `NULL` only, as `ErrorKind::NotANumber` (`not_a_number`, "is not a number"). Used on a child of
+an indexed `has_many`, it files under `tuning_pegs[1].pitch`.
+
+```rust,ignore
+#[validate(numericality)]
+pub pitch: Option<f64>,
+```
+
+`tests/ab_features.rs` runs this page on SQLite and Postgres (`guide_through_counter_page`), with the statements as sent snapshotted.
+
