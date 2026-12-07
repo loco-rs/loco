@@ -722,6 +722,31 @@ pub(crate) fn key_select_columns<M: Keyed>() -> Vec<Node> {
     M::KEY_COLUMNS.iter().map(|c| Node::column(M::TABLE, c)).collect()
 }
 
+/// The rows with none of these keys (D196): `key != ?`, `key NOT IN (..)`, or `NOT (a = ? AND
+/// b = ?)` per key of a composite key. No keys: no condition.
+pub(crate) fn keys_excluded<M: Keyed>(keys: &[M::Key]) -> Option<Node> {
+    use crate::ast::BinOp;
+    let mut unique: Vec<&M::Key> = Vec::new();
+    for key in keys {
+        if !unique.contains(&key) {
+            unique.push(key);
+        }
+    }
+    match (M::KEY_COLUMNS.len(), unique.as_slice()) {
+        (_, []) => None,
+        (1, [one]) => Some(key_node::<M>().binary(BinOp::Ne, Node::Bind(one.to_bind()))),
+        (1, many) => Some(Node::In {
+            expr: Box::new(key_node::<M>()),
+            list: many.iter().map(|k| Node::Bind(k.to_bind())).collect(),
+            negated: true,
+        }),
+        (_, many) => many
+            .iter()
+            .map(|k| Node::Not(Box::new(key_filter::<M>(k))))
+            .reduce(Node::and),
+    }
+}
+
 /// The rows with any of these keys: `key IN (..)`; for a composite key
 /// `(a = ? AND b = ?) OR (..)`, the text Rails writes (a row-value `IN` is `in_list` on a tuple of
 /// columns).

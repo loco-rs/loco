@@ -393,14 +393,14 @@ let q = Author::query().order_by(Author::id).reverse_order();
 # Ok(()) }
 ```
 
-A fixed order of values (Rails `in_order_of`):
+A fixed order of values (Rails `in_order_of`) is `Query::in_order_of(column, values)`: only
+the rows whose column is one of the values, in that order (§98).
 
-> Not yet implemented — planned (deferred: date-functions).
 ```rust,ignore
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 let orders = Order::query()
-    .order_by(in_order_of(Order::status, [OrderStatus::BeingPackaged, OrderStatus::Shipped, OrderStatus::Complete]))
+    .in_order_of(Order::status, [OrderStatus::BeingPackaged, OrderStatus::Shipped, OrderStatus::Complete])
     .all(db).await?;
 # let _ = orders;
 # Ok(()) }
@@ -3964,6 +3964,39 @@ owner, so a nested load reads that row's relations only: `Author::query().with(A
 decodes the newest post's comments, not every post's.
 
 `tests/ij_features.rs` runs this page on SQLite and Postgres (`guide_join_page`), with the statements as sent snapshotted.
+## 98. `excluding`, `in_order_of`, and a composite-key bulk delete (RQ, D196)
+
+`excluding` leaves records out (Rails `excluding` / `without`): `id != ?` for one, `id NOT IN (..)`
+for several, `NOT (a = ? AND b = ?)` per record of a composite key, and nothing for no records
+(`None`, an empty list). `excluding_query` takes another query and reads its keys in a subquery.
+A loaded query is its rows: pass them to `excluding`.
+
+```rust,ignore
+let rest = Book::query().excluding([&first, &second]).all(db).await?;      // id NOT IN (?, ?)
+let others = Book::query().excluding_query(Book::filter(Book::format.eq("ebook")));
+// WHERE id NOT IN (SELECT id FROM books WHERE format = ?)
+let siblings = Order::filter(Order::shop_id.eq(1)).excluding([&order]);   // composite key
+```
+
+`in_order_of(column, values)` keeps the rows whose column is one of the values and orders them as
+the values are listed (`WHERE c IN (..) ORDER BY CASE WHEN c = v1 THEN 1 WHEN c = v2 THEN 2 END`),
+after any order already set. A `None` value is the NULL rows. No values match no row.
+`in_order_of_unfiltered` (Rails `filter: false`) has no `WHERE`: an unlisted row stays and sorts last; with no values it too matches no row.
+The column may be an expression (`arithmetic(Post::id, Arith::Mul, 2)`) or a column of a common table.
+A value outside the column's integer type does not compile, so Rails' out-of-range rows have no
+counterpart.
+
+```rust,ignore
+Book::query().in_order_of(Book::format, [Some("ebook"), None, Some("paperback")]);
+Post::query().in_order_of(Post::id, [Id::new(3), Id::new(4), Id::new(1)]);
+Post::query().in_order_of_unfiltered(Post::id, [Id::new(3)]);              // the rest follow
+```
+
+`delete_all` over a model with a composite key and a join, a group or a limit selects the key row
+value: `DELETE FROM t WHERE (a, b) IN (SELECT a, b FROM t JOIN ..)`. A grouped query
+(`group_by(..).having(..)`) has `delete_all` too.
+`tests/rq_features.rs` runs this page on SQLite and Postgres (`guide_excluding_page`,
+`guide_in_order_of_page`, `guide_composite_delete_page`).
 ## 99. Counters on a polymorphic reference, merged `from` and aliased joins (CD, D197)
 
 A polymorphic `belongs_to` keeps its parents' count column too: `counter_cache = col` on the
