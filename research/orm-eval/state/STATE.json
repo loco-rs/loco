@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "Verify 62 green (RR r4 + BN + D232). Batch 63: AU a4044d3, HC fd64bf9 (+UnknownPrimaryKey mapping D233), JS e943e6d, QL 61bf201 (+layers ranks D234). MG verifying; DJ, DT D235, BX D236, PF D237, MU running.",
+  "step": "Verify 63 green and pushed (AU, HC, JS, QL + D233, D234). MU r1 and MG r2 sent back; RR r5 and AU r5 running; DJ, DT, BX, PF finishing.",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -477,7 +477,7 @@
       "decision": "D208"
     },
     "AU": {
-      "status": "running session_01GMTETjqiuwY8ZZJ7SrnNEn (autosave graph, association callbacks, guide 110)",
+      "status": "merged v63",
       "decision": "D209",
       "merged": true
     },
@@ -494,8 +494,9 @@
       "decision": "D213"
     },
     "JS": {
-      "status": "running session_01GMTEThr5w8ZCiXXyk5Tt4J (scope joins, self-join eager load, guide 114)",
-      "decision": "D214"
+      "status": "merged v63",
+      "decision": "D214",
+      "merged": true
     },
     "SO": {
       "status": "running session_01GMTETiEJfX8uwdh5HCHcgj (soft delete per SPEC 6.7, guide 115)",
@@ -553,7 +554,8 @@
       "guide": "122",
       "branch": "claude/orm-unit-hc",
       "session": "session_01GMTETgZUGv3vuJouAUQy3G",
-      "status": "running (HB follow-up builds)"
+      "status": "merged v63",
+      "merged": true
     },
     "BN": {
       "where": "cloud",
@@ -564,17 +566,20 @@
     "MU": {
       "where": "cloud",
       "decision": "D227",
-      "merged": false
+      "merged": false,
+      "status": "r1 sent back (6d482ec)"
     },
     "MG": {
       "where": "cloud session_01GMTETiTqGE13ubbhrxgqty",
       "decision": "D229",
-      "merged": false
+      "merged": false,
+      "status": "r2 sent back (73edd7c): protected env, partial-gap ports"
     },
     "QL": {
       "where": "cloud session_01GMTETgXetJAmuTCyMmBdWS",
       "decision": "D230",
-      "merged": false
+      "merged": true,
+      "status": "merged v63"
     },
     "DJ": {
       "where": "cloud session_01GMTETihHdyqdbwGGYrC8yw",
@@ -599,7 +604,7 @@
   },
   "parked": false,
   "fix_rounds": {},
-  "last_green": "62",
+  "last_green": 63,
   "batch_size": 1000,
   "open_decisions": [],
   "probes": {
