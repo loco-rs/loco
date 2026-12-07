@@ -1,0 +1,13 @@
+error[E0277]: column `post::title` is `String`; it cannot be compared with `{integer}`
+  --> tests/ui/relation_relation__where__test_where_with_integer_for_string_column.rs:21:30
+   |
+21 |     Post::filter(Post::title.eq(0))
+   |                              ^^ expected `String` or an expression of that type
+   |
+   = help: the trait `post::__title_operand<(Post, _)>` is not implemented for `{integer}`
+note: required by a bound in `post::title::eq`
+  --> tests/ui/relation_relation__where__test_where_with_integer_for_string_column.rs:6:1
+   |
+ 6 | #[model(table = "posts")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `title::eq`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

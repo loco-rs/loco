@@ -1,0 +1,5 @@
+error[E0599]: no variant, associated function, or constant named `Destroy` found for enum `loco_orm::Dependent` in the current scope
+  --> tests/ui/associations__has_many_associations__test_delete_all_accepts_limited_parameters.rs:27:53
+   |
+27 |     firm.assoc(Firm::clients).delete_all(Dependent::Destroy, db).await
+   |                                                     ^^^^^^^ variant, associated function, or constant not found in `loco_orm::Dependent`

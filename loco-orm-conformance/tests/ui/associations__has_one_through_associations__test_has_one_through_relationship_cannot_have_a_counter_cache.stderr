@@ -1,0 +1,34 @@
+error: relation option `counter_cache` is not supported here (SPEC §5.1)
+ --> tests/ui/associations__has_one_through_associations__test_has_one_through_relationship_cannot_have_a_counter_cache.rs:7:48
+  |
+7 | #[has_one(thing: Thing, through = other_thing, counter_cache = things_count)]
+  |                                                ^^^^^^^^^^^^^
+
+error[E0425]: cannot find type `Owner` in this scope
+  --> tests/ui/associations__has_one_through_associations__test_has_one_through_relationship_cannot_have_a_counter_cache.rs:16:22
+   |
+12 | #[model(table = "other_things")]
+   | -------------------------------- similarly named struct `owner` defined here
+...
+16 |     pub owner_id: Id<Owner>,
+   |                      ^^^^^
+   |
+help: a struct with a similar name exists (notice the capitalization)
+   |
+16 -     pub owner_id: Id<Owner>,
+16 +     pub owner_id: Id<owner>,
+   |
+
+error[E0425]: cannot find type `Owner` in this scope
+  --> tests/ui/associations__has_one_through_associations__test_has_one_through_relationship_cannot_have_a_counter_cache.rs:13:21
+   |
+12 | #[model(table = "other_things")]
+   | -------------------------------- similarly named struct `owner` defined here
+13 | #[belongs_to(owner: Owner)]
+   |                     ^^^^^
+   |
+help: a struct with a similar name exists (notice the capitalization)
+   |
+13 - #[belongs_to(owner: Owner)]
+13 + #[belongs_to(owner: owner)]
+   |

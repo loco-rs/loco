@@ -1,0 +1,23 @@
+error[E0277]: column `client::firm_id` is `loco_orm::Id<Firm>`; it cannot be compared with `loco_orm::Id<Project>`
+  --> tests/ui/associations__belongs_to_associations__test_type_mismatch.rs:27:5
+   |
+27 |     client.change().firm_id(project.id).update(db).await
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `loco_orm::Id<Firm>` or an expression of that type
+   |
+   = help: the trait `loco_orm::expr::Operand<client::firm_id, loco_orm::Id<Firm>>` is not implemented for `loco_orm::Id<Project>`
+help: the following other types implement trait `loco_orm::expr::Operand<X, T>`
+  --> $WORKSPACE/loco-orm/src/expr.rs
+   |
+   | / impl<X, M, K> Operand<X, Self> for Id<M, K>
+   | | where
+   | |     M: 'static,
+   | |     K: SqlType,
+   | |     X: IntoExpr<Type = Self>,
+   | |_____________________________^ `loco_orm::Id<M, K>`
+...
+   | / impl<X, M, K> Operand<X, Id<M, K>> for &Id<M, K>
+   | | where
+   | |     M: 'static,
+   | |     K: SqlType,
+   | |     X: IntoExpr<Type = Id<M, K>>,
+   | |_________________________________^ `&loco_orm::Id<M, K>`

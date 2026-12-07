@@ -1,0 +1,10 @@
+error[E0615]: attempted to take value of method `key_number` on type `NewKeyboard<()>`
+  --> tests/ui/persistence_primary_keys__test_customized_primary_key_can_be_get_before_saving.rs:16:22
+   |
+16 |     let _ = keyboard.key_number;
+   |                      ^^^^^^^^^^ method, not a field
+   |
+help: use parentheses to call the method
+   |
+16 |     let _ = keyboard.key_number(_);
+   |                                +++

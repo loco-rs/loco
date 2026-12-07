@@ -1,0 +1,24 @@
+// relation/where_test.rb:422 `Post.where(title: Rational(0))` casts the value to a string and finds nothing. A condition on a string column takes a
+// string: a different type does not type-check.
+
+use loco_orm::prelude::*;
+
+#[model(table = "posts")]
+pub struct Post {
+    pub id: Id<Post>,
+    pub title: Option<String>,
+    pub body: Option<String>,
+    pub author_id: Option<i64>,
+}
+
+#[model(table = "topics")]
+pub struct Topic {
+    pub id: Id<Topic>,
+    pub title: Option<String>,
+}
+
+fn by_title() -> Query<Post> {
+    Post::filter(Post::title.eq((0, 1)))
+}
+
+fn main() {}

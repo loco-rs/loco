@@ -1,0 +1,5 @@
+error[E0609]: no field `author_name` on type `Option<String>`
+  --> tests/ui/relation_finder__test_find_only_some_columns.rs:22:18
+   |
+22 |     Ok(titles[0].author_name.clone())
+   |                  ^^^^^^^^^^^ unknown field

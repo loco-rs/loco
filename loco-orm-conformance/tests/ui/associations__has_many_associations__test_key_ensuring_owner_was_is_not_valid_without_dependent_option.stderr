@@ -1,0 +1,11 @@
+error: relation option `ensuring_owner_was` is not supported here (SPEC §5.1)
+ --> tests/ui/associations__has_many_associations__test_key_ensuring_owner_was_is_not_valid_without_dependent_option.rs:7:25
+  |
+7 | #[has_many(books: Book, ensuring_owner_was = destroyed)]
+  |                         ^^^^^^^^^^^^^^^^^^
+
+error[E0425]: cannot find type `Author` in this scope
+  --> tests/ui/associations__has_many_associations__test_key_ensuring_owner_was_is_not_valid_without_dependent_option.rs:15:30
+   |
+15 |     pub author_id: Option<Id<Author>>,
+   |                              ^^^^^^ not found in this scope
