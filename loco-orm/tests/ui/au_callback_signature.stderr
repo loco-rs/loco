@@ -6,7 +6,7 @@ error[E0308]: mismatched types
 10 | #[has_many(readers: Reader, foreign_key = post_id, before_add = note)]
    |                                                                 ^^^^ expected fn pointer, found fn item
    |
-   = note: expected fn pointer `for<'a, 'b> fn(&'a Post, Member<'b, Reader>) -> std::result::Result<(), loco_orm::Error>`
+   = note: expected fn pointer `for<'a, 'b> fn(Owner<'a, Post>, Member<'b, Reader>) -> std::result::Result<(), loco_orm::Error>`
                  found fn item `for<'a, 'b> fn(&'a Post, &'b Reader) -> std::result::Result<(), loco_orm::Error> {note}`
 help: the type constructed contains `for<'a, 'b> fn(&'a Post, &'b Reader) -> std::result::Result<(), loco_orm::Error> {note}` due to the type of the argument passed
   --> tests/ui/au_callback_signature.rs:9:1
