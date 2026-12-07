@@ -4335,6 +4335,62 @@ rails = "SELECT COUNT ( DISTINCT \"posts\" . \"id\" ) FROM \"posts\" LEFT OUTER 
 loco = "SELECT COUNT ( DISTINCT \"posts\" . \"id\" ) FROM \"posts\" LEFT JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
 
 [[equivalent]]
+test = "primary_keys__test_find_with_one_id_should_quote_pkey"
+key = "L190"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"mixed_case_monkeys\" . * FROM \"mixed_case_monkeys\" WHERE \"mixed_case_monkeys\" . \"monkeyID\" = ? LIMIT ?"
+loco = "SELECT \"mixed_case_monkeys\" . \"monkeyID\" , \"mixed_case_monkeys\" . \"fleaCount\" FROM \"mixed_case_monkeys\" WHERE \"mixed_case_monkeys\" . \"monkeyID\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "primary_keys__test_find_with_multiple_ids_should_quote_pkey"
+key = "L194"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"mixed_case_monkeys\" . * FROM \"mixed_case_monkeys\" WHERE \"mixed_case_monkeys\" . \"monkeyID\" IN ( ? , ? )"
+loco = "SELECT \"mixed_case_monkeys\" . \"monkeyID\" , \"mixed_case_monkeys\" . \"fleaCount\" FROM \"mixed_case_monkeys\" WHERE \"mixed_case_monkeys\" . \"monkeyID\" IN ( ? , ? )"
+
+[[equivalent]]
+test = "primary_keys__test_update_counters_should_quote_pkey_and_quote_counter_columns"
+key = "L186"
+dialect = "sqlite"
+reason = "bind-vs-literal"
+rails = "UPDATE \"mixed_case_monkeys\" SET \"fleaCount\" = COALESCE ( \"mixed_case_monkeys\" . \"fleaCount\" , 0 ) + ? WHERE \"mixed_case_monkeys\" . \"monkeyID\" = ?"
+loco = "UPDATE \"mixed_case_monkeys\" SET \"fleaCount\" = COALESCE ( \"mixed_case_monkeys\" . \"fleaCount\" , ? ) + ? WHERE \"mixed_case_monkeys\" . \"monkeyID\" = ?"
+
+[[equivalent]]
+test = "primary_keys__test_find_with_one_id_should_quote_pkey"
+key = "L190"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"mixed_case_monkeys\" . * FROM \"mixed_case_monkeys\" WHERE \"mixed_case_monkeys\" . \"monkeyID\" = ? LIMIT ?"
+loco = "SELECT \"mixed_case_monkeys\" . \"monkeyID\" , \"mixed_case_monkeys\" . \"fleaCount\" FROM \"mixed_case_monkeys\" WHERE \"mixed_case_monkeys\" . \"monkeyID\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "primary_keys__test_find_with_multiple_ids_should_quote_pkey"
+key = "L194"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"mixed_case_monkeys\" . * FROM \"mixed_case_monkeys\" WHERE \"mixed_case_monkeys\" . \"monkeyID\" IN ( ? , ? )"
+loco = "SELECT \"mixed_case_monkeys\" . \"monkeyID\" , \"mixed_case_monkeys\" . \"fleaCount\" FROM \"mixed_case_monkeys\" WHERE \"mixed_case_monkeys\" . \"monkeyID\" IN ( ? , ? )"
+
+[[equivalent]]
+test = "primary_keys__test_update_counters_should_quote_pkey_and_quote_counter_columns"
+key = "L186"
+dialect = "postgres"
+reason = "bind-vs-literal"
+rails = "UPDATE \"mixed_case_monkeys\" SET \"fleaCount\" = COALESCE ( \"mixed_case_monkeys\" . \"fleaCount\" , 0 ) + ? WHERE \"mixed_case_monkeys\" . \"monkeyID\" = ?"
+loco = "UPDATE \"mixed_case_monkeys\" SET \"fleaCount\" = COALESCE ( \"mixed_case_monkeys\" . \"fleaCount\" , ? ) + ? WHERE \"mixed_case_monkeys\" . \"monkeyID\" = ?"
+
+[[equivalent]]
+test = "primary_keys__test_instance_destroy_should_quote_pkey"
+key = "L202"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"mixed_case_monkeys\" . * FROM \"mixed_case_monkeys\" WHERE \"mixed_case_monkeys\" . \"monkeyID\" = ? LIMIT ?"
+loco = "SELECT \"mixed_case_monkeys\" . \"monkeyID\" , \"mixed_case_monkeys\" . \"fleaCount\" FROM \"mixed_case_monkeys\" WHERE \"mixed_case_monkeys\" . \"monkeyID\" = ? LIMIT ?"
+
+[[equivalent]]
 test = "finder__test_include_on_loaded_relation_with_composite_primary_key"
 key = "L557"
 dialect = "sqlite"
@@ -4637,3 +4693,51 @@ dialect = "all"
 reason = "star-vs-columns+bind-vs-literal"
 rails = "SELECT \"interests\" . * FROM \"interests\" WHERE \"interests\" . \"human_id\" = 1"
 loco = "SELECT \"interests\" . \"id\" , \"interests\" . \"topic\" , \"interests\" . \"human_id\" , \"interests\" . \"polymorphic_human_id\" , \"interests\" . \"polymorphic_human_type\" , \"interests\" . \"zine_id\" FROM \"interests\" WHERE \"interests\" . \"human_id\" = ?"
+
+[[equivalent]]
+test = "associations__nested_through_associations__test_has_many_through_has_one_through_with_has_one_source_reflection_preload_via_joins"
+key = "L665"
+dialect = "sqlite"
+reason = "star-vs-columns+join-alias-name"
+rails = "SELECT \"members\" . * FROM \"members\" INNER JOIN \"sponsors\" AS \"sponsors_members_join\" ON \"sponsors_members_join\" . \"sponsorable_type\" = ? AND \"sponsors_members_join\" . \"sponsorable_id\" = \"members\" . \"id\" INNER JOIN \"clubs\" ON \"clubs\" . \"id\" = \"sponsors_members_join\" . \"club_id\" INNER JOIN \"sponsors\" ON \"sponsors\" . \"club_id\" = \"clubs\" . \"id\" WHERE \"sponsors\" . \"id\" = ? ORDER BY \"members\" . \"id\" ASC"
+loco = "SELECT \"members\" . \"id\" , \"members\" . \"name\" , \"members\" . \"member_type_id\" , \"members\" . \"admittable_type\" , \"members\" . \"admittable_id\" FROM \"members\" INNER JOIN \"sponsors\" AS \"sponsors_1\" ON \"sponsors_1\" . \"sponsorable_type\" = ? AND \"sponsors_1\" . \"sponsorable_id\" = \"members\" . \"id\" INNER JOIN \"clubs\" ON \"clubs\" . \"id\" = \"sponsors_1\" . \"club_id\" INNER JOIN \"sponsors\" ON \"sponsors\" . \"club_id\" = \"clubs\" . \"id\" WHERE \"sponsors\" . \"id\" = ? ORDER BY \"members\" . \"id\" ASC"
+
+[[equivalent]]
+test = "associations__nested_through_associations__test_has_many_through_has_one_with_has_one_through_source_reflection_preload_via_joins"
+key = "L665"
+dialect = "sqlite"
+reason = "star-vs-columns+join-alias-name"
+rails = "SELECT \"members\" . * FROM \"members\" INNER JOIN \"member_details\" ON \"member_details\" . \"member_id\" = \"members\" . \"id\" INNER JOIN \"members\" AS \"members_members_join\" ON \"members_members_join\" . \"id\" = \"member_details\" . \"member_id\" INNER JOIN \"member_types\" ON \"member_types\" . \"id\" = \"members_members_join\" . \"member_type_id\" WHERE \"member_types\" . \"id\" = ? ORDER BY \"members\" . \"id\" ASC"
+loco = "SELECT \"members\" . \"id\" , \"members\" . \"name\" , \"members\" . \"member_type_id\" , \"members\" . \"admittable_type\" , \"members\" . \"admittable_id\" FROM \"members\" INNER JOIN \"member_details\" ON \"member_details\" . \"member_id\" = \"members\" . \"id\" INNER JOIN \"members\" AS \"members_1\" ON \"members_1\" . \"id\" = \"member_details\" . \"member_id\" INNER JOIN \"member_types\" ON \"member_types\" . \"id\" = \"members_1\" . \"member_type_id\" WHERE \"member_types\" . \"id\" = ? ORDER BY \"members\" . \"id\" ASC"
+
+[[equivalent]]
+test = "associations__nested_through_associations__test_has_one_through_has_one_with_has_one_through_source_reflection_preload_via_joins"
+key = "L665"
+dialect = "sqlite"
+reason = "star-vs-columns+join-alias-name"
+rails = "SELECT \"members\" . * FROM \"members\" INNER JOIN \"member_details\" ON \"member_details\" . \"member_id\" = \"members\" . \"id\" INNER JOIN \"members\" AS \"members_members_join\" ON \"members_members_join\" . \"id\" = \"member_details\" . \"member_id\" INNER JOIN \"member_types\" ON \"member_types\" . \"id\" = \"members_members_join\" . \"member_type_id\" WHERE \"member_types\" . \"id\" = ? ORDER BY \"members\" . \"id\" ASC"
+loco = "SELECT \"members\" . \"id\" , \"members\" . \"name\" , \"members\" . \"member_type_id\" , \"members\" . \"admittable_type\" , \"members\" . \"admittable_id\" FROM \"members\" INNER JOIN \"member_details\" ON \"member_details\" . \"member_id\" = \"members\" . \"id\" INNER JOIN \"members\" AS \"members_1\" ON \"members_1\" . \"id\" = \"member_details\" . \"member_id\" INNER JOIN \"member_types\" ON \"member_types\" . \"id\" = \"members_1\" . \"member_type_id\" WHERE \"member_types\" . \"id\" = ? ORDER BY \"members\" . \"id\" ASC"
+
+[[equivalent]]
+test = "associations__nested_through_associations__test_has_many_through_has_one_through_with_has_one_source_reflection_preload_via_joins"
+key = "L665"
+dialect = "postgres"
+reason = "star-vs-columns+explicit-as+join-alias-name"
+rails = "SELECT \"members\" . * FROM \"members\" INNER JOIN \"sponsors\" \"sponsors_members_join\" ON \"sponsors_members_join\" . \"sponsorable_type\" = ? AND \"sponsors_members_join\" . \"sponsorable_id\" = \"members\" . \"id\" INNER JOIN \"clubs\" ON \"clubs\" . \"id\" = \"sponsors_members_join\" . \"club_id\" INNER JOIN \"sponsors\" ON \"sponsors\" . \"club_id\" = \"clubs\" . \"id\" WHERE \"sponsors\" . \"id\" = ? ORDER BY \"members\" . \"id\" ASC"
+loco = "SELECT \"members\" . \"id\" , \"members\" . \"name\" , \"members\" . \"member_type_id\" , \"members\" . \"admittable_type\" , \"members\" . \"admittable_id\" FROM \"members\" INNER JOIN \"sponsors\" AS \"sponsors_1\" ON \"sponsors_1\" . \"sponsorable_type\" = ? AND \"sponsors_1\" . \"sponsorable_id\" = \"members\" . \"id\" INNER JOIN \"clubs\" ON \"clubs\" . \"id\" = \"sponsors_1\" . \"club_id\" INNER JOIN \"sponsors\" ON \"sponsors\" . \"club_id\" = \"clubs\" . \"id\" WHERE \"sponsors\" . \"id\" = ? ORDER BY \"members\" . \"id\" ASC"
+
+[[equivalent]]
+test = "associations__nested_through_associations__test_has_many_through_has_one_with_has_one_through_source_reflection_preload_via_joins"
+key = "L665"
+dialect = "postgres"
+reason = "star-vs-columns+explicit-as+join-alias-name"
+rails = "SELECT \"members\" . * FROM \"members\" INNER JOIN \"member_details\" ON \"member_details\" . \"member_id\" = \"members\" . \"id\" INNER JOIN \"members\" \"members_members_join\" ON \"members_members_join\" . \"id\" = \"member_details\" . \"member_id\" INNER JOIN \"member_types\" ON \"member_types\" . \"id\" = \"members_members_join\" . \"member_type_id\" WHERE \"member_types\" . \"id\" = ? ORDER BY \"members\" . \"id\" ASC"
+loco = "SELECT \"members\" . \"id\" , \"members\" . \"name\" , \"members\" . \"member_type_id\" , \"members\" . \"admittable_type\" , \"members\" . \"admittable_id\" FROM \"members\" INNER JOIN \"member_details\" ON \"member_details\" . \"member_id\" = \"members\" . \"id\" INNER JOIN \"members\" AS \"members_1\" ON \"members_1\" . \"id\" = \"member_details\" . \"member_id\" INNER JOIN \"member_types\" ON \"member_types\" . \"id\" = \"members_1\" . \"member_type_id\" WHERE \"member_types\" . \"id\" = ? ORDER BY \"members\" . \"id\" ASC"
+
+[[equivalent]]
+test = "associations__nested_through_associations__test_has_one_through_has_one_with_has_one_through_source_reflection_preload_via_joins"
+key = "L665"
+dialect = "postgres"
+reason = "star-vs-columns+explicit-as+join-alias-name"
+rails = "SELECT \"members\" . * FROM \"members\" INNER JOIN \"member_details\" ON \"member_details\" . \"member_id\" = \"members\" . \"id\" INNER JOIN \"members\" \"members_members_join\" ON \"members_members_join\" . \"id\" = \"member_details\" . \"member_id\" INNER JOIN \"member_types\" ON \"member_types\" . \"id\" = \"members_members_join\" . \"member_type_id\" WHERE \"member_types\" . \"id\" = ? ORDER BY \"members\" . \"id\" ASC"
+loco = "SELECT \"members\" . \"id\" , \"members\" . \"name\" , \"members\" . \"member_type_id\" , \"members\" . \"admittable_type\" , \"members\" . \"admittable_id\" FROM \"members\" INNER JOIN \"member_details\" ON \"member_details\" . \"member_id\" = \"members\" . \"id\" INNER JOIN \"members\" AS \"members_1\" ON \"members_1\" . \"id\" = \"member_details\" . \"member_id\" INNER JOIN \"member_types\" ON \"member_types\" . \"id\" = \"members_1\" . \"member_type_id\" WHERE \"member_types\" . \"id\" = ? ORDER BY \"members\" . \"id\" ASC"

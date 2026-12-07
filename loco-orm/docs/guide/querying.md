@@ -3819,3 +3819,28 @@ foreign key holds although the owner has no key yet; the same relation without `
 fails with `items.owner_id can't be blank`. A key (`Id<M>`) is never blank, only a missing one.
 
 `tests/na_features.rs` runs this page on SQLite and Postgres (`guide_na_page`).
+
+## 92. A table the chain reads twice (PK, D190)
+
+Rails reads a table a `through` chain visits twice under an alias (`members` and again
+`member_details_members_join`): `Member.has_many :organization_member_details, through: :member_detail`
+walks `members -> member_details -> members -> ...`. A relation here does the same: the target keeps
+its own name, so a typed filter (`Post::title.eq(..)`) names the target, and an earlier visit of a table
+(the source, an earlier join, or a link of the chain) is read as `<table>_<n>`. `related`, `with`, `join`,
+`left_join` and `exists` all read the chain this way.
+
+```rust,ignore
+// people -> people (reports) -> posts: `pk_people` is the source and a link of the chain
+Person::query().join(Person::report_posts).filter(Post::title.eq("mid post")).all(db).await?;
+// SELECT "pk_people".* FROM "pk_people" INNER JOIN "pk_people" AS "pk_people_1" ON ... INNER JOIN "pk_posts" ON ...
+boss.related(Person::reports_of_reports).all(db).await?;   // the target and a link are both pk_people
+```
+
+The statement differs from Rails' only in the alias identifier (`member_details_members_join` there, `member_details_1` here): the conformance suite treats that as an equivalence (`join-alias-name`).
+
+A column of an *intermediate* table has no typed name in the query (Rails' `where("taggings.taggable_type" => ..)`),
+a relation scope on an aliased link is refused, and a subquery (`exists`, `any`, `missing`) of a chain that
+ends in its own source table is refused: the outer row and the target would share a name.
+
+`tests/pk_features.rs` runs this page on SQLite and Postgres (`guide_repeated_table_page`).
+
