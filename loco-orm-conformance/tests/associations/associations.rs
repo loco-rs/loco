@@ -186,10 +186,3 @@ async fn associations__test_reset_unloads_target() {
     check("L684", &!posts.is_loaded());
 }
 
-/// `Preloader.new(records:, associations:, available_records:)`: loco-orm has no preloader to hand records to (GAPS-PP `preloader-available-records`).
-#[tokio::test]
-async fn associations__test_preload_with_available_records_sti() {
-    if crate::common::gap("preloader-available-records") {
-        return;
-    }
-}

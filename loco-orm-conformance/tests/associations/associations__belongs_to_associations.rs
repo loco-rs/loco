@@ -306,16 +306,6 @@ async fn associations__belongs_to_associations__test_find_by_with_custom_primary
     let found = PkAuthor::query().filter(PkAuthor::owned_essay.is(&essay).unwrap()).first(&tx).await.unwrap();
     check("L62", &found);
 }
-
-#[tokio::test]
-async fn associations__belongs_to_associations__test_where_on_polymorphic_association_with_nil() {
-    // Rails L65: assoc-fixture-models
-    if gap("morph-to-optional") {
-        return;
-    }
-    unreachable!("known gap: morph-to-optional");
-}
-
 #[tokio::test]
 async fn associations__belongs_to_associations__test_where_on_polymorphic_association_with_empty_array() {
     // Rails L70: assoc-fixture-models
@@ -654,16 +644,6 @@ async fn associations__belongs_to_associations__test_dependent_delete_and_destro
     check("L1225", &relation("AuthorAddress", &gone));
     check("L1226", &e3::destroyed_address_ids());
 }
-
-#[tokio::test]
-async fn associations__belongs_to_associations__test_polymorphic_with_custom_name_counter_cache() {
-    // Rails L1449: `wheel.update! wheelable: nil` clears a polymorphic reference; the counter is built (D200)
-    if gap("morph-to-optional") {
-        return;
-    }
-    unreachable!("known gap: morph-to-optional");
-}
-
 #[tokio::test]
 async fn associations__belongs_to_associations__test_self_referential_belongs_to_with_counter_cache_assigning_nil() {
     let cx = Cx::new(FIXTURES).await;
@@ -802,10 +782,11 @@ async fn associations__belongs_to_associations__test_polymorphic_assignment_fore
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_polymorphic_assignment_with_nil() {
-    if gap("morph-to-optional") {
+    // Rails L1173: `essays.writer_id` holds the author name (`belongs_to :writer, primary_key: :name, polymorphic: true`); a morph key is the target's `Keyed::Key`
+    if gap("morph-primary-key") {
         return;
     }
-    unreachable!("known gap: morph-to-optional");
+    unreachable!("known gap: morph-primary-key");
 }
 
 #[tokio::test]

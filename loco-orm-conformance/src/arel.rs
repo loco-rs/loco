@@ -28,6 +28,16 @@ pub struct User {
 }
 crate::ser_model!(User);
 
+/// `users` read through `created_at` as an instant. Rails' `Time.now` / `DateTime.now`
+/// literals (`insert_manager_test.rb`, `to_sql_test.rb`) carry a time of day, which the
+/// `Date` of [`User`] cannot bind; the table is the same, so the SQL is too.
+#[model(table = "users")]
+pub struct UserStamp {
+    pub id: Id<User>,
+    #[timestamp(none)]
+    pub created_at: Option<NaiveDateTime>,
+}
+
 /// Arel's `products`.
 ///
 /// `tags` is `TEXT ARRAY` and `metadata` is `JSONB` (PostgreSQL's `jsonb`).

@@ -22,6 +22,9 @@ pub mod ht;
 /// Unit HM (D201): the `has_many_associations_test` remainder models (`src/ar/hm.rs`).
 pub mod hm;
 
+/// Unit PL (D207): the standalone preloader and optional polymorphic models (`src/ar/pl.rs`).
+pub mod pl;
+
 /// Unit FC (D198): the `finder_test` / `calculations_test` remainder models (`src/ar/fc.rs`).
 pub mod fc;
 /// Unit LT (D189): the `locking_test` / `timestamp_test` remainder models (`src/ar/lt.rs`).
@@ -461,6 +464,7 @@ pub mod assoc {
     pub mod q5b;
     pub mod q6;
     pub mod h4;
+    pub mod sd;
     /// Unit R2: the relation-state models (`src/ar/assoc/r2.rs`).
     pub mod r2;
     pub mod c3;

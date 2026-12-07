@@ -1,0 +1,18 @@
+error[E0271]: type mismatch resolving `<author as Relation>::Source == Author`
+  --> tests/ui/pl_preloader_wrong_model.rs:19:41
+   |
+19 |     let _ = Preloader::on(authors).with(Post::author);
+   |                                    ---- ^^^^^^^^^^^^ type mismatch resolving `<author as Relation>::Source == Author`
+   |                                    |
+   |                                    required by a bound introduced by this call
+   |
+note: expected this to be `Author`
+  --> tests/ui/pl_preloader_wrong_model.rs:12:12
+   |
+12 | pub struct Post {
+   |            ^^^^
+note: required by a bound in `loco_orm::Preloader::<M, L>::with`
+  --> src/load.rs
+   |
+   |     pub fn with<P: Preload<M>>(self, preload: P) -> Preloader<M, (P::Spec, L)> {
+   |                    ^^^^^^^^^^ required by this bound in `Preloader::<M, L>::with`

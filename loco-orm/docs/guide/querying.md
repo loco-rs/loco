@@ -4282,3 +4282,52 @@ generates is `#[key] #[column(generate = Uuid::new_v4)] pub id: Uuid`.
 `unique(conditions = f)` is Rails' `conditions: -> { where(approved: true) }`: `f` takes the draft
 (`fn(&Draft<Topic>) -> Cond<Topic>`) and only the rows it selects can make the value taken.
 `unique_conditions` in `tests/va_features.rs` runs it.
+## 109. A preloader over rows you hold, and an optional polymorphic reference (PL, D207)
+
+`Query::preload` (§87) loads a query's relations for rows already in hand. `Preloader` is the same call without a query (Rails `Preloader.new(records:, associations:, available_records:).call`), and a relation can be given target rows that stand in for the statement:
+
+```rust,ignore
+#[model(table = "posts")]
+#[belongs_to(author: Author)]
+#[has_many(comments: Comment)]
+pub struct Post { pub id: Id<Post>, pub author_id: Id<Author>, pub title: String }
+
+let posts = Preloader::on(posts)                              // rows you hold
+    .with(Post::author.available(authors))                    // authors you already hold: no statement for their keys
+    .with(Post::comments)
+    .run(db).await?;
+posts[0].author();                                            // the loaded rows come back in the order given
+```
+
+`available` takes the target rows of a `belongs_to` or `has_one` (a `has_many` has no such method: a collection is always read). A parent whose key a pool row carries gets that row, and its key leaves the `IN` list; when every key is covered no statement is sent. The pool is not used when the link has a relation scope, a polymorphic type test or goes `through` another table, or when the include has a `filter` or `order_by`: the statement is sent as usual (Rails "queries when scoped"). A pool is per relation, so rows of two classes (`Essay::category` and `Essay::author`) are two `available` calls.
+
+Rows of several models load together with `also`: includes that read the same target, key and scope are one statement over the union of their keys (Rails' grouped preloader).
+
+```rust,ignore
+let (books, posts) = Preloader::on(books).with(Book::author)
+    .also(Preloader::on(posts).with(Post::author))
+    .run(db).await?;                                          // one statement for the authors of both
+```
+
+Only the first level of each preloader is grouped, and a `through` relation is never grouped. The result of `also` is the pair of the two results (nested for more: `((a, b), c)`).
+
+A polymorphic reference can be optional (Rails `belongs_to :target, polymorphic: true, optional: true`): declare the field `Option<..>`; both columns are then nullable together.
+
+```rust,ignore
+#[model(table = "pins")]
+pub struct Pin {
+    pub id: Id<Pin>,
+    #[morph_to(Post, Book)]
+    pub target: Option<Subject>,
+    pub note: String,
+}
+
+Pin::new().note("loose").create(db).await?;                   // both columns NULL: `target` is None
+Pin::new().note("on a post").target(post.id).create(db).await?;
+pin.change().target(None).update(db).await?;                  // clears kind and key together
+Pin::filter(Pin::target.none()).all(db).await?;               // WHERE target_id IS NULL
+Pin::query().with(Pin::target).all(db).await?;                // pin.target(): Option<&SubjectRecord>; a gone target is None too
+```
+
+A key without a kind, or a kind without a key, is `Error::Decode`; an empty kind with a NULL key reads as no reference (Rails reads `sponsorable_type: ""` as nil). `#[has_many(pins: Pin, as = target, dependent = nullify)]` clears both columns of the target's pins when the owner is deleted; it needs the target's field to be optional, which the compiler checks. `tests/pl_features.rs` runs this page on SQLite and Postgres (`guide_preloader_page`, `guide_optional_morph_page`).
+
