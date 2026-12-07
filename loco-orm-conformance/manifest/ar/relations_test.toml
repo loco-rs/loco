@@ -2813,7 +2813,6 @@ ruby = "test_three_concurrent_find_or_create_by_within_repeatable_read_transacti
 class = "CreateOrFindByWithinTransactions"
 kind = "def"
 status = "port"
-dialects = ["mysql"]
 
 [[test]]
 id = "relations__test_three_concurrent_find_or_create_by_bang_within_repeatable_read_transactions"
@@ -2823,7 +2822,6 @@ ruby = "test_three_concurrent_find_or_create_by_bang_within_repeatable_read_tran
 class = "CreateOrFindByWithinTransactions"
 kind = "def"
 status = "port"
-dialects = ["mysql"]
 
 [[test]]
 id = "relations__test_three_concurrent_find_or_create_by_within_savepoints_in_repeatable_read_transactions"
@@ -2833,7 +2831,6 @@ ruby = "test_three_concurrent_find_or_create_by_within_savepoints_in_repeatable_
 class = "CreateOrFindByWithinTransactions"
 kind = "def"
 status = "port"
-dialects = ["mysql"]
 
 [[test]]
 id = "relations__test_three_concurrent_find_or_create_by_within_read_committed_transactions"
@@ -2843,7 +2840,6 @@ ruby = "test_three_concurrent_find_or_create_by_within_read_committed_transactio
 class = "CreateOrFindByWithinTransactions"
 kind = "def"
 status = "port"
-dialects = ["mysql"]
 
 [[test]]
 id = "relations__test_three_concurrent_find_or_create_by_bang_within_read_committed_transactions"
@@ -2853,7 +2849,6 @@ ruby = "test_three_concurrent_find_or_create_by_bang_within_read_committed_trans
 class = "CreateOrFindByWithinTransactions"
 kind = "def"
 status = "port"
-dialects = ["mysql"]
 
 [[test]]
 id = "relations__test_includes_reports_deprecated_associations"
