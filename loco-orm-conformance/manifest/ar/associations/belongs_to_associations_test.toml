@@ -462,6 +462,7 @@ ruby = "test_failing_create!"
 class = "BelongsToAssociationsTest"
 kind = "def"
 status = "na(R17)"
+decision = "D205"
 tags = ["was:na(R18)", "hb:was:gap(association-state)", "spec:12.7"]
 
 [[test]]

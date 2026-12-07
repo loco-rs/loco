@@ -434,12 +434,17 @@ pub trait ProjectsExtension {
     ) -> loco_orm::Result<Option<h1::Project>>;
 }
 
-impl<R: loco_orm::load::Habtm + Relation<Target = h1::Project>> ProjectsExtension for HabtmOf<'_, R> {
+impl<R: loco_orm::load::Habtm + Relation<Target = h1::Project>> ProjectsExtension
+    for HabtmOf<'_, R>
+{
     async fn find_most_recent<E: loco_orm::Executor>(
         &self,
         db: &E,
     ) -> loco_orm::Result<Option<h1::Project>> {
-        self.query().order_by(h1::Project::id.desc()).first(db).await
+        self.query()
+            .order_by(h1::Project::id.desc())
+            .first(db)
+            .await
     }
 }
 
@@ -451,7 +456,9 @@ pub trait ProjectsExtension2 {
     ) -> loco_orm::Result<Option<h1::Project>>;
 }
 
-impl<R: loco_orm::load::Habtm + Relation<Target = h1::Project>> ProjectsExtension2 for HabtmOf<'_, R> {
+impl<R: loco_orm::load::Habtm + Relation<Target = h1::Project>> ProjectsExtension2
+    for HabtmOf<'_, R>
+{
     async fn find_least_recent<E: loco_orm::Executor>(
         &self,
         db: &E,

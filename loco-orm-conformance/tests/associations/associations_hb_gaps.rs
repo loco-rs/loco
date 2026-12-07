@@ -4,7 +4,8 @@
 use crate::common::gap;
 
 #[tokio::test]
-async fn associations__belongs_to_associations__test_building_the_belonging_object_for_composite_primary_key() {
+async fn associations__belongs_to_associations__test_building_the_belonging_object_for_composite_primary_key(
+) {
     // Rails L369: composite-key-relations
     if gap("composite-key-relations") {
         return;
@@ -13,7 +14,8 @@ async fn associations__belongs_to_associations__test_building_the_belonging_obje
 }
 
 #[tokio::test]
-async fn associations__belongs_to_associations__test_belongs_to_with_explicit_composite_primary_key() {
+async fn associations__belongs_to_associations__test_belongs_to_with_explicit_composite_primary_key(
+) {
     // Rails L378: composite-key-relations
     if gap("composite-key-relations") {
         return;
@@ -22,7 +24,8 @@ async fn associations__belongs_to_associations__test_belongs_to_with_explicit_co
 }
 
 #[tokio::test]
-async fn associations__belongs_to_associations__test_should_reload_association_on_model_with_query_constraints_when_foreign_key_changes() {
+async fn associations__belongs_to_associations__test_should_reload_association_on_model_with_query_constraints_when_foreign_key_changes(
+) {
     // Rails L425: composite-key-relations
     if gap("composite-key-relations") {
         return;
@@ -85,7 +88,8 @@ async fn associations__callbacks__test_has_and_belongs_to_many_callbacks_for_sav
 }
 
 #[tokio::test]
-async fn associations__eager_singularization__test_eager_no_extra_singularization_has_and_belongs_to_many() {
+async fn associations__eager_singularization__test_eager_no_extra_singularization_has_and_belongs_to_many(
+) {
     // Rails L125: harness-schema-crises
     if gap("harness-schema-crises") {
         return;
@@ -112,7 +116,8 @@ async fn associations__eager__test_preconfigured_includes_with_has_many_and_habt
 }
 
 #[tokio::test]
-async fn associations__eager__test_including_associations_with_extensions_and_an_instance_dependent_scope_is_supported() {
+async fn associations__eager__test_including_associations_with_extensions_and_an_instance_dependent_scope_is_supported(
+) {
     // Rails L1555: association-scope-owner-preload
     if gap("association-scope-owner-preload") {
         return;
@@ -121,7 +126,8 @@ async fn associations__eager__test_including_associations_with_extensions_and_an
 }
 
 #[tokio::test]
-async fn associations__eager__test_eager_with_multiple_associations_with_same_table_has_many_and_habtm() {
+async fn associations__eager__test_eager_with_multiple_associations_with_same_table_has_many_and_habtm(
+) {
     // Rails L1037: eager-habtm-post-types
     if gap("eager-habtm-post-types") {
         return;
@@ -174,7 +180,6 @@ async fn associations__join_model__test_create_associate_when_adding_to_has_many
     unreachable!("known gap: relation-unloaded-sql");
 }
 
-
 #[tokio::test]
 async fn associations__join_model__test_adding_to_has_many_through_should_return_self() {
     // Rails L553: collection-proxy
@@ -194,7 +199,8 @@ async fn associations__join_model__test_deleting_by_integer_id_from_has_many_thr
 }
 
 #[tokio::test]
-async fn associations__join_model__test_delete_associate_when_deleting_from_has_many_through_with_nonstandard_id() {
+async fn associations__join_model__test_delete_associate_when_deleting_from_has_many_through_with_nonstandard_id(
+) {
     // Rails L558: harness-book-enums
     if gap("harness-book-enums") {
         return;
@@ -212,7 +218,8 @@ async fn habtm_destroy_order__test_may_not_delete_a_lesson_with_students() {
 }
 
 #[tokio::test]
-async fn habtm_destroy_order__test_not_destroying_a_student_with_lessons_leaves_student_lesson_association_intact() {
+async fn habtm_destroy_order__test_not_destroying_a_student_with_lessons_leaves_student_lesson_association_intact(
+) {
     // Rails L31: hook-reads-association
     if gap("hook-reads-association") {
         return;
@@ -221,7 +228,8 @@ async fn habtm_destroy_order__test_not_destroying_a_student_with_lessons_leaves_
 }
 
 #[tokio::test]
-async fn habtm_destroy_order__test_not_destroying_a_lesson_with_students_leaves_student_lesson_association_intact() {
+async fn habtm_destroy_order__test_not_destroying_a_lesson_with_students_leaves_student_lesson_association_intact(
+) {
     // Rails L50: hook-reads-association
     if gap("hook-reads-association") {
         return;
@@ -257,7 +265,8 @@ async fn reflection__test_foreign_type() {
 }
 
 #[tokio::test]
-async fn reflection__test_association_primary_key_uses_explicit_primary_key_option_as_first_priority() {
+async fn reflection__test_association_primary_key_uses_explicit_primary_key_option_as_first_priority(
+) {
     // Rails L687: relation-primary-key
     if gap("relation-primary-key") {
         return;
@@ -282,5 +291,3 @@ async fn reflection__test_counter_cache_column_defaults_when_counter_cache_hash_
     }
     unreachable!("known gap: counter-cache-default-column");
 }
-
-

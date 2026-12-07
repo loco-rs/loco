@@ -161,8 +161,14 @@ fn reflection_is_typed_relation_metadata() {
 
 #[test]
 fn the_join_table_rails_derives() {
-    assert_eq!(habtm_join_table("categories", "products"), "categories_products");
-    assert_eq!(habtm_join_table("products", "categories"), "categories_products");
+    assert_eq!(
+        habtm_join_table("categories", "products"),
+        "categories_products"
+    );
+    assert_eq!(
+        habtm_join_table("products", "categories"),
+        "categories_products"
+    );
     assert_eq!(
         habtm_join_table("catalog_categories", "catalog_products"),
         "catalog_categories_products"
@@ -250,7 +256,10 @@ async fn guide_reflection_page(db: &Db) -> Result<()> {
         .await?
         .unwrap();
     assert_eq!(newest_tag.name, "rust");
-    assert_eq!(RelationInfo::describe(Post::tags).join_table, Some("hb_posts_tags"));
+    assert_eq!(
+        RelationInfo::describe(Post::tags).join_table,
+        Some("hb_posts_tags")
+    );
     Ok(())
 }
 

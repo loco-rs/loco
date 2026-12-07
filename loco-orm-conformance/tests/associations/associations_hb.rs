@@ -7,16 +7,18 @@
 use loco_orm::habtm_join_table;
 use loco_orm::load::chain_of;
 use loco_orm::RelationInfo;
-use loco_orm_conformance::ar::assoc::hb::*;
-use loco_orm_conformance::ar::assoc::n1::Hotel;
 use loco_orm_conformance::ar::assoc::f1::Comment;
+use loco_orm_conformance::ar::assoc::hb::*;
 use loco_orm_conformance::ar::assoc::n1;
-use loco_orm_conformance::ar::ht::{HtPost, HtTag};
+use loco_orm_conformance::ar::assoc::n1::Hotel;
 use loco_orm_conformance::ar::assoc::s1;
-use loco_orm_conformance::fixtures::{developers, posts as post_fx, authors, categories as cat, comments};
+use loco_orm_conformance::ar::ht::{HtPost, HtTag};
+use loco_orm_conformance::fixtures::{
+    authors, categories as cat, comments, developers, posts as post_fx,
+};
 use loco_orm_conformance::mig::Sym;
-use loco_orm_conformance::ser::Ser;
 use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::ser::Ser;
 
 fn info<R: loco_orm::Relation>(r: R) -> RelationInfo {
     RelationInfo::describe(r)
@@ -93,7 +95,10 @@ async fn reflection__test_association_primary_key() {
     check("L446", &info(Author::essay).association_primary_key);
     check("L447", &info(Essay::writer).association_primary_key);
     check("L450", &info(Author::subscribers).association_primary_key);
-    check("L451", &info(Author::essay_category).association_primary_key);
+    check(
+        "L451",
+        &info(Author::essay_category).association_primary_key,
+    );
     check(
         "L452",
         &info(Author::tags_with_primary_key).association_primary_key,
@@ -103,7 +108,10 @@ async fn reflection__test_association_primary_key() {
 #[tokio::test]
 async fn reflection__test_active_record_primary_key() {
     let _cx = Cx::new(&[]).await;
-    check("L466", &info(Subscriber::subscriptions).active_record_primary_key);
+    check(
+        "L466",
+        &info(Subscriber::subscriptions).active_record_primary_key,
+    );
     check("L467", &info(Author::essay).active_record_primary_key);
 }
 
@@ -133,7 +141,10 @@ async fn reflection__test_foreign_key_is_inferred_from_model_name() {
 #[tokio::test]
 async fn reflection__test_symbol_for_class_name() {
     let _cx = Cx::new(&[]).await;
-    check("L531", &Class(info(Firm::unsorted_clients_with_symbol).target));
+    check(
+        "L531",
+        &Class(info(Firm::unsorted_clients_with_symbol).target),
+    );
 }
 
 #[tokio::test]
@@ -179,7 +190,10 @@ async fn reflection__test_join_table_can_be_overridden() {
 #[tokio::test]
 async fn reflection__test_reflect_on_association_accepts_symbols() {
     let _cx = Cx::new(&[]).await;
-    check("L629/0:assert_equal", &Sym::new(info(Hotel::departments).name));
+    check(
+        "L629/0:assert_equal",
+        &Sym::new(info(Hotel::departments).name),
+    );
 }
 
 const EAGER_FIXTURES: &[&str] = &["posts", "categories", "categories_posts", "categorizations"];
@@ -515,15 +529,30 @@ async fn associations__join_model__test_delete_associate_when_deleting_from_has_
     let post = HtPost::find(THINKING, &tx).await.unwrap();
     let tag = HtTag::new().name("doomed").create(&tx).await.unwrap();
     post.assoc(HtPost::tags).push(&tag, &tx).await.unwrap();
-    check("L578", &post.related(HtPost::taggings).count(&tx).await.unwrap());
-    check("L579", &post.related(HtPost::tags).count(&tx).await.unwrap());
+    check(
+        "L578",
+        &post.related(HtPost::taggings).count(&tx).await.unwrap(),
+    );
+    check(
+        "L579",
+        &post.related(HtPost::tags).count(&tx).await.unwrap(),
+    );
     check("L580", &tags_of(&post, &tx).await.ser());
     let removed = post.assoc(HtPost::tags).delete(&tag, &tx).await.unwrap();
     let deleted = if removed == 1 { vec![tag] } else { Vec::new() };
     check("L582", &deleted.ser());
-    check("L583", &post.related(HtPost::tags).count(&tx).await.unwrap());
-    check("L584", &post.related(HtPost::tags).count(&tx).await.unwrap());
-    check("L585", &post.related(HtPost::taggings).count(&tx).await.unwrap());
+    check(
+        "L583",
+        &post.related(HtPost::tags).count(&tx).await.unwrap(),
+    );
+    check(
+        "L584",
+        &post.related(HtPost::tags).count(&tx).await.unwrap(),
+    );
+    check(
+        "L585",
+        &post.related(HtPost::taggings).count(&tx).await.unwrap(),
+    );
     check("L586", &tags_of(&post, &tx).await.ser());
 }
 
@@ -538,15 +567,24 @@ async fn associations__join_model__test_delete_associate_when_deleting_from_has_
     let quaked = HtTag::new().name("quaked").create(&tx).await.unwrap();
     post.assoc(HtPost::tags).push(&doomed, &tx).await.unwrap();
     post.assoc(HtPost::tags).push(&doomed2, &tx).await.unwrap();
-    check("L597", &post.related(HtPost::tags).count(&tx).await.unwrap());
+    check(
+        "L597",
+        &post.related(HtPost::tags).count(&tx).await.unwrap(),
+    );
     let mut deleted = Vec::new();
     for tag in [doomed, doomed2, quaked] {
         post.assoc(HtPost::tags).delete(&tag, &tx).await.unwrap();
         deleted.push(tag);
     }
     check("L599", &deleted.ser());
-    check("L600", &post.related(HtPost::tags).count(&tx).await.unwrap());
-    check("L601", &post.related(HtPost::tags).count(&tx).await.unwrap());
+    check(
+        "L600",
+        &post.related(HtPost::tags).count(&tx).await.unwrap(),
+    );
+    check(
+        "L601",
+        &post.related(HtPost::tags).count(&tx).await.unwrap(),
+    );
     check("L602", &tags_of(&post, &tx).await.ser());
 }
 
@@ -556,7 +594,11 @@ async fn associations__join_model__test_delete_associate_when_deleting_from_has_
 async fn habtm_destroy_order__test_should_not_raise_error_if_have_foreign_key_in_the_join_table() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let student = HbStudent::new().name("Ben Bitdiddle").create(&tx).await.unwrap();
+    let student = HbStudent::new()
+        .name("Ben Bitdiddle")
+        .create(&tx)
+        .await
+        .unwrap();
     let lesson = HbLesson::new().name("SICP").create(&tx).await.unwrap();
     lesson
         .assoc(HbLesson::students)
