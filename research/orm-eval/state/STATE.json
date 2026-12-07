@@ -444,7 +444,7 @@
       "decision": "D199"
     },
     "AB": {
-      "status": "reported 7/0/52; sent back to merge base and reconcile duplicate morph counter_cache with CD, port counter-cache-morph stubs, recheck cheap gaps",
+      "status": "review round 2 sent back (numericality untyped, fabricated :value, clear/replace untested, D200 tallies)",
       "decision": "D200"
     },
     "HM": {
