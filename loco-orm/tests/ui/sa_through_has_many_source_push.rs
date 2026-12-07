@@ -6,7 +6,7 @@ use loco_orm::prelude::*;
 
 #[model(table = "sa_authors")]
 #[has_many(posts: Post)]
-#[has_many(comments: Comment, through = posts)]
+#[has_many(comments: Comment, through = posts, source = comments)]
 pub struct Author {
     pub id: Id<Author>,
 }

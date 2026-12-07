@@ -16,3 +16,4 @@ pub struct Account {
 }
 
 fn main() {}
+// probe-expects: E0599
