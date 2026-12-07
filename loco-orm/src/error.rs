@@ -478,6 +478,10 @@ pub enum Error {
     TransactionAborted,
     /// A write reached a read-only connection.
     ReadOnly,
+    /// A transaction isolation level cannot be applied: a block already inside a
+    /// transaction asked for another level, or the dialect has none to set (Rails
+    /// `TransactionIsolationError`).
+    TransactionIsolation(&'static str),
     /// `commit` was called after `set_rollback_only`; the work was rolled back.
     RolledBack,
     /// The connection was lost.
@@ -614,6 +618,7 @@ impl Error {
             Self::StatementTimeout { .. } => "statement_timeout",
             Self::TransactionAborted => "transaction_aborted",
             Self::ReadOnly => "read_only",
+            Self::TransactionIsolation(_) => "transaction_isolation",
             Self::DeprecatedAssociation(_) => "deprecated_association",
             Self::RolledBack => "rolled_back",
             Self::ConnectionLost { .. } => "connection_lost",
@@ -686,6 +691,7 @@ impl fmt::Display for Error {
             Self::StatementTimeout { by } => write!(f, "statement timeout ({by:?})"),
             Self::TransactionAborted => f.write_str("transaction is aborted"),
             Self::ReadOnly => f.write_str("connection is read-only"),
+            Self::TransactionIsolation(reason) => write!(f, "transaction isolation: {reason}"),
             Self::DeprecatedAssociation(used) => f.write_str(&used.message()),
             Self::RolledBack => f.write_str("marked rollback-only: rolled back, not committed"),
             Self::ConnectionLost { phase } => write!(f, "connection lost ({phase:?})"),

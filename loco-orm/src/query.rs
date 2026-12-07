@@ -2189,6 +2189,40 @@ pub trait Writes<M: Model>: Executor + Suits<<M as Model>::Write> {}
 impl<M: Model, E: Executor + Suits<<M as Model>::Write>> Writes<M> for E {}
 
 impl crate::exec::Db {
+    /// Rails `record.with_lock(isolation: ..) { .. }`: begin a transaction with `options`,
+    /// re-read `record`'s row `FOR UPDATE` inside it (`lock!`), and run `f` with the
+    /// transaction and the row it got back. `Ok` commits, `Err` rolls back. A lock on SQLite
+    /// is the write lock the transaction already holds (SPEC §4).
+    pub async fn with_lock<M, F, T, Er>(&self, record: &M, options: crate::exec::TxOptions, f: F) -> Result<T, Er>
+    where
+        M: crate::model::Keyed + Send + Sync,
+        F: AsyncFnOnce(&crate::exec::Transaction<'_>, M) -> Result<T, Er>,
+        Er: From<Error>,
+    {
+        let tx = self.begin_planned(&options, true).await?;
+        let locked = match crate::query::Query::<M>::new()
+            .for_update()
+            .find(record.key(), &tx)
+            .await
+        {
+            Ok(locked) => locked,
+            Err(error) => {
+                tx.rollback().await.ok();
+                return Err(error.into());
+            }
+        };
+        match f(&tx, locked).await {
+            Ok(value) => {
+                tx.finish().await?;
+                Ok(value)
+            }
+            Err(error) => {
+                tx.rollback().await.ok();
+                Err(error)
+            }
+        }
+    }
+
     /// After inserting rows with explicit keys: PostgreSQL `setval` of `M`'s key sequence
     /// to `MAX(key)` so the next default insert does not collide; SQLite does nothing
     /// (it numbers from `MAX(rowid)`).

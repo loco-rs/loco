@@ -2031,7 +2031,8 @@ impl ConnectOptions {
     pub fn acquire_timeout(self, d: Duration) -> Self;        // default 5 s → Error::PoolTimeout
     pub fn idle_timeout(self, d: Option<Duration>) -> Self;
     pub fn max_lifetime(self, d: Option<Duration>) -> Self;
-    pub fn statement_timeout(self, d: Option<Duration>) -> Self;   // §7.5; default 30 s
+    pub fn statement_timeout(self, d: Option<Duration>) -> Self;   // §7.5; default 30 s; PostgreSQL startup option, SQLite: Unsupported (D216)
+    pub fn default_isolation(self, level: Isolation) -> Self;      // §7.3
     pub fn lock_timeout(self, d: Option<Duration>) -> Self;        // §7.5; default 5 s
     pub fn statement_cache_capacity(self, n: usize) -> Self;  // per connection, LRU; default 100; 0 = off (D145)
     pub fn row_buffer_size(self, n: usize) -> Self;           // SQLite: rows a worker thread may run ahead; default 50 (D145)
@@ -2098,7 +2099,7 @@ let order = db.transaction(async |tx| {
   `db.transaction::<_, _, loco_orm::Error>(..)` or a typed `let`), guards with
   `begin` / `begin_savepoint`; `Writes<M>` (`Executor + Suits<M::Write>`) is the bound of a helper that
   writes `M` on a pool or a transaction alike (D159); there is no closure `savepoint(f)`
-  (D69.11). `transaction_with(options, f)` (§7.3) is planned.
+  (D69.11). `transaction_with(options, f)` takes a `TxOptions` (§7.3, D216).
 
 ```rust
 impl Transaction<'_> {
@@ -2137,12 +2138,14 @@ to the caller, who decides whether the outer transaction continues.
 pub struct TxOptions { /* private */ }
 impl TxOptions {
     pub fn new() -> Self;
-    pub fn isolation(self, level: Isolation) -> Self;     // ReadCommitted | RepeatableRead | Serializable
-    pub fn read_only(self) -> Self;                       // writes fail with Error::ReadOnly
-    pub fn immediate(self) -> Self;                       // take the write lock at BEGIN: SQLite BEGIN IMMEDIATE; no effect where writers do not exclude each other at BEGIN
+    pub fn isolation(self, level: Isolation) -> Self;     // ReadUncommitted | ReadCommitted | RepeatableRead | Serializable (closed enum, D216)
+    pub fn read_only(self) -> Self;                       // PostgreSQL; writes fail with Error::ReadOnly; SQLite: Unsupported
+    pub fn immediate(self) -> Self;                       // take the write lock at BEGIN: SQLite BEGIN IMMEDIATE (already the default); no effect on PostgreSQL
     pub fn deferrable(self) -> Self;                      // PostgreSQL; else Unsupported
-    pub fn lock_timeout(self, d: Duration) -> Self;
-    pub fn statement_timeout(self, d: Duration) -> Self;
+    pub fn eager(self) -> Self;                           // BEGIN at once (Rails disable_lazy_transactions!); default of begin/begin_with
+    pub fn lazy(self) -> Self;                            // BEGIN with the first statement; default of transaction/transaction_with
+    pub fn lock_timeout(self, d: Duration) -> Self;       // PostgreSQL SET LOCAL; SQLite: Unsupported
+    pub fn statement_timeout(self, d: Duration) -> Self;  // PostgreSQL SET LOCAL; SQLite: Unsupported
     pub fn retry(self, policy: Retry) -> Self;            // only honoured by transaction_with
 }
 pub struct Retry { /* private */ }
@@ -2157,8 +2160,36 @@ pub trait AsDbError { fn as_db_error(&self) -> Option<&Error>; }
 with an error for which `Error::is_retryable()` is true (§8); the block is therefore
 `AsyncFn`, not `AsyncFnOnce`, and must not have effects outside the database that it
 cannot repeat. Retry never re-runs a single statement, and never retries after an
-outcome-unknown error. Isolation on SQLite: every transaction is serializable; any
-requested level is accepted; `read_only` is enforced by `PRAGMA query_only`.
+outcome-unknown error. Isolation on SQLite (D216): every
+transaction is serializable and shared-cache mode is off, so **any** `isolation(..)` is
+`Error::TransactionIsolation` (Rails' SQLite adapter raises `TransactionIsolationError`);
+`read_only`, `deferrable` and the timeouts are `Error::Unsupported`.
+
+```rust
+impl Transaction<'_> { pub fn isolation(&self) -> Option<Isolation>; pub async fn materialize(&self) -> Result<()>;
+    pub async fn transaction_with<F, T, Er>(&self, options: TxOptions, f: F) -> Result<T, Er>; }  // Savepoint the same
+impl Savepoint<'_> { pub fn isolation(&self) -> Option<Isolation>; }
+impl Db { pub fn default_isolation(&self) -> Option<Isolation>;
+    pub fn with_default_isolation(&self, level: Isolation) -> Result<Db>; }          // a handle with a default (Rails pool_transaction_isolation_level)
+impl ConnectOptions { pub fn default_isolation(self, level: Isolation) -> Self; }    // PostgreSQL; SQLite: Unsupported at connect
+```
+
+A block inside a transaction (`tx.transaction_with`) accepts `isolation(x)` only when `x` equals the
+level the transaction has (`Error::TransactionIsolation` otherwise, Rails' "cannot set transaction isolation
+in a nested transaction"), and no other option (`Error::Configuration`). `tx.isolation()` is the explicit
+level, else the handle's default, else `None`; a savepoint answers its transaction's.
+
+A handle that carries a default isolation level (`with_default_isolation`, `ConnectOptions::default_isolation`) runs every
+implicit write (a single `INSERT` / `UPDATE` / `DELETE` on the `Db`) in a transaction at that level, as Rails wraps `create!`;
+a handle without one sends the bare statement (§12.10). `Db::with_lock(&record, options, |tx, locked| ..)` is
+`record.with_lock(isolation:)`: begin with `options`, re-read the row `FOR UPDATE`, run the block.
+
+**Lazy transactions (D216).** `transaction` / `transaction_with` send `BEGIN` (and the `SET LOCAL`s
+of the options) with the block's first statement; a block that runs none, a savepoint block
+in it, and a block that raises before any statement send nothing. A savepoint block sends its `SAVEPOINT`
+with its first statement, and none at all when its parent has written nothing: it restarts the parent
+if it rolls back (`ROLLBACK` and `BEGIN` again, or `ROLLBACK TO` the parent's savepoint), as Rails'
+`RestartParentTransaction`. `begin()` / `begin_savepoint()` and `TxOptions::eager()` send at once.
 
 ### 7.4 Cancellation
 
@@ -2178,9 +2209,11 @@ advisory lock or open transaction leaks to the next user of a connection.
 
 Every statement has a client-side deadline; when it fires the statement future is
 dropped under §7.4 rules. Per-transaction values are set with `SET LOCAL` on
-PostgreSQL and restored on SQLite at the end of the transaction; `Query::timeout`
+PostgreSQL (`TxOptions::lock_timeout` / `statement_timeout`; SQLite: `Error::Unsupported`, D216); `Query::timeout`
 sets the deadline for one statement. After any timeout the pool remains usable.
 SQLite `SQLITE_BUSY`/`SQLITE_LOCKED` is `LockTimeout` (D22), not `StatementTimeout`.
+The PostgreSQL server-side `lock_timeout` and `statement_timeout` are applied (D216); the client-side deadline
+(last table row, `Query::timeout`) is not built yet (GAPS-PP `statement-client-deadline`).
 
 ### 7.6 Replicas
 
