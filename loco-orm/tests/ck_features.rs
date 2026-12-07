@@ -126,7 +126,9 @@ async fn guide_composite_through(db: &Db, ddl: &[&str], dialect: Dialect) -> Res
         take(&log),
         [format!(
             r#"SELECT "ck_carts"."id", "ck_carts"."shop_id", "ck_carts"."title" FROM "ck_carts" WHERE "ck_carts"."shop_id" = {} AND "ck_carts"."id" = {} LIMIT {}"#,
-            ph(1), ph(2), ph(3)
+            ph(1),
+            ph(2),
+            ph(3)
         )]
     );
 
@@ -143,7 +145,9 @@ async fn guide_composite_through(db: &Db, ddl: &[&str], dialect: Dialect) -> Res
         take(&log),
         [format!(
             r#"INSERT INTO "ck_post_tags" ("blog_id", "post_id", "tag_id") VALUES ({}, {}, {}) RETURNING "blog_id", "id", "post_id", "tag_id""#,
-            ph(1), ph(2), ph(3)
+            ph(1),
+            ph(2),
+            ph(3)
         )]
     );
     assert!(post.assoc(Post::tags).contains(&rails, db).await?);
@@ -151,7 +155,10 @@ async fn guide_composite_through(db: &Db, ddl: &[&str], dialect: Dialect) -> Res
     assert!(!other.assoc(Post::tags).contains(&rails, db).await?);
     take(&log);
 
-    let created = post.assoc(Post::tags).create(Tag::new().blog_id(7).name("new"), db).await?;
+    let created = post
+        .assoc(Post::tags)
+        .create(Tag::new().blog_id(7).name("new"), db)
+        .await?;
     assert_eq!((created.blog_id, created.name.as_str()), (7, "new"));
     let mut names: Vec<String> = post
         .related(Post::tags)
@@ -165,7 +172,13 @@ async fn guide_composite_through(db: &Db, ddl: &[&str], dialect: Dialect) -> Res
 
     // `tags = [rust]`: the others leave, `rust` joins.
     post.assoc(Post::tags).replace(&[rust.clone()], db).await?;
-    let names: Vec<String> = post.related(Post::tags).all(db).await?.into_iter().map(|t| t.name).collect();
+    let names: Vec<String> = post
+        .related(Post::tags)
+        .all(db)
+        .await?
+        .into_iter()
+        .map(|t| t.name)
+        .collect();
     assert_eq!(names, ["rust"]);
     // The other blog's links are untouched by a clear of this post's.
     other.assoc(Post::tags).push(&foreign, db).await?;
@@ -176,7 +189,13 @@ async fn guide_composite_through(db: &Db, ddl: &[&str], dialect: Dialect) -> Res
     assert_eq!(post.related(Post::tags).count(db).await?, 0);
     assert_eq!(other.related(Post::tags).count(db).await?, 1);
     // Read from the tag's side too.
-    let back: Vec<String> = foreign.related(Tag::posts).all(db).await?.into_iter().map(|p| p.title).collect();
+    let back: Vec<String> = foreign
+        .related(Tag::posts)
+        .all(db)
+        .await?
+        .into_iter()
+        .map(|p| p.title)
+        .collect();
     assert_eq!(back, ["q"]);
     Ok(())
 }
@@ -196,7 +215,9 @@ async fn postgres() -> Result<()> {
     let db = Db::connect(&url).await?;
     guide_composite_through(&db, &POSTGRES_DDL, Dialect::Postgres).await?;
     for table in ["ck_carts", "ck_posts", "ck_post_tags", "ck_tags"] {
-        raw::execute(&format!("DROP TABLE {table}")).run(&db).await?;
+        raw::execute(&format!("DROP TABLE {table}"))
+            .run(&db)
+            .await?;
     }
     Ok(())
 }
