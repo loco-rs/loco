@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "verify 47 green; EN verifying; running TX, SC, NA, IJ",
+  "step": "verify 48 green (EN); running TX, SC, NA, IJ",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -406,7 +406,7 @@
       "guide": 92
     },
     "EN": {
-      "status": "merged locally, verifying",
+      "status": "merged",
       "session": "session_01GMTETgCoZvZqs2SXdpxEVq",
       "decision": "D191",
       "guide": 93
@@ -418,13 +418,13 @@
       "guide": 94
     },
     "SC": {
-      "status": "running",
+      "status": "review round 1 sent back (oracle masking)",
       "session": "session_01GMTEThZYHQEF9XP6SELmFE",
       "decision": "D193",
       "guide": 95
     },
     "NA": {
-      "status": "running",
+      "status": "review round 1 sent back",
       "session": "session_01GMTEThnpFAqyKvwYa2TY8X",
       "decision": "D194",
       "guide": 96
@@ -438,7 +438,7 @@
   },
   "parked": false,
   "fix_rounds": {},
-  "last_green": 47,
+  "last_green": 48,
   "batch_size": 1000,
   "open_decisions": [],
   "probes": {
