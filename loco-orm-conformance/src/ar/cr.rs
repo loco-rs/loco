@@ -50,9 +50,12 @@ crate::ser_model!(CrChapter);
 #[model(table = "cpk_orders", key = (shop_id, id))]
 #[has_many(books: CrBook, foreign_key = (shop_id, order_id), counter_cache = books_count)]
 #[has_one(book: CrBook, foreign_key = (shop_id, order_id))]
+#[has_one(book_by_id: CrBook, foreign_key = order_id, primary_key = id)]
 #[has_many(order_agreements: CrOrderAgreement, foreign_key = order_id, primary_key = id)]
+#[has_many(order_tags: CrOrderTag, foreign_key = order_id, primary_key = id)]
 pub struct CrOrder {
     pub shop_id: i32,
+    #[column(default)]
     pub id: i64,
     pub status: Option<String>,
     #[column(default)]
@@ -105,6 +108,7 @@ crate::ser_model!(CrCarReview);
 #[has_many(tags: ShTag, through = blog_post_tags, source = tag)]
 pub struct ShBlogPost {
     pub blog_id: i32,
+    #[column(default)]
     pub id: i64,
     pub title: Option<String>,
     pub parent_type: Option<String>,
@@ -251,3 +255,43 @@ pub struct ShTag {
     pub name: Option<String>,
 }
 crate::ser_model!(ShTag);
+
+/// `Cpk::OrderTag`: keyed by `(order_id, tag_id)`; `belongs_to :order` by the order's `id` alone and `:tag`.
+#[model(table = "cpk_order_tags", key = (order_id, tag_id))]
+#[belongs_to(order: CrOrder, foreign_key = order_id, primary_key = id)]
+#[belongs_to(tag: CrCpkTag, foreign_key = tag_id)]
+pub struct CrOrderTag {
+    pub order_id: i32,
+    pub tag_id: Id<CrCpkTag>,
+    pub attached_by: Option<String>,
+    pub attached_reason: Option<String>,
+}
+crate::ser_model!(CrOrderTag);
+
+/// `Cpk::Tag`.
+#[model(table = "cpk_tags")]
+pub struct CrCpkTag {
+    pub id: Id<CrCpkTag>,
+    pub name: String,
+}
+crate::ser_model!(CrCpkTag);
+
+/// `Cpk::Post`: keyed by `(title, author)`.
+#[model(table = "cpk_posts", key = (title, author))]
+pub struct CrCpkPost {
+    pub title: String,
+    pub author: String,
+}
+crate::ser_model!(CrCpkPost);
+
+/// `Cpk::Comment`: `belongs_to :post, foreign_key: [:commentable_title, :commentable_author]`.
+#[model(table = "cpk_comments")]
+#[belongs_to(post: CrCpkPost, foreign_key = (commentable_title, commentable_author))]
+pub struct CrCpkComment {
+    pub id: Id<CrCpkComment>,
+    pub commentable_title: Option<String>,
+    pub commentable_author: Option<String>,
+    pub commentable_type: Option<String>,
+    pub text: Option<String>,
+}
+crate::ser_model!(CrCpkComment);

@@ -37,6 +37,15 @@ pub struct Item {
     pub name: String,
 }
 
+/// A composite key whose second component the database generates (Rails `Cpk::Order.create(shop_id: 1)`).
+#[model(table = "cr_gen", key = (shop_id, id))]
+pub struct Ticket {
+    pub shop_id: i32,
+    #[column(default)]
+    pub id: i64,
+    pub note: Option<String>,
+}
+
 /// A child written through nested attributes: both foreign-key columns must be present, and the
 /// owner is handed to it before `valid?` (`inverse_of`).
 #[model(table = "cr_nitems", params)]
@@ -77,7 +86,8 @@ pub struct Tag {
     pub label: String,
 }
 
-const SQLITE_DDL: [&str; 5] = [
+const SQLITE_DDL: [&str; 6] = [
+    "CREATE TABLE cr_gen (shop_id INTEGER NOT NULL, id INTEGER PRIMARY KEY AUTOINCREMENT, note TEXT)",
     "CREATE TABLE cr_nitems (id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER, order_id INTEGER, name TEXT NOT NULL)",
     "CREATE TABLE cr_orders (shop_id INTEGER NOT NULL, id INTEGER NOT NULL, status TEXT, PRIMARY KEY (shop_id, id))",
     "CREATE TABLE cr_items (id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER, order_id INTEGER, name TEXT NOT NULL)",
@@ -85,7 +95,9 @@ const SQLITE_DDL: [&str; 5] = [
     "CREATE TABLE cr_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, shop INTEGER NOT NULL, code TEXT NOT NULL)",
 ];
 const SQLITE_TAGS: &str = "CREATE TABLE cr_tags (id INTEGER PRIMARY KEY AUTOINCREMENT, note_shop INTEGER NOT NULL, note_code TEXT NOT NULL, label TEXT NOT NULL)";
-const POSTGRES_DDL: [&str; 12] = [
+const POSTGRES_DDL: [&str; 14] = [
+    "DROP TABLE IF EXISTS cr_gen",
+    "CREATE TABLE cr_gen (shop_id integer NOT NULL, id bigserial PRIMARY KEY, note text)",
     "DROP TABLE IF EXISTS cr_nitems",
     "CREATE TABLE cr_nitems (id bigserial PRIMARY KEY, shop_id integer, order_id integer, name text NOT NULL)",
     "DROP TABLE IF EXISTS cr_items",
@@ -373,6 +385,13 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
     );
     let _ = (n1, n2);
 
+    // A key component the database generates: `create` leaves it out and reads it back.
+    let first = Ticket::new().shop_id(1).create(db).await?;
+    let second = Ticket::new().shop_id(1).note("two").create(db).await?;
+    assert_eq!((first.shop_id, first.id), (1, 1));
+    assert_eq!((second.shop_id, second.id), (1, 2));
+    assert_eq!(Ticket::find((1, 2), db).await?.note.as_deref(), Some("two"));
+
     // Nested attributes over a composite link with `inverse_of`: both columns of the link count
     // as present before `valid?`, and both are written from the owner's key.
     let nested_owner = Purchase::new().shop_id(5).id(50).create(db).await?;
@@ -420,7 +439,7 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     guide_composite_relations(&db, &POSTGRES_DDL, Dialect::Postgres).await?;
-    for table in ["cr_nitems", "cr_items", "cr_receipts", "cr_orders", "cr_notes", "cr_tags"] {
+    for table in ["cr_gen", "cr_nitems", "cr_items", "cr_receipts", "cr_orders", "cr_notes", "cr_tags"] {
         raw::execute(&format!("DROP TABLE {table}")).run(&db).await?;
     }
     Ok(())

@@ -485,6 +485,7 @@ async fn relation__update_all__test_update_all_with_string_joins_can_reference_j
     if gap("raw-string-join") {
         return;
     }
+    unreachable!("known gap: raw-string-join");
 }
 
 /// `Author.order("id DESC").update_all("id = id + 1")`: a SET of the primary key, with the order
@@ -494,6 +495,7 @@ async fn relation__update_all__test_update_all_doesnt_ignore_order() {
     if gap("update-all-order-no-limit") {
         return;
     }
+    unreachable!("known gap: update-all-order-no-limit");
 }
 
 /// `Cpk::Order.left_joins(:order_agreements)`: a composite primary key.

@@ -2191,3 +2191,44 @@ impl<A: Participant, B: Participant> Participant for Group<A, B> {
         }
     }
 }
+
+#[cfg(test)]
+mod chunk_tests {
+    use super::*;
+
+    /// A statement binds at most 32766 values on SQLite: a key of `n` columns takes
+    /// `30000 / n` keys, and never more than `BIND_CHUNK` (D206).
+    #[test]
+    fn chunk_of_keeps_the_binds_of_a_statement_under_the_limit() {
+        for width in 0..=4 {
+            let keys = chunk_of(width);
+            assert!(keys >= 1 && keys <= BIND_CHUNK);
+            assert!(keys * width.max(1) <= 30_000);
+        }
+        assert_eq!(chunk_of(1), BIND_CHUNK);
+        assert_eq!(chunk_of(4), 7_500);
+    }
+
+    /// 25 000 composite keys are three statements of at most 7 500 keys of four columns.
+    #[test]
+    fn a_long_composite_key_list_splits_into_chunks() {
+        let keys: Vec<u32> = (0..25_000).collect();
+        let sizes: Vec<usize> = keys.chunks(chunk_of(4)).map(<[u32]>::len).collect();
+        assert_eq!(sizes, [7_500, 7_500, 7_500, 2_500]);
+    }
+
+    /// The OR of many keys is a balanced tree, not a chain of that depth.
+    #[test]
+    fn a_long_key_list_is_not_a_deep_chain() {
+        fn depth(node: &Node) -> usize {
+            match node {
+                Node::Binary(left, _, right) => 1 + depth(left).max(depth(right)),
+                _ => 1,
+            }
+        }
+        let terms: Vec<Node> = (0..5_000)
+            .map(|n| Node::column("t", "a").binary(BinOp::Eq, Node::Bind(Bind::I64(n))))
+            .collect();
+        assert!(depth(&balanced_or(terms)) < 20);
+    }
+}

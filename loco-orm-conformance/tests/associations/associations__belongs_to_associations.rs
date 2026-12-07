@@ -660,11 +660,11 @@ async fn associations__belongs_to_associations__test_self_referential_belongs_to
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_belongs_to_with_inverse_association_for_composite_primary_key() {
-    // `belongs_to :car, query_constraints: [..]` over a composite key (GAPS-PP `composite-key-autoincrement`).
-    if gap("composite-key-autoincrement") {
+    // `belongs_to :car, query_constraints: [..]` over a composite key (GAPS-PP `unsaved-owner-relation`).
+    if gap("unsaved-owner-relation") {
         return;
     }
-    unreachable!("known gap: composite-key-autoincrement");
+    unreachable!("known gap: unsaved-owner-relation");
 }
 
 #[tokio::test]

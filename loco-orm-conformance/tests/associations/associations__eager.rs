@@ -8,7 +8,9 @@
 //! counterpart: a loaded accessor is a compile-time guarantee (R01).
 use crate::common::{gap, relation};
 use loco_orm_conformance::ar::assoc::e3;
-use loco_orm_conformance::ar::cr::{CrBook, ShBlogPost, ShComment};
+use loco_orm_conformance::ar::cr::{
+    CrBook, CrCpkComment, CrCpkPost, CrOrder, CrOrderAgreement, ShBlogPost, ShComment,
+};
 use loco_orm_conformance::ar::assoc::e4::{self, Job, Person as E4Person};
 use loco_orm_conformance::ar::assoc::e4::{FirmPk, WideAccount};
 use loco_orm_conformance::ar::assoc::f1;
@@ -2490,38 +2492,107 @@ async fn associations__eager__test_preloading_has_many_through_association_assoc
 #[tokio::test]
 async fn associations__eager__test_preloading_belongs_to_cpk_model_with_one_of_the_keys_being_shared_between_models(
 ) {
-    // Rails L1715: composite-key-autoincrement
-    if gap("composite-key-autoincrement") {
-        return;
+    let cx = Cx::new(&["cpk_posts", "cpk_comments"]).await;
+    let tx = cx.tx().await;
+    let mut posts = Vec::new();
+    for title in ["post1", "post2"] {
+        let post = CrCpkPost::new()
+            .title(title)
+            .author("the_same_author")
+            .create(&tx)
+            .await
+            .unwrap();
+        CrCpkComment::new()
+            .commentable_title(Some(post.title.clone()))
+            .commentable_author(Some(post.author.clone()))
+            .text(format!("great {title}!"))
+            .create(&tx)
+            .await
+            .unwrap();
+        posts.push(post);
     }
-    unreachable!("known gap: composite-key-autoincrement");
+    let comments = CrCpkComment::query()
+        .eager_load(CrCpkComment::post)
+        .order_by(CrCpkComment::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    let actual: std::collections::BTreeMap<String, String> = comments
+        .iter()
+        .filter_map(|comment| {
+            Some((comment.text.clone()?, comment.post()?.title.clone()))
+        })
+        .collect();
+    check("L1732", &actual);
 }
 
 #[tokio::test]
 async fn associations__eager__test_preloading_belongs_to_with_cpk() {
-    // Rails L1735: composite-key-autoincrement
-    if gap("composite-key-autoincrement") {
-        return;
-    }
-    unreachable!("known gap: composite-key-autoincrement");
+    let cx = Cx::new(&["cpk_orders", "cpk_order_agreements"]).await;
+    let tx = cx.tx().await;
+    let order = CrOrder::new().shop_id(2).create(&tx).await.unwrap();
+    let agreement = CrOrderAgreement::new()
+        .order_id(Some(order.id))
+        .create(&tx)
+        .await
+        .unwrap();
+    let found = CrOrderAgreement::query()
+        .eager_load(CrOrderAgreement::order)
+        .filter(CrOrderAgreement::id.eq(agreement.id))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L1738", &found.order());
 }
 
 #[tokio::test]
 async fn associations__eager__test_preloading_has_many_with_cpk() {
-    // Rails L1741: composite-key-autoincrement
-    if gap("composite-key-autoincrement") {
-        return;
+    let cx = Cx::new(&["cpk_orders", "cpk_order_agreements"]).await;
+    let tx = cx.tx().await;
+    let order_1 = CrOrder::new().shop_id(200).create(&tx).await.unwrap();
+    let order_2 = CrOrder::new().shop_id(300).create(&tx).await.unwrap();
+    for (order, signature) in [(&order_1, "A"), (&order_1, "Z"), (&order_2, "A"), (&order_2, "Z")] {
+        order
+            .assoc(CrOrder::order_agreements)
+            .create(CrOrderAgreement::new().signature(signature), &tx)
+            .await
+            .unwrap();
     }
-    unreachable!("known gap: composite-key-autoincrement");
+    let results = CrOrder::query()
+        .filter(CrOrder::shop_id.in_list([200, 300]))
+        .order_by(CrOrder::shop_id)
+        .eager_load(CrOrder::order_agreements)
+        .order_by(CrOrderAgreement::signature)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L1752", &results.iter().map(|order| &**order).collect::<Vec<_>>());
+    check("L1753", &results[0].order_agreements().iter().collect::<Vec<_>>());
+    check("L1754", &results[1].order_agreements().iter().collect::<Vec<_>>());
 }
 
 #[tokio::test]
 async fn associations__eager__test_preloading_has_one_with_cpk() {
-    // Rails L1768: composite-key-autoincrement
-    if gap("composite-key-autoincrement") {
-        return;
-    }
-    unreachable!("known gap: composite-key-autoincrement");
+    let cx = Cx::new(&["cpk_orders", "cpk_books"]).await;
+    let tx = cx.tx().await;
+    let order = CrOrder::new().shop_id(2).create(&tx).await.unwrap();
+    CrBook::new()
+        .author_id(Id::new(1))
+        .id(3)
+        .order_id(Some(order.id))
+        .shop_id(Some(order.shop_id))
+        .create(&tx)
+        .await
+        .unwrap();
+    let found = CrOrder::query()
+        .eager_load(CrOrder::book)
+        .filter(CrOrder::id.eq(order.id))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L1771", &found.book());
 }
 
 // ---- STI rows (unit T3, D126) -------------------------------------------------------------------

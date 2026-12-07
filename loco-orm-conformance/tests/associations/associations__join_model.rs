@@ -249,6 +249,7 @@ async fn associations__join_model__test_polymorphic_has_many_going_through_join_
     if gap("raw-sql-fragment") {
         return;
     }
+    unreachable!("known gap: raw-sql-fragment");
 }
 
 #[tokio::test]
@@ -427,6 +428,7 @@ async fn associations__join_model__test_has_many_with_piggyback() {
     if gap("partial-select") {
         return;
     }
+    unreachable!("known gap: partial-select");
 }
 
 // ---- eager loading --------------------------------------------------------------------------
@@ -919,6 +921,7 @@ async fn associations__join_model__test_has_many_through_collection_size_uses_co
     if gap("collection-proxy") {
         return;
     }
+    unreachable!("known gap: collection-proxy");
 }
 
 #[tokio::test]

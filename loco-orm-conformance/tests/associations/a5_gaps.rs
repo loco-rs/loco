@@ -67,10 +67,22 @@ async fn autosave_association__test_assign_ids_with_cpk_for_two_models() {
 
 #[tokio::test]
 async fn autosave_association__test_has_one_cpk_has_one_autosave_with_id() {
-    if gap("composite-key-autoincrement") {
-        return;
-    }
-    unreachable!("known gap: composite-key-autoincrement");
+    let cx = Cx::new(&["cpk_orders", "cpk_books"]).await;
+    let tx = cx.tx().await;
+    // `OrderWithPrimaryKeyAssociatedBook.create!(book: book, shop_id: 2)`: `has_one :book,
+    // foreign_key: :order_id` reads the owner's `id` column; the order's `id` is generated.
+    let book = CrBook::new()
+        .author_id(Id::new(1))
+        .id(3)
+        .shop_id(Some(2))
+        .create(&tx)
+        .await
+        .unwrap();
+    let order = CrOrder::new().shop_id(2).create(&tx).await.unwrap();
+    order.assoc(CrOrder::book_by_id).set(&book, &tx).await.unwrap();
+    let book = book.reload(&tx).await.unwrap();
+    let owner = book.related(CrBook::order).first(&tx).await.unwrap().unwrap();
+    check("L1018", &vec![i64::from(owner.shop_id), owner.id]);
 }
 
 #[tokio::test]
