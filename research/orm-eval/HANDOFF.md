@@ -280,3 +280,5 @@ Lesson (6 Dec): cloud units often finish without messaging back, and the coordin
 
 ## Branching
 Start from `claude/zen-cerf-rrf4oa`. Your session develops on its own `claude/...` branch; merge `claude/zen-cerf-rrf4oa` in at start if it moved. Commit + push before every stop.
+
+- 23:48 DY 758dc8d reported (39 rows, V0-V4 pass); review running. Merge note: DY overlaps DT on reflection query-constraints x2, reload-association-cache, association-validation parent_is_new_record, eager-load-join x4. Prefer DT's manifest rows; drop the DY duplicate fns (tests/associations/dy.rs `reflection__*`, eager-load-join copies) for whichever merges second.
