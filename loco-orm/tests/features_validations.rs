@@ -132,7 +132,7 @@ macro_rules! good {
 
 async fn guide_page(db: &Db) -> Result<()> {
     // `valid?`: every rule but `unique`, nothing sent.
-    assert!(good!(db).validate().is_ok());
+    good!(db).validate().unwrap();
 
     // Each rule fails with its own typed kind, and `errors` names the column.
     let bad = good!(
@@ -175,7 +175,8 @@ async fn guide_page(db: &Db) -> Result<()> {
     );
 
     // A write validates before any statement; nothing was stored.
-    assert!(good!(db, Spec { title: "", ..Spec::ok() }).create(db).await.is_err());
+    let blank = good!(db, Spec { title: "", ..Spec::ok() }).create(db).await;
+    assert!(matches!(blank, Err(Error::Validation(_))), "{blank:?}");
     assert_eq!(Event::count(db).await?, 0);
 
     // `unique` is a SELECT, so it runs in the write (or `validate_with`), case-insensitively.
@@ -191,7 +192,8 @@ async fn guide_page(db: &Db) -> Result<()> {
     // update, which checks the columns it sets: clearing the note fails.
     let cleared = first.clone().change().note(None).update(db).await.unwrap_err();
     assert_eq!(kinds(&cleared, Event::note), [ErrorKind::Blank]);
-    assert!(first.clone().change().seats(41).update(db).await.is_ok());
+    let reseated = first.clone().change().seats(41).update(db).await?;
+    assert_eq!(reseated.seats, 41);
     let noted = first
         .clone()
         .change()

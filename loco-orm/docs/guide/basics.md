@@ -1509,7 +1509,7 @@ The Rails calls and their typed counterparts:
 | `errors[:title]` | `errors.on(Event::title)` |
 | `errors.where(:title)` and the error object (`type`, `options`) | `errors.kinds_on(Event::title)`; `ErrorKind::code()` is the stable name (`"too_short"`) for an API body |
 | `errors.add(:title, "..")` | `errors.add(Event::title, "..")` |
-| `errors[:base]` | `errors.add_base("event", "is closed")`, `errors.base()` |
+| `errors[:base]` | `errors.add_base("event", "is closed")` |
 | `errors.size` / `errors.empty?` | `errors.is_empty()`, `errors.iter().count()` |
 | `errors.clear` | not needed: an error value is built by the write and not reused |
 

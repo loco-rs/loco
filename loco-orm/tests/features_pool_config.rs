@@ -23,7 +23,10 @@ async fn every_check(url: &str) -> Result<()> {
     // Both connections are checked out: the next acquire waits, then fails.
     let started = Instant::now();
     let refused = db.acquire().await;
-    assert!(refused.is_err(), "a third connection came out of a pool of two");
+    assert!(
+        matches!(refused, Err(Error::PoolTimeout)),
+        "a third connection came out of a pool of two"
+    );
     assert!(started.elapsed() >= Duration::from_millis(250), "{:?}", started.elapsed());
     assert!(started.elapsed() < Duration::from_secs(5), "{:?}", started.elapsed());
 
