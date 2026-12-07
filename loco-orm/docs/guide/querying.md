@@ -4202,6 +4202,18 @@ let last = david.related(Author::last_post).first(db).await?;
 
 `tests/eg_features.rs` runs this page on SQLite and Postgres (`guide_reorder_page`).
 
+## 107. Preloading rows you already hold, and what a preloader here does not do (AS, D204)
+
+`Query::preload(rows, db)` runs a query's `.with(..)` relations over rows already read, one
+statement per relation per level, so Rails' `Preloader.new(records:, associations:).call` over
+one model is `Model::query().with(a).with(b).preload(rows, &db)`. A nested include is
+`.with(Author::published_author.with(PublishedAuthor::books))`, and each relation reads its
+target's own type: two models over one table stay two types.
+
+A preloader that groups statements across record classes, takes an `available_records` pool, or
+reads a composite key is not built; those rows are known gaps (`preload-grouped-statements`,
+`preload-available-records`, `persistence-composite-key`).
+
 ## 109. A preloader over rows you hold, and an optional polymorphic reference (PL, D207)
 
 `Query::preload` (§87) loads a query's relations for rows already in hand. `Preloader` is the same call without a query (Rails `Preloader.new(records:, associations:, available_records:).call`), and a relation can be given target rows that stand in for the statement:
