@@ -3,7 +3,7 @@
 //! matches the fragment inside the captured statement.
 
 use loco_orm_conformance::arel::{
-    name_does_not_match, name_matches, Bar, Expr1, Foo, Product, Rate, User,
+    name_does_not_match, name_matches, Bar, Expr1, Foo, Product, Rate, User, UserStamp,
 };
 use loco_orm_conformance::prelude::*;
 
