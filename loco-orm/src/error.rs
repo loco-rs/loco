@@ -284,6 +284,11 @@ impl ValidationErrors {
             .map(|(_, kind, message)| (kind, message.as_str()))
     }
 
+    /// Move another set's failures in, after these (Rails `errors.merge!`).
+    pub fn append(&mut self, mut other: Self) {
+        self.errors.append(&mut other.errors);
+    }
+
     /// How many failures are recorded (Rails `errors.count`).
     #[must_use]
     pub const fn len(&self) -> usize {

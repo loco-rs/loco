@@ -301,6 +301,9 @@ struct ModelArgs {
     implicit_only: bool,
     /// `#[model(record_timestamps = false)]`: the managed timestamps are not set unless a write asks.
     no_record_timestamps: bool,
+    /// `#[model(validate = f)]` / `validate(with = f, on = ..)` (D221): model-level validators in
+    /// the order written, each with the contexts it runs in (empty: every context).
+    validators: Vec<(syn::Path, Vec<Ident>)>,
     /// `#[model(sti(column = field, kinds = [E::A, E::B]))]`: a single-table-inheritance
     /// subtype (D116).
     sti: Option<StiArgs>,
@@ -409,6 +412,54 @@ fn string_value(expr: &Expr) -> Result<String> {
     }
 }
 
+/// `validate(with = f, on = create)`, `validate(with = f, on = [create, special])` (D221).
+fn parse_model_validator(list: &syn::MetaList) -> Result<(syn::Path, Vec<Ident>)> {
+    let metas = list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
+    let mut with = None;
+    let mut contexts = Vec::new();
+    for meta in &metas {
+        let Meta::NameValue(pair) = meta else {
+            return Err(Error::new(
+                meta.span(),
+                "expected `with = f` or `on = context`",
+            ));
+        };
+        if pair.path.is_ident("with") {
+            let Expr::Path(path) = &pair.value else {
+                return Err(Error::new(pair.value.span(), "`with` takes a function path"));
+            };
+            with = Some(path.path.clone());
+        } else if pair.path.is_ident("on") {
+            let names: Vec<&Expr> = match &pair.value {
+                Expr::Array(array) => array.elems.iter().collect(),
+                other => vec![other],
+            };
+            for name in names {
+                let id = match name {
+                    Expr::Path(path) => path.path.get_ident(),
+                    _ => None,
+                };
+                let Some(id) = id else {
+                    return Err(Error::new(
+                        name.span(),
+                        "expected a context name such as `create`",
+                    ));
+                };
+                contexts.push(context_variant(id));
+            }
+        } else {
+            return Err(Error::new(
+                pair.path.span(),
+                "`#[model(validate(..))]` takes `with = f` and `on = ..`",
+            ));
+        }
+    }
+    let Some(with) = with else {
+        return Err(Error::new(list.span(), "`validate(..)` needs `with = f`"));
+    };
+    Ok((with, contexts))
+}
+
 fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
     let mut out = ModelArgs {
         table: None,
@@ -422,6 +473,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
         implicit: Vec::new(),
         implicit_only: false,
         no_record_timestamps: false,
+        validators: Vec::new(),
         sti: None,
     };
     if args.is_empty() {
@@ -535,8 +587,18 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
                     "`#[model(key = ..)]` takes `none` or a tuple of fields `(a, b)`; for one key, name a field `id` or mark it `#[key]`",
                 ));
             }
-            ("schema" | "validate", _) => {
-                // TODO(spec §2.2): schema, validate.
+            ("validate", Meta::NameValue(pair)) => {
+                let Expr::Path(path) = &pair.value else {
+                    return Err(Error::new(
+                        pair.value.span(),
+                        "`validate` takes the path of a `fn(&Validator<Self>)`",
+                    ));
+                };
+                out.validators.push((path.path.clone(), Vec::new()));
+            }
+            ("validate", Meta::List(list)) => out.validators.push(parse_model_validator(list)?),
+            ("schema", _) => {
+                // TODO(spec §2.2): schema.
                 return Err(Error::new(
                     meta.span(),
                     format!("`#[model({name})]` is not supported yet"),
@@ -1851,6 +1913,7 @@ struct Generator<'a> {
     implicit: Vec<Ident>,
     implicit_only: bool,
     no_record_timestamps: bool,
+    validators: Vec<(syn::Path, Vec<Ident>)>,
     params: bool,
     sti: Option<(&'a Ident, &'a [Expr])>,
     sti_within: Vec<syn::Path>,
@@ -1890,6 +1953,7 @@ impl<'a> Generator<'a> {
             implicit: args.implicit.clone(),
             implicit_only: args.implicit_only,
             no_record_timestamps: args.no_record_timestamps,
+            validators: args.validators.clone(),
             params: args.params,
             sti,
             sti_within: args
@@ -1938,18 +2002,22 @@ impl<'a> Generator<'a> {
     /// The names `on = name` rules give, besides `Create` and `Update`.
     fn named_contexts(&self) -> Vec<Ident> {
         let mut names: Vec<Ident> = Vec::new();
-        for rule in self.fields.iter().flat_map(|f| f.rules.iter()) {
-            for c in &rule.contexts {
-                if c != "Create" && c != "Update" && !names.contains(c) {
-                    names.push(c.clone());
-                }
+        let validator_contexts = self.validators.iter().flat_map(|(_, c)| c.iter());
+        let rule_contexts = self
+            .fields
+            .iter()
+            .flat_map(|f| f.rules.iter())
+            .flat_map(|r| r.contexts.iter());
+        for c in rule_contexts.chain(validator_contexts) {
+            if c != "Create" && c != "Update" && !names.contains(c) {
+                names.push(c.clone());
             }
         }
         names
     }
 
     fn has_rules(&self) -> bool {
-        self.fields.iter().any(|f| !f.rules.is_empty())
+        self.fields.iter().any(|f| !f.rules.is_empty()) || !self.validators.is_empty()
     }
 
     /// `<Model>Context`: the contexts a write of this model can run its rules in.
@@ -2579,7 +2647,7 @@ impl<'a> Generator<'a> {
                 }
             }
         });
-        let validated = self.fields.iter().any(|f| !f.rules.is_empty()).then(|| {
+        let validated = self.has_rules().then(|| {
             let ctx_enum = self.context_enum_name();
             let blocks_of = |query: bool| -> Vec<Tokens> {
                 self.fields
@@ -2619,7 +2687,25 @@ impl<'a> Generator<'a> {
                     })
                     .collect()
             };
-            let sync_blocks = blocks_of(false);
+            let mut sync_blocks = blocks_of(false);
+            // Model-level validators (D221): after the field rules, in the order written.
+            for (path, contexts) in &self.validators {
+                let call = quote! {
+                    {
+                        let __v = #p::Validator::new(__d);
+                        #path(&__v);
+                        __v.finish(__e);
+                    }
+                };
+                sync_blocks.push(if contexts.is_empty() {
+                    call
+                } else {
+                    let masks = contexts
+                        .iter()
+                        .map(|c| quote!(| #p::ValidationContext::mask(#ctx_enum::#c)));
+                    quote! { if __d.__in_context(0u64 #(#masks)*) #call }
+                });
+            }
             let query_blocks = blocks_of(true);
             let queries = (!query_blocks.is_empty()).then(|| {
                 quote! {

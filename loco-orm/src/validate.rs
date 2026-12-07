@@ -279,3 +279,79 @@ pub struct UniqueSpec<'a> {
 pub fn column_name<C: crate::model::Column>(_column: C) -> &'static str {
     C::NAME
 }
+
+/// What a model-level validator (`#[model(validate = f)]`, SPEC §6.8) sees: the record as the
+/// write leaves it, and where it files what it finds (Rails' `validate :check` with
+/// `errors.add`).
+///
+/// A create sees the values the shape sets (NULL for a column it leaves unset); an update sees the
+/// stored row with the changeset applied. Every method takes `&self`.
+pub struct Validator<'a, M: crate::model::Model> {
+    draft: &'a crate::model::Draft<'a, M>,
+    errors: std::cell::RefCell<crate::error::ValidationErrors>,
+}
+
+impl<'a, M: crate::model::Model> Validator<'a, M> {
+    #[doc(hidden)]
+    #[must_use]
+    pub fn new(draft: &'a crate::model::Draft<'a, M>) -> Self {
+        Self {
+            draft,
+            errors: std::cell::RefCell::new(crate::error::ValidationErrors::new()),
+        }
+    }
+
+    /// Move what the validator filed into the write's errors.
+    #[doc(hidden)]
+    pub fn finish(self, into: &mut crate::error::ValidationErrors) {
+        into.append(self.errors.into_inner());
+    }
+
+    /// What the record holds in the column after this write: the value the write sets, else the
+    /// stored one. `None` for NULL, and for a value the write computes in SQL (`views + 1`).
+    #[must_use]
+    pub fn get<C: crate::model::Column<Model = M>>(&self, _column: C) -> Option<C::Type> {
+        self.draft
+            .__effective(C::NAME)
+            .and_then(|bind| <C::Type as crate::types::SqlType>::from_bind(&bind))
+    }
+
+    /// Whether this write sets the column (Rails `attribute_changed?` for a create or a changeset).
+    #[must_use]
+    pub fn changed<C: crate::model::Column<Model = M>>(&self, column: C) -> bool {
+        self.draft.is_set(column)
+    }
+
+    /// Whether the record is being created.
+    #[must_use]
+    pub fn is_new(&self) -> bool {
+        self.draft.record().is_none()
+    }
+
+    /// The stored row an update applies to; `None` while creating.
+    #[must_use]
+    pub fn record(&self) -> Option<&M> {
+        self.draft.record()
+    }
+
+    /// `errors.add(:column, "message")`.
+    pub fn error<C: crate::model::Column<Model = M>>(
+        &self,
+        column: C,
+        message: impl Into<String>,
+    ) {
+        self.errors
+            .borrow_mut()
+            .add_kind_with(column, ErrorKind::Custom, &message.into());
+    }
+
+    /// `errors.add(:column, :kind)` with the kind's default message (`ErrorKind::Taken`, ..).
+    pub fn error_kind<C: crate::model::Column<Model = M>>(&self, column: C, kind: ErrorKind) {
+        self.errors.borrow_mut().add_kind(column, kind);
+    }
+
+    /// `errors.add(:base, "message")`: not about one column.
+    pub fn base(&self, message: impl Into<String>) {
+        self.errors.borrow_mut().add_base("base", message);
+    }
+}

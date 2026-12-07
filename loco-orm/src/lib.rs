@@ -102,6 +102,7 @@ pub mod prelude {
     pub use crate::expr::{Cond, Expr};
     pub use crate::load::Nested;
     pub use crate::model::{Callbacks, Draft, Op};
+    pub use crate::validate::Validator;
     pub use crate::query::{OrNew, Page, Query, Writes};
     pub use crate::types::{CompositeKey, Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid};
     pub use crate::write::callbacks::Chain;
@@ -165,7 +166,7 @@ pub mod __private {
         DbIntEnum, LogicalType, NotNull, Nullability, Nullable, SqlType,
     };
     pub use crate::upsert::{Bulk, Single, Upsert};
-    pub use crate::validate::{ValidationContext, CONTEXT};
+    pub use crate::validate::{ValidationContext, Validator, CONTEXT};
     pub use crate::write::callbacks::Chain;
     pub use crate::write::StampColumns;
     pub use crate::write::{
