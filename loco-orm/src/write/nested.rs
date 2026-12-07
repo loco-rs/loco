@@ -24,7 +24,7 @@ use serde::de::{DeserializeOwned, Deserializer, Error as _};
 use serde::Deserialize;
 
 use super::assoc::{
-    habtm_link, habtm_unlink, link_values, null_bind, one_hop, through_hops, write_columns,
+    habtm_link, habtm_unlink, link_values, with_scope_defaults, null_bind, one_hop, through_hops, write_columns,
 };
 use super::graph::Kid;
 use super::{delete_record, insert_in, validate_new, Dependent, Graph};
@@ -586,6 +586,11 @@ where
                 Op::Create(mut values) => {
                     values.retain(|(column, _)| !inject.iter().any(|(c, _)| c == column));
                     values.extend(inject.iter().cloned());
+                    if join.is_some() {
+                        // A habtm's new record starts with the equalities of the relation's
+                        // scope (Rails builds it through `association.scope.scope_for_create`).
+                        values = with_scope_defaults::<R>(values);
+                    }
                     if skip {
                         values.push((super::SKIP_VALIDATION, Bind::Bool(true)));
                     }

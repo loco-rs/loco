@@ -24,6 +24,8 @@ use loco_orm::{
 
 #[model(table = "hcf_crews", params)]
 #[has_and_belongs_to_many(members: Member, join_table = "hcf_crews_members", nested(allow_destroy, limit = 2))]
+#[has_and_belongs_to_many(rookies: Member, join_table = "hcf_crews_members", nested,
+    scope = |q| q.filter(Member::rank.eq("rookie")))]
 pub struct Crew {
     pub id: Id<Crew>,
     pub name: String,
@@ -35,6 +37,7 @@ pub struct Member {
     pub id: Id<Member>,
     #[validate(presence)]
     pub name: Option<String>,
+    pub rank: Option<String>,
 }
 
 // ---- set_ids in the update's transaction ------------------------------------------------------------
@@ -144,7 +147,7 @@ pub struct LinkedPlace {
 
 const SQLITE_DDL: [&str; 8] = [
     "CREATE TABLE hcf_crews (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
-    "CREATE TABLE hcf_members (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT)",
+    "CREATE TABLE hcf_members (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, rank TEXT)",
     "CREATE TABLE hcf_crews_members (crew_id INTEGER NOT NULL, member_id INTEGER NOT NULL)",
     "CREATE TABLE hcf_authors (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT)",
     "CREATE TABLE hcf_posts (id INTEGER PRIMARY KEY AUTOINCREMENT, author_id INTEGER, title TEXT NOT NULL)",
@@ -163,7 +166,7 @@ const POSTGRES_DDL: [&str; 16] = [
     "DROP TABLE IF EXISTS hcf_docs",
     "DROP TABLE IF EXISTS hcf_places",
     "CREATE TABLE hcf_crews (id bigserial PRIMARY KEY, name text NOT NULL)",
-    "CREATE TABLE hcf_members (id bigserial PRIMARY KEY, name text)",
+    "CREATE TABLE hcf_members (id bigserial PRIMARY KEY, name text, rank text)",
     "CREATE TABLE hcf_crews_members (crew_id bigint NOT NULL, member_id bigint NOT NULL)",
     "CREATE TABLE hcf_authors (id bigserial PRIMARY KEY, name text)",
     "CREATE TABLE hcf_posts (id bigserial PRIMARY KEY, author_id bigint, title text NOT NULL)",
@@ -337,6 +340,23 @@ async fn nested_habtm(db: &Db, ddl: &[&str]) -> Result<()> {
         })
     ));
     assert_eq!(Member::query().count(db).await?, before);
+
+    // The relation's scope (`where(rank: "rookie")`) is applied to the record a nested entry
+    // builds, as `association.scope.scope_for_create` does in Rails.
+    Graph::of(&crew)
+        .nested(
+            Crew::rookies,
+            NestedMany(vec![MemberParams::new().name("Dee")]),
+        )
+        .save(db)
+        .await?;
+    let dee = Member::query()
+        .filter(Member::name.eq("Dee"))
+        .first(db)
+        .await?
+        .expect("the nested entry was created");
+    assert_eq!(dee.rank.as_deref(), Some("rookie"));
+    assert_eq!(crew.related(Crew::rookies).count(db).await?, 1);
     Ok(())
 }
 

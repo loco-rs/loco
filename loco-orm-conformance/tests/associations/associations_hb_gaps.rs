@@ -116,16 +116,6 @@ async fn associations__eager__test_including_associations_with_extensions_and_an
 }
 
 #[tokio::test]
-async fn associations__eager__test_eager_with_multiple_associations_with_same_table_has_many_and_habtm(
-) {
-    // Rails L1037: eager-habtm-post-types
-    if gap("eager-habtm-post-types") {
-        return;
-    }
-    unreachable!("known gap: eager-habtm-post-types");
-}
-
-#[tokio::test]
 async fn associations__extension__test_extension_with_scopes() {
     // Rails L36: association-extensions
     if gap("association-extensions") {
@@ -226,5 +216,3 @@ async fn reflection__test_association_primary_key_uses_explicit_primary_key_opti
     }
     unreachable!("known gap: relation-primary-key");
 }
-
-

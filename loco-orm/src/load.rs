@@ -1258,7 +1258,7 @@ pub fn habtm_join_table(left: &str, right: &str) -> String {
     let (a, b) = if left <= right { (left, right) } else { (right, left) };
     // `^(.*_)(.+)\0\1(.+)`: the longest shared prefix that ends in `_` and leaves both a rest.
     let shared = a
-        .match_indices(['_', '.'])
+        .match_indices('_')
         .map(|(i, _)| i + 1)
         .filter(|&n| n < a.len() && n < b.len() && b.starts_with(&a[..n]))
         .max();

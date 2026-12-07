@@ -79,27 +79,54 @@ pub struct SponsorThing {
 }
 crate::ser_model!(SponsorThing);
 
-/// `Image`: `belongs_to :imageable, polymorphic: true, foreign_key: :imageable_identifier,
-/// foreign_type: :imageable_class`.
-#[model(table = "images")]
-pub struct Image {
-    pub id: Id<Image>,
-    #[morph_to(ImagePost, foreign_type = imageable_class, foreign_key = imageable_identifier)]
-    pub imageable: Imageable,
-}
-crate::ser_model!(Image);
+/// The polymorphic kind is the struct's name (`Post`), so these two live in their own module.
+pub mod img {
+    use super::{Reader, Tagging};
+    use loco_orm::prelude::*;
 
-/// `Post`: `has_many :taggings, as: :taggable`, `has_many :images, as: :imageable,
-/// foreign_key: :imageable_identifier, foreign_type: :imageable_class`, `has_many :readers`.
-#[model(table = "posts")]
-#[has_many(taggings: Tagging, as = taggable)]
-#[has_many(images: Image, as = imageable, foreign_type = imageable_class, foreign_key = imageable_identifier)]
-#[has_many(readers: Reader, foreign_key = post_id)]
-pub struct ImagePost {
-    pub id: Id<ImagePost>,
-    pub title: Option<String>,
+    /// `Image`: `belongs_to :imageable, polymorphic: true, foreign_key: :imageable_identifier,
+    /// foreign_type: :imageable_class`.
+    #[model(table = "images")]
+    pub struct Image {
+        pub id: Id<Image>,
+        #[morph_to(Post, foreign_type = imageable_class, foreign_key = imageable_identifier)]
+        pub imageable: Option<Imageable>,
+    }
+    crate::ser_model!(Image);
+
+    /// `Post`: `has_many :taggings, as: :taggable`, `has_many :images, as: :imageable,
+    /// foreign_key: :imageable_identifier, foreign_type: :imageable_class`, `has_many :readers`.
+    #[model(table = "posts")]
+    #[has_many(taggings: Tagging, as = taggable)]
+    #[has_many(images: Image, as = imageable, foreign_type = imageable_class, foreign_key = imageable_identifier)]
+    #[has_many(readers: Reader, foreign_key = post_id)]
+    #[has_one(main_image: Image, as = imageable, foreign_type = imageable_class, foreign_key = imageable_identifier)]
+    pub struct Post {
+        pub id: Id<Post>,
+        pub author_id: Option<i64>,
+        pub title: String,
+        pub body: String,
+        #[column(name = "type")]
+        pub type_: Option<String>,
+        #[column(default)]
+        pub legacy_comments_count: Option<i32>,
+        #[column(default)]
+        pub taggings_with_delete_all_count: Option<i32>,
+        #[column(default)]
+        pub taggings_with_destroy_count: Option<i32>,
+        #[column(default)]
+        pub tags_count: Option<i32>,
+        #[column(default)]
+        pub indestructible_tags_count: Option<i32>,
+        #[column(default)]
+        pub tags_with_destroy_count: Option<i32>,
+        #[column(default)]
+        pub tags_with_nullify_count: Option<i32>,
+        pub deleted_at: Option<NaiveDateTime>,
+    }
+    crate::ser_model!(Post);
 }
-crate::ser_model!(ImagePost);
+pub use img::{Image, Post as ImagePost};
 
 /// `Tagging`: `belongs_to :taggable, polymorphic: true`.
 #[model(table = "taggings")]
