@@ -205,8 +205,8 @@ fn in_order_of_sql() {
                 .in_order_of(Book::format, ["hardcover", "paperback"])
                 .to_sql(d)
         }),
-        "",
-        "",
+        r#"SELECT "rq_books"."id", "rq_books"."title", "rq_books"."format" FROM "rq_books" WHERE "rq_books"."format" IN (?, ?) ORDER BY (CASE WHEN ("rq_books"."format" = ?) THEN ? WHEN ("rq_books"."format" = ?) THEN ? END) ASC"#,
+        r#"SELECT "rq_books"."id", "rq_books"."title", "rq_books"."format" FROM "rq_books" WHERE "rq_books"."format" IN ($1, $2) ORDER BY (CASE WHEN ("rq_books"."format" = $3) THEN $4 WHEN ("rq_books"."format" = $5) THEN $6 END) ASC"#,
     );
     same(
         sql(|d| {
@@ -214,8 +214,8 @@ fn in_order_of_sql() {
                 .in_order_of(Book::format, [Some("ebook"), None])
                 .to_sql(d)
         }),
-        "",
-        "",
+        r#"SELECT "rq_books"."id", "rq_books"."title", "rq_books"."format" FROM "rq_books" WHERE "rq_books"."format" IN (?) OR "rq_books"."format" IS NULL ORDER BY (CASE WHEN ("rq_books"."format" = ?) THEN ? WHEN ("rq_books"."format" IS NULL) THEN ? END) ASC"#,
+        r#"SELECT "rq_books"."id", "rq_books"."title", "rq_books"."format" FROM "rq_books" WHERE "rq_books"."format" IN ($1) OR "rq_books"."format" IS NULL ORDER BY (CASE WHEN ("rq_books"."format" = $2) THEN $3 WHEN ("rq_books"."format" IS NULL) THEN $4 END) ASC"#,
     );
     same(
         sql(|d| {
@@ -223,8 +223,8 @@ fn in_order_of_sql() {
                 .in_order_of_unfiltered(Book::id, [Id::new(3), Id::new(1)])
                 .to_sql(d)
         }),
-        "",
-        "",
+        r#"SELECT "rq_books"."id", "rq_books"."title", "rq_books"."format" FROM "rq_books" ORDER BY (CASE WHEN ("rq_books"."id" = ?) THEN ? WHEN ("rq_books"."id" = ?) THEN ? ELSE ? END) ASC"#,
+        r#"SELECT "rq_books"."id", "rq_books"."title", "rq_books"."format" FROM "rq_books" ORDER BY (CASE WHEN ("rq_books"."id" = $1) THEN $2 WHEN ("rq_books"."id" = $3) THEN $4 ELSE $5 END) ASC"#,
     );
 }
 
@@ -234,11 +234,15 @@ async fn excluding_sql() -> Result<()> {
     seed(&db, &SQLITE_DDL).await?;
     let books = Book::query().order_by(Book::id).all(&db).await?;
     let orders = Order::query().order_by((Order::shop_id, Order::id)).all(&db).await?;
-    same(sql(|d| Book::query().excluding([&books[0]]).to_sql(d)), "", "");
+    same(
+        sql(|d| Book::query().excluding([&books[0]]).to_sql(d)),
+        "SELECT \"rq_books\".\"id\", \"rq_books\".\"title\", \"rq_books\".\"format\" FROM \"rq_books\" WHERE \"rq_books\".\"id\" <> ?",
+        "SELECT \"rq_books\".\"id\", \"rq_books\".\"title\", \"rq_books\".\"format\" FROM \"rq_books\" WHERE \"rq_books\".\"id\" <> $1",
+    );
     same(
         sql(|d| Book::query().excluding([&books[0], &books[1]]).to_sql(d)),
-        "",
-        "",
+        "SELECT \"rq_books\".\"id\", \"rq_books\".\"title\", \"rq_books\".\"format\" FROM \"rq_books\" WHERE \"rq_books\".\"id\" NOT IN (?, ?)",
+        "SELECT \"rq_books\".\"id\", \"rq_books\".\"title\", \"rq_books\".\"format\" FROM \"rq_books\" WHERE \"rq_books\".\"id\" NOT IN ($1, $2)",
     );
     same(
         sql(|d| {
@@ -246,13 +250,13 @@ async fn excluding_sql() -> Result<()> {
                 .excluding_query(Book::filter(Book::format.eq("ebook")))
                 .to_sql(d)
         }),
-        "",
-        "",
+        "SELECT \"rq_books\".\"id\", \"rq_books\".\"title\", \"rq_books\".\"format\" FROM \"rq_books\" WHERE \"rq_books\".\"id\" NOT IN (SELECT \"rq_books\".\"id\" FROM \"rq_books\" WHERE \"rq_books\".\"format\" = ?)",
+        "SELECT \"rq_books\".\"id\", \"rq_books\".\"title\", \"rq_books\".\"format\" FROM \"rq_books\" WHERE \"rq_books\".\"id\" NOT IN (SELECT \"rq_books\".\"id\" FROM \"rq_books\" WHERE \"rq_books\".\"format\" = $1)",
     );
     same(
         sql(|d| Order::query().excluding([&orders[0], &orders[1]]).to_sql(d)),
-        "",
-        "",
+        "SELECT \"rq_orders\".\"shop_id\", \"rq_orders\".\"id\", \"rq_orders\".\"status\" FROM \"rq_orders\" WHERE (NOT (\"rq_orders\".\"shop_id\" = ? AND \"rq_orders\".\"id\" = ?)) AND (NOT (\"rq_orders\".\"shop_id\" = ? AND \"rq_orders\".\"id\" = ?))",
+        "SELECT \"rq_orders\".\"shop_id\", \"rq_orders\".\"id\", \"rq_orders\".\"status\" FROM \"rq_orders\" WHERE (NOT (\"rq_orders\".\"shop_id\" = $1 AND \"rq_orders\".\"id\" = $2)) AND (NOT (\"rq_orders\".\"shop_id\" = $3 AND \"rq_orders\".\"id\" = $4))",
     );
     Ok(())
 }

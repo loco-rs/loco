@@ -4789,3 +4789,235 @@ dialect = "sqlite"
 reason = "star-vs-columns+bind-vs-literal+redundant-parentheses"
 rails = "SELECT \"posts\" . * FROM \"posts\" ORDER BY CASE WHEN \"posts\" . \"id\" = 3 THEN 1 WHEN \"posts\" . \"id\" = 4 THEN 2 WHEN \"posts\" . \"id\" = 1 THEN 3 ELSE 4 END ASC LIMIT ?"
 loco = "SELECT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" ORDER BY ( CASE WHEN ( \"posts\" . \"id\" = ? ) THEN ? WHEN ( \"posts\" . \"id\" = ? ) THEN ? WHEN ( \"posts\" . \"id\" = ? ) THEN ? ELSE ? END ) ASC LIMIT ?"
+
+[[equivalent]]
+test = "excluding__test_result_set_does_not_include_collection_of_excluded_records"
+key = "L23"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal"
+rails = "SELECT \"posts\" . * FROM \"posts\" WHERE \"posts\" . \"id\" NOT IN ( 1 , 2 )"
+loco = "SELECT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" WHERE \"posts\" . \"id\" NOT IN ( ? , ? )"
+
+[[equivalent]]
+test = "excluding__test_result_set_does_not_include_excluded_records_for_a_composite_primary_key_model"
+key = "L118"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal+redundant-parentheses"
+rails = "SELECT \"cpk_books\" . * FROM \"cpk_books\" WHERE \"cpk_books\" . \"author_id\" = 550090038 AND NOT ( \"cpk_books\" . \"author_id\" = 550090038 AND \"cpk_books\" . \"id\" = 342015473 )"
+loco = "SELECT \"cpk_books\" . \"author_id\" , \"cpk_books\" . \"id\" , \"cpk_books\" . \"title\" , \"cpk_books\" . \"revision\" , \"cpk_books\" . \"order_id\" , \"cpk_books\" . \"shop_id\" FROM \"cpk_books\" WHERE \"cpk_books\" . \"author_id\" = ? AND ( NOT ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? ) )"
+
+[[equivalent]]
+test = "excluding__test_result_set_does_not_include_excluded_records_from_a_query_for_a_composite_primary_key_model"
+key = "L128"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal+redundant-parentheses"
+rails = "SELECT \"cpk_books\" . * FROM \"cpk_books\" WHERE \"cpk_books\" . \"author_id\" = 550090038 AND NOT ( \"cpk_books\" . \"author_id\" = 550090038 AND \"cpk_books\" . \"id\" = 342015473 )"
+loco = "SELECT \"cpk_books\" . \"author_id\" , \"cpk_books\" . \"id\" , \"cpk_books\" . \"title\" , \"cpk_books\" . \"revision\" , \"cpk_books\" . \"order_id\" , \"cpk_books\" . \"shop_id\" FROM \"cpk_books\" WHERE \"cpk_books\" . \"author_id\" = ? AND ( NOT ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? ) )"
+
+[[equivalent]]
+test = "excluding__test_result_set_does_not_include_single_excluded_record"
+key = "L17"
+dialect = "sqlite"
+reason = "star-vs-columns+not-equal-spelling+bind-vs-literal"
+rails = "SELECT \"posts\" . * FROM \"posts\" WHERE \"posts\" . \"id\" != 1"
+loco = "SELECT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" WHERE \"posts\" . \"id\" <> ?"
+
+[[equivalent]]
+test = "excluding__test_result_set_through_association_does_not_include_collection_of_excluded_records"
+key = "L70"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal"
+rails = "SELECT \"comments\" . * FROM \"comments\" WHERE \"comments\" . \"post_id\" = 1 AND \"comments\" . \"id\" NOT IN ( 1 , 2 )"
+loco = "SELECT \"comments\" . \"id\" , \"comments\" . \"post_id\" , \"comments\" . \"body\" , \"comments\" . \"type\" , \"comments\" . \"label\" , \"comments\" . \"tags_count\" , \"comments\" . \"children_count\" , \"comments\" . \"parent_id\" , \"comments\" . \"author_type\" , \"comments\" . \"author_id\" , \"comments\" . \"resource_id\" , \"comments\" . \"resource_type\" , \"comments\" . \"origin_id\" , \"comments\" . \"origin_type\" , \"comments\" . \"developer_id\" , \"comments\" . \"updated_at\" , \"comments\" . \"deleted_at\" , \"comments\" . \"comments\" , \"comments\" . \"company\" FROM \"comments\" WHERE \"comments\" . \"post_id\" = ? AND \"comments\" . \"id\" NOT IN ( ? , ? )"
+
+[[equivalent]]
+test = "excluding__test_result_set_through_association_does_not_include_single_excluded_record"
+key = "L62"
+dialect = "sqlite"
+reason = "star-vs-columns+not-equal-spelling+bind-vs-literal"
+rails = "SELECT \"comments\" . * FROM \"comments\" WHERE \"comments\" . \"post_id\" = 1 AND \"comments\" . \"id\" != 1"
+loco = "SELECT \"comments\" . \"id\" , \"comments\" . \"post_id\" , \"comments\" . \"body\" , \"comments\" . \"type\" , \"comments\" . \"label\" , \"comments\" . \"tags_count\" , \"comments\" . \"children_count\" , \"comments\" . \"parent_id\" , \"comments\" . \"author_type\" , \"comments\" . \"author_id\" , \"comments\" . \"resource_id\" , \"comments\" . \"resource_type\" , \"comments\" . \"origin_id\" , \"comments\" . \"origin_type\" , \"comments\" . \"developer_id\" , \"comments\" . \"updated_at\" , \"comments\" . \"deleted_at\" , \"comments\" . \"comments\" , \"comments\" . \"company\" FROM \"comments\" WHERE \"comments\" . \"post_id\" = ? AND \"comments\" . \"id\" <> ?"
+
+[[equivalent]]
+test = "relation__field_ordered_values__test_in_order_of_after_regular_order"
+key = "L77"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal+redundant-parentheses"
+rails = "SELECT \"posts\" . * FROM \"posts\" WHERE \"posts\" . \"type\" = ? AND \"posts\" . \"id\" IN ( 3 , 4 , 1 ) ORDER BY \"posts\" . \"type\" ASC , CASE WHEN \"posts\" . \"id\" = 3 THEN 1 WHEN \"posts\" . \"id\" = 4 THEN 2 WHEN \"posts\" . \"id\" = 1 THEN 3 END ASC"
+loco = "SELECT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" WHERE \"posts\" . \"type\" = ? AND \"posts\" . \"id\" IN ( ? , ? , ? ) ORDER BY \"posts\" . \"type\" ASC , ( CASE WHEN ( \"posts\" . \"id\" = ? ) THEN ? WHEN ( \"posts\" . \"id\" = ? ) THEN ? WHEN ( \"posts\" . \"id\" = ? ) THEN ? END ) ASC"
+
+[[equivalent]]
+test = "relation__field_ordered_values__test_in_order_of_with_enums_values"
+key = "L35"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal+redundant-parentheses"
+rails = "SELECT \"books\" . * FROM \"books\" WHERE \"books\" . \"status\" IN ( 1 , 2 , 0 ) ORDER BY CASE WHEN \"books\" . \"status\" = 1 THEN 1 WHEN \"books\" . \"status\" = 2 THEN 2 WHEN \"books\" . \"status\" = 0 THEN 3 END ASC"
+loco = "SELECT \"books\" . \"id\" , \"books\" . \"author_id\" , \"books\" . \"format\" , \"books\" . \"format_record_id\" , \"books\" . \"format_record_type\" , \"books\" . \"name\" , \"books\" . \"status\" , \"books\" . \"last_read\" , \"books\" . \"nullable_status\" , \"books\" . \"language\" , \"books\" . \"author_visibility\" , \"books\" . \"illustrator_visibility\" , \"books\" . \"font_size\" , \"books\" . \"difficulty\" , \"books\" . \"rating\" , \"books\" . \"cover\" , \"books\" . \"symbol_status\" , \"books\" . \"isbn\" , \"books\" . \"external_id\" , \"books\" . \"original_name\" , \"books\" . \"published_on\" , \"books\" . \"boolean_status\" , \"books\" . \"tags_count\" , \"books\" . \"created_at\" , \"books\" . \"updated_at\" , \"books\" . \"updated_on\" FROM \"books\" WHERE \"books\" . \"status\" IN ( ? , ? , ? ) ORDER BY ( CASE WHEN ( \"books\" . \"status\" = ? ) THEN ? WHEN ( \"books\" . \"status\" = ? ) THEN ? WHEN ( \"books\" . \"status\" = ? ) THEN ? END ) ASC"
+
+[[equivalent]]
+test = "relation__field_ordered_values__test_in_order_of_with_nil"
+key = "L91"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal+redundant-parentheses"
+rails = "SELECT \"books\" . * FROM \"books\" WHERE ( \"books\" . \"format\" IN ( 'ebook' , 'paperback' ) OR \"books\" . \"format\" IS NULL ) ORDER BY CASE WHEN \"books\" . \"format\" = 'ebook' THEN 1 WHEN \"books\" . \"format\" IS NULL THEN 2 WHEN \"books\" . \"format\" = 'paperback' THEN 3 END ASC"
+loco = "SELECT \"books\" . \"id\" , \"books\" . \"author_id\" , \"books\" . \"format\" , \"books\" . \"format_record_id\" , \"books\" . \"format_record_type\" , \"books\" . \"name\" , \"books\" . \"status\" , \"books\" . \"last_read\" , \"books\" . \"nullable_status\" , \"books\" . \"language\" , \"books\" . \"author_visibility\" , \"books\" . \"illustrator_visibility\" , \"books\" . \"font_size\" , \"books\" . \"difficulty\" , \"books\" . \"rating\" , \"books\" . \"cover\" , \"books\" . \"symbol_status\" , \"books\" . \"isbn\" , \"books\" . \"external_id\" , \"books\" . \"original_name\" , \"books\" . \"published_on\" , \"books\" . \"boolean_status\" , \"books\" . \"tags_count\" , \"books\" . \"created_at\" , \"books\" . \"updated_at\" , \"books\" . \"updated_on\" FROM \"books\" WHERE \"books\" . \"format\" IN ( ? , ? ) OR \"books\" . \"format\" IS NULL ORDER BY ( CASE WHEN ( \"books\" . \"format\" = ? ) THEN ? WHEN ( \"books\" . \"format\" IS NULL ) THEN ? WHEN ( \"books\" . \"format\" = ? ) THEN ? END ) ASC"
+
+[[equivalent]]
+test = "relation__field_ordered_values__test_in_order_of_with_string_column"
+key = "L68"
+dialect = "sqlite"
+reason = "star-vs-columns+bind-vs-literal+redundant-parentheses"
+rails = "SELECT \"books\" . * FROM \"books\" WHERE \"books\" . \"format\" IN ( 'hardcover' , 'paperback' , 'ebook' ) ORDER BY CASE WHEN \"books\" . \"format\" = 'hardcover' THEN 1 WHEN \"books\" . \"format\" = 'paperback' THEN 2 WHEN \"books\" . \"format\" = 'ebook' THEN 3 END ASC"
+loco = "SELECT \"books\" . \"id\" , \"books\" . \"author_id\" , \"books\" . \"format\" , \"books\" . \"format_record_id\" , \"books\" . \"format_record_type\" , \"books\" . \"name\" , \"books\" . \"status\" , \"books\" . \"last_read\" , \"books\" . \"nullable_status\" , \"books\" . \"language\" , \"books\" . \"author_visibility\" , \"books\" . \"illustrator_visibility\" , \"books\" . \"font_size\" , \"books\" . \"difficulty\" , \"books\" . \"rating\" , \"books\" . \"cover\" , \"books\" . \"symbol_status\" , \"books\" . \"isbn\" , \"books\" . \"external_id\" , \"books\" . \"original_name\" , \"books\" . \"published_on\" , \"books\" . \"boolean_status\" , \"books\" . \"tags_count\" , \"books\" . \"created_at\" , \"books\" . \"updated_at\" , \"books\" . \"updated_on\" FROM \"books\" WHERE \"books\" . \"format\" IN ( ? , ? , ? ) ORDER BY ( CASE WHEN ( \"books\" . \"format\" = ? ) THEN ? WHEN ( \"books\" . \"format\" = ? ) THEN ? WHEN ( \"books\" . \"format\" = ? ) THEN ? END ) ASC"
+
+[[equivalent]]
+test = "excluding__test_result_set_does_not_include_collection_of_excluded_records"
+key = "L22"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal"
+rails = "SELECT \"posts\" . * FROM \"posts\" WHERE \"posts\" . \"id\" NOT IN ( 1 , 2 )"
+loco = "SELECT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" WHERE \"posts\" . \"id\" NOT IN ( ? , ? )"
+
+[[equivalent]]
+test = "excluding__test_result_set_does_not_include_excluded_records_for_a_composite_primary_key_model"
+key = "L117"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal+redundant-parentheses"
+rails = "SELECT \"cpk_books\" . * FROM \"cpk_books\" WHERE \"cpk_books\" . \"author_id\" = 550090038 AND NOT ( \"cpk_books\" . \"author_id\" = 550090038 AND \"cpk_books\" . \"id\" = 342015473 )"
+loco = "SELECT \"cpk_books\" . \"author_id\" , \"cpk_books\" . \"id\" , \"cpk_books\" . \"title\" , \"cpk_books\" . \"revision\" , \"cpk_books\" . \"order_id\" , \"cpk_books\" . \"shop_id\" FROM \"cpk_books\" WHERE \"cpk_books\" . \"author_id\" = ? AND ( NOT ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? ) )"
+
+[[equivalent]]
+test = "excluding__test_result_set_does_not_include_excluded_records_from_a_query_for_a_composite_primary_key_model"
+key = "L127"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal+redundant-parentheses"
+rails = "SELECT \"cpk_books\" . * FROM \"cpk_books\" WHERE \"cpk_books\" . \"author_id\" = 550090038 AND NOT ( \"cpk_books\" . \"author_id\" = 550090038 AND \"cpk_books\" . \"id\" = 342015473 )"
+loco = "SELECT \"cpk_books\" . \"author_id\" , \"cpk_books\" . \"id\" , \"cpk_books\" . \"title\" , \"cpk_books\" . \"revision\" , \"cpk_books\" . \"order_id\" , \"cpk_books\" . \"shop_id\" FROM \"cpk_books\" WHERE \"cpk_books\" . \"author_id\" = ? AND ( NOT ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? ) )"
+
+[[equivalent]]
+test = "excluding__test_result_set_does_not_include_single_excluded_record"
+key = "L14"
+dialect = "postgres"
+reason = "star-vs-columns+not-equal-spelling+bind-vs-literal"
+rails = "SELECT \"posts\" . * FROM \"posts\" WHERE \"posts\" . \"id\" != 1"
+loco = "SELECT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" WHERE \"posts\" . \"id\" <> ?"
+
+[[equivalent]]
+test = "excluding__test_result_set_through_association_does_not_include_collection_of_excluded_records"
+key = "L69"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal"
+rails = "SELECT \"comments\" . * FROM \"comments\" WHERE \"comments\" . \"post_id\" = 1 AND \"comments\" . \"id\" NOT IN ( 1 , 2 )"
+loco = "SELECT \"comments\" . \"id\" , \"comments\" . \"post_id\" , \"comments\" . \"body\" , \"comments\" . \"type\" , \"comments\" . \"label\" , \"comments\" . \"tags_count\" , \"comments\" . \"children_count\" , \"comments\" . \"parent_id\" , \"comments\" . \"author_type\" , \"comments\" . \"author_id\" , \"comments\" . \"resource_id\" , \"comments\" . \"resource_type\" , \"comments\" . \"origin_id\" , \"comments\" . \"origin_type\" , \"comments\" . \"developer_id\" , \"comments\" . \"updated_at\" , \"comments\" . \"deleted_at\" , \"comments\" . \"comments\" , \"comments\" . \"company\" FROM \"comments\" WHERE \"comments\" . \"post_id\" = ? AND \"comments\" . \"id\" NOT IN ( ? , ? )"
+
+[[equivalent]]
+test = "excluding__test_result_set_through_association_does_not_include_single_excluded_record"
+key = "L61"
+dialect = "postgres"
+reason = "star-vs-columns+not-equal-spelling+bind-vs-literal"
+rails = "SELECT \"comments\" . * FROM \"comments\" WHERE \"comments\" . \"post_id\" = 1 AND \"comments\" . \"id\" != 1"
+loco = "SELECT \"comments\" . \"id\" , \"comments\" . \"post_id\" , \"comments\" . \"body\" , \"comments\" . \"type\" , \"comments\" . \"label\" , \"comments\" . \"tags_count\" , \"comments\" . \"children_count\" , \"comments\" . \"parent_id\" , \"comments\" . \"author_type\" , \"comments\" . \"author_id\" , \"comments\" . \"resource_id\" , \"comments\" . \"resource_type\" , \"comments\" . \"origin_id\" , \"comments\" . \"origin_type\" , \"comments\" . \"developer_id\" , \"comments\" . \"updated_at\" , \"comments\" . \"deleted_at\" , \"comments\" . \"comments\" , \"comments\" . \"company\" FROM \"comments\" WHERE \"comments\" . \"post_id\" = ? AND \"comments\" . \"id\" <> ?"
+
+[[equivalent]]
+test = "relation__field_ordered_values__test_in_order_of"
+key = "L15"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal+redundant-parentheses"
+rails = "SELECT \"posts\" . * FROM \"posts\" WHERE \"posts\" . \"id\" IN ( 3 , 4 , 1 ) ORDER BY CASE WHEN \"posts\" . \"id\" = 3 THEN 1 WHEN \"posts\" . \"id\" = 4 THEN 2 WHEN \"posts\" . \"id\" = 1 THEN 3 END ASC"
+loco = "SELECT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" WHERE \"posts\" . \"id\" IN ( ? , ? , ? ) ORDER BY ( CASE WHEN ( \"posts\" . \"id\" = ? ) THEN ? WHEN ( \"posts\" . \"id\" = ? ) THEN ? WHEN ( \"posts\" . \"id\" = ? ) THEN ? END ) ASC"
+
+[[equivalent]]
+test = "relation__field_ordered_values__test_in_order_of_after_regular_order"
+key = "L74"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal+redundant-parentheses"
+rails = "SELECT \"posts\" . * FROM \"posts\" WHERE \"posts\" . \"type\" = ? AND \"posts\" . \"id\" IN ( 3 , 4 , 1 ) ORDER BY \"posts\" . \"type\" ASC , CASE WHEN \"posts\" . \"id\" = 3 THEN 1 WHEN \"posts\" . \"id\" = 4 THEN 2 WHEN \"posts\" . \"id\" = 1 THEN 3 END ASC"
+loco = "SELECT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" WHERE \"posts\" . \"type\" = ? AND \"posts\" . \"id\" IN ( ? , ? , ? ) ORDER BY \"posts\" . \"type\" ASC , ( CASE WHEN ( \"posts\" . \"id\" = ? ) THEN ? WHEN ( \"posts\" . \"id\" = ? ) THEN ? WHEN ( \"posts\" . \"id\" = ? ) THEN ? END ) ASC"
+
+[[equivalent]]
+test = "relation__field_ordered_values__test_in_order_of_with_enums_values"
+key = "L35"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal+redundant-parentheses"
+rails = "SELECT \"books\" . * FROM \"books\" WHERE \"books\" . \"status\" IN ( 1 , 2 , 0 ) ORDER BY CASE WHEN \"books\" . \"status\" = 1 THEN 1 WHEN \"books\" . \"status\" = 2 THEN 2 WHEN \"books\" . \"status\" = 0 THEN 3 END ASC"
+loco = "SELECT \"books\" . \"id\" , \"books\" . \"author_id\" , \"books\" . \"format\" , \"books\" . \"format_record_id\" , \"books\" . \"format_record_type\" , \"books\" . \"name\" , \"books\" . \"status\" , \"books\" . \"last_read\" , \"books\" . \"nullable_status\" , \"books\" . \"language\" , \"books\" . \"author_visibility\" , \"books\" . \"illustrator_visibility\" , \"books\" . \"font_size\" , \"books\" . \"difficulty\" , \"books\" . \"rating\" , \"books\" . \"cover\" , \"books\" . \"symbol_status\" , \"books\" . \"isbn\" , \"books\" . \"external_id\" , \"books\" . \"original_name\" , \"books\" . \"published_on\" , \"books\" . \"boolean_status\" , \"books\" . \"tags_count\" , \"books\" . \"created_at\" , \"books\" . \"updated_at\" , \"books\" . \"updated_on\" FROM \"books\" WHERE \"books\" . \"status\" IN ( ? , ? , ? ) ORDER BY ( CASE WHEN ( \"books\" . \"status\" = ? ) THEN ? WHEN ( \"books\" . \"status\" = ? ) THEN ? WHEN ( \"books\" . \"status\" = ? ) THEN ? END ) ASC"
+
+[[equivalent]]
+test = "relation__field_ordered_values__test_in_order_of_with_filter_false"
+key = "L117"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal+redundant-parentheses"
+rails = "SELECT \"posts\" . * FROM \"posts\" ORDER BY CASE WHEN \"posts\" . \"id\" = 3 THEN 1 WHEN \"posts\" . \"id\" = 4 THEN 2 WHEN \"posts\" . \"id\" = 1 THEN 3 ELSE 4 END ASC LIMIT ?"
+loco = "SELECT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" ORDER BY ( CASE WHEN ( \"posts\" . \"id\" = ? ) THEN ? WHEN ( \"posts\" . \"id\" = ? ) THEN ? WHEN ( \"posts\" . \"id\" = ? ) THEN ? ELSE ? END ) ASC LIMIT ?"
+
+[[equivalent]]
+test = "relation__field_ordered_values__test_in_order_of_with_nil"
+key = "L91"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal+redundant-parentheses"
+rails = "SELECT \"books\" . * FROM \"books\" WHERE ( \"books\" . \"format\" IN ( 'ebook' , 'paperback' ) OR \"books\" . \"format\" IS NULL ) ORDER BY CASE WHEN \"books\" . \"format\" = 'ebook' THEN 1 WHEN \"books\" . \"format\" IS NULL THEN 2 WHEN \"books\" . \"format\" = 'paperback' THEN 3 END ASC"
+loco = "SELECT \"books\" . \"id\" , \"books\" . \"author_id\" , \"books\" . \"format\" , \"books\" . \"format_record_id\" , \"books\" . \"format_record_type\" , \"books\" . \"name\" , \"books\" . \"status\" , \"books\" . \"last_read\" , \"books\" . \"nullable_status\" , \"books\" . \"language\" , \"books\" . \"author_visibility\" , \"books\" . \"illustrator_visibility\" , \"books\" . \"font_size\" , \"books\" . \"difficulty\" , \"books\" . \"rating\" , \"books\" . \"cover\" , \"books\" . \"symbol_status\" , \"books\" . \"isbn\" , \"books\" . \"external_id\" , \"books\" . \"original_name\" , \"books\" . \"published_on\" , \"books\" . \"boolean_status\" , \"books\" . \"tags_count\" , \"books\" . \"created_at\" , \"books\" . \"updated_at\" , \"books\" . \"updated_on\" FROM \"books\" WHERE \"books\" . \"format\" IN ( ? , ? ) OR \"books\" . \"format\" IS NULL ORDER BY ( CASE WHEN ( \"books\" . \"format\" = ? ) THEN ? WHEN ( \"books\" . \"format\" IS NULL ) THEN ? WHEN ( \"books\" . \"format\" = ? ) THEN ? END ) ASC"
+
+[[equivalent]]
+test = "relation__field_ordered_values__test_in_order_of_with_string_column"
+key = "L68"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal+redundant-parentheses"
+rails = "SELECT \"books\" . * FROM \"books\" WHERE \"books\" . \"format\" IN ( 'hardcover' , 'paperback' , 'ebook' ) ORDER BY CASE WHEN \"books\" . \"format\" = 'hardcover' THEN 1 WHEN \"books\" . \"format\" = 'paperback' THEN 2 WHEN \"books\" . \"format\" = 'ebook' THEN 3 END ASC"
+loco = "SELECT \"books\" . \"id\" , \"books\" . \"author_id\" , \"books\" . \"format\" , \"books\" . \"format_record_id\" , \"books\" . \"format_record_type\" , \"books\" . \"name\" , \"books\" . \"status\" , \"books\" . \"last_read\" , \"books\" . \"nullable_status\" , \"books\" . \"language\" , \"books\" . \"author_visibility\" , \"books\" . \"illustrator_visibility\" , \"books\" . \"font_size\" , \"books\" . \"difficulty\" , \"books\" . \"rating\" , \"books\" . \"cover\" , \"books\" . \"symbol_status\" , \"books\" . \"isbn\" , \"books\" . \"external_id\" , \"books\" . \"original_name\" , \"books\" . \"published_on\" , \"books\" . \"boolean_status\" , \"books\" . \"tags_count\" , \"books\" . \"created_at\" , \"books\" . \"updated_at\" , \"books\" . \"updated_on\" FROM \"books\" WHERE \"books\" . \"format\" IN ( ? , ? , ? ) ORDER BY ( CASE WHEN ( \"books\" . \"format\" = ? ) THEN ? WHEN ( \"books\" . \"format\" = ? ) THEN ? WHEN ( \"books\" . \"format\" = ? ) THEN ? END ) ASC"
+
+[[equivalent]]
+test = "excluding__test_result_set_does_not_include_collection_of_excluded_records"
+key = "L23"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal"
+rails = "SELECT \"posts\" . * FROM \"posts\" WHERE \"posts\" . \"id\" NOT IN ( 1 , 2 )"
+loco = "SELECT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" WHERE \"posts\" . \"id\" NOT IN ( ? , ? )"
+
+[[equivalent]]
+test = "excluding__test_result_set_does_not_include_excluded_records_for_a_composite_primary_key_model"
+key = "L118"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal+redundant-parentheses"
+rails = "SELECT \"cpk_books\" . * FROM \"cpk_books\" WHERE \"cpk_books\" . \"author_id\" = 550090038 AND NOT ( \"cpk_books\" . \"author_id\" = 550090038 AND \"cpk_books\" . \"id\" = 342015473 )"
+loco = "SELECT \"cpk_books\" . \"author_id\" , \"cpk_books\" . \"id\" , \"cpk_books\" . \"title\" , \"cpk_books\" . \"revision\" , \"cpk_books\" . \"order_id\" , \"cpk_books\" . \"shop_id\" FROM \"cpk_books\" WHERE \"cpk_books\" . \"author_id\" = ? AND ( NOT ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? ) )"
+
+[[equivalent]]
+test = "excluding__test_result_set_does_not_include_excluded_records_from_a_query_for_a_composite_primary_key_model"
+key = "L128"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal+redundant-parentheses"
+rails = "SELECT \"cpk_books\" . * FROM \"cpk_books\" WHERE \"cpk_books\" . \"author_id\" = 550090038 AND NOT ( \"cpk_books\" . \"author_id\" = 550090038 AND \"cpk_books\" . \"id\" = 342015473 )"
+loco = "SELECT \"cpk_books\" . \"author_id\" , \"cpk_books\" . \"id\" , \"cpk_books\" . \"title\" , \"cpk_books\" . \"revision\" , \"cpk_books\" . \"order_id\" , \"cpk_books\" . \"shop_id\" FROM \"cpk_books\" WHERE \"cpk_books\" . \"author_id\" = ? AND ( NOT ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? ) )"
+
+[[equivalent]]
+test = "excluding__test_result_set_does_not_include_single_excluded_record"
+key = "L17"
+dialect = "postgres"
+reason = "star-vs-columns+not-equal-spelling+bind-vs-literal"
+rails = "SELECT \"posts\" . * FROM \"posts\" WHERE \"posts\" . \"id\" != 1"
+loco = "SELECT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" WHERE \"posts\" . \"id\" <> ?"
+
+[[equivalent]]
+test = "excluding__test_result_set_through_association_does_not_include_collection_of_excluded_records"
+key = "L70"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal"
+rails = "SELECT \"comments\" . * FROM \"comments\" WHERE \"comments\" . \"post_id\" = 1 AND \"comments\" . \"id\" NOT IN ( 1 , 2 )"
+loco = "SELECT \"comments\" . \"id\" , \"comments\" . \"post_id\" , \"comments\" . \"body\" , \"comments\" . \"type\" , \"comments\" . \"label\" , \"comments\" . \"tags_count\" , \"comments\" . \"children_count\" , \"comments\" . \"parent_id\" , \"comments\" . \"author_type\" , \"comments\" . \"author_id\" , \"comments\" . \"resource_id\" , \"comments\" . \"resource_type\" , \"comments\" . \"origin_id\" , \"comments\" . \"origin_type\" , \"comments\" . \"developer_id\" , \"comments\" . \"updated_at\" , \"comments\" . \"deleted_at\" , \"comments\" . \"comments\" , \"comments\" . \"company\" FROM \"comments\" WHERE \"comments\" . \"post_id\" = ? AND \"comments\" . \"id\" NOT IN ( ? , ? )"
+
+[[equivalent]]
+test = "excluding__test_result_set_through_association_does_not_include_single_excluded_record"
+key = "L62"
+dialect = "postgres"
+reason = "star-vs-columns+not-equal-spelling+bind-vs-literal"
+rails = "SELECT \"comments\" . * FROM \"comments\" WHERE \"comments\" . \"post_id\" = 1 AND \"comments\" . \"id\" != 1"
+loco = "SELECT \"comments\" . \"id\" , \"comments\" . \"post_id\" , \"comments\" . \"body\" , \"comments\" . \"type\" , \"comments\" . \"label\" , \"comments\" . \"tags_count\" , \"comments\" . \"children_count\" , \"comments\" . \"parent_id\" , \"comments\" . \"author_type\" , \"comments\" . \"author_id\" , \"comments\" . \"resource_id\" , \"comments\" . \"resource_type\" , \"comments\" . \"origin_id\" , \"comments\" . \"origin_type\" , \"comments\" . \"developer_id\" , \"comments\" . \"updated_at\" , \"comments\" . \"deleted_at\" , \"comments\" . \"comments\" , \"comments\" . \"company\" FROM \"comments\" WHERE \"comments\" . \"post_id\" = ? AND \"comments\" . \"id\" <> ?"
+
+[[equivalent]]
+test = "relation__field_ordered_values__test_in_order_of_after_regular_order"
+key = "L77"
+dialect = "postgres"
+reason = "star-vs-columns+bind-vs-literal+redundant-parentheses"
+rails = "SELECT \"posts\" . * FROM \"posts\" WHERE \"posts\" . \"type\" = ? AND \"posts\" . \"id\" IN ( 3 , 4 , 1 ) ORDER BY \"posts\" . \"type\" ASC , CASE WHEN \"posts\" . \"id\" = 3 THEN 1 WHEN \"posts\" . \"id\" = 4 THEN 2 WHEN \"posts\" . \"id\" = 1 THEN 3 END ASC"
+loco = "SELECT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" WHERE \"posts\" . \"type\" = ? AND \"posts\" . \"id\" IN ( ? , ? , ? ) ORDER BY \"posts\" . \"type\" ASC , ( CASE WHEN ( \"posts\" . \"id\" = ? ) THEN ? WHEN ( \"posts\" . \"id\" = ? ) THEN ? WHEN ( \"posts\" . \"id\" = ? ) THEN ? END ) ASC"
