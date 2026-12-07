@@ -435,3 +435,11 @@ pub trait Holding: crate::load::Relation {
     }
 }
 impl<R: crate::load::Relation> Holding for R {}
+
+impl crate::error::ValidationErrors {
+    /// Check an owner's children against their relation's `validate` and `size(..)` (D221):
+    /// `errors.children(Owner::pets.holding(&pets))`.
+    pub fn children(&mut self, children: impl crate::validate::ChildCheck) {
+        children.__check(self);
+    }
+}

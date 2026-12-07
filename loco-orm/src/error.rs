@@ -321,12 +321,6 @@ impl ValidationErrors {
         format!("Validation failed: {}", self.full_messages().join(", "))
     }
 
-    /// Check an owner's children against their relation's `validate` and `size(..)` (D221):
-    /// `errors.children(Owner::pets.holding(&pets))`.
-    pub fn children(&mut self, children: impl crate::validate::ChildCheck) {
-        children.__check(self);
-    }
-
     /// Move another set's failures in, after these (Rails `errors.merge!`).
     pub fn append(&mut self, mut other: Self) {
         let base = self.errors.len();
