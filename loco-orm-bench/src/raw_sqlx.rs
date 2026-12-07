@@ -131,7 +131,24 @@ macro_rules! contender {
 }
 
 async fn sqlite_pool(t: &Target) -> Result<sqlx::SqlitePool, sqlx::Error> {
-    sqlx::SqlitePool::connect(&t.url).await
+    use sqlx::sqlite::SqliteConnectOptions;
+    use std::str::FromStr;
+    let mut o = SqliteConnectOptions::from_str(&t.url)?;
+    // Same connection settings loco-orm applies (driver/sqlite.rs: Rails 8 pragmas, row buffer
+    // 50), so the ratio measures the ORM layer and not a tuning difference. D226.
+    // ORM_BENCH_SQLX_DEFAULTS=1 keeps sqlx's own defaults (synchronous=FULL, row buffer 10).
+    if std::env::var_os("ORM_BENCH_SQLX_DEFAULTS").is_none() {
+        o = o
+            .foreign_keys(true)
+            .row_buffer_size(50)
+            .pragma("case_sensitive_like", "ON")
+            .pragma("journal_mode", "WAL")
+            .pragma("synchronous", "NORMAL")
+            .pragma("mmap_size", "134217728")
+            .pragma("journal_size_limit", "67108864")
+            .pragma("cache_size", "2000");
+    }
+    sqlx::SqlitePool::connect_with(o).await
 }
 
 async fn postgres_pool(t: &Target) -> Result<sqlx::PgPool, sqlx::Error> {
