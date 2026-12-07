@@ -357,6 +357,8 @@ async fn associations__has_many_through_associations__test_both_parent_ids_set_w
     // person and the join row with both keys in one save (D209).
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    // The recorder had already handed out a person id beyond the fixtures.
+    loco_orm_conformance::ar::au::seed_next_id(&tx, "people", 5).await;
     let post = Graph::create(f1::Post::new().title("Hello").body("world"))
         .through(f1::Post::people, f1::Person::new().first_name("Sean"))
         .save(&tx)

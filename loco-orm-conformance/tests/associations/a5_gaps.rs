@@ -3,6 +3,7 @@
 #![allow(non_snake_case)]
 use crate::common::gap;
 use loco_orm_conformance::ar::au::{seed_next_id, take_ship_log, AuBird, AuParrot, AuPirate};
+use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
 const CATCH: &str = "Don' botharrr talkin' like one, savvy?";
@@ -98,7 +99,9 @@ async fn autosave_association__test_should_run_remove_callback_callback_type_s_f
     // destroys the marked bird between `before_remove` and `after_remove` (D209).
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    seed_next_id(&tx, "birds", 2).await;
+    // The recorder's `birds` sequence stood at 2 on SQLite and at 1 on PostgreSQL.
+    let next = if Dialect::current() == Dialect::Sqlite { 2 } else { 1 };
+    seed_next_id(&tx, "birds", next).await;
     let pirate = AuPirate::new().catchphrase(CATCH).create(&tx).await.expect("ok");
     let bird = pirate
         .assoc(AuPirate::birds_with_method_callbacks)

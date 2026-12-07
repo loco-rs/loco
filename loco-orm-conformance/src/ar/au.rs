@@ -266,6 +266,8 @@ fn parrot_after_remove(_: &AuPirate, parrot: Member<'_, AuParrot>) -> Result<()>
 #[has_and_belongs_to_many(
     parrots_with_method_callbacks: AuParrot,
     join_table = "parrots_pirates",
+    foreign_key = "pirate_id",
+    association_foreign_key = "parrot_id",
     autosave,
     before_add = parrot_before_add,
     after_add = parrot_after_add,

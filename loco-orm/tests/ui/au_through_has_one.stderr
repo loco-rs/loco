@@ -1,0 +1,40 @@
+error[E0277]: the trait bound `loco_orm::load::Many: loco_orm::load::SingleCard` is not satisfied
+ --> tests/ui/au_through_has_one.rs:7:43
+  |
+5 | #[model(table = "au_posts")]
+  | ---------------------------- required by a bound introduced by this call
+6 | #[has_many(readers: Reader, foreign_key = post_id)]
+7 | #[has_one(first_person: Person, through = readers, source = person)]
+  |                                           ^^^^^^^ the trait `loco_orm::load::SingleCard` is not implemented for `loco_orm::load::Many`
+  |
+note: required by a bound in `loco_orm::load::check_single`
+ --> src/load.rs
+  |
+  | pub fn check_single<A: Relation>(_relation: A)
+  |        ------------ required by a bound in this function
+  | where
+  |     A::Card: SingleCard,
+  |              ^^^^^^^^^^ required by this bound in `check_single`
+
+error[E0271]: type mismatch resolving `<first_person as Relation>::Card == Many`
+  --> tests/ui/au_through_has_one.rs:26:48
+   |
+26 |     let _ = Graph::create(Post::new()).through(Post::first_person, Person::new());
+   |                                        ------- ^^^^^^^^^^^^^^^^^^ type mismatch resolving `<first_person as Relation>::Card == Many`
+   |                                        |
+   |                                        required by a bound introduced by this call
+   |
+note: expected this to be `loco_orm::load::Many`
+  --> tests/ui/au_through_has_one.rs:5:1
+   |
+ 5 | #[model(table = "au_posts")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `Graph::<M, K>::through`
+  --> src/write/graph.rs
+   |
+   |     pub fn through<R, G, I>(self, _relation: R, child: G) -> Graph<M, (Through<R, G::Child>, K)>
+   |            ------- required by a bound in this associated function
+   |     where
+   |         R: ThroughJoin + Relation<Source = M, Card = Many>,
+   |                                               ^^^^^^^^^^^ required by this bound in `Graph::<M, K>::through`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
