@@ -175,3 +175,50 @@ loco_orm::alias!(
     /// Rails' `clients` (the alias a `where("clients.new_name": ..)` reference names).
     pub Clients = JsClient as "clients"
 );
+
+/// `Comment` (`comment.rb`): `has_many :children` and `belongs_to :parent, counter_cache: :children_count`.
+#[model(table = "comments")]
+#[has_many(children: JsComment, foreign_key = parent_id)]
+#[belongs_to(parent: JsComment, foreign_key = parent_id, counter_cache = children_count)]
+pub struct JsComment {
+    pub id: Id<JsComment>,
+    pub post_id: Option<i64>,
+    pub body: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    #[column(default)]
+    pub label: Option<i32>,
+    #[column(default)]
+    pub tags_count: Option<i32>,
+    #[column(default)]
+    pub children_count: Option<i32>,
+    pub parent_id: Option<Id<JsComment>>,
+    pub author_type: Option<String>,
+    pub author_id: Option<i64>,
+    pub resource_id: Option<String>,
+    pub resource_type: Option<String>,
+    pub origin_id: Option<i32>,
+    pub origin_type: Option<String>,
+    pub developer_id: Option<i32>,
+    #[timestamp(none)]
+    pub updated_at: Option<NaiveDateTime>,
+    pub deleted_at: Option<NaiveDateTime>,
+    pub comments: Option<i32>,
+    pub company: Option<i32>,
+}
+impl Ser for JsComment {
+    /// `enum :label, [:default, :child]`: Rails records the name, the column holds the index.
+    fn ser(&self) -> Value {
+        let mut v = crate::ser::record(self);
+        if let Some(label) = v["attributes"]["label"].as_i64() {
+            v["attributes"]["label"] = json!(["default", "child"][label as usize]);
+        }
+        v["__record"] = json!("Comment");
+        v
+    }
+}
+
+loco_orm::alias!(
+    /// Rails' `children`: the comments table read as the children of a comment.
+    pub ChildComments = JsComment as "children"
+);

@@ -375,6 +375,7 @@ async fn associations__has_many_through_associations__test_has_many_through_with
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_has_many_through_with_scope_that_has_joined_same_table_with_parent_relation() {
+    // `for_first_author` joins `posts`, which the through chain already reads: Rails aliases the join but leaves the scope condition on the first read; a scope join over a table the statement reads is `Unsupported` here.
     if gap("association-scope-joins") {
         return;
     }

@@ -20,9 +20,8 @@ use loco_orm_conformance::ar::assoc::i2::{Subscriber, Subscription};
 use loco_orm_conformance::ar::assoc::j1;
 use loco_orm_conformance::ar::assoc::k1 as k;
 use loco_orm_conformance::ar::assoc::t1::hmt::Pet;
-use loco_orm_conformance::ar::assoc::r3::{Children, RComment};
 use loco_orm_conformance::ar::assoc::t3;
-use loco_orm_conformance::ar::js::{CitationsCitations, Clients, JsCitation, JsClient, JsFirm};
+use loco_orm_conformance::ar::js::{CitationsCitations, ChildComments, Clients, JsComment, JsCitation, JsClient, JsFirm};
 use loco_orm_conformance::ar::assoc::{
     Account, Author, Client, Comment, Company, Developer, DevelopersProject, Post,
 };
@@ -536,12 +535,7 @@ async fn associations__eager__test_loading_polymorphic_association_with_mixed_ta
 async fn associations__eager__test_loading_with_scope_including_joins() {
     // `general_club` (`-> { general }`, `left_joins(:category).where(categories: { name: "General" })`)
     // over the `current_membership` link: read by `related`, `with` and `eager_load`.
-    let fixtures: Vec<&str> = FIXTURES_EG
-        .iter()
-        .copied()
-        .chain(["member_types", "members", "clubs", "memberships"])
-        .collect();
-    let cx = Cx::new(&fixtures).await;
+    let cx = Cx::new(FIXTURES_EG).await;
     let tx = cx.tx().await;
     let member = na::Member::query().first(&tx).await.unwrap().unwrap();
     check("L124", &member);
@@ -729,8 +723,8 @@ async fn associations__eager__test_type_cast_in_where_references_association_nam
     // `children.label` is the enum `child`: the alias `children` is the second read of `comments`.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let parent = RComment::find(Id::new(comments::GREETINGS), &tx).await.unwrap();
-    let child_id = RComment::new()
+    let parent = JsComment::find(Id::new(comments::GREETINGS), &tx).await.unwrap();
+    let child_id = JsComment::new()
         .post_id(parent.post_id)
         .body("hi")
         .label(Some(1))
@@ -739,21 +733,24 @@ async fn associations__eager__test_type_cast_in_where_references_association_nam
         .await
         .unwrap()
         .id;
-    let comment = RComment::query()
-        .eager_load_as::<Children, _, _>(RComment::children)
-        .filter(Children::col(RComment::label).eq(1))
+    let comment = JsComment::query()
+        .eager_load_as::<ChildComments, _, _>(JsComment::children)
+        .filter(ChildComments::col(JsComment::label).eq(1))
         .last(&tx)
         .await
         .unwrap()
         .unwrap();
-    check("L236", &comment);
+    check("L236", &*comment);
     let children: Vec<_> = comment
         .children()
         .iter()
         .filter(|c| c.id == child_id)
         .cloned()
         .collect();
-    check("L237", &children);
+    check(
+        "L237",
+        &relation("Comment", &Ok::<_, loco_orm::Error>(children)),
+    );
 }
 
 #[tokio::test]
@@ -768,8 +765,11 @@ async fn associations__eager__test_attribute_alias_in_where_references_associati
         .await
         .unwrap()
         .unwrap();
-    check("L242", &firm);
-    check("L243", &firm.clients().to_vec());
+    check("L242", &*firm);
+    check(
+        "L243",
+        &relation("Client", &Ok::<_, loco_orm::Error>(firm.clients().to_vec())),
+    );
 }
 
 #[tokio::test]
@@ -1754,7 +1754,7 @@ async fn associations__eager__test_limited_eager_with_multiple_order_columns() {
 
 #[tokio::test]
 async fn associations__eager__test_limited_eager_with_numeric_in_association() {
-    // Rails L1019: `includes: [:readers, :primary_contact, :number1_fan]` with `where "number1_fans_people.first_name like .."` eager-loads `people` through itself (`number1_fan`, `primary_contact`)
+    // Rails L1019: `includes` of readers, primary_contact and number1_fan with a limit over `has_many` and a condition on the self-joined `number1_fans_people`; `eager_load_as` is one aliased link per call and does not nest a limit over the windowed parents.
     if gap("eager-load-self-join") {
         return;
     }
@@ -2105,11 +2105,11 @@ async fn associations__eager__test_preload_has_many_using_primary_key() {
 
 #[tokio::test]
 async fn associations__eager__test_include_has_many_using_primary_key() {
-    // Rails L1276: `Firm.includes(:clients_using_primary_key)` ordered by the clients' own table `companies` eager-loads through itself
-    if gap("eager-load-self-join") {
+    // Rails L1276: the self-join is `eager_load_as` now; the values sit inside `assert_no_queries` (D178).
+    if gap("no-queries-type-guaranteed") {
         return;
     }
-    unreachable!("known gap: eager-load-self-join");
+    unreachable!("known gap: no-queries-type-guaranteed");
 }
 
 #[tokio::test]

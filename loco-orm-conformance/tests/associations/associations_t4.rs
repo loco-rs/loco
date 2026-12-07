@@ -536,7 +536,7 @@ async fn associations__has_many_through_associations__test_has_many_through_with
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_duplicated_has_many_through_with_through_scope_with_joins() {
-    // `general_categorizations` scopes `joins(:category)`, then `general_posts` goes through it: a scope that joins is owner-shaped (`load.rs` `hop_scope_of`) and refused by `with`.
+    // `eager_load(:general_posts, :general_categorizations)` reads `categorizations` and `categories` twice; `eager_load` has no alias for the second read.
     if gap("association-scope-joins") {
         return;
     }
