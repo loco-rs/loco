@@ -76,7 +76,8 @@ loco_orm::alias!(
 
 // ---- default scope with joins (D246) -----------------------------------------------------------
 
-use crate::ar::{DevelopersProject, Project};
+use crate::ar::assoc::{DevelopersProject, Project};
+use loco_orm::__private::requery;
 
 /// `DeveloperFilteredOnJoins` (`developer.rb`): `default_scope { joins(:projects).where(projects:
 /// { name: "Active Controller" }) }` over `developers`, `projects` through `developers_projects`.
@@ -85,10 +86,29 @@ use crate::ar::{DevelopersProject, Project};
 pub struct DeveloperFilteredOnJoins {
     pub id: Id<DeveloperFilteredOnJoins>,
     pub name: Option<String>,
+    pub first_name: Option<String>,
     #[column(default)]
     pub salary: Option<i32>,
+    pub firm_id: Option<i64>,
+    pub mentor_id: Option<i32>,
+    pub legacy_created_at: Option<NaiveDateTime>,
+    pub legacy_updated_at: Option<NaiveDateTime>,
+    pub legacy_created_on: Option<NaiveDateTime>,
+    pub legacy_updated_on: Option<NaiveDateTime>,
 }
 crate::ser_model!(DeveloperFilteredOnJoins);
+
+/// A record Rails read with `SELECT developers.*`: it also carries a `last_name` no stored
+/// column backs (always `nil`), which a relation's explicit column list leaves out.
+pub struct StarSelect<T>(pub T);
+
+impl<T: crate::ser::Ser> crate::ser::Ser for StarSelect<T> {
+    fn ser(&self) -> serde_json::Value {
+        let mut v = self.0.ser();
+        v["attributes"]["last_name"] = serde_json::Value::Null;
+        v
+    }
+}
 
 fn filtered_on_joins(q: Query<DeveloperFilteredOnJoins>) -> Query<DeveloperFilteredOnJoins> {
     requery(

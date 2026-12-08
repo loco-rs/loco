@@ -2,7 +2,9 @@
 //! that wait on a framework limit (GAPS-PP.md, slugs in each stub).
 #![allow(non_snake_case)]
 
-use loco_orm_conformance::ar::sc::DeveloperFilteredOnJoins;
+use loco_orm_conformance::ar::assoc::q3::Relation;
+use loco_orm_conformance::ar::assoc::r5::RDeveloper;
+use loco_orm_conformance::ar::sc::{DeveloperFilteredOnJoins, StarSelect};
 use loco_orm_conformance::models::Developer;
 use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
@@ -31,7 +33,7 @@ async fn scoping__relation_scoping__test_default_scope_filters_on_joins() {
     let count = DeveloperFilteredOnJoins::query().count(&tx).await.unwrap();
     check("L274", &count);
     let first = DeveloperFilteredOnJoins::query().first(&tx).await.unwrap();
-    check("L275", &first);
+    check("L275", &first.map(StarSelect));
 }
 
 #[tokio::test]
@@ -39,12 +41,14 @@ async fn scoping__relation_scoping__test_update_all_default_scope_filters_on_joi
     let cx = Cx::new(JOIN_FIXTURES).await;
     let tx = cx.tx().await;
     DeveloperFilteredOnJoins::query()
-        .update_all(&tx, |c| c.salary(Some(65000)))
+        .change()
+        .salary(Some(65000))
+        .update_all(&tx)
         .await
         .unwrap();
-    let david = Developer::find(&tx, Id::new(1)).await.unwrap();
+    let david = Developer::find(Id::new(1), &tx).await.unwrap();
     check("L280", &david.salary);
-    let jamis = Developer::find(&tx, Id::new(2)).await.unwrap();
+    let jamis = Developer::find(Id::new(2), &tx).await.unwrap();
     check("L283", &jamis.salary);
 }
 
@@ -53,12 +57,15 @@ async fn scoping__relation_scoping__test_delete_all_default_scope_filters_on_joi
     let cx = Cx::new(JOIN_FIXTURES).await;
     let tx = cx.tx().await;
     let before = DeveloperFilteredOnJoins::query().all(&tx).await.unwrap();
-    check("L287", &before);
+    check("L287", &Relation("DeveloperFilteredOnJoins", before));
     DeveloperFilteredOnJoins::query().delete_all(&tx).await.unwrap();
     let after = DeveloperFilteredOnJoins::query().all(&tx).await.unwrap();
-    check("L291", &after);
-    let others = Developer::query().order_by(Developer::id.asc()).all(&tx).await.unwrap();
-    check("L292", &others);
+    check("L291", &Relation("DeveloperFilteredOnJoins", after));
+    let others = RDeveloper::query().order_by(RDeveloper::id.asc()).all(&tx).await.unwrap();
+    check(
+        "L292",
+        &Relation("Developer", others.into_iter().map(StarSelect).collect()),
+    );
 }
 
 #[tokio::test]
