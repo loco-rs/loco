@@ -5623,41 +5623,6 @@ came from another scope. Two files with one version or one name are `Error::Conf
 
 
 
-## 140. Association writers over a held target (AW, D252)
-
-A Rails owner that has already loaded its `has_one` target replaces it without reading it again.
-`set_over` is that assignment: you pass the record you hold.
-
-```rust,ignore
-// `captain.ship = new` while `captain` holds `old`
-captain.assoc(Captain::ship).set_over(Some(&old), &new, db).await?;
-```
-
-Assigning the held record sends nothing. Any other record replaces the held one as the relation's
-`dependent` says (no `dependent`: its key is cleared) and is saved with the owner's key; no
-`SELECT` of the current target is sent. `None` says the owner holds no target, so only the new
-record is written. `set` is the same assignment for an owner that holds nothing: it reads the
-current target first.
-
-**A hook that reads before a delete.** `Callbacks::before_delete_in(&self, db)` is `before_delete`
-with the executor the delete runs on, so a hook can look at the record's associations (Rails
-`before_destroy { raise unless students.empty? }`). An `Err` stops the delete; it runs after
-`before_delete` and before the chain's `before_destroy` callbacks.
-
-```rust,ignore
-impl Callbacks for Lesson {
-    async fn before_delete_in<E: Executor>(&self, db: &E) -> Result<()> {
-        if self.related(Lesson::students).exists(db).await? {
-            return Err(Error::aborted::<Lesson>(Op::Delete));
-        }
-        Ok(())
-    }
-}
-```
-
-`tests/aw_features.rs` runs this page on SQLite and Postgres (`guide_example`).
-
-
 ## 139. `query_constraints`, and a composite key with a NULL component (KQ, D251)
 
 Rails' `query_constraints :clothing_type, :color` names the columns a *row is addressed by* for
@@ -5728,4 +5693,39 @@ It reads and never writes: the shape is not a stored row (SPEC §12.7).
 `tests/kq_features.rs` runs this page on SQLite and Postgres (`guide_query_constraints`,
 `guide_nullable_constraint`, `guide_nullable_key`, `guide_draft_reads`); the rejected spellings are
 `tests/ui/kq_*.rs`.
+
+## 140. Association writers over a held target (AW, D252)
+
+A Rails owner that has already loaded its `has_one` target replaces it without reading it again.
+`set_over` is that assignment: you pass the record you hold.
+
+```rust,ignore
+// `captain.ship = new` while `captain` holds `old`
+captain.assoc(Captain::ship).set_over(Some(&old), &new, db).await?;
+```
+
+Assigning the held record sends nothing. Any other record replaces the held one as the relation's
+`dependent` says (no `dependent`: its key is cleared) and is saved with the owner's key; no
+`SELECT` of the current target is sent. `None` says the owner holds no target, so only the new
+record is written. `set` is the same assignment for an owner that holds nothing: it reads the
+current target first.
+
+**A hook that reads before a delete.** `Callbacks::before_delete_in(&self, db)` is `before_delete`
+with the executor the delete runs on, so a hook can look at the record's associations (Rails
+`before_destroy { raise unless students.empty? }`). An `Err` stops the delete; it runs after
+`before_delete` and before the chain's `before_destroy` callbacks.
+
+```rust,ignore
+impl Callbacks for Lesson {
+    async fn before_delete_in<E: Executor>(&self, db: &E) -> Result<()> {
+        if self.related(Lesson::students).exists(db).await? {
+            return Err(Error::aborted::<Lesson>(Op::Delete));
+        }
+        Ok(())
+    }
+}
+```
+
+`tests/aw_features.rs` runs this page on SQLite and Postgres (`guide_example`).
+
 
