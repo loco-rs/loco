@@ -5411,3 +5411,32 @@ type can rule out does not compile: a composite key addressed by a scalar (`Book
 whole rows where one column is expected (`where(id: subquery)` on a composite model).
 `tests/ck_features.rs` runs this page on SQLite and Postgres (`guide_composite_through`).
 
+
+## 145. Reading a graph before it is saved
+
+`Graph::targets(relation)` answers the records attached under a relation, oldest first, before
+anything is written (Rails' `shop.items` on a record being built). Each entry is a typed draft,
+never a model value: `is_new()` tells a create shape from a stored record, `marked_for_destruction()`
+reads a `Destroy(..)` mark, and `get(Item::name)` reads a column a new record will be written with.
+Nothing is read from the database.
+
+```rust
+# use loco_orm::prelude::*;
+# use loco_orm::Graph;
+# fn main() {}
+# #[model(table = "shops")]
+# #[has_many(items: Item)]
+# pub struct Shop { pub id: Id<Shop>, pub name: String }
+# #[model(table = "items")]
+# #[belongs_to(shop: Shop)]
+# pub struct Item { pub id: Id<Item>, pub shop_id: Id<Shop>, pub name: String }
+# async fn guide_targets_page(db: &Db) -> Result<()> {
+let graph = Graph::create(Shop::new().name("North"))
+    .has_many(Shop::items, Item::new().name("Tea"))
+    .has_many(Shop::items, Item::new().name("Mug"));
+let names: Vec<Option<String>> = graph.targets(Shop::items).iter().map(|t| t.get(Item::name)).collect();
+# let _ = names;
+let shop = graph.save(db).await?;
+# let _ = shop;
+# Ok(()) }
+```
