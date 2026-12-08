@@ -751,6 +751,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     pub fn none(mut self) -> Self {
         // Kept as a term beside the others (Rails `where("1=0")`): `to_sql` shows the whole
         // statement and the query still sends nothing (D246).
+        self.ast.none = true;
         let filter = match self.ast.filter.take() {
             Some(existing) if existing.matches_nothing() => existing,
             Some(existing) => Node::Binary(Box::new(existing), BinOp::And, Box::new(Node::NoRows)),

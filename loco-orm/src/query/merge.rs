@@ -191,6 +191,8 @@ fn alias_name(name: String) -> &'static str {
 /// Merge `other` into `ast` (Rails `Relation::Merger#merge`).
 fn merge_ast(ast: &mut SelectAst, other: SelectAst) {
     ast.joins_collection |= other.joins_collection;
+    // Rails `relation.none! if other.null_relation?`.
+    ast.none |= other.none;
     // Rails `unscope_values`: what the merged relation took off is taken off here first.
     for clause in &other.unscoped {
         crate::query::Unscope::apply(*clause, ast);
@@ -309,6 +311,7 @@ impl<S> super::Grouped<S> {
         combine_ast(&mut self.ast, &other.ast, "or", |ast, other| {
             ast.filter = or_terms(ast.filter.take(), other.filter.clone());
             ast.having = or_terms(ast.having.take(), other.having.clone());
+            ast.none &= other.none;
         });
         self
     }
@@ -366,12 +369,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// (`none`), so does this one (Rails: `relation.none! if other.null_relation?`).
     #[must_use]
     pub fn merge_none<N, S2, L2>(mut self, other: &Query<N, S2, L2>) -> Self {
-        if other
-            .ast
-            .filter
-            .as_ref()
-            .is_some_and(Node::matches_nothing)
-        {
+        if other.ast.none || other.ast.filter.as_ref().is_some_and(Node::matches_nothing) {
             self = self.none();
         }
         self
@@ -428,6 +426,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         combine_checked(self, &other.ast, "and", |ast, other| {
             ast.filter = union_terms(ast.filter.take(), other.filter.clone());
             ast.having = union_terms(ast.having.take(), other.having.clone());
+            ast.none |= other.none;
         })
     }
 
@@ -439,6 +438,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         combine_checked(self, &other.ast, "or", |ast, other| {
             ast.filter = or_terms(ast.filter.take(), other.filter.clone());
             ast.having = or_terms(ast.having.take(), other.having.clone());
+            ast.none &= other.none;
         })
     }
 }

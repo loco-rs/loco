@@ -579,6 +579,10 @@ pub struct SelectAst {
     pub pending: Option<&'static str>,
     /// `reorder` was called: a merge replaces the order instead of extending it (D118).
     pub reordering: bool,
+    /// `none` was called (Rails `@none`, D246/D279): the query matches nothing and sends no SQL.
+    /// A flag, not a filter term, so `invert_where` and `unscope(Where)` cannot lift it; a merge
+    /// carries it, `or` keeps it only when both sides have it.
+    pub none: bool,
     /// The query was built wrongly (`or` over structurally different queries, D118);
     /// rendering reports `Error::Configuration` with this text.
     pub invalid: Option<String>,
@@ -692,6 +696,7 @@ impl SelectAst {
             disabled: None,
             pending: None,
             reordering: false,
+            none: false,
             invalid: None,
             joins_collection: false,
             skip_cache: false,
@@ -730,7 +735,8 @@ impl SelectAst {
     /// True when the filter is the constant false: the statement can return nothing,
     /// so it is not sent.
     pub fn is_empty_set(&self) -> bool {
-        self.limit == Some(0)
+        self.none
+            || self.limit == Some(0)
             || (self.set_ops.is_empty()
                 && self.filter.as_ref().is_some_and(Node::matches_nothing))
     }
@@ -739,7 +745,8 @@ impl SelectAst {
     /// operation and no limit of zero: the statement returns exactly one row whatever the
     /// filter (`SELECT COUNT(*) .. WHERE 1=0` is `0`), so an empty set must still be sent.
     pub fn is_aggregate_row(&self) -> bool {
-        self.limit != Some(0)
+        !self.none
+            && self.limit != Some(0)
             && self.group_by.is_empty()
             && self.having.is_none()
             && self.set_ops.is_empty()

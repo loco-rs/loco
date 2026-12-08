@@ -438,9 +438,8 @@ area = "querying"
 ruby = "test_unscope_after_reordering_and_combining"
 class = "DefaultScopingTest"
 kind = "def"
-status = "na(R12)"
-decision = "D246"
-tags = ["was:port", "covered-by:loco-orm/tests/r3_features.rs::guide_composition"]
+status = "port"
+tags = ["spec-gap:11:unscope"]
 
 [[test]]
 id = "scoping__default_scoping__test_unscope_with_where_attributes"
@@ -993,7 +992,7 @@ class = "DefaultScopingTest"
 kind = "def"
 status = "na(R12)"
 decision = "D246"
-tags = ["was:na(R06)", "covered-by:loco-orm/tests/sc_default_load_features.rs::a_default_scope_is_applied_once_per_read_and_comes_before_the_owner_key"]
+tags = ["was:na(R06)"]
 
 [[test]]
 id = "scoping__default_scoping__test_sti_conditions_are_not_carried_in_default_scope"
