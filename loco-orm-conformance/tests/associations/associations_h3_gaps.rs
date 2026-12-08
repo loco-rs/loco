@@ -6,6 +6,7 @@ use loco_orm_conformance::oracle::check_relation_sql;
 use loco_orm_conformance::ar::au::{AuAuthor, AuCategorization, AuCategory, StrictCategory};
 use loco_orm_conformance::ar::cr::{CrBook, CrOrder, CrOrderAgreement, ShBlogPost, ShComment};
 use loco_orm_conformance::ar::assoc::nq::{NqAuthor, NqBook, NqPost};
+use loco_orm_conformance::ar::ij;
 use loco_orm_conformance::prelude::*;
 
 const THROUGH_FIXTURES: &[&str] = &["authors", "categories", "categorizations"];
@@ -567,20 +568,72 @@ async fn associations__test_some_already_loaded_associations() {
     unreachable!("known gap: preload-grouped-levels");
 }
 
+/// `PreloaderTest`'s fixtures the second-level rows read.
+const SECOND_LEVEL_FIXTURES: &[&str] = &["authors", "author_addresses", "posts", "comments"];
+
+/// `Author.where(name: "David").includes(thinking_posts: :comments, welcome_posts: :comments)`
+/// is four statements: the author, each filtered `posts` relation, and one `comments` read for
+/// the posts of both (D393: the preload groups the nested loads of sibling includes).
 #[tokio::test]
 async fn associations__test_preload_groups_queries_with_same_scope_at_second_level() {
-    if gap("instrumentation") {
-        return;
-    }
-    unreachable!("known gap: instrumentation");
+    let cx = Cx::new(SECOND_LEVEL_FIXTURES).await;
+    let tx = cx.tx().await;
+    let (author, sql) = capture(async {
+        ij::Author::query()
+            .filter(ij::Author::name.eq("David"))
+            .with(ij::Author::thinking_posts.with(ij::Post::comments))
+            .with(ij::Author::welcome_posts.with(ij::Post::comments))
+            .order_by(ij::Author::id)
+            .first(&tx)
+            .await
+            .unwrap()
+            .unwrap()
+    })
+    .await;
+    check("L1110", &sql.statements.len());
+    check("L1110/1:assert_equal", &sql.statements.len());
+    let (_, sql) = capture(async {
+        let thinking: Vec<usize> = author.thinking_posts().iter().map(|post| post.comments().len()).collect();
+        let welcome: Vec<usize> = author.welcome_posts().iter().map(|post| post.comments().len()).collect();
+        (thinking, welcome)
+    })
+    .await;
+    check("L1117", &sql.statements.len());
+    check("L1117/1:assert_equal", &sql.statements.len());
 }
 
+/// As above with `comments_with_extending` at the second include: another relation, the same
+/// statement, so the same one `comments` read.
 #[tokio::test]
 async fn associations__test_preload_groups_queries_with_same_sql_at_second_level() {
-    if gap("instrumentation") {
-        return;
-    }
-    unreachable!("known gap: instrumentation");
+    let cx = Cx::new(SECOND_LEVEL_FIXTURES).await;
+    let tx = cx.tx().await;
+    let (author, sql) = capture(async {
+        ij::Author::query()
+            .filter(ij::Author::name.eq("David"))
+            .with(ij::Author::thinking_posts.with(ij::Post::comments))
+            .with(ij::Author::welcome_posts.with(ij::Post::comments_with_extending))
+            .order_by(ij::Author::id)
+            .first(&tx)
+            .await
+            .unwrap()
+            .unwrap()
+    })
+    .await;
+    check("L1131", &sql.statements.len());
+    check("L1131/1:assert_equal", &sql.statements.len());
+    let (_, sql) = capture(async {
+        let thinking: Vec<usize> = author.thinking_posts().iter().map(|post| post.comments().len()).collect();
+        let welcome: Vec<usize> = author
+            .welcome_posts()
+            .iter()
+            .map(|post| post.comments_with_extending().len())
+            .collect();
+        (thinking, welcome)
+    })
+    .await;
+    check("L1138", &sql.statements.len());
+    check("L1138/1:assert_equal", &sql.statements.len());
 }
 
 #[tokio::test]
