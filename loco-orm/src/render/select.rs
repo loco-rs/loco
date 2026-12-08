@@ -131,6 +131,17 @@ pub(crate) fn statement<D: SqlDialect, S: Sink>(ast: &SelectAst, cleared: bool, 
 
 fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
     out.push("SELECT ");
+    if S::WRITES_SQL && !ast.optimizer_hints.is_empty() {
+        // Arel writes the hints between `SELECT` and the quantifier: `SELECT /*+ H */ DISTINCT ..`.
+        out.push("/*+ ");
+        for (at, hint) in ast.optimizer_hints.iter().enumerate() {
+            if at > 0 {
+                out.push(" ");
+            }
+            out.push(&comment_text(hint));
+        }
+        out.push(" */ ");
+    }
     if ast.distinct {
         out.push("DISTINCT ");
     }

@@ -222,6 +222,9 @@ fn merge_ast(ast: &mut SelectAst, other: SelectAst) {
     for note in other.annotations {
         ast.annotate(note);
     }
+    for hint in other.optimizer_hints {
+        ast.optimizer_hint(hint);
+    }
     for cte in other.ctes {
         if !ast.ctes.iter().any(|own| own.name == cte.name) {
             ast.ctes.push(cte);

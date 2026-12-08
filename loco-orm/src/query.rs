@@ -482,6 +482,15 @@ impl<M: Model, S, L> Query<M, S, L> {
         self
     }
 
+    /// Add an optimizer hint (Rails `optimizer_hints`): `/*+ hint */` right after `SELECT`.
+    /// Repeats are dropped, a merge appends the other query's hints, and the comment
+    /// delimiters inside a hint are spaced apart or stripped as `annotate` does.
+    #[must_use]
+    pub fn optimizer_hints(mut self, hint: &'static str) -> Self {
+        self.ast.optimizer_hint(hint);
+        self
+    }
+
     /// Add a comment to the statement (Rails `annotate`): `/* note */` after the select's
     /// clauses and before `ORDER BY`. Repeats are dropped and a merge appends the other
     /// query's notes. `/*` and `*/` inside the note are spaced apart (`/ *`, `* /`), and a

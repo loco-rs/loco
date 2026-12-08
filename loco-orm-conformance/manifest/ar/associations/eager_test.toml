@@ -1486,7 +1486,8 @@ area = "associations"
 ruby = "test_joins_with_includes_should_preload_via_joins"
 class = "EagerAssociationTest"
 kind = "def"
-status = "deferred(eager-load-join)"
+status = "port"
+decision = "D240"
 tags = ["t1e:was:port"]
 
 [[test]]
