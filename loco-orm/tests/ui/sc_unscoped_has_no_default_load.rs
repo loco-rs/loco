@@ -20,3 +20,4 @@ async fn read(db: &Db) -> Result<usize> {
 }
 
 fn main() {}
+// probe-expects: E0599
