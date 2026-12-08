@@ -22,8 +22,8 @@ use loco_orm_conformance::ar::assoc::h1::{
 };
 use loco_orm_conformance::ar::assoc::nq::{NqArticle, NqDeveloper, NqMagazine};
 use loco_orm_conformance::ar::js::{JsDeveloper, JsProject, JsSpecialProject};
-use loco_orm_conformance::schema::t::Tag;
 use loco_orm_conformance::ar::ms::{MsDeveloper, MsProject};
+use loco_orm_conformance::schema::t::Tag;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :accounts, :companies, :categories, :posts, :categories_posts, :developers,

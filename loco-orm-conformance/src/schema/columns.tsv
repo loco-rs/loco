@@ -626,9 +626,9 @@ numeric_data	big_bank_balance	decimal(15,2)	numeric(15,2)	yes		Option<Decimal>
 numeric_data	unscaled_bank_balance	decimal(10)	numeric(10,0)	yes		Option<Decimal>
 numeric_data	world_population	decimal(20,0)	numeric(20,0)	yes		Option<Decimal>
 numeric_data	my_house_population	decimal(2,0)	numeric(2,0)	yes		Option<Decimal>
-numeric_data	decimal_number	decimal	numeric	yes		UNMAPPED(numeric without precision/scale (SPEC 2.3 requires decimal(p, s)))
+numeric_data	decimal_number	decimal	numeric	yes		Option<Decimal>
 numeric_data	decimal_number_with_default	decimal(3,2)	numeric(3,2)	yes	2.78	Option<Decimal>
-numeric_data	numeric_number	decimal	numeric	yes		UNMAPPED(numeric without precision/scale (SPEC 2.3 requires decimal(p, s)))
+numeric_data	numeric_number	decimal	numeric	yes		Option<Decimal>
 numeric_data	temperature	float	double precision	yes		Option<f64>
 numeric_data	temperature_with_limit	float(24)	real	yes		Option<f32>
 numeric_data	decimal_number_big_precision	decimal(20)	numeric(20,0)	yes		Option<Decimal>

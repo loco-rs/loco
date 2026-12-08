@@ -6941,29 +6941,6 @@ rails = 'SELECT /*+ OMGHINT */ "posts".* FROM "posts"'
 loco = 'SELECT /*+ OMGHINT */ "posts"."id", "posts"."author_id", "posts"."title", "posts"."body", "posts"."type", "posts"."legacy_comments_count", "posts"."taggings_with_delete_all_count", "posts"."taggings_with_destroy_count", "posts"."tags_count", "posts"."indestructible_tags_count", "posts"."tags_with_destroy_count", "posts"."tags_with_nullify_count", "posts"."deleted_at" FROM "posts"'
 
 [[equivalent]]
-test = "associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many_in_a_namespaced_model_pointing_to_a_namespaced_model"
-key = "L899"
-dialect = "all"
-reason = "star-vs-columns+bind-vs-literal"
-rails = 'SELECT "articles".* FROM "articles" INNER JOIN "articles_magazines" ON "articles"."id" = "articles_magazines"."article_id" WHERE "articles_magazines"."magazine_id" = 1'
-loco = 'SELECT "articles"."id" FROM "articles" INNER JOIN "articles_magazines" ON "articles"."id" = "articles_magazines"."article_id" WHERE "articles_magazines"."magazine_id" = ?'
-
-[[equivalent]]
-test = "associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many_in_a_namespaced_model_pointing_to_a_non_namespaced_model"
-key = "L908"
-dialect = "all"
-reason = "star-vs-columns+bind-vs-literal"
-rails = 'SELECT "tags".* FROM "tags" INNER JOIN "articles_tags" ON "tags"."id" = "articles_tags"."tag_id" WHERE "articles_tags"."article_id" = 1'
-loco = 'SELECT "tags"."id", "tags"."name", "tags"."taggings_count" FROM "tags" INNER JOIN "articles_tags" ON "tags"."id" = "articles_tags"."tag_id" WHERE "articles_tags"."article_id" = ?'
-
-[[equivalent]]
-test = "associations__has_and_belongs_to_many_associations__test_symbol_join_table"
-key = "L655"
-dialect = "all"
-reason = "star-vs-columns+bind-vs-literal+on-term-order"
-rails = '''SELECT "projects".* FROM "projects" INNER JOIN "developers_projects" ON "projects"."id" = "developers_projects"."project_id" WHERE "projects"."type" = 'SpecialProject' AND "developers_projects"."developer_id" = 1'''
-loco = 'SELECT "projects"."id", "projects"."name", "projects"."type", "projects"."firm_id", "projects"."mentor_id" FROM "projects" INNER JOIN "developers_projects" ON "projects"."id" = "developers_projects"."project_id" WHERE "developers_projects"."developer_id" = ? AND "projects"."type" = ?'
-
 test = "scoping__named_scoping__test_first_and_last_should_not_use_query_when_results_are_loaded"
 key = "L222"
 dialect = "all"
@@ -7010,3 +6987,27 @@ dialect = "all"
 reason = "star-vs-columns+bind-vs-literal"
 rails = 'SELECT "students".* FROM "students" INNER JOIN "lessons_students" ON "students"."id" = "lessons_students"."student_id" WHERE "lessons_students"."lesson_id" = 1'
 loco = 'SELECT "students"."id", "students"."name", "students"."active", "students"."college_id" FROM "students" INNER JOIN "lessons_students" ON "students"."id" = "lessons_students"."student_id" WHERE "lessons_students"."lesson_id" = ?'
+
+[[equivalent]]
+test = "associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many_in_a_namespaced_model_pointing_to_a_namespaced_model"
+key = "L899"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "articles".* FROM "articles" INNER JOIN "articles_magazines" ON "articles"."id" = "articles_magazines"."article_id" WHERE "articles_magazines"."magazine_id" = 1'
+loco = 'SELECT "articles"."id" FROM "articles" INNER JOIN "articles_magazines" ON "articles"."id" = "articles_magazines"."article_id" WHERE "articles_magazines"."magazine_id" = ?'
+
+[[equivalent]]
+test = "associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many_in_a_namespaced_model_pointing_to_a_non_namespaced_model"
+key = "L908"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "tags".* FROM "tags" INNER JOIN "articles_tags" ON "tags"."id" = "articles_tags"."tag_id" WHERE "articles_tags"."article_id" = 1'
+loco = 'SELECT "tags"."id", "tags"."name", "tags"."taggings_count" FROM "tags" INNER JOIN "articles_tags" ON "tags"."id" = "articles_tags"."tag_id" WHERE "articles_tags"."article_id" = ?'
+
+[[equivalent]]
+test = "associations__has_and_belongs_to_many_associations__test_symbol_join_table"
+key = "L655"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal+on-term-order"
+rails = '''SELECT "projects".* FROM "projects" INNER JOIN "developers_projects" ON "projects"."id" = "developers_projects"."project_id" WHERE "projects"."type" = 'SpecialProject' AND "developers_projects"."developer_id" = 1'''
+loco = 'SELECT "projects"."id", "projects"."name", "projects"."type", "projects"."firm_id", "projects"."mentor_id" FROM "projects" INNER JOIN "developers_projects" ON "projects"."id" = "developers_projects"."project_id" WHERE "developers_projects"."developer_id" = ? AND "projects"."type" = ?'

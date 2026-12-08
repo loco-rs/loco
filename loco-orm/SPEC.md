@@ -156,7 +156,7 @@ reports drift instead.
 | `#[transient(decimal(precision = p, scale = s))]` | Rails `attribute :n, :decimal, precision:, scale:` (D249): the setter takes a float, text or `Decimal` (`validate::DecimalInput`) and stores `validate::DecimalCast::cast` of it (a float through its shortest text, scale half away from zero, precision on floats; junk text is 0). `range(.., digits = n)` compares value and bounds rounded to `n` significant digits (Rails numericality compares at `Float::DIG`). A strict bound is `custom = f`; `error.base` and the strict kinds `greater_than` / `less_than` are not error kinds |
 | `#[column(char(8))]` | fixed-width `char(n)`; read policy §9.3 |
 | `#[column(max_len = 255)]` | declared `varchar` limit; checked before the statement is sent → `Error::ValueTooLong` |
-| `#[column(decimal(12, 2))]` | precision and scale of a `Decimal` field; checked before send → `Error::ValueOutOfRange`; required on every `Decimal` field |
+| `#[column(decimal(12, 2))]` | precision and scale of a `Decimal` field; checked before send → `Error::ValueOutOfRange`; without it a `Decimal` field is an unbounded `numeric` column (`t.decimal_unbounded`, D262) |
 | `#[key]` | this field is the primary key (when it is not called `id`) |
 | `#[key(auto)]` | database-generated key; implied for an integer `Id<Self>` named `id` |
 | `#[key(generate = Uuid::now_v7)]` | key produced by the application at `create` when not set |
@@ -181,7 +181,7 @@ never guessed: `created_on` is an ordinary column until it says `#[timestamp(cre
 | `bool` | boolean | `boolean` | `boolean` (0/1) |
 | `i16` / `i32` / `i64` | integer | `smallint` / `integer` / `bigint` | `integer` + range `CHECK` (§9.6) |
 | `f32` / `f64` | float | `real` / `double precision` | `real` |
-| `Decimal` | decimal(p, s) | `numeric(p,s)` | `decimal(p,s)` (NUMERIC affinity, §9.2) |
+| `Decimal` | decimal(p, s), or decimal with no precision | `numeric(p,s)`, or `numeric` | `decimal(p,s)`, or `decimal` (NUMERIC affinity, §9.2) |
 | `String` | string, text, char(n) | `varchar(n)`, `text`, `char(n)` | `varchar(n)`, `text`, `char(n)` (TEXT affinity) |
 | `Vec<u8>` | binary | `bytea` | `blob` |
 | `Date` | date | `date` | `date` as `YYYY-MM-DD` text |
@@ -1871,6 +1871,10 @@ timestamp columns, all to the same clock reading; a column that is not `Timestam
 run, and a `#[lock_version]` is checked and bumped. The relation `touch` attribute is a
 separate feature (§5.1).
 
+### 6.6.1 Queued parent touches (D262)
+
+`belongs_to(touch)` queues the parent's `UPDATE` (`Executor::__later`, keyed by table and key) in any transaction, savepoint or `Db::transaction` closure, when the parent has no callbacks to run; a harness's fixture transaction (which never commits) sends it with the write. Repeated touches of one parent are covered by one `UPDATE`, sent before the outer commit. Repeated touches of one parent that name different columns are one `UPDATE` with the union of the columns, stamped with the latest clock reading; a parent deleted in the transaction drops its queued touch. Without a transaction the touch is sent with the write.
+
 ### 6.7 Soft delete
 
 A model with `#[soft_delete] pub deleted_at: Option<Timestamp>` implements `SoftDelete`:
@@ -3424,3 +3428,11 @@ What Rails refuses, loco-orm refuses (SA, D220, guide §120): `first`, `last`, `
 ### 10.14 The schema cache file (D250)
 
 `DatabaseTasks::cache_dump_filename(config, arg)` picks the path: the argument, else `DbConfig::schema_cache_path` (an empty string is a path, as in Ruby's `||`), else `<db_dir>/schema_cache.yml` (`<db_dir>/<name>_schema_cache.yml` off the primary). `dump_schema_cache(db, path)` writes loco-orm's own YAML (not Rails' Marshal-shaped file): `version: 1`, then `tables:` keyed by quoted table name, each with `primary_key`, `columns` (`name`, `type`, `null`) and `indexes`. `clear_schema_cache(path)` removes the file; a missing file is fine. File errors are `Error::Io { path, kind, message }` (code `io`).
+
+### 10.15 `remove_column` and indexes (D263)
+
+`remove_column` drops every index that contains the column, on both dialects. Rails' SQLite adapter instead keeps the index on the columns that are left, under its old name (a side effect of its table copy; its own test names it adapter-specific). The dialect-independent drop keeps one migration meaning one schema.
+
+### 4.9.1 Statements past the driver's variable limit (D262)
+
+A statement that would bind more than `SqlDialect::BIND_LIMIT` variables (the driver's limit: SQLite 32766, PostgreSQL 65535; Rails' `bind_params_length` is 999 on SQLite) is rendered again with the integer and text values of its `IN` lists written as literals. Other values keep binding; a statement still past the limit fails in the driver.

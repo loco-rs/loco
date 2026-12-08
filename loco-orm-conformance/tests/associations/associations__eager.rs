@@ -849,15 +849,6 @@ async fn associations__eager__test_including_duplicate_objects_from_belongs_to()
 }
 
 #[tokio::test]
-async fn associations__eager__test_including_duplicate_objects_from_has_many() {
-    // Rails L282: `includes: { posts: :comments }` with `where("posts.id" => ..)` eager-loads two levels through one filtered join; a preload would read every post of the category (GAPS-PP eager-load-nested)
-    if gap("eager-load-nested") {
-        return;
-    }
-    unreachable!("known gap: eager-load-nested");
-}
-
-#[tokio::test]
 async fn associations__eager__test_finding_with_includes_on_has_many_association_with_same_include_includes_only_once(
 ) {
     let cx = Cx::new(FIXTURES).await;
@@ -1953,15 +1944,6 @@ async fn associations__eager__test_conditions_on_join_table_with_include_and_lim
 }
 
 #[tokio::test]
-async fn associations__eager__test_order_on_join_table_with_include_and_limit() {
-    // Rails L1179: an order on a joined column with a limit over a has_many (GAPS-PP eager-load-order-limit)
-    if gap("eager-load-order-limit") {
-        return;
-    }
-    unreachable!("known gap: eager-load-order-limit");
-}
-
-#[tokio::test]
 async fn associations__eager__test_eager_loading_with_order_on_joined_table_preloads() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
@@ -2329,11 +2311,11 @@ async fn associations__eager__test_preloading_polymorphic_with_custom_foreign_ty
 
 #[tokio::test]
 async fn associations__eager__test_eager_load_multiple_associations_with_references() {
-    // Rails L1382: nested joined includes (GAPS-PP eager-load-nested)
-    if gap("eager-load-nested") {
+    // Rails L1382: nested joined includes (GAPS-PP `eager-load-nested-alias`: the tree reads `developers` and `contracts` twice, through `mentor` and directly, and Rails aliases the second visit)
+    if gap("eager-load-nested-alias") {
         return;
     }
-    unreachable!("known gap: eager-load-nested");
+    unreachable!("known gap: eager-load-nested-alias");
 }
 
 #[tokio::test]

@@ -747,6 +747,7 @@ async fn associations__has_many_associations__test_sharded_deleting_models() {
     }
     unreachable!("known gap: has-many-delete-many");
 }
+
 #[tokio::test]
 async fn associations__has_many_associations__test_deleting_updates_counter_cache_with_dependent_delete_all(
 ) {
@@ -778,6 +779,7 @@ async fn associations__has_many_associations__test_calling_empty_with_counter_ca
     check("L1477/1:assert", &(size.unwrap() > 0));
     check("L1477/5:assert_equal", &sql.statements.len());
 }
+
 #[tokio::test]
 async fn associations__has_many_associations__test_restrict_with_error() {
     // Rails L1994: restrict-with-error

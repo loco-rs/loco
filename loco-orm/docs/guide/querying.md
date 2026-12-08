@@ -5544,8 +5544,14 @@ one statement per link, each keyed by the previous link's rows, and merges the s
 `through` covers the last link; the middle rows are still read. `Query::with` of a `through` stays one
 joined statement. Links with a polymorphic type, a composite key or a scope that joins are read joined.
 
+**A nested `eager_load` is one statement** (`Shop::query().eager_load(Shop::items.eager_load(Item::tags))`,
+Rails' `JoinDependency`): every level is joined, the rows are deduplicated per level into the graph, and a
+condition or order on a nested table compiles (`.filter(Tag::label.eq(..))`). `with` on the same relation
+(`Shop::items.with(Item::tags)`) still preloads the next level, one statement more. A table the tree reads
+twice is refused (use `eager_load_as` for one self-join).
+
 `tests/ep_features.rs` runs this page on SQLite and Postgres (`guide_owner_scope_preload`, `hop_by_hop`,
-`limited_order`).
+`limited_order`, `belongs_to_owner_scope`, `nested_eager_load`).
 
 ## 137. Decimal transients, `find` messages, validating children in a context (VI, D249)
 
@@ -5727,6 +5733,21 @@ impl Callbacks for Lesson {
 ```
 
 `tests/aw_features.rs` runs this page on SQLite and Postgres (`guide_example`).
+
+## 145. Reading a graph before it is saved
+
+
+## 144. Write SQL, touches and the remaining STI rows (D262)
+
+**`remove_column` and indexes (D263).** `remove_column` drops every index that contains the column, on SQLite as on PostgreSQL. Rails' SQLite adapter keeps the index on the remaining columns under its old name; here a migration means one schema on both.
+
+**Long `IN` lists.** A statement that would bind more variables than the driver accepts (SQLite 32766, PostgreSQL 65535; this is the driver's limit, not Rails' `bind_params_length`) is written again with the integer and text values of its `IN` lists as literals. The count is the whole statement's: two lists, or a list plus other binds, switch it together. `Num::filter(Num::id.in_list(ids))` and `not_in_list` work for any length; a list of other types still binds.
+
+**Unbounded decimals.** `t.decimal_unbounded("value_of_e")` declares `numeric` (PostgreSQL) / `decimal` (SQLite) with no precision and scale, and a model declares the column as `Option<Decimal>`.
+
+**Queued parent touches.** In a transaction (a `Db::transaction` closure, a `transaction` block or a `begin_savepoint` guard) the `UPDATE` of a `belongs_to(touch)` parent is queued (Rails `touch_later`): several writes that touch one parent send one `UPDATE` before the outer commit, for a parent with no callbacks. A test harness's fixture transaction sends it with the write. Touches that name different columns are one `UPDATE` with their union and the latest stamp, and a parent deleted in the transaction is not touched.
+
+`tests/d262_features.rs` runs this page (`long_in_list_is_written_as_literals`, `unbounded_decimal_column_declares_numeric`, `parent_touches_in_a_block_are_one_update`).
 
 ## 145. Reading a graph before it is saved
 
