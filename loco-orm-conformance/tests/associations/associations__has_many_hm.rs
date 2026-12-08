@@ -14,6 +14,7 @@ use loco_orm_conformance::ar::au::{
 };
 use loco_orm_conformance::ar::cr::{CrAuthor, CrBook};
 use loco_orm_conformance::ar::assoc::sd::{SdCollege, SdStudent};
+use loco_orm_conformance::ar::assoc::nq::NqPost;
 use loco_orm_conformance::ar::hm::*;
 use loco_orm_conformance::ar::assoc::hb::{ExtPost, NamedExtension};
 use loco_orm_conformance::prelude::*;
@@ -731,17 +732,13 @@ async fn associations__has_many_associations__test_deleting_updates_counter_cach
 
 #[tokio::test]
 async fn associations__has_many_associations__test_calling_empty_with_counter_cache() {
-    // Rails L1475: `assert_no_queries { assert_not_empty post.comments }` over the fixture post.
+    // Rails L1475: `assert_no_queries { assert_not_empty post.comments }` on the unloaded
+    // association: with a counter cache, `empty?` is the owner's counter, no statement.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let post = HmPost::query()
-        .filter(HmPost::id.eq(Id::new(1)))
-        .with(HmPost::comments)
-        .first(&tx)
-        .await
-        .unwrap()
-        .unwrap();
-    let (_, sql) = capture(async { post.comments().is_empty() }).await;
+    let post = NqPost::find(1, &tx).await.unwrap();
+    let (size, sql) = capture(post.assoc(NqPost::comments).size(&tx)).await;
+    check("L1477/1:assert", &(size.unwrap() > 0));
     check("L1477/5:assert_equal", &sql.statements.len());
 }
 #[tokio::test]

@@ -6,8 +6,6 @@ use loco_orm_conformance::oracle::check_relation_sql;
 use loco_orm_conformance::ar::au::{AuAuthor, AuCategorization, AuCategory, StrictCategory};
 use loco_orm_conformance::ar::cr::{CrBook, CrOrder, CrOrderAgreement, ShBlogPost, ShComment};
 use loco_orm_conformance::ar::assoc::nq::{NqAuthor, NqBook, NqPost};
-use loco_orm::{Destroy, Graph};
-use loco_orm_conformance::ar::assoc::a2::{Ship, ShipPart};
 use loco_orm_conformance::prelude::*;
 
 const THROUGH_FIXTURES: &[&str] = &["authors", "categories", "categorizations"];
@@ -164,14 +162,14 @@ async fn associations__has_many_through_associations__test_circular_autosave_ass
 #[tokio::test]
 async fn associations__test_loading_the_association_target_should_keep_child_records_marked_for_destruction(
 ) {
-    // Rails L73: `part.mark_for_destruction`, then `ship.parts[0].marked_for_destruction?`. The
-    // mark is `Destroy(part)` attached to the owner's graph, read back with `targets` (D264).
-    let cx = Cx::new(&[]).await;
-    let tx = cx.tx().await;
-    let ship = Ship::new().name("The good ship Dollypop").create(&tx).await.unwrap();
-    let part = ShipPart::new().ship_id(ship.id).name("Mast").create(&tx).await.unwrap();
-    let graph = Graph::of(&ship).has_many(Ship::parts, Destroy(part));
-    check("L77", &graph.targets(Ship::parts)[0].marked_for_destruction());
+    // `part.mark_for_destruction` then `ship.parts[0].marked_for_destruction?`: Rails asserts the
+    // flag survives loading the association target. `Destroy(part)` on a graph answers the mark
+    // from its own wrapper (a constant), not from a load, so it cannot show survival; a mark on a
+    // loaded row has no counterpart (D264: `Graph::targets` reads a graph being built only).
+    if gap("association-target-memory") {
+        return;
+    }
+    unreachable!("known gap: association-target-memory");
 }
 
 #[tokio::test]

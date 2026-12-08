@@ -79,7 +79,7 @@ crate::ser_model!(NqAuthorFavorite);
 /// through: :author`.
 #[model(table = "posts")]
 #[belongs_to(author: NqAuthor)]
-#[has_many(comments: NqComment, foreign_key = post_id)]
+#[has_many(comments: NqComment, foreign_key = post_id, counter_cache = comments_count)]
 #[has_many(author_favorites: NqAuthorFavorite, through = author, source = author_favorites)]
 pub struct NqPost {
     pub id: Id<NqPost>,
@@ -88,6 +88,8 @@ pub struct NqPost {
     pub body: String,
     #[column(name = "type")]
     pub type_: Option<String>,
+    #[column(default)]
+    pub comments_count: i32,
 }
 crate::ser_model!(NqPost);
 

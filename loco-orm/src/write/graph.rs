@@ -150,7 +150,7 @@ impl<'a, T> Attached<'a, T> {
     }
 
     /// The value the draft will be written with in `column`; `None` when it sets none, is
-    /// NULL, or the target is a stored record.
+    /// NULL, or the target is a stored record (a stored target has no draft values to read).
     #[must_use]
     pub fn get<C: Column<Model = T>>(&self, column: C) -> Option<C::Type> {
         self.shape.and_then(|values| NewValues::<T>::of(values).get(column))
@@ -385,6 +385,7 @@ impl<T: Keyed + Writable> IntoChild<T, DestroyMark> for Destroy<T> {
 
 /// A stored record queued for destruction on save (Rails `mark_for_destruction`). It is
 /// destroyed, with its callbacks and dependents, when the relation says `autosave`.
+#[derive(Clone)]
 pub struct Destroy<T>(pub T);
 
 impl<T: Keyed + Writable> Pending<T> for Destroy<T> {
@@ -416,6 +417,7 @@ impl<T: Keyed + Writable> Pending<T> for Destroy<T> {
     }
 }
 
+#[derive(Clone)]
 enum Root<M: Keyed + Writable> {
     New(Vec<(&'static str, Bind)>),
     Existing(Changes<M, OneRow>),
@@ -424,6 +426,7 @@ enum Root<M: Keyed + Writable> {
 /// A record to save and the associated records attached to it. Build it with
 /// [`Graph::create`] (a new record) or [`Graph::update`] / [`Graph::of`] (a stored one),
 /// attach with `has_many` / `has_one` / `belongs_to`, then `save`.
+#[derive(Clone)]
 #[must_use = "a graph does nothing until `.save(db)` is awaited"]
 pub struct Graph<M: Keyed + Writable, K = ()> {
     root: Root<M>,
@@ -669,14 +672,14 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     /// How many records are attached under `relation` (a `through` relation also counts under
     /// its join relation: Rails' `category.categorizations.size` of the join records the
     /// assignment builds). Nothing is read.
-    pub fn attached<R: Relation>(&self, _relation: R) -> usize {
+    pub fn attached<R: Relation<Source = M>>(&self, _relation: R) -> usize {
         self.kids.__count(R::NAME)
     }
 
     /// The records attached under `relation`, oldest first, read back before the save (Rails
     /// `owner.relation.to_a` on a record being built). Each is a typed draft, never a model
     /// value (D93, D264). Nothing is read from the database.
-    pub fn targets<R: Relation>(&self, _relation: R) -> Vec<Attached<'_, R::Target>> {
+    pub fn targets<R: Relation<Source = M>>(&self, _relation: R) -> Vec<Attached<'_, R::Target>> {
         let mut raw = Vec::new();
         self.kids.__targets(R::NAME, &mut raw);
         raw.into_iter()
@@ -699,6 +702,20 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         E: Executor + Suits<MultiStatement> + crate::exec::Transact,
     {
         self.save_saved(db).await.map(Saved::into_record)
+    }
+
+    /// [`save`](Self::save) that leaves the graph intact: a failed save keeps what was built, so
+    /// a second `save_ref` writes it (Rails keeps the in-memory objects across a rolled-back
+    /// `save!`, `transactions_test.rb:385`).
+    ///
+    /// # Errors
+    /// As [`save`](Self::save).
+    pub async fn save_ref<E>(&self, db: &E) -> Result<M>
+    where
+        Self: Clone,
+        E: Executor + Suits<MultiStatement> + crate::exec::Transact,
+    {
+        self.clone().save(db).await
     }
 
     /// [`save`](Self::save), and the result also says what the write changed
@@ -1309,6 +1326,7 @@ fn leaves_invalid_unsaved<R: Relation>(error: &Error) -> bool {
 }
 
 /// A `has_one` / `has_many` attachment: saved after the parent, with the parent's key.
+#[derive(Clone)]
 pub struct Has<R, G> {
     child: Option<G>,
     attached: bool,
@@ -1452,6 +1470,7 @@ where
 }
 
 /// A `belongs_to` attachment: saved before the child, its key becomes the foreign key.
+#[derive(Clone)]
 pub struct Belongs<R, G> {
     parent: Option<G>,
     destroy_after: Option<G>,
@@ -1475,6 +1494,16 @@ where
     R::Target: Keyed + Writable,
     G: Pending<R::Target>,
 {
+    fn __count(&self, name: &str) -> usize {
+        usize::from(self.parent.is_some() && name == R::NAME)
+    }
+
+    fn __targets<'a>(&'a self, name: &str, out: &mut Vec<RawTarget<'a>>) {
+        if let (Some(parent), true) = (&self.parent, name == R::NAME) {
+            out.push(RawTarget::of::<R::Target>(parent));
+        }
+    }
+
     fn __validate(
         &self,
         errors: &mut ValidationErrors,
@@ -1540,6 +1569,7 @@ where
 
 /// One parent record attached to two `belongs_to` relations of the same model: saved once, its
 /// key written to both foreign keys.
+#[derive(Clone)]
 pub struct BelongsBoth<R1, R2, G> {
     parent: Option<G>,
     _relations: PhantomData<fn() -> (R1, R2)>,
@@ -1553,6 +1583,16 @@ where
     R1::Target: Keyed + Writable,
     G: Pending<R1::Target>,
 {
+    fn __count(&self, name: &str) -> usize {
+        usize::from(self.parent.is_some() && (name == R1::NAME || name == R2::NAME))
+    }
+
+    fn __targets<'a>(&'a self, name: &str, out: &mut Vec<RawTarget<'a>>) {
+        if let (Some(parent), true) = (&self.parent, name == R1::NAME || name == R2::NAME) {
+            out.push(RawTarget::of::<R1::Target>(parent));
+        }
+    }
+
     fn __validate(
         &self,
         errors: &mut ValidationErrors,
@@ -1600,6 +1640,7 @@ where
 }
 
 /// A polymorphic parent: saved before the child, its kind and key written to the field's columns.
+#[derive(Clone)]
 pub struct BelongsMorph<F, G, T> {
     parent: Option<G>,
     _field: PhantomData<fn() -> (F, T)>,
@@ -1646,6 +1687,7 @@ where
 }
 
 /// A `has_and_belongs_to_many` attachment: saved after the parent, then linked by a join row.
+#[derive(Clone)]
 pub struct HabtmKid<R, G> {
     child: Option<G>,
     attached: bool,
@@ -1790,6 +1832,7 @@ where
 
 /// A `has_many … through` attachment (D209): the target is saved like a `has_many` child, then
 /// one join row links it to the owner.
+#[derive(Clone)]
 pub struct Through<R, G> {
     child: Option<G>,
     attached: bool,
@@ -1831,6 +1874,12 @@ where
     fn __targets<'a>(&'a self, name: &str, out: &mut Vec<RawTarget<'a>>) {
         if let (Some(child), true) = (&self.child, name == R::NAME) {
             out.push(RawTarget::of::<R::Target>(child));
+        } else if self.child.is_some() && name == <R as ThroughJoin>::JOIN_NAME {
+            // The join record the assignment builds, as `attached` counts it.
+            out.push(RawTarget {
+                shape: Some(&self.join),
+                marked: false,
+            });
         }
     }
 
@@ -1942,6 +1991,7 @@ where
 }
 
 /// A collection set from keys, after the parent is written.
+#[derive(Clone)]
 pub struct SetIds<R: Relation>
 where
     R::Target: Keyed,
@@ -1957,6 +2007,26 @@ where
     R::Target: Keyed,
     for<'a> R::Proxy<'a>: CollectionIds<R>,
 {
+    fn __count(&self, name: &str) -> usize {
+        if name == R::NAME {
+            self.ids.as_ref().map_or(0, Vec::len)
+        } else {
+            0
+        }
+    }
+
+    /// Only the keys are known: each is a stored target with no values to read.
+    fn __targets<'a>(&'a self, name: &str, out: &mut Vec<RawTarget<'a>>) {
+        if name == R::NAME {
+            for _ in self.ids.iter().flatten() {
+                out.push(RawTarget {
+                    shape: None,
+                    marked: false,
+                });
+            }
+        }
+    }
+
     fn __validate(&self, _: &mut ValidationErrors, _: bool, _: &mut Vec<(&'static str, usize)>) {}
 
     async fn __before<E: Executor>(

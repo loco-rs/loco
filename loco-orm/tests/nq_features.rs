@@ -32,7 +32,7 @@ pub struct Item {
 }
 
 const SQLITE_DDL: [&str; 2] = [
-    "CREATE TABLE nq_shops (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
+    "CREATE TABLE nq_shops (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE)",
     "CREATE TABLE nq_items (id INTEGER PRIMARY KEY AUTOINCREMENT, \
      shop_id INTEGER NOT NULL REFERENCES nq_shops(id), name TEXT NOT NULL)",
 ];
@@ -40,7 +40,7 @@ const SQLITE_DDL: [&str; 2] = [
 const POSTGRES_DDL: [&str; 4] = [
     "DROP TABLE IF EXISTS nq_items",
     "DROP TABLE IF EXISTS nq_shops",
-    "CREATE TABLE nq_shops (id bigserial PRIMARY KEY, name text NOT NULL)",
+    "CREATE TABLE nq_shops (id bigserial PRIMARY KEY, name text NOT NULL UNIQUE)",
     "CREATE TABLE nq_items (id bigserial PRIMARY KEY, \
      shop_id bigint NOT NULL REFERENCES nq_shops(id), name text NOT NULL)",
 ];
@@ -84,6 +84,23 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // Another relation's targets are not listed, and nothing was written by reading.
     assert!(Graph::of(&shop).targets(Shop::items).is_empty());
     assert_eq!(shop.related(Shop::items).count(db).await?, 1);
+
+    // A `belongs_to` parent attached to a new child is a target of the child's graph.
+    let child = Graph::create(Item::new().name("Spoon")).belongs_to(Item::shop, Shop::new().name("East"));
+    assert_eq!(child.attached(Item::shop), 1);
+    let parents = child.targets(Item::shop);
+    assert_eq!(parents.len(), 1);
+    assert!(parents[0].is_new());
+    assert_eq!(parents[0].get(Shop::name), Some("East".to_owned()));
+
+    // A failed `save_ref` keeps the graph; once the clash is gone, a second one writes it.
+    let clash = Shop::new().name("Dup").create(db).await?;
+    let retry = Graph::create(Shop::new().name("Dup")).has_many(Shop::items, Item::new().name("Fork"));
+    assert!(retry.save_ref(db).await.is_err());
+    assert_eq!(retry.targets(Shop::items).len(), 1);
+    clash.delete(db).await?;
+    let saved = retry.save_ref(db).await?;
+    assert_eq!(saved.related(Shop::items).count(db).await?, 1);
     Ok(())
 }
 
