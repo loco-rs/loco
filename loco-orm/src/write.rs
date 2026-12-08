@@ -755,7 +755,7 @@ where
         // loops back on itself would not end; the three-deep `Node` chain is
         // `touch_later__test_touching_three_deep`.
         let later = format!("{}:{:?}", P::TABLE, key);
-        Box::pin(touch_rows_with::<P, E>(key_filter::<P>(&key), extra, Some(later), db)).await?;
+        Box::pin(touch_rows_with::<P, E>(key_filter::<P>(&key), extra, Some(later), None, db)).await?;
     }
     Ok(())
 }
@@ -791,7 +791,7 @@ where
     P: Model,
     E: Executor,
 {
-    touch_rows_with::<P, E>(filter, &[], None, db).await
+    touch_rows_with::<P, E>(filter, &[], None, None, db).await
 }
 
 /// `later`: the parent's key, for a touch that Rails queues with `touch_later` (D262): inside a
@@ -806,6 +806,7 @@ async fn touch_rows_with<P, E>(
     filter: Node,
     extra: &[&'static str],
     later: Option<String>,
+    counter: Option<(&'static str, Node)>,
     db: &E,
 ) -> Result<()>
 where
@@ -823,7 +824,8 @@ where
         (Some(key), true) => db.__take_later(key).unwrap_or_default(),
         _ => Vec::new(),
     };
-    let mut sets: Vec<(&'static str, Node)> = Vec::new();
+    // A counter moving in the same statement (`counter-touch-merge`) leads the `SET` list.
+    let mut sets: Vec<(&'static str, Node)> = counter.into_iter().collect();
     for c in P::UPDATED_AT.iter().chain(extra).chain(prior.iter()) {
         if !sets.iter().any(|(name, _)| name == c) {
             sets.push((*c, Node::Bind(stamp_bind::<P>(c, now))));
@@ -1006,10 +1008,11 @@ where
 {
     let mut stamps: &[&'static str] = &[];
     let mut stamp = false;
+    let mut listening: Option<&[&'static str]> = None;
     if let Some(extra) = touch {
         let touchable = !(P::UPDATED_AT.is_empty() && extra.is_empty()) && !db.__no_touch(P::TABLE);
         if touchable && listens_for::<P>() {
-            touch_rows_with::<P, E>(filter.clone(), extra, None, db).await?;
+            listening = Some(extra);
         } else if touchable {
             stamp = true;
             stamps = extra;
@@ -1031,6 +1034,12 @@ where
     };
     let op = if delta < 0 { BinOp::Sub } else { BinOp::Add };
     let mut sets = vec![(column, base.binary(op, Node::Bind(amount)))];
+    // A parent with callbacks: the one `UPDATE .. RETURNING` carries the counter, the stamp and
+    // the lock bump, and the returned rows run `after_touch` (Rails fires it on the counter too).
+    if let Some(extra) = listening {
+        let counter = sets.remove(0);
+        return touch_rows_with::<P, E>(filter, extra, None, Some(counter), db).await;
+    }
     // Rails' counter updates (up and down) move the parent's lock version too. A parent being
     // deleted checks its own version before its dependents count down (`delete_in`).
     if let Some(lock) = P::LOCK_VERSION
