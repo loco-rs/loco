@@ -1438,3 +1438,7 @@ See `research/orm-eval/state/decisions/D277.md`.
 ## D273
 
 See `research/orm-eval/state/decisions/D273.md`: `empty-projection` accepted narrowly; `tokens()` folds a bare lower-case non-reserved alias/qualifier; `subselect-column-alias` rejected in favour of `Expr::as_`; arel `join-subquery-alias` (L663) closed.
+
+## D350
+
+See `research/orm-eval/state/decisions/D350.md`: KQ (D251 round 6c): the conformance `Member#membership` has_one is read in key order, because Rails passes `hairy_club` only through SQLite rowid order and the reversed-select run exposes it; loco-orm's first-row-per-owner preload is unchanged.
