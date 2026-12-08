@@ -5880,7 +5880,7 @@ create shape) answers the six dirty methods Rails generates per accessor:
 |---|---|
 | `color_changed?` | `change.will_save_change_to_key(Member::COLOR)` |
 | `color_change` | `change.attribute_change_key(Member::COLOR)`: `Some((was, now))` or `None` |
-| `color_was` | `change.attribute_was_key(Member::COLOR)` |
+| `color_was` | `change.attribute_was_key(Member::COLOR)`: `None` when the store column is unchanged, as in Rails |
 | `saved_change_to_color?` | `saved.saved_change_to_key(Member::COLOR)` |
 | `saved_change_to_color` | `saved.saved_key_change(Member::COLOR)` |
 | `color_before_last_save` | `saved.key_before_last_save(Member::COLOR)` |
@@ -5899,13 +5899,13 @@ assert_eq!(
 A key is changed when the column is and the accessor reads a different value from the stored and the new
 document: replacing the whole document with one that reads the same color changes the column and not the key, and
 assigning the stored value back changes neither. A NULL document reads as `T::default()` (Rails' empty store), so
-`Member::new()` has `attribute_was_key(COLOR) == None` and nullifying the store is `(Some("black"), None)`.
+`Member::new()` has `attribute_was_key(COLOR) == None` (the column is unchanged) and nullifying the store is `(Some("black"), None)`.
 
 ```rust,ignore
 let saved = john.change().settings(Json(red)).update_saved(&db).await?;
 assert!(saved.saved_change_to_key(Member::COLOR));
 assert_eq!(saved.saved_key_change(Member::HOMEPAGE), None);
-assert_eq!(saved.key_before_last_save(Member::COLOR), Some("black".to_owned()));
+assert_eq!(saved.key_before_last_save(Member::COLOR), Some(Some("black".to_owned())));
 ```
 
 **`filter_attributes`.** A model's `Debug` is `inspect`, and `{:#?}` is `pretty_print`. A filtered, non-NULL

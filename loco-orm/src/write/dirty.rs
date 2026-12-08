@@ -172,17 +172,20 @@ impl<M: Model, T: Default, V: PartialEq> Key<M, T, V> {
         (self.read)(&doc)
     }
 
-    pub(crate) fn of_record(&self, record: &M) -> V {
-        let at = M::COLUMNS.iter().position(|c| c.name == self.column);
-        let binds = record.__binds();
-        self.value_of(at.and_then(|at| binds.get(at)))
-    }
-
     pub(crate) fn of_changes(&self, changes: &[AttributeChange<M>]) -> Option<(V, V)> {
         let change = changes.iter().find(|c| c.column.name == self.column)?;
         let was = self.value_of(Some(&change.was));
         let now = self.value_of(change.now.as_ref());
         (was != now).then_some((was, now))
+    }
+
+    /// The key's value in the document before the change, `None` when the column is not among the
+    /// changes (Rails `color_was` / `color_before_last_save`, which return `nil` for an unchanged
+    /// store column). When the column changed, the previous document's value is returned even if this
+    /// key was left alone.
+    pub(crate) fn was_of_changes(&self, changes: &[AttributeChange<M>]) -> Option<V> {
+        let change = changes.iter().find(|c| c.column.name == self.column)?;
+        Some(self.value_of(Some(&change.was)))
     }
 
     #[doc(hidden)]
@@ -191,13 +194,8 @@ impl<M: Model, T: Default, V: PartialEq> Key<M, T, V> {
     }
 
     #[doc(hidden)]
-    pub fn __of_default(&self) -> V {
-        self.of_default()
-    }
-
-    /// The key's value in a column that the changes did not touch: the default document.
-    pub(crate) fn of_default(&self) -> V {
-        self.value_of(None)
+    pub fn __was_of_changes(&self, changes: &[AttributeChange<M>]) -> Option<V> {
+        self.was_of_changes(changes)
     }
 }
 
@@ -297,14 +295,11 @@ impl<M: Model> Saved<M> {
         key.of_changes(&self.changes)
     }
 
-    /// The key's value before the write (Rails `color_before_last_save`); the current value when the
-    /// write did not change it.
+    /// The key's value before the write (Rails `color_before_last_save`); `None` when the write did
+    /// not change the column (Rails returns `nil` there too).
     #[must_use]
-    pub fn key_before_last_save<T: Default, V: PartialEq>(&self, key: Key<M, T, V>) -> V {
-        match key.of_changes(&self.changes) {
-            Some((was, _)) => was,
-            None => key.of_record(&self.record),
-        }
+    pub fn key_before_last_save<T: Default, V: PartialEq>(&self, key: Key<M, T, V>) -> Option<V> {
+        key.was_of_changes(&self.changes)
     }
 
     /// Whether the write changed the link of the relation (Rails `parent_previously_changed?`

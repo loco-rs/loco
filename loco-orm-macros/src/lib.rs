@@ -6796,13 +6796,14 @@ impl<'a> Generator<'a> {
                     key.__of_changes(&self.changes())
                 }
 
-                /// The key's value of a new record before it is set (Rails `color_was`): the default document's.
+                /// The key's value of a new record before it is set (Rails `color_was`): `None` until the
+                /// column is set.
                 #[must_use]
                 pub fn attribute_was_key<T: ::core::default::Default, V: ::core::cmp::PartialEq>(
                     &self,
                     key: #krate::Key<#model, T, V>,
-                ) -> V {
-                    key.__of_default()
+                ) -> ::core::option::Option<V> {
+                    key.__was_of_changes(&self.changes())
                 }
 
                 /// Create without running the model's `#[validate]` rules
@@ -7410,11 +7411,11 @@ impl<'a> Generator<'a> {
                         self.0.attribute_change_key(key)
                     }
 
-                    /// The key's value in the stored document (`color_was`).
+                    /// The key's value in the stored document (`color_was`); `None` when the column is unchanged.
                     pub fn attribute_was_key<T: ::core::default::Default, V: ::core::cmp::PartialEq>(
                         &self,
                         key: #krate::Key<#model, T, V>,
-                    ) -> V {
+                    ) -> ::core::option::Option<V> {
                         self.0.attribute_was_key(key)
                     }
 
