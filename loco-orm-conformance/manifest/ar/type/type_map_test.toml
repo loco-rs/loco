@@ -11,8 +11,9 @@ area = "attributes"
 ruby = "test_default_type"
 class = "ActiveRecord::Type::TypeMapSharedTests"
 kind = "def"
-status = "na(R04)"
+status = "na(R09)"
 decision = "D254"
+tags = ["at:was:na(R04)"]
 
 [[test]]
 id = "type__type_map__test_requires_value_or_block"
@@ -21,8 +22,9 @@ area = "attributes"
 ruby = "test_requires_value_or_block"
 class = "ActiveRecord::Type::TypeMapSharedTests"
 kind = "def"
-status = "na(R04)"
+status = "na(R09)"
 decision = "D254"
+tags = ["at:was:na(R04)"]
 
 [[test]]
 id = "type__type_map__test_fetch"
@@ -31,8 +33,9 @@ area = "attributes"
 ruby = "test_fetch"
 class = "ActiveRecord::Type::TypeMapSharedTests"
 kind = "def"
-status = "na(R04)"
+status = "na(R09)"
 decision = "D254"
+tags = ["at:was:na(R04)"]
 
 [[test]]
 id = "type__type_map__test_fetch_memoizes"
@@ -41,8 +44,9 @@ area = "attributes"
 ruby = "test_fetch_memoizes"
 class = "ActiveRecord::Type::TypeMapSharedTests"
 kind = "def"
-status = "na(R04)"
+status = "na(R09)"
 decision = "D254"
+tags = ["at:was:na(R04)"]
 
 [[test]]
 id = "type__type_map__test_register_clears_cache"
@@ -51,8 +55,9 @@ area = "attributes"
 ruby = "test_register_clears_cache"
 class = "ActiveRecord::Type::TypeMapSharedTests"
 kind = "def"
-status = "na(R04)"
+status = "na(R09)"
 decision = "D254"
+tags = ["at:was:na(R04)"]
 
 [[test]]
 id = "type__type_map__test_registering_types"
@@ -61,8 +66,9 @@ area = "attributes"
 ruby = "test_registering_types"
 class = "ActiveRecord::Type::TypeMapTest"
 kind = "def"
-status = "na(R04)"
+status = "na(R09)"
 decision = "D254"
+tags = ["at:was:na(R04)"]
 
 [[test]]
 id = "type__type_map__test_overriding_registered_types"
@@ -71,8 +77,9 @@ area = "attributes"
 ruby = "test_overriding_registered_types"
 class = "ActiveRecord::Type::TypeMapTest"
 kind = "def"
-status = "na(R04)"
+status = "na(R09)"
 decision = "D254"
+tags = ["at:was:na(R04)"]
 
 [[test]]
 id = "type__type_map__test_aliasing_types"
@@ -81,8 +88,9 @@ area = "attributes"
 ruby = "test_aliasing_types"
 class = "ActiveRecord::Type::TypeMapTest"
 kind = "def"
-status = "na(R04)"
+status = "na(R09)"
 decision = "D254"
+tags = ["at:was:na(R04)"]
 
 [[test]]
 id = "type__type_map__test_changing_type_changes_aliases"
@@ -91,8 +99,9 @@ area = "attributes"
 ruby = "test_changing_type_changes_aliases"
 class = "ActiveRecord::Type::TypeMapTest"
 kind = "def"
-status = "na(R04)"
+status = "na(R09)"
 decision = "D254"
+tags = ["at:was:na(R04)"]
 
 [[test]]
 id = "type__type_map__test_aliases_keep_metadata"
@@ -101,8 +110,9 @@ area = "attributes"
 ruby = "test_aliases_keep_metadata"
 class = "ActiveRecord::Type::TypeMapTest"
 kind = "def"
-status = "na(R04)"
+status = "na(R09)"
 decision = "D254"
+tags = ["at:was:na(R04)"]
 
 [[test]]
 id = "type__type_map__test_fuzzy_lookup"
@@ -111,8 +121,9 @@ area = "attributes"
 ruby = "test_fuzzy_lookup"
 class = "ActiveRecord::Type::TypeMapTest"
 kind = "def"
-status = "na(R04)"
+status = "na(R09)"
 decision = "D254"
+tags = ["at:was:na(R04)"]
 
 [[test]]
 id = "type__type_map__test_register_proc"
@@ -121,8 +132,9 @@ area = "attributes"
 ruby = "test_register_proc"
 class = "ActiveRecord::Type::TypeMapTest"
 kind = "def"
-status = "na(R04)"
+status = "na(R09)"
 decision = "D254"
+tags = ["at:was:na(R04)"]
 
 [[test]]
 id = "type__type_map__test_parent_fallback"
@@ -131,8 +143,9 @@ area = "attributes"
 ruby = "test_parent_fallback"
 class = "ActiveRecord::Type::TypeMapTest"
 kind = "def"
-status = "na(R04)"
+status = "na(R09)"
 decision = "D254"
+tags = ["at:was:na(R04)"]
 
 [[test]]
 id = "type__type_map__test_parent_fallback_for_default_type"
@@ -141,8 +154,9 @@ area = "attributes"
 ruby = "test_parent_fallback_for_default_type"
 class = "ActiveRecord::Type::TypeMapTest"
 kind = "def"
-status = "na(R04)"
+status = "na(R09)"
 decision = "D254"
+tags = ["at:was:na(R04)"]
 
 [[test]]
 id = "type__type_map__test_additional_lookup_args"
@@ -151,8 +165,9 @@ area = "attributes"
 ruby = "test_additional_lookup_args"
 class = "ActiveRecord::Type::HashLookupTypeMapTest"
 kind = "def"
-status = "na(R04)"
+status = "na(R09)"
 decision = "D254"
+tags = ["at:was:na(R04)"]
 
 [[test]]
 id = "type__type_map__test_lookup_non_strings"
@@ -161,8 +176,9 @@ area = "attributes"
 ruby = "test_lookup_non_strings"
 class = "ActiveRecord::Type::HashLookupTypeMapTest"
 kind = "def"
-status = "na(R04)"
+status = "na(R09)"
 decision = "D254"
+tags = ["at:was:na(R04)"]
 
 [[test]]
 id = "type__type_map__test_fetch_memoizes_on_args"
@@ -171,8 +187,9 @@ area = "attributes"
 ruby = "test_fetch_memoizes_on_args"
 class = "ActiveRecord::Type::HashLookupTypeMapTest"
 kind = "def"
-status = "na(R04)"
+status = "na(R09)"
 decision = "D254"
+tags = ["at:was:na(R04)"]
 
 [[test]]
 id = "type__type_map__test_fetch_yields_args"
@@ -181,5 +198,6 @@ area = "attributes"
 ruby = "test_fetch_yields_args"
 class = "ActiveRecord::Type::HashLookupTypeMapTest"
 kind = "def"
-status = "na(R04)"
+status = "na(R09)"
 decision = "D254"
+tags = ["at:was:na(R04)"]

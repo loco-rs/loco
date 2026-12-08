@@ -1,5 +1,5 @@
 //! Rows of unit AT (D254) triaged to a known gap (attributes, `composed_of` assignment); see
-//! `research/orm-eval/state/GAPS-AT-attributes.md`.
+//! `research/orm-eval/state/GAPS-PP.md`.
 use loco_orm_conformance::oracle::{known_gap, Dialect};
 
 fn gap(slug: &str) -> bool {
@@ -210,6 +210,7 @@ async fn attributes__test_nonexistent_attribute() {
     }
     unreachable!("known gap: virtual-attributes");
 }
+
 
 #[tokio::test]
 async fn aggregations__test_change_single_value_object() {

@@ -31,5 +31,6 @@ area = "attributes"
 ruby = "test_assign_valid_dates"
 class = "DateTest"
 kind = "def"
-status = "na(R11)"
+status = "na(R03)"
 decision = "D254"
+tags = ["at:was:na(R11)"]
