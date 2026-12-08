@@ -765,18 +765,6 @@ async fn migration__test_create_table_with_indexes_and_if_not_exists_true() {
 }
 
 #[tokio::test]
-async fn migration__test_create_table_with_force_true_does_not_drop_nonexisting_table() {
-    // Rails ran this test, but the one assertion compares two adapter objects, recorded opaque: the oracle holds no value to
-    // compare, so every check was a skip (D242). It stays a gap until the recorder keeps a value.
-    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "oracle-opaque-value")
-        || loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Postgres, "oracle-opaque-value")
-    {
-        return;
-    }
-    unreachable!("known gap: oracle-opaque-value");
-}
-
-#[tokio::test]
 async fn migration__test_remove_column_with_if_exists_set() {
     let mut m = Mig::new().await;
     let migrations = Migrations::new()

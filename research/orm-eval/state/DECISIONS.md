@@ -1469,3 +1469,6 @@ Coordinator: `scripts/orm/precheck.sh` step `postgres_fresh_db` fails when it ca
 ## D394
 
 See `research/orm-eval/state/decisions/D394.md`: unit QR, `Query::update_each` (guide §149) closes the three relation-update-callbacks rows; composite-key where_chain and update_all join rows ported; remaining merge/select rows re-checked and kept gapped.
+## D397
+
+Unit TG (wave 2, no code): per-row triage of the opaque/instrumentation/log-subscriber slugs. 6 rows proposed n/a (R07, R09, R13) via `decisions/D397/manifest-na.patch`; 26 rows assigned to QR/AH/AG/SR, 16 to a recorder change. See `research/orm-eval/state/decisions/D397.md`.
