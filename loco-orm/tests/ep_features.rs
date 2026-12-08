@@ -11,6 +11,9 @@ use loco_orm::raw;
 
 #[model(table = "ep_shops")]
 #[has_many(items: Item, foreign_key = shop_id)]
+#[has_many(north_items: Item, foreign_key = shop_id, scope = |q| q.filter(Item::name.like("North%")))]
+#[has_many(tags: Tag, through = items, source = tags)]
+#[has_many(north_tags: Tag, through = north_items, source = tags)]
 #[has_many(own_items: Item, foreign_key = shop_id,
     scope_with = |q, shop| q.filter(Item::name.like(format!("{}%", shop.name))))]
 pub struct Shop {
@@ -20,19 +23,31 @@ pub struct Shop {
 
 #[model(table = "ep_items")]
 #[belongs_to(shop: Shop)]
+#[has_many(tags: Tag, foreign_key = item_id)]
 pub struct Item {
     pub id: Id<Item>,
     pub shop_id: Id<Shop>,
     pub name: String,
 }
 
-const SQLITE_DDL: [&str; 2] = [
+#[model(table = "ep_tags")]
+#[belongs_to(item: Item)]
+pub struct Tag {
+    pub id: Id<Tag>,
+    pub item_id: Id<Item>,
+    pub label: String,
+}
+
+const SQLITE_DDL: [&str; 3] = [
+    "CREATE TABLE ep_tags (id INTEGER PRIMARY KEY AUTOINCREMENT, item_id INTEGER NOT NULL, label TEXT NOT NULL)",
     "CREATE TABLE ep_shops (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
     "CREATE TABLE ep_items (id INTEGER PRIMARY KEY AUTOINCREMENT, \
      shop_id INTEGER NOT NULL REFERENCES ep_shops(id), name TEXT NOT NULL)",
 ];
 
-const POSTGRES_DDL: [&str; 4] = [
+const POSTGRES_DDL: [&str; 6] = [
+    "DROP TABLE IF EXISTS ep_tags",
+    "CREATE TABLE ep_tags (id bigserial PRIMARY KEY, item_id bigint NOT NULL, label text NOT NULL)",
     "DROP TABLE IF EXISTS ep_items",
     "DROP TABLE IF EXISTS ep_shops",
     "CREATE TABLE ep_shops (id bigserial PRIMARY KEY, name text NOT NULL)",
@@ -52,7 +67,8 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
         (south.id, "South Mug"),
         (south.id, "North Mug"),
     ] {
-        Item::new().shop_id(shop).name(name).create(db).await?;
+        let item = Item::new().shop_id(shop).name(name).create(db).await?;
+        Tag::new().item_id(item.id).label(format!("tag of {name}")).create(db).await?;
     }
     Ok(())
 }
@@ -82,7 +98,8 @@ async fn sqlite() -> Result<()> {
     seed(&db, &SQLITE_DDL).await?;
     guide_owner_scope_preload(&db).await?;
     statement_count(&db).await?;
-    limited_order(&db).await
+    limited_order(&db).await?;
+    hop_by_hop(&db).await
 }
 
 #[tokio::test]
@@ -96,7 +113,8 @@ async fn postgres() -> Result<()> {
     guide_owner_scope_preload(&db).await?;
     statement_count(&db).await?;
     limited_order(&db).await?;
-    for statement in ["DROP TABLE ep_items", "DROP TABLE ep_shops"] {
+    hop_by_hop(&db).await?;
+    for statement in ["DROP TABLE ep_tags", "DROP TABLE ep_items", "DROP TABLE ep_shops"] {
         raw::execute(statement).run(&db).await?;
     }
     Ok(())
@@ -114,6 +132,34 @@ async fn limited_order(db: &Db) -> Result<()> {
     assert_eq!(shops.len(), 1);
     assert_eq!(shops[0].name, "North");
     assert_eq!(shops[0].items().len(), 2);
+    Ok(())
+}
+
+/// A `Preloader` reads a `through` hop by hop (Rails `Preloader::ThroughAssociation`): the two
+/// relations below read `items` with different scopes, and their `tags` in one statement.
+async fn hop_by_hop(db: &Db) -> Result<()> {
+    let log: Arc<Mutex<Vec<String>>> = Arc::default();
+    let sink = log.clone();
+    db.on_statement(move |e| {
+        if !e.is_transaction_control() {
+            sink.lock().unwrap().push(e.sql().to_owned());
+        }
+    });
+    let north = Shop::query().order_by(Shop::id).first(db).await?.unwrap();
+    std::mem::take(&mut *log.lock().unwrap());
+    let loaded = Preloader::on(vec![north])
+        .with(Shop::north_tags)
+        .with(Shop::tags)
+        .run(db)
+        .await?;
+    let sent = std::mem::take(&mut *log.lock().unwrap());
+    assert_eq!(sent.len(), 3, "{sent:?}");
+    let mut north_tags: Vec<&str> = loaded[0].north_tags().iter().map(|t| t.label.as_str()).collect();
+    north_tags.sort_unstable();
+    assert_eq!(north_tags, ["tag of North Tea"]);
+    let mut all_tags: Vec<&str> = loaded[0].tags().iter().map(|t| t.label.as_str()).collect();
+    all_tags.sort_unstable();
+    assert_eq!(all_tags, ["tag of Coffee", "tag of North Tea"]);
     Ok(())
 }
 
