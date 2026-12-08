@@ -1248,12 +1248,68 @@ macro_rules! known_gaps {
     )+};
 }
 
+
+// ---- table-name settings (D395) -----------------------------------------------------------------
+
+use loco_orm_conformance::ar::assoc::bm_a as tn;
+
+#[tokio::test]
+async fn base__test_singular_table_name_guesses() {
+    let cx = Cx::new(FIXTURES).await;
+    let _tx = cx.tx().await;
+    check("L425", &<tn::tn_singular::Category as Model>::TABLE);
+    check("L426", &<tn::tn_singular::Smarts as Model>::TABLE);
+    check("L427", &<tn::tn_singular::CreditCard as Model>::TABLE);
+    check("L428", &<tn::tn_singular::CreditCardPinNumber as Model>::TABLE);
+    check("L429", &<tn::tn_singular::CreditCardPinNumberCvvCode as Model>::TABLE);
+    check("L430", &<CreditCardSingularSubPinNumber as Model>::TABLE);
+    check("L431", &<CreditCardSingularBrand as Model>::TABLE);
+    check("L432", &<tn::tn_singular::MasterCreditCard as Model>::TABLE);
+}
+
+#[tokio::test]
+async fn base__test_table_name_guesses_with_prefixes_and_suffixes() {
+    let cx = Cx::new(FIXTURES).await;
+    let _tx = cx.tx().await;
+    check("L441", &<tn::tn_prefix::Category as Model>::TABLE);
+    check("L444", &<tn::tn_prefix_suffix::Category as Model>::TABLE);
+    check("L447", &<tn::tn_suffix::Category as Model>::TABLE);
+    check("L450", &<Category as Model>::TABLE);
+}
+
+#[tokio::test]
+async fn base__test_singular_table_name_guesses_with_prefixes_and_suffixes() {
+    let cx = Cx::new(FIXTURES).await;
+    let _tx = cx.tx().await;
+    check("L462", &<tn::tn_singular_prefix::Category as Model>::TABLE);
+    check("L465", &<tn::tn_singular_prefix_suffix::Category as Model>::TABLE);
+    check("L468", &<tn::tn_singular_suffix::Category as Model>::TABLE);
+    check("L471", &<tn::tn_singular::Category as Model>::TABLE);
+}
+
+#[tokio::test]
+async fn base__test_table_name_guesses_with_inherited_prefixes_and_suffixes() {
+    let cx = Cx::new(FIXTURES).await;
+    let _tx = cx.tx().await;
+    check("L485", &<tn::tn_credit_card_prefix::CreditCard as Model>::TABLE);
+    check("L486", &<Category as Model>::TABLE);
+    check("L490", &<tn::tn_credit_card_prefix_suffix::CreditCard as Model>::TABLE);
+    check("L491", &<Category as Model>::TABLE);
+    check("L495", &<tn::tn_credit_card_suffix::CreditCard as Model>::TABLE);
+    check("L496", &<Category as Model>::TABLE);
+    check("L500", &<CreditCard as Model>::TABLE);
+    check("L501", &<Category as Model>::TABLE);
+}
+
+#[tokio::test]
+async fn base__test_singular_table_name_guesses_for_individual_table() {
+    let cx = Cx::new(FIXTURES).await;
+    let _tx = cx.tx().await;
+    check("L511", &<tn::tn_singular::Post as Model>::TABLE);
+    check("L512", &<Category as Model>::TABLE);
+}
+
 known_gaps! {
-    base__test_singular_table_name_guesses => "table-name-config",
-    base__test_table_name_guesses_with_prefixes_and_suffixes => "table-name-config",
-    base__test_singular_table_name_guesses_with_prefixes_and_suffixes => "table-name-config",
-    base__test_table_name_guesses_with_inherited_prefixes_and_suffixes => "table-name-config",
-    base__test_singular_table_name_guesses_for_individual_table => "table-name-config",
     base__test_protected_environments_by_default_is_an_array_with_production => "protected-environments",
     base__test_protected_environments_are_stored_as_an_array_of_string => "protected-environments",
     base__test_attribute_names => "virtual-attribute-names",

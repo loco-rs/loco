@@ -98,6 +98,150 @@ pub mod post_record {
     }
 }
 
+// ---- table-name settings (D395): `table_name_prefix`, `table_name_suffix`, `pluralize_table_names` ----
+
+/// `pluralize_table_names = false` on the whole hierarchy.
+pub mod tn_singular {
+    use loco_orm::prelude::*;
+
+    #[model(singular)]
+    pub struct Category {
+        pub id: Id<Category>,
+    }
+
+    #[model(singular)]
+    pub struct Smarts {
+        pub id: Id<Smarts>,
+    }
+
+    #[model(singular)]
+    pub struct CreditCard {
+        pub id: Id<CreditCard>,
+    }
+
+    #[model(singular)]
+    pub struct CreditCardPinNumber {
+        pub id: Id<CreditCardPinNumber>,
+    }
+
+    #[model(singular)]
+    pub struct CreditCardPinNumberCvvCode {
+        pub id: Id<CreditCardPinNumberCvvCode>,
+    }
+
+    #[model(singular)]
+    pub struct MasterCreditCard {
+        pub id: Id<MasterCreditCard>,
+    }
+
+    #[model(singular)]
+    pub struct Post {
+        pub id: Id<Post>,
+    }
+}
+
+/// `table_name_prefix = "test_"`.
+pub mod tn_prefix {
+    use loco_orm::prelude::*;
+
+    #[model(table_prefix = "test_")]
+    pub struct Category {
+        pub id: Id<Category>,
+    }
+}
+
+/// `table_name_prefix = "test_"` and `table_name_suffix = "_test"`.
+pub mod tn_prefix_suffix {
+    use loco_orm::prelude::*;
+
+    #[model(table_prefix = "test_", table_suffix = "_test")]
+    pub struct Category {
+        pub id: Id<Category>,
+    }
+}
+
+/// `table_name_suffix = "_test"`.
+pub mod tn_suffix {
+    use loco_orm::prelude::*;
+
+    #[model(table_suffix = "_test")]
+    pub struct Category {
+        pub id: Id<Category>,
+    }
+}
+
+/// Singular names with a prefix.
+pub mod tn_singular_prefix {
+    use loco_orm::prelude::*;
+
+    #[model(singular, table_prefix = "test_")]
+    pub struct Category {
+        pub id: Id<Category>,
+    }
+}
+
+/// Singular names with a prefix and a suffix.
+pub mod tn_singular_prefix_suffix {
+    use loco_orm::prelude::*;
+
+    #[model(singular, table_prefix = "test_", table_suffix = "_test")]
+    pub struct Category {
+        pub id: Id<Category>,
+    }
+}
+
+/// Singular names with a suffix.
+pub mod tn_singular_suffix {
+    use loco_orm::prelude::*;
+
+    #[model(singular, table_suffix = "_test")]
+    pub struct Category {
+        pub id: Id<Category>,
+    }
+}
+
+/// `CreditCard.table_name_prefix = "test_"`.
+pub mod tn_credit_card_prefix {
+    use loco_orm::prelude::*;
+
+    #[model(table_prefix = "test_")]
+    pub struct CreditCard {
+        pub id: Id<CreditCard>,
+    }
+}
+
+/// `CreditCard` with a prefix and a suffix.
+pub mod tn_credit_card_prefix_suffix {
+    use loco_orm::prelude::*;
+
+    #[model(table_prefix = "test_", table_suffix = "_test")]
+    pub struct CreditCard {
+        pub id: Id<CreditCard>,
+    }
+}
+
+/// `CreditCard` with a suffix.
+pub mod tn_credit_card_suffix {
+    use loco_orm::prelude::*;
+
+    #[model(table_suffix = "_test")]
+    pub struct CreditCard {
+        pub id: Id<CreditCard>,
+    }
+}
+
+/// `CreditCard::SubPinNumber` under `pluralize_table_names = false`: it reads `PinNumber`'s table.
+#[model(table = "credit_card_pin_number")]
+pub struct CreditCardSingularSubPinNumber {
+    pub id: Id<CreditCardSingularSubPinNumber>,
+}
+
+/// `CreditCard::Brand < Category` under `pluralize_table_names = false`.
+#[model(table = "category")]
+pub struct CreditCardSingularBrand {
+    pub id: Id<CreditCardSingularBrand>,
+}
+
 // ---- cars and bulbs -------------------------------------------------------------------------
 
 /// `Car`: `has_many :bulbs`.

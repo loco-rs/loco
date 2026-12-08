@@ -311,6 +311,12 @@ struct ModelArgs {
     /// `#[model(enumerate_columns)]`: `to_sql` lists every column, not `"table".*` (Rails
     /// `enumerate_columns_in_select_statements`).
     enumerate_columns: bool,
+    /// `#[model(table_prefix = "..", table_suffix = "..", singular)]`: Rails `table_name_prefix`,
+    /// `table_name_suffix` and `pluralize_table_names = false`, fixed at the macro. They shape the
+    /// derived table name only; an explicit `table = ".."` is used as written.
+    table_prefix: Option<String>,
+    table_suffix: Option<String>,
+    singular: bool,
     /// The path of the ORM crate (`crate = loco_rs::orm`), `::loco_orm` when not given.
     krate: Option<syn::Path>,
     /// `#[model(default_scope = f)]` and `default_scope_all_queries = f`, in the order
@@ -517,6 +523,9 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
         constraints: Vec::new(),
         callbacks: false,
         enumerate_columns: false,
+        table_prefix: None,
+        table_suffix: None,
+        singular: false,
         krate: None,
         scopes: Vec::new(),
         default_load: Vec::new(),
@@ -542,6 +551,13 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             .unwrap_or_default();
         match (name.as_str(), &meta) {
             ("table", Meta::NameValue(pair)) => out.table = Some(string_value(&pair.value)?),
+            ("table_prefix", Meta::NameValue(pair)) => {
+                out.table_prefix = Some(string_value(&pair.value)?);
+            }
+            ("table_suffix", Meta::NameValue(pair)) => {
+                out.table_suffix = Some(string_value(&pair.value)?);
+            }
+            ("singular", Meta::Path(_)) => out.singular = true,
             ("view", Meta::Path(_)) => out.view = true,
             ("sti", Meta::List(list)) => out.sti = Some(parse_sti(list)?),
             ("callbacks", Meta::Path(_)) => out.callbacks = true,
@@ -761,7 +777,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             _ => {
                 return Err(Error::new(
                     meta.span(),
-                    "unknown `#[model]` option; expected `table = \"..\"`, `view`, `callbacks`, `enumerate_columns`, `crate = path`, `default_scope = f` or `key = none`",
+                    "unknown `#[model]` option; expected `table = \"..\"`, `table_prefix = \"..\"`, `table_suffix = \"..\"`, `singular`, `view`, `callbacks`, `enumerate_columns`, `crate = path`, `default_scope = f` or `key = none`",
                 ));
             }
         }
@@ -2782,7 +2798,14 @@ impl<'a> Generator<'a> {
         let model = &item.ident;
         let model_name = model.to_string();
         let snake = snake_case(&model_name);
-        let table = args.table.clone().unwrap_or_else(|| pluralize(&snake));
+        let table = args.table.clone().unwrap_or_else(|| {
+            let base = if args.singular { snake.clone() } else { pluralize(&snake) };
+            format!(
+                "{}{base}{}",
+                args.table_prefix.as_deref().unwrap_or(""),
+                args.table_suffix.as_deref().unwrap_or("")
+            )
+        });
         Self {
             vis: &item.vis,
             model,
