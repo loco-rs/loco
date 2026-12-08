@@ -73,8 +73,14 @@ async fn associations__has_and_belongs_to_many_associations__test_scoped_find_on
         .await
         .unwrap()
         .unwrap();
-    let saved = tag.change().update(&tx).await;
-    check("L788", &saved.is_ok());
+    // `assert_nothing_raised { tag.save! }`: the update goes through, and the row it returns is the
+    // tag that was found.
+    let found = tag.name.clone();
+    let saved = tag.change().update(&tx).await.unwrap();
+    check(
+        "L788",
+        &(saved.name == found && saved.name.as_deref() == Some("General")),
+    );
 }
 
 const EAGER: &[&str] = &[

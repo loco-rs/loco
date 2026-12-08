@@ -337,6 +337,11 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     /// Run a statement that returns rows.
     #[doc(hidden)]
     fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send;
+    /// Run a statement that returns at most one row and hand that row back.
+    #[doc(hidden)]
+    fn __fetch_first(&self, statement: Statement) -> impl Future<Output = Result<Option<Row>>> + Send {
+        async move { Ok(self.__fetch(statement).await?.into_iter().next()) }
+    }
     /// Run a statement and return the number of affected rows.
     #[doc(hidden)]
     fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send;
@@ -352,8 +357,10 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     fn __deleting(&self) -> Option<&DeletingRows> {
         None
     }
-    /// Queue a statement for the transaction's commit (`touch_later`): one per `key`, the
-    /// first queued wins. Without a transaction nothing is queued and the answer is `false`.
+    /// Queue a statement for the transaction's commit (`touch_later`). Repeated touches of one
+    /// `key` OR their columns, as Rails does: a touch naming only columns already queued is
+    /// covered and adds nothing, any other queues its own `UPDATE` with the same stamps. Without a
+    /// transaction nothing is queued and the answer is `false`.
     #[doc(hidden)]
     fn __later(&self, _key: String, _columns: Vec<&'static str>, _statement: Statement) -> bool {
         false
@@ -1247,6 +1254,17 @@ impl Executor for Db {
             self.inner.hooks.tag(&mut statement, self.query_context.as_deref());
             let traced = self.inner.hooks.start(&statement, self.inner.dialect);
             instrument::fetched(traced, self.inner.pool.fetch(statement).await)
+        }
+    }
+    fn __fetch_first(&self, mut statement: Statement) -> impl Future<Output = Result<Option<Row>>> + Send {
+        async move {
+            if self.default_isolation.is_some() {
+                return Ok(self.__fetch(statement).await?.into_iter().next());
+            }
+            self.inner.hooks.report(&statement.reports)?;
+            self.inner.hooks.tag(&mut statement, self.query_context.as_deref());
+            let traced = self.inner.hooks.start(&statement, self.inner.dialect);
+            instrument::fetched_first(traced, self.inner.pool.fetch_first(statement).await)
         }
     }
     fn __execute(&self, mut statement: Statement) -> impl Future<Output = Result<u64>> + Send {
