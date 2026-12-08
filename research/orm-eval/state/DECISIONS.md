@@ -1407,3 +1407,4 @@ See `research/orm-eval/state/decisions/D243.md`.
 ## D237
 
 See `research/orm-eval/state/decisions/D237.md`.
+| D252 | Unit AW (guide §140): the association gaps left after AU, by slug. Group `loaded-read-silent` ported (4 rows): the statements of the window (`load` + the sync reads of a `Loaded`) are compared with the recorded ones, so the zero-query claim is measured. Rest in progress; see decisions/D252.md. |

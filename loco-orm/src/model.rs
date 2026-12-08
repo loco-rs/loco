@@ -184,6 +184,10 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         Ok(())
     }
     #[doc(hidden)]
+    fn __before_delete_in<E: Executor>(&self, _db: &E) -> impl Future<Output = Result<()>> + Send {
+        async { Ok(()) }
+    }
+    #[doc(hidden)]
     fn __after_write<E: Executor>(
         &self,
         _op: Op,
@@ -473,6 +477,14 @@ pub trait Callbacks: Record {
     /// Stop or allow a delete.
     fn before_delete(&self) -> Result<()> {
         Ok(())
+    }
+
+    /// [`before_delete`](Self::before_delete) that may read: it receives the executor the delete
+    /// runs on, so a hook can look at the record's associations (`raise unless students.empty?`)
+    /// or other rows before the delete. An `Err` stops the delete and, with it, the transaction
+    /// the call holds. Runs after `before_delete` and before the `before_destroy` chain (D252).
+    fn before_delete_in<E: Executor>(&self, _db: &E) -> impl Future<Output = Result<()>> + Send {
+        async { Ok(()) }
     }
 
     /// After the statement, on the same transaction: an `Err` fails the call, so the

@@ -837,6 +837,38 @@ where
         in_tx!(db, run::<R, _>; &key, target)
     }
 
+    /// [`set`](Self::set) for an owner that already holds its target (`firm.account` loaded):
+    /// `held` is that target (`None`: loaded, and there is none). No read of the current target
+    /// is sent: the same row is a no-op that sends nothing, another row replaces `held` as
+    /// `dependent` says and is then saved (Rails `replace` over a loaded target, D252).
+    pub async fn set_over<E>(&self, held: Option<&R::Target>, target: &R::Target, db: &E) -> Result<R::Target>
+    where
+        E: Executor + Suits<<R::Target as Model>::Write>,
+    {
+        report_method::<R, E>(db, crate::ast::MethodKind::Assign)?;
+        if held.is_some_and(|h| h.key() == target.key()) {
+            return Ok(target.clone());
+        }
+        async fn run<R, E>(
+            key: &R::Key,
+            held: Option<&R::Target>,
+            target: &R::Target,
+            db: &E,
+        ) -> Result<R::Target>
+        where
+            R: Owns,
+            R::Target: Keyed + Writable,
+            E: Executor,
+        {
+            let hop = one_hop::<R>();
+            let old: Vec<R::Target> = held.into_iter().cloned().collect();
+            remove_children::<R, E>(&hop, &old, R::DEPENDENT, db).await?;
+            write_columns::<R::Target, E>(target, link_values::<R>(&hop, key), false, db).await
+        }
+        let key = self.key();
+        in_tx!(db, run::<R, _>; &key, held, target)
+    }
+
     /// `firm.account = nil`: the current target leaves as `dependent` says. Answers whether
     /// there was one.
     pub async fn clear<E>(&self, db: &E) -> Result<bool>

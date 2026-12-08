@@ -2490,6 +2490,7 @@ async fn delete_body<M: Keyed, E: Executor>(record: &M, db: &E, force: bool) -> 
     let mut pending = callbacks::Staged::none();
     if M::HOOKED {
         record.__before_delete()?;
+        record.__before_delete_in(db).await?;
         if let Some(chain) = M::__chain() {
             pending = chain.begin_destroy(record)?;
         }
