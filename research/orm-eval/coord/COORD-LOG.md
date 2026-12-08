@@ -134,3 +134,5 @@ D270 IN_SCOPE (ormlib.py) + D275 (manifest RULES: inheritance_test -> persistenc
 14:09 BM 44ad7384 ACCEPT-with-remerge (base was v76; merge v77 eb2d9db5e, D255 text nits), then verify+GREEN
 14:1x Reviews queued: MI 63fd81ad, KQ 3927a2ab, VI 0f1704bc (VI SPEC rows 35-37 collide -> 90-94).
 14:1x KQ 3927a2ab FIX: none of the 719257ed six items done (cascade bound+probe, NULL old key, poly extra, guards, order, PG run); SPEC rows 35/36 -> 75-79.
+14:1x MI 63fd81ad ACCEPT (nits: fmt own lines, stale comment) -> verify then GREEN.
+14:1x VI 0f1704bc FIX: SPEC rows 35-37 -> 90-92; 36d0ca55 items (probes, fuzz gens, qualified target on pg) still open; primary_keys no_extra_query not na(R10). Two na(R17) rows accepted under D278.
