@@ -179,6 +179,8 @@ pub mod __private {
     pub use crate::query::ValuesOf;
     pub use crate::query::{requery, Query, Shaped};
     pub use crate::scope::{End, ScopeKey, Within, H, Q0, Q1, Q2, Q3};
+    pub use crate::scope::Scope as ScopeOf;
+    pub use crate::load::{EagerScope, EagerStep, JoinedNested};
     pub use crate::types::Timestamp;
     pub use crate::types::{
         CompositeKey, decode_nullable, decode_required, named_nullable, named_required, Bind, DbEnum,

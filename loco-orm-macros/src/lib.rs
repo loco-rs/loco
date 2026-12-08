@@ -5123,6 +5123,10 @@ impl<'a> Generator<'a> {
                 }
             }
 
+            impl #p::EagerStep for #optional_ident {
+                type Step<S: #p::ScopeOf> = S;
+            }
+
             impl #p::Load<#model> for #optional_ident {
                 type Value = ::core::option::Option<#record_enum>;
 
@@ -5210,6 +5214,10 @@ impl<'a> Generator<'a> {
             }
 
             #optional_items
+
+            impl #p::EagerStep for #ident {
+                type Step<S: #p::ScopeOf> = S;
+            }
 
             impl #p::Load<#model> for #ident {
                 type Value = #value_ty;

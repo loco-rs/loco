@@ -156,14 +156,24 @@ async fn belongs_to_owner_scope(db: &Db) -> Result<()> {
     Ok(())
 }
 
-/// `eager_load` of a relation with relations of its own: the first level is read from the join,
-/// the next level is preloaded (Rails `eager_load(items: :tags)`).
+/// A nested `eager_load` joins every level into one statement (Rails `JoinDependency`): a
+/// condition on the second level's table is expressible, and the graph is deduplicated per level.
 async fn nested_eager_load(db: &Db) -> Result<()> {
+    let log: Arc<Mutex<Vec<String>>> = Arc::default();
+    let sink = log.clone();
+    db.on_statement(move |e| {
+        if !e.is_transaction_control() {
+            sink.lock().unwrap().push(e.sql().to_owned());
+        }
+    });
+    std::mem::take(&mut *log.lock().unwrap());
     let shops = Shop::query()
-        .eager_load(Shop::items.with(Item::tags))
+        .eager_load(Shop::items.eager_load(Item::tags))
         .order_by(Shop::id.asc())
         .all(db)
         .await?;
+    let sent = std::mem::take(&mut *log.lock().unwrap());
+    assert_eq!(sent.len(), 1, "{sent:?}");
     let mut labels: Vec<Vec<&str>> = shops
         .iter()
         .map(|s| {
@@ -178,6 +188,14 @@ async fn nested_eager_load(db: &Db) -> Result<()> {
         .collect();
     assert_eq!(labels.remove(0), ["tag of Coffee", "tag of North Tea"]);
     assert_eq!(labels.remove(0), ["tag of North Mug", "tag of South Mug"]);
+    // A condition on the second level keeps the shops that have such a tag, with all their items.
+    let filtered = Shop::query()
+        .eager_load(Shop::items.eager_load(Item::tags))
+        .filter(Tag::label.eq("tag of Coffee"))
+        .all(db)
+        .await?;
+    assert_eq!(filtered.len(), 1);
+    assert_eq!(filtered[0].name, "North");
     Ok(())
 }
 
