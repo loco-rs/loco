@@ -5045,7 +5045,6 @@ decides from `schema_cache.indexes`. The index list is read once per pool throug
 `tests/ql_features.rs` runs this page on SQLite and Postgres (`guide_query_logs`,
 `guide_statement_cache`, `guide_unique_index`).
 
-<<<<<<< HEAD
 ## 138. Migration files on disk: `from_dir` and `copy_migrations` (MI, D250)
 
 A migration is a Rust type (§10.1), so a file that Rails would `load` is known here by its name only:
@@ -5075,7 +5074,7 @@ is `timestamped_migrations = false`). Its file is `<version>_<name>.<scope>.<ext
 came from another scope. Two files with one version or one name are `Error::Configuration`.
 
 `tests/mi_features.rs` runs this page (`guide_migration_files`).
-=======
+
 ## 131. Dirty-tracking remainders, raw connections, optimizer hints and `LIKE` escapes (DY, D240)
 
 A record is a stored row; what Rails keeps in the record, loco-orm keeps in the changeset (`change()`)
@@ -5195,4 +5194,3 @@ reproduced: a Loco token is only read by Loco.
 
 `tests/sg_features.rs` runs this page on SQLite and Postgres (`guide_signed_ids`,
 `guide_generated_tokens`); the rejected spellings are `tests/ui/sg_*.rs`.
->>>>>>> 5af904e55f6c0dd5a662f6d1abae3c311dd51183
