@@ -130,19 +130,22 @@ async fn parent_touches_in_a_block_are_one_update() {
                 .count()
         };
 
-        // Inside a savepoint block both touches wait and one `UPDATE` goes out when it ends.
+        // Inside a savepoint block both touches wait for the end of the transaction, and one
+        // `UPDATE` covers them (Rails `touch_later`, flushed before the commit).
         let tx = db.begin().await.unwrap();
         let sp = tx.begin_savepoint().await.unwrap();
         one.touch(&sp).await.unwrap();
         two.touch(&sp).await.unwrap();
-        assert_eq!(board_updates(), 0, "queued, not sent");
         sp.release().await.unwrap();
+        assert_eq!(board_updates(), 0, "queued, not sent");
+        tx.commit().await.unwrap();
         assert_eq!(board_updates(), 1, "one UPDATE for both touches");
 
         // Without a block each touch is its own `UPDATE`.
+        let tx = db.begin().await.unwrap();
         one.touch(&tx).await.unwrap();
         two.touch(&tx).await.unwrap();
-        assert_eq!(board_updates(), 3);
         tx.commit().await.unwrap();
+        assert_eq!(board_updates(), 3);
     }
 }

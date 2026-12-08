@@ -3407,3 +3407,7 @@ What Rails refuses, loco-orm refuses (SA, D220, guide §120): `first`, `last`, `
 ### 10.15 `remove_column` and indexes (D263)
 
 `remove_column` drops every index that contains the column, on both dialects. Rails' SQLite adapter instead keeps the index on the columns that are left, under its old name (a side effect of its table copy; its own test names it adapter-specific). The dialect-independent drop keeps one migration meaning one schema.
+
+### 6.6.1 Queued parent touches (D262)
+
+`belongs_to(touch)` queues the parent's `UPDATE` (`Executor::__later`, keyed by table and key) when a savepoint block is open and the parent has no callbacks to run; repeated touches of one parent are covered by one `UPDATE`, sent before the outer commit (or at the end of a fixture transaction's savepoint). Without an open block the touch is sent with the write. `IN` lists longer than `SqlDialect::IN_LIST_BIND_LIMIT` (30 000 SQLite, 60 000 PostgreSQL) render integers and text as literals (§4.9).
