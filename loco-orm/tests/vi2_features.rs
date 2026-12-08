@@ -11,7 +11,7 @@ use loco_orm::raw;
 use loco_orm::types::{Attr, FloatAttr, IntegerAttr, StringAttr};
 
 fn five_hundred() -> Attr<IntegerAttr<f64>> {
-    Attr(500.0)
+    Attr(500)
 }
 
 fn untitled() -> String {
@@ -48,9 +48,9 @@ fn guide_precision() {
 fn guide_attributes() {
     let event = Event::new();
     assert_eq!(event.attribute(Event::title), Some("untitled".to_owned()));
-    assert_eq!(event.attribute(Event::score).map(|s| s.0), Some(500.0));
+    assert_eq!(event.attribute(Event::score).map(|s| s.0), Some(500));
     let event = Event::new().score(Attr::<IntegerAttr<f64>>::cast("1.9").unwrap());
-    assert_eq!(event.attribute(Event::score).map(|s| s.0), Some(1.0));
+    assert_eq!(event.attribute(Event::score).map(|s| s.0), Some(1));
     let event = Event::new().ratio(Attr::<FloatAttr>::cast("1.9").unwrap());
     assert_eq!(event.attribute(Event::ratio).map(|s| s.0), Some(1.9));
     assert_eq!(Attr::<StringAttr<5>>::limit(), Some(5));
@@ -68,7 +68,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let found = Event::find(saved.id, db).await?;
     assert_eq!(found.starts_at.map(|t| t.nanosecond()), Some(123_000_000));
     assert_eq!(found.title.as_deref(), Some("untitled"));
-    assert_eq!(found.score.map(|s| s.0), Some(500.0));
+    assert_eq!(found.score.map(|s| s.0), Some(500));
     Ok(())
 }
 

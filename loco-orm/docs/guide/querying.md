@@ -5541,9 +5541,9 @@ pub struct Event {
     pub score: Option<Attr<IntegerAttr<f64>>>,
     pub label: Option<Attr<StringAttr<5>>>,
 }
-assert_eq!(Event::new().attribute(Event::score).map(|s| s.0), Some(500.0));
+assert_eq!(Event::new().attribute(Event::score).map(|s| s.0), Some(500));
 let event = Event::new().score(Attr::<IntegerAttr<f64>>::cast("1.9").unwrap());
-assert_eq!(event.attribute(Event::score).map(|s| s.0), Some(1.0));
+assert_eq!(event.attribute(Event::score).map(|s| s.0), Some(1));
 ```
 
 Not built (known gaps): `attribute_names` listing the transients, in-place mutation of an attribute (`<<`), array and range

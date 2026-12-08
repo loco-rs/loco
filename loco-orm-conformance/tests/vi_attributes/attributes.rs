@@ -51,13 +51,13 @@ async fn attributes__test_overloaded_properties_save() {
         .overloaded_float(Attr::cast("2.2").unwrap())
         .create(&tx)
         .await
-        .unwrap();
+        .expect("ok");
     let data = ViOverloaded::query()
         .order_by(ViOverloaded::id.desc())
         .first(&tx)
         .await
         .unwrap()
-        .unwrap();
+        .expect("ok");
     check("L58", &data.overloaded_float.as_ref().map(|a| a.0));
     check("L59", &class(Attr::<IntegerAttr<f64>>::class()));
     let plain = ViUnoverloaded::query()
@@ -65,7 +65,7 @@ async fn attributes__test_overloaded_properties_save() {
         .first(&tx)
         .await
         .unwrap()
-        .unwrap();
+        .expect("ok");
     check("L60", &plain.overloaded_float.as_ref().map(|a| a.0));
     check("L61", &class(Attr::<FloatAttr>::class()));
 }
@@ -220,13 +220,13 @@ async fn attributes__test_attributes_not_backed_by_database_columns_are_not_dirt
 async fn attributes__test_attributes_not_backed_by_database_columns_are_always_initialized() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    ViOverloaded::new().create(&tx).await.unwrap();
+    ViOverloaded::new().create(&tx).await.expect("ok");
     let model = ViOverloaded::query()
         .order_by(ViOverloaded::id.desc())
         .first(&tx)
         .await
         .unwrap()
-        .unwrap();
+        .expect("ok");
     check("L316", &model.non_existent_decimal);
     let changed = model.change().non_existent_decimal("123");
     check("L318", &changed.attribute(ViOverloaded::non_existent_decimal));
@@ -237,13 +237,13 @@ async fn attributes__test_attributes_not_backed_by_database_columns_return_the_d
 ) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    ViChildDefault::new().create(&tx).await.unwrap();
+    ViChildDefault::new().create(&tx).await.expect("ok");
     let model = ViChildDefault::query()
         .order_by(ViChildDefault::id.desc())
         .first(&tx)
         .await
         .unwrap()
-        .unwrap();
+        .expect("ok");
     check("L328", &model.non_existent_decimal);
 }
 

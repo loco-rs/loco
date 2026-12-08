@@ -38,8 +38,8 @@ async fn date_time_precision__test_datetime_precision_is_truncated_on_assignment
     let foo = ViFooP0P6::new().created_at(time).updated_at(time);
     check("L39", &foo.attribute(ViFooP0P6::created_at).map(|t| t.nanosecond()));
     check("L40", &foo.attribute(ViFooP0P6::updated_at).map(|t| t.nanosecond()));
-    let saved = foo.create(m.db()).await.unwrap();
-    let foo = ViFooP0P6::find(saved.id, m.db()).await.unwrap();
+    let saved = foo.create(m.db()).await.expect("ok");
+    let foo = ViFooP0P6::find(saved.id, m.db()).await.expect("ok");
     check("L45", &foo.created_at.map(|t| t.nanosecond()));
     check("L46", &foo.updated_at.map(|t| t.nanosecond()));
 }
@@ -51,8 +51,8 @@ async fn date_time_precision__test_no_datetime_precision_isnt_truncated_on_assig
     let foo = ViFooNoPrecision::new().created_at(time).updated_at(time);
     check("L58", &foo.attribute(ViFooNoPrecision::created_at).map(|t| t.nanosecond()));
     check("L59", &foo.attribute(ViFooNoPrecision::updated_at).map(|t| t.nanosecond()));
-    let saved = foo.create(m.db()).await.unwrap();
-    let foo = ViFooNoPrecision::find(saved.id, m.db()).await.unwrap();
+    let saved = foo.create(m.db()).await.expect("ok");
+    let foo = ViFooNoPrecision::find(saved.id, m.db()).await.expect("ok");
     check("L64", &foo.created_at.map(|t| t.nanosecond()));
     check("L65", &foo.updated_at.map(|t| t.nanosecond()));
 }
@@ -68,8 +68,8 @@ async fn date_time_precision__test_formatting_datetime_according_to_precision() 
     let date = NaiveDate::from_ymd_opt(2014, 8, 17)
         .and_then(|d| d.and_hms_micro_opt(12, 30, 0, 999_999))
         .expect("a valid time");
-    ViFooP0P4::new().created_at(date).updated_at(date).create(m.db()).await.unwrap();
-    let found = ViFooP0P4::filter(ViFooP0P4::created_at.eq(date)).first(m.db()).await.unwrap();
+    ViFooP0P4::new().created_at(date).updated_at(date).create(m.db()).await.expect("ok");
+    let found = ViFooP0P4::filter(ViFooP0P4::created_at.eq(date)).first(m.db()).await.expect("ok");
     let record = |foo: &ViFooP0P4| {
         let stamp =
             |t: Option<NaiveDateTime>| t.map(|t| t.format("%Y-%m-%dT%H:%M:%S%.6fZ").to_string());
@@ -83,7 +83,7 @@ async fn date_time_precision__test_formatting_datetime_according_to_precision() 
         "L103",
         &ViFooP0P4::filter(ViFooP0P4::updated_at.eq(date)).count(m.db()).await.unwrap(),
     );
-    let foo = found.unwrap();
+    let foo = found.expect("ok");
     let (created, updated) = (foo.created_at.unwrap(), foo.updated_at.unwrap());
     check("L104", &created.and_utc().timestamp());
     check("L105", &ruby_to_s(created));
@@ -126,12 +126,12 @@ async fn date_time_precision__test_formatting_datetime_according_to_precision_us
         .and_then(|d| d.and_hms_micro_opt(12, 30, 0, 999_999))
         .expect("a valid time")
         .and_utc();
-    ViFooTz::new().created_at(date).updated_at(date).create(m.db()).await.unwrap();
-    let found = ViFooTz::filter(ViFooTz::created_at.eq(date)).first(m.db()).await.unwrap();
+    ViFooTz::new().created_at(date).updated_at(date).create(m.db()).await.expect("ok");
+    let found = ViFooTz::filter(ViFooTz::created_at.eq(date)).first(m.db()).await.expect("ok");
     let stamp = |t: Option<chrono::DateTime<chrono::Utc>>| {
         t.map(|t| t.format("%Y-%m-%dT%H:%M:%S%.6fZ").to_string())
     };
-    let foo = found.unwrap();
+    let foo = found.expect("ok");
     check(
         "L142",
         &serde_json::json!({
