@@ -1386,14 +1386,6 @@ See `research/orm-eval/state/decisions/D215.md`.
 
 See `research/orm-eval/state/decisions/D217.md`.
 
-## D217
-
-See `research/orm-eval/state/decisions/D217.md`.
-
-## D218
-
-See `research/orm-eval/state/decisions/D218.md`.
-
 ## D218
 
 See `research/orm-eval/state/decisions/D218.md`.
