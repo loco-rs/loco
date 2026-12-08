@@ -384,9 +384,6 @@ pub struct ViOverloaded {
     pub ends_at: Option<NaiveDateTime>,
     #[transient(decimal)]
     pub non_existent_decimal: Option<Decimal>,
-    /// An attribute no column backs, typed by an `AttributeType`.
-    #[transient]
-    pub note: Option<Attr<StringAttr<5>>>,
 }
 
 /// `UnoverloadedType`: the same table with its columns as they are; the float casts text as a
