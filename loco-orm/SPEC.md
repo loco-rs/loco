@@ -1225,7 +1225,7 @@ model's constants: `foreign_key = field` (on `belongs_to`: a field of self; on
 not the primary key), `source = relation` and `source_type = Model` (for `through`, on
 `has_one` as on `has_many`; D99, guide section 41),
 `order_by = expr`, `distinct`, `counter_cache = field` (on `belongs_to`), `touch`,
-`dependent = delete | delete_all | nullify | restrict` (on `has_*`, §6.6).
+`dependent = delete | delete_all | nullify | restrict | restrict_with_error` (on `has_*`, §6.6; `restrict_with_error` answers `Err(Error::Validation)` carrying Rails' base message, D392).
 `scope = <fn(Query<Target>) -> Query<Target>>` (D101) is a closure or a named function:
 `filter`, `order_by` and `distinct` are kept; `limit`, `offset`, joins and the like are `Unsupported`.
 It applies to the rows the link reaches in every consumer: `join` (in the `ON`, where order is
@@ -3483,3 +3483,6 @@ A statement that would bind more than `SqlDialect::BIND_LIMIT` variables (the dr
 ### 4.9.3 App-defined column coders (D396)
 
 `Coded<C>` is a `text` column read and written by the app's own `Codec` (`dump(&Value) -> Option<String>`, `load(Option<&str>) -> Result<Value, String>`): Rails' `serialize :x, coder: C` and a custom attribute type over a text column. A `None` dump writes SQL NULL; a `load` error is a decode error that names the column. The model field is `Option<Coded<C>>`, the value is `.0`; the column compares and binds as text. Dumping runs when the statement is built, so an assignment alone never calls the coder.
+### 4.9.2 Drafts from a record and table-name settings (D395)
+
+`Model::new_from(&record)` is a create shape holding every column but the key and the record timestamps (Rails `dup`); the create shape is `Clone`. A column whose value equals its `#[column(initial = f)]` is not a change of a new record (`will_save_change_to`). `#[model(table_prefix = "..", table_suffix = "..", singular)]` shape the derived table name (`<prefix><name><suffix>`, `singular` keeps the singular); an explicit `table = ".."` is used as written. `Callbacks::before_write_in(draft, op, db)` is a `before_create`/`before_update` that receives a `Primary` executor and may write other rows; an `Err` stops the write, and a hooked update inside a transaction runs in a savepoint so the hook's rows go back with it.

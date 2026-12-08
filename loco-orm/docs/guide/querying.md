@@ -2802,6 +2802,7 @@ The rules are Rails' (`assign_nested_attributes_for_*`):
 Not provided: nested attributes on `has_and_belongs_to_many` (H1), nested attributes of nested
 attributes (`parts_attributes: [{trinkets_attributes: ..}]`), a `limit` that is a method or a
 proc, and `reject_if` that reads the owner (its parameter is the record's params).
+
 ## 61. Single-table inheritance, second pass: associations, `widen`, bulk writes
 
 A subtype's `type IN (..)` is part of every link that reaches it: `Keeper::hounds` as a join, a
@@ -2823,6 +2824,7 @@ Mutt::insert_many([Mutt::new().name("Bulk")]).run(&tx).await?;          // kind 
 
 `widen` to a model over another table is `Error::Configuration` when the query runs. The tested
 version is `guide_sti_associations` in `loco-orm/tests/t3_features.rs`.
+
 ## 62. Callback chains
 
 `#[model(callbacks)]` plus `impl Callbacks for Note` is where the application joins a write. Besides
@@ -2883,6 +2885,7 @@ club.assoc(Club::members)
 On a `has_many … through`, `replace` links a target listed twice twice (Rails does) and adds only the missing links; on a habtm it links it once. `clear` and
 `delete_all` on a `has_many` whose child keeps a counter cache move the owner's counter. The
 tested version is `guide_example` in `loco-orm/tests/c2_features.rs`.
+
 ## 64. Schema dump and database tasks
 
 `Db::dump_schema` reads the database back as migration source. The same call works on SQLite
@@ -2919,6 +2922,7 @@ DatabaseTasks::create(&DbConfig::primary("sqlite://db/dev.sqlite3?mode=rwc")).aw
 ```
 
 The tested version is `guide_dump` and `tasks` in `loco-orm/tests/x1_features.rs`.
+
 ## 65. Batches as relations, and queries that load in the background
 
 `in_batches(of)` walks a query in key order and hands each batch over as a *relation*, so a
@@ -3480,6 +3484,7 @@ PriceEstimate::filter(PriceEstimate::estimate_of.any_of([treasure.id.into(), car
 ```
 
 `tests/r4_features.rs` runs this page on SQLite and Postgres (`guide_inline_and_grouped`).
+
 ## 80. `destroy` on a has_many collection (H4, D176)
 
 Rails' `firm.clients.destroy(client)`, `.destroy([a, b])` and `.destroy_all` are `destroy`, `destroy_many`
@@ -3543,6 +3548,7 @@ let both = board.related(Board::all_entries).all(db).await?; // default_scope sk
 column, one statement finds them, `NotFound` when one has no row. `related` writes the owner's key first and the links' scopes after it, as Rails does.
 
 `tests/t4_features.rs` runs this page on SQLite and Postgres (`guide_through_keys`).
+
 ## 83. Finder recipes: self-joins, raw finders, membership (Q6, D180)
 
 Recipes for `finder_test.rb` rows; no new API.
@@ -3611,6 +3617,7 @@ let rows = Comment::query()
 
 `tests/r5_features.rs` runs this page on SQLite and Postgres (`guide_select_state`, `guide_from_query`,
 `guide_create_or_find_by_scope`).
+
 ## 85. Counting and listing over an eager load (C3, D183)
 
 Rails' `Post.includes(:comments).order("comments.id").count` is one statement that counts posts, not joined rows, and
@@ -3627,6 +3634,7 @@ Shop::query().left_join(Shop::items).distinct().count(db).await?; // 2
 ```
 
 `tests/c3_features.rs` runs this page on SQLite and Postgres (`guide_eager_counts`).
+
 ## 86. A delete with dependents is all or nothing (B2, D184)
 
 Rails' `destroy` runs the owner's `DELETE` and its `dependent:` children in one transaction: a
@@ -3737,6 +3745,7 @@ renamed.delete(db).await?;
 (`has_many`, `has_one`, `belongs_to`), `reset_pk_sequence` and Rails' `query_constraints`
 declaration are not built: they are compile errors, not silent single-column queries.
 `tests/d187_features.rs` runs this page on SQLite and Postgres (`guide_composite_keys`).
+
 ## 90. Dependent cascades that come back, and batches with a bound (G2, D188)
 
 A `has_one` with `dependent = delete` whose child has a `belongs_to` with `dependent = delete` back to
@@ -3764,6 +3773,7 @@ landlord.delete(db).await;            // Err(NotFound { model: "User" })
 Rails' `find_in_batches(start:, finish:)` is `in_batches(load: true)` yielding each batch's rows: a bound on
 the walk is `in_batches(n).load(true).start(key).finish(key)`, and `batch.rows()` holds the batch.
 `find_each` and `find_in_batches` take no bound and answer in key order. Over a composite key (§89) the walk orders by every key column and a batch's relation reads `(a = ? AND b = ?) OR ..`.
+
 ## 91. An explicit lock version, `touch` on a polymorphic reference, stamps before hooks (LT, D189)
 
 Rails lets a record say which lock version the row must hold (`car.lock_version = 42; car.save`):
@@ -3897,6 +3907,7 @@ impl Callbacks for Note {
     }
 }
 ```
+
 ## 95. `unscope` of annotations and grouping, `HAVING` on a plain query (SC, D193)
 
 `unscope(Clause::Annotate)` takes the `annotate` comments off a query (Rails `unscope(:annotate)`),
@@ -3915,6 +3926,7 @@ let rows = Item::query().group_by(Item::name).unscope_group().all(db).await?;
 ```
 
 `tests/sc_default_load_features.rs` runs this page on SQLite and, with `ORM_PG_URL`, on PostgreSQL.
+
 ## 96. A through writer reads its link with the link's scope (NA, D194)
 
 `has_one :club, through: :current_membership` where `current_membership` is `has_one
@@ -3969,6 +3981,7 @@ owner, so a nested load reads that row's relations only: `Author::query().with(A
 decodes the newest post's comments, not every post's.
 
 `tests/ij_features.rs` runs this page on SQLite and Postgres (`guide_join_page`), with the statements as sent snapshotted.
+
 ## 98. `excluding`, `in_order_of`, and a composite-key bulk delete (RQ, D196)
 
 `excluding` leaves records out (Rails `excluding` / `without`): `id != ?` for one, `id NOT IN (..)`
@@ -4002,6 +4015,7 @@ value: `DELETE FROM t WHERE (a, b) IN (SELECT a, b FROM t JOIN ..)`. A grouped q
 (`group_by(..).having(..)`) has `delete_all` too.
 `tests/rq_features.rs` runs this page on SQLite and Postgres (`guide_excluding_page`,
 `guide_in_order_of_page`, `guide_composite_delete_page`).
+
 ## 99. Counters on a polymorphic reference, merged `from` and aliased joins (CD, D197)
 
 A polymorphic `belongs_to` keeps its parents' count column too: `counter_cache = col` on the
@@ -4286,6 +4300,7 @@ columns, and `clear` on a `belongs_to` keeps a column the owner's own key shares
 primary-key column when the target is nil). A writer on a `through` relation over a composite link is
 `Error::Unsupported`; `query_constraints` stays the model's `key = (..)` declaration (D187).
 `tests/cr_features.rs` runs this page on SQLite and Postgres (`guide_composite_relations`).
+
 ## 109. A preloader over rows you hold, and an optional polymorphic reference (PL, D207)
 
 `Query::preload` (§87) loads a query's relations for rows already in hand. `Preloader` is the same call without a query (Rails `Preloader.new(records:, associations:, available_records:).call`), and a relation can be given target rows that stand in for the statement:
@@ -4400,6 +4415,7 @@ and before anything is written, with `Owner::New` and `Member::New` (a stored re
 record that was attached as a create shape and not saved yet (Rails `post.people.delete(built)`).
 
 `tests/au_features.rs` runs this page on SQLite and Postgres (`guide_example` and the checks around it), with the statements as sent snapshotted.
+
 ## 114. A table read twice by `eager_load`, and joins inside relation scopes (JS, D214)
 
 `eager_load(rel)` joins the target under its own table name, so a relation whose target is the
@@ -4525,6 +4541,7 @@ s.add_index("posts", ["title"]).unique().where_("deleted_at IS NULL");
 
 `tests/so_features.rs` runs this page on SQLite and Postgres (`guide_soft_delete`), and
 `tests/ui/so_*.rs` are the compile-fail probes.
+
 ## 116. Transaction options, timeouts, lazy transactions (TO, D216)
 
 `Db::transaction_with(options, block)` and `Db::begin_with(options)` take a `TxOptions`. The
@@ -4581,6 +4598,7 @@ sends it now. A block that joins its parent in Rails is the parent's handle here
 want undone separately is `tx.transaction(..)`.
 
 `tests/to_features.rs` runs this page on SQLite and PostgreSQL (`guide_options_page`).
+
 ## 117. Default scopes, `create_with`, `rewhere`, `unscope` and `extending` (DS, D217)
 
 The relation surface of Rails is a handful of methods on one value. Here each is a method on
@@ -4692,6 +4710,7 @@ post.assoc(Post::comments).find_most_recent(db).await?;   // another relation's 
 ```
 
 `tests/hb_features.rs` runs this page on SQLite and Postgres (`guide_reflection_page`).
+
 ## 119. Rows that cannot be written, values that tidy themselves, tokens, and touches that wait (RR, D219)
 
 Five Rails record features that a record-as-value model can state in types.
@@ -4839,6 +4858,7 @@ shape.validate_children(Owner::pets.holding(&pets))?;           // a new one
 
 A failure is filed under the relation: `is invalid`, `too_short`, `too_long`. A `Graph` checks `size(..)`
 over what is attached when it validates. `declarative_children` in `tests/va_features.rs` runs it.
+
 ## 121. Model-level validation, `valid()` and `validates_associated` (VA, D221)
 
 `#[model(validate = f)]` is Rails' `validate :check`: a function over the whole record, for a rule that
@@ -4922,6 +4942,7 @@ without a key, as Rails' readers do.
 
 `tests/hc_features.rs` runs this page on SQLite and Postgres (`guide_nested_habtm`,
 `guide_set_ids`, `guide_foreign_type`, `aggregates_and_counter_caches_and_keyless_targets_are_reflected`).
+
 ## 125. Conditional DDL, constraints, comments, bulk alters and table names in migrations (MG, D229)
 
 **`if_exists` / `if_not_exists`.** An index, a foreign key and a check already took them (§10.3). The
@@ -4995,6 +5016,7 @@ where it lives.
 `loco-orm/tests/mg_features.rs` runs this page on SQLite and PostgreSQL
 (`guide_conditional_ddl`, `guide_constraints`, `guide_comments`, `guide_validate_foreign_key`,
 `guide_bulk_change_table`, `guide_table_names_and_metadata`).
+
 ## 126. Query logs, annotate, the statement cache and index-aware uniqueness (QL, D230)
 
 **Query logs** are Rails' `ActiveRecord::QueryLogs`: a `/*key:value,..*/` comment on every statement of
@@ -5088,6 +5110,7 @@ statement, and the relation's own scope the last one, as it does for a joined re
 - `disable_joins` without `through` is a compile error.
 
 `tests/dj_features.rs` runs this page on SQLite and Postgres (`guide_page`).
+
 ## 128. Delegated types, typed events, and what Rails reads from strings (DT, D235)
 
 **`delegated_type`.** Rails' `delegated_type :entryable, types: %w[Message Comment]` is a polymorphic
@@ -5152,6 +5175,7 @@ touches `col` on the old and the new target. `RelationInfo::foreign_key_columns(
 column of a composite link; `query_constraints = (..)` on a relation does not compile, with Rails' own
 advice (use `foreign_key = (a, b)`). `tests/dt_features.rs` runs this page on SQLite and Postgres
 (`guide_delegated_page`).
+
 ## 129. Batches ordered per column, `explain`, a join inside `from_query` (BX, D236)
 
 A batch walk over a composite key gives each key column its own direction. `order(o)` is one
@@ -5196,6 +5220,7 @@ condition, the subquery's `WHERE`, then the outer `WHERE`.
 
 `tests/bx_features.rs` runs this page on SQLite and Postgres (`guide_batches`, `cursor_sql`,
 `composite_find_in_batches`, `custom_cursor`, `guide_explain`, `from_with_join`).
+
 ## 130. Index and enum renames, timestamp checks, extensions, virtual tables and more migration DDL (M2, D239)
 
 **Renaming an index.** `s.rename_index("posts", "old_idx", "new_idx")` (or `t.rename_index(..)` in
@@ -5259,6 +5284,7 @@ run only the migrations the closure accepts.
 `guide_validate_check_in_change_table`, `guide_virtual_tables`, `guide_include_index_reflects`,
 `guide_reference_key_type`, `guide_create_table_as`, `guide_force_cascade`, `guide_primary_key_prefix`,
 `guide_migration_filter`).
+
 ## 131. Dirty-tracking remainders, raw connections, optimizer hints and `LIKE` escapes (DY, D240)
 
 A record is a stored row; what Rails keeps in the record, loco-orm keeps in the changeset (`change()`)
@@ -5319,6 +5345,7 @@ an ordinary link, and `foreign_key_columns(rel)` every column of a composite one
 
 `tests/dy_features.rs` runs this page on SQLite and Postgres (`guide_rekey`, `guide_rolled_back`,
 `guide_raw_connection`, `guide_hints_and_like`).
+
 ## 132. Signed ids and `generates_token_for` (SG, D241)
 
 Rails' `signed_id` and `generates_token_for` hand out a short string that names a record and can
@@ -5434,70 +5461,6 @@ whole rows where one column is expected (`where(id: subquery)` on a composite mo
 `tests/ck_features.rs` runs this page on SQLite and Postgres (`guide_composite_through`).
 
 
-## 142. Cache keys, `to_param` and secure passwords (BM, D255)
-
-A model declares Rails' `ActiveRecord::Integration` class attributes on `#[model(..)]`, so each is fixed per
-model (there is no class-level setting to flip in a test; a second model over the same table has the other
-setting). The timestamp a key reads is the largest non-NULL `#[timestamp(updated)]` field, in UTC:
-
-```rust,ignore
-#[model(table = "notes")]                                   // "notes/1-20260108123456123456"
-pub struct Note { pub id: Id<Note>, pub title: String, pub created_at: Timestamp, pub updated_at: Timestamp }
-
-#[model(table = "notes", cache_versioning, cache_timestamp_format = number, cache_key = "bm/notes")]
-pub struct VersionedNote { /* the same fields */ }
-
-note.cache_key();                  // "notes/1-20260108123456123456"
-versioned.cache_key();             // "bm/notes/1": stable
-versioned.cache_version();         // Some("20260108123456")
-versioned.cache_key_with_version() // "bm/notes/1-20260108123456"
-```
-
-A query has the same three, reading the database once (`SELECT COUNT(*), MAX(updated_at) FROM ..`, over a derived
-table when the query has a limit, an offset or `DISTINCT`). `collection_cache_versioning` makes the key stable and
-sends nothing; the version carries the size and the time. `load_keyed` keeps the rows, and then the key is read
-from them:
-
-```rust,ignore
-Note::query().cache_key(db).await?;                    // "notes/query-<md5 of the SQL>-2-20260108123456123456"
-Note::query().cache_key_with(Note::created_at, db).await?;   // another timestamp column of this model
-let rows = Note::query().load_keyed(db).await?;
-rows.cache_key();                                      // no statement
-```
-
-`to_param` is the key as text; `#[model(to_param = name)]` appends the name, parameterized and cut at 20
-characters on a hyphen, and a composite key joins its parts with `param_delimiter`:
-
-```rust,ignore
-#[model(table = "firms", to_param = name)]
-pub struct Firm { pub id: Id<Firm>, pub name: Option<String> }
-
-firm.to_param();                                      // "4-flamboyant-software"
-Order::query().build(Order::new().shop_id(1).id(123)).to_param();   // Some("1_123"); None until the key is set
-```
-
-`#[column(secure_password)]` marks the digest column (bcrypt, cost 12; `secure_password(cost = 4)` in tests). `digest` writes it and refuses a password over 72 bytes with a `TooLong` validation error, `authenticate` is Rails'
-`authenticate(password)`, and `authenticate_by` finds by the conditions and checks every password. Every password is checked; a stored digest costing more than 16 never matches. A missing or
-empty password answers `None` without a statement; a call with no conditions or no password does not compile:
-
-```rust,ignore
-#[model(table = "users")]
-pub struct User {
-    pub id: Id<User>,
-    pub token: String,
-    #[column(secure_password(cost = 4))] pub password_digest: Option<String>,
-    #[column(secure_password(cost = 4))] pub recovery_password_digest: Option<String>,
-}
-
-let user = User::new().token("t").password_digest(User::password_digest.digest("abc123").expect("72 bytes at most")).create(db).await?;
-User::password_digest.authenticate(&user, "abc123");            // Some(&user)
-User::query()
-    .authenticate_by(User::token.eq("t"), password(User::password_digest, "abc123"), db)
-    .await?;                                                     // Some(user)
-```
-
-`tests/bm_features.rs` runs this page on SQLite and Postgres (`guide_cache_keys_page`).
-
 ## 134. Default loads and default joins (SC, D246)
 
 Rails' `default_scope { includes(:comments) }` is a **default load list** here: the model names the
@@ -5538,6 +5501,7 @@ has a default scope puts the scope in the join's `ON`.
 (a read would no longer be whole rows): `default-scope-includes` (eager variant), `scope-select`.
 
 `tests/sc_default_load_features.rs` runs this page on SQLite and Postgres (`guide_sc_page`).
+
 ## 135. Partial records, a common table or a select read as the model's table, loaded `pluck` (MS, D247)
 
 Rails `select(:id, :body)` returns models with only those attributes; reading another one raises
@@ -5594,6 +5558,7 @@ let rows = Post::query()
 const of the column, and a NULL in a column typed NOT NULL is `Error::Decode`.
 
 `tests/ms_features.rs` runs this page on SQLite and Postgres (`guide_partial_records`, `guide_cte_as_table`).
+
 ## 136. Eager loading and preload statement shape (EP, D248)
 
 **A scope that reads the owner is preloaded one owner at a time.** Rails `has_many :posts_with_signature,
@@ -6109,6 +6074,70 @@ assert_eq!(Book::new().get(Book::status), Some(Status::Published));
 A label that stands for NULL (`enum :last_read, { forgotten: nil }`) is `Option::None`; the oracle prints it as
 the label, and this crate prints `None`.
 
+## 142. Cache keys, `to_param` and secure passwords (BM, D255)
+
+A model declares Rails' `ActiveRecord::Integration` class attributes on `#[model(..)]`, so each is fixed per
+model (there is no class-level setting to flip in a test; a second model over the same table has the other
+setting). The timestamp a key reads is the largest non-NULL `#[timestamp(updated)]` field, in UTC:
+
+```rust,ignore
+#[model(table = "notes")]                                   // "notes/1-20260108123456123456"
+pub struct Note { pub id: Id<Note>, pub title: String, pub created_at: Timestamp, pub updated_at: Timestamp }
+
+#[model(table = "notes", cache_versioning, cache_timestamp_format = number, cache_key = "bm/notes")]
+pub struct VersionedNote { /* the same fields */ }
+
+note.cache_key();                  // "notes/1-20260108123456123456"
+versioned.cache_key();             // "bm/notes/1": stable
+versioned.cache_version();         // Some("20260108123456")
+versioned.cache_key_with_version() // "bm/notes/1-20260108123456"
+```
+
+A query has the same three, reading the database once (`SELECT COUNT(*), MAX(updated_at) FROM ..`, over a derived
+table when the query has a limit, an offset or `DISTINCT`). `collection_cache_versioning` makes the key stable and
+sends nothing; the version carries the size and the time. `load_keyed` keeps the rows, and then the key is read
+from them:
+
+```rust,ignore
+Note::query().cache_key(db).await?;                    // "notes/query-<md5 of the SQL>-2-20260108123456123456"
+Note::query().cache_key_with(Note::created_at, db).await?;   // another timestamp column of this model
+let rows = Note::query().load_keyed(db).await?;
+rows.cache_key();                                      // no statement
+```
+
+`to_param` is the key as text; `#[model(to_param = name)]` appends the name, parameterized and cut at 20
+characters on a hyphen, and a composite key joins its parts with `param_delimiter`:
+
+```rust,ignore
+#[model(table = "firms", to_param = name)]
+pub struct Firm { pub id: Id<Firm>, pub name: Option<String> }
+
+firm.to_param();                                      // "4-flamboyant-software"
+Order::query().build(Order::new().shop_id(1).id(123)).to_param();   // Some("1_123"); None until the key is set
+```
+
+`#[column(secure_password)]` marks the digest column (bcrypt, cost 12; `secure_password(cost = 4)` in tests). `digest` writes it and refuses a password over 72 bytes with a `TooLong` validation error, `authenticate` is Rails'
+`authenticate(password)`, and `authenticate_by` finds by the conditions and checks every password. Every password is checked; a stored digest costing more than 16 never matches. A missing or
+empty password answers `None` without a statement; a call with no conditions or no password does not compile:
+
+```rust,ignore
+#[model(table = "users")]
+pub struct User {
+    pub id: Id<User>,
+    pub token: String,
+    #[column(secure_password(cost = 4))] pub password_digest: Option<String>,
+    #[column(secure_password(cost = 4))] pub recovery_password_digest: Option<String>,
+}
+
+let user = User::new().token("t").password_digest(User::password_digest.digest("abc123").expect("72 bytes at most")).create(db).await?;
+User::password_digest.authenticate(&user, "abc123");            // Some(&user)
+User::query()
+    .authenticate_by(User::token.eq("t"), password(User::password_digest, "abc123"), db)
+    .await?;                                                     // Some(user)
+```
+
+`tests/bm_features.rs` runs this page on SQLite and Postgres (`guide_cache_keys_page`).
+
 ## 143. Serialized documents: `serialize :content, type: Hash` (AT, D254)
 
 Rails' `serialize :content, type: Hash` reads a NULL column as `{}`, not as `nil`. `Json<T>` reads NULL as `None`;
@@ -6242,7 +6271,60 @@ assert_eq!(event.attribute(Event::score).map(|s| s.0), Some(1));
 Not built (known gap): array and range type objects. Not ported (R17): in-place mutation of an attribute (`<<`, SPEC §12.8),
 subclasses overriding a parent's attribute (`Class.new(Model)`), and time-zone-aware attributes (all times are UTC).
 
+## 147. `dependent = restrict_with_error` (AG, D392)
 
+Rails' `dependent: :restrict_with_error` refuses to destroy a parent that still has children and puts a message on the
+parent's `errors` instead of raising. Here the same option answers the destroy with `Err(Error::Validation)`; nothing is
+deleted, and the message is Rails' base error:
+
+```rust,ignore
+#[model(table = "firms")]
+#[has_many(clients: Client, dependent = restrict_with_error)]
+#[has_one(account: Account, dependent = restrict_with_error)]
+pub struct Firm { /* .. */ }
+
+let errors = firm.delete(db).await.unwrap_err().validation().unwrap();
+assert_eq!(
+    errors.full_messages(),
+    ["Cannot delete record because dependent clients exist"]
+); // has_one: "Cannot delete record because a dependent account exists"
+```
+
+`dependent = restrict` is unchanged (`Error::ForeignKeyViolation`, Rails' `DeleteRestrictionError`). On a `through`
+association the check runs on the target rows the join reaches, as for `restrict` (`tests/ag_features.rs` covers it). The relation name is humanized (`line_items` is
+`line items`). Not built: translating the message through I18n (see `i18n-messages` in GAPS-PP).
+
+## 150. Drafts from a record and table-name settings (D395)
+
+`Model::new_from(&record)` is Rails' `dup`: a create shape with the record's values, ready to change and
+create. The create shape is `Clone`, as a new Rails record is. A column equal to its
+`#[column(initial = f)]` value is not a change, so `will_save_change_to` answers as Rails does for a column
+default.
+
+```rust,ignore
+let copy = Developer::new_from(&developer).name("Bjorn");
+let saved = copy.create(db).await?;
+```
+
+Rails' `table_name_prefix`, `table_name_suffix` and `pluralize_table_names = false` are written on the model:
+
+```rust,ignore
+#[model(table_prefix = "test_", table_suffix = "_x")]   // test_categories_x
+pub struct Category { pub id: Id<Category> }
+#[model(singular)]                                      // category
+pub struct Category2 { pub id: Id<Category2> }
+```
+
+There is no run-time setter and a subclass does not inherit a prefix; an explicit `table = ".."` wins.
+
+A hook that writes other rows (`before_save { Book.create; throw :abort }`) is `Callbacks::before_write_in`; it gets an executor that can write, and an `Err` stops the save and, inside a transaction, takes the rows the hook wrote back:
+
+```rust,ignore
+async fn before_write_in<E: loco_orm::Primary>(_d: &mut Draft<'_, Self>, op: Op, db: &E) -> Result<()> {
+    Book::new().create(db).await?;
+    Err(Error::aborted::<Self>(op))
+}
+```
 
 ## 151. Trimming a model's JSON (serializable_hash, D396)
 

@@ -98,6 +98,138 @@ pub mod post_record {
     }
 }
 
+// ---- table-name settings (D395): `table_name_prefix`, `table_name_suffix`, `pluralize_table_names` ----
+
+/// `pluralize_table_names = false` on the whole hierarchy.
+pub mod tn_singular {
+    use loco_orm::prelude::*;
+
+    #[model(singular)]
+    pub struct Category {
+        pub id: Id<Category>,
+    }
+
+    #[model(singular)]
+    pub struct Smarts {
+        pub id: Id<Smarts>,
+    }
+
+    #[model(singular)]
+    pub struct CreditCard {
+        pub id: Id<CreditCard>,
+    }
+
+    #[model(singular)]
+    pub struct CreditCardPinNumber {
+        pub id: Id<CreditCardPinNumber>,
+    }
+
+    #[model(singular)]
+    pub struct CreditCardPinNumberCvvCode {
+        pub id: Id<CreditCardPinNumberCvvCode>,
+    }
+
+    #[model(singular)]
+    pub struct MasterCreditCard {
+        pub id: Id<MasterCreditCard>,
+    }
+
+    #[model(singular)]
+    pub struct Post {
+        pub id: Id<Post>,
+    }
+}
+
+/// `table_name_prefix = "test_"`.
+pub mod tn_prefix {
+    use loco_orm::prelude::*;
+
+    #[model(table_prefix = "test_")]
+    pub struct Category {
+        pub id: Id<Category>,
+    }
+}
+
+/// `table_name_prefix = "test_"` and `table_name_suffix = "_test"`.
+pub mod tn_prefix_suffix {
+    use loco_orm::prelude::*;
+
+    #[model(table_prefix = "test_", table_suffix = "_test")]
+    pub struct Category {
+        pub id: Id<Category>,
+    }
+}
+
+/// `table_name_suffix = "_test"`.
+pub mod tn_suffix {
+    use loco_orm::prelude::*;
+
+    #[model(table_suffix = "_test")]
+    pub struct Category {
+        pub id: Id<Category>,
+    }
+}
+
+/// Singular names with a prefix.
+pub mod tn_singular_prefix {
+    use loco_orm::prelude::*;
+
+    #[model(singular, table_prefix = "test_")]
+    pub struct Category {
+        pub id: Id<Category>,
+    }
+}
+
+/// Singular names with a prefix and a suffix.
+pub mod tn_singular_prefix_suffix {
+    use loco_orm::prelude::*;
+
+    #[model(singular, table_prefix = "test_", table_suffix = "_test")]
+    pub struct Category {
+        pub id: Id<Category>,
+    }
+}
+
+/// Singular names with a suffix.
+pub mod tn_singular_suffix {
+    use loco_orm::prelude::*;
+
+    #[model(singular, table_suffix = "_test")]
+    pub struct Category {
+        pub id: Id<Category>,
+    }
+}
+
+/// `CreditCard.table_name_prefix = "test_"`.
+pub mod tn_credit_card_prefix {
+    use loco_orm::prelude::*;
+
+    #[model(table_prefix = "test_")]
+    pub struct CreditCard {
+        pub id: Id<CreditCard>,
+    }
+}
+
+/// `CreditCard` with a prefix and a suffix.
+pub mod tn_credit_card_prefix_suffix {
+    use loco_orm::prelude::*;
+
+    #[model(table_prefix = "test_", table_suffix = "_test")]
+    pub struct CreditCard {
+        pub id: Id<CreditCard>,
+    }
+}
+
+/// `CreditCard` with a suffix.
+pub mod tn_credit_card_suffix {
+    use loco_orm::prelude::*;
+
+    #[model(table_suffix = "_test")]
+    pub struct CreditCard {
+        pub id: Id<CreditCard>,
+    }
+}
+
 // ---- cars and bulbs -------------------------------------------------------------------------
 
 /// `Car`: `has_many :bulbs`.
@@ -183,6 +315,12 @@ crate::ser_model!(BmPet);
 
 // ---- developers (`ignored_columns = %w(first_name last_name)`) --------------------------------
 
+/// `developers.salary` defaults to 70000 in the schema.
+#[must_use]
+pub const fn developer_salary() -> i32 {
+    70_000
+}
+
 /// `Developer`: `first_name` is an ignored column, so the model does not declare it.
 #[model(table = "developers")]
 #[has_and_belongs_to_many(
@@ -194,7 +332,7 @@ crate::ser_model!(BmPet);
 pub struct BmDeveloper {
     pub id: Id<BmDeveloper>,
     pub name: Option<String>,
-    #[column(default)]
+    #[column(default, initial = developer_salary)]
     pub salary: Option<i32>,
     pub firm_id: Option<i64>,
     pub mentor_id: Option<i32>,

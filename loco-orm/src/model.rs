@@ -9,7 +9,7 @@ use crate::ast::Node;
 use crate::driver::Row;
 pub use crate::error::Op;
 use crate::error::{Error, Result};
-use crate::exec::{Executor, Suits, WriteKind};
+use crate::exec::{Executor, Primary, Suits, WriteKind};
 use crate::expr::IntoCond;
 use crate::load::{LoadSet, Relation};
 use crate::query::{Page, Query};
@@ -229,6 +229,13 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     const NORMALIZES: bool = false;
 
+    /// `#[column(initial = f)]`: what a new record holds before anything is set (Rails
+    /// `column_defaults`); a value equal to it is not a change.
+    #[doc(hidden)]
+    fn __initial() -> Vec<(&'static str, Bind)> {
+        Vec::new()
+    }
+
     /// `#[column(normalize = f)]`: the value `f` makes of what is written to `column`.
     #[doc(hidden)]
     fn __normalize(_column: &str, bind: Bind) -> Bind {
@@ -254,11 +261,19 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         Ok(())
     }
     #[doc(hidden)]
+    fn __before_write_in<E: Primary>(
+        _draft: &mut Draft<'_, Self>,
+        _op: Op,
+        _db: &E,
+    ) -> impl Future<Output = Result<()>> + Send {
+        async { Ok(()) }
+    }
+    #[doc(hidden)]
     fn __before_delete(&self) -> Result<()> {
         Ok(())
     }
     #[doc(hidden)]
-    fn __before_delete_in<E: Executor>(&self, _db: &E) -> impl Future<Output = Result<()>> + Send {
+    fn __before_delete_in<E: Primary>(&self, _db: &E) -> impl Future<Output = Result<()>> + Send {
         async { Ok(()) }
     }
     #[doc(hidden)]
@@ -570,6 +585,19 @@ pub trait Callbacks: Record {
         Ok(())
     }
 
+    /// [`before_create`](Self::before_create) / [`before_update`](Self::before_update) that may
+    /// read and write: it receives the executor the write runs on, so a hook can create or
+    /// look at other rows (`before_save { Book.create; throw :abort }`). An `Err` stops the
+    /// write; the rows the hook wrote are the caller's transaction to keep or roll back
+    /// (D395). Runs right after `before_create` / `before_update`.
+    fn before_write_in<E: Primary>(
+        _draft: &mut Draft<'_, Self>,
+        _op: Op,
+        _db: &E,
+    ) -> impl Future<Output = Result<()>> + Send {
+        async { Ok(()) }
+    }
+
     /// Stop or allow a delete.
     fn before_delete(&self) -> Result<()> {
         Ok(())
@@ -579,7 +607,7 @@ pub trait Callbacks: Record {
     /// runs on, so a hook can look at the record's associations (`raise unless students.empty?`)
     /// or other rows before the delete. An `Err` stops the delete and, with it, the transaction
     /// the call holds. Runs after `before_delete` and before the `before_destroy` chain (D252).
-    fn before_delete_in<E: Executor>(&self, _db: &E) -> impl Future<Output = Result<()>> + Send {
+    fn before_delete_in<E: Primary>(&self, _db: &E) -> impl Future<Output = Result<()>> + Send {
         async { Ok(()) }
     }
 
