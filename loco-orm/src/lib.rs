@@ -70,6 +70,7 @@ pub use exec::{
     TransactionKind, TransactionOutcome,
 };
 pub use exec::{AsDbError, Isolation, RawConnection, Retry, TxOptions};
+pub use exec::{exec_explain, inspect_binds, ExplainBind};
 pub use expr::{
     Alias, Array, Bits, Bound, Compare, Cond, Expr, Frame, JsonDoc, LikePattern, RawKey,
     RowCompare, Sort, Text, Window, sanitize_like,
@@ -85,7 +86,7 @@ pub use model::{
     Callbacks, Column, Draft, Keyed, Model, Op, Ordered, Record, Required, SoftDelete, StiWithin, Writable,
 };
 pub use query::{
-    exists, loaded_batches, not_exists, select, Batch, BatchOrder, Clause, Correlated, Grouped,
+    exists, loaded_batches, loaded_batches_by, not_exists, select, Batch, BatchOrder, Clause, Cursor, PrimaryKey, Correlated, Grouped,
     InQuery, Loaded, Loading, Locked, OrNew, Page, Query, Readonly, ReadonlyQuery, ScopeForCreate, Scoped, Select, TableAlias,
     Unscope,
 };

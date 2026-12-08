@@ -63,6 +63,8 @@ pub struct Hooks {
     tx_list: RwLock<Vec<TxHook>>,
     dep_list: RwLock<Vec<DepHook>>,
     dep_config: RwLock<DeprecatedAssociations>,
+    /// `ActiveRecord.error_on_ignored_order`: a batch walk over an ordered query fails.
+    error_on_ignored_order: std::sync::atomic::AtomicBool,
     /// Upsert conflict targets already checked against the table's unique indexes (D220):
     /// a target is read once per pool, and only a target that passed is kept.
     verified_targets: std::sync::Mutex<std::collections::HashSet<String>>,
@@ -89,6 +91,15 @@ impl Hooks {
             Ok(slot) => slot.clone(),
             Err(poisoned) => poisoned.into_inner().clone(),
         }
+    }
+
+    pub fn error_on_ignored_order(&self) -> bool {
+        self.error_on_ignored_order.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    pub fn set_error_on_ignored_order(&self, on: bool) {
+        self.error_on_ignored_order
+            .store(on, std::sync::atomic::Ordering::Relaxed);
     }
 
     pub fn target_verified(&self, key: &str) -> bool {

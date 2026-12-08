@@ -65,8 +65,7 @@ area = "arel"
 ruby = "test_backwards compatibility as can make a subselect"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "deferred(from-subquery)"
-tags = ["t1e:was:port"]
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_backwards_compatibility_from_ignores_strings_when_table_of_same_name_exists"
@@ -84,8 +83,7 @@ area = "arel"
 ruby = "test_backwards compatibility from should support any ast"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "deferred(from-subquery)"
-tags = ["t1e:was:port"]
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_backwards_compatibility_having_converts_strings_to_sqlliterals"
@@ -564,8 +562,7 @@ area = "arel"
 ruby = "test_joins can have a non-table alias as relation name"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "deferred(from-subquery)"
-tags = ["t1e:was:port"]
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_joins_joins_itself"

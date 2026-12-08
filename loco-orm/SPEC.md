@@ -1069,7 +1069,21 @@ batch. Builder: `start`, `finish`, `order(BatchOrder::Desc)`, `load(bool)`, `use
 unconstrained query batches by range (`SELECT key .. LIMIT 1 OFFSET of-1` finds each end), a
 constrained one by `IN`, as Rails does. Rows already in memory (a Rails `loaded?` relation) are
 sliced with `loaded_batches(rows, of, start, finish, order)`, no statement. The cursor is the
-model's key; a multi-column cursor and composite keys are not provided.
+model's key, one column or a composite key (D236): `orders([Asc, Desc])` gives each key column
+its own direction (`order(o)` is one for all; any other count is `Error::Configuration`), and
+`start` / `finish` / the next-batch bound are Rails' chain `a > ? OR a = ? AND b < ?`, strict on all
+but the last column and each in its column's direction. A walk over a query that has an order logs a
+`tracing` warning (target `loco_orm::batches`), or fails with `error_on_ignore(true)`;
+`loaded_batches_by(rows, of, start, finish, &[Asc, Desc])` slices loaded rows by a direction per
+column. An invalid direction cannot be written (`BatchOrder` is an enum, §12 type-guaranteed:
+batch-order). `cursor(Post::title)` / `cursor((Post::author_id, Post::id))` (D236) walks by typed unique columns
+instead of the key; `start` / `finish` then take the column's value or the tuple of values (the
+arity is the type, so Rails' ":finish must contain one value per cursor column" cannot be written).
+The columns must include the primary key or cover a full unique index read from the schema
+(partial and expression indexes do not count), else `Error::Configuration` with Rails' message.
+`Db::set_error_on_ignored_order(true)` is `ActiveRecord.error_on_ignored_order`: an ordered
+query then fails instead of warning, and a walk's own `error_on_ignore(..)` wins. `find_in_batches`
+is `in_batches(..).load(true)`. `Loaded::in_batches(of)` slices loaded rows with no executor.
 
 `load_async(db)` (D130) is Rails' `load_async`: it returns a `Loading` that is read with
 `get().await` / `wait().await`, with `is_scheduled()` (`scheduled?`), `is_loaded()`,
@@ -3041,7 +3055,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `merge`, `rewhere`, `only`, `and`, `or`, `unscope` | `q.merge(other)`, `q.merge_joined(other_model_query)`, `q.rewhere(cond)`, `q.only([Clause::..])`, `q.and(other)`, `q.or(other)`, `unscope(..)` (D118, D109) | shipped | a later equality on a column replaces earlier conditions on it, as Rails' `WhereClause#merge`; `and` / `or` take queries that differ only in their conditions, else `Error::Configuration` |
 | `regroup`, `extending` | `grouped.regroup(keys)`; `extending(Module)` has no framework API: it is a trait the application implements for `Query<M, S, L>` and brings into scope | shipped (`regroup`); documented pattern (`extending`) | the module is chosen at compile time; `relation.is_a?(Module)` and `extending_values` of a run-time module have no typed form, and an extension that overrides a relation method (`destroy_all`) is a gap (`extension-override`) (D217) |
 | `find_by_sql`, `select_all` / `DB::select` | `raw::query(..)` | shipped |  |
-| `explain` | `.explain(&db)` | planned (deferred: explain) |  |
+| `explain` | `.explain(&db)` | shipped (D236) | `EXPLAIN for: <sql> [["$1", v], ..]` and the dialect's plan (SQLite `EXPLAIN QUERY PLAN`, PostgreSQL `EXPLAIN`); `exec_explain(dialect, queries, plan)` writes Rails' text for given statements and plans |
 | `find_each` / `chunk`, `lazy` | `.find_each(n, &db, \|row\| ..)`, `.find_in_batches(n, &db, \|rows\| ..)` | shipped | keyset on the key, in key order; the block is async |
 | `second`, `third`, `offset(n).first` | `.nth(n, &db)` | shipped | zero-based, in key order |
 | `to_sql` | `.to_sql(dialect)` | shipped | the statement and its binds, not run |

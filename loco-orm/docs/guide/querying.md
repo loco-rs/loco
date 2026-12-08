@@ -5084,6 +5084,50 @@ statement, and the relation's own scope the last one, as it does for a joined re
 - `disable_joins` without `through` is a compile error.
 
 `tests/dj_features.rs` runs this page on SQLite and Postgres (`guide_page`).
+## 129. Batches ordered per column, `explain`, a join inside `from_query` (BX, D236)
+
+A batch walk over a composite key gives each key column its own direction. `order(o)` is one
+direction for every column; `orders([..])` is one per column (`order: [:asc, :desc]`). A different
+count is `Error::Configuration` before any statement is sent, and a direction that is not
+`BatchOrder::Asc` / `Desc` does not compile (Rails' `order: :invalid` is a runtime `ArgumentError`).
+
+```rust,ignore
+// (author_id, id) walked author ascending, id descending, two rows at a time.
+Book::query().in_batches(2).orders([BatchOrder::Asc, BatchOrder::Desc])
+    .each_record(&db, async |book| { /* .. */ Ok(()) }).await?;
+
+// `start:` and `finish:` are keys, inclusive, in walk order.
+Book::query().in_batches(2).orders([BatchOrder::Asc, BatchOrder::Desc])
+    .start((1, 2)).finish((2, 2)).load(true).all(&db).await?;
+```
+
+`cursor(Post::title)` or `cursor((Post::author_id, Post::id))` walks by other columns than the key:
+typed columns, whose `start` and `finish` are their values (a pair for two columns, so a missing half
+does not compile). The columns must include the primary key or cover a full unique index (a partial or
+expression index does not count), or the walk fails with `Error::Configuration` ("`:cursor` must include a
+primary key or other unique column(s)"). The indexes are read once per pool; `db.clear_schema_cache()`
+makes the next walk read them again after you change one.
+
+The condition for the next batch is Rails' own: `a > ? OR a = ? AND b < ?` (strict on every column
+but the last, each in its column's direction), on both databases. A query that carries an order of its
+own has it dropped by the walk, with a `tracing` warning (target `loco_orm::batches`); `error_on_ignore(true)`
+fails instead, and `db.set_error_on_ignored_order(true)` (`ActiveRecord.error_on_ignored_order`) makes that the
+default for every walk of the pool, `find_in_batches` included (it is `in_batches(..).load(true)`). Rows already loaded are cut in memory with `loaded.in_batches(of)` (no executor is taken, so no statement can be
+sent; `.start(..)`, `.finish(..)`, `.orders([..])`, `.all()`), or `loaded_batches_by(rows, of, start, finish, &[..])`.
+
+`query.explain(&db)` is `Relation#explain`: `EXPLAIN for: <sql> [["$1", "David"]]`, a newline, then the
+database's plan (SQLite `EXPLAIN QUERY PLAN`, `id|parent|notused|detail` per row; PostgreSQL `EXPLAIN`,
+pretty-printed as Rails does: `QUERY PLAN` centred over a dash rule two wider than the longest line, each plan
+line indented one space, an `(N rows)` footer).
+Binds are named by position because a bound value carries no column name. `exec_explain(dialect, queries, plan)`
+writes the same text for `(sql, binds)` pairs you collected (for instance from an `ExplainRegistry`) and
+a function that answers each plan; `ExplainBind::new("wadus", Value::I32(1))` prints `[["wadus", 1]]`.
+
+`from_query` keeps the order of binds when its subquery has a join and conditions of its own: the join's
+condition, the subquery's `WHERE`, then the outer `WHERE`.
+
+`tests/bx_features.rs` runs this page on SQLite and Postgres (`guide_batches`, `cursor_sql`,
+`composite_find_in_batches`, `custom_cursor`, `guide_explain`, `from_with_join`).
 ## 130. Index and enum renames, timestamp checks, extensions, virtual tables and more migration DDL (M2, D239)
 
 **Renaming an index.** `s.rename_index("posts", "old_idx", "new_idx")` (or `t.rename_index(..)` in
