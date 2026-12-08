@@ -1465,3 +1465,7 @@ See `research/orm-eval/state/decisions/D390.md` (coordinator): `scripts/orm/prec
 ## D391
 
 Coordinator: `scripts/orm/precheck.sh` step `postgres_fresh_db` fails when it cannot recreate `orm_precheck` and would fall back to the shared `orm_test` (previously a warning under PASS; seen at 18:09 after a container restart stopped PostgreSQL). `ORM_PRECHECK_ALLOW_SHARED_DB=1` accepts the fallback deliberately. Reason: precheck exists to rule out stale-database false failures (D390), so silently testing against the shared database defeats it.
+
+## D393
+
+See `research/orm-eval/state/decisions/D393.md` (AH, wave 2): closed 4 gap rows (two autosave CPK `assign_ids`, `morph-custom-type`, `morph-custom-columns`); the remaining morph / association-scope / preload / inverse-of / eager-load rows stay gapped with their own reasons; `table-name-prefix` x4 listed as n/a candidates for TG.
