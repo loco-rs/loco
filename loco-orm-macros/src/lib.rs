@@ -686,7 +686,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             _ => {
                 return Err(Error::new(
                     meta.span(),
-                    "unknown `#[model]` option; expected `table = \"..\"`, `view`, `callbacks`, `crate = path`, `default_scope = f` or `key = none`",
+                    "unknown `#[model]` option; expected `table = \"..\"`, `view`, `callbacks`, `enumerate_columns`, `crate = path`, `default_scope = f` or `key = none`",
                 ));
             }
         }

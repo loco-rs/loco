@@ -136,6 +136,7 @@ reports drift instead.
 | `#[model(key = none)]` | table without a primary key: implements `Model` and `Writable`, not `Keyed`; a field named `id` is a plain column; `has_many` / `has_one` are refused | |
 | `#[model(view)]` | read-only view: implements `Model`, and `Keyed` only when a field is marked `#[key]` (a view never assumes `id`, as Rails' views); never `Writable`, so `new`, `insert_many`, setters, `change`, `update_all`, `delete_all` and `delete` do not compile | |
 | `#[model(callbacks)]` | the application provides `impl Callbacks for M` (§6.9); the old spelling `hooks` is a compile error naming `callbacks` (D158) | generated empty impl |
+| `#[model(enumerate_columns)]` | `to_sql_inline` lists every column (`"posts"."id", "posts"."title", ..`) where a full-column read is otherwise written `"posts".*` (Rails `enumerate_columns_in_select_statements`, D260); the statement sent is unchanged | off |
 | `#[model(crate = loco_rs::orm)]` | the path the generated code uses for the ORM; also `#[db_enum(crate = ..)]`, `#[sti_enum(crate = ..)]` and `migrations!(crate = ..; m1, m2)` (D158) | `::loco_orm` |
 | `#[model(validate = path::to::fn)]` | model-level validation `fn(&Validator<M>) -> ()` (§6.8) | none |
 | `#[belongs_to(..)]`, `#[has_one(..)]`, `#[has_many(..)]` | relations, §5.1; must follow `#[model]` | |
