@@ -182,6 +182,45 @@ fn derived_reads_a_select_as_a_table_of_its_own() {
     );
 }
 
+/// The comments per post as a select (the derived table `ms_tally` of a join).
+fn counts_select() -> loco_orm::Select<impl Sized, (i64, Id<Post>)> {
+    Comment::query().group_by(Comment::post_id).select((
+        loco_orm::sql::count().as_(Tally::n),
+        Comment::post_id.as_(Tally::post),
+    ))
+}
+
+#[test]
+fn join_derived_joins_a_select_under_the_shape_models_name() {
+    let inner = r#"(SELECT COUNT(*) AS "n", "ms_comments"."post_id" AS "post" FROM "ms_comments" GROUP BY "ms_comments"."post_id") AS "ms_tally""#;
+    let inner_sqlite = format!(r#"SELECT "ms_posts"."title" FROM "ms_posts" INNER JOIN {inner} ON "ms_tally"."post" = "ms_posts"."id" ORDER BY "ms_posts"."id" ASC"#);
+    snap(
+        "join_derived",
+        |d| {
+            Post::query()
+                .join_derived::<Tally, _, _, _>(counts_select(), Tally::post.eq(Post::id))
+                .order_by(Post::id.asc())
+                .select(Post::title)
+                .to_sql(d)
+        },
+        &inner_sqlite,
+        &inner_sqlite,
+    );
+    let left = format!(r#"SELECT "ms_posts"."title" FROM "ms_posts" LEFT JOIN {inner} ON "ms_tally"."post" = "ms_posts"."id" ORDER BY "ms_posts"."id" ASC"#);
+    snap(
+        "left_join_derived",
+        |d| {
+            Post::query()
+                .left_join_derived::<Tally, _, _, _>(counts_select(), Tally::post.eq(Post::id))
+                .order_by(Post::id.asc())
+                .select(Post::title)
+                .to_sql(d)
+        },
+        &left,
+        &left,
+    );
+}
+
 async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
@@ -271,6 +310,29 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(top, vec![2, 1]);
     let total = tally().select(sum(Tally::n)).one(db).await?;
     assert_eq!(total, Some(3));
+    // A select joined as a derived table: only the posts with comments, and their counts.
+    let counted = Post::query()
+        .join_derived::<Tally, _, _, _>(counts_select(), Tally::post.eq(Post::id))
+        .order_by(Post::id.asc())
+        .select((Post::title, Tally::n))
+        .all(db)
+        .await?;
+    assert_eq!(counted, vec![("one".to_owned(), 2), ("two".to_owned(), 1)]);
+    // A left join keeps the post without comments; its derived columns read as `None`.
+    let all = Post::query()
+        .left_join_derived::<Tally, _, _, _>(counts_select(), Tally::post.eq(Post::id))
+        .order_by(Post::id.asc())
+        .select((Post::title, Tally::n))
+        .all(db)
+        .await?;
+    assert_eq!(
+        all,
+        vec![
+            ("one".to_owned(), Some(2)),
+            ("two".to_owned(), Some(1)),
+            ("three".to_owned(), None),
+        ]
+    );
     // Two CTEs of one name with different definitions reach the database, which refuses them.
     let clash = Query::<Popular>::cte(
         Post::filter(Post::tags_count.gt(5)).select((Post::id, Post::title, Post::tags_count)),

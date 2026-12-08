@@ -1155,7 +1155,8 @@ at its own type with `get(C)`; a column the select did not name is `Error::Missi
 `MissingAttributeError`). `Query::from_cte(&cte)` attaches a common table and reads it as the model's own table
 (`FROM "cte" AS "model_table"`; Rails `with(..).from("cte AS table")`); `merge` takes it, and two CTEs of one name
 with different definitions are both sent (the database decides). `Query::<M>::derived(select)` reads a select as a
-derived table `FROM (..) AS "m_table"` for a shape model with columns of its own. `Loaded::pluck(col)` / `pick(col)`
+derived table `FROM (..) AS "m_table"` for a shape model with columns of its own. `Query::join_derived::<N, _, _, _>(select, cond)` / `left_join_derived` join a select as a derived table
+`JOIN (..) AS "n_table" ON ..` under the shape model `N` (the select's row is `N::Row`; the condition reads `N`'s columns; left join makes them `Option`). `Loaded::pluck(col)` / `pick(col)`
 read a loaded relation's rows, no statement.
 
 ### 4.12 Raw SQL
