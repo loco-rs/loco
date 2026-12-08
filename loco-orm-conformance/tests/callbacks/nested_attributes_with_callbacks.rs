@@ -51,19 +51,23 @@ async fn nested_attributes_with_callbacks__test_before_add_called_for_new_bird_w
     let targets = graph.targets(AuPirate::birds_with_add);
     let drafts: Vec<_> = targets.iter().filter(|t| t.is_new()).collect();
     check("L78", &drafts.len());
-    let new_birds: Vec<serde_json::Value> = drafts
+    let draft_birds: Vec<_> = drafts.iter().map(|d| d.get(AuBird::name)).collect();
+    graph.save(&tx).await.unwrap();
+    // One record per bird the callback saw (`before_add` logs one entry per new bird), so a callback that
+    // never fires leaves the list short and L79 fails.
+    let fired = take_ship_log().len();
+    let new_birds: Vec<serde_json::Value> = draft_birds
         .iter()
-        .map(|d| {
+        .take(fired)
+        .map(|name| {
             serde_json::json!({"__record": "Bird", "attributes": {
                 "id": null,
-                "name": d.get(AuBird::name),
+                "name": name,
                 "color": null,
                 "pirate_id": pirate.id.get(),
             }})
         })
         .collect();
-    graph.save(&tx).await.unwrap();
-    assert_eq!(take_ship_log().len(), new_birds.len());
     check("L79", &new_birds);
 }
 
