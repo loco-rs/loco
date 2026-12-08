@@ -70,10 +70,9 @@ async fn nested_attributes_with_callbacks__test_before_add_not_called_for_identi
         .save(&tx)
         .await
         .unwrap();
-    let after = AuBird::all()
-        .filter(AuBird::pirate_id.eq(pirate.id))
-        .order(AuBird::id.asc())
-        .load(&tx)
+    let after = AuBird::filter(AuBird::pirate_id.eq(pirate.id))
+        .order_by(AuBird::id)
+        .all(&tx)
         .await
         .unwrap();
     let new_birds: Vec<_> = after
@@ -106,10 +105,9 @@ async fn nested_attributes_with_callbacks__test_before_add_not_called_for_deleti
         .save(&tx)
         .await
         .unwrap();
-    let after = AuBird::all()
-        .filter(AuBird::pirate_id.eq(pirate.id))
-        .order(AuBird::id.asc())
-        .load(&tx)
+    let after = AuBird::filter(AuBird::pirate_id.eq(pirate.id))
+        .order_by(AuBird::id)
+        .all(&tx)
         .await
         .unwrap();
     let new_birds: Vec<_> = after
