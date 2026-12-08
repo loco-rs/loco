@@ -414,7 +414,7 @@ where
             Some(Dependent::DeleteAll) => {
                 delete_row::<R::Target, E>(child, db).await?;
                 if <R::Target as Model>::COUNTS {
-                    child.__count_parents(None, -1, db).await?;
+                    child.__count_parents(None, -1, false, db).await?;
                 }
             }
             _ => {
@@ -1271,7 +1271,7 @@ pub async fn remove_keyed_rows<J: Keyed + Writable, E: Executor>(
                 delete_row::<J, E>(row, db).await?;
                 // Rails' `delete_all` of join rows moves the counter the join keeps on the owner.
                 if J::COUNTS {
-                    row.__count_parents(None, -1, db).await?;
+                    row.__count_parents(None, -1, false, db).await?;
                 }
             }
         }

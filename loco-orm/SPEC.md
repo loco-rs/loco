@@ -815,7 +815,8 @@ joins any model on any condition whose scope is within the extended scope — th
 form for joins that have no foreign key (legacy tables, event tables). Joining a
 `through` relation (nested or not) emits one `INNER`/`LEFT` join per link of the chain,
 but only the target enters the scope; join an intermediate model itself to filter on
-it. Rails `eager_load` is `join(rel)` to filter plus `with(rel)` to load (D68.11). Only `INNER`
+it. `join_unscoped(rel)` is the same `INNER` join without the target's `default_scope` (an STI `type IN` and the soft-delete term stay; there is no `left_join_unscoped`, the unscoped join is always `INNER`); `related_unscoped(rel)` and `with(rel.unscoped())` do the same for a read and an include (D262, Rails `Klass.unscoped { Post.joins(:assoc) }`).
+Rails `eager_load` is `join(rel)` to filter plus `with(rel)` to load (D68.11). Only `INNER`
 and `LEFT` exist: `RIGHT` is a `LEFT` written backwards, `FULL` has no corpus use and is left out until one appears.
 
 A model joined to itself needs an alias, declared once:
@@ -1879,6 +1880,8 @@ separate feature (§5.1).
 ### 6.6.1 Queued parent touches (D262)
 
 `belongs_to(touch)` queues the parent's `UPDATE` (`Executor::__later`, keyed by table and key) in any transaction, savepoint or `Db::transaction` closure, when the parent has no callbacks to run; a harness's fixture transaction (which never commits) sends it with the write. Repeated touches of one parent are covered by one `UPDATE`, sent before the outer commit. Repeated touches of one parent that name different columns are one `UPDATE` with the union of the columns, stamped with the latest clock reading; a parent deleted in the transaction drops its queued touch. Without a transaction the touch is sent with the write.
+
+A `belongs_to` or `#[morph_to]` with both `touch` and `counter_cache` (`counter-touch-merge`, D262) is one `UPDATE` for the counter, the `updated_at` stamp, the named touch column and the parent's `#[lock_version]` bump (Rails' `update_counters(.., touch:)`): a create, a delete, or an update that moves the reference sends it for each parent it counts, and the touch of that write is not sent again. An update that moves no counter still touches alone. A parent with callbacks to run, or one inside `no_touching`, keeps the touch and the counter as two statements (touch first); a relation with a composite key keeps two statements.
 
 ### 6.7 Soft delete
 

@@ -371,6 +371,9 @@ pub struct HopScope {
     /// The `#[soft_delete]` column of the link's target: its `IS NULL` term is in `filter`
     /// and `with_deleted` / `only_deleted` know which term to lift (D215).
     pub soft: Option<&'static str>,
+    /// The terms the target's `default_scope` adds over its own `raw()` conditions: what
+    /// [`Deleted::Unscoped`] takes off the link.
+    pub unscopable: Vec<Node>,
 }
 
 /// What `with_deleted` / `only_deleted` ask of a relation's load or join (D215).
@@ -381,12 +384,24 @@ pub enum Deleted {
     With,
     /// Soft-deleted rows only: the target link reads `deleted_at IS NOT NULL`.
     Only,
+    /// Without the target's `default_scope` (Rails `Target.unscoped { .. }`): the terms
+    /// the default scope added leave the target link; the single-table-inheritance `type IN (..)`
+    /// and the soft-delete term stay, as `Model::unscoped` keeps them (D116, D215).
+    Unscoped,
 }
 
 /// Apply `deleted` to the links of a chain (D215).
 pub(crate) fn apply_deleted(hops: &mut [Hop], deleted: Option<Deleted>) {
     let Some(deleted) = deleted else { return };
     let last = hops.len().saturating_sub(1);
+    if deleted == Deleted::Unscoped {
+        if let Some(hop) = hops.last_mut() {
+            for term in std::mem::take(&mut hop.scope.unscopable) {
+                hop.scope.filter = hop.scope.filter.take().and_then(|f| f.without_term(&term));
+            }
+        }
+        return;
+    }
     for (at, hop) in hops.iter_mut().enumerate() {
         let Some(column) = hop.scope.soft else { continue };
         let live = Node::IsNull(Box::new(Node::column(hop.to_table, column)));
@@ -516,6 +531,13 @@ pub fn scope_last<M: Model, S>(hops: &mut [Hop], f: fn(Query<M>) -> Query<M, S>)
     }
 }
 
+/// Take the terms `M`'s `default_scope` adds off a select (`Target.unscoped { .. }`).
+pub(crate) fn lift_default_scope<M: Model>(ast: &mut SelectAst) {
+    for term in default_hop_scope::<M>().unscopable {
+        ast.filter = ast.filter.take().and_then(|f| f.without_term(&term));
+    }
+}
+
 /// The default scope of `M` as the scope of the link that reaches it (D109): every
 /// consumer of a relation (preload, join, `related`, `exists`, `dependent`) reads it.
 #[doc(hidden)]
@@ -524,7 +546,21 @@ pub fn default_hop_scope<M: Model>() -> HopScope {
     // A single-table-inheritance subtype's `type IN (..)` is part of `raw()`, so a link to it
     // reads the same condition in a preload, a join and a through hop (D126).
     let mut scope = if M::SCOPED {
-        hop_scope_of(M::__default_scope(Query::<M>::raw()).into_ast())
+        let mut scope = hop_scope_of(M::__default_scope(Query::<M>::raw()).into_ast());
+        let base = Query::<M>::raw()
+            .into_ast()
+            .filter
+            .map(Node::terms)
+            .unwrap_or_default();
+        scope.unscopable = scope
+            .filter
+            .clone()
+            .map(Node::terms)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|term| !base.contains(term))
+            .collect();
+        scope
     } else if M::STI || M::SOFT_DELETE.is_some() {
         hop_scope_of(Query::<M>::raw().into_ast())
     } else {
@@ -555,6 +591,7 @@ fn hop_scope_of(ast: SelectAst) -> HopScope {
         unorders: false,
         annotations: ast.annotations,
         soft: None,
+        unscopable: Vec::new(),
     }
 }
 
@@ -2354,6 +2391,14 @@ impl<R: Relation, N> Include<R, N> {
         self
     }
 
+    /// Load the target rows without the target's default scope (Rails `Target.unscoped { .. }`
+    /// around a preload or an eager load): the single-table-inheritance `type IN (..)` stays.
+    #[must_use]
+    pub const fn unscoped(mut self) -> Self {
+        self.deleted = Some(Deleted::Unscoped);
+        self
+    }
+
     /// Load only the target rows matching a condition.
     pub fn filter<C, I>(mut self, condition: C) -> Self
     where
@@ -3212,6 +3257,11 @@ pub trait RelationOps: Relation {
         P: IntoIterator<Item = Self::Target>,
     {
         Include::<Self, ()>::new().available(pool)
+    }
+
+    /// Load the target rows without the target's default scope (`Include::unscoped`).
+    fn unscoped(self) -> Include<Self, ()> {
+        Include::<Self, ()>::new().unscoped()
     }
 
     /// Load only the soft-deleted target rows (§6.7).

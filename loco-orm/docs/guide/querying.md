@@ -5753,7 +5753,16 @@ impl Callbacks for Lesson {
 
 `tests/aw_features.rs` runs this page on SQLite and Postgres (`guide_example`).
 
+### Joining without the target's default scope
 
+```rust,ignore
+// Rails: SpecialComment.unscoped { Post.joins(:special_comments) }
+let posts = Post::query().join_unscoped(Post::special_comments).all(db).await?;
+let comments = post.related_unscoped(Post::special_comments).all(db).await?;
+let eager = Post::query().with(Post::special_comments.unscoped()).all(db).await?;
+```
+
+The STI `type IN (...)` condition and the soft-delete term stay; only the target's `default_scope` filter comes off. `join_unscoped` is always an `INNER` join: there is no `left_join_unscoped`. `tests/t3_features.rs` (`unscoped_association`) runs this on SQLite and Postgres.
 
 ## 144. Write SQL, touches and the remaining STI rows (D262)
 
@@ -5765,7 +5774,9 @@ impl Callbacks for Lesson {
 
 **Queued parent touches.** In a transaction (a `Db::transaction` closure, a `transaction` block or a `begin_savepoint` guard) the `UPDATE` of a `belongs_to(touch)` parent is queued (Rails `touch_later`): several writes that touch one parent send one `UPDATE` before the outer commit, for a parent with no callbacks. A test harness's fixture transaction sends it with the write. Touches that name different columns are one `UPDATE` with their union and the latest stamp, and a parent deleted in the transaction is not touched.
 
-`tests/d262_features.rs` runs this page (`long_in_list_is_written_as_literals`, `unbounded_decimal_column_declares_numeric`, `parent_touches_in_a_block_are_one_update`).
+**Counter and touch in one `UPDATE`.** `belongs_to(topic, counter_cache = replies_count, touch)` (and `#[morph_to(.., counter_cache = c, touch = col)]`) keeps the count, the stamps and the lock in one statement: `UPDATE cars SET wheels_count = COALESCE(wheels_count, 0) + 1, lock_version = COALESCE(lock_version, 0) + 1, updated_at = ?, wheels_owned_at = ? WHERE id = ?`. A wheel update that does not move its car (`size = 42`) touches alone, as before; moving the reference counts and stamps both cars, one `UPDATE` each.
+
+`tests/d262_features.rs` runs this page (`long_in_list_is_written_as_literals`, `unbounded_decimal_column_declares_numeric`, `parent_touches_in_a_transaction_are_one_update`, `counter_and_touch_are_one_update`).
 
 ## 145. Reading a graph before it is saved
 

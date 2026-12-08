@@ -252,3 +252,96 @@ async fn parent_touches_in_a_transaction_are_one_update() {
         assert_eq!(board_updates(), before_plain + 2);
     }
 }
+
+// -- 6. a relation with `touch` and `counter_cache` is one `UPDATE` (counter-touch-merge) ----
+
+#[model(table = "d262_ct_topics")]
+pub struct CtTopic {
+    pub id: Id<CtTopic>,
+    #[column(default)]
+    pub replies_count: i32,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+    #[lock_version]
+    pub lock_version: i32,
+}
+
+#[model(table = "d262_ct_replies")]
+#[belongs_to(topic: CtTopic, foreign_key = topic_id, counter_cache = replies_count, touch)]
+pub struct CtReply {
+    pub id: Id<CtReply>,
+    pub topic_id: Option<Id<CtTopic>>,
+}
+
+#[tokio::test]
+async fn counter_and_touch_are_one_update() {
+    use std::sync::{Arc, Mutex};
+    for db in dbs("d262_counter_touch").await {
+        let (pk, ts) = match db.dialect() {
+            Dialect::Sqlite => ("INTEGER PRIMARY KEY AUTOINCREMENT", "TEXT"),
+            _ => ("bigserial PRIMARY KEY", "timestamp"),
+        };
+        for ddl in [
+            "DROP TABLE IF EXISTS d262_ct_replies".to_owned(),
+            "DROP TABLE IF EXISTS d262_ct_topics".to_owned(),
+            format!(
+                "CREATE TABLE d262_ct_topics (id {pk}, replies_count integer NOT NULL DEFAULT 0, \
+                 updated_at {ts} NOT NULL, lock_version integer NOT NULL DEFAULT 0)"
+            ),
+            format!("CREATE TABLE d262_ct_replies (id {pk}, topic_id bigint)"),
+        ] {
+            raw::execute(&ddl).run(&db).await.unwrap();
+        }
+        let a = CtTopic::new().create(&db).await.unwrap();
+        let b = CtTopic::new().create(&db).await.unwrap();
+
+        let seen = Arc::new(Mutex::new(Vec::<String>::new()));
+        let sink = Arc::clone(&seen);
+        db.on_statement(move |e| sink.lock().unwrap().push(e.sql().to_owned()));
+        // The `UPDATE`s of topics since the last call.
+        let updates = || {
+            std::mem::take(&mut *seen.lock().unwrap())
+                .into_iter()
+                .filter(|s| s.starts_with("UPDATE \"d262_ct_topics\""))
+                .collect::<Vec<_>>()
+        };
+        let state = |id| {
+            let db = &db;
+            async move {
+                let t = CtTopic::find(id, db).await.unwrap();
+                (t.replies_count, t.lock_version)
+            }
+        };
+
+        // Create: one `UPDATE` carries the counter, the stamp and the lock bump.
+        let reply = CtReply::new().topic_id(a.id).create(&db).await.unwrap();
+        let sent = updates();
+        assert_eq!(sent.len(), 1, "{sent:?}");
+        for part in ["replies_count", "updated_at", "lock_version"] {
+            assert!(sent[0].contains(part), "{part} in {}", sent[0]);
+        }
+        assert_eq!(state(a.id).await, (1, 1));
+
+        // An update that moves no counter touches alone (lock bumped once, no count).
+        reply.touch(&db).await.unwrap();
+        let sent = updates();
+        assert_eq!(sent.len(), 1, "{sent:?}");
+        assert!(!sent[0].contains("replies_count"), "{}", sent[0]);
+        assert_eq!(state(a.id).await, (1, 2));
+
+        // Moving the reference counts and stamps both parents, one `UPDATE` each.
+        let moved = reply.change().topic_id(b.id).update(&db).await.unwrap();
+        let sent = updates();
+        assert_eq!(sent.len(), 2, "{sent:?}");
+        assert!(sent.iter().all(|s| s.contains("updated_at") && s.contains("replies_count")), "{sent:?}");
+        assert_eq!(state(a.id).await, (0, 3));
+        assert_eq!(state(b.id).await, (1, 1));
+
+        // Delete: one `UPDATE`.
+        moved.delete(&db).await.unwrap();
+        let sent = updates();
+        assert_eq!(sent.len(), 1, "{sent:?}");
+        assert!(sent[0].contains("updated_at") && sent[0].contains("replies_count"), "{}", sent[0]);
+        assert_eq!(state(b.id).await, (0, 2));
+    }
+}
