@@ -222,6 +222,42 @@ impl Messages {
         out
     }
 
+    /// [`translate`](Self::translate) for the errors of a graph: an entry filed under
+    /// `relation.column` or `relation[i].column` is looked up in the scope of the relation's
+    /// target model (Rails: `activerecord.errors.models.<associated model>.blank`), every other
+    /// entry in the scope of the owner `R::Source` (D249). The entry keeps its name, so
+    /// `full_messages` still reads `Birds name cannot be blank`.
+    #[must_use]
+    pub fn translate_in<R: crate::load::Relation>(
+        &self,
+        _relation: R,
+        errors: &ValidationErrors,
+    ) -> ValidationErrors {
+        let mut out = ValidationErrors::new();
+        for (name, kind, message, explicit) in errors.details_flagged() {
+            let nested = name
+                .strip_prefix(R::NAME)
+                .and_then(|rest| rest.split_once('.'))
+                .filter(|(index, _)| index.is_empty() || (index.starts_with('[') && index.ends_with(']')))
+                .map(|(_, column)| column);
+            let (model, column) = match nested {
+                Some(column) => (<R::Target as Model>::NAME, column),
+                None => (<R::Source as Model>::NAME, name),
+            };
+            let text = match self.pick(model, column, kind.code()) {
+                Some(text) if !explicit => interpolate(
+                    text,
+                    Some(&self.attribute_label(model, column)),
+                    kind.count().as_deref(),
+                    None,
+                ),
+                _ => message.to_owned(),
+            };
+            out.push_entry(name.to_owned(), kind.clone(), text);
+        }
+        out
+    }
+
     /// Rails `RecordInvalid#message`: `Validation failed: ` and the full messages, or the
     /// `record_invalid` override (`errors.messages.record_invalid`).
     #[must_use]

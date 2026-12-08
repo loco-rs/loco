@@ -4,8 +4,11 @@
 use crate::common::gap;
 use loco_orm_conformance::ar::au::{seed_next_id, take_ship_log, AuBird, AuParrot, AuPirate};
 use loco_orm_conformance::ar::vi::{
-    ViAccount, ViFamousPirate, ViFamousPirateContext, ViFamousShip, ViFirm, ViFirmContext,
+    ViAccount, ViPerson, ViReference, ViFamousPirate, ViFamousPirateContext, ViFamousShip, ViFirm, ViFirmContext,
 };
+use loco_orm::error::ErrorKind;
+use loco_orm::messages::Messages;
+use loco_orm_conformance::ar::assoc::a2::{Bird, Pirate};
 use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
@@ -33,10 +36,28 @@ async fn autosave_association__test_composite_primary_key_autosave() {
 #[tokio::test]
 async fn autosave_association__test_errors_details_with_error_on_base_should_be_indexed_when_passed_as_array(
 ) {
-    if gap("nested-base-errors") {
-        return;
-    }
-    unreachable!("known gap: nested-base-errors");
+    let _cx = Cx::new(&[]).await;
+    // `person.references = [reference_valid, reference_invalid]`, `index_errors: true`
+    let valid = || ViReference::new().favorite(true);
+    let invalid = || ViReference::new().favorite(false);
+    check("L682", &valid().validate().is_ok());
+    check("L683", &invalid().validate().is_err());
+    let graph = Graph::create(ViPerson::new().first_name("Person"))
+        .has_many(ViPerson::references, valid())
+        .has_many(ViPerson::references, invalid())
+        .index_errors();
+    let outcome = graph.validate();
+    check("L684", &outcome.is_err());
+    let errors = outcome.unwrap_err();
+    let on_base = || errors.details().filter(|(name, _, _)| *name == "references[1].base");
+    check(
+        "L685",
+        &on_base()
+            .map(|(_, _, message)| serde_json::json!({ ":error": message }))
+            .collect::<Vec<_>>(),
+    );
+    check("L686", &on_base().map(|(_, _, message)| message).next());
+    check("L687", &errors.full_messages());
 }
 
 #[tokio::test]
@@ -198,10 +219,31 @@ async fn autosave_association__test_recognizes_inverse_polymorphic_association_c
 
 #[tokio::test]
 async fn autosave_association__test_should_default_invalid_error_from_i18n() {
-    if gap("i18n-messages") {
-        return;
-    }
-    unreachable!("known gap: i18n-messages");
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `store_translations :en, activerecord: { errors: { models: { bird: { blank: .. } } } }`,
+    // `@pirate.birds.build(name: "")`: the has_many variant of the shared test
+    let m = Messages::new().model_message::<Bird>(&ErrorKind::Blank, "cannot be blank");
+    let pirate = Pirate::new().catchphrase(CATCH).create(&tx).await.unwrap();
+    let graph = Graph::update(pirate.change()).has_many(Pirate::birds, Bird::new().name(""));
+    let invalid = graph.validate();
+    check("L2074", &invalid.is_err());
+    let errors = m.translate_in(Pirate::birds, &invalid.unwrap_err());
+    check(
+        "L2075",
+        &errors
+            .on_assoc(Pirate::birds, Bird::name)
+            .map(str::to_owned)
+            .collect::<Vec<_>>(),
+    );
+    check("L2076", &errors.full_messages());
+    check(
+        "L2077",
+        &errors
+            .on_relation(Pirate::birds)
+            .map(str::to_owned)
+            .collect::<Vec<_>>(),
+    );
 }
 
 #[tokio::test]

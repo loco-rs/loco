@@ -162,3 +162,26 @@ pub struct ViFirm {
     #[validate(presence, on = bank_loan)]
     pub name: Option<String>,
 }
+
+fn should_be_favorite(v: &Validator<ViReference>) {
+    if v.get(ViReference::favorite) != Some(true) {
+        v.base("should be favorite");
+    }
+}
+
+/// `Reference`: `validate :should_be_favorite` (an error on `:base`).
+#[model(table = "references", validate = should_be_favorite)]
+pub struct ViReference {
+    pub id: Id<ViReference>,
+    pub person_id: Option<i32>,
+    pub job_id: Option<i32>,
+    pub favorite: Option<bool>,
+}
+
+/// `Person`: `has_many :references, autosave: true, index_errors: true`.
+#[model(table = "people")]
+#[has_many(references: ViReference, foreign_key = person_id, autosave)]
+pub struct ViPerson {
+    pub id: Id<ViPerson>,
+    pub first_name: String,
+}

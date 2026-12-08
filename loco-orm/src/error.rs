@@ -259,7 +259,10 @@ impl ValidationErrors {
                 if field == "base" {
                     return message.clone();
                 }
-                let mut words = field.replace(['_', '.'], " ");
+                // A child's error on its own base (`references[1].base`) names the association only
+                // (`References[1] should be favorite`).
+                let named = field.strip_suffix(".base").unwrap_or(field);
+                let mut words = named.replace(['_', '.'], " ");
                 if let Some(first) = words.get_mut(..1) {
                     first.make_ascii_uppercase();
                 }
