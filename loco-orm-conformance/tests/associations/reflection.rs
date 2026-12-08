@@ -95,12 +95,6 @@ async fn reflection__test_human_name_for_column() {
 use loco_orm_conformance::ar::assoc::n1::{
     CakeDesigner, Chef, Department, DrinkDesigner, Employable, Hotel,
 };
-use loco_orm_conformance::oracle::Dialect as HyDialect;
-
-/// `gap("assoc-fixture-models")` on both dialects.
-fn hy_gap(slug: &str) -> bool {
-    known_gap(HyDialect::Sqlite, slug) || known_gap(HyDialect::Postgres, slug)
-}
 
 #[tokio::test]
 async fn reflection__test_scope_chain_does_not_interfere_with_hmt_with_polymorphic_case() {
@@ -138,13 +132,25 @@ async fn reflection__test_scope_chain_does_not_interfere_with_hmt_with_polymorph
 #[tokio::test]
 async fn reflection__test_scope_chain_of_polymorphic_association_does_not_leak_into_other_hmt_associations(
 ) {
-    // `Hotel.reflect_on_association(:recipes)`: a `recipes` through `chefs` and a `Recipe` model
-    // are not in any model set, and loco-orm has no association scope cache to clear. It is a
-    // model set to write, not a missing feature.
-    if hy_gap("assoc-fixture-models") {
-        return;
-    }
-    unreachable!("known gap: assoc-fixture-models");
+    use loco_orm_conformance::ar::assoc::n1::Recipe;
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let hotel = Hotel::new().create(&tx).await.unwrap();
+    let department = Department::new().hotel_id(hotel.id).create(&tx).await.unwrap();
+    let drink = DrinkDesigner::new().create(&tx).await.unwrap();
+    let chef = Chef::new()
+        .employable(Employable::from(drink.id))
+        .department_id(department.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    Recipe::new().chef_id(chef.id).hotel_id(hotel.id).create(&tx).await.unwrap();
+    // The polymorphic `employable` scope of `drink_designers` is read first; the `recipes`
+    // chain must not carry its `employable_type` condition.
+    let hotel = hotel.reload(&tx).await.unwrap();
+    hotel.related(Hotel::drink_designers).all(&tx).await.unwrap();
+    let (_, sql) = capture(hotel.related(Hotel::recipes).all(&tx)).await;
+    check_relation_sql("L431", &sql);
 }
 
 #[tokio::test]

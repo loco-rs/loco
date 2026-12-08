@@ -402,3 +402,71 @@ pub struct BookWithRequiredOrder {
     pub shop_id: Option<i32>,
 }
 crate::ser_model!(BookWithRequiredOrder);
+
+// ---- `eager_load_nested_include_test.rb`: `Author.includes(posts: :comments, categorizations:
+// :category, author_favorites: :favorite_author)` (D242, `assoc-fixture-models`) ---------------
+
+/// `Author` with every column of `authors` and the three includes of the test.
+#[model(table = "authors")]
+#[has_many(posts: NiPost, foreign_key = author_id)]
+#[has_many(categorizations: NiCategorization, foreign_key = author_id)]
+#[has_many(author_favorites: NiAuthorFavorite, foreign_key = author_id)]
+pub struct NiAuthor {
+    pub id: Id<NiAuthor>,
+    pub name: String,
+    pub author_address_id: Option<i32>,
+    pub author_address_extra_id: Option<i32>,
+    pub organization_id: Option<String>,
+    pub owned_essay_id: Option<String>,
+    pub published_author_id: Option<i32>,
+}
+crate::ser_model!(NiAuthor);
+
+/// `Post`: `has_many :comments`.
+#[model(table = "posts")]
+#[has_many(comments: NiComment, foreign_key = post_id)]
+pub struct NiPost {
+    pub id: Id<NiPost>,
+    pub author_id: Option<Id<NiAuthor>>,
+    pub title: String,
+    pub body: String,
+}
+crate::ser_model!(NiPost);
+
+/// `Comment`: `belongs_to :post`.
+#[model(table = "comments")]
+pub struct NiComment {
+    pub id: Id<NiComment>,
+    pub post_id: Id<NiPost>,
+    pub body: String,
+}
+crate::ser_model!(NiComment);
+
+/// `Categorization`: `belongs_to :category`, `belongs_to :author`.
+#[model(table = "categorizations")]
+#[belongs_to(category: NiCategory, foreign_key = category_id)]
+pub struct NiCategorization {
+    pub id: Id<NiCategorization>,
+    pub category_id: Option<Id<NiCategory>>,
+    pub post_id: Option<i32>,
+    pub author_id: Option<Id<NiAuthor>>,
+}
+crate::ser_model!(NiCategorization);
+
+/// `Category`.
+#[model(table = "categories")]
+pub struct NiCategory {
+    pub id: Id<NiCategory>,
+    pub name: String,
+}
+crate::ser_model!(NiCategory);
+
+/// `AuthorFavorite`: `belongs_to :favorite_author, class_name: "Author"`.
+#[model(table = "author_favorites")]
+#[belongs_to(favorite_author: NiAuthor, foreign_key = favorite_author_id)]
+pub struct NiAuthorFavorite {
+    pub id: Id<NiAuthorFavorite>,
+    pub author_id: Option<Id<NiAuthor>>,
+    pub favorite_author_id: Option<Id<NiAuthor>>,
+}
+crate::ser_model!(NiAuthorFavorite);
