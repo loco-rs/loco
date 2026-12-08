@@ -846,30 +846,7 @@ impl<M: Model, S, L> Query<M, S, L> {
                 asynchronous: false,
             })
             .await?;
-        let mut plan = String::new();
-        match db.dialect() {
-            crate::exec::Dialect::Sqlite => {
-                for row in &rows {
-                    let int = |i| <i64 as crate::types::SqlType>::decode(row, i);
-                    let detail = <String as crate::types::SqlType>::decode(row, 3)?;
-                    plan.push_str(&format!(
-                        "{}|{}|{}|{}\n",
-                        int(0)?.unwrap_or_default(),
-                        int(1)?.unwrap_or_default(),
-                        int(2)?.unwrap_or_default(),
-                        detail.unwrap_or_default()
-                    ));
-                }
-            }
-            _ => {
-                let mut lines = Vec::with_capacity(rows.len());
-                for row in &rows {
-                    let line = <String as crate::types::SqlType>::decode(row, 0)?;
-                    lines.push(line.unwrap_or_default());
-                }
-                plan = crate::exec::pretty_plan("QUERY PLAN", &lines);
-            }
-        }
+        let plan = plan_text(db.dialect(), &rows)?;
         Ok(crate::exec::exec_explain(db.dialect(), &[(sql, binds)], |_, _| plan.clone()))
     }
 
@@ -2608,30 +2585,7 @@ pub async fn explain_collected<E: crate::exec::Executor>(
                 asynchronous: false,
             })
             .await?;
-        let mut plan = String::new();
-        match dialect {
-            crate::exec::Dialect::Sqlite => {
-                for row in &rows {
-                    let int = |i| <i64 as crate::types::SqlType>::decode(row, i);
-                    let detail = <String as crate::types::SqlType>::decode(row, 3)?;
-                    plan.push_str(&format!(
-                        "{}|{}|{}|{}\n",
-                        int(0)?.unwrap_or_default(),
-                        int(1)?.unwrap_or_default(),
-                        int(2)?.unwrap_or_default(),
-                        detail.unwrap_or_default()
-                    ));
-                }
-            }
-            crate::exec::Dialect::Postgres => {
-                let mut lines = Vec::with_capacity(rows.len());
-                for row in &rows {
-                    let line = <String as crate::types::SqlType>::decode(row, 0)?;
-                    lines.push(line.unwrap_or_default());
-                }
-                plan = crate::exec::pretty_plan("QUERY PLAN", &lines);
-            }
-        }
+        let plan = plan_text(dialect, &rows)?;
         entries.push((sql, named));
         plans.push(plan);
     }
@@ -2640,4 +2594,72 @@ pub async fn explain_collected<E: crate::exec::Executor>(
         at += 1;
         plans[at - 1].clone()
     }))
+}
+
+/// The plan text of an `EXPLAIN` answer: SQLite's `EXPLAIN QUERY PLAN` rows as `id|parent|notused|detail`
+/// lines; PostgreSQL's `QUERY PLAN` column as Rails' pretty-printed table.
+fn plan_text(dialect: crate::exec::Dialect, rows: &[Row]) -> Result<String> {
+    let mut plan = String::new();
+    match dialect {
+        crate::exec::Dialect::Sqlite => {
+            for row in rows {
+                let int = |i| <i64 as crate::types::SqlType>::decode(row, i);
+                let detail = <String as crate::types::SqlType>::decode(row, 3)?;
+                plan.push_str(&format!(
+                    "{}|{}|{}|{}\n",
+                    int(0)?.unwrap_or_default(),
+                    int(1)?.unwrap_or_default(),
+                    int(2)?.unwrap_or_default(),
+                    detail.unwrap_or_default()
+                ));
+            }
+        }
+        crate::exec::Dialect::Postgres => {
+            let mut lines = Vec::with_capacity(rows.len());
+            for row in rows {
+                let line = <String as crate::types::SqlType>::decode(row, 0)?;
+                lines.push(line.unwrap_or_default());
+            }
+            plan = crate::exec::pretty_plan("QUERY PLAN", &lines);
+        }
+    }
+    Ok(plan)
+}
+
+/// `belongs_to .. required`: whether the parent the key names is missing. A `NULL` key (or one
+/// `NULL` component of a composite key) is missing and sends nothing. A key this write sets, or
+/// any key of a new record, is looked up by one `SELECT` of the parent; an unchanged key of a
+/// stored record is not, unless `always` (Rails `belongs_to_required_validates_foreign_key`). The
+/// relation's `scope` applies to the lookup.
+#[doc(hidden)]
+pub async fn parent_missing<M: Model, P: Keyed + Model, E: Executor>(
+    draft: &crate::model::Draft<'_, M>,
+    db: &E,
+    columns: &[&'static str],
+    also_changed: &[&'static str],
+    always: bool,
+    scope: Option<fn(Query<P>) -> Query<P>>,
+) -> Result<bool> {
+    let mut values = Vec::with_capacity(columns.len());
+    for column in columns {
+        match draft.__effective(column) {
+            Some(bind) if !matches!(bind, Bind::Null(_)) => values.push(bind),
+            _ => return Ok(true),
+        }
+    }
+    // `also_changed`: columns that choose the parent table (a polymorphic type), not values.
+    let changed = draft.record().is_none()
+        || columns.iter().chain(also_changed).any(|c| draft.__sets(c));
+    if !changed && !always {
+        return Ok(false);
+    }
+    // The relation's scope narrows what counts as the parent (Rails loads it through the reflection).
+    let mut ast = match scope {
+        Some(scope) => scope(Query::<P>::new()).into_ast(),
+        None => SelectAst::new(P::TABLE, Vec::new()),
+    };
+    for (key, bind) in P::KEY_COLUMNS.iter().zip(values) {
+        ast.and_filter(Node::column(P::TABLE, key).binary(BinOp::Eq, Node::Bind(bind)));
+    }
+    Ok(!exists_rows::<E>(ast, false, db).await?)
 }

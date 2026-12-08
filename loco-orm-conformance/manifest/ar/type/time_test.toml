@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/type/time_test.rb"
 area = "attributes"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "type__time__test_default_year_is_correct"

@@ -97,8 +97,8 @@ class = "DateTimePrecisionTest"
 kind = "def"
 status = "na(R17)"
 decision = "D205"
-tags = ["spec:12.20"]
 dialects = ["postgres"]
+tags = ["spec:12.20"]
 
 [[test]]
 id = "date_time_precision__test_writing_a_blank_attribute"
@@ -151,8 +151,8 @@ class = "DateTimePrecisionTest"
 kind = "def"
 status = "na(R17)"
 decision = "D205"
-tags = ["spec:12.20"]
 dialects = ["postgres"]
+tags = ["spec:12.20"]
 
 [[test]]
 id = "date_time_precision__test_schema_dump_with_default_precision_is_not_dumped"

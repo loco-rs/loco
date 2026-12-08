@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/message_pack_test.rb"
 area = "serialization"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "message_pack__test_enshrines_type_ids"

@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/quoting_test.rb"
 area = "misc"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "quoting__test_quoted_true"

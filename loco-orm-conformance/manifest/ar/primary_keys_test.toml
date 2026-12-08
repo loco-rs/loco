@@ -353,8 +353,8 @@ class = "PrimaryKeysTest"
 kind = "def"
 status = "port"
 decision = "D61"
-tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 dialects = ["postgres"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "primary_keys__test_serial_with_unquoted_sequence_name"
@@ -365,8 +365,8 @@ class = "PrimaryKeysTest"
 kind = "def"
 status = "port"
 decision = "D61"
-tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 dialects = ["postgres"]
+tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "primary_keys__test_primary_key_with_integer"
@@ -586,8 +586,8 @@ ruby = "test_primary_key_column_type_with_serial/integer"
 class = "PrimaryKeyIntegerTest"
 kind = "test"
 status = "port"
-dialects = ["postgres"]
 decision = "D61"
+dialects = ["postgres"]
 tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
@@ -608,8 +608,8 @@ ruby = "test_schema_dump_primary_key_with_serial/integer"
 class = "PrimaryKeyIntegerTest"
 kind = "test"
 status = "port"
-dialects = ["postgres"]
 decision = "D61"
+dialects = ["postgres"]
 tags = ["was:na(R10)"]
 
 [[test]]

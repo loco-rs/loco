@@ -102,3 +102,13 @@ step, edit FIRST (AT hand-set 3 attribute shards to "in"; a generate before the 
 Simulated vs verify 74: KPI 1/4/5 unchanged; KPI 2 pass numerators/denominators unchanged (the 1,060 new
 rows are untriaged), rows 6753 -> 7296, triaged 92.2% -> 85.3%; in-scope total 8005 = D253's fixed
 denominator. No lint newly fails. Not applied during the verify, because kpi.py reads AREAS.
+
+## 12:35 Verify 75 GREEN, pushed
+
+MS d8eb287a + VI f4526748. KPI 1 161/162, 165/166; KPI 2 4125/4508, 4281/4671 (+29/+30); KPI 4 0 of 4592; KPI 5 267/267. Pushed c0fd796d5; status page updated. Rulings since 12:15: BM D271 check_today (harness clock), FIX2 reversed to na(R17)+SPEC row 35 with per-dialect unit test, timing row must be structural; AT D272 layers RANK; SC where-clause-opaque na(R12); MS D273: empty-projection accepted narrowly, qualifier folding as normalisation, subselect-column-alias rejected (use Expr::as_); VI D274 i18n hook na(R14), VI area nearly exhausted. Next: D270 IN_SCOPE, verify 76.
+
+## 12:50 D270 applied, verify 76 started
+
+D270 IN_SCOPE (ormlib.py) + D275 (manifest RULES: inheritance_test -> persistence; generate had rewritten its 75 rows to misc) + manifest generate (53 shards out->in; in scope 8005). Verify 76: MI b7d11214, VI bd81b353, HY 96466c85 (macros conflict: attribute_names + relation_infos both kept), guide §144 dup removed.
+- 13:08 Watchdog: v76 at V4. EP idle since 12:06 (merged base 6a3ec1ab, never resumed), nudged. SC/BM idle, awaiting their verify reports.
+- 13:12 VI verify green on 2a67c976 (KPI4 0/4602). Told to renumber D275->D276, D277 na(R09) accepted; new slice D278 persistence known gaps.
