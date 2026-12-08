@@ -177,6 +177,35 @@ impl Pool {
         }
     }
 
+    /// [`Pool::fetch`] on a connection acquired first, with the time the acquire took (Rails
+    /// `payload[:lock_wait]`, D235). Only the statement-event path asks for it.
+    pub(crate) async fn fetch_waited(
+        &self,
+        statement: Statement,
+    ) -> Result<(Vec<Row>, Duration)> {
+        let started = std::time::Instant::now();
+        match self {
+            #[cfg(feature = "sqlite")]
+            Self::Sqlite(pool) => {
+                let mut conn = pool
+                    .acquire()
+                    .await
+                    .map_err(|e| translate(e, Dialect::Sqlite))?;
+                let waited = started.elapsed();
+                Ok((sqlite::fetch(&mut *conn, statement).await?, waited))
+            }
+            #[cfg(feature = "postgres")]
+            Self::Postgres(pool, _) => {
+                let mut conn = pool
+                    .acquire()
+                    .await
+                    .map_err(|e| translate(e, Dialect::Postgres))?;
+                let waited = started.elapsed();
+                Ok((postgres::fetch(&mut *conn, statement).await?, waited))
+            }
+        }
+    }
+
     pub(crate) async fn fetch_first(&self, statement: Statement) -> Result<Option<Row>> {
         match self {
             #[cfg(feature = "sqlite")]
@@ -643,6 +672,17 @@ getters! {
 }
 
 impl Row {
+    /// The value at `index` as a [`Bind`] of the type the column holds: a key read without a
+    /// model (`disable_joins`, D231). `None` for NULL.
+    pub(crate) fn get_key(&self, index: usize) -> Result<Option<crate::types::Bind>> {
+        match self.inner() {
+            #[cfg(feature = "sqlite")]
+            RowInner::Sqlite(row) => sqlite::get_key(row, index),
+            #[cfg(feature = "postgres")]
+            RowInner::Postgres(row) => postgres::get_key(row, index),
+        }
+    }
+
     /// Number of columns.
     pub fn len(&self) -> usize {
         use sqlx::Row as _;

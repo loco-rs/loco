@@ -44,6 +44,8 @@ pub mod rt;
 pub mod sc;
 pub mod to;
 pub mod tx;
+/// Unit DT (D235): delegated types (`src/ar/dt.rs`).
+pub mod dt;
 /// Unit RR (D219): record-level persistence models (`src/ar/rr.rs`).
 pub mod rr;
 /// Unit VI (D249): validation and error-message remainders (`src/ar/vi.rs`).
@@ -400,6 +402,7 @@ pub mod ds;
 pub mod au;
 pub mod cr;
 pub mod dy;
+pub mod dj;
 
 /// Rails models with associations (unit Q5), over the same tables as the skeletons.
 ///

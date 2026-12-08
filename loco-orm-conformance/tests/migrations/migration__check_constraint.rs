@@ -281,6 +281,36 @@ async fn migration__check_constraint__test_check_constraints_scoped_to_schemas()
 }
 
 #[tokio::test]
+async fn migration__check_constraint__test_not_valid_check_constraint() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = setup().await;
+    // `Trade.create(quantity: -1)` before the constraint: the row is there already.
+    m.execute("INSERT INTO trades (quantity) VALUES (-1)")
+        .await
+        .unwrap_or_else(|e| panic!("insert: {e}"));
+    m.apply(|s| s.add_check_not_valid("trades", "quantity_check", "quantity > 0"))
+        .await
+        .unwrap_or_else(|e| panic!("add_check_not_valid: {e}"));
+    // New rows are checked though the existing one is not.
+    let r = m.execute("INSERT INTO trades (quantity) VALUES (-1)").await;
+    check_err("L167", &r);
+}
+
+#[tokio::test]
+async fn migration__check_constraint__test_validate_non_existing_check_constraint_raises() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = setup().await;
+    let r = m
+        .apply(|s| s.validate_check("trades", "quantity_check"))
+        .await;
+    check_err("L189", &r);
+}
+
+#[tokio::test]
 async fn migration__check_constraint__test_validate_check_constraint_by_name() {
     if rails_skipped() {
         return;

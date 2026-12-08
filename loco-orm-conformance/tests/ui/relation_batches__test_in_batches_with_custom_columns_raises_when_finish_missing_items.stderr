@@ -1,0 +1,21 @@
+error[E0277]: the trait bound `CompositeKey<(i64, loco_orm::Id<loco_orm_conformance::models::Post>)>: From<{integer}>` is not satisfied
+  --> tests/ui/relation_batches__test_in_batches_with_custom_columns_raises_when_finish_missing_items.rs:13:17
+   |
+13 |         .finish(10);
+   |          ------ ^^ the trait `From<{integer}>` is not implemented for `CompositeKey<(i64, loco_orm::Id<loco_orm_conformance::models::Post>)>`
+   |          |
+   |          required by a bound introduced by this call
+   |
+help: the trait `From<{integer}>` is not implemented for `CompositeKey<(i64, loco_orm::Id<loco_orm_conformance::models::Post>)>`
+      but trait `From<(i64, loco_orm::Id<loco_orm_conformance::models::Post>)>` is implemented for it
+  --> $WORKSPACE/loco-orm/src/types.rs
+   |
+   | impl<T> From<T> for CompositeKey<T> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for that trait implementation, expected `(i64, loco_orm::Id<loco_orm_conformance::models::Post>)`, found `{integer}`
+   = note: required for `{integer}` to implement `Into<CompositeKey<(i64, loco_orm::Id<loco_orm_conformance::models::Post>)>>`
+note: required by a bound in `InBatches::<M, S, L, C>::finish`
+  --> $WORKSPACE/loco-orm/src/query/batches.rs
+   |
+   |     pub fn finish(mut self, key: impl Into<C::Key>) -> Self {
+   |                                       ^^^^^^^^^^^^ required by this bound in `InBatches::<M, S, L, C>::finish`

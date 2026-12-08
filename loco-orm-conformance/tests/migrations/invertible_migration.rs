@@ -207,6 +207,41 @@ async fn invertible_migration__test_migrate_revert_change_column_default() {
 }
 
 #[tokio::test]
+async fn invertible_migration__test_migrate_enable_and_disable_extension() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = Mig::new().await;
+    let available = crate::catx::extension_available(&mut m, "hstore").await;
+    check("L425", &available);
+    // migration1 (`InvertibleMigration`), migration2 (`DisableExtension1`).
+    m.apply(horses)
+        .await
+        .unwrap_or_else(|e| panic!("horses: {e}"));
+    m.apply(|s| s.enable_extension("hstore"))
+        .await
+        .unwrap_or_else(|e| panic!("enable_extension: {e}"));
+    let enabled = crate::catx::extension_enabled(&mut m, "hstore").await;
+    check("L429", &enabled);
+    // migration3 (`DisableExtension2`): `disable_extension "hstore", force: :cascade`.
+    m.apply(|s| s.disable_extension_cascade("hstore"))
+        .await
+        .unwrap_or_else(|e| panic!("disable_extension: {e}"));
+    let enabled = crate::catx::extension_enabled(&mut m, "hstore").await;
+    check("L432", &enabled);
+    m.revert_last()
+        .await
+        .unwrap_or_else(|e| panic!("migration3 down: {e}"));
+    let enabled = crate::catx::extension_enabled(&mut m, "hstore").await;
+    check("L435", &enabled);
+    m.revert_last()
+        .await
+        .unwrap_or_else(|e| panic!("migration2 down: {e}"));
+    let enabled = crate::catx::extension_enabled(&mut m, "hstore").await;
+    check("L438", &enabled);
+}
+
+#[tokio::test]
 async fn invertible_migration__test_migrate_revert_drop_table() {
     let mut m = with_horses().await;
     check("L448", &m.catalog().table_exists("horses").await);

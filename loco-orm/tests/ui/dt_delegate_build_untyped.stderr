@@ -1,0 +1,15 @@
+error[E0308]: mismatched types
+  --> tests/ui/dt_delegate_build_untyped.rs:18:36
+   |
+18 |     let _ = Entry::build_entryable("Message");
+   |             ---------------------- ^^^^^^^^^ expected `EntryEntryableClass`, found `&str`
+   |             |
+   |             arguments to this function are incorrect
+   |
+note: associated function defined here
+  --> tests/ui/dt_delegate_build_untyped.rs:10:18
+   |
+ 9 | #[model(table = "entries")]
+   | ---------------------------
+10 | #[delegated_type(entryable(Message))]
+   |                  ^^^^^^^^^

@@ -11,7 +11,7 @@ area = "migrations"
 ruby = "test_rename_index"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "deferred(rename-index)"
+status = "port"
 
 [[test]]
 id = "migration__index__test_rename_index_with_symbol"
@@ -20,7 +20,7 @@ area = "migrations"
 ruby = "test_rename_index_with_symbol"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "deferred(rename-index)"
+status = "port"
 
 [[test]]
 id = "migration__index__test_rename_index_preserves_where_clause"
@@ -29,7 +29,7 @@ area = "migrations"
 ruby = "test_rename_index_preserves_where_clause"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "deferred(rename-index)"
+status = "port"
 
 [[test]]
 id = "migration__index__test_rename_index_too_long"
@@ -38,7 +38,7 @@ area = "migrations"
 ruby = "test_rename_index_too_long"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "deferred(rename-index)"
+status = "port"
 
 [[test]]
 id = "migration__index__test_remove_nonexistent_index"
@@ -253,7 +253,7 @@ area = "migrations"
 ruby = "test_add_index_with_included_column"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "deferred(index-include)"
+status = "port"
 
 [[test]]
 id = "migration__index__test_add_index_with_multiple_included_columns"
@@ -262,7 +262,7 @@ area = "migrations"
 ruby = "test_add_index_with_multiple_included_columns"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "deferred(index-include)"
+status = "port"
 
 [[test]]
 id = "migration__index__test_add_index_with_included_column_and_where_clause"
@@ -271,7 +271,7 @@ area = "migrations"
 ruby = "test_add_index_with_included_column_and_where_clause"
 class = "ActiveRecord::Migration::IndexTest"
 kind = "def"
-status = "deferred(index-include)"
+status = "port"
 
 [[test]]
 id = "migration__index__test_add_index_with_nulls_not_distinct_assert_exists_with_same_values"

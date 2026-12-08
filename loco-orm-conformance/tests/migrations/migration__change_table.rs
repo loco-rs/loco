@@ -202,6 +202,23 @@ async fn migration__change_table__test_string_creates_string_column() {
 }
 
 #[tokio::test]
+async fn migration__change_table__test_xml_creates_xml_column() {
+    // PostgreSQL only in Rails (`current_adapter?(:PostgreSQLAdapter)`).
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let mut mock = Mock::new();
+    mock.expect("add_column", "delete_me", "foo")
+        .expect("add_column", "delete_me", "bar");
+    let ops = mig::change_table("delete_me", |t| {
+        t.xml("foo").null();
+        t.xml("bar").null();
+    });
+    check("L13", &mock.verify(&ops));
+}
+
+#[tokio::test]
 async fn migration__change_table__test_json_creates_json_column() {
     // PostgreSQL only in Rails (`current_adapter?(:PostgreSQLAdapter)`).
     if rails_skipped() {
@@ -374,6 +391,48 @@ async fn migration__change_table__test_rename_renames_column() {
     let mut mock = Mock::new();
     mock.expect("rename_column", "delete_me", "bar");
     let ops = mig::change_table("delete_me", |t| t.rename("bar", "baz"));
+    check("L13", &mock.verify(&ops));
+}
+
+#[tokio::test]
+async fn migration__change_table__test_rename_index_renames_index() {
+    let _cx = Cx::new(&[]).await;
+    let mut mock = Mock::new();
+    mock.expect("rename_index", "delete_me", "bar");
+    let ops = mig::change_table("delete_me", |t| t.rename_index("bar", "baz"));
+    check("L13", &mock.verify(&ops));
+}
+
+#[tokio::test]
+async fn migration__change_table__test_validate_check_constraint() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let mut mock = Mock::new();
+    mock.expect("add_check", "delete_me", "ck_delete_me_price_check");
+    mock.expect("validate_check", "delete_me", "ck_delete_me_price_check");
+    let ops = mig::change_table("delete_me", |t| {
+        t.check_not_valid("price_check", "price > discounted_price");
+        t.validate_check("price_check");
+    });
+    check("L13", &mock.verify(&ops));
+}
+
+#[tokio::test]
+async fn migration__change_table__test_validate_constraint() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let mut mock = Mock::new();
+    mock.expect("add_check", "delete_me", "ck_delete_me_price_check");
+    // `validate_constraint` names the constraint as the database has it.
+    mock.expect("validate_constraint", "delete_me", "ck_delete_me_price_check");
+    let ops = mig::change_table("delete_me", |t| {
+        t.check_not_valid("price_check", "price > discounted_price");
+        t.validate_constraint("ck_delete_me_price_check");
+    });
     check("L13", &mock.verify(&ops));
 }
 

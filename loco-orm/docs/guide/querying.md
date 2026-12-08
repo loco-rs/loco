@@ -5088,6 +5088,216 @@ scope (attribute, model, record-wide, global) is asked of the whole chain before
 `tests/vi_features.rs` runs this page on SQLite and Postgres (`guide_decimal_transient`, `guide_key_not_found`,
 `guide_associated_contexts`, `duck_typed_children`, `message_locale_chain`).
 
+## 127. `disable_joins`: a `through` read one statement per link (DJ, D231)
+
+`disable_joins` on a `through` relation is Rails' `disable_joins: true`: reading it sends one statement per
+link instead of one `JOIN`. It is for a database or a sharding layout where the links live in tables that
+cannot be joined; the rows are the same.
+
+```rust,ignore
+#[model(table = "authors")]
+#[has_many(posts: Post)]
+#[has_many(comments: Comment, through = posts, source = comments)]                    // one JOIN
+#[has_many(no_joins_comments: Comment, through = posts, source = comments, disable_joins)]
+pub struct Author { pub id: Id<Author>, pub name: String }
+
+// SELECT posts.id FROM posts WHERE posts.author_id = ?
+// SELECT comments.* FROM comments WHERE comments.post_id IN (?, ?, ..)
+let rows = mary.related(Author::no_joins_comments).order_by(Comment::id.asc()).all(db).await?;
+let n = mary.related(Author::no_joins_comments).count(db).await?;   // the same two statements, `COUNT(*)`
+```
+
+`related(..)` is still a query: `filter`, `order_by`, `limit`, `count`, `first`, `select(..)` apply to the
+target. The links before the last are read when a terminal method runs, each by the ids the one before
+returned (deduplicated, in the order read, `= ?` for one id and `IN (..)` for several); the last link
+is the query's own `WHERE <key> IN (..)`. An owner with no rows on a link costs the statements up to that
+link: the next one is not sent. A scope on a link (`scope = |q| ..`) filters and orders that link's
+statement, and the relation's own scope the last one, as it does for a joined read.
+
+- **Order.** When the link before the last is ordered and the relation's scope has no order, the last
+  statement carries no `ORDER BY`, `LIMIT` or `OFFSET`: the rows are put in the order of the ids and
+  `limit(n)` / `first()` are taken in memory (Rails' `DisableJoinsAssociationRelation`). A relation scope
+  that orders keeps SQL order, and `reorder` replaces it.
+- **Through a `disable_joins` relation.** A relation declared through another `disable_joins`
+  relation reads one statement per link of the whole chain (`no_joins_ratings` is three).
+- **`with(..)`.** `Author::query().with(Author::no_joins_comments)` reads the owners, then one statement
+  per link over every owner's key (no join), and each owner is given its rows.
+- **Keys.** The intermediate columns are read without a model: integer, text and uuid keys, composite
+  links as row values (`(shop_id, order_id) IN ..`).
+- `disable_joins` without `through` is a compile error.
+
+`tests/dj_features.rs` runs this page on SQLite and Postgres (`guide_page`).
+## 128. Delegated types, typed events, and what Rails reads from strings (DT, D235)
+
+**`delegated_type`.** Rails' `delegated_type :entryable, types: %w[Message Comment]` is a polymorphic
+`belongs_to` plus a set of methods over a string type column. Here the set is typed: the `#[morph_to]`
+field is the closed key enum, and `#[delegated_type(role(A, B), over = field)]` on the model names which
+of its targets a role delegates to. The two columns are the morph field's (Rails'
+`foreign_type:`/`foreign_key:`); a second declaration over the same field is Rails' second
+`delegated_type` over the same columns.
+
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
+# #[model(table = "messages")]
+# pub struct Message { pub id: Id<Message>, pub subject: String }
+# #[model(table = "comments")]
+# pub struct Comment { pub id: Id<Comment>, pub body: String }
+# #[model(table = "posts")]
+# pub struct Post { pub id: Id<Post>, pub title: String }
+#[model(table = "entries")]
+#[delegated_type(entryable(Message, Comment))]
+#[delegated_type(thing(Post), over = entryable)]
+pub struct Entry {
+    pub id: Id<Entry>,
+    #[morph_to(Message, Comment, Post)]
+    pub entryable: EntryEntryable,
+}
+# async fn guide_delegated_page(db: &Db, message: Message) -> Result<()> {
+let entry = Entry::new().entryable(message.id).create(db).await?;
+let class: EntryEntryableClass = entry.entryable_class();       // Rails `entryable_class`
+assert_eq!(class.singular(), "message");                        // `entryable_name`
+assert!(entry.is_message() && !entry.is_comment());             // `message?`, `comment?`
+let messages = Entry::messages().all(db).await?;                // the scope `Entry.messages`
+assert!(messages.iter().any(|m| m.id == entry.id));
+let id: Option<Id<Message>> = entry.message_id();              // `message_id`
+assert_eq!(id, Some(message.id));
+let delegate: Option<Message> = entry.message(db).await?;      // `message`: one explicit load
+assert_eq!(delegate.map(|m| m.id), Some(message.id));
+let types: &[EntryEntryableClass] = Entry::entryable_types();  // `entryable_types`
+assert_eq!(types.len(), 2);
+let built = Entry::build_entryable(EntryEntryableClass::Message); // `build_entryable`
+assert_eq!(built.class(), EntryEntryableClass::Message);
+# Ok(()) }
+```
+
+`<role>_class()` is the class of whatever the column holds (so `thing_class()` of a message entry is
+`Message`: the types of a declaration limit its predicates and scopes, not the class). `<Key>Class` is a
+fieldless enum with `name()` (the stored class name), `singular()` and one `is_<singular>()` per target
+(Rails' `StringInquirer`). A type that is not a target of the morph field does not compile. `Entry::DELEGATED`
+lists the declarations (`DelegatedInfo { role, types, foreign_type, foreign_key }`). `delegated_type` does not
+take `scope:`; the loaded accessor is an explicit `entry.message(db)`, never an implicit load.
+
+**Typed events.** `Db::on_statement` events carry `operation()` (`Select`, `Insert`, `Update`, `Delete`,
+`Transaction`, `Other`), `is_async()` (the statement ran for a `load_async` handle) and `lock_wait()` (the
+time spent taking a pooled connection, `None` on a connection you hold). `Db::on_instantiation` is Rails'
+`instantiation.active_record`: `model()` and `record_count()` per result set, an eager-load JOIN
+counting every joined row. A query is already a future, so Rails' `async_*` promises are the
+`Future` itself; `load_async` is the handle that starts the query early.
+
+**Rows Rails reads through strings.** `includes` + `joins` that Rails turns into one JOIN is
+`.join(Post::comments).eager_load(Post::comments)` (the INNER JOIN is reused). `#[morph_to(A = "polymorphic_a", touch = col)]`
+touches `col` on the old and the new target. `RelationInfo::foreign_key_columns(Comment::blog_post)` lists every
+column of a composite link; `query_constraints = (..)` on a relation does not compile, with Rails' own
+advice (use `foreign_key = (a, b)`). `tests/dt_features.rs` runs this page on SQLite and Postgres
+(`guide_delegated_page`).
+## 129. Batches ordered per column, `explain`, a join inside `from_query` (BX, D236)
+
+A batch walk over a composite key gives each key column its own direction. `order(o)` is one
+direction for every column; `orders([..])` is one per column (`order: [:asc, :desc]`). A different
+count is `Error::Configuration` before any statement is sent, and a direction that is not
+`BatchOrder::Asc` / `Desc` does not compile (Rails' `order: :invalid` is a runtime `ArgumentError`).
+
+```rust,ignore
+// (author_id, id) walked author ascending, id descending, two rows at a time.
+Book::query().in_batches(2).orders([BatchOrder::Asc, BatchOrder::Desc])
+    .each_record(&db, async |book| { /* .. */ Ok(()) }).await?;
+
+// `start:` and `finish:` are keys, inclusive, in walk order.
+Book::query().in_batches(2).orders([BatchOrder::Asc, BatchOrder::Desc])
+    .start((1, 2)).finish((2, 2)).load(true).all(&db).await?;
+```
+
+`cursor(Post::title)` or `cursor((Post::author_id, Post::id))` walks by other columns than the key:
+typed columns, whose `start` and `finish` are their values (a pair for two columns, so a missing half
+does not compile). The columns must include the primary key or cover a full unique index (a partial or
+expression index does not count), or the walk fails with `Error::Configuration` ("`:cursor` must include a
+primary key or other unique column(s)"). The indexes are read once per pool; `db.clear_schema_cache()`
+makes the next walk read them again after you change one.
+
+The condition for the next batch is Rails' own: `a > ? OR a = ? AND b < ?` (strict on every column
+but the last, each in its column's direction), on both databases. A query that carries an order of its
+own has it dropped by the walk, with a `tracing` warning (target `loco_orm::batches`); `error_on_ignore(true)`
+fails instead, and `db.set_error_on_ignored_order(true)` (`ActiveRecord.error_on_ignored_order`) makes that the
+default for every walk of the pool, `find_in_batches` included (it is `in_batches(..).load(true)`). Rows already loaded are cut in memory with `loaded.in_batches(of)` (no executor is taken, so no statement can be
+sent; `.start(..)`, `.finish(..)`, `.orders([..])`, `.all()`), or `loaded_batches_by(rows, of, start, finish, &[..])`.
+
+`query.explain(&db)` is `Relation#explain`: `EXPLAIN for: <sql> [["$1", "David"]]`, a newline, then the
+database's plan (SQLite `EXPLAIN QUERY PLAN`, `id|parent|notused|detail` per row; PostgreSQL `EXPLAIN`,
+pretty-printed as Rails does: `QUERY PLAN` centred over a dash rule two wider than the longest line, each plan
+line indented one space, an `(N rows)` footer).
+Binds are named by position because a bound value carries no column name. `exec_explain(dialect, queries, plan)`
+writes the same text for `(sql, binds)` pairs you collected (for instance from an `ExplainRegistry`) and
+a function that answers each plan; `ExplainBind::new("wadus", Value::I32(1))` prints `[["wadus", 1]]`.
+
+`from_query` keeps the order of binds when its subquery has a join and conditions of its own: the join's
+condition, the subquery's `WHERE`, then the outer `WHERE`.
+
+`tests/bx_features.rs` runs this page on SQLite and Postgres (`guide_batches`, `cursor_sql`,
+`composite_find_in_batches`, `custom_cursor`, `guide_explain`, `from_with_join`).
+## 130. Index and enum renames, timestamp checks, extensions, virtual tables and more migration DDL (M2, D239)
+
+**Renaming an index.** `s.rename_index("posts", "old_idx", "new_idx")` (or `t.rename_index(..)` in
+`change_table`) is `ALTER INDEX` on PostgreSQL and a drop and create on SQLite, so the columns and the
+`WHERE` clause stay. It inverts by swapping the names; an index the table does not have, or a name over
+the dialect's limit, is `Error::Configuration`.
+
+```rust,ignore
+s.add_index("posts", "title").name("old_idx").where_("published");
+s.rename_index("posts", "old_idx", "new_idx");
+```
+
+**Renaming enum types and values** (PostgreSQL; nothing on SQLite): `s.rename_enum("dog_breed", "breed")`
+and `s.rename_enum_value("breed", "retriever", "lab")`. Both values are required (Rails' "without
+`from:`" and "without `to:`" are `IrreversibleMigration`; here they do not compile). On SQLite a column of
+the enum keeps the old text, so renaming a value that a column uses is `Error::Unsupported`.
+
+**Timestamp checks.** A `Migrator` refuses a migration whose version is not below tomorrow's
+`YYYYMMDDHHMMSS` with `Error::InvalidMigrationTimestamp` (a version at or past that bound: 18 digits is, and so is one a month ahead);
+a small number such as `1` is fine. `Migrator::validate_migration_timestamps(false)` and
+`timestamped_migrations(false)` are Rails' options of the same names.
+
+**Extensions and schemas** (PostgreSQL; `Unsupported` on SQLite): `s.enable_extension("hstore")`,
+`s.disable_extension("hstore")` (`disable_extension_cascade` is `force: :cascade`),
+`s.create_schema("my_schema")`, `s.drop_schema("my_schema")`; each inverts to its pair. A table in a schema is
+named `my_schema.values`; its indexes live in that schema. The dump writes `s.enable_extension(..)`.
+
+```rust,ignore
+s.enable_extension("citext");
+s.create_schema("my_schema");
+s.create_table("my_schema.values", |t| { t.id(); t.integer("value").null(); });
+s.add_index("my_schema.values", "value");
+```
+
+**Checks added `NOT VALID`** in `change_table`: `t.check_not_valid("quantity_check", "quantity > 0")`,
+then `t.validate_check("quantity_check")` or `t.validate_constraint("name")`.
+
+**Virtual tables** (SQLite): `s.create_virtual_table("searchables", "fts5", ["content", "meta UNINDEXED"])`;
+`s.drop_virtual_table_with("searchables", "fts5", [..])` reverses it. A bare `s.drop_virtual_table("t")` has
+no definition and is irreversible.
+
+**`INCLUDE` indexes** (PostgreSQL): `s.add_index("t", "last_name").include(["foo", "bar"])`;
+`schema().indexes("t")` returns them as `DbIndex::include`.
+
+**Typed references.** `s.add_reference("taggings", "user_id", "users").key(|c| { c.string(); })` is Rails'
+`type: :string`; `t.morph("taggable").key(|c| { c.small_integer(); })` (Rails `limit: 2`) types the polymorphic id.
+
+**Tables from a query.** `s.create_table_as("first_person", "SELECT id FROM people WHERE id = 1")` (raw SQL, as in Rails; the same goes for the module and values of `create_virtual_table`) or
+`s.create_table_as_query("first_person", &Person::query().filter(..).select(Person::id))` for a typed query, which writes the
+query with its values inline (DDL takes no binds). It inverts to `drop_table`. `s.create_table_force_cascade(..)`
+is `force: :cascade`: PostgreSQL `DROP TABLE IF EXISTS .. CASCADE` (a table that a foreign key points at can
+then be re-created); SQLite has no `CASCADE`.
+
+**Other.** `t.xml("body")` (PostgreSQL `xml`). `s.primary_key_prefix(PrimaryKeyPrefix::TableNameWithUnderscore)`
+names the key `t.id()` makes for the tables after it (`testing_id`; `TableName` is `testingid`); the ledger's
+key stays `version`. `migrator.up_matching(|version, name| name == "add_last_name")` and `down_matching(..)`
+run only the migrations the closure accepts.
+
+`loco-orm/tests/m2_features.rs` runs this page on SQLite and PostgreSQL (`guide_rename_index`,
+`guide_rename_enum`, `migration_versions_are_checked_as_timestamps`, `guide_extensions_and_schemas`,
+`guide_validate_check_in_change_table`, `guide_virtual_tables`, `guide_include_index_reflects`,
+`guide_reference_key_type`, `guide_create_table_as`, `guide_force_cascade`, `guide_primary_key_prefix`,
+`guide_migration_filter`).
 ## 131. Dirty-tracking remainders, raw connections, optimizer hints and `LIKE` escapes (DY, D240)
 
 A record is a stored row; what Rails keeps in the record, loco-orm keeps in the changeset (`change()`)
