@@ -8,7 +8,7 @@
 
 use loco_orm::statement_cache::StatementCache;
 use loco_orm_conformance::ar::assoc::t3::Topic;
-use loco_orm_conformance::ar::mi::MiSillyReply;
+use loco_orm_conformance::ar::mi::{MiBook, MiSillyReply};
 use loco_orm_conformance::ar::ql::{QlElectron, QlLiquid, QlMolecule};
 use loco_orm_conformance::models::{Book, NumericData, Post};
 use loco_orm_conformance::oracle::{check_match, known_gap, Dialect as OracleDialect};
@@ -279,22 +279,54 @@ async fn statement_cache__test_statement_cache_with_strictly_cast_attribute() {
     check("L81", &found);
 }
 
+/// The Rails run's instant for this dialect: `Book` stamps `updated_on` as a date, and the
+/// two recordings were made on different days (SQLite 2026-12-02, PostgreSQL 2026-12-05).
+fn run_day() -> loco_orm::Timestamp {
+    let secs = match OracleDialect::current() {
+        OracleDialect::Postgres => 1_796_486_432,
+        _ => 1_796_231_107,
+    };
+    loco_orm::Timestamp::from_timestamp(secs, 0).unwrap_or_default()
+}
+
+async fn mi_book(db: &Transaction<'_>, name: &str) -> MiBook {
+    MiBook::new()
+        .name(name)
+        .create(db)
+        .await
+        .unwrap_or_else(|e| panic!("create book: {e}"))
+}
+
 #[tokio::test]
 async fn statement_cache__test_statement_cache_values_differ() {
-    // The row records whole `Book` rows, whose `updated_on` date loco does not stamp (one created_at/updated_at pair).
-    if gap("timestamp-second-pair") {
-        return;
+    // `Book` stamps `created_at`, `updated_at` and `updated_on` (`MiBook`: `UPDATED_AT` is a slice).
+    let cx = Cx::at(&[], run_day()).await;
+    let tx = cx.tx().await;
+    let cache = StatementCache::<MiBook, ()>::new(|()| MiBook::filter(MiBook::name.eq("my book")));
+    for _ in 0..3 {
+        mi_book(&tx, "my book").await;
     }
-    unreachable!("known gap: timestamp-second-pair");
+    let first_books = cache.execute((), &tx).await.unwrap_or_else(|e| panic!("{e}"));
+    for _ in 0..3 {
+        mi_book(&tx, "my book").await;
+    }
+    let additional_books = cache.execute((), &tx).await.unwrap_or_else(|e| panic!("{e}"));
+    check("L100", &additional_books);
+    assert_ne!(first_books.len(), additional_books.len());
 }
 
 #[tokio::test]
 async fn statement_cache__test_unprepared_statements_dont_share_a_cache_with_prepared_statements() {
-    // Same: the recorded `Book` carries a stamped `updated_on`.
-    if gap("timestamp-second-pair") {
-        return;
-    }
-    unreachable!("known gap: timestamp-second-pair");
+    // loco-orm always binds (R17): the "unprepared" lookup is the same bound statement, so the
+    // two finders differ only in what they look for, which is what the assertion pins.
+    let cx = Cx::at(&[], run_day()).await;
+    let tx = cx.tx().await;
+    mi_book(&tx, "my book").await;
+    mi_book(&tx, "my other book").await;
+    let book = MiBook::filter(MiBook::name.eq("my book")).take(&tx).await;
+    let other_book = MiBook::filter(MiBook::name.eq("my other book")).take(&tx).await;
+    check("L112", &other_book);
+    assert_ne!(book.unwrap().map(|b| b.id), other_book.unwrap().map(|b| b.id));
 }
 
 // ---- bind_parameter_test.rb: the adapter's prepared-statement registry --------------------

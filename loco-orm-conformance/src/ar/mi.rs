@@ -80,3 +80,51 @@ pub struct MiSillyReply {
     pub type_: MiTopicKind,
 }
 crate::ser_model!(MiSillyReply);
+
+/// `Book` (`book.rb`) with every stamp Rails manages under `record_timestamps`:
+/// `created_at`, `updated_at` (datetimes) and `updated_on` (a date). `Model::CREATED_AT` and
+/// `UPDATED_AT` are slices, so a write stamps `updated_at` and `updated_on` together
+/// (`timestamp-second-pair`; `statement_cache_test`).
+#[model(table = "books")]
+pub struct MiBook {
+    pub id: Id<MiBook, i32>,
+    pub author_id: Option<i64>,
+    pub format: Option<String>,
+    pub format_record_id: Option<i32>,
+    pub format_record_type: Option<String>,
+    pub name: Option<String>,
+    #[column(default)]
+    pub status: Option<crate::ar::rq::RqStatus>,
+    #[column(default)]
+    pub last_read: Option<crate::int_enums::LastRead>,
+    pub nullable_status: Option<i32>,
+    #[column(default)]
+    pub language: Option<i32>,
+    #[column(default)]
+    pub author_visibility: Option<i32>,
+    #[column(default)]
+    pub illustrator_visibility: Option<i32>,
+    #[column(default)]
+    pub font_size: Option<i32>,
+    #[column(default)]
+    pub difficulty: Option<i32>,
+    pub rating: Option<f64>,
+    #[column(default)]
+    pub cover: Option<String>,
+    #[column(default)]
+    pub symbol_status: Option<String>,
+    pub isbn: Option<String>,
+    pub external_id: Option<String>,
+    pub original_name: Option<String>,
+    pub published_on: Option<NaiveDateTime>,
+    pub boolean_status: Option<bool>,
+    #[column(default)]
+    pub tags_count: Option<i32>,
+    #[timestamp(created)]
+    pub created_at: Option<NaiveDateTime>,
+    #[timestamp(updated)]
+    pub updated_at: Option<NaiveDateTime>,
+    #[timestamp(updated)]
+    pub updated_on: Option<Date>,
+}
+crate::ser_model!(MiBook);
