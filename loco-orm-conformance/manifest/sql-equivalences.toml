@@ -6043,6 +6043,7 @@ reason = "star-vs-columns+bind-vs-literal"
 rails = 'SELECT "sharded_tags".* FROM "sharded_tags" INNER JOIN "sharded_blog_posts_tags" ON "sharded_tags"."blog_id" = "sharded_blog_posts_tags"."blog_id" AND "sharded_tags"."id" = "sharded_blog_posts_tags"."tag_id" WHERE "sharded_blog_posts_tags"."blog_id" = 969142904 AND "sharded_blog_posts_tags"."blog_post_id" = 357271355'
 loco = 'SELECT "sharded_tags"."id", "sharded_tags"."name", "sharded_tags"."blog_id" FROM "sharded_tags" INNER JOIN "sharded_blog_posts_tags" ON "sharded_tags"."blog_id" = "sharded_blog_posts_tags"."blog_id" AND "sharded_tags"."id" = "sharded_blog_posts_tags"."tag_id" WHERE "sharded_blog_posts_tags"."blog_id" = ? AND "sharded_blog_posts_tags"."blog_post_id" = ?'
 
+[[equivalent]]
 test = "relation__test_does_not_duplicate_optimizer_hints_on_merge"
 key = "L413"
 dialect = "sqlite"
