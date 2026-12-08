@@ -188,8 +188,8 @@ async fn date_time_precision__test_formatting_datetime_according_to_precision_us
     check("L148", &(updated.nanosecond() / 1000));
 }
 
-/// `create_table(:foos, force: true) { |t| t.timestamps precision: p }`.
-async fn timestamps(precision: u32) -> Mig {
+/// `create_table(:foos, force: true) { |t| t.timestamps precision: p }` (`None` is `precision: nil`).
+async fn timestamps(precision: Option<u32>) -> Mig {
     let mut m = Mig::new().await;
     m.apply(move |s| {
         s.create_table("foos", |t| {
@@ -211,21 +211,21 @@ async fn date_time_precision__test_datetime_data_type_with_precision() {
 
 #[tokio::test]
 async fn date_time_precision__test_timestamps_helper_with_custom_precision() {
-    let m = timestamps(4).await;
+    let m = timestamps(Some(4)).await;
     check("L73", &column(&m, "created_at").await.precision);
     check("L74", &column(&m, "updated_at").await.precision);
 }
 
 #[tokio::test]
 async fn date_time_precision__test_passing_precision_to_datetime_does_not_set_limit() {
-    let m = timestamps(4).await;
+    let m = timestamps(Some(4)).await;
     check("L81", &column(&m, "created_at").await.limit);
     check("L82", &column(&m, "updated_at").await.limit);
 }
 
 #[tokio::test]
 async fn date_time_precision__test_schema_dump_with_default_precision_is_not_dumped() {
-    let m = timestamps(6).await;
+    let m = timestamps(Some(6)).await;
     let out = dump_foos(&m).await;
     // `null: false` and no `precision:`: NOT NULL is the builder's default and `.null()` is what
     // makes a column nullable, so the line must end right after the name (neither `.null()` nor
@@ -244,12 +244,31 @@ async fn date_time_precision__test_schema_dump_with_default_precision_is_not_dum
 }
 
 #[tokio::test]
+async fn date_time_precision__test_schema_dump_with_without_precision_has_precision_as_nil() {
+    let m = timestamps(None).await;
+    let out = dump_foos(&m).await;
+    // `precision: nil, null: false`: NOT NULL is the builder default (no `.null()`), and a column
+    // with no fractional digits is the one a dump must mark, so `.precision(None)` is the whole
+    // suffix. D129: Rails' `datetime` is `timestamp` in PostgreSQL's own spelling.
+    check_match(
+        "L244",
+        &out,
+        r#"t\.(?:datetime|timestamp)\("created_at"\)\.precision\(None\);"#,
+    );
+    check_match(
+        "L245",
+        &out,
+        r#"t\.(?:datetime|timestamp)\("updated_at"\)\.precision\(None\);"#,
+    );
+}
+
+#[tokio::test]
 async fn date_time_precision__test_datetime_precision_with_zero_should_be_dumped() {
     // `if current_adapter?(:PostgreSQLAdapter)`: SQLite keeps no precision of its own
     if loco_orm_conformance::oracle::rails_skipped() {
         return;
     }
-    let m = timestamps(0).await;
+    let m = timestamps(Some(0)).await;
     let out = dump_foos(&m).await;
     check_match(
         "L254",

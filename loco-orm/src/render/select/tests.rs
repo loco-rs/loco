@@ -118,6 +118,7 @@ fn where_chain_parentheses_are_pinned() {
 fn join_on_chain_parentheses_are_pinned() {
     let mut ast = posts();
     ast.joins.push(JoinAst {
+        source: None,
         left: false,
         assoc: None,
         table: "comments",
@@ -133,6 +134,7 @@ fn join_on_chain_parentheses_are_pinned() {
         ),
     });
     ast.joins.push(JoinAst {
+        source: None,
         left: true,
         assoc: None,
         table: "s.users",
@@ -384,6 +386,7 @@ fn row_locks_are_pinned() {
     );
     let mut joined = locked(posts(), LockWait::Nowait);
     joined.joins.push(JoinAst {
+        source: None,
         left: true,
         assoc: None,
         table: "users",
@@ -582,6 +585,7 @@ fn plain_random_select(rng: &mut Rng, depth: usize) -> SelectAst {
     }
     for _ in 0..rng.below(3) {
         ast.joins.push(JoinAst {
+            source: None,
             left: rng.chance(50),
             assoc: None,
             table: rng.pick(&TABLES),
