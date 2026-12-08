@@ -8,6 +8,7 @@ error[E0277]: the trait bound `DecimalInput: From<bool>` is not satisfied
    |
    = help: `DecimalInput` implements trait `From<T>`:
              From<&str>
+             From<Option<T>>
              From<String>
              From<f64>
              From<i32>
