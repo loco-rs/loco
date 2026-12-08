@@ -1,0 +1,16 @@
+{
+  "package": "loco-orm-bench-models",
+  "models": 30,
+  "profile": "release",
+  "build_seconds_median": 13.83,
+  "unit_seconds": [
+    14.25,
+    13.83,
+    13.68
+  ],
+  "wall_seconds": [
+    14.57,
+    14.19,
+    13.95
+  ]
+}

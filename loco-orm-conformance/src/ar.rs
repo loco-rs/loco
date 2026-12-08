@@ -46,6 +46,8 @@ pub mod to;
 pub mod tx;
 /// Unit RR (D219): record-level persistence models (`src/ar/rr.rs`).
 pub mod rr;
+/// Unit SG (D241): signed ids and `generates_token_for` models (`src/ar/sg.rs`).
+pub mod sg;
 
 /// `accounts`, without the 63-character `aaaa…` column.
 ///
@@ -395,6 +397,7 @@ pub mod ds;
 pub mod au;
 pub mod cr;
 pub mod ms;
+pub mod dy;
 
 /// Rails models with associations (unit Q5), over the same tables as the skeletons.
 ///

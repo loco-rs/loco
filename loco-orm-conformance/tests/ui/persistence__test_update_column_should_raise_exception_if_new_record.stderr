@@ -5,7 +5,7 @@ error[E0599]: the method `change` exists for struct `NewTopic<()>`, but its trai
    | -------------------------- method `change` not found for this struct because it doesn't satisfy `NewTopic<()>: Keyed` or `NewTopic<()>: Record`
 ...
 14 |     Topic::new().change().approved(false).update(db).await
-   |                  ^^^^^^ method cannot be called on `NewTopic<()>` due to unsatisfied trait bounds
+   |                  ^^^^^^
    |
    = note: the following trait bounds were not satisfied:
            `NewTopic<()>: Keyed`

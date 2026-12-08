@@ -222,6 +222,9 @@ fn merge_ast(ast: &mut SelectAst, other: SelectAst) {
     for note in other.annotations {
         ast.annotate(note);
     }
+    for hint in other.optimizer_hints {
+        ast.optimizer_hint(hint);
+    }
     for cte in other.ctes {
         // Rails `merge` keeps both `with` values and leaves a repeated name to the database; the
         // same definition twice is one (D247).

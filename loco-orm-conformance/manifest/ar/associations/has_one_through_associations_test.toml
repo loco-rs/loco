@@ -231,7 +231,8 @@ area = "associations"
 ruby = "test_has_one_through_nonpreload_eagerloading"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "deferred(eager-load-join)"
+status = "port"
+decision = "D240"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -241,7 +242,8 @@ area = "associations"
 ruby = "test_has_one_through_nonpreload_eager_loading_through_polymorphic"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "deferred(eager-load-join)"
+status = "port"
+decision = "D240"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -251,7 +253,8 @@ area = "associations"
 ruby = "test_has_one_through_nonpreload_eager_loading_through_polymorphic_with_more_than_one_through_record"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "deferred(eager-load-join)"
+status = "port"
+decision = "D240"
 tags = ["t1e:was:port"]
 
 [[test]]
