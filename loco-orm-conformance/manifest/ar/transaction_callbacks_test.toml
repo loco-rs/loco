@@ -405,8 +405,8 @@ ruby = "test_before_commit_update_in_same_transaction"
 class = "CallbacksOnMultipleActionsTest"
 kind = "def"
 status = "port"
-decision = "D163"
-tags = ["spec-gap:12.16", "d2:was:deferred(transaction-callbacks)"]
+decision = "D395"
+tags = []
 
 [[test]]
 id = "transaction_callbacks__test_callbacks_run_in_order_defined_in_model_if_using_run_after_transaction_callbacks_in_order_defined"

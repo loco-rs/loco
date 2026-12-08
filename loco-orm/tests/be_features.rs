@@ -209,6 +209,79 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         Stamp::find(stamp.id, db).await?.title.as_deref(),
         Some("before")
     );
+
+    commit_hook_negatives(db).await
+}
+
+/// `before_commit_in` / `after_commit_in` under rollback, nesting, dedupe and hook-made writes.
+async fn commit_hook_negatives(db: &Db) -> Result<()> {
+    probe_log();
+    // (a) a rolled-back transaction fires neither hook and keeps no row.
+    let tx = db.begin().await?;
+    Probe::new().title("a").create(&tx).await?;
+    tx.rollback().await?;
+    assert_eq!(probe_log(), Vec::<String>::new());
+    assert_eq!(Probe::query().count(db).await?, 0);
+
+    // (b) an `Err` from `before_commit_in` aborts the commit: the rows an earlier hook wrote
+    // (`parent` writes `child`) and the transaction's own are undone, and no `after` runs.
+    let aborted = db
+        .transaction::<_, _, loco_orm::Error>(async |tx| {
+            Probe::new().title("parent").create(tx).await?;
+            Probe::new().title("boom").create(tx).await?;
+            Ok(())
+        })
+        .await;
+    assert!(aborted.is_err());
+    assert_eq!(probe_log(), ["before:parent", "before:boom"]);
+    assert_eq!(Probe::query().count(db).await?, 0);
+
+    // (c) a savepoint inside a transaction fires `after_commit_in` once, at the outermost commit.
+    db.transaction::<_, _, loco_orm::Error>(async |tx| {
+        tx.transaction::<_, _, loco_orm::Error>(async |sp| {
+            Probe::new().title("n").create(sp).await?;
+            Ok(())
+        })
+        .await?;
+        assert_eq!(probe_log(), Vec::<String>::new());
+        Ok(())
+    })
+    .await?;
+    assert_eq!(probe_log(), ["before:n", "after:n"]);
+    // ... and not at all when the outer transaction rolls back.
+    let outer = db
+        .transaction::<_, (), loco_orm::Error>(async |tx| {
+            tx.transaction::<_, _, loco_orm::Error>(async |sp| {
+                Probe::new().title("m").create(sp).await?;
+                Ok(())
+            })
+            .await?;
+            Err(Error::aborted::<Probe>(Op::Create).into())
+        })
+        .await;
+    assert!(outer.is_err());
+    assert_eq!(probe_log(), Vec::<String>::new());
+    assert_eq!(Probe::query().filter(Probe::title.eq("m")).count(db).await?, 0);
+
+    // (d) once per row: a create followed by two updates of the same row runs each hook once.
+    db.transaction::<_, _, loco_orm::Error>(async |tx| {
+        let row = Probe::new().title("d").create(tx).await?;
+        let row = row.change().title("d1".to_owned()).update(tx).await?;
+        row.change().title("d2".to_owned()).update(tx).await?;
+        Ok(())
+    })
+    .await?;
+    assert_eq!(probe_log(), ["before:d2", "after:d2"]);
+
+    // (e) what a hook writes is queued with its `before_commit_in` cleared: `child` is stored and
+    // gets its `after_commit_in`, but its `before_commit_in` does not run.
+    db.transaction::<_, _, loco_orm::Error>(async |tx| {
+        Probe::new().title("parent").create(tx).await?;
+        Ok(())
+    })
+    .await?;
+    assert_eq!(probe_log(), ["before:parent", "after:parent", "after:child"]);
+    assert_eq!(Probe::query().filter(Probe::title.eq("child")).count(db).await?, 1);
     Ok(())
 }
 
