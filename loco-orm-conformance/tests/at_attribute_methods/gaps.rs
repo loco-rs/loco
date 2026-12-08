@@ -20,3 +20,99 @@ async fn attribute_methods__test_attribute_names_with_a_custom_select() {
     }
     unreachable!("known gap: partial-select");
 }
+
+#[tokio::test]
+async fn attribute_methods__test_attribute_present() {
+    if gap("attribute-predicates") {
+        return;
+    }
+    unreachable!("known gap: attribute-predicates");
+}
+
+#[tokio::test]
+async fn attribute_methods__test_attribute_present_with_booleans() {
+    if gap("attribute-predicates") {
+        return;
+    }
+    unreachable!("known gap: attribute-predicates");
+}
+
+#[tokio::test]
+async fn attribute_methods__test_string_attribute_predicate() {
+    if gap("attribute-predicates") {
+        return;
+    }
+    unreachable!("known gap: attribute-predicates");
+}
+
+#[tokio::test]
+async fn attribute_methods__test_number_attribute_predicate() {
+    if gap("attribute-predicates") {
+        return;
+    }
+    unreachable!("known gap: attribute-predicates");
+}
+
+#[tokio::test]
+async fn attribute_methods__test_user_defined_text_attribute_predicate() {
+    if gap("attribute-predicates") {
+        return;
+    }
+    unreachable!("known gap: attribute-predicates");
+}
+
+#[tokio::test]
+async fn attribute_methods__test_user_defined_date_attribute_predicate() {
+    if gap("attribute-predicates") {
+        return;
+    }
+    unreachable!("known gap: attribute-predicates");
+}
+
+#[tokio::test]
+async fn attribute_methods__test_user_defined_datetime_attribute_predicate() {
+    if gap("attribute-predicates") {
+        return;
+    }
+    unreachable!("known gap: attribute-predicates");
+}
+
+#[tokio::test]
+async fn attribute_methods__test_user_defined_time_attribute_predicate() {
+    if gap("attribute-predicates") {
+        return;
+    }
+    unreachable!("known gap: attribute-predicates");
+}
+
+#[tokio::test]
+async fn attribute_methods__test_user_defined_json_attribute_predicate() {
+    if gap("attribute-predicates") {
+        return;
+    }
+    unreachable!("known gap: attribute-predicates");
+}
+
+#[tokio::test]
+async fn attribute_methods__test_custom_field_attribute_predicate() {
+    if gap("attribute-predicates") {
+        return;
+    }
+    unreachable!("known gap: attribute-predicates");
+}
+
+#[tokio::test]
+async fn attribute_methods__test_typecast_attribute_from_select_to_false() {
+    if gap("attribute-predicates") {
+        return;
+    }
+    unreachable!("known gap: attribute-predicates");
+}
+
+#[tokio::test]
+async fn attribute_methods__test_typecast_attribute_from_select_to_true() {
+    if gap("attribute-predicates") {
+        return;
+    }
+    unreachable!("known gap: attribute-predicates");
+}

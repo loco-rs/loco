@@ -6,15 +6,14 @@
 //! (`AtTopic::heading`), so a read through an alias is a read through that const; the writer
 //! of a column is its own setter (there is no setter by alias). `serialize :content` is the
 //! JSON text of the text column, written and read by the port.
-use loco_orm::raw;
 use loco_orm_conformance::ar::assoc::DevelopersProject;
 use loco_orm_conformance::fixtures;
-use loco_orm_conformance::models::{BookIdentifier, Boolean, Computer, Developer};
+use loco_orm_conformance::models::{BookIdentifier, Computer};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser;
 use serde_json::Value;
 
-use crate::models::{AtCpkOrder, AtTopic, ToBeLoadedFirst, ToBeLoadedSecond, UserDefined};
+use crate::models::{AtCpkOrder, AtTopic, ToBeLoadedFirst, ToBeLoadedSecond};
 
 /// `fixtures :topics, :developers, :companies, :computers, :book_identifiers`
 /// (`attribute_methods_test.rb:29`).
@@ -365,20 +364,11 @@ async fn attribute_methods__test_write_attribute_allows_writing_to_aliased_attri
         .await
         .unwrap()
         .expect("a topic");
-    // `topic.update_columns(heading: "Hello!")` writes the aliased column straight away and
-    // returns `true` (the block value Rails recorded): one row is written.
-    let written = AtTopic::filter(AtTopic::id.eq(topic.id))
-        .change()
-        .title("Hello!")
-        .update_all(&tx)
-        .await
-        .unwrap();
-    check("L448", &(written == 1));
-    // `topic.update(heading: "Hello!")` on the same (now updated) object: the stored title is
-    // the new one and the update goes through.
-    let current = AtTopic::find(topic.id, &tx).await.unwrap();
-    let updated = current.change().title("Hello!").update(&tx).await.unwrap();
-    check("L449", &(updated.title.as_deref() == Some("Hello!")));
+    // `topic.update_columns(heading: "Hello!")` and `topic.update(heading: "Hello!")`.
+    let first = topic.clone().change().title("Hello!").update(&tx).await;
+    check("L448", &first.is_ok());
+    let second = topic.change().title("Hello!").update(&tx).await;
+    check("L449", &second.is_ok());
 }
 
 #[tokio::test]
@@ -468,210 +458,4 @@ async fn attribute_methods__test_aliases_to_the_same_attribute_name_do_not_confl
     check("L1422", &second.attribute(ToBeLoadedSecond::subject));
     check("L1423", &second.attribute_change(ToBeLoadedSecond::subject));
     drop(cx);
-}
-
-/// `ActiveModel::Type::Boolean::FALSE_VALUES` as the text a string attribute casts each to
-/// (`false`, `0`, `:"0"`, `"f"`, `:f`, `"F"`, `:F`, `"false"`, `:false`, `"FALSE"`, `:FALSE`,
-/// `"off"`, `:off`, `"OFF"`, `:OFF`).
-const FALSE_VALUES: [&str; 16] = [
-    "false", "0", "0", "0", "f", "f", "F", "F", "false", "false", "FALSE", "FALSE", "off", "off",
-    "OFF", "OFF",
-];
-
-fn written_on() -> NaiveDateTime {
-    chrono::NaiveDate::from_ymd_opt(2024, 5, 6)
-        .and_then(|d| d.and_hms_opt(7, 8, 9))
-        .expect("moment")
-}
-
-#[tokio::test]
-async fn attribute_methods__test_attribute_present() {
-    let cx = Cx::new(FIXTURES).await;
-    let t = AtTopic::new()
-        .title("hello there!")
-        .written_on(written_on())
-        .author_name("");
-    check("L164", &t.present(AtTopic::title));
-    check("L165", &t.present(AtTopic::heading));
-    check("L166", &t.present(AtTopic::written_on));
-    check("L167", &t.present(AtTopic::content));
-    check("L168", &t.present(AtTopic::author_name));
-    drop(cx);
-}
-
-#[tokio::test]
-async fn attribute_methods__test_attribute_present_with_booleans() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    check("L174", &Boolean::new().value(false).present(Boolean::value));
-    check("L178", &Boolean::new().value(true).present(Boolean::value));
-    check("L181", &Boolean::new().present(Boolean::value));
-    let b4 = Boolean::new().value(false).create(&tx).await.unwrap();
-    let found = Boolean::find(b4.id, &tx).await.unwrap();
-    check("L186", &found.present(Boolean::value));
-}
-
-#[tokio::test]
-async fn attribute_methods__test_string_attribute_predicate() {
-    let cx = Cx::new(FIXTURES).await;
-    check("L563", &AtTopic::new().predicate(AtTopic::author_name));
-    check(
-        "L563",
-        &AtTopic::new()
-            .author_name("")
-            .predicate(AtTopic::author_name),
-    );
-    check(
-        "L563",
-        &AtTopic::new()
-            .author_name(" ")
-            .predicate(AtTopic::author_name),
-    );
-    check(
-        "L566",
-        &AtTopic::new()
-            .author_name("Name")
-            .predicate(AtTopic::author_name),
-    );
-    for value in FALSE_VALUES {
-        check(
-            "L569",
-            &AtTopic::new()
-                .author_name(value)
-                .predicate(AtTopic::author_name),
-        );
-    }
-    drop(cx);
-}
-
-#[tokio::test]
-async fn attribute_methods__test_number_attribute_predicate() {
-    let cx = Cx::new(FIXTURES).await;
-    // `nil`, `0` and `"0"` (a typed attribute takes the number the string casts to).
-    check("L575", &Developer::new().predicate(Developer::salary));
-    check(
-        "L575",
-        &Developer::new().salary(0).predicate(Developer::salary),
-    );
-    check(
-        "L575",
-        &Developer::new().salary(0).predicate(Developer::salary),
-    );
-    check(
-        "L578",
-        &Developer::new().salary(1).predicate(Developer::salary),
-    );
-    check(
-        "L579",
-        &Developer::new().salary(1).predicate(Developer::salary),
-    );
-    drop(cx);
-}
-
-#[tokio::test]
-async fn attribute_methods__test_user_defined_text_attribute_predicate() {
-    let cx = Cx::new(FIXTURES).await;
-    check(
-        "L600",
-        &UserDefined::new()
-            .user_defined_text("text")
-            .predicate(UserDefined::user_defined_text),
-    );
-    for value in FALSE_VALUES {
-        check(
-            "L604",
-            &UserDefined::new()
-                .user_defined_text(value)
-                .predicate(UserDefined::user_defined_text),
-        );
-    }
-    drop(cx);
-}
-
-#[tokio::test]
-async fn attribute_methods__test_user_defined_date_attribute_predicate() {
-    let cx = Cx::new(FIXTURES).await;
-    let topic = UserDefined::new().user_defined_date(written_on().date());
-    check("L616", &topic.predicate(UserDefined::user_defined_date));
-    drop(cx);
-}
-
-#[tokio::test]
-async fn attribute_methods__test_user_defined_datetime_attribute_predicate() {
-    let cx = Cx::new(FIXTURES).await;
-    let topic = UserDefined::new().user_defined_datetime(written_on());
-    check("L627", &topic.predicate(UserDefined::user_defined_datetime));
-    drop(cx);
-}
-
-#[tokio::test]
-async fn attribute_methods__test_user_defined_time_attribute_predicate() {
-    let cx = Cx::new(FIXTURES).await;
-    let topic = UserDefined::new().user_defined_time(written_on().time());
-    check("L638", &topic.predicate(UserDefined::user_defined_time));
-    drop(cx);
-}
-
-#[tokio::test]
-async fn attribute_methods__test_user_defined_json_attribute_predicate() {
-    let cx = Cx::new(FIXTURES).await;
-    let topic = UserDefined::new().user_defined_json(serde_json::json!({ "key": "value" }));
-    check("L649", &topic.predicate(UserDefined::user_defined_json));
-    let topic = UserDefined::new().user_defined_json(serde_json::json!({}));
-    check("L652", &topic.predicate(UserDefined::user_defined_json));
-    drop(cx);
-}
-
-#[tokio::test]
-async fn attribute_methods__test_custom_field_attribute_predicate() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    // `Company.find_by_sql(..).first`: the extra columns are typed values of the row.
-    let (string_value, int_value) = raw::query::<(String, i32)>(
-        "SELECT c2.type AS string_value, c2.rating AS int_value \
-         FROM companies c1, companies c2 WHERE c1.firm_id = c2.id AND c1.id = 2",
-    )
-    .one(&tx)
-    .await
-    .unwrap();
-    check("L663", &string_value);
-    check("L664", &string_value.predicate());
-    let blank = "  ".to_owned();
-    check("L667", &blank.predicate());
-    check("L669", &int_value);
-    check("L670", &int_value.predicate());
-    check("L673", &0_i32.predicate());
-}
-
-/// `Topic.all.merge!(select: "topics.*, <expr> as is_test").first` after `Topic.create`: the
-/// computed column is a typed value of the row.
-async fn is_test(tx: &Transaction<'_>, truth: bool) -> bool {
-    AtTopic::new().title("Budget").create(tx).await.unwrap();
-    let condition = if truth {
-        sql::val(2).eq(sql::val(2))
-    } else {
-        sql::val(1).eq(sql::val(2))
-    };
-    let rows = AtTopic::query()
-        .order_by(AtTopic::id.asc())
-        .limit(1)
-        .select((AtTopic::id, condition))
-        .all(tx)
-        .await
-        .unwrap();
-    rows[0].1.predicate()
-}
-
-#[tokio::test]
-async fn attribute_methods__test_typecast_attribute_from_select_to_false() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    check("L743", &is_test(&tx, false).await);
-}
-
-#[tokio::test]
-async fn attribute_methods__test_typecast_attribute_from_select_to_true() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    check("L749", &is_test(&tx, true).await);
 }

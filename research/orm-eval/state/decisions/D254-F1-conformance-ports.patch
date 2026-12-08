@@ -1,0 +1,854 @@
+diff --git a/loco-orm-conformance/src/ar/assoc/q3.rs b/loco-orm-conformance/src/ar/assoc/q3.rs
+index 9a4ae6d..818e52b 100644
+--- a/loco-orm-conformance/src/ar/assoc/q3.rs
++++ b/loco-orm-conformance/src/ar/assoc/q3.rs
+@@ -10,7 +10,7 @@
+ #![allow(missing_docs, non_upper_case_globals)]
+ 
+ use loco_orm::prelude::*;
+-use loco_orm::{AggregateInfo, Composed};
++use loco_orm::{AggregateInfo, Composed, ComposedNil, ComposedWrite, Part};
+ 
+ /// `class OrderedEdge < Edge; self.implicit_order_column = "source_id"` (no primary key).
+ #[model(table = "edges", key = none, implicit_order = [source_id])]
+@@ -175,6 +175,46 @@ impl Composed<Customer> for GpsLocation {
+     }
+ }
+ 
++// `customer.address = value` writes every mapped column (D254).
++impl ComposedWrite<Customer> for Address {
++    fn decompose(&self) -> Vec<Part<Customer>> {
++        vec![
++            Part::new(Customer::address_street, self.street.clone()),
++            Part::new(Customer::address_city, self.city.clone()),
++            Part::new(Customer::address_country, self.country.clone()),
++        ]
++    }
++}
++
++/// `allow_nil: true`: `customer.address = nil`.
++impl ComposedNil<Customer> for Address {
++    fn nil() -> Vec<Part<Customer>> {
++        vec![
++            Part::null(Customer::address_street),
++            Part::null(Customer::address_city),
++            Part::null(Customer::address_country),
++        ]
++    }
++}
++
++impl ComposedWrite<Customer> for Money {
++    fn decompose(&self) -> Vec<Part<Customer>> {
++        vec![Part::new(Customer::balance, self.amount)]
++    }
++}
++
++impl ComposedWrite<Customer> for GpsLocation {
++    fn decompose(&self) -> Vec<Part<Customer>> {
++        vec![Part::new(Customer::gps_location, self.gps_location.clone())]
++    }
++}
++
++impl ComposedNil<Customer> for GpsLocation {
++    fn nil() -> Vec<Part<Customer>> {
++        vec![Part::null(Customer::gps_location)]
++    }
++}
++
+ /// `assert_kind_of Address, value` records the class of the value.
+ macro_rules! ser_class {
+     ($($t:ident),*) => {$(
+diff --git a/loco-orm-conformance/tests/at_attribute_methods/attribute_methods.rs b/loco-orm-conformance/tests/at_attribute_methods/attribute_methods.rs
+index dd89c25..6b307c6 100644
+--- a/loco-orm-conformance/tests/at_attribute_methods/attribute_methods.rs
++++ b/loco-orm-conformance/tests/at_attribute_methods/attribute_methods.rs
+@@ -6,14 +6,15 @@
+ //! (`AtTopic::heading`), so a read through an alias is a read through that const; the writer
+ //! of a column is its own setter (there is no setter by alias). `serialize :content` is the
+ //! JSON text of the text column, written and read by the port.
++use loco_orm::raw;
+ use loco_orm_conformance::ar::assoc::DevelopersProject;
+ use loco_orm_conformance::fixtures;
+-use loco_orm_conformance::models::{BookIdentifier, Computer};
++use loco_orm_conformance::models::{BookIdentifier, Boolean, Computer, Developer};
+ use loco_orm_conformance::prelude::*;
+ use loco_orm_conformance::ser;
+ use serde_json::Value;
+ 
+-use crate::models::{AtCpkOrder, AtTopic, ToBeLoadedFirst, ToBeLoadedSecond};
++use crate::models::{AtCpkOrder, AtTopic, ToBeLoadedFirst, ToBeLoadedSecond, UserDefined};
+ 
+ /// `fixtures :topics, :developers, :companies, :computers, :book_identifiers`
+ /// (`attribute_methods_test.rb:29`).
+@@ -364,11 +365,20 @@ async fn attribute_methods__test_write_attribute_allows_writing_to_aliased_attri
+         .await
+         .unwrap()
+         .expect("a topic");
+-    // `topic.update_columns(heading: "Hello!")` and `topic.update(heading: "Hello!")`.
+-    let first = topic.clone().change().title("Hello!").update(&tx).await;
+-    check("L448", &first.is_ok());
+-    let second = topic.change().title("Hello!").update(&tx).await;
+-    check("L449", &second.is_ok());
++    // `topic.update_columns(heading: "Hello!")` writes the aliased column straight away and
++    // returns `true` (the block value Rails recorded): one row is written.
++    let written = AtTopic::filter(AtTopic::id.eq(topic.id))
++        .change()
++        .title("Hello!")
++        .update_all(&tx)
++        .await
++        .unwrap();
++    check("L448", &(written == 1));
++    // `topic.update(heading: "Hello!")` on the same (now updated) object: the stored title is
++    // the new one and the update goes through.
++    let current = AtTopic::find(topic.id, &tx).await.unwrap();
++    let updated = current.change().title("Hello!").update(&tx).await.unwrap();
++    check("L449", &(updated.title.as_deref() == Some("Hello!")));
+ }
+ 
+ #[tokio::test]
+@@ -459,3 +469,209 @@ async fn attribute_methods__test_aliases_to_the_same_attribute_name_do_not_confl
+     check("L1423", &second.attribute_change(ToBeLoadedSecond::subject));
+     drop(cx);
+ }
++
++/// `ActiveModel::Type::Boolean::FALSE_VALUES` as the text a string attribute casts each to
++/// (`false`, `0`, `:"0"`, `"f"`, `:f`, `"F"`, `:F`, `"false"`, `:false`, `"FALSE"`, `:FALSE`,
++/// `"off"`, `:off`, `"OFF"`, `:OFF`).
++const FALSE_VALUES: [&str; 16] = [
++    "false", "0", "0", "0", "f", "f", "F", "F", "false", "false", "FALSE", "FALSE", "off", "off",
++    "OFF", "OFF",
++];
++
++fn written_on() -> NaiveDateTime {
++    chrono::NaiveDate::from_ymd_opt(2024, 5, 6)
++        .and_then(|d| d.and_hms_opt(7, 8, 9))
++        .expect("moment")
++}
++
++#[tokio::test]
++async fn attribute_methods__test_attribute_present() {
++    let cx = Cx::new(FIXTURES).await;
++    let t = AtTopic::new()
++        .title("hello there!")
++        .written_on(written_on())
++        .author_name("");
++    check("L164", &t.present(AtTopic::title));
++    check("L165", &t.present(AtTopic::heading));
++    check("L166", &t.present(AtTopic::written_on));
++    check("L167", &t.present(AtTopic::content));
++    check("L168", &t.present(AtTopic::author_name));
++    drop(cx);
++}
++
++#[tokio::test]
++async fn attribute_methods__test_attribute_present_with_booleans() {
++    let cx = Cx::new(FIXTURES).await;
++    let tx = cx.tx().await;
++    check("L174", &Boolean::new().value(false).present(Boolean::value));
++    check("L178", &Boolean::new().value(true).present(Boolean::value));
++    check("L181", &Boolean::new().present(Boolean::value));
++    let b4 = Boolean::new().value(false).create(&tx).await.unwrap();
++    let found = Boolean::find(b4.id, &tx).await.unwrap();
++    check("L186", &found.present(Boolean::value));
++}
++
++#[tokio::test]
++async fn attribute_methods__test_string_attribute_predicate() {
++    let cx = Cx::new(FIXTURES).await;
++    check("L563", &AtTopic::new().predicate(AtTopic::author_name));
++    check(
++        "L563",
++        &AtTopic::new()
++            .author_name("")
++            .predicate(AtTopic::author_name),
++    );
++    check(
++        "L563",
++        &AtTopic::new()
++            .author_name(" ")
++            .predicate(AtTopic::author_name),
++    );
++    check(
++        "L566",
++        &AtTopic::new()
++            .author_name("Name")
++            .predicate(AtTopic::author_name),
++    );
++    for value in FALSE_VALUES {
++        check(
++            "L569",
++            &AtTopic::new()
++                .author_name(value)
++                .predicate(AtTopic::author_name),
++        );
++    }
++    drop(cx);
++}
++
++#[tokio::test]
++async fn attribute_methods__test_number_attribute_predicate() {
++    let cx = Cx::new(FIXTURES).await;
++    // `nil`, `0` and `"0"` (a typed attribute takes the number the string casts to).
++    check("L575", &Developer::new().predicate(Developer::salary));
++    check(
++        "L575",
++        &Developer::new().salary(0).predicate(Developer::salary),
++    );
++    check(
++        "L575",
++        &Developer::new().salary(0).predicate(Developer::salary),
++    );
++    check(
++        "L578",
++        &Developer::new().salary(1).predicate(Developer::salary),
++    );
++    check(
++        "L579",
++        &Developer::new().salary(1).predicate(Developer::salary),
++    );
++    drop(cx);
++}
++
++#[tokio::test]
++async fn attribute_methods__test_user_defined_text_attribute_predicate() {
++    let cx = Cx::new(FIXTURES).await;
++    check(
++        "L600",
++        &UserDefined::new()
++            .user_defined_text("text")
++            .predicate(UserDefined::user_defined_text),
++    );
++    for value in FALSE_VALUES {
++        check(
++            "L604",
++            &UserDefined::new()
++                .user_defined_text(value)
++                .predicate(UserDefined::user_defined_text),
++        );
++    }
++    drop(cx);
++}
++
++#[tokio::test]
++async fn attribute_methods__test_user_defined_date_attribute_predicate() {
++    let cx = Cx::new(FIXTURES).await;
++    let topic = UserDefined::new().user_defined_date(written_on().date());
++    check("L616", &topic.predicate(UserDefined::user_defined_date));
++    drop(cx);
++}
++
++#[tokio::test]
++async fn attribute_methods__test_user_defined_datetime_attribute_predicate() {
++    let cx = Cx::new(FIXTURES).await;
++    let topic = UserDefined::new().user_defined_datetime(written_on());
++    check("L627", &topic.predicate(UserDefined::user_defined_datetime));
++    drop(cx);
++}
++
++#[tokio::test]
++async fn attribute_methods__test_user_defined_time_attribute_predicate() {
++    let cx = Cx::new(FIXTURES).await;
++    let topic = UserDefined::new().user_defined_time(written_on().time());
++    check("L638", &topic.predicate(UserDefined::user_defined_time));
++    drop(cx);
++}
++
++#[tokio::test]
++async fn attribute_methods__test_user_defined_json_attribute_predicate() {
++    let cx = Cx::new(FIXTURES).await;
++    let topic = UserDefined::new().user_defined_json(serde_json::json!({ "key": "value" }));
++    check("L649", &topic.predicate(UserDefined::user_defined_json));
++    let topic = UserDefined::new().user_defined_json(serde_json::json!({}));
++    check("L652", &topic.predicate(UserDefined::user_defined_json));
++    drop(cx);
++}
++
++#[tokio::test]
++async fn attribute_methods__test_custom_field_attribute_predicate() {
++    let cx = Cx::new(FIXTURES).await;
++    let tx = cx.tx().await;
++    // `Company.find_by_sql(..).first`: the extra columns are typed values of the row.
++    let (string_value, int_value) = raw::query::<(String, i32)>(
++        "SELECT c2.type AS string_value, c2.rating AS int_value \
++         FROM companies c1, companies c2 WHERE c1.firm_id = c2.id AND c1.id = 2",
++    )
++    .one(&tx)
++    .await
++    .unwrap();
++    check("L663", &string_value);
++    check("L664", &string_value.predicate());
++    let blank = "  ".to_owned();
++    check("L667", &blank.predicate());
++    check("L669", &int_value);
++    check("L670", &int_value.predicate());
++    check("L673", &0_i32.predicate());
++}
++
++/// `Topic.all.merge!(select: "topics.*, <expr> as is_test").first` after `Topic.create`: the
++/// computed column is a typed value of the row.
++async fn is_test(tx: &Transaction<'_>, truth: bool) -> bool {
++    AtTopic::new().title("Budget").create(tx).await.unwrap();
++    let condition = if truth {
++        sql::val(2).eq(sql::val(2))
++    } else {
++        sql::val(1).eq(sql::val(2))
++    };
++    let rows = AtTopic::query()
++        .order_by(AtTopic::id.asc())
++        .limit(1)
++        .select((AtTopic::id, condition))
++        .all(tx)
++        .await
++        .unwrap();
++    rows[0].1.predicate()
++}
++
++#[tokio::test]
++async fn attribute_methods__test_typecast_attribute_from_select_to_false() {
++    let cx = Cx::new(FIXTURES).await;
++    let tx = cx.tx().await;
++    check("L743", &is_test(&tx, false).await);
++}
++
++#[tokio::test]
++async fn attribute_methods__test_typecast_attribute_from_select_to_true() {
++    let cx = Cx::new(FIXTURES).await;
++    let tx = cx.tx().await;
++    check("L749", &is_test(&tx, true).await);
++}
+diff --git a/loco-orm-conformance/tests/at_attribute_methods/gaps.rs b/loco-orm-conformance/tests/at_attribute_methods/gaps.rs
+index 4a227cb..28f1721 100644
+--- a/loco-orm-conformance/tests/at_attribute_methods/gaps.rs
++++ b/loco-orm-conformance/tests/at_attribute_methods/gaps.rs
+@@ -1,115 +1,10 @@
+-//! Rows triaged to a known gap (D254); see `research/orm-eval/state/GAPS-AT-attribute_methods.md`.
++//! Rows triaged to a known gap (D254); see `research/orm-eval/state/GAPS-PP.md`.
+ use loco_orm_conformance::oracle::{known_gap, Dialect};
+ 
+ fn gap(slug: &str) -> bool {
+     known_gap(Dialect::Sqlite, slug) || known_gap(Dialect::Postgres, slug)
+ }
+ 
+-#[tokio::test]
+-async fn attribute_methods__test_attribute_present() {
+-    if gap("attribute-predicates") {
+-        return;
+-    }
+-    unreachable!("known gap: attribute-predicates");
+-}
+-
+-#[tokio::test]
+-async fn attribute_methods__test_attribute_present_with_booleans() {
+-    if gap("attribute-predicates") {
+-        return;
+-    }
+-    unreachable!("known gap: attribute-predicates");
+-}
+-
+-#[tokio::test]
+-async fn attribute_methods__test_write_attribute_does_not_raise_when_the_attribute_isn_t_selected()
+-{
+-    if gap("partial-select") {
+-        return;
+-    }
+-    unreachable!("known gap: partial-select");
+-}
+-
+-#[tokio::test]
+-async fn attribute_methods__test_string_attribute_predicate() {
+-    if gap("attribute-predicates") {
+-        return;
+-    }
+-    unreachable!("known gap: attribute-predicates");
+-}
+-
+-#[tokio::test]
+-async fn attribute_methods__test_number_attribute_predicate() {
+-    if gap("attribute-predicates") {
+-        return;
+-    }
+-    unreachable!("known gap: attribute-predicates");
+-}
+-
+-#[tokio::test]
+-async fn attribute_methods__test_user_defined_text_attribute_predicate() {
+-    if gap("attribute-predicates") {
+-        return;
+-    }
+-    unreachable!("known gap: attribute-predicates");
+-}
+-
+-#[tokio::test]
+-async fn attribute_methods__test_user_defined_date_attribute_predicate() {
+-    if gap("attribute-predicates") {
+-        return;
+-    }
+-    unreachable!("known gap: attribute-predicates");
+-}
+-
+-#[tokio::test]
+-async fn attribute_methods__test_user_defined_datetime_attribute_predicate() {
+-    if gap("attribute-predicates") {
+-        return;
+-    }
+-    unreachable!("known gap: attribute-predicates");
+-}
+-
+-#[tokio::test]
+-async fn attribute_methods__test_user_defined_time_attribute_predicate() {
+-    if gap("attribute-predicates") {
+-        return;
+-    }
+-    unreachable!("known gap: attribute-predicates");
+-}
+-
+-#[tokio::test]
+-async fn attribute_methods__test_user_defined_json_attribute_predicate() {
+-    if gap("attribute-predicates") {
+-        return;
+-    }
+-    unreachable!("known gap: attribute-predicates");
+-}
+-
+-#[tokio::test]
+-async fn attribute_methods__test_custom_field_attribute_predicate() {
+-    if gap("attribute-predicates") {
+-        return;
+-    }
+-    unreachable!("known gap: attribute-predicates");
+-}
+-
+-#[tokio::test]
+-async fn attribute_methods__test_typecast_attribute_from_select_to_false() {
+-    if gap("attribute-predicates") {
+-        return;
+-    }
+-    unreachable!("known gap: attribute-predicates");
+-}
+-
+-#[tokio::test]
+-async fn attribute_methods__test_typecast_attribute_from_select_to_true() {
+-    if gap("attribute-predicates") {
+-        return;
+-    }
+-    unreachable!("known gap: attribute-predicates");
+-}
+-
+ #[tokio::test]
+ async fn attribute_methods__test_time_zone_aware_custom_attributes() {
+     if gap("custom-attribute-type") {
+diff --git a/loco-orm-conformance/tests/at_attribute_methods/models.rs b/loco-orm-conformance/tests/at_attribute_methods/models.rs
+index b5bf320..ba1a63a 100644
+--- a/loco-orm-conformance/tests/at_attribute_methods/models.rs
++++ b/loco-orm-conformance/tests/at_attribute_methods/models.rs
+@@ -90,3 +90,20 @@ impl AtCpkOrder {
+     /// `alias_attribute :id_value, :id` of a composite-key model.
+     pub const id_value: at_cpk_order::id = at_cpk_order::id;
+ }
++
++/// `Class.new(ActiveRecord::Base) { self.table_name = Topic.table_name; attribute :user_defined_text, :text; .. }`:
++/// attributes with no column.
++#[model(table = "topics")]
++pub struct UserDefined {
++    pub id: Id<UserDefined>,
++    #[transient]
++    pub user_defined_text: String,
++    #[transient]
++    pub user_defined_date: Date,
++    #[transient]
++    pub user_defined_datetime: NaiveDateTime,
++    #[transient]
++    pub user_defined_time: Time,
++    #[transient]
++    pub user_defined_json: serde_json::Value,
++}
+diff --git a/loco-orm-conformance/tests/at_attributes/aggregations.rs b/loco-orm-conformance/tests/at_attributes/aggregations.rs
+index cff42a3..0f1e085 100644
+--- a/loco-orm-conformance/tests/at_attributes/aggregations.rs
++++ b/loco-orm-conformance/tests/at_attributes/aggregations.rs
+@@ -2,7 +2,9 @@
+ //! objects below are the ones of `test/models/customer.rb`; `customers(:david).address` is
+ //! `Address::compose(&row)`. The fixture lookup is a statement of the recorded window, so these
+ //! rows check values.
+-use loco_orm::{aggregate_of, AggregateInfo, Composed};
++use loco_orm::{
++    aggregate_of, AggregateInfo, Composed, ComposedNil, ComposedWrite, Convert, ConvertNil, Part,
++};
+ use loco_orm_conformance::ar::assoc::q3::{Address, Customer, GpsLocation, Money};
+ use loco_orm_conformance::prelude::*;
+ 
+@@ -157,6 +159,272 @@ impl Composed<Customer> for HashAddress {
+     }
+ }
+ 
++impl ComposedWrite<Customer> for Fullname {
++    fn decompose(&self) -> Vec<Part<Customer>> {
++        vec![Part::new(Customer::name, self.to_s())]
++    }
++}
++
++/// `converter: Fullname.method(:parse)`: a string is split at its first space.
++impl Convert<Customer, &str> for Fullname {
++    fn convert(input: &str) -> Self {
++        let (first, last) = input.split_once(' ').unwrap_or((input, ""));
++        Self {
++            first: first.to_owned(),
++            last: last.to_owned(),
++        }
++    }
++}
++
++/// The Ruby hash `{ first:, last: }` the converter also takes.
++struct NameParts {
++    first: &'static str,
++    last: &'static str,
++}
++
++impl Convert<Customer, NameParts> for Fullname {
++    fn convert(input: NameParts) -> Self {
++        Self {
++            first: input.first.to_owned(),
++            last: input.last.to_owned(),
++        }
++    }
++}
++
++impl ComposedWrite<Customer> for HashAddress {
++    fn decompose(&self) -> Vec<Part<Customer>> {
++        vec![
++            Part::new(Customer::address_street, self.street.clone()),
++            Part::new(Customer::address_city, self.city.clone()),
++            Part::new(Customer::address_country, self.country.clone()),
++        ]
++    }
++}
++
++std::thread_local! {
++    /// `Customer.gps_conversion_was_run`: class state of `customer.rb`; one per test thread.
++    static GPS_CONVERSION_WAS_RUN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
++}
++
++/// `composed_of :non_blank_gps_location, class_name: "GpsLocation", allow_nil: true,
++/// converter: ->(gps) { self.gps_conversion_was_run = true; GpsLocation.new(gps.blank? ? nil : gps) }`.
++struct NonBlankGps {
++    gps_location: String,
++}
++
++impl Composed<Customer> for NonBlankGps {
++    fn matches(&self) -> Cond<Customer> {
++        Customer::gps_location.eq(self.gps_location.clone())
++    }
++    fn blank() -> Cond<Customer> {
++        Customer::gps_location.is_null()
++    }
++    fn compose(row: &Customer) -> Option<Self> {
++        row.gps_location
++            .clone()
++            .map(|gps_location| Self { gps_location })
++    }
++    fn aggregate() -> AggregateInfo {
++        AggregateInfo::new::<Customer, Self>("non_blank_gps_location")
++            .map(Customer::gps_location, "gps_location")
++            .allow_nil()
++    }
++}
++
++impl Ser for NonBlankGps {
++    fn ser(&self) -> serde_json::Value {
++        serde_json::json!({ "__class": "GpsLocation" })
++    }
++}
++
++impl ComposedWrite<Customer> for NonBlankGps {
++    fn decompose(&self) -> Vec<Part<Customer>> {
++        vec![Part::new(Customer::gps_location, self.gps_location.clone())]
++    }
++}
++
++impl ComposedNil<Customer> for NonBlankGps {
++    fn nil() -> Vec<Part<Customer>> {
++        vec![Part::null(Customer::gps_location)]
++    }
++}
++
++impl ConvertNil<Customer, &str> for NonBlankGps {
++    fn convert(input: &str) -> Option<Self> {
++        GPS_CONVERSION_WAS_RUN.with(|ran| ran.set(true));
++        (!input.trim().is_empty()).then(|| Self {
++            gps_location: input.to_owned(),
++        })
++    }
++}
++
++/// `Customer.gps_conversion_was_run`: `nil` until a converter ran.
++fn conversion_was_run() -> Option<bool> {
++    GPS_CONVERSION_WAS_RUN
++        .with(std::cell::Cell::get)
++        .then_some(true)
++}
++
++#[tokio::test]
++async fn aggregations__test_change_single_value_object() {
++    let cx = Cx::new(FIXTURES).await;
++    let tx = cx.tx().await;
++    customer(&tx, DAVID)
++        .await
++        .change()
++        .compose(&Money { amount: 100 })
++        .update(&tx)
++        .await
++        .expect("update");
++    let david = customer(&tx, DAVID).await;
++    check("L25", &Money::compose(&david).expect("balance").amount);
++}
++
++#[tokio::test]
++async fn aggregations__test_inferred_mapping() {
++    let cx = Cx::new(FIXTURES).await;
++    let tx = cx.tx().await;
++    let david = customer(&tx, DAVID).await;
++    let gps = GpsLocation::compose(&david).expect("gps");
++    check("L36", &latitude(&gps));
++    check("L37", &longitude(&gps));
++    let change = david.change().compose(&GpsLocation {
++        gps_location: "39x-110".into(),
++    });
++    let assigned = change.composed::<GpsLocation>().expect("assigned");
++    check("L41", &latitude(&assigned));
++    check("L42", &longitude(&assigned));
++    change.update(&tx).await.expect("update");
++    let david = customer(&tx, DAVID).await;
++    let gps = GpsLocation::compose(&david).expect("gps");
++    check("L48", &latitude(&gps));
++    check("L49", &longitude(&gps));
++}
++
++#[tokio::test]
++async fn aggregations__test_allow_nil_gps_set_to_nil() {
++    let cx = Cx::new(FIXTURES).await;
++    let tx = cx.tx().await;
++    customer(&tx, DAVID)
++        .await
++        .change()
++        .compose_none::<GpsLocation>()
++        .update(&tx)
++        .await
++        .expect("update");
++    check("L79", &GpsLocation::compose(&customer(&tx, DAVID).await));
++}
++
++#[tokio::test]
++async fn aggregations__test_allow_nil_set_address_attributes_to_nil() {
++    let cx = Cx::new(FIXTURES).await;
++    let tx = cx.tx().await;
++    let change = customer(&tx, ZAPHOD)
++        .await
++        .change()
++        .compose_none::<Address>();
++    check("L84", &change.attribute(Customer::address_street));
++    check("L85", &change.attribute(Customer::address_city));
++    check("L86", &change.attribute(Customer::address_country));
++}
++
++#[tokio::test]
++async fn aggregations__test_allow_nil_address_set_to_nil() {
++    let cx = Cx::new(FIXTURES).await;
++    let tx = cx.tx().await;
++    customer(&tx, ZAPHOD)
++        .await
++        .change()
++        .compose_none::<Address>()
++        .update(&tx)
++        .await
++        .expect("update");
++    check("L93", &Address::compose(&customer(&tx, ZAPHOD).await));
++}
++
++#[tokio::test]
++async fn aggregations__test_nil_assignment_results_in_nil() {
++    let cx = Cx::new(FIXTURES).await;
++    let tx = cx.tx().await;
++    let change = customer(&tx, DAVID).await.change().compose(&GpsLocation {
++        gps_location: "39x111".into(),
++    });
++    check("L110", &change.composed::<GpsLocation>());
++    let change = change.compose_none::<GpsLocation>();
++    check("L112", &change.composed::<GpsLocation>());
++}
++
++#[tokio::test]
++async fn aggregations__test_nil_return_from_converter_is_respected_when_allow_nil_is_true() {
++    let cx = Cx::new(FIXTURES).await;
++    let tx = cx.tx().await;
++    customer(&tx, DAVID)
++        .await
++        .change()
++        .compose_from_nil::<NonBlankGps, _>("")
++        .update(&tx)
++        .await
++        .expect("update");
++    check("L119", &NonBlankGps::compose(&customer(&tx, DAVID).await));
++}
++
++#[tokio::test]
++async fn aggregations__test_do_not_run_the_converter_when_nil_was_set() {
++    let cx = Cx::new(FIXTURES).await;
++    let tx = cx.tx().await;
++    let _change = customer(&tx, DAVID)
++        .await
++        .change()
++        .compose_none::<NonBlankGps>();
++    check("L132", &conversion_was_run());
++}
++
++#[tokio::test]
++async fn aggregations__test_custom_converter() {
++    let cx = Cx::new(FIXTURES).await;
++    let tx = cx.tx().await;
++    let change = customer(&tx, BARNEY)
++        .await
++        .change()
++        .compose_from::<Fullname, _>("Barnoit Gumbleau");
++    let fullname = change.composed::<Fullname>().expect("fullname");
++    check("L142", &fullname.to_s());
++    check("L143", &fullname);
++}
++
++#[tokio::test]
++async fn aggregations__test_assigning_hash_to_custom_converter() {
++    let cx = Cx::new(FIXTURES).await;
++    let tx = cx.tx().await;
++    let change = customer(&tx, BARNEY)
++        .await
++        .change()
++        .compose_from::<Fullname, _>(NameParts {
++            first: "Barney",
++            last: "Stinson",
++        });
++    check("L148", &change.attribute(Customer::name));
++}
++
++#[tokio::test]
++async fn aggregations__test_value_object_with_hash_mapping_assignment_changes_model_attributes() {
++    let cx = Cx::new(FIXTURES).await;
++    let tx = cx.tx().await;
++    let barney = customer(&tx, BARNEY).await;
++    let address = HashAddress {
++        street: "Lively Street".into(),
++        city: barney.address_city.clone().expect("city"),
++        country: barney.address_country.clone().expect("country"),
++    };
++    barney
++        .change()
++        .compose(&address)
++        .update(&tx)
++        .await
++        .expect("update");
++    check("L167", &customer(&tx, BARNEY).await.address_street);
++}
++
+ #[tokio::test]
+ async fn aggregations__test_find_single_value_object() {
+     let cx = Cx::new(FIXTURES).await;
+diff --git a/loco-orm-conformance/tests/at_attributes/gaps.rs b/loco-orm-conformance/tests/at_attributes/gaps.rs
+index 1d72dd3..c34f5bb 100644
+--- a/loco-orm-conformance/tests/at_attributes/gaps.rs
++++ b/loco-orm-conformance/tests/at_attributes/gaps.rs
+@@ -1,5 +1,5 @@
+ //! Rows of unit AT (D254) triaged to a known gap (attributes, `composed_of` assignment); see
+-//! `research/orm-eval/state/GAPS-AT-attributes.md`.
++//! `research/orm-eval/state/GAPS-PP.md`.
+ use loco_orm_conformance::oracle::{known_gap, Dialect};
+ 
+ fn gap(slug: &str) -> bool {
+@@ -211,90 +211,3 @@ async fn attributes__test_nonexistent_attribute() {
+     unreachable!("known gap: virtual-attributes");
+ }
+ 
+-#[tokio::test]
+-async fn aggregations__test_change_single_value_object() {
+-    if gap("composed-assign") {
+-        return;
+-    }
+-    unreachable!("known gap: composed-assign");
+-}
+-
+-#[tokio::test]
+-async fn aggregations__test_inferred_mapping() {
+-    if gap("composed-assign") {
+-        return;
+-    }
+-    unreachable!("known gap: composed-assign");
+-}
+-
+-#[tokio::test]
+-async fn aggregations__test_allow_nil_gps_set_to_nil() {
+-    if gap("composed-assign") {
+-        return;
+-    }
+-    unreachable!("known gap: composed-assign");
+-}
+-
+-#[tokio::test]
+-async fn aggregations__test_allow_nil_set_address_attributes_to_nil() {
+-    if gap("composed-assign") {
+-        return;
+-    }
+-    unreachable!("known gap: composed-assign");
+-}
+-
+-#[tokio::test]
+-async fn aggregations__test_allow_nil_address_set_to_nil() {
+-    if gap("composed-assign") {
+-        return;
+-    }
+-    unreachable!("known gap: composed-assign");
+-}
+-
+-#[tokio::test]
+-async fn aggregations__test_nil_assignment_results_in_nil() {
+-    if gap("composed-assign") {
+-        return;
+-    }
+-    unreachable!("known gap: composed-assign");
+-}
+-
+-#[tokio::test]
+-async fn aggregations__test_nil_return_from_converter_is_respected_when_allow_nil_is_true() {
+-    if gap("composed-assign") {
+-        return;
+-    }
+-    unreachable!("known gap: composed-assign");
+-}
+-
+-#[tokio::test]
+-async fn aggregations__test_do_not_run_the_converter_when_nil_was_set() {
+-    if gap("composed-assign") {
+-        return;
+-    }
+-    unreachable!("known gap: composed-assign");
+-}
+-
+-#[tokio::test]
+-async fn aggregations__test_custom_converter() {
+-    if gap("composed-assign") {
+-        return;
+-    }
+-    unreachable!("known gap: composed-assign");
+-}
+-
+-#[tokio::test]
+-async fn aggregations__test_assigning_hash_to_custom_converter() {
+-    if gap("composed-assign") {
+-        return;
+-    }
+-    unreachable!("known gap: composed-assign");
+-}
+-
+-#[tokio::test]
+-async fn aggregations__test_value_object_with_hash_mapping_assignment_changes_model_attributes() {
+-    if gap("composed-assign") {
+-        return;
+-    }
+-    unreachable!("known gap: composed-assign");
+-}
