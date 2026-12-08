@@ -134,14 +134,6 @@ async fn associations__eager__test_loading_with_one_association() {
     check("L77", &by_title.comments().len());
 }
 
-#[tokio::test]
-async fn associations__eager__test_duplicate_middle_objects() {
-    // Rails L264: assert_no_queries over a loaded accessor with no assertion inside the block (D178, D182)
-    if gap("no-queries-type-guaranteed") {
-        return;
-    }
-    unreachable!("known gap: no-queries-type-guaranteed");
-}
 
 #[tokio::test]
 async fn associations__eager__test_loading_from_an_association() {
@@ -1316,14 +1308,6 @@ async fn associations__eager__test_eager_with_has_many_through() {
     check("L608#1", &with_both[0].author().cloned());
 }
 
-#[tokio::test]
-async fn associations__eager__test_eager_with_has_many_through_a_belongs_to_association() {
-    // Rails L611: assert_no_queries over a loaded accessor with no assertion inside the block (D178, D182)
-    if gap("no-queries-type-guaranteed") {
-        return;
-    }
-    unreachable!("known gap: no-queries-type-guaranteed");
-}
 
 #[tokio::test]
 async fn associations__eager__test_eager_with_has_many_through_join_model_with_conditions() {
@@ -1360,14 +1344,6 @@ async fn associations__eager__test_eager_with_has_many_through_join_model_with_c
     check("L660", &david.comments_with_order_and_conditions().first());
 }
 
-#[tokio::test]
-async fn associations__eager__test_eager_with_has_many_through_join_model_with_include() {
-    // Rails L663: assert_no_queries over a loaded accessor with no assertion inside the block (D178, D182)
-    if gap("no-queries-type-guaranteed") {
-        return;
-    }
-    unreachable!("known gap: no-queries-type-guaranteed");
-}
 
 #[tokio::test]
 async fn associations__eager__test_eager_with_has_many_through_with_conditions_join_model_with_include(

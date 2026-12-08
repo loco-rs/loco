@@ -1,0 +1,18 @@
+error[E0271]: type mismatch resolving `<label as Column>::Model == Thing`
+  --> tests/ui/ms_partial_get_foreign_column.rs:18:21
+   |
+18 |     let _ = row.get(Other::label);
+   |                 --- ^^^^^^^^^^^^ type mismatch resolving `<label as Column>::Model == Thing`
+   |                 |
+   |                 required by a bound introduced by this call
+   |
+note: expected this to be `Thing`
+  --> tests/ui/ms_partial_get_foreign_column.rs:10:12
+   |
+10 | pub struct Other {
+   |            ^^^^^
+note: required by a bound in `Partial::<M>::get`
+  --> src/query/partial.rs
+   |
+   |     pub fn get<C: Column<Model = M>>(
+   |                          ^^^^^^^^^ required by this bound in `Partial::<M>::get`

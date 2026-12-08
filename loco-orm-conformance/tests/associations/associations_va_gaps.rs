@@ -1,7 +1,12 @@
 //! Unit VA (D221): validation rows of the associations area that wait on a framework feature.
 //! Each is a stub with its slug in `GAPS-PP.md`.
 
+use loco_orm::Graph;
+use loco_orm_conformance::ar::ab::{Guitar, TuningPeg};
+use loco_orm_conformance::ar::vi::{nil_peg, validation_of, ViGuitar, ViPeg, ViPegParams};
+use loco_orm_conformance::mig::Sym;
 use loco_orm_conformance::oracle::{known_gap, Dialect};
+use loco_orm_conformance::prelude::*;
 
 fn gap(slug: &str) -> bool {
     known_gap(Dialect::Sqlite, slug) || known_gap(Dialect::Postgres, slug)
@@ -9,26 +14,71 @@ fn gap(slug: &str) -> bool {
 
 #[tokio::test]
 async fn associations__nested_error__test_index_in_association_order() {
-    if gap("nested-error-objects") {
-        return;
-    }
-    unreachable!("known gap: nested-error-objects");
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `guitar.tuning_pegs.create!(pitch: 1)` twice, then `peg2.pitch = nil`
+    let guitar = Guitar::new().create(&tx).await.unwrap();
+    let peg1 = TuningPeg::new().guitar_id(guitar.id).pitch(1.0).create(&tx).await.unwrap();
+    let peg2 = TuningPeg::new().guitar_id(guitar.id).pitch(2.0).create(&tx).await.unwrap();
+    let graph = Graph::update(guitar.clone().change())
+        .has_many(Guitar::tuning_pegs, Graph::update(peg1.change()))
+        .has_many(Guitar::tuning_pegs, Graph::update(peg2.change().pitch(None::<f64>)))
+        .index_errors();
+    let errors = graph.validate().unwrap_err();
+    let error = errors.nested(Guitar::tuning_pegs, &guitar).next().unwrap();
+    check("L17", &serde_json::json!({ "__class": error.class_name() }));
+    check("L18", &error.inner_error());
+    check("L19", &Sym::new(error.attribute()));
+    check("L20", &Sym::new(error.kind().code()));
+    check("L21", &error.message());
+    check("L22", error.base());
 }
 
 #[tokio::test]
 async fn associations__nested_error__test_index_in_nested_attributes_order() {
-    if gap("nested-error-objects") {
-        return;
-    }
-    unreachable!("known gap: nested-error-objects");
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `guitar.update(tuning_pegs_attributes: [{ id: peg2.id, pitch: nil }])`
+    let guitar = ViGuitar::new().create(&tx).await.unwrap();
+    ViPeg::new().guitar_id(guitar.id).pitch(1.0).create(&tx).await.unwrap();
+    let peg2 = ViPeg::new().guitar_id(guitar.id).pitch(2.0).create(&tx).await.unwrap();
+    let saved = Graph::of(&guitar)
+        .nested(
+            ViGuitar::tuning_pegs,
+            vec![nil_peg().id(peg2.id)],
+        )
+        .save(&tx)
+        .await;
+    let errors = validation_of(saved.unwrap_err());
+    let error = errors.nested(ViGuitar::tuning_pegs, &guitar).next().unwrap();
+    check("L51", &serde_json::json!({ "__class": error.class_name() }));
+    check("L52", &error.inner_error());
+    check("L53", &Sym::new(error.attribute()));
+    check("L54", &Sym::new(error.kind().code()));
+    check("L55", &error.message());
+    check("L56", error.base());
 }
 
 #[tokio::test]
 async fn associations__nested_error__test_index_unaffected_by_reject_if() {
-    if gap("nested-error-objects") {
-        return;
-    }
-    unreachable!("known gap: nested-error-objects");
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `{ pitch: 1 }` is rejected (odd), `{ pitch: nil }` is not: the index counts the entries
+    let guitar = ViGuitar::new().create(&tx).await.unwrap();
+    let saved = Graph::of(&guitar)
+        .nested(
+            ViGuitar::tuning_pegs,
+            vec![ViPegParams::new().pitch(1.0), nil_peg()],
+        )
+        .save(&tx)
+        .await;
+    let errors = validation_of(saved.unwrap_err());
+    let error = errors.nested(ViGuitar::tuning_pegs, &guitar).next().unwrap();
+    check("L71", &serde_json::json!({ "__class": error.class_name() }));
+    check("L72", &Sym::new(error.attribute()));
+    check("L73", &Sym::new(error.kind().code()));
+    check("L74", &error.message());
+    check("L75", error.base());
 }
 
 #[tokio::test]

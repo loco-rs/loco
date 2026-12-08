@@ -212,7 +212,7 @@ async fn loaded_state_survives_the_other_terminals() -> Result<()> {
         .order_by(Post::id)
         .first(&db)
         .await?;
-    let first: PostWithComments = first.ok_or(Error::NotFound { model: "Post" })?;
+    let first: PostWithComments = first.ok_or(Error::not_found("Post"))?;
     assert_eq!(first.comments().len(), 2);
 
     let page = Post::query()

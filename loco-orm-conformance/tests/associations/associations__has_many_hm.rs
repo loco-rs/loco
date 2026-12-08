@@ -12,9 +12,15 @@ use loco_orm_conformance::ar::assoc::h3::{HMinivan, HSpeedometer};
 use loco_orm_conformance::ar::au::{
     count_of, take_log, AuCallbackBulb, AuCar, AuContract, AuFirm, AuTire,
 };
+use loco_orm::validate::{Valid, ValidationContext};
+use loco_orm_conformance::ar::vi::{ViFamousPirate, ViFamousPirateContext, ViFamousShip, ViFamousShipContext};
 use loco_orm_conformance::ar::cr::{CrAuthor, CrBook};
 use loco_orm_conformance::ar::assoc::sd::{SdCollege, SdStudent};
 use loco_orm_conformance::ar::hm::*;
+use loco_orm_conformance::ar::assoc::q3::Relation;
+use loco_orm_conformance::ar::sc::{PlainPost, PostCategorization, ScAuthor};
+use loco_orm_conformance::ar::ms::{MsAuthor, MsClient, MsComment, MsFirm, MsPost};
+use loco_orm::sql::sum;
 use loco_orm_conformance::ar::assoc::hb::{ExtPost, NamedExtension};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::schema::c::Comment as SComment;
@@ -582,15 +588,6 @@ async fn associations__has_many_associations__test_build_and_create_should_not_h
     unreachable!("known gap: create-with");
 }
 
-#[tokio::test]
-async fn associations__has_many_associations__test_no_sql_should_be_fired_if_association_already_loaded(
-) {
-    // Rails L519: no-queries-type-guaranteed
-    if gap("no-queries-type-guaranteed") {
-        return;
-    }
-    unreachable!("known gap: no-queries-type-guaranteed");
-}
 
 #[tokio::test]
 async fn associations__has_many_associations__test_find_should_append_to_association_order() {
@@ -612,29 +609,60 @@ async fn associations__has_many_associations__test_cant_save_has_many_readonly_a
 
 #[tokio::test]
 async fn associations__has_many_associations__test_find_scoped_grouped() {
-    // Rails L989: partial-select
-    if gap("partial-select") {
-        return;
-    }
-    unreachable!("known gap: partial-select");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = MsFirm::find(1, &tx).await.unwrap();
+    // `clients_grouped_by_firm_id`: `group("firm_id").select("firm_id")`. `size` asks the
+    // database (one count of the groups), `length` loads them.
+    let by_firm = || {
+        firm.related(MsFirm::clients)
+            .group_by(MsClient::firm_id)
+            .select(MsClient::firm_id)
+    };
+    check("L990", &by_firm().count(&tx).await.unwrap());
+    check("L991", &by_firm().all(&tx).await.unwrap().len());
+    let by_name = || {
+        firm.related(MsFirm::clients)
+            .group_by(MsClient::name)
+            .select(MsClient::name)
+    };
+    check("L992", &by_name().count(&tx).await.unwrap());
+    check("L993", &by_name().all(&tx).await.unwrap().len());
 }
 
 #[tokio::test]
 async fn associations__has_many_associations__test_find_scoped_grouped_having() {
-    // Rails L996: partial-select
-    if gap("partial-select") {
-        return;
-    }
-    unreachable!("known gap: partial-select");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `popular_grouped_posts`: `group("type").having("SUM(legacy_comments_count) > 1").select("type")`.
+    let popular = |author: MsAuthor| {
+        author
+            .related(MsAuthor::posts)
+            .group_by(MsPost::type_)
+            .having(sum(MsPost::legacy_comments_count).gt(1_i64))
+            .select(MsPost::type_)
+    };
+    let david = MsAuthor::find(1, &tx).await.unwrap();
+    check("L997", &popular(david).all(&tx).await.unwrap().len());
+    let mary = MsAuthor::find(2, &tx).await.unwrap();
+    check("L998", &popular(mary).all(&tx).await.unwrap().len());
 }
 
 #[tokio::test]
 async fn associations__has_many_associations__test_select_query_method() {
-    // Rails L1005: partial-select
-    if gap("partial-select") {
-        return;
-    }
-    unreachable!("known gap: partial-select");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let welcome = MsPost::find(1, &tx).await.unwrap();
+    // `posts(:welcome).comments.select(:id, :body).first.attributes.keys`
+    let first = welcome
+        .related(MsPost::comments)
+        .order_by(MsComment::id.asc())
+        .select_partial((MsComment::id, MsComment::body))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L1006", &first.attribute_names());
 }
 
 #[tokio::test]
@@ -702,14 +730,6 @@ async fn associations__has_many_associations__test_deleting_updates_counter_cach
     unreachable!("known gap: has-many-counter-live");
 }
 
-#[tokio::test]
-async fn associations__has_many_associations__test_calling_empty_with_counter_cache() {
-    // Rails L1475: no-queries-type-guaranteed
-    if gap("no-queries-type-guaranteed") {
-        return;
-    }
-    unreachable!("known gap: no-queries-type-guaranteed");
-}
 #[tokio::test]
 async fn associations__has_many_associations__test_restrict_with_error() {
     // Rails L1994: restrict-with-error
@@ -783,14 +803,6 @@ async fn associations__has_many_associations__test_transactions_when_replacing_o
     unreachable!("known gap: callback-chain");
 }
 
-#[tokio::test]
-async fn associations__has_many_associations__test_get_ids_for_loaded_associations() {
-    // Rails L2147: no-queries-type-guaranteed
-    if gap("no-queries-type-guaranteed") {
-        return;
-    }
-    unreachable!("known gap: no-queries-type-guaranteed");
-}
 
 #[tokio::test]
 async fn associations__has_many_associations__test_with_polymorphic_has_many_with_custom_columns_name(
@@ -865,13 +877,47 @@ async fn associations__has_many_associations__test_extend_option_affects_per_ass
 
 #[tokio::test]
 async fn associations__has_many_associations__test_delete_record_with_complex_joins() {
-    // Rails L2821: `PostWithSpecialCategorization`'s `default_scope` joins `categorizations` and
-    // filters on `special`, and the test assigns `[]` through it: a default scope's join cannot
-    // be declared (D214, GAPS-PP `scope-includes-filter`).
-    if gap("scope-includes-filter") {
-        return;
-    }
-    unreachable!("known gap: scope-includes-filter");
+    // Rails L2821: a default scope that joins `categorizations` and filters on `special`, and the
+    // test assigns `[]` through it.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = ScAuthor::find(Id::new(1), &tx).await.unwrap();
+    let post = PlainPost::filter(PlainPost::author_id.eq(david.id))
+        .order_by(PlainPost::id.asc())
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let post_key = i32::try_from(*post.id.get()).unwrap();
+    post.change()
+        .type_(Some("PostWithSpecialCategorization".to_owned()))
+        .update(&tx)
+        .await
+        .unwrap();
+    let categorization = PostCategorization::filter(PostCategorization::category_id.eq(post_key))
+        .order_by(PostCategorization::id.asc())
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    categorization.change().special(Some(true)).update(&tx).await.unwrap();
+    let before = david
+        .related(ScAuthor::posts_with_special_categorizations)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L2832", &Relation("PostWithSpecialCategorization", before));
+    david
+        .assoc(ScAuthor::posts_with_special_categorizations)
+        .replace(&[], &tx)
+        .await
+        .unwrap();
+    let after = david
+        .related(ScAuthor::posts_with_special_categorizations)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L2834", &Relation("PostWithSpecialCategorization", after));
 }
 
 #[tokio::test]
@@ -897,11 +943,17 @@ async fn associations__has_many_associations__test_updates_counter_cache_when_de
 #[tokio::test]
 async fn associations__has_many_associations__test_passes_custom_context_validation_to_validate_children(
 ) {
-    // Rails L2913: validation-contexts
-    if gap("validation-contexts") {
-        return;
-    }
-    unreachable!("known gap: validation-contexts");
+    let _cx = Cx::new(&[]).await;
+    // `pirate.famous_ships << ship = FamousShip.new`: unsaved, the ship has no name
+    let pirate = ViFamousPirate::new();
+    let held = [ViFamousShip::new()];
+    let ships = || ViFamousPirate::famous_ships.holding(&held);
+    check("L2917", &pirate.validate_children(ships()).is_ok());
+    let conference = pirate.validate_children_in(ViFamousPirateContext::Conference, ships());
+    check("L2918", &conference.is_ok());
+    // `ship.errors[:name].first`: the ship was validated in the owner's context
+    let ship_errors = Valid::check_in(&held[0], Some(ViFamousShipContext::Conference.context_name())).unwrap_err();
+    check("L2919", &ship_errors.on(ViFamousShip::name).next());
 }
 
 #[tokio::test]
@@ -1053,4 +1105,13 @@ async fn associations__has_many_associations__test_has_many_build_with_options()
     // Rails L185: `assert_equal college.students, Student.where(active: true, college_id: ..)`
     check("L185#0", &relation("Student", &through_college));
     check("L185#0", &relation("Student", &by_where));
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_calling_empty_with_counter_cache() {
+    // Rails L1475: `assert_no_queries { assert_not_empty post.comments }` records `refute_empty` over the unloaded relation's SQL (GAPS-PP `relation-unloaded-sql`); the counter-cache `empty` read is not ported
+    if gap("relation-unloaded-sql") {
+        return;
+    }
+    unreachable!("known gap: relation-unloaded-sql");
 }

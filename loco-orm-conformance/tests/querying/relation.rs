@@ -7,6 +7,7 @@
 
 use loco_orm_conformance::ar::assoc::r1::{Author, Comment, Post, Rating};
 use loco_orm_conformance::ar::cd::{CdAuthor, CdCategorization, CdPost, CdSpecialComment};
+use loco_orm_conformance::ar::ms::{MsJoined, MsPost};
 use loco_orm_conformance::grouped;
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
@@ -316,10 +317,19 @@ async fn relation__test_no_queries_on_empty_condition_exists() {
 /// (`join`) the model has not; `from_query` keeps the model's columns (`from-derived-columns`).
 #[tokio::test]
 async fn relation__test_select_quotes_when_using_from_clause() {
-    if gap("from-derived-columns") {
-        return;
-    }
-    unreachable!("known gap: from-derived-columns");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // The derived table `subquery` carries `join`, a column the posts do not have.
+    let mut selected: Vec<i64> = Query::<MsJoined>::derived(MsPost::query().select(MsPost::id.as_(MsJoined::join_id)))
+        .select(MsJoined::join_id)
+        .all(&tx)
+        .await
+        .unwrap()
+        .iter()
+        .map(|id| *id.get())
+        .collect();
+    selected.sort_unstable();
+    check("L314", &selected);
 }
 
 /// `Post.where(id: []).unscope(where: :id).load` (`assert_queries_count(1)`): the `IN ()` is gone

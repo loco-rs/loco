@@ -8,6 +8,10 @@ use loco_orm_conformance::ar::assoc::v1::{UniqReply, UniqTopic};
 use loco_orm_conformance::ar::rr::{
     RrAbsentInterest, RrAcceptedTopic, RrPresentInterest, RrVirtualPet,
 };
+use loco_orm::validate::DecimalInput;
+use loco_orm_conformance::ar::vi::{
+    ViNoPrecision, ViPrecision4Scale2, ViPrecision5, ViScale2, ViVirtual,
+};
 use loco_orm_conformance::models::Topic;
 use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
@@ -78,59 +82,79 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_alias
 
 #[tokio::test]
 async fn validations__numericality_validation__test_virtual_attribute() {
-    if gap("transient-decimal-cast") {
-        return;
-    }
-    unreachable!("known gap: transient-decimal-cast");
+    let _cx = Cx::new(&[]).await;
+    // `virtual_decimal_number: 1_000_000_000.1234545` against `equal_to: 1_000_000_000.123454`
+    let subject = ViVirtual::new().virtual_decimal_number(1_000_000_000.123_454_5_f64);
+    check("L61", &subject.validate().is_ok());
 }
 
 #[tokio::test]
 async fn validations__numericality_validation__test_virtual_attribute_with_precision_and_scale() {
-    if gap("transient-decimal-cast") {
-        return;
+    let _cx = Cx::new(&[]).await;
+    for raw in [
+        DecimalInput::from("99.994"),
+        DecimalInput::from(99.994_f64),
+        DecimalInput::from(Decimal::new(99_994, 3)),
+    ] {
+        let subject = ViPrecision4Scale2::new().virtual_decimal_number(raw);
+        check(
+            "L149",
+            &subject
+                .attribute(ViPrecision4Scale2::virtual_decimal_number)
+                .unwrap(),
+        );
+        check("L150", &subject.validate().is_ok());
     }
-    unreachable!("known gap: transient-decimal-cast");
+    for raw in [
+        DecimalInput::from("99.999"),
+        DecimalInput::from(99.999_f64),
+        DecimalInput::from(Decimal::new(99_999, 3)),
+    ] {
+        let subject = ViPrecision4Scale2::new().virtual_decimal_number(raw);
+        check(
+            "L155",
+            &subject
+                .attribute(ViPrecision4Scale2::virtual_decimal_number)
+                .unwrap(),
+        );
+        check("L156", &subject.validate().is_err());
+    }
 }
 
 #[tokio::test]
 async fn validations__numericality_validation__test_virtual_attribute_with_precision_round_down() {
-    if gap("transient-decimal-cast") {
-        return;
-    }
-    unreachable!("known gap: transient-decimal-cast");
+    let _cx = Cx::new(&[]).await;
+    let subject = ViPrecision5::new().virtual_decimal_number(123.454_f64);
+    check("L103", &subject.validate().is_ok());
 }
 
 #[tokio::test]
 async fn validations__numericality_validation__test_virtual_attribute_with_precision_round_half_even(
 ) {
-    if gap("transient-decimal-cast") {
-        return;
-    }
-    unreachable!("known gap: transient-decimal-cast");
+    let _cx = Cx::new(&[]).await;
+    let subject = ViPrecision5::new().virtual_decimal_number(123.455_f64);
+    check("L116", &subject.validate().is_err());
 }
 
 #[tokio::test]
 async fn validations__numericality_validation__test_virtual_attribute_with_precision_round_up() {
-    if gap("transient-decimal-cast") {
-        return;
-    }
-    unreachable!("known gap: transient-decimal-cast");
+    let _cx = Cx::new(&[]).await;
+    let subject = ViPrecision5::new().virtual_decimal_number(123.456_f64);
+    check("L127", &subject.validate().is_err());
 }
 
 #[tokio::test]
 async fn validations__numericality_validation__test_virtual_attribute_with_scale() {
-    if gap("transient-decimal-cast") {
-        return;
-    }
-    unreachable!("known gap: transient-decimal-cast");
+    let _cx = Cx::new(&[]).await;
+    let subject = ViScale2::new().virtual_decimal_number(1.001_f64);
+    check("L138", &subject.validate().is_err());
 }
 
 #[tokio::test]
 async fn validations__numericality_validation__test_virtual_attribute_without_precision() {
-    if gap("transient-decimal-cast") {
-        return;
-    }
-    unreachable!("known gap: transient-decimal-cast");
+    let _cx = Cx::new(&[]).await;
+    let subject = ViNoPrecision::new().virtual_decimal_number(65.6_f64);
+    check("L92", &subject.validate().is_ok());
 }
 
 #[tokio::test]
