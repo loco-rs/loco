@@ -473,18 +473,6 @@ pub fn requery<M, S>(query: Query<M, S>) -> Query<M> {
 }
 
 impl<M: Model, S, L> Query<M, S, L> {
-    /// The query without any relation to load (Rails `unscope(:includes)` / `unscope(:preload)`),
-    /// the model's `default_load` list included (D246).
-    #[must_use]
-    pub fn without_loads(self) -> Query<M, S, ()> {
-        Query {
-            ast: self.ast,
-            loads: (),
-            create_with: self.create_with,
-            _marker: PhantomData,
-        }
-    }
-
     pub(crate) fn into_ast(self) -> SelectAst {
         self.ast
     }

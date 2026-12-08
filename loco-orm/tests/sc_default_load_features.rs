@@ -125,7 +125,7 @@ fn a_default_load_list_does_not_change_the_statement() {
     for dialect in [Dialect::Sqlite, Dialect::Postgres] {
         assert_eq!(
             Post::query().to_sql(dialect).unwrap(),
-            Post::query().without_loads().to_sql(dialect).unwrap()
+            Post::query().unscope_loads().to_sql(dialect).unwrap()
         );
     }
 }
@@ -156,10 +156,10 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let plain_all: Vec<Post> = Post::all(db).await?;
     assert_eq!(plain_all.len(), 2);
 
-    // `unscoped` and `without_loads` read the rows alone.
+    // `unscoped` and `unscope_loads` read the rows alone.
     let plain: Vec<Post> = Post::unscoped().order_by(Post::id.asc()).all(db).await?;
     assert_eq!(plain.len(), 2);
-    let bare: Vec<Post> = Post::query().without_loads().order_by(Post::id.asc()).all(db).await?;
+    let bare: Vec<Post> = Post::query().unscope_loads().order_by(Post::id.asc()).all(db).await?;
     assert_eq!(bare.len(), 2);
 
     // A default scope that joins: only the posts with an approved comment, written through too.
