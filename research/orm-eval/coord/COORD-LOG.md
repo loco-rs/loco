@@ -119,3 +119,4 @@ D270 IN_SCOPE (ormlib.py) + D275 (manifest RULES: inheritance_test -> persistenc
 - 13:31 HY 5de113ba review FIX: hard-coded kind constants; SQLite value_of_e mask -> known_gap sqlite-real-decimal-readback + SPEC §12; enumerate_columns ui probe.
 - 13:38 HY adad1aa7 FIX applied; SPEC §12 row 35 collides with BM -> HY renumbers to 36 (BM keeps 35). SC ca08f485 review started.
 - 13:42 SC ca08f485 review FIX: none() bypass via invert_where/unscope (data loss; ruling: none as query flag like Rails @none); never-check after bulk_filter; 3rd row wrongly na(R12) restored to port.
+- 13:40 VI 424c76b5 verify green (KPI4 0/4600) + review ACCEPT -> v78 queue. VI on D278 slice.
