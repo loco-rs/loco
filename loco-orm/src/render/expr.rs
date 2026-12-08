@@ -541,13 +541,6 @@ fn length_of<S: Sink>(out: &mut S, literal: &str) -> R {
 pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
     let dialect = D::DIALECT;
     match node {
-        // The row-insertion marker (`ROW_INSERTION`): the engine's own row identity.
-        Node::Column { table, column } if *column == crate::ast::ROW_INSERTION => {
-            table_ref(out, table);
-            out.push_char('.');
-            out.push(if dialect == Dialect::Sqlite { "rowid" } else { "ctid" });
-            Ok(())
-        }
         Node::Column { table, column } => {
             col_ref(out, table, column);
             Ok(())

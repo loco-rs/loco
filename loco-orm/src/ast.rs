@@ -483,10 +483,6 @@ pub enum Nulls {
     Last,
 }
 
-/// The marker column that renders as the engine's row identity (`rowid` / `ctid`): insertion
-/// order, which Rails' unordered join-table read of a habtm preload yields (D393).
-pub(crate) const ROW_INSERTION: &str = "$row_insertion";
-
 /// One `ORDER BY` term.
 #[derive(Clone, Debug, PartialEq)]
 pub struct OrderAst {
