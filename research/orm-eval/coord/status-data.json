@@ -1,6 +1,6 @@
 {
- "verify": 80,
- "asof": "2026-12-08 17:0x UTC: verify 80 green (7 units merged); verify 81 running (KQ, AT, BM, MS + process fixes)",
+ "verify": 82,
+ "asof": "2026-12-08 17:47 UTC: verify 82 green (KQ, AT r6, BM, MS + process fixes merged); AT round 7 accepted, merging base for its verify",
  "hist": [
   [
    16,
@@ -306,6 +306,11 @@
    80,
    4197,
    4354
+  ],
+  [
+   82,
+   4619,
+   4770
   ]
  ],
  "units": [
@@ -317,12 +322,12 @@
   [
    "KQ",
    "Composite keys, query_constraints",
-   "Done (v81)"
+   "Done (v82)"
   ],
   [
    "MS",
    "Select fragments, derived tables",
-   "Done (v81)"
+   "Done (v82)"
   ],
   [
    "EP",
@@ -357,12 +362,12 @@
   [
    "AT",
    "Attributes area (582 tests)",
-   "Round 7 (small ports)"
+   "Round 7 accepted; verifying on new base"
   ],
   [
    "BM",
    "Misc + serialization (543 tests)",
-   "Done (v81)"
+   "Done (v82)"
   ]
  ],
  "kpis": [
@@ -373,7 +378,7 @@
   ],
   [
    "2 ActiveRecord",
-   "4,197/4,504 SQLite, 4,354/4,667 Postgres (98% target)",
+   "4,619/4,979 SQLite, 4,770/5,142 Postgres (98% target)",
    "not met"
   ],
   [
@@ -383,12 +388,12 @@
   ],
   [
    "4 No false passes",
-   "0 of 4,589 still pass when broken",
+   "0 of 5,030 still pass when broken",
    "met"
   ],
   [
    "5 Rejected at compile time",
-   "276/276",
+   "291/291",
    "met"
   ],
   [
