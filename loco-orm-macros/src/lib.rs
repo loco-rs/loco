@@ -6394,6 +6394,18 @@ impl<'a> Generator<'a> {
                     values
                 }
 
+                /// Rails `attribute_present?` of an unsaved record (D254).
+                #[must_use]
+                pub fn present<C: #p::Column<Model = #model>>(&self, column: C) -> bool {
+                    #krate::Attribute::present(&self.attribute(column))
+                }
+
+                /// Rails `title?` of an unsaved record (D254).
+                #[must_use]
+                pub fn predicate<C: #p::Column<Model = #model>>(&self, column: C) -> bool {
+                    #krate::Attribute::predicate(&self.attribute(column))
+                }
+
                 /// The value the draft holds for a column, as a Rails reader on an unsaved
                 /// record answers it; `None` when the column is unset or set to NULL.
                 #[must_use]

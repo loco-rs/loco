@@ -33,6 +33,7 @@ pub mod insert_select;
 pub mod load;
 pub mod migrate;
 pub mod model;
+pub mod present;
 pub mod query;
 pub mod query_logs;
 pub mod statement_cache;
@@ -91,6 +92,7 @@ pub use query::{
     Unscope,
 };
 pub use query::{aggregate_of, explain_collected, AggregateInfo, Composed, Writes};
+pub use present::{Attribute, Attributes};
 pub use types::{CompositeKey, Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid, Value};
 pub use upsert::{excluded, Bulk, Single, Upsert, UpsertOn};
 pub use write::callbacks::Chain;
@@ -130,6 +132,7 @@ pub mod prelude {
     pub use crate::model::{
         ExecutorGuards as _, GeneratesTokens as _, Keyed as _, Model as _, Ordered as _, Record as _, Required as _, SignedId as _, SoftDelete as _, Writable as _,
     };
+    pub use crate::present::Attributes as _;
     pub use crate::query::{Composed as _, InQuery as _, TableAlias as _};
     pub use crate::write::CounterCache as _;
     pub use crate::write::PartialRow as _;
