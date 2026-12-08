@@ -156,3 +156,4 @@ D270 IN_SCOPE (ormlib.py) + D275 (manifest RULES: inheritance_test -> persistenc
 - 16:3x KQ GREEN ad524bc1 (D350 conformance Member#membership key order: accepted, model-only, no loco-orm change). Staged in mt for v81.
 - 16:4x AT GREEN a97645fc (post-ACCEPT: oracle_lint assert dropped at filter_attributes L37, 8 stderr re-recorded for Serialized<T> hint). Staged in mt (union-resolved macros/compose/guide; ui.rs list combined). AT round 7 assigned: 4 small ports + store key_was nil.
 - 16:5x BM GREEN fca3c498 staged (union macros/model; compose: !ENUMERATE_COLUMNS && !IGNORED_COLUMNS). BM done -> stands down.
+- 16:58 MS GREEN b2b171c6 staged (clean merge). MS stands down.
