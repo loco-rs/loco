@@ -57,4 +57,3 @@ class = "LengthValidationTest"
 kind = "def"
 status = "port"
 tags = ["was:na(R11)"]
-

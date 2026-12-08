@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/structured_event_subscriber_test.rb"
 area = "misc"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "structured_event_subscriber__test_strict_loding_violation"

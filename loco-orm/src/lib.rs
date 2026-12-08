@@ -178,7 +178,7 @@ pub mod __private {
         Blank, Callbacks, Column, ColumnInfo, Draft, FoundRow, Keyed, Model, Morph, MorphTo, Op, OptionalMorph, Ordered, SoftDelete, Writable, require_optional_morph,
     };
     pub use crate::query::ValuesOf;
-    pub use crate::query::{requery, Query, Shaped};
+    pub use crate::query::{parent_missing, requery, Query, Shaped};
     pub use crate::scope::{End, ScopeKey, Within, H, Q0, Q1, Q2, Q3};
     pub use crate::scope::Scope as ScopeOf;
     pub use crate::load::{EagerScope, EagerStep, JoinedNested};

@@ -109,6 +109,8 @@ pub enum ErrorKind {
     Invalid,
     /// `unique`: another row has the value.
     Taken,
+    /// A required `belongs_to` whose parent is missing or unset (Rails `:required`).
+    Required,
     /// `numericality`: the value is not a number; `value` is what was rejected (`None` for the
     /// NULL of a typed number column, Rails' `value: nil`).
     NotANumber { value: Option<String> },
@@ -149,6 +151,7 @@ impl ErrorKind {
             Self::Exclusion => "exclusion",
             Self::Invalid => "invalid",
             Self::Taken => "taken",
+            Self::Required => "required",
             Self::NotANumber { .. } => "not_a_number",
             Self::Custom => "custom",
         }
@@ -181,6 +184,7 @@ impl ErrorKind {
             Self::Exclusion => "is reserved".into(),
             Self::Invalid => "is invalid".into(),
             Self::Taken => "has already been taken".into(),
+            Self::Required => "must exist".into(),
             Self::NotANumber { .. } => "is not a number".into(),
             Self::Custom => String::new(),
         }
@@ -220,6 +224,12 @@ impl ValidationErrors {
         let message = kind.message();
         self.errors
             .push((column.error_key().to_string(), kind, message));
+    }
+
+    /// A typed failure under a name that is not a column (a relation, `errors.add(:developer, :required)`).
+    pub fn add_kind_named(&mut self, name: &str, kind: ErrorKind) {
+        let message = kind.message();
+        self.errors.push((name.to_owned(), kind, message));
     }
 
     /// Record a typed failure for a column with a message of your own

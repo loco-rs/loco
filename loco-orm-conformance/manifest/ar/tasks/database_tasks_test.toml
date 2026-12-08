@@ -12,8 +12,8 @@ ruby = "test_raises_an_error_when_called_with_protected_environment"
 class = "ActiveRecord::DatabaseTasksCheckProtectedEnvironmentsTest"
 kind = "def"
 status = "port"
-dialects = ["sqlite"]
 decision = "D61"
+dialects = ["sqlite"]
 tags = ["was:na(R14)", "t1e:was:deferred(database-tasks)"]
 
 [[test]]
@@ -24,8 +24,8 @@ ruby = "test_raises_an_error_when_called_with_protected_environment_which_name_i
 class = "ActiveRecord::DatabaseTasksCheckProtectedEnvironmentsTest"
 kind = "def"
 status = "port"
-dialects = ["sqlite"]
 decision = "D61"
+dialects = ["sqlite"]
 tags = ["was:na(R14)", "t1e:was:deferred(database-tasks)"]
 
 [[test]]
@@ -36,8 +36,8 @@ ruby = "test_raises_an_error_if_no_migrations_have_been_made"
 class = "ActiveRecord::DatabaseTasksCheckProtectedEnvironmentsTest"
 kind = "def"
 status = "port"
-dialects = ["sqlite"]
 decision = "D61"
+dialects = ["sqlite"]
 tags = ["was:na(R14)", "t1e:was:deferred(database-tasks)"]
 
 [[test]]
@@ -576,8 +576,8 @@ ruby = "test_migrate_set_and_unset_empty_values_for_verbose_and_version_env_vars
 class = "ActiveRecord::DatabaseTasksMigrateTest"
 kind = "def"
 status = "port"
-dialects = ["sqlite"]
 decision = "D129"
+dialects = ["sqlite"]
 tags = ["was:na(R14)"]
 
 [[test]]
@@ -588,8 +588,8 @@ ruby = "test_migrate_set_and_unset_nonsense_values_for_verbose_and_version_env_v
 class = "ActiveRecord::DatabaseTasksMigrateTest"
 kind = "def"
 status = "port"
-dialects = ["sqlite"]
 decision = "D129"
+dialects = ["sqlite"]
 tags = ["was:na(R14)"]
 
 [[test]]
@@ -600,8 +600,8 @@ ruby = "test_migrate_using_scope_and_verbose_mode"
 class = "ActiveRecord::DatabaseTasksMigrateScopeTest"
 kind = "def"
 status = "port"
-dialects = ["sqlite"]
 decision = "D129"
+dialects = ["sqlite"]
 tags = ["was:na(R14)"]
 
 [[test]]
@@ -612,8 +612,8 @@ ruby = "test_migrate_using_scope_and_non_verbose_mode"
 class = "ActiveRecord::DatabaseTasksMigrateScopeTest"
 kind = "def"
 status = "port"
-dialects = ["sqlite"]
 decision = "D129"
+dialects = ["sqlite"]
 tags = ["was:na(R14)"]
 
 [[test]]
@@ -624,8 +624,8 @@ ruby = "test_migrate_using_empty_scope_and_verbose_mode"
 class = "ActiveRecord::DatabaseTasksMigrateScopeTest"
 kind = "def"
 status = "port"
-dialects = ["sqlite"]
 decision = "D129"
+dialects = ["sqlite"]
 tags = ["was:na(R14)"]
 
 [[test]]
@@ -636,8 +636,8 @@ ruby = "test_migrate_status_table"
 class = "ActiveRecord::DatabaseTasksMigrateStatusTest"
 kind = "def"
 status = "port"
-dialects = ["sqlite"]
 decision = "D129"
+dialects = ["sqlite"]
 tags = ["was:na(R14)"]
 
 [[test]]

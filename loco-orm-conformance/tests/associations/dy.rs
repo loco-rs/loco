@@ -126,38 +126,3 @@ async fn associations__belongs_to_associations__test_tracking_change_for_composi
 // loco-orm's required `belongs_to` is a `NOT NULL` key and sends no existence `SELECT`
 // (`belongs-to-required-fk`, `GAPS-PP.md`).
 
-#[tokio::test]
-async fn associations__belongs_to_associations__test_runs_parent_presence_check_if_parent_changed_or_nil(
-) {
-    if gap("belongs-to-required-fk") {
-        return;
-    }
-    unreachable!("known gap: belongs-to-required-fk");
-}
-
-#[tokio::test]
-async fn associations__belongs_to_associations__test_skips_parent_presence_check_if_parent_has_not_changed(
-) {
-    if gap("belongs-to-required-fk") {
-        return;
-    }
-    unreachable!("known gap: belongs-to-required-fk");
-}
-
-#[tokio::test]
-async fn associations__belongs_to_associations__test_skips_parent_presence_check_for_composite_foreign_key_if_parent_has_not_changed(
-) {
-    if gap("belongs-to-required-fk") {
-        return;
-    }
-    unreachable!("known gap: belongs-to-required-fk");
-}
-
-#[tokio::test]
-async fn associations__belongs_to_associations__test_validates_composite_foreign_key_belongs_to_when_foreign_key_column_changes(
-) {
-    if gap("belongs-to-required-fk") {
-        return;
-    }
-    unreachable!("known gap: belongs-to-required-fk");
-}

@@ -20,9 +20,10 @@ use loco_orm::{raw, Transaction};
 use loco_orm_conformance::ar::assoc::h1::{
     select_all, Country, Developer, Lesson, Parrot, Pirate, Project, Student, Treaty,
 };
+use loco_orm::sql::sum;
 use loco_orm_conformance::ar::assoc::nq::{NqArticle, NqDeveloper, NqMagazine};
 use loco_orm_conformance::ar::js::{JsDeveloper, JsProject, JsSpecialProject};
-use loco_orm_conformance::ar::ms::{MsDeveloper, MsProject};
+use loco_orm_conformance::ar::ms::{MsCategory, MsDeveloper, MsPost, MsProject};
 use loco_orm_conformance::schema::t::Tag;
 use loco_orm_conformance::prelude::*;
 
@@ -1553,19 +1554,42 @@ async fn associations__has_and_belongs_to_many_associations__test_habtm_respects
 /// `posts_grouped_by_title`: `group("title").select("title")` (GAPS-PP `partial-select`).
 #[tokio::test]
 async fn associations__has_and_belongs_to_many_associations__test_find_scoped_grouped() {
-    if crate::common::gap("partial-select") {
-        return;
-    }
-    unreachable!("known gap: partial-select");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `posts_grouped_by_title`: `group("title").select("title")`
+    let titles = |category: MsCategory| {
+        category
+            .related(MsCategory::posts)
+            .group_by(MsPost::title)
+            .select(MsPost::title)
+    };
+    let general = MsCategory::find(1, &tx).await.unwrap();
+    check("L727", &titles(general).all(&tx).await.unwrap().len());
+    let technology = MsCategory::find(2, &tx).await.unwrap();
+    check("L728", &titles(technology).all(&tx).await.unwrap().len());
 }
 
 /// `well_paid_salary_groups`: `group("developers.salary").having(..).select("SUM(salary) as salary")` (GAPS-PP `partial-select`).
 #[tokio::test]
 async fn associations__has_and_belongs_to_many_associations__test_find_scoped_grouped_having() {
-    if crate::common::gap("partial-select") {
-        return;
-    }
-    unreachable!("known gap: partial-select");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `well_paid_salary_groups`: `group("developers.salary").having("SUM(salary) > 10000")
+    // .select("SUM(salary) as salary")`
+    let active_record = MsProject::find(1, &tx).await.unwrap();
+    let groups = active_record
+        .related(MsProject::developers)
+        .group_by(MsDeveloper::salary)
+        .having(sum(MsDeveloper::salary).gt(10000_i64))
+        .select(sum(MsDeveloper::salary))
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L732", &groups.len());
+    check(
+        "L733",
+        &groups.iter().all(|salary| salary.is_some_and(|total| total > 10000)),
+    );
 }
 
 /// Rails names the second read of the join table `developers_projects_projects_join`; the alias is typed here (GAPS-PP `habtm-join-alias-name`, JS D214).

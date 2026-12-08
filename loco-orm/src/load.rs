@@ -1646,6 +1646,12 @@ pub struct RelationInfo {
     pub counter_cache: Option<RelColumn>,
     /// Whether the counter column is in use (`false` for `counter_cache(active = false)`).
     pub counter_cache_active: bool,
+    /// `autosave` / `autosave = false` as written on the declaration; `None` when not written
+    /// (Rails `options[:autosave]`).
+    pub autosave: Option<bool>,
+    /// Whether a save checks the associated records first (Rails `reflection.validate?`): the
+    /// declaration's `validate`, else on for `autosave` and for a collection.
+    pub validates: bool,
     /// The scope of the link filters or orders the target (Rails `reflection.scope.present?`).
     pub scoped: bool,
 }
@@ -1687,6 +1693,8 @@ impl RelationInfo {
             join_table: first.filter(|_| habtm).map(|h| h.to_table),
             counter_cache: R::counter_cache(),
             counter_cache_active: R::COUNTER_ACTIVE,
+            autosave: R::AUTOSAVE,
+            validates: crate::write::graph::validates::<R>(),
             scoped: hops.iter().any(|h| !h.scope.is_empty()),
         }
     }
