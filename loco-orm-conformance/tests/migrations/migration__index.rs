@@ -98,6 +98,15 @@ fn name_length(m: &Mig) -> usize {
     loco_orm::migrate::identifier_limit(m.db().dialect())
 }
 
+/// What Rails records for `refute index_name_exists?`: SQLite answers `nil`, not `false`.
+fn refuted(m: &Mig, exists: bool) -> serde_json::Value {
+    if exists || m.dialect() != loco_orm_conformance::oracle::Dialect::Sqlite {
+        serde_json::json!(exists)
+    } else {
+        serde_json::Value::Null
+    }
+}
+
 /// `connection.index_name_exists?(testings, name)`.
 async fn name_exists(m: &mut Mig, name: &str) -> bool {
     m.catalog()
@@ -230,6 +239,95 @@ async fn migration__index__test_add_partial_index() {
     check("L291", &exists);
 }
 
+/// `connection.index_exists?("testings", "last_name", include: .., where: ..)`: an index on
+/// `last_name` with exactly these included columns, and when given a predicate that
+/// mentions `where_`.
+async fn exists_with(m: &Mig, include: &[&str], where_: Option<&str>) -> bool {
+    use loco_orm::reflect::Reflect;
+    m.db()
+        .schema()
+        .indexes("testings")
+        .await
+        .unwrap_or_else(|e| panic!("indexes: {e}"))
+        .iter()
+        .any(|i| {
+            i.columns == ["last_name"]
+                && i.include == include
+                && where_.is_none_or(|w| i.where_clause.as_deref().is_some_and(|c| c.contains(w)))
+        })
+}
+
+#[tokio::test]
+async fn migration__index__test_add_index_with_included_column() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.add_index("testings", "last_name").include("foo");
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_index: {e}"));
+    let exists = exists_with(&m, &["foo"], None).await;
+    check("L298", &exists);
+    m.apply(|s| {
+        s.remove_index("testings", "last_name").include("foo");
+    })
+    .await
+    .unwrap_or_else(|e| panic!("remove_index: {e}"));
+    let exists = m.catalog().index_exists("testings", &["last_name"]).await;
+    check("L301", &exists);
+}
+
+#[tokio::test]
+async fn migration__index__test_add_index_with_multiple_included_columns() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.add_index("testings", "last_name").include(["foo", "bar"]);
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_index: {e}"));
+    let exists = exists_with(&m, &["foo", "bar"], None).await;
+    check("L308", &exists);
+    m.apply(|s| {
+        s.remove_index("testings", "last_name")
+            .include(["foo", "bar"]);
+    })
+    .await
+    .unwrap_or_else(|e| panic!("remove_index: {e}"));
+    let exists = m.catalog().index_exists("testings", &["last_name"]).await;
+    check("L311", &exists);
+}
+
+#[tokio::test]
+async fn migration__index__test_add_index_with_included_column_and_where_clause() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.add_index("testings", "last_name")
+            .include("foo")
+            .where_("first_name = 'john doe'");
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_index: {e}"));
+    let exists = exists_with(&m, &["foo"], Some("john doe")).await;
+    check("L318", &exists);
+    m.apply(|s| {
+        s.remove_index("testings", "last_name")
+            .include("foo")
+            .where_("first_name = 'john doe'");
+    })
+    .await
+    .unwrap_or_else(|e| panic!("remove_index: {e}"));
+    let exists = exists_with(&m, &["foo"], Some("john doe")).await;
+    check("L321", &exists);
+}
+
 #[tokio::test]
 async fn migration__index__test_add_index_with_nulls_not_distinct_assert_exists_with_same_values() {
     if rails_skipped() {
@@ -259,6 +357,94 @@ async fn migration__index__test_add_index_with_nulls_not_distinct_assert_exists_
     .unwrap_or_else(|e| panic!("add_index: {e}"));
     let same = catx::nulls_not_distinct(&mut m, "testings", "last_name").await == Some(true);
     check("L335", &same);
+}
+
+#[tokio::test]
+async fn migration__index__test_rename_index() {
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.add_index("testings", "foo").name("old_idx");
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_index: {e}"));
+    m.apply(|s| s.rename_index("testings", "old_idx", "new_idx"))
+        .await
+        .unwrap_or_else(|e| panic!("rename_index: {e}"));
+    let old_exists = name_exists(&mut m, "old_idx").await;
+    check("L36", &refuted(&m, old_exists));
+    let new_exists = name_exists(&mut m, "new_idx").await;
+    check("L37", &new_exists);
+}
+
+#[tokio::test]
+async fn migration__index__test_rename_index_with_symbol() {
+    let mut m = setup().await;
+    // The names are Ruby symbols; here a name is a string either way, so the two are
+    // given as owned strings built from the symbols' text.
+    let (old, new) = (String::from("old_idx"), String::from("new_idx"));
+    let (a, b) = (old.clone(), new.clone());
+    m.apply(move |s| {
+        s.add_index("testings", "foo").name(&a);
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_index: {e}"));
+    let (a, b2) = (old.clone(), b.clone());
+    m.apply(move |s| s.rename_index("testings", &a, &b2))
+        .await
+        .unwrap_or_else(|e| panic!("rename_index: {e}"));
+    let old_exists = name_exists(&mut m, &old).await;
+    check("L45", &refuted(&m, old_exists));
+    let new_exists = name_exists(&mut m, &new).await;
+    check("L46", &new_exists);
+}
+
+#[tokio::test]
+async fn migration__index__test_rename_index_preserves_where_clause() {
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.add_index("testings", "foo")
+            .name("old_idx")
+            .where_("administrator");
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_index: {e}"));
+    m.apply(|s| s.rename_index("testings", "old_idx", "new_idx"))
+        .await
+        .unwrap_or_else(|e| panic!("rename_index: {e}"));
+    let new_where = catx::index_where(&mut m, "testings", "new_idx").await;
+    // `assert_equal old_where, new_index.where`: the recorded value is Rails' old
+    // predicate, which the renamed index must still have.
+    check("L60", &new_where);
+}
+
+#[tokio::test]
+async fn migration__index__test_rename_index_too_long() {
+    let mut m = setup().await;
+    let too_long = "x".repeat(name_length(&m) + 1);
+    m.apply(|s| {
+        s.add_index("testings", "foo").name("old_idx");
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_index: {e}"));
+    let limit = name_length(&m);
+    let named = too_long.clone();
+    let r = m
+        .apply(move |s| s.rename_index("testings", "old_idx", &named))
+        .await;
+    check_err("L67", &r);
+    // L70 matches Rails' message text, which is not loco-orm's: its own states the length
+    // in bytes.
+    let message = r.as_ref().err().map(ToString::to_string).unwrap_or_default();
+    check_match(
+        "L70",
+        &message,
+        &format!(
+            r"too long \({} bytes\); the limit is {limit} bytes",
+            too_long.len()
+        ),
+    );
+    let still = name_exists(&mut m, "old_idx").await;
+    check("L72", &still);
 }
 
 #[tokio::test]

@@ -5084,6 +5084,69 @@ statement, and the relation's own scope the last one, as it does for a joined re
 - `disable_joins` without `through` is a compile error.
 
 `tests/dj_features.rs` runs this page on SQLite and Postgres (`guide_page`).
+## 130. Index and enum renames, timestamp checks, extensions, virtual tables and more migration DDL (M2, D239)
+
+**Renaming an index.** `s.rename_index("posts", "old_idx", "new_idx")` (or `t.rename_index(..)` in
+`change_table`) is `ALTER INDEX` on PostgreSQL and a drop and create on SQLite, so the columns and the
+`WHERE` clause stay. It inverts by swapping the names; an index the table does not have, or a name over
+the dialect's limit, is `Error::Configuration`.
+
+```rust,ignore
+s.add_index("posts", "title").name("old_idx").where_("published");
+s.rename_index("posts", "old_idx", "new_idx");
+```
+
+**Renaming enum types and values** (PostgreSQL; nothing on SQLite): `s.rename_enum("dog_breed", "breed")`
+and `s.rename_enum_value("breed", "retriever", "lab")`. Both values are required (Rails' "without
+`from:`" and "without `to:`" are `IrreversibleMigration`; here they do not compile). On SQLite a column of
+the enum keeps the old text, so renaming a value that a column uses is `Error::Unsupported`.
+
+**Timestamp checks.** A `Migrator` refuses a migration whose version is not below tomorrow's
+`YYYYMMDDHHMMSS` with `Error::InvalidMigrationTimestamp` (a version at or past that bound: 18 digits is, and so is one a month ahead);
+a small number such as `1` is fine. `Migrator::validate_migration_timestamps(false)` and
+`timestamped_migrations(false)` are Rails' options of the same names.
+
+**Extensions and schemas** (PostgreSQL; `Unsupported` on SQLite): `s.enable_extension("hstore")`,
+`s.disable_extension("hstore")` (`disable_extension_cascade` is `force: :cascade`),
+`s.create_schema("my_schema")`, `s.drop_schema("my_schema")`; each inverts to its pair. A table in a schema is
+named `my_schema.values`; its indexes live in that schema. The dump writes `s.enable_extension(..)`.
+
+```rust,ignore
+s.enable_extension("citext");
+s.create_schema("my_schema");
+s.create_table("my_schema.values", |t| { t.id(); t.integer("value").null(); });
+s.add_index("my_schema.values", "value");
+```
+
+**Checks added `NOT VALID`** in `change_table`: `t.check_not_valid("quantity_check", "quantity > 0")`,
+then `t.validate_check("quantity_check")` or `t.validate_constraint("name")`.
+
+**Virtual tables** (SQLite): `s.create_virtual_table("searchables", "fts5", ["content", "meta UNINDEXED"])`;
+`s.drop_virtual_table_with("searchables", "fts5", [..])` reverses it. A bare `s.drop_virtual_table("t")` has
+no definition and is irreversible.
+
+**`INCLUDE` indexes** (PostgreSQL): `s.add_index("t", "last_name").include(["foo", "bar"])`;
+`schema().indexes("t")` returns them as `DbIndex::include`.
+
+**Typed references.** `s.add_reference("taggings", "user_id", "users").key(|c| { c.string(); })` is Rails'
+`type: :string`; `t.morph("taggable").key(|c| { c.small_integer(); })` (Rails `limit: 2`) types the polymorphic id.
+
+**Tables from a query.** `s.create_table_as("first_person", "SELECT id FROM people WHERE id = 1")` (raw SQL, as in Rails; the same goes for the module and values of `create_virtual_table`) or
+`s.create_table_as_query("first_person", &Person::query().filter(..).select(Person::id))` for a typed query, which writes the
+query with its values inline (DDL takes no binds). It inverts to `drop_table`. `s.create_table_force_cascade(..)`
+is `force: :cascade`: PostgreSQL `DROP TABLE IF EXISTS .. CASCADE` (a table that a foreign key points at can
+then be re-created); SQLite has no `CASCADE`.
+
+**Other.** `t.xml("body")` (PostgreSQL `xml`). `s.primary_key_prefix(PrimaryKeyPrefix::TableNameWithUnderscore)`
+names the key `t.id()` makes for the tables after it (`testing_id`; `TableName` is `testingid`); the ledger's
+key stays `version`. `migrator.up_matching(|version, name| name == "add_last_name")` and `down_matching(..)`
+run only the migrations the closure accepts.
+
+`loco-orm/tests/m2_features.rs` runs this page on SQLite and PostgreSQL (`guide_rename_index`,
+`guide_rename_enum`, `migration_versions_are_checked_as_timestamps`, `guide_extensions_and_schemas`,
+`guide_validate_check_in_change_table`, `guide_virtual_tables`, `guide_include_index_reflects`,
+`guide_reference_key_type`, `guide_create_table_as`, `guide_force_cascade`, `guide_primary_key_prefix`,
+`guide_migration_filter`).
 ## 131. Dirty-tracking remainders, raw connections, optimizer hints and `LIKE` escapes (DY, D240)
 
 A record is a stored row; what Rails keeps in the record, loco-orm keeps in the changeset (`change()`)

@@ -283,6 +283,29 @@ async fn migration__compatibility__test_polymorphic_add_reference_uses_all_colum
 // ---- `if_exists` / `if_not_exists` on `Migration[7.0]` (D229) ----------------------------
 
 #[tokio::test]
+async fn migration__compatibility__test_disable_extension_on_7_0() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = setup().await;
+    // `enable_extension!(:hstore, connection)`. citext stands in for hstore: the extension
+    // is database-wide, and the invertible-migration test toggles hstore in another process.
+    m.apply(|s| s.enable_extension("citext"))
+        .await
+        .unwrap_or_else(|e| panic!("enable_extension: {e}"));
+    // A `Migration[7.0]` `disable_extension` cascades (`force: :cascade`); loco-orm has
+    // one behaviour, the cascading call. The column is of the extension's type.
+    m.apply(|s| {
+        s.execute("ALTER TABLE testings ADD COLUMN settings citext");
+        s.disable_extension_cascade("citext");
+    })
+    .await
+    .unwrap_or_else(|e| panic!("migrate: {e}"));
+    let enabled = crate::catx::extension_enabled(&mut m, "citext").await;
+    check("L626", &enabled);
+}
+
+#[tokio::test]
 async fn migration__compatibility__test_change_table_allows_if_exists_option_on_7_0() {
     let mut m = setup().await;
     // `t.remove :foo, if_exists: true`: loco-orm's `remove` takes no option, and the

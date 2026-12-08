@@ -5,6 +5,7 @@
 //! loco-orm columns are NOT NULL unless `.null()` (Rails' are nullable), and
 //! `create_table` adds no implicit `id` (§10.2): the ports spell out both.
 use crate::migration__column_attributes::declared_type;
+use loco_orm::migrate::PrimaryKeyPrefix;
 use loco_orm::raw;
 use loco_orm_conformance::catalog::Column;
 use loco_orm_conformance::mig::Mig;
@@ -153,6 +154,84 @@ async fn migration__change_schema__test_create_table_with_not_null_column() {
     .unwrap_or_else(|e| panic!("create_table: {e}"));
     let r = m.execute("insert into testings (foo) values (NULL)").await;
     check_err("L48", &r);
+}
+
+#[tokio::test]
+async fn migration__change_schema__test_create_table_with_primary_key_prefix_as_table_name_with_underscore(
+) {
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.primary_key_prefix(PrimaryKeyPrefix::TableNameWithUnderscore);
+        s.create_table("testings", |t| {
+            t.id();
+            t.string("foo").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    let names = m.catalog().column_names("testings").await;
+    check("L159", &names);
+}
+
+#[tokio::test]
+async fn migration__change_schema__test_create_table_with_primary_key_prefix_as_table_name() {
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.primary_key_prefix(PrimaryKeyPrefix::TableName);
+        s.create_table("testings", |t| {
+            t.id();
+            t.string("foo").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    let names = m.catalog().column_names("testings").await;
+    check("L169", &names);
+}
+
+#[tokio::test]
+async fn migration__change_schema__test_create_table_with_force_cascade_drops_dependent_objects() {
+    // Rails skips this on SQLite: "SQLite3 does not support DROP TABLE CASCADE syntax".
+    if rails_skipped() {
+        return;
+    }
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("trains", |t| {
+            t.id();
+        });
+        s.create_table("wagons", |t| {
+            t.id();
+            t.references("train_id", "trains")
+                .null()
+                .foreign_key(false);
+        });
+        s.add_foreign_key_to("wagons", "trains");
+    })
+    .await
+    .unwrap_or_else(|e| panic!("setup: {e}"));
+    // A table a foreign key points at cannot be re-created with `force: true`.
+    let r = m
+        .apply(|s| {
+            s.create_table_force("trains", |t| {
+                t.id();
+            });
+        })
+        .await;
+    check_err("L522", &r);
+    m.apply(|s| {
+        s.create_table_force_cascade("trains", |t| {
+            t.id();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table force cascade: {e}"));
+    let keys: Vec<String> = crate::catx::foreign_keys(&mut m, "wagons")
+        .await
+        .iter()
+        .map(|k| k.to_table.clone())
+        .collect();
+    check("L528", &keys);
 }
 
 #[tokio::test]

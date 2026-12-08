@@ -44,6 +44,8 @@ pub enum Reflect {
     Exclusions,
     /// PostgreSQL only: `(extension)`.
     Extensions,
+    /// SQLite only: `(name, sql)` of each `CREATE VIRTUAL TABLE`.
+    VirtualTables,
     /// PostgreSQL only: `(type, labels[])`.
     Enums,
     /// `(version)` of every applied migration, newest first.
@@ -132,7 +134,9 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
                     ix.indoption::text, (to_jsonb(ix) ->> 'indnullsnotdistinct'), \
                     obj_description(ix.indexrelid, 'pg_class')::text, \
                     EXISTS (SELECT 1 FROM generate_series(0, ix.indnkeyatts - 1) k \
-                            WHERE ix.indkey[k] = 0)::int::int8 \
+                            WHERE ix.indkey[k] = 0)::int::int8, \
+                    array(SELECT pg_get_indexdef(ix.indexrelid, k + 1, true)::text \
+                          FROM generate_series(ix.indnkeyatts, ix.indnatts - 1) k ORDER BY k) \
              FROM pg_index ix \
              JOIN pg_class i ON i.oid = ix.indexrelid \
              JOIN pg_class t ON t.oid = ix.indrelid \
@@ -145,7 +149,10 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
              ORDER BY t.relname, i.relname"
         }
         Reflect::ForeignKeys => {
-            "SELECT t.relname::text, con.conname::text, rt.relname::text, con.confupdtype::text, \
+            "SELECT t.relname::text, con.conname::text, \
+                    CASE WHEN pg_table_is_visible(rt.oid) THEN rt.relname::text \
+                         ELSE rn.nspname::text || '.' || rt.relname::text END, \
+                    con.confupdtype::text, \
                     con.confdeltype::text, con.condeferrable::int::int8, con.condeferred::int::int8, \
                     con.convalidated::int::int8, \
                     array(SELECT a.attname::text FROM unnest(con.conkey) WITH ORDINALITY k(attnum, ord) \
@@ -157,6 +164,7 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
              FROM pg_constraint con \
              JOIN pg_class t ON t.oid = con.conrelid \
              JOIN pg_class rt ON rt.oid = con.confrelid \
+             JOIN pg_namespace rn ON rn.oid = rt.relnamespace \
              JOIN pg_namespace n ON n.oid = t.relnamespace \
              WHERE con.contype = 'f' AND n.nspname = current_schema() \
                AND ($1::text IS NULL OR t.relname = $1::text) \
@@ -236,6 +244,7 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
              AND NOT EXISTS (SELECT 1 FROM generate_series(1, ix.indnkeyatts::int) AS k(n) \
                          WHERE pg_get_indexdef(ix.indexrelid, k.n::int, true) ~ '[( ]')"
         }
+        Reflect::VirtualTables => return None,
     })
 }
 
@@ -243,7 +252,17 @@ const fn sqlite(what: Reflect) -> Option<&'static str> {
     Some(match what {
         Reflect::Tables => {
             "SELECT name, NULL FROM sqlite_master WHERE type = 'table' \
-             AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND (?1 IS NULL OR name = ?1) ORDER BY name"
+             AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND (?1 IS NULL OR name = ?1) \
+             AND sql NOT LIKE 'CREATE VIRTUAL TABLE%' \
+             AND NOT EXISTS (SELECT 1 FROM sqlite_master v \
+                 WHERE v.sql LIKE 'CREATE VIRTUAL TABLE%' \
+                   AND sqlite_master.name IN (v.name || '_data', v.name || '_idx', \
+                       v.name || '_content', v.name || '_docsize', v.name || '_config')) \
+             ORDER BY name"
+        }
+        Reflect::VirtualTables => {
+            "SELECT name, sql FROM sqlite_master WHERE type = 'table' \
+             AND sql LIKE 'CREATE VIRTUAL TABLE%' ORDER BY name"
         }
         Reflect::Views => "SELECT name FROM sqlite_master WHERE type = 'view' ORDER BY name",
         Reflect::Columns => concat!(sqlite_columns!(), " ORDER BY m.name, p.cid"),
@@ -363,6 +382,10 @@ mod tests {
             Reflect::Extensions,
         ] {
             assert!(statement(Dialect::Sqlite, read).is_none(), "{read:?}");
+            assert!(
+                statement(Dialect::Postgres, Reflect::VirtualTables).is_none(),
+                "virtual tables are SQLite's"
+            );
         }
     }
 

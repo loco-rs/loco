@@ -179,3 +179,47 @@ async fn active_record_schema__test_timestamps_with_implicit_default_on_add_time
     .unwrap_or_else(|e| panic!("add_column: {e}"));
     timestamps_are_precision_6(&mut m, ["L201", "L202"]).await;
 }
+
+#[tokio::test]
+async fn active_record_schema__test_has_primary_key() {
+    use loco_orm::migrate::PrimaryKeyPrefix;
+    use loco_orm::raw;
+    use loco_orm::reflect::Reflect;
+    let mut m = Mig::new().await;
+    // `primary_key_prefix_type = :table_name_with_underscore`, then a migration run, which
+    // makes the ledger: its key is `version` whatever the prefix names `t.id()` keys.
+    m.apply(|s| s.primary_key_prefix(PrimaryKeyPrefix::TableNameWithUnderscore))
+        .await
+        .unwrap_or_else(|e| panic!("migrate: {e}"));
+    let key = m
+        .db()
+        .schema()
+        .primary_key("schema_migrations")
+        .await
+        .unwrap_or_else(|e| panic!("primary_key: {e}"));
+    check("L29", &key.first());
+    // `assert_difference "@schema_migration.count", 1 { create_version(12) }`.
+    let count = |m: &Mig| {
+        let db = m.db().clone();
+        async move {
+            raw::query::<(i64,)>("SELECT count(*) FROM schema_migrations")
+                .one(&db)
+                .await
+                .unwrap_or_else(|e| panic!("count: {e}"))
+                .0
+        }
+    };
+    let before = count(&m).await;
+    let now = if m.dialect() == loco_orm_conformance::oracle::Dialect::Sqlite {
+        "CURRENT_TIMESTAMP"
+    } else {
+        "now()"
+    };
+    m.execute(&format!(
+        "INSERT INTO schema_migrations (version, name, applied_at) VALUES (12, 'x', {now})"
+    ))
+    .await
+    .unwrap_or_else(|e| panic!("create_version: {e}"));
+    let after = count(&m).await;
+    check("L31", &(after - before));
+}
