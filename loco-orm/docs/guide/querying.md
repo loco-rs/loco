@@ -5044,3 +5044,33 @@ decides from `schema_cache.indexes`. The index list is read once per pool throug
 
 `tests/ql_features.rs` runs this page on SQLite and Postgres (`guide_query_logs`,
 `guide_statement_cache`, `guide_unique_index`).
+
+## 138. Migration files on disk: `from_dir` and `copy_migrations` (MI, D250)
+
+A migration is a Rust type (§10.1), so a file that Rails would `load` is known here by its name only:
+`<version>_<name>[.<scope>].rb|rs`. `Migrations::from_dir` lists a directory (subdirectories
+included) the way Rails' `MigrationContext#migrations` does; the migrations it makes do nothing
+when run, so status, `up_to`, `current_version` and pending checks work over them, which is what
+copying between apps needs.
+
+```rust,ignore
+let migrations = Migrations::from_dir("db/migrate")?;                       // one directory
+let migrations = Migrations::from_dirs(&[a.as_path(), b.as_path()])?;      // merged by version
+Migrator::new(&db, migrations).status().await?;
+
+// ActiveRecord::Migration.copy(dest, bukkits: "engine/db/migrate")
+let copied = copy_migrations(
+    Path::new("db/migrate"),
+    &[("bukkits", Path::new("engine/db/migrate"))],
+    CopyOptions::default().on_skip(|scope, m| println!("skipped {scope} {}", m.class_name())),
+)?;
+```
+
+A copy is numbered after the last migration of the destination: at least the current UTC
+timestamp, and one more than the last version when that is later (`.at(t)` sets "now"; `.sequential()`
+is `timestamped_migrations = false`). Its file is `<version>_<name>.<scope>.<ext>` with a
+`# This migration comes from <scope> (originally <version>)` comment after any `frozen_string_literal` /
+`coding` magic comment. A name the destination has already is left out; `on_skip` runs when that name
+came from another scope. Two files with one version or one name are `Error::Configuration`.
+
+`tests/mi_features.rs` runs this page (`guide_migration_files`).

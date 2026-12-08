@@ -39,6 +39,8 @@ pub struct DbConfig {
     /// `sqlite://…` or `postgres://…`.
     pub url: String,
     pub schema_dump: SchemaFile,
+    /// Where the schema cache is dumped (Rails `schema_cache_path`); the default beside the schema dump.
+    pub schema_cache_path: Option<String>,
 }
 
 impl DbConfig {
@@ -55,6 +57,7 @@ impl DbConfig {
             name: name.to_owned(),
             url: url.to_owned(),
             schema_dump: SchemaFile::Default,
+            schema_cache_path: None,
         }
     }
 
@@ -62,6 +65,13 @@ impl DbConfig {
     #[must_use]
     pub fn schema_file(mut self, file: SchemaFile) -> Self {
         self.schema_dump = file;
+        self
+    }
+
+    /// Where the schema cache is dumped.
+    #[must_use]
+    pub fn schema_cache_path(mut self, path: &str) -> Self {
+        self.schema_cache_path = Some(path.to_owned());
         self
     }
 
@@ -343,6 +353,52 @@ impl DatabaseTasks {
             }
         };
         Some(self.db_dir.join(file))
+    }
+
+    /// Rails `cache_dump_filename`: `schema_cache_path` (the argument) wins over the config's own,
+    /// which wins over `<db_dir>/schema_cache.yml` (`<db_dir>/<name>_schema_cache.yml` for another
+    /// database than `primary`).
+    #[must_use]
+    pub fn cache_dump_filename(&self, config: &DbConfig, schema_cache_path: Option<&str>) -> PathBuf {
+        if let Some(path) = schema_cache_path
+            .or(config.schema_cache_path.as_deref())
+            .filter(|p| !p.is_empty())
+        {
+            return PathBuf::from(path);
+        }
+        self.db_dir.join(if config.name == "primary" {
+            "schema_cache.yml".to_owned()
+        } else {
+            format!("{}_schema_cache.yml", config.name)
+        })
+    }
+
+    /// Rails `dump_schema_cache`: write what `db` knows of its tables (columns, types, primary
+    /// keys, indexes) to `path` as YAML, creating the directory.
+    pub async fn dump_schema_cache(&self, db: &Db, path: &Path) -> Result<()> {
+        use super::reflect::Reflect as _;
+        let mut text = String::from("---\ntables:\n");
+        for table in db.schema().all_tables().await? {
+            text.push_str(&format!("  {}:\n    primary_key: [{}]\n    columns:\n", table.name, table.key_order.join(", ")));
+            for column in &table.columns {
+                text.push_str(&format!("    - {}: {}{}\n", column.name, column.sql_type, if column.null { "" } else { " not null" }));
+            }
+            let indexes: Vec<&str> = table.indexes.iter().map(|i| i.name.as_str()).collect();
+            text.push_str(&format!("    indexes: [{}]\n", indexes.join(", ")));
+        }
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| Error::Configuration(e.to_string()))?;
+        }
+        std::fs::write(path, text).map_err(|e| Error::Configuration(e.to_string()))
+    }
+
+    /// Rails `clear_schema_cache`: delete the dumped file; a file that is not there is fine.
+    pub fn clear_schema_cache(path: &Path) -> Result<()> {
+        match std::fs::remove_file(path) {
+            Ok(()) => Ok(()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(e) => Err(Error::Configuration(e.to_string())),
+        }
     }
 
     /// Rails `dump_schema`: write `db`'s schema to its file, creating the directory.

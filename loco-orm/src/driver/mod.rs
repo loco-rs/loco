@@ -658,6 +658,18 @@ impl Row {
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }
+
+    /// The column names, in order.
+    #[doc(hidden)]
+    pub fn column_names(&self) -> Vec<String> {
+        use sqlx::{Column as _, Row as _};
+        match self.inner() {
+            #[cfg(feature = "sqlite")]
+            RowInner::Sqlite(row) => row.columns().iter().map(|c| c.name().to_owned()).collect(),
+            #[cfg(feature = "postgres")]
+            RowInner::Postgres(row) => row.columns().iter().map(|c| c.name().to_owned()).collect(),
+        }
+    }
 }
 
 impl std::fmt::Debug for Row {
