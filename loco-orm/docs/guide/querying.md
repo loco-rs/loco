@@ -6265,3 +6265,12 @@ pub struct Category2 { pub id: Id<Category2> }
 
 There is no run-time setter and a subclass does not inherit a prefix; an explicit `table = ".."` wins.
 
+A hook that writes other rows (`before_save { Book.create; throw :abort }`) is `Callbacks::before_write_in`; it gets an executor that can write, and an `Err` stops the save and, inside a transaction, takes the rows the hook wrote back:
+
+```rust,ignore
+async fn before_write_in<E: loco_orm::Primary>(_d: &mut Draft<'_, Self>, op: Op, db: &E) -> Result<()> {
+    Book::new().create(db).await?;
+    Err(Error::aborted::<Self>(op))
+}
+```
+

@@ -42,13 +42,47 @@ pub struct Part {
     pub bolts: Option<i32>,
 }
 
-const SQLITE_DDL: [&str; 3] = [
+#[model(table = "be_logs")]
+pub struct Log {
+    pub id: Id<Log>,
+    pub note: String,
+}
+
+#[model(table = "be_notes", callbacks)]
+pub struct Note {
+    pub id: Id<Note>,
+    pub body: String,
+}
+
+impl Callbacks for Note {
+    // Rails `before_save { Log.create!(..); throw :abort }`: the hook writes, then stops the save.
+    async fn before_write_in<E: loco_orm::Primary>(
+        draft: &mut Draft<'_, Self>,
+        op: Op,
+        db: &E,
+    ) -> Result<()> {
+        Log::new().note("hook").create(db).await?;
+        if op == Op::Update {
+            return Err(Error::aborted::<Self>(op));
+        }
+        let _ = draft;
+        Ok(())
+    }
+}
+
+const SQLITE_DDL: [&str; 5] = [
+    "CREATE TABLE be_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, note TEXT NOT NULL)",
+    "CREATE TABLE be_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT NOT NULL)",
     "CREATE TABLE be_widgets_x (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
     "CREATE TABLE be_gadget (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
     "CREATE TABLE be_parts (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, bolts INTEGER DEFAULT 7)",
 ];
 
-const POSTGRES_DDL: [&str; 6] = [
+const POSTGRES_DDL: [&str; 10] = [
+    "DROP TABLE IF EXISTS be_logs",
+    "DROP TABLE IF EXISTS be_notes",
+    "CREATE TABLE be_logs (id bigserial PRIMARY KEY, note text NOT NULL)",
+    "CREATE TABLE be_notes (id bigserial PRIMARY KEY, body text NOT NULL)",
     "DROP TABLE IF EXISTS be_widgets_x",
     "DROP TABLE IF EXISTS be_gadget",
     "DROP TABLE IF EXISTS be_parts",
@@ -90,6 +124,16 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let fresh = Part::new().name("b");
     assert!(!fresh.will_save_change_to(Part::bolts));
     assert!(fresh.clone().will_save_change_to(Part::name));
+
+    // `before_write_in` gets a primary executor: a create keeps the hook's row; an update the
+    // hook aborts inside a transaction takes it back (savepoint).
+    let note = Note::new().body("n").create(db).await?;
+    assert_eq!(Log::query().count(db).await?, 1);
+    let tx = db.begin().await?;
+    let refused = note.change().body("m".to_owned()).update(&tx).await;
+    assert!(refused.is_err());
+    assert_eq!(Log::query().count(&tx).await?, 1);
+    tx.rollback().await?;
     Ok(())
 }
 
