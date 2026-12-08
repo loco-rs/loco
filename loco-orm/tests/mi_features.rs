@@ -161,3 +161,31 @@ async fn statement_registry_is_bounded_by_the_cache_capacity() {
     }
     assert_eq!(db.prepared_statements(), ["SELECT 2", "SELECT 3"]);
 }
+
+#[test]
+fn file_errors_are_typed() {
+    let dir = scratch("io_error");
+    touch(&dir, "1_a.rb", "");
+    let file = dir.join("1_a.rb");
+    let error = copy_migrations(&file.join("sub"), &[], CopyOptions::default()).unwrap_err();
+    assert!(matches!(error, loco_orm::Error::Io { .. }));
+    assert_eq!(error.label(), "io");
+}
+
+#[test]
+fn non_utf8_sources_are_copied_byte_for_byte() {
+    let (src, dest) = (scratch("bytes_src"), scratch("bytes_dest"));
+    let body: Vec<u8> = b"# coding: ISO-8859-15\n\nclass C; end # \xa4\n".to_vec();
+    std::fs::create_dir_all(&src).unwrap();
+    std::fs::write(src.join("1_euro.rb"), &body).unwrap();
+    let copied = copy_migrations(&dest, &[("e", src.as_path())], CopyOptions::default().sequential()).unwrap();
+    let text = std::fs::read(&copied[0].path).unwrap();
+    assert!(text.ends_with(b"class C; end # \xa4\n"));
+}
+
+#[test]
+fn from_dir_in_reads_relative_to_a_base() {
+    let base = scratch("base");
+    touch(&base.join("valid"), "1_a.rb", "");
+    assert_eq!(Migrations::from_dir_in(&base, "valid").unwrap().len(), 1);
+}

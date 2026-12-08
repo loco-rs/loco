@@ -5203,3 +5203,11 @@ reproduced: a Loco token is only read by Loco.
 list and the driver's cache of every idle connection. Rails leaves an `IN (..)` list and a
 `where("sql ?")` out of the registry because it inlines their values; here every value is a bind, so
 every statement is listed. `tests/mi_features.rs` runs it (`statement_registry_*`).
+
+### Schema cache files and the result object (MI, D250)
+
+`DatabaseTasks::dump_schema_cache(&db, path)` writes the tables, columns and indexes the database reports as YAML
+(`version: 1`, names quoted); `DatabaseTasks::cache_dump_filename(&config, None)` gives the default path and
+`clear_schema_cache(path)` removes the file. `raw::select_all(sql).run(&db)` returns a `ResultSet`; build one with
+`ResultSet::new(columns, rows, types)` and call `cast_values()`. `CopyOptions::default().on(&db)` numbers copied
+migrations from the pool's clock. Errors reading or writing files are `Error::Io { path, kind, message }`.

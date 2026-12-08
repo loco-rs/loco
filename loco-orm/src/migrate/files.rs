@@ -82,8 +82,12 @@ impl Change for FromFile {
     fn down(&self, _: &mut Schema) {}
 }
 
-fn io(path: &Path, e: &std::io::Error) -> Error {
-    Error::Configuration(format!("{}: {e}", path.display()))
+pub(super) fn io(path: &Path, e: &std::io::Error) -> Error {
+    Error::Io {
+        path: path.display().to_string(),
+        kind: e.kind(),
+        message: e.to_string(),
+    }
 }
 
 /// Every migration file under `dir`, in subdirectories too, ordered by version. Two files with
@@ -138,6 +142,12 @@ impl Migrations {
         Self::from_dirs(&[dir.as_ref()])
     }
 
+    /// [`from_dir`](Self::from_dir) for `dir` read relative to `base` (an absolute `dir` is used
+    /// as it is): no test or tool needs to change the process's working directory.
+    pub fn from_dir_in(base: impl AsRef<Path>, dir: impl AsRef<Path>) -> Result<Self> {
+        Self::from_dir(base.as_ref().join(dir))
+    }
+
     /// The migrations of several directories, merged in version order. A file with a scope
     /// (`..._name.bukkits.rb`) is a scoped migration (`add_scoped`).
     pub fn from_dirs(dirs: &[&Path]) -> Result<Self> {
@@ -179,6 +189,13 @@ impl<'a> CopyOptions<'a> {
     #[must_use]
     pub fn at(mut self, now: DateTime<Utc>) -> Self {
         self.now = now;
+        self
+    }
+
+    /// "Now" is `db`'s clock (so a travelled clock numbers the copies).
+    #[must_use]
+    pub fn on(mut self, db: &impl crate::exec::Executor) -> Self {
+        self.now = db.now();
         self
     }
 
@@ -249,7 +266,7 @@ pub fn copy_migrations(
             let path = destination.join(format!("{version}_{}.{scope}.{ext}", migration.name));
             let marker = if ext == "rb" { "#" } else { "//" };
             let body = with_comment(
-                &String::from_utf8_lossy(&source),
+                &source,
                 &format!("{marker} This migration comes from {scope} (originally {})\n", migration.version),
                 ext == "rb",
             );
@@ -272,29 +289,31 @@ pub fn copy_migrations(
 }
 
 /// Put `comment` first, after any magic comments (`# frozen_string_literal: true`,
-/// `# coding: ..`) so they keep working.
-fn with_comment(source: &str, comment: &str, ruby: bool) -> String {
-    let mut magic = String::new();
+/// `# coding: ..`) so they keep working. Works on bytes: a source in another encoding
+/// (`# coding: ISO-8859-15`) is copied as it is.
+fn with_comment(source: &[u8], comment: &str, ruby: bool) -> Vec<u8> {
+    let mut magic: Vec<u8> = Vec::new();
     let mut rest = source;
     while ruby {
-        let Some((line, tail)) = rest.split_once('\n') else {
+        let Some(end) = rest.iter().position(|b| *b == b'\n') else {
             break;
         };
-        let l = line.trim_start_matches('#').trim_start();
-        if line.starts_with('#')
-            && (l.starts_with("frozen_string_literal:")
-                || l.contains("coding:"))
-        {
-            magic.push_str(line);
-            magic.push('\n');
-            rest = tail;
+        let line = &rest[..end];
+        let text = String::from_utf8_lossy(line);
+        let l = text.trim_start_matches('#').trim_start();
+        if text.starts_with('#') && (l.starts_with("frozen_string_literal:") || l.contains("coding:")) {
+            magic.extend_from_slice(&rest[..=end]);
+            rest = &rest[end + 1..];
         } else {
             break;
         }
     }
-    if !magic.is_empty() && rest.starts_with('\n') {
-        magic.push('\n');
+    if !magic.is_empty() && rest.first() == Some(&b'\n') {
+        magic.push(b'\n');
         rest = &rest[1..];
     }
-    format!("{magic}{comment}{rest}")
+    let mut out = magic;
+    out.extend_from_slice(comment.as_bytes());
+    out.extend_from_slice(rest);
+    out
 }

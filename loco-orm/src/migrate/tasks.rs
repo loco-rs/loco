@@ -362,7 +362,6 @@ impl DatabaseTasks {
     pub fn cache_dump_filename(&self, config: &DbConfig, schema_cache_path: Option<&str>) -> PathBuf {
         if let Some(path) = schema_cache_path
             .or(config.schema_cache_path.as_deref())
-            .filter(|p| !p.is_empty())
         {
             return PathBuf::from(path);
         }
@@ -377,19 +376,20 @@ impl DatabaseTasks {
     /// keys, indexes) to `path` as YAML, creating the directory.
     pub async fn dump_schema_cache(&self, db: &Db, path: &Path) -> Result<()> {
         use super::reflect::Reflect as _;
-        let mut text = String::from("---\ntables:\n");
+        let mut text = String::from("---\nversion: 1\ntables:\n");
         for table in db.schema().all_tables().await? {
-            text.push_str(&format!("  {}:\n    primary_key: [{}]\n    columns:\n", table.name, table.key_order.join(", ")));
+            let key: Vec<String> = table.key_order.iter().map(|c| format!("{c:?}")).collect();
+            text.push_str(&format!("  {:?}:\n    primary_key: [{}]\n    columns:\n", table.name, key.join(", ")));
             for column in &table.columns {
-                text.push_str(&format!("    - {}: {}{}\n", column.name, column.sql_type, if column.null { "" } else { " not null" }));
+                text.push_str(&format!("    - name: {:?}\n      type: {:?}\n      null: {}\n", column.name, column.sql_type, column.null));
             }
-            let indexes: Vec<&str> = table.indexes.iter().map(|i| i.name.as_str()).collect();
+            let indexes: Vec<String> = table.indexes.iter().map(|i| format!("{:?}", i.name)).collect();
             text.push_str(&format!("    indexes: [{}]\n", indexes.join(", ")));
         }
         if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir).map_err(|e| Error::Configuration(e.to_string()))?;
+            std::fs::create_dir_all(dir).map_err(|e| super::files::io(dir, &e))?;
         }
-        std::fs::write(path, text).map_err(|e| Error::Configuration(e.to_string()))
+        std::fs::write(path, text).map_err(|e| super::files::io(path, &e))
     }
 
     /// Rails `clear_schema_cache`: delete the dumped file; a file that is not there is fine.
@@ -397,7 +397,7 @@ impl DatabaseTasks {
         match std::fs::remove_file(path) {
             Ok(()) => Ok(()),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-            Err(e) => Err(Error::Configuration(e.to_string())),
+            Err(e) => Err(super::files::io(path, &e)),
         }
     }
 

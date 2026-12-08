@@ -475,9 +475,12 @@ async fn migrator__test_finds_migrations() {
     let dirs = [one.as_path()];
     let migrations = Migrations::from_dirs(&dirs).unwrap_or_else(|e| panic!("from_dirs: {e}"));
     let list = migrations.list();
-    for (i, (version, name)) in list.iter().enumerate().take(3) {
-        check(&format!("L96#{i}"), version);
-        check(&format!("L97#{i}"), &class_name(name));
+    if list.len() != 3 {
+        panic!("expected 3 migrations, found {}", list.len());
+    }
+    for i in 0..3 {
+        check(&format!("L96#{i}"), &list.get(i).map(|m| m.0));
+        check(&format!("L97#{i}"), &list.get(i).map(|m| class_name(&m.1)));
     }
 }
 
@@ -490,9 +493,12 @@ async fn migrator__test_finds_migrations_in_subdirectories() {
     let dirs = [one.as_path()];
     let migrations = Migrations::from_dirs(&dirs).unwrap_or_else(|e| panic!("from_dirs: {e}"));
     let list = migrations.list();
-    for (i, (version, name)) in list.iter().enumerate().take(3) {
-        check(&format!("L105#{i}"), version);
-        check(&format!("L106#{i}"), &class_name(name));
+    if list.len() != 3 {
+        panic!("expected 3 migrations, found {}", list.len());
+    }
+    for i in 0..3 {
+        check(&format!("L105#{i}"), &list.get(i).map(|m| m.0));
+        check(&format!("L106#{i}"), &list.get(i).map(|m| class_name(&m.1)));
     }
 }
 
@@ -505,9 +511,12 @@ async fn migrator__test_finds_migrations_from_two_directories() {
     let dirs = [one.as_path(), two.as_path()];
     let migrations = Migrations::from_dirs(&dirs).unwrap_or_else(|e| panic!("from_dirs: {e}"));
     let list = migrations.list();
-    for (i, (version, name)) in list.iter().enumerate().take(5) {
-        check(&format!("L119#{i}"), version);
-        check(&format!("L120#{i}"), &class_name(name));
+    if list.len() != 5 {
+        panic!("expected 5 migrations, found {}", list.len());
+    }
+    for i in 0..5 {
+        check(&format!("L119#{i}"), &list.get(i).map(|m| m.0));
+        check(&format!("L120#{i}"), &list.get(i).map(|m| class_name(&m.1)));
     }
 }
 
@@ -526,13 +535,10 @@ async fn migrator__test_finds_migrations_in_numbered_directory() {
 #[allow(unused_variables)]
 async fn migrator__test_relative_migrations() {
     let m = Mig::new().await;
-    // `Dir.chdir(MIGRATIONS_ROOT) { MigrationContext.new("valid") }`: a relative path.
+    // `Dir.chdir(MIGRATIONS_ROOT) { MigrationContext.new("valid") }`: the path "valid" read
+    // relative to a base directory.
     let tree = mig::FixtureTree::new(&["valid"]);
-    let here = std::env::current_dir().unwrap_or_else(|e| panic!("cwd: {e}"));
-    std::env::set_current_dir(tree.path("")).unwrap_or_else(|e| panic!("chdir: {e}"));
-    let migrations = Migrations::from_dir("valid");
-    std::env::set_current_dir(here).unwrap_or_else(|e| panic!("chdir back: {e}"));
-    let migrations = migrations.unwrap_or_else(|e| panic!("from_dir: {e}"));
+    let migrations = Migrations::from_dir_in(tree.path(""), "valid").unwrap_or_else(|e| panic!("from_dir_in: {e}"));
     let found = migrations
         .list()
         .into_iter()

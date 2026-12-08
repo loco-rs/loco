@@ -551,6 +551,13 @@ pub enum Error {
     PoolClosed,
     /// Bad URL, bad options, or misuse detected before a statement was sent.
     Configuration(String),
+    /// A file could not be read, written or removed (migration files, the schema dump and
+    /// cache): the path and what the operating system said (D250).
+    Io {
+        path: String,
+        kind: std::io::ErrorKind,
+        message: String,
+    },
     /// `delete_all` or `update_all` on a query with no filter, without `.all_rows()`.
     UnfilteredWrite { operation: &'static str },
     /// Nested attributes named more records than the relation's `limit` allows (Rails
@@ -703,6 +710,7 @@ impl Error {
             Self::PoolTimeout => "pool_timeout",
             Self::PoolClosed => "pool_closed",
             Self::Configuration(_) => "configuration",
+            Self::Io { .. } => "io",
             Self::UnfilteredWrite { .. } => "unfiltered_write",
             Self::TooManyRecords { .. } => "too_many_records",
             Self::UnknownPrimaryKey { .. } => "unknown_primary_key",
@@ -782,6 +790,7 @@ impl fmt::Display for Error {
             Self::PoolTimeout => f.write_str("timed out waiting for a connection"),
             Self::PoolClosed => f.write_str("the pool is closed"),
             Self::Configuration(message) => write!(f, "configuration: {message}"),
+            Self::Io { path, message, .. } => write!(f, "io: {path}: {message}"),
             Self::TooManyRecords {
                 relation,
                 limit,
