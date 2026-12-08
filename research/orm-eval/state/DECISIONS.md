@@ -1470,3 +1470,6 @@ Coordinator: `scripts/orm/precheck.sh` step `postgres_fresh_db` fails when it ca
 ## D395
 
 See `research/orm-eval/state/decisions/D395.md` (unit BE): `Model::new_from` and a `Clone` create shape (Rails `dup` / `clone`), initial-aware new-record dirty tracking, and `#[model(table_prefix, table_suffix, singular)]`.
+## D397
+
+Unit TG (wave 2, no code): per-row triage of the opaque/instrumentation/log-subscriber slugs. 6 rows proposed n/a (R07, R09, R13) via `decisions/D397/manifest-na.patch`; 26 rows assigned to QR/AH/AG/SR, 16 to a recorder change. See `research/orm-eval/state/decisions/D397.md`.

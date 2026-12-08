@@ -452,28 +452,7 @@ async fn structured_event_subscriber__test_binary_data_hash() {
 // ---- log_subscriber_test.rb ---------------------------------------------------------------------
 
 #[tokio::test]
-async fn log_subscriber__test_schema_statements_are_ignored() {
-    if gap("log-subscriber") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn log_subscriber__test_sql_statements_are_not_squeezed() {
-    if gap("log-subscriber") {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn log_subscriber__test_basic_query_logging() {
-    if gap("log-subscriber") {
-        return;
-    }
-}
-
-#[tokio::test]
-async fn log_subscriber__test_async_query() {
     if gap("log-subscriber") {
         return;
     }

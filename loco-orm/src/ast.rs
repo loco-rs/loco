@@ -249,9 +249,16 @@ impl Node {
             Self::Not(e) => Self::Not(sub(e)?),
             Self::IsNull(e) => Self::IsNull(sub(e)?),
             Self::IsNotNull(e) => Self::IsNotNull(sub(e)?),
-            Self::In { expr, list, negated } => Self::In {
+            Self::In {
+                expr,
+                list,
+                negated,
+            } => Self::In {
                 expr: sub(expr)?,
-                list: list.iter().map(|n| n.retable(from, to)).collect::<Option<_>>()?,
+                list: list
+                    .iter()
+                    .map(|n| n.retable(from, to))
+                    .collect::<Option<_>>()?,
                 negated: *negated,
             },
             Self::Between { expr, low, high } => Self::Between {
@@ -259,16 +266,31 @@ impl Node {
                 low: sub(low)?,
                 high: sub(high)?,
             },
-            Self::Like { expr, pattern, negated, case_insensitive, escape } => Self::Like {
+            Self::Like {
+                expr,
+                pattern,
+                negated,
+                case_insensitive,
+                escape,
+            } => Self::Like {
                 expr: sub(expr)?,
                 pattern: sub(pattern)?,
                 negated: *negated,
                 case_insensitive: *case_insensitive,
                 escape: *escape,
             },
-            Self::StartsWith { expr, literal } => Self::StartsWith { expr: sub(expr)?, literal: literal.clone() },
-            Self::EndsWith { expr, literal } => Self::EndsWith { expr: sub(expr)?, literal: literal.clone() },
-            Self::Contains { expr, literal } => Self::Contains { expr: sub(expr)?, literal: literal.clone() },
+            Self::StartsWith { expr, literal } => Self::StartsWith {
+                expr: sub(expr)?,
+                literal: literal.clone(),
+            },
+            Self::EndsWith { expr, literal } => Self::EndsWith {
+                expr: sub(expr)?,
+                literal: literal.clone(),
+            },
+            Self::Contains { expr, literal } => Self::Contains {
+                expr: sub(expr)?,
+                literal: literal.clone(),
+            },
             _ => return None,
         })
     }
@@ -296,7 +318,10 @@ impl Node {
     fn tests_column(&self, table: &str, column: &str) -> bool {
         fn is_col(node: &Node, table: &str, column: &str) -> bool {
             match node {
-                Node::Column { table: t, column: c } => *t == table && *c == column,
+                Node::Column {
+                    table: t,
+                    column: c,
+                } => *t == table && *c == column,
                 Node::Row(items) => items.iter().any(|i| is_col(i, table, column)),
                 _ => false,
             }
@@ -458,7 +483,9 @@ impl Node {
     pub fn matches_nothing(&self) -> bool {
         match self {
             Self::Const(false) | Self::NoRows => true,
-            Self::Binary(left, BinOp::And, right) => left.matches_nothing() || right.matches_nothing(),
+            Self::Binary(left, BinOp::And, right) => {
+                left.matches_nothing() || right.matches_nothing()
+            }
             _ => self.truth() == Some(false),
         }
     }
@@ -740,8 +767,7 @@ impl SelectAst {
     pub fn is_empty_set(&self) -> bool {
         self.none
             || self.limit == Some(0)
-            || (self.set_ops.is_empty()
-                && self.filter.as_ref().is_some_and(Node::matches_nothing))
+            || (self.set_ops.is_empty() && self.filter.as_ref().is_some_and(Node::matches_nothing))
     }
 
     /// True when the select list is aggregates only, with no `GROUP BY`, `HAVING` or set
