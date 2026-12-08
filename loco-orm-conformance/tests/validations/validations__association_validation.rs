@@ -43,9 +43,7 @@ macro_rules! replies {
         [
             VaReply::new().title("A reply").content(content($fill)),
             VaReply::new().title("Another reply").content("non-empty"),
-            VaReply::new()
-                .title("Yet another reply")
-                .content(content($fill)),
+            VaReply::new().title("Yet another reply").content(content($fill)),
             VaReply::new().title("The last reply").content("non-empty"),
         ]
     }};
@@ -80,12 +78,7 @@ async fn validations__association_validation__test_validates_associated_many() {
     check("L23", &count!(held[2]));
     check("L24", &count!(held[3]));
     let filled = replies!(true);
-    check(
-        "L26",
-        &topic()
-            .validate_children(VaTopic::replies.holding(&filled))
-            .is_ok(),
-    );
+    check("L26", &topic().validate_children(VaTopic::replies.holding(&filled)).is_ok());
 }
 
 #[tokio::test]
@@ -105,12 +98,7 @@ async fn validations__association_validation__test_validates_associated_one() {
             .is_some_and(|e| e.on_relation(VaReplyOf::topic).next().is_some()),
     );
     let filled = [VaTopicContent::new().title("uhohuhoh").content("non-empty")];
-    check(
-        "L37",
-        &reply()
-            .validate_children(VaReplyOf::topic.holding(&filled))
-            .is_ok(),
-    );
+    check("L37", &reply().validate_children(VaReplyOf::topic.holding(&filled)).is_ok());
 }
 
 #[tokio::test]
@@ -142,11 +130,7 @@ async fn validations__association_validation__test_validates_associated_with_cus
         .create(&tx)
         .await
         .unwrap();
-    let topic = VaTopicCustom::new()
-        .title("uhohuhoh")
-        .create(&tx)
-        .await
-        .unwrap();
+    let topic = VaTopicCustom::new().title("uhohuhoh").create(&tx).await.unwrap();
     let held = [topic];
     let check_topic = || ViReply::topic.holding(&held).on(ViReplyContext::Custom);
     check("L105", &reply.valid_with(check_topic()).is_ok());
@@ -172,12 +156,7 @@ async fn validations__association_validation__test_validates_associated_with_cre
         .create(&tx)
         .await
         .unwrap();
-    let topic = topic
-        .change()
-        .content(None::<String>)
-        .update(&tx)
-        .await
-        .unwrap();
+    let topic = topic.change().content(None::<String>).update(&tx).await.unwrap();
     // `t.replies.create(..)`: the stored reply is validated in the update context; the topic's
     // `on: :create` rule does not run, and `:create` is not passed along to it.
     let reply = ViCreateReply::new()
@@ -207,24 +186,18 @@ async fn validations__association_validation__test_validates_associated_without_
     let topic = VaTopic::new();
     check(
         "L59",
-        &topic
-            .validate_children(VaTopic::replies.holding(&held))
-            .is_ok(),
+        &topic.validate_children(VaTopic::replies.holding(&held)).is_ok(),
     );
 }
 
 /// `human.interests.build(topic: "Airplanes")` on a new `Human`: the inverse sets the child's
 /// parent, so `Interest.validates_presence_of :human` holds before either row exists.
 #[tokio::test]
-async fn validations__association_validation__test_validates_presence_of_belongs_to_association_parent_is_new_record(
-) {
+async fn validations__association_validation__test_validates_presence_of_belongs_to_association_parent_is_new_record() {
     let cx = Cx::new(&["humans", "interests"]).await;
     let tx = cx.tx().await;
     let graph = loco_orm::Graph::create(loco_orm_conformance::ar::dt::DtHuman::new().name("John"))
-        .has_many(
-            loco_orm_conformance::ar::dt::DtHuman::interests,
-            loco_orm_conformance::ar::dt::DtInterest::new().topic("Airplanes"),
-        );
+        .has_many(loco_orm_conformance::ar::dt::DtHuman::interests, loco_orm_conformance::ar::dt::DtInterest::new().topic("Airplanes"));
     let valid = graph.validate().map(|()| true).unwrap_or(false);
     check("L87", &valid);
 }

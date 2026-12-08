@@ -13,8 +13,8 @@
 )]
 
 use loco_orm::prelude::*;
-use loco_orm::raw;
 use loco_orm::{Destroy, Graph};
+use loco_orm::raw;
 
 #[model(table = "nq_shops")]
 #[has_many(items: Item)]
@@ -104,16 +104,9 @@ async fn guide_targets_page(db: &Db) -> Result<()> {
     let graph = Graph::create(Shop::new().name("North"))
         .has_many(Shop::items, Item::new().name("Tea"))
         .has_many(Shop::items, Item::new().name("Mug"));
-    let names: Vec<_> = graph
-        .targets(Shop::items)
-        .iter()
-        .map(|t| t.get(Item::name))
-        .collect();
+    let names: Vec<_> = graph.targets(Shop::items).iter().map(|t| t.get(Item::name)).collect();
     assert_eq!(names, [Some("Tea".to_owned()), Some("Mug".to_owned())]);
-    assert!(graph
-        .targets(Shop::items)
-        .iter()
-        .all(|t| t.is_new() && !t.marked_for_destruction()));
+    assert!(graph.targets(Shop::items).iter().all(|t| t.is_new() && !t.marked_for_destruction()));
     let shop = graph.save(db).await?;
     assert_eq!(shop.related(Shop::items).count(db).await?, 2);
     Ok(())
@@ -146,8 +139,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(shop.related(Shop::items).count(db).await?, 1);
 
     // A `belongs_to` parent attached to a new child is a target of the child's graph.
-    let child =
-        Graph::create(Item::new().name("Spoon")).belongs_to(Item::shop, Shop::new().name("East"));
+    let child = Graph::create(Item::new().name("Spoon")).belongs_to(Item::shop, Shop::new().name("East"));
     assert_eq!(child.attached(Item::shop), 1);
     let parents = child.targets(Item::shop);
     assert_eq!(parents.len(), 1);
@@ -155,8 +147,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(parents[0].get(Shop::name), Some("East".to_owned()));
 
     // A `through` target is listed under its relation, and its join record under the join name.
-    let through =
-        Graph::create(Post::new().title("Hello")).through(Post::people, Person::new().name("Sean"));
+    let through = Graph::create(Post::new().title("Hello")).through(Post::people, Person::new().name("Sean"));
     assert_eq!(through.attached(Post::people), 1);
     assert_eq!(through.attached(Post::readers), 1);
     let people = through.targets(Post::people);
@@ -169,28 +160,14 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(joins[0].get(Reader::post_id), None);
 
     // One new parent for two `belongs_to` relations is a target of each.
-    let order = Graph::create(Order::new()).belongs_to_both(
-        Order::billing,
-        Order::shipping,
-        Customer::new().name("Ann"),
-    );
+    let order = Graph::create(Order::new()).belongs_to_both(Order::billing, Order::shipping, Customer::new().name("Ann"));
     assert_eq!(order.attached(Order::billing), 1);
     assert_eq!(order.attached(Order::shipping), 1);
-    assert_eq!(
-        order.targets(Order::billing)[0].get(Customer::name),
-        Some("Ann".to_owned())
-    );
-    assert_eq!(
-        order.targets(Order::shipping)[0].get(Customer::name),
-        Some("Ann".to_owned())
-    );
+    assert_eq!(order.targets(Order::billing)[0].get(Customer::name), Some("Ann".to_owned()));
+    assert_eq!(order.targets(Order::shipping)[0].get(Customer::name), Some("Ann".to_owned()));
 
     // `set_ids` lists the keys: stored targets with no values to read.
-    let spoon = Item::new()
-        .shop_id(shop.id)
-        .name("Spoon")
-        .create(db)
-        .await?;
+    let spoon = Item::new().shop_id(shop.id).name("Spoon").create(db).await?;
     let ids = Graph::of(&shop).set_ids(Shop::items, [spoon.id]);
     assert_eq!(ids.attached(Shop::items), 1);
     let keys = ids.targets(Shop::items);
@@ -201,8 +178,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // A failed `save_ref` keeps the graph; once the clash is gone, a second one writes it.
     let clash = Shop::new().name("Dup").create(db).await?;
-    let retry =
-        Graph::create(Shop::new().name("Dup")).has_many(Shop::items, Item::new().name("Fork"));
+    let retry = Graph::create(Shop::new().name("Dup")).has_many(Shop::items, Item::new().name("Fork"));
     assert!(retry.save_ref(db).await.is_err());
     assert_eq!(retry.targets(Shop::items).len(), 1);
     clash.delete(db).await?;

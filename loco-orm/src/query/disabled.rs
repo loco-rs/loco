@@ -220,9 +220,7 @@ pub(crate) async fn resolve<E: Executor>(
                     .key_cols
                     .iter()
                     .zip(parts)
-                    .map(|(c, b)| {
-                        Node::column(ast.table, c).binary(crate::ast::BinOp::Eq, Node::Bind(b))
-                    })
+                    .map(|(c, b)| Node::column(ast.table, c).binary(crate::ast::BinOp::Eq, Node::Bind(b)))
                     .reduce(Node::and)
                     .unwrap_or(Node::Const(false));
                 (test, Node::Bind(Bind::I64(at as i64 + 1)))

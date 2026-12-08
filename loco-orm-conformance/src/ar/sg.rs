@@ -22,11 +22,7 @@ impl Ser for Padded<'_> {
     fn ser(&self) -> Value {
         let mut value = crate::ser::record(self.0);
         // PostgreSQL cuts identifiers at 63 characters; SQLite keeps the 64 Rails spelled.
-        let width = if Dialect::current() == Dialect::Postgres {
-            63
-        } else {
-            64
-        };
+        let width = if Dialect::current() == Dialect::Postgres { 63 } else { 64 };
         value["attributes"]
             .as_object_mut()
             .map(|attributes| attributes.insert("a".repeat(width), Value::Null));
@@ -64,9 +60,7 @@ impl Callbacks for SgCallbackAccount {
     async fn after_write<E: Executor>(&self, op: Op, db: &E) -> Result<()> {
         if op == Op::Create {
             let token = self.signed_id(db)?;
-            *FROM_CALLBACK
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(token);
+            *FROM_CALLBACK.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(token);
         }
         Ok(())
     }

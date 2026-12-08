@@ -65,11 +65,7 @@ async fn guide_eager_counts(db: &Db) -> Result<()> {
     // A distinct count is `COUNT(DISTINCT key)`; the joined rows are three.
     assert_eq!(Shop::query().left_join(Shop::items).count(db).await?, 3);
     assert_eq!(
-        Shop::query()
-            .left_join(Shop::items)
-            .distinct()
-            .count(db)
-            .await?,
+        Shop::query().left_join(Shop::items).distinct().count(db).await?,
         2
     );
     Ok(())

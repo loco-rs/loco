@@ -52,3 +52,4 @@ async fn finder__test_find_with_eager_loading_collection_and_ordering_by_collect
         .unwrap();
     check("L1853", &*found);
 }
+

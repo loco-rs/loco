@@ -14,9 +14,9 @@ use serde::Serialize;
 
 use crate::error::{Error, Result};
 use crate::exec::{Executor, Expiry, Signing};
-use crate::load::LoadSet;
 use crate::model::Keyed;
 use crate::query::Query;
+use crate::load::LoadSet;
 
 /// `snake_case(M::NAME)`, Rails' `base_class.name.underscore`.
 fn underscore(name: &str) -> String {
@@ -42,15 +42,10 @@ fn combined_purpose<M: Keyed>(purpose: Option<&str>) -> String {
 }
 
 fn verifiers_of<E: Executor>(db: &E) -> std::sync::Arc<crate::exec::MessageVerifiers> {
-    db.__hooks()
-        .map(|hooks| hooks.verifiers())
-        .unwrap_or_default()
+    db.__hooks().map(|hooks| hooks.verifiers()).unwrap_or_default()
 }
 
-fn expires_at<E: Executor>(
-    db: &E,
-    expiry: Option<Expiry>,
-) -> Result<Option<crate::types::Timestamp>> {
+fn expires_at<E: Executor>(db: &E, expiry: Option<Expiry>) -> Result<Option<crate::types::Timestamp>> {
     Ok(match expiry {
         None => None,
         Some(Expiry::At(at)) => Some(at),
@@ -76,9 +71,8 @@ where
     /// `record.signed_id(purpose: .., expires_in: .., expires_at: ..)`.
     fn signed_id_with<E: Executor>(&self, db: &E, options: Signing) -> Result<String> {
         let verifier = verifiers_of(db).signed_id_for::<Self>()?;
-        let key = serde_json::to_value(self.key()).map_err(|e| {
-            Error::Configuration(format!("a key that is not JSON cannot be signed: {e}"))
-        })?;
+        let key = serde_json::to_value(self.key())
+            .map_err(|e| Error::Configuration(format!("a key that is not JSON cannot be signed: {e}")))?;
         verifier.generate(
             &key,
             Some(&combined_purpose::<Self>(options.purpose)),
@@ -88,10 +82,7 @@ where
 
     /// `Model.find_signed(token)`: the record, or `None` for a token that does not verify or a
     /// record that is gone.
-    fn find_signed<E: Executor>(
-        token: &str,
-        db: &E,
-    ) -> impl Future<Output = Result<Option<Self>>> + Send {
+    fn find_signed<E: Executor>(token: &str, db: &E) -> impl Future<Output = Result<Option<Self>>> + Send {
         Self::find_signed_with(token, Signing::new(), db)
     }
 
@@ -106,10 +97,7 @@ where
 
     /// `Model.find_signed!(token)`: `Error::InvalidSignature` for a token that does not verify,
     /// `Error::NotFound` for a record that is gone.
-    fn find_signed_or_fail<E: Executor>(
-        token: &str,
-        db: &E,
-    ) -> impl Future<Output = Result<Self>> + Send {
+    fn find_signed_or_fail<E: Executor>(token: &str, db: &E) -> impl Future<Output = Result<Self>> + Send {
         Self::find_signed_or_fail_with(token, Signing::new(), db)
     }
 
@@ -129,7 +117,11 @@ impl<M: Keyed, S, L> Query<M, S, L>
 where
     M::Key: Serialize + DeserializeOwned,
 {
-    fn signed_key<E: Executor>(token: &str, options: &Signing, db: &E) -> Result<M::Key> {
+    fn signed_key<E: Executor>(
+        token: &str,
+        options: &Signing,
+        db: &E,
+    ) -> Result<M::Key> {
         let verifier = verifiers_of(db).signed_id_for::<M>()?;
         let value: serde_json::Value = verifier.verify(
             token,
@@ -175,8 +167,7 @@ where
     where
         L: LoadSet<M>,
     {
-        self.find_signed_or_fail_with(token, Signing::new(), db)
-            .await
+        self.find_signed_or_fail_with(token, Signing::new(), db).await
     }
 
     /// `relation.find_signed!(token, purpose: .., on_rotation: ..)`.
@@ -241,9 +232,7 @@ macro_rules! token_for {
 }
 
 fn full_purpose<M: Keyed, P: TokenFor<M>>() -> String {
-    let expires = P::EXPIRES_IN
-        .map(|d| d.as_secs().to_string())
-        .unwrap_or_default();
+    let expires = P::EXPIRES_IN.map(|d| d.as_secs().to_string()).unwrap_or_default();
     format!("{}\n{}\n{expires}", M::NAME, P::NAME)
 }
 
@@ -251,8 +240,7 @@ fn payload<M: Keyed, P: TokenFor<M>>(record: &M) -> Result<serde_json::Value>
 where
     M::Key: Serialize,
 {
-    let to_json =
-        |e: serde_json::Error| Error::Configuration(format!("token data is not JSON: {e}"));
+    let to_json = |e: serde_json::Error| Error::Configuration(format!("token data is not JSON: {e}"));
     Ok(serde_json::Value::Array(vec![
         serde_json::to_value(record.key()).map_err(to_json)?,
         serde_json::to_value(P::data(record)).map_err(to_json)?,
@@ -299,10 +287,7 @@ impl<M: Keyed, S> Query<M, S, ()>
 where
     M::Key: Serialize + DeserializeOwned,
 {
-    fn token_payload<P: TokenFor<M>, E: Executor>(
-        token: &str,
-        db: &E,
-    ) -> Result<(M::Key, serde_json::Value)> {
+    fn token_payload<P: TokenFor<M>, E: Executor>(token: &str, db: &E) -> Result<(M::Key, serde_json::Value)> {
         let verifier = verifiers_of(db).token_for()?;
         let payload: serde_json::Value =
             verifier.verify(token, Some(&full_purpose::<M, P>()), db.now(), None)?;
@@ -320,7 +305,8 @@ where
         self,
         token: &str,
         db: &E,
-    ) -> Result<Option<M>> {
+    ) -> Result<Option<M>>
+    {
         let (key, embedded) = match Self::token_payload::<P, E>(token, db) {
             Ok(found) => found,
             Err(Error::InvalidSignature(_)) => return Ok(None),
@@ -339,7 +325,8 @@ where
         self,
         token: &str,
         db: &E,
-    ) -> Result<M> {
+    ) -> Result<M>
+    {
         let (key, embedded) = Self::token_payload::<P, E>(token, db)?;
         let record = self.find(key, db).await?;
         if payload::<M, P>(&record)? == embedded {

@@ -11,9 +11,7 @@ use std::path::Path;
 
 use chrono::TimeZone;
 use common::dbs;
-use loco_orm::migrate::{
-    class_name, copy_migrations, CopyOptions, MigrationState, Migrations, Migrator,
-};
+use loco_orm::migrate::{class_name, copy_migrations, CopyOptions, MigrationState, Migrations, Migrator};
 
 fn scratch(name: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("mi-features-{}-{name}", std::process::id()));
@@ -40,9 +38,7 @@ fn listing_is_recursive_and_ordered() {
     touch(&dir, "notes.txt", "");
     let list = Migrations::from_dir(&dir).unwrap().list();
     assert_eq!(
-        list.iter()
-            .map(|m| (m.0, class_name(&m.1)))
-            .collect::<Vec<_>>(),
+        list.iter().map(|m| (m.0, class_name(&m.1))).collect::<Vec<_>>(),
         [
             (1, "ValidPeopleHaveLastNames".to_owned()),
             (2, "WeNeedReminders".to_owned()),
@@ -56,26 +52,16 @@ fn duplicates_are_configuration_errors() {
     let dir = scratch("dups");
     touch(&dir, "1_a.rb", "");
     touch(&dir, "1_b.rb", "");
-    assert!(Migrations::from_dir(&dir)
-        .unwrap_err()
-        .to_string()
-        .contains("version 1"));
+    assert!(Migrations::from_dir(&dir).unwrap_err().to_string().contains("version 1"));
     std::fs::remove_file(dir.join("1_b.rb")).unwrap();
     touch(&dir, "2_a.rb", "");
-    assert!(Migrations::from_dir(&dir)
-        .unwrap_err()
-        .to_string()
-        .contains("named A"));
+    assert!(Migrations::from_dir(&dir).unwrap_err().to_string().contains("named A"));
 }
 
 #[test]
 fn copy_numbers_after_the_destination_and_keeps_magic_comments() {
     let (src, dest) = (scratch("copy_src"), scratch("copy_dest"));
-    touch(
-        &src,
-        "1_currencies.rb",
-        "# frozen_string_literal: true\n\nclass C; end\n",
-    );
+    touch(&src, "1_currencies.rb", "# frozen_string_literal: true\n\nclass C; end\n");
     touch(&dest, "20100301010101_existing.rb", "");
     let copied = copy_migrations(
         &dest,
@@ -90,8 +76,7 @@ fn copy_numbers_after_the_destination_and_keeps_magic_comments() {
         "# frozen_string_literal: true\n\n# This migration comes from bukkits (originally 1)\nclass C; end\n"
     );
     // A second copy has nothing new to add.
-    let again =
-        copy_migrations(&dest, &[("bukkits", src.as_path())], CopyOptions::default()).unwrap();
+    let again = copy_migrations(&dest, &[("bukkits", src.as_path())], CopyOptions::default()).unwrap();
     assert!(again.is_empty());
 }
 
@@ -104,9 +89,7 @@ fn copy_skips_a_name_from_another_scope() {
     let copied = copy_migrations(
         &dest,
         &[("bukkits", a.as_path()), ("omg", b.as_path())],
-        CopyOptions::default()
-            .sequential()
-            .on_skip(|s, m| skipped.push(format!("{s} {}", m.class_name()))),
+        CopyOptions::default().sequential().on_skip(|s, m| skipped.push(format!("{s} {}", m.class_name()))),
     )
     .unwrap();
     assert_eq!(copied.len(), 1);
@@ -121,13 +104,7 @@ async fn status_over_files() {
     for db in dbs("mi_status").await {
         let migrator = Migrator::new(&db, Migrations::from_dir(&dir).unwrap());
         migrator.up_to(1).await.unwrap();
-        let states: Vec<_> = migrator
-            .status()
-            .await
-            .unwrap()
-            .iter()
-            .map(|s| s.state)
-            .collect();
+        let states: Vec<_> = migrator.status().await.unwrap().iter().map(|s| s.state).collect();
         assert_eq!(states, [MigrationState::Applied, MigrationState::Pending]);
     }
 }
@@ -142,10 +119,7 @@ async fn guide_migration_files() {
         CopyOptions::default().at(at(2010, 7, 26, 10, 10, 10)),
     )
     .unwrap();
-    assert_eq!(
-        copied[0].path.file_name().unwrap(),
-        "20100726101010_create_articles.bukkits.rb"
-    );
+    assert_eq!(copied[0].path.file_name().unwrap(), "20100726101010_create_articles.bukkits.rb");
     for db in dbs("mi_guide").await {
         let migrations = Migrations::from_dirs(&[app.as_path()]).unwrap();
         let status = Migrator::new(&db, migrations).status().await.unwrap();
@@ -204,12 +178,7 @@ fn non_utf8_sources_are_copied_byte_for_byte() {
     let body: Vec<u8> = b"# coding: ISO-8859-15\n\nclass C; end # \xa4\n".to_vec();
     std::fs::create_dir_all(&src).unwrap();
     std::fs::write(src.join("1_euro.rb"), &body).unwrap();
-    let copied = copy_migrations(
-        &dest,
-        &[("e", src.as_path())],
-        CopyOptions::default().sequential(),
-    )
-    .unwrap();
+    let copied = copy_migrations(&dest, &[("e", src.as_path())], CopyOptions::default().sequential()).unwrap();
     let text = std::fs::read(&copied[0].path).unwrap();
     assert!(text.ends_with(b"class C; end # \xa4\n"));
 }

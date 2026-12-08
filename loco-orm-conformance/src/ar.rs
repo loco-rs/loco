@@ -564,10 +564,7 @@ pub mod assoc {
                 let status = match attrs.get("status").and_then(serde_json::Value::as_i64) {
                     Some(0) => serde_json::json!("active"),
                     Some(1) => serde_json::json!("suspended"),
-                    _ => attrs
-                        .get("status")
-                        .cloned()
-                        .unwrap_or(serde_json::Value::Null),
+                    _ => attrs.get("status").cloned().unwrap_or(serde_json::Value::Null),
                 };
                 attrs.insert("status".into(), status);
                 attrs.insert("metadata".into(), serde_json::Value::Null);

@@ -672,27 +672,13 @@ async fn transaction_callbacks__test_created_callback_called_on_last_to_save_of_
 async fn transaction_callbacks__test_updated_callback_called_on_last_to_save_of_separate_instances_in_a_transaction(
 ) {
     let cx = Cx::isolated(FIXTURES).await;
-    let topic = TopicWithTitleHistory::new()
-        .title("one")
-        .create(cx.db())
-        .await
-        .unwrap();
+    let topic = TopicWithTitleHistory::new().title("one").create(cx.db()).await.unwrap();
     take_history();
     cx.db()
         .transaction::<_, _, loco_orm::Error>(async |tx| {
             let id = *topic.id.get();
-            TopicWithTitleHistory::find(id, tx)
-                .await?
-                .change()
-                .title("two")
-                .update(tx)
-                .await?;
-            TopicWithTitleHistory::find(id, tx)
-                .await?
-                .change()
-                .title("three")
-                .update(tx)
-                .await?;
+            TopicWithTitleHistory::find(id, tx).await?.change().title("two").update(tx).await?;
+            TopicWithTitleHistory::find(id, tx).await?.change().title("three").update(tx).await?;
             Ok(())
         })
         .await
@@ -704,25 +690,13 @@ async fn transaction_callbacks__test_updated_callback_called_on_last_to_save_of_
 async fn transaction_callbacks__test_destroyed_callback_called_on_destroyed_instance_when_preceded_in_transaction_by_save_from_separate_instance(
 ) {
     let cx = Cx::isolated(FIXTURES).await;
-    let topic = TopicWithTitleHistory::new()
-        .title("one")
-        .create(cx.db())
-        .await
-        .unwrap();
+    let topic = TopicWithTitleHistory::new().title("one").create(cx.db()).await.unwrap();
     take_history();
     cx.db()
         .transaction::<_, _, loco_orm::Error>(async |tx| {
             let id = *topic.id.get();
-            TopicWithTitleHistory::find(id, tx)
-                .await?
-                .change()
-                .title("two")
-                .update(tx)
-                .await?;
-            TopicWithTitleHistory::find(id, tx)
-                .await?
-                .delete(tx)
-                .await?;
+            TopicWithTitleHistory::find(id, tx).await?.change().title("two").update(tx).await?;
+            TopicWithTitleHistory::find(id, tx).await?.delete(tx).await?;
             Ok(())
         })
         .await
@@ -734,18 +708,11 @@ async fn transaction_callbacks__test_destroyed_callback_called_on_destroyed_inst
 async fn transaction_callbacks__test_destroyed_callbacks_called_on_destroyed_instance_even_when_followed_by_update_from_separate_instances_in_a_transaction(
 ) {
     let cx = Cx::isolated(FIXTURES).await;
-    let topic = TopicWithTitleHistory::new()
-        .title("one")
-        .create(cx.db())
-        .await
-        .unwrap();
+    let topic = TopicWithTitleHistory::new().title("one").create(cx.db()).await.unwrap();
     take_history();
     cx.db()
         .transaction::<_, _, loco_orm::Error>(async |tx| {
-            TopicWithTitleHistory::find(*topic.id.get(), tx)
-                .await?
-                .delete(tx)
-                .await?;
+            TopicWithTitleHistory::find(*topic.id.get(), tx).await?.delete(tx).await?;
             // the stale instance updates a row that is gone: no rows, and no error in Rails
             topic.change().title("two").update(tx).await.ok();
             Ok(())

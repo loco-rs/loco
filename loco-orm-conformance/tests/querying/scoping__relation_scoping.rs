@@ -76,12 +76,7 @@ async fn reversed(key: &str, ordered: Query<Developer>, tx: &Transaction<'_>) {
 async fn scoping__relation_scoping__test_reverse_order_with_arel_attribute() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    reversed(
-        "L46",
-        Developer::query().order_by(Developer::id.desc()),
-        &tx,
-    )
-    .await;
+    reversed("L46", Developer::query().order_by(Developer::id.desc()), &tx).await;
 }
 
 /// `order(Developer.arel_table[:id] => :desc)`: the hash spelling is the same `desc()`.
@@ -89,12 +84,7 @@ async fn scoping__relation_scoping__test_reverse_order_with_arel_attribute() {
 async fn scoping__relation_scoping__test_reverse_order_with_arel_attribute_as_hash() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    reversed(
-        "L50",
-        Developer::query().order_by(Developer::id.desc()),
-        &tx,
-    )
-    .await;
+    reversed("L50", Developer::query().order_by(Developer::id.desc()), &tx).await;
 }
 
 /// `node = Developer.arel_table[:id] + 0` is an expression node over the key (a key column has no
@@ -103,12 +93,7 @@ async fn scoping__relation_scoping__test_reverse_order_with_arel_attribute_as_ha
 async fn scoping__relation_scoping__test_reverse_order_with_arel_node_as_hash() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    reversed(
-        "L55",
-        Developer::query().order_by(abs(Developer::id).desc()),
-        &tx,
-    )
-    .await;
+    reversed("L55", Developer::query().order_by(abs(Developer::id).desc()), &tx).await;
 }
 
 #[tokio::test]
@@ -608,7 +593,8 @@ mod ds {
             .await
             .unwrap();
         // `Post.find(1).comments`: the comments of post 1.
-        let (rows, sql) = capture(Comment::filter(Comment::post_id.eq(Id::new(1))).all(tx)).await;
+        let (rows, sql) =
+            capture(Comment::filter(Comment::post_id.eq(Id::new(1))).all(tx)).await;
         let rows = rows.unwrap_or_else(|e| panic!("load failed: {e}"));
         let included = rows.iter().any(|c| c.id == comment.id);
         (comment, sql, included)
@@ -618,8 +604,7 @@ mod ds {
     async fn scoping__relation_scoping__test_scoped_create_with_where() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let (comment, sql, included) =
-            created(Comment::filter(Comment::post_id.eq(Id::new(1))), &tx).await;
+        let (comment, sql, included) = created(Comment::filter(Comment::post_id.eq(Id::new(1))), &tx).await;
         check("L220", &comment.post_id.get());
         check_relation_sql("L221", &sql);
         check("L221/1:assert", &included);
@@ -627,9 +612,9 @@ mod ds {
 
     /// `new_comment.label` as the enum names it (`enum :label, [:default, :child]`).
     fn label_name(comment: &Comment) -> Option<&'static str> {
-        comment.label.and_then(|n| {
-            loco_orm_conformance::int_enums::enum_name("comments", "label", i64::from(n))
-        })
+        comment
+            .label
+            .and_then(|n| loco_orm_conformance::int_enums::enum_name("comments", "label", i64::from(n)))
     }
 
     #[tokio::test]

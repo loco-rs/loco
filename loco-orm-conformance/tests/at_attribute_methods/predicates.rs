@@ -81,26 +81,10 @@ async fn attribute_methods__test_number_attribute_predicate() {
     let _cx = Cx::new(FIXTURES).await;
     // `Developer.new(salary: nil / 0 / "0")`: nil, zero and the cast "0" all end as nil or zero.
     check("L575", &Developer::new().predicate(Developer::salary));
-    check(
-        "L575",
-        &Developer::new().salary(0).predicate(Developer::salary),
-    );
-    check(
-        "L575",
-        &Developer::new()
-            .salary(cast_int("0"))
-            .predicate(Developer::salary),
-    );
-    check(
-        "L578",
-        &Developer::new().salary(1).predicate(Developer::salary),
-    );
-    check(
-        "L579",
-        &Developer::new()
-            .salary(cast_int("1"))
-            .predicate(Developer::salary),
-    );
+    check("L575", &Developer::new().salary(0).predicate(Developer::salary));
+    check("L575", &Developer::new().salary(cast_int("0")).predicate(Developer::salary));
+    check("L578", &Developer::new().salary(1).predicate(Developer::salary));
+    check("L579", &Developer::new().salary(cast_int("1")).predicate(Developer::salary));
 }
 
 #[tokio::test]

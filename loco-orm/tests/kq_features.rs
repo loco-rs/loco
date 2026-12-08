@@ -610,23 +610,14 @@ async fn guide_cascade_key_change(db: &Db) -> Result<()> {
     // A column outside the link: no statement for the child.
     let (renamed, quiet) = sent(
         &log,
-        folder
-            .clone()
-            .change()
-            .shop_id(1)
-            .cascade(Folder::items)
-            .update(db),
+        folder.clone().change().shop_id(1).cascade(Folder::items).update(db),
     )
     .await?;
     assert_eq!(quiet.len(), 0, "{quiet:?}");
     assert_eq!(renamed.shop_id, 1);
     let (moved, sql) = sent(
         &log,
-        renamed
-            .change()
-            .shop_id(3)
-            .cascade(Folder::items)
-            .update(db),
+        renamed.change().shop_id(3).cascade(Folder::items).update(db),
     )
     .await?;
     assert_eq!(moved.shop_id, 3);
@@ -640,10 +631,7 @@ async fn guide_cascade_key_change(db: &Db) -> Result<()> {
     let reread = FolderItem::find(item.id, db).await?;
     assert_eq!((reread.shop_id, reread.folder_id), (3, folder.folder_no));
     let untouched = FolderItem::find(stranger.id, db).await?;
-    assert_eq!(
-        (untouched.shop_id, untouched.folder_id),
-        (1, other.folder_no)
-    );
+    assert_eq!((untouched.shop_id, untouched.folder_id), (1, other.folder_no));
     Ok(())
 }
 
@@ -673,34 +661,25 @@ async fn guide_cascade_guards(db: &Db) -> Result<()> {
     )
     .await?;
     assert_eq!(moved.code, Some("B".to_owned()));
-    assert_eq!(
-        Part::find(kept.id, db).await?.bin_code,
-        Some("B".to_owned())
-    );
-    assert_eq!(
-        Part::find(dropped.id, db).await?.bin_code,
-        Some("A".to_owned())
-    );
+    assert_eq!(Part::find(kept.id, db).await?.bin_code, Some("B".to_owned()));
+    assert_eq!(Part::find(dropped.id, db).await?.bin_code, Some("A".to_owned()));
     // Polymorphic link: a pallet's mark with the same id stays.
     let bin = Bin::new().code("P").create(db).await?;
-    let pallet = Pallet::new().id(Id::new(*bin.id.get())).create(db).await?;
+    let pallet = Pallet::new()
+        .id(Id::new(*bin.id.get()))
+        .create(db)
+        .await?;
     assert_eq!(bin.id.get(), pallet.id.get());
     let own = Mark::new().owner(Owner::from(bin.id)).create(db).await?;
     let foreign = Mark::new().owner(Owner::from(pallet.id)).create(db).await?;
     let (rekeyed, _) = sent(
         &log,
-        bin.change()
-            .rekey(Id::new(40))
-            .cascade(Bin::marks)
-            .update(db),
+        bin.change().rekey(Id::new(40)).cascade(Bin::marks).update(db),
     )
     .await?;
     assert_eq!(*rekeyed.id.get(), 40);
     assert_eq!(Mark::find(own.id, db).await?.owner, Owner::from(rekeyed.id));
-    assert_eq!(
-        Mark::find(foreign.id, db).await?.owner,
-        Owner::from(pallet.id)
-    );
+    assert_eq!(Mark::find(foreign.id, db).await?.owner, Owner::from(pallet.id));
     Ok(())
 }
 

@@ -17,6 +17,7 @@ fn gap(slug: &str) -> bool {
     known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
 }
 
+
 #[tokio::test]
 async fn relation__with__test_unscoping() {
     if gap("relation-values") {
@@ -57,17 +58,10 @@ async fn scoping__relation_scoping__test_delete_all_default_scope_filters_on_joi
     let tx = cx.tx().await;
     let before = DeveloperFilteredOnJoins::query().all(&tx).await.unwrap();
     check("L287", &Relation("DeveloperFilteredOnJoins", before));
-    DeveloperFilteredOnJoins::query()
-        .delete_all(&tx)
-        .await
-        .unwrap();
+    DeveloperFilteredOnJoins::query().delete_all(&tx).await.unwrap();
     let after = DeveloperFilteredOnJoins::query().all(&tx).await.unwrap();
     check("L291", &Relation("DeveloperFilteredOnJoins", after));
-    let others = RDeveloper::query()
-        .order_by(RDeveloper::id.asc())
-        .all(&tx)
-        .await
-        .unwrap();
+    let others = RDeveloper::query().order_by(RDeveloper::id.asc()).all(&tx).await.unwrap();
     check(
         "L292",
         &Relation("Developer", others.into_iter().map(StarSelect).collect()),
@@ -83,8 +77,7 @@ async fn scoping__default_scoping__test_create_with_nested_attributes() {
 }
 
 #[tokio::test]
-async fn timestamp__test_touching_a_record_with_default_scope_that_excludes_it_updates_its_timestamp(
-) {
+async fn timestamp__test_touching_a_record_with_default_scope_that_excludes_it_updates_its_timestamp() {
     if gap("touch-default-scope") {
         return;
     }

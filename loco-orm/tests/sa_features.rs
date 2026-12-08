@@ -216,27 +216,15 @@ async fn guide_upsert_page(db: &Db) -> Result<()> {
     let book = Book::filter(Book::isbn.eq("a")).one(db).await?;
     assert_eq!((book.name.as_str(), book.hits), ("fourth", 20));
     // The target must be the key or a unique index: `name` is neither. Nothing is sent.
-    let loose = Book::upsert(row("b", "x", 1))
-        .on_conflict(Book::name)
-        .update(Book::hits)
-        .run(db)
-        .await;
+    let loose = Book::upsert(row("b", "x", 1)).on_conflict(Book::name).update(Book::hits).run(db).await;
     assert!(
         matches!(&loose, Err(Error::Configuration(m)) if m == "No unique index found for name"),
         "{loose:?}"
     );
     assert_eq!(Book::query().count(db).await?, 1);
     // The primary key is a target too, and so is a unique constraint (`isbn`).
-    Book::upsert(row("c", "key", 1))
-        .on_conflict(Book::id)
-        .update(Book::name)
-        .run(db)
-        .await?;
-    Book::upsert(row("a", "fifth", 1))
-        .on_conflict(Book::isbn)
-        .ignore()
-        .run(db)
-        .await?;
+    Book::upsert(row("c", "key", 1)).on_conflict(Book::id).update(Book::name).run(db).await?;
+    Book::upsert(row("a", "fifth", 1)).on_conflict(Book::isbn).ignore().run(db).await?;
     Ok(())
 }
 

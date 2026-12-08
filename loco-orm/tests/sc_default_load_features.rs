@@ -33,7 +33,10 @@ pub struct Comment {
 fn with_approved_comments(q: Query<LivePost>) -> Query<LivePost> {
     // `joins(:comments).where(comments: { body: "ok" })`: a default scope may join; the joined
     // table is read by the scope only, so the query keeps the type of the model.
-    requery(q.join(LivePost::comments).filter(Comment::body.eq("ok")))
+    requery(
+        q.join(LivePost::comments)
+            .filter(Comment::body.eq("ok")),
+    )
 }
 
 /// `default_scope { joins(:comments).where(comments: { body: "ok" }) }` over the same table.
@@ -116,10 +119,7 @@ fn a_default_scope_is_applied_once_per_read_and_comes_before_the_owner_key() {
         let applied = APPLIED.load(Ordering::SeqCst);
         assert_eq!(applied, n, "{dialect:?}: {sql}");
         // Rails: the target's default scope, then the owner's key.
-        let (scope, key) = (
-            sql.find("\"id\" =").unwrap(),
-            sql.find("\"post_id\" =").unwrap(),
-        );
+        let (scope, key) = (sql.find("\"id\" =").unwrap(), sql.find("\"post_id\" =").unwrap());
         assert!(scope < key, "{dialect:?}: {sql}");
     }
 }
@@ -142,11 +142,7 @@ async fn a_default_scope_is_applied_once_for_a_create_shape_and_a_preload() -> R
         .related(NotedPost::notes)
         .all(&db)
         .await?;
-    assert_eq!(
-        APPLIED.load(Ordering::SeqCst),
-        1,
-        "related from a create shape"
-    );
+    assert_eq!(APPLIED.load(Ordering::SeqCst), 1, "related from a create shape");
     APPLIED.store(0, Ordering::SeqCst);
     NotedPost::query().with(NotedPost::notes).all(&db).await?;
     assert_eq!(APPLIED.load(Ordering::SeqCst), 1, "a preload");
@@ -170,40 +166,21 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     }
     let first = Post::new().title("first").create(db).await?;
     let second = Post::new().title("second").create(db).await?;
-    Comment::new()
-        .post_id(first.id)
-        .body("ok")
-        .create(db)
-        .await?;
-    Comment::new()
-        .post_id(first.id)
-        .body("no")
-        .create(db)
-        .await?;
-    Comment::new()
-        .post_id(second.id)
-        .body("no")
-        .create(db)
-        .await?;
+    Comment::new().post_id(first.id).body("ok").create(db).await?;
+    Comment::new().post_id(first.id).body("no").create(db).await?;
+    Comment::new().post_id(second.id).body("no").create(db).await?;
 
     // The default load list: the rows come back with the comments already read.
     let loaded = Post::query().order_by(Post::id.asc()).all(db).await?;
     let counts: Vec<usize> = loaded.iter().map(|p| p.comments().len()).collect();
     assert_eq!(counts, vec![2, 1]);
-    let filtered = Post::filter(Post::title.eq("second"))
-        .first(db)
-        .await?
-        .unwrap();
+    let filtered = Post::filter(Post::title.eq("second")).first(db).await?.unwrap();
     assert_eq!(filtered.comments().len(), 1);
     let found = Post::query().find(second.id, db).await?;
     assert_eq!(found.comments().len(), 1);
 
     // `unscope(Clause::..)` takes a clause off, never the load list: the accessor is still there.
-    let unscoped_where = Post::query()
-        .unscope(Clause::Where)
-        .order_by(Post::id.asc())
-        .all(db)
-        .await?;
+    let unscoped_where = Post::query().unscope(Clause::Where).order_by(Post::id.asc()).all(db).await?;
     assert_eq!(unscoped_where[0].comments().len(), 2);
     // `Model::all` starts from the plain query: plain rows, no accessor.
     let plain_all: Vec<Post> = Post::all(db).await?;
@@ -212,22 +189,13 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // `unscoped` and `unscope_loads` read the rows alone.
     let plain: Vec<Post> = Post::unscoped().order_by(Post::id.asc()).all(db).await?;
     assert_eq!(plain.len(), 2);
-    let bare: Vec<Post> = Post::query()
-        .unscope_loads()
-        .order_by(Post::id.asc())
-        .all(db)
-        .await?;
+    let bare: Vec<Post> = Post::query().unscope_loads().order_by(Post::id.asc()).all(db).await?;
     assert_eq!(bare.len(), 2);
 
     // A default scope that joins: only the posts with an approved comment, written through too.
     assert_eq!(LivePost::query().count(db).await?, 1);
     assert_eq!(LivePost::unscoped().count(db).await?, 2);
-    let titles: Vec<String> = LivePost::query()
-        .all(db)
-        .await?
-        .into_iter()
-        .map(|p| p.title)
-        .collect();
+    let titles: Vec<String> = LivePost::query().all(db).await?.into_iter().map(|p| p.title).collect();
     assert_eq!(titles, vec!["first".to_owned()]);
     LivePost::query().delete_all(db).await?;
     assert_eq!(LivePost::unscoped().count(db).await?, 1);

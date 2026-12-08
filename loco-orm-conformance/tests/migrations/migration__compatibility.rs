@@ -315,10 +315,7 @@ async fn migration__compatibility__test_change_table_allows_if_exists_option_on_
     })
     .await
     .unwrap_or_else(|e| panic!("change_table: {e}"));
-    check(
-        "L348",
-        &m.catalog().column("testings", "foo").await.is_some(),
-    );
+    check("L348", &m.catalog().column("testings", "foo").await.is_some());
 }
 
 #[tokio::test]
@@ -331,10 +328,7 @@ async fn migration__compatibility__test_add_reference_allows_if_exists_option_on
     })
     .await
     .unwrap_or_else(|e| panic!("add_reference: {e}"));
-    check(
-        "L360",
-        &m.catalog().column("testings", "widget_id").await.is_some(),
-    );
+    check("L360", &m.catalog().column("testings", "widget_id").await.is_some());
 }
 
 // ---- comments reverted on `Migration[5.2]` (D229, PostgreSQL) ----------------------------

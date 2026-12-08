@@ -126,13 +126,9 @@ async fn transaction_instrumentation__test_start_transaction_is_not_triggered_fo
     // Rails ran this test, but every value its assertions recorded is an opaque Ruby adapter or
     // `Transaction` object: the oracle holds no value to compare, so every check was a skip
     // (D242). It stays a gap until the recorder keeps a value.
-    if loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Sqlite,
-        "oracle-opaque-value",
-    ) || loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "oracle-opaque-value",
-    ) {
+    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "oracle-opaque-value")
+        || loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Postgres, "oracle-opaque-value")
+    {
         return;
     }
     unreachable!("known gap: oracle-opaque-value");
@@ -142,13 +138,9 @@ async fn transaction_instrumentation__test_start_transaction_is_not_triggered_fo
 async fn transaction_instrumentation__test_start_transaction_is_triggered_for_requires_new() {
     // Rails ran this test, but every recorded value is a Ruby adapter or `Transaction` object, opaque: the oracle holds no value to
     // compare, so every check was a skip (D242). It stays a gap until the recorder keeps a value.
-    if loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Sqlite,
-        "oracle-opaque-value",
-    ) || loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "oracle-opaque-value",
-    ) {
+    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "oracle-opaque-value")
+        || loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Postgres, "oracle-opaque-value")
+    {
         return;
     }
     unreachable!("known gap: oracle-opaque-value");

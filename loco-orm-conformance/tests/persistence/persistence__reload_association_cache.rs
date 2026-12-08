@@ -7,8 +7,7 @@ fn gap(slug: &str) -> bool {
 }
 
 #[tokio::test]
-async fn persistence__reload_association_cache__test_reload_sets_correct_owner_for_association_cache(
-) {
+async fn persistence__reload_association_cache__test_reload_sets_correct_owner_for_association_cache() {
     // Rails L9: `after_save_commit :touch_name` assigns `self.name = "#{name} (touched)"` on the
     // instance, and `after_initialize` builds an association on it (GAPS-PP hook-writes)
     if gap("hook-writes") {

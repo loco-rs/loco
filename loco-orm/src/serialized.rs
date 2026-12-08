@@ -10,9 +10,9 @@
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 
-use crate::ast::Node;
 use crate::driver::Row;
 use crate::error::{Error, Result};
+use crate::ast::Node;
 use crate::expr::{Fragment, IntoExpr, JsonType, Operand, Present, Value};
 use crate::types::{Bind, Json, LogicalType, NotNull, SqlType};
 

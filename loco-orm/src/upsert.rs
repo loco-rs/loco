@@ -376,15 +376,11 @@ async fn check_target<M: Model, E: Executor>(
     let schema = db.schema();
     let mut found = !partial && same(&schema.primary_key_of::<M>().await?);
     if !found {
-        found = schema
-            .conflict_indexes(M::TABLE)
-            .await?
-            .iter()
-            .any(|index| {
-                index.expressions.is_empty()
-                    && index.where_clause.is_some() == partial
-                    && same(&index.columns)
-            });
+        found = schema.conflict_indexes(M::TABLE).await?.iter().any(|index| {
+            index.expressions.is_empty()
+                && index.where_clause.is_some() == partial
+                && same(&index.columns)
+        });
     }
     if !found {
         return Err(crate::error::Error::Configuration(format!(

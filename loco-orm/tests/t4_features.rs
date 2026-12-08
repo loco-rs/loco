@@ -97,10 +97,7 @@ where
 
 #[test]
 fn relation_scope_over_default_scope_sql() {
-    let board = Board {
-        id: Id::new(1),
-        name: "b".into(),
-    };
+    let board = Board { id: Id::new(1), name: "b".into() };
     // The relation's own `skimmer` condition replaces the default scope's.
     snap(
         "rewhere over a default scope",
@@ -120,56 +117,27 @@ fn relation_scope_over_default_scope_sql() {
 async fn guide_through_keys(db: &Db) -> Result<()> {
     // A through writer stores the column the source `belongs_to` references.
     let writer = Writer::new().name("w").create(db).await?;
-    let made = writer
-        .assoc(Writer::topics)
-        .create(Topic::new().name("Primary"), db)
-        .await?;
-    let link = Mark::query()
-        .filter(Mark::writer_id.eq(writer.id))
-        .all(db)
-        .await?;
-    assert_eq!(
-        link.iter()
-            .map(|m| m.topic_name.clone())
-            .collect::<Vec<_>>(),
-        vec!["Primary".to_owned()]
-    );
+    let made = writer.assoc(Writer::topics).create(Topic::new().name("Primary"), db).await?;
+    let link = Mark::query().filter(Mark::writer_id.eq(writer.id)).all(db).await?;
+    assert_eq!(link.iter().map(|m| m.topic_name.clone()).collect::<Vec<_>>(), vec!["Primary".to_owned()]);
     let general = Topic::new().name("General").create(db).await?;
     writer.assoc(Writer::topics).push(&general, db).await?;
-    let mut names: Vec<String> = writer
-        .related(Writer::topics)
-        .all(db)
-        .await?
-        .into_iter()
-        .map(|t| t.name)
-        .collect();
+    let mut names: Vec<String> =
+        writer.related(Writer::topics).all(db).await?.into_iter().map(|t| t.name).collect();
     names.sort();
     assert_eq!(names, vec!["General".to_owned(), "Primary".to_owned()]);
     // `delete` and `replace` look the join rows up by the same column.
     writer.assoc(Writer::topics).delete(&made, db).await?;
     assert_eq!(writer.related(Writer::topics).count(db).await?, 1);
     writer.assoc(Writer::topics).replace(&[made], db).await?;
-    let after: Vec<String> = writer
-        .related(Writer::topics)
-        .all(db)
-        .await?
-        .into_iter()
-        .map(|t| t.name)
-        .collect();
+    let after: Vec<String> =
+        writer.related(Writer::topics).all(db).await?.into_iter().map(|t| t.name).collect();
     assert_eq!(after, vec!["Primary".to_owned()]);
 
     // A relation scope replaces the default scope's condition on the same column.
     let board = Board::new().name("b").create(db).await?;
-    Entry::new()
-        .board_id(*board.id.get())
-        .skimmer(true)
-        .create(db)
-        .await?;
-    Entry::new()
-        .board_id(*board.id.get())
-        .skimmer(false)
-        .create(db)
-        .await?;
+    Entry::new().board_id(*board.id.get()).skimmer(true).create(db).await?;
+    Entry::new().board_id(*board.id.get()).skimmer(false).create(db).await?;
     assert_eq!(board.related(Board::entries).count(db).await?, 1);
     assert_eq!(board.related(Board::all_entries).count(db).await?, 2);
     Ok(())
@@ -196,16 +164,8 @@ async fn postgres() -> Result<()> {
         raw::execute(statement).run(&db).await?;
     }
     guide_through_keys(&db).await?;
-    for table in [
-        "t4_writers",
-        "t4_topics",
-        "t4_marks",
-        "t4_boards",
-        "t4_entries",
-    ] {
-        raw::execute(&format!("DROP TABLE {table}"))
-            .run(&db)
-            .await?;
+    for table in ["t4_writers", "t4_topics", "t4_marks", "t4_boards", "t4_entries"] {
+        raw::execute(&format!("DROP TABLE {table}")).run(&db).await?;
     }
     Ok(())
 }

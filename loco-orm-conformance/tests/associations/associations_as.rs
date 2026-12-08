@@ -111,6 +111,7 @@ async fn associations__test_preload_does_not_group_same_class_different_scope() 
     unreachable!("known gap: preload-grouped-statements");
 }
 
+
 #[tokio::test]
 async fn associations__test_preload_has_many_association_with_composite_foreign_key() {
     use loco_orm_conformance::ar::assoc::ck::CkBlogPost;
@@ -141,24 +142,14 @@ async fn associations__test_preload_belongs_to_association_with_composite_foreig
         .all(&tx)
         .await
         .unwrap();
-    let comment = comments
-        .iter()
-        .find(|c| c.id == Id::new(798_232_039))
-        .unwrap();
+    let comment = comments.iter().find(|c| c.id == Id::new(798_232_039)).unwrap();
     check("L1500", &comment.blog_post());
 }
 
 #[tokio::test]
-async fn associations__test_preload_has_many_through_association_with_composite_query_constraints()
-{
+async fn associations__test_preload_has_many_through_association_with_composite_query_constraints() {
     use loco_orm_conformance::ar::assoc::ck::{CkBlogPostTag, CkTag};
-    let cx = Cx::new(&[
-        "sharded_blogs",
-        "sharded_blog_posts",
-        "sharded_tags",
-        "sharded_blog_posts_tags",
-    ])
-    .await;
+    let cx = Cx::new(&["sharded_blogs", "sharded_blog_posts", "sharded_tags", "sharded_blog_posts_tags"]).await;
     let tx = cx.tx().await;
     // `short_read_blog_one` and `breaking_news_blog_2`
     let tags = CkTag::query()
@@ -190,9 +181,7 @@ async fn associations__test_preloads_has_many_on_model_with_a_composite_primary_
     let cx = Cx::new(&["cpk_orders", "cpk_order_agreements"]).await;
     let tx = cx.tx().await;
     // `cpk_groceries_order_2`
-    let order = CrOrder::find((594_381_122, 115_020_421), &tx)
-        .await
-        .unwrap();
+    let order = CrOrder::find((594_381_122, 115_020_421), &tx).await.unwrap();
     let agreements = CrOrderAgreement::query()
         .filter(CrOrderAgreement::order_id.eq(order.id))
         .order_by(CrOrderAgreement::id)
@@ -228,20 +217,14 @@ async fn associations__test_preloads_has_many_on_model_with_a_composite_primary_
 }
 
 #[tokio::test]
-async fn associations__test_preloads_belongs_to_a_composite_primary_key_model_through_id_attribute()
-{
+async fn associations__test_preloads_belongs_to_a_composite_primary_key_model_through_id_attribute(
+) {
     use loco_orm_conformance::ar::cr::CrOrderAgreement;
     let cx = Cx::new(&["cpk_orders", "cpk_order_agreements"]).await;
     let tx = cx.tx().await;
     // `order_agreement_three`
-    let agreement = CrOrderAgreement::find(Id::new(390_138_791), &tx)
-        .await
-        .unwrap();
-    let order = agreement
-        .related(CrOrderAgreement::order)
-        .first(&tx)
-        .await
-        .unwrap();
+    let agreement = CrOrderAgreement::find(Id::new(390_138_791), &tx).await.unwrap();
+    let order = agreement.related(CrOrderAgreement::order).first(&tx).await.unwrap();
     check("L1556", &order);
     let (loaded, sql) = capture(
         CrOrderAgreement::query()

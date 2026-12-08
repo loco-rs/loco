@@ -245,6 +245,7 @@ impl Convert<Customer, NameParts> for Fullname {
     }
 }
 
+
 fn ddl(dialect: Dialect) -> Vec<&'static str> {
     match dialect {
         Dialect::Sqlite => vec![
@@ -290,6 +291,7 @@ async fn customer(db: &Db) -> Customer {
         .await
         .unwrap()
 }
+
 
 // ---- attribute predicates -------------------------------------------------------------
 
@@ -564,3 +566,4 @@ fn a_part_names_columns_of_its_own_model() {
     let part = Part::<Customer>::new(Customer::balance, 5);
     let _ = part.clone();
 }
+

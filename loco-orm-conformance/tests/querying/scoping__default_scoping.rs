@@ -1060,11 +1060,7 @@ async fn scoping__default_scoping__test_default_scope_with_references_works_thro
         )
         .await
         .unwrap();
-    let first = post
-        .related(RefPost::first_comment)
-        .first(&tx)
-        .await
-        .unwrap();
+    let first = post.related(RefPost::first_comment).first(&tx).await.unwrap();
     check("L661", &first);
 }
 

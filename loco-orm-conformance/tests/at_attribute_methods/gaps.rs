@@ -20,3 +20,4 @@ async fn attribute_methods__test_attribute_names_with_a_custom_select() {
     }
     unreachable!("known gap: partial-select");
 }
+

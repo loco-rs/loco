@@ -238,7 +238,12 @@ impl ValidationErrors {
         // `%{attribute}` and `%{count}` are filled in (D221); `%{value}` only through
         // `Messages::generate_message`, which is given the value.
         let key = column.error_key();
-        let message = interpolate(message, Some(&humanize(key)), kind.count().as_deref(), None);
+        let message = interpolate(
+            message,
+            Some(&humanize(key)),
+            kind.count().as_deref(),
+            None,
+        );
         self.errors.push((key.to_string(), kind, message));
         self.explicit.push(self.errors.len() - 1);
     }
@@ -356,25 +361,16 @@ impl ValidationErrors {
     /// Move another set's failures in, after these (Rails `errors.merge!`).
     pub fn append(&mut self, mut other: Self) {
         let base = self.errors.len();
-        self.explicit
-            .extend(other.explicit.iter().map(|i| i + base));
+        self.explicit.extend(other.explicit.iter().map(|i| i + base));
         self.errors.append(&mut other.errors);
     }
 
     /// Every failure with whether its message was written by the rule or caller (not the
     /// kind's built-in text): name, kind, message, explicit.
     pub fn details_flagged(&self) -> impl Iterator<Item = (&str, &ErrorKind, &str, bool)> {
-        self.errors
-            .iter()
-            .enumerate()
-            .map(|(i, (name, kind, message))| {
-                (
-                    name.as_str(),
-                    kind,
-                    message.as_str(),
-                    self.explicit.contains(&i),
-                )
-            })
+        self.errors.iter().enumerate().map(|(i, (name, kind, message))| {
+            (name.as_str(), kind, message.as_str(), self.explicit.contains(&i))
+        })
     }
 
     /// How many failures are recorded (Rails `errors.count`).
@@ -689,10 +685,7 @@ impl Error {
     /// A row that had to exist does not (`NotFound` without a key to name).
     #[must_use]
     pub const fn not_found(model: &'static str) -> Self {
-        Self::NotFound {
-            model,
-            lookup: None,
-        }
+        Self::NotFound { model, lookup: None }
     }
 
     /// A row that had to exist does not.
@@ -1096,15 +1089,7 @@ fn pluralize(word: &str) -> String {
     let whole = |text: &str| lower == text;
     // `\b(?:equipment|information|..)\Z`: a whole word at the end, after a non-word character.
     for uncountable in [
-        "equipment",
-        "information",
-        "rice",
-        "money",
-        "species",
-        "series",
-        "fish",
-        "sheep",
-        "jeans",
+        "equipment", "information", "rice", "money", "species", "series", "fish", "sheep", "jeans",
         "police",
     ] {
         if lower.ends_with(uncountable) {
@@ -1127,12 +1112,7 @@ fn pluralize(word: &str) -> String {
     ] {
         for form in [plural, singular] {
             if ends(form) {
-                return format!(
-                    "{}{}{}",
-                    &word[..len - form.len()],
-                    &word[len - form.len()..=len - form.len()],
-                    &plural[1..]
-                );
+                return format!("{}{}{}", &word[..len - form.len()], &word[len - form.len()..=len - form.len()], &plural[1..]);
             }
         }
     }
@@ -1163,10 +1143,8 @@ fn pluralize(word: &str) -> String {
     }
     if lower.ends_with('y')
         && len >= 2
-        && (!matches!(
-            lower.as_bytes()[len - 2],
-            b'a' | b'e' | b'i' | b'o' | b'u' | b'y'
-        ) || ends("quy"))
+        && (!matches!(lower.as_bytes()[len - 2], b'a' | b'e' | b'i' | b'o' | b'u' | b'y')
+            || ends("quy"))
     {
         return with(1, "ies");
     }

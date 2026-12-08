@@ -1030,11 +1030,7 @@ async fn transactions__test_nested_transactions_skip_excess_savepoints() {
         "(?i)COMMIT",
     ];
     for (at, pattern) in expected.iter().enumerate() {
-        let key = if at == 0 {
-            "L1490".to_owned()
-        } else {
-            format!("L1490#{at}")
-        };
+        let key = if at == 0 { "L1490".to_owned() } else { format!("L1490#{at}") };
         check_match(&key, &statement(&seen, at), pattern);
     }
 }
@@ -1070,11 +1066,7 @@ async fn transactions__test_nested_transactions_after_disable_lazy_transactions(
         "(?i)COMMIT",
     ];
     for (at, pattern) in expected.iter().enumerate() {
-        let key = if at == 0 {
-            "L1526".to_owned()
-        } else {
-            format!("L1526#{at}")
-        };
+        let key = if at == 0 { "L1526".to_owned() } else { format!("L1526#{at}") };
         check_match(&key, &statement(&seen, at), pattern);
     }
 }
@@ -1139,6 +1131,7 @@ async fn transactions__test_transactions_can_be_manually_materialized() {
         .count();
     check("L1581/1:assert_operator", &matching);
 }
+
 
 #[tokio::test]
 async fn transactions__test_no_automatic_savepoint_for_inner_transaction() {

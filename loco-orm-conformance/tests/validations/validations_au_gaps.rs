@@ -41,10 +41,8 @@ async fn validations__absence_validation__test_has_one_marked_for_destruction() 
             .map_or(0, |e| e.on_relation(NqBoy::face).count()),
     );
     // `boy.face.mark_for_destruction`
-    let marked = Graph::create(NqBoy::new()).has_one(
-        NqBoy::face,
-        Graph::create(NqBoyFace::new()).mark_for_destruction(),
-    );
+    let marked = Graph::create(NqBoy::new())
+        .has_one(NqBoy::face, Graph::create(NqBoyFace::new()).mark_for_destruction());
     check("L31", &marked.validate_absence_of(NqBoy::face).is_ok());
 }
 
@@ -81,11 +79,7 @@ async fn validations__association_validation__test_validates_associated_marked_f
     // `t.replies << Reply.new`: the reply has no content.
     let topic = |marked: bool| {
         let reply = Graph::create(VaReply::new());
-        let reply = if marked {
-            reply.mark_for_destruction()
-        } else {
-            reply
-        };
+        let reply = if marked { reply.mark_for_destruction() } else { reply };
         Graph::create(VaTopic::new()).has_many(VaTopic::replies, reply)
     };
     check("L45", &topic(false).validate().is_err());
@@ -101,10 +95,8 @@ async fn validations__presence_validation__test_validates_presence_of_has_one_ma
     let boy = Graph::create(NqBoy::new()).has_one(NqBoy::face, NqBoyFace::new());
     check("L36", &boy.validate_presence_of(NqBoy::face).is_ok());
     // `f.mark_for_destruction`
-    let marked = Graph::create(NqBoy::new()).has_one(
-        NqBoy::face,
-        Graph::create(NqBoyFace::new()).mark_for_destruction(),
-    );
+    let marked = Graph::create(NqBoy::new())
+        .has_one(NqBoy::face, Graph::create(NqBoyFace::new()).mark_for_destruction());
     check("L39", &marked.validate_presence_of(NqBoy::face).is_err());
 }
 

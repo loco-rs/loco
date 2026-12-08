@@ -9,8 +9,8 @@ use crate::error::Result;
 use crate::exec::Executor;
 use crate::load::LoadSet;
 use crate::model::{Column, Model};
-use crate::query::{count_rows, exists_rows, Query};
 use crate::types::Nullability;
+use crate::query::{count_rows, exists_rows, Query};
 
 impl<M: Model, S, L> Query<M, S, L> {
     /// How many rows the query returns (Rails `size` on an unloaded relation): `COUNT(*)`, a
@@ -192,10 +192,7 @@ impl<M: Model> Loaded<M> {
         &self,
         column: C,
     ) -> crate::error::Result<Vec<<C::Null as Nullability>::Wrap<C::Type>>> {
-        self.records()
-            .iter()
-            .map(|row| read::<M, C>(row, column))
-            .collect()
+        self.records().iter().map(|row| read::<M, C>(row, column)).collect()
     }
 
     /// The value of `column` in the first loaded row (Rails `pick`); `None` for no rows.
@@ -206,10 +203,7 @@ impl<M: Model> Loaded<M> {
         &self,
         column: C,
     ) -> crate::error::Result<Option<<C::Null as Nullability>::Wrap<C::Type>>> {
-        self.records()
-            .first()
-            .map(|row| read::<M, C>(row, column))
-            .transpose()
+        self.records().first().map(|row| read::<M, C>(row, column)).transpose()
     }
 }
 
@@ -217,11 +211,11 @@ fn read<M: Model, C: Column<Model = M>>(
     row: &M,
     column: C,
 ) -> crate::error::Result<<C::Null as Nullability>::Wrap<C::Type>> {
-    <C::Null as Nullability>::wrap(crate::write::dirty::attribute::<M, C>(row, column)).ok_or_else(
-        || crate::error::Error::Decode {
+    <C::Null as Nullability>::wrap(crate::write::dirty::attribute::<M, C>(row, column)).ok_or_else(|| {
+        crate::error::Error::Decode {
             model: M::NAME,
             column: C::NAME.to_owned(),
             message: "NULL in a column typed NOT NULL".to_owned(),
-        },
-    )
+        }
+    })
 }

@@ -82,10 +82,7 @@ async fn explain__test_relation_explain() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Car.where(name: "honda").explain.inspect`.
-    let message = Car::filter(Car::name.eq("honda"))
-        .explain(&tx)
-        .await
-        .unwrap();
+    let message = Car::filter(Car::name.eq("honda")).explain(&tx).await.unwrap();
     check_match("L20", &message, "^EXPLAIN");
 }
 
@@ -111,8 +108,10 @@ async fn explain__test_relation_explain_with_count_and_argument() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Car.count(:id)`: the count of one column.
-    let (expected, message) =
-        explained(&cx, &tx, || Car::query().select(count_of(Car::id)).all(&tx)).await;
+    let (expected, message) = explained(&cx, &tx, || {
+        Car::query().select(count_of(Car::id)).all(&tx)
+    })
+    .await;
     check_explained("L61", "L62", &expected, &message);
 }
 
@@ -120,7 +119,8 @@ async fn explain__test_relation_explain_with_count_and_argument() {
 async fn explain__test_relation_explain_with_minimum() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (expected, message) = explained(&cx, &tx, || Car::query().minimum(Car::id, &tx)).await;
+    let (expected, message) =
+        explained(&cx, &tx, || Car::query().minimum(Car::id, &tx)).await;
     check_explained("L70", "L71", &expected, &message);
 }
 
@@ -128,7 +128,8 @@ async fn explain__test_relation_explain_with_minimum() {
 async fn explain__test_relation_explain_with_maximum() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (expected, message) = explained(&cx, &tx, || Car::query().maximum(Car::id, &tx)).await;
+    let (expected, message) =
+        explained(&cx, &tx, || Car::query().maximum(Car::id, &tx)).await;
     check_explained("L79", "L80", &expected, &message);
 }
 

@@ -236,12 +236,16 @@ async fn insert_all__test_upsert_all_does_not_update_readonly_attributes() {
     let tx = cx.tx().await;
     let new_name = "Agile Web Development with Rails, 4th Edition";
     // `attr_readonly :name`: nothing is left to update, so the conflict does nothing.
-    ReadonlyNameBook::upsert(ReadonlyNameBook::new().id(Id::new(1)).name(new_name))
-        .on_conflict(ReadonlyNameBook::id)
-        .update_all_columns()
-        .run(&tx)
-        .await
-        .unwrap();
+    ReadonlyNameBook::upsert(
+        ReadonlyNameBook::new()
+            .id(Id::new(1))
+            .name(new_name),
+    )
+    .on_conflict(ReadonlyNameBook::id)
+    .update_all_columns()
+    .run(&tx)
+    .await
+    .unwrap();
     check("L498", &Book::find(Id::new(1), &tx).await.map(|b| b.name));
 }
 
@@ -271,20 +275,13 @@ async fn insert_all__test_upsert_all_updates_using_provided_sql_and_unique_by() 
     let book = Book::find(Id::new(2), &tx).await.unwrap();
     check("L906", &status_name(book.status));
     // `unique_by: [:name, :author_id], on_duplicate: Arel.sql("status = 2")`.
-    Book::upsert(
-        Book::new()
-            .name(book.name.clone().unwrap())
-            .author_id(book.author_id.unwrap()),
-    )
-    .on_conflict((Book::name, Book::author_id))
-    .set(Book::status, 2)
-    .run(&tx)
-    .await
-    .unwrap();
-    check(
-        "L913",
-        &book.reload(&tx).await.map(|b| status_name(b.status)),
-    );
+    Book::upsert(Book::new().name(book.name.clone().unwrap()).author_id(book.author_id.unwrap()))
+        .on_conflict((Book::name, Book::author_id))
+        .set(Book::status, 2)
+        .run(&tx)
+        .await
+        .unwrap();
+    check("L913", &book.reload(&tx).await.map(|b| status_name(b.status)));
 }
 
 // ---- record_timestamps ------------------------------------------------------------------
@@ -317,22 +314,12 @@ trait Stamps {
 }
 impl Stamps for StampedShip {
     fn stamps(&self) -> [Option<loco_orm::NaiveDateTime>; 4] {
-        [
-            self.created_at,
-            self.created_on,
-            self.updated_at,
-            self.updated_on,
-        ]
+        [self.created_at, self.created_on, self.updated_at, self.updated_on]
     }
 }
 impl Stamps for ShipOff {
     fn stamps(&self) -> [Option<loco_orm::NaiveDateTime>; 4] {
-        [
-            self.created_at,
-            self.created_on,
-            self.updated_at,
-            self.updated_on,
-        ]
+        [self.created_at, self.created_on, self.updated_at, self.updated_on]
     }
 }
 
@@ -347,17 +334,13 @@ async fn insert_all__test_upsert_all_does_not_implicitly_set_timestamps_on_creat
 ) {
     let cx = Cx::at(&[], now()).await;
     let tx = cx.tx().await;
-    StampedShip::upsert(
-        StampedShip::new()
-            .id(Id::new(101))
-            .name("RSS Boaty McBoatface"),
-    )
-    .record_timestamps(false)
-    .on_conflict(StampedShip::id)
-    .update_all_columns()
-    .run(&tx)
-    .await
-    .unwrap();
+    StampedShip::upsert(StampedShip::new().id(Id::new(101)).name("RSS Boaty McBoatface"))
+        .record_timestamps(false)
+        .on_conflict(StampedShip::id)
+        .update_all_columns()
+        .run(&tx)
+        .await
+        .unwrap();
     let ship = StampedShip::find(Id::new(101), &tx).await.unwrap();
     check_years(627, ship_years(&ship));
 }
@@ -414,17 +397,13 @@ async fn insert_all__test_upsert_all_does_not_implicitly_set_timestamps_on_updat
     let cx = Cx::at(&[], now()).await;
     let tx = cx.tx().await;
     ship_of_2016(&tx).await;
-    StampedShip::upsert(
-        StampedShip::new()
-            .id(Id::new(101))
-            .name("RSS Sir David Attenborough"),
-    )
-    .record_timestamps(false)
-    .on_conflict(StampedShip::id)
-    .update_all_columns()
-    .run(&tx)
-    .await
-    .unwrap();
+    StampedShip::upsert(StampedShip::new().id(Id::new(101)).name("RSS Sir David Attenborough"))
+        .record_timestamps(false)
+        .on_conflict(StampedShip::id)
+        .update_all_columns()
+        .run(&tx)
+        .await
+        .unwrap();
     let ship = StampedShip::find(Id::new(101), &tx).await.unwrap();
     check_years(699, ship_years(&ship));
 }
@@ -441,16 +420,12 @@ async fn insert_all__test_upsert_all_does_not_implicitly_set_timestamps_on_updat
         .create(&tx)
         .await
         .unwrap();
-    ShipOff::upsert(
-        ShipOff::new()
-            .id(Id::new(101))
-            .name("RSS Sir David Attenborough"),
-    )
-    .on_conflict(ShipOff::id)
-    .update_all_columns()
-    .run(&tx)
-    .await
-    .unwrap();
+    ShipOff::upsert(ShipOff::new().id(Id::new(101)).name("RSS Sir David Attenborough"))
+        .on_conflict(ShipOff::id)
+        .update_all_columns()
+        .run(&tx)
+        .await
+        .unwrap();
     let ship = ShipOff::find(Id::new(101), &tx).await.unwrap();
     check_years(715, ship_years(&ship));
 }
@@ -466,17 +441,13 @@ async fn insert_all__test_upsert_all_implicitly_sets_timestamps_on_update_when_m
         .create(&tx)
         .await
         .unwrap();
-    ShipOff::upsert(
-        ShipOff::new()
-            .id(Id::new(101))
-            .name("RSS Sir David Attenborough"),
-    )
-    .record_timestamps(true)
-    .on_conflict(ShipOff::id)
-    .update_all_columns()
-    .run(&tx)
-    .await
-    .unwrap();
+    ShipOff::upsert(ShipOff::new().id(Id::new(101)).name("RSS Sir David Attenborough"))
+        .record_timestamps(true)
+        .on_conflict(ShipOff::id)
+        .update_all_columns()
+        .run(&tx)
+        .await
+        .unwrap();
     let ship = ShipOff::find(Id::new(101), &tx).await.unwrap();
     check_years(731, ship_years(&ship));
 }

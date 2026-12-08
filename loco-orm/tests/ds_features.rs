@@ -166,14 +166,8 @@ fn eight_table_scope_sql() {
     let head = r#"SELECT "ds_t1"."id", "ds_t1"."k", "ds_t1"."v" FROM "ds_t1" "#;
     let joins = r#"INNER JOIN "ds_t2" ON "ds_t2"."k" = "ds_t1"."k" INNER JOIN "ds_t3" ON "ds_t3"."k" = "ds_t2"."k" INNER JOIN "ds_t4" ON "ds_t4"."k" = "ds_t3"."k" INNER JOIN "ds_t5" ON "ds_t5"."k" = "ds_t4"."k" INNER JOIN "ds_t6" ON "ds_t6"."k" = "ds_t5"."k" INNER JOIN "ds_t7" ON "ds_t7"."k" = "ds_t6"."k" INNER JOIN "ds_t8" ON "ds_t8"."k" = "ds_t7"."k""#;
     for (d, tail) in [
-        (
-            Dialect::Sqlite,
-            r#" WHERE "ds_t8"."v" = ? AND "ds_t7"."v" = ?"#,
-        ),
-        (
-            Dialect::Postgres,
-            r#" WHERE "ds_t8"."v" = $1 AND "ds_t7"."v" = $2"#,
-        ),
+        (Dialect::Sqlite, r#" WHERE "ds_t8"."v" = ? AND "ds_t7"."v" = ?"#),
+        (Dialect::Postgres, r#" WHERE "ds_t8"."v" = $1 AND "ds_t7"."v" = $2"#),
     ] {
         let got = eight()
             .filter(T8::v.eq(8))
@@ -198,10 +192,7 @@ fn regroup_replaces_the_grouping() {
         .to_sql(Dialect::Sqlite)
         .unwrap();
     assert_eq!(regrouped, direct);
-    assert!(
-        regrouped.ends_with(r#"GROUP BY "ds_t1"."v""#),
-        "{regrouped}"
-    );
+    assert!(regrouped.ends_with(r#"GROUP BY "ds_t1"."v""#), "{regrouped}");
 }
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
@@ -262,10 +253,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // beats that default.
     let client = Client::new().create(db).await?;
     let proxy = client.assoc(Client::bob_firm);
-    assert_eq!(
-        proxy.build(Firm::new()).get(Firm::name),
-        Some("Bob".to_owned())
-    );
+    assert_eq!(proxy.build(Firm::new()).get(Firm::name), Some("Bob".to_owned()));
     assert_eq!(
         proxy.build(Firm::new().name("Alice")).get(Firm::name),
         Some("Alice".to_owned())
@@ -292,14 +280,10 @@ async fn postgres() -> Result<()> {
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
     for i in 1..=8 {
-        raw::execute(&format!("DROP TABLE ds_t{i}"))
-            .run(&db)
-            .await?;
+        raw::execute(&format!("DROP TABLE ds_t{i}")).run(&db).await?;
     }
     for table in ["ds_firms", "ds_clients"] {
-        raw::execute(&format!("DROP TABLE {table}"))
-            .run(&db)
-            .await?;
+        raw::execute(&format!("DROP TABLE {table}")).run(&db).await?;
     }
     Ok(())
 }

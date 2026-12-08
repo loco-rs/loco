@@ -13,8 +13,7 @@ use loco_orm_conformance::ar::{
 };
 use loco_orm_conformance::fixtures::{accounts, minimalistics, minivans, topics};
 use loco_orm_conformance::models::{
-    AutoIdTest, ChatMessage, ChatMessagesCustomPk, Company, CpkBook, Default, Developer,
-    Minimalistic, Topic,
+    AutoIdTest, ChatMessage, ChatMessagesCustomPk, Company, CpkBook, Default, Developer, Minimalistic, Topic,
 };
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
@@ -1061,10 +1060,7 @@ async fn persistence__test_delete_with_single_composite_primary_key() {
     let (done, sql) = capture(async {
         let book = CpkBook::find(FIRST_BOOK, &tx).await?;
         let before = books(&tx).await?;
-        let deleted = CpkBook::query()
-            .filter_keys([book.key()])
-            .delete_all(&tx)
-            .await?;
+        let deleted = CpkBook::query().filter_keys([book.key()]).delete_all(&tx).await?;
         let after = books(&tx).await?;
         Ok::<_, loco_orm::Error>((deleted, after - before))
     })

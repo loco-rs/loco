@@ -111,16 +111,8 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
         raw::execute(statement).run(db).await?;
     }
     let root = Node::new().label("root").create(db).await?;
-    Node::new()
-        .label("a")
-        .parent_id(Some(root.id))
-        .create(db)
-        .await?;
-    Node::new()
-        .label("b")
-        .parent_id(Some(root.id))
-        .create(db)
-        .await?;
+    Node::new().label("a").parent_id(Some(root.id)).create(db).await?;
+    Node::new().label("b").parent_id(Some(root.id)).create(db).await?;
     Node::new().label("leaf").create(db).await?;
     let hot = Kind::new().name("hot").create(db).await?;
     let cold = Kind::new().name("cold").create(db).await?;
@@ -133,12 +125,7 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
         (north.id, None, "Mug"),
         (south.id, Some(hot.id), "Cup"),
     ] {
-        Item::new()
-            .shop_id(shop)
-            .kind_id(kind)
-            .name(name)
-            .create(db)
-            .await?;
+        Item::new().shop_id(shop).kind_id(kind).name(name).create(db).await?;
     }
     Ok(())
 }
@@ -166,11 +153,7 @@ async fn guide_js_page(db: &Db, log: &Log) -> Result<()> {
         .await?;
     assert_eq!(with_a.len(), 1);
     assert_eq!(with_a[0].label, "root");
-    let kids: Vec<_> = with_a[0]
-        .children()
-        .iter()
-        .map(|n| n.label.as_str())
-        .collect();
+    let kids: Vec<_> = with_a[0].children().iter().map(|n| n.label.as_str()).collect();
     assert_eq!(kids, ["a"]);
     assert_eq!(take(log).len(), 1);
 
@@ -299,24 +282,13 @@ fn scope_join_sql() {
         ),
     ];
     for (d, eager, join, exists) in expected {
+        assert_eq!(Shop::query().eager_load(Shop::hot_items).to_sql(d).unwrap(), eager);
         assert_eq!(
-            Shop::query().eager_load(Shop::hot_items).to_sql(d).unwrap(),
-            eager
-        );
-        assert_eq!(
-            Shop::query()
-                .join(Shop::hot_items)
-                .select(Shop::id)
-                .to_sql(d)
-                .unwrap(),
+            Shop::query().join(Shop::hot_items).select(Shop::id).to_sql(d).unwrap(),
             join
         );
         assert_eq!(
-            Shop::query()
-                .filter(Shop::hot_items.exists())
-                .select(Shop::id)
-                .to_sql(d)
-                .unwrap(),
+            Shop::query().filter(Shop::hot_items.exists()).select(Shop::id).to_sql(d).unwrap(),
             exists
         );
     }
@@ -331,29 +303,16 @@ fn scope_joins_follow_an_aliased_link() {
     for (d, bind) in [(Dialect::Sqlite, "?"), (Dialect::Postgres, "$1")] {
         let link = r#""js_items" AS "hot_js_items" ON "hot_js_items"."shop_id" = "js_shops"."id""#;
         assert_eq!(
-            Shop::query()
-                .join_alias::<HotItems, _, _>(Shop::hot_items)
-                .select(Shop::id)
-                .to_sql(d)
-                .unwrap(),
+            Shop::query().join_alias::<HotItems, _, _>(Shop::hot_items).select(Shop::id).to_sql(d).unwrap(),
             format!(r#"SELECT "js_shops"."id" FROM "js_shops" INNER JOIN {link}{tail}{bind}"#),
         );
         assert_eq!(
-            Shop::query()
-                .left_join_alias::<HotItems, _, _>(Shop::hot_items)
-                .select(Shop::id)
-                .to_sql(d)
-                .unwrap(),
+            Shop::query().left_join_alias::<HotItems, _, _>(Shop::hot_items).select(Shop::id).to_sql(d).unwrap(),
             format!(r#"SELECT "js_shops"."id" FROM "js_shops" LEFT JOIN {link}{tail}{bind}"#),
         );
         assert_eq!(
-            Shop::query()
-                .eager_load_as::<HotItems, _, _>(Shop::hot_items)
-                .to_sql(d)
-                .unwrap(),
-            format!(
-                r#"SELECT "js_shops"."id", "js_shops"."name" FROM "js_shops" LEFT JOIN {link}{tail}{bind}"#
-            ),
+            Shop::query().eager_load_as::<HotItems, _, _>(Shop::hot_items).to_sql(d).unwrap(),
+            format!(r#"SELECT "js_shops"."id", "js_shops"."name" FROM "js_shops" LEFT JOIN {link}{tail}{bind}"#),
         );
     }
 }
@@ -380,25 +339,13 @@ async fn a_write_along_a_scope_join_is_refused() -> Result<()> {
             "{what}: {got:?}"
         );
     };
-    refused(
-        "delete_all",
-        delete_dependents(Shop::hot_items, Dependent::DeleteAll, &shop, &db).await,
-    );
-    refused(
-        "nullify",
-        delete_dependents(Shop::hot_items, Dependent::Nullify, &shop, &db).await,
-    );
+    refused("delete_all", delete_dependents(Shop::hot_items, Dependent::DeleteAll, &shop, &db).await);
+    refused("nullify", delete_dependents(Shop::hot_items, Dependent::Nullify, &shop, &db).await);
     refused(
         "through writer",
-        shop.assoc(Shop::hot_kinds)
-            .delete(&kind, &db)
-            .await
-            .map(|_| ()),
+        shop.assoc(Shop::hot_kinds).delete(&kind, &db).await.map(|_| ()),
     );
-    refused(
-        "habtm writer",
-        shop.assoc(Shop::tagged).push(&tag, &db).await,
-    );
+    refused("habtm writer", shop.assoc(Shop::tagged).push(&tag, &db).await);
     Ok(())
 }
 
