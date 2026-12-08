@@ -21,6 +21,7 @@ UNIT blocks in `kit/relaunch-briefs.md` (that file supersedes the "next" column 
 | 5 | BM D255 | `093132ad` | review FIX (authenticate_by short-circuit, 5 quoting R17 rows, date volatility, mixin/cache_key dropped checks, R09 rulings; fda286bb split waived) |
 | 7 | VI D266 r2 | `bd81b353` (817058ff+nits) | merged, in v76 |
 | 8 | MI D262 r3 | `b7d11214` | merged, in v76 |
+| 9 | MI D262 r4 | `bb4869dfa` | review FIX: counter-touch-merge build, SillyReply, timestamp-second-pair port, split before-committed; gap row rewrite |
 | 6 | AW D252 | `8aa6daf38` | review FIX (counter-cache-size, callback-writes, has-many-counter-live, after-commit-dedupe); sent back |
 
 ## Relaunched sessions (second coordinator's account)
