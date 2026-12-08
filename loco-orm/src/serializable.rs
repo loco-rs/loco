@@ -15,14 +15,15 @@
 //! # #[derive(serde::Serialize)]
 //! # #[model(table = "posts")]
 //! # pub struct Post { pub id: Id<Post>, pub author_id: Option<Id<Author>>, pub title: String }
-//! # async fn run(db: &Db) -> Result<()> {
-//! let author = Author::find(1).with(Author::posts).one(db).await?;
+//! # async fn run<E: Executor>(db: &E) -> Result<()> {
+//! let author = Author::query().with(Author::posts).find(Id::new(1), db).await?;
 //! let body = Serializable::<_, Author>::of(&author)
 //!     .only(Author::name)
 //!     .include(Author::posts, Spec::new().only(Post::title))
 //!     .to_json()?;
 //! # let _ = body; Ok(())
 //! # }
+//! # fn main() {}
 //! ```
 //!
 //! Rails semantics are kept: `only` beats `except`; an STI subtype's inheritance column is left
