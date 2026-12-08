@@ -1432,20 +1432,16 @@ pub trait Relation: Copy + Send + Sync + 'static {
     const SIZE_MAX: Option<usize> = None;
     /// `before_add = f` on a collection (D209): runs before a record is added, `Err` aborts.
     #[doc(hidden)]
-    const BEFORE_ADD: Option<fn(crate::write::Owner<'_, Self::Source>, crate::write::Member<'_, Self::Target>) -> Result<()>> =
-        None;
+    const BEFORE_ADD: &'static [fn(crate::write::Owner<'_, Self::Source>, crate::write::Member<'_, Self::Target>) -> Result<()>] = &[];
     /// `after_add = f`: runs after a record was added.
     #[doc(hidden)]
-    const AFTER_ADD: Option<fn(crate::write::Owner<'_, Self::Source>, crate::write::Member<'_, Self::Target>) -> Result<()>> =
-        None;
+    const AFTER_ADD: &'static [fn(crate::write::Owner<'_, Self::Source>, crate::write::Member<'_, Self::Target>) -> Result<()>] = &[];
     /// `before_remove = f`: runs before a record is removed, `Err` aborts.
     #[doc(hidden)]
-    const BEFORE_REMOVE: Option<fn(crate::write::Owner<'_, Self::Source>, crate::write::Member<'_, Self::Target>) -> Result<()>> =
-        None;
+    const BEFORE_REMOVE: &'static [fn(crate::write::Owner<'_, Self::Source>, crate::write::Member<'_, Self::Target>) -> Result<()>] = &[];
     /// `after_remove = f`: runs after a record was removed.
     #[doc(hidden)]
-    const AFTER_REMOVE: Option<fn(crate::write::Owner<'_, Self::Source>, crate::write::Member<'_, Self::Target>) -> Result<()>> =
-        None;
+    const AFTER_REMOVE: &'static [fn(crate::write::Owner<'_, Self::Source>, crate::write::Member<'_, Self::Target>) -> Result<()>] = &[];
     /// What `inverse_of = ..` declared: [`NoInverse`] or [`InverseOf`] (D110).
     #[doc(hidden)]
     type Inv: Inverse<Self>;

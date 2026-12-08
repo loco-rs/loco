@@ -1,5 +1,5 @@
 error[E0599]: no variant, associated function, or constant named `UnknownLevel` found for enum `loco_orm::Isolation` in the current scope
- --> tests/ui/transactions_transaction_isolation__test_invalid_isolation_level_raises_TransactionIsolationError.rs:6:63
+ --> tests/ui/transaction_isolation__test_invalid_isolation_level_raises_transactionisolationerror.rs:6:63
   |
 6 |     db.transaction_with(TxOptions::new().isolation(Isolation::UnknownLevel), async |_| {
   |                                                               ^^^^^^^^^^^^ variant, associated function, or constant not found in `loco_orm::Isolation`

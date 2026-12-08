@@ -36,9 +36,10 @@ mod associations_va_gaps;
 mod delegated_type;
 mod associations_dt;
 /// `associations/bidirectional_destroy_dependencies_test.rb`: 3 manifest rows, 2 `port`.
-mod associations__bidirectional_destroy_dependencies {}
+mod associations__bidirectional_destroy_dependencies;
 /// `associations/callbacks_test.rb`: 18 manifest rows, 0 `port`.
-mod associations__callbacks {}
+mod associations__callbacks;
+mod associations_au_gaps;
 /// `associations/cascaded_eager_loading_test.rb`: 27 manifest rows, 20 `port`.
 mod associations__cascaded_eager_loading;
 /// `associations/deprecation_test.rb`: 21 manifest rows, 0 `port`.
@@ -49,9 +50,9 @@ mod deprecated_z1;
 /// `associations/eager_load_includes_full_sti_class_test.rb`: 8 manifest rows, 0 `port`.
 mod associations__eager_load_includes_full_sti_class {}
 /// `associations/eager_load_nested_include_test.rb`: 2 manifest rows, 2 `port`.
-mod associations__eager_load_nested_include {}
+mod associations__eager_load_nested_include;
 /// `associations/eager_singularization_test.rb`: 6 manifest rows, 5 `port`.
-mod associations__eager_singularization {}
+mod associations__eager_singularization;
 /// `associations/extension_test.rb`: 12 manifest rows, 0 `port`.
 mod associations__extension {}
 /// `associations/has_and_belongs_to_many_associations_test.rb`: 96 manifest rows, 34 `port`.
@@ -82,7 +83,7 @@ mod associations__nested_error {}
 /// `associations/nested_through_associations_test.rb`: 64 manifest rows, 44 `port`.
 mod associations__nested_through_associations;
 /// `associations/required_test.rb`: 7 manifest rows, 2 `port`.
-mod associations__required {}
+mod associations__required;
 mod a3_gaps;
 mod b2;
 mod a5;

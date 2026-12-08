@@ -1,0 +1,5 @@
+error: a `has_many` or `has_one` over a composite key names its foreign key as a tuple: `foreign_key = (shop_id, order_id)` (D206)
+ --> tests/ui/ck_has_many_single_fk.rs:5:12
+  |
+5 | #[has_many(items: Item, foreign_key = order_id)]
+  |            ^^^^^

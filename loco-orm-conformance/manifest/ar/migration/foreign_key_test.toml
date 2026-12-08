@@ -254,6 +254,7 @@ ruby = "test_foreign_key_exists_by_name"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 decision = "D61"
 tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
@@ -275,6 +276,7 @@ ruby = "test_remove_constraint"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 
 [[test]]
@@ -315,6 +317,7 @@ ruby = "test_remove_foreign_key_by_name"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 tags = ["t1e:was:port", "t1f:was:deferred(schema-reflection)"]
 
 [[test]]
@@ -364,6 +367,7 @@ ruby = "test_add_invalid_foreign_key"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__foreign_key__test_validate_foreign_key_infers_column"
@@ -373,6 +377,7 @@ ruby = "test_validate_foreign_key_infers_column"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__foreign_key__test_validate_foreign_key_by_column"
@@ -382,6 +387,7 @@ ruby = "test_validate_foreign_key_by_column"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__foreign_key__test_validate_foreign_key_by_symbol_column"
@@ -391,6 +397,7 @@ ruby = "test_validate_foreign_key_by_symbol_column"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__foreign_key__test_validate_foreign_key_by_name"
@@ -400,6 +407,7 @@ ruby = "test_validate_foreign_key_by_name"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__foreign_key__test_validate_foreign_non_existing_foreign_key_raises"
@@ -409,6 +417,7 @@ ruby = "test_validate_foreign_non_existing_foreign_key_raises"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__foreign_key__test_validate_constraint_by_name"
@@ -418,6 +427,7 @@ ruby = "test_validate_constraint_by_name"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__foreign_key__test_schema_dumping_with_validate_false"
@@ -427,6 +437,7 @@ ruby = "test_schema_dumping_with_validate_false"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 decision = "D129"
 tags = ["was:na(R10)"]
 
@@ -438,6 +449,7 @@ ruby = "test_schema_dumping_with_validate_true"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 decision = "D129"
 tags = ["was:na(R10)"]
 
@@ -449,6 +461,7 @@ ruby = "test_add_invalid_foreign_key"
 class = "ActiveRecord::Migration::ForeignKeyTest"
 kind = "def"
 status = "port"
+dialects = ["sqlite"]
 
 [[test]]
 id = "migration__foreign_key__test_deferrable_foreign_key"

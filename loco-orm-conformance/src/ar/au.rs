@@ -2,12 +2,13 @@
 //! association-callback rows.
 #![allow(missing_docs)]
 
-use loco_orm::prelude::*;
 use loco_orm::__private::SqlType;
+use loco_orm::prelude::*;
 use loco_orm::{Keyed, Member, Owner};
 
 /// `Author` as `category.rb` reads it.
 #[model(table = "authors")]
+#[has_one(post: crate::ar::assoc::f1::Post, foreign_key = author_id)]
 pub struct AuAuthor {
     pub id: Id<AuAuthor>,
     pub name: String,
@@ -206,9 +207,10 @@ pub fn take_ship_log() -> Vec<String> {
 
 /// `"#{callback}_#{record.class.name.downcase}_#{record.id || '<new>'}"` (`pirate.rb#log`).
 fn logged<T: Keyed>(callback: &str, class: &str, member: Member<'_, T>) -> String {
-    let id = member
-        .stored()
-        .map_or_else(|| "<new>".to_owned(), |row| crate::ser::bind(&row.key().to_bind()).to_string());
+    let id = member.stored().map_or_else(
+        || "<new>".to_owned(),
+        |row| crate::ser::bind(&row.key().to_bind()).to_string(),
+    );
     format!("{callback}_{class}_{id}")
 }
 
@@ -232,6 +234,12 @@ fn bird_after_remove(_: Owner<'_, AuPirate>, bird: Member<'_, AuBird>) -> Result
     Ok(())
 }
 
+/// `birds_with_add` (`before_add: proc { |p, b| @@add_callback_called << b }`).
+fn bird_added_log(_: Owner<'_, AuPirate>, bird: Member<'_, AuBird>) -> Result<()> {
+    ship_log(logged("before_add_proc", "bird", bird));
+    Ok(())
+}
+
 fn parrot_before_add(_: Owner<'_, AuPirate>, parrot: Member<'_, AuParrot>) -> Result<()> {
     ship_log(logged("before_adding_method", "parrot", parrot));
     Ok(())
@@ -252,9 +260,15 @@ fn parrot_after_remove(_: Owner<'_, AuPirate>, parrot: Member<'_, AuParrot>) -> 
     Ok(())
 }
 
-/// `Pirate`: `birds_with_method_callbacks` and `parrots_with_method_callbacks`, both with
+/// `Pirate`: `birds_with_add` (nested, `allow_destroy`), `birds_with_method_callbacks` and `parrots_with_method_callbacks`, both with
 /// `accepts_nested_attributes_for` (so autosave).
 #[model(table = "pirates")]
+#[has_many(
+    birds_with_add: AuBird,
+    foreign_key = pirate_id,
+    nested(allow_destroy),
+    before_add = bird_added_log
+)]
 #[has_many(
     birds_with_method_callbacks: AuBird,
     foreign_key = pirate_id,
@@ -284,7 +298,7 @@ pub struct AuPirate {
 }
 crate::ser_model!(AuPirate);
 
-#[model(table = "birds")]
+#[model(table = "birds", params)]
 #[belongs_to(pirate: AuPirate, foreign_key = pirate_id)]
 pub struct AuBird {
     pub id: Id<AuBird>,
@@ -317,10 +331,12 @@ pub async fn seed_next_id(tx: &Transaction<'_>, table: &str, next: i64) {
             .expect("ok");
         }
         _ => {
-            loco_orm::raw::execute(&format!("DELETE FROM sqlite_sequence WHERE name = '{table}'"))
-                .run(tx)
-                .await
-                .expect("ok");
+            loco_orm::raw::execute(&format!(
+                "DELETE FROM sqlite_sequence WHERE name = '{table}'"
+            ))
+            .run(tx)
+            .await
+            .expect("ok");
             loco_orm::raw::execute(&format!(
                 "INSERT INTO sqlite_sequence (name, seq) VALUES ('{table}', {})",
                 next - 1
@@ -477,3 +493,361 @@ pub struct AuCategorization {
     pub special: Option<bool>,
 }
 crate::ser_model!(AuCategorization);
+
+// ---- `callbacks_test.rb`: authors and posts, firms and clients, projects and developers ---------
+
+static CB_LOG: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+fn cb_push(entry: String) {
+    CB_LOG
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .push(entry);
+}
+
+/// The `post_log` / `developers_log` / `log` of the owner, cleared by the read.
+pub fn take_cb_log() -> Vec<String> {
+    std::mem::take(
+        &mut *CB_LOG
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner),
+    )
+}
+
+fn id_text<T: Keyed>(member: Member<'_, T>) -> Option<String> {
+    member
+        .stored()
+        .map(|row| crate::ser::bind(&row.key().to_bind()).to_string())
+}
+
+/// `log_before_adding`: `"before_adding#{object.id || '<new>'}"`.
+fn log_before_adding<S, T: Keyed>(_: Owner<'_, S>, post: Member<'_, T>) -> Result<()> {
+    cb_push(format!(
+        "before_adding{}",
+        id_text(post).unwrap_or_else(|| "<new>".to_owned())
+    ));
+    Ok(())
+}
+
+/// `log_after_adding`: `"after_adding#{object.id}"` (nothing for a record with no id).
+fn log_after_adding<S, T: Keyed>(_: Owner<'_, S>, post: Member<'_, T>) -> Result<()> {
+    cb_push(format!("after_adding{}", id_text(post).unwrap_or_default()));
+    Ok(())
+}
+
+fn log_before_removing<S, T: Keyed>(_: Owner<'_, S>, post: Member<'_, T>) -> Result<()> {
+    cb_push(format!(
+        "before_removing{}",
+        id_text(post).unwrap_or_default()
+    ));
+    Ok(())
+}
+
+fn log_after_removing<S, T: Keyed>(_: Owner<'_, S>, post: Member<'_, T>) -> Result<()> {
+    cb_push(format!(
+        "after_removing{}",
+        id_text(post).unwrap_or_default()
+    ));
+    Ok(())
+}
+
+/// The proc callbacks: `"after_adding#{r.id || '<new>'}"`.
+fn proc_after_adding<S, T: Keyed>(_: Owner<'_, S>, post: Member<'_, T>) -> Result<()> {
+    cb_push(format!(
+        "after_adding{}",
+        id_text(post).unwrap_or_else(|| "<new>".to_owned())
+    ));
+    Ok(())
+}
+
+fn proc_before_adding_proc<S, T: Keyed>(_: Owner<'_, S>, post: Member<'_, T>) -> Result<()> {
+    cb_push(format!(
+        "before_adding_proc{}",
+        id_text(post).unwrap_or_else(|| "<new>".to_owned())
+    ));
+    Ok(())
+}
+
+fn proc_after_adding_proc<S, T: Keyed>(_: Owner<'_, S>, post: Member<'_, T>) -> Result<()> {
+    cb_push(format!(
+        "after_adding_proc{}",
+        id_text(post).unwrap_or_else(|| "<new>".to_owned())
+    ));
+    Ok(())
+}
+
+/// `throw(:abort)`.
+fn throw_abort<S, T>(_: Owner<'_, S>, _: Member<'_, T>) -> Result<()> {
+    Err(Error::aborted::<CbAuthor>(Op::Create))
+}
+
+/// `raise_exception`: `raise Exception.new("You can't add a post")`.
+fn raise_exception<S, T>(_: Owner<'_, S>, _: Member<'_, T>) -> Result<()> {
+    Err(Error::aborted::<CbAuthor>(Op::Create))
+}
+
+/// `ensure_not_called`: the `after_*` of a cancelled operation must not run.
+fn ensure_not_called<S, T>(_: Owner<'_, S>, _: Member<'_, T>) -> Result<()> {
+    cb_push("after callback ran".to_owned());
+    Ok(())
+}
+
+#[model(table = "authors")]
+#[has_many(
+    posts_with_callbacks: CbPost,
+    foreign_key = author_id,
+    before_add = log_before_adding,
+    after_add = log_after_adding,
+    before_remove = log_before_removing,
+    after_remove = log_after_removing
+)]
+#[has_many(
+    posts_with_proc_callbacks: CbPost,
+    foreign_key = author_id,
+    before_add = log_before_adding,
+    after_add = proc_after_adding,
+    before_remove = log_before_removing,
+    after_remove = log_after_removing
+)]
+#[has_many(
+    posts_with_multiple_callbacks: CbPost,
+    foreign_key = author_id,
+    before_add = (log_before_adding, proc_before_adding_proc),
+    after_add = (log_after_adding, proc_after_adding_proc)
+)]
+#[has_many(
+    unchangeable_posts: CbPost,
+    foreign_key = author_id,
+    before_add = raise_exception,
+    after_add = log_after_adding
+)]
+#[has_many(
+    posts_with_thrown_callbacks: CbPost,
+    foreign_key = author_id,
+    before_add = throw_abort,
+    after_add = ensure_not_called,
+    before_remove = throw_abort,
+    after_remove = ensure_not_called
+)]
+pub struct CbAuthor {
+    pub id: Id<CbAuthor>,
+    pub name: String,
+    pub author_address_id: Option<i64>,
+    pub author_address_extra_id: Option<i64>,
+    pub organization_id: Option<String>,
+    pub owned_essay_id: Option<String>,
+    pub published_author_id: Option<i32>,
+}
+crate::ser_model!(CbAuthor);
+
+#[model(table = "posts")]
+#[belongs_to(author: CbAuthor, foreign_key = author_id)]
+pub struct CbPost {
+    pub id: Id<CbPost>,
+    pub author_id: Option<Id<CbAuthor>>,
+    pub title: String,
+    pub body: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    #[column(default)]
+    pub legacy_comments_count: Option<i32>,
+    #[column(default)]
+    pub taggings_with_delete_all_count: Option<i32>,
+    #[column(default)]
+    pub taggings_with_destroy_count: Option<i32>,
+    #[column(default)]
+    pub tags_count: Option<i32>,
+    #[column(default)]
+    pub indestructible_tags_count: Option<i32>,
+    #[column(default)]
+    pub tags_with_destroy_count: Option<i32>,
+    #[column(default)]
+    pub tags_with_nullify_count: Option<i32>,
+    pub deleted_at: Option<NaiveDateTime>,
+}
+crate::ser_model!(CbPost);
+
+fn firm_before_remove<T: Keyed>(_: Owner<'_, CbFirm>, client: Member<'_, T>) -> Result<()> {
+    cb_push(format!(
+        "before_remove{}",
+        id_text(client).unwrap_or_default()
+    ));
+    Ok(())
+}
+
+fn firm_after_remove<T: Keyed>(_: Owner<'_, CbFirm>, client: Member<'_, T>) -> Result<()> {
+    cb_push(format!(
+        "after_remove{}",
+        id_text(client).unwrap_or_default()
+    ));
+    Ok(())
+}
+
+/// `Firm`: `has_many :clients, dependent: :destroy, before_remove: .., after_remove: ..`.
+#[model(table = "companies")]
+#[has_many(
+    clients: CbClient,
+    foreign_key = firm_id,
+    dependent = delete,
+    before_remove = firm_before_remove,
+    after_remove = firm_after_remove
+)]
+pub struct CbFirm {
+    pub id: Id<CbFirm>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub name: String,
+}
+crate::ser_model!(CbFirm);
+
+#[model(table = "companies")]
+pub struct CbClient {
+    pub id: Id<CbClient>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub firm_id: Option<i64>,
+    pub name: String,
+}
+crate::ser_model!(CbClient);
+
+/// `Project`: `has_and_belongs_to_many :developers_with_callbacks`, logged on the project.
+#[model(table = "projects")]
+#[has_and_belongs_to_many(
+    developers_with_callbacks: CbDeveloper,
+    join_table = "developers_projects",
+    foreign_key = "project_id",
+    association_foreign_key = "developer_id",
+    before_add = proc_dev_before,
+    after_add = proc_after_adding
+)]
+pub struct CbProject {
+    pub id: Id<CbProject>,
+    pub name: Option<String>,
+}
+crate::ser_model!(CbProject);
+
+fn proc_dev_before<S, T: Keyed>(_: Owner<'_, S>, dev: Member<'_, T>) -> Result<()> {
+    cb_push(format!(
+        "before_adding{}",
+        id_text(dev).unwrap_or_else(|| "<new>".to_owned())
+    ));
+    Ok(())
+}
+
+#[model(table = "developers")]
+pub struct CbDeveloper {
+    pub id: Id<CbDeveloper>,
+    pub name: Option<String>,
+}
+crate::ser_model!(CbDeveloper);
+
+// ---- a parrot with two habtm relations (`destroy_associations`) -------------------------------
+
+#[model(table = "parrots")]
+#[has_and_belongs_to_many(
+    pirates: CbPirate,
+    join_table = "parrots_pirates",
+    foreign_key = "parrot_id",
+    association_foreign_key = "pirate_id"
+)]
+#[has_and_belongs_to_many(
+    treasures: CbTreasure,
+    join_table = "parrots_treasures",
+    foreign_key = "parrot_id",
+    association_foreign_key = "treasure_id"
+)]
+pub struct CbParrot {
+    pub id: Id<CbParrot>,
+    pub name: Option<String>,
+}
+crate::ser_model!(CbParrot);
+
+#[model(table = "pirates")]
+pub struct CbPirate {
+    pub id: Id<CbPirate>,
+    pub catchphrase: Option<String>,
+    pub parrot_id: Option<i32>,
+    pub non_validated_parrot_id: Option<i32>,
+    #[timestamp(none)]
+    pub created_on: Option<NaiveDateTime>,
+    #[timestamp(none)]
+    pub updated_on: Option<NaiveDateTime>,
+}
+crate::ser_model!(CbPirate);
+
+#[model(table = "treasures")]
+pub struct CbTreasure {
+    pub id: Id<CbTreasure>,
+    pub name: Option<String>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub looter_type: Option<String>,
+    pub looter_id: Option<i64>,
+    pub ship_id: Option<i64>,
+}
+crate::ser_model!(CbTreasure);
+
+// ---- records saved with a loaded association, and a pet whose owner is invalid ---------------
+
+/// `Firm`: `has_one :account, foreign_key: "firm_id"` over the whole `accounts` row.
+#[model(table = "companies")]
+#[has_one(account: AuAccount, foreign_key = firm_id)]
+pub struct AuLoadedFirm {
+    pub id: Id<AuLoadedFirm>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub name: Option<String>,
+}
+crate::ser_model!(AuLoadedFirm);
+
+/// `Account`: `belongs_to :firm`.
+#[model(table = "accounts")]
+#[belongs_to(firm: AuLoadedFirm, foreign_key = firm_id)]
+pub struct AuAccount {
+    pub id: Id<AuAccount>,
+    pub firm_id: Option<Id<AuLoadedFirm>>,
+    pub firm_name: Option<String>,
+    pub credit_limit: Option<i32>,
+    pub status: Option<String>,
+    // The 64-character `aaaa..` column is not mapped (Postgres cuts the name to 63): an update
+    // writes the mapped columns only.
+    #[timestamp(none)]
+    pub updated_at: Option<NaiveDateTime>,
+}
+crate::ser_model!(AuAccount);
+
+/// `Owner` with `validate { errors.add(:base, :invalid) }`.
+#[model(table = "owners", callbacks)]
+pub struct InvalidOwner {
+    #[key]
+    pub owner_id: i64,
+    pub name: Option<String>,
+    #[timestamp(none)]
+    pub updated_at: Option<NaiveDateTime>,
+    pub happy_at: Option<NaiveDateTime>,
+    pub essay_id: Option<String>,
+}
+crate::ser_model!(InvalidOwner);
+
+impl Callbacks for InvalidOwner {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain.validate(|_, errors| errors.add_base("owner", "is invalid"));
+    }
+}
+
+/// `Pet`: `belongs_to :owner, touch: true`.
+#[model(table = "pets")]
+#[belongs_to(owner: InvalidOwner, foreign_key = owner_id, touch)]
+pub struct TouchPet {
+    #[key]
+    pub pet_id: i64,
+    pub name: Option<String>,
+    pub owner_id: Option<i64>,
+    #[column(name = "integer")]
+    pub integer_: Option<i32>,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+crate::ser_model!(TouchPet);
