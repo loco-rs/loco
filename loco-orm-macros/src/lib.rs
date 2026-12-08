@@ -6281,7 +6281,11 @@ impl<'a> Generator<'a> {
                         .iter()
                         .rev()
                         .find(|(__n, _)| *__n == C::NAME)
-                        .and_then(|(_, __b)| <C::Type as #p::SqlType>::from_bind(__b))
+                        .and_then(|(_, __b)| {
+                            // The value as the write will store it (`normalize`, `precision`).
+                            let __b = <#model as #p::Model>::__normalize(C::NAME, __b.clone());
+                            <C::Type as #p::SqlType>::from_bind(&__b)
+                        })
                 }
 
                 /// Every column the draft sets, with the value before (NULL: a new record's
