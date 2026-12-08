@@ -221,3 +221,37 @@ pub struct NqBoyInterest {
     pub human_id: Option<Id<NqBoy>>,
 }
 crate::ser_model!(NqBoyInterest);
+
+/// `RichPerson` (`person.rb`): `people` with the optimistic lock and `has_and_belongs_to_many
+/// :treasures, join_table: "peoples_treasures"`.
+#[model(table = "people")]
+#[has_and_belongs_to_many(
+    treasures: NqTreasure,
+    join_table = "peoples_treasures",
+    foreign_key = "rich_person_id",
+    association_foreign_key = "treasure_id"
+)]
+pub struct RichPerson {
+    pub id: Id<RichPerson>,
+    pub first_name: String,
+    #[lock_version]
+    pub lock_version: i32,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+crate::ser_model!(RichPerson);
+
+/// `Treasure` (`treasure.rb`) as the habtm target of `RichPerson`.
+#[model(table = "treasures")]
+pub struct NqTreasure {
+    pub id: Id<NqTreasure>,
+    pub name: Option<String>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub looter_type: Option<String>,
+    pub looter_id: Option<i64>,
+    pub ship_id: Option<i64>,
+}
+crate::ser_model!(NqTreasure);

@@ -10,6 +10,7 @@
 use crate::common::gap;
 use loco_orm_conformance::ar::assoc::a5::*;
 use loco_orm_conformance::models::Post;
+use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
 const HAS_ONE: &[&str] = &["companies", "accounts"];
@@ -801,10 +802,41 @@ async fn autosave_association__test_should_skip_validation_on_has_many_if_destro
 
 #[tokio::test]
 async fn autosave_association__test_should_not_resave_destroyed_association() {
-    if gap("relation-unloaded-sql") {
-        return;
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // Rails' pirate is the one the run reached (19 on SQLite, 20 on PostgreSQL): its id is in the
+    // recorded statement.
+    let rails_id = match Dialect::current() {
+        Dialect::Postgres => 20,
+        _ => 19,
+    };
+    let pirate = Pirate::new()
+        .catchphrase(CATCH)
+        .id(Id::<Pirate>::new(rails_id))
+        .create(&tx)
+        .await
+        .unwrap();
+    pirate
+        .assoc(Pirate::birds)
+        .create(Bird::new().name("parrot"), &tx)
+        .await
+        .unwrap();
+    // `@pirate.birds.first.destroy`, then `@pirate.save!`: the destroyed child is not written back.
+    let first = pirate
+        .related(Pirate::birds)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    first.delete(&tx).await.unwrap();
+    Graph::of(&pirate).save(&tx).await.unwrap();
+    // `assert_empty @pirate.reload.birds` records the unloaded relation's SQL (Rails L1366).
+    let pirate = Pirate::find(pirate.id, &tx).await.unwrap();
+    let (rows, sql) = capture(pirate.related(Pirate::birds).all(&tx)).await;
+    check_relation_sql("L1366", &sql);
+    if !rows.unwrap().is_empty() {
+        panic!("a destroyed bird was written back by the owner's save");
     }
-    unreachable!("known gap: relation-unloaded-sql");
 }
 
 #[tokio::test]
