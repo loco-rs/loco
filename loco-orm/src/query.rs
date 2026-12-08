@@ -753,6 +753,56 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.rescope()
     }
 
+    /// `INNER JOIN (select) AS <N::TABLE> ON <condition>` (D247, Arel `join(Arel.sql(..).as(..))`):
+    /// join a select as a derived table named by the shape model `N`, whose fields are the
+    /// select's row (types, in order, as for [`derived`](Self::derived)). The condition reads the
+    /// tables in scope and the derived table's columns: per-author counts joined to the authors
+    /// is `Author::query().join_derived::<Counts, _, _, _>(Comment::query().select((Comment::author_id,
+    /// count())).group_by(Comment::author_id).., Counts::author_id.eq_col(Author::id))`.
+    pub fn join_derived<N, S2, T, I>(
+        mut self,
+        select: Select<S2, N::Row>,
+        condition: Cond<T>,
+    ) -> Query<M, S::Plus<N>, L>
+    where
+        N: Model + compose::Shaped,
+        S: Scope,
+        T: Within<S::Plus<N>, I>,
+    {
+        self.ast.joins.push(JoinAst {
+            source: Some(Box::new(select.ast)),
+            left: false,
+            assoc: None,
+            table: N::TABLE,
+            alias: Some(N::TABLE),
+            on: condition.node(),
+        });
+        self.rescope()
+    }
+
+    /// `LEFT JOIN (select) AS <N::TABLE> ON <condition>`: as [`join_derived`](Self::join_derived),
+    /// and the derived table's columns are nullable in a projection.
+    pub fn left_join_derived<N, S2, T, I>(
+        mut self,
+        select: Select<S2, N::Row>,
+        condition: Cond<T>,
+    ) -> Query<M, S::Plus<Opt<N>>, L>
+    where
+        N: Model + compose::Shaped,
+        S: Scope,
+        T: Within<S::Plus<Opt<N>>, I>,
+    {
+        self.ast.joins.push(JoinAst {
+            source: Some(Box::new(select.ast)),
+            left: true,
+            assoc: None,
+            table: N::TABLE,
+            alias: Some(N::TABLE),
+            on: condition.node(),
+        });
+        self.rescope()
+    }
+
     /// `INNER JOIN` a model on an explicit condition. The condition may read the
     /// tables already in scope and the joined one.
     pub fn join_on<N, T, I>(mut self, condition: Cond<T>) -> Query<M, S::Plus<N>, L>
@@ -762,6 +812,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         T: Within<S::Plus<N>, I>,
     {
         self.ast.joins.push(JoinAst {
+            source: None,
             left: false,
             assoc: None,
             table: N::TABLE,
@@ -779,6 +830,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         T: Within<S::Plus<N>, I>,
     {
         self.ast.joins.push(JoinAst {
+            source: None,
             left: true,
             assoc: None,
             table: N::TABLE,
@@ -2676,7 +2728,7 @@ pub async fn parent_missing<M: Model, P: Keyed + Model, E: Executor>(
     }
     // `also_changed`: columns that choose the parent table (a polymorphic type), not values.
     let changed = draft.record().is_none()
-        || columns.iter().chain(also_changed).any(|c| draft.__sets(c));
+        || columns.iter().chain(also_changed).any(|c| draft.__changes(c));
     if !changed && !always {
         return Ok(false);
     }

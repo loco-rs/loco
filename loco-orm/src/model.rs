@@ -593,6 +593,27 @@ impl<'a, M: Model> Draft<'a, M> {
         }
     }
 
+    /// Whether this write changes the column (Rails `attribute_changed?`): a new record sets
+    /// it, a stored one changes it only when the value set differs from the loaded one. An
+    /// expression counts as a change.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn __changes(&self, name: &str) -> bool {
+        match &self.slot {
+            DraftSlot::Create(_) => true,
+            DraftSlot::Update(sets) => match sets.iter().find(|(n, _)| *n == name) {
+                None => false,
+                Some((_, Node::Bind(bind))) => {
+                    let stored = M::COLUMNS.iter().position(|c| c.name == name).and_then(|at| {
+                        self.record.and_then(|r| r.__binds().into_iter().nth(at))
+                    });
+                    stored.as_ref() != Some(bind)
+                }
+                Some(_) => true,
+            },
+        }
+    }
+
     /// What the record would hold in the column after this write: the value the write
     /// sets, else the stored one. `None` when the write sets an expression.
     #[doc(hidden)]

@@ -175,7 +175,13 @@ fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
         } else {
             " INNER JOIN "
         });
-        table_ref(out, join.table);
+        if let Some(inner) = &join.source {
+            out.push("(");
+            select_into::<D, S>(inner, out)?;
+            out.push(")");
+        } else {
+            table_ref(out, join.table);
+        }
         if let Some(alias) = join.alias {
             out.push(" AS ");
             out.ident(alias);

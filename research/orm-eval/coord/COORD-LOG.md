@@ -112,3 +112,31 @@ MS d8eb287a + VI f4526748. KPI 1 161/162, 165/166; KPI 2 4125/4508, 4281/4671 (+
 D270 IN_SCOPE (ormlib.py) + D275 (manifest RULES: inheritance_test -> persistence; generate had rewritten its 75 rows to misc) + manifest generate (53 shards out->in; in scope 8005). Verify 76: MI b7d11214, VI bd81b353, HY 96466c85 (macros conflict: attribute_names + relation_infos both kept), guide §144 dup removed.
 - 13:08 Watchdog: v76 at V4. EP idle since 12:06 (merged base 6a3ec1ab, never resumed), nudged. SC/BM idle, awaiting their verify reports.
 - 13:12 VI verify green on 2a67c976 (KPI4 0/4602). Told to renumber D275->D276, D277 na(R09) accepted; new slice D278 persistence known gaps.
+- 13:14 Verify 76 GREEN, pushed (b7f0c1331), status page v 1796735510-13d7. Merged HY 9809c41a; verify 77 started.
+- 13:16 MS d96bc54a review FIX: missing D273 DECISIONS row; keyword negative test vacuous (fold has no keyword exclusion); qualify_columns arm lowercases quoted mixed-case Ident. Sent.
+- 13:18 VI 424c76b5 review ACCEPT (nit: length_validation row decision D221->D276 next batch). Queued for v78 after VI's verify.
+- 13:21 MS e0eeb0ee fixes checked by coordinator: ACCEPT, v78 after MS verify.
+- 13:31 HY 5de113ba review FIX: hard-coded kind constants; SQLite value_of_e mask -> known_gap sqlite-real-decimal-readback + SPEC §12; enumerate_columns ui probe.
+- 13:38 HY adad1aa7 FIX applied; SPEC §12 row 35 collides with BM -> HY renumbers to 36 (BM keeps 35). SC ca08f485 review started.
+- 13:42 SC ca08f485 review FIX: none() bypass via invert_where/unscope (data loss; ruling: none as query flag like Rails @none); never-check after bulk_filter; 3rd row wrongly na(R12) restored to port.
+- 13:40 VI 424c76b5 verify green (KPI4 0/4600) + review ACCEPT -> v78 queue. VI on D278 slice.
+- 13:44 Process change broadcast to all 11 units: review before verify, each unit's D and SPEC block, checklist highlights. NQ c5f5cc26 review = FIX: L512 compares a constant; L1366 has an empty graph and does not run the feature; PG rows not run; D264 row and SPEC lines missing. 20-min watchdog chain started (trig_012mJUHPzBQSsx6m2VJiYv8n, 14:05).
+- 13:50 Reviews: EP 59d543ea = FIX. The alias parent comes from the last hop rather than from the parent; the habtm `_join` alias spelling is missing; GAPS-PP has duplicate rows; the _2 and truncation cases are untested; SQLite alias length should be 64. AW afe1264c7 = FIX. The dedupe key is the table rather than the model (Rails keys on class+id); __counted_parents skips morph counters; the D252 row and old GAPS-PP rows are stale. SC moved to 101a1d2e and its review was retargeted. The BM 80be0866 and SC reviews are running.
+- 13:53 BM 80be0866 review = FIX. L47 equal-time port compares 0 with 0 and cannot fail: make it deferred. The dup/clone dirty rows are na(R09) but their siblings are gapped draft-from-record. KPI1 159 is base drift and the base merge restores it.
+- 13:56 SC 101a1d2e review = FIX, tests only: the none matrix (touch_all/force/distinct/CTE/set-op/RHS merge-or) is incomplete. Nit: none.or(x) should render x. The design is accepted.
+- 13:58 KQ 719257ed mid-round review = FIX: cascade accepts belongs_to/through (it could rewrite a parent PK), a NULL old key matches orphans, and the polymorphic type and scope are ignored; also needed: a guard test, an order-independent has-one-through-many test, and the PG run shown.
+- 14:00 AT a9caee8c review running; AT renumbered SPEC rows 36/37 to 60/61 (849ef1fa). VI 36d0ca55 = FIX: trybuild probes are missing for on_conflict_expr/returning_with; fuzz generators skip the new fields; the qualified conflict target must be confirmed on both dialects.
+- 14:05 Verify 77 GREEN, recorded, pushed; status page at 1796738226-f3fc. Merged VI 424c76b5 (a8d205f4e) and MS e0eeb0ee (5ddf49adb, accepted; MS's own green still pending); verify 78 started (bnqb1gc7y).
+- 14:08 MS's own verify on e0eeb0ee was RED (L162 equivalence text after its qualifier fold). Fixed in 916125c8, a 2-line equivalence change that I checked myself. Stopped verify 78, merged 916125c8 (6d412e257), restarted verify 78 (bm5qcuq62).
+- 14:12 AT a9caee8c review = FIX: 41 duplicate test fns with VI; stale and contradictory GAPS-PP rows; json-null-literal is a port with an early gap return; the 4 built features have no oracle ports; mask_date_sibling has no D row.
+- 14:16 SC 848c457e = ACCEPT (nits: assert the CTE/union update_all results; the D246 union wording is not Rails parity). Waiting for SC's GREEN.
+14:07 HY GREEN adad1aa7 + doc renumber 659e6f50 queued for merge after v78
+14:09 BM 44ad7384 ACCEPT-with-remerge (base was v76; merge v77 eb2d9db5e, D255 text nits), then verify+GREEN
+14:1x Reviews queued: MI 63fd81ad, KQ 3927a2ab, VI 0f1704bc (VI SPEC rows 35-37 collide -> 90-94).
+14:1x KQ 3927a2ab FIX: none of the 719257ed six items done (cascade bound+probe, NULL old key, poly extra, guards, order, PG run); SPEC rows 35/36 -> 75-79.
+14:1x MI 63fd81ad ACCEPT (nits: fmt own lines, stale comment) -> verify then GREEN.
+14:1x VI 0f1704bc FIX: SPEC rows 35-37 -> 90-92; 36d0ca55 items (probes, fuzz gens, qualified target on pg) still open; primary_keys no_extra_query not na(R10). Two na(R17) rows accepted under D278.
+14:1x AW 33156a7d2 ACCEPT (dedupe by class+id matches Rails core.rb ==/hash; coordinator's "by table" FIX note was wrong). NQ 9b0e891a review queued.
+14:2x NQ 9b0e891a FIX (small): open gap for destroyed-child skip, SPEC mark_for_destruction -> §5.2.2, PG "untested" text. Waived: D110 edit shared a commit with tests (no rebase rule); told to split from now on.
+14:2x NQ 063bf5a2 ACCEPT (coordinator diff check; gap call kept).
+14:2x HY 1ad7d831 ACCEPT; SC 4899c41b sqlite-green, PG targeted pending; MS own verify running; AT in FIX round.
