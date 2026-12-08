@@ -6027,6 +6027,8 @@ reason = "star-vs-columns"
 rails = "SELECT \"toys\" . * FROM \"toys\" WHERE \"toys\" . \"name\" IN ( ? , ? )"
 loco = "SELECT \"toys\" . \"toy_id\" , \"toys\" . \"name\" , \"toys\" . \"pet_id\" , \"toys\" . \"integer\" , \"toys\" . \"created_at\" , \"toys\" . \"updated_at\" FROM \"toys\" WHERE \"toys\" . \"name\" IN ( ? , ? )"
 
+
+[[equivalent]]
 test = "relation__test_does_not_duplicate_optimizer_hints_on_merge"
 key = "L413"
 dialect = "sqlite"
