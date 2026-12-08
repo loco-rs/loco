@@ -115,3 +115,4 @@ D270 IN_SCOPE (ormlib.py) + D275 (manifest RULES: inheritance_test -> persistenc
 - 13:14 Verify 76 GREEN, pushed (b7f0c1331), status page v 1796735510-13d7. Merged HY 9809c41a; verify 77 started.
 - 13:16 MS d96bc54a review FIX: missing D273 DECISIONS row; keyword negative test vacuous (fold has no keyword exclusion); qualify_columns arm lowercases quoted mixed-case Ident. Sent.
 - 13:18 VI 424c76b5 review ACCEPT (nit: length_validation row decision D221->D276 next batch). Queued for v78 after VI's verify.
+- 13:21 MS e0eeb0ee fixes checked by coordinator: ACCEPT, v78 after MS verify.
