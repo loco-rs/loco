@@ -97,6 +97,9 @@ pub enum Node {
     },
     Bind(Bind),
     Const(bool),
+    /// The condition `none` adds (Rails `1=0`): false like `Const(false)`, but kept as a term
+    /// so a statement printed with `to_sql` still shows the other conditions (D246).
+    NoRows,
     Binary(Box<Self>, BinOp, Box<Self>),
     Not(Box<Self>),
     /// Bitwise complement, `~expr`.
@@ -449,6 +452,17 @@ impl Node {
         }
     }
 
+    /// True when one of the `AND`ed terms is a constant false or [`Node::NoRows`]: the statement
+    /// returns nothing whatever the other terms say.
+    #[must_use]
+    pub fn matches_nothing(&self) -> bool {
+        match self {
+            Self::Const(false) | Self::NoRows => true,
+            Self::Binary(left, BinOp::And, right) => left.matches_nothing() || right.matches_nothing(),
+            _ => self.truth() == Some(false),
+        }
+    }
+
     /// A binary comparison or arithmetic node.
     #[must_use]
     pub fn binary(self, op: BinOp, other: Self) -> Self {
@@ -718,7 +732,7 @@ impl SelectAst {
     pub fn is_empty_set(&self) -> bool {
         self.limit == Some(0)
             || (self.set_ops.is_empty()
-                && self.filter.as_ref().and_then(Node::truth) == Some(false))
+                && self.filter.as_ref().is_some_and(Node::matches_nothing))
     }
 
     /// True when the select list is aggregates only, with no `GROUP BY`, `HAVING` or set

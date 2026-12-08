@@ -370,7 +370,7 @@ impl<M: Model, S, L> Query<M, S, L> {
             .ast
             .filter
             .as_ref()
-            .is_some_and(|f| f.clone().terms().contains(&Node::Const(false)))
+            .is_some_and(Node::matches_nothing)
         {
             self = self.none();
         }

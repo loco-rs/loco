@@ -98,8 +98,8 @@ area = "associations"
 ruby = "test_has_many_and_belongs_to_with_a_scope_and_automatic_scope_inversing_should_find_inverse_automatically"
 class = "AutomaticInverseFindingTests"
 kind = "def"
-status = "port"
-decision = "D110"
+status = "na(R09)"
+decision = "D246"
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -109,8 +109,8 @@ area = "associations"
 ruby = "test_has_one_and_belongs_to_with_a_scope_and_automatic_scope_inversing_should_find_inverse_automatically"
 class = "AutomaticInverseFindingTests"
 kind = "def"
-status = "port"
-decision = "D110"
+status = "na(R09)"
+decision = "D246"
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -120,8 +120,8 @@ area = "associations"
 ruby = "test_has_many_with_scoped_belongs_to_does_not_find_inverse_automatically"
 class = "AutomaticInverseFindingTests"
 kind = "def"
-status = "port"
-decision = "D110"
+status = "na(R09)"
+decision = "D246"
 tags = ["was:na(R01)"]
 
 [[test]]

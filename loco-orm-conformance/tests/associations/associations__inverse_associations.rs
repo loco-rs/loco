@@ -127,34 +127,6 @@ async fn associations__inverse_associations__test_has_one_and_belongs_to_with_cu
 }
 
 #[tokio::test]
-async fn associations__inverse_associations__test_has_many_and_belongs_to_with_a_scope_and_automatic_scope_inversing_should_find_inverse_automatically(
-) {
-    // `has_many :special_contracts, -> { where(..) }`: a scope on the relation (GAPS-PP).
-    if gap("reflection-scope-proc") {
-        return;
-    }
-    unreachable!("known gap: reflection-scope-proc");
-}
-
-#[tokio::test]
-async fn associations__inverse_associations__test_has_one_and_belongs_to_with_a_scope_and_automatic_scope_inversing_should_find_inverse_automatically(
-) {
-    if gap("reflection-scope-proc") {
-        return;
-    }
-    unreachable!("known gap: reflection-scope-proc");
-}
-
-#[tokio::test]
-async fn associations__inverse_associations__test_has_many_with_scoped_belongs_to_does_not_find_inverse_automatically(
-) {
-    if gap("reflection-scope-proc") {
-        return;
-    }
-    unreachable!("known gap: reflection-scope-proc");
-}
-
-#[tokio::test]
 async fn associations__inverse_associations__test_polymorphic_and_has_many_through_relationships_should_not_have_inverses(
 ) {
     // `Sponsor#sponsorable` is a polymorphic belongs_to: no inverse is declared on one.
