@@ -10,7 +10,7 @@
 
 use loco_orm_conformance::ar::Person;
 use loco_orm_conformance::models::People;
-use loco_orm_conformance::oracle::Dialect as OracleDialect;
+use loco_orm_conformance::oracle::{check_instants, Dialect as OracleDialect, Instants};
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["people"];
@@ -806,8 +806,8 @@ async fn locking__test_counter_cache_with_touch_and_lock_version() {
     check_sql("L525", &sql);
     check("L525", &car.wheels_count);
     check("L526", &car.lock_version);
-    assert!(updated < car.updated_at);
-    assert!(owned < car.wheels_owned_at);
+    check_instants("L527", Instants::Before, updated, car.updated_at);
+    check_instants("L528", Instants::Before, owned.unwrap(), car.wheels_owned_at.unwrap());
 
     // `car.wheels.first.update(size: 42)`: the key does not move, so the touch runs alone.
     let (updated, owned) = (car.updated_at, car.wheels_owned_at);
@@ -822,8 +822,8 @@ async fn locking__test_counter_cache_with_touch_and_lock_version() {
     check_sql("L536", &sql);
     check("L536", &car.wheels_count);
     check("L537", &car.lock_version);
-    assert!(updated < car.updated_at);
-    assert!(owned < car.wheels_owned_at);
+    check_instants("L538", Instants::Before, updated, car.updated_at);
+    check_instants("L539", Instants::Before, owned.unwrap(), car.wheels_owned_at.unwrap());
 
     // `car.wheels.first.destroy!`: counter, stamps and lock in one `UPDATE`.
     let (updated, owned) = (car.updated_at, car.wheels_owned_at);
@@ -838,8 +838,8 @@ async fn locking__test_counter_cache_with_touch_and_lock_version() {
     check_sql("L547", &sql);
     check("L547", &car.wheels_count);
     check("L548", &car.lock_version);
-    assert!(updated < car.updated_at);
-    assert!(owned < car.wheels_owned_at);
+    check_instants("L549", Instants::Before, updated, car.updated_at);
+    check_instants("L550", Instants::Before, owned.unwrap(), car.wheels_owned_at.unwrap());
 
     // `car.wheels << Wheel.create!`: the key changes from NULL, so a counter moves.
     let spare = LtCtWheel::new().create(&tx).await.unwrap();

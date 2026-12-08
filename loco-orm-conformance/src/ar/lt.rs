@@ -117,6 +117,12 @@ pub struct LtWheel {
 }
 crate::ser_model!(LtWheel);
 
+/// `attribute :wheels_owned_at, :datetime, default: -> { Time.now }` (Rails' `Car` model).
+#[must_use]
+pub fn lt_time_now() -> NaiveDateTime {
+    chrono::Utc::now().naive_utc()
+}
+
 /// `Car` for `test_counter_cache_with_touch_and_lock_version`: the optimistic lock and
 /// `has_many :wheels, as: :wheelable`.
 #[model(table = "cars")]
@@ -126,6 +132,7 @@ pub struct LtCtCar {
     pub name: Option<String>,
     #[column(default)]
     pub wheels_count: i32,
+    #[column(initial = lt_time_now)]
     pub wheels_owned_at: Option<NaiveDateTime>,
     #[lock_version]
     pub lock_version: i32,

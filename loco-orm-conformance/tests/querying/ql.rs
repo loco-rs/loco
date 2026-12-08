@@ -11,7 +11,7 @@ use loco_orm_conformance::ar::assoc::t3::Topic;
 use loco_orm_conformance::ar::mi::{MiBook, MiSillyReply};
 use loco_orm_conformance::ar::ql::{QlElectron, QlLiquid, QlMolecule};
 use loco_orm_conformance::models::{Book, NumericData, Post};
-use loco_orm_conformance::oracle::{check_match, known_gap, Dialect as OracleDialect};
+use loco_orm_conformance::oracle::{check_match, check_random_differs, known_gap, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
 
 /// A row loco-orm cannot express yet: the report records the gap on whichever dialect runs.
@@ -311,8 +311,8 @@ async fn statement_cache__test_statement_cache_values_differ() {
         mi_book(&tx, "my book").await;
     }
     let additional_books = cache.execute((), &tx).await.unwrap_or_else(|e| panic!("{e}"));
-    check("L100", &additional_books);
-    assert_ne!(first_books.len(), additional_books.len());
+    let ids = |books: &[MiBook]| format!("{:?}", books.iter().map(|b| b.id).collect::<Vec<_>>());
+    check_random_differs("L100", &ids(&first_books), &ids(&additional_books));
 }
 
 #[tokio::test]
@@ -325,8 +325,8 @@ async fn statement_cache__test_unprepared_statements_dont_share_a_cache_with_pre
     mi_book(&tx, "my other book").await;
     let book = MiBook::filter(MiBook::name.eq("my book")).take(&tx).await;
     let other_book = MiBook::filter(MiBook::name.eq("my other book")).take(&tx).await;
-    check("L112", &other_book);
-    assert_ne!(book.unwrap().map(|b| b.id), other_book.unwrap().map(|b| b.id));
+    let id = |b: loco_orm::Result<Option<MiBook>>| format!("{:?}", b.unwrap().map(|b| b.id));
+    check_random_differs("L112", &id(book), &id(other_book));
 }
 
 // ---- bind_parameter_test.rb: the adapter's prepared-statement registry --------------------
