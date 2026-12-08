@@ -142,3 +142,4 @@ D270 IN_SCOPE (ormlib.py) + D275 (manifest RULES: inheritance_test -> persistenc
 14:2x HY 1ad7d831 ACCEPT; SC 4899c41b sqlite-green, PG targeted pending; MS own verify running; AT in FIX round.
 - 14:5x SC 4899c41bf PG OK accepted (branch orm-unit-sc2); conflicts query.rs with EP/HY merges, SC asked to merge f83f8fb5+659e6f507 and resolve
 - 14:5x KQ 2ebae6a1 FIX(1): guide_has_one_through_many survives removing HopScope::first (mutations A/B); rest ACCEPT-quality (Owns bound, guards mutation-checked, PG, 75/76)
+- 14:56 KQ 66b24557 ACCEPT (coordinator; mutations A/B now fail on sqlite+pg; hollow preload=None documented as Rails preloader behaviour). Full verify next.
