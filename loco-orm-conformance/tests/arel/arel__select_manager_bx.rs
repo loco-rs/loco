@@ -18,9 +18,8 @@ pub struct Zomg {
 }
 
 /// The derived table `foo` of `manager.as(Arel.sql("foo"))`: one column, `name`.
-#[model(table = "foo")]
+#[model(table = "foo", key = none)]
 pub struct Foo {
-    #[key]
     pub name: Option<String>,
 }
 
