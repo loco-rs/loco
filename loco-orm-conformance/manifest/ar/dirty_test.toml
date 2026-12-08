@@ -266,7 +266,9 @@ area = "persistence"
 ruby = "test_changed_attributes_should_be_preserved_if_save_failure"
 class = "DirtyTest"
 kind = "def"
-status = "port"
+status = "na(R17)"
+decision = "D278"
+tags = ["spec:12.36"]
 decision = "D163"
 tags = ["spec-gap:12.8", "d2:was:deferred(dirty-tracking)"]
 

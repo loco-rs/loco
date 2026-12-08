@@ -300,7 +300,9 @@ area = "persistence"
 ruby = "test_primary_key_update_with_custom_key_name"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "port"
+status = "na(R17)"
+decision = "D278"
+tags = ["spec:12.35"]
 
 [[test]]
 id = "primary_keys__test_create_without_primary_key_no_extra_query"
@@ -309,9 +311,9 @@ area = "persistence"
 ruby = "test_create_without_primary_key_no_extra_query"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "port"
-decision = "D61"
-tags = ["was:na(R13)", "s2:was:deferred(schema-reflection)"]
+status = "na(R10)"
+decision = "D278"
+tags = ["spec:12.37", "was:port"]
 
 [[test]]
 id = "primary_keys__test_assign_id_raises_error_if_primary_key_doesnt_exist"

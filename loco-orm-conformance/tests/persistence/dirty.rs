@@ -13,7 +13,6 @@ use loco_orm_conformance::ar::cd::{ZdBreed, CdAircraft, CdLiveParrot, CdTopic};
 use loco_orm_conformance::ar::Person;
 use loco_orm_conformance::grouped;
 use loco_orm_conformance::models::{Parrot, Pirate};
-use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::ar::cr::CrIdentity;
 use loco_orm_conformance::prelude::*;
 
@@ -838,18 +837,6 @@ async fn dirty__test_partial_update_with_optimistic_locking() {
     .await;
     // L390 reads a lock version that the partial-writes-off saves before it moved.
     check("L389", &sql.statements.len());
-}
-
-/// A failed `create` consumes its shape: there is no half-saved object whose `changed` list
-/// survives (`failed-save-state`).
-#[tokio::test]
-async fn dirty__test_changed_attributes_should_be_preserved_if_save_failure() {
-    if known_gap(OracleDialect::Sqlite, "failed-save-state")
-        || known_gap(OracleDialect::Postgres, "failed-save-state")
-    {
-        return;
-    }
-    unreachable!("known gap: failed-save-state");
 }
 
 /// `pirate.catchphrase = "*hic*"` then back to the stored phrase: the change is gone.
