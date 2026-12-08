@@ -1,6 +1,6 @@
 {
- "verify": 82,
- "asof": "2026-12-08 17:47 UTC: verify 82 green (KQ, AT r6, BM, MS + process fixes merged); AT round 7 accepted, merging base for its verify",
+ "verify": 83,
+ "asof": "2026-12-08 19:22 UTC: verify 83 green (AT round 7 merged); wave 2 (six units on the remaining KPI 2 gap) launching",
  "hist": [
   [
    16,
@@ -311,6 +311,11 @@
    82,
    4619,
    4770
+  ],
+  [
+   83,
+   4625,
+   4776
   ]
  ],
  "units": [
@@ -362,7 +367,7 @@
   [
    "AT",
    "Attributes area (582 tests)",
-   "Round 7 accepted; verifying on new base"
+   "Done (v83)"
   ],
   [
    "BM",
@@ -378,7 +383,7 @@
   ],
   [
    "2 ActiveRecord",
-   "4,619/4,979 SQLite, 4,770/5,142 Postgres (98% target)",
+   "4,625/4,985 SQLite, 4,776/5,148 Postgres (98% target)",
    "not met"
   ],
   [
@@ -388,12 +393,12 @@
   ],
   [
    "4 No false passes",
-   "0 of 5,030 still pass when broken",
+   "0 of 5,036 still pass when broken",
    "met"
   ],
   [
    "5 Rejected at compile time",
-   "291/291",
+   "294/294",
    "met"
   ],
   [
