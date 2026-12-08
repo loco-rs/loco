@@ -836,6 +836,7 @@ where
                 }
             }
         }
-        self.write_has(record, ops, &inject, join.as_ref(), skip, db).await
+        self.write_has(record, ops, &inject, join.as_ref(), skip, db)
+            .await
     }
 }

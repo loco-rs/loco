@@ -6266,3 +6266,25 @@ assert_eq!(
 `dependent = restrict` is unchanged (`Error::ForeignKeyViolation`, Rails' `DeleteRestrictionError`). On a `through`
 association the check runs on the target rows the join reaches, as for `restrict` (`tests/ag_features.rs` covers it). The relation name is humanized (`line_items` is
 `line items`). Not built: translating the message through I18n (see `i18n-messages` in GAPS-PP).
+
+## 148. Nested entries as targets, and their add callbacks (AG, D392)
+
+`Graph::targets(relation)` lists what a graph holds under a relation, nested entries included. For
+`.nested(Pirate::birds, params)` each entry is an `Attached`: `is_new()` for an entry with no id, `key_text()` for the
+key an entry names (`{ "id": 7, .. }`, as text), `get(Column)` for the values it assigns and
+`marked_for_destruction()` for `_destroy`. A graph holds drafts and reads nothing until it is saved, so there is no
+loaded/not-loaded state (Rails `loaded?`) and no `Graph::loaded`.
+
+```rust,ignore
+let graph = Graph::of(&pirate).nested(Pirate::birds, params);
+for bird in graph.targets(Pirate::birds) {
+    if let Some(id) = bird.key_text() { /* an existing bird, `bird.get(Bird::name)` is its new name */ }
+}
+graph.save(db).await?;
+```
+
+`before_add` / `after_add` of a nested relation run for each **new** entry, entry by entry, and not for an update or a
+destroy entry. Rails runs them while the attributes are assigned; a graph runs nothing until `save`, so here they run
+inside the save, just before the entry is inserted, with `Member::New(values)`. An `Err` from either aborts the whole
+save and nothing is written (`tests/ag_nested_callbacks.rs`). A hook is a plain `fn` with no database handle, so a hook
+that loads the target (Rails' `before_add` doing `birds.to_a`) is not expressible.

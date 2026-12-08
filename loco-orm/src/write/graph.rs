@@ -724,13 +724,6 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         Err(errors)
     }
 
-    /// Whether the target of `relation` is loaded (Rails `association.loaded?`): never, a graph
-    /// holds the drafts it was given and reads nothing until it is saved (D392).
-    #[must_use]
-    pub const fn loaded<R: Relation<Source = M>>(&self, _relation: R) -> bool {
-        false
-    }
-
     /// The records attached under `relation`, oldest first, read back before the save (Rails
     /// `owner.relation.to_a` on a record being built). Each is a typed draft, never a model
     /// value (D93, D264). Nothing is read from the database.
