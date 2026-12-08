@@ -48,15 +48,6 @@ async fn associations__belongs_to_associations__test_should_reload_association_o
 }
 
 #[tokio::test]
-async fn associations__callbacks__test_has_and_belongs_to_many_add_callback() {
-    // Rails L113: association-callbacks
-    if gap("association-callbacks") {
-        return;
-    }
-    unreachable!("known gap: association-callbacks");
-}
-
-#[tokio::test]
 async fn associations__callbacks__test_has_and_belongs_to_many_before_add_called_before_save() {
     // Rails L124: association-callbacks
     if gap("association-callbacks") {

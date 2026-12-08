@@ -4488,10 +4488,16 @@ impl<'a> Generator<'a> {
                 .iter()
                 .map(|(which, f)| {
                     let which = Ident::new(which, f.span());
+                    // `before_add = f` or `before_add = (f, g)`: run in this order.
+                    let list: Vec<&Expr> = match f {
+                        Expr::Tuple(tuple) => tuple.elems.iter().collect(),
+                        single => vec![single],
+                    };
                     quote! {
-                        const #which: ::core::option::Option<
-                            fn(#p::Owner<'_, #model>, #p::Member<'_, #target>) -> #p::Result<()>,
-                        > = ::core::option::Option::Some(#f);
+                        const #which: &'static [fn(
+                            #p::Owner<'_, #model>,
+                            #p::Member<'_, #target>,
+                        ) -> #p::Result<()>] = &[#(#list),*];
                     }
                 })
                 .collect();

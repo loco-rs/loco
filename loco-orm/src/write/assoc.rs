@@ -471,7 +471,7 @@ where
         }
         let built = self.build(new);
         // The add callbacks and the insert are one unit: an `after_add` that fails undoes the row.
-        if R::AFTER_ADD.is_none() {
+        if R::AFTER_ADD.is_empty() {
             return run::<R, E>(self.owner, built, db).await;
         }
         in_tx!(db, run::<R, _>; self.owner, built)
@@ -1329,7 +1329,7 @@ where
             super::graph::after_add::<R>(owner, super::graph::Member::Stored(target))?;
             Ok(joined)
         }
-        if R::AFTER_ADD.is_none() {
+        if R::AFTER_ADD.is_empty() {
             return run::<R, E>(self.owner, target, values, db).await;
         }
         in_tx!(db, run::<R, _>; self.owner, target, values)
@@ -2283,7 +2283,7 @@ where
             Ok(())
         }
         let key = self.key();
-        if R::AFTER_ADD.is_none() {
+        if R::AFTER_ADD.is_empty() {
             return run::<R, E>(self.owner, &hops, &key, targets, db).await;
         }
         in_tx!(db, run::<R, _>; self.owner, &hops, &key, targets)
@@ -2331,7 +2331,7 @@ where
             Ok(n)
         }
         let key = self.key();
-        if R::BEFORE_REMOVE.is_none() && R::AFTER_REMOVE.is_none() {
+        if R::BEFORE_REMOVE.is_empty() && R::AFTER_REMOVE.is_empty() {
             return run::<R, E>(self.owner, &hops, &key, targets, db).await;
         }
         in_tx!(db, run::<R, _>; self.owner, &hops, &key, targets)
@@ -2401,7 +2401,7 @@ where
                 .filter(|k| !seen.contains(*k))
                 .map(|k| k.to_bind())
                 .collect();
-            let gone: Vec<R::Target> = if R::BEFORE_REMOVE.is_some() || R::AFTER_REMOVE.is_some() {
+            let gone: Vec<R::Target> = if !R::BEFORE_REMOVE.is_empty() || !R::AFTER_REMOVE.is_empty() {
                 let keys: Vec<<R::Target as Keyed>::Key> = current.iter().filter(|k| !seen.contains(*k)).cloned().collect();
                 <R::Target as Keyed>::find_many(keys, db).await?
             } else {
@@ -2548,7 +2548,7 @@ where
     R::Target: Keyed + Writable,
     E: Executor,
 {
-    if R::BEFORE_REMOVE.is_none() && R::AFTER_REMOVE.is_none() {
+    if R::BEFORE_REMOVE.is_empty() && R::AFTER_REMOVE.is_empty() {
         return Ok(Vec::new());
     }
     let binds: Vec<Bind> = rows

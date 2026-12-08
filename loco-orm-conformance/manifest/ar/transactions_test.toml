@@ -176,9 +176,9 @@ area = "transactions"
 ruby = "test_rollback_dirty_changes_then_retry_save_on_new_record_with_autosave_association"
 class = "TransactionTest"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D209"
+tags = ["was:na(R18)", "au:was:deferred(autosave)"]
 
 [[test]]
 id = "transactions__test_persisted_in_a_model_with_custom_primary_key_after_failed_save"

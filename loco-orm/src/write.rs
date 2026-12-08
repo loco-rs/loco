@@ -980,8 +980,17 @@ where
     }
     match how {
         Dependent::Delete => {
-            for child in query.all(db).await? {
-                delete_mode::<R::Target, E>(&child, db, really).await?;
+            // The owner's delete takes the children out through the remove callbacks as Rails
+            // does (D209): every `before_remove`, then each delete, then every `after_remove`.
+            let children = query.all(db).await?;
+            for child in &children {
+                graph::before_remove::<R>(source, Member::Stored(child))?;
+            }
+            for child in &children {
+                delete_mode::<R::Target, E>(child, db, really).await?;
+            }
+            for child in &children {
+                graph::after_remove::<R>(source, Member::Stored(child))?;
             }
             Ok(())
         }

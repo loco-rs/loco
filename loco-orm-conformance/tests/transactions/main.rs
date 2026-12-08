@@ -13,5 +13,6 @@ mod transaction_instrumentation;
 mod transaction_isolation;
 /// `transactions_test.rb`: 100 manifest rows, 28 `port`.
 mod transactions;
+mod au_gaps;
 /// Rows D212 re-triaged to `port` + `known_gap`.
 mod up;
