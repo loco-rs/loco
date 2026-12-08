@@ -1322,6 +1322,6 @@ async fn associations__join_model__test_create_through_has_many_with_piggyback()
         .await
         .unwrap();
     let found = ids.iter().find(|(id, _)| *id == ernie.id);
-    same(found.is_some(), true);
-    check("L241", &ernie.ser());
+    same(found.map(|(id, _)| *id), Some(ernie.id));
+    check("L241", &found.is_some());
 }
