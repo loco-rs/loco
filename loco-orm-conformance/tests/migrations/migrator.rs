@@ -467,7 +467,9 @@ async fn migrator__test_migrator_output_when_running_single_migration() {
 // ---- known gaps (D229) -----------------------------------------------------------------
 
 #[tokio::test]
+#[allow(unused_variables)]
 async fn migrator__test_finds_migrations() {
+    let m = Mig::new().await;
     let tree = mig::FixtureTree::new(&["valid"]);
     let one = tree.path("valid");
     let dirs = [one.as_path()];
@@ -480,7 +482,9 @@ async fn migrator__test_finds_migrations() {
 }
 
 #[tokio::test]
+#[allow(unused_variables)]
 async fn migrator__test_finds_migrations_in_subdirectories() {
+    let m = Mig::new().await;
     let tree = mig::FixtureTree::new(&["valid_with_subdirectories"]);
     let one = tree.path("valid_with_subdirectories");
     let dirs = [one.as_path()];
@@ -493,7 +497,9 @@ async fn migrator__test_finds_migrations_in_subdirectories() {
 }
 
 #[tokio::test]
+#[allow(unused_variables)]
 async fn migrator__test_finds_migrations_from_two_directories() {
+    let m = Mig::new().await;
     let tree = mig::FixtureTree::new(&["valid_with_timestamps", "to_copy_with_timestamps"]);
     let (one, two) = (tree.path("valid_with_timestamps"), tree.path("to_copy_with_timestamps"));
     let dirs = [one.as_path(), two.as_path()];
@@ -506,7 +512,9 @@ async fn migrator__test_finds_migrations_from_two_directories() {
 }
 
 #[tokio::test]
+#[allow(unused_variables)]
 async fn migrator__test_finds_migrations_in_numbered_directory() {
+    let m = Mig::new().await;
     let tree = mig::FixtureTree::new(&["10_urban"]);
     let migrations = Migrations::from_dir(tree.path("10_urban")).unwrap_or_else(|e| panic!("from_dir: {e}"));
     let list = migrations.list();
@@ -515,7 +523,9 @@ async fn migrator__test_finds_migrations_in_numbered_directory() {
 }
 
 #[tokio::test]
+#[allow(unused_variables)]
 async fn migrator__test_relative_migrations() {
+    let m = Mig::new().await;
     // `Dir.chdir(MIGRATIONS_ROOT) { MigrationContext.new("valid") }`: a relative path.
     let tree = mig::FixtureTree::new(&["valid"]);
     let here = std::env::current_dir().unwrap_or_else(|e| panic!("cwd: {e}"));

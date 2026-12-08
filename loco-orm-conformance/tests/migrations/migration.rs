@@ -1691,7 +1691,9 @@ async fn migration__test_copying_migrations_without_timestamps() {
 }
 
 #[tokio::test]
+#[allow(unused_variables)]
 async fn migration__test_copying_migrations_without_timestamps_from_2_sources() {
+    let m = Mig::new().await;
     let tree = FixtureTree::new(&["valid", "to_copy", "to_copy2"]);
     let (dest, one, two) = (tree.path("valid"), tree.path("to_copy"), tree.path("to_copy2"));
     let sources = [("bukkits", one.as_path()), ("omg", two.as_path())];
@@ -1721,7 +1723,9 @@ async fn migration__test_copying_migrations_with_timestamps() {
 }
 
 #[tokio::test]
+#[allow(unused_variables)]
 async fn migration__test_copying_migrations_with_timestamps_from_2_sources() {
+    let m = Mig::new().await;
     let tree = FixtureTree::new(&["valid_with_timestamps", "to_copy_with_timestamps", "to_copy_with_timestamps2"]);
     let dest = tree.path("valid_with_timestamps");
     let (one, two) = (tree.path("to_copy_with_timestamps"), tree.path("to_copy_with_timestamps2"));
@@ -1739,7 +1743,9 @@ async fn migration__test_copying_migrations_with_timestamps_from_2_sources() {
 }
 
 #[tokio::test]
+#[allow(unused_variables)]
 async fn migration__test_copying_migrations_with_timestamps_to_destination_with_timestamps_in_future() {
+    let m = Mig::new().await;
     let tree = FixtureTree::new(&["valid_with_timestamps", "to_copy_with_timestamps"]);
     let dest = tree.path("valid_with_timestamps");
     let one = tree.path("to_copy_with_timestamps");
@@ -1768,7 +1774,9 @@ async fn migration__test_copying_migrations_preserving_magic_comments() {
 }
 
 #[tokio::test]
+#[allow(unused_variables)]
 async fn migration__test_skipping_migrations() {
+    let m = Mig::new().await;
     let tree = FixtureTree::new(&["valid_with_timestamps", "to_copy_with_timestamps", "to_copy_with_name_collision"]);
     let dest = tree.path("valid_with_timestamps");
     let (one, two) = (tree.path("to_copy_with_timestamps"), tree.path("to_copy_with_name_collision"));
@@ -1786,7 +1794,9 @@ async fn migration__test_skipping_migrations() {
 }
 
 #[tokio::test]
+#[allow(unused_variables)]
 async fn migration__test_skip_is_not_called_if_migrations_are_from_the_same_plugin() {
+    let m = Mig::new().await;
     let tree = FixtureTree::new(&["valid_with_timestamps", "to_copy_with_timestamps"]);
     let dest = tree.path("valid_with_timestamps");
     let one = tree.path("to_copy_with_timestamps");
@@ -1801,7 +1811,9 @@ async fn migration__test_skip_is_not_called_if_migrations_are_from_the_same_plug
 }
 
 #[tokio::test]
+#[allow(unused_variables)]
 async fn migration__test_copying_migrations_to_non_existing_directory() {
+    let m = Mig::new().await;
     let tree = FixtureTree::new(&["to_copy_with_timestamps"]);
     let dest = tree.path("non_existing");
     let one = tree.path("to_copy_with_timestamps");
@@ -1813,7 +1825,9 @@ async fn migration__test_copying_migrations_to_non_existing_directory() {
 }
 
 #[tokio::test]
+#[allow(unused_variables)]
 async fn migration__test_copying_migrations_to_empty_directory() {
+    let m = Mig::new().await;
     let tree = FixtureTree::new(&["empty", "to_copy_with_timestamps"]);
     let dest = tree.path("empty");
     let one = tree.path("to_copy_with_timestamps");
