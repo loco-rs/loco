@@ -12,6 +12,7 @@ help: the following other types implement trait `CollectionIds<R>`
    | / impl<R> CollectionIds<R> for HasManyOf<'_, R>
    | | where
    | |     R: Owns,
+   | |     R::Source: Keyed + Writable,
    | |     R::Target: Keyed + Writable,
    | |________________________________^ `HasManyOf<'_, R>`
 ...

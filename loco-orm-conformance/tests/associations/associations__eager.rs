@@ -563,11 +563,31 @@ async fn associations__eager__test_loading_with_scope_including_joins() {
 
 #[tokio::test]
 async fn associations__eager__test_loading_association_with_same_table_joins() {
-    // Rails L136: `joins(:favorite_memberships).eager_load(:super_memberships)` reads `memberships` twice; `eager_load` of an aliased target is refused (checked in unit EG)
-    if gap("self-join-alias") {
-        return;
-    }
-    unreachable!("known gap: self-join-alias");
+    // Rails L136: the joined `favorite_memberships` and the eager-loaded `super_memberships` read
+    // `memberships` twice; the eager one is read under Rails' alias (`super_memberships_members`).
+    let cx = Cx::new(FIXTURES_EG).await;
+    let tx = cx.tx().await;
+    let member = EgMember::query().join(EgMember::favorite_memberships).first(&tx).await.unwrap().unwrap();
+    check("L140", &member);
+    check("L141", &relation("SuperMembership", &Ok(member.related(EgMember::super_memberships).all(&tx).await.unwrap())));
+    let preloaded = EgMember::query()
+        .join(EgMember::favorite_memberships)
+        .with(EgMember::super_memberships)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L144", &*preloaded);
+    check("L145", &relation("SuperMembership", &Ok(preloaded.super_memberships().to_vec())));
+    let eager = EgMember::query()
+        .join(EgMember::favorite_memberships)
+        .eager_load(EgMember::super_memberships)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L148", &*eager);
+    check("L149", &relation("SuperMembership", &Ok(eager.super_memberships().to_vec())));
 }
 
 #[tokio::test]

@@ -7,6 +7,7 @@ error[E0277]: the trait bound `(post::title, &str): loco_orm::expr::IntoOrder<Po
    |                   required by a bound introduced by this call
    |
    = help: the following other types implement trait `loco_orm::expr::IntoOrder<S, I>`:
+             `()` implements `loco_orm::expr::IntoOrder<S, ()>`
              `(O1, O2, O3, O4, O5, O6, O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I1, I2, I3, I4, I5, I6, I7, I8)>`
              `(O2, O3, O4, O5, O6, O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I2, I3, I4, I5, I6, I7, I8)>`
              `(O3, O4, O5, O6, O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I3, I4, I5, I6, I7, I8)>`

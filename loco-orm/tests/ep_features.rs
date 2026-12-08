@@ -224,6 +224,8 @@ async fn nested_alias_eager_load(db: &Db) -> Result<()> {
     let sent = std::mem::take(&mut *log.lock().unwrap());
     assert_eq!(sent.len(), 1, "{sent:?}");
     assert!(sent[0].contains("north_items_ep_shops"), "{}", sent[0]);
+    // Rails names the nested link `<plural>_<parent table>`: the parent's table, not its alias.
+    assert!(sent[0].contains("\"ep_tags\" AS \"tags_ep_items\""), "{}", sent[0]);
     let read: Vec<(&str, Vec<&str>, Vec<&str>)> = shops
         .iter()
         .map(|s| {

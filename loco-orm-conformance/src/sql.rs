@@ -57,12 +57,9 @@ impl Sql {
     /// # Panics
     /// When the dialect cannot render the query.
     #[must_use]
-    pub fn of<M: loco_orm::__private::Model, S, L>(
-        query: &loco_orm::Query<M, S, L>,
-        dialect: loco_orm::Dialect,
-    ) -> Self {
+    pub fn of(query: &impl Renders, dialect: loco_orm::Dialect) -> Self {
         let (text, binds) = query
-            .to_sql_with_binds(dialect)
+            .render(dialect)
             .unwrap_or_else(|e| panic!("oracle: cannot render the query: {e}"));
         Self {
             statements: vec![text],
@@ -74,6 +71,33 @@ impl Sql {
     #[must_use]
     pub fn binds_of(&self, i: usize) -> &[Value] {
         self.binds.get(i).map_or(&[], Vec::as_slice)
+    }
+}
+
+/// A query value that renders its statement without running it.
+pub trait Renders {
+    /// The statement and the values bound to its placeholders.
+    ///
+    /// # Errors
+    /// When the dialect cannot render the query.
+    fn render(&self, dialect: loco_orm::Dialect) -> loco_orm::Result<(String, Vec<Value>)>;
+}
+
+impl<M: loco_orm::__private::Model, S, L> Renders for loco_orm::Query<M, S, L> {
+    fn render(&self, dialect: loco_orm::Dialect) -> loco_orm::Result<(String, Vec<Value>)> {
+        self.to_sql_with_binds(dialect)
+    }
+}
+
+impl<S, T> Renders for loco_orm::Select<S, T> {
+    fn render(&self, dialect: loco_orm::Dialect) -> loco_orm::Result<(String, Vec<Value>)> {
+        self.to_sql_with_binds(dialect)
+    }
+}
+
+impl<S, M> Renders for loco_orm::Grouped<S, M> {
+    fn render(&self, dialect: loco_orm::Dialect) -> loco_orm::Result<(String, Vec<Value>)> {
+        self.to_sql_with_binds(dialect)
     }
 }
 

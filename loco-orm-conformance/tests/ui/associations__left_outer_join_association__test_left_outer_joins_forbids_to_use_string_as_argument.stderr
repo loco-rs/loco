@@ -1,16 +1,12 @@
 error[E0277]: the trait bound `&str: Relation` is not satisfied
-  --> tests/ui/associations__left_outer_join_association__test_left_outer_joins_forbids_to_use_string_as_argument.rs:12:31
+  --> tests/ui/associations__left_outer_join_association__test_left_outer_joins_forbids_to_use_string_as_argument.rs:12:21
    |
 12 |     Author::query().left_join("LEFT OUTER JOIN \"posts\" ON \"posts\".\"user_id\" = \"users\".\"id\"").all(db).await
-   |                     --------- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `Relation` is not implemented for `&str`
-   |                     |
-   |                     required by a bound introduced by this call
+   |                     ^^^^^^^^^ the trait `Relation` is not implemented for `&str`
    |
-note: required by a bound in `Query::<M, S, L>::left_join`
+help: the trait `loco_orm::query::JoinArg<S, ()>` is implemented for `()`
   --> $WORKSPACE/loco-orm/src/query.rs
    |
-   |     pub fn left_join<R, I>(mut self, _relation: R) -> Query<M, S::Plus<Opt<R::Target>>, L>
-   |            --------- required by a bound in this associated function
-   |     where
-   |         R: Relation,
-   |            ^^^^^^^^ required by this bound in `Query::<M, S, L>::left_join`
+   | impl<S> JoinArg<S, ()> for () {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: required for `&str` to implement `loco_orm::query::JoinArg<Author, loco_orm::query::JoinRel<_>>`

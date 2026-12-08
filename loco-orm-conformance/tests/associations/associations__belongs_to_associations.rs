@@ -13,7 +13,7 @@ use loco_orm_conformance::ar::pl::{PlComment, PlCommentAuthor};
 use loco_orm_conformance::ar::assoc::e3::{self, EAddress, EAuthor, PkAuthor, PkClient, PkReply};
 use loco_orm_conformance::schema::e::Essay;
 use loco_orm_conformance::ar::assoc::b2::{BReply, BTopic};
-use loco_orm_conformance::ar::assoc::i2::{Reply, Topic};
+use loco_orm_conformance::ar::assoc::i2::{Reply, SillyReply, Topic};
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :accounts, :companies, ... :cpk_books` (`belongs_to_associations_test.rb:44`).
@@ -671,11 +671,18 @@ async fn associations__belongs_to_associations__test_belongs_to_counter_when_upd
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_counter_cache() {
-    // Rails L986: counter-cache-size
-    if gap("counter-cache-size") {
-        return;
-    }
-    unreachable!("known gap: counter-cache-size");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = Topic::new().title("Zoom-zoom-zoom").create(&tx).await.unwrap();
+    check("L988", &topic.replies_count.unwrap_or(0));
+    let reply = Reply::new().title("re: zoom").create(&tx).await.unwrap();
+    reply.assoc(Reply::topic).set(&topic, &tx).await.unwrap();
+    let mut topic = topic.reload(&tx).await.unwrap();
+    check("L994", &topic.replies_count);
+    check("L995", &topic.assoc(Topic::replies).size(&tx).await.unwrap());
+    // `topic[:replies_count] = 15`: the in-memory counter, no write.
+    topic.replies_count = Some(15);
+    check("L998", &topic.assoc(Topic::replies).size(&tx).await.unwrap());
 }
 
 #[tokio::test]
@@ -700,11 +707,17 @@ async fn associations__belongs_to_associations__test_concurrent_counter_cache_do
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_custom_counter_cache() {
-    // Rails L1042: counter-cache-size
-    if gap("counter-cache-size") {
-        return;
-    }
-    unreachable!("known gap: counter-cache-size");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let reply = Reply::new().title("re: zoom").create(&tx).await.unwrap();
+    check("L1044", &reply.replies_count.unwrap_or(0));
+    let silly = SillyReply::new().title("gaga").create(&tx).await.unwrap();
+    silly.assoc(SillyReply::reply).set(&reply, &tx).await.unwrap();
+    let mut reply = reply.reload(&tx).await.unwrap();
+    check("L1050", &reply.replies_count);
+    check("L1051", &reply.assoc(Reply::replies).size(&tx).await.unwrap());
+    reply.replies_count = Some(17);
+    check("L1054", &reply.assoc(Reply::replies).size(&tx).await.unwrap());
 }
 
 #[tokio::test]

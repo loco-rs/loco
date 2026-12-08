@@ -28,6 +28,7 @@ use crate::error::{Error, Result};
 use crate::exec::{Deferred, Executor, MultiStatement, Suits};
 use crate::expr::{AssignExpr, Operand};
 use crate::model::{key_filter, Column, Draft, Keyed, Model, Morph, Op, Writable};
+use crate::query::Projection;
 use crate::scope::Within;
 use crate::types::{Bind, LogicalType, NotNull, SqlType, Timestamp};
 use dirty::{AttributeChange, ColumnRef, Saved};
@@ -706,6 +707,7 @@ where
         rows: vec![binds],
         conflict: None,
         returning: column_names::<M>(),
+        returning_exprs: Vec::new(),
     };
     let statement = crate::render::insert(&ast, db.dialect())?;
     let rows = db.__fetch(statement).await?;
@@ -1382,12 +1384,17 @@ async fn settle_with<M: Model, E: Executor, K: callbacks::Interleaved<M>>(
 fn defer_settled<M: Model, E: Executor>(record: &M, op: Op, db: &E) -> Result<()> {
     let shared = std::sync::Arc::new(record.clone());
     let (committed, undone) = (shared.clone(), shared.clone());
+    let identity = record.__key_bind().map(|(_, key)| format!("{key:?}"));
     let mut deferred = Deferred::new(
-        move || committed.__after_commit(op),
-        move || undone.__after_rollback(op),
+        op,
+        move |op| committed.__after_commit(op),
+        move |op| undone.__after_rollback(op),
     );
+    if let Some(key) = identity {
+        deferred = deferred.of(std::any::TypeId::of::<M>(), key);
+    }
     if M::__chain().is_some_and(callbacks::Chain::has_before_commit) {
-        deferred = deferred.before(move || shared.__before_commit(op));
+        deferred = deferred.before(move |op| shared.__before_commit(op));
     }
     db.__defer(deferred)
 }
@@ -1429,6 +1436,7 @@ where
         rows: vec![binds],
         conflict: None,
         returning: Vec::new(),
+        returning_exprs: Vec::new(),
     };
     db.__execute(crate::render::insert(&ast, db.dialect())?)
         .await
@@ -1557,6 +1565,7 @@ pub(crate) fn plan_statements<M: Model>(
                     columns,
                     rows: vec![binds],
                     returning: returning.to_vec(),
+                    returning_exprs: Vec::new(),
                 },
                 explicit,
             )),
@@ -1663,6 +1672,29 @@ impl<M: Writable> InsertMany<M> {
         let columns = column_names::<M>();
         let asts = self.statements(db.now(), bind_limit(dialect), &columns)?;
         fetch_asts(asts, db, |row| M::__from_row(row, 0)).await
+    }
+}
+
+impl<M: Writable> InsertMany<M> {
+    /// Insert the rows and return expressions over what was stored, in input order
+    /// (`INSERT … RETURNING UPPER("name")`; Rails `returning: Arel.sql("UPPER(name) as name")`).
+    /// `projection` is one expression or a tuple of them, as in `Query::select`.
+    ///
+    /// # Errors
+    /// Any database error; a chunked run on a pool is all or nothing.
+    pub async fn returning_with<P, I, E>(self, projection: P, db: &E) -> Result<Vec<P::Output>>
+    where
+        P: Projection<M, I>,
+        E: Executor + Suits<MultiStatement>,
+    {
+        let dialect = db.dialect();
+        let mut nodes = Vec::new();
+        projection.nodes(&mut nodes);
+        let mut asts = self.statements(db.now(), bind_limit(dialect), &[])?;
+        for ast in &mut asts {
+            ast.returning_exprs.clone_from(&nodes);
+        }
+        fetch_asts(asts, db, |row| P::decode(row, &mut 0)).await
     }
 }
 
@@ -2344,7 +2376,7 @@ impl<M: Writable> Changes<M, ManyRows> {
             }
         }
         let notes = query.annotations.clone();
-        let never = query.filter.as_ref().and_then(Node::truth) == Some(false);
+        let never = query.none || query.filter.as_ref().is_some_and(Node::matches_nothing);
         // Joins alone (no limit, offset or grouping) are written as Rails does: `UPDATE t AS
         // alias SET .. FROM t JOIN .. WHERE .. AND t.key = alias.key`, so a SET value can read
         // a joined table (D175).
@@ -2359,7 +2391,6 @@ impl<M: Writable> Changes<M, ManyRows> {
             && query.ctes.is_empty()
             && M::COLUMNS.iter().any(|column| column.primary_key))
         .then(|| (*query).clone());
-        let filter = bulk_filter::<M>(*query, "update_all", db.dialect())?;
         if sets.is_empty() && !touch_only {
             // Rails: `update_all({})` is `ArgumentError`, whatever the relation holds.
             return Err(Error::Configuration(
@@ -2367,8 +2398,11 @@ impl<M: Writable> Changes<M, ManyRows> {
             ));
         }
         if never {
+            // Rails `return 0 if @none`: before the statement is built, so a `distinct`, CTE or
+            // set operation cannot turn it into `Unsupported`.
             return Ok(0);
         }
+        let filter = bulk_filter::<M>(*query, "update_all", db.dialect())?;
         let moment = time.unwrap_or_else(|| db.now());
         for column in extra.iter().copied() {
             if !sets.iter().any(|(name, _)| *name == column) {
@@ -2903,11 +2937,11 @@ async fn delete_matching_mode<M: Model, E: Executor>(
 ) -> Result<u64> {
     db.__report(&query.reports)?;
     let notes = query.annotations.clone();
-    let never = query.filter.as_ref().and_then(Node::truth) == Some(false);
-    let filter = bulk_filter::<M>(query, "delete_all", db.dialect())?;
+    let never = query.none || query.filter.as_ref().is_some_and(Node::matches_nothing);
     if never {
         return Ok(0);
     }
+    let filter = bulk_filter::<M>(query, "delete_all", db.dialect())?;
     let statement = match M::SOFT_DELETE.filter(|_| !force) {
         Some(marker) => {
             let mut sets = soft_sets::<M>(marker, db.now());

@@ -427,6 +427,33 @@ where
 }
 
 
+/// The owner's count column a `has_many(.., counter_cache = col)` keeps by itself (Rails
+/// `has_many_association.rb` `update_counter`): `None` when the relation names none, is
+/// `active = false`, or the child's own `belongs_to` counter already moves that column
+/// (`inverse_updates_counter_cache?`), which would count each row twice.
+fn owner_counter<R: Relation>() -> Option<&'static str> {
+    let column = R::counter_cache().filter(|_| R::COUNTER_ACTIVE)?;
+    let moved = <R::Target as Model>::__counted_parents()
+        .iter()
+        .any(|(table, name)| *table == column.table() && *name == column.name());
+    (!moved).then(|| column.name())
+}
+
+/// Move the owner's counter of a `has_many` by `by` rows (see [`owner_counter`]).
+async fn move_owner_counter<R, E>(owner: &R::Source, by: i64, db: &E) -> Result<()>
+where
+    R: Owns,
+    R::Source: Keyed + Writable,
+    R::Target: Keyed + Writable,
+    E: Executor,
+{
+    if let (Some(column), true) = (owner_counter::<R>(), by != 0) {
+        let key = owner.key();
+        super::counters::bump::<R::Source, E>(column, by, &key, db).await?;
+    }
+    Ok(())
+}
+
 /// Report a deprecated association's method (`create_deprecated_bulb`, `deprecated_tire_ids=`).
 fn report_method<R: Relation, E: Executor>(db: &E, kind: crate::ast::MethodKind) -> Result<()> {
     db.__report(&crate::load::uses_of_type::<R>(crate::ast::UseContext::Method(kind)))
@@ -449,6 +476,7 @@ impl<'a, R: Relation> HasManyOf<'a, R> {
 impl<R> HasManyOf<'_, R>
 where
     R: Owns,
+    R::Source: Keyed + Writable,
     R::Target: Keyed + Writable,
 {
     fn key(&self) -> R::Key {
@@ -472,6 +500,7 @@ where
         async fn run<R, E>(owner: &R::Source, built: Built<R::Target>, db: &E) -> Result<R::Target>
         where
             R: Owns,
+            R::Source: Keyed + Writable,
             R::Target: Keyed + Writable,
             E: Executor,
         {
@@ -479,12 +508,14 @@ where
             super::scope_defaults::<R::Target>(&mut values);
             super::graph::before_add::<R>(owner, super::graph::Member::New(super::graph::NewValues::of(&values)))?;
             let made = insert_in::<R::Target, E>(values, db).await?;
+            move_owner_counter::<R, E>(owner, 1, db).await?;
             super::graph::after_add::<R>(owner, super::graph::Member::Stored(&made))?;
             Ok(made)
         }
         let built = self.build(new);
-        // The add callbacks and the insert are one unit: an `after_add` that fails undoes the row.
-        if R::AFTER_ADD.is_empty() {
+        // The add callbacks, the insert and the owner's counter are one unit: an `after_add`
+        // that fails undoes the row, and the counter moves with it.
+        if R::AFTER_ADD.is_empty() && owner_counter::<R>().is_none() {
             return run::<R, E>(self.owner, built, db).await;
         }
         in_tx!(db, run::<R, _>; self.owner, built)
@@ -607,12 +638,14 @@ where
             db: &E,
         ) -> Result<Vec<R::Target>>
         where
-            R: Relation,
+            R: Owns,
+            R::Source: Keyed + Writable,
             R::Target: Keyed + Writable,
             E: Executor,
         {
             let found = members::<R, E>(key, keys, db).await?;
             leave::<R, E>(owner, &found, how, db).await?;
+            move_owner_counter::<R, E>(owner, -(found.len() as i64), db).await?;
             Ok(found)
         }
         let key = self.key();
@@ -630,8 +663,9 @@ where
             Some(Dependent::Delete | Dependent::DeleteAll) => Dependent::DeleteAll,
             _ => Dependent::Nullify,
         };
-        if <R::Target as Model>::COUNTS {
-            // A child that keeps a counter cache on its owner moves it: one row at a time.
+        if <R::Target as Model>::COUNTS || owner_counter::<R>().is_some() {
+            // A child that keeps a counter cache on its owner moves it, and so does a
+            // `has_many` that names the column itself: one row at a time.
             return self.delete_all(how, db).await;
         }
         let key = self.key();
@@ -900,6 +934,29 @@ where
         }
         let key = self.key();
         in_tx!(db, run::<R, _>; &key)
+    }
+
+    /// [`clear`](Self::clear) for an owner that already holds its target (`firm.account`
+    /// loaded): `held` is that target (`None`: loaded, and there is none). No read of the
+    /// current target is sent; with none held nothing is sent at all (Rails `replace(nil)`
+    /// over a loaded target, D252). Answers whether there was one.
+    pub async fn clear_over<E>(&self, held: Option<&R::Target>, db: &E) -> Result<bool>
+    where
+        E: Executor + Suits<<R::Target as Model>::Write>,
+    {
+        let Some(held) = held else {
+            return Ok(false);
+        };
+        async fn run<R, E>(held: &R::Target, db: &E) -> Result<bool>
+        where
+            R: Owns,
+            R::Target: Keyed + Writable,
+            E: Executor,
+        {
+            remove_children::<R, E>(&one_hop::<R>(), std::slice::from_ref(held), R::DEPENDENT, db).await?;
+            Ok(true)
+        }
+        in_tx!(db, run::<R, _>; held)
     }
 }
 
@@ -2009,6 +2066,7 @@ where
 impl<R> HasManyOf<'_, R>
 where
     R: Owns,
+    R::Source: Keyed + Writable,
     R::Target: Keyed + Writable,
 {
     /// The first child, or a new one made from `new` (`comments.first_or_create`).
@@ -2050,18 +2108,32 @@ where
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
-        async fn run<R, E>(key: &R::Key, how: Dependent, db: &E) -> Result<u64>
+        async fn run<R, E>(owner: &R::Source, key: &R::Key, how: Dependent, db: &E) -> Result<u64>
         where
-            R: Relation,
+            R: Owns,
+            R::Source: Keyed + Writable,
             R::Target: Keyed + Writable,
             E: Executor,
         {
+            // Nothing to run per row (no counters on the child, no remove callbacks): one
+            // `DELETE .. WHERE fk = ?` without loading the members (Rails `delete_all` on an
+            // unloaded collection), then one counter UPDATE by the rows deleted.
+            if how == Dependent::DeleteAll
+                && (owner_counter::<R>().is_some() || !<R::Target as Model>::COUNTS)
+                && R::BEFORE_REMOVE.is_empty()
+                && R::AFTER_REMOVE.is_empty()
+            {
+                let n = crate::write::delete_matching::<R::Target, E>(related_query::<R>(key).into_ast(), db).await?;
+                move_owner_counter::<R, E>(owner, -(n as i64), db).await?;
+                return Ok(n);
+            }
             let found = members::<R, E>(key, None, db).await?;
             remove_children::<R, E>(&one_hop::<R>(), &found, Some(how), db).await?;
+            move_owner_counter::<R, E>(owner, -(found.len() as i64), db).await?;
             Ok(found.len() as u64)
         }
         let key = self.key();
-        in_tx!(db, run::<R, _>; &key, how)
+        in_tx!(db, run::<R, _>; self.owner, &key, how)
     }
 }
 
@@ -2148,6 +2220,7 @@ pub(super) async fn habtm_link<E: Executor>(
         rows: targets.into_iter().map(|t| vec![owner.clone(), t]).collect(),
         conflict: None,
         returning: Vec::new(),
+        returning_exprs: Vec::new(),
     };
     db.__execute(crate::render::insert(&ast, db.dialect())?).await?;
     Ok(())
@@ -2545,6 +2618,7 @@ pub trait CollectionIds<R: Relation>: Send + Sync {
 impl<R> CollectionIds<R> for HasManyOf<'_, R>
 where
     R: Owns,
+    R::Source: Keyed + Writable,
     R::Target: Keyed + Writable,
 {
     fn __set_ids<E: Executor>(

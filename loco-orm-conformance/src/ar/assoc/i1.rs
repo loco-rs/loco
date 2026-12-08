@@ -9,7 +9,8 @@
 //!   has none either (the test only reflects). Nothing here reads or writes it.
 //! - `Club::sponsor`, `Club::memberships` and `Sponsor::sponsor_club` declare no inverse, as in
 //!   the Rails models they stand for.
-//! - Polymorphic inverses are not declared (GAPS-PP `inverse-of-polymorphic`).
+//! - An `as =` relation (`Human#polymorphic_face`) answers `has_inverse` (Rails finds the
+//!   polymorphic `belongs_to` itself, D264); a `#[morph_to]` field and a `through` relation do not.
 #![allow(missing_docs)]
 
 use loco_orm::prelude::*;
@@ -34,6 +35,8 @@ pub fn reflection(info: Option<RelationInfo>) -> serde_json::Value {
 #[has_one(face: Face, foreign_key = human_id, inverse_of = human)]
 #[has_many(interests: Interest, foreign_key = human_id, inverse_of = human)]
 #[has_one(mixed_case_monkey: MixedCaseMonkey, foreign_key = human_id, inverse_of = human)]
+#[has_one(polymorphic_face: Face, as = polymorphic_human)]
+#[has_one(polymorphic_face_without_inverse: Face, as = poly_human_without_inverse)]
 pub struct Human {
     pub id: Id<Human>,
     pub name: Option<String>,
@@ -47,6 +50,17 @@ pub struct Face {
     pub id: Id<Face>,
     pub description: Option<String>,
     pub human_id: Option<Id<Human>>,
+    /// `belongs_to :poly_human_without_inverse, polymorphic: true`, the `as:` side of
+    /// `Human#polymorphic_face_without_inverse`.
+    #[morph_to(Human)]
+    pub poly_human_without_inverse: Option<FacePolyHumanWithoutInverse>,
+    /// `belongs_to :polymorphic_human, polymorphic: true, inverse_of: :polymorphic_face`.
+    #[morph_to(Human)]
+    pub polymorphic_human: Option<FacePolymorphicHuman>,
+    /// `belongs_to :puzzled_polymorphic_human, polymorphic: true, inverse_of:
+    /// :puzzled_polymorphic_face`, an inverse no class declares (reading it is fine).
+    #[morph_to(Human)]
+    pub puzzled_polymorphic_human: Option<FacePuzzledPolymorphicHuman>,
 }
 crate::ser_model!(Face);
 
@@ -157,6 +171,7 @@ crate::ser_model!(Room);
 #[model(table = "clubs")]
 #[has_one(sponsor: Sponsor, foreign_key = club_id)]
 #[has_many(memberships: Membership, foreign_key = club_id)]
+#[has_many(members: IMember, through = memberships, source = member)]
 pub struct Club {
     pub id: Id<Club>,
     pub name: Option<String>,
@@ -175,8 +190,18 @@ crate::ser_model!(Sponsor);
 /// `memberships` (`membership.rb`), the key and the club.
 #[model(table = "memberships")]
 #[belongs_to(club: Club)]
+#[belongs_to(member: IMember)]
 pub struct Membership {
     pub id: Id<Membership>,
     pub club_id: Option<Id<Club>>,
+    pub member_id: Option<Id<IMember>>,
 }
 crate::ser_model!(Membership);
+
+/// `members` (`member.rb`), only as the target of `Club#members`.
+#[model(table = "members")]
+pub struct IMember {
+    pub id: Id<IMember>,
+    pub name: Option<String>,
+}
+crate::ser_model!(IMember);

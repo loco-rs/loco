@@ -203,7 +203,7 @@ pub(crate) fn prec<D: SqlDialect>(node: &Node) -> Prec {
         Node::Column { .. } | Node::AliasRef(_) | Node::Key(_) | Node::Cast(..) | Node::Row(_) => {
             Prec::Atom
         }
-        Node::Bind(_) => Prec::Atom,
+        Node::Bind(_) | Node::NoRows => Prec::Atom,
         Node::Const(_)
         | Node::BitNot(_)
         | Node::Between { .. }
@@ -548,6 +548,10 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
         Node::Bind(bind) => bind_atom(out, bind),
         Node::Const(value) => {
             out.push(if *value { "TRUE" } else { "FALSE" });
+            Ok(())
+        }
+        Node::NoRows => {
+            out.push("(1=0)");
             Ok(())
         }
         // SQLite has no XOR operator: the bits of either side less the bits of both.

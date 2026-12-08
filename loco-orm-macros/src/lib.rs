@@ -3536,6 +3536,51 @@ impl<'a> Generator<'a> {
                 }
             }
         });
+        let counted_parents: Vec<Tokens> = self
+            .relations
+            .iter()
+            .filter(|relation| relation.kind == RelationKind::BelongsTo)
+            .filter_map(|relation| {
+                let column = relation.counter_cache.as_ref()?;
+                let target = &relation.target;
+                Some(vec![quote! {
+                    (
+                        <#target as #p::Model>::TABLE,
+                        #p::counter_column::<#target, _>(<#target>::#column),
+                    )
+                }])
+            })
+            .chain(self.fields.iter().filter_map(|field| {
+                // `#[morph_to(.., counter_cache = col)]` moves `col` on every target it can point at.
+                let FieldKind::Morph(morph) = &field.kind else {
+                    return None;
+                };
+                let column = morph.counter_cache.as_ref()?;
+                Some(
+                    morph
+                        .targets
+                        .iter()
+                        .map(|target| {
+                            let ty = &target.ty;
+                            quote! {
+                                (
+                                    <#ty as #p::Model>::TABLE,
+                                    #p::counter_column::<#ty, _>(<#ty>::#column),
+                                )
+                            }
+                        })
+                        .collect::<Vec<_>>(),
+                )
+            }))
+            .flatten()
+            .collect();
+        let counted_fn = (!counted_parents.is_empty()).then(|| {
+            quote! {
+                fn __counted_parents() -> ::std::vec::Vec<(&'static str, &'static str)> {
+                    ::std::vec![#(#counted_parents),*]
+                }
+            }
+        });
         let counts = (!counting.is_empty()).then(|| {
             quote! {
                 const COUNTS: bool = true;
@@ -4131,6 +4176,7 @@ impl<'a> Generator<'a> {
                 #address
                 #touches
                 #counts
+                #counted_fn
                 #depends
                 #depends_after
                 type Loaded<L: #p::LoadSet<Self>> = #loaded<L>;
@@ -4340,6 +4386,15 @@ impl<'a> Generator<'a> {
                 }
                 FieldKind::Morph(morph) => {
                     items.push(self.morph_marker(field, morph));
+                    // A polymorphic `belongs_to` declares no `inverse_of` (Rails' own
+                    // `has_inverse?` is false for it): the marker answers the reflection.
+                    items.push(quote! {
+                        impl #p::Reflected for #ident {
+                            fn __has_inverse(&self) -> bool {
+                                false
+                            }
+                        }
+                    });
                     let marker = format_ident!("__{}_is_set", ident.unraw());
                     let message = format!(
                         "cannot create `{model_name}`: required column `{module}::{}` (`{}`) is not set",
@@ -4925,12 +4980,16 @@ impl<'a> Generator<'a> {
                 (RelationKind::HasMany, _) => "has_many",
                 (RelationKind::Habtm, _) => "has_and_belongs_to_many",
             };
-            let inv = if let Some(inverse) = &relation.inverse_of {
-                if relation.through.is_some() || relation.morph_as.is_some() {
+            let inv = if relation.morph_as.is_some() && relation.through.is_none() {
+                // An `as =` relation: Rails finds the inverse by itself (the target's polymorphic
+                // `belongs_to`), and an `inverse_of` written on it names the same one (D264).
+                quote!(#p::PolymorphicInverse)
+            } else if let Some(inverse) = &relation.inverse_of {
+                if relation.through.is_some() {
                     return Err(Error::new(
                         inverse.span(),
-                        "`inverse_of` does not combine with `through` or `as`: a through or \
-                         polymorphic relation has no single row to hand back (D110)",
+                        "`inverse_of` does not combine with `through`: a through relation has \
+                         no single row to hand back (D110)",
                     ));
                 }
                 let Some(target_module) = module_of(target) else {

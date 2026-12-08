@@ -5451,9 +5451,9 @@ let found = Post::filter(Post::title.eq("a")).first(&db).await?;   // loaded too
 
 `Model::query()`, `filter()` and `none()` start from the list. `Model::all`, `first`, `find_by`, `count`, `exists`,
 `paginate` and `ids` start from the plain query and return plain rows: they skip the list. `Post::unscoped()` and
-`query().without_loads()` read the rows alone (Rails `unscoped` / `unscope(:includes)`), and the
+`query().unscope_loads()` read the rows alone (Rails `unscoped` / `unscope(:includes)`), and the
 type has no accessor then. `with(..)` adds a relation to the default ones; naming one twice does
-not compile. `unscope(Clause::..)` never removes the list (it is in the type); `without_loads()` does. The relation is a preload (a second statement), as `includes` is without a
+not compile. `unscope(Clause::..)` never removes the list (it is in the type); `unscope_loads()` does. The relation is a preload (a second statement), as `includes` is without a
 reference; the names are identifiers of relations of the same model, never strings.
 
 **A default scope may join.** `requery` turns the joined query back into a query of the model:
@@ -5735,6 +5735,11 @@ Assigning the held record sends nothing. Any other record replaces the held one 
 record is written. `set` is the same assignment for an owner that holds nothing: it reads the
 current target first.
 
+`clear_over(held, db)` is `firm.account = nil` over a held target: with `Some(&held)` the relation's
+`dependent` runs on that one record (`delete` here destroys it, so its `before_delete_in` runs inside
+the same transaction) and no `SELECT` of the target is sent; with `None` nothing is sent and the
+answer is `false`. `before_delete_in` only reads (`E: Executor`): a write there does not compile.
+
 **A hook that reads before a delete.** `Callbacks::before_delete_in(&self, db)` is `before_delete`
 with the executor the delete runs on, so a hook can look at the record's associations (Rails
 `before_destroy { raise unless students.empty? }`). An `Err` stops the delete; it runs after
@@ -5764,6 +5769,16 @@ let eager = Post::query().with(Post::special_comments.unscoped()).all(db).await?
 
 The STI `type IN (...)` condition and the soft-delete term stay; only the target's `default_scope` filter comes off. `join_unscoped` is always an `INNER` join: there is no `left_join_unscoped`. `tests/t3_features.rs` (`unscoped_association`) runs this on SQLite and Postgres.
 
+### 140.5 Collection counters and commit-callback dedupe (AW round 3)
+
+A `has_many` with `counter_cache = col` now moves the owner's counter on `create` (+1), `delete` /
+`destroy` (-n), `clear` and `delete_all(Dependent::DeleteAll)` (-n; with no child hook that needs the
+rows this is one `DELETE` and one `UPDATE`). When the child's own `belongs_to` or `morph_to` already keeps the same
+column, only that side moves it (Rails `inverse_updates_counter_cache?`). `push` of a stored child is
+not wired yet. Inside a transaction, writes to one record (same model, same key) from separate instances run their
+`after_commit` / `before_commit` callbacks once, for the last instance: a create followed by an
+update is one `Create` hearing the final state, and a delete wins over any other op.
+
 ## 144. Write SQL, touches and the remaining STI rows (D262)
 
 **`remove_column` and indexes (D263).** `remove_column` drops every index that contains the column, on SQLite as on PostgreSQL. Rails' SQLite adapter keeps the index on the remaining columns under its old name; here a migration means one schema on both.
@@ -5772,7 +5787,7 @@ The STI `type IN (...)` condition and the soft-delete term stay; only the target
 
 **Unbounded decimals.** `t.decimal_unbounded("value_of_e")` declares `numeric` (PostgreSQL) / `decimal` (SQLite) with no precision and scale, and a model declares the column as `Option<Decimal>`.
 
-**Queued parent touches.** In a transaction (a `Db::transaction` closure, a `transaction` block or a `begin_savepoint` guard) the `UPDATE` of a `belongs_to(touch)` parent is queued (Rails `touch_later`): several writes that touch one parent send one `UPDATE` before the outer commit, for a parent with no callbacks. A test harness's fixture transaction sends it with the write. Touches that name different columns are one `UPDATE` with their union and the latest stamp, and a parent deleted in the transaction is not touched.
+**Queued parent touches.** In a transaction (a `Db::transaction` closure, a `transaction` block or a `begin_savepoint` guard) the `UPDATE` of a `belongs_to(touch)` parent is queued (Rails `touch_later`): several writes that touch one parent send one `UPDATE` before the outer commit, for a parent with no callbacks. A test harness's fixture transaction sends it with the write. Touches that name different columns are one `UPDATE` with their union and the latest stamp, and a parent deleted in the transaction is not touched. Inside the block the parent still reads its old stamp (`invoice.reload(&block)`), and the `UPDATE` goes out when the block commits; a parent with callbacks of its own is touched at once (SPEC §12 row 45).
 
 **Counter and touch in one `UPDATE`.** `belongs_to(topic, counter_cache = replies_count, touch)` (and `#[morph_to(.., counter_cache = c, touch = col)]`) keeps the count, the stamps and the lock in one statement: `UPDATE cars SET wheels_count = COALESCE(wheels_count, 0) + 1, lock_version = COALESCE(lock_version, 0) + 1, updated_at = ?, wheels_owned_at = ? WHERE id = ?`. A wheel update that does not move its car (`size = 42`) touches alone, as before; moving the reference counts and stamps both cars, one `UPDATE` each.
 
@@ -5806,6 +5821,9 @@ let shop = graph.save(db).await?;
 # let _ = shop;
 # Ok(()) }
 ```
+
+A draft that Rails would `mark_for_destruction` is `Graph::create(shape).mark_for_destruction()` (a stored record is `Destroy(record)`): it is not validated, does not count and is never written. `graph.validate_presence_of(Boy::face)` and `validate_absence_of(Boy::interests)` are `validates_presence_of` / `validates_absence_of` over what is attached, marked ones left out.
+
 ## 146. Precision and the attributes API (VI, D266)
 
 **Precision.** `#[column(precision = n)]` (n at most 6) is Rails' `precision: n` on a `datetime`/`time` column: the

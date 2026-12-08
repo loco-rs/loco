@@ -20,6 +20,8 @@ pub enum WhichTopic {
     UniqueReply,
     #[stored("SpecialTopic")]
     SpecialTopic,
+    #[stored("SillyReply")]
+    SillyReply,
 }
 
 macro_rules! topic {
@@ -57,7 +59,15 @@ topic! {
     /// `Reply < Topic`: `belongs_to :topic, foreign_key: "parent_id", counter_cache: true`.
     #[model(table = "topics", sti(column = type_, kinds = [WhichTopic::Reply], within = [Topic]))]
     #[belongs_to(topic: Topic, foreign_key = parent_id, counter_cache = replies_count)]
+    #[has_many(replies: SillyReply, foreign_key = parent_id, counter_cache = replies_count)]
     Reply, Topic, WhichTopic
+}
+
+topic! {
+    /// `SillyReply < Topic`: `belongs_to :reply, foreign_key: "parent_id", counter_cache: :replies_count`.
+    #[model(table = "topics", sti(column = type_, kinds = [WhichTopic::SillyReply], within = [Topic]))]
+    #[belongs_to(reply: Reply, foreign_key = parent_id, counter_cache = replies_count)]
+    SillyReply, Reply, WhichTopic
 }
 
 topic! {

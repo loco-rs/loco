@@ -47,6 +47,32 @@ pub struct LivePost {
     pub title: String,
 }
 
+/// `APPLIED` is process-wide and tests run in parallel threads: every test that reads it holds
+/// this lock for its whole body.
+static COUNTER_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+static APPLIED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+fn counting(q: Query<Note>) -> Query<Note> {
+    let n = APPLIED.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+    q.filter(Note::id.eq(Id::new(i64::try_from(n).unwrap())))
+}
+
+/// `Comment` whose default scope counts how often it is applied.
+#[model(table = "sc_comments", default_scope = counting)]
+pub struct Note {
+    pub id: Id<Note>,
+    pub post_id: Id<NotedPost>,
+    pub body: String,
+}
+
+#[model(table = "sc_posts")]
+#[has_many(notes: Note, foreign_key = post_id)]
+pub struct NotedPost {
+    pub id: Id<NotedPost>,
+    pub title: String,
+}
+
 const SQLITE_DDL: [&str; 2] = [
     "CREATE TABLE sc_posts (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL)",
     "CREATE TABLE sc_comments (id INTEGER PRIMARY KEY AUTOINCREMENT, post_id INTEGER NOT NULL, body TEXT NOT NULL)",
@@ -80,12 +106,56 @@ fn a_default_scope_that_joins_renders_the_join_and_its_condition() {
 }
 
 #[test]
+fn a_default_scope_is_applied_once_per_read_and_comes_before_the_owner_key() {
+    use std::sync::atomic::Ordering;
+    let _guard = COUNTER_LOCK.lock().unwrap();
+    APPLIED.store(0, Ordering::SeqCst);
+    let owner = NotedPost {
+        id: Id::new(7),
+        title: String::new(),
+    };
+    for (n, dialect) in [(1, Dialect::Sqlite), (2, Dialect::Postgres)] {
+        let sql = owner.related(NotedPost::notes).to_sql(dialect).unwrap();
+        let applied = APPLIED.load(Ordering::SeqCst);
+        assert_eq!(applied, n, "{dialect:?}: {sql}");
+        // Rails: the target's default scope, then the owner's key.
+        let (scope, key) = (sql.find("\"id\" =").unwrap(), sql.find("\"post_id\" =").unwrap());
+        assert!(scope < key, "{dialect:?}: {sql}");
+    }
+}
+
+/// The same rule for a read from a create shape and for a preload, which build their statements
+/// by other paths than `related(&record)` (D246).
+#[tokio::test]
+async fn a_default_scope_is_applied_once_for_a_create_shape_and_a_preload() -> Result<()> {
+    use std::sync::atomic::Ordering;
+    let _guard = COUNTER_LOCK.lock().unwrap();
+    let db = Db::connect("sqlite::memory:").await?;
+    for statement in SQLITE_DDL {
+        raw::execute(statement).run(&db).await?;
+    }
+    let owner = NotedPost::new().title("t").create(&db).await?;
+    APPLIED.store(0, Ordering::SeqCst);
+    NotedPost::new()
+        .id(owner.id)
+        .title("t")
+        .related(NotedPost::notes)
+        .all(&db)
+        .await?;
+    assert_eq!(APPLIED.load(Ordering::SeqCst), 1, "related from a create shape");
+    APPLIED.store(0, Ordering::SeqCst);
+    NotedPost::query().with(NotedPost::notes).all(&db).await?;
+    assert_eq!(APPLIED.load(Ordering::SeqCst), 1, "a preload");
+    Ok(())
+}
+
+#[test]
 fn a_default_load_list_does_not_change_the_statement() {
     // The relation is loaded by a second statement, so the select itself is the plain one.
     for dialect in [Dialect::Sqlite, Dialect::Postgres] {
         assert_eq!(
             Post::query().to_sql(dialect).unwrap(),
-            Post::query().without_loads().to_sql(dialect).unwrap()
+            Post::query().unscope_loads().to_sql(dialect).unwrap()
         );
     }
 }
@@ -116,10 +186,10 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let plain_all: Vec<Post> = Post::all(db).await?;
     assert_eq!(plain_all.len(), 2);
 
-    // `unscoped` and `without_loads` read the rows alone.
+    // `unscoped` and `unscope_loads` read the rows alone.
     let plain: Vec<Post> = Post::unscoped().order_by(Post::id.asc()).all(db).await?;
     assert_eq!(plain.len(), 2);
-    let bare: Vec<Post> = Post::query().without_loads().order_by(Post::id.asc()).all(db).await?;
+    let bare: Vec<Post> = Post::query().unscope_loads().order_by(Post::id.asc()).all(db).await?;
     assert_eq!(bare.len(), 2);
 
     // A default scope that joins: only the posts with an approved comment, written through too.

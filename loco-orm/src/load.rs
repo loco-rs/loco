@@ -374,6 +374,10 @@ pub struct HopScope {
     /// The terms the target's `default_scope` adds over its own `raw()` conditions: what
     /// [`Deleted::Unscoped`] takes off the link.
     pub unscopable: Vec<Node>,
+    /// The terms of `filter` that come from the target's default scope: `related` writes them
+    /// before the owner's key, as Rails merges the association's scope over the target's own
+    /// (`target_scope.merge!(association_scope)`, D246).
+    pub lead: Option<Node>,
 }
 
 /// What `with_deleted` / `only_deleted` ask of a relation's load or join (D215).
@@ -567,6 +571,21 @@ pub fn default_hop_scope<M: Model>() -> HopScope {
         HopScope::default()
     };
     scope.soft = M::SOFT_DELETE;
+    if M::SCOPED {
+        // The terms the scope function added over the bare model (its STI and soft-delete terms
+        // are the model's, not the scope's).
+        let base = Query::<M>::raw().into_ast().filter.map(Node::terms).unwrap_or_default();
+        scope.lead = Node::from_terms(
+            scope
+                .filter
+                .clone()
+                .map(Node::terms)
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|term| !base.contains(term))
+                .collect(),
+        );
+    }
     scope
 }
 
@@ -592,6 +611,7 @@ fn hop_scope_of(ast: SelectAst) -> HopScope {
         annotations: ast.annotations,
         soft: None,
         unscopable: Vec::new(),
+        lead: None,
     }
 }
 
@@ -1545,6 +1565,31 @@ pub trait Inverse<R: Relation>: Send + Sync + 'static {
     ) -> <Self::Set<N> as LoadSet<R::Target>>::Values;
     /// The inverse relation, when one was declared.
     fn info() -> Option<RelationInfo>;
+    /// Whether an inverse exists (Rails `has_inverse?`); a polymorphic one has no single
+    /// relation to name, so it answers `true` with no [`info`](Self::info) (D264).
+    fn declared() -> bool {
+        Self::info().is_some()
+    }
+}
+
+/// The inverse of an `as =` relation (Rails finds it automatically: the target's
+/// `belongs_to ..., polymorphic: true` field). It has no single relation to hand back, so it
+/// seeds nothing and only answers `has_inverse`.
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug)]
+pub struct PolymorphicInverse;
+
+impl<R: Relation> Inverse<R> for PolymorphicInverse {
+    type Set<N: LoadSet<R::Target>> = N;
+    fn values<N: LoadSet<R::Target>>(_owner: &R::Source, nested: N::Values) -> N::Values {
+        nested
+    }
+    fn info() -> Option<RelationInfo> {
+        None
+    }
+    fn declared() -> bool {
+        true
+    }
 }
 
 /// No `inverse_of`.
@@ -1885,8 +1930,22 @@ pub fn association_primary_key_of<R: Relation>(_relation: R) -> Option<RelColumn
 }
 
 /// Whether the relation was declared with `inverse_of` (Rails `reflection.has_inverse?`).
-pub fn has_inverse<R: Relation>(_relation: R) -> bool {
-    <R::Inv as Inverse<R>>::info().is_some()
+pub fn has_inverse<R: Reflected>(relation: R) -> bool {
+    relation.__has_inverse()
+}
+
+/// What `has_inverse` reflects on: every [`Relation`], and the marker of a `#[morph_to]` field
+/// (a polymorphic `belongs_to`, which declares no inverse).
+#[doc(hidden)]
+pub trait Reflected {
+    /// Whether an inverse is declared.
+    fn __has_inverse(&self) -> bool;
+}
+
+impl<R: Relation> Reflected for R {
+    fn __has_inverse(&self) -> bool {
+        <R::Inv as Inverse<R>>::declared()
+    }
 }
 
 /// The declared inverse of a relation (Rails `reflection.inverse_of`), or `None`.
@@ -2263,6 +2322,9 @@ pub struct Include<R: Relation, N = ()> {
     auto_alias: std::sync::OnceLock<&'static str>,
     /// Target rows already in hand, reused instead of read ([`Include::available`], D207).
     pool: Vec<R::Target>,
+    /// The relation's links, built on first use: a default scope is a function, and one preload
+    /// applies it once, however many steps look at the links (D246).
+    hops: std::sync::OnceLock<Vec<Hop>>,
     _relation: PhantomData<fn() -> R>,
 }
 
@@ -2277,6 +2339,7 @@ impl<R: Relation, N: Clone> Clone for Include<R, N> {
             alias: self.alias,
             auto_alias: self.auto_alias.clone(),
             pool: self.pool.clone(),
+            hops: self.hops.clone(),
             _relation: PhantomData,
         }
     }
@@ -2295,6 +2358,7 @@ impl<R: Relation> Include<R, ()> {
             alias: None,
             auto_alias: std::sync::OnceLock::new(),
             pool: Vec::new(),
+            hops: std::sync::OnceLock::new(),
             _relation: PhantomData,
         }
     }
@@ -2344,6 +2408,7 @@ impl<R: Relation, N> Include<R, N> {
             alias: self.alias,
             auto_alias: self.auto_alias,
             pool: self.pool,
+            hops: self.hops,
             _relation: PhantomData,
         }
     }
@@ -2354,6 +2419,11 @@ impl<R: Relation, N> Include<R, N> {
             self.deleted,
             self.filter.is_some() || !self.order.is_empty() || !self.pool.is_empty(),
         )
+    }
+
+    /// The relation's links, built once per include (see the field).
+    fn hops(&self) -> Vec<Hop> {
+        self.hops.get_or_init(R::hops).clone()
     }
 
     /// Also load a relation of the target rows.
@@ -2367,6 +2437,7 @@ impl<R: Relation, N> Include<R, N> {
             alias: self.alias,
             auto_alias: self.auto_alias,
             pool: self.pool,
+            hops: self.hops,
             _relation: PhantomData,
         }
     }
@@ -2470,10 +2541,11 @@ where
         let filter = self.filter.clone();
         let order = self.order.clone();
         let deleted = self.deleted;
+        let hops = self.hops();
         plan.add(
             self.select(&[]),
             to_read.iter().map(SqlType::to_bind).collect(),
-            Box::new(move |chunk| select_of::<R>(filter.as_ref(), &order, deleted, chunk)),
+            Box::new(move |chunk| select_of::<R>(hops.clone(), filter.as_ref(), &order, deleted, chunk)),
         );
     }
 
@@ -2639,13 +2711,15 @@ fn walk_stages<R: Relation>(
 
 /// The statement that reads the targets of `chunk`'s keys, owner key last.
 fn select_of<R: Relation>(
+    base: Vec<Hop>,
     filter: Option<&Node>,
     order: &[OrderAst],
     deleted: Option<Deleted>,
     chunk: &[Bind],
 ) -> SelectAst {
     let mut columns = model_columns::<R::Target>();
-    let mut hops = R::hops();
+    // Built once: a default scope is a function and a read applies it once (D246).
+    let mut hops = base.clone();
     apply_deleted(&mut hops, deleted);
     let (mut ast, first) =
         chain_select_hops(&hops, <R::Target as Model>::TABLE, Vec::new());
@@ -2655,7 +2729,8 @@ fn select_of<R: Relation>(
     if let Some(filter) = filter {
         ast.and_filter(filter.clone());
     }
-    apply_scope_shape(&mut ast, &R::hops());
+    apply_scope_shape(&mut ast, &base);
+    crate::query::lead_with_default_scope(&mut ast, &base);
     ast.order.extend(order.iter().cloned());
     ast
 }
@@ -2667,13 +2742,13 @@ where
 {
     /// The statement of this include for `chunk`'s keys.
     fn select(&self, chunk: &[Bind]) -> SelectAst {
-        select_of::<R>(self.filter.as_ref(), &self.order, self.deleted, chunk)
+        select_of::<R>(self.hops(), self.filter.as_ref(), &self.order, self.deleted, chunk)
     }
 
     /// Whether a `Preloader` reads this include hop by hop (EP, D248): a `through` chain of plain
     /// links with no filter, order or composite key of its own.
     fn hop_mode(&self) -> bool {
-        let hops = R::hops();
+        let hops = self.hops();
         hops.len() > 1
             && !R::DISABLE_JOINS
             && !R::OWNER_SCOPED
@@ -2716,7 +2791,7 @@ where
 
     /// Ask for stage 0 and the follow-up that asks for each next stage once the one before is read.
     fn plan_hops(&self, parents: &[R::Source], plan: &mut Plan) {
-        let mut hops = R::hops();
+        let mut hops = self.hops();
         apply_deleted(&mut hops, self.deleted);
         let owners: Vec<Bind> = {
             let mut seen = std::collections::HashSet::new();
@@ -2784,7 +2859,7 @@ where
         parents: &[R::Source],
         fetched: &Fetched,
     ) -> Result<Vec<(R::Target, Option<R::Key>)>> {
-        let mut hops = R::hops();
+        let mut hops = self.hops();
         apply_deleted(&mut hops, self.deleted);
         let last = hops.len() - 1;
         let owner_keys: Vec<(R::Key, Bind)> = {
@@ -2849,7 +2924,7 @@ where
         if self.pool.is_empty() || self.filter.is_some() || !self.order.is_empty() {
             return false;
         }
-        let hops = R::hops();
+        let hops = self.hops();
         let [hop] = hops.as_slice() else {
             return false;
         };
@@ -2879,7 +2954,7 @@ where
         if self.pool_applies() {
             // A pool row's key is read from every column of the link (`to_cols`), in key order,
             // and matched as one bind (a row for a composite link).
-            let hops = R::hops();
+            let hops = self.hops();
             let indexes: Option<Vec<usize>> = hops.first().and_then(|hop| {
                 hop.to_cols()
                     .into_iter()
@@ -3004,7 +3079,7 @@ where
             } else {
                 // One statement per `BIND_CHUNK` keys: a statement binds at most 32766 values on
                 // SQLite and 65535 on PostgreSQL. A parent's rows all come from its key's chunk.
-                let key_width = R::hops().first().map_or(1, |hop| hop.to_cols().len());
+                let key_width = self.hops().first().map_or(1, |hop| hop.to_cols().len());
                 for chunk in unique.chunks(chunk_of(key_width)) {
                     let binds: Vec<Bind> = chunk.iter().map(SqlType::to_bind).collect();
                     let ast = self.select(&binds);
