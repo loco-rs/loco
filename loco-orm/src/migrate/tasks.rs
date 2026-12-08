@@ -421,9 +421,9 @@ impl DatabaseTasks {
         }
         let text = db.dump_schema(options).await?.render();
         if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir).map_err(|e| Error::Configuration(e.to_string()))?;
+            std::fs::create_dir_all(dir).map_err(|e| super::files::io(dir, &e))?;
         }
-        std::fs::write(&path, text).map_err(|e| Error::Configuration(e.to_string()))?;
+        std::fs::write(&path, text).map_err(|e| super::files::io(&path, &e))?;
         Ok(Some(path))
     }
 

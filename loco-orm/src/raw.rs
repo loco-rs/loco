@@ -262,14 +262,17 @@ impl CastType {
         };
         match self {
             Self::Identity => value.clone(),
-            // `"1.1"` is 1 and `"abc"` is 0, as Ruby's `to_i` reads.
-            Self::Integer => Cast::Int(
-                text.trim()
-                    .split(|c: char| !(c.is_ascii_digit() || c == '-'))
-                    .next()
-                    .and_then(|d| d.parse().ok())
-                    .unwrap_or(0),
-            ),
+            // Ruby's `to_i`: an optional sign and the leading digits (`"1.1"` is 1, `"1-2"` is 1,
+            // `"abc"` is 0).
+            Self::Integer => {
+                let t = text.trim_start();
+                let (sign, digits) = match t.strip_prefix('-') {
+                    Some(rest) => (-1, rest),
+                    None => (1, t.strip_prefix('+').unwrap_or(t)),
+                };
+                let end = digits.find(|c: char| !c.is_ascii_digit()).unwrap_or(digits.len());
+                Cast::Int(digits[..end].parse::<i64>().map_or(0, |n| sign * n))
+            }
             Self::Float => text
                 .trim()
                 .parse()

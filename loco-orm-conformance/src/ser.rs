@@ -63,6 +63,18 @@ impl Ser for loco_orm::raw::Cast {
     }
 }
 
+impl Ser for loco_orm::raw::CastType {
+    /// The Rails type class a cast type stands for.
+    fn ser(&self) -> Value {
+        let class = match self {
+            Self::Integer => "ActiveModel::Type::Integer",
+            Self::Float => "ActiveModel::Type::Float",
+            Self::Identity => "ActiveModel::Type::Value",
+        };
+        json!({ "__class": class })
+    }
+}
+
 impl Ser for bool {
     fn ser(&self) -> Value {
         Value::Bool(*self)

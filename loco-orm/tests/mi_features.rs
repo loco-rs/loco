@@ -189,3 +189,23 @@ fn from_dir_in_reads_relative_to_a_base() {
     touch(&base.join("valid"), "1_a.rb", "");
     assert_eq!(Migrations::from_dir_in(&base, "valid").unwrap().len(), 1);
 }
+
+#[tokio::test]
+async fn statement_registry_with_no_cache_remembers_nothing() {
+    use loco_orm::{raw, ConnectOptions, Db};
+    let db = Db::connect_with(ConnectOptions::new("sqlite::memory:").statement_cache_capacity(0))
+        .await
+        .unwrap();
+    raw::query::<(i64,)>("SELECT 1").all(&db).await.unwrap();
+    assert!(db.prepared_statements().is_empty());
+}
+
+#[test]
+fn integer_cast_reads_as_ruby_to_i() {
+    use loco_orm::raw::{Cast, CastType};
+    let cast = |t: &str| CastType::Integer.cast(&Cast::Text(t.to_owned()));
+    assert_eq!(cast("1.1"), Cast::Int(1));
+    assert_eq!(cast("1-2"), Cast::Int(1));
+    assert_eq!(cast("-7x"), Cast::Int(-7));
+    assert_eq!(cast("abc"), Cast::Int(0));
+}

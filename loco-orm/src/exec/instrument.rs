@@ -81,7 +81,16 @@ pub struct Hooks {
     /// The statements the pool has sent, least recently used first (Rails' adapter
     /// `@statements`, D250); bounded by `statement_cache_capacity`.
     prepared: std::sync::Mutex<Vec<String>>,
-    prepared_capacity: std::sync::atomic::AtomicUsize,
+    prepared_capacity: Capacity,
+}
+
+/// The registry's bound: sqlx's default statement cache size until `Db` sets the pool's.
+struct Capacity(std::sync::atomic::AtomicUsize);
+
+impl Default for Capacity {
+    fn default() -> Self {
+        Self(std::sync::atomic::AtomicUsize::new(100))
+    }
 }
 
 impl Hooks {
@@ -148,12 +157,17 @@ impl Hooks {
     /// The most statements the registry keeps (the driver's cache capacity).
     pub fn set_prepared_capacity(&self, n: usize) {
         self.prepared_capacity
+            .0
             .store(n, std::sync::atomic::Ordering::Relaxed);
     }
 
     /// Note that `sql` is being sent: it becomes the most recently used entry.
     pub fn note_prepared(&self, sql: &str) {
-        let cap = self.prepared_capacity.load(std::sync::atomic::Ordering::Relaxed);
+        let cap = self.prepared_capacity.0.load(std::sync::atomic::Ordering::Relaxed);
+        // A pool with no statement cache (`statement_cache_capacity(0)`) remembers nothing.
+        if cap == 0 {
+            return;
+        }
         let mut list = match self.prepared.lock() {
             Ok(list) => list,
             Err(poisoned) => poisoned.into_inner(),
@@ -162,7 +176,7 @@ impl Hooks {
             list.remove(at);
         }
         list.push(sql.to_owned());
-        if cap > 0 && list.len() > cap {
+        while list.len() > cap {
             list.remove(0);
         }
     }

@@ -3393,7 +3393,7 @@ What Rails refuses, loco-orm refuses (SA, D220, guide §120): `first`, `last`, `
 
 `Db::prepared_statements() -> Vec<String>` (LRU order, bounded by `statement_cache_capacity`) and `Db::clear_statement_cache()` (registry and driver cache of each idle connection). Recorded where the query-log comment is written, so the key is the SQL as sent.
 
-### 4.12.1 The result object (D250)
+### 4.12.1 The result object (D250; follows §4.12)
 
 `raw::select_all(sql).bind(v).run(db)` returns a `ResultSet`: `columns()`, `rows()` (`Vec<Vec<Cast>>`, `Cast` = `Null | Int | Float | Text`, read as integer, then float, then text), `len()`. `ResultSet::new(columns, rows, types)` builds one by hand. `CastType` (`Integer`, `Float`, `Identity`) casts a column: `cast_values()`, `cast_values_with(&[(column, type)])`, `cast_column()` (the flat form of a one-column result, `None` for another width), `column_type(name)` (`Identity` for a column without a type). A statement that returns no row has no column names.
 

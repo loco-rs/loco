@@ -2,7 +2,6 @@
 //! (rows in `research/orm-eval/state/GAPS-PP.md`).
 use loco_orm_conformance::oracle::Dialect;
 use loco_orm::raw::{self, Cast, CastType, ResultSet};
-use loco_orm_conformance::ar::assoc::hb::Class;
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -66,7 +65,7 @@ async fn result__test_column_types_handles_nil_types_in_the_column_types_array()
     check("L159", &result.column_type("col1").is_some());
     check("L160", &result.column_type("col2").is_some());
     let identity = result.column_type("col2").unwrap_or_else(|| panic!("col2 has a type"));
-    check("L162", &Class(match identity { CastType::Identity => "ActiveModel::Type::Value", _ => "other" }));
+    check("L162", &identity);
     check("L164", &identity.cast(&Cast::Text("test value".into())));
 }
 

@@ -185,7 +185,8 @@ impl Default for CopyOptions<'_> {
 }
 
 impl<'a> CopyOptions<'a> {
-    /// The instant new timestamps start from (Rails `travel_to`).
+    /// The instant new timestamps start from (Rails `travel_to`). `CopyOptions::default()` reads
+    /// the system clock unless this or [`on`](Self::on) is called.
     #[must_use]
     pub fn at(mut self, now: DateTime<Utc>) -> Self {
         self.now = now;
