@@ -311,6 +311,12 @@ struct ModelArgs {
     /// `#[model(enumerate_columns)]`: `to_sql` lists every column, not `"table".*` (Rails
     /// `enumerate_columns_in_select_statements`).
     enumerate_columns: bool,
+    /// `#[model(table_prefix = "..", table_suffix = "..", singular)]`: Rails `table_name_prefix`,
+    /// `table_name_suffix` and `pluralize_table_names = false`, fixed at the macro. They shape the
+    /// derived table name only; an explicit `table = ".."` is used as written.
+    table_prefix: Option<String>,
+    table_suffix: Option<String>,
+    singular: bool,
     /// The path of the ORM crate (`crate = loco_rs::orm`), `::loco_orm` when not given.
     krate: Option<syn::Path>,
     /// `#[model(default_scope = f)]` and `default_scope_all_queries = f`, in the order
@@ -517,6 +523,9 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
         constraints: Vec::new(),
         callbacks: false,
         enumerate_columns: false,
+        table_prefix: None,
+        table_suffix: None,
+        singular: false,
         krate: None,
         scopes: Vec::new(),
         default_load: Vec::new(),
@@ -542,6 +551,13 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             .unwrap_or_default();
         match (name.as_str(), &meta) {
             ("table", Meta::NameValue(pair)) => out.table = Some(string_value(&pair.value)?),
+            ("table_prefix", Meta::NameValue(pair)) => {
+                out.table_prefix = Some(string_value(&pair.value)?);
+            }
+            ("table_suffix", Meta::NameValue(pair)) => {
+                out.table_suffix = Some(string_value(&pair.value)?);
+            }
+            ("singular", Meta::Path(_)) => out.singular = true,
             ("view", Meta::Path(_)) => out.view = true,
             ("sti", Meta::List(list)) => out.sti = Some(parse_sti(list)?),
             ("callbacks", Meta::Path(_)) => out.callbacks = true,
@@ -761,7 +777,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             _ => {
                 return Err(Error::new(
                     meta.span(),
-                    "unknown `#[model]` option; expected `table = \"..\"`, `view`, `callbacks`, `enumerate_columns`, `crate = path`, `default_scope = f` or `key = none`",
+                    "unknown `#[model]` option; expected `table = \"..\"`, `table_prefix = \"..\"`, `table_suffix = \"..\"`, `singular`, `view`, `callbacks`, `enumerate_columns`, `crate = path`, `default_scope = f` or `key = none`",
                 ));
             }
         }
@@ -2782,7 +2798,14 @@ impl<'a> Generator<'a> {
         let model = &item.ident;
         let model_name = model.to_string();
         let snake = snake_case(&model_name);
-        let table = args.table.clone().unwrap_or_else(|| pluralize(&snake));
+        let table = args.table.clone().unwrap_or_else(|| {
+            let base = if args.singular { snake.clone() } else { pluralize(&snake) };
+            format!(
+                "{}{base}{}",
+                args.table_prefix.as_deref().unwrap_or(""),
+                args.table_suffix.as_deref().unwrap_or("")
+            )
+        });
         Self {
             vis: &item.vis,
             model,
@@ -4166,6 +4189,24 @@ impl<'a> Generator<'a> {
                 }
             }
         });
+        let initial_values = {
+            let pairs: Vec<Tokens> = self
+                .fields
+                .iter()
+                .filter_map(|f| {
+                    let path = f.initial.as_ref()?;
+                    let column = &f.column;
+                    Some(quote! { (#column, #p::SqlType::to_bind(&#path())) })
+                })
+                .collect();
+            (!pairs.is_empty() && self.writable).then(|| {
+                quote! {
+                    fn __initial() -> ::std::vec::Vec<(&'static str, #p::Bind)> {
+                        ::std::vec![#(#pairs),*]
+                    }
+                }
+            })
+        };
         let with_binds = {
             let arms = self.fields.iter().filter(|f| matches!(f.kind, FieldKind::Plain)).map(|f| {
                 let ident = &f.ident;
@@ -4214,10 +4255,17 @@ impl<'a> Generator<'a> {
                 fn __before_update(changes: &mut #p::Draft<'_, Self>) -> #p::Result<()> {
                     <Self as #p::Callbacks>::before_update(changes)
                 }
+                fn __before_write_in<E: #p::Primary>(
+                    draft: &mut #p::Draft<'_, Self>,
+                    op: #p::Op,
+                    db: &E,
+                ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
+                    <Self as #p::Callbacks>::before_write_in(draft, op, db)
+                }
                 fn __before_delete(&self) -> #p::Result<()> {
                     <Self as #p::Callbacks>::before_delete(self)
                 }
-                fn __before_delete_in<E: #p::Executor>(
+                fn __before_delete_in<E: #p::Primary>(
                     &self,
                     db: &E,
                 ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
@@ -4433,6 +4481,7 @@ impl<'a> Generator<'a> {
                 const ENUMERATE_COLUMNS: bool = #enumerate_columns;
                 const COMPOSITE_ORDER: &'static [&'static str] = &[#(#composite_columns),*];
                 const RECORD_TIMESTAMPS: bool = #record_ts;
+                #initial_values
                 #integration
 
                 #filters
@@ -6401,6 +6450,11 @@ impl<'a> Generator<'a> {
             .iter()
             .map(|_| quote!(#p::Unset))
             .collect::<Vec<_>>();
+        let set_state = self
+            .required()
+            .iter()
+            .map(|_| quote!(#p::Set))
+            .collect::<Vec<_>>();
         let init = self.callbacks.then(|| {
             quote! {
                 if let ::core::option::Option::Some(chain) = <#model as #p::Model>::__chain() {
@@ -6439,6 +6493,28 @@ impl<'a> Generator<'a> {
                 /// function called again (Rails `column_defaults` with its procs).
                 pub fn column_defaults() -> ::std::vec::Vec<(&'static str, #p::Bind)> {
                     ::std::vec![#(#initial_tokens),*]
+                }
+
+                /// A new record that starts from another record's attributes (Rails `dup` /
+                /// `clone` of a stored record): every column but the key and the managed
+                /// timestamps is copied, so the draft holds what the record holds and is dirty
+                /// in each column that differs from a fresh `new()`.
+                #[must_use]
+                pub fn new_from(record: &#model) -> #new_shape<(#(#set_state,)*)> {
+                    let mut values: ::std::vec::Vec<(&'static str, #p::Bind)> = ::std::vec::Vec::new();
+                    for (info, bind) in <#model as #p::Model>::COLUMNS
+                        .iter()
+                        .zip(<#model as #p::Model>::__binds(record))
+                    {
+                        if info.primary_key
+                            || <#model as #p::Model>::CREATED_AT.contains(&info.name)
+                            || <#model as #p::Model>::UPDATED_AT.contains(&info.name)
+                        {
+                            continue;
+                        }
+                        values.push((info.name, bind));
+                    }
+                    #new_shape { values, state: ::core::marker::PhantomData }
                 }
 
                 /// The create shape with nothing set.
@@ -7071,6 +7147,12 @@ impl<'a> Generator<'a> {
             }
 
             #(#impls)*
+
+            impl<State> ::core::clone::Clone for #new_shape<State> {
+                fn clone(&self) -> Self {
+                    Self { values: self.values.clone(), state: ::core::marker::PhantomData }
+                }
+            }
 
             impl<State> #new_shape<State> {
                 #(#optional)*

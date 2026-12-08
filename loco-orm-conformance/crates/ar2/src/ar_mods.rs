@@ -2,6 +2,10 @@
 
 pub use loco_orm_conformance_ar1::ar::*;
 
+/// Unit BE (D395): before-hook writes (`src/ar/be.rs`).
+#[path = "../../../src/ar/be.rs"]
+pub mod be;
+
 /// Unit SG (D241): signed ids and `generates_token_for` models (`src/ar/sg.rs`).
 #[path = "../../../src/ar/sg.rs"]
 pub mod sg;
