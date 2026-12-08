@@ -186,3 +186,95 @@ async fn date_time_precision__test_formatting_datetime_according_to_precision_us
     check("L147", &(created.nanosecond() / 1000));
     check("L148", &(updated.nanosecond() / 1000));
 }
+
+/// `Foo.columns_hash[name]` of the `foos` table as the database has it.
+async fn column(m: &Mig, name: &str) -> loco_orm::migrate::reflect::DbColumn {
+    m.db()
+        .schema()
+        .column("foos", name)
+        .await
+        .unwrap_or_else(|e| panic!("reflect: {e}"))
+        .unwrap_or_else(|| panic!("no column {name}"))
+}
+
+/// `dump_table_schema("foos")`.
+async fn dump_foos(m: &Mig) -> String {
+    m.db()
+        .dump_schema(&loco_orm::migrate::DumpOptions::new().only(&["foos"]))
+        .await
+        .unwrap_or_else(|e| panic!("dump: {e}"))
+        .render()
+}
+
+/// `create_table(:foos, force: true) { |t| t.timestamps precision: p }`.
+async fn timestamps(precision: u32) -> Mig {
+    let mut m = Mig::new().await;
+    m.apply(move |s| {
+        s.create_table("foos", |t| {
+            t.id();
+            t.timestamps().precision(precision);
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create foos: {e}"));
+    m
+}
+
+#[tokio::test]
+async fn date_time_precision__test_datetime_data_type_with_precision() {
+    let m = foos(Some(0), Some(5)).await;
+    check("L27", &column(&m, "created_at").await.precision);
+    check("L28", &column(&m, "updated_at").await.precision);
+}
+
+#[tokio::test]
+async fn date_time_precision__test_timestamps_helper_with_custom_precision() {
+    let m = timestamps(4).await;
+    check("L73", &column(&m, "created_at").await.precision);
+    check("L74", &column(&m, "updated_at").await.precision);
+}
+
+#[tokio::test]
+async fn date_time_precision__test_passing_precision_to_datetime_does_not_set_limit() {
+    let m = timestamps(4).await;
+    check("L81", &column(&m, "created_at").await.limit);
+    check("L82", &column(&m, "updated_at").await.limit);
+}
+
+#[tokio::test]
+async fn date_time_precision__test_schema_dump_with_default_precision_is_not_dumped() {
+    let m = timestamps(6).await;
+    let out = dump_foos(&m).await;
+    // `null: false` and no `precision:`: a column line with neither `.null()` nor `.precision(..)`.
+    // Rails' `datetime` is `timestamp` in PostgreSQL's own spelling (D129: systematic).
+    check_match(
+        "L235",
+        &out,
+        r#"t\.(?:datetime|timestamp)\("created_at"\);"#,
+    );
+    check_match(
+        "L236",
+        &out,
+        r#"t\.(?:datetime|timestamp)\("updated_at"\);"#,
+    );
+}
+
+#[tokio::test]
+async fn date_time_precision__test_datetime_precision_with_zero_should_be_dumped() {
+    // `if current_adapter?(:PostgreSQLAdapter)`: SQLite keeps no precision of its own
+    if loco_orm_conformance::oracle::rails_skipped() {
+        return;
+    }
+    let m = timestamps(0).await;
+    let out = dump_foos(&m).await;
+    check_match(
+        "L254",
+        &out,
+        r#"t\.(?:datetime|timestamp)\("created_at"\)\.precision\(0\);"#,
+    );
+    check_match(
+        "L255",
+        &out,
+        r#"t\.(?:datetime|timestamp)\("updated_at"\)\.precision\(0\);"#,
+    );
+}

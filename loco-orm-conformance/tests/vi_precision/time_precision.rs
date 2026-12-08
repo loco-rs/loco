@@ -121,3 +121,70 @@ async fn time_precision__test_formatting_time_according_to_precision() {
     check("L99", &(foo.start.unwrap().nanosecond() / 1000));
     check("L100", &(foo.finish.unwrap().nanosecond() / 1000));
 }
+
+/// `Foo.columns_hash[name]` of the `foos` table as the database has it.
+async fn column(m: &Mig, name: &str) -> loco_orm::migrate::reflect::DbColumn {
+    m.db()
+        .schema()
+        .column("foos", name)
+        .await
+        .unwrap_or_else(|e| panic!("reflect: {e}"))
+        .unwrap_or_else(|| panic!("no column {name}"))
+}
+
+/// `create_table(:foos, force: true) { |t| t.time :start, precision: a; t.time :finish, precision: b }`.
+async fn time_table(start: u32, finish: u32) -> Mig {
+    let mut m = Mig::new().await;
+    m.apply(move |s| {
+        s.create_table("foos", |t| {
+            t.id();
+            t.time("start").precision(start);
+            t.time("finish").precision(finish);
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create foos: {e}"));
+    m
+}
+
+async fn dump_foos(m: &Mig) -> String {
+    m.db()
+        .dump_schema(&loco_orm::migrate::DumpOptions::new().only(&["foos"]))
+        .await
+        .unwrap_or_else(|e| panic!("dump: {e}"))
+        .render()
+}
+
+#[tokio::test]
+async fn time_precision__test_time_data_type_with_precision() {
+    let m = foos(Some(3), Some(6)).await;
+    check("L26", &column(&m, "start").await.precision);
+    check("L27", &column(&m, "finish").await.precision);
+}
+
+#[tokio::test]
+async fn time_precision__test_passing_precision_to_time_does_not_set_limit() {
+    let m = time_table(3, 6).await;
+    check("L73", &column(&m, "start").await.limit);
+    check("L74", &column(&m, "finish").await.limit);
+}
+
+#[tokio::test]
+async fn time_precision__test_schema_dump_includes_time_precision() {
+    let m = time_table(4, 6).await;
+    let out = dump_foos(&m).await;
+    check_match("L109", &out, r#"t\.time\("start"\)\.precision\(4\);"#);
+    check_match("L110", &out, r#"t\.time\("finish"\)\.precision\(6\);"#);
+}
+
+#[tokio::test]
+async fn time_precision__test_time_precision_with_zero_should_be_dumped() {
+    // `if current_adapter?(:PostgreSQLAdapter)`: SQLite keeps no precision of its own
+    if loco_orm_conformance::oracle::rails_skipped() {
+        return;
+    }
+    let m = time_table(0, 0).await;
+    let out = dump_foos(&m).await;
+    check_match("L120", &out, r#"t\.time\("start"\)\.precision\(0\);"#);
+    check_match("L121", &out, r#"t\.time\("finish"\)\.precision\(0\);"#);
+}
