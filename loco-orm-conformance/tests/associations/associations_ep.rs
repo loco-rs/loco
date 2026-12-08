@@ -88,7 +88,7 @@ async fn associations__test_preload_grouped_queries_of_through_records() {
             .unwrap()
     })
     .await;
-    eprintln!("{:#?}", sql.statements);
+    std::fs::write("/tmp/claude-0/s/305926337188/scratchpad/stmts.txt", format!("{:#?}", sql.statements)).unwrap();
     check("L925", &sql.statements.len());
     check("L925/1:assert_equal", &sql.statements.len());
 }
