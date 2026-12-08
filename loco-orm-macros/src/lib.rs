@@ -884,6 +884,18 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                     ))
                 }
             },
+            // Rails raises `ConfigurationError` when a `has_many` / `has_one` names
+            // `query_constraints:` (D240): the same rows are `foreign_key = (a, b)`.
+            "query_constraints" if matches!(kind, RelationKind::HasMany | RelationKind::HasOne) => {
+                let shape = if kind == RelationKind::HasMany { "has_many" } else { "has_one" };
+                return Err(Error::new(
+                    key.span(),
+                    format!(
+                        "Setting `query_constraints:` option on `{shape} :{}` is not allowed. To get the same behavior, use the `foreign_key` option instead.",
+                        decl.name
+                    ),
+                ));
+            }
             "touch" if kind == RelationKind::HasMany => {
                 return Err(Error::new(
                     key.span(),
@@ -5847,6 +5859,32 @@ impl<'a> Generator<'a> {
                         .and_then(|(_, __b)| <C::Type as #p::SqlType>::from_bind(__b))
                 }
 
+                /// Every column the draft sets, with the value before (NULL: a new record's
+                /// was) and the one to write (`topic.changes` of `Topic.new(title: ..)`).
+                #[must_use]
+                pub fn changes(&self) -> ::std::vec::Vec<#krate::AttributeChange<#model>> {
+                    #p::new_record_changes::<#model>(&self.values)
+                }
+
+                /// Whether the draft sets the column (`will_save_change_to_attribute?` of a
+                /// new record).
+                #[must_use]
+                pub fn will_save_change_to<C: #p::Column<Model = #model>>(&self, column: C) -> bool {
+                    self.attribute_change(column).is_some()
+                }
+
+                /// The value before (NULL) and the one the draft writes, for a column it sets.
+                #[must_use]
+                pub fn attribute_change<C: #p::Column<Model = #model>>(
+                    &self,
+                    _column: C,
+                ) -> ::core::option::Option<(
+                    ::core::option::Option<C::Type>,
+                    ::core::option::Option<C::Type>,
+                )> {
+                    #p::new_record_change_to::<#model, C>(&self.values)
+                }
+
                 /// Create without running the model's `#[validate]` rules
                 /// (Rails `save(validate: false)`).
                 pub fn skip_validation(mut self) -> Self {
@@ -6438,6 +6476,27 @@ impl<'a> Generator<'a> {
                         Self(self.0.restore_all())
                     }
 
+                    /// `touch` of the record: the stamps are written, this changeset's pending
+                    /// changes are not and stay pending.
+                    pub async fn touch_saved<E>(&self, db: &E) -> #p::Result<#krate::Saved<#model>>
+                    where
+                        E: #p::Executor + #p::Suits<<#model as #p::Model>::Write>,
+                    {
+                        self.0.touch_saved(db).await
+                    }
+
+                    /// Assign the record's key (`person.id = 42`): the statement is
+                    /// `UPDATE .. SET key = <new> WHERE key = <stored>`.
+                    #[must_use]
+                    pub fn rekey(self, key: impl ::core::convert::Into<<#model as #p::Keyed>::Key>) -> Self {
+                        Self(self.0.rekey(key))
+                    }
+
+                    /// Whether it changes the relation's link (`parent_changed?`).
+                    pub fn association_changed<R: #p::Relation<Source = #model>>(&self, relation: R) -> bool {
+                        self.0.association_changed(relation)
+                    }
+
                     /// Skip the `#[validate]` rules for this update (`save(validate: false)`).
                     #[must_use]
                     pub fn skip_validation(self) -> Self {
@@ -6457,6 +6516,12 @@ impl<'a> Generator<'a> {
         quote! {
             /// The changeset of this model: one setter per column.
             #vis struct #changes<T>(#p::Changes<#model, T>);
+
+            impl<T> ::core::clone::Clone for #changes<T> {
+                fn clone(&self) -> Self {
+                    Self(::core::clone::Clone::clone(&self.0))
+                }
+            }
 
             impl<T> ::core::convert::From<#p::Changes<#model, T>> for #changes<T> {
                 fn from(changes: #p::Changes<#model, T>) -> Self {

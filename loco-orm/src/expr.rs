@@ -802,7 +802,32 @@ pub struct LikePattern {
     escape: Option<char>,
 }
 
+/// Rails `sanitize_sql_like(string, escape_character)`: `%`, `_` and the escape character
+/// itself get the escape character put before them, so the text matches itself literally in a
+/// `LIKE` pattern that names the same `ESCAPE` character. Rails' default escape is `\\`.
+#[must_use]
+pub fn sanitize_like(text: &str, escape: char) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        if c == escape || c == '%' || c == '_' {
+            out.push(escape);
+        }
+        out.push(c);
+    }
+    out
+}
+
 impl LikePattern {
+    /// A pattern that matches `text` literally: `%`, `_` and `escape` in it are escaped with
+    /// `escape`, and the pattern names `ESCAPE 'escape'` (Rails `where("title LIKE ?",
+    /// sanitize_sql_like(term, "!"))` with the clause's `ESCAPE '!'`).
+    pub fn literal(text: &str, escape: char) -> Self {
+        Self {
+            text: sanitize_like(text, escape),
+            escape: Some(escape),
+        }
+    }
+
     /// A pattern; `%` and `_` are wildcards.
     pub fn new(text: impl Into<String>) -> Self {
         Self {
