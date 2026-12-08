@@ -601,7 +601,7 @@ impl<'a, M: Model> Draft<'a, M> {
                     let stored = M::COLUMNS.iter().position(|c| c.name == name).and_then(|at| {
                         self.record.and_then(|r| r.__binds().into_iter().nth(at))
                     });
-                    stored.as_ref() != Some(bind)
+                    !stored.as_ref().is_some_and(|s| crate::write::same_bind(s, bind))
                 }
                 Some(_) => true,
             },

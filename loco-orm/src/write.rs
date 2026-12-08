@@ -2165,7 +2165,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
 }
 
 /// Two binds hold the same value; a typed NULL equals any NULL.
-fn same_bind(a: &Bind, b: &Bind) -> bool {
+pub(crate) fn same_bind(a: &Bind, b: &Bind) -> bool {
     match (a, b) {
         (Bind::Null(_), Bind::Null(_)) => true,
         _ => a == b,
