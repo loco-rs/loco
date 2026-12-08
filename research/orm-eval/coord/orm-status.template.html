@@ -35,11 +35,7 @@ h2{font-size:22px;font-weight:700;margin-bottom:12px}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px}
 .legend em{font-style:normal;color:var(--mute);font-variant-numeric:tabular-nums}
 #map{position:relative}
-.area{display:grid;grid-template-columns:150px minmax(0,1fr);gap:14px;padding:7px 0;border-top:1px solid var(--rule)}
-.area .lab{font-size:14px;line-height:1.3}
-.area .lab b{display:block;font-weight:600}
-.area .lab span{color:var(--mute);font-variant-numeric:tabular-nums}
-.area canvas{display:block;width:100%}
+#map canvas{display:block;width:100%}
 #tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:6px 9px;border-radius:4px;display:none;z-index:5;max-width:280px}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px}
 .fig{position:relative;height:260px}
@@ -55,7 +51,7 @@ td.n{white-space:nowrap;font-variant-numeric:tabular-nums}
 .kpi td:first-child{white-space:nowrap}
 .panel{background:var(--panel)}
 @media(max-width:860px){.top,.two{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:600px){.area{grid-template-columns:minmax(0,1fr);gap:4px}.figs{grid-template-columns:repeat(2,minmax(0,1fr))}table{font-size:13px}}
+@media(max-width:600px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}table{font-size:13px}}
 </style>
 </head>
 <body>
@@ -114,37 +110,38 @@ document.getElementById("figs").innerHTML=figs.map(f=>`<div class="fg ${f[0]}"><
 document.getElementById("legend").innerHTML=ORDER.split("").map(k=>`<span><i style="${k==="n"?"background:transparent;box-shadow:inset 0 0 0 1.5px var(--c-n)":"background:var(--c-"+k+")"}"></i>${NAMES[k]} <em>${fmt(all[k])}</em></span>`).join("");
 
 const mapEl=document.getElementById("map");
-mapEl.innerHTML=MAP.map(([a,fs],i)=>{
-  const c={d:0,n:0,t:0};for(const [,s] of fs) for(const ch of s){c.t++;if(ch==="d")c.d++;if(ch==="n")c.n++;}
-  return `<div class="area"><div class="lab"><b>${esc(a[0].toUpperCase()+a.slice(1))}</b><span>${fmt(c.d)} / ${fmt(c.t-c.n)} done</span></div><canvas data-i="${i}"></canvas></div>`;
-}).join("");
-const tip=document.getElementById("tip");
-const canv=[...mapEl.querySelectorAll("canvas")];
-function colors(){const cs=getComputedStyle(mapEl);const o={};for(const k of ORDER){const p=document.createElement("i");p.style.color=`var(--c-${k})`;mapEl.appendChild(p);o[k]=getComputedStyle(p).color;p.remove();}return o;}
+mapEl.innerHTML='<canvas role="img" aria-label="Every in-scope Rails test as one square, grouped by area"></canvas>';
+const cv=mapEl.firstChild,tip=document.getElementById("tip");
+const AREAS=MAP.map(([a,fs])=>{const cells=[];let d=0,n=0;for(const [f,c] of fs) for(const ch of c){cells.push([ch,f,c]);if(ch==="d")d++;if(ch==="n")n++;}return {name:a[0].toUpperCase()+a.slice(1),cells,d,app:cells.length-n};});
+function colors(){const o={},v={ink:"--ink",rule:"--rule",mute:"--mute"};for(const k of ORDER.split(""))v[k]=`--c-${k}`;for(const [k,c] of Object.entries(v)){const p=document.createElement("i");p.style.color=`var(${c})`;mapEl.appendChild(p);o[k]=getComputedStyle(p).color;p.remove();}return o;}
+let geo=null;
 function draw(){
-  const col=colors(),dpr=window.devicePixelRatio||1;
-  for(const cv of canv){
-    const fs=MAP[+cv.dataset.i][1],W=cv.clientWidth;
-    const s=W<420?5:7,g=2,step=s+g,per=Math.max(1,Math.floor((W+g)/step));
-    const cells=[];for(const [f,c] of fs) for(const ch of c) cells.push([ch,f,c]);
-    const rows=Math.ceil(cells.length/per),H=rows*step-g;
-    cv.style.height=H+"px";cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
-    const x=cv.getContext("2d");x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);
-    cells.forEach(([ch],k)=>{const cx=(k%per)*step,cy=Math.floor(k/per)*step;
+  const col=colors(),dpr=window.devicePixelRatio||1,W=cv.clientWidth,narrow=W<600;
+  const s=narrow?5:7,g=2,step=s+g,lw=narrow?0:150,labH=narrow?34:0,pad=9;
+  const per=Math.max(1,Math.floor((W-lw+g)/step));
+  let y=0;const blocks=[];
+  for(const a of AREAS){const rows=Math.ceil(a.cells.length/per),h=Math.max(rows*step-g,narrow?0:34);blocks.push({a,y,top:y+pad+labH,rows});y+=pad+labH+h+pad;}
+  const H=y;cv.style.height=H+"px";cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  const x=cv.getContext("2d");x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);
+  blocks.forEach((b,i)=>{
+    if(i){x.fillStyle=col.rule;x.fillRect(0,b.y,W,1);}
+    x.fillStyle=col.ink;x.font="600 14px Inter,system-ui,sans-serif";x.fillText(b.a.name,0,b.y+pad+12);
+    x.fillStyle=col.mute;x.font="14px Inter,system-ui,sans-serif";x.fillText(`${fmt(b.a.d)} / ${fmt(b.a.app)} done`,0,b.y+pad+29);
+    b.a.cells.forEach(([ch],k)=>{const cx=lw+(k%per)*step,cy=b.top+Math.floor(k/per)*step;
       if(ch==="n"){x.strokeStyle=col.n;x.lineWidth=1.2;x.strokeRect(cx+.6,cy+.6,s-1.2,s-1.2);}
       else{x.fillStyle=col[ch];x.fillRect(cx,cy,s,s);}});
-    cv._m={cells,per,step};
-  }
+  });
+  if(narrow){/* labels sit above each block: already drawn at block top */}
+  geo={blocks,per,step,lw};
 }
-for(const cv of canv){
-  cv.addEventListener("mousemove",e=>{const m=cv._m;if(!m)return;const r=cv.getBoundingClientRect();
-    const k=Math.floor((e.clientY-r.top)/m.step)*m.per+Math.floor((e.clientX-r.left)/m.step);const c=m.cells[k];
-    if(!c||(e.clientX-r.left)>=m.per*m.step){tip.style.display="none";return;}
-    const t={d:0,h:0,o:0,u:0,n:0};for(const ch of c[2])t[ch]++;
-    tip.innerHTML=`<b>${esc(c[1])}</b><br>${esc(NAMES[c[0]])} · file: ${ORDER.split("").filter(q=>t[q]).map(q=>t[q]+" "+NAMES[q].toLowerCase()).join(", ")}`;
-    tip.style.display="block";tip.style.left=Math.min(e.clientX+12,innerWidth-290)+"px";tip.style.top=(e.clientY+14)+"px";});
-  cv.addEventListener("mouseleave",()=>{tip.style.display="none";});
-}
+cv.addEventListener("mousemove",e=>{if(!geo)return;const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
+  const b=geo.blocks.find(b=>py>=b.top&&py<b.top+b.rows*geo.step);const col=Math.floor((px-geo.lw)/geo.step);
+  const c=b&&px>=geo.lw&&col<geo.per?b.a.cells[Math.floor((py-b.top)/geo.step)*geo.per+col]:null;
+  if(!c){tip.style.display="none";return;}
+  const t={d:0,h:0,o:0,u:0,n:0};for(const ch of c[2])t[ch]++;
+  tip.innerHTML=`<b>${esc(b.a.name)} · ${esc(c[1])}</b><br>${esc(NAMES[c[0]])}. File: ${ORDER.split("").filter(q=>t[q]).map(q=>t[q]+" "+NAMES[q].toLowerCase()).join(", ")}`;
+  tip.style.display="block";tip.style.left=Math.min(e.clientX+12,innerWidth-290)+"px";tip.style.top=(e.clientY+14)+"px";});
+cv.addEventListener("mouseleave",()=>{tip.style.display="none";});
 const ro=new ResizeObserver(draw);ro.observe(mapEl);
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change",draw);
 new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
