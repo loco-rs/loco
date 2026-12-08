@@ -313,6 +313,11 @@ impl ColumnBuilder {
         self.set_type(ColType::Decimal(Some((precision, scale))))
     }
 
+    /// `numeric` with no precision and scale (D262).
+    pub fn decimal_unbounded(&mut self) -> &mut Self {
+        self.set_type(ColType::Decimal(None))
+    }
+
     /// `char(n)`.
     pub fn char(&mut self, length: u32) -> &mut Self {
         self.set_type(ColType::Char(length))
@@ -1427,6 +1432,11 @@ impl TableBuilder {
     /// `numeric(precision, scale)`.
     pub fn decimal(&mut self, name: &str, precision: u32, scale: u32) -> &mut ColumnBuilder {
         self.push_column(name, ColType::Decimal(Some((precision, scale))))
+    }
+
+    /// `numeric` with no precision and scale (Rails `t.decimal :x`), D262.
+    pub fn decimal_unbounded(&mut self, name: &str) -> &mut ColumnBuilder {
+        self.push_column(name, ColType::Decimal(None))
     }
 
     /// `char(n)`.

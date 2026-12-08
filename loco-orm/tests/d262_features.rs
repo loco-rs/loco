@@ -53,3 +53,32 @@ async fn long_in_list_is_written_as_literals() {
         assert!(long.contains("IN (1, 2, 3, 4"), "{}", &long[..120.min(long.len())]);
     }
 }
+
+// -- 2. an unbounded decimal column (unconstrained-numeric-column) ------------------------
+
+#[tokio::test]
+async fn unbounded_decimal_column_declares_numeric() {
+    use loco_orm::migrate::{Direction, Migrations, Migrator};
+    use loco_orm::migrate::prelude::*;
+    struct Big;
+    impl Change for Big {
+        fn change(&self, s: &mut Schema) {
+            s.create_table("d262_big", |t| {
+                t.decimal("bank_balance", 10, 2);
+                t.decimal_unbounded("value_of_e");
+            });
+        }
+    }
+    for db in dbs("d262_unbounded").await {
+        let plan = Migrator::new(&db, Migrations::new().add(1, "big", Big))
+            .plan(Direction::Up, db.dialect())
+            .unwrap()
+            .join("\n");
+        let (sql_unbounded, sql_bounded) = if db.dialect() == Dialect::Postgres {
+            ("\"value_of_e\" numeric", "\"bank_balance\" numeric(10, 2)")
+        } else {
+            ("\"value_of_e\" decimal", "\"bank_balance\" decimal(10, 2)")
+        };
+        assert!(plan.contains(sql_unbounded) && plan.contains(sql_bounded), "{plan}");
+    }
+}
