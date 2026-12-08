@@ -1,0 +1,7 @@
+[[equivalent]]
+test = "autosave_association__test_assign_ids_with_belongs_to_cpk_model"
+key = "L987"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "cpk_order_agreements".* FROM "cpk_order_agreements" WHERE "cpk_order_agreements"."order_id" = 885633525'
+loco = 'SELECT "cpk_order_agreements"."id", "cpk_order_agreements"."order_id", "cpk_order_agreements"."signature" FROM "cpk_order_agreements" WHERE "cpk_order_agreements"."order_id" = ?'

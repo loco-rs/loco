@@ -6,6 +6,7 @@ use loco_orm_conformance::oracle::check_relation_sql;
 use loco_orm_conformance::ar::au::{AuAuthor, AuCategorization, AuCategory, StrictCategory};
 use loco_orm_conformance::ar::cr::{CrBook, CrOrder, CrOrderAgreement, ShBlogPost, ShComment};
 use loco_orm_conformance::ar::assoc::nq::{NqAuthor, NqBook, NqPost};
+use loco_orm_conformance::ar::ij;
 use loco_orm_conformance::prelude::*;
 
 const THROUGH_FIXTURES: &[&str] = &["authors", "categories", "categorizations"];
@@ -567,20 +568,26 @@ async fn associations__test_some_already_loaded_associations() {
     unreachable!("known gap: preload-grouped-levels");
 }
 
+/// `PreloaderTest`'s fixtures the second-level rows read.
+
+/// Rails L1110/L1131: `includes(thinking_posts: :comments, welcome_posts: :comments)` is four
+/// statements (the one `comments` read serves both second-level loads).
 #[tokio::test]
 async fn associations__test_preload_groups_queries_with_same_scope_at_second_level() {
-    if gap("instrumentation") {
+    // `Query::with` loads sibling includes one after another (five statements here); one plan over them regressed eight through/instance-scoped preload rows (D393)
+    if gap("preload-grouped-levels") {
         return;
     }
-    unreachable!("known gap: instrumentation");
+    unreachable!("known gap: preload-grouped-levels");
 }
 
 #[tokio::test]
 async fn associations__test_preload_groups_queries_with_same_sql_at_second_level() {
-    if gap("instrumentation") {
+    // As above with `comments_with_extending` at the second include: the same sibling-include grouping
+    if gap("preload-grouped-levels") {
         return;
     }
-    unreachable!("known gap: instrumentation");
+    unreachable!("known gap: preload-grouped-levels");
 }
 
 #[tokio::test]

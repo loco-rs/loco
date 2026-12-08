@@ -726,7 +726,7 @@ ruby = "test_assign_ids_with_belongs_to_cpk_model"
 class = "TestDefaultAutosaveAssociationOnAHasManyAssociation"
 kind = "def"
 status = "port"
-decision = "D164"
+decision = "D393"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -737,7 +737,7 @@ ruby = "test_assign_ids_with_cpk_for_two_models"
 class = "TestDefaultAutosaveAssociationOnAHasManyAssociation"
 kind = "def"
 status = "port"
-decision = "D164"
+decision = "D393"
 tags = ["was:na(R18)"]
 
 [[test]]
