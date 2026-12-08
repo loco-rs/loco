@@ -337,9 +337,9 @@ area = "associations"
 ruby = "test_save_of_record_with_loaded_has_one_through"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D209"
+tags = ["was:na(R18)", "au:was:deferred(autosave)"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_through_belongs_to_after_destroy"

@@ -253,9 +253,9 @@ area = "associations"
 ruby = "test_reflect_on_all_autosave_associations"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D209"
+tags = ["was:na(R18)", "au:was:deferred(autosave)"]
 
 [[test]]
 id = "reflection__test_has_many_reflection"
@@ -490,9 +490,9 @@ area = "associations"
 ruby = "test_default_association_validation"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D209"
+tags = ["was:na(R18)", "au:was:deferred(autosave)"]
 
 [[test]]
 id = "reflection__test_always_validate_association_if_explicit"
@@ -501,9 +501,9 @@ area = "associations"
 ruby = "test_always_validate_association_if_explicit"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D209"
+tags = ["was:na(R18)", "au:was:deferred(autosave)"]
 
 [[test]]
 id = "reflection__test_validate_association_if_autosave"
@@ -512,9 +512,9 @@ area = "associations"
 ruby = "test_validate_association_if_autosave"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D209"
+tags = ["was:na(R18)", "au:was:deferred(autosave)"]
 
 [[test]]
 id = "reflection__test_never_validate_association_if_explicit"
@@ -523,9 +523,9 @@ area = "associations"
 ruby = "test_never_validate_association_if_explicit"
 class = "ReflectionTest"
 kind = "def"
-status = "deferred(autosave)"
-decision = "D61"
-tags = ["was:na(R18)"]
+status = "port"
+decision = "D209"
+tags = ["was:na(R18)", "au:was:deferred(autosave)"]
 
 [[test]]
 id = "reflection__test_foreign_key"

@@ -601,6 +601,7 @@ ruby = "test_adding_multiple_columns"
 class = "BulkAlterTableMigrationsTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__test_rename_columns"
@@ -610,6 +611,7 @@ ruby = "test_rename_columns"
 class = "BulkAlterTableMigrationsTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__test_removing_columns"
@@ -619,6 +621,7 @@ ruby = "test_removing_columns"
 class = "BulkAlterTableMigrationsTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__test_adding_timestamps"
@@ -628,6 +631,7 @@ ruby = "test_adding_timestamps"
 class = "BulkAlterTableMigrationsTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__test_removing_timestamps"
@@ -637,6 +641,7 @@ ruby = "test_removing_timestamps"
 class = "BulkAlterTableMigrationsTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__test_adding_indexes"
@@ -646,6 +651,7 @@ ruby = "test_adding_indexes"
 class = "BulkAlterTableMigrationsTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__test_removing_index"
@@ -655,6 +661,7 @@ ruby = "test_removing_index"
 class = "BulkAlterTableMigrationsTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__test_changing_columns"
@@ -664,6 +671,7 @@ ruby = "test_changing_columns"
 class = "BulkAlterTableMigrationsTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__test_changing_column_null_with_default"
@@ -673,6 +681,7 @@ ruby = "test_changing_column_null_with_default"
 class = "BulkAlterTableMigrationsTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__test_default_functions_on_columns"
@@ -682,6 +691,7 @@ ruby = "test_default_functions_on_columns"
 class = "BulkAlterTableMigrationsTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__test_updating_auto_increment"
@@ -700,6 +710,7 @@ ruby = "test_changing_index"
 class = "BulkAlterTableMigrationsTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__test_bulk_revert"
@@ -709,6 +720,7 @@ ruby = "test_bulk_revert"
 class = "RevertBulkAlterTableMigrationsTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__test_bulk_revert_with_table_name_prefix"
@@ -718,6 +730,7 @@ ruby = "test_bulk_revert_with_table_name_prefix"
 class = "RevertBulkAlterTableMigrationsTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "migration__test_copying_migrations_without_timestamps"

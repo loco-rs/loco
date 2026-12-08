@@ -74,11 +74,14 @@ fn through_class(r: &RelationInfo) -> &'static str {
 
 #[tokio::test]
 async fn reflection__test_chain() {
-    let _cx = Cx::new(&[]).await;
-    check(
-        "L370",
-        &Reflections(chain_of(Organization::author_essay_categories)),
-    );
+    // Rails ran this test, but the recorded chain is a list of Ruby reflection objects, opaque: the oracle holds no value to
+    // compare, so every check was a skip (D242). It stays a gap until the recorder keeps a value.
+    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "oracle-opaque-value")
+        || loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Postgres, "oracle-opaque-value")
+    {
+        return;
+    }
+    unreachable!("known gap: oracle-opaque-value");
 }
 
 #[tokio::test]

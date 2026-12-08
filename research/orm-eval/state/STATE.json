@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "Verify 67 green and pushed (DJ, M2+D245, BX, DT; merge fixes 1cc92a74 and in-merge). Batch 68 queue: CK c1f9fc7c, HY 351a4217. Running: MI r1, EP r1, SC, MS, VI, AU r6, MU r2.",
+  "step": "Verify 68 green (CK, HY, AU r6). Running: MI r2, VI r1 fixes, EP r1, SC, MS, MU r2, HY r2, KQ (D251), AU (D252).",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -385,8 +385,8 @@
       "where": "cloud session_01GMTEThUNEXHLoQ1xSz8tvq",
       "decision": "D243",
       "guide": "133",
-      "merged": false,
-      "status": "accepted r1 c1f9fc7c; merges in verify 68"
+      "merged": true,
+      "status": "merged v68 (c1f9fc7c)"
     },
     "G2": {
       "status": "merged",
@@ -481,9 +481,10 @@
       "decision": "D208"
     },
     "AU": {
-      "status": "r6 running",
-      "decision": "D209",
-      "merged": true
+      "status": "r6 merged v68 (5a633cfd); reassigned to D252 (guide 140): association writes, counters, callbacks",
+      "decision": "D209,D252",
+      "merged": true,
+      "guide": "140"
     },
     "KA": {
       "status": "merged (verify 57)",
@@ -633,8 +634,8 @@
     "HY": {
       "where": "cloud session_01GMTETikmyuu9qJjXHRJji9",
       "decision": "D242",
-      "merged": false,
-      "status": "accepted 351a4217; merges in verify 68; r2 (explain stubs, opaque count, touch recursion test) running"
+      "merged": true,
+      "status": "merged v68 (351a4217); r2 (explain stubs, opaque count, touch recursion test) running"
     },
     "MS": {
       "where": "cloud session_01GMTETg78G7JmxDz7AgAnrq",
@@ -655,19 +656,26 @@
       "decision": "D249",
       "guide": "137",
       "merged": false,
-      "status": "running (validation and error-message remainders)"
+      "status": "r1 FIX sent (typed ContextName, decimal cast, cpk not-found text, inflector, find_many dedupe, nested errors typed)"
     },
     "MI": {
       "where": "cloud session_01GMTETiwW9KdWjmvRGhD2si",
       "decision": "D250",
       "guide": "138",
       "merged": false,
-      "status": "r1 sent back (8 fixes), then prepared-statement registry, query-log control statements, change-table-exists"
+      "status": "r2 FIX sent (dump_schema Io, cap 0 registry bound, L162 self-check); then query-log control statements"
+    },
+    "KQ": {
+      "where": "cloud session_01GMTETgnYbEYLwvusmnR2xF",
+      "decision": "D251",
+      "guide": "139",
+      "merged": false,
+      "status": "running: composite-key remainders, query_constraints, unsaved-owner-relation"
     }
   },
   "parked": false,
   "fix_rounds": {},
-  "last_green": 67,
+  "last_green": 68,
   "batch_size": 1000,
   "open_decisions": [],
   "probes": {
@@ -718,6 +726,6 @@
     "url": "https://claude.ai/artifact/QZUpbosLoFdNLrWmRnLazw"
   },
   "verify_34": "failed: V4 hung 3.5h in associations (Postgres) after has_one test_create failed (pre-known_gap commit 437ef87); killed. Harness hang fix delegated as D132.",
-  "next_decision": "D251",
+  "next_decision": "D253",
   "verify_note": "Verify needs CARGO_BUILD_JOBS=1 since CK: conformance lib + lib-test compiled concurrently exceed 15GB (SIGKILL). Shrinking the conformance crate is a batch-boundary item."
 }

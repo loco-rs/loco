@@ -17,6 +17,8 @@ fn ui() {
         "callbacks",
         "persistence",
         "transactions",
+        "transaction_isolation",
+        "scoping",
         "validations",
     ] {
         cases.compile_fail(format!("tests/ui/{prefix}_*.rs"));
