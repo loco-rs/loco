@@ -9,6 +9,8 @@ mod load_async;
 mod loaded;
 pub use loaded::Loaded;
 mod merge;
+mod partial;
+pub use partial::Partial;
 mod readonly;
 pub use readonly::{Readonly, ReadonlyQuery};
 pub(crate) use merge::merge_terms;
@@ -310,6 +312,17 @@ impl<M: Model> Query<M, M, ()> {
         }
     }
 
+    /// This query with the load list `loads` (the model's `default_load`, D246).
+    #[must_use]
+    pub(crate) fn with_loads<L>(self, loads: L) -> Query<M, M, L> {
+        Query {
+            ast: self.ast,
+            loads,
+            create_with: self.create_with,
+            _marker: PhantomData,
+        }
+    }
+
     /// A query over every row of `M` without the default scope: what `unscoped` returns
     /// and what a default scope function receives.
     #[must_use]
@@ -462,6 +475,18 @@ pub fn requery<M, S>(query: Query<M, S>) -> Query<M> {
 }
 
 impl<M: Model, S, L> Query<M, S, L> {
+    /// The query without any relation to load (Rails `unscope(:includes)` / `unscope(:preload)`),
+    /// the model's `default_load` list included (D246).
+    #[must_use]
+    pub fn without_loads(self) -> Query<M, S, ()> {
+        Query {
+            ast: self.ast,
+            loads: (),
+            create_with: self.create_with,
+            _marker: PhantomData,
+        }
+    }
+
     pub(crate) fn into_ast(self) -> SelectAst {
         self.ast
     }
@@ -532,6 +557,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// model again.
     pub fn unscope_joins(mut self) -> Query<M, M, L> {
         self.ast.joins.clear();
+        self.ast.joins_collection = false;
         self.rescope()
     }
 
@@ -683,6 +709,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         R::Source: Within<S, I>,
         S: Scope,
     {
+        self.ast.joins_collection |= !<R::Card as crate::load::Cardinality>::SINGLE;
         crate::load::push_forward_joins::<R>(&mut self.ast, false, true, None);
         self.rescope()
     }
@@ -694,6 +721,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         R::Source: Within<S, I>,
         S: Scope,
     {
+        self.ast.joins_collection |= !<R::Card as crate::load::Cardinality>::SINGLE;
         crate::load::push_forward_joins::<R>(&mut self.ast, true, true, None);
         self.rescope()
     }
@@ -880,9 +908,12 @@ impl<M: Model, S, L> Query<M, S, L> {
         if self.ast.is_empty_set() {
             return Ok(Vec::new());
         }
-        if (self.ast.limit.is_some() || self.ast.offset.is_some()) && self.loads.eager_many() {
-            // A window over joined rows would cut rows, not parents: pick the parents' keys
-            // in a subquery (grouped, in the query's order) and read the joined rows of those.
+        if (self.ast.limit.is_some() || self.ast.offset.is_some())
+            && (self.loads.eager_many() || self.ast.joins_collection)
+        {
+            // A window over joined rows would cut rows, not parents (Rails' `limited_ids_for`):
+            // read the distinct parents, with the order's columns beside them, under the window,
+            // then read the joined rows of those parents in the same order.
             let keys: Vec<&str> = M::COLUMNS
                 .iter()
                 .filter(|c| c.primary_key)
@@ -890,15 +921,33 @@ impl<M: Model, S, L> Query<M, S, L> {
                 .collect();
             if let [name] = keys[..] {
                 let key = Node::column(M::TABLE, name);
+                // `limited_ids_for`: the key and the order's columns, `DISTINCT` (never the whole row,
+                // which a `json` column cannot be compared in).
                 let mut inner = self.ast.clone();
-                inner.columns = vec![key.clone()];
-                inner.group_by = vec![key.clone()];
-                inner.distinct = false;
+                let mut columns = vec![key.clone()];
+                columns.extend(inner.order.iter().map(|o| o.expr.clone()));
+                inner.columns = columns;
+                inner.group_by = Vec::new();
+                inner.distinct = true;
+                let logical = M::COLUMNS.iter().find(|c| c.name == name).map(|c| c.logical);
+                let statement = crate::render::select(&inner, db.dialect())?;
+                let mut ids: Vec<crate::types::Bind> = Vec::new();
+                let mut seen = std::collections::HashSet::new();
+                for row in db.__fetch(statement).await? {
+                    if let Some(bind) = logical.and_then(|l| key_bind_of(&row, 0, l).transpose()).transpose()? {
+                        if seen.insert(format!("{bind:?}")) {
+                            ids.push(bind);
+                        }
+                    }
+                }
+                if ids.is_empty() {
+                    return Ok(Vec::new());
+                }
                 self.ast.limit = None;
                 self.ast.offset = None;
-                self.ast.and_filter(Node::InQuery {
+                self.ast.and_filter(Node::In {
                     expr: Box::new(key),
-                    query: Box::new(inner),
+                    list: ids.into_iter().map(Node::Bind).collect(),
                     negated: false,
                 });
             } else {
@@ -974,6 +1023,12 @@ impl<M: Model, S, L> Query<M, S, L> {
                 "`eager_load` reads the join: a `filter`, `order_by` or `available` on the relation needs `with`"
                     .to_owned(),
             );
+        }
+        if <E::Rel as Relation>::OWNER_SCOPED {
+            self.ast.invalid = Some(format!(
+                "The association scope '{}' is instance dependent (the scope block takes an argument). Eager loading instance dependent scopes is not supported.",
+                <E::Rel as Relation>::NAME
+            ));
         }
         crate::load::push_forward_joins::<E::Rel>(&mut self.ast, true, false, deleted);
         Query {
@@ -1131,8 +1186,8 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.ast.cap(2);
         let mut rows = self.all(db).await?;
         match rows.len() {
-            0 => Err(Error::NotFound { model: M::NAME }),
-            1 => rows.pop().ok_or(Error::NotFound { model: M::NAME }),
+            0 => Err(Error::not_found(M::NAME)),
+            1 => rows.pop().ok_or(Error::not_found(M::NAME)),
             _ => Err(Error::MultipleRows { model: M::NAME }),
         }
     }
@@ -1417,7 +1472,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
             .await?
             .into_iter()
             .next()
-            .ok_or(Error::NotFound { model: M::NAME })
+            .ok_or(Error::not_found(M::NAME))
     }
 
     /// The rows with these keys (Rails `find([a, b, c])`; D169). A repeated key counts
@@ -1444,7 +1499,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         if keys.is_empty() {
             return Ok(Vec::new());
         }
-        let not_found = || Error::NotFound { model: M::NAME };
+        let not_found = || Error::not_found(M::NAME);
         let in_list = |keys: &[M::Key]| crate::model::keys_filter::<M>(keys);
         if self.ast.order.is_empty() {
             let (offset, limit) = (self.ast.offset.take(), self.ast.limit.take());
@@ -1607,6 +1662,44 @@ pub(crate) fn related_query_of<R: Relation>(owner: &R::Source, key: &R::Key) -> 
         crate::ast::UseContext::Method(crate::ast::MethodKind::Read),
     ));
     R::owner_scope(query, owner)
+}
+
+/// The rows of one owner's read of `R` for a preload of an owner-dependent scope (EP, D248): the
+/// relation as `related` reads it, plus the include's own filter and order.
+pub(crate) async fn owner_scope_rows<R: Relation, E: Executor>(
+    owner: &R::Source,
+    key: &R::Key,
+    filter: Option<&Node>,
+    order: &[OrderAst],
+    db: &E,
+) -> Result<Vec<R::Target>> {
+    let mut query = related_query_of::<R>(owner, key);
+    if let Some(filter) = filter {
+        query.ast.and_filter(filter.clone());
+    }
+    query.ast.order.extend(order.iter().cloned());
+    query.all(db).await
+}
+
+/// A key cell of `row` as a bind, by the column's logical type (the window's key read, EP, D248).
+fn key_bind_of(row: &Row, index: usize, logical: crate::types::LogicalType) -> Result<Option<Bind>> {
+    use crate::types::LogicalType as L;
+    Ok(match logical {
+        L::SmallInt => row.get_i16(index)?.map(Bind::I16),
+        L::Integer => row.get_i32(index)?.map(Bind::I32),
+        L::BigInt => row.get_i64(index)?.map(Bind::I64),
+        L::Text => row.get_string(index)?.map(Bind::Text),
+        L::Uuid => row.get_uuid(index)?.map(Bind::Uuid),
+        L::Date => row.get_date(index)?.map(Bind::Date),
+        L::Decimal => row.get_decimal(index)?.map(Bind::Decimal),
+        L::Timestamp => row.get_timestamp(index)?.map(Bind::Timestamp),
+        L::NaiveDateTime => row.get_naive_datetime(index)?.map(Bind::NaiveDateTime),
+        _ => {
+            return Err(Error::Configuration(
+                "an `eager_load` window needs an integer, text, uuid, date, decimal or timestamp key".into(),
+            ))
+        }
+    })
 }
 
 /// Something that can be selected: an expression or a tuple of expressions. The
@@ -1959,8 +2052,8 @@ impl<S, T> Select<S, T> {
         self.ast.cap_rows(2);
         let mut rows = self.all(db).await?;
         match rows.len() {
-            0 => Err(Error::NotFound { model: "row" }),
-            1 => rows.pop().ok_or(Error::NotFound { model: "row" }),
+            0 => Err(Error::not_found("row")),
+            1 => rows.pop().ok_or(Error::not_found("row")),
             _ => Err(Error::MultipleRows { model: "row" }),
         }
     }
@@ -2321,7 +2414,7 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
                 // a transaction is open).
                 match reread.take(db).await? {
                     Some(found) => Ok((found, false)),
-                    None => Err(Error::NotFound { model: M::NAME }),
+                    None => Err(Error::not_found(M::NAME)),
                 }
             }
             Err(error) => Err(error),

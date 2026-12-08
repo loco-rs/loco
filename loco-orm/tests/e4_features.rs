@@ -127,7 +127,8 @@ async fn guide_eager_load_page(db: &Db, log: &Log) -> Result<()> {
         .await?;
     assert_eq!(second.len(), 1);
     assert_eq!(second[0].name, "South");
-    assert_eq!(take(log).len(), 2);
+    // Each window reads the distinct parents first, then their joined rows (Rails `limited_ids_for`).
+    assert_eq!(take(log).len(), 4);
     Ok(())
 }
 

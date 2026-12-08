@@ -2,7 +2,7 @@
   "phase": "2",
   "wave": null,
   "cycle": 0,
-  "step": "Verify 70 green (D258 speed patch + D259 mapping only): 16 min wall-clock vs 27 for verify 69 (both without a rebuild). Next: verify 71 with HY r2, MI r3 and every other accepted unit whose own verify is green. Slices: HY D260, MI D262, KQ D251, AW D252, AT D254, BM D255.",
+  "step": "verify 72 green (AW, VI, SC, EP, MS r1 + fix 2dadbdde); verify 73 queue in coord/UNITS.md",
   "units": {
     "J1": {
       "where": "local worktree",
@@ -635,7 +635,7 @@
       "where": "cloud session_01GMTETikmyuu9qJjXHRJji9",
       "decision": "D242",
       "merged": true,
-      "status": "r2 accepted 1b2c0c1 (green); slice D260 guide 143"
+      "status": "r2 merged v71; slice D260 guide 143"
     },
     "MS": {
       "where": "cloud session_01GMTETg78G7JmxDz7AgAnrq",
@@ -663,7 +663,7 @@
       "decision": "D250",
       "guide": "138",
       "merged": false,
-      "status": "r3 accepted 26b9b0e (green); slice D262 guide 144"
+      "status": "r3 merged v71; slice D262 guide 144"
     },
     "KQ": {
       "where": "cloud session_01GMTETgnYbEYLwvusmnR2xF",
@@ -687,11 +687,18 @@
       "guide": 142,
       "protected": "D257",
       "status": "triaged 543 rows, porting"
+    },
+    "NQ": {
+      "branch": "claude/orm-unit-nq",
+      "session": "session_01GMTETk9yXbtp6GmYyu7UDR",
+      "decision": "D264",
+      "guide": 145,
+      "status": "porting in-memory association reads"
     }
   },
   "parked": false,
   "fix_rounds": {},
-  "last_green": 70,
+  "last_green": 72,
   "batch_size": 1000,
   "open_decisions": [],
   "probes": {
@@ -742,6 +749,6 @@
     "url": "https://claude.ai/artifact/QZUpbosLoFdNLrWmRnLazw"
   },
   "verify_34": "failed: V4 hung 3.5h in associations (Postgres) after has_one test_create failed (pre-known_gap commit 437ef87); killed. Harness hang fix delegated as D132.",
-  "next_decision": "D263",
+  "next_decision": "D268",
   "verify_note": "Verify needs CARGO_BUILD_JOBS=1 since CK: conformance lib + lib-test compiled concurrently exceed 15GB (SIGKILL). Shrinking the conformance crate is a batch-boundary item."
 }

@@ -1188,7 +1188,9 @@ area = "associations"
 ruby = "test_preload_wont_set_the_wrong_target"
 class = "PreloaderTest"
 kind = "def"
-status = "port"
+status = "na(R17)"
+decision = "D205"
+tags = ["spec:type-guaranteed:typed-pool"]
 
 [[test]]
 id = "associations__test_preload_has_many_association_with_composite_foreign_key"

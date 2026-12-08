@@ -48,6 +48,9 @@ pub mod tx;
 pub mod dt;
 /// Unit RR (D219): record-level persistence models (`src/ar/rr.rs`).
 pub mod rr;
+/// Unit VI (D249): validation and error-message remainders (`src/ar/vi.rs`).
+pub mod vi;
+
 /// Unit SG (D241): signed ids and `generates_token_for` models (`src/ar/sg.rs`).
 pub mod sg;
 
@@ -396,8 +399,11 @@ pub mod js;
 
 pub mod hc;
 pub mod ds;
+pub mod ep;
 pub mod au;
+pub mod aw;
 pub mod cr;
+pub mod ms;
 pub mod dy;
 pub mod dj;
 

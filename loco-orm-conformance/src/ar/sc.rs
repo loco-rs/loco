@@ -73,3 +73,380 @@ loco_orm::alias!(
     /// Rails' `posts_comments`: the table of `Post` joined a second time through its comments.
     pub PostsComments = crate::ar::assoc::t3::Post as "posts_comments"
 );
+
+// ---- default scope with joins (D246) -----------------------------------------------------------
+
+use crate::ar::assoc::{DevelopersProject, Project};
+use loco_orm::__private::requery;
+
+/// `DeveloperFilteredOnJoins` (`developer.rb`): `default_scope { joins(:projects).where(projects:
+/// { name: "Active Controller" }) }` over `developers`, `projects` through `developers_projects`.
+#[model(table = "developers", default_scope = filtered_on_joins)]
+#[has_many(developers_projects: DevelopersProject, foreign_key = developer_id)]
+pub struct DeveloperFilteredOnJoins {
+    pub id: Id<DeveloperFilteredOnJoins>,
+    pub name: Option<String>,
+    pub first_name: Option<String>,
+    #[column(default)]
+    pub salary: Option<i32>,
+    pub firm_id: Option<i64>,
+    pub mentor_id: Option<i32>,
+    pub legacy_created_at: Option<NaiveDateTime>,
+    pub legacy_updated_at: Option<NaiveDateTime>,
+    pub legacy_created_on: Option<NaiveDateTime>,
+    pub legacy_updated_on: Option<NaiveDateTime>,
+}
+crate::ser_model!(DeveloperFilteredOnJoins);
+
+/// A record Rails read with `SELECT developers.*`: it also carries a `last_name` no stored
+/// column backs (always `nil`), which a relation's explicit column list leaves out.
+pub struct StarSelect<T>(pub T);
+
+impl<T: crate::ser::Ser> crate::ser::Ser for StarSelect<T> {
+    fn ser(&self) -> serde_json::Value {
+        let mut v = self.0.ser();
+        v["attributes"]["last_name"] = serde_json::Value::Null;
+        v
+    }
+}
+
+fn filtered_on_joins(q: Query<DeveloperFilteredOnJoins>) -> Query<DeveloperFilteredOnJoins> {
+    requery(
+        q.join(DeveloperFilteredOnJoins::developers_projects)
+            .join(DevelopersProject::project)
+            .filter(Project::name.eq("Active Controller")),
+    )
+}
+
+// ---- joining a target that has a default scope (D246) ----------------------------------------
+
+/// `Author`: `has_many :categorizations`, `has_many :special_categorizations`.
+#[model(table = "authors")]
+#[has_many(categorizations: ScCategorization, foreign_key = author_id)]
+#[has_many(special_categorizations: ScSpecialCategorization, foreign_key = author_id)]
+#[has_many(posts_with_default_include: PostWithDefaultInclude, foreign_key = author_id)]
+#[has_many(
+    comments_on_posts_with_default_include: DefaultIncludeComment,
+    through = posts_with_default_include,
+    source = comments
+)]
+#[has_many(posts_with_special_categorizations: PostWithSpecialCategorization, foreign_key = author_id)]
+#[has_many(categories: ScCategory, through = categorizations, source = category)]
+#[has_many(special_categories: ScCategory, through = special_categorizations, source = category)]
+pub struct ScAuthor {
+    pub id: Id<ScAuthor>,
+    pub name: String,
+    pub author_address_id: Option<i64>,
+    pub author_address_extra_id: Option<i64>,
+    pub organization_id: Option<String>,
+    pub owned_essay_id: Option<String>,
+    pub published_author_id: Option<i32>,
+}
+crate::ser_model!(ScAuthor);
+
+/// `Category`: `has_many :special_categorizations`.
+#[model(table = "categories")]
+#[has_many(special_categorizations: ScSpecialCategorization, foreign_key = category_id)]
+pub struct ScCategory {
+    pub id: Id<ScCategory>,
+    pub name: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    #[column(default)]
+    pub categorizations_count: Option<i32>,
+}
+crate::ser_model!(ScCategory);
+
+loco_orm::alias!(
+    /// Rails' `special_categorizations_categories`: the `categorizations` table read a second time.
+    pub SpecialCategorizationsCategories = ScSpecialCategorization as "special_categorizations_categories"
+);
+
+/// `Categorization`.
+#[model(table = "categorizations")]
+#[belongs_to(category: ScCategory)]
+pub struct ScCategorization {
+    pub id: Id<ScCategorization>,
+    pub category_id: Option<Id<ScCategory>>,
+    pub named_category_name: Option<String>,
+    pub post_id: Option<i64>,
+    pub author_id: Option<Id<ScAuthor>>,
+    pub special: Option<bool>,
+}
+crate::ser_model!(ScCategorization);
+
+fn special_categorizations_only(q: Query<ScSpecialCategorization>) -> Query<ScSpecialCategorization> {
+    q.filter(ScSpecialCategorization::special.eq(true))
+}
+
+/// `SpecialCategorization`: `default_scope { where(special: true) }` over `categorizations`.
+#[model(table = "categorizations", default_scope = special_categorizations_only)]
+#[belongs_to(category: ScCategory)]
+pub struct ScSpecialCategorization {
+    pub id: Id<ScSpecialCategorization>,
+    pub category_id: Option<Id<ScCategory>>,
+    pub named_category_name: Option<String>,
+    pub post_id: Option<i64>,
+    pub author_id: Option<Id<ScAuthor>>,
+    pub special: Option<bool>,
+}
+crate::ser_model!(ScSpecialCategorization);
+
+// ---- default scope includes (D246) ---------------------------------------------------------------
+
+use crate::ar::assoc::h1::Project as EagerProject;
+
+macro_rules! eager_developer {
+    ($(#[$doc:meta])* $name:ident) => {
+        $(#[$doc])*
+        #[model(table = "developers", default_load = [projects])]
+        #[has_and_belongs_to_many(
+            projects: EagerProject,
+            join_table = "developers_projects",
+            foreign_key = "developer_id",
+            association_foreign_key = "project_id",
+            scope = |q| q.order_by(EagerProject::id.asc())
+        )]
+        pub struct $name {
+            pub id: Id<$name>,
+            pub name: Option<String>,
+            #[column(default)]
+            pub salary: Option<i32>,
+        }
+        crate::ser_model!($name);
+    };
+}
+
+eager_developer!(
+    /// `EagerDeveloperWithDefaultScope`: `default_scope { includes(:projects) }`.
+    EagerDeveloperWithDefaultScope
+);
+eager_developer!(
+    /// `EagerDeveloperWithClassMethodDefaultScope`: `def self.default_scope; includes(:projects); end`.
+    EagerDeveloperWithClassMethodDefaultScope
+);
+eager_developer!(
+    /// `EagerDeveloperWithLambdaDefaultScope`: `default_scope lambda { includes(:projects) }`.
+    EagerDeveloperWithLambdaDefaultScope
+);
+eager_developer!(
+    /// `EagerDeveloperWithBlockDefaultScope`: `default_scope { includes(:projects) }`.
+    EagerDeveloperWithBlockDefaultScope
+);
+eager_developer!(
+    /// `EagerDeveloperWithCallableDefaultScope`: `default_scope Struct.new(:call).new(includes(:projects))`.
+    EagerDeveloperWithCallableDefaultScope
+);
+
+/// `PostWithDefaultInclude`: `default_scope { includes(:comments) }`, `has_many :comments`.
+#[model(table = "posts", default_load = [comments])]
+#[has_many(comments: DefaultIncludeComment, foreign_key = post_id)]
+pub struct PostWithDefaultInclude {
+    pub id: Id<PostWithDefaultInclude>,
+    pub author_id: Option<Id<ScAuthor>>,
+    pub title: String,
+    pub body: String,
+}
+crate::ser_model!(PostWithDefaultInclude);
+
+/// `Comment` of a `PostWithDefaultInclude` (`comment.rb`).
+#[model(table = "comments")]
+pub struct DefaultIncludeComment {
+    pub id: Id<DefaultIncludeComment>,
+    pub post_id: Id<PostWithDefaultInclude>,
+    pub body: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    #[column(default)]
+    pub label: Option<i32>,
+    #[column(default)]
+    pub tags_count: Option<i32>,
+    #[column(default)]
+    pub children_count: Option<i32>,
+    pub parent_id: Option<i32>,
+    pub author_type: Option<String>,
+    pub author_id: Option<i64>,
+    pub resource_id: Option<String>,
+    pub resource_type: Option<String>,
+    pub origin_id: Option<i32>,
+    pub origin_type: Option<String>,
+    pub developer_id: Option<i32>,
+    #[timestamp(none)]
+    pub updated_at: Option<NaiveDateTime>,
+    pub deleted_at: Option<NaiveDateTime>,
+    pub comments: Option<i32>,
+    pub company: Option<i32>,
+}
+crate::ser_model!(DefaultIncludeComment);
+
+/// `DeveloperWithIncludes`: `has_many :audit_logs`, `default_scope { includes(:audit_logs) }`.
+#[model(table = "developers", default_load = [audit_logs])]
+#[has_many(audit_logs: ScAuditLog, foreign_key = developer_id)]
+pub struct DeveloperWithIncludes {
+    pub id: Id<DeveloperWithIncludes>,
+    pub name: Option<String>,
+    #[column(default)]
+    pub salary: Option<i32>,
+}
+crate::ser_model!(DeveloperWithIncludes);
+
+/// `AuditLog`.
+#[model(table = "audit_logs")]
+pub struct ScAuditLog {
+    pub id: Id<ScAuditLog>,
+    pub message: String,
+    pub developer_id: Id<DeveloperWithIncludes>,
+}
+crate::ser_model!(ScAuditLog);
+
+// ---- a default scope that orders by a referenced table (D246) ---------------------------------
+
+/// The class names stored in the `comments.type` of the references models.
+#[db_enum]
+pub enum ReferencesCommentKind {
+    #[stored("Comment")]
+    Comment,
+    #[stored("CommentWithDefaultScopeReferencesAssociation")]
+    CommentWithDefaultScopeReferencesAssociation,
+}
+
+/// `Developer` as the target of `belongs_to :developer`.
+#[model(table = "developers")]
+pub struct ReferencedDeveloper {
+    pub id: Id<ReferencedDeveloper>,
+    pub name: Option<String>,
+}
+crate::ser_model!(ReferencedDeveloper);
+
+fn references_developer(
+    q: Query<CommentWithDefaultScopeReferencesAssociation>,
+) -> Query<CommentWithDefaultScopeReferencesAssociation> {
+    // `includes(:developer).order("developers.name").references(:developer)`: the reference makes
+    // the include a join, so the order reads the joined table.
+    requery(
+        q.left_join(CommentWithDefaultScopeReferencesAssociation::developer)
+            .order_by(ReferencedDeveloper::name.asc()),
+    )
+}
+
+/// `CommentWithDefaultScopeReferencesAssociation < Comment`.
+#[model(
+    table = "comments",
+    default_scope = references_developer,
+    sti(column = type_, kinds = [ReferencesCommentKind::CommentWithDefaultScopeReferencesAssociation])
+)]
+#[belongs_to(developer: ReferencedDeveloper, foreign_key = developer_id)]
+pub struct CommentWithDefaultScopeReferencesAssociation {
+    pub id: Id<CommentWithDefaultScopeReferencesAssociation>,
+    pub post_id: Id<PostWithCommentWithDefaultScopeReferencesAssociation>,
+    pub body: String,
+    #[column(name = "type")]
+    pub type_: ReferencesCommentKind,
+    #[column(default)]
+    pub label: Option<i32>,
+    #[column(default)]
+    pub tags_count: Option<i32>,
+    #[column(default)]
+    pub children_count: Option<i32>,
+    pub parent_id: Option<i32>,
+    pub author_type: Option<String>,
+    pub author_id: Option<i64>,
+    pub resource_id: Option<String>,
+    pub resource_type: Option<String>,
+    pub origin_id: Option<i32>,
+    pub origin_type: Option<String>,
+    pub developer_id: Option<Id<ReferencedDeveloper>>,
+    #[timestamp(none)]
+    pub updated_at: Option<NaiveDateTime>,
+    pub deleted_at: Option<NaiveDateTime>,
+    pub comments: Option<i32>,
+    pub company: Option<i32>,
+}
+impl crate::ser::Ser for CommentWithDefaultScopeReferencesAssociation {
+    fn ser(&self) -> serde_json::Value {
+        crate::ar::assoc::t3::as_class(self)
+    }
+}
+
+/// `PostWithCommentWithDefaultScopeReferencesAssociation`: the comments and the first comment.
+#[model(table = "posts")]
+#[has_many(
+    comment_with_default_scope_references_associations: CommentWithDefaultScopeReferencesAssociation,
+    foreign_key = post_id
+)]
+#[has_one(first_comment: CommentWithDefaultScopeReferencesAssociation, foreign_key = post_id)]
+pub struct PostWithCommentWithDefaultScopeReferencesAssociation {
+    pub id: Id<PostWithCommentWithDefaultScopeReferencesAssociation>,
+    pub title: String,
+    pub body: String,
+}
+crate::ser_model!(PostWithCommentWithDefaultScopeReferencesAssociation);
+
+// ---- a default scope that joins and filters the joined table (D246) --------------------------
+
+fn special_categorization_scope(
+    q: Query<PostWithSpecialCategorization>,
+) -> Query<PostWithSpecialCategorization> {
+    // `where(type: "PostWithSpecialCategorization").joins(:categorizations).where(categorizations: { special: true })`
+    requery(
+        q.filter(PostWithSpecialCategorization::type_.eq("PostWithSpecialCategorization"))
+            .join(PostWithSpecialCategorization::categorizations)
+            .filter(PostCategorization::special.eq(true)),
+    )
+}
+
+/// `PostWithSpecialCategorization < Post`: `has_many :categorizations`, a default scope that joins them.
+#[model(table = "posts", default_scope = special_categorization_scope)]
+#[has_many(categorizations: PostCategorization, foreign_key = post_id)]
+pub struct PostWithSpecialCategorization {
+    pub id: Id<PostWithSpecialCategorization>,
+    pub author_id: Option<Id<ScAuthor>>,
+    pub title: String,
+    pub body: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    #[column(default)]
+    pub legacy_comments_count: Option<i32>,
+    #[column(default)]
+    pub taggings_with_delete_all_count: Option<i32>,
+    #[column(default)]
+    pub taggings_with_destroy_count: Option<i32>,
+    #[column(default)]
+    pub tags_count: Option<i32>,
+    #[column(default)]
+    pub indestructible_tags_count: Option<i32>,
+    #[column(default)]
+    pub tags_with_destroy_count: Option<i32>,
+    #[column(default)]
+    pub tags_with_nullify_count: Option<i32>,
+    pub deleted_at: Option<NaiveDateTime>,
+}
+impl crate::ser::Ser for PostWithSpecialCategorization {
+    fn ser(&self) -> serde_json::Value {
+        crate::ar::assoc::t3::as_class(self)
+    }
+}
+
+/// `Post` read with no class of its own (it is retyped through `type`).
+#[model(table = "posts")]
+pub struct PlainPost {
+    pub id: Id<PlainPost>,
+    pub author_id: Option<Id<ScAuthor>>,
+    pub title: String,
+    pub body: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+}
+crate::ser_model!(PlainPost);
+
+/// `Categorization` read by its `post_id` and its `category_id`.
+#[model(table = "categorizations")]
+pub struct PostCategorization {
+    pub id: Id<PostCategorization>,
+    pub category_id: Option<i32>,
+    pub named_category_name: Option<String>,
+    pub post_id: Option<Id<PostWithSpecialCategorization>>,
+    pub author_id: Option<i32>,
+    pub special: Option<bool>,
+}
+crate::ser_model!(PostCategorization);

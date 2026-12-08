@@ -10,8 +10,9 @@ use std::time::Duration;
 
 use loco_orm::migrate::{Change, MigrationState, Migrations, Migrator, Schema};
 use loco_orm::raw;
+use loco_orm::migrate::{copy_migrations, CopyOptions, MigrationFile};
 use loco_orm_conformance::ar::Person;
-use loco_orm_conformance::mig::{self, Mig, Step};
+use loco_orm_conformance::mig::{self, FixtureTree, Mig, Step};
 use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
@@ -1713,18 +1714,22 @@ async fn migration__test_copying_migrations_without_timestamps() {
     unreachable!("known gap: migration-files-runtime");
 }
 
-/// Rails copies migration files between directories at run time; a migration is a Rust module listed at compile time (`migration-files-runtime`).
 #[tokio::test]
+#[allow(unused_variables)]
 async fn migration__test_copying_migrations_without_timestamps_from_2_sources() {
-    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "migration-files-runtime")
-        || loco_orm_conformance::oracle::known_gap(
-            loco_orm_conformance::oracle::Dialect::Postgres,
-            "migration-files-runtime",
-        )
-    {
-        return;
-    }
-    unreachable!("known gap: migration-files-runtime");
+    let m = Mig::new().await;
+    let tree = FixtureTree::new(&["valid", "to_copy", "to_copy2"]);
+    let (dest, one, two) = (tree.path("valid"), tree.path("to_copy"), tree.path("to_copy2"));
+    let sources = [("bukkits", one.as_path()), ("omg", two.as_path())];
+    copy_migrations(&dest, &sources, CopyOptions::default().sequential())
+        .unwrap_or_else(|e| panic!("copy: {e}"));
+    check("L1681", &dest.join("4_people_have_hobbies.bukkits.rb").exists());
+    check("L1682", &dest.join("5_people_have_descriptions.bukkits.rb").exists());
+    check("L1683", &dest.join("6_create_articles.omg.rb").exists());
+    check("L1684", &dest.join("7_create_comments.omg.rb").exists());
+    copy_migrations(&dest, &sources, CopyOptions::default().sequential())
+        .unwrap_or_else(|e| panic!("copy: {e}"));
+    check("L1688", &rb_count(&dest));
 }
 
 /// Rails copies migration files between directories at run time; a migration is a Rust module listed at compile time (`migration-files-runtime`).
@@ -1741,32 +1746,41 @@ async fn migration__test_copying_migrations_with_timestamps() {
     unreachable!("known gap: migration-files-runtime");
 }
 
-/// Rails copies migration files between directories at run time; a migration is a Rust module listed at compile time (`migration-files-runtime`).
 #[tokio::test]
+#[allow(unused_variables)]
 async fn migration__test_copying_migrations_with_timestamps_from_2_sources() {
-    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "migration-files-runtime")
-        || loco_orm_conformance::oracle::known_gap(
-            loco_orm_conformance::oracle::Dialect::Postgres,
-            "migration-files-runtime",
-        )
-    {
-        return;
-    }
-    unreachable!("known gap: migration-files-runtime");
+    let m = Mig::new().await;
+    let tree = FixtureTree::new(&["valid_with_timestamps", "to_copy_with_timestamps", "to_copy_with_timestamps2"]);
+    let dest = tree.path("valid_with_timestamps");
+    let (one, two) = (tree.path("to_copy_with_timestamps"), tree.path("to_copy_with_timestamps2"));
+    let sources = [("bukkits", one.as_path()), ("omg", two.as_path())];
+    let copied = copy_migrations(&dest, &sources, CopyOptions::default().at(utc(2010, 7, 26, 10, 10, 10)))
+        .unwrap_or_else(|e| panic!("copy: {e}"));
+    check("L1724", &dest.join("20100726101010_people_have_hobbies.bukkits.rb").exists());
+    check("L1725", &dest.join("20100726101011_people_have_descriptions.bukkits.rb").exists());
+    check("L1726", &dest.join("20100726101012_create_articles.omg.rb").exists());
+    check("L1727", &dest.join("20100726101013_create_comments.omg.rb").exists());
+    check("L1728", &copied.len());
+    copy_migrations(&dest, &sources, CopyOptions::default().at(utc(2010, 7, 26, 10, 10, 10)))
+        .unwrap_or_else(|e| panic!("copy: {e}"));
+    check("L1732", &rb_count(&dest));
 }
 
-/// Rails copies migration files between directories at run time; a migration is a Rust module listed at compile time (`migration-files-runtime`).
 #[tokio::test]
+#[allow(unused_variables)]
 async fn migration__test_copying_migrations_with_timestamps_to_destination_with_timestamps_in_future() {
-    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "migration-files-runtime")
-        || loco_orm_conformance::oracle::known_gap(
-            loco_orm_conformance::oracle::Dialect::Postgres,
-            "migration-files-runtime",
-        )
-    {
-        return;
-    }
-    unreachable!("known gap: migration-files-runtime");
+    let m = Mig::new().await;
+    let tree = FixtureTree::new(&["valid_with_timestamps", "to_copy_with_timestamps"]);
+    let dest = tree.path("valid_with_timestamps");
+    let one = tree.path("to_copy_with_timestamps");
+    let sources = [("bukkits", one.as_path())];
+    let now = || CopyOptions::default().at(utc(2010, 2, 20, 10, 10, 10));
+    copy_migrations(&dest, &sources, now()).unwrap_or_else(|e| panic!("copy: {e}"));
+    check("L1744", &dest.join("20100301010102_people_have_hobbies.bukkits.rb").exists());
+    check("L1745", &dest.join("20100301010103_people_have_descriptions.bukkits.rb").exists());
+    check("L1749", &rb_count(&dest));
+    let again = copy_migrations(&dest, &sources, now()).unwrap_or_else(|e| panic!("copy: {e}"));
+    check("L1750", &file_names(&again));
 }
 
 /// Rails copies migration files between directories at run time; a migration is a Rust module listed at compile time (`migration-files-runtime`).
@@ -1783,60 +1797,69 @@ async fn migration__test_copying_migrations_preserving_magic_comments() {
     unreachable!("known gap: migration-files-runtime");
 }
 
-/// Rails copies migration files between directories at run time; a migration is a Rust module listed at compile time (`migration-files-runtime`).
 #[tokio::test]
+#[allow(unused_variables)]
 async fn migration__test_skipping_migrations() {
-    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "migration-files-runtime")
-        || loco_orm_conformance::oracle::known_gap(
-            loco_orm_conformance::oracle::Dialect::Postgres,
-            "migration-files-runtime",
-        )
-    {
-        return;
-    }
-    unreachable!("known gap: migration-files-runtime");
+    let m = Mig::new().await;
+    let tree = FixtureTree::new(&["valid_with_timestamps", "to_copy_with_timestamps", "to_copy_with_name_collision"]);
+    let dest = tree.path("valid_with_timestamps");
+    let (one, two) = (tree.path("to_copy_with_timestamps"), tree.path("to_copy_with_name_collision"));
+    let sources = [("bukkits", one.as_path()), ("omg", two.as_path())];
+    let mut skipped: Vec<String> = Vec::new();
+    let copied = copy_migrations(
+        &dest,
+        &sources,
+        CopyOptions::default().on_skip(|scope, m| skipped.push(format!("{scope} {}", m.class_name()))),
+    )
+    .unwrap_or_else(|e| panic!("copy: {e}"));
+    check("L1787", &copied.len());
+    check("L1789", &skipped.len());
+    check("L1790", &skipped);
 }
 
-/// Rails copies migration files between directories at run time; a migration is a Rust module listed at compile time (`migration-files-runtime`).
 #[tokio::test]
+#[allow(unused_variables)]
 async fn migration__test_skip_is_not_called_if_migrations_are_from_the_same_plugin() {
-    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "migration-files-runtime")
-        || loco_orm_conformance::oracle::known_gap(
-            loco_orm_conformance::oracle::Dialect::Postgres,
-            "migration-files-runtime",
-        )
-    {
-        return;
-    }
-    unreachable!("known gap: migration-files-runtime");
+    let m = Mig::new().await;
+    let tree = FixtureTree::new(&["valid_with_timestamps", "to_copy_with_timestamps"]);
+    let dest = tree.path("valid_with_timestamps");
+    let one = tree.path("to_copy_with_timestamps");
+    let sources = [("bukkits", one.as_path())];
+    let mut skipped: Vec<String> = Vec::new();
+    let copied = copy_migrations(&dest, &sources, CopyOptions::default().on_skip(|scope, m| skipped.push(format!("{scope} {}", m.class_name()))))
+        .unwrap_or_else(|e| panic!("copy: {e}"));
+    copy_migrations(&dest, &sources, CopyOptions::default().on_skip(|scope, m| skipped.push(format!("{scope} {}", m.class_name()))))
+        .unwrap_or_else(|e| panic!("copy: {e}"));
+    check("L1807", &copied.len());
+    check("L1808", &skipped.len());
 }
 
-/// Rails copies migration files between directories at run time; a migration is a Rust module listed at compile time (`migration-files-runtime`).
 #[tokio::test]
+#[allow(unused_variables)]
 async fn migration__test_copying_migrations_to_non_existing_directory() {
-    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "migration-files-runtime")
-        || loco_orm_conformance::oracle::known_gap(
-            loco_orm_conformance::oracle::Dialect::Postgres,
-            "migration-files-runtime",
-        )
-    {
-        return;
-    }
-    unreachable!("known gap: migration-files-runtime");
+    let m = Mig::new().await;
+    let tree = FixtureTree::new(&["to_copy_with_timestamps"]);
+    let dest = tree.path("non_existing");
+    let one = tree.path("to_copy_with_timestamps");
+    let copied = copy_migrations(&dest, &[("bukkits", one.as_path())], CopyOptions::default().at(utc(2010, 7, 26, 10, 10, 10)))
+        .unwrap_or_else(|e| panic!("copy: {e}"));
+    check("L1819", &dest.join("20100726101010_people_have_hobbies.bukkits.rb").exists());
+    check("L1820", &dest.join("20100726101011_people_have_descriptions.bukkits.rb").exists());
+    check("L1821", &copied.len());
 }
 
-/// Rails copies migration files between directories at run time; a migration is a Rust module listed at compile time (`migration-files-runtime`).
 #[tokio::test]
+#[allow(unused_variables)]
 async fn migration__test_copying_migrations_to_empty_directory() {
-    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "migration-files-runtime")
-        || loco_orm_conformance::oracle::known_gap(
-            loco_orm_conformance::oracle::Dialect::Postgres,
-            "migration-files-runtime",
-        )
-    {
-        return;
-    }
-    unreachable!("known gap: migration-files-runtime");
+    let m = Mig::new().await;
+    let tree = FixtureTree::new(&["empty", "to_copy_with_timestamps"]);
+    let dest = tree.path("empty");
+    let one = tree.path("to_copy_with_timestamps");
+    let copied = copy_migrations(&dest, &[("bukkits", one.as_path())], CopyOptions::default().at(utc(2010, 7, 26, 10, 10, 10)))
+        .unwrap_or_else(|e| panic!("copy: {e}"));
+    check("L1834", &dest.join("20100726101010_people_have_hobbies.bukkits.rb").exists());
+    check("L1835", &dest.join("20100726101011_people_have_descriptions.bukkits.rb").exists());
+    check("L1836", &copied.len());
 }
 
 /// `YYYYMMDDHHMMSS` of an instant, as Rails writes a migration's timestamp.
@@ -2114,18 +2137,29 @@ async fn migration__test_create_table_with_query_from_relation() {
     check_table_from_query(&mut m, ["L942", "L943", "L944"]).await;
 }
 
-/// Rails copies migration files between directories at run time; a migration is a Rust module listed at compile time (`migration-files-runtime`).
 #[tokio::test]
 async fn migration__test_copied_migrations_at_timestamp_boundary_are_valid() {
-    if loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "migration-files-runtime")
-        || loco_orm_conformance::oracle::known_gap(
-            loco_orm_conformance::oracle::Dialect::Postgres,
-            "migration-files-runtime",
-        )
-    {
-        return;
+    let m = Mig::new().await;
+    let tree = FixtureTree::new(&[]);
+    let source = tree.path("temp_source");
+    std::fs::create_dir_all(&source).unwrap_or_else(|e| panic!("mkdir: {e}"));
+    for file in ["20180101010101_test_migration.rb", "20180101010102_test_migration_two.rb", "20180101010103_test_migration_three.rb"] {
+        std::fs::write(source.join(file), "class M < ActiveRecord::Migration::Current\n  def change; end\nend\n")
+            .unwrap_or_else(|e| panic!("write: {e}"));
     }
-    unreachable!("known gap: migration-files-runtime");
+    let dest = tree.path("temp_dest");
+    copy_migrations(&dest, &[("temp", source.as_path())], CopyOptions::default().at(utc(2023, 12, 1, 10, 10, 59)))
+        .unwrap_or_else(|e| panic!("copy: {e}"));
+    check("L1937", &dest.join("20231201101059_test_migration.temp.rb").exists());
+    check("L1938", &dest.join("20231201101060_test_migration_two.temp.rb").exists());
+    check("L1939", &dest.join("20231201101061_test_migration_three.temp.rb").exists());
+    let migrator = Migrator::new(m.db(), Migrations::from_dir(&dest).unwrap_or_else(|e| panic!("from_dir: {e}")));
+    for v in [20_231_201_101_059, 20_231_201_101_060, 20_231_201_101_061] {
+        migrator.up_to(v).await.unwrap_or_else(|e| panic!("up_to: {e}"));
+    }
+    check("L1946", &mig::current_version(&migrator).await);
+    let pending = migrator.status().await.map(|s| s.iter().any(|s| s.state == MigrationState::Pending));
+    check("L1947", &pending);
 }
 
 /// `proper_table_name(name)` through `TableNames`. Only the model-class form
@@ -2255,6 +2289,32 @@ async fn migration__test_add_table_with_decimals() {
         return;
     }
     unreachable!("known gap: unconstrained-numeric-column");
+}
+
+/// `Time.utc(..)`.
+fn utc(y: i32, mo: u32, d: u32, h: u32, mi: u32, s: u32) -> chrono::DateTime<chrono::Utc> {
+    use chrono::TimeZone;
+    chrono::Utc
+        .with_ymd_and_hms(y, mo, d, h, mi, s)
+        .single()
+        .unwrap_or_else(|| panic!("bad time"))
+}
+
+/// `Dir[path + "/*.rb"].length`.
+fn rb_count(dir: &std::path::Path) -> usize {
+    std::fs::read_dir(dir)
+        .unwrap_or_else(|e| panic!("read_dir: {e}"))
+        .filter_map(Result::ok)
+        .filter(|e| e.path().extension().is_some_and(|x| x == "rb"))
+        .count()
+}
+
+/// `copied.map(&:filename)`, by file name.
+fn file_names(files: &[MigrationFile]) -> Vec<String> {
+    files
+        .iter()
+        .map(|f| f.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default())
+        .collect()
 }
 
 // ---- unit DT (D235): a logger on the database ----------------------------------------------------
