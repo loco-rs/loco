@@ -1,6 +1,6 @@
 //! Unit AT (D254-F3): `Serialized<T>` / `SerializedBlob<T>`, Rails' `serialize :content, type: Hash`:
 //! a typed document whose NULL reads as the type's default. Behaviour runs on SQLite always and on
-//! PostgreSQL when `ORM_PG_URL` is set. `docs/guide/querying.md` §142.
+//! PostgreSQL when `ORM_PG_URL` is set. `docs/guide/querying.md` §143.
 
 #![allow(
     clippy::panic,

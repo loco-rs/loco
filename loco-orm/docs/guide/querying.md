@@ -6071,7 +6071,7 @@ must take turns. A real value that spells `"[FILTERED]"` prints quoted, so it is
 `guide_store_saved_key_changes`, `guide_model_filter_attributes`, `guide_default_filter_attributes`,
 `guide_name_patterns_and_rewrites`).
 
-## 142. Serialized documents: `serialize :content, type: Hash` (AT, D254)
+## 143. Serialized documents: `serialize :content, type: Hash` (AT, D254)
 
 Rails' `serialize :content, type: Hash` reads a NULL column as `{}`, not as `nil`. `Json<T>` reads NULL as `None`;
 `Serialized<T>` is the document type whose NULL reads as `T::default()`. Declare the column `Option<..>` (it is
