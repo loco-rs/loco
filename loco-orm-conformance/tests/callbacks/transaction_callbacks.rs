@@ -658,8 +658,8 @@ async fn transaction_callbacks__test_after_commit_callback_should_not_rollback_s
         .unwrap();
     let stored = BeValidTopic::find(first.id, db).await;
     check("L428", &stored.is_ok());
-    check("L429", &stored.is_ok_and(|t| t.id.get() != 0));
-    BeValidTopic::find(first.id, db).await.unwrap().destroy(db).await.unwrap();
+    check("L429", &stored.is_ok_and(|t| *t.id.get() != 0));
+    BeValidTopic::find(first.id, db).await.unwrap().delete(db).await.unwrap();
 }
 
 /// `before_commit { update(title: ..) }` writes in the committing transaction. The record
@@ -967,10 +967,6 @@ macro_rules! known_gap_row {
     )*};
 }
 
-known_gap_row!(
-    "commit-callback-writes",
-    transaction_callbacks__test_after_commit_callback_should_not_rollback_state_that_already_been_succeeded
-);
 known_gap_row!(
     "callback-writes",
     transaction_callbacks__test_only_call_after_commit_on_create_and_doesnt_leaky
