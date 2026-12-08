@@ -6257,6 +6257,8 @@ let rows = Topic::query()
     .await?;
 ```
 
+The ids form is `Query::update_ids(&tx, [id1, id2], |i, c| c.title(..))` (Rails `relation.update(ids, attrs)`): it finds each key through the model, so the query's own conditions (even `none()`) are not consulted, and a missing key is `NotFound`.
+
 The closure receives each row's changeset and returns it with the columns to write; the answer is the rows as stored.
 The first failure (a validation, an `Error::Aborted` from a hook) stops the run and is returned, which is Rails'
 `update!`; rows already written stay, so hold a transaction when the run must be all-or-nothing. Rails'
