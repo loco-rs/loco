@@ -12,7 +12,13 @@ use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
 const CATCH: &str = "Don' botharrr talkin' like one, savvy?";
-use loco_orm_conformance::ar::cr::{CrBook, CrOrder};
+use loco_orm_conformance::ar::cr::{CrAuthor, CrBook, CrOrder, CrOrderAgreement};
+use loco_orm_conformance::ser::Ser;
+
+/// A Rails relation value: `{__relation, records}`.
+fn rel_of<T: Ser>(class: &str, rows: &[T]) -> serde_json::Value {
+    serde_json::json!({ "__relation": class, "records": rows.ser() })
+}
 
 #[tokio::test]
 async fn autosave_association__test_composite_primary_key_autosave() {
@@ -78,18 +84,72 @@ async fn autosave_association__test_indexed_errors_on_base_attribute_should_be_p
 
 #[tokio::test]
 async fn autosave_association__test_assign_ids_with_belongs_to_cpk_model() {
-    if gap("unloaded-relation-value") {
-        return;
+    let cx = Cx::new(&["cpk_order_agreements", "cpk_orders"]).await;
+    let tx = cx.tx().await;
+    // `cpk_orders(:cpk_groceries_order_1)`, `cpk_order_agreements(:order_agreement_one / _two)`
+    let order = CrOrder::find((979_687_674, 885_633_525), &tx).await.unwrap();
+    let agreements = [Id::<CrOrderAgreement>::new(272_881_403), Id::new(1_004_919_405)];
+    // L987 `assert_empty order.order_agreements` records the relation's SQL text.
+    let (rows, sql) = capture(order.related(CrOrder::order_agreements).all(&tx)).await;
+    check_relation_sql("L987", &sql);
+    if !rows.unwrap().is_empty() {
+        panic!("the order already has agreements");
     }
-    unreachable!("known gap: unloaded-relation-value");
+    // `order.order_agreement_ids = order_agreements; order.save; order.reload`
+    order
+        .assoc(CrOrder::order_agreements)
+        .set_ids(agreements, &tx)
+        .await
+        .unwrap();
+    let order = order.reload(&tx).await.unwrap();
+    let held = order
+        .related(CrOrder::order_agreements)
+        .order_by(CrOrderAgreement::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L993", &held.iter().map(|a| a.id).collect::<Vec<_>>());
+    check("L994", &held.len());
+    check("L995", &rel_of("Cpk::OrderAgreement", &held));
 }
 
 #[tokio::test]
 async fn autosave_association__test_assign_ids_with_cpk_for_two_models() {
-    if gap("unloaded-relation-value") {
-        return;
-    }
-    unreachable!("known gap: unloaded-relation-value");
+    let cx = Cx::new(&["cpk_books", "cpk_orders"]).await;
+    let tx = cx.tx().await;
+    // `cpk_books(:cpk_great_author_first_book / _second_book)`, `cpk_orders(:cpk_groceries_order_1)`
+    let order = CrOrder::find((979_687_674, 885_633_525), &tx).await.unwrap();
+    let book_ids = [
+        (Id::<CrAuthor>::new(550_090_038), 342_015_473),
+        (Id::new(550_090_038), 385_957_113),
+    ];
+    // L1002 `assert_empty order.books`: the loaded relation holds no record.
+    let before = order
+        .related(CrOrder::books)
+        .order_by(CrBook::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L1002", &rel_of("Cpk::Book", &before));
+    order
+        .assoc(CrOrder::books)
+        .set_ids(book_ids, &tx)
+        .await
+        .unwrap();
+    let order = order.reload(&tx).await.unwrap();
+    let held = order
+        .related(CrOrder::books)
+        .order_by(CrBook::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    check(
+        "L1008",
+        &held.iter().map(|b| (b.author_id, b.id)).collect::<Vec<_>>(),
+    );
+    check("L1009", &held.len());
+    check("L1010", &rel_of("Cpk::Book", &held));
+    check("L1011", &rel_of("Cpk::Book", &held));
 }
 
 #[tokio::test]
