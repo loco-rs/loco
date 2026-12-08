@@ -1,0 +1,7 @@
+error[E0308]: mismatched types
+  --> tests/ui/attributes_attribute_methods__test_alias_attribute_with_an_association_method_raises_an_error.rs:22:45
+   |
+22 |     pub const written_by: book::author_id = Book::author;
+   |                           ---------------   ^^^^^^^^^^^^ expected `author_id`, found `author`
+   |                           |
+   |                           expected because of the type of the associated constant

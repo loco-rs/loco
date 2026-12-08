@@ -1,0 +1,8 @@
+error[E0599]: no method named `non_existent_decimal` found for struct `NewUnoverloadedType<State>` in the current scope
+  --> tests/ui/attributes_attributes__test_nonexistent_attribute.rs:14:37
+   |
+ 7 | #[model(table = "overloaded_types")]
+   | ------------------------------------ method `non_existent_decimal` not found for this struct
+...
+14 |     let _ = UnoverloadedType::new().non_existent_decimal(1);
+   |                                     ^^^^^^^^^^^^^^^^^^^^ method not found in `NewUnoverloadedType<()>`

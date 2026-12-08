@@ -1,0 +1,8 @@
+error[E0599]: no method named `no_column_exists` found for struct `TopicChanges<T>` in the current scope
+  --> tests/ui/attributes_attribute_methods__test_write_attribute_raises_activemodel_missingattributeerror_when_the_attribute_does_not_exist.rs:15:20
+   |
+ 8 | #[model(table = "topics")]
+   | -------------------------- method `no_column_exists` not found for this struct
+...
+15 |     topic.change().no_column_exists("Hello!").update(db).await
+   |                    ^^^^^^^^^^^^^^^^ method not found in `TopicChanges<OneRow>`
