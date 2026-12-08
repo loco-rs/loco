@@ -4,13 +4,16 @@
 //! assignment is cast by the type (`Attr::cast("1.1")` is 1), the column holds a float. A
 //! default is `#[column(initial = f)]`, called again by every `new()`. `type_for_attribute(..)`
 //! answers the type's constants (`Attr::limit()`) or the column's own (`db.schema().column`).
-use loco_orm::model::Column;
+use loco_orm::model::{Column, Model};
 use loco_orm::reflect::Reflect;
-use loco_orm::types::{Attr, DateTimeAttr, FloatAttr, IntegerAttr, StringAttr};
+use loco_orm::types::{Attr, AttributeType, DateTimeAttr, FloatAttr, IntegerAttr, StringAttr};
 use loco_orm_conformance::ar::vi::*;
 use loco_orm_conformance::oracle::{known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
 
+/// Type-object rows (`type_for_attribute(..)` identity: L100, L115, L336) are recorded opaque by
+/// the oracle and Ruby type objects are not comparable, so they are deliberate compile-time pins.
+///
 /// `T: Same<U>` holds only when `T` and `U` are one type: Rails' `type_for_attribute(..)` identity
 /// rows (`assert_equal`/`assert_kind_of` on type objects, recorded opaque) are held by the
 /// compiler to the field's type.
@@ -38,16 +41,58 @@ fn gap(slug: &str) -> bool {
     known_gap(Dialect::Sqlite, slug) || known_gap(Dialect::Postgres, slug)
 }
 
-/// `Foo.type_for_attribute("..").limit` of the column as the database has it.
-async fn column_limit(cx: &Cx, name: &str) -> Option<usize> {
+/// `Klass.type_for_attribute("..").limit` of the column as the database has it, read from the
+/// table and column of the field's own model.
+async fn column_limit<C: Column>(cx: &Cx, _field: C) -> Option<usize> {
     cx.db()
         .schema()
-        .column("overloaded_types", name)
+        .column(<C::Model as Model>::TABLE, C::NAME)
         .await
         .unwrap_or_else(|e| panic!("reflect: {e}"))
-        .unwrap_or_else(|| panic!("no column {name}"))
+        .unwrap_or_else(|| panic!("no column {}", C::NAME))
         .limit
         .and_then(|l| usize::try_from(l).ok())
+}
+
+/// `type_for_attribute(..).limit/precision/scale` of an `Attr` field: the type's own constants,
+/// read through the field the model declares (not a freshly written `Attr` type).
+trait AttrMeta {
+    fn limit() -> Option<usize>;
+    fn precision() -> Option<u32>;
+    fn scale() -> Option<u32>;
+}
+
+impl<T: AttributeType> AttrMeta for Attr<T> {
+    fn limit() -> Option<usize> {
+        Attr::<T>::limit()
+    }
+    fn precision() -> Option<u32> {
+        Attr::<T>::precision()
+    }
+    fn scale() -> Option<u32> {
+        Attr::<T>::scale()
+    }
+}
+
+fn limit_of<C: Column>(_field: C) -> Option<usize>
+where
+    C::Type: AttrMeta,
+{
+    <C::Type as AttrMeta>::limit()
+}
+
+fn precision_of<C: Column>(_field: C) -> Option<u32>
+where
+    C::Type: AttrMeta,
+{
+    <C::Type as AttrMeta>::precision()
+}
+
+fn scale_of<C: Column>(_field: C) -> Option<u32>
+where
+    C::Type: AttrMeta,
+{
+    <C::Type as AttrMeta>::scale()
 }
 
 #[tokio::test]
@@ -122,10 +167,10 @@ async fn attributes__test_properties_assigned_in_constructor() {
 #[tokio::test]
 async fn attributes__test_overloaded_properties_with_limit() {
     let cx = Cx::new(&[]).await;
-    check("L79", &Attr::<StringAttr<50>>::limit());
+    check("L79", &limit_of(ViOverloaded::overloaded_string_with_limit));
     check(
         "L80",
-        &column_limit(&cx, "overloaded_string_with_limit").await,
+        &column_limit(&cx, ViUnoverloaded::overloaded_string_with_limit).await,
     );
 }
 
@@ -134,11 +179,11 @@ async fn attributes__test_overloaded_default_but_keeping_its_own_type() {
     let cx = Cx::new(&[]).await;
     check(
         "L88",
-        &column_limit(&cx, "overloaded_string_with_limit").await,
+        &column_limit(&cx, ViUnoverloaded::overloaded_string_with_limit).await,
     );
     check(
         "L89",
-        &column_limit(&cx, "overloaded_string_with_limit").await,
+        &column_limit(&cx, ViWithDefault::overloaded_string_with_limit).await,
     );
     check(
         "L91",
@@ -170,14 +215,19 @@ async fn attributes__test_attributes_with_overridden_types_keep_their_type_when_
 #[tokio::test]
 async fn attributes__test_extra_options_are_forwarded_to_the_type_caster_constructor() {
     let _cx = Cx::new(&[]).await;
-    check("L111", &Attr::<DateTimeAttr<3, 2, 1>>::precision());
-    check("L112", &Attr::<DateTimeAttr<3, 2, 1>>::limit());
-    check("L113", &Attr::<DateTimeAttr<3, 2, 1>>::scale());
-    // The type object is the one the field declares (the adapter's own class name is Ruby's).
+    check("L111", &precision_of(ViStartsAt::starts_at));
+    check("L112", &limit_of(ViStartsAt::starts_at));
+    check("L113", &scale_of(ViStartsAt::starts_at));
+    // L115 `assert_kind_of ActiveRecord::Type::DateTime`: a Ruby type object, recorded opaque and
+    // not comparable; deliberately a compile-time pin on the field's type.
     column_is::<Attr<DateTimeAttr<3, 2, 1>>, _>(ViStartsAt::starts_at);
-    let starts_at = ViStartsAt::new().attribute(ViStartsAt::starts_at);
-    // `assert_instance_of Time`: the value is a datetime.
-    kind_of::<NaiveDateTime>(starts_at.map(|a| a.0));
+    // L116 `assert_instance_of Time, klass.new.starts_at`: the default must have produced a
+    // value (a `None` serializes as null, not as the recorded class); the value is a datetime by
+    // the field's type.
+    let starts_at = ViStartsAt::new()
+        .attribute(ViStartsAt::starts_at)
+        .map(|a| a.0);
+    check("L116", &starts_at.map(TimeClass::of));
 }
 
 #[tokio::test]

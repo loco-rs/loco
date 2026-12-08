@@ -487,3 +487,20 @@ impl crate::ser::Ser for OpaqueType {
         serde_json::json!({ "__opaque": self.0 })
     }
 }
+
+/// Rails' `Time` class as the oracle records `assert_instance_of Time, value`: only a datetime
+/// value stands for it, so a missing value serializes as null and fails the row.
+pub struct TimeClass;
+
+impl TimeClass {
+    #[must_use]
+    pub fn of(_value: NaiveDateTime) -> Self {
+        Self
+    }
+}
+
+impl crate::ser::Ser for TimeClass {
+    fn ser(&self) -> serde_json::Value {
+        serde_json::json!({ "__class": "Time" })
+    }
+}

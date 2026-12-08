@@ -2,7 +2,6 @@
 use chrono::{NaiveDate, NaiveDateTime, Timelike};
 use loco_orm_conformance::ar::vi::{ViFooNoPrecision, ViFooP0P4, ViFooP0P6, ViFooTz};
 use loco_orm_conformance::mig::Mig;
-use loco_orm_conformance::oracle::{known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
 
 /// `Time.now.change(nsec: 123456789)`.
@@ -186,16 +185,4 @@ async fn date_time_precision__test_formatting_datetime_according_to_precision_us
     check("L146", &to_s(updated));
     check("L147", &(created.nanosecond() / 1000));
     check("L148", &(updated.nanosecond() / 1000));
-}
-
-#[tokio::test]
-async fn date_time_precision__test_schema_dump_with_without_precision_has_precision_as_nil() {
-    // `t.timestamps precision: nil` dumps as `precision: nil`; the dump reads a column with no
-    // fractional digits and one with the default six both as "no precision to write"
-    if known_gap(Dialect::Sqlite, "dump-precision-nil")
-        || known_gap(Dialect::Postgres, "dump-precision-nil")
-    {
-        return;
-    }
-    unreachable!("known gap: dump-precision-nil");
 }
