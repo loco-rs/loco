@@ -15,7 +15,7 @@ Last update: 2026-12-08 07:30 UTC, verify 72 running (base 8f846274 = verify 71 
 | 1 | AT oracle traces (D256, protected, additive) | `1eb399f4` | VI already cherry-picked it; must be in base first |
 | 2 | KQ r2 | `8ad22bd9` | own verify green, review ACCEPT |
 | 3 | MS r2 | `9501789b` | own verify green, review ACCEPT (r3 is separate, FIX) |
-| 4 | MI D262 r2 | `4946fa4f` | review ACCEPT (all fixes in); merge only once MI reports its verify green |
+| 4 | MI D262 r2 | `940057d2` | GREEN + ACCEPT; merge that SHA (tip 714d5471 adds 2 unverified uniqueness ports) |
 
 Merge each with `research/orm-eval/coord/kit/mergeone.sh <SHA>`, resolve code conflicts by
 hand, ratchet check (`scripts/orm/verify.sh` V0), commit, next. Then one numbered verify.
@@ -26,7 +26,7 @@ Branch = `claude/orm-unit-<x>` on origin. "Tip" = last SHA seen by the coordinat
 
 | Unit | Decision / guide § | Branch (tip) | State | What it must do next |
 |---|---|---|---|---|
-| **MI** migrator, STI, touch, write SQL | D250, D262, D263 / 144 | `mi` (`4946fa4f`) | r2 ACCEPT, own verify running | after merge: rest of the D262 slice (STI 14, touch 10, sqlite/write 15, instr/qcache 7) |
+| **MI** migrator, STI, touch, write SQL | D250, D262, D263 / 144 | `mi` (`714d5471`) | handed in | after merge: rest of the D262 slice (STI 14, touch 10, sqlite/write 15, instr/qcache 7) |
 | **KQ** composite keys, query_constraints | D251 / — | `kq` (`d6de5f96`, accepted `8ad22bd9`) | r2 green+ACCEPT, in queue | next round: query_constraints FK derivation at macro time, disable_joins draft test, SPEC §12 slugs, draft association setter |
 | **MS** relation merge, select, derived tables | D247 / — | `ms` (`a0cdb3f1`) | r2 queued; **r3 FIX** | r3: build projection tuples 13–16 (do not edit SPEC §4.6 down to 12; note std traits stop at 12), check other "up to N" SPEC lines, confirm `check_sql` fails on an empty capture; nits |
 | **EP** eager loading / preload | D248 / 136 | `ep` (`e5f6e3f3`; reviewed `fe9cc13d`) | **FIX** | (1) restore the 8-table scope (7-tuple Plus = 8-tuple, 8-tuple Plus = ScopeFull; ds_features `eight()`, ui `ds_ninth_join`); (2) validate nested eager specs (filter/order/pool, OWNER_SCOPED) — better: support filters on nested levels; (3) re-slug stale stub finder_fc.rs:380-388 + GAPS-PP rows. Then build nested table aliasing (Rails alias_tracker) → L1382, limiting_and_is_distinct |
@@ -55,3 +55,12 @@ SHA of the coordinator branch, outcome branch `claude/orm-unit-<x>`, told to rea
 `coord/remote-common.md`, `coord/unit-common.md`, `coord/UNIT-CHECKS.md`. Reviews use
 `coord/kit/review-common.md` as the prompt preamble (read-only Sonnet reviewer in a
 worktree).
+
+## Wind-down hand-ins (2026-12-08, owner usage at 90%)
+
+Every unit was told to stop at a stable state, push, and report. The next coordinator relaunches a unit from the tip below with the "next" text as its brief.
+
+| Unit | Tip | State | Exact next step |
+|---|---|---|---|
+| AW | `au` @ `5d9578ca` (all merged in v72) | verify green | (1) merge coordinator branch (append conflicts only); (2) habtm_destroy_order L13/L56 in associations_aw.rs -> `check_err` (D259); (3) MUST-FIX has_one_g2 test_has_one_transaction gap reason (Account before_delete_in reads firm; port or correct reason in has_one_g2.rs, D252.md, GAPS-PP); (4) trybuild probe: write inside before_delete_in must not compile; aw_features asserts hook sees uncommitted rows; (5) callback-writes 3, has-many-counter-live 4, counter-cache-size 3, association-callbacks 5 (habtm L124-L186), after-commit-dedupe 4 |
+| MI | `mi` @ `714d5471` (940057d2 green, v74 queue) | 2 commits past green unverified (uniqueness STI ports; SQLite pass, PG not run) | full verify on 714d5471; then sti-unscoped-block (Query::join_unscoped), touch-relation/touch-later-has-one/-belongs-to/touch-statement-count, prepared-statement-registry, in-list-bind-limit, timestamp-second-pair, before-committed-all-records, counter-touch-merge (one UPDATE for counter+stamp+lock), recorder-placeholder-options. sti-blank-discriminator stays a gap |
