@@ -6911,5 +6911,5 @@ test = "associations__has_and_belongs_to_many_associations__test_symbol_join_tab
 key = "L655"
 dialect = "all"
 reason = "star-vs-columns+bind-vs-literal+on-term-order"
-rails = 'SELECT "projects".* FROM "projects" INNER JOIN "developers_projects" ON "projects"."id" = "developers_projects"."project_id" WHERE "projects"."type" = ''SpecialProject'' AND "developers_projects"."developer_id" = 1'
+rails = '''SELECT "projects".* FROM "projects" INNER JOIN "developers_projects" ON "projects"."id" = "developers_projects"."project_id" WHERE "projects"."type" = 'SpecialProject' AND "developers_projects"."developer_id" = 1'''
 loco = 'SELECT "projects"."id", "projects"."name", "projects"."type", "projects"."firm_id", "projects"."mentor_id" FROM "projects" INNER JOIN "developers_projects" ON "projects"."id" = "developers_projects"."project_id" WHERE "developers_projects"."developer_id" = ? AND "projects"."type" = ?'
