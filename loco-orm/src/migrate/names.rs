@@ -158,6 +158,11 @@ impl TableNames {
                 table: t(table),
                 check,
             },
+            DdlOp::RenameIndexTo { table, from, to } => DdlOp::RenameIndexTo {
+                table: t(table),
+                from,
+                to,
+            },
             DdlOp::ValidateCheck { table, name } => DdlOp::ValidateCheck {
                 table: t(table),
                 name,

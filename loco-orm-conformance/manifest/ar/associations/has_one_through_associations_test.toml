@@ -232,8 +232,8 @@ ruby = "test_has_one_through_nonpreload_eagerloading"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D240"
-tags = ["t1e:was:port"]
+decision = "D235"
+tags = ["t1e:was:port", "dt:was:deferred(eager-load-join)"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_has_one_through_nonpreload_eager_loading_through_polymorphic"
@@ -243,8 +243,8 @@ ruby = "test_has_one_through_nonpreload_eager_loading_through_polymorphic"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D240"
-tags = ["t1e:was:port"]
+decision = "D235"
+tags = ["t1e:was:port", "dt:was:deferred(eager-load-join)"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_has_one_through_nonpreload_eager_loading_through_polymorphic_with_more_than_one_through_record"
@@ -254,8 +254,8 @@ ruby = "test_has_one_through_nonpreload_eager_loading_through_polymorphic_with_m
 class = "HasOneThroughAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D240"
-tags = ["t1e:was:port"]
+decision = "D235"
+tags = ["t1e:was:port", "dt:was:deferred(eager-load-join)"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_uninitialized_has_one_through_should_return_nil_for_unsaved_record"

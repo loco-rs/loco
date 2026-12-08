@@ -10,6 +10,7 @@ use std::time::Duration;
 
 use loco_orm::migrate::{Change, MigrationState, Migrations, Migrator, Schema};
 use loco_orm::raw;
+use loco_orm_conformance::ar::Person;
 use loco_orm_conformance::mig::{self, Mig, Step};
 use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
@@ -1815,6 +1816,281 @@ async fn migration__test_copying_migrations_to_empty_directory() {
     unreachable!("known gap: migration-files-runtime");
 }
 
+/// `YYYYMMDDHHMMSS` of an instant, as Rails writes a migration's timestamp.
+fn timestamp_of(at: chrono::DateTime<chrono::Utc>) -> i64 {
+    at.format("%Y%m%d%H%M%S")
+        .to_string()
+        .parse()
+        .unwrap_or_else(|e| panic!("timestamp: {e}"))
+}
+
+/// The instant a `YYYYMMDDHHMMSS` number names.
+fn instant_of(version: i64) -> chrono::NaiveDateTime {
+    chrono::NaiveDateTime::parse_from_str(&version.to_string(), "%Y%m%d%H%M%S")
+        .unwrap_or_else(|e| panic!("version {version}: {e}"))
+}
+
+/// `with_temp_migration_files(["<version>_test_migration.rb"])`: one empty migration.
+fn temp_migration(version: i64) -> Migrations {
+    Migrations::new().add(version, "test_migration", Step::new(|_| {}))
+}
+
+#[tokio::test]
+async fn migration__test_migration_raises_if_timestamp_greater_than_14_digits() {
+    let m = Mig::new().await;
+    let version = 201_801_010_101_010_000;
+    let r = Migrator::new(m.db(), temp_migration(version))
+        .up_to(version)
+        .await;
+    check_err("L1877", &r);
+    let message = r.as_ref().err().map(ToString::to_string).unwrap_or_default();
+    check_match(
+        "L1880",
+        &message,
+        &format!("Invalid timestamp {version} for migration file: test_migration"),
+    );
+}
+
+#[tokio::test]
+async fn migration__test_migration_raises_if_timestamp_is_future_date() {
+    let m = Mig::new().await;
+    let version = timestamp_of(chrono::Utc::now() + chrono::Months::new(1));
+    let r = Migrator::new(m.db(), temp_migration(version))
+        .up_to(version)
+        .await;
+    check_err("L1887", &r);
+    let message = r.as_ref().err().map(ToString::to_string).unwrap_or_default();
+    check_match(
+        "L1890",
+        &message,
+        &format!("Invalid timestamp {version} for migration file: test_migration"),
+    );
+}
+
+#[tokio::test]
+async fn migration__test_migration_succeeds_if_timestamp_is_less_than_one_day_in_the_future() {
+    let m = Mig::new().await;
+    let version = timestamp_of(chrono::Utc::now() + chrono::Duration::minutes(1));
+    let migrator = Migrator::new(m.db(), temp_migration(version));
+    migrator
+        .up_to(version)
+        .await
+        .unwrap_or_else(|e| panic!("up: {e}"));
+    let current = mig::current_version(&migrator)
+        .await
+        .unwrap_or_else(|e| panic!("current_version: {e}"));
+    check_instants(
+        "L1898",
+        Instants::Equal,
+        instant_of(version),
+        instant_of(current),
+    );
+}
+
+#[tokio::test]
+async fn migration__test_migration_succeeds_despite_future_timestamp_if_validate_timestamps_is_false() {
+    let m = Mig::new().await;
+    let version = timestamp_of(chrono::Utc::now() + chrono::Months::new(1));
+    let migrator = Migrator::new(m.db(), temp_migration(version)).validate_migration_timestamps(false);
+    migrator
+        .up_to(version)
+        .await
+        .unwrap_or_else(|e| panic!("up: {e}"));
+    let current = mig::current_version(&migrator)
+        .await
+        .unwrap_or_else(|e| panic!("current_version: {e}"));
+    check_instants(
+        "L1909",
+        Instants::Equal,
+        instant_of(version),
+        instant_of(current),
+    );
+}
+
+#[tokio::test]
+async fn migration__test_migration_succeeds_despite_future_timestamp_if_timestamped_migrations_is_false() {
+    let m = Mig::new().await;
+    let version = timestamp_of(chrono::Utc::now() + chrono::Months::new(1));
+    let migrator = Migrator::new(m.db(), temp_migration(version)).timestamped_migrations(false);
+    migrator
+        .up_to(version)
+        .await
+        .unwrap_or_else(|e| panic!("up: {e}"));
+    let current = mig::current_version(&migrator)
+        .await
+        .unwrap_or_else(|e| panic!("current_version: {e}"));
+    check_instants(
+        "L1922",
+        Instants::Equal,
+        instant_of(version),
+        instant_of(current),
+    );
+}
+
+#[tokio::test]
+async fn migration__test_add_and_remove_index() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = Mig::new().await;
+    // The schema is database-wide, not in the scratch search path: clear a stale one.
+    m.execute("DROP SCHEMA IF EXISTS my_schema CASCADE")
+        .await
+        .unwrap_or_else(|e| panic!("drop_schema: {e}"));
+    m.apply(|s| s.create_schema("my_schema"))
+        .await
+        .unwrap_or_else(|e| panic!("create_schema: {e}"));
+    m.apply(|s| {
+        s.create_table_force("my_schema.values", |t| {
+            t.id();
+            t.integer("value").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    m.apply(|s| {
+        s.add_index("my_schema.values", "value");
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_index: {e}"));
+    let exists = m.catalog().index_exists("my_schema.values", &["value"]).await;
+    check("L1232", &exists);
+    m.apply(|s| {
+        s.remove_index("my_schema.values", "value");
+    })
+    .await
+    .unwrap_or_else(|e| panic!("remove_index: {e}"));
+    let exists = m.catalog().index_exists("my_schema.values", &["value"]).await;
+    check("L1235", &exists);
+    // `ensure connection.drop_schema("my_schema")`.
+    m.apply(|s| s.drop_schema("my_schema"))
+        .await
+        .unwrap_or_else(|e| panic!("drop_schema: {e}"));
+}
+
+/// `people (id)` with the one row `Person.where(id: 1)` finds.
+async fn people_with_david() -> Mig {
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("people", |t| {
+            t.id();
+            t.string("first_name").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("people: {e}"));
+    m.execute("INSERT INTO people (id, first_name) VALUES (1, 'David')")
+        .await
+        .unwrap_or_else(|e| panic!("insert: {e}"));
+    m
+}
+
+/// The three assertions both table-from-query tests make of `table_from_query_testings`.
+async fn check_table_from_query(m: &mut Mig, keys: [&str; 3]) {
+    let values: Vec<(i64,)> = raw::query("SELECT * FROM table_from_query_testings ORDER BY 1")
+        .all(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("select: {e}"));
+    let values: Vec<i64> = values.into_iter().map(|v| v.0).collect();
+    check(keys[0], &values);
+    let columns = m.catalog().column_names("table_from_query_testings").await;
+    check(keys[1], &columns.len());
+    check(keys[2], &columns.first());
+}
+
+#[tokio::test]
+async fn migration__test_filtering_migrations() {
+    let mut m = Mig::new().await;
+    let db = m.db().clone();
+    let migrator = Migrator::new(&db, Migrations::new().add(1, "people", people()));
+    migrator.up().await.unwrap_or_else(|e| panic!("people: {e}"));
+    let absent = !people_has(&mut m, "last_name").await;
+    check("L544", &absent);
+    let reminders = !m.catalog().table_exists("reminders").await;
+    check("L545", &reminders);
+
+    // The `people` fixture table (without `last_name`) is the first migration: SQLite
+    // rebuilds a table only when a migration made it.
+    let migrations = Migrations::new()
+        .add(1, "people", people())
+        .add(2, "valid_people_have_last_names", add_last_name())
+        .add(
+            3,
+            "we_need_reminders",
+            Step::new(|s| {
+                s.create_table("reminders", |t| {
+                    t.id();
+                    t.text("content").null();
+                });
+            }),
+        );
+    let migrator = Migrator::new(&db, migrations);
+    let name_filter = |_: i64, name: &str| name == "valid_people_have_last_names";
+    migrator
+        .up_matching(name_filter)
+        .await
+        .unwrap_or_else(|e| panic!("up: {e}"));
+    let present = people_has(&mut m, "last_name").await;
+    check("L551", &present);
+    let first = raw::query::<(i64,)>("SELECT id FROM reminders")
+        .first(m.db())
+        .await;
+    check_err("L552", &first);
+
+    migrator
+        .down_matching(name_filter)
+        .await
+        .unwrap_or_else(|e| panic!("down: {e}"));
+    let absent = !people_has(&mut m, "last_name").await;
+    check("L556", &absent);
+    let first = raw::query::<(i64,)>("SELECT id FROM reminders")
+        .first(m.db())
+        .await;
+    check_err("L557", &first);
+}
+
+/// Rails writes `schema_migrations` rows with string versions (`create_version("foo")`); the
+/// ledger here keys on the migration's number, which is a `bigint` (`ledger-text-versions`).
+#[tokio::test]
+async fn migration__test_schema_migration_create_table_wont_be_affected_by_schema_cache() {
+    if loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Sqlite,
+        "ledger-text-versions",
+    ) || loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Postgres,
+        "ledger-text-versions",
+    ) {
+        return;
+    }
+    unreachable!("known gap: ledger-text-versions");
+}
+
+#[tokio::test]
+async fn migration__test_create_table_with_query() {
+    let mut m = people_with_david().await;
+    m.apply(|s| {
+        s.create_table_as(
+            "table_from_query_testings",
+            "SELECT id FROM people WHERE id = 1",
+        );
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table as: {e}"));
+    check_table_from_query(&mut m, ["L931", "L932", "L933"]).await;
+}
+
+#[tokio::test]
+async fn migration__test_create_table_with_query_from_relation() {
+    let mut m = people_with_david().await;
+    let relation = Person::query()
+        .filter(Person::id.eq(Id::new(1)))
+        .select(Person::id);
+    m.apply(move |s| s.create_table_as_query("table_from_query_testings", &relation))
+        .await
+        .unwrap_or_else(|e| panic!("create_table as: {e}"));
+    check_table_from_query(&mut m, ["L942", "L943", "L944"]).await;
+}
+
 /// Rails copies migration files between directories at run time; a migration is a Rust module listed at compile time (`migration-files-runtime`).
 #[tokio::test]
 async fn migration__test_copied_migrations_at_timestamp_boundary_are_valid() {
@@ -1939,4 +2215,27 @@ async fn migration__test_changing_column_null_with_default() {
     check("L1472", &name.and_then(|c| c.default_text().map(str::to_owned)));
     check("L1473", &birthdate.map(|c| Sym::new(rails_type(c.ty))));
     check("L1474", &age.map(|c| c.null));
+}
+
+// ---- unit DT (D235): a logger on the database ----------------------------------------------------
+
+/// `ActiveRecord::Base.logger = ::Logger.new($stdout)`: the check runs with a statement hook
+/// that writes every statement it sees (the typed logger of SPEC §7.8).
+#[tokio::test]
+async fn migration__test_check_pending_with_stdlib_logger() {
+    if rails_skipped() {
+        return;
+    }
+    let m = Mig::new().await;
+    let lines = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    let sink = Arc::clone(&lines);
+    m.db().on_statement(move |event| {
+        if let Ok(mut out) = sink.lock() {
+            out.push(event.sql().to_owned());
+        }
+    });
+    let migrator = Migrator::new(m.db(), Migrations::new());
+    // `assert_nothing_raised { CheckPending.new(Proc.new { }).call({}) }`
+    let raised = migrator.check_pending().await.err().map(|e| e.to_string());
+    check("L1845", &raised);
 }

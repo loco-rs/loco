@@ -107,6 +107,7 @@ mod arel__nodes__update_statement {}
 mod arel__nodes__window {}
 /// `arel/select_manager_test.rb`: 113 manifest rows, 18 `port`.
 mod arel__select_manager;
+mod arel__select_manager_bx;
 /// `arel/table_test.rb`: 25 manifest rows, 1 `port`.
 mod arel__table;
 /// `arel/update_manager_test.rb`: 16 manifest rows, 2 `port`.

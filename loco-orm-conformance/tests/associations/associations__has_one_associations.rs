@@ -673,3 +673,31 @@ async fn club_with_membership(tx: &Transaction<'_>) -> EClub {
         .unwrap();
     club
 }
+
+// ---- unit DT (D235): `async_load_target` ---------------------------------------------------------
+
+#[tokio::test]
+async fn associations__has_one_associations__test_async_load_has_one() {
+    let cx = Cx::isolated(FIXTURES).await;
+    let db = cx.db();
+    let firm = Company::find(1, db).await.unwrap();
+    let events = std::sync::Arc::new(std::sync::Mutex::new(Vec::<bool>::new()));
+    let seen = std::sync::Arc::clone(&events);
+    db.on_statement(move |event| {
+        if event.operation() == loco_orm::Operation::Select && event.sql().contains("\"accounts\"") {
+            if let Ok(mut list) = seen.lock() {
+                list.push(event.is_async());
+            }
+        }
+    });
+    let mut loading = firm.related(Company::account).load_async(db);
+    loading.get().await.unwrap();
+    let (account, sql) = capture(async { loading.get().await.map(|rows| rows.first().cloned()) }).await;
+    check("L1042", &sql.statements.len());
+    let account = account.unwrap();
+    check("L1042/0:assert_equal", &account.as_ref().map(AsRails));
+    check("L1042/2:assert_equal", &account.as_ref().and_then(|a| a.credit_limit));
+    let seen = events.lock().map(|list| list.clone()).unwrap_or_default();
+    check("L1047", &seen.len());
+    check("L1048", &seen.first().copied());
+}

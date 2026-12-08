@@ -216,6 +216,8 @@ pub fn type_sql(ty: &ColType, precision: Precision, dialect: Dialect) -> Result<
         ColType::Timestamp | ColType::DateTime => with_digits("datetime", digits(Some(6))),
         ColType::Uuid if pg => "uuid".to_owned(),
         ColType::Uuid => "char(36)".to_owned(),
+        ColType::Xml if pg => "xml".to_owned(),
+        ColType::Xml => return Err(unsupported("xml columns", dialect)),
         ColType::Json if pg => "jsonb".to_owned(),
         ColType::Json => "json".to_owned(),
         ColType::EnumNative { type_name, .. } if pg => quote(type_name),
@@ -553,6 +555,12 @@ fn create_index(index: &IndexDef, dialect: Dialect, if_not_exists: bool) -> Resu
             .collect();
         let _ = write!(sql, " ({})", columns.join(", "));
     }
+    if !index.include.is_empty() {
+        if !pg {
+            return Err(unsupported("index include", dialect));
+        }
+        let _ = write!(sql, " INCLUDE ({})", quote_list(&index.include));
+    }
     if index.nulls_not_distinct {
         if !pg {
             return Err(unsupported("nulls_not_distinct", dialect));
@@ -565,11 +573,21 @@ fn create_index(index: &IndexDef, dialect: Dialect, if_not_exists: bool) -> Resu
     Ok(sql)
 }
 
+/// An index name, in the schema of its table when the table is `schema.table`: an index
+/// lives next to its table, which a bare name does not find outside the search path.
+fn index_ref(table: &str, name: &str) -> String {
+    match table.split_once('.') {
+        Some((schema, _)) => format!("{}.{}", quote(schema), quote(name)),
+        None => quote(name),
+    }
+}
+
 fn drop_index(index: &IndexDef, dialect: Dialect) -> String {
+    let name = index_ref(&index.table, &index.name);
     if index.concurrently && dialect == Dialect::Postgres {
-        format!("DROP INDEX CONCURRENTLY {}", quote(&index.name))
+        format!("DROP INDEX CONCURRENTLY {name}")
     } else {
-        format!("DROP INDEX {}", quote(&index.name))
+        format!("DROP INDEX {name}")
     }
 }
 
@@ -827,6 +845,23 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
             out
         }
         DdlOp::DropTable { name, cond } => vec![drop_table(name, cond.skip)],
+        DdlOp::DropTableCascade { name } => vec![format!(
+            "DROP TABLE IF EXISTS {}{}",
+            quote_table(name),
+            if pg { " CASCADE" } else { "" }
+        )],
+        DdlOp::CreateTableAs {
+            name,
+            postgres,
+            sqlite,
+        } => {
+            // The query text is raw SQL (`create_table_as`) or a typed query's own rendering.
+            let sql = if pg { postgres } else { sqlite };
+            let Some(sql) = sql else {
+                return Err(unsupported("create_table_as of this query", dialect));
+            };
+            vec![format!("CREATE TABLE {} AS {sql}", quote_table(name))]
+        }
         DdlOp::RenameTable { from, to } => vec![rename_table(from, to)],
         DdlOp::AddColumn {
             table,
@@ -899,7 +934,7 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
         DdlOp::RemoveIndex(index) => vec![drop_index(index, dialect)],
         DdlOp::RenameIndex { from, to } if pg => vec![format!(
             "ALTER INDEX {} RENAME TO {}",
-            quote(from),
+            index_ref(&to.table, from),
             quote(&to.name)
         )],
         DdlOp::RenameIndex { from, to } => vec![
@@ -990,10 +1025,59 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
             quote(name),
             text_literal(value)
         )],
-        // SQLite has no enum types: `enum_native` columns carry a CHECK instead.
-        DdlOp::CreateEnum { .. } | DdlOp::DropEnum { .. } | DdlOp::AddEnumValue { .. } => {
-            Vec::new()
+        // `module` and `args` are raw SQL, as in Rails.
+        DdlOp::CreateVirtualTable { name, module, args } if !pg => vec![format!(
+            "CREATE VIRTUAL TABLE {} USING {module}({})",
+            quote_table(name),
+            args.join(", ")
+        )],
+        DdlOp::DropVirtualTable { name } if !pg => {
+            vec![format!("DROP TABLE {}", quote_table(name))]
         }
+        DdlOp::CreateVirtualTable { .. } => {
+            return Err(unsupported("create_virtual_table", dialect));
+        }
+        DdlOp::DropVirtualTable { .. } => return Err(unsupported("drop_virtual_table", dialect)),
+        DdlOp::EnableExtension { name } if pg => vec![format!(
+            "CREATE EXTENSION IF NOT EXISTS {}",
+            quote(name)
+        )],
+        DdlOp::DisableExtension { name, cascade } if pg => vec![format!(
+            "DROP EXTENSION IF EXISTS {}{}",
+            quote(name),
+            if *cascade { " CASCADE" } else { "" }
+        )],
+        DdlOp::CreateSchema { name } if pg => vec![format!("CREATE SCHEMA {}", quote(name))],
+        DdlOp::DropSchema { name } if pg => {
+            vec![format!("DROP SCHEMA {} CASCADE", quote(name))]
+        }
+        DdlOp::EnableExtension { .. } => return Err(unsupported("enable_extension", dialect)),
+        DdlOp::DisableExtension { .. } => return Err(unsupported("disable_extension", dialect)),
+        DdlOp::CreateSchema { .. } => return Err(unsupported("create_schema", dialect)),
+        DdlOp::DropSchema { .. } => return Err(unsupported("drop_schema", dialect)),
+        DdlOp::RenameEnum { from, to } if pg => vec![format!(
+            "ALTER TYPE {} RENAME TO {}",
+            quote(from),
+            quote(to)
+        )],
+        DdlOp::RenameEnumValue { name, from, to } if pg => vec![format!(
+            "ALTER TYPE {} RENAME VALUE {} TO {}",
+            quote(name),
+            text_literal(from),
+            text_literal(to)
+        )],
+        DdlOp::RenameIndexTo { table, from, to } if pg => vec![format!(
+            "ALTER INDEX {} RENAME TO {}",
+            index_ref(table, from),
+            quote(to)
+        )],
+        DdlOp::RenameIndexTo { .. } => return Err(unsupported("rename_index of a table the migrations did not make", dialect)),
+        // SQLite has no enum types: `enum_native` columns carry a CHECK instead.
+        DdlOp::CreateEnum { .. }
+        | DdlOp::DropEnum { .. }
+        | DdlOp::AddEnumValue { .. }
+        | DdlOp::RenameEnum { .. }
+        | DdlOp::RenameEnumValue { .. } => Vec::new(),
         DdlOp::CreateView { name, sql } => {
             vec![format!("CREATE VIEW {} AS {sql}", quote(name))]
         }
@@ -1075,6 +1159,7 @@ mod tests {
             nulls_not_distinct: false,
             concurrently: false,
             using: None,
+            include: Vec::new(),
             desc: Vec::new(),
             lengths: Vec::new(),
             comment: None,
