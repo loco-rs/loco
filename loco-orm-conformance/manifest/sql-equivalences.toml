@@ -3,7 +3,7 @@
 # captured statement passes only through an entry here, and only when its
 # `reason` holds structurally between the two texts (src/sql.rs `reason_holds`).
 #
-# reason is one of: derived-alias-names (D247), redundant-parentheses, explicit-as, explicit-asc, bind-vs-literal,
+# reason is one of: derived-alias-names (D247), empty-projection (D273: Rails `SELECT FROM <quoted source>` with no list vs a loco list of plain `"source"."col"` columns of that same source, everything else token-identical), redundant-parentheses, explicit-as, explicit-asc, bind-vs-literal,
 # star-vs-columns, not-equal-spelling, result-type-cast (the last three: D74).
 # `star-vs-columns`: Rails' `*` / `"t".*` is every column of the table(s) in schema
 # order (src/arel_schema.sql for Arel, src/schema/columns.tsv otherwise), never a
@@ -1620,7 +1620,7 @@ key = "L328"
 dialect = "all"
 reason = "star-vs-columns+bind-vs-literal"
 rails = 'WITH "users_top" AS (SELECT "users"."id" FROM "users" WHERE "users"."karma" > 100) SELECT * FROM "comments" WHERE "comments"."author_id" IN (SELECT "users_top"."id" FROM "users_top")'
-loco = 'WITH "users_top" AS (SELECT "users"."id" FROM "users" WHERE "users"."karma" > ?) SELECT "comments"."id", "comments"."parent_id", "comments"."author_id" FROM "comments" WHERE "comments"."author_id" IN (SELECT "users_top"."id" FROM "users_top")'
+loco = 'WITH "users_top" AS (SELECT "users"."id" FROM "users" WHERE "users"."karma" > ?) SELECT "comments"."id", "comments"."parent_id", "comments"."author_id", "comments"."user_id" FROM "comments" WHERE "comments"."author_id" IN (SELECT "users_top"."id" FROM "users_top")'
 
 [[equivalent]]
 test = "arel__select_manager__test_with_should_support_with_recursive"
@@ -2064,6 +2064,7 @@ dialect = "postgres"
 reason = "count-derived-table"
 rails = 'SELECT COUNT ( COUNT_COLUMN ) FROM ( SELECT "accounts" . "firm_id" AS "count_column" FROM "accounts" ORDER BY "accounts" . "id" DESC LIMIT ? ) SUBQUERY_FOR_COUNT'
 loco = 'SELECT COUNT ( "__k0" ) FROM ( SELECT "accounts" . "firm_id" AS "__k0" FROM "accounts" ORDER BY "accounts" . "id" DESC LIMIT ? ) AS "__counted"'
+
 [[equivalent]]
 test = "calculations__test_should_sum_scoped_field"
 key = "L614"
@@ -2731,6 +2732,7 @@ dialect = "all"
 reason = "star-vs-columns"
 rails = "SELECT \"essays\" . * FROM \"essays\" WHERE \"essays\" . \"writer_type\" = ? AND \"essays\" . \"writer_id\" IN ( SELECT \"authors\" . \"name\" FROM \"authors\" WHERE \"authors\" . \"id\" = ? )"
 loco = "SELECT \"essays\" . \"id\" , \"essays\" . \"type\" , \"essays\" . \"name\" , \"essays\" . \"writer_id\" , \"essays\" . \"writer_type\" , \"essays\" . \"category_id\" , \"essays\" . \"author_id\" , \"essays\" . \"book_id\" FROM \"essays\" WHERE \"essays\" . \"writer_type\" = ? AND \"essays\" . \"writer_id\" IN ( SELECT \"authors\" . \"name\" FROM \"authors\" WHERE \"authors\" . \"id\" = ? )"
+
 [[equivalent]]
 test = "relation__where_chain__test_associated_with_add_joins_before"
 key = "L98"
@@ -3349,7 +3351,7 @@ test = "scoping__named_scoping__test_has_many_through_associations_have_access_t
 key = "L162"
 dialect = "sqlite"
 reason = "star-vs-columns+bind-vs-literal+redundant-parentheses+unqualified-column"
-rails = "SELECT \"comments\" . * FROM \"comments\" WHERE ( COMMENTS . BODY LIKE '%e%' )"
+rails = "SELECT \"comments\" . * FROM \"comments\" WHERE ( comments.body LIKE '%e%' )"
 loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" WHERE "comments" . "body" LIKE ?'
 
 [[equivalent]]
@@ -3413,7 +3415,7 @@ test = "scoping__named_scoping__test_has_many_through_associations_have_access_t
 key = "L162"
 dialect = "postgres"
 reason = "star-vs-columns+bind-vs-literal+redundant-parentheses+unqualified-column"
-rails = "SELECT \"comments\" . * FROM \"comments\" WHERE ( COMMENTS . BODY LIKE '%e%' )"
+rails = "SELECT \"comments\" . * FROM \"comments\" WHERE ( comments.body LIKE '%e%' )"
 loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" WHERE "comments" . "body" LIKE ?'
 
 [[equivalent]]
@@ -5842,6 +5844,7 @@ rails = 'SELECT "comments".* FROM "comments" WHERE "comments"."post_id" = 1'
 loco = 'SELECT "comments"."id", "comments"."post_id", "comments"."body", "comments"."type", "comments"."label", "comments"."tags_count", "comments"."children_count", "comments"."parent_id", "comments"."author_type", "comments"."author_id", "comments"."resource_id", "comments"."resource_type", "comments"."origin_id", "comments"."origin_type", "comments"."developer_id", "comments"."updated_at", "comments"."deleted_at", "comments"."comments", "comments"."company" FROM "comments" WHERE "comments"."post_id" = ?'
 # D210: the pinned trace's wall-clock instant (volatile in Rails) is bound by the port;
 # the bound value must equal the recorded literal (D73).
+
 [[equivalent]]
 test = "arel__insert_manager__test_insert_inserts_time"
 key = "L106"
@@ -6633,6 +6636,7 @@ rails = 'SELECT "people".* FROM "people" INNER JOIN "readers" ON "people"."id" =
 loco = 'SELECT "people"."id", "people"."first_name", "people"."primary_contact_id", "people"."gender", "people"."number1_fan_id", "people"."lock_version", "people"."comments", "people"."followers_count", "people"."friends_too_count", "people"."best_friend_id", "people"."best_friend_of_id", "people"."insures", "people"."born_at", "people"."cars_count", "people"."created_at", "people"."updated_at" FROM "people" INNER JOIN "readers" ON "people"."id" = "readers"."person_id" WHERE "readers"."post_id" = ?'
 # D210: the pinned trace's wall-clock instant (volatile in Rails) is bound by the port;
 # the bound value must equal the recorded literal (D73).
+
 [[equivalent]]
 test = "arel__insert_manager__test_insert_inserts_time"
 key = "L106"
@@ -6942,6 +6946,7 @@ loco = 'SELECT /*+ OMGHINT */ "posts"."id", "posts"."author_id", "posts"."title"
 
 # D247 `derived-alias-names`: Arel writes `SELECT name FROM (SELECT * FROM zomg) foo` with bare literal
 # names; loco-orm quotes them, lists the star's columns and qualifies the outer column by the alias.
+
 [[equivalent]]
 test = "arel__select_manager__test_backwards_compatibility_as_can_make_a_subselect"
 key = "L71"
@@ -6973,6 +6978,7 @@ dialect = "postgres"
 reason = "derived-alias-names+star-vs-columns+explicit-as"
 rails = 'SELECT lol FROM (SELECT * FROM "users") omg'
 loco = 'SELECT "omg"."lol" FROM (SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users") AS "omg"'
+
 [[equivalent]]
 test = "scoping__named_scoping__test_first_and_last_should_not_use_query_when_results_are_loaded"
 key = "L222"
@@ -7124,3 +7130,17 @@ dialect = "postgres"
 reason = "star-vs-columns+bind-vs-literal"
 rails = "SELECT \"treasures\" . * FROM \"treasures\" INNER JOIN \"peoples_treasures\" ON \"treasures\" . \"id\" = \"peoples_treasures\" . \"treasure_id\" WHERE \"peoples_treasures\" . \"rich_person_id\" = 4"
 loco = "SELECT \"treasures\" . \"id\" , \"treasures\" . \"name\" , \"treasures\" . \"type\" , \"treasures\" . \"looter_type\" , \"treasures\" . \"looter_id\" , \"treasures\" . \"ship_id\" FROM \"treasures\" INNER JOIN \"peoples_treasures\" ON \"treasures\" . \"id\" = \"peoples_treasures\" . \"treasure_id\" WHERE \"peoples_treasures\" . \"rich_person_id\" = ?"
+test = "arel__select_manager__test_joins_can_have_a_non_table_alias_as_relation_name"
+key = "L663"
+dialect = "sqlite"
+reason = "empty-projection+bind-vs-literal"
+rails = 'SELECT FROM "users" INNER JOIN (SELECT "comments"."user_id" AS user_id, COUNT("comments"."user_id") AS count FROM "comments" GROUP BY "comments"."user_id") AS counts ON counts."user_id" = 10'
+loco = 'SELECT "users"."id" FROM "users" INNER JOIN (SELECT "comments"."user_id" AS "user_id", COUNT("comments"."user_id") AS "count" FROM "comments" GROUP BY "comments"."user_id") AS "counts" ON "counts"."user_id" = ?'
+
+[[equivalent]]
+test = "arel__select_manager__test_joins_can_have_a_non_table_alias_as_relation_name"
+key = "L663"
+dialect = "postgres"
+reason = "empty-projection+bind-vs-literal+explicit-as"
+rails = 'SELECT FROM "users" INNER JOIN (SELECT "comments"."user_id" AS user_id, COUNT("comments"."user_id") AS count FROM "comments" GROUP BY "comments"."user_id") counts ON counts."user_id" = 10'
+loco = 'SELECT "users"."id" FROM "users" INNER JOIN (SELECT "comments"."user_id" AS "user_id", COUNT("comments"."user_id") AS "count" FROM "comments" GROUP BY "comments"."user_id") AS "counts" ON "counts"."user_id" = ?'

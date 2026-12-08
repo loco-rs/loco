@@ -57,6 +57,7 @@ pub struct Comment {
     pub id: Id<Comment>,
     pub parent_id: Option<i64>,
     pub author_id: Option<i64>,
+    pub user_id: Option<i64>,
 }
 crate::ser_model!(Comment);
 
