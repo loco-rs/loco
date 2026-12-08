@@ -169,12 +169,7 @@ crate::ser_model!(RrReadonlyNameShip);
 
 // ---- readonly relations (`-> { readonly }`, D219) ---------------------------------------------
 
-impl<T: crate::ser::Ser> crate::ser::Ser for loco_orm::Readonly<T> {
-    fn ser(&self) -> serde_json::Value {
-        self.__row().ser()
-    }
-}
-
+// D268: the `Ser` impl for a loco_orm type moved to `src/ser_foreign.rs` (orphan rule: only the core crate may write it).
 use crate::ar::assoc::t2::WhichCompany;
 
 /// `Firm`: `has_one :readonly_account, -> { readonly }` and `has_many :accounts`.

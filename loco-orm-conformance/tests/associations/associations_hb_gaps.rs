@@ -5,26 +5,6 @@ use crate::common::gap;
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
-async fn associations__belongs_to_associations__test_building_the_belonging_object_for_composite_primary_key(
-) {
-    // Rails L369: composite-key-relations
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
-}
-
-#[tokio::test]
-async fn associations__belongs_to_associations__test_belongs_to_with_explicit_composite_primary_key(
-) {
-    // Rails L378: composite-key-relations
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: composite-key-relations");
-}
-
-#[tokio::test]
 async fn associations__belongs_to_associations__test_should_reload_association_on_model_with_query_constraints_when_foreign_key_changes(
 ) {
     use loco_orm_conformance::ar::assoc::ck::{CkBlogPost, CkComment};
@@ -181,35 +161,6 @@ async fn associations__join_model__test_deleting_by_integer_id_from_has_many_thr
         return;
     }
     unreachable!("known gap: collection-proxy");
-}
-
-#[tokio::test]
-async fn habtm_destroy_order__test_may_not_delete_a_lesson_with_students() {
-    // Rails L8: hook-reads-association
-    if gap("hook-reads-association") {
-        return;
-    }
-    unreachable!("known gap: hook-reads-association");
-}
-
-#[tokio::test]
-async fn habtm_destroy_order__test_not_destroying_a_student_with_lessons_leaves_student_lesson_association_intact(
-) {
-    // Rails L31: hook-reads-association
-    if gap("hook-reads-association") {
-        return;
-    }
-    unreachable!("known gap: hook-reads-association");
-}
-
-#[tokio::test]
-async fn habtm_destroy_order__test_not_destroying_a_lesson_with_students_leaves_student_lesson_association_intact(
-) {
-    // Rails L50: hook-reads-association
-    if gap("hook-reads-association") {
-        return;
-    }
-    unreachable!("known gap: hook-reads-association");
 }
 
 #[tokio::test]

@@ -505,11 +505,11 @@ async fn associations__test_preload_grouped_queries_of_through_records() {
 
 #[tokio::test]
 async fn associations__test_preload_through_records_with_already_loaded_middle_record() {
-    // Rails L930: the middle record is a loaded row of Rails; a through preload here is one joined statement
-    if gap("preload-through-hops") {
+    // Rails L930: the middle record is a loaded row of Rails; `Preloader::on` takes plain rows, so a loaded middle record cannot be handed in
+    if gap("preload-loaded-rows") {
         return;
     }
-    unreachable!("known gap: preload-through-hops");
+    unreachable!("known gap: preload-loaded-rows");
 }
 
 #[tokio::test]
@@ -586,43 +586,3 @@ async fn associations__test_preload_with_some_records_already_loaded() {
     unreachable!("known gap: preload-loaded-rows");
 }
 
-#[tokio::test]
-async fn associations__test_preload_with_available_records_with_through_association() {
-    // Rails L1352: the middle rows are read, the source rows come from the pool; a through preload here is one joined statement
-    if gap("preload-through-hops") {
-        return;
-    }
-    unreachable!("known gap: preload-through-hops");
-}
-
-#[tokio::test]
-async fn associations__test_preload_with_only_some_records_available_with_through_associations() {
-    // Rails L1365: as L1352, with only some source rows in the pool
-    if gap("preload-through-hops") {
-        return;
-    }
-    unreachable!("known gap: preload-through-hops");
-}
-#[tokio::test]
-async fn associations__test_preload_with_unpersisted_records_with_composite_foreign_key_no_ops() {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: collection-proxy");
-}
-
-#[tokio::test]
-async fn associations__test_preload_loaded_belongs_to_association_with_composite_foreign_key() {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: collection-proxy");
-}
-
-#[tokio::test]
-async fn associations__test_preload_keeps_built_has_many_records_with_composite_key_no_ops() {
-    if gap("composite-key-relations") {
-        return;
-    }
-    unreachable!("known gap: collection-proxy");
-}

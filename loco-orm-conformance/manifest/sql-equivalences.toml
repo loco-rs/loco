@@ -6762,6 +6762,56 @@ rails = "SELECT \"projects\" . * FROM \"projects\" INNER JOIN \"developers_proje
 loco = "SELECT \"projects\" . \"id\" , \"projects\" . \"name\" , \"projects\" . \"type\" , \"projects\" . \"firm_id\" , \"projects\" . \"mentor_id\" FROM \"projects\" INNER JOIN \"developers_projects\" ON \"projects\" . \"id\" = \"developers_projects\" . \"project_id\" WHERE \"developers_projects\" . \"developer_id\" = ? AND \"projects\" . \"type\" = ?"
 
 [[equivalent]]
+test = "associations__belongs_to_associations__test_where_on_polymorphic_association_with_empty_array"
+key = "L71"
+dialect = "sqlite"
+reason = "star-vs-columns+redundant-parentheses"
+rails = "SELECT \"comments\" . * FROM \"comments\" WHERE 1 = 0"
+loco = "SELECT \"comments\" . \"id\" , \"comments\" . \"post_id\" , \"comments\" . \"body\" , \"comments\" . \"type\" , \"comments\" . \"label\" , \"comments\" . \"tags_count\" , \"comments\" . \"children_count\" , \"comments\" . \"parent_id\" , \"comments\" . \"author_type\" , \"comments\" . \"author_id\" , \"comments\" . \"resource_id\" , \"comments\" . \"resource_type\" , \"comments\" . \"origin_id\" , \"comments\" . \"origin_type\" , \"comments\" . \"developer_id\" , \"comments\" . \"updated_at\" , \"comments\" . \"deleted_at\" , \"comments\" . \"comments\" , \"comments\" . \"company\" FROM \"comments\" WHERE ( 1 = 0 )"
+
+[[equivalent]]
+test = "associations__belongs_to_associations__test_where_on_polymorphic_association_with_empty_array"
+key = "L71"
+dialect = "postgres"
+reason = "star-vs-columns+redundant-parentheses"
+rails = "SELECT \"comments\" . * FROM \"comments\" WHERE 1 = 0"
+loco = "SELECT \"comments\" . \"id\" , \"comments\" . \"post_id\" , \"comments\" . \"body\" , \"comments\" . \"type\" , \"comments\" . \"label\" , \"comments\" . \"tags_count\" , \"comments\" . \"children_count\" , \"comments\" . \"parent_id\" , \"comments\" . \"author_type\" , \"comments\" . \"author_id\" , \"comments\" . \"resource_id\" , \"comments\" . \"resource_type\" , \"comments\" . \"origin_id\" , \"comments\" . \"origin_type\" , \"comments\" . \"developer_id\" , \"comments\" . \"updated_at\" , \"comments\" . \"deleted_at\" , \"comments\" . \"comments\" , \"comments\" . \"company\" FROM \"comments\" WHERE ( 1 = 0 )"
+
+[[equivalent]]
+test = "finder__test_find_one_message_with_custom_primary_key"
+key = "L1918"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"toys\" . * FROM \"toys\" WHERE \"toys\" . \"name\" = ? LIMIT ?"
+loco = "SELECT \"toys\" . \"toy_id\" , \"toys\" . \"name\" , \"toys\" . \"pet_id\" , \"toys\" . \"integer\" , \"toys\" . \"created_at\" , \"toys\" . \"updated_at\" FROM \"toys\" WHERE \"toys\" . \"name\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "finder__test_find_one_message_with_custom_primary_key"
+key = "L1918"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"toys\" . * FROM \"toys\" WHERE \"toys\" . \"name\" = ? LIMIT ?"
+loco = "SELECT \"toys\" . \"toy_id\" , \"toys\" . \"name\" , \"toys\" . \"pet_id\" , \"toys\" . \"integer\" , \"toys\" . \"created_at\" , \"toys\" . \"updated_at\" FROM \"toys\" WHERE \"toys\" . \"name\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "finder__test_find_some_message_with_custom_primary_key"
+key = "L1928"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = "SELECT \"toys\" . * FROM \"toys\" WHERE \"toys\" . \"name\" IN ( ? , ? )"
+loco = "SELECT \"toys\" . \"toy_id\" , \"toys\" . \"name\" , \"toys\" . \"pet_id\" , \"toys\" . \"integer\" , \"toys\" . \"created_at\" , \"toys\" . \"updated_at\" FROM \"toys\" WHERE \"toys\" . \"name\" IN ( ? , ? )"
+
+[[equivalent]]
+test = "finder__test_find_some_message_with_custom_primary_key"
+key = "L1928"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = "SELECT \"toys\" . * FROM \"toys\" WHERE \"toys\" . \"name\" IN ( ? , ? )"
+loco = "SELECT \"toys\" . \"toy_id\" , \"toys\" . \"name\" , \"toys\" . \"pet_id\" , \"toys\" . \"integer\" , \"toys\" . \"created_at\" , \"toys\" . \"updated_at\" FROM \"toys\" WHERE \"toys\" . \"name\" IN ( ? , ? )"
+
+
+[[equivalent]]
+
 test = "associations__test_append_composite_foreign_key_has_many_association"
 key = "L324"
 dialect = "all"
@@ -6913,3 +6963,50 @@ dialect = "all"
 reason = "star-vs-columns+bind-vs-literal+on-term-order"
 rails = '''SELECT "projects".* FROM "projects" INNER JOIN "developers_projects" ON "projects"."id" = "developers_projects"."project_id" WHERE "projects"."type" = 'SpecialProject' AND "developers_projects"."developer_id" = 1'''
 loco = 'SELECT "projects"."id", "projects"."name", "projects"."type", "projects"."firm_id", "projects"."mentor_id" FROM "projects" INNER JOIN "developers_projects" ON "projects"."id" = "developers_projects"."project_id" WHERE "developers_projects"."developer_id" = ? AND "projects"."type" = ?'
+
+test = "scoping__named_scoping__test_first_and_last_should_not_use_query_when_results_are_loaded"
+key = "L222"
+dialect = "all"
+reason = "star-vs-columns"
+rails = 'SELECT "topics".* FROM "topics"'
+loco = 'SELECT "topics"."id", "topics"."title", "topics"."author_name", "topics"."author_email_address", "topics"."written_on", "topics"."bonus_time", "topics"."last_read", "topics"."content", "topics"."important", "topics"."binary_content", "topics"."approved", "topics"."replies_count", "topics"."unique_replies_count", "topics"."parent_id", "topics"."parent_title", "topics"."type", "topics"."group", "topics"."created_at", "topics"."updated_at" FROM "topics"'
+
+[[equivalent]]
+test = "scoping__named_scoping__test_any_should_not_fire_query_if_scope_loaded"
+key = "L258"
+dialect = "all"
+reason = "star-vs-columns"
+rails = 'SELECT "topics".* FROM "topics"'
+loco = 'SELECT "topics"."id", "topics"."title", "topics"."author_name", "topics"."author_email_address", "topics"."written_on", "topics"."bonus_time", "topics"."last_read", "topics"."content", "topics"."important", "topics"."binary_content", "topics"."approved", "topics"."replies_count", "topics"."unique_replies_count", "topics"."parent_id", "topics"."parent_title", "topics"."type", "topics"."group", "topics"."created_at", "topics"."updated_at" FROM "topics"'
+
+[[equivalent]]
+test = "scoping__named_scoping__test_many_should_not_fire_query_if_scope_loaded"
+key = "L288"
+dialect = "all"
+reason = "star-vs-columns"
+rails = 'SELECT "topics".* FROM "topics"'
+loco = 'SELECT "topics"."id", "topics"."title", "topics"."author_name", "topics"."author_email_address", "topics"."written_on", "topics"."bonus_time", "topics"."last_read", "topics"."content", "topics"."important", "topics"."binary_content", "topics"."approved", "topics"."replies_count", "topics"."unique_replies_count", "topics"."parent_id", "topics"."parent_title", "topics"."type", "topics"."group", "topics"."created_at", "topics"."updated_at" FROM "topics"'
+
+[[equivalent]]
+test = "scoping__named_scoping__test_size_should_use_length_when_results_are_loaded"
+key = "L438"
+dialect = "all"
+reason = "star-vs-columns"
+rails = 'SELECT "topics".* FROM "topics"'
+loco = 'SELECT "topics"."id", "topics"."title", "topics"."author_name", "topics"."author_email_address", "topics"."written_on", "topics"."bonus_time", "topics"."last_read", "topics"."content", "topics"."important", "topics"."binary_content", "topics"."approved", "topics"."replies_count", "topics"."unique_replies_count", "topics"."parent_id", "topics"."parent_title", "topics"."type", "topics"."group", "topics"."created_at", "topics"."updated_at" FROM "topics"'
+
+[[equivalent]]
+test = "habtm_destroy_order__test_not_destroying_a_student_with_lessons_leaves_student_lesson_association_intact"
+key = "L44"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "lessons".* FROM "lessons" INNER JOIN "lessons_students" ON "lessons"."id" = "lessons_students"."lesson_id" WHERE "lessons_students"."student_id" = 1'
+loco = 'SELECT "lessons"."id", "lessons"."name" FROM "lessons" INNER JOIN "lessons_students" ON "lessons"."id" = "lessons_students"."lesson_id" WHERE "lessons_students"."student_id" = ?'
+
+[[equivalent]]
+test = "habtm_destroy_order__test_not_destroying_a_lesson_with_students_leaves_student_lesson_association_intact"
+key = "L59"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "students".* FROM "students" INNER JOIN "lessons_students" ON "students"."id" = "lessons_students"."student_id" WHERE "lessons_students"."lesson_id" = 1'
+loco = 'SELECT "students"."id", "students"."name", "students"."active", "students"."college_id" FROM "students" INNER JOIN "lessons_students" ON "students"."id" = "lessons_students"."student_id" WHERE "lessons_students"."lesson_id" = ?'

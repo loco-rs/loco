@@ -1,0 +1,2163 @@
+{
+  "file": "test/cases/json_attribute_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/json_attribute_test.rb::JsonAttributeTest#test_assigning_boolean",
+      "class": "JsonAttributeTest",
+      "name": "test_assigning_boolean",
+      "line": 216,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": null,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"json_data_type\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"json_data_type\" (\"id\" bigserial primary key, \"payload\" character varying, \"settings\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"json_data_type\" (\"payload\") VALUES ($1) RETURNING \"id\"",
+              "name": "JsonAttributeTest::JsonDataTypeOnText Create",
+              "binds": [
+                "true"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/json_attribute_test.rb::JsonAttributeTest#test_assigning_number",
+      "class": "JsonAttributeTest",
+      "name": "test_assigning_number",
+      "line": 211,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": null,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1.234,
+          "value": 1.234,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"json_data_type\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"json_data_type\" (\"id\" bigserial primary key, \"payload\" character varying, \"settings\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"json_data_type\" (\"payload\") VALUES ($1) RETURNING \"id\"",
+              "name": "JsonAttributeTest::JsonDataTypeOnText Create",
+              "binds": [
+                "1.234"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/json_attribute_test.rb::JsonAttributeTest#test_assigning_string_literal",
+      "class": "JsonAttributeTest",
+      "name": "test_assigning_string_literal",
+      "line": 206,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": null,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "foo",
+          "value": "foo",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"json_data_type\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"json_data_type\" (\"id\" bigserial primary key, \"payload\" character varying, \"settings\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"json_data_type\" (\"payload\") VALUES ($1) RETURNING \"id\"",
+              "name": "JsonAttributeTest::JsonDataTypeOnText Create",
+              "binds": [
+                "\"foo\""
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/json_attribute_test.rb::JsonAttributeTest#test_cast_value_on_write",
+      "class": "JsonAttributeTest",
+      "name": "test_cast_value_on_write",
+      "line": 48,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": null,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "string": "foo",
+            ":symbol": {
+              "__sym": "bar"
+            }
+          },
+          "value": {
+            "string": "foo",
+            ":symbol": {
+              "__sym": "bar"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"json_data_type\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"json_data_type\" (\"id\" bigserial primary key, \"payload\" character varying, \"settings\" character varying)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": null,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": {
+            "string": "foo",
+            "symbol": "bar"
+          },
+          "value": {
+            "string": "foo",
+            "symbol": "bar"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": null,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "expected": {
+            "string": "foo",
+            "symbol": "bar"
+          },
+          "value": {
+            "string": "foo",
+            "symbol": "bar"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"json_data_type\" (\"payload\") VALUES ($1) RETURNING \"id\"",
+              "name": "JsonAttributeTest::JsonDataTypeOnText Create",
+              "binds": [
+                "{\"string\":\"foo\",\"symbol\":\"bar\"}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"json_data_type\".* FROM \"json_data_type\" WHERE \"json_data_type\".\"id\" = $1 LIMIT $2",
+              "name": "JsonAttributeTest::JsonDataTypeOnText Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/json_attribute_test.rb::JsonAttributeTest#test_change_table_supports_json",
+      "class": "JsonAttributeTest",
+      "name": "test_change_table_supports_json",
+      "line": 33,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": null,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "string"
+          },
+          "value": {
+            "__sym": "string"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"json_data_type\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"json_data_type\" (\"id\" bigserial primary key, \"payload\" character varying, \"settings\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"json_data_type\" ADD \"users\" character varying",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": null,
+          "occurrence": 1,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\\Acharacter varying\\b"
+          },
+          "value": "character varying",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/json_attribute_test.rb::JsonAttributeTest#test_changes_in_place",
+      "class": "JsonAttributeTest",
+      "name": "test_changes_in_place",
+      "line": 155,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": null,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"json_data_type\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"json_data_type\" (\"id\" bigserial primary key, \"payload\" character varying, \"settings\" character varying)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": null,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "expected": "changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": null,
+          "occurrence": 2,
+          "kind": "assert_predicate",
+          "expected": "payload_changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": null,
+          "occurrence": 3,
+          "kind": "refute_predicate",
+          "expected": "changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"json_data_type\" (\"payload\") VALUES ($1) RETURNING \"id\"",
+              "name": "JsonAttributeTest::JsonDataTypeOnText Create",
+              "binds": [
+                "{\"one\":\"two\"}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": null,
+          "occurrence": 4,
+          "kind": "assert_predicate",
+          "expected": "payload_changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": null,
+          "occurrence": 5,
+          "kind": "assert_equal",
+          "expected": {
+            "one": "two",
+            "three": "four"
+          },
+          "value": {
+            "one": "two",
+            "three": "four"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"json_data_type\" SET \"payload\" = $1 WHERE \"json_data_type\".\"id\" = $2",
+              "name": "JsonAttributeTest::JsonDataTypeOnText Update",
+              "binds": [
+                "{\"one\":\"two\",\"three\":\"four\"}",
+                1
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"json_data_type\".* FROM \"json_data_type\" WHERE \"json_data_type\".\"id\" = $1 LIMIT $2",
+              "name": "JsonAttributeTest::JsonDataTypeOnText Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": null,
+          "occurrence": 6,
+          "kind": "refute_predicate",
+          "expected": "changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/json_attribute_test.rb::JsonAttributeTest#test_changes_in_place_ignores_key_order",
+      "class": "JsonAttributeTest",
+      "name": "test_changes_in_place_ignores_key_order",
+      "line": 176,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": null,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"json_data_type\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"json_data_type\" (\"id\" bigserial primary key, \"payload\" character varying, \"settings\" character varying)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": null,
+          "occurrence": 1,
+          "kind": "refute_predicate",
+          "expected": "changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"json_data_type\" (\"payload\") VALUES ($1) RETURNING \"id\"",
+              "name": "JsonAttributeTest::JsonDataTypeOnText Create",
+              "binds": [
+                "{\"three\":\"four\",\"one\":\"two\"}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"json_data_type\".* FROM \"json_data_type\" WHERE \"json_data_type\".\"id\" = $1 LIMIT $2",
+              "name": "JsonAttributeTest::JsonDataTypeOnText Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": null,
+          "occurrence": 2,
+          "kind": "refute_predicate",
+          "expected": "changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"json_data_type\" SET \"payload\" = $1 WHERE \"json_data_type\".\"id\" = $2",
+              "name": "JsonAttributeTest::JsonDataTypeOnText Update",
+              "binds": [
+                "[{\"three\":\"four\",\"one\":\"two\"},{\"seven\":\"eight\",\"five\":\"six\"}]",
+                1
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"json_data_type\".* FROM \"json_data_type\" WHERE \"json_data_type\".\"id\" = $1 LIMIT $2",
+              "name": "JsonAttributeTest::JsonDataTypeOnText Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/json_attribute_test.rb::JsonAttributeTest#test_changes_in_place_with_ruby_object",
+      "class": "JsonAttributeTest",
+      "name": "test_changes_in_place_with_ruby_object",
+      "line": 195,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": null,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"json_data_type\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"json_data_type\" (\"id\" bigserial primary key, \"payload\" character varying, \"settings\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"json_data_type\" (\"payload\") VALUES ($1) RETURNING \"id\"",
+              "name": "JsonAttributeTest::JsonDataTypeOnText Create",
+              "binds": [
+                "\"2026-12-08T04:39:15.746Z\""
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"json_data_type\".* FROM \"json_data_type\" WHERE \"json_data_type\".\"id\" = $1 LIMIT $2",
+              "name": "JsonAttributeTest::JsonDataTypeOnText Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": null,
+          "occurrence": 1,
+          "kind": "refute_predicate",
+          "expected": "changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/json_attribute_test.rb::JsonAttributeTest#test_column",
+      "class": "JsonAttributeTest",
+      "name": "test_column",
+      "line": 24,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": null,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "string"
+          },
+          "value": {
+            "__sym": "string"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"json_data_type\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"json_data_type\" (\"id\" bigserial primary key, \"payload\" character varying, \"settings\" character varying)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": null,
+          "occurrence": 1,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "\\Acharacter varying\\b"
+          },
+          "value": "character varying",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": null,
+          "occurrence": 2,
+          "kind": "refute_predicate",
+          "expected": "binary?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/json_attribute_test.rb::JsonAttributeTest#test_duplication_with_store_accessors",
+      "class": "JsonAttributeTest",
+      "name": "test_duplication_with_store_accessors",
+      "line": 138,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": null,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "320×480",
+          "value": "320×480",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"json_data_type\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"json_data_type\" (\"id\" bigserial primary key, \"payload\" character varying, \"settings\" character varying)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": null,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": "320×480",
+          "value": "320×480",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/json_attribute_test.rb::JsonAttributeTest#test_invalid_json_can_be_updated",
+      "class": "JsonAttributeTest",
+      "name": "test_invalid_json_can_be_updated",
+      "line": 28,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 33,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "---",
+          "value": "---",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"json_data_type\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"json_data_type\" (\"id\" bigserial primary key, \"payload\" character varying, \"settings\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"json_data_type\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "JsonAttributeTest::JsonDataTypeOnText Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE json_data_type SET payload = '---'",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"json_data_type\".* FROM \"json_data_type\" WHERE \"json_data_type\".\"id\" = $1 LIMIT $2",
+              "name": "JsonAttributeTest::JsonDataTypeOnText Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 34,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert_nil",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 39,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "no longer invalid",
+          "value": "no longer invalid",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"json_data_type\" SET \"payload\" = $1 WHERE \"json_data_type\".\"id\" = $2",
+              "name": "JsonAttributeTest::JsonDataTypeOnText Update",
+              "binds": [
+                "\"no longer invalid\"",
+                1
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/json_attribute_test.rb::JsonAttributeTest#test_json_with_serialized_attributes",
+      "class": "JsonAttributeTest",
+      "name": "test_json_with_serialized_attributes",
+      "line": 246,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": null,
+          "occurrence": 0,
+          "kind": "assert_instance_of",
+          "expected": {
+            "__class": "JSONSharedTestCases::MySettings"
+          },
+          "value": {
+            "__class": "JSONSharedTestCases::MySettings"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"json_data_type\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"json_data_type\" (\"id\" bigserial primary key, \"payload\" character varying, \"settings\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"json_data_type\" (\"settings\") VALUES ($1) RETURNING \"id\"",
+              "name": "#<Class:0x00007f0d1b6b5ab0> Create",
+              "binds": [
+                "{\"one\":\"two\"}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"json_data_type\".* FROM \"json_data_type\" ORDER BY \"json_data_type\".\"id\" ASC LIMIT $1",
+              "name": " Load",
+              "binds": [
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": null,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": {
+            "one": "two"
+          },
+          "value": {
+            "one": "two"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": null,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "expected": {
+            "three": "four"
+          },
+          "value": {
+            "three": "four"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"json_data_type\" SET \"settings\" = $1 WHERE \"json_data_type\".\"id\" = $2",
+              "name": "#<Class:0x00007f0d1b6b5ab0> Update",
+              "binds": [
+                "{\"three\":\"four\"}",
+                1
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"json_data_type\".* FROM \"json_data_type\" WHERE \"json_data_type\".\"id\" = $1 LIMIT $2",
+              "name": " Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/json_attribute_test.rb::JsonAttributeTest#test_not_compatible_with_serialize_active_record_coders_json",
+      "class": "JsonAttributeTest",
+      "name": "test_not_compatible_with_serialize_active_record_coders_json",
+      "line": 230,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": null,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::AttributeMethods::Serialization::ColumnNotSerializableError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::AttributeMethods::Serialization::ColumnNotSerializableError",
+            "message": "Column `payload` of type ActiveRecord::Type::Json does not support `serialize` feature.\nUsually it means that you are trying to use `serialize`\non a column that already implements serialization natively.\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"json_data_type\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"json_data_type\" (\"id\" bigserial primary key, \"payload\" character varying, \"settings\" character varying)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/json_attribute_test.rb::JsonAttributeTest#test_not_compatible_with_serialize_json",
+      "class": "JsonAttributeTest",
+      "name": "test_not_compatible_with_serialize_json",
+      "line": 221,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": null,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::AttributeMethods::Serialization::ColumnNotSerializableError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::AttributeMethods::Serialization::ColumnNotSerializableError",
+            "message": "Column `payload` of type ActiveRecord::Type::Json does not support `serialize` feature.\nUsually it means that you are trying to use `serialize`\non a column that already implements serialization natively.\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"json_data_type\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"json_data_type\" (\"id\" bigserial primary key, \"payload\" character varying, \"settings\" character varying)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/json_attribute_test.rb::JsonAttributeTest#test_null_json",
+      "class": "JsonAttributeTest",
+      "name": "test_null_json",
+      "line": 88,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": null,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"json_data_type\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"json_data_type\" (\"id\" bigserial primary key, \"payload\" character varying, \"settings\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "insert into json_data_type (payload) VALUES ('null')",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"json_data_type\".* FROM \"json_data_type\" ORDER BY \"json_data_type\".\"id\" ASC LIMIT $1",
+              "name": "JsonAttributeTest::JsonDataTypeOnText Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/json_attribute_test.rb::JsonAttributeTest#test_pretty_print",
+      "class": "JsonAttributeTest",
+      "name": "test_pretty_print",
+      "line": 274,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": null,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": "#<JSONSharedTestCases::JsonDataTypeWithFilter:0x00007f0d1b7ae250\n id: 1,\n payload: {11=>\"foo\"},\n settings: nil>\n",
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"json_data_type\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"json_data_type\" (\"id\" bigserial primary key, \"payload\" character varying, \"settings\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"json_data_type\" (\"payload\") VALUES ($1) RETURNING \"id\"",
+              "name": "JSONSharedTestCases::JsonDataTypeWithFilter Create",
+              "binds": [
+                "{}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/json_attribute_test.rb::JsonAttributeTest#test_rewrite",
+      "class": "JsonAttributeTest",
+      "name": "test_rewrite",
+      "line": 69,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": null,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"json_data_type\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"json_data_type\" (\"id\" bigserial primary key, \"payload\" character varying, \"settings\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "insert into json_data_type (payload) VALUES ('{\"k\":\"v\"}')",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"json_data_type\".* FROM \"json_data_type\" ORDER BY \"json_data_type\".\"id\" ASC LIMIT $1",
+              "name": "JsonAttributeTest::JsonDataTypeOnText Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"json_data_type\" SET \"payload\" = $1 WHERE \"json_data_type\".\"id\" = $2",
+              "name": "JsonAttributeTest::JsonDataTypeOnText Update",
+              "binds": [
+                "{\"\\\"a'\":\"b\"}",
+                1
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/json_attribute_test.rb::JsonAttributeTest#test_rewrite_array_json_value",
+      "class": "JsonAttributeTest",
+      "name": "test_rewrite_array_json_value",
+      "line": 116,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": null,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"json_data_type\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"json_data_type\" (\"id\" bigserial primary key, \"payload\" character varying, \"settings\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "insert into json_data_type (payload) VALUES ('[\"v0\",{\"k1\":\"v1\"}]')",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"json_data_type\".* FROM \"json_data_type\" ORDER BY \"json_data_type\".\"id\" ASC LIMIT $1",
+              "name": "JsonAttributeTest::JsonDataTypeOnText Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"json_data_type\" SET \"payload\" = $1 WHERE \"json_data_type\".\"id\" = $2",
+              "name": "JsonAttributeTest::JsonDataTypeOnText Update",
+              "binds": [
+                "[\"v1\",{\"k2\":\"v2\"},\"v3\"]",
+                1
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/json_attribute_test.rb::JsonAttributeTest#test_schema_dumping",
+      "class": "JsonAttributeTest",
+      "name": "test_schema_dumping",
+      "line": 43,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": null,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.string\\s+\"settings\""
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"json_data_type\", force: :cascade do |t|\n    t.string \"payload\"\n    t.string \"settings\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1023
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"json_data_type\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"json_data_type\" (\"id\" bigserial primary key, \"payload\" character varying, \"settings\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 20
+    },
+    {
+      "id": "test/cases/json_attribute_test.rb::JsonAttributeTest#test_select",
+      "class": "JsonAttributeTest",
+      "name": "test_select",
+      "line": 76,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": null,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "k": "v"
+          },
+          "value": {
+            "k": "v"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"json_data_type\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"json_data_type\" (\"id\" bigserial primary key, \"payload\" character varying, \"settings\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "insert into json_data_type (payload) VALUES ('{\"k\":\"v\"}')",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"json_data_type\".* FROM \"json_data_type\" ORDER BY \"json_data_type\".\"id\" ASC LIMIT $1",
+              "name": "JsonAttributeTest::JsonDataTypeOnText Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/json_attribute_test.rb::JsonAttributeTest#test_select_array_json_value",
+      "class": "JsonAttributeTest",
+      "name": "test_select_array_json_value",
+      "line": 110,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": null,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "v0",
+            {
+              "k1": "v1"
+            }
+          ],
+          "value": [
+            "v0",
+            {
+              "k1": "v1"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"json_data_type\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"json_data_type\" (\"id\" bigserial primary key, \"payload\" character varying, \"settings\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "insert into json_data_type (payload) VALUES ('[\"v0\",{\"k1\":\"v1\"}]')",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"json_data_type\".* FROM \"json_data_type\" ORDER BY \"json_data_type\".\"id\" ASC LIMIT $1",
+              "name": "JsonAttributeTest::JsonDataTypeOnText Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/json_attribute_test.rb::JsonAttributeTest#test_select_multikey",
+      "class": "JsonAttributeTest",
+      "name": "test_select_multikey",
+      "line": 82,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": null,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "k1": "v1",
+            "k2": "v2",
+            "k3": [
+              1,
+              2,
+              3
+            ]
+          },
+          "value": {
+            "k1": "v1",
+            "k2": "v2",
+            "k3": [
+              1,
+              2,
+              3
+            ]
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"json_data_type\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"json_data_type\" (\"id\" bigserial primary key, \"payload\" character varying, \"settings\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "insert into json_data_type (payload) VALUES ('{\"k1\":\"v1\", \"k2\":\"v2\", \"k3\":[1,2,3]}')",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"json_data_type\".* FROM \"json_data_type\" ORDER BY \"json_data_type\".\"id\" ASC LIMIT $1",
+              "name": "JsonAttributeTest::JsonDataTypeOnText Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/json_attribute_test.rb::JsonAttributeTest#test_select_nil_json_after_create",
+      "class": "JsonAttributeTest",
+      "name": "test_select_nil_json_after_create",
+      "line": 94,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": null,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "JsonAttributeTest::JsonDataTypeOnText",
+            "attributes": {
+              "id": 1,
+              "payload": null,
+              "settings": null
+            }
+          },
+          "value": {
+            "__record": "JsonAttributeTest::JsonDataTypeOnText",
+            "attributes": {
+              "id": 1,
+              "payload": null,
+              "settings": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"json_data_type\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"json_data_type\" (\"id\" bigserial primary key, \"payload\" character varying, \"settings\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"json_data_type\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "JsonAttributeTest::JsonDataTypeOnText Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"json_data_type\".* FROM \"json_data_type\" WHERE \"json_data_type\".\"payload\" IS NULL ORDER BY \"json_data_type\".\"id\" ASC LIMIT $1",
+              "name": "JsonAttributeTest::JsonDataTypeOnText Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/json_attribute_test.rb::JsonAttributeTest#test_select_nil_json_after_update",
+      "class": "JsonAttributeTest",
+      "name": "test_select_nil_json_after_update",
+      "line": 100,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": null,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"json_data_type\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"json_data_type\" (\"id\" bigserial primary key, \"payload\" character varying, \"settings\" character varying)",
+              "name": null
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"json_data_type\" (\"payload\") VALUES ($1) RETURNING \"id\"",
+              "name": "JsonAttributeTest::JsonDataTypeOnText Create",
+              "binds": [
+                "\"foo\""
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"json_data_type\".* FROM \"json_data_type\" WHERE \"json_data_type\".\"payload\" IS NULL ORDER BY \"json_data_type\".\"id\" ASC LIMIT $1",
+              "name": "JsonAttributeTest::JsonDataTypeOnText Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": null,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "JsonAttributeTest::JsonDataTypeOnText",
+            "attributes": {
+              "id": 1,
+              "payload": null,
+              "settings": null
+            }
+          },
+          "value": {
+            "__record": "JsonAttributeTest::JsonDataTypeOnText",
+            "attributes": {
+              "id": 1,
+              "payload": null,
+              "settings": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"json_data_type\" SET \"payload\" = $1 WHERE \"json_data_type\".\"id\" = $2",
+              "name": "JsonAttributeTest::JsonDataTypeOnText Update",
+              "binds": [
+                null,
+                1
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"json_data_type\".* FROM \"json_data_type\" WHERE \"json_data_type\".\"payload\" IS NULL ORDER BY \"json_data_type\".\"id\" ASC LIMIT $1",
+              "name": "JsonAttributeTest::JsonDataTypeOnText Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"json_data_type\".* FROM \"json_data_type\" WHERE \"json_data_type\".\"id\" = $1 LIMIT $2",
+              "name": "JsonAttributeTest::JsonDataTypeOnText Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/json_attribute_test.rb::JsonAttributeTest#test_type_cast_json",
+      "class": "JsonAttributeTest",
+      "name": "test_type_cast_json",
+      "line": 56,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": null,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "a_key": "a_value"
+          },
+          "value": {
+            "a_key": "a_value"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"json_data_type\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"json_data_type\" (\"id\" bigserial primary key, \"payload\" character varying, \"settings\" character varying)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": null,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": {
+            "a_key": "a_value"
+          },
+          "value": {
+            "a_key": "a_value"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": null,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "expected": {
+          },
+          "value": {
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": null,
+          "occurrence": 3,
+          "kind": "assert_equal",
+          "expected": {
+            "key": null
+          },
+          "value": {
+            "key": null
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": null,
+          "occurrence": 4,
+          "kind": "assert_equal",
+          "expected": {
+            "c": "}",
+            "\"a\"": "b \"a b"
+          },
+          "value": {
+            "c": "}",
+            "\"a\"": "b \"a b"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/json_attribute_test.rb::JsonAttributeTest#test_with_store_accessors",
+      "class": "JsonAttributeTest",
+      "name": "test_with_store_accessors",
+      "line": 123,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": null,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "320×480",
+          "value": "320×480",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"json_data_type\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"json_data_type\" (\"id\" bigserial primary key, \"payload\" character varying, \"settings\" character varying)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": null,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": "320×480",
+          "value": "320×480",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"json_data_type\" (\"settings\") VALUES ($1) RETURNING \"id\"",
+              "name": "JsonAttributeTest::JsonDataTypeOnText Create",
+              "binds": [
+                "{\"resolution\":\"320×480\"}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"json_data_type\".* FROM \"json_data_type\" ORDER BY \"json_data_type\".\"id\" ASC LIMIT $1",
+              "name": "JsonAttributeTest::JsonDataTypeOnText Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": null,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "expected": "640×1136",
+          "value": "640×1136",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"json_data_type\" SET \"settings\" = $1 WHERE \"json_data_type\".\"id\" = $2",
+              "name": "JsonAttributeTest::JsonDataTypeOnText Update",
+              "binds": [
+                "{\"resolution\":\"640×1136\"}",
+                1
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"json_data_type\".* FROM \"json_data_type\" ORDER BY \"json_data_type\".\"id\" ASC LIMIT $1",
+              "name": "JsonAttributeTest::JsonDataTypeOnText Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/json_attribute_test.rb::JsonAttributeTest#test_yaml_round_trip_with_store_accessors",
+      "class": "JsonAttributeTest",
+      "name": "test_yaml_round_trip_with_store_accessors",
+      "line": 146,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": null,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "320×480",
+          "value": "320×480",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE IF EXISTS \"json_data_type\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"json_data_type\" (\"id\" bigserial primary key, \"payload\" character varying, \"settings\" character varying)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": null,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": "320×480",
+          "value": "320×480",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 2
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

@@ -135,14 +135,6 @@ async fn associations__eager__test_loading_with_one_association() {
     check("L77", &by_title.comments().len());
 }
 
-#[tokio::test]
-async fn associations__eager__test_duplicate_middle_objects() {
-    // Rails L264: assert_no_queries over a loaded accessor with no assertion inside the block (D178, D182)
-    if gap("no-queries-type-guaranteed") {
-        return;
-    }
-    unreachable!("known gap: no-queries-type-guaranteed");
-}
 
 #[tokio::test]
 async fn associations__eager__test_loading_from_an_association() {
@@ -2603,16 +2595,6 @@ async fn associations__eager__test_preloading_has_many_association_associated_by
     check("L1692", &every_comment_loaded);
     let comment = comments.iter().find(|comment| comment.id == SHARDED_GREAT_COMMENT).unwrap();
     check("L1695", &comment.blog_post());
-}
-
-#[tokio::test]
-async fn associations__eager__test_preloading_has_many_through_association_associated_by_a_composite_query_constraints(
-) {
-    // Rails L1698: composite-key-through
-    if gap("composite-key-through") {
-        return;
-    }
-    unreachable!("known gap: composite-key-through");
 }
 
 #[tokio::test]
