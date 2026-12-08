@@ -43,7 +43,8 @@ discarding an asserted value; no `matches!(.. | ..)`; one distinct body per Rail
 implicit-order reads; never hard-code the value you then check. oracle_lint rejects assert!/assert_eq! in
 conformance tests.
 
-Workflow: iterate with `scripts/orm/verify.sh unit --through V4 --only <bins>`; run ONE full unit verify
+Workflow: iterate with `scripts/orm/verify.sh unit --through V4 --only <bins>`; right before the full
+verify run `ORM_PG_URL=... scripts/orm/precheck.sh` and get PRECHECK PASS; run ONE full unit verify
 (no --only) per round; push BEFORE that verify and send the coordinator the SHA so review runs in
 parallel; then send the summary line + KPI 4. Do NOT run crate-wide `cargo fmt`. Never commit conflict
 markers. Coordinator base moves: merge it again right before your final verify. Report with
