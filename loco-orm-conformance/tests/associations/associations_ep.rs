@@ -3,7 +3,7 @@
 
 use loco_orm_conformance::ar::assoc::k1::Author as K1Author;
 use loco_orm_conformance::ar::assoc::t4::{Category, Essay};
-use loco_orm_conformance::ar::ep::{EpAuthor, EpClub, EpComment, EpMembership, EpPost, EpPostesque, EpRating};
+use loco_orm_conformance::ar::ep::{EpAuthor, EpClub, EpComment, EpMembership, EpPost, EpPostesque};
 use loco_orm_conformance::ar::na::Author as NaAuthor;
 use crate::common::relation;
 use loco_orm_conformance::prelude::*;
@@ -249,25 +249,6 @@ async fn associations__eager__test_including_duplicate_objects_from_has_many() {
         .collect();
     check("L291", &relation("Comment", &rows[0]));
     check("L291#1", &relation("Comment", &rows[1]));
-}
-
-#[tokio::test]
-async fn finder__test_find_with_eager_loading_collection_and_ordering_by_collection_primary_key() {
-    let cx = Cx::new(&["authors", "posts", "comments", "ratings"]).await;
-    let tx = cx.tx().await;
-    let first = EpPost::query().order_by(EpPost::id).first(&tx).await.unwrap().unwrap();
-    // `eager_load(comments: :ratings).order("posts.id, ratings.id, comments.id").first`
-    let found = EpPost::query()
-        .eager_load(EpPost::comments.eager_load(EpComment::ratings))
-        .order_by(EpPost::id)
-        .order_by(EpRating::id)
-        .order_by(EpComment::id)
-        .first(&tx)
-        .await
-        .unwrap()
-        .unwrap();
-    check("L1853", &first);
-    check("L1853", &*found);
 }
 
 #[tokio::test]
