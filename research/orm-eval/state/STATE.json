@@ -532,7 +532,7 @@
       "session": "session_01GMTETj9bfmw5nPZcDN1xh7",
       "decision": "D219",
       "guide": 119,
-      "status": "running",
+      "status": "merged v65",
       "merged": true
     },
     "VA": {
@@ -600,7 +600,8 @@
     "PF": {
       "where": "cloud session_01GMTETgb71N78y8rcSzBCAM",
       "decision": "D237",
-      "merged": false
+      "merged": true,
+      "status": "merged v65"
     },
     "M2": {
       "where": "cloud session_01GMTETgdnjmyccDumYgCnFV",
@@ -614,7 +615,7 @@
       "decision": "D240",
       "guide": "131",
       "merged": false,
-      "status": "running (dirty tracking + small query features, ~39 rows)"
+      "status": "accepted f0344e0 (r1 fixes); queued for verify 66; DT owns overlap rows (reload_association_cache needs probe/SPEC at DT review)"
     },
     "SG": {
       "where": "cloud session_01GMTETfnGwUkPn9TnBRJyf7",
@@ -632,7 +633,7 @@
   },
   "parked": false,
   "fix_rounds": {},
-  "last_green": 64,
+  "last_green": 65,
   "batch_size": 1000,
   "open_decisions": [],
   "probes": {
