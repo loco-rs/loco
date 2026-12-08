@@ -32,7 +32,7 @@ scratchpad. Steps:
      branch it had). Tell each one to `git fetch origin claude/orm-unit-<x>` and continue from its
      tip with the "next" column of `UNITS.md` and any FIX list there. The brief template is
      `coord/kit/brief-example-nq.md`.
-   - **Status page:** publish `coord/orm-status.html` as a new artifact of your own (patch
+   - **Status page:** publish `coord/orm-status.html` as a new artifact of your own (rebuild it with `coord/kit/build_status.py <verify dir>` after editing `coord/status-data.json`; old
      pattern: `coord/kit/page-patch-example.py`).
    - **Watchdog:** re-arm a check-in every hour.
 6. Reviews: a background Sonnet agent with `coord/kit/review-common.md` as the preamble, a worktree
