@@ -2304,19 +2304,18 @@ fn decimal_class(column: Option<&DbColumn>) -> serde_json::Value {
 }
 
 /// `BigNumber`'s attributes as the oracle serialises the record: scale-0 decimals as integers.
-/// `with_e` leaves `value_of_e` out (SQLite's REAL read-back, `sqlite-real-decimal-readback`).
-fn big_number_record(b: &BigNumber, with_e: bool) -> serde_json::Value {
-    let mut attributes = serde_json::json!({
-        "id": b.id.ser(),
-        "bank_balance": b.bank_balance.ser(),
-        "big_bank_balance": b.big_bank_balance.ser(),
-        "world_population": integer(b.world_population).ser(),
-        "my_house_population": integer(b.my_house_population).ser(),
-    });
-    if with_e {
-        attributes["value_of_e"] = b.value_of_e.ser();
-    }
-    serde_json::json!({ "__record": "BigNumber", "attributes": attributes })
+fn big_number_record(b: &BigNumber) -> serde_json::Value {
+    serde_json::json!({
+        "__record": "BigNumber",
+        "attributes": {
+            "id": b.id.ser(),
+            "bank_balance": b.bank_balance.ser(),
+            "big_bank_balance": b.big_bank_balance.ser(),
+            "world_population": integer(b.world_population).ser(),
+            "my_house_population": integer(b.my_house_population).ser(),
+            "value_of_e": b.value_of_e.ser(),
+        }
+    })
 }
 
 #[tokio::test]
@@ -2352,9 +2351,8 @@ async fn migration__test_add_table_with_decimals() {
         .unwrap_or_else(|err| panic!("BigNumber.create: {err}"));
     // SQLite stores an unconstrained decimal as REAL, so `value_of_e` reads back as the float's
     // shortest form where Rails' created object holds the assigned `BigDecimal`: that one field
-    // is left out on SQLite and gapped at the end (`sqlite-real-decimal-readback`).
-    let with_e = m.dialect() != Dialect::Sqlite;
-    check("L492", &big_number_record(&created, with_e));
+    // is gapped (`sqlite-real-decimal-readback`): every other check runs first, and the
+    // whole-record and value checks that carry it come after the gap.
 
     let b = BigNumber::query()
         .order_by(BigNumber::id.asc())
@@ -2362,7 +2360,6 @@ async fn migration__test_add_table_with_decimals() {
         .await
         .unwrap_or_else(|e| panic!("BigNumber.first: {e}"))
         .unwrap_or_else(|| panic!("BigNumber.first: none"));
-    check("L501", &big_number_record(&b, with_e));
     check("L503", &b.bank_balance);
     check("L504", &b.big_bank_balance);
     check("L505", &integer(b.world_population));
@@ -2385,7 +2382,7 @@ async fn migration__test_add_table_with_decimals() {
     check("L516", &b.big_bank_balance);
     // `value_of_e`'s kind is the column's; its value is PostgreSQL's alone (see above).
     let e_class = decimal_class(col("value_of_e"));
-    check(if with_e { "L527" } else { "L531" }, &e_class);
+    check(if m.dialect() == Dialect::Sqlite { "L531" } else { "L527" }, &e_class);
 
     // `GiveMeBigNumbers.down`, then the model has no table.
     m.apply(|s| s.drop_table("big_numbers"))
@@ -2400,6 +2397,8 @@ async fn migration__test_add_table_with_decimals() {
     if loco_orm_conformance::oracle::known_gap(Dialect::Sqlite, "sqlite-real-decimal-readback") {
         return;
     }
+    check("L492", &big_number_record(&created));
+    check("L501", &big_number_record(&b));
     check("L507", &b.value_of_e);
     check("L528", &b.value_of_e);
 }
