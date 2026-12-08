@@ -6907,3 +6907,19 @@ dialect = "postgres"
 reason = "derived-alias-names+star-vs-columns+explicit-as"
 rails = 'SELECT name FROM (SELECT * FROM zomg) foo'
 loco = 'SELECT "foo"."name" FROM (SELECT "zomg"."name" FROM "zomg") AS "foo"'
+
+[[equivalent]]
+test = "arel__select_manager__test_backwards_compatibility_from_should_support_any_ast"
+key = "L98"
+dialect = "sqlite"
+reason = "derived-alias-names+star-vs-columns+explicit-as"
+rails = 'SELECT lol FROM (SELECT * FROM "users") AS omg'
+loco = 'SELECT "omg"."lol" FROM (SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users") AS "omg"'
+
+[[equivalent]]
+test = "arel__select_manager__test_backwards_compatibility_from_should_support_any_ast"
+key = "L98"
+dialect = "postgres"
+reason = "derived-alias-names+star-vs-columns+explicit-as"
+rails = 'SELECT lol FROM (SELECT * FROM "users") omg'
+loco = 'SELECT "omg"."lol" FROM (SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age" FROM "users") AS "omg"'

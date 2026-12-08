@@ -873,11 +873,11 @@ fn expand_stars(toks: &[Tok], schema: &Schema) -> Option<(Vec<Tok>, usize)> {
 /// `derived-alias-names` (D247): Arel writes the literal names of `SELECT name FROM (SELECT * FROM
 /// zomg) foo` bare; loco-orm quotes every name and qualifies the outer column by the derived
 /// table's alias (`SELECT "foo"."name" FROM (SELECT .. FROM "zomg") AS "foo"`). It holds only for
-/// that one shape: a select list of bare names over `( SELECT .. FROM <bare table> ) [AS] <bare
-/// alias>`, where the table is a schema table and every outer name is one of its columns (the
-/// derived table carries them). The bare table and alias become quoted lower-case identifiers and
-/// each outer name `alias.name`; returns `None` for any other shape or a name the table lacks, so
-/// the reason cannot excuse a different column.
+/// that one shape: a select list of bare names over `( SELECT * FROM <table> ) [AS] <alias>`, the
+/// inner list exactly `*`, the table (bare or quoted) one of the schema's tables, the alias bare.
+/// The bare table and alias become quoted lower-case identifiers and each outer name
+/// `alias.name`; any other shape is `None`. An outer name the table lacks (`lol`) is kept: the
+/// token-for-token comparison with loco-orm's statement decides whether the port selects that name.
 fn fold_derived_names(toks: &[Tok], schema: &Schema) -> Option<Vec<Tok>> {
     if !toks.first().is_some_and(|t| word(t, "SELECT")) {
         return None;
@@ -886,21 +886,24 @@ fn fold_derived_names(toks: &[Tok], schema: &Schema) -> Option<Vec<Tok>> {
     if !toks.get(from + 1).is_some_and(|t| op(t, "(")) {
         return None;
     }
-    // The inner select: `( SELECT .. FROM <table> )`, no deeper nesting.
+    // The inner select: `( SELECT * FROM <table> )`, no deeper nesting.
     let close = toks.iter().skip(from + 2).position(|t| op(t, ")")).map(|k| k + from + 2)?;
     let inner = &toks[from + 2..close];
-    if inner.iter().any(|t| op(t, "(")) || !inner.first().is_some_and(|t| word(t, "SELECT")) {
-        return None;
-    }
-    let inner_from = inner.iter().position(|t| word(t, "FROM"))?;
-    let [Tok::Word(table)] = &inner[inner_from + 1..] else {
+    let [Tok::Word(select), Tok::Op(star), Tok::Word(inner_from), table] = inner else {
         return None;
     };
-    let table = table.to_ascii_lowercase();
-    let columns = schema.columns(&table)?;
+    if select != "SELECT" || star != "*" || inner_from != "FROM" {
+        return None;
+    }
+    let table = match table {
+        Tok::Word(t) | Tok::Ident(t) => t.to_ascii_lowercase(),
+        _ => return None,
+    };
+    schema.columns(&table)?;
     // `[AS] alias` and nothing after.
     let mut rest = &toks[close + 1..];
-    if rest.first().is_some_and(|t| word(t, "AS")) {
+    let has_as = rest.first().is_some_and(|t| word(t, "AS"));
+    if has_as {
         rest = &rest[1..];
     }
     // The tokenizer reads the name after `AS` as an identifier.
@@ -908,28 +911,37 @@ fn fold_derived_names(toks: &[Tok], schema: &Schema) -> Option<Vec<Tok>> {
         return None;
     };
     let alias = alias.to_ascii_lowercase();
-    // The outer list: bare names separated by commas, each a column of the inner table.
-    let mut out = vec![Tok::Word("SELECT".into())];
+    // The outer list: bare names separated by commas, each read from the derived table. The
+    // name need not be a column of the inner table (the database decides); the comparison with
+    // loco-orm's statement, token for token, is what ties it to the port's column.
     let list = &toks[1..from];
     if list.is_empty() {
         return None;
     }
+    let mut out = vec![Tok::Word("SELECT".into())];
     for (k, t) in list.iter().enumerate() {
         match t {
             Tok::Word(name) if k % 2 == 0 => {
-                let (column, _) = columns.iter().find(|(c, _)| c.eq_ignore_ascii_case(name))?;
-                out.extend([Tok::Ident(alias.clone()), Tok::Op(".".into()), Tok::Ident(column.clone())]);
+                out.extend([
+                    Tok::Ident(alias.clone()),
+                    Tok::Op(".".into()),
+                    Tok::Ident(name.to_ascii_lowercase()),
+                ]);
             }
             Tok::Op(c) if k % 2 == 1 && c == "," => out.push(t.clone()),
             _ => return None,
         }
     }
-    out.push(Tok::Word("FROM".into()));
-    out.push(Tok::Op("(".into()));
-    out.extend_from_slice(&inner[..=inner_from]);
-    out.push(Tok::Ident(table));
-    out.push(Tok::Op(")".into()));
-    if toks[close + 1..].first().is_some_and(|t| word(t, "AS")) {
+    out.extend([
+        Tok::Word("FROM".into()),
+        Tok::Op("(".into()),
+        Tok::Word("SELECT".into()),
+        Tok::Op("*".into()),
+        Tok::Word("FROM".into()),
+        Tok::Ident(table),
+        Tok::Op(")".into()),
+    ]);
+    if has_as {
         out.push(Tok::Word("AS".into()));
     }
     out.push(Tok::Ident(alias));
@@ -1683,7 +1695,13 @@ mod tests {
         // Another alias, another table, a column the table lacks, a join, a WHERE: no.
         let other_alias = l.replace("\"foo\"", "\"bar\"");
         assert_eq!(holds("SELECT name FROM (SELECT * FROM zomg) foo", &other_alias), Some(false));
+        // A name the table lacks is folded all the same; it must be the port's own name.
         assert_eq!(holds("SELECT nope FROM (SELECT * FROM zomg) foo", l), Some(false));
+        let nope = l.replace("\"foo\".\"name\"", "\"foo\".\"nope\"");
+        assert_eq!(holds("SELECT nope FROM (SELECT * FROM zomg) foo", &nope), Some(true));
+        // A quoted inner table, and an inner list that is not `*`.
+        assert_eq!(holds("SELECT name FROM (SELECT * FROM \"zomg\") foo", l), Some(true));
+        assert_eq!(holds("SELECT name FROM (SELECT name FROM zomg) foo", l), Some(false));
         assert_eq!(holds("SELECT name FROM (SELECT * FROM missing) foo", l), Some(false));
         assert_eq!(
             holds("SELECT name FROM (SELECT * FROM zomg) foo WHERE name = 1", l),
