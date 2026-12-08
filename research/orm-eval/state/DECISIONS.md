@@ -1417,3 +1417,7 @@ See `research/orm-eval/state/decisions/D237.md`.
 ## D264
 
 See `research/orm-eval/state/decisions/D264.md`.
+
+## D274
+
+See `research/orm-eval/state/decisions/D274.md`.
