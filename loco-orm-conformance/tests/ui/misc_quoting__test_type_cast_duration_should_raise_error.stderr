@@ -1,0 +1,17 @@
+error[E0277]: column `topic::title` is `String`; it cannot be compared with `Duration`
+  --> tests/ui/misc_quoting__test_type_cast_duration_should_raise_error.rs:14:5
+   |
+14 |     topic.change().title(one_hour).update(db).await
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `String` or an expression of that type
+   |
+   = help: the trait `loco_orm::expr::Operand<topic::title, String>` is not implemented for `Duration`
+   = help: the following other types implement trait `loco_orm::expr::Operand<X, T>`:
+             `&String` implements `loco_orm::expr::Operand<X, String>`
+             `&[&str]` implements `loco_orm::expr::Operand<X, Vec<String>>`
+             `&[T]` implements `loco_orm::expr::Operand<X, Vec<T>>`
+             `&[u8]` implements `loco_orm::expr::Operand<X, Vec<u8>>`
+             `&loco_orm::Id<M, K>` implements `loco_orm::expr::Operand<X, loco_orm::Id<M, K>>`
+             `&str` implements `loco_orm::expr::Operand<X, String>`
+             `Expr<S, T, N>` implements `loco_orm::expr::Operand<X, T>`
+             `Param<T>` implements `loco_orm::expr::Operand<X, T>`
+           and $N others

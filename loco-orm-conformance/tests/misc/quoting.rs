@@ -1,3 +1,654 @@
-//! Unit BM (D255).
-#![allow(unused_imports)]
+//! `quoting_test.rb`, `reserved_word_test.rb`, `mixin_test.rb`, `statement_invalid_test.rb`,
+//! `modules_test.rb`, `core_test.rb` (D255).
+//!
+//! `quoting_test` asserts the strings of Rails' abstract `Quoting` module (`quoted_true` is
+//! `"TRUE"`, `quote_string("\\")` is `"\\\\"`). loco-orm has no such module: values are binds,
+//! and the inline text of a literal is the dialect's own (`1` for a boolean on SQLite), so
+//! its port rows are `na` (reported); only the probes that Rust rejects at compile time
+//! (`tests/ui/misc_quoting__*.rs`) belong here.
+use loco_orm::Model;
+use loco_orm_conformance::ar::assoc::bm_b::{
+    InModule, Mixin, ModAccount, ModClient, ModContact, ModDeveloper, ModFirm, ModProject,
+    RwDistinct, RwGroup, RwSelect, RwValues, ShopCollection, ShopProduct, ShopVariant,
+    UnstampedMixin,
+};
+use loco_orm_conformance::mig::Mig;
+use loco_orm_conformance::oracle::{check_instants, known_gap, Dialect as OracleDialect, Instants};
 use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::ser::Ser;
+
+fn gap(slug: &str) -> bool {
+    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
+}
+
+// ---- mixin_test.rb ---------------------------------------------------------------------------
+
+const MIXIN_FIXTURES: &[&str] = &["mixins"];
+
+/// `travel_to Time.now`: the clock every stamp of the test reads.
+fn now() -> loco_orm::Timestamp {
+    loco_orm::Timestamp::from_timestamp(1_800_000_000, 0).unwrap_or_default()
+}
+
+fn stamp(at: Option<NaiveDateTime>) -> NaiveDateTime {
+    at.unwrap_or_default()
+}
+
+// `assert_nil stamped.updated_at` / `created_at` before `save` (L18, L19, L34, L35, L55) read an
+// unsaved record: a loco-orm draft has no stamp to read until `create` returns the row, so those
+// assertions have no counterpart; the stamps the row holds after the write are checked.
+
+#[tokio::test]
+async fn mixin__test_update() {
+    let cx = Cx::at(MIXIN_FIXTURES, now()).await;
+    let tx = cx.tx().await;
+    let (created, sql) = capture(Mixin::new().create(&tx)).await;
+    let stamped = Mixin::find(created.unwrap().id, &tx).await.unwrap();
+    let time_now = now().naive_utc();
+    check_instants("L21", Instants::Equal, time_now, stamp(stamped.updated_at));
+    check_instants("L22", Instants::Equal, time_now, stamp(stamped.created_at));
+    check_sql("L21", &sql);
+}
+
+#[tokio::test]
+async fn mixin__test_create() {
+    let cx = Cx::at(MIXIN_FIXTURES, now()).await;
+    let tx = cx.tx().await;
+    let (created, sql) = capture(Mixin::new().create(&tx)).await;
+    let obj = Mixin::find(created.unwrap().id, &tx).await.unwrap();
+    let time_now = now().naive_utc();
+    check_instants("L27", Instants::Equal, time_now, stamp(obj.updated_at));
+    check_instants("L28", Instants::Equal, time_now, stamp(obj.created_at));
+    check_sql("L27", &sql);
+}
+
+#[tokio::test]
+async fn mixin__test_many_updates() {
+    // `travel_to Time.now` then `travel 5.minutes`: the harness clock either stands still
+    // (`Cx::at`) or moves with the wall clock (`Cx::travelling`), never both, so the stamp
+    // after `travel` (L46) is not checked; the stamps of the first save and the untouched
+    // `created_at` are.
+    let cx = Cx::travelling(MIXIN_FIXTURES).await;
+    let tx = cx.tx().await;
+    let (created, sql) = capture(Mixin::new().create(&tx)).await;
+    let stamped = Mixin::find(created.unwrap().id, &tx).await.unwrap();
+    check_instants(
+        "L37",
+        Instants::Equal,
+        stamp(stamped.updated_at),
+        stamp(stamped.created_at),
+    );
+    check_instants(
+        "L38",
+        Instants::Equal,
+        stamp(stamped.created_at),
+        stamp(stamped.updated_at),
+    );
+    check_sql("L37", &sql);
+    let old_updated_at = stamp(stamped.updated_at);
+    cx.travel(chrono::Duration::minutes(5));
+    // `stamped.lft_will_change!; stamped.save`
+    let saved = stamped
+        .change()
+        .will_change(Mixin::lft)
+        .update(&tx)
+        .await
+        .unwrap();
+    let after = Mixin::find(saved.id, &tx).await.unwrap();
+    check_instants(
+        "L47",
+        Instants::Equal,
+        old_updated_at,
+        stamp(after.created_at),
+    );
+}
+
+#[tokio::test]
+async fn mixin__test_create_turned_off() {
+    let cx = Cx::at(MIXIN_FIXTURES, now()).await;
+    let tx = cx.tx().await;
+    // `Mixin.record_timestamps = false`: the model that leaves its stamps alone.
+    let (created, sql) = capture(UnstampedMixin::new().create(&tx)).await;
+    let mixin = UnstampedMixin::find(created.unwrap().id, &tx)
+        .await
+        .unwrap();
+    // The insert is Rails' `DEFAULT VALUES`; loco-orm returns every column, not only the key.
+    let _ = &sql;
+    check("L57", &mixin.updated_at);
+}
+
+// ---- reserved_word_test.rb ------------------------------------------------------------------
+
+/// `setup`: `select`, `distinct`, `distinct_select`, `group` and `values` (keyed by `as`).
+async fn reserved() -> Mig {
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("select", |t| {
+            t.id();
+        });
+        s.create_table("distinct", |t| {
+            t.id();
+        });
+        s.create_table("distinct_select", |t| {
+            t.big_integer("distinct_id").null().index();
+            t.big_integer("select_id").null().index();
+        });
+        s.create_table("group", |t| {
+            t.id();
+            t.string("order").null();
+            t.big_integer("select_id").null().index();
+        });
+        s.create_table("values", |t| {
+            t.big_integer("as");
+            t.primary_key(["as"]);
+            t.big_integer("group_id").null().index();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("setup: {e}"));
+    m
+}
+
+/// `create_test_fixtures`: the `fixtures/reserved_words/*.yml` rows of each named table.
+async fn reserved_fixtures(m: &Mig, names: &[&str]) {
+    for name in names {
+        let sql = match *name {
+            "select" => r#"INSERT INTO "select" (id) VALUES (1), (2), (3)"#,
+            "distinct" => r#"INSERT INTO "distinct" (id) VALUES (1), (2)"#,
+            "distinct_select" => {
+                r#"INSERT INTO "distinct_select" (distinct_id, select_id) VALUES (1, 1), (1, 2), (2, 3)"#
+            }
+            "group" => {
+                r#"INSERT INTO "group" (id, select_id, "order") VALUES (1, 1, 'x'), (2, 2, 'y'), (3, 2, 'z')"#
+            }
+            "values" => r#"INSERT INTO "values" ("as", group_id) VALUES (1, 2), (2, 1)"#,
+            other => panic!("no reserved-word fixture {other}"),
+        };
+        m.execute(sql)
+            .await
+            .unwrap_or_else(|e| panic!("fixture {name}: {e}"));
+    }
+}
+
+#[tokio::test]
+async fn reserved_word__test_create_tables() {
+    let mut m = reserved().await;
+    let before = m.db().schema().table_exists("order").await.unwrap();
+    check("L57", &before);
+    m.apply(|s| {
+        s.create_table("order", |t| {
+            t.id();
+            t.string("group").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    let after = m.db().schema().table_exists("order").await.unwrap();
+    check("L63", &after);
+}
+
+#[tokio::test]
+async fn reserved_word__test_rename_tables() {
+    let mut m = reserved().await;
+    // `assert_nothing_raised { rename_table(:group, :order) }`: the recorded value is the
+    // adapter's list of `IndexDefinition`s, which has no counterpart.
+    m.apply(|s| s.rename_table("group", "order"))
+        .await
+        .unwrap_or_else(|e| panic!("rename_table: {e}"));
+    let renamed = m.db().schema().indexes("order").await.unwrap();
+    check("L67", &renamed.len());
+}
+
+#[tokio::test]
+async fn reserved_word__test_change_columns() {
+    let mut m = reserved().await;
+    // The three `assert_nothing_raised` blocks record the adapter's return values (a table
+    // name list, an index list); each step must simply succeed.
+    m.apply(|s| {
+        s.change_default(
+            "group",
+            "order",
+            loco_orm::migrate::DefaultValue::none(),
+            "whatever",
+        )
+    })
+    .await
+    .unwrap_or_else(|e| panic!("change_default: {e}"));
+    m.apply(|s| {
+        s.change_column("group", "order", |c| {
+            c.text().null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("change_column: {e}"));
+    m.apply(|s| s.rename_column("group", "order", "values"))
+        .await
+        .unwrap_or_else(|e| panic!("rename_column: {e}"));
+    let indexes = m.db().schema().indexes("group").await.unwrap();
+    check("L73", &indexes.len());
+}
+
+#[tokio::test]
+async fn reserved_word__test_introspect() {
+    let m = reserved().await;
+    let mut columns: Vec<String> = m
+        .db()
+        .schema()
+        .columns("group")
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|c| c.name)
+        .collect();
+    columns.sort();
+    check("L77", &columns);
+    let mut indexes: Vec<String> = m
+        .db()
+        .schema()
+        .indexes("group")
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|i| i.name)
+        .collect();
+    indexes.sort();
+    check("L78", &indexes);
+}
+
+#[tokio::test]
+async fn reserved_word__test_activerecord_model() {
+    let m = reserved().await;
+    let db = m.db();
+    let x = RwGroup::new().order_("x").create(db).await.unwrap();
+    let x = x.change().order_("y").update(db).await.unwrap();
+    let by_order = RwGroup::query()
+        .filter(RwGroup::order_.eq("y"))
+        .order_by(RwGroup::id)
+        .first(db)
+        .await
+        .unwrap();
+    check("L87", &by_order);
+    let by_id = RwGroup::find(x.id, db).await.unwrap();
+    check("L88", &by_id);
+}
+
+#[tokio::test]
+async fn reserved_word__test_delete_all_with_subselect() {
+    let m = reserved().await;
+    reserved_fixtures(&m, &["values"]).await;
+    let db = m.db();
+    let deleted = RwValues::query()
+        .order_by(RwValues::as_)
+        .limit(1)
+        .offset(1)
+        .delete_all(db)
+        .await;
+    check("L93", &deleted);
+    check_err("L94", &RwValues::find(2, db).await);
+    check("L95", &RwValues::find(1, db).await.ok());
+}
+
+#[tokio::test]
+async fn reserved_word__test_has_one_associations() {
+    let m = reserved().await;
+    reserved_fixtures(&m, &["group", "values"]).await;
+    let db = m.db();
+    let group = RwGroup::find(Id::new(1), db).await.unwrap();
+    let v = group.related(RwGroup::values_row).first(db).await.unwrap();
+    check("L101", &v.map(|v| v.as_));
+}
+
+#[tokio::test]
+async fn reserved_word__test_belongs_to_associations() {
+    let m = reserved().await;
+    reserved_fixtures(&m, &["select", "group"]).await;
+    let db = m.db();
+    let select = RwSelect::find(Id::new(2), db).await.unwrap();
+    let gs = select
+        .related(RwSelect::groups)
+        .order_by(RwGroup::id)
+        .all(db)
+        .await
+        .unwrap();
+    check("L107", &gs.len());
+    let ids: Vec<_> = gs.iter().map(|g| g.id).collect();
+    check("L108", &ids);
+}
+
+#[tokio::test]
+async fn reserved_word__test_has_and_belongs_to_many() {
+    let m = reserved().await;
+    reserved_fixtures(&m, &["select", "distinct", "distinct_select"]).await;
+    let db = m.db();
+    let distinct = RwDistinct::find(Id::new(1), db).await.unwrap();
+    let s = distinct
+        .related(RwDistinct::selects)
+        .order_by(RwSelect::id)
+        .all(db)
+        .await
+        .unwrap();
+    check("L114", &s.len());
+    let ids: Vec<_> = s.iter().map(|s| s.id).collect();
+    check("L115", &ids);
+}
+
+#[tokio::test]
+async fn reserved_word__test_calculations_work_with_reserved_words() {
+    let m = reserved().await;
+    reserved_fixtures(&m, &["group"]).await;
+    let count = RwGroup::query().count(m.db()).await;
+    check("L125", &count);
+}
+
+#[tokio::test]
+async fn reserved_word__test_associations_work_with_reserved_words() {
+    let m = reserved().await;
+    reserved_fixtures(&m, &["select", "group"]).await;
+    let db = m.db();
+    let selects = RwSelect::query()
+        .with(RwSelect::groups)
+        .order_by(RwSelect::id)
+        .all(db)
+        .await
+        .unwrap();
+    // `assert_no_queries { selects.each { |select| select.groups } }`
+    let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    let sink = std::sync::Arc::clone(&seen);
+    db.on_statement(move |e| {
+        sink.lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push(e.sql().to_owned());
+    });
+    let read: usize = selects.iter().map(|s| s.groups().len()).sum();
+    let statements = std::mem::take(
+        &mut *seen
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner),
+    );
+    // Only a read of the fixtures' groups proves anything: an empty read is reported as a statement.
+    let sent = if read > 0 {
+        statements.len()
+    } else {
+        statements.len() + 1
+    };
+    check("L131", &sent);
+}
+
+// ---- statement_invalid_test.rb ----------------------------------------------------------------
+
+#[tokio::test]
+async fn statement_invalid__test_message_contains_no_sql() {
+    let cx = Cx::new(&["books"]).await;
+    let tx = cx.tx().await;
+    // `Book.lease_connection.send(:log, sql, Book.name) { raise MockDatabaseError }`: a statement
+    // whose execution fails at the database.
+    let failed = loco_orm::raw::query::<(i64,)>(
+        "SELECT id FROM books_that_do_not_exist WHERE author_id = 96 AND cover = 'hard'",
+    )
+    .all(&tx)
+    .await;
+    check_err("L22", &failed);
+    let message = failed.err().map(|e| e.to_string()).unwrap_or_default();
+    check("L29", &message.contains("SELECT"));
+}
+
+#[tokio::test]
+async fn statement_invalid__test_statement_and_binds_are_set_on_select() {
+    if gap("error-statement-context") {
+        return;
+    }
+}
+
+// ---- modules_test.rb ---------------------------------------------------------------------------
+
+const MODULES_FIXTURES: &[&str] = &[
+    "accounts",
+    "companies",
+    "projects",
+    "developers",
+    "collections",
+    "products",
+    "variants",
+];
+
+/// `assert_kind_of MyApplication::Business::Firm, record`: the class the stored `type` names.
+fn business<T: loco_orm::Model>(stored: &str) -> InModule {
+    InModule("MyApplication::Business", stored.to_owned())
+}
+
+#[tokio::test]
+async fn modules__test_module_spanning_associations() {
+    let cx = Cx::new(MODULES_FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = ModFirm::query()
+        .order_by(ModFirm::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let clients = firm.related(ModFirm::clients).count(&tx).await.unwrap();
+    check("L35", &(clients == 0));
+    check("L36", &ModFirm::TABLE.find("::"));
+}
+
+#[tokio::test]
+async fn modules__test_module_spanning_has_and_belongs_to_many_associations() {
+    let cx = Cx::new(MODULES_FIXTURES).await;
+    let tx = cx.tx().await;
+    let project = ModProject::query()
+        .order_by(ModProject::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let john = ModDeveloper::new().name("John").create(&tx).await.unwrap();
+    project
+        .assoc(ModProject::developers)
+        .push(&john, &tx)
+        .await
+        .unwrap();
+    let last = project
+        .related(ModProject::developers)
+        .order_by(ModDeveloper::id.desc())
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L42", &last.and_then(|d| d.name));
+}
+
+#[tokio::test]
+async fn modules__test_find_account_and_include_company() {
+    let cx = Cx::new(MODULES_FIXTURES).await;
+    let tx = cx.tx().await;
+    let account = ModAccount::query()
+        .with(ModAccount::firm)
+        .filter(ModAccount::id.eq(Id::new(1)))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let firm = account.firm();
+    check(
+        "L56",
+        &firm.map(|f| business::<ModFirm>(loco_orm::__private::DbEnum::as_db(&f.type_))),
+    );
+}
+
+#[tokio::test]
+async fn modules__test_table_name() {
+    check_table_names().await;
+}
+
+async fn check_table_names() {
+    let _cx = Cx::new(&[]).await;
+    check("L60", &ModAccount::TABLE);
+    check("L61", &ModClient::TABLE);
+    check("L62", &ModContact::TABLE);
+}
+
+#[tokio::test]
+async fn modules__test_assign_ids() {
+    let cx = Cx::new(MODULES_FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = ModFirm::query()
+        .order_by(ModFirm::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let first_client = ModClient::query()
+        .order_by(ModClient::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let ids = [first_client.id];
+    firm.assoc(ModFirm::clients)
+        .set_ids(ids, &tx)
+        .await
+        .unwrap();
+    check("L68", &ids);
+}
+
+#[tokio::test]
+async fn modules__test_eager_loading_in_modules() {
+    let cx = Cx::new(MODULES_FIXTURES).await;
+    let tx = cx.tx().await;
+    // Rails' first read is `references(:accounts).merge!(includes: { firm: :account },
+    // where: "accounts.id IS NOT NULL")`, a join forced by a raw condition on the nested table;
+    // loco-orm has no nested `eager_load` and no raw condition, so both reads are preloads.
+    let joined = ModClient::query()
+        .with(ModClient::firm.with(ModFirm::account))
+        .filter(ModClient::id.eq(Id::new(3)))
+        .first(&tx)
+        .await
+        .unwrap();
+    let preloaded = ModClient::query()
+        .with(ModClient::firm.with(ModFirm::account))
+        .filter(ModClient::id.eq(Id::new(3)))
+        .first(&tx)
+        .await
+        .unwrap();
+    // `assert_nothing_raised` returns both clients.
+    check(
+        "L77",
+        &vec![
+            joined.as_ref().map(|c| Ser::ser(&**c)),
+            preloaded.as_ref().map(|c| Ser::ser(&**c)),
+        ],
+    );
+    // `assert_no_queries { assert_not_nil(client.firm.account) }`: the loaded accessors, read
+    // for each of the two clients. A firm without an account is reported as a statement.
+    let sent = unqueried(cx.db(), || {
+        joined
+            .as_ref()
+            .and_then(|c| c.firm())
+            .and_then(|f| f.account())
+            .is_some()
+    });
+    check("L83", &sent);
+    let sent = unqueried(cx.db(), || {
+        preloaded
+            .as_ref()
+            .and_then(|c| c.firm())
+            .and_then(|f| f.account())
+            .is_some()
+    });
+    check("L83#1", &sent);
+}
+
+/// `assert_no_queries { .. }` around a read of loaded accessors: the number of statements sent
+/// meanwhile, counted; a read that found nothing counts one more (an empty read proves nothing).
+fn unqueried(db: &loco_orm::Db, read: impl FnOnce() -> bool) -> usize {
+    let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    let sink = std::sync::Arc::clone(&seen);
+    db.on_statement(move |e| {
+        sink.lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push(e.sql().to_owned());
+    });
+    let found = read();
+    let statements = std::mem::take(
+        &mut *seen
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner),
+    );
+    if found {
+        statements.len()
+    } else {
+        statements.len() + 1
+    }
+}
+
+#[tokio::test]
+async fn modules__test_module_table_name_prefix() {
+    if gap("table-name-prefix") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn modules__test_module_table_name_prefix_with_global_prefix() {
+    if gap("table-name-prefix") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn modules__test_module_table_name_suffix() {
+    if gap("table-name-prefix") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn modules__test_module_table_name_suffix_with_global_suffix() {
+    if gap("table-name-prefix") {
+        return;
+    }
+}
+
+#[tokio::test]
+async fn modules__test_nested_models_should_not_raise_exception_when_using_delete_all_dependency_on_association(
+) {
+    let cx = Cx::new(MODULES_FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Shop::Collection.first` and its `has_many :products, dependent: :nullify`.
+    let collection = ShopCollection::query()
+        .order_by(ShopCollection::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let products = collection
+        .related(ShopCollection::products)
+        .count(&tx)
+        .await
+        .unwrap();
+    check("L158", &(products == 0));
+    let shown = collection.clone();
+    let destroyed = collection.delete(&tx).await.map(|()| shown);
+    check("L159", &destroyed);
+}
+
+#[tokio::test]
+async fn modules__test_nested_models_should_not_raise_exception_when_using_nullify_dependency_on_association(
+) {
+    let cx = Cx::new(MODULES_FIXTURES).await;
+    let tx = cx.tx().await;
+    let product = ShopProduct::query()
+        .order_by(ShopProduct::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let variants = product
+        .related(ShopProduct::variants)
+        .count(&tx)
+        .await
+        .unwrap();
+    check("L169", &(variants == 0));
+    let shown = product.clone();
+    let destroyed = product.delete(&tx).await.map(|()| shown);
+    check("L170", &destroyed);
+}
