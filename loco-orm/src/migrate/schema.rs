@@ -2323,6 +2323,7 @@ impl<S, T> SelectSource for crate::query::Select<S, T> {
 }
 
 fn table_as_op(name: &str, postgres: Option<String>, sqlite: Option<String>) -> Op {
+    // The recorded text: PostgreSQL's, else SQLite's (callers pass at least one).
     let sql = postgres.clone().or_else(|| sqlite.clone()).unwrap_or_default();
     Op::new(
         RecordedOp::CreateTableAs {
@@ -2757,7 +2758,8 @@ impl Schema {
         ));
     }
 
-    /// `create_table(name, as: sql)`: `CREATE TABLE name AS sql`. The columns are the
+    /// `create_table(name, as: sql)`: `CREATE TABLE name AS sql`. `sql` is raw SQL, as in
+    /// Rails; use [`Schema::create_table_as_query`] for a typed query. The columns are the
     /// query's, so the replayed catalog knows none of them (a later change of the table
     /// reads the database). The inverse is `drop_table`.
     pub fn create_table_as(&mut self, name: &str, sql: &str) {
@@ -2765,15 +2767,27 @@ impl Schema {
     }
 
     /// `create_table(name, as: relation)`: the table of a typed query's rows, written with
-    /// its values inline (DDL takes no bind parameters). A query a dialect cannot render is
-    /// `Error::Unsupported` there.
+    /// its values inline (DDL takes no bind parameters). A construct one dialect lacks is
+    /// `Error::Unsupported` there; any other rendering error is the migration's
+    /// `Error::Configuration`. (`create_table_as` takes raw SQL.)
     pub fn create_table_as_query(&mut self, name: &str, query: &impl SelectSource) {
-        let render = |dialect| query.select_sql(dialect).ok();
-        self.push(table_as_op(
-            name,
-            render(Dialect::Postgres),
-            render(Dialect::Sqlite),
-        ));
+        let mut sql = [None, None];
+        for (slot, dialect) in sql.iter_mut().zip([Dialect::Postgres, Dialect::Sqlite]) {
+            match query.select_sql(dialect) {
+                Ok(text) => *slot = Some(text),
+                Err(crate::error::Error::Unsupported { .. }) => {}
+                Err(e) => {
+                    self.error(format!("create_table_as {name}: {e}"));
+                    return;
+                }
+            }
+        }
+        let [postgres, sqlite] = sql;
+        if postgres.is_none() && sqlite.is_none() {
+            self.error(format!("create_table_as {name}: no dialect renders the query"));
+            return;
+        }
+        self.push(table_as_op(name, postgres, sqlite));
     }
 
     /// Drop a table. Irreversible; `drop_table_with` is reversible.
@@ -3389,7 +3403,8 @@ impl Schema {
         self.push(schema_op(name, false));
     }
 
-    /// `CREATE VIRTUAL TABLE name USING module(values)` (SQLite, e.g. `fts5`;
+    /// `CREATE VIRTUAL TABLE name USING module(values)` (SQLite, e.g. `fts5`; the module and
+    /// the values are raw SQL text, as in Rails;
     /// `Error::Unsupported` on PostgreSQL). `values` are the module's arguments as SQLite
     /// reads them (`"content"`, `"meta UNINDEXED"`, `"tokenize='porter ascii'"`). The inverse
     /// is `drop_virtual_table_with` of the same definition.

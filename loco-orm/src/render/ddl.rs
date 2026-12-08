@@ -855,6 +855,7 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
             postgres,
             sqlite,
         } => {
+            // The query text is raw SQL (`create_table_as`) or a typed query's own rendering.
             let sql = if pg { postgres } else { sqlite };
             let Some(sql) = sql else {
                 return Err(unsupported("create_table_as of this query", dialect));
@@ -1024,6 +1025,7 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
             quote(name),
             text_literal(value)
         )],
+        // `module` and `args` are raw SQL, as in Rails.
         DdlOp::CreateVirtualTable { name, module, args } if !pg => vec![format!(
             "CREATE VIRTUAL TABLE {} USING {module}({})",
             quote_table(name),

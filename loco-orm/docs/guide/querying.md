@@ -5063,7 +5063,7 @@ and `s.rename_enum_value("breed", "retriever", "lab")`. Both values are required
 the enum keeps the old text, so renaming a value that a column uses is `Error::Unsupported`.
 
 **Timestamp checks.** A `Migrator` refuses a migration whose version is not below tomorrow's
-`YYYYMMDDHHMMSS` with `Error::InvalidMigrationTimestamp` (a version of 18 digits, or one a month ahead);
+`YYYYMMDDHHMMSS` with `Error::InvalidMigrationTimestamp` (a version at or past that bound: 18 digits is, and so is one a month ahead);
 a small number such as `1` is fine. `Migrator::validate_migration_timestamps(false)` and
 `timestamped_migrations(false)` are Rails' options of the same names.
 
@@ -5092,8 +5092,8 @@ no definition and is irreversible.
 **Typed references.** `s.add_reference("taggings", "user_id", "users").key(|c| { c.string(); })` is Rails'
 `type: :string`; `t.morph("taggable").key(|c| { c.small_integer(); })` (Rails `limit: 2`) types the polymorphic id.
 
-**Tables from a query.** `s.create_table_as("first_person", "SELECT id FROM people WHERE id = 1")` or
-`s.create_table_as_query("first_person", &Person::query().filter(..).select(Person::id))`, which writes the
+**Tables from a query.** `s.create_table_as("first_person", "SELECT id FROM people WHERE id = 1")` (raw SQL, as in Rails; the same goes for the module and values of `create_virtual_table`) or
+`s.create_table_as_query("first_person", &Person::query().filter(..).select(Person::id))` for a typed query, which writes the
 query with its values inline (DDL takes no binds). It inverts to `drop_table`. `s.create_table_force_cascade(..)`
 is `force: :cascade`: PostgreSQL `DROP TABLE IF EXISTS .. CASCADE` (a table that a foreign key points at can
 then be re-created); SQLite has no `CASCADE`.

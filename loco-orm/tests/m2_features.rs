@@ -220,7 +220,11 @@ async fn migration_versions_are_checked_as_timestamps() {
         .to_string()
         .parse::<i64>()
         .unwrap();
-    assert!(Migrator::new(&db, version(future)).up().await.is_err());
+    let err = Migrator::new(&db, version(future)).up().await.unwrap_err();
+    assert!(
+        matches!(err, Error::InvalidMigrationTimestamp { version, .. } if version == future),
+        "{err:?}"
+    );
     Migrator::new(&db, version(future))
         .validate_migration_timestamps(false)
         .up()
@@ -639,15 +643,20 @@ async fn guide_force_cascade() {
     .await
     .unwrap();
     // `force: true` cannot drop a table a key points at; `:cascade` can.
-    assert!(Migrator::new(
+    let err = Migrator::new(
         &db,
         Migrations::new().add(2, "force", F(|s| s.create_table_force("trains", |t| {
             t.id();
-        })))
+        }))),
     )
     .up()
     .await
-    .is_err());
+    .unwrap_err();
+    // PostgreSQL's `DependentObjectsStillExist`.
+    assert!(
+        matches!(&err, Error::Database(e) if e.code.as_deref() == Some("2BP01")),
+        "{err:?}"
+    );
     Migrator::new(
         &db,
         Migrations::new().add(3, "cascade", F(|s| s.create_table_force_cascade("trains", |t| {
