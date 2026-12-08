@@ -9,11 +9,12 @@ help: the trait `Relation` is not implemented for `essay::writer`
    |
 11 | #[model(table = "essays")]
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^
-note: required by a bound in `Include`
+help: the trait `loco_orm::load::EagerSpec` is implemented for `Include<R, N>`
   --> $WORKSPACE/loco-orm/src/load.rs
    |
-   | pub struct Include<R: Relation, N = ()> {
-   |                       ^^^^^^^^ required by this bound in `Include`
+   | impl<R: Relation, N: EagerScope> EagerSpec for Include<R, N> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: required for `essay::writer` to implement `loco_orm::load::EagerSpec`
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0277]: the trait bound `essay::writer: Relation` is not satisfied
