@@ -4,11 +4,10 @@
 use crate::common::gap;
 use loco_orm_conformance::ar::au::{seed_next_id, take_ship_log, AuBird, AuParrot, AuPirate};
 use loco_orm_conformance::ar::vi::{
-    ViAccount, ViPerson, ViReference, ViFamousPirate, ViFamousPirateContext, ViFamousShip, ViFirm, ViFirmContext,
+    ViAccount, ViParrot, ViPirate, ViPerson, ViReference, ViFamousPirate, ViFamousPirateContext, ViFamousShip, ViFirm, ViFirmContext,
 };
 use loco_orm::error::ErrorKind;
 use loco_orm::messages::Messages;
-use loco_orm_conformance::ar::assoc::a2::{Bird, Pirate};
 use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
@@ -221,18 +220,18 @@ async fn autosave_association__test_recognizes_inverse_polymorphic_association_c
 async fn autosave_association__test_should_default_invalid_error_from_i18n() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    // `store_translations :en, activerecord: { errors: { models: { bird: { blank: .. } } } }`,
-    // `@pirate.birds.build(name: "")`: the has_many variant of the shared test
-    let m = Messages::new().model_message::<Bird>(&ErrorKind::Blank, "cannot be blank");
-    let pirate = Pirate::new().catchphrase(CATCH).create(&tx).await.unwrap();
-    let graph = Graph::update(pirate.change()).has_many(Pirate::birds, Bird::new().name(""));
+    // `store_translations :en, activerecord: { errors: { models: { parrot: { blank: .. } } } }`,
+    // `@pirate.autosaved_parrots.build(name: "")`: the first variant of the shared test
+    let m = Messages::new().model_message::<ViParrot>(&ErrorKind::Blank, "cannot be blank");
+    let pirate = ViPirate::new().catchphrase(CATCH).create(&tx).await.unwrap();
+    let graph = Graph::of(&pirate).habtm(ViPirate::autosaved_parrots, ViParrot::new().name(""));
     let invalid = graph.validate();
     check("L2074", &invalid.is_err());
-    let errors = m.translate_in(Pirate::birds, &invalid.unwrap_err());
+    let errors = m.translate_in(ViPirate::autosaved_parrots, &invalid.unwrap_err());
     check(
         "L2075",
         &errors
-            .on_assoc(Pirate::birds, Bird::name)
+            .on_assoc(ViPirate::autosaved_parrots, ViParrot::name)
             .map(str::to_owned)
             .collect::<Vec<_>>(),
     );
@@ -240,7 +239,7 @@ async fn autosave_association__test_should_default_invalid_error_from_i18n() {
     check(
         "L2077",
         &errors
-            .on_relation(Pirate::birds)
+            .on_relation(ViPirate::autosaved_parrots)
             .map(str::to_owned)
             .collect::<Vec<_>>(),
     );

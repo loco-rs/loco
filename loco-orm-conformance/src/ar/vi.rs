@@ -241,3 +241,26 @@ pub fn nil_peg() -> ViPegParams {
     peg.pitch = Some(None);
     peg
 }
+
+// ---- an autosaved habtm (`test_should_default_invalid_error_from_i18n`) --------------------------
+
+/// `Pirate`: `has_and_belongs_to_many :autosaved_parrots, autosave: true`,
+/// `validates_presence_of :catchphrase`.
+#[model(table = "pirates")]
+#[has_and_belongs_to_many(autosaved_parrots: ViParrot, join_table = "parrots_pirates", autosave)]
+pub struct ViPirate {
+    pub id: Id<ViPirate>,
+    #[validate(presence)]
+    pub catchphrase: Option<String>,
+}
+crate::ser_model!(ViPirate);
+
+/// `Parrot`: `validates_presence_of :name`.
+#[model(table = "parrots")]
+#[has_and_belongs_to_many(pirates: ViPirate, join_table = "parrots_pirates")]
+pub struct ViParrot {
+    pub id: Id<ViParrot>,
+    #[validate(presence)]
+    pub name: Option<String>,
+}
+crate::ser_model!(ViParrot);
