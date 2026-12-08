@@ -903,7 +903,8 @@ fn fold_derived_names(toks: &[Tok], schema: &Schema) -> Option<Vec<Tok>> {
     if rest.first().is_some_and(|t| word(t, "AS")) {
         rest = &rest[1..];
     }
-    let [Tok::Word(alias)] = rest else {
+    // The tokenizer reads the name after `AS` as an identifier.
+    let [Tok::Word(alias) | Tok::Ident(alias)] = rest else {
         return None;
     };
     let alias = alias.to_ascii_lowercase();
