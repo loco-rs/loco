@@ -49,7 +49,8 @@ async fn nested_attributes_with_callbacks__test_before_add_called_for_new_bird_w
 }
 
 #[tokio::test]
-async fn nested_attributes_with_callbacks__test_before_add_not_called_for_identical_assignment_when_not_loaded() {
+async fn nested_attributes_with_callbacks__test_before_add_not_called_for_identical_assignment_when_not_loaded(
+) {
     // nested_attributes_with_callbacks_test.rb:82: nested assignment into a loaded or unloaded `birds_with_add` target: the rows assert `loaded?`, the callback log against `@pirate.birds_with_add.to_a - @birds` and the target's records after the assignment; nested attributes here are one graph save with no target to compare.
     if gap("association-target-memory") {
         return;
@@ -58,13 +59,19 @@ async fn nested_attributes_with_callbacks__test_before_add_not_called_for_identi
 }
 
 #[tokio::test]
-async fn nested_attributes_with_callbacks__test_before_add_not_called_for_identical_assignment_when_loaded() {
+async fn nested_attributes_with_callbacks__test_before_add_not_called_for_identical_assignment_when_loaded(
+) {
     // nested_attributes_with_callbacks_test.rb:88: the target is stored rows here, so
     // `@pirate.birds_with_add.to_a - @birds` is the birds that were not there before.
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (pirate, birds) = pirate_with_two_birds(&tx).await;
-    let params: Vec<AuBirdParams> = serde_json::from_str(&format!(r#"[{{"id": {}, "name": "Bird1"}}, {{"id": {}, "name": "Bird2"}}]"#, birds[0].id.get(), birds[1].id.get())).unwrap();
+    let params: Vec<AuBirdParams> = serde_json::from_str(&format!(
+        r#"[{{"id": {}, "name": "Bird1"}}, {{"id": {}, "name": "Bird2"}}]"#,
+        birds[0].id.get(),
+        birds[1].id.get()
+    ))
+    .unwrap();
     Graph::of(&pirate)
         .nested(AuPirate::birds_with_add, params)
         .save(&tx)
@@ -84,7 +91,8 @@ async fn nested_attributes_with_callbacks__test_before_add_not_called_for_identi
 }
 
 #[tokio::test]
-async fn nested_attributes_with_callbacks__test_before_add_not_called_for_destroy_assignment_when_not_loaded() {
+async fn nested_attributes_with_callbacks__test_before_add_not_called_for_destroy_assignment_when_not_loaded(
+) {
     // nested_attributes_with_callbacks_test.rb:94: nested assignment into a loaded or unloaded `birds_with_add` target: the rows assert `loaded?`, the callback log against `@pirate.birds_with_add.to_a - @birds` and the target's records after the assignment; nested attributes here are one graph save with no target to compare.
     if gap("association-target-memory") {
         return;
@@ -93,13 +101,18 @@ async fn nested_attributes_with_callbacks__test_before_add_not_called_for_destro
 }
 
 #[tokio::test]
-async fn nested_attributes_with_callbacks__test_before_add_not_called_for_deletion_assignment_when_loaded() {
+async fn nested_attributes_with_callbacks__test_before_add_not_called_for_deletion_assignment_when_loaded(
+) {
     // nested_attributes_with_callbacks_test.rb:100: the target is stored rows here, so
     // `@pirate.birds_with_add.to_a - @birds` is the birds that were not there before.
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (pirate, birds) = pirate_with_two_birds(&tx).await;
-    let params: Vec<AuBirdParams> = serde_json::from_str(&format!(r#"[{{"id": {}, "_destroy": true}}]"#, birds[1].id.get())).unwrap();
+    let params: Vec<AuBirdParams> = serde_json::from_str(&format!(
+        r#"[{{"id": {}, "_destroy": true}}]"#,
+        birds[1].id.get()
+    ))
+    .unwrap();
     Graph::of(&pirate)
         .nested(AuPirate::birds_with_add, params)
         .save(&tx)
@@ -119,7 +132,8 @@ async fn nested_attributes_with_callbacks__test_before_add_not_called_for_deleti
 }
 
 #[tokio::test]
-async fn nested_attributes_with_callbacks__test_assignment_updates_records_in_target_when_not_loaded() {
+async fn nested_attributes_with_callbacks__test_assignment_updates_records_in_target_when_not_loaded(
+) {
     // nested_attributes_with_callbacks_test.rb:113: nested assignment into a loaded or unloaded `birds_with_add` target: the rows assert `loaded?`, the callback log against `@pirate.birds_with_add.to_a - @birds` and the target's records after the assignment; nested attributes here are one graph save with no target to compare.
     if gap("association-target-memory") {
         return;
@@ -137,7 +151,8 @@ async fn nested_attributes_with_callbacks__test_assignment_updates_records_in_ta
 }
 
 #[tokio::test]
-async fn nested_attributes_with_callbacks__test_assignment_updates_records_in_target_when_not_loaded_and_callback_loads_target() {
+async fn nested_attributes_with_callbacks__test_assignment_updates_records_in_target_when_not_loaded_and_callback_loads_target(
+) {
     // nested_attributes_with_callbacks_test.rb:125: nested assignment into a loaded or unloaded `birds_with_add` target: the rows assert `loaded?`, the callback log against `@pirate.birds_with_add.to_a - @birds` and the target's records after the assignment; nested attributes here are one graph save with no target to compare.
     if gap("association-target-memory") {
         return;
@@ -146,11 +161,11 @@ async fn nested_attributes_with_callbacks__test_assignment_updates_records_in_ta
 }
 
 #[tokio::test]
-async fn nested_attributes_with_callbacks__test_assignment_updates_records_in_target_when_loaded_and_callback_loads_target() {
+async fn nested_attributes_with_callbacks__test_assignment_updates_records_in_target_when_loaded_and_callback_loads_target(
+) {
     // nested_attributes_with_callbacks_test.rb:132: nested assignment into a loaded or unloaded `birds_with_add` target: the rows assert `loaded?`, the callback log against `@pirate.birds_with_add.to_a - @birds` and the target's records after the assignment; nested attributes here are one graph save with no target to compare.
     if gap("association-target-memory") {
         return;
     }
     unreachable!("known gap: association-target-memory");
 }
-

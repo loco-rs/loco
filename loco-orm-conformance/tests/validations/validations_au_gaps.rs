@@ -34,7 +34,8 @@ async fn validations__association_validation__test_validates_associated_marked_f
 }
 
 #[tokio::test]
-async fn validations__presence_validation__test_validates_presence_of_has_one_marked_for_destruction() {
+async fn validations__presence_validation__test_validates_presence_of_has_one_marked_for_destruction(
+) {
     // validations/presence_validation_test.rb:31: `mark_for_destruction` on a record that was never saved (`boy.interests << [Interest.new]`, `face.mark_for_destruction`) and `valid?` over the in-memory association; `Destroy` wraps a stored record, and an association presence/absence rule has no counterpart (`#[validate]` is on columns).
     if gap("association-target-memory") {
         return;
@@ -43,11 +44,11 @@ async fn validations__presence_validation__test_validates_presence_of_has_one_ma
 }
 
 #[tokio::test]
-async fn validations__presence_validation__test_validates_presence_of_has_many_marked_for_destruction() {
+async fn validations__presence_validation__test_validates_presence_of_has_many_marked_for_destruction(
+) {
     // validations/presence_validation_test.rb:42: `mark_for_destruction` on a record that was never saved (`boy.interests << [Interest.new]`, `face.mark_for_destruction`) and `valid?` over the in-memory association; `Destroy` wraps a stored record, and an association presence/absence rule has no counterpart (`#[validate]` is on columns).
     if gap("association-target-memory") {
         return;
     }
     unreachable!("known gap: association-target-memory");
 }
-

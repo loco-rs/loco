@@ -7,11 +7,11 @@ fn gap(slug: &str) -> bool {
 }
 
 #[tokio::test]
-async fn transactions__test_rollback_dirty_changes_then_retry_save_on_new_record_with_autosave_association() {
+async fn transactions__test_rollback_dirty_changes_then_retry_save_on_new_record_with_autosave_association(
+) {
     // transactions_test.rb:385: an in-memory `Author` keeps its pending `books <<` target across a rolled-back `save!` and a second `save!` writes it; a graph is consumed by a save.
     if gap("association-target-memory") {
         return;
     }
     unreachable!("known gap: association-target-memory");
 }
-

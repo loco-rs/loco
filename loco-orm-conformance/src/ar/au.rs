@@ -2,8 +2,8 @@
 //! association-callback rows.
 #![allow(missing_docs)]
 
-use loco_orm::prelude::*;
 use loco_orm::__private::SqlType;
+use loco_orm::prelude::*;
 use loco_orm::{Keyed, Member, Owner};
 
 /// `Author` as `category.rb` reads it.
@@ -207,9 +207,10 @@ pub fn take_ship_log() -> Vec<String> {
 
 /// `"#{callback}_#{record.class.name.downcase}_#{record.id || '<new>'}"` (`pirate.rb#log`).
 fn logged<T: Keyed>(callback: &str, class: &str, member: Member<'_, T>) -> String {
-    let id = member
-        .stored()
-        .map_or_else(|| "<new>".to_owned(), |row| crate::ser::bind(&row.key().to_bind()).to_string());
+    let id = member.stored().map_or_else(
+        || "<new>".to_owned(),
+        |row| crate::ser::bind(&row.key().to_bind()).to_string(),
+    );
     format!("{callback}_{class}_{id}")
 }
 
@@ -330,10 +331,12 @@ pub async fn seed_next_id(tx: &Transaction<'_>, table: &str, next: i64) {
             .expect("ok");
         }
         _ => {
-            loco_orm::raw::execute(&format!("DELETE FROM sqlite_sequence WHERE name = '{table}'"))
-                .run(tx)
-                .await
-                .expect("ok");
+            loco_orm::raw::execute(&format!(
+                "DELETE FROM sqlite_sequence WHERE name = '{table}'"
+            ))
+            .run(tx)
+            .await
+            .expect("ok");
             loco_orm::raw::execute(&format!(
                 "INSERT INTO sqlite_sequence (name, seq) VALUES ('{table}', {})",
                 next - 1
@@ -519,7 +522,10 @@ fn id_text<T: Keyed>(member: Member<'_, T>) -> Option<String> {
 
 /// `log_before_adding`: `"before_adding#{object.id || '<new>'}"`.
 fn log_before_adding<S, T: Keyed>(_: Owner<'_, S>, post: Member<'_, T>) -> Result<()> {
-    cb_push(format!("before_adding{}", id_text(post).unwrap_or_else(|| "<new>".to_owned())));
+    cb_push(format!(
+        "before_adding{}",
+        id_text(post).unwrap_or_else(|| "<new>".to_owned())
+    ));
     Ok(())
 }
 
@@ -530,28 +536,43 @@ fn log_after_adding<S, T: Keyed>(_: Owner<'_, S>, post: Member<'_, T>) -> Result
 }
 
 fn log_before_removing<S, T: Keyed>(_: Owner<'_, S>, post: Member<'_, T>) -> Result<()> {
-    cb_push(format!("before_removing{}", id_text(post).unwrap_or_default()));
+    cb_push(format!(
+        "before_removing{}",
+        id_text(post).unwrap_or_default()
+    ));
     Ok(())
 }
 
 fn log_after_removing<S, T: Keyed>(_: Owner<'_, S>, post: Member<'_, T>) -> Result<()> {
-    cb_push(format!("after_removing{}", id_text(post).unwrap_or_default()));
+    cb_push(format!(
+        "after_removing{}",
+        id_text(post).unwrap_or_default()
+    ));
     Ok(())
 }
 
 /// The proc callbacks: `"after_adding#{r.id || '<new>'}"`.
 fn proc_after_adding<S, T: Keyed>(_: Owner<'_, S>, post: Member<'_, T>) -> Result<()> {
-    cb_push(format!("after_adding{}", id_text(post).unwrap_or_else(|| "<new>".to_owned())));
+    cb_push(format!(
+        "after_adding{}",
+        id_text(post).unwrap_or_else(|| "<new>".to_owned())
+    ));
     Ok(())
 }
 
 fn proc_before_adding_proc<S, T: Keyed>(_: Owner<'_, S>, post: Member<'_, T>) -> Result<()> {
-    cb_push(format!("before_adding_proc{}", id_text(post).unwrap_or_else(|| "<new>".to_owned())));
+    cb_push(format!(
+        "before_adding_proc{}",
+        id_text(post).unwrap_or_else(|| "<new>".to_owned())
+    ));
     Ok(())
 }
 
 fn proc_after_adding_proc<S, T: Keyed>(_: Owner<'_, S>, post: Member<'_, T>) -> Result<()> {
-    cb_push(format!("after_adding_proc{}", id_text(post).unwrap_or_else(|| "<new>".to_owned())));
+    cb_push(format!(
+        "after_adding_proc{}",
+        id_text(post).unwrap_or_else(|| "<new>".to_owned())
+    ));
     Ok(())
 }
 
@@ -647,12 +668,18 @@ pub struct CbPost {
 crate::ser_model!(CbPost);
 
 fn firm_before_remove<T: Keyed>(_: Owner<'_, CbFirm>, client: Member<'_, T>) -> Result<()> {
-    cb_push(format!("before_remove{}", id_text(client).unwrap_or_default()));
+    cb_push(format!(
+        "before_remove{}",
+        id_text(client).unwrap_or_default()
+    ));
     Ok(())
 }
 
 fn firm_after_remove<T: Keyed>(_: Owner<'_, CbFirm>, client: Member<'_, T>) -> Result<()> {
-    cb_push(format!("after_remove{}", id_text(client).unwrap_or_default()));
+    cb_push(format!(
+        "after_remove{}",
+        id_text(client).unwrap_or_default()
+    ));
     Ok(())
 }
 
@@ -700,7 +727,10 @@ pub struct CbProject {
 crate::ser_model!(CbProject);
 
 fn proc_dev_before<S, T: Keyed>(_: Owner<'_, S>, dev: Member<'_, T>) -> Result<()> {
-    cb_push(format!("before_adding{}", id_text(dev).unwrap_or_else(|| "<new>".to_owned())));
+    cb_push(format!(
+        "before_adding{}",
+        id_text(dev).unwrap_or_else(|| "<new>".to_owned())
+    ));
     Ok(())
 }
 

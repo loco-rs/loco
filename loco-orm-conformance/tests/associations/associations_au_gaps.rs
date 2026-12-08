@@ -2,10 +2,13 @@
 #![allow(non_snake_case)]
 use crate::common::{gap, relation};
 use loco_orm::raw;
-use loco_orm_conformance::ar::assoc::h1::select_all;
 use loco_orm_conformance::ar::assoc::f1;
+use loco_orm_conformance::ar::assoc::h1::select_all;
 use loco_orm_conformance::ar::assoc::t1::Club;
-use loco_orm_conformance::ar::au::{AuAccount, AuAuthor, AuLoadedFirm, InvalidOwner, TouchPet, take_cb_log, CbAuthor, CbParrot, CbPirate, CbPost, CbTreasure};
+use loco_orm_conformance::ar::au::{
+    take_cb_log, AuAccount, AuAuthor, AuLoadedFirm, CbAuthor, CbParrot, CbPirate, CbPost,
+    CbTreasure, InvalidOwner, TouchPet,
+};
 use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
@@ -33,13 +36,25 @@ async fn associations__belongs_to_associations__test_save_of_record_with_loaded_
     }
     check("L1201", &saves(&tx).await);
     // `@account.firm.delete`: the account's firm is gone; saving still works.
-    AuLoadedFirm::find(1, &tx).await.expect("firm").delete(&tx).await.expect("deleted");
+    AuLoadedFirm::find(1, &tx)
+        .await
+        .expect("firm")
+        .delete(&tx)
+        .await
+        .expect("deleted");
     check("L1208", &saves(&tx).await);
 }
 
 #[tokio::test]
 async fn associations__callbacks__test_dont_add_if_before_callback_raises_exception() {
-    let cx = Cx::new(&["posts", "authors", "author_addresses", "projects", "developers"]).await;
+    let cx = Cx::new(&[
+        "posts",
+        "authors",
+        "author_addresses",
+        "projects",
+        "developers",
+    ])
+    .await;
     let tx = cx.tx().await;
     check("L18", &take_cb_log());
     let david = CbAuthor::find(1, &tx).await.expect("david");
@@ -49,7 +64,10 @@ async fn associations__callbacks__test_dont_add_if_before_callback_raises_except
     check_relation_sql("L198", &sql);
     rows.expect("posts");
     // `before_add` raises: the add is refused and nothing is logged or written.
-    let refused = david.assoc(CbAuthor::unchangeable_posts).push(&authorless, &tx).await;
+    let refused = david
+        .assoc(CbAuthor::unchangeable_posts)
+        .push(&authorless, &tx)
+        .await;
     match refused {
         Err(Error::Aborted { .. }) => {}
         other => panic!("expected the add to be refused, got {other:?}"),
@@ -65,7 +83,8 @@ async fn associations__callbacks__test_dont_add_if_before_callback_raises_except
 }
 
 #[tokio::test]
-async fn associations__has_and_belongs_to_many_associations__test_destroy_associations_destroys_multiple_associations() {
+async fn associations__has_and_belongs_to_many_associations__test_destroy_associations_destroys_multiple_associations(
+) {
     // `george.destroy_associations`: the join rows of every habtm go, the pirates and treasures
     // stay: `clear` of each relation.
     let cx = Cx::new(&["parrots", "pirates", "parrots_pirates", "treasures"]).await;
@@ -81,8 +100,16 @@ async fn associations__has_and_belongs_to_many_associations__test_destroy_associ
         CbPirate::query().count(&tx).await.expect("count"),
         CbTreasure::query().count(&tx).await.expect("count"),
     );
-    george.assoc(CbParrot::pirates).clear(&tx).await.expect("clear");
-    george.assoc(CbParrot::treasures).clear(&tx).await.expect("clear");
+    george
+        .assoc(CbParrot::pirates)
+        .clear(&tx)
+        .await
+        .expect("clear");
+    george
+        .assoc(CbParrot::treasures)
+        .clear(&tx)
+        .await
+        .expect("clear");
     let after = (
         CbPirate::query().count(&tx).await.expect("count"),
         CbTreasure::query().count(&tx).await.expect("count"),
@@ -105,23 +132,39 @@ async fn associations__has_and_belongs_to_many_associations__test_destroy_associ
         "L505",
         &select_all(
             &["parrot_id", "pirate_id"],
-            &rows.iter().map(|(a, b)| vec![a.to_string(), b.to_string()]).collect::<Vec<_>>(),
+            &rows
+                .iter()
+                .map(|(a, b)| vec![a.to_string(), b.to_string()])
+                .collect::<Vec<_>>(),
         ),
     );
-    check("L506", &relation("Pirate", &george.related(CbParrot::pirates).all(&tx).await));
+    check(
+        "L506",
+        &relation("Pirate", &george.related(CbParrot::pirates).all(&tx).await),
+    );
     let rows = join(&tx, id, "parrots_treasures", "treasure_id").await;
     check(
         "L509",
         &select_all(
             &["parrot_id", "treasure_id"],
-            &rows.iter().map(|(a, b)| vec![a.to_string(), b.to_string()]).collect::<Vec<_>>(),
+            &rows
+                .iter()
+                .map(|(a, b)| vec![a.to_string(), b.to_string()])
+                .collect::<Vec<_>>(),
         ),
     );
-    check("L510", &relation("Treasure", &george.related(CbParrot::treasures).all(&tx).await));
+    check(
+        "L510",
+        &relation(
+            "Treasure",
+            &george.related(CbParrot::treasures).all(&tx).await,
+        ),
+    );
 }
 
 #[tokio::test]
-async fn associations__has_and_belongs_to_many_associations__test_association_with_validate_false_does_not_run_associated_validation_callbacks_on_create() {
+async fn associations__has_and_belongs_to_many_associations__test_association_with_validate_false_does_not_run_associated_validation_callbacks_on_create(
+) {
     // associations/has_and_belongs_to_many_associations_test.rb:865: `treasure.rich_people << rich_person` on a new treasure, then `valid?` and `rich_people.size`: the row asserts the in-memory target and that the associated record's validation callbacks did not run.
     if gap("association-target-memory") {
         return;
@@ -130,7 +173,8 @@ async fn associations__has_and_belongs_to_many_associations__test_association_wi
 }
 
 #[tokio::test]
-async fn associations__has_and_belongs_to_many_associations__test_association_with_validate_false_does_not_run_associated_validation_callbacks_on_update() {
+async fn associations__has_and_belongs_to_many_associations__test_association_with_validate_false_does_not_run_associated_validation_callbacks_on_update(
+) {
     // associations/has_and_belongs_to_many_associations_test.rb:876: `treasure.rich_people << rich_person` on a new treasure, then `valid?` and `rich_people.size`: the row asserts the in-memory target and that the associated record's validation callbacks did not run.
     if gap("association-target-memory") {
         return;
@@ -145,9 +189,17 @@ async fn associations__has_one_associations__test_save_of_record_with_loaded_has
     let firm = AuLoadedFirm::find(1, &tx).await.expect("firm");
     // The record carries the `aaaa..` column (64 characters in SQLite, cut to 63 by Postgres); the
     // model maps neither, so the recorded NULL is added under the dialect's own name.
-    let account = firm.related(AuLoadedFirm::account).first(&tx).await.expect("account");
+    let account = firm
+        .related(AuLoadedFirm::account)
+        .first(&tx)
+        .await
+        .expect("account");
     let mut recorded = loco_orm_conformance::ser::Ser::ser(&account);
-    let long = if matches!(cx.dialect(), Dialect::Sqlite) { 64 } else { 63 };
+    let long = if matches!(cx.dialect(), Dialect::Sqlite) {
+        64
+    } else {
+        63
+    };
     recorded["attributes"]
         .as_object_mut()
         .expect("attributes")
@@ -198,13 +250,18 @@ async fn associations__has_one_associations__test_has_one_autosave_with_primary_
         .save(&tx)
         .await
         .expect("saved");
-    let found = author.related(AuAuthor::post).first(&tx).await.expect("post");
+    let found = author
+        .related(AuAuthor::post)
+        .first(&tx)
+        .await
+        .expect("post");
     check("L768", &found);
     check("L769", &found);
 }
 
 #[tokio::test]
-async fn associations__has_one_associations__test_polymorphic_has_one_with_touch_option_on_create_wont_cache_association_so_fetching_after_transaction_commit_works() {
+async fn associations__has_one_associations__test_polymorphic_has_one_with_touch_option_on_create_wont_cache_association_so_fetching_after_transaction_commit_works(
+) {
     // associations/has_one_associations_test.rb:813: `assert_queries_count(6)` around a `Chef.create` with a polymorphic has_one that touches: the statement count of the in-memory create is the assertion.
     if gap("touch-statement-count") {
         return;
@@ -213,12 +270,27 @@ async fn associations__has_one_associations__test_polymorphic_has_one_with_touch
 }
 
 #[tokio::test]
-async fn associations__has_one_through_associations__test_save_of_record_with_loaded_has_one_through() {
-    let cx = Cx::new(&["members", "clubs", "memberships", "sponsors", "organizations"]).await;
+async fn associations__has_one_through_associations__test_save_of_record_with_loaded_has_one_through(
+) {
+    let cx = Cx::new(&[
+        "members",
+        "clubs",
+        "memberships",
+        "sponsors",
+        "organizations",
+    ])
+    .await;
     let tx = cx.tx().await;
     // `@member.club` is groucho's current membership's club: the fixture `boring_club`.
     let club = Club::find(1_068_705_287, &tx).await.expect("boring_club");
-    check("L307", &club.related(Club::sponsored_member).first(&tx).await.expect("member"));
+    check(
+        "L307",
+        &club
+            .related(Club::sponsored_member)
+            .first(&tx)
+            .await
+            .expect("member"),
+    );
     async fn saves(club: &Club, tx: &Transaction<'_>) -> bool {
         let plain = Club::find(club.id, tx).await.expect("club");
         let loaded = Club::query()
@@ -258,7 +330,8 @@ async fn associations__join_model__test_set_polymorphic_has_one_on_new_record() 
 }
 
 #[tokio::test]
-async fn associations__nested_through_associations__test_nested_has_many_through_should_not_be_autosaved() {
+async fn associations__nested_through_associations__test_nested_has_many_through_should_not_be_autosaved(
+) {
     // associations/nested_through_associations_test.rb:602: `c.post_taggings.to_a` on a new `Categorization` reads a through from the in-memory `author` target of an unsaved record.
     if gap("association-target-memory") {
         return;
@@ -312,18 +385,31 @@ async fn reflection__test_never_validate_association_if_explicit() {
 }
 
 #[tokio::test]
-async fn associations__belongs_to_associations__test_assigning_an_association_doesn_t_result_in_duplicate_objects() {
+async fn associations__belongs_to_associations__test_assigning_an_association_doesn_t_result_in_duplicate_objects(
+) {
     // `post.comments = [post.comments.build(body:)]; post.save!`: the built comment is attached to
     // one graph and saved once.
     let cx = Cx::new(&["posts", "comments", "authors", "author_addresses"]).await;
     let tx = cx.tx().await;
-    let post = f1::Post::new().title("title").body("body").create(&tx).await.expect("post");
+    let post = f1::Post::new()
+        .title("title")
+        .body("body")
+        .create(&tx)
+        .await
+        .expect("post");
     Graph::of(&post)
         .has_many(f1::Post::comments, f1::Comment::new().body("body"))
         .save(&tx)
         .await
         .expect("saved");
-    check("L1686", &post.related(f1::Post::comments).count(&tx).await.expect("count"));
+    check(
+        "L1686",
+        &post
+            .related(f1::Post::comments)
+            .count(&tx)
+            .await
+            .expect("count"),
+    );
     check(
         "L1687",
         &f1::Comment::query()
