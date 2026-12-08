@@ -94,3 +94,11 @@ counter since HB D218), callback-writes row 1 and transaction_callbacks leaky ro
 executor-in-callback), has-many-counter-live is AW's to build, after-commit-dedupe needs a real deferral
 note in D252. Verify 75 running (MS d8eb287a, VI f4526748); a guide test re-sorts sections, so a merge
 that misplaces one shows as a working-tree change, which gets committed.
+
+## 2026-12-08 12:15 — D253 scope fix assessed (apply after verify 75)
+ormlib.py:19 IN_SCOPE lacks attributes, serialization, misc. Edit: add those three (and fix the
+line-17 comment), own commit, D270; then `manifest.py generate` (counts.toml, shard scope) in its own
+step, edit FIRST (AT hand-set 3 attribute shards to "in"; a generate before the edit flips them back).
+Simulated vs verify 74: KPI 1/4/5 unchanged; KPI 2 pass numerators/denominators unchanged (the 1,060 new
+rows are untriaged), rows 6753 -> 7296, triaged 92.2% -> 85.3%; in-scope total 8005 = D253's fixed
+denominator. No lint newly fails. Not applied during the verify, because kpi.py reads AREAS.
