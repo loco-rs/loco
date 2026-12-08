@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/coders/yaml_column_test.rb"
 area = "serialization"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "coders__yaml_column__test_initialize_takes_class"

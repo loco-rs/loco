@@ -532,8 +532,8 @@ ruby = "test_expression_index"
 class = "UniquenessValidationWithIndexTest"
 kind = "def"
 status = "port"
-dialects = ["postgres"]
 decision = "D221"
+dialects = ["postgres"]
 tags = ["va:was:deferred(unique-validation-index)", "was:na(R13)"]
 
 [[test]]

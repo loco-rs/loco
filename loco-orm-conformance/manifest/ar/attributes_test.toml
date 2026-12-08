@@ -245,8 +245,8 @@ ruby = "test_array_types_can_be_specified"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
 status = "port"
-dialects = ["postgres"]
 decision = "D254"
+dialects = ["postgres"]
 
 [[test]]
 id = "attributes__test_range_types_can_be_specified"
@@ -256,8 +256,8 @@ ruby = "test_range_types_can_be_specified"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
 status = "port"
-dialects = ["postgres"]
 decision = "D254"
+dialects = ["postgres"]
 
 [[test]]
 id = "attributes__test_attributes_added_after_subclasses_load_are_inherited"

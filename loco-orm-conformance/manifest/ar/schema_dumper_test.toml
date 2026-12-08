@@ -243,8 +243,8 @@ ruby = "test_schema_dumps_exclusion_constraints"
 class = "SchemaDumperTest"
 kind = "def"
 status = "port"
-dialects = ["postgres"]
 decision = "D129"
+dialects = ["postgres"]
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -255,8 +255,8 @@ ruby = "test_schema_dumps_unique_constraints"
 class = "SchemaDumperTest"
 kind = "def"
 status = "port"
-dialects = ["postgres"]
 decision = "D129"
+dialects = ["postgres"]
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -267,8 +267,8 @@ ruby = "test_schema_does_not_dump_unique_constraints_as_indexes"
 class = "SchemaDumperTest"
 kind = "def"
 status = "port"
-dialects = ["postgres"]
 decision = "D129"
+dialects = ["postgres"]
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -414,8 +414,8 @@ ruby = "test_schema_dump_includes_bigint_default"
 class = "SchemaDumperTest"
 kind = "def"
 status = "port"
-dialects = ["postgres"]
 decision = "D129"
+dialects = ["postgres"]
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -426,8 +426,8 @@ ruby = "test_schema_dump_includes_limit_on_array_type"
 class = "SchemaDumperTest"
 kind = "def"
 status = "port"
-dialects = ["postgres"]
 decision = "D129"
+dialects = ["postgres"]
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -438,8 +438,8 @@ ruby = "test_schema_dump_allows_array_of_decimal_defaults"
 class = "SchemaDumperTest"
 kind = "def"
 status = "port"
-dialects = ["postgres"]
 decision = "D129"
+dialects = ["postgres"]
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -450,8 +450,8 @@ ruby = "test_schema_dump_interval_type"
 class = "SchemaDumperTest"
 kind = "def"
 status = "port"
-dialects = ["postgres"]
 decision = "D129"
+dialects = ["postgres"]
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -462,8 +462,8 @@ ruby = "test_schema_dump_oid_type"
 class = "SchemaDumperTest"
 kind = "def"
 status = "port"
-dialects = ["postgres"]
 decision = "D129"
+dialects = ["postgres"]
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -474,8 +474,8 @@ ruby = "test_schema_dump_includes_extensions"
 class = "SchemaDumperTest"
 kind = "def"
 status = "port"
-dialects = ["postgres"]
 decision = "D129"
+dialects = ["postgres"]
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -486,8 +486,8 @@ ruby = "test_schema_dump_includes_extensions_in_alphabetic_order"
 class = "SchemaDumperTest"
 kind = "def"
 status = "port"
-dialects = ["postgres"]
 decision = "D129"
+dialects = ["postgres"]
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -498,8 +498,8 @@ ruby = "test_schema_dump_include_limit_for_float4_field"
 class = "SchemaDumperTest"
 kind = "def"
 status = "port"
-dialects = ["postgres"]
 decision = "D129"
+dialects = ["postgres"]
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -510,8 +510,8 @@ ruby = "test_schema_dump_keeps_enum_intact_if_it_contains_comma"
 class = "SchemaDumperTest"
 kind = "def"
 status = "port"
-dialects = ["postgres"]
 decision = "D129"
+dialects = ["postgres"]
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -621,8 +621,8 @@ ruby = "test_schema_dump_with_correct_timestamp_types_via_create_table_and_t_col
 class = "SchemaDumperTest"
 kind = "def"
 status = "port"
-dialects = ["postgres"]
 decision = "D129"
+dialects = ["postgres"]
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -677,8 +677,8 @@ ruby = "test_schema_dump_with_correct_timestamp_types_via_create_table_and_t_tim
 class = "SchemaDumperTest"
 kind = "def"
 status = "port"
-dialects = ["postgres"]
 decision = "D129"
+dialects = ["postgres"]
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -689,8 +689,8 @@ ruby = "test_schema_dump_with_correct_timestamp_types_via_add_column"
 class = "SchemaDumperTest"
 kind = "def"
 status = "port"
-dialects = ["postgres"]
 decision = "D129"
+dialects = ["postgres"]
 tags = ["was:na(R10)"]
 
 [[test]]
@@ -756,6 +756,6 @@ ruby = "test_schema_dump_with_column_infinity_default"
 class = "SchemaDumperDefaultsTest"
 kind = "def"
 status = "port"
-dialects = ["postgres"]
 decision = "D129"
+dialects = ["postgres"]
 tags = ["was:na(R10)"]

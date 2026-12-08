@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/json_serialization_test.rb"
 area = "serialization"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "json_serialization__test_should_demodulize_root_in_json"
