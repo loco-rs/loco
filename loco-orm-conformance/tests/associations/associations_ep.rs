@@ -1,7 +1,10 @@
 //! Unit EP (D248): eager loading and preload statement shape.
 #![allow(non_snake_case)]
 
+use loco_orm_conformance::ar::assoc::k1::Author as K1Author;
+use loco_orm_conformance::ar::assoc::t4::{Category, Essay};
 use loco_orm_conformance::ar::ep::EpAuthor;
+use loco_orm_conformance::ar::na::Author as NaAuthor;
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["authors", "author_addresses", "posts", "comments"];
@@ -65,4 +68,81 @@ async fn associations__eager__test_eager_loading_of_optional_instance_dependent_
         &message,
         "association scope 'posts_mentioning_author' is",
     );
+}
+
+const THROUGH: &[&str] = &["authors", "posts", "comments", "categories", "essays"];
+
+#[tokio::test]
+async fn associations__test_preload_grouped_queries_of_through_records() {
+    let cx = Cx::new(THROUGH).await;
+    let tx = cx.tx().await;
+    let david = K1Author::find(1, &tx).await.unwrap();
+    // `[:hello_post_comments, :comments]`: the two posts statements differ by scope, the comments
+    // statement is one for both.
+    let (_, sql) = capture(async {
+        Preloader::on(vec![david])
+            .with(K1Author::hello_post_comments)
+            .with(K1Author::comments)
+            .run(&tx)
+            .await
+            .unwrap()
+    })
+    .await;
+    check("L925", &sql.statements.len());
+    check("L925/1:assert_equal", &sql.statements.len());
+}
+
+#[tokio::test]
+async fn associations__test_preload_with_available_records_with_through_association() {
+    let cx = Cx::new(THROUGH).await;
+    let tx = cx.tx().await;
+    let david = NaAuthor::find(1, &tx).await.unwrap();
+    let categories = Category::query().order_by(Category::id).all(&tx).await.unwrap();
+    // One statement reads the middle records (essays); the categories come from the pool.
+    let (loaded, sql) = capture(async {
+        Preloader::on(vec![david])
+            .with(NaAuthor::essay_category.available(categories.clone()))
+            .run(&tx)
+            .await
+            .unwrap()
+    })
+    .await;
+    check("L1356", &sql.statements.len());
+    check("L1356/1:assert_equal", &sql.statements.len());
+    let held = loaded[0].essay_category().cloned();
+    check("L1362", &held.map(|c| categories.contains(&c)));
+}
+
+#[tokio::test]
+async fn associations__test_preload_with_only_some_records_available_with_through_associations() {
+    let cx = Cx::new(THROUGH).await;
+    let tx = cx.tx().await;
+    let mary = NaAuthor::find(2, &tx).await.unwrap();
+    let dave = NaAuthor::find(1, &tx).await.unwrap();
+    let technology = Category::query()
+        .filter(Category::name.eq("Technology"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let mary_essay = Essay::query()
+        .filter(Essay::writer_id.eq("Mary"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    mary_essay.change().category_id(Some(technology.name.clone())).save(&tx).await.unwrap();
+    // The pool holds only mary's category: one statement for the essays, one for dave's category.
+    let (loaded, sql) = capture(async {
+        Preloader::on(vec![mary, dave])
+            .with(NaAuthor::essay_category.available([technology.clone()]))
+            .run(&tx)
+            .await
+            .unwrap()
+    })
+    .await;
+    check("L1374", &sql.statements.len());
+    check("L1374/1:assert_equal", &sql.statements.len());
+    check("L1378/0:assert_same", &loaded[0].essay_category().cloned());
+    check("L1378/2:assert_equal", &loaded[1].essay_category().cloned());
 }
