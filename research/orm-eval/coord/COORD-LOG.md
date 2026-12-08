@@ -139,3 +139,4 @@ D270 IN_SCOPE (ormlib.py) + D275 (manifest RULES: inheritance_test -> persistenc
 14:1x AW 33156a7d2 ACCEPT (dedupe by class+id matches Rails core.rb ==/hash; coordinator's "by table" FIX note was wrong). NQ 9b0e891a review queued.
 14:2x NQ 9b0e891a FIX (small): open gap for destroyed-child skip, SPEC mark_for_destruction -> §5.2.2, PG "untested" text. Waived: D110 edit shared a commit with tests (no rebase rule); told to split from now on.
 14:2x NQ 063bf5a2 ACCEPT (coordinator diff check; gap call kept).
+14:2x HY 1ad7d831 ACCEPT; SC 4899c41b sqlite-green, PG targeted pending; MS own verify running; AT in FIX round.
