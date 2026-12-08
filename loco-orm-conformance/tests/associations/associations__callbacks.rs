@@ -1,7 +1,6 @@
 //! `associations/callbacks_test.rb` (unit AU, D209): the add and remove callbacks of a collection.
 //! Each owner's log (`post_log`, `developers_log`, `log`) is the process-wide `take_cb_log`.
 #![allow(non_snake_case)]
-use crate::common::gap;
 use loco_orm_conformance::ar::au::*;
 use loco_orm_conformance::prelude::*;
 
@@ -106,11 +105,20 @@ async fn associations__callbacks__test_multiple_callbacks() {
 
 #[tokio::test]
 async fn associations__callbacks__test_has_many_callbacks_halt_execution_when_abort_is_trown_when_adding_to_association() {
-    // The recorded value is the unloaded relation `author.posts_with_callbacks` with its SQL.
-    if gap("relation-unloaded-sql") {
-        return;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    setup_log();
+    let author = CbAuthor::new().name("Roger").create(&tx).await.expect("author");
+    let post = CbPost::new().title("hello").body("abc").create(&tx).await.expect("post");
+    // `before_add` throws `:abort`: `<<` adds nothing.
+    let refused = author.assoc(CbAuthor::posts_with_thrown_callbacks).push(&post, &tx).await;
+    match refused {
+        Err(Error::Aborted { .. }) => {}
+        other => panic!("expected the add to be aborted, got {other:?}"),
     }
-    unreachable!("known gap: relation-unloaded-sql");
+    let (rows, sql) = capture(author.related(CbAuthor::posts_with_callbacks).all(&tx)).await;
+    check_relation_sql("L70", &sql);
+    rows.expect("posts");
 }
 
 #[tokio::test]

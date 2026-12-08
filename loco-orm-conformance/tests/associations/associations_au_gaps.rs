@@ -1,34 +1,122 @@
 //! Rows of unit AU (D209) triaged to a known gap (associations); see GAPS-PP.
 #![allow(non_snake_case)]
-use crate::common::gap;
+use crate::common::{gap, relation};
+use loco_orm::raw;
+use loco_orm_conformance::ar::assoc::h1::select_all;
 use loco_orm_conformance::ar::assoc::f1;
+use loco_orm_conformance::ar::assoc::t1::{Club, Member as TMember};
+use loco_orm_conformance::ar::au::{AuAccount, AuAuthor, AuLoadedFirm, InvalidOwner, TouchPet, take_cb_log, CbAuthor, CbParrot, CbPirate, CbPost, CbTreasure};
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_save_of_record_with_loaded_belongs_to() {
-    // associations/belongs_to_associations_test.rb:1198: `includes(:x).find(id).save!` after the loaded target was deleted must not raise: a typed record holds no loaded target for `save` to visit, so this holds by type, but the row needs Account/Firm/Club models with `with(..)` loads and a delete; not ported.
-    if gap("autosave-loaded-target") {
-        return;
+    let cx = Cx::new(&["companies", "accounts"]).await;
+    let tx = cx.tx().await;
+    // `Account.find(id).save!` and `Account.includes(:firm).find(id).save!`: both read the record
+    // (the second with its firm loaded) and write it back.
+    async fn saves(tx: &Transaction<'_>) -> bool {
+        let plain = AuAccount::find(1, tx).await.expect("account");
+        let loaded = AuAccount::query()
+            .filter(AuAccount::id.eq(plain.id))
+            .with(AuAccount::firm)
+            .first(tx)
+            .await
+            .expect("account with firm")
+            .expect("an account");
+        let first = plain.change().update(tx).await;
+        let second = loaded.change().update(tx).await;
+        match (first, second) {
+            (Ok(_), Ok(_)) => true,
+            (Err(error), _) | (_, Err(error)) => panic!("save failed: {error}"),
+        }
     }
-    unreachable!("known gap: autosave-loaded-target");
+    check("L1201", &saves(&tx).await);
+    // `@account.firm.delete`: the account's firm is gone; saving still works.
+    AuLoadedFirm::find(1, &tx).await.expect("firm").delete(&tx).await.expect("deleted");
+    check("L1208", &saves(&tx).await);
 }
 
 #[tokio::test]
 async fn associations__callbacks__test_dont_add_if_before_callback_raises_exception() {
-    // associations/callbacks_test.rb:197: the recorded values are the unloaded relation `david.unchangeable_posts` with its SQL (`assert_not_includes`).
-    if gap("relation-unloaded-sql") {
-        return;
+    let cx = Cx::new(&["posts", "authors", "author_addresses", "projects", "developers"]).await;
+    let tx = cx.tx().await;
+    check("L18", &take_cb_log());
+    let david = CbAuthor::find(1, &tx).await.expect("david");
+    let authorless = CbPost::find(3, &tx).await.expect("authorless");
+    let members = || david.related(CbAuthor::unchangeable_posts);
+    let (rows, sql) = capture(members().all(&tx)).await;
+    check_relation_sql("L198", &sql);
+    rows.expect("posts");
+    // `before_add` raises: the add is refused and nothing is logged or written.
+    let refused = david.assoc(CbAuthor::unchangeable_posts).push(&authorless, &tx).await;
+    match refused {
+        Err(Error::Aborted { .. }) => {}
+        other => panic!("expected the add to be refused, got {other:?}"),
     }
-    unreachable!("known gap: relation-unloaded-sql");
+    check("L203", &take_cb_log());
+    let (rows, sql) = capture(members().all(&tx)).await;
+    check_relation_sql("L204", &sql);
+    rows.expect("posts");
+    let david = CbAuthor::find(1, &tx).await.expect("david reloaded");
+    let (rows, sql) = capture(david.related(CbAuthor::unchangeable_posts).all(&tx)).await;
+    check_relation_sql("L206", &sql);
+    rows.expect("posts");
 }
 
 #[tokio::test]
 async fn associations__has_and_belongs_to_many_associations__test_destroy_associations_destroys_multiple_associations() {
-    // associations/has_and_belongs_to_many_associations_test.rb:493: `george.destroy_associations` is a Ruby-visible internal that removes the join rows of every habtm; the typed form is `clear` per relation, and the row asserts the internal call.
-    if gap("destroy-associations") {
-        return;
+    // `george.destroy_associations`: the join rows of every habtm go, the pirates and treasures
+    // stay: `clear` of each relation.
+    let cx = Cx::new(&["parrots", "pirates", "parrots_pirates", "treasures"]).await;
+    let tx = cx.tx().await;
+    let george = CbParrot::find(1, &tx).await.expect("george");
+    let (pirates, sql) = capture(george.related(CbParrot::pirates).all(&tx)).await;
+    check_relation_sql("L495", &sql);
+    pirates.expect("pirates");
+    let (treasures, sql) = capture(george.related(CbParrot::treasures).all(&tx)).await;
+    check_relation_sql("L496", &sql);
+    treasures.expect("treasures");
+    let before = (
+        CbPirate::query().count(&tx).await.expect("count"),
+        CbTreasure::query().count(&tx).await.expect("count"),
+    );
+    george.assoc(CbParrot::pirates).clear(&tx).await.expect("clear");
+    george.assoc(CbParrot::treasures).clear(&tx).await.expect("clear");
+    let after = (
+        CbPirate::query().count(&tx).await.expect("count"),
+        CbTreasure::query().count(&tx).await.expect("count"),
+    );
+    // `assert_no_difference` of both counts, asserted without an oracle key (D180).
+    if before != after {
+        panic!("clear deleted rows: {before:?} -> {after:?}");
     }
-    unreachable!("known gap: destroy-associations");
+    let id = george.id.into_inner();
+    let join = |table: &'static str, other: &'static str| async move {
+        raw::query::<(i64, i64)>(&format!(
+            "SELECT parrot_id, {other} FROM {table} WHERE parrot_id = {id}"
+        ))
+        .all(&tx)
+        .await
+        .expect("join rows")
+    };
+    let rows = join("parrots_pirates", "pirate_id").await;
+    check(
+        "L505",
+        &select_all(
+            &["parrot_id", "pirate_id"],
+            &rows.iter().map(|(a, b)| vec![a.to_string(), b.to_string()]).collect::<Vec<_>>(),
+        ),
+    );
+    check("L506", &relation("Pirate", &george.related(CbParrot::pirates).all(&tx).await));
+    let rows = join("parrots_treasures", "treasure_id").await;
+    check(
+        "L509",
+        &select_all(
+            &["parrot_id", "treasure_id"],
+            &rows.iter().map(|(a, b)| vec![a.to_string(), b.to_string()]).collect::<Vec<_>>(),
+        ),
+    );
+    check("L510", &relation("Treasure", &george.related(CbParrot::treasures).all(&tx).await));
 }
 
 #[tokio::test]
@@ -51,20 +139,58 @@ async fn associations__has_and_belongs_to_many_associations__test_association_wi
 
 #[tokio::test]
 async fn associations__has_one_associations__test_save_of_record_with_loaded_has_one() {
-    // associations/has_one_associations_test.rb:552: `includes(:x).find(id).save!` after the loaded target was deleted must not raise: a typed record holds no loaded target for `save` to visit, so this holds by type, but the row needs Account/Firm/Club models with `with(..)` loads and a delete; not ported.
-    if gap("autosave-loaded-target") {
-        return;
+    let cx = Cx::new(&["companies", "accounts"]).await;
+    let tx = cx.tx().await;
+    let firm = AuLoadedFirm::find(1, &tx).await.expect("firm");
+    check("L554", &firm.related(AuLoadedFirm::account).first(&tx).await.expect("account"));
+    async fn saves(tx: &Transaction<'_>) -> bool {
+        let plain = AuLoadedFirm::find(1, tx).await.expect("firm");
+        let loaded = AuLoadedFirm::query()
+            .filter(AuLoadedFirm::id.eq(plain.id))
+            .with(AuLoadedFirm::account)
+            .first(tx)
+            .await
+            .expect("firm with account")
+            .expect("a firm");
+        let first = plain.change().update(tx).await;
+        let second = loaded.change().update(tx).await;
+        match (first, second) {
+            (Ok(_), Ok(_)) => true,
+            (Err(error), _) | (_, Err(error)) => panic!("save failed: {error}"),
+        }
     }
-    unreachable!("known gap: autosave-loaded-target");
+    check("L556", &saves(&tx).await);
+    // `@firm.account.destroy`
+    let account = firm
+        .related(AuLoadedFirm::account)
+        .first(&tx)
+        .await
+        .expect("account")
+        .expect("an account");
+    account.delete(&tx).await.expect("destroyed");
+    check("L563", &saves(&tx).await);
 }
 
 #[tokio::test]
 async fn associations__has_one_associations__test_has_one_autosave_with_primary_key_manually_set() {
-    // associations/has_one_associations_test.rb:760: `author.post = post` on a new `Author(id: 33)` then `save` and `reload.post`: portable as `Graph::create(author).has_one(..)` over the Author/Post models, which are not built; not ported.
-    if gap("autosave-loaded-target") {
-        return;
-    }
-    unreachable!("known gap: autosave-loaded-target");
+    let cx = Cx::new(&["posts", "authors", "author_addresses"]).await;
+    let tx = cx.tx().await;
+    let post = f1::Post::new()
+        .id(Id::new(1234))
+        .title("Some title")
+        .body("Some content")
+        .create(&tx)
+        .await
+        .expect("post");
+    // `author = Author.new(id: 33); author.post = post; author.save`
+    let author = Graph::create(AuAuthor::new().id(Id::new(33)).name("Hank Moody"))
+        .has_one(AuAuthor::post, Graph::of(&post))
+        .save(&tx)
+        .await
+        .expect("saved");
+    let found = author.related(AuAuthor::post).first(&tx).await.expect("post");
+    check("L768", &found);
+    check("L769", &found);
 }
 
 #[tokio::test]
@@ -78,11 +204,38 @@ async fn associations__has_one_associations__test_polymorphic_has_one_with_touch
 
 #[tokio::test]
 async fn associations__has_one_through_associations__test_save_of_record_with_loaded_has_one_through() {
-    // associations/has_one_through_associations_test.rb:305: `includes(:x).find(id).save!` after the loaded target was deleted must not raise: a typed record holds no loaded target for `save` to visit, so this holds by type, but the row needs Account/Firm/Club models with `with(..)` loads and a delete; not ported.
-    if gap("autosave-loaded-target") {
-        return;
+    let cx = Cx::new(&["members", "clubs", "memberships", "sponsors", "organizations"]).await;
+    let tx = cx.tx().await;
+    let member = TMember::find(1, &tx).await.expect("groucho");
+    let club = member.related(TMember::club).first(&tx).await.expect("club").expect("a club");
+    check("L307", &club.related(Club::sponsored_member).first(&tx).await.expect("member"));
+    async fn saves(club: &Club, tx: &Transaction<'_>) -> bool {
+        let plain = Club::find(club.id, tx).await.expect("club");
+        let loaded = Club::query()
+            .filter(Club::id.eq(club.id))
+            .with(Club::sponsored_member)
+            .first(tx)
+            .await
+            .expect("club with member")
+            .expect("a club");
+        let first = plain.change().update(tx).await;
+        let second = loaded.change().update(tx).await;
+        match (first, second) {
+            (Ok(_), Ok(_)) => true,
+            (Err(error), _) | (_, Err(error)) => panic!("save failed: {error}"),
+        }
     }
-    unreachable!("known gap: autosave-loaded-target");
+    check("L309", &saves(&club, &tx).await);
+    // `@club.sponsor.destroy`
+    club.related(Club::sponsor)
+        .first(&tx)
+        .await
+        .expect("sponsor")
+        .expect("a sponsor")
+        .delete(&tx)
+        .await
+        .expect("destroyed");
+    check("L316", &saves(&club, &tx).await);
 }
 
 #[tokio::test]
