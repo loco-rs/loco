@@ -40,7 +40,7 @@ help: the trait `Model` is implemented for `User`
 note: required by a bound in `loco_orm::load::LoadSet`
   --> $WORKSPACE/loco-orm/src/load.rs
    |
-   | pub trait LoadSet<M: Model>: Send + Sync + Sized + 'static {
+   | pub trait LoadSet<M: Model>: Clone + Send + Sync + Sized + 'static {
    |                      ^^^^^ required by this bound in `LoadSet`
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 
