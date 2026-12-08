@@ -2360,7 +2360,8 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     }
     // Rails derives a `has_many` / `has_one` foreign key from the owner's `query_constraints`
     // (reflection.rb `derive_fk_query_constraints`): the list is at most two columns and holds the
-    // primary key; the key's place takes `<owner>_<key>` and the other column keeps its name on the
+    // primary key; the key's place takes `<owner>_id` (`model_name.foreign_key`, whatever the key is
+    // called) and the other column keeps its name on the
     // target. The link then runs over the constraints (`primary_key = (..)`, D206).
     if !args.constraints.is_empty() {
         let owner = item.ident.to_string();
@@ -2370,7 +2371,6 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
                 && r.foreign_key.is_none()
                 && r.through.is_none()
                 && r.morph_as.is_none()
-                && r.primary_key.is_none()
         }) {
             if args.constraints.len() > 2 {
                 return Err(Error::new(
@@ -2384,7 +2384,7 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
                     format!("The query constraints on the `{owner}` model does not include the primary key so loco-orm is unable to derive the foreign key constraints for the association `{}`. You need to explicitly define the query constraints for this association.", relation.name),
                 ));
             };
-            let derived = format_ident!("{}_{}", snake_case(&owner), key);
+            let derived = format_ident!("{}_id", snake_case(&owner));
             let fks: Vec<Ident> = args
                 .constraints
                 .iter()
@@ -2396,8 +2396,10 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
             } else {
                 relation.foreign_key = Some(fks[0].clone());
                 relation.foreign_key_rest = fks[1..].to_vec();
-                relation.primary_key = Some(args.constraints[0].clone());
-                relation.primary_key_rest = args.constraints[1..].to_vec();
+                if relation.primary_key.is_none() {
+                    relation.primary_key = Some(args.constraints[0].clone());
+                    relation.primary_key_rest = args.constraints[1..].to_vec();
+                }
             }
         }
     }
